@@ -22,6 +22,9 @@ import * as path from "path";
 import { ROOT_DIR, apiComparePackageRoots } from "./config.js";
 import { manifestIsStale } from "./build-freshness.js";
 
+/** This package's own `parity`, run directly: `pnpm exec` may first install into the repository. */
+export const PARITY_BIN = path.join(import.meta.dirname, "../../bin/parity.js");
+
 export const NO_REGEN_FLAG = "--no-regen";
 
 export const REGEN_SKIP_ARGS = [NO_REGEN_FLAG, "--report", "--unreviewed"];
@@ -75,9 +78,9 @@ export function regenerateArtifact(
   env: Record<string, string | undefined>,
   extraArgs: string[] = ["--calls"],
 ): Promise<void> {
-  const args = ["parity:api", ...extraArgs];
+  const args = ["api", ...extraArgs];
   return new Promise((resolve, reject) => {
-    const child = spawn("pnpm", args, {
+    const child = spawn("node", [PARITY_BIN, ...args], {
       cwd: ROOT_DIR,
       env: regenEnv(env),
       stdio: "inherit",
@@ -85,7 +88,7 @@ export function regenerateArtifact(
     child.on("error", reject);
     child.on("close", (code, signal) => {
       if (code === 0) resolve();
-      else reject(new Error(`\`pnpm ${args.join(" ")}\` exited with ${signal ?? code}`));
+      else reject(new Error(`\`parity ${args.join(" ")}\` exited with ${signal ?? code}`));
     });
   });
 }

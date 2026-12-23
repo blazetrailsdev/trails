@@ -44,6 +44,7 @@
  * The `typescript-5` import is the one unavoidable exception — its `ts.sys` I/O
  * is synchronous and internal to the compiler — and it only parses tsconfigs.
  */
+import { existsSync } from "fs";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { execFile } from "child_process";
@@ -51,7 +52,7 @@ import { createRequire } from "module";
 import { promisify } from "util";
 import { createHash } from "crypto";
 import ts from "typescript-5";
-import { APP_PACKAGE_ROOTS, apiComparePackageRoots, ROOT_DIR } from "./config.js";
+import { APP_PACKAGE_ROOTS, apiComparePackageRoots, packageDirPath, ROOT_DIR } from "./config.js";
 import type { PackageRoots } from "./config.js";
 
 /**
@@ -239,7 +240,7 @@ async function staleProjects(roots: readonly PackageRoots[]): Promise<StaleProje
     if (unaccounted.length > 0) {
       throw new Error(
         `tsc --build --dry gave no verdict for ${unaccounted
-          .map((project) => `packages/${project.dir}`)
+          .map((project) => projectLabel(project.dir))
           .join(", ")}; refusing to report them fresh.\n${stdout}`,
       );
     }
@@ -359,13 +360,17 @@ async function newestSourceMtime(dir: string): Promise<number> {
   return found.reduce((a, b) => (b > a ? b : a), newest);
 }
 
+function projectLabel(dir: string): string {
+  return path.relative(ROOT_DIR, packageDirPath(dir)) || ".";
+}
+
 /** The operator-facing failure text for a non-empty `staleBuilds` result. */
 export function staleBuildMessage(stale: StaleBuild[]): string {
   const missing = stale.filter((entry) => entry.status === NOT_BUILT).length;
   const noun = missing === stale.length ? "a missing build" : "a stale build";
   return [
     `parity:api would measure ${stale.length} package(s) against ${noun}:`,
-    ...stale.map((entry) => `  packages/${entry.dir} — ${entry.status}`),
+    ...stale.map((entry) => `  ${projectLabel(entry.dir)} — ${entry.status}`),
     "",
     "Cross-package imports resolve through packages/<pkg>/dist/*.d.ts, so what",
     "the extractor sees depends on those declarations. Run `pnpm build` and",
@@ -407,8 +412,10 @@ function buildInfoPath(configPath: string): string {
 }
 
 async function typeBuild(): Promise<void> {
+  const own = "scripts/typecheck.mjs";
+  const args = existsSync(path.join(ROOT_DIR, own)) ? [own] : [TSC, "--build"];
   try {
-    await promisify(execFile)("node", ["scripts/typecheck.mjs"], {
+    await promisify(execFile)("node", args, {
       cwd: ROOT_DIR,
       maxBuffer: 1 << 28,
     });

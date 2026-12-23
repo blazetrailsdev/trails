@@ -28,13 +28,7 @@ import { fileURLToPath } from "url";
 import { promisify } from "util";
 import { SOURCES } from "../vendored.js";
 import { ROOT_DIR } from "./config.js";
-import {
-  MANIFEST_PATHSPEC,
-  keyOf,
-  loadArtifact,
-  loadManifest,
-  loadManifestAt,
-} from "./body-pins.js";
+import { MANIFEST_PATHS, keyOf, loadArtifact, loadManifest, loadManifestAt } from "./body-pins.js";
 import {
   type LedgerProblem,
   type LedgerRow,
@@ -122,7 +116,7 @@ export async function main(argv: string[]): Promise<number> {
     revs.fork,
     revs.head,
     "--",
-    MANIFEST_PATHSPEC,
+    ...MANIFEST_PATHS,
   ]);
   const moved = forkedBeforeRef(forkLock, baseLock, (pinsDiff ?? "").trim() !== "");
   if (moved.length > 0) {

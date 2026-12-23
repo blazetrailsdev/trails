@@ -79,7 +79,7 @@ describe("promise-count gate", () => {
 
   it("re-measures every package when a rule, the config or a tsconfig changes", () => {
     for (const file of [
-      "eslint/constructor-creates-no-promise.mjs",
+      "packages/parity/eslint/constructor-creates-no-promise.mjs",
       "eslint.config.mjs",
       "packages/parity/lib/promise-count.ts",
       "packages/rack/parity/promise-count-mark.json",

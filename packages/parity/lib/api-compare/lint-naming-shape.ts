@@ -17,7 +17,7 @@
  * passes on, async fs only. The entry point throws on failure, which is the
  * exit status.
  */
-import parityConfig from "../../../../parity.config.js";
+import { parityConfig } from "../root.js";
 import { enrolledUnits } from "../config.js";
 import { execFile } from "child_process";
 import * as fs from "fs/promises";

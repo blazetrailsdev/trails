@@ -43,10 +43,13 @@ import {
   PACKAGES,
   PACKAGE_DIR_OVERRIDES,
   ROOT_DIR,
+  ROOT_PACKAGE_NAME,
+  TS_ONLY_PACKAGES,
   packageDirPath,
   packageSrcDir,
 } from "./config.js";
-import { packageParityConfigFiles } from "../config.js";
+import { packageParityConfigFiles, vendoredSourceFiles } from "../config.js";
+import { parityConfig } from "../root.js";
 import type { ClassInfo } from "@blazetrails/parity/types";
 import { libEntryFilesManifest } from "../vendored.js";
 import { outputDir } from "../output-dir.js";
@@ -1506,7 +1509,7 @@ export async function constantResidue(
   return { rows: entries.length, excluded, unwalked, residue };
 }
 
-const RECORD = path.join(ROOT_DIR, "packages/parity/lib/api-compare/constant-residue.json");
+const RECORD = path.join(ROOT_DIR, parityConfig.constantResidue ?? "parity/constant-residue.json");
 
 async function readRecord(): Promise<Record<string, ConstantResidue>> {
   return JSON.parse(await fs.readFile(RECORD, "utf8").catch(() => "{}")) as Record<
@@ -1586,7 +1589,8 @@ let baseTables: Promise<Map<string, { file: string; text: string }[]>> | undefin
 function baseTableSources(): Promise<Map<string, { file: string; text: string }[]>> {
   baseTables ??= (async () => {
     const revs = await originRevisions();
-    const grep = ["grep", "-l", "defineConstants(", revs.fork, "--", "packages/*/lib/*.ts"];
+    const libs = ["packages/*/lib/*.ts", "lib/*.ts"];
+    const grep = ["grep", "-l", "defineConstants(", revs.fork, "--", ...libs];
     const { stdout: listing } = await run("git", grep, {
       cwd: ROOT_DIR,
       maxBuffer: 1 << 26,
@@ -1597,11 +1601,12 @@ function baseTableSources(): Promise<Map<string, { file: string; text: string }[
     const objects = listing.split("\n").filter(Boolean);
     const byDir = new Map<string, { file: string; text: string }[]>();
     for (const [i, text] of (await readBlobs(objects)).entries()) {
-      const at = /^packages\/([^/]+)\/lib\/(.+)$/.exec(objects[i].slice(revs.fork.length + 1));
-      if (at === null) continue;
-      const files = byDir.get(at[1]) ?? [];
+      const at = /^(?:packages\/([^/]+)\/)?lib\/(.+)$/.exec(objects[i].slice(revs.fork.length + 1));
+      const dir = at?.[1] ?? ROOT_PACKAGE_NAME;
+      if (at === null || dir === undefined) continue;
+      const files = byDir.get(dir) ?? [];
       files.push({ file: at[2], text });
-      byDir.set(at[1], files);
+      byDir.set(dir, files);
     }
     return byDir;
   })();
@@ -1630,7 +1635,7 @@ async function baseTablePaths(dir: string): Promise<Map<string, string>> {
 async function isReceiptedKey(dir: string, key: string): Promise<boolean> {
   const [file, tsName] = splitKey(key);
   const source = await fs
-    .readFile(path.join(ROOT_DIR, "packages", dir, "lib", file), "utf8")
+    .readFile(path.join(packageDirPath(dir), "lib", file), "utf8")
     .catch(() => "");
   return isReceipted(source, tsName);
 }
@@ -1928,13 +1933,12 @@ async function checkConstantResidue(
 /** The files `extract-ruby-api.rb`'s `ruby_api_inputs` hashes into `inputsHash`, in its order. */
 export function rubyApiInputs(): string[] {
   return [
-    "vendor/sources.lock.json",
-    "vendor/sources.ts",
-    "parity.config.ts",
-    ...packageParityConfigFiles(ROOT_DIR).map((f) => path.relative(ROOT_DIR, f)),
-    "packages/parity/lib/vendored-sources.ts",
-    "packages/parity/lib/api-compare/extract-ruby-api.rb",
-  ].map((p) => path.join(ROOT_DIR, p));
+    ...vendoredSourceFiles(parityConfig, ROOT_DIR),
+    path.join(ROOT_DIR, "parity.config.ts"),
+    ...packageParityConfigFiles(ROOT_DIR),
+    path.join(import.meta.dirname, "../vendored-sources.ts"),
+    path.join(import.meta.dirname, "extract-ruby-api.rb"),
+  ];
 }
 
 async function requireRailsManifest(): Promise<void> {
@@ -1954,6 +1958,10 @@ export function neededUnits(only?: string): readonly string[] {
   if (only === undefined) return PACKAGES;
   const units = DIR_TO_PACKAGES[PACKAGE_DIR_OVERRIDES[only] ?? only] ?? [];
   return units.filter((unit) => PACKAGES.includes(unit));
+}
+
+function portsCore(only?: string): boolean {
+  return (only ?? "ruby-compat") === "ruby-compat" && TS_ONLY_PACKAGES.includes("ruby-compat");
 }
 
 async function requireHeld(name: string, only?: string): Promise<void> {
@@ -1996,7 +2004,7 @@ async function checkSeats(tables: Map<string, ClassPathEntry[]>, only?: string):
     }
     return errors;
   });
-  if (only === undefined || only === "ruby-compat") {
+  if (portsCore(only)) {
     checked.push(
       await checkSeatedPaths(
         "ruby-compat",
@@ -2029,7 +2037,7 @@ export async function main(argv: string[]): Promise<void> {
   if (record) await pair();
   const [{ tables, seats }, coreSeats] = await Promise.all([
     walk(),
-    check && (only === undefined || only === "ruby-compat") ? checkCoreSeatsAlone() : [],
+    check && portsCore(only) ? checkCoreSeatsAlone() : [],
     check && !record ? pair() : undefined,
   ]);
   const targets = (
@@ -2055,7 +2063,7 @@ export async function main(argv: string[]): Promise<void> {
         ]),
     )
   ).flat();
-  if (only === undefined || only === "ruby-compat") {
+  if (portsCore(only)) {
     for (const [file, seats] of coreClassSeats()) {
       const source = await fs.readFile(
         path.join(ROOT_DIR, "packages/ruby-compat/lib", file),

@@ -42,7 +42,7 @@ import { lineLeadingTag } from "./jsdoc-tag-line.mjs";
  * Directives the toolchain reads. Deleting one silently changes behaviour.
  *
  * `boundary:` / `@boundary-file:` are this repo's own directives, read by
- * `eslint/no-native-date.mjs` — they are the documented exemption for an
+ * `packages/parity/eslint/no-native-date.mjs` — they are the documented exemption for an
  * intentional JS `Date`, so deleting one reds that rule rather than merely
  * losing a note. They are matched anywhere in the comment, not just at the
  * start, because `no-native-date` accepts them mid-line

@@ -8,7 +8,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import type { ClassInfo, MethodInfo } from "@blazetrails/parity/types";
-import parityConfig from "../../../../parity.config.js";
+import { parityConfig } from "../root.js";
 import { packageRubyRoot } from "../config.js";
 import { rubyFileToTs } from "../conventions.js";
 import { ROOT_DIR, TS_ONLY_PACKAGES } from "./config.js";

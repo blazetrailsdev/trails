@@ -1,10 +1,10 @@
 import { spawnSync } from "child_process";
 import { readFileSync } from "fs";
 import * as path from "path";
+import { ROOT_DIR } from "./root.js";
 
 export const description = "run every test that holds a hand-kept list to the tree";
 
-const ROOT_DIR = path.resolve(import.meta.dirname, "../../..");
 const WEBSITE = "packages/website/";
 
 export type Guards = Readonly<Record<string, readonly string[]>>;

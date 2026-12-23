@@ -3,9 +3,9 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { beforeAll, describe, it, expect } from "vitest";
 
-const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
-const ESLINT_RULE_FILE = "eslint/no-raw-control-bytes.mjs";
+const ESLINT_RULE_FILE = "packages/parity/eslint/no-raw-control-bytes.mjs";
 const SHELL_SCANNER_FILE = "scripts/ci/check-control-bytes.sh";
 const EVERY_UNICODE_CODE_POINT = Array.from({ length: 0x110000 }, (_unused, cp) => cp);
 

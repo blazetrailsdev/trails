@@ -31,14 +31,15 @@
 import { execFile } from "child_process";
 import * as fs from "fs/promises";
 import * as path from "path";
-import { fileURLToPath } from "url";
 import { promisify } from "util";
 import { TOOLING_PACKAGES } from "./tooling-packages.js";
+import { ROOT_PACKAGE_DIRS } from "./api-compare/config.js";
+import { ROOT_DIR } from "./root.js";
 
 export const description = "gate the per-file count of literal-name sends against the merge-base";
 
-export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-export const SRC = "packages";
+export { ROOT_DIR };
+export const SRC = ROOT_PACKAGE_DIRS[0] ?? "packages";
 
 /**
  * An `rbFSend` whose second argument opens with a double
@@ -111,8 +112,9 @@ export async function measureAt(ref: string, cwd = ROOT_DIR, src = SRC): Promise
         SEND_PATTERN,
         ref,
         "--",
-        `${src}/*/src/*.ts`,
-        `${src}/*/lib/*.ts`,
+        ...(ROOT_PACKAGE_DIRS.length > 0
+          ? [`${src}/*.ts`]
+          : [`${src}/*/src/*.ts`, `${src}/*/lib/*.ts`]),
         ":!*.test.ts",
         ":!*/dist/*",
         ...[...TOOLING_PACKAGES].map((pkg) => `:!${src}/${pkg}/*`),

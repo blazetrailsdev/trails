@@ -29,19 +29,19 @@
 
 import { execFile } from "child_process";
 import { ESLint } from "eslint";
-import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
-import { fileURLToPath } from "url";
 import { promisify } from "util";
-import parityConfig from "../../../parity.config.js";
+import { ROOT_DIR, parityConfig } from "./root.js";
 import { readPackageMarks, writePackageMarks } from "./api-compare/baseline-json.js";
+import { PACKAGE_TREES, ROOT_PACKAGE_DIRS, ROOT_PACKAGE_NAME } from "./api-compare/config.js";
+import { packageFolders } from "./config.js";
 import { pool } from "./pool.js";
 
 export const description =
   "gate the floating, swallowed and constructor promise marks (--all, --tighten)";
 
-export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+export { ROOT_DIR };
 export const MARK_GATE = "promise-count";
 
 export const RULES = [
@@ -60,6 +60,7 @@ export function packageOf(file: string): string | null {
   const parts = file.split("/");
   if (parts[0] === "packages" && parts.length > 2) return parts[1];
   if (parts[0] === "scripts") return "scripts";
+  if (ROOT_PACKAGE_DIRS.some((dir) => file.startsWith(`${dir}/`))) return ROOT_PACKAGE_NAME!;
   return null;
 }
 
@@ -112,8 +113,10 @@ async function git(args: string[]): Promise<string> {
 }
 
 async function allPackages(): Promise<string[]> {
-  const entries = await fs.readdir(path.join(ROOT_DIR, "packages"), { withFileTypes: true });
-  return [...entries.filter((e) => e.isDirectory()).map((e) => e.name), "scripts"].sort();
+  const names = packageFolders(ROOT_DIR).map((dir) =>
+    dir === ROOT_DIR ? ROOT_PACKAGE_NAME! : path.basename(dir),
+  );
+  return [...names, "scripts"].sort();
 }
 
 /** A change to one of these can move any package's count, so it re-measures every package. */
@@ -229,6 +232,11 @@ async function markAt(ref: string): Promise<Counts | null> {
   return ruleMajor(byPackage);
 }
 
+function lintTargets(pkg: string): string[] {
+  if (pkg === ROOT_PACKAGE_NAME) return [...ROOT_PACKAGE_DIRS];
+  return [pkg === "scripts" ? "scripts" : `packages/${pkg}`];
+}
+
 /** One package's findings, linted in this process. */
 export async function measureOne(pkg: string): Promise<Counts> {
   const eslint = new ESLint({
@@ -236,7 +244,7 @@ export async function measureOne(pkg: string): Promise<Counts> {
     errorOnUnmatchedPattern: false,
     ruleFilter: ({ ruleId }) => (RULES as readonly string[]).includes(ruleId),
   });
-  const results = await eslint.lintFiles([pkg === "scripts" ? "scripts" : `packages/${pkg}`]);
+  const results = await eslint.lintFiles(lintTargets(pkg));
   return tally(
     results.map((r) => ({
       file: path.relative(ROOT_DIR, r.filePath),
@@ -259,7 +267,7 @@ export function lintJobs(cores: number, freeBytes: number): number {
 
 async function largestFirst(packages: readonly string[]): Promise<string[]> {
   const sizes = new Map<string | null, number>();
-  for (const file of (await git(["ls-files", "--", "packages", "scripts"])).split("\n")) {
+  for (const file of (await git(["ls-files", "--", ...PACKAGE_TREES, "scripts"])).split("\n")) {
     if (!/\.tsx?$/.test(file)) continue;
     const pkg = packageOf(file);
     sizes.set(pkg, (sizes.get(pkg) ?? 0) + 1);
@@ -282,12 +290,12 @@ export async function measure(
     if (errors.length > 0) return;
     try {
       const { stdout } = await promisify(execFile)(
-        "pnpm",
+        "node",
         [
-          "exec",
-          "tsx",
+          "--import",
+          import.meta.resolve("tsx"),
           "-e",
-          `import('./packages/parity/lib/promise-count.ts').then((m) => m.measureOne(${JSON.stringify(pkg)})).then((c) => console.log(JSON.stringify(c)))`,
+          `import(${JSON.stringify(import.meta.url)}).then((m) => m.measureOne(${JSON.stringify(pkg)})).then((c) => console.log(JSON.stringify(c)))`,
         ],
         { cwd: ROOT_DIR, maxBuffer: 1 << 26 },
       );

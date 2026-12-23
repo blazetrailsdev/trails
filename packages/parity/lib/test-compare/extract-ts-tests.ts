@@ -12,13 +12,11 @@ import {
 } from "./extract-ts-core.js";
 import { scopeOf } from "../api-compare/scope.js";
 import { packageTestGlobs } from "../config.js";
-import parityConfig from "../../../../parity.config.js";
+import { ROOT_DIR, parityConfig } from "../root.js";
 import { outputDir } from "../output-dir.js";
 
 export { extractTestsFromSource } from "./extract-ts-core.js";
 
-const SCRIPT_DIR = import.meta.dirname;
-const ROOT_DIR = path.resolve(SCRIPT_DIR, "../../../..");
 const OUTPUT_DIR = outputDir("test-compare");
 
 export function getPackageTestFiles(): Record<string, string[]> {
@@ -44,6 +42,12 @@ export function getPackageTestFiles(): Record<string, string[]> {
   return result;
 }
 
+function heldModules(modules: Readonly<Record<string, string>>): [string, string][] {
+  return Object.entries(modules).filter(([, file]) =>
+    fs.existsSync(path.join(ROOT_DIR, ...file.split("/").slice(0, 2))),
+  );
+}
+
 /** `only` narrows the extraction to one package (CI's thor-only comparison). */
 export async function main(only: string | null = null) {
   const manifest: TestManifest = {
@@ -55,12 +59,12 @@ export async function main(only: string | null = null) {
   const packageTestFiles = getPackageTestFiles();
 
   const libTests: HelperMap = new Map();
-  for (const [namespace, file] of Object.entries(LIB_TEST_MODULES)) {
+  for (const [namespace, file] of heldModules(LIB_TEST_MODULES)) {
     const content = await fs.promises.readFile(path.join(ROOT_DIR, file), "utf-8");
     for (const [name, defs] of collectLibTests(content, file, namespace)) libTests.set(name, defs);
   }
   const requiredTests: HelperMap = new Map();
-  for (const [name, file] of Object.entries(REQUIRED_TEST_MODULES)) {
+  for (const [name, file] of heldModules(REQUIRED_TEST_MODULES)) {
     const content = await fs.promises.readFile(path.join(ROOT_DIR, file), "utf-8");
     for (const [n, defs] of collectRequiredTests(content, file, name)) requiredTests.set(n, defs);
   }

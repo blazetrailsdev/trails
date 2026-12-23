@@ -8,8 +8,8 @@ import { register } from "tsx/esm/api";
 register();
 
 const LIB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../lib");
-const ROOT = path.resolve(LIB, "../../..");
-const { COMMANDS } = await import(pathToFileURL(path.join(LIB, "commands.ts")).href);
+const load = (module) => import(pathToFileURL(path.join(LIB, module)).href);
+const { COMMANDS, TRAILS_ONLY } = await load("commands.ts");
 
 async function description(command) {
   if ("exec" in command) return command.description;
@@ -59,7 +59,7 @@ async function run(name, args) {
     }
     return 0;
   }
-  const mod = await import(pathToFileURL(path.join(LIB, command.module)).href);
+  const mod = await load(command.module);
   const argv = [...(command.args ?? []), ...args];
   const result = await mod.main(argv);
   if (typeof result === "string") console.log(result);
@@ -80,6 +80,12 @@ async function dispatch(name, args) {
     console.error(`parity: unknown gate "${name}" (run \`parity --help\` for the list)`);
     return 1;
   }
+  const { isTrails, requireParityConfig } = await load("config.ts");
+  const root = path.dirname(await requireParityConfig(process.cwd()));
+  if (TRAILS_ONLY.has(key) && !isTrails(root)) {
+    console.error(`parity: "${name}" runs only in the trails repository, not in ${root}`);
+    return 1;
+  }
   if (needsHeap(COMMANDS[key].heap)) {
     const result = spawnSync(process.execPath, [fileURLToPath(import.meta.url), name, ...args], {
       stdio: "inherit",
@@ -92,7 +98,7 @@ async function dispatch(name, args) {
     if (result.error) throw result.error;
     return result.status ?? 1;
   }
-  if (!COMMANDS[key].fromCwd) process.chdir(ROOT);
+  if (!COMMANDS[key].fromCwd) process.chdir(root);
   return run(key, args);
 }
 

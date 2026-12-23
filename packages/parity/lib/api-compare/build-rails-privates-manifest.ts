@@ -110,9 +110,10 @@ import {
 } from "./bump-ledger.js";
 import { keyOf, loadManifestSync } from "./body-pins.js";
 import { SOURCES } from "../vendored.js";
+import { isTrails } from "../config.js";
+import { ROOT_DIR as ROOT } from "../root.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, "../../../..");
 
 // The `files` half of `rails-private-methods.json`, re-emitted as a committed TS module so a runtime
 // package can read the Ruby-side private set. `packages/parity/eslint/rails-private-methods.json`
@@ -225,7 +226,7 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
   // The callback-invocation manifest likewise scans the vendored Ruby source
   // directly (the run_callbacks event symbol is not carried in MethodInfo.calls),
   // so emit it here too — before the rails-api.json early exit.
-  if (scope === null && loaded.root === ROOT) emitCallbackInvocationsManifest(loaded);
+  if (scope === null && isTrails(loaded.root)) emitCallbackInvocationsManifest(loaded);
 
   if (!hasRailsApi) {
     writeJsonManifest(OUT, {
@@ -546,7 +547,7 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
 
   writeJsonManifest(OUT, final);
   flushManifestBatch();
-  if (scope === null && loaded.root === ROOT) emitRuntimePrivateMethods(final.files);
+  if (scope === null && isTrails(loaded.root)) emitRuntimePrivateMethods(final.files);
   const fileCount = Object.keys(final.files).length;
   const fileNames = Object.values(final.files).reduce((n, a) => n + a.length, 0);
   console.log(`Wrote ${OUT} — ${fileCount} files (${fileNames} names)`);

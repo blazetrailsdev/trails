@@ -36,6 +36,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
+import { vendoredSourceFiles } from "../config.js";
 import { runFetch } from "../vendor-fetch.js";
 import { SOURCES, testExtraPathsManifest, testPathsManifest, VENDOR_DIR } from "../vendored.js";
 import { loadTestLedger } from "../api-compare/bump-ledger.js";
@@ -50,13 +51,13 @@ import {
   pruneSharedCache,
 } from "@blazetrails/parity/shared-cache";
 import { outputDir } from "../output-dir.js";
+import { ROOT_DIR as ROOT, parityConfig } from "../root.js";
 
 export const description = "fetch, extract both sides and compare the Rails and TS test suites";
 
 const execFileAsync = promisify(execFile);
 
 const DIR = dirname(fileURLToPath(import.meta.url));
-const ROOT = resolve(DIR, "../../../..");
 const OUTPUT_DIR = outputDir("test-compare");
 
 const force = process.env.TEST_COMPARE_FORCE === "1";
@@ -77,6 +78,8 @@ async function runRubyExtract(): Promise<void> {
       ...process.env,
       TEST_PATHS_JSON: JSON.stringify(testPathsManifest()),
       TEST_EXTRA_PATHS_JSON: JSON.stringify(testExtraPathsManifest()),
+      TEST_COMPARE_OUTPUT_DIR: OUTPUT_DIR,
+      LOCKFILE_PATH: join(ROOT, "vendor/sources.lock.json"),
     },
     maxBuffer: 64 * 1024 * 1024,
   });
@@ -86,13 +89,13 @@ async function runRubyExtract(): Promise<void> {
 
 /**
  * The test-compare analogue of api-compare's `RAILS_INPUTS`: the lockfile
- * (re-fetch), sources.ts (registry edits, whence `testPathsManifest()`), and
+ * (re-fetch), sources.ts and parity.config.ts (registry edits, whence `testPathsManifest()`), and
  * the extractor script (output-shape changes). The shared cache keys on their
  * CONTENT, so a key computed in one worktree matches another's.
  */
 const RAILS_INPUTS = [
-  join(ROOT, "vendor/sources.lock.json"),
-  join(ROOT, "vendor/sources.ts"),
+  ...vendoredSourceFiles(parityConfig, ROOT),
+  join(ROOT, "parity.config.ts"),
   join(DIR, "../vendored-sources.ts"),
   join(DIR, "extract-ruby-tests.rb"),
 ];

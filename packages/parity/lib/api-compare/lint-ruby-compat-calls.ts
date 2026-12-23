@@ -27,7 +27,7 @@
  * entry guard is the sole exception, matching lint-call-args.ts), async fs.
  */
 
-import parityConfig from "../../../../parity.config.js";
+import { parityConfig } from "../root.js";
 import { enrolledUnits } from "../config.js";
 import * as fs from "fs/promises";
 import * as path from "path";

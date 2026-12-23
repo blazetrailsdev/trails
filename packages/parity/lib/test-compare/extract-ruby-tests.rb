@@ -20,7 +20,10 @@ require "fileutils"
 
 SCRIPT_DIR = File.dirname(__FILE__)
 PARITY_OUTPUT_DIR = ENV.fetch("PARITY_OUTPUT_DIR", "")
-OUTPUT_DIR = PARITY_OUTPUT_DIR.empty? ? File.join(SCRIPT_DIR, "output") : File.join(PARITY_OUTPUT_DIR, "test-compare")
+OUTPUT_DIR = ENV.fetch("TEST_COMPARE_OUTPUT_DIR") do
+  PARITY_OUTPUT_DIR.empty? ? File.join(SCRIPT_DIR, "output") : File.join(PARITY_OUTPUT_DIR, "test-compare")
+end
+LOCKFILE = ENV.fetch("LOCKFILE_PATH") { File.expand_path("../../../../vendor/sources.lock.json", __dir__) }
 
 # PACKAGE_TEST_DIRS is fed by the caller via TEST_PATHS_JSON (a JSON map of
 # {package_name: absolute_test_dir}). Built by vendor:fetch --print-test-paths
@@ -198,15 +201,12 @@ LOOP_OPAQUE_CELL = Object.new.freeze
 LOOP_FALSY = { "nil" => Object.new.freeze, "false" => Object.new.freeze }.freeze
 
 def vendored_ruby_version
-  @vendored_ruby_version ||= JSON.parse(
-    File.read(File.join(SCRIPT_DIR, "..", "..", "..", "..", "vendor", "sources.lock.json"))
-  ).dig("sources", "ruby", "ref").delete_prefix("v").tr("_", ".")
+  @vendored_ruby_version ||=
+    JSON.parse(File.read(LOCKFILE)).dig("sources", "ruby", "ref")&.delete_prefix("v")&.tr("_", ".") || RUBY_VERSION
 end
 
 def rack_release
-  @rack_release ||= JSON.parse(
-    File.read(File.join(SCRIPT_DIR, "..", "..", "..", "..", "vendor", "sources.lock.json"))
-  ).dig("sources", "rack", "ref").delete_prefix("v")
+  @rack_release ||= JSON.parse(File.read(LOCKFILE)).dig("sources", "rack", "ref")&.delete_prefix("v")
 end
 
 class TestExtractor
@@ -1990,7 +1990,7 @@ class TestExtractor
     lit = args[0]
     return nil unless lit.is_a?(Array) && lit[0] == :string_literal && lit[1].is_a?(Array) && lit[1].length == 2 &&
                       lit[1][1][0] == :@tstring_content
-    rack_release.start_with?(lit[1][1][1])
+    rack_release&.start_with?(lit[1][1][1])
   end
 
   # Attach a :gate to a test_case from its dir gate, the enclosing

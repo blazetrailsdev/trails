@@ -7,12 +7,13 @@
  * on disk differ from the tags.
  */
 import ts from "typescript-6";
+import { ROOT_DIR } from "./root.js";
 import type { NativeRow } from "../../../eslint/ruby-compat-native-required.mjs";
 
 export const description =
   "write eslint/ruby-compat-native-required.json from the @nativeForm tags";
 
-const ROOT = new URL("../../../", import.meta.url).pathname;
+const ROOT = `${ROOT_DIR}/`;
 const REQUIRED = `${ROOT}eslint/ruby-compat-native-required.json`;
 const CANDIDATES = `${ROOT}eslint/ruby-compat-native-candidates.json`;
 const LIB = `${ROOT}packages/ruby-compat/lib/`;

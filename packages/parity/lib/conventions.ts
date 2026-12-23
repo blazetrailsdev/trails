@@ -6,7 +6,6 @@
 import * as path from "path";
 import {
   enrolledUnits,
-  loadParityConfig,
   type ArityOverrideGroup,
   type ParityConfig,
   type ParityConventions,
@@ -22,13 +21,8 @@ export type {
   ScopedSkipGroup,
   SkipGroup,
 } from "./config.js";
+import { parityConfig } from "./root.js";
 import { PLURAL_PREDICATE_ALIAS_ROWS } from "../../ruby-compat/lib/symbol.js";
-
-/**
- * The `parity.config.ts` nearest this module, loaded once: every table below
- * is read from its `conventions` and `exempt`.
- */
-const parityConfig = await loadParityConfig(import.meta.dirname);
 
 /** One `parity.config.ts`'s conventions, compiled to the lookups the engine reads. */
 export interface Conventions {

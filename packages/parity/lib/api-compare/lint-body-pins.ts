@@ -33,6 +33,7 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { ROOT_DIR } from "./config.js";
+import { packageFolders } from "../config.js";
 import { inScope, scopeMismatch, scopeOf } from "./scope.js";
 import {
   diffPins,
@@ -55,10 +56,9 @@ export async function inlinedFromOutside(
   scope: string,
 ): Promise<{ method: string; file: string }[]> {
   const tags: { method: string; file: string }[] = [];
-  const pkgsDir = path.join(ROOT_DIR, "packages");
-  for (const pkg of await fs.readdir(pkgsDir)) {
-    if (pkg === scope) continue;
-    const lib = path.join(pkgsDir, pkg, "lib");
+  for (const dir of packageFolders(ROOT_DIR)) {
+    if (path.basename(dir) === scope || dir === ROOT_DIR) continue;
+    const lib = path.join(dir, "lib");
     let files: string[];
     try {
       files = await fs.readdir(lib, { recursive: true });

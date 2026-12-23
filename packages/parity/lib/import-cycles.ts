@@ -41,13 +41,14 @@
 
 import * as fs from "fs/promises";
 import * as path from "path";
-import { fileURLToPath } from "url";
 import ts from "typescript-5";
 import { TOOLING_PACKAGES } from "./tooling-packages.js";
+import { packageFolders } from "./config.js";
+import { ROOT_DIR } from "./root.js";
 
 export const description = "gate module-eval import cycles (--list, --tighten)";
 
-export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+export { ROOT_DIR };
 export const MARK_FILE = path.join(ROOT_DIR, "parity/import-cycles-mark.json");
 
 export interface Mark {
@@ -602,16 +603,15 @@ function stronglyConnected(graph: Map<string, string[]>): string[][] {
 
 async function workspacePackages(root: string): Promise<Map<string, WorkspacePackage>> {
   const out = new Map<string, WorkspacePackage>();
-  const packagesDir = path.join(root, "packages");
-  for (const dir of (await fs.readdir(packagesDir)).sort()) {
-    if (TOOLING_PACKAGES.has(dir)) continue;
-    const manifest = path.join(packagesDir, dir, "package.json");
+  for (const dir of packageFolders(root).sort()) {
+    if (TOOLING_PACKAGES.has(path.basename(dir))) continue;
+    const manifest = path.join(dir, "package.json");
     const text = await fs.readFile(manifest, "utf-8").catch(() => null);
     if (!text) continue;
     const json = JSON.parse(text) as { name?: string; exports?: unknown; main?: string };
     if (json.name) {
       out.set(json.name, {
-        dir: path.join(packagesDir, dir),
+        dir,
         exports: json.exports,
         main: json.main,
       });

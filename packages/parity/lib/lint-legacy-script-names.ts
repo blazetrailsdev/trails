@@ -13,10 +13,9 @@
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { findLegacyScriptNames, reportHits } from "./legacy-script-names.js";
+import { ROOT_DIR } from "./root.js";
 
 export const description = "gate against reintroduced legacy compare-script spellings";
-
-const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
 export async function main(_argv: string[] = []): Promise<number> {
   const hits = await findLegacyScriptNames(ROOT_DIR);

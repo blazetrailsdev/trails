@@ -23,10 +23,9 @@ import * as ts from "typescript-5";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "../conventions.js";
 import { normalize } from "../test-compare/compare.js";
 import { extractTestsFromSource } from "../test-compare/extract-ts-core.js";
+import { ROOT_DIR } from "../root.js";
 
 export const description = "API and test parity for a ported Rails application";
-
-const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 
 export interface AppEntry {
   /** The `vendor/<source>/<ref>` tree the app is read from. */

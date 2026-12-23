@@ -27,7 +27,7 @@
  */
 import type { Manifests } from "./manifests.js";
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
-import parityConfig from "../../../../parity.config.js";
+import { parityConfig } from "../root.js";
 import * as path from "path";
 import { readFile, readdir, stat } from "fs/promises";
 import { fileURLToPath } from "url";

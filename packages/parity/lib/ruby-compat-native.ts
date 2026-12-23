@@ -9,6 +9,7 @@
  * the counts for the stats DB; `--package <name>` scopes the population.
  */
 import ts from "typescript-6";
+import { ROOT_DIR } from "./root.js";
 import {
   type NativeRow,
   isCountedCall,
@@ -21,7 +22,7 @@ import {
 export const description =
   "report native-form helper calls listed in ruby-compat-native-required.json";
 
-const ROOT = new URL("../../../", import.meta.url).pathname;
+const ROOT = `${ROOT_DIR}/`;
 const SOURCE = /^@blazetrails\/ruby-compat(\/|$)/;
 
 type Counts = Record<string, Record<string, number>>;

@@ -1,15 +1,15 @@
 #!/usr/bin/env -S pnpm exec tsx
 import { readdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 
 import { PACKAGE_DIR_OVERRIDES } from "./api-compare/config.js";
 import { SOURCES } from "./vendored.js";
+import { ROOT_DIR as REPO_ROOT } from "./root.js";
 
 export const description =
   "write (or --check) each package's mirrors field from the vendored lockfile";
 
-export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+export { REPO_ROOT };
 
 export interface Mirror {
   source: string;
