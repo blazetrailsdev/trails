@@ -487,8 +487,6 @@ class ApiExtractor
     @hash_locals = Set.new
     @namespace_stack = []
     @visibility_stack = [:public]
-    # The constants held by the locals of the body currently being walked,
-    # innermost last. See record_local_constant.
     @local_constants_stack = [{}]
     # Tracks whether the current module-scope is under a bare `module_function`
     # directive. Methods defined after such a directive become Ruby module
@@ -916,9 +914,6 @@ class ApiExtractor
     @namespace_stack.pop
   end
 
-  # Record the constant a local variable holds, for `class Invitation <
-  # invitation_base` (devise_invitable/invitation.rb:4-11). A local assigned
-  # anything else, or two different constants, holds nil.
   def record_local_constant(node)
     target = node[1]
     return unless target.is_a?(Array) && target[0] == :var_field &&
@@ -929,9 +924,6 @@ class ApiExtractor
     locals[name] = locals.key?(name) && locals[name] != value ? nil : value
   end
 
-  # `{ const: }` for a constant reference. An `if defined?(X)` / `else` adds the
-  # tested constant and the `else` arm, which `resolve_superclass_guards!`
-  # chooses between once every package has been extracted.
   def local_constant_value(node)
     return { const: qualified_const_name(node) } if constant_ref?(node)
     return nil unless node.is_a?(Array) && node[0] == :if &&
@@ -6343,8 +6335,6 @@ def run
   puts "\nWritten to #{output_path}"
 end
 
-# A superclass read from the `defined?(X)` arm of a local variable's `if` holds
-# only when some package trails ports declares X; otherwise the `else` arm's does.
 def resolve_superclass_guards!(extractors)
   extractors.each do |extractor|
     extractor.classes.each_value do |info|
