@@ -6,6 +6,7 @@ import { Parser as CP } from "../../lib/crass/parser.js";
 import { Tokenizer as CT } from "../../lib/crass/tokenizer.js";
 
 const filepaths = await Dir.globAsync("vendor/crass/v1.0.10/test/support/serialization/*.css");
+if (filepaths.length === 0) throw new Error("run `pnpm vendor:fetch --source crass`");
 
 describe("Serialization", () => {
   for (const filepath of filepaths) {

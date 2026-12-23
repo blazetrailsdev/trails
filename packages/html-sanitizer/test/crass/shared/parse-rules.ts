@@ -17,7 +17,7 @@ const styleRule = (value: string, tokens: Node[], children: Node[]) => ({
   children,
 });
 
-const property = (pos: number, name: string, value: string, children: Node[]) => ({
+const property = ([pos, colonPos]: number[], name: string, value: string, children: Node[]) => ({
   node: "property",
   name,
   value,
@@ -25,18 +25,18 @@ const property = (pos: number, name: string, value: string, children: Node[]) =>
   important: false,
   tokens: [
     { node: "ident", pos, raw: name, value: name },
-    { node: "colon", pos: pos + name.length, raw: ":" },
+    { node: "colon", pos: colonPos, raw: ":" },
     ...children,
   ],
 });
 
-const dimension = (pos: number, repr: string, unit = "fa5f06927cafe55msonormal") => ({
+const dimension = (pos: number, raw: string, repr: string) => ({
   node: "dimension",
   pos,
-  raw: `${repr}${unit}`,
+  raw,
   repr,
   type: "number",
-  unit,
+  unit: "fa5f06927cafe55msonormal",
   value: 1.7976931348623157e308,
 });
 
@@ -175,7 +175,7 @@ export function behavesLikeParsingAListOfRules(
       ],
       [
         { node: "whitespace", pos: 15, raw: " " },
-        property(16, "color", "#aaa", children),
+        property([16, 21], "color", "#aaa", children),
         { node: "semicolon", pos: 27, raw: ";" },
         { node: "whitespace", pos: 28, raw: "  " },
       ],
@@ -226,7 +226,7 @@ export function behavesLikeParsingAListOfRules(
     expect(tree).toEqual([
       styleRule("div", divTokens, [
         { node: "whitespace", pos: 5, raw: " " },
-        property(6, "height", "5e99999", children),
+        property([6, 12], "height", "5e99999", children),
       ]),
     ]);
   });
@@ -243,7 +243,7 @@ export function behavesLikeParsingAListOfRules(
     expect(tree).toEqual([
       styleRule("div", divTokens, [
         { node: "whitespace", pos: 5, raw: " " },
-        property(6, "margin", "-5e99999", children),
+        property([6, 12], "margin", "-5e99999", children),
       ]),
     ]);
   });
@@ -289,7 +289,7 @@ export function behavesLikeParsingAListOfRules(
         "p.5e1367490fa5f06927cafe55msonormal",
         [
           { node: "ident", pos: 0, raw: "p", value: "p" },
-          dimension(1, ".5e1367490"),
+          dimension(1, ".5e1367490fa5f06927cafe55msonormal", ".5e1367490"),
           { node: "whitespace", pos: 35, raw: " " },
         ],
         [],
@@ -300,7 +300,10 @@ export function behavesLikeParsingAListOfRules(
   it("should parse a property value that looks like an exponent", () => {
     const tree = parse("p { mso-style-name:5e1367490fa5f06927cafe55msonormal }");
 
-    const children = [dimension(19, "5e1367490"), { node: "whitespace", pos: 52, raw: " " }];
+    const children = [
+      dimension(19, "5e1367490fa5f06927cafe55msonormal", "5e1367490"),
+      { node: "whitespace", pos: 52, raw: " " },
+    ];
     expect(tree).toEqual([
       styleRule(
         "p",
@@ -310,7 +313,7 @@ export function behavesLikeParsingAListOfRules(
         ],
         [
           { node: "whitespace", pos: 3, raw: " " },
-          property(4, "mso-style-name", "5e1367490fa5f06927cafe55msonormal", children),
+          property([4, 18], "mso-style-name", "5e1367490fa5f06927cafe55msonormal", children),
         ],
       ),
     ]);
@@ -346,7 +349,7 @@ export function behavesLikeParsingAListOfRules(
         ],
         [
           { node: "whitespace", pos: 10, raw: " " },
-          property(11, "content", 'attr(data-foo) " "', children),
+          property([11, 18], "content", 'attr(data-foo) " "', children),
           { node: "semicolon", pos: 39, raw: ";" },
           { node: "whitespace", pos: 40, raw: " " },
         ],
@@ -379,7 +382,7 @@ export function behavesLikeParsingAListOfRules(
     expect(tree).toEqual([
       styleRule("div", divTokens, [
         { node: "whitespace", pos: 5, raw: " " },
-        property(6, "width", "expression(alert(1))", children),
+        property([6, 11], "width", "expression(alert(1))", children),
         { node: "semicolon", pos: 36, raw: ";" },
         { node: "whitespace", pos: 37, raw: " " },
       ]),
