@@ -965,6 +965,7 @@ export default defineConfig({
     globals: true,
     includeTaskLocation: true,
     clearMocks: false,
+    fsModuleCache: true,
     maxWorkers: TEST_FORKS,
     isolate: AR_SPLIT !== "cases",
     execArgv: ["--expose-gc"],

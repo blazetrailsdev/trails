@@ -1,7 +1,7 @@
 /**
  * The per-package summary trailmap's package pages read (RFC 0222, "Data"):
- * `pnpm parity:packages` writes `packages/parity/lib/output/package-summary.json`
- * with
+ * `pnpm parity:packages` writes `package-summary.json` to the config's
+ * `comparison` output directory with
  *
  *   - `packages[]` — one entry per `packages/<pkg>/package.json`: its Rails
  *     counterpart, description and `CLAUDE.md`, a count per JSDoc receipt tag
@@ -35,6 +35,8 @@ import { lineLeadingTag } from "../eslint/jsdoc-tag-line.mjs";
 import { SOURCES } from "./vendored.js";
 import {
   PACKAGE_DIR_OVERRIDES,
+  ROOT_PACKAGE_DIRS,
+  ROOT_PACKAGE_NAME,
   TS_ONLY_PACKAGES,
   packageSrcDir,
   ROOT_DIR as API_ROOT_DIR,
@@ -44,12 +46,17 @@ import { rowsOfKind } from "./api-compare/call-mismatch-baseline.js";
 import type { RowKind } from "./api-compare/call-mismatch-baseline.js";
 import { measure as measureSends } from "./send-count.js";
 import { TOOLING_PACKAGES } from "./tooling-packages.js";
+import { configOutputDir, packageFolders } from "./config.js";
 import { outputDir } from "./output-dir.js";
 
 export const description = "write the per-package summary trailmap's package pages read";
 
 export { ROOT_DIR };
-export const OUTPUT_PATH = "packages/parity/lib/output/package-summary.json";
+/** Repo-relative; `PARITY_OUTPUT_DIR` does not move it. */
+export const OUTPUT_PATH = path.join(
+  path.relative(ROOT_DIR, configOutputDir(parityConfig, ROOT_DIR, "comparison")),
+  "package-summary.json",
+);
 
 export const TAGS = [
   "noRailsEquivalent",
@@ -489,12 +496,13 @@ export function fileRows(api: ApiComparison | null, tests: TestComparison | null
 
 export async function summarize(root = ROOT_DIR): Promise<Summary> {
   const rel = (p: string) => path.relative(root, p).split(path.sep).join("/");
-  const packagesDir = path.join(root, "packages");
-  const names: string[] = [];
-  for (const d of (await fs.readdir(packagesDir)).sort()) {
-    if (TOOLING_PACKAGES.has(d)) continue;
-    if (await exists(path.join(packagesDir, d, "package.json"))) names.push(d);
+  const folders = new Map<string, string>();
+  for (const dir of packageFolders(root).sort()) {
+    const name = dir === root && ROOT_PACKAGE_NAME ? ROOT_PACKAGE_NAME : path.basename(dir);
+    if (TOOLING_PACKAGES.has(name)) continue;
+    if (await exists(path.join(dir, "package.json"))) folders.set(name, dir);
   }
+  const claudeMdOf = (dir: string) => path.posix.join(rel(dir), "CLAUDE.md");
 
   const claudeSections: ClaudeSection[] = [];
   const porting = (
@@ -505,7 +513,8 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
     .filter((f) => f.endsWith(".md"))
     .sort()
     .map((f) => `docs/porting/${f}`);
-  for (const file of ["CLAUDE.md", ...porting, ...names.map((n) => `packages/${n}/CLAUDE.md`)]) {
+  const claudeFiles = ["CLAUDE.md", ...porting, ...[...folders.values()].map(claudeMdOf)];
+  for (const file of new Set(claudeFiles)) {
     const p = path.join(root, file);
     if (await exists(p))
       claudeSections.push(...parseClaudeSections(file, await fs.readFile(p, "utf-8")));
@@ -538,23 +547,22 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
     mismatches: { package: string; rubyFile: string; rubyName: string }[];
   }>(path.join(outputDir("api-compare", root), "param-name-mismatches.json"));
 
-  const sendCounts = await measureSends(packagesDir);
+  const single = folders.get(ROOT_PACKAGE_NAME ?? "") === root;
+  const [sourceDir, ...testDirs] = single ? ROOT_PACKAGE_DIRS : ["lib", "."];
+  const sendCounts = await measureSends(path.join(root, single ? sourceDir : "packages"));
 
   const packages: PackageSummary[] = [];
   const tagSites: TagSite[] = [];
-  for (const name of names) {
-    const dir = path.join(packagesDir, name);
+  for (const [name, dir] of folders) {
     const pkgJson = JSON.parse(await fs.readFile(path.join(dir, "package.json"), "utf-8")) as {
       description?: string;
     };
-    const claudeMd = (await exists(path.join(dir, "CLAUDE.md")))
-      ? `packages/${name}/CLAUDE.md`
-      : null;
+    const claudeMd = (await exists(path.join(dir, "CLAUDE.md"))) ? claudeMdOf(dir) : null;
 
     const tags = Object.fromEntries(
       TAGS.map((t) => [t, { PERMANENT: 0, CONVERGEABLE: 0, none: 0 }]),
     ) as PackageSummary["tags"];
-    for (const f of await listFiles(path.join(dir, "lib"), isSource)) {
+    for (const f of await listFiles(path.join(dir, sourceDir), isSource)) {
       const text = await fs.readFile(f, "utf-8");
       for (const site of tagSitesIn(name, rel(f), text, claudeSections)) {
         tags[site.tag][site.receipt ?? "none"]++;
@@ -563,7 +571,8 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
     }
 
     const permanentSkips: Record<string, SkipTest[]> = {};
-    for (const f of await listFiles(dir, isTest)) {
+    const tests = await Promise.all(testDirs.map((d) => listFiles(path.join(dir, d), isTest)));
+    for (const f of tests.flat()) {
       const text = await fs.readFile(f, "utf-8");
       if (!text.includes("PERMANENT-SKIP:")) continue;
       for (const [anchor, rows] of Object.entries(permanentSkipsIn(rel(f), text, claudeSections))) {
@@ -607,7 +616,7 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
         extraSurfaceNovel: extra.length > 0 ? extra.reduce((n, [, m]) => n + m.novel, 0) : null,
         extraSurfaceTotal: extra.length > 0 ? extra.reduce((n, [, m]) => n + m.total, 0) : null,
         sends: Object.entries(sendCounts)
-          .filter(([f]) => f.split("/")[0] === name)
+          .filter(([f]) => single || f.split("/")[0] === name)
           .reduce((n, [, c]) => n + c, 0),
       },
       params:

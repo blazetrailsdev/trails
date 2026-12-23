@@ -28,6 +28,7 @@
     "packages/parity/test/api-compare/scope.test.ts",
     "packages/parity/test/app-compare/app-compare.test.ts",
     "packages/parity/test/cast-count.test.ts",
+    "packages/parity/test/comparison.test.ts",
     "packages/parity/test/config.test.ts",
     "packages/parity/test/conventions.test.ts",
     "packages/parity/test/engine/extract/ruby.test.ts",
