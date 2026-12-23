@@ -5,5 +5,18 @@
     "rootDir": "."
   },
   "include": ["test"],
-  "references": [{ "path": "./tsconfig.json" }, { "path": "../activemodel" }, { "path": "../date" }]
+  "references": [
+    {
+      "path": "./tsconfig.json"
+    },
+    {
+      "path": "../activemodel"
+    },
+    {
+      "path": "../date"
+    },
+    {
+      "path": "../actionview/tsconfig.test.json"
+    }
+  ]
 }

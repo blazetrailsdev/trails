@@ -1,3 +1,4 @@
+import "../../nokogiri/test/support/setup-extension.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Encoding, File, TypeError, rbCTrueClass, rbObjEncoding } from "@blazetrails/ruby-compat";
 import { LibXML } from "../lib/libxml-ruby.js";
