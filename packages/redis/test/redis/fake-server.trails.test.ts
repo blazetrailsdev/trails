@@ -130,7 +130,7 @@ describe("Client against a scripted server", () => {
           "a",
           block(() => {}),
         );
-        await expect(subscribed).rejects.toThrow(ProtocolError);
+        await expect(subscribed).rejects.toMatchObject({ klass: "RedisClient::ProtocolError" });
         await expect(subscribed).rejects.toThrow(`"f" (redis://127.0.0.1:${port})`);
       },
     );

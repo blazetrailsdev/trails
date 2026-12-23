@@ -18,7 +18,7 @@ export class SubscribedClient {
   async callV(command: unknown[]): Promise<unknown> {
     if (this._closed) throw new SubscriptionError("This client is closed");
 
-    return await this._client.callV(command);
+    return this._client.callV(command);
   }
 
   subscribe(...channels: unknown[]): Promise<void> {
@@ -84,9 +84,9 @@ export class SubscribedClient {
       await this.callV([start, ...channels]);
     }
 
-    let event: unknown[] | null;
+    let event: unknown[] | RedisClientError | null;
     while ((event = await this.nextEvent(timeout)) != null) {
-      if (event instanceof RedisClientError && event.klass === "RedisClient::CommandError") {
+      if (event instanceof RedisClientError) {
         const redisError = Client.ERROR_MAPPING.get(event.klass);
         if (redisError === undefined) throw new KeyError(`key not found: ${event.klass}`);
         throw new redisError(event.message);
@@ -100,14 +100,9 @@ export class SubscribedClient {
   }
 
   /** @internal */
-  protected async nextEvent(timeout: number): Promise<unknown[] | null> {
+  protected async nextEvent(timeout: number): Promise<unknown[] | RedisClientError | null> {
     if (this._closed) throw new SubscriptionError("This client is closed");
-    try {
-      return await this._client.nextEvent(timeout > 0 ? timeout : null);
-    } catch (error) {
-      if (!(error instanceof RedisClientError)) throw error;
-      Client.translateErrorBang(error);
-    }
+    return await this._client.nextEvent(timeout > 0 ? timeout : null);
   }
 }
 

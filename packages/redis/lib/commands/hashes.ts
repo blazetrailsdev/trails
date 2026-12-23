@@ -231,13 +231,10 @@ export const Hashes = {
     return this.sendCommand(args);
   },
 
-  hexpire(
-    this: CommandHost,
-    key: Key,
-    ttl: unknown,
-    fields: unknown[],
-    { nx = null, xx = null, gt = null, lt = null }: ExpireCondition = {},
-  ): Promise<number[]> {
+  hexpire(this: CommandHost, key: Key, ttl: unknown, ...fields: unknown[]): Promise<number[]> {
+    const { nx, xx, gt, lt } = (
+      rbObjIsKindOf(fields.at(-1), Hash) ? fields.pop() : {}
+    ) as ExpireCondition;
     fields = fields.flat(1);
     const args: unknown[] = ["hexpire", key, kernelInteger(ttl)];
     args.push(...Hashes.hashFieldExpirationCondition(nx, xx, gt, lt));
@@ -251,13 +248,10 @@ export const Hashes = {
     return this.sendCommand(["httl", key, "FIELDS", fields.length, ...fields]);
   },
 
-  hpexpire(
-    this: CommandHost,
-    key: Key,
-    ttl: unknown,
-    fields: unknown[],
-    { nx = null, xx = null, gt = null, lt = null }: ExpireCondition = {},
-  ): Promise<number[]> {
+  hpexpire(this: CommandHost, key: Key, ttl: unknown, ...fields: unknown[]): Promise<number[]> {
+    const { nx, xx, gt, lt } = (
+      rbObjIsKindOf(fields.at(-1), Hash) ? fields.pop() : {}
+    ) as ExpireCondition;
     fields = fields.flat(1);
     const args: unknown[] = ["hpexpire", key, kernelInteger(ttl)];
     args.push(...Hashes.hashFieldExpirationCondition(nx, xx, gt, lt));
