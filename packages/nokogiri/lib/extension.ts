@@ -62,6 +62,29 @@ function xmlCreateFileParserCtxt(filename: string): number {
   return withCStrings(cFunctions.xmlCreateFileParserCtxt, filename);
 }
 
+function htmlCreatePushParserCtxt(
+  sax: number,
+  userData: number,
+  filename: string | null,
+  enc: number,
+): number {
+  return withCStrings(
+    (cFilename) => cFunctions.htmlCreatePushParserCtxt(sax, userData, 0, 0, cFilename, enc),
+    filename,
+  );
+}
+
+function htmlParseChunk(ctxt: number, chunk: string | Uint8Array, terminate: number): number {
+  return withBuffer(
+    (cChunk, size) => cFunctions.htmlParseChunk(ctxt, cChunk, size, terminate),
+    chunk,
+  );
+}
+
+function xmlParseCharEncoding(name: string): number {
+  return withCStrings(cFunctions.xmlParseCharEncoding, name);
+}
+
 function xmlSwitchEncodingName(ctxt: number, encoding: string): number {
   return withCStrings((cEncoding) => cFunctions.xmlSwitchEncodingName(ctxt, cEncoding), encoding);
 }
@@ -71,6 +94,38 @@ function htmlNewDoc(uri: string | null, externalId: string | null): number {
     (...strings) => cFunctions.htmlNewDoc(...(strings as [number, number])),
     uri,
     externalId,
+  );
+}
+
+function htmlReadIO(
+  ioread: number,
+  ioclose: number,
+  ioctx: number,
+  url: string | null,
+  encoding: string | null,
+  options: number,
+): number {
+  return withCStrings(
+    (cUrl, cEnc) => cFunctions.htmlReadIO(ioread, ioclose, ioctx, cUrl, cEnc, options),
+    url,
+    encoding,
+  );
+}
+
+function htmlReadMemory(
+  buffer: string | Uint8Array,
+  url: string | null,
+  encoding: string | null,
+  options: number,
+): number {
+  return withBuffer(
+    (cBuffer, size) =>
+      withCStrings(
+        (cUrl, cEnc) => cFunctions.htmlReadMemory(cBuffer, size, cUrl, cEnc, options),
+        url,
+        encoding,
+      ),
+    buffer,
   );
 }
 
@@ -348,7 +403,11 @@ Nokogiri.LibXml2 = {
   XmlParserInputStruct,
   XmlSAXHandlerStruct,
   XmlTreeCommonStruct,
+  htmlCreatePushParserCtxt,
   htmlNewDoc,
+  htmlParseChunk,
+  htmlReadIO,
+  htmlReadMemory,
   htmlTagLookup,
   xmlAddDocEntity,
   xmlCreateFileParserCtxt,
@@ -362,6 +421,7 @@ Nokogiri.LibXml2 = {
   xmlNewDoc,
   xmlNewDocPI,
   xmlNodeSetName,
+  xmlParseCharEncoding,
   xmlReadIO,
   xmlSplitQName2,
   xmlStrdup,

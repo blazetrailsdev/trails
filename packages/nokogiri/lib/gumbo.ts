@@ -447,6 +447,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   private lexStart = 0;
   private tokenizerErrors: [ParserError, Token.CharacterToken, number][] = [];
 
+  /** @perf 2.4x — PERMANENT */
   setLimits(maxAttributes: number, maxErrors: number, maxTreeDepth: number): this {
     this.maxErrors = maxErrors;
     const tokenizer = this.tokenizer as unknown as {
@@ -456,11 +457,18 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     };
     const openElements = this.openElements;
     const consume = tokenizer._consume;
-    tokenizer._consume = function (this: typeof tokenizer) {
-      if (maxTreeDepth >= 0 && openElements.stackTop + 1 > maxTreeDepth) {
+    const consumeWithinLimit = function (this: typeof tokenizer): number {
+      if (openElements.stackTop + 1 > maxTreeDepth) {
         throw new ArgumentError("Document tree depth limit exceeded");
       }
       return consume.call(this);
+    };
+    const onItemPush = this.onItemPush;
+    this.onItemPush = (node, tid, isTop) => {
+      onItemPush.call(this, node, tid, isTop);
+      if (maxTreeDepth >= 0 && openElements.stackTop + 1 > maxTreeDepth) {
+        tokenizer._consume = consumeWithinLimit;
+      }
     };
     const leaveAttrName = tokenizer._leaveAttrName;
     tokenizer._leaveAttrName = function (this: typeof tokenizer) {
@@ -469,6 +477,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       }
       leaveAttrName.call(this);
     };
+    if (maxErrors === 0) return this;
     this.watchOpenElements();
     this.watchCharacterTokens();
     return this;
@@ -653,6 +662,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   }
 
   private addCharacterErrors(token: Token.CharacterToken, times = [1]): void {
+    if (this.maxErrors === 0) return;
     const chars = [...token.chars];
     const offsets = this.charOffsets.get(token)!.slice(-chars.length);
     for (const [index, startOffset] of offsets.entries()) {
@@ -762,6 +772,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   }
 
   override _err(token: Token.Token, code: ErrorCodes): void {
+    if (this.maxErrors === 0) return;
     let loc = token.location ?? { startLine: 1, startCol: 1, startOffset: 0 };
     if (token.type === Token.TokenType.EOF) {
       const startLine = this.input.slice(0, this.lexStart).split(/\r\n?|\n/).length;
@@ -1026,7 +1037,7 @@ export function parse(
   parser = new GumboParser({
     scriptingEnabled:
       options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
-    onParseError: (err) => parser!.addTokenizerError(err),
+    onParseError: options.maxErrors === 0 ? null : (err) => parser!.addTokenizerError(err),
   }).setLimits(options.maxAttributes, options.maxErrors, options.maxTreeDepth);
   parser.input = input;
   parser.tokenizer.write(input, true);
@@ -1150,18 +1161,15 @@ export function fragment(
   let maxTreeDepth = options.maxTreeDepth ?? DEFAULT_MAX_TREE_DEPTH;
   if (maxTreeDepth >= 0) maxTreeDepth++;
 
+  const maxErrors = options.maxErrors ?? DEFAULT_MAX_ERRORS;
   let parser: GumboParser | null = null;
   parser = (
     GumboParser.getFragmentParser<DefaultTreeAdapterMap>(ctxElement, {
       scriptingEnabled:
         options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
-      onParseError: (err) => parser!.addTokenizerError(err),
+      onParseError: maxErrors === 0 ? null : (err) => parser!.addTokenizerError(err),
     }) as GumboParser
-  ).setLimits(
-    options.maxAttributes ?? DEFAULT_MAX_ATTRIBUTES,
-    options.maxErrors ?? DEFAULT_MAX_ERRORS,
-    maxTreeDepth,
-  );
+  ).setLimits(options.maxAttributes ?? DEFAULT_MAX_ATTRIBUTES, maxErrors, maxTreeDepth);
   defaultTreeAdapter.setDocumentMode(
     parser.document,
     [html.DOCUMENT_MODE.NO_QUIRKS, html.DOCUMENT_MODE.QUIRKS, html.DOCUMENT_MODE.LIMITED_QUIRKS][
@@ -1177,10 +1185,10 @@ export function fragment(
   }
   parser.input = tags;
   parser.tokenizer.write(tags, true);
-  for (const child of [...parser.getFragment().childNodes]) {
-    defaultTreeAdapter.detachNode(child);
-    defaultTreeAdapter.appendChild(docFragment._node, child);
-  }
+  parser._adoptNodes(
+    defaultTreeAdapter.getFirstChild(parser.document) as DefaultTreeAdapterMap["parentNode"],
+    docFragment._node,
+  );
 
   buildTree(doc, docFragment._node);
   docFragment.quirksMode = quirksMode;

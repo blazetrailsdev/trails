@@ -78,6 +78,7 @@ _xmlNodeSetName
 _xmlNodeSetSpacePreserve
 _xmlOutputBufferClose
 _xmlOutputBufferCreateIO
+_xmlParseCharEncoding
 _xmlParseChunk
 _xmlParseDocument
 _xmlParseInNodeContext

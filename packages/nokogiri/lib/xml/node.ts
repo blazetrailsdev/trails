@@ -858,7 +858,7 @@ export class Node {
   }
 
   toXml(options: { saveWith?: number; encoding?: string | null; indent?: number } = {}): string {
-    options.saveWith ||= SaveOptions.DEFAULT_XML;
+    options.saveWith ??= SaveOptions.DEFAULT_XML;
     return this.serialize(options);
   }
 
@@ -866,7 +866,7 @@ export class Node {
     io: StringIO<string | Uint8Array>,
     options: { saveWith?: number; encoding?: string | null; indent?: number } = {},
   ): void {
-    options.saveWith ||= SaveOptions.DEFAULT_XML;
+    options.saveWith ??= SaveOptions.DEFAULT_XML;
     this.writeTo(io, options);
   }
 
@@ -906,7 +906,7 @@ export class Node {
     };
     const encoding =
       opts.encoding || opts[0] || (this.document as { encoding?: string | null } | null)?.encoding;
-    const saveOptions = opts.saveWith || opts[1] || SaveOptions.FORMAT;
+    const saveOptions = opts.saveWith ?? opts[1] ?? SaveOptions.FORMAT;
     const indentTimes = opts.indent ?? 2;
     const indentText = opts.indentText || " ";
 
@@ -941,7 +941,7 @@ export class Node {
     saveOption: number,
     options: { saveWith?: number; encoding?: string | null },
   ): string {
-    if (!options.saveWith) options.saveWith = saveOption;
+    if (options.saveWith == null) options.saveWith = saveOption;
     return this.serialize(options);
   }
 

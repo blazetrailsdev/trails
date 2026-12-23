@@ -1418,7 +1418,7 @@
     }
   },
   "nokogiri": {
-    "rows": 50,
+    "rows": 57,
     "excluded": ["xml/comment.ts::Comment", "xml/element.ts::Element"],
     "unwalked": [],
     "residue": {
@@ -1433,8 +1433,15 @@
       "css/xpath-visitor.ts::DoctypeConfig": "Nokogiri::CSS::XPathVisitor::DoctypeConfig",
       "css/xpath-visitor.ts::XPathVisitor": "Nokogiri::CSS::XPathVisitor",
       "gumbo.ts::Gumbo": "Nokogiri::Gumbo",
+      "html4.ts::HTML4": "Nokogiri::HTML4",
+      "html4/document-fragment.ts::DocumentFragment": "Nokogiri::HTML4::DocumentFragment",
       "html4/document.ts::Document": "Nokogiri::HTML4::Document",
       "html4/element-description.ts::ElementDescription": "Nokogiri::HTML4::ElementDescription",
+      "html4/encoding-reader.ts::EncodingReader": "Nokogiri::HTML4::EncodingReader",
+      "html4/encoding-reader.ts::EncodingReader.EncodingFound": "Nokogiri::HTML4::EncodingReader::EncodingFound",
+      "html4/encoding-reader.ts::EncodingReader.SAXHandler": "Nokogiri::HTML4::EncodingReader::SAXHandler",
+      "html4/sax/parser.ts::Parser": "Nokogiri::HTML4::SAX::Parser",
+      "html4/sax/push-parser.ts::PushParser": "Nokogiri::HTML4::SAX::PushParser",
       "html5.ts::HTML5": "Nokogiri::HTML5",
       "html5/builder.ts::Builder": "Nokogiri::HTML5::Builder",
       "html5/document-fragment.ts::DocumentFragment": "Nokogiri::HTML5::DocumentFragment",

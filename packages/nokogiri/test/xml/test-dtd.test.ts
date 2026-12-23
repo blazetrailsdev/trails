@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { File } from "@blazetrails/ruby-compat";
-import "../../lib/index.js";
+import { Nokogiri } from "../../lib/index.js";
 import { Document } from "../../lib/xml/document.js";
 import { DTD } from "../../lib/xml/dtd.js";
 
@@ -25,8 +25,7 @@ describe("TestDTD", () => {
     expect(dtd!.externalId).toBe("bar");
   });
 
-  // BLOCKED: nokogiri-html4-document-and-fragment
-  it.skip("html_dtd", () => {
+  it("html_dtd", () => {
     const table: [string, string, boolean, boolean][] = [
       [
         "MathML 2.0",
@@ -83,7 +82,7 @@ describe("TestDTD", () => {
       ["HTML 5 legacy compatible", '<!DOCTYPE HTML SYSTEM "about:legacy-compat">', true, true],
     ];
     for (const [name, dtdStr, htmlP, html5P] of table) {
-      const doc = Document.parse(dtdStr);
+      const doc = Nokogiri.parse(dtdStr);
       const dtd = doc.internalSubset;
       expect(dtd, name).toBeInstanceOf(DTD);
       expect(dtd!.isHtmlDtd(), name).toBe(htmlP);
