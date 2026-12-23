@@ -195,7 +195,7 @@ export class Parser {
     let tail = "";
 
     for (let index = string.length - 1; index >= 0 && tail.length < 64; index--) {
-      tail = string[index].slice(-64) + tail;
+      tail = this.utf8(string[index].slice(-64)) + tail;
     }
 
     tail = this.utf8(forceEncoding(b(tail), Encoding.UTF_8) as string);

@@ -100,4 +100,11 @@ describe("Crass::Tokenizer", () => {
   it("skips a long run of adjacent comments without recursing, as consume does", () => {
     expect(Tokenizer.tokenize("/**/".repeat(50_000))).toHaveLength(0);
   });
+
+  it("separates a range tail whose window cuts a surrogate pair, as range_fuses? does", () => {
+    for (const pad of ["", "a"]) {
+      const css = `b:"${"😀".repeat(40)}${pad}"U+4/**/?`;
+      expect(Parser.stringify(Parser.parseProperties(css))).toBe(css);
+    }
+  });
 });
