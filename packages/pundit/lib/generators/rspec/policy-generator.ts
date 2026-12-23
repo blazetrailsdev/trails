@@ -12,9 +12,10 @@ export class PolicyGenerator extends NamedBase {
     this.methodAdded("createPolicySpec");
   }
 
+  /** @missingRailsArgs template — PERMANENT */
   async createPolicySpec(): Promise<void> {
     await this.template(
-      "policy_spec.ts",
+      "policy_spec.ts.tt",
       File.join(
         "spec/policies",
         ...this.classPath(),

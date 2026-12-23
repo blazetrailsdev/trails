@@ -1,4 +1,4 @@
-import { rbCClass, rbObjClass, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import type {} from "@blazetrails/vitest-matchers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PolicyFinder, Pundit } from "../lib/pundit.js";
 import { double } from "./spec-helper.js";
@@ -26,11 +26,11 @@ describe("Pundit::PolicyFinder", () => {
   });
 
   describe("SUFFIX", () => {
-    it("is expected to eq Policy", () => {
+    it('expect(described_class::SUFFIX).to eq "Policy"', () => {
       expect(PolicyFinder.SUFFIX).toBe("Policy");
     });
 
-    it("is expected to eq PolicyFinder::SUFFIX", () => {
+    it("expect(Pundit::SUFFIX).to eq(described_class::SUFFIX)", () => {
       expect(Pundit.SUFFIX).toBe(PolicyFinder.SUFFIX);
     });
   });
@@ -49,7 +49,7 @@ describe("Pundit::PolicyFinder", () => {
     describe("policy is nil", () => {
       it("returns nil", () => {
         vi.spyOn(subject, "policy").mockReturnValue(null);
-        expect(subject.scope()).toBeNull();
+        expect(subject.scope()).toEqualRuby(null);
       });
     });
   });
@@ -147,7 +147,7 @@ describe("Pundit::PolicyFinder", () => {
       it("returns nil", () => {
         const object = new PolicyFinder(Foo);
 
-        expect(object.policy()).toBeNull();
+        expect(object.policy()).toEqualRuby(null);
       });
     });
   });
@@ -172,7 +172,7 @@ describe("Pundit::PolicyFinder", () => {
     describe("object responds to model_name", () => {
       it("returns the param_key", () => {
         const subject = new PolicyFinder(comment);
-        expect(rbObjRespondTo(subject.object, "modelName")).toBe(true);
+        expect(subject.object).toRespondTo("modelName");
         expect(subject.paramKey()).toBe("comment_four_five_six");
       });
     });
@@ -180,8 +180,8 @@ describe("Pundit::PolicyFinder", () => {
     describe("object is a class", () => {
       it("returns the param_key", () => {
         const subject = new PolicyFinder(Article);
-        expect(rbObjRespondTo(subject.object, "modelName")).toBe(false);
-        expect(rbObjClass(subject.object)).toBe(rbCClass);
+        expect(subject.object).not.toRespondTo("modelName");
+        expect(subject.object).toBeInstanceOf(Function);
         expect(subject.paramKey()).toBe("article");
       });
     });
@@ -189,9 +189,9 @@ describe("Pundit::PolicyFinder", () => {
     describe("object is an instance of a class", () => {
       it("returns the param_key", () => {
         const subject = new PolicyFinder(article);
-        expect(rbObjRespondTo(subject.object, "modelName")).toBe(false);
-        expect(rbObjClass(subject.object)).not.toBe(rbCClass);
-        expect(rbObjClass(subject.object)).toBe(Article);
+        expect(subject.object).not.toRespondTo("modelName");
+        expect(subject.object).not.toBeInstanceOf(Function);
+        expect(subject.object).toBeExactInstanceOf(Article);
 
         expect(subject.paramKey()).toBe("article");
       });
@@ -200,9 +200,9 @@ describe("Pundit::PolicyFinder", () => {
     describe("object is an array", () => {
       it("returns the param_key for the last element of the array", () => {
         const subject = new PolicyFinder([":project", article]);
-        expect(rbObjRespondTo(subject.object, "modelName")).toBe(false);
-        expect(rbObjClass(subject.object)).not.toBe(rbCClass);
-        expect(rbObjClass(subject.object)).toBe(Array);
+        expect(subject.object).not.toRespondTo("modelName");
+        expect(subject.object).not.toBeInstanceOf(Function);
+        expect(subject.object).toBeExactInstanceOf(Array);
 
         expect(subject.paramKey()).toBe("article");
       });

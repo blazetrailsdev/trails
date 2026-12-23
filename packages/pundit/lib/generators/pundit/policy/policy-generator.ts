@@ -13,9 +13,10 @@ export class PolicyGenerator extends NamedBase {
     this.hookFor("testFramework");
   }
 
+  /** @missingRailsArgs template — PERMANENT */
   async createPolicy(): Promise<void> {
     await this.template(
-      "policy.ts",
+      "policy.ts.tt",
       File.join(
         "app/policies",
         ...this.classPath(),

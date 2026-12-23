@@ -263,10 +263,10 @@ describe("Pundit::Authorization", () => {
       const post = new Post(user);
       const controller = new Controller(user, "update", params);
 
-      const instances = InstanceTracking.instances(PostPolicy);
-      expect(await controller.permittedAttributes(post)).toBeTruthy();
-      expect(await controller.permittedAttributes(post)).toBeTruthy();
-      expect(InstanceTracking.instances(PostPolicy) - instances).toBe(1);
+      await expect(async () => {
+        expect(await controller.permittedAttributes(post)).toBeTruthy();
+        expect(await controller.permittedAttributes(post)).toBeTruthy();
+      }).toChange(() => InstanceTracking.instances(PostPolicy), { by: 1 });
     });
   });
 
@@ -319,14 +319,15 @@ describe("Pundit::Authorization", () => {
       expect(controller.policyScope(DummyCurrentUser)).toBe(newUser);
     });
 
-    it("resets the pundit context", () => {
+    it("resets the pundit context", async () => {
       expect(controller.pundit().user).toBe(user);
 
       const newUser = double();
       controller.currentUser = newUser;
-      expect(controller.pundit().user).toBe(user);
-      controller.punditResetBang();
-      expect(controller.pundit().user).toBe(newUser);
+      await expect(() => controller.punditResetBang()).toChange(() => controller.pundit().user, {
+        from: user,
+        to: newUser,
+      });
     });
 
     it("clears pundit_policy_authorized? flag", () => {

@@ -29,6 +29,7 @@ export class PermitMatcher {
   /** @internal */
   private readonly _example: string | undefined;
 
+  /** @noRailsEquivalent PERMANENT */
   constructor(
     user: unknown,
     record: unknown,
@@ -39,6 +40,7 @@ export class PermitMatcher {
     this._example = example;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   async matches(policy: PolicyClass): Promise<boolean> {
     const violatingPermissions: string[] = [];
     for (const permission of this.permissions()) {
@@ -49,6 +51,7 @@ export class PermitMatcher {
     return violatingPermissions.length === 0;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   async doesNotMatch(policy: PolicyClass): Promise<boolean> {
     const violatingPermissions: string[] = [];
     for (const permission of this.permissions()) {
@@ -59,6 +62,7 @@ export class PermitMatcher {
     return violatingPermissions.length === 0;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   failureMessage(policy: PolicyClass): string {
     return (
       `Expected ${rbObjAsString(policy)} to grant ${toSentence(this.permissions())} on ` +
@@ -66,6 +70,7 @@ export class PermitMatcher {
     );
   }
 
+  /** @noRailsEquivalent PERMANENT */
   failureMessageWhenNegated(policy: PolicyClass): string {
     return (
       `Expected ${rbObjAsString(policy)} not to grant ${toSentence(this.permissions())} on ` +
@@ -122,6 +127,7 @@ export class Matchers {
     return Matchers._description;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   permit(user: unknown, record: unknown): PermitMatcher {
     return new PermitMatcher(user, record);
   }
@@ -167,10 +173,12 @@ const exampleGroup: ExampleGroup = {
   },
 };
 
+/** @noRailsEquivalent PERMANENT */
 export function permissions(...list: [...string[], () => unknown]): void {
   DSL.permissions.call(exampleGroup, ...list);
 }
 
+/** @noRailsEquivalent PERMANENT */
 export function permit(user: unknown, record: unknown): PermitMatcher {
   return Matchers.prototype.permit(user, record);
 }

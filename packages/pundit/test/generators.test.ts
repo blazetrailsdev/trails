@@ -46,8 +46,9 @@ describe("generators", () => {
             double("User") as never,
             double("User.all") as never,
           );
-          expect(() => scope.resolve()).toThrow(NoMethodError);
-          expect(() => scope.resolve()).toThrow(/WidgetPolicy::Scope/);
+          expect(() => scope.resolve()).toThrow(
+            new NoMethodError("You must define resolve() in WidgetPolicy::Scope"),
+          );
         });
       });
     });

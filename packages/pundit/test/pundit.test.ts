@@ -1,6 +1,6 @@
 import { Hash } from "@blazetrails/ruby-compat/hash";
-import { include, isModuleIncluded } from "@blazetrails/ruby-compat/include";
-import { stderr } from "@blazetrails/ruby-compat/process-adapter";
+import { include, rbModAncestors } from "@blazetrails/ruby-compat/include";
+import type {} from "@blazetrails/vitest-matchers";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -130,46 +130,60 @@ describe("Pundit", () => {
     });
 
     it("raises an error with the policy, query and record", async () => {
-      const error = await raised(Pundit.authorize(user, post, "isDestroy"));
-      expect(error).toBeInstanceOf(NotAuthorizedError);
-      expect(error.message).toBe("not allowed to PostPolicy#isDestroy this Post");
+      const authorizing = Pundit.authorize(user, post, "isDestroy");
+      await expect(authorizing).rejects.toThrow(
+        new NotAuthorizedError({
+          message: "not allowed to PostPolicy#isDestroy this Post",
+          query: "isDestroy",
+          record: post,
+          policy: new PostPolicy(user, post),
+        }),
+      );
+      const error = await raised(authorizing);
       expect(error.query).toBe("isDestroy");
       expect(error.record).toBe(post);
-      expect(error.policy.user).toBe(user);
-      expect(error.policy.record).toBe(post);
+      expect(error.policy).toMatchObject({ user, record: post });
       expect(error.policy).toBeInstanceOf(PostPolicy);
     });
 
     it("raises an error with the policy, query and record when the record is namespaced", async () => {
-      const error = await raised(
-        Pundit.authorize(user, [":project", ":admin", comment], "isDestroy"),
+      const authorizing = Pundit.authorize(user, [":project", ":admin", comment], "isDestroy");
+      await expect(authorizing).rejects.toThrow(
+        new NotAuthorizedError({
+          message: "not allowed to Project::Admin::CommentPolicy#isDestroy this Comment",
+          query: "isDestroy",
+          record: comment,
+          policy: new Project.Admin.CommentPolicy(user, comment),
+        }),
       );
-      expect(error).toBeInstanceOf(NotAuthorizedError);
-      expect(error.message).toBe(
-        "not allowed to Project::Admin::CommentPolicy#isDestroy this Comment",
-      );
+      const error = await raised(authorizing);
       expect(error.query).toBe("isDestroy");
       expect(error.record).toBe(comment);
-      expect(error.policy.user).toBe(user);
-      expect(error.policy.record).toBe(comment);
+      expect(error.policy).toMatchObject({ user, record: comment });
       expect(error.policy).toBeInstanceOf(Project.Admin.CommentPolicy);
     });
 
     it("raises an error with the policy, query and the class name when a Class is given", async () => {
-      const error = await raised(Pundit.authorize(user, Post, "isDestroy"));
-      expect(error).toBeInstanceOf(NotAuthorizedError);
-      expect(error.message).toBe("not allowed to PostPolicy#isDestroy Post");
+      const authorizing = Pundit.authorize(user, Post, "isDestroy");
+      await expect(authorizing).rejects.toThrow(
+        new NotAuthorizedError({
+          message: "not allowed to PostPolicy#isDestroy Post",
+          query: "isDestroy",
+          record: Post,
+          policy: new PostPolicy(user, Post),
+        }),
+      );
+      const error = await raised(authorizing);
       expect(error.query).toBe("isDestroy");
       expect(error.record).toBe(Post);
-      expect(error.policy.user).toBe(user);
-      expect(error.policy.record).toBe(Post);
+      expect(error.policy).toMatchObject({ user, record: Post });
       expect(error.policy).toBeInstanceOf(PostPolicy);
     });
 
     it("raises an error with a invalid policy constructor", async () => {
-      const error = await raised(Pundit.authorize(user, wiki, "isUpdate"));
-      expect(error).toBeInstanceOf(InvalidConstructorError);
-      expect(error.message).toBe("Invalid #<WikiPolicy> constructor is called");
+      await expect(Pundit.authorize(user, wiki, "isUpdate")).rejects.toThrow(
+        new InvalidConstructorError("Invalid #<WikiPolicy> constructor is called"),
+      );
     });
 
     describe("when passed a policy class", () => {
@@ -181,12 +195,10 @@ describe("Pundit", () => {
 
       it("doesn't cache the policy class", async () => {
         const cache = new Hash<unknown, unknown>();
-        const instances = InstanceTracking.instances(PublicationPolicy);
-
-        await Pundit.authorize(user, post, "isCreate", { policyClass: PublicationPolicy, cache });
-        await Pundit.authorize(user, post, "isCreate", { policyClass: PublicationPolicy, cache });
-
-        expect(InstanceTracking.instances(PublicationPolicy) - instances).toBe(2);
+        await expect(async () => {
+          await Pundit.authorize(user, post, "isCreate", { policyClass: PublicationPolicy, cache });
+          await Pundit.authorize(user, post, "isCreate", { policyClass: PublicationPolicy, cache });
+        }).toChange(() => InstanceTracking.instances(PublicationPolicy), { by: 2 });
       });
     });
 
@@ -213,8 +225,7 @@ describe("Pundit", () => {
 
         await Pundit.authorize(user, post, "isUpdate", { cache: customCache });
 
-        expect([...customCache.toH().keys()]).toEqual([post]);
-        expect(customCache.toH().get(post)).toBeInstanceOf(PostPolicy);
+        expect([...customCache.toH()]).toMatchObject([[post, expect.any(PostPolicy)]]);
       });
     });
   });
@@ -531,33 +542,20 @@ describe("Pundit", () => {
   });
 
   describe(".included", () => {
-    let output: string;
-
-    beforeEach(() => {
-      output = "";
-      vi.spyOn(stderr, "write").mockImplementation((chunk: unknown) => {
-        output += String(chunk);
-        return true;
-      });
-    });
-
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
-
-    it("includes Authorization module", () => {
+    it("includes Authorization module", async () => {
       const klass = class {};
 
-      include(klass, Pundit);
-      expect(output).not.toBe("");
+      await expect(() => include(klass, Pundit)).toOutput(undefined, "stderr");
 
-      expect(isModuleIncluded(klass, Pundit.Authorization)).toBe(true);
+      expect(rbModAncestors(klass)).toContain(Pundit.Authorization);
     });
 
-    it("warns about deprecation", () => {
+    it("warns about deprecation", async () => {
       const klass = class {};
-      include(klass, Pundit);
-      expect(output).toMatch(/^'include Pundit' is deprecated/);
+      await expect(() => include(klass, Pundit)).toOutput(
+        /^'include Pundit' is deprecated/,
+        "stderr",
+      );
     });
   });
 

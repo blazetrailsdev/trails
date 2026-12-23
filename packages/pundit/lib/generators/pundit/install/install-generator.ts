@@ -12,6 +12,6 @@ export class InstallGenerator extends Base {
   }
 
   async copyApplicationPolicy(): Promise<void> {
-    await this.template("application_policy.ts", `app/policies/application-policy${this.ext()}`);
+    await this.template("application_policy.ts.tt", `app/policies/application-policy${this.ext()}`);
   }
 }
