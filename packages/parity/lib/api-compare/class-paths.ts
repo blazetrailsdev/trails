@@ -218,6 +218,9 @@ const SEATED_PACKAGES = new Set([
   "omniauth-rails-csrf-protection",
   "omniauth-openid",
   "rack-openid",
+  "oauth2",
+  "snaky-hash",
+  "auth-sanitizer",
   "responders",
   "web-push",
   "zeitwerk",
@@ -487,6 +490,9 @@ async function testProjectFiles(dir: string): Promise<string[]> {
     (f) => !f.includes("*"),
   );
 }
+
+/** oauth2 loads auth-sanitizer isolated (`oauth2/auth_sanitizer.rb`), so its constants answer there only. */
+const ISOLATED_NAMESPACE = [/^Auth::Sanitizer\b/, "OAuth2::AUTH_SANITIZER"] as const;
 
 /**
  * trails spells a renamed token its own way in a constant too: `Handlers::ERB`
@@ -913,6 +919,7 @@ export async function collectClassPaths(only?: string): Promise<Map<string, Clas
         unexportedModules.push(`${dir}/lib/${entry.file}: ${entry.tsName} (${entry.fqn})`);
       } else unexported.push(`${dir}/lib/${entry.file}: ${entry.tsName} (${entry.fqn})`);
     }
+    for (const entry of entries) entry.fqn = entry.fqn.replace(...ISOLATED_NAMESPACE);
     byDir.set(dir, entries);
   }
   return byDir;

@@ -2411,6 +2411,19 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
 
+  packages/oauth2:
+    dependencies:
+      '@blazetrails/hashie':
+        specifier: workspace:*
+        version: link:../hashie
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/omniauth:
     dependencies:
       '@blazetrails/hashie':
@@ -3852,6 +3865,9 @@ importers:
       '@blazetrails/nokogiri':
         specifier: workspace:*
         version: link:../../packages/nokogiri
+      '@blazetrails/oauth2':
+        specifier: workspace:*
+        version: link:../../packages/oauth2
       '@blazetrails/omniauth':
         specifier: workspace:*
         version: link:../../packages/omniauth

@@ -1,0 +1,66 @@
+{
+  "name": "@blazetrails/oauth2",
+  "version": "0.1.0-alpha0.17",
+  "description": "OAuth 2 client for Trails, mirroring the oauth2 gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/oauth2"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/oauth2#readme",
+  "type": "module",
+  "main": "dist/oauth2.js",
+  "types": "dist/oauth2.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/oauth2.d.ts",
+      "default": "./dist/oauth2.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/hashie": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "auth-sanitizer",
+      "ref": "v0.2.7",
+      "sha": "598061e7eb43f3016365b38718411c2c67cd73e8"
+    },
+    {
+      "source": "oauth2",
+      "ref": "v2.1.0",
+      "sha": "33d0896e5454330d5b4eb8ede75b6073092609ce"
+    },
+    {
+      "source": "snaky_hash",
+      "ref": "v2.0.9",
+      "sha": "a63534472d3766540546f8fab6a36cc392ecddb2"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
