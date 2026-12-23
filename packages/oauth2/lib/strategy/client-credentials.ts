@@ -1,0 +1,21 @@
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import type { AccessToken } from "../access-token.js";
+import type { AccessTokenOptions, Params } from "../client.js";
+import { Base } from "./base.js";
+
+export class ClientCredentials extends Base {
+  authorizeUrl(): never {
+    throw new NotImplementedError("The authorization endpoint is not used in this strategy");
+  }
+
+  async getToken<T = AccessToken>(
+    params: Params = {},
+    opts: AccessTokenOptions = {},
+  ): Promise<T | null> {
+    params = { ...params, grant_type: "client_credentials" };
+    return this.client.getToken<T>(params, opts);
+  }
+}
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => ClientCredentials, null, "OAuth2::Strategy::ClientCredentials"]]);

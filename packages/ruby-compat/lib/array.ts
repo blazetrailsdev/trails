@@ -41,7 +41,7 @@ import {
 import { Base64 } from "./base64.js";
 import { Range } from "./range.js";
 import { b } from "./string/b.js";
-import { num2long, stringValue } from "./string/support.js";
+import { num2long, rbCheckStringType, stringValue } from "./string/support.js";
 import { TypeError } from "./type-error.js";
 
 /** `toofew` (`vendor/ruby/v3.3.11/pack.c:120`). */
@@ -1842,7 +1842,7 @@ function aryJoin1(obj: readonly unknown[], ary: readonly unknown[], sep: string)
         if (obj.includes(val)) throw new ArgumentError("recursive array join");
         return aryJoin1([...obj, val], val, sep);
       }
-      return toS(val);
+      return (typeof val === "object" ? rbCheckStringType(val) : null) ?? toS(val);
     })
     .join(sep);
 }

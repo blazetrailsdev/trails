@@ -74,6 +74,7 @@ export const packageEntries: Array<[string, string]> = [
     "../omniauth-rails-csrf-protection/lib/trails-csrf-protection.ts",
   ],
   ["@blazetrails/omniauth-openid", "../omniauth-openid/lib/omniauth-openid.ts"],
+  ["@blazetrails/omniauth-oauth2", "../omniauth-oauth2/lib/omniauth-oauth2.ts"],
   ["@blazetrails/useragent", "../useragent/lib/user-agent.ts"],
   ["@blazetrails/chunky-png", "../chunky-png/lib/chunky-png.ts"],
   ["@blazetrails/rqrcode-core", "../rqrcode-core/lib/rqrcode-core.ts"],

@@ -198,6 +198,7 @@ export const ROWLESS_PACKAGES = [
   "omniauth",
   "omniauth-rails-csrf-protection",
   "omniauth-openid",
+  "omniauth-oauth2",
   "rack-openid",
   "oauth2",
   "snaky-hash",

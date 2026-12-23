@@ -1,0 +1,564 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Hash, eachPair } from "@blazetrails/ruby-compat/hash";
+import { rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { rbObjAsString, rtest } from "@blazetrails/ruby-compat/object";
+import { Base64 } from "@blazetrails/ruby-compat/base64";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { strNew } from "@blazetrails/ruby-compat/string/bytes";
+import { URI, type Generic } from "@blazetrails/ruby-compat/uri";
+import { Formatter, type LoggerOptions } from "./logging-formatter.js";
+
+/** @noRailsEquivalent PERMANENT */
+export type Params = Record<string, unknown>;
+
+/** @noRailsEquivalent PERMANENT */
+export interface ParamsEncoder {
+  encode(params: Params | null): string | null;
+  decode(query: string | null): Params | null;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface RequestOptions {
+  timeout?: number;
+  openTimeout?: number;
+  paramsEncoder?: ParamsEncoder;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface ConnectionOptions {
+  request?: RequestOptions;
+  headers?: Record<string, string>;
+  params?: Params;
+  ssl?: Record<string, unknown>;
+  proxy?: unknown;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface AdapterRequest {
+  method: string;
+  headers: Record<string, string>;
+  body?: unknown;
+  redirect: "manual";
+  signal?: AbortSignal;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface AdapterResponse {
+  status: number;
+  headers: Iterable<[string, string]>;
+  arrayBuffer(): Promise<unknown>;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export type Adapter = (url: string, init: AdapterRequest) => Promise<AdapterResponse>;
+
+/** @noRailsEquivalent PERMANENT */
+export class ConnectionFailed extends StandardError {
+  readonly wrappedException: Error | null;
+
+  constructor(exc: Error | string) {
+    super(typeof exc === "string" ? exc : exc.message);
+    this.wrappedException = typeof exc === "string" ? null : exc;
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
+export class TimeoutError extends StandardError {
+  readonly wrappedException: Error | null;
+
+  constructor(exc: Error | string = "timeout") {
+    super(typeof exc === "string" ? exc : exc.message);
+    this.wrappedException = typeof exc === "string" ? null : exc;
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
+export class Headers extends Hash<string, string> {
+  private names = new Map<string, string>();
+
+  constructor(hash: object | null = null) {
+    super();
+    if (hash != null) this.update(hash);
+  }
+
+  override get(key: string): string | undefined {
+    return super.get(this.names.get(key.toLowerCase()) ?? key);
+  }
+
+  override set(key: string, val: unknown): this {
+    const lower = key.toLowerCase();
+    if (!this.names.has(lower)) this.names.set(lower, key);
+    return super.set(this.names.get(lower)!, Array.isArray(val) ? val.join(", ") : (val as string));
+  }
+
+  override delete(key: string): never {
+    const lower = key.toLowerCase();
+    const name = this.names.get(lower);
+    if (name === undefined) return null as never;
+    this.names.delete(lower);
+    return super.delete(name) as never;
+  }
+
+  override has(key: string): boolean {
+    return this.names.has(key.toLowerCase());
+  }
+
+  override isKey(key: string): boolean {
+    return this.has(key);
+  }
+
+  override update(other: object): this {
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- other may be a Hash (Map), which eachPair dispatches
+    eachPair(other as Record<string, string>, (key, value) => {
+      this.set(key, value);
+    });
+    return this;
+  }
+
+  initializeCopy(orig: Headers): this {
+    this.names = new Map();
+    super.clear();
+    return this.update(orig);
+  }
+}
+
+function escape(s: unknown): string {
+  return encodeURIComponent(rbObjAsString(s)).replace(
+    /[!'()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
+function unescape(s: string): string {
+  return s.replaceAll("+", " ").replace(/(?:%[0-9a-f]{2})+/gi, (m) =>
+    strNew(
+      m
+        .slice(1)
+        .split("%")
+        .map((hex) => Number.parseInt(hex, 16)),
+    ),
+  );
+}
+
+function sortedPairs(params: object): [string, unknown][] {
+  const pairs: [string, unknown][] = [];
+  // eslint-disable-next-line blazetrails/ruby-compat-native-required -- params may be a Hash (Map), which eachPair dispatches
+  eachPair(params as Params, (key, value) => pairs.push([key, value]));
+  return pairs.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+function encodePair(parent: string, value: unknown): string {
+  if (rbObjIsKindOf(value, Hash)) {
+    return sortedPairs(value as object)
+      .map(([key, val]) => encodePair(`${parent}%5B${escape(key)}%5D`, val))
+      .join("&");
+  } else if (Array.isArray(value)) {
+    const newParent = `${parent}%5B%5D`;
+    if (value.length === 0) return newParent;
+    return value.map((val) => encodePair(newParent, val)).join("&");
+  } else if (value == null) {
+    return parent;
+  } else {
+    return `${parent}=${escape(value)}`;
+  }
+}
+
+function queryPairs(query: string): [string, string | null][] {
+  return query
+    .split("&")
+    .filter((pair) => pair !== "")
+    .map((pair) => {
+      const index = pair.indexOf("=");
+      return index === -1
+        ? [unescape(pair), null]
+        : [unescape(pair.slice(0, index)), unescape(pair.slice(index + 1))];
+    });
+}
+
+function dehash(hash: Params, depth: number): unknown {
+  for (const [key, value] of Object.entries(hash)) {
+    if (rbObjIsKindOf(value, Hash)) hash[key] = dehash(value as Params, depth + 1);
+  }
+  const keys = Object.keys(hash);
+  return depth > 0 && keys.length > 0 && keys.every((k) => /^\d+$/.test(k))
+    ? sortedPairs(hash).map(([, value]) => value)
+    : hash;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export const NestedParamsEncoder: ParamsEncoder = {
+  encode(params) {
+    if (params == null) return null;
+    return sortedPairs(params)
+      .map(([key, value]) => encodePair(escape(key), value))
+      .join("&");
+  },
+
+  decode(query) {
+    if (query == null) return null;
+    const params = Object.create(null) as Params;
+    for (const [key, value] of queryPairs(query)) {
+      let context: Params | unknown[] = params;
+      const subkeys = key.match(/[^[\]]+(?:\]?\[\])?/g) ?? [];
+      for (const [i, match] of subkeys.entries()) {
+        const isArray = /[[\]]+$/.test(match);
+        const subkey = match.replace(/[[\]]+$/, "");
+        const isLast = i === subkeys.length - 1;
+        if (Array.isArray(context)) {
+          const last: unknown = context.at(-1);
+          if (!rbObjIsKindOf(last, Hash) || subkey in (last as Params)) {
+            context.push(Object.create(null));
+          }
+          context = context.at(-1) as Params;
+        }
+        if (!isLast || isArray) {
+          const current: unknown = context[subkey];
+          if (current != null && Array.isArray(current) !== isArray) {
+            throw new TypeError(
+              `expected ${isArray ? "Array" : "Hash"} (got ${Array.isArray(current) ? "Array" : typeof current === "string" ? "String" : "Hash"}) for param \`${subkey}'`,
+            );
+          }
+          context = (context[subkey] ??= isArray ? [] : Object.create(null)) as Params | unknown[];
+        }
+        if (isLast) {
+          if (Array.isArray(context)) context.push(value);
+          else context[subkey] = value;
+        }
+      }
+    }
+    return dehash(params, 0) as Params;
+  },
+};
+
+/** @noRailsEquivalent PERMANENT */
+export const FlatParamsEncoder: ParamsEncoder = {
+  encode(params) {
+    if (params == null) return null;
+    return sortedPairs(params)
+      .map(([key, value]) => {
+        const encodedKey = escape(key);
+        if (value == null) return encodedKey;
+        if (!Array.isArray(value)) return `${encodedKey}=${escape(value)}`;
+        if (value.length === 0) return `${encodedKey}=`;
+        return value.map((subValue) => `${encodedKey}=${escape(subValue)}`).join("&");
+      })
+      .join("&");
+  },
+
+  decode(query) {
+    if (query == null) return null;
+    const params = Object.create(null) as Params;
+    for (const [key, pairValue] of queryPairs(query)) {
+      const value = pairValue ?? true;
+      const current = params[key];
+      if (Array.isArray(current)) current.push(value);
+      else params[key] = current == null ? value : [current, value];
+    }
+    return params;
+  },
+};
+
+/** @noRailsEquivalent PERMANENT */
+export class Env {
+  method: string;
+  url: Generic;
+  body: unknown;
+  requestHeaders: Headers;
+  status: number | null = null;
+  responseHeaders: Headers | null = null;
+  request: RequestOptions;
+
+  constructor(
+    method: string,
+    url: Generic,
+    body: unknown,
+    requestHeaders: Headers,
+    request: RequestOptions,
+  ) {
+    this.method = method;
+    this.url = url;
+    this.body = body;
+    this.requestHeaders = requestHeaders;
+    this.request = request;
+  }
+
+  get params(): Params | null {
+    return (this.request.paramsEncoder ?? NestedParamsEncoder).decode(this.url.query);
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
+export class ConnectionResponse {
+  readonly env: Env;
+
+  constructor(env: Env) {
+    this.env = env;
+  }
+
+  get status(): number {
+    return this.env.status!;
+  }
+
+  get headers(): Headers {
+    return this.env.responseHeaders!;
+  }
+
+  get body(): unknown {
+    return this.env.body;
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
+export class ConnectionRequest {
+  readonly method: string;
+  path: string | null = null;
+  params: Params;
+  headers: Headers;
+  options: RequestOptions;
+  body: unknown = null;
+
+  constructor(method: string, params: Params, headers: Headers, options: RequestOptions) {
+    this.method = method;
+    this.params = params;
+    this.headers = headers;
+    this.options = options;
+  }
+
+  url(path: string, params: Params | null = null): void {
+    const [target, query = null] = path.split("#", 1)[0].split(/\?(.*)/s, 2);
+    this.path = target;
+    Object.assign(
+      this.params,
+      (this.options.paramsEncoder ?? NestedParamsEncoder).decode(query),
+      params,
+    );
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface Handler {
+  onRequest?(env: Env): void;
+  onComplete?(env: Env): void;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export class UrlEncoded implements Handler {
+  static mimeType = "application/x-www-form-urlencoded";
+
+  onRequest(env: Env): void {
+    const type = (env.requestHeaders.get("Content-Type") ?? "").split(";", 1)[0];
+    if (!rtest(env.body) || !(type === "" || type === UrlEncoded.mimeType)) return;
+
+    if (!rtest(env.requestHeaders.get("Content-Type"))) {
+      env.requestHeaders.set("Content-Type", UrlEncoded.mimeType);
+    }
+    if (typeof env.body === "string" || env.body instanceof Uint8Array) return;
+    env.body = (env.request.paramsEncoder ?? NestedParamsEncoder).encode(env.body as Params);
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
+export class ResponseLogger implements Handler {
+  private formatter: Formatter;
+
+  constructor(logger: unknown, options: LoggerOptions = {}) {
+    const { formatter: formatterClass = Formatter, ...rest } = options;
+    this.formatter = new formatterClass({ logger, options: rest });
+  }
+
+  onRequest(env: Env): void {
+    this.formatter.request(env);
+  }
+
+  onComplete(env: Env): void {
+    this.formatter.response(env);
+  }
+}
+
+const TIMEOUT_CODES = new Set([
+  "ETIMEDOUT",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+]);
+
+function wrapAdapterError(e: unknown): unknown {
+  if (!(e instanceof globalThis.Error)) return e;
+  if (e.name === "TimeoutError" && !(e instanceof StandardError)) return new TimeoutError(e);
+  const cause = e.cause as { code?: string; message?: string; name?: string } | undefined;
+  if (!(e instanceof TypeError) || cause == null) return e;
+  if (cause.name === "TimeoutError" || TIMEOUT_CODES.has(cause.code ?? "")) {
+    return new TimeoutError(new globalThis.Error(cause.message || cause.code, { cause: e }));
+  }
+  if (cause.code == null) return e;
+  return new ConnectionFailed(new globalThis.Error(cause.message || cause.code, { cause: e }));
+}
+
+/** @noRailsEquivalent PERMANENT */
+export class Connection {
+  readonly headers: Headers = new Headers();
+  readonly params: Params = Object.create(null) as Params;
+  readonly options: RequestOptions;
+  readonly ssl: Record<string, unknown>;
+  readonly proxy: unknown;
+  readonly handlers: Handler[] = [];
+  private fetch: Adapter | null = null;
+  private _urlPrefix!: Generic;
+
+  constructor(
+    url: string | null = null,
+    options: ConnectionOptions = {},
+    block?: (builder: Connection) => void,
+  ) {
+    this.options = { ...options.request };
+    this.ssl = { ...options.ssl };
+    this.proxy = options.proxy ?? null;
+    this.urlPrefix = url ?? "http:/";
+    if (options.params != null) Object.assign(this.params, options.params);
+    if (options.headers != null) this.headers.update(options.headers);
+    if (block) block(this);
+  }
+
+  get urlPrefix(): Generic {
+    return this._urlPrefix;
+  }
+
+  set urlPrefix(url: string | Generic) {
+    const uri = URI.parse(String(url));
+    Object.assign(this.params, this.paramsEncoder().decode(uri.query));
+    uri.query = null;
+    if (uri.user != null && uri.password != null) {
+      const [user, password] = [unescape(uri.user), unescape(uri.password)];
+      this.headers.set("Authorization", `Basic ${Base64.strictEncode64(`${user}:${password}`)}`);
+      uri.userinfo = null;
+    }
+    this._urlPrefix = uri;
+  }
+
+  get host(): string | null {
+    return this.urlPrefix.host;
+  }
+
+  request(name: string): void {
+    if (name !== "urlEncoded") throw new ArgumentError(`${name} is not a request middleware`);
+    this.handlers.push(new UrlEncoded());
+  }
+
+  response(name: string, logger: unknown = null, options: LoggerOptions = {}): void {
+    if (name !== "logger") throw new ArgumentError(`${name} is not a response middleware`);
+    this.handlers.push(new ResponseLogger(logger, options));
+  }
+
+  adapter(fetch: Adapter): void {
+    this.fetch = fetch;
+  }
+
+  buildUrl(url: string | Generic | null = null, extraParams: object | null = null): Generic {
+    const uri = this.buildExclusiveUrl(url);
+    const queryValues = Object.assign(
+      Object.create(null) as Params,
+      this.params,
+      this.paramsEncoder().decode(uri.query),
+    );
+    if (extraParams != null) mergeParams(queryValues, extraParams);
+    uri.query =
+      Object.keys(queryValues).length === 0 ? null : this.paramsEncoder().encode(queryValues);
+    return uri;
+  }
+
+  async runRequest(
+    method: string,
+    url: string,
+    body: unknown,
+    headers: object | null,
+    block?: (req: ConnectionRequest) => void,
+  ): Promise<ConnectionResponse> {
+    const req = new ConnectionRequest(
+      method,
+      Object.assign(Object.create(null) as Params, this.params),
+      rbObjDup(this.headers),
+      { ...this.options },
+    );
+    req.url(url);
+    if (headers != null) req.headers.update(headers);
+    if (rtest(body)) req.body = body;
+    if (block) block(req);
+
+    const uri = this.buildExclusiveUrl(req.path);
+    uri.query =
+      (req.options.paramsEncoder ?? NestedParamsEncoder).encode(
+        mergeParams(Object.create(null) as Params, req.params),
+      ) || null;
+    const env = new Env(method, uri, req.body, req.headers, req.options);
+    for (const handler of this.handlers) handler.onRequest?.(env);
+    await this.perform(env);
+    for (const handler of [...this.handlers].reverse()) handler.onComplete?.(env);
+    return new ConnectionResponse(env);
+  }
+
+  private paramsEncoder(): ParamsEncoder {
+    return this.options.paramsEncoder ?? NestedParamsEncoder;
+  }
+
+  private buildExclusiveUrl(url: string | Generic | null): Generic {
+    if (url === "") url = null;
+    const base = rbObjDup(this.urlPrefix);
+    if (url != null && base.path != null && !base.path.endsWith("/")) base.path = `${base.path}/`;
+    if (
+      typeof url === "string" &&
+      (url.startsWith("//") || !/^(?:https?:\/\/|\/|\.\/|\.\.\/)/.test(url))
+    ) {
+      url = `./${url}`;
+    }
+    const uri = url != null ? base.merge(url) : base;
+    if (uri.query === "") uri.query = null;
+    return uri;
+  }
+
+  private async perform(env: Env): Promise<void> {
+    const adapter = this.fetch ?? (globalThis.fetch as unknown as Adapter);
+    if (this.fetch == null && (Object.keys(this.ssl).length > 0 || this.proxy != null)) {
+      throw new NotImplementedError(
+        "The default fetch adapter takes no :ssl or :proxy option; pass an adapter from the connection block",
+      );
+    }
+    const timeout = env.request.timeout ?? env.request.openTimeout;
+    const init: AdapterRequest = {
+      method: env.method.toUpperCase(),
+      headers: env.requestHeaders.toJSON(),
+      redirect: "manual",
+    };
+    if (rtest(env.body)) init.body = env.body;
+    if (timeout != null) init.signal = AbortSignal.timeout(timeout * 1000);
+    try {
+      const response = await adapter(env.url.toString(), init);
+      const data = await response.arrayBuffer();
+      env.status = response.status;
+      env.responseHeaders = new Headers();
+      for (const [key, value] of response.headers) {
+        const current = env.responseHeaders.get(key);
+        env.responseHeaders.set(key, current == null ? value : `${current}, ${value}`);
+      }
+      env.body = data instanceof ArrayBuffer ? decodeBody(new Uint8Array(data)) : data;
+    } catch (e) {
+      throw wrapAdapterError(e);
+    }
+  }
+}
+
+function mergeParams(params: Params, other: object): Params {
+  // eslint-disable-next-line blazetrails/ruby-compat-native-required -- other may be a Hash (Map), which eachPair dispatches
+  eachPair(other as Params, (key, value) => {
+    params[key] = value;
+  });
+  return params;
+}
+
+function decodeBody(data: Uint8Array): string | Uint8Array {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data);
+  } catch {
+    return data;
+  }
+}

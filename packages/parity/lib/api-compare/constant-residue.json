@@ -1474,8 +1474,21 @@
     }
   },
   "oauth2": {
-    "rows": 16,
-    "excluded": [],
+    "rows": 34,
+    "excluded": [
+      "connection.ts::Connection",
+      "connection.ts::ConnectionFailed",
+      "connection.ts::ConnectionRequest",
+      "connection.ts::ConnectionResponse",
+      "connection.ts::Env",
+      "connection.ts::FlatParamsEncoder",
+      "connection.ts::Headers",
+      "connection.ts::NestedParamsEncoder",
+      "connection.ts::ResponseLogger",
+      "connection.ts::TimeoutError",
+      "connection.ts::UrlEncoded",
+      "logging-formatter.ts::Formatter"
+    ],
     "unwalked": [],
     "residue": {
       "auth-sanitizer/core.ts::Error": "OAuth2::AUTH_SANITIZER::Error",
@@ -1486,6 +1499,11 @@
       "auth-sanitizer/thing-filter.ts::ThingFilter": "OAuth2::AUTH_SANITIZER::ThingFilter",
       "auth-sanitizer/value-sanitizer.ts::ValueSanitizer": "OAuth2::AUTH_SANITIZER::ValueSanitizer",
       "auth-sanitizer/version.ts::Version": "OAuth2::AUTH_SANITIZER::Version",
+      "snaky-hash/extensions.ts::Extensions": "SnakyHash::Extensions",
+      "snaky-hash/serializer.ts::BackportedInstanceMethods": "SnakyHash::Serializer::BackportedInstanceMethods",
+      "snaky-hash/serializer.ts::ConvenienceInstanceMethods": "SnakyHash::Serializer::ConvenienceInstanceMethods",
+      "snaky-hash/serializer.ts::Modulizer": "SnakyHash::Serializer::Modulizer",
+      "snaky-hash/serializer.ts::Serializer": "SnakyHash::Serializer",
       "snaky-hash/snake.ts::Snake": "SnakyHash::Snake",
       "snaky-hash/snake.ts::SnakyModulizer": "SnakyHash::Snake::SnakyModulizer",
       "snaky-hash/snaky-hash.ts::Error": "SnakyHash::Error",
@@ -1499,6 +1517,14 @@
     "excluded": [],
     "unwalked": ["auth-hash.ts::AuthHash.InfoHash"],
     "residue": { "strategy.ts::Options": "OmniAuth::Strategy::Options" }
+  },
+  "omniauth-oauth2": {
+    "rows": 2,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "omniauth/strategies/oauth2.ts::CallbackError": "OmniAuth::Strategies::OAuth2::CallbackError"
+    }
   },
   "omniauth-openid": {
     "rows": 4,
