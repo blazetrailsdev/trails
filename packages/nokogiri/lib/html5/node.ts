@@ -58,7 +58,7 @@ export const Node = {
       preserveNewline?: boolean;
     };
     let encoding = opts.encoding || opts[0];
-    const saveOptions = opts.saveWith || opts[1] || SaveOptions.FORMAT;
+    const saveOptions = opts.saveWith ?? opts[1] ?? SaveOptions.FORMAT;
     const indentTimes = opts.indent != null && opts.indent !== false ? opts.indent : 2;
     const indentString = (opts.indentText || " ").repeat(indentTimes);
 

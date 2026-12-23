@@ -9,7 +9,6 @@ export default {
   units: [{ name: "nokogiri", tsRoot: "packages/nokogiri/lib", testRoot: "packages/nokogiri/test/", testGlobs: ["packages/nokogiri/test/**/*.test.ts"] }],
   unportedFiles: [
     { pattern: "/encoding_handler.rb", package: "nokogiri", reason: NOT_CALLED },
-    { pattern: "/html4.rb", package: "nokogiri", reason: NOT_CALLED },
     { pattern: "/html4/builder.rb", package: "nokogiri", reason: NOT_CALLED },
     { pattern: "/html4/entity_lookup.rb", package: "nokogiri", reason: NOT_CALLED },
     { pattern: "/xml/element_content.rb", package: "nokogiri", reason: NOT_CALLED },

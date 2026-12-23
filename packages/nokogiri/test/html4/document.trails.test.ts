@@ -1,5 +1,31 @@
 import { describe, expect, it } from "vitest";
+import { ArgumentError, StringIO, encode } from "@blazetrails/ruby-compat";
 import { HTML4, HTML5, XML } from "../../lib/index.js";
+
+describe("HTML4::Document", () => {
+  it.each([
+    '<meta charset="ISO-8859-1">',
+    '<meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1">',
+  ])("detects the encoding of binary input", (meta) => {
+    const html = Uint8Array.from(`${meta}<title>caf\xE9</title>`, (c) => c.charCodeAt(0));
+    expect(HTML4.parse(html).at("title")!.text()).toBe("café");
+    expect(HTML4.parse(new StringIO(html)).at("title")!.text()).toBe("café");
+  });
+
+  it.each([null, "ISO-8859-1"])("parses a fragment in the document's encoding, %s", (encoding) => {
+    const doc = HTML4.parse(new TextEncoder().encode("<p>s</p>"), null, encoding);
+    expect(doc.fragment(encode("<b>é</b>", "ISO-8859-1")).content).toBe("é");
+    expect(doc.fragment("<b>é</b>").content).toBe("Ã©");
+  });
+
+  it("keeps an explicit saveWith of 0", () => {
+    const doc = HTML4.parse("<p>a</p><div><p>c</p></div>");
+    const unformatted = "<html><body><p>a</p><div><p>c</p></div></body></html>";
+    expect(doc.serialize()).not.toContain(unformatted);
+    expect(doc.serialize({ saveWith: 0 })).toContain(unformatted);
+    expect(doc.toHtml({ saveWith: 0 })).toContain(unformatted);
+  });
+});
 
 describe("Nokogiri::HTML4::Document (trails)", () => {
   it("is an HTML document between XML::Document and HTML5::Document", () => {
@@ -57,5 +83,13 @@ describe("Nokogiri::HTML4::Document (trails)", () => {
     html.metaEncoding = "EUC-JP";
     html.atXpath("//meta")!.set("content", "text/html; utf-8");
     expect(html.metaEncoding).toBeNull();
+  });
+});
+
+describe("HTML4::SAX::PushParser", () => {
+  it("raises on an unknown encoding", () => {
+    expect(() => new HTML4.SAX.PushParser(undefined, null, "nope")).toThrow(
+      new ArgumentError("Unsupported Encoding"),
+    );
   });
 });

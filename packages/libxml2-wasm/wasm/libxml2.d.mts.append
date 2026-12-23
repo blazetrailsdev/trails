@@ -127,6 +127,7 @@ export declare const xmlNodeGetBase: (doc: XmlDocPtr, cur: XmlNodePtr) => Pointe
 export declare const xmlNodeGetSpacePreserve: (cur: XmlNodePtr) => number;
 export declare const xmlNodeSetName: (cur: XmlNodePtr, name: Pointer) => void;
 export declare const xmlNodeSetSpacePreserve: (cur: XmlNodePtr, val: number) => number;
+export declare const xmlParseCharEncoding: (name: Pointer) => number;
 export declare const xmlParseChunk: (
   ctxt: XmlParserCtxtPtr,
   chunk: Pointer,

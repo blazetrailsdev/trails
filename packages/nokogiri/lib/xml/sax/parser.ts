@@ -367,7 +367,7 @@ function xmlSaxParserMarshalAttributes(attributesLen: number, cAttributes: numbe
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-function nokoXmlSaxParserCallback(sig: string, callback: Callback): number {
+export function nokoXmlSaxParserCallback(sig: string, callback: Callback): number {
   const libxml = Nokogiri.LibXml2!;
   return libxml.addFunction((ctxt, ...args) => {
     const state = saxStates.get(ctxt)!;
