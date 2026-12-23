@@ -1,3 +1,6 @@
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { b } from "@blazetrails/ruby-compat/string/b";
+import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { stringValue, strlen } from "@blazetrails/ruby-compat/string/support";
 
 import { TokenScanner } from "./token-scanner.js";
@@ -187,10 +190,7 @@ export class Parser {
     return escaped;
   }
 
-  /**
-   * @internal
-   * @missingRailsName forceEncoding — PERMANENT
-   */
+  /** @internal */
   private static isRangeFuses(string: string[], text: string): boolean {
     let tail = "";
 
@@ -198,7 +198,7 @@ export class Parser {
       tail = string[index].slice(-64) + tail;
     }
 
-    tail = this.utf8(tail);
+    tail = this.utf8(forceEncoding(b(tail), Encoding.UTF_8) as string);
     if (tail.length > 15) tail = tail.slice(-15);
 
     const match = Parser.RE_UNICODE_RANGE_PREFIX.exec(tail);
