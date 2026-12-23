@@ -94,6 +94,7 @@ describe("Pundit in a generated app", { timeout: 300_000 }, () => {
       "run",
       "--config",
       "vitest.policies.config.ts",
+      "--no-color",
     );
     expect(output).toMatch(/Test Files .*2 skipped \(2\)/);
     expect(output).toMatch(/10 todo/);
