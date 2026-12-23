@@ -47,7 +47,7 @@ export async function _installResolveHook(loader: Loader): Promise<void> {
   }
   _resolveHookInstalled = true;
 
-  adapter.registerGenerationalLoader((path) => _reloadingLoader(path)?._generation);
+  adapter.registerGenerationalLoader(_generationOf);
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -64,6 +64,21 @@ function _reloadingLoader(path: string): Loader | undefined {
     }
   }
   return undefined;
+}
+
+/** @noRailsEquivalent PERMANENT */
+function _generationOf(path: string): number | undefined {
+  const loader = _reloadingLoader(path);
+  if (loader === undefined) return undefined;
+  for (const [realRoot, rootDir] of Object.entries(loader._realRoots)) {
+    if (!path.startsWith(`${realRoot}${getPath().sep}`)) continue;
+    const file = rootDir + path.slice(realRoot.length);
+    const loaded = loader._loadedGenerations[file];
+    if (loaded !== undefined && LOADED_FEATURES.includes(file)) {
+      return loaded === 1 ? undefined : loaded;
+    }
+  }
+  return loader._generation;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -115,12 +130,14 @@ function _evaluation(fname: string): (() => Promise<unknown>) | undefined {
   const thunk = isCurrent
     ? (compiledFileEvaluation(fname) ?? loader.imports?.[cref.path()])
     : undefined;
-  if (thunk !== undefined) return thunk;
-  if (isCurrent) _tableFallback(loader, fname);
+  if (thunk === undefined && isCurrent) _tableFallback(loader, fname);
 
   const url = getPath().pathToFileURL!(fname);
   if (!isCurrent) url.searchParams.set("zeitwerk", String(loader._generation));
-  return () => loadImport(url.href, loader.importer);
+  return () => {
+    loader._loadedGenerations[fname] = loader._generation;
+    return thunk !== undefined ? thunk() : loadImport(url.href, loader.importer);
+  };
 }
 
 setFileEvaluation(_evaluation);

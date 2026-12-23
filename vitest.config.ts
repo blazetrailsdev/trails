@@ -476,6 +476,10 @@ const alias = {
   "@blazetrails/turbo": path.resolve(__dirname, "packages/turbo/lib/turbo-trails.ts"),
   "@blazetrails/solid-queue/": path.resolve(__dirname, "packages/solid-queue/lib") + "/",
   "@blazetrails/solid-queue": path.resolve(__dirname, "packages/solid-queue/lib/index.ts"),
+  "@blazetrails/trails-tsc/ts-plugin": path.resolve(
+    __dirname,
+    "packages/trails-tsc/lib/lsp-plugin.ts",
+  ),
   "@blazetrails/trails-tsc/": path.resolve(__dirname, "packages/trails-tsc/lib") + "/",
   "@blazetrails/trails-tsc": path.resolve(__dirname, "packages/trails-tsc/lib/index.ts"),
   "@blazetrails/tsc-core": path.resolve(__dirname, "packages/tsc-core/lib/index.ts"),

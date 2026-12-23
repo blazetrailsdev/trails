@@ -1,6 +1,8 @@
 import type ts from "typescript-5";
+import { File } from "@blazetrails/ruby-compat/file";
 import { remapLine, type LineDelta, type TscPlugin } from "@blazetrails/tsc-core";
 import { createArModelsPlugin } from "./tsc-wrapper/ar-models-plugin.js";
+import { withFixtureSets, type FixtureFile } from "./tsc-wrapper/fixture-sets-plugin.js";
 import { parseSchemaTs } from "./tsc-wrapper/schema-ts-parser.js";
 import { tsParser, withTypeScript } from "./type-virtualization/ts-ast.js";
 import {
@@ -19,13 +21,26 @@ interface PluginCreateInfo {
   languageServiceHost: ts.LanguageServiceHost;
   project: {
     getCurrentDirectory(): string;
+    markAsDirty?(): void;
+    refreshDiagnostics?(): void;
     projectService?: { logger?: { info(message: string): void } };
   };
+  serverHost?: Pick<ts.server.ServerHost, "readDirectory" | "watchFile" | "watchDirectory">;
   config: { schema?: string };
 }
 
 type Columns = Record<string, Record<string, SchemaColumnValue>>;
-type AppModelsPlugin = TscPlugin & { models: ReadonlySet<string> };
+type AppModelsPlugin = TscPlugin & {
+  models: ReadonlySet<string>;
+  fixtureCallers: ReadonlySet<string>;
+};
+
+interface BuildInputs {
+  fixtureFiles?: readonly FixtureFile[];
+  tableNamePrefixes?: Readonly<Record<string, string>>;
+}
+
+const TABLE_NAME_PREFIXES = ".trails/table-name-prefixes.generated.json";
 
 const SCRIPT = /\.[cm]?tsx?$/u;
 
@@ -35,6 +50,10 @@ function isSource(p: string): boolean {
 
 function isInput(p: string): boolean {
   return isSource(p) || CONSTANT_TABLE.test(p);
+}
+
+function isVirtualized(plugin: AppModelsPlugin, p: string): boolean {
+  return plugin.models.has(p) || plugin.fixtureCallers.has(p);
 }
 
 interface Virtualized {
@@ -96,6 +115,7 @@ export function appModelsPlugin(
   files: ReadonlyMap<string, string>,
   schema?: { path: string; text: string },
   caches: Caches = { extends: new Map() },
+  { fixtureFiles = [], tableNamePrefixes }: BuildInputs = {},
 ): AppModelsPlugin {
   const {
     modelKeys,
@@ -129,19 +149,36 @@ export function appModelsPlugin(
     constantTable ??= new Map();
     for (const [cpath, row] of cached.rows) constantTable.set(cpath, row);
   }
-  const plugin = createArModelsPlugin({
+  const arModels = createArModelsPlugin({
     modelKeys,
     modelFiles: models,
     modelRegistry: registry,
     defaultModels,
     schemaColumnsByTable: schema === undefined ? {} : caches.schema!.columns,
+    tableNamePrefixes,
     constantTable,
   });
+  const plugin = withFixtureSets(
+    {
+      ...arModels,
+      virtualize: (filePath, source) =>
+        models.has(filePath) ? arModels.virtualize(filePath, source) : null,
+    },
+    fixtureFiles,
+    registry,
+  );
+  const fixtureCallers = new Set<string>();
+  if (fixtureFiles.length > 0) {
+    for (const [p, text] of files) {
+      if (isSource(p) && text.includes(".fixtures(")) fixtureCallers.add(p);
+    }
+  }
   return {
     ...plugin,
     models,
+    fixtureCallers,
     virtualize(filePath, source) {
-      if (!models.has(filePath)) return null;
+      if (!models.has(filePath) && !fixtureCallers.has(filePath)) return null;
       return withTypeScript(typescript, () => plugin.virtualize(filePath, source));
     },
   };
@@ -170,14 +207,48 @@ export function init(modules: { typescript: typeof ts }): {
         return snap !== undefined ? snap.getText(0, snap.getLength()) : origReadFile?.(p);
       };
 
+      const prefixesPath = `${cwd}/${TABLE_NAME_PREFIXES}`;
+      const fixturesDir = `${cwd}/test/fixtures`;
+      const fixturePaths = (): string[] =>
+        (
+          (info.serverHost ?? host).readDirectory?.(fixturesDir, [".yml", ".ts"], undefined, [
+            "**/*",
+          ]) ?? []
+        )
+          .filter((f) => !f.endsWith(".d.ts"))
+          .sort();
+      const tableNamePrefixes = (): Record<string, string> | undefined => {
+        const text = textOf(prefixesPath);
+        if (text === undefined) return undefined;
+        try {
+          return Object.fromEntries(
+            Object.entries(JSON.parse(text) as Record<string, string>).map(([file, prefix]) => [
+              File.expandPath(file, cwd),
+              prefix,
+            ]),
+          );
+        } catch (err) {
+          log(`could not read ${prefixesPath}: ${message(err)}`);
+          return undefined;
+        }
+      };
+
       const inputsKey = (): string =>
-        [...host.getScriptFileNames(), schemaPath]
-          .filter((f) => isInput(f))
+        [...host.getScriptFileNames().filter((f) => isInput(f)), schemaPath, prefixesPath]
+          .concat(fixturePaths())
           .map((f) => `${f}@${origGetVersion(f)}`)
           .join("\0");
 
       const caches: Caches = { extends: new Map() };
       const origGetProjectVersion = host.getProjectVersion?.bind(host);
+      const changed = (): void => {
+        info.project.markAsDirty?.();
+        info.project.refreshDiagnostics?.();
+      };
+      const watchers = [
+        info.serverHost?.watchFile(prefixesPath, changed, 2000),
+        info.serverHost?.watchDirectory(fixturesDir, changed, true),
+      ];
       if (origGetProjectVersion) {
         host.getProjectVersion = () => `${origGetProjectVersion()}+models`;
       }
@@ -190,6 +261,7 @@ export function init(modules: { typescript: typeof ts }): {
           if (isInput(f)) files.set(f, textOf(f) ?? "");
         }
         const schemaText = textOf(schemaPath);
+        const fixtures = fixturePaths();
         let plugin: AppModelsPlugin | null;
         try {
           plugin = appModelsPlugin(
@@ -197,17 +269,22 @@ export function init(modules: { typescript: typeof ts }): {
             files,
             schemaText === undefined ? undefined : { path: schemaPath, text: schemaText },
             caches,
+            {
+              fixtureFiles: fixtures.map((f) => ({
+                path: f.slice(fixturesDir.length + 1),
+                text: textOf(f) ?? "",
+              })),
+              tableNamePrefixes: tableNamePrefixes(),
+            },
           );
         } catch (err) {
           log(`could not read ${schemaPath}: ${message(err)}`);
           plugin = null;
         }
-        const tables = host
-          .getScriptFileNames()
-          .filter((f) => CONSTANT_TABLE.test(f))
-          .map((f) => `${f}@${origGetVersion(f)}`)
-          .join(",");
-        const version = `${origGetVersion(schemaPath)}:${tables}:${[...(plugin?.models ?? [])].join(",")}`;
+        const versioned = (paths: readonly string[]): string =>
+          paths.map((f) => `${f}@${origGetVersion(f)}`).join(",");
+        const tables = host.getScriptFileNames().filter((f) => CONSTANT_TABLE.test(f));
+        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? [])].join(",")}`;
         current = { key, plugin, version };
         return current;
       };
@@ -217,7 +294,7 @@ export function init(modules: { typescript: typeof ts }): {
         virtualized.delete(p);
         if (!isSource(p)) return text;
         const { plugin } = pluginFor();
-        if (plugin === null || !plugin.models.has(p)) return text;
+        if (plugin === null || !isVirtualized(plugin, p)) return text;
         try {
           const output = plugin.virtualize(p, text);
           if (output === null) return text;
@@ -233,7 +310,7 @@ export function init(modules: { typescript: typeof ts }): {
         const version = origGetVersion(p);
         if (!isSource(p)) return version;
         const { plugin, version: inputs } = pluginFor();
-        return plugin?.models.has(p) ? `${version}+${inputs}` : version;
+        return plugin !== null && isVirtualized(plugin, p) ? `${version}+${inputs}` : version;
       };
       host.getScriptSnapshot = (p) => {
         const snap = origGetSnapshot(p);
@@ -249,10 +326,15 @@ export function init(modules: { typescript: typeof ts }): {
         };
       }
 
-      return remappedLanguageService(info.languageService, (p) => {
+      const service = remappedLanguageService(info.languageService, (p) => {
         const v = virtualized.get(p);
         return v === undefined || v.deltas.length === 0 ? undefined : v;
       });
+      service.dispose = () => {
+        for (const watcher of watchers) watcher?.close();
+        info.languageService.dispose();
+      };
+      return service;
     },
   };
 }
@@ -479,6 +561,26 @@ function remappedLanguageService(
   };
   proxy.getCompletionEntryDetails = (fileName, position, ...rest) =>
     service.getCompletionEntryDetails(fileName, forward(fileName, position), ...rest);
+  proxy.organizeImports = (...args) => fileChanges(service.organizeImports(...args));
+  proxy.getEditsForFileRename = (...args) => fileChanges(service.getEditsForFileRename(...args));
+  proxy.getNavigateToItems = (...args) =>
+    service
+      .getNavigateToItems(...args)
+      .filter((item) => !dropped(item.fileName, item.textSpan))
+      .map((item) => ({ ...item, textSpan: span(item.fileName, item.textSpan) }));
+  proxy.provideInlayHints = (fileName, textSpan, ...rest) =>
+    service
+      .provideInlayHints(fileName, virtualSpan(fileName, textSpan), ...rest)
+      .filter((hint) => !dropped(fileName, { start: hint.position, length: 0 }))
+      .map((hint) => ({
+        ...hint,
+        position: span(fileName, { start: hint.position, length: 0 }).start,
+        ...(hint.displayParts && {
+          displayParts: hint.displayParts.map((part) =>
+            part.span && part.file ? { ...part, span: span(part.file, part.span) } : part,
+          ),
+        }),
+      }));
   return proxy;
 }
 

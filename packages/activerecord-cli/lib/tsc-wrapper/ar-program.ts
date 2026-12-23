@@ -1,7 +1,6 @@
 import {
   createTrailsSolutionBuilder,
   ExitStatus,
-  type TscPlugin,
   remapLine,
   type LineDelta,
   type TscDiagnostic,
@@ -13,7 +12,7 @@ import type { Diagnostic, Program } from "typescript/sync";
 import { tsApi } from "../type-virtualization/ts-api.js";
 import { collectBaseDescendants } from "../type-virtualization/transitive-extends-walker.js";
 import { createArModelsPlugin, type ArModelsPluginOptions } from "./ar-models-plugin.js";
-import { createFixtureSetsPlugin, type FixtureFile } from "./fixture-sets-plugin.js";
+import { withFixtureSets, type FixtureFile } from "./fixture-sets-plugin.js";
 
 export interface CreateArTrailsProgramOptions {
   schemaColumnsByTable?: ArModelsPluginOptions["schemaColumnsByTable"];
@@ -102,23 +101,6 @@ export function createArTrailsProgram(
       getOriginalText: (fileName) => originalTextMap.get(fileName),
     },
     configDiagnostics: [],
-  };
-}
-
-function withFixtureSets(
-  models: TscPlugin,
-  fixtureFiles: readonly FixtureFile[],
-  modelRegistry: ReadonlyMap<string, string>,
-): TscPlugin {
-  const fixtureSets = createFixtureSetsPlugin({ fixtureFiles, modelRegistry });
-  return {
-    name: models.name,
-    extensions: models.extensions,
-    virtualize(filePath, source) {
-      const modeled = models.virtualize(filePath, source);
-      const augmented = fixtureSets.virtualize(filePath, modeled?.ts ?? source);
-      return augmented ? { ts: augmented.ts, deltas: modeled?.deltas } : modeled;
-    },
   };
 }
 

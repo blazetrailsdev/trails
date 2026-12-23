@@ -10,6 +10,7 @@ interface PluginCreateInfo {
   languageServiceHost: ts.LanguageServiceHost;
   project: {
     getCurrentDirectory(): string;
+    markAsDirty?(): void;
     refreshDiagnostics?(): void;
     projectService?: { logger?: { info(message: string): void } };
   };
@@ -117,11 +118,13 @@ export function init(modules: { typescript: typeof ts }): {
 
       const log = (message: string): void =>
         info.project.projectService?.logger?.info(`[trails-tsc/ts-plugin] ${message}`);
+      let service = info.languageService;
       new Thread(async () => {
         try {
           const plugin = await loadModelsPlugin();
           if (plugin === null) return;
-          plugin.init({ typescript: tsLib }).create(info);
+          service = plugin.init({ typescript: tsLib }).create(info);
+          info.project.markAsDirty?.();
           info.project.refreshDiagnostics?.();
         } catch (err) {
           log(
@@ -130,7 +133,18 @@ export function init(modules: { typescript: typeof ts }): {
         }
       });
 
-      return info.languageService;
+      const proxy: Record<string, unknown> = {};
+      for (const name in info.languageService) {
+        const member: unknown = info.languageService[name as keyof ts.LanguageService];
+        proxy[name] =
+          typeof member === "function"
+            ? (...args: unknown[]) =>
+                (service[name as keyof ts.LanguageService] as (...args: unknown[]) => unknown)(
+                  ...args,
+                )
+            : member;
+      }
+      return proxy as unknown as ts.LanguageService;
     },
 
     getExternalFiles(project) {

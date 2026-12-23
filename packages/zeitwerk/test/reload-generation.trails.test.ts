@@ -218,6 +218,38 @@ const UNLOAD_FILES: [string, string][] = [
   ["app/b.ts", 'import { A } from "./a.ts";\nexport class B extends A {}'],
 ];
 
+const DISABLED_REPAIR_MAIN = `
+import { File, TopLevel } from "${packageDist("ruby-compat")}index.js";
+import { Loader } from "${packageDist("zeitwerk")}zeitwerk.js";
+
+const loader = new Loader();
+await loader.pushDir("app");
+await loader.setup();
+const message = await loader.eagerLoad().catch((error) => error.message);
+const { Blob } = TopLevel;
+await loader.unload();
+File.write("app/broken.ts", 'export class Broken {}');
+await loader.setup();
+await loader.eagerLoad();
+console.log(JSON.stringify({
+  message,
+  repaired: typeof TopLevel.Broken,
+  kept: TopLevel.Blob === Blob && TopLevel.SetBlob.Blob === Blob,
+  child: typeof TopLevel.Blob.Part,
+}));
+`;
+
+const DISABLED_REPAIR_FILES: [string, string][] = [
+  ["main.mjs", DISABLED_REPAIR_MAIN],
+  ["app/blob.ts", "export class Blob {}"],
+  ["app/blob/part.ts", "export class Part {}"],
+  ["app/broken.ts", 'throw new globalThis.Error("boom");'],
+  [
+    "app/set_blob.ts",
+    'import { Blob } from "./blob.ts";\nexport class SetBlob { static Blob = Blob; }',
+  ],
+];
+
 const UNREGISTER_MAIN = `
 import { TopLevel } from "${packageDist("ruby-compat")}index.js";
 import { Loader } from "${packageDist("zeitwerk")}zeitwerk.js";
@@ -317,6 +349,22 @@ describe("Loader#reload under real Node", () => {
 
       expect(status.isSuccess(), output).toBe(true);
       expect(JSON.parse(output)).toEqual({ required: true, imported: true });
+    });
+  }, 30_000);
+
+  it("keeps a loaded namespace when a file that raised is repaired with reloading disabled", async () => {
+    await withFiles(DISABLED_REPAIR_FILES, async () => {
+      const [output, status] = await Open3.capture2e(
+        `"${getProcessAdapter().execPath!()}" main.mjs`,
+      );
+
+      expect(status.isSuccess(), output).toBe(true);
+      expect(JSON.parse(output)).toEqual({
+        message: "boom",
+        repaired: "function",
+        kept: true,
+        child: "function",
+      });
     });
   }, 30_000);
 

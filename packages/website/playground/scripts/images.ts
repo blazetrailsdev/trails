@@ -105,7 +105,7 @@ async function starterImage(name: string, version: string): Promise<Uint8Array> 
       {
         TRAILS_ENV: playground ? "playground" : "development",
         SECRET_KEY_BASE_DUMMY: "1",
-        DATABASE_URL: `sqlite3:${database}`,
+        DATABASE_URL: `sqlite3:${database}?timeout=5000`,
       },
       `node ${shell(script)} ${shell(`${app}/`)}`,
     );
