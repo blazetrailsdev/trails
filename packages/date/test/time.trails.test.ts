@@ -1124,6 +1124,24 @@ describe("a Time or DateTime subclass", () => {
     expect(t.utcOffset).toBe(3600);
   });
 
+  it("hands a tz object the instant as a UTC Time with no subsecond (`zone_localtime`)", () => {
+    const seen: unknown[] = [];
+    const zone = {
+      utcToLocal: (tm: Time) => {
+        seen.push([tm.isUtc(), tm.hour, tm.nsec]);
+        return tm.plus(3600);
+      },
+    };
+    const t = Time.at(1543618800, 5, { in: zone });
+    expect([t.hour, t.utcOffset, t.usec]).toEqual([0, 3600, 5]);
+    const local = Time.new(2018, 1, 1, 0, 0, 0, "-05:00").getlocal(zone);
+    expect([local.hour, local.utcOffset]).toEqual([6, 3600]);
+    expect(seen).toEqual([
+      [true, 23, 0],
+      [true, 5, 0],
+    ]);
+  });
+
   it("localtime leaves a local Time unchanged and raises FrozenError on a frozen one", () => {
     const local = Time.at(0);
     expect(local.localtime()).toBe(local);
