@@ -104,14 +104,14 @@ describe("ar-db fork count parity", () => {
     expect(workerForkCount()).toBe(configForks);
   });
 
-  it("vitest.config.ts derives maxForks from the shared helper, not its own parse", async () => {
+  it("vitest.config.ts derives maxWorkers from the shared helper, not its own parse", async () => {
     const code = stripComments(await readSource(CONFIG_PATH));
 
     expect(code).toMatch(
       /import\s*\{[^}]*\bresolveForkCount\b[^}]*\}\s*from\s*"[^"]*ar-db-forks-default\.js"/,
     );
     expect(code).toMatch(/const\s+TEST_FORKS\s*=\s*resolveForkCount\(\s*process\.env\s*,/);
-    expect(code).toMatch(/maxForks:\s*TEST_FORKS\b/);
+    expect(code).toMatch(/maxWorkers:\s*TEST_FORKS\b/);
     expect(code).toMatch(/Math\.max\(\s*os\.availableParallelism\(\)\s*-\s*1\s*,\s*1\s*\)/);
     expect(code).not.toMatch(/\bTRAILS_TEST_FORKS\b/);
     expect(code).not.toMatch(/\bAR_DB_FORKS\b/);

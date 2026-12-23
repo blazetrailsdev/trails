@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from "vitest";
 import { mkdtemp, mkdir, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -23,16 +23,16 @@ async function makeFakeProject(config = FAKE_CONFIG): Promise<string> {
 
 describe("DbMigrateStatusTest", () => {
   let err: string[];
-  let migrateStatusSpy: ReturnType<typeof vi.fn>;
-  let withTemporaryPoolFn: ReturnType<typeof vi.fn>;
+  let migrateStatusSpy: Mock<typeof DatabaseTasks.migrateStatus>;
+  let withTemporaryPoolFn: Mock<typeof DatabaseTasks.withTemporaryPool>;
 
   beforeEach(() => {
     err = [];
     vi.spyOn(console, "error").mockImplementation((m) => void err.push(String(m)));
-    migrateStatusSpy = vi.fn().mockResolvedValue(undefined);
+    migrateStatusSpy = vi.fn<typeof DatabaseTasks.migrateStatus>().mockResolvedValue(undefined);
     vi.spyOn(DatabaseTasks, "migrateStatus").mockImplementation(migrateStatusSpy);
     withTemporaryPoolFn = vi
-      .fn()
+      .fn<typeof DatabaseTasks.withTemporaryPool>()
       .mockImplementation(async (_config: unknown, fn: (p: never) => unknown) => fn({} as never));
     vi.spyOn(DatabaseTasks, "withTemporaryPool").mockImplementation(withTemporaryPoolFn);
     vi.spyOn(MigrationContext.prototype, "migrations", "get").mockReturnValue([]);

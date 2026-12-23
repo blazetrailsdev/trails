@@ -1,6 +1,6 @@
 import { ConditionVariable } from "@blazetrails/ruby-compat/mutex";
 import type { Thread } from "@blazetrails/ruby-compat/thread";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { Error as ListenError } from "../../../lib/error.js";
 import type { Config } from "../../../lib/event/config.js";
@@ -11,7 +11,7 @@ import { Thread as ListenThread } from "../../../lib/thread.js";
 describe("Listen::Event::Loop", () => {
   let config: { minDelayBetweenEvents: number };
   let thread: { join: ReturnType<typeof vi.fn>; isAlive: () => boolean };
-  let loopFor: ReturnType<typeof vi.fn>;
+  let loopFor: Mock<Processor["loopFor"]>;
   const subject = () => new Loop(config as unknown as Config);
 
   let blocks: unknown[];
@@ -24,7 +24,7 @@ describe("Listen::Event::Loop", () => {
   beforeEach(() => {
     config = { minDelayBetweenEvents: 1.234 };
     thread = { join: vi.fn(), isAlive: () => true };
-    loopFor = vi.fn();
+    loopFor = vi.fn<Processor["loopFor"]>();
     blocks = [];
     vi.spyOn(Processor.prototype, "loopFor").mockImplementation(loopFor);
   });

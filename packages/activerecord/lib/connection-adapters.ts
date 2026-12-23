@@ -58,8 +58,8 @@ export function resolve(adapterName: string | undefined): AdapterClass {
         (error as { code?: unknown }).code === "ERR_MODULE_NOT_FOUND" &&
         errorPath !== null &&
         pathToAdapter !== undefined &&
-        (errorPath.startsWith("file:")
-          ? new URL(errorPath).pathname.endsWith(pathToAdapter.replace(/^\.+/, ""))
+        (errorPath.startsWith("file:") || pathToAdapter.startsWith(".")
+          ? new URL(errorPath, "file:").pathname.endsWith(pathToAdapter.replace(/^\.+/, ""))
           : errorPath === pathToAdapter || pathToAdapter.startsWith(`${errorPath}/`))
       ) {
         throw new LoadError(

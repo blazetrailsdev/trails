@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from "vitest";
 import { mkdtemp, mkdir, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -24,8 +24,8 @@ async function makeFakeProject(config = FAKE_CONFIG): Promise<string> {
 describe("DbVersionTest", () => {
   let out: string[];
   let err: string[];
-  let currentVersionSpy: ReturnType<typeof vi.fn>;
-  let withTemporaryPoolFn: ReturnType<typeof vi.fn>;
+  let currentVersionSpy: Mock<MigrationContext["currentVersion"]>;
+  let withTemporaryPoolFn: Mock<typeof DatabaseTasks.withTemporaryPool>;
   let priorTrailsEnv: string | undefined;
 
   beforeEach(() => {
@@ -35,11 +35,13 @@ describe("DbVersionTest", () => {
     vi.spyOn(console, "log").mockImplementation((m) => void out.push(String(m)));
     vi.spyOn(process.stdout, "write").mockImplementation((m) => (out.push(String(m)), true));
     vi.spyOn(console, "error").mockImplementation((m) => void err.push(String(m)));
-    currentVersionSpy = vi.fn().mockResolvedValue(20260101000001);
+    currentVersionSpy = vi
+      .fn<MigrationContext["currentVersion"]>()
+      .mockResolvedValue(20260101000001);
     vi.spyOn(MigrationContext.prototype, "currentVersion").mockImplementation(currentVersionSpy);
     withTemporaryPoolFn = vi
-      .fn()
-      .mockImplementation(async (_config: unknown, fn: () => unknown) => fn());
+      .fn<typeof DatabaseTasks.withTemporaryPool>()
+      .mockImplementation(async (_config: unknown, fn: (p: never) => unknown) => fn({} as never));
     vi.spyOn(DatabaseTasks, "withTemporaryPool").mockImplementation(withTemporaryPoolFn);
     vi.spyOn(MigrationContext.prototype, "migrations", "get").mockReturnValue([]);
     vi.stubEnv("TRAILS_ENV", "development");

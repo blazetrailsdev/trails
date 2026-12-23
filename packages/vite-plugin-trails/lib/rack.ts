@@ -14,8 +14,8 @@ export function rackMounter(mount: RackMount): (server: ViteDevServer) => Promis
   let handler: InstanceType<typeof Handler.Node> | undefined;
   return async (server) => {
     const node = (await Handler.get("node")) as typeof Handler.Node;
-    const { hmr } = server.config.server;
-    const httpServer = server.httpServer ?? (typeof hmr === "object" ? hmr.server : undefined);
+    const { ws } = server.config.server;
+    const httpServer = server.httpServer ?? (typeof ws === "object" ? ws.server : undefined);
     httpServer?.on("upgrade", (req, socket, head) => {
       const protocol = req.headers["sec-websocket-protocol"];
       if (protocol === "vite-hmr" || protocol === "vite-ping") return;

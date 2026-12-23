@@ -271,7 +271,8 @@ describe("Users::PushSubscriptionsControllerTest", () => {
 });
 
 describe("Users::PushSubscriptionsControllerForeignWriteTest", () => {
-  beforeAll((suite) => {
+  // eslint-disable-next-line no-empty-pattern
+  beforeAll(({}, suite) => {
     (
       autorunDescribe(suite) as unknown as { useTransactionalTests: boolean }
     ).useTransactionalTests = false;

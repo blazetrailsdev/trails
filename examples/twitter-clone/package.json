@@ -37,7 +37,7 @@
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/vite-plugin-trails": "workspace:*",
     "@types/node": "^26.6.11",
-    "vite": "^7.0.0",
-    "vitest": "^3.0.0"
+    "vite": "^8.0.0",
+    "vitest": "^5.0.0"
   }
 }

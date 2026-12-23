@@ -1,4 +1,4 @@
-import { bench, describe } from "vitest";
+import { describe, it } from "vitest";
 import { Builder } from "../../lib/attribute-set/builder.js";
 import { IntegerType } from "../../lib/type/integer.js";
 import { StringType } from "../../lib/type/string.js";
@@ -18,22 +18,28 @@ for (const attributes of materialized) {
 }
 
 describe("LazyAttributeSet#fetch_value hot path", () => {
-  bench("100,000 reads of a cast attribute", () => {
-    for (let n = 0; n < 100; n++) {
-      for (const attributes of records) void attributes.fetchValue("id");
-    }
+  it("100,000 reads of a cast attribute", async ({ bench }) => {
+    await bench("100,000 reads of a cast attribute", () => {
+      for (let n = 0; n < 100; n++) {
+        for (const attributes of records) void attributes.fetchValue("id");
+      }
+    }).run();
   });
 
-  bench("100,000 reads of a materialized attribute", () => {
-    for (let n = 0; n < 100; n++) {
-      for (const attributes of materialized) void attributes.fetchValue("id");
-    }
+  it("100,000 reads of a materialized attribute", async ({ bench }) => {
+    await bench("100,000 reads of a materialized attribute", () => {
+      for (let n = 0; n < 100; n++) {
+        for (const attributes of materialized) void attributes.fetchValue("id");
+      }
+    }).run();
   });
 
-  bench("build_from_database and first read of each attribute", () => {
-    const attributes = builder.buildFromDatabase({ id: "1", priority: "2", title: "story" });
-    void attributes.fetchValue("id");
-    void attributes.fetchValue("priority");
-    void attributes.fetchValue("title");
+  it("build_from_database and first read of each attribute", async ({ bench }) => {
+    await bench("build_from_database and first read of each attribute", () => {
+      const attributes = builder.buildFromDatabase({ id: "1", priority: "2", title: "story" });
+      void attributes.fetchValue("id");
+      void attributes.fetchValue("priority");
+      void attributes.fetchValue("title");
+    }).run();
   });
 });

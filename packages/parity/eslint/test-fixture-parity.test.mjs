@@ -3,7 +3,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { describe, it, beforeAll, afterAll } from "vitest";
+import { describe, beforeAll, afterAll } from "vitest";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../../..");
@@ -62,7 +62,7 @@ afterAll(() => {
 const AR = (rel) => path.join(ROOT, "packages/activerecord/test/cases", rel);
 
 describe("test-fixture-parity rule", () => {
-  it("runs RuleTester cases", async () => {
+  describe("runs RuleTester cases", async () => {
     const tester = new RuleTester({
       languageOptions: {
         ecmaVersion: 2022,

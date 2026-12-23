@@ -154,7 +154,7 @@ export class TestParser {
             calls.push([
               line(node.getStart(sourceFile)),
               line(node.end),
-              names.includes(null) ? "" : [...names, rendered].join(" "),
+              names.includes(null) ? "" : [...names, rendered].join(" > "),
               rendered,
             ]);
           }

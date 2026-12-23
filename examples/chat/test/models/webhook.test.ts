@@ -86,7 +86,10 @@ describe("WebhookTest", () => {
   });
 
   it("delivery that times out", async () => {
-    vi.spyOn(Webhook.prototype as never, "post").mockRejectedValue(new Net.OpenTimeout());
+    vi.spyOn(
+      Webhook.prototype as unknown as Record<string, () => unknown>,
+      "post",
+    ).mockRejectedValue(new Net.OpenTimeout());
     await (await bender()).deliver(await first());
 
     const replyMessage = (await Message.last())!;

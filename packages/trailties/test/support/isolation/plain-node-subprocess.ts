@@ -26,7 +26,7 @@ Subprocess.runInIsolation = async function (this: Test) {
     const description = this.name.slice("test_".length).split("_");
     const testName = [className, ...description]
       .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-      .join("[\\s_]+");
+      .join("[\\s_>]+");
 
     const [file] = rbObjMethod(this, this.name).sourceLocation()!;
 

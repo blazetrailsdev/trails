@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from "vitest";
 import { mkdtemp, mkdir, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -24,9 +24,9 @@ async function makeFakeProject(): Promise<string> {
 describe("DbTasksTest", () => {
   let out: string[];
   let err: string[];
-  let createAll: ReturnType<typeof vi.fn>;
-  let dropAll: ReturnType<typeof vi.fn>;
-  let dumpSchema: ReturnType<typeof vi.fn>;
+  let createAll: Mock<typeof DatabaseTasks.create>;
+  let dropAll: Mock<typeof DatabaseTasks.drop>;
+  let dumpSchema: Mock<typeof DatabaseTasks.dumpSchema>;
 
   beforeEach(() => {
     out = [];
@@ -34,9 +34,9 @@ describe("DbTasksTest", () => {
     vi.spyOn(console, "log").mockImplementation((m) => void out.push(String(m)));
     vi.spyOn(console, "error").mockImplementation((m) => void err.push(String(m)));
 
-    createAll = vi.fn().mockResolvedValue(undefined);
-    dropAll = vi.fn().mockResolvedValue(undefined);
-    dumpSchema = vi.fn().mockResolvedValue(undefined);
+    createAll = vi.fn<typeof DatabaseTasks.create>().mockResolvedValue(undefined);
+    dropAll = vi.fn<typeof DatabaseTasks.drop>().mockResolvedValue(undefined);
+    dumpSchema = vi.fn<typeof DatabaseTasks.dumpSchema>().mockResolvedValue(undefined);
     vi.spyOn(DatabaseTasks, "create").mockImplementation(createAll);
     vi.spyOn(DatabaseTasks, "drop").mockImplementation(dropAll);
     vi.spyOn(DatabaseTasks, "dumpSchema").mockImplementation(dumpSchema);

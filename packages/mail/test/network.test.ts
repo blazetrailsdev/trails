@@ -325,7 +325,10 @@ describe("Mail", () => {
     });
 
     describe("observers", () => {
-      afterEach(() => Mail.unregisterObserver(MyObserver));
+      afterEach(() => {
+        Mail.unregisterObserver(MyObserver);
+        vi.restoreAllMocks();
+      });
 
       it("should tell its observers that it was told to deliver an email", async () => {
         Mail.registerObserver(MyObserver);
