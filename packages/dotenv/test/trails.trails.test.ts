@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { Logger } from "@blazetrails/ruby-compat/logger";
-import { rbFSend } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbModName } from "@blazetrails/ruby-compat/object";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
 import { Rake } from "@blazetrails/rake";
@@ -10,6 +10,7 @@ import { Application, Trails } from "@blazetrails/trailties";
 import { captureOutput, fixturePath } from "./spec-helper.js";
 
 import { Dotenv } from "../lib/dotenv.js";
+import { ReplayLogger } from "../lib/replay-logger.js";
 import "../lib/trails.js";
 
 describe("Dotenv::Trails outside its spec", () => {
@@ -34,6 +35,12 @@ describe("Dotenv::Trails outside its spec", () => {
     expect(ENV["DOTENV"]).toBeUndefined();
     Application.register(App, fixturePath().toString());
     expect(ENV["DOTENV"]).toBe("test");
+  });
+
+  it("names itself by its path", () => {
+    expect(rbModName(Dotenv.Trails)).toBe("Dotenv::Trails");
+    expect(Dotenv.Trails.railtieName()).toBe("dotenv_trails");
+    expect(rbModName(ReplayLogger)).toBe("Dotenv::ReplayLogger");
   });
 
   it("reads the environment from the rake tasks being run", () => {

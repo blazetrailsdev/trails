@@ -1,3 +1,4 @@
+import "./constants.trails.generated.js";
 import {
   delegate,
   DeprecatedConstantProxy,
@@ -138,7 +139,7 @@ export class Trails extends TopLevelTrailtie {
 
   overload(): Record<string, unknown> {
     this.deprecator().warn(
-      "Dotenv::Rails.overload is deprecated. Set `Dotenv::Rails.overwrite = true` and call Dotenv::Rails.load instead.",
+      "Dotenv::Trails.overload is deprecated. Set `Dotenv::Trails.overwrite = true` and call Dotenv::Trails.load instead.",
     );
     return Dotenv.load(...this.files.map((file) => this.root().join(file).toString()), {
       overwrite: true,

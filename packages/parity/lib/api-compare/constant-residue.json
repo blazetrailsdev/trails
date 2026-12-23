@@ -1072,7 +1072,7 @@
     }
   },
   "dotenv": {
-    "rows": 8,
+    "rows": 10,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -1082,8 +1082,10 @@
       "missing-keys.ts::MissingKeys": "Dotenv::MissingKeys",
       "parser.ts::FormatError": "Dotenv::FormatError",
       "parser.ts::Parser": "Dotenv::Parser",
+      "replay-logger.ts::ReplayLogger": "Dotenv::ReplayLogger",
       "substitutions/command.ts::Command": "Dotenv::Substitutions::Command",
-      "substitutions/variable.ts::Variable": "Dotenv::Substitutions::Variable"
+      "substitutions/variable.ts::Variable": "Dotenv::Substitutions::Variable",
+      "trails.ts::Trails": "Dotenv::Trails"
     }
   },
   "et-orbi": {
