@@ -151,7 +151,9 @@ Rules that apply across the table:
 - A class-level pair `extend`ed onto a class (`dynamic_matchers.rb`, `action_mailer/base.rb`,
   `railtie.rb:215-229`) is a Proxy spliced into the static prototype chain
   directly above `Base` / `Trailtie`: it forwards only a read that missed every
-  class below it, and only a name `respond_to_missing?` claims. The name is
+  class below it, and only a name `respond_to_missing?` claims. `Trailtie`'s
+  answers an instance attribute's value, and forwards a write the instance has a
+  writer for (`Dotenv.Trails.files = [...]`). The name is
   untyped (a static `findBy${string}` index signature breaks subclass
   assignability), so a call site reaches it through a cast, and `in` still
   cannot see it. `Function.prototype.call` answers `call` before the trap can,

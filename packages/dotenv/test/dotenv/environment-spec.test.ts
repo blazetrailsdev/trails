@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { Dir } from "@blazetrails/ruby-compat/dir";
+import "../spec-helper.js";
 
 import { Dotenv } from "../../lib/dotenv.js";
 

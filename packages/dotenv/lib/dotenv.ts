@@ -17,6 +17,7 @@ import { Error, MissingKeys } from "./missing-keys.js";
 import { FormatError, Parser } from "./parser.js";
 import { Command } from "./substitutions/command.js";
 import { Variable } from "./substitutions/variable.js";
+import type { Trails } from "./trails.js";
 import { VERSION } from "./version.js";
 import "./constants.generated.js";
 
@@ -78,6 +79,8 @@ export const Dotenv = {
   Parser,
   Environment,
   Substitutions: { name: "Dotenv::Substitutions", Command, Variable },
+  Trails: undefined as unknown as typeof Trails,
+  Trailtie: undefined as unknown as typeof Trails,
 
   instrumenter: null as Instrumenter | null,
 
