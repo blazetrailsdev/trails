@@ -66,6 +66,14 @@ function xmlSwitchEncodingName(ctxt: number, encoding: string): number {
   return withCStrings((cEncoding) => cFunctions.xmlSwitchEncodingName(ctxt, cEncoding), encoding);
 }
 
+function htmlNewDoc(uri: string | null, externalId: string | null): number {
+  return withCStrings(
+    (...strings) => cFunctions.htmlNewDoc(...(strings as [number, number])),
+    uri,
+    externalId,
+  );
+}
+
 function htmlTagLookup(tag: string): number {
   return withCStrings(cFunctions.htmlTagLookup, tag);
 }
@@ -340,6 +348,7 @@ Nokogiri.LibXml2 = {
   XmlParserInputStruct,
   XmlSAXHandlerStruct,
   XmlTreeCommonStruct,
+  htmlNewDoc,
   htmlTagLookup,
   xmlAddDocEntity,
   xmlCreateFileParserCtxt,

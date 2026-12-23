@@ -32,6 +32,7 @@ import "./html5/document-fragment.js";
 import type { Node as Html5Node } from "./html5/node.js";
 import "./html5/node.js";
 import "./html5/builder.js";
+import "./html4/document.js";
 import "./html4/element-description.js";
 import { NodeSet } from "./xml/node-set.js";
 import "./xml/xpath-context.js";

@@ -4,15 +4,15 @@ import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
-import { HTML5, XML } from "../../lib/index.js";
+import { HTML4, HTML5, XML } from "../../lib/index.js";
 
 vi.mock("@blazetrails/ruby-compat/kernel-warn", () => ({ warn: vi.fn() }));
 
-describe("Nokogiri::HTML5::Document < Nokogiri::XML::Document", () => {
-  it("inherits from XML::Document", () => {
+describe("Nokogiri::HTML5::Document < Nokogiri::HTML4::Document", () => {
+  it("inherits from HTML4::Document", () => {
     const doc = HTML5.Document.parse("<p>a</p>");
 
-    expect(Object.getPrototypeOf(HTML5.Document)).toBe(XML.Document);
+    expect(Object.getPrototypeOf(HTML5.Document)).toBe(HTML4.Document);
     expect(doc).toBeInstanceOf(XML.Document);
     expect(Object.hasOwn(XML.Document, Symbol.hasInstance)).toBe(false);
     expect(new XML.Document()).not.toBeInstanceOf(HTML5.Document);
