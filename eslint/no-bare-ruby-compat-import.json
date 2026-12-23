@@ -31,6 +31,7 @@
   "mini-mime",
   "mysql2",
   "net-smtp",
+  "oauth2",
   "omniauth",
   "omniauth-openid",
   "omniauth-rails-csrf-protection",

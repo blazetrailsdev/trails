@@ -62,6 +62,7 @@
     "@blazetrails/did-you-mean": "workspace:*",
     "@blazetrails/globalid": "workspace:*",
     "@blazetrails/hashie": "workspace:*",
+    "@blazetrails/oauth2": "workspace:*",
     "@blazetrails/omniauth": "workspace:*",
     "@blazetrails/omniauth-rails-csrf-protection": "workspace:*",
     "@blazetrails/omniauth-openid": "workspace:*",

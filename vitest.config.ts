@@ -378,6 +378,8 @@ const alias = {
   "@blazetrails/rack-test": path.resolve(__dirname, "packages/rack-test/lib/index.ts"),
   "@blazetrails/hashie/": path.resolve(__dirname, "packages/hashie/lib") + "/",
   "@blazetrails/hashie": path.resolve(__dirname, "packages/hashie/lib/hashie.ts"),
+  "@blazetrails/oauth2/": path.resolve(__dirname, "packages/oauth2/lib") + "/",
+  "@blazetrails/oauth2": path.resolve(__dirname, "packages/oauth2/lib/oauth2.ts"),
   "@blazetrails/omniauth-openid/": path.resolve(__dirname, "packages/omniauth-openid/lib") + "/",
   "@blazetrails/omniauth-openid": path.resolve(
     __dirname,
@@ -706,6 +708,10 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/orm-adapter/lib/index.ts"),
   },
   {
+    find: /^@blazetrails\/oauth2$/,
+    replacement: path.resolve(__dirname, "packages/oauth2/lib/oauth2.ts"),
+  },
+  {
     find: /^@blazetrails\/omniauth$/,
     replacement: path.resolve(__dirname, "packages/omniauth/lib/index.ts"),
   },
@@ -864,6 +870,7 @@ const RUNTIME_PACKAGES = [
   "date",
   "did-you-mean",
   "hashie",
+  "oauth2",
   "omniauth",
   "i18n",
   "jwt",

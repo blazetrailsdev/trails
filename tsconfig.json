@@ -83,6 +83,8 @@
     { "path": "packages/warden/tsconfig.test.json" },
     { "path": "packages/hashie" },
     { "path": "packages/hashie/tsconfig.test.json" },
+    { "path": "packages/oauth2" },
+    { "path": "packages/oauth2/tsconfig.test.json" },
     { "path": "packages/omniauth" },
     { "path": "packages/omniauth/tsconfig.test.json" },
     { "path": "packages/omniauth-rails-csrf-protection" },

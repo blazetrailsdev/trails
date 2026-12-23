@@ -284,6 +284,9 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     pkg === "warden" ||
     pkg === "hashie" ||
     pkg === "omniauth" ||
+    pkg === "oauth2" ||
+    pkg === "snaky-hash" ||
+    pkg === "auth-sanitizer" ||
     pkg === "thor" ||
     pkg === "bcrypt" ||
     pkg === "msgpack" ||
@@ -309,6 +312,9 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     ) {
       rest = rest.slice(`${pkg}/`.length);
     }
+    if (pkg === "oauth2") rest = rest.replace(/^oauth2\//, "");
+    if (pkg === "snaky-hash") rest = rest.replace(/^snaky_hash\//, "");
+    if (pkg === "auth-sanitizer") rest = rest.replace(/^auth\/(sanitizer\/)?/, "");
     const dir = path.dirname(rest).replace(/_/g, "-");
     const base = path.basename(rest, ".rb").replace(/_spec$/, "");
     const tsFile = base.replace(/_/g, "-") + ".test.ts";

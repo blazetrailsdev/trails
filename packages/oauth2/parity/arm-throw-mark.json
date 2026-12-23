@@ -1,0 +1,5 @@
+{
+  "oauth2": { "total": 0, "byFile": {} },
+  "snaky-hash": { "total": 0, "byFile": {} },
+  "auth-sanitizer": { "total": 0, "byFile": {} }
+}
