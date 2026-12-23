@@ -18,7 +18,7 @@ where output goes (`outputDirs`), where `parity:class-paths` keeps its record
 omitted, output is `parity/output/<tool>` and the record is
 `parity/constant-residue.json`. A repository that is one gem puts `lib/`,
 `test/` and `parity/` at its root and names `tsRoot: "lib"`.
-`test/fixtures/one-gem/` is a complete example, and `test/one-gem.test.ts` runs
+`test/fixtures/one-gem/` is a complete example (its `one-gem.eslint.mjs` is the `eslint.config.mjs`: under that name trails' own `eslint .` would load it and read the fixture's manifests), and `test/one-gem.test.ts` runs
 the gates in it. A gate's enrollment list names trails' packages, so elsewhere
 every compared package is held, from a mark file under `parity/`. The commands in
 `TRAILS_ONLY` (`lib/commands.ts`) read files only trails has and refuse to run.
