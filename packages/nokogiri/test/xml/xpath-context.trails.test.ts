@@ -41,6 +41,28 @@ describe("XPathContext", () => {
     expect(context.evaluate("count(//text()[local-name()=''])")).toBe(3);
   });
 
+  it("reads a self step in a boolean context as the whole step, predicates included", () => {
+    const doc = Document.parse("<div><p><b>1</b></p><p><i>2</i></p></div>");
+    const context = new XPathContext(doc);
+    expect(names(context.evaluate("//p/*[not(self::b)]") as NodeSet)).toEqual(["2"]);
+    expect(names(context.evaluate("//p/*[self::b or self::i]") as NodeSet)).toEqual(["1", "2"]);
+    expect(names(context.evaluate("//p/*[not(self::*[1])]") as NodeSet)).toEqual([]);
+    expect(names(context.evaluate("//p/*[not(self::*[2])]") as NodeSet)).toEqual(["1", "2"]);
+    expect(
+      names(
+        context.evaluate("//p/*[not(self::*[nokogiri-builtin:local-name-is('b')])]") as NodeSet,
+      ),
+    ).toEqual(["2"]);
+  });
+
+  it("answers local-name-is only while its prefix names the builtin namespace", () => {
+    const doc = Document.parse("<p>1</p>");
+    const context = new XPathContext(doc);
+    expect(context.evaluate("count(//*[nokogiri-builtin:local-name-is('p')])")).toBe(1);
+    context.registerNs("nokogiri-builtin", "urn:other");
+    expect(() => context.evaluate("//*[nokogiri-builtin:local-name-is('p')]")).toThrow(SyntaxError);
+  });
+
   it("answers numbers, strings and booleans", () => {
     const doc = Document.parse(html, null, null, {});
     const context = new XPathContext(doc);
