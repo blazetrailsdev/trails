@@ -59,6 +59,7 @@ const KNOWN_UNRUN: Record<string, string> = {};
 //
 const GATE_INPUTS: Record<string, string[]> = {
   UNIT_TESTS_RE: [
+    ".github/dependabot.yml",
     "vendor/sources.ts",
     "vendor/fetch.ts",
     "vendor/sources.lock.json",

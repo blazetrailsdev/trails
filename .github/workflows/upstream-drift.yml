@@ -12,7 +12,143 @@ concurrency:
 permissions: {}
 
 jobs:
+  # The dry runs of earlier weeks, for as long as GitHub keeps their artifacts.
+  earlier:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+    timeout-minutes: 10
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir earlier
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/upstream-drift.yml/runs?per_page=50" \
+            --jq '.workflow_runs[].id')
+          for run in $runs; do
+            [ "$run" != "$GITHUB_RUN_ID" ] || continue
+            results=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" \
+              --jq '[.artifacts[] | select((.expired | not) and (.name | startswith("dry-run-result-")))] | length')
+            [ "$results" -eq 0 ] || gh run download "$run" -R "$GITHUB_REPOSITORY" -p 'dry-run-result-*' -D "earlier/$run"
+          done
+          find earlier -name result.json -exec cat {} + | jq -s . > earlier.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: earlier-dry-runs
+          path: earlier.json
+          overwrite: true
+
   report:
+    needs: earlier
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm --filter @blazetrails/ruby-compat build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: earlier-dry-runs
+      - run: pnpm --silent deps:drift --plan dry-runs.json earlier.json > upstream-drift.md
+      - id: plan
+        run: echo "run=$(jq -c .run dry-runs.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upstream-drift-plan
+          path: |
+            upstream-drift.md
+            dry-runs.json
+          overwrite: true
+
+  dry-run:
+    name: Dry run ${{ matrix.source }} ${{ matrix.to }}
+    needs: report
+    if: needs.report.outputs.run != '[]'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.report.outputs.run) }}
+    env:
+      SOURCE: ${{ matrix.source }}
+      FROM: ${{ matrix.from }}
+      TO: ${{ matrix.to }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.3"
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-build
+        with:
+          restore-only: true
+      - run: pnpm build
+      # Restored and never saved: the dry run clones its candidate under vendor/.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            vendor/*/*/
+            !vendor/*/bump-ledger/
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'vendor/fetch.ts') }}
+      - run: pnpm vendor:fetch
+      - id: dry-run
+        continue-on-error: true
+        timeout-minutes: 200
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/dry-run"
+          pnpm parity:bump:dry-run --source "$SOURCE" --ref "$TO" 2>&1 | tee "$RUNNER_TEMP/dry-run/dry-run.log"
+          cp "vendor/$SOURCE/bump-ledger/reports/$SOURCE-$FROM-$TO".*.json "$RUNNER_TEMP/dry-run/"
+      - run: |
+          cd "packages/parity/lib/output/bump-dry-run/$SOURCE@$TO"
+          for f in report.md ledger-seed.json steps; do
+            [ ! -e "$f" ] || cp -r "$f" "$RUNNER_TEMP/dry-run/"
+          done
+        if: ${{ !cancelled() && hashFiles('packages/parity/lib/output/bump-dry-run/**') != '' }}
+      - id: upload
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dry-run-${{ matrix.source }}-${{ matrix.to }}
+          path: ${{ runner.temp }}/dry-run
+          overwrite: true
+      - if: ${{ !cancelled() }}
+        env:
+          OUTCOME: ${{ steps.dry-run.outcome }}
+          URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          report=null
+          if [ "$OUTCOME" = success ]; then
+            report=$(cat "$RUNNER_TEMP/dry-run/$SOURCE-$FROM-$TO".*.json)
+          fi
+          jq -n --arg source "$SOURCE" --arg from "$FROM" --arg to "$TO" --arg url "$URL" \
+            --argjson report "$report" '$ARGS.named' > "$RUNNER_TEMP/result.json"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dry-run-result-${{ matrix.source }}-${{ matrix.to }}
+          path: ${{ runner.temp }}/result.json
+          overwrite: true
+      - if: steps.dry-run.outcome != 'success'
+        run: exit 1
+
+  summary:
+    needs: [report, dry-run]
+    if: ${{ !cancelled() && needs.report.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -24,15 +160,29 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm --filter @blazetrails/ruby-compat build
-      - run: pnpm --silent deps:drift > upstream-drift.md
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: upstream-drift-plan
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dry-run-result-*
+          path: results
+      - env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          mkdir -p results
+          find results -name result.json -exec cat {} + | jq -s . > results.json
+          pnpm --silent deps:dry-runs dry-runs.json results.json >> upstream-drift.md
       - run: cat upstream-drift.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: upstream-drift
           path: upstream-drift.md
+          overwrite: true
 
   issue:
-    needs: report
+    needs: summary
+    if: ${{ !cancelled() && needs.summary.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       issues: write

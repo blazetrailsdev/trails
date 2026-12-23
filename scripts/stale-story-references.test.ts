@@ -1,8 +1,16 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
+import { baseReferences, resolveBase } from "./stale-story-base.js";
 import {
+  addedReferences,
   collectMarkdownFiles,
+  describeStale,
   extractMarkdownStoryReferences,
   extractStoryReferences,
   loadStories,
@@ -192,6 +200,7 @@ describe("stale story references", () => {
 
   let treeStories: IndexStory[];
   let treeRefs: Awaited<ReturnType<typeof scanStoryReferences>>;
+  let treeBase: string | null;
   let scanFailure: Error | undefined;
 
   beforeAll(async () => {
@@ -202,15 +211,26 @@ describe("stale story references", () => {
       treeRefs = await scan("scanStoryReferences over the trails tree", () =>
         scanStoryReferences(REPO_ROOT),
       );
+      treeBase = await resolveBase(REPO_ROOT, {
+        event: env.GITHUB_EVENT_NAME,
+        base: env.STALE_STORY_BASE,
+      });
     } catch (error) {
       scanFailure = error as Error;
     }
   }, 5 * SCAN_TIMEOUT_MS);
 
-  it("no comment or markdown paragraph in the tree names a story that has already landed", () => {
+  it("no comment or markdown paragraph in the tree names a story that has already landed", async () => {
     if (scanFailure) throw scanFailure;
     const stale = staleStoryReferences(treeRefs, treeStories);
-    expect(stale.map((ref) => `${ref.file}:${ref.line} ${ref.slug}`)).toEqual([]);
+    const slugs = new Set(stale.map((ref) => ref.slug));
+    const added =
+      treeBase === null
+        ? stale
+        : addedReferences(stale, await baseReferences(REPO_ROOT, treeBase, slugs));
+    for (const ref of stale.filter((ref) => !added.includes(ref)))
+      console.warn(`already on the base: ${describeStale(ref, treeStories)}`);
+    expect(added.map((ref) => describeStale(ref, treeStories))).toEqual([]);
   });
 
   it("no gate exemption names a story that has landed or does not exist", () => {
@@ -247,6 +267,105 @@ describe("stale story references", () => {
   it("refuses to pass without a tasks checkout", async () => {
     await expect(loadStories(path.join(REPO_ROOT, "no-such-tasks"))).rejects.toThrow(
       /cannot resolve story statuses/,
+    );
+  });
+});
+
+describe("citations the base already holds", () => {
+  const SLUG = "cache-entry-remaining-methods";
+  const PROMISE = `// Converged by \`${SLUG}\`.\n`;
+  let root: string;
+
+  const git = async (...args: string[]) =>
+    (
+      await promisify(execFile)(
+        "git",
+        [
+          "-c",
+          "user.name=t",
+          "-c",
+          "user.email=t@example.com",
+          "-c",
+          "commit.gpgsign=false",
+        ].concat(args),
+        { cwd: root },
+      )
+    ).stdout.trim();
+  const write = (file: string, text: string) => writeFile(path.join(root, file), text);
+  const added = async (base = "HEAD") => {
+    const stale = staleStoryReferences(await scanStoryReferences(root), STORIES);
+    const old = await baseReferences(root, await git("rev-parse", base), new Set([SLUG]));
+    return addedReferences(stale, old).map((ref) => `${ref.file}:${ref.line}`);
+  };
+
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), "stale-story-"));
+    await mkdir(path.join(root, "packages/a"), { recursive: true });
+    await git("init", "-q", "-b", "main");
+    await write("packages/a/old.ts", PROMISE);
+    await write("notes.md", `The gap is fixed by ${SLUG}.\n`);
+    await git("add", ".");
+    await git("commit", "-q", "-m", "base");
+  });
+  afterEach(() => rm(root, { recursive: true, force: true }));
+
+  it("excuses an old citation, shifted, re-wrapped, moved or reworded", async () => {
+    expect(await added()).toEqual([]);
+    await write("packages/a/old.ts", `const a = 1;\n\n// Converged by\n// \`${SLUG}\`.\n`);
+    expect(await added()).toEqual([]);
+    await rename(path.join(root, "packages/a/old.ts"), path.join(root, "packages/a/new.ts"));
+    expect(await added()).toEqual([]);
+    await write("notes.md", `A known gap: ${SLUG} owns it.\n`);
+    expect(await added()).toEqual([]);
+  });
+
+  it("reports a citation the base lacks, in a new file or beside an old one", async () => {
+    await write("packages/a/new.ts", PROMISE);
+    expect(await added()).toEqual(["packages/a/new.ts:1"]);
+    await rm(path.join(root, "packages/a/new.ts"));
+    await write("packages/a/old.ts", `// TODO(${SLUG}): drop it.\nconst a = 1;\n${PROMISE}`);
+    expect(await added()).toEqual(["packages/a/old.ts:1"]);
+  });
+
+  it("does not excuse a new promise for an old one deleted elsewhere", async () => {
+    await rm(path.join(root, "packages/a/old.ts"));
+    await write("packages/a/new.ts", `// TODO(${SLUG}): drop it.\n`);
+    expect(await added()).toEqual(["packages/a/new.ts:1"]);
+  });
+
+  it("fails a pull request run whose base is missing or unresolvable", async () => {
+    const event = "pull_request";
+    await expect(resolveBase(root, { event, base: "" })).rejects.toThrow(/given no base commit/);
+    await expect(resolveBase(root, { event, base: "HEAD^1" })).rejects.toThrow(
+      /base HEAD\^1 is not in the clone/,
+    );
+    await git("commit", "-q", "--allow-empty", "-m", "change");
+    expect(await resolveBase(root, { event, base: "HEAD^1" })).toBe(
+      await git("rev-parse", "HEAD^1"),
+    );
+  });
+
+  it("judges the whole tree on any other CI event", async () => {
+    for (const event of ["push", "schedule", "workflow_dispatch"])
+      expect(await resolveBase(root, { event, base: "" })).toBeNull();
+  });
+
+  it("compares a local run with origin/main's merge base, if there is one", async () => {
+    expect(await resolveBase(root, {})).toBeNull();
+    const fork = await git("rev-parse", "HEAD");
+    await git("update-ref", "refs/remotes/origin/main", fork);
+    await git("commit", "-q", "--allow-empty", "-m", "change");
+    expect(await resolveBase(root, {})).toBe(fork);
+  });
+
+  it("names the story, its status and its closed reason", () => {
+    const [ref] = extractStoryReferences(PROMISE, "x.ts");
+    const story = { id: SLUG, status: "closed", closedReason: "PERMANENT: ruled out" };
+    expect(describeStale(ref, [story])).toBe(
+      `x.ts:1 cites ${SLUG}, which is closed: PERMANENT: ruled out`,
+    );
+    expect(describeStale(ref, [{ id: SLUG, status: "done" }])).toBe(
+      `x.ts:1 cites ${SLUG}, which is done`,
     );
   });
 });
