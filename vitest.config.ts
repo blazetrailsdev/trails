@@ -791,7 +791,7 @@ const aliasEntries = [
   },
   {
     find: /^@blazetrails\/dotenv$/,
-    replacement: path.resolve(__dirname, "packages/dotenv/lib/dotenv.ts"),
+    replacement: path.resolve(__dirname, "packages/dotenv/lib/index.ts"),
   },
   {
     find: /^@blazetrails\/platform-agent$/,

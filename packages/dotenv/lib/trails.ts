@@ -18,10 +18,9 @@ import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import { Trails as TopLevelTrails, Trailtie as TopLevelTrailtie } from "@blazetrails/trailties";
 import type { Application } from "@blazetrails/trailties";
-import "./dotenv.js";
+import { Dotenv } from "./dotenv.js";
 import type { Environment } from "./environment.js";
 import "./log-subscriber.js";
-import { Dotenv } from "./namespaces.js";
 import { ReplayLogger } from "./replay-logger.js";
 
 type Overwrite = Environment["overwrite"];
@@ -81,6 +80,8 @@ export class Trails extends TopLevelTrailtie {
   private _deprecator?: Deprecation;
 
   static {
+    Dotenv.Trails = this;
+
     TopLevelTrailtie.register(this);
 
     delegate.call(
@@ -182,8 +183,6 @@ export class Trails extends TopLevelTrailtie {
     });
   }
 }
-
-Dotenv.Trails = Trails;
 
 export const Trailtie = new DeprecatedConstantProxy(
   "Dotenv::Trailtie",

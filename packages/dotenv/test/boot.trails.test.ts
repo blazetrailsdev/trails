@@ -89,7 +89,7 @@ export class Application extends Trails.Application {
         "node_modules/@blazetrails/later/index.mjs",
         "globalThis.later = process.env.DOTENV_BOOT ?? null;\n",
       );
-      for (const name of ["dotenv", "ruby-compat", "trailties"]) {
+      for (const name of ["activesupport", "dotenv", "ruby-compat", "trailties"]) {
         FileUtils.lnS(File.join(packages, name), `${root}/node_modules/@blazetrails/${name}`);
       }
     });
@@ -137,14 +137,26 @@ const { stderr } = process;
 let warned = "";
 stderr.write = (chunk) => ((warned += chunk), true);
 await import("@blazetrails/dotenv/trails-now");
-console.log(JSON.stringify([process.env.DOTENV_BOOT, warned.split("\\n")[0]]));`;
+console.log(JSON.stringify([process.env.DOTENV_BOOT, warned]));`;
       expect(await node({}, "--input-type=module", "-e", source)).toEqual([
         "now",
-        '[DEPRECATION] `require "dotenv/trails-now"` is deprecated. Use `require "dotenv/load"` instead.',
+        '[DEPRECATION] `require "dotenv/trails-now"` is deprecated. Use `require "dotenv/load"` instead.\n',
       ]);
     });
 
-    it.each(["dotenv", "trails", "log-subscriber", "autorestore", "namespaces"])(
+    it.each(["index", "trails", "load"])(
+      "loads when before_configuration has already run before %s is imported",
+      async (name) => {
+        const source = `import { runLoadHooks } from "@blazetrails/activesupport";
+runLoadHooks("before_configuration", {});
+await import("@blazetrails/dotenv/${name}");
+const { Dotenv } = await import("@blazetrails/dotenv");
+console.log(JSON.stringify([process.env.DOTENV_BOOT, Dotenv.Trails.logger._logs.length > 0]));`;
+        expect(await node({}, "--input-type=module", "-e", source)).toEqual(["1", true]);
+      },
+    );
+
+    it.each(["index", "dotenv", "trails", "log-subscriber", "autorestore"])(
       "evaluates %s.js as an entry module",
       async (name) => {
         const source = `await import("@blazetrails/dotenv/${name}");
