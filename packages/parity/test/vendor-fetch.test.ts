@@ -1,22 +1,35 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
-import { fetchCandidate, fetchSource, parseArgs, pruneSource, runFetch } from "./fetch.js";
+import {
+  fetchCandidate,
+  fetchSource,
+  parseArgs,
+  pruneSource,
+  runFetch,
+} from "../lib/vendor-fetch.js";
 import {
   libEntryFilesManifest,
+  libExtraPathsManifest,
   libPathsManifest,
   SOURCES,
   testPathsManifest,
-  type UpstreamSource,
+  VENDOR_DIR,
   vendoredRoot,
-} from "./sources.js";
+} from "../lib/vendored.js";
+import type { UpstreamSource } from "../lib/vendored-sources.js";
 
 const execFileAsync = promisify(execFile);
-const here = dirname(fileURLToPath(import.meta.url));
+const PARITY = fileURLToPath(new URL("../bin/parity.js", import.meta.url));
+
+async function vendorFetch(cwd: string, ...args: string[]): Promise<string> {
+  const { stdout } = await execFileAsync("node", [PARITY, "vendor:fetch", ...args], { cwd });
+  return stdout;
+}
 
 async function git(args: string[], cwd: string): Promise<string> {
   const { stdout } = await execFileAsync("git", args, { cwd });
@@ -45,7 +58,7 @@ function fakeSource(url: string, ref: string): UpstreamSource {
   };
 }
 
-describe("vendor/fetch.ts parseArgs", () => {
+describe("vendor:fetch parseArgs", () => {
   it("defaults: no flags", () => {
     expect(parseArgs([])).toEqual({
       refresh: false,
@@ -93,72 +106,13 @@ describe("vendor/fetch.ts parseArgs", () => {
     expect(parseArgs(["--print-lib-paths"]).printLibPaths).toBe(true);
   });
 
-  it("--print-test-paths emits valid JSON matching testPathsManifest()", async () => {
-    // Spawn the CLI for real (not just parseArgs) so the integration that
-    // ruby relies on — `TEST_PATHS_JSON=$(pnpm --silent vendor:fetch --print-test-paths)`
-    // — gets exercised end-to-end. Catches regressions in stdout shape that
-    // unit-testing the parser alone would miss (extra log lines, banner output,
-    // newline trimming bugs, etc.).
-    const { execFileSync } = await import("node:child_process");
-    const { fileURLToPath } = await import("node:url");
-    const { dirname, join } = await import("node:path");
-    const here = dirname(fileURLToPath(import.meta.url));
-    const out = execFileSync(
-      "pnpm",
-      ["--silent", "tsx", join(here, "fetch.ts"), "--print-test-paths"],
-      {
-        encoding: "utf8",
-      },
-    );
-    const { testPathsManifest } = await import("./sources.js");
-    expect(JSON.parse(out)).toEqual(testPathsManifest());
-  });
-
-  it("--print-lib-paths emits valid JSON matching libPathsManifest()", async () => {
-    // Mirror of the --print-test-paths integration test for wave-6's
-    // LIB_PATHS_JSON pipeline (extract-ruby-api.rb).
-    const { execFileSync } = await import("node:child_process");
-    const { fileURLToPath } = await import("node:url");
-    const { dirname, join } = await import("node:path");
-    const here = dirname(fileURLToPath(import.meta.url));
-    const out = execFileSync(
-      "pnpm",
-      ["--silent", "tsx", join(here, "fetch.ts"), "--print-lib-paths"],
-      {
-        encoding: "utf8",
-      },
-    );
-    const { libPathsManifest } = await import("./sources.js");
-    expect(JSON.parse(out)).toEqual(libPathsManifest());
-  });
-
-  it("--print-lib-entry-files emits valid JSON matching libEntryFilesManifest()", async () => {
-    const { execFileSync } = await import("node:child_process");
-    const { fileURLToPath } = await import("node:url");
-    const { dirname, join } = await import("node:path");
-    const here = dirname(fileURLToPath(import.meta.url));
-    const out = execFileSync(
-      "pnpm",
-      ["--silent", "tsx", join(here, "fetch.ts"), "--print-lib-entry-files"],
-      { encoding: "utf8" },
-    );
-    const { libEntryFilesManifest } = await import("./sources.js");
-    expect(JSON.parse(out)).toEqual(libEntryFilesManifest());
-  });
-
-  it("--print-lib-extra-paths emits valid JSON matching libExtraPathsManifest()", async () => {
-    const { execFileSync } = await import("node:child_process");
-    const { fileURLToPath } = await import("node:url");
-    const { dirname, join } = await import("node:path");
-    const here = dirname(fileURLToPath(import.meta.url));
-    const out = execFileSync(
-      "pnpm",
-      ["--silent", "tsx", join(here, "fetch.ts"), "--print-lib-extra-paths"],
-      { encoding: "utf8" },
-    );
-    const { libExtraPathsManifest } = await import("./sources.js");
-    expect(JSON.parse(out)).toEqual(libExtraPathsManifest());
-    expect(Object.keys(libExtraPathsManifest())).toContain("solid-queue");
+  it.each([
+    ["--print-test-paths", testPathsManifest],
+    ["--print-lib-paths", libPathsManifest],
+    ["--print-lib-entry-files", libEntryFilesManifest],
+    ["--print-lib-extra-paths", libExtraPathsManifest],
+  ])("%s emits valid JSON matching its manifest", async (flag, manifest) => {
+    expect(JSON.parse(await vendorFetch(import.meta.dirname, flag))).toEqual(manifest());
   });
 
   it("--ref <ref> needs --source", () => {
@@ -167,7 +121,9 @@ describe("vendor/fetch.ts parseArgs", () => {
   });
 
   it("runFetch refuses a ref with no source filter", async () => {
-    await expect(runFetch({ ref: "v8.1.0" })).rejects.toThrow(/--ref needs --source/);
+    await expect(
+      runFetch({ ref: "v8.1.0", sources: SOURCES, vendorDir: tmpdir() }),
+    ).rejects.toThrow(/--ref needs --source/);
   });
 
   it("--prune sets the flag and refuses --ref", () => {
@@ -182,7 +138,7 @@ describe("vendor/fetch.ts parseArgs", () => {
   });
 });
 
-describe("vendor/fetch.ts version directories", () => {
+describe("vendor:fetch version directories", () => {
   it("--ref clones a candidate beside the active version without touching the lockfile", async () => {
     const root = await mkdtemp(join(tmpdir(), "vendor-fetch-"));
     try {
@@ -190,7 +146,7 @@ describe("vendor/fetch.ts version directories", () => {
       const versionsDir = join(root, "vendor", "fake");
       const source = fakeSource(upstream, "v1.0.0");
       await fetchSource(source, { refresh: false, dest: join(versionsDir, "v1.0.0") });
-      const lockBefore = await readFile(join(here, "sources.lock.json"), "utf8");
+      const lockBefore = await readFile(join(VENDOR_DIR, "sources.lock.json"), "utf8");
 
       const dest = await fetchCandidate(source, "v2.0.0", { refresh: false, versionsDir });
       expect(dest).toBe(join(versionsDir, "v2.0.0"));
@@ -204,7 +160,7 @@ describe("vendor/fetch.ts version directories", () => {
       expect((await readdir(versionsDir)).sort()).toEqual(["v1.0.0", "v2.0.0"]);
       await stat(join(versionsDir, "v1.0.0", "marker"));
 
-      expect(await readFile(join(here, "sources.lock.json"), "utf8")).toBe(lockBefore);
+      expect(await readFile(join(VENDOR_DIR, "sources.lock.json"), "utf8")).toBe(lockBefore);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -300,12 +256,7 @@ describe("vendor/fetch.ts version directories", () => {
     await mkdir(join(candidate, "activerecord", "lib", "active_record"), { recursive: true });
     try {
       const run = async (flag: string) => {
-        const { stdout } = await execFileAsync("pnpm", [
-          "--silent",
-          "tsx",
-          join(here, "fetch.ts"),
-          flag,
-        ]);
+        const stdout = await vendorFetch(import.meta.dirname, flag);
         expect(stdout).not.toContain("candidate-fetch-test");
         return stdout;
       };
@@ -344,12 +295,30 @@ describe("runFetch over loaded sources", () => {
     }
   });
 
-  it("refuses --prune and --ref against another vendor dir", async () => {
-    await expect(runFetch({ sources: [], vendorDir: tmpdir(), prune: true })).rejects.toThrow(
-      /this checkout's vendor/,
-    );
-    await expect(runFetch({ sources: [], vendorDir: tmpdir(), ref: "v1" })).rejects.toThrow(
-      /this checkout's vendor/,
-    );
+  it("clones the sources of the config nearest the working directory, and prunes them", async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), "fetch-consumer-")));
+    try {
+      const source = fakeSource(await makeUpstream(root), "v1.0.0");
+      await writeFile(join(root, "package.json"), '{ "type": "module" }');
+      await writeFile(
+        join(root, "parity.config.ts"),
+        `export default { sources: ${JSON.stringify([source])}, packages: [] };\n`,
+      );
+      const cwd = join(root, "lib");
+      await mkdir(cwd);
+      await vendorFetch(cwd);
+      const active = join(root, "vendor/fake/v1.0.0");
+      expect((await vendorFetch(cwd, "--print-paths")).trim()).toBe(active);
+      expect(await readFile(join(active, "lib/version.rb"), "utf8")).toContain("v1.0.0");
+      expect(
+        JSON.parse(await readFile(join(root, "vendor/sources.lock.json"), "utf8")).sources.fake.ref,
+      ).toBe("v1.0.0");
+      await vendorFetch(cwd, "--source", "fake", "--ref", "v2.0.0");
+      expect((await readdir(join(root, "vendor/fake"))).sort()).toEqual(["v1.0.0", "v2.0.0"]);
+      await vendorFetch(cwd, "--prune");
+      expect(await readdir(join(root, "vendor/fake"))).toEqual(["v1.0.0"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });

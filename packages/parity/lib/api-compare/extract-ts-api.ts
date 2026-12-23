@@ -74,6 +74,7 @@ import {
   loadingCache,
   loadingHost,
   programAmbience,
+  programResolutions,
   loadedSetMatches,
   recordConsulted,
   type DeclarationHashes,
@@ -216,12 +217,16 @@ interface CacheEntry {
   loaded?: LoadedSet;
   /** {@link programAmbience} of the extraction's program. */
   ambience?: string;
+  /** What the imports of the package and of `inputs` resolved to. */
+  resolved?: string;
   shape?: ReadSet;
   package: PackageInfo;
 }
 
 /** What a {@link CacheEntry} records of the files outside the package. */
-export type EntryInputs = Required<Pick<CacheEntry, "inputs" | "loaded" | "ambience" | "shape">>;
+export type EntryInputs = Required<
+  Pick<CacheEntry, "inputs" | "loaded" | "ambience" | "resolved" | "shape">
+>;
 
 /** The inputs of one extraction of the package in `packages/<dirName>`; `ownRel` is left out. */
 export async function entryInputs(
@@ -252,18 +257,24 @@ export async function entryInputs(
     inputs,
     loaded,
     ambience: output.ambience,
+    resolved: hashParts(
+      Object.entries(output.resolutions)
+        .filter(([rel]) => ownRel.has(rel) || Object.hasOwn(inputs, rel))
+        .flat(),
+    ),
     shape: shape.shapeFor(dirName, { ...inputs, ...loaded }),
   };
 }
 
 /** A package's program as it loads now. */
-export type LoadedProgram = Pick<WorkerOutput, "inputs" | "ambience">;
+export type LoadedProgram = Pick<WorkerOutput, "inputs" | "ambience" | "resolutions">;
 
 /**
  * The inputs to serve `entry` under, or null when they no longer give the
  * extraction it holds. `load` is called only when a file the checker never
- * consulted changed what loading it contributes; an entry that survives it is recorded
- * anew, so the next run need not load the program again.
+ * consulted changed what loading it contributes, or a package it reads gained
+ * or lost a declaration file; an entry that survives it is recorded anew, so
+ * the next run need not load the program again.
  */
 export async function currentInputs(
   entry: Partial<EntryInputs>,
@@ -274,22 +285,23 @@ export async function currentInputs(
   hashes: DeclarationHashes,
   load: () => Promise<LoadedProgram>,
 ): Promise<EntryInputs | null> {
-  const { inputs, loaded, ambience } = entry;
+  const { inputs, loaded, ambience, resolved } = entry;
   if (
     inputs === undefined ||
     loaded === undefined ||
     ambience === undefined ||
+    resolved === undefined ||
     entry.shape === undefined ||
-    !shape.shapeMatches(entry.shape) ||
     !(await readSetMatches(inputs, rootDir, hashes.content))
   )
     return null;
-  if (await loadedSetMatches(loaded, rootDir, hashes))
-    return { inputs, loaded, ambience, shape: entry.shape };
+  if (shape.shapeMatches(entry.shape) && (await loadedSetMatches(loaded, rootDir, hashes)))
+    return { inputs, loaded, ambience, resolved, shape: entry.shape };
   const now = await load();
   if (now.ambience !== ambience) return null;
   const consulted = Object.keys(inputs).map((rel) => path.join(rootDir, rel));
-  return entryInputs({ ...now, consulted }, rootDir, dirName, ownRel, shape, hashes);
+  const current = await entryInputs({ ...now, consulted }, rootDir, dirName, ownRel, shape, hashes);
+  return current.resolved === resolved ? current : null;
 }
 
 /**
@@ -336,6 +348,8 @@ interface WorkerOutput {
   /** The subset of `inputs` the checker resolved a module specifier to. */
   consulted: string[];
   ambience: string;
+  /** {@link programResolutions} of the program. */
+  resolutions: Record<string, string>;
 }
 const fileHasMissingRailsCallTag = new WeakMap<ts.SourceFile, boolean>();
 /** Same role for `@missingRailsArgs`; see the note on the one above. */
@@ -922,6 +936,7 @@ export function loadedProgram(program: ts.Program, rootDir: string): LoadedProgr
   return {
     inputs: program.getSourceFiles().map((sourceFile) => sourceFile.fileName),
     ambience: programAmbience(program, rootDir),
+    resolutions: programResolutions(program, rootDir),
   };
 }
 

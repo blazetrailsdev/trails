@@ -17,7 +17,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { testExtraPathsManifest, testPathsManifest } from "../../../../vendor/sources.js";
+import { testExtraPathsManifest, testPathsManifest } from "../vendored.js";
 
 import { OUT_OF_CLOSURE_TEST_FILES } from "./closure-aliases.js";
 import {

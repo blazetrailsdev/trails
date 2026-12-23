@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { PACKAGE_DIR_OVERRIDES } from "./api-compare/config.js";
-import { SOURCES } from "../../../vendor/sources.js";
+import { SOURCES } from "./vendored.js";
 
 export const description =
   "write (or --check) each package's mirrors field from the vendored lockfile";

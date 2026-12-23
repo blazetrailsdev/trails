@@ -36,8 +36,8 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { runFetch } from "../../../../vendor/fetch.js";
-import { testExtraPathsManifest, testPathsManifest } from "../../../../vendor/sources.js";
+import { runFetch } from "../vendor-fetch.js";
+import { SOURCES, testExtraPathsManifest, testPathsManifest, VENDOR_DIR } from "../vendored.js";
 import { loadTestLedger } from "../api-compare/bump-ledger.js";
 import { main as extractTsTests } from "./extract-ts-tests.js";
 import { main as runCompare } from "./compare.js";
@@ -93,6 +93,7 @@ async function runRubyExtract(): Promise<void> {
 const RAILS_INPUTS = [
   join(ROOT, "vendor/sources.lock.json"),
   join(ROOT, "vendor/sources.ts"),
+  join(DIR, "../vendored-sources.ts"),
   join(DIR, "extract-ruby-tests.rb"),
 ];
 
@@ -198,7 +199,7 @@ export async function main(argv: string[] = []): Promise<void> {
   if (!(await cacheHit(cached))) {
     // Warm runs take fetch's offline fast-path (trust the lockfile pins, skip
     // per-source `git rev-parse`); FORCE takes the full verifying path.
-    await runFetch({ offline: !force });
+    await runFetch({ offline: !force, sources: SOURCES, vendorDir: VENDOR_DIR });
 
     // Both extracts need only fetch's vendored sources, so they run in
     // parallel: ruby as a subprocess, ts in-process.

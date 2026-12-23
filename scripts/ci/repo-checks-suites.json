@@ -271,6 +271,7 @@
     "packages/parity/test/test-compare/lint-assertion-mismatches.test.ts",
     "packages/parity/test/test-compare/package-ratchet.test.ts",
     "packages/parity/test/test-compare/rspec-context.test.ts",
+    "packages/parity/test/vendor-fetch.test.ts",
     "packages/parity/test/vendor-recite.test.ts",
     "packages/parity/test/write-json-manifest.test.ts",
     "scripts/boot-graph-marks.test.ts",
@@ -294,7 +295,6 @@
     "scripts/test-deps/esm-deferred-read-premise.test.ts",
     "scripts/test-deps/rails-test-deps.test.ts",
     "scripts/typescript-prerelease-pin.test.ts",
-    "vendor/fetch.test.ts",
     "vendor/sources.test.ts"
   ]
 }

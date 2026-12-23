@@ -1,6 +1,6 @@
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 
-import type { UpstreamSource } from "../../vendor/sources.js";
+import type { UpstreamSource } from "@blazetrails/parity/vendored-sources";
 
 export interface PapersOptions {
   root: string;

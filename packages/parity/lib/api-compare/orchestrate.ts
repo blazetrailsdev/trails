@@ -43,7 +43,7 @@ import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { runFetch } from "../../../../vendor/fetch.js";
+import { runFetch } from "../vendor-fetch.js";
 import { main as extractTsApi } from "./extract-ts-api.js";
 import { main as runCompare } from "./compare.js";
 import { PACKAGES } from "./config.js";
@@ -87,6 +87,7 @@ const OUTPUT_DIR = outputDir("api-compare");
 const RAILS_INPUTS = [
   join(ROOT, "vendor/sources.lock.json"),
   join(ROOT, "vendor/sources.ts"),
+  join(DIR, "../vendored-sources.ts"),
   join(ROOT, "parity.config.ts"),
   ...packageParityConfigFiles(ROOT),
   join(DIR, "extract-ruby-api.rb"),
@@ -231,7 +232,12 @@ export async function main(
   // lockfile pins, skip per-source `git rev-parse`); FORCE/REFRESH take the
   // full verifying path. The offline path never rewrites the lockfile, so the
   // ruby extractor's mtime cache gate stays valid.
-  await runFetch({ refresh, offline: !force && !refresh });
+  await runFetch({
+    refresh,
+    offline: !force && !refresh,
+    sources: config.sources,
+    vendorDir: join(configRoot, "vendor"),
+  });
 
   // Phase B — ruby (subprocess) and ts (in-process worker threads) in parallel.
   // Both only need fetch's vendored sources, which Phase A just produced.

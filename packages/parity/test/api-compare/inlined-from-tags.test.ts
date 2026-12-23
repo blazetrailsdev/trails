@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { inlinedFromIn, TAG } from "../../lib/api-compare/inlined-from-tags.js";
-import { activeVersion, SOURCES } from "../../../../vendor/sources.js";
+import { SOURCES } from "../../../../vendor/sources.js";
+import { activeVersion } from "../../lib/vendored-sources.js";
 
 const RAILS = `rails/${activeVersion(SOURCES.find((s) => s.name === "rails")!)}`;
 

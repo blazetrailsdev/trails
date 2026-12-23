@@ -21,7 +21,8 @@
 
 import * as fs from "fs";
 import * as path from "path";
-import { resolveSourcePath, SOURCES, VENDOR_DIR } from "../../../../vendor/sources.js";
+import { SOURCES, VENDOR_DIR } from "../vendored.js";
+import { vendoredTree, type VendoredTree } from "../vendored-sources.js";
 import { OUTPUT_DIR } from "./config.js";
 
 /** Packages measured whole — the data layer itself. */
@@ -63,20 +64,16 @@ interface GemRoot {
  */
 const CLOSURE_PACKAGES = ["activesupport", "date", "i18n", "globalid", "did-you-mean"];
 
-function gemRoots(vendorDir: string): GemRoot[] {
+function gemRoots({ resolveSourcePath }: VendoredTree): GemRoot[] {
   const roots: GemRoot[] = [];
   for (const source of SOURCES) {
     for (const pkg of source.packages) {
       if (!CLOSURE_PACKAGES.includes(pkg.name)) continue;
-      const packageRoot = resolveSourcePath(source.name, pkg.libPath, vendorDir);
+      const packageRoot = resolveSourcePath(source.name, pkg.libPath);
       const segments = pkg.libPath.split("/");
       const libIndex = segments.lastIndexOf("lib");
       if (libIndex === -1) continue;
-      const libDir = resolveSourcePath(
-        source.name,
-        segments.slice(0, libIndex + 1).join("/"),
-        vendorDir,
-      );
+      const libDir = resolveSourcePath(source.name, segments.slice(0, libIndex + 1).join("/"));
       roots.push({ package: pkg.name, libDir, packageRoot });
     }
   }
@@ -124,12 +121,13 @@ export interface ArClosure {
  * `vendor/rails` (the Unit Tests job does not fetch one).
  */
 export function deriveArClosure(vendorDir: string = VENDOR_DIR): ArClosure {
-  const roots = gemRoots(vendorDir);
-  const seeds: string[] = SEED_FILES.map((f) => resolveSourcePath("rails", f, vendorDir)).filter(
-    (f) => fs.existsSync(f),
+  const tree = vendoredTree(SOURCES, vendorDir);
+  const roots = gemRoots(tree);
+  const seeds: string[] = SEED_FILES.map((f) => tree.resolveSourcePath("rails", f)).filter((f) =>
+    fs.existsSync(f),
   );
   for (const dir of SEED_DIRS) {
-    seeds.push(...walkRubyFiles(resolveSourcePath("rails", dir, vendorDir)));
+    seeds.push(...walkRubyFiles(tree.resolveSourcePath("rails", dir)));
   }
 
   const visited = new Set<string>();

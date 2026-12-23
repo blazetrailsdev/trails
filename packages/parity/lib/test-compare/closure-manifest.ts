@@ -26,7 +26,7 @@ import { readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 
 import { deriveArClosure } from "../api-compare/ar-closure.js";
-import { testPathsManifest } from "../../../../vendor/sources.js";
+import { testPathsManifest } from "../vendored.js";
 import { CLOSURE_ALIASES, OUT_OF_CLOSURE_TEST_FILES } from "./closure-aliases.js";
 
 export type ClosureRule = "R1" | "R2" | "alias";

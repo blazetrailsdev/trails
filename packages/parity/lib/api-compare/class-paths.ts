@@ -48,7 +48,7 @@ import {
 } from "./config.js";
 import { packageParityConfigFiles } from "../config.js";
 import type { ClassInfo } from "@blazetrails/parity/types";
-import { libEntryFilesManifest } from "../../../../vendor/sources.js";
+import { libEntryFilesManifest } from "../vendored.js";
 import { outputDir } from "../output-dir.js";
 import {
   contentFingerprint,

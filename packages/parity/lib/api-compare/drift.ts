@@ -15,12 +15,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import {
-  SOURCES,
-  targetLibPaths,
-  vendoredRoot,
-  type UpstreamSource,
-} from "../../../../vendor/sources.js";
+import { SOURCES, targetLibPaths, vendoredRoot } from "../vendored.js";
+import type { UpstreamSource } from "../vendored-sources.js";
 import { diffGemList, gemNamesFromPaths } from "./gem-list.js";
 import type { ApiManifest } from "@blazetrails/parity/types";
 import { describeExtractorSkew, detectExtractorSkew } from "./extractor-skew.js";

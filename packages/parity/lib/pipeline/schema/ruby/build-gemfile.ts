@@ -4,7 +4,7 @@
 //
 // The Gemfile stays committed (so contributors can `bundle exec --gemfile`
 // without an extra build step). This script rewrites it only when the
-// generated content differs — same idempotent pattern as vendor/fetch.ts's
+// generated content differs — same idempotent pattern as vendor-fetch.ts's
 // writeLockfile. Called from packages/parity/lib/pipeline/run.ts before any rails-side
 // work; CI will see a non-empty diff if the Gemfile was out of sync at
 // merge time.
@@ -13,14 +13,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// vendor/sources.ts resolves as CommonJS (the repo root has no
-// `"type": "module"`), but this file lives under packages/parity/lib, whose
-// package.json *is* `"type": "module"`. Across that ESM→CJS boundary a static
-// `import { SOURCES }` fails under tsx (the CI runner) — it can't expose the
-// named export — while a default import is `undefined` under Vitest (which
-// transforms sources.ts as ESM). A dynamic import does the interop correctly
-// under both runtimes, so resolve SOURCES that way at module-init time.
-const { SOURCES } = await import("../../../../../../vendor/sources.js");
+import { SOURCES } from "../../../vendored.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GEMFILE_PATH = join(HERE, "Gemfile");

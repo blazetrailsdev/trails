@@ -8,7 +8,7 @@
 import * as path from "path";
 import { readdir, readFile } from "fs/promises";
 import { fileURLToPath } from "url";
-import { SOURCES } from "../../../../vendor/sources.js";
+import { SOURCES } from "../vendored.js";
 import { SCOPED_SKIP_GROUPS, rubyMethodToTsIgnoringSkip } from "@blazetrails/parity/conventions";
 import { unportedSourceEntry } from "@blazetrails/parity/unported-files";
 

@@ -18,7 +18,7 @@
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { resolvePath } from "../../vendor/sources.js";
+import { resolvePath } from "@blazetrails/parity/vendored";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const CASES_DIR = resolvePath("activerecord", "test");

@@ -3,8 +3,10 @@ import { access, open } from "fs/promises";
 import * as path from "path";
 import { pathToFileURL } from "url";
 
-import { activeVersion, type UpstreamSource } from "../../../vendor/sources.js";
 import type { UnportedFile } from "./unported-files/types.js";
+import { activeVersion, validateSources, type UpstreamSource } from "./vendored-sources.js";
+
+export type { UpstreamSource } from "./vendored-sources.js";
 
 /**
  * The config file names the engine resolves, as ESLint and Vitest resolve
@@ -579,8 +581,9 @@ async function isPackageConfig(file: string): Promise<boolean> {
   return isPlainObject(mod.default) && "units" in mod.default;
 }
 
-/** Identity: types a `parity.config.ts` default export. */
+/** Types a `parity.config.ts` default export, and validates its `sources`. */
 export function defineParityConfig(config: ParityConfig): ParityConfig {
+  validateSources(config.sources);
   return config;
 }
 

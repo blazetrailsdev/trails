@@ -92,7 +92,7 @@ async function dispatch(name, args) {
     if (result.error) throw result.error;
     return result.status ?? 1;
   }
-  process.chdir(ROOT);
+  if (!COMMANDS[key].fromCwd) process.chdir(ROOT);
   return run(key, args);
 }
 

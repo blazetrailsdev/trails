@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { resolveSourcePath } from "../../../../vendor/sources.js";
+import { resolveSourcePath } from "../../lib/vendored.js";
 import {
   deriveArClosure,
   filterFilesToClosure,

@@ -4,7 +4,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { activeVersion, SOURCES } from "../../../vendor/sources.js";
+import { SOURCES } from "../../../vendor/sources.js";
+import { activeVersion } from "../lib/vendored-sources.js";
 import { EXCLUDED, isExcluded, recite, reciteText } from "../lib/vendor-recite.js";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -135,8 +136,8 @@ describe("vendor:recite", () => {
       "packages/parity/eslint/ruby-compat-needs-mri-citation.test.mjs",
       "packages/parity/test/api-compare/jsdoc-tag-line.test.ts",
       "packages/parity/lib/legacy-script-names.ts",
-      "vendor/fetch.ts",
-      "vendor/fetch.test.ts",
+      "packages/parity/lib/vendor-fetch.ts",
+      "packages/parity/test/vendor-fetch.test.ts",
       "vendor/sources.lock.json",
     ]) {
       expect(isExcluded(path), path).toBe(true);

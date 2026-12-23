@@ -114,7 +114,7 @@ import { stdlibFilesByTsFile, stdlibPrivates } from "./stdlib-privates.js";
 import { isSourceUnported } from "@blazetrails/parity/unported-files";
 import { manifestIsStale } from "./build-freshness.js";
 import { loadManifests, type Manifests } from "./manifests.js";
-import { libExtraPathsManifest, libPathsManifest } from "../../../../vendor/sources.js";
+import { libExtraPathsManifest, libPathsManifest } from "../vendored.js";
 
 /**
  * Track the FQN alongside the entity so namespace-scoped include resolution

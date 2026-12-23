@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { SOURCES, type UpstreamSource } from "../../vendor/sources.js";
+import { SOURCES } from "../../vendor/sources.js";
+import type { UpstreamSource } from "@blazetrails/parity/vendored-sources";
 import {
   holdOf,
   lockedGems,

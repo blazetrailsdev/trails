@@ -1,6 +1,7 @@
 import { RuleTester } from "eslint";
 import rule from "./inlined-from-placement.mjs";
-import { activeVersion, SOURCES } from "../../../vendor/sources.ts";
+import { SOURCES } from "../../../vendor/sources.ts";
+import { activeVersion } from "../lib/vendored-sources.ts";
 
 const SOLID_CACHE = `solid_cache/${activeVersion(SOURCES.find((s) => s.name === "solid_cache"))}`;
 const RAILS = `rails/${activeVersion(SOURCES.find((s) => s.name === "rails"))}`;

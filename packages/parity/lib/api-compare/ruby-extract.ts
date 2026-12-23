@@ -8,8 +8,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { libEntryFilesManifest, libExtraPathsManifest } from "../../../../vendor/sources.js";
 import { findParityConfig, importParityConfig, libPathsFromConfig } from "../config.js";
+import { vendoredTree } from "../vendored-sources.js";
 
 export const description = "run the Ruby API extractor over the vendored sources";
 
@@ -28,12 +28,13 @@ export async function runRubyExtract(cwd: string = ROOT, outputPath?: string): P
   const config = await importParityConfig(configFile);
   const configRoot = dirname(configFile);
   const vendorDir = join(configRoot, "vendor");
+  const tree = vendoredTree(config.sources, vendorDir);
   const { stdout, stderr } = await execFileAsync("ruby", [join(DIR, "extract-ruby-api.rb")], {
     env: {
       ...process.env,
       LIB_PATHS_JSON: JSON.stringify(libPathsFromConfig(config, configRoot)),
-      LIB_ENTRY_FILES_JSON: JSON.stringify(libEntryFilesManifest(config.sources, vendorDir)),
-      LIB_EXTRA_PATHS_JSON: JSON.stringify(libExtraPathsManifest(config.sources, vendorDir)),
+      LIB_ENTRY_FILES_JSON: JSON.stringify(tree.libEntryFilesManifest()),
+      LIB_EXTRA_PATHS_JSON: JSON.stringify(tree.libExtraPathsManifest()),
       PARITY_CONFIG_PATH: configFile,
       VENDOR_ROOT: vendorDir,
       ...(config.sources.length === 0

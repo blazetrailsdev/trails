@@ -109,7 +109,7 @@ import {
   type MixinManifest,
 } from "./bump-ledger.js";
 import { keyOf, loadManifestSync } from "./body-pins.js";
-import { SOURCES } from "../../../../vendor/sources.js";
+import { SOURCES } from "../vendored.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../../../..");

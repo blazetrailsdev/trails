@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, it, expect } from "vitest";
 
-import { resolvePath } from "../../../vendor/sources.js";
+import { resolvePath } from "../lib/vendored.js";
 import {
   isSourceUnported,
   isTestCaseUnported,

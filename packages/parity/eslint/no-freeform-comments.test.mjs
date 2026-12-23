@@ -1,6 +1,7 @@
 import { RuleTester } from "eslint";
 import rule from "./no-freeform-comments.mjs";
-import { activeVersion, SOURCES } from "../../../vendor/sources.ts";
+import { SOURCES } from "../../../vendor/sources.ts";
+import { activeVersion } from "../lib/vendored-sources.ts";
 
 const RAILS = `rails/${activeVersion(SOURCES.find((s) => s.name === "rails"))}`;
 

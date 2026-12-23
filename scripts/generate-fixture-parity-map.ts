@@ -29,7 +29,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import * as prettier from "prettier";
-import { resolvePath } from "../vendor/sources.js";
+import { resolvePath } from "@blazetrails/parity/vendored";
 import parityConfig from "../parity.config.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");

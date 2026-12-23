@@ -15,7 +15,8 @@ vi.mock("../../lib/api-compare/config.js", async (importOriginal) => ({
 import { main } from "../../lib/api-compare/compare.js";
 import { inlinedFromTags } from "../../lib/api-compare/extract-ts-api.js";
 import * as ts from "typescript-5";
-import { activeVersion, SOURCES } from "../../../../vendor/sources.js";
+import { SOURCES } from "../../../../vendor/sources.js";
+import { activeVersion } from "../../lib/vendored-sources.js";
 
 const RAILS = `rails/${activeVersion(SOURCES.find((s) => s.name === "rails")!)}`;
 

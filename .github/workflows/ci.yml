@@ -826,7 +826,7 @@ jobs:
           scripts/generate-tzdata-isdst.test.ts
           scripts/generate-tzdata-abbreviations.test.ts
           vendor/sources.test.ts
-          vendor/fetch.test.ts
+          packages/parity/test/vendor-fetch.test.ts
       - if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.tree
         run: |
           suites=$(jq -r '.tree[]' scripts/ci/repo-checks-suites.json)
@@ -2373,9 +2373,9 @@ jobs:
           # if the fetcher logic itself changes.
           # Exact-match only — no restore-keys. A partial restore of an older
           # cache would produce a vendor/<source>/<version>/.git/HEAD that doesn't match
-          # the current sources.lock.json, and vendor/fetch.ts would abort
+          # the current sources.lock.json, and vendor-fetch.ts would abort
           # rather than silently re-fetch.
-          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'vendor/fetch.ts') }}
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts') }}
       - name: Fetch upstream Ruby sources
         run: pnpm vendor:fetch
       # RFC 0204: packages/mail/lib/parsers/*-parser.ts are transliterated
@@ -2815,7 +2815,7 @@ jobs:
           path: |
             vendor/*/*/
             !vendor/*/bump-ledger/
-          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'vendor/fetch.ts') }}
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts') }}
       - name: Fetch upstream Ruby sources
         run: pnpm vendor:fetch
       - name: Restore parity shared cache
@@ -3097,7 +3097,7 @@ jobs:
           path: |
             vendor/*/*/
             !vendor/*/bump-ledger/
-          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'vendor/fetch.ts') }}
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts') }}
       - run: pnpm vendor:fetch
       - run: pnpm papers
   ci:
