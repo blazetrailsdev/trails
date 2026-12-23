@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TypeError } from "../lib/type-error.js";
 import { excBacktrace, excSetBacktrace } from "../lib/backtrace-location.js";
-import { rbMakeException } from "../lib/kernel-raise.js";
+import { rbMakeException } from "../lib/include.js";
 
 describe("rbMakeException", () => {
   const raised = (exc: Error): Error => rbMakeException(exc);

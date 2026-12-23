@@ -1,5 +1,4 @@
-import { include, rbObjDup } from "@blazetrails/ruby-compat/include";
-import { rbMakeException } from "@blazetrails/ruby-compat/kernel-raise";
+import { include, rbMakeException, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbCBasicObject, rbInspect } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
