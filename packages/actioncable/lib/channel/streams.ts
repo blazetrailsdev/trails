@@ -47,7 +47,6 @@ export interface StreamsChannel {
 
 export type StreamOptions = { coder?: Coder | null };
 
-/** @missingRailsArgs subscribe — PERMANENT */
 function streamFrom(
   this: StreamsChannel,
   broadcasting: unknown,

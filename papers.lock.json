@@ -603,6 +603,23 @@
         "listen@v3.10.0"
       ]
     },
+    "@blazetrails/lograge": {
+      "license": "MIT AND Apache-2.0",
+      "dependencies": [
+        "@blazetrails/actionpack",
+        "@blazetrails/actionview",
+        "@blazetrails/activesupport",
+        "@blazetrails/date",
+        "@blazetrails/rack",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/trailties"
+      ],
+      "upstreams": [
+        "lograge@v0.16.0",
+        "lines-ruby@v0.9.1",
+        "logstash@v1.2.2"
+      ]
+    },
     "@blazetrails/mail": {
       "license": "MIT",
       "dependencies": [

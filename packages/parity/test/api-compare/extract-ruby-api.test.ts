@@ -3892,6 +3892,19 @@ describe("Ruby extractor call-argument capture", { timeout: RUBY_SUBPROCESS_TIME
     expect(argsOf(c["Foo#m"], "visit")).toEqual(["call:relation", "call:constructor"]);
   });
 
+  it("reads lambda and proc blocks as the opaque literal `->` is", () => {
+    const c = rubyCallArgs({
+      "foo.rb": `
+        class Foo
+          def m(o)
+            visit(->(x) { x }, lambda { |x| x }, lambda do |x| x end, proc { 1 }, o.lambda { 1 })
+          end
+        end
+      `,
+    });
+    expect(argsOf(c["Foo#m"], "visit")).toEqual(["?", "?", "?", "?", "call:lambda"]);
+  });
+
   it("flags splat, double-splat, block-pass and block sites", () => {
     const c = rubyCallArgs({
       "foo.rb": `

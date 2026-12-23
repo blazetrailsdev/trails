@@ -1,0 +1,81 @@
+{
+  "name": "@blazetrails/lograge",
+  "version": "0.1.0-alpha0.17",
+  "description": "Tames Trails' multi-line logging into a single line per request, mirroring the lograge gem",
+  "license": "MIT AND Apache-2.0",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/lograge"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/lograge#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "peerDependencies": {
+    "@blazetrails/actioncable": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/actioncable": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@blazetrails/actioncable": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "lines-ruby",
+      "ref": "v0.9.1",
+      "sha": "871fc82e1a2e46f96df2f4a90a8e51151e447693"
+    },
+    {
+      "source": "lograge",
+      "ref": "v0.16.0",
+      "sha": "7b29585a91c094310f6efcb90f34b934fcbcbbae"
+    },
+    {
+      "source": "logstash",
+      "ref": "v1.2.2",
+      "sha": "27df6c2830909c9eda9fffb63c00be3d4203fe2e"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

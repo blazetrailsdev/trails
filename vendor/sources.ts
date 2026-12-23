@@ -1910,6 +1910,37 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "lograge",
+    origin: { type: "git", url: "https://github.com/roidrage/lograge.git", ref: "v0.16.0" },
+    packages: [
+      { name: "lograge", libPath: "lib/lograge", libEntryFile: "lib/lograge.rb", testPath: "spec" },
+    ],
+  },
+  {
+    name: "lines-ruby",
+    origin: { type: "git", url: "https://github.com/zimbatm/lines-ruby.git", ref: "v0.9.1" },
+    packages: [
+      { name: "lines", libPath: "lib/lines", libEntryFile: "lib/lines.rb", testPath: "spec" },
+    ],
+  },
+  {
+    name: "logstash",
+    origin: { type: "git", url: "https://github.com/elastic/logstash.git", ref: "v1.2.2" },
+    packages: [
+      {
+        name: "logstash-event",
+        libPath: "lib/logstash/certs",
+        extraLibPaths: [
+          "lib/logstash/./event.rb",
+          "lib/logstash/./namespace.rb",
+          "lib/logstash/./util.rb",
+          "lib/logstash/./util/fieldreference.rb",
+        ],
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "rack-openid",
     origin: {
       type: "git",

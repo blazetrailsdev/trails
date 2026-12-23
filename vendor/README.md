@@ -214,6 +214,16 @@ snaky_hash back to older releases.
 Both suites were run against these pins on ruby 3.3.11: devise 5.0.4's (878 runs)
 and omniauth 2.4.2's (579 examples), with no failures.
 
+## `vendor/lograge/`, `vendor/lines-ruby/`, `vendor/logstash/` — the lograge anchors
+
+`packages/lograge` ports `lograge` (**0.16.0**). The gem's runtime dependency,
+`request_store`, is mapped onto `IsolatedExecutionState` and not vendored
+(`packages/lograge/CLAUDE.md`). lograge's `Lines` and `Logstash` formatters load
+two optional gems, which `packages/lograge` carries: `lines` (**0.9.1**) and `logstash-event`. The latter is five files
+that `logstash-event.gemspec` picks out of logstash, so `vendor/logstash/` is
+logstash **1.2.2**, the tag whose gemspec builds the newest release on
+rubygems.org (1.2.02).
+
 ## `vendor/oauth2/`, `vendor/snaky_hash/`, `vendor/auth-sanitizer/`, `vendor/omniauth-oauth2/` — the OAuth 2 anchors
 
 RFC 0413 ports `oauth2` (**2.1.0**) with the two gems it needs, `snaky_hash`
