@@ -613,7 +613,7 @@ export function testLedgerPath(source: string, dir = LEDGER_DIR): string {
 /** Writes a source's test ledger, whose directory a source with no committed ledger lacks. */
 export async function saveTestLedger(
   source: string,
-  rows: readonly object[],
+  rows: readonly TestLedgerRow[],
   dir = LEDGER_DIR,
 ): Promise<void> {
   const file = testLedgerPath(source, dir);
