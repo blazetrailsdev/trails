@@ -317,6 +317,13 @@ describe("Migrator advisory lock wrapping", () => {
     await expect(migrator.migrate()).rejects.toThrow(ConcurrentMigrationError);
   });
 
+  it("ConcurrentMigrationError defaults to DEFAULT_MESSAGE", () => {
+    expect(new ConcurrentMigrationError().message).toBe(
+      "Cannot run migrations because another migration process is currently running.",
+    );
+    expect(ConcurrentMigrationError.DEFAULT_MESSAGE).toBe(new ConcurrentMigrationError().message);
+  });
+
   it("releases lock even when migration throws", async () => {
     const adapter = await Base.leaseConnection();
     const lockLog: string[] = [];

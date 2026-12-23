@@ -6191,6 +6191,7 @@ describe(
         require "json"
         ex = ApiExtractor.new
         ex.process_file(File.join(${JSON.stringify(dir)}, "m.rb"), ${JSON.stringify(dir)})
+        resolve_superclass_guards!([ex])
         out = {}
         ex.classes.each do |fqn, info|
           out[fqn] = { superclass: info[:superclass], constantized: !!info[:constantizedSuperclass], params: info[:classMethods].map { |m| [m[:name], m[:params].size] } }
@@ -6226,6 +6227,37 @@ describe(
     it("reads the superclass off the definition that names it", () => {
       const out = extract("class Late\nend\nclass Late < Parent\nend\n");
       expect(out.Late.superclass).toBe("Parent");
+    });
+
+    it("reads a superclass held in a local variable of the same body", () => {
+      const out = extract(
+        "module M\n  base = ::A::Base\n  class Child < base\n  end\n  module N\n    class Other < base\n    end\n  end\nend\n",
+      );
+      expect(out["M::Child"].superclass).toBe("::A::Base");
+      expect(out["M::N::Other"].superclass).toBeNull();
+    });
+
+    it("reads the `defined?` arm of a local superclass when its constant is ported", () => {
+      const src =
+        "module M\n  base =\n    if defined?(A::Base)\n      A::Base\n    else\n      Fallback\n    end\n  class Child < base\n  end\nend\n";
+      expect(extract(`module A\n  class Base\n  end\nend\n${src}`)["M::Child"].superclass).toBe(
+        "A::Base",
+      );
+      expect(extract(src)["M::Child"].superclass).toBe("Fallback");
+    });
+
+    it("records no superclass for a local that does not hold one constant", () => {
+      const assigns = [
+        "base = pick",
+        "base = Struct.new(:a)",
+        "base = pick::Base",
+        "base = A\n  base = B",
+        "base = A\n  base ||= A",
+      ];
+      const out = extract(
+        assigns.map((a, i) => `module M${i}\n  ${a}\n  class C < base\n  end\nend\n`).join(""),
+      );
+      expect(assigns.map((_, i) => out[`M${i}::C`].superclass)).toEqual(assigns.map(() => null));
     });
 
     it("marks a `.constantize` superclass as having no static superclass", () => {
