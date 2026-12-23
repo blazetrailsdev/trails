@@ -407,6 +407,9 @@ export class UrlHelper {
 
   /**
    * @inventedArm block — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
    * @perf 1.3x — PERMANENT
    */
   handlePositionalArgs(
