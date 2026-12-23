@@ -6,8 +6,8 @@ port of the Ruby [dotenv](https://github.com/bkeepers/dotenv) gem 3.2.0, as
 
 ## Do you need it?
 
-Node reads a `.env` file by itself. If plain `KEY=value` lines are enough, run
-`node --env-file=.env` and install nothing. Like this package, Node keeps a
+Node can read a `.env` file without a package. If plain `KEY=value` lines are
+enough, run `node --env-file=.env` and install nothing. Like this package, Node keeps a
 variable that is already set.
 
 Install this package if you want any of these, which Node does not have:
@@ -51,7 +51,9 @@ a missing file is skipped.
 
 `.env.local` is not loaded in test. Put local overrides for tests in
 `.env.test.local`. A new trails app ignores `/.env*` in git, so to commit one of
-these files, first add an exception to `.gitignore`.
+these files, first add an exception to `.gitignore`. The generated
+`.dockerignore` leaves out the same files, so a committed `.env.production` does
+not reach the Docker image without an exception there too.
 
 A variable that was set before boot beats every file, unless you turn on
 `overwrite`.
@@ -85,7 +87,8 @@ import "@blazetrails/dotenv/load";
   `TRAILS_ROOT` if that is set.
 - **In an app**, make it the first import of `config/application.ts` if another
   dependency reads the environment while it is being imported. Otherwise that
-  dependency runs before the files load.
+  dependency runs before the files load. The app is not registered yet, so this
+  also loads from `TRAILS_ROOT` or the working directory, not the app's root.
 
 To load files you name yourself, call `Dotenv.load`, or `Dotenv.overwrite` to
 replace variables that are already set. Both skip a missing file; `loadBang` and
