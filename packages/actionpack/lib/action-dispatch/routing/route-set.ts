@@ -405,7 +405,10 @@ export class UrlHelper {
     return t._routes.urlFor(hash, this.routeName, urlStrategy, methodName);
   }
 
-  /** @inventedArm block — PERMANENT */
+  /**
+   * @inventedArm block — PERMANENT
+   * @perf 1.26x — PERMANENT
+   */
   handlePositionalArgs(
     controllerOptions: Record<string, unknown>,
     innerOptions: Record<string, unknown> | Hash<string, unknown>,
@@ -438,6 +441,8 @@ export class UrlHelper {
         if (param) result[param] = arg;
       });
     }
+
+    if (!args.includes(null)) return mergeBang(result, innerOptions);
 
     return mergeBang(
       result,

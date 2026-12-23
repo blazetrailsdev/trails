@@ -76,14 +76,15 @@ export class Formatter {
     options: Record<string, unknown>,
     pathParameters: Record<string, unknown>,
   ): RouteWithParams | MissingRoute {
-    const originalOptions = { ...options };
+    const originalOptions = options;
     let pathParams: Record<string, unknown> | null = null;
-    const rawPathParams = options["pathParams"];
-    const { pathParams: _pathParams, ...withoutPathParams } = options;
-    options = withoutPathParams;
-    if (isPlainObject(rawPathParams)) {
-      pathParams = rawPathParams;
-      options = { ...pathParams, ...options };
+    if (Object.hasOwn(options, "pathParams")) {
+      const { pathParams: rawPathParams, ...withoutPathParams } = options;
+      options = withoutPathParams;
+      if (isPlainObject(rawPathParams)) {
+        pathParams = rawPathParams;
+        options = { ...pathParams, ...options };
+      }
     }
     const constraints = { ...pathParameters, ...options };
     let missingKeys: string[] | null = null;
@@ -119,11 +120,12 @@ export class Formatter {
       const defaults = route.defaults;
       const requiredParts = route.requiredParts;
 
-      for (const [key, value] of Object.entries(parameterizedParts)) {
-        if (isBlank(toS(value)) && !requiredParts.includes(key)) delete parameterizedParts[key];
+      for (const key of Object.keys(parameterizedParts)) {
+        if (isBlank(toS(parameterizedParts[key])) && !requiredParts.includes(key))
+          delete parameterizedParts[key];
       }
 
-      const parts = [...route.parts];
+      const parts = route.parts;
 
       for (let i = parts.length - 1; i >= 0; i--) {
         const key = parts[i];
@@ -174,23 +176,16 @@ export class Formatter {
       }
       dropped++;
     }
-    const keysToKeep = new Set<string>([...reversed.slice(dropped), ...route.requiredParts]);
+    const keysToKeep = reversed.slice(dropped);
+    for (const part of route.requiredParts) if (!keysToKeep.includes(part)) keysToKeep.push(part);
 
     const parameterizedParts: Record<string, unknown> = {};
-    for (const key of Object.keys(merged))
-      if (keysToKeep.has(key)) parameterizedParts[key] = merged[key];
-
-    for (const [k, v] of Object.entries(parameterizedParts)) {
-      if (k === "controller") {
-        parameterizedParts[k] = v;
-      } else {
-        parameterizedParts[k] = toParam(v);
-      }
+    for (const key of Object.keys(merged)) {
+      if (!keysToKeep.includes(key)) continue;
+      const value = key === "controller" ? merged[key] : toParam(merged[key]);
+      if (value != null) parameterizedParts[key] = value;
     }
-
-    const compacted: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(parameterizedParts)) if (v != null) compacted[k] = v;
-    return compacted;
+    return parameterizedParts;
   }
 
   /** @internal */

@@ -20,6 +20,7 @@ describe("Base64", () => {
 
   it("decode64 skips characters outside the alphabet", () => {
     expect(Base64.decode64("dXNl\ncjpw YXNz")).toEqual(binaryBytes("user:pass"));
+    expect(Base64.decode64("dXNl\u00e9cjpw\u0141YXNz")).toEqual(binaryBytes("user:pass"));
   });
 
   it("decode64 stops at padding and keeps a short tail", () => {
@@ -38,7 +39,20 @@ describe("Base64", () => {
     expect(Base64.strictDecode64("AH+A/w==")).toEqual(binaryBytes("\x00\x7f\x80\xff"));
     expect(Base64.strictDecode64("w6k=")).toEqual(binaryBytes("\xc3\xa9"));
     expect(Base64.strictDecode64("")).toEqual(binaryBytes(""));
-    for (const bad of ["=", "abc==", "a", "ab", "abc", "ab=c", "a===", "w6l=", "AB==", "a b="]) {
+    for (const bad of [
+      "=",
+      "abc==",
+      "a",
+      "ab",
+      "abc",
+      "ab=c",
+      "a===",
+      "w6l=",
+      "AB==",
+      "a b=",
+      "abc\u00e9",
+      "abc\u0141",
+    ]) {
       expect(() => Base64.strictDecode64(bad)).toThrow(ArgumentError);
     }
   });

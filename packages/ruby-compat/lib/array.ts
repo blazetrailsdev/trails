@@ -111,44 +111,44 @@ function unknownDirective(mode: string, type: string, fmt: string): never {
 /**
  * `encodes` (`vendor/ruby/v3.3.11/pack.c:791`) — `len` bytes of `s0` as Base64
  * (`type == 'm'`) or uuencoded (`type == 'u'`), plus the trailing newline
- * `tailLf` asks for. MRI's `buff_size` flush has no analogue: a JS array grows.
+ * `tailLf` asks for. MRI's `buff_size` flush has no analogue: a JS string grows.
  */
 function encodes(str: string[], s0: Uint8Array, len: number, type: string, tailLf: number): void {
-  const buff: string[] = [];
+  let buff = "";
   const trans = type === "u" ? uuTable : b64Table;
   let padding: string;
   const s = s0;
   let i = 0;
 
   if (type === "u") {
-    buff.push(String.fromCharCode(len + 32));
+    buff += String.fromCharCode(len + 32);
     padding = "`";
   } else {
     padding = "=";
   }
 
   while (len >= 3) {
-    buff.push(trans[0o77 & (s[i] >> 2)]);
-    buff.push(trans[0o77 & (((s[i] << 4) & 0o60) | ((s[i + 1] >> 4) & 0o17))]);
-    buff.push(trans[0o77 & (((s[i + 1] << 2) & 0o74) | ((s[i + 2] >> 6) & 0o3))]);
-    buff.push(trans[0o77 & s[i + 2]]);
+    buff += trans[0o77 & (s[i] >> 2)];
+    buff += trans[0o77 & (((s[i] << 4) & 0o60) | ((s[i + 1] >> 4) & 0o17))];
+    buff += trans[0o77 & (((s[i + 1] << 2) & 0o74) | ((s[i + 2] >> 6) & 0o3))];
+    buff += trans[0o77 & s[i + 2]];
     i += 3;
     len -= 3;
   }
 
   if (len === 2) {
-    buff.push(trans[0o77 & (s[i] >> 2)]);
-    buff.push(trans[0o77 & (((s[i] << 4) & 0o60) | ((s[i + 1] >> 4) & 0o17))]);
-    buff.push(trans[0o77 & (((s[i + 1] << 2) & 0o74) | ((0 >> 6) & 0o3))]);
-    buff.push(padding);
+    buff += trans[0o77 & (s[i] >> 2)];
+    buff += trans[0o77 & (((s[i] << 4) & 0o60) | ((s[i + 1] >> 4) & 0o17))];
+    buff += trans[0o77 & (((s[i + 1] << 2) & 0o74) | ((0 >> 6) & 0o3))];
+    buff += padding;
   } else if (len === 1) {
-    buff.push(trans[0o77 & (s[i] >> 2)]);
-    buff.push(trans[0o77 & (((s[i] << 4) & 0o60) | ((0 >> 4) & 0o17))]);
-    buff.push(padding);
-    buff.push(padding);
+    buff += trans[0o77 & (s[i] >> 2)];
+    buff += trans[0o77 & (((s[i] << 4) & 0o60) | ((0 >> 4) & 0o17))];
+    buff += padding;
+    buff += padding;
   }
-  if (tailLf) buff.push("\n");
-  str.push(buff.join(""));
+  if (tailLf) buff += "\n";
+  str.push(buff);
 }
 
 /**
