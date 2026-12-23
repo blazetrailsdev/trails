@@ -1,3 +1,4 @@
+import "../../../../nokogiri/test/support/setup-extension.js";
 import type {} from "@blazetrails/vitest-matchers";
 import { describe, expect, it } from "vitest";
 

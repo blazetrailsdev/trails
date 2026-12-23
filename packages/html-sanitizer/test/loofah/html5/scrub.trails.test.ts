@@ -1,3 +1,4 @@
+import "../../../../nokogiri/test/support/setup-extension.js";
 import { describe, expect, it } from "vitest";
 import { HTML5, type Html5Node } from "@blazetrails/nokogiri";
 

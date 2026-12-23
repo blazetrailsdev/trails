@@ -1,3 +1,4 @@
+import "../../nokogiri/test/support/setup-extension.js";
 import { describe, expect, test } from "vitest";
 import { HTML4SafeListSanitizer as SafeListSanitizer } from "../lib/sanitizer.js";
 
