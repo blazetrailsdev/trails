@@ -7,6 +7,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { constDefined } from "@blazetrails/ruby-compat/include";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { DataSource } from "../data-source.js";
+import { RubyCoreSupport } from "../ruby-core-support.js";
 import { InvalidTimezoneIdentifier } from "../timezone.js";
 import type { CountryInfo } from "./country-info.js";
 import type { TimezoneInfo } from "./timezone-info.js";
@@ -72,7 +73,7 @@ export class RubyDataSource extends DataSource {
       const dataFile = File.join("", "tzinfo", "data.rb");
       const path = [...LOADED_FEATURES].reverse().find((p) => p.endsWith(dataFile));
       if (path) {
-        this.basePath = File.join(File.dirname(path), "data");
+        this.basePath = RubyCoreSupport.untaint(File.join(File.dirname(path), "data"));
       } else {
         this.basePath = "tzinfo/data";
       }
