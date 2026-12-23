@@ -7,6 +7,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 
@@ -562,7 +563,9 @@ describe("UserTest", () => {
 
         setEnv("PARALLEL_WORKERS", undefined);
         const run = await t.assertSuccessfulTestRun("models");
-        expect(run).toMatch(/Running 2 tests in parallel using 2 processes/);
+        if (!run.includes("Running 2 tests in parallel using 2 processes")) {
+          throw new RuntimeError(run);
+        }
       } finally {
         await t.trails("db:drop").catch(() => null);
       }
