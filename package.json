@@ -35,6 +35,7 @@
     "db:down": "docker compose down",
     "parity:api": "parity api",
     "parity:changed": "parity changed",
+    "parity:comparison": "parity comparison",
     "parity:api:drift": "parity api:drift",
     "parity:api:extra": "parity api:extra",
     "parity:api:privates": "parity api:privates",

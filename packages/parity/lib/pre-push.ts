@@ -10,13 +10,21 @@ import {
   unitFolder,
   type Result,
 } from "./changed.js";
+import { ROOT_PACKAGE_DIRS, ROOT_PACKAGE_NAME } from "./api-compare/config.js";
+import { isTrails } from "./config.js";
 import { changesBetween } from "./inert.js";
 import { RELEASE_VERSION_RE } from "./release-version.js";
 
 export const description = "the pre-push hook: type errors, and whether parity:changed has run";
 
 const CODE_RE = /\.(ts|tsx|mts|cts)$|(^|\/)tsconfig[^/]*\.json$|(^|\/)package\.json$/;
-const COMPARED_RE = /^packages\/([^/]+)\/(?:lib|test)\//;
+
+/** The `packages/<dir>` whose `lib` or `test` holds `file`, or a one-gem repository's package. */
+function comparedDir(file: string): string | undefined {
+  if (ROOT_PACKAGE_DIRS.some((dir) => file.startsWith(`${dir}/`))) return ROOT_PACKAGE_NAME;
+  return /^packages\/([^/]+)\/(?:lib|test)\//.exec(file)?.[1];
+}
+
 const ZERO = /^0+$/;
 
 /** The commits a push sends to a branch, deletions and tags left out. */
@@ -35,7 +43,7 @@ export function comparedPackages(
   enrolled: ReadonlySet<string>,
 ): string[] {
   const compared = files.filter((f) => changedPackages([f]).some((unit) => enrolled.has(unit)));
-  return [...new Set(compared.flatMap((f) => COMPARED_RE.exec(f)?.[1] ?? []))].sort();
+  return [...new Set(compared.flatMap((f) => comparedDir(f) ?? []))].sort();
 }
 
 /** The enrolled units `files` change, grouped by the `packages/<dir>` that holds each. */
@@ -45,7 +53,8 @@ export function unitsByPackage(
 ): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const unit of changedPackages([...files]).filter((u) => enrolled.has(u))) {
-    const dir = /^packages\/([^/]+)$/.exec(unitFolder(unit) ?? "")?.[1];
+    const dir =
+      unit === ROOT_PACKAGE_NAME ? unit : /^packages\/([^/]+)$/.exec(unitFolder(unit) ?? "")?.[1];
     if (dir !== undefined) (out[dir] ??= []).push(unit);
   }
   return out;
@@ -78,8 +87,9 @@ function git(...args: string[]): string {
 
 /**
  * Reads git's `<local ref> <local sha> <remote ref> <remote sha>` lines from stdin.
- * Stops a push of code whose tree fails `tsc --build`, and one that changes `lib` or
- * `test` of a compared package `pnpm parity:changed` has not passed as pushed.
+ * Stops a push of code whose tree fails `tsc --build` (in trails, whose script
+ * checks it), and one that changes `lib` or `test` of a compared package
+ * `pnpm parity:changed` has not passed as pushed.
  * A change no gate can see (`inert.ts`) needs no pass.
  */
 export function main(): number {
@@ -94,7 +104,10 @@ export function main(): number {
     const { files, inert, tree } = changesBetween(base, sha, ROOT_DIR);
     const seen = files.filter((f) => !inert.has(f));
 
-    if (files.some((f) => CODE_RE.test(f) && !(inert.has(f) && RELEASE_VERSION_RE.test(f)))) {
+    if (
+      isTrails(ROOT_DIR) &&
+      files.some((f) => CODE_RE.test(f) && !(inert.has(f) && RELEASE_VERSION_RE.test(f)))
+    ) {
       const dirty = git("status", "--porcelain", "-uall")
         .split("\n")
         .map((line) => line.slice(2).trim());
@@ -110,7 +123,7 @@ export function main(): number {
       }
     }
 
-    if (!seen.some((f) => COMPARED_RE.test(f))) continue;
+    if (!seen.some((f) => comparedDir(f) !== undefined)) continue;
     const enrolled = enrolledPackages();
     const gated = comparedPackages(seen, enrolled);
     const result = readResult();

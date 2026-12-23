@@ -20,7 +20,7 @@ export interface UnitFailures {
   skipped: number;
 }
 
-/** One unit's gates as `bg-gates.mjs` left them; `passed` names those that exited 0. */
+/** One unit's gates as `comparison.ts` left them; `passed` names those that exited 0. */
 export type GateRun = Omit<UnitFailures, "unit"> & { passed: string[] };
 
 const MAX_ROWS = 5;
@@ -82,13 +82,13 @@ function postCompareFailures(output: string): [script: string, output: string][]
     .filter(([script, part]) => script !== "" && part.includes(`\n${script}: FAILED (exit `));
 }
 
-/** What the `bg-gates.mjs` run in `dir` left of `unit`'s gates. */
-export function gateFailures(dir: string, unit: string): GateRun {
+/** What the `parity comparison` run in `dir` left of `unit`'s gates, or of the whole stack's. */
+export function gateFailures(dir: string, unit: string | null): GateRun {
   const out: GateRun = { failures: [], skipped: 0, passed: [] };
   const spec = path.join(dir, "spec.json");
   if (!existsSync(spec)) return out;
   const rerun = (gate: string): string =>
-    `COMPARISON_ONLY=${gate} bash scripts/ci/scoped-comparison.sh ${unit}`;
+    `pnpm exec parity comparison ${unit === null ? "" : `--package ${unit} `}--only=${gate}`;
   for (const { id } of JSON.parse(readFileSync(spec, "utf8")) as { id: string }[]) {
     const file = path.join(dir, `${id}.status`);
     if (!existsSync(file)) {
