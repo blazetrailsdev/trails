@@ -139,13 +139,18 @@ describe("buildViews initializers", () => {
     write("app/views/layouts/bukkits/application.html.tse", "layout");
     write(
       "test/support/plans-test-case.ts",
-      `export class PlansControllerTest {
+      `import { Engine as BukkitsEngine } from "../../engine/lib/bukkits/engine.js";
+import { Engine } from "../../other/engine.js";
+export class PlansControllerTest {
   static { include(this, (constGet(Object, "Bukkits::Engine") as any).routes().urlHelpers()); }
 }
 export class OtherTest {
   static { include(this, (constGet(Object, "Other::Engine") as any).routes().urlHelpers()); }
 }
 export class ImportedTest {
+  static { include(this, BukkitsEngine.routes().urlHelpers()); }
+}
+export class UnknownTest {
   static { include(this, Engine.routes().urlHelpers()); }
 }
 export class ScopedTest {
@@ -160,6 +165,13 @@ export class HostTest {
     write(
       "engine/app/mailers/bukkits/plan-mailer.ts",
       'import { ActionMailer } from "@blazetrails/actionmailer";\nexport class PlanMailer extends ActionMailer.Base {}\n',
+    );
+    write("engine/lib/bukkits/engine.ts", "export class Engine {}\n");
+    write("other/engine.ts", "export class Engine {}\n");
+    write("app/views/bukkits/plan-mailer/notice.html.tse", "mailer");
+    write(
+      "app/mailers/bukkits/plan-mailer.ts",
+      'import { Base } from "@blazetrails/actionmailer";\nexport class PlanMailer extends Base {}\n',
     );
     write(
       "engine/test/own.test.ts",
@@ -234,6 +246,9 @@ export class HostTest {
         "{ plansPath(...args: unknown[]): string; plansUrl(...args: unknown[]): string; readonly bukkits",
       );
     }
+    expect(shim("bukkits/plan-mailer/notice")).toContain(
+      "{ plansUrl(...args: unknown[]): string; readonly bukkits",
+    );
     expect(shim("audits/show")).toContain(
       "{ auditsPath(...args: unknown[]): string; readonly bukkits",
     );

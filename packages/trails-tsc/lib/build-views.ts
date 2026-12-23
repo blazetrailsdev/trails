@@ -1416,16 +1416,18 @@ async function templateScope(
       `(typeof import(${importPath(shimDir, path.join(appDir, "helpers", file))}))["${name}Helper"]`,
     );
   }
-  const engine = engineOfView(appDir, rel);
+  const prefix = path.posix.dirname(rel);
+  const layout = /^layouts\/((?:[^/]+\/)*[^_/][^/.]*)\./u.exec(rel)?.[1];
+  const helperNames = engineOfView(appDir, rel)?.helperNames ?? applicationHelperNames();
   view.push(
     `{ ${[
-      ...helperMembers(engine === undefined ? applicationHelperNames() : engine.helperNames),
+      ...helperMembers(
+        isMailerView(rel, layout, mailers) ? urlHelperNames(helperNames) : helperNames,
+      ),
       ...mountedMembers(),
     ].join(" ")} }`,
     'Record<"alert" | "notice", unknown>',
   );
-  const prefix = path.posix.dirname(rel);
-  const layout = /^layouts\/((?:[^/]+\/)*[^_/][^/.]*)\./u.exec(rel)?.[1];
   const ownController =
     layout === undefined ? controllers.find((c) => dasherize(c.path) === prefix) : undefined;
   const controller =
@@ -1607,9 +1609,15 @@ async function engineClasses(cwd: string): Promise<EngineClass[]> {
     }
   }
   for (const file of await testFiles(path.join(cwd, "test"))) {
-    for (const [name, engineName] of includedEngines(await fs.readFile(file, "utf8"))) {
-      const named = all.filter((e) => e.name === engineName || e.name.endsWith(`::${engineName}`));
-      const engine = named.find(({ root }) => root === cwd) ?? named[0];
+    for (const { name, engineName, importedFrom } of includedEngines(
+      file,
+      await fs.readFile(file, "utf8"),
+    )) {
+      const engine =
+        all.find((e) => e.name === engineName) ??
+        all
+          .filter(({ root }) => importedFrom?.startsWith(root + path.sep))
+          .sort((a, b) => b.root.length - a.root.length)[0];
       classes.push({ file, name, helperNames: engine?.helperNames ?? [] });
     }
   }
@@ -1628,9 +1636,15 @@ async function testFiles(dir: string): Promise<string[]> {
   return files.sort();
 }
 
-function includedEngines(text: string): Array<[string, string]> {
-  const source = ts.createSourceFile("test.ts", text, ts.ScriptTarget.Latest);
-  const included: Array<[string, string]> = [];
+interface IncludedEngine {
+  name: string;
+  engineName: string;
+  importedFrom: string | undefined;
+}
+
+function includedEngines(file: string, text: string): IncludedEngine[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+  const included: IncludedEngine[] = [];
   for (const statement of source.statements) {
     if (!ts.isClassDeclaration(statement) || statement.name === undefined) continue;
     if (!statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
@@ -1643,12 +1657,36 @@ function includedEngines(text: string): Array<[string, string]> {
         if (args[0]?.kind !== ts.SyntaxKind.ThisKeyword) continue;
         for (const mod of args.slice(1)) {
           const engineName = urlHelpersReceiver(mod);
-          if (engineName !== undefined) included.push([statement.name.text, engineName]);
+          if (engineName === undefined) continue;
+          included.push({
+            name: statement.name.text,
+            engineName: engineName.replace(/^TopLevel::/u, ""),
+            importedFrom: importedFile(source, engineName.split("::")[0]),
+          });
         }
       }
     }
   }
   return included;
+}
+
+function importedFile(source: ts.SourceFile, name: string): string | undefined {
+  const declaration = source.statements
+    .filter((statement) => ts.isImportDeclaration(statement))
+    .find(({ importClause }) => {
+      const bindings = importClause?.namedBindings;
+      return (
+        importClause?.name?.text === name ||
+        (bindings !== undefined &&
+          (ts.isNamedImports(bindings)
+            ? bindings.elements.some((e) => e.name.text === name)
+            : bindings.name.text === name))
+      );
+    });
+  return declaration && ts.isStringLiteral(declaration.moduleSpecifier)
+    ? ts.resolveModuleName(declaration.moduleSpecifier.text, source.fileName, EMIT_OPTIONS, ts.sys)
+        .resolvedModule?.resolvedFileName
+    : undefined;
 }
 
 function urlHelpersReceiver(mod: ts.Expression): string | undefined {
