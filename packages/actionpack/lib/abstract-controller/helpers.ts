@@ -121,24 +121,38 @@ export function helperMethod(this: HelpersClass, ...methods: HelperMethodNameLis
     location?.callSite?.getScriptNameOrSourceURL(),
     location?.callSite?.getLineNumber() ?? 1,
   ];
+  type Body = (this: { controller: object }, ...args: unknown[]) => unknown;
+  let callSite = (body: Body): Body => body;
+  try {
+    callSite = (0, eval)(
+      `${"\n".repeat(line - 1)}(function (body) { return function (...args) { return body.apply(this, args); }; })` +
+        (file ? `\n//# sourceURL=${file.replace(/[\r\n\u2028\u2029]/g, "")}` : ""),
+    ) as typeof callSite;
+  } catch (e) {
+    if (!(e instanceof EvalError)) throw e;
+  }
 
   for (const method of flat) {
     const attr = /^[A-Za-z_]\w*=$/.test(method) ? method.slice(0, -1) : method;
     const writer = this._helperMethods.includes(`${attr}=`);
     const mod = this._helpersForModification();
-    Object.defineProperty(
-      mod,
-      attr,
-      (0, eval)(
-        `${"\n".repeat(line - 1)}(function (rbFSend, attr, writer) { return { ` +
-          `get() { const controller = this.controller; ` +
-          `if (attr in controller) { const value = controller[attr]; if (typeof value !== "function") return value; } ` +
-          `return (...args) => rbFSend(controller, attr, ...args); }, ` +
-          `set: writer ? function (value) { rbFSend(this.controller, attr + "=", value); } : undefined, ` +
-          `enumerable: true, configurable: true }; })` +
-          (file ? `\n//# sourceURL=${file.replace(/[\r\n\u2028\u2029]/g, "")}` : ""),
-      )(rbFSend, attr, writer),
-    );
+    Object.defineProperty(mod, attr, {
+      get: callSite(function () {
+        const controller = this.controller as Record<string, unknown>;
+        if (attr in controller) {
+          const value = controller[attr];
+          if (typeof value !== "function") return value;
+        }
+        return callSite((...args) => rbFSend(controller, attr, ...args));
+      }),
+      set: writer
+        ? callSite(function (value) {
+            rbFSend(this.controller, `${attr}=`, value);
+          })
+        : undefined,
+      enumerable: true,
+      configurable: true,
+    });
     if (method !== attr) {
       Object.defineProperty(mod, method, {
         value(this: { controller: object }, ...args: unknown[]): unknown {

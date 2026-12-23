@@ -397,6 +397,7 @@ function bundleOutput(isWorker: boolean): Rollup.OutputOptions {
     entryFileNames: isWorker ? "worker.js" : "handler.mjs",
     chunkFileNames: "[name]-[hash].mjs",
     codeSplitting: !isWorker,
+    keepNames: true,
     ...(isWorker ? { paths: (id) => (/^\.|:/.test(id) ? id : `node:${id}`) } : {}),
     banner: `import{createRequire as __cr}from'node:module';globalThis.require??=__cr(${url});`,
   };
@@ -588,6 +589,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
             minify: false,
             rollupOptions: {
               input: entry,
+              ...(isWorker ? { platform: "neutral" } : {}),
               output: isOneBundle
                 ? bundleOutput(isWorker)
                 : {

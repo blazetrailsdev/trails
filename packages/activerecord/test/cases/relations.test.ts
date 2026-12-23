@@ -1958,8 +1958,14 @@ describe("RelationTest", () => {
       assertNotPredicate(results, (r) => r.length === 0);
       return results.shift();
     };
-    vi.spyOn(Relation.prototype as any, "findBy").mockImplementation(findByMock);
-    vi.spyOn(Relation.prototype as any, "takeBang").mockImplementation(findByMock);
+    vi.spyOn(
+      Relation.prototype as unknown as Record<string, () => unknown>,
+      "findBy",
+    ).mockImplementation(findByMock);
+    vi.spyOn(
+      Relation.prototype as unknown as Record<string, () => unknown>,
+      "takeBang",
+    ).mockImplementation(findByMock);
 
     expect((await relation.findOrCreateBy({ nick: "bob" }))!.equals(bob)).toBe(true);
 

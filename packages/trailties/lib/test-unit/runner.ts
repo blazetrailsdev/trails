@@ -296,16 +296,22 @@ export class Runner {
     const inline = argv.map((arg) => /^(?:-n|--name=)(.+)$/.exec(arg)).find((match) => match);
     const name = index === -1 ? inline?.[1] : argv[index + 1];
     if (name == null) return null;
-    if (this.isRegexpFilter(name)) return new RegExp(name.slice(1, -1));
+    const regexp = this.isRegexpFilter(name) ? new RegExp(name.slice(1, -1)) : null;
     await TestParser.requireParser();
-    const names = new Set([name]);
+    const names = new Set(regexp == null ? [name] : []);
     for (const path of tests) {
       for (const [, , fullName, title] of TestParser.calls(path)) {
-        const named = title === name || fullName.replaceAll(" > ", " ") === name;
+        const spaced = fullName.replaceAll(" > ", " ");
+        const named =
+          regexp == null
+            ? title === name || spaced === name
+            : regexp.test(spaced) && !regexp.test(fullName);
         if (named && fullName !== "") names.add(fullName);
       }
     }
-    return new RegExp(`^(?:${[...names].map(regexpEscape).join("|")})$`);
+    if (regexp != null && names.size === 0) return regexp;
+    const whole = `^(?:${[...names].map(regexpEscape).join("|")})$`;
+    return new RegExp(regexp == null ? whole : `${regexp.source}|${whole}`);
   }
 }
 

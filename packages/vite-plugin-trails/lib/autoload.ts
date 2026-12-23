@@ -34,6 +34,7 @@ export function autoloadPlugin(
 ): AutoloadPlugin {
   let root: string | undefined;
   let viteRoot = "";
+  const ids = new Set<string>();
   return {
     name: "trails:autoload",
     enforce: "post",
@@ -58,12 +59,15 @@ export function autoloadPlugin(
 
     resolveId(source, importer) {
       if (source.endsWith(AUTOLOAD_FILE) && !source.startsWith("/@fs/")) {
-        const isAbsolute = [viteRoot, root].some((dir) => source.startsWith(`${dir}/`));
+        const isAbsolute =
+          ids.has(source) || [viteRoot, root].some((dir) => source.startsWith(`${dir}/`));
         return isAbsolute ? source : `${viteRoot}${source}`;
       }
       if (source !== AUTOLOAD || importer === undefined) return null;
       const environment = importer.replace(/\?.*$/, "");
-      return `${environment.slice(0, environment.lastIndexOf("/config/"))}${AUTOLOAD_FILE}`;
+      const id = `${environment.slice(0, environment.lastIndexOf("/config/"))}${AUTOLOAD_FILE}`;
+      ids.add(id);
+      return id;
     },
 
     load(id) {

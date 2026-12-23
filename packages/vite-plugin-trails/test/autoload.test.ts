@@ -102,6 +102,20 @@ describe("virtual:trails/autoload", () => {
     },
   );
 
+  it("keeps the id of an application outside the Vite root and restores a root-relative one", async () => {
+    const plugin = autoloadPlugin(() => "/site");
+    await (plugin.configResolved as (config: object) => Promise<void>)({
+      root: "/site/app",
+      command: "build",
+    });
+    const id = plugin.resolveId("virtual:trails/autoload", "/engine/config/environment.ts")!;
+    expect(id).toBe("/engine/.trails/autoload.virtual.js");
+    expect(plugin.resolveId(id, undefined)).toBe(id);
+    expect(plugin.resolveId("/.trails/autoload.virtual.js", undefined)).toBe(
+      "/site/app/.trails/autoload.virtual.js",
+    );
+  });
+
   it("leaves a module other than the boot files untouched", () => {
     const plugin = trailsPlugin() as unknown as { transform(code: string, id: string): unknown };
     expect(plugin.transform("x", "/app/config/routes.ts")).toBeNull();

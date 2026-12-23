@@ -472,9 +472,11 @@ describe("TransactionCallbacksTest", () => {
     });
 
     const adapter = (await Topic.leaseConnection()) as any;
-    const spy = vi.spyOn(adapter, "releaseSavepoint").mockImplementationOnce(async () => {
-      throw new Error("commit failed");
-    });
+    const spy = vi
+      .spyOn(adapter as Record<string, () => unknown>, "releaseSavepoint")
+      .mockImplementationOnce(async () => {
+        throw new Error("commit failed");
+      });
 
     try {
       await expect(

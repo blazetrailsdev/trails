@@ -127,10 +127,16 @@ describe("per-instance @primary_key slot", () => {
 
     const read = (name: string) => ({ author_id: 1, id: 2 })[name];
     const parent = new Parent();
-    vi.spyOn(parent as any, "_readAttribute").mockImplementation(read as never);
+    vi.spyOn(
+      parent as unknown as Record<string, () => unknown>,
+      "_readAttribute",
+    ).mockImplementation(read as never);
     expect(parent.id).toEqual([1, 2]);
     const child = new Child();
-    vi.spyOn(child as any, "_readAttribute").mockImplementation(read as never);
+    vi.spyOn(
+      child as unknown as Record<string, () => unknown>,
+      "_readAttribute",
+    ).mockImplementation(read as never);
     expect(child.id).toBe(2);
   });
 

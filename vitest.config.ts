@@ -268,6 +268,7 @@ const alias = {
   ),
   "@blazetrails/activesupport/test/cache/behaviors/":
     path.resolve(__dirname, "packages/activesupport/test/cache/behaviors") + "/",
+  "@blazetrails/activesupport/node": path.resolve(__dirname, "packages/activesupport/lib/node.ts"),
   "@blazetrails/activesupport": path.resolve(__dirname, "packages/activesupport/lib/index.ts"),
   "@blazetrails/arel/test": path.resolve(__dirname, "packages/arel/test"),
   "@blazetrails/arel": path.resolve(__dirname, "packages/arel/lib/index.ts"),
@@ -356,6 +357,10 @@ const alias = {
   "@blazetrails/activerecord-cli/ts-plugin": path.resolve(
     __dirname,
     "packages/activerecord-cli/lib/ts-plugin.ts",
+  ),
+  "@blazetrails/activerecord-cli/tsc": path.resolve(
+    __dirname,
+    "packages/activerecord-cli/lib/tsc-wrapper/index.ts",
   ),
   "@blazetrails/activerecord-cli": path.resolve(
     __dirname,
@@ -1213,6 +1218,7 @@ export default defineConfig({
             "./packages/devise-passwordless/test/support/local-secret.ts",
           ],
           pool: "forks",
+          expect: { poll: { timeout: 10_000 } },
           browser: { enabled: false, screenshotDirectory: SYSTEM_SCREENSHOT_DIRECTORY },
           provide: { screenshotDirectory: SYSTEM_SCREENSHOT_DIRECTORY },
         },

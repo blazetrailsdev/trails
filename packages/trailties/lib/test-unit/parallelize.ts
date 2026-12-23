@@ -14,10 +14,15 @@ let parallelExecutor: ParallelizeExecutor | undefined;
 /** @noRailsEquivalent PERMANENT */
 export async function setup({ vitest }: TestProject): Promise<void> {
   const { config, projects, state } = vitest;
-  if (config.maxWorkers === 1 && env.PARALLEL_WORKERS == null) return;
+  const { fileParallelism, providedOptions } = config as unknown as {
+    fileParallelism?: boolean;
+    providedOptions: { maxWorkers: boolean };
+  };
+  if (fileParallelism === false && env.PARALLEL_WORKERS == null) return;
 
+  const maxWorkers = providedOptions.maxWorkers ? config.maxWorkers : navigator.hardwareConcurrency;
   const workers =
-    env.PARALLEL_WORKERS != null ? Number.parseInt(env.PARALLEL_WORKERS) || 0 : config.maxWorkers;
+    env.PARALLEL_WORKERS != null ? Number.parseInt(env.PARALLEL_WORKERS) || 0 : maxWorkers;
   const parallelizeWith = WITH[config.pool] ?? config.pool;
 
   const executor = (size: number): ParallelExecutor => ({

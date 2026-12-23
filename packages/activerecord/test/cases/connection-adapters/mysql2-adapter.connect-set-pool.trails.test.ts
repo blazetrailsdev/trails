@@ -13,7 +13,10 @@ describe("Mysql2Adapter#connect", () => {
     const adapter = new Mysql2Adapter({ host: "localhost" });
     const pool = {};
     adapter.pool = pool as never;
-    vi.spyOn(adapter as any, "_ensureClient").mockRejectedValue(error);
+    vi.spyOn(
+      adapter as unknown as Record<string, () => unknown>,
+      "_ensureClient",
+    ).mockRejectedValue(error);
 
     await expect(adapter.connect()).rejects.toBe(error);
     expect(error.connectionPool).toBe(pool);

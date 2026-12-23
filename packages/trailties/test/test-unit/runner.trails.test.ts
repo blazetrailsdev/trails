@@ -119,6 +119,20 @@ describe("Runner", () => {
     expect(await internals.nameFilter(["test/a.test.ts"], [])).toBeNull();
   });
 
+  it("a regexp -n written with spaces matches across a describe's title", async () => {
+    await app();
+    const file = "test/models/regexp.test.ts";
+    await File.writeAsync(
+      file,
+      'describe("Post", () => {\n  it("saves", () => {});\n  it("reloads", () => {});\n});\n',
+    );
+    for (const filter of ["/Post saves/", "/^Post saves$/", "/Post > saves/"]) {
+      const name = (await internals.nameFilter(["-n", filter], [file]))!;
+      expect(name.test("Post > saves")).toBe(true);
+      expect(name.test("Post > reloads")).toBe(false);
+    }
+  });
+
   it("a string -n matches a test's own title or its whole name, never a suffix", async () => {
     await app();
     const file = "test/models/suffix.test.ts";

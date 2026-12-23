@@ -49,7 +49,8 @@ const [suite] = await startTests([file], {
   onAfterRunTask(test) {
     worker.current = test.suite || test.file;
   },
-  runTask: (test) => TestRunner.prototype.runTask(test),
+  runTask: (test) =>
+    (TestRunner.prototype.runTask ?? ((task) => TestRunner.getTestFn(task)()))(test),
   onBeforeTryTask(test) {
     expect.setState({
       assertionCalls: 0,

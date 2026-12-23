@@ -600,20 +600,23 @@ function emulatingUnavailability(
 ): (block: (cache: Store) => Promise<unknown>) => Promise<void> {
   return async (block) => {
     if (client === "maxClientsReached") {
-      vi.spyOn(Client.prototype as any, "ensureConnected").mockRejectedValue(
-        new CommandError("ERR max number of clients reached"),
-      );
+      vi.spyOn(
+        Client.prototype as unknown as Record<string, () => unknown>,
+        "ensureConnected",
+      ).mockRejectedValue(new CommandError("ERR max number of clients reached"));
     } else if (client === "redisClientError") {
-      vi.spyOn(Client.prototype as any, "ensureConnected").mockRejectedValue(
-        new RedisClientError("RedisClient::Error", "RedisClient::Error"),
-      );
+      vi.spyOn(
+        Client.prototype as unknown as Record<string, () => unknown>,
+        "ensureConnected",
+      ).mockRejectedValue(new RedisClientError("RedisClient::Error", "RedisClient::Error"));
       vi.spyOn(Client, "translateErrorBang").mockImplementation((error) => {
         throw error;
       });
     } else {
-      vi.spyOn(Client.prototype as any, "ensureConnected").mockRejectedValue(
-        new BaseConnectionError(),
-      );
+      vi.spyOn(
+        Client.prototype as unknown as Record<string, () => unknown>,
+        "ensureConnected",
+      ).mockRejectedValue(new BaseConnectionError());
     }
     try {
       const cache = new RedisCacheStore({
