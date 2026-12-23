@@ -228,12 +228,12 @@ describe("GlobalIDCreationTest", () => {
   it("find with multiple class", async () => {
     expect(Person.find(personGid.modelId)).toEqual(
       await personGid.find({
-        only: [Number as unknown as LocatorModel, Person as unknown as LocatorModel],
+        only: [Number, Person],
       }),
     );
     expect(Person.find(personUuidGid.modelId)).toEqual(
       await personUuidGid.find({
-        only: [Number as unknown as LocatorModel, Person as unknown as LocatorModel],
+        only: [Number, Person],
       }),
     );
     assertEqual(
@@ -244,7 +244,7 @@ describe("GlobalIDCreationTest", () => {
     );
     expect(PersonChild.find(personNamespacedGid.modelId)).toEqual(
       await personNamespacedGid.find({
-        only: [Person as unknown as LocatorModel, PersonChild as unknown as LocatorModel],
+        only: [Person, PersonChild],
       }),
     );
   });

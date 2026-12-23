@@ -44,7 +44,7 @@ function testLookup(
   options: Record<string, unknown> = {},
 ): string {
   const keys = normalizeKeys(locale, key, scope, options.separator as string | undefined);
-  return rbInspect(keys.map((k) => toSym(k as string)));
+  return rbInspect(keys.map((k) => toSym(k)));
 }
 const TestLookup = defineModule({ lookup: testLookup });
 
