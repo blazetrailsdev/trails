@@ -203,8 +203,8 @@ about 35 minutes of setup, so set `RIG_MINUTES` above that total. `rig.sh`
 copies each pass and pair back as it finishes, so a run the rig's self-shutdown or a spot
 interruption cuts short loses only the pair in progress.
 
-**Calibration**, A/A on the rig, 10 rounds per pass: plain 2026-12-23 (480 iterations at
-`VUS=2`), cable 2026-12-21 (`SOCKETS=100`):
+**Calibration**, A/A on the rig, 10 rounds per pass: plain 2026-12-23 (trails `5af38a698d`, 480
+iterations at `VUS=2`), cable 2026-12-21 (`SOCKETS=100`):
 
 | pass  | metric                    | mean   | single round  |
 | ----- | ------------------------- | ------ | ------------- |
