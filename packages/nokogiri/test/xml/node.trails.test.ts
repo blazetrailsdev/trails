@@ -336,3 +336,9 @@ describe("Nokogiri::XML::Node over libxml2", () => {
     expect(() => b.addChild(a)).toThrow("cycle detected: node 'a' is an ancestor of itself");
   });
 });
+
+it("append returns self, to support chaining", () => {
+  const root = XML.parse("<root/>").root!;
+  expect(root.append("<a/>").append("<b/>")).toBe(root);
+  expect(root.children.toA().map((node) => node.name)).toEqual(["a", "b"]);
+});

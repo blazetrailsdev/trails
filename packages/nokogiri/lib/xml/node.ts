@@ -230,6 +230,11 @@ export class Node {
     return this;
   }
 
+  append(nodeOrTags: Node | NodeSet | DocumentFragment | string): this {
+    this.addChild(nodeOrTags);
+    return this;
+  }
+
   addPreviousSibling(nodeOrTags: Node | NodeSet | DocumentFragment | string): Node | NodeSet {
     if (
       this.parent?.isDocument() &&

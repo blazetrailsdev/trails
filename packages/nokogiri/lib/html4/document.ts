@@ -65,7 +65,7 @@ export class Document extends XmlDocument {
     let html: Node | null;
     let first: Node | undefined;
     if ((head = this.atXpath("//head"))) {
-      head.addChild(element);
+      head.append(element);
     } else if ((html = this.atXpath("//html"))) {
       head = html.prependChild(new XML.Node("head", this)) as Node;
       head.prependChild(element);
