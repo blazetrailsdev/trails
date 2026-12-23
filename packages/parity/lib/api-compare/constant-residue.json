@@ -1317,7 +1317,7 @@
   "listen": { "rows": 19, "excluded": [], "unwalked": ["fsm.ts::FSM"], "residue": {} },
   "lograge": {
     "rows": 26,
-    "excluded": [],
+    "excluded": ["logstash-event/event.ts::Time"],
     "unwalked": [],
     "residue": {
       "lines/common.ts::Error": "Lines::Error",

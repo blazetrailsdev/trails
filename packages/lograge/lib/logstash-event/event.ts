@@ -1,9 +1,10 @@
 import { LogStash } from "./namespace.js";
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
-import { Time } from "@blazetrails/date";
+import { Time as DateTime } from "@blazetrails/date";
 import { aryJoin } from "@blazetrails/ruby-compat/array";
 import { hashAset, hashDelete, isInclude } from "@blazetrails/ruby-compat/hash";
 import { constSet, rbObjClone } from "@blazetrails/ruby-compat/include";
+import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { isPlainHash, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -11,6 +12,28 @@ import { hashMerge } from "./util.js";
 import { FieldReference } from "./util/fieldreference.js";
 
 type Data = Record<string, unknown>;
+
+declare module "@blazetrails/date" {
+  interface Time {
+    toJSON(...args: unknown[]): string;
+  }
+}
+
+export const Time = {
+  toJSON(this: DateTime, ..._args: unknown[]): string {
+    return this.xmlschema(3);
+  },
+
+  inspect(this: DateTime): string {
+    return ActiveSupportJSON.encode(Time.toJSON.call(this));
+  },
+};
+
+/** @noRailsEquivalent PERMANENT */
+export function reopenTime(): void {
+  rbModDefineMethod(DateTime, "toJSON", Time.toJSON);
+  rbModDefineMethod(DateTime, "inspect", Time.inspect);
+}
 
 export class DeprecatedMethod extends StandardError {}
 
@@ -25,10 +48,10 @@ export class Event {
     if (Object.hasOwn(data, "@timestamp")) {
       const t = data["@timestamp"];
       if (typeof t === "string") {
-        data["@timestamp"] = Time.parse(t).utc();
+        data["@timestamp"] = DateTime.parse(t).utc();
       }
     } else {
-      data["@timestamp"] = Time.now().utc();
+      data["@timestamp"] = DateTime.now().utc();
     }
     if (!isInclude(this.data, "@version")) data["@version"] = "1";
   }
@@ -54,7 +77,7 @@ export class Event {
   }
 
   toString(): string {
-    return this.sprintf(`${(this.get("@timestamp") as Time).xmlschema()} %{host} %{message}`);
+    return this.sprintf(`${(this.get("@timestamp") as DateTime).xmlschema()} %{host} %{message}`);
   }
 
   get timestamp(): unknown {
@@ -111,7 +134,7 @@ export class Event {
     throw new DeprecatedMethod();
   }
 
-  toJson(): string {
+  toJSON(): string {
     return ActiveSupportJSON.encode(this.data);
   }
 
@@ -147,7 +170,7 @@ export class Event {
       const key = tok.slice(2, -1);
 
       if (key === "+%s") {
-        return rbObjAsString((this.data["@timestamp"] as Time).toI());
+        return rbObjAsString((this.data["@timestamp"] as DateTime).toI());
       } else if (key.startsWith("+")) {
         throw new NameError(
           "undefined local variable or method 'org' for an instance of LogStash::Event",

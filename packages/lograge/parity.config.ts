@@ -29,25 +29,4 @@ export default {
       privates: true,
     },
   ],
-  conventions: {
-    scopedSkipGroups: [
-      {
-        reason:
-          "PERMANENT: logstash's `Time` reopen (logstash/event.rb:9-17) overrides `to_json` and `inspect` on a class " +
-          "`packages/date` owns, for every caller in the process. Ruby loads it only with the Logstash formatter; the port " +
-          "imports event.ts statically, so it would reach every lograge user. `Event#toJson` encodes through ActiveSupport, " +
-          "whose Time is the same `iso8601(3)`.",
-        names: ["inspect"],
-        rubyFiles: ["event.rb"],
-        packages: ["logstash-event"],
-      },
-      {
-        reason: "PERMANENT: `event.rb` defines `to_json` on `Time` as well as on `LogStash::Event`; the `Time` one is skipped for " + "the reason `inspect` is, and `Event#toJson` is the port of the other.",
-        names: ["to_json"],
-        rubyFiles: ["event.rb"],
-        tsMirrorName: "toJson",
-        packages: ["logstash-event"],
-      },
-    ],
-  },
 } satisfies PackageParityConfig;
