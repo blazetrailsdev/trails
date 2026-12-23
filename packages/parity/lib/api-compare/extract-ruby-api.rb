@@ -5737,6 +5737,10 @@ class ApiExtractor
     when :call, :command, :command_call, :method_add_arg, :method_add_block
       return "?" if lambda_block?(node)
 
+      # `"\n".freeze` passes the literal: a JS string is always frozen.
+      unfrozen = unwrap_freeze(node)
+      return describe_arg(unfrozen, flags) if unfrozen.is_a?(Array) && unfrozen[0] == :string_literal
+
       name = nested_call_name(node)
       return "?" unless name
 

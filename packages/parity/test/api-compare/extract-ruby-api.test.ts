@@ -3698,6 +3698,27 @@ describe("Ruby extractor call-argument capture", { timeout: RUBY_SUBPROCESS_TIME
     expect(argsOf(c["Foo#m"], "visit")).toEqual(["unarystr:"]);
   });
 
+  it("describes a frozen String literal as its literal", () => {
+    const c = rubyCallArgs({
+      "foo.rb": `
+        class Foo
+          def m
+            a("x".freeze)
+            b("x".freeze())
+            c("x#{y}".freeze)
+            d(y.freeze)
+            e(k: "x".freeze)
+          end
+        end
+      `,
+    });
+    expect(argsOf(c["Foo#m"], "a")).toEqual(["str:x"]);
+    expect(argsOf(c["Foo#m"], "b")).toEqual(["str:x"]);
+    expect(argsOf(c["Foo#m"], "c")).toEqual(["str-interp"]);
+    expect(argsOf(c["Foo#m"], "d")).toEqual(["call:freeze"]);
+    expect(argsOf(c["Foo#m"], "e")).toEqual(["kwargs{k=str:x}"]);
+  });
+
   it("records only the MRI arm of a RUBY_ENGINE == 'jruby' definition", () => {
     const c = rubyCallArgs({
       "foo.rb": `
