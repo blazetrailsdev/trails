@@ -60,9 +60,9 @@ describe("ScaffoldGeneratorEngineTypecheckTest", { timeout: 600_000 }, () => {
           expect(await rbFBackquote("TRAILS_ENV=test bin/trails build 2>&1")).toBe("");
           expect(await File.isExistAsync("test/dummy/.trails/routes-augmentation.d.ts")).toBe(true);
           for (const file of ["constants.generated.d.ts", "imports.generated.js"]) {
-            expect(
-              await File.readAsync(`test/dummy/.trails/autoload/trails.main/${file}`),
-            ).toContain("/product-line");
+            expect(await File.readAsync(`test/dummy/.trails/autoload/trails.main/${file}`)).toMatch(
+              /\/app\/models\/(bukkits\/)?product-line\.[jt]s"/,
+            );
           }
           if (args.includes("--api")) return;
           const view = `app/views/${args.includes("--mountable") ? "bukkits/" : ""}product-lines/index.html.tse`;

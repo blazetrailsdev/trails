@@ -62,18 +62,24 @@ export class BuildCommand extends Base {
         await buildViews({ cwd, inPlace: true, types: check });
       }
       await buildAutoload({ cwd: appRoot, views: true, types: check });
-      const status = check ? await this.typecheck(cwd, appRoot) : 0;
+      const status = check ? await this.typecheck(cwd, appRoot, await this.tableNamePrefixes()) : 0;
       if (status !== 0) exit(status);
       const openapi = this.options?.openapi;
       if (openapi != null) await invoke("openapi", openapi === "check" ? ["--check"] : []);
       return;
     }
     let checking: Thread | null = null;
+    let prefixes: Record<string, string> = {};
     const recheck = (): Thread => {
       const previous = checking;
       return (checking = new Thread(async () => {
         await previous?.join();
-        await this.typecheck(cwd, appRoot);
+        try {
+          prefixes = await this.tableNamePrefixes();
+        } catch (err) {
+          report(err as Error);
+        }
+        await this.typecheck(cwd, appRoot, prefixes);
       }));
     };
     const handles = [];
@@ -112,15 +118,17 @@ export class BuildCommand extends Base {
         const global = Base.tableNamePrefix ?? "";
         prefixes[file] = prefix.startsWith(global) ? prefix.slice(global.length) : prefix;
       }
-    } catch (err) {
-      report(err as Error);
     } finally {
       await main.unload();
     }
     return prefixes;
   }
 
-  private async typecheck(cwd: string, appRoot: string): Promise<number> {
+  private async typecheck(
+    cwd: string,
+    appRoot: string,
+    tableNamePrefixes: Record<string, string>,
+  ): Promise<number> {
     if (runtime() === "bun") {
       stderr.write(
         "trails build: the type check needs Node, because TypeScript's synchronous API does not run under Bun. Pass --no-check to build without it.\n",
@@ -132,7 +140,7 @@ export class BuildCommand extends Base {
     const { exitStatus, output } = await typecheck({
       configPath: File.join(cwd, "tsconfig.json"),
       schema: (await File.isExistAsync(schema)) ? schema : [],
-      tableNamePrefixes: await this.tableNamePrefixes(),
+      tableNamePrefixes,
     });
     if (output !== "") stderr.write(output);
     return exitStatus;
