@@ -1,0 +1,5 @@
+<p>Welcome <%= this.email %>!</p>
+
+<p>You can confirm your account email through the link below:</p>
+
+<p><%= linkTo("Confirm my account", confirmationUrl(this.resource, { confirmation_token: this.token })) %></p>

@@ -7,6 +7,11 @@ import {
 } from "../../lib/test-compare/assertion-kinds.js";
 
 describe("normalizeRailsKind", () => {
+  it("pairs i18n-spec's be_a_subset_of with toBeASubsetOf", () => {
+    expect(normalizeRailsKind("expect_to_be_a_subset_of")).toBe("includes");
+    expect(normalizeTrailsKind("toBeASubsetOf")).toBe("includes");
+  });
+
   it("maps core assert_* names to canonical kinds", () => {
     expect(normalizeRailsKind("assert_equal")).toBe("equal");
     expect(normalizeRailsKind("assert_nil")).toBe("nil");

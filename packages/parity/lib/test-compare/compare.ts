@@ -315,6 +315,10 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     return dir === "." ? tsFile : path.join(dir, tsFile);
   }
 
+  if (pkg === "devise-i18n") {
+    return rubyFile.replace(/_spec\.rb$/, "").replace(/_/g, "-") + ".test.ts";
+  }
+
   if (pkg === "devise-passwordless") {
     const system = /^dummy_app_config\/shared_source\/all\/spec\//;
     const rest = rubyFile.replace(/^devise\//, "").replace(system, "");
@@ -667,7 +671,9 @@ export function tsTestPath(ancestors: string[], description: string): string {
 }
 
 function normPath(ancestors: string[], description: string): string {
-  return [...ancestors, description].map(normalizeErb).join(" > ");
+  return [...ancestors.filter((ancestor) => ancestor !== ""), description]
+    .map(normalizeErb)
+    .join(" > ");
 }
 
 /** A `rails-tests.json` test path, spelled as the `rubyPath` of a mismatch record. */

@@ -997,6 +997,19 @@
       "trails/routes.ts::RouteSet": "Devise::RouteSet"
     }
   },
+  "devise-i18n": {
+    "rows": 9,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "generators/devise/i18n/locale-generator.ts::LocaleGenerator": "Devise::I18n::LocaleGenerator",
+      "generators/devise/i18n/views-generator.ts::FormForGenerator": "Devise::I18n::FormForGenerator",
+      "generators/devise/i18n/views-generator.ts::MailerViewsGenerator": "Devise::I18n::MailerViewsGenerator",
+      "generators/devise/i18n/views-generator.ts::SharedViewsGenerator": "Devise::I18n::SharedViewsGenerator",
+      "generators/devise/i18n/views-generator.ts::ViewPathTemplates": "Devise::I18n::ViewPathTemplates",
+      "generators/devise/i18n/views-generator.ts::ViewsGenerator": "Devise::I18n::ViewsGenerator"
+    }
+  },
   "devise-invitable": {
     "rows": 25,
     "excluded": [],

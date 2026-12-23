@@ -1160,3 +1160,42 @@ describe("main shared example credit", () => {
     expect([f.matched, f.missing, f.extra]).toEqual([1, 3, 0]);
   });
 });
+
+describe("main interpolation-only describe", () => {
+  it("pairs a suite titled by an interpolation alone with its dynamic TS suite", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "compare-"));
+    const pkg = "devise-i18n";
+    const rubyFile = "views_spec.rb";
+    const conventionTsFile = rubyToConventionTs(rubyFile, pkg);
+    expect(conventionTsFile).toBe("views.test.ts");
+    const manifest = (source: string, file: string, ancestor: string) => ({
+      source,
+      generatedAt: "",
+      packages: {
+        [pkg]: {
+          files: [{ file, testCases: [{ ancestors: [ancestor], description: "renders" }] }],
+        },
+      },
+    });
+    await fs.writeFile(
+      path.join(dir, "rails-tests.json"),
+      JSON.stringify(manifest("ruby", rubyFile, "")),
+    );
+    await fs.writeFile(
+      path.join(dir, "ts-tests.json"),
+      JSON.stringify(manifest("typescript", `${PKG_SRC_DIRS[pkg]}${conventionTsFile}`, "<expr>")),
+    );
+    const log = console.log;
+    console.log = () => {};
+    try {
+      main(["--package", pkg, "--json"], dir, []);
+    } finally {
+      console.log = log;
+    }
+    const { results } = JSON.parse(
+      await fs.readFile(path.join(dir, "convention-comparison.json"), "utf-8"),
+    ) as { results: { totalMatched: number; totalWrongDescribe: number }[] };
+    await fs.rm(dir, { recursive: true });
+    expect(results[0]).toMatchObject({ totalMatched: 1, totalWrongDescribe: 0 });
+  });
+});
