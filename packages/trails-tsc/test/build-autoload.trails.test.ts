@@ -559,7 +559,10 @@ describe("buildAutoload", () => {
           autoloaders: { main },
           isInitialized: () => true,
           reloadRoutesUnlessLoaded: async () => true,
-          routes: () => ({ namedRoutes: { helperNames: () => [] } }),
+          routes: () => ({
+            namedRoutes: { helperNames: () => [] },
+            mountedHelpers: () => class {},
+          }),
           railties: () => [],
         },
       };

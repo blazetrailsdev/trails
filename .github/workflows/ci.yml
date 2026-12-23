@@ -1970,6 +1970,10 @@ jobs:
     if: fromJSON(needs.plan.outputs.lanes)['trailties-postgres-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [multi-dbs, rest]
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:17
@@ -2001,12 +2005,58 @@ jobs:
         run: |
           psql -h localhost -U postgres -d activerecord_unittest \
             -v ON_ERROR_STOP=1 -f scripts/db-init/postgres/01-rails-role.sql
-      - run: pnpm vitest run packages/trailties/test/application/rake/multi-dbs.test.ts packages/trailties/test/application/bin-setup.test.ts
+      - if: matrix.suite == 'multi-dbs'
+        run: pnpm vitest run packages/trailties/test/application/rake/multi-dbs.test.ts
         env:
           ARCONN: postgresql
           PGHOST: localhost
           PGPORT: "5432"
           PGUSER: rails
+      - if: matrix.suite == 'rest'
+        run: pnpm vitest run packages/trailties/test/application/bin-setup.test.ts
+        env:
+          ARCONN: postgresql
+          PGHOST: localhost
+          PGPORT: "5432"
+          PGUSER: rails
+      - if: matrix.suite == 'rest'
+        run: pnpm vitest run packages/trailties/test/application/test.test.ts -t "database-dependent attribute types are resolved when parallel tests are run in eager load context"
+        env:
+          ARCONN: postgresql
+          PGHOST: localhost
+          PGPORT: "5432"
+          PGUSER: rails
+
+  trailties-maria-tests:
+    name: Trailties MariaDB Tests
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['trailties-maria-tests'].run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      mariadb:
+        image: mirror.gcr.io/library/mariadb:11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
+        ports:
+          - 3306:3306
+        options: >-
+          --mount type=tmpfs,destination=/var/lib/mysql
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm build
+      - run: pnpm vitest run packages/trailties/test/application/test-runner.test.ts -t "parallel testing when schema is not up to date"
+        env:
+          ARCONN: mysql2
+          MYSQL_HOST: 127.0.0.1
 
   mysql-tests:
     name: Active Record MySQL Tests
@@ -3080,6 +3130,7 @@ jobs:
       - postgres-tests
       - actioncable-postgres-tests
       - trailties-postgres-tests
+      - trailties-maria-tests
       - actioncable-redis-tests
       - activestorage-cloud-tests
       - mysql-tests

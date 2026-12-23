@@ -4,8 +4,10 @@ import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { include } from "@blazetrails/ruby-compat/include";
 import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 
@@ -526,29 +528,45 @@ Trails.application.config.eagerLoad = true;
 `,
         );
 
-        await t.appFile(
-          "test/models/user.test.ts",
-          `import "../test-helper.ts";
+        const config = `${await t.appPath()}/vite.config.ts`;
+        const source = await File.readAsync(config);
+        if (!source.includes("fileParallelism: false,")) {
+          throw new RuntimeError(`${config} does not set \`fileParallelism\``);
+        }
+        await File.writeAsync(
+          config,
+          source.replace(
+            "fileParallelism: false,",
+            'fileParallelism: true,\n    maxWorkers: 2,\n    pool: "forks",',
+          ),
+        );
+        await t.addToEnvConfig(
+          "test",
+          "this.config.activeSupport.testParallelizationThreshold = 1;",
+        );
+
+        await FileUtils.rmAsync(`${await t.appPath()}/test/models/user.test.ts`);
+        for (let i = 0; i < 2; i++) {
+          await t.appFile(
+            `test/models/user-${i}.test.ts`,
+            `import "../test-helper.ts";
 import { describe, it, expect } from "vitest";
-import { ActiveSupport } from "@blazetrails/activesupport";
-import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
-import { OID } from "@blazetrails/activerecord/connection-adapters/postgresql/oid";
+import { ActiveRecord } from "@blazetrails/activerecord";
 import { User } from "../../app/models/user.ts";
 
 describe("UserTest", () => {
-  setEnv("PARALLEL_WORKERS", undefined);
-  ActiveSupport.TestCase.parallelize({ threshold: 1, workers: 2 });
-
-  for (let i = 0; i < 2; i++) {
-    it(\`favorite_color uses database type (worker \${i})\`, () => {
-      expect(User.typeForAttribute("favorite_color")).toBeInstanceOf(OID.Enum);
-    });
-  }
+  it("favorite_color uses database type (worker ${i})", () => {
+    expect(User.typeForAttribute("favorite_color")).toBeInstanceOf(
+      ActiveRecord.ConnectionAdapters.PostgreSQL.OID.Enum,
+    );
+  });
 });
 `,
-        );
+          );
+        }
 
-        await t.assertSuccessfulTestRun("models/user.test.ts");
+        setEnv("PARALLEL_WORKERS", undefined);
+        await t.assertSuccessfulTestRun("models");
       } finally {
         await t.trails("db:drop").catch(() => null);
       }

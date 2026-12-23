@@ -43,6 +43,7 @@ export const OPT_IN_LABELS = [
   "run-db-adapters",
   "run-full-ci",
   "run-trailties-postgres",
+  "run-trailties-maria",
   "website",
   "release",
 ];
@@ -494,6 +495,13 @@ export const LANES = {
       weekly(c) ||
       (nightly(c) && c.is("trailties_affected")) ||
       (!c.docs && c.label("run-trailties-postgres")),
+  },
+  "trailties-maria-tests": {
+    gate: "release",
+    run: (c) =>
+      weekly(c) ||
+      (nightly(c) && c.is("trailties_affected")) ||
+      (!c.docs && c.label("run-trailties-maria")),
   },
   website: {
     gate: "website_affected",
