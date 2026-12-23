@@ -68,4 +68,64 @@ export const nokogiri: Record<string, AssertionReceipt[]> = {
           "xml/test_document.rb:601 `assert_match(/xmlXPathCompOpEval: function .* not found/, ...)` is the libxml2 < 2.13 arm; trails' libxml2-wasm is >= 2.13",
       },
     ],
+  "nokogiri:xml/test_xinclude.rb › xinclude processing › a wrapped <xi:include> element › in the  namespace › survives processing":
+    [
+      {
+        kind: "refute_valgrind_errors",
+        value: null,
+        as: null,
+        reason:
+          "xml/test_xinclude.rb:114 `refute_valgrind_errors` counts one assertion for a C-heap check under valgrind (test/helper.rb:281-295); valgrind cannot run on the wasm heap",
+      },
+    ],
+  "nokogiri:xml/test_xinclude.rb › xinclude processing › a wrapped fallback child › in the  namespace › survives processing":
+    [
+      {
+        kind: "refute_valgrind_errors",
+        value: null,
+        as: null,
+        reason:
+          "xml/test_xinclude.rb:146 `refute_valgrind_errors` counts one assertion for a C-heap check under valgrind (test/helper.rb:281-295); valgrind cannot run on the wasm heap",
+      },
+    ],
+  "nokogiri:xml/test_xinclude.rb › xinclude processing › a wrapped namespace in the subtree › in the  namespace › survives processing":
+    [
+      {
+        kind: "refute_valgrind_errors",
+        value: null,
+        as: null,
+        reason:
+          "xml/test_xinclude.rb:178 `refute_valgrind_errors` counts one assertion for a C-heap check under valgrind (test/helper.rb:281-295); valgrind cannot run on the wasm heap",
+      },
+    ],
+  "nokogiri:xml/test_xinclude.rb › xinclude processing › defaults safe_copy to true, protecting wrapped nodes":
+    [
+      {
+        kind: "refute_valgrind_errors",
+        value: null,
+        as: null,
+        reason:
+          "xml/test_xinclude.rb:75 `refute_valgrind_errors` counts one assertion for a C-heap check under valgrind (test/helper.rb:281-295); valgrind cannot run on the wasm heap",
+      },
+    ],
+  "nokogiri:xml/test_xinclude.rb › xinclude processing › do_xinclude called on the include node itself › in the  namespace › survives processing":
+    [
+      {
+        kind: "refute_valgrind_errors",
+        value: null,
+        as: null,
+        reason:
+          "xml/test_xinclude.rb:237 `refute_valgrind_errors` counts one assertion for a C-heap check under valgrind (test/helper.rb:281-295); valgrind cannot run on the wasm heap",
+      },
+    ],
+  "nokogiri:xml/test_xinclude.rb › xinclude processing › multiple wrapped top-level includes › in the  namespace › preserves every wrapped include":
+    [
+      {
+        kind: "refute_valgrind_errors",
+        value: null,
+        as: null,
+        reason:
+          "xml/test_xinclude.rb:213 `refute_valgrind_errors` counts one assertion for a C-heap check under valgrind (test/helper.rb:281-295); valgrind cannot run on the wasm heap",
+      },
+    ],
 };

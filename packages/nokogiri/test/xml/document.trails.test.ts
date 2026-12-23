@@ -24,4 +24,12 @@ describe("Nokogiri::XML::Document (trails)", () => {
     expect(c14n).toBe(`<a xmlns:x="urn:x"><c></c></a>`);
     doc.dispose();
   });
+
+  it("append is add_child, returning the added node", () => {
+    const doc = new Document();
+    const node = doc.createElement("a");
+    expect(doc.append(node)).toBe(node);
+    expect(doc.root).toBe(node);
+    expect(() => doc.append("<b/>")).toThrow("A document may not have multiple root nodes.");
+  });
 });

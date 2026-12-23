@@ -157,7 +157,6 @@ export default {
     { testFile: "/xml/test_syntax_error.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_text.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_unparented_node.rb", package: "nokogiri", reason: NOT_YET_PORTED },
-    { testFile: "/xml/test_xinclude.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_xpath.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_xpath_context.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xslt/test_custom_functions.rb", package: "nokogiri", reason: NOT_CALLED },
