@@ -1,6 +1,8 @@
+<% const { File } = await import("@blazetrails/ruby-compat/file"); -%>
+<% const helper = ["trails-helper", "spec-helper"].find((name) => File.isExist(File.join(this.destinationRoot, "spec", `${name}${this.ext()}`))); -%>
 import { permissions } from "@blazetrails/pundit/rspec";
 import { describe, it } from "vitest";
-import "<%= this.helperPath() %>";
+import "<%= "../".repeat(this.classPath().length + 1) %><%= helper ?? "../test/test-helper" %><%= this.ext() %>";
 
 describe("<%= this.className() %>Policy", () => {
   // it("refuses a stranger", async () => {

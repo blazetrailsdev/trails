@@ -1,7 +1,7 @@
 import { stripThenable } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
-import { rbFSend, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import type { CacheStoreInterface } from "./cache-store.js";
 import { NullStore } from "./cache-store/null-store.js";
@@ -94,9 +94,9 @@ export class Context {
       throw new NotAuthorizedError({ query, record, policy });
     }
 
-    return (isThenable(record) ? stripThenable(record) : record) as AuthorizedRecord<
-      PunditModel<T>
-    >;
+    return (
+      rbObjRespondTo(record, "then") ? stripThenable(record as object) : record
+    ) as AuthorizedRecord<PunditModel<T>>;
   }
 
   policy(record: unknown): object | null {
@@ -171,15 +171,6 @@ export class Context {
   private punditModel(record: unknown): unknown {
     return Array.isArray(record) ? (record.at(-1) ?? null) : record;
   }
-}
-
-/** @noRailsEquivalent PERMANENT */
-function isThenable(record: unknown): record is { then: unknown } & object {
-  return (
-    typeof record === "object" &&
-    record !== null &&
-    typeof (record as { then?: unknown }).then === "function"
-  );
 }
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";

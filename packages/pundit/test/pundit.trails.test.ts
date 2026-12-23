@@ -129,10 +129,11 @@ describe("Pundit (trails-only)", () => {
     expect(() => Pundit.policyScopeBang(user, record)).toThrow(NotDefinedError);
   });
 
-  it("types an unawaited predicate as an error in a condition", () => {
+  it("types a predicate as a promise and not as a boolean", () => {
     const typed = (policy: <P = Policy>(record: unknown) => P): void => {
-      // @ts-expect-error TS2801
-      if (policy(post).isEdit()) void 0;
+      // @ts-expect-error TS2322
+      const allowed: boolean = policy(post).isEdit();
+      void allowed;
       // @ts-expect-error TS2339
       void policy(post).user;
       void policy<PostPolicy>(post).user;

@@ -173,7 +173,6 @@ const exampleGroup: ExampleGroup = {
   },
 };
 
-/** @noRailsEquivalent PERMANENT */
 export function permissions(...list: [...string[], () => unknown]): void {
   DSL.permissions.call(exampleGroup, ...list);
 }

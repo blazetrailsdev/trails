@@ -12,7 +12,6 @@ export class PolicyGenerator extends NamedBase {
     this.methodAdded("createPolicyTest");
   }
 
-  /** @missingRailsArgs template — PERMANENT */
   async createPolicyTest(): Promise<void> {
     await this.template(
       "policy_test.ts.tt",

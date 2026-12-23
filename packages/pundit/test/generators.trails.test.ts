@@ -37,6 +37,17 @@ describe("the policy generators", () => {
     expect(spec).toContain('describe("Admin::BlogPostPolicy"');
   });
 
+  it("imports the spec helper an app already has", async () => {
+    FileUtils.mkdirP(File.join(root, "spec"));
+    File.write(File.join(root, "spec/spec-helper.ts"), "");
+    await new RspecPolicyGenerator(
+      ["post"],
+      { quiet: true },
+      { destinationRoot: root },
+    ).invokeAll();
+    expect(read("spec/policies/post-policy.spec.ts")).toContain('import "../spec-helper.ts"');
+  });
+
   it("writes an application policy with no types into a JavaScript app", async () => {
     FileUtils.rm(File.join(root, "tsconfig.json"));
     await new InstallGenerator([], { quiet: true }, { destinationRoot: root }).invokeAll();

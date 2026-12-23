@@ -12,7 +12,6 @@ export class PolicyGenerator extends NamedBase {
     this.methodAdded("createPolicySpec");
   }
 
-  /** @missingRailsArgs template — PERMANENT */
   async createPolicySpec(): Promise<void> {
     await this.template(
       "policy_spec.ts.tt",
@@ -25,16 +24,5 @@ export class PolicyGenerator extends NamedBase {
     this.say(
       'Vitest runs this file once test.include in vite.config.ts lists "spec/**/*.spec.ts".',
     );
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  protected helperPath(): string {
-    const up = "../".repeat(this.classPath().length + 1);
-    for (const helper of ["trails-helper", "spec-helper"]) {
-      if (File.isExist(File.join(this.destinationRoot, "spec", `${helper}${this.ext()}`))) {
-        return `${up}${helper}${this.ext()}`;
-      }
-    }
-    return `${up}../test/test-helper${this.ext()}`;
   }
 }
