@@ -611,7 +611,6 @@
         "@blazetrails/activesupport",
         "@blazetrails/date",
         "@blazetrails/rack",
-        "@blazetrails/request-store",
         "@blazetrails/ruby-compat",
         "@blazetrails/trailties"
       ],
@@ -937,19 +936,6 @@
       ],
       "upstreams": [
         "redis@v6.1.1"
-      ]
-    },
-    "@blazetrails/request-store": {
-      "license": "MIT",
-      "dependencies": [
-        "@blazetrails/actionpack",
-        "@blazetrails/activesupport",
-        "@blazetrails/rack",
-        "@blazetrails/ruby-compat",
-        "@blazetrails/trailties"
-      ],
-      "upstreams": [
-        "request_store@v1.7.0"
       ]
     },
     "@blazetrails/responders": {

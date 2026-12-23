@@ -47,7 +47,6 @@ import type { RoutesProxy } from "./action-dispatch/routing/routes-proxy.js";
 import type { RouteSet } from "./action-dispatch/routing/route-set.js";
 import type { ActionableExceptions } from "./action-dispatch/middleware/actionable-exceptions.js";
 import type { RemoteIp } from "./action-dispatch/middleware/remote-ip.js";
-import type { RequestId } from "./action-dispatch/middleware/request-id.js";
 import type { HtmlTableFormatter } from "./action-dispatch/routing/inspector.js";
 import type {
   AbstractSecureStore,
@@ -133,7 +132,6 @@ export const ActionDispatch = {
   DebugExceptions: typeof DebugExceptions;
   DebugView: typeof DebugView;
   RemoteIp: typeof RemoteIp;
-  RequestId: typeof RequestId;
   MissingController: typeof MissingController;
   Routing: typeof Routing;
   Assertions: typeof Assertions;

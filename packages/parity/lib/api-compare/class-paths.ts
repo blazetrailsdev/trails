@@ -222,7 +222,6 @@ const SEATED_PACKAGES = new Set([
   "oauth2",
   "snaky-hash",
   "auth-sanitizer",
-  "request-store",
   "lograge",
   "lines",
   "logstash-event",

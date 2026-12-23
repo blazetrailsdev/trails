@@ -1878,7 +1878,6 @@
       "subscribe.ts::Subscription": "Redis::Subscription"
     }
   },
-  "request-store": { "rows": 2, "excluded": [], "unwalked": [], "residue": {} },
   "responders": {
     "rows": 10,
     "excluded": [],

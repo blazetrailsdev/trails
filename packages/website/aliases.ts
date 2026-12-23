@@ -81,7 +81,6 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/rqrcode", "../rqrcode/lib/rqrcode.ts"],
   ["@blazetrails/dotenv", "../dotenv/lib/index.ts"],
   ["@blazetrails/lograge", "../lograge/lib/index.ts"],
-  ["@blazetrails/request-store", "../request-store/lib/index.ts"],
   [
     "@blazetrails/platform-agent",
     "../../examples/chat/packages/platform-agent/lib/platform-agent.ts",

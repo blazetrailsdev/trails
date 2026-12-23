@@ -316,10 +316,6 @@
       "ref": "v6.1.1",
       "sha": "5cf9fedae0c9592628f48f079730fe3852c8d6e0"
     },
-    "request_store": {
-      "ref": "v1.7.0",
-      "sha": "ded0d62b3636844ddb00b04a98994eaf16ec6922"
-    },
     "responders": {
       "ref": "v3.2.1",
       "sha": "615011b9354f7e3ccaeb8b94e15c58828d980fbe"

@@ -89,7 +89,6 @@ export const GATED_PACKAGES = [
   "oauth2",
   "snaky-hash",
   "auth-sanitizer",
-  "request-store",
   "lograge",
   "lines",
   "logstash-event",

@@ -2302,9 +2302,6 @@ importers:
       '@blazetrails/rack':
         specifier: workspace:*
         version: link:../rack
-      '@blazetrails/request-store':
-        specifier: workspace:*
-        version: link:../request-store
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
@@ -2921,28 +2918,6 @@ importers:
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
-
-  packages/request-store:
-    dependencies:
-      '@blazetrails/actionpack':
-        specifier: workspace:*
-        version: link:../actionpack
-      '@blazetrails/activesupport':
-        specifier: workspace:*
-        version: link:../activesupport
-      '@blazetrails/rack':
-        specifier: workspace:*
-        version: link:../rack
-      '@blazetrails/ruby-compat':
-        specifier: workspace:*
-        version: link:../ruby-compat
-      '@blazetrails/trailties':
-        specifier: workspace:*
-        version: link:../trailties
-    devDependencies:
-      '@blazetrails/vitest-matchers':
-        specifier: workspace:*
-        version: link:../vitest-matchers
 
   packages/responders:
     dependencies:
@@ -4027,9 +4002,6 @@ importers:
       '@blazetrails/redis':
         specifier: workspace:*
         version: link:../../packages/redis
-      '@blazetrails/request-store':
-        specifier: workspace:*
-        version: link:../../packages/request-store
       '@blazetrails/responders':
         specifier: workspace:*
         version: link:../../packages/responders

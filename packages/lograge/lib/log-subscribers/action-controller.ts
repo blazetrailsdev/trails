@@ -1,5 +1,7 @@
-import type { NotificationEvent as Event } from "@blazetrails/activesupport";
-import { RequestStore } from "@blazetrails/request-store";
+import {
+  IsolatedExecutionState,
+  type NotificationEvent as Event,
+} from "@blazetrails/activesupport";
 import { round, toF } from "@blazetrails/ruby-compat/numeric";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Base } from "./base.js";
@@ -9,13 +11,17 @@ export class ActionController extends Base {
     this.processMainEvent(event);
   }
 
+  /** @missingRailsCall store — PERMANENT */
   redirectTo(event: Event): void {
-    RequestStore.store.logrageLocation = event.payload.location;
+    IsolatedExecutionState.set("lograge_location", event.payload.location);
   }
 
+  /** @missingRailsCall store — PERMANENT */
   unpermittedParameters(event: Event): void {
-    RequestStore.store.logrageUnpermittedParams ??= [];
-    (RequestStore.store.logrageUnpermittedParams as unknown[]).push(
+    if (IsolatedExecutionState.get("lograge_unpermitted_params") == null) {
+      IsolatedExecutionState.set("lograge_unpermitted_params", []);
+    }
+    IsolatedExecutionState.get<unknown[]>("lograge_unpermitted_params")!.push(
       ...(event.payload.keys as unknown[]),
     );
   }
@@ -60,21 +66,27 @@ export class ActionController extends Base {
     return data;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsCall store — PERMANENT
+   */
   protected override extractLocation(): Record<string, unknown> {
-    const location = RequestStore.store.logrageLocation as string | null | undefined;
+    const location = IsolatedExecutionState.get<string | null>("lograge_location");
     if (location == null) return {};
 
-    RequestStore.store.logrageLocation = null;
+    IsolatedExecutionState.set("lograge_location", null);
     return { location: this.stripQueryString(location) };
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsCall store — PERMANENT
+   */
   protected override extractUnpermittedParams(): Record<string, unknown> {
-    const unpermittedParams = RequestStore.store.logrageUnpermittedParams;
+    const unpermittedParams = IsolatedExecutionState.get("lograge_unpermitted_params");
     if (unpermittedParams == null) return {};
 
-    RequestStore.store.logrageUnpermittedParams = null;
+    IsolatedExecutionState.set("lograge_unpermitted_params", null);
     return { unpermitted_params: unpermittedParams };
   }
 }

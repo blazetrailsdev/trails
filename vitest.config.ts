@@ -580,7 +580,6 @@ const alias = {
   "@blazetrails/rqrcode/": path.resolve(__dirname, "packages/rqrcode/lib") + "/",
   "@blazetrails/dotenv/": path.resolve(__dirname, "packages/dotenv/lib") + "/",
   "@blazetrails/lograge/": path.resolve(__dirname, "packages/lograge/lib") + "/",
-  "@blazetrails/request-store/": path.resolve(__dirname, "packages/request-store/lib") + "/",
   "@blazetrails/platform-agent/":
     path.resolve(__dirname, "examples/chat/packages/platform-agent/lib") + "/",
   "@blazetrails/surfguard/": path.resolve(__dirname, "examples/chat/packages/surfguard/lib") + "/",
@@ -809,10 +808,6 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/lograge$/,
     replacement: path.resolve(__dirname, "packages/lograge/lib/index.ts"),
-  },
-  {
-    find: /^@blazetrails\/request-store$/,
-    replacement: path.resolve(__dirname, "packages/request-store/lib/index.ts"),
   },
   {
     find: /^@blazetrails\/dotenv$/,

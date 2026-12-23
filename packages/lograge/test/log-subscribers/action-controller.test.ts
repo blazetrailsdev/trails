@@ -6,10 +6,10 @@ import {
   LogSubscriber,
   isBlank,
   isPresent,
+  IsolatedExecutionState,
   NotificationEvent as Event,
   type Logger,
 } from "@blazetrails/activesupport";
-import { RequestStore } from "@blazetrails/request-store";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { JSON } from "@blazetrails/ruby-compat/json";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
@@ -84,7 +84,7 @@ describe("Lograge::LogSubscribers::ActionController", () => {
 
     it("stores the location in a thread local variable", () => {
       subscriber.redirectTo(redirectEvent());
-      expect(RequestStore.store.logrageLocation).toEqual("http://example.com");
+      expect(IsolatedExecutionState.get("lograge_location")).toEqual("http://example.com");
     });
   });
 
@@ -96,7 +96,7 @@ describe("Lograge::LogSubscribers::ActionController", () => {
 
     it("stores the parameters in a thread local variable", () => {
       subscriber.unpermittedParameters(unpermittedParametersEvent());
-      expect(RequestStore.store.logrageUnpermittedParams).toEqual(["foo", "bar"]);
+      expect(IsolatedExecutionState.get("lograge_unpermitted_params")).toEqual(["foo", "bar"]);
     });
   });
 
@@ -184,7 +184,7 @@ describe("Lograge::LogSubscribers::ActionController", () => {
 
     describe("with a redirect", () => {
       beforeEach(() => {
-        RequestStore.store.logrageLocation = "http://www.example.com?key=value";
+        IsolatedExecutionState.set("lograge_location", "http://www.example.com?key=value");
       });
 
       it("adds the location to the log line", () => {
@@ -194,7 +194,7 @@ describe("Lograge::LogSubscribers::ActionController", () => {
 
       it("removes the thread local variable", () => {
         subscriber.processAction(event);
-        expect(RequestStore.store.logrageLocation).toBeNull();
+        expect(IsolatedExecutionState.get("lograge_location")).toBeNull();
       });
     });
 
@@ -205,7 +205,7 @@ describe("Lograge::LogSubscribers::ActionController", () => {
 
     describe("with unpermitted_parameters", () => {
       beforeEach(() => {
-        RequestStore.store.logrageUnpermittedParams = ["florb", "blarf"];
+        IsolatedExecutionState.set("lograge_unpermitted_params", ["florb", "blarf"]);
       });
 
       it("adds the unpermitted_params to the log line", () => {
@@ -215,7 +215,7 @@ describe("Lograge::LogSubscribers::ActionController", () => {
 
       it("removes the thread local variable", () => {
         subscriber.processAction(event);
-        expect(RequestStore.store.logrageUnpermittedParams).toBeNull();
+        expect(IsolatedExecutionState.get("lograge_unpermitted_params")).toBeNull();
       });
     });
 

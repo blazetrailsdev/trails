@@ -3,7 +3,6 @@ import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { Request } from "../http/request.js";
-import { ActionDispatch } from "../../namespaces.js";
 
 type RackApp = (env: RackEnv) => Promise<RackResponse>;
 
@@ -42,5 +41,3 @@ export class RequestId {
     return SecureRandom.uuid();
   }
 }
-
-ActionDispatch.RequestId = RequestId;

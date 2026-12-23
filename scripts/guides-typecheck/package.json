@@ -25,7 +25,6 @@
     "@blazetrails/date": "workspace:*",
     "@blazetrails/dotenv": "workspace:*",
     "@blazetrails/lograge": "workspace:*",
-    "@blazetrails/request-store": "workspace:*",
     "@blazetrails/libxml-ruby": "workspace:*",
     "@blazetrails/libxml2-wasm": "workspace:*",
     "@blazetrails/listen": "workspace:*",

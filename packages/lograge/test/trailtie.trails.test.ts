@@ -1,9 +1,13 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import "@blazetrails/actioncable";
 import { Base as ChannelBase } from "@blazetrails/actioncable/channel/base";
 import { Base as ConnectionBase } from "@blazetrails/actioncable/connection/base";
 import { Base as ServerBase } from "@blazetrails/actioncable/server/base";
-import { Notifications, type NotificationEvent } from "@blazetrails/activesupport";
+import {
+  IsolatedExecutionState,
+  Notifications,
+  type NotificationEvent,
+} from "@blazetrails/activesupport";
 import { ActionController } from "@blazetrails/actionpack";
 import type { RackApp } from "@blazetrails/rack";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
@@ -13,12 +17,9 @@ import { Lograge, SilentLogger } from "../lib/index.js";
 import { messageLogger } from "./support/logger.js";
 
 describe("Lograge::Trailtie", () => {
-  afterEach(() => {
-    Lograge.logger = null;
-  });
+  const logOutput = new StringIO();
 
-  it("sets lograge up at boot when config.lograge.enabled is true", async () => {
-    const logOutput = new StringIO();
+  beforeAll(async () => {
     class App extends Application {}
     Application.register(App, import.meta.dirname);
     const config = Trails.application!.config;
@@ -27,7 +28,13 @@ describe("Lograge::Trailtie", () => {
     config.lograge.enabled = true;
     config.lograge.logger = messageLogger(logOutput);
     await Trails.initializeBang();
+  });
 
+  afterEach(() => {
+    Lograge.logger = null;
+  });
+
+  it("sets lograge up at boot when config.lograge.enabled is true", async () => {
     expect(Lograge.formatter).toBeInstanceOf(Lograge.Formatters.KeyValue);
     expect(Trails.application!.deprecators.get("lograge")).toBe(Lograge.deprecator());
 
@@ -53,6 +60,32 @@ describe("Lograge::Trailtie", () => {
     expect(logOutput.string()).toMatch(
       /^method=GET path=\/users format=html controller=UsersController action=index status=200 allocations=\d+ duration=\d+\.\d\d$/,
     );
+  });
+
+  it("clears the location and unpermitted params when a request ends, also after a raise", async () => {
+    const { executor } = Trails.application!;
+    const leaveState = () => {
+      IsolatedExecutionState.set("lograge_location", "http://example.com");
+      IsolatedExecutionState.set("lograge_unpermitted_params", ["foo"]);
+    };
+    const seen = () => [
+      IsolatedExecutionState.isKey("lograge_location"),
+      IsolatedExecutionState.isKey("lograge_unpermitted_params"),
+    ];
+
+    await executor.wrap(async () => {
+      leaveState();
+      expect(seen()).toEqual([true, true]);
+    });
+    expect(await executor.wrap(async () => seen())).toEqual([false, false]);
+
+    await expect(
+      executor.wrap(async () => {
+        leaveState();
+        throw new Error("boom");
+      }),
+    ).rejects.toThrow("boom");
+    expect(await executor.wrap(async () => seen())).toEqual([false, false]);
   });
 
   it("logs a custom payload that a controller resolves asynchronously", async () => {

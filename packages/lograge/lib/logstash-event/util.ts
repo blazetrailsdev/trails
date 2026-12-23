@@ -1,4 +1,4 @@
-import { union } from "@blazetrails/ruby-compat/array";
+import { aryIncludes, union } from "@blazetrails/ruby-compat/array";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { isPlainHash } from "@blazetrails/ruby-compat/object";
 import { Thread } from "@blazetrails/ruby-compat/thread";
@@ -29,7 +29,7 @@ export function hashMerge(dst: Hash, src: Hash): Hash {
         }
       } else {
         if (Array.isArray(dvalue)) {
-          if (!dvalue.some((item) => rbEqual(item, svalue))) dvalue.push(svalue);
+          if (!aryIncludes(dvalue, svalue)) dvalue.push(svalue);
         } else {
           if (!rbEqual(dvalue, svalue)) dvalue = [dvalue, svalue];
         }
@@ -58,7 +58,7 @@ export function hashMergeWithDups(dst: Hash, src: Hash): Hash {
         }
       } else {
         if (Array.isArray(dvalue)) {
-          if (!dvalue.some((item) => rbEqual(item, svalue))) dvalue.push(svalue);
+          if (!aryIncludes(dvalue, svalue)) dvalue.push(svalue);
         } else {
           if (!rbEqual(dvalue, svalue)) dvalue = [dvalue, svalue];
         }

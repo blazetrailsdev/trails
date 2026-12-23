@@ -81,7 +81,6 @@ export const MISSING_TAG_PACKAGES: readonly string[] = [
   "oauth2",
   "snaky-hash",
   "auth-sanitizer",
-  "request-store",
   "lograge",
   "lines",
   "logstash-event",

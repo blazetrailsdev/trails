@@ -1,6 +1,6 @@
 import "@blazetrails/actionpack";
 import "@blazetrails/actionview/log-subscriber";
-import "@blazetrails/request-store";
+import { IsolatedExecutionState } from "@blazetrails/activesupport";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Trailtie as BaseTrailtie } from "@blazetrails/trailties/trailtie";
 import type { Application } from "@blazetrails/trailties";
@@ -22,6 +22,13 @@ export class Trailtie extends BaseTrailtie {
 
     this.initializer("deprecator", (app: Application) => {
       if (rbObjRespondTo(app, "deprecators")) app.deprecators.set("lograge", Lograge.deprecator());
+    });
+
+    this.initializer("lograge.clear_request_state", (app: Application) => {
+      app.executor.toComplete(() => {
+        IsolatedExecutionState.delete("lograge_location");
+        IsolatedExecutionState.delete("lograge_unpermitted_params");
+      });
     });
 
     this.config.afterInitialize(async (app: Application) => {

@@ -303,7 +303,6 @@ describe("vendor/sources.ts", () => {
       "devise-security",
       "oauth2",
       "snaky-hash",
-      "request-store",
       "lograge",
       "lines",
       "dotenv",

@@ -46,7 +46,6 @@
   "rack-proxy",
   "rackup",
   "redis",
-  "request-store",
   "rqrcode",
   "rqrcode-core",
   "solid-cable",

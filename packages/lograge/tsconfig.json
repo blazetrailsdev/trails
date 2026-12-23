@@ -26,9 +26,6 @@
       "path": "../rack"
     },
     {
-      "path": "../request-store"
-    },
-    {
       "path": "../ruby-compat"
     },
     {

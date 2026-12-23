@@ -1910,22 +1910,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
-    name: "request_store",
-    origin: {
-      type: "git",
-      url: "https://github.com/steveklabnik/request_store.git",
-      ref: "v1.7.0",
-    },
-    packages: [
-      {
-        name: "request-store",
-        libPath: "lib/request_store",
-        libEntryFile: "lib/request_store.rb",
-        testPath: "test",
-      },
-    ],
-  },
-  {
     name: "lograge",
     origin: { type: "git", url: "https://github.com/roidrage/lograge.git", ref: "v0.16.0" },
     packages: [
