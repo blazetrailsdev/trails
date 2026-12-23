@@ -123,10 +123,8 @@ abstract class Switch {
     indent: string,
     block: (l: string) => void,
   ): void {
-    const sopts = (this.short ?? []).filter((s) => !sdone.has(s));
-    const lopts = (this.long ?? []).filter((s) => !ldone.has(s));
-    for (const s of sopts) sdone.add(s);
-    for (const s of lopts) ldone.add(s);
+    const sopts = (this.short ?? []).filter((s) => !sdone.has(s) && sdone.add(s));
+    const lopts = (this.long ?? []).filter((s) => !ldone.has(s) && ldone.add(s));
     if (sopts.length === 0 && lopts.length === 0) return;
 
     const left = [sopts.join(", ")];

@@ -113,8 +113,8 @@
       "reason": "Drift already on main within tolerance (ENV.update/replace, ScriptError, trails#11655); File.mtime/mtimeAsync/extname accepting a Pathname through rbGetPath tips it 2 bytes over (trails#11653)"
     },
     "unpacked": {
-      "value": 5719700,
-      "reason": "Drift already on main (5710161 at 14d34df54d); ENV.update / ENV.replace, ScriptError and SyntaxError add 9.5 KB (trails#11655)"
+      "value": 5778666,
+      "reason": "29KB of drift already on main (5749066 at 08eec0a973); OptionParser's order/permute, typed arguments and summarize, and SSLContext#_setup's certificate, key and ciphers add 30KB (trails#11758)"
     },
     "entries": {
       "value": 690,

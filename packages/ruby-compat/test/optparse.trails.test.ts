@@ -22,6 +22,12 @@ describe("TestOptionParserSummaryTest", () => {
   });
 });
 
+describe("OptionParser#summarize", () => {
+  it("lists a name repeated in one switch once", () => {
+    expect(new OptionParser().on("-a", "-a").summarize()).toEqual(["    -a\n"]);
+  });
+});
+
 describe("OptionParser#default_argv", () => {
   it("is ARGV, which only the bang forms read", async () => {
     const o = new OptionParser();
