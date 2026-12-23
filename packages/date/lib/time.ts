@@ -13,7 +13,6 @@ import {
   dNewByFrags,
   dfLocalToUtc,
   decodeYear,
-  fToR,
   jdLocalToUtc,
   of2str,
   SubMinuteOffsetZonedDateTime,
@@ -115,12 +114,6 @@ function zoneAbbreviation(zoned: Temporal.ZonedDateTime): string {
   if (abbreviation !== undefined) return abbreviation;
   const offset = zoned.offset;
   return offset.endsWith(":00") ? offset.slice(0, 3) : offset.replace(":", "");
-}
-
-function subsecNanoseconds(sec: number | Rational): number {
-  const fraction = (sec instanceof Rational ? sec : fToR(sec)).mod(1);
-  if (fraction.isZero()) return 0;
-  return Number(fraction.mul(1_000_000_000).div(1));
 }
 
 /**
@@ -247,10 +240,12 @@ function parseFixedDigits(str: string, ptr: number, n: number): number | null {
   return Number(str.slice(ptr, ptr + n));
 }
 
+const TIME_SCALE_NUMDIGITS = 9;
+
 function timeInitParse(
   str: string,
   precision: number,
-): [number, number, number, number, number, number | Rational, string | null] {
+): [number, number, number, number, number, number, number | Rational, string | null] {
   const end = str.length;
   let ptr = 0;
   const sign = str[ptr] === "-" || str[ptr] === "+" ? str[ptr++] : "";
@@ -266,7 +261,8 @@ function timeInitParse(
   let mday = -1;
   let hour = 0;
   let min = 0;
-  let sec: number | Rational = 0;
+  let sec = 0;
+  let subsec: number | Rational = 0;
   if (str[ptr] === "-") {
     const dash = ptr++;
     const parsed = parseFixedDigits(str, ptr, 2);
@@ -334,13 +330,18 @@ function timeInitParse(
             `subsecond expected after dot: ${str.slice(timeStart, Math.min(ptr, timeStart + 10))}`,
           );
         }
-        sec = new Rational(parsedSec, 1).add(new Rational(Number(frac), 10 ** frac.length));
+        const ndigits = frac.length;
+        if (ndigits <= TIME_SCALE_NUMDIGITS) {
+          subsec = Number(frac) * 10 ** (TIME_SCALE_NUMDIGITS - ndigits);
+        } else {
+          subsec = new Rational(BigInt(frac), 10n ** BigInt(ndigits - TIME_SCALE_NUMDIGITS));
+        }
       }
       while (str[ptr] === " ") ptr++;
     }
     if (ptr < end) zone = str.slice(ptr);
   }
-  return [year, mon === -1 ? 1 : mon, mday === -1 ? 1 : mday, hour, min, sec, zone];
+  return [year, mon === -1 ? 1 : mon, mday === -1 ? 1 : mday, hour, min, sec, subsec, zone];
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -406,6 +407,9 @@ let seatedTime: {
   localZone: boolean;
   subnano: Rational;
 } | null = null;
+
+/** @perf 2.5x — PERMANENT */
+let seatedSubsecx: number | Rational | null = null;
 
 /** @noRailsEquivalent PERMANENT */
 export class Timezone {
@@ -666,7 +670,11 @@ export class Time extends rbCTime {
         this,
       );
     if (typeof year === "string" && month === undefined) {
-      const [y, mon, mday, hour, min, sec, zoneStr] = timeInitParse(year, options.precision ?? 9);
+      const [y, mon, mday, hour, min, sec, subsecx, zoneStr] = timeInitParse(
+        year,
+        options.precision ?? 9,
+      );
+      seatedSubsecx = subsecx;
       return new this(y, mon, mday, hour, min, sec, zoneStr, options);
     }
     return new this(
@@ -1475,6 +1483,8 @@ export class Time extends rbCTime {
       this.#subnano = seat.subnano;
       return;
     }
+    const subsecx = seatedSubsecx;
+    seatedSubsecx = null;
     year = obj2vint(year);
     month = month == null ? 1 : monthArg(month);
     day = day == null ? 1 : obj2vint(day);
@@ -1483,8 +1493,14 @@ export class Time extends rbCTime {
     if (sec == null) sec = 0;
     else if (typeof sec === "string") sec = obj2vint(sec);
     const integralSec = typeof sec === "number" && Number.isSafeInteger(sec);
-    const nsec = integralSec ? 0 : subsecNanoseconds(sec);
-    this.#subnano = integralSec ? NO_SUBNANO : numExact(sec).mod(1).mul(1_000_000_000).add(-nsec);
+    let nsec = 0;
+    this.#subnano = NO_SUBNANO;
+    if (typeof subsecx === "number") nsec = subsecx;
+    else if (subsecx !== null || !integralSec) {
+      const subsec = subsecx ?? numExact(sec).mod(1).mul(1_000_000_000);
+      nsec = Number(subsec.div(1));
+      this.#subnano = subsec.add(-nsec);
+    }
     const wholeSec = sec instanceof Rational ? Number(sec.div(1)) : Math.floor(sec);
     obj2ubits(month, 4);
     obj2ubits(day, 5);
@@ -1651,8 +1667,11 @@ export class Time extends rbCTime {
     return this.usec;
   }
 
+  /** @perf 3.4x — PERMANENT */
   get subsec(): number | Rational {
-    const ret = new Rational(this.nsec, 1).add(this.#subnano).quo(1_000_000_000);
+    const ret = this.#subnano.isZero()
+      ? new Rational(this.nsec, 1_000_000_000)
+      : new Rational(this.nsec, 1).add(this.#subnano).quo(1_000_000_000);
     if (ret.denominator === 1n) return Number(ret.numerator);
     return ret;
   }

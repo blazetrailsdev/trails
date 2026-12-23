@@ -726,6 +726,19 @@ export function unpack(
   return packUnpackInternal(str, fmt, UNPACK_ARRAY, offset);
 }
 
+/** @perf 29x — PERMANENT */
+const nodeBuffer = (
+  globalThis as {
+    Buffer?: {
+      from(
+        buffer: ArrayBufferLike,
+        byteOffset: number,
+        length: number,
+      ): { toString(encoding: "hex"): string };
+    };
+  }
+).Buffer;
+
 const UNPACK_ARRAY = 0;
 const UNPACK_1 = 2;
 
@@ -951,6 +964,11 @@ function packUnpackInternal(
       if (fmt[p - 1] === "*" || len > (send - s) * 2) len = (send - s) * 2;
       let bits = 0;
       let bitstr = "";
+      if (nodeBuffer !== undefined && len % 2 === 0) {
+        bitstr = nodeBuffer.from(ptr.buffer, ptr.byteOffset + s, len / 2).toString("hex");
+        s += len / 2;
+        len = 0;
+      }
       for (let i = 0; i < len; i++) {
         if (i & 1) bits <<= 4;
         else bits = ptr[s++];
