@@ -115,3 +115,5 @@ collections. Do not read that break in either series as a GC change.
 `nokogiri-html5-fragment.mts` times `HTML5.fragment` and `DocumentFragment#dup` on a chat message
 body, pairing two builds as `actionpack-form-url.mts` does. Rendering a message of `examples/chat`
 makes five of each. The `maxErrors` row is the parser that records errors, which no message uses.
+The other rows time what a message's `css`, `xpath` and `to_html` calls are made of; the `:not`
+row is the shape of chat's `SanitizeTags` selector.

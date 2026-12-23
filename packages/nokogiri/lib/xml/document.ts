@@ -578,11 +578,16 @@ export class Document extends Node {
       if (!(node instanceof (klass as typeof Node))) continue;
 
       for (const mod of list) {
-        for (const [name, value] of Object.entries(mod)) {
+        for (const name in mod) {
+          const value = (mod as Record<string, unknown>)[name];
           if (typeof value !== "function") continue;
           decoratorNames.add(name);
           decoratorMethods.add(value);
-          Object.defineProperty(node, name, { value, writable: true, configurable: true });
+          if (name in node) {
+            Object.defineProperty(node, name, { value, writable: true, configurable: true });
+          } else {
+            (node as unknown as Record<string, unknown>)[name] = value;
+          }
         }
       }
     }

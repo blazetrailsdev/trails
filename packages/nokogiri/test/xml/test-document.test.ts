@@ -401,6 +401,15 @@ describe("Nokogiri::XML::Document decorators (trails)", () => {
     doc.dispose();
   });
 
+  it("decorate overrides an inherited accessor of the same name", () => {
+    const doc = Document.parse("<root/>");
+    const name = () => "decorated";
+    doc.decorators(Node).push({ name });
+    const node = doc.root!;
+    expect(node.name).toBe(name);
+    doc.dispose();
+  });
+
   it("decorate is a no-op before any decorator is registered", () => {
     const doc = Document.parse("<root/>");
     const node = doc.root!;

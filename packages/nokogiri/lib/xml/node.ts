@@ -140,7 +140,7 @@ export class Node {
     if (document === null) return;
     let rbNodeCache = nodeCaches.get(document as object);
     if (rbNodeCache === undefined) nodeCaches.set(document as object, (rbNodeCache = new Map()));
-    rbNodeCache.set(this.pointerId, this);
+    rbNodeCache.set(isParse5Node(this._node) ? this._node : this.pointerId, this);
     if (isParse5Node(name)) (document as Document).decorate(this);
   }
 
@@ -695,7 +695,7 @@ export class Node {
 
     let rbNodeCache = nodeCaches.get(rbNewParentDoc);
     if (rbNodeCache === undefined) nodeCaches.set(rbNewParentDoc, (rbNodeCache = new Map()));
-    rbNodeCache.set(this.pointerId, this);
+    rbNodeCache.set(isParse5Node(this._node) ? this._node : this.pointerId, this);
     rbNewParentDoc.decorate(this);
 
     return this;
@@ -1419,7 +1419,7 @@ export function nokoXmlDocumentUnwrap(rbDocument: Document): object {
 }
 
 /** @internal */
-export const nodeCaches = new WeakMap<object, Map<number, Node>>();
+export const nodeCaches = new WeakMap<object, Map<number | object, Node>>();
 
 /** @internal */
 export function nokoXmlNodeWrap(
@@ -1428,7 +1428,6 @@ export function nokoXmlNodeWrap(
   rbDocument: unknown,
 ): Node {
   const isParse5 = typeof cNode !== "number";
-  const pointerId = isParse5 ? Parse5.parse5PointerId(cNode) : cNode;
   const type = isParse5
     ? Parse5.type.call({ _node: cNode })
     : Nokogiri.LibXml2!.XmlTreeCommonStruct.type(cNode);
@@ -1438,9 +1437,7 @@ export function nokoXmlNodeWrap(
 
   const nodeHasADocument = rbDocument !== null;
 
-  const rbNode = nodeHasADocument
-    ? nodeCaches.get(rbDocument as object)?.get(pointerId)
-    : undefined;
+  const rbNode = nodeHasADocument ? nodeCaches.get(rbDocument as object)?.get(cNode) : undefined;
   if (rbNode !== undefined) return rbNode;
 
   if (rbClass == null) {
@@ -1486,16 +1483,17 @@ export function nokoXmlNodeWrap(
     }
   }
 
-  const rbNewNode: Node = Object.create(rbClass.prototype) as Node;
-  Object.assign(rbNewNode, {
-    _node: isParse5 ? cNode : Nokogiri.LibXml2!.createNode(cNode),
-    document: rbDocument,
-  });
+  const rbNewNode = Object.create(rbClass.prototype) as {
+    _node: unknown;
+    document: unknown;
+  } & Node;
+  rbNewNode._node = isParse5 ? cNode : Nokogiri.LibXml2!.createNode(cNode);
+  rbNewNode.document = rbDocument;
 
   if (nodeHasADocument) {
     let rbNodeCache = nodeCaches.get(rbDocument as object);
     if (rbNodeCache === undefined) nodeCaches.set(rbDocument as object, (rbNodeCache = new Map()));
-    rbNodeCache.set(pointerId, rbNewNode);
+    rbNodeCache.set(cNode, rbNewNode);
     (rbDocument as Document).decorate(rbNewNode);
   }
 

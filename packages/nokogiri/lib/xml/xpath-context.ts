@@ -17,6 +17,7 @@ import { NodeSet } from "./node-set.js";
 import { Namespace } from "./namespace.js";
 import {
   evaluate,
+  NOKOGIRI_BUILTIN_URI,
   toXPathString,
   type FunctionContext,
   type NodeKind,
@@ -33,7 +34,6 @@ type Parse5Attr = Parse5Element["attrs"][number];
 const NOKOGIRI_PREFIX = "nokogiri";
 const NOKOGIRI_URI = "http://www.nokogiri.org/default_ns/ruby/extensions_functions";
 const NOKOGIRI_BUILTIN_PREFIX = "nokogiri-builtin";
-const NOKOGIRI_BUILTIN_URI = "https://www.nokogiri.org/default_ns/ruby/builtins";
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 
@@ -343,13 +343,29 @@ function cssClass(str: string, val: string): string | null {
   return null;
 }
 
+function _arityError(): never {
+  throw Object.assign(new SyntaxError("Invalid number of arguments"), { level: 2 });
+}
+
+/** @perf 1.5x — PERMANENT */
+const _BUILTIN_FUNCTIONS: Record<string, XPathFunction<XPathNode>> = {
+  "css-class"(context, args) {
+    if (args.length !== 2) return _arityError();
+    const [hay, needle] = args.map((a) => toXPathString(context.tree, a));
+    return cssClass(hay, needle) !== null;
+  },
+  "local-name-is"(context, args) {
+    if (args.length !== 1) return _arityError();
+    return context.tree.localName(context.node) === toXPathString(context.tree, args[0]);
+  },
+};
+
 export class XPathContext {
   private _document: unknown;
   private _tree: Tree<XPathNode>;
   private _node: XPathNode;
   private readonly _namespaces = new Map<string, string>();
   private readonly _variables = new Map<string, Value<XPathNode>>();
-  private readonly _functions = new Map<string, XPathFunction<XPathNode>>();
 
   constructor(node: ContextHost) {
     [this._tree, this._node] = XPathContext.unwrap(node);
@@ -357,16 +373,6 @@ export class XPathContext {
 
     this.registerNs(NOKOGIRI_PREFIX, NOKOGIRI_URI);
     this.registerNs(NOKOGIRI_BUILTIN_PREFIX, NOKOGIRI_BUILTIN_URI);
-
-    this._functions.set(`${NOKOGIRI_BUILTIN_URI} css-class`, (_context, args) => {
-      if (args.length !== 2) return XPathContext.arityError();
-      const [hay, needle] = args.map((a) => toXPathString(this._tree, a));
-      return cssClass(hay, needle) !== null;
-    });
-    this._functions.set(`${NOKOGIRI_BUILTIN_URI} local-name-is`, (context, args) => {
-      if (args.length !== 1) return XPathContext.arityError();
-      return context.tree.localName(context.node) === toXPathString(this._tree, args[0]);
-    });
   }
 
   registerNamespaces(namespaces: Record<string, string | null>): void {
@@ -412,8 +418,9 @@ export class XPathContext {
       namespaces: this._namespaces,
       variables: this._variables,
       lookupFunction: (name, namespaceUri) => {
-        const builtin = this._functions.get(`${namespaceUri} ${name}`);
-        if (builtin !== undefined) return builtin;
+        if (namespaceUri === NOKOGIRI_BUILTIN_URI && Object.hasOwn(_BUILTIN_FUNCTIONS, name)) {
+          return _BUILTIN_FUNCTIONS[name];
+        }
         if (handler != null && rbObjRespondTo(handler, name)) {
           if (namespaceUri === null) {
             warn(
@@ -446,10 +453,6 @@ export class XPathContext {
     if (host instanceof Nokogiri.LibXml2!.XmlTreeNode) return [LIBXML_TREE, host];
     if (host instanceof Nokogiri.LibXml2!.XmlNode) return [LIBXML_TREE, libXmlRoot(host.doc)];
     return [PARSE5_TREE, host as Parse5Node];
-  }
-
-  private static arityError(): never {
-    throw Object.assign(new SyntaxError("Invalid number of arguments"), { level: 2 });
   }
 
   private wrap(node: XPathNode): Node {

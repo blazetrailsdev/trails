@@ -1,6 +1,8 @@
 import { SyntaxError } from "./syntax-error.js";
 
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
+/** @noRailsEquivalent PERMANENT */
+export const NOKOGIRI_BUILTIN_URI = "https://www.nokogiri.org/default_ns/ruby/builtins";
 
 export type NodeKind =
   | "root"
@@ -611,11 +613,11 @@ class Evaluator<N> {
   }
 
   /** @perf 10x — PERMANENT */
-  private subtreeIndex(step: Step, node: N): SubtreeIndex<N> {
-    let byNode = this.stepIndexes.get(step);
+  private subtreeIndex(step: Step, node: N): SubtreeIndex<N> | null {
+    const byNode = this.stepIndexes.get(step);
     if (byNode === undefined) {
-      byNode = new Map();
-      this.stepIndexes.set(step, byNode);
+      this.stepIndexes.set(step, new Map());
+      return null;
     }
     const cached = byNode.get(this.tree.key(node));
     if (cached !== undefined) return cached;
@@ -637,7 +639,7 @@ class Evaluator<N> {
     }
     for (let k = 1; k < preorder.length; k++) {
       const n = preorder[k];
-      if (this.matches(step, n) && step.predicates.every((p) => this.filter([n], p).length > 0)) {
+      if (this.matches(step, n) && step.predicates.every((p) => this.test(p, n, 1, 1))) {
         index.matches.push(n);
       }
     }
@@ -647,6 +649,11 @@ class Evaluator<N> {
   /** @perf 10x — PERMANENT */
   private nodeLocalDescendants(step: Step, node: N): N[] {
     const index = this.subtreeIndex(step, node);
+    if (index === null) {
+      return this.descendants(node).filter(
+        (n) => this.matches(step, n) && step.predicates.every((p) => this.test(p, n, 1, 1)),
+      );
+    }
     const key = this.tree.key(node);
     const start = index.order.get(key)!;
     const end = index.end.get(key)!;
@@ -670,6 +677,7 @@ class Evaluator<N> {
   }
 
   sorted(nodes: N[]): N[] {
+    if (nodes.length < 2) return nodes;
     const seen = new Set<unknown>();
     const unique = nodes.filter((n) => {
       const key = this.tree.key(n);
@@ -713,6 +721,23 @@ class Evaluator<N> {
     }
   }
 
+  /** @perf 3x — PERMANENT */
+  private test(ast: Ast, node: N, position: number, size: number): boolean {
+    if (ast.type === "path" && !ast.absolute && ast.filter === null && ast.steps.length === 1) {
+      const step = ast.steps[0];
+      if (step.axis === "self") {
+        return (
+          this.matches(step, node) &&
+          step.predicates.every((p) => {
+            const value = this.evaluate(p, node, 1, 1);
+            return typeof value === "number" ? value === 1 : this.toBool(value);
+          })
+        );
+      }
+    }
+    return this.toBool(this.evaluate(ast, node, position, size));
+  }
+
   private binary(
     ast: Extract<Ast, { type: "binary" }>,
     node: N,
@@ -721,14 +746,12 @@ class Evaluator<N> {
   ): Value<N> {
     if (ast.op === "or") {
       return (
-        this.toBool(this.evaluate(ast.left, node, position, size)) ||
-        this.toBool(this.evaluate(ast.right, node, position, size))
+        this.test(ast.left, node, position, size) || this.test(ast.right, node, position, size)
       );
     }
     if (ast.op === "and") {
       return (
-        this.toBool(this.evaluate(ast.left, node, position, size)) &&
-        this.toBool(this.evaluate(ast.right, node, position, size))
+        this.test(ast.left, node, position, size) && this.test(ast.right, node, position, size)
       );
     }
     const left = this.evaluate(ast.left, node, position, size);
@@ -936,6 +959,17 @@ class Evaluator<N> {
     position: number,
     size: number,
   ): Value<N> {
+    if (ast.name === "not" && ast.args.length === 1) {
+      return !this.test(ast.args[0], node, position, size);
+    }
+    if (
+      ast.name === "nokogiri-builtin:local-name-is" &&
+      ast.args.length === 1 &&
+      ast.args[0].type === "literal" &&
+      this.ctx.namespaces.get("nokogiri-builtin") === NOKOGIRI_BUILTIN_URI
+    ) {
+      return this.tree.localName(node) === ast.args[0].value;
+    }
     let resolved = this.functionCache.get(ast);
     if (resolved === undefined) {
       const colon = ast.name.indexOf(":");
@@ -1157,7 +1191,8 @@ export function evaluate<N>(expression: string, context: EvaluationContext<N>): 
     const ast = compile(expression);
     const evaluator = new Evaluator(context);
     const value = evaluator.evaluate(ast, context.node, 1, 1);
-    return Array.isArray(value) ? evaluator.sorted(value) : value;
+    if (!Array.isArray(value) || (ast.type === "path" && ast.steps.length > 0)) return value;
+    return evaluator.sorted(value);
   } catch (e) {
     if (e instanceof SyntaxError && e.str1 == null) Object.assign(e, { str1: expression });
     throw e;

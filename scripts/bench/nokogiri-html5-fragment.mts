@@ -7,16 +7,38 @@ const RICH =
   "<p>one &amp; two</p><ul><li>a</li><li>b <em>c</em></li></ul><blockquote>quoted</blockquote>";
 
 async function load(checkout: string): Promise<Record<string, () => unknown>> {
-  const { HTML5, XML } = await import(resolve(checkout, "packages/nokogiri/dist/index.js"));
+  const { CSS, HTML5, Nokogiri, XML } = await import(
+    resolve(checkout, "packages/nokogiri/dist/index.js")
+  );
+  await Nokogiri.loadPath["nokogiri/extension"]();
   const [text, decorated] = [TEXT, TEXT].map((html) => HTML5.fragment(html));
   decorated.document.decorators(XML.Node).push({ scrubBang: () => null });
+  decorated.document.decorators(XML.NodeSet).push({ scrubBang: () => null });
   decorated.document.decorate(decorated);
+  const rich = HTML5.fragment(RICH);
+  const visitor = new CSS.XPathVisitor({
+    builtins: "optimal",
+    doctype: "html5",
+    prefix: ".//",
+    namespaces: {},
+  });
+  const selector = "action-text-attachment";
+  const nots = Array.from({ length: 40 }, (_, i) => `:not(${i < 39 ? `tag${i}` : "div"})`).join("");
   return {
     "HTML5.fragment (text)": () => HTML5.fragment(TEXT),
     "HTML5.fragment (rich)": () => HTML5.fragment(RICH),
     "HTML5.fragment (rich, maxErrors 10)": () => HTML5.fragment(RICH, null, { maxErrors: 10 }),
     "DocumentFragment#dup (text)": () => text.dup(),
     "DocumentFragment#dup (text, decorated)": () => decorated.dup(),
+    "Document#decorate (new NodeSet)": () => new XML.NodeSet(decorated.document),
+    "SelectorCache.get(key)": () =>
+      CSS.SelectorCache.get(CSS.SelectorCache.key({ selector, visitor })),
+    "XPathContext.new": () => new XML.XPathContext(text),
+    "DocumentFragment#css (text)": () => text.css(selector),
+    "DocumentFragment#css (rich)": () => rich.css(selector),
+    "DocumentFragment#css (text, 40 :not)": () => text.css(nots),
+    "DocumentFragment#xpath (rich)": () => rich.xpath(".//text()[not(ancestor::a)]"),
+    "DocumentFragment#to_html (text)": () => text.toHtml(),
   };
 }
 

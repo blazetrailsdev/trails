@@ -29,6 +29,18 @@ describe("XPathContext", () => {
     ]);
   });
 
+  it("matches a descendant step from one context node and from several", () => {
+    const doc = Document.parse("<div><p><b>1</b></p><p><i><b>2</b></i><b>3</b></p></div>");
+    const context = new XPathContext(doc);
+    expect(names(context.evaluate("//b") as NodeSet)).toEqual(["1", "2", "3"]);
+    expect(names(context.evaluate("//p//b") as NodeSet)).toEqual(["1", "2", "3"]);
+    expect(names(context.evaluate("//*[.//b]//b") as NodeSet)).toEqual(["1", "2", "3"]);
+    expect(names(context.evaluate("//b[text()='3'] | //b") as NodeSet)).toEqual(["1", "2", "3"]);
+    expect(names(context.evaluate("//b[local-name()='b'][2]") as NodeSet)).toEqual([]);
+    expect(names(context.evaluate("//p/*[local-name()='b']") as NodeSet)).toEqual(["1", "3"]);
+    expect(context.evaluate("count(//text()[local-name()=''])")).toBe(3);
+  });
+
   it("answers numbers, strings and booleans", () => {
     const doc = Document.parse(html, null, null, {});
     const context = new XPathContext(doc);
