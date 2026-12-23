@@ -1,3 +1,4 @@
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { LogStash } from "./namespace.js";
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
 import { Time as DateTime } from "@blazetrails/date";
@@ -194,7 +195,7 @@ export class Event {
   tag(value: unknown): void {
     if (this.get("tags") == null) this.set("tags", []);
     const tags = this.get("tags") as unknown[];
-    if (!tags.includes(value)) tags.push(value);
+    if (!tags.some((item) => rbEqual(item, value))) tags.push(value);
   }
 }
 constSet(LogStash, "Event", Event);
