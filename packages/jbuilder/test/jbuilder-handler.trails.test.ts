@@ -1,3 +1,4 @@
+import "./test-helper.js";
 import { describe, expect, it } from "vitest";
 import { Base } from "@blazetrails/actionview";
 import { TopLevel } from "@blazetrails/activesupport";

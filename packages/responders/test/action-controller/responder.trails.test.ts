@@ -1,3 +1,4 @@
+import "../test-helper.js";
 import { describe, expect, it } from "vitest";
 import { ActionController } from "@blazetrails/actionpack";
 import { MissingTemplate } from "@blazetrails/actionview";
