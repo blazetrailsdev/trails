@@ -23,12 +23,13 @@ jobs:
         run: |
           mkdir earlier
           runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/upstream-drift.yml/runs?per_page=50" \
-            --jq '.workflow_runs[].id')
+            --jq '.workflow_runs[].id') || echo "::warning::could not list the earlier runs"
           for run in $runs; do
             [ "$run" != "$GITHUB_RUN_ID" ] || continue
             results=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" \
-              --jq '[.artifacts[] | select((.expired | not) and (.name | startswith("dry-run-result-")))] | length')
-            [ "$results" -eq 0 ] || gh run download "$run" -R "$GITHUB_REPOSITORY" -p 'dry-run-result-*' -D "earlier/$run"
+              --jq '[.artifacts[] | select((.expired | not) and (.name | startswith("dry-run-result-")))] | length') || results=1
+            [ "$results" -eq 0 ] || gh run download "$run" -R "$GITHUB_REPOSITORY" -p 'dry-run-result-*' -D "earlier/$run" ||
+              echo "::warning::could not read the dry runs of run $run"
           done
           find earlier -name result.json -exec cat {} + | jq -s . > earlier.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -39,6 +40,7 @@ jobs:
 
   report:
     needs: earlier
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -53,8 +55,10 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm --filter @blazetrails/ruby-compat build
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
         with:
           name: earlier-dry-runs
+      - run: "[ -s earlier.json ] || echo '[]' > earlier.json"
       - run: pnpm --silent deps:drift --plan dry-runs.json earlier.json > upstream-drift.md
       - id: plan
         run: echo "run=$(jq -c .run dry-runs.json)" >> "$GITHUB_OUTPUT"
@@ -69,7 +73,7 @@ jobs:
   dry-run:
     name: Dry run ${{ matrix.source }} ${{ matrix.to }}
     needs: report
-    if: needs.report.outputs.run != '[]'
+    if: ${{ !cancelled() && needs.report.result == 'success' && needs.report.outputs.run != '[]' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -134,7 +138,7 @@ jobs:
             report=$(cat "$RUNNER_TEMP/dry-run/$SOURCE-$FROM-$TO".*.json)
           fi
           jq -n --arg source "$SOURCE" --arg from "$FROM" --arg to "$TO" --arg url "$URL" \
-            --argjson report "$report" '$ARGS.named' > "$RUNNER_TEMP/result.json"
+            --arg ran "$(date -u +%F)" --argjson report "$report" '$ARGS.named' > "$RUNNER_TEMP/result.json"
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

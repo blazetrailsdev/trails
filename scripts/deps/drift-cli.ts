@@ -11,5 +11,8 @@ const [flag, out, earlier] = argv.slice(2);
 if (flag === "--plan") {
   const results = JSON.parse(await getFs().readFile(earlier, "utf-8")) as Result[];
   const known = [...(await committedResults(report.sources)), ...results];
-  await getFs().writeFile!(out, JSON.stringify(planDryRuns(report.sources, known)));
+  await getFs().writeFile!(
+    out,
+    JSON.stringify(planDryRuns(report.sources, known, Temporal.Now.plainDateISO("UTC"))),
+  );
 }

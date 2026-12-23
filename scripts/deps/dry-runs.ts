@@ -8,7 +8,7 @@ import {
 import { code, type SourceDrift, type Step, STEPS, table } from "./drift.js";
 import { ROOT } from "./workspace.js";
 
-/** Dry runs per workflow run (RFC 0284, "Cost"). */
+/** Dry runs per week, from Monday in UTC (RFC 0284, "Dry run"). */
 export const LIMIT = 5;
 
 export interface DryRun {
@@ -21,6 +21,8 @@ export interface DryRun {
 export interface Result extends DryRun {
   url: string;
   report: BumpReport | null;
+  /** The day a workflow run made it; absent on a committed report. */
+  ran?: string;
 }
 
 export interface Plan {
@@ -37,7 +39,11 @@ const same = (a: DryRun, b: DryRun) => a.source === b.source && a.from === b.fro
  * smallest step first. One that failed before goes last, so it cannot keep
  * the others waiting.
  */
-export function planDryRuns(sources: readonly SourceDrift[], known: readonly Result[]): Plan {
+export function planDryRuns(
+  sources: readonly SourceDrift[],
+  known: readonly Result[],
+  today: Temporal.PlainDate,
+): Plan {
   const reported: Result[] = [];
   const pending: (DryRun & { step: Step; failed: boolean })[] = [];
   for (const { name, ref, available } of sources)
@@ -54,36 +60,45 @@ export function planDryRuns(sources: readonly SourceDrift[], known: readonly Res
         Number(a.failed) - Number(b.failed) || STEPS.indexOf(a.step) - STEPS.indexOf(b.step),
     )
     .map(({ source, from, to }) => ({ source, from, to }));
-  return { run: queue.slice(0, LIMIT), waiting: queue.slice(LIMIT), reported };
+  const monday = today.subtract({ days: today.dayOfWeek - 1 }).toString();
+  const spent = known.filter(({ ran }) => ran !== undefined && ran >= monday).length;
+  const left = Math.max(LIMIT - spent, 0);
+  return { run: queue.slice(0, left), waiting: queue.slice(left), reported };
 }
 
 const CEILING = 1000;
-const FIXED = 300;
+const FIXED = 200;
+const PER_SEED_ROW = 10;
+const PER_RED_GATE = 20;
 const PER_TEST = 12;
 
 const seedRows = (report: BumpReport) => report.seed.reduce((sum, { rows }) => sum + rows, 0);
 const redGates = (report: BumpReport) => report.gates.filter((g) => g.candidate === "red").length;
 
 /**
- * The lines a one-PR bump would change, from upstream's own diff. It gives 964
- * for zeitwerk v2.7.3 (trails#10621 changed 1,028) and 2,380 for v2.8.1
- * (trails#11429, 2,194).
+ * The lines a one-PR bump would change: the port of upstream's own diff, each
+ * seed row's re-pin and each red gate's fix. It gives 964 for zeitwerk v2.7.3
+ * (trails#10621 changed 1,028) and 2,550 for v2.8.1 (trails#11429, 2,194).
  */
-export function estimatedLines({ packages }: BumpReport): number {
-  return packages.reduce(
+export function estimatedLines(report: BumpReport): number {
+  return report.packages.reduce(
     (sum, p) =>
       sum +
       (p.linesAdded ?? 0) +
       (p.linesRemoved ?? 0) +
       PER_TEST * ((p.testsAdded ?? 0) + (p.testsRemoved ?? 0) + (p.testsChanged ?? 0)),
-    FIXED,
+    FIXED + PER_SEED_ROW * seedRows(report) + PER_RED_GATE * redGates(report),
   );
 }
 
-/** RFC 0284, "Which reports flip without a burn-down RFC". */
+/**
+ * RFC 0284, "Which reports flip without a burn-down RFC", against the PR ceiling
+ * agents work to (btwhooks' `PR_MAX_LOC`, 1000). A report that measured
+ * no package cannot show that its reds fit one PR, so it is a ledger.
+ */
 export function labelOf(report: BumpReport): "empty" | "one PR" | "ledger" {
   if (seedRows(report) === 0 && redGates(report) === 0) return "empty";
-  return estimatedLines(report) <= CEILING ? "one PR" : "ledger";
+  return report.packages.length > 0 && estimatedLines(report) <= CEILING ? "one PR" : "ledger";
 }
 
 /** The "Dry runs" section: `results` are this workflow run's, at `runUrl`. */
