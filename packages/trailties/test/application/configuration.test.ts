@@ -126,7 +126,6 @@ import { Trailtie as ActiveRecordTrailtie } from "../../lib/trailties/active-rec
 import { Trailtie as ActionDispatchTrailtie } from "../../lib/trailties/action-dispatch.js";
 import * as Rack from "@blazetrails/rack";
 import { Application } from "../../lib/application.js";
-import { LOAD_DEFAULTS_VERSION } from "../../lib/application/configuration.js";
 import { Trails, _resetTrailsEnv } from "../../lib/trails.js";
 import { Inflector } from "../../lib/autoloaders/inflector.js";
 import type { Rack as RackHelpers } from "../support/isolation/abstract-unit.js";
@@ -217,13 +216,6 @@ async function app(trailsEnv: string): Promise<Application> {
   Trails.application = application;
   await application.root();
   return application;
-}
-
-function resetLoadPaths(): void {
-  LOAD_PATH.splice(0, LOAD_PATH.length, ...LOAD_PATH.filter((p) => !/\/lib\/app\//.test(p)));
-  for (const engine of [ActionMailboxEngine, ActiveStorageEngine, ActionTextEngine]) {
-    delete (engine.instance() as unknown as { _allLoadPathsCache?: string[] })._allLoadPathsCache;
-  }
 }
 
 describe("ConfigurationTest", () => {
@@ -467,13 +459,6 @@ Trails.application!.config.filterParameters.push("password", "foo", "bar");
     expect(Trails.application!.envConfig()["action_dispatch.parameter_filter"]).toContain(
       "baz.qux",
     );
-  });
-
-  it("config.precompile_filter_parameters is true by default for new apps", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-
-    expect(Trails.application!.config.precompileFilterParameters).toBeTruthy();
   });
 
   it("config.precompile_filter_parameters is false by default for upgraded apps", async () => {
@@ -977,42 +962,12 @@ Trails.application!.config.filterParameters.push("password", "foo", "bar");
     }
   });
 
-  it("sanitizer_vendor is set to best supported vendor in new apps", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-
-    expect(SanitizeHelper.sanitizerVendor).toBe(HTML.Sanitizer.bestSupportedVendor());
-  });
-
   it("sanitizer_vendor is set to HTML4 in upgraded apps", async () => {
     const application = await app("development");
     application.config.loadDefaults("7.0");
     await application.initializeBang();
 
     expect(SanitizeHelper.sanitizerVendor).toBe(HTML4.Sanitizer);
-  });
-
-  it("sanitizer_vendor is set to a specific vendor", async () => {
-    const MySanitizerVendor = {
-      fullSanitizer: HTML4.FullSanitizer,
-      linkSanitizer: HTML4.LinkSanitizer,
-      safeListSanitizer: HTML4.SafeListSanitizer,
-    };
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    application.config.actionView.sanitizerVendor = MySanitizerVendor;
-    await application.initializeBang();
-
-    expect(SanitizeHelper.sanitizerVendor).toBe(MySanitizerVendor);
-  });
-
-  it("dom testing uses the HTML5 parser in new apps if it is supported", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    const expected = "HTML5" in Nokogiri ? ":html5" : ":html4";
-
-    expect(application.config.domTestingDefaultHtmlVersion).toBe(expected);
   });
 
   it("dom testing uses the HTML4 parser in upgraded apps", async () => {
@@ -1207,20 +1162,6 @@ Trails.application!.config.filterParameters.push("password", "foo", "bar");
     const defaultLogFile = await application.config.defaultLogFile();
     expect(defaultLogFile).toBeInstanceOf(File);
     expect(defaultLogFile.path()).toBe(Trails.application!.config.paths().get("log")!.first());
-  });
-
-  it("config.log_file_size returns a 100MB size number in development", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-
-    expect(application.config.logFileSize).toBe(Numeric.megabytes(100));
-  });
-
-  it("config.log_file_size returns a 100MB size number in test", async () => {
-    const application = await app("test");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-
-    expect(application.config.logFileSize).toBe(Numeric.megabytes(100));
   });
 
   it("config.log_file_size returns no limit in production", async () => {
@@ -1524,63 +1465,6 @@ development:
     }
   });
 
-  it("autoload paths are not added to $LOAD_PATH if opted-in", async () => {
-    resetLoadPaths();
-    await mkdir(join(appPath, "lib"), { recursive: true });
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    application.config.addAutoloadPathsToLoadPath = true;
-    await application.initializeBang();
-
-    const autoloadPaths = Dependencies.autoloadPaths;
-    const autoloadPathsFromAppAndEngines = autoloadPaths.filter(
-      (path) => !path.endsWith("mailers/previews"),
-    );
-    expect(Trails.configuration!.addAutoloadPathsToLoadPath).toBe(true);
-    expect(autoloadPathsFromAppAndEngines.filter((p) => !LOAD_PATH.includes(p))).toBeEmpty();
-
-    expect(Trails.configuration!.paths().loadPaths()).not.toBeEmpty();
-    expect(
-      Trails.configuration!.paths()
-        .loadPaths()
-        .filter((p) => !LOAD_PATH.includes(p)),
-    ).toBeEmpty();
-  });
-
-  it("autoload paths are not added to $LOAD_PATH by default, except for lib", async () => {
-    resetLoadPaths();
-    await mkdir(join(appPath, "lib"), { recursive: true });
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    application.config.autoloadLib({ ignore: ["assets", "tasks"] });
-    await application.initializeBang();
-    onTestFinished(() => application.autoloaders.main.unload());
-
-    expect(Dependencies.autoloadPaths.filter((p) => LOAD_PATH.includes(p))).toEqual([
-      `${appPath}/lib`,
-    ]);
-
-    expect(Trails.configuration!.paths().loadPaths()).not.toBeEmpty();
-    expect(
-      Trails.configuration!.paths()
-        .loadPaths()
-        .filter((p) => !LOAD_PATH.includes(p)),
-    ).toBeEmpty();
-  });
-
-  it("lib is added to $LOAD_PATH regardless of config.add_autoload_paths_to_load_path", async () => {
-    await mkdir(join(appPath, "lib"), { recursive: true });
-    const lib = File.join(appPath, "lib");
-
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    application.config.autoloadPaths.push(lib);
-    await application.initializeBang();
-
-    expect(Trails.configuration!.addAutoloadPathsToLoadPath).toBeFalsy();
-    expect(LOAD_PATH).toContain(lib);
-  });
-
   it("config.autoload_lib(...) is generated by default", async () => {
     await mkdir(join(appPath, "lib", "m"), { recursive: true });
     await mkdir(join(appPath, "lib", "assets"), { recursive: true });
@@ -1723,14 +1607,6 @@ development:
     expect(t.lastResponse().body).toBe("3");
   });
 
-  it("ActiveRecord::Base.has_many_inversing is true by default for new apps", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-
-    expect(ActiveRecord.Base.hasManyInversing).toBe(true);
-  });
-
   it("ActiveRecord::Base.has_many_inversing is false by default for upgraded apps", async () => {
     await (await app("development")).initializeBang();
 
@@ -1743,14 +1619,6 @@ development:
     await application.initializeBang();
 
     expect(ActiveRecord.Base.hasManyInversing).toBe(true);
-  });
-
-  it("ActiveRecord::Base.automatic_scope_inversing is true by default for new apps", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-
-    expect(ActiveRecord.Base.automaticScopeInversing).toBe(true);
   });
 
   it("ActiveRecord::Base.automatic_scope_inversing is false by default for upgraded apps", async () => {
@@ -1767,14 +1635,6 @@ development:
     expect(ActiveRecord.Base.automaticScopeInversing).toBe(true);
   });
 
-  it("ActiveRecord.verify_foreign_keys_for_fixtures is true by default for new apps", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-
-    expect(ActiveRecord.verifyForeignKeysForFixtures()).toBe(true);
-  });
-
   it("ActiveRecord.verify_foreign_keys_for_fixtures is false by default for upgraded apps", async () => {
     await (await app("development")).initializeBang();
 
@@ -1787,14 +1647,6 @@ development:
     await application.initializeBang();
 
     expect(ActiveRecord.verifyForeignKeysForFixtures()).toBe(true);
-  });
-
-  it("ActiveRecord::Base.run_commit_callbacks_on_first_saved_instances_in_transaction is false by default for new apps", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-
-    expect(ActiveRecord.Base.runCommitCallbacksOnFirstSavedInstancesInTransaction).toBe(false);
   });
 
   it("ActiveRecord::Base.run_commit_callbacks_on_first_saved_instances_in_transaction is true by default for upgraded apps", async () => {
@@ -1811,14 +1663,6 @@ development:
     expect(ActiveRecord.Base.runCommitCallbacksOnFirstSavedInstancesInTransaction).toBe(false);
   });
 
-  it("ActiveSupport::MessageEncryptor.use_authenticated_message_encryption is true by default for new apps", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-
-    expect(MessageEncryptor.useAuthenticatedMessageEncryption).toBe(true);
-  });
-
   it("ActiveSupport::MessageEncryptor.use_authenticated_message_encryption is false by default for upgraded apps", async () => {
     await (await app("development")).initializeBang();
 
@@ -1833,14 +1677,6 @@ development:
     expect(MessageEncryptor.useAuthenticatedMessageEncryption).toBe(true);
   });
 
-  it("ActiveSupport::Digest.hash_digest_class is OpenSSL::Digest::SHA256 by default for new apps", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-
-    expect(Digest.hashDigestClass).toBe(OpenSSL.Digest.SHA256);
-  });
-
   it("ActiveSupport::Digest.hash_digest_class is OpenSSL::Digest::MD5 by default for upgraded apps", async () => {
     await (await app("development")).initializeBang();
 
@@ -1853,14 +1689,6 @@ development:
     await application.initializeBang();
 
     expect(Digest.hashDigestClass).toBe(OpenSSL.Digest.SHA256);
-  });
-
-  it("ActiveSupport::KeyGenerator.hash_digest_class is OpenSSL::Digest::SHA256 by default for new apps", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-
-    expect(KeyGenerator.hashDigestClass).toBe(OpenSSL.Digest.SHA256);
   });
 
   it("ActiveSupport::KeyGenerator.hash_digest_class is OpenSSL::Digest::SHA1 by default for upgraded apps", async () => {
@@ -1966,28 +1794,6 @@ development:
     expect(ActiveJob.Base.enqueueAfterTransactionCommit).toBe(false);
   });
 
-  it("active record job queue is set", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-
-    expect(ActiveRecord.queues()).toEqual({});
-  });
-
-  it("SQLite3Adapter.strict_strings_by_default is true by default for new apps", async () => {
-    await mkdir(join(appPath, "config", "initializers"));
-    await writeFile(
-      join(appPath, "config", "initializers", "active_record.ts"),
-      `import { Base } from "@blazetrails/activerecord";\nawait Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });\n`,
-    );
-
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-
-    expect(SQLite3Adapter.strictStringsByDefault).toBe(true);
-  });
-
   it("SQLite3Adapter.strict_strings_by_default is false by default for upgraded apps", async () => {
     await mkdir(join(appPath, "config", "initializers"));
     await writeFile(
@@ -2071,13 +1877,6 @@ development:
     expect(ActiveRecordBase.destroyAssociationAsyncBatchSize).toBe(100);
   });
 
-  it("ActionView::Helpers::FormTagHelper.default_enforce_utf8 is false by default", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-    expect(FormTagHelper.defaultEnforceUtf8).toBe(false);
-  });
-
   it("ActionView::Helpers::FormTagHelper.default_enforce_utf8 is true in an upgraded app", async () => {
     const application = await app("development");
     application.config.loadDefaults("5.2");
@@ -2098,13 +1897,6 @@ Trails.application!.config.actionView.defaultEnforceUtf8 = true;
     await application.initializeBang();
 
     expect(FormTagHelper.defaultEnforceUtf8).toBe(true);
-  });
-
-  it("ActionView::Helpers::UrlHelper.button_to_generates_button_tag is true by default", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-    expect(UrlHelper.buttonToGeneratesButtonTag).toBe(true);
   });
 
   it("ActionView::Helpers::UrlHelper.button_to_generates_button_tag is false by default for upgraded apps", async () => {
@@ -2129,60 +1921,12 @@ Trails.application!.config.actionView.buttonToGeneratesButtonTag = true;
     expect(UrlHelper.buttonToGeneratesButtonTag).toBe(true);
   });
 
-  it("ActionView::Helpers::AssetTagHelper.image_loading is nil by default", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-    expect(AssetTagHelper.imageLoading).toBeNull();
-  });
-
-  it("ActionView::Helpers::AssetTagHelper.image_loading can be configured via config.action_view.image_loading", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    application.config.actionView.imageLoading = "lazy";
-    await application.initializeBang();
-
-    expect(AssetTagHelper.imageLoading).toBe("lazy");
-  });
-
-  it("ActionView::Helpers::AssetTagHelper.image_decoding is nil by default", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-    expect(AssetTagHelper.imageDecoding).toBeNull();
-  });
-
-  it("ActionView::Helpers::AssetTagHelper.image_decoding can be configured via config.action_view.image_decoding", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    application.config.actionView.imageDecoding = "async";
-    await application.initializeBang();
-
-    expect(AssetTagHelper.imageDecoding).toBe("async");
-  });
-
-  it("ActionView::Helpers::AssetTagHelper.preload_links_header is true by default", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-    expect(AssetTagHelper.preloadLinksHeader).toBe(true);
-  });
-
   it("ActionView::Helpers::AssetTagHelper.preload_links_header is nil by default for upgraded apps", async () => {
     const application = await app("development");
     application.config.loadDefaults("6.0");
     await application.initializeBang();
 
     expect(AssetTagHelper.preloadLinksHeader).toBeNull();
-  });
-
-  it("ActionView::Helpers::AssetTagHelper.preload_links_header can be configured via config.action_view.preload_links_header", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    application.config.actionView.preloadLinksHeader = false;
-    await application.initializeBang();
-
-    expect(AssetTagHelper.preloadLinksHeader).toBe(false);
   });
 
   it("ActionView::Helpers::AssetTagHelper.apply_stylesheet_media_default is true by default for upgraded apps", async () => {
@@ -2205,14 +1949,6 @@ Trails.application!.config.actionView.applyStylesheetMediaDefault = false;
     expect(AssetTagHelper.applyStylesheetMediaDefault).toBe(false);
   });
 
-  it("ActiveJob::Base.retry_jitter is 0.15 by default for new apps", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-
-    expect(ActiveJobBase.retryJitter).toBe(0.15);
-  });
-
   it("ActiveJob::Base.retry_jitter is 0.0 by default for upgraded apps", async () => {
     await (await app("development")).initializeBang();
 
@@ -2226,21 +1962,6 @@ Trails.application!.config.actionView.applyStylesheetMediaDefault = false;
     Trails.application!.config.activeJob.retryJitter = 0.22;
 
     expect(ActiveJobBase.retryJitter).toBe(0.22);
-  });
-
-  it("Rails.application.config.action_dispatch.cookies_same_site_protection is :lax by default", async () => {
-    const application = await app("production");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-
-    expect(Trails.application!.config.actionDispatch.cookiesSameSiteProtection).toBe(":lax");
-  });
-
-  it("Rails.application.config.action_dispatch.cookies_same_site_protection is :lax can be overridden", async () => {
-    const application = await app("production");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    application.config.actionDispatch.cookiesSameSiteProtection = ":strict";
-
-    expect(Trails.application!.config.actionDispatch.cookiesSameSiteProtection).toBe(":strict");
   });
 
   it("Rails.application.config.action_dispatch.cookies_same_site_protection is :lax in 6.1 defaults", async () => {
@@ -2465,14 +2186,6 @@ setUtcToLocalReturnsUtcOffsetTimes(true);
     assertNil(ActiveStorage.queues.mirror);
   });
 
-  it("ActiveStorage.queues[:mirror] is nil by default", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-
-    assertNil(ActiveStorage.queues.mirror);
-  });
-
   it("action_text.config.attachment_tag_name is 'action-text-attachment' with Rails 6 defaults", async () => {
     const application = await app("development");
     application.config.loadDefaults("6.1");
@@ -2601,16 +2314,6 @@ setUtcToLocalReturnsUtcOffsetTimes(true);
     expect(ActiveStorage.videoPreviewArguments).toBe("-y -vframes 1 -f image2");
   });
 
-  it("ActiveStorage.video_preview_arguments uses the new arguments by default", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-
-    expect(ActiveStorage.videoPreviewArguments).toBe(
-      "-vf 'select=eq(n\\,0)+eq(key\\,1)+gt(scene\\,0.015),loop=loop=-1:size=2,trim=start_frame=1' -frames:v 1 -f image2",
-    );
-  });
-
   it("ActiveStorage.ffmpeg_allowed_formats restricts ffmpeg to common media formats by default", async () => {
     await (await app("development")).initializeBang();
 
@@ -2653,14 +2356,6 @@ setUtcToLocalReturnsUtcOffsetTimes(true);
     expect(ActiveStorage.variantProcessor).toBe("mini_magick");
   });
 
-  it("ActiveStorage.variant_processor uses vips by default", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-
-    expect(ActiveStorage.variantProcessor).toBe("vips");
-  });
-
   it("ActiveStorage.supported_image_processing_methods can be configured via config.active_storage.supported_image_processing_methods", async () => {
     const application = await app("development");
     application.config.activeStorage.supportedImageProcessingMethods = ["write", "set"];
@@ -2683,14 +2378,6 @@ setUtcToLocalReturnsUtcOffsetTimes(true);
     ).toBeFalsy();
   });
 
-  it("ActiveSupport::Messages::Codec.default_serializer is :json_allow_marshal by default for new apps", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-
-    expect(Codec.defaultSerializer).toBe("json_allow_marshal");
-  });
-
   it("ActiveSupport::Messages::Codec.default_serializer is :marshal by default for upgraded apps", async () => {
     await (await app("development")).initializeBang();
 
@@ -2703,14 +2390,6 @@ setUtcToLocalReturnsUtcOffsetTimes(true);
     await application.initializeBang();
 
     expect(Codec.defaultSerializer).toBe("json_allow_marshal");
-  });
-
-  it("ActiveSupport::Messages::Metadata.use_message_serializer_for_metadata is true by default for new apps", async () => {
-    const application = await app("development");
-    application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
-    await application.initializeBang();
-
-    expect(Metadata.useMessageSerializerForMetadata).toBeTruthy();
   });
 
   it("ActiveSupport::Messages::Metadata.use_message_serializer_for_metadata is false by default for upgraded apps", async () => {
@@ -2845,6 +2524,10 @@ class MyCustomKeyProvider {
   }
 }
 constSet(TopLevel, "MyCustomKeyProvider", MyCustomKeyProvider);
+
+class MySafeListSanitizer extends HTML4.SafeListSanitizer {}
+const MySanitizerVendor = { safeListSanitizer: MySafeListSanitizer };
+constSet(TopLevel, "MySanitizerVendor", MySanitizerVendor);
 
 class MyOldKeyProvider {}
 constSet(TopLevel, "MyOldKeyProvider", MyOldKeyProvider);
@@ -5167,13 +4850,6 @@ Trails.application!.config.afterInitialize(() => {
   });
 
   it("Action Text uses the specified vendor's safe list sanitizer", async () => {
-    class MySafeListSanitizer extends HTML4.SafeListSanitizer {}
-    constSet(TopLevel, "MySafeListSanitizer", MySafeListSanitizer);
-    constSet(TopLevel, "MySanitizerVendor", { safeListSanitizer: MySafeListSanitizer });
-    onTestFinished(() => {
-      rbModRemoveConst(TopLevel, "MySanitizerVendor");
-      rbModRemoveConst(TopLevel, "MySafeListSanitizer");
-    });
     await t.addToConfig("this.config.actionText.sanitizerVendor = TopLevel.MySanitizerVendor;");
 
     await app("development");
@@ -5693,6 +5369,266 @@ Trails.application.config.middleware.delete(CustomMiddlewareThree);
 
     await t.get("/posts");
     expect(t.lastResponse().body).toBe('["active_record_connected_to_stack", "custom_key"]');
+  });
+
+  it("config.precompile_filter_parameters is true by default for new apps", async () => {
+    await app("development");
+
+    expect(Trails.application!.config.precompileFilterParameters).toBeTruthy();
+  });
+
+  it("sanitizer_vendor is set to best supported vendor in new apps", async () => {
+    await app("development");
+
+    expect(SanitizeHelper.sanitizerVendor).toBe(HTML.Sanitizer.bestSupportedVendor());
+  });
+
+  it("sanitizer_vendor is set to a specific vendor", async () => {
+    await t.addToConfig("this.config.actionView.sanitizerVendor = TopLevel.MySanitizerVendor;");
+    await app("development");
+
+    expect(SanitizeHelper.sanitizerVendor).toBe(MySanitizerVendor);
+  });
+
+  it("dom testing uses the HTML5 parser in new apps if it is supported", async () => {
+    const application = await app("development");
+    const expected = "HTML5" in Nokogiri ? ":html5" : ":html4";
+
+    expect(application.config.domTestingDefaultHtmlVersion).toBe(expected);
+  });
+
+  it("config.log_file_size returns a 100MB size number in development", async () => {
+    const application = await app("development");
+
+    expect(application.config.logFileSize).toBe(Numeric.megabytes(100));
+  });
+
+  it("config.log_file_size returns a 100MB size number in test", async () => {
+    const application = await app("test");
+
+    expect(application.config.logFileSize).toBe(Numeric.megabytes(100));
+  });
+
+  it("autoload paths are not added to $LOAD_PATH if opted-in", async () => {
+    await t.addToConfig("this.config.addAutoloadPathsToLoadPath = true;");
+    await app("development");
+
+    const autoloadPaths = Dependencies.autoloadPaths;
+    const autoloadPathsFromAppAndEngines = autoloadPaths.filter(
+      (path) => !path.endsWith("mailers/previews"),
+    );
+    expect(Trails.configuration!.addAutoloadPathsToLoadPath).toBe(true);
+    expect(autoloadPathsFromAppAndEngines.filter((p) => !LOAD_PATH.includes(p))).toBeEmpty();
+
+    expect(Trails.configuration!.paths().loadPaths()).not.toBeEmpty();
+    expect(
+      Trails.configuration!.paths()
+        .loadPaths()
+        .filter((p) => !LOAD_PATH.includes(p)),
+    ).toBeEmpty();
+  });
+
+  it("autoload paths are not added to $LOAD_PATH by default, except for lib", async () => {
+    await app("development");
+
+    expect(Dependencies.autoloadPaths.filter((p) => LOAD_PATH.includes(p))).toEqual([
+      `${await t.appPath()}/lib`,
+    ]);
+
+    expect(Trails.configuration!.paths().loadPaths()).not.toBeEmpty();
+    expect(
+      Trails.configuration!.paths()
+        .loadPaths()
+        .filter((p) => !LOAD_PATH.includes(p)),
+    ).toBeEmpty();
+  });
+
+  it("lib is added to $LOAD_PATH regardless of config.add_autoload_paths_to_load_path", async () => {
+    const lib = File.join(await t.appPath(), "lib");
+
+    await t.addToConfig(`this.config.autoloadPaths.push(${JSON.stringify(lib)});`);
+
+    await app("development");
+
+    expect(Trails.configuration!.addAutoloadPathsToLoadPath).toBeFalsy();
+    expect(LOAD_PATH).toContain(lib);
+  });
+
+  it("ActiveRecord::Base.has_many_inversing is true by default for new apps", async () => {
+    await app("development");
+
+    expect(ActiveRecord.Base.hasManyInversing).toBe(true);
+  });
+
+  it("ActiveRecord::Base.automatic_scope_inversing is true by default for new apps", async () => {
+    await app("development");
+
+    expect(ActiveRecord.Base.automaticScopeInversing).toBe(true);
+  });
+
+  it("ActiveRecord.verify_foreign_keys_for_fixtures is true by default for new apps", async () => {
+    await app("development");
+
+    expect(ActiveRecord.verifyForeignKeysForFixtures()).toBe(true);
+  });
+
+  it("ActiveRecord::Base.run_commit_callbacks_on_first_saved_instances_in_transaction is false by default for new apps", async () => {
+    await app("development");
+
+    expect(ActiveRecord.Base.runCommitCallbacksOnFirstSavedInstancesInTransaction).toBe(false);
+  });
+
+  it("ActiveSupport::MessageEncryptor.use_authenticated_message_encryption is true by default for new apps", async () => {
+    await app("development");
+
+    expect(MessageEncryptor.useAuthenticatedMessageEncryption).toBe(true);
+  });
+
+  it("ActiveSupport::Digest.hash_digest_class is OpenSSL::Digest::SHA256 by default for new apps", async () => {
+    await app("development");
+
+    expect(Digest.hashDigestClass).toBe(OpenSSL.Digest.SHA256);
+  });
+
+  it("ActiveSupport::KeyGenerator.hash_digest_class is OpenSSL::Digest::SHA256 by default for new apps", async () => {
+    await app("development");
+
+    expect(KeyGenerator.hashDigestClass).toBe(OpenSSL.Digest.SHA256);
+  });
+
+  it("active record job queue is set", async () => {
+    await app("development");
+
+    expect(ActiveRecord.queues()).toEqual({});
+  });
+
+  it("SQLite3Adapter.strict_strings_by_default is true by default for new apps", async () => {
+    await t.appFile(
+      "config/initializers/active_record.ts",
+      `import { Base } from "@blazetrails/activerecord";\nawait Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });\n`,
+    );
+
+    await app("development");
+
+    expect(SQLite3Adapter.strictStringsByDefault).toBe(true);
+  });
+
+  it("ActionView::Helpers::FormTagHelper.default_enforce_utf8 is false by default", async () => {
+    await app("development");
+
+    expect(FormTagHelper.defaultEnforceUtf8).toBe(false);
+  });
+
+  it("ActionView::Helpers::UrlHelper.button_to_generates_button_tag is true by default", async () => {
+    await app("development");
+
+    expect(UrlHelper.buttonToGeneratesButtonTag).toBe(true);
+  });
+
+  it("ActionView::Helpers::AssetTagHelper.image_loading is nil by default", async () => {
+    await app("development");
+
+    expect(AssetTagHelper.imageLoading).toBeNull();
+  });
+
+  it("ActionView::Helpers::AssetTagHelper.image_loading can be configured via config.action_view.image_loading", async () => {
+    await t.appFile(
+      "config/environments/development.ts",
+      `import { Trails } from "@blazetrails/trailties";\nTrails.application!.configure(function () {\n  this.config.actionView.imageLoading = "lazy";\n});\n`,
+    );
+
+    await app("development");
+
+    expect(AssetTagHelper.imageLoading).toBe("lazy");
+  });
+
+  it("ActionView::Helpers::AssetTagHelper.image_decoding is nil by default", async () => {
+    await app("development");
+
+    expect(AssetTagHelper.imageDecoding).toBeNull();
+  });
+
+  it("ActionView::Helpers::AssetTagHelper.image_decoding can be configured via config.action_view.image_decoding", async () => {
+    await t.appFile(
+      "config/environments/development.ts",
+      `import { Trails } from "@blazetrails/trailties";\nTrails.application!.configure(function () {\n  this.config.actionView.imageDecoding = "async";\n});\n`,
+    );
+
+    await app("development");
+
+    expect(AssetTagHelper.imageDecoding).toBe("async");
+  });
+
+  it("ActionView::Helpers::AssetTagHelper.preload_links_header is true by default", async () => {
+    await app("development");
+
+    expect(AssetTagHelper.preloadLinksHeader).toBe(true);
+  });
+
+  it("ActionView::Helpers::AssetTagHelper.preload_links_header can be configured via config.action_view.preload_links_header", async () => {
+    await t.appFile(
+      "config/environments/development.ts",
+      `import { Trails } from "@blazetrails/trailties";\nTrails.application!.configure(function () {\n  this.config.actionView.preloadLinksHeader = false;\n});\n`,
+    );
+
+    await app("development");
+
+    expect(AssetTagHelper.preloadLinksHeader).toBe(false);
+  });
+
+  it("ActiveJob::Base.retry_jitter is 0.15 by default for new apps", async () => {
+    await app("development");
+
+    expect(ActiveJobBase.retryJitter).toBe(0.15);
+  });
+
+  it("Rails.application.config.action_dispatch.cookies_same_site_protection is :lax by default", async () => {
+    await app("production");
+
+    expect(Trails.application!.config.actionDispatch.cookiesSameSiteProtection).toBe(":lax");
+  });
+
+  it("Rails.application.config.action_dispatch.cookies_same_site_protection is :lax can be overridden", async () => {
+    await t.appFile(
+      "config/environments/production.ts",
+      `import { Trails } from "@blazetrails/trailties";\nTrails.application!.configure(function () {\n  this.config.actionDispatch.cookiesSameSiteProtection = ":strict";\n});\n`,
+    );
+
+    await app("production");
+
+    expect(Trails.application!.config.actionDispatch.cookiesSameSiteProtection).toBe(":strict");
+  });
+
+  it("ActiveStorage.queues[:mirror] is nil by default", async () => {
+    await app("development");
+
+    assertNil(ActiveStorage.queues.mirror);
+  });
+
+  it("ActiveStorage.video_preview_arguments uses the new arguments by default", async () => {
+    await app("development");
+
+    expect(ActiveStorage.videoPreviewArguments).toBe(
+      "-vf 'select=eq(n\\,0)+eq(key\\,1)+gt(scene\\,0.015),loop=loop=-1:size=2,trim=start_frame=1' -frames:v 1 -f image2",
+    );
+  });
+
+  it("ActiveStorage.variant_processor uses vips by default", async () => {
+    await app("development");
+
+    expect(ActiveStorage.variantProcessor).toBe("vips");
+  });
+
+  it("ActiveSupport::Messages::Codec.default_serializer is :json_allow_marshal by default for new apps", async () => {
+    await app("development");
+
+    expect(Codec.defaultSerializer).toBe("json_allow_marshal");
+  });
+
+  it("ActiveSupport::Messages::Metadata.use_message_serializer_for_metadata is true by default for new apps", async () => {
+    await app("development");
+
+    expect(Metadata.useMessageSerializerForMetadata).toBeTruthy();
   });
 });
 

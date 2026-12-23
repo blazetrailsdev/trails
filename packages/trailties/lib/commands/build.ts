@@ -1,14 +1,15 @@
+import type { Base as ActiveRecordBase } from "@blazetrails/activerecord";
 import type { ThorClass } from "@blazetrails/thor";
 import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indifferent-access";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { exit, runtime, stderr, trap } from "@blazetrails/ruby-compat/process-adapter";
 import { Thread } from "@blazetrails/ruby-compat/thread";
+import { safeConstantize } from "@blazetrails/activesupport";
 import { invoke } from "../command.js";
 import { Base } from "../command/base.js";
 import { APP_PATH } from "../app-path.js";
 import { requireApplicationBang } from "../command/actions.js";
-import { Engine } from "../engine.js";
 import { Trails } from "../trails.js";
 
 function report(err: Error): void {
@@ -61,25 +62,33 @@ export class BuildCommand extends Base {
         await buildViews({ cwd, inPlace: true, types: check });
       }
       await buildAutoload({ cwd: appRoot, views: true, types: check });
-      const status = check ? await this.typecheck(cwd, appRoot) : 0;
+      const status = check ? await this.typecheck(cwd, appRoot, await this.tableNamePrefixes()) : 0;
       if (status !== 0) exit(status);
       const openapi = this.options?.openapi;
       if (openapi != null) await invoke("openapi", openapi === "check" ? ["--check"] : []);
       return;
     }
     let checking: Thread | null = null;
+    let prefixes: Record<string, string> = {};
+    const recheck = (): Thread => {
+      const previous = checking;
+      return (checking = new Thread(async () => {
+        await previous?.join();
+        try {
+          prefixes = await this.tableNamePrefixes();
+        } catch (err) {
+          report(err as Error);
+        }
+        await this.typecheck(cwd, appRoot, prefixes);
+      }));
+    };
     const handles = [];
     for (const root of appRoot === cwd ? [cwd] : [appRoot, cwd]) {
       handles.push(
         await watchViews({
           cwd: root,
           onRebuild: ({ kind }) => {
-            if (kind !== "change" || !check) return;
-            const previous = checking;
-            checking = new Thread(async () => {
-              await previous?.join();
-              await this.typecheck(cwd, appRoot);
-            });
+            if (kind === "change" && check) recheck();
           },
           onError: report,
         }),
@@ -88,13 +97,38 @@ export class BuildCommand extends Base {
     await buildAutoload({ cwd: appRoot });
     const autoload = await watchAutoload(report);
     const interrupted = new Promise<void>((resolve) => trap("INT", () => resolve()));
-    if (check) await this.typecheck(cwd, appRoot);
+    if (check) await recheck().join();
     await interrupted;
     for (const handle of handles) handle.close();
     await autoload.close();
   }
 
-  private async typecheck(cwd: string, appRoot: string): Promise<number> {
+  private async tableNamePrefixes(): Promise<Record<string, string>> {
+    const prefixes: Record<string, string> = {};
+    const Base = safeConstantize("ActiveRecord::Base") as typeof ActiveRecordBase | null;
+    if (Base == null || !Trails.application?.isInitialized()) return prefixes;
+    const { main } = Trails.application.autoloaders;
+    await main.setup();
+    try {
+      await main.eagerLoad();
+      for (const [file, cpath] of Object.entries(await main.allExpectedCpaths())) {
+        const klass = safeConstantize(cpath) as typeof ActiveRecordBase | null;
+        if (!(klass?.prototype instanceof Base)) continue;
+        const prefix = klass.fullTableNamePrefix() ?? "";
+        const global = Base.tableNamePrefix ?? "";
+        prefixes[file] = prefix.startsWith(global) ? prefix.slice(global.length) : prefix;
+      }
+    } finally {
+      await main.unload();
+    }
+    return prefixes;
+  }
+
+  private async typecheck(
+    cwd: string,
+    appRoot: string,
+    tableNamePrefixes: Record<string, string>,
+  ): Promise<number> {
     if (runtime() === "bun") {
       stderr.write(
         "trails build: the type check needs Node, because TypeScript's synchronous API does not run under Bun. Pass --no-check to build without it.\n",
@@ -103,14 +137,6 @@ export class BuildCommand extends Base {
     }
     const { typecheck } = await import("@blazetrails/activerecord-cli/tsc");
     const schema = File.join(appRoot, "db/schema.ts");
-    const tableNamePrefixes: Record<string, string> = {};
-    for (const engine of Trails.application?.railties() ?? []) {
-      if (!(engine instanceof Engine)) continue;
-      const klass = engine.constructor as typeof Engine;
-      const module = engine.config.defaultScope?.module;
-      if (!klass.isolated() || typeof module !== "string") continue;
-      tableNamePrefixes[module] = `${klass.engineName()}_`;
-    }
     const { exitStatus, output } = await typecheck({
       configPath: File.join(cwd, "tsconfig.json"),
       schema: (await File.isExistAsync(schema)) ? schema : [],

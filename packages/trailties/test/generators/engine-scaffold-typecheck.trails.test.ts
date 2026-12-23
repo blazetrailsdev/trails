@@ -7,20 +7,66 @@ import { quietly } from "@blazetrails/activesupport/testing/stream";
 import { TRAILS_FRAMEWORK_ROOT } from "../support/isolation/paths.js";
 import { PluginHelpers } from "../support/plugin-helpers.js";
 
+async function appendTo(file: string, text: string): Promise<void> {
+  await File.writeAsync(file, `${await File.readAsync(file)}${text}`);
+}
+
 describe("ScaffoldGeneratorEngineTypecheckTest", { timeout: 600_000 }, () => {
-  for (const args of [["--mountable"], ["--full"], ["--mountable", "--api"], ["--full", "--api"]]) {
+  for (const args of [
+    ["--mountable"],
+    ["--full"],
+    ["--mountable", "--api"],
+    ["--full", "--api"],
+    ["--mountable", "--api", "--skip-action-mailer"],
+  ]) {
     it(`scaffold type-checks inside ${args.join(" ")} engine`, async () => {
       const root = Dir.mktmpdir("bukkits", File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
       try {
         await new PluginHelpers().withNewPlugin(`${root}/bukkits`, ...args, async () => {
+          if (args.includes("--skip-action-mailer")) {
+            for (const env of ["development", "test"]) {
+              await appendTo(
+                `test/dummy/config/environments/${env}.ts`,
+                'Trails.application.config.activeRecord.tableNamePrefix = "app_";\n',
+              );
+            }
+          }
           await quietly(() =>
             rbFBackquote(`bin/trails g scaffold product_line title:string;
             bin/trails db:migrate`),
           );
-          expect(await rbFBackquote("bin/trails build 2>&1")).toBe("");
+          if (args.includes("--skip-action-mailer")) {
+            await quietly(() => rbFBackquote("bin/trails g model admin/thing name:string"));
+            await appendTo(
+              "app/models/bukkits/admin/thing.ts",
+              "const name: string | null = new Thing().name;\nvoid name;\n",
+            );
+            await quietly(() => rbFBackquote("bin/trails g model own_part serial:string"));
+            await File.writeAsync(
+              "test/dummy/app/models/part.ts",
+              `import { ApplicationRecord } from "./application-record.ts";
+              export class Part extends ApplicationRecord {
+                static { this.tableNamePrefix = "bukkits_own_"; }
+              }
+              export const serial = (part: Part): string | null => part.serial;\n`,
+            );
+            await rbFBackquote("bin/trails db:migrate");
+            await appendTo(
+              "test/dummy/config/environments/test.ts",
+              `import { constGet } from "@blazetrails/ruby-compat/variable";
+              Trails.application.config.toPrepare(() => void constGet(Object, "Bukkits::ProductLine"));\n`,
+            );
+          }
+          expect(await rbFBackquote("TRAILS_ENV=test bin/trails build 2>&1")).toBe("");
+          expect(await File.isExistAsync("test/dummy/.trails/routes-augmentation.d.ts")).toBe(true);
+          for (const file of ["constants.generated.d.ts", "imports.generated.js"]) {
+            expect(await File.readAsync(`test/dummy/.trails/autoload/trails.main/${file}`)).toMatch(
+              /\/app\/models\/(bukkits\/)?product-line\.[jt]s"/,
+            );
+          }
           if (args.includes("--api")) return;
           const view = `app/views/${args.includes("--mountable") ? "bukkits/" : ""}product-lines/index.html.tse`;
-          await File.writeAsync(view, `${await File.readAsync(view)}<%= this.noSuchHelper() %>\n`);
+          await appendTo(view, "<%= this.noSuchHelper() %>\n");
           expect(await rbFBackquote("bin/trails build 2>&1")).toMatch(
             /index\.html\.tse.*Property 'noSuchHelper' does not exist/,
           );

@@ -57,6 +57,41 @@ describe("AppGenerator (trails-only)", () => {
     );
   });
 
+  it("wires vite-plugin-trails unless the asset pipeline is skipped", async () => {
+    for (const [name, options, wired] of [
+      ["with-pipeline", {}, true],
+      ["without-pipeline", { skipAssetPipeline: true }, false],
+      ["api", { api: true }, false],
+      ["in-process", { skipAssetPipeline: true, devServer: "in-process" }, true],
+    ] as const) {
+      await new AppGenerator(
+        [name],
+        { skipInstall: true, ...options },
+        { destinationRoot: tmpDir },
+      ).invokeAll();
+      for (const file of ["package.json", "vite.config.ts"]) {
+        const text = await File.readAsync(File.join(tmpDir, name, file));
+        expect(text.includes("@blazetrails/vite-plugin-trails"), `${name} ${file}`).toBe(wired);
+      }
+      expect(await File.readAsync(File.join(tmpDir, name, "vite.config.ts"))).toContain(
+        wired ? "plugins: [trailsPlugin(" : "plugins: [],",
+      );
+      const helper = await File.readAsync(File.join(tmpDir, name, "test/test-helper.ts"));
+      expect(helper.includes("setLoadImporter"), name).toBe(!wired);
+    }
+  });
+
+  it("links vite-plugin-trails as it links trails under dev, edge and main", async () => {
+    for (const option of ["dev", "edge", "main"]) {
+      const generator = new AppGenerator([option], { [option]: true }, { destinationRoot: tmpDir });
+      const [plugin, trails] = ["vite-plugin-trails", "trails"].map((name) =>
+        generator.packageEntries().find((e) => e.name === `@blazetrails/${name}`)!,
+      );
+      expect(Object.keys(plugin.options)).not.toEqual([]);
+      expect(Object.keys(plugin.options)).toEqual(Object.keys(trails.options));
+    }
+  });
+
   it("writes the dependency ranges the workspace's own manifests declare", async () => {
     await new AppGenerator(
       ["my-app"],
