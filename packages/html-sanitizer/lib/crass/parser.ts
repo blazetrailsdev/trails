@@ -44,7 +44,7 @@ export class Parser {
     "-",
   ];
 
-  static readonly FUSING_TOKEN_KINDS: ReadonlyMap<Kind | undefined, readonly Kind[]> = new Map([
+  static readonly FUSING_TOKEN_KINDS: ReadonlyMap<string, readonly Kind[]> = new Map([
     ["at_keyword", Parser.IDENT_LIKE_FUSING_KINDS],
     ["dimension", Parser.IDENT_LIKE_FUSING_KINDS],
     ["hash", Parser.IDENT_LIKE_FUSING_KINDS],
@@ -156,12 +156,15 @@ export class Parser {
   /** @internal */
   private static escapeName(name: string): string {
     name = this.utf8(name);
+    let escaped: string;
 
     if (/^(?:-?[A-Za-z_]|--)[-0-9A-Za-z_]*$/.test(name)) {
-      return name;
+      escaped = name;
     } else {
-      return this.escapeNameCodePoints(name);
+      escaped = this.escapeNameCodePoints(name);
     }
+
+    return escaped;
   }
 
   /** @internal */
@@ -223,8 +226,8 @@ export class Parser {
   private static stringFor(_string: string[], value: unknown): string {
     if (typeof value === "string") {
       return value;
-    } else if (typeof value === "number") {
-      return String.fromCodePoint(value);
+    } else if (Number.isInteger(value)) {
+      return String.fromCodePoint(value as number);
     } else {
       return stringValue(value);
     }
