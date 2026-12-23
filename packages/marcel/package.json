@@ -39,7 +39,7 @@
   "devDependencies": {
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@types/node": "26.6.11"
+    "@types/node": "26.6.12"
   },
   "engines": {
     "node": ">=26"

@@ -68,7 +68,7 @@
     "@blazetrails/redis": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "@rails/actioncable": "8.1.401",
-    "@types/node": "26.6.11"
+    "@types/node": "26.6.12"
   },
   "mirrors": [
     {

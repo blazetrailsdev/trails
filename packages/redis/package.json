@@ -35,11 +35,11 @@
   ],
   "dependencies": {
     "@blazetrails/ruby-compat": "workspace:*",
-    "ioredis": "6.1.1"
+    "ioredis": "6.2.0"
   },
   "devDependencies": {
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@types/node": "26.6.11"
+    "@types/node": "26.6.12"
   },
   "engines": {
     "node": ">=26"

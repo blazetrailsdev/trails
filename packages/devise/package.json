@@ -57,7 +57,7 @@
     "@blazetrails/vitest-matchers": "workspace:*",
     "@testing-library/dom": "10.4.2",
     "@types/jsdom": "28.0.1",
-    "jsdom": "29.0.1",
+    "jsdom": "29.1.1",
     "@blazetrails/omniauth": "workspace:*",
     "@blazetrails/omniauth-openid": "workspace:*"
   },
