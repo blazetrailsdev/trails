@@ -143,6 +143,12 @@ describe("buildViews initializers", () => {
       `export class PlansControllerTest {
   static { include(this, (constGet(Object, "Bukkits::Engine") as any).routes().urlHelpers()); }
 }
+export class OtherTest {
+  static { include(this, (constGet(Object, "Other::Engine") as any).routes().urlHelpers()); }
+}
+export class ImportedTest {
+  static { include(this, Engine.routes().urlHelpers()); }
+}
 export class HostTest {
   static { include(this, Trails.application.routes().urlHelpers()); }
 }
@@ -193,6 +199,7 @@ export class HostTest {
       "SystemTestCase",
       "PlansController",
       "PlansControllerTest",
+      "ImportedTest",
     ]);
     expect(interfaces.Base).toMatch(/^\s*auditsPath\(/mu);
     expect(interfaces.Base).not.toMatch(/^\s*plansPath\(/mu);

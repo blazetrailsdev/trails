@@ -1527,7 +1527,7 @@ interface IsolatedEngine {
   module: string;
   name: string;
   root: string;
-  controllers: readonly string[];
+  controllers: () => readonly string[];
   helperNames: readonly string[];
 }
 
@@ -1557,9 +1557,9 @@ function isolatedEngines(): IsolatedEngine[] {
     if (!engine.isolated() || typeof module !== "string") continue;
     engines.push({
       module,
-      name: engine.constructor.name,
+      name: `${camelize(module)}::${engine.constructor.name}`,
       root: `${engine.root()}`,
-      controllers: engine.paths().get("app/controllers")?.existent() ?? [],
+      controllers: () => engine.paths().get("app/controllers")?.existent() ?? [],
       helperNames: engine.routes().namedRoutes.helperNames(),
     });
   }
@@ -1581,7 +1581,7 @@ async function engineClasses(): Promise<EngineClass[]> {
   const classes: EngineClass[] = [];
   const dirs = new Set([
     ...(application()!.paths().get("app/controllers")?.existent() ?? []),
-    ...engines.flatMap(({ controllers }) => controllers),
+    ...engines.flatMap(({ controllers }) => controllers()),
   ]);
   for (const dir of dirs) {
     for (const { file, name, path: controllerPath } of await allControllers(dir)) {
@@ -1614,7 +1614,11 @@ async function testFiles(dir: string): Promise<string[]> {
 
 function classesIncludingUrlHelpers(text: string, engineName: string): string[] {
   const source = ts.createSourceFile("test.ts", text, ts.ScriptTarget.Latest);
-  const engine = new RegExp(`(?<![\\w$])${engineName}(?![\\w$]).*\\.urlHelpers\\(`, "su");
+  const names = engineName.split("::");
+  const engine = new RegExp(
+    `(?<![\\w$.:])(?:${names.slice(0, -1).join("(?:::|\\.)")}(?:::|\\.))?${names.at(-1)}(?![\\w$]).*\\.urlHelpers\\(`,
+    "su",
+  );
   return source.statements.flatMap((statement) => {
     if (!ts.isClassDeclaration(statement) || statement.name === undefined) return [];
     if (!statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) return [];
