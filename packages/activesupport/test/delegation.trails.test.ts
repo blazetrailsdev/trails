@@ -742,43 +742,68 @@ describe("Delegation.generate in an included module", () => {
     Delegation.generate(Helper, ["token"], { to: "controller" });
     return Helper;
   };
-  const view = (Helper: object, controller: object) => {
+  const view = (Helper: object) => {
     class View {
-      controller = controller;
+      constructor(public controller: object) {}
       declare token: unknown;
     }
     include(View, Helper);
     return View;
   };
+  class Reader {
+    get token() {
+      return "abc";
+    }
+  }
+  class Caller {
+    name = "m";
+    token() {
+      return this.name;
+    }
+  }
 
-  it("decides a class's copy once", () => {
-    for (const controller of [
-      new (class {
-        get token() {
-          return "abc";
-        }
-      })(),
-      { token: () => "abc" },
-    ]) {
-      const View = view(helper(), controller);
-      const descriptor = () => Object.getOwnPropertyDescriptor(View.prototype, "token")!;
-      const undecided = descriptor();
-      void new View().token;
-      const decided = descriptor();
-      expect(decided.get ?? decided.value).not.toBe(undecided.get);
-      expect(decided.enumerable).toBe(undecided.enumerable);
-      void new View().token;
-      expect(descriptor()).toEqual(decided);
+  it("decides once for a target whose shape has not changed", () => {
+    for (const Target of [Reader, Caller]) {
+      const View = view(helper());
+      const defineProperty = vi.spyOn(Object, "defineProperty");
+      try {
+        const decided = () => defineProperty.mock.calls.filter(([, name]) => name === "token");
+        void new View(new Target()).token;
+        expect(decided()).toHaveLength(1);
+        void new View(new Target()).token;
+        expect(decided()).toHaveLength(1);
+      } finally {
+        defineProperty.mockRestore();
+      }
+    }
+  });
+
+  it("follows a target whose shape differs from the first one's", () => {
+    const targets = [
+      new Reader(),
+      new Caller(),
+      { token: "own" },
+      { name: "n", token: Caller.prototype.token },
+    ];
+    const answers = ["abc", "m", "own", "n"];
+    for (const first of targets.keys()) {
+      const View = view(helper());
+      for (const i of [first, ...targets.keys(), ...targets.keys()]) {
+        const { token } = new View(targets[i]);
+        expect(typeof token === "function" ? token() : token).toBe(answers[i]);
+      }
     }
   });
 
   it("decides each including class by its own target", () => {
     const Helper = helper();
-    const Reads = view(Helper, { token: "abc" });
-    const Calls = view(Helper, { token: (n: number) => n + 1 });
+    const Reads = view(Helper);
+    const Calls = view(Helper);
     for (let i = 0; i < 2; i++) {
-      expect(new Reads().token).toBe("abc");
-      expect((new Calls() as unknown as { token(n: number): number }).token(1)).toBe(2);
+      expect(new Reads({ token: "abc" }).token).toBe("abc");
+      expect((new Calls({ token: (n: number) => n + 1 }).token as (n: number) => number)(1)).toBe(
+        2,
+      );
     }
   });
 });
@@ -809,5 +834,23 @@ describe("Delegation.generate to a method it has already called", () => {
     class Job {}
     Object.defineProperty(Customer.prototype, "greet", { get: () => Job });
     expect(new Order().greet()).toBe(Job);
+  });
+
+  it("returns the method a getter that replaced it answers", () => {
+    class Customer {
+      greet(): unknown {
+        return "hi";
+      }
+    }
+    class Order {
+      customer = new Customer();
+      declare greet: () => unknown;
+    }
+    Delegation.generate(Order.prototype, ["greet"], { to: "customer" });
+    expect(new Order().greet()).toBe("hi");
+    expect(new Order().greet()).toBe("hi");
+    const { greet } = Customer.prototype;
+    Object.defineProperty(Customer.prototype, "greet", { get: () => greet });
+    expect(new Order().greet()).toBe(greet);
   });
 });
