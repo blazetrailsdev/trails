@@ -132,7 +132,7 @@ export class CodeGenerator {
       if ("prototype" in this.owner) {
         for (const source of this.sources) source(this.owner.prototype as Record<string, unknown>);
       } else {
-        /** @perf 6x — PERMANENT */
+        /** @perf 9% — PERMANENT */
         const mod = Object.create(null) as Record<string, unknown>;
         for (const source of this.sources) source(mod);
         for (const mid of Object.getOwnPropertyNames(mod)) {

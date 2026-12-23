@@ -823,7 +823,7 @@ export function defineModule<
   return mod;
 }
 
-/** @perf 6x — PERMANENT */
+/** @perf 9% — PERMANENT */
 function _ownDescriptors(obj: object): PropertyDescriptorMap {
   const descriptors = Object.create(null) as PropertyDescriptorMap;
   for (const key of Reflect.ownKeys(obj)) {
@@ -832,7 +832,7 @@ function _ownDescriptors(obj: object): PropertyDescriptorMap {
   return descriptors;
 }
 
-/** @perf 6x — PERMANENT */
+/** @perf 9% — PERMANENT */
 function _moduleObject(descriptors: PropertyDescriptorMap): object {
   const mod = Object.defineProperties(Object.create(null) as object, descriptors);
   return Object.setPrototypeOf(mod, Object.prototype) as object;
@@ -1016,7 +1016,7 @@ function _includeIntoIncluders(mod: object, other: object): void {
     } else {
       rbModAppendFeatures(klass, other);
     }
-    /** @perf 30x — PERMANENT */
+    /** @perf 9% — PERMANENT */
     const seats: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
     for (const [name, desc] of copied) {
       rbSeatSuper(proto, name, desc.value, seats);
@@ -1055,7 +1055,7 @@ export function rbModAppendFeatures(klass: AnyClass | object, mod: ModuleObject 
   _recordReopenableIncluder(mod, klass.prototype);
   if (typeof mod === "function") rbIvarDeclarationsCopy(klass.prototype, mod.prototype as object);
   else rbIvarDeclarationsCopy(klass.prototype, mod, true);
-  /** @perf 30x — PERMANENT */
+  /** @perf 9% — PERMANENT */
   const descriptors: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
   const installed = trackedKeys(klass.prototype);
   const skipped: (string | symbol)[] = [];
@@ -1960,7 +1960,7 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
   const before = isClassReceiver(klass)
     ? undefined
     : _ownDescriptors((klass as AnyClass).prototype);
-  /** @perf 30x — PERMANENT */
+  /** @perf 9% — PERMANENT */
   const seated: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
   for (const key of Object.getOwnPropertyNames(source)) {
     if (key === "constructor") continue;
@@ -2021,7 +2021,7 @@ function _prependIntoIncluders(mod: AnyClass, before: PropertyDescriptorMap): vo
       ) {
         trackedKeys(proto).add(name);
       }
-      /** @perf 30x — PERMANENT */
+      /** @perf 9% — PERMANENT */
       const seats: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
       for (const half of halves) {
         const fn = desc[half] as unknown;
@@ -2102,7 +2102,7 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass): v
         extendObject(klass, nested);
         continue;
       }
-      /** @perf 30x — PERMANENT */
+      /** @perf 9% — PERMANENT */
       const methods: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
       for (
         let link: object | null = (nested as AnyClass).prototype;
@@ -2172,7 +2172,7 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass): v
       ? { get: modDesc.get, set: modDesc.set, configurable: true, enumerable: false }
       : { value: modDesc.value, writable: true, configurable: true, enumerable: false };
     if (!existing || getterIsMixin) {
-      /** @perf 30x — PERMANENT */
+      /** @perf 9% — PERMANENT */
       const seated: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
       rbSeatSuper(klass, key, modDesc.value, seated);
       if (Object.getOwnPropertySymbols(seated).length > 0) Object.defineProperties(klass, seated);

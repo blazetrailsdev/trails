@@ -309,7 +309,7 @@ export function rbModDefineMethod(
       ? { value: body, writable: true, configurable: true }
       : { configurable: true, ...body };
   const method = typeof body === "function" ? body : body.value;
-  /** @perf 30x — PERMANENT */
+  /** @perf 9% — PERMANENT */
   const descriptors: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
   descriptors[mid] = isPlainModule ? { ...descriptor, enumerable: true } : descriptor;
   if (!isPlainModule) {
@@ -374,7 +374,7 @@ export function _writeThroughIncluders(
         return typeof below === "function" ? below : undefined;
       };
       const isAccessor = descriptor.get !== undefined || descriptor.set !== undefined;
-      /** @perf 30x — PERMANENT */
+      /** @perf 9% — PERMANENT */
       const seats: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
       seats[mid] = isAccessor
         ? {
@@ -451,7 +451,7 @@ export function _writeThroughIncluders(
         own.get !== previous.get ||
         own.set !== previous.set)
     ) {
-      /** @perf 30x — PERMANENT */
+      /** @perf 9% — PERMANENT */
       const below: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
       for (const half of ["value", "get", "set"] as const) {
         const ownHalf = own[half] as unknown;
@@ -466,7 +466,7 @@ export function _writeThroughIncluders(
       Object.defineProperties(proto, below);
       continue;
     }
-    /** @perf 30x — PERMANENT */
+    /** @perf 9% — PERMANENT */
     const seats: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
     seats[mid] = { ...descriptor, enumerable: fillsAbsentHalf && own.enumerable === true };
     const kept = new Set<"get" | "set">();
