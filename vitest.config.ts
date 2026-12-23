@@ -37,6 +37,8 @@ import { resolveForkCount } from "./packages/activerecord/test/support/ar-db-for
 // from the worker count (ar-db-slots.ts) gives every fork count that headroom,
 // so sub-8 fork counts are now viable too.
 
+const __dirname = import.meta.dirname;
+
 const ISOLATION_DIST = process.env.ISOLATION_DIST
   ? process.env.ISOLATION_DIST === "1"
   : !process.env.CI;
@@ -105,7 +107,7 @@ const SQLITE_DRIVER_TESTS = [
 ];
 
 // Clamp to vitest's own host-derived ceiling (numCpus - 1): while the root
-// maxForks cap was a per-project no-op, that ceiling is what every run
+// worker cap was a per-project no-op, that ceiling is what every run
 // actually used, and the suite's timeouts are tuned to it — on the 4-vCPU CI
 // runner, honoring a fork count above it (AR_DB_FORKS=8, as CI used to set)
 // oversubscribes PG enough to push the full-DB schema-dump tests past their
@@ -607,15 +609,15 @@ const alias = {
 
 // Reporting-only code-coverage config (v8 provider — no instrumentation step,
 // faster than istanbul). Wired into the non-blocking `Coverage` CI job, which
-// passes `--coverage` (and `--coverage.all` to count untested files in the
-// denominator). No `thresholds` key is set, so coverage NEVER fails the build.
+// passes `--coverage`; untested files matching `coverage.include` count in the
+// denominator. No `thresholds` key is set, so coverage NEVER fails the build.
 //
 // activerecord / activerecord-cli are excluded from the light-package baseline:
 // their suite forks 6 workers and dominates CI time. AR coverage is collected
 // separately on the sqlite lane only (story ar-sqlite-lane-coverage-reporting,
 // RFC 0028) by setting AR_COVERAGE=1, which flips the include/exclude below to
 // scope coverage to activerecord source. Keeping it env-gated means the light
-// `coverage` job's `--coverage.all` baseline stays honest (it never counts AR
+// `coverage` job's baseline stays honest (it never counts AR
 // source at 0%, and the AR run never counts the light packages at 0%).
 // website is excluded (built, not unit-tested here).
 const AR_COVERAGE = process.env.AR_COVERAGE === "1";
@@ -623,7 +625,7 @@ const AR_COVERAGE = process.env.AR_COVERAGE === "1";
 // ar-cli-coverage-reporting, RFC 0028), separate from the AR_COVERAGE run so a
 // second vitest invocation against the shared ./coverage dir can't clobber the
 // activerecord report. AR_CLI_COVERAGE=1 scopes the include/denominator to
-// activerecord-cli source, mirroring the AR_COVERAGE flip so its `--coverage.all`
+// activerecord-cli source, mirroring the AR_COVERAGE flip so its
 // baseline stays honest (no cross-package 0% skew).
 const AR_CLI_COVERAGE = process.env.AR_CLI_COVERAGE === "1";
 // trails-tsc coverage runs in its own isolated CI job (story
@@ -633,7 +635,7 @@ const AR_CLI_COVERAGE = process.env.AR_CLI_COVERAGE === "1";
 // fork via TRAILS_TEST_FORKS=1), a timeout can only void trails-tsc's own
 // numbers, never the shared non-AR baseline. TRAILS_TSC_COVERAGE=1 scopes the
 // include/denominator to trails-tsc source, mirroring the AR_COVERAGE flip so
-// each isolated run's `--coverage.all` baseline stays honest (no cross-package
+// each isolated run's baseline stays honest (no cross-package
 // 0% skew).
 const TRAILS_TSC_COVERAGE = process.env.TRAILS_TSC_COVERAGE === "1";
 const COVERAGE_INCLUDE = AR_COVERAGE
@@ -661,7 +663,7 @@ const COVERAGE_EXCLUDE = [
   // The AR run scopes COVERAGE_INCLUDE to activerecord; the AR_CLI run scopes it
   // to activerecord-cli; the light baseline run excludes both (the 6-fork AR
   // suite dominates CI time and isn't run there). Each run excludes the sibling
-  // package so its `--coverage.all` denominator never counts it at 0%.
+  // package so its denominator never counts it at 0%.
   ...(AR_COVERAGE ? ["packages/activerecord-cli/**"] : []),
   ...(AR_CLI_COVERAGE ? ["packages/activerecord/**"] : []),
   ...(!AR_COVERAGE && !AR_CLI_COVERAGE
@@ -669,7 +671,7 @@ const COVERAGE_EXCLUDE = [
     : []),
   // trails-tsc is covered only in its own isolated job (TRAILS_TSC_COVERAGE=1);
   // in every other run its subprocess-spawning watcher/build tests aren't
-  // executed, so exclude its source so `--coverage.all` doesn't count it at 0%
+  // executed, so exclude its source so coverage doesn't count it at 0%
   // and skew the baseline.
   ...(TRAILS_TSC_COVERAGE ? [] : ["packages/trails-tsc/**", "packages/tsc-core/**"]),
   "packages/*/dx-tests/**",
@@ -929,15 +931,14 @@ export default defineConfig({
   test: {
     globals: true,
     includeTaskLocation: true,
-    // MUST live at the ROOT config: vitest 3's shared fork pool sizes itself
-    // from the root `poolOptions.forks.maxForks` only (createForksPool never
-    // consults per-project poolOptions — a project-level `maxForks` is a
-    // silent no-op and the cap falls back to `numCpus - 1`, which on a
-    // many-core host forks every file at once and exhausts the AR_DB
-    // advisory-slot pool: "all N GET_LOCK slots are held").
-    poolOptions: {
-      forks: { maxForks: TEST_FORKS, isolate: AR_SPLIT !== "cases", execArgv: ["--expose-gc"] },
-    },
+    // A spy made in `beforeAll` keeps its calls across the tests that read them.
+    clearMocks: false,
+    // Every inline project inherits these (`extends` defaults to true). The pool
+    // sizes a group of projects from their `maxWorkers`, which must agree, so a
+    // project sets its own only through `fileParallelism: false`.
+    maxWorkers: TEST_FORKS,
+    isolate: AR_SPLIT !== "cases",
+    execArgv: ["--expose-gc"],
     // In the isolated trails-tsc coverage run, the build-views/watch tests are
     // CPU-pegged in tsc under v8 instrumentation long enough to starve vitest's
     // reporter heartbeat, surfacing a `Timeout calling "onTaskUpdate"` worker
@@ -952,7 +953,7 @@ export default defineConfig({
     // timeout (an unhandled error) even when every test passes and the report is
     // written. Ignore it ONLY in these isolated, reporting-only runs.
     // AR_COVERAGE is included for the same reason: the full AR sqlite suite under
-    // v8 `--coverage.all` is a ~550s run whose end-of-run report generation pegs
+    // v8 coverage is a ~550s run whose end-of-run report generation pegs
     // the main thread long enough to starve the worker's reporter heartbeat,
     // surfacing the same `onTaskUpdate` RPC timeout as an unhandled error AFTER
     // every test has passed and the coverage summary is written — reddening a
@@ -1279,7 +1280,7 @@ export default defineConfig({
           include: ["packages/mysql2/test/**/*.test.ts"],
           exclude: SHARED_EXCLUDE,
           pool: "forks",
-          poolOptions: { forks: { singleFork: true } },
+          fileParallelism: false,
           setupFiles: otherSetupFiles,
         },
       },

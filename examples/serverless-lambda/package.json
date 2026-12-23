@@ -25,6 +25,6 @@
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/vite-plugin-trails": "workspace:*",
     "@types/node": "^26.6.11",
-    "vite": "^7.3.1"
+    "vite": "^8.0.0"
   }
 }

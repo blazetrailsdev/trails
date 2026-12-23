@@ -51,10 +51,8 @@ const COMPARISON_METHODS = {
 type ProbeBlock = (probe: (...args: unknown[]) => unknown) => unknown;
 
 declare module "vitest" {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  interface Assertion<T> extends RubyMatchers<T> {}
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  interface AsymmetricMatchersContaining extends RubyMatchers {}
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type, unused-imports/no-unused-vars
+  interface Matchers<R, T> extends RubyMatchers<R> {}
 }
 
 function result(

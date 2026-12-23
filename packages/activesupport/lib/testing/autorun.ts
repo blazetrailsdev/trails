@@ -1,7 +1,6 @@
 import "vitest";
-import { afterEach, beforeEach, expect } from "vitest";
+import { afterEach, beforeEach, expect, TestRunner } from "vitest";
 import type { TestContext } from "vitest";
-import { getCurrentSuite, getFn, getHooks, setFn } from "vitest/suite";
 import { Time } from "@blazetrails/date";
 import { publicInstanceMethods, isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { iseqLocationSetup } from "@blazetrails/ruby-compat/method";
@@ -83,11 +82,13 @@ const shared = ((globalThis as Record<string, unknown>).__asAutorunState ??= {
   executions: new WeakMap<TestCase, CompletableExecution>(),
   capturing: new WeakSet<object>(),
   captured: new WeakMap<TestCase, { from: number; at: number; count: number }>(),
+  testFns: new WeakMap<object, () => Promise<void>>(),
 }) as {
   described: WeakMap<object, SpecClass>;
   executions: WeakMap<TestCase, CompletableExecution>;
   capturing: WeakSet<object>;
   captured: WeakMap<TestCase, { from: number; at: number; count: number }>;
+  testFns: WeakMap<object, () => Promise<void>>;
   fileClass?: SpecClass;
 };
 shared.fileClass = undefined;
@@ -122,9 +123,9 @@ const capturing = shared.capturing;
 const captured = shared.captured;
 const raised = new WeakMap<TestCase, unknown[]>();
 
-function captureHooks(suite: Parameters<typeof getHooks>[0]): void {
+function captureHooks(suite: Parameters<typeof TestRunner.getSuiteHooks>[0]): void {
   for (const name of ["beforeEach", "afterEach"] as const) {
-    const hooks = getHooks(suite)[name] as ((...args: unknown[]) => unknown)[];
+    const hooks = TestRunner.getSuiteHooks(suite)[name] as ((...args: unknown[]) => unknown)[];
     hooks.forEach((hook, i) => {
       if (capturing.has(hook)) return;
       const captureHookExceptions = async function (this: unknown, ...args: unknown[]) {
@@ -154,7 +155,13 @@ function sanitize(testCase: Test, e: unknown): unknown {
   return testCase.sanitizeException(e as Error);
 }
 
-const collector = getCurrentSuite();
+type TestTask = TestContext["task"];
+const testFns = shared.testFns;
+const getTestFn = (task: TestTask): (() => unknown) =>
+  testFns.get(task) ?? TestRunner.getTestFn(task);
+Object.assign(TestRunner.prototype, { runTask: (task: TestTask) => getTestFn(task)() });
+
+const collector = TestRunner.getCurrentSuite();
 const { on } = collector;
 collector.on = (name, ...hooks) => {
   hooks.forEach((hook) => capturing.add(hook));
@@ -173,7 +180,7 @@ beforeEach(async (context: TestContext) => {
   if (!suites.includes(context.task.file)) suites.push(context.task.file);
   suites.forEach(captureHooks);
   if (isModuleIncluded(klass, Isolation)) {
-    const body = getFn(context.task);
+    const body = getTestFn(context.task);
     const isolated = async (): Promise<void> => {
       try {
         await body();
@@ -183,7 +190,7 @@ beforeEach(async (context: TestContext) => {
     };
     iseqLocationSetup(isolated, context.task.file.filepath, context.task.location?.line ?? 0);
     Object.defineProperty(testCase, testName, { value: isolated, configurable: true });
-    setFn(context.task, async () => {
+    testFns.set(context.task, async () => {
       const result = await testCase.run();
       if (env["ISOLATION_TEST"] != null || !result.failure) return;
       if (result.failure instanceof Skip) context.skip(result.failure.message);
@@ -192,7 +199,7 @@ beforeEach(async (context: TestContext) => {
     return;
   }
   captured.set(testCase, { from: context.task.result?.errors?.length ?? 0, at: -1, count: 0 });
-  const run = getFn(context.task);
+  const run = getTestFn(context.task);
   if (!capturing.has(run)) {
     const captureExceptions = async (): Promise<void> => {
       try {
@@ -211,9 +218,9 @@ beforeEach(async (context: TestContext) => {
       }
     };
     capturing.add(captureExceptions);
-    setFn(context.task, captureExceptions);
+    testFns.set(context.task, captureExceptions);
   }
-  const test = getFn(context.task);
+  const test = getTestFn(context.task);
   iseqLocationSetup(test, context.task.file.filepath, context.task.location?.line ?? 0);
   Object.defineProperty(testCase, testName, { value: test, configurable: true });
   if (isModuleIncluded(klass, ExecutorTestHelper)) {

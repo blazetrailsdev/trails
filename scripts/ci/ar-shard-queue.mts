@@ -173,7 +173,7 @@ const { filter, options } = parseCLI(["vitest", "run", ...vitestArgs]);
 process.env.TEST = "true";
 process.env.VITEST = "true";
 process.env.NODE_ENV ??= "test";
-const vitest = await createVitest("test", { ...options, run: true, watch: false });
+const vitest = await createVitest({ ...options, run: true, watch: false });
 await (vitest as unknown as { report(name: "onInit", ctx: unknown): Promise<void> }).report(
   "onInit",
   vitest,

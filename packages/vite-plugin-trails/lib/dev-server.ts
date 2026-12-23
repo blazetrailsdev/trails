@@ -25,7 +25,7 @@ export interface DevServerOptions {
   app?: RackApp | RackMiddleware;
 }
 
-type HmrServer = NonNullable<Exclude<ServerOptions["hmr"], boolean>>["server"];
+type WsServer = Exclude<NonNullable<ServerOptions["ws"]>, false>["server"];
 type ConnectRequest = Parameters<ViteDevServer["middlewares"]["handle"]>;
 
 const WILDCARD_HOSTS = ["", "0.0.0.0", "::", "::1"];
@@ -153,9 +153,9 @@ export class DevServer {
           name: "trails:hmr-server",
           enforce: "post",
           config: ({ server, viteRuby }: UserConfig & { viteRuby?: { port: number } }) => {
-            const hmr = server?.hmr;
-            if (typeof hmr === "object" && hmr.clientPort === viteRuby?.port) delete hmr.clientPort;
-            return { server: { hmr: { server: httpServer as unknown as HmrServer } } };
+            const ws = server?.ws;
+            if (typeof ws === "object" && ws.clientPort === viteRuby?.port) delete ws.clientPort;
+            return { server: { ws: { server: httpServer as unknown as WsServer } } };
           },
         },
       ],
