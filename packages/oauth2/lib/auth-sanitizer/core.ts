@@ -1,7 +1,9 @@
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { FilteredAttributes } from "./filtered-attributes.js";
+import type { SanitizedLogger } from "./sanitized-logger.js";
 import { ThingFilter } from "./thing-filter.js";
+import type { ValueSanitizer } from "./value-sanitizer.js";
 import { VERSION, Version } from "./version.js";
 
 export class Error extends StandardError {}
@@ -25,6 +27,8 @@ export class Sanitizer {
   static readonly Error: typeof Error = Error;
   static readonly FilteredAttributes: typeof FilteredAttributes = FilteredAttributes;
   static readonly ThingFilter: typeof ThingFilter = ThingFilter;
+  declare static ValueSanitizer: typeof ValueSanitizer;
+  declare static SanitizedLogger: typeof SanitizedLogger;
   /** @noRailsEquivalent PERMANENT */
   static readonly Version: typeof Version = Version;
   /** @noRailsEquivalent PERMANENT */
@@ -45,6 +49,17 @@ export class Sanitizer {
 
   static defaultFilteredKeys(): readonly string[] {
     return this.DEFAULT_FILTERED_KEYS;
+  }
+
+  static sanitize(
+    value: unknown,
+    {
+      filteredKeys = this.defaultFilteredKeys(),
+      label = this.filteredLabel(),
+      ...options
+    }: { filteredKeys?: unknown; label?: unknown; [option: string]: unknown } = {},
+  ): unknown {
+    return new this.ValueSanitizer({ filteredKeys, label, ...options }).sanitize(value);
   }
 }
 

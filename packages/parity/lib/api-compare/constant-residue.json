@@ -1472,7 +1472,7 @@
     }
   },
   "oauth2": {
-    "rows": 14,
+    "rows": 16,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -1480,7 +1480,9 @@
       "auth-sanitizer/core.ts::Sanitizer": "OAuth2::AUTH_SANITIZER",
       "auth-sanitizer/filtered-attributes.ts::ClassMethods": "OAuth2::AUTH_SANITIZER::FilteredAttributes::ClassMethods",
       "auth-sanitizer/filtered-attributes.ts::FilteredAttributes": "OAuth2::AUTH_SANITIZER::FilteredAttributes",
+      "auth-sanitizer/sanitized-logger.ts::SanitizedLogger": "OAuth2::AUTH_SANITIZER::SanitizedLogger",
       "auth-sanitizer/thing-filter.ts::ThingFilter": "OAuth2::AUTH_SANITIZER::ThingFilter",
+      "auth-sanitizer/value-sanitizer.ts::ValueSanitizer": "OAuth2::AUTH_SANITIZER::ValueSanitizer",
       "auth-sanitizer/version.ts::Version": "OAuth2::AUTH_SANITIZER::Version",
       "snaky-hash/snake.ts::Snake": "SnakyHash::Snake",
       "snaky-hash/snake.ts::SnakyModulizer": "SnakyHash::Snake::SnakyModulizer",

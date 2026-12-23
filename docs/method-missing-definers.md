@@ -62,3 +62,4 @@ Class-specific rules live in the owning package's `CLAUDE.md`, under
 | `warden/errors.rb`                                    | named method, no trap |
 | `user_agent/browsers/base.rb`                         | Proxy (proto chain)   |
 | `redis/commands.rb`                                   | Proxy (proto chain)   |
+| `auth/sanitizer/sanitized_logger.rb`                  | Proxy (proto chain)   |
