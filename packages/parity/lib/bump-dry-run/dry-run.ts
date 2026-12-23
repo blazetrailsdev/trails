@@ -69,7 +69,7 @@ import { LEDGERED_STEPS, NOT_EXERCISED, STEPS, TSX, offLedgerReds, parseArgs } f
 import {
   loadLedgerSource,
   saveLedger,
-  serializeLedger,
+  saveTestLedger,
   testLedgerPath,
 } from "../api-compare/bump-ledger.js";
 import { outputDir } from "../output-dir.js";
@@ -355,7 +355,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
   let ledgeredSteps: StepResult[];
   const ledgerRoot = path.join(ROOT, "vendor");
   const priorLedger = await loadLedgerSource(source.name, ledgerRoot);
-  const testLedgerFile = testLedgerPath(source.name, path.join(ROOT, "vendor"));
+  const testLedgerFile = testLedgerPath(source.name, ledgerRoot);
   const priorTestLedger = await fs.readFile(testLedgerFile, "utf8").catch(() => null);
   const testRows: ReturnType<typeof testSeed> = [];
   const pairRows: PairSeedRow[] = [];
@@ -475,7 +475,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
         d.moved.length,
       ]);
     }
-    await fs.writeFile(testLedgerFile, serializeLedger(testRows));
+    await saveTestLedger(source.name, testRows, ledgerRoot);
     ledgeredSteps = await runSteps(
       childEnv,
       "ledgered",

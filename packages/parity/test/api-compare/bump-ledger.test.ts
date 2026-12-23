@@ -35,6 +35,8 @@ import {
   pairedTsFiles,
   mixinHosts,
   saveLedgerFile,
+  saveTestLedger,
+  testLedgerPath,
   ledgerScope,
   skipLedgered,
   summaryLine,
@@ -165,6 +167,19 @@ describe("loadLedgered", () => {
       expect(await fs.readdir(ledgerDir("rails", dir))).toEqual(["activerecord.json"]);
       await saveLedger("rails", [], dir);
       expect(await loadLedgerSource("rails", dir)).toEqual([]);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("saveTestLedger", () => {
+  it("writes no rows for a source that has no ledger directory", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "test-ledger-"));
+    try {
+      await saveLedger("libyaml", [], dir);
+      await saveTestLedger("libyaml", [], dir);
+      expect(await fs.readFile(testLedgerPath("libyaml", dir), "utf-8")).toBe("[]\n");
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }
