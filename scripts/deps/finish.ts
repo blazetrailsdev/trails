@@ -1,30 +1,26 @@
+import RANGE_OWNERS from "./range-owners.json" with { type: "json" };
 import { DECLARED, type Manifest, manifests, readRoot } from "./workspace.js";
 
 type Owners = Record<string, string>;
 
-const TRAILTIES: Owners = {
-  "@types/node": "packages/trailties",
-  "@parcel/watcher": "packages/listen",
-  playwright: "packages/actiontext",
-};
-const ACTIVERECORD_CLI: Owners = { "@types/node": "packages/activerecord-cli" };
+const { trailties, activerecordCli } = RANGE_OWNERS;
+const aliases: Owners = RANGE_OWNERS.aliases;
 
 const GENERATORS: Record<string, Owners> = {
-  "packages/trailties/lib/generators/trails/app/templates/package.json.tt": TRAILTIES,
-  "packages/trailties/lib/generators/trails/plugin/templates/package.json.tt": TRAILTIES,
-  "packages/activerecord-cli/lib/init.ts": ACTIVERECORD_CLI,
-  "packages/activerecord-cli/lib/new.ts": ACTIVERECORD_CLI,
+  "packages/trailties/lib/generators/trails/app/templates/package.json.tt": trailties,
+  "packages/trailties/lib/generators/trails/plugin/templates/package.json.tt": trailties,
+  "packages/activerecord-cli/lib/init.ts": activerecordCli,
+  "packages/activerecord-cli/lib/new.ts": activerecordCli,
 };
 
 export const CI_YML = ".github/workflows/ci.yml";
-
-const ALIASES: Record<string, string> = { typescript: "typescript-6" };
 
 const RANGE = /(?<=[\s{])("?)([@\w][@\w./-]*)\1: "([~^]?\d+\.\d+\.\d+[^"]*)"/g;
 
 /**
  * The range the manifest that owns `name` declares: the root's, or the one
- * `owners` names. The generators' own tests hold their output to the same owners.
+ * `owners` names. The generators' own tests read the same
+ * `range-owners.json`.
  */
 export function workspaceRange(
   name: string,
@@ -32,7 +28,7 @@ export function workspaceRange(
   owners: Owners = {},
 ): string | null {
   const json = all.find(({ dir }) => dir === (owners[name] ?? "."))?.json;
-  const declared = DECLARED.map((field) => json?.[field]?.[ALIASES[name] ?? name]);
+  const declared = DECLARED.map((field) => json?.[field]?.[aliases[name] ?? name]);
   return declared.find((range) => range !== undefined)?.replace(`npm:${name}@`, "") ?? null;
 }
 

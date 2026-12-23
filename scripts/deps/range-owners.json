@@ -1,0 +1,9 @@
+{
+  "aliases": { "typescript": "typescript-6" },
+  "trailties": {
+    "@types/node": "packages/trailties",
+    "@parcel/watcher": "packages/listen",
+    "playwright": "packages/actiontext"
+  },
+  "activerecordCli": { "@types/node": "packages/activerecord-cli" }
+}

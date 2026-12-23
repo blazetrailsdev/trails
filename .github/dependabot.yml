@@ -104,18 +104,6 @@ updates:
           - version-update:semver-major
           - version-update:semver-minor
           - version-update:semver-patch
-      # Story website-playground-webkit-smoke-on-playwright-1-65.
-      - dependency-name: playwright
-        update-types:
-          - version-update:semver-major
-          - version-update:semver-minor
-          - version-update:semver-patch
-      # Story website-playground-webkit-smoke-on-playwright-1-65.
-      - dependency-name: playwright-core
-        update-types:
-          - version-update:semver-major
-          - version-update:semver-minor
-          - version-update:semver-patch
       # RFC 0284: 0.8 rejects the versionless handshake Rails' gem accepts (packages/actioncable/README.md).
       - dependency-name: websocket-driver
         update-types:

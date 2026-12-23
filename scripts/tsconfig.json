@@ -8,7 +8,13 @@
     "allowImportingTsExtensions": true,
     "rootDir": ".."
   },
-  "include": ["**/*.ts", "**/*.mts", "../vitest.config.ts", "../vitest.dx-tests.config.ts"],
+  "include": [
+    "**/*.ts",
+    "**/*.mts",
+    "deps/range-owners.json",
+    "../vitest.config.ts",
+    "../vitest.dx-tests.config.ts"
+  ],
   "exclude": ["standalone-ar-install-smoke/fixture"],
   "references": [
     {

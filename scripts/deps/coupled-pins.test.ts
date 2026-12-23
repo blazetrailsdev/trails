@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { declaredRanges, railsNpmVersion, refOf, strayPins } from "./coupled-pins.js";
-import { type Manifest, manifests } from "./workspace.js";
+import { installedVersions, type Manifest, manifests } from "./workspace.js";
 
 describe("npm pins coupled to a vendored ref", () => {
   it("@rails/* is the npm release of the vendored Rails ref in every manifest", async () => {
@@ -24,6 +24,14 @@ describe("npm pins coupled to a vendored ref", () => {
     expect(strayPins(all, /^@rails\//, "8.1.401")).toEqual([
       "packages/b: @rails/x@8.0.200, not 8.1.401",
     ]);
+  });
+});
+
+describe("playwright", () => {
+  it("is one version in every importer, so the browsers a job installs fit each smoke it runs", async () => {
+    const installed = await installedVersions();
+    const versions = ["playwright", "playwright-core"].flatMap((name) => [...installed.get(name)!]);
+    expect([...new Set(versions)]).toHaveLength(1);
   });
 });
 
