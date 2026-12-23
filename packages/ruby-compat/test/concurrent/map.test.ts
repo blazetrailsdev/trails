@@ -13,6 +13,13 @@ describe("Concurrent::Map", () => {
     expect(map.size()).toBe(2);
   });
 
+  it("put_if_absent answers nil and stores when the key is absent, else the previous value", () => {
+    const map = new Concurrent.Map<string, number>();
+    expect(map.putIfAbsent("a", 1)).toBeNull();
+    expect(map.putIfAbsent("a", 2)).toBe(1);
+    expect(map.get("a")).toBe(1);
+  });
+
   it("[] runs the default proc for a missing key only", () => {
     const map = new Concurrent.Map<string, string>(null, (h, key) => h.fetchOrStore(key, "A"));
     expect([map.get("a"), map.size()]).toEqual(["A", 1]);

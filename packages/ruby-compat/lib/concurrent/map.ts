@@ -126,6 +126,23 @@ export class Map<K, V> {
   }
 
   /**
+   * `Concurrent::Map#put_if_absent` (concurrent-ruby, not vendored,
+   * `concurrent/map.rb:215-222`): the previous value when the key is present,
+   * else `nil`, with `value` stored under it (`vendor/ruby/v3.3.11/hash.c:2941`
+   * `rb_hash_aset`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  putIfAbsent(key: K, value: V): V | null {
+    let computed = false;
+    const result = this.computeIfAbsent(key, () => {
+      computed = true;
+      return value;
+    });
+    return computed ? null : result;
+  }
+
+  /**
    * `Concurrent::Map#keys` (concurrent-ruby, not vendored): each key `each_pair` yields, collected
    * (`vendor/ruby/v3.3.11/hash.c:3149` `rb_hash_each_pair` over the backend).
    *

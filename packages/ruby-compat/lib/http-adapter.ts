@@ -109,6 +109,10 @@ export interface HttpSslOptions {
   options?: number;
   ca?: string[] | null;
   defaultPaths?: boolean;
+  cert?: string;
+  key?: string;
+  ciphers?: string;
+  verifyDepth?: number;
   minVersion?: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3";
   maxVersion?: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3";
   session?: Uint8Array | null;
@@ -171,6 +175,7 @@ type NodeNet = {
   connect(options: Record<string, unknown>): NodeSocket;
   rootCertificates?: readonly string[];
   getCACertificates?(type: "default"): string[];
+  checkServerIdentity(hostname: string, cert: unknown): Error | undefined;
 };
 
 function _rootCertificates(tls: NodeNet): readonly string[] {
@@ -258,6 +263,12 @@ class _NodeClientSocket implements HttpClientSocket {
         socket: this.io,
         ...(options.sslHostAddress !== null && { servername: options.sslHostAddress }),
         rejectUnauthorized: options.verifyPeer,
+        checkServerIdentity: (host: string, cert: unknown) =>
+          options.verifyHostname === false
+            ? undefined
+            : this.tls.checkServerIdentity(options.sslHostAddress ?? host, cert),
+        ...(options.cert !== undefined && { cert: options.cert, key: options.key }),
+        ...(options.ciphers !== undefined && { ciphers: options.ciphers }),
         ...(options.ca != null && {
           ca: options.defaultPaths ? [..._rootCertificates(this.tls), ...options.ca] : options.ca,
         }),
@@ -315,7 +326,7 @@ class _NodeClientSocket implements HttpClientSocket {
   }
 }
 
-function _nodeConnect(net: NodeNet, tls: NodeNet, options: HttpConnectOptions) {
+function _nodeConnect(net: Pick<NodeNet, "connect">, tls: NodeNet, options: HttpConnectOptions) {
   return new Promise<HttpClientSocket>((resolve, reject) => {
     const io = net.connect({
       host: options.host,
@@ -344,7 +355,7 @@ function tryAutoRegisterNode(): boolean {
     const req = syncBuiltinLoader();
     if (!req) return false;
     const http = req("node:http") as NodeHttp;
-    const net = req("node:net") as NodeNet;
+    const net = req("node:net") as Pick<NodeNet, "connect">;
     const tls = req("node:tls") as NodeNet;
     const dns = req("node:dns") as NodeDns;
     registry.set("node", {

@@ -21,6 +21,36 @@ describe("TestOptionParserSummaryTest", () => {
   });
 });
 
+describe("OptionParser#help", () => {
+  it("summarizes switches, wrapped descriptions and separators as MRI does", () => {
+    const o = new OptionParser("foo");
+    o.on("-f", "--first-option", "description 1", "description 2");
+    o.on("--long-long-option-param-without-short", "Error desc");
+    o.separator("this is\nseparator");
+    o.on("-l", "--last_option=VAL", "last");
+    expect(o.help()).toBe(
+      "foo\n" +
+        "    -f, --first-option               description 1\n" +
+        "                                     description 2\n" +
+        "        --long-long-option-param-without-short\n" +
+        "                                     Error desc\n" +
+        "this is\nseparator\n" +
+        "    -l, --last_option=VAL            last\n",
+    );
+  });
+});
+
+describe("OptionParser#search", () => {
+  it("answers the switch, whose class says whether it takes a value", () => {
+    const o = new OptionParser();
+    o.on("--host HOST").on("--quiet");
+    expect(o.search("long", "host")).toBeInstanceOf(OptionParser.Switch.RequiredArgument);
+    expect(o.search("long", "quiet")).toBeInstanceOf(OptionParser.Switch.NoArgument);
+    expect(o.search("long", "help")).toBeInstanceOf(OptionParser.Switch);
+    expect(o.search("short", "x")).toBeNull();
+  });
+});
+
 describe("OptionParser DefaultList", () => {
   it("terminates option parsing at --", async () => {
     const o = new OptionParser();
