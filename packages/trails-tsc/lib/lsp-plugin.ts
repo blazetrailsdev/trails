@@ -10,6 +10,7 @@ interface PluginCreateInfo {
   languageServiceHost: ts.LanguageServiceHost;
   project: {
     getCurrentDirectory(): string;
+    markAsDirty?(): void;
     refreshDiagnostics?(): void;
     projectService?: { logger?: { info(message: string): void } };
   };
@@ -123,6 +124,7 @@ export function init(modules: { typescript: typeof ts }): {
           const plugin = await loadModelsPlugin();
           if (plugin === null) return;
           service = plugin.init({ typescript: tsLib }).create(info);
+          info.project.markAsDirty?.();
           info.project.refreshDiagnostics?.();
         } catch (err) {
           log(

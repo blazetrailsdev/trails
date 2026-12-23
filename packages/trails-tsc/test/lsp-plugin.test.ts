@@ -201,10 +201,15 @@ describe("lspPluginInit models", () => {
       files[post] += 'export const broken: number = "x";\n';
       const host = makeHost(files);
       host.getDefaultLibFileName = () => "/lib.d.ts";
+      const calls: string[] = [];
       const service = init({ typescript: ts }).create({
         ...baseInfo(host),
         languageService: ts.createLanguageService(host),
-        project: { getCurrentDirectory: () => app },
+        project: {
+          getCurrentDirectory: () => app,
+          markAsDirty: () => calls.push("markAsDirty"),
+          refreshDiagnostics: () => calls.push("refreshDiagnostics"),
+        },
       });
       const starts = (): (number | undefined)[] =>
         service
@@ -215,6 +220,7 @@ describe("lspPluginInit models", () => {
       await vi.waitFor(() => expect(host.getScriptVersion(post)).not.toBe("1"), {
         timeout: 20_000,
       });
+      expect(calls).toEqual(["markAsDirty", "refreshDiagnostics"]);
       expect(host.readFile(post)).toContain("get title()");
       expect(starts()).toEqual([files[post].indexOf("broken")]);
     },

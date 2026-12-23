@@ -158,6 +158,119 @@ describe("activerecord-cli ts-plugin inputs", () => {
     expect(text(model)).not.toContain("get title()");
   });
 
+  it("re-reads a prefix file and a fixture created after the project loaded", () => {
+    const model = "/app/app/models/admin/post.ts";
+    const helper = "/app/test/test-helper.ts";
+    const files: Record<string, string> = {
+      [model]:
+        'import { Base } from "@blazetrails/activerecord";\nexport class Post extends Base {}\n',
+      [helper]: 'TestCase.fixtures(":all");\n',
+      "/app/db/schema.ts":
+        'await Schema.get(8).define({ version: 1 }, async (ctx) => {\n  await ctx.createTable("admin_posts", {}, (t) => {\n    t.string("title");\n  });\n});\n',
+    };
+    const host = {
+      getScriptFileNames: () => [model, helper],
+      getScriptVersion: () => "1",
+      getProjectVersion: () => String(version),
+      getScriptSnapshot: (f: string) =>
+        files[f] === undefined ? undefined : ts.ScriptSnapshot.fromString(files[f]),
+      readDirectory: () => [],
+    } as unknown as ts.LanguageServiceHost;
+    let version = 1;
+    const watching = new Map<string, () => void>();
+    const watch = (path: string, changed: () => void): ts.FileWatcher => {
+      watching.set(path, changed);
+      return { close: () => watching.delete(path) };
+    };
+    let refreshed = 0;
+    let disposed = false;
+    const service = init({ typescript: ts }).create({
+      languageService: { dispose: () => (disposed = true) } as unknown as ts.LanguageService,
+      languageServiceHost: host,
+      serverHost: {
+        readDirectory: (dir: string) => Object.keys(files).filter((f) => f.startsWith(`${dir}/`)),
+        watchFile: (path: string, changed: () => void, interval?: number) => {
+          expect(interval).toBeTypeOf("number");
+          return watch(path, changed);
+        },
+        watchDirectory: watch,
+      } as unknown as ts.server.ServerHost,
+      project: {
+        getCurrentDirectory: () => "/app",
+        markAsDirty: () => version++,
+        refreshDiagnostics: () => refreshed++,
+      },
+      config: {},
+    });
+    const text = (f: string): string => {
+      const snap = host.getScriptSnapshot(f)!;
+      return snap.getText(0, snap.getLength());
+    };
+    expect(text(model)).not.toContain("get title()");
+    expect(text(helper)).toBe(files[helper]);
+
+    const loaded = host.getProjectVersion!();
+    files["/app/.trails/table-name-prefixes.generated.json"] =
+      '{ "app/models/admin/post.ts": "admin_" }';
+    watching.get("/app/.trails/table-name-prefixes.generated.json")!();
+    expect(host.getProjectVersion!()).not.toBe(loaded);
+    expect(text(model)).toContain("get title()");
+    files["/app/test/fixtures/admin/posts.yml"] = "one:\n  title: t\n";
+    watching.get("/app/test/fixtures")!();
+    expect(text(helper)).toContain('"admin_posts"');
+    expect(refreshed).toBe(2);
+
+    service.dispose();
+    expect([...watching.keys()]).toEqual([]);
+    expect(disposed).toBe(true);
+  });
+
+  it("maps a file rename's edit below the inserted declarations to the source", () => {
+    const model = "/app/app/models/post.ts";
+    const files: Record<string, string> = {
+      [model]:
+        'import { Base } from "@blazetrails/activerecord";\nexport class Post extends Base {}\nexport { Name } from "./name.ts";\n',
+      "/app/app/models/name.ts": "export class Name {}\n",
+      "/app/db/schema.ts":
+        'await Schema.get(8).define({ version: 1 }, async (ctx) => {\n  await ctx.createTable("posts", {}, (t) => {\n    t.string("title");\n  });\n});\n',
+    };
+    const host = {
+      getScriptFileNames: () => [model, "/app/app/models/name.ts"],
+      getScriptVersion: () => "1",
+      getScriptSnapshot: (f: string) =>
+        files[f] === undefined ? undefined : ts.ScriptSnapshot.fromString(files[f]),
+      readFile: (f: string) => files[f],
+      getCurrentDirectory: () => "/app",
+      getCompilationSettings: () => ({ noLib: true, allowImportingTsExtensions: true }),
+      getDefaultLibFileName: () => "/lib.d.ts",
+      fileExists: (f: string) => files[f] !== undefined,
+    } as unknown as ts.LanguageServiceHost;
+    const service = init({ typescript: ts }).create({
+      languageService: ts.createLanguageService(host),
+      languageServiceHost: host,
+      project: { getCurrentDirectory: () => "/app" },
+      config: {},
+    });
+    const edits = service.getEditsForFileRename(
+      "/app/app/models/name.ts",
+      "/app/app/models/title.ts",
+      ts.getDefaultFormatCodeSettings("\n"),
+      {},
+    );
+    expect(host.getScriptSnapshot(model)!.getLength()).toBeGreaterThan(files[model].length);
+    expect(edits.map((e) => [e.fileName, e.textChanges])).toEqual([
+      [
+        model,
+        [
+          {
+            span: { start: files[model].indexOf("./name.ts"), length: "./name.ts".length },
+            newText: "./title.ts",
+          },
+        ],
+      ],
+    ]);
+  });
+
   it("reads a model extending an aliased Base and ignores extends clauses in strings", () => {
     const files = new Map([
       [
@@ -446,5 +559,30 @@ describe("activerecord-cli ts-plugin positions", { timeout: 30_000 }, () => {
     const starts = spans.filter((_, i) => i % 3 === 0);
     expect(starts).toContain(brokn);
     expect(starts.every((start) => start <= userText.length)).toBe(true);
+  });
+
+  it("maps organized imports, symbol search and inlay hints to the source", () => {
+    const options = ts.getDefaultFormatCodeSettings("\n");
+    const source = (edits: readonly ts.FileTextChanges[]): string[] =>
+      edits
+        .filter((e) => e.fileName === user)
+        .flatMap((e) => e.textChanges)
+        .map(({ span }) => userText.slice(span.start, span.start + span.length));
+    const organized = source(ls.organizeImports({ type: "file", fileName: user }, options, {}));
+    expect(organized.length).toBeGreaterThan(0);
+    for (const text of organized) expect(text).toMatch(/^import /u);
+
+    const items = ls.getNavigateToItems("spaced", undefined, user);
+    expect(items.map((item) => item.textSpan.start)).toEqual([userText.indexOf("spaced")]);
+
+    const hints = ls.provideInlayHints(
+      user,
+      { start: 0, length: userText.length },
+      { includeInlayVariableTypeHints: true },
+    );
+    expect(hints.map((hint) => hint.position)).toContain(
+      userText.indexOf("fixed =") + "fixed".length,
+    );
+    expect(hints.every((hint) => hint.position <= userText.length)).toBe(true);
   });
 });

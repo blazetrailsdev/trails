@@ -21,8 +21,11 @@ interface PluginCreateInfo {
   languageServiceHost: ts.LanguageServiceHost;
   project: {
     getCurrentDirectory(): string;
+    markAsDirty?(): void;
+    refreshDiagnostics?(): void;
     projectService?: { logger?: { info(message: string): void } };
   };
+  serverHost?: Pick<ts.server.ServerHost, "readDirectory" | "watchFile" | "watchDirectory">;
   config: { schema?: string };
 }
 
@@ -207,7 +210,11 @@ export function init(modules: { typescript: typeof ts }): {
       const prefixesPath = `${cwd}/${TABLE_NAME_PREFIXES}`;
       const fixturesDir = `${cwd}/test/fixtures`;
       const fixturePaths = (): string[] =>
-        (host.readDirectory?.(fixturesDir, [".yml", ".ts"], undefined, ["**/*"]) ?? [])
+        (
+          (info.serverHost ?? host).readDirectory?.(fixturesDir, [".yml", ".ts"], undefined, [
+            "**/*",
+          ]) ?? []
+        )
           .filter((f) => !f.endsWith(".d.ts"))
           .sort();
       const tableNamePrefixes = (): Record<string, string> | undefined => {
@@ -234,6 +241,14 @@ export function init(modules: { typescript: typeof ts }): {
 
       const caches: Caches = { extends: new Map() };
       const origGetProjectVersion = host.getProjectVersion?.bind(host);
+      const changed = (): void => {
+        info.project.markAsDirty?.();
+        info.project.refreshDiagnostics?.();
+      };
+      const watchers = [
+        info.serverHost?.watchFile(prefixesPath, changed, 2000),
+        info.serverHost?.watchDirectory(fixturesDir, changed, true),
+      ];
       if (origGetProjectVersion) {
         host.getProjectVersion = () => `${origGetProjectVersion()}+models`;
       }
@@ -311,10 +326,15 @@ export function init(modules: { typescript: typeof ts }): {
         };
       }
 
-      return remappedLanguageService(info.languageService, (p) => {
+      const service = remappedLanguageService(info.languageService, (p) => {
         const v = virtualized.get(p);
         return v === undefined || v.deltas.length === 0 ? undefined : v;
       });
+      service.dispose = () => {
+        for (const watcher of watchers) watcher?.close();
+        info.languageService.dispose();
+      };
+      return service;
     },
   };
 }
@@ -541,6 +561,26 @@ function remappedLanguageService(
   };
   proxy.getCompletionEntryDetails = (fileName, position, ...rest) =>
     service.getCompletionEntryDetails(fileName, forward(fileName, position), ...rest);
+  proxy.organizeImports = (...args) => fileChanges(service.organizeImports(...args));
+  proxy.getEditsForFileRename = (...args) => fileChanges(service.getEditsForFileRename(...args));
+  proxy.getNavigateToItems = (...args) =>
+    service
+      .getNavigateToItems(...args)
+      .filter((item) => !dropped(item.fileName, item.textSpan))
+      .map((item) => ({ ...item, textSpan: span(item.fileName, item.textSpan) }));
+  proxy.provideInlayHints = (fileName, textSpan, ...rest) =>
+    service
+      .provideInlayHints(fileName, virtualSpan(fileName, textSpan), ...rest)
+      .filter((hint) => !dropped(fileName, { start: hint.position, length: 0 }))
+      .map((hint) => ({
+        ...hint,
+        position: span(fileName, { start: hint.position, length: 0 }).start,
+        ...(hint.displayParts && {
+          displayParts: hint.displayParts.map((part) =>
+            part.span && part.file ? { ...part, span: span(part.file, part.span) } : part,
+          ),
+        }),
+      }));
   return proxy;
 }
 

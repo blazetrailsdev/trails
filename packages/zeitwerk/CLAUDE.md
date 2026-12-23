@@ -93,9 +93,12 @@ its own import replaces the one registered for the same root.
 **A loader with reloading disabled keeps each loaded file at the generation it
 was loaded at.** `unload` leaves its constants seated and its files in
 `$LOADED_FEATURES`, so a later static import of such a file must reach the same
-module instance; only a file not loaded yet, one that raised included, is
-imported at the new generation (`Loader#_loadedGenerations`). `writeArtifacts`
-walks with the loader's own `autoloads`, so it holds `Loader#mutex`.
+module instance; a file the loader has not loaded, one that raised included, is
+imported at the new generation (`Loader#_loadedGenerations`). A file only a
+static import evaluated before the `unload` counts as not loaded, so it gets a
+second instance (`disabled-reloading-duplicates-a-statically-imported-file`).
+`writeArtifacts` walks with the loader's own `autoloads`, so it holds
+`Loader#mutex`.
 
 `Config#tag` draws its random default on first read, not in the constructor:
 workerd refuses random bytes while modules evaluate, which is when a bundled
