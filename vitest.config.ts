@@ -941,11 +941,7 @@ export default defineConfig({
   test: {
     globals: true,
     includeTaskLocation: true,
-    // A spy made in `beforeAll` keeps its calls across the tests that read them.
     clearMocks: false,
-    // Every inline project inherits these (`extends` defaults to true). The pool
-    // sizes a group of projects from their `maxWorkers`, which must agree, so a
-    // project sets its own only through `fileParallelism: false`.
     maxWorkers: TEST_FORKS,
     isolate: AR_SPLIT !== "cases",
     execArgv: ["--expose-gc"],
