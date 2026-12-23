@@ -180,12 +180,22 @@ export class Formatter {
     for (const part of route.requiredParts) if (!keysToKeep.includes(part)) keysToKeep.push(part);
 
     const parameterizedParts: Record<string, unknown> = {};
-    for (const key of Object.keys(merged)) {
-      if (!keysToKeep.includes(key)) continue;
-      const value = key === "controller" ? merged[key] : toParam(merged[key]);
-      if (value != null) parameterizedParts[key] = value;
+    for (const key of Object.keys(merged))
+      if (keysToKeep.includes(key)) parameterizedParts[key] = merged[key];
+
+    for (const k of Object.keys(parameterizedParts)) {
+      const v = parameterizedParts[k];
+      if (k === "controller") {
+        parameterizedParts[k] = v;
+      } else {
+        parameterizedParts[k] = toParam(v);
+      }
     }
-    return parameterizedParts;
+
+    const compacted: Record<string, unknown> = {};
+    for (const k of Object.keys(parameterizedParts))
+      if (parameterizedParts[k] != null) compacted[k] = parameterizedParts[k];
+    return compacted;
   }
 
   /** @internal */
