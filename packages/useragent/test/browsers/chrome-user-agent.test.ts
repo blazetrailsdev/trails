@@ -114,7 +114,7 @@ describe("UserAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 6_1_3 like Mac OS X) Ap
     expect(useragent.os()).toEqual("iOS 6.1.3");
   });
 
-  it("to be mobile", () => {
+  it("expect(@useragent).to be_mobile", () => {
     expect(useragent.isMobile()).toBe(true);
   });
 });
@@ -184,7 +184,7 @@ describe("Mozilla/5.0 (Linux; Android 4.2; Nexus 7 Build/JOP40C) AppleWebKit/535
     expect(useragent.os()).toEqual("Android 4.2");
   });
 
-  it("to be mobile", () => {
+  it("expect(@useragent).to be_mobile", () => {
     expect(useragent.isMobile()).toBe(true);
   });
 });

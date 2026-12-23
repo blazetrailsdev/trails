@@ -56,7 +56,7 @@ describe("UserAgent: Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_6_3; en-us) Ap
     expect(useragent.localization()).toEqual("en-us");
   });
 
-  it("not to be mobile", () => {
+  it("expect(@useragent).not_to be_mobile", () => {
     expect(useragent.isMobile()).not.toBe(true);
   });
 });
@@ -94,7 +94,7 @@ describe("UserAgent: 'Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_5_3; en-us) A
     expect(useragent.localization()).toEqual("en-us");
   });
 
-  it("not to be mobile", () => {
+  it("expect(@useragent).not_to be_mobile", () => {
     expect(useragent.isMobile()).not.toBe(true);
   });
 });
@@ -132,7 +132,7 @@ describe("UserAgent: 'Mozilla/5.0 (Windows; U; Windows NT 5.1; en) AppleWebKit/5
     expect(useragent.localization()).toEqual("en");
   });
 
-  it("not to be mobile", () => {
+  it("expect(@useragent).not_to be_mobile", () => {
     expect(useragent.isMobile()).not.toBe(true);
   });
 });
@@ -686,7 +686,7 @@ describe("UserAgent: 'Mozilla/5.0 (iPhone; U; CPU like Mac OS X; en) AppleWebKit
     expect(useragent.localization()).toEqual("en");
   });
 
-  it("to be mobile", () => {
+  it("expect(@useragent).to be_mobile", () => {
     expect(useragent.isMobile()).toBe(true);
   });
 });
@@ -724,7 +724,7 @@ describe("UserAgent: 'Mozilla/5.0 (iPod; U; CPU like Mac OS X; en) AppleWebKit/4
     expect(useragent.localization()).toEqual("en");
   });
 
-  it("to be mobile", () => {
+  it("expect(@useragent).to be_mobile", () => {
     expect(useragent.isMobile()).toBe(true);
   });
 });
@@ -762,7 +762,7 @@ describe("UserAgent: Mozilla/5.0 (iPad; U; CPU OS 3_2 like Mac OS X; en-us) Appl
     expect(useragent.localization()).toEqual("en-us");
   });
 
-  it("to be mobile", () => {
+  it("expect(@useragent).to be_mobile", () => {
     expect(useragent.isMobile()).toBe(true);
   });
 });
@@ -834,7 +834,7 @@ describe("UserAgent: 'Mozilla/5.0 (iPod; U; CPU iPhone OS 3_1_3 like Mac OS X; e
     expect(useragent.localization()).toEqual("en-us");
   });
 
-  it("to be mobile", () => {
+  it("expect(@useragent).to be_mobile", () => {
     expect(useragent.isMobile()).toBe(true);
   });
 });
@@ -872,7 +872,7 @@ describe("UserAgent: 'Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_6_5; en-us) A
     expect(useragent.localization()).toEqual("en-us");
   });
 
-  it("not to be mobile", () => {
+  it("expect(@useragent).not_to be_mobile", () => {
     expect(useragent.isMobile()).not.toBe(true);
   });
 });
@@ -910,7 +910,7 @@ describe("UserAgent: 'Mozilla/5.0 (iPhone; U; CPU iPhone OS 4_1 like Mac OS X; e
     expect(useragent.localization()).toEqual("en-us");
   });
 
-  it("to be mobile", () => {
+  it("expect(@useragent).to be_mobile", () => {
     expect(useragent.isMobile()).toBe(true);
   });
 });
@@ -948,7 +948,7 @@ describe("UserAgent: 'Mozilla/5.0 (iPhone; U; CPU iPhone OS 4_0_1 like Mac OS X;
     expect(useragent.localization()).toEqual("en-us");
   });
 
-  it("to be mobile", () => {
+  it("expect(@useragent).to be_mobile", () => {
     expect(useragent.isMobile()).toBe(true);
   });
 });
@@ -986,7 +986,7 @@ describe("UserAgent: 'Mozilla/5.0 (iPhone Simulator; U; CPU iPhone OS 4_0_1 like
     expect(useragent.localization()).toEqual("en-us");
   });
 
-  it("to be mobile", () => {
+  it("expect(@useragent).to be_mobile", () => {
     expect(useragent.isMobile()).toBe(true);
   });
 });
@@ -1022,7 +1022,7 @@ describe("UserAgent: 'Mozilla/5.0 (Linux; U; Android 1.5; de-; HTC Magic Build/P
     expect(useragent.os()).toEqual("Android 1.5");
   });
 
-  it("to be mobile", () => {
+  it("expect(@useragent).to be_mobile", () => {
     expect(useragent.isMobile()).toBe(true);
   });
 });
@@ -1058,7 +1058,7 @@ describe("UserAgent: 'Mozilla/5.0 (BlackBerry; U; BlackBerry 9800; en) AppleWebK
     expect(useragent.os()).toEqual("BlackBerry 9800");
   });
 
-  it("to be mobile", () => {
+  it("expect(@useragent).to be_mobile", () => {
     expect(useragent.isMobile()).toBe(true);
   });
 });
@@ -1094,7 +1094,7 @@ describe("UserAgent: 'Mozilla/5.0 (BB10; Touch) AppleWebKit/537.3+ (KHTML, like 
     expect(useragent.os()).toEqual("Touch");
   });
 
-  it("to be mobile", () => {
+  it("expect(@useragent).to be_mobile", () => {
     expect(useragent.isMobile()).toBe(true);
   });
 });
@@ -1138,7 +1138,7 @@ describe("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_7_2) AppleWebKit/534.51.22 (
     expect(useragent.localization()).toBeNull();
   });
 
-  it("not to be mobile", () => {
+  it("expect(@useragent).not_to be_mobile", () => {
     expect(useragent.isMobile()).not.toBe(true);
   });
 });
@@ -1186,7 +1186,7 @@ describe("UserAgent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_9_5) AppleWebKit/
     expect(useragent.os()).toEqual("OS X 10.9.5");
   });
 
-  it("not to be mobile", () => {
+  it("expect(@useragent).not_to be_mobile", () => {
     expect(useragent.isMobile()).not.toBe(true);
   });
 });
@@ -1218,7 +1218,7 @@ describe("UserAgent: Mozilla/5.0 (X11; CrOS armv7l 4537.56.0) AppleWebKit/537.36
     expect(useragent.os()).toEqual("ChromeOS 4537.56.0");
   });
 
-  it("not to be mobile", () => {
+  it("expect(@useragent).not_to be_mobile", () => {
     expect(useragent.isMobile()).not.toBe(true);
   });
 });
@@ -1250,7 +1250,7 @@ describe("UserAgent: Mozilla/5.0 (X11; CrOS x86_64 4920.71.0) AppleWebKit/537.36
     expect(useragent.os()).toEqual("ChromeOS 4920.71.0");
   });
 
-  it("not to be mobile", () => {
+  it("expect(@useragent).not_to be_mobile", () => {
     expect(useragent.isMobile()).not.toBe(true);
   });
 });
@@ -1282,7 +1282,7 @@ describe("UserAgent: Mozilla/5.0 (X11; U; CrOS i686 9.10.0; en-US) AppleWebKit/5
     expect(useragent.os()).toEqual("ChromeOS 9.10.0");
   });
 
-  it("not to be mobile", () => {
+  it("expect(@useragent).not_to be_mobile", () => {
     expect(useragent.isMobile()).not.toBe(true);
   });
 });
@@ -1314,7 +1314,7 @@ describe("UserAgent: Mozilla/5.0 (iPhone; U; fr; CPU iPhone OS 4_2_1 like Mac OS
     expect(useragent.os()).toEqual("iOS 4.2.1");
   });
 
-  it("to be mobile", () => {
+  it("expect(@useragent).to be_mobile", () => {
     expect(useragent.isMobile()).toBe(true);
   });
 });
@@ -1358,7 +1358,7 @@ describe("UserAgent: Mozilla/5.0 (Linux; U; Android 4.0.3; ko-kr; LG-L160L Build
     expect(useragent.localization()).toEqual("ko-kr");
   });
 
-  it("to be mobile", () => {
+  it("expect(@useragent).to be_mobile", () => {
     expect(useragent.isMobile()).toBe(true);
   });
 });
@@ -1402,7 +1402,7 @@ describe("UserAgent: HUAWEI_MT7-TL00_TD/5.0 Android/4.4.2 (Linux; U; Android 4.4
     expect(useragent.localization()).toEqual("zh-cn");
   });
 
-  it("to be mobile", () => {
+  it("expect(@useragent).to be_mobile", () => {
     expect(useragent.isMobile()).toBe(true);
   });
 });
