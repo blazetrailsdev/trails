@@ -225,7 +225,7 @@ export interface ParityConfig {
   unportedFiles?: readonly UnportedFile[];
 }
 
-export type OutputTool = "api-compare" | "test-compare";
+export type OutputTool = "api-compare" | "test-compare" | "comparison";
 
 /** The absolute directory `tool` writes to for a `config` whose file sits in `root`. */
 export function configOutputDir(config: ParityConfig, root: string, tool: OutputTool): string {

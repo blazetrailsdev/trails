@@ -377,8 +377,8 @@ a row, and never re-pin a body you did not re-read
 
 ## The local check (`pnpm parity:changed`)
 
-**`pnpm parity:changed`** is the one-command local check: it runs CI's
-comparison gate stack scoped to each changed package (~20–30s each, a
+**`pnpm parity:changed`** is the one-command local check: it runs the
+comparison gate stack (`pnpm parity:comparison --package <unit>`) scoped to each changed package (~20–30s each, a
 quarter of the cores' worth at once; `--jobs=<n>` sets it). When
 `ruby-compat` or `activesupport` changed, `--full` adds the unscoped
 `pnpm parity:api` compare; it does not run the gate stack unscoped.
@@ -390,9 +390,14 @@ fails `pnpm typecheck`. A rerun skips a unit whose recorded pass still holds;
 
 A failed run ends with each gate that failed, its first five failing rows and the
 command that reruns that gate with only the gates it reads
-(`COMPARISON_ONLY=<gate> bash scripts/ci/scoped-comparison.sh <unit>`). A gate an
+(`pnpm exec parity comparison --package <unit> --only=<gate>`). A gate an
 earlier failure skipped is only counted. The full output is in
 `packages/parity/lib/output/changed/parity-changed.log`.
+
+`pnpm parity:comparison` with no package runs the whole stack. Its gates are
+`GATES` in `packages/parity/lib/comparison.ts`. A gate added to `ci.yml`'s
+`rails-comparison` job or to `scripts/ci/scoped-comparison.sh` is added there too, or
+named with its reason in `packages/parity/test/comparison.test.ts`.
 
 Off CI, `parity:api`, every gate that regenerates its manifests through it,
 `parity:api:naming-shape` when it has a changed file to label or runs with `--list`, and `parity:changed`

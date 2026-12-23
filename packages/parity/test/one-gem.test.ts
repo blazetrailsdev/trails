@@ -1,3 +1,4 @@
+import { Ajv } from "ajv";
 import { execFile } from "child_process";
 import * as fs from "fs/promises";
 import { tmpdir } from "os";
@@ -32,13 +33,16 @@ describe("a repository that is one gem", () => {
   let root: string;
 
   const git = (cwd: string, ...args: string[]) => run("git", [...IDENTITY, ...args], { cwd });
-  const parity = (command: string, cwd = root) =>
-    run("node", [BIN, ...command.split(" ")], {
+  const parity = (command: string, cwd = root, input = "") => {
+    const running = run("node", [BIN, ...command.split(" ")], {
       cwd,
       env: { ...process.env, CI: "", PARITY_OUTPUT_DIR: "", PARITY_CACHE_DIR: `${root}/.cache` },
-    })
+    });
+    running.child.stdin?.end(input);
+    return running
       .catch((e: { code: number; stdout: string; stderr: string }) => e)
       .then((r) => ({ code: "code" in r ? r.code : 0, output: r.stdout + r.stderr }));
+  };
 
   const reds = async (command: string, text: string) => {
     expect(await parity(command)).toEqual({ code: 1, output: expect.stringContaining(text) });
@@ -91,6 +95,37 @@ describe("a repository that is one gem", () => {
     await Promise.all([worker(), worker(), worker(), worker()]);
     expect(failed).toEqual([]);
     expect((await git(root, "status", "--porcelain")).stdout).toBe("");
+  }, 180_000);
+
+  it("runs the whole stack, and one package's, and writes the summary trailmap reads", async () => {
+    const whole = await parity("comparison");
+    expect(whole).toEqual({ code: 0, output: expect.stringContaining("test-ratchet: exit 0") });
+    const summary = JSON.parse(
+      await fs.readFile(path.join(root, "parity/output/comparison/package-summary.json"), "utf-8"),
+    ) as { packages: object[]; files: object[] };
+    const schema = path.join(ROOT_DIR, "packages/parity/lib/package-summary.schema.json");
+    const validate = new Ajv().compile(JSON.parse(await fs.readFile(schema, "utf-8")) as object);
+    expect(validate(summary), JSON.stringify(validate.errors)).toBe(true);
+    expect(summary.packages).toEqual([expect.objectContaining({ name: "fixture-gem" })]);
+    expect(summary.files).toEqual([
+      expect.objectContaining({ tsPath: "lib/greeter.ts", methodsMatched: 3, testsMatched: 1 }),
+    ]);
+    const scoped = await parity("comparison --package fixture-gem");
+    expect(scoped).toEqual({ code: 0, output: expect.stringContaining("assertions: exit 0") });
+    expect((await git(root, "status", "--porcelain")).stdout).toBe("");
+  }, 180_000);
+
+  it("compares a changed package once, and stops a push that has no passing run", async () => {
+    await fs.appendFile(path.join(root, "lib/greeter.ts"), "export type Name = string;\n");
+    await git(root, "commit", "--quiet", "--all", "--message", "change");
+    const head = (await git(root, "rev-parse", "HEAD")).stdout.trim();
+    const push = `refs/heads/x ${head} refs/heads/x ${"0".repeat(40)}\n`;
+    const { code, output } = await parity("pre-push", root, push);
+    expect([code, output]).toEqual([1, expect.stringContaining("not passed on this fixture-gem")]);
+    const changed = await parity("changed");
+    expect(changed).toEqual({ code: 0, output: expect.stringContaining("fixture-gem") });
+    expect((await parity("pre-push", root, push)).code).toBe(0);
+    expect((await parity("changed")).output).not.toContain("ts-api: exit");
   }, 180_000);
 
   it("reds a gate on a new finding", async () => {
