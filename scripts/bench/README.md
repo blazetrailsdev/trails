@@ -11,6 +11,7 @@ pnpm tsx scripts/bench/activerecord-relation-clone.mts
 NODE_OPTIONS=--expose-gc pnpm tsx scripts/bench/actionview-form-helpers.mts [old checkout]
 pnpm tsx scripts/bench/activesupport-delegation.mts [checkout]
 pnpm tsx scripts/bench/actionpack-form-url.mts [old checkout]
+pnpm tsx scripts/bench/chat-request-copies.mts [old checkout]
 ruby --yjit scripts/bench/actionpack-form-url.rb     # the same cases on the vendored Rails
 ```
 
@@ -57,6 +58,11 @@ route helper with a non-empty `defaultUrlOptions`, which keeps it off `Optimized
 path, and `maskedAuthenticityToken` with its steps. Given the path of another built checkout, it
 pairs the two builds as `actionview-form-helpers.mts` does. `actionpack-form-url.rb` runs the same
 cases on the Rails in `vendor/rails`, and needs the gems Action Pack depends on.
+
+`chat-request-copies.mts` times the copies and casts behind one page of `examples/chat`: the hex of
+a cached fragment (`unpack1 "H*"`), `dup` of a sanitizer allow-list, `String#b` and
+`Coder#dumpCompressed` of a fragment, a timestamp column's cast, and `is_a?`. Given the path of
+another built checkout, it pairs the two builds as `actionview-form-helpers.mts` does.
 
 ## conduit
 

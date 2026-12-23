@@ -40,6 +40,7 @@ describe("b", () => {
 
 describe("an ASCII-8BIT String's methods", () => {
   it("answers bytesize as its byte count", () => {
+    expect(rbFSend("é\udc80", "bytesize")).toBe(3);
     expect(rbFSend(b("ÐÏ"), "bytesize")).toBe(4);
     expect(rbFSend(Uint8Array.of(0xd0, 0xcf), "bytesize")).toBe(2);
   });
