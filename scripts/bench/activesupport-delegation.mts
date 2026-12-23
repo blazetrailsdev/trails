@@ -32,7 +32,7 @@ async function load(checkout: string): Promise<[name: string, fn: Fn][]> {
   Delegation.generate(Base.prototype, ["token"], { to: "config" });
 
   const ControllerHelper = {};
-  Delegation.generate(ControllerHelper, ["token"], { to: "controller" });
+  Delegation.generate(ControllerHelper, ["token", "greet"], { to: "controller" });
   class View {
     controller = new RoomsController();
   }
@@ -43,10 +43,11 @@ async function load(checkout: string): Promise<[name: string, fn: Fn][]> {
   Delegation.generate(Responder.prototype, ["greet"], { to: "controller" });
 
   const controller = new RoomsController() as unknown as { token: unknown };
-  const view = new View() as unknown as { token: unknown };
+  const view = new View() as unknown as { token: unknown; greet(): unknown };
   const responder = new Responder() as unknown as { greet(): unknown };
   return [
     ["included delegator (ControllerHelper#token)", () => view.token],
+    ["included, to a method (ControllerHelper#greet)", () => view.greet()],
     ["to a config option (RoomsController#token)", () => controller.token],
     ["to an inherited method (Responder#greet)", () => responder.greet()],
     ["InheritableOptions#get, two parents", () => options.get("token")],

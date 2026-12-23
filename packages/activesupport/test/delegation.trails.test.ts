@@ -795,6 +795,66 @@ describe("Delegation.generate in an included module", () => {
     }
   });
 
+  it("reads the receiver of a nested included delegation once per call", () => {
+    let reads = 0;
+    const caller = new Caller();
+    const Inner = {} as object;
+    Delegation.generate(Inner, ["token"], { to: "leaf" });
+    class Mid {
+      get leaf() {
+        reads++;
+        return caller;
+      }
+    }
+    include(Mid, Inner);
+    class Upper {
+      mid = new Mid();
+      declare token: () => unknown;
+    }
+    Delegation.generate(Upper.prototype, ["token"], { to: "mid", signature: "" });
+    expect(new Upper().token()).toBe("m");
+    const View = view(helper());
+    void new View(new Caller()).token;
+    reads = 0;
+    for (let i = 1; i <= 4; i++) {
+      const outer = new View(new Mid()) as unknown as { token(): unknown };
+      expect(outer.token()).toBe("m");
+      expect(reads).toBe(i);
+    }
+  });
+
+  it("compiles a method target's delegator once", () => {
+    const View = view(helper());
+    void new View(new Caller()).token;
+    void new View(new Caller()).token;
+    vi.stubGlobal("Function", function () {
+      throw new Error("compiled again");
+    });
+    try {
+      const reader = new View(new Caller()) as unknown as { token(): unknown };
+      expect(reader.token()).toBe("m");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("raises NoMethodError once the target's method is removed", () => {
+    class Target {
+      declare token: unknown;
+    }
+    for (const descriptor of [{ get: () => "abc" }, { value: () => "abc" }]) {
+      Object.defineProperty(Target.prototype, "token", { configurable: true, ...descriptor });
+      const View = view(helper());
+      void new View(new Target()).token;
+      void new View(new Target()).token;
+      delete Target.prototype.token;
+      const reader = new View(new Target()) as unknown as { token(): unknown };
+      expect(() => reader.token()).toThrow(
+        new NoMethodError("undefined method 'token' for an instance of Target"),
+      );
+    }
+  });
+
   it("decides each including class by its own target", () => {
     const Helper = helper();
     const Reads = view(Helper);
@@ -809,6 +869,26 @@ describe("Delegation.generate in an included module", () => {
 });
 
 describe("Delegation.generate to a method it has already called", () => {
+  it("defines an ordinary method on a class whose target another class delegated to first", () => {
+    class Customer {
+      greet() {
+        return "hi";
+      }
+    }
+    for (let i = 0; i < 2; i++) {
+      class Order {
+        customer = new Customer();
+        declare greet: () => string;
+      }
+      Delegation.generate(Order.prototype, ["greet"], { to: "customer" });
+      const order = new Order();
+      expect(order.greet()).toBe("hi");
+      expect(order.greet).toBe(new Order().greet);
+      order.greet = () => "stub";
+      expect(order.greet()).toBe("stub");
+    }
+  });
+
   it("sees the method overridden on the object, redefined, or replaced by a getter", () => {
     class Customer {
       greet(): unknown {

@@ -330,24 +330,28 @@ export namespace Delegation {
           line,
         );
         iseqLocationSetup(get, file, line);
+        /** @perf 2x — PERMANENT */
+        let settled = false;
+        /** @perf 15x — PERMANENT */
+        let compile: ReturnType<typeof _callSite> | undefined;
         const first = (_: unknown) => {
-          const call = _compileAtCallSite((...args: unknown[]) => send(_, args), file, line);
+          compile ??= _callSite(file, line);
+          const call = compile((...args: unknown[]) => send(_, args));
           iseqLocationSetup(call, file, line);
           return call;
         };
         const decide = function (this: Record<string, unknown>) {
           if (this === owner) return value;
           const _ = resolve(this);
-          if (_ != null && _isInherited(_, method)) {
-            const r = (_ as Record<string, unknown>)[method];
-            if (typeof r !== "function") return r;
+          if (settled && _ != null && _isInherited(_, method) && method in Object(_)) {
             const getter = lookupGetter.call(_, method);
-            if (getter === undefined) {
+            if (getter === undefined || !undecided.has(getter)) {
+              const r = (_ as Record<string, unknown>)[method];
+              if (getter || typeof r !== "function") return r;
               return Object.getOwnPropertyDescriptor(owner, methodName)?.set
                 ? send(_, [])
                 : first(_);
             }
-            if (!undecided.has(getter)) return r;
           }
           let target: PropertyDescriptor | undefined;
           let inner: { value: unknown } | undefined;
@@ -368,7 +372,10 @@ export namespace Delegation {
             }
             o = Object.getPrototypeOf(o);
           }
-          if (target) _rememberInherited(_, method);
+          if (target) {
+            settled = true;
+            _rememberInherited(_, method);
+          }
           const set = Object.getOwnPropertyDescriptor(owner, methodName)?.set;
           if (target && typeof target.value !== "function") {
             Object.defineProperty(owner, methodName, { configurable: true, enumerable, get, set });
@@ -439,21 +446,26 @@ export namespace Delegation {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  function _compileAtCallSite(
-    body: (this: Record<string, unknown>, ...args: unknown[]) => unknown,
-    file: string,
-    line: number,
-  ): (this: Record<string, unknown>, ...args: unknown[]) => unknown {
+  function _compileAtCallSite(body: Body, file: string, line: number): Body {
+    return _callSite(file, line)(body);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  type Body = (this: Record<string, unknown>, ...args: unknown[]) => unknown;
+
+  /** @noRailsEquivalent PERMANENT */
+  function _callSite(file: string, line: number): (body: Body) => Body {
     try {
       return new Function(
         "body",
         `${"\n".repeat(Math.max(0, line - 3))}return function (...args) { return body.apply(this, args); };\n//# sourceURL=${file.replace(/[^/]*$/, "./$&")}`,
-      )(body) as (this: Record<string, unknown>, ...args: unknown[]) => unknown;
+      ) as (body: Body) => Body;
     } catch (e) {
       if (!(e instanceof EvalError)) throw e;
-      return function (this: Record<string, unknown>, ...args: unknown[]) {
-        return body.apply(this, args);
-      };
+      return (body) =>
+        function (this: Record<string, unknown>, ...args: unknown[]) {
+          return body.apply(this, args);
+        };
     }
   }
 
