@@ -331,9 +331,10 @@ function timeInitParse(
           );
         }
         const ndigits = frac.length;
-        if (ndigits <= TIME_SCALE_NUMDIGITS) {
-          subsec = Number(frac) * 10 ** (TIME_SCALE_NUMDIGITS - ndigits);
-        } else {
+        subsec = Number(frac);
+        if (ndigits < TIME_SCALE_NUMDIGITS) {
+          subsec *= 10 ** (TIME_SCALE_NUMDIGITS - ndigits);
+        } else if (ndigits > TIME_SCALE_NUMDIGITS) {
           subsec = new Rational(BigInt(frac), 10n ** BigInt(ndigits - TIME_SCALE_NUMDIGITS));
         }
       }
