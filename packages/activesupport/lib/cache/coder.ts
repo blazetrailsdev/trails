@@ -4,7 +4,7 @@ import { transformValues } from "@blazetrails/ruby-compat/hash";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { b } from "@blazetrails/ruby-compat/string/b";
-import { byteslice } from "@blazetrails/ruby-compat/string/byte-methods";
+import { byteslice, rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { forceEncoding, rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { rbStrPlus } from "@blazetrails/ruby-compat/string/method-table";
 import { rbStrStartWith } from "@blazetrails/ruby-compat/string/sub";
@@ -193,9 +193,9 @@ export class Coder {
     string: string | Uint8Array,
     threshold: number,
   ): string | Uint8Array | undefined {
-    if (this.compressor && b(string).length >= threshold) {
+    if (this.compressor && rbStrBytesize(string) >= threshold) {
       const compressed = this.compressor.deflate(string);
-      if (b(compressed).length < b(string).length) return compressed;
+      if (rbStrBytesize(compressed) < rbStrBytesize(string)) return compressed;
     }
     return undefined;
   }

@@ -117,6 +117,51 @@ describe("copy protocol over a method_missing Proxy", () => {
     expect(copy.x).toBe(1);
   });
 
+  it("copies a plain Array without reading its descriptors", () => {
+    const array = Array.from({ length: 60 }, (_, i) => `tag${i}`);
+    const descriptors = vi.spyOn(Object, "getOwnPropertyDescriptors");
+    const copies = [rbObjDup(array), rbObjClone(array), rbObjDup([]), rbObjDup([undefined])];
+    const descriptorCalls = descriptors.mock.calls.length;
+    descriptors.mockRestore();
+    expect(descriptorCalls).toBe(0);
+    expect(copies).toEqual([array, array, [], [undefined]]);
+    expect(copies[0]).not.toBe(array);
+  });
+
+  it("copies an Array's own properties, holes, accessors and class", () => {
+    const named = Object.assign(["a", "b"], { ivar: 1 });
+    expect(rbObjDup(named).ivar).toBe(1);
+
+    const hidden = Object.defineProperty(["a"], "hidden", { value: 2, enumerable: false });
+    expect(Object.getOwnPropertyDescriptor(rbObjClone(hidden), "hidden")).toMatchObject({
+      value: 2,
+      enumerable: false,
+    });
+
+    const holed = ["a", "b", "c"];
+    delete holed[1];
+    expect(1 in rbObjDup(holed)).toBe(false);
+    expect(1 in rbObjDup(Object.assign(holed, { ivar: 1 }))).toBe(false);
+
+    let reads = 0;
+    const accessor = Object.defineProperty(["a"], 0, { get: () => ++reads, enumerable: true });
+    const copy = rbObjDup(accessor);
+    expect(reads).toBe(0);
+    expect(typeof Object.getOwnPropertyDescriptor(copy, 0)?.get).toBe("function");
+
+    class List extends Array<string> {}
+    expect(rbObjDup(List.of("a", "b"))).toBeInstanceOf(List);
+  });
+
+  it("thaws a frozen Array in dup and keeps it frozen in clone", () => {
+    const frozen = Object.freeze(["a", "b"]) as string[];
+    const dup = rbObjDup(frozen);
+    dup.push("c");
+    dup[0] = "z";
+    expect(dup).toEqual(["z", "b", "c"]);
+    expect(Object.isFrozen(rbObjClone(frozen))).toBe(true);
+  });
+
   it("copies an all-data object by assignment rather than through its descriptors", () => {
     const assigned: PropertyKey[] = [];
     const proto = new Proxy(
