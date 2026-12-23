@@ -109,8 +109,8 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1165042,
-      "reason": "Drift already on main within tolerance (ENV.update/replace, ScriptError, trails#11655); File.mtime/mtimeAsync/extname accepting a Pathname through rbGetPath tips it 2 bytes over (trails#11653)"
+      "value": 1176892,
+      "reason": "6KB of drift already on main (1171055 at 08eec0a973); OptionParser's order/permute, typed arguments and summarize, and SSLContext#_setup's certificate, key and ciphers add about 6KB (trails#11758)"
     },
     "unpacked": {
       "value": 5778666,
