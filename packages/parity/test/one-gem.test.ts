@@ -110,7 +110,7 @@ describe("a repository that is one gem", () => {
   }, 60_000);
 
   it("refuses a command that only trails has", async () => {
-    for (const name of ["pipeline:query", "stats:sync", "guards"])
+    for (const name of ["pipeline:query", "stats:sync", "guards", "api:deps", "api:deps:lint"])
       await reds(name, `"${name}" runs only in the trails repository`);
   }, 60_000);
 });

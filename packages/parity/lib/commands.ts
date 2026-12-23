@@ -20,8 +20,8 @@ const LINT_HEAP = 10240;
 
 /** The gates that read files only the trails repository has; the bin refuses them elsewhere. */
 export const TRAILS_ONLY: ReadonlySet<string> = new Set(
-  `parity:app parity:api:conventions parity:api:drift parity:api:receipts:gate parity:bump:dry-run
-  parity:bump:stories parity:changed parity:guards parity:legacy-names parity:packages
+  `parity:app parity:api:conventions parity:api:deps parity:api:deps:lint parity:api:drift
+  parity:api:receipts:gate parity:bump:dry-run parity:bump:stories parity:changed parity:guards parity:legacy-names parity:packages
   parity:pipeline:query parity:pipeline:schema parity:pipeline:validate parity:pre-push
   parity:ruby-compat:native parity:ruby-compat:native-forms parity:skips:stories parity:staged
   parity:test:closure parity:types:casts stats:sync vendor:mirrors`.split(/\s+/),
