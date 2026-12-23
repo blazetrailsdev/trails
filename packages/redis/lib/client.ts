@@ -502,7 +502,10 @@ export class SentinelConfig extends Config {
     return this._config != null;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
   config(): Promise<Config> {
     return this._mutex.synchronize(
       async () =>
@@ -512,7 +515,10 @@ export class SentinelConfig extends Config {
     );
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
   sentinelsToConfigs(sentinels: unknown[]): Config[] {
     return sentinels.map((sentinel) =>
       typeof sentinel === "string"
@@ -521,7 +527,10 @@ export class SentinelConfig extends Config {
     );
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
   async resolveMaster(): Promise<Config> {
     try {
       const config = await this.eachSentinel(async (sentinelClient) => {
@@ -545,14 +554,20 @@ export class SentinelConfig extends Config {
     );
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
   sentinelClient(sentinelConfig: Config): Client {
     const client = this._sentinels.get(sentinelConfig) ?? sentinelConfig.newClient();
     this._sentinels.set(sentinelConfig, client);
     return client;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
   async resolveReplica(): Promise<Config> {
     try {
       const config = await this.eachSentinel(async (sentinelClient) => {
@@ -581,7 +596,10 @@ export class SentinelConfig extends Config {
     );
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
   async eachSentinel(
     block: (sentinelClient: Client) => Promise<Config | null>,
   ): Promise<Config | null> {
@@ -611,7 +629,10 @@ export class SentinelConfig extends Config {
     return null;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
   async refreshSentinels(sentinelClient: Client): Promise<void> {
     const reply = await sentinelClient.call("SENTINEL", "sentinels", this.name);
     const sentinels = (this._toListOfHash?.(reply) ?? (reply as Reply[])).map((sentinel) => ({
@@ -838,7 +859,10 @@ export class Client {
     return this.config.password;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
   call(...command: unknown[]): Promise<unknown> {
     return this.ensureConnected(() =>
       this.send(command, Math.ceil(this.config.readTimeout * 1000)),
