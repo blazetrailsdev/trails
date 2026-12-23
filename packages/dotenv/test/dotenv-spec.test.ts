@@ -1,13 +1,13 @@
 import type {} from "@blazetrails/vitest-matchers";
-import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi, type Mock } from "vitest";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
-import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
-import { env as ENV, setEnv, stderr, stdout } from "@blazetrails/ruby-compat/process-adapter";
+import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import { captureOutput, fixturePath } from "./spec-helper.js";
 
 import { Dotenv } from "../lib/dotenv.js";
 
@@ -28,30 +28,6 @@ vi.mock("@blazetrails/ruby-compat/process-adapter", async (importOriginal) => {
     },
   };
 });
-
-const __dir__ = File.dirname(import.meta.filename);
-
-function fixturePath(...parts: string[]) {
-  return new Pathname(__dir__).join("./fixtures", ...parts);
-}
-
-function captureOutput(block: () => unknown): string {
-  let output = "";
-  const write = (chunk: unknown) => {
-    output += String(chunk);
-    return true;
-  };
-  const spies = [
-    vi.spyOn(stderr, "write").mockImplementation(write),
-    vi.spyOn(stdout, "write").mockImplementation(write),
-  ];
-  try {
-    block();
-    return output;
-  } finally {
-    for (const spy of spies) spy.mockRestore();
-  }
-}
 
 function receiveNewAndCallOriginal() {
   const { Environment } = Dotenv;
@@ -164,7 +140,6 @@ describe("Dotenv", () => {
   let savedPwd: string;
 
   beforeEach(() => {
-    Dotenv.save();
     savedPwd = Dir.pwd();
     Dir.chdir(File.expandPath("../fixtures", import.meta.filename));
   });
@@ -172,8 +147,6 @@ describe("Dotenv", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     Dir.chdir(savedPwd);
-    Dotenv.restore();
-    stubbed.ENV = null;
   });
 
   describe("load", () => {
@@ -536,6 +509,9 @@ describe("Dotenv", () => {
     });
 
     it("can save and restore stubbed ENV", () => {
+      onTestFinished(() => {
+        stubbed.ENV = null;
+      });
       stubbed.ENV = { ...(ENV as Record<string, string>), STUBBED: "1" };
       Dotenv.save();
       stubbed.ENV["MODIFIED"] = "1";

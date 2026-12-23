@@ -2008,6 +2008,7 @@ export const SOURCES: readonly UpstreamSource[] = [
         libPath: "lib/dotenv",
         libEntryFile: "lib/dotenv.rb",
         testPath: "spec",
+        extraTestPaths: ["test"],
       },
     ],
   },
