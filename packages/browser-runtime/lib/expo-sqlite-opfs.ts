@@ -104,6 +104,14 @@ function askHolder(app: string): Promise<Uint8Array | null> {
   }).finally(() => channel.close());
 }
 
+async function hasOpfs(): Promise<boolean> {
+  if (typeof navigator.storage?.getDirectory !== "function") return false;
+  return navigator.storage.getDirectory().then(
+    () => true,
+    () => false,
+  );
+}
+
 export async function openSqlite(
   app: string,
   starter: string | null,
@@ -121,7 +129,7 @@ export async function openSqlite(
     const held = await askHolder(app);
     return held ? memory(held, "holder") : memory(await fetchImage(starter), "starter");
   };
-  if (typeof navigator.storage?.getDirectory !== "function") {
+  if (!(await hasOpfs())) {
     return memory(kept ?? legacy?.db ?? (await fetchImage(starter)), "memory");
   }
   if (!owner) return fallback();

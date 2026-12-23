@@ -5,26 +5,21 @@ type Manifest = Record<string, Record<string, string> | undefined>;
 
 const WORKSPACE = File.expandPath("../../../..", import.meta.dirname);
 
-const OWNERS: Record<string, string> = {
-  "@types/node": "packages/trailties",
-  "@parcel/watcher": "packages/listen",
-  playwright: "packages/actiontext",
-};
-
-const ALIASES: Record<string, string> = { typescript: "typescript-6" };
-
-async function manifest(dir: string): Promise<Manifest> {
-  return JSON.parse(await File.readAsync(File.join(WORKSPACE, dir, "package.json"))) as Manifest;
+async function readJson<T>(path: string): Promise<T> {
+  return JSON.parse(await File.readAsync(File.join(WORKSPACE, path))) as T;
 }
 
 export async function expectWorkspaceRanges(pkg: Manifest): Promise<void> {
+  const { aliases, trailties: owners } = await readJson<
+    Record<"aliases" | "trailties", Record<string, string>>
+  >("scripts/deps/range-owners.json");
   for (const [name, range] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) {
     if (name.startsWith("@blazetrails/") || range === "*") continue;
-    const owner = await manifest(OWNERS[name] ?? ".");
-    const key = ALIASES[name] ?? name;
+    const owner = await readJson<Manifest>(`${owners[name] ?? "."}/package.json`);
+    const key = aliases[name] ?? name;
     const declared = ["dependencies", "devDependencies", "optionalDependencies"]
       .map((field) => owner[field]?.[key]?.replace(`npm:${name}@`, ""))
       .filter((r) => r != null);
-    expect(declared, `${name} in ${OWNERS[name] ?? "the root package.json"}`).toContain(range);
+    expect(declared, `${name} in ${owners[name] ?? "the root package.json"}`).toContain(range);
   }
 }

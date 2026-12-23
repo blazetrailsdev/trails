@@ -2,10 +2,10 @@
   import "@fontsource-variable/bricolage-grotesque";
   import "@fontsource-variable/instrument-sans";
   import "@fontsource-variable/jetbrains-mono";
-  import "$lib/brand.css";
-  import { base } from "$app/paths";
+  import "#lib/brand.css";
+  import { resolve } from "$app/paths";
   import { onMount, untrack } from "svelte";
-  import { startFlowField } from "$lib/flow-field";
+  import { startFlowField } from "#lib/flow-field.ts";
 
   let { data } = $props();
   const trailsVersion = untrack(() => data.trailsVersion);
@@ -15,13 +15,13 @@
 
   const navLeft = [
     { label: "Source", href: repo },
-    { label: "API", href: `${base}/docs/api/README` },
-    { label: "Playground", href: `${base}/playground/` },
+    { label: "API", href: resolve("docs/api/README") },
+    { label: "Playground", href: resolve("playground/") },
   ];
   const navRight = [
-    { label: "Docs", href: `${base}/docs/` },
-    { label: "Guides", href: `${base}/docs/guides/` },
-    { label: "JS-native", href: `${base}/is-js-native`, current: true },
+    { label: "Docs", href: resolve("docs/") },
+    { label: "Guides", href: resolve("docs/guides/") },
+    { label: "JS-native", href: resolve("/is-js-native"), current: true },
   ];
 
   const script = [
@@ -163,7 +163,7 @@
 
   <nav class="nav">
     <ul class="left">{#each navLeft as l}<li><a href={l.href}>{l.label}</a></li>{/each}</ul>
-    <a href="{base}/" class="mark" title="BlazeTrails home">
+    <a href={resolve("/")} class="mark" title="BlazeTrails home">
       <span class="wm" aria-hidden="true"><span class="blaze">blaze</span><span class="trails">trails</span></span>
       <span class="sr-only">blazetrails</span>
     </a>
@@ -219,8 +219,8 @@
     <h2>Modern frontend.<br />Your framework.</h2>
     <p class="intro">One language, backend and frontend: models, controllers and views are TypeScript, and your UI can be too.</p>
     <div class="trio">
-      <div><h3>Vite serves your assets.</h3><p>trails ports <code>vite_ruby</code> and <code>vite_rails</code>, so <code>trails new</code> gives you a Vite dev server with hot reloading and a production manifest. Every generated <code>vite.config.ts</code> adds <a href="{base}/docs/api/@blazetrails/vite-plugin-trails/README"><code>@blazetrails/vite-plugin-trails</code></a>, which runs Zeitwerk&rsquo;s autoloading through Vite&rsquo;s import graph, so there is nothing to wire up in <code>config/environment.ts</code> and vitest loads your app through the same graph. By default Vite runs beside <code>trails server</code> in a second process, as Rails does. Or create the app with <code>--dev-server=in-process</code>: <code>trails server</code> then loads your app through Vite&rsquo;s module runner, one process serves the app and its assets, and a changed file reloads through Vite&rsquo;s hot update. Both are supported. <code>vite build</code> bundles the app for a Node server, a Cloudflare Worker or Lambda. The app generator also accepts bun, webpack, esbuild or rollup.</p></div>
-      <div><h3>Bring your own frontend.</h3><p>Use React, Ember.js, Svelte or Vue through Vite, or skip the single-page app and update pages over the wire with <a href="{base}/docs/api/@blazetrails/turbo/README">Turbo</a> and <a href="{base}/docs/api/@blazetrails/stimulus/README">Stimulus</a>, using Hotwire&rsquo;s official npm packages.</p></div>
+      <div><h3>Vite serves your assets.</h3><p>trails ports <code>vite_ruby</code> and <code>vite_rails</code>, so <code>trails new</code> gives you a Vite dev server with hot reloading and a production manifest. Every generated <code>vite.config.ts</code> adds <a href={resolve("docs/api/@blazetrails/vite-plugin-trails/README")}><code>@blazetrails/vite-plugin-trails</code></a>, which runs Zeitwerk&rsquo;s autoloading through Vite&rsquo;s import graph, so there is nothing to wire up in <code>config/environment.ts</code> and vitest loads your app through the same graph. By default Vite runs beside <code>trails server</code> in a second process, as Rails does. Or create the app with <code>--dev-server=in-process</code>: <code>trails server</code> then loads your app through Vite&rsquo;s module runner, one process serves the app and its assets, and a changed file reloads through Vite&rsquo;s hot update. Both are supported. <code>vite build</code> bundles the app for a Node server, a Cloudflare Worker or Lambda. The app generator also accepts bun, webpack, esbuild or rollup.</p></div>
+      <div><h3>Bring your own frontend.</h3><p>Use React, Ember.js, Svelte or Vue through Vite, or skip the single-page app and update pages over the wire with <a href={resolve("docs/api/@blazetrails/turbo/README")}>Turbo</a> and <a href={resolve("docs/api/@blazetrails/stimulus/README")}>Stimulus</a>, using Hotwire&rsquo;s official npm packages.</p></div>
       <div><h3>pnpm and bun.</h3><p>A new app is a pnpm project, and trails installs just as easily with bun. Move an app to bun and the generators follow: the install tasks see <code>bun.lockb</code> and use bun.</p></div>
     </div>
   </section>
@@ -293,8 +293,8 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
     <h2>See it run.</h2>
     <p class="intro">The playground boots a full trails app, models to views, in this browser tab.</p>
     <div class="buttons">
-      <a class="button" href="{base}/playground/">Open the playground</a>
-      <a class="button ghost" href="{base}/docs/guides/">Read the guides</a>
+      <a class="button" href={resolve("playground/")}>Open the playground</a>
+      <a class="button ghost" href={resolve("docs/guides/")}>Read the guides</a>
     </div>
   </div></section>
 

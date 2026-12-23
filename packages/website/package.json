@@ -6,6 +6,9 @@
   "exports": {
     "./package.json": "./package.json"
   },
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  },
   "scripts": {
     "dev": "vite dev --host",
     "build": "pnpm run playground:build && vite build && pnpm run docs:build",
@@ -27,16 +30,16 @@
     "@fontsource-variable/bricolage-grotesque": "5.3.2",
     "@fontsource-variable/instrument-sans": "5.3.1",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
-    "@sveltejs/adapter-static": "^3.0.11",
-    "@sveltejs/kit": "^2.70.4",
-    "@sveltejs/vite-plugin-svelte": "^7.0.0",
+    "@sveltejs/adapter-static": "^4.0.2",
+    "@sveltejs/kit": "^3.7.0",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tailwindcss/vite": "^4.0.0",
     "@types/node": "26.6.12",
     "@types/path-browserify": "^1.0.3",
     "miniflare": "5.20261216.0",
     "monaco-editor": "0.58.0",
-    "playwright": "1.60.0",
-    "shiki": "2.5.0",
+    "playwright": "1.65.2",
+    "shiki": "4.8.2",
     "svelte": "^5.62.0",
     "tailwindcss": "^4.0.0",
     "typedoc": "0.28.20",

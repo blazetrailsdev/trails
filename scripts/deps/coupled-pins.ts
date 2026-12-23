@@ -29,10 +29,6 @@ export const COUPLED_PINS: readonly { matches: RegExp; follows: string }[] = [
     follows: "the Expo SDK line of examples/react-native-notes",
   },
   {
-    matches: /^playwright(-core)?$/,
-    follows: "story website-playground-webkit-smoke-on-playwright-1-65",
-  },
-  {
     matches: /^websocket-driver$/,
     follows: "RFC 0284-npm-dependency-upgrades: 0.8 rejects the handshake Rails' gem accepts",
   },
