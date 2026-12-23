@@ -1,5 +1,6 @@
 import { Hash, eachPair, hashAref } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { rbInspect, rtest } from "@blazetrails/ruby-compat/object";
 import { PP } from "@blazetrails/ruby-compat/pp";
 import type { Env, Headers } from "./connection.js";
@@ -30,38 +31,41 @@ export class Formatter {
     logLevel: "info",
   });
 
-  protected logger: LogTarget;
-  protected filters: [string | RegExp, string][] = [];
-  protected options: Required<FormatterOptions>;
+  #logger: LogTarget;
+  #filters: [string | RegExp, string][] = [];
+  #options: Required<FormatterOptions>;
 
   /** @noRailsEquivalent PERMANENT */
   constructor({ logger, options }: { logger: unknown; options: FormatterOptions }) {
-    this.logger = logger as LogTarget;
-    this.options = { ...Formatter.DEFAULT_OPTIONS, ...options };
+    this.#logger = logger as LogTarget;
+    this.#options = { ...Formatter.DEFAULT_OPTIONS, ...options };
   }
 
   /** @noRailsEquivalent PERMANENT */
   request(env: Env): void {
-    this.log("request", () => `${env.method.toUpperCase()} ${this.applyFilters(String(env.url))}`);
+    this.#log(
+      "request",
+      () => `${env.method.toUpperCase()} ${this.#applyFilters(String(env.url))}`,
+    );
 
-    if (this.isLog("headers", "request")) this.logHeaders("request", env.requestHeaders);
-    if (rtest(env.body) && this.isLog("bodies", "request")) this.logBody("request", env.body);
+    if (this.#isLog("headers", "request")) this.#logHeaders("request", env.requestHeaders);
+    if (rtest(env.body) && this.#isLog("bodies", "request")) this.#logBody("request", env.body);
   }
 
   /** @noRailsEquivalent PERMANENT */
   response(env: Env): void {
-    this.log("response", () => `Status ${env.status}`);
+    this.#log("response", () => `Status ${env.status}`);
 
-    if (this.isLog("headers", "response")) this.logHeaders("response", env.responseHeaders!);
-    if (rtest(env.body) && this.isLog("bodies", "response")) this.logBody("response", env.body);
+    if (this.#isLog("headers", "response")) this.#logHeaders("response", env.responseHeaders!);
+    if (rtest(env.body) && this.#isLog("bodies", "response")) this.#logBody("response", env.body);
   }
 
   /** @noRailsEquivalent PERMANENT */
   filter(filterWord: string | RegExp, filterReplacement: string): void {
-    this.filters.push([filterWord, filterReplacement]);
+    this.#filters.push([filterWord, filterReplacement]);
   }
 
-  protected dumpHeaders(headers: Headers): string {
+  #dumpHeaders(headers: Headers): string {
     const lines: string[] = [];
     // eslint-disable-next-line blazetrails/ruby-compat-native-required -- headers is a Hash (Map), which eachPair dispatches
     eachPair(headers as unknown as Record<string, string>, (k, v) =>
@@ -73,18 +77,20 @@ export class Formatter {
   /** @noRailsEquivalent PERMANENT */
   dumpBody(body: unknown): string {
     if (typeof body === "string") return body;
-    let output = "";
-    void PP.pp(body, { write: (str: string) => (output += str) } as never);
-    return output;
+    const out = new StringIO();
+    if (PP.pp(body, out) instanceof Promise) {
+      throw new TypeError("dump_body needs a synchronous pretty_print");
+    }
+    return out.string();
   }
 
-  private isLog(option: "headers" | "bodies", type: "request" | "response"): boolean {
-    const value = this.options[option];
+  #isLog(option: "headers" | "bodies", type: "request" | "response"): boolean {
+    const value = this.#options[option];
     return rtest(rbObjIsKindOf(value, Hash) ? hashAref(value as object, type) : value);
   }
 
-  private applyFilters(output: string): string {
-    for (const [pattern, replacement] of this.filters) {
+  #applyFilters(output: string): string {
+    for (const [pattern, replacement] of this.#filters) {
       output = output.replaceAll(
         typeof pattern === "string" || pattern.global
           ? pattern
@@ -95,16 +101,16 @@ export class Formatter {
     return output;
   }
 
-  private log(type: string, block: () => string): void {
-    const level = this.options.logLevel as LogLevel;
-    this.logger[LOG_LEVELS.includes(level) ? level : "info"](type, block);
+  #log(type: string, block: () => string): void {
+    const level = this.#options.logLevel as LogLevel;
+    this.#logger[LOG_LEVELS.includes(level) ? level : "info"](type, block);
   }
 
-  private logHeaders(type: string, headers: Headers): void {
-    this.log(type, () => this.applyFilters(this.dumpHeaders(headers)));
+  #logHeaders(type: string, headers: Headers): void {
+    this.#log(type, () => this.#applyFilters(this.#dumpHeaders(headers)));
   }
 
-  private logBody(type: string, body: unknown): void {
-    this.log(type, () => this.applyFilters(this.dumpBody(body)));
+  #logBody(type: string, body: unknown): void {
+    this.#log(type, () => this.#applyFilters(this.dumpBody(body)));
   }
 }

@@ -5,12 +5,12 @@ import { Base } from "./base.js";
 
 export class Implicit extends Base {
   authorizeParams(params: Params = {}): Params {
-    return { ...params, response_type: "token", client_id: this.client.id };
+    return { ...params, response_type: "token", client_id: this._client.id };
   }
 
   authorizeUrl(params: Params = {}): string {
     this.assertValidParams(params);
-    return this.client.authorizeUrl({ ...this.authorizeParams(), ...params });
+    return this._client.authorizeUrl({ ...this.authorizeParams(), ...params });
   }
 
   getToken(..._args: unknown[]): never {

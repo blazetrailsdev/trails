@@ -42,20 +42,22 @@ export class Response {
   declare private _parsed?: unknown;
   declare private _parser?: unknown;
 
-  private static parsers: Record<string, Parser> = Object.assign(Object.create(null), {
+  /** @internal */
+  static _parsers: Record<string, Parser> = Object.assign(Object.create(null), {
     query: (body: string) => Utils.parseQuery(body),
     text: (body: unknown) => body,
   });
 
-  private static contentTypes: Record<string, string> = Object.assign(Object.create(null), {
+  /** @internal */
+  static _contentTypes: Record<string, string> = Object.assign(Object.create(null), {
     "application/x-www-form-urlencoded": "query",
     "text/plain": "text",
   });
 
   static registerParser(key: string, mimeTypes: string | string[], block: Parser): void {
-    this.parsers[key] = block;
+    this._parsers[key] = block;
     for (const mimeType of [mimeTypes].flat()) {
-      this.contentTypes[mimeType] = key;
+      this._contentTypes[mimeType] = key;
     }
   }
 
@@ -134,11 +136,11 @@ export class Response {
     if (typeof parseOption === "function" || rbObjRespondTo(parseOption, "call")) {
       parser = parseOption;
     } else if (rtest(parseOption)) {
-      parser = Response.parsers[parseOption as string];
+      parser = Response._parsers[parseOption as string];
     }
     this._parser = parser ?? null;
 
-    this._parser ??= Response.parsers[Response.contentTypes[this.contentType()!]] ?? null;
+    this._parser ??= Response._parsers[Response._contentTypes[this.contentType()!]] ?? null;
     return this._parser;
   }
 }

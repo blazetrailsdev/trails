@@ -31,7 +31,7 @@ export class Assertion extends Base {
     const assertion = this.buildAssertion(claims, encodingOpts);
     const params = this.buildRequest(assertion, requestOpts);
 
-    return this.client.getToken<T>(params, responseOpts);
+    return this._client.getToken<T>(params, responseOpts);
   }
 
   /** @internal */

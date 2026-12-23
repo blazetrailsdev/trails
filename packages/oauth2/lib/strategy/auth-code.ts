@@ -6,12 +6,12 @@ import { Base } from "./base.js";
 
 export class AuthCode extends Base {
   authorizeParams(params: Params = {}): Params {
-    return { ...params, response_type: "code", client_id: this.client.id };
+    return { ...params, response_type: "code", client_id: this._client.id };
   }
 
   authorizeUrl(params: Params = {}): string {
     this.assertValidParams(params);
-    return this.client.authorizeUrl({ ...this.authorizeParams(), ...params });
+    return this._client.authorizeUrl({ ...this.authorizeParams(), ...params });
   }
 
   async getToken<T = AccessToken>(
@@ -22,7 +22,7 @@ export class AuthCode extends Base {
     params = {
       grant_type: "authorization_code",
       code: code,
-      ...this.client.redirectionParams(),
+      ...this._client.redirectionParams(),
       ...params,
     };
     const paramsDup = { ...params };
@@ -34,7 +34,7 @@ export class AuthCode extends Base {
       }
     }
 
-    return this.client.getToken<T>(paramsDup, opts);
+    return this._client.getToken<T>(paramsDup, opts);
   }
 
   /** @internal */

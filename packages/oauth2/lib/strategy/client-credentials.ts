@@ -13,7 +13,7 @@ export class ClientCredentials extends Base {
     opts: AccessTokenOptions = {},
   ): Promise<T | null> {
     params = { ...params, grant_type: "client_credentials" };
-    return this.client.getToken<T>(params, opts);
+    return this._client.getToken<T>(params, opts);
   }
 }
 

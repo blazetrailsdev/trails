@@ -11,7 +11,7 @@ import type { HashKlass } from "./snaky-hash/support/a-serialized-hash.js";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a parsed document, read by key
 type Params = Record<string, any>;
-type Registry = { parsers: object; contentTypes: object };
+type Registry = { _parsers: object; _contentTypes: object };
 
 const { Response } = OAuth2;
 const HTML = "<!DOCTYPE html><html><head></head><body></body></html>";
@@ -51,7 +51,7 @@ describe("OAuth2::Response", () => {
     });
 
     it("adds to the content types and parsers", () => {
-      const { parsers, contentTypes } = Response as unknown as Registry;
+      const { _parsers: parsers, _contentTypes: contentTypes } = Response as unknown as Registry;
       expect(Object.keys(parsers)).toContain("foobar");
       expect(Object.keys(contentTypes)).toContain("application/foo-bar");
     });

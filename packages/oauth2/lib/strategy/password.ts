@@ -20,7 +20,7 @@ export class Password extends Base {
       password: password,
       ...params,
     };
-    return this.client.getToken<T>(params, opts);
+    return this._client.getToken<T>(params, opts);
   }
 }
 

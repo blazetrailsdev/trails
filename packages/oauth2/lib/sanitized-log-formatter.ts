@@ -7,6 +7,7 @@ import type { Generic } from "@blazetrails/ruby-compat/uri";
 import type { Env } from "./connection.js";
 import { Formatter, type FormatterOptions } from "./logging-formatter.js";
 
+/** @noRailsEquivalent PERMANENT */
 function hashPairs(node: unknown): [unknown, unknown][] {
   const pairs: [unknown, unknown][] = [];
   // eslint-disable-next-line blazetrails/ruby-compat-native-required -- node may be a Hash (Map), which eachPair dispatches
@@ -17,9 +18,12 @@ function hashPairs(node: unknown): [unknown, unknown][] {
 export class SanitizedLogFormatter extends Formatter {
   static readonly CONTEXTUAL_KEYS: readonly string[] = Object.freeze(["code"]);
 
-  private filteredKeys: readonly string[];
-  private label: string;
-  private codeContext: boolean;
+  /** @internal */
+  _filteredKeys: readonly string[];
+  /** @internal */
+  _label: string;
+  /** @internal */
+  _codeContext: boolean;
 
   constructor({
     filteredKeys = null,
@@ -33,18 +37,18 @@ export class SanitizedLogFormatter extends Formatter {
   }) {
     super(options);
     const config = TopLevel.OAuth2!.config();
-    this.filteredKeys = Object.freeze(
+    this._filteredKeys = Object.freeze(
       (filteredKeys ?? (config.get("filteredDebugKeys") as unknown[])).map((key) =>
         rbObjAsString(key).toLowerCase(),
       ),
     );
-    this.label = rbObjAsString(label ?? config.get("filteredLabel"));
-    this.codeContext = false;
+    this._label = rbObjAsString(label ?? config.get("filteredLabel"));
+    this._codeContext = false;
   }
 
   override request(env: Env): void {
     this.withCodeContext(env, () => {
-      if (this.codeContext && env.url != null && (env.url.query ?? "").includes("code=")) {
+      if (this._codeContext && env.url != null && (env.url.query ?? "").includes("code=")) {
         const sanitizedEnv = rbObjDup(env);
         sanitizedEnv.url = this.sanitizeUrlCode(env.url);
         super.request(sanitizedEnv);
@@ -62,10 +66,10 @@ export class SanitizedLogFormatter extends Formatter {
     if (body instanceof Uint8Array) body = strNew(body);
     if (rbObjIsKindOf(body, Hash) || Array.isArray(body)) {
       return super.dumpBody(
-        this.redactStructured(body, { seen: new Map(), codeSensitive: this.codeContext }),
+        this.redactStructured(body, { seen: new Map(), codeSensitive: this._codeContext }),
       );
     } else if (typeof body === "string") {
-      return super.dumpBody(this.codeContext ? this.redactCodeInString(body) : body);
+      return super.dumpBody(this._codeContext ? this.redactCodeInString(body) : body);
     } else {
       return super.dumpBody(body);
     }
@@ -77,14 +81,14 @@ export class SanitizedLogFormatter extends Formatter {
    */
   private redactCodeInString(body: string): string {
     return scrub(body)
-      .replace(/\bcode=[^&\s"']+/g, () => `code=${this.label}`)
+      .replace(/\bcode=[^&\s"']+/g, () => `code=${this._label}`)
       .replace(
         /("code"\s*:\s*")[^"]*(")/gi,
-        (_, before: string, after: string) => `${before}${this.label}${after}`,
+        (_, before: string, after: string) => `${before}${this._label}${after}`,
       )
       .replace(
         /(("code"|code:)\s*=>?\s*")[^"]*(")/gi,
-        (_, before: string, _key: string, after: string) => `${before}${this.label}${after}`,
+        (_, before: string, _key: string, after: string) => `${before}${this._label}${after}`,
       );
   }
 
@@ -94,19 +98,19 @@ export class SanitizedLogFormatter extends Formatter {
     const pairs = (sanitized.query ?? "")
       .replaceAll("+", " ")
       .split("&")
-      .map((pair) => (pair.startsWith("code=") ? `code=${this.label}` : pair));
+      .map((pair) => (pair.startsWith("code=") ? `code=${this._label}` : pair));
     sanitized.query = pairs.join("&");
     return sanitized;
   }
 
   /** @internal */
   private withCodeContext<T>(env: Env, block: () => T): T {
-    const previous = this.codeContext;
-    this.codeContext = previous || this.isAuthorizationCodeRequest(env);
+    const previous = this._codeContext;
+    this._codeContext = previous || this.isAuthorizationCodeRequest(env);
     try {
       return block();
     } finally {
-      this.codeContext = previous;
+      this._codeContext = previous;
     }
   }
 
@@ -150,7 +154,7 @@ export class SanitizedLogFormatter extends Formatter {
         copy.set(
           key,
           this.isRedactKey(key, { redactCode: codeSensitive })
-            ? this.label
+            ? this._label
             : this.redactStructured(value, { seen, codeSensitive }),
         );
       }
@@ -165,7 +169,7 @@ export class SanitizedLogFormatter extends Formatter {
         for (const pair of node as [unknown, unknown][]) {
           copy.push(
             this.isRedactKey(pair[0], { redactCode: codeSensitive })
-              ? [pair[0], this.label]
+              ? [pair[0], this._label]
               : [pair[0], this.redactStructured(pair[1], { seen, codeSensitive })],
           );
         }
@@ -183,7 +187,7 @@ export class SanitizedLogFormatter extends Formatter {
   /** @internal */
   private isRedactKey(key: unknown, { redactCode }: { redactCode: boolean }): boolean {
     const name = rbObjAsString(key).replace(/^:/, "").toLowerCase();
-    if (this.filteredKeys.includes(name)) return true;
+    if (this._filteredKeys.includes(name)) return true;
 
     return redactCode && SanitizedLogFormatter.CONTEXTUAL_KEYS.includes(name);
   }

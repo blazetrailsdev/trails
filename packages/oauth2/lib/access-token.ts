@@ -35,6 +35,7 @@ import type { Response } from "./response.js";
 export type Mode =
   string | ((verb: string) => string | null) | Record<string, string | null | undefined>;
 
+/** @noRailsEquivalent PERMANENT */
 function iso8601(time: string): number {
   const match =
     /^\s*(-?\d+)-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d+)?(Z|[+-]\d\d(?::?\d\d)?)?\s*$/i.exec(
@@ -56,6 +57,7 @@ function iso8601(time: string): number {
   return Math.floor(date.getTime() / 1000) - offset;
 }
 
+/** @noRailsEquivalent PERMANENT */
 const now = () => Math.floor(Date.now() / 1000);
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type

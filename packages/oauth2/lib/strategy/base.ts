@@ -1,10 +1,11 @@
 import type { Client } from "../client.js";
 
 export class Base {
-  protected client: Client;
+  /** @internal */
+  _client: Client;
 
   constructor(client: Client) {
-    this.client = client;
+    this._client = client;
   }
 }
 
