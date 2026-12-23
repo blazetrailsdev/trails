@@ -3,6 +3,7 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 
 import { XML } from "./xml.js";
 import { HTML5 } from "./html5.js";
+import type { Document as Html4Document } from "./html4/document.js";
 import type { ElementDescription } from "./html4/element-description.js";
 import type { Node as CssNode } from "./css/node.js";
 import type { Parser as CssParser } from "./css/parser.js";
@@ -21,6 +22,7 @@ export { HTML5 };
 
 export const HTML4 = { name: "Nokogiri::HTML4" } as {
   name: string;
+  Document: typeof Html4Document;
   ElementDescription: typeof ElementDescription;
 };
 
@@ -54,6 +56,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "XmlNodeStruct"
     | "XmlNsStruct"
     | "XmlTreeCommonStruct"
+    | "htmlNewDoc"
     | "htmlTagLookup"
     | "xmlAddDocEntity"
     | "xmlCreateFileParserCtxt"
@@ -72,6 +75,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlStrdup"
     | "xmlSwitchEncodingName"
   > & {
+    htmlNewDoc(uri: string | null, externalId: string | null): number;
     htmlTagLookup(tag: string): number;
     xmlCreateFileParserCtxt(filename: string): number;
     xmlCreateMemoryParserCtxt(buffer: string | Uint8Array): number;
