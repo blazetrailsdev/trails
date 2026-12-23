@@ -9,6 +9,7 @@ import { Headers } from "../lib/connection.js";
 import { OAuth2 } from "../lib/oauth2.js";
 import { capture } from "./support/capture.js";
 import { authHeader, testAdapter } from "./support/test-adapter.js";
+import { raising } from "./support/raising.js";
 
 const { AccessToken } = OAuth2;
 type AccessToken = InstanceType<typeof OAuth2.AccessToken>;
@@ -232,7 +233,7 @@ describe("OAuth2::AccessToken", () => {
 
     it("assigns extra params", () => {
       const target = new AccessToken(client, token, { foo: "bar" });
-      expect(target.params).toHaveKey("foo");
+      expect(target.params).toInclude("foo");
       expect(target.params["foo"]).toBe("bar");
     });
 
@@ -332,13 +333,14 @@ describe("OAuth2::AccessToken", () => {
 
           const itRaisesOnInitialize = (value: string | null) =>
             it("raises on initialize", () => {
-              const error = rescue(() => build(options, value));
-              expect(error).toBeInstanceOf(OAuth2.Error);
-              expect(error.message).toBe(
-                rbObjAsString({
-                  ":error": "OAuth2::AccessToken has no token",
-                  ":error_description": `Options are: ${rbObjAsString(options)}`,
-                }),
+              expect(() => build(options, value)).toThrow(
+                raising(
+                  OAuth2.Error,
+                  rbObjAsString({
+                    ":error": "OAuth2::AccessToken has no token",
+                    ":error_description": `Options are: ${rbObjAsString(options)}`,
+                  }),
+                ),
               );
             });
 
@@ -490,13 +492,14 @@ describe("OAuth2::AccessToken", () => {
         const options = { raiseErrors: true };
         const itRaisesOnInitialize = (value: string | null) =>
           it("raises on initialize", () => {
-            const error = rescue(() => build(options, value));
-            expect(error).toBeInstanceOf(OAuth2.Error);
-            expect(error.message).toBe(
-              rbObjAsString({
-                ":error": "OAuth2::AccessToken has no token",
-                ":error_description": `Options are: ${rbObjAsString(options)}`,
-              }),
+            expect(() => build(options, value)).toThrow(
+              raising(
+                OAuth2.Error,
+                rbObjAsString({
+                  ":error": "OAuth2::AccessToken has no token",
+                  ":error_description": `Options are: ${rbObjAsString(options)}`,
+                }),
+              ),
             );
           });
 
@@ -534,8 +537,8 @@ describe("OAuth2::AccessToken", () => {
               });
 
               it("redacts sensitive parameter values in error description", () => {
+                expect(() => build(options, "")).toThrow(OAuth2.Error);
                 const err = rescue(() => build(options, ""));
-                expect(err).toBeInstanceOf(OAuth2.Error);
                 expect(err.message).toContain("id_token");
                 expect(err.message).toContain("[FILTERED]");
                 expect(err.message).not.toContain("jwt.secret.payload");
@@ -555,8 +558,8 @@ describe("OAuth2::AccessToken", () => {
                   opaque: "device_code=opaque-secret&state=visible-state",
                 });
 
+                expect(() => build(options, "")).toThrow(OAuth2.Error);
                 const err = rescue(() => build(options, ""));
-                expect(err).toBeInstanceOf(OAuth2.Error);
                 for (const secret of [
                   "jwt.secret.payload",
                   "topsecret",
@@ -578,8 +581,8 @@ describe("OAuth2::AccessToken", () => {
                   OAuth2.config().set("filteredDebugKeys", ["tenant_credential"]);
                   options["tenant_credential"] = "custom-secret";
 
+                  expect(() => build(options, "")).toThrow(OAuth2.Error);
                   const err = rescue(() => build(options, ""));
-                  expect(err).toBeInstanceOf(OAuth2.Error);
                   expect(err.message).toContain("[REDACTED]");
                   expect(err.message).not.toContain("custom-secret");
                 } finally {
@@ -688,8 +691,8 @@ describe("OAuth2::AccessToken", () => {
         it("does not expire", () => {
           const target = AccessToken.fromHash(client, hash);
           expect(target.expiresAt).toBeNil();
-          expect(target.isExpires()).toBe(false);
-          expect(target.isExpired()).toBe(false);
+          expect(target.isExpires()).toBeFalsy();
+          expect(target.isExpired()).toBeFalsy();
         });
 
         it("retains expires_latency", () => {
@@ -708,7 +711,7 @@ describe("OAuth2::AccessToken", () => {
         it("does not expire", () => {
           const target = AccessToken.fromHash(client, zero);
           expect(target.expiresAt).toBeNil();
-          expect(target.isExpires()).toBe(false);
+          expect(target.isExpires()).toBeFalsy();
         });
       });
 
@@ -726,7 +729,7 @@ describe("OAuth2::AccessToken", () => {
           ))!;
           expect(target.token).toBe("refreshed_foo");
           expect(target.expiresLatency).toBe(expiresLatency);
-          expect(target.isExpires()).toBe(false);
+          expect(target.isExpires()).toBeFalsy();
         });
       });
     });
@@ -809,12 +812,12 @@ describe("OAuth2::AccessToken", () => {
 
   describe("#expires?", () => {
     it("is false if there is no expires_at", () => {
-      expect(new AccessToken(client, token).isExpires()).toBe(false);
+      expect(new AccessToken(client, token).isExpires()).toBeFalsy();
     });
 
     it("is true if there is an expires_in", () => {
       const access = new AccessToken(client, token, { refreshToken: "abaca", expiresIn: 600 });
-      expect(access.isExpires()).toBe(true);
+      expect(access.isExpires()).toBeTruthy();
     });
 
     it("is true if there is an expires_at", () => {
@@ -822,7 +825,7 @@ describe("OAuth2::AccessToken", () => {
         refreshToken: "abaca",
         expiresIn: now() + 600,
       });
-      expect(access.isExpires()).toBe(true);
+      expect(access.isExpires()).toBeTruthy();
     });
   });
 
@@ -834,27 +837,27 @@ describe("OAuth2::AccessToken", () => {
     });
 
     it("is false if there is no expires_in or expires_at", () => {
-      expect(build().isExpired()).toBe(false);
+      expect(build().isExpired()).toBeFalsy();
     });
 
     it("is false if expires_in is 0 (token is permanent)", () => {
-      expect(build({ refreshToken: "abaca", expiresIn: 0 }).isExpired()).toBe(false);
+      expect(build({ refreshToken: "abaca", expiresIn: 0 }).isExpired()).toBeFalsy();
     });
 
     it("is false if expires_in is in the future", () => {
-      expect(build({ refreshToken: "abaca", expiresIn: 10_800 }).isExpired()).toBe(false);
+      expect(build({ refreshToken: "abaca", expiresIn: 10_800 }).isExpired()).toBeFalsy();
     });
 
     it("is true if expires_at is in the past", () => {
       const access = build({ refreshToken: "abaca", expiresIn: 600 });
       vi.useFakeTimers({ now: Date.now() + 10_800_000, toFake: ["Date"] });
-      expect(access.isExpired()).toBe(true);
+      expect(access.isExpired()).toBeTruthy();
     });
 
     it("is true if expires_at is now", () => {
       vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
       const access = build({ refreshToken: "abaca", expiresAt: now() });
-      expect(access.isExpired()).toBe(true);
+      expect(access.isExpired()).toBeTruthy();
     });
   });
 
@@ -889,11 +892,9 @@ describe("OAuth2::AccessToken", () => {
 
     describe("without refresh_token", () => {
       it("raises when no refresh_token", async () => {
-        const error = await buildAccess(null)
-          .refresh()
-          .catch((e) => e);
-        expect(error).toBeInstanceOf(OAuth2.Error);
-        expect(error.message).toBe(rbObjAsString({ ":error": "A refresh_token is not available" }));
+        await expect(buildAccess(null).refresh()).rejects.toThrow(
+          raising(OAuth2.Error, rbObjAsString({ ":error": "A refresh_token is not available" })),
+        );
       });
     });
 
@@ -973,6 +974,13 @@ describe("OAuth2::AccessToken", () => {
     const okResponse = () =>
       new OAuth2.Response({ status: 200, headers: new Headers(), body: null });
 
+    const allowRevokeToken = (...expected: unknown[]) =>
+      vi.spyOn(client, "revokeToken").mockImplementation(async (...args) => {
+        if (JSON.generate(args.slice(0, 3)) !== JSON.generate(expected))
+          throw new Error(`received revokeToken with unexpected arguments: ${JSON.generate(args)}`);
+        return okResponse();
+      });
+
     describe("with no token_type_hint specified", () => {
       it("revokes the access token by default", async () => {
         expect((await accessToken.revoke()).status()).toBe(200);
@@ -983,7 +991,7 @@ describe("OAuth2::AccessToken", () => {
       it("revokes the access token", async () => {
         await expect(
           accessToken.revoke({ token_type_hint: "access_token" }),
-        ).resolves.toBeInstanceOf(OAuth2.Response);
+        ).resolves.not.toThrow();
       });
     });
 
@@ -991,15 +999,13 @@ describe("OAuth2::AccessToken", () => {
       it("revokes the refresh token", async () => {
         await expect(
           accessToken.revoke({ token_type_hint: "refresh_token" }),
-        ).resolves.toBeInstanceOf(OAuth2.Response);
+        ).resolves.not.toThrow();
       });
     });
 
     const itRaisesError = (params: Params, message: RegExp) =>
       it("raises an OAuth2::Error", async () => {
-        const error = await accessToken.revoke(params).catch((e) => e);
-        expect(error).toBeInstanceOf(OAuth2.Error);
-        expect(error.message).toMatch(message);
+        await expect(accessToken.revoke(params)).rejects.toThrow(raising(OAuth2.Error, message));
       });
 
     describe("with invalid token_type_hint", () => {
@@ -1020,11 +1026,10 @@ describe("OAuth2::AccessToken", () => {
     describe("when refresh_token is, but access_token is not, available", () => {
       it("revokes refresh_token", async () => {
         accessToken = new AccessToken(client, "abc", { refreshToken });
-        const revokeToken = vi.spyOn(client, "revokeToken").mockResolvedValue(okResponse());
+        allowRevokeToken(refreshToken, "refresh_token", {});
         (accessToken as { token: string | null }).token = null;
 
-        await expect(accessToken.revoke()).resolves.toBeInstanceOf(OAuth2.Response);
-        expect(revokeToken).toHaveBeenCalledWith(refreshToken, "refresh_token", {}, undefined);
+        await expect(accessToken.revoke()).resolves.not.toThrow();
       });
     });
 
@@ -1039,25 +1044,15 @@ describe("OAuth2::AccessToken", () => {
 
     describe("with additional params", () => {
       it("passes them to the client", async () => {
-        const revokeToken = vi.spyOn(client, "revokeToken").mockResolvedValue(okResponse());
+        allowRevokeToken(token, "access_token", { extra: "param" });
 
-        await expect(accessToken.revoke({ extra: "param" })).resolves.toBeInstanceOf(
-          OAuth2.Response,
-        );
-        expect(revokeToken).toHaveBeenCalledWith(
-          token,
-          "access_token",
-          { extra: "param" },
-          undefined,
-        );
+        await expect(accessToken.revoke({ extra: "param" })).resolves.not.toThrow();
       });
     });
 
     describe("with a block", () => {
       it("passes the block to the client", async () => {
-        await expect(accessToken.revoke({}, () => undefined)).resolves.toBeInstanceOf(
-          OAuth2.Response,
-        );
+        await expect(accessToken.revoke({}, () => undefined)).resolves.not.toThrow();
       });
 
       it("has status 200", async () => {

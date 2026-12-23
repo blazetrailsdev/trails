@@ -57,15 +57,15 @@ describe("OAuth2::Error", () => {
 
   describe("attr_readers", () => {
     it("has code", () => {
-      expect(subject()).toHaveProperty("code");
+      expect(subject()).toRespondTo("code");
     });
 
     it("has description", () => {
-      expect(subject()).toHaveProperty("description");
+      expect(subject()).toRespondTo("description");
     });
 
     it("has response", () => {
-      expect(subject()).toHaveProperty("response");
+      expect(subject()).toRespondTo("response");
     });
   });
 
@@ -93,11 +93,14 @@ describe("OAuth2::Error", () => {
 
   const itDoesNotEncodeAHash = () =>
     describe("when the response is not an encodable thing", () => {
-      it("does not try to encode the message string", () => {
-        responseHeaders = { "Content-Type": "who knows" };
-        const responseBody = { text: "Coffee brewing failed" };
-        expect(responseBody).not.toRespondTo("encode");
+      const responseBody = { text: "Coffee brewing failed" };
 
+      beforeEach(() => {
+        responseHeaders = { "Content-Type": "who knows" };
+        expect(responseBody).not.toRespondTo("encode");
+      });
+
+      it("does not try to encode the message string", () => {
         expect(subject(responseBody).message).toBe(rbObjAsString(responseBody));
       });
     });
@@ -132,9 +135,11 @@ describe("OAuth2::Error", () => {
       itDoesNotEncodeAHash();
 
       describe("when using :json parser with non-encodable data", () => {
-        it("does not force encode the message", () => {
+        let responseBody: StirredHash;
+
+        beforeEach(() => {
           responseHeaders = { "Content-Type": "application/hal+json" };
-          const responseBody = new StirredHash();
+          responseBody = new StirredHash();
           responseBody.set("_links", {
             self: { href: "/orders/523" },
             warehouse: { href: "/warehouse/56" },
@@ -145,7 +150,9 @@ describe("OAuth2::Error", () => {
           responseBody.set("total", 10.2);
           expect(responseBody).not.toRespondTo("forceEncoding");
           expect(responseBody).toRespondTo("toStr");
+        });
 
+        it("does not force encode the message", () => {
           expect(subject(responseBody).message).toBe('{"hello":"\uFFFD Cool \uFFFD StirredHash"}');
         });
       });
@@ -159,11 +166,14 @@ describe("OAuth2::Error", () => {
       });
 
       describe("when using :xml parser with non-String-like thing", () => {
-        it("just returns the thing if it can", () => {
-          responseHeaders = { "Content-Type": "text/xml" };
-          const responseBody = { hello: ":world" };
-          expect(responseBody).not.toRespondTo("toStr");
+        const responseBody = { hello: ":world" };
 
+        beforeEach(() => {
+          responseHeaders = { "Content-Type": "text/xml" };
+          expect(responseBody).not.toRespondTo("toStr");
+        });
+
+        it("just returns the thing if it can", () => {
           expect(subject(responseBody).message).toBe(rbObjAsString({ hello: ":world" }));
         });
       });
@@ -328,14 +338,16 @@ describe("OAuth2::Error", () => {
       });
 
       describe("when using :xml parser with non-String-like thing", () => {
-        it("just returns whatever it can", () => {
+        beforeEach(() => {
           responseHash = {
             hello: ":world",
             error_description: "Short and stout",
             error: "i_am_a_teapot",
           };
           expect(responseHash).not.toRespondTo("toStr");
+        });
 
+        it("just returns whatever it can", () => {
           expect(lines(subject().message)).toEqual([
             "i_am_a_teapot: Short and stout\n",
             rbObjAsString({
@@ -349,10 +361,12 @@ describe("OAuth2::Error", () => {
     });
 
     describe("when using :xml parser with non-String-like thing", () => {
-      it("just returns the thing if it can", () => {
+      beforeEach(() => {
         responseHash = { hello: ":world" };
         expect(responseHash).not.toRespondTo("toStr");
+      });
 
+      it("just returns the thing if it can", () => {
         expect(subject().message).toBe(rbObjAsString({ hello: ":world" }));
       });
     });
@@ -442,9 +456,11 @@ describe("OAuth2::Error", () => {
       });
 
       describe("when the response is not an encodable thing", () => {
-        it("does not try to encode the message string", () => {
+        beforeEach(() => {
           expect(responseHash).not.toRespondTo("encode");
+        });
 
+        it("does not try to encode the message string", () => {
           expect(lines(subject().message)).toEqual([
             "Short and stout\n",
             rbObjAsString({ text: "Coffee brewing failed", error_description: "Short and stout" }),

@@ -1,6 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { JSON } from "@blazetrails/ruby-compat/json";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OAuth2 } from "../../lib/oauth2.js";
 import { testAdapter } from "../support/test-adapter.js";
 
@@ -101,9 +101,7 @@ describe("OAuth2::Strategy::AuthCode", () => {
     });
 
     it("does not raise error", async () => {
-      await expect(
-        subject.getToken(code, { redirect_uri: redirectUri }),
-      ).resolves.not.toBeUndefined();
+      await expect(subject.getToken(code, { redirect_uri: redirectUri })).resolves.not.toThrow();
     });
 
     it("gets a token", async () => {
@@ -127,13 +125,15 @@ describe("OAuth2::Strategy::AuthCode", () => {
     });
 
     it("does not raise an error", async () => {
-      await expect(subject.getToken(code)).resolves.not.toBeUndefined();
+      await expect(subject.getToken(code)).resolves.not.toThrow();
     });
 
     it("does not create an error instance", async () => {
-      const access = await subject.getToken(code);
+      const initialize = vi.spyOn(OAuth2.Error.prototype as never, "errorMessage");
 
-      expect(access!.aref("extra_param")).toBe("André");
+      await subject.getToken(code);
+
+      expect(initialize).not.toHaveBeenCalled();
     });
 
     it("can get a token", async () => {

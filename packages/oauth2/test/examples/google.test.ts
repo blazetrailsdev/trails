@@ -76,7 +76,7 @@ describe("using OAuth2 with Google", () => {
 
         const [payload, header] = decode();
         expect(header["alg"]).toBe("RS256");
-        expect(Object.keys(payload).sort()).toEqual(["aud", "exp", "iat", "iss", "scope"]);
+        expect(Object.keys(payload)).toContainExactly("aud", "exp", "iat", "iss", "scope");
 
         for (const [key, value] of Object.entries(payload)) {
           expect(value).toEqual(claims[key]);
@@ -95,7 +95,7 @@ describe("using OAuth2 with Google", () => {
 
         const [payload, header] = decode();
         expect(header["alg"]).toBe("RS256");
-        expect(Object.keys(payload).sort()).toEqual(["aud", "exp", "iat", "iss", "scope", "sub"]);
+        expect(Object.keys(payload)).toContainExactly("aud", "exp", "iat", "iss", "scope", "sub");
 
         for (const [key, value] of Object.entries(payload)) {
           expect(value).toEqual(claims[key as keyof typeof claims]);

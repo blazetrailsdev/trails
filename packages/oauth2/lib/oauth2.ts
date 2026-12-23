@@ -76,6 +76,7 @@ export class OAuth2 {
   static readonly FilteredAttributes: typeof FilteredAttributes = FilteredAttributes;
   static readonly Error: typeof Error = Error;
   static readonly ConnectionError: typeof ConnectionError = ConnectionError;
+  /** @noRailsEquivalent PERMANENT */
   static readonly TimeoutError: typeof TimeoutError = TimeoutError;
   static readonly SanitizedLogFormatter: typeof SanitizedLogFormatter = SanitizedLogFormatter;
   static readonly Authenticator: typeof Authenticator = Authenticator;

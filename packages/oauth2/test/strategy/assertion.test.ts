@@ -10,6 +10,7 @@ import { Connection } from "../../lib/connection.js";
 import { OAuth2 } from "../../lib/oauth2.js";
 import type { EncodingOptions } from "../../lib/strategy/assertion.js";
 import { testAdapter } from "../support/test-adapter.js";
+import { raising } from "../support/raising.js";
 
 describe("OAuth2::Strategy::Assertion", () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a parsed document, read by key
@@ -105,8 +106,14 @@ describe("OAuth2::Strategy::Assertion", () => {
         it("has claims", () => {
           const { payload } = jwt();
           expect(payload).not.toBeNull();
-          expect(Object.keys(payload).sort()).toEqual(
-            ["iss", "scope", "aud", "exp", "iat", "sub", "custom_claim"].sort(),
+          expect(Object.keys(payload)).toContainExactly(
+            "iss",
+            "scope",
+            "aud",
+            "exp",
+            "iat",
+            "sub",
+            "custom_claim",
           );
           for (const [key, claim] of Object.entries(payload)) {
             expect(claims[key]).toEqual(claim);
@@ -139,19 +146,17 @@ describe("OAuth2::Strategy::Assertion", () => {
         describe("non-supported algorithms", () => {
           it("raises JWT::EncodeError", async () => {
             const encodingOpts = { algorithm: "the blockchain", key: "machine learning" };
-            const error = await clientAssertion.getToken(claims, encodingOpts).catch((e) => e);
-            expect(error).toBeInstanceOf(JWT.EncodeError);
-            expect(error.message).toBe("Unsupported signing method");
+            await expect(clientAssertion.getToken(claims, encodingOpts)).rejects.toThrow(
+              raising(JWT.EncodeError, "Unsupported signing method"),
+            );
           });
         });
 
         const itRaisesArgumentError = (encodingOpts: unknown) =>
           it("raises ArgumentError", async () => {
-            const error = await clientAssertion
-              .getToken(claims, encodingOpts as EncodingOptions)
-              .catch((e) => e);
-            expect(error).toBeInstanceOf(ArgumentError);
-            expect(error.message).toMatch(/encoding_opts/);
+            await expect(
+              clientAssertion.getToken(claims, encodingOpts as EncodingOptions),
+            ).rejects.toThrow(raising(ArgumentError, /encoding_opts/));
           });
 
         describe("of a wrong object type", () => {
@@ -184,13 +189,13 @@ describe("OAuth2::Strategy::Assertion", () => {
     });
 
     describe("POST request parameters", () => {
-      const keys = () => Object.keys(requestBody!).sort();
+      const keys = () => Object.keys(requestBody!);
 
       describe("when using :auth_scheme => :request_body", () => {
         it("includes assertion and grant_type, along with the client parameters", async () => {
           await clientAssertion.getToken(claims, { algorithm, key });
           expect(requestBody).not.toBeNull();
-          expect(keys()).toEqual(["assertion", "client_id", "client_secret", "grant_type"]);
+          expect(keys()).toContainExactly("assertion", "client_id", "client_secret", "grant_type");
           expect(requestBody!["grant_type"]).toBe("urn:ietf:params:oauth:grant-type:jwt-bearer");
           expect(requestBody!["assertion"]).toBeTypeOf("string");
           expect(requestBody!["client_id"]).toBe("abc");
@@ -200,13 +205,13 @@ describe("OAuth2::Strategy::Assertion", () => {
         it("includes other params via request_options", async () => {
           await clientAssertion.getToken(claims, { algorithm, key }, { scope: "dover sole" });
           expect(requestBody).not.toBeNull();
-          expect(keys()).toEqual([
+          expect(keys()).toContainExactly(
             "assertion",
             "client_id",
             "client_secret",
             "grant_type",
             "scope",
-          ]);
+          );
           expect(requestBody!["grant_type"]).toBe("urn:ietf:params:oauth:grant-type:jwt-bearer");
           expect(requestBody!["assertion"]).toBeTypeOf("string");
           expect(requestBody!["scope"]).toBe("dover sole");
@@ -221,7 +226,7 @@ describe("OAuth2::Strategy::Assertion", () => {
         it("includes assertion and grant_type by default", async () => {
           await clientAssertion.getToken(claims, { algorithm, key });
           expect(requestBody).not.toBeNull();
-          expect(keys()).toEqual(["assertion", "grant_type"]);
+          expect(keys()).toContainExactly("assertion", "grant_type");
           expect(requestBody!["grant_type"]).toBe("urn:ietf:params:oauth:grant-type:jwt-bearer");
           expect(requestBody!["assertion"]).toBeTypeOf("string");
         });
@@ -229,7 +234,7 @@ describe("OAuth2::Strategy::Assertion", () => {
         it("includes other params via request_options", async () => {
           await clientAssertion.getToken(claims, { algorithm, key }, { scope: "dover sole" });
           expect(requestBody).not.toBeNull();
-          expect(keys()).toEqual(["assertion", "grant_type", "scope"]);
+          expect(keys()).toContainExactly("assertion", "grant_type", "scope");
           expect(requestBody!["grant_type"]).toBe("urn:ietf:params:oauth:grant-type:jwt-bearer");
           expect(requestBody!["assertion"]).toBeTypeOf("string");
           expect(requestBody!["scope"]).toBe("dover sole");

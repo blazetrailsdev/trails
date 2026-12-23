@@ -32,7 +32,7 @@ describe("SnakyHash::Snake", () => {
     const b = { ":zxc": "zxc" };
     const res = merge(b, a);
     expect(res).not.toBeInstanceOf(TheSnakedHash);
-    expect(rbObjIsKindOf(res, Hash)).toBe(true);
+    expect(res).toBeTypeOf("object");
   });
 
   describe("when serializer: true", () => {

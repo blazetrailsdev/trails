@@ -13,11 +13,17 @@ import { rbModMethodDefined } from "@blazetrails/ruby-compat/object";
 import { Extensions } from "./extensions.js";
 
 export type ExtendedMod = {
+  /** @noRailsEquivalent PERMANENT */
   loadValueExtensions(): Extensions;
+  /** @noRailsEquivalent PERMANENT */
   loadExtensions(): Extensions;
+  /** @noRailsEquivalent PERMANENT */
   dumpValueExtensions(): Extensions;
+  /** @noRailsEquivalent PERMANENT */
   dumpExtensions(): Extensions;
+  /** @noRailsEquivalent PERMANENT */
   loadHashExtensions(): Extensions;
+  /** @noRailsEquivalent PERMANENT */
   dumpHashExtensions(): Extensions;
 };
 
@@ -39,38 +45,32 @@ export class Modulizer {
 
   static toExtendedMod(): ExtendedMod {
     return {
-      /** @noRailsEquivalent PERMANENT */
       loadValueExtensions(this: Host) {
         if (!Object.hasOwn(this, "_loadValueExtensions"))
           this._loadValueExtensions = new Extensions();
         return this._loadValueExtensions!;
       },
 
-      /** @noRailsEquivalent PERMANENT */
       loadExtensions(this: Host) {
         return this.loadValueExtensions();
       },
 
-      /** @noRailsEquivalent PERMANENT */
       dumpValueExtensions(this: Host) {
         if (!Object.hasOwn(this, "_dumpValueExtensions"))
           this._dumpValueExtensions = new Extensions();
         return this._dumpValueExtensions!;
       },
 
-      /** @noRailsEquivalent PERMANENT */
       dumpExtensions(this: Host) {
         return this.dumpValueExtensions();
       },
 
-      /** @noRailsEquivalent PERMANENT */
       loadHashExtensions(this: Host) {
         if (!Object.hasOwn(this, "_loadHashExtensions"))
           this._loadHashExtensions = new Extensions();
         return this._loadHashExtensions!;
       },
 
-      /** @noRailsEquivalent PERMANENT */
       dumpHashExtensions(this: Host) {
         if (!Object.hasOwn(this, "_dumpHashExtensions"))
           this._dumpHashExtensions = new Extensions();

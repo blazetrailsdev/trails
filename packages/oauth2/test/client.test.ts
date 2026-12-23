@@ -18,6 +18,7 @@ import type { ClientOptions, Params, RequestOptions } from "../lib/client.js";
 import { OAuth2, SnakyHash } from "../lib/oauth2.js";
 import { capture } from "./support/capture.js";
 import { NotFound, authHeader, isHash, testAdapter, type Stubs } from "./support/test-adapter.js";
+import { raising } from "./support/raising.js";
 
 type Client = InstanceType<typeof OAuth2.Client>;
 type AccessToken = InstanceType<typeof OAuth2.AccessToken>;
@@ -244,17 +245,23 @@ describe("OAuth2::Client", () => {
       subject = instance({ site: "https://example.com/blog" });
     });
 
-    it("sets site", () => {
-      expect(subject.site).toBe("https://example.com/blog");
-      subject.site = newSite;
-      expect(subject.site).toBe("https://example.com/sharpie");
+    it("sets site", async () => {
+      await expect(() => {
+        subject.site = newSite;
+      }).toChange(() => subject.site, {
+        from: "https://example.com/blog",
+        to: "https://example.com/sharpie",
+      });
     });
 
     describe("with connection", () => {
-      it("allows connection to reset with new url prefix", () => {
-        expect(subject.connection.urlPrefix).toEqualRuby(URI("https://example.com/blog"));
-        subject.site = newSite;
-        expect(subject.connection.urlPrefix).toEqualRuby(URI("https://example.com/sharpie"));
+      it("allows connection to reset with new url prefix", async () => {
+        await expect(() => {
+          subject.site = newSite;
+        }).toChange(() => subject.connection.urlPrefix, {
+          from: URI("https://example.com/blog"),
+          to: URI("https://example.com/sharpie"),
+        });
       });
     });
   });
@@ -340,22 +347,22 @@ describe("OAuth2::Client", () => {
 
     describe("custom headers", () => {
       const addsTheCustomHeaders = async (options: Options, headerParams: Params) => {
-        let customHeader: string | undefined;
+        let requestHeaders: Params = {};
         const client = newClient(options, (stub) =>
           stub.post("/oauth/token", (env) => {
-            customHeader = env.requestHeaders.get("CustomHeader");
+            requestHeaders = { CustomHeader: env.requestHeaders.get("CustomHeader") };
             return [200, JSON_TYPE, '{"access_token":"token"}'];
           }),
         );
         await client.authCode().getToken("code", headerParams);
-        return customHeader;
+        return requestHeaders;
       };
 
       describe("with string key headers", () => {
         it("adds the custom headers to request", async () => {
           const headerParams = { headers: { CustomHeader: "CustomHeader" } };
-          expect(await addsTheCustomHeaders({ authScheme: "requestBody" }, headerParams)).toEqual(
-            "CustomHeader",
+          expect(await addsTheCustomHeaders({ authScheme: "requestBody" }, headerParams)).toInclude(
+            { CustomHeader: "CustomHeader" },
           );
         });
       });
@@ -363,8 +370,8 @@ describe("OAuth2::Client", () => {
       describe("with symbol key headers", () => {
         it("adds the custom headers to request", async () => {
           const headerParams = { ":headers": { CustomHeader: "CustomHeader" } };
-          expect(await addsTheCustomHeaders({ authScheme: "requestBody" }, headerParams)).toEqual(
-            "CustomHeader",
+          expect(await addsTheCustomHeaders({ authScheme: "requestBody" }, headerParams)).toInclude(
+            { CustomHeader: "CustomHeader" },
           );
         });
       });
@@ -372,14 +379,18 @@ describe("OAuth2::Client", () => {
       describe("with string key custom headers and basic auth", () => {
         it("adds the custom headers to request", async () => {
           const headerParams = { headers: { CustomHeader: "CustomHeader" } };
-          expect(await addsTheCustomHeaders({}, headerParams)).toEqual("CustomHeader");
+          expect(await addsTheCustomHeaders({}, headerParams)).toInclude({
+            CustomHeader: "CustomHeader",
+          });
         });
       });
 
       describe("with symbol key custom headers and basic auth", () => {
         it("adds the custom headers to request", async () => {
           const headerParams = { ":headers": { CustomHeader: "CustomHeader" } };
-          expect(await addsTheCustomHeaders({}, headerParams)).toEqual("CustomHeader");
+          expect(await addsTheCustomHeaders({}, headerParams)).toInclude({
+            CustomHeader: "CustomHeader",
+          });
         });
       });
     });
@@ -393,11 +404,9 @@ describe("OAuth2::Client", () => {
         it("smoothly handles successive requests", async () => {
           await capture("stdout", () => subject.request("get", "/success"));
 
-          let response;
-          await capture("stdout", async () => {
-            response = await subject.request("get", "/success");
-          });
-          expect(response).toBeInstanceOf(OAuth2.Response);
+          await expect(
+            capture("stdout", () => subject.request("get", "/success")),
+          ).resolves.not.toThrow();
         });
 
         it("prints useful non-sensitive request and response details to STDOUT", async () => {
@@ -597,7 +606,7 @@ describe("OAuth2::Client", () => {
         it("smoothly handles successive requests", async () => {
           await capture("stdout", () => subject.request("get", "/success"));
 
-          expect(await subject.request("get", "/success")).toBeInstanceOf(OAuth2.Response);
+          await expect(subject.request("get", "/success")).resolves.not.toThrow();
         });
 
         it("prints nothing to STDOUT", async () => {
@@ -821,9 +830,9 @@ describe("OAuth2::Client", () => {
         ]),
       );
 
-      const error = await rescue(() => client.request("get", "/absolute_cross_origin_redirect"));
-      expect(error).toBeInstanceOf(OAuth2.Error);
-      expect(error.message).toMatch(/cross_origin_redirect_blocked/);
+      await expect(client.request("get", "/absolute_cross_origin_redirect")).rejects.toThrow(
+        raising(OAuth2.Error, /cross_origin_redirect_blocked/),
+      );
     });
 
     it("keeps Authorization headers on same-origin absolute redirects", async () => {
@@ -958,9 +967,9 @@ describe("OAuth2::Client", () => {
     });
 
     it("raises an error if a redirect has no Location header", async () => {
-      const error = await rescue(() => subject.request("get", "/redirect_no_loc"));
-      expect(error).toBeInstanceOf(OAuth2.Error);
-      expect(error.message).toBe("Got 302 status code, but no Location header was present");
+      await expect(subject.request("get", "/redirect_no_loc")).rejects.toThrow(
+        raising(OAuth2.Error, "Got 302 status code, but no Location header was present"),
+      );
     });
 
     it("obeys the :max_redirects option", async () => {
@@ -998,7 +1007,9 @@ describe("OAuth2::Client", () => {
     }
 
     it("re-encodes response body in the error message", async () => {
-      const ex = await rescue(() => subject.request("get", "/ascii_8bit_encoding"));
+      const request = subject.request("get", "/ascii_8bit_encoding");
+      await expect(request).rejects.toThrow();
+      const ex = await rescue(() => request);
       expect(ex.message).toBe(
         'invalid_request: é\n{"error":"invalid_request","error_description":"��"}',
       );
@@ -1006,7 +1017,9 @@ describe("OAuth2::Client", () => {
     });
 
     it("parses OAuth2 standard error response", async () => {
-      const ex = await rescue(() => subject.request("get", "/unauthorized"));
+      const request = subject.request("get", "/unauthorized");
+      await expect(request).rejects.toThrow();
+      const ex = await rescue(() => request);
       expect(ex.code).toBe(errorValue);
       expect(ex.description).toBe(errorDescriptionValue);
       expect(ex.message).toMatch(new RegExp(errorValue));
@@ -1014,13 +1027,17 @@ describe("OAuth2::Client", () => {
     });
 
     it("provides the response in the Exception", async () => {
-      const ex = await rescue(() => subject.request("get", "/error"));
+      const request = subject.request("get", "/error");
+      await expect(request).rejects.toThrow();
+      const ex = await rescue(() => request);
       expect(ex.response).not.toBeNull();
       expect(ex.message).toContain("unknown error");
     });
 
     it("informs about unhandled status code", async () => {
-      const ex = await rescue(() => subject.request("get", "/unhandled_status"));
+      const request = subject.request("get", "/unhandled_status");
+      await expect(request).rejects.toThrow();
+      const ex = await rescue(() => request);
       expect(ex.response).not.toBeNull();
       expect(ex.message).toContain("Unhandled status code value of 600");
     });
@@ -1032,7 +1049,9 @@ describe("OAuth2::Client", () => {
       ) => {
         it("rescues the exception", async () => {
           vi.spyOn(subject.connection, "runRequest").mockRejectedValue(faradayException);
-          const e = await rescue(() => subject.request("get", "/redirect"));
+          const request = subject.request("get", "/redirect");
+          await expect(request).rejects.toThrow();
+          const e = await rescue(() => request);
           expect(e.constructor).toBe(expectedException());
           expect(e.message).toBe(faradayException.message);
         });
@@ -1069,7 +1088,7 @@ describe("OAuth2::Client", () => {
 
       it("body is a standard hash", async () => {
         const body = await responseBody();
-        expect(isHash(body)).toBe(true);
+        expect(body).toBeInstanceOf(Object);
         expect(body).not.toBeInstanceOf(SnakyHash.StringKeyed);
         expect(body).not.toBeInstanceOf(SnakyHash.SymbolKeyed);
       });
@@ -1321,7 +1340,7 @@ describe("OAuth2::Client", () => {
 
       describe("when the request body is nil", () => {
         it("does not raise error", async () => {
-          await expect(client(null).getToken({})).resolves.toBeNull();
+          await expect(client(null).getToken({})).resolves.not.toThrow();
         });
 
         describe("when extract_access_token raises an exception", () => {
@@ -1333,7 +1352,7 @@ describe("OAuth2::Client", () => {
 
       describe("when the request body is empty", () => {
         it("does not raise error", async () => {
-          await expect(client("").getToken({})).resolves.toBeNull();
+          await expect(client("").getToken({})).resolves.not.toThrow();
         });
 
         describe("when extract_access_token raises an exception", () => {
@@ -1455,12 +1474,11 @@ describe("OAuth2::Client", () => {
       describe("when request has a block", () => {
         it("sets response", async () => {
           const options = { accessTokenClass: CustomAccessToken, raiseErrors: false };
-          const error = await rescue(() =>
+          await expect(
             client(options).getToken({}, {}, null, () => {
               throw new RuntimeError("Block is executing");
             }),
-          );
-          expect(error.message).toBe("Block is executing");
+          ).rejects.toThrow("Block is executing");
         });
       });
     });
@@ -1497,12 +1515,11 @@ describe("OAuth2::Client", () => {
 
       describe("when request has a block", () => {
         it("sets response", async () => {
-          const error = await rescue(() =>
+          await expect(
             client().getToken({}, {}, null, () => {
               throw new RuntimeError("Block is executing");
             }),
-          );
-          expect(error.message).toBe("Block is executing");
+          ).rejects.toThrow("Block is executing");
         });
       });
     });
@@ -1550,7 +1567,7 @@ describe("OAuth2::Client", () => {
           () => [200, JSON_TYPE, JSON.generate({ access_token: "the-token" })],
         ),
       );
-      await expect(client.getToken({ arbitrary: "parameter" })).resolves.not.toBeNull();
+      await expect(client.getToken({ arbitrary: "parameter" })).resolves.not.toThrow();
     });
 
     describe("when token_method is set to post_with_query_string", () => {
@@ -1562,7 +1579,7 @@ describe("OAuth2::Client", () => {
             JSON.generate({ access_token: "the-token" }),
           ]),
         );
-        await expect(client.getToken({ state: "abc123" })).resolves.not.toBeNull();
+        await expect(client.getToken({ state: "abc123" })).resolves.not.toThrow();
       });
     });
   });

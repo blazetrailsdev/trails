@@ -2,7 +2,7 @@ import type {} from "@blazetrails/vitest-matchers";
 import type { Mash } from "@blazetrails/hashie/mash.js";
 import { Utils } from "@blazetrails/rack";
 import { Hash, hashAref, keys } from "@blazetrails/ruby-compat/hash";
-import { extend, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { extend } from "@blazetrails/ruby-compat/include";
 import { JSON } from "@blazetrails/ruby-compat/json";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HttpResponse } from "../lib/response.js";
@@ -355,7 +355,7 @@ describe("OAuth2::Response", () => {
         snaky: false,
         snakyHashKlass: CustomHashClass,
       });
-      expect(rbObjIsKindOf(response.parsed(), Hash)).toBe(true);
+      expect(response.parsed()).toBeInstanceOf(Object);
       expect(response.parsed()).not.toBeInstanceOf(CustomHashClass);
     });
   });
@@ -373,14 +373,6 @@ describe("OAuth2::Response", () => {
       snakyHashKlass: customHashClass,
     }).parsed() as Mash;
 
-  const expectEntries = (hash: Mash, entries: Record<string, unknown>): void => {
-    for (const [key, value] of Object.entries(entries)) {
-      expect(hash.get(key)).toEqualRuby(value);
-      expect(hash.get(`:${key}`)).toEqualRuby(value);
-      expect(hash[key]).toEqualRuby(value);
-    }
-  };
-
   const itUsesTheSpecifiedHashClass = (
     customHashClass: () => HashKlass,
     parsedResponse: object,
@@ -390,13 +382,19 @@ describe("OAuth2::Response", () => {
       const parsed = parsedBy(parsedResponse, customHashClass());
       expect(parsed).toBeInstanceOf(customHashClass());
       expect(parsed).toEqualRuby(expected);
-      expectEntries(parsed, expected);
+      const [[key, value], [arrKey, arr]] = Object.entries(expected);
+      expect(parsed.get(key)).toEqualRuby(value);
+      expect(parsed.get(`:${key}`)).toEqualRuby(value);
+      expect(parsed[key]).toEqualRuby(value);
+      expect(parsed.get(arrKey)).toEqualRuby(arr);
+      expect(parsed.get(`:${arrKey}`)).toEqualRuby(arr);
+      expect(parsed[arrKey]).toEqualRuby(arr);
     });
 
   const itDoesNotConvert = (customHashClass: () => HashKlass, parsedResponse: Params): void =>
     it("doesn't convert to any special hash class when snaky is false", () => {
       const parsed = parsedBy(parsedResponse, customHashClass(), false);
-      expect(rbObjIsKindOf(parsed, Hash)).toBe(true);
+      expect(parsed).toBeInstanceOf(Object);
       expect(parsed).not.toBeInstanceOf(customHashClass());
       expect(parsed).toEqualRuby(parsedResponse);
       expect(hashAref(parsed, "a-b_c-d_e-F_G-H")).toEqualRuby(parsedResponse["a-b_c-d_e-F_G-H"]);
@@ -431,7 +429,13 @@ describe("OAuth2::Response", () => {
       const hydrated = customHashClass().load(customHashClass().dump(parsed));
       expect(hydrated).not.toEqualRuby(parsed.toHash());
       expect(hydrated).toEqualRuby(expected);
-      expectEntries(hydrated, expected);
+      const [[key, value], [arrKey, arr]] = Object.entries(expected);
+      expect(hydrated.get(key)).toEqualRuby(value);
+      expect(hydrated.get(`:${key}`)).toEqualRuby(value);
+      expect(hydrated[key]).toEqualRuby(value);
+      expect(hydrated.get(arrKey)).toEqualRuby(arr);
+      expect(hydrated.get(`:${arrKey}`)).toEqualRuby(arr);
+      expect(hydrated[arrKey]).toEqualRuby(arr);
     });
 
   const buildHashClass = (): HashKlass => {

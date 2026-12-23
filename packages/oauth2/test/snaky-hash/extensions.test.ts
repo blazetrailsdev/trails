@@ -1,6 +1,7 @@
 import { rbObjIvarGet } from "@blazetrails/ruby-compat/object";
 import { beforeEach, describe, expect, it } from "vitest";
 import { SnakyHash } from "../../lib/snaky-hash/snaky-hash.js";
+import { raising } from "../support/raising.js";
 
 describe("SnakyHash::Extensions", () => {
   let extensions: InstanceType<typeof SnakyHash.Extensions>;
@@ -19,15 +20,9 @@ describe("SnakyHash::Extensions", () => {
 
     it("raises an error if an extension with a given name is already defined", () => {
       extensions.add("test", () => 1);
-      const error = (() => {
-        try {
-          extensions.add("test", () => 2);
-        } catch (e) {
-          return e;
-        }
-      })();
-      expect(error).toBeInstanceOf(SnakyHash.Error);
-      expect(() => extensions.add("test", () => 2)).toThrow(/already defined/);
+      expect(() => extensions.add("test", () => 2)).toThrow(
+        raising(SnakyHash.Error, /already defined/),
+      );
     });
   });
 
