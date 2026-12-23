@@ -29,6 +29,48 @@ describe("XPathContext", () => {
     ]);
   });
 
+  it("matches a descendant step from one context node and from several", () => {
+    const doc = Document.parse("<div><p><b>1</b></p><p><i><b>2</b></i><b>3</b></p></div>");
+    const context = new XPathContext(doc);
+    expect(names(context.evaluate("//b") as NodeSet)).toEqual(["1", "2", "3"]);
+    expect(names(context.evaluate("//p//b") as NodeSet)).toEqual(["1", "2", "3"]);
+    expect(names(context.evaluate("//*[.//b]//b") as NodeSet)).toEqual(["1", "2", "3"]);
+    expect(names(context.evaluate("//b[text()='3'] | //b") as NodeSet)).toEqual(["1", "2", "3"]);
+    expect(names(context.evaluate("//b[local-name()='b'][2]") as NodeSet)).toEqual([]);
+    expect(names(context.evaluate("//p/*[local-name()='b']") as NodeSet)).toEqual(["1", "3"]);
+    expect(context.evaluate("count(//text()[local-name()=''])")).toBe(3);
+  });
+
+  it("reads a self step in a boolean context as the whole step, predicates included", () => {
+    const doc = Document.parse("<div><p><b>1</b></p><p><i>2</i></p></div>");
+    const context = new XPathContext(doc);
+    expect(names(context.evaluate("//p/*[not(self::b)]") as NodeSet)).toEqual(["2"]);
+    expect(names(context.evaluate("//p/*[self::b or self::i]") as NodeSet)).toEqual(["1", "2"]);
+    expect(names(context.evaluate("//p/*[not(self::*[1])]") as NodeSet)).toEqual([]);
+    expect(names(context.evaluate("//p/*[not(self::*[2])]") as NodeSet)).toEqual(["1", "2"]);
+    expect(
+      names(
+        context.evaluate("//p/*[not(self::*[nokogiri-builtin:local-name-is('b')])]") as NodeSet,
+      ),
+    ).toEqual(["2"]);
+  });
+
+  it("answers local-name-is only while its prefix names the builtin namespace", () => {
+    const doc = Document.parse("<p>1</p>");
+    const context = new XPathContext(doc);
+    expect(context.evaluate("count(//*[nokogiri-builtin:local-name-is('p')])")).toBe(1);
+    context.registerNs("nokogiri-builtin", "urn:other");
+    expect(() => context.evaluate("//*[nokogiri-builtin:local-name-is('p')]")).toThrow(SyntaxError);
+  });
+
+  it("asks the handler for a function before the builtins", () => {
+    const doc = Document.parse("<p>1</p>");
+    const handler = { "local-name-is": () => false };
+    const expression = "count(//*[nokogiri-builtin:local-name-is('p')])";
+    expect(new XPathContext(doc).evaluate(expression)).toBe(1);
+    expect(new XPathContext(doc).evaluate(expression, handler)).toBe(0);
+  });
+
   it("answers numbers, strings and booleans", () => {
     const doc = Document.parse(html, null, null, {});
     const context = new XPathContext(doc);

@@ -344,12 +344,30 @@ function cssClass(str: string, val: string): string | null {
 }
 
 export class XPathContext {
+  /** @perf 1.5x — PERMANENT */
+  private static readonly functions = new Map<string, XPathFunction<XPathNode>>([
+    [
+      "css-class",
+      (context, args) => {
+        if (args.length !== 2) return XPathContext.arityError();
+        const [hay, needle] = args.map((a) => toXPathString(context.tree, a));
+        return cssClass(hay, needle) !== null;
+      },
+    ],
+    [
+      "local-name-is",
+      (context, args) => {
+        if (args.length !== 1) return XPathContext.arityError();
+        return context.tree.localName(context.node) === toXPathString(context.tree, args[0]);
+      },
+    ],
+  ]);
+
   private _document: unknown;
   private _tree: Tree<XPathNode>;
   private _node: XPathNode;
   private readonly _namespaces = new Map<string, string>();
   private readonly _variables = new Map<string, Value<XPathNode>>();
-  private readonly _functions = new Map<string, XPathFunction<XPathNode>>();
 
   constructor(node: ContextHost) {
     [this._tree, this._node] = XPathContext.unwrap(node);
@@ -357,16 +375,6 @@ export class XPathContext {
 
     this.registerNs(NOKOGIRI_PREFIX, NOKOGIRI_URI);
     this.registerNs(NOKOGIRI_BUILTIN_PREFIX, NOKOGIRI_BUILTIN_URI);
-
-    this._functions.set(`${NOKOGIRI_BUILTIN_URI} css-class`, (_context, args) => {
-      if (args.length !== 2) return XPathContext.arityError();
-      const [hay, needle] = args.map((a) => toXPathString(this._tree, a));
-      return cssClass(hay, needle) !== null;
-    });
-    this._functions.set(`${NOKOGIRI_BUILTIN_URI} local-name-is`, (context, args) => {
-      if (args.length !== 1) return XPathContext.arityError();
-      return context.tree.localName(context.node) === toXPathString(this._tree, args[0]);
-    });
   }
 
   registerNamespaces(namespaces: Record<string, string | null>): void {
@@ -412,8 +420,6 @@ export class XPathContext {
       namespaces: this._namespaces,
       variables: this._variables,
       lookupFunction: (name, namespaceUri) => {
-        const builtin = this._functions.get(`${namespaceUri} ${name}`);
-        if (builtin !== undefined) return builtin;
         if (handler != null && rbObjRespondTo(handler, name)) {
           if (namespaceUri === null) {
             warn(
@@ -429,7 +435,7 @@ export class XPathContext {
               name,
             );
         }
-        return undefined;
+        return namespaceUri === NOKOGIRI_BUILTIN_URI ? XPathContext.functions.get(name) : undefined;
       },
     });
 
