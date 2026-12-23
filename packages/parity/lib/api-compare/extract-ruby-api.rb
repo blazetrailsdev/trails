@@ -39,7 +39,7 @@ EXTRACTOR_HASH = Digest::SHA256.hexdigest(File.read(__FILE__))[0, 16]
 # `parity.config.ts` whose packages fed LIB_PATHS_JSON (PARITY_CONFIG_PATH)
 # with the `packages/*/parity.config.ts`, `examples/*/parity.config.ts` and
 # `examples/*/packages/*/parity.config.ts` it collects,
-# and this extractor.
+# the resolvers that built the paths, and this extractor.
 def ruby_api_inputs
   inputs = []
   if (lockfile = ENV["LOCKFILE_PATH"])
@@ -60,7 +60,7 @@ def ruby_api_inputs
       )
     end
   end
-  inputs << __FILE__
+  inputs << File.expand_path("../vendored-sources.ts", __dir__) << __FILE__
 end
 
 # The package `parity.config.ts` files among `ruby_api_inputs`, relative to the
