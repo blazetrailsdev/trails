@@ -368,6 +368,8 @@ export class SentinelConfig extends Config {
   /** @internal */
   private _extraConfig: Record<string, unknown>;
   /** @internal */
+  private _sentinels = new Map<Config, Client>();
+  /** @internal */
   private _sentinelConfigs: Config[];
   /** @internal */
   private _config: Config | null = null;
@@ -458,47 +460,81 @@ export class SentinelConfig extends Config {
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-  resolveMaster(): Promise<Config> {
-    return this.eachSentinel(async (sentinelClient) => {
-      const [host, port] =
-        ((await sentinelClient.call(["SENTINEL", "get-master-addr-by-name", this.name])) as
-          string[] | null) ?? [];
-      if (host == null || port == null) return null;
+  async resolveMaster(): Promise<Config> {
+    try {
+      const config = await this.eachSentinel(async (sentinelClient) => {
+        const [host, port] =
+          ((await sentinelClient.call(["SENTINEL", "get-master-addr-by-name", this.name])) as
+            string[] | null) ?? [];
+        if (host == null || port == null) return null;
 
-      await this.refreshSentinels(sentinelClient);
+        await this.refreshSentinels(sentinelClient);
 
-      return new Config({ ...this._clientConfig, host, port });
-    });
-  }
-
-  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-  resolveReplica(): Promise<Config> {
-    return this.eachSentinel(async (sentinelClient) => {
-      const replicas = this.toListOfHash(
-        await sentinelClient.call(["SENTINEL", "replicas", this.name]),
-      ).filter((r) => {
-        const flags = String(r.flags ?? "").split(",");
-        return !(flags.includes("s_down") || flags.includes("o_down"));
+        return new Config({ ...this._clientConfig, host, port });
       });
-      if (replicas.length === 0) return null;
-
-      const replica = replicas[Math.floor(Math.random() * replicas.length)];
-      return new Config({ ...this._clientConfig, host: replica.ip, port: replica.port });
-    });
+      if (config != null) return config;
+    } catch (error) {
+      if (!(error instanceof RedisClientConnectionError)) throw error;
+      throw new RedisClientConnectionError(
+        "RedisClient::ConnectionError",
+        "No sentinels available",
+      );
+    }
+    throw new RedisClientConnectionError(
+      "RedisClient::ConnectionError",
+      `Couldn't locate a replica for role: ${this.name}`,
+    );
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-  async eachSentinel(block: (sentinelClient: Client) => Promise<Config | null>): Promise<Config> {
+  sentinelClient(sentinelConfig: Config): Client {
+    if (!this._sentinels.has(sentinelConfig)) {
+      this._sentinels.set(sentinelConfig, sentinelConfig.newClient());
+    }
+    return this._sentinels.get(sentinelConfig)!;
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  async resolveReplica(): Promise<Config> {
+    try {
+      const config = await this.eachSentinel(async (sentinelClient) => {
+        const replicas = this.toListOfHash(
+          await sentinelClient.call(["SENTINEL", "replicas", this.name]),
+        ).filter((r) => {
+          const flags = String(r.flags ?? "").split(",");
+          return !(flags.includes("s_down") || flags.includes("o_down"));
+        });
+        if (replicas.length === 0) return null;
+
+        const replica = replicas[Math.floor(Math.random() * replicas.length)];
+        return new Config({ ...this._clientConfig, host: replica.ip, port: replica.port });
+      });
+      if (config != null) return config;
+    } catch (error) {
+      if (!(error instanceof RedisClientConnectionError)) throw error;
+      throw new RedisClientConnectionError(
+        "RedisClient::ConnectionError",
+        "No sentinels available",
+      );
+    }
+    throw new RedisClientConnectionError(
+      "RedisClient::ConnectionError",
+      `Couldn't locate a replica for role: ${this.name}`,
+    );
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  async eachSentinel(
+    block: (sentinelClient: Client) => Promise<Config | null>,
+  ): Promise<Config | null> {
     let lastError: RedisClientError | null = null;
 
     for (const sentinelConfig of [...this._sentinelConfigs]) {
-      const sentinelClient = sentinelConfig.newClient();
+      const sentinelClient = this.sentinelClient(sentinelConfig);
       try {
         const config = await block(sentinelClient);
-        this._sentinelConfigs = [
-          sentinelConfig,
-          ...this._sentinelConfigs.filter((other) => other !== sentinelConfig),
-        ];
+        const others = this._sentinelConfigs.filter((other) => other !== sentinelConfig);
+        this._sentinelConfigs = [sentinelConfig, ...others];
         if (config != null) return config;
       } catch (error) {
         if (!(error instanceof RedisClientError)) throw error;
@@ -509,13 +545,8 @@ export class SentinelConfig extends Config {
       }
     }
 
-    if (lastError != null && !(lastError instanceof RedisClientConnectionError)) throw lastError;
-    throw new RedisClientConnectionError(
-      "RedisClient::ConnectionError",
-      lastError != null
-        ? "No sentinels available"
-        : `Couldn't locate a replica for role: ${this.name}`,
-    );
+    if (lastError != null) throw lastError;
+    return null;
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */

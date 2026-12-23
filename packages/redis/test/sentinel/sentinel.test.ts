@@ -1,4 +1,3 @@
-import { createServer, type AddressInfo } from "node:net";
 import {
   CannotConnectError,
   CommandError,
@@ -360,10 +359,7 @@ describe.runIf(process.env.REDIS_URL)("SentinelTest", () => {
     if (masterCommands) {
       await start({ role: () => ["master"], ...masterCommands }, connect);
     } else {
-      const server = createServer();
-      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-      const closedPort = (server.address() as AddressInfo).port;
-      await new Promise((resolve) => server.close(resolve));
+      const closedPort = (await start({}, (port) => port)) as number;
       await connect(closedPort);
     }
   }

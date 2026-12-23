@@ -12,7 +12,8 @@ redis.register_function('myfunc', myfunc)
 redis.register_function{function_name='myfunc_ro', callback=myfunc, flags={'no-writes'}}
 `;
 
-type Library = Record<string, unknown> & { functions: Record<string, unknown>[] };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Reply = Record<string, any>;
 
 describe.runIf(process.env.REDIS_URL)("TestScripting", () => {
   const t = new Client();
@@ -28,7 +29,7 @@ describe.runIf(process.env.REDIS_URL)("TestScripting", () => {
     await r().function("load", FUNCTIONS_LIB);
   };
 
-  const list = async (...args: unknown[]) => (await r().function("list", ...args)) as Library[];
+  const list = async (...args: unknown[]) => (await r().function("list", ...args)) as Reply[];
 
   it("script exists", async () => {
     const a = await toSha("return 1");
@@ -82,14 +83,9 @@ describe.runIf(process.env.REDIS_URL)("TestScripting", () => {
   it("evalsha with options hash", async () => {
     expect(await r().evalsha(await toSha("return #KEYS"), {})).toBe(0);
     expect(await r().evalsha(await toSha("return #ARGV"), {})).toBe(0);
-    expect(await r().evalsha(await toSha("return KEYS"), { keys: ["k1", "k2"] })).toEqual([
-      "k1",
-      "k2",
-    ]);
-    expect(await r().evalsha(await toSha("return ARGV"), { argv: ["a1", "a2"] })).toEqual([
-      "a1",
-      "a2",
-    ]);
+    const [keys, argv] = [await toSha("return KEYS"), await toSha("return ARGV")];
+    expect(await r().evalsha(keys, { keys: ["k1", "k2"] })).toEqual(["k1", "k2"]);
+    expect(await r().evalsha(argv, { argv: ["a1", "a2"] })).toEqual(["a1", "a2"]);
   });
 
   it("function load", () =>
@@ -177,9 +173,7 @@ describe.runIf(process.env.REDIS_URL)("TestScripting", () => {
     t.targetVersion("7.0.0", async () => {
       await loadFunctions();
 
-      const stats = (await r().function("stats")) as Record<string, unknown> & {
-        engines: Record<string, Record<string, unknown>>;
-      };
+      const stats = (await r().function("stats")) as Reply;
       expect(stats["running_script"]).toBeNull();
       expect("LUA" in stats.engines).toBeTruthy();
       expect(stats.engines["LUA"]["libraries_count"]).toBeTypeOf("number");
@@ -236,14 +230,12 @@ describe.runIf(process.env.REDIS_URL)("TestScripting", () => {
     t.targetVersion("7.0.0", async () => {
       await loadFunctions();
 
-      const result = await r().pipelined((pipeline) => {
+      const result: Reply = await r().pipelined((pipeline) => {
         pipeline.fcall("myfunc", ["k1"], ["a1"]);
         pipeline.function("list");
       });
 
       expect(result[0]).toEqual([["k1"], ["a1"]]);
-      expect((result.at(-1) as Library[]).map((library) => library["library_name"])).toEqual([
-        "mylib",
-      ]);
+      expect(result.at(-1).map((library: Reply) => library["library_name"])).toEqual(["mylib"]);
     }));
 });
