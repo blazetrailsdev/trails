@@ -192,7 +192,7 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
         unit: pkg,
         cmd: "bash",
         args: ["scripts/ci/scoped-comparison.sh", pkg],
-        env: { ...env, CI_BG_DIR: gateDir(pkg), COMPARISON_UNSCOPED_RAN: "1" },
+        env: { ...env, CI_BG_DIR: gateDir(pkg), COMPARISON_ONLY: "", COMPARISON_UNSCOPED_RAN: "1" },
       },
     ];
     if (AUDITED.includes(pkg)) {
@@ -564,22 +564,22 @@ export async function main(argv: string[]): Promise<number> {
   const skip = passedUnits(p, result, tree, force, objectsAt);
   for (const unit of skip) console.log(`parity:changed: skip ${unit} (passed on these inputs)`);
   const units = p.run.filter((u) => !skip.has(u));
-  if (units.length > 0 || full) {
-    try {
-      await ensureMeasurableBuild(process.env);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : error);
-      console.error("parity:changed: FAILED before any gate ran: there is no current build");
-      return 1;
-    }
-  }
-
   rmSync(UNIT_OUTPUTS, { recursive: true, force: true });
   mkdirSync(UNIT_OUTPUTS, { recursive: true });
   const emit = (chunk: Buffer | string): void => {
     process.stdout.write(chunk);
     appendFileSync(LOG, chunk);
   };
+  if (units.length > 0 || full) {
+    try {
+      await ensureMeasurableBuild(process.env);
+    } catch (error) {
+      emit(`${error instanceof Error ? error.message : String(error)}\n`);
+      emit(`parity:changed: full output in ${path.relative(ROOT_DIR, LOG)}\n`);
+      emit("parity:changed: FAILED before any gate ran: there is no current build\n");
+      return 1;
+    }
+  }
   const unitFailed = new Set<string>();
   const inputs = new Map<string, Record<string, string>>();
   await pool(units, jobs, async (unit) => {

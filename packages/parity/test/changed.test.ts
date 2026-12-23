@@ -1,6 +1,8 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
+import { renderNamingFindings } from "../lib/api-compare/lint-call-args.js";
+import { renderAutoTightened } from "../lib/api-compare/unreviewed-ratchet.js";
 import { afterEach, describe, it, expect } from "vitest";
 import {
   changedPackages,
@@ -144,6 +146,7 @@ describe("steps", () => {
       expect(step.env?.PARITY_OUTPUT_DIR).toBe(unitOutputDir(step.unit!));
     }
     expect(steps(p, false).units.every(([s]) => s.env?.COMPARISON_UNSCOPED_RAN === "1")).toBe(true);
+    expect(steps(p, false).units.every(([s]) => s.env?.COMPARISON_ONLY === "")).toBe(true);
   });
 
   it("runs the naming-shape gate for a package that is not enrolled", () => {
@@ -363,6 +366,38 @@ describe("failingRows", () => {
       "e",
       "f",
     ]);
+  });
+});
+
+describe("failingRows over a gate's own render", () => {
+  it("keeps the rows nested under a counter, as the predicate gate prints them", () => {
+    const output =
+      "\npredicate-kind gate: 1 package(s) GREW past the committed mark.\nAnswer it.\n\n" +
+      "  + thor: mark 0 → current 1\n      thor/base.rb blank? → blank\n\nnote\n    deeper note\n";
+    expect(failingRows(output)).toEqual([
+      "  + thor: mark 0 → current 1",
+      "      thor/base.rb blank? → blank",
+    ]);
+  });
+
+  it("reads the call-args naming findings from the first, beside the ratchet's own rows", () => {
+    const findings = Array.from({ length: 7 }, (_, i) => ({
+      package: "thor",
+      tsFile: "base.ts",
+      tsName: `m${i}`,
+      call: "fetch",
+      problem: "unreceipted" as const,
+    }));
+    const row = "  + thor  base.ts  run  call  (thor/base.json)";
+    const failure = gateFailure("a", `${renderNamingFindings(findings)}\n${row}\n`, "r");
+    expect(failure.rows[0]).toBe("unreceipted  thor  base.ts  m0  fetch");
+    expect(failure).toMatchObject({ rows: { length: 5 }, more: 3 });
+  });
+
+  it("leaves out the shards a gate auto-tightened, which fail nothing", () => {
+    const auto = renderAutoTightened([{ file: "thor/base.json", mark: 3, count: 2 }], "m");
+    const row = "  - thor  base.ts  run  call";
+    expect(failingRows(`${auto}\n\nr: 1 STALE\n${row}\n`)).toEqual([row]);
   });
 });
 

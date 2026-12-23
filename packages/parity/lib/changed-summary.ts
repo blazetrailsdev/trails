@@ -27,22 +27,29 @@ const MAX_ROWS = 5;
 const MAX_WIDTH = 200;
 
 const RAISED = /^(?:\w*[Ee]rror(?: \[[^\]]+\])?:|✗) /;
-const BULLET = /^\s+[+~-] \S/;
+const BULLET = /^\s+(?:[+~-] |(?:unreceipted|receipt-on-convergeable|stale-receipt) {2})\S/;
 const ESLINT = /^\s+\d+:\d+\s+error\s/;
 const LOCATED = /^\s*(?:parity:\S+: )?\S+\.(?:ts|mts|mjs|rb|json|md|yml)(?:[:#(]\S*)?(?:\s|$)/;
 const NOISE =
-  /^\s+at |^parity:changed: [^:]+$|^\[bg-gates\]|^post-compare gates failed|: FAILED \(exit \d+\) in /;
+  /^\s+at |^parity:changed: [^:]+$|^\s+~ \S+ {2}mark \d+ -> \d+$|^\[bg-gates\]|^post-compare gates failed|: FAILED \(exit \d+\) in /;
 
 /**
  * The failing rows of a gate's output, the first form it holds of: a raised
- * error and its message, `+` / `-` / `~` rows, ESLint errors under their file,
- * lines that open with a source file, and the last lines printed.
+ * error and its message, `+` / `-` / `~` rows and call-args naming rows with the
+ * lines nested under them, ESLint errors under their file, lines that open with
+ * a source file, and the last lines printed.
  */
 export function failingRows(output: string): string[] {
   const lines = output.split("\n").filter((l) => l.trim() !== "" && !NOISE.test(l));
   const raised = lines.findIndex((l) => RAISED.test(l));
   if (raised >= 0) return lines.slice(raised);
-  const bullets = lines.filter((l) => BULLET.test(l));
+  let depth = Infinity;
+  const bullets = lines.filter((l) => {
+    const indent = l.search(/\S/);
+    if (BULLET.test(l)) depth = indent;
+    else if (indent <= depth) depth = Infinity;
+    return depth !== Infinity;
+  });
   if (bullets.length > 0) return bullets;
   let file = "";
   const errors: string[] = [];
