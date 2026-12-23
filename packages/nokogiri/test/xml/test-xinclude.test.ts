@@ -92,7 +92,11 @@ describe("xinclude processing", () => {
               const included = document.atXpath("//included");
               expect(included).not.toBeNull();
               expect(included!.content).toBe(includedContent);
-              expect(document.atXpath("//xi:include", { xi: namespace })).toBeNull();
+              // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_xinclude.rb:93
+              if (noxincnode) {
+                // eslint-disable-next-line vitest/no-conditional-expect -- mirrors test_xinclude.rb:93
+                expect(document.atXpath("//xi:include", { xi: namespace })).toBeNull();
+              }
             });
           }
         }
