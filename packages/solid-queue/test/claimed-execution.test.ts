@@ -138,9 +138,10 @@ describe("SolidQueue::ClaimedExecutionTest", () => {
   it("raises FinalizationError when finishing fails while the claim remains", async () => {
     const claimedExecution = await prepareAndClaimJob(await AddToBufferJob.performLater(42));
 
-    vi.spyOn(ClaimedExecution.prototype as never, "finished").mockRejectedValue(
-      new StatementInvalid("transient DB glitch"),
-    );
+    vi.spyOn(
+      ClaimedExecution.prototype as unknown as Record<string, () => unknown>,
+      "finished",
+    ).mockRejectedValue(new StatementInvalid("transient DB glitch"));
 
     let error: Error | null = null;
     await expect(

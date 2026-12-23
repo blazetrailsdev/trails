@@ -383,9 +383,10 @@ describe("OmniAuth::Strategy", () => {
       });
 
       it("is the default options if any are provided", () => {
-        vi.spyOn(ExampleStrategy as never, "defaultOptions").mockReturnValue(
-          new Options({ abc: 123 }),
-        );
+        vi.spyOn(
+          ExampleStrategy as unknown as Record<string, () => unknown>,
+          "defaultOptions",
+        ).mockReturnValue(new Options({ abc: 123 }));
         expect(new ExampleStrategy(app).options.get("abc")).toBe(123);
       });
     });

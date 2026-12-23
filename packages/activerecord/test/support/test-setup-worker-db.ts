@@ -30,7 +30,7 @@ function slotExhaustionMessage(fn: string, lockKind: string, slots: number): str
     `${SLOT_RETRY_ATTEMPTS} attempts (${(SLOT_RETRY_ATTEMPTS * SLOT_RETRY_DELAY_MS) / 1000}s) ` +
     `with ${workerForkCount()} effective forks (slot pool = forks + headroom, see ` +
     `support/ar-db-slots.ts). More than ${workerForkCount()} workers are competing: ` +
-    `check that the vitest worker cap is honored (root-level poolOptions in ` +
+    `check that the vitest worker cap is honored (root-level maxWorkers in ` +
     `vitest.config.ts), increase AR_DB_SLOTS, or check for stuck workers.`
   );
 }

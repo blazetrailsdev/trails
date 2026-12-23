@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from "vitest";
 import { mkdtemp, mkdir, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -36,7 +36,7 @@ PROXY_B.migration = async () => new (class extends Migration.Current {})();
 describe("PendingMigrationsTest", () => {
   let err: string[];
   let out: string[];
-  let withTemporaryPoolForEachSpy: ReturnType<typeof vi.fn>;
+  let withTemporaryPoolForEachSpy: Mock<typeof DatabaseTasks.withTemporaryPoolForEach>;
 
   beforeEach(() => {
     out = [];
@@ -44,7 +44,7 @@ describe("PendingMigrationsTest", () => {
     vi.spyOn(console, "log").mockImplementation((m) => void out.push(String(m)));
     vi.spyOn(console, "error").mockImplementation((m) => void err.push(String(m)));
     vi.spyOn(MigrationContext.prototype, "migrations", "get").mockReturnValue([]);
-    withTemporaryPoolForEachSpy = vi.fn();
+    withTemporaryPoolForEachSpy = vi.fn<typeof DatabaseTasks.withTemporaryPoolForEach>();
     vi.spyOn(DatabaseTasks, "withTemporaryPoolForEach").mockImplementation(
       withTemporaryPoolForEachSpy,
     );
@@ -59,8 +59,8 @@ describe("PendingMigrationsTest", () => {
 
   it("db:abort_if_pending_migrations exits 0 when no pending migrations", async () => {
     withTemporaryPoolForEachSpy.mockImplementation(
-      async (_opts: unknown, fn: (pool: unknown) => Promise<void>) => {
-        await fn({ migrationContext: new MigrationContext([], null!, null!) });
+      async (_opts: unknown, fn: (pool: never) => Promise<unknown>) => {
+        await fn({ migrationContext: new MigrationContext([], null!, null!) } as never);
       },
     );
     vi.spyOn(Migrator.prototype, "pendingMigrations").mockResolvedValue([]);
@@ -70,8 +70,8 @@ describe("PendingMigrationsTest", () => {
 
   it("db:abort_if_pending_migrations exits 1 and lists pending versions", async () => {
     withTemporaryPoolForEachSpy.mockImplementation(
-      async (_opts: unknown, fn: (pool: unknown) => Promise<void>) => {
-        await fn({ migrationContext: new MigrationContext([], null!, null!) });
+      async (_opts: unknown, fn: (pool: never) => Promise<unknown>) => {
+        await fn({ migrationContext: new MigrationContext([], null!, null!) } as never);
       },
     );
     vi.spyOn(Migrator.prototype, "pendingMigrations").mockResolvedValue([PROXY_A, PROXY_B]);
@@ -85,8 +85,8 @@ describe("PendingMigrationsTest", () => {
 
   it("db:abort_if_pending_migrations exits 1 with a single pending migration", async () => {
     withTemporaryPoolForEachSpy.mockImplementation(
-      async (_opts: unknown, fn: (pool: unknown) => Promise<void>) => {
-        await fn({ migrationContext: new MigrationContext([], null!, null!) });
+      async (_opts: unknown, fn: (pool: never) => Promise<unknown>) => {
+        await fn({ migrationContext: new MigrationContext([], null!, null!) } as never);
       },
     );
     vi.spyOn(Migrator.prototype, "pendingMigrations").mockResolvedValue([PROXY_A]);
@@ -105,8 +105,8 @@ describe("PendingMigrationsTest", () => {
 
   it("checkPendingMigrations resolves pending list from cwd", async () => {
     withTemporaryPoolForEachSpy.mockImplementation(
-      async (_opts: unknown, fn: (pool: unknown) => Promise<void>) => {
-        await fn({ migrationContext: new MigrationContext([], null!, null!) });
+      async (_opts: unknown, fn: (pool: never) => Promise<unknown>) => {
+        await fn({ migrationContext: new MigrationContext([], null!, null!) } as never);
       },
     );
     vi.spyOn(Migrator.prototype, "pendingMigrations").mockResolvedValue([PROXY_A]);
@@ -118,8 +118,8 @@ describe("PendingMigrationsTest", () => {
 
   it("checkPendingMigrations returns empty array when no pending migrations", async () => {
     withTemporaryPoolForEachSpy.mockImplementation(
-      async (_opts: unknown, fn: (pool: unknown) => Promise<void>) => {
-        await fn({ migrationContext: new MigrationContext([], null!, null!) });
+      async (_opts: unknown, fn: (pool: never) => Promise<unknown>) => {
+        await fn({ migrationContext: new MigrationContext([], null!, null!) } as never);
       },
     );
     vi.spyOn(Migrator.prototype, "pendingMigrations").mockResolvedValue([]);

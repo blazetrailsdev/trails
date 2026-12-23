@@ -158,7 +158,7 @@ describe("SolidQueue::ProcessTest", () => {
     const process = await Process.register({ kind: "Worker", pid: 42, name: "worker-42" });
     const persistedHeartbeatAt = process.last_heartbeat_at;
 
-    vi.spyOn(process as never, "_updateRow").mockRejectedValue(
+    vi.spyOn(process as unknown as Record<string, () => unknown>, "_updateRow").mockRejectedValue(
       new StatementInvalid("no connection"),
     );
 

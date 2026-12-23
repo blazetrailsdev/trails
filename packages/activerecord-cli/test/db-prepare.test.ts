@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from "vitest";
 import { mkdtemp, mkdir, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -24,12 +24,12 @@ async function makeFakeProject(): Promise<string> {
 describe("DbPrepareTest", () => {
   let out: string[];
   let err: string[];
-  let createSpy: ReturnType<typeof vi.fn>;
-  let dropSpy: ReturnType<typeof vi.fn>;
-  let loadSchemaSpy: ReturnType<typeof vi.fn>;
-  let loadSeedSpy: ReturnType<typeof vi.fn>;
-  let prepareAllSpy: ReturnType<typeof vi.fn>;
-  let migrateSpy: ReturnType<typeof vi.fn>;
+  let createSpy: Mock<typeof DatabaseTasks.create>;
+  let dropSpy: Mock<typeof DatabaseTasks.drop>;
+  let loadSchemaSpy: Mock<typeof DatabaseTasks.loadSchemaCurrent>;
+  let loadSeedSpy: Mock<typeof DatabaseTasks.loadSeed>;
+  let prepareAllSpy: Mock<typeof DatabaseTasks.prepareAll>;
+  let migrateSpy: Mock<typeof DatabaseTasks.migrate>;
 
   beforeEach(() => {
     out = [];
@@ -38,12 +38,12 @@ describe("DbPrepareTest", () => {
     vi.spyOn(process.stdout, "write").mockImplementation((m) => (out.push(String(m)), true));
     vi.spyOn(console, "error").mockImplementation((m) => void err.push(String(m)));
 
-    createSpy = vi.fn().mockResolvedValue(undefined);
-    dropSpy = vi.fn().mockResolvedValue(undefined);
-    loadSchemaSpy = vi.fn().mockResolvedValue(undefined);
-    loadSeedSpy = vi.fn().mockResolvedValue(undefined);
-    prepareAllSpy = vi.fn().mockResolvedValue(undefined);
-    migrateSpy = vi.fn().mockResolvedValue(undefined);
+    createSpy = vi.fn<typeof DatabaseTasks.create>().mockResolvedValue(undefined);
+    dropSpy = vi.fn<typeof DatabaseTasks.drop>().mockResolvedValue(undefined);
+    loadSchemaSpy = vi.fn<typeof DatabaseTasks.loadSchemaCurrent>().mockResolvedValue(undefined);
+    loadSeedSpy = vi.fn<typeof DatabaseTasks.loadSeed>().mockResolvedValue(undefined);
+    prepareAllSpy = vi.fn<typeof DatabaseTasks.prepareAll>().mockResolvedValue(undefined);
+    migrateSpy = vi.fn<typeof DatabaseTasks.migrate>().mockResolvedValue(undefined);
 
     vi.spyOn(DatabaseTasks, "create").mockImplementation(createSpy);
     vi.spyOn(DatabaseTasks, "drop").mockImplementation(dropSpy);

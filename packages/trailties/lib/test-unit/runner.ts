@@ -301,7 +301,8 @@ export class Runner {
     const names = new Set([name]);
     for (const path of tests) {
       for (const [, , fullName, title] of TestParser.calls(path)) {
-        if (title === name && fullName !== "") names.add(fullName);
+        const named = title === name || fullName.replaceAll(" > ", " ") === name;
+        if (named && fullName !== "") names.add(fullName);
       }
     }
     return new RegExp(`^(?:${[...names].map(regexpEscape).join("|")})$`);

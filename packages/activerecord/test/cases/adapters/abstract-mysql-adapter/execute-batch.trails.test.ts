@@ -11,7 +11,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter#executeBatch", ()
   describe("combine_multi_statements", () => {
     it("sends the statements as one packet when they fit in max_allowed_packet", async () => {
       await adapter.maxAllowedPacket();
-      const rawExecute = vi.spyOn(adapter as never, "rawExecute").mockResolvedValue(undefined);
+      const rawExecute = vi.spyOn(adapter as any, "rawExecute").mockResolvedValue(undefined);
       let calls: unknown[][];
       try {
         await adapter.executeBatch(["SELECT 1", "SELECT 2"], "Batch");
@@ -41,7 +41,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter#executeBatch", ()
         uri: MYSQL_TEST_URL,
         flags: ["-MULTI_STATEMENTS"],
       });
-      const rawExecute = vi.spyOn(testAdapter as never, "rawExecute");
+      const rawExecute = vi.spyOn(testAdapter as any, "rawExecute");
       let calls: unknown[][];
       try {
         await testAdapter.executeBatch(["SELECT 1", "SELECT 2"], "Batch");
@@ -63,7 +63,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter#executeBatch", ()
       const filler = "x".repeat(Math.floor(maxAllowedPacket! / 2));
       const statements = [`SELECT '${filler}'`, `SELECT '${filler}'`, `SELECT '${filler}'`];
 
-      const rawExecute = vi.spyOn(adapter as never, "rawExecute").mockResolvedValue(undefined);
+      const rawExecute = vi.spyOn(adapter as any, "rawExecute").mockResolvedValue(undefined);
       let calls: unknown[][];
       try {
         await adapter.executeBatch(statements, "Batch");

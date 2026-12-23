@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from "vitest";
 import { mkdtemp, mkdir, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -38,20 +38,22 @@ async function makeMultiDbFakeProject(): Promise<string> {
 describe("DbMigrateTest", () => {
   let err: string[];
   let out: string[];
-  let migrateSpy: ReturnType<typeof vi.fn>;
-  let rollbackSpy: ReturnType<typeof vi.fn>;
-  let loadSchemaCurrentSpy: ReturnType<typeof vi.fn>;
-  let loadSeedSpy: ReturnType<typeof vi.fn>;
+  let migrateSpy: Mock<typeof DatabaseTasks.migrate>;
+  let rollbackSpy: Mock<MigrationContext["rollback"]>;
+  let loadSchemaCurrentSpy: Mock<typeof DatabaseTasks.loadSchemaCurrent>;
+  let loadSeedSpy: Mock<typeof DatabaseTasks.loadSeed>;
 
   beforeEach(() => {
     out = [];
     err = [];
     vi.spyOn(console, "log").mockImplementation((m) => void out.push(String(m)));
     vi.spyOn(console, "error").mockImplementation((m) => void err.push(String(m)));
-    migrateSpy = vi.fn().mockResolvedValue(undefined);
-    rollbackSpy = vi.fn().mockResolvedValue(undefined);
-    loadSchemaCurrentSpy = vi.fn().mockResolvedValue(undefined);
-    loadSeedSpy = vi.fn().mockResolvedValue(undefined);
+    migrateSpy = vi.fn<typeof DatabaseTasks.migrate>().mockResolvedValue(undefined);
+    rollbackSpy = vi.fn<MigrationContext["rollback"]>().mockResolvedValue([]);
+    loadSchemaCurrentSpy = vi
+      .fn<typeof DatabaseTasks.loadSchemaCurrent>()
+      .mockResolvedValue(undefined);
+    loadSeedSpy = vi.fn<typeof DatabaseTasks.loadSeed>().mockResolvedValue(undefined);
     vi.spyOn(DatabaseTasks, "migrate").mockImplementation(migrateSpy);
     vi.spyOn(MigrationContext.prototype, "rollback").mockImplementation(rollbackSpy);
     vi.spyOn(DatabaseTasks, "loadSchemaCurrent").mockImplementation(loadSchemaCurrentSpy);
@@ -128,7 +130,7 @@ describe("DbMigrateTest", () => {
     let connected = false;
     rollbackSpy.mockImplementationOnce(() => {
       connected = Base.connectionPool() != null;
-      return Promise.resolve();
+      return Promise.resolve([]);
     });
     expect(await run(["db:rollback"], await makeFakeProject())).toBe(0);
     expect(connected).toBe(true);

@@ -49,6 +49,7 @@
   },
   "devDependencies": {
     "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.11",
     "@types/smtp-server": "^3.5.13",
     "smtp-server": "^3.21.2"
   },

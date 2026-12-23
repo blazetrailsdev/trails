@@ -127,10 +127,12 @@ describe("Runner", () => {
       'describe("x", () => {\n  it("bar", () => {});\n  it("foo bar", () => {});\n});\n',
     );
     const name = (await internals.nameFilter(["-n", "bar"], [file]))!;
-    expect(name.test("x bar")).toBe(true);
+    expect(name.test("x > bar")).toBe(true);
     expect(name.test("bar")).toBe(true);
-    expect(name.test("x foo bar")).toBe(false);
-    expect((await internals.nameFilter(["-n", "x foo bar"], [file]))!.test("x foo bar")).toBe(true);
+    expect(name.test("x > foo bar")).toBe(false);
+    for (const whole of ["x foo bar", "x > foo bar"]) {
+      expect((await internals.nameFilter(["-n", whole], [file]))!.test("x > foo bar")).toBe(true);
+    }
   });
 
   it("a name filter unions with a line filter", async () => {
@@ -178,7 +180,7 @@ describe("Runner", () => {
       'describe("Post", () => {\n  it.each([1])("saves", () => {});\n});\nit("other", () => {});\n',
     );
     await Runner.loadTests([`${file}:4`]);
-    expect(await internals.testLocations([file], /^Post saves$/)).toEqual([
+    expect(await internals.testLocations([file], /^Post > saves$/)).toEqual([
       `${file}:2`,
       `${file}:4`,
     ]);
@@ -213,7 +215,7 @@ describe("Runner", () => {
       'describe(Post.name, () => {\n  it("saves", () => {});\n});\nit("other", () => {});\n',
     );
     await Runner.loadTests([`${file}:4`]);
-    expect(await internals.testLocations([file], /^Post saves$/)).toEqual([
+    expect(await internals.testLocations([file], /^Post > saves$/)).toEqual([
       `${file}:2`,
       `${file}:4`,
     ]);

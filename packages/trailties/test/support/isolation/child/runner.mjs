@@ -23,11 +23,16 @@ process.env.NODE_OPTIONS = [
 ]
   .filter(Boolean)
   .join(" ");
-const worker = { config, filepath: file, environment: { name: "node" } };
+const worker = {
+  config,
+  filepath: file,
+  environment: { name: "node" },
+  ctx: { concurrencyId: 1, workerId: 1 },
+};
 globalThis.__vitest_worker__ = worker;
 
-const { expect } = await import("vitest");
-const { startTests } = await import("@vitest/runner");
+const { expect, TestRunner } = await import("vitest");
+const { startTests } = await import("vitest/internal/browser");
 
 const [suite] = await startTests([file], {
   config,
@@ -44,6 +49,7 @@ const [suite] = await startTests([file], {
   onAfterRunTask(test) {
     worker.current = test.suite || test.file;
   },
+  runTask: (test) => TestRunner.prototype.runTask(test),
   onBeforeTryTask(test) {
     expect.setState({
       assertionCalls: 0,

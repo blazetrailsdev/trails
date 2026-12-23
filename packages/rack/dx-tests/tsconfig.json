@@ -3,6 +3,7 @@
   "compilerOptions": {
     "composite": false,
     "noEmit": true,
+    "types": ["node"],
     "paths": {
       "@blazetrails/rack": ["../lib/index.ts"],
       "@blazetrails/ruby-compat/racc/parser": ["../../ruby-compat/lib/racc/parser.ts"],

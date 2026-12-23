@@ -174,7 +174,7 @@
     "@blazetrails/vitest-matchers": "workspace:*",
     "@blazetrails/warden": "workspace:*",
     "@types/node": "26.6.11",
-    "vite": "^7.0.0"
+    "vite": "^8.0.0"
   },
   "peerDependencies": {
     "@blazetrails/actioncable": "workspace:*",

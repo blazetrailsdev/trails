@@ -19,12 +19,12 @@ process.env.RAILS_TEST_NAME_PARITY_MARK_PATH = TMP_MARK;
 fs.writeFileSync(
   TMP_NAMES,
   JSON.stringify({
-    "packages/arel/lib/table.test.ts": ["should return an attribute", "should create a join"],
-    "packages/arel/lib/marked.test.ts": ["should return an attribute"],
-    "packages/arel/lib/table.trails.test.ts": ["should return an attribute"],
+    "packages/arel/test/table.test.ts": ["should return an attribute", "should create a join"],
+    "packages/arel/test/marked.test.ts": ["should return an attribute"],
+    "packages/arel/test/table.trails.test.ts": ["should return an attribute"],
   }),
 );
-fs.writeFileSync(TMP_MARK, JSON.stringify({ "packages/arel/lib/marked.test.ts": 1 }));
+fs.writeFileSync(TMP_MARK, JSON.stringify({ "packages/arel/test/marked.test.ts": 1 }));
 
 const { default: rule, isManifestAvailable } = await import("./rails-test-name-parity.mjs");
 
@@ -36,10 +36,10 @@ afterAll(() => {
   else process.env.RAILS_TEST_NAME_PARITY_MARK_PATH = _prevMark;
 });
 
-const AREL = (rel) => path.join(ROOT, "packages/arel/lib", rel);
+const AREL = (rel) => path.join(ROOT, "packages/arel/test", rel);
 
 describe("rails-test-name-parity rule", () => {
-  it("runs RuleTester cases", () => {
+  describe("runs RuleTester cases", () => {
     const tester = new RuleTester();
     tester.run("rails-test-name-parity", rule, {
       valid: [

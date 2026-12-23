@@ -34,10 +34,13 @@
     "build": "tsc"
   },
   "peerDependencies": {
-    "vitest": "^3.0.0"
+    "vitest": "^5.0.0"
   },
   "dependencies": {
     "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11"
   },
   "engines": {
     "node": ">=26"

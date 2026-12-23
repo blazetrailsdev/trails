@@ -180,7 +180,9 @@ export default class VitestReporter implements Reporter {
     STDOUT.puts(this.statistics());
     for (const error of errors) {
       if (error.message.startsWith("Transform failed with ")) {
-        for (const [, location, text] of error.message.matchAll(/^(.+?): ERROR: (.+)$/gm)) {
+        for (const [, text, location] of error.message.matchAll(
+          /^\[\w+\] (.+)$[^╭]*╭─\[ (.+) \]$/gm,
+        )) {
           STDERR.puts(`${location}: syntax error, ${text}`);
         }
         continue;
