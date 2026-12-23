@@ -56,7 +56,9 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "XmlTreeCommonStruct"
     | "htmlTagLookup"
     | "xmlAddDocEntity"
+    | "xmlCreateFileParserCtxt"
     | "xmlCreateIntSubset"
+    | "xmlCreateMemoryParserCtxt"
     | "xmlEncodeSpecialChars"
     | "xmlGetNoNsProp"
     | "xmlGetNsProp"
@@ -68,8 +70,12 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlReadIO"
     | "xmlSplitQName2"
     | "xmlStrdup"
+    | "xmlSwitchEncodingName"
   > & {
     htmlTagLookup(tag: string): number;
+    xmlCreateFileParserCtxt(filename: string): number;
+    xmlCreateMemoryParserCtxt(buffer: string | Uint8Array): number;
+    xmlSwitchEncodingName(ctxt: number, encoding: string): number;
     HtmlElemDescStruct: Record<
       | "name"
       | "startTag"
@@ -162,7 +168,14 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
       sax(ptr: number): number;
       setSax(ptr: number, sax: number): void;
       setUserData(ptr: number, userData: number): void;
+      myDoc(ptr: number): number;
+      version(ptr: number): number;
+      encoding(ptr: number): number;
+      standalone(ptr: number): number;
+      input(ptr: number): number;
+      setDisableSAX(ptr: number, disableSAX: number): void;
     };
+    XmlParserInputStruct: Record<"line" | "col" | "encoding", (ptr: number) => number>;
     XmlErrorStruct: Record<string, (ptr: number) => number>;
     XmlDtdStruct: {
       attributes(ptr: number): number;
