@@ -236,6 +236,46 @@ export class Client {
     return newVal;
   }
 
+  /** @missingRailsArgs debug — PERMANENT */
+  async fetchWithLock(
+    key: string,
+    options: FetchWithLockOptions | (() => unknown) = {},
+    block?: () => unknown,
+  ): Promise<unknown> {
+    if (typeof options === "function") [options, block] = [{}, options];
+    const { ttl = null, lockTtl = 30, recacheThreshold = null, reqOptions = null } = options;
+    for (;;) {
+      try {
+        if (block === undefined) throw new ArgumentError("Block is required for fetch_with_lock");
+
+        this.ttlOrDefault(ttl);
+        this.validateTtlBang("lock_ttl", lockTtl);
+        this.validateIntegerBang("recache_threshold", recacheThreshold);
+        this.validateRoutingTokensBang(reqOptions);
+        const validatedKey = this._keyManager.validateKey(toS(key));
+
+        const server = await this.ring().serverForKey(validatedKey);
+        return await Instrumentation.trace(
+          "fetch_with_lock",
+          this.traceAttrs("fetch_with_lock", validatedKey, server),
+          () =>
+            this.fetchWithLockRequest(
+              validatedKey,
+              ttl,
+              lockTtl,
+              recacheThreshold,
+              reqOptions,
+              block,
+            ),
+        );
+      } catch (e) {
+        if (!(e instanceof RetryableNetworkError)) throw e;
+        Dalli.logger().debug(rbInspect(e));
+        Dalli.logger().debug("retrying fetch_with_lock with new server");
+      }
+    }
+  }
+
   async cas(
     key: string,
     ttl: unknown = null,
@@ -899,6 +939,37 @@ export class Client {
     return this.cacheNils() ? cas === 0 : value == null;
   }
 
+  /**
+   * @internal
+   * @missingRailsArgs set — PERMANENT
+   */
+  private async fetchWithLockRequest(
+    key: string,
+    ttl: unknown,
+    lockTtl: unknown,
+    recacheThreshold: unknown,
+    reqOptions: RequestOptions,
+    block: () => unknown,
+  ): Promise<unknown> {
+    const server = await this.ring().serverForKey(key);
+    const metaOptions: { [key: string]: unknown } = isPlainHash(reqOptions)
+      ? { ...reqOptions }
+      : {};
+    metaOptions.vivifyTtl = lockTtl;
+    metaOptions.recacheTtl = recacheThreshold;
+    const result = (await server.request("metaGet", key, metaOptions)) as CacheResultHash;
+
+    if (!result.wonRecache) return result.value;
+
+    const callerKey = this._keyManager.keyWithoutNamespace(key);
+    const newVal = await block();
+    await this.set(callerKey, newVal, this.ttlOrDefault(ttl), reqOptions);
+    await server.request("delete", server.lockKey(key), 0).catch((e: unknown) => {
+      if (!(e instanceof NetworkError)) throw e;
+    });
+    return newVal;
+  }
+
   /** @internal */
   private ttlOrDefault(ttl: unknown): number {
     if (ttl == null || ttl === false) ttl = this._options.expiresIn || 0;
@@ -1244,6 +1315,12 @@ export class Client {
 
 Dalli.Client = Client;
 
+type FetchWithLockOptions = {
+  ttl?: unknown;
+  lockTtl?: unknown;
+  recacheThreshold?: unknown;
+  reqOptions?: RequestOptions;
+};
 type CasBlock = (value: unknown) => unknown;
 type GetMultiBlock = (k: string, v: unknown) => unknown;
 type GetMultiWithMetadataBlock = (k: string, metadata: CacheResultHash) => unknown;

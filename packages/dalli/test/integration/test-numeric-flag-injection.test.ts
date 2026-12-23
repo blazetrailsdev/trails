@@ -21,6 +21,24 @@ describe("numeric flag injection", () => {
       });
     });
 
+    it("rejects fetch_with_lock TTLs that would inject commands", async () => {
+      await memcachedPersistent({}, async (dc) => {
+        await dc.flush();
+        await dc.set("victim", "alive");
+
+        const lockTtl = "30\r\nflush_all\r\n";
+        await expect(dc.fetchWithLock("k", { ttl: 60, lockTtl }, () => "v")).rejects.toThrow(
+          ArgumentError,
+        );
+        const recacheThreshold = "5\r\nflush_all\r\n";
+        await expect(
+          dc.fetchWithLock("k", { ttl: 60, recacheThreshold }, () => "v"),
+        ).rejects.toThrow(ArgumentError);
+
+        expect(await dc.get("victim")).toBe("alive");
+      });
+    });
+
     it("still accepts Integer and decimal String defaults", async () => {
       await memcachedPersistent({}, async (dc) => {
         await dc.flush();

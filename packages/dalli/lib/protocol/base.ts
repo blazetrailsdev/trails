@@ -21,6 +21,7 @@ import {
 } from "./connection-manager.js";
 import { ServerConfigParser } from "./server-config-parser.js";
 import { StringMarshaller } from "./string-marshaller.js";
+import { Digest } from "@blazetrails/ruby-compat/digest";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { isPlainHash, rbInspect, rtest } from "@blazetrails/ruby-compat/object";
 import { ServersArgNormalizer } from "../servers-arg-normalizer.js";
@@ -529,25 +530,45 @@ export class Base {
     return [this.retrieve(response, this.isRawRequest(options)), casOf(response)];
   }
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  lockKey(key: string): string {
+    const digestClass = (this.options.digestClass ?? Digest.MD5) as typeof Digest.MD5;
+    return `dalli:lock:${digestClass.hexdigest(key)}`;
+  }
+
   /** @noRailsEquivalent PERMANENT */
   async metaGet(key: string, options: { [key: string]: unknown } = {}): Promise<CacheResultHash> {
-    const response = await this.perform(key, frame(GET, key, "", ""));
-    const miss = response.header.status === KEY_NOT_FOUND;
+    let response = await this.perform(key, frame(GET, key, "", ""));
+    let miss = response.header.status === KEY_NOT_FOUND;
+    const vivify = miss && rtest(options.vivifyTtl);
+    let wonRecache = false;
+    if (vivify) {
+      const lockKey = this.lockKey(key);
+      wonRecache = (await this.add(lockKey, "", options.vivifyTtl, { raw: true })) !== false;
+      if (wonRecache) {
+        response = await this.perform(key, frame(GET, key, "", ""));
+        miss = response.header.status === KEY_NOT_FOUND;
+        if (!miss) await this.delete(lockKey, 0);
+      }
+    }
     if (!miss && response.header.status !== SUCCESS) this.raiseUnexpected(response);
 
     const result: CacheResultHash = {
       value: null,
       cas: miss ? 0 : casOf(response),
-      wonRecache: false,
+      wonRecache: wonRecache && miss,
       stale: false,
-      lostRecache: false,
+      lostRecache: vivify && !wonRecache,
       miss,
     };
     if (rtest(options.returnHitStatus)) result.hitBefore = null;
     if (rtest(options.returnLastAccess)) result.lastAccess = null;
     if (rtest(options.returnTtlRemaining)) result.ttlRemaining = null;
     if (!miss) result.value = this.retrieve(response, this.isRawRequest(options));
-    else if (this.isCacheNils(options)) result.value = NOT_FOUND;
+    else if (!vivify && this.isCacheNils(options)) result.value = NOT_FOUND;
     return result;
   }
 
