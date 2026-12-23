@@ -267,7 +267,7 @@ async function compileViews(
   );
   await fs.writeFile(
     path.join(outDir, "routes-augmentation.d.ts"),
-    emitRoutesAugmentation(routeHelperNames()),
+    emitRoutesAugmentation(outDir, await engineClasses()),
   );
   return { count: files.length, files, skipped };
 }
@@ -1413,10 +1413,12 @@ async function templateScope(
       `(typeof import(${importPath(shimDir, path.join(appDir, "helpers", file))}))["${name}Helper"]`,
     );
   }
+  const engine = engineOfView(appDir, rel);
   view.push(
-    `{ ${routeHelperNames()
-      .map((name) => `${name}(...args: unknown[]): string;`)
-      .join(" ")} }`,
+    `{ ${[
+      ...helperMembers(engine === undefined ? applicationHelperNames() : engine.helperNames),
+      ...mountedMembers(),
+    ].join(" ")} }`,
     'Record<"alert" | "notice", unknown>',
   );
   const prefix = path.posix.dirname(rel);
@@ -1506,20 +1508,150 @@ function emitRegistryAugmentation(entries: Array<{ key: string; localsType: stri
   return lines.join("\n");
 }
 
-function routeHelperNames(): string[] {
-  const Trails = TopLevel.Trails;
-  const application = Trails?.application;
-  if (Trails == null || application == null) return [];
-  return [
-    ...application.routes().namedRoutes.helperNames(),
-    ...[...application.railties()].flatMap((engine) =>
-      engine instanceof Trails.Engine ? engine.routes().namedRoutes.helperNames() : [],
-    ),
-  ];
+interface RouteSet {
+  namedRoutes: { helperNames(): string[] };
+  mountedHelpers(): {
+    prototype: Record<string, (this: object) => { routes: RouteSet }>;
+  };
 }
 
-function emitRoutesAugmentation(helperNames: readonly string[]): string {
-  const members = helperNames.map((name) => `${name}(...args: unknown[]): string;`);
+interface Engine {
+  config: { defaultScope: Record<string, unknown> | null };
+  isolated(): boolean;
+  root(): unknown;
+  paths(): { get(path: string): { existent(): string[] } | undefined };
+  routes(): RouteSet;
+}
+
+interface IsolatedEngine {
+  module: string;
+  name: string;
+  root: string;
+  controllers: readonly string[];
+  helperNames: readonly string[];
+}
+
+interface EngineClass {
+  file: string;
+  name: string;
+  helperNames: readonly string[];
+}
+
+function applicationHelperNames(): string[] {
+  return application()?.routes().namedRoutes.helperNames() ?? [];
+}
+
+function isEngine(railtie: unknown): railtie is Engine {
+  return railtie instanceof TopLevel.Trails!.Engine;
+}
+
+function application(): Engine | undefined {
+  return (TopLevel.Trails?.application ?? undefined) as Engine | undefined;
+}
+
+function isolatedEngines(): IsolatedEngine[] {
+  const engines: IsolatedEngine[] = [];
+  for (const engine of TopLevel.Trails?.application?.railties() ?? []) {
+    if (!isEngine(engine)) continue;
+    const module = engine.config.defaultScope?.module;
+    if (!engine.isolated() || typeof module !== "string") continue;
+    engines.push({
+      module,
+      name: engine.constructor.name,
+      root: `${engine.root()}`,
+      controllers: engine.paths().get("app/controllers")?.existent() ?? [],
+      helperNames: engine.routes().namedRoutes.helperNames(),
+    });
+  }
+  return engines.sort((a, b) => b.module.length - a.module.length);
+}
+
+function engineOfView(appDir: string, rel: string): IsolatedEngine | undefined {
+  const engines = isolatedEngines();
+  const virtualPath = underscore(rel.replace(/^layouts\//u, ""));
+  return (
+    engines.find(({ module }) => virtualPath.startsWith(`${module}/`)) ??
+    engines.find(({ root }) => path.join(root, "app") === appDir)
+  );
+}
+
+async function engineClasses(): Promise<EngineClass[]> {
+  const engines = isolatedEngines();
+  if (engines.every(({ helperNames }) => helperNames.length === 0)) return [];
+  const classes: EngineClass[] = [];
+  const dirs = new Set([
+    ...(application()!.paths().get("app/controllers")?.existent() ?? []),
+    ...engines.flatMap(({ controllers }) => controllers),
+  ]);
+  for (const dir of dirs) {
+    for (const { file, name, path: controllerPath } of await allControllers(dir)) {
+      const engine = engines.find(({ module }) => controllerPath.startsWith(`${module}/`));
+      if (engine) classes.push({ file, name, helperNames: engine.helperNames });
+    }
+  }
+  for (const { root, name: engineName, helperNames } of engines) {
+    if (helperNames.length === 0) continue;
+    for (const file of await testFiles(path.join(root, "test"))) {
+      for (const name of classesIncludingUrlHelpers(await fs.readFile(file, "utf8"), engineName)) {
+        classes.push({ file, name, helperNames });
+      }
+    }
+  }
+  return classes.filter(({ helperNames }) => helperNames.length > 0);
+}
+
+async function testFiles(dir: string): Promise<string[]> {
+  if (!(await exists(dir))) return [];
+  const files: string[] = [];
+  for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory() && entry.name !== "node_modules" && !entry.name.startsWith(".")) {
+      files.push(...(await testFiles(file)));
+    } else if (entry.isFile() && entry.name.endsWith(".test.ts")) files.push(file);
+  }
+  return files.sort();
+}
+
+function classesIncludingUrlHelpers(text: string, engineName: string): string[] {
+  const source = ts.createSourceFile("test.ts", text, ts.ScriptTarget.Latest);
+  const engine = new RegExp(`(?<![\\w$])${engineName}(?![\\w$]).*\\.urlHelpers\\(`, "su");
+  return source.statements.flatMap((statement) => {
+    if (!ts.isClassDeclaration(statement) || statement.name === undefined) return [];
+    if (!statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) return [];
+    const included = statement.members
+      .filter((member) => ts.isClassStaticBlockDeclaration(member))
+      .flatMap(({ body }) => [...body.statements])
+      .some(
+        (node) =>
+          ts.isExpressionStatement(node) &&
+          ts.isCallExpression(node.expression) &&
+          ts.isIdentifier(node.expression.expression) &&
+          node.expression.expression.text === "include" &&
+          node.expression.arguments[0]?.kind === ts.SyntaxKind.ThisKeyword &&
+          node.expression.arguments.slice(1).some((mod) => engine.test(mod.getText(source))),
+      );
+    return included ? [statement.name.text] : [];
+  });
+}
+
+function helperMembers(helperNames: readonly string[]): string[] {
+  return helperNames.map((name) => `${name}(...args: unknown[]): string;`);
+}
+
+function mountedMembers(): string[] {
+  const mounted = application()?.routes().mountedHelpers().prototype;
+  if (mounted === undefined) return [];
+  return Object.getOwnPropertyNames(mounted)
+    .filter((key) => key.startsWith("_") && Object.hasOwn(mounted, key.slice(1)))
+    .map((key) => {
+      const { routes } = mounted[key].call({ _routesContext: () => null });
+      const names = routes.namedRoutes.helperNames();
+      return `readonly ${key.slice(1)}: InstanceType<(typeof import("@blazetrails/actionpack"))["ActionDispatch"]["Routing"]["RoutesProxy"]> & { ${helperMembers(names).join(" ")} };`;
+    });
+}
+
+function emitRoutesAugmentation(outDir: string, classes: readonly EngineClass[]): string {
+  const members = [...helperMembers(applicationHelperNames()), ...mountedMembers()];
   const body = (indent: string) => members.map((m) => `${indent}${m}`);
   return [
     "// AUTO-GENERATED by `trails build` — do not edit.",
@@ -1550,6 +1682,14 @@ function emitRoutesAugmentation(helperNames: readonly string[]): string {
     "  }",
     "}",
     "",
+    ...classes.flatMap(({ file, name, helperNames }) => [
+      `declare module ${importPath(outDir, file)} {`,
+      `  interface ${name} {`,
+      ...helperMembers(helperNames).map((m) => `    ${m}`),
+      "  }",
+      "}",
+      "",
+    ]),
   ].join("\n");
 }
 

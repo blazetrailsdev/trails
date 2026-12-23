@@ -43,7 +43,10 @@ function application(cwd: string, initialized: boolean, helperNames: string[] = 
       return app;
     },
     reloadRoutesUnlessLoaded: async () => true,
-    routes: () => ({ namedRoutes: { helperNames: () => helperNames } }),
+    routes: () => ({
+      namedRoutes: { helperNames: () => helperNames },
+      mountedHelpers: () => class {},
+    }),
     railties: () => [],
   };
   return { app, ran };
@@ -119,5 +122,91 @@ describe("buildViews initializers", () => {
       .map((d) => `${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`);
     expect(codes).toHaveLength(1);
     expect(codes[0]).toMatch(/^2339 Property 'reportsPath' does not exist/);
+  }, 30_000);
+
+  it("scopes an isolated engine's route helpers to its namespace and the mounted proxy", async () => {
+    const cwd = scratchApp();
+    const write = (rel: string, body: string) => {
+      fs.mkdirSync(path.dirname(path.join(cwd, rel)), { recursive: true });
+      fs.writeFileSync(path.join(cwd, rel), body);
+    };
+    const controllers = path.join(cwd, "engine/app/controllers");
+    write(
+      "engine/app/controllers/bukkits/plans-controller.ts",
+      "export class PlansController {}\n",
+    );
+    write("app/controllers/hosts-controller.ts", "export class HostsController {}\n");
+    write("app/views/bukkits/plans/index.html.tse", "engine");
+    write("app/views/layouts/bukkits/application.html.tse", "layout");
+    write(
+      "engine/test/controllers/bukkits/plans-controller.test.ts",
+      `export class PlansControllerTest {
+  static { include(this, (constGet(Object, "Bukkits::Engine") as any).routes().urlHelpers()); }
+}
+export class HostTest {
+  static { include(this, Trails.application.routes().urlHelpers()); }
+}
+`,
+    );
+    const engineRoutes = { namedRoutes: { helperNames: () => ["plansPath"] } };
+    class Engine {
+      config = { defaultScope: { module: "bukkits" } };
+      isolated = () => true;
+      root = () => path.join(cwd, "engine");
+      paths = () => ({ get: () => ({ existent: () => [controllers] }) });
+      routes = () => engineRoutes;
+    }
+    class Mounted {
+      _bukkits() {
+        return { routes: engineRoutes };
+      }
+      bukkits() {}
+    }
+    global.TrailsTscBase = class {};
+    const { app } = application(cwd, true, ["auditsPath"]);
+    seats.Trails = {
+      Engine,
+      application: {
+        ...app,
+        paths: () => ({ get: () => ({ existent: () => [path.join(cwd, "app/controllers")] }) }),
+        railties: () => [new Engine()],
+        routes: () => ({ ...app.routes(), mountedHelpers: () => Mounted }),
+      },
+    };
+
+    await buildViews({ cwd });
+
+    const augmentation = fs.readFileSync(
+      path.join(cwd, ".trails/routes-augmentation.d.ts"),
+      "utf8",
+    );
+    const interfaces = Object.fromEntries(
+      [...augmentation.matchAll(/interface (\w+)[^{]*\{\n(.*?)\n\s*\}/gsu)].map((m) => [
+        m[1],
+        m[2],
+      ]),
+    );
+    expect(Object.keys(interfaces)).toEqual([
+      "Base",
+      "API",
+      "IntegrationTest",
+      "SystemTestCase",
+      "PlansController",
+      "PlansControllerTest",
+    ]);
+    expect(interfaces.Base).toMatch(/^\s*auditsPath\(/mu);
+    expect(interfaces.Base).not.toMatch(/^\s*plansPath\(/mu);
+    expect(interfaces.Base).toMatch(/readonly bukkits: .*\{ plansPath\(/u);
+    expect(interfaces.PlansController.trim()).toBe("plansPath(...args: unknown[]): string;");
+    expect(augmentation).toContain('"../engine/app/controllers/bukkits/plans-controller.js"');
+
+    const shim = (rel: string) =>
+      fs.readFileSync(path.join(cwd, ".trails/views", `${rel}.html.tse.ts`), "utf8");
+    for (const rel of ["bukkits/plans/index", "layouts/bukkits/application"]) {
+      expect(shim(rel)).toContain("{ plansPath(...args: unknown[]): string; readonly bukkits");
+    }
+    expect(shim("audits/show")).toContain(
+      "{ auditsPath(...args: unknown[]): string; readonly bukkits",
+    );
   }, 30_000);
 });
