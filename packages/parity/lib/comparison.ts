@@ -2,18 +2,10 @@
  * `parity comparison`: the comparison gate stack, over every package of the
  * repository or, with `--package <name>`, scoped to one.
  *
- * {@link GATES} is the stack. `test/comparison.test.ts` holds it to the steps of
- * trails' `rails-comparison` job and to `scripts/ci/scoped-comparison.sh`, so a
- * gate added to one of them is added here or named there with its reason.
- *
- *   --package <name>       scope the stack; its output goes to its own directory
- *   --only=<gate>          that gate and the ones it reads (`post-compare/<script>` for one script)
- *   --no-repo-wide         leave out the scoped stack's gates that read the whole repository
- *
- * `PARITY_GATE_JOBS` sets how many gates run at once, by default the cores less one.
- * Each gate's log and status stay in `<output>/comparison/gates`. Under
- * `GITHUB_ACTIONS` a gate prints as a log group, and its failing rows as
- * annotations. A whole run ends by writing `package-summary.json`.
+ * {@link GATES} is the stack. `test/comparison.test.ts` holds it to trails'
+ * `rails-comparison` job and `scripts/ci/scoped-comparison.sh`. The options are in
+ * README § "The whole stack in one command"; `--no-repo-wide` leaves out a scoped
+ * stack's gates that read the whole repository.
  */
 import { spawn, type StdioOptions } from "child_process";
 import { existsSync } from "fs";
@@ -48,21 +40,18 @@ const LIB = import.meta.dirname;
 /**
  * One gate. A run is a module under `lib/` or a `parity` command, and its
  * arguments; `[pkg]` is `--package <name>` in a scoped stack and nothing in a
- * whole one, and `<src>` the scoped package's source directory.
+ * whole one, and `<src>` the scoped package's source directory. A `trails` gate
+ * reads files only trails has; an `always` one runs whatever failed before it.
  */
 export interface Gate {
   id: string;
   after: readonly string[];
   runs: readonly string[];
-  /** The one stack the gate belongs to; omitted, both. */
   in?: "whole" | "scoped";
-  /** Reads files only trails has. */
   trails?: true;
   /** A scoped-stack gate that reads the whole repository whatever the package. */
   repoWide?: true;
-  /** Runs even when a gate it is after failed. */
   always?: true;
-  /** The packages a scoped run holds to the gate; omitted, every one. */
   packages?: readonly string[];
 }
 
@@ -172,6 +161,8 @@ export function selectGates(selection: Selection): Gate[] {
     const names = gates.map((g) => g.id);
     if (!names.includes(id))
       throw new Error(`parity comparison: no gate ${id}; one of ${names.join(", ")}`);
+    if (script !== undefined && id !== "post-compare")
+      throw new Error(`parity comparison: ${id} has no scripts to name; got ${only}`);
     const kept = new Set([id]);
     for (const gate of [...gates].reverse())
       if (kept.has(gate.id)) for (const dep of gate.after) kept.add(dep);
@@ -277,7 +268,6 @@ export async function mixinClosure(pkg: string): Promise<string[]> {
 
 export interface GateStatus {
   code: number;
-  /** The gate whose failure kept this one from running. */
   skipped?: string;
   seconds: number;
 }
@@ -395,8 +385,8 @@ export async function annotations(failure: GateFailure, scope: string | null): P
   const out: string[] = [];
   let unit = parityConfig.packages.find((p) => p.name === scope);
   for (const row of failure.rows) {
-    const words = row.split(/[\s:]+/);
-    unit = parityConfig.packages.find((p) => words.includes(p.name)) ?? unit;
+    const [, first] = /^(?:[+~-] )?([\w-]+)/.exec(row) ?? [];
+    if (scope === null) unit = parityConfig.packages.find((p) => p.name === first) ?? unit;
     const at = await locate(row, unit?.name ?? null);
     if (at !== null) out.push(annotate(at, row));
   }
@@ -426,7 +416,7 @@ export async function main(argv: string[]): Promise<number> {
   await writeFile(path.join(dir, "spec.json"), JSON.stringify(gates));
   const closure = pkg === null ? [] : await mixinClosure(pkg);
   const onActions = process.env.GITHUB_ACTIONS === "true";
-  const statuses = await schedule(
+  await schedule(
     gates,
     jobs,
     (g) => runGate(g.id, commandsOf(g, pkg, closure), path.join(dir, `${g.id}.log`)),
@@ -441,11 +431,7 @@ export async function main(argv: string[]): Promise<number> {
       if (onActions) console.log("::endgroup::");
     },
   );
-  for (const { id } of gates) {
-    const { seconds, skipped, code } = statuses.get(id)!;
-    console.log(id.padEnd(20), seconds.toFixed(1).padStart(6), skipped ? "skipped" : code);
-  }
-  const { failures } = gateFailures(dir, pkg);
+  const { failures } = gateFailures(dir, pkg, true);
   for (const failure of failures) {
     if (onActions) for (const line of await annotations(failure, pkg)) console.log(line);
     console.error(`parity comparison: ${failure.gate} failed; rerun: ${failure.rerun}`);

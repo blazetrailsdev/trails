@@ -119,7 +119,7 @@ has are left out elsewhere.
 - `PARITY_GATE_JOBS=<n>` sets how many gates run at once, by default the cores
   less one.
 - With `GITHUB_ACTIONS=true` each gate is a log group, and each failing row is an
-  annotation on its file and line.
+  annotation on its file and line. GitHub shows the first ten of a step.
 - A whole run ends by writing `package-summary.json`, the file trailmap reads, to
   the config's `outputDirs.comparison` (by default `parity/output/comparison`).
 

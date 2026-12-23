@@ -86,9 +86,8 @@ function git(...args: string[]): string {
 
 /**
  * Reads git's `<local ref> <local sha> <remote ref> <remote sha>` lines from stdin.
- * Stops a push of code whose tree fails `tsc --build` (in trails, whose script
- * checks it), and one that changes `lib` or `test` of a compared package
- * `pnpm parity:changed` has not passed as pushed.
+ * Stops a push of code whose tree fails `tsc --build`, and one that changes `lib` or
+ * `test` of a compared package `pnpm parity:changed` has not passed as pushed.
  * A change no gate can see (`inert.ts`) needs no pass.
  */
 export function main(): number {

@@ -75,7 +75,7 @@ export interface Plan {
   inert: string[];
 }
 
-const PACKAGE_FILES = ["package.json", "tsconfig.json", "tsconfig.test.json"];
+const LOCK_FILES = ["pnpm-lock.yaml", "package-lock.json", "yarn.lock"];
 
 const ROOT_INPUTS: readonly string[] = parityConfig.packages
   .filter((p) => p.name === ROOT_PACKAGE_NAME)
@@ -83,7 +83,7 @@ const ROOT_INPUTS: readonly string[] = parityConfig.packages
     p.tsRoot,
     (p.testRoot ?? p.tsRoot).replace(/\/$/, ""),
     packageRegisterDir(p),
-    ...[...PACKAGE_FILES, "pnpm-lock.yaml", "package-lock.json", "yarn.lock"],
+    ...["package.json", "tsconfig.json", "tsconfig.test.json", ...LOCK_FILES],
   ]);
 
 const FOLDER_RE = /^(?:(?:examples\/[^/]+\/)?packages|examples)\/[^/]+(?=\/)/;
@@ -347,7 +347,16 @@ export function unitInputs(unit: string, closure: readonly string[]): string[] {
     }
   }
   for (const folder of folders) {
-    for (const sub of ["lib", "test", "parity", ...PACKAGE_FILES]) paths.add(`${folder}/${sub}`);
+    for (const sub of [
+      "lib",
+      "test",
+      "parity",
+      "package.json",
+      "tsconfig.json",
+      "tsconfig.test.json",
+    ]) {
+      paths.add(`${folder}/${sub}`);
+    }
   }
   return [...paths].sort();
 }
@@ -426,7 +435,8 @@ export function enrolledPackages(): Set<string> {
 
 /** The command that reruns `step` alone. */
 export function rerunCommand(step: Step): string {
-  return ["pnpm exec parity", ...step.args.slice(1)].join(" ");
+  const force = step.env?.API_COMPARE_FORCE === undefined ? [] : ["API_COMPARE_FORCE=1"];
+  return [...force, "pnpm exec parity", ...step.args.slice(1)].join(" ");
 }
 
 /**

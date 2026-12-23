@@ -15,20 +15,24 @@ const because = (reason: string, ...names: string[]) =>
 const NOT_IN_COMMAND: Record<string, string> = {
   ...because(
     "sets the job up or hands its files on, and checks nothing",
-    ...["pnpm install --frozen-lockfile --prefer-offline", "pnpm build", "Stage parity outputs"],
-    ...["Fetch upstream Ruby sources", "Ruby extraction inputs", "Prune parity shared cache"],
-    "Fetch origin/main and the merge base",
+    ...["pnpm install", "pnpm build", "pnpm vendor:fetch", "ruby 'print RUBY_DESCRIPTION'"],
+    ...["Ruby extraction inputs", "Fetch origin/main and the merge base"],
+    ...["Prune parity shared cache", "Stage parity outputs"],
   ),
   ...because(
     "regenerates a file of a trails package from its vendored Ruby",
-    ...["Mail parsers regeneration check", "tzinfo-data generator freshness check"],
-    "devise-i18n locale generator freshness check",
-    "unicode-normalize tables generator freshness check",
-    "onigmo ctype generator freshness check",
+    ...["tzinfo-data", "devise-i18n-locales", "unicode-normalize-tables", "onigmo-ctype"].map(
+      (name) => `pnpm vitest scripts/generate-${name}.test.ts`,
+    ),
+    "pnpm mail:parsers",
   ),
   ...because(
-    "runs a file of trails' scripts/, over files only trails has",
-    ...["eslint-excludes", "test-names-manifest", "schema-tests", "fixtures", "models", "schema"],
+    "runs a file of trails' scripts/, or tests one, over files only trails has",
+    ...["test-deps/rails-test-deps", "test-deps/build-fixture-baseline", "schema-compare/compare"]
+      .concat("build-rails-test-names-manifest", "fixtures-compare/compare")
+      .map((name) => `pnpm scripts/${name}.ts`),
+    "pnpm scripts/fixtures-compare/compare.ts activerecord",
+    "pnpm vitest scripts/schema-compare scripts/deps/coupled-trix-pin.test.ts packages/parity/test/vendor-lock-citations.test.ts packages/parity/test/unported-live-test.test.ts",
   ),
   ...because(
     "lints, or feeds a lint, with a manifest one of trails' scripts/ writes",
@@ -37,8 +41,8 @@ const NOT_IN_COMMAND: Record<string, string> = {
   ),
   ...because(
     "diffs committed files that another gate rewrote in CI's checkout",
-    ...["api-compare/lint-call-mismatches.ts --write", "ESLint exclude baselines up to date"],
-    "Rails-private runtime artifact up to date",
+    ...["api-compare/lint-call-mismatches.ts --write", "Ratchet baseline reseed drift"],
+    ...["ESLint exclude baselines up to date", "Rails-private runtime artifact up to date"],
   ),
 };
 
@@ -60,28 +64,36 @@ function keys([file, ...args]: string[]): string[] {
   return [[module, ...(module === "eslint-cache.ts" ? [args[0]] : flags)].join(" ")];
 }
 
+const PLUMBING = /^(?:$|\[ |cd |echo |fi$|set -|exit |node scripts\/ci\/bg-gates\.mjs )/;
+
+function segmentKeys(name: string, text: string): string[] {
+  const segment = text.trim().replace(/^(?:(?:if|then|else|do|!) )+/, "");
+  const [run] = /packages\/parity\/lib\/[\w/-]+\.ts.*|eslint --no-inline.*/.exec(segment) ?? [];
+  if (run !== undefined) return keys(run.replace(/\)+$/, "").split(/\s+/));
+  const [, tool] = /\bruby extract-ruby-(api|tests)\.rb$/.exec(segment) ?? [];
+  if (tool) return [`${tool === "api" ? "api" : "test"}-compare/extract-ruby-${tool}.rb`];
+  if (PLUMBING.test(segment)) return [];
+  const command = segment.replace(/^(?:\w+=\S+ )+/, "").replace(/ >.*/, "");
+  if (!/^(?:pnpm|npx|node|ruby|bash|sh) /.test(command)) return [name];
+  return [command.replace(/ (?:exec|tsx|run|-\S+)(?= |$)/g, "")];
+}
+
 function invocations(name: string, text: string): string[] {
   const parity = text.replace(/pnpm (parity:[\w:-]+)/g, (_, command: string) => {
     const gate = COMMANDS[command];
     return "module" in gate ? [LIB + gate.module, ...(gate.args ?? [])].join(" ") : command;
   });
-  const found = [
-    ...parity.matchAll(/packages\/parity\/lib\/[\w/-]+\.ts[^&|;\n)]*|eslint --no-inline[^\n]*/g),
-  ].flatMap(([run]) => keys(run.trim().split(/\s+/)));
-  for (const [, tool] of text.matchAll(/ruby extract-ruby-(api|tests)\.rb/g))
-    found.push(`${tool === "api" ? "api" : "test"}-compare/extract-ruby-${tool}.rb`);
-  return found.length > 0 ? found : [name];
+  return parity.split(/&&|\|\|?|;|\n/).flatMap((segment) => segmentKeys(name, segment));
 }
 
 function commandKeys(stack: "whole" | "scoped"): Set<string> {
-  const runs = GATES.filter((g) => g.in === undefined || g.in === stack).flatMap((g) => g.runs);
+  const runs = GATES.filter((g) => g.in === undefined || g.in === stack)
+    .flatMap((g) => g.runs)
+    .map((run) => run.replace(/ [[<]\S+/g, ""));
+  const spelled = (run: string) =>
+    run.startsWith("parity:") ? `pnpm ${run}` : run.startsWith("eslint ") ? run : LIB + run;
   return new Set(
-    runs.flatMap((run) => {
-      const [program, ...args] = run.split(" ").filter((word) => !/^[[<]/.test(word));
-      const gate = COMMANDS[program];
-      if (gate && "module" in gate) return keys([gate.module, ...(gate.args ?? []), ...args]);
-      return keys([program, ...args]);
-    }),
+    runs.flatMap((run) => (run.endsWith(".rb") ? run : invocations(run, spelled(run)))),
   );
 }
 
@@ -93,12 +105,9 @@ describe("the gates of parity comparison", () => {
     const workflow = await readFile(path.join(ROOT_DIR, ".github/workflows/ci.yml"), "utf8");
     const ci = new Set<string>();
     for (const { name, run } of workflowSteps(workflow, "rails-comparison")) {
-      const spec = /<<'SPEC'\n([\s\S]*?)\nSPEC/.exec(run);
-      if (spec)
-        for (const task of parseSpec(spec[1]))
-          invocations(task.id, task.command).forEach((k) => ci.add(k));
-      else if (!/^node scripts\/ci\/bg-gates\.mjs (?:wait|summary)[^&\n]*$/.test(run))
-        invocations(name, run).forEach((k) => ci.add(k));
+      const [shell, spec = ""] = run.split(/ <<'SPEC'\n|\nSPEC$/);
+      for (const task of [{ id: name, command: shell }, ...parseSpec(spec)])
+        for (const key of invocations(task.id, task.command)) ci.add(key);
     }
     const command = commandKeys("whole");
     expect(ci.size).toBeGreaterThan(50);
@@ -121,6 +130,16 @@ describe("the gates of parity comparison", () => {
     expect(minus(command, script)).toEqual(Object.keys(NOT_IN_SCRIPT));
   });
 
+  it("are read out of every command a step chains, not the first alone", () => {
+    const known = "pnpm exec tsx packages/parity/lib/api-compare/lint-deps.ts";
+    for (const joint of [" && ", "; ", " || ", " | ", "\n"])
+      expect(invocations("x", `${known}${joint}pnpm exec tsx scripts/new.ts --check`)).toEqual([
+        "api-compare/lint-deps.ts",
+        "pnpm scripts/new.ts",
+      ]);
+    expect(invocations("x", `${known} && diff a b`)).toEqual(["api-compare/lint-deps.ts", "x"]);
+  });
+
   it("run no file of trails' scripts/, and only gates that ship outside trails", () => {
     for (const pkg of [null, "thor"]) {
       const gates = selectGates({ pkg, trails: false });
@@ -141,6 +160,7 @@ describe("the gates of parity comparison", () => {
       "api-compare/post-compare-gates.ts [pkg] a.ts",
     ]);
     expect(() => ids("nope")).toThrow("no gate nope");
+    expect(() => ids("params/foo")).toThrow("params has no scripts to name");
     expect(selectGates({ pkg: "activemodel" }).map((g) => g.id)).toContain("receipts");
     expect(selectGates({ pkg: "thor" }).map((g) => g.id)).not.toContain("receipts");
   });
@@ -200,6 +220,9 @@ describe("annotations", () => {
     expect(await annotations(rows, null)).toEqual([
       "::error file=packages/thor/parity.config.ts,line=14,title=g::+ thor  novel: 0 → 50%25%0Aand more",
     ]);
+    const named = "+ date  novel: 0 → 1";
+    const [scoped] = await annotations(failure(named), "thor");
+    expect(scoped).toContain("file=packages/thor/parity.config.ts,");
     expect(await annotations(failure("broken"), null)).toEqual([
       "::error file=parity.config.ts,line=1,title=g::broken",
     ]);

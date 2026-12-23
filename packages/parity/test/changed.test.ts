@@ -128,11 +128,10 @@ describe("steps", () => {
   it("runs the repo-wide steps first, each unit's own steps in the pool, and the naming gate last", () => {
     const schedule = steps(p, true);
     expect(schedule.first.map(rerunCommand)).toEqual([
-      "pnpm exec parity api",
+      "API_COMPARE_FORCE=1 pnpm exec parity api",
       "pnpm exec parity parity:api:reasons",
       "pnpm exec parity legacy-names",
     ]);
-    expect(schedule.first[0].env).toEqual({ API_COMPARE_FORCE: "1" });
     expect(schedule.units.map((unit) => unit.map((s) => s.label))).toEqual([
       ["activemodel"],
       ["ruby-compat"],
@@ -441,6 +440,9 @@ describe("the ending of a failed run", () => {
     expect(tail).toContain("thor: call-mismatches failed (3 more row(s) in the log)");
     for (const row of rows.slice(0, 5)) expect(tail).toContain(row.trim());
     expect(tail).not.toContain("m5");
+    const whole = gateFailure("g", `${rows.join("\n")}${"x".repeat(250)}`, "", true);
+    expect(whole.rows).toHaveLength(8);
+    expect(whole.rows[7]).toBe(`${rows[7].trim()}${"x".repeat(250)}`);
     expect(tail).toContain(
       "rerun: pnpm exec parity comparison --package thor --only=call-mismatches",
     );

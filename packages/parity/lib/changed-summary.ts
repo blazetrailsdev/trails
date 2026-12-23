@@ -62,13 +62,14 @@ export function failingRows(output: string): string[] {
   return located.length > 0 ? located : lines.slice(-MAX_ROWS);
 }
 
-export function gateFailure(gate: string, output: string, rerun: string): GateFailure {
-  const rows = failingRows(output);
+/** `all` keeps every row, at its whole width. */
+export function gateFailure(gate: string, output: string, rerun: string, all = false): GateFailure {
+  const rows = failingRows(output).map((row) => row.trim());
+  if (all) return { gate, rows, more: 0, rerun };
   return {
     gate,
     rows: rows
       .slice(0, MAX_ROWS)
-      .map((row) => row.trim())
       .map((row) => (row.length > MAX_WIDTH ? `${row.slice(0, MAX_WIDTH)}…` : row)),
     more: Math.max(0, rows.length - MAX_ROWS),
     rerun,
@@ -83,7 +84,7 @@ function postCompareFailures(output: string): [script: string, output: string][]
 }
 
 /** What the `parity comparison` run in `dir` left of `unit`'s gates, or of the whole stack's. */
-export function gateFailures(dir: string, unit: string | null): GateRun {
+export function gateFailures(dir: string, unit: string | null, all = false): GateRun {
   const out: GateRun = { failures: [], skipped: 0, passed: [] };
   const spec = path.join(dir, "spec.json");
   if (!existsSync(spec)) return out;
@@ -103,9 +104,9 @@ export function gateFailures(dir: string, unit: string | null): GateRun {
     const parts = id === "post-compare" ? postCompareFailures(output) : [];
     for (const [script, part] of parts) {
       const gate = `${id}/${script}`;
-      out.failures.push(gateFailure(gate, part, rerun(gate)));
+      out.failures.push(gateFailure(gate, part, rerun(gate), all));
     }
-    if (parts.length === 0) out.failures.push(gateFailure(id, output, rerun(id)));
+    if (parts.length === 0) out.failures.push(gateFailure(id, output, rerun(id), all));
   }
   return out;
 }

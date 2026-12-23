@@ -1,7 +1,7 @@
 /**
  * The per-package summary trailmap's package pages read (RFC 0222, "Data"):
- * `pnpm parity:packages` writes `package-summary.json` to the config's
- * `comparison` output directory with
+ * `pnpm parity:packages` writes `packages/parity/lib/output/package-summary.json`
+ * with
  *
  *   - `packages[]` — one entry per `packages/<pkg>/package.json`: its Rails
  *     counterpart, description and `CLAUDE.md`, a count per JSDoc receipt tag
