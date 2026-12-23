@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { IO, STEPS, runCached, runScript, runSteps, startWorker } from "./build-templates.mjs";
+import { buildTzinfoData } from "./tzinfo-data.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -157,6 +158,49 @@ describe("root build", () => {
       await rm(path.join(packages, "mini-mime/dist/db"), { recursive: true });
       expect(await build()).toEqual(["mini-mime"]);
       expect(await build()).toEqual(["mini-mime"]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("generates the tzinfo data only when it is missing or its inputs changed", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "tzinfo-data-"));
+    const packages = path.join(dir, "packages");
+    const source = path.join(dir, "vendor/tzinfo-data/v1.2026.5/lib/data.rb");
+    const out = path.join(packages, "tzinfo/dist/tzinfo-data");
+    await mkdir(path.dirname(source), { recursive: true });
+    await mkdir(path.join(packages, "tzinfo"), { recursive: true });
+    await writeFile(source, "1");
+    await writeFile(
+      path.join(packages, "tzinfo/package.json"),
+      JSON.stringify({ scripts: { "build:data": "generate" } }),
+    );
+    let code = 0;
+    let ran = 0;
+    const run = async () => {
+      ran++;
+      if (code === 0) {
+        await mkdir(out, { recursive: true });
+        await writeFile(path.join(out, "load-path.js"), await readFile(source, "utf8"));
+      }
+      return code;
+    };
+    const build = async () => {
+      ran = 0;
+      const status = await buildTzinfoData({ packages, stamps: path.join(dir, "stamps"), run });
+      return [status, ran];
+    };
+    try {
+      expect(await build()).toEqual([0, 1]);
+      expect(await build()).toEqual([0, 0]);
+      await writeFile(source, "2");
+      expect(await build()).toEqual([0, 1]);
+      await rm(out, { recursive: true });
+      code = 3;
+      expect(await build()).toEqual([3, 1]);
+      code = 0;
+      expect(await build()).toEqual([0, 1]);
+      expect(await build()).toEqual([0, 0]);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

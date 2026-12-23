@@ -1,9 +1,25 @@
-import { buildViews } from "@blazetrails/trails-tsc";
+import { buildUnlessUnchanged, compilerInputs } from "./precompiled-fixtures-stamp.js";
 
-const roots = ["../../test-fixtures/precompiled", "../../../actionpack/test/fixtures/precompiled"];
+const at = (path: string) => decodeURIComponent(new URL(path, import.meta.url).pathname);
+
+const roots = [
+  at("../../test-fixtures/precompiled"),
+  at("../../../actionpack/test/fixtures/precompiled"),
+];
 
 export default async function setup(): Promise<void> {
-  for (const root of roots) {
-    await buildViews({ cwd: decodeURIComponent(new URL(root, import.meta.url).pathname) });
-  }
+  await buildUnlessUnchanged({
+    inputs: [
+      ...roots.map((root) => `${root}/app`),
+      at("./build-precompiled-fixtures.ts"),
+      at("./precompiled-fixtures-stamp.ts"),
+      ...(await compilerInputs(at("../../.."))),
+    ],
+    outputs: roots.map((root) => `${root}/.trails`),
+    stamp: at("../../../../node_modules/.cache/precompiled-fixtures/stamp"),
+    build: async () => {
+      const { buildViews } = await import("@blazetrails/trails-tsc");
+      for (const root of roots) await buildViews({ cwd: root });
+    },
+  });
 }

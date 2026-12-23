@@ -593,6 +593,13 @@ Vitest, so a test that runs one with a bare interpreter
 (`running with ruby …`, `test_runner_test.rb:1104`, `:1121`) is parked the
 same way. Ruled by the operator on 2026-12-04.
 
+An isolated test (`Isolation::Subprocess#run_in_isolation`) runs in a child
+process. Off CI the child loads the framework from `dist`, 3 to 4 times faster
+than from source, and the run first builds `dist` and its templates, or stops on
+the compiler's errors. `ISOLATION_DIST=0` runs the children on source. With `CI`
+set the default is source, and a job that has run `pnpm build` sets
+`ISOLATION_DIST=1`.
+
 ## Config files are TypeScript modules (`config_for`, `ActiveSupport::ConfigurationFile`)
 
 Rails' `Application#config_for` (`vendor/rails/v8.1.4.1/railties/lib/rails/application.rb:286-310`)

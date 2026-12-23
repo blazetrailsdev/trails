@@ -37,7 +37,12 @@ import { resolveForkCount } from "./packages/activerecord/test/support/ar-db-for
 // from the worker count (ar-db-slots.ts) gives every fork count that headroom,
 // so sub-8 fork counts are now viable too.
 
-const ISOLATION_DIST = process.env.ISOLATION_DIST === "1";
+// Isolated trailties tests load the framework from `dist` ("1") or from source
+// ("0"). Off CI `dist` is the default, 3 to 4 times faster, and the run builds it
+// first. On CI the default is source: a job that built `dist` sets "1".
+const ISOLATION_DIST = process.env.ISOLATION_DIST
+  ? process.env.ISOLATION_DIST === "1"
+  : !process.env.CI;
 
 const SHARED_EXCLUDE = [
   "**/node_modules/**",
@@ -1217,6 +1222,7 @@ export default defineConfig({
           hookTimeout: 60_000,
           env: ISOLATION_DIST
             ? {
+                ISOLATION_DIST: "1",
                 ISOLATION_SETUP_FILES: JSON.stringify(
                   [
                     ...otherSetupFiles.filter((file) => !file.endsWith("/class-paths.ts")),
@@ -1225,7 +1231,7 @@ export default defineConfig({
                   ].map((file) => path.resolve(__dirname, file)),
                 ),
               }
-            : {},
+            : { ISOLATION_DIST: "0" },
           include: [
             "packages/trailties/test/**/*.test.ts",
             "packages/vite-plugin-trails/test/**/*.test.ts",
@@ -1249,7 +1255,12 @@ export default defineConfig({
           exclude: process.env.TRAILTIES_EXCLUDE
             ? [...SHARED_EXCLUDE, ...process.env.TRAILTIES_EXCLUDE.split(",")]
             : SHARED_EXCLUDE,
-          globalSetup: ["./packages/trailties/test/support/global-setup.ts"],
+          globalSetup: [
+            ...(ISOLATION_DIST && !process.env.CI
+              ? ["./packages/trailties/test/support/isolation/build-dist.ts"]
+              : []),
+            "./packages/trailties/test/support/global-setup.ts",
+          ],
           setupFiles: [
             ...otherSetupFiles,
             "./packages/trailties/test/abstract-unit.ts",
