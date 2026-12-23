@@ -121,31 +121,26 @@ describe("Dalli::Protocol::Meta::KeyRegularizer", () => {
   describe("roundtrip", () => {
     it("encode then decode returns original key with whitespace", () => {
       const originalKey = "key with\twhitespace\ncharacters";
-
       expect(KeyRegularizer.decode(KeyRegularizer.encode(originalKey))).toBe(originalKey);
     });
 
     it("encode then decode returns original Unicode key", () => {
       const originalKey = "日本語キー";
-
       expect(KeyRegularizer.decode(KeyRegularizer.encode(originalKey))).toBe(originalKey);
     });
 
     it("encode then decode returns original mixed content key", () => {
       const originalKey = "user:日本語:profile 🎉";
-
       expect(KeyRegularizer.decode(KeyRegularizer.encode(originalKey))).toBe(originalKey);
     });
 
     it("encode then decode returns original key with an embedded NUL byte", () => {
       const originalKey = "foo\x00bar";
-
       expect(KeyRegularizer.decode(KeyRegularizer.encode(originalKey))).toBe(originalKey);
     });
 
     it("encode then decode returns original key with a non-NUL control byte", () => {
       const originalKey = "foo\x1Bbar";
-
       expect(KeyRegularizer.decode(KeyRegularizer.encode(originalKey))).toBe(originalKey);
     });
   });

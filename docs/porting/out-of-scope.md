@@ -190,7 +190,7 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   `vivify_ttl`. The client whose `add` succeeds reads the key again and, if it
   is still missing, has won. `fetch_with_lock` deletes the lock key once it has
   stored the value, and ignores a network error from that delete, as the lock
-  key expires by itself. Five differences from upstream follow:
+  key expires by itself. Six differences from upstream follow:
   - `recache_threshold` and `recache_ttl` are validated but have no effect: the
     binary protocol does not report an item's remaining TTL, so a value is
     regenerated on expiry, not before it.
@@ -200,6 +200,11 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
     `miss: false`.
   - A `get_with_metadata` caller that wins the race cannot release the lock
     key, which lives for its `vivify_ttl` even after the caller stores a value.
+  - `delete` and `delete_multi` do not release the race. Upstream they remove
+    the stub with the key, so the next caller wins at once. Here, after a block
+    that raises or a `get_with_metadata` win, callers read `nil` until the lock
+    key's TTL passes, and one with a TTL of 0 stays until a `flush`. Releasing
+    it would add a second request to every `delete`.
   - Under a `namespace`, `fetch_with_lock` stores the value under the key it
     read. Upstream applies the namespace a second time
     (`vendor/dalli/v5.5.0/lib/dalli/client.rb:1115`), so it never reads the

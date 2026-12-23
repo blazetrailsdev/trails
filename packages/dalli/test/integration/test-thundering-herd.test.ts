@@ -1,14 +1,19 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { describe, expect, it } from "vitest";
+import type { Client } from "../../lib/client.js";
 import { memcachedPersistent } from "../helper.js";
+
+const flushed = (block: (dc: Client) => Promise<void>) =>
+  memcachedPersistent({}, async (dc) => {
+    await dc.flush();
+    await block(dc);
+  });
 
 describe("thundering herd protection", () => {
   describe("using the meta protocol", () => {
     describe("get_with_metadata", () => {
       it("supports vivify_ttl option for thundering herd protection", async () => {
-        await memcachedPersistent({}, async (dc) => {
-          await dc.flush();
-
+        await flushed(async (dc) => {
           const result = await dc.getWithMetadata("vivify_key", { vivifyTtl: 30 });
 
           expect(result.wonRecache).toBeTruthy();
@@ -16,9 +21,7 @@ describe("thundering herd protection", () => {
       });
 
       it("keeps the vivify stub alive for a vivify_ttl over 30 days", async () => {
-        await memcachedPersistent({}, async (dc) => {
-          await dc.flush();
-
+        await flushed(async (dc) => {
           const vivifyTtl = 31 * 24 * 60 * 60;
           const first = await dc.getWithMetadata("long_vivify_key", { vivifyTtl });
           const second = await dc.getWithMetadata("long_vivify_key", { vivifyTtl });
@@ -32,9 +35,7 @@ describe("thundering herd protection", () => {
 
     describe("fetch_with_lock", () => {
       it("regenerates value on cache miss", async () => {
-        await memcachedPersistent({}, async (dc) => {
-          await dc.flush();
-
+        await flushed(async (dc) => {
           let callCount = 0;
           const value = await dc.fetchWithLock("new_key", { ttl: 300, lockTtl: 30 }, () => {
             callCount += 1;
@@ -51,8 +52,7 @@ describe("thundering herd protection", () => {
       });
 
       it("returns cached value without calling block", async () => {
-        await memcachedPersistent({}, async (dc) => {
-          await dc.flush();
+        await flushed(async (dc) => {
           await dc.set("existing_key", "existing_value", 300);
 
           let callCount = 0;
@@ -75,9 +75,7 @@ describe("thundering herd protection", () => {
       });
 
       it("works with complex values", async () => {
-        await memcachedPersistent({}, async (dc) => {
-          await dc.flush();
-
+        await flushed(async (dc) => {
           const complexValue = { items: [1, 2, 3], metadata: { count: 3 } };
           const value = await dc.fetchWithLock(
             "complex_key",
@@ -91,9 +89,7 @@ describe("thundering herd protection", () => {
       });
 
       it("only allows one client to regenerate", async () => {
-        await memcachedPersistent({}, async (dc) => {
-          await dc.flush();
-
+        await flushed(async (dc) => {
           const options = { ttl: 300, lockTtl: 30 };
           const result1 = await dc.fetchWithLock("race_key", options, () => "first_value");
 

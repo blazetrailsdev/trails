@@ -239,19 +239,11 @@ export class Client {
   /** @missingRailsArgs debug — PERMANENT */
   async fetchWithLock(
     key: string,
-    {
-      ttl = null,
-      lockTtl = 30,
-      recacheThreshold = null,
-      reqOptions = null,
-    }: {
-      ttl?: unknown;
-      lockTtl?: unknown;
-      recacheThreshold?: unknown;
-      reqOptions?: RequestOptions;
-    } = {},
+    options: FetchWithLockOptions | (() => unknown) = {},
     block?: () => unknown,
   ): Promise<unknown> {
+    if (typeof options === "function") [options, block] = [{}, options];
+    const { ttl = null, lockTtl = 30, recacheThreshold = null, reqOptions = null } = options;
     for (;;) {
       try {
         if (block === undefined) throw new ArgumentError("Block is required for fetch_with_lock");
@@ -969,8 +961,8 @@ export class Client {
 
     if (!result.wonRecache) return result.value;
 
-    const newVal = await block();
     const callerKey = this._keyManager.keyWithoutNamespace(key);
+    const newVal = await block();
     await this.set(callerKey, newVal, this.ttlOrDefault(ttl), reqOptions);
     await server.request("delete", server.lockKey(key), 0).catch((e: unknown) => {
       if (!(e instanceof NetworkError)) throw e;
@@ -1323,6 +1315,12 @@ export class Client {
 
 Dalli.Client = Client;
 
+type FetchWithLockOptions = {
+  ttl?: unknown;
+  lockTtl?: unknown;
+  recacheThreshold?: unknown;
+  reqOptions?: RequestOptions;
+};
 type CasBlock = (value: unknown) => unknown;
 type GetMultiBlock = (k: string, v: unknown) => unknown;
 type GetMultiWithMetadataBlock = (k: string, metadata: CacheResultHash) => unknown;

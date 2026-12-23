@@ -37,6 +37,8 @@ describe("Dalli::Client#fetch_with_lock over an add-based lock key", () => {
 
     await expect(dc.fetchWithLock("k", { lockTtl }, raises)).rejects.toThrow("from the block");
     expect(await dc.fetchWithLock("k", { lockTtl }, () => "v")).toBeNull();
+    await dc.delete("k");
+    expect(await dc.fetchWithLock("k", { lockTtl }, () => "v")).toBeNull();
     await sleep(3100);
     expect(await dc.fetchWithLock("k", { lockTtl }, () => "v")).toBe("v");
   });
@@ -66,6 +68,15 @@ describe("Dalli::Client#fetch_with_lock over an add-based lock key", () => {
       expect(await dc.get(key)).toBe("v1");
     }
     expect(await plain.get("app:k")).toBe("v1");
+  });
+
+  it("takes the block in the options slot, and reads a Proc namespace before running it", async () => {
+    let namespace = "old";
+    const dc = singleServerClient({ namespace: () => namespace });
+    await dc.flush();
+
+    expect(await dc.fetchWithLock("k", () => (namespace = "new"))).toBe("new");
+    expect(await dc.get("k")).toBe("new");
   });
 
   it("treats a stored nil as a hit and never answers NOT_FOUND to a loser", async () => {
