@@ -11,6 +11,9 @@ export { Parser } from "./crass/parser.js";
 export type { Node, TokenizerOptions } from "./crass/tokenizer.js";
 
 export const Crass = {
+  parse(input: string, options: TokenizerOptions = {}): Node[] {
+    return Parser.parseStylesheet(input, options);
+  },
   parseProperties(input: string, options: TokenizerOptions = {}): Node[] {
     return Parser.parseProperties(input, options);
   },

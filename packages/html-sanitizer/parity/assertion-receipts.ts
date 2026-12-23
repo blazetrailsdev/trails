@@ -20,3 +20,23 @@ export const loofah: Record<string, AssertionReceipt[]> = {
     },
   ],
 };
+
+export const crass: Record<string, AssertionReceipt[]> = {
+  "crass:test_serialization.rb › Serialization › should serialize caller-constructed nodes with non-string or non-UTF-8 values":
+    [
+      {
+        kind: "assert_equal",
+        value: null,
+        as: null,
+        reason:
+          'test_serialization.rb:185 stringifies the invalid UTF-8 bytes `"\\xFF\\\\61".b` — a JS string holds no raw bytes and carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
+      },
+      {
+        kind: "assert_equal",
+        value: null,
+        as: null,
+        reason:
+          'test_serialization.rb:210 stringifies an at-rule named by the invalid UTF-8 bytes `"caf\\xE9".b` — a JS string holds no raw bytes and carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
+      },
+    ],
+};
