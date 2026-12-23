@@ -6,6 +6,7 @@ import {
   type NotificationEvent as Event,
 } from "@blazetrails/activesupport";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { hashAset } from "@blazetrails/ruby-compat/hash";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rbFSend, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Lograge } from "../namespaces.js";
@@ -107,7 +108,7 @@ export class Base extends LogSubscriber {
   /** @internal */
   protected mergeOptions(data: Data, options: Data): Data {
     for (const [key, value] of Object.entries(options)) {
-      data[this.existingKey(data, key)] = value;
+      hashAset(data, this.existingKey(data, key), value);
     }
     return data;
   }

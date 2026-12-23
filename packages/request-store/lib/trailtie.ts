@@ -1,6 +1,9 @@
-import { constSet } from "@blazetrails/ruby-compat/include";
+import { constDefined, constSet } from "@blazetrails/ruby-compat/include";
 import { RequestId } from "@blazetrails/actionpack";
+import { Reloader as ActionDispatchReloader } from "@blazetrails/actionpack/action-dispatch";
 import { Reloader } from "@blazetrails/activesupport";
+import { MethodOverride } from "@blazetrails/rack";
+import { TopLevel, rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Trailtie as BaseTrailtie } from "@blazetrails/trailties/trailtie";
 import type { Application } from "@blazetrails/trailties";
 import { Middleware } from "./middleware.js";
@@ -11,11 +14,27 @@ export class Trailtie extends BaseTrailtie {
     BaseTrailtie.register(this);
 
     this.initializer("request_store.insert_middleware", (app: Application) => {
-      app.config.middleware.insertAfter(RequestId, Middleware);
+      if (constDefined(TopLevel.ActionDispatch!, "RequestId")) {
+        app.config.middleware.insertAfter(RequestId, Middleware);
+      } else {
+        app.config.middleware.insertAfter(MethodOverride, Middleware);
+      }
 
-      Reloader.toComplete(() => {
-        RequestStore.clearBang();
-      });
+      if (
+        constDefined(TopLevel.ActiveSupport!, "Reloader") &&
+        rbObjRespondTo(Reloader, "toComplete")
+      ) {
+        Reloader.toComplete(() => {
+          RequestStore.clearBang();
+        });
+      } else if (
+        constDefined(TopLevel.ActionDispatch!, "Reloader") &&
+        rbObjRespondTo(ActionDispatchReloader, "toCleanup")
+      ) {
+        rbFSend(ActionDispatchReloader, "toCleanup", () => {
+          RequestStore.clearBang();
+        });
+      }
     });
   }
 }

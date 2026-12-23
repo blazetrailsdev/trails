@@ -82,34 +82,37 @@ const LogSubscribers = {
   Base,
 };
 
-let _customOptions: CustomOptions = null;
-
-let _beforeFormat: BeforeFormat = null;
+const classVariables: {
+  customOptions: CustomOptions;
+  beforeFormat: BeforeFormat;
+  ignoreTests: IgnoreTest[] | null;
+} = { customOptions: null, beforeFormat: null, ignoreTests: null };
 
 let _ignoreTests: IgnoreTest[] | undefined;
 
 let _deprecator: Deprecation | undefined;
 
 export function setCustomOptions(options: CustomOptions): void {
-  _customOptions = options;
+  classVariables.customOptions = options;
 }
 
 export function customOptions(event: Event): Data | null | undefined {
-  if (typeof _customOptions === "function") {
-    return _customOptions(event);
+  if (rbObjRespondTo(classVariables.customOptions, "call")) {
+    return rbProcCall(classVariables.customOptions, event) as Data | null | undefined;
   } else {
-    return _customOptions;
+    return classVariables.customOptions as Data | null;
   }
 }
 
 export function setBeforeFormat(block: BeforeFormat): void {
-  _beforeFormat = block;
+  classVariables.beforeFormat = block;
 }
 
 export function beforeFormat(data: Data, payload: Data): Data {
   let result: Data | null | undefined | void = null;
-  if (_beforeFormat) result = rbProcCall(_beforeFormat, data, payload) as Data | null;
-  return result || data;
+  if (classVariables.beforeFormat != null)
+    result = rbProcCall(classVariables.beforeFormat, data, payload) as Data | null;
+  return result ?? data;
 }
 
 /** @missingRailsArgs ignore — PERMANENT */
@@ -131,7 +134,7 @@ export function ignoreTests(): IgnoreTest[] {
 }
 
 export function setIgnoreTests(tests: IgnoreTest[]): void {
-  _ignoreTests = tests;
+  classVariables.ignoreTests = tests;
 }
 
 export function ignore(test: IgnoreTest | null | undefined): void {
@@ -297,14 +300,12 @@ export function supportDeprecatedConfig(): void {
   if (Lograge.logrageConfig().logFormat == null) return;
 
   let legacyLogFormat = Lograge.logrageConfig().logFormat!;
-  const caller = callerLocations();
   const warning = "config.lograge.logFormat is deprecated. Use config.lograge.formatter instead.";
+  const caller = callerLocations();
   Lograge.deprecator().warn(warning, caller);
   if (legacyLogFormat === "lograge") legacyLogFormat = "key_value";
   Lograge.logrageConfig().formatter = new (
-    constantize(
-      `Lograge::Formatters::${classify(underscore(legacyLogFormat))}`,
-    ) as new () => KeyValue
+    constantize(`Lograge::Formatters::${classify(legacyLogFormat)}`) as new () => KeyValue
   )();
 }
 
