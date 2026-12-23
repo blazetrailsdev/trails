@@ -69,6 +69,10 @@ const browser = await playwright[engine].launch();
 console.log("browser:", engine);
 const colorScheme = process.env.COLOR_SCHEME === "dark" ? "dark" : "light";
 const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, colorScheme });
+const removePlaywright165WebKitPushManager = () => {
+  delete globalThis.ServiceWorkerRegistration?.prototype.pushManager;
+};
+if (engine === "webkit") await context.addInitScript(removePlaywright165WebKitPushManager);
 const bootOnly = process.env.REGEXP_MODIFIERS === "off";
 if (bootOnly) {
   await context.addInitScript(() => {
@@ -101,7 +105,13 @@ if (bootOnly) {
   console.log("regexp modifier groups: rejected, as Safari before 26 does");
 }
 const failures = process.env.FAILURE_DIR;
-if (failures) await context.tracing.start({ screenshots: true, snapshots: true });
+const playwright165SnapshotsCrashThePage = engine === "chromium";
+if (failures) {
+  await context.tracing.start({
+    screenshots: true,
+    snapshots: !playwright165SnapshotsCrashThePage,
+  });
+}
 const bounded = async (promise, what, ms = 30_000) => {
   const error = new Error(`${what} did not settle in ${ms}ms`);
   let timer;
@@ -155,9 +165,10 @@ context.on("requestfinished", async (r) => {
   const response = await r.response().catch(() => null);
   if (!response || response.fromServiceWorker()) return;
   const encoded = (await response.allHeaders())["content-encoding"];
-  const bytes = encoded
-    ? (await r.sizes().catch(() => ({ responseBodySize: 0 }))).responseBodySize
-    : gzipSync((await response.body().catch(() => null)) ?? Buffer.alloc(0)).length;
+  const body = encoded ? null : await response.body().catch(() => null);
+  const bytes = body
+    ? gzipSync(body).length
+    : (await r.sizes().catch(() => ({ responseBodySize: 0 }))).responseBodySize;
   const url = r.url().replace(/[?#].*/, "");
   const [counted = 0, count = 0] = chatRequests.get(url) ?? [];
   chatBytes += Math.max(counted, bytes) - counted;
