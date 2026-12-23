@@ -81,7 +81,7 @@ export class Context {
 
   async authorize<const T>(
     possiblyNamespacedRecord: T,
-    { query, policyClass }: { query: string; policyClass?: PolicyClass | null },
+    { query, policyClass }: { query: string; policyClass: PolicyClass | null },
   ): Promise<AuthorizedRecord<PunditModel<T>>> {
     const record = this.punditModel(possiblyNamespacedRecord);
     const policy =

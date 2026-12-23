@@ -1,5 +1,10 @@
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
-import { rbCClass, rbModToS, rbObjClass, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import {
+  rbCClass,
+  rbObjAsString,
+  rbObjClass,
+  rbObjClassname,
+} from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
 export class Error extends StandardError {}
@@ -34,7 +39,7 @@ export class NotAuthorizedError extends Error {
         block(() => {
           const recordName =
             rbObjClass(record) === rbCClass
-              ? rbModToS(record as abstract new () => unknown)
+              ? rbObjAsString(record)
               : `this ${rbObjClassname(record)}`;
           return `not allowed to ${rbObjClassname(policy)}#${query} ${recordName}`;
         }),

@@ -25,10 +25,10 @@ Three checks catch a missing `await`, and a new app has all of them:
 
 ## Setup
 
-```ts
-// config/application.ts
-import "@blazetrails/pundit";
-```
+Add `@blazetrails/pundit` to the `dependencies` in `package.json`. A trails app loads
+it at boot, after trailties, through `Bundler.require` in `config/application.ts`.
+If you import it there yourself, do so after `@blazetrails/trailties/all`: loaded
+before, it adds no "Policies" row to `trails stats`.
 
 ```ts
 // app/controllers/application-controller.ts
@@ -149,7 +149,7 @@ an action cannot be called:
 ## Testing policies
 
 ```ts
-import { permissions } from "@blazetrails/pundit/rspec";
+import { permissions } from "@blazetrails/pundit/testing/rspec";
 
 describe("PostPolicy", () => {
   permissions("isUpdate", "isEdit", () => {

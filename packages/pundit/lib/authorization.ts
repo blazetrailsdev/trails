@@ -5,7 +5,7 @@ import {
   type HashWithIndifferentAccess,
 } from "@blazetrails/activesupport";
 import { Hash } from "@blazetrails/ruby-compat/hash";
-import { defineModule } from "@blazetrails/ruby-compat/include";
+import { defineModule, type Included } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbModToS, rbObjClass, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { LegacyStore } from "./cache-store/legacy-store.js";
 import {
@@ -98,8 +98,8 @@ export const Authorization = defineModule(
       return self.pundit().authorize(record, { query, policyClass });
     },
 
-    skipAuthorization(this: AuthorizationHost): void {
-      this._punditPolicyAuthorized = ":skipped";
+    skipAuthorization(this: AuthorizationHost): string {
+      return (this._punditPolicyAuthorized = ":skipped");
     },
 
     isPunditPolicyAuthorized(this: AuthorizationHost): boolean {
@@ -133,8 +133,8 @@ export const Authorization = defineModule(
       ) as never;
     },
 
-    skipPolicyScope(this: AuthorizationHost): void {
-      this._punditPolicyScoped = ":skipped";
+    skipPolicyScope(this: AuthorizationHost): string {
+      return (this._punditPolicyScoped = ":skipped");
     },
 
     isPunditPolicyScoped(this: AuthorizationHost): boolean {
@@ -194,6 +194,13 @@ extend(Authorization, Concern);
     this.helperMethod("punditUser");
   }
 });
+
+declare module "@blazetrails/actionview" {
+  interface Base
+    extends
+      Included<typeof Helper>,
+      Pick<Included<typeof Authorization>, "policy" | "punditPolicyScope" | "punditUser"> {}
+}
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => Authorization, null, "Pundit::Authorization"]]);

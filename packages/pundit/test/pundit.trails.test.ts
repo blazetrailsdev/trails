@@ -1,3 +1,4 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbModName, TopLevel } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
@@ -7,10 +8,10 @@ import {
   NotAuthorizedError,
   NotDefinedError,
   Pundit,
-  type Policy,
   type PolicyClass,
 } from "../lib/pundit.js";
 import { double } from "./spec-helper.js";
+import type { Controller } from "./support/lib/controller.js";
 import { Post } from "./support/models.js";
 import { PostPolicy } from "./support/policies.js";
 
@@ -107,6 +108,65 @@ describe("Pundit (trails-only)", () => {
       expect(() => Pundit.policyBang(user, post)).toThrow(InvalidConstructorError);
     });
 
+    it("lets an error of its own win when it requires no argument", () => {
+      seat(
+        class {
+          constructor() {
+            throw new RangeError("its own");
+          }
+        },
+      );
+      expect(() => Pundit.policyBang(user, post)).toThrow(new RangeError("its own"));
+    });
+
+    it("has an ArgumentError it raises converted", () => {
+      seat(
+        class {
+          constructor(_user: unknown, _record: unknown) {
+            throw new ArgumentError("bad record");
+          }
+        },
+      );
+      expect(() => Pundit.policyBang(user, post)).toThrow(InvalidConstructorError);
+    });
+
+    it("may require only the user", () => {
+      class UserPolicy {
+        constructor(_user: unknown) {}
+      }
+      seat(UserPolicy);
+      expect(Pundit.policyBang(user, post)).toBeInstanceOf(UserPolicy);
+    });
+
+    it("is refused when it takes only optional or rest parameters", () => {
+      seat(
+        class {
+          constructor(_user: unknown = null, _record: unknown = null) {}
+        },
+      );
+      expect(() => Pundit.policyBang(user, post)).toThrow(InvalidConstructorError);
+      seat(
+        class {
+          constructor(..._args: unknown[]) {}
+        },
+      );
+      expect(() => Pundit.policyBang(user, post)).toThrow(InvalidConstructorError);
+    });
+
+    it("is refused for a third parameter marked optional, and not for one with a default", () => {
+      seat(
+        class {
+          constructor(_user: unknown, _record: unknown, _options?: object) {}
+        },
+      );
+      expect(() => Pundit.policyBang(user, post)).toThrow(InvalidConstructorError);
+      class DefaultedPolicy {
+        constructor(_user: unknown, _record: unknown, _options: object = {}) {}
+      }
+      seat(DefaultedPolicy);
+      expect(Pundit.policyBang(user, post)).toBeInstanceOf(DefaultedPolicy);
+    });
+
     it("may be inherited", () => {
       class Child extends PostPolicy {}
       seat(Child);
@@ -130,7 +190,7 @@ describe("Pundit (trails-only)", () => {
   });
 
   it("types an unawaited predicate as an error in a condition", () => {
-    const typed = (policy: <P = Policy>(record: unknown) => P): void => {
+    const typed = (policy: Controller["policy"]): void => {
       // @ts-expect-error TS2801
       if (policy(post).isEdit()) void 0; // eslint-disable-line @typescript-eslint/no-misused-promises
       // @ts-expect-error TS2339

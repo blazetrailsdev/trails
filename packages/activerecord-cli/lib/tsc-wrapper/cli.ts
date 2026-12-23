@@ -647,6 +647,11 @@ export async function typecheck({
     ...promiseConditionDiagnostics(
       [...tseSourceMaps.keys()].map((fileName) => program.getSourceFile(fileName)!),
       program.getProject().checker,
+    ).filter(
+      (found) =>
+        !diagnostics.some(
+          (d) => d.code === found.code && d.fileName === found.fileName && d.pos === found.pos,
+        ),
     ),
   );
   const remapped = remapDiagnostics(diagnostics, {

@@ -16,6 +16,15 @@
       "types": "./dist/pundit.d.ts",
       "default": "./dist/pundit.js"
     },
+    "./testing/rspec": {
+      "types": "./dist/rspec.d.ts",
+      "default": "./dist/rspec.js"
+    },
+    "./testing/rspec.js": null,
+    "./rspec": null,
+    "./rspec.js": null,
+    "./constants.rspec.generated": null,
+    "./constants.rspec.generated.js": null,
     "./*.js": {
       "types": "./dist/*.d.ts",
       "default": "./dist/*.js"
@@ -31,10 +40,14 @@
     "!dist/**/*.d.ts.map"
   ],
   "peerDependencies": {
+    "@blazetrails/actionview": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
     "vitest": "^5.0.0"
   },
   "peerDependenciesMeta": {
+    "@blazetrails/actionview": {
+      "optional": true
+    },
     "@blazetrails/trailties": {
       "optional": true
     },

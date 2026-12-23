@@ -32,4 +32,28 @@ describe("toPermit (trails-only)", () => {
       await expect(expect(MixedPolicy).toPermit("ada", "post")).rejects.toThrow(/isEdit was not/);
     });
   });
+
+  describe.concurrent("concurrently", () => {
+    let arrived = 0;
+    let release!: () => void;
+    const together = new Promise<void>((resolve) => (release = resolve));
+    const meet = (): Promise<void> => {
+      if (++arrived === 2) release();
+      return together;
+    };
+
+    permissions("isShow", () => {
+      it("reads its own permissions while another test runs", async ({ expect }) => {
+        await meet();
+        await expect(MixedPolicy).toPermit("ada", "post");
+      });
+    });
+
+    permissions("isEdit", () => {
+      it("reads its own permissions while another test runs", async ({ expect }) => {
+        await meet();
+        await expect(MixedPolicy).not.toPermit("ada", "post");
+      });
+    });
+  });
 });

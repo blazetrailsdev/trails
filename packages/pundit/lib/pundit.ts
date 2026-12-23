@@ -1,5 +1,8 @@
+import "./trailtie.js";
 import { rbFCallerLocations } from "@blazetrails/ruby-compat/backtrace-location";
 import { classModule, constSet, include, included } from "@blazetrails/ruby-compat/include";
+import { File } from "@blazetrails/ruby-compat/file";
+import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Authorization } from "./authorization.js";
@@ -109,5 +112,5 @@ export class Pundit {
 
 constSet(TopLevel, "Pundit", Pundit);
 
-/** @inventedArm if — PERMANENT */
-if (TopLevel.Trails !== undefined) await import("./trailtie.js");
+const LIB = File.expandPath(decodeURIComponent(new URL(".", import.meta.url).pathname));
+if (!LOAD_PATH.includes(LIB)) LOAD_PATH.push(LIB);

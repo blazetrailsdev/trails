@@ -1,9 +1,7 @@
-import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
-import { Open3 } from "@blazetrails/ruby-compat/open3";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { TRAILS_FRAMEWORK_ROOT } from "../support/isolation/paths.js";
+import { generatedApp, type GeneratedApp } from "../support/generated-app.js";
 
 const CONTROLLER = `import { ApplicationController } from "./application-controller.ts";
 
@@ -21,50 +19,13 @@ export class ReviewsController extends ApplicationController {
 `;
 
 describe("a generated app rejects a promise nothing waits for", { timeout: 300_000 }, () => {
-  let base: string;
+  let generated: GeneratedApp;
   let app: string;
-
-  async function run(...command: string[]): Promise<[string, boolean]> {
-    const [stdout, stderr, status] = await Open3.capture3(command[0], ...command.slice(1), {
-      chdir: app,
-    });
-    return [`${stdout}${stderr}`, status.isSuccess() === true];
-  }
+  let run: GeneratedApp["run"];
 
   beforeAll(async () => {
-    base = Dir.mktmpdir("promises", File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
-    app = File.join(base, "blog");
-    const trails = File.join(TRAILS_FRAMEWORK_ROOT, "packages/trailties/bin/trails.js");
-    const [output, , created] = await Open3.capture3(
-      "node",
-      trails,
-      "new",
-      "blog",
-      "--skip-install",
-      "--skip-git",
-      { chdir: base },
-    );
-    expect(created.isSuccess(), String(output)).toBe(true);
-
-    const modules = File.join(app, "node_modules");
-    const root = File.join(TRAILS_FRAMEWORK_ROOT, "node_modules");
-    for (const dir of ["@blazetrails", "@eslint", ".bin"]) {
-      FileUtils.mkdirP(File.join(modules, dir));
-    }
-    for (const dir of await Dir.globAsync(File.join(TRAILS_FRAMEWORK_ROOT, "packages/*"))) {
-      FileUtils.lnS(dir, File.join(modules, "@blazetrails", File.basename(dir)));
-    }
-    for (const [name, target] of [
-      ...["eslint", "prettier", "eslint-config-prettier", "typescript-eslint"].map((n) => [n, n]),
-      ...["vite", "vitest", "@types", "@eslint/js", ".bin/eslint", ".bin/prettier"].map((n) => [
-        n,
-        n,
-      ]),
-      ["typescript", "typescript-6"],
-      [".bin/trails", "../packages/trailties/bin/trails.js"],
-    ]) {
-      FileUtils.lnS(File.join(root, target), File.join(modules, name));
-    }
+    generated = await generatedApp("promises");
+    ({ root: app, run } = generated);
     const [scaffold, scaffolded] = await run(
       "node",
       "bin/trails",
@@ -78,7 +39,7 @@ describe("a generated app rejects a promise nothing waits for", { timeout: 300_0
     expect(migrated, migrate).toBe(true);
   }, 120_000);
 
-  afterAll(() => FileUtils.rmRf(base));
+  afterAll(() => generated.remove());
 
   it("lints a fresh scaffold clean and reports an unawaited and a misused promise", async () => {
     const [clean] = await run("node_modules/.bin/eslint", ".");
