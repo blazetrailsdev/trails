@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { include } from "@blazetrails/ruby-compat/include";
 import { classModule } from "@blazetrails/ruby-compat/class-module";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
@@ -732,5 +733,204 @@ describe("Delegation.generate to a method_missing target", () => {
     expect(holder.strategy()).toBe(Strategy);
     expect(holder.callback()).toBe(lambda);
     expect(lambda).not.toHaveBeenCalled();
+  });
+});
+
+describe("Delegation.generate in an included module", () => {
+  const helper = () => {
+    const Helper = {} as object;
+    Delegation.generate(Helper, ["token"], { to: "controller" });
+    return Helper;
+  };
+  const view = (Helper: object) => {
+    class View {
+      constructor(public controller: object) {}
+      declare token: unknown;
+    }
+    include(View, Helper);
+    return View;
+  };
+  class Reader {
+    get token() {
+      return "abc";
+    }
+  }
+  class Caller {
+    name = "m";
+    token() {
+      return this.name;
+    }
+  }
+
+  it("decides once for a target whose shape has not changed", () => {
+    for (const Target of [Reader, Caller]) {
+      const View = view(helper());
+      const defineProperty = vi.spyOn(Object, "defineProperty");
+      try {
+        const decided = () => defineProperty.mock.calls.filter(([, name]) => name === "token");
+        void new View(new Target()).token;
+        expect(decided()).toHaveLength(1);
+        void new View(new Target()).token;
+        expect(decided()).toHaveLength(1);
+      } finally {
+        defineProperty.mockRestore();
+      }
+    }
+  });
+
+  it("follows a target whose shape differs from the first one's", () => {
+    const targets = [
+      new Reader(),
+      new Caller(),
+      { token: "own" },
+      { name: "n", token: Caller.prototype.token },
+    ];
+    const answers = ["abc", "m", "own", "n"];
+    for (const first of targets.keys()) {
+      const View = view(helper());
+      for (const i of [first, ...targets.keys(), ...targets.keys()]) {
+        const { token } = new View(targets[i]);
+        expect(typeof token === "function" ? token() : token).toBe(answers[i]);
+      }
+    }
+  });
+
+  it("reads the receiver of a nested included delegation once per call", () => {
+    let reads = 0;
+    const caller = new Caller();
+    const Inner = {} as object;
+    Delegation.generate(Inner, ["token"], { to: "leaf" });
+    class Mid {
+      get leaf() {
+        reads++;
+        return caller;
+      }
+    }
+    include(Mid, Inner);
+    class Upper {
+      mid = new Mid();
+      declare token: () => unknown;
+    }
+    Delegation.generate(Upper.prototype, ["token"], { to: "mid", signature: "" });
+    expect(new Upper().token()).toBe("m");
+    const View = view(helper());
+    void new View(new Caller()).token;
+    reads = 0;
+    for (let i = 1; i <= 4; i++) {
+      const outer = new View(new Mid()) as unknown as { token(): unknown };
+      expect(outer.token()).toBe("m");
+      expect(reads).toBe(i);
+    }
+  });
+
+  it("compiles a method target's delegator once", () => {
+    const View = view(helper());
+    void new View(new Caller()).token;
+    void new View(new Caller()).token;
+    vi.stubGlobal("Function", function () {
+      throw new Error("compiled again");
+    });
+    try {
+      const reader = new View(new Caller()) as unknown as { token(): unknown };
+      expect(reader.token()).toBe("m");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("raises NoMethodError once the target's method is removed", () => {
+    class Target {
+      declare token: unknown;
+    }
+    for (const descriptor of [{ get: () => "abc" }, { value: () => "abc" }]) {
+      Object.defineProperty(Target.prototype, "token", { configurable: true, ...descriptor });
+      const View = view(helper());
+      void new View(new Target()).token;
+      void new View(new Target()).token;
+      delete Target.prototype.token;
+      const reader = new View(new Target()) as unknown as { token(): unknown };
+      expect(() => reader.token()).toThrow(
+        new NoMethodError("undefined method 'token' for an instance of Target"),
+      );
+    }
+  });
+
+  it("decides each including class by its own target", () => {
+    const Helper = helper();
+    const Reads = view(Helper);
+    const Calls = view(Helper);
+    for (let i = 0; i < 2; i++) {
+      expect(new Reads({ token: "abc" }).token).toBe("abc");
+      expect((new Calls({ token: (n: number) => n + 1 }).token as (n: number) => number)(1)).toBe(
+        2,
+      );
+    }
+  });
+});
+
+describe("Delegation.generate to a method it has already called", () => {
+  it("defines an ordinary method on a class whose target another class delegated to first", () => {
+    class Customer {
+      greet() {
+        return "hi";
+      }
+    }
+    for (let i = 0; i < 2; i++) {
+      class Order {
+        customer = new Customer();
+        declare greet: () => string;
+      }
+      Delegation.generate(Order.prototype, ["greet"], { to: "customer" });
+      const order = new Order();
+      expect(order.greet()).toBe("hi");
+      expect(order.greet).toBe(new Order().greet);
+      order.greet = () => "stub";
+      expect(order.greet()).toBe("stub");
+    }
+  });
+
+  it("sees the method overridden on the object, redefined, or replaced by a getter", () => {
+    class Customer {
+      greet(): unknown {
+        return "hi";
+      }
+    }
+    class Order {
+      customer = new Customer();
+      declare greet: () => unknown;
+    }
+    Delegation.generate(Order.prototype, ["greet"], { to: "customer" });
+    const order = new Order();
+    expect(order.greet()).toBe("hi");
+    expect(order.greet()).toBe("hi");
+
+    order.customer.greet = () => "own";
+    expect(order.greet()).toBe("own");
+    expect(new Order().greet()).toBe("hi");
+
+    Customer.prototype.greet = () => "redefined";
+    expect(new Order().greet()).toBe("redefined");
+
+    class Job {}
+    Object.defineProperty(Customer.prototype, "greet", { get: () => Job });
+    expect(new Order().greet()).toBe(Job);
+  });
+
+  it("returns the method a getter that replaced it answers", () => {
+    class Customer {
+      greet(): unknown {
+        return "hi";
+      }
+    }
+    class Order {
+      customer = new Customer();
+      declare greet: () => unknown;
+    }
+    Delegation.generate(Order.prototype, ["greet"], { to: "customer" });
+    expect(new Order().greet()).toBe("hi");
+    expect(new Order().greet()).toBe("hi");
+    const { greet } = Customer.prototype;
+    Object.defineProperty(Customer.prototype, "greet", { get: () => greet });
+    expect(new Order().greet()).toBe(greet);
   });
 });

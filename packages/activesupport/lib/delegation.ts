@@ -45,22 +45,51 @@ export interface DelegateOptions {
 /** @noRailsEquivalent PERMANENT */
 const undecided = new WeakSet<object>();
 
+/** @perf 2x — PERMANENT */
+const inherited = new WeakMap<object, Set<string>>();
+
+/** @perf 2x — PERMANENT */
+const lookupGetter = (
+  Object.prototype as {
+    __lookupGetter__?(this: unknown, name: string): (() => unknown) | undefined;
+  }
+).__lookupGetter__!;
+
+/** @perf 2x — PERMANENT */
+function _isInherited(value: unknown, name: string): boolean {
+  const klass = Object.getPrototypeOf(value) as object | null;
+  return klass !== null && inherited.get(klass)?.has(name) === true;
+}
+
+/** @perf 2x — PERMANENT */
+function _rememberInherited(value: unknown, name: string): void {
+  const klass = Object.getPrototypeOf(value) as object | null;
+  if (klass === null || Object.hasOwn(value as object, name)) return;
+  if (!inherited.has(klass)) inherited.set(klass, new Set());
+  inherited.get(klass)!.add(name);
+}
+
 /** @perf 5x — PERMANENT */
 function sendOrRead(value: unknown, name: string, args: unknown[]): unknown {
   const read = (value as Record<string, unknown>)[name];
   if (typeof read !== "function") return read;
+  if (_isInherited(value, name)) {
+    const getter = lookupGetter.call(value, name);
+    return getter === undefined || undecided.has(getter) ? read.apply(value, args) : read;
+  }
   let descriptor: PropertyDescriptor | undefined;
   for (let o: object | null = Object(value); o && !descriptor; o = Object.getPrototypeOf(o)) {
     descriptor = Object.getOwnPropertyDescriptor(o, name);
   }
+  if (descriptor) _rememberInherited(value, name);
   return descriptor && ("value" in descriptor || undecided.has(descriptor.get!))
     ? read.apply(value, args)
     : read;
 }
 
-function receiverValue(owner: object, self: Record<string, unknown>, receiver: string): unknown {
+function receiverValue(owner: object, self: Record<string, unknown>, segments: string[]): unknown {
   let value: unknown = self;
-  for (const [i, segment] of receiver.split(".").entries()) {
+  for (const [i, segment] of segments.entries()) {
     if (value == null) return value;
     value =
       i === 0 && /^[A-Z]/.test(segment) ? constGet(owner, segment) : sendOrRead(value, segment, []);
@@ -133,6 +162,8 @@ export namespace Delegation {
     if (RESERVED_METHOD_NAMES.has(receiver)) receiver = `self.${receiver}`;
 
     const receiverName = receiver.startsWith("self.") ? receiver.slice("self.".length) : receiver;
+    /** @perf 1.2x — PERMANENT */
+    const segments = receiverName.split(".");
 
     const methodNames: string[] = [];
     const enumerable = typeof owner !== "function" && !Object.hasOwn(owner, "constructor");
@@ -162,7 +193,7 @@ export namespace Delegation {
           ? constantize(receiver)
           : receiver === "self.class"
             ? rbObjClass(self)
-            : receiverValue(owner, self, receiverName);
+            : receiverValue(owner, self, segments);
         if (nilable === false) return _;
         if (_ == null && !Object.hasOwn(NilClass, method)) {
           if (allowNil) return undefined;
@@ -299,9 +330,29 @@ export namespace Delegation {
           line,
         );
         iseqLocationSetup(get, file, line);
+        /** @perf 2x — PERMANENT */
+        let settled = false;
+        /** @perf 15x — PERMANENT */
+        let compile: ReturnType<typeof _callSite> | undefined;
+        const first = (_: unknown) => {
+          compile ??= _callSite(file, line);
+          const call = compile((...args: unknown[]) => send(_, args));
+          iseqLocationSetup(call, file, line);
+          return call;
+        };
         const decide = function (this: Record<string, unknown>) {
           if (this === owner) return value;
           const _ = resolve(this);
+          if (settled && _ != null && _isInherited(_, method) && method in Object(_)) {
+            const getter = lookupGetter.call(_, method);
+            if (getter === undefined || !undecided.has(getter)) {
+              const r = (_ as Record<string, unknown>)[method];
+              if (getter || typeof r !== "function") return r;
+              return Object.getOwnPropertyDescriptor(owner, methodName)?.set
+                ? send(_, [])
+                : first(_);
+            }
+          }
           let target: PropertyDescriptor | undefined;
           let inner: { value: unknown } | undefined;
           for (let o: object | null = _ == null ? null : Object(_); o && !target;) {
@@ -320,6 +371,10 @@ export namespace Delegation {
               }
             }
             o = Object.getPrototypeOf(o);
+          }
+          if (target) {
+            settled = true;
+            _rememberInherited(_, method);
           }
           const set = Object.getOwnPropertyDescriptor(owner, methodName)?.set;
           if (target && typeof target.value !== "function") {
@@ -354,9 +409,7 @@ export namespace Delegation {
             return (...args: unknown[]) => innerValue.apply(_, args);
           }
           if (set || !target) return send(_, []);
-          const first = _compileAtCallSite((...args: unknown[]) => send(_, args), file, line);
-          iseqLocationSetup(first, file, line);
-          return first;
+          return first(_);
         };
         const decideAtCallSite = _compileAtCallSite(decide, file, line);
         iseqLocationSetup(decideAtCallSite, file, line);
@@ -393,21 +446,26 @@ export namespace Delegation {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  function _compileAtCallSite(
-    body: (this: Record<string, unknown>, ...args: unknown[]) => unknown,
-    file: string,
-    line: number,
-  ): (this: Record<string, unknown>, ...args: unknown[]) => unknown {
+  function _compileAtCallSite(body: Body, file: string, line: number): Body {
+    return _callSite(file, line)(body);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  type Body = (this: Record<string, unknown>, ...args: unknown[]) => unknown;
+
+  /** @noRailsEquivalent PERMANENT */
+  function _callSite(file: string, line: number): (body: Body) => Body {
     try {
       return new Function(
         "body",
         `${"\n".repeat(Math.max(0, line - 3))}return function (...args) { return body.apply(this, args); };\n//# sourceURL=${file.replace(/[^/]*$/, "./$&")}`,
-      )(body) as (this: Record<string, unknown>, ...args: unknown[]) => unknown;
+      ) as (body: Body) => Body;
     } catch (e) {
       if (!(e instanceof EvalError)) throw e;
-      return function (this: Record<string, unknown>, ...args: unknown[]) {
-        return body.apply(this, args);
-      };
+      return (body) =>
+        function (this: Record<string, unknown>, ...args: unknown[]) {
+          return body.apply(this, args);
+        };
     }
   }
 
