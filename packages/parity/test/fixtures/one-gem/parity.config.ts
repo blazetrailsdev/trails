@@ -1,4 +1,5 @@
 import { defineParityConfig, packageMarks } from "@blazetrails/parity/config";
+import { PROTOCOL_DEFINITION_NAMES, RUBY_SKIP_GROUPS } from "@blazetrails/parity/ruby-conventions";
 
 const packages = [
   {
@@ -27,8 +28,8 @@ export default defineParityConfig({
     rubyOnlyClasses: [],
     inheritanceSkipClasses: [],
     arityOverrideGroups: [],
-    protocolDefinitionNames: [],
-    skipGroups: [],
+    protocolDefinitionNames: PROTOCOL_DEFINITION_NAMES,
+    skipGroups: RUBY_SKIP_GROUPS,
     scopedSkipGroups: [],
   },
   exempt: {},

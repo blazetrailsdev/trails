@@ -23,6 +23,10 @@ the gates in it. A gate's enrollment list names trails' packages, so elsewhere
 every compared package is held, from a mark file under `parity/`. The commands in
 `TRAILS_ONLY` (`lib/commands.ts`) read files only trails has and refuse to run.
 
+`@blazetrails/parity/ruby-conventions` exports the convention rows that describe
+Ruby itself (`PROTOCOL_DEFINITION_NAMES`, `RUBY_SKIP_GROUPS`) for the config's
+`conventions`. Rows about a trails package stay in trails' `parity/conventions.ts`.
+
 Every gate is a `parity:*` script in the root `package.json`, each a one-line
 alias for the bin: `pnpm parity:api:calls` is `parity api:calls`, and
 `parity --help` lists them all. (The older `api:*` / `test:compare` aliases
