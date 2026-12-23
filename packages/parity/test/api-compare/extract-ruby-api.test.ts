@@ -6246,6 +6246,21 @@ describe(
       expect(extract(src)["M::Child"].superclass).toBe("Fallback");
     });
 
+    it("looks the `defined?` constant of a local superclass up lexically", () => {
+      const src = (ref: string) =>
+        `module M\n  class Base\n  end\n  base = if defined?(${ref}) then ${ref} else Object end\n  class Child < base\n  end\nend\n`;
+      expect(extract(src("Base"))["M::Child"].superclass).toBe("Base");
+      expect(extract(src("::Base"))["M::Child"].superclass).toBe("Object");
+    });
+
+    it("does not read a block param as the local it shadows", () => {
+      const out = extract(
+        "module M\n  base = A\n  [B].each do |base|\n    class Inner < base\n    end\n  end\n  class Outer < base\n  end\nend\n",
+      );
+      expect(out["M::Inner"].superclass).toBeNull();
+      expect(out["M::Outer"].superclass).toBe("A");
+    });
+
     it("records no superclass for a local that does not hold one constant", () => {
       const assigns = [
         "base = pick",
@@ -6253,6 +6268,8 @@ describe(
         "base = pick::Base",
         "base = A\n  base = B",
         "base = A\n  base ||= A",
+        "base = A\n  base, x = pick",
+        "base = A\n  x, (y, *base) = pick",
       ];
       const out = extract(
         assigns.map((a, i) => `module M${i}\n  ${a}\n  class C < base\n  end\nend\n`).join(""),

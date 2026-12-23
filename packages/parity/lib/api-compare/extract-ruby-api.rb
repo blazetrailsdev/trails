@@ -760,7 +760,10 @@ class ApiExtractor
       end
     when :sclass
       process_sclass(node)
+    when :do_block, :brace_block
+      walk_block(node)
     when :massign
+      each_massign_target(node[1]) { |name| @local_constants_stack.last[name] = nil }
       record_massign_constants(node[1])
       node.each { |child| walk(child) if child.is_a?(Array) }
     when :assign
@@ -897,7 +900,7 @@ class ApiExtractor
     # first (devise-security's per-ORM `NotPersistedError`), so the first is kept.
     if superclass && !@classes[fqn][:superclass]
       @classes[fqn][:superclass] = superclass
-      @classes[fqn][:superclassGuard] = local.slice(:defined, :else) if local&.key?(:defined)
+      @classes[fqn][:superclassGuard] = local.slice(:defined, :scope, :else) if local&.key?(:defined)
     end
     @classes[fqn][:delegateClass] = true if delegated && superclass
     @classes[fqn][:constantizedSuperclass] = true if constantized
@@ -915,13 +918,20 @@ class ApiExtractor
   end
 
   def record_local_constant(node)
-    target = node[1]
-    return unless target.is_a?(Array) && target[0] == :var_field &&
-                  target[1].is_a?(Array) && target[1][0] == :@ident
-    name = target[1][1]
+    name = assign_target_local(node[1])
+    return unless name
     locals = @local_constants_stack.last
     value = node[0] == :assign ? local_constant_value(node[2]) : nil
     locals[name] = locals.key?(name) && locals[name] != value ? nil : value
+  end
+
+  def walk_block(node)
+    locals = @local_constants_stack.last
+    params = (node[1] || []).flatten.each_cons(2).filter_map { |type, name| name if type == :@ident }
+    shadowed = locals.slice(*params)
+    shadowed.each_key { |name| locals[name] = nil }
+    node.each { |child| walk(child) if child.is_a?(Array) }
+    locals.merge!(shadowed)
   end
 
   def local_constant_value(node)
@@ -931,7 +941,7 @@ class ApiExtractor
     const = single_constant(node[2])
     return nil unless const
     fallback = node[3].is_a?(Array) && node[3][0] == :else ? single_constant(node[3][1]) : nil
-    { const: const, defined: const_name(node[1][1]), else: fallback }
+    { const: const, defined: qualified_const_name(node[1][1]), scope: current_fqn, else: fallback }
   end
 
   def single_constant(stmts)
@@ -6336,11 +6346,12 @@ def run
 end
 
 def resolve_superclass_guards!(extractors)
+  all = extractors.flat_map { |e| [e.modules, e.classes] }.reduce({}, :merge)
   extractors.each do |extractor|
     extractor.classes.each_value do |info|
       guard = info[:superclassGuard]
       next unless guard
-      next if extractors.any? { |e| e.classes.key?(guard[:defined]) || e.modules.key?(guard[:defined]) }
+      next if extractor.send(:lookup_ancestor, guard[:defined], guard[:scope], all)
       info[:superclass] = guard[:else]
     end
   end
