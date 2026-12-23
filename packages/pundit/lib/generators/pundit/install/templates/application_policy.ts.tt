@@ -35,7 +35,7 @@ export class ApplicationPolicy {
     // Do not make resolve() async: returning a relation from an async function
     // runs its query, so the caller would get an array it cannot chain.
     resolve()<%= ts ? ": unknown" : "" %> {
-      throw new NoMethodError(`You must define resolve() in ${rbModName(this.constructor)}`);
+      throw new NoMethodError(`You must define #resolve in ${rbModName(this.constructor)}`);
     }
   };
 }
