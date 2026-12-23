@@ -2362,14 +2362,14 @@ jobs:
         with:
           # Cache only the gitignored clones (vendor/<source>/<version>/),
           # not tracked files under vendor/. Caching vendor/ wholesale would
-          # restore stale versions of vendor/README.md / fetch.ts / sources.ts
+          # restore stale versions of vendor/README.md / sources.ts
           # on top of the checkout when a PR changes one of those without
           # bumping the cache key.
           path: |
             vendor/*/*/
             !vendor/*/bump-ledger/
           # Invalidates when sources.ts (declared refs) or sources.lock.json
-          # (resolved SHAs) change. fetch.ts checksum keeps the cache fresh
+          # (resolved SHAs) change. The fetcher checksum keeps the cache fresh
           # if the fetcher logic itself changes.
           # Exact-match only — no restore-keys. A partial restore of an older
           # cache would produce a vendor/<source>/<version>/.git/HEAD that doesn't match
