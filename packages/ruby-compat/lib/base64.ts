@@ -4,14 +4,21 @@ import { chomp } from "./string/chomp.js";
 
 const B64_TABLE = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
+let b64Xtable: Int8Array | undefined;
+
 /**
  * `b64_xtable` (`vendor/ruby/v3.3.11/pack.c:1422-1433`): the value of each
- * character of the alphabet, and -1 for every other one.
+ * character of the alphabet, and -1 for every other one, filled on first use.
  *
- * @perf 2.7x — PERMANENT
+ * @perf 1.5x — PERMANENT
  */
-const B64_XTABLE = new Int8Array(256).fill(-1);
-for (let i = 0; i < 64; i++) B64_XTABLE[B64_TABLE.charCodeAt(i)] = i;
+function _b64Xtable(): Int8Array {
+  if (b64Xtable === undefined) {
+    b64Xtable = new Int8Array(256).fill(-1);
+    for (let i = 0; i < 64; i++) b64Xtable[B64_TABLE.charCodeAt(i)] = i;
+  }
+  return b64Xtable;
+}
 
 /**
  * `Base64` (`vendor/ruby/v3.3.11/lib/base64.rb:184`), narrowed to the members Rails
@@ -58,6 +65,7 @@ export class Base64 {
    * (`vendor/ruby/v3.3.11/lib/base64.rb:241`).
    */
   static decode64(str: string): Uint8Array {
+    const xtable = _b64Xtable();
     const res = new Uint8Array(Math.ceil((str.length * 3) / 4));
     let ptr = 0;
     let acc = 0;
@@ -65,7 +73,7 @@ export class Base64 {
     let n = 0;
     for (let s = 0; s < str.length; s++) {
       const ch = str.charCodeAt(s);
-      const value = B64_XTABLE[ch] ?? -1;
+      const value = xtable[ch] ?? -1;
       if (value === -1) {
         if (ch === 0x3d && n % 4 >= 2) break;
         continue;
@@ -94,6 +102,7 @@ export class Base64 {
    */
   static strictDecode64(str: string): Uint8Array {
     const send = str.length;
+    const xtable = _b64Xtable();
     const res = new Uint8Array(Math.ceil((send * 3) / 4));
     let ptr = 0;
     let s = 0;
@@ -103,18 +112,18 @@ export class Base64 {
     let d = 0;
     while (s < send) {
       c = d = -1;
-      a = B64_XTABLE[str.charCodeAt(s++)] ?? -1;
+      a = xtable[str.charCodeAt(s++)] ?? -1;
       if (s >= send || a === -1) throw new ArgumentError("invalid base64");
-      b = B64_XTABLE[str.charCodeAt(s++)] ?? -1;
+      b = xtable[str.charCodeAt(s++)] ?? -1;
       if (s >= send || b === -1) throw new ArgumentError("invalid base64");
       if (str[s] === "=") {
         if (s + 2 === send && str[s + 1] === "=") break;
         throw new ArgumentError("invalid base64");
       }
-      c = B64_XTABLE[str.charCodeAt(s++)] ?? -1;
+      c = xtable[str.charCodeAt(s++)] ?? -1;
       if (s >= send || c === -1) throw new ArgumentError("invalid base64");
       if (s + 1 === send && str[s] === "=") break;
-      d = B64_XTABLE[str.charCodeAt(s++)] ?? -1;
+      d = xtable[str.charCodeAt(s++)] ?? -1;
       if (d === -1) throw new ArgumentError("invalid base64");
       res[ptr++] = (a << 2) | (b >> 4);
       res[ptr++] = (b << 4) | (c >> 2);

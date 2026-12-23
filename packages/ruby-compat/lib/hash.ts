@@ -405,10 +405,6 @@ export function update<T>(
     block === undefined && !(hash instanceof Map) && ownMethod(hash, "set") === undefined;
   for (const arg of others as (Record<string, T> | Map<string, T> | ToHash)[]) {
     const other = rbToHashType(arg);
-    if (plain && !(other instanceof Map) && !Object.hasOwn(other, "__proto__")) {
-      for (const key of Object.keys(other)) (hash as Record<string, T>)[key] = other[key];
-      continue;
-    }
     for (const [key, value] of other instanceof Map ? other : Object.entries(other)) {
       if (plain && key !== "__proto__") {
         (hash as Record<string, T>)[key] = value;

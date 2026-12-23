@@ -407,7 +407,7 @@ export class UrlHelper {
 
   /**
    * @inventedArm block — PERMANENT
-   * @perf 1.26x — PERMANENT
+   * @perf 1.3x — PERMANENT
    */
   handlePositionalArgs(
     controllerOptions: Record<string, unknown>,

@@ -8,6 +8,15 @@ const SLICE_NS = 2e6;
 type Fn = () => unknown;
 let sink: unknown;
 
+interface Mapper {
+  resources(name: string, block?: (this: Mapper) => void): void;
+}
+
+type RouteHelpers = Record<
+  "roomPath" | "roomMessagePath" | "roomMessagesPath" | "roomMessageUrl",
+  (...args: unknown[]) => string
+>;
+
 async function load(checkout: string): Promise<[name: string, fn: Fn][]> {
   const dist = (path: string) => import(resolve(checkout, "packages", path));
   await dist("actionpack/dist/index.js");
@@ -18,10 +27,8 @@ async function load(checkout: string): Promise<[name: string, fn: Fn][]> {
   const { OpenSSL } = await dist("ruby-compat/dist/openssl.js");
 
   const routes = new RouteSet();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  routes.draw(function (this: any) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    this.resources("rooms", function (this: any) {
+  routes.draw(function (this: Mapper) {
+    this.resources("rooms", function (this: Mapper) {
       this.resources("messages");
     });
   });
@@ -39,8 +46,7 @@ async function load(checkout: string): Promise<[name: string, fn: Fn][]> {
   }
   include(Host, routes.urlHelpers());
   (Host as unknown as { defaultUrlOptions: unknown }).defaultUrlOptions = defaults;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const t = new Host() as any;
+  const t = new Host() as unknown as RouteHelpers;
   class Param {
     constructor(readonly id: string) {}
     toParam(): string {

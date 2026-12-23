@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-rails = ENV.fetch("RAILS_DIR") { Dir[File.expand_path("../../vendor/rails/v*", __dir__)].max }
+rails = ENV.fetch("RAILS_DIR") { File.expand_path("../../vendor/rails/v8.1.4.1", __dir__) }
 %w[activesupport actionview actionpack].each { |gem| $LOAD_PATH.unshift File.join(rails, gem, "lib") }
 
 gem "rack-session", "~> 2.1"
