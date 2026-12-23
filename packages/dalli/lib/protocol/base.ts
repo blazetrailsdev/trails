@@ -246,7 +246,7 @@ export class Base {
       return response;
     } catch (e) {
       if (e instanceof RetryableNetworkError) {
-        this.raiseUnlessResendSafe(e, opkey, args);
+        this.raiseUnlessResendSafeBang(e, opkey, args);
         throw e;
       }
       if (
@@ -312,7 +312,11 @@ export class Base {
   }
 
   /** @internal */
-  private raiseUnlessResendSafe(err: RetryableNetworkError, opkey: string, args: unknown[]): void {
+  private raiseUnlessResendSafeBang(
+    err: RetryableNetworkError,
+    opkey: string,
+    args: unknown[],
+  ): void {
     if (!err.isRequestSent()) return;
     if (this.isResendSafe(opkey, args)) return;
 
@@ -362,7 +366,8 @@ export class Base {
 
   /** @internal */
   private async drainPendingQuietResponses(opkey: string): Promise<void> {
-    if (!(this.isQuietResponsesPending() && opkey !== "noop" && !this.isQuiet())) return;
+    if (!(this._connectionManager.isQuietResponsesPending() && opkey !== "noop" && !this.isQuiet()))
+      return;
 
     await this.noop();
   }

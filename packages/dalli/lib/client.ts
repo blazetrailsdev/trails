@@ -1104,6 +1104,8 @@ export class Client {
     keys: string[],
     reqOptions: RequestOptions,
   ): Promise<Map<string, CacheResultHash>> {
+    if (keys.length === 0) return new Map();
+
     const grouping = this.keyGrouping();
     for (;;) {
       try {
