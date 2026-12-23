@@ -1,13 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { execFile } from "child_process";
+import { describe, expect, it, vi } from "vitest";
 import type { MethodInfo } from "@blazetrails/parity/types";
+import type { Manifests } from "../../lib/api-compare/manifests.js";
 import { nameShape } from "../../lib/api-compare/naming-shape.js";
 import {
   countRows,
   dimensionOf,
+  gate,
   parseNameStatus,
   rises,
   type Row,
 } from "../../lib/api-compare/lint-naming-shape.js";
+
+vi.mock("child_process", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("child_process")>();
+  return { ...actual, execFile: vi.fn() };
+});
 
 const method = (over: Partial<MethodInfo>): MethodInfo => ({
   name: "_foo",
@@ -101,5 +109,33 @@ describe("rises", () => {
         "M\tpackages/activerecord/lib/core.test.ts\nM\tpackages/activemodel/lib/model.ts\n",
       ),
     ).toEqual([]);
+  });
+});
+
+describe("gate", () => {
+  const run = async (nameStatus: string, ensureBuild: () => Promise<void>) => {
+    vi.mocked(execFile).mockImplementation(((
+      _cmd: string,
+      args: string[],
+      _options: object,
+      done: (error: null, out: { stdout: string }) => void,
+    ) => done(null, { stdout: args[0] === "diff" ? nameStatus : "abc123\n" })) as never);
+    return gate("origin/main", { ruby: { packages: {} } } as unknown as Manifests, ensureBuild);
+  };
+
+  it("brings the build up to date before it labels a changed file", async () => {
+    const ensureBuild = vi.fn(async () => {
+      throw new Error("the type build failed");
+    });
+    await expect(run("M\tpackages/activerecord/lib/core.ts\n", ensureBuild)).rejects.toThrow(
+      "the type build failed",
+    );
+    expect(ensureBuild).toHaveBeenCalledOnce();
+  });
+
+  it("runs no build when no enrolled package has a changed file", async () => {
+    const ensureBuild = vi.fn(async () => {});
+    expect(await run("M\tdocs/parity-gates.md\n", ensureBuild)).toContain("OK (0 changed file(s)");
+    expect(ensureBuild).not.toHaveBeenCalled();
   });
 });

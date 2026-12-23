@@ -87,7 +87,7 @@ describe("legacy compare-script name gate", () => {
     }
   });
 
-  it("skips write-json-manifest's staging files, and still raises on any other missing file", async () => {
+  it("skips write-json-manifest's staging files, and a file or directory deleted mid-scan", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "trails-legacy-names-"));
     try {
       const text = `"${spell("api", "compare")}"\n`;
@@ -95,16 +95,26 @@ describe("legacy compare-script name gate", () => {
       expect(await findLegacyScriptNames(root)).toEqual([]);
 
       const gone = path.join(root, "manifest.json");
+      const goneDir = path.join(root, "views");
       await fs.writeFile(gone, text);
-      expect((await findLegacyScriptNames(root)).map((h) => h.file)).toEqual(["manifest.json"]);
+      await fs.writeFile(path.join(root, "kept.md"), text);
+      await fs.mkdir(goneDir);
+      await fs.writeFile(path.join(goneDir, "banner.html.ts"), text);
+      expect((await findLegacyScriptNames(root)).map((h) => h.file)).toEqual([
+        "kept.md",
+        "manifest.json",
+        "views/banner.html.ts",
+      ]);
 
       const { readdir } = await vi.importActual<typeof fs>("fs/promises");
       vi.mocked(fs.readdir).mockImplementationOnce(async (...args: Parameters<typeof readdir>) => {
         const entries = await readdir(...args);
         await fs.rm(gone);
+        await fs.rm(goneDir, { recursive: true });
         return entries;
       });
-      await expect(findLegacyScriptNames(root)).rejects.toThrow(/ENOENT/);
+      expect((await findLegacyScriptNames(root)).map((h) => h.file)).toEqual(["kept.md"]);
+      await expect(findLegacyScriptNames(goneDir)).rejects.toThrow(/ENOENT/);
     } finally {
       await fs.rm(root, { recursive: true, force: true });
     }
