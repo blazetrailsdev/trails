@@ -49,9 +49,9 @@ a missing file is skipped.
 | 3rd      | `.env.development`       | `.env.test`       | `.env.production`       | Yes, if it has no secrets      |
 | last     | `.env`                   | `.env`            | `.env`                  | Only with development settings |
 
-`.env.local` is skipped in test so that one developer's overrides cannot change
-test results. A new trails app ignores `/.env*` in git, so to commit one of these
-files, first add an exception to `.gitignore`.
+`.env.local` is not loaded in test. Put local overrides for tests in
+`.env.test.local`. A new trails app ignores `/.env*` in git, so to commit one of
+these files, first add an exception to `.gitignore`.
 
 A variable that was set before boot beats every file, unless you turn on
 `overwrite`.
