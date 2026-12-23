@@ -368,14 +368,16 @@ describe("plan: ci-plan-trailties-lanes", () => {
     expect(vite(EVENTS.push)).toBe(false);
   });
 
-  it("runs trailties-postgres-tests on a sweep or its label only", () => {
-    const expected = Object.fromEntries(
-      Object.keys(SUITE_DEFERRED).map((k) => [
-        k,
-        ["schedule", "dispatch", "run-trailties-postgres"].includes(k),
-      ]),
-    );
-    expect(matrixFor("trailties-postgres-tests", ALL_ON)).toEqual(expected);
+  it("runs each trailties database lane on a sweep or its label only", () => {
+    for (const db of ["postgres", "maria"]) {
+      const expected = Object.fromEntries(
+        Object.keys(SUITE_DEFERRED).map((k) => [
+          k,
+          ["schedule", "dispatch", `run-trailties-${db}`].includes(k),
+        ]),
+      );
+      expect(matrixFor(`trailties-${db}-tests`, ALL_ON)).toEqual(expected);
+    }
   });
 });
 
