@@ -874,11 +874,6 @@ const RUBY_COMPAT_IN_OTHER = ["include", "logger.trails"];
 // `Symbol.hasInstance` on `rbCNumeric` (packages/activesupport/lib/duration.ts:836).
 // Importing it would make tzinfo depend on activesupport, which already depends on
 // tzinfo (packages/activesupport/package.json, tsconfig.json references).
-//
-// trails-tsc stays in `other`: examples-build-views.test.ts boots an app whose
-// `@blazetrails/*` imports resolve through its own node_modules, so it needs
-// `other`'s `server.deps.inline`, a config option no test can import, to share the
-// source modules rather than load dist's.
 const RUNTIME_PACKAGES = [
   "addressable",
   "autolink",
