@@ -55,8 +55,8 @@
     "@blazetrails/activerecord-cli": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/vite-plugin-trails": "workspace:*",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "vite": "^7.0.0",
-    "vitest": "^3.0.0"
+    "vitest": "^3.2.7"
   }
 }

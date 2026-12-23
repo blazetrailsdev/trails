@@ -24,10 +24,10 @@
   "devDependencies": {
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/vite-plugin-trails": "workspace:*",
-    "@cloudflare/workers-types": "^5.20261207.1",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@js-temporal/polyfill": "^0.5.1",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "vite": "^7.3.1",
-    "wrangler": "^4.86.0"
+    "wrangler": "^4.176.0"
   }
 }
