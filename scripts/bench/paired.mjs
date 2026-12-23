@@ -34,6 +34,10 @@ const incomplete = result.rounds.filter((r) => !rounds.get(r).old || !rounds.get
 if (env("ROUNDS", 0) > result.rounds.length)
   result.failed.push(`${result.rounds.length} of ${env("ROUNDS", 0)} rounds`);
 if (incomplete.length > 0) result.failed.push(`incomplete rounds: ${incomplete.join(",")}`);
+const crossed = result.rounds.filter((r) =>
+  Object.values(rounds.get(r)).some((record) => record.thresholds_ok === false),
+);
+if (chat && crossed.length > 0) result.failed.push(`k6 thresholds crossed: ${crossed.join(",")}`);
 for (const [metric, limit] of Object.entries(METRICS)) {
   const diffs = [];
   for (const { old, new: cur } of rounds.values()) {

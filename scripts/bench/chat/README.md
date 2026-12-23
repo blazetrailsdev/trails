@@ -40,19 +40,22 @@ sudo scripts/bench/chat/rails/install.sh && scripts/bench/chat/rails/build.sh   
 Each pass is one command:
 
 ```bash
-OUT=/tmp/chat-plain VUS=200 DURATION=2m bash scripts/bench/chat/run.sh                 # plain pass: the results table
-OUT=/tmp/chat-cpu PASS=cpu VUS=200 DURATION=2m bash scripts/bench/chat/run.sh          # + CPU by package and top self-time functions
+OUT=/tmp/chat-plain bash scripts/bench/chat/run.sh                 # plain pass: the results table
+OUT=/tmp/chat-cpu PASS=cpu bash scripts/bench/chat/run.sh          # + CPU by package and top self-time functions
 OUT=/tmp/chat-alloc PASS=alloc bash scripts/bench/chat/run.sh      # + bytes per request by package and function
-OUT=/tmp/chat-rails APP=rails VUS=200 DURATION=2m bash scripts/bench/chat/run.sh       # Campfire on the Solid stack, plain pass
+OUT=/tmp/chat-rails APP=rails bash scripts/bench/chat/run.sh       # Campfire on the Solid stack, plain pass
 ```
 
-**The allocation pass runs fixed work.** `PASS=alloc` runs `ITERATIONS` iterations of the
-mix (default 480, 601 requests) at `VUS=2`, after `WARMUP_ITERATIONS` (default 160).
-`http.js` seeds each iteration's choices from its number, so every run sends the same
-requests. `DURATION` then sets only when memory is sampled. At the 200 users it ran
-before, the web core was saturated: up to 88 of about 500 requests hit k6's 60 s timeout
-and still counted as requests, so bytes per request fell as timeouts rose (37 to 51 MB on
-one build), and the random mix differed from run to run.
+**Every HTTP pass runs fixed work.** The plain, cpu and alloc passes run `ITERATIONS`
+iterations of the mix (default 480, 601 requests) at `VUS=2`, after `WARMUP_ITERATIONS`
+(default 160). `http.js` seeds each iteration's choices from its number, so every run sends
+the same requests. `DURATION` sets only when memory is sampled. At the 200 users the passes
+ran before 2026-12-22 (alloc) and 2026-12-23 (plain and cpu), the web core was saturated: up
+to 88 of about 500 requests hit k6's 60 s timeout and still counted as requests, so every
+per-request figure fell as timeouts rose (37 to 51 MB allocated on one build), and the random
+mix differed from run to run. Do not compare per-request figures across that change. A run
+with a failed or timed-out request crosses the k6 thresholds: `run.sh` exits non-zero, and
+`paired.mjs` fails a chat comparison that holds one.
 
 `TRAILS_DIR` runs the harness and its k6 scripts against another checkout's
 `examples/chat`. `paired.sh` and `release-perf.yml` use it so that both sides run the
@@ -95,6 +98,9 @@ measured how far V8's heap had grown at boot: a process that started smaller rea
 as using more per socket. Records before 2026-12-22 lack that GC and
 `heap_bytes_per_socket`; do not compare their memory per socket with later ones. Rails
 runs no GC first.
+
+`CPU_PROF=1` adds a V8 CPU profile of the web process, boot included, to a trails cable
+run's `prof/`. The profiler raises CPU per delivery, so compare that run with no other.
 
 The signed stream names are generated for the run's `SECRET_KEY_BASE` by
 `examples/chat/test/performance/create-signed-stream-names.ts` (trails) and
@@ -226,6 +232,9 @@ paired difference, leaves the other's records in place, and neither affects cond
 job. When the old ref has no chat app, the job says so, records
 the new ref alone and makes no comparison. The seed is cached under a key of the seed
 scripts, `build.sh`, `config/database.ts` and `db/`.
+
+The Solid Queue worker's `jobs.log` is about 500 MB per run. The job uploads the last 1 MB of
+it when every run of that pass succeeded, and all of it, gzipped, when one did not.
 
 The job fails when a pass's mean rises above its gate: allocated bytes per request +2%,
 live heap per socket +3%, or when a gated metric was not measured. Memory per socket above +10% is an Actions warning. CPU and

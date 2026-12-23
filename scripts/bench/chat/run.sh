@@ -8,15 +8,9 @@ CHAT="$TRAILS/examples/chat"
 K6_SCRIPTS="$(cd "$HERE/../../../examples/chat/test/performance" && pwd)"
 OUT="${OUT:-$(mktemp -d -t chat-bench.XXXXXX)}"
 PASS="${PASS:-plain}"
-if [ "$PASS" = alloc ]; then
-  VUS="${VUS:-2}" DURATION="${DURATION:-1m}"
-  K6_WORK=(-e ITERATIONS="${ITERATIONS:-480}" -e SEED=1)
-  K6_WARMUP=(-e ITERATIONS="${WARMUP_ITERATIONS:-160}" -e SEED=2)
-else
-  VUS="${VUS:-200}" DURATION="${DURATION:-2m}"
-  K6_WORK=(-e ITERATIONS=0 -e DURATION="$DURATION")
-  K6_WARMUP=(-e ITERATIONS=0 -e DURATION="${WARMUP:-30s}")
-fi
+VUS="${VUS:-2}" DURATION="${DURATION:-1m}"
+K6_WORK=(-e ITERATIONS="${ITERATIONS:-480}" -e SEED=1)
+K6_WARMUP=(-e ITERATIONS="${WARMUP_ITERATIONS:-160}" -e SEED=2)
 PORT="${PORT:-3000}"
 BASE_URL="http://127.0.0.1:$PORT"
 SERVER_CPU="${SERVER_CPU:-0}"
@@ -33,7 +27,12 @@ case "$APP_NAME" in
     ;;
   *) echo "APP must be trails or rails" >&2; exit 2 ;;
 esac
-if [ "$PASS" = cable ]; then NODE_HOOKS="--import $HERE/cable-hook.mjs"; else NODE_HOOKS="$(node_hooks "$PASS")" || exit 2; fi
+if [ "$PASS" = cable ]; then
+  NODE_HOOKS="--import $HERE/cable-hook.mjs"
+  [ -z "${CPU_PROF:-}" ] || NODE_HOOKS+=" --cpu-prof --cpu-prof-dir=$OUT/prof --cpu-prof-interval=250"
+else
+  NODE_HOOKS="$(node_hooks "$PASS")" || exit 2
+fi
 if [ "$APP_NAME" = rails ] && [ "$PASS" != plain ] && [ "$PASS" != cable ]; then
   echo "the cpu and alloc passes profile Node; run APP=rails with PASS=plain" >&2
   exit 2

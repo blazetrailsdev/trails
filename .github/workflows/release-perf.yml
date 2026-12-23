@@ -231,6 +231,22 @@ jobs:
               "perf-out/$pass/paired.json"
           done
           exit "$status"
+      - name: Trim the worker's logs
+        if: always()
+        env:
+          OUTCOME_http: ${{ steps.http.outcome }}
+          OUTCOME_cable: ${{ steps.cable.outcome }}
+        run: |
+          for log in perf-out/*/*/jobs.log; do
+            [ -f "$log" ] || continue
+            pass="${log#perf-out/}"
+            outcome="OUTCOME_${pass%%/*}"
+            if [ "${!outcome}" = success ]; then
+              tail -c 1M "$log" >"$log.tail" && mv "$log.tail" "$log"
+            else
+              gzip "$log"
+            fi
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
