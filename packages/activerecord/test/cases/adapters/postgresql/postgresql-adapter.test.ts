@@ -25,6 +25,8 @@ import { Name } from "../../../../lib/connection-adapters/postgresql/utils.js";
 import { ConnectionBad } from "@blazetrails/pg";
 import type { Connection as PGConnection } from "@blazetrails/pg";
 
+type Spied = Record<string, () => unknown>;
+
 let adapter: PostgreSQLAdapter;
 
 async function withPostgresqlApdaterDecodeDates(fn: () => Promise<void>): Promise<void> {
@@ -83,7 +85,7 @@ describeIfPg("PostgreSQLAdapter", () => {
     });
 
     it("reconnection error", async () => {
-      const pgModule = (await import("pg")).default;
+      const pgModule = (await import("pg")).default as unknown as Spied;
       const fakeClient = {
         connect: () => Promise.reject(new ConnectionBad("actual bad connection error")),
         end: () => Promise.resolve(),
@@ -92,11 +94,9 @@ describeIfPg("PostgreSQLAdapter", () => {
         rawListeners: () => [],
         query: () => Promise.reject(new Error("not connected")),
       };
-      const clientSpy = vi
-        .spyOn(pgModule as unknown as Record<string, () => unknown>, "Client")
-        .mockImplementation(function () {
-          return fakeClient;
-        });
+      const clientSpy = vi.spyOn(pgModule, "Client").mockImplementation(function () {
+        return fakeClient;
+      });
       const a = new PostgreSQLAdapter({ ...PG_TEST_CONFIG });
       try {
         const error = await assertRaises([ConnectionNotEstablished], {}, () =>
@@ -121,21 +121,19 @@ describeIfPg("PostgreSQLAdapter", () => {
     });
 
     it("bad connection to postgres database", async () => {
-      const pgModule = (await import("pg")).default;
-      const clientSpy = vi
-        .spyOn(pgModule as unknown as Record<string, () => unknown>, "Client")
-        .mockImplementation(function () {
-          return {
-            connect: () =>
-              Promise.reject(new ConnectionBad('FATAL:  database "postgres" does not exist')),
-            end: () => Promise.resolve(),
-            on() {
-              return this;
-            },
-            eventNames: () => [],
-            rawListeners: () => [],
-          };
-        });
+      const pgModule = (await import("pg")).default as unknown as Spied;
+      const clientSpy = vi.spyOn(pgModule, "Client").mockImplementation(function () {
+        return {
+          connect: () =>
+            Promise.reject(new ConnectionBad('FATAL:  database "postgres" does not exist')),
+          end: () => Promise.resolve(),
+          on() {
+            return this;
+          },
+          eventNames: () => [],
+          rawListeners: () => [],
+        };
+      });
       let connection: PostgreSQLAdapter | null = null;
       try {
         const error = await assertRaises([ConnectionNotEstablished], {}, async () => {

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TestProject } from "vitest/node";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { setup } from "../../lib/test-unit/parallelize.js";
@@ -15,13 +15,12 @@ vi.mock("@blazetrails/activesupport/testing/parallelize-executor", () => ({
 }));
 
 describe("parallelize", () => {
-  const original = env.PARALLEL_WORKERS;
-
   beforeEach(() => {
     sizes.length = 0;
+    const original = env.PARALLEL_WORKERS;
     setEnv("PARALLEL_WORKERS", undefined);
+    return () => setEnv("PARALLEL_WORKERS", original);
   });
-  afterEach(() => setEnv("PARALLEL_WORKERS", original));
 
   const run = (config: object, isProvided: boolean) =>
     setup({

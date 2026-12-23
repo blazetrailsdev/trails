@@ -37,6 +37,8 @@ import { ARUnit2Model } from "../models/arunit2-model.js";
 import "../models/reply.js";
 import "../models/topic.js";
 
+type Spied = Record<string, () => unknown>;
+
 const Topic = CanonicalTopic;
 
 class SomeError extends StandardError {}
@@ -424,12 +426,11 @@ describe("TransactionTest", () => {
     let committed = false;
     const connection = await (Topic as any).leaseConnection();
     const original = connection.commitDbTransaction.bind(connection);
-    const spy = vi
-      .spyOn(connection as Record<string, () => unknown>, "commitDbTransaction")
-      .mockImplementation(async () => {
-        committed = true;
-        return original();
-      });
+    const spied: Spied = connection;
+    const spy = vi.spyOn(spied, "commitDbTransaction").mockImplementation(async () => {
+      committed = true;
+      return original();
+    });
 
     try {
       await Topic.transaction(async () => {
@@ -526,12 +527,11 @@ describe("TransactionTest", () => {
     let num: number | undefined;
     const connection = await (Topic as any).leaseConnection();
     const original = connection.commitDbTransaction.bind(connection);
-    const spy = vi
-      .spyOn(connection as Record<string, () => unknown>, "commitDbTransaction")
-      .mockImplementation(async () => {
-        num = connection.transactionManager.openTransactions;
-        return original();
-      });
+    const spied: Spied = connection;
+    const spy = vi.spyOn(spied, "commitDbTransaction").mockImplementation(async () => {
+      num = connection.transactionManager.openTransactions;
+      return original();
+    });
 
     try {
       await Topic.transaction(async () => {
@@ -992,11 +992,10 @@ describe("TransactionTest", () => {
     const connection = await (Topic as any).leaseConnection();
 
     await assertCalled(connection, "beginDbTransaction", null, {}, async () => {
-      const spy = vi
-        .spyOn(connection as Record<string, () => unknown>, "commitDbTransaction")
-        .mockImplementation(async () => {
-          throw new RuntimeError("OH NOES");
-        });
+      const spied: Spied = connection;
+      const spy = vi.spyOn(spied, "commitDbTransaction").mockImplementation(async () => {
+        throw new RuntimeError("OH NOES");
+      });
       try {
         await assertCalled(connection, "rollbackDbTransaction", null, {}, async () => {
           const e = await assertRaises([RuntimeError], {}, async () => {

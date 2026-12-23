@@ -218,6 +218,8 @@ async function app(trailsEnv: string): Promise<Application> {
   return application;
 }
 
+const sequential = { concurrent: false };
+
 describe("ConfigurationTest", () => {
   useInMemoryDatabaseUrl();
   const trailsEnv = env.TRAILS_ENV;
@@ -2982,20 +2984,16 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     expect(Trails.application!.root()).toEqual(new Pathname(await newApp()));
   });
 
-  it(
-    "the application root is Dir.pwd if there is no config.ru",
-    { concurrent: false },
-    async () => {
-      await File.deleteAsync(`${await t.appPath()}/config.ts`);
+  it("the application root is Dir.pwd if there is no config.ru", sequential, async () => {
+    await File.deleteAsync(`${await t.appPath()}/config.ts`);
 
-      await t.useFrameworks([]);
+    await t.useFrameworks([]);
 
-      await Dir.chdir(await t.appPath(), async () => {
-        await app("development");
-        expect(Trails.application!.root()).toEqual(new Pathname(await t.appPath()));
-      });
-    },
-  );
+    await Dir.chdir(await t.appPath(), async () => {
+      await app("development");
+      expect(Trails.application!.root()).toEqual(new Pathname(await t.appPath()));
+    });
+  });
 
   it("Rails.root should be a Pathname", async () => {
     await t.addToConfig(`this.config.setRoot(${JSON.stringify(await t.appPath())});`);
@@ -4975,27 +4973,23 @@ export class Foo extends ApplicationRecord {
     ]);
   });
 
-  it(
-    "PostgresqlAdapter.decode_dates is true by default for new apps",
-    { concurrent: false },
-    async () => {
-      onTestFinished(() => {
-        ActiveRecord.ActiveRecord.ConnectionAdapters.PostgreSQLAdapter.decodeDates = false;
-      });
-      await t.appFile(
-        "config/initializers/active-record.ts",
-        `import { ActiveRecord } from "@blazetrails/activerecord";\nawait ActiveRecord.Base.establishConnection({ adapter: "postgresql" });\n`,
-      );
+  it("PostgresqlAdapter.decode_dates is true by default for new apps", sequential, async () => {
+    onTestFinished(() => {
+      ActiveRecord.ActiveRecord.ConnectionAdapters.PostgreSQLAdapter.decodeDates = false;
+    });
+    await t.appFile(
+      "config/initializers/active-record.ts",
+      `import { ActiveRecord } from "@blazetrails/activerecord";\nawait ActiveRecord.Base.establishConnection({ adapter: "postgresql" });\n`,
+    );
 
-      await app("development");
+    await app("development");
 
-      expect(ActiveRecord.ActiveRecord.ConnectionAdapters.PostgreSQLAdapter.decodeDates).toBe(true);
-    },
-  );
+    expect(ActiveRecord.ActiveRecord.ConnectionAdapters.PostgreSQLAdapter.decodeDates).toBe(true);
+  });
 
   it(
     "PostgresqlAdapter.decode_dates is false by default for upgraded apps",
-    { concurrent: false },
+    sequential,
     async () => {
       onTestFinished(() => {
         ActiveRecord.ActiveRecord.ConnectionAdapters.PostgreSQLAdapter.decodeDates = false;
@@ -5016,7 +5010,7 @@ export class Foo extends ApplicationRecord {
 
   it(
     "PostgresqlAdapter.decode_dates can be configured via config.active_record.postgresql_adapter_decode_dates",
-    { concurrent: false },
+    sequential,
     async () => {
       onTestFinished(() => {
         ActiveRecord.ActiveRecord.ConnectionAdapters.PostgreSQLAdapter.decodeDates = false;

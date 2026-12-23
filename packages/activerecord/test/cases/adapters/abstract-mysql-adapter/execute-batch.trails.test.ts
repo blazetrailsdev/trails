@@ -2,6 +2,8 @@ import { describe, it, beforeEach, expect, vi } from "vitest";
 import { leaseMysqlAdapter, Mysql2Adapter, MYSQL_TEST_URL } from "./test-helper.js";
 import { currentAdapter } from "../../../support/adapter-helper.js";
 
+type Spied = Record<string, () => unknown>;
+
 describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter#executeBatch", () => {
   let adapter: Mysql2Adapter;
   beforeEach(async () => {
@@ -12,7 +14,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter#executeBatch", ()
     it("sends the statements as one packet when they fit in max_allowed_packet", async () => {
       await adapter.maxAllowedPacket();
       const rawExecute = vi
-        .spyOn(adapter as unknown as Record<string, () => unknown>, "rawExecute")
+        .spyOn(adapter as unknown as Spied, "rawExecute")
         .mockResolvedValue(undefined);
       let calls: unknown[][];
       try {
@@ -43,10 +45,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter#executeBatch", ()
         uri: MYSQL_TEST_URL,
         flags: ["-MULTI_STATEMENTS"],
       });
-      const rawExecute = vi.spyOn(
-        testAdapter as unknown as Record<string, () => unknown>,
-        "rawExecute",
-      );
+      const rawExecute = vi.spyOn(testAdapter as unknown as Spied, "rawExecute");
       let calls: unknown[][];
       try {
         await testAdapter.executeBatch(["SELECT 1", "SELECT 2"], "Batch");
@@ -69,7 +68,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter#executeBatch", ()
       const statements = [`SELECT '${filler}'`, `SELECT '${filler}'`, `SELECT '${filler}'`];
 
       const rawExecute = vi
-        .spyOn(adapter as unknown as Record<string, () => unknown>, "rawExecute")
+        .spyOn(adapter as unknown as Spied, "rawExecute")
         .mockResolvedValue(undefined);
       let calls: unknown[][];
       try {

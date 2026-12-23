@@ -73,6 +73,8 @@ import { Contract } from "../models/contract.js";
 import { Possession } from "../models/possession.js";
 import { Category } from "../models/category.js";
 
+type Spied = Record<string, () => unknown>;
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -1958,14 +1960,8 @@ describe("RelationTest", () => {
       assertNotPredicate(results, (r) => r.length === 0);
       return results.shift();
     };
-    vi.spyOn(
-      Relation.prototype as unknown as Record<string, () => unknown>,
-      "findBy",
-    ).mockImplementation(findByMock);
-    vi.spyOn(
-      Relation.prototype as unknown as Record<string, () => unknown>,
-      "takeBang",
-    ).mockImplementation(findByMock);
+    vi.spyOn(Relation.prototype as unknown as Spied, "findBy").mockImplementation(findByMock);
+    vi.spyOn(Relation.prototype as unknown as Spied, "takeBang").mockImplementation(findByMock);
 
     expect((await relation.findOrCreateBy({ nick: "bob" }))!.equals(bob)).toBe(true);
 
