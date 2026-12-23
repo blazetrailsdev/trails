@@ -225,6 +225,65 @@ describe("a cached extraction and its sibling declarations", () => {
     fs.rmSync(path.join(root, dep("unused")));
     expect(await served(entry)).toBe(false);
   });
+
+  const LATE = "packages/dep/dist/late.d.ts";
+
+  it("serves the entry after a declaration file no import resolves to is added, then removed", async () => {
+    const entry = await cache();
+    write(LATE, "export declare class Late {}");
+    const added = await current(entry);
+    expect(loads).toBe(1);
+    expect(added!.resolved).toBe(entry.resolved);
+    expect(await served(added!)).toBe(true);
+    expect(loads).toBe(0);
+    expect(extract().package).toEqual(entry.package);
+    fs.rmSync(path.join(root, LATE));
+    expect(await served(added!)).toBe(true);
+    expect(extract().package).toEqual(entry.package);
+  });
+
+  it("serves the entry when only a declaration nothing reads imports the added file", async () => {
+    write(dep("unused"), `import "./late.js";\n${FILES["packages/dep/dist/unused.d.ts"]}`);
+    const entry = await cache();
+    write(LATE, "export declare class Late {}");
+    const added = await current(entry);
+    expect(Object.keys(added!.loaded)).toContain(LATE);
+    expect(extract().package).toEqual(entry.package);
+  });
+
+  it.each([
+    ["is added where the import resolved to nothing", "late", null, "late"],
+    ["shadows the file the import resolved to", "late/index", "late/index", "late"],
+    ["is removed", "late", "late", null],
+  ])("extracts again when a file an import reads %s", async (_what, target, before, after) => {
+    const bundler = '"module": "esnext", "moduleResolution": "bundler"';
+    write(
+      "packages/app/tsconfig.json",
+      `{ "compilerOptions": { "lib": ["es5"], "types": [], ${bundler} } }`,
+    );
+    write(
+      "packages/app/lib/app.ts",
+      'import { Late } from "../../dep/dist/late";\nexport interface App extends Late {}',
+    );
+    write("packages/app/package.json", '{ "name": "app", "dependencies": { "dep": "*" } }');
+    write("packages/dep/package.json", '{ "name": "dep" }');
+    if (before !== null) write(dep(before), "export interface Late { before(): void; }");
+    const entry = await cache();
+    if (after === null) fs.rmSync(path.join(root, dep(target)));
+    else write(dep(after), "export interface Late { after(): void; }");
+    expect(await served(entry)).toBe(false);
+    expect(extract().package).not.toEqual(entry.package);
+  });
+
+  it("extracts again when an ambient file's import resolves to an added file", async () => {
+    write(
+      dep("augment"),
+      'declare global { interface Array<T> { late: import("./late.js").Late; } }\nexport {};',
+    );
+    const entry = await cache();
+    write(LATE, "export declare class Late {}");
+    expect(await served(entry)).toBe(false);
+  });
 });
 
 describe("ambientKey", () => {
@@ -247,7 +306,7 @@ describe("ambientKey", () => {
 
 describe("programLoader", () => {
   it.each(["error", "exit"])("loads on a new worker after one ends with %s", async (event) => {
-    const program = { inputs: [], ambience: "" };
+    const program = { inputs: [], ambience: "", resolutions: {} };
     let started = 0;
     const loader = programLoader(() => {
       const fails = started++ === 0;

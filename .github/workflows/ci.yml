@@ -826,7 +826,7 @@ jobs:
           scripts/generate-tzdata-isdst.test.ts
           scripts/generate-tzdata-abbreviations.test.ts
           vendor/sources.test.ts
-          vendor/fetch.test.ts
+          packages/parity/test/vendor-fetch.test.ts
       - if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.tree
         run: |
           suites=$(jq -r '.tree[]' scripts/ci/repo-checks-suites.json)
@@ -2362,20 +2362,20 @@ jobs:
         with:
           # Cache only the gitignored clones (vendor/<source>/<version>/),
           # not tracked files under vendor/. Caching vendor/ wholesale would
-          # restore stale versions of vendor/README.md / fetch.ts / sources.ts
+          # restore stale versions of vendor/README.md / sources.ts
           # on top of the checkout when a PR changes one of those without
           # bumping the cache key.
           path: |
             vendor/*/*/
             !vendor/*/bump-ledger/
           # Invalidates when sources.ts (declared refs) or sources.lock.json
-          # (resolved SHAs) change. fetch.ts checksum keeps the cache fresh
+          # (resolved SHAs) change. The fetcher checksum keeps the cache fresh
           # if the fetcher logic itself changes.
           # Exact-match only — no restore-keys. A partial restore of an older
           # cache would produce a vendor/<source>/<version>/.git/HEAD that doesn't match
-          # the current sources.lock.json, and vendor/fetch.ts would abort
+          # the current sources.lock.json, and vendor-fetch.ts would abort
           # rather than silently re-fetch.
-          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'vendor/fetch.ts') }}
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts') }}
       - name: Fetch upstream Ruby sources
         run: pnpm vendor:fetch
       # RFC 0204: packages/mail/lib/parsers/*-parser.ts are transliterated
@@ -2409,7 +2409,7 @@ jobs:
           path: |
             packages/parity/lib/api-compare/output/rails-api.json
             packages/parity/lib/test-compare/output/rails-tests.json
-          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
+          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
       - name: Fetch origin/main and the merge base
         run: |
           git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
@@ -2815,7 +2815,7 @@ jobs:
           path: |
             vendor/*/*/
             !vendor/*/bump-ledger/
-          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'vendor/fetch.ts') }}
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts') }}
       - name: Fetch upstream Ruby sources
         run: pnpm vendor:fetch
       - name: Restore parity shared cache
@@ -2871,7 +2871,7 @@ jobs:
           path: |
             packages/parity/lib/api-compare/output/rails-api.json
             packages/parity/lib/test-compare/output/rails-tests.json
-          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
+          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
       - name: Naming-shape gate
         if: ${{ !cancelled() }}
         env:
@@ -3097,7 +3097,7 @@ jobs:
           path: |
             vendor/*/*/
             !vendor/*/bump-ledger/
-          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'vendor/fetch.ts') }}
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts') }}
       - run: pnpm vendor:fetch
       - run: pnpm papers
   ci:

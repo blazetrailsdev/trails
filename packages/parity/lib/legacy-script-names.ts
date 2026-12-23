@@ -77,7 +77,7 @@ export const SKIPPED_DIRS: readonly string[] = [
   "tasks",
 ];
 
-/** `vendor/rails` is upstream Ruby; the rest of `vendor/` (README.md, fetch.ts,
+/** `vendor/rails` is upstream Ruby; the rest of `vendor/` (README.md,
  *  sources.ts) IS in scope — excluding `vendor/` wholesale is the miss the #6305
  *  review caught. The `output/` dirs are gitignored compare artifacts —
  *  generated, gigantic, and rewritten by the CI steps that run before this

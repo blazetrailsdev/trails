@@ -60,7 +60,7 @@ separate `ruby/spec` clone is needed).
 **Clone cost:** a `--depth=1` clone of `v3_3_11` is **130 MiB** on disk (20 MiB
 of it `.git`) and takes ~5-8s — larger than `vendor/rails` at ~53 MiB, and
 each worktree symlinks it rather than re-cloning. No `--filter=blob:none` or
-sparse checkout is needed, so `fetch.ts` is unchanged.
+sparse checkout is needed, so the fetcher is unchanged.
 
 ## `vendor/rack-session/` — the Rack::Session anchor
 
@@ -477,9 +477,10 @@ for `ruby`, under 3 MiB for each gem. Nothing reclaims it until `--prune` runs.
 
 ### Build vendor paths through the registry
 
-`sources.ts` is the only place a vendor path is built: `versionDir`,
-`activeVersion`, `vendoredRoot`, `resolvePath` / `resolveSourcePath` and the
-`--print-*` manifests. A script that needs a vendored path asks the registry
+`packages/parity/lib/vendored-sources.ts` is the only place a vendor path is
+built: `versionDir`, `activeVersion`, `vendoredRoot`, `resolvePath` /
+`resolveSourcePath` and the `--print-*` manifests. `sources.ts` holds only the
+list; `@blazetrails/parity/vendored` is the resolvers bound to it. A script that needs a vendored path asks the registry
 (or spawns `pnpm vendor:fetch --print-paths`). Never write a
 `vendor/<source>/<version>` literal into code: it silently keeps reading the
 old tree after a bump.

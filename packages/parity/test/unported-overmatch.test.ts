@@ -2,7 +2,7 @@ import { readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { testPathsManifest } from "../../../vendor/sources.js";
+import { testPathsManifest } from "../lib/vendored.js";
 import { UNPORTED_FILES } from "../lib/unported-files/index.js";
 
 // Recurrence guard for the bare-filename substring overmatch bug (PR #4891):

@@ -19,7 +19,7 @@ import { readdir, readFile } from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { writeJsonManifest } from "@blazetrails/parity/write-json-manifest";
-import { resolveSourcePath } from "../vendor/sources.js";
+import { resolveSourcePath } from "@blazetrails/parity/vendored";
 import {
   PACKAGE_DIR_OVERRIDES,
   PACKAGE_SRC_SUBDIR,

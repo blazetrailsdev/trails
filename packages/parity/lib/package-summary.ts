@@ -33,7 +33,7 @@ import { fileURLToPath } from "url";
 import ts from "typescript-5";
 import parityConfig from "../../../parity.config.js";
 import { lineLeadingTag } from "../eslint/jsdoc-tag-line.mjs";
-import { SOURCES } from "../../../vendor/sources.js";
+import { SOURCES } from "./vendored.js";
 import {
   PACKAGE_DIR_OVERRIDES,
   TS_ONLY_PACKAGES,

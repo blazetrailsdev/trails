@@ -1,7 +1,7 @@
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { expect, it } from "vitest";
 
-import { vendoredRoot } from "../../vendor/sources.js";
+import { vendoredRoot } from "@blazetrails/parity/vendored";
 import { strayPins } from "./coupled-pins.js";
 import { manifests } from "./workspace.js";
 

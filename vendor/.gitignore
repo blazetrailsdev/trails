@@ -1,14 +1,13 @@
 # Vendored sources are fetched on demand by the unified fetcher (wave 2).
 # Everything under vendor/ is gitignored except the registry, this file,
 # the README, the lockfile, and each source's bump ledger
-# (vendor/<source>/bump-ledger/, RFC 0191), which fetch.ts never writes.
+# (vendor/<source>/bump-ledger/, RFC 0191), which vendor:fetch never writes.
 *
 !.gitignore
 !README.md
 !sources.ts
 !sources.lock.json
 !package.json
-!fetch.ts
 !*.test.ts
 !/*/
 /*/*

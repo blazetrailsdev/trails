@@ -1,11 +1,10 @@
-#!/usr/bin/env -S npx tsx
 // Unified Ruby source fetcher.
 //
 // CLI:
-//   tsx vendor/fetch.ts [--source <name>] [--refresh]
-//   tsx vendor/fetch.ts --source <name> --ref <ref> [--refresh]
-//   tsx vendor/fetch.ts [--source <name>] --prune
-//   tsx vendor/fetch.ts --print-paths [<name>]
+//   parity vendor:fetch [--source <name>] [--refresh]
+//   parity vendor:fetch --source <name> --ref <ref> [--refresh]
+//   parity vendor:fetch [--source <name>] --prune
+//   parity vendor:fetch --print-paths [<name>]
 //
 //   --source <name>:      limit to one source.
 //   --ref <ref>:          clone <ref> as a candidate into its own version
@@ -29,31 +28,21 @@
 
 import { execFile } from "node:child_process";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 
+import { findParityConfig, importParityConfig, libPathsFromConfig } from "./config.js";
 import {
   activeVersion,
-  libEntryFilesManifest,
-  libExtraPathsManifest,
-  SOURCES,
-  sourceRoot,
-  testPathsManifest,
   type UpstreamSource,
-  vendoredRoot,
+  vendoredTree,
   versionDir,
-} from "./sources.js";
-import { SpellChecker } from "../packages/did-you-mean/lib/spell-checker.js";
-import { libPathsFromConfig, loadParityConfig } from "../packages/parity/lib/config.js";
+} from "./vendored-sources.js";
+import { SpellChecker } from "../../did-you-mean/lib/spell-checker.js";
 
 export const description = "clone or update every vendored source at its pinned ref";
-
-const VENDOR_DIR = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(VENDOR_DIR, "..");
-const LOCKFILE_PATH = join(VENDOR_DIR, "sources.lock.json");
 
 interface LockEntry {
   ref: string;
@@ -70,12 +59,12 @@ async function exists(path: string): Promise<boolean> {
   );
 }
 
-async function loadLockfile(lockfilePath: string = LOCKFILE_PATH): Promise<Lockfile> {
+async function loadLockfile(lockfilePath: string): Promise<Lockfile> {
   if (!(await exists(lockfilePath))) return { sources: {} };
   return JSON.parse(await readFile(lockfilePath, "utf8")) as Lockfile;
 }
 
-async function writeLockfile(lock: Lockfile, lockfilePath: string = LOCKFILE_PATH): Promise<void> {
+async function writeLockfile(lock: Lockfile, lockfilePath: string): Promise<void> {
   const sorted: Lockfile = { sources: {} };
   for (const name of Object.keys(lock.sources).sort()) {
     sorted.sources[name] = lock.sources[name];
@@ -93,15 +82,6 @@ async function git(args: string[], cwd: string): Promise<string> {
   return stdout.trim();
 }
 
-/** `vendor/<name>/`, the directory every version of a source sits in. */
-function versionsDirFor(source: UpstreamSource): string {
-  return dirname(vendoredRoot(source.name));
-}
-
-function destFor(source: UpstreamSource): string {
-  return vendoredRoot(source.name);
-}
-
 /**
  * Fetch one source. Returns the resolved LockEntry; the caller serializes
  * lockfile writes after all parallel fetches resolve (writing inside this
@@ -109,9 +89,9 @@ function destFor(source: UpstreamSource): string {
  */
 export async function fetchSource(
   source: UpstreamSource,
-  opts: { refresh: boolean; offline?: boolean; lockEntry?: LockEntry; dest?: string },
+  opts: { refresh: boolean; offline?: boolean; lockEntry?: LockEntry; dest: string },
 ): Promise<LockEntry> {
-  const dest = opts.dest ?? destFor(source);
+  const { dest } = opts;
   const lockEntry = opts.lockEntry?.ref === source.origin.ref ? opts.lockEntry : undefined;
 
   if (opts.refresh && (await exists(dest))) {
@@ -206,9 +186,9 @@ async function cloneRef(source: UpstreamSource, ref: string, dest: string): Prom
 export async function fetchCandidate(
   source: UpstreamSource,
   ref: string,
-  opts: { refresh: boolean; versionsDir?: string },
+  opts: { refresh: boolean; versionsDir: string },
 ): Promise<string> {
-  const dest = join(opts.versionsDir ?? versionsDirFor(source), versionDir(ref));
+  const dest = join(opts.versionsDir, versionDir(ref));
 
   if (opts.refresh && (await exists(dest))) {
     console.log(`[${source.name}] --refresh: removing ${dest}`);
@@ -233,10 +213,7 @@ export async function fetchCandidate(
  * paths removed: an inactive version, and a pre-versioned flat checkout's files. Pruning is only ever explicit (RFC 0159, Open
  * question 5): a candidate is the tree an upgrade is diffing against.
  */
-export async function pruneSource(
-  source: UpstreamSource,
-  versionsDir: string = versionsDirFor(source),
-): Promise<string[]> {
+export async function pruneSource(source: UpstreamSource, versionsDir: string): Promise<string[]> {
   if (!(await exists(versionsDir))) return [];
   const active = activeVersion(source);
   const removed: string[] = [];
@@ -275,34 +252,17 @@ async function verifyPackages(source: UpstreamSource, root: string): Promise<voi
   }
 }
 
-function printPaths(filter: string | undefined): void {
-  if (filter && !SOURCES.some((s) => s.name === filter)) {
-    const names = SOURCES.map((s) => s.name);
-    const suggestions = new SpellChecker({ dictionary: names }).correct(filter);
-    const hint = suggestions.length ? ` Did you mean: ${suggestions.join(", ")}?` : "";
-    throw new Error(`--print-paths: no entry named "${filter}" in vendor/sources.ts.${hint}`);
-  }
-  for (const source of SOURCES) {
-    if (filter && source.name !== filter) continue;
-    process.stdout.write(destFor(source) + "\n");
-  }
-}
-
-function printTestPaths(): void {
-  process.stdout.write(JSON.stringify(testPathsManifest()) + "\n");
-}
-
-async function printLibPaths(): Promise<void> {
-  const config = await loadParityConfig(REPO_ROOT);
-  process.stdout.write(JSON.stringify(libPathsFromConfig(config, REPO_ROOT)) + "\n");
-}
-
-function printLibExtraPaths(): void {
-  process.stdout.write(JSON.stringify(libExtraPathsManifest()) + "\n");
-}
-
-function printLibEntryFiles(): void {
-  process.stdout.write(JSON.stringify(libEntryFilesManifest()) + "\n");
+function namedSources(
+  sources: readonly UpstreamSource[],
+  name: string | undefined,
+  flag: string,
+): readonly UpstreamSource[] {
+  if (name === undefined) return sources;
+  const named = sources.filter((s) => s.name === name);
+  if (named.length > 0) return named;
+  const suggestions = new SpellChecker({ dictionary: sources.map((s) => s.name) }).correct(name);
+  const hint = suggestions.length ? ` Did you mean: ${suggestions.join(", ")}?` : "";
+  throw new Error(`${flag}: no entry named "${name}" in the loaded sources.${hint}`);
 }
 
 export interface ParsedArgs {
@@ -363,38 +323,26 @@ export function parseArgs(argv: string[]): ParsedArgs {
  * rev-parse`); the orchestrator passes it on warm runs and drops it for
  * `--refresh` / `API_COMPARE_FORCE=1`.
  */
-export async function runFetch(
-  opts: {
-    sourceFilter?: string;
-    ref?: string;
-    refresh?: boolean;
-    prune?: boolean;
-    offline?: boolean;
-    /** The loaded config's `sources`; default this checkout's registry. */
-    sources?: readonly UpstreamSource[];
-    /** The `vendor/` directory of the loaded config's root. */
-    vendorDir?: string;
-  } = {},
-): Promise<void> {
-  const sources = opts.sources ?? SOURCES;
-  const vendorDir = opts.vendorDir ?? VENDOR_DIR;
+export async function runFetch(opts: {
+  sourceFilter?: string;
+  ref?: string;
+  refresh?: boolean;
+  prune?: boolean;
+  offline?: boolean;
+  /** The loaded config's `sources`. */
+  sources: readonly UpstreamSource[];
+  /** The `vendor/` directory of the loaded config's root. */
+  vendorDir: string;
+}): Promise<void> {
+  const { vendorDir } = opts;
+  const { sourceRoot } = vendoredTree(opts.sources, vendorDir);
   const lockfilePath = join(vendorDir, "sources.lock.json");
-  const targets = opts.sourceFilter ? sources.filter((s) => s.name === opts.sourceFilter) : sources;
-  if (opts.sourceFilter && targets.length === 0) {
-    const names = sources.map((s) => s.name);
-    const suggestions = new SpellChecker({ dictionary: names }).correct(opts.sourceFilter);
-    const hint = suggestions.length ? ` Did you mean: ${suggestions.join(", ")}?` : "";
-    throw new Error(
-      `--source: no entry named "${opts.sourceFilter}" in the loaded sources.${hint}`,
-    );
-  }
-
-  if (opts.vendorDir !== undefined && (opts.prune || opts.ref !== undefined)) {
-    throw new Error("--prune and --ref act on this checkout's vendor/ only");
-  }
+  const targets = namedSources(opts.sources, opts.sourceFilter, "--source");
 
   if (opts.prune) {
-    const removed = (await Promise.all(targets.map((source) => pruneSource(source)))).flat();
+    const removed = (
+      await Promise.all(targets.map((source) => pruneSource(source, join(vendorDir, source.name))))
+    ).flat();
     for (const path of removed) console.log(`--prune: removed ${path}`);
     if (removed.length === 0)
       console.log("--prune: nothing besides the active version and bump-ledger/");
@@ -407,7 +355,10 @@ export async function runFetch(
     }
     const [source] = targets;
     if (versionDir(opts.ref) !== activeVersion(source)) {
-      await fetchCandidate(source, opts.ref, { refresh: opts.refresh ?? false });
+      await fetchCandidate(source, opts.ref, {
+        refresh: opts.refresh ?? false,
+        versionsDir: join(vendorDir, source.name),
+      });
       return;
     }
     if (opts.ref !== source.origin.ref) {
@@ -429,7 +380,7 @@ export async function runFetch(
         refresh: opts.refresh ?? false,
         offline: opts.offline ?? false,
         lockEntry: lock.sources[source.name],
-        dest: sourceRoot(source, vendorDir),
+        dest: sourceRoot(source),
       }).then((entry) => ({ name: source.name, entry })),
     ),
   );
@@ -437,42 +388,35 @@ export async function runFetch(
   await writeLockfile(lock, lockfilePath);
 }
 
-export async function main(argv: string[]): Promise<void> {
+/**
+ * `vendor:fetch` for the repository whose `parity.config.ts` is nearest `cwd`:
+ * it reads that config's `sources` and writes the `vendor/` beside it.
+ */
+export async function main(argv: string[], cwd: string = process.cwd()): Promise<void> {
   const args = parseArgs(argv);
+  const configFile = await findParityConfig(cwd);
+  if (configFile === null) throw new Error(`no parity.config.ts found at or above ${cwd}`);
+  const config = await importParityConfig(configFile);
+  const { sources } = config;
+  const vendorDir = join(dirname(configFile), "vendor");
+  const tree = vendoredTree(sources, vendorDir);
+  const print = (manifest: Record<string, unknown>) =>
+    process.stdout.write(JSON.stringify(manifest) + "\n");
 
   if (args.printPaths.active) {
-    printPaths(args.printPaths.name);
-    return;
-  }
-  if (args.printTestPaths) {
-    printTestPaths();
-    return;
-  }
-  if (args.printLibEntryFiles) {
-    printLibEntryFiles();
-    return;
-  }
-  if (args.printLibExtraPaths) {
-    printLibExtraPaths();
-    return;
-  }
-  if (args.printLibPaths) {
-    await printLibPaths();
-    return;
-  }
-
-  await runFetch({
-    sourceFilter: args.sourceFilter,
-    ref: args.ref,
-    refresh: args.refresh,
-    prune: args.prune,
-  });
-}
-
-// Only run main() when invoked as a script, not when imported by tests.
-if (import.meta.url === `file://${process.argv[1]}`) {
-  main(process.argv.slice(2)).catch((err) => {
-    console.error(err instanceof Error ? err.message : err);
-    process.exit(1);
-  });
+    for (const source of namedSources(sources, args.printPaths.name, "--print-paths"))
+      process.stdout.write(tree.sourceRoot(source) + "\n");
+  } else if (args.printTestPaths) print(tree.testPathsManifest());
+  else if (args.printLibEntryFiles) print(tree.libEntryFilesManifest());
+  else if (args.printLibExtraPaths) print(tree.libExtraPathsManifest());
+  else if (args.printLibPaths) print(libPathsFromConfig(config, dirname(configFile)));
+  else
+    await runFetch({
+      sourceFilter: args.sourceFilter,
+      ref: args.ref,
+      refresh: args.refresh,
+      prune: args.prune,
+      sources,
+      vendorDir,
+    });
 }

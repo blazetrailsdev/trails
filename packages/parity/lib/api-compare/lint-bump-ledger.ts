@@ -26,7 +26,7 @@ import { execFile } from "child_process";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { promisify } from "util";
-import { SOURCES } from "../../../../vendor/sources.js";
+import { SOURCES } from "../vendored.js";
 import { ROOT_DIR } from "./config.js";
 import {
   MANIFEST_PATHSPEC,

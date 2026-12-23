@@ -237,6 +237,8 @@ export const EXTRACTION = [
   "packages/parity/lib/api-compare/extract-ruby-api.rb",
   "packages/parity/lib/api-compare/extract-ts-api.ts",
   "packages/parity/lib/test-compare/extract-ruby-tests.rb",
+  "packages/parity/lib/vendor-fetch.ts",
+  "packages/parity/lib/vendored-sources.ts",
   "scripts/ci/bg-gates.mjs",
 ];
 

@@ -48,7 +48,7 @@ import {
 } from "./config.js";
 import { packageParityConfigFiles } from "../config.js";
 import type { ClassInfo } from "@blazetrails/parity/types";
-import { libEntryFilesManifest } from "../../../../vendor/sources.js";
+import { libEntryFilesManifest } from "../vendored.js";
 import { outputDir } from "../output-dir.js";
 import {
   contentFingerprint,
@@ -1924,18 +1924,22 @@ async function checkConstantResidue(
   else stale.push(`${path.relative(ROOT_DIR, RECORD)} (run with --record)`);
 }
 
+/** The files `extract-ruby-api.rb`'s `ruby_api_inputs` hashes into `inputsHash`, in its order. */
+export function rubyApiInputs(): string[] {
+  return [
+    "vendor/sources.lock.json",
+    "vendor/sources.ts",
+    "parity.config.ts",
+    ...packageParityConfigFiles(ROOT_DIR).map((f) => path.relative(ROOT_DIR, f)),
+    "packages/parity/lib/vendored-sources.ts",
+    "packages/parity/lib/api-compare/extract-ruby-api.rb",
+  ].map((p) => path.join(ROOT_DIR, p));
+}
+
 async function requireRailsManifest(): Promise<void> {
   const file = path.join(OUTPUT_DIR, "rails-api.json");
   const source = await fs.readFile(file, "utf8").catch(() => null);
-  const inputs = await Promise.all(
-    [
-      "vendor/sources.lock.json",
-      "vendor/sources.ts",
-      "parity.config.ts",
-      ...packageParityConfigFiles(ROOT_DIR).map((f) => path.relative(ROOT_DIR, f)),
-      "packages/parity/lib/api-compare/extract-ruby-api.rb",
-    ].map((p) => fs.readFile(path.join(ROOT_DIR, p))),
-  );
+  const inputs = await Promise.all(rubyApiInputs().map((p) => fs.readFile(p)));
   const current = createHash("sha256").update(Buffer.concat(inputs)).digest("hex").slice(0, 16);
   const built = source === null ? null : (JSON.parse(source) as { inputsHash?: string }).inputsHash;
   if (built === current) return;

@@ -27,7 +27,7 @@ EXTRACTOR_HASH = Digest::SHA256.hexdigest(File.read(__FILE__))[0, 16]
 
 # PACKAGE_DIRS is fed by the caller via LIB_PATHS_JSON (a JSON map of
 # {package_name: absolute_lib_dir}) — built from vendor/sources.ts by
-# `vendor/fetch.ts --print-lib-paths`. This Ruby script no longer carries
+# `vendor:fetch --print-lib-paths`. This Ruby script no longer carries
 # a parallel package table that drifts from the registry; adding a source
 # with compareApi !== false in vendor/sources.ts feeds through automatically.
 # The env-dependent setup and the auto-run at the bottom are guarded by
@@ -39,7 +39,7 @@ EXTRACTOR_HASH = Digest::SHA256.hexdigest(File.read(__FILE__))[0, 16]
 # `parity.config.ts` whose packages fed LIB_PATHS_JSON (PARITY_CONFIG_PATH)
 # with the `packages/*/parity.config.ts`, `examples/*/parity.config.ts` and
 # `examples/*/packages/*/parity.config.ts` it collects,
-# and this extractor.
+# the resolvers that built the paths, and this extractor.
 def ruby_api_inputs
   inputs = []
   if (lockfile = ENV["LOCKFILE_PATH"])
@@ -60,7 +60,7 @@ def ruby_api_inputs
       )
     end
   end
-  inputs << __FILE__
+  inputs << File.expand_path("../vendored-sources.ts", __dir__) << __FILE__
 end
 
 # The package `parity.config.ts` files among `ruby_api_inputs`, relative to the

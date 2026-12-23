@@ -23,7 +23,7 @@ PARITY_OUTPUT_DIR = ENV.fetch("PARITY_OUTPUT_DIR", "")
 OUTPUT_DIR = PARITY_OUTPUT_DIR.empty? ? File.join(SCRIPT_DIR, "output") : File.join(PARITY_OUTPUT_DIR, "test-compare")
 
 # PACKAGE_TEST_DIRS is fed by the caller via TEST_PATHS_JSON (a JSON map of
-# {package_name: absolute_test_dir}). Built by vendor/fetch.ts --print-test-paths
+# {package_name: absolute_test_dir}). Built by vendor:fetch --print-test-paths
 # from vendor/sources.ts so this Ruby script doesn't carry a parallel package
 # table that drifts from the registry.
 #

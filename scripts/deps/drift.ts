@@ -1,7 +1,8 @@
 import { getChildProcessAsync } from "@blazetrails/ruby-compat/child-process-adapter";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
 
-import { SOURCES, type UpstreamSource } from "../../vendor/sources.js";
+import { SOURCES } from "../../vendor/sources.js";
+import type { UpstreamSource } from "@blazetrails/parity/vendored-sources";
 import { COUPLED_PINS, declaredRanges } from "./coupled-pins.js";
 import { installedVersions, type Manifest, manifests, ROOT } from "./workspace.js";
 

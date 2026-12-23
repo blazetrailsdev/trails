@@ -40,7 +40,8 @@ import { overlappingSubDirs, packageSrcDir } from "../../lib/api-compare/config.
 import { COMPARED_TS_FILES, walkTsFilesSync } from "../../lib/api-compare/ts-file-walk.js";
 import { EXTERNAL_DECL_FILE } from "@blazetrails/parity/types";
 import type { CallSite, ClassInfo, MethodInfo, PackageInfo } from "@blazetrails/parity/types";
-import { activeVersion, SOURCES } from "../../../../vendor/sources.js";
+import { SOURCES } from "../../../../vendor/sources.js";
+import { activeVersion } from "../../lib/vendored-sources.js";
 
 const RAILS = `rails/${activeVersion(SOURCES.find((s) => s.name === "rails")!)}`;
 

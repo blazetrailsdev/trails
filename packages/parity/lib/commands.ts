@@ -5,12 +5,14 @@
  * ordered list of gates, each with the arguments it is called with; the
  * arguments given on the command line go to the last step, and the chain's
  * `env` is set for the first step only, as `VAR=1 a && b args` had it. An
- * `exec` row runs a program that is not a parity module, with no shell.
+ * `exec` row runs a program that is not a parity module, with no shell. A
+ * `fromCwd` gate keeps the caller's working directory, and finds the
+ * `parity.config.ts` it acts on from there; the others run in this checkout.
  */
 export type Step = readonly [gate: string, ...args: string[]];
 
 export type Command =
-  | { module: string; args?: readonly string[]; heap?: number }
+  | { module: string; args?: readonly string[]; heap?: number; fromCwd?: true }
   | { chain: readonly Step[]; env?: Readonly<Record<string, string>> }
   | { exec: readonly [string, ...string[]]; description: string };
 
@@ -139,7 +141,7 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   "parity:skips:stories": { module: "api-compare/story-skip-conflicts.ts" },
   "parity:legacy-names": { module: "lint-legacy-script-names.ts" },
   "parity:api:conventions": { module: "conventions-doc.ts" },
-  "vendor:fetch": { module: "../../../vendor/fetch.ts" },
+  "vendor:fetch": { module: "vendor-fetch.ts", fromCwd: true },
   "parity:api:ruby-extract": { module: "api-compare/ruby-extract.ts" },
   "parity:api:deps:lint": { module: "api-compare/lint-deps.ts" },
   "parity:api:deps": {

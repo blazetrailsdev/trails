@@ -62,7 +62,7 @@ const GATE_INPUTS: Record<string, string[]> = {
     ".github/dependabot.yml",
     ".github/workflows/upstream-drift.yml",
     "vendor/sources.ts",
-    "vendor/fetch.ts",
+    "packages/parity/lib/vendor-fetch.ts",
     "vendor/sources.lock.json",
     "packages/parity/lib/api-compare/config.ts",
     "scripts/db-init/mysql/01-rails-user.sql",

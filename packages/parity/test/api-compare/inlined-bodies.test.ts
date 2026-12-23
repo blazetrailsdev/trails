@@ -8,7 +8,8 @@ import type {
 } from "@blazetrails/parity/types";
 import { dropWeakCalls, significantMissingCalls } from "../../lib/api-compare/compare.js";
 import { compareArms, type SkeletonRow } from "../../lib/api-compare/report-arms.js";
-import { activeVersion, SOURCES } from "../../../../vendor/sources.js";
+import { SOURCES } from "../../../../vendor/sources.js";
+import { activeVersion } from "../../lib/vendored-sources.js";
 import {
   blockRidesZsuper,
   inlinedHookBody,

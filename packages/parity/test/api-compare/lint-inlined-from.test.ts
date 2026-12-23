@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ApiManifest, ClassInfo, InlinedFrom, MethodInfo } from "@blazetrails/parity/types";
 import type { InlinedFromPair } from "../../lib/api-compare/inlined-bodies.js";
 import { fixCitations, inlinedFromFindings } from "../../lib/api-compare/lint-inlined-from.js";
-import { activeVersion, SOURCES } from "../../../../vendor/sources.js";
+import { SOURCES } from "../../../../vendor/sources.js";
+import { activeVersion } from "../../lib/vendored-sources.js";
 
 const RAILS = `rails/${activeVersion(SOURCES.find((s) => s.name === "rails")!)}`;
 

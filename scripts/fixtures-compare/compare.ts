@@ -19,7 +19,7 @@ import {
   isWrappedSchema,
   columnsOf,
 } from "../../packages/activerecord/test/support/schema-types.js";
-import { resolveSourcePath } from "../../vendor/sources.js";
+import { resolveSourcePath } from "@blazetrails/parity/vendored";
 import { parseSchemaRb } from "../schema-compare/parse-schema-rb.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

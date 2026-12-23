@@ -24,7 +24,8 @@ import { outputDir } from "../output-dir.js";
 export const description = "file one story per unit a source bump touched";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
-const { SOURCES, versionDir } = await import("../../../../vendor/sources.js");
+const { SOURCES } = await import("../vendored.js");
+const { versionDir } = await import("../vendored-sources.js");
 
 interface Config {
   order?: string[];

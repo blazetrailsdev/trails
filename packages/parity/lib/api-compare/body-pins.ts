@@ -66,7 +66,7 @@ import * as fs from "fs/promises";
 import { existsSync, readdirSync, readFileSync } from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { SOURCES } from "../../../../vendor/sources.js";
+import { SOURCES } from "../vendored.js";
 import { OUTPUT_DIR, PACKAGE_DIR_OVERRIDES, PACKAGES, ROOT_DIR } from "./config.js";
 import { rubyFileToTs } from "../conventions.js";
 

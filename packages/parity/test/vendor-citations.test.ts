@@ -69,7 +69,7 @@ describe("vendor citations", () => {
         '      ref: "v13.3.0",\n',
       "vendor/README.md":
         "## `vendor/rake/` — the Rake anchor\n\nResolved to **13.3.0** by\n`vendor/rails/v8.0.1/Gemfile.lock:465`.\n",
-      "vendor/fetch.test.ts": 'const dir = "vendor/rails/v9.9.9";\n',
+      "packages/parity/test/vendor-fetch.test.ts": 'const dir = "vendor/rails/v9.9.9";\n',
     };
     try {
       for (const [path, text] of Object.entries(files)) {

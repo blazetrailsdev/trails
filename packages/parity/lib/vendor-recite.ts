@@ -5,7 +5,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { activeVersion, SOURCES, versionDir } from "../../../vendor/sources.js";
+import { SOURCES } from "./vendored.js";
+import { activeVersion, versionDir } from "./vendored-sources.js";
 
 export const description =
   "rewrite unversioned or stale vendor citations to each source's active version";
@@ -20,8 +21,8 @@ export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..
  * A key ending in `/` excludes the whole directory. Every entry names why.
  */
 export const EXCLUDED: Readonly<Record<string, string>> = {
-  "vendor/fetch.ts": "builds clone paths from the registry",
-  "vendor/fetch.test.ts": "fixtures for the fetcher",
+  "packages/parity/lib/vendor-fetch.ts": "builds clone paths from the registry",
+  "packages/parity/test/vendor-fetch.test.ts": "fixtures for the fetcher",
   "vendor/sources.lock.json": "registry data, not citations",
   "packages/parity/eslint/ruby-compat-needs-mri-citation.mjs": "matches and builds citations",
   "packages/parity/eslint/ruby-compat-needs-mri-citation.test.mjs":
