@@ -11,6 +11,8 @@ pnpm tsx scripts/bench/activerecord-relation-clone.mts
 NODE_OPTIONS=--expose-gc pnpm tsx scripts/bench/actionview-form-helpers.mts [old checkout]
 pnpm tsx scripts/bench/activesupport-delegation.mts [checkout]
 pnpm tsx scripts/bench/actionpack-form-url.mts [old checkout]
+pnpm tsx scripts/bench/nokogiri-html5-fragment.mts [old checkout]
+pnpm tsx scripts/bench/chat-request-copies.mts [old checkout]
 ruby --yjit scripts/bench/actionpack-form-url.rb     # the same cases on the vendored Rails
 ```
 
@@ -58,6 +60,11 @@ path, and `maskedAuthenticityToken` with its steps. Given the path of another bu
 pairs the two builds as `actionview-form-helpers.mts` does. `actionpack-form-url.rb` runs the same
 cases on the Rails in `vendor/rails`, and needs the gems Action Pack depends on.
 
+`chat-request-copies.mts` times the copies and casts behind one page of `examples/chat`: the hex of
+a cached fragment (`unpack1 "H*"`), `dup` of a sanitizer allow-list, `String#b` and
+`Coder#dumpCompressed` of a fragment, a timestamp column's cast, and `is_a?`. Given the path of
+another built checkout, it pairs the two builds as `actionview-form-helpers.mts` does.
+
 ## conduit
 
 [`conduit/`](conduit/README.md) is the request-path benchmark of `examples/conduit` and the Rails
@@ -104,3 +111,9 @@ The same `SIGUSR2` empties the GC log, so `gc_count`, `gc_busy_pct`, `major_gc_m
 `perf/release-history.jsonl` whose `trails_sha` predates trails#11260 also count boot and the k6
 warm-up: their `gc_count` and `gc_busy_pct` are higher, and their major-GC figures include boot's
 collections. Do not read that break in either series as a GC change.
+
+`nokogiri-html5-fragment.mts` times `HTML5.fragment` and `DocumentFragment#dup` on a chat message
+body, pairing two builds as `actionpack-form-url.mts` does. Rendering a message of `examples/chat`
+makes five of each. The `maxErrors` row is the parser that records errors, which no message uses.
+The other rows time what a message's `css`, `xpath` and `to_html` calls are made of; the `:not`
+row is the shape of chat's `SanitizeTags` selector.

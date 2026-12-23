@@ -40,7 +40,7 @@ import { canonicalRegistrySchema } from "../../packages/activerecord/test/suppor
 import type { RailsColumnOptions, RailsTable } from "./parse-schema-rb.js";
 import { parseSchemaRbWithCoverage } from "./parse-schema-rb.js";
 import { writeJsonManifest } from "@blazetrails/parity/write-json-manifest";
-import { resolveSourcePath } from "../../vendor/sources.js";
+import { resolveSourcePath } from "@blazetrails/parity/vendored";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");

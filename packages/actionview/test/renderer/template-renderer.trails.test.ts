@@ -80,7 +80,9 @@ describe("TemplateRenderer _layout_for blocks", () => {
     const lc = new LookupContext();
     vi.spyOn(lc, "findTemplate").mockReturnValue(template);
     const renderer = new TemplateRenderer(lc);
-    vi.spyOn(renderer as never, "findLayout").mockReturnValue(layout);
+    vi.spyOn(renderer as unknown as Record<string, () => unknown>, "findLayout").mockReturnValue(
+      layout,
+    );
 
     const result = await renderer.render(view, { template: "t", layout: "l" });
     expect(result.body).toBe("[<>]");

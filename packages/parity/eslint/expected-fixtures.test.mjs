@@ -178,7 +178,7 @@ describe("collectUseFixturesKeys", () => {
 });
 
 describe("expected-fixtures rule", () => {
-  it("runs RuleTester cases", async () => {
+  describe("runs RuleTester cases", async () => {
     const tester = new RuleTester({
       languageOptions: {
         ecmaVersion: 2022,

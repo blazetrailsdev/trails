@@ -1,9 +1,12 @@
 import memjs from "memjs";
+import type { CacheResultHash } from "../cache-result.js";
 import {
   DalliError,
   MarshalError,
   NOT_FOUND,
   NetworkError,
+  NotPermittedMultiOpError,
+  QUIET,
   RetryableNetworkError,
   ServerError,
   UnmarshalError,
@@ -18,7 +21,9 @@ import {
 } from "./connection-manager.js";
 import { ServerConfigParser } from "./server-config-parser.js";
 import { StringMarshaller } from "./string-marshaller.js";
-import { isPlainHash, rbInspect } from "@blazetrails/ruby-compat/object";
+import { Digest } from "@blazetrails/ruby-compat/digest";
+import { Fiber } from "@blazetrails/ruby-compat/fiber";
+import { isPlainHash, rbInspect, rtest } from "@blazetrails/ruby-compat/object";
 import { ServersArgNormalizer } from "../servers-arg-normalizer.js";
 import { TtlSanitizer } from "./ttl-sanitizer.js";
 import { ValueMarshaller } from "./value-marshaller.js";
@@ -44,6 +49,18 @@ const SETQ = 0x11;
 const DELETEQ = 0x14;
 const TOUCH = 0x1c;
 const GAT = 0x1d;
+
+const QUIET_OPCODES: Record<number, number> = {
+  [SET]: SETQ,
+  [ADD]: 0x12,
+  [REPLACE]: 0x13,
+  [DELETE]: DELETEQ,
+  [INCREMENT]: 0x15,
+  [DECREMENT]: 0x16,
+  [FLUSH]: 0x18,
+  [APPEND]: 0x19,
+  [PREPEND]: 0x1a,
+};
 
 const SUCCESS = 0x00;
 const KEY_NOT_FOUND = 0x01;
@@ -105,6 +122,19 @@ export class Base {
     "deleteMultiReq",
     "pipelinedDelete",
     "finishPipelinedDelete",
+  ]);
+
+  static readonly ALLOWED_QUIET_OPS = Object.freeze([
+    "add",
+    "replace",
+    "set",
+    "delete",
+    "incr",
+    "decr",
+    "append",
+    "prepend",
+    "flush",
+    "noop",
   ]);
 
   weight: number;
@@ -186,6 +216,10 @@ export class Base {
     this._connectionManager.raiseDownError();
   }
 
+  isQuietResponsesPending(): boolean {
+    return this._connectionManager.isQuietResponsesPending();
+  }
+
   isConnected(): boolean {
     return this._connectionManager.isConnected();
   }
@@ -203,6 +237,7 @@ export class Base {
 
     let requestCompleted = false;
     try {
+      await this.drainPendingQuietResponses(opkey);
       this._connectionManager.startRequestBang();
       const response = await (
         this as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>
@@ -212,7 +247,7 @@ export class Base {
       return response;
     } catch (e) {
       if (e instanceof RetryableNetworkError) {
-        this.raiseUnlessResendSafe(e, opkey, args);
+        this.raiseUnlessResendSafeBang(e, opkey, args);
         throw e;
       }
       if (
@@ -255,6 +290,18 @@ export class Base {
     }
   }
 
+  lockBang(): Promise<void> | void {}
+
+  unlockBang(): void {}
+
+  isQuiet(): boolean {
+    return Fiber.get(QUIET) === Fiber.current();
+  }
+
+  isMulti(): boolean {
+    return this.isQuiet();
+  }
+
   /** @internal */
   private warnUriCredentials(userCreds: {
     username?: string | null;
@@ -266,7 +313,11 @@ export class Base {
   }
 
   /** @internal */
-  private raiseUnlessResendSafe(err: RetryableNetworkError, opkey: string, args: unknown[]): void {
+  private raiseUnlessResendSafeBang(
+    err: RetryableNetworkError,
+    opkey: string,
+    args: unknown[],
+  ): void {
     if (!err.isRequestSent()) return;
     if (this.isResendSafe(opkey, args)) return;
 
@@ -284,6 +335,10 @@ export class Base {
         return this.isNoCas(args[3]);
       case "delete":
         return this.isNoCas(args[1]);
+      case "metaGet": {
+        const options = args[1] as RequestOptions;
+        return !(options != null && (rtest(options.vivifyTtl) || rtest(options.recacheTtl)));
+      }
       default:
         return Base.RESEND_SAFE_OPS.includes(opkey);
     }
@@ -301,13 +356,35 @@ export class Base {
         this._connectionManager.finishUnansweredRequestBang();
         break;
       default:
-        this._connectionManager.finishRequestBang();
+        if (this.isQuiet() && opkey !== "noop") {
+          this._connectionManager.markQuietResponsesPendingBang();
+          this._connectionManager.finishUnansweredRequestBang();
+        } else {
+          this._connectionManager.finishRequestBang();
+        }
     }
   }
 
   /** @internal */
-  private async verifyState(_opkey: string): Promise<void> {
+  private async drainPendingQuietResponses(opkey: string): Promise<void> {
+    if (!(this._connectionManager.isQuietResponsesPending() && opkey !== "noop" && !this.isQuiet()))
+      return;
+
+    await this.noop();
+  }
+
+  /** @internal */
+  private verifyAllowedQuietBang(opkey: string): void {
+    if (Base.ALLOWED_QUIET_OPS.includes(opkey)) return;
+
+    throw new NotPermittedMultiOpError(`The operation ${opkey} is not allowed in a quiet block.`);
+  }
+
+  /** @internal */
+  private async verifyState(opkey: string): Promise<void> {
     this._connectionManager.confirmReadyBang();
+    if (this.isQuiet()) this.verifyAllowedQuietBang(opkey);
+
     if (!(await this.ensureConnectedBang())) this.raiseDownError();
   }
 
@@ -355,7 +432,7 @@ export class Base {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  private write(frameAndOpaque: [Buffer, number], handler: ResponseHandler): Promise<void> {
+  private write(frameAndOpaque: [Buffer, number], handler: ResponseHandler | null): Promise<void> {
     return this._connectionManager.write(frameAndOpaque, handler);
   }
 
@@ -369,6 +446,22 @@ export class Base {
       response = r;
     });
     return response!;
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  async performUnlessQuiet(
+    key: string,
+    frameAndOpaque: [Buffer, number],
+  ): Promise<MemjsResponse | null> {
+    if (!this.isQuiet()) return await this.perform(key, frameAndOpaque);
+
+    const [request] = frameAndOpaque;
+    request[1] = QUIET_OPCODES[request[1]];
+    await this.write(frameAndOpaque, null);
+    return null;
   }
 
   /**
@@ -437,6 +530,48 @@ export class Base {
     return [this.retrieve(response, this.isRawRequest(options)), casOf(response)];
   }
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  lockKey(key: string): string {
+    const digestClass = (this.options.digestClass ?? Digest.MD5) as typeof Digest.MD5;
+    return `dalli:lock:${digestClass.hexdigest(key)}`;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async metaGet(key: string, options: { [key: string]: unknown } = {}): Promise<CacheResultHash> {
+    let response = await this.perform(key, frame(GET, key, "", ""));
+    let miss = response.header.status === KEY_NOT_FOUND;
+    const vivify = miss && rtest(options.vivifyTtl);
+    let wonRecache = false;
+    if (vivify) {
+      const lockKey = this.lockKey(key);
+      wonRecache = (await this.add(lockKey, "", options.vivifyTtl, { raw: true })) !== false;
+      if (wonRecache) {
+        response = await this.perform(key, frame(GET, key, "", ""));
+        miss = response.header.status === KEY_NOT_FOUND;
+        if (!miss) await this.delete(lockKey, 0);
+      }
+    }
+    if (!miss && response.header.status !== SUCCESS) this.raiseUnexpected(response);
+
+    const result: CacheResultHash = {
+      value: null,
+      cas: miss ? 0 : casOf(response),
+      wonRecache: wonRecache && miss,
+      stale: false,
+      lostRecache: vivify && !wonRecache,
+      miss,
+    };
+    if (rtest(options.returnHitStatus)) result.hitBefore = null;
+    if (rtest(options.returnLastAccess)) result.lastAccess = null;
+    if (rtest(options.returnTtlRemaining)) result.ttlRemaining = null;
+    if (!miss) result.value = this.retrieve(response, this.isRawRequest(options));
+    else if (!vivify && this.isCacheNils(options)) result.value = NOT_FOUND;
+    return result;
+  }
+
   /** @noRailsEquivalent PERMANENT */
   async set(
     key: string,
@@ -444,7 +579,7 @@ export class Base {
     ttl: unknown,
     cas: number | bigint | null,
     options: RequestOptions,
-  ): Promise<number | bigint | false> {
+  ): Promise<number | bigint | false | null> {
     return await this.writeStorageReq(SET, key, value, ttl, cas, options);
   }
 
@@ -454,7 +589,7 @@ export class Base {
     value: unknown,
     ttl: unknown,
     options: RequestOptions,
-  ): Promise<number | bigint | false> {
+  ): Promise<number | bigint | false | null> {
     return await this.writeStorageReq(ADD, key, value, ttl, null, options);
   }
 
@@ -465,7 +600,7 @@ export class Base {
     ttl: unknown,
     cas: number | bigint | null,
     options: RequestOptions,
-  ): Promise<number | bigint | false> {
+  ): Promise<number | bigint | false | null> {
     return await this.writeStorageReq(REPLACE, key, value, ttl, cas, options);
   }
 
@@ -496,9 +631,10 @@ export class Base {
     ttl: unknown = null,
     cas: number | bigint | null = null,
     options: RequestOptions = {},
-  ): Promise<number | bigint | false> {
+  ): Promise<number | bigint | false | null> {
     const request = this.storageFrame(mode, key, rawValue, ttl, cas, options);
-    const response = await this.perform(key, request);
+    const response = await this.performUnlessQuiet(key, request);
+    if (response === null) return null;
     switch (response.header.status) {
       case SUCCESS:
         return casOf(response);
@@ -512,12 +648,20 @@ export class Base {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async append(key: string, value: string | Bytes, options?: RequestOptions): Promise<boolean> {
+  async append(
+    key: string,
+    value: string | Bytes,
+    options?: RequestOptions,
+  ): Promise<boolean | null> {
     return await this.writeAppendPrependReq(APPEND, key, value, options);
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async prepend(key: string, value: string | Bytes, options?: RequestOptions): Promise<boolean> {
+  async prepend(
+    key: string,
+    value: string | Bytes,
+    options?: RequestOptions,
+  ): Promise<boolean | null> {
     return await this.writeAppendPrependReq(PREPEND, key, value, options);
   }
 
@@ -527,8 +671,9 @@ export class Base {
     key: string,
     value: string | Bytes,
     _options: RequestOptions = null,
-  ): Promise<boolean> {
-    const response = await this.perform(key, frame(mode, key, "", value));
+  ): Promise<boolean | null> {
+    const response = await this.performUnlessQuiet(key, frame(mode, key, "", value));
+    if (response === null) return null;
     switch (response.header.status) {
       case SUCCESS:
         return true;
@@ -545,8 +690,9 @@ export class Base {
     key: string,
     cas: number | bigint | null,
     _options: RequestOptions = null,
-  ): Promise<boolean> {
-    const response = await this.perform(key, frame(DELETE, key, "", "", cas));
+  ): Promise<boolean | null> {
+    const response = await this.performUnlessQuiet(key, frame(DELETE, key, "", "", cas));
+    if (response === null) return null;
     switch (response.header.status) {
       case SUCCESS:
         return true;
@@ -594,7 +740,11 @@ export class Base {
     extras.writeBigUInt64BE(BigInt(initial ?? 0), 8);
     if (initial == null) extras.writeUInt32BE(0xffffffff, 16);
     else extras.writeInt32BE(TtlSanitizer.sanitize(ttl), 16);
-    const response = await this.perform(key, frame(incr ? INCREMENT : DECREMENT, key, extras, ""));
+    const response = await this.performUnlessQuiet(
+      key,
+      frame(incr ? INCREMENT : DECREMENT, key, extras, ""),
+    );
+    if (response === null) return null;
     switch (response.header.status) {
       case SUCCESS:
         return integer(response.val.readBigUInt64BE(0));
@@ -606,13 +756,12 @@ export class Base {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async flush(delay = 0): Promise<true> {
+  async flush(delay = 0): Promise<true | null> {
     const extras = Buffer.alloc(4);
     extras.writeUInt32BE(delay);
-    let status = SUCCESS;
-    await this.write(frame(FLUSH, "", extras, ""), (response) => {
-      status = response.header.status;
-    });
+    const response = await this.performUnlessQuiet("", frame(FLUSH, "", extras, ""));
+    if (response === null) return null;
+    const { status } = response.header;
     if (status !== SUCCESS) throw new ServerError(`flush failed: status ${status}`);
     return true;
   }
@@ -656,6 +805,18 @@ export class Base {
     const results = new Map<string, unknown>();
     await this.pipelinedGet(keys, options, (key, value) => results.set(key, value));
     return results;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async readMultiWithMetadataReq(
+    keys: string[],
+    options: RequestOptions = null,
+  ): Promise<Map<string, CacheResultHash>> {
+    const hash = new Map<string, CacheResultHash>();
+    await this.pipelinedGet(keys, options, (key, value, cas) =>
+      hash.set(key, { value, cas, stale: false, miss: false }),
+    );
+    return hash;
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -711,6 +872,7 @@ export class Base {
       const buffer = Buffer.concat([...requests.map(([request]) => request), noop]);
       const handler = Object.assign(() => {}, { onClosed });
       await this.write([buffer, noopSeq], handler);
+      this._connectionManager.clearQuietResponsesPendingBang();
     } finally {
       for (const [, seq] of requests) {
         delete sock.responseCallbacks[seq];

@@ -22,13 +22,14 @@
  */
 
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
-import parityConfig from "../../../../parity.config.js";
+import { enrolledHere } from "./config.js";
+import { parityConfig } from "../root.js";
 
 /** The gate key of each package's `param-name-mark.json`. */
 export const MARK_GATE = "param-name";
 
 /** The packages this gate covers — see the module comment. */
-export const GATED_PACKAGES = [
+export const GATED_PACKAGES = enrolledHere([
   "abstractcontroller",
   "actioncable",
   "actioncontroller",
@@ -55,7 +56,7 @@ export const GATED_PACKAGES = [
   "trailties",
   "useragent",
   "connection-pool",
-] as const;
+]);
 
 export interface PackageMark {
   /** Every param-name row in the package. */

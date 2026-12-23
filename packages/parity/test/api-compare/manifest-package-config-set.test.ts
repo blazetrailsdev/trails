@@ -4,6 +4,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { rubyApiInputs } from "../../lib/api-compare/class-paths.js";
+import { ROOT_DIR } from "../../lib/api-compare/config.js";
 import { railsOutputFresh } from "../../lib/api-compare/orchestrate.js";
 
 const RUBY_SCRIPT = path.join(__dirname, "../../lib/api-compare/extract-ruby-api.rb");
@@ -86,4 +88,19 @@ describe("manifest freshness sees a removed package config", { timeout: 30_000 }
     fs.writeFileSync(manifest, JSON.stringify({ source: "ruby", packages: {} }, null, 2));
     expect(await tsFresh()).toBe(false);
   });
+});
+
+it("both gates over the Ruby manifest hash the same inputs, the path resolvers among them", () => {
+  const driver = `
+    require_relative ${JSON.stringify(RUBY_SCRIPT)}
+    print JSON.generate(ruby_api_inputs.map { |f| File.expand_path(f) })
+  `;
+  const env = {
+    ...process.env,
+    LOCKFILE_PATH: path.join(ROOT_DIR, "vendor/sources.lock.json"),
+    PARITY_CONFIG_PATH: path.join(ROOT_DIR, "parity.config.ts"),
+  };
+  const inputs = JSON.parse(execFileSync("ruby", ["-e", driver], { encoding: "utf-8", env }));
+  expect(inputs).toEqual(rubyApiInputs());
+  expect(inputs).toContain(path.join(ROOT_DIR, "packages/parity/lib/vendored-sources.ts"));
 });

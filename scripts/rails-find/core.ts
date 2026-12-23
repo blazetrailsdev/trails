@@ -18,7 +18,7 @@ import {
   resolveSourcePath,
   testPathsManifest,
   VENDOR_DIR,
-} from "../../vendor/sources.js";
+} from "@blazetrails/parity/vendored";
 import type { TestCaseInfo, TestManifest } from "../../packages/parity/lib/test-compare/types.js";
 
 /** Where each result came from — printed so the caller knows how it matched. */

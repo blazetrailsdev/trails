@@ -1,7 +1,7 @@
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { UpstreamSource } from "../../vendor/sources.js";
+import type { UpstreamSource } from "@blazetrails/parity/vendored-sources";
 import { detectLicense, isAllowed, packageLicense, papers, type PapersOptions } from "./papers.js";
 
 const fs = getFs();

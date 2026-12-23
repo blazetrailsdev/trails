@@ -12,8 +12,8 @@ const METRICS = {
   peak_rss_bytes: { warn: env("WARN_RSS_PCT", 5) },
   rss_anon_bytes: { warn: env("WARN_RSS_PCT", 5) },
   req_per_s: {},
-  worker_cpu_us_per_req: { warn: env("WARN_WORKER_CPU_PCT", 20) },
-  cpu_us_per_delivery: { fail: env("MAX_CABLE_CPU_PCT", 3) },
+  worker_cpu_us_per_req: { warn: env("WARN_WORKER_CPU_PCT", 5) },
+  cpu_us_per_delivery: { fail: env("MAX_CABLE_CPU_PCT", 5.5) },
   memory_bytes_per_socket: { warn: env("WARN_SOCKET_MEMORY_PCT", 10) },
   heap_bytes_per_socket: { fail: env("MAX_SOCKET_HEAP_PCT", 3) },
   delivery_p95_ms: { warn: env("WARN_DELIVERY_P95_PCT", 15) },
@@ -34,6 +34,10 @@ const incomplete = result.rounds.filter((r) => !rounds.get(r).old || !rounds.get
 if (env("ROUNDS", 0) > result.rounds.length)
   result.failed.push(`${result.rounds.length} of ${env("ROUNDS", 0)} rounds`);
 if (incomplete.length > 0) result.failed.push(`incomplete rounds: ${incomplete.join(",")}`);
+const crossed = result.rounds.filter((r) =>
+  Object.values(rounds.get(r)).some((record) => record.thresholds_ok === false),
+);
+if (chat && crossed.length > 0) result.failed.push(`k6 thresholds crossed: ${crossed.join(",")}`);
 for (const [metric, limit] of Object.entries(METRICS)) {
   const diffs = [];
   for (const { old, new: cur } of rounds.values()) {

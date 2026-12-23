@@ -3,24 +3,15 @@
  * entries themselves in each package's `parity.config.ts`.
  *
  * Entry order carries no meaning — every predicate here is a `.some()`
- * existence check over the whole array — so the concatenation below is fixed
- * only to keep the merged array deterministic.
+ * existence check over the whole array.
  */
 
-import * as path from "path";
-
-import { loadPackageParityConfigs } from "../config.js";
 import type { UnportedFile } from "./types.js";
-import { UNSCOPED_UNPORTED_FILES } from "../../../../parity/unscoped.js";
+import { parityConfig } from "../root.js";
 
 export type { UnportedFile } from "./types.js";
 
-const ROOT = path.resolve(import.meta.dirname, "../../../..");
-
-export const UNPORTED_FILES: UnportedFile[] = [
-  ...(await loadPackageParityConfigs(ROOT)).flatMap((c) => c.unportedFiles ?? []),
-  ...UNSCOPED_UNPORTED_FILES,
-];
+export const UNPORTED_FILES: readonly UnportedFile[] = parityConfig.unportedFiles ?? [];
 
 export function isSourceUnported(file: string, pkg?: string): boolean {
   return unportedSourceEntry(file, pkg) !== undefined;

@@ -11,6 +11,9 @@
     },
     {
       "path": "../vitest-matchers"
+    },
+    {
+      "path": "../nokogiri/tsconfig.test.json"
     }
   ]
 }

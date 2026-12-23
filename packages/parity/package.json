@@ -12,9 +12,12 @@
     "./config": "./lib/config.ts",
     "./conventions": "./lib/conventions.ts",
     "./eslint": "./eslint/index.mjs",
+    "./ruby-conventions": "./lib/ruby-conventions.ts",
     "./shared-cache": "./lib/shared-cache.ts",
     "./types": "./lib/types.ts",
     "./unported-files": "./lib/unported-files/index.ts",
+    "./vendored": "./lib/vendored.ts",
+    "./vendored-sources": "./lib/vendored-sources.ts",
     "./write-json-manifest": "./lib/write-json-manifest.ts"
   },
   "dependencies": {

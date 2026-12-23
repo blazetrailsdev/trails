@@ -34,9 +34,8 @@
 import * as fs from "fs";
 import * as path from "path";
 import { execFileSync } from "child_process";
-import { fileURLToPath } from "url";
+import { ROOT_DIR as REPO_ROOT } from "./root.js";
 
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const PRETTIER_BIN = path.join(REPO_ROOT, "node_modules/.bin/prettier");
 
 // `prettier --write` consults --ignore-path (default: .gitignore AND
@@ -46,7 +45,8 @@ const PRETTIER_BIN = path.join(REPO_ROOT, "node_modules/.bin/prettier");
 // do nothing for them and the churn trap would stay armed. Emitted manifests
 // are always formatted, regardless of what ignores them elsewhere.
 const IGNORE_BYPASS = ["--ignore-path", "/dev/null"];
-const PRETTIER_CONFIG = ["--config", path.join(REPO_ROOT, ".prettierrc.json")];
+const CONFIG_FILE = path.join(REPO_ROOT, ".prettierrc.json");
+const PRETTIER_CONFIG = fs.existsSync(CONFIG_FILE) ? ["--config", CONFIG_FILE] : [];
 
 interface PendingWrite {
   outPath: string;

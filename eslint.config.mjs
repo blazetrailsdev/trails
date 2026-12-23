@@ -11,16 +11,10 @@ import {
 import unusedImports from "eslint-plugin-unused-imports";
 import vitest from "@vitest/eslint-plugin";
 import noNodeBuiltins from "./eslint/no-node-builtins.mjs";
-import noProcessBypass from "./eslint/no-process-bypass.mjs";
-import constructorCreatesNoPromise from "./eslint/constructor-creates-no-promise.mjs";
-import noSwallowedRejection from "./eslint/no-swallowed-rejection.mjs";
 import noSuperOverSeatedMember from "./eslint/no-super-over-seated-member.mjs";
-import noFloatingMaybePromise from "./eslint/no-floating-maybe-promise.mjs";
 import perfTagPlacement from "./eslint/perf-tag-placement.mjs";
 import nieRequiresAnnotation from "./eslint/nie-requires-annotation.mjs";
-import noNativeDate from "./eslint/no-native-date.mjs";
 import noConditionalInTest from "./eslint/no-conditional-in-test.mjs";
-import noGetterCalledAsMethod from "./eslint/no-getter-called-as-method.mjs";
 import noFunctionNameAsModuleName from "./eslint/no-function-name-as-module-name.mjs";
 import asyncQueryingEmpty from "./eslint/async-querying-empty.mjs";
 import noClassExpressionShadowingAliasedImport from "./eslint/no-class-expression-shadowing-aliased-import.mjs";
@@ -45,7 +39,6 @@ import thorImportBoundary from "./eslint/thor-import-boundary.mjs";
 import thorCommandRegistration from "./eslint/thor-command-registration.mjs";
 import noExplicitAnyDisable from "./eslint/no-explicit-any-disable.mjs";
 import noDoubleCast from "./eslint/no-double-cast.mjs";
-import noRawControlBytes from "./eslint/no-raw-control-bytes.mjs";
 import noJsRenderingInRailsMessages from "./eslint/no-js-rendering-in-rails-messages.mjs";
 import { readFileSync } from "node:fs";
 import { tsImport } from "tsx/esm/api";
@@ -409,15 +402,9 @@ export default defineConfig(
         rules: {
           ...parityPlugin.rules,
           "no-node-builtins": noNodeBuiltins,
-          "no-process-bypass": noProcessBypass,
-          "constructor-creates-no-promise": constructorCreatesNoPromise,
-          "no-swallowed-rejection": noSwallowedRejection,
           "no-super-over-seated-member": noSuperOverSeatedMember,
-          "no-floating-maybe-promise": noFloatingMaybePromise,
           "perf-tag-placement": perfTagPlacement,
-          "no-native-date": noNativeDate,
           "no-conditional-in-test": noConditionalInTest,
-          "no-getter-called-as-method": noGetterCalledAsMethod,
           "no-function-name-as-module-name": noFunctionNameAsModuleName,
           "async-querying-empty": asyncQueryingEmpty,
           "no-class-expression-shadowing-aliased-import": noClassExpressionShadowingAliasedImport,
@@ -437,7 +424,6 @@ export default defineConfig(
           "thor-command-registration": thorCommandRegistration,
           "no-explicit-any-disable": noExplicitAnyDisable,
           "no-double-cast": noDoubleCast,
-          "no-raw-control-bytes": noRawControlBytes,
           "no-js-rendering-in-rails-messages": noJsRenderingInRailsMessages,
           // Off by default — opt in per project (see eslint/manifest-complete.mjs).
           "manifest-complete": manifestComplete,
@@ -1625,6 +1611,7 @@ export default defineConfig(
       "packages/omniauth/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-rails-csrf-protection/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-openid/**/*.{ts,tsx,mts,cts}",
+      "packages/omniauth-oauth2/**/*.{ts,tsx,mts,cts}",
       "packages/oauth2/**/*.{ts,tsx,mts,cts}",
       "packages/i18n/**/*.{ts,tsx,mts,cts}",
       "packages/image-processing/**/*.{ts,tsx,mts,cts}",

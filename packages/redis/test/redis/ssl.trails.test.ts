@@ -3,7 +3,7 @@ import { createConnection, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CannotConnectError, Redis, type RedisOptions } from "@blazetrails/redis";
-import { Config } from "@blazetrails/redis/client.js";
+import { Config, SentinelConfig } from "@blazetrails/redis/client.js";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import tls from "node:tls";
@@ -86,8 +86,9 @@ describe.runIf(process.env.REDIS_URL)("ssl_params", () => {
     const connect = vi.spyOn(tls, "connect");
     onTestFinished(() => connect.mockRestore());
     const commands = {
-      sentinel: (_subcommand: string, name: string) =>
-        name === "master1" ? ["localhost", String(port)] : [],
+      sentinel: (subcommand: string) =>
+        subcommand === "get-master-addr-by-name" ? ["localhost", String(port)] : [],
+      role: () => ["master"],
       ping: () => "+PONG",
     };
     const options = { ...serverOpts("trusted"), concurrent: true };
@@ -136,22 +137,24 @@ describe.runIf(process.env.REDIS_URL)("ssl_params", () => {
 
   it("defaults a sentinel config to two reconnect attempts", () => {
     const sentinel = { sentinels: [], name: "master1" };
-    expect(new Config(sentinel).reconnectAttempts).toEqual([0, 0]);
-    expect(new Config({ ...sentinel, reconnectAttempts: null }).reconnectAttempts).toEqual([0, 0]);
-    expect(new Config({ ...sentinel, reconnectAttempts: 0 }).reconnectAttempts).toEqual([]);
+    expect(new SentinelConfig(sentinel).reconnectAttempts).toEqual([0, 0]);
+    expect(new SentinelConfig({ ...sentinel, reconnectAttempts: null }).reconnectAttempts).toEqual([
+      0, 0,
+    ]);
+    expect(new SentinelConfig({ ...sentinel, reconnectAttempts: 0 }).reconnectAttempts).toEqual([]);
     expect(new Config({}).reconnectAttempts).toBe(false);
   });
 
   it("takes ssl from the url scheme only without an ssl option or sentinels", () => {
     expect(new Config({ url: "redis://127.0.0.1", ssl: true }).ssl).toBe(true);
-    expect(new Config({ url: "rediss://master1", sentinels: [] }).ssl).toBe(false);
+    expect(new SentinelConfig({ url: "rediss://master1", sentinels: [] }).ssl).toBe(false);
   });
 
   it("validates the sentinel name and role", () => {
-    expect(() => new Config({ sentinels: [] })).toThrow(
+    expect(() => new SentinelConfig({ sentinels: [] })).toThrow(
       "RedisClient::SentinelConfig requires either a name or an url with a host",
     );
-    expect(() => new Config({ sentinels: [], name: "master1", role: "primary" })).toThrow(
+    expect(() => new SentinelConfig({ sentinels: [], name: "master1", role: "primary" })).toThrow(
       /Expected role to be either :master or :replica/,
     );
   });

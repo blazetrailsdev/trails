@@ -84,8 +84,8 @@ import {
 } from "./assertion-receipts.js";
 import { PATH_SEGMENT_ALIASES } from "@blazetrails/parity/conventions";
 import { SpellChecker } from "../../../did-you-mean/lib/spell-checker.js";
-import { testPathsManifest } from "../../../../vendor/sources.js";
-import parityConfig from "../../../../parity.config.js";
+import { testPathsManifest } from "../vendored.js";
+import { parityConfig } from "../root.js";
 import { classifyTestFile, closureFiles } from "./closure-manifest.js";
 import {
   type TestLedgerRow,
@@ -94,11 +94,12 @@ import {
   testLedgerProblems,
   testRowKey,
 } from "../api-compare/bump-ledger.js";
+import { enrolledHere } from "../api-compare/config.js";
 import { outputDir } from "../output-dir.js";
 
 const OUTPUT_DIR = outputDir("test-compare");
 
-export const GATE_ENFORCED_PACKAGES = new Set(["activerecord"]);
+export const GATE_ENFORCED_PACKAGES = new Set(enrolledHere(["activerecord"]));
 
 export function gateMismatchOffenders<T extends { package: string; totalGateMismatch: number }>(
   results: T[],

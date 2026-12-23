@@ -9,12 +9,12 @@
   },
   "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/dotenv#readme",
   "type": "module",
-  "main": "dist/dotenv.js",
-  "types": "dist/dotenv.d.ts",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/dotenv.d.ts",
-      "default": "./dist/dotenv.js"
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./*.js": {
       "types": "./dist/*.d.ts",
@@ -31,7 +31,7 @@
     "!dist/**/*.d.ts.map"
   ],
   "peerDependencies": {
-    "vitest": "^3.0.0"
+    "vitest": "^5.0.0"
   },
   "peerDependenciesMeta": {
     "vitest": {

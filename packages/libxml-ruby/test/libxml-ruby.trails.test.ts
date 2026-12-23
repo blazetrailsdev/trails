@@ -1,3 +1,4 @@
+import "./test-helper.js";
 import { describe, expect, it } from "vitest";
 import { File, NoMethodError, StringIO, TypeError } from "@blazetrails/ruby-compat";
 import { LibXML, type SaxCallbacks } from "../lib/libxml-ruby.js";

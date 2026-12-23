@@ -71,6 +71,13 @@ describe("Ruby extractor literal quote style", () => {
     ]);
   });
 
+  it("reads an escaped backslash in a test name as one character", () => {
+    const v = rubyAssertionValues(
+      'class FooTest < ActiveSupport::TestCase\n  test "a \\\\ \\"name\\"" do\n    assert true\n  end\n  test \'b \\\\ name\' do\n    assert true\n  end\nend\n',
+    );
+    expect(Object.keys(v)).toEqual(['a \\ "name"', "b \\ name"]);
+  });
+
   it("reads a run of octal or hex byte escapes as the UTF-8 it spells", () => {
     const v = rubyAssertionValues(
       'class FooTest < ActiveSupport::TestCase\n  test "a" do\n    assert_equal "M\\303\\274nchen", x\n  end\n  test "b" do\n    assert_equal "\\xE3\\x83\\xAA", x\n  end\n  test "c" do\n    assert_equal "\\0\\303\\274", x\n  end\n  test "d" do\n    assert_equal "\\\\\\303\\274", x\n  end\nend\n',

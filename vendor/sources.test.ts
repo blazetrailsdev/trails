@@ -1,5 +1,6 @@
 import { resolve } from "path";
 import { describe, expect, it } from "vitest";
+import { SOURCES } from "./sources.js";
 import {
   apiComparePackages,
   libEntryFilesManifest,
@@ -8,14 +9,16 @@ import {
   libPathsManifest,
   resolvePath,
   resolveSourcePath,
-  SOURCES,
   testPathsManifest,
-  type UpstreamSource,
-  validateSources,
   VENDOR_DIR,
   vendoredRoot,
+} from "../packages/parity/lib/vendored.js";
+import {
+  type UpstreamSource,
+  validateSources,
+  vendoredTree,
   versionDir,
-} from "./sources.js";
+} from "../packages/parity/lib/vendored-sources.js";
 import { loadPackageParityConfigs } from "../packages/parity/lib/config.js";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -433,7 +436,8 @@ describe("vendor/sources.ts", () => {
   });
 
   it("resolveSourcePath resolves against an explicit vendorDir", () => {
-    expect(resolveSourcePath("rails", "activerecord/lib", "/tmp/x/vendor")).toBe(
+    const tree = vendoredTree(SOURCES, "/tmp/x/vendor");
+    expect(tree.resolveSourcePath("rails", "activerecord/lib")).toBe(
       "/tmp/x/vendor/rails/v8.1.4.1/activerecord/lib",
     );
   });

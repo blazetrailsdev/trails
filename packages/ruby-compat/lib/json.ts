@@ -2,7 +2,7 @@
    namespace of module functions; ESM syntax cannot spell `JSON.dump`. */
 import { classpaths } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
-import { Hash } from "./hash.js";
+import { Hash, generatorState } from "./hash.js";
 import { rbCString, rbObjClass, rbObjClassname, toS } from "./object.js";
 import { rbCheckStringType } from "./string/support.js";
 import { StandardError } from "./standard-error.js";
@@ -198,18 +198,20 @@ export namespace JSON {
         });
         return buffer + arrayNl + indent.repeat(depth - 1) + "]";
       }
-      if (value instanceof Hash) value = value.toJSON();
+      if (value instanceof Hash) value = value.toJSON(new State(depth));
       if (
-        value !== null &&
-        typeof value === "object" &&
-        [Object.prototype, null].includes(Object.getPrototypeOf(value))
+        value instanceof Hash ||
+        (value !== null &&
+          typeof value === "object" &&
+          [Object.prototype, null].includes(Object.getPrototypeOf(value)))
       ) {
         depth += 1;
         if (maxNesting !== 0 && depth > maxNesting) {
           throw new NestingError(`nesting of ${depth - 1} is too deep`);
         }
         let buffer = "{";
-        Object.entries(value).forEach(([key, val], i) => {
+        const pairs = value instanceof Hash ? hashPairs(value) : Object.entries(value);
+        pairs.forEach(([key, val], i) => {
           if (i > 0) buffer += ",";
           buffer += objectNl + indent.repeat(depth);
           buffer += rawGenerateJsonString(key) + ":" + space + generate(val, depth);
@@ -236,6 +238,9 @@ export namespace JSON {
    * @noRailsEquivalent PERMANENT
    */
   export class State {
+    /** @noRailsEquivalent PERMANENT */
+    readonly [generatorState] = true;
+
     /** @noRailsEquivalent PERMANENT */
     depth: number;
 
@@ -317,6 +322,14 @@ export namespace JSON {
    */
   export class NestingError extends ParserError {}
 
+  /** `json_object_i` (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:837`) names each key. */
+  function hashPairs(hash: Hash<unknown, unknown>): [string, unknown][] {
+    return Array.from(hash, ([key, value]) => [
+      isSymbol(key) ? symbolToS(key) : String(key),
+      value,
+    ]);
+  }
+
   /**
    * `generate_json` (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:1029-1063`)
    * under the default state: a Float is its `to_s`, and raises unless finite
@@ -329,7 +342,17 @@ export namespace JSON {
    */
   function generateJson(obj: unknown, depth: number): string {
     if (typeof obj === "string") return rawGenerateJsonString(obj);
-    if (obj instanceof Hash) obj = obj.toJSON();
+    if (obj instanceof Hash) obj = obj.toJSON(new State(depth));
+    if (obj instanceof Hash) {
+      depth += 1;
+      if (maxNesting !== 0 && depth > maxNesting) {
+        throw new NestingError(`nesting of ${depth - 1} is too deep`);
+      }
+      const pairs = hashPairs(obj).map(
+        ([key, value]) => rawGenerateJsonString(key) + ":" + generateJson(value, depth),
+      );
+      return "{" + pairs.join(",") + "}";
+    }
     const proto: unknown =
       obj !== null && typeof obj === "object" ? Object.getPrototypeOf(obj) : undefined;
     if (proto === Object.prototype || proto === null) {

@@ -53,9 +53,10 @@ describe("RegistrationTest", () => {
   });
 
   it("a guest admin should be able to sign in and be redirected to a custom location", async () => {
-    vi.spyOn(RegistrationsController.prototype as never, "afterSignUpPathFor").mockReturnValue(
-      "/?custom=1",
-    );
+    vi.spyOn(
+      RegistrationsController.prototype as unknown as Record<string, () => unknown>,
+      "afterSignUpPathFor",
+    ).mockReturnValue("/?custom=1");
     await t.get(t.newAdminSessionPath());
     const { href } = t.findLink("Sign up");
     await t.get(href, { headers: t.requestHeaders() });
@@ -116,7 +117,10 @@ describe("RegistrationTest", () => {
   });
 
   it("a guest user should receive the confirmation instructions from a custom mailer", async () => {
-    vi.spyOn(User.prototype as never, "deviseMailer").mockReturnValue(Mailer);
+    vi.spyOn(
+      User.prototype as unknown as Record<string, () => unknown>,
+      "deviseMailer",
+    ).mockReturnValue(Mailer);
     await userSignUp();
     expect(Array.from(ActionMailer.Base.deliveries[0].from() as string[])).toEqual([
       "custom@example.com",
@@ -125,7 +129,7 @@ describe("RegistrationTest", () => {
 
   it("a guest user should be blocked by confirmation and redirected to a custom path", async () => {
     vi.spyOn(
-      RegistrationsController.prototype as never,
+      RegistrationsController.prototype as unknown as Record<string, () => unknown>,
       "afterInactiveSignUpPathFor",
     ).mockReturnValue("/?custom=1");
     await t.get(t.newUserRegistrationPath());

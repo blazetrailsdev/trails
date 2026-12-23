@@ -42,13 +42,13 @@
  */
 import type { Manifests } from "./manifests.js";
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
-import parityConfig from "../../../../parity.config.js";
+import { parityConfig } from "../root.js";
 import * as path from "path";
 import { execFile } from "child_process";
 import { readFile } from "fs/promises";
 import { fileURLToPath } from "url";
 import { promisify } from "util";
-import { testPathsManifest } from "../../../../vendor/sources.js";
+import { testPathsManifest } from "../vendored.js";
 import { MANIFEST_ROOT, OUTPUT_DIR, ROOT_DIR, SCRIPT_DIR } from "./config.js";
 import { section, tally } from "./lint-call-mismatches.js";
 import { exceedances, staleMarks, tightened } from "./lint-ambiguous-parents.js";

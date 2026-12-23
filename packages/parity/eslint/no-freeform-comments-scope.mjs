@@ -20,7 +20,7 @@ export const sweptFilesInsideUnsweptTrees = [
   "packages/parity/eslint/expected-fixtures.d.mts",
   "eslint/nie-requires-annotation.mjs",
   "eslint/nie-requires-annotation.test.mjs",
-  "eslint/no-raw-control-bytes.drift.test.mjs",
+  "packages/parity/eslint/no-raw-control-bytes.drift.test.mjs",
   "packages/parity/eslint/rails-test-name-parity.d.mts",
   "packages/parity/eslint/rails-test-name-parity.test.mjs",
   "eslint/require-canonical-rebuild.mjs",

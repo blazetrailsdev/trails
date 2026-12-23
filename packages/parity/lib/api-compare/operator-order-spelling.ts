@@ -104,7 +104,8 @@ export const OPERATOR_SPELLING_BY_FQN: Record<string, Record<string, string[]>> 
   // action_controller/metal/strong_parameters.rb:797 `def [](key)` →
   // metal/strong-parameters.ts `Parameters#get`, and :803 `def []=(key, value)` → `set`.
   "ActionController::Parameters": { "[]": ["get"], "[]=": ["set"] },
-  "Nokogiri::XML::Node": { "[]": ["get"], "==": ["equals"] },
+  "Nokogiri::XML::Document": { "<<": ["append"] },
+  "Nokogiri::XML::Node": { "[]": ["get"], "<<": ["append"], "==": ["equals"] },
   "ActionDispatch::Journey::Path::Pattern::MatchData": { "[]": ["at"] },
   "ActionDispatch::Journey::GTG::TransitionTable": { "[]=": ["set"] },
   // action_dispatch/http/headers.rb:63 `def [](key)` → http/headers.ts
@@ -129,6 +130,7 @@ export const OPERATOR_SPELLING_BY_FQN: Record<string, Record<string, string[]>> 
   "DidYouMean::DeprecatedMapping": { "[]=": ["set"] },
   "Rack::Multipart::ParamList": { "<<": ["push"] },
   "Rack::NullLogger": { "<<": ["append"] },
+  "Auth::Sanitizer::SanitizedLogger": { "<<": ["append"] },
   "Rackup::Stream": { "<<": ["append"] },
   // action_dispatch/middleware/cookies.rb:345 `def [](name)` → middleware/cookies.ts
   // `CookieJar#get`, :379 `def []=(name, options)` → `set`; :513 / :525 on

@@ -2,7 +2,7 @@ import { mkdtemp, rm, utimes, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import * as path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { testPathsManifest } from "../../../../vendor/sources.js";
+import { testPathsManifest } from "../../lib/vendored.js";
 import type { TestLedgerRow } from "../../lib/api-compare/bump-ledger.js";
 import { main, railsOutputFresh } from "../../lib/test-compare/orchestrate.js";
 

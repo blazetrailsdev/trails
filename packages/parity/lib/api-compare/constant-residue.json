@@ -1072,12 +1072,13 @@
     }
   },
   "dotenv": {
-    "rows": 10,
+    "rows": 11,
     "excluded": [],
     "unwalked": [],
     "residue": {
       "diff.ts::Diff": "Dotenv::Diff",
       "environment.ts::Environment": "Dotenv::Environment",
+      "log-subscriber.ts::LogSubscriber": "Dotenv::LogSubscriber",
       "missing-keys.ts::Error": "Dotenv::Error",
       "missing-keys.ts::MissingKeys": "Dotenv::MissingKeys",
       "parser.ts::FormatError": "Dotenv::FormatError",
@@ -1417,7 +1418,7 @@
     }
   },
   "nokogiri": {
-    "rows": 47,
+    "rows": 57,
     "excluded": ["xml/comment.ts::Comment", "xml/element.ts::Element"],
     "unwalked": [],
     "residue": {
@@ -1432,7 +1433,15 @@
       "css/xpath-visitor.ts::DoctypeConfig": "Nokogiri::CSS::XPathVisitor::DoctypeConfig",
       "css/xpath-visitor.ts::XPathVisitor": "Nokogiri::CSS::XPathVisitor",
       "gumbo.ts::Gumbo": "Nokogiri::Gumbo",
+      "html4.ts::HTML4": "Nokogiri::HTML4",
+      "html4/document-fragment.ts::DocumentFragment": "Nokogiri::HTML4::DocumentFragment",
+      "html4/document.ts::Document": "Nokogiri::HTML4::Document",
       "html4/element-description.ts::ElementDescription": "Nokogiri::HTML4::ElementDescription",
+      "html4/encoding-reader.ts::EncodingReader": "Nokogiri::HTML4::EncodingReader",
+      "html4/encoding-reader.ts::EncodingReader.EncodingFound": "Nokogiri::HTML4::EncodingReader::EncodingFound",
+      "html4/encoding-reader.ts::EncodingReader.SAXHandler": "Nokogiri::HTML4::EncodingReader::SAXHandler",
+      "html4/sax/parser.ts::Parser": "Nokogiri::HTML4::SAX::Parser",
+      "html4/sax/push-parser.ts::PushParser": "Nokogiri::HTML4::SAX::PushParser",
       "html5.ts::HTML5": "Nokogiri::HTML5",
       "html5/builder.ts::Builder": "Nokogiri::HTML5::Builder",
       "html5/document-fragment.ts::DocumentFragment": "Nokogiri::HTML5::DocumentFragment",
@@ -1463,7 +1472,9 @@
       "xml/pp/node.ts::Node": "Nokogiri::XML::PP::Node",
       "xml/processing-instruction.ts::ProcessingInstruction": "Nokogiri::XML::ProcessingInstruction",
       "xml/sax/document.ts::Document": "Nokogiri::XML::SAX::Document",
+      "xml/sax/parser-context.ts::ParserContext": "Nokogiri::XML::SAX::ParserContext",
       "xml/sax/parser.ts::Parser": "Nokogiri::XML::SAX::Parser",
+      "xml/sax/parser.ts::Parser.Attribute": "Nokogiri::XML::SAX::Parser::Attribute",
       "xml/syntax-error.ts::SyntaxError": "Nokogiri::XML::SyntaxError",
       "xml/text.ts::Text": "Nokogiri::XML::Text",
       "xml/xpath-context.ts::XPathContext": "Nokogiri::XML::XPathContext",
@@ -1471,16 +1482,36 @@
     }
   },
   "oauth2": {
-    "rows": 14,
-    "excluded": [],
+    "rows": 34,
+    "excluded": [
+      "connection.ts::Connection",
+      "connection.ts::ConnectionFailed",
+      "connection.ts::ConnectionRequest",
+      "connection.ts::ConnectionResponse",
+      "connection.ts::Env",
+      "connection.ts::FlatParamsEncoder",
+      "connection.ts::Headers",
+      "connection.ts::NestedParamsEncoder",
+      "connection.ts::ResponseLogger",
+      "connection.ts::TimeoutError",
+      "connection.ts::UrlEncoded",
+      "logging-formatter.ts::Formatter"
+    ],
     "unwalked": [],
     "residue": {
       "auth-sanitizer/core.ts::Error": "OAuth2::AUTH_SANITIZER::Error",
       "auth-sanitizer/core.ts::Sanitizer": "OAuth2::AUTH_SANITIZER",
       "auth-sanitizer/filtered-attributes.ts::ClassMethods": "OAuth2::AUTH_SANITIZER::FilteredAttributes::ClassMethods",
       "auth-sanitizer/filtered-attributes.ts::FilteredAttributes": "OAuth2::AUTH_SANITIZER::FilteredAttributes",
+      "auth-sanitizer/sanitized-logger.ts::SanitizedLogger": "OAuth2::AUTH_SANITIZER::SanitizedLogger",
       "auth-sanitizer/thing-filter.ts::ThingFilter": "OAuth2::AUTH_SANITIZER::ThingFilter",
+      "auth-sanitizer/value-sanitizer.ts::ValueSanitizer": "OAuth2::AUTH_SANITIZER::ValueSanitizer",
       "auth-sanitizer/version.ts::Version": "OAuth2::AUTH_SANITIZER::Version",
+      "snaky-hash/extensions.ts::Extensions": "SnakyHash::Extensions",
+      "snaky-hash/serializer.ts::BackportedInstanceMethods": "SnakyHash::Serializer::BackportedInstanceMethods",
+      "snaky-hash/serializer.ts::ConvenienceInstanceMethods": "SnakyHash::Serializer::ConvenienceInstanceMethods",
+      "snaky-hash/serializer.ts::Modulizer": "SnakyHash::Serializer::Modulizer",
+      "snaky-hash/serializer.ts::Serializer": "SnakyHash::Serializer",
       "snaky-hash/snake.ts::Snake": "SnakyHash::Snake",
       "snaky-hash/snake.ts::SnakyModulizer": "SnakyHash::Snake::SnakyModulizer",
       "snaky-hash/snaky-hash.ts::Error": "SnakyHash::Error",
@@ -1494,6 +1525,14 @@
     "excluded": [],
     "unwalked": ["auth-hash.ts::AuthHash.InfoHash"],
     "residue": { "strategy.ts::Options": "OmniAuth::Strategy::Options" }
+  },
+  "omniauth-oauth2": {
+    "rows": 2,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "omniauth/strategies/oauth2.ts::CallbackError": "OmniAuth::Strategies::OAuth2::CallbackError"
+    }
   },
   "omniauth-openid": {
     "rows": 4,
@@ -1790,6 +1829,7 @@
       "client.ts::PubSub",
       "client.ts::RedisClientConnectionError",
       "client.ts::RedisClientError",
+      "client.ts::SentinelConfig",
       "redis.ts::Redis"
     ],
     "unwalked": [

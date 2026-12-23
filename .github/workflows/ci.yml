@@ -826,7 +826,7 @@ jobs:
           scripts/generate-tzdata-isdst.test.ts
           scripts/generate-tzdata-abbreviations.test.ts
           vendor/sources.test.ts
-          vendor/fetch.test.ts
+          packages/parity/test/vendor-fetch.test.ts
       - if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.tree
         run: |
           suites=$(jq -r '.tree[]' scripts/ci/repo-checks-suites.json)
@@ -866,6 +866,8 @@ jobs:
         run: pnpm vendor:fetch --source mime-types-data
       - if: needs.changes.outputs.unit_packages == '' || contains(needs.changes.outputs.unit_packages, 'packages/nokogiri')
         run: pnpm vendor:fetch --source nokogiri
+      - if: needs.changes.outputs.unit_packages == '' || contains(needs.changes.outputs.unit_packages, 'packages/html-sanitizer')
+        run: pnpm vendor:fetch --source crass
       - if: (needs.changes.outputs.unit_packages == '' || contains(needs.changes.outputs.unit_packages, 'packages/activejob')) && matrix.shard == 1
         env:
           AJ_ADAPTER: test
@@ -896,6 +898,7 @@ jobs:
           packages/omniauth
           packages/omniauth-rails-csrf-protection
           packages/omniauth-openid
+          packages/omniauth-oauth2
           packages/oauth2
           packages/html-sanitizer
           packages/i18n
@@ -1195,7 +1198,7 @@ jobs:
       - run: scripts/quickstart/run.sh
 
   # Reporting-only code coverage. Runs the light (non-AR) packages together
-  # with v8 coverage and `--coverage.all` so untested files count toward the
+  # with v8 coverage and `coverage.include` so untested files count toward the
   # denominator, producing an honest baseline. There is NO threshold gate —
   # `continue-on-error: true` plus the no-threshold vitest config mean this job
   # can never block a merge. The summary is written to the run UI and the
@@ -1242,6 +1245,7 @@ jobs:
           packages/omniauth
           packages/omniauth-rails-csrf-protection
           packages/omniauth-openid
+          packages/omniauth-oauth2
           packages/oauth2
           packages/i18n
           packages/mail
@@ -1298,7 +1302,7 @@ jobs:
           packages/vitest-matchers
           packages/warden
           packages/zeitwerk
-          --coverage --coverage.all
+          --coverage
       - name: Write coverage summary to run UI
         if: always()
         run: node scripts/ci/coverage-summary.mjs
@@ -1455,7 +1459,7 @@ jobs:
       # AR_COVERAGE=1 scopes the vitest coverage include to activerecord source
       # (see vitest.config.ts). Only the main AR suite is covered; the cli run
       # is intentionally omitted so it can't clobber the report.
-      - run: pnpm vitest run packages/activerecord/ --coverage --coverage.all
+      - run: pnpm vitest run packages/activerecord/ --coverage
         env:
           AR_COVERAGE: "1"
       - name: Write AR coverage summary to run UI
@@ -1508,7 +1512,7 @@ jobs:
       # contention, --test-timeout=60000 absorbs the slower compiles, and a
       # residual timeout is swallowed by dangerouslyIgnoreUnhandledErrors (gated
       # on AR_CLI_COVERAGE in vitest.config.ts). Reporting-only (no thresholds).
-      - run: pnpm vitest run packages/activerecord-cli --coverage --coverage.all --test-timeout=60000
+      - run: pnpm vitest run packages/activerecord-cli --coverage --test-timeout=60000
         env:
           AR_CLI_COVERAGE: "1"
           TRAILS_TEST_FORKS: "1"
@@ -1606,7 +1610,7 @@ jobs:
       # in vitest.config.ts, gated on the same flag); --test-timeout=60000
       # absorbs the slower tsc compiles. Reporting-only (no thresholds → never
       # fails the build).
-      - run: pnpm vitest run packages/trails-tsc --coverage --coverage.all --test-timeout=60000
+      - run: pnpm vitest run packages/trails-tsc --coverage --test-timeout=60000
         env:
           TRAILS_TSC_COVERAGE: "1"
           TRAILS_TEST_FORKS: "1"
@@ -2362,20 +2366,20 @@ jobs:
         with:
           # Cache only the gitignored clones (vendor/<source>/<version>/),
           # not tracked files under vendor/. Caching vendor/ wholesale would
-          # restore stale versions of vendor/README.md / fetch.ts / sources.ts
+          # restore stale versions of vendor/README.md / sources.ts
           # on top of the checkout when a PR changes one of those without
           # bumping the cache key.
           path: |
             vendor/*/*/
             !vendor/*/bump-ledger/
           # Invalidates when sources.ts (declared refs) or sources.lock.json
-          # (resolved SHAs) change. fetch.ts checksum keeps the cache fresh
+          # (resolved SHAs) change. The fetcher checksum keeps the cache fresh
           # if the fetcher logic itself changes.
           # Exact-match only — no restore-keys. A partial restore of an older
           # cache would produce a vendor/<source>/<version>/.git/HEAD that doesn't match
-          # the current sources.lock.json, and vendor/fetch.ts would abort
+          # the current sources.lock.json, and vendor-fetch.ts would abort
           # rather than silently re-fetch.
-          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'vendor/fetch.ts') }}
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts') }}
       - name: Fetch upstream Ruby sources
         run: pnpm vendor:fetch
       # RFC 0204: packages/mail/lib/parsers/*-parser.ts are transliterated
@@ -2409,7 +2413,7 @@ jobs:
           path: |
             packages/parity/lib/api-compare/output/rails-api.json
             packages/parity/lib/test-compare/output/rails-tests.json
-          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
+          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
       - name: Fetch origin/main and the merge base
         run: |
           git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
@@ -2815,7 +2819,7 @@ jobs:
           path: |
             vendor/*/*/
             !vendor/*/bump-ledger/
-          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'vendor/fetch.ts') }}
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts') }}
       - name: Fetch upstream Ruby sources
         run: pnpm vendor:fetch
       - name: Restore parity shared cache
@@ -2871,7 +2875,7 @@ jobs:
           path: |
             packages/parity/lib/api-compare/output/rails-api.json
             packages/parity/lib/test-compare/output/rails-tests.json
-          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
+          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
       - name: Naming-shape gate
         if: ${{ !cancelled() }}
         env:
@@ -3097,7 +3101,7 @@ jobs:
           path: |
             vendor/*/*/
             !vendor/*/bump-ledger/
-          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'vendor/fetch.ts') }}
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts') }}
       - run: pnpm vendor:fetch
       - run: pnpm papers
   ci:

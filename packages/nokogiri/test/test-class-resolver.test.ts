@@ -9,8 +9,7 @@ const HTML4 = (Nokogiri as unknown as { HTML4: Namespace & { SAX: Namespace } })
 
 describe("Nokogiri::ClassResolver", () => {
   describe("Nokogiri::XML::Node", () => {
-    // BLOCKED: nokogiri-html4-document-and-fragment
-    it.skip("finds the right things", () => {
+    it("finds the right things", () => {
       expect(new XML.Document().relatedClass("DocumentFragment")).toBe(XML.DocumentFragment);
       expect(new HTML4.Document().relatedClass("DocumentFragment")).toBe(HTML4.DocumentFragment);
       expect(new HTML5.Document().relatedClass("DocumentFragment")).toBe(HTML5.DocumentFragment);
@@ -29,7 +28,7 @@ describe("Nokogiri::ClassResolver", () => {
   });
 
   describe("Nokogiri::XML::SAX::Parser", () => {
-    // BLOCKED: nokogiri-xml-sax-parser-and-context
+    // BLOCKED: nokogiri-html4-sax-parser-context-and-xml-push-parser
     it.skip("finds the right things", () => {
       const xmlSax = SAX as unknown as Namespace;
       expect(new xmlSax.Parser().relatedClass("ParserContext")).toBe(xmlSax.ParserContext);

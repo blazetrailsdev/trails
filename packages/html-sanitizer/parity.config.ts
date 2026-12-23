@@ -6,7 +6,7 @@ export default {
   sources: [
     { name: "rails-html-sanitizer", version: "v1.7.2" },
     { name: "loofah", version: "v2.25.3" },
-    { name: "crass", version: "v1.0.6" },
+    { name: "crass", version: "v1.0.10" },
   ],
   units: [
     { name: "rails-html-sanitizer", tsRoot: "packages/html-sanitizer/lib", testRoot: "packages/html-sanitizer/test/", testGlobs: ["packages/html-sanitizer/test/*.test.ts"] },
@@ -14,8 +14,6 @@ export default {
     { name: "crass", tsRoot: "packages/html-sanitizer/lib/crass", testRoot: "packages/html-sanitizer/test/crass/", testGlobs: ["packages/html-sanitizer/test/crass/**/*.test.ts"] },
   ],
   unportedFiles: [
-    { testFile: "/test_crass.rb", package: "crass", reason: NOT_YET_PORTED },
-    { testFile: "/test_serialization.rb", package: "crass", reason: NOT_YET_PORTED },
     { testFile: "/html5/test_sanitizer.rb", package: "loofah", reason: NOT_YET_PORTED },
     { testFile: "/integration/test_helpers.rb", package: "loofah", reason: NOT_YET_PORTED },
     { testFile: "/integration/test_html.rb", package: "loofah", reason: NOT_YET_PORTED },

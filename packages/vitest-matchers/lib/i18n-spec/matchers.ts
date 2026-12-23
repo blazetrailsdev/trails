@@ -12,8 +12,8 @@ export interface LocaleFileMatchers<R = unknown> {
 }
 
 declare module "vitest" {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  interface Assertion<T> extends LocaleFileMatchers<T> {}
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type, unused-imports/no-unused-vars
+  interface Matchers<R, T> extends LocaleFileMatchers<R> {}
 }
 
 interface MatcherResult {

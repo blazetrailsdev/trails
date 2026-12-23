@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { FloatDomainError } from "@blazetrails/ruby-compat/float-domain-error";
 import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
@@ -12,6 +13,7 @@ import {
   rbObjClassname,
   rbObjId,
   toS,
+  rtest,
 } from "@blazetrails/ruby-compat/object";
 import {
   Dalli,
@@ -20,12 +22,14 @@ import {
   MarshalError,
   NOT_FOUND,
   NetworkError,
+  QUIET,
   RetryableNetworkError,
   RingError,
   UnmarshalError,
   UnexpectedReplyKeyError,
   ValueOverMaxSize,
 } from "./dalli.js";
+import { CacheResult, type CacheResultHash } from "./cache-result.js";
 import { Deadline } from "./deadline.js";
 import { KeyGrouping } from "./key-grouping.js";
 import { Instrumentation } from "./instrumentation.js";
@@ -100,6 +104,39 @@ export class Client {
     return await block(value, cas);
   }
 
+  /** @missingRailsArgs debug — PERMANENT */
+  async getWithMetadata(
+    key: string,
+    options: { [key: string]: unknown } = {},
+  ): Promise<CacheResultHash> {
+    for (;;) {
+      try {
+        this.validateRoutingTokensBang(options);
+        this.validateTtlBang("vivify_ttl", options.vivifyTtl);
+        this.validateIntegerBang("recache_ttl", options.recacheTtl);
+        const validatedKey = this._keyManager.validateKey(toS(key));
+
+        const server = await this.ring().serverForKey(validatedKey);
+        return await Instrumentation.trace(
+          "get_with_metadata",
+          this.traceAttrs("get_with_metadata", validatedKey, server),
+          async () => (await server.request("metaGet", validatedKey, options)) as CacheResultHash,
+        );
+      } catch (e) {
+        if (!(e instanceof RetryableNetworkError)) throw e;
+        Dalli.logger().debug(rbInspect(e));
+        Dalli.logger().debug("retrying get_with_metadata with new server");
+      }
+    }
+  }
+
+  async getWithMetadataResult(
+    key: string,
+    options: { [key: string]: unknown } = {},
+  ): Promise<CacheResult> {
+    return new CacheResult(await this.getWithMetadata(key, options));
+  }
+
   async getMulti(
     ...args: [...keys: unknown[]] | [...keys: unknown[], block: GetMultiBlock]
   ): Promise<Map<string, unknown> | null> {
@@ -119,6 +156,46 @@ export class Client {
     } else {
       return await this.getMultiHash(keys as string[], reqOptions);
     }
+  }
+
+  async getMultiWithMetadata(
+    ...args: [...keys: unknown[]] | [...keys: unknown[], block: GetMultiWithMetadataBlock]
+  ): Promise<Map<string, CacheResultHash> | null> {
+    const block =
+      typeof args.at(-1) === "function" ? (args.pop() as GetMultiWithMetadataBlock) : null;
+    const last = args.at(-1);
+    const { reqOptions = null } =
+      last != null && typeof last === "object" && !Array.isArray(last)
+        ? (args.pop() as { reqOptions?: RequestOptions })
+        : {};
+    const keys = (args.flat(Infinity) as string[]).filter((k) => k != null);
+    if (keys.length === 0) return new Map();
+
+    this.validateRoutingTokensBang(reqOptions);
+
+    const results = await Instrumentation.trace(
+      "get_multi_with_metadata",
+      this.multiTraceAttrs("get_multi_with_metadata", keys.length, keys),
+      async () => {
+        if (this.ring().servers.length === 1) {
+          return await this.singleServerGetMultiWithMetadata(keys, reqOptions);
+        } else {
+          return await this.pipelinedGetsWithMetadata(keys, reqOptions);
+        }
+      },
+    );
+
+    if (block !== null) {
+      for (const [k, metadata] of results) await block(k, metadata);
+      return null;
+    }
+
+    return results;
+  }
+
+  async getMultiWithMetadataResult(...keys: unknown[]): Promise<Map<string, CacheResult>> {
+    const results = (await this.getMultiWithMetadata(...keys))!;
+    return new Map([...results].map(([k, hash]) => [k, new CacheResult(hash)]));
   }
 
   async getMultiCas(
@@ -159,6 +236,46 @@ export class Client {
     return newVal;
   }
 
+  /** @missingRailsArgs debug — PERMANENT */
+  async fetchWithLock(
+    key: string,
+    options: FetchWithLockOptions | (() => unknown) = {},
+    block?: () => unknown,
+  ): Promise<unknown> {
+    if (typeof options === "function") [options, block] = [{}, options];
+    const { ttl = null, lockTtl = 30, recacheThreshold = null, reqOptions = null } = options;
+    for (;;) {
+      try {
+        if (block === undefined) throw new ArgumentError("Block is required for fetch_with_lock");
+
+        this.ttlOrDefault(ttl);
+        this.validateTtlBang("lock_ttl", lockTtl);
+        this.validateIntegerBang("recache_threshold", recacheThreshold);
+        this.validateRoutingTokensBang(reqOptions);
+        const validatedKey = this._keyManager.validateKey(toS(key));
+
+        const server = await this.ring().serverForKey(validatedKey);
+        return await Instrumentation.trace(
+          "fetch_with_lock",
+          this.traceAttrs("fetch_with_lock", validatedKey, server),
+          () =>
+            this.fetchWithLockRequest(
+              validatedKey,
+              ttl,
+              lockTtl,
+              recacheThreshold,
+              reqOptions,
+              block,
+            ),
+        );
+      } catch (e) {
+        if (!(e instanceof RetryableNetworkError)) throw e;
+        Dalli.logger().debug(rbInspect(e));
+        Dalli.logger().debug("retrying fetch_with_lock with new server");
+      }
+    }
+  }
+
   async cas(
     key: string,
     ttl: unknown = null,
@@ -167,7 +284,7 @@ export class Client {
   ): Promise<number | false | null> {
     if (typeof ttl === "function") [ttl, reqOptions, block] = [null, null, ttl as CasBlock];
     else if (typeof reqOptions === "function") [reqOptions, block] = [null, reqOptions];
-    return await this.casCore(key, false, ttl, reqOptions as RequestOptions, block!);
+    return await this.casCore(key, false, ttl, reqOptions, block!);
   }
 
   async casBang(
@@ -178,7 +295,33 @@ export class Client {
   ): Promise<number | false | null> {
     if (typeof ttl === "function") [ttl, reqOptions, block] = [null, null, ttl as CasBlock];
     else if (typeof reqOptions === "function") [reqOptions, block] = [null, reqOptions];
-    return await this.casCore(key, true, ttl, reqOptions as RequestOptions, block!);
+    return await this.casCore(key, true, ttl, reqOptions, block!);
+  }
+
+  /** @inventedArm fork — PERMANENT */
+  async quiet<T>(block: () => T | Promise<T>): Promise<T> {
+    return await Fiber.fork(QUIET, async () => {
+      const old = Fiber.get(QUIET);
+      Fiber.set(QUIET, Fiber.current());
+      try {
+        return await block();
+      } finally {
+        if (!rtest(this._options.deferDrain)) {
+          for (const s of this._ring?.servers ?? []) {
+            if (!s.isQuietResponsesPending()) continue;
+
+            await s.request("noop").catch((e: unknown) => {
+              if (!(e instanceof NetworkError)) throw e;
+            });
+          }
+        }
+        Fiber.set(QUIET, old);
+      }
+    });
+  }
+
+  async multi<T>(block: () => T | Promise<T>): Promise<T> {
+    return await this.quiet(block);
   }
 
   // BLOCKED: thread-aref-is-fiber-local
@@ -202,10 +345,10 @@ export class Client {
     value: unknown,
     ttl: unknown = null,
     reqOptions: RequestOptions = null,
-  ): Promise<number | false> {
+  ): Promise<number | false | null> {
     this.validateRoutingTokensBang(reqOptions);
     return (await this.perform("set", key, value, this.ttlOrDefault(ttl), 0, reqOptions)) as
-      number | false;
+      number | false | null;
   }
 
   async setMulti(
@@ -237,11 +380,11 @@ export class Client {
     cas: unknown,
     ttl: unknown = null,
     reqOptions: RequestOptions = null,
-  ): Promise<number | false> {
+  ): Promise<number | false | null> {
     cas = this.validateUint64Bang("cas", cas);
     this.validateRoutingTokensBang(reqOptions);
     return (await this.perform("set", key, value, this.ttlOrDefault(ttl), cas, reqOptions)) as
-      number | false;
+      number | false | null;
   }
 
   async add(
@@ -249,10 +392,10 @@ export class Client {
     value: unknown,
     ttl: unknown = null,
     reqOptions: RequestOptions = null,
-  ): Promise<number | false> {
+  ): Promise<number | false | null> {
     this.validateRoutingTokensBang(reqOptions);
     return (await this.perform("add", key, value, this.ttlOrDefault(ttl), reqOptions)) as
-      number | false;
+      number | false | null;
   }
 
   async replace(
@@ -260,7 +403,7 @@ export class Client {
     value: unknown,
     ttl: unknown = null,
     reqOptions: RequestOptions = null,
-  ): Promise<number | false> {
+  ): Promise<number | false | null> {
     return await this.replaceCas(key, value, 0, ttl, reqOptions);
   }
 
@@ -270,25 +413,25 @@ export class Client {
     cas: unknown,
     ttl: unknown = null,
     reqOptions: RequestOptions = null,
-  ): Promise<number | false> {
+  ): Promise<number | false | null> {
     cas = this.validateUint64Bang("cas", cas);
     this.validateRoutingTokensBang(reqOptions);
     return (await this.perform("replace", key, value, this.ttlOrDefault(ttl), cas, reqOptions)) as
-      number | false;
+      number | false | null;
   }
 
   async deleteCas(
     key: string,
     cas: unknown = 0,
     reqOptions: RequestOptions = null,
-  ): Promise<boolean> {
+  ): Promise<boolean | null> {
     cas = this.validateUint64Bang("cas", cas);
     this.validateDeleteOptionsBang(reqOptions);
     this.validateRoutingTokensBang(reqOptions);
-    return (await this.perform("delete", key, cas, reqOptions)) as boolean;
+    return (await this.perform("delete", key, cas, reqOptions)) as boolean | null;
   }
 
-  async delete(key: string, reqOptions: RequestOptions = null): Promise<boolean> {
+  async delete(key: string, reqOptions: RequestOptions = null): Promise<boolean | null> {
     return await this.deleteCas(key, 0, reqOptions);
   }
 
@@ -311,14 +454,22 @@ export class Client {
     );
   }
 
-  async append(key: string, value: unknown, reqOptions: RequestOptions = null): Promise<boolean> {
+  async append(
+    key: string,
+    value: unknown,
+    reqOptions: RequestOptions = null,
+  ): Promise<boolean | null> {
     this.validateRoutingTokensBang(reqOptions);
-    return (await this.perform("append", key, toS(value), reqOptions)) as boolean;
+    return (await this.perform("append", key, toS(value), reqOptions)) as boolean | null;
   }
 
-  async prepend(key: string, value: unknown, reqOptions: RequestOptions = null): Promise<boolean> {
+  async prepend(
+    key: string,
+    value: unknown,
+    reqOptions: RequestOptions = null,
+  ): Promise<boolean | null> {
     this.validateRoutingTokensBang(reqOptions);
-    return (await this.perform("prepend", key, toS(value), reqOptions)) as boolean;
+    return (await this.perform("prepend", key, toS(value), reqOptions)) as boolean | null;
   }
 
   async incr(
@@ -555,12 +706,54 @@ export class Client {
     }
   }
 
+  /**
+   * @internal
+   * @missingRailsArgs debug — PERMANENT
+   * @missingRailsArgs warn — PERMANENT
+   */
+  private async singleServerGetMultiWithMetadata(
+    keys: string[],
+    reqOptions: RequestOptions = null,
+  ): Promise<Map<string, CacheResultHash>> {
+    let retried = false;
+    for (;;) {
+      try {
+        const callerKeys = this._keyManager.callerKeysByWireKey(keys);
+        const server = await this.singleServer({ retried });
+        if (!server) return new Map();
+
+        return this.resultsForCallerKeys(
+          (await server.request(
+            "readMultiWithMetadataReq",
+            [...callerKeys.keys()],
+            reqOptions,
+          )) as Map<string, CacheResultHash>,
+          callerKeys,
+        );
+      } catch (e) {
+        if (e instanceof RetryableNetworkError) {
+          Dalli.logger().debug(rbInspect(e));
+          Dalli.logger().debug(
+            "retrying single-server get_multi_with_metadata because of network error",
+          );
+          retried = true;
+          continue;
+        }
+        if (e instanceof UnexpectedReplyKeyError) {
+          Dalli.logger().warn(e.message);
+          return new Map();
+        }
+        throw e;
+      }
+    }
+  }
+
   /** @internal */
-  private resultsForCallerKeys(
-    results: Map<string, unknown>,
+  private resultsForCallerKeys<T>(
+    results: Map<string, T>,
     callerKeys: Map<string, string>,
-  ): Map<string, unknown> {
-    const hash = new Map<string, unknown>();
+  ): Map<string, T> {
+    const hash = new Map<string, T>();
     for (const [key, value] of results) {
       const callerKey = this._keyManager.callerKey(callerKeys, key);
       if (callerKey !== undefined) hash.set(callerKey, value);
@@ -735,14 +928,46 @@ export class Client {
 
     const newvalue = await block(value);
     if (cas === 0)
-      return (await this.perform("add", key, newvalue, ttl, reqOptions)) as number | false;
+      return (await this.perform("add", key, newvalue, ttl, reqOptions)) as number | false | null;
 
-    return (await this.perform("set", key, newvalue, ttl, cas, reqOptions)) as number | false;
+    return (await this.perform("set", key, newvalue, ttl, cas, reqOptions)) as
+      number | false | null;
   }
 
   /** @internal */
   private isCasMiss(value: unknown, cas: number): boolean {
     return this.cacheNils() ? cas === 0 : value == null;
+  }
+
+  /**
+   * @internal
+   * @missingRailsArgs set — PERMANENT
+   */
+  private async fetchWithLockRequest(
+    key: string,
+    ttl: unknown,
+    lockTtl: unknown,
+    recacheThreshold: unknown,
+    reqOptions: RequestOptions,
+    block: () => unknown,
+  ): Promise<unknown> {
+    const server = await this.ring().serverForKey(key);
+    const metaOptions: { [key: string]: unknown } = isPlainHash(reqOptions)
+      ? { ...reqOptions }
+      : {};
+    metaOptions.vivifyTtl = lockTtl;
+    metaOptions.recacheTtl = recacheThreshold;
+    const result = (await server.request("metaGet", key, metaOptions)) as CacheResultHash;
+
+    if (!result.wonRecache) return result.value;
+
+    const callerKey = this._keyManager.keyWithoutNamespace(key);
+    const newVal = await block();
+    await this.set(callerKey, newVal, this.ttlOrDefault(ttl), reqOptions);
+    await server.request("delete", server.lockKey(key), 0).catch((e: unknown) => {
+      if (!(e instanceof NetworkError)) throw e;
+    });
+    return newVal;
   }
 
   /** @internal */
@@ -947,6 +1172,57 @@ export class Client {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
+  async pipelinedGetsWithMetadata(
+    keys: string[],
+    reqOptions: RequestOptions,
+  ): Promise<Map<string, CacheResultHash>> {
+    if (keys.length === 0) return new Map();
+
+    const grouping = this.keyGrouping();
+    for (;;) {
+      try {
+        return await this.ring().lock(async () => {
+          const results = new Map<string, CacheResultHash>();
+          const callerKeys = this._keyManager.callerKeysByWireKey(keys);
+          const groups = await grouping.groupsForKeys([...callerKeys.keys()], "get");
+          for (const [server, keysForServer] of groups) {
+            try {
+              const replies = (await server!.request(
+                "readMultiWithMetadataReq",
+                keysForServer,
+                reqOptions,
+              )) as Map<string, CacheResultHash>;
+              for (const [key, metadata] of replies) {
+                const callerKey = this._keyManager.callerKey(callerKeys, key);
+                if (callerKey !== undefined) results.set(callerKey, metadata);
+              }
+            } catch (e) {
+              if (
+                e instanceof NetworkError ||
+                e instanceof UnmarshalError ||
+                e instanceof DeadlineExceededError ||
+                !(e instanceof DalliError)
+              ) {
+                throw e;
+              }
+              Dalli.logger().debug(rbInspect(e));
+              Dalli.logger().debug(`unable to get keys for server ${server!.name}`);
+            }
+          }
+          return results;
+        });
+      } catch (e) {
+        if (!(e instanceof RetryableNetworkError)) throw e;
+        Dalli.logger().debug(rbInspect(e));
+        Dalli.logger().debug("retrying pipelined get with metadata because of network error");
+      }
+    }
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   async pipelinedSets(
     hash: { [key: string]: unknown },
     ttl: number,
@@ -1039,6 +1315,13 @@ export class Client {
 
 Dalli.Client = Client;
 
+type FetchWithLockOptions = {
+  ttl?: unknown;
+  lockTtl?: unknown;
+  recacheThreshold?: unknown;
+  reqOptions?: RequestOptions;
+};
 type CasBlock = (value: unknown) => unknown;
 type GetMultiBlock = (k: string, v: unknown) => unknown;
+type GetMultiWithMetadataBlock = (k: string, metadata: CacheResultHash) => unknown;
 type GetMultiCasBlock = (k: string, data: [unknown, number | bigint]) => unknown;

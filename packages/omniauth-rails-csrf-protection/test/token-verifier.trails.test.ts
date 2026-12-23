@@ -1,3 +1,4 @@
+import "@blazetrails/activesupport/testing/autorun";
 import { describe, expect, it } from "vitest";
 import { ActionController, ActionDispatch } from "@blazetrails/actionpack";
 import { TestSession } from "@blazetrails/actionpack/testing";

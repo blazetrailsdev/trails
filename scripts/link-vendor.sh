@@ -6,7 +6,7 @@ unset $(git rev-parse --local-env-vars)
 TARGET="$(cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" && pwd)"
 MAIN_REPO="$(dirname "$(git -C "$TARGET" rev-parse --path-format=absolute --git-common-dir)")"
 
-VENDOR_PATHS="$(cd "$TARGET" && pnpm --silent tsx vendor/fetch.ts --print-paths)"
+VENDOR_PATHS="$(cd "$TARGET" && pnpm --silent vendor:fetch --print-paths)"
 while IFS= read -r src; do
   if [[ -z "$src" ]]; then continue; fi
   name="$(basename "$(dirname "$src")")"

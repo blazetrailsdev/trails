@@ -50,7 +50,7 @@
     "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "playwright": "^1.60.0",
-    "vite": "^7.3.1"
+    "vite": "^8.0.0"
   },
   "engines": {
     "node": ">=26"

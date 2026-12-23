@@ -124,7 +124,7 @@ async function owningPackage(file: string): Promise<{ name: string; dir: string 
   return undefined;
 }
 
-type Node = Rollup.AstNode & Record<string, unknown>;
+type Node = { type: string; start: number; end: number } & Record<string, unknown>;
 
 /** @noRailsEquivalent PERMANENT */
 function nodesOf(node: unknown, nodes: Node[] = []): Node[] {
@@ -396,9 +396,10 @@ function bundleOutput(isWorker: boolean): Rollup.OutputOptions {
     format: "es",
     entryFileNames: isWorker ? "worker.js" : "handler.mjs",
     chunkFileNames: "[name]-[hash].mjs",
-    inlineDynamicImports: isWorker,
+    codeSplitting: !isWorker,
+    keepNames: true,
     ...(isWorker ? { paths: (id) => (/^\.|:/.test(id) ? id : `node:${id}`) } : {}),
-    banner: `import{createRequire as __cr}from'node:module';const require=__cr(${url});`,
+    banner: `import{createRequire as __cr}from'node:module';globalThis.require??=__cr(${url});`,
   };
 }
 
@@ -515,6 +516,14 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
           builder: {},
           environments: {
             ssr: {
+              ...(isWorker
+                ? {
+                    define: {
+                      "import.meta.url": JSON.stringify(WORKER_URL),
+                      "import.meta.filename": JSON.stringify(WORKER_FILE),
+                    },
+                  }
+                : {}),
               resolve: {
                 ...(isOneBundle
                   ? { noExternal: true }
@@ -580,6 +589,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
             minify: false,
             rollupOptions: {
               input: entry,
+              ...(isWorker ? { platform: "neutral" } : {}),
               output: isOneBundle
                 ? bundleOutput(isWorker)
                 : {
@@ -642,12 +652,6 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       }
       if (!ENVIRONMENT_FILE.test(path)) return null;
       return { code: `import ${JSON.stringify(`${root}${INSTALL_FILE}`)};${code}`, map: null };
-    },
-
-    resolveImportMeta(property) {
-      if (!isBuilding || !isWorker || this.environment.name !== "ssr") return null;
-      if (property === "filename") return JSON.stringify(WORKER_FILE);
-      return property === "url" ? JSON.stringify(WORKER_URL) : null;
     },
 
     async buildApp(builder) {

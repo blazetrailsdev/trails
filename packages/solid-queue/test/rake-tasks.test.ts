@@ -38,7 +38,10 @@ describe("RakeTasksTest", () => {
   });
 
   it("solid_queue:check exits 0 and prints OK message for a valid configuration", async () => {
-    vi.spyOn(Configuration.prototype as never, "isSkipRecurringTasks").mockReturnValue(true);
+    vi.spyOn(
+      Configuration.prototype as unknown as Record<string, () => unknown>,
+      "isSkipRecurringTasks",
+    ).mockReturnValue(true);
 
     const [out, err] = await captureIo(async () => {
       await expect((await rake.get("solid-queue:check")).invoke()).resolves.not.toThrow();
@@ -49,10 +52,14 @@ describe("RakeTasksTest", () => {
   });
 
   it("solid_queue:check exits 1 and prints errors for an invalid configuration", async () => {
-    vi.spyOn(Configuration.prototype as never, "invalidTasks").mockResolvedValue([
-      { key: "broken", errors: { fullMessages: ["is invalid"] } },
-    ] as never);
-    vi.spyOn(Configuration.prototype as never, "isSkipRecurringTasks").mockReturnValue(false);
+    vi.spyOn(
+      Configuration.prototype as unknown as Record<string, () => unknown>,
+      "invalidTasks",
+    ).mockResolvedValue([{ key: "broken", errors: { fullMessages: ["is invalid"] } }] as never);
+    vi.spyOn(
+      Configuration.prototype as unknown as Record<string, () => unknown>,
+      "isSkipRecurringTasks",
+    ).mockReturnValue(false);
 
     let status: number | null = null;
     const [out, err] = await captureIo(async () => {

@@ -20,11 +20,12 @@ import type { RubyTestManifest, TestSeedRow } from "./ledger.js";
 import { planStories, renderStory, type StoryInput } from "./stories.js";
 import { loadLedgerSource, testLedgerPath } from "../api-compare/bump-ledger.js";
 import { outputDir } from "../output-dir.js";
+import { ROOT_DIR as ROOT } from "../root.js";
 
 export const description = "file one story per unit a source bump touched";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
-const { SOURCES, versionDir } = await import("../../../../vendor/sources.js");
+const { SOURCES } = await import("../vendored.js");
+const { versionDir } = await import("../vendored-sources.js");
 
 interface Config {
   order?: string[];

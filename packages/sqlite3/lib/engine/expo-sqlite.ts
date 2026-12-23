@@ -55,10 +55,9 @@ export const errors: EngineErrors = {
 };
 
 /** @internal */
-async function open(file: string): Promise<ExpoDatabase> {
+async function open(file: string, specifier = "expo-sqlite"): Promise<ExpoDatabase> {
   let expoSqlite: ExpoModule;
   try {
-    const specifier = "expo-sqlite";
     expoSqlite = (await import(specifier)) as ExpoModule;
   } catch {
     throw new LoadError(

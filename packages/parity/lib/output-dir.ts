@@ -1,6 +1,8 @@
 import * as path from "path";
+import { configOutputDir, type OutputTool } from "./config.js";
+import { ROOT_DIR, parityConfig } from "./root.js";
 
-export const ROOT_DIR = path.resolve(import.meta.dirname, "../../..");
+export { ROOT_DIR };
 
 function override(): string | undefined {
   const dir = process.env.PARITY_OUTPUT_DIR;
@@ -15,11 +17,9 @@ function override(): string | undefined {
  * read each other's manifests. The Ruby extractors and `eslint/manifest-dir.mjs`
  * read the same variable.
  */
-export function outputDir(tool: "api-compare" | "test-compare", root: string = ROOT_DIR): string {
+export function outputDir(tool: OutputTool, root: string = ROOT_DIR): string {
   const dir = path.resolve(root) === ROOT_DIR ? override() : undefined;
-  return dir === undefined
-    ? path.join(root, "packages/parity/lib", tool, "output")
-    : path.join(dir, tool);
+  return dir === undefined ? configOutputDir(parityConfig, root, tool) : path.join(dir, tool);
 }
 
 /** The directory of the gitignored ESLint manifests, `manifestDir` unless moved. */

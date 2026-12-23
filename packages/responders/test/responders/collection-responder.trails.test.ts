@@ -1,3 +1,4 @@
+import "../test-helper.js";
 import { describe, expect, it } from "vitest";
 import { CollectionResponder } from "../../lib/index.js";
 

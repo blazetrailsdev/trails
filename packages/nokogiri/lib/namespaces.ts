@@ -1,28 +1,30 @@
-import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 import { constSet } from "@blazetrails/ruby-compat/include";
 
 import { XML } from "./xml.js";
+import { HTML4 } from "./html4.js";
 import { HTML5 } from "./html5.js";
-import type { ElementDescription } from "./html4/element-description.js";
 import type { Node as CssNode } from "./css/node.js";
 import type { Parser as CssParser } from "./css/parser.js";
 import type { SelectorCache } from "./css/selector-cache.js";
 import type { SyntaxError as CssSyntaxError } from "./css/syntax-error.js";
 import type { XPathVisitor } from "./css/xpath-visitor.js";
 import type { Tokenizer } from "./css/tokenizer.js";
-import type { parse, xpathFor } from "./css.js";
+import type { parse as cssParse, xpathFor } from "./css.js";
 import type { SyntaxError as NokogiriSyntaxError } from "./syntax-error.js";
 import type { ClassResolver } from "./class-resolver.js";
 import type { VersionInfo } from "./version/info.js";
+import type { Readable } from "./readable.js";
+import type { Document } from "./xml/document.js";
+import type { ParseOptions } from "./xml/parse-options.js";
 
 export { XML };
 
+export { HTML4 };
+
 export { HTML5 };
 
-export const HTML4 = { name: "Nokogiri::HTML4" } as {
-  name: string;
-  ElementDescription: typeof ElementDescription;
-};
+constSet(HTML4, "SAX", { name: "Nokogiri::HTML4::SAX" });
 
 export const XPath = { name: "Nokogiri::XML::XPath" } as typeof XML.XPath;
 constSet(XML, "XPath", XPath);
@@ -41,7 +43,7 @@ export const CSS = { name: "Nokogiri::CSS" } as {
   SyntaxError: typeof CssSyntaxError;
   XPathVisitor: typeof XPathVisitor;
   Tokenizer: typeof Tokenizer;
-  parse: typeof parse;
+  parse: typeof cssParse;
   xpathFor: typeof xpathFor;
 };
 
@@ -54,9 +56,16 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "XmlNodeStruct"
     | "XmlNsStruct"
     | "XmlTreeCommonStruct"
+    | "htmlCreatePushParserCtxt"
+    | "htmlNewDoc"
+    | "htmlParseChunk"
+    | "htmlReadIO"
+    | "htmlReadMemory"
     | "htmlTagLookup"
     | "xmlAddDocEntity"
+    | "xmlCreateFileParserCtxt"
     | "xmlCreateIntSubset"
+    | "xmlCreateMemoryParserCtxt"
     | "xmlEncodeSpecialChars"
     | "xmlGetNoNsProp"
     | "xmlGetNsProp"
@@ -68,8 +77,36 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlReadIO"
     | "xmlSplitQName2"
     | "xmlStrdup"
+    | "xmlParseCharEncoding"
+    | "xmlSwitchEncodingName"
   > & {
+    htmlCreatePushParserCtxt(
+      sax: number,
+      userData: number,
+      filename: string | null,
+      enc: number,
+    ): number;
+    htmlNewDoc(uri: string | null, externalId: string | null): number;
+    htmlParseChunk(ctxt: number, chunk: string | Uint8Array, terminate: number): number;
+    htmlReadIO(
+      ioread: number,
+      ioclose: number,
+      ioctx: number,
+      url: string | null,
+      encoding: string | null,
+      options: number,
+    ): number;
+    htmlReadMemory(
+      buffer: string | Uint8Array,
+      url: string | null,
+      encoding: string | null,
+      options: number,
+    ): number;
     htmlTagLookup(tag: string): number;
+    xmlCreateFileParserCtxt(filename: string): number;
+    xmlCreateMemoryParserCtxt(buffer: string | Uint8Array): number;
+    xmlParseCharEncoding(name: string): number;
+    xmlSwitchEncodingName(ctxt: number, encoding: string): number;
     HtmlElemDescStruct: Record<
       | "name"
       | "startTag"
@@ -162,7 +199,14 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
       sax(ptr: number): number;
       setSax(ptr: number, sax: number): void;
       setUserData(ptr: number, userData: number): void;
+      myDoc(ptr: number): number;
+      version(ptr: number): number;
+      encoding(ptr: number): number;
+      standalone(ptr: number): number;
+      input(ptr: number): number;
+      setDisableSAX(ptr: number, disableSAX: number): void;
     };
+    XmlParserInputStruct: Record<"line" | "col" | "encoding", (ptr: number) => number>;
     XmlErrorStruct: Record<string, (ptr: number) => number>;
     XmlDtdStruct: {
       attributes(ptr: number): number;
@@ -178,8 +222,33 @@ const loadPath: Record<string, () => Promise<unknown>> = {
   "nokogiri/extension": () => import("./extension.js"),
 };
 
-export const Nokogiri = { name: "Nokogiri", loadPath, XML, HTML4, HTML5, CSS } as {
+function parse(
+  string: string | Uint8Array | Readable | null,
+  url: string | null = null,
+  encoding: string | null = null,
+  options: ParseOptions | number | null = null,
+  block?: (doc: Document) => void,
+): Document {
+  let doc: Document;
+  if (
+    rbObjRespondTo(string, "read") ||
+    /^\s*<(?:!DOCTYPE\s+)?html[\s>]/im.test(
+      string instanceof Uint8Array
+        ? new TextDecoder("latin1").decode(string.subarray(0, 512))
+        : (string as string).slice(0, 512),
+    )
+  ) {
+    doc = Nokogiri.HTML4(string, url, encoding, options ?? XML.ParseOptions.DEFAULT_HTML);
+  } else {
+    doc = Nokogiri.XML(string as string, url, encoding, options ?? XML.ParseOptions.DEFAULT_XML);
+  }
+  if (block !== undefined) block(doc);
+  return doc;
+}
+
+export const Nokogiri = { name: "Nokogiri", loadPath, parse, XML, HTML4, HTML5, CSS } as {
   name: string;
+  parse: typeof parse;
   loadPath: Record<string, () => Promise<unknown>>;
   /** @noRailsEquivalent PERMANENT */
   LibXml2?: LibXml2;

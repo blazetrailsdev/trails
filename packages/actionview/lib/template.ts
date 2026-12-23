@@ -84,7 +84,7 @@ let templateCompiler: TemplateCompiler = async (template, methodName, _source, f
   } catch (error) {
     if (
       (error as { code?: string }).code !== "ERR_MODULE_NOT_FOUND" ||
-      !(error as Error).message.includes(compiled)
+      ![compiled, url.pathname].some((path) => (error as Error).message.includes(path))
     ) {
       throw error;
     }

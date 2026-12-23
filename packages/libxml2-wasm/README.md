@@ -45,6 +45,7 @@ call and upstream does not export:
 - `xmlNodeGetSpacePreserve`
 - `xmlNodeSetName`
 - `xmlNodeSetSpacePreserve`
+- `xmlParseCharEncoding`
 - `xmlParseChunk`
 - `xmlParseDocument`
 - `xmlParseInNodeContext`

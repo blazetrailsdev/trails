@@ -1,18 +1,19 @@
 #!/usr/bin/env -S pnpm exec tsx
 import { execFile } from "node:child_process";
 import { lstat, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { promisify } from "node:util";
 
-import { activeVersion, SOURCES, versionDir } from "../../../vendor/sources.js";
+import { SOURCES } from "./vendored.js";
+import { activeVersion, versionDir } from "./vendored-sources.js";
+import { ROOT_DIR as REPO_ROOT } from "./root.js";
 
 export const description =
   "rewrite unversioned or stale vendor citations to each source's active version";
 
 const execFileAsync = promisify(execFile);
 
-export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+export { REPO_ROOT };
 
 /**
  * Tracked paths the rewrite never touches, because what they hold is code that
@@ -20,8 +21,8 @@ export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..
  * A key ending in `/` excludes the whole directory. Every entry names why.
  */
 export const EXCLUDED: Readonly<Record<string, string>> = {
-  "vendor/fetch.ts": "builds clone paths from the registry",
-  "vendor/fetch.test.ts": "fixtures for the fetcher",
+  "packages/parity/lib/vendor-fetch.ts": "builds clone paths from the registry",
+  "packages/parity/test/vendor-fetch.test.ts": "fixtures for the fetcher",
   "vendor/sources.lock.json": "registry data, not citations",
   "packages/parity/eslint/ruby-compat-needs-mri-citation.mjs": "matches and builds citations",
   "packages/parity/eslint/ruby-compat-needs-mri-citation.test.mjs":

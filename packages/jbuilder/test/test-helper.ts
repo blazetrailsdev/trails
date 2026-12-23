@@ -1,3 +1,5 @@
+import "../../actionview/test/support/setup-compile-template.js";
+import "@blazetrails/activesupport/testing/autorun";
 import { Conversion, Naming } from "@blazetrails/activemodel";
 import { extend, include } from "@blazetrails/activesupport";
 import { MemoryStore } from "@blazetrails/activesupport";

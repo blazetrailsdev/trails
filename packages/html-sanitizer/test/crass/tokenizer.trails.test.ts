@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { Parser } from "../../lib/crass/parser.js";
 import { Tokenizer } from "../../lib/crass/tokenizer.js";
 
 describe("Crass::Tokenizer", () => {
@@ -41,12 +42,10 @@ describe("Crass::Tokenizer", () => {
     ]);
   });
 
-  it("keeps the IE * hack inside a non-ASCII name, as consume_name does", () => {
+  it("ends a non-ASCII name at a *, as consume_name does", () => {
     expect(Tokenizer.tokenize("\u00d7*x", { preserveHacks: true })).toEqual([
-      { node: "ident", pos: 0, raw: "\u00d7*x", value: "\u00d7x" },
-    ]);
-    expect(Tokenizer.tokenize("\u00d7\\61*x", { preserveHacks: true })).toEqual([
-      { node: "ident", pos: 0, raw: "\u00d7\\61*x", value: "\u00d7ax" },
+      { node: "ident", pos: 0, raw: "\u00d7", value: "\u00d7" },
+      { node: "ident", pos: 1, raw: "*x", value: "x" },
     ]);
   });
 
@@ -65,11 +64,11 @@ describe("Crass::Tokenizer", () => {
     ]);
   });
 
-  it("reads a negative zero as 0, as convert_string_to_number's Rationals do", () => {
+  it("reads a zero mantissa as a signed 0.0 and an integer zero as 0, as convert_string_to_number and to_i do", () => {
     const values = Tokenizer.tokenize("-0.0 -0e5 -.0 -0").map((token) => token.value);
     expect(
       values.filter((value) => value !== undefined).map((value) => Object.is(value, -0)),
-    ).toEqual([false, false, false, false]);
+    ).toEqual([true, true, true, false]);
   });
 
   it("replaces a lone surrogate with U+FFFD, as preprocess's encode does", () => {
@@ -79,5 +78,12 @@ describe("Crass::Tokenizer", () => {
       raw: "a\ufffdb",
       value: "a\ufffdb",
     });
+  });
+
+  it("separates a range tail whose window cuts a surrogate pair, as range_fuses? does", () => {
+    for (const pad of ["", "a"]) {
+      const css = `b:"${"😀".repeat(40)}${pad}"U+4/**/?`;
+      expect(Parser.stringify(Parser.parseProperties(css))).toBe(css);
+    }
   });
 });

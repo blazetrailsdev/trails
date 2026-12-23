@@ -2,6 +2,7 @@ import * as libxml2 from "libxml2-wasm";
 import * as cFunctions from "libxml2-wasm/lib/libxml2.mjs";
 import { createNode, forNodeType } from "libxml2-wasm/lib/nodes.mjs";
 import { File } from "@blazetrails/ruby-compat/file";
+import { b } from "@blazetrails/ruby-compat/string/b";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { Nokogiri, type LibXml2 } from "./namespaces.js";
 import { VersionInfo } from "./version/info.js";
@@ -36,6 +37,96 @@ function withCStrings(
   } finally {
     free(buf);
   }
+}
+
+function withBuffer(
+  process: (buffer: number, size: number) => number,
+  string: string | Uint8Array,
+): number {
+  const bytes = b(string);
+  const buffer = cFunctions.malloc(bytes.length + 1);
+  cFunctions.heapU8().set(bytes, buffer);
+  cFunctions.heapU8()[buffer + bytes.length] = 0;
+  try {
+    return process(buffer, bytes.length);
+  } finally {
+    free(buffer);
+  }
+}
+
+function xmlCreateMemoryParserCtxt(buffer: string | Uint8Array): number {
+  return withBuffer(cFunctions.xmlCreateMemoryParserCtxt, buffer);
+}
+
+function xmlCreateFileParserCtxt(filename: string): number {
+  return withCStrings(cFunctions.xmlCreateFileParserCtxt, filename);
+}
+
+function htmlCreatePushParserCtxt(
+  sax: number,
+  userData: number,
+  filename: string | null,
+  enc: number,
+): number {
+  return withCStrings(
+    (cFilename) => cFunctions.htmlCreatePushParserCtxt(sax, userData, 0, 0, cFilename, enc),
+    filename,
+  );
+}
+
+function htmlParseChunk(ctxt: number, chunk: string | Uint8Array, terminate: number): number {
+  return withBuffer(
+    (cChunk, size) => cFunctions.htmlParseChunk(ctxt, cChunk, size, terminate),
+    chunk,
+  );
+}
+
+function xmlParseCharEncoding(name: string): number {
+  return withCStrings(cFunctions.xmlParseCharEncoding, name);
+}
+
+function xmlSwitchEncodingName(ctxt: number, encoding: string): number {
+  return withCStrings((cEncoding) => cFunctions.xmlSwitchEncodingName(ctxt, cEncoding), encoding);
+}
+
+function htmlNewDoc(uri: string | null, externalId: string | null): number {
+  return withCStrings(
+    (...strings) => cFunctions.htmlNewDoc(...(strings as [number, number])),
+    uri,
+    externalId,
+  );
+}
+
+function htmlReadIO(
+  ioread: number,
+  ioclose: number,
+  ioctx: number,
+  url: string | null,
+  encoding: string | null,
+  options: number,
+): number {
+  return withCStrings(
+    (cUrl, cEnc) => cFunctions.htmlReadIO(ioread, ioclose, ioctx, cUrl, cEnc, options),
+    url,
+    encoding,
+  );
+}
+
+function htmlReadMemory(
+  buffer: string | Uint8Array,
+  url: string | null,
+  encoding: string | null,
+  options: number,
+): number {
+  return withBuffer(
+    (cBuffer, size) =>
+      withCStrings(
+        (cUrl, cEnc) => cFunctions.htmlReadMemory(cBuffer, size, cUrl, cEnc, options),
+        url,
+        encoding,
+      ),
+    buffer,
+  );
 }
 
 function htmlTagLookup(tag: string): number {
@@ -176,7 +267,11 @@ const inputProvider = new (class extends libxml2.XmlBufferInputProvider {
 libxml2.xmlRegisterInputProvider(inputProvider);
 
 async function preloadInputFile(filename: string): Promise<void> {
-  inputProvider.addBuffer(filename, await File.binreadAsync(filename));
+  try {
+    inputProvider.addBuffer(filename, await File.binreadAsync(filename));
+  } catch {
+    if (await File.isDirectoryAsync(filename)) inputProvider.addBuffer(filename, new Uint8Array());
+  }
 }
 
 const HtmlElemDescStruct: LibXml2["HtmlElemDescStruct"] = {
@@ -227,6 +322,18 @@ const XmlParserCtxtStruct = {
   sax: (ptr: number): number => getValue(ptr, "*"),
   setSax: (ptr: number, sax: number): void => setValue(ptr, sax, "*"),
   setUserData: (ptr: number, userData: number): void => setValue(ptr + 4, userData, "*"),
+  myDoc: (ptr: number): number => getValue(ptr + 8, "*"),
+  version: (ptr: number): number => getValue(ptr + 20, "*"),
+  encoding: (ptr: number): number => getValue(ptr + 24, "*"),
+  standalone: (ptr: number): number => getValue(ptr + 28, "i32"),
+  input: (ptr: number): number => getValue(ptr + 36, "*"),
+  setDisableSAX: (ptr: number, disableSAX: number): void => setValue(ptr + 212, disableSAX, "i32"),
+};
+
+const XmlParserInputStruct = {
+  line: (ptr: number): number => getValue(ptr + 28, "i32"),
+  col: (ptr: number): number => getValue(ptr + 32, "i32"),
+  encoding: (ptr: number): number => getValue(ptr + 44, "*"),
 };
 
 const XmlAttributeStruct = {
@@ -293,11 +400,19 @@ Nokogiri.LibXml2 = {
   XmlNodeStruct,
   XmlNsStruct,
   XmlParserCtxtStruct,
+  XmlParserInputStruct,
   XmlSAXHandlerStruct,
   XmlTreeCommonStruct,
+  htmlCreatePushParserCtxt,
+  htmlNewDoc,
+  htmlParseChunk,
+  htmlReadIO,
+  htmlReadMemory,
   htmlTagLookup,
   xmlAddDocEntity,
+  xmlCreateFileParserCtxt,
   xmlCreateIntSubset,
+  xmlCreateMemoryParserCtxt,
   xmlEncodeSpecialChars,
   xmlGetNoNsProp,
   xmlGetNsProp,
@@ -306,9 +421,11 @@ Nokogiri.LibXml2 = {
   xmlNewDoc,
   xmlNewDocPI,
   xmlNodeSetName,
+  xmlParseCharEncoding,
   xmlReadIO,
   xmlSplitQName2,
   xmlStrdup,
+  xmlSwitchEncodingName,
 } as LibXml2;
 
 Nokogiri.LIBXML_MEMORY_MANAGEMENT = "default";

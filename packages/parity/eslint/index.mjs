@@ -5,11 +5,18 @@
  */
 import * as path from "path";
 import { setManifestDir } from "./manifest-dir.mjs";
+import constructorCreatesNoPromise from "./constructor-creates-no-promise.mjs";
 import expectedFixtures from "./expected-fixtures.mjs";
 import inlinedFromPlacement from "./inlined-from-placement.mjs";
+import noFloatingMaybePromise from "./no-floating-maybe-promise.mjs";
 import noFreeformComments from "./no-freeform-comments.mjs";
+import noGetterCalledAsMethod from "./no-getter-called-as-method.mjs";
+import noNativeDate from "./no-native-date.mjs";
+import noProcessBypass from "./no-process-bypass.mjs";
 import noQSuffixPredicate from "./no-q-suffix-predicate.mjs";
+import noRawControlBytes from "./no-raw-control-bytes.mjs";
 import noRubyCompatReimplementation from "./no-ruby-compat-reimplementation.mjs";
+import noSwallowedRejection from "./no-swallowed-rejection.mjs";
 import railsArelTosql from "./rails-arel-tosql.mjs";
 import railsCallbackInvocations from "./rails-callback-invocations.mjs";
 import railsDeprecatedJsdoc from "./rails-deprecated-jsdoc.mjs";
@@ -39,11 +46,18 @@ export function configureParityPlugin(parityConfig, rootDir) {
 
 export default {
   rules: {
+    "constructor-creates-no-promise": constructorCreatesNoPromise,
     "expected-fixtures": expectedFixtures,
     "inlined-from-placement": inlinedFromPlacement,
+    "no-floating-maybe-promise": noFloatingMaybePromise,
     "no-freeform-comments": noFreeformComments,
+    "no-getter-called-as-method": noGetterCalledAsMethod,
+    "no-native-date": noNativeDate,
+    "no-process-bypass": noProcessBypass,
     "no-q-suffix-predicate": noQSuffixPredicate,
+    "no-raw-control-bytes": noRawControlBytes,
     "no-ruby-compat-reimplementation": noRubyCompatReimplementation,
+    "no-swallowed-rejection": noSwallowedRejection,
     "rails-arel-tosql": railsArelTosql,
     "rails-callback-invocations": railsCallbackInvocations,
     "rails-deprecated-jsdoc": railsDeprecatedJsdoc,

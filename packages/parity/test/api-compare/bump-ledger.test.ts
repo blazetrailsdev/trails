@@ -785,7 +785,7 @@ describe("loadManifestAt", () => {
     };
     const git = async (args: string[]): Promise<string | null> => {
       if (args[0] === "ls-tree") {
-        expect(args).toEqual(["ls-tree", "-r", "--name-only", "rev", "--", "packages/"]);
+        expect(args).toEqual(["ls-tree", "-r", "--name-only", "rev", "--", "packages/", "parity/"]);
         return "packages/b/parity/body-pins.json\npackages/b/src/x.json\npackages/a/parity/body-pins.json\n";
       }
       const blob = blobs[args[1]];

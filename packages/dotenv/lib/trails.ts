@@ -1,4 +1,3 @@
-import "./constants.trails.generated.js";
 import {
   delegate,
   DeprecatedConstantProxy,
@@ -21,6 +20,7 @@ import { Trails as TopLevelTrails, Trailtie as TopLevelTrailtie } from "@blazetr
 import type { Application } from "@blazetrails/trailties";
 import { Dotenv } from "./dotenv.js";
 import type { Environment } from "./environment.js";
+import "./log-subscriber.js";
 import { ReplayLogger } from "./replay-logger.js";
 
 type Overwrite = Environment["overwrite"];
@@ -80,6 +80,8 @@ export class Trails extends TopLevelTrailtie {
   private _deprecator?: Deprecation;
 
   static {
+    Dotenv.Trails = this;
+
     TopLevelTrailtie.register(this);
 
     delegate.call(
@@ -181,8 +183,6 @@ export class Trails extends TopLevelTrailtie {
     });
   }
 }
-
-Dotenv.Trails = Trails;
 
 export const Trailtie = new DeprecatedConstantProxy(
   "Dotenv::Trailtie",

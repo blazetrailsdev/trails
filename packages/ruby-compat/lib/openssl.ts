@@ -563,14 +563,19 @@ export class SSLContext {
 
   /**
    * `ossl_sslctx_setup` (`vendor/ruby/v3.3.11/ext/openssl/ossl_ssl.c:691-830`) and
-   * `set_minmax_proto_version` (`:162-185`): the trust anchors and protocol
-   * bounds this context hands the host's handshake.
+   * `set_minmax_proto_version` (`:162-185`): the trust anchors, client
+   * certificate chain, cipher list, verify depth and protocol bounds this
+   * context hands the host's handshake.
    *
    * @internal @noRailsEquivalent PERMANENT
    */
   async _setup(): Promise<{
     ca: string[] | null;
     defaultPaths: boolean;
+    cert?: string;
+    key?: string;
+    ciphers?: string;
+    verifyDepth?: number;
     minVersion?: TlsVersion;
     maxVersion?: TlsVersion;
   }> {
@@ -585,7 +590,23 @@ export class SSLContext {
     const defaultPaths = this.certStore?._defaultPaths ?? false;
     const min = _hostProtoVersion(this.minVersion);
     const max = _hostProtoVersion(this.maxVersion);
-    return { ca, defaultPaths, ...(min && { minVersion: min }), ...(max && { maxVersion: max }) };
+    if (this.key != null && !(this.key as RSA).isPrivate()) {
+      throw new ArgumentError("private key is needed");
+    }
+    let chain: { cert: string; key: string } | null = null;
+    if (this.cert != null && this.key != null) {
+      const x509s = [this.cert, this.extraChainCert ?? []].flat() as Certificate[];
+      chain = { cert: x509s.map((x509) => x509.toPem()).join(""), key: (this.key as RSA).toPem() };
+    }
+    return {
+      ca,
+      defaultPaths,
+      ...chain,
+      ...(this.ciphers != null && { ciphers: this.ciphers }),
+      ...(this.verifyDepth != null && { verifyDepth: this.verifyDepth }),
+      ...(min && { minVersion: min }),
+      ...(max && { maxVersion: max }),
+    };
   }
 }
 
@@ -831,7 +852,7 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
    * @noRailsEquivalent PERMANENT
    */
   async connect(): Promise<this> {
-    const { ca, defaultPaths, minVersion, maxVersion } = await this.context._setup();
+    const setup = await this.context._setup();
     try {
       await this.io.startSsl({
         sslHostAddress: this.hostname,
@@ -847,10 +868,7 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
         peerCertCb: (der) => {
           this._peerCert = der === null ? (this._session?._peerCert ?? null) : new Certificate(der);
         },
-        ca,
-        defaultPaths,
-        ...(minVersion !== undefined && { minVersion }),
-        ...(maxVersion !== undefined && { maxVersion }),
+        ...setup,
       });
     } catch (e) {
       this._setVerifyResult((e as { code?: unknown } | null)?.code);

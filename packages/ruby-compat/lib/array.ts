@@ -41,7 +41,7 @@ import {
 import { Base64 } from "./base64.js";
 import { Range } from "./range.js";
 import { b } from "./string/b.js";
-import { num2long, stringValue } from "./string/support.js";
+import { num2long, rbCheckStringType, stringValue } from "./string/support.js";
 import { TypeError } from "./type-error.js";
 
 /** `toofew` (`vendor/ruby/v3.3.11/pack.c:120`). */
@@ -729,7 +729,11 @@ export function unpack(
 const UNPACK_ARRAY = 0;
 const UNPACK_1 = 2;
 
-/** `pack_unpack_internal` (`vendor/ruby/v3.3.11/pack.c:936`). */
+/**
+ * `pack_unpack_internal` (`vendor/ruby/v3.3.11/pack.c:936`).
+ *
+ * @perf 9x — PERMANENT
+ */
 function packUnpackInternal(
   str: string | Uint8Array,
   fmt: string,
@@ -951,6 +955,11 @@ function packUnpackInternal(
       if (fmt[p - 1] === "*" || len > (send - s) * 2) len = (send - s) * 2;
       let bits = 0;
       let bitstr = "";
+      if (len % 2 === 0 && "toHex" in ptr) {
+        bitstr = ptr.subarray(s, s + len / 2).toHex();
+        s += len / 2;
+        len = 0;
+      }
       for (let i = 0; i < len; i++) {
         if (i & 1) bits <<= 4;
         else bits = ptr[s++];
@@ -1842,7 +1851,7 @@ function aryJoin1(obj: readonly unknown[], ary: readonly unknown[], sep: string)
         if (obj.includes(val)) throw new ArgumentError("recursive array join");
         return aryJoin1([...obj, val], val, sep);
       }
-      return toS(val);
+      return (typeof val === "object" ? rbCheckStringType(val) : null) ?? toS(val);
     })
     .join(sep);
 }

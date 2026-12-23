@@ -21,6 +21,14 @@ import { fileHash, hashParts } from "@blazetrails/parity/shared-cache";
 export type LoadedSet = Record<string, [hash: string, ambient: string]>;
 
 interface ResolvingProgram extends ts.Program {
+  forEachResolvedModule(
+    callback: (
+      resolution: { resolvedModule?: ts.ResolvedModuleFull },
+      reference: string,
+      mode: ts.ResolutionMode,
+    ) => void,
+    file: ts.SourceFile,
+  ): void;
   getResolvedModule(
     file: ts.SourceFile,
     reference: string,
@@ -184,11 +192,38 @@ function augmentationTargets(program: ts.Program): ts.SourceFile[] {
   return [...reached];
 }
 
+function resolutionKey(program: ts.Program, rootDir: string, file: ts.SourceFile): string {
+  const resolved: string[] = [];
+  (program as ResolvingProgram).forEachResolvedModule((resolution, reference, mode) => {
+    const target = resolution.resolvedModule?.resolvedFileName;
+    const rel = target === undefined ? "" : path.relative(rootDir, target).replace(/\\/g, "/");
+    resolved.push(JSON.stringify([reference, mode ?? null, rel]));
+  }, file);
+  return hashParts(resolved.sort());
+}
+
+/**
+ * Repo-relative path → hash of the file every import of it resolves to, for
+ * each file `program` loaded outside `node_modules`. A declaration file that
+ * appears or goes changes an extraction only through the resolution of a file
+ * the checker reads.
+ */
+export function programResolutions(program: ts.Program, rootDir: string): Record<string, string> {
+  const files = program
+    .getSourceFiles()
+    .map((file) => [path.relative(rootDir, file.fileName).replace(/\\/g, "/"), file] as const)
+    .filter(([rel]) => !rel.split("/").includes("node_modules"))
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+  return Object.fromEntries(
+    files.map(([rel, file]) => [rel, resolutionKey(program, rootDir, file)]),
+  );
+}
+
 /**
  * What `program` merges when its checker is created: its ambient files in
- * order, with the text of each, and what every module an augmentation names
- * exports, along with the modules those exports come from. The lockfile covers
- * a third-party file.
+ * order, with the text of each and what its imports resolve to, and what every
+ * module an augmentation names exports, along with the modules those exports
+ * come from. The lockfile covers a third-party file.
  */
 export function programAmbience(program: ts.Program, rootDir: string): string {
   const entries = (files: readonly ts.SourceFile[], of: (file: ts.SourceFile) => string) =>
@@ -197,7 +232,10 @@ export function programAmbience(program: ts.Program, rootDir: string): string {
       return [rel, rel.split("/").includes("node_modules") ? "" : of(file)];
     });
   return hashParts([
-    ...entries(program.getSourceFiles().filter(isAmbient), (file) => file.text),
+    ...entries(
+      program.getSourceFiles().filter(isAmbient),
+      (file) => file.text + resolutionKey(program, rootDir, file),
+    ),
     "augmented",
     ...entries(augmentationTargets(program), (file) => mergeSurface(file).key),
   ]);

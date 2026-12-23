@@ -165,8 +165,9 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   answer for `protocol/meta.rb` (`Base#get`, `Base#set`, `Base#stats`) and the
   frame helpers beside them; in `protocol/connection-manager.ts`, `nextOpaque`,
   which numbers a binary request, and `SocketError`, which marks a failure of
-  memjs's socket; in `client.ts`, `pipelinedGets`, `pipelinedSets` and
-  `pipelinedDeletes`, which answer for `PipelinedGetter#process`,
+  memjs's socket; in `client.ts`, `pipelinedGets`,
+  `pipelinedGetsWithMetadata`, `pipelinedSets` and `pipelinedDeletes`, which
+  answer for `PipelinedGetter#process` and `#process_with_metadata`,
   `PipelinedSetter#process` and `PipelinedDeleter#process`, and `keyGrouping`,
   which builds the `KeyGrouping` host they share.
 - These `Dalli::Client` methods need the meta protocol or its pipelining
@@ -178,12 +179,36 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   | `append`, `prepend`                                                     | the binary append and prepend commands                                                                   |
   | `gat`                                                                   | the binary get-and-touch command                                                                         |
   | `get_multi`, `get_multi_cas`, `set_multi`, `delete_multi`               | keys grouped per server through `Ring`, with the operations issued together                              |
-  | `quiet`, `multi`                                                        | the block's writes are queued and flushed when it exits; a write's error is raised at the flush          |
-  | `drain_deferred_responses`                                              | flushes the writes `quiet` left queued under the `defer_drain` option                                    |
-  | `fetch_with_lock`                                                       | a lock key taken with `add`, and a stale value the client keeps                                          |
+  | `quiet`, `multi`                                                        | the binary quiet opcodes; a `noop` at the end of the block reads and discards the error replies          |
+  | `drain_deferred_responses`                                              | reads the replies `quiet` left pending under the `defer_drain` option                                    |
+  | `fetch_with_lock`                                                       | a lock key taken with `add`, on the server that holds the key                                            |
   | `get_with_metadata`, `get_multi_with_metadata` and their `_result` pair | the value and cas; `hit_before`, `last_access` and `ttl_remaining` are `null`, as only meta reports them |
   | `with_deadline`                                                         | each memjs operation's timeout is clamped to the time the deadline has left                              |
 
+- `fetch_with_lock`, and `vivify_ttl` on `get_with_metadata`, read the key and,
+  on a miss, `add` a lock key (`Base#lockKey`) that lives for `lock_ttl` or
+  `vivify_ttl`. The client whose `add` succeeds reads the key again and, if it
+  is still missing, has won. `fetch_with_lock` deletes the lock key once it has
+  stored the value, and ignores a network error from that delete, as the lock
+  key expires by itself. Six differences from upstream follow:
+  - `recache_threshold` and `recache_ttl` are validated but have no effect: the
+    binary protocol does not report an item's remaining TTL, so a value is
+    regenerated on expiry, not before it.
+  - No client is served a stale value: an expired or deleted item is gone.
+  - No stub is stored under the key, so a client that wins or loses the race
+    reads `nil` with `miss: true`, where upstream reads the stub's `""` with
+    `miss: false`.
+  - A `get_with_metadata` caller that wins the race cannot release the lock
+    key, which lives for its `vivify_ttl` even after the caller stores a value.
+  - `delete` and `delete_multi` do not release the race. Upstream they remove
+    the stub with the key, so the next caller wins at once. Here, after a block
+    that raises or a `get_with_metadata` win, callers read `nil` until the lock
+    key's TTL passes, and one with a TTL of 0 stays until a `flush`. Releasing
+    it would add a second request to every `delete`.
+  - Under a `namespace`, `fetch_with_lock` stores the value under the key it
+    read. Upstream applies the namespace a second time
+    (`vendor/dalli/v5.5.0/lib/dalli/client.rb:1115`), so it never reads the
+    value back. The difference is permanent (operator ruling, 2026-12-23).
 - `get_multi` with a block reads replies while the block runs, where Ruby reads
   between yields. A request to the same server from inside the block waits for
   those replies and then succeeds, where `raise_pipeline_closed` fires upstream.

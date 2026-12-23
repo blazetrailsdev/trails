@@ -217,3 +217,15 @@ describe("Duration as a Numeric idle_seconds", () => {
     expect(reaped).toHaveLength(1);
   });
 });
+
+describe("Duration as an instance of a Numeric class", () => {
+  it("a primitive is an instance of Numeric, Integer or Float only", () => {
+    const [one, text, nil]: unknown[] = [1, "1", null];
+    expect(one instanceof rbCNumeric).toBe(true);
+    expect(one instanceof rbCInteger).toBe(true);
+    expect(one instanceof Rational).toBe(false);
+    expect(text instanceof rbCNumeric).toBe(false);
+    expect(nil instanceof Rational).toBe(false);
+    expect(seconds(1) instanceof rbCInteger).toBe(true);
+  });
+});

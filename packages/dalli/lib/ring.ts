@@ -100,6 +100,15 @@ export class Ring {
     return grouped;
   }
 
+  async lock<T>(block: () => T | Promise<T>): Promise<T> {
+    for (const s of this.servers) await s.lockBang();
+    try {
+      return await block();
+    } finally {
+      for (const s of this.servers) s.unlockBang();
+    }
+  }
+
   get socketTimeout(): number {
     return this.servers[0].socketTimeout;
   }

@@ -17,7 +17,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { testExtraPathsManifest, testPathsManifest } from "../../../../vendor/sources.js";
+import { testExtraPathsManifest, testPathsManifest } from "../vendored.js";
 
 import { OUT_OF_CLOSURE_TEST_FILES } from "./closure-aliases.js";
 import {
@@ -26,6 +26,7 @@ import {
   tableProblems,
 } from "./closure-manifest.js";
 import { outputDir } from "../output-dir.js";
+import { ROOT_DIR } from "../root.js";
 
 export const description =
   "classify a Rails activesupport test file against the AR closure (--check gates)";
@@ -47,11 +48,12 @@ async function railsTestCounts(): Promise<Map<string, number>> {
   if (raw === null) {
     process.stderr.write("==> No output/rails-tests.json; running the Ruby test extractor\n");
     await execFileAsync("ruby", [join(DIR, "extract-ruby-tests.rb")], {
-      cwd: resolve(DIR, "../../../.."),
+      cwd: ROOT_DIR,
       env: {
         ...process.env,
         TEST_PATHS_JSON: JSON.stringify(testPathsManifest()),
         TEST_EXTRA_PATHS_JSON: JSON.stringify(testExtraPathsManifest()),
+        TEST_COMPARE_OUTPUT_DIR: outputDir("test-compare"),
       },
       maxBuffer: 64 * 1024 * 1024,
     });

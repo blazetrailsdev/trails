@@ -46,6 +46,8 @@ import { connectionPoolBehavior } from "../behaviors/connection-pool-behavior.js
 import { failureRaisingBehavior } from "../behaviors/failure-raising-behavior.js";
 import { failureSafetyBehavior } from "../behaviors/failure-safety-behavior.js";
 
+type Spied = Record<string, () => unknown>;
+
 const REDIS_URL = getEnv("REDIS_URL") ?? "redis://localhost:6379/0";
 const REDIS_URLS = getEnv("REDIS_URLS")?.split(",") ?? [
   "redis://localhost:6379/0",
@@ -600,18 +602,18 @@ function emulatingUnavailability(
 ): (block: (cache: Store) => Promise<unknown>) => Promise<void> {
   return async (block) => {
     if (client === "maxClientsReached") {
-      vi.spyOn(Client.prototype as never, "ensureConnected").mockRejectedValue(
+      vi.spyOn(Client.prototype as unknown as Spied, "ensureConnected").mockRejectedValue(
         new CommandError("ERR max number of clients reached"),
       );
     } else if (client === "redisClientError") {
-      vi.spyOn(Client.prototype as never, "ensureConnected").mockRejectedValue(
+      vi.spyOn(Client.prototype as unknown as Spied, "ensureConnected").mockRejectedValue(
         new RedisClientError("RedisClient::Error", "RedisClient::Error"),
       );
       vi.spyOn(Client, "translateErrorBang").mockImplementation((error) => {
         throw error;
       });
     } else {
-      vi.spyOn(Client.prototype as never, "ensureConnected").mockRejectedValue(
+      vi.spyOn(Client.prototype as unknown as Spied, "ensureConnected").mockRejectedValue(
         new BaseConnectionError(),
       );
     }

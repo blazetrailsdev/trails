@@ -710,12 +710,13 @@ describe("JWT", () => {
     });
 
     it("calls X5cKeyFinder#from to verify the signature and return the payload", () => {
-      vi.spyOn(X5cKeyFinder.prototype as never, "buildStore").mockImplementation(
-        (...args: unknown[]) => {
-          if (args[0] !== rootCertificates || args[1] !== null) throw new globalThis.Error("args");
-          return null;
-        },
-      );
+      vi.spyOn(
+        X5cKeyFinder.prototype as unknown as Record<string, (...args: unknown[]) => unknown>,
+        "buildStore",
+      ).mockImplementation((...args: unknown[]) => {
+        if (args[0] !== rootCertificates || args[1] !== null) throw new globalThis.Error("args");
+        return null;
+      });
       vi.spyOn(X5cKeyFinder.prototype, "from").mockReturnValue(rsaPublic);
       const encodedToken = JWT.encode(payload, rsaPrivate, alg);
 

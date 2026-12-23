@@ -62,7 +62,7 @@ export const DB_ADAPTER_RE =
 export const TRAILS_TSC_RE = /^packages\/(trails-tsc|tsc-core)\//;
 export const TSE_COMPILER_RE = /^packages\/tse-compiler\//;
 export const UNIT_TESTS_RE =
-  /^(\.github\/(dependabot|workflows\/upstream-drift)\.yml$|packages\/|examples\/[^/]+\/packages\/|scripts\/|parity\/|parity\.config\.ts$|eslint\/|eslint\.config\.mjs$|vendor\/((sources\.ts|sources\.lock\.json|sources\.test\.ts|fetch(\.test)?\.ts)$|[^/]+\/bump-ledger\/))/;
+  /^(\.github\/(dependabot|workflows\/upstream-drift)\.yml$|packages\/|examples\/[^/]+\/packages\/|scripts\/|parity\/|parity\.config\.ts$|eslint\/|eslint\.config\.mjs$|vendor\/((sources\.ts|sources\.lock\.json|sources\.test\.ts)$|[^/]+\/bump-ledger\/))/;
 /** A PR's own example, guide and playground paths; the nightly adds their package dependencies. */
 export const EXAMPLES_RE =
   /^(examples\/|scripts\/(guides-typecheck\/|examples-typecheck\.sh$)|packages\/website\/(docs\/guides|playground)\/)/;

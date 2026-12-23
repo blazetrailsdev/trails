@@ -210,6 +210,21 @@ export function excSetBacktrace(exc: Error, bt: string | string[] | null): strin
 }
 
 /**
+ * The backtrace half of `setup_exception` (`vendor/ruby/v3.3.11/eval.c:585-589`):
+ * the frames above `fn` replace a nil backtrace, one set to nil included.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function excCaptureBacktrace(exc: Error, fn: unknown): void {
+  setBacktraces.delete(exc);
+  (Error as { captureStackTrace?: (exc: object, fn: unknown) => void }).captureStackTrace?.(
+    exc,
+    fn,
+  );
+}
+
+/**
  * `Kernel#caller` (`vendor/ruby/v3.3.11/vm_backtrace.c:1233` `rb_f_caller`): the
  * frames above the method calling it, each as `Exception#backtrace` spells it.
  *

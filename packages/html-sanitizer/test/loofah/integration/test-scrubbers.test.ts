@@ -1,3 +1,4 @@
+import "../helper.js";
 import { describe, expect, it, vi } from "vitest";
 
 import { Loofah } from "../../../lib/loofah.js";

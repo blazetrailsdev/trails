@@ -13,13 +13,16 @@ let parallelExecutor: ParallelizeExecutor | undefined;
 
 /** @noRailsEquivalent PERMANENT */
 export async function setup({ vitest }: TestProject): Promise<void> {
-  const { config, state } = vitest;
-  if (!config.fileParallelism && env.PARALLEL_WORKERS == null) return;
+  const { config, projects, state } = vitest;
+  const { fileParallelism, providedOptions } = config as unknown as {
+    fileParallelism?: boolean;
+    providedOptions: { maxWorkers: boolean };
+  };
+  if (fileParallelism === false && env.PARALLEL_WORKERS == null) return;
 
+  const maxWorkers = providedOptions.maxWorkers ? config.maxWorkers : navigator.hardwareConcurrency;
   const workers =
-    env.PARALLEL_WORKERS != null
-      ? Number.parseInt(env.PARALLEL_WORKERS) || 0
-      : Number(config.maxWorkers ?? navigator.hardwareConcurrency);
+    env.PARALLEL_WORKERS != null ? Number.parseInt(env.PARALLEL_WORKERS) || 0 : maxWorkers;
   const parallelizeWith = WITH[config.pool] ?? config.pool;
 
   const executor = (size: number): ParallelExecutor => ({
@@ -27,8 +30,7 @@ export async function setup({ vitest }: TestProject): Promise<void> {
     async start() {
       await import("../testing/maintain-test-schema.js");
       if (parallelizeWith === "processes") await TestDatabases.beforeFork(size);
-      config.fileParallelism = true;
-      config.maxWorkers = size;
+      for (const project of projects) project.config.maxWorkers = size;
       setEnv("TRAILS_TEST_PARALLELIZE_WITH", parallelizeWith);
     },
     shutdown() {
@@ -37,7 +39,7 @@ export async function setup({ vitest }: TestProject): Promise<void> {
   });
 
   await TestParser.requireParser();
-  config.fileParallelism = false;
+  for (const project of projects) project.config.maxWorkers = 1;
   parallelExecutor = new ParallelizeExecutor({
     size: workers,
     with: parallelizeWith,

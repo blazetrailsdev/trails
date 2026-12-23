@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { testPathsManifest } from "../../../../vendor/sources.js";
+import { testPathsManifest } from "../../lib/vendored.js";
 import {
   ASSERTION_RECEIPTS,
   ASSERTION_RECEIPTS_BY_PACKAGE,

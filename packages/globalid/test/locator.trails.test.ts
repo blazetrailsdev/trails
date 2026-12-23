@@ -1,3 +1,4 @@
+import "./helper.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { resetConstants, TopLevel, constSet } from "@blazetrails/ruby-compat";
 import { GlobalID } from "../lib/global-id.js";

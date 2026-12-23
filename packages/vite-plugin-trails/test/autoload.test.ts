@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
-import { createServer, type ViteDevServer } from "vite";
+import { createServer, type ViteDevServer, type UserConfig } from "vite";
 import { autoloadPlugin } from "../lib/autoload.js";
 import { trailsPlugin } from "../lib/plugin.js";
 
@@ -102,8 +102,22 @@ describe("virtual:trails/autoload", () => {
     },
   );
 
+  it("keeps the id of an application outside the Vite root and restores a root-relative one", async () => {
+    const plugin = autoloadPlugin(() => "/site");
+    await (plugin.configResolved as (config: object) => Promise<void>)({
+      root: "/site/app",
+      command: "build",
+    });
+    const id = plugin.resolveId("virtual:trails/autoload", "/engine/config/environment.ts")!;
+    expect(id).toBe("/engine/.trails/autoload.virtual.js");
+    expect(plugin.resolveId(id, undefined)).toBe(id);
+    expect(plugin.resolveId("/.trails/autoload.virtual.js", undefined)).toBe(
+      "/site/app/.trails/autoload.virtual.js",
+    );
+  });
+
   it("leaves a module other than the boot files untouched", () => {
-    const plugin = trailsPlugin() as { transform(code: string, id: string): unknown };
+    const plugin = trailsPlugin() as unknown as { transform(code: string, id: string): unknown };
     expect(plugin.transform("x", "/app/config/routes.ts")).toBeNull();
     expect(plugin.transform("x", "/app/node_modules/a/config/environment.ts")).toBeNull();
   });
@@ -151,7 +165,7 @@ describe("virtual:trails/autoload", () => {
     const key = Symbol.for("@blazetrails/vite-plugin-trails:autoload-root");
     const root = await app();
     const plugin = autoloadPlugin();
-    expect(plugin.config({ test: { root } })).toEqual({});
+    expect(plugin.config({ test: { root } } as UserConfig)).toEqual({});
     server = await createServer({
       root,
       configFile: false,

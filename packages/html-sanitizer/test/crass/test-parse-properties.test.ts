@@ -253,5 +253,27 @@ describe("Crass::Parser", () => {
         },
       ]);
     });
+
+    it("should preserve a leading IE * hack in a property name when :preserve_hacks is true", () => {
+      const tree = parse("*zoom:1", { preserveHacks: true });
+
+      expect(tree.length).toBe(1);
+      expect(tree[0].name).toBe("zoom");
+      expect(tree[0].tokens[0].raw).toBe("*zoom");
+    });
+
+    it("should not consume a delimiter that follows a `*` in a name when :preserve_hacks is true", () => {
+      const tree = parse("color:red*;position:fixed", { preserveHacks: true });
+
+      const names = tree.filter((n) => n.node === "property").map((n) => n.name);
+      expect(names).toEqual(["color", "position"]);
+    });
+
+    it("should not consume a quote that follows a `*` in a name when :preserve_hacks is true", () => {
+      const tree = parse('color:red*"a";position:fixed;"b"', { preserveHacks: true });
+
+      const names = tree.filter((n) => n.node === "property").map((n) => n.name);
+      expect(names).toEqual(["color", "position"]);
+    });
   });
 });

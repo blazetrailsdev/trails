@@ -1,3 +1,5 @@
+import "../../actionview/test/support/setup-compile-template.js";
+import "@blazetrails/activesupport/testing/autorun";
 import { Conversion, Naming, type Errors } from "@blazetrails/activemodel";
 import { Validations } from "@blazetrails/activemodel/validations";
 import { ActionController, ActionDispatch, FlashHash, RouteSet } from "@blazetrails/actionpack";

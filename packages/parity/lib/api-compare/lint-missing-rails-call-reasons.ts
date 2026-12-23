@@ -19,9 +19,9 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { ROOT_DIR } from "./config.js";
+import { ROOT_DIR, ROOT_PACKAGE_DIRS, ROOT_PACKAGE_NAME } from "./config.js";
 import { TAG, parseJsdoc } from "./build.js";
-import { COMMITTED_TS_FILES, walkPackageTsFiles } from "./ts-file-walk.js";
+import { COMMITTED_TS_FILES, walkPackageTsFiles, walkTsFiles } from "./ts-file-walk.js";
 
 export const description = "enforce the @missingRailsCall empty-reason contract";
 
@@ -34,6 +34,15 @@ const JSDOC_BLOCK = /\/\*\*[\s\S]*?\*\//g;
  *  what api-compare measures. */
 export async function listSourceFiles(packagesDir: string): Promise<string[]> {
   return walkPackageTsFiles(packagesDir, COMMITTED_TS_FILES);
+}
+
+/** {@link listSourceFiles} of this repository: a one-gem one's are under its package's own directories. */
+export async function repositorySourceFiles(): Promise<string[]> {
+  if (ROOT_PACKAGE_NAME === undefined) return listSourceFiles(PACKAGES_DIR);
+  const perDir = await Promise.all(
+    ROOT_PACKAGE_DIRS.map((dir) => walkTsFiles(path.join(ROOT_DIR, dir), COMMITTED_TS_FILES)),
+  );
+  return perDir.flat().sort();
 }
 
 /** Every receipt tag whose reason opens with a permanence claim. A
@@ -86,7 +95,7 @@ export function lintFileText(fileName: string, text: string): string[] {
 }
 
 export async function main(_argv: string[] = []): Promise<number> {
-  const files = await listSourceFiles(PACKAGES_DIR);
+  const files = await repositorySourceFiles();
   // Sequential: the tree is ~3k files, and fanning every read out at once
   // risks EMFILE for no measurable win (the whole pass is ~1s).
   const errors: string[] = [];

@@ -54,18 +54,16 @@ it.each(["memory", "io"])("drives a SAX handler over a %s parser context", (sour
     lib.XmlSAXHandlerStruct.set(sax, field, value);
   }
 
-  const buffer = lib.allocCStringArray([xml]);
   const io = { read: vi.fn().mockReturnValueOnce(xml).mockReturnValue(null) };
   const ctxt =
     source === "memory"
-      ? lib.xmlCreateMemoryParserCtxt(lib.getValue(buffer, "*"), xml.length)
+      ? lib.xmlCreateMemoryParserCtxt(xml)
       : lib.xmlCreateIOParserCtxt(0, 0, ...nokoIoCallbacks(io), 0);
   lib.free(lib.XmlParserCtxtStruct.sax(ctxt));
   lib.XmlParserCtxtStruct.setSax(ctxt, sax);
   lib.XmlParserCtxtStruct.setUserData(ctxt, ctxt);
   lib.xmlParseDocument(ctxt);
   lib.xmlFreeParserCtxt(ctxt);
-  lib.free(buffer);
 
   expect(events).toEqual(["startDocument", "<r>", "text", "<a>", "</a>", "</r>"]);
 });

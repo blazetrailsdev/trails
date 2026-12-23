@@ -1,21 +1,18 @@
 import * as path from "path";
 
-import parityConfig from "../../../../parity.config.js";
-import { libPathsFromConfig, type ParityConfig } from "../config.js";
+import { ROOT_DIR, parityConfig } from "../root.js";
+import { isTrails, libPathsFromConfig, packageDir, type ParityConfig } from "../config.js";
 import { generatedManifestDir, outputDir } from "../output-dir.js";
 
 export const SCRIPT_DIR = import.meta.dirname;
-export const ROOT_DIR = path.resolve(SCRIPT_DIR, "../../../..");
+export { ROOT_DIR };
 export const OUTPUT_DIR = outputDir("api-compare");
 
 /**
- * Every package `parity.config.ts`'s `sources` compares: each source package
- * whose `compareApi` is not `false`.
+ * Every package `parity.config.ts` compares: each `sources` package whose
+ * `compareApi` is not `false`, then each package naming its own `rubyRoot`.
  */
-export const PACKAGES: readonly string[] = parityConfig.sources
-  .flatMap((source) => source.packages)
-  .filter((pkg) => pkg.compareApi !== false)
-  .map((pkg) => pkg.name);
+export const PACKAGES: readonly string[] = Object.keys(libPathsFromConfig(parityConfig, ROOT_DIR));
 
 /**
  * Packages the TS extractor reads but the Rails comparison never scores: they
@@ -44,10 +41,8 @@ export const TS_EXTRACT_PACKAGES: readonly string[] = [...PACKAGES, ...TS_ONLY_P
 /** The package → directory mapping where the two differ, read off each `tsRoot`. */
 export const PACKAGE_DIR_OVERRIDES: Record<string, string> = Object.fromEntries(
   parityConfig.packages
-    .map((pkg) => {
-      const segments = pkg.tsRoot.split("/");
-      return [pkg.name, segments[2] === "packages" ? segments[3] : segments[1]] as const;
-    })
+    .filter((pkg) => packageDir(pkg) !== ".")
+    .map((pkg) => [pkg.name, path.posix.basename(packageDir(pkg))] as const)
     .filter(([name, dir]) => name !== dir),
 );
 
@@ -193,8 +188,32 @@ export const APP_GEM_ROOTS: Record<string, string> = {
   surfguard: "examples/chat/packages/surfguard",
 };
 
+const ROOT_PACKAGE = parityConfig.packages.find((pkg) => packageDir(pkg) === ".");
+
+/** A one-gem repository's package, whose directory is the root; `undefined` with a `packages/`. */
+export const ROOT_PACKAGE_NAME: string | undefined = ROOT_PACKAGE?.name;
+
+/** `trails` in the trails repository, whose packages it names; none elsewhere. */
+export function trailsOnly(trails: readonly string[]): readonly string[] {
+  return isTrails(ROOT_DIR) ? trails : [];
+}
+
+/** The packages a gate holds: its list in trails, every compared one elsewhere. */
+export function enrolledHere(trails: readonly string[]): readonly string[] {
+  return isTrails(ROOT_DIR) ? trails : PACKAGES;
+}
+
+/** The root-relative source and test directories of {@link ROOT_PACKAGE_NAME}, else none. */
+export const ROOT_PACKAGE_DIRS: readonly string[] = [ROOT_PACKAGE?.tsRoot, ROOT_PACKAGE?.testRoot]
+  .filter((dir) => dir !== undefined)
+  .map((dir) => dir.replace(/\/$/, ""));
+
+/** The root-relative directories every package's files sit under. */
+export const PACKAGE_TREES: readonly string[] = ROOT_PACKAGE ? ROOT_PACKAGE_DIRS : ["packages"];
+
 /** The absolute directory of the package checked out as `dir`. */
 export function packageDirPath(dir: string): string {
+  if (dir === ROOT_PACKAGE_NAME) return ROOT_DIR;
   const gem = APP_GEM_ROOTS[dir];
   return gem ? path.join(ROOT_DIR, gem) : path.join(ROOT_DIR, "packages", dir);
 }

@@ -28,6 +28,7 @@ import type { Attr } from "./attr.js";
 import type { DTD } from "./dtd.js";
 import type { Document } from "./document.js";
 import type { DocumentFragment } from "./document-fragment.js";
+import type { ParseOptions } from "./parse-options.js";
 import { Namespace } from "./namespace.js";
 import { NodeSet } from "./node-set.js";
 import { Node as PPNode } from "./pp/node.js";
@@ -43,6 +44,7 @@ import { ClassResolver } from "../class-resolver.js";
 import * as Parse5 from "./node/parse5.js";
 import { isParse5Node } from "./node/parse5.js";
 import { nokoIoWrite } from "../readable.js";
+import { usesLibxml } from "../version/info.js";
 
 export interface AttrNode {
   nodeName: string;
@@ -138,7 +140,7 @@ export class Node {
     if (document === null) return;
     let rbNodeCache = nodeCaches.get(document as object);
     if (rbNodeCache === undefined) nodeCaches.set(document as object, (rbNodeCache = new Map()));
-    rbNodeCache.set(this.pointerId, this);
+    rbNodeCache.set(isParse5Node(this._node) ? this._node : this.pointerId, this);
     if (isParse5Node(name)) (document as Document).decorate(this);
   }
 
@@ -225,6 +227,11 @@ export class Node {
     }
     newParent.addChild(this);
 
+    return this;
+  }
+
+  append(nodeOrTags: Node | NodeSet | DocumentFragment | string): Node | NodeSet {
+    this.addChild(nodeOrTags);
     return this;
   }
 
@@ -349,6 +356,36 @@ export class Node {
     }
 
     this.setNamespace(ns);
+  }
+
+  /** @internal */
+  private static readonly XINCLUDE_NAMESPACES = Object.freeze({
+    xi2001: "http://www.w3.org/2001/XInclude",
+    xi2003: "http://www.w3.org/2003/XInclude",
+  });
+
+  /** @internal */
+  private static readonly XINCLUDE_QUERY =
+    "descendant-or-self::xi2001:include[not(ancestor::xi2001:include) and not(ancestor::xi2003:include)] | " +
+    "descendant-or-self::xi2003:include[not(ancestor::xi2001:include) and not(ancestor::xi2003:include)]";
+
+  doXinclude(
+    options: ParseOptions | number = XML.ParseOptions.DEFAULT_XML,
+    { safeCopy = true }: { safeCopy?: boolean } = {},
+    block?: (options: ParseOptions) => void,
+  ): this {
+    if (typeof options === "number") options = new XML.ParseOptions(options);
+    if (block !== undefined) block(options);
+
+    if (safeCopy && usesLibxml()) {
+      this.xpath(Node.XINCLUDE_QUERY, Node.XINCLUDE_NAMESPACES).each((includeNode) => {
+        includeNode.safeProcessXinclude(options.toI());
+      });
+    } else {
+      this.processXincludes(options.toI());
+    }
+
+    return this;
   }
 
   get namespaceScopes(): Namespace[] {
@@ -658,7 +695,7 @@ export class Node {
 
     let rbNodeCache = nodeCaches.get(rbNewParentDoc);
     if (rbNodeCache === undefined) nodeCaches.set(rbNewParentDoc, (rbNodeCache = new Map()));
-    rbNodeCache.set(this.pointerId, this);
+    rbNodeCache.set(isParse5Node(this._node) ? this._node : this.pointerId, this);
     rbNewParentDoc.decorate(this);
 
     return this;
@@ -821,7 +858,7 @@ export class Node {
   }
 
   toXml(options: { saveWith?: number; encoding?: string | null; indent?: number } = {}): string {
-    options.saveWith ||= SaveOptions.DEFAULT_XML;
+    options.saveWith ??= SaveOptions.DEFAULT_XML;
     return this.serialize(options);
   }
 
@@ -829,7 +866,7 @@ export class Node {
     io: StringIO<string | Uint8Array>,
     options: { saveWith?: number; encoding?: string | null; indent?: number } = {},
   ): void {
-    options.saveWith ||= SaveOptions.DEFAULT_XML;
+    options.saveWith ??= SaveOptions.DEFAULT_XML;
     this.writeTo(io, options);
   }
 
@@ -869,7 +906,7 @@ export class Node {
     };
     const encoding =
       opts.encoding || opts[0] || (this.document as { encoding?: string | null } | null)?.encoding;
-    const saveOptions = opts.saveWith || opts[1] || SaveOptions.FORMAT;
+    const saveOptions = opts.saveWith ?? opts[1] ?? SaveOptions.FORMAT;
     const indentTimes = opts.indent ?? 2;
     const indentText = opts.indentText || " ";
 
@@ -904,7 +941,7 @@ export class Node {
     saveOption: number,
     options: { saveWith?: number; encoding?: string | null },
   ): string {
-    if (!options.saveWith) options.saveWith = saveOption;
+    if (options.saveWith == null) options.saveWith = saveOption;
     return this.serialize(options);
   }
 
@@ -1015,6 +1052,29 @@ export class Node {
     nokoXmlNodeProcessXincludeSubtree(cNode, flags);
 
     return this;
+  }
+
+  /** @internal */
+  protected safeProcessXinclude(flags: number): null {
+    if (isParse5Node(this._node)) return Parse5.xincludeProcessTreeFlags();
+    const libxml = Nokogiri.LibXml2!;
+    const cNode = this.pointerId;
+
+    if (!libxml.XmlTreeCommonStruct.parent(cNode)) {
+      throw new RuntimeError("cannot process XInclude on an unlinked <xi:include> node");
+    }
+
+    const cCopy = libxml.xmlDocCopyNode(cNode, libxml.XmlTreeCommonStruct.doc(cNode), 1);
+    if (!cCopy) {
+      throw new RuntimeError("Could not copy node for xinclude substitution");
+    }
+
+    libxml.xmlReplaceNode(cNode, cCopy);
+    nokoXmlDocumentPinNode(cNode, this.document);
+
+    nokoXmlNodeProcessXincludeSubtree(cCopy, flags);
+
+    return null;
   }
 
   /** @internal */
@@ -1359,7 +1419,7 @@ export function nokoXmlDocumentUnwrap(rbDocument: Document): object {
 }
 
 /** @internal */
-export const nodeCaches = new WeakMap<object, Map<number, Node>>();
+export const nodeCaches = new WeakMap<object, Map<number | object, Node>>();
 
 /** @internal */
 export function nokoXmlNodeWrap(
@@ -1368,7 +1428,6 @@ export function nokoXmlNodeWrap(
   rbDocument: unknown,
 ): Node {
   const isParse5 = typeof cNode !== "number";
-  const pointerId = isParse5 ? Parse5.parse5PointerId(cNode) : cNode;
   const type = isParse5
     ? Parse5.type.call({ _node: cNode })
     : Nokogiri.LibXml2!.XmlTreeCommonStruct.type(cNode);
@@ -1378,9 +1437,7 @@ export function nokoXmlNodeWrap(
 
   const nodeHasADocument = rbDocument !== null;
 
-  const rbNode = nodeHasADocument
-    ? nodeCaches.get(rbDocument as object)?.get(pointerId)
-    : undefined;
+  const rbNode = nodeHasADocument ? nodeCaches.get(rbDocument as object)?.get(cNode) : undefined;
   if (rbNode !== undefined) return rbNode;
 
   if (rbClass == null) {
@@ -1426,16 +1483,17 @@ export function nokoXmlNodeWrap(
     }
   }
 
-  const rbNewNode: Node = Object.create(rbClass.prototype) as Node;
-  Object.assign(rbNewNode, {
-    _node: isParse5 ? cNode : Nokogiri.LibXml2!.createNode(cNode),
-    document: rbDocument,
-  });
+  const rbNewNode = Object.create(rbClass.prototype) as {
+    _node: unknown;
+    document: unknown;
+  } & Node;
+  rbNewNode._node = isParse5 ? cNode : Nokogiri.LibXml2!.createNode(cNode);
+  rbNewNode.document = rbDocument;
 
   if (nodeHasADocument) {
     let rbNodeCache = nodeCaches.get(rbDocument as object);
     if (rbNodeCache === undefined) nodeCaches.set(rbDocument as object, (rbNodeCache = new Map()));
-    rbNodeCache.set(pointerId, rbNewNode);
+    rbNodeCache.set(cNode, rbNewNode);
     (rbDocument as Document).decorate(rbNewNode);
   }
 

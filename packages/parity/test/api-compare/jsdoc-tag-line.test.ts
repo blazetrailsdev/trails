@@ -9,7 +9,7 @@ import rule from "../../eslint/ruby-compat-needs-mri-citation.mjs";
 import { keptLineLeadingTag } from "../../eslint/no-freeform-comments.mjs";
 import { hasReceipt } from "../../eslint/unbacked-internal-needs-receipt.mjs";
 import { noRailsEquivalentReason } from "../../lib/api-compare/extract-ts-api.js";
-import { versionDir } from "../../../../vendor/sources.js";
+import { versionDir } from "../../lib/vendored-sources.js";
 
 /** A stand-in for `vendor/ruby/` at the pinned SHA, as the rule's own test
  *  builds one: reading the fetched tree would make the outcome depend on

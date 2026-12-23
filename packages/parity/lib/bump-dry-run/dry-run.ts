@@ -33,7 +33,7 @@
 import { execFile } from "child_process";
 import * as fs from "fs/promises";
 import * as path from "path";
-import { fileURLToPath, pathToFileURL } from "url";
+import { pathToFileURL } from "url";
 import { promisify } from "util";
 
 import {
@@ -73,6 +73,7 @@ import {
   testLedgerPath,
 } from "../api-compare/bump-ledger.js";
 import { outputDir } from "../output-dir.js";
+import { ROOT_DIR as ROOT } from "../root.js";
 
 export const description =
   "dry-run a vendored source bump: every gate against the new upstream tree";
@@ -101,9 +102,9 @@ async function missingOf(rel: string): Promise<Map<string, Set<string>>> {
   return m;
 }
 
-const { fetchCandidate } = await import("../../../../vendor/fetch.js");
-const { SOURCES, targetLibPaths, testPathsManifest, vendoredRoot } =
-  await import("../../../../vendor/sources.js");
+const { fetchCandidate } = await import("../vendor-fetch.js");
+const { SOURCES, targetLibPaths, testPathsManifest, VENDOR_DIR, vendoredRoot } =
+  await import("../vendored.js");
 const { extractTargetApi } = await import("../api-compare/drift.js");
 const { compareArms } = await import("../api-compare/report-arms.js");
 const { buildReport, loadConcernHooks } = await import("../api-compare/extra-surface.js");
@@ -115,7 +116,6 @@ const { unresolvedLockCitations } = await import("../vendor-lock-citations.js");
 type Env = Record<string, string | undefined>;
 const run = promisify(execFile);
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const API_OUT = outputDir("api-compare");
 const TEST_OUT = outputDir("test-compare");
 
@@ -327,7 +327,10 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
   );
   const childEnv: Env = { ...env, API_COMPARE_SKIP_REGEN: "1" };
   const activeRoot = vendoredRoot(source.name);
-  const candidateRoot = await fetchCandidate(source, ref, { refresh: false });
+  const candidateRoot = await fetchCandidate(source, ref, {
+    refresh: false,
+    versionsDir: path.join(VENDOR_DIR, source.name),
+  });
   const packages = Object.keys(targetLibPaths(source, candidateRoot).libPaths);
   if ((await trackedDiff(env)).length > 0) {
     console.error(

@@ -18,10 +18,10 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import * as prettier from "prettier";
 import { explainConventions } from "./conventions.js";
+import { ROOT_DIR } from "./root.js";
 
 export const description = "generate (or --check) docs/ruby-ts-conventions.md from the live tables";
 
-const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const DOC_PATH = path.join(ROOT_DIR, "docs", "ruby-ts-conventions.md");
 
 async function render(): Promise<string> {

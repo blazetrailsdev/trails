@@ -1,5 +1,12 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
+import { buildTzinfoData } from "./tzinfo-data.mjs";
+
+const dataStatus = await buildTzinfoData();
+if (dataStatus !== 0) {
+  console.error("✗ `pnpm -C packages/tzinfo build:data` failed, so nothing was type-checked.");
+  process.exit(dataStatus);
+}
 
 const tscPath = path.join(
   process.cwd(),

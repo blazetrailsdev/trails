@@ -9,6 +9,8 @@
 // RFC 0155, not receipted here. Every row names the Rails `file:line` it covers.
 
 import { existsSync, readdirSync } from "fs";
+import { pathToFileURL } from "url";
+import { ROOT_DIR } from "../root.js";
 
 /** One Rails assertion the port cannot make. */
 export interface AssertionReceipt {
@@ -31,7 +33,10 @@ export interface AssertionReceipt {
   reason: string;
 }
 
-const ROOT_URL = new URL("../../../../", import.meta.url);
+const ROOT_URL = pathToFileURL(`${ROOT_DIR}/`);
+
+const subdirs = (parent: string): string[] =>
+  existsSync(new URL(parent, ROOT_URL)) ? readdirSync(new URL(parent, ROOT_URL)).sort() : [];
 
 /**
  * One record per Rails package, from every `packages/<pkg>/parity/assertion-receipts.ts`
@@ -39,8 +44,8 @@ const ROOT_URL = new URL("../../../../", import.meta.url);
  * export is named for it, in camelCase.
  */
 export const ASSERTION_RECEIPTS_BY_PACKAGE: Record<string, Record<string, AssertionReceipt[]>> = {};
-for (const parent of ["packages", "examples"])
-  for (const dir of readdirSync(new URL(parent, ROOT_URL)).sort()) {
+for (const parent of ["packages", "examples", "."])
+  for (const dir of parent === "." ? ["."] : subdirs(parent)) {
     const file = new URL(`${parent}/${dir}/parity/assertion-receipts.ts`, ROOT_URL);
     if (!existsSync(file)) continue;
     const records = (await import(file.href)) as Record<string, Record<string, AssertionReceipt[]>>;

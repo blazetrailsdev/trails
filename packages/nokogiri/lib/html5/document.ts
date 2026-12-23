@@ -3,11 +3,11 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 import type { Readable } from "../readable.js";
-import type { Node } from "./node.js";
 import { DocumentFragment } from "./document-fragment.js";
 import { HTML5 } from "../namespaces.js";
 import { XPathVisitor } from "../css/xpath-visitor.js";
-import { Document as XmlDocument, wrappedCDocument } from "../xml/document.js";
+import { Document as Html4Document } from "../html4/document.js";
+import { wrappedCDocument } from "../xml/document.js";
 import { Gumbo } from "../gumbo.js";
 
 type Parse5Document = DefaultTreeAdapterMap["document"];
@@ -19,7 +19,7 @@ export const QuirksMode = {
 } as const;
 
 /** @ts-expect-error TS2417: docs/porting/override-arity.md, "Override signature on the static side". */
-export class Document extends XmlDocument {
+export class Document extends Html4Document {
   declare document: Document;
 
   /** @internal */
@@ -30,7 +30,7 @@ export class Document extends XmlDocument {
 
   constructor(uri: string | null = null, externalId: string | null = null) {
     wrappedCDocument.current ??= htmlNewDoc(uri, externalId);
-    super();
+    super(uri, externalId);
   }
 
   override get url(): string | null {
@@ -128,24 +128,6 @@ export class Document extends XmlDocument {
 
   xpathDoctype(): XPathVisitor["doctype"] {
     return XPathVisitor.DoctypeConfig.HTML5;
-  }
-
-  /** @noRailsEquivalent CONVERGEABLE nokogiri-html4-document */
-  get metaEncoding(): string | null {
-    let meta: Node | null | undefined;
-    if ((meta = this.atXpath("//meta[@charset]") as Node | null)) {
-      return meta.get("charset") ?? null;
-    } else if ((meta = this.metaContentType())) {
-      return /charset\s*=\s*([\w-]+)/i.exec(meta.get("content") ?? "")?.[1] ?? null;
-    }
-    return null;
-  }
-
-  /** @internal */
-  private metaContentType(): Node | undefined {
-    return (this.xpath("//meta[@http-equiv and boolean(@content)]") as unknown as Node[]).find(
-      (node) => /^Content-Type$/i.test(node.get("http-equiv") ?? ""),
-    );
   }
 }
 

@@ -1,7 +1,9 @@
 import { readFile } from "fs/promises";
 import * as path from "path";
 import { describe, expect, it } from "vitest";
-import { activeVersion, SOURCES, sourceRoot } from "../../../vendor/sources.js";
+import { SOURCES } from "../../../vendor/sources.js";
+import { sourceRoot } from "../lib/vendored.js";
+import { activeVersion } from "../lib/vendored-sources.js";
 import { missingClones, PAPERS_RE, plan, toStage, type StagedFile } from "../lib/staged.js";
 
 const COMPARED = new Set(["rake", "thor"]);

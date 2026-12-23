@@ -52,13 +52,22 @@ export class Logger {
   /** @noRailsEquivalent PERMANENT */
   static readonly LogDevice = LogDevice;
 
-  /** @noRailsEquivalent PERMANENT */
-  progname: string | null = null;
+  private _progname: string | null = null;
   protected _formatter: LoggerFormatter | null = null;
   protected logdev: LogDevice | null = null;
   private _level: number = Severity.DEBUG;
   private levelOverride = new Map<Fiber, number>();
   private defaultFormatter!: Formatter;
+
+  /** @noRailsEquivalent PERMANENT */
+  get progname(): string | null {
+    return this._progname;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  set progname(progname: string | null) {
+    rbObjIvarSet(this, "@progname", progname);
+  }
 
   /** @noRailsEquivalent PERMANENT */
   get level(): number {
@@ -287,5 +296,6 @@ export class Logger {
 }
 
 Logger.prototype.log = Logger.prototype.add;
+rbDeclareIvar(Logger, "@progname", "_progname");
 rbDeclareIvar(Logger, "@level", "_level");
 rbDeclareIvar(Logger, "@formatter", "_formatter");

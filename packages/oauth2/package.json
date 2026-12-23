@@ -34,11 +34,16 @@
     "build": "tsc"
   },
   "dependencies": {
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/date": "workspace:*",
     "@blazetrails/hashie": "workspace:*",
+    "@blazetrails/jwt": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*"
   },
   "devDependencies": {
-    "@blazetrails/vitest-matchers": "workspace:*"
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
   },
   "engines": {
     "node": ">=26"

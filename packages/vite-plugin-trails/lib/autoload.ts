@@ -33,6 +33,8 @@ export function autoloadPlugin(
   resolveRoot?: (viteRoot: string) => string | Promise<string>,
 ): AutoloadPlugin {
   let root: string | undefined;
+  let viteRoot = "";
+  const ids = new Set<string>();
   return {
     name: "trails:autoload",
     enforce: "post",
@@ -44,6 +46,7 @@ export function autoloadPlugin(
     },
 
     async configResolved(config) {
+      viteRoot = config.root;
       root = resolveRoot === undefined ? config.root : await resolveRoot(config.root);
       if (resolveRoot === undefined || config.command === "build") return;
       (globalThis as Record<symbol, string>)[ROOT] = root;
@@ -55,9 +58,16 @@ export function autoloadPlugin(
     },
 
     resolveId(source, importer) {
+      if (source.endsWith(AUTOLOAD_FILE) && !source.startsWith("/@fs/")) {
+        const isAbsolute =
+          ids.has(source) || [viteRoot, root].some((dir) => source.startsWith(`${dir}/`));
+        return isAbsolute ? source : `${viteRoot}${source}`;
+      }
       if (source !== AUTOLOAD || importer === undefined) return null;
       const environment = importer.replace(/\?.*$/, "");
-      return `${environment.slice(0, environment.lastIndexOf("/config/"))}${AUTOLOAD_FILE}`;
+      const id = `${environment.slice(0, environment.lastIndexOf("/config/"))}${AUTOLOAD_FILE}`;
+      ids.add(id);
+      return id;
     },
 
     load(id) {

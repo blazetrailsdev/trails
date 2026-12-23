@@ -1,9 +1,75 @@
 # @blazetrails/oauth2
 
 The port of the `oauth2` gem 2.1.0 (`vendor/oauth2/v2.1.0/`), with the parts of
-`snaky_hash` 2.0.9 and `auth-sanitizer` 0.2.7 it uses. The port is in progress
-(RFC 0413): the configuration, `OAuth2.Error`, `OAuth2.FilteredAttributes` and
-the `SnakyHash` classes are here; the client is not yet.
+`snaky_hash` 2.0.9 and `auth-sanitizer` 0.2.7 it uses. RFC
+`0413-omniauth-oauth2-gem-port` is the design.
+
+## Use
+
+```ts
+import { OAuth2 } from "@blazetrails/oauth2";
+
+const client = new OAuth2.Client("client_id", "client_secret", {
+  site: "https://provider.example",
+});
+
+const url = client
+  .authCode()
+  .authorizeUrl({ redirect_uri: "https://app.example/callback", state: "…" });
+
+const token = await client
+  .authCode()
+  .getToken("the code", { redirect_uri: "https://app.example/callback" });
+const response = await token!.get("/api/me", { params: { fields: "name" } });
+response.status();
+await response.parsed();
+```
+
+The other grants are `client.password()`, `client.clientCredentials()`,
+`client.implicit()` and `client.assertion()`. Every method that sends a request
+returns a promise; the URL methods do not.
+
+Options are camelCase (`authorizeUrl`, `tokenMethod: "post"`, `authScheme:
+"basicAuth"`). Names that go on the wire are written as the protocol spells them
+(`redirect_uri`, `code_verifier`).
+
+## HTTP
+
+Ruby's `oauth2` sends requests through Faraday. This package sends them with the
+platform's `fetch`. To use something else, pass a function with the same shape
+to the connection's `adapter`:
+
+```ts
+import { OAuth2 } from "@blazetrails/oauth2";
+
+const client = new OAuth2.Client("id", "secret", { site: "https://provider.example" }, (b) => {
+  b.request("urlEncoded");
+  b.adapter(async (_url, _init) => ({
+    status: 200,
+    headers: [["content-type", "application/json"]],
+    arrayBuffer: async () => new TextEncoder().encode('{"access_token":"t"}').buffer,
+  }));
+});
+```
+
+- `connectionOpts: { request: { timeout: 5 } }` sets a timeout in seconds. A
+  timeout raises `OAuth2.TimeoutError`, and a failed connection
+  `OAuth2.ConnectionError`.
+- `fetch` has no per-request TLS, proxy or connect-timeout settings, so using the
+  default adapter with `ssl`, `proxy` or `request.openTimeout` raises
+  `NotImplementedError`. Pass an adapter that supports them.
+- A TLS certificate failure is thrown as `fetch` reports it, not as
+  `OAuth2.ConnectionError`.
+- `fetch` refuses a `GET` or `HEAD` request with a body.
+
+A redirect to another origin raises `OAuth2.Error`. With
+`allowCrossOriginRedirects: true` it is followed without the `Authorization`
+header, body or params.
+
+## Logging
+
+`OAUTH_DEBUG=true` logs each request and response to the client's `logger`, with
+tokens and secrets replaced:
 
 ```ts
 import { OAuth2 } from "@blazetrails/oauth2";

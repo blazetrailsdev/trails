@@ -1,3 +1,4 @@
+import "./test-helper.js";
 import type {} from "@blazetrails/vitest-matchers";
 import { afterEach, describe, expect, it } from "vitest";
 import "@blazetrails/activesupport/core-ext/string/inflections";

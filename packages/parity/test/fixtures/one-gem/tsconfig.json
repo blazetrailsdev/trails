@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "module": "NodeNext",
+    "composite": true,
+    "rootDir": "lib",
+    "outDir": "dist"
+  },
+  "include": ["lib/**/*.ts"]
+}

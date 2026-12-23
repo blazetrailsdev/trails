@@ -280,6 +280,16 @@ describe("String#unpack1", () => {
     expect(unpack1(new Uint8Array(0), "H*")).toBe("");
   });
 
+  it("reads H over every byte value, a view's own bytes and an explicit count", () => {
+    const every = Uint8Array.from({ length: 256 }, (_, i) => i);
+    const digits = Array.from(every, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    expect(unpack1(every, "H*")).toBe(digits);
+    expect(unpack1(every.subarray(250), "H*")).toBe("fafbfcfdfeff");
+    expect(unpack1(every, "H4", { offset: 9 })).toBe("090a");
+    expect(unpack(every.subarray(0, 4), "H4H3H*")).toEqual(["0001", "020", ""]);
+    expect(unpack(every.subarray(0, 4), "H2C")).toEqual(["00", 1]);
+  });
+
   it("answers nil when the string is short of an item's bytes", () => {
     expect(unpack1("ab", "@2l<")).toBeNull();
     expect(unpack1("", "E")).toBeNull();
@@ -731,6 +741,10 @@ describe("deleteAt", () => {
 });
 
 describe("aryJoin", () => {
+  it("joins an element by its to_str", () => {
+    expect(aryJoin(["a", { toStr: () => "b" }], ", ")).toBe("a, b");
+  });
+
   it("sends each element to_s, so a Symbol contributes its name", () => {
     expect(aryJoin([":analyze", ":verbose"], ", ")).toBe("analyze, verbose");
     expect(aryJoin([":a", "b", null, 1], ", ")).toBe("a, b, , 1");

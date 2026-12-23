@@ -216,9 +216,11 @@ PendingMigrationError.action("Run pending migrations", async () => {
 });
 
 export class ConcurrentMigrationError extends MigrationError {
+  static readonly DEFAULT_MESSAGE =
+    "Cannot run migrations because another migration process is currently running.";
   static readonly RELEASE_LOCK_FAILED_MESSAGE = "Failed to release advisory lock";
 
-  constructor(message = "Cannot run migrations because another migration is currently running.") {
+  constructor(message = ConcurrentMigrationError.DEFAULT_MESSAGE) {
     super(message);
     this.name = "ActiveRecord::ConcurrentMigrationError";
   }

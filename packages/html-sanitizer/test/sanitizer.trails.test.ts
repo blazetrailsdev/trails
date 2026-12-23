@@ -1,3 +1,4 @@
+import "./test-helper.js";
 import { describe, expect, test } from "vitest";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { HTML, HTML4, HTML5 } from "../lib/index.js";

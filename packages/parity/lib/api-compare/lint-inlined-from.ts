@@ -37,7 +37,7 @@ import { fileURLToPath } from "url";
 import type { ApiManifest, ClassInfo, InlinedFrom, MethodInfo } from "@blazetrails/parity/types";
 import { rubyFileToTs } from "@blazetrails/parity/conventions";
 import { resolveModuleName } from "./compare.js";
-import { OUTPUT_DIR, ROOT_DIR, packageSrcDir } from "./config.js";
+import { OUTPUT_DIR, ROOT_DIR, enrolledHere, packageSrcDir } from "./config.js";
 import {
   INLINED_FROM_PAIRS_FILE,
   inheritedModules,
@@ -54,7 +54,7 @@ export const description =
  * The packages whose missing-tag arm gates. Only-grow: a package joins in the
  * PR that converts its constructors, and none leaves to turn a red run green.
  */
-export const MISSING_TAG_PACKAGES: readonly string[] = [
+export const MISSING_TAG_PACKAGES = enrolledHere([
   "actioncable",
   "actioncontroller",
   "actiondispatch",
@@ -76,6 +76,7 @@ export const MISSING_TAG_PACKAGES: readonly string[] = [
   "omniauth",
   "omniauth-rails-csrf-protection",
   "omniauth-openid",
+  "omniauth-oauth2",
   "rack-openid",
   "oauth2",
   "snaky-hash",
@@ -89,7 +90,7 @@ export const MISSING_TAG_PACKAGES: readonly string[] = [
   "rails-email-validator",
   "useragent",
   "connection-pool",
-];
+]);
 
 export interface InlinedFromFinding {
   package: string;

@@ -1,3 +1,4 @@
+import "./test-helper.js";
 import { describe, expect, test, vi } from "vitest";
 import { ArgumentError, NotImplementedError, stderr } from "@blazetrails/ruby-compat";
 import * as Nokogiri from "@blazetrails/nokogiri";

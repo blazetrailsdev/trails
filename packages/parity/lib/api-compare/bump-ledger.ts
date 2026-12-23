@@ -12,7 +12,7 @@
 
 import * as fs from "fs/promises";
 import * as path from "path";
-import { SOURCES } from "../../../../vendor/sources.js";
+import { SOURCES } from "../vendored.js";
 import { ROOT_DIR } from "./config.js";
 import { rubyFileToTs, rubyMethodToTs } from "../conventions.js";
 import { type BodyPin, type PinKey, comparePinKeys, currentDigests, keyOf } from "./body-pins.js";

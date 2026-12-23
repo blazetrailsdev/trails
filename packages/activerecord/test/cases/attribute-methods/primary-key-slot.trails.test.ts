@@ -5,6 +5,8 @@ import { AttributeMethods } from "../../../lib/namespaces.js";
 import { adapterDouble, establishConnectionTo } from "../../support/adapter-double.js";
 import { fixtures } from "../../support/use-fixtures.js";
 
+type Spied = Record<string, () => unknown>;
+
 describe("per-instance @primary_key slot", () => {
   fixtures({}, { useTransactionalTests: false });
 
@@ -127,10 +129,10 @@ describe("per-instance @primary_key slot", () => {
 
     const read = (name: string) => ({ author_id: 1, id: 2 })[name];
     const parent = new Parent();
-    vi.spyOn(parent as never, "_readAttribute").mockImplementation(read as never);
+    vi.spyOn(parent as unknown as Spied, "_readAttribute").mockImplementation(read as never);
     expect(parent.id).toEqual([1, 2]);
     const child = new Child();
-    vi.spyOn(child as never, "_readAttribute").mockImplementation(read as never);
+    vi.spyOn(child as unknown as Spied, "_readAttribute").mockImplementation(read as never);
     expect(child.id).toBe(2);
   });
 

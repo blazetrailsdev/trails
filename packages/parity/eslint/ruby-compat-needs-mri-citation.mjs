@@ -30,7 +30,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { lineLeadingTagReasons } from "./jsdoc-tag-line.mjs";
-import { versionDir } from "../../../vendor/sources.ts";
+import { versionDir } from "../lib/vendored-sources.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 

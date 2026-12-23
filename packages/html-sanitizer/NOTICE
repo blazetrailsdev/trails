@@ -5,7 +5,7 @@ This package is a TypeScript port of:
 
   rails-html-sanitizer v1.7.2 (https://github.com/rails/rails-html-sanitizer), licensed under MIT
   loofah v2.25.3 (https://github.com/flavorjones/loofah), licensed under MIT
-  crass v1.0.6 (https://github.com/rgrove/crass), licensed under MIT
+  crass v1.0.10 (https://github.com/rgrove/crass), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 
@@ -13,7 +13,7 @@ Original copyrights:
 
   rails-html-sanitizer — Copyright (c) 2013-2023 Rafael Mendonça França, Kasper Timm Hansen, Mike Dalessio
   loofah — Copyright (c) 2009 -- 2018 by Mike Dalessio, Bryan Helmkamp
-  crass — Copyright (c) 2020 Ryan Grove (ryan@wonko.com)
+  crass — Copyright Ryan Grove <ryan@wonko.com>
 
 MIT-LICENSE (rails-html-sanitizer)
 ----------------------------------
@@ -71,7 +71,7 @@ THE SOFTWARE.
 LICENSE (crass)
 ---------------
 
-Copyright (c) 2020 Ryan Grove (ryan@wonko.com)
+Copyright Ryan Grove <ryan@wonko.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the ‘Software’), to deal in

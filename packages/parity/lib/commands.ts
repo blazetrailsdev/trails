@@ -5,16 +5,27 @@
  * ordered list of gates, each with the arguments it is called with; the
  * arguments given on the command line go to the last step, and the chain's
  * `env` is set for the first step only, as `VAR=1 a && b args` had it. An
- * `exec` row runs a program that is not a parity module, with no shell.
+ * `exec` row runs a program that is not a parity module, with no shell. A
+ * `fromCwd` gate keeps the caller's working directory; the others run in the
+ * directory of the `parity.config.ts` nearest it.
  */
 export type Step = readonly [gate: string, ...args: string[]];
 
 export type Command =
-  | { module: string; args?: readonly string[]; heap?: number }
+  | { module: string; args?: readonly string[]; heap?: number; fromCwd?: true }
   | { chain: readonly Step[]; env?: Readonly<Record<string, string>> }
   | { exec: readonly [string, ...string[]]; description: string };
 
 const LINT_HEAP = 10240;
+
+/** The gates that read files only the trails repository has; the bin refuses them elsewhere. */
+export const TRAILS_ONLY: ReadonlySet<string> = new Set(
+  `parity:app parity:api:conventions parity:api:deps parity:api:deps:lint parity:api:drift
+  parity:api:receipts:gate parity:bump:dry-run parity:bump:stories parity:changed parity:guards parity:legacy-names parity:packages
+  parity:pipeline:query parity:pipeline:schema parity:pipeline:validate parity:pre-push
+  parity:ruby-compat:native parity:ruby-compat:native-forms parity:skips:stories parity:staged
+  parity:test:closure parity:types:casts stats:sync vendor:mirrors`.split(/\s+/),
+);
 
 export const COMMANDS: Readonly<Record<string, Command>> = {
   "parity:api": { module: "api-compare/orchestrate.ts" },
@@ -139,7 +150,7 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   "parity:skips:stories": { module: "api-compare/story-skip-conflicts.ts" },
   "parity:legacy-names": { module: "lint-legacy-script-names.ts" },
   "parity:api:conventions": { module: "conventions-doc.ts" },
-  "vendor:fetch": { module: "../../../vendor/fetch.ts" },
+  "vendor:fetch": { module: "vendor-fetch.ts", fromCwd: true },
   "parity:api:ruby-extract": { module: "api-compare/ruby-extract.ts" },
   "parity:api:deps:lint": { module: "api-compare/lint-deps.ts" },
   "parity:api:deps": {

@@ -3,10 +3,11 @@ import { createHash } from "crypto";
 import { existsSync, readFileSync } from "fs";
 import * as path from "path";
 import { isReleaseVersion } from "./release-version.js";
-import { SOURCES, sourceRoot, VENDOR_DIR, type UpstreamSource } from "../../../vendor/sources.js";
+import { SOURCES, sourceRoot, VENDOR_DIR } from "./vendored.js";
+import type { UpstreamSource } from "./vendored-sources.js";
+import { ROOT_DIR, parityConfig } from "./root.js";
 
-const ROOT_DIR = path.resolve(import.meta.dirname, "../../..");
-const RECORD = path.join(import.meta.dirname, "api-compare/constant-residue.json");
+const RECORD = path.join(ROOT_DIR, parityConfig.constantResidue ?? "parity/constant-residue.json");
 
 export const description = "regenerate and stage the generated files a commit's changes feed";
 

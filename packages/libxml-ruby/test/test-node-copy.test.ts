@@ -1,3 +1,4 @@
+import "./test-helper.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LibXML } from "../lib/libxml-ruby.js";
 import type { Node } from "../lib/node.js";

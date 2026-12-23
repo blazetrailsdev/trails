@@ -1,1 +1,3 @@
-{}
+{
+  "lightningcss@1.33.0": "MPL-2.0. A hard dependency of vite 8, installed unmodified from npm and never bundled into a published package."
+}

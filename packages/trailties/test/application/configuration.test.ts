@@ -218,6 +218,8 @@ async function app(trailsEnv: string): Promise<Application> {
   return application;
 }
 
+const sequential = { concurrent: false };
+
 describe("ConfigurationTest", () => {
   useInMemoryDatabaseUrl();
   const trailsEnv = env.TRAILS_ENV;
@@ -2982,7 +2984,7 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     expect(Trails.application!.root()).toEqual(new Pathname(await newApp()));
   });
 
-  it.sequential("the application root is Dir.pwd if there is no config.ru", async () => {
+  it("the application root is Dir.pwd if there is no config.ru", sequential, async () => {
     await File.deleteAsync(`${await t.appPath()}/config.ts`);
 
     await t.useFrameworks([]);
@@ -4971,7 +4973,7 @@ export class Foo extends ApplicationRecord {
     ]);
   });
 
-  it.sequential("PostgresqlAdapter.decode_dates is true by default for new apps", async () => {
+  it("PostgresqlAdapter.decode_dates is true by default for new apps", sequential, async () => {
     onTestFinished(() => {
       ActiveRecord.ActiveRecord.ConnectionAdapters.PostgreSQLAdapter.decodeDates = false;
     });
@@ -4985,8 +4987,9 @@ export class Foo extends ApplicationRecord {
     expect(ActiveRecord.ActiveRecord.ConnectionAdapters.PostgreSQLAdapter.decodeDates).toBe(true);
   });
 
-  it.sequential(
+  it(
     "PostgresqlAdapter.decode_dates is false by default for upgraded apps",
+    sequential,
     async () => {
       onTestFinished(() => {
         ActiveRecord.ActiveRecord.ConnectionAdapters.PostgreSQLAdapter.decodeDates = false;
@@ -5005,8 +5008,9 @@ export class Foo extends ApplicationRecord {
     },
   );
 
-  it.sequential(
+  it(
     "PostgresqlAdapter.decode_dates can be configured via config.active_record.postgresql_adapter_decode_dates",
+    sequential,
     async () => {
       onTestFinished(() => {
         ActiveRecord.ActiveRecord.ConnectionAdapters.PostgreSQLAdapter.decodeDates = false;

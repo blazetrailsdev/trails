@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { builtinModules } from "node:module";
-import { join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseAst, type Plugin, type UserConfig } from "vite";
 import {
@@ -166,7 +166,8 @@ function trailsPackageUrls(chatOnly: Set<string>): Plugin {
           const output = bundle[file];
           if (output?.type !== "chunk") continue;
           for (const next of [...output.imports, ...output.dynamicImports]) queue.push(next);
-          for (const next of output.referencedFiles) if (!skip.has(next)) queue.push(next);
+          for (const next of Object.keys(bundle))
+            if (!skip.has(next) && output.code.includes(basename(next))) queue.push(next);
         }
         return seen;
       };
@@ -306,7 +307,7 @@ export function runtimeConfig(from = ""): UserConfig {
       importMetaPaths(),
       offlinePrecache(chatOnly),
     ],
-    worker: { format: "es" },
+    worker: { format: "es", rolldownOptions: { output: { keepNames: true } } },
     resolve: {
       alias: [
         { find: /^node:buffer$/, replacement: "buffer" },
@@ -316,8 +317,10 @@ export function runtimeConfig(from = ""): UserConfig {
         },
       ],
     },
-    esbuild: { keepNames: true },
-    build: { target: "esnext", rollupOptions: { preserveEntrySignatures: "strict" } },
+    build: {
+      target: "esnext",
+      rolldownOptions: { preserveEntrySignatures: "strict", output: { keepNames: true } },
+    },
     optimizeDeps: {
       include: [
         "path-browserify",
@@ -328,7 +331,7 @@ export function runtimeConfig(from = ""): UserConfig {
         "@hotwired/turbo-rails",
       ].map((name) => `${from}${name}`),
       exclude: [`${from}@sqlite.org/sqlite-wasm`, "wasm-vips"],
-      esbuildOptions: { keepNames: true, target: "esnext" },
+      rolldownOptions: { output: { keepNames: true }, transform: { target: "esnext" } },
     },
   };
 }

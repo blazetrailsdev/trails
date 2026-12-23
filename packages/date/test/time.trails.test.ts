@@ -614,6 +614,51 @@ describe("Time", () => {
       expect(Time.new("-05000-01-01 01:02:03").year).toBe(-5000);
     });
 
+    it("keeps the sub-second exact, past nine digits too", () => {
+      const parse = (string: string, precision?: number) =>
+        Time.new(string, { in: "UTC", precision });
+      const micro = parse("2000-12-31 23:59:59.000001");
+      expect(micro.nsec).toBe(1000);
+      expect(micro.subsec).toEqual(new Rational(1, 1_000_000));
+      expect(parse("2000-12-31 23:59:59.0").subsec).toBe(0);
+      expect(Time.new("2000-12-31 23:59:59.5 +09:00").toR()).toEqual(new Rational(1956549599, 2));
+
+      const pico = parse("2000-12-31 23:59:59.123456789123", 12);
+      expect(pico.nsec).toBe(123456789);
+      expect(pico.subsec).toEqual(new Rational(123456789123n, 10n ** 12n));
+      expect(parse("2000-12-31 23:59:59.12345678912345678901", 20).subsec).toEqual(
+        new Rational(12345678912345678901n, 10n ** 20n),
+      );
+      expect(parse("2000-12-31 23:59:59.123456789123").subsec).toEqual(
+        new Rational(123456789, 1_000_000_000),
+      );
+    });
+
+    it("parses up to nine sub-second digits without Rational arithmetic", () => {
+      const spies = (["add", "mul", "quo", "mod"] as const).map((op) =>
+        vi.spyOn(Rational.prototype, op),
+      );
+      expect(Time.new("2026-12-22 10:20:30.123456", { in: "UTC" }).nsec).toBe(123456000);
+      const calls = spies.flatMap((spy) => spy.mock.calls);
+      for (const spy of spies) spy.mockRestore();
+      expect(calls).toEqual([]);
+    });
+
+    it("does not carry a parsed sub-second into the next Time", () => {
+      expect(() => Time.new("2000-13-31 23:59:59.5")).toThrow(ArgumentError);
+      expect(Time.new(2000, 1, 1, 0, 0, 0).nsec).toBe(0);
+
+      let built: Time | undefined;
+      class Stamp extends Time {
+        constructor(...args: ConstructorParameters<typeof Time>) {
+          built = new Time(2000, 1, 1, 0, 0, 0);
+          super(...args);
+        }
+      }
+      expect(Stamp.new("2000-12-31 23:59:59.5").nsec).toBe(500_000_000);
+      expect(built?.nsec).toBe(0);
+    });
+
     it("truncates the sub-second to `precision:` digits", () => {
       expect(Time.new("2000-12-31 23:59:59.56789", { precision: 3 }).nsec).toBe(
         Time.new("2000-12-31 23:59:59.567").nsec,

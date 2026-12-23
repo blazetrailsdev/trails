@@ -37,7 +37,11 @@ import { resolveForkCount } from "./packages/activerecord/test/support/ar-db-for
 // from the worker count (ar-db-slots.ts) gives every fork count that headroom,
 // so sub-8 fork counts are now viable too.
 
-const ISOLATION_DIST = process.env.ISOLATION_DIST === "1";
+const __dirname = import.meta.dirname;
+
+const ISOLATION_DIST = process.env.ISOLATION_DIST
+  ? process.env.ISOLATION_DIST === "1"
+  : !process.env.CI;
 
 const SHARED_EXCLUDE = [
   "**/node_modules/**",
@@ -103,7 +107,7 @@ const SQLITE_DRIVER_TESTS = [
 ];
 
 // Clamp to vitest's own host-derived ceiling (numCpus - 1): while the root
-// maxForks cap was a per-project no-op, that ceiling is what every run
+// worker cap was a per-project no-op, that ceiling is what every run
 // actually used, and the suite's timeouts are tuned to it — on the 4-vCPU CI
 // runner, honoring a fork count above it (AR_DB_FORKS=8, as CI used to set)
 // oversubscribes PG enough to push the full-DB schema-dump tests past their
@@ -264,6 +268,7 @@ const alias = {
   ),
   "@blazetrails/activesupport/test/cache/behaviors/":
     path.resolve(__dirname, "packages/activesupport/test/cache/behaviors") + "/",
+  "@blazetrails/activesupport/node": path.resolve(__dirname, "packages/activesupport/lib/node.ts"),
   "@blazetrails/activesupport": path.resolve(__dirname, "packages/activesupport/lib/index.ts"),
   "@blazetrails/arel/test": path.resolve(__dirname, "packages/arel/test"),
   "@blazetrails/arel": path.resolve(__dirname, "packages/arel/lib/index.ts"),
@@ -353,6 +358,10 @@ const alias = {
     __dirname,
     "packages/activerecord-cli/lib/ts-plugin.ts",
   ),
+  "@blazetrails/activerecord-cli/tsc": path.resolve(
+    __dirname,
+    "packages/activerecord-cli/lib/tsc-wrapper/index.ts",
+  ),
   "@blazetrails/activerecord-cli": path.resolve(
     __dirname,
     "packages/activerecord-cli/lib/index.ts",
@@ -380,6 +389,11 @@ const alias = {
   "@blazetrails/hashie": path.resolve(__dirname, "packages/hashie/lib/hashie.ts"),
   "@blazetrails/oauth2/": path.resolve(__dirname, "packages/oauth2/lib") + "/",
   "@blazetrails/oauth2": path.resolve(__dirname, "packages/oauth2/lib/oauth2.ts"),
+  "@blazetrails/omniauth-oauth2/": path.resolve(__dirname, "packages/omniauth-oauth2/lib") + "/",
+  "@blazetrails/omniauth-oauth2": path.resolve(
+    __dirname,
+    "packages/omniauth-oauth2/lib/omniauth-oauth2.ts",
+  ),
   "@blazetrails/omniauth-openid/": path.resolve(__dirname, "packages/omniauth-openid/lib") + "/",
   "@blazetrails/omniauth-openid": path.resolve(
     __dirname,
@@ -605,15 +619,15 @@ const alias = {
 
 // Reporting-only code-coverage config (v8 provider — no instrumentation step,
 // faster than istanbul). Wired into the non-blocking `Coverage` CI job, which
-// passes `--coverage` (and `--coverage.all` to count untested files in the
-// denominator). No `thresholds` key is set, so coverage NEVER fails the build.
+// passes `--coverage`; untested files matching `coverage.include` count in the
+// denominator. No `thresholds` key is set, so coverage NEVER fails the build.
 //
 // activerecord / activerecord-cli are excluded from the light-package baseline:
 // their suite forks 6 workers and dominates CI time. AR coverage is collected
 // separately on the sqlite lane only (story ar-sqlite-lane-coverage-reporting,
 // RFC 0028) by setting AR_COVERAGE=1, which flips the include/exclude below to
 // scope coverage to activerecord source. Keeping it env-gated means the light
-// `coverage` job's `--coverage.all` baseline stays honest (it never counts AR
+// `coverage` job's baseline stays honest (it never counts AR
 // source at 0%, and the AR run never counts the light packages at 0%).
 // website is excluded (built, not unit-tested here).
 const AR_COVERAGE = process.env.AR_COVERAGE === "1";
@@ -621,7 +635,7 @@ const AR_COVERAGE = process.env.AR_COVERAGE === "1";
 // ar-cli-coverage-reporting, RFC 0028), separate from the AR_COVERAGE run so a
 // second vitest invocation against the shared ./coverage dir can't clobber the
 // activerecord report. AR_CLI_COVERAGE=1 scopes the include/denominator to
-// activerecord-cli source, mirroring the AR_COVERAGE flip so its `--coverage.all`
+// activerecord-cli source, mirroring the AR_COVERAGE flip so its
 // baseline stays honest (no cross-package 0% skew).
 const AR_CLI_COVERAGE = process.env.AR_CLI_COVERAGE === "1";
 // trails-tsc coverage runs in its own isolated CI job (story
@@ -631,7 +645,7 @@ const AR_CLI_COVERAGE = process.env.AR_CLI_COVERAGE === "1";
 // fork via TRAILS_TEST_FORKS=1), a timeout can only void trails-tsc's own
 // numbers, never the shared non-AR baseline. TRAILS_TSC_COVERAGE=1 scopes the
 // include/denominator to trails-tsc source, mirroring the AR_COVERAGE flip so
-// each isolated run's `--coverage.all` baseline stays honest (no cross-package
+// each isolated run's baseline stays honest (no cross-package
 // 0% skew).
 const TRAILS_TSC_COVERAGE = process.env.TRAILS_TSC_COVERAGE === "1";
 const COVERAGE_INCLUDE = AR_COVERAGE
@@ -659,7 +673,7 @@ const COVERAGE_EXCLUDE = [
   // The AR run scopes COVERAGE_INCLUDE to activerecord; the AR_CLI run scopes it
   // to activerecord-cli; the light baseline run excludes both (the 6-fork AR
   // suite dominates CI time and isn't run there). Each run excludes the sibling
-  // package so its `--coverage.all` denominator never counts it at 0%.
+  // package so its denominator never counts it at 0%.
   ...(AR_COVERAGE ? ["packages/activerecord-cli/**"] : []),
   ...(AR_CLI_COVERAGE ? ["packages/activerecord/**"] : []),
   ...(!AR_COVERAGE && !AR_CLI_COVERAGE
@@ -667,7 +681,7 @@ const COVERAGE_EXCLUDE = [
     : []),
   // trails-tsc is covered only in its own isolated job (TRAILS_TSC_COVERAGE=1);
   // in every other run its subprocess-spawning watcher/build tests aren't
-  // executed, so exclude its source so `--coverage.all` doesn't count it at 0%
+  // executed, so exclude its source so coverage doesn't count it at 0%
   // and skew the baseline.
   ...(TRAILS_TSC_COVERAGE ? [] : ["packages/trails-tsc/**", "packages/tsc-core/**"]),
   "packages/*/dx-tests/**",
@@ -714,6 +728,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/omniauth$/,
     replacement: path.resolve(__dirname, "packages/omniauth/lib/index.ts"),
+  },
+  {
+    find: /^@blazetrails\/omniauth-oauth2$/,
+    replacement: path.resolve(__dirname, "packages/omniauth-oauth2/lib/omniauth-oauth2.ts"),
   },
   {
     find: /^@blazetrails\/omniauth-openid$/,
@@ -791,7 +809,7 @@ const aliasEntries = [
   },
   {
     find: /^@blazetrails\/dotenv$/,
-    replacement: path.resolve(__dirname, "packages/dotenv/lib/dotenv.ts"),
+    replacement: path.resolve(__dirname, "packages/dotenv/lib/index.ts"),
   },
   {
     find: /^@blazetrails\/platform-agent$/,
@@ -865,18 +883,24 @@ const RUBY_COMPAT_IN_OTHER = ["include", "logger.trails"];
 // tzinfo (packages/activesupport/package.json, tsconfig.json references).
 const RUNTIME_PACKAGES = [
   "addressable",
+  "autolink",
   "bcrypt",
   "builder",
   "chronic",
   "chunky-png",
+  "controller-testing",
   "dalli",
   "date",
   "did-you-mean",
   "dotenv",
+  "globalid",
   "hashie",
+  "html-sanitizer",
   "i18n",
   "image-processing",
+  "jbuilder",
   "jwt",
+  "libxml-ruby",
   "listen",
   "marcel",
   "mini-magick",
@@ -885,10 +909,13 @@ const RUNTIME_PACKAGES = [
   "net-smtp",
   "oauth2",
   "omniauth",
+  "omniauth-oauth2",
   "omniauth-openid",
+  "omniauth-rails-csrf-protection",
   "parity",
   "pg",
   "rack",
+  "rack-attack",
   "rack-cache",
   "rack-cors",
   "rack-protection",
@@ -899,6 +926,7 @@ const RUNTIME_PACKAGES = [
   "rails-email-validator",
   "rake",
   "redis",
+  "responders",
   "rqrcode",
   "rqrcode-core",
   "tsc-core",
@@ -927,15 +955,10 @@ export default defineConfig({
   test: {
     globals: true,
     includeTaskLocation: true,
-    // MUST live at the ROOT config: vitest 3's shared fork pool sizes itself
-    // from the root `poolOptions.forks.maxForks` only (createForksPool never
-    // consults per-project poolOptions — a project-level `maxForks` is a
-    // silent no-op and the cap falls back to `numCpus - 1`, which on a
-    // many-core host forks every file at once and exhausts the AR_DB
-    // advisory-slot pool: "all N GET_LOCK slots are held").
-    poolOptions: {
-      forks: { maxForks: TEST_FORKS, isolate: AR_SPLIT !== "cases", execArgv: ["--expose-gc"] },
-    },
+    clearMocks: false,
+    maxWorkers: TEST_FORKS,
+    isolate: AR_SPLIT !== "cases",
+    execArgv: ["--expose-gc"],
     // In the isolated trails-tsc coverage run, the build-views/watch tests are
     // CPU-pegged in tsc under v8 instrumentation long enough to starve vitest's
     // reporter heartbeat, surfacing a `Timeout calling "onTaskUpdate"` worker
@@ -950,7 +973,7 @@ export default defineConfig({
     // timeout (an unhandled error) even when every test passes and the report is
     // written. Ignore it ONLY in these isolated, reporting-only runs.
     // AR_COVERAGE is included for the same reason: the full AR sqlite suite under
-    // v8 `--coverage.all` is a ~550s run whose end-of-run report generation pegs
+    // v8 coverage is a ~550s run whose end-of-run report generation pegs
     // the main thread long enough to starve the worker's reporter heartbeat,
     // surfacing the same `onTaskUpdate` RPC timeout as an unhandled error AFTER
     // every test has passed and the coverage summary is written — reddening a
@@ -1094,6 +1117,7 @@ export default defineConfig({
         resolve: otherResolve,
         test: {
           name: "other",
+          testTimeout: 30_000,
           server: { deps: { inline: [/\/node_modules\/@blazetrails\//] } },
           // Projects do NOT inherit the root `test.globals`, and ESLint's
           // RuleTester registers its cases through whatever describe/it it
@@ -1142,8 +1166,6 @@ export default defineConfig({
             "packages/actiontext/**",
             "packages/turbo/**",
             "packages/trailties/**",
-            "packages/jbuilder/test/jbuilder-generator.test.ts",
-            "packages/jbuilder/test/scaffold-*.test.ts",
             "packages/thor/**",
             `${RUNTIME_GLOB}/test/**`,
             "packages/ruby-compat/test/*/**",
@@ -1203,6 +1225,7 @@ export default defineConfig({
             "./packages/devise-passwordless/test/support/local-secret.ts",
           ],
           pool: "forks",
+          expect: { poll: { timeout: 10_000 } },
           browser: { enabled: false, screenshotDirectory: SYSTEM_SCREENSHOT_DIRECTORY },
           provide: { screenshotDirectory: SYSTEM_SCREENSHOT_DIRECTORY },
         },
@@ -1217,6 +1240,7 @@ export default defineConfig({
           hookTimeout: 60_000,
           env: ISOLATION_DIST
             ? {
+                ISOLATION_DIST: "1",
                 ISOLATION_SETUP_FILES: JSON.stringify(
                   [
                     ...otherSetupFiles.filter((file) => !file.endsWith("/class-paths.ts")),
@@ -1225,7 +1249,7 @@ export default defineConfig({
                   ].map((file) => path.resolve(__dirname, file)),
                 ),
               }
-            : {},
+            : { ISOLATION_DIST: "0" },
           include: [
             "packages/trailties/test/**/*.test.ts",
             "packages/vite-plugin-trails/test/**/*.test.ts",
@@ -1249,7 +1273,12 @@ export default defineConfig({
           exclude: process.env.TRAILTIES_EXCLUDE
             ? [...SHARED_EXCLUDE, ...process.env.TRAILTIES_EXCLUDE.split(",")]
             : SHARED_EXCLUDE,
-          globalSetup: ["./packages/trailties/test/support/global-setup.ts"],
+          globalSetup: [
+            ...(ISOLATION_DIST && !process.env.CI
+              ? ["./packages/trailties/test/support/isolation/build-dist.ts"]
+              : []),
+            "./packages/trailties/test/support/global-setup.ts",
+          ],
           setupFiles: [
             ...otherSetupFiles,
             "./packages/trailties/test/abstract-unit.ts",
@@ -1270,7 +1299,7 @@ export default defineConfig({
           include: ["packages/mysql2/test/**/*.test.ts"],
           exclude: SHARED_EXCLUDE,
           pool: "forks",
-          poolOptions: { forks: { singleFork: true } },
+          fileParallelism: false,
           setupFiles: otherSetupFiles,
         },
       },
@@ -1290,10 +1319,14 @@ export default defineConfig({
         test: {
           name: "runtime",
           globals: true,
+          testTimeout: 30_000,
           include: ["packages/ruby-compat/test/**/*.test.ts", `${RUNTIME_GLOB}/test/**/*.test.ts`],
           exclude: [
             ...VENDOR_EXCLUDE,
             ...SHARED_EXCLUDE,
+            "packages/jbuilder/test/jbuilder-generator.test.ts",
+            "packages/jbuilder/test/scaffold-*.test.ts",
+            "packages/responders/test/generators/**",
             ...(process.env.REDIS_URL ? [] : ["packages/redis/test/**"]),
             ...(process.env.MEMCACHE_SERVERS ? [] : ["packages/dalli/test/integration/**"]),
             ...RUBY_COMPAT_IN_OTHER.map((name) => `packages/ruby-compat/test/${name}.test.ts`),

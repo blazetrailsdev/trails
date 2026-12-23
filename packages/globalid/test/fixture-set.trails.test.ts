@@ -1,3 +1,4 @@
+import "./helper.js";
 import { GlobalID } from "../lib/global-id.js";
 import { describe, it, expect, afterEach } from "vitest";
 import { extend } from "@blazetrails/activesupport";

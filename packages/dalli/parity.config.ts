@@ -34,8 +34,6 @@ export default {
           "pipeline_timed_out!",
           "pipeline_complete?",
           "held_replies?",
-          "quiet_responses_pending?",
-          "drain_pending_quiet_responses",
           "verify_pipelined_state",
           "pipelined_get",
           "pipelined_get_interleaved",

@@ -100,12 +100,12 @@ function trailsRelKey(filename) {
 }
 
 /**
- * Repo-relative path (`packages/activerecord/lib/…`) for exclude-list lookup.
+ * Repo-relative path (`packages/activerecord/test/cases/…`) for exclude-list lookup.
  * Derived from `trailsRelKey` so the path shape has a single source of truth.
  */
 function repoRel(filename) {
   const key = trailsRelKey(filename);
-  return key ? `packages/activerecord/lib/${key}` : null;
+  return key ? `packages/activerecord/test/cases/${key}` : null;
 }
 
 function normalizeDesc(s) {

@@ -22,7 +22,7 @@
  * `vendor/tzinfo/v2.0.6/test/tzinfo-data2` → `packages/tzinfo/test/tzinfo-data2`
  * (location `tzinfo-data2`), formatted with prettier after generation.
  */
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { stripTypeScriptTypes } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -153,7 +153,8 @@ async function rubyFiles(dir: string): Promise<string[]> {
 }
 
 /**
- * Writes every module under `out`, answering the paths written. A `null`
+ * Writes every module under `out`, answering the paths written. Each file is
+ * renamed into place, so a concurrent reader never finds one missing. A `null`
  * location writes no `LOCATION`, as the tzinfo-data gem's own `data.rb` has
  * none, and `"js"` writes each module as a {@link definition}.
  */
@@ -163,11 +164,37 @@ export async function generate(
   location: string | null,
   ext: "ts" | "js" = "ts",
 ): Promise<string[]> {
+  await mkdir(dirname(out), { recursive: true });
+  const stage = await mkdtemp(`${out}-`);
+  try {
+    const written: string[] = [];
+    for (const staged of await write(src, stage, location, ext)) {
+      const target = join(out, relative(stage, staged));
+      await mkdir(dirname(target), { recursive: true });
+      await rename(staged, target);
+      written.push(target);
+    }
+    const kept = new Set(written);
+    for (const entry of await readdir(out, { withFileTypes: true, recursive: true })) {
+      const file = join(entry.parentPath, entry.name);
+      if (!entry.isDirectory() && !kept.has(file)) await rm(file, { force: true });
+    }
+    return written;
+  } finally {
+    await rm(stage, { recursive: true, force: true });
+  }
+}
+
+async function write(
+  src: string,
+  out: string,
+  location: string | null,
+  ext: "ts" | "js",
+): Promise<string[]> {
   const emit = async (target: string, ts: string) => {
     await writeFile(target, ext === "js" ? definition(ts) : ts);
   };
   const dataDir = join(src, "tzinfo", "data");
-  await rm(out, { recursive: true, force: true });
   const written: string[] = [];
   const loadPath: string[] = [`  "tzinfo/data": () => import("./tzinfo/data.js"),`];
   const provided: [key: string, rel: string][] = [["tzinfo/data", "tzinfo/data"]];

@@ -9,7 +9,7 @@ import { Trails } from "../../lib/trails.js";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
 type Counted = RouteSetLike & { calls: string[]; draw(block: DrawCallback): void };
-const trails = new URL("../../lib/trails.js", import.meta.url).href;
+const trails = new URL("../../lib/trails.ts", import.meta.url).href;
 const makeRouteSet = (): Counted => {
   const r: Counted = {
     disableClearAndFinalize: false,

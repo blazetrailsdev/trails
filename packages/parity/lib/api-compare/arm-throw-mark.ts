@@ -38,7 +38,8 @@
  */
 
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
-import parityConfig from "../../../../parity.config.js";
+import { enrolledHere } from "./config.js";
+import { parityConfig } from "../root.js";
 
 /** The gate key of each package's `arm-throw-mark.json`. */
 export const MARK_GATE = "arm-throw";
@@ -52,7 +53,7 @@ export const GATED_TOKEN = "throw";
  * whole population, not per package, so there is no package this evidence
  * covers less well than another; a package seeded at 0 starts armed.
  */
-export const GATED_PACKAGES = [
+export const GATED_PACKAGES = enrolledHere([
   "abstractcontroller",
   "actioncable",
   "actioncontroller",
@@ -84,6 +85,7 @@ export const GATED_PACKAGES = [
   "omniauth",
   "omniauth-rails-csrf-protection",
   "omniauth-openid",
+  "omniauth-oauth2",
   "rack-openid",
   "oauth2",
   "snaky-hash",
@@ -98,7 +100,7 @@ export const GATED_PACKAGES = [
   "rack-attack",
   "redis",
   "dalli",
-] as const;
+]);
 
 export interface PackageMark {
   /** Rows in the package that drop at least one `throw`. */

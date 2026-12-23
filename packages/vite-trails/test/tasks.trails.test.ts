@@ -59,7 +59,7 @@ describe("vite.rake", () => {
     );
     await File.writeAsync(
       rootDir.join("package.json").toString(),
-      `{ "type": "module", "devDependencies": { "vite": "^7.0.0" } }`,
+      `{ "type": "module", "devDependencies": { "vite": "^8.0.0" } }`,
     );
     const application = rootDir.join("config/application.ts").toString();
     await FileUtils.mkdirPAsync(rootDir.join("config").toString());

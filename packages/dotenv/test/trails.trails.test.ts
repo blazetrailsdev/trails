@@ -70,10 +70,11 @@ describe("Dotenv::Trails outside its spec", () => {
     const { logger } = Dotenv.Trails;
     const block = () => "message";
     logger.info("prog", block);
-    const add = vi.fn(() => true);
-    Dotenv.Trails.logger = { add } as unknown as Logger;
+    const newLogger = new Logger(null);
+    const add = vi.spyOn(newLogger, "add");
+    Dotenv.Trails.logger = newLogger;
     expect(add).toHaveBeenCalledExactlyOnceWith(Logger.INFO, null, "prog", block);
-    (logger as unknown as { replay(logger: Logger): void }).replay({ add } as unknown as Logger);
+    (logger as ReplayLogger).replay(newLogger);
     expect(add).toHaveBeenCalledOnce();
   });
 

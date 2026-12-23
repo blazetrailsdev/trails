@@ -17,7 +17,7 @@ fi
 manifests=$(
   pnpm exec tsx --input-type=module -e "
     import parityConfig from './parity.config.ts';
-    import * as sources from './vendor/sources.ts';
+    import * as sources from './packages/parity/lib/vendored.ts';
     import { packageSrcDir, siblingUnits } from './packages/parity/lib/api-compare/config.ts';
     import { libPathsFromConfig } from './packages/parity/lib/config.ts';
     console.log(packageSrcDir(process.argv[1]));

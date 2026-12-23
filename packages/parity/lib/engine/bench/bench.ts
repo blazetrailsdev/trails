@@ -41,11 +41,9 @@ import {
   parseSpec,
 } from "./stack.js";
 import { outputDir } from "../../output-dir.js";
+import { ROOT_DIR } from "../../root.js";
 
-export const ROOT_DIR = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../../..",
-);
+export { ROOT_DIR };
 
 const OUTPUT_DIRS = [outputDir("api-compare"), outputDir("test-compare")];
 

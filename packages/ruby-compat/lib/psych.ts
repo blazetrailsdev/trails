@@ -184,7 +184,6 @@ export namespace Psych {
    */
   export const Emitter = PsychEmitter;
 
-  /* eslint-disable prefer-const */
   /**
    * `Psych.load_tags` (`vendor/ruby/v3.3.11/ext/psych/lib/psych.rb:736,741`): a tag to
    * the name of the class it loads as. Ruby's `attr_accessor`, so `Psych.loadTags = {}`
@@ -192,7 +191,8 @@ export namespace Psych {
    *
    * @noRailsEquivalent PERMANENT
    */
-  export let loadTags: Record<string, string> = Object.create(null) as Record<string, string>;
+  export declare let loadTags: Record<string, string>;
+  Psych.loadTags = Object.create(null) as Record<string, string>;
 
   /**
    * `Psych.dump_tags` (`vendor/ruby/v3.3.11/ext/psych/lib/psych.rb:737,742`): a class to
@@ -200,7 +200,8 @@ export namespace Psych {
    *
    * @noRailsEquivalent PERMANENT
    */
-  export let dumpTags = new Map<object, string>();
+  export declare let dumpTags: Map<object, string>;
+  Psych.dumpTags = new Map();
 
   /**
    * `Psych.domain_types` (`vendor/ruby/v3.3.11/ext/psych/lib/psych.rb:738,743`): a tag
@@ -208,10 +209,11 @@ export namespace Psych {
    *
    * @noRailsEquivalent PERMANENT
    */
-  export let domainTypes: Record<string, [string, (typeTag: string, value: unknown) => unknown]> =
-    Object.create(null) as Record<string, never>;
-
-  /* eslint-enable prefer-const */
+  export declare let domainTypes: Record<
+    string,
+    [string, (typeTag: string, value: unknown) => unknown]
+  >;
+  Psych.domainTypes = Object.create(null) as Record<string, never>;
 
   /**
    * `Psych.add_builtin_type` (`vendor/ruby/v3.3.11/ext/psych/lib/psych.rb:682-686`).
@@ -224,7 +226,7 @@ export namespace Psych {
   ): void {
     const domain = "yaml.org,2002";
     const key = ["tag", domain, typeTag].join(":");
-    domainTypes[key] = [key, block];
+    Psych.domainTypes[key] = [key, block];
   }
 
   /**

@@ -2,7 +2,9 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { activeVersion, SOURCES, VENDOR_DIR, vendoredRoot } from "../../../vendor/sources.js";
+import { SOURCES } from "../../../vendor/sources.js";
+import { VENDOR_DIR, vendoredRoot } from "../lib/vendored.js";
+import { activeVersion } from "../lib/vendored-sources.js";
 import { lockCitationCount, unresolvedLockCitations } from "../lib/vendor-lock-citations.js";
 
 const RAILS_LOCK = `vendor/rails/${activeVersion(SOURCES.find((s) => s.name === "rails")!)}/Gemfile.lock`;

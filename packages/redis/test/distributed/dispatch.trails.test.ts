@@ -1,6 +1,13 @@
-import { CannotDistribute, CommandError, Distributed, Redis } from "@blazetrails/redis";
+import {
+  CannotDistribute,
+  CommandError,
+  Distributed,
+  Redis,
+  type RedisOptions,
+} from "@blazetrails/redis";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NODES, PORT } from "../helper.js";
+import { RedisMock } from "../support/redis-mock.js";
 
 describe.runIf(process.env.REDIS_URL)("Distributed dispatch", () => {
   const opened: Distributed[] = [];
@@ -61,5 +68,26 @@ describe.runIf(process.env.REDIS_URL)("Distributed dispatch", () => {
 
     expect(prepared).toEqual([[2, "fs", ["f1", "f2"]]]);
     expect(r.nodes.length).toBe(3);
+  });
+
+  it("runs a function on each master its sentinels resolve to", async () => {
+    const loaded: string[] = [];
+    const shard = (name: string, block: (node: RedisOptions) => unknown) => {
+      const load = { role: () => ["master"], function: () => (loaded.push(name), "+OK") };
+      return RedisMock.start(load, {}, (master) => {
+        const sentinel = (command: string) =>
+          command === "sentinels" ? [] : ["127.0.0.1", String(master)];
+        const start = (port: number) => block({ name, sentinels: [{ host: "127.0.0.1", port }] });
+        return RedisMock.start({ sentinel }, {}, start);
+      });
+    };
+    await shard("a", (a) =>
+      shard("b", async (b) => {
+        const r = new Distributed([a, b]);
+        opened.push(r);
+        expect(await r.function("flush")).toEqual(["OK", "OK"]);
+      }),
+    );
+    expect(loaded).toEqual(["a", "b"]);
   });
 });

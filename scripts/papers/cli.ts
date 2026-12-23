@@ -2,7 +2,8 @@ import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { ARGV, exit, stderr, stdout } from "@blazetrails/ruby-compat/process-adapter";
 
 import parityConfig from "../../parity.config.js";
-import { SOURCES, sourceRoot } from "../../vendor/sources.js";
+import { SOURCES } from "../../vendor/sources.js";
+import { sourceRoot } from "@blazetrails/parity/vendored";
 import { papers, type PapersConfig } from "./papers.js";
 
 const root = getPath().resolve(import.meta.dirname, "../..");

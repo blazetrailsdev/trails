@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { rbCFloat, rbCInteger, rbCNumeric } from "../lib/numeric-class.js";
 import { OptionParser } from "../lib/optparse.js";
+import { ARGV } from "../lib/process-adapter.js";
 
 describe("TestOptionParserSummaryTest", () => {
   it("banner", () => {
@@ -18,6 +20,44 @@ describe("TestOptionParserSummaryTest", () => {
     o.programName = "foobar";
     o.on("FILE", () => {});
     expect(o.banner).toBe("Usage: foobar [options] [FILE]...");
+  });
+});
+
+describe("OptionParser#summarize", () => {
+  it("lists a name repeated in one switch once", () => {
+    expect(new OptionParser().on("-a", "-a").summarize()).toEqual(["    -a\n"]);
+  });
+});
+
+describe("OptionParser::Switch::NoArgument", () => {
+  it("converts nil when the switch names a class", async () => {
+    const o = new OptionParser();
+    o.on("-i", rbCInteger).on("-f", rbCFloat).on("-n", rbCNumeric).on("-x");
+    const into = {};
+    await o.parse(["-i", "-f", "-x"], { into });
+    expect(into).toEqual({ i: null, f: null, x: true });
+    await expect(o.parse(["-n"])).rejects.toThrow("can't convert nil into Integer");
+  });
+});
+
+describe("OptionParser#default_argv", () => {
+  it("is ARGV, which only the bang forms read", async () => {
+    const o = new OptionParser();
+    expect(o.defaultArgv).toBe(ARGV);
+    o.defaultArgv = ["foo"];
+    expect([await o.order(), await o.permute(), await o.parse()]).toEqual([[], [], []]);
+    expect(await o.parseBang()).toEqual(["foo"]);
+  });
+});
+
+describe("OptionParser#search", () => {
+  it("answers the switch, whose class says whether it takes a value", () => {
+    const o = new OptionParser();
+    o.on("--host HOST").on("--quiet");
+    expect(o.search("long", "host")).toBeInstanceOf(OptionParser.Switch.RequiredArgument);
+    expect(o.search("long", "quiet")).toBeInstanceOf(OptionParser.Switch.NoArgument);
+    expect(o.search("long", "help")).toBeInstanceOf(OptionParser.Switch);
+    expect(o.search("short", "x")).toBeNull();
   });
 });
 

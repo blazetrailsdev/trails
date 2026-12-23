@@ -3,7 +3,7 @@ import * as os from "os";
 import * as path from "path";
 import { RuleTester } from "eslint";
 import rule from "./ruby-compat-needs-mri-citation.mjs";
-import { versionDir } from "../../../vendor/sources.ts";
+import { versionDir } from "../lib/vendored-sources.ts";
 
 // A stand-in for `vendor/ruby/` at the pinned SHA: one file, 20 lines. Reading
 // the real (fetched, uncommitted) tree would make the outcome depend on whether

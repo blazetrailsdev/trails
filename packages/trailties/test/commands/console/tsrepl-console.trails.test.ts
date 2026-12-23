@@ -3,6 +3,8 @@ import { TSREPL } from "@blazetrails/ruby-compat/repl-adapter";
 import { Trails } from "../../../lib/trails.js";
 import { TSREPLConsole } from "../../../lib/commands/console/tsrepl-console.js";
 
+const { setup } = TSREPL;
+
 describe("TSREPLConsole#start", () => {
   const app = { name: () => "Blog" };
   let ran: Record<string, unknown> | null;
@@ -23,7 +25,6 @@ describe("TSREPLConsole#start", () => {
   });
 
   function setupWith(extra: (conf: Record<string, unknown>) => void): void {
-    const setup = TSREPL.setup;
     vi.spyOn(TSREPL, "setup").mockImplementation(async (apPath) => {
       await setup(apPath);
       extra(TSREPL.conf);

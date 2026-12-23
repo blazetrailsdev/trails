@@ -209,7 +209,9 @@ export class MemCacheStore extends Store implements CacheStore {
 
   /** @internal */
   protected async deleteEntry(key: string, _options: StoreOptions): Promise<boolean> {
-    return await this.rescueErrorWith(false, () => this._data.with((c) => c.delete(key)));
+    return (await this.rescueErrorWith(false, () =>
+      this._data.with((c) => c.delete(key)),
+    )) as boolean;
   }
 
   /** @internal */

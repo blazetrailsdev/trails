@@ -1,4 +1,3 @@
-import "./constants.replay-logger.generated.js";
 import { Logger } from "@blazetrails/ruby-compat/logger";
 
 type Args = Parameters<Logger["add"]>;

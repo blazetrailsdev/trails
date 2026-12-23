@@ -584,7 +584,7 @@ class Deflate {
   }
 
   static deflate(src: string | Uint8Array, level = -1): Uint8Array {
-    return b(getZlib().deflate(b(src), level));
+    return b(getZlib().deflate(src instanceof Uint8Array ? src : b(src), level));
   }
 
   /** `rb_deflate_deflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:1794`). */

@@ -21,6 +21,7 @@ type SignIns = Record<string, SignIn> | Hash<string, SignIn>;
 export interface SignInsHost {
   session(): object;
   log(level: string, message: string): unknown;
+  rememberSignIn(key: string, data?: SignIn | null): Promise<unknown>;
   callbackSignInKey(): unknown;
   rememberedSignIn(): Promise<SignIn | null>;
   rememberedSignIns(): Promise<SignIns>;

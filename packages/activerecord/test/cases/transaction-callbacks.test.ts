@@ -14,6 +14,8 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { fixtures } from "../support/use-fixtures.js";
 import { setRunAfterTransactionCallbacksInOrderDefined } from "../../lib/active-record.js";
 
+type Spied = Record<string, () => unknown>;
+
 function defineBehaviorTopic() {
   return class extends Base {
     history: any[] = [];
@@ -472,7 +474,7 @@ describe("TransactionCallbacksTest", () => {
     });
 
     const adapter = (await Topic.leaseConnection()) as any;
-    const spy = vi.spyOn(adapter, "releaseSavepoint").mockImplementationOnce(async () => {
+    const spy = vi.spyOn(adapter as Spied, "releaseSavepoint").mockImplementationOnce(async () => {
       throw new Error("commit failed");
     });
 

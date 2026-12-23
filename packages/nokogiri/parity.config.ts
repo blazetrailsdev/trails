@@ -9,7 +9,6 @@ export default {
   units: [{ name: "nokogiri", tsRoot: "packages/nokogiri/lib", testRoot: "packages/nokogiri/test/", testGlobs: ["packages/nokogiri/test/**/*.test.ts"] }],
   unportedFiles: [
     { pattern: "/encoding_handler.rb", package: "nokogiri", reason: NOT_CALLED },
-    { pattern: "/html4.rb", package: "nokogiri", reason: NOT_CALLED },
     { pattern: "/html4/builder.rb", package: "nokogiri", reason: NOT_CALLED },
     { pattern: "/html4/entity_lookup.rb", package: "nokogiri", reason: NOT_CALLED },
     { pattern: "/xml/element_content.rb", package: "nokogiri", reason: NOT_CALLED },
@@ -157,7 +156,6 @@ export default {
     { testFile: "/xml/test_syntax_error.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_text.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_unparented_node.rb", package: "nokogiri", reason: NOT_YET_PORTED },
-    { testFile: "/xml/test_xinclude.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_xpath.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_xpath_context.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xslt/test_custom_functions.rb", package: "nokogiri", reason: NOT_CALLED },

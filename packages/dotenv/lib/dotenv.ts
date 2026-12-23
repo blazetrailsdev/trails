@@ -19,7 +19,6 @@ import { Command } from "./substitutions/command.js";
 import { Variable } from "./substitutions/variable.js";
 import type { Trails } from "./trails.js";
 import { VERSION } from "./version.js";
-import "./constants.generated.js";
 
 const SEMAPHORE = new Monitor();
 

@@ -22,7 +22,9 @@ import {
   packageRubyRoot,
   packageTestGlobs,
 } from "../lib/config.js";
-import { SOURCES, activeVersion, libPathsManifest } from "../../../vendor/sources.js";
+import { SOURCES } from "../../../vendor/sources.js";
+import { libPathsManifest } from "../lib/vendored.js";
+import { activeVersion } from "../lib/vendored-sources.js";
 import parityConfig from "../../../parity.config.js";
 
 const FIXTURE = path.join(import.meta.dirname, "fixtures/parity-config");

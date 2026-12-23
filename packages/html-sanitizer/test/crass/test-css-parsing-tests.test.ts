@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getFs } from "@blazetrails/ruby-compat";
+import { getFs, rbInspect } from "@blazetrails/ruby-compat";
 import { Parser } from "../../lib/crass/parser.js";
 import type { Node } from "../../lib/crass/tokenizer.js";
 
@@ -138,8 +138,8 @@ const stylesheet = await loadCssTests("stylesheet.json");
 describe("CSS Parsing Tests", () => {
   describe("component_value_list", () => {
     for (const [css, expected] of eachSlice2(componentValueList)) {
-      it(`should parse: ${css.replaceAll("\n", "\\n")}`, () => {
-        const parser = new Parser(css);
+      it(`should parse: ${rbInspect(css.replaceAll("\n", "\\n"))}`, () => {
+        const parser = new Parser(css, { unicodeRanges: true });
         expect(translateTokens(parser.parseComponentValues())).toEqual(expected);
       });
     }
@@ -147,7 +147,7 @@ describe("CSS Parsing Tests", () => {
 
   describe("declaration_list", () => {
     for (const [css, expected] of eachSlice2(declarationList)) {
-      it(`should parse: ${css.replaceAll("\n", "\\n")}`, () => {
+      it(`should parse: ${rbInspect(css.replaceAll("\n", "\\n"))}`, () => {
         const parser = new Parser(css);
         expect(translateTokens(parser.parseDeclarations(parser.tokens, { strict: true }))).toEqual(
           expected,
@@ -158,7 +158,7 @@ describe("CSS Parsing Tests", () => {
 
   describe("one_component_value", () => {
     for (const [css, expected] of eachSlice2(oneComponentValue)) {
-      it(`should parse: ${css.replaceAll("\n", "\\n")}`, () => {
+      it(`should parse: ${rbInspect(css.replaceAll("\n", "\\n"))}`, () => {
         const parser = new Parser(css);
         expect(translateTokens(parser.parseComponentValue())[0]).toEqual(expected);
       });
@@ -167,7 +167,7 @@ describe("CSS Parsing Tests", () => {
 
   describe("one_declaration", () => {
     for (const [css, expected] of eachSlice2(oneDeclaration)) {
-      it(`should parse: ${css.replaceAll("\n", "\\n")}`, () => {
+      it(`should parse: ${rbInspect(css.replaceAll("\n", "\\n"))}`, () => {
         const parser = new Parser(css);
         expect(translateTokens(parser.parseDeclaration())[0]).toEqual(expected);
       });
@@ -176,7 +176,7 @@ describe("CSS Parsing Tests", () => {
 
   describe("one_rule", () => {
     for (const [css, expected] of eachSlice2(oneRule)) {
-      it(`should parse: ${css.replaceAll("\n", "\\n")}`, () => {
+      it(`should parse: ${rbInspect(css.replaceAll("\n", "\\n"))}`, () => {
         const parser = new Parser(css);
         expect(translateTokens(parser.parseRule())[0]).toEqual(expected);
       });
@@ -185,7 +185,7 @@ describe("CSS Parsing Tests", () => {
 
   describe("rule_list", () => {
     for (const [css, expected] of eachSlice2(ruleList)) {
-      it(`should parse: ${css.replaceAll("\n", "\\n")}`, () => {
+      it(`should parse: ${rbInspect(css.replaceAll("\n", "\\n"))}`, () => {
         const parser = new Parser(css);
         let rules = parser.consumeRules();
 
@@ -201,7 +201,7 @@ describe("CSS Parsing Tests", () => {
 
   describe("stylesheet", () => {
     for (const [css, expected] of eachSlice2(stylesheet)) {
-      it(`should parse: ${css.replaceAll("\n", "\\n")}`, () => {
+      it(`should parse: ${rbInspect(css.replaceAll("\n", "\\n"))}`, () => {
         const parser = new Parser(css);
         let rules = parser.consumeRules({ topLevel: true });
 

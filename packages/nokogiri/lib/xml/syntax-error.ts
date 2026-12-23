@@ -97,11 +97,15 @@ function nokoStructuredErrorFuncSave(handlerState: LibxmlStructuredErrorHandlerS
 /** @internal */
 export function nokoStructuredErrorFuncSaveAndSet(
   handlerState: LibxmlStructuredErrorHandlerState,
-  userData: SyntaxError[],
-  handler: typeof nokoErrorArrayPusher,
+  userData: SyntaxError[] | null,
+  handler: typeof nokoErrorArrayPusher | null,
 ): void {
   const libxml = Nokogiri.LibXml2!;
   nokoStructuredErrorFuncSave(handlerState);
+  if (userData === null || handler === null) {
+    libxml.xmlSetStructuredErrorFunc(0, 0);
+    return;
+  }
   if (!cHandlers.has(handler)) cHandlers.set(handler, libxml.addFunction(handler, "vii"));
   errorLists.set(++errorListIndex, userData);
   libxml.xmlSetStructuredErrorFunc(errorListIndex, cHandlers.get(handler)!);
@@ -123,7 +127,7 @@ export function nokoErrorArrayPusher(ctx: number, error: number): void {
 }
 
 /** @internal */
-function nokoXmlSyntaxErrorWrap(error: number): SyntaxError {
+export function nokoXmlSyntaxErrorWrap(error: number): SyntaxError {
   const libxml = Nokogiri.LibXml2!;
   const { XmlErrorStruct } = libxml;
   const rbstrOrQnil = (str: number): string | null => (str ? libxml.UTF8ToString(str) : null);

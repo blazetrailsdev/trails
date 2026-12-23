@@ -1,3 +1,6 @@
+import "../../actionview/test/support/setup-compile-template.js";
+import "../../nokogiri/test/support/setup-extension.js";
+import "@blazetrails/activesupport/testing/autorun";
 import { ActionController } from "@blazetrails/actionpack";
 import { OmniAuth } from "@blazetrails/omniauth";
 import { Builder } from "@blazetrails/omniauth/builder";

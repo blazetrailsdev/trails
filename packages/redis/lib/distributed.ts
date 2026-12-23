@@ -1330,6 +1330,9 @@ export class Distributed {
   }
 
   async function(subcommand: string, ...args: unknown[]): Promise<unknown> {
+    for (const { _client } of this.nodes) {
+      if (_client.config.isSentinel()) await _client.config.config();
+    }
     const functionNodes = uniq(this.nodes, (node) => {
       const config = node._client.config;
       return [config.path, config.host, config.port];

@@ -176,7 +176,7 @@ describe("UserAgent: Mozilla/5.0 (Windows NT 6.1; Trident/8.0; rv:11.0) like Gec
     expect(useragent.realVersion()).toEqualRuby("11.0");
   });
 
-  it("not to be compatibility view", () => {
+  it("expect(@useragent).not_to be_compatibility_view", () => {
     expect(useragent.isCompatibilityView()).toBeFalsy();
   });
 });
@@ -207,8 +207,8 @@ describe("UserAgent: 'Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; Triden
     );
   });
 
-  it("not to be mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+  it("expect(@useragent).not_to be_mobile", () => {
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -229,11 +229,11 @@ describe("UserAgent: 'Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.2; ARM; Tr
     expect(useragent.os()).toEqual("Windows 8");
   });
 
-  it("to be compatibility view", () => {
-    expect(useragent.isCompatibilityView()).toBe(true);
+  it("expect(@useragent).to be_compatibility_view", () => {
+    expect(useragent.isCompatibilityView()).toBeTruthy();
   });
-  it("not to be mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+  it("expect(@useragent).not_to be_mobile", () => {
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -254,11 +254,11 @@ describe("UserAgent: 'Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; ARM; T
     expect(useragent.os()).toEqual("Windows 8");
   });
 
-  it("not to be compatibility view", () => {
+  it("expect(@useragent).not_to be_compatibility_view", () => {
     expect(useragent.isCompatibilityView()).toBeFalsy();
   });
-  it("not to be mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+  it("expect(@useragent).not_to be_mobile", () => {
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -279,8 +279,8 @@ describe("UserAgent: 'Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; Trident
     expect(useragent.os()).toEqual("Windows 7");
   });
 
-  it("not to be mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+  it("expect(@useragent).not_to be_mobile", () => {
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -301,11 +301,11 @@ describe("UserAgent: 'Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; Trident
     expect(useragent.os()).toEqual("Windows 7");
   });
 
-  it("not to be compatibility view", () => {
+  it("expect(@useragent).not_to be_compatibility_view", () => {
     expect(useragent.isCompatibilityView()).toBeFalsy();
   });
-  it("not to be mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+  it("expect(@useragent).not_to be_mobile", () => {
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -326,11 +326,11 @@ describe("UserAgent: 'Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.1; WOW64; 
     expect(useragent.os()).toEqual("Windows 7");
   });
 
-  it("to be compatibility view", () => {
-    expect(useragent.isCompatibilityView()).toBe(true);
+  it("expect(@useragent).to be_compatibility_view", () => {
+    expect(useragent.isCompatibilityView()).toBeTruthy();
   });
-  it("not to be mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+  it("expect(@useragent).not_to be_mobile", () => {
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -451,8 +451,8 @@ describe("UserAgent: 'Mozilla/4.0 (compatible; MSIE 7.0; Windows Phone OS 7.0; T
     expect(useragent.os()).toEqual("Windows Phone OS 7.0");
   });
 
-  it("to be mobile", () => {
-    expect(useragent.isMobile()).toBe(true);
+  it("expect(@useragent).to be_mobile", () => {
+    expect(useragent.isMobile()).toBeTruthy();
   });
 });
 
@@ -473,8 +473,8 @@ describe("UserAgent: 'Mozilla/5.0 (compatible; MSIE 10.0; Windows Phone 8.0; Tri
     expect(useragent.os()).toEqual("Windows Phone 8.0");
   });
 
-  it("to be mobile", () => {
-    expect(useragent.isMobile()).toBe(true);
+  it("expect(@useragent).to be_mobile", () => {
+    expect(useragent.isMobile()).toBeTruthy();
   });
 });
 
@@ -493,8 +493,8 @@ describe("Mozilla/5.0 (MSIE 8.0; Windows NT 6.0; Trident/7.0; rv:11.0) like Geck
     expect(useragent.realVersion()).toEqualRuby("11.0");
   });
 
-  it("to be compatibility view", () => {
-    expect(useragent.isCompatibilityView()).toBe(true);
+  it("expect(@useragent).to be_compatibility_view", () => {
+    expect(useragent.isCompatibilityView()).toBeTruthy();
   });
 });
 
@@ -513,8 +513,8 @@ describe("Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; WOW64; Trident/7.0;
     expect(useragent.realVersion()).toEqualRuby("11.0");
   });
 
-  it("to be compatibility view", () => {
-    expect(useragent.isCompatibilityView()).toBe(true);
+  it("expect(@useragent).to be_compatibility_view", () => {
+    expect(useragent.isCompatibilityView()).toBeTruthy();
   });
 });
 
