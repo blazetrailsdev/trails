@@ -15,6 +15,8 @@ import { CountryIndexDefinition as Format1CountryIndexDefinition } from "./forma
 import { TimezoneDefinition as Format1TimezoneDefinition } from "./format1/timezone-definition.js";
 import { TimezoneIndexDefinition as Format1TimezoneIndexDefinition } from "./format1/timezone-index-definition.js";
 import { RubyDataSource, TZInfoDataNotFound } from "./data-sources/ruby-data-source.js";
+import { RubyCoreSupport } from "./ruby-core-support.js";
+import { VERSION } from "./version.js";
 import {
   ConcurrentStringDeduper,
   StringDeduper,
@@ -69,6 +71,7 @@ export {
   LinkedTimezoneInfo,
   OffsetTimezonePeriod,
   PeriodNotFound,
+  RubyCoreSupport,
   Timestamp,
   TimestampWithOffset,
   TimeWithOffset,
@@ -81,10 +84,13 @@ export {
   TransitionsDataTimezoneInfo,
   TransitionsTimezonePeriod,
   UnknownTimezone,
+  VERSION,
   WithOffset,
 };
 
 export const TZInfo = {
+  RubyCoreSupport,
+  VERSION,
   Timestamp,
   WithOffset,
   TimeWithOffset,

@@ -30,6 +30,14 @@
     "NOTICE",
     "!dist/**/*.d.ts.map"
   ],
+  "peerDependencies": {
+    "vitest": "^3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    }
+  },
   "scripts": {
     "build": "tsc"
   },
@@ -39,6 +47,7 @@
     "@blazetrails/trailties": "workspace:*"
   },
   "devDependencies": {
+    "@blazetrails/rake": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*"
   },
   "engines": {

@@ -10,6 +10,8 @@ pnpm tsx scripts/bench/activerecord-relation-delegation.mts
 pnpm tsx scripts/bench/activerecord-relation-clone.mts
 NODE_OPTIONS=--expose-gc pnpm tsx scripts/bench/actionview-form-helpers.mts [old checkout]
 pnpm tsx scripts/bench/activesupport-delegation.mts [checkout]
+pnpm tsx scripts/bench/actionpack-form-url.mts [old checkout]
+ruby --yjit scripts/bench/actionpack-form-url.rb     # the same cases on the vendored Rails
 ```
 
 `ruby-compat-dispatch.mts` is the bench RFC 0267's figures come from: 200,000
@@ -49,6 +51,12 @@ also prints the bytes each call allocates.
 `activesupport-delegation.mts` times a call through a `delegate`d method: one whose module a class
 includes (`ControllerHelper` into `ActionView::Base`), one to a `config` option, and one to a method
 the target inherits. It measures one build per process; give it another built checkout to compare.
+
+`actionpack-form-url.mts` times what one form of `examples/chat` costs in Action Pack: a named
+route helper with a non-empty `defaultUrlOptions`, which keeps it off `OptimizedUrlHelper`'s short
+path, and `maskedAuthenticityToken` with its steps. Given the path of another built checkout, it
+pairs the two builds as `actionview-form-helpers.mts` does. `actionpack-form-url.rb` runs the same
+cases on the Rails in `vendor/rails`, and needs the gems Action Pack depends on.
 
 ## conduit
 

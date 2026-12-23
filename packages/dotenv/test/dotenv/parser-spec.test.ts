@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import "../spec-helper.js";
 
 import { Dotenv } from "../../lib/dotenv.js";
 

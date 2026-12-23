@@ -252,9 +252,25 @@ Object.setPrototypeOf(
         return value;
       }
       if (receiver.respondToMissing(prop)) {
+        const instance = receiver.instance() as unknown as Record<string, unknown>;
+        if (prop in instance && typeof instance[prop] !== "function") {
+          return receiver.methodMissing(prop);
+        }
         return (...args: unknown[]) => receiver.methodMissing(prop, ...args);
       }
       return value;
+    },
+    set(target, prop, value, receiver: typeof Trailtie) {
+      if (
+        typeof prop === "symbol" ||
+        !Object.prototype.isPrototypeOf.call(Trailtie, receiver) ||
+        !rbObjRespondTo(receiver.prototype, `${prop}=`) ||
+        !receiver.respondToMissing(`${prop}=`)
+      ) {
+        return Reflect.set(target, prop, value, receiver);
+      }
+      receiver.methodMissing(`${prop}=`, value);
+      return true;
     },
   }),
 );

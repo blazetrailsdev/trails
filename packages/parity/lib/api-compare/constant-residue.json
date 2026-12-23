@@ -1072,7 +1072,7 @@
     }
   },
   "dotenv": {
-    "rows": 8,
+    "rows": 10,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -1082,8 +1082,10 @@
       "missing-keys.ts::MissingKeys": "Dotenv::MissingKeys",
       "parser.ts::FormatError": "Dotenv::FormatError",
       "parser.ts::Parser": "Dotenv::Parser",
+      "replay-logger.ts::ReplayLogger": "Dotenv::ReplayLogger",
       "substitutions/command.ts::Command": "Dotenv::Substitutions::Command",
-      "substitutions/variable.ts::Variable": "Dotenv::Substitutions::Variable"
+      "substitutions/variable.ts::Variable": "Dotenv::Substitutions::Variable",
+      "trails.ts::Trails": "Dotenv::Trails"
     }
   },
   "et-orbi": {
@@ -2156,7 +2158,7 @@
   },
   "turbo": { "rows": 4, "excluded": [], "unwalked": [], "residue": {} },
   "tzinfo": {
-    "rows": 54,
+    "rows": 55,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -2197,6 +2199,7 @@
       "info-timezone.ts::InfoTimezone": "TZInfo::InfoTimezone",
       "linked-timezone.ts::LinkedTimezone": "TZInfo::LinkedTimezone",
       "offset-timezone-period.ts::OffsetTimezonePeriod": "TZInfo::OffsetTimezonePeriod",
+      "ruby-core-support.ts::RubyCoreSupport": "TZInfo::RubyCoreSupport",
       "string-deduper.ts::ConcurrentStringDeduper": "TZInfo::ConcurrentStringDeduper",
       "string-deduper.ts::StringDeduper": "TZInfo::StringDeduper",
       "string-deduper.ts::UnaryMinusGlobalStringDeduper": "TZInfo::UnaryMinusGlobalStringDeduper",
