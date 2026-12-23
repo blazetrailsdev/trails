@@ -487,6 +487,7 @@ class ApiExtractor
     @hash_locals = Set.new
     @namespace_stack = []
     @visibility_stack = [:public]
+    @local_constants_stack = [{}]
     # Tracks whether the current module-scope is under a bare `module_function`
     # directive. Methods defined after such a directive become Ruby module
     # methods (callable as `Mod.foo`) and *private* instance methods on
@@ -583,6 +584,7 @@ class ApiExtractor
 
     @current_file = rel_path
     @current_line = 0
+    @local_constants_stack = [{}]
     @defines_fail = source.match?(/^\s*def\s+(?:self\.)?fail\b/)
     ivar_kinds = typed_ivars(sexp)
     ivar_kinds.clear if ivar_kinds.keys.any? { |_owner, name| name == "*" }
@@ -695,6 +697,7 @@ class ApiExtractor
     line = first_line(node)
     @current_line = line if line
     record_class_body_ivar(node) if %i[assign opassign].include?(node[0])
+    record_local_constant(node) if %i[assign opassign].include?(node[0])
 
     case node[0]
     when :module
@@ -757,7 +760,10 @@ class ApiExtractor
       end
     when :sclass
       process_sclass(node)
+    when :do_block, :brace_block
+      walk_block(node)
     when :massign
+      each_massign_target(node[1]) { |name| @local_constants_stack.last[name] = nil }
       record_massign_constants(node[1])
       node.each { |child| walk(child) if child.is_a?(Array) }
     when :assign
@@ -849,6 +855,7 @@ class ApiExtractor
     @namespace_stack.push(name)
     @visibility_stack.push(:public)
     @module_function_stack.push(false)
+    @local_constants_stack.push({})
 
     fqn = current_fqn
     @modules[fqn] ||= new_class_info(name, fqn)
@@ -857,6 +864,7 @@ class ApiExtractor
     walk_body(node[2])
     @attr_names_stack.pop
 
+    @local_constants_stack.pop
     @module_function_stack.pop
     @visibility_stack.pop
     @namespace_stack.pop
@@ -876,16 +884,24 @@ class ApiExtractor
     constantized = super_node.is_a?(Array) && super_node[0] == :call &&
                    super_node[3].is_a?(Array) && super_node[3][1] == "constantize"
     superclass = qualified_const_name(delegated || super_node) if node[2] && !constantized
+    if super_node.is_a?(Array) && super_node[0] == :var_ref && super_node[1][0] == :@ident
+      local = @local_constants_stack.last[super_node[1][1]]
+      superclass = local[:const] if local
+    end
 
     @namespace_stack.push(name)
     @visibility_stack.push(:public)
     @module_function_stack.push(false)
+    @local_constants_stack.push({})
 
     fqn = current_fqn
     @classes[fqn] ||= new_class_info(name, fqn)
     # A second definition with another superclass is one Ruby never loads beside the
     # first (devise-security's per-ORM `NotPersistedError`), so the first is kept.
-    @classes[fqn][:superclass] ||= superclass if superclass
+    if superclass && !@classes[fqn][:superclass]
+      @classes[fqn][:superclass] = superclass
+      @classes[fqn][:superclassGuard] = local.slice(:defined, :scope, :else) if local&.key?(:defined)
+    end
     @classes[fqn][:delegateClass] = true if delegated && superclass
     @classes[fqn][:constantizedSuperclass] = true if constantized
     synthesize_struct_members(fqn, node[2]) if superclass == "Struct"
@@ -895,9 +911,51 @@ class ApiExtractor
     walk_body(body)
     @attr_names_stack.pop
 
+    @local_constants_stack.pop
     @module_function_stack.pop
     @visibility_stack.pop
     @namespace_stack.pop
+  end
+
+  def record_local_constant(node)
+    name = assign_target_local(node[1])
+    return unless name
+    locals = @local_constants_stack.last
+    value = node[0] == :assign ? local_constant_value(node[2]) : nil
+    locals[name] = locals.key?(name) && locals[name] != value ? nil : value
+  end
+
+  def walk_block(node)
+    locals = @local_constants_stack.last
+    params = (node[1] || []).flatten.each_cons(2).filter_map { |type, name| name if type == :@ident }
+    shadowed = locals.slice(*params)
+    shadowed.each_key { |name| locals[name] = nil }
+    node.each { |child| walk(child) if child.is_a?(Array) }
+    locals.merge!(shadowed)
+  end
+
+  def local_constant_value(node)
+    return { const: qualified_const_name(node) } if constant_ref?(node)
+    return nil unless node.is_a?(Array) && node[0] == :if &&
+                      node[1].is_a?(Array) && node[1][0] == :defined && constant_ref?(node[1][1])
+    const = single_constant(node[2])
+    return nil unless const
+    fallback = node[3].is_a?(Array) && node[3][0] == :else ? single_constant(node[3][1]) : nil
+    { const: const, defined: qualified_const_name(node[1][1]), scope: current_fqn, else: fallback }
+  end
+
+  def single_constant(stmts)
+    qualified_const_name(stmts[0]) if stmts.length == 1 && constant_ref?(stmts[0])
+  end
+
+  def constant_ref?(node)
+    return false unless node.is_a?(Array)
+    case node[0]
+    when :var_ref then node[1][0] == :@const
+    when :top_const_ref then true
+    when :const_path_ref then constant_ref?(node[1])
+    else false
+    end
   end
 
   # The `Struct.new(...)` call node of a `CONST = Struct.new(…)` RHS, bare or
@@ -1033,7 +1091,9 @@ class ApiExtractor
     old_in_sclass = @in_sclass
     @in_sclass = true
     @visibility_stack.push(:public)
+    @local_constants_stack.push({})
     walk_body(body)
+    @local_constants_stack.pop
     @visibility_stack.pop
     @in_sclass = old_in_sclass
   end
@@ -6261,6 +6321,13 @@ def run
     end
   end
 
+  resolve_superclass_guards!(extractors.values)
+  extractors.each do |pkg_name, extractor|
+    extractor.classes.each do |fqn, info|
+      manifest[:packages][pkg_name][:classes][fqn][:superclass] = info[:superclass] if info[:superclassGuard]
+    end
+  end
+
   # Print summary
   manifest[:packages].each do |pkg, data|
     class_count = data[:classes].length
@@ -6276,6 +6343,18 @@ def run
   output_path = ENV.fetch("RUBY_API_OUTPUT_PATH", File.join(OUTPUT_DIR, "rails-api.json"))
   File.write(output_path, JSON.pretty_generate(manifest))
   puts "\nWritten to #{output_path}"
+end
+
+def resolve_superclass_guards!(extractors)
+  all = extractors.flat_map { |e| [e.modules, e.classes] }.reduce({}, :merge)
+  extractors.each do |extractor|
+    extractor.classes.each_value do |info|
+      guard = info[:superclassGuard]
+      next unless guard
+      next if extractor.send(:lookup_ancestor, guard[:defined], guard[:scope], all)
+      info[:superclass] = guard[:else]
+    end
+  end
 end
 
 def tag_internal(methods)
