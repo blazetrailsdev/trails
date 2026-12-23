@@ -153,8 +153,22 @@ export function scanText(text: string): { line: number; token: string; text: str
   return hits;
 }
 
+/**
+ * `read`'s answer, or null when its path is gone: a test run, a build or an
+ * editor in the same worktree can delete it after the walk listed it.
+ */
+async function unlessDeleted<T>(read: Promise<T>): Promise<T | null> {
+  try {
+    return await read;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
 async function walk(dir: string, root: string, out: string[]): Promise<void> {
-  const entries = await fs.readdir(dir, { withFileTypes: true });
+  const entries = await unlessDeleted(fs.readdir(dir, { withFileTypes: true }));
+  if (entries === null) return;
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
     const rel = path.relative(root, full);
@@ -175,6 +189,7 @@ async function walk(dir: string, root: string, out: string[]): Promise<void> {
 
 /** Every violation under `root`, allowlist and alias shim applied. */
 export async function findLegacyScriptNames(root: string): Promise<LegacyNameHit[]> {
+  await fs.access(root);
   const files: string[] = [];
   await walk(root, root, files);
   files.sort();
@@ -183,7 +198,8 @@ export async function findLegacyScriptNames(root: string): Promise<LegacyNameHit
   for (const file of files) {
     const posix = file.split(path.sep).join("/");
     if (ALLOWED_PATHS.has(posix)) continue;
-    const text = await fs.readFile(path.join(root, file), "utf8");
+    const text = await unlessDeleted(fs.readFile(path.join(root, file), "utf8"));
+    if (text === null) continue;
     for (const hit of scanText(text)) {
       if (isAliasDefinition(posix, hit.text)) continue;
       hits.push({ file: posix, ...hit });
