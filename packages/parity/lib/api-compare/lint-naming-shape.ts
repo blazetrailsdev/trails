@@ -13,8 +13,13 @@
  * its Ruby counterpart and a remedy, writing the totals to the gitignored
  * `output/naming-shape.json`.
  *
- * Hard rules: no node:* imports, no process.*, async fs only. The entry point
- * throws on failure, which is the exit status.
+ * Labelling reads other packages' types from their `dist`, so both modes bring
+ * a stale one up to date first, or stop on it where `CI` is set. The gate does
+ * so only when it has a changed file to label.
+ *
+ * Hard rules: no node:* imports, no process.* but the environment `main`
+ * passes on, async fs only. The entry point throws on failure, which is the
+ * exit status.
  */
 import parityConfig from "../../../../parity.config.js";
 import { enrolledUnits } from "../config.js";
@@ -25,6 +30,7 @@ import { promisify } from "util";
 import type { ApiManifest, MethodInfo, PackageInfo } from "@blazetrails/parity/types";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "@blazetrails/parity/conventions";
 import { DIR_TO_PACKAGES, ROOT_DIR, packageSrcDir } from "./config.js";
+import { ensureMeasurableBuild } from "./build-freshness.js";
 import { extractPackage } from "./extract-ts-api.js";
 import { labelNamingShapes } from "./naming-shape.js";
 import { outputDir } from "../output-dir.js";
@@ -245,7 +251,11 @@ export function parseNameStatus(pkg: string, nameStatus: string): Change[] {
   return changes;
 }
 
-export async function gate(baseBranch = "origin/main", manifests?: Manifests): Promise<string> {
+export async function gate(
+  baseBranch = "origin/main",
+  manifests?: Manifests,
+  ensureBuild: () => Promise<void> = async () => {},
+): Promise<string> {
   let ref: string;
   try {
     ref = (await git(["merge-base", baseBranch, "HEAD"])).trim();
@@ -256,12 +266,15 @@ export async function gate(baseBranch = "origin/main", manifests?: Manifests): P
     );
   }
   const nameStatus = await git(["diff", "-M", "--name-status", ref, "HEAD"]);
+  const changed = ENROLLED.map((pkg) => ({
+    pkg,
+    changes: parseNameStatus(pkg, nameStatus),
+  })).filter(({ changes }) => changes.length > 0);
   const rails = await readRails(manifests);
+  if (changed.length > 0) await ensureBuild();
   const failures: string[] = [];
   let checked = 0;
-  for (const pkg of ENROLLED) {
-    const changes = parseNameStatus(pkg, nameStatus);
-    if (changes.length === 0) continue;
+  for (const { pkg, changes } of changed) {
     checked += changes.length;
     const srcDir = packageSrcDir(pkg);
     const overrides = new Map<string, string | null>();
@@ -355,7 +368,9 @@ export async function list(
 
 export async function main(argv: readonly string[] = [], manifests?: Manifests): Promise<string> {
   const i = argv.indexOf("--list");
-  if (i === -1) return gate(undefined, manifests);
+  const ensureBuild = () => ensureMeasurableBuild(process.env);
+  if (i === -1) return gate(undefined, manifests, ensureBuild);
+  await ensureBuild();
   const [pkg, dimension] = argv.slice(i + 1).filter((a) => !a.startsWith("--"));
   return list(pkg, dimension, manifests);
 }
