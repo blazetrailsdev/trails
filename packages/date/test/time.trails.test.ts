@@ -647,6 +647,16 @@ describe("Time", () => {
     it("does not carry a parsed sub-second into the next Time", () => {
       expect(() => Time.new("2000-13-31 23:59:59.5")).toThrow(ArgumentError);
       expect(Time.new(2000, 1, 1, 0, 0, 0).nsec).toBe(0);
+
+      let built: Time | undefined;
+      class Stamp extends Time {
+        constructor(...args: ConstructorParameters<typeof Time>) {
+          built = new Time(2000, 1, 1, 0, 0, 0);
+          super(...args);
+        }
+      }
+      expect(Stamp.new("2000-12-31 23:59:59.5").nsec).toBe(500_000_000);
+      expect(built?.nsec).toBe(0);
     });
 
     it("truncates the sub-second to `precision:` digits", () => {

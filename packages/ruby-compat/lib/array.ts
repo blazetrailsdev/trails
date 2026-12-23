@@ -726,23 +726,14 @@ export function unpack(
   return packUnpackInternal(str, fmt, UNPACK_ARRAY, offset);
 }
 
-/** @perf 29x — PERMANENT */
-const nodeBuffer = (
-  globalThis as {
-    Buffer?: {
-      from(
-        buffer: ArrayBufferLike,
-        byteOffset: number,
-        length: number,
-      ): { toString(encoding: "hex"): string };
-    };
-  }
-).Buffer;
-
 const UNPACK_ARRAY = 0;
 const UNPACK_1 = 2;
 
-/** `pack_unpack_internal` (`vendor/ruby/v3.3.11/pack.c:936`). */
+/**
+ * `pack_unpack_internal` (`vendor/ruby/v3.3.11/pack.c:936`).
+ *
+ * @perf 9x — PERMANENT
+ */
 function packUnpackInternal(
   str: string | Uint8Array,
   fmt: string,
@@ -964,8 +955,8 @@ function packUnpackInternal(
       if (fmt[p - 1] === "*" || len > (send - s) * 2) len = (send - s) * 2;
       let bits = 0;
       let bitstr = "";
-      if (nodeBuffer !== undefined && len % 2 === 0) {
-        bitstr = nodeBuffer.from(ptr.buffer, ptr.byteOffset + s, len / 2).toString("hex");
+      if (len % 2 === 0 && "toHex" in ptr) {
+        bitstr = ptr.subarray(s, s + len / 2).toHex();
         s += len / 2;
         len = 0;
       }

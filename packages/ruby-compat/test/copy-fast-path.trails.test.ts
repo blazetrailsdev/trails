@@ -162,6 +162,11 @@ describe("copy protocol over a method_missing Proxy", () => {
     expect(Object.isFrozen(rbObjClone(frozen))).toBe(true);
   });
 
+  it("keeps a sealed Array's elements unconfigurable in clone", () => {
+    const sealed = Object.seal(["a"]);
+    expect(Object.getOwnPropertyDescriptor(rbObjClone(sealed), 0)?.configurable).toBe(false);
+  });
+
   it("copies an all-data object by assignment rather than through its descriptors", () => {
     const assigned: PropertyKey[] = [];
     const proto = new Proxy(

@@ -351,6 +351,10 @@ export interface TimeNewOptions {
   precision?: number | null;
 }
 
+interface SubsecxOptions extends TimeNewOptions {
+  [SUBSECX]?: number | Rational;
+}
+
 interface Vtm {
   year: number;
   mon: number;
@@ -409,8 +413,11 @@ let seatedTime: {
   subnano: Rational;
 } | null = null;
 
-/** @perf 2.5x — PERMANENT */
-let seatedSubsecx: number | Rational | null = null;
+/**
+ * @noRailsEquivalent PERMANENT
+ * @perf 2.5x — PERMANENT
+ */
+const SUBSECX = Symbol("subsecx");
 
 /** @noRailsEquivalent PERMANENT */
 export class Timezone {
@@ -675,8 +682,8 @@ export class Time extends rbCTime {
         year,
         options.precision ?? 9,
       );
-      seatedSubsecx = subsecx;
-      return new this(y, mon, mday, hour, min, sec, zoneStr, options);
+      const seated: SubsecxOptions = { ...options, [SUBSECX]: subsecx };
+      return new this(y, mon, mday, hour, min, sec, zoneStr, seated);
     }
     return new this(
       year as number | string,
@@ -1484,8 +1491,7 @@ export class Time extends rbCTime {
       this.#subnano = seat.subnano;
       return;
     }
-    const subsecx = seatedSubsecx;
-    seatedSubsecx = null;
+    const subsecx = (options as SubsecxOptions)[SUBSECX] ?? null;
     year = obj2vint(year);
     month = month == null ? 1 : monthArg(month);
     day = day == null ? 1 : obj2vint(day);

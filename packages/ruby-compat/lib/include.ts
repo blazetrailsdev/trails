@@ -1800,6 +1800,7 @@ const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unkn
 /** @perf 8x — PERMANENT */
 function _plainArrayClone(obj: unknown[]): unknown[] | null {
   if (Object.getPrototypeOf(obj) !== Array.prototype) return null;
+  if (!Object.isExtensible(obj) && !Object.isFrozen(obj)) return null;
   const n = obj.length;
   const keys = Reflect.ownKeys(obj);
   if (keys.length !== n + 1 || keys[n] !== "length") return null;
