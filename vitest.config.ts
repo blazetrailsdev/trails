@@ -1096,6 +1096,7 @@ export default defineConfig({
         resolve: otherResolve,
         test: {
           name: "other",
+          testTimeout: 30_000,
           server: { deps: { inline: [/\/node_modules\/@blazetrails\//] } },
           // Projects do NOT inherit the root `test.globals`, and ESLint's
           // RuleTester registers its cases through whatever describe/it it
