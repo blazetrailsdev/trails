@@ -2070,7 +2070,15 @@
       "module": "ruby-platform.js",
       "scc": null
     },
+    "RUBY_PATCHLEVEL": {
+      "module": "ruby-platform.js",
+      "scc": null
+    },
     "RUBY_PLATFORM": {
+      "module": "ruby-platform.js",
+      "scc": null
+    },
+    "RUBY_RELEASE_DATE": {
       "module": "ruby-platform.js",
       "scc": null
     },
