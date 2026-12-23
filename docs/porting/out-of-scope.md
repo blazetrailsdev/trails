@@ -165,8 +165,9 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   answer for `protocol/meta.rb` (`Base#get`, `Base#set`, `Base#stats`) and the
   frame helpers beside them; in `protocol/connection-manager.ts`, `nextOpaque`,
   which numbers a binary request, and `SocketError`, which marks a failure of
-  memjs's socket; in `client.ts`, `pipelinedGets`, `pipelinedSets` and
-  `pipelinedDeletes`, which answer for `PipelinedGetter#process`,
+  memjs's socket; in `client.ts`, `pipelinedGets`,
+  `pipelinedGetsWithMetadata`, `pipelinedSets` and `pipelinedDeletes`, which
+  answer for `PipelinedGetter#process` and `#process_with_metadata`,
   `PipelinedSetter#process` and `PipelinedDeleter#process`, and `keyGrouping`,
   which builds the `KeyGrouping` host they share.
 - These `Dalli::Client` methods need the meta protocol or its pipelining
@@ -178,8 +179,8 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   | `append`, `prepend`                                                     | the binary append and prepend commands                                                                   |
   | `gat`                                                                   | the binary get-and-touch command                                                                         |
   | `get_multi`, `get_multi_cas`, `set_multi`, `delete_multi`               | keys grouped per server through `Ring`, with the operations issued together                              |
-  | `quiet`, `multi`                                                        | the block's writes are queued and flushed when it exits; a write's error is raised at the flush          |
-  | `drain_deferred_responses`                                              | flushes the writes `quiet` left queued under the `defer_drain` option                                    |
+  | `quiet`, `multi`                                                        | the binary quiet opcodes; a `noop` at the end of the block reads and discards the error replies          |
+  | `drain_deferred_responses`                                              | reads the replies `quiet` left pending under the `defer_drain` option                                    |
   | `fetch_with_lock`                                                       | a lock key taken with `add`, and a stale value the client keeps                                          |
   | `get_with_metadata`, `get_multi_with_metadata` and their `_result` pair | the value and cas; `hit_before`, `last_access` and `ttl_remaining` are `null`, as only meta reports them |
   | `with_deadline`                                                         | each memjs operation's timeout is clamped to the time the deadline has left                              |

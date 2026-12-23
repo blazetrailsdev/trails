@@ -1,9 +1,54 @@
 import { describe, expect, it } from "vitest";
 import { JSONSerializer } from "../../lib/json-serializer.js";
-import { bytes, memcachedPersistent } from "../helper.js";
+import { Marshal } from "@blazetrails/ruby-compat/marshal";
+import type { Client } from "../../lib/client.js";
+import { bytes, memcachedPersistent, singleServerClient, twoServerClient } from "../helper.js";
 
 describe("per-request raw option", () => {
   describe("using the meta protocol", () => {
+    const payload = Marshal.dump({ secret: "value" }, -1, true);
+
+    const storeSerialized = (client: Client, key: string) => client.set(key, { secret: "value" });
+
+    it("returns raw bytes from get, get_cas, get_with_metadata and fetch", async () => {
+      await memcachedPersistent({}, async (dc) => {
+        await dc.flush();
+        await storeSerialized(dc, "rk");
+
+        expect(await dc.get("rk", { raw: true })).toEqual(payload);
+        expect((await dc.getCas("rk", { raw: true }))[0]).toEqual(payload);
+        expect((await dc.getWithMetadata("rk", { raw: true })).value).toEqual(payload);
+        expect(await dc.fetch("rk", null, { raw: true })).toEqual(payload);
+
+        expect((await dc.getCas("rk"))[0]).toEqual({ secret: "value" });
+        expect((await dc.getWithMetadata("rk")).value).toEqual({ secret: "value" });
+      });
+    });
+
+    for (const [name, client, count] of [
+      ["on a single server", singleServerClient, 2],
+      ["across servers", twoServerClient, 20],
+    ] as const) {
+      it(`returns raw bytes from the multi-get methods ${name}`, async () => {
+        const dc = client();
+        await dc.flush();
+        const keys = Array.from({ length: count }, (_, i) => `rk${i}`);
+        for (const k of keys) await storeSerialized(dc, k);
+        const raw = { reqOptions: { raw: true } };
+        const payloads = keys.map(() => payload);
+
+        expect(await dc.getMulti(keys, raw)).toEqual(new Map(keys.map((k) => [k, payload])));
+        expect([...(await dc.getMultiCas(...keys, raw))!.values()].map(([v]) => v)).toEqual(
+          payloads,
+        );
+        expect(
+          [...(await dc.getMultiWithMetadata(...keys, raw))!.values()].map((h) => h.value),
+        ).toEqual(payloads);
+
+        expect((await dc.getMulti(keys))!.get("rk0")).toEqual({ secret: "value" });
+      });
+    }
+
     describe("with values above the compression threshold", () => {
       const big = "x".repeat(5000);
 

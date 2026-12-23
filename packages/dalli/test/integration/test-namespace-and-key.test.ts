@@ -91,16 +91,6 @@ describe("Namespace and key behavior", () => {
 
     describe("multi-get result keys with a namespace", () => {
       for (const [name, multiGet] of Object.entries(MULTI_GETS)) {
-        if (multiGet === null) {
-          // BLOCKED: dalli-client-get-with-metadata-partial
-          it.skip(`${name} returns binary keys that aren't valid UTF-8 under the caller's keys`, () => {});
-          // BLOCKED: dalli-client-get-with-metadata-partial
-          it.skip(`${name} returns keys too long to send as is under the caller's keys`, () => {});
-          // BLOCKED: dalli-client-get-with-metadata-partial
-          it.skip(`${name} returns one entry for a key given more than once`, () => {});
-          continue;
-        }
-
         it(`${name} returns binary keys that aren't valid UTF-8 under the caller's keys`, async () => {
           await withClosedClient(MEMCACHE_SERVERS, { namespace: "ns" }, async (dc) => {
             const expected = { a: 1, "\xff": 2, "caf\xe9": 3 };

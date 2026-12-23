@@ -315,6 +315,24 @@ describe("Dalli::Instrumentation", () => {
       });
     });
 
+    describe("get_with_metadata includes server attributes", () => {
+      it("includes server.address and server.port", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.set("meta_test", "value");
+          mockTracer.spans.length = 0;
+
+          await dc.getWithMetadata("meta_test");
+
+          const span = mockTracer.spans.at(-1)!;
+
+          expect(span.name).toBe("get_with_metadata");
+          expect(span.attributes["db.operation.name"]).toBe("get_with_metadata");
+          expect(span.attributes["server.address"] ?? null).not.toBeNull();
+          expect(span.attributes["server.port"] ?? null).not.toBeNull();
+        });
+      });
+    });
+
     describe("stable semantic convention attribute names", () => {
       it("uses db.operation.name instead of db.operation", async () => {
         await memcachedPersistent({}, async (dc) => {

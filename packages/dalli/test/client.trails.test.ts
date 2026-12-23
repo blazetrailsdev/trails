@@ -2,6 +2,7 @@ import type { Socket } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { Client } from "../lib/client.js";
 import { Dalli, DalliError, MarshalError, RingError } from "../lib/dalli.js";
@@ -168,6 +169,46 @@ async function twoServers(onRequest: Parameters<typeof fakeMemcached>[0]) {
   const servers = [await fakeMemcached(onRequest), await fakeMemcached(onRequest)];
   return { addresses: servers.map((s) => s.address), stats: servers.map((s) => s.stats) };
 }
+
+describe("Dalli::Client#get_with_metadata", () => {
+  it("answers null for each field only the meta protocol reports, when asked for it", async () => {
+    const { address } = await fakeMemcached((socket, request) => socket.write(miss(request)));
+    const dc = new Client(address);
+    const found = { value: null, cas: 0, wonRecache: false, stale: false, lostRecache: false };
+
+    expect(await dc.getWithMetadata("k")).toEqual({ ...found, miss: true });
+    const options = { returnHitStatus: 0, returnLastAccess: "", returnTtlRemaining: true };
+    const fields = { hitBefore: null, lastAccess: null, ttlRemaining: null };
+    expect(await dc.getWithMetadata("k", options)).toEqual({ ...found, miss: true, ...fields });
+    await expect(dc.getWithMetadata("k", { recacheTtl: "x" })).rejects.toThrow(ArgumentError);
+    await dc.close();
+  });
+});
+
+describe("Dalli::Client#quiet", () => {
+  it("leaves requests made outside the block, or in a thread it starts, unquiet", async () => {
+    const { address, stats } = await fakeMemcached((socket, request) => {
+      if (request.opcode !== OP.SETQ) socket.write(rawHit(request, ""));
+    });
+    const dc = new Client(address);
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const quiet = dc.quiet(async () => {
+      await Promise.all([dc.set("a", 1), dc.set("b", 2)]);
+      expect(await new Thread(() => dc.set("c", 3)).value()).toBe(1);
+      await released;
+      await dc.set("d", 4);
+    });
+    expect(await dc.set("e", 5)).toBe(1);
+    release();
+    await quiet;
+
+    expect(stats.opcodes.filter((op) => op === OP.SETQ)).toHaveLength(3);
+    expect(stats.opcodes.filter((op) => op === OP.SET)).toHaveLength(2);
+    expect(stats.opcodes.at(-1)).toBe(OP.NOOP);
+    await dc.close();
+  });
+});
 
 describe("Dalli::Client across two servers", () => {
   it("raises for keys get_multi lost to a server unreachable on the retry", async () => {

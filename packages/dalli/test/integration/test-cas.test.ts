@@ -234,8 +234,19 @@ describe("CAS behavior", () => {
         expect(await dc.get("cas_key")).toBe("original");
       });
 
-      // BLOCKED: dalli-client-quiet-multi-over-memjs
-      it.skip("raises inside a quiet block without discarding earlier quiet writes", () => {});
+      it("raises inside a quiet block without discarding earlier quiet writes", async () => {
+        const dc = singleServerClient();
+        await dc.flush();
+        await dc.set("cas_key", "original");
+
+        await dc.quiet(async () => {
+          await dc.set("earlier", "kept");
+          await expect(dc.setCas("cas_key", "changed", "abc")).rejects.toThrow(ArgumentError);
+        });
+
+        expect(await dc.get("earlier")).toBe("kept");
+        expect(await dc.get("cas_key")).toBe("original");
+      });
     });
 
     it("accepts a CAS given as a String of decimal digits", async () => {

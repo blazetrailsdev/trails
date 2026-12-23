@@ -41,6 +41,14 @@ export function singleServerClient(clientOptions: ClientOptions = {}): Client {
   return client;
 }
 
+export function twoServerClient(clientOptions: ClientOptions = {}): Client {
+  const server = MEMCACHE_SERVERS.split(",")[0];
+  const port = server.slice(server.lastIndexOf(":") + 1);
+  const client = new Client(`localhost:${port},127.0.0.1:${port}`, clientOptions);
+  onTestFinished(() => client.close());
+  return client;
+}
+
 export async function assertError(
   error: new (...args: never[]) => Error,
   regexp: RegExp | null,
@@ -77,7 +85,7 @@ export async function collectYields(
   return new Map(results);
 }
 
-export const MULTI_GETS: Record<string, MultiGet | null> = {
+export const MULTI_GETS: Record<string, MultiGet> = {
   get_multi: async (dc, keys) => (await dc.getMulti(keys))!,
   "get_multi with a block": (dc, keys) =>
     collectYields((results) => dc.getMulti(keys, (k, v) => results.push([k, v]))),
@@ -85,8 +93,12 @@ export const MULTI_GETS: Record<string, MultiGet | null> = {
     new Map([...(await dc.getMultiCas(keys))!].map(([k, [v]]) => [k, v])),
   "get_multi_cas with a block": (dc, keys) =>
     collectYields((results) => dc.getMultiCas(keys, (k, [v]) => results.push([k, v]))),
-  get_multi_with_metadata: null,
-  "get_multi_with_metadata with a block": null,
+  get_multi_with_metadata: async (dc, keys) =>
+    new Map([...(await dc.getMultiWithMetadata(keys))!].map(([k, { value }]) => [k, value])),
+  "get_multi_with_metadata with a block": (dc, keys) =>
+    collectYields((results) =>
+      dc.getMultiWithMetadata(keys, (k, { value }) => results.push([k, value])),
+    ),
 };
 
 export async function withClosedClient(

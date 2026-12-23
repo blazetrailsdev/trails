@@ -1,8 +1,7 @@
 import "@blazetrails/date";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Logger } from "@blazetrails/ruby-compat/logger";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
-import { Client } from "../../lib/client.js";
 import {
   Dalli,
   MarshalError,
@@ -10,15 +9,7 @@ import {
   RetryableNetworkError,
   ValueOverMaxSize,
 } from "../../lib/dalli.js";
-import { MEMCACHE_SERVERS, bytes, singleServerClient, withNilLogger } from "../helper.js";
-
-function twoServerClient(clientOptions: { [key: string]: unknown }): Client {
-  const server = MEMCACHE_SERVERS.split(",")[0];
-  const port = server.slice(server.lastIndexOf(":") + 1);
-  const dc = new Client([`localhost:${port}`, `127.0.0.1:${port}`], clientOptions);
-  onTestFinished(() => dc.close());
-  return dc;
-}
+import { bytes, singleServerClient, twoServerClient, withNilLogger } from "../helper.js";
 
 describe("Pipelined Set", () => {
   describe("using the meta protocol", () => {

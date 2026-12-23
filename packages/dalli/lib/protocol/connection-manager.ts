@@ -64,6 +64,8 @@ export class ConnectionManager {
   private _requestSent = false;
   private _requestInProgress = false;
   /** @internal */
+  private _quietResponsesPending = false;
+  /** @internal */
   private _failCount = 0;
   /** @internal */
   private _downAt: number | null = null;
@@ -98,6 +100,7 @@ export class ConnectionManager {
     try {
       this.sock = await this.memcachedSocket();
       this._requestInProgress = false;
+      this._quietResponsesPending = false;
     } catch (e) {
       if (e instanceof NotImplementedError) throw e;
       await this.errorOnRequestBang(e as Error);
@@ -142,7 +145,7 @@ export class ConnectionManager {
 
   confirmReadyBang(): void {
     if (this.isRequestInProgress()) this.close();
-    if (this.sock === null) return;
+    if (this.sock === null || this._quietResponsesPending) return;
 
     this.closeIfClosedByPeerBang();
   }
@@ -161,10 +164,12 @@ export class ConnectionManager {
       this.closeSocket();
     } catch {
       this.sock = null;
+      this._quietResponsesPending = false;
       this.abortRequestBang();
       return;
     }
     this.sock = null;
+    this._quietResponsesPending = false;
     this.abortRequestBang();
   }
 
@@ -175,6 +180,18 @@ export class ConnectionManager {
 
   isConnected(): boolean {
     return this.sock !== null;
+  }
+
+  isQuietResponsesPending(): boolean {
+    return this._quietResponsesPending;
+  }
+
+  markQuietResponsesPendingBang(): void {
+    this._quietResponsesPending = true;
+  }
+
+  clearQuietResponsesPendingBang(): void {
+    this._quietResponsesPending = false;
   }
 
   isRequestInProgress(): boolean {
@@ -213,10 +230,15 @@ export class ConnectionManager {
     this._requestSent = false;
   }
 
-  async write([request, opaque]: [Buffer, number], handler: ResponseHandler): Promise<void> {
+  async write([request, opaque]: [Buffer, number], handler: ResponseHandler | null): Promise<void> {
     const sock = this.sock!;
     if (closed.has(sock)) {
       await this.errorOnRequestBang(new EOFError("end of file reached"));
+    }
+    if (handler === null) {
+      if (this._requestInProgress) this._requestSent = true;
+      sockets.get(sock)!.write(request);
+      return;
     }
     try {
       await new Promise<void>((resolve, reject) => {
@@ -292,6 +314,7 @@ export class ConnectionManager {
       server.onError(opaque, reject);
       server.sock(false, (socket: Socket) => {
         delete server.errorCallbacks[opaque];
+        socket.setNoDelay(true);
         sockets.set(server, socket);
         socket.once("close", () => {
           closed.add(server);

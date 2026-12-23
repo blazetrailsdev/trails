@@ -23,7 +23,7 @@ export interface MockRequest {
 export function buildReply(
   { opcode, opaque }: MockRequest,
   status = 0,
-  value = "",
+  value: string | Buffer = "",
   key = "",
   extras = Buffer.alloc(0),
 ): Buffer {
