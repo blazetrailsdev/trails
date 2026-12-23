@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Logger } from "@blazetrails/ruby-compat/logger";
-import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { AUTH_SANITIZER as Sanitizer } from "../../lib/auth-sanitizer.js";
 
 describe("Auth::Sanitizer", () => {
@@ -12,14 +11,8 @@ describe("Auth::Sanitizer", () => {
     expect(Sanitizer.sanitize({ my_key: "x" }, { filteredKeys: ["myKey"] })).toEqual({
       my_key: "[FILTERED]",
     });
-    for (const string of [
-      '{"clientSecret":"abc123"}',
-      '{"clientSecret"=>"abc123"}',
-      '{clientSecret: "abc123"}',
-      "clientSecret=abc123",
-    ]) {
-      expect(Sanitizer.sanitize(string)).not.toContain("abc123");
-    }
+    const string = `{"clientSecret":"abc"} {"clientSecret"=>"abc"} {clientSecret: "abc"} clientSecret=abc`;
+    expect(Sanitizer.sanitize(string)).not.toContain("abc");
   });
 
   it("filters to the end of a value holding a character only JS counts as space or newline", () => {
@@ -49,7 +42,7 @@ describe("Auth::Sanitizer", () => {
   });
 
   it("reads and writes the attributes of the wrapped logger through method_missing", () => {
-    const underlying = new Logger(new StringIO());
+    const underlying = new Logger(null);
     const logger = new Sanitizer.SanitizedLogger(underlying) as unknown as Logger;
     logger.datetimeFormat = "%Y";
     expect(underlying.datetimeFormat).toBe("%Y");

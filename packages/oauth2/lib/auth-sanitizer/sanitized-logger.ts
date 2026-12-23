@@ -74,8 +74,7 @@ export class SanitizedLogger {
   }
 
   set formatter(formatter: Logger["formatter"]) {
-    if (rbObjRespondTo(this._logger, "formatter=") || Object.hasOwn(this._logger, "formatter"))
-      this._logger.formatter = formatter;
+    if (rbObjRespondTo(this._logger, "formatter=")) this._logger.formatter = formatter;
   }
 
   get level(): number | null {
@@ -83,8 +82,7 @@ export class SanitizedLogger {
   }
 
   set level(level: number | string) {
-    if (rbObjRespondTo(this._logger, "level=") || Object.hasOwn(this._logger, "level"))
-      this._logger.level = level;
+    if (rbObjRespondTo(this._logger, "level=")) this._logger.level = level;
   }
 
   get progname(): Logger["progname"] {
@@ -92,8 +90,7 @@ export class SanitizedLogger {
   }
 
   set progname(progname: Logger["progname"]) {
-    if (rbObjRespondTo(this._logger, "progname=") || Object.hasOwn(this._logger, "progname"))
-      this._logger.progname = progname;
+    if (rbObjRespondTo(this._logger, "progname=")) this._logger.progname = progname;
   }
 
   respondToMissing(methodName: string, includePrivate = false): boolean {
