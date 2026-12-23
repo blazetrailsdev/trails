@@ -63,7 +63,7 @@ export class User extends ApplicationRecord {
       return this.where({ active: true });
     });
     this.scope("ordered", function () {
-      return this.order(":name");
+      return this.order("name");
     });
   }
 
