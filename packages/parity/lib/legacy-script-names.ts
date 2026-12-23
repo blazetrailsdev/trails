@@ -153,10 +153,6 @@ export function scanText(text: string): { line: number; token: string; text: str
   return hits;
 }
 
-/**
- * `read`'s answer, or null when its path is gone: a test run, a build or an
- * editor in the same worktree can delete it after the walk listed it.
- */
 async function unlessDeleted<T>(read: Promise<T>): Promise<T | null> {
   try {
     return await read;

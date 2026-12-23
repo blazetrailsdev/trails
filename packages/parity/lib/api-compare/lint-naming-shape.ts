@@ -13,10 +13,6 @@
  * its Ruby counterpart and a remedy, writing the totals to the gitignored
  * `output/naming-shape.json`.
  *
- * Labelling reads other packages' types from their `dist`, so both modes bring
- * a stale one up to date first, or stop on it where `CI` is set. The gate does
- * so only when it has a changed file to label.
- *
  * Hard rules: no node:* imports, no process.* but the environment `main`
  * passes on, async fs only. The entry point throws on failure, which is the
  * exit status.

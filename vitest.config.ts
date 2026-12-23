@@ -37,9 +37,6 @@ import { resolveForkCount } from "./packages/activerecord/test/support/ar-db-for
 // from the worker count (ar-db-slots.ts) gives every fork count that headroom,
 // so sub-8 fork counts are now viable too.
 
-// Isolated trailties tests load the framework from `dist` ("1") or from source
-// ("0"). Off CI `dist` is the default, 3 to 4 times faster, and the run builds it
-// first. On CI the default is source: a job that built `dist` sets "1".
 const ISOLATION_DIST = process.env.ISOLATION_DIST
   ? process.env.ISOLATION_DIST === "1"
   : !process.env.CI;
