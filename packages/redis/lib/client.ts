@@ -214,7 +214,8 @@ export class Config {
   private _host: string | null;
   /** @internal */
   private _port: number | null;
-  readonly path: string | null;
+  /** @internal */
+  private _path: string | null;
   readonly db: number;
   readonly username: string | null;
   readonly password: string | null;
@@ -264,7 +265,7 @@ export class Config {
     this.id = (options.id as string | undefined) ?? null;
     this._host = path == null ? host : null;
     this._port = path == null ? port : null;
-    this.path = path;
+    this._path = path;
     this.db = db;
     this.username = username;
     this.password = password;
@@ -287,6 +288,10 @@ export class Config {
 
   get port(): number | null {
     return this._port;
+  }
+
+  get path(): string | null {
+    return this._path;
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
@@ -442,7 +447,9 @@ export class SentinelConfig extends Config {
     this._extraConfig = { username: sentinelUsername, password: sentinelPassword, db: null };
     if (clientConfig.protocol === 2) {
       this._toListOfHash = (reply) =>
-        (reply as string[][]).map((l) => Object.fromEntries(eachSlice(l, 2)));
+        Array.isArray(reply)
+          ? reply.map((l: string[]) => Object.fromEntries(eachSlice(l, 2)))
+          : (reply as Reply[]);
     }
     this._sentinelConfigs = this.sentinelsToConfigs(sentinels as unknown[]);
   }
@@ -465,6 +472,10 @@ export class SentinelConfig extends Config {
 
   override get port(): number | null {
     return this._config != null ? this._config.port : super.port;
+  }
+
+  override get path(): string | null {
+    return null;
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
@@ -989,11 +1000,16 @@ export class Client {
     const condition = (this._raw as unknown as { condition?: { select?: number } }).condition;
     if (condition != null) condition.select = this.config.db;
     const context = await this.config.sslContext();
-    try {
-      if (this.config.isSentinel()) {
+    if (this.config.isSentinel()) {
+      try {
         const { host, port } = await this.config.config();
         Object.assign(this._raw.options, { host, port });
+      } catch (error) {
+        if (!(error instanceof RedisClientConnectionError)) throw error;
+        throw new RedisClientConnectionError("RedisClient::CannotConnectError", error.message);
       }
+    }
+    try {
       if (context != null)
         Object.assign(this._raw.options, await _tlsOptions(this.config, context));
       await this._raw.connect();

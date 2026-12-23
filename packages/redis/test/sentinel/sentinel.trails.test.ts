@@ -45,6 +45,7 @@ describe.runIf(process.env.REDIS_URL)("SentinelConfig", () => {
     await withSentinel([{ port: "26381" }], async (config) => {
       await expect(config.config()).rejects.toThrow(KeyError);
       expect(config.sentinels).toHaveLength(1);
+      await expect(config.newClient().callV(["ping"])).rejects.toThrow(KeyError);
     });
   });
 });
