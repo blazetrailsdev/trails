@@ -287,6 +287,9 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     pkg === "oauth2" ||
     pkg === "snaky-hash" ||
     pkg === "auth-sanitizer" ||
+    pkg === "lograge" ||
+    pkg === "lines" ||
+    pkg === "logstash-event" ||
     pkg === "thor" ||
     pkg === "bcrypt" ||
     pkg === "msgpack" ||

@@ -53,6 +53,8 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "omniauth-oauth2" },
       { dir: "oauth2" },
       { dir: "dotenv" },
+      { dir: "lograge" },
+      { dir: "request-store" },
     ],
   },
   {

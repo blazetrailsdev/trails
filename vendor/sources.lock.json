@@ -132,9 +132,21 @@
       "ref": "0.2.5",
       "sha": "2c891fc7a770e8ba2fec34fc6b545c672beb37e6"
     },
+    "lines-ruby": {
+      "ref": "v0.9.1",
+      "sha": "871fc82e1a2e46f96df2f4a90a8e51151e447693"
+    },
     "listen": {
       "ref": "v3.10.0",
       "sha": "2fa1a742d8c20cd3394d60f1c54dcbcd27b39ded"
+    },
+    "lograge": {
+      "ref": "v0.16.0",
+      "sha": "7b29585a91c094310f6efcb90f34b934fcbcbbae"
+    },
+    "logstash": {
+      "ref": "v1.2.2",
+      "sha": "27df6c2830909c9eda9fffb63c00be3d4203fe2e"
     },
     "loofah": {
       "ref": "v2.25.3",
@@ -303,6 +315,10 @@
     "redis": {
       "ref": "v6.1.1",
       "sha": "5cf9fedae0c9592628f48f079730fe3852c8d6e0"
+    },
+    "request_store": {
+      "ref": "v1.7.0",
+      "sha": "ded0d62b3636844ddb00b04a98994eaf16ec6922"
     },
     "responders": {
       "ref": "v3.2.1",

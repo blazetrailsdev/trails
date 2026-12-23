@@ -203,6 +203,13 @@ def vendored_ruby_version
   ).dig("sources", "ruby", "ref").delete_prefix("v").tr("_", ".")
 end
 
+def rails_release
+  @rails_release ||= Gem::Version.new(
+    JSON.parse(File.read(File.join(SCRIPT_DIR, "..", "..", "..", "..", "vendor", "sources.lock.json")))
+      .dig("sources", "rails", "ref").delete_prefix("v")
+  )
+end
+
 def rack_release
   @rack_release ||= JSON.parse(
     File.read(File.join(SCRIPT_DIR, "..", "..", "..", "..", "vendor", "sources.lock.json"))
@@ -1951,6 +1958,7 @@ class TestExtractor
     positive = kind != :unless && kind != :unless_mod
     release = rack_release_condition(cond)
     release = ruby_version_condition(cond) if release.nil?
+    release = event_reporter_log_subscribers_condition(cond) if release.nil?
     unless release.nil?
       taken = release == positive ? body : els
       walk(taken) if taken.is_a?(Array)
@@ -1991,6 +1999,14 @@ class TestExtractor
     return nil unless lit.is_a?(Array) && lit[0] == :string_literal && lit[1].is_a?(Array) && lit[1].length == 2 &&
                       lit[1][1][0] == :@tstring_content
     rack_release.start_with?(lit[1][1][1])
+  end
+
+  # `lograge_spec.rb:16-20` runs its first arm where Rails defines
+  # `ActiveSupport::EventReporter::LogSubscriber`, which 8.2 adds.
+  def event_reporter_log_subscribers_condition(cond)
+    return nil unless cond.is_a?(Array) && %i[var_ref vcall].include?(cond[0]) &&
+                      cond[1].is_a?(Array) && cond[1][1] == "event_reporter_log_subscribers"
+    rails_release >= Gem::Version.new("8.2.a")
   end
 
   # Attach a :gate to a test_case from its dir gate, the enclosing
@@ -2524,6 +2540,8 @@ class TestExtractor
     if node[0] == :binary && node[1].is_a?(Array) && node[1][0] == :call &&
        MSPEC_SHOULD.include?(ident_name(node[1][3]))
       "#{ident_name(node[1][3])}_#{node[2]}"
+    elsif node[0] == :binary && insist_block?(node[1])
+      "should_#{node[2]}"
     elsif node[0] == :command_call && MSPEC_SHOULD.include?(ident_name(node[3]))
       args = node[4]
       matcher = args.is_a?(Array) && args[0].is_a?(Array) ? args[0] : positional_args(args)&.first
@@ -2533,6 +2551,14 @@ class TestExtractor
         %w[true false].include?(matcher.dig(2, 1, 0, 1, 1))
       name ? "#{ident_name(node[3])}_#{name}" : nil
     end
+  end
+
+  # The insist gem's `insist { actual } == expected` (logstash's specs).
+  def insist_block?(node)
+    return false unless node.is_a?(Array) && node[0] == :method_add_block
+    callee = node[1]
+    callee = callee[1] if callee.is_a?(Array) && callee[0] == :method_add_arg
+    callee.is_a?(Array) && callee[0] == :fcall && ident_name(callee[1]) == "insist"
   end
 
   RSPEC_TO = { "to" => "to", "not_to" => "not_to", "to_not" => "not_to" }.freeze
@@ -3190,6 +3216,9 @@ def select_package_test_files!(pkg_name, pkg_dir, test_files)
   end
 
   test_files.concat(Dir.glob(File.join(pkg_dir, "test.rb"))) if pkg_name == "erubi"
+
+  # logstash-event.gemspec takes this one spec out of logstash's tree.
+  test_files.replace(Dir.glob(File.join(pkg_dir, "event.rb"))) if pkg_name == "logstash-event"
 
   if pkg_name == "solid-cache"
     test_files.reject! { |f| f.include?("/unit/behaviors/") }

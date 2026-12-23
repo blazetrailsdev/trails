@@ -22,9 +22,9 @@ const globalJSON = globalThis.JSON;
  * and its `dump` carries ActiveSupport's HTML-escaping encoder rather than the
  * json gem's plain `generate`.
  *
- * `dump` falls back to the `nil` dump because `globalThis.JSON.stringify`
- * returns `undefined` for the values Ruby has no counterpart for (`undefined`
- * itself, functions, symbols) where MRI writes `"null"`.
+ * `dump` generates under `dump_default_options`
+ * (`vendor/ruby/v3.3.11/ext/json/lib/json/common.rb:582-586`): no `max_nesting`, and
+ * `NaN` allowed.
  *
  * @noRailsEquivalent PERMANENT — Ruby stdlib, not Rails: `JSON.dump`
  * (`vendor/ruby/v3.3.11/ext/json/lib/json/common.rb:541`) and `JSON.load` (`:615`) ship
@@ -48,7 +48,7 @@ export namespace JSON {
   }
 
   /** The default state's `max_nesting` (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:711`). */
-  const maxNesting: number = 100;
+  const defaultMaxNesting: number = 100;
 
   /**
    * `JSON.parse` (`vendor/ruby/v3.3.11/ext/json/lib/json/common.rb:219`). The parser
@@ -137,7 +137,7 @@ export namespace JSON {
       } else {
         if (char === "[" || char === "{") {
           currentNesting++;
-          if (maxNesting && currentNesting > maxNesting) {
+          if (defaultMaxNesting && currentNesting > defaultMaxNesting) {
             throw new NestingError(`nesting of ${currentNesting} is too deep`);
           }
         } else if (char === "]" || char === "}") {
@@ -188,7 +188,7 @@ export namespace JSON {
     const generate = (value: unknown, depth: number): string => {
       if (Array.isArray(value)) {
         depth += 1;
-        if (maxNesting !== 0 && depth > maxNesting) {
+        if (defaultMaxNesting !== 0 && depth > defaultMaxNesting) {
           throw new NestingError(`nesting of ${depth - 1} is too deep`);
         }
         let buffer = "[" + arrayNl;
@@ -206,7 +206,7 @@ export namespace JSON {
           [Object.prototype, null].includes(Object.getPrototypeOf(value)))
       ) {
         depth += 1;
-        if (maxNesting !== 0 && depth > maxNesting) {
+        if (defaultMaxNesting !== 0 && depth > defaultMaxNesting) {
           throw new NestingError(`nesting of ${depth - 1} is too deep`);
         }
         let buffer = "{";
@@ -340,8 +340,14 @@ export namespace JSON {
    * `NestingError` (`generate_json_object` / `generate_json_array`, `:889-896`,
    * `:924-930`).
    */
-  function generateJson(obj: unknown, depth: number): string {
+  function generateJson(
+    obj: unknown,
+    depth: number,
+    maxNesting: number = defaultMaxNesting,
+    allowNan: boolean = false,
+  ): string {
     if (typeof obj === "string") return rawGenerateJsonString(obj);
+    if (obj instanceof Uint8Array) return generateJsonBytes(obj);
     if (obj instanceof Hash) obj = obj.toJSON(new State(depth));
     if (obj instanceof Hash) {
       depth += 1;
@@ -349,7 +355,8 @@ export namespace JSON {
         throw new NestingError(`nesting of ${depth - 1} is too deep`);
       }
       const pairs = hashPairs(obj).map(
-        ([key, value]) => rawGenerateJsonString(key) + ":" + generateJson(value, depth),
+        ([key, value]) =>
+          rawGenerateJsonString(key) + ":" + generateJson(value, depth, maxNesting, allowNan),
       );
       return "{" + pairs.join(",") + "}";
     }
@@ -367,7 +374,8 @@ export namespace JSON {
         if (!Object.hasOwn(record, key)) continue;
         if (first) first = false;
         else json += ",";
-        json += rawGenerateJsonString(key) + ":" + generateJson(record[key], depth);
+        json +=
+          rawGenerateJsonString(key) + ":" + generateJson(record[key], depth, maxNesting, allowNan);
       }
       return json + "}";
     }
@@ -379,7 +387,7 @@ export namespace JSON {
       let json = "[";
       for (let i = 0; i < obj.length; i++) {
         if (i > 0) json += ",";
-        json += generateJson(obj[i], depth);
+        json += generateJson(obj[i], depth, maxNesting, allowNan);
       }
       return json + "]";
     }
@@ -392,22 +400,36 @@ export namespace JSON {
     if (typeof obj === "bigint") return String(obj);
     if (typeof obj === "number" || obj instanceof Number) {
       const tmp = toS(obj);
-      if (!Number.isFinite(obj.valueOf())) throw new GeneratorError(`${tmp} not allowed in JSON`);
+      if (!allowNan && !Number.isFinite(obj.valueOf())) {
+        throw new GeneratorError(`${tmp} not allowed in JSON`);
+      }
       return tmp;
     }
     if (typeof (obj as { toJSON?: unknown }).toJSON === "function") {
       return generateJson(
         (obj as { toJSON(state: State): unknown }).toJSON(new State(depth)),
         depth,
+        maxNesting,
+        allowNan,
       );
     }
-    return globalJSON.stringify(toS(obj));
+    const str: string | Uint8Array = toS(obj);
+    return typeof str === "string" ? globalJSON.stringify(str) : generateJsonBytes(str);
+  }
+
+  /** `generate_json_string` (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:963`). */
+  function generateJsonBytes(obj: Uint8Array): string {
+    try {
+      return globalJSON.stringify(new TextDecoder("utf-8", { fatal: true }).decode(obj));
+    } catch {
+      throw new GeneratorError("source sequence is illegal/malformed utf-8");
+    }
   }
 
   /** vendor/json/v3.0.1/ext/json/ext/generator/generator.c:1037 */
   function increaseDepth(depth: number): number {
     depth += 1;
-    if (maxNesting !== 0 && depth > maxNesting) {
+    if (defaultMaxNesting !== 0 && depth > defaultMaxNesting) {
       throw new NestingError(
         `nesting of ${depth - 1} is too deep. Did you try to serialize objects with circular references?`,
       );
@@ -457,11 +479,7 @@ export namespace JSON {
       }
       if (proto !== undefined && rbObjClass(obj) === rbCString) {
         if (!(obj instanceof Uint8Array)) return globalJSON.stringify(String(obj));
-        try {
-          return globalJSON.stringify(new TextDecoder("utf-8", { fatal: true }).decode(obj));
-        } catch {
-          throw new GeneratorError("source sequence is illegal/malformed utf-8");
-        }
+        return generateJsonBytes(obj);
       }
       if (typeof obj === "number" && Number.isSafeInteger(obj) && !Object.is(obj, -0)) {
         return String(obj);
@@ -520,7 +538,7 @@ export namespace JSON {
   }
 
   export function dump(value: unknown): string {
-    return globalJSON.stringify(value) ?? "null";
+    return generateJson(value, 0, 0, true);
   }
 
   export function load(dumped: string | Uint8Array): unknown {
