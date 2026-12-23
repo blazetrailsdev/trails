@@ -9,6 +9,7 @@ pnpm tsx scripts/bench/activerecord-load-records.mts
 pnpm tsx scripts/bench/activerecord-relation-delegation.mts
 pnpm tsx scripts/bench/activerecord-relation-clone.mts
 NODE_OPTIONS=--expose-gc pnpm tsx scripts/bench/actionview-form-helpers.mts [old checkout]
+pnpm tsx scripts/bench/activesupport-delegation.mts [checkout]
 ```
 
 `ruby-compat-dispatch.mts` is the bench RFC 0267's figures come from: 200,000
@@ -44,6 +45,10 @@ loads both builds in one process, runs 1,200 alternating slices of each case, an
 each side's 10th-percentile time and the median old/new ratio. Those ratios are the `@perf`
 receipts of trails#11725. Two identical builds read 0.96x to 1.03x. With `--expose-gc` it
 also prints the bytes each call allocates.
+
+`activesupport-delegation.mts` times a call through a `delegate`d method: one whose module a class
+includes (`ControllerHelper` into `ActionView::Base`), one to a `config` option, and one to a method
+the target inherits. It measures one build per process; give it another built checkout to compare.
 
 ## conduit
 

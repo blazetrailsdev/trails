@@ -45,25 +45,41 @@ export interface DelegateOptions {
 /** @noRailsEquivalent PERMANENT */
 const undecided = new WeakSet<object>();
 
+/** @perf 2x — PERMANENT */
+const methods = new WeakMap<object, Map<string, unknown>>();
+
 /** @perf 5x — PERMANENT */
 function sendOrRead(value: unknown, name: string, args: unknown[]): unknown {
   const read = (value as Record<string, unknown>)[name];
   if (typeof read !== "function") return read;
-  let descriptor: PropertyDescriptor | undefined;
-  for (let o: object | null = Object(value); o && !descriptor; o = Object.getPrototypeOf(o)) {
+  const klass = Object.getPrototypeOf(value) as object | null;
+  if (klass && methods.get(klass)?.get(name) === read && !Object.hasOwn(value as object, name)) {
+    return read.apply(value, args);
+  }
+  let descriptor = Object.getOwnPropertyDescriptor(value, name);
+  const own = descriptor !== undefined;
+  for (let o = klass; o && !descriptor; o = Object.getPrototypeOf(o)) {
     descriptor = Object.getOwnPropertyDescriptor(o, name);
+  }
+  if (klass && !own && descriptor && descriptor.value === read) {
+    if (!methods.has(klass)) methods.set(klass, new Map());
+    methods.get(klass)!.set(name, read);
   }
   return descriptor && ("value" in descriptor || undecided.has(descriptor.get!))
     ? read.apply(value, args)
     : read;
 }
 
-function receiverValue(owner: object, self: Record<string, unknown>, receiver: string): unknown {
+function receiverValue(
+  owner: object,
+  self: Record<string, unknown>,
+  receiver: string[],
+  isConst: boolean,
+): unknown {
   let value: unknown = self;
-  for (const [i, segment] of receiver.split(".").entries()) {
+  for (let i = 0; i < receiver.length; i++) {
     if (value == null) return value;
-    value =
-      i === 0 && /^[A-Z]/.test(segment) ? constGet(owner, segment) : sendOrRead(value, segment, []);
+    value = i === 0 && isConst ? constGet(owner, receiver[i]) : sendOrRead(value, receiver[i], []);
   }
   return value;
 }
@@ -133,6 +149,8 @@ export namespace Delegation {
     if (RESERVED_METHOD_NAMES.has(receiver)) receiver = `self.${receiver}`;
 
     const receiverName = receiver.startsWith("self.") ? receiver.slice("self.".length) : receiver;
+    const receivers = receiverName.split(".");
+    const isConst = /^[A-Z]/.test(receiverName);
 
     const methodNames: string[] = [];
     const enumerable = typeof owner !== "function" && !Object.hasOwn(owner, "constructor");
@@ -162,7 +180,7 @@ export namespace Delegation {
           ? constantize(receiver)
           : receiver === "self.class"
             ? rbObjClass(self)
-            : receiverValue(owner, self, receiverName);
+            : receiverValue(owner, self, receivers, isConst);
         if (nilable === false) return _;
         if (_ == null && !Object.hasOwn(NilClass, method)) {
           if (allowNil) return undefined;
@@ -321,25 +339,31 @@ export namespace Delegation {
             }
             o = Object.getPrototypeOf(o);
           }
-          const set = Object.getOwnPropertyDescriptor(owner, methodName)?.set;
+          let seat: object = owner;
+          for (let o: object | null = this; o; o = Object.getPrototypeOf(o)) {
+            const own = Object.getOwnPropertyDescriptor(o, methodName);
+            if (own?.get !== decideAtCallSite) continue;
+            if (own.configurable) seat = o;
+            break;
+          }
+          const set = Object.getOwnPropertyDescriptor(seat, methodName)?.set;
           if (target && typeof target.value !== "function") {
-            Object.defineProperty(owner, methodName, { configurable: true, enumerable, get, set });
+            Object.defineProperty(seat, methodName, { configurable: true, get, set });
             return inner ? inner.value : read.call(this, _);
           }
           if (target) {
             Object.defineProperty(
-              owner,
+              seat,
               methodName,
               set
                 ? {
                     configurable: true,
-                    enumerable,
                     get(this: Record<string, unknown>) {
                       return value.call(this);
                     },
                     set,
                   }
-                : { configurable: true, enumerable, writable: true, value },
+                : { configurable: true, writable: true, value },
             );
           }
           if (

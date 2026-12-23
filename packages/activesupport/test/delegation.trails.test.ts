@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { include } from "@blazetrails/ruby-compat/include";
 import { classModule } from "@blazetrails/ruby-compat/class-module";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
@@ -732,5 +733,81 @@ describe("Delegation.generate to a method_missing target", () => {
     expect(holder.strategy()).toBe(Strategy);
     expect(holder.callback()).toBe(lambda);
     expect(lambda).not.toHaveBeenCalled();
+  });
+});
+
+describe("Delegation.generate in an included module", () => {
+  const helper = () => {
+    const Helper = {} as object;
+    Delegation.generate(Helper, ["token"], { to: "controller" });
+    return Helper;
+  };
+  const view = (Helper: object, controller: object) => {
+    class View {
+      controller = controller;
+      declare token: unknown;
+    }
+    include(View, Helper);
+    return View;
+  };
+
+  it("decides a class's copy once", () => {
+    for (const controller of [
+      new (class {
+        get token() {
+          return "abc";
+        }
+      })(),
+      { token: () => "abc" },
+    ]) {
+      const View = view(helper(), controller);
+      const descriptor = () => Object.getOwnPropertyDescriptor(View.prototype, "token")!;
+      const undecided = descriptor();
+      void new View().token;
+      const decided = descriptor();
+      expect(decided.get ?? decided.value).not.toBe(undecided.get);
+      expect(decided.enumerable).toBe(undecided.enumerable);
+      void new View().token;
+      expect(descriptor()).toEqual(decided);
+    }
+  });
+
+  it("decides each including class by its own target", () => {
+    const Helper = helper();
+    const Reads = view(Helper, { token: "abc" });
+    const Calls = view(Helper, { token: (n: number) => n + 1 });
+    for (let i = 0; i < 2; i++) {
+      expect(new Reads().token).toBe("abc");
+      expect((new Calls() as unknown as { token(n: number): number }).token(1)).toBe(2);
+    }
+  });
+});
+
+describe("Delegation.generate to a method it has already called", () => {
+  it("sees the method overridden on the object, redefined, or replaced by a getter", () => {
+    class Customer {
+      greet(): unknown {
+        return "hi";
+      }
+    }
+    class Order {
+      customer = new Customer();
+      declare greet: () => unknown;
+    }
+    Delegation.generate(Order.prototype, ["greet"], { to: "customer" });
+    const order = new Order();
+    expect(order.greet()).toBe("hi");
+    expect(order.greet()).toBe("hi");
+
+    order.customer.greet = () => "own";
+    expect(order.greet()).toBe("own");
+    expect(new Order().greet()).toBe("hi");
+
+    Customer.prototype.greet = () => "redefined";
+    expect(new Order().greet()).toBe("redefined");
+
+    class Job {}
+    Object.defineProperty(Customer.prototype, "greet", { get: () => Job });
+    expect(new Order().greet()).toBe(Job);
   });
 });
