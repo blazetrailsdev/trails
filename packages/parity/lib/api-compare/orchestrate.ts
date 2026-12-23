@@ -49,10 +49,11 @@ import { main as runCompare } from "./compare.js";
 import { PACKAGES } from "./config.js";
 import { runRubyExtract } from "./ruby-extract.js";
 import {
-  findParityConfig,
   importParityConfig,
   packageConfigSetUnchanged,
   packageParityConfigFiles,
+  requireParityConfig,
+  vendoredSourceFiles,
 } from "../config.js";
 import { manifestRootOf } from "./config.js";
 import { compileConventions } from "../conventions.js";
@@ -68,11 +69,11 @@ import {
   pruneSharedCache,
 } from "@blazetrails/parity/shared-cache";
 import { outputDir } from "../output-dir.js";
+import { ROOT_DIR as ROOT, parityConfig } from "../root.js";
 
 export const description = "fetch, extract both sides and compare the Rails and TS APIs";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
-const ROOT = resolve(DIR, "../../../..");
 
 const force = process.env.API_COMPARE_FORCE === "1";
 const refresh = process.env.API_COMPARE_REFRESH === "1";
@@ -85,8 +86,7 @@ const OUTPUT_DIR = outputDir("api-compare");
 // (output-shape changes). The shared cache keys on their CONTENT instead, so a
 // key computed in one worktree matches another's.
 const RAILS_INPUTS = [
-  join(ROOT, "vendor/sources.lock.json"),
-  join(ROOT, "vendor/sources.ts"),
+  ...vendoredSourceFiles(parityConfig, ROOT),
   join(DIR, "../vendored-sources.ts"),
   join(ROOT, "parity.config.ts"),
   ...packageParityConfigFiles(ROOT),
@@ -191,8 +191,7 @@ export async function main(
   cwd: string = ROOT,
   outputDir?: string,
 ): Promise<void> {
-  const configFile = await findParityConfig(cwd);
-  if (configFile === null) throw new Error(`no parity.config.ts found at or above ${cwd}`);
+  const configFile = await requireParityConfig(cwd);
   const config = await importParityConfig(configFile);
   const configRoot = dirname(configFile);
   if (configRoot !== ROOT) {

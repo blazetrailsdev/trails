@@ -15,7 +15,9 @@ require "date"
 
 SCRIPT_DIR = File.dirname(__FILE__)
 PARITY_OUTPUT_DIR = ENV.fetch("PARITY_OUTPUT_DIR", "")
-OUTPUT_DIR = PARITY_OUTPUT_DIR.empty? ? File.join(SCRIPT_DIR, "output") : File.join(PARITY_OUTPUT_DIR, "api-compare")
+OUTPUT_DIR = ENV.fetch("API_COMPARE_OUTPUT_DIR") do
+  PARITY_OUTPUT_DIR.empty? ? File.join(SCRIPT_DIR, "output") : File.join(PARITY_OUTPUT_DIR, "api-compare")
+end
 
 # Content hash of this extractor, stamped into every manifest header
 # (`extractorHash`). The cross-version drift report (drift.ts) compares the
@@ -34,7 +36,7 @@ EXTRACTOR_HASH = Digest::SHA256.hexdigest(File.read(__FILE__))[0, 16]
 # `__FILE__ == $PROGRAM_NAME` so the file can be `require`d from a unit test
 # (extract-ruby-api.test.ts) to exercise ApiExtractor directly without the
 # LIB_PATHS_JSON/LOCKFILE_PATH env vars or kicking off a full manifest build.
-# The files a manifest is current against: the lockfile and `sources.ts` beside
+# The files a manifest is current against: the lockfile and any `sources.ts` beside
 # it (LOCKFILE_PATH, set wherever the config vendors sources), the
 # `parity.config.ts` whose packages fed LIB_PATHS_JSON (PARITY_CONFIG_PATH)
 # with the `packages/*/parity.config.ts`, `examples/*/parity.config.ts` and
@@ -43,7 +45,9 @@ EXTRACTOR_HASH = Digest::SHA256.hexdigest(File.read(__FILE__))[0, 16]
 def ruby_api_inputs
   inputs = []
   if (lockfile = ENV["LOCKFILE_PATH"])
-    inputs << lockfile << File.join(File.dirname(lockfile), "sources.ts")
+    inputs << lockfile
+    sources = File.join(File.dirname(lockfile), "sources.ts")
+    inputs << sources if File.file?(sources)
   end
   if (config = ENV["PARITY_CONFIG_PATH"])
     inputs << config

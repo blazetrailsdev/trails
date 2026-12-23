@@ -11,7 +11,7 @@
 import { execFile } from "node:child_process";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -22,13 +22,13 @@ import type { ApiManifest } from "@blazetrails/parity/types";
 import { describeExtractorSkew, detectExtractorSkew } from "./extractor-skew.js";
 import { annotateAgainstTs, diffManifests } from "./version-diff.js";
 import { outputDir } from "../output-dir.js";
+import { ROOT_DIR as ROOT } from "../root.js";
 
 export const description = "cross-version Rails API drift report for a bump (--ref <tag>)";
 
 const execFileAsync = promisify(execFile);
 
 const DIR = dirname(fileURLToPath(import.meta.url));
-const ROOT = resolve(DIR, "../../../..");
 const OUTPUT_DIR = outputDir("api-compare");
 const DRIFT_LOCK = join(OUTPUT_DIR, "drift.lock.json");
 

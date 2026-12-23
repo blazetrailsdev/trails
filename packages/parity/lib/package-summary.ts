@@ -29,9 +29,8 @@
 
 import * as fs from "fs/promises";
 import * as path from "path";
-import { fileURLToPath } from "url";
 import ts from "typescript-5";
-import parityConfig from "../../../parity.config.js";
+import { ROOT_DIR, parityConfig } from "./root.js";
 import { lineLeadingTag } from "../eslint/jsdoc-tag-line.mjs";
 import { SOURCES } from "./vendored.js";
 import {
@@ -49,7 +48,7 @@ import { outputDir } from "./output-dir.js";
 
 export const description = "write the per-package summary trailmap's package pages read";
 
-export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+export { ROOT_DIR };
 export const OUTPUT_PATH = "packages/parity/lib/output/package-summary.json";
 
 export const TAGS = [

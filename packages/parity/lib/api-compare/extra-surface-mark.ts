@@ -112,7 +112,8 @@
  */
 
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
-import parityConfig from "../../../../parity.config.js";
+import { enrolledHere, trailsOnly } from "./config.js";
+import { parityConfig } from "../root.js";
 import { serializeBaseline } from "./baseline-json.js";
 
 /** The gate key of each package's `extra-surface-mark.json`. */
@@ -139,7 +140,7 @@ export type InternalMarks = Record<string, number>;
  * Gated packages whose `novel` is still a number to burn down rather than a
  * rule to hold, so the mark's value governs both dimensions.
  */
-export const COUNTED_PACKAGES = ["pg"] as const;
+export const COUNTED_PACKAGES = enrolledHere(["pg"]);
 
 /**
  * Gated packages whose `novel` is pinned at the constant 0 regardless of what
@@ -147,20 +148,20 @@ export const COUNTED_PACKAGES = ["pg"] as const;
  * a row, because `total` stays gated in both modes. Only-grow: a package joins
  * on reaching zero and never leaves.
  */
-export const TAGGED_ONLY_PACKAGES = [
+export const TAGGED_ONLY_PACKAGES = trailsOnly([
   "actioncontroller",
   "actiondispatch",
   "actionview",
   "i18n",
   "ruby-compat",
-] as const;
+]);
 
 /**
  * Gated packages pinned at the constant 0 in BOTH `novel` and `total`, which
  * therefore carry no mark row — see ROWLESS MODE in the module comment.
  * Only-grow, like {@link TAGGED_ONLY_PACKAGES}.
  */
-export const ROWLESS_PACKAGES = [
+export const ROWLESS_PACKAGES = trailsOnly([
   "abstractcontroller",
   "actioncable",
   "actionpackversion",
@@ -210,18 +211,13 @@ export const ROWLESS_PACKAGES = [
   "devise-passwordless",
   "devise-security",
   "rails-email-validator",
-] as const;
+]);
 
 /**
  * The packages this gate covers, in either mode. Everything else is measured
  * by `parity:api:extra` and left ungated — see the module comment.
  */
-export type GatedPackage =
-  | (typeof COUNTED_PACKAGES)[number]
-  | (typeof TAGGED_ONLY_PACKAGES)[number]
-  | (typeof ROWLESS_PACKAGES)[number];
-
-export const GATED_PACKAGES: readonly GatedPackage[] = [
+export const GATED_PACKAGES: readonly string[] = [
   ...COUNTED_PACKAGES,
   ...TAGGED_ONLY_PACKAGES,
   ...ROWLESS_PACKAGES,
@@ -234,7 +230,7 @@ export const GATED_PACKAGES: readonly GatedPackage[] = [
  * until its own burndown, exactly like `novel`'s enrollment: only-grow, and no
  * package leaves to turn a red run green.
  */
-export const INLINED_FROM_PACKAGES = ["arel"] as const;
+export const INLINED_FROM_PACKAGES = trailsOnly(["arel"]);
 
 /**
  * The dimensions every mark row carries, compared by {@link exceedances},
@@ -254,7 +250,7 @@ const PINNED_DIMENSIONS = ["novel", "total"] as const;
  * puts a receipt on every export, so a receipted addition is mark-neutral and
  * `allowed` grows with the package. Their rows carry no `allowed`.
  */
-export const UNGATED_ALLOWED_PACKAGES = ["ruby-compat"] as const;
+export const UNGATED_ALLOWED_PACKAGES = trailsOnly(["ruby-compat"]);
 
 /** The dimensions gated for one package — see {@link INLINED_FROM_PACKAGES}. */
 function dimensionsFor(

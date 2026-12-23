@@ -3,9 +3,25 @@
 The Rails-parity tooling: the comparers, the ratchet gates and their
 registers, the stats sync and the vendor citation tools. Sources are under
 `lib/`, their tests under `test/` at the same relative path, and `bin/parity.js`
-is the `parity` command. `eslint/` holds the lint rules that read parity data
-(the Rails manifests, the receipt tags, the conventions table); rules that read
-none stay in the repository's root `eslint/`.
+is the `parity` command. `eslint/` holds the lint rules a port runs wherever it
+lives: the ones that read parity data (the Rails manifests, the receipt tags,
+the conventions table) and the ones about promises, `Date`, `process` and raw
+control bytes. A rule about trails' own test schema, SQL, thor or packages
+stays in the repository's root `eslint/`.
+
+## Running in another repository
+
+`parity` acts on the repository holding the `parity.config.ts` nearest the
+working directory, never on the one this package sits in. The config names
+where output goes (`outputDirs`), where `parity:class-paths` keeps its record
+(`constantResidue`) and which Ruby files nothing ports (`unportedFiles`);
+omitted, output is `parity/output/<tool>` and the record is
+`parity/constant-residue.json`. A repository that is one gem puts `lib/`,
+`test/` and `parity/` at its root and names `tsRoot: "lib"`.
+`test/fixtures/one-gem/` is a complete example, and `test/one-gem.test.ts` runs
+the gates in it. A gate's enrollment list names trails' packages, so elsewhere
+every compared package is held, from a mark file under `parity/`. The commands in
+`TRAILS_ONLY` (`lib/commands.ts`) read files only trails has and refuse to run.
 
 Every gate is a `parity:*` script in the root `package.json`, each a one-line
 alias for the bin: `pnpm parity:api:calls` is `parity api:calls`, and
@@ -96,7 +112,7 @@ Give each `scripts/ci/scoped-comparison.sh <pkg>` its own directory and several
 can run at once, as `pnpm parity:changed` does: it gives each changed package
 `lib/output/changed/<pkg>` and runs `--jobs=<n>` of them together (or
 `PARITY_CHANGED_JOBS`, by default a quarter of the cores; 1 runs them in turn).
-Only a failed package's directory outlives the run. Unset, the paths are the `output/` directories named here.
+Only a failed package's directory outlives the run. Unset, the paths are the ones the config's `outputDirs` names.
 
 ## The AR closure rollup
 

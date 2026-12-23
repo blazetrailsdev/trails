@@ -45,7 +45,7 @@
  */
 
 import type { Manifests } from "./manifests.js";
-import parityConfig from "../../../../parity.config.js";
+import { parityConfig } from "../root.js";
 import { enrolledUnits } from "../config.js";
 import * as fs from "fs/promises";
 import * as path from "path";

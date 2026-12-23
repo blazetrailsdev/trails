@@ -15,6 +15,7 @@ import {
   TOKEN_RENAMES,
   TS_CLASS_RENAMES,
 } from "./parity/conventions.js";
+import { UNSCOPED_UNPORTED_FILES } from "./parity/unscoped.js";
 import { SOURCES } from "./vendor/sources.js";
 
 const packageConfigs = await loadPackageParityConfigs(import.meta.dirname);
@@ -23,6 +24,15 @@ checkPackageSources(SOURCES, packageConfigs);
 export default defineParityConfig({
   sources: SOURCES,
   eslintManifestDir: "packages/parity/eslint",
+  outputDirs: {
+    "api-compare": "packages/parity/lib/api-compare/output",
+    "test-compare": "packages/parity/lib/test-compare/output",
+  },
+  constantResidue: "packages/parity/lib/api-compare/constant-residue.json",
+  unportedFiles: [
+    ...packageConfigs.flatMap((c) => c.unportedFiles ?? []),
+    ...UNSCOPED_UNPORTED_FILES,
+  ],
   packages: packageConfigs.flatMap((c) => c.units),
   marks: packageMarks(packageConfigs, import.meta.dirname),
   conventions: mergePackageConventions(

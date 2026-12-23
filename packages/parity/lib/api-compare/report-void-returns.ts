@@ -42,7 +42,7 @@
  */
 import type { Manifests } from "./manifests.js";
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
-import parityConfig from "../../../../parity.config.js";
+import { parityConfig } from "../root.js";
 import * as path from "path";
 import { execFile } from "child_process";
 import { readFile } from "fs/promises";

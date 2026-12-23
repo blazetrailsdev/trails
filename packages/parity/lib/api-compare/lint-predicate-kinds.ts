@@ -20,7 +20,7 @@
  */
 
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
-import parityConfig from "../../../../parity.config.js";
+import { parityConfig } from "../root.js";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";

@@ -37,7 +37,7 @@ import { availableParallelism, tmpdir } from "os";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { promisify } from "util";
-import parityConfig from "../../../parity.config.js";
+import { ROOT_DIR, parityConfig } from "./root.js";
 import { ensureMeasurableBuild } from "./api-compare/build-freshness.js";
 import {
   gateFailure,
@@ -53,7 +53,7 @@ import { pool } from "./pool.js";
 export const description =
   "run the comparison gate stack scoped to each changed package (--full, --force, --jobs=<n>)";
 
-export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+export { ROOT_DIR };
 
 export const SHARED_PACKAGES = ["ruby-compat", "activesupport"];
 

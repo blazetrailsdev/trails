@@ -33,7 +33,7 @@
 import { execFile } from "child_process";
 import * as fs from "fs/promises";
 import * as path from "path";
-import { fileURLToPath, pathToFileURL } from "url";
+import { pathToFileURL } from "url";
 import { promisify } from "util";
 
 import {
@@ -73,6 +73,7 @@ import {
   testLedgerPath,
 } from "../api-compare/bump-ledger.js";
 import { outputDir } from "../output-dir.js";
+import { ROOT_DIR as ROOT } from "../root.js";
 
 export const description =
   "dry-run a vendored source bump: every gate against the new upstream tree";
@@ -115,7 +116,6 @@ const { unresolvedLockCitations } = await import("../vendor-lock-citations.js");
 type Env = Record<string, string | undefined>;
 const run = promisify(execFile);
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const API_OUT = outputDir("api-compare");
 const TEST_OUT = outputDir("test-compare");
 

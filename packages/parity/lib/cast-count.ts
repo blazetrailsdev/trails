@@ -20,12 +20,12 @@
 import { execFile } from "child_process";
 import * as fs from "fs/promises";
 import * as path from "path";
-import { fileURLToPath } from "url";
 import { promisify } from "util";
+import { ROOT_DIR } from "./root.js";
 
 export const description = "gate the activerecord cast-count ratchet against the merge-base";
 
-export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+export { ROOT_DIR };
 export const SRC = "packages/activerecord/lib";
 
 /** The RFC's `grep -rcE` pattern, verbatim. */

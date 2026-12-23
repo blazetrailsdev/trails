@@ -58,7 +58,7 @@
  * Hard rules: no node:* imports, no process.*, async fs.
  */
 import * as fs from "fs/promises";
-import parityConfig from "../../../../parity.config.js";
+import { parityConfig } from "../root.js";
 import type { ParityConfig } from "../config.js";
 import * as path from "path";
 import {

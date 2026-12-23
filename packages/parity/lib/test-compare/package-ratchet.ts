@@ -22,9 +22,11 @@
  * Hard rules: no node:* imports, no process.*, async fs only.
  */
 
+import { existsSync } from "fs";
 import * as fs from "fs/promises";
 import * as path from "path";
 import * as ts from "typescript-5";
+import { ROOT_PACKAGE_NAME } from "../api-compare/config.js";
 import { outputDir, ROOT_DIR } from "../output-dir.js";
 import { skipReceipt } from "./extract-ts-core.js";
 
@@ -133,7 +135,7 @@ async function readJson<T>(file: string): Promise<T> {
 
 export async function check(pkg: string, root = ROOT_DIR): Promise<string[]> {
   const failures: string[] = [];
-  const pkgDir = path.join(root, "packages", pkg);
+  const pkgDir = pkg === ROOT_PACKAGE_NAME ? root : path.join(root, "packages", pkg);
   const baseline = await readJson<Baseline>(path.join(pkgDir, BASELINE_PATH));
 
   const tests = await readJson<{
@@ -152,7 +154,9 @@ export async function check(pkg: string, root = ROOT_DIR): Promise<string[]> {
     );
   }
 
-  const statuses = await storyStatuses(path.join(root, "tasks"));
+  const tasksDir = path.join(root, "tasks");
+  const statuses =
+    pkg === ROOT_PACKAGE_NAME && !existsSync(tasksDir) ? new Map() : await storyStatuses(tasksDir);
   const isOpen = (id: string) => statuses.has(id) && !CLOSED_STATUSES.has(statuses.get(id)!);
   for (const file of await testFiles(path.join(pkgDir, "test"))) {
     const rel = path.relative(root, file);
@@ -179,7 +183,7 @@ export async function check(pkg: string, root = ROOT_DIR): Promise<string[]> {
     } else if (measured[key] < baseline[key]) {
       console.log(
         `package-ratchet: ${pkg} ${key} fell to ${measured[key]}: lower \`${key}\` in ` +
-          `packages/${pkg}/${BASELINE_PATH} from ${baseline[key]} to ${measured[key]}.`,
+          `${path.relative(root, path.join(pkgDir, BASELINE_PATH))} from ${baseline[key]} to ${measured[key]}.`,
       );
     }
   }

@@ -89,9 +89,7 @@ function packageMarkFiles(gate: string, config: ParityConfig, root: string): str
   const dirs = Object.keys(config.marks)
     .filter((dir) => config.marks[dir]!.includes(gate))
     .sort();
-  return [...dirs.map((dir) => path.join(root, dir)), path.join(root, "parity")].map((dir) =>
-    path.join(dir, `${gate}-mark.json`),
-  );
+  return [...new Set([...dirs, "parity"])].map((dir) => path.join(root, dir, `${gate}-mark.json`));
 }
 
 /**

@@ -6,8 +6,8 @@
  * arguments given on the command line go to the last step, and the chain's
  * `env` is set for the first step only, as `VAR=1 a && b args` had it. An
  * `exec` row runs a program that is not a parity module, with no shell. A
- * `fromCwd` gate keeps the caller's working directory, and finds the
- * `parity.config.ts` it acts on from there; the others run in this checkout.
+ * `fromCwd` gate keeps the caller's working directory; the others run in the
+ * directory of the `parity.config.ts` nearest it.
  */
 export type Step = readonly [gate: string, ...args: string[]];
 
@@ -17,6 +17,15 @@ export type Command =
   | { exec: readonly [string, ...string[]]; description: string };
 
 const LINT_HEAP = 10240;
+
+/** The gates that read files only the trails repository has; the bin refuses them elsewhere. */
+export const TRAILS_ONLY: ReadonlySet<string> = new Set(
+  `parity:app parity:api:conventions parity:api:drift parity:api:receipts:gate parity:bump:dry-run
+  parity:bump:stories parity:changed parity:guards parity:legacy-names parity:packages
+  parity:pipeline:query parity:pipeline:schema parity:pipeline:validate parity:pre-push
+  parity:ruby-compat:native parity:ruby-compat:native-forms parity:skips:stories parity:staged
+  parity:test:closure parity:types:casts stats:sync vendor:mirrors`.split(/\s+/),
+);
 
 export const COMMANDS: Readonly<Record<string, Command>> = {
   "parity:api": { module: "api-compare/orchestrate.ts" },

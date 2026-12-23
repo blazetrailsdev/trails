@@ -114,13 +114,15 @@ export interface ArClosure {
 }
 
 /**
- * Walk the AR/AM requires transitively and return the support-gem file set.
+ * Walk the AR/AM requires transitively and return the support-gem file set:
+ * none where the config vendors no `rails`.
  *
  * `vendorDir` is the `vendor/` the vendored gems hang off; the tests point it
  * at a synthetic vendor tree so the derivation is asserted without a populated
  * `vendor/rails` (the Unit Tests job does not fetch one).
  */
 export function deriveArClosure(vendorDir: string = VENDOR_DIR): ArClosure {
+  if (!SOURCES.some((source) => source.name === "rails")) return { files: {} };
   const tree = vendoredTree(SOURCES, vendorDir);
   const roots = gemRoots(tree);
   const seeds: string[] = SEED_FILES.map((f) => tree.resolveSourcePath("rails", f)).filter((f) =>

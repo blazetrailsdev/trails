@@ -333,7 +333,7 @@ function gateRegex(name: string): RegExp {
  *  it and packages/parity/eslint/rails-private-jsdoc.config.mjs, so an isolated change
  *  to the root config must still run the guard.
  *  scripts/ci/check-control-bytes.sh is named for the same reason:
- *  eslint/no-raw-control-bytes.drift.test.mjs is a drift guard between
+ *  packages/parity/eslint/no-raw-control-bytes.drift.test.mjs is a drift guard between
  *  its byte set and the ESLint rule's, and scripts/ci/ is carved out
  *  of the infra sweep (INFRA_CARVEOUT_RE).
  *

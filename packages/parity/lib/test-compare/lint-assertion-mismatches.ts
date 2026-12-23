@@ -32,14 +32,16 @@ import {
   violations,
 } from "./assertion-ratchet.js";
 import { baseOutputs } from "../main-artifact.js";
+import { PARITY_BIN } from "../api-compare/gate-regen.js";
 import { scopeMismatch, scopeOf, scopedMarks } from "../api-compare/scope.js";
 import { outputDir } from "../output-dir.js";
+import { ROOT_DIR } from "../root.js";
 
 export const description = "gate the assertion-level only-shrink ratchet";
 
-const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
-const ROOT_DIR = path.resolve(SCRIPT_DIR, "../../../..");
 const ARTIFACT_PATH = path.join(outputDir("test-compare"), "convention-comparison.json");
+
+const BASE_COMMAND = ["pnpm", "exec", "parity", "test", "--json"];
 
 export const NO_REGEN_FLAG = "--no-regen";
 export const REGEN_SKIP_ENV = "TEST_COMPARE_SKIP_REGEN";
@@ -51,7 +53,7 @@ export function shouldRegenerate(argv: string[], env: Record<string, string | un
 
 export function regenerateArtifact(env: Record<string, string | undefined>): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn("pnpm", ["parity:test", "--json"], {
+    const child = spawn("node", [PARITY_BIN, "test", "--json"], {
       cwd: ROOT_DIR,
       env,
       stdio: "inherit",
@@ -133,7 +135,7 @@ export async function main(argv: string[] = []): Promise<number> {
       }
     }
     const scope = scopeOf(argv);
-    const base = await baseOutputs(["pnpm", "parity:test", "--json"], ROOT_DIR, process.env);
+    const base = await baseOutputs(BASE_COMMAND, ROOT_DIR, process.env);
     let code: number;
     try {
       console.log(`assertion-mismatch ratchet: comparing against ${base.sha}.`);

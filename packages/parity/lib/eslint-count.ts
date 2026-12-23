@@ -22,12 +22,15 @@
 import { execFile } from "child_process";
 import { ESLint } from "eslint";
 import * as path from "path";
-import { fileURLToPath } from "url";
 import { promisify } from "util";
+import { PACKAGE_TREES, ROOT_PACKAGE_DIRS } from "./api-compare/config.js";
+import { ROOT_DIR } from "./root.js";
 
 export const description = "gate the ESLint burndown counts against a base ref";
 
-export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+export { ROOT_DIR };
+
+const RENAMES = ["diff", "-M", "-l0", "--name-status", "--diff-filter=R"];
 
 export const RULES = [
   "@typescript-eslint/no-explicit-any",
@@ -66,7 +69,8 @@ function tally(
 
 /** Source files whose working-tree content differs from `ref`, deletions excluded. */
 export async function changedFiles(ref: string, cwd = ROOT_DIR): Promise<string[]> {
-  const spec = ["--", "packages/*/src/*.ts", "packages/*/lib/*.ts", "packages/*/test/*.ts"];
+  const dirs = ["packages/*/src", "packages/*/lib", "packages/*/test", ...ROOT_PACKAGE_DIRS];
+  const spec = ["--", ...dirs.map((dir) => `${dir}/*.ts`)];
   const diffed = await git(["diff", "--name-only", "--diff-filter=d", ref, ...spec], cwd);
   const untracked = await git(["ls-files", "--others", "--exclude-standard", ...spec], cwd);
   return [...new Set(`${diffed}${untracked}`.split("\n").filter((f) => f !== ""))].sort();
@@ -89,12 +93,10 @@ export async function measure(files: string[], cwd = ROOT_DIR): Promise<RuleCoun
 export async function measureAt(ref: string, files: string[], cwd = ROOT_DIR): Promise<RuleCounts> {
   const eslint = linter(cwd);
   const present = new Set(
-    (await git(["ls-tree", "-r", "--name-only", ref, "--", "packages"], cwd)).split("\n"),
+    (await git(["ls-tree", "-r", "--name-only", ref, "--", ...PACKAGE_TREES], cwd)).split("\n"),
   );
   const movedFromSrc = new Map<string, string>();
-  for (const line of (
-    await git(["diff", "-M", "-l0", "--name-status", "--diff-filter=R", ref, "--", "packages"], cwd)
-  ).split("\n")) {
+  for (const line of (await git([...RENAMES, ref, "--", ...PACKAGE_TREES], cwd)).split("\n")) {
     const [status, from, to] = line.split("\t");
     if (
       status?.startsWith("R") &&

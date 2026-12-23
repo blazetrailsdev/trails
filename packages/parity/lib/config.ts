@@ -217,6 +217,20 @@ export interface ParityConfig {
    * manifests from, and the manifest builders write them to.
    */
   eslintManifestDir: string;
+  /** Repo-relative directory each tool writes to; omitted, `parity/output/<tool>`. */
+  outputDirs?: Partial<Record<OutputTool, string>>;
+  /** Repo-relative record `parity:class-paths` keeps; omitted, `parity/constant-residue.json`. */
+  constantResidue?: string;
+  /** The Ruby files and tests nothing ports, every package config's included. */
+  unportedFiles?: readonly UnportedFile[];
+}
+
+/** A tool whose output directory the config names. */
+export type OutputTool = "api-compare" | "test-compare";
+
+/** The absolute directory `tool` writes to for a `config` whose file sits in `root`. */
+export function configOutputDir(config: ParityConfig, root: string, tool: OutputTool): string {
+  return path.join(root, config.outputDirs?.[tool] ?? `parity/output/${tool}`);
 }
 
 /**
@@ -515,6 +529,25 @@ export function packageParityConfigFiles(root: string): string[] {
     .filter((file) => existsSync(file));
 }
 
+/** The absolute directory of every npm package under `root`: each `packages/<dir>`, or `root` itself where there is no `packages/`. */
+export function packageFolders(root: string): string[] {
+  const packages = path.join(root, "packages");
+  if (!existsSync(packages)) return [root];
+  return readdirSync(packages, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => path.join(packages, d.name));
+}
+
+/**
+ * The files under `root` that say which Ruby `config` vendors: the lock file,
+ * which the first fetch writes, and `vendor/sources.ts` where there is one.
+ */
+export function vendoredSourceFiles(config: ParityConfig, root: string): string[] {
+  if (config.sources.length === 0) return [];
+  const sources = path.join(root, "vendor/sources.ts");
+  return [path.join(root, "vendor/sources.lock.json"), ...(existsSync(sources) ? [sources] : [])];
+}
+
 /**
  * The `packageConfigs` header of the Rails manifest at `manifest`: the
  * root-relative package configs it was built from, as `extract-ruby-api.rb`'s
@@ -605,6 +638,18 @@ export async function findParityConfig(cwd: string): Promise<string | null> {
   }
 }
 
+/** Whether `root` is the trails repository, which holds this package's own source. */
+export function isTrails(root: string): boolean {
+  return existsSync(path.join(root, "packages/parity/bin/parity.js"));
+}
+
+/** {@link findParityConfig}, throwing where there is none. */
+export async function requireParityConfig(cwd: string): Promise<string> {
+  const file = await findParityConfig(cwd);
+  if (file === null) throw new Error(`no parity.config.ts found at or above ${cwd}`);
+  return file;
+}
+
 /** Imports the `parity.config.ts` at `file` and answers its default export. */
 export async function importParityConfig(file: string): Promise<ParityConfig> {
   const mod = (await import(pathToFileURL(file).href)) as { default?: ParityConfig };
@@ -614,9 +659,7 @@ export async function importParityConfig(file: string): Promise<ParityConfig> {
 
 /** Imports the nearest `parity.config.ts` at or above `cwd` and answers its default export. */
 export async function loadParityConfig(cwd: string): Promise<ParityConfig> {
-  const file = await findParityConfig(cwd);
-  if (file === null) throw new Error(`no parity.config.ts found at or above ${cwd}`);
-  return importParityConfig(file);
+  return importParityConfig(await requireParityConfig(cwd));
 }
 
 /** The test files `pkg` declares, as repo-relative globs. */
@@ -652,14 +695,14 @@ export function packageRubyNamespaces(pkg: ParityPackage): readonly string[] {
 
 /**
  * The config-relative `packages/<dir>` or `examples/<app>` directory `pkg`'s
- * `tsRoot` sits under: where its `package.json` and `tsconfig.json` are.
+ * `tsRoot` sits under: where its `package.json` and `tsconfig.json` are. A
+ * `tsRoot` under neither is a one-gem repository's, whose directory is `.`.
  */
 export function packageDir(pkg: ParityPackage): string {
   const [top, dir, sub, subDir] = pkg.tsRoot.split("/");
-  if ((top !== "packages" && top !== "examples") || dir === undefined || dir === "")
-    throw new Error(
-      `${pkg.name}: tsRoot ${pkg.tsRoot} is not under packages/<dir>/ or examples/<app>/`,
-    );
+  if (top !== "packages" && top !== "examples") return ".";
+  if (dir === undefined || dir === "")
+    throw new Error(`${pkg.name}: tsRoot ${pkg.tsRoot} names no directory under ${top}/`);
   if (top === "examples" && sub === "packages" && subDir !== undefined && subDir !== "")
     return `${top}/${dir}/${sub}/${subDir}`;
   return `${top}/${dir}`;
@@ -670,7 +713,7 @@ export function packageDir(pkg: ParityPackage): string {
  * else `parity/` in its {@link packageDir}.
  */
 export function packageRegisterDir(pkg: ParityPackage): string {
-  return pkg.registerDir ?? `${packageDir(pkg)}/parity`;
+  return pkg.registerDir ?? path.posix.join(packageDir(pkg), "parity");
 }
 
 /**

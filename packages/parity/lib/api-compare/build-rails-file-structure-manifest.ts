@@ -39,7 +39,8 @@ import {
   resolveLastSegmentCollision,
 } from "./rails-file-structure-collisions.js";
 import { railsApiAvailable } from "./require-rails-api.js";
-import { MANIFEST_ROOT, ROOT_DIR, type ManifestRoot } from "./config.js";
+import { isTrails } from "../config.js";
+import { MANIFEST_ROOT, type ManifestRoot } from "./config.js";
 
 export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): number {
   const OUT = path.join(loaded.generatedManifestDir, "rails-file-structure-method-order.json");
@@ -460,7 +461,7 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
   // failure is purely the signal.
   // A package with no `packageDirs` row is never walked, so its entries cannot
   // resolve and are unvisited rather than dead.
-  if (loaded.root !== ROOT_DIR) return 0;
+  if (!isTrails(loaded.root)) return 0;
   const unwalkedFqns = new Set<string>();
   for (const [pkg, rubyPkg] of Object.entries<RubyPackage>(railsApi.packages)) {
     if (loaded.packageDirs[pkg]) continue;

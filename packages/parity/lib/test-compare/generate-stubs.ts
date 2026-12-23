@@ -20,11 +20,10 @@ import { fileURLToPath } from "url";
 import type { TestManifest, TestCaseInfo } from "./types.js";
 import { PKG_SRC_DIRS } from "./compare.js";
 import { outputDir } from "../output-dir.js";
+import { ROOT_DIR } from "../root.js";
 
 export const description = "generate it.skip stubs for the Rails tests parity:test reports missing";
 
-const SCRIPT_DIR = import.meta.dirname;
-const ROOT_DIR = path.resolve(SCRIPT_DIR, "../../../..");
 const OUTPUT_DIR = outputDir("test-compare");
 
 interface ConventionFile {

@@ -24,8 +24,8 @@
 import * as fs from "fs";
 import * as path from "path";
 import { globSync } from "tinyglobby";
+import { ROOT_DIR } from "../root.js";
 
-const ROOT_DIR = path.resolve(import.meta.dirname, "../../../..");
 const AR_SRC = path.join(ROOT_DIR, "packages/activerecord/test");
 
 const DRY_RUN = process.argv.includes("--dry-run");

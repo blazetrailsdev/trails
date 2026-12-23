@@ -6,8 +6,7 @@
 
 import * as fs from "fs";
 import * as path from "path";
-
-const ROOT = path.resolve(import.meta.dirname, "../../../..");
+import { ROOT_DIR as ROOT } from "../root.js";
 
 // [relative file path, old it() description, new it() description]
 const RENAMES: [string, string, string][] = [

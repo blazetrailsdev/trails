@@ -55,10 +55,10 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import * as ts from "typescript-5";
-import { ROOT_DIR, packageSrcDir } from "./config.js";
+import { ROOT_DIR, ROOT_PACKAGE_NAME, packageSrcDir } from "./config.js";
 import { scopeOf } from "./scope.js";
 import { isLineLeadingJsDocTag } from "./extract-ts-api.js";
-import { listSourceFiles } from "./lint-missing-rails-call-reasons.js";
+import { listSourceFiles, repositorySourceFiles } from "./lint-missing-rails-call-reasons.js";
 import { COMMITTED_TS_FILES, walkTsFiles } from "./ts-file-walk.js";
 import { TOOLING_PACKAGES } from "../tooling-packages.js";
 
@@ -205,7 +205,9 @@ export async function main(argv: string[] = []): Promise<number> {
   const scope = scopeOf(argv);
   const files =
     scope === null
-      ? await listLintedFiles(PACKAGES_DIR, SCRIPTS_DIR)
+      ? ROOT_PACKAGE_NAME === undefined
+        ? await listLintedFiles(PACKAGES_DIR, SCRIPTS_DIR)
+        : await repositorySourceFiles()
       : (await walkTsFiles(packageSrcDir(scope), COMMITTED_TS_FILES)).sort();
   const found: Detachment[] = [];
   for (const abs of files) {

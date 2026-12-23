@@ -63,11 +63,12 @@
  */
 
 import * as fs from "fs/promises";
-import { existsSync, readdirSync, readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { SOURCES } from "../vendored.js";
-import { OUTPUT_DIR, PACKAGE_DIR_OVERRIDES, PACKAGES, ROOT_DIR } from "./config.js";
+import { OUTPUT_DIR, PACKAGE_DIR_OVERRIDES, PACKAGES, ROOT_DIR, packageDirPath } from "./config.js";
+import { packageFolders } from "../config.js";
 import { rubyFileToTs } from "../conventions.js";
 
 export const description = "pin each matched pair's Rails and TS body digests (--pin, --pin-all)";
@@ -78,23 +79,19 @@ export const ARTIFACT_PATH = path.join(OUTPUT_DIR, "body-hashes.json");
  * per line; `PACKAGE_DIR_OVERRIDES` maps a Ruby namespace to the package that
  * ports it, so a shard holds every namespace its package ports.
  */
-export const MANIFEST_PATHSPEC = ":(glob)packages/*/parity/body-pins.json";
+export const MANIFEST_PATHSPECS = [
+  ":(glob)packages/*/parity/body-pins.json",
+  "parity/body-pins.json",
+];
 
 export function manifestFile(pkg: string): string {
-  return path.join(
-    ROOT_DIR,
-    "packages",
-    PACKAGE_DIR_OVERRIDES[pkg] ?? pkg,
-    "parity",
-    "body-pins.json",
-  );
+  return path.join(packageDirPath(PACKAGE_DIR_OVERRIDES[pkg] ?? pkg), "parity", "body-pins.json");
 }
 
 /** Every committed shard, `packages/<dir>/parity/body-pins.json`. */
 export function manifestFiles(root = ROOT_DIR): string[] {
-  if (!existsSync(path.join(root, "packages"))) return [];
-  return readdirSync(path.join(root, "packages"))
-    .map((dir) => path.join(root, "packages", dir, "parity", "body-pins.json"))
+  return packageFolders(root)
+    .map((dir) => path.join(dir, "parity", "body-pins.json"))
     .filter((file) => existsSync(file));
 }
 
@@ -370,10 +367,10 @@ export async function loadManifestAt(
   git: (args: string[]) => Promise<string | null>,
   rev: string,
 ): Promise<BodyPin[]> {
-  const listing = await git(["ls-tree", "-r", "--name-only", rev, "--", "packages/"]);
+  const listing = await git(["ls-tree", "-r", "--name-only", rev, "--", "packages/", "parity/"]);
   const files = (listing ?? "")
     .split("\n")
-    .filter((f) => /^packages\/[^/]+\/parity\/body-pins\.json$/.test(f));
+    .filter((f) => /^(?:packages\/[^/]+\/)?parity\/body-pins\.json$/.test(f));
   const shards = await Promise.all(files.map((f) => git(["show", `${rev}:${f}`])));
   return sortPins(shards.flatMap((t) => (t === null ? [] : (JSON.parse(t) as BodyPin[]))));
 }
