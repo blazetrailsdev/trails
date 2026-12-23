@@ -50,7 +50,7 @@
   "devDependencies": {
     "@blazetrails/vitest-matchers": "workspace:*",
     "@types/smtp-server": "^3.5.13",
-    "smtp-server": "^3.21.2"
+    "smtp-server": "^3.22.1"
   },
   "mirrors": [
     {

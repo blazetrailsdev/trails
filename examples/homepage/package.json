@@ -27,6 +27,6 @@
   "devDependencies": {
     "@blazetrails/activerecord-cli": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
-    "@types/node": "^26.6.11"
+    "@types/node": "^26.6.12"
   }
 }
