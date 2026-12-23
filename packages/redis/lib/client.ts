@@ -59,6 +59,7 @@ const CONNECTION_ERRORS = new Set([
 
 const RETRYABLE_ERRORS = new Set([...CONNECTION_ERRORS, "RedisClient::ProtocolError"]);
 
+const CONNECTION_ERROR = "RedisClient::ConnectionError";
 const SENTINEL_DELAY = 0.25;
 const DEFAULT_RECONNECT_ATTEMPTS = 2;
 
@@ -475,23 +476,19 @@ export class SentinelConfig extends Config {
       if (config != null) return config;
     } catch (error) {
       if (!(error instanceof RedisClientConnectionError)) throw error;
-      throw new RedisClientConnectionError(
-        "RedisClient::ConnectionError",
-        "No sentinels available",
-      );
+      throw new RedisClientConnectionError(CONNECTION_ERROR, "No sentinels available");
     }
     throw new RedisClientConnectionError(
-      "RedisClient::ConnectionError",
+      CONNECTION_ERROR,
       `Couldn't locate a replica for role: ${this.name}`,
     );
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   sentinelClient(sentinelConfig: Config): Client {
-    if (!this._sentinels.has(sentinelConfig)) {
-      this._sentinels.set(sentinelConfig, sentinelConfig.newClient());
-    }
-    return this._sentinels.get(sentinelConfig)!;
+    const client = this._sentinels.get(sentinelConfig) ?? sentinelConfig.newClient();
+    this._sentinels.set(sentinelConfig, client);
+    return client;
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
@@ -512,13 +509,10 @@ export class SentinelConfig extends Config {
       if (config != null) return config;
     } catch (error) {
       if (!(error instanceof RedisClientConnectionError)) throw error;
-      throw new RedisClientConnectionError(
-        "RedisClient::ConnectionError",
-        "No sentinels available",
-      );
+      throw new RedisClientConnectionError(CONNECTION_ERROR, "No sentinels available");
     }
     throw new RedisClientConnectionError(
-      "RedisClient::ConnectionError",
+      CONNECTION_ERROR,
       `Couldn't locate a replica for role: ${this.name}`,
     );
   }
@@ -959,10 +953,8 @@ export class Client {
     } else if (retryable !== false) {
       for (let attempt = 0; ; attempt++) {
         try {
-          if (this._closing) {
-            await _close(this._raw);
-            this._closing = false;
-          }
+          if (this._closing) await _close(this._raw);
+          this._closing = false;
           if (this._raw.status === "wait" || this._raw.status === "end") await this.connect();
           return await block();
         } catch (error) {

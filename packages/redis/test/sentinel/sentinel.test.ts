@@ -23,6 +23,7 @@ const PEERS = [
   { ip: "127.0.0.1", port: "26382" },
 ];
 
+const at = (...ports: number[]) => ports.map((port) => ({ host: "127.0.0.1", port }));
 const rejection = (promise: Promise<unknown>) => promise.then(String, (e) => e);
 
 describe.runIf(process.env.REDIS_URL)("SentinelTest", () => {
@@ -31,6 +32,9 @@ describe.runIf(process.env.REDIS_URL)("SentinelTest", () => {
   const track = (redis: Redis) => (opened.push(redis), redis);
   const build = (options: RedisOptions) =>
     track(new Redis({ role: "master", protocol: PROTOCOL, ...options }));
+
+  const master1 = (ports: number[], options: RedisOptions = {}) =>
+    build({ url: "redis://master1", sentinels: at(...ports), ...options });
 
   beforeEach((context) => t.setup(context));
   afterEach(async () => {
@@ -114,14 +118,14 @@ describe.runIf(process.env.REDIS_URL)("SentinelTest", () => {
 
   it("the client can connect to available slaves", async () => {
     await start(slaves("slave"), async (port) => {
-      const redis = track(t.buildSlaveRoleClient({ sentinels: [{ host: "127.0.0.1", port }] }));
+      const redis = track(t.buildSlaveRoleClient({ sentinels: at(port) }));
       expect(await redis.ping()).toBe("PONG");
     });
   });
 
   it("the client raises error when there is no available slaves", async () => {
     await start(slaves("s_down,slave,disconnected"), async (port) => {
-      const redis = track(t.buildSlaveRoleClient({ sentinels: [{ host: "127.0.0.1", port }] }));
+      const redis = track(t.buildSlaveRoleClient({ sentinels: at(port) }));
       await expect(redis.ping()).rejects.toThrow(CannotConnectError);
     });
   });
@@ -130,10 +134,9 @@ describe.runIf(process.env.REDIS_URL)("SentinelTest", () => {
     const commands: Record<"s1" | "s2", string[][]> = { s1: [], s2: [] };
     const nil = (...args: string[]) => (commands.s1.push(args), "$-1");
     await start({ sentinel: nil }, (s1Port) =>
-      start(recordingSentinel(commands.s2, Number(MASTER_PORT), peers), (s2Port) => {
-        const sentinels = [s1Port, s2Port].map((port) => ({ host: "127.0.0.1", port }));
-        return block(build({ url: "redis://master1", sentinels }));
-      }),
+      start(recordingSentinel(commands.s2, Number(MASTER_PORT), peers), (s2Port) =>
+        block(master1([s1Port, s2Port])),
+      ),
     );
     return commands;
   };
@@ -169,7 +172,7 @@ describe.runIf(process.env.REDIS_URL)("SentinelTest", () => {
     const authLog = authReply == null ? commands.m1 : commands.s1;
     await start(recordingMaster(commands.m1, authLog, authReply), (masterPort) =>
       start(recordingSentinel(commands.s1, masterPort), (port) =>
-        block(build({ sentinels: [{ host: "127.0.0.1", port }], ...options })),
+        block(build({ sentinels: at(port), ...options })),
       ),
     );
     return commands;
@@ -227,10 +230,7 @@ describe.runIf(process.env.REDIS_URL)("SentinelTest", () => {
     const ex: Error = await rejection(
       start({ role: () => ["slave"] }, async (masterPort) => {
         await start(recordingSentinel([], masterPort, PEERS.slice(0, 1)), async (port) => {
-          const sentinels = [{ host: "127.0.0.1", port }];
-          const redis = build({ url: "redis://master1", sentinels, reconnectAttempts: 0 });
-
-          expect(await redis.ping()).toBeTruthy();
+          expect(await master1([port], { reconnectAttempts: 0 }).ping()).toBeTruthy();
         });
       }),
     );
@@ -246,7 +246,6 @@ describe.runIf(process.env.REDIS_URL)("SentinelTest", () => {
     const handler = (id: string, port: number) => ({
       sentinel: (command: string) => {
         connections.push(id);
-
         const failed = fails.get(id) ?? 0;
         if (failed >= 2) return recordingSentinel([], port).sentinel(command);
         fails.set(id, failed + 1);
@@ -259,15 +258,13 @@ describe.runIf(process.env.REDIS_URL)("SentinelTest", () => {
       reconnectAttempts: number,
       block: (redis: Redis) => Promise<void>,
     ) =>
-      start({ role: () => ["master"] }, async (masterPort) => {
-        await start(handler("s1", masterPort), async (s1Port) => {
-          await start(handler("s2", masterPort), async (s2Port) => {
-            const ports = [s1Port + offsets[0], s2Port + offsets[1]];
-            const sentinels = ports.map((port) => ({ host: "127.0.0.1", port }));
-            await block(build({ url: "redis://master1", sentinels, reconnectAttempts }));
-          });
-        });
-      });
+      start({ role: () => ["master"] }, (masterPort) =>
+        start(handler("s1", masterPort), (s1Port) =>
+          start(handler("s2", masterPort), (s2Port) =>
+            block(master1([s1Port + offsets[0], s2Port + offsets[1]], { reconnectAttempts })),
+          ),
+        ),
+      );
 
     await connect([0, 0], 1, async (redis) => {
       expect(await redis.ping()).toBeTruthy();
@@ -276,6 +273,7 @@ describe.runIf(process.env.REDIS_URL)("SentinelTest", () => {
     expect(connections).toEqual(["s1", "s1", "s2", "s2", "s1", "s1"]);
     connections.length = 0;
     fails.clear();
+
     const ex: Error = await rejection(
       connect([1, 2], 0, async (redis) => {
         expect(await redis.ping()).toBeTruthy();
@@ -351,16 +349,11 @@ describe.runIf(process.env.REDIS_URL)("SentinelTest", () => {
     block: (redis: Redis) => unknown,
   ): Promise<void> {
     const connect = (masterPort: number) =>
-      start(recordingSentinel([], masterPort, []), (port) => {
-        const sentinels = [{ host: "127.0.0.1", port }];
-        return block(build({ url: "redis://master1", sentinels, reconnectAttempts: 0 }));
-      });
+      start(recordingSentinel([], masterPort, []), (port) =>
+        block(master1([port], { reconnectAttempts: 0 })),
+      );
 
-    if (masterCommands) {
-      await start({ role: () => ["master"], ...masterCommands }, connect);
-    } else {
-      const closedPort = (await start({}, (port) => port)) as number;
-      await connect(closedPort);
-    }
+    if (masterCommands) await start({ role: () => ["master"], ...masterCommands }, connect);
+    else await connect((await start({}, (port) => port)) as number);
   }
 });

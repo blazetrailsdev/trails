@@ -77,9 +77,8 @@ describe.runIf(process.env.REDIS_URL)("Distributed dispatch", () => {
       return RedisMock.start(load, {}, (master) => {
         const sentinel = (command: string) =>
           command === "sentinels" ? [] : ["127.0.0.1", String(master)];
-        return RedisMock.start({ sentinel }, {}, (port) =>
-          block({ name, sentinels: [{ host: "127.0.0.1", port }] }),
-        );
+        const start = (port: number) => block({ name, sentinels: [{ host: "127.0.0.1", port }] });
+        return RedisMock.start({ sentinel }, {}, start);
       });
     };
     await shard("a", (a) =>

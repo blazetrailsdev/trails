@@ -109,7 +109,7 @@ describe.runIf(process.env.REDIS_URL)("TestScripting", () => {
       expect(library["engine"]).toBe("LUA");
       expect(library["library_code"]).toBeUndefined();
 
-      const functions = sortBy(library.functions, (fn) => fn["name"]);
+      const functions = sortBy(library.functions as Reply[], (fn) => fn["name"]);
       expect(functions.map((fn) => fn["name"])).toEqual(["myfunc", "myfunc_ro"]);
       expect(functions[0]["description"]).toBeNull();
       expect(functions[0]["flags"]).toEqual([]);
@@ -218,10 +218,8 @@ describe.runIf(process.env.REDIS_URL)("TestScripting", () => {
       await loadFunctions();
 
       expect(await r().fcallRo("myfunc_ro", ["k1"], ["a1"])).toEqual([["k1"], ["a1"]]);
-      expect(await r().fcallRo("myfunc_ro", { keys: ["k1"], argv: ["a1"] })).toEqual([
-        ["k1"],
-        ["a1"],
-      ]);
+      const options = { keys: ["k1"], argv: ["a1"] };
+      expect(await r().fcallRo("myfunc_ro", options)).toEqual([["k1"], ["a1"]]);
 
       await expect(r().fcallRo("myfunc")).rejects.toThrow(CommandError);
     }));
