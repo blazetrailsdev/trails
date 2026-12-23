@@ -416,7 +416,6 @@ const alias = {
     "packages/controller-testing/lib/index.ts",
   ),
   "@blazetrails/pundit/": path.resolve(__dirname, "packages/pundit/lib") + "/",
-  "@blazetrails/pundit": path.resolve(__dirname, "packages/pundit/lib/pundit.ts"),
   "@blazetrails/responders/": path.resolve(__dirname, "packages/responders/lib") + "/",
   "@blazetrails/responders": path.resolve(__dirname, "packages/responders/lib/index.ts"),
   "@blazetrails/rackup/": path.resolve(__dirname, "packages/rackup/lib") + "/",
@@ -812,6 +811,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/dotenv$/,
     replacement: path.resolve(__dirname, "packages/dotenv/lib/index.ts"),
+  },
+  {
+    find: /^@blazetrails\/pundit$/,
+    replacement: path.resolve(__dirname, "packages/pundit/lib/pundit.ts"),
   },
   {
     find: /^@blazetrails\/platform-agent$/,
