@@ -11,6 +11,7 @@ import { RuntimeError } from "./runtime-error.js";
 import { Shellwords } from "./shellwords.js";
 
 type SwitchBlock = (value: unknown) => unknown;
+type Into = { into?: Record<string, unknown> | null };
 type SwitchConv = (...m: (string | null | undefined)[]) => unknown;
 type SwitchType = abstract new (...args: never[]) => unknown;
 
@@ -155,6 +156,11 @@ abstract class Switch {
       if (s !== "") to += " [" + s + "]...";
     }
     return to;
+  }
+
+  /** `Switch#switch_name`, `vendor/ruby/v3.3.11/lib/optparse.rb:655-657`. */
+  switchName(): string {
+    return (this.long?.[0] ?? this.short![0]).replace(/^-+(?:\[no-\])?/, "");
   }
 
   abstract parse(
@@ -545,6 +551,7 @@ export class OptionParser {
 
   private async _parseInOrder(
     argv: string[],
+    setter: ((name: string, val: unknown) => void) | null = null,
     nonopt: (arg: string) => unknown = (a) => {
       throw new Terminate(a);
     },
@@ -564,12 +571,13 @@ export class OptionParser {
             throw e;
           }
           try {
-            const [, val] = sw.parse(rest, argv, (exc) => {
+            let [, val] = sw.parse(rest, argv, (exc) => {
               throw exc;
             });
-            await sw.block?.(val);
+            if (sw.block) val = await sw.block(val);
+            setter?.(sw.switchName(), val);
           } catch (e) {
-            if (e instanceof ParseError) throw e.setOption(arg, rest);
+            if (e instanceof ParseError) throw e.setOption(arg, rest != null);
             throw e;
           }
         } else if ((m = arg.match(/^-(.)((=).*|.+)?/s))) {
@@ -606,10 +614,16 @@ export class OptionParser {
             throw e;
           }
           if (hasArg && !eq && arg === `-${next}`) throw new InvalidOption(arg);
-          if (next != null && (rest == null || (next = next.replace(/^-*/, "-")) !== "-")) {
-            argv.unshift(next);
+          try {
+            if (next != null && (rest == null || (next = next.replace(/^-*/, "-")) !== "-")) {
+              argv.unshift(next);
+            }
+            if (sw.block) val = await sw.block(val);
+            setter?.(sw.switchName(), val);
+          } catch (e) {
+            if (e instanceof ParseError) throw e.setOption(arg, arg.length > 2);
+            throw e;
           }
-          await sw.block?.(val);
         } else await nonopt(arg);
       }
     } catch (e) {
@@ -622,41 +636,56 @@ export class OptionParser {
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/optparse.rb:1619-1622`. */
   async order(
     argv: readonly string[] = this.defaultArgv,
+    { into = null }: Into = {},
     nonopt?: (arg: string) => unknown,
   ): Promise<string[]> {
-    return this.orderBang([...argv], nonopt);
+    return this.orderBang([...argv], { into }, nonopt);
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/optparse.rb:1628-1631`. */
   async orderBang(
     argv: string[] = this.defaultArgv,
+    { into = null }: Into = {},
     nonopt?: (arg: string) => unknown,
   ): Promise<string[]> {
-    return this._parseInOrder(argv, nonopt);
+    const setter = into && ((name: string, val: unknown) => void (into[name] = val));
+    return this._parseInOrder(argv, setter, nonopt);
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/optparse.rb:1728-1731`. */
-  async permute(argv: readonly string[] = this.defaultArgv): Promise<string[]> {
-    return this.permuteBang([...argv]);
+  async permute(
+    argv: readonly string[] = this.defaultArgv,
+    { into = null }: Into = {},
+  ): Promise<string[]> {
+    return this.permuteBang([...argv], { into });
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/optparse.rb:1737-1742`. */
-  async permuteBang(argv: string[] = this.defaultArgv): Promise<string[]> {
+  async permuteBang(
+    argv: string[] = this.defaultArgv,
+    { into = null }: Into = {},
+  ): Promise<string[]> {
     const nonopts: string[] = [];
-    await this.orderBang(argv, (arg) => nonopts.push(arg));
+    await this.orderBang(argv, { into }, (arg) => nonopts.push(arg));
     argv.unshift(...nonopts);
     return argv;
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/optparse.rb:1751-1754`. */
-  async parse(argv: readonly string[] = this.defaultArgv): Promise<string[]> {
-    return this.parseBang([...argv]);
+  async parse(
+    argv: readonly string[] = this.defaultArgv,
+    { into = null }: Into = {},
+  ): Promise<string[]> {
+    return this.parseBang([...argv], { into });
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/optparse.rb:1760-1766`. */
-  async parseBang(argv: string[] = this.defaultArgv): Promise<string[]> {
-    if (env.POSIXLY_CORRECT != null) return this.orderBang(argv);
-    else return this.permuteBang(argv);
+  async parseBang(
+    argv: string[] = this.defaultArgv,
+    { into = null }: Into = {},
+  ): Promise<string[]> {
+    if (env.POSIXLY_CORRECT != null) return this.orderBang(argv, { into });
+    else return this.permuteBang(argv, { into });
   }
 
   /** @noRailsEquivalent PERMANENT */

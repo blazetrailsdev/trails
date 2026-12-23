@@ -590,10 +590,12 @@ export class SSLContext {
     const defaultPaths = this.certStore?._defaultPaths ?? false;
     const min = _hostProtoVersion(this.minVersion);
     const max = _hostProtoVersion(this.maxVersion);
+    if (this.key != null && !(this.key as RSA).isPrivate()) {
+      throw new ArgumentError("private key is needed");
+    }
     let chain: { cert: string; key: string } | null = null;
     if (this.cert != null && this.key != null) {
       const x509s = [this.cert, this.extraChainCert ?? []].flat() as Certificate[];
-      if (!(this.key as RSA).isPrivate()) throw new ArgumentError("private key is needed");
       chain = { cert: x509s.map((x509) => x509.toPem()).join(""), key: (this.key as RSA).toPem() };
     }
     return {

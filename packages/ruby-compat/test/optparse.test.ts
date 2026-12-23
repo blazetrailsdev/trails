@@ -44,6 +44,18 @@ describe("TestOptionParser", () => {
     }
     expect(await opt.orderBang(w("-- foo bar"))).toEqual(w("foo bar"));
   });
+
+  it("into", async () => {
+    let verbose = false;
+    opt.on("-h", "--host=HOST", "hostname");
+    opt.on("-p", "--port=PORT", "port", rbCInteger);
+    opt.on("-v", "--verbose", () => (verbose = true));
+    opt.on("-q", "--quiet", () => true);
+    const result = {};
+    await opt.parse(w("--host localhost --port 8000 -v"), { into: result });
+    expect(result).toEqual({ host: "localhost", port: 8000, verbose: true });
+    expect(verbose).toBe(true);
+  });
 });
 
 describe("TestOptionParserReqArg", () => {
@@ -58,6 +70,20 @@ describe("TestOptionParserReqArg", () => {
     expect([await opt.parseBang(w("-x foo")), flag]).toEqual([[], "foo"]);
     expect([await opt.parseBang(w("-xbar")), flag]).toEqual([[], "bar"]);
     expect([await opt.parseBang(w("-x=")), flag]).toEqual([[], "="]);
+  });
+
+  it("abbrev", async () => {
+    await expect(opt.parseBang(w("-o"))).rejects.toThrow(OptionParser.MissingArgument);
+    expect([await opt.parseBang(w("-o foo")), flag]).toEqual([[], "foo"]);
+    expect([await opt.parseBang(w("-obar")), flag]).toEqual([[], "bar"]);
+    expect([await opt.parseBang(w("-o=")), flag]).toEqual([[], "="]);
+  });
+
+  it("long", async () => {
+    await expect(opt.parseBang(w("--opt"))).rejects.toThrow(OptionParser.MissingArgument);
+    expect([await opt.parseBang(w("--opt foo")), flag]).toEqual([[], "foo"]);
+    expect([await opt.parseBang(w("--opt= foo")), flag]).toEqual([["foo"], ""]);
+    expect([await opt.parseBang(w("--opt=foo")), flag]).toEqual([[], "foo"]);
   });
 
   it("hyphenize", async () => {
