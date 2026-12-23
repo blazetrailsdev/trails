@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/redis",
-  "version": "0.1.0-alpha0.17",
+  "version": "0.1.0-alpha0.18",
   "description": "A Redis client for Trails, mirroring Ruby's redis gem",
   "license": "MIT",
   "repository": {
@@ -35,11 +35,11 @@
   ],
   "dependencies": {
     "@blazetrails/ruby-compat": "workspace:*",
-    "ioredis": "6.1.1"
+    "ioredis": "6.2.0"
   },
   "devDependencies": {
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@types/node": "26.6.11"
+    "@types/node": "26.6.12"
   },
   "engines": {
     "node": ">=26"

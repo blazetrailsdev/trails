@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/marcel",
-  "version": "0.1.0-alpha0.17",
+  "version": "0.1.0-alpha0.18",
   "description": "MIME type detection for Trails, mirroring the marcel gem",
   "license": "MIT AND Apache-2.0",
   "repository": {
@@ -39,7 +39,7 @@
   "devDependencies": {
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@types/node": "26.6.11"
+    "@types/node": "26.6.12"
   },
   "engines": {
     "node": ">=26"

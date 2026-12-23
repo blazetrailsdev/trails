@@ -28,8 +28,8 @@
     "@blazetrails/turbo": "workspace:*",
     "@hotwired/turbo-rails": "8.0.23",
     "@js-temporal/polyfill": "^0.5.1",
-    "@noble/ciphers": "^2.0.0",
-    "@noble/hashes": "^2.0.0",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/hashes": "^2.5.1",
     "@rails/actioncable": "8.1.401",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "buffer": "^6.0.3",
@@ -38,7 +38,7 @@
     "yaml": "^2.8.3"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/path-browserify": "^1.0.3",
     "vite": "^8.0.0"
   }

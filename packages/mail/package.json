@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/mail",
-  "version": "0.1.0-alpha0.17",
+  "version": "0.1.0-alpha0.18",
   "description": "Email parsing and generation, mirroring Ruby's mail gem",
   "license": "MIT",
   "repository": {
@@ -49,9 +49,9 @@
   },
   "devDependencies": {
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/smtp-server": "^3.5.13",
-    "smtp-server": "^3.21.2"
+    "smtp-server": "^3.22.1"
   },
   "mirrors": [
     {

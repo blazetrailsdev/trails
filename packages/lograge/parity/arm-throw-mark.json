@@ -1,0 +1,14 @@
+{
+  "lograge": {
+    "total": 0,
+    "byFile": {}
+  },
+  "lines": {
+    "total": 0,
+    "byFile": {}
+  },
+  "logstash-event": {
+    "total": 0,
+    "byFile": {}
+  }
+}

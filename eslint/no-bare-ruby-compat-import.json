@@ -25,6 +25,7 @@
   "jwt",
   "libxml-ruby",
   "listen",
+  "lograge",
   "mail",
   "marcel",
   "mini-magick",

@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/rack-protection",
-  "version": "0.1.0-alpha0.17",
+  "version": "0.1.0-alpha0.18",
   "description": "Rack middleware protecting against typical web attacks, mirroring Ruby's rack-protection",
   "license": "MIT",
   "repository": {
@@ -29,7 +29,7 @@
   "devDependencies": {
     "@blazetrails/rack-test": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@types/node": "26.6.11"
+    "@types/node": "26.6.12"
   },
   "mirrors": [
     {

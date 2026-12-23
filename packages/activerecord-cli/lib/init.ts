@@ -80,8 +80,8 @@ const AR_DEPS = {
 
 export const AR_DEV_DEPS = {
   "@blazetrails/trails-tsc": "*",
-  "@types/node": "26.6.11",
-  tsx: "^4.23.15",
+  "@types/node": "26.6.12",
+  tsx: "^4.23.16",
 };
 
 const AR = "tsx node_modules/@blazetrails/activerecord-cli/bin/ar.js";

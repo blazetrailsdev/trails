@@ -1315,6 +1315,21 @@
     }
   },
   "listen": { "rows": 19, "excluded": [], "unwalked": ["fsm.ts::FSM"], "residue": {} },
+  "lograge": {
+    "rows": 26,
+    "excluded": ["logstash-event/event.ts::Time"],
+    "unwalked": [],
+    "residue": {
+      "lines/common.ts::Error": "Lines::Error",
+      "lines/common.ts::ParseError": "Lines::ParseError",
+      "lines/generator.ts::Generator": "Lines::Generator",
+      "lines/parser.ts::Parser": "Lines::Parser",
+      "logstash-event/event.ts::DeprecatedMethod": "LogStash::Event::DeprecatedMethod",
+      "logstash-event/event.ts::Event": "LogStash::Event",
+      "logstash-event/util.ts::Util": "LogStash::Util",
+      "logstash-event/util/fieldreference.ts::FieldReference": "LogStash::Util::FieldReference"
+    }
+  },
   "mail": {
     "rows": 131,
     "excluded": ["multibyte/encoding-error.ts::EncodingError"],

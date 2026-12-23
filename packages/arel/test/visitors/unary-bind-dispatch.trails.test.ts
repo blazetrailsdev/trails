@@ -52,7 +52,7 @@ describe("unary visitors dispatch their expr rather than stringifying it", () =>
 
   it("MySQL UnqualifiedColumn visits its expr (mysql.rb:13-15)", () => {
     const sql = new Visitors.MySQL(mysqlTestConnection).compile(
-      new Nodes.UnqualifiedColumn(bind() as unknown as Nodes.Node),
+      new Nodes.UnqualifiedColumn(bind()),
     );
     expect(sql).toBe("?");
   });

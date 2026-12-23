@@ -916,6 +916,7 @@ jobs:
           packages/rqrcode
           packages/devise-i18n
           packages/dotenv
+          packages/lograge
           packages/rails-email-validator
           packages/jbuilder
           packages/controller-testing
@@ -1263,6 +1264,7 @@ jobs:
           packages/rqrcode
           packages/devise-i18n
           packages/dotenv
+          packages/lograge
           packages/rails-email-validator
           packages/jbuilder
           packages/controller-testing

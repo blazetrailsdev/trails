@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/globalid",
-  "version": "0.1.0-alpha0.17",
+  "version": "0.1.0-alpha0.18",
   "description": "GlobalID support for Trails, mirroring the globalid gem",
   "license": "MIT",
   "repository": {
@@ -48,7 +48,7 @@
   },
   "devDependencies": {
     "@blazetrails/activemodel": "workspace:*",
-    "@types/node": "26.6.11"
+    "@types/node": "26.6.12"
   },
   "mirrors": [
     {

@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/mysql2",
-  "version": "0.1.0-alpha0.17",
+  "version": "0.1.0-alpha0.18",
   "description": "The MySQL client, mirroring Ruby's mysql2 gem",
   "license": "MIT",
   "repository": {
@@ -48,7 +48,7 @@
     }
   ],
   "devDependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "mysql2": "^3.26.0",
     "@blazetrails/vitest-matchers": "workspace:*"
   },

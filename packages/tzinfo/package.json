@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/tzinfo",
-  "version": "0.1.0-alpha0.17",
+  "version": "0.1.0-alpha0.18",
   "description": "Port of the tzinfo gem: time zone lookups over the IANA Time Zone Database",
   "license": "MIT",
   "repository": {

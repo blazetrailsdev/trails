@@ -603,6 +603,23 @@
         "listen@v3.10.0"
       ]
     },
+    "@blazetrails/lograge": {
+      "license": "MIT AND Apache-2.0",
+      "dependencies": [
+        "@blazetrails/actionpack",
+        "@blazetrails/actionview",
+        "@blazetrails/activesupport",
+        "@blazetrails/date",
+        "@blazetrails/rack",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/trailties"
+      ],
+      "upstreams": [
+        "lograge@v0.16.0",
+        "lines-ruby@v0.9.1",
+        "logstash@v1.2.2"
+      ]
+    },
     "@blazetrails/mail": {
       "license": "MIT",
       "dependencies": [
@@ -667,7 +684,7 @@
       "license": "MIT AND (BSD-2-Clause OR Ruby) AND BSD-2-Clause",
       "dependencies": [
         "@blazetrails/ruby-compat",
-        "nodemailer@10.6.4"
+        "nodemailer@10.6.8"
       ],
       "upstreams": [
         "net-smtp@v0.5.1",
@@ -925,7 +942,7 @@
       "license": "MIT",
       "dependencies": [
         "@blazetrails/ruby-compat",
-        "ioredis@6.1.1"
+        "ioredis@6.2.0"
       ],
       "upstreams": [
         "redis@v6.1.1"
@@ -1643,7 +1660,7 @@
         "debug@4.4.3"
       ]
     },
-    "ioredis@6.1.1": {
+    "ioredis@6.2.0": {
       "license": "MIT",
       "dependencies": [
         "@ioredis/commands@2.4.0",
@@ -1671,7 +1688,7 @@
         "detect-libc@2.1.2"
       ]
     },
-    "lru-cache@11.2.7": {
+    "lru-cache@11.6.6": {
       "license": "BlueOak-1.0.0",
       "dependencies": []
     },
@@ -1716,7 +1733,7 @@
       "license": "MIT",
       "dependencies": []
     },
-    "nodemailer@10.6.4": {
+    "nodemailer@10.6.8": {
       "license": "MIT-0",
       "dependencies": []
     },
@@ -1744,7 +1761,7 @@
     "path-scurry@3.0.0": {
       "license": "BlueOak-1.0.0",
       "dependencies": [
-        "lru-cache@11.2.7",
+        "lru-cache@11.6.6",
         "minipass@7.1.3"
       ]
     },

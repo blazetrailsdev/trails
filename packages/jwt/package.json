@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/jwt",
-  "version": "0.1.0-alpha0.17",
+  "version": "0.1.0-alpha0.18",
   "description": "JWT encoding for Trails, mirroring the jwt gem",
   "license": "MIT",
   "repository": {
@@ -38,7 +38,7 @@
   },
   "devDependencies": {
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@types/node": "26.6.11"
+    "@types/node": "26.6.12"
   },
   "engines": {
     "node": ">=26"

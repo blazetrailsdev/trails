@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/trailties",
-  "version": "0.1.0-alpha0.17",
+  "version": "0.1.0-alpha0.18",
   "license": "MIT",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
@@ -32,6 +32,10 @@
     "./trails": {
       "types": "./dist/trails.d.ts",
       "default": "./dist/trails.js"
+    },
+    "./rack/logger": {
+      "types": "./dist/rack/logger.d.ts",
+      "default": "./dist/rack/logger.js"
     },
     "./trailties/*": {
       "types": "./dist/trailties/*.d.ts",
@@ -173,7 +177,7 @@
     "@blazetrails/rack-test": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "@blazetrails/warden": "workspace:*",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "vite": "^8.0.0"
   },
   "peerDependencies": {

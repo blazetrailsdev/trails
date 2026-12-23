@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/dalli",
-  "version": "0.1.0-alpha0.17",
+  "version": "0.1.0-alpha0.18",
   "description": "A memcached client for Trails, mirroring Ruby's dalli gem",
   "license": "MIT",
   "repository": {
@@ -40,7 +40,7 @@
   "devDependencies": {
     "@blazetrails/date": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@types/node": "26.6.11"
+    "@types/node": "26.6.12"
   },
   "engines": {
     "node": ">=26"

@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/actiontext",
-  "version": "0.1.0-alpha0.17",
+  "version": "0.1.0-alpha0.18",
   "description": "Rich text content and editing for Trails, mirroring the actiontext gem",
   "license": "MIT",
   "repository": {
@@ -59,7 +59,7 @@
     "@blazetrails/activejob": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
     "@rails/actiontext": "8.1.401",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "playwright": "^1.60.0",
     "trix": "2.1.20",
     "vite": "^8.0.0"

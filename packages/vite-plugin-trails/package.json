@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/vite-plugin-trails",
-  "version": "0.1.0-alpha0.17",
+  "version": "0.1.0-alpha0.18",
   "description": "Vite plugin that hosts a Trails application: the autoload import graph and the Rack app as dev-server middleware",
   "keywords": [
     "vite-plugin"

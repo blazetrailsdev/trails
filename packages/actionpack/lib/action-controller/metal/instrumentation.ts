@@ -25,7 +25,7 @@ interface InstrumentationHost {
   actionName?: string;
   request: Request;
   response: Response;
-  appendInfoToPayload(payload: Record<string, unknown>): void;
+  appendInfoToPayload(payload: Record<string, unknown>): void | Promise<void>;
 }
 
 export function render(
@@ -83,7 +83,7 @@ export async function processAction(
         payload.status = ExceptionWrapper.statusCodeForException(rbObjClassname(error));
         throw error;
       } finally {
-        this.appendInfoToPayload(payload);
+        await this.appendInfoToPayload(payload);
       }
     },
   );

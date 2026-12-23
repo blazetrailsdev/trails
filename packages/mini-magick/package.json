@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/mini-magick",
-  "version": "0.1.0-alpha0.17",
+  "version": "0.1.0-alpha0.18",
   "description": "ImageMagick command lines for Trails, mirroring the mini_magick gem",
   "license": "MIT",
   "repository": {
@@ -42,7 +42,7 @@
   "devDependencies": {
     "@blazetrails/date": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@types/node": "26.6.11"
+    "@types/node": "26.6.12"
   },
   "mirrors": [
     {

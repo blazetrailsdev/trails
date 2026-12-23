@@ -188,6 +188,8 @@
     { "path": "packages/rqrcode/tsconfig.test.json" },
     { "path": "packages/dotenv" },
     { "path": "packages/dotenv/tsconfig.test.json" },
+    { "path": "packages/lograge" },
+    { "path": "packages/lograge/tsconfig.test.json" },
     { "path": "examples/chat/packages/platform-agent" },
     { "path": "examples/chat/packages/platform-agent/tsconfig.test.json" },
     { "path": "packages/chronic" },
