@@ -482,7 +482,9 @@ export async function main(args: string[] = []): Promise<string> {
   const all = await allPackages();
   const local = scoped ? changedScope(await workingFiles(ref!), all, closureOf) : null;
   const differing = async () => {
-    const files = (await git(["diff", "--name-only", ref!])).split("\n").filter((f) => f !== "");
+    const files = (await git(["diff", "--name-only", "--no-renames", ref!]))
+      .split("\n")
+      .filter((f) => f !== "");
     const { packages, widening } = changedScope(files, all, closureOf);
     return widening.length > 0 ? all : packages;
   };
