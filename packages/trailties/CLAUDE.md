@@ -779,40 +779,40 @@ are built by its own TypeDoc pipeline (`packages/website`), which is not a
 mirror of either class. Both files' unported-files rows are permanent, as
 Trilogy's are.
 
-## The parity ratchet holds trailties until its 100% gate (`parity-ratchet.json`)
+## CI holds trailties at 100% parity (`parity-ratchet.json`)
 
-Until `trailties-parity-100-gate` lands, CI's "Trailties parity ratchet" step
-(`pnpm parity:test:ratchet --package trailties`,
-`packages/parity/lib/test-compare/package-ratchet.ts`) fails a PR when:
+CI's "Trailties 100% parity gate" step (`pnpm parity:test:ratchet --package
+trailties`, `packages/parity/lib/test-compare/package-ratchet.ts`) reads
+`{ "complete": true }` in `packages/trailties/parity/parity-ratchet.json` and
+fails when any of these holds:
 
-- a trailties test is under the wrong describe (Desc) or in the wrong file
-  (Move), as `pnpm parity:test --package trailties --missing` reports;
+- `parity:test` reports a Miss, a Desc (wrong describe) or a Move (wrong file),
+  or a Rails test file with no trails file;
+- `parity:api` reports a Miss, a file with no trails file, a misplaced file,
+  or an inheritance or arity mismatch;
 - a skipped or todo test or suite under `packages/trailties/test` (`it.skip`,
-  `test.skip`, `describe.skip`, their `.each` forms, `it.todo`, `xit`) has
-  neither a `PERMANENT-SKIP:` line nor a `BLOCKED: <story-id>` line naming a
-  story that is not done or closed, read as `parity:test`'s extractor reads it
-  (`skipReceipt`, `extract-ts-core.ts`);
-- test Miss or API Miss is above
-  `packages/trailties/parity/parity-ratchet.json`.
+  `test.skip`, `describe.skip`, their `.each` forms, `it.todo`, `it.fails`,
+  `xit`, `ctx.skip()`, `it.skipIf(true)`, `it.runIf(false)`) has no
+  `PERMANENT-SKIP:` line, or one that cites no document section by name.
+  `BLOCKED: <story-id>` is refused too: port the test;
+- a row that takes part of trailties out of the comparison has no `PERMANENT:`
+  in its reason: an `unportedFiles` row, a scoped skip, an arity override, or a
+  class in `inheritanceSkipClasses` or `rubyOnlyClasses`.
 
-The baseline only goes down. A count below it passes and prints the lower
-figure; the PR that ports the test lowers `testMissing` or `apiMissing` in that
-file by hand. Never raise either: port the test, or park it as a receipted
-skip. Run the step locally after `pnpm parity:api` and `pnpm parity:test`,
-which write the outputs it reads.
+A runtime condition, `it.skipIf(<condition>)` or `ctx.skip(<condition>)`, is a
+lane gate, not a skip, and passes. Global `skipGroups` are shared by every package and are not checked.
 
-Nothing forces that hand edit: a porting PR that leaves the baseline above the
-measured count leaves slack a later PR can spend by raising Miss back up to it.
-That is the price of not failing on a fall, which would red `main` whenever two
-PRs each port a test and both write the same lowered figure. Lower the baseline
-in the PR that lowers the count.
+The web-console tests of `app_generator_test.rb` are `PERMANENT-SKIP` here and
+belong to RFC 0250, which un-skips them when it ports the gem.
 
-The receipt is read as `parity:test` reads it: upward past blank lines and
-one-line `it.skip(...)` siblings to the nearest comment block. So a one-line
-skip added below a receipted run inherits that run's receipt. Give every new
-skip its own comment line.
+Run the step locally after `pnpm parity:api` and `pnpm parity:test`, which write
+the outputs it reads.
 
-A `BLOCKED:` id is resolved against the `tasks` repo's `main`, which CI checks
-out unpinned. Closing a story that a skip still names reds every later PR and
-`main` once the story's markdown says `done` or `closed`. Clear it by un-skipping
-the test, or by pointing the line at the open story that now owns the gap.
+The receipt is read as `parity:test` reads it (`skipReceipt`,
+`extract-ts-core.ts`): upward past blank lines and one-line `it.skip(...)`
+siblings to the nearest comment block. So a one-line skip added below a
+receipted run inherits that run's receipt. Give every new skip its own comment
+line.
+
+A Rails bump that adds methods or tests raises Miss, which no bump ledger
+covers, so its flip PR ports them.
