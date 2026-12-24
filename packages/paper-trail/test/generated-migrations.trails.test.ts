@@ -111,7 +111,7 @@ describe("the install migration", { meta: { versioning: true } }, () => {
     const connection = await Base.leaseConnection();
     await connection.addColumn("generated_versions", "item_subtype", "string");
     const versions = GeneratedVersion as unknown as VersionClass;
-    versions.resetColumnInformation();
+    await versions.resetColumnInformation();
     await versions.loadSchema();
     for (const species of ["Cat", "Cat", "Dog", 5]) {
       const object = PaperTrail.serializer.dump({ species });

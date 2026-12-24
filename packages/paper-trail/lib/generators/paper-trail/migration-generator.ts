@@ -14,10 +14,7 @@ export interface MigrationGenerator extends Included<typeof Migration> {
 
 export class MigrationGenerator extends Base {
   /** @noRailsEquivalent PERMANENT */
-  declare ["constructor"]: typeof MigrationGenerator;
-  declare static migrationLookupAt: Extended<typeof ClassMethods>["migrationLookupAt"];
-  declare static isMigrationExists: Extended<typeof ClassMethods>["isMigrationExists"];
-  declare static currentMigrationNumber: Extended<typeof ClassMethods>["currentMigrationNumber"];
+  declare ["constructor"]: typeof MigrationGenerator & Extended<typeof ClassMethods>;
 
   static {
     include(this, Migration);
