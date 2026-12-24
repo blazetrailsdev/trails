@@ -1,7 +1,11 @@
+import "./support/strict-warnings.js";
+import { once } from "node:events";
+import { connect } from "node:net";
 import { expect, onTestFinished } from "vitest";
 import { Logger } from "@blazetrails/ruby-compat/logger";
 import { Client, type ClientOptions } from "../lib/client.js";
 import { Dalli } from "../lib/dalli.js";
+import type { Base } from "../lib/protocol/base.js";
 
 Dalli.setLogger({ debug() {}, info() {}, warn() {}, error() {} } as never);
 
@@ -47,6 +51,37 @@ export function twoServerClient(clientOptions: ClientOptions = {}): Client {
   const client = new Client(`localhost:${port},127.0.0.1:${port}`, clientOptions);
   onTestFinished(() => client.close());
   return client;
+}
+
+export async function storeUndeserializable(key: string): Promise<string> {
+  const [host, port] = MEMCACHE_SERVERS.split(",")[0].split(":");
+  const sock = connect(Number(port), host);
+  sock.write(`set ${key} 1 0 7\r\ngarbage\r\n`);
+  const [reply] = await once(sock, "data");
+  sock.destroy();
+  return String(reply);
+}
+
+export function socks(client: Client): unknown[] {
+  return client["ring"]().servers.map((s: Base) => s["_connectionManager"].sock);
+}
+
+export async function stubRequest(
+  server: Base,
+  request: (original: Base["request"], opkey: string, ...args: unknown[]) => Promise<unknown>,
+  block: () => Promise<void>,
+): Promise<void> {
+  const original = server.request.bind(server);
+  server.request = (opkey, ...args) => request(original, opkey, ...args);
+  try {
+    await block();
+  } finally {
+    delete (server as { request?: unknown }).request;
+  }
+}
+
+export async function setAll(dc: Client, hash: Record<string, unknown>): Promise<void> {
+  for (const [k, v] of Object.entries(hash)) await dc.set(k, v);
 }
 
 export async function assertError(

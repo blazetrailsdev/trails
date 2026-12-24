@@ -2,8 +2,14 @@ import type {} from "@blazetrails/vitest-matchers";
 import { describe, expect, it } from "vitest";
 import type { Client } from "../../lib/client.js";
 import { UnmarshalError } from "../../lib/dalli.js";
-import type { Base } from "../../lib/protocol/base.js";
-import { bytes, memcachedPersistent, singleServerClient, twoServerClient } from "../helper.js";
+import {
+  bytes,
+  memcachedPersistent,
+  singleServerClient,
+  socks,
+  storeUndeserializable,
+  twoServerClient,
+} from "../helper.js";
 
 describe("get_multi_with_metadata", () => {
   describe("using the meta protocol", () => {
@@ -108,15 +114,11 @@ describe("get_multi_with_metadata", () => {
       const expected = new Map(goodKeys.map((k) => [k, `val-${k}`]));
       const keys = [...goodKeys.slice(0, 7), "bad", ...goodKeys.slice(7)];
 
-      const socks = (client: Client) =>
-        client["ring"]().servers.map((s: Base) => s["_connectionManager"].sock);
-
       async function badValueClient(serverCount: number): Promise<Client> {
         const dc = serverCount === 1 ? singleServerClient() : twoServerClient();
         await dc.flush();
         for (const [k, v] of expected) await dc.set(k, v);
-        const serializer = { dump: () => "garbage", load: () => null };
-        await singleServerClient({ serializer }).set("bad", null);
+        await storeUndeserializable("bad");
         return dc;
       }
 

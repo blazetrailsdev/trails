@@ -6,6 +6,7 @@ import {
   isOpAddsetSucceeds,
   isOpReplaceSucceeds,
   memcachedPersistent,
+  setAll,
   singleServerClient,
 } from "../helper.js";
 
@@ -505,6 +506,100 @@ describe("operations", () => {
 
           expect(await dc.append("nonexist", "abc")).toBeFalsy();
           expect(await dc.prepend("nonexist", "abc")).toBeFalsy();
+        });
+      });
+    });
+
+    describe("set_multi", () => {
+      it("sets multiple key-value pairs", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+          const hash = { key1: "value1", key2: "value2", key3: "value3" };
+          await dc.setMulti(hash);
+          expect(await dc.get("key1")).toBe("value1");
+          expect(await dc.get("key2")).toBe("value2");
+          expect(await dc.get("key3")).toBe("value3");
+        });
+      });
+
+      it("accepts a TTL parameter", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+          const hash = { ttl_key1: "value1", ttl_key2: "value2" };
+          await dc.setMulti(hash, 300);
+          expect(await dc.get("ttl_key1")).toBe("value1");
+          expect(await dc.get("ttl_key2")).toBe("value2");
+        });
+      });
+
+      it("handles empty hash gracefully", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.setMulti({});
+        });
+      });
+
+      it("works with complex values", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+          const complexHash = {
+            complex1: { nested: "hash", count: 42 },
+            complex2: [1, 2, 3, "four"],
+            complex3: "simple string",
+          };
+          await dc.setMulti(complexHash);
+          expect(await dc.get("complex1")).toEqual({ nested: "hash", count: 42 });
+          expect(await dc.get("complex2")).toEqual([1, 2, 3, "four"]);
+          expect(await dc.get("complex3")).toBe("simple string");
+        });
+      });
+
+      it("works with raw option", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+          const hash = { raw_key1: "raw_value1", raw_key2: "raw_value2" };
+          await dc.setMulti(hash, 300, { raw: true });
+          expect(bytes(await dc.get("raw_key1", { raw: true }))).toBe("raw_value1");
+          expect(bytes(await dc.get("raw_key2", { raw: true }))).toBe("raw_value2");
+        });
+      });
+    });
+
+    describe("delete_multi", () => {
+      it("deletes multiple keys", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+          const hash = { del_key1: "value1", del_key2: "value2", del_key3: "value3" };
+          await setAll(dc, hash);
+          expect(await dc.get("del_key1")).toBe("value1");
+          expect(await dc.get("del_key2")).toBe("value2");
+          expect(await dc.get("del_key3")).toBe("value3");
+          await dc.deleteMulti(Object.keys(hash));
+          expect(await dc.get("del_key1")).toBeNull();
+          expect(await dc.get("del_key2")).toBeNull();
+          expect(await dc.get("del_key3")).toBeNull();
+        });
+      });
+
+      it("handles empty array gracefully", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.deleteMulti([]);
+        });
+      });
+
+      it("handles non-existent keys gracefully", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+          await dc.deleteMulti(["nonexistent1", "nonexistent2"]);
+        });
+      });
+
+      it("deletes only specified keys", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+          await setAll(dc, { keep_key: "keep_value", delete_key: "delete_value" });
+          await dc.deleteMulti(["delete_key"]);
+          expect(await dc.get("keep_key")).toBe("keep_value");
+          expect(await dc.get("delete_key")).toBeNull();
         });
       });
     });

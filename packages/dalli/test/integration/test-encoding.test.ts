@@ -106,5 +106,20 @@ describe("Encoding", () => {
         );
       });
     });
+
+    it("set_multi stores UTF-8, binary and UTF-16 values together", async () => {
+      await withOneAndTwoServers({}, async (dc) => {
+        const values = {
+          utf8: "café",
+          binary: new Uint8Array([0xff, 0xfe]),
+          utf16: new Uint8Array(Buffer.from("hé", "utf16le")),
+        };
+        await dc.setMulti(values, 0, { raw: true });
+        for (const [k, v] of Object.entries(values)) {
+          const stored = typeof v === "string" ? new TextEncoder().encode(v) : v;
+          expect(await dc.get(k, { raw: true }), k).toEqual(stored);
+        }
+      });
+    });
   });
 });

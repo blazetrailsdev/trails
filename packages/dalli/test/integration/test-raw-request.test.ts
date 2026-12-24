@@ -73,6 +73,18 @@ describe("per-request raw option", () => {
           });
         });
       });
+
+      it("round-trips through set_multi and get_multi", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+          await dc.setMulti({ rbig1: big, rbig2: big }, 0, { raw: true });
+          const result = (await dc.getMulti("rbig1", "rbig2", { reqOptions: { raw: true } }))!;
+          expect(Object.fromEntries([...result].map(([k, v]) => [k, bytes(v)]))).toEqual({
+            rbig1: big,
+            rbig2: big,
+          });
+        });
+      });
     });
   });
 });

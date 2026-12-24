@@ -1292,8 +1292,19 @@ export class Client {
         const validatedKeys = keys.map((k) => this._keyManager.validateKey(toS(k)));
         const groups = await grouping.groupsForKeys(validatedKeys, "delete");
         const requests = [...groups].map(async ([server, keysForServer]) => {
+          const deletes: unknown[] = [];
+          for (const key of keysForServer) {
+            try {
+              deletes.push(await server!.request("pipelinedDelete", key, reqOptions));
+            } catch (e) {
+              if (e instanceof NetworkError || e instanceof DeadlineExceededError) throw e;
+              if (!(e instanceof DalliError)) throw e;
+              Dalli.logger().debug(rbInspect(e));
+              Dalli.logger().debug(`unable to delete key ${key} for server ${server!.name}`);
+            }
+          }
           try {
-            return (await server!.request("deleteMultiReq", keysForServer, reqOptions)) as number;
+            return (await server!.request("finishPipelinedDelete", deletes)) as number;
           } catch (e) {
             if (e instanceof NetworkError || e instanceof DeadlineExceededError) throw e;
             if (!(e instanceof DalliError)) throw e;

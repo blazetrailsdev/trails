@@ -18,7 +18,7 @@ const WARNING_CATEGORIES: Record<string, boolean> = {
  * message with a newline where it lacks one (`error.c:573`).
  *
  * `category:` names a warning category (`error.c:168` `rb_warning_category_from_name`) and a
- * disabled one writes nothing (`error.c:157,198`); `:deprecated` and `:performance` start disabled.
+ * disabled one writes nothing ({@link Warning.warn}); `:deprecated` and `:performance` start disabled.
  *
  * `uplevel:` prefixes the output with `path:line: warning: ` for the frame that many levels above
  * the caller (`error.c:563-586`), or with a bare `warning: ` where there is no such frame, and
@@ -41,19 +41,38 @@ export function warn(
     const frame = new Error().stack?.split("\n")[2 + uplevel] ?? "";
     location = /(?:\(|at )(?:file:\/\/)?([^()\s]+):(\d+):\d+\)?$/.exec(frame.trim());
   }
-  if (category != null) {
-    if (!WARNING_CATEGORIES[rbWarningCategoryFromName(category)]) return;
-  }
+  if (category != null) rbWarningCategoryFromName(category);
   const str =
     uplevel == null
       ? ""
       : location == null
         ? "warning: "
         : `${location[1]}:${location[2]}: warning: `;
-  stderr.write(
+  Warning.warn(
     str + (msgs as string[]).map((msg) => (msg.endsWith("\n") ? msg : `${msg}\n`)).join(""),
+    { category },
   );
 }
+
+/**
+ * Ruby's `Warning` module (`vendor/ruby/v3.3.11/error.c:319` `rb_warning_warn`), whose
+ * `warn` every warning is sent through, so a module prepended to it can filter them.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export const Warning = {
+  name: "Warning",
+  /**
+   * `Warning.warn` (`vendor/ruby/v3.3.11/error.c:265` `rb_warning_s_warn`): writes `str` to
+   * `$stderr` as it is, or nothing where `category` is disabled.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  warn(str: string, { category = null }: { category?: string | null } = {}): void {
+    if (category != null && !rbWarningSAref(category)) return;
+    stderr.write(str);
+  },
+};
 
 /**
  * `rb_warning_category_from_name` (`vendor/ruby/v3.3.11/error.c:168-178`): the
