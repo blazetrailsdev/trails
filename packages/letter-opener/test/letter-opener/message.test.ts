@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { Mail, type Message as MailMessage } from "@blazetrails/mail";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
@@ -228,16 +229,14 @@ describe("Message", () => {
       const mail = Mail.new({ subject: "test_mail" });
       const message = new Message(mail, { location });
       await message.render();
-      expect((mail.get("location_plain") as Field).value).toMatch(
-        /tmp\/letter_opener\/plain\.html$/,
-      );
+      expect((mail.get("location_plain") as Field).value).toEndWith("tmp/letter_opener/plain.html");
     });
 
     it("records the saved email path for rich content type", async () => {
       const mail = Mail.new({ contentType: "text/html", subject: "test_mail" });
       const message = new Message(mail, { location });
       await message.render();
-      expect((mail.get("location_rich") as Field).value).toMatch(/tmp\/letter_opener\/rich\.html$/);
+      expect((mail.get("location_rich") as Field).value).toEndWith("tmp/letter_opener/rich.html");
     });
   });
 

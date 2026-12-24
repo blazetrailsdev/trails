@@ -51,7 +51,7 @@ describe("Listen::Event::Loop", () => {
         await loop.start();
         expect(loopFor).toHaveBeenCalledWith(1.234);
         expect(threadNew).toHaveBeenCalledWith("wait_thread", expect.anything());
-        await loop.start();
+        await expect(loop.start()).resolves.not.toThrow();
         expect(threadNew).toHaveBeenCalledTimes(1);
       });
     });
