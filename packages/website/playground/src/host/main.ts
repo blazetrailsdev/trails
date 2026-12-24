@@ -920,7 +920,10 @@ $("forward").onclick = () => preview.contentWindow?.history.forward();
 $("routes").onclick = () => navigate("/trails/info/routes");
 $("popout").onclick = () => window.open(`${previewPath}${previewLocation() ?? "/"}`, "_blank");
 $("clear").onclick = () => consoleEl.replaceChildren();
-$("run").onclick = () => restart();
+$("run").onclick = () => {
+  if (checker) checkInput = null;
+  restart();
+};
 $("reset-db").onclick = () =>
   askToConfirm(
     "Reset database",

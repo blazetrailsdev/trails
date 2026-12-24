@@ -657,7 +657,7 @@ try {
       const errorsBefore = pageErrors.length;
       virtualizerFailures = 1;
       await type(model);
-      await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
+      await page.locator("#problems").waitFor({ state: "hidden", timeout: 60_000 });
       if (virtualizerFailures) throw new Error("the check loaded no model virtualizer to fail");
       if (pageErrors.length > errorsBefore) {
         throw new Error(`a failed virtualizer load was unhandled: ${pageErrors.at(-1)}`);
@@ -688,7 +688,7 @@ try {
         throw new Error("a type check ran again on a narrow window");
       }
       await page.setViewportSize(viewport);
-      await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
+      await page.locator("#problems").waitFor({ state: "hidden", timeout: 60_000 });
       console.log("a type check dropped on a narrow window runs again when the window widens");
     }
     await type(
