@@ -30,7 +30,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
     packages: [
       { dir: "activerecord", includes: ["arel"] },
       { dir: "activemodel" },
-      { dir: "activesupport", includes: ["i18n", "trails-i18n", "tzinfo", "connection-pool"] },
+      { dir: "activesupport", includes: ["i18n", "tzinfo", "connection-pool"] },
       { dir: "actionpack", includes: ["useragent"] },
       { dir: "actionview", includes: ["builder", "html-sanitizer"] },
       { dir: "actionmailer" },
@@ -40,6 +40,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "actioncable" },
       { dir: "activestorage", includes: ["marcel"] },
       { dir: "trailties", includes: ["activerecord-cli"] },
+      { dir: "trails-i18n" },
       { dir: "lexxy" },
       { dir: "jbuilder" },
       { dir: "geared-pagination", includes: ["addressable"] },
