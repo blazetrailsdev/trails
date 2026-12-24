@@ -5,16 +5,17 @@ import {
   Errno,
   Exception,
   File,
-  RuntimeError,
   StringIO,
   Tempfile,
 } from "@blazetrails/ruby-compat";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Nokogiri, SAX, XML } from "../../../lib/index.js";
 import { Doc } from "../../support/doc.js";
 
 const XML_FILE = "vendor/nokogiri/v1.19.7/test/files/staff.xml";
+const { Attribute } = SAX.Parser;
 
 type DocParser = InstanceType<typeof SAX.Parser> & { document: Doc };
 
@@ -123,27 +124,21 @@ describe("TestCase", () => {
       });
     }
 
+    let e!: Error;
+    const reraise = (parse: () => unknown) => () => {
+      try {
+        parse();
+      } catch (error) {
+        throw (e = error as Error);
+      }
+    };
+
     it("raises an error on empty content", () => {
-      let e!: Error;
-      expect(() => {
-        try {
-          parser.parse("");
-        } catch (error) {
-          throw (e = error as Error);
-        }
-      }).toThrow(RuntimeError);
+      expect(reraise(() => parser.parse(""))).toThrow(RuntimeError);
       expect(e.message).toBe("input string cannot be empty");
     });
 
     it("handles invalid types gracefully", () => {
-      let e!: Error;
-      const reraise = (parse: () => unknown) => () => {
-        try {
-          parse();
-        } catch (error) {
-          throw (e = error as Error);
-        }
-      };
       expect(reraise(() => parser.parse(null!))).toThrow(TypeError);
       expect(e.message).toBe("wrong argument type nil (expected String)");
 
@@ -205,7 +200,13 @@ describe("TestCase", () => {
       const uri = "http://foo.example.com/";
       expect(parser.document.startElementsNamespace).toMatchObject([
         ["root", [], null, null, [["foo", uri]]],
-        ["a", [{ localname: "bar", prefix: "foo", uri, value: "hello" }], "foo", uri, []],
+        [
+          "a",
+          [expect.toSatisfy((attr) => new Attribute("bar", "foo", uri, "hello").eql(attr))],
+          "foo",
+          uri,
+          [],
+        ],
       ]);
     });
 
@@ -363,14 +364,14 @@ describe("TestCase", () => {
         expect(parser.document.cdataBlocks).not.toHaveLength(0);
 
         let called = false;
-        for (const thing of parser.document.startElements!.flat(3) as string[]) {
+        for (const thing of parser.document.startElements!.flat(Infinity) as string[]) {
           expect(rbObjEncoding(thing).name).toBe("UTF-8");
           called = true;
         }
         expect(called).toBeTruthy();
 
         called = false;
-        for (const thing of parser.document.endElements!.flat()) {
+        for (const thing of parser.document.endElements!.flat(Infinity) as string[]) {
           expect(rbObjEncoding(thing).name).toBe("UTF-8");
           called = true;
         }
@@ -472,13 +473,15 @@ describe("TestCase", () => {
         ctx.replaceEntities = true;
       });
 
-      const foo = [
-        ["a", "&b"],
-        ["c", ">d"],
-      ];
       expect(parser.document.startElements).toEqual([
         ["root", []],
-        ["foo", foo],
+        [
+          "foo",
+          [
+            ["a", "&b"],
+            ["c", ">d"],
+          ],
+        ],
       ]);
     });
 
@@ -497,8 +500,10 @@ describe("TestCase", () => {
       it("does not recover by default", () => {
         parser.parse(invalidXml);
 
-        const started = ["Root", "Data"].map((name) => [name, []]);
-        expect(parser.document.startElements).toEqual(started);
+        expect(parser.document.startElements).toEqual([
+          ["Root", []],
+          ["Data", []],
+        ]);
       });
 
       it("recovers when `recovery` is true", () => {
@@ -506,8 +511,13 @@ describe("TestCase", () => {
           ctx.recovery = true;
         });
 
-        const started = ["Root", "Data", "Item", "Data", "Item"].map((name) => [name, []]);
-        expect(parser.document.startElements).toEqual(started);
+        expect(parser.document.startElements).toEqual([
+          ["Root", []],
+          ["Data", []],
+          ["Item", []],
+          ["Data", []],
+          ["Item", []],
+        ]);
       });
     });
 
@@ -633,8 +643,10 @@ describe("TestCase", () => {
         it("calls #references when replace_entities=false", () => {
           parser.parse(xml, (pc) => (pc.replaceEntities = false));
 
-          const reference = ["bar", "quux"];
-          expect(parser.document.references).toEqual([reference, reference]);
+          expect(parser.document.references).toEqual([
+            ["bar", "quux"],
+            ["bar", "quux"],
+          ]);
         });
       });
 
@@ -667,8 +679,10 @@ describe("TestCase", () => {
             pc.recovery = true;
           });
 
-          const reference = ["bar", null];
-          expect(parser.document.references).toEqual([reference, reference]);
+          expect(parser.document.references).toEqual([
+            ["bar", null],
+            ["bar", null],
+          ]);
         });
       });
 
@@ -688,8 +702,10 @@ describe("TestCase", () => {
 
           expect(parser.document.errors).toHaveLength(0);
           expect(parser.document.data).toBeNull();
-          const reference = ["local", null];
-          expect(parser.document.references).toEqual([reference, reference]);
+          expect(parser.document.references).toEqual([
+            ["local", null],
+            ["local", null],
+          ]);
         });
 
         it("resolves local external entities when replace_entities is true", async () => {
@@ -698,8 +714,10 @@ describe("TestCase", () => {
             io.close();
             const { XmlBufferInputProvider, xmlRegisterInputProvider } = Nokogiri.LibXml2!;
             const contents = await File.binreadAsync(io.path()!);
-            xmlRegisterInputProvider(new XmlBufferInputProvider({ [io.path()!]: contents }));
+            const provider = new XmlBufferInputProvider({ [io.path()!]: contents });
+            xmlRegisterInputProvider(provider);
             parser.parse(xml(io.path()!), (pc) => (pc.replaceEntities = true));
+            provider.removeBuffer(io.path()!);
           });
 
           expect(parser.document.errors).toHaveLength(0);
@@ -718,8 +736,10 @@ describe("TestCase", () => {
 
         expect(parser.document.errors).toHaveLength(0);
         expect(parser.document.data).toBeNull();
-        const reference = ["remote", null];
-        expect(parser.document.references).toEqual([reference, reference]);
+        expect(parser.document.references).toEqual([
+          ["remote", null],
+          ["remote", null],
+        ]);
       });
     });
   });
