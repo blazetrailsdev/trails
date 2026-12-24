@@ -20,7 +20,7 @@ blazetrails/no-raw-control-bytes; keep the two byte sets in step.
 
 Run it at the root of the repository. An image, an MP3 or a video is skipped by
 its extension, and so is a path matching a line of parity/binary-files.txt, a
-`grep -E` pattern each.
+`grep -E` pattern each. Anchor one with (^|/): lint-staged passes absolute paths.
 MSG
 }
 
@@ -79,14 +79,12 @@ selfTest() {
 
   BINARY_FILES="$selfTestDir/patterns"
   printf '\n^bin/\n\n' >"$BINARY_FILES"
-  local texts
-  texts=$(printf 'bin/a\0a.png\0a.txt\0' | textPaths | tr '\0' ' ')
+  local texts="$(printf 'bin/a\0a.png\0a.txt\0' | textPaths | tr '\0' ' ')"
   echo '(' >"$BINARY_FILES"
   if [ "$texts" != 'a.txt ' ] || printf 'a.txt\0' | textPaths >/dev/null 2>&1; then
     echo "self-test FAILED: a blank or an invalid line of $BINARY_FILES passed a path" >&2
     selfTestStatus=1
   fi
-
   [ "$selfTestStatus" -eq 0 ] && echo "check-control-bytes: self-test passed."
   return "$selfTestStatus"
 }

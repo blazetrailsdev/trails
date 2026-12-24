@@ -168,7 +168,8 @@ node_modules/.bin/parity lint:rewritten "$1"
 - `parity control-bytes [path...]` fails on a raw control byte, which makes grep skip a
   file as binary. Give it every staged file from the lint-staged config:
   `"*": "parity control-bytes"`. A line of `parity/binary-files.txt` is a `grep -E`
-  pattern for paths that are binary. It needs GNU grep.
+  pattern for paths that are binary; anchor it with `(^|/)`, not `^`, since lint-staged
+  passes absolute paths. It needs GNU grep.
 
 `hooks` in the root `parity.config.ts` names what else they run. Every entry is
 absent by default, and its step is then left out:

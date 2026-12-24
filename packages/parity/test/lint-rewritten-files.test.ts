@@ -49,6 +49,12 @@ describe("lint-rewritten-files.sh", () => {
     expect(output).not.toContain("DID NOT COMPLETE");
   });
 
+  it("runs where parity.config.ts does not load", () => {
+    const bin = path.resolve(SCRIPT, "../../bin/parity.js");
+    fs.writeFileSync(path.join(repo, "parity.config.ts"), 'throw new Error("x");');
+    expect(spawnSync("node", [bin, "lint:rewritten", "amend"], { cwd: repo }).status).toBe(0);
+  });
+
   it("reports lint errors on exit 1", () => {
     const { status, output } = run("exit 1");
     expect(status).toBe(0);

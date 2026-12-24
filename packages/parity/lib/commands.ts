@@ -6,7 +6,7 @@
  * arguments given on the command line go to the last step, and the chain's
  * `env` is set for the first step only, as `VAR=1 a && b args` had it. An
  * `exec` row runs a program that is not a parity module, with no shell, and a
- * `script` row a shell script under `lib/`. A
+ * `script` row a shell script under `lib/`, whose caller is at the root: no config is read. A
  * `fromCwd` gate keeps the caller's working directory; the others run in the
  * directory of the `parity.config.ts` nearest it.
  */
