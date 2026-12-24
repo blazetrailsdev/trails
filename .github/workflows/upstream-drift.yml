@@ -107,7 +107,7 @@ jobs:
           path: |
             vendor/*/*/
             !vendor/*/bump-ledger/
-          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts') }}
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/eslint/version-dir.mjs') }}
       - run: pnpm vendor:fetch
       - id: dry-run
         continue-on-error: true

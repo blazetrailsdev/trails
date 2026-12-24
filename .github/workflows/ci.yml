@@ -112,6 +112,7 @@ jobs:
       package_only: ${{ steps.filter.outputs.package_only }}
       website_label: ${{ steps.filter.outputs.website_label }}
       release: ${{ steps.filter.outputs.release }}
+      parity_package_affected: ${{ steps.filter.outputs.parity_package_affected }}
       parity_sqlite: ${{ steps.filter.outputs.parity_sqlite == 'true' || steps.pr_lanes.outputs.parity_inputs == 'true' }}
       sqlite_mem_affected: ${{ steps.pr_lanes.outputs.sqlite_mem == 'true' }}
       parity_postgres: ${{ steps.filter.outputs.parity_postgres }}
@@ -1719,6 +1720,37 @@ jobs:
       - run: pnpm build
       - run: bash scripts/standalone-ar-install-smoke/run.sh
 
+  parity-standalone:
+    name: Standalone parity
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['parity-standalone'].run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 30
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.3"
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
+      - uses: ./.github/actions/cache-build
+      - run: pnpm build
+      - name: Restore vendored upstream Ruby sources
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            vendor/*/*/
+            !vendor/*/bump-ledger/
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/eslint/version-dir.mjs') }}
+      - run: pnpm vendor:fetch
+      - run: git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
+      - run: bash scripts/parity-standalone/run.sh
+
   trails-tsc-coverage:
     name: trails-tsc Coverage (reporting-only)
     needs: changes
@@ -2534,7 +2566,7 @@ jobs:
           # cache would produce a vendor/<source>/<version>/.git/HEAD that doesn't match
           # the current sources.lock.json, and vendor-fetch.ts would abort
           # rather than silently re-fetch.
-          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts') }}
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/eslint/version-dir.mjs') }}
       - name: Fetch upstream Ruby sources
         run: pnpm vendor:fetch
       # RFC 0204: packages/mail/lib/parsers/*-parser.ts are transliterated
@@ -2570,7 +2602,7 @@ jobs:
           path: |
             packages/parity/lib/api-compare/output/rails-api.json
             packages/parity/lib/test-compare/output/rails-tests.json
-          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'examples/*/parity.config.ts', 'examples/*/packages/*/parity.config.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
+          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'examples/*/parity.config.ts', 'examples/*/packages/*/parity.config.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/eslint/version-dir.mjs', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
       - name: Fetch origin/main and the merge base
         run: |
           git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
@@ -2973,7 +3005,7 @@ jobs:
           path: |
             vendor/*/*/
             !vendor/*/bump-ledger/
-          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts') }}
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/eslint/version-dir.mjs') }}
       - name: Fetch upstream Ruby sources
         run: pnpm vendor:fetch
       - name: Restore parity shared cache
@@ -3029,7 +3061,7 @@ jobs:
           path: |
             packages/parity/lib/api-compare/output/rails-api.json
             packages/parity/lib/test-compare/output/rails-tests.json
-          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'examples/*/parity.config.ts', 'examples/*/packages/*/parity.config.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
+          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'examples/*/parity.config.ts', 'examples/*/packages/*/parity.config.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/eslint/version-dir.mjs', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
       - name: Naming-shape gate
         if: ${{ !cancelled() }}
         env:
@@ -3264,7 +3296,7 @@ jobs:
           path: |
             vendor/*/*/
             !vendor/*/bump-ledger/
-          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts') }}
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/eslint/version-dir.mjs') }}
       - run: pnpm vendor:fetch
       - run: pnpm papers
   ci:
@@ -3276,6 +3308,7 @@ jobs:
       - build-and-typecheck
       - lint
       - standalone-ar-install
+      - parity-standalone
       - promise-counts
       - preflight
       - chat-tests

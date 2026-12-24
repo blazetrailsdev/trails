@@ -36,6 +36,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
 
+import { relFromRoot } from "./manifest-dir.mjs";
 import { inScope, rubyCompatAliases } from "./no-ruby-compat-reimplementation-scope.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -49,22 +50,6 @@ function excluded() {
     fs.existsSync(EXCLUDE_PATH) ? JSON.parse(fs.readFileSync(EXCLUDE_PATH, "utf8")) : [],
   );
   return excludeCache;
-}
-
-function repoRoot() {
-  let dir = __dirname;
-  while (dir !== path.parse(dir).root) {
-    if (fs.existsSync(path.join(dir, "pnpm-workspace.yaml"))) return dir;
-    dir = path.dirname(dir);
-  }
-  return path.resolve(__dirname, "../../..");
-}
-
-function relFromRepoRoot(filename) {
-  const rel = path.isAbsolute(filename)
-    ? path.relative(repoRoot(), filename)
-    : path.normalize(filename);
-  return rel.split(path.sep).join("/");
 }
 
 /** The registered alias this declaration is, or `undefined`. */
@@ -82,7 +67,7 @@ function check(context, node, name, kind, params) {
   if (!name) return;
   const filename = context.filename ?? context.getFilename?.();
   if (!filename) return;
-  const rel = relFromRepoRoot(filename);
+  const rel = relFromRoot(path.resolve(filename));
   if (!inScope(rel)) return;
 
   const sourceCode = context.sourceCode ?? context.getSourceCode();

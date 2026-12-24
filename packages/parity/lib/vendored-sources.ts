@@ -5,6 +5,10 @@
  */
 import { join, resolve } from "node:path";
 
+import { versionDir } from "../eslint/version-dir.mjs";
+
+export { versionDir };
+
 export interface GitOrigin {
   type: "git";
   url: string;
@@ -130,18 +134,6 @@ export function validateSources(sources: readonly UpstreamSource[]): void {
       }
     }
   }
-}
-
-/**
- * The version directory a source's clone lives under, derived from its ref:
- * `v8.0.2` stays `v8.0.2`, and MRI's underscore tag `v3_3_11` becomes
- * `v3.3.11`, and a monorepo's `<gem>@<version>` tag (`vite_ruby@3.11.1`)
- * becomes `v3.11.1`. The lockfile keeps the verbatim ref as the fetch input; the
- * directory is the normalized spelling a human reads (RFC 0159, Open
- * question 1).
- */
-export function versionDir(ref: string): string {
-  return ref.replace(/^[\w-]+@/, "v").replaceAll("_", ".");
 }
 
 /**

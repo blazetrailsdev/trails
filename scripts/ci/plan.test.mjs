@@ -269,6 +269,7 @@ const ALL_ON = {
   examples_affected: "true",
   chat_affected: "true",
   generators_affected: "true",
+  parity_package_affected: "true",
   thor_only: "false",
   actioncable_only: "false",
   website_only: "false",
@@ -452,7 +453,6 @@ describe("plan: ci-plan-lint-shards", () => {
     );
     expect(matrixFor("promise-counts", ALL_ON)).toEqual(expected);
     expect(runs("promise-counts", { ...ALL_ON, promise_shards: "[]" })).toBe(false);
-    expect(runs("promise-counts", { ...ALL_ON, website_only: "true" })).toBe(false);
 
     const push = { event: "push" };
     const none = { ...ALL_ON, promise_shards: "" };
@@ -461,6 +461,49 @@ describe("plan: ci-plan-lint-shards", () => {
       matrix: { include: PROMISE_SHARDS },
     });
     expect(runs("promise-counts", { ...none, docs_only: "true" }, push)).toBe(false);
+  });
+
+  it("counts the website's promises on a website-only PR and push", () => {
+    const files = ["packages/website/lib/a.ts"];
+    const manifests = readManifests();
+    const script = new URL("./pr-scope.sh", import.meta.url).pathname;
+    const scope = spawnSync("bash", [script, "--files", files[0]], { encoding: "utf8" }).stdout;
+    const promise_shards = /^promise_shards=(.*)$/m.exec(scope)[1];
+
+    const changes = { ...gates({ files, event: "pull_request", manifests }), promise_shards };
+    expect(changes.website_only).toBe("true");
+    const lane = plan({ ...DRAFT_PR, changes }).lanes["promise-counts"];
+    expect(lane.run).toBe(true);
+    expect(lane.matrix.include.map(({ shard }) => shard)).toEqual(["rest-3"]);
+
+    const pushed = gates({ files, event: "push", manifests });
+    expect(runs("promise-counts", pushed, { event: "push" })).toBe(true);
+  });
+
+  it("runs the standalone parity job for every change under packages/parity", () => {
+    const affected = (file) =>
+      gates({ files: [file], event: "pull_request", manifests: readManifests() })
+        .parity_package_affected;
+    for (const file of [
+      "packages/parity/lib/a.ts",
+      "packages/parity/eslint/a.mjs",
+      "packages/parity/README.md",
+      "packages/parity/package.json",
+      "packages/connection-pool/lib/a.ts",
+      "scripts/parity-standalone/run.sh",
+      "vendor/sources.lock.json",
+    ])
+      expect(affected(file), file).toBe("true");
+    expect(affected("packages/ruby-compat/lib/symbol.ts")).toBe("false");
+  });
+
+  it("runs the standalone parity job nightly for a change to a package it packs", () => {
+    const affected = (file) =>
+      gates({ files: [file], event: "schedule", schedule: NIGHTLY, manifests: readManifests() })
+        .parity_package_affected;
+    for (const name of ["ruby-compat", "did-you-mean", "zeitwerk", "vitest-matchers"])
+      expect(affected(`packages/${name}/lib/a.ts`), name).toBe("true");
+    expect(affected("packages/jwt/lib/jwt.ts")).toBe("false");
   });
 
   it("lints everything on a non-PR event or a changed rule input", () => {
@@ -482,6 +525,7 @@ describe("plan: ci-plan-remaining-lanes", () => {
     "leaf-tests": SUITE_DEFERRED,
     "trails-tsc-tests": UNDEFERRED,
     "standalone-ar-install": OFF_PUSH,
+    "parity-standalone": OFF_PUSH,
     "activestorage-cloud-tests": OFF_PUSH,
     website: OFF_PUSH,
     "chat-tests": OFF_PUSH,

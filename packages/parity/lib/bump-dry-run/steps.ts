@@ -238,6 +238,7 @@ export const NOT_EXERCISED: {
 
 /** The extraction the dry run performs itself, once per manifest. */
 export const EXTRACTION = [
+  "packages/parity/eslint/version-dir.mjs",
   "packages/parity/lib/api-compare/extract-ruby-api.rb",
   "packages/parity/lib/api-compare/extract-ts-api.ts",
   "packages/parity/lib/test-compare/extract-ruby-tests.rb",

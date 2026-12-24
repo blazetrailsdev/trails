@@ -40,7 +40,7 @@ import {
   vendoredTree,
   versionDir,
 } from "./vendored-sources.js";
-import { SpellChecker } from "../../did-you-mean/lib/spell-checker.js";
+import { SpellChecker } from "./sibling.js";
 
 export const description = "clone or update every vendored source at its pinned ref";
 

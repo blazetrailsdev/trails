@@ -82,6 +82,9 @@ export const CHAT_DEPS_RE = /^(packages|examples\/chat)\//;
 export const GENERATORS_RE = /^(packages\/trailties\/|scripts\/generated-app-smoke\.sh$)/;
 export const COMPARISON_RE =
   /^(packages\/|examples\/chat\/|scripts\/(fixtures|schema)-compare\/|scripts\/generate-|vendor\/|parity\/|parity\.config\.ts$|docs\/ruby-ts-conventions\.md$)/;
+/** What the standalone parity job copies out and runs; the nightly adds the packages it packs. */
+export const PARITY_PACKAGE_RE =
+  /^(packages\/(parity|connection-pool)\/|scripts\/parity-standalone\/|vendor\/sources\.(ts|lock\.json)$)/;
 /** A changed rule INPUT: the scoped lint is unsound, so the whole tree is linted. */
 export const LINT_ALL_RE =
   /^(eslint\.config\.mjs$|(packages\/parity\/)?eslint\/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor\/|packages\/activerecord\/test\/support\/stubbed-ddl-methods\.ts$|scripts\/boot-graph\/scc-map\.json$)/;
@@ -176,6 +179,7 @@ const GATE_NAMES = [
   "examples_affected",
   "chat_affected",
   "generators_affected",
+  "parity_package_affected",
 ];
 
 function setAll(out, value) {
@@ -327,6 +331,11 @@ function scopedGates(changed, additive, manifests, packageGates, deps = false) {
   }
   setGate("trails_tsc_affected", TRAILS_TSC_RE);
   setGate("tse_compiler_affected", TSE_COMPILER_RE);
+  setGate("parity_package_affected", PARITY_PACKAGE_RE, []);
+  if (deps) {
+    const packed = packagesRe(laneClosure(["parity", "connection-pool"], manifests));
+    if (files.some((f) => packed.test(f))) out.parity_package_affected = true;
+  }
   setGate("unit_tests_affected", UNIT_TESTS_RE);
   setGate("website_affected", deps ? WEBSITE_DEPS_RE : WEBSITE_RE);
   setGate("examples_affected", deps ? EXAMPLES_DEPS_RE : EXAMPLES_RE);
@@ -383,11 +392,7 @@ export const LANES = {
     shards: (c) => (c.out.lint_files === "__ALL__" ? LINT_ALL_SHARDS : ["rest"]),
   },
   "promise-counts": {
-    run: (c) =>
-      (c.pr || c.event === "push") &&
-      !c.docs &&
-      !c.is("website_only") &&
-      promiseShards(c).length > 0,
+    run: (c) => (c.pr || c.event === "push") && !c.docs && promiseShards(c).length > 0,
     matrix: (c) => ({ include: promiseShards(c) }),
   },
   "virtualized-dx-type-tests": {
@@ -490,6 +495,10 @@ export const LANES = {
       offPush(c) &&
       (nightly(c) || !c.docs) &&
       (arSuite(c, "activerecord-cli") || c.is("trails_tsc_affected")),
+  },
+  "parity-standalone": {
+    gate: "parity_package_affected",
+    run: (c) => offPush(c) && (nightly(c) || !c.docs) && c.is("parity_package_affected"),
   },
   "activestorage-cloud-tests": {
     gate: "activerecord_affected",

@@ -22,7 +22,7 @@ export type {
   SkipGroup,
 } from "./config.js";
 import { parityConfig } from "./root.js";
-import { PLURAL_PREDICATE_ALIAS_ROWS } from "../../ruby-compat/lib/symbol.js";
+import { PLURAL_PREDICATE_ALIAS_ROWS } from "./sibling.js";
 
 /** One `parity.config.ts`'s conventions, compiled to the lookups the engine reads. */
 export interface Conventions {
