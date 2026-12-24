@@ -44,6 +44,7 @@ export const NON_TABLE_CATALOGUES = {
   pg_type: "type names",
   pragma_database_list: "attached database schemas and files; names no table",
   pragma_table_info: "columns of ONE table named by the caller; enumerates nothing",
+  "information_schema.character_sets": "character set names and their widths",
   "information_schema.check_constraints": "constraint names and their clauses",
   "information_schema.columns":
     "carries table_name, so SELECT DISTINCT table_name FROM it WOULD enumerate tables — excluded deliberately because every read of it in this repo is a column probe (WHERE table_name = $1), and listing it would arm the sweep check on all of them; a sweep that really chose its victims this way is an accepted, recorded miss",
