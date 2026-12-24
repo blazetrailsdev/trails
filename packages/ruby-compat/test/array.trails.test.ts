@@ -127,9 +127,9 @@ describe("Array#pack", () => {
   });
 
   it("encodes m through toBase64 as the byte loop does, and u through the loop alone", () => {
-    const every = Uint8Array.from({ length: 300 }, (_, i) => i * 7);
+    const every = Uint8Array.from({ length: 304 }, (_, i) => i * 7);
     const packAll = (fmt: string) =>
-      Array.from({ length: 300 }, (_, i) => pack([every.subarray(i % 5, i)], fmt));
+      Array.from({ length: 300 }, (_, i) => pack([every.subarray(i % 5, (i % 5) + i)], fmt));
     const formats = ["m", "m0", "m6", "m10", "m90", "u", "u30"];
 
     const toBase64 = vi.spyOn(Uint8Array.prototype, "toBase64");
