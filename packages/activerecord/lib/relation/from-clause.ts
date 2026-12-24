@@ -1,4 +1,7 @@
 export class FromClause {
+  /** @internal */
+  private static _empty: FromClause | null = null;
+
   readonly value: any;
   readonly name: string | null;
 
@@ -8,7 +11,7 @@ export class FromClause {
   }
 
   static empty(): FromClause {
-    return EMPTY;
+    return (this._empty ??= Object.freeze(new FromClause(null, null)));
   }
 
   isEmpty(): boolean {
@@ -24,5 +27,3 @@ export class FromClause {
     return this.value === other.value && this.name === other.name;
   }
 }
-
-const EMPTY = new FromClause();

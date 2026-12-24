@@ -11,6 +11,9 @@ import { Nodes, Predications, fetchAttribute, sql } from "@blazetrails/arel";
 import { ArgumentError, Attribute as ModelAttribute } from "@blazetrails/activemodel";
 
 export class WhereClause {
+  /** @internal */
+  private static _empty: WhereClause | null = null;
+
   private _predicates: (Nodes.Node | Nodes.SqlLiteral | string)[];
 
   /** @internal */
@@ -28,7 +31,7 @@ export class WhereClause {
   }
 
   static empty(): WhereClause {
-    return new WhereClause();
+    return (this._empty ??= Object.freeze(new WhereClause([])) as WhereClause);
   }
 
   isEmpty(): boolean {

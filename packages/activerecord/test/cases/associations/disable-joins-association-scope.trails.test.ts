@@ -145,9 +145,7 @@ describe("DisableJoinsAssociationScope", () => {
     const post2 = await createPost(1, "p2");
 
     const djar = new DisableJoinsAssociationRelation(Post, "id", [post2.id, post1.id]);
-    (djar as any).whereClause.predicates.push(
-      ...(Post as any).where({ id: [post1.id, post2.id] }).whereClause.predicates,
-    );
+    (djar as any).whereClause = (Post as any).where({ id: [post1.id, post2.id] }).whereClause;
     const loaded = await djar;
     expect(loaded.map((p: any) => p.title)).toEqual(["p2", "p1"]);
   });
@@ -157,9 +155,7 @@ describe("DisableJoinsAssociationScope", () => {
     const post2 = await createPost(2, "p2");
     const seed = () => {
       const djar = new DisableJoinsAssociationRelation(Post, "id", [post2.id, post1.id]);
-      (djar as any).whereClause.predicates.push(
-        ...(Post as any).where({ id: [post1.id, post2.id] }).whereClause.predicates,
-      );
+      (djar as any).whereClause = (Post as any).where({ id: [post1.id, post2.id] }).whereClause;
       return djar;
     };
 
