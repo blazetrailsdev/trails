@@ -288,6 +288,10 @@
       "ref": "v2.2.0",
       "sha": "8c0cfbac2b9874322d942428498a32c0489603f5"
     },
+    "rack-timeout": {
+      "ref": "v0.7.0",
+      "sha": "edb4626530400a75db61caa1094f15596f36f4fb"
+    },
     "rackup": {
       "ref": "v2.3.1",
       "sha": "f3fa1d6ada90e9e7aa1f712488ddde87ea2a2075"

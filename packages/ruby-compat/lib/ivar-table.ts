@@ -50,3 +50,29 @@ export function hiddenIvarsCopy(dest: object, obj: object): void {
   const ivars = hiddenIvars.get(obj);
   if (ivars !== undefined) hiddenIvars.set(dest, new Map(ivars));
 }
+
+/**
+ * The `initialize_clone` / `initialize_dup` call `rb_obj_clone` and `rb_obj_dup`
+ * end with (`vendor/ruby/v3.3.11/object.c:478`, `:591`), whose default sends
+ * `initialize_copy`.
+ *
+ * @internal
+ * @perf 1.3x — PERMANENT
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function initCopyHook(
+  copy: object,
+  hook: "initializeClone" | "initializeDup",
+  orig: unknown,
+): void {
+  for (const mid of [hook, "initializeCopy"]) {
+    for (let o: object | null = copy; o; o = Object.getPrototypeOf(o) as object | null) {
+      if (!Object.hasOwn(o, mid)) continue;
+      const me = Object.getOwnPropertyDescriptor(o, mid)!;
+      if (typeof me.value !== "function") break;
+      (me.value as (orig: unknown) => unknown).call(copy, orig);
+      return;
+    }
+  }
+}

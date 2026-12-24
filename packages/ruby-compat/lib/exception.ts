@@ -1,5 +1,5 @@
 import { rbClassPath, classpaths, TopLevel } from "./classpath.js";
-import { hiddenIvarGet, hiddenIvarSet } from "./ivar-table.js";
+import { hiddenIvarGet, hiddenIvarsCopy, hiddenIvarSet, initCopyHook } from "./ivar-table.js";
 
 /**
  * Ruby's core `Exception` (`vendor/ruby/v3.3.11/error.c:3294` `rb_eException`) — the
@@ -111,6 +111,72 @@ Object.defineProperty(Exception.prototype, "message", {
     hiddenIvarSet(this, "mesg", value);
   },
 });
+
+let _objClone = <T>(obj: T): T => {
+  const clone = Object.create(
+    Object.getPrototypeOf(obj) as object,
+    Object.getOwnPropertyDescriptors(obj as object),
+  ) as T & object;
+  hiddenIvarsCopy(clone, obj as object);
+  initCopyHook(clone, "initializeClone", obj);
+  return clone;
+};
+
+/**
+ * Seats `rb_obj_clone` (`vendor/ruby/v3.3.11/object.c:478`), which
+ * {@link excException} calls. `include.ts` defines it on top of this module, so
+ * this module cannot import it. Until `include.ts` loads, no object can have an
+ * allocator or be extended, and the plain copy above is the same clone.
+ *
+ * @internal
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function excSeatObjClone(objClone: <T>(obj: T) => T): void {
+  _objClone = objClone;
+}
+
+/**
+ * `exc_exception` (`vendor/ruby/v3.3.11/error.c:1442-1454`), what `raise exc, string`
+ * sends: a clone of `self` whose `mesg` is `string`, which a `message` the class
+ * itself defines still overrides. A JS engine may answer
+ * `stack` only on the object it built, so the clone holds its own copy, headed
+ * by the new message.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function excException<E extends Error>(self: E, string: string): E {
+  const exc = _objClone(self);
+  if (exc instanceof Exception) hiddenIvarSet(exc, "mesg", string);
+  else Reflect.set(exc, "message", string);
+  const { stack } = self;
+  if (stack !== undefined) {
+    const frames = stack.indexOf("\n    at ");
+    Object.defineProperty(exc, "stack", {
+      value: frames === -1 ? stack : `${exc.name}: ${exc.message}${stack.slice(frames)}`,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return exc;
+}
+
+/**
+ * The `exception` call in `rb_make_exception` (`vendor/ruby/v3.3.11/eval.c:833`),
+ * which `raise` and `Thread#raise` share: what `exc`'s own `exception` method
+ * answers, else `exc`, or its {@link excException} clone for a message.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function excFuncallException(exc: Error, message: string | null = null): unknown {
+  const { exception } = exc as { exception?: unknown };
+  if (typeof exception === "function") {
+    return message === null ? exception.call(exc) : exception.call(exc, message);
+  }
+  return message === null ? exc : excException(exc, message);
+}
 
 /**
  * `exc_setup_message` and `exc_setup_cause`

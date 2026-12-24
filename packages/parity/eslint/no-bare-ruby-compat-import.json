@@ -46,6 +46,7 @@
   "rack-cors",
   "rack-protection",
   "rack-proxy",
+  "rack-timeout",
   "rackup",
   "redis",
   "rqrcode",

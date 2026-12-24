@@ -306,6 +306,22 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "rack-timeout",
+    origin: {
+      type: "git",
+      url: "https://github.com/zombocom/rack-timeout.git",
+      ref: "v0.7.0",
+    },
+    packages: [
+      {
+        name: "rack-timeout",
+        libPath: "lib/rack",
+        libEntryFile: "lib/rack-timeout.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
     name: "rack-proxy",
     origin: {
       type: "git",
