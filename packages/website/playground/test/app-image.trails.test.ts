@@ -102,6 +102,28 @@ describe("fetchImage", () => {
     expect(terminate).toHaveBeenCalledTimes(1);
     expect(fetched).toHaveBeenCalledTimes(1);
   });
+
+  it("starts the SQLite worker again when the browser drops its script", async () => {
+    let started = 0;
+    class DroppedWorker {
+      onmessage: ((event: { data: unknown }) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+      terminate = vi.fn();
+      attempt = ++started;
+      postMessage({ id }: { id: number }) {
+        queueMicrotask(() =>
+          this.attempt < 3 ? this.onerror!(new Event("error")) : this.onmessage!({ data: { id } }),
+        );
+      }
+    }
+    vi.stubGlobal("Worker", DroppedWorker);
+    vi.stubGlobal("navigator", { storage: { getDirectory: async () => ({}) } });
+    vi.stubGlobal("addEventListener", vi.fn());
+    const opened = openSqlite("blog", url, true, null, { blog: "Blog" });
+    await vi.runAllTimersAsync();
+    expect((await opened).storage).toBe("opfs");
+    expect(started).toBe(3);
+  });
 });
 
 describe("app image", () => {

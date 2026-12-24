@@ -5,6 +5,20 @@
     <script type="importmap">
       { "imports": { "expo-sqlite": "%BASE_URL%expo-sqlite.js" } }
     </script>
+    <script>
+      addEventListener(
+        "error",
+        function dropped({ target }) {
+          if (!(target instanceof HTMLScriptElement)) return;
+          removeEventListener("error", dropped, true);
+          parent.postMessage(
+            { type: "boot-failed", text: `${target.src} did not load`, dropped: true },
+            location.origin,
+          );
+        },
+        true,
+      );
+    </script>
     <script type="module" src="/src/runtime.ts"></script>
   </head>
   <body></body>

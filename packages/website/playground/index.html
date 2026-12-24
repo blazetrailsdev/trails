@@ -15,6 +15,30 @@
     />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="stylesheet" href="/src/host/style.css" />
+    <script>
+      addEventListener(
+        "error",
+        function dropped({ target }) {
+          if (!(target instanceof HTMLScriptElement)) return;
+          removeEventListener("error", dropped, true);
+          const retries = Number(sessionStorage.getItem("trails-browser:page-retries") ?? 0);
+          if (retries < 2) {
+            sessionStorage.setItem("trails-browser:page-retries", String(retries + 1));
+            setTimeout(() => location.reload(), 1000);
+            return;
+          }
+          sessionStorage.removeItem("trails-browser:page-retries");
+          const report = () => {
+            const status = document.getElementById("status");
+            status.textContent = "Could not start";
+            status.dataset.state = "error";
+          };
+          if (document.readyState === "loading") addEventListener("DOMContentLoaded", report);
+          else report();
+        },
+        true,
+      );
+    </script>
     <script type="module" src="/src/host/main.ts"></script>
   </head>
   <body>
