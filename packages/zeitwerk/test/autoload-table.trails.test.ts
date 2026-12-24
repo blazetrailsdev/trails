@@ -68,12 +68,14 @@ describe("the virtual:trails/autoload table", () => {
     const worker = Object.getOwnPropertyDescriptor(globals, "__vitest_worker__")!;
     await withSetup(loader, files, { dirs: ["app/models"] }, async () => {
       setEnv("TRAILS_AUTOLOAD_TABLE", File.expandPath("app"));
+      let user: Promise<never>;
       delete globals.__vitest_worker__;
       try {
-        expect(await get(Object, "User")).toBeTruthy();
+        user = get(Object, "User");
       } finally {
         Object.defineProperty(globals, "__vitest_worker__", worker);
       }
+      expect(await user).toBeTruthy();
     });
   });
 
