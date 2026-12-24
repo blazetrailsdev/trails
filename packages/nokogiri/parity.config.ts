@@ -43,8 +43,6 @@ export default {
     { testFile: "/css/test_selector_cache.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/decorators/test_slop.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/html4/sax/test_document_error.rb", package: "nokogiri", reason: NOT_YET_PORTED },
-    { testFile: "/html4/sax/test_parser.rb", package: "nokogiri", reason: NOT_YET_PORTED },
-    { testFile: "/html4/sax/test_parser_context.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/html4/sax/test_parser_text.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/html4/test_attributes.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     {
@@ -55,7 +53,6 @@ export default {
     { testFile: "/html4/test_builder.rb", package: "nokogiri", reason: NOT_CALLED },
     { testFile: "/html4/test_comments.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/html4/test_document.rb", package: "nokogiri", reason: NOT_YET_PORTED },
-    { testFile: "/html4/test_document_fragment.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/html4/test_named_characters.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/html4/test_node.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/html4/test_node_encoding.rb", package: "nokogiri", reason: NOT_YET_PORTED },

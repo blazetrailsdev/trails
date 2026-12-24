@@ -1,6 +1,34 @@
 import type { AssertionReceipt } from "../../parity/lib/test-compare/assertion-receipts.js";
 
 export const nokogiri: Record<string, AssertionReceipt[]> = {
+  "nokogiri:html4/sax/test_parser.rb › TestCase › Nokogiri::HTML4::SAX::Parser › encoding › overrides the UTF-8 document's encoding when set via initializer":
+    [
+      {
+        kind: "assert_includes",
+        value: "s:error_func: %s",
+        as: null,
+        reason:
+          'html4/sax/test_parser.rb:127 `assert_includes(parser.document.errors, "error_func: %s")` is the `truffleruby_system_libraries?` arm; trails packages its own libxml2, the other arm',
+      },
+    ],
+  "nokogiri:html4/sax/test_parser.rb › TestCase › Nokogiri::HTML4::SAX::Parser › parse_document": [
+    {
+      kind: "assert_equal",
+      value: null,
+      as: null,
+      reason:
+        'html4/sax/test_parser.rb:187 `assert_equal([["html", []], ["head", []], ...], ...)` is the `else` of `Nokogiri.uses_libxml?`, the JRuby arm; trails runs on libxml2',
+    },
+  ],
+  "nokogiri:html4/sax/test_parser.rb › TestCase › Nokogiri::HTML4::SAX::Parser › parse_file": [
+    {
+      kind: "assert_equal",
+      value: "n:1120",
+      as: null,
+      reason:
+        "html4/sax/test_parser.rb:34 `assert_equal(1120, ...)` is the `else` of `Nokogiri.uses_libxml?`, the JRuby arm; trails runs on libxml2",
+    },
+  ],
   "nokogiri:html4/test_document_encoding.rb › TestNokogiriHtmlDocument › Nokogiri::HTML4::Document › Encoding › encoding":
     [
       {
@@ -9,6 +37,23 @@ export const nokogiri: Record<string, AssertionReceipt[]> = {
         as: null,
         reason:
           'html4/test_document_encoding.rb:16 `assert_equal("Shift_JIS", doc.to_html.encoding.name)` — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
+      },
+    ],
+  "nokogiri:html4/test_document_fragment.rb › TestDocumentFragment › Nokogiri::HTML4::DocumentFragment › malformed fragment is corrected":
+    [
+      {
+        kind: "assert_pattern",
+        value: null,
+        as: "assert_match",
+        reason:
+          "html4/test_document_fragment.rb:200 `assert_pattern { x => pattern }` is Ruby rightward pattern matching, which has no JS syntax; the port matches the same pattern with `toMatchObject`",
+      },
+      {
+        kind: "assert_equal",
+        value: "s:<div></div>",
+        as: null,
+        reason:
+          'html4/test_document_fragment.rb:209 `assert_equal("<div></div>", fragment.to_s)` is the libxml2 < 2.14.0 arm; trails\' libxml2-wasm is >= 2.14.0',
       },
     ],
   "nokogiri:xml/sax/test_parser.rb › TestCase › Nokogiri::XML::SAX::Parser › encoding › overrides the UTF-8 document's encoding when set via initializer":
