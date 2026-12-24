@@ -189,14 +189,17 @@ describe("TestCase", () => {
 </root>
 `);
 
-      const uri = "http://foo.example.com/";
       expect(parser.document.startElementsNamespace).toMatchObject([
-        ["root", [], null, null, [["foo", uri]]],
+        ["root", [], null, null, [["foo", "http://foo.example.com/"]]],
         [
           "a",
-          [expect.toSatisfy((a) => new SAX.Parser.Attribute("bar", "foo", uri, "hello").eql(a))],
+          [
+            expect.toSatisfy((a) =>
+              new SAX.Parser.Attribute("bar", "foo", "http://foo.example.com/", "hello").eql(a),
+            ),
+          ],
           "foo",
-          uri,
+          "http://foo.example.com/",
           [],
         ],
       ]);
@@ -614,8 +617,7 @@ describe("TestCase", () => {
 
       describe("internal entities", () => {
         const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE root [ <!ENTITY bar "quux"> ]>
-<root><foo>&bar;</foo><foo>&bar;</foo></root>
-`;
+<root><foo>&bar;</foo><foo>&bar;</foo></root>\n`;
 
         for (const replaceEntities of [true, false]) {
           it(`always replaces when replace_entities=${replaceEntities}`, () => {
@@ -685,8 +687,7 @@ describe("TestCase", () => {
             const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE doc [
   <!ENTITY local SYSTEM "file:///${io.path()}">
 ]>
-<doc><foo>&local;</foo><foo>&local;</foo></doc>
-`;
+<doc><foo>&local;</foo><foo>&local;</foo></doc>\n`;
             parser.parse(xml, (pc) => (pc.replaceEntities = false));
           });
 
@@ -709,8 +710,7 @@ describe("TestCase", () => {
             const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE doc [
   <!ENTITY local SYSTEM "${io.path()}">
 ]>
-<doc><foo>&local;</foo><foo>&local;</foo></doc>
-`;
+<doc><foo>&local;</foo><foo>&local;</foo></doc>\n`;
             parser.parse(xml, (pc) => (pc.replaceEntities = true));
             provider.removeBuffer(io.path()!);
           });
@@ -725,8 +725,7 @@ describe("TestCase", () => {
         const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE doc [
   <!ENTITY remote SYSTEM "http://0.0.0.0:8080/evil.dtd">
 ]>
-<doc><foo>&remote;</foo><foo>&remote;</foo></doc>
-`;
+<doc><foo>&remote;</foo><foo>&remote;</foo></doc>\n`;
         parser.parse(xml, (pc) => (pc.replaceEntities = false));
 
         expect(parser.document.errors).toHaveLength(0);
