@@ -201,6 +201,27 @@ describe("a cached extraction and its sibling declarations", () => {
       expect(extract().package).not.toEqual(entry.package);
     });
 
+    it("extracts again when the package reads an import the block names and it is repointed", async () => {
+      write(dep("before"), "export declare const imported: () => void;");
+      write(dep("after"), "export declare const imported: number;");
+      const importing = (file: string) =>
+        [
+          `import { imported } from "./${file}.js";`,
+          'declare module "./target.js" { interface Target { mixed: typeof imported; } }',
+          "export {};",
+        ].join("\n");
+      write(dep("augment"), importing("before"));
+      write(
+        "packages/app/lib/app.ts",
+        'import { Target } from "../../dep/dist/index.js";\nexport const run = new Target().mixed;',
+      );
+      const entry = await cache();
+      expect(Object.keys(entry.inputs)).toContain(dep("augment"));
+      write(dep("augment"), importing("after"));
+      expect(await served(entry)).toBe(false);
+      expect(extract().package).not.toEqual(entry.package);
+    });
+
     it("extracts again when the block's text changes", async () => {
       const entry = await cache();
       write(dep("augment"), ENTRY.replace("mixed:", "renamed:"));
