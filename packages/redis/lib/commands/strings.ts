@@ -4,6 +4,7 @@ import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { rbModName, rbObjClass, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import type { Block } from "../client.js";
 import type { CommandHost, Key } from "../commands.js";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -38,6 +39,7 @@ export const Strings = {
     );
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   increx(
     this: CommandHost,
     key: Key,
@@ -52,6 +54,7 @@ export const Strings = {
       pxat = null,
       persist = null,
       enx = null,
+      ...rest
     }: {
       by?: number | null;
       lbound?: number | null;
@@ -65,6 +68,7 @@ export const Strings = {
       enx?: boolean | null;
     } = {},
   ): Promise<unknown> {
+    rbGetKwargs(rest, []);
     if (
       [ex, px, exat, pxat, persist].filter((option) => option != null && option !== false).length >
       1
@@ -108,6 +112,7 @@ export const Strings = {
     }
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   set(
     this: CommandHost,
     key: Key,
@@ -125,6 +130,7 @@ export const Strings = {
       ifdne = null,
       keepttl = null,
       get = null,
+      ...rest
     }: {
       ex?: number | null;
       px?: number | null;
@@ -140,6 +146,7 @@ export const Strings = {
       get?: boolean | null;
     } = {},
   ): Promise<unknown> {
+    rbGetKwargs(rest, []);
     const activeConditions = [
       Boolean(nx),
       Boolean(xx),
@@ -173,6 +180,7 @@ export const Strings = {
     }
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   delex(
     this: CommandHost,
     key: Key,
@@ -181,8 +189,10 @@ export const Strings = {
       ifne = null,
       ifdeq = null,
       ifdne = null,
+      ...rest
     }: { ifeq?: unknown; ifne?: unknown; ifdeq?: unknown; ifdne?: unknown } = {},
   ): Promise<number> {
+    rbGetKwargs(rest, []);
     if ([ifeq, ifne, ifdeq, ifdne].filter((option) => option != null).length > 1) {
       throw new ArgumentError("ifeq, ifne, ifdeq, and ifdne are mutually exclusive");
     }
@@ -267,6 +277,7 @@ export const Strings = {
     return this.sendCommand(["getdel", key]);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   getex(
     this: CommandHost,
     key: Key,
@@ -276,6 +287,7 @@ export const Strings = {
       exat = null,
       pxat = null,
       persist = false,
+      ...rest
     }: {
       ex?: number | null;
       px?: number | null;
@@ -284,6 +296,7 @@ export const Strings = {
       persist?: boolean;
     } = {},
   ): Promise<string | null> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["getex", key];
     if (ex != null) args.push("EX", kernelInteger(ex));
     if (px != null) args.push("PX", kernelInteger(px));
@@ -302,6 +315,7 @@ export const Strings = {
     return this.sendCommand(["strlen", key]);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   lcs(
     this: CommandHost,
     key1: Key,
@@ -311,6 +325,7 @@ export const Strings = {
       idx = false,
       minmatchlen = null,
       withmatchlen = false,
+      ...rest
     }: {
       len?: boolean;
       idx?: boolean;
@@ -318,6 +333,7 @@ export const Strings = {
       withmatchlen?: boolean;
     } = {},
   ): Promise<unknown> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["lcs", key1, key2];
     if (len) args.push("LEN");
     if (idx) args.push("IDX");

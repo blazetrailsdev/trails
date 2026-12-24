@@ -5,9 +5,11 @@ import { rbFSend, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { uniq } from "@blazetrails/ruby-compat/array";
 import { groupBy } from "@blazetrails/ruby-compat/enumerable";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import type { Key } from "./commands.js";
 import type { SortOptions } from "./commands/keys.js";
 import type { BlessScanOptions } from "./commands/bless.js";
+import type { ExpireCondition, TtlOptions } from "./commands/hashes.js";
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { BaseConnectionError, CommandError, ConnectionError, SubscriptionError } from "./errors.js";
@@ -15,6 +17,7 @@ import { HashRing } from "./hash-ring.js";
 import { Redis, type RedisOptions } from "./redis.js";
 import { VERSION } from "./version.js";
 
+type PopOptions = { modifier?: string; count?: number | null };
 type DistributedOptions = RedisOptions & { tag?: RegExp; ring?: HashRing<Redis> };
 
 const EVAL_METHODS = {
@@ -395,8 +398,15 @@ export class Distributed {
     return this.nodeFor(args[0]).append(...args) as ReturnType<Redis["append"]>;
   }
 
-  bitcount(...args: Parameters<Redis["bitcount"]>): ReturnType<Redis["bitcount"]> {
-    return this.nodeFor(args[0]).bitcount(...args) as ReturnType<Redis["bitcount"]>;
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  bitcount(
+    key: Key,
+    start: number = 0,
+    stop: number = -1,
+    { scale = null, ...rest }: Parameters<Redis["bitcount"]>[3] = {},
+  ): Promise<number> {
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).bitcount(key, start, stop, { scale });
   }
 
   bitop(operation: string, destkey: Key, ...keys: unknown[]): Promise<number> {
@@ -406,14 +416,32 @@ export class Distributed {
     );
   }
 
-  bitpos(...args: Parameters<Redis["bitpos"]>): ReturnType<Redis["bitpos"]> {
-    return this.nodeFor(args[0]).bitpos(...args) as ReturnType<Redis["bitpos"]>;
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  bitpos(
+    key: Key,
+    bit: number,
+    start: number | null = null,
+    stop: number | null = null,
+    { scale = null, ...rest }: Parameters<Redis["bitpos"]>[4] = {},
+  ): Promise<number> {
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).bitpos(key, bit, start, stop, { scale });
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   bitrangeintarray(
-    ...args: Parameters<Redis["bitrangeintarray"]>
-  ): ReturnType<Redis["bitrangeintarray"]> {
-    return this.nodeFor(args[0]).bitrangeintarray(...args) as ReturnType<Redis["bitrangeintarray"]>;
+    key: Key,
+    start: number,
+    stop: number,
+    {
+      scale = null,
+      limit = null,
+      zeros = false,
+      ...rest
+    }: Parameters<Redis["bitrangeintarray"]>[3] = {},
+  ): Promise<number[]> {
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).bitrangeintarray(key, start, stop, { scale, limit, zeros });
   }
 
   getset(...args: Parameters<Redis["getset"]>): ReturnType<Redis["getset"]> {
@@ -440,6 +468,7 @@ export class Distributed {
     ) as ReturnType<Redis["lmove"]>;
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   lmovem(
     source: Key,
     destination: Key,
@@ -449,25 +478,30 @@ export class Distributed {
       count = null,
       exactly = null,
       order = null,
+      ...rest
     }: { count?: number | null; exactly?: number | null; order?: string | null } = {},
   ): Promise<string[] | null> {
+    rbGetKwargs(rest, []);
     return this.ensureSameNode("lmovem", [source, destination], (node) =>
       node.lmovem(source, destination, whereSource, whereDestination, { count, exactly, order }),
     );
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   blmove(
     source: Key,
     destination: Key,
     whereSource: Parameters<Redis["blmove"]>[2],
     whereDestination: Parameters<Redis["blmove"]>[3],
-    { timeout = 0 }: { timeout?: number } = {},
+    { timeout = 0, ...rest }: { timeout?: number } = {},
   ): Promise<string | null> {
+    rbGetKwargs(rest, []);
     return this.ensureSameNode("lmove", [source, destination], (node) =>
       node.blmove(source, destination, whereSource, whereDestination, { timeout }),
     );
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   blmovem(
     source: Key,
     destination: Key,
@@ -478,8 +512,10 @@ export class Distributed {
       count = null,
       exactly = null,
       order = null,
+      ...rest
     }: Parameters<Redis["blmovem"]>[4] = {},
   ): Promise<string[] | null> {
+    rbGetKwargs(rest, []);
     return this.ensureSameNode("blmovem", [source, destination], (node) =>
       node.blmovem(source, destination, whereSource, whereDestination, {
         timeout,
@@ -591,20 +627,28 @@ export class Distributed {
     return this.nodeFor(args[0]).ltrim(...args) as ReturnType<Redis["ltrim"]>;
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   blmpop(timeout: number, ...keysAndOptions: unknown[]): Promise<unknown> {
-    const { modifier = "LEFT", count = null } = (
-      rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}
-    ) as { modifier?: string; count?: number | null };
+    const {
+      modifier = "LEFT",
+      count = null,
+      ...rest
+    } = (rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}) as PopOptions;
+    rbGetKwargs(rest, []);
     const keys = keysAndOptions;
     return this.ensureSameNode("blmpop", keys, (node) =>
       node.blmpop(timeout, ...keys, { modifier, count }),
     );
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   lmpop(...keysAndOptions: unknown[]): Promise<unknown> {
-    const { modifier = "LEFT", count = null } = (
-      rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}
-    ) as { modifier?: string; count?: number | null };
+    const {
+      modifier = "LEFT",
+      count = null,
+      ...rest
+    } = (rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}) as PopOptions;
+    rbGetKwargs(rest, []);
     const keys = keysAndOptions;
     return this.ensureSameNode("lmpop", keys, (node) => node.lmpop(...keys, { modifier, count }));
   }
@@ -621,8 +665,13 @@ export class Distributed {
     return this.nodeFor(args[0]).isSadd(...args) as ReturnType<Redis["isSadd"]>;
   }
 
-  saddex(...args: Parameters<Redis["saddex"]>): ReturnType<Redis["saddex"]> {
-    return this.nodeFor(args[0]).saddex(...args);
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  saddex(key: Key, ...members: unknown[]): Promise<number> {
+    const { mnx, mxx, ex, px, exat, pxat, keepttl, ...rest } = (
+      rbObjIsKindOf(members.at(-1), Hash) ? members.pop() : {}
+    ) as TtlOptions & { mnx?: boolean; mxx?: boolean; keepttl?: boolean };
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).saddex(key, ...members, { mnx, mxx, ex, px, exat, pxat, keepttl });
   }
 
   srem(...args: Parameters<Redis["srem"]>): ReturnType<Redis["srem"]> {
@@ -655,20 +704,40 @@ export class Distributed {
     return this.nodeFor(args[0]).smismember(...args) as ReturnType<Redis["smismember"]>;
   }
 
-  sexpire(...args: Parameters<Redis["sexpire"]>): ReturnType<Redis["sexpire"]> {
-    return this.nodeFor(args[0]).sexpire(...args);
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  sexpire(key: Key, ttl: unknown, ...members: unknown[]): Promise<number[]> {
+    const { nx, xx, gt, lt, ...rest } = (
+      rbObjIsKindOf(members.at(-1), Hash) ? members.pop() : {}
+    ) as ExpireCondition;
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).sexpire(key, ttl, ...members, { nx, xx, gt, lt });
   }
 
-  spexpire(...args: Parameters<Redis["spexpire"]>): ReturnType<Redis["spexpire"]> {
-    return this.nodeFor(args[0]).spexpire(...args);
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  spexpire(key: Key, ttl: unknown, ...members: unknown[]): Promise<number[]> {
+    const { nx, xx, gt, lt, ...rest } = (
+      rbObjIsKindOf(members.at(-1), Hash) ? members.pop() : {}
+    ) as ExpireCondition;
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).spexpire(key, ttl, ...members, { nx, xx, gt, lt });
   }
 
-  sexpireat(...args: Parameters<Redis["sexpireat"]>): ReturnType<Redis["sexpireat"]> {
-    return this.nodeFor(args[0]).sexpireat(...args);
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  sexpireat(key: Key, unixTimeSeconds: unknown, ...members: unknown[]): Promise<number[]> {
+    const { nx, xx, gt, lt, ...rest } = (
+      rbObjIsKindOf(members.at(-1), Hash) ? members.pop() : {}
+    ) as ExpireCondition;
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).sexpireat(key, unixTimeSeconds, ...members, { nx, xx, gt, lt });
   }
 
-  spexpireat(...args: Parameters<Redis["spexpireat"]>): ReturnType<Redis["spexpireat"]> {
-    return this.nodeFor(args[0]).spexpireat(...args);
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  spexpireat(key: Key, unixTimeMilliseconds: unknown, ...members: unknown[]): Promise<number[]> {
+    const { nx, xx, gt, lt, ...rest } = (
+      rbObjIsKindOf(members.at(-1), Hash) ? members.pop() : {}
+    ) as ExpireCondition;
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).spexpireat(key, unixTimeMilliseconds, ...members, { nx, xx, gt, lt });
   }
 
   sttl(...args: Parameters<Redis["sttl"]>): ReturnType<Redis["sttl"]> {
@@ -715,10 +784,12 @@ export class Distributed {
     );
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   sdiffcard(...keys: unknown[]): Promise<number> {
-    const { limit = null } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+    const { limit = null, ...rest } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
       limit?: number | null;
     };
+    rbGetKwargs(rest, []);
     keys = keys.flat(1);
     return this.ensureSameNode("sdiffcard", keys, (node) => node.sdiffcard(keys, { limit }));
   }
@@ -728,11 +799,13 @@ export class Distributed {
     return this.ensureSameNode("sinter", keys, (node) => node.sinter(keys));
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   sintercard(...keysAndOptions: unknown[]): Promise<number> {
     const last = keysAndOptions.at(-1);
-    const { limit = null } = (rbObjIsKindOf(last, Hash) ? keysAndOptions.pop() : {}) as {
+    const { limit = null, ...rest } = (rbObjIsKindOf(last, Hash) ? keysAndOptions.pop() : {}) as {
       limit?: number | null;
     };
+    rbGetKwargs(rest, []);
     const keys = keysAndOptions.flat(1);
     return this.ensureSameNode("sintercard", keys, (node) => node.sintercard(keys, { limit }));
   }
@@ -749,10 +822,17 @@ export class Distributed {
     return this.ensureSameNode("sunion", keys, (node) => node.sunion(keys));
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   sunioncard(...keys: unknown[]): Promise<number> {
-    const { approx = false, limit = null } = (
-      rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}
-    ) as { approx?: boolean; limit?: number | null };
+    const {
+      approx = false,
+      limit = null,
+      ...rest
+    } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+      approx?: boolean;
+      limit?: number | null;
+    };
+    rbGetKwargs(rest, []);
     keys = keys.flat(1);
     return this.ensureSameNode("sunioncard", keys, (node) =>
       node.sunioncard(keys, { approx, limit }),
@@ -794,19 +874,27 @@ export class Distributed {
     return this.nodeFor(args[0]).zmscore(...args) as ReturnType<Redis["zmscore"]>;
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   bzmpop(timeout: number, ...keys: unknown[]): Promise<unknown> {
-    const { modifier = "MIN", count = null } = (
-      rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}
-    ) as { modifier?: string; count?: number | null };
+    const {
+      modifier = "MIN",
+      count = null,
+      ...rest
+    } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as PopOptions;
+    rbGetKwargs(rest, []);
     return this.ensureSameNode("bzmpop", keys, (node) =>
       node.bzmpop(timeout, ...keys, { modifier, count }),
     );
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zmpop(...keys: unknown[]): Promise<unknown> {
-    const { modifier = "MIN", count = null } = (
-      rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}
-    ) as { modifier?: string; count?: number | null };
+    const {
+      modifier = "MIN",
+      count = null,
+      ...rest
+    } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as PopOptions;
+    rbGetKwargs(rest, []);
     return this.ensureSameNode("zmpop", keys, (node) => node.zmpop(...keys, { modifier, count }));
   }
 
@@ -876,10 +964,12 @@ export class Distributed {
     >;
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zintercard(...keys: unknown[]): Promise<number> {
-    const { limit = null } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+    const { limit = null, ...rest } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
       limit?: number | null;
     };
+    rbGetKwargs(rest, []);
     keys = keys.flat(1);
     return this.ensureSameNode("zintercard", keys, (node) => node.zintercard(keys, { limit }));
   }
@@ -916,9 +1006,10 @@ export class Distributed {
     >;
   }
 
-  zdiffstore(destination: string, keys: unknown[]): Promise<number> {
+  zdiffstore(...args: Parameters<Redis["zdiffstore"]>): Promise<number> {
+    const [destination, keys, options] = args;
     return this.ensureSameNode("zdiffstore", [destination, ...keys.flat(1)], (node) =>
-      node.zdiffstore(destination, keys),
+      node.zdiffstore(destination, keys, options),
     );
   }
 
@@ -966,12 +1057,27 @@ export class Distributed {
     return this.nodeFor(args[0]).hgetdel(...args) as ReturnType<Redis["hgetdel"]>;
   }
 
-  hgetex(...args: Parameters<Redis["hgetex"]>): ReturnType<Redis["hgetex"]> {
-    return this.nodeFor(args[0]).hgetex(...args) as ReturnType<Redis["hgetex"]>;
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  hgetex(key: Key, ...fields: unknown[]): Promise<unknown[]> {
+    const { ex, px, exat, pxat, persist, ...rest } = (
+      rbObjIsKindOf(fields.at(-1), Hash) ? fields.pop() : {}
+    ) as TtlOptions & { persist?: boolean };
+    rbGetKwargs(rest, []);
+    fields = fields.flat(1);
+    return this.nodeFor(key).hgetex(key, ...fields, { ex, px, exat, pxat, persist });
   }
 
-  hsetex(...args: Parameters<Redis["hsetex"]>): ReturnType<Redis["hsetex"]> {
-    return this.nodeFor(args[0]).hsetex(...args);
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  hsetex(key: Key, ...attrs: unknown[]): Promise<number> {
+    const { fnx, fxx, ex, px, exat, pxat, keepttl, ...rest } = (
+      attrs.length > 1 && rbObjIsKindOf(attrs.at(-1), Hash) ? attrs.pop() : {}
+    ) as TtlOptions & { fnx?: boolean; fxx?: boolean; keepttl?: boolean };
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).hsetex(
+      key,
+      ...attrs,
+      ...(attrs.length > 0 ? [{ fnx, fxx, ex, px, exat, pxat, keepttl }] : []),
+    );
   }
 
   hexists(...args: Parameters<Redis["hexists"]>): ReturnType<Redis["hexists"]> {
@@ -998,8 +1104,13 @@ export class Distributed {
     return this.nodeFor(args[0]).hgetall(...args) as ReturnType<Redis["hgetall"]>;
   }
 
-  hexpire(...args: Parameters<Redis["hexpire"]>): ReturnType<Redis["hexpire"]> {
-    return this.nodeFor(args[0]).hexpire(...args);
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  hexpire(key: Key, ttl: unknown, ...fields: unknown[]): Promise<number[]> {
+    const { nx, xx, gt, lt, ...rest } = (
+      rbObjIsKindOf(fields.at(-1), Hash) ? fields.pop() : {}
+    ) as ExpireCondition;
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).hexpire(key, ttl, ...fields, { nx, xx, gt, lt });
   }
 
   httl(...args: Parameters<Redis["httl"]>): ReturnType<Redis["httl"]> {
@@ -1014,20 +1125,35 @@ export class Distributed {
     return this.nodeFor(args[0]).hscanEach(...args) as ReturnType<Redis["hscanEach"]>;
   }
 
-  hpexpire(...args: Parameters<Redis["hpexpire"]>): ReturnType<Redis["hpexpire"]> {
-    return this.nodeFor(args[0]).hpexpire(...args);
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  hpexpire(key: Key, ttl: unknown, ...fields: unknown[]): Promise<number[]> {
+    const { nx, xx, gt, lt, ...rest } = (
+      rbObjIsKindOf(fields.at(-1), Hash) ? fields.pop() : {}
+    ) as ExpireCondition;
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).hpexpire(key, ttl, ...fields, { nx, xx, gt, lt });
   }
 
   hpttl(...args: Parameters<Redis["hpttl"]>): ReturnType<Redis["hpttl"]> {
     return this.nodeFor(args[0]).hpttl(...args) as ReturnType<Redis["hpttl"]>;
   }
 
-  hexpireat(...args: Parameters<Redis["hexpireat"]>): ReturnType<Redis["hexpireat"]> {
-    return this.nodeFor(args[0]).hexpireat(...args);
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  hexpireat(key: Key, unixTimeSeconds: unknown, ...fields: unknown[]): Promise<number[]> {
+    const { nx, xx, gt, lt, ...rest } = (
+      rbObjIsKindOf(fields.at(-1), Hash) ? fields.pop() : {}
+    ) as ExpireCondition;
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).hexpireat(key, unixTimeSeconds, ...fields, { nx, xx, gt, lt });
   }
 
-  hpexpireat(...args: Parameters<Redis["hpexpireat"]>): ReturnType<Redis["hpexpireat"]> {
-    return this.nodeFor(args[0]).hpexpireat(...args);
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  hpexpireat(key: Key, unixTimeMilliseconds: unknown, ...fields: unknown[]): Promise<number[]> {
+    const { nx, xx, gt, lt, ...rest } = (
+      rbObjIsKindOf(fields.at(-1), Hash) ? fields.pop() : {}
+    ) as ExpireCondition;
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).hpexpireat(key, unixTimeMilliseconds, ...fields, { nx, xx, gt, lt });
   }
 
   hexpiretime(...args: Parameters<Redis["hexpiretime"]>): ReturnType<Redis["hexpiretime"]> {
@@ -1155,28 +1281,54 @@ export class Distributed {
     return this.nodeFor(args[0]).arnext(...args) as ReturnType<Redis["arnext"]>;
   }
 
-  arlastitems(...args: Parameters<Redis["arlastitems"]>): ReturnType<Redis["arlastitems"]> {
-    return this.nodeFor(args[0]).arlastitems(...args) as ReturnType<Redis["arlastitems"]>;
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  arlastitems(
+    key: Key,
+    count: unknown,
+    { rev = false, ...rest }: Parameters<Redis["arlastitems"]>[2] = {},
+  ): Promise<unknown[]> {
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).arlastitems(key, count, { rev });
   }
 
   arring(...args: Parameters<Redis["arring"]>): ReturnType<Redis["arring"]> {
     return this.nodeFor(args[0]).arring(...args) as ReturnType<Redis["arring"]>;
   }
 
-  arscan(...args: Parameters<Redis["arscan"]>): ReturnType<Redis["arscan"]> {
-    return this.nodeFor(args[0]).arscan(...args) as ReturnType<Redis["arscan"]>;
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  arscan(
+    key: Key,
+    start: unknown,
+    stop: unknown,
+    { limit = null, ...rest }: Parameters<Redis["arscan"]>[3] = {},
+  ): Promise<unknown[]> {
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).arscan(key, start, stop, { limit });
   }
 
   argrep(...args: Parameters<Redis["argrep"]>): ReturnType<Redis["argrep"]> {
     return this.nodeFor(args[0]).argrep(...args) as ReturnType<Redis["argrep"]>;
   }
 
-  arop(...args: Parameters<Redis["arop"]>): ReturnType<Redis["arop"]> {
-    return this.nodeFor(args[0]).arop(...args) as ReturnType<Redis["arop"]>;
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  arop(
+    key: Key,
+    start: unknown,
+    stop: unknown,
+    operation: string,
+    { value = null, ...rest }: Parameters<Redis["arop"]>[4] = {},
+  ): Promise<unknown> {
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).arop(key, start, stop, operation, { value });
   }
 
-  arinfo(...args: Parameters<Redis["arinfo"]>): ReturnType<Redis["arinfo"]> {
-    return this.nodeFor(args[0]).arinfo(...args) as ReturnType<Redis["arinfo"]>;
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  arinfo(
+    key: Key,
+    { full = false, ...rest }: Parameters<Redis["arinfo"]>[1] = {},
+  ): Promise<Record<string, unknown>> {
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).arinfo(key, { full });
   }
 
   blessGet(...args: Parameters<Redis["blessGet"]>): ReturnType<Redis["blessGet"]> {

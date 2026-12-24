@@ -5,6 +5,7 @@ import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import type { Block } from "../client.js";
 import type { CommandHost, Key } from "../commands.js";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -80,6 +81,7 @@ export const Hashes = {
     );
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   hrandfield(
     this: CommandHost,
     key: Key,
@@ -87,8 +89,10 @@ export const Hashes = {
     {
       withvalues = false,
       withValues = withvalues,
+      ...rest
     }: { withvalues?: boolean; withValues?: boolean } = {},
   ): Promise<unknown> {
+    rbGetKwargs(rest, []);
     if (withValues && count == null) {
       throw new ArgumentError("count argument must be specified");
     }
@@ -173,6 +177,7 @@ export const Hashes = {
     })();
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   hgetex(this: CommandHost, key: Key, ...fieldsAndOptions: unknown[]): Promise<unknown[]> {
     const {
       ex = null,
@@ -180,11 +185,13 @@ export const Hashes = {
       exat = null,
       pxat = null,
       persist = false,
+      ...rest
     } = (
       rbObjIsKindOf(fieldsAndOptions.at(-1), Hash) ? fieldsAndOptions.pop() : {}
     ) as TtlOptions & {
       persist?: boolean;
     };
+    rbGetKwargs(rest, []);
     if (
       [ex, px, exat, pxat, persist].filter((option) => option != null && option !== false).length >
       1
@@ -204,10 +211,12 @@ export const Hashes = {
     return this.sendCommand(args);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   hsetex(this: CommandHost, key: Key, ...attrs: unknown[]): Promise<number> {
-    const { fnx, fxx, ex, px, exat, pxat, keepttl } = (
+    const { fnx, fxx, ex, px, exat, pxat, keepttl, ...rest } = (
       attrs.length > 1 && rbObjIsKindOf(attrs.at(-1), Hash) ? attrs.pop() : {}
     ) as TtlOptions & { fnx?: boolean | null; fxx?: boolean | null; keepttl?: boolean };
+    rbGetKwargs(rest, []);
     if (fnx && fxx) throw new ArgumentError("fnx and fxx are mutually exclusive");
 
     if ([ex, px, exat, pxat, keepttl || null].filter((option) => option != null).length > 1) {
@@ -231,10 +240,12 @@ export const Hashes = {
     return this.sendCommand(args);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   hexpire(this: CommandHost, key: Key, ttl: unknown, ...fields: unknown[]): Promise<number[]> {
-    const { nx, xx, gt, lt } = (
+    const { nx, xx, gt, lt, ...rest } = (
       rbObjIsKindOf(fields.at(-1), Hash) ? fields.pop() : {}
     ) as ExpireCondition;
+    rbGetKwargs(rest, []);
     fields = fields.flat(1);
     const args: unknown[] = ["hexpire", key, kernelInteger(ttl)];
     args.push(...Hashes.hashFieldExpirationCondition(nx, xx, gt, lt));
@@ -248,10 +259,12 @@ export const Hashes = {
     return this.sendCommand(["httl", key, "FIELDS", fields.length, ...fields]);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   hpexpire(this: CommandHost, key: Key, ttl: unknown, ...fields: unknown[]): Promise<number[]> {
-    const { nx, xx, gt, lt } = (
+    const { nx, xx, gt, lt, ...rest } = (
       rbObjIsKindOf(fields.at(-1), Hash) ? fields.pop() : {}
     ) as ExpireCondition;
+    rbGetKwargs(rest, []);
     fields = fields.flat(1);
     const args: unknown[] = ["hpexpire", key, kernelInteger(ttl)];
     args.push(...Hashes.hashFieldExpirationCondition(nx, xx, gt, lt));
@@ -265,15 +278,17 @@ export const Hashes = {
     return this.sendCommand(["hpttl", key, "FIELDS", fields.length, ...fields]);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   hexpireat(
     this: CommandHost,
     key: Key,
     unixTimeSeconds: unknown,
     ...fields: unknown[]
   ): Promise<number[]> {
-    const { nx, xx, gt, lt } = (
+    const { nx, xx, gt, lt, ...rest } = (
       rbObjIsKindOf(fields.at(-1), Hash) ? fields.pop() : {}
     ) as ExpireCondition;
+    rbGetKwargs(rest, []);
     fields = fields.flat(1);
     const args: unknown[] = ["hexpireat", key, kernelInteger(unixTimeSeconds)];
     args.push(...Hashes.hashFieldExpirationCondition(nx, xx, gt, lt));
@@ -282,15 +297,17 @@ export const Hashes = {
     return this.sendCommand(args);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   hpexpireat(
     this: CommandHost,
     key: Key,
     unixTimeMilliseconds: unknown,
     ...fields: unknown[]
   ): Promise<number[]> {
-    const { nx, xx, gt, lt } = (
+    const { nx, xx, gt, lt, ...rest } = (
       rbObjIsKindOf(fields.at(-1), Hash) ? fields.pop() : {}
     ) as ExpireCondition;
+    rbGetKwargs(rest, []);
     fields = fields.flat(1);
     const args: unknown[] = ["hpexpireat", key, kernelInteger(unixTimeMilliseconds)];
     args.push(...Hashes.hashFieldExpirationCondition(nx, xx, gt, lt));

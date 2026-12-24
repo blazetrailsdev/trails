@@ -43,7 +43,8 @@ export class PipelinedConnection {
     this._exception = exception;
   }
 
-  pipelined<T>(block: (pipeline: this) => T): T {
+  pipelined<T>(block?: (pipeline: this) => T): T {
+    if (typeof block !== "function") throw new LocalJumpError("no block given (yield)");
     return block(this);
   }
 

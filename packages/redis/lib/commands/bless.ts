@@ -1,6 +1,7 @@
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import type { CommandHost, Key } from "../commands.js";
 
 export type BlessScanOptions = { count?: number | null };
@@ -22,12 +23,14 @@ export const Bless = {
     return this.sendCommand(["bless", "CLEAR", key, flag], TopLevel.Redis!.Commands.Boolify);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   blessScan(
     this: CommandHost,
     cursor: unknown,
     flag: string,
-    { count = null }: BlessScanOptions = {},
+    { count = null, ...rest }: BlessScanOptions = {},
   ): Promise<[string, string[]]> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["bless", "SCAN", cursor, flag];
     if (count != null) args.push("COUNT", kernelInteger(count));
 

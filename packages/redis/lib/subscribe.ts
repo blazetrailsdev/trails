@@ -1,6 +1,7 @@
 import { Client, RedisClientConnectionError, RedisClientError, type PubSub } from "./client.js";
 import { SubscriptionError } from "./errors.js";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
+import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
 
 type Callback = (...args: unknown[]) => unknown;
 
@@ -114,8 +115,9 @@ export class SubscribedClient {
 export class Subscription {
   readonly callbacks: Record<string, Callback>;
 
-  constructor(block: (on: Subscription) => unknown) {
+  constructor(block?: (on: Subscription) => unknown) {
     this.callbacks = {};
+    if (typeof block !== "function") throw new LocalJumpError("no block given (yield)");
     block(this);
   }
 

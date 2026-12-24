@@ -1,6 +1,7 @@
 import { CannotDistribute } from "@blazetrails/redis";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Distributed } from "../helper.js";
+import { ValueTypes } from "../lint/value-types.js";
 
 describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnValueTypes", () => {
   const t = new Distributed();
@@ -8,6 +9,8 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnValueTypes", () 
 
   beforeEach((context) => t.setup(context));
   afterEach(() => t.teardown());
+
+  ValueTypes(t, ["copy"]);
 
   it("del", async () => {
     await r().set("foo", "s1");

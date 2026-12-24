@@ -61,12 +61,14 @@ export const Keys = {
     return this.sendCommand(["persist", key], TopLevel.Redis!.Commands.Boolify);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   expire(
     this: CommandHost,
     key: Key,
     seconds: unknown,
-    { nx = null, xx = null, gt = null, lt = null }: ExpireOptions = {},
+    { nx = null, xx = null, gt = null, lt = null, ...rest }: ExpireOptions = {},
   ): Promise<boolean> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["expire", key, kernelInteger(seconds)];
     if (nx) args.push("NX");
     if (xx) args.push("XX");
@@ -76,12 +78,14 @@ export const Keys = {
     return this.sendCommand(args, TopLevel.Redis!.Commands.Boolify);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   expireat(
     this: CommandHost,
     key: Key,
     unixTime: unknown,
-    { nx = null, xx = null, gt = null, lt = null }: ExpireOptions = {},
+    { nx = null, xx = null, gt = null, lt = null, ...rest }: ExpireOptions = {},
   ): Promise<boolean> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["expireat", key, kernelInteger(unixTime)];
     if (nx) args.push("NX");
     if (xx) args.push("XX");
@@ -99,12 +103,14 @@ export const Keys = {
     return this.sendCommand(["ttl", key]);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   pexpire(
     this: CommandHost,
     key: Key,
     milliseconds: unknown,
-    { nx = null, xx = null, gt = null, lt = null }: ExpireOptions = {},
+    { nx = null, xx = null, gt = null, lt = null, ...rest }: ExpireOptions = {},
   ): Promise<boolean> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["pexpire", key, kernelInteger(milliseconds)];
     if (nx) args.push("NX");
     if (xx) args.push("XX");
@@ -114,12 +120,14 @@ export const Keys = {
     return this.sendCommand(args, TopLevel.Redis!.Commands.Boolify);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   pexpireat(
     this: CommandHost,
     key: Key,
     msUnixTime: unknown,
-    { nx = null, xx = null, gt = null, lt = null }: ExpireOptions = {},
+    { nx = null, xx = null, gt = null, lt = null, ...rest }: ExpireOptions = {},
   ): Promise<boolean> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["pexpireat", key, kernelInteger(msUnixTime)];
     if (nx) args.push("NX");
     if (xx) args.push("XX");
@@ -141,13 +149,15 @@ export const Keys = {
     return this.sendCommand(["dump", key]);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   restore(
     this: CommandHost,
     key: Key,
     ttl: number,
     serializedValue: unknown,
-    { replace = null }: { replace?: boolean | null } = {},
+    { replace = null, ...rest }: { replace?: boolean | null } = {},
   ): Promise<string> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["restore", key, ttl, serializedValue];
     if (replace) args.push("REPLACE");
 
@@ -225,12 +235,14 @@ export const Keys = {
     return this.sendCommand(["move", key, db], TopLevel.Redis!.Commands.Boolify);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   copy(
     this: CommandHost,
     source: Key,
     destination: Key,
-    { db = null, replace = false }: { db?: number | null; replace?: boolean } = {},
+    { db = null, replace = false, ...rest }: { db?: number | null; replace?: boolean } = {},
   ): Promise<boolean> {
+    rbGetKwargs(rest, []);
     const command: unknown[] = ["copy", source, destination];
     if (db != null) command.push("DB", db);
     if (replace) command.push("REPLACE");
@@ -307,15 +319,19 @@ export const Keys = {
     });
   },
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   _scan(
     this: CommandHost,
     command: string,
     cursor: unknown,
     args: unknown[],
-    { match = null, count = null, type = null, novalues = false }: ScanOptions = {},
+    { match = null, count = null, type = null, novalues = false, ...rest }: ScanOptions = {},
     block?: Block,
   ): Promise<[string, string[]]> {
+    rbGetKwargs(rest, []);
     args.push(cursor);
     if (match != null) args.push("MATCH", match);
     if (count != null) args.push("COUNT", kernelInteger(count));

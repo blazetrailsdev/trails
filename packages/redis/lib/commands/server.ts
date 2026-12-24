@@ -1,4 +1,5 @@
 import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import type { Client } from "../client.js";
 import type { CommandHost } from "../commands.js";
 import { ConnectionError } from "../errors.js";
@@ -91,6 +92,7 @@ export const Server = {
     return this.sendCommand(["save"]);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   shutdown(
     this: ServerHost,
     {
@@ -98,8 +100,10 @@ export const Server = {
       now = false,
       force = false,
       abort = false,
+      ...rest
     }: { save?: boolean | null; now?: boolean; force?: boolean; abort?: boolean } = {},
   ): Promise<unknown> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["shutdown"];
     if (save != null) args.push(save ? "SAVE" : "NOSAVE");
     if (now) args.push("NOW");

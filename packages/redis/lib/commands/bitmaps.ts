@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import type { CommandHost, Key } from "../commands.js";
 
 export const Bitmaps = {
@@ -10,13 +11,15 @@ export const Bitmaps = {
     return this.sendCommand(["getbit", key, offset]);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   bitcount(
     this: CommandHost,
     key: Key,
     start: number = 0,
     stop: number = -1,
-    { scale = null }: { scale?: string | null } = {},
+    { scale = null, ...rest }: { scale?: string | null } = {},
   ): Promise<number> {
+    rbGetKwargs(rest, []);
     const command: unknown[] = ["bitcount", key, start, stop];
     if (scale != null) command.push(scale);
     return this.sendCommand(command);
@@ -29,14 +32,16 @@ export const Bitmaps = {
     return this.sendCommand(command);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   bitpos(
     this: CommandHost,
     key: Key,
     bit: number,
     start: number | null = null,
     stop: number | null = null,
-    { scale = null }: { scale?: string | null } = {},
+    { scale = null, ...rest }: { scale?: string | null } = {},
   ): Promise<number> {
+    rbGetKwargs(rest, []);
     if (stop != null && start == null)
       throw new ArgumentError("stop parameter specified without start parameter");
 
@@ -47,6 +52,7 @@ export const Bitmaps = {
     return this.sendCommand(command);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   bitrangeintarray(
     this: CommandHost,
     key: Key,
@@ -56,8 +62,10 @@ export const Bitmaps = {
       scale = null,
       limit = null,
       zeros = false,
+      ...rest
     }: { scale?: string | null; limit?: number | null; zeros?: boolean } = {},
   ): Promise<number[]> {
+    rbGetKwargs(rest, []);
     const command: unknown[] = ["bitrangeintarray", key, start, stop];
     if (scale != null) command.push(scale);
     if (limit != null) command.push("LIMIT", limit);
