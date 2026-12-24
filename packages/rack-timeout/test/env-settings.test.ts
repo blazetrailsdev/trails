@@ -40,7 +40,7 @@ describe("EnvSettingsTest", () => {
 
     it("term", async () => {
       vi.spyOn(Process, "kill").mockImplementation((signal) => {
-        Thread.main.raise(new SignalException(signal));
+        queueMicrotask(() => Thread.main.raise(new SignalException(signal)));
         return 1;
       });
       vi.useFakeTimers();

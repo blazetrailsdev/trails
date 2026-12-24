@@ -44,7 +44,7 @@ import { ArgumentError } from "./argument-error.js";
 import { excBacktrace, excCaptureBacktrace, excSetBacktrace } from "./backtrace-location.js";
 import { abort } from "./process-adapter.js";
 import type { rbFRequireFile } from "./load.js";
-import { excException } from "./exception.js";
+import { excFuncallException, excSeatObjClone } from "./exception.js";
 import { NameError } from "./name-error.js";
 import { NoMethodError } from "./no-method-error.js";
 import { autoloadDelete, constGet } from "./variable.js";
@@ -94,7 +94,7 @@ import {
   type TopLevelConstants,
 } from "./object.js";
 import { isSymbol } from "./symbol.js";
-import { hiddenIvarsCopy } from "./ivar-table.js";
+import { hiddenIvarsCopy, initCopyHook } from "./ivar-table.js";
 import { kernelRand, kernelSrand } from "./kernel-rand.js";
 import "./exc-detailed-message.js";
 
@@ -1654,6 +1654,8 @@ export function rbObjClone<T>(obj: T): T {
   return clone as T;
 }
 
+excSeatObjClone(rbObjClone);
+
 /**
  * Mirrors: Ruby's Object#dup — vendor/ruby/v3.3.11/object.c:591 `rb_obj_dup`, via
  * `rb_obj_dup_setup` (:543-549): a new object of `rb_obj_class(obj)` — the
@@ -1723,14 +1725,8 @@ export function rbObjDup<T>(obj: T): T {
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function rbMakeException(exc: Error, message?: string): Error {
-  const exception = (exc as { exception?: unknown }).exception;
-  let mesg: unknown = exc;
-  if (typeof exception === "function") {
-    mesg = message === undefined ? exception.call(exc) : exception.call(exc, message);
-  } else if (message !== undefined) {
-    mesg = excException(exc, message);
-  }
+export function rbMakeException(exc: Error, message: string | null = null): Error {
+  let mesg = excFuncallException(exc, message);
   if (!(mesg instanceof Error)) throw new TypeError("exception object expected");
   const bt = excBacktrace(mesg);
   if (bt !== null) {
@@ -2014,23 +2010,6 @@ function copiedDescriptors(
     }
   }
   return descriptors;
-}
-
-/** @perf 1.3x — PERMANENT */
-function initCopyHook(
-  copy: object,
-  hook: "initializeClone" | "initializeDup",
-  orig: unknown,
-): void {
-  for (const mid of [hook, "initializeCopy"]) {
-    for (let o: object | null = copy; o; o = Object.getPrototypeOf(o) as object | null) {
-      if (!Object.hasOwn(o, mid)) continue;
-      const me = Object.getOwnPropertyDescriptor(o, mid)!;
-      if (typeof me.value !== "function") break;
-      (me.value as (orig: unknown) => unknown).call(copy, orig);
-      return;
-    }
-  }
 }
 
 /**

@@ -34,6 +34,7 @@ describe("Rack::Timeout (trails)", () => {
     expect(error).toBeInstanceOf(Timeout.RequestTimeoutError);
     expect(error.message).toBe("Request ran for longer than 50ms ");
     expect(error.env).toBe(env);
+    expect(error.cause).toBeInstanceOf(Timeout.RequestTimeoutException);
     expect(info(env).state).toBe("completed");
   });
 

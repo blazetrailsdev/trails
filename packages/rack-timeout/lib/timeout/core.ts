@@ -9,7 +9,7 @@ import {
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { excBacktrace, excSetBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
-import { Exception } from "@blazetrails/ruby-compat/exception";
+import { Exception, excSetupMessage } from "@blazetrails/ruby-compat/exception";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import {
   defineModule,
@@ -271,7 +271,7 @@ leave it as default (which will have the same result).
         if (e instanceof RequestTimeoutException) {
           const error = rbMakeException(new RequestTimeoutError(env), e.message);
           excSetBacktrace(error, excBacktrace(e));
-          throw error;
+          throw excSetupMessage(error, e);
         }
         throw e;
       } finally {

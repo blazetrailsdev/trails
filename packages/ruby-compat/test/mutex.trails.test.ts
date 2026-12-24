@@ -208,4 +208,25 @@ describe("Mutex", () => {
     expect(mutex.tryLock()).toBe(true);
     mutex.unlock();
   });
+
+  it("sleep rejects a negative timeout while it still holds the mutex", async () => {
+    const mutex = new Mutex();
+    await mutex.synchronize(async () => {
+      await expect(mutex.sleep(-1)).rejects.toThrow("time interval must not be negative");
+      expect(mutex.tryLock()).toBe(false);
+    });
+  });
+
+  it("sleep raises an interrupt that arrives while it waits for the mutex", async () => {
+    const mutex = new Mutex();
+    const sleeper = new Thread(() => mutex.synchronize(() => mutex.sleep(60)));
+    while (sleeper.status === "run") await Thread.pass();
+    await mutex.synchronize(async () => {
+      sleeper.wakeup();
+      await Thread.pass();
+      sleeper.raise("interrupted");
+    });
+    await expect(sleeper.value()).rejects.toThrow("interrupted");
+    expect(mutex.tryLock()).toBe(true);
+  });
 });

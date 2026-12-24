@@ -1,6 +1,6 @@
 import { excBacktraceLocations, type Location } from "./backtrace-location.js";
 import { rbFiberInheritStorage } from "./fiber.js";
-import { excException } from "./exception.js";
+import { excFuncallException } from "./exception.js";
 import { Process } from "./process.js";
 import { ThreadError } from "./thread-error.js";
 import { RuntimeError } from "./runtime-error.js";
@@ -424,7 +424,7 @@ export class Thread<R = unknown> {
 
   /**
    * @noRailsEquivalent PERMANENT — Ruby core `Thread#run` (`vendor/ruby/v3.3.11/thread.c:2852-2857`):
-   * `wakeup`, then `rb_thread_schedule`, which here is `Thread.pass`.
+   * `wakeup`, then `rb_thread_schedule`, which here is one turn of the event loop.
    */
   async run(): Promise<this> {
     this.wakeup();
@@ -437,7 +437,7 @@ export class Thread<R = unknown> {
    * `vendor/ruby/v3.3.11/thread.c:2682-2695`; `rb_threadptr_raise`, `:2519-2545`),
    * which builds the exception as `rb_make_exception` does (none is a
    * `RuntimeError`, a String its message, a class its instance, an exception
-   * with a message its clone, `exc_exception`, `error.c:1442`), raises it at
+   * what its own `exception` answers), raises it at
    * once on the current thread, and otherwise queues it as a pending interrupt
    * and wakes the target from a blocking region. JS cannot stop a running async
    * body, so the exception is raised where the target next blocks
@@ -452,10 +452,8 @@ export class Thread<R = unknown> {
       exc = new RuntimeError(exception);
     } else if (typeof exception === "function") {
       exc = new (exception as new (message?: string) => unknown)(message ?? undefined);
-    } else if (message != null) {
-      exc = excException(exception as Error, message);
     } else {
-      exc = exception;
+      exc = excFuncallException(exception as Error, message);
     }
 
     if (this === Thread.current()) throw exc;
@@ -648,25 +646,28 @@ export class Thread<R = unknown> {
  * during a call is raised before the call's caller goes on. A block that
  * awaits something other than `Thread.blockingRegion` cannot be interrupted, and
  * the exception would otherwise stay queued for whatever the thread runs next.
- * An exception the block itself raises is the one that propagates.
+ * A block that raises with an interrupt pending raises the interrupt instead, as
+ * the first check in an `ensure` above it does in MRI.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export async function vmLeave<T>(block: () => T | Promise<T>): Promise<T> {
   const th = Thread.current();
+  const leave = () => {
+    const pending = _pendingInterrupts.get(th);
+    if (!pending) return;
+    _pendingInterrupts.delete(th);
+    throw pending.raised;
+  };
   let result: T;
   try {
     result = await block();
   } catch (error) {
-    if (_pendingInterrupts.get(th)?.raised !== _eKillSignal) _pendingInterrupts.delete(th);
+    leave();
     throw error;
   }
-  const pending = _pendingInterrupts.get(th);
-  if (pending) {
-    _pendingInterrupts.delete(th);
-    throw pending.raised;
-  }
+  leave();
   return result;
 }
 
@@ -683,11 +684,14 @@ export async function sleepHrtime(duration: number | null): Promise<boolean> {
   let wakeup: (() => void) | null = null;
   try {
     return await Thread.blockingRegion<boolean>((wake) => {
-      wakeup = () => wake(true);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      wakeup = () => {
+        clearTimeout(timer);
+        wake(true);
+      };
       _wakeups.set(th, wakeup);
       if (duration == null) return () => {};
       const end = Process.clockGettime(Process.CLOCK_MONOTONIC) + duration;
-      let timer: ReturnType<typeof setTimeout>;
       const nativeSleep = (rel: number) => {
         timer = setTimeout(() => {
           const now = Process.clockGettime(Process.CLOCK_MONOTONIC);

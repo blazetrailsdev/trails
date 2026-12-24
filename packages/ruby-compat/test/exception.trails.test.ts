@@ -137,4 +137,16 @@ describe("excException", () => {
     expect(clone.stack).toContain("too slow\n    at ");
     expect(clone.stack!.split("\n").slice(1)).toEqual(original.stack!.split("\n").slice(1));
   });
+
+  it("runs the copy hooks of the clone", () => {
+    class Copied extends Exception {
+      copiedFrom: unknown = null;
+      initializeCopy(orig: unknown) {
+        this.copiedFrom = orig;
+        return this;
+      }
+    }
+    const original = new Copied();
+    expect(excException(original, "m").copiedFrom).toBe(original);
+  });
 });

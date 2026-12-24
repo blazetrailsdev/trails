@@ -278,7 +278,7 @@ describe("Thread#kill unwinding (trails)", () => {
     expect(await th.value()).toEqual(["late", "next"]);
   });
 
-  it("vmLeave propagates the block's own error over a pending interrupt", async () => {
+  it("vmLeave raises a pending interrupt over the block's own error", async () => {
     const th = new Thread(async () => {
       const raised = await vmLeave(async () => {
         await new Promise((resolve) => setTimeout(resolve, 10));
@@ -287,6 +287,43 @@ describe("Thread#kill unwinding (trails)", () => {
       return [raised, await vmLeave(() => "next")];
     });
     th.raise("late");
-    expect(await th.value()).toEqual(["own", "next"]);
+    expect(await th.value()).toEqual(["late", "next"]);
+  });
+
+  it("wakeup leaves no timer behind", async () => {
+    vi.useFakeTimers();
+    try {
+      const th = new Thread(() => sleepHrtime(60));
+      while (th.status === "run") await Promise.resolve();
+      expect(vi.getTimerCount()).toBe(1);
+      th.wakeup();
+      expect(vi.getTimerCount()).toBe(0);
+      expect(await th.value()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("raise sends the exception its own exception method", async () => {
+    class Custom extends Error {
+      exception(message: string | null = null) {
+        return new RangeError(`via ${message}`);
+      }
+    }
+    for (const message of ["msg", null]) {
+      const th = new Thread(() => rbFSleep());
+      while (th.status === "run") await Thread.pass();
+      th.raise(new Custom(), message);
+      await expect(th.value()).rejects.toThrow(`via ${message}`);
+    }
+  });
+
+  it("raise with a message works when thread.ts is the only module loaded", async () => {
+    vi.resetModules();
+    const alone = await import("../lib/thread.js");
+    const th = new alone.Thread(() => alone.rbFSleep());
+    while (th.status === "run") await alone.Thread.pass();
+    th.raise(new RangeError("original"), "replaced");
+    await expect(th.value()).rejects.toThrow("replaced");
   });
 });
