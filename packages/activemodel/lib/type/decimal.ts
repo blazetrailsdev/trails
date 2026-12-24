@@ -61,7 +61,7 @@ export class DecimalType extends ValueType<BigDecimal | number> {
     if (this.precision != null) {
       return new BigDecimal(this.applyScale(value), this.floatPrecision());
     }
-    return new BigDecimal(String(value));
+    return toD(value);
   }
 
   /** @internal */
