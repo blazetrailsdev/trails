@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import config from "../vitest.config.js";
@@ -10,14 +10,29 @@ interface AliasEntry {
 
 const SLASH_ALIAS = /^(@blazetrails\/[^/]+)\/$/;
 
+function rootFile(lib: string): string {
+  const manifest = JSON.parse(readFileSync(path.join(lib, "../package.json"), "utf8")) as {
+    main?: string;
+    exports?: { "."?: string | { default: string } };
+  };
+  const root = manifest.exports?.["."] ?? manifest.main;
+  const built = typeof root === "object" ? root.default : root;
+  if (built === undefined) throw new Error(`${lib} has no root export`);
+  return path.join(lib, path.relative("dist", built).replace(/\.js$/, ".ts"));
+}
+
 function shadowedRoots(entries: AliasEntry[]): string[] {
   return entries.flatMap(({ find, replacement }, index) => {
     const root = typeof find === "string" ? SLASH_ALIAS.exec(find)?.[1] : undefined;
-    if (root === undefined || existsSync(path.join(replacement, "index.ts"))) return [];
+    if (root === undefined) return [];
+    const file = rootFile(replacement);
     const exact = entries
       .slice(0, index)
-      .some((e) => e.find instanceof RegExp && e.find.test(root) && existsSync(e.replacement));
-    return exact ? [] : [root];
+      .find(
+        (e): e is AliasEntry & { find: RegExp } => e.find instanceof RegExp && e.find.test(root),
+      );
+    const resolved = exact?.replacement ?? path.join(replacement, "index.ts");
+    return resolved === file && existsSync(file) ? [] : [root];
   });
 }
 
@@ -38,8 +53,10 @@ describe("vitest.config.ts package aliases", () => {
     expect(shadowedRoots([slash, { find: "@blazetrails/hashie", replacement: file }])).toEqual([
       "@blazetrails/hashie",
     ]);
-    expect(shadowedRoots([{ find: /^@blazetrails\/hashie$/, replacement: file }, slash])).toEqual(
-      [],
-    );
+    const exact = /^@blazetrails\/hashie$/;
+    expect(shadowedRoots([{ find: exact, replacement: file }, slash])).toEqual([]);
+    expect(
+      shadowedRoots([{ find: exact, replacement: path.join(lib, "index.ts") }, slash]),
+    ).toEqual(["@blazetrails/hashie"]);
   });
 });
