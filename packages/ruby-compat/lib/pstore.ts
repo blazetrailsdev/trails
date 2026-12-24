@@ -76,24 +76,24 @@ export class PStore {
     return rbClassNewInstance(this, file, threadSafe);
   }
 
-  #inTransaction(): void {
+  private inTransaction(): void {
     if (!this.#lock.isLocked()) throw new PStoreError("not in transaction");
   }
 
-  #inTransactionWr(): void {
-    this.#inTransaction();
+  private inTransactionWr(): void {
+    this.inTransaction();
     if (this.#rdonly) throw new PStoreError("in read-only transaction");
   }
 
   /** @noRailsEquivalent PERMANENT — `PStore#[]` (`vendor/ruby/v3.3.11/lib/pstore.rb:420`). */
   get(key: unknown): unknown {
-    this.#inTransaction();
+    this.inTransaction();
     return this.#table.get(key) ?? null;
   }
 
   /** @noRailsEquivalent PERMANENT — `PStore#fetch` (`vendor/ruby/v3.3.11/lib/pstore.rb:439`). */
   fetch(key: unknown, defaultValue: unknown = PStoreError): unknown {
-    this.#inTransaction();
+    this.inTransaction();
     if (!this.#table.isKey(key)) {
       if (defaultValue === PStoreError) {
         throw new PStoreError(format("undefined key '%s'", isSymbol(key) ? symbolToS(key) : key));
@@ -106,19 +106,19 @@ export class PStore {
 
   /** @noRailsEquivalent PERMANENT — `PStore#[]=` (`vendor/ruby/v3.3.11/lib/pstore.rb:462`). */
   set(key: unknown, value: unknown): void {
-    this.#inTransactionWr();
+    this.inTransactionWr();
     this.#table.set(key, value);
   }
 
   /** @noRailsEquivalent PERMANENT — `PStore#delete` (`vendor/ruby/v3.3.11/lib/pstore.rb:479`). */
   delete(key: unknown): unknown {
-    this.#inTransactionWr();
+    this.inTransactionWr();
     return hashDelete(this.#table, key);
   }
 
   /** @noRailsEquivalent PERMANENT — `PStore#keys` (`vendor/ruby/v3.3.11/lib/pstore.rb:493`). */
   keys(): unknown[] {
-    this.#inTransaction();
+    this.inTransaction();
     return [...this.#table.keys()];
   }
 
@@ -129,7 +129,7 @@ export class PStore {
 
   /** @noRailsEquivalent PERMANENT — `PStore#key?` (`vendor/ruby/v3.3.11/lib/pstore.rb:508`). */
   isKey(key: unknown): boolean {
-    this.#inTransaction();
+    this.inTransaction();
     return this.#table.isKey(key);
   }
 
@@ -145,14 +145,14 @@ export class PStore {
 
   /** @noRailsEquivalent PERMANENT — `PStore#commit` (`vendor/ruby/v3.3.11/lib/pstore.rb:527`). */
   commit(): never {
-    this.#inTransaction();
+    this.inTransaction();
     this.#abort = false;
     kernelThrow(":pstore_abort_transaction");
   }
 
   /** @noRailsEquivalent PERMANENT — `PStore#abort` (`vendor/ruby/v3.3.11/lib/pstore.rb:538`). */
   abort(): never {
-    this.#inTransaction();
+    this.inTransaction();
     this.#abort = true;
     kernelThrow(":pstore_abort_transaction");
   }
@@ -183,17 +183,17 @@ export class PStore {
     const locked = async (): Promise<void> => {
       this.#rdonly = rdonly;
       this.#abort = false;
-      const file = await this.#openAndLockFile(this.#filename, rdonly);
+      const file = await this.openAndLockFile(this.#filename, rdonly);
       if (file) {
         try {
-          const [table, checksum, originalDataSize] = await this.#loadData(file, rdonly);
+          const [table, checksum, originalDataSize] = await this.loadData(file, rdonly);
           this.#table = table;
 
           await kernelCatch(":pstore_abort_transaction", async () => {
             value = await block!(this);
           });
 
-          if (!this.#abort && !rdonly) await this.#saveData(checksum!, originalDataSize!, file);
+          if (!this.#abort && !rdonly) await this.saveData(checksum!, originalDataSize!, file);
         } finally {
           file.close();
         }
@@ -226,7 +226,7 @@ export class PStore {
     return value;
   }
 
-  async #openAndLockFile(filename: string, readOnly: boolean): Promise<File | null> {
+  private async openAndLockFile(filename: string, readOnly: boolean): Promise<File | null> {
     if (readOnly) {
       try {
         const file = await File.openAsync(filename, RD_ACCESS);
@@ -252,7 +252,7 @@ export class PStore {
    * `load_data` (`vendor/ruby/v3.3.11/lib/pstore.rb:648`). `Marshal.load` reads
    * bytes and not an IO, so the `EOFError` of `:654` is its "too short" error.
    */
-  async #loadData(
+  private async loadData(
     file: File,
     readOnly: boolean,
   ): Promise<[table: Table, checksum?: Uint8Array, size?: number]> {
@@ -286,7 +286,7 @@ export class PStore {
     }
   }
 
-  async #saveData(
+  private async saveData(
     originalChecksum: Uint8Array,
     originalFileSize: number,
     file: File,
@@ -298,14 +298,14 @@ export class PStore {
       !rbEqual(CHECKSUM_ALGO.digest(newData), originalChecksum)
     ) {
       if (this.ultraSafe && !ON_WINDOWS) {
-        await this.#saveDataWithAtomicFileRenameStrategy(newData, file);
+        await this.saveDataWithAtomicFileRenameStrategy(newData, file);
       } else {
-        await this.#saveDataWithFastStrategy(newData, file);
+        await this.saveDataWithFastStrategy(newData, file);
       }
     }
   }
 
-  async #saveDataWithAtomicFileRenameStrategy(data: Uint8Array, _file: File): Promise<void> {
+  private async saveDataWithAtomicFileRenameStrategy(data: Uint8Array, _file: File): Promise<void> {
     const tempFilename = `${this.#filename}.tmp.${Process.pid}.${kernelRand(1000000)}`;
     const tempFile = await File.openAsync(tempFilename, WR_ACCESS);
     try {
@@ -321,7 +321,7 @@ export class PStore {
     }
   }
 
-  async #saveDataWithFastStrategy(data: Uint8Array, file: File): Promise<void> {
+  private async saveDataWithFastStrategy(data: Uint8Array, file: File): Promise<void> {
     file.rewind();
     await file.writeAsync(data);
     await file.truncateAsync(data.length);
