@@ -718,6 +718,7 @@ export async function main(
   }
   const pending: PendingExtract[] = [];
 
+  const started = performance.now();
   const loader = programLoader();
   const serve = async (pkg: string): Promise<void> => {
     const pkgDir = packageSrcDir(pkg);
@@ -794,6 +795,7 @@ export async function main(
   } finally {
     await loader.close();
   }
+  const served = performance.now();
   pending.sort((a, b) => packages.indexOf(a.pkg) - packages.indexOf(b.pkg));
 
   // Pass 2: extract cache misses in parallel via worker threads.
@@ -837,6 +839,12 @@ export async function main(
       manifest.packages[pkg] = data;
     }
   }
+
+  const seconds = (from: number, to: number) => `${((to - from) / 1000).toFixed(1)}s`;
+  console.log(
+    `  ${seconds(started, served)} checking the cache and loading programs, ` +
+      `${seconds(served, performance.now())} extracting ${pending.length} package(s)`,
+  );
 
   // Print summary in TS_EXTRACT_PACKAGES order (not extraction order).
   for (const pkg of packages) {

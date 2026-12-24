@@ -9,7 +9,7 @@
  *
  * Prettier 3 exposes no synchronous format API, and the emitters that call
  * this are transpiled to CJS by tsx (top-level `await` is a hard esbuild
- * error there), so we shell out to the repo-local prettier CLI. Because
+ * error there), so we shell out to the prettier CLI this package depends on. Because
  * `--write` operates on files, each manifest is staged to a sibling temp file
  * (same directory, `.json` extension, so prettier resolves the identical
  * .prettierrc.json and JSON parser as it would for the real path), formatted
@@ -34,9 +34,10 @@
 import * as fs from "fs";
 import * as path from "path";
 import { execFileSync } from "child_process";
+import { createRequire } from "module";
 import { ROOT_DIR as REPO_ROOT } from "./root.js";
 
-const PRETTIER_BIN = path.join(REPO_ROOT, "node_modules/.bin/prettier");
+const PRETTIER_BIN = createRequire(import.meta.url).resolve("prettier/bin/prettier.cjs");
 
 // `prettier --write` consults --ignore-path (default: .gitignore AND
 // .prettierignore) and, for a matched path, leaves the file UNFORMATTED and
@@ -78,8 +79,8 @@ function commit(writes: PendingWrite[]): void {
   });
   try {
     execFileSync(
-      PRETTIER_BIN,
-      [...IGNORE_BYPASS, ...PRETTIER_CONFIG, "--write", ...staged.map((s) => s.tmp)],
+      process.execPath,
+      [PRETTIER_BIN, ...IGNORE_BYPASS, ...PRETTIER_CONFIG, "--write", ...staged.map((s) => s.tmp)],
       {
         encoding: "utf8",
         maxBuffer: 64 * 1024 * 1024,

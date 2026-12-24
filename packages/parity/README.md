@@ -27,6 +27,53 @@ the gates in it. A gate's enrollment list names trails' packages, so elsewhere
 every compared package is held, from a mark file under `parity/`. The commands in
 `TRAILS_ONLY` (`lib/commands.ts`) read files only trails has and refuse to run.
 
+### Setting up a repository
+
+Install the tool, the libraries the rules read types with, and the port's own
+runtime:
+
+```bash
+pnpm add -D @blazetrails/parity eslint lint-staged typescript typescript-eslint
+pnpm add @blazetrails/ruby-compat
+```
+
+`scripts/parity-standalone/fixture/` holds a working copy of every file below,
+and `scripts/parity-standalone/run.sh` installs the packed tool with them outside
+this workspace, then holds each number to the one trails reports for the same
+port.
+
+**Config.** `parity.config.ts` exports `defineParityConfig({ ... })`: `sources`
+names the gem's repository, ref and paths, `packages` the port, and `conventions`
+the names Ruby and TypeScript spell differently. `parity vendor:fetch` clones the
+gem into `vendor/` and writes `vendor/sources.lock.json`; commit the lockfile and
+ignore the clone, `parity/output/` and `parity/eslint/`. Seed the registers under
+`parity/` once: each gate that lacks its mark names the file, `import-cycles`
+starts from `{ "edges": [] }`, and `parity class-paths --record` writes
+`constant-residue.json`. After that they only shrink.
+
+**Hooks.** Copy the four files in [Git hooks](#git-hooks), and give lint-staged
+`"*": "parity control-bytes"`.
+
+**Lint.** `eslint.config.mjs` loads the config with `tsImport`, passes it to
+`configureParityPlugin` and registers the plugin as `blazetrails`. The rules read
+the manifests `parity comparison` writes, so run it before a first lint.
+typescript-eslint reads types through TypeScript 6; with TypeScript 7 installed,
+pin its `typescript` peer to 6 as `.pnpmfile.cjs` does.
+
+**CI.** The job needs Ruby 3.3 and Node 26, and a checkout deep enough to hold
+`origin/main`, which the only-shrink checks read:
+
+```yaml
+- run: pnpm install --frozen-lockfile
+- run: pnpm exec parity vendor:fetch
+- run: pnpm exec tsc --build
+- run: pnpm exec parity comparison
+- run: pnpm exec eslint --max-warnings 0 .
+- run: pnpm exec parity promises --all
+```
+
+### What it holds
+
 `@blazetrails/parity/ruby-conventions` exports the convention rows that describe
 Ruby itself (`PROTOCOL_DEFINITION_NAMES`, `RUBY_SKIP_GROUPS`) for the config's
 `conventions`. Rows about a trails package stay in trails' `parity/conventions.ts`.

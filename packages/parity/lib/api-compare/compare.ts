@@ -101,7 +101,7 @@ import {
   packageRootDir,
   packageSrcDir,
 } from "./config.js";
-import { SpellChecker } from "../../../did-you-mean/lib/spell-checker.js";
+import { SpellChecker } from "../sibling.js";
 import { operatorSpelling } from "./operator-order-spelling.js";
 import { DATA_LAYER_PACKAGES, filterFilesToClosure, writeArClosure } from "./ar-closure.js";
 import {

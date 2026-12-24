@@ -112,6 +112,7 @@ jobs:
       package_only: ${{ steps.filter.outputs.package_only }}
       website_label: ${{ steps.filter.outputs.website_label }}
       release: ${{ steps.filter.outputs.release }}
+      parity_package_affected: ${{ steps.filter.outputs.parity_package_affected }}
       parity_sqlite: ${{ steps.filter.outputs.parity_sqlite == 'true' || steps.pr_lanes.outputs.parity_inputs == 'true' }}
       sqlite_mem_affected: ${{ steps.pr_lanes.outputs.sqlite_mem == 'true' }}
       parity_postgres: ${{ steps.filter.outputs.parity_postgres }}
@@ -1698,6 +1699,37 @@ jobs:
       - run: pnpm build
       - run: bash scripts/standalone-ar-install-smoke/run.sh
 
+  parity-standalone:
+    name: Standalone parity
+    needs: plan
+    # Packs @blazetrails/parity, installs it in a repository holding only the
+    # connection-pool port, and holds every number to the one trails measures.
+    if: fromJSON(needs.plan.outputs.lanes)['parity-standalone'].run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.3"
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
+      - uses: ./.github/actions/cache-build
+      - run: pnpm build
+      - name: Restore vendored upstream Ruby sources
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            vendor/*/*/
+            !vendor/*/bump-ledger/
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts') }}
+      - run: pnpm vendor:fetch
+      - run: bash scripts/parity-standalone/run.sh
+
   trails-tsc-coverage:
     name: trails-tsc Coverage (reporting-only)
     needs: changes
@@ -3250,6 +3282,7 @@ jobs:
       - build-and-typecheck
       - lint
       - standalone-ar-install
+      - parity-standalone
       - promise-counts
       - preflight
       - chat-tests
