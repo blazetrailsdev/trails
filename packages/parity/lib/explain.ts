@@ -330,7 +330,7 @@ export const FINDING_GATES: Readonly<Record<string, FindingGate>> = {
   },
 };
 
-/** `parity:api:calls`, `api:calls` and `calls` are one gate, and `extra:gate` is `extra`. */
+/** `parity:api:params` and `params` are one gate, and `extra:gate` is `extra`. */
 export const gateName = (name: string): string =>
   name.replace(/^(?:parity:)?(?:api:)?/, "").replace(/^extra:gate$/, "extra");
 

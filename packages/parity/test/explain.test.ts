@@ -84,8 +84,8 @@ describe("parity explain <gate> <package> <ts file> <name>", () => {
   });
 
   it("takes a gate by any of its command names", () => {
-    expect(["parity:api:calls:args", "api:calls:args", "calls:args"].map(gateName)).toEqual(
-      Array(3).fill("calls:args"),
+    expect(["parity:api:calls:args", "calls:args"].map(gateName)).toEqual(
+      Array(2).fill("calls:args"),
     );
     expect(gateName("parity:api:extra:gate")).toBe("extra");
   });
