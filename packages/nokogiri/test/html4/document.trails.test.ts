@@ -93,3 +93,11 @@ describe("HTML4::SAX::PushParser", () => {
     );
   });
 });
+
+it("Node#description is the element's HTML4 description, and null in an XML document", () => {
+  for (const doc of [HTML4.parse("<a></a><foo></foo>"), HTML5.parse("<a></a><foo></foo>")]) {
+    expect(doc.at("a")!.description!.name).toBe("a");
+    expect(doc.at("foo")!.description).toBeNull();
+  }
+  expect(XML.Document.parse("<a/>").root!.description).toBeNull();
+});

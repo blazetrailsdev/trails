@@ -41,7 +41,7 @@ it.each(["ISO-8859-1", Encoding.find("ISO-8859-1"), 10])("decodes with encoding 
   for (const input of [bytes, new StringIO(bytes)]) {
     const document = new Doc();
     expect(new ParserContext(input, enc).parseWith(new Parser(document))).toBeNull();
-    expect(document.data.join("")).toBe("Böhnhardt");
+    expect(document.data!.join("")).toBe("Böhnhardt");
   }
 });
 

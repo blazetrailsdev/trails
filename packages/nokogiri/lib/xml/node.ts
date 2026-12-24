@@ -23,6 +23,7 @@ import {
 
 import { XML, Nokogiri } from "../namespaces.js";
 
+import type { ElementDescription } from "../html4/element-description.js";
 import type { Node as Html5Node } from "../html5/node.js";
 import type { Attr } from "./attr.js";
 import type { DTD } from "./dtd.js";
@@ -582,6 +583,12 @@ export class Node {
 
   isFragment(): boolean {
     return this.type === Node.DOCUMENT_FRAG_NODE;
+  }
+
+  get description(): ElementDescription | null {
+    if ((this.document as Node).isXml()) return null;
+
+    return Nokogiri.HTML4.ElementDescription.get(this.name!);
   }
 
   get name(): string | null {
