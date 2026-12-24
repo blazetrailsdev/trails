@@ -138,8 +138,7 @@ export class DigestInstance {
 /**
  * `Digest` (`vendor/ruby/v3.3.11/ext/digest/lib/digest.rb:8`), the constants
  * Rails names — `Digest::MD5` (`digest.rb:9`), `Digest::SHA1`
- * (`encryption/key.rb:24`) and `Digest::SHA256` (`rack/etag.rb:65`) — and
- * `Digest::SHA2`, whose `hexdigest` is 256-bit by default.
+ * (`encryption/key.rb:24`) and `Digest::SHA256` (`rack/etag.rb:65`).
  *
  * @noRailsEquivalent PERMANENT — Ruby stdlib `Digest`
  * (`vendor/ruby/v3.3.11/ext/digest/lib/digest.rb:8`), which no Rails file defines.

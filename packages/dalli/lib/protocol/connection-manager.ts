@@ -1,8 +1,9 @@
 import type { Socket } from "node:net";
 import memjs from "memjs";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
+import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
+import { rbFSleep } from "@blazetrails/ruby-compat/thread";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { Dalli, DeadlineExceededError, NetworkError, RetryableNetworkError } from "../dalli.js";
 import type { Deadline } from "../deadline.js";
@@ -224,14 +225,15 @@ export class ConnectionManager {
   checkDeadlineBang(): void {
     if (this._deadlineKey === undefined) return;
 
-    this._deadline = Thread.current().get(this._deadlineKey) as Deadline | null;
+    const deadlines = Fiber.get<Map<Fiber, Deadline>>(this._deadlineKey);
+    this._deadline = deadlines?.get(Fiber.current()) ?? null;
     this._deadline?.clamp(Infinity);
   }
 
   async withinConnectDeadline(block: () => Promise<void>): Promise<void> {
     const deadline =
       this._deadlineKey !== undefined &&
-      (Thread.current().get(this._deadlineKey) as Deadline | null);
+      Fiber.get<Map<Fiber, Deadline>>(this._deadlineKey)?.get(Fiber.current());
     if (!deadline) return await block();
 
     const timeout = (this.options.connectTimeout ?? this.socketTimeout ?? Infinity) as number;
@@ -244,6 +246,10 @@ export class ConnectionManager {
     }, limit * 1000);
     try {
       await block();
+    } catch (e) {
+      if (this._requestTimeout === null || !this.isTimeoutError(e as Error)) throw e;
+
+      this.deadlineExceededBang(e as Error);
     } finally {
       this.restoreTimeout();
     }
@@ -375,6 +381,33 @@ export class ConnectionManager {
     });
   }
 
+  logWarnMessage(errOrString: Error | string): void {
+    const detail =
+      typeof errOrString === "string"
+        ? errOrString
+        : `${errOrString.constructor.name}: ${errOrString.message}`;
+    Dalli.logger().warn(`${this.name} failed (count: ${this._failCount}) ${detail}`);
+  }
+
+  logDownDetected(): void {
+    this._lastDownAt = Date.now();
+
+    if (this._downAt !== null) {
+      const time = (Date.now() - this._downAt) / 1000;
+      Dalli.logger().debug(`${this.name} is still down (for ${time.toFixed(3)} seconds now)`);
+    } else {
+      this._downAt = this._lastDownAt;
+      Dalli.logger().warn(`${this.name} is down`);
+    }
+  }
+
+  logUpDetected(): void {
+    if (this._downAt === null) return;
+
+    const time = (Date.now() - this._downAt) / 1000;
+    Dalli.logger().warn(`${this.name} is back (downtime was ${time.toFixed(3)} seconds)`);
+  }
+
   /** @internal */
   private limitToDeadline(): void {
     const timeout = this.socketTimeout ?? Infinity;
@@ -404,33 +437,6 @@ export class ConnectionManager {
     this.close();
     this._requestTimeout = null;
     throw new DeadlineExceededError(`Deadline exceeded waiting for ${this.name}`);
-  }
-
-  logWarnMessage(errOrString: Error | string): void {
-    const detail =
-      typeof errOrString === "string"
-        ? errOrString
-        : `${errOrString.constructor.name}: ${errOrString.message}`;
-    Dalli.logger().warn(`${this.name} failed (count: ${this._failCount}) ${detail}`);
-  }
-
-  logDownDetected(): void {
-    this._lastDownAt = Date.now();
-
-    if (this._downAt !== null) {
-      const time = (Date.now() - this._downAt) / 1000;
-      Dalli.logger().debug(`${this.name} is still down (for ${time.toFixed(3)} seconds now)`);
-    } else {
-      this._downAt = this._lastDownAt;
-      Dalli.logger().warn(`${this.name} is down`);
-    }
-  }
-
-  logUpDetected(): void {
-    if (this._downAt === null) return;
-
-    const time = (Date.now() - this._downAt) / 1000;
-    Dalli.logger().warn(`${this.name} is back (downtime was ${time.toFixed(3)} seconds)`);
   }
 }
 

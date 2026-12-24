@@ -1,6 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
-import { Thread } from "@blazetrails/ruby-compat/thread";
 import { FloatDomainError } from "@blazetrails/ruby-compat/float-domain-error";
 import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
@@ -318,20 +317,23 @@ export class Client {
     return await this.quiet(block);
   }
 
-  // BLOCKED: thread-aref-is-fiber-local
+  /** @inventedArm fork — PERMANENT */
   async withDeadline<T>(seconds: unknown, block: (client: this) => T | Promise<T>): Promise<T> {
     if (seconds === Infinity) return await block(this);
 
     const deadline = new Deadline(seconds);
-    const outer = Thread.current().get(this._deadlineKey) as Deadline | null;
-    if (outer == null || deadline.expiresAt < outer.expiresAt) {
-      Thread.current().set(this._deadlineKey, deadline);
-    }
-    try {
-      return await block(this);
-    } finally {
-      Thread.current().set(this._deadlineKey, outer);
-    }
+    return await Fiber.fork(this._deadlineKey, async () => {
+      const outer = Fiber.get<Map<Fiber, Deadline>>(this._deadlineKey);
+      const expiresAt = outer?.get(Fiber.current())?.expiresAt;
+      if (expiresAt === undefined || deadline.expiresAt < expiresAt) {
+        Fiber.set(this._deadlineKey, new Map([[Fiber.current(), deadline]]));
+      }
+      try {
+        return await block(this);
+      } finally {
+        Fiber.set(this._deadlineKey, outer);
+      }
+    });
   }
 
   async drainDeferredResponses(): Promise<null> {

@@ -203,6 +203,20 @@ describe("Dalli::Client TTLs", () => {
 });
 
 describe("Dalli::Client#with_deadline over memjs", () => {
+  it("keeps overlapping blocks, and calls outside them, apart", async () => {
+    const { address } = await fakeMemcached((s, request) => s.write(miss(request)));
+    const dc = new Client(address);
+    onTestFinished(() => dc.close());
+    const overlapping = [
+      dc.withDeadline(0.05, () => sleep(20)),
+      dc.withDeadline(5, () => sleep(80).then(() => dc.get("k"))),
+    ];
+    await sleep(60);
+    expect(await dc.get("k")).toBeNull();
+    expect((await Promise.all(overlapping))[1]).toBeNull();
+    expect(await dc.get("k")).toBeNull();
+  });
+
   it("bounds a connect that never completes, and drops the socket being opened", async () => {
     const dc = new Client("192.0.2.1:11211", { socketTimeout: 2 });
     const socket = new net.Socket();

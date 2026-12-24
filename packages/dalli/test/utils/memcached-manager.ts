@@ -18,9 +18,8 @@ function store(items: Map<string, Item>, request: MockRequest): Buffer {
     case OP.GETKQ:
       return item ? buildReply(request, 0, item.value, key, item.extras) : Buffer.alloc(0);
     case OP.ADD:
-      if (item) return buildReply(request, 0x02);
-    // eslint-disable-next-line no-fallthrough
     case OP.SET:
+      if (item && request.opcode === OP.ADD) return buildReply(request, 0x02);
       items.set(key, { value: request.value, extras: request.extras.subarray(0, 4) });
       return buildReply(request);
     case OP.APPEND:
