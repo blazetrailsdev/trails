@@ -48,8 +48,7 @@
     "@blazetrails/activemodel": "workspace:*",
     "@blazetrails/omniauth": "workspace:*",
     "@blazetrails/rack": "workspace:*",
-    "@blazetrails/trails-tsc": "workspace:*",
-    "@blazetrails/vitest-matchers": "workspace:*"
+    "@blazetrails/trails-tsc": "workspace:*"
   },
   "engines": {
     "node": ">=26"
