@@ -110,8 +110,8 @@ function parse5Children(node: Parse5Node): Parse5Node[] | null {
     content?: { childNodes: Parse5Node[] };
   };
   if (childNodes === undefined) return null;
-  const children = childNodes.filter((c) => c.nodeName !== "#documentType");
-  return content === undefined ? children : children.concat(content.childNodes);
+  const children = content === undefined ? childNodes : childNodes.concat(content.childNodes);
+  return children.filter((c) => c.nodeName !== "#documentType");
 }
 
 const PARSE5_TREE: Tree<Parse5XPathNode> = {
