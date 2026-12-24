@@ -11,13 +11,26 @@ export TRUSTED_STATE=${TRUSTED_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/blaz
 TRAILS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$TRAILS"
 
-tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' origin/main)
-version=${tag#v}
+status_of() {
+  curl -sS -o /dev/null -w "%{http_code}" -H "Cache-Control: no-cache" \
+    "https://registry.npmjs.org/${1/\//%2f}/$2?t=$(date +%s%N)" 2>/dev/null
+}
+export -f status_of
+last_tag() { git describe --tags --abbrev=0 --match 'v[0-9]*' "$1"; }
+
+tag=$(last_tag origin/main)
+while true; do
+  version=${tag#v}
+  status=$(status_of @blazetrails/trails "$version") || true
+  [ "$status" = 200 ] && break
+  [ "$status" = 404 ] || { echo "The registry answered ${status:-nothing} for @blazetrails/trails@$version." >&2; exit 1; }
+  echo "$tag is tagged but not published; looking at the release before it."
+  tag=$(last_tag "$tag^")
+done
 
 echo "Checking which public packages have $version on npm..."
 probe=$(jq -r 'select(.private != true) | .name' packages/*/package.json |
-  xargs -P 16 -I{} sh -c 'echo "$(curl -sS -o /dev/null -w "%{http_code}" -H "Cache-Control: no-cache" \
-    "https://registry.npmjs.org/$(echo "{}" | sed "s|/|%2f|")/'"$version"'?t=$(date +%s%N)" 2>/dev/null) {}"' | sort -k2)
+  xargs -P 16 -I{} bash -c 'echo "$(status_of "$1" "$2") $1"' _ {} "$version" | sort -k2)
 if grep -qvE '^(200|404) ' <<<"$probe"; then
   echo "The registry did not answer 200 or 404 for:" >&2
   grep -vE '^(200|404) ' <<<"$probe" >&2
@@ -29,7 +42,7 @@ if [ ${#missing[@]} -eq 0 ]; then
   echo "Every public package has $version on npm."
 else
   echo "Not on npm: ${missing[*]}"
-  echo "Each is published at $version, the last release tag ($tag)."
+  echo "Each is published at $version, the last published release ($tag)."
 fi
 unknown=()
 while IFS= read -r name; do

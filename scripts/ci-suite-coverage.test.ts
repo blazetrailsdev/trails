@@ -26,6 +26,7 @@ import {
   isAdditiveRegistration,
   plan,
 } from "./ci/plan.mjs";
+import { unitPackages } from "./ci/unit-packages.mjs";
 import { LABELS_STEP } from "./ci/rerun-for-label.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -2050,16 +2051,100 @@ describe("CI runs every tooling test suite", () => {
     },
   );
 
+  it("selects every package of the full Unit Tests step on a PR that changes it", async () => {
+    const { jobs } = parseYaml(await readFile(CI_YML, "utf8")) as {
+      jobs: Record<string, { steps: { if?: string; run?: string }[] }>;
+    };
+    const full = jobs["unit-tests"].steps.find(
+      (s) => /unit_packages == ''$/.test(s.if ?? "") && s.run?.includes("--shard="),
+    )!;
+    const listed = full.run!.split(/\s+/).filter((token) => /^(packages|examples)\//.test(token));
+    expect(unitPackages()).toEqual(listed);
+
+    const runGate = await gateRunner();
+    const missed: string[] = [];
+    for (const dir of listed) {
+      const changes = await runGate(`${dir}/test/probe.test.ts`);
+      if (dir.startsWith("packages/")) {
+        if (!changes.unit_packages.split(" ").includes(dir)) missed.push(dir);
+        continue;
+      }
+      const lanes = plan({ event: "pull_request", draft: false, changes }).lanes;
+      const named = jobs["chat-tests"].steps
+        .filter((s) => s.if === undefined)
+        .flatMap((s) => ciVitestFilters(`        run: ${s.run ?? ""}`));
+      const covered = named.some((filter) => filterCoversDir(filter, dir));
+      if (!covered || !lanes["chat-tests"].run) missed.push(dir);
+    }
+    expect(missed).toEqual([]);
+  });
+
+  it("restores the tzinfo-data cache before every step that runs build:data", async () => {
+    const runsBuildData = (run: string) =>
+      /\bbuild:data\b|\bplayground:build\b/.test(run) ||
+      [
+        ...run.matchAll(
+          /\bpnpm\s+((?:-\S+\s+(?:[^-\s]\S*\s+)??|run\s+)*)(?:build|typecheck|test)\s*(?:$|[;&|])/gm,
+        ),
+      ].some(([, flags]) => {
+        const only = /(?:-C|--dir|-F|--filter)[\s=]"?([^\s"]+)/.exec(flags)?.[1];
+        return only === undefined || only.endsWith("...") || /(^|\/)tzinfo$/.test(only);
+      });
+    for (const run of [
+      "pnpm build",
+      "pnpm run build",
+      "pnpm -r build",
+      "pnpm -C packages/tzinfo build",
+      "pnpm --filter @blazetrails/tzinfo build",
+      'pnpm --filter "@blazetrails/rackup..." build',
+    ]) {
+      expect(runsBuildData(run), run).toBe(true);
+    }
+    expect(runsBuildData("pnpm --filter @blazetrails/ruby-compat build")).toBe(false);
+    const RESTORES = /^\.\/\.github\/actions\/cache-(build|tzinfo-data)$/;
+    const PUBLISHES_UNCACHED = "release.yml pack";
+    const dir = path.dirname(CI_YML);
+    const uncached: string[] = [];
+    let found = 0;
+    for (const file of (await readdir(dir)).filter((f) => f.endsWith(".yml"))) {
+      const { jobs = {} } = parseYaml(await readFile(path.join(dir, file), "utf8")) as {
+        jobs?: Record<string, { steps?: { run?: string; uses?: string }[] }>;
+      };
+      for (const [job, { steps = [] }] of Object.entries(jobs)) {
+        const first = steps.findIndex((s) => runsBuildData(s.run ?? ""));
+        if (first === -1) continue;
+        found++;
+        if (!steps.slice(0, first).some((s) => RESTORES.test(s.uses ?? ""))) {
+          uncached.push(`${file} ${job}`);
+        }
+      }
+    }
+    expect(found).toBeGreaterThan(20);
+    expect(uncached).toEqual([PUBLISHES_UNCACHED]);
+    const cacheBuild = await readFile(
+      path.join(REPO_ROOT, ".github/actions/cache-build/action.yml"),
+      "utf8",
+    );
+    expect(cacheBuild).toContain("uses: ./.github/actions/cache-tzinfo-data");
+  });
+
   it(
     "selects unit packages by reverse closure and runs everything on infra",
     { timeout: 60_000 },
     async () => {
       const runGate = await gateRunner();
+      const trailties =
+        "packages/actionmailer packages/controller-testing packages/devise-i18n packages/dotenv " +
+        "packages/jbuilder packages/lograge packages/omniauth packages/omniauth-oauth2 " +
+        "packages/omniauth-openid packages/omniauth-rails-csrf-protection packages/pundit " +
+        "packages/responders packages/stimulus packages/vite-assets packages/vite-plugin-trails " +
+        "packages/vite-trails";
+      expect((await runGate("packages/trailties/lib/a.ts")).unit_packages).toBe(trailties);
       expect((await runGate("packages/zeitwerk/lib/a.ts")).unit_packages).toBe(
-        "packages/lograge packages/omniauth packages/vite-plugin-trails packages/zeitwerk",
+        `${trailties} packages/zeitwerk`,
       );
-      expect((await runGate("packages/trailties/lib/a.ts")).unit_packages).toBe(
-        "packages/lograge packages/omniauth packages/vite-plugin-trails",
+      expect((await runGate("packages/useragent/lib/a.ts")).unit_packages.split(" ")).toContain(
+        "examples/chat/packages/platform-agent",
       );
       expect((await runGate("packages/nokogiri/lib/a.ts")).unit_packages.split(" ")).toContain(
         "packages/vite-plugin-trails",

@@ -87,7 +87,7 @@ describe("Pundit in a generated app", { timeout: 300_000 }, () => {
     expect(File.isExist(File.join(app.root, "app/policies/post-policy.ts"))).toBe(true);
     write(
       "vitest.policies.config.ts",
-      'export default { test: { globalSetup: ["test/global-setup.ts"], include: ["{test,spec}/policies/*.{test,spec}.ts"] } };\n',
+      'export default { test: { server: { deps: { external: [/\\/packages\\/[^/]+\\/dist\\//] } }, globalSetup: ["test/global-setup.ts"], include: ["{test,spec}/policies/*.{test,spec}.ts"] } };\n',
     );
     const output = await succeed(
       "node_modules/.bin/vitest",

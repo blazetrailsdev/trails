@@ -17,6 +17,7 @@ import { Updater } from "../../lib/engine/updater.js";
 import { quietly } from "@blazetrails/activesupport/testing/stream";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { include } from "@blazetrails/ruby-compat/include";
+import { externalizeFrameworkPackages } from "../support/externalize-framework-packages.js";
 import { PluginHelpers } from "../support/plugin-helpers.js";
 import { linkFrameworkPackages } from "./generators-test-helper.js";
 import * as SharedGeneratorTests from "./shared-generator-tests.js";
@@ -1032,6 +1033,7 @@ describe("PluginGeneratorTest", () => {
   it("plugin passes generated test", async () => {
     await t.runGenerator();
     await t.preparePlugin(t.destinationRoot);
+    await externalizeFrameworkPackages(`${t.destinationRoot}/vitest.config.ts`);
 
     await t.inPluginContext(t.destinationRoot, async () => {
       const output = await rbFBackquote("bin/test 2>&1");

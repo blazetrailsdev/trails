@@ -279,6 +279,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data
       # `__ALL__` is the fallback sentinel from the `changes` job: each shard
       # lints its paths. Otherwise `rest` is the only shard in the matrix and
@@ -318,6 +319,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data
       - name: Restore promise counts
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -528,6 +530,10 @@ jobs:
         if: ${{ !cancelled() }}
         uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
+      - name: Cache tzinfo-data
+        id: cache-tzinfo-data
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/cache-tzinfo-data
       - name: Closing-story citations
         id: closing-story-citations
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
@@ -761,6 +767,7 @@ jobs:
         env:
           CI: "1"
         run: pnpm test
+      - run: pnpm vitest run examples/chat/packages
 
   chat-system-tests:
     name: Chat System Tests
@@ -804,6 +811,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data
       - run: pnpm test:types:virtualized
 
@@ -1043,6 +1051,7 @@ jobs:
         timeout-minutes: 5
       - id: install
         run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data
       # Each suite is gated on the install step succeeding rather than on the
       # default success()-of-all-prior-steps. This preserves the old
@@ -1083,6 +1092,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data
       - run: pnpm vitest run packages/actionpack --project "!system"
 
@@ -1103,6 +1113,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data
       - name: Resolve the playwright-core version
         id: playwright-version
@@ -1140,6 +1151,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data
       - run: pnpm exec tsc --build tsconfig.json
       - name: Install chromium
@@ -1316,6 +1328,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data
       - uses: ./.github/actions/activestorage-media-binaries
       - name: Run vitest with coverage (non-AR packages)
@@ -1679,6 +1692,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm build
       - run: bash scripts/standalone-ar-install-smoke/run.sh
 
@@ -2005,6 +2019,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data
       - run: pnpm vitest run --no-file-parallelism packages/dalli/test/integration packages/dalli/test/test-instrumentation.test.ts
         env:
@@ -2064,6 +2079,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data
       - name: Provision Rails' test role
         run: |
@@ -2113,6 +2129,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm build
       - name: Provision Rails' test role
         run: |
@@ -2166,6 +2183,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm build
       - run: pnpm vitest run packages/trailties/test/application/test-runner.test.ts -t "parallel testing when schema is not up to date"
         env:
@@ -3057,6 +3075,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data
       - name: Build dependency packages for trails introspection
         run: pnpm exec tsc --build packages/activerecord
@@ -3167,6 +3186,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data
       - name: Build activerecord and its workspace dependencies
         run: pnpm exec tsc --build packages/activerecord

@@ -6,10 +6,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-const SCRIPT = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "release/lockstep-check.sh",
-);
+const RELEASE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "release");
+const SCRIPT = path.join(RELEASE, "lockstep-check.sh");
 const run = promisify(execFile);
 
 async function lockstep(main: Record<string, object>) {
@@ -52,5 +50,35 @@ describe("lockstep-check.sh", () => {
     const { code, stdout } = await lockstep({ added: { version: "1.0.0" } });
     expect(code).toBe(1);
     expect(stdout).toContain("::error::on main but not at 2.0.0: packages/added.");
+  });
+});
+
+describe("apply-tag-version.sh", () => {
+  async function apply(version: string) {
+    const dir = await mkdtemp(path.join(tmpdir(), "release-apply-"));
+    try {
+      await mkdir(path.join(dir, "packages/trails"), { recursive: true });
+      await writeFile(path.join(dir, "packages/trails/package.json"), '{"version":"2.0.0"}');
+      await writeFile(path.join(dir, "pnpm"), '#!/bin/sh\necho "pnpm $*"\n', { mode: 0o755 });
+      return await run("bash", [path.join(RELEASE, "apply-tag-version.sh"), version], {
+        cwd: dir,
+        env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+      }).then(
+        ({ stdout }) => ({ code: 0, stdout }),
+        ({ code, stdout }) => ({ code, stdout }),
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  it("sets every public package to the released version", async () => {
+    expect(await apply("2.0.0")).toEqual({ code: 0, stdout: "pnpm release:version 2.0.0\n" });
+  });
+
+  it("refuses a tag that is not the released version", async () => {
+    const { code, stdout } = await apply("3.0.0");
+    expect(code).toBe(1);
+    expect(stdout).toBe("::error::the tag is v3.0.0, but packages/trails is at 2.0.0\n");
   });
 });

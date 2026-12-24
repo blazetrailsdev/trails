@@ -17,26 +17,29 @@ version, by `.github/workflows/release.yml`.
    runs, and `release-tag.yml` re-runs the CI of every open release PR when a
    push to `main` changes a `packages/*/package.json`. So a package merged
    while the release PR is open turns its `CI` check pending, then red: merge
-   `main` into the branch and run `pnpm release:version <version>` again. Do
-   not merge the release PR in the few seconds between such a push and the
-   re-run; `release-tag.yml` refuses to tag that commit. If its "Re-run CI of
-   open release PRs" job is red, a release PR may still show its old green
-   `CI`: re-run that PR's CI by hand before merging. Merge it when green.
+   `main` into the branch and run `pnpm release:version <version>` again. A
+   few seconds remain between such a push and the re-run, and if
+   `release-tag.yml`'s "Re-run CI of open release PRs" job is red the PR may
+   still show its old green `CI`. A release PR merged then is still a complete
+   release: `release.yml` applies the tag's version to every public package
+   before it builds (step 2), so no second release PR is needed. Merge it when
+   green.
 2. `.github/workflows/release-tag.yml` tags the merge commit `v<version>` and
    dispatches `release.yml` and `release-perf.yml` on the tag. It runs on any
    push to `main` that changes a `packages/*/package.json`, and does nothing
-   if the version is already tagged. If it fails because a package is not at
-   the release version (one added while the release PR was open), do not tag
-   that commit by hand: `release.yml` refuses it too. Run
-   `pnpm release:bootstrap` if the package is not on npm yet ("Adding a
-   package"), then merge a PR with a second `pnpm release:version <version>`;
-   that push tags the release. If the tag was already pushed on the commit with
-   the stray package and nothing was published from it, first delete it on
-   origin and locally (`git push origin :refs/tags/v<version>` and
-   `git tag -d v<version>`), whichever version is released next:
-   `release:bootstrap` publishes at the version of the last tag it finds, and
-   `git fetch` does not remove a local tag. If the job fails before tagging
-   for another reason, tag the merge commit by hand and push the tag
+   if the version is already tagged. In the tagged commit a package that was
+   merged while the release PR was open may still be at the previous version;
+   `release.yml` runs `scripts/release/apply-tag-version.sh`, which refuses a
+   tag that is not `packages/trails`' version and otherwise sets every public
+   package to it before the build. If that package is not on npm yet, the
+   Publish job fails before publishing anything: run `pnpm release:bootstrap`
+   ("Adding a package"), which publishes only that package and at the version
+   before this one, then re-run the job. The release needs no second PR, but
+   `main` does: the package keeps its old version there, so
+   `scripts/package-publish-shape.test.ts` fails on `main`, and on every PR that
+   runs it, until a PR with `pnpm release:version <version>` merges. Open that
+   PR right after the release. If the job fails before
+   tagging, tag the merge commit by hand and push the tag
    (`git tag v<version> <sha> && git push origin v<version>`); a hand-pushed
    tag still publishes and runs release perf. If either dispatch fails after
    the tag is pushed, re-running the job exits at "tag already exists", so
@@ -151,7 +154,7 @@ if needed, then for each public package npm does not have, in dependency
 order:
 
 1. publishes it from a build of `main`, at the version of the last release
-   tag and under the `alpha` dist-tag, asking for an OTP;
+   tag that npm has `@blazetrails/trails` at, and under the `alpha` dist-tag, asking for an OTP;
 2. runs `pnpm release:trust` ("Dist-tags", above), which adds a Trusted
    Publisher with **Allow npm dist-tag** already on to every package without
    one, and gives the permission to any that lack it. It needs 2FA and is
@@ -171,8 +174,8 @@ Then push the next release tag within two days. npm expires a Trusted
 Publisher configuration that has not completed a publish in that window, and
 it must then be deleted and added again.
 
-The new package is published at the last released version, not the coming
-one, because the workflow's Publish job skips a version the registry already
+The new package is published at the last version on npm, not the coming one
+or one that is tagged but not published yet, because the workflow's Publish job skips a version the registry already
 has. The next tag then publishes its second version through OIDC,
 which is what validates its Trusted Publisher. That first version's
 `@blazetrails` dependencies resolve to the last release, which may predate

@@ -6,6 +6,7 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
 import { capture } from "@blazetrails/activesupport/testing/stream";
 import { EnvHelpers } from "../support/env-helpers.js";
+import { externalizeFrameworkPackages } from "../support/externalize-framework-packages.js";
 import { TRAILS_FRAMEWORK_ROOT } from "../support/isolation/paths.js";
 import { PluginHelpers } from "../support/plugin-helpers.js";
 import { PluginTestHelper } from "./plugin-test-helper.js";
@@ -36,6 +37,7 @@ describe("PluginTestRunnerTest", () => {
     t = new PluginTestRunnerTest();
     t._destinationRoot = Dir.mktmpdir("bukkits", File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
     await t.generatePlugin(`${t._destinationRoot}/bukkits`);
+    await externalizeFrameworkPackages(`${t._destinationRoot}/bukkits/vitest.config.ts`);
     await t.pluginFile("test/dummy/db/schema.ts", "");
   }, 120_000);
 
