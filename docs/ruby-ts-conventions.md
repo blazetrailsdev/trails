@@ -345,8 +345,6 @@ a genuine gap:
   - `generate_method` (only in: `relation/delegation.rb`)
 - not called by activerecord or actioncable (packages/pg/CLAUDE.md, "The pg port carries only what trails calls"). PERMANENT.
   - `field_names_as`, `autoclear?`, `binary_tuples`, `check`, `check_result`, `cleared?`, `cmd_status`, `cmdtuples`, `column_values`, `each_row`, `error_message`, `fformat`, `field_name_type`, `field_name_type=`, `field_values`, `fname`, `fnumber`, `freeze`, `fsize`, `getisnull`, `getlength`, `nfields`, `nparams`, `num_fields`, `num_tuples`, `oid_value`, `paramtype`, `res_status`, `result_error_message`, `result_status`, `result_verbose_error_message`, `stream_each`, `stream_each_row`, `stream_each_tuple`, `tuple`, `tuple_values`, `verbose_error_message` (only in: `result.rb`)
-- PERMANENT: docs/porting/out-of-scope.md § "dalli's wire layer is memjs".
-  - `pipeline_consume_and_ignore_responses` (only in: `ring.rb`)
 - tasks RFC 0204-actionmailer-and-mail-port, Transport edges: the socket is nodemailer's `SMTPConnection`, so Net::SMTP's socket setup members are not ported. PERMANENT.
   - `tcp_socket`, `ssl_socket`, `new_internet_message_io` (only in: `smtp.rb`, `authenticator.rb`, `auth_plain.rb`, `auth_login.rb`, `auth_cram_md5.rb`, `auth_xoauth2.rb`)
 - PERMANENT: `ParserExtractor` ports its `if defined?(Prism)` arm (source_annotation_extractor.rb:25-33) over the TypeScript scanner; `Parser < Ripper` with `comments` / `on_comment` (:35-47) is the fallback for a Ruby without Prism and has no JS counterpart.

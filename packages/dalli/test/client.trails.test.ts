@@ -1,11 +1,11 @@
-import type { Socket } from "node:net";
+import net, { type Socket } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { Client } from "../lib/client.js";
-import { Dalli, DalliError, MarshalError, RingError } from "../lib/dalli.js";
+import { Dalli, DalliError, DeadlineExceededError, MarshalError, RingError } from "../lib/dalli.js";
 import { StringMarshaller } from "../lib/protocol/string-marshaller.js";
 import { ValueMarshaller } from "../lib/protocol/value-marshaller.js";
 import { KeyManager } from "../lib/key-manager.js";
@@ -182,6 +182,60 @@ describe("Dalli::Client#get_with_metadata", () => {
     expect(await dc.getWithMetadata("k", options)).toEqual({ ...found, miss: true, ...fields });
     await expect(dc.getWithMetadata("k", { recacheTtl: "x" })).rejects.toThrow(ArgumentError);
     await dc.close();
+  });
+});
+
+describe("Dalli::Client TTLs", () => {
+  it("sends each TTL as the expiry memcached reads it as", async () => {
+    const expiries: number[] = [];
+    const { address } = await fakeMemcached((socket, request) => {
+      expiries.push(request.extras.readUInt32BE(4));
+      socket.write(buildReply(request));
+    });
+    const dc = new Client(address);
+    onTestFinished(() => dc.close());
+    const [month, year] = [30 * 24 * 60 * 60, 365 * 24 * 60 * 60];
+    for (const ttl of [month, 2 ** 31 - 1, "300", -1, -(2 ** 31)]) await dc.set("k", "v", ttl);
+    expect(expiries).toEqual([month, 2 ** 31 - 1, 300, month + 1, month + 1]);
+    await dc.set("k", "v", year);
+    expect(Math.abs(expiries.at(-1)! - Date.now() / 1000 - year)).toBeLessThan(5);
+  });
+});
+
+describe("Dalli::Client#with_deadline over memjs", () => {
+  it("keeps overlapping blocks, and calls outside them, apart", async () => {
+    const { address } = await fakeMemcached((s, request) => s.write(miss(request)));
+    const dc = new Client(address);
+    onTestFinished(() => dc.close());
+    const overlapping = [
+      dc.withDeadline(0.05, () => sleep(20)),
+      dc.withDeadline(5, () => sleep(80).then(() => dc.get("k"))),
+    ];
+    await sleep(60);
+    expect(await dc.get("k")).toBeNull();
+    expect((await Promise.all(overlapping))[1]).toBeNull();
+    expect(await dc.get("k")).toBeNull();
+  });
+
+  it("bounds a connect that never completes, and drops the socket being opened", async () => {
+    const dc = new Client("192.0.2.1:11211", { socketTimeout: 2 });
+    const socket = new net.Socket();
+    const connect = vi.spyOn(net, "connect").mockReturnValue(socket);
+    onTestFinished(() => connect.mockRestore());
+    await expect(dc.withDeadline(0.1, () => dc.get("k"))).rejects.toThrow(DeadlineExceededError);
+    expect(socket.destroyed).toBe(true);
+    expect(dc["ring"]().servers[0]["_connectionManager"]["_failCount"]).toBe(0);
+  });
+
+  it("stops the timer of a request that finished, keeping the connection", async () => {
+    const { address, stats } = await fakeMemcached((s, request) => s.write(miss(request)));
+    const dc = new Client(address);
+    onTestFinished(() => dc.close());
+
+    expect(await dc.withDeadline(0.1, () => dc.get("k"))).toBeNull();
+    await sleep(150);
+    expect(await dc.get("k")).toBeNull();
+    expect(stats.connections).toBe(1);
   });
 });
 

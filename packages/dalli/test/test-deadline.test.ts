@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Client } from "../lib/client.js";
 import { Deadline } from "../lib/deadline.js";
@@ -43,9 +44,8 @@ describe("Dalli::Client#with_deadline", () => {
   const client = new Client("127.0.0.1:1");
 
   function currentDeadline(client: Client): Deadline | null {
-    return Thread.current().get(
-      (client as unknown as { _deadlineKey: string })._deadlineKey,
-    ) as Deadline | null;
+    const deadlines = Fiber.get<Map<Fiber, Deadline>>(client["_deadlineKey"]);
+    return deadlines?.get(Fiber.current()) ?? null;
   }
 
   it("yields the client, returns the block's value and clears the deadline afterwards", async () => {
@@ -113,6 +113,14 @@ describe("Dalli::Client#with_deadline", () => {
     });
   });
 
-  // BLOCKED: thread-aref-is-fiber-local
-  it.skip("applies only to the calling thread or fiber and to other clients not at all", () => {});
+  it("applies only to the calling thread or fiber and to other clients not at all", async () => {
+    const other = new Client("127.0.0.1:1");
+
+    await client.withDeadline(1, async () => {
+      expect(currentDeadline(client)).not.toBeNull();
+      expect(currentDeadline(other)).toBeNull();
+      expect(await new Thread(() => currentDeadline(client)).value()).toBeNull();
+      expect(await new Fiber(() => currentDeadline(client)).resume()).toBeNull();
+    });
+  });
 });

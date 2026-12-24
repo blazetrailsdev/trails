@@ -75,7 +75,12 @@ function frame(
   extras: Buffer | string,
   value: Bytes | string,
   cas: number | bigint | null = null,
+  ttl: number | null = null,
 ): [Buffer, number] {
+  if (ttl !== null) {
+    const expiration = ttl < 0 ? TtlSanitizer.MAX_ACCEPTABLE_EXPIRATION_INTERVAL + 1 : ttl;
+    (extras as Buffer).writeInt32BE(expiration, extras.length - 4);
+  }
   const seq = nextOpaque();
   const request = memjs.Utils.makeRequestBuffer(
     opcode,
@@ -233,6 +238,7 @@ export class Base {
   }
 
   async request(opkey: string, ...args: unknown[]): Promise<unknown> {
+    this._connectionManager.checkDeadlineBang();
     await this.verifyState(opkey);
 
     let requestCompleted = false;
@@ -406,8 +412,10 @@ export class Base {
 
   /** @internal */
   private async connect(): Promise<void> {
-    await this._connectionManager.establishConnection();
-    this._version = await this.version();
+    await this._connectionManager.withinConnectDeadline(async () => {
+      await this._connectionManager.establishConnection();
+      this._version = await this.version();
+    });
     this.upBang();
   }
 
@@ -498,9 +506,8 @@ export class Base {
 
   /** @noRailsEquivalent PERMANENT */
   async gat(key: string, ttl: unknown, options: RequestOptions = null): Promise<unknown> {
-    const extras = Buffer.alloc(4);
-    extras.writeInt32BE(TtlSanitizer.sanitize(ttl));
-    const response = await this.perform(key, frame(GAT, key, extras, ""));
+    const request = frame(GAT, key, Buffer.alloc(4), "", null, TtlSanitizer.sanitize(ttl));
+    const response = await this.perform(key, request);
     switch (response.header.status) {
       case SUCCESS:
         return this.retrieve(response, this.isRawRequest(options));
@@ -513,9 +520,8 @@ export class Base {
 
   /** @noRailsEquivalent PERMANENT */
   async touch(key: string, ttl: unknown): Promise<true | null> {
-    const extras = Buffer.alloc(4);
-    extras.writeInt32BE(TtlSanitizer.sanitize(ttl));
-    const response = await this.perform(key, frame(TOUCH, key, extras, ""));
+    const request = frame(TOUCH, key, Buffer.alloc(4), "", null, TtlSanitizer.sanitize(ttl));
+    const response = await this.perform(key, request);
     if (response.header.status === SUCCESS) return true;
     if (response.header.status === KEY_NOT_FOUND) return null;
     this.raiseUnexpected(response);
@@ -619,8 +625,7 @@ export class Base {
     const [value, bitflags] = this._valueMarshaller.store(key, rawValue, options);
     const extras = Buffer.alloc(8);
     extras.writeUInt32BE(bitflags, 0);
-    extras.writeInt32BE(ttl == null ? 0 : TtlSanitizer.sanitize(ttl), 4);
-    return frame(opcode, key, extras, value, cas);
+    return frame(opcode, key, extras, value, cas, ttl == null ? 0 : TtlSanitizer.sanitize(ttl));
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -739,10 +744,10 @@ export class Base {
     extras.writeBigUInt64BE(BigInt(delta), 0);
     extras.writeBigUInt64BE(BigInt(initial ?? 0), 8);
     if (initial == null) extras.writeUInt32BE(0xffffffff, 16);
-    else extras.writeInt32BE(TtlSanitizer.sanitize(ttl), 16);
+    const expiration = initial == null ? null : TtlSanitizer.sanitize(ttl);
     const response = await this.performUnlessQuiet(
       key,
-      frame(incr ? INCREMENT : DECREMENT, key, extras, ""),
+      frame(incr ? INCREMENT : DECREMENT, key, extras, "", null, expiration),
     );
     if (response === null) return null;
     switch (response.header.status) {
