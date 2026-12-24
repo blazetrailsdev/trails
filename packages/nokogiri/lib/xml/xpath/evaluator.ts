@@ -235,7 +235,7 @@ class Parser {
     }
   }
 
-  /** @perf 1.5x — PERMANENT */
+  /** @perf 1.1x — PERMANENT */
   private logical(next: () => Ast, op: "and" | "or"): Ast {
     const operands = [next()];
     while (this.isOp(op)) {

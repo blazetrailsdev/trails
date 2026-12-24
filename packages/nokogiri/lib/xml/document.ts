@@ -56,7 +56,7 @@ import { XPathVisitor } from "../css/xpath-visitor.js";
 
 type Parse5Document = DefaultTreeAdapterMap["document"];
 
-/** @perf 2x — PERMANENT */
+/** @perf 1.5x — PERMANENT */
 const singletonProtos = new WeakMap<object, WeakMap<object, object>>();
 const singletonMods = new WeakMap<object, object>();
 
@@ -571,7 +571,7 @@ export class Document extends Node {
     return Object.setPrototypeOf(node, proto) as T;
   }
 
-  /** @perf 2x — PERMANENT */
+  /** @perf 1.5x — PERMANENT */
   decorate(node: object): void {
     if (this._decorators == null) return;
 
