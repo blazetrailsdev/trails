@@ -48,6 +48,11 @@ export const OPT_IN_LABELS = [
   "release",
 ];
 
+/** The promise-counts matrix. The last shard takes each package no other names. */
+export const PROMISE_SHARDS = JSON.parse(
+  readFileSync(new URL("./promise-shards.json", import.meta.url), "utf8"),
+);
+
 export const ADDITIVE_CANDIDATE_RE =
   /^(pnpm-lock\.yaml|tsconfig[^/]*\.json|vitest[^/]*\.config\.ts|\.github\/workflows\/ci\.yml)$/;
 /** Cross-cutting paths: a change here forces every per-package gate true. */
@@ -378,8 +383,12 @@ export const LANES = {
     shards: (c) => (c.out.lint_files === "__ALL__" ? LINT_ALL_SHARDS : ["rest"]),
   },
   "promise-counts": {
-    run: (c) => c.pr && !c.docs && !c.is("website_only") && (c.out.promise_shards ?? "[]") !== "[]",
-    matrix: (c) => ({ include: JSON.parse(c.out.promise_shards || "[]") }),
+    run: (c) =>
+      (c.pr || c.event === "push") &&
+      !c.docs &&
+      !c.is("website_only") &&
+      promiseShards(c).length > 0,
+    matrix: (c) => ({ include: promiseShards(c) }),
   },
   "virtualized-dx-type-tests": {
     gate: "activerecord_affected",
@@ -631,6 +640,11 @@ function weekly(c) {
 /** A lane cut from pushes to main: the nightly runs it once its inputs changed. */
 function offPush(c) {
   return c.event !== "push";
+}
+
+/** The shards scripts/ci/pr-scope.sh chose for a PR; every one on a push to main. */
+function promiseShards(c) {
+  return c.event === "push" ? PROMISE_SHARDS : JSON.parse(c.out.promise_shards || "[]");
 }
 
 function examples(c) {

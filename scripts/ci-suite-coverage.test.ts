@@ -8,7 +8,8 @@ import { promisify } from "node:util";
 import { parse as parseYaml } from "yaml";
 import { libPathsFromConfig, loadParityConfig, packageDir } from "../packages/parity/lib/config.js";
 import { plan as changedPlan } from "../packages/parity/lib/changed.js";
-import { changesEveryPackage } from "../packages/parity/lib/promise-count.js";
+import { changedScope, changesEveryPackage } from "../packages/parity/lib/promise-count.js";
+import { workspaceClosures } from "../packages/parity/lib/shared-cache.js";
 import {
   DB_ADAPTER_RE,
   LANES,
@@ -16,6 +17,7 @@ import {
   LINT_ALL_RE,
   NIGHTLY,
   OPT_IN_LABELS,
+  PROMISE_SHARDS,
   PACKAGE_GATES,
   UNIT_TESTS_RE,
   EXAMPLES_RE,
@@ -578,9 +580,11 @@ function gateRegex(name: string): RegExp {
  *  promise_shards, sat_lanes, comparison_scope (scripts/ci/pr-scope.sh)
  *  Pull requests only; the `changes` job's outputs read "everything" on every
  *  other event and on a release PR, so push-to-main is the backstop for each.
- *  - promise_shards is the promise-counts matrix: the shards holding a
- *    package promise-count.ts's `--changed` would measure. The others
- *    installed and measured nothing.
+ *  - promise_shards is the promise-counts matrix: the shards of
+ *    scripts/ci/promise-shards.json holding a package promise-count.ts's
+ *    `--changed` would measure. The others installed and measured nothing. A
+ *    push to main runs every shard over every package, most of them served
+ *    from the counts the last push saved.
  *  - sat_lanes names the satellite lanes a diff reaches: Active Storage's
  *    cloud and S3 jobs, Action Cable's Redis and PostgreSQL jobs and the
  *    playground's second (no regex modifier groups) pass. Each runs when its
@@ -2385,7 +2389,9 @@ describe("CI runs every tooling test suite", () => {
       "packages/parity/lib/promise-count.ts",
       "packages/parity/lib/promise-count/rules.ts",
       "packages/jwt/parity/promise-count-mark.json",
+      "parity/promise-count-mark.json",
       "tsconfig.json",
+      "packages/jwt/tsconfig.json",
       "packages/jwt/tsconfig.test.json",
       "packages/jwt/package.json",
       "packages/jwt/lib/jwt.ts",
@@ -2395,6 +2401,42 @@ describe("CI runs every tooling test suite", () => {
     ]) {
       expect(all.test(file), file).toBe(changesEveryPackage(file));
     }
+  });
+
+  it("starts the promise shards of the packages promise-count.ts measures", async () => {
+    const packages = [...(await readdir(path.join(REPO_ROOT, "packages"))), "scripts"].sort();
+    const closureOf = await workspaceClosures(path.join(REPO_ROOT, "packages"));
+    for (const files of [
+      ["packages/jwt/lib/jwt.ts", "scripts/papers/cli.ts", "docs/x.md"],
+      ["packages/jwt/parity/promise-count-mark.json"],
+      ["packages/jwt/tsconfig.test.json"],
+      ["packages/jwt/tsconfig.json"],
+      ["packages/redis/tsconfig.json"],
+      ["packages/jbuilder/tsconfig.key-formatter.json"],
+      ["packages/trails-tsc/test/plugins/fixtures/tsconfig.json"],
+    ]) {
+      const { stdout } = await execFileAsync("bash", [
+        path.join(REPO_ROOT, "scripts/ci/pr-scope.sh"),
+        "--print-promise-packages",
+        files.join("\n"),
+      ]);
+      expect(stdout.split("\n").filter(Boolean).sort(), files.join()).toEqual(
+        changedScope(files, packages, closureOf).packages,
+      );
+    }
+  });
+
+  it("puts every package in exactly one promise shard, a new one included", async () => {
+    const packages = [...(await readdir(path.join(REPO_ROOT, "packages"))), "scripts", "brand-new"];
+    const holds = PROMISE_SHARDS.map(({ filter }: { filter: string }) => {
+      const [flag, list] = filter.split(" ");
+      return (pkg: string) => list.split(",").includes(pkg) === (flag === "--only");
+    });
+    for (const pkg of packages) expect(holds.filter((h) => h(pkg)).length, pkg).toBe(1);
+    const named = PROMISE_SHARDS.flatMap(({ filter }: { filter: string }) =>
+      filter.split(" ")[1].split(","),
+    );
+    expect(named.filter((pkg: string) => !packages.includes(pkg))).toEqual([]);
   });
 
   it("hands the scoped job's naming-shape gate the whole rails-api.json", async () => {

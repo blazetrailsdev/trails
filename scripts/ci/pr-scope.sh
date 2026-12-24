@@ -3,9 +3,8 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-ALL_PROMISE_SHARDS='[{"shard":"activerecord","filter":"--only activerecord"},{"shard":"action-and-support","filter":"--only actionpack,actionview,activesupport,trailties"},{"shard":"rest","filter":"--except activerecord,actionpack,actionview,activesupport,trailties"}]'
-PROMISE_ALL_RE='^(eslint/|packages/parity/eslint/|eslint\.config\.mjs$|package\.json$|pnpm-lock\.yaml$|packages/parity/lib/promise-count)|(^|/)tsconfig[^/]*\.json$|(^|/)promise-count-mark\.json$'
-PROMISE_MID_RE='^packages/(actionpack|actionview|activesupport|trailties)/'
+ALL_PROMISE_SHARDS=$(jq -c . "$root/scripts/ci/promise-shards.json")
+PROMISE_ALL_RE='^(eslint/|packages/parity/eslint/|eslint\.config\.mjs$|package\.json$|pnpm-lock\.yaml$|packages/parity/lib/promise-count|tsconfig[^/]*\.json$|parity/promise-count-mark\.json$)'
 
 SATELLITES='activestorage:activestorage:dependencies,peerDependencies,devDependencies
 actioncable:actioncable:dependencies,peerDependencies,devDependencies
@@ -32,18 +31,26 @@ direct_deps() {
     "$root/packages/$pkg/package.json"
 }
 
+promise_packages() {
+  local files="$1" pkgs retyped
+  pkgs=$(changed_packages "$files")
+  retyped=$(grep -E '^packages/[^/]+/tsconfig[^/]*\.json$' <<<"$files" | grep -vE '/tsconfig\.test[^/]*$' || true)
+  if [ -n "$retyped" ]; then
+    pkgs=$(printf '%s\n%s\n' "$pkgs" "$(dependents "$(changed_packages "$retyped")" devDependencies | grep -v /)")
+  fi
+  if grep -q '^scripts/' <<<"$files"; then pkgs=$(printf '%s\nscripts\n' "$pkgs"); fi
+  sort -u <<<"$pkgs" | grep . || true
+}
+
 promise_shards() {
-  local files="$1" rows=()
+  local files="$1"
   if grep -qE "$PROMISE_ALL_RE" <<<"$files"; then
     echo "$ALL_PROMISE_SHARDS"
     return
   fi
-  if grep -qE '^packages/activerecord/' <<<"$files"; then rows+=(0); fi
-  if grep -qE "$PROMISE_MID_RE" <<<"$files"; then rows+=(1); fi
-  if grep -E '^(packages/[^/]+/|scripts/)' <<<"$files" | grep -vE '^packages/activerecord/' | grep -qvE "$PROMISE_MID_RE"; then
-    rows+=(2)
-  fi
-  jq -c --argjson rows "$(printf '%s\n' "${rows[@]}" | jq -sc .)" '[.[$rows[]]]' <<<"$ALL_PROMISE_SHARDS"
+  promise_packages "$files" | jq -cRn --argjson shards "$ALL_PROMISE_SHARDS" '[inputs] as $pkgs
+    | $shards | map(select((.filter | split(" ")) as [$flag, $list] | ($list | split(",")) as $named
+      | $pkgs | any(. as $pkg | ($named | index([$pkg]) != null) == ($flag == "--only"))))'
 }
 
 sat_lanes() {
@@ -63,11 +70,11 @@ sat_lanes() {
 }
 
 dependents() {
-  local pkgs="$1" edges next
-  edges=$(jq -rn --arg root "$root/" '[inputs | {
+  local pkgs="$1" more="${2:-}" edges next
+  edges=$(jq -rn --arg root "$root/" --arg more "$more" '[inputs | {
       name: (.name // "" | sub("@blazetrails/"; "")),
       token: (input_filename | ltrimstr($root) | sub("/package.json$"; "") | sub("^packages/"; "")),
-      deps: ((.dependencies // {}) + (.peerDependencies // {}) | keys | map(select(startswith("@blazetrails/")) | sub("@blazetrails/"; "")))
+      deps: ((.dependencies // {}) + (.peerDependencies // {}) + (.[$more] // {}) | keys | map(select(startswith("@blazetrails/")) | sub("@blazetrails/"; "")))
     }] | (map({key: .name, value: .token}) | from_entries) as $tokens
     | .[] | .token as $t | .deps[] | "\($tokens[.] // .) \($t)"' \
     "$root"/packages/*/package.json "$root"/examples/chat/package.json "$root"/examples/chat/packages/*/package.json)
@@ -109,6 +116,11 @@ if [ "${1:-}" = --files ]; then
   exit 0
 fi
 
+if [ "${1:-}" = --print-promise-packages ]; then
+  promise_packages "$2"
+  exit 0
+fi
+
 if [ "${1:-}" = --self-test ]; then
   expect() {
     local got
@@ -118,15 +130,29 @@ if [ "${1:-}" = --self-test ]; then
       exit 1
     fi
   }
-  mid='{"shard":"action-and-support","filter":"--only actionpack,actionview,activesupport,trailties"}'
-  rest='{"shard":"rest","filter":"--except activerecord,actionpack,actionview,activesupport,trailties"}'
-  expect "packages/jwt/lib/jwt.ts" promise_shards "[$rest]"
-  expect "packages/activerecord/lib/base.ts" promise_shards '[{"shard":"activerecord","filter":"--only activerecord"}]'
-  expect $'packages/actionview/lib/a.ts\nscripts/papers/cli.ts' promise_shards "[$mid,$rest]"
+  expect_promises() {
+    local got
+    got=$(promise_packages "$1" | tr '\n' ' ' | sed 's/ $//')
+    if [ "$got" != "$2" ]; then
+      echo "pr-scope self-test: files=[$1] promise_packages got [$got] want [$2]" >&2
+      exit 1
+    fi
+  }
+  expect_promises "packages/jwt/lib/jwt.ts" "jwt"
+  expect_promises $'packages/actionview/lib/a.ts\nscripts/papers/cli.ts' "actionview scripts"
+  expect_promises "docs/x.md" ""
+  expect_promises "packages/jwt/parity/promise-count-mark.json" "jwt"
+  expect_promises "packages/jwt/tsconfig.test.json" "jwt"
+  expect_promises "packages/jwt/test/fixtures/tsconfig.json" "jwt"
+  expect_promises "packages/jwt/tsconfig.json" "jwt oauth2 omniauth-oauth2 web-push"
   expect "docs/x.md" promise_shards "[]"
-  expect "packages/jwt/tsconfig.json" promise_shards "$ALL_PROMISE_SHARDS"
-  expect "packages/jwt/parity/promise-count-mark.json" promise_shards "$ALL_PROMISE_SHARDS"
-  expect "eslint/no-node-builtins.mjs" promise_shards "$ALL_PROMISE_SHARDS"
+  expect $'packages/activerecord/lib/base.ts\npackages/activerecord/tsconfig.test.json' promise_shards \
+    '[{"shard":"activerecord","filter":"--only activerecord"}]'
+  expect "packages/brand-new/lib/a.ts" promise_shards "$(jq -c '[.[-1]]' <<<"$ALL_PROMISE_SHARDS")"
+  for file in tsconfig.json pnpm-lock.yaml package.json eslint.config.mjs eslint/no-node-builtins.mjs \
+    packages/parity/eslint/no-swallowed-rejection.mjs parity/promise-count-mark.json; do
+    expect "$file" promise_shards "$ALL_PROMISE_SHARDS"
+  done
 
   expect "packages/jwt/lib/jwt.ts" sat_lanes ""
   expect "packages/activestorage/lib/service.ts" sat_lanes "activestorage"

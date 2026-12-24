@@ -1,17 +1,25 @@
 import parityConfig from "../../../parity.config.js";
 import { readPackageMarks } from "../lib/api-compare/baseline-json.js";
-import { describe, expect, it } from "vitest";
+import { execFile } from "child_process";
+import * as fs from "fs/promises";
+import * as os from "os";
+import * as path from "path";
+import { promisify } from "util";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   MARK_GATE,
   packageMajor,
   ruleMajor,
   RULES,
+  changedScope,
   changesEveryPackage,
   exceedances,
   isScoped,
+  lintBatches,
   lintJobs,
-  localScope,
+  measureCached,
+  packageKeys,
   packageOf,
   raisedMarks,
   tally,
@@ -77,18 +85,26 @@ describe("promise-count gate", () => {
     );
   });
 
-  it("re-measures every package when a rule, the config or a tsconfig changes", () => {
+  it("re-measures every package when a rule, the config or a root tsconfig changes", () => {
     for (const file of [
       "packages/parity/eslint/constructor-creates-no-promise.mjs",
       "eslint.config.mjs",
       "packages/parity/lib/promise-count.ts",
-      "packages/rack/parity/promise-count-mark.json",
       "parity/promise-count-mark.json",
-      "packages/rack/tsconfig.json",
+      "tsconfig.json",
+      "tsconfig.base.json",
+      "pnpm-lock.yaml",
     ]) {
-      expect(changesEveryPackage(file)).toBe(true);
+      expect(changesEveryPackage(file), file).toBe(true);
     }
-    expect(changesEveryPackage("packages/rack/lib/a.ts")).toBe(false);
+    for (const file of [
+      "packages/rack/lib/a.ts",
+      "packages/rack/parity/promise-count-mark.json",
+      "packages/rack/tsconfig.json",
+      "packages/rack/tsconfig.test.json",
+    ]) {
+      expect(changesEveryPackage(file), file).toBe(false);
+    }
   });
 
   it("commits a mark for each gated rule", async () => {
@@ -115,25 +131,135 @@ describe("promise-count gate", () => {
       expect(isScoped(args)).toBe(false);
   });
 
-  it("lints the changed packages locally, naming the files CI lints them all for", () => {
-    const files = [
-      "packages/thor/tsconfig.json",
-      "packages/thor/lib/a.ts",
-      "packages/gone/lib/a.ts",
-      "scripts/a.ts",
-      "eslint.config.mjs",
-    ];
-    expect(localScope(files, ["rack", "scripts", "thor"])).toEqual({
-      packages: ["scripts", "thor"],
-      widening: ["packages/thor/tsconfig.json", "eslint.config.mjs"],
+  it("scopes a change to the packages that hold it, and a main tsconfig to their dependents too", () => {
+    const all = ["rack", "scripts", "thor", "warden"];
+    const closureOf = (pkg: string) => (pkg === "warden" ? ["warden", "rack"] : [pkg]);
+    const packages = (...files: string[]) => changedScope(files, all, closureOf).packages;
+    expect(packages("packages/thor/lib/a.ts", "packages/gone/lib/a.ts", "scripts/a.ts")).toEqual([
+      "scripts",
+      "thor",
+    ]);
+    expect(packages("packages/rack/lib/a.ts")).toEqual(["rack"]);
+    expect(packages("packages/rack/parity/promise-count-mark.json")).toEqual(["rack"]);
+    expect(packages("packages/rack/tsconfig.test.json")).toEqual(["rack"]);
+    expect(packages("packages/rack/test/fixtures/app/tsconfig.json")).toEqual(["rack"]);
+    expect(packages("packages/rack/tsconfig.json")).toEqual(["rack", "warden"]);
+    expect(changedScope(["packages/thor/lib/a.ts", "eslint.config.mjs"], all, closureOf)).toEqual({
+      packages: ["thor"],
+      widening: ["eslint.config.mjs"],
     });
   });
 
   it("bounds the pool by the cores and the free memory", () => {
     const gb = 2 ** 30;
     expect(lintJobs(24, 45 * gb)).toBe(8);
-    expect(lintJobs(24, 16 * gb)).toBe(5);
+    expect(lintJobs(24, 16 * gb)).toBe(2);
     expect(lintJobs(24, 2 * gb)).toBe(1);
-    expect(lintJobs(4, 14 * gb)).toBe(1);
+    expect(lintJobs(4, 14 * gb)).toBe(2);
+  });
+
+  it("lints a large package alone and the others together", () => {
+    const small = Array.from({ length: 9 }, (_, i) => `s${i}`);
+    const files = new Map([
+      ["big", 1500],
+      ["mid", 890],
+      ...small.map((pkg): [string, number] => [pkg, 10]),
+    ]);
+    expect(lintBatches([...small, "mid", "big"], files)).toEqual([
+      ["big"],
+      ["mid", "s0"],
+      small.slice(1),
+    ]);
+  });
+});
+
+describe("promise-count cache", () => {
+  const files: Record<string, string> = {
+    "pnpm-lock.yaml": "lock",
+    "eslint.config.mjs": "export default [];",
+    "tsconfig.json": "{}",
+    "packages/a/package.json": JSON.stringify({ name: "@blazetrails/a" }),
+    "packages/a/tsconfig.json": "{}",
+    "packages/a/lib/index.ts": "export function a(): void {}",
+    "packages/a/test/a.test.ts": "a();",
+    "packages/a/test/support/helper.ts": "export {};",
+    "packages/a/parity/promise-count-mark.json": "{}",
+    "packages/b/package.json": JSON.stringify({
+      name: "@blazetrails/b",
+      dependencies: { "@blazetrails/a": "workspace:*" },
+    }),
+    "packages/b/lib/index.ts": "a();",
+    "packages/c/package.json": JSON.stringify({
+      name: "@blazetrails/c",
+      devDependencies: { "@blazetrails/b": "workspace:*" },
+    }),
+    "packages/c/test/c.test.ts": 'import "../../a/test/support/helper.js";',
+    "packages/d/package.json": JSON.stringify({ name: "@blazetrails/d" }),
+    "packages/d/lib/index.ts": "export {};",
+    "scripts/x.ts": "export {};",
+  };
+  const all = ["a", "b", "c", "d", "scripts"];
+  let root: string;
+
+  beforeEach(async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), "promise-count-"));
+    for (const [file, text] of Object.entries(files)) await write(file, text);
+    await promisify(execFile)("git", ["init", "-q"], { cwd: root });
+  });
+
+  afterEach(async () => {
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  async function write(file: string, text: string): Promise<void> {
+    await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
+    await fs.writeFile(path.join(root, file), text);
+  }
+
+  async function rekeyed(file: string): Promise<string[]> {
+    const before = await packageKeys(all, root);
+    await write(file, `${files[file] ?? ""} `);
+    const after = await packageKeys(all, root);
+    return all.filter((pkg) => before.get(pkg) !== after.get(pkg));
+  }
+
+  it("keys a package by its own files and its transitive dependencies' sources", async () => {
+    expect(await rekeyed("packages/a/lib/index.ts")).toEqual(["a", "b", "c", "scripts"]);
+    expect(await rekeyed("packages/a/tsconfig.json")).toEqual(["a", "b", "c", "scripts"]);
+    expect(await rekeyed("packages/d/lib/index.ts")).toEqual(["d", "scripts"]);
+    expect(await rekeyed("packages/b/lib/added.ts")).toEqual(["b", "c", "scripts"]);
+    expect(await rekeyed("scripts/x.ts")).toEqual(["scripts"]);
+    expect(await rekeyed("vitest.config.ts")).toEqual(["scripts"]);
+  });
+
+  it("keys a dependency's test directory only where an import names it", async () => {
+    expect(await rekeyed("packages/a/test/support/helper.ts")).toEqual(["a", "c", "scripts"]);
+  });
+
+  it("keys every package by the lockfile, the config, the rules and the root tsconfig", async () => {
+    for (const file of [
+      "pnpm-lock.yaml",
+      "eslint.config.mjs",
+      "tsconfig.json",
+      "packages/parity/eslint/no-swallowed-rejection.mjs",
+    ])
+      expect(await rekeyed(file), file).toEqual(all);
+    expect(await rekeyed("packages/a/parity/promise-count-mark.json")).toEqual([]);
+  });
+
+  it("serves the counts a cold run gives and lints only what a dependency's change misses", async () => {
+    const cache = path.join(root, ".cache");
+    const linted: string[][] = [];
+    const lint = async (packages: string[]) => {
+      linted.push(packages);
+      return ruleMajor(Object.fromEntries(packages.map((pkg) => [pkg, { [FLOAT]: pkg.length }])));
+    };
+    const cold = await measureCached(all, null, lint, root);
+    expect(cold.served).toBe(0);
+    expect(await measureCached(all, cache, lint, root)).toEqual(cold);
+    expect(await measureCached(all, cache, lint, root)).toEqual({ ...cold, served: all.length });
+    await write("packages/b/lib/index.ts", "void a();");
+    expect(await measureCached(all, cache, lint, root)).toEqual({ ...cold, served: 2 });
+    expect(linted).toEqual([all, all, [], ["b", "c", "scripts"]]);
   });
 });
