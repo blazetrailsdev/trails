@@ -1843,6 +1843,20 @@
     "unwalked": ["methods.ts::Methods", "utils.ts::Utils"],
     "residue": { "test.ts::Test": "Rack::Test" }
   },
+  "rack-timeout": {
+    "rows": 15,
+    "excluded": [],
+    "unwalked": ["timeout/core.ts::ExceptionWithEnv"],
+    "residue": {
+      "timeout/core.ts::Timeout": "Rack::Timeout",
+      "timeout/support/monotonic-time.ts::MonotonicTime": "Rack::Timeout::MonotonicTime",
+      "timeout/support/scheduler.ts::RepeatEvent": "Rack::Timeout::Scheduler::RepeatEvent",
+      "timeout/support/scheduler.ts::RunEvent": "Rack::Timeout::Scheduler::RunEvent",
+      "timeout/support/scheduler.ts::Scheduler": "Rack::Timeout::Scheduler",
+      "timeout/support/timeout.ts::Error": "Rack::Timeout::Scheduler::Timeout::Error",
+      "timeout/support/timeout.ts::Timeout": "Rack::Timeout::Scheduler::Timeout"
+    }
+  },
   "rackup": {
     "rows": 6,
     "excluded": [

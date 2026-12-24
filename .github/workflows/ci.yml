@@ -1035,7 +1035,7 @@ jobs:
         run: pnpm --filter "@blazetrails/rackup..." build
       - name: Rack tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps.rack }}
-        run: pnpm vitest run packages/rack packages/rack-attack packages/rack-cors packages/rack-protection packages/rack-proxy packages/rack-session packages/rack-test packages/rackup packages/rack-cache packages/warden packages/dalli
+        run: pnpm vitest run packages/rack packages/rack-attack packages/rack-cors packages/rack-protection packages/rack-proxy packages/rack-session packages/rack-test packages/rack-timeout packages/rackup packages/rack-cache packages/warden packages/dalli
       - name: Action Cable tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps.actioncable }}
         run: pnpm vitest run packages/actioncable
@@ -1357,6 +1357,7 @@ jobs:
           packages/rack-attack
           packages/rack-cache
           packages/rack-cors
+          packages/rack-timeout
           packages/dalli
           packages/rack-protection
           packages/rack-proxy

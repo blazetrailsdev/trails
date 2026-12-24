@@ -44,6 +44,7 @@ import { ArgumentError } from "./argument-error.js";
 import { excBacktrace, excCaptureBacktrace, excSetBacktrace } from "./backtrace-location.js";
 import { abort } from "./process-adapter.js";
 import type { rbFRequireFile } from "./load.js";
+import { excFuncallException, excSeatObjClone } from "./exception.js";
 import { NameError } from "./name-error.js";
 import { NoMethodError } from "./no-method-error.js";
 import { autoloadDelete, constGet } from "./variable.js";
@@ -93,7 +94,7 @@ import {
   type TopLevelConstants,
 } from "./object.js";
 import { isSymbol } from "./symbol.js";
-import { hiddenIvarsCopy } from "./ivar-table.js";
+import { hiddenIvarsCopy, initCopyHook } from "./ivar-table.js";
 import { kernelRand, kernelSrand } from "./kernel-rand.js";
 import "./exc-detailed-message.js";
 
@@ -1653,6 +1654,8 @@ export function rbObjClone<T>(obj: T): T {
   return clone as T;
 }
 
+excSeatObjClone(rbObjClone);
+
 /**
  * Mirrors: Ruby's Object#dup — vendor/ruby/v3.3.11/object.c:591 `rb_obj_dup`, via
  * `rb_obj_dup_setup` (:543-549): a new object of `rb_obj_class(obj)` — the
@@ -1713,7 +1716,8 @@ export function rbObjDup<T>(obj: T): T {
  * `rb_make_exception` and the backtrace half of `setup_exception`
  * (`vendor/ruby/v3.3.11/eval.c:833`, `:553`), which `raise exc` runs before it
  * jumps, for the one-argument form given an exception object: the exception to
- * throw is what `exc`'s own `exception` method answers. One with no backtrace
+ * throw is what `exc`'s own `exception` method answers. `raise exc, mesg` throws
+ * a clone holding `mesg` (`exc_exception`, `vendor/ruby/v3.3.11/error.c:1442`). One with no backtrace
  * has it set, unless it is frozen. A frozen one that has a backtrace is dup'd,
  * and the dup keeps it. Native `throw` does none of these. The String and class
  * forms are `throw new RuntimeError(message)` and `throw new Klass()`.
@@ -1721,9 +1725,8 @@ export function rbObjDup<T>(obj: T): T {
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function rbMakeException(exc: Error): Error {
-  const exception = (exc as { exception?: unknown }).exception;
-  let mesg = typeof exception === "function" ? (exception.call(exc) as unknown) : exc;
+export function rbMakeException(exc: Error, message: string | null = null): Error {
+  let mesg = excFuncallException(exc, message);
   if (!(mesg instanceof Error)) throw new TypeError("exception object expected");
   const bt = excBacktrace(mesg);
   if (bt !== null) {
@@ -2007,23 +2010,6 @@ function copiedDescriptors(
     }
   }
   return descriptors;
-}
-
-/** @perf 1.3x — PERMANENT */
-function initCopyHook(
-  copy: object,
-  hook: "initializeClone" | "initializeDup",
-  orig: unknown,
-): void {
-  for (const mid of [hook, "initializeCopy"]) {
-    for (let o: object | null = copy; o; o = Object.getPrototypeOf(o) as object | null) {
-      if (!Object.hasOwn(o, mid)) continue;
-      const me = Object.getOwnPropertyDescriptor(o, mid)!;
-      if (typeof me.value !== "function") break;
-      (me.value as (orig: unknown) => unknown).call(copy, orig);
-      return;
-    }
-  }
 }
 
 /**

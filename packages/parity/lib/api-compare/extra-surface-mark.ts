@@ -183,6 +183,7 @@ export const ROWLESS_PACKAGES = trailsOnly([
   "mini-magick",
   "rack",
   "rack-attack",
+  "rack-timeout",
   "rack-cache",
   "redis",
   "dalli",

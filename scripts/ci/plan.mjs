@@ -115,6 +115,7 @@ export const PACKAGE_GATES = {
     "rack-proxy",
     "rack-session",
     "rack-test",
+    "rack-timeout",
     "rackup",
     "rack-cache",
     "warden",

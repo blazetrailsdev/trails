@@ -63,6 +63,8 @@
     { "path": "packages/activerecord/tsconfig.scripts.json" },
     { "path": "packages/rack" },
     { "path": "packages/rack/tsconfig.test.json" },
+    { "path": "packages/rack-timeout" },
+    { "path": "packages/rack-timeout/tsconfig.test.json" },
     { "path": "packages/rack-cors" },
     { "path": "packages/redis" },
     { "path": "packages/redis/tsconfig.test.json" },

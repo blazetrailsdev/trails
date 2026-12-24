@@ -1404,6 +1404,7 @@
     "rack-proxy": {},
     "rack-session": {},
     "rack-test": {},
+    "rack-timeout": {},
     "pg": {},
     "thor": {
       "base.ts": {
@@ -1447,6 +1448,7 @@
     "rack-proxy": [],
     "rack-session": [],
     "rack-test": [],
+    "rack-timeout": [],
     "pg": [],
     "thor": []
   }

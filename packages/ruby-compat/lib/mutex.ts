@@ -3,8 +3,9 @@ import {
   type AsyncContext,
   type AsyncContextAdapter,
 } from "./async-context-adapter.js";
+import { ArgumentError } from "./argument-error.js";
 import { Fiber } from "./fiber.js";
-import { Thread } from "./thread.js";
+import { sleepHrtime, Thread } from "./thread.js";
 import { ThreadError } from "./thread-error.js";
 
 interface MutexData {
@@ -126,6 +127,38 @@ export class Mutex {
     }
     data.release();
     return this;
+  }
+
+  /**
+   * `vendor/ruby/v3.3.11/thread_sync.c:625` `rb_mutex_sleep`: releases the
+   * mutex, sleeps `timeout` seconds or until `Thread#wakeup`, and takes the
+   * mutex back before it answers. A sleep inside `synchronize` keeps that
+   * block's hold, so the block's own release still frees it. Answers the whole
+   * seconds slept, or `nil` when the timeout passed without a wakeup.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `Mutex#sleep`
+   * (`vendor/ruby/v3.3.11/thread_sync.c:625`).
+   */
+  async sleep(timeout: number | null = null): Promise<number | null> {
+    if (timeout != null && timeout < 0) {
+      throw new ArgumentError("time interval must not be negative");
+    }
+    const data = mutexData(this);
+    const fiber = data.fiber;
+    this.unlock();
+    const beg = Math.floor(Date.now() / 1000);
+    let woken: boolean;
+    try {
+      woken = await sleepHrtime(timeout);
+    } finally {
+      await this.lock();
+      data.fiber = fiber;
+    }
+    const ints = Thread.checkInts();
+    if (ints) await ints;
+    if (!woken) return null;
+    const end = Math.floor(Date.now() / 1000) - beg;
+    return end;
   }
 
   /**
