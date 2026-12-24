@@ -440,30 +440,27 @@ const _VOID_ELEMENTS = new Set([
   "wbr",
 ]);
 
-function _shallow(n: object): Record<string, unknown> {
-  const copy: Record<string, unknown> = { ...n };
-  copy.parentNode = null;
-  if ("attrs" in n) copy.attrs = (n.attrs as Parse5Attr[]).map((a) => ({ ...a }));
-  if ("childNodes" in n) copy.childNodes = [];
-  if ("content" in n && n.content) copy.content = _shallow(n.content);
-  return copy;
-}
-
 function _cloneNode<T extends object>(node: T, level: number): T {
-  const root = _shallow(node);
+  const shallow = (n: object): Record<string, unknown> => {
+    const copy: Record<string, unknown> = { ...n, parentNode: null };
+    if ("attrs" in n) copy.attrs = (n.attrs as Parse5Attr[]).map((a) => ({ ...a }));
+    if ("childNodes" in n) copy.childNodes = [];
+    if ("content" in n && n.content) copy.content = shallow(n.content);
+    return copy;
+  };
+  const root = shallow(node);
   if (level === 0 && "attrs" in root) root.attrs = [];
   if (level === 0 || level === 2) return root as T;
   const stack: Array<[object, Record<string, unknown>]> = [[node, root]];
   while (stack.length > 0) {
     const [src, copy] = stack.pop()!;
     if ("childNodes" in src) {
-      const childNodes = copy.childNodes as object[];
-      for (const child of src.childNodes as Parse5Node[]) {
-        const c = _shallow(child);
+      copy.childNodes = (src.childNodes as Parse5Node[]).map((child) => {
+        const c = shallow(child);
         c.parentNode = copy;
-        childNodes.push(c);
-        if ("childNodes" in child) stack.push([child, c]);
-      }
+        stack.push([child, c]);
+        return c;
+      });
     }
     if ("content" in src && src.content) {
       stack.push([src.content, copy.content as Record<string, unknown>]);
@@ -606,7 +603,7 @@ function _outputNode(
         break;
       case "#document":
       case "#document-fragment": {
-        const children = _children(node);
+        const children = [..._children(node)];
         for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
         break;
       }
@@ -624,7 +621,7 @@ function _outputNode(
         if (!_isOneOf(node, _OUTPUT_VOID_ELEMENTS)) {
           if (preserveNewline && _shouldPrependNewline(node)) out += "\n";
           stack.push(`</${node.tagName}>`);
-          const children = _children(node);
+          const children = [..._children(node)];
           for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
         }
       }

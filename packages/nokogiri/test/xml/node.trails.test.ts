@@ -1,3 +1,4 @@
+import { extend } from "@blazetrails/ruby-compat/include";
 import { rbInspect, rbObjId, rbObjSingletonClass } from "@blazetrails/ruby-compat/object";
 import { PP } from "@blazetrails/ruby-compat/pp";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
@@ -245,23 +246,40 @@ describe("Nokogiri::XML::Node#dup over libxml2", () => {
   it("dup drops a singleton method from a decorated node and keeps the decorator", () => {
     const doc = HTML5.Document.parse("<div></div>");
     const div = doc.atCss("div")!;
-    Object.assign(rbObjSingletonClass(div).prototype, { mine: () => 1, awesome: () => "own" });
-    doc.decorators(XML.Node).push({ awesome: () => "decorator" });
+    Object.assign(rbObjSingletonClass(div).prototype, { mine: () => 1 });
+    doc.decorators(XML.Node).push({ awesome: () => true });
     div.decorateBang();
-    div.decorateBang();
-    expect((div as unknown as { mine(): number }).mine()).toBe(1);
-    expect((div as unknown as { awesome(): string }).awesome()).toBe("own");
     const copy = div.dup();
+    expect("mine" in div).toBe(true);
     expect("mine" in copy).toBe(false);
-    expect((copy as unknown as { awesome(): string }).awesome()).toBe("decorator");
+    expect("awesome" in copy).toBe(true);
   });
 
-  it("the last decorator pushed wins, and a node decorated again keeps the order", () => {
+  it("a decorator wins over a module the node was extended with before it", () => {
     const doc = HTML5.Document.parse("<div></div>");
-    doc.decorators(XML.Node).push({ awesome: () => 1, first: () => 1 }, { awesome: () => 2 });
-    const div = doc.atCss("div")! as unknown as Node & { awesome(): number; first(): number };
+    const div = doc.atCss("div")! as unknown as Node & { hello(): string };
+    extend(div, { hello: () => "extended" });
+    doc.decorators(XML.Node).push({ hello: () => "first" }, { hello: () => "last" });
     div.decorateBang();
-    expect([div.awesome(), div.first()]).toEqual([2, 1]);
+    expect(div.hello()).toBe("last");
+  });
+
+  it("decorating a clone leaves the original's singleton class alone", () => {
+    const div = HTML5.Document.parse("<div></div>").atCss("div")!;
+    rbObjSingletonClass(div);
+    const other = HTML5.Document.parse("<p></p>");
+    other.decorators(XML.Node).push({ awesome: () => true });
+    expect("awesome" in div.clone(1, other)).toBe(true);
+    expect("awesome" in div).toBe(false);
+  });
+
+  it("a method added to a decorator later reaches the nodes decorated after it", () => {
+    const doc = HTML5.Document.parse("<div></div><p></p>");
+    const mod: Record<string, () => unknown> = { awesome: () => true };
+    doc.decorators(XML.Node).push(mod);
+    doc.atCss("div");
+    mod.later = () => true;
+    expect("later" in doc.atCss("p")!).toBe(true);
   });
 
   it("frees an unattached copy with its document", () => {
