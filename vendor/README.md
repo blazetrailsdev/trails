@@ -224,6 +224,13 @@ that `logstash-event.gemspec` picks out of logstash, so `vendor/logstash/` is
 logstash **1.2.2**, the tag whose gemspec builds the newest release on
 rubygems.org (1.2.02).
 
+## `vendor/paper-trail/` — the paper_trail anchor
+
+RFC 0415 ports `paper_trail` (**17.0.1**) to `packages/paper-trail`. Its two
+runtime dependencies are `activerecord`, which is `packages/activerecord`, and
+`request_store`, which is mapped onto `IsolatedExecutionState` and not vendored
+(`packages/paper-trail/CLAUDE.md`).
+
 ## `vendor/oauth2/`, `vendor/snaky_hash/`, `vendor/auth-sanitizer/`, `vendor/omniauth-oauth2/` — the OAuth 2 anchors
 
 RFC 0413 ports `oauth2` (**2.1.0**) with the two gems it needs, `snaky_hash`

@@ -7,6 +7,13 @@ import {
 } from "../../lib/test-compare/assertion-kinds.js";
 
 describe("normalizeRailsKind", () => {
+  it("maps a matcher that keeps an RSpec predicate name like the predicate itself", () => {
+    expect(normalizeTrailsKind("beVersioned")).toBe(normalizeRailsKind("expect_to_be_versioned"));
+    expect(normalizeTrailsKind("not:beVersioned")).toBe(
+      normalizeRailsKind("expect_not_to_be_versioned"),
+    );
+  });
+
   it("pairs i18n-spec's be_a_subset_of with toBeASubsetOf", () => {
     expect(normalizeRailsKind("expect_to_be_a_subset_of")).toBe("includes");
     expect(normalizeTrailsKind("toBeASubsetOf")).toBe("includes");

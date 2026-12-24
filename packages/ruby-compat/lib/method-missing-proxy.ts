@@ -125,7 +125,7 @@ function isMethod(delegate: object, prop: string | symbol): boolean {
  * class whose `methodMissing` forwards to a delegate. A name the delegate answers
  * is read off it, so a reader returns its value; any other name returns a
  * function calling `receiver.methodMissing`. A read off a prototype (an own
- * `constructor`) and an `_`-prefixed name, trails' private spelling, are not
+ * `constructor`, or the trap itself) and an `_`-prefixed name, trails' private spelling, are not
  * dispatched, as `respondsTo` above answers neither.
  *
  * @nativeForm none
@@ -142,29 +142,28 @@ export function methodMissingPrototype<
 ): void {
   const { delegate: readDelegate, wrap } = options;
   const parent = Object.getPrototypeOf(klass.prototype) as object;
-  Object.setPrototypeOf(
-    klass.prototype,
-    new Proxy(Object.create(parent) as object, {
-      get(target, prop, receiver: T) {
-        if (
-          Reflect.has(target, prop) ||
-          Object.hasOwn(receiver, "constructor") ||
-          (typeof prop === "string" && prop.startsWith("_"))
-        ) {
-          return Reflect.get(target, prop, receiver);
-        }
-        const delegate = readDelegate(receiver);
-        if (respondsTo(delegate, prop)) {
-          const value = (delegate as Record<string | symbol, unknown>)[prop];
-          if (typeof value !== "function" || !isMethod(delegate as object, prop)) return value;
-          if (wrap === undefined) return value.bind(delegate);
-          return (...args: unknown[]) => wrap(receiver, value.apply(delegate, args));
-        }
-        if (typeof prop === "symbol" || PROTOCOL_PROBES.has(prop) || KERNEL_METHODS.has(prop)) {
-          return undefined;
-        }
-        return (...args: unknown[]) => receiver.methodMissing(prop, ...args);
-      },
-    }),
-  );
+  const proxy: object = new Proxy(Object.create(parent) as object, {
+    get(target, prop, receiver: T) {
+      if (
+        Reflect.has(target, prop) ||
+        (receiver as unknown) === proxy ||
+        Object.hasOwn(receiver, "constructor") ||
+        (typeof prop === "string" && prop.startsWith("_"))
+      ) {
+        return Reflect.get(target, prop, receiver);
+      }
+      const delegate = readDelegate(receiver);
+      if (respondsTo(delegate, prop)) {
+        const value = (delegate as Record<string | symbol, unknown>)[prop];
+        if (typeof value !== "function" || !isMethod(delegate as object, prop)) return value;
+        if (wrap === undefined) return value.bind(delegate);
+        return (...args: unknown[]) => wrap(receiver, value.apply(delegate, args));
+      }
+      if (typeof prop === "symbol" || PROTOCOL_PROBES.has(prop) || KERNEL_METHODS.has(prop)) {
+        return undefined;
+      }
+      return (...args: unknown[]) => receiver.methodMissing(prop, ...args);
+    },
+  });
+  Object.setPrototypeOf(klass.prototype, proxy);
 }

@@ -11,6 +11,7 @@ const SETUPS = [
   "../../../devise/test/support/build-templates.ts",
   "../../../devise-invitable/test/support/build-templates.ts",
   "../../../devise-security/test/support/build-templates.ts",
+  "../../../paper-trail/test/support/build-templates.ts",
   "../../../responders/test/support/build-templates.ts",
 ];
 

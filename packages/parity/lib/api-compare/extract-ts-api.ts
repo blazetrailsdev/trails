@@ -4674,10 +4674,26 @@ function isClassAttributeCallee(expr: ts.Expression): boolean {
   );
 }
 
+/**
+ * `classAttribute.call(this._modelClass, …)`: Ruby's `@model_class.class_attribute`,
+ * which defines on a class the instance holds and not on this file's own.
+ * `extract-ruby-api.rb` reads no attribute off that receiver either.
+ */
+function isAnotherObjectsClass(recv: ts.Expression | undefined): boolean {
+  return (
+    recv !== undefined &&
+    ts.isPropertyAccessExpression(recv) &&
+    recv.expression.kind === ts.SyntaxKind.ThisKeyword &&
+    recv.name.text !== "prototype" &&
+    recv.name.text !== "constructor"
+  );
+}
+
 function readClassAttributeCall(
   node: ts.CallExpression,
   sourceFile: ts.SourceFile,
 ): ClassAttributeCall | null {
+  if (isAnotherObjectsClass(node.arguments[0])) return null;
   if (isConfigAccessorCallee(node.expression)) return readConfigAccessorCall(node, sourceFile);
   if (ts.isIdentifier(node.expression)) {
     const attr = rbModAttrMacro(importedName(node.expression, sourceFile))!;

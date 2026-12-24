@@ -1,0 +1,40 @@
+<% const tableOptions = [await this.versionsTableOptions(), this.versionTablePrimaryKeyType()].filter((option) => option !== ""); -%>
+import { Migration } from "@blazetrails/activerecord";
+
+// This migration creates the `<%= this.tableName() %>` table for the <%= this.versionClassName %> class.
+// All other migrations PT provides are optional.
+
+// The largest text column available in all supported RDBMS is
+// 1024^3 - 1 bytes, roughly one gibibyte.  We specify a size
+// so that MySQL will use `longtext` instead of `text`.  Otherwise,
+// when serializing very large objects, `text` might not be big enough.
+const TEXT_BYTES = 1_073_741_823;
+
+export class Create<%= ActiveSupport.Inflector.pluralize(this.versionClassName) %> extends Migration.get(<%= this.migrationVersion() %>) {
+  async change()<%= this.isTypeScript() ? ": Promise<void>" : "" %> {
+    await this.createTable("<%= this.tableName() %>"<%= tableOptions.length > 0 ? `, { ${tableOptions.join(", ")} }` : "" %>, async (t) => {
+      // Consider using bigint type for performance if you are going to store only numeric ids.
+      // await t.bigint("whodunnit");
+      await t.string("whodunnit");
+
+      // Known issue in MySQL: fractional second precision
+      // -------------------------------------------------
+      //
+      // MySQL timestamp columns do not support fractional seconds unless
+      // defined with "fractional seconds precision". MySQL users should manually
+      // add fractional seconds precision to this migration, specifically, to
+      // the `created_at` column.
+      // (https://dev.mysql.com/doc/refman/5.6/en/fractional-seconds.html)
+      //
+      // MySQL users should use the following line for `created_at`
+      // await t.datetime("created_at", { limit: 6 });
+      await t.datetime("created_at");
+
+      await t.<%= this.itemIdTypeOptions() %>("item_id", { null: false });
+      await t.string("item_type"<%= await this.itemTypeOptions() %>);
+      await t.string("event", { null: false });
+      await t.text("object", { limit: TEXT_BYTES });
+    });
+    await this.addIndex("<%= this.tableName() %>", ["item_type", "item_id"]);
+  }
+}

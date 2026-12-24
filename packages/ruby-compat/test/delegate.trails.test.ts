@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DelegateClass, SimpleDelegator } from "../lib/delegate.js";
+import { DelegateClass, Delegator, SimpleDelegator } from "../lib/delegate.js";
 import { rbObjRespondTo } from "../lib/object.js";
 import { include, rbGetAllocFunc } from "../lib/include.js";
 
@@ -80,6 +80,39 @@ describe("DelegateClass (trails)", () => {
   it("does not generate a then forwarder for a thenable superclass", async () => {
     const delegator = new (DelegateClass(Promise))(Promise.resolve(1));
     expect(await (async () => delegator)()).toBe(delegator);
+  });
+});
+
+describe("respond_to? on a DelegateClass instance", () => {
+  class Point {
+    get x(): number {
+      return 1;
+    }
+  }
+  class Wrapper extends DelegateClass(Point) {}
+
+  it("answers false for a name neither side defines", () => {
+    expect(rbObjRespondTo(new Wrapper(new Point()), "encodeWith")).toBe(false);
+    class MapWrapper extends DelegateClass(Map) {}
+    expect(rbObjRespondTo(new MapWrapper(new Map()), "encodeWith")).toBe(false);
+    class ArrayWrapper extends DelegateClass(Array) {}
+    expect(rbObjRespondTo(new ArrayWrapper([]), "encodeWith")).toBe(false);
+  });
+
+  it("answers true for a name only the object defines", () => {
+    const point = Object.assign(new Point(), { bogus: () => 2 });
+    expect(rbObjRespondTo(new Wrapper(point), "x")).toBe(true);
+    expect(rbObjRespondTo(new Wrapper(point), "bogus")).toBe(true);
+  });
+
+  it("dumps no delegate ivar through marshal_dump", () => {
+    const point = new Point();
+    expect((new Wrapper(point) as unknown as Delegator).marshalDump()).toEqual([
+      ":__v2__",
+      [],
+      [],
+      point,
+    ]);
   });
 });
 
