@@ -30,14 +30,15 @@ diff <(cd "$ROOT/packages/parity" && git ls-files 'lib/**/*.rb' 'lib/*.rb' | gre
   <(sed -n 's#^package/\(lib/.*\.rb\)$#\1#p' <<<"$parity_files" | sort)
 
 section "copy the port"
-mkdir -p "$APP/vendor/connection_pool"
+GEM=connection_pool
+mkdir -p "$APP/vendor"
 cp "$HERE"/fixture/{package.json,parity.config.ts} "$APP"
 cp "$HERE/fixture/standalone.tsconfig.json" "$APP/tsconfig.json"
 cp "$HERE/fixture/standalone.eslint.mjs" "$APP/eslint.config.mjs"
 cp -R "$PORT"/{lib,test,parity} "$APP"
 cp "$ROOT"/{.prettierrc.json,.pnpmfile.cjs} "$APP"
 sed -i 's#"\(\.\./\)*parity/lib/#"@blazetrails/parity/lib/#' "$APP/parity/assertion-receipts.ts"
-cp -RL "$ROOT"/vendor/connection_pool/v* "$APP/vendor/connection_pool/"
+cp -RL "$ROOT/vendor/$GEM" "$APP/vendor/$GEM"
 jq '.sources |= with_entries(select(.key == "connection_pool"))' "$ROOT/vendor/sources.lock.json" >"$APP/vendor/sources.lock.json"
 for register in extra-surface-mark import-cycles-mark; do cp "$HERE/fixture/$register.json" "$APP/parity"; done
 jq '{"connection-pool"}' "$ROOT/packages/parity/lib/api-compare/constant-residue.json" >"$APP/parity/constant-residue.json"
