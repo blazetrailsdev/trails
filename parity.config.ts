@@ -15,6 +15,7 @@ import {
   TOKEN_RENAMES,
   TS_CLASS_RENAMES,
 } from "./parity/conventions.js";
+import { HOOKS } from "./parity/hooks.js";
 import { UNSCOPED_UNPORTED_FILES } from "./parity/unscoped.js";
 import { SOURCES } from "./vendor/sources.js";
 
@@ -24,12 +25,14 @@ checkPackageSources(SOURCES, packageConfigs);
 export default defineParityConfig({
   sources: SOURCES,
   eslintManifestDir: "packages/parity/eslint",
+  rubyCompatSubpathMap: "scripts/boot-graph/scc-map.json",
   outputDirs: {
     "api-compare": "packages/parity/lib/api-compare/output",
     "test-compare": "packages/parity/lib/test-compare/output",
     comparison: "packages/parity/lib/output",
   },
   constantResidue: "packages/parity/lib/api-compare/constant-residue.json",
+  hooks: HOOKS,
   unportedFiles: [
     ...packageConfigs.flatMap((c) => c.unportedFiles ?? []),
     ...UNSCOPED_UNPORTED_FILES,

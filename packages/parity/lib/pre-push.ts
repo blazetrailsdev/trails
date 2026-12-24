@@ -12,6 +12,7 @@ import {
 } from "./changed.js";
 import { ROOT_PACKAGE_DIRS, ROOT_PACKAGE_NAME } from "./api-compare/config.js";
 import { isTrails } from "./config.js";
+import { parityConfig } from "./root.js";
 import { changesBetween } from "./inert.js";
 import { RELEASE_VERSION_RE } from "./release-version.js";
 
@@ -23,6 +24,8 @@ function comparedDir(file: string): string | undefined {
   if (ROOT_PACKAGE_DIRS.some((dir) => file.startsWith(`${dir}/`))) return ROOT_PACKAGE_NAME;
   return /^packages\/([^/]+)\/(?:lib|test)\//.exec(file)?.[1];
 }
+
+const CHANGED = isTrails(ROOT_DIR) ? "pnpm parity:changed" : "pnpm exec parity changed";
 
 const ZERO = /^0+$/;
 
@@ -86,7 +89,7 @@ function git(...args: string[]): string {
 
 /**
  * Reads git's `<local ref> <local sha> <remote ref> <remote sha>` lines from stdin.
- * Stops a push of code whose tree fails `tsc --build` (trails only), and one that changes `lib` or
+ * Stops a push of code whose tree fails `tsc --build` (the config's `hooks.typecheck`), and one that changes `lib` or
  * `test` of a compared package `pnpm parity:changed` has not passed as pushed.
  * A change no gate can see (`inert.ts`) needs no pass.
  */
@@ -102,8 +105,11 @@ export function main(): number {
     const { files, inert, tree } = changesBetween(base, sha, ROOT_DIR);
     const seen = files.filter((f) => !inert.has(f));
 
-    const typed = isTrails(ROOT_DIR) ? files : [];
-    if (typed.some((f) => CODE_RE.test(f) && !(inert.has(f) && RELEASE_VERSION_RE.test(f)))) {
+    const typecheck = parityConfig.hooks?.typecheck;
+    if (
+      typecheck !== undefined &&
+      files.some((f) => CODE_RE.test(f) && !(inert.has(f) && RELEASE_VERSION_RE.test(f)))
+    ) {
       const dirty = git("status", "--porcelain", "-uall")
         .split("\n")
         .map((line) => line.slice(2).trim());
@@ -112,9 +118,11 @@ export function main(): number {
         console.error(
           `pre-push: the type check reads the working tree, which differs from the push in ${code.join(", ")}`,
         );
-      const tsc = spawnSync("node", ["scripts/typecheck.mjs"], { cwd: ROOT_DIR, stdio: "inherit" });
+      const tsc = spawnSync(typecheck[0], typecheck.slice(1), { cwd: ROOT_DIR, stdio: "inherit" });
       if (tsc.status !== 0) {
-        console.error("pre-push: `pnpm typecheck` fails on this tree, so it would fail CI's build");
+        console.error(
+          `pre-push: \`${typecheck.join(" ")}\` fails on this tree, so it would fail CI's build`,
+        );
         status = 1;
       }
     }
@@ -126,12 +134,12 @@ export function main(): number {
     const missing = unmeasured(gated, unitsByPackage(seen, enrolled), result, tree, objectsAt);
     if (missing.length > 0) {
       console.error(
-        `pre-push: the comparison gates have not passed on this ${missing.join(", ")}: run \`pnpm parity:changed\``,
+        `pre-push: the comparison gates have not passed on this ${missing.join(", ")}: run \`${CHANGED}\``,
       );
       status = 1;
     } else if (gated.length > 0 && result.failed.length > 0) {
       console.error(
-        `pre-push: \`pnpm parity:changed\` failed on this tree for ${result.failed.join(", ")}. The push goes ahead; CI's run decides.`,
+        `pre-push: \`${CHANGED}\` failed on this tree for ${result.failed.join(", ")}. The push goes ahead; CI's run decides.`,
       );
     }
   }

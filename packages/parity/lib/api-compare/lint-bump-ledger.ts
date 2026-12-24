@@ -27,7 +27,7 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { promisify } from "util";
 import { SOURCES } from "../vendored.js";
-import { ROOT_DIR } from "./config.js";
+import { ROOT_DIR, bodyPinsLabel } from "./config.js";
 import { MANIFEST_PATHS, keyOf, loadArtifact, loadManifest, loadManifestAt } from "./body-pins.js";
 import {
   type LedgerProblem,
@@ -121,7 +121,7 @@ export async function main(argv: string[]): Promise<number> {
   const moved = forkedBeforeRef(forkLock, baseLock, (pinsDiff ?? "").trim() !== "");
   if (moved.length > 0) {
     errors.push(
-      `body-pins: this PR edits packages/*/parity/body-pins.json but forked before ${moved.join(", ")} moved its ref ` +
+      `body-pins: this PR edits ${bodyPinsLabel("*")} but forked before ${moved.join(", ")} moved its ref ` +
         `in ${LOCK}. Its pins were taken at the old ref: rebase onto main and re-pin.`,
     );
   }

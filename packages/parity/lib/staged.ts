@@ -5,22 +5,39 @@ import * as path from "path";
 import { isReleaseVersion } from "./release-version.js";
 import { SOURCES, sourceRoot, VENDOR_DIR } from "./vendored.js";
 import type { UpstreamSource } from "./vendored-sources.js";
+import {
+  isTrails,
+  packageDir,
+  type HookCommand,
+  type ParityPackage,
+  type StagedGenerator,
+} from "./config.js";
 import { ROOT_DIR, parityConfig } from "./root.js";
 
 const RECORD = path.join(ROOT_DIR, parityConfig.constantResidue ?? "parity/constant-residue.json");
 
 export const description = "regenerate and stage the generated files a commit's changes feed";
 
-const CONVENTIONS_RE =
-  /^(packages\/parity\/lib\/conventions\.ts|parity\/conventions\.ts|parity\.config\.ts|packages\/[^/]+\/parity\.config\.ts)$/;
+const TABLES_RE =
+  /^(packages\/parity\/lib\/conventions\.ts|parity\/conventions\.ts|(packages\/[^/]+\/)?parity\.config\.ts|vendor\/sources\.ts)$/;
 
-const TABLES_RE = new RegExp(`${CONVENTIONS_RE.source}|^vendor\\/sources\\.ts$`);
+/** The package of a one-gem repository, whose source tree is at the root. */
+export type RootGem = Pick<ParityPackage, "name" | "tsRoot">;
 
-/** The `papers` gate of ci.yml's `changes` job. */
-export const PAPERS_RE =
-  /(^|\/)(package\.json|pnpm-lock\.yaml|LICENSE[^/]*|NOTICE|papers\.lock\.json)$|^vendor\/sources\.(ts|lock\.json)$|^parity\.config\.ts$|^packages\/[^/]+\/parity\.config\.ts$|^scripts\/papers\//;
+const ROOT_GEM = parityConfig.packages.find((pkg) => packageDir(pkg) === ".");
 
-const LIB_RE = /^packages\/([^/]+)\/lib\/.+(?<!\.d|\.generated)\.ts$/;
+/** The source tree of the package `dir`, with a trailing slash. */
+function sourceTree(dir: string, gem?: RootGem): string {
+  return dir === gem?.name ? `${gem.tsRoot.replace(/\/$/, "")}/` : `packages/${dir}/lib/`;
+}
+
+/** The package whose source tree holds the hand-written module `file`. */
+function sourceDir(file: string, gem?: RootGem): string | undefined {
+  if (!file.endsWith(".ts") || /\.(d|generated)\.ts$/.test(file)) return undefined;
+  if (gem && file.startsWith(sourceTree(gem.name, gem))) return gem.name;
+  return /^packages\/([^/]+)\/lib\//.exec(file)?.[1];
+}
+
 const CONSTANTS_RE =
   /^\s*export\s+(?:(?:default\s+)?(?:(?:abstract\s+)?class|const|namespace)\s+\w+|\{[^}]*\}[^;\n]*|\*[^;\n]*)/gm;
 const RELATIVE_RE = /(?:\bfrom|^\s*import)\s+["']\.[^"']*["']/gm;
@@ -34,8 +51,8 @@ export interface StagedFile {
 }
 
 export interface Regeneration {
-  conventions: boolean;
-  papers: boolean;
+  /** The config's generators whose input the commit changes. */
+  generators: readonly StagedGenerator[];
   /** Package directories whose tables are rewritten from the walk. */
   tables: string[];
   /** Package directories whose record is rewritten from the pairing first. */
@@ -49,19 +66,23 @@ function changes(file: StagedFile, re: RegExp): boolean {
   return read(file.before) !== read(file.after);
 }
 
-export function plan(files: readonly StagedFile[], compared: ReadonlySet<string>): Regeneration {
+export function plan(
+  files: readonly StagedFile[],
+  compared: ReadonlySet<string>,
+  generators: readonly StagedGenerator[],
+  gem?: RootGem,
+): Regeneration {
   const tables = new Set<string>();
   const records = new Set<string>();
   for (const file of files) {
-    const dir = LIB_RE.exec(file.path)?.[1];
+    const dir = sourceDir(file.path, gem);
     if (dir === undefined || !compared.has(dir)) continue;
     if (!file.before || !file.after || changes(file, CONSTANTS_RE)) records.add(dir);
     else if (changes(file, RELATIVE_RE)) tables.add(dir);
   }
   return {
-    conventions: files.some((f) => CONVENTIONS_RE.test(f.path)),
-    papers: files.some(
-      (f) => PAPERS_RE.test(f.path) && !isReleaseVersion(f.path, f.before, f.after),
+    generators: generators.filter(({ inputs }) =>
+      files.some((f) => inputs.test(f.path) && !isReleaseVersion(f.path, f.before, f.after)),
     ),
     tables: [...tables].filter((dir) => !records.has(dir)).sort(),
     records: [...records].sort(),
@@ -79,7 +100,8 @@ function stagedFiles(): StagedFile[] {
   for (let i = 0; i + 1 < fields.length; i += 2) {
     const [status, file] = [fields[i], fields[i + 1]];
     const read = (rev: string, absent: string): string =>
-      (LIB_RE.test(file) || /(^|\/)package\.json$/.test(file)) && status !== absent
+      (sourceDir(file, ROOT_GEM) !== undefined || /(^|\/)package\.json$/.test(file)) &&
+      status !== absent
         ? git("show", `${rev}:${file}`)
         : "";
     files.push({ path: file, before: read("HEAD", "A"), after: read("", "D") });
@@ -112,17 +134,17 @@ export function toStage(
   todo: Regeneration,
   before: ReadonlyMap<string, string>,
   after: ReadonlyMap<string, string>,
+  gem?: RootGem,
 ): string[] {
   const dirs = [...todo.tables, ...todo.records];
   return [...after.keys()].filter((file) => {
-    const table = dirs.some((dir) => file.startsWith(`packages/${dir}/lib/`));
+    const table = dirs.some((dir) => file.startsWith(sourceTree(dir, gem)));
     const whole =
-      (todo.conventions && file === "docs/ruby-ts-conventions.md") ||
-      (todo.papers && /^(papers\.lock\.json|LICENSES\.md)$/.test(file)) ||
+      todo.generators.some(({ outputs }) => outputs.test(file)) ||
       (todo.records.length > 0 && file.endsWith("/constant-residue.json")) ||
       (table && file.endsWith(".generated.ts"));
     if (whole) return true;
-    if (!table && !(todo.papers && /(^|\/)(NOTICE|package\.json)$/.test(file))) return false;
+    if (!table && !todo.generators.some(({ edits }) => edits?.test(file))) return false;
     if (before.get(file) === after.get(file)) return false;
     if (before.has(file))
       throw new Error(`staged: ${file} was regenerated over its unstaged edits: stage it yourself`);
@@ -140,7 +162,7 @@ export function missingClones(
     .map((source) => path.relative(VENDOR_DIR, sourceRoot(source)));
 }
 
-function run(fix: string, cmd: string, ...args: string[]): void {
+function run([cmd, ...args]: HookCommand, fix = [cmd, ...args].join(" ")): void {
   console.log(`staged: ${fix}`);
   const started = performance.now();
   const { status, stdout } = spawnSync(cmd, args, {
@@ -157,41 +179,51 @@ function run(fix: string, cmd: string, ...args: string[]): void {
     );
 }
 
+const gate = (name: string): string =>
+  isTrails(ROOT_DIR) ? `pnpm parity:${name}` : `pnpm exec parity ${name}`;
+
 /**
- * Regenerates and stages each generated file whose input the commit changes:
- * `docs/ruby-ts-conventions.md`, `papers.lock.json` with `LICENSES.md`, and the
+ * Regenerates and stages each generated file whose input the commit changes: the
+ * outputs of the config's `hooks.generators`, and the
  * constant tables. An added or removed class, constant or namespace also changes
  * `constant-residue.json`, whose pairing needs a current build. A generator that
  * fails fails the commit and names its command. A vendored clone this
- * worktree lacks is linked before a generator that reads `vendor/`. Tables a convention or config change may stale in
+ * worktree lacks is linked before a generator that reads `vendor/`, or fails the commit
+ * where the config names no `hooks.linkVendor`. Tables a convention or config change may stale in
  * every package are named and left, since rewriting them all takes minutes. The generators read the working
  * tree, so a partially staged input is read whole.
  */
 export async function main(): Promise<void> {
   const files = stagedFiles();
-  const compared = new Set(Object.keys(JSON.parse(readFileSync(RECORD, "utf8")) as object));
-  if (files.some((f) => !compared.has(LIB_RE.exec(f.path)?.[1] ?? "") && LIB_RE.test(f.path))) {
+  const hooks = parityConfig.hooks ?? {};
+  const compared = new Set(
+    existsSync(RECORD) ? Object.keys(JSON.parse(readFileSync(RECORD, "utf8")) as object) : [],
+  );
+  const dirs = files.map((f) => sourceDir(f.path, ROOT_GEM));
+  if (dirs.some((dir) => dir !== undefined && !compared.has(dir))) {
     const { DIR_TO_PACKAGES, PACKAGES } = await import("./api-compare/config.js");
     for (const [dir, units] of Object.entries(DIR_TO_PACKAGES))
       if (units.some((unit) => PACKAGES.includes(unit))) compared.add(dir);
   }
-  const todo = plan(files, compared);
-  if (!todo.conventions && !todo.papers && todo.tables.length + todo.records.length === 0) return;
+  const todo = plan(files, compared, hooks.generators ?? [], ROOT_GEM);
+  const tabled = todo.tables.length + todo.records.length > 0;
+  if (todo.generators.length === 0 && !tabled) return;
   const before = unstaged();
-  const parity = path.join(ROOT_DIR, "packages/parity/bin/parity.js");
-  if (todo.conventions)
-    run("pnpm parity:api:conventions", "node", parity, "parity:api:conventions");
-  const readsVendor = todo.papers || todo.tables.length + todo.records.length > 0;
+  const parity = path.join(import.meta.dirname, "../bin/parity.js");
+  for (const generator of todo.generators.filter((g) => !g.readsVendor)) run(generator.run);
+  const readsVendor = tabled || todo.generators.some((g) => g.readsVendor);
   const missing = readsVendor ? missingClones(SOURCES, existsSync) : [];
   if (missing.length > 0) {
-    console.log(`staged: this worktree's vendor/ lacks ${missing.join(", ")}`);
-    run("pnpm vendor:link", "bash", "scripts/link-vendor.sh");
+    const lacks = `this worktree's vendor/ lacks ${missing.join(", ")}`;
+    if (hooks.linkVendor === undefined)
+      throw new Error(`staged: ${lacks}: run \`pnpm exec parity vendor:fetch\` and commit again`);
+    console.log(`staged: ${lacks}`);
+    run(hooks.linkVendor);
   }
-  if (todo.papers) run("pnpm papers --write", "pnpm", "papers", "--write");
-  if (todo.tables.length + todo.records.length > 0)
-    run("pnpm parity:api", "node", parity, "api:ruby-extract");
+  for (const generator of todo.generators.filter((g) => g.readsVendor)) run(generator.run);
+  if (tabled) run(["node", parity, "api:ruby-extract"], gate("api"));
   if (todo.records.length > 0) {
-    run("pnpm typecheck", "node", "scripts/typecheck.mjs");
+    if (hooks.typecheck) run(hooks.typecheck);
     const { DIR_TO_PACKAGES } = await import("./api-compare/config.js");
     const { main: extractTsApi } = await import("./api-compare/extract-ts-api.js");
     const started = performance.now();
@@ -201,13 +233,9 @@ export async function main(): Promise<void> {
   }
   for (const dir of [...todo.records, ...todo.tables]) {
     const args = [...(todo.records.includes(dir) ? ["--record"] : []), "--package", dir];
-    run(
-      `pnpm parity:class-paths ${args.join(" ")}`,
-      "node",
-      ...[parity, "class-paths"].concat(args),
-    );
+    run(["node", parity, "class-paths", ...args], gate(`class-paths ${args.join(" ")}`));
   }
-  const written = toStage(todo, before, unstaged());
+  const written = toStage(todo, before, unstaged(), ROOT_GEM);
   if (written.length > 0) {
     git("add", "--", ...written);
     console.log(`staged: regenerated and staged ${written.join(", ")}`);
@@ -215,6 +243,6 @@ export async function main(): Promise<void> {
   if (todo.staleTables)
     console.log(
       "staged: this commit may stale any package's constant tables and constant-residue.json. " +
-        "Run `pnpm parity:api`, then `pnpm parity:class-paths --record`, and commit what it writes.",
+        `Run \`${gate("api")}\`, then \`${gate("class-paths --record")}\`, and commit what it writes.`,
     );
 }

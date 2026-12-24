@@ -4,9 +4,17 @@ import { describe, expect, it } from "vitest";
 import { SOURCES } from "../../../vendor/sources.js";
 import { sourceRoot } from "../lib/vendored.js";
 import { activeVersion } from "../lib/vendored-sources.js";
-import { missingClones, PAPERS_RE, plan, toStage, type StagedFile } from "../lib/staged.js";
+import { HOOKS, PAPERS_RE } from "../../../parity/hooks.js";
+import * as staged from "../lib/staged.js";
+import { missingClones, toStage, type StagedFile } from "../lib/staged.js";
 
 const COMPARED = new Set(["rake", "thor"]);
+const GENERATORS = HOOKS.generators!;
+const [CONVENTIONS, PAPERS] = GENERATORS;
+const GEM = { name: "gem", tsRoot: "lib" };
+
+const plan = (files: readonly StagedFile[], compared: ReadonlySet<string>) =>
+  staged.plan(files, compared, GENERATORS);
 
 function edited(file: string, before = "", after = before): StagedFile {
   return { path: file, before: `const x = 1;\n${before}`, after: `const x = 2;\n${after}` };
@@ -26,7 +34,7 @@ describe("staged plan", () => {
         ],
         COMPARED,
       ),
-    ).toEqual({ conventions: false, papers: false, tables: [], records: [], staleTables: false });
+    ).toEqual({ generators: [], tables: [], records: [], staleTables: false });
   });
 
   it("rewrites the record for a class, constant or file that comes or goes", () => {
@@ -51,8 +59,7 @@ describe("staged plan", () => {
 
   it("reads the conventions and papers inputs by path", () => {
     expect(plan([edited("packages/rake/parity.config.ts")], COMPARED)).toMatchObject({
-      conventions: true,
-      papers: true,
+      generators: [CONVENTIONS, PAPERS],
     });
   });
 
@@ -84,12 +91,27 @@ describe("staged plan", () => {
       },
     ];
     expect(plan(bump, new Set(["rake", "trailties"]))).toMatchObject({
-      papers: false,
+      generators: [],
       tables: [],
       records: [],
     });
     const license = { ...bump[0], after: manifest("0.1.1").replace("MIT", "ISC") };
-    expect(plan([license], COMPARED).papers).toBe(true);
+    expect(plan([license], COMPARED).generators).toEqual([PAPERS]);
+  });
+
+  it("reads the modules of one gem in its root tree, and runs no generator it names none of", () => {
+    const files = [edited("parity.config.ts"), edited("lib/a.ts", "", "export class A {}")];
+    const todo = staged.plan(files, new Set(["gem"]), [], GEM);
+    expect(todo).toMatchObject({ generators: [], records: ["gem"], tables: [] });
+    const written = new Map([
+      ["lib/constants.generated.ts", "1"],
+      ["parity/constant-residue.json", "2"],
+      ["test/a.test.ts", "3"],
+    ]);
+    expect(toStage(todo, new Map(), written, GEM)).toEqual([
+      "lib/constants.generated.ts",
+      "parity/constant-residue.json",
+    ]);
   });
 
   it("reads the papers inputs ci.yml gates", async () => {
@@ -110,7 +132,7 @@ describe("missingClones", () => {
 });
 
 describe("toStage", () => {
-  const none = { conventions: false, papers: false, tables: [], records: [], staleTables: false };
+  const none = { generators: [], tables: [], records: [], staleTables: false };
   const after = new Map([
     ["LICENSES.md", "1"],
     ["packages/rake/lib/constants.generated.ts", "2"],
@@ -120,7 +142,7 @@ describe("toStage", () => {
 
   it("stages only what the generators that ran write", () => {
     expect(toStage(none, new Map(), after)).toEqual([]);
-    expect(toStage({ ...none, papers: true }, after, after)).toEqual(["LICENSES.md"]);
+    expect(toStage({ ...none, generators: [PAPERS] }, after, after)).toEqual(["LICENSES.md"]);
     expect(toStage({ ...none, tables: ["rake"] }, new Map(), after)).toEqual([
       "packages/rake/lib/constants.generated.ts",
       "packages/rake/lib/task.ts",

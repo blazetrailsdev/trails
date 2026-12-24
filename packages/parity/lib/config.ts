@@ -200,6 +200,31 @@ export type ParityExemptions = Partial<
   Record<ParityGate, Readonly<Record<string, ExemptionReceipt>>>
 >;
 
+/** A program and its arguments, run with no shell in the root of the repository. */
+export type HookCommand = readonly [program: string, ...args: string[]];
+
+/** A generated file the pre-commit hook rewrites when a commit changes its input. */
+export interface StagedGenerator {
+  run: HookCommand;
+  /** Runs the command when the commit stages a repo-relative path it matches. */
+  inputs: RegExp;
+  /** The files the command writes whole: staged whenever it ran. */
+  outputs: RegExp;
+  /** The hand-written files it also edits: staged unless they had unstaged edits. */
+  edits?: RegExp;
+  /** Whether it reads `vendor/`, whose clones must then be there. */
+  readsVendor?: true;
+}
+
+/** What the git hooks also run; an absent entry's step is left out. */
+export interface HooksConfig {
+  /** Type-checks the tree and writes the declarations the constant tables are paired against. */
+  typecheck?: HookCommand;
+  /** Puts the vendored clones a worktree lacks in its `vendor/`. */
+  linkVendor?: HookCommand;
+  generators?: readonly StagedGenerator[];
+}
+
 export interface ParityConfig {
   /** The vendored Ruby trees and their active versions. */
   sources: readonly UpstreamSource[];
@@ -217,10 +242,16 @@ export interface ParityConfig {
    * manifests from, and the manifest builders write them to.
    */
   eslintManifestDir: string;
+  /**
+   * Repo-relative JSON whose `bindings` name the ruby-compat subpath that owns
+   * each export, for `no-node-builtins`' fix; omitted, the fix imports the barrel.
+   */
+  rubyCompatSubpathMap?: string;
   /** Repo-relative directory each tool writes to; omitted, `parity/output/<tool>`. */
   outputDirs?: Partial<Record<OutputTool, string>>;
   /** Repo-relative record `parity:class-paths` keeps; omitted, `parity/constant-residue.json`. */
   constantResidue?: string;
+  hooks?: HooksConfig;
   /** The Ruby files and tests nothing ports, every package config's included. */
   unportedFiles?: readonly UnportedFile[];
 }

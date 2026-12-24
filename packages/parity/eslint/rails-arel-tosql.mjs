@@ -26,8 +26,8 @@ const TOSQL_METHODS = new Set(["toSql", "toSqlAndBinds"]);
 
 // Resolved lazily so the rule's own unit test can point at tmp fixtures via
 // env vars without import-time ordering games.
-const manifestPath = () =>
-  process.env.RAILS_TOSQL_CLASSES_PATH ?? parityManifestPath("rails-tosql-classes.json");
+const manifestPath = (filename) =>
+  process.env.RAILS_TOSQL_CLASSES_PATH ?? parityManifestPath("rails-tosql-classes.json", filename);
 
 function loadJson(p, fallback) {
   if (!fs.existsSync(p)) return fallback;
@@ -49,8 +49,8 @@ function loadJson(p, fallback) {
  * that defines it. Matching is by class name (not file) so a subclass that
  * overrides an allowed method in a sibling file still passes.
  */
-function loadAllow() {
-  const manifest = loadJson(manifestPath(), { packages: {} });
+function loadAllow(filename) {
+  const manifest = loadJson(manifestPath(filename), { packages: {} });
   const cacheKey = manifest;
   const cache = loadAllow._cache ?? (loadAllow._cache = new WeakMap());
   const hit = cache.get(cacheKey);
@@ -122,7 +122,7 @@ const rule = {
     const scope = repoRel(filename);
     if (!scope) return {};
 
-    const pkgAllow = loadAllow().get(scope.pkg);
+    const pkgAllow = loadAllow(filename).get(scope.pkg);
 
     const check = (node) => {
       const method = tosqlMemberName(node);

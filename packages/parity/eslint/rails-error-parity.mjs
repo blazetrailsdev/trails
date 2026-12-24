@@ -34,8 +34,8 @@ import fs from "fs";
 
 // Resolved lazily so the rule's own unit test can point at tmp fixtures via
 // env vars without import-time ordering games.
-const manifestPath = () =>
-  process.env.RAILS_ERROR_CLASSES_PATH ?? parityManifestPath("rails-error-classes.json");
+const manifestPath = (filename) =>
+  process.env.RAILS_ERROR_CLASSES_PATH ?? parityManifestPath("rails-error-classes.json", filename);
 
 // Global error constructors. `throw new <one of these>(…)` is the bare-throw
 // the rule bans; ported subclasses (RecordNotFound, …) are not in this set.
@@ -77,8 +77,8 @@ function loadJson(p, fallback) {
   return value;
 }
 
-function loadManifest() {
-  return loadJson(manifestPath(), { packages: {} });
+function loadManifest(filename) {
+  return loadJson(manifestPath(filename), { packages: {} });
 }
 
 /** Repo-relative path (POSIX) for the in-scope packages; null if out of scope. */
@@ -160,14 +160,15 @@ function isRescuedException(node, args) {
 }
 
 function checkParity(context, exportedClasses, rubyCompatImports) {
-  const scope = repoRel(context.filename ?? context.getFilename?.() ?? "");
+  const filename = context.filename ?? context.getFilename?.() ?? "";
+  const scope = repoRel(filename);
   if (!scope) return;
   const pkg = scope.pkg;
   const ns = PKG_NS[pkg];
   if (!ns) return;
 
   const srcRel = scope.rel.replace(/^packages\/[^/]+\/(?:src|lib)\//, ""); // e.g. `errors.ts`
-  const manifest = loadManifest();
+  const manifest = loadManifest(filename);
   const classes = manifest.packages?.[pkg] ?? [];
 
   for (const entry of classes) {
@@ -233,10 +234,10 @@ const rule = {
     const scope = repoRel(filename);
     if (!scope) return {};
     const bareRaises =
-      loadManifest().bareRaises?.[scope.pkg]?.[
+      loadManifest(filename).bareRaises?.[scope.pkg]?.[
         scope.rel.replace(/^packages\/[^/]+\/(?:src|lib)\//, "")
       ];
-    const errinfo = loadManifest().errinfo?.[scope.pkg] ?? [];
+    const errinfo = loadManifest(filename).errinfo?.[scope.pkg] ?? [];
     const inventedMessage = {
       ThrowStatement(node) {
         const arg = node.argument;

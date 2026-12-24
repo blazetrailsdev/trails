@@ -44,13 +44,15 @@
  *
  * Reporting is one diagnostic per file with a whole-file autofix.
  */
-import { manifestPath as parityManifestPath } from "./manifest-dir.mjs";
-import * as fs from "fs";
-import * as path from "path";
-import { fileURLToPath } from "url";
+import {
+  loadManifestFile,
+  readManifestFile,
+  manifestPath as parityManifestPath,
+  relFromRoot,
+} from "./manifest-dir.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const manifestFile = () => parityManifestPath("rails-file-structure-method-order.json");
+const manifestFile = (filename) =>
+  parityManifestPath("rails-file-structure-method-order.json", filename);
 
 /**
  * True when the manifest on disk carries real order data.
@@ -64,21 +66,8 @@ const manifestFile = () => parityManifestPath("rails-file-structure-method-order
  * inert — see the tasks repo's `archive/trails-docs/infrastructure/rails-file-structure-mirror-plan.md`.
  */
 export function isManifestAvailable(manifestPath = manifestFile()) {
-  // The real manifest is megabytes; go through the cache for the default path
-  // so config-time gating and rule-time lookups parse it once.
-  const manifest = manifestPath === manifestFile() ? loadManifest() : readManifest(manifestPath);
-  return Object.keys(manifest.files ?? {}).length > 0;
-}
-
-function readManifest(manifestPath) {
-  if (!fs.existsSync(manifestPath)) return { files: {} };
-  return JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-}
-
-let manifestCache = null;
-export function loadManifest() {
-  if (!manifestCache) manifestCache = readManifest(manifestFile());
-  return manifestCache;
+  const read = manifestPath === manifestFile() ? loadManifestFile : readManifestFile;
+  return Object.keys(read(manifestPath).files ?? {}).length > 0;
 }
 
 // Opt-in coverage report (set RAILS_STRUCTURE_REPORT=1, as the CI step does).
@@ -109,25 +98,6 @@ function installReportHook() {
         `container (order not enforced):\n${lines.join("\n")}\n`,
     );
   });
-}
-
-let repoRootCache = null;
-function repoRoot() {
-  if (repoRootCache) return repoRootCache;
-  let dir = __dirname;
-  while (dir !== path.parse(dir).root) {
-    if (fs.existsSync(path.join(dir, "pnpm-workspace.yaml"))) {
-      repoRootCache = dir;
-      return dir;
-    }
-    dir = path.dirname(dir);
-  }
-  repoRootCache = process.cwd();
-  return repoRootCache;
-}
-
-function relFromRepoRoot(filename) {
-  return path.relative(repoRoot(), filename).split(path.sep).join("/");
 }
 
 function extendedStart(node, sourceCode) {
@@ -545,8 +515,8 @@ const rule = {
   create(context) {
     const filename = context.filename ?? context.getFilename?.();
     if (!filename) return {};
-    const rel = relFromRepoRoot(filename);
-    const manifest = loadManifest();
+    const rel = relFromRoot(filename);
+    const manifest = loadManifestFile(manifestFile(filename));
     const fileOrder = manifest.files?.[rel];
     if (!fileOrder) return {};
     const classOrders = fileOrder.classes ?? {};

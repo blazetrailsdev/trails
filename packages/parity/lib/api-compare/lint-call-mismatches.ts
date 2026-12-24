@@ -127,7 +127,7 @@ import type { ParityConfig } from "../config.js";
 import * as path from "path";
 import { spawn } from "child_process";
 import { fileURLToPath } from "url";
-import { OUTPUT_DIR, ROOT_DIR } from "./config.js";
+import { OUTPUT_DIR, ROOT_DIR, registerLabel } from "./config.js";
 import { inScope, scopeMismatch, scopeOf } from "./scope.js";
 import { loadLedgerScope, renderSkipped, skipLedgered } from "./bump-ledger.js";
 import {
@@ -203,7 +203,7 @@ export const BASELINE_DIRS: readonly string[] = packageRegisterDirs(
   parityConfig,
 );
 /** How a message names the baseline tree. */
-export const BASELINE_LABEL = "packages/<pkg>/parity/call-mismatches-exclude";
+export const BASELINE_LABEL = registerLabel("call-mismatches-exclude");
 
 // Relative baseline path (under BASELINE_DIRS) for an entry, mirroring its
 // source tree: <package>/<tsFile with .ts→.json>. Every artifact tsFile ends in
@@ -232,7 +232,7 @@ export const MARK_DIRS: readonly string[] = packageRegisterDirs(
   parityConfig,
 );
 /** How a message names the unreviewed-mark tree. */
-export const MARK_LABEL = "packages/<pkg>/parity/call-mismatches-unreviewed";
+export const MARK_LABEL = registerLabel("call-mismatches-unreviewed");
 
 export { DEFAULT_REASON } from "./missing-rails-call-tags.js";
 

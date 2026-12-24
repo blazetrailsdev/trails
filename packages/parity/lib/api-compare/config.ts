@@ -1,7 +1,13 @@
 import * as path from "path";
 
 import { ROOT_DIR, parityConfig } from "../root.js";
-import { isTrails, libPathsFromConfig, packageDir, type ParityConfig } from "../config.js";
+import {
+  isTrails,
+  libPathsFromConfig,
+  packageDir,
+  packageRegisterDir,
+  type ParityConfig,
+} from "../config.js";
 import { generatedManifestDir, outputDir } from "../output-dir.js";
 
 export const SCRIPT_DIR = import.meta.dirname;
@@ -192,6 +198,16 @@ const ROOT_PACKAGE = parityConfig.packages.find((pkg) => packageDir(pkg) === "."
 
 /** A one-gem repository's package, whose directory is the root; `undefined` with a `packages/`. */
 export const ROOT_PACKAGE_NAME: string | undefined = ROOT_PACKAGE?.name;
+
+/** How a message names the register `file`, which `packageRegisterDir` places. */
+export function registerLabel(file: string): string {
+  return `${ROOT_PACKAGE ? packageRegisterDir(ROOT_PACKAGE) : "packages/<pkg>/parity"}/${file}`;
+}
+
+/** How a message names the body pins of `dir`, which no `registerDir` moves. */
+export function bodyPinsLabel(dir: string): string {
+  return `${ROOT_PACKAGE ? "" : `packages/${dir}/`}parity/body-pins.json`;
+}
 
 /** `trails` in the trails repository, whose packages it names; none elsewhere. */
 export function trailsOnly(trails: readonly string[]): readonly string[] {

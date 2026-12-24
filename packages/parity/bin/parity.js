@@ -12,7 +12,7 @@ const load = (module) => import(pathToFileURL(path.join(LIB, module)).href);
 const { COMMANDS, TRAILS_ONLY } = await load("commands.ts");
 
 async function description(command) {
-  if ("exec" in command) return command.description;
+  if ("description" in command) return command.description;
   if ("chain" in command)
     return `runs ${command.chain.map((s) => s.join(" ").replace(/^parity:/, "")).join(", then ")}`;
   const text = await readFile(path.join(LIB, command.module), "utf8");
@@ -79,6 +79,10 @@ async function dispatch(name, args) {
   if (!Object.hasOwn(COMMANDS, key)) {
     console.error(`parity: unknown gate "${name}" (run \`parity --help\` for the list)`);
     return 1;
+  }
+  if ("script" in COMMANDS[key]) {
+    const script = path.join(LIB, COMMANDS[key].script);
+    return spawnSync("bash", [script, ...args], { stdio: "inherit" }).status ?? 1;
   }
   const { isTrails, requireParityConfig } = await load("config.ts");
   const root = path.dirname(await requireParityConfig(process.cwd()));

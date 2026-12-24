@@ -67,7 +67,14 @@ import { existsSync, readFileSync } from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { SOURCES } from "../vendored.js";
-import { OUTPUT_DIR, PACKAGE_DIR_OVERRIDES, PACKAGES, ROOT_DIR, packageDirPath } from "./config.js";
+import {
+  OUTPUT_DIR,
+  PACKAGE_DIR_OVERRIDES,
+  PACKAGES,
+  ROOT_DIR,
+  bodyPinsLabel,
+  packageDirPath,
+} from "./config.js";
 import { packageFolders } from "../config.js";
 import { rubyFileToTs } from "../conventions.js";
 
@@ -477,7 +484,7 @@ export async function main(args: string[]): Promise<number> {
   if (args.includes("--ts-files")) {
     const next = recordTsFiles(artifact.hashes, pins);
     await saveManifest(next);
-    console.log("Wrote packages/*/parity/body-pins.json: recorded each pin's cross-file tsFiles");
+    console.log(`Wrote ${bodyPinsLabel("*")}: recorded each pin's cross-file tsFiles`);
     return 0;
   }
 
@@ -490,7 +497,7 @@ export async function main(args: string[]): Promise<number> {
     await saveManifest(next);
     await clearLedgerRows(pins, next, artifact.hashes);
     console.log(
-      `Wrote packages/*/parity/body-pins.json: dropped ${pins.length - next.length} ` +
+      `Wrote ${bodyPinsLabel("*")}: dropped ${pins.length - next.length} ` +
         `stale pin(s), ${next.length} remaining`,
     );
     return 0;
@@ -573,7 +580,7 @@ export async function main(args: string[]): Promise<number> {
     await saveManifest(next);
     await clearLedgerRows(pins, next, artifact.hashes, source?.name);
     console.log(
-      `Wrote packages/*/parity/body-pins.json: ${next.length} pinned pair(s)` +
+      `Wrote ${bodyPinsLabel("*")}: ${next.length} pinned pair(s)` +
         (pinFile
           ? ` (pinned/re-pinned ${pinFile}${methods.size > 0 ? ` ${[...methods].join(", ")}` : ""})`
           : source

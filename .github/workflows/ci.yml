@@ -499,11 +499,11 @@ jobs:
       - name: Raw control bytes (self-test)
         id: control-bytes-self-test
         if: ${{ !cancelled() }}
-        run: scripts/ci/check-control-bytes.sh --self-test
+        run: packages/parity/lib/check-control-bytes.sh --self-test
       - name: Raw control bytes
         id: control-bytes
         if: ${{ !cancelled() && steps.control-bytes-self-test.outcome == 'success' }}
-        run: scripts/ci/check-control-bytes.sh
+        run: packages/parity/lib/check-control-bytes.sh
 
       # RFC 0087 Verification: the synchronous association-writer machinery the
       # campaign deleted stays deleted.
@@ -871,7 +871,6 @@ jobs:
           scripts/mysql-grant-namespaces.test.ts
           scripts/stale-story-references.test.ts
           scripts/start-worktree.test.ts
-          scripts/lint-rewritten-files.test.ts
           scripts/closing-story-references.test.ts
           scripts/non-transactional-row-writes.test.ts
           scripts/package-files-field.test.ts

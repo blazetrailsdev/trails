@@ -15,16 +15,9 @@
  * Manifest is generated from rails-api.json:
  *   pnpm tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts
  */
-import { manifestPath as parityManifestPath } from "./manifest-dir.mjs";
-import * as fs from "fs";
-import * as path from "path";
-import { fileURLToPath } from "url";
+import { loadManifestFile, manifestPath, relFromRoot } from "./manifest-dir.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const manifestFile = () => parityManifestPath("rails-private-methods.json");
-
-let manifestCache = null;
-let manifestPresent = false;
+let testManifest = null;
 
 /**
  * Test seam; pass `null` to install the "manifest absent" state. The manifest is
@@ -39,21 +32,12 @@ export function setManifestForTests(manifest) {
   // `null` installs the INERT state — an empty manifest, which is exactly what
   // the Lint job writes and what a rule that flags what the manifest does NOT
   // list has to be tested against.
-  manifestCache = manifest ?? { files: {} };
-  manifestPresent = hasEntries(manifestCache);
+  testManifest = manifest ?? { files: {} };
 }
 
-function hasEntries(manifest) {
-  return Object.keys(manifest?.files ?? {}).length > 0;
-}
-
-export function loadManifest() {
-  if (manifestCache) return manifestCache;
-  manifestCache = fs.existsSync(manifestFile())
-    ? JSON.parse(fs.readFileSync(manifestFile(), "utf8"))
-    : { files: {} };
-  manifestPresent = hasEntries(manifestCache);
-  return manifestCache;
+/** The manifest of the config that lints `filename`. */
+export function loadManifest(filename) {
+  return testManifest ?? loadManifestFile(manifestPath("rails-private-methods.json", filename));
 }
 
 /**
@@ -66,28 +50,9 @@ export function loadManifest() {
  * therefore reads INERT as real and answers backwards for a rule whose polarity
  * is "flag what the manifest does NOT list".
  */
-export function manifestAvailable() {
-  loadManifest();
-  return manifestPresent;
-}
-
-let repoRootCache = null;
-function repoRoot() {
-  if (repoRootCache) return repoRootCache;
-  let dir = __dirname;
-  while (dir !== path.parse(dir).root) {
-    if (fs.existsSync(path.join(dir, "pnpm-workspace.yaml"))) {
-      repoRootCache = dir;
-      return dir;
-    }
-    dir = path.dirname(dir);
-  }
-  repoRootCache = process.cwd();
-  return repoRootCache;
-}
-
-export function relFromRepoRoot(filename) {
-  return path.relative(repoRoot(), filename).split(path.sep).join("/");
+export function manifestAvailable(filename) {
+  for (const _file in loadManifest(filename).files) return true;
+  return false;
 }
 
 export function attachedJsDoc(node, sourceCode) {
@@ -262,8 +227,8 @@ function check(context, node, name, ivarOnly = false) {
   const target = node.parent && node.parent.type === "ExportNamedDeclaration" ? node.parent : node;
   const filename = context.filename ?? context.getFilename?.();
   if (!filename) return;
-  const rel = relFromRepoRoot(filename);
-  const manifest = loadManifest();
+  const rel = relFromRoot(filename);
+  const manifest = loadManifest(filename);
   const entity = enclosingEntityName(node);
   const ivar = name.startsWith("_") && manifestIvar(manifest, rel, name);
   if (!ivar && (ivarOnly || !manifestTags(manifest, rel, entity, name, isInstanceMember(node)))) {

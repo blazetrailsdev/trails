@@ -1,7 +1,14 @@
+import * as path from "path";
 import { RuleTester } from "eslint";
 import { describe, it, expect } from "vitest";
 import * as rubyCompat from "@blazetrails/ruby-compat";
+import { setManifestDir } from "./manifest-dir.mjs";
 import rule, { RUBY_COMPAT_REPLACEMENTS, importSourceFor } from "./no-node-builtins.mjs";
+
+const ROOT = path.resolve(import.meta.dirname, "../../..");
+const SUBPATH_MAP = path.join(ROOT, "scripts/boot-graph/scc-map.json");
+setManifestDir(import.meta.dirname, ROOT, SUBPATH_MAP);
+setManifestDir("/no-map/eslint", "/no-map");
 
 const tester = new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType: "module" } });
 
@@ -15,6 +22,14 @@ tester.run("no-node-builtins", rule, {
     'import lodash from "lodash";',
   ],
   invalid: [
+    {
+      name: "a config that names no subpath map gets the barrel",
+      filename: "/no-map/lib/a.js",
+      code: 'import * as fs from "fs";\nfs.readdirSync("x");\nfs.existsSync("y");',
+      errors: [{ messageId: "useAdapter" }],
+      output:
+        'import { Dir, File } from "@blazetrails/ruby-compat";\nDir.children("x");\nFile.isExist("y");',
+    },
     // Namespace import — rewrites import + all usage sites
     {
       code: 'import * as fs from "fs";\nfs.existsSync("x");',
@@ -207,7 +222,7 @@ tester.run("no-node-builtins", rule, {
     },
     // ruby-compat is no longer a special case: the seat it is pointed at is its own
     {
-      filename: "/repo/packages/ruby-compat/lib/hash.ts",
+      filename: path.join(ROOT, "packages/ruby-compat/lib/hash.ts"),
       code: 'import { createHash } from "node:crypto";\ncreateHash("sha256");',
       errors: [{ messageId: "useAdapter" }],
       output:
@@ -217,6 +232,11 @@ tester.run("no-node-builtins", rule, {
 });
 
 describe("no-node-builtins seats", () => {
+  it("names a subpath map that is not there", () => {
+    setManifestDir("/gone/eslint", "/gone", "/gone/map.json");
+    expect(() => importSourceFor("File", "/gone/a.js")).toThrow("/gone/map.json is not a map");
+  });
+
   it("every seat the autofix writes exists on @blazetrails/ruby-compat", () => {
     for (const [builtin, replacement] of Object.entries(RUBY_COMPAT_REPLACEMENTS)) {
       expect(rubyCompat[replacement.importName], builtin).toBeDefined();
@@ -238,7 +258,7 @@ describe("no-node-builtins seats", () => {
       }
     }
     for (const receiver of receivers) {
-      const source = importSourceFor(receiver);
+      const source = importSourceFor(receiver, import.meta.filename);
       expect(source).not.toBe("@blazetrails/ruby-compat");
       expect((await import(source))[receiver], source).toBe(rubyCompat[receiver]);
     }
