@@ -2,7 +2,13 @@ import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { check, main, unreceiptedSkips } from "../../lib/test-compare/package-ratchet.js";
+import {
+  check,
+  main,
+  unreceiptedExclusions,
+  unreceiptedSkips,
+} from "../../lib/test-compare/package-ratchet.js";
+import { parityConfig } from "../../lib/root.js";
 import { outputDir } from "../../lib/output-dir.js";
 
 const open = (id: string) => id === "open-story";
@@ -81,16 +87,33 @@ describe("check", () => {
     wrongDescribe = 0,
     misplaced = 0,
     testFile = `it("a", () => {});\n`,
+    ratchet = { testMissing: 3, apiMissing: 1 } as object,
+    testFileExists = true,
+    api = {},
   } = {}): Promise<void> {
-    await write(path.join(root, "packages/pkg/parity/parity-ratchet.json"), {
-      testMissing: 3,
-      apiMissing: 1,
-    });
+    const test = {
+      rubyFile: "a_test.rb",
+      tsFileExists: testFileExists,
+      missing,
+      wrongDescribe,
+      misplaced,
+    };
+    await write(path.join(root, "packages/pkg/parity/parity-ratchet.json"), ratchet);
     await write(path.join(outputDir("test-compare", root), "convention-comparison.json"), {
-      results: [{ package: "pkg", files: [{ missing, wrongDescribe, misplaced }] }],
+      results: [{ package: "pkg", files: [test] }],
     });
     await write(path.join(outputDir("api-compare", root), "api-comparison.json"), {
-      results: [{ package: "pkg", missing: apiMissing }],
+      results: [
+        {
+          package: "pkg",
+          missing: apiMissing,
+          misplacedFiles: 0,
+          inheritance: { checked: 2, matched: 2 },
+          arity: { mismatched: 0 },
+          files: [{ rubyFile: "a.rb", tsFileExists: true }],
+          ...api,
+        },
+      ],
     });
     await write(path.join(root, "packages/pkg/test/a.test.ts"), testFile);
     await write(
@@ -146,5 +169,82 @@ describe("check", () => {
       "packages/pkg/test/a.test.ts:1: skip with no `PERMANENT-SKIP:` or `BLOCKED: <story-id>` line above it",
       "packages/pkg/test/a.test.ts:4: `BLOCKED: done-story` names no open story (it is done)",
     ]);
+  });
+
+  describe("on a complete package", () => {
+    const complete = { ratchet: { complete: true }, missing: 0, apiMissing: 0 };
+
+    it("passes at 100%, with permanent skips and no tasks checkout", async () => {
+      await fixture({ ...complete, testFile: `// PERMANENT-SKIP: x\nit.skip("a", () => {});\n` });
+      await fs.rm(path.join(root, "tasks"), { recursive: true });
+      expect(await check("pkg", root)).toEqual([]);
+    });
+
+    it("fails on any Miss", async () => {
+      await fixture({ ...complete, missing: 1, apiMissing: 1 });
+      expect(await check("pkg", root)).toEqual([
+        "pkg: testMissing rose to 1 (baseline 0).",
+        "pkg: apiMissing rose to 1 (baseline 0).",
+      ]);
+    });
+
+    it("refuses a BLOCKED skip even when its story is open", async () => {
+      const testFile = `// BLOCKED: open-story\nit.skip("a", () => {});\n`;
+      await fixture({ ...complete, testFile });
+      expect(await check("pkg", root)).toEqual([
+        "packages/pkg/test/a.test.ts:2: skip with no `PERMANENT-SKIP:` line above it",
+      ]);
+    });
+
+    it("fails on a missing file, a misplaced one, inheritance and arity", async () => {
+      const api = {
+        misplacedFiles: 1,
+        inheritance: { checked: 2, matched: 1 },
+        arity: { mismatched: 3 },
+        files: [{ rubyFile: "a.rb", tsFileExists: false }],
+      };
+      await fixture({ ...complete, testFileExists: false, api });
+      expect(await check("pkg", root)).toEqual([
+        "pkg: a_test.rb has no TS test file.",
+        "pkg: a.rb has no TS file.",
+        "pkg: 1 file(s) misplaced.",
+        "pkg: inheritance matches 1 of 2.",
+        "pkg: 3 method(s) with the wrong arity.",
+      ]);
+    });
+  });
+});
+
+describe("unreceiptedExclusions", () => {
+  it("names the package's exclusions with no PERMANENT receipt, and no other package's", () => {
+    const skip = (name: string, reason: string, packages?: string[]) => ({
+      names: [name],
+      rubyFiles: ["a.rb"],
+      reason,
+      packages,
+    });
+    const config = {
+      unportedFiles: [
+        { pattern: "x.rb", package: "pkg", reason: "Later." },
+        { testFile: "y_test.rb", package: "pkg", reason: "No JS form. PERMANENT: docs." },
+        { pattern: "z.rb", package: "other", reason: "Later." },
+      ],
+      conventions: {
+        ...parityConfig.conventions,
+        scopedSkipGroups: [
+          skip("own", "Later.", ["pkg"]),
+          skip("receipted", "PERMANENT: docs.", ["pkg"]),
+          skip("other", "Later.", ["other"]),
+          skip("anywhere", "Later."),
+        ],
+      },
+    };
+    const row = (what: string) => `pkg: ${what} has no \`PERMANENT:\` receipt in its reason.`;
+    expect(unreceiptedExclusions("pkg", new Set(["a.rb"]), config)).toEqual([
+      row("unported file x.rb"),
+      row("scoped skip own"),
+      row("scoped skip anywhere"),
+    ]);
+    expect(unreceiptedExclusions("pkg", new Set(), config)).toHaveLength(2);
   });
 });

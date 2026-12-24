@@ -172,6 +172,7 @@ if [ "${1:-}" = --self-test ]; then
   expect $'packages/web-push/lib/a.ts\npackages/jwt/test/jwt.test.ts' comparison_scope "examples/chat jwt oauth2 omniauth-oauth2 web-push"
   expect $'packages/jwt/lib/jwt.ts\nscripts/bench/conduit/run.sh\nexamples/conduit/README.md' comparison_scope "examples/chat jwt oauth2 omniauth-oauth2 web-push"
   expect "packages/thor/lib/thor.ts" comparison_scope ""
+  expect "packages/trailties/lib/engine.ts" comparison_scope ""
   expect $'packages/jwt/lib/jwt.ts\npackages/ruby-compat/lib/object.ts' comparison_scope ""
   expect "packages/activerecord/lib/base.ts" comparison_scope ""
   expect "packages/actionpack/lib/a.ts" comparison_scope ""

@@ -1,7 +1,8 @@
 /**
  * The per-package parity ratchet (RFC 0248, `trailties-parity-ratchet-gate`):
  * the gate that holds a package's parity from regressing until its 100% gate
- * can land. For each package with a `parity/parity-ratchet.json` it fails when
+ * can land, and is that 100% gate once it does. For each package with a
+ * `parity/parity-ratchet.json` it fails when
  *
  *   - a test sits under a describe path the Ruby class does not use (Desc) or
  *     in another file than its Ruby counterpart's (Move);
@@ -15,9 +16,15 @@
  * baseline to: two PRs that each port a test would otherwise both write the
  * same lowered number and leave `main` red.
  *
+ * `{ "complete": true }` in place of the counts is the 100% gate. Miss, Desc and
+ * Move are 0, every Ruby file has its TS file, no file is misplaced,
+ * inheritance and arity match, a `BLOCKED:` skip is refused like an unreceipted
+ * one, and the package's unported files and scoped skips
+ * ({@link unreceiptedExclusions}) are each `PERMANENT:`.
+ *
  * Reads `convention-comparison.json` (`pnpm parity:test`),
  * `api-comparison.json` (`pnpm parity:api`) and the story markdown of the
- * tasks checkout at `<root>/tasks`.
+ * tasks checkout at `<root>/tasks`, which a complete package does not need.
  *
  * Hard rules: no node:* imports, no process.*, async fs only.
  */
@@ -27,10 +34,13 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import * as ts from "typescript-5";
 import { ROOT_PACKAGE_NAME } from "../api-compare/config.js";
+import type { ParityConfig } from "../config.js";
 import { outputDir, ROOT_DIR } from "../output-dir.js";
+import { parityConfig } from "../root.js";
 import { skipReceipt } from "./extract-ts-core.js";
 
-export const description = "per-package parity ratchet: Desc/Move, skip receipts, Miss baselines";
+export const description =
+  "per-package parity ratchet, or 100% gate: Desc/Move, skip receipts, Miss";
 
 export const BASELINE_PATH = "parity/parity-ratchet.json";
 
@@ -43,10 +53,24 @@ export interface Baseline {
   apiMissing: number;
 }
 
+/** A committed `parity-ratchet.json`: the counts to hold, or the 100% gate. */
+export type Ratchet = Baseline | { complete: true };
+
 interface TestFileRow {
+  rubyFile: string;
+  tsFileExists: boolean;
   missing: number;
   wrongDescribe: number;
   misplaced: number;
+}
+
+interface ApiResult {
+  package: string;
+  missing: number;
+  misplacedFiles: number;
+  inheritance: { checked: number; matched: number };
+  arity: { mismatched: number };
+  files: { rubyFile: string; tsFileExists: boolean }[];
 }
 
 export interface UnreceiptedSkip {
@@ -133,17 +157,54 @@ async function readJson<T>(file: string): Promise<T> {
   return JSON.parse(await fs.readFile(file, "utf-8")) as T;
 }
 
+/**
+ * The rows that take a `pkg` file or method out of the comparison with no
+ * `PERMANENT:` receipt: its unported files, and the scoped skips that name `pkg`
+ * or, naming no package, one of its `rubyFiles`.
+ */
+export function unreceiptedExclusions(
+  pkg: string,
+  rubyFiles: ReadonlySet<string>,
+  config: Pick<ParityConfig, "unportedFiles" | "conventions"> = parityConfig,
+): string[] {
+  const unported = (config.unportedFiles ?? [])
+    .filter((u) => u.package === pkg)
+    .map((u) => ({ row: `unported file ${u.pattern ?? u.testFile}`, reason: u.reason }));
+  const skips = config.conventions.scopedSkipGroups
+    .filter((g) => g.packages?.includes(pkg) ?? g.rubyFiles.some((f) => rubyFiles.has(f)))
+    .map((g) => ({ row: `scoped skip ${g.names.join(", ")}`, reason: g.reason }));
+  return [...unported, ...skips]
+    .filter(({ reason }) => !reason.includes("PERMANENT:"))
+    .map(({ row }) => `${pkg}: ${row} has no \`PERMANENT:\` receipt in its reason.`);
+}
+
+function incompleteApi(pkg: string, api: ApiResult): string[] {
+  const failures = api.files
+    .filter((f) => !f.tsFileExists)
+    .map((f) => `${pkg}: ${f.rubyFile} has no TS file.`);
+  if (api.misplacedFiles > 0) failures.push(`${pkg}: ${api.misplacedFiles} file(s) misplaced.`);
+  const { checked, matched } = api.inheritance;
+  if (matched < checked) failures.push(`${pkg}: inheritance matches ${matched} of ${checked}.`);
+  if (api.arity.mismatched > 0) {
+    failures.push(`${pkg}: ${api.arity.mismatched} method(s) with the wrong arity.`);
+  }
+  return failures;
+}
+
 export async function check(pkg: string, root = ROOT_DIR): Promise<string[]> {
   const failures: string[] = [];
   const pkgDir = pkg === ROOT_PACKAGE_NAME ? root : path.join(root, "packages", pkg);
-  const baseline = await readJson<Baseline>(path.join(pkgDir, BASELINE_PATH));
+  const ratchet = await readJson<Ratchet>(path.join(pkgDir, BASELINE_PATH));
+  const complete = "complete" in ratchet;
+  const baseline = complete ? { testMissing: 0, apiMissing: 0 } : ratchet;
 
   const tests = await readJson<{
     results: { package: string; files: TestFileRow[] }[];
   }>(path.join(outputDir("test-compare", root), "convention-comparison.json"));
   const testResult = tests.results.find((r) => r.package === pkg);
   if (testResult === undefined) return [`${pkg}: not in convention-comparison.json`];
-  const sum = (key: keyof TestFileRow) => testResult.files.reduce((n, f) => n + f[key], 0);
+  const sum = (key: "missing" | "wrongDescribe" | "misplaced") =>
+    testResult.files.reduce((n, f) => n + f[key], 0);
 
   const desc = sum("wrongDescribe");
   const move = sum("misplaced");
@@ -156,11 +217,17 @@ export async function check(pkg: string, root = ROOT_DIR): Promise<string[]> {
 
   const tasksDir = path.join(root, "tasks");
   const statuses =
-    pkg === ROOT_PACKAGE_NAME && !existsSync(tasksDir) ? new Map() : await storyStatuses(tasksDir);
+    complete || (pkg === ROOT_PACKAGE_NAME && !existsSync(tasksDir))
+      ? new Map<string, string>()
+      : await storyStatuses(tasksDir);
   const isOpen = (id: string) => statuses.has(id) && !CLOSED_STATUSES.has(statuses.get(id)!);
   for (const file of await testFiles(path.join(pkgDir, "test"))) {
     const rel = path.relative(root, file);
     for (const skip of unreceiptedSkips(await fs.readFile(file, "utf-8"), isOpen, file)) {
+      if (complete) {
+        failures.push(`${rel}:${skip.line}: skip with no \`PERMANENT-SKIP:\` line above it`);
+        continue;
+      }
       failures.push(
         skip.blocked === undefined
           ? `${rel}:${skip.line}: skip with no \`PERMANENT-SKIP:\` or \`BLOCKED: <story-id>\` line above it`
@@ -170,11 +237,19 @@ export async function check(pkg: string, root = ROOT_DIR): Promise<string[]> {
     }
   }
 
-  const api = await readJson<{ results: { package: string; missing: number }[] }>(
+  const api = await readJson<{ results: ApiResult[] }>(
     path.join(outputDir("api-compare", root), "api-comparison.json"),
   );
   const apiResult = api.results.find((r) => r.package === pkg);
   if (apiResult === undefined) return [...failures, `${pkg}: not in api-comparison.json`];
+
+  if (complete) {
+    for (const f of testResult.files.filter((f) => !f.tsFileExists)) {
+      failures.push(`${pkg}: ${f.rubyFile} has no TS test file.`);
+    }
+    failures.push(...incompleteApi(pkg, apiResult));
+    failures.push(...unreceiptedExclusions(pkg, new Set(apiResult.files.map((f) => f.rubyFile))));
+  }
 
   const measured: Baseline = { testMissing: sum("missing"), apiMissing: apiResult.missing };
   for (const key of ["testMissing", "apiMissing"] as const) {
@@ -203,6 +278,6 @@ export async function main(argv: string[] = [], root = ROOT_DIR): Promise<number
     for (const line of failures) console.error(`  - ${line}`);
     return 1;
   }
-  console.log(`package-ratchet: ${pkg} holds its baseline.`);
+  console.log(`package-ratchet: ${pkg} holds its ratchet.`);
   return 0;
 }

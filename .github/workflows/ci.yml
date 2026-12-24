@@ -2463,13 +2463,6 @@ jobs:
         with:
           fetch-depth: 30
           persist-credentials: false
-      # The Trailties parity ratchet resolves each `BLOCKED: <story-id>` against
-      # the story markdown, so the (public) tasks repo is checked out where it reads.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: blazetrailsdev/tasks
-          path: tasks
-          persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -2858,11 +2851,11 @@ jobs:
         # written by the step above — --no-regen because CI must not pay for the
         # extraction twice.
         run: node scripts/ci/bg-gates.mjs wait assertions
-      - name: Trailties parity ratchet
-        # RFC 0248 trailties-parity-ratchet-gate: Desc and Move stay 0, every
-        # skip carries a PERMANENT-SKIP: or BLOCKED: <open-story-id> line, and test /
-        # API Miss stay at or below packages/trailties/parity/parity-ratchet.json,
-        # which only goes down. Reads the api-compare and test-compare outputs above.
+      - name: Trailties 100% parity gate
+        # RFC 0248 trailties-parity-100-gate: API and test Miss, Desc and Move are
+        # 0, every file is ported, inheritance and arity match, and every skip,
+        # unported file and scoped skip is receipted PERMANENT. Reads the
+        # api-compare and test-compare outputs above.
         run: pnpm parity:test:ratchet --package trailties
       - name: Prune parity shared cache
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}

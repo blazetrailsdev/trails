@@ -106,10 +106,10 @@ export const NOT_EXERCISED: {
     reason: "runs in one process GATES, each of which STEPS runs or NOT_EXERCISED names",
   },
   {
-    name: "Trailties parity ratchet",
+    name: "Trailties 100% parity gate",
     covers: ["pnpm parity:test:ratchet"],
     reason:
-      "compares trailties' Miss counts to a hand-lowered baseline, which a bump moves and its flip PR re-baselines",
+      "holds trailties at 100%; a flip PR whose bump adds Miss puts counts back in parity-ratchet.json until its burn-down",
   },
   {
     name: "Bump-ledger gate",
