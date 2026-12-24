@@ -1910,6 +1910,23 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "paper-trail",
+    origin: {
+      type: "git",
+      url: "https://github.com/paper-trail-gem/paper_trail.git",
+      ref: "v17.0.1",
+    },
+    packages: [
+      {
+        name: "paper-trail",
+        libPath: "lib/paper_trail",
+        libEntryFile: "lib/paper_trail.rb",
+        extraLibPaths: ["lib/./generators"],
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "lograge",
     origin: { type: "git", url: "https://github.com/roidrage/lograge.git", ref: "v0.16.0" },
     packages: [

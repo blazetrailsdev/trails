@@ -5,8 +5,16 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
-import { exit, runtime, stderr, trap } from "@blazetrails/ruby-compat/process-adapter";
+import {
+  exec,
+  exit,
+  getProcessAdapter,
+  runtime,
+  stderr,
+  trap,
+} from "@blazetrails/ruby-compat/process-adapter";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
+import { Queue } from "@blazetrails/ruby-compat/queue";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { safeConstantize } from "@blazetrails/activesupport";
 import { invoke } from "../command.js";
@@ -52,7 +60,8 @@ export class BuildCommand extends Base {
 
   /** @noRailsEquivalent PERMANENT */
   async perform(): Promise<void> {
-    const { buildAutoload, watchAutoload, watchViews } = await import("@blazetrails/trails-tsc");
+    const { buildAutoload, watchAutoload, watchSources, watchViews } =
+      await import("@blazetrails/trails-tsc");
     const cwd = Dir.pwd();
     const appRoot = APP_PATH === undefined ? cwd : File.expandPath("../..", APP_PATH);
     const check = this.options?.check !== false;
@@ -89,17 +98,32 @@ export class BuildCommand extends Base {
       }));
     };
     const handles = [];
-    for (const root of appRoot === cwd ? [cwd] : [appRoot, cwd]) {
+    const roots = appRoot === cwd ? [cwd] : [appRoot, cwd];
+    const change = new Queue<boolean>();
+    const sources = await watchSources(roots, () => change.push(true));
+    let failed = false;
+    for (const root of roots) {
       handles.push(
         await watchViews({
           cwd: root,
           onRebuild: ({ kind }) => {
             if (kind === "change" && check) recheck();
           },
-          onError: report,
+          onError: (err) => {
+            failed = true;
+            report(err);
+          },
         }),
       );
+      if (!failed || Trails.application?.isInitialized()) continue;
+      for (const handle of handles) handle.close();
+      trap("INT", () => change.push(false));
+      const isChanged = await change.pop();
+      await sources.close();
+      if (isChanged) this.restart();
+      return;
     }
+    await sources.close();
     await buildAutoload({ cwd: appRoot });
     const autoload = await watchAutoload(report, lock);
     const interrupted = new Promise<void>((resolve) => trap("INT", () => resolve()));
@@ -107,6 +131,11 @@ export class BuildCommand extends Base {
     await interrupted;
     for (const handle of handles) handle.close();
     await autoload.close();
+  }
+
+  private restart(): never {
+    const { argvSnapshot, execArgvSnapshot, execPath } = getProcessAdapter();
+    exec(execPath!(), ...(execArgvSnapshot?.() ?? []), ...argvSnapshot().slice(1));
   }
 
   private async tableNamePrefixes(cwd: string): Promise<Record<string, string>> {

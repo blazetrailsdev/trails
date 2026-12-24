@@ -1,6 +1,6 @@
 import { Digest } from "@blazetrails/ruby-compat/digest";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
-import { Dalli, RingError } from "./dalli.js";
+import { Dalli, NetworkError, RingError } from "./dalli.js";
 import { Base } from "./protocol/base.js";
 import { extend } from "@blazetrails/ruby-compat/include";
 import { Threadsafe } from "./options.js";
@@ -106,6 +106,18 @@ export class Ring {
       return await block();
     } finally {
       for (const s of this.servers) s.unlockBang();
+    }
+  }
+
+  async pipelineConsumeAndIgnoreResponses(): Promise<void> {
+    for (const s of this.servers) {
+      try {
+        if (!s.isQuietResponsesPending()) continue;
+
+        await s.request("noop");
+      } catch (e) {
+        if (!(e instanceof NetworkError)) throw e;
+      }
     }
   }
 

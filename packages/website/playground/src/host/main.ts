@@ -173,6 +173,7 @@ function checkTypes(attempt = 1): void {
   checker?.terminate();
   checker = null;
   typeChecking = wide.matches;
+  $("problems").ariaBusy = String(typeChecking);
   if (!typeChecking) return;
   checkTimer = setTimeout(
     () => {
@@ -196,8 +197,9 @@ function startChecker(attempt: number): Worker {
   const fail = (message: string, retry: boolean) => {
     if (checker !== worker) return;
     stop();
-    if (retry && attempt < CHECK_ATTEMPTS) checkTypes(attempt + 1);
-    else log("warn", `The type checker stopped: ${message}`);
+    if (retry && attempt < CHECK_ATTEMPTS) return checkTypes(attempt + 1);
+    $("problems").ariaBusy = "false";
+    log("warn", `The type checker stopped: ${message}`);
   };
   worker.onmessage = ({ data }: MessageEvent<CheckResult>) => {
     if (checker !== worker) return;
@@ -205,6 +207,7 @@ function startChecker(attempt: number): Worker {
     typeWarnings = data.problems;
     renderProblems();
     $("problems").dataset.checkedSession = String(run);
+    $("problems").ariaBusy = "false";
     stop();
   };
   worker.onerror = (e) => fail(e.message, true);

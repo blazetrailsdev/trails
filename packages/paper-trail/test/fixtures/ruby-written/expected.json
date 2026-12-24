@@ -1,0 +1,450 @@
+{
+  "versions": [
+    {
+      "id": 1,
+      "event": "create",
+      "whodunnit": "42",
+      "item_type": "Widget",
+      "item_subtype": "Widget",
+      "changeset": {
+        "id": [null, 1],
+        "name": [null, "Henry"],
+        "a_text": [null, "first: line\n- 'second' \"line\" é\n"],
+        "an_integer": [null, 42],
+        "a_float": [
+          null,
+          {
+            "float": 2.0
+          }
+        ],
+        "a_decimal": [
+          null,
+          {
+            "decimal": "12.3456"
+          }
+        ],
+        "a_datetime": [
+          null,
+          {
+            "time": "2026-01-02T03:04:05.678901Z"
+          }
+        ],
+        "a_time": [
+          null,
+          {
+            "class": "ActiveRecord::Type::Time::Value"
+          }
+        ],
+        "a_date": [
+          null,
+          {
+            "date": "2026-01-02"
+          }
+        ],
+        "a_boolean": [null, true],
+        "created_at": [
+          null,
+          {
+            "time": "2026-01-02T03:04:05.678901Z"
+          }
+        ],
+        "updated_at": [
+          null,
+          {
+            "time": "2026-01-02T03:04:05.678901Z"
+          }
+        ]
+      },
+      "reified": null
+    },
+    {
+      "id": 2,
+      "event": "update",
+      "whodunnit": "42",
+      "item_type": "Widget",
+      "item_subtype": "Widget",
+      "changeset": {
+        "name": ["Henry", "true"],
+        "a_text": ["first: line\n- 'second' \"line\" é\n", null],
+        "a_float": [
+          {
+            "float": 2.0
+          },
+          {
+            "float": 1.5
+          }
+        ],
+        "a_boolean": [true, false],
+        "updated_at": [
+          {
+            "time": "2026-01-02T03:04:05.678901Z"
+          },
+          {
+            "time": "2026-01-02T03:04:06.678901Z"
+          }
+        ]
+      },
+      "reified": {
+        "class": "Widget",
+        "attributes": {
+          "id": 1,
+          "name": "Henry",
+          "a_text": "first: line\n- 'second' \"line\" é\n",
+          "an_integer": 42,
+          "a_float": {
+            "float": 2.0
+          },
+          "a_decimal": {
+            "decimal": "12.3456"
+          },
+          "a_datetime": {
+            "time": "2026-01-02T03:04:05.678901Z"
+          },
+          "a_time": {
+            "time": "2000-01-01T06:07:08.000000Z"
+          },
+          "a_date": {
+            "date": "2026-01-02"
+          },
+          "a_boolean": true,
+          "type": null,
+          "created_at": {
+            "time": "2026-01-02T03:04:05.678901Z"
+          },
+          "updated_at": {
+            "time": "2026-01-02T03:04:05.678901Z"
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "event": "update",
+      "whodunnit": "42",
+      "item_type": "Widget",
+      "item_subtype": "Widget",
+      "changeset": {
+        "name": ["true", "null"],
+        "an_integer": [42, null],
+        "a_float": [
+          {
+            "float": 1.5
+          },
+          null
+        ],
+        "a_decimal": [
+          {
+            "decimal": "12.3456"
+          },
+          {
+            "decimal": "3.0"
+          }
+        ],
+        "a_datetime": [
+          {
+            "time": "2026-01-02T03:04:05.678901Z"
+          },
+          null
+        ],
+        "a_time": [
+          {
+            "class": "ActiveRecord::Type::Time::Value"
+          },
+          null
+        ],
+        "a_date": [
+          {
+            "date": "2026-01-02"
+          },
+          null
+        ],
+        "a_boolean": [false, null],
+        "updated_at": [
+          {
+            "time": "2026-01-02T03:04:06.678901Z"
+          },
+          {
+            "time": "2026-01-02T03:04:07.678901Z"
+          }
+        ]
+      },
+      "reified": {
+        "class": "Widget",
+        "attributes": {
+          "id": 1,
+          "name": "true",
+          "a_text": null,
+          "an_integer": 42,
+          "a_float": {
+            "float": 1.5
+          },
+          "a_decimal": {
+            "decimal": "12.3456"
+          },
+          "a_datetime": {
+            "time": "2026-01-02T03:04:05.678901Z"
+          },
+          "a_time": {
+            "time": "2000-01-01T06:07:08.000000Z"
+          },
+          "a_date": {
+            "date": "2026-01-02"
+          },
+          "a_boolean": false,
+          "type": null,
+          "created_at": {
+            "time": "2026-01-02T03:04:05.678901Z"
+          },
+          "updated_at": {
+            "time": "2026-01-02T03:04:06.678901Z"
+          }
+        }
+      }
+    },
+    {
+      "id": 4,
+      "event": "create",
+      "whodunnit": "42",
+      "item_type": "Widget",
+      "item_subtype": "Widget",
+      "changeset": {
+        "id": [null, 2],
+        "name": [null, "Other"],
+        "a_float": [
+          null,
+          {
+            "float": 20.0
+          }
+        ],
+        "created_at": [
+          null,
+          {
+            "time": "2026-01-02T03:04:05.678901Z"
+          }
+        ],
+        "updated_at": [
+          null,
+          {
+            "time": "2026-01-02T03:04:05.678901Z"
+          }
+        ]
+      },
+      "reified": null
+    },
+    {
+      "id": 5,
+      "event": "update",
+      "whodunnit": "42",
+      "item_type": "Widget",
+      "item_subtype": "Widget",
+      "changeset": {
+        "name": ["Other", "Other 2"],
+        "updated_at": [
+          {
+            "time": "2026-01-02T03:04:05.678901Z"
+          },
+          {
+            "time": "2026-01-02T03:04:06.678901Z"
+          }
+        ]
+      },
+      "reified": {
+        "class": "Widget",
+        "attributes": {
+          "id": 2,
+          "name": "Other",
+          "a_text": null,
+          "an_integer": null,
+          "a_float": {
+            "float": 20.0
+          },
+          "a_decimal": null,
+          "a_datetime": null,
+          "a_time": null,
+          "a_date": null,
+          "a_boolean": null,
+          "type": null,
+          "created_at": {
+            "time": "2026-01-02T03:04:05.678901Z"
+          },
+          "updated_at": {
+            "time": "2026-01-02T03:04:05.678901Z"
+          }
+        }
+      }
+    },
+    {
+      "id": 6,
+      "event": "destroy",
+      "whodunnit": null,
+      "item_type": "Widget",
+      "item_subtype": "Widget",
+      "changeset": {
+        "id": [1, null],
+        "name": ["null", null],
+        "a_text": [null, null],
+        "an_integer": [null, null],
+        "a_float": [null, null],
+        "a_decimal": [
+          {
+            "decimal": "3.0"
+          },
+          null
+        ],
+        "a_datetime": [null, null],
+        "a_time": [null, null],
+        "a_date": [null, null],
+        "a_boolean": [null, null],
+        "type": [null, null],
+        "created_at": [
+          {
+            "time": "2026-01-02T03:04:05.678901Z"
+          },
+          null
+        ],
+        "updated_at": [
+          {
+            "time": "2026-01-02T03:04:07.678901Z"
+          },
+          null
+        ]
+      },
+      "reified": {
+        "class": "Widget",
+        "attributes": {
+          "id": 1,
+          "name": "null",
+          "a_text": null,
+          "an_integer": null,
+          "a_float": null,
+          "a_decimal": {
+            "decimal": "3.0"
+          },
+          "a_datetime": null,
+          "a_time": null,
+          "a_date": null,
+          "a_boolean": null,
+          "type": null,
+          "created_at": {
+            "time": "2026-01-02T03:04:05.678901Z"
+          },
+          "updated_at": {
+            "time": "2026-01-02T03:04:07.678901Z"
+          }
+        }
+      }
+    },
+    {
+      "id": 7,
+      "event": "create",
+      "whodunnit": null,
+      "item_type": "Animal",
+      "item_subtype": "Dog",
+      "changeset": {
+        "id": [null, 1],
+        "name": [null, "Rex"],
+        "species": [null, "Dog"]
+      },
+      "reified": null
+    },
+    {
+      "id": 8,
+      "event": "update",
+      "whodunnit": null,
+      "item_type": "Animal",
+      "item_subtype": "Dog",
+      "changeset": {
+        "name": ["Rex", "Max"]
+      },
+      "reified": {
+        "class": "Dog",
+        "attributes": {
+          "id": 1,
+          "name": "Rex",
+          "species": "Dog"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "event": "destroy",
+      "whodunnit": null,
+      "item_type": "Animal",
+      "item_subtype": "Dog",
+      "changeset": {
+        "id": [1, null],
+        "name": ["Max", null],
+        "species": ["Dog", null]
+      },
+      "reified": {
+        "class": "Dog",
+        "attributes": {
+          "id": 1,
+          "name": "Max",
+          "species": "Dog"
+        }
+      }
+    }
+  ],
+  "queries": [
+    {
+      "attributes": {
+        "name": "Henry"
+      },
+      "ids": [2]
+    },
+    {
+      "attributes": {
+        "name": "true"
+      },
+      "ids": []
+    },
+    {
+      "attributes": {
+        "an_integer": 42
+      },
+      "ids": [2, 3]
+    },
+    {
+      "attributes": {
+        "a_float": {
+          "float": 2.0
+        }
+      },
+      "ids": [2]
+    },
+    {
+      "attributes": {
+        "a_float": {
+          "float": 1.5
+        }
+      },
+      "ids": [3]
+    },
+    {
+      "attributes": {
+        "a_boolean": true
+      },
+      "ids": [2]
+    },
+    {
+      "attributes": {
+        "a_boolean": false
+      },
+      "ids": [3]
+    },
+    {
+      "attributes": {
+        "a_text": null
+      },
+      "ids": []
+    },
+    {
+      "attributes": {
+        "name": "Henry",
+        "an_integer": 42
+      },
+      "ids": [2]
+    }
+  ]
+}

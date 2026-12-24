@@ -2494,6 +2494,7 @@ describe("HasManyAssociationsTest", () => {
   });
 
   it("restrict with error with locale", async () => {
+    const oldBackend = I18n.backend();
     I18n.setBackend(new I18n.Simple());
     try {
       I18n.backend().storeTranslations("en", {
@@ -2517,6 +2518,7 @@ describe("HasManyAssociationsTest", () => {
       expect(await firm.companies.isExists({ name: "child" })).toBeTruthy();
     } finally {
       await I18n.backend().reloadBang();
+      I18n.setBackend(oldBackend);
     }
   });
 

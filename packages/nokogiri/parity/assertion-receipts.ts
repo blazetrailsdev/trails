@@ -1,6 +1,62 @@
 import type { AssertionReceipt } from "../../parity/lib/test-compare/assertion-receipts.js";
 
 export const nokogiri: Record<string, AssertionReceipt[]> = {
+  "nokogiri:xml/sax/test_parser.rb › TestCase › Nokogiri::XML::SAX::Parser › encoding › overrides the UTF-8 document's encoding when set via initializer":
+    [
+      {
+        kind: "assert_includes",
+        value: "s:error_func: %s",
+        as: null,
+        reason:
+          'xml/sax/test_parser.rb:294 `assert_includes(parser.document.errors, "error_func: %s")` is the `truffleruby_system_libraries?` arm; trails packages its own libxml2, the other arm',
+      },
+    ],
+  "nokogiri:xml/sax/test_parser.rb › TestCase › Nokogiri::XML::SAX::Parser › handles large CDATA": [
+    {
+      kind: "assert_predicate",
+      value: null,
+      as: null,
+      reason:
+        "xml/sax/test_parser.rb:587 `assert_predicate(handler.errors, :empty?)` is the libxml2 < 2.10.3 arm; trails' libxml2-wasm is >= 2.10.3",
+    },
+  ],
+  "nokogiri:xml/sax/test_parser.rb › TestCase › Nokogiri::XML::SAX::Parser › handles parser warnings":
+    [
+      {
+        kind: "assert_equal",
+        value: "s:warning_func: %s",
+        as: null,
+        reason:
+          'xml/sax/test_parser.rb:605 `assert_equal("warning_func: %s", ...)` is the `truffleruby_system_libraries?` arm; trails packages its own libxml2, the other arm',
+      },
+    ],
+  "nokogiri:xml/sax/test_parser.rb › TestCase › Nokogiri::XML::SAX::Parser › start_element and end_element are called without namespaces":
+    [
+      {
+        kind: "assert_pattern",
+        value: null,
+        as: "assert_match",
+        reason:
+          "xml/sax/test_parser.rb:220 `assert_pattern { x => pattern }` is Ruby rightward pattern matching, which has no JS syntax; the port matches the same pattern with `toMatchObject`",
+      },
+      {
+        kind: "assert_pattern",
+        value: null,
+        as: "assert_match",
+        reason:
+          "xml/sax/test_parser.rb:227 `assert_pattern { x => pattern }` is Ruby rightward pattern matching, which has no JS syntax; the port matches the same pattern with `toMatchObject`",
+      },
+    ],
+  "nokogiri:xml/sax/test_parser.rb › TestCase › Nokogiri::XML::SAX::Parser › start_elements_namespace is called with namespaced attributes":
+    [
+      {
+        kind: "assert_pattern",
+        value: null,
+        as: "assert_match",
+        reason:
+          "xml/sax/test_parser.rb:181 `assert_pattern { x => pattern }` is Ruby rightward pattern matching, which has no JS syntax; the port matches the same pattern with `toMatchObject`",
+      },
+    ],
   "nokogiri:xml/test_document.rb › TestDocument › Nokogiri::XML::Document › create element with invalid namespace":
     [
       {

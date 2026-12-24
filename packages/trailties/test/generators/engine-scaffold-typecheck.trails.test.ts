@@ -3,9 +3,12 @@ import ts from "typescript-5";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { IO, type PipeIO } from "@blazetrails/ruby-compat/io";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
+import { Process } from "@blazetrails/ruby-compat/process";
 import { init } from "@blazetrails/trails-tsc/ts-plugin";
 import { quietly } from "@blazetrails/activesupport/testing/stream";
+import { assertOutput } from "../support/console-helpers.js";
 import { TRAILS_FRAMEWORK_ROOT } from "../support/isolation/paths.js";
 import { PluginHelpers } from "../support/plugin-helpers.js";
 
@@ -144,6 +147,36 @@ describe("ScaffoldGeneratorEngineTypecheckTest", { timeout: 600_000 }, () => {
           expect.stringContaining(`${model}(${line},14): ${message}`),
         ]);
       });
+    } finally {
+      await FileUtils.rmRfAsync(root);
+    }
+  });
+
+  it("keeps watching after a model raises at boot, and type-checks once it is repaired", async () => {
+    const root = Dir.mktmpdir("bukkits", File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
+    try {
+      await new PluginHelpers().withNewPlugin(
+        `${root}/bukkits`,
+        "--mountable",
+        "--api",
+        async () => {
+          await quietly(() =>
+            rbFBackquote("bin/trails g model admin/thing name:string; bin/trails db:migrate"),
+          );
+          const model = "app/models/bukkits/admin/thing.ts";
+          const source = await File.readAsync(model);
+          await appendTo(model, 'throw new Error("boom at load");\n');
+          await IO.popen("exec bin/trails build --watch 2>&1", async (primary: PipeIO) => {
+            try {
+              await assertOutput("boom at load", primary, 100);
+              await File.writeAsync(model, `${source}export const n: number = new Thing().name;\n`);
+              await assertOutput("Type 'string | null' is not assignable", primary, 100);
+            } finally {
+              Process.kill("INT", primary.pid()!);
+            }
+          });
+        },
+      );
     } finally {
       await FileUtils.rmRfAsync(root);
     }

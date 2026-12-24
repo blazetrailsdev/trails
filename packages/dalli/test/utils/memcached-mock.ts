@@ -6,11 +6,13 @@ import { onTestFinished } from "vitest";
 export const OP = {
   GET: 0x00,
   SET: 0x01,
+  ADD: 0x02,
   FLUSH: 0x08,
   INCREMENT: 0x05,
   NOOP: 0x0a,
   VERSION: 0x0b,
   GETKQ: 0x0d,
+  APPEND: 0x0e,
   STAT: 0x10,
   SETQ: 0x11,
   DELETEQ: 0x14,
@@ -98,6 +100,7 @@ export async function memcachedMock(
 
 export async function fakeMemcached(
   onRequest: (socket: Socket, request: MockRequest) => unknown,
+  { answerVersion = true, stopReading = false } = {},
 ): Promise<{ address: string; stats: { connections: number; opcodes: number[] } }> {
   const stats = { connections: 0, opcodes: [] as number[] };
   const sockets: Socket[] = [];
@@ -112,7 +115,8 @@ export async function fakeMemcached(
         buffer = Buffer.from(parsed[1]);
         const [request] = parsed;
         if (request.opcode === OP.VERSION) {
-          socket.write(versionReply(request));
+          if (answerVersion) socket.write(versionReply(request));
+          if (stopReading) socket.pause();
           continue;
         }
         stats.opcodes.push(request.opcode);

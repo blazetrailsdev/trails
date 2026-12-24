@@ -151,7 +151,7 @@ process.exit(0);
     await jobs.exited;
 
     expect(jobs.output()).not.toContain("limitsConcurrency is not a function");
-    expect(exitCode).toBeNull();
+    expect(exitCode, jobs.output()).toBeNull();
     expect(queues, failedProbe).toBe("forwarded");
   }, 60_000);
 });

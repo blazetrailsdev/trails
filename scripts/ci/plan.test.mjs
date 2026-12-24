@@ -118,6 +118,20 @@ describe("plan: SQL lanes", () => {
     expect(pr([])).not.toContain("sqlite-mem-tests[1,2]");
   });
 
+  it("runs the prepared-statement lane on a PR that changes packages/mysql2", () => {
+    const lane = (files, over = {}) => {
+      const out = gates({ files, event: "pull_request", ...over });
+      return plan({ ...DRAFT_PR, changes: planInput(out) }).lanes["maria-prepared-tests"].run;
+    };
+    expect(lane(["packages/mysql2/lib/client.ts"])).toBe(true);
+    expect(lane(["packages/mysql2/package.json"])).toBe(true);
+    expect(lane(["packages/activerecord/lib/base.ts"])).toBe(false);
+    expect(lane(["scripts/ci/plan.mjs"])).toBe(false);
+    expect(running({ event: "push", changes: changes({ mysql2_affected: "true" }) })).not.toContain(
+      "maria-prepared-tests[1,2,3]",
+    );
+  });
+
   it("runs a push to main in full, without the second passes", () => {
     expect(running({ event: "push", changes: changes() })).toEqual([
       "postgres-tests[1,2,3]",
@@ -198,6 +212,7 @@ describe("plan composed with sqlLanes on the workspace graph", () => {
     [["packages/devise-invitable/lib/a.ts"], ["postgres-tests[1]", "sqlite-tests[1]"]],
     [["packages/devise-passwordless/lib/a.ts"], ["postgres-tests[1]", "sqlite-tests[1]"]],
     [["packages/devise-security/lib/a.ts"], ["postgres-tests[1,2,3]", "sqlite-tests[1,2,3]"]],
+    [["packages/paper-trail/lib/a.ts"], ["postgres-tests[1]", "sqlite-tests[1]"]],
     [["packages/devise/lib/a.ts"], ["postgres-tests[1,2,3]", "sqlite-tests[1,2,3]"]],
     [["packages/actionpack/lib/a.ts"], ["postgres-tests[1,2,3]", "sqlite-tests[1,2,3]"]],
     [["packages/website/lib/a.ts"], []],
@@ -317,13 +332,14 @@ describe("plan: ci-plan-actionpack-actionview-lanes", () => {
     expect(runs("actionpack-tests", { ...ap, release: "true" }, DRAFT_PR)).toBe(true);
   });
 
-  it("runs the actionview step and the system-tests compat smoke from their own gates", () => {
+  it("runs the actionview step and the compat playground smoke from their own gates", () => {
     const av = plan({ ...READY_PR, changes: { ...ALL_OFF, actionview_affected: "true" } }).lanes;
     expect(av["leaf-tests"]).toMatchObject({ run: true, steps: { actionview: true, rack: false } });
     const sys = (sat) =>
-      plan({ ...READY_PR, changes: { ...ALL_ON, sat_lanes: sat } }).lanes["system-tests"].steps;
-    expect(sys("compat")).toEqual({ compat: true });
-    expect(sys("activestorage")).toEqual({ compat: false });
+      plan({ ...READY_PR, changes: { ...ALL_ON, sat_lanes: sat } }).lanes["playground-smoke"]
+        .matrix;
+    expect(sys("compat")).toEqual({ "regexp-modifiers": ["on", "off"] });
+    expect(sys("activestorage")).toEqual({ "regexp-modifiers": ["on"] });
   });
 });
 

@@ -130,10 +130,14 @@ export abstract class AbstractReflection {
   }
 
   get className(): string {
-    return (this._className ??= toS(
-      this._concrete().options.className ??
-        (this as unknown as { deriveClassName(): string }).deriveClassName(),
-    ));
+    if (this._className == null) {
+      const className =
+        this._concrete().options.className ??
+        (this as unknown as { deriveClassName(): string }).deriveClassName();
+      this._className =
+        typeof className === "string" && className.startsWith("::") ? className : toS(className);
+    }
+    return this._className;
   }
 
   abstract get klass(): typeof Base;

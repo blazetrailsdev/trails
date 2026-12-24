@@ -55,7 +55,9 @@ interface BunLike {
 
 export interface ProcessAdapter {
   /** @noRailsEquivalent PERMANENT */
-  registerGenerationalLoader?(generationOf: (path: string) => number | undefined): void;
+  registerGenerationalLoader?(
+    generationOf: (path: string, importer?: string) => number | undefined,
+  ): void;
   envSnapshot(): Record<string, string | undefined>;
   argvSnapshot(): readonly string[];
   execArgvSnapshot?(): readonly string[];
@@ -976,7 +978,7 @@ function tryAutoRegisterNode(): boolean {
               } finally {
                 resolving = false;
               }
-              const generation = generationOf(path);
+              const generation = generationOf(path, importer === "" ? undefined : importer);
               if (generation === undefined) return undefined;
               return { path: `${path}?zeitwerk=${generation}` };
             },
@@ -1265,7 +1267,12 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
         resolve(specifier, context, nextResolve) {
           const resolved = nextResolve(specifier, context);
           if (!resolved.url.startsWith("file:")) return resolved;
-          const generation = generationOf(getPath().fileURLToPath!(resolved.url));
+          let importer: string | undefined;
+          if (context.parentURL?.startsWith("file:")) {
+            const { search } = new URL(context.parentURL);
+            importer = `${getPath().fileURLToPath!(context.parentURL)}${search}`;
+          }
+          const generation = generationOf(getPath().fileURLToPath!(resolved.url), importer);
           if (generation === undefined) return resolved;
           const url = new URL(resolved.url);
           url.searchParams.set("zeitwerk", String(generation));

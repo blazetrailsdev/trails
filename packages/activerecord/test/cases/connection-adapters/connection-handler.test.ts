@@ -155,6 +155,7 @@ describe("ConnectionHandlerTest", () => {
   it("setting writing role while using another named role does not raise", async () => {
     const connectionHandler = Base.connectionHandler;
     Base.connectionHandler = new ConnectionHandler();
+    const shardKeysWas = Base._shardKeys;
     const oldRole = writingRole();
     setWritingRole("also_writing");
     try {
@@ -166,6 +167,7 @@ describe("ConnectionHandlerTest", () => {
     } finally {
       setWritingRole(oldRole);
       Base.connectionHandler = connectionHandler;
+      Base._shardKeys = shardKeysWas;
     }
   });
 

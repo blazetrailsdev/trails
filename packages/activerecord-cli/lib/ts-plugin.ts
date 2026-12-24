@@ -15,6 +15,7 @@ import {
   type ModuleCache,
 } from "./type-virtualization/import-extends-walker.js";
 import type { SchemaColumnValue } from "./type-virtualization/synthesize.js";
+import { readTimeZoneAwareAttributes } from "./type-virtualization/time-zone-aware-attributes.js";
 
 interface PluginCreateInfo {
   languageService: ts.LanguageService;
@@ -38,6 +39,7 @@ type AppModelsPlugin = TscPlugin & {
 interface BuildInputs {
   fixtureFiles?: readonly FixtureFile[];
   tableNamePrefixes?: Readonly<Record<string, string>>;
+  timeZoneAwareAttributes?: boolean;
 }
 
 const TABLE_NAME_PREFIXES = ".trails/table-name-prefixes.generated.json";
@@ -115,7 +117,7 @@ export function appModelsPlugin(
   files: ReadonlyMap<string, string>,
   schema?: { path: string; text: string },
   caches: Caches = { extends: new Map() },
-  { fixtureFiles = [], tableNamePrefixes }: BuildInputs = {},
+  { fixtureFiles = [], tableNamePrefixes, timeZoneAwareAttributes }: BuildInputs = {},
 ): AppModelsPlugin {
   const {
     modelKeys,
@@ -156,6 +158,7 @@ export function appModelsPlugin(
     defaultModels,
     schemaColumnsByTable: schema === undefined ? {} : caches.schema!.columns,
     tableNamePrefixes,
+    timeZoneAwareAttributes,
     constantTable,
   });
   const plugin = withFixtureSets(
@@ -217,6 +220,25 @@ export function init(modules: { typescript: typeof ts }): {
         )
           .filter((f) => !f.endsWith(".d.ts"))
           .sort();
+      const applicationPath = `${cwd}/config/application.ts`;
+      const initializersDir = `${cwd}/config/initializers`;
+      const configPaths = (): string[] => [
+        applicationPath,
+        ...(
+          (info.serverHost ?? host).readDirectory?.(
+            initializersDir,
+            [".ts", ".mts", ".cts"],
+            undefined,
+            ["*"],
+          ) ?? []
+        ).sort(),
+      ];
+      const timeZoneAwareAttributes = (): boolean | undefined => {
+        if (textOf(applicationPath) === undefined) return undefined;
+        return withTypeScript(tsLib, () =>
+          readTimeZoneAwareAttributes(configPaths().map((f) => [f, textOf(f) ?? ""])),
+        );
+      };
       const tableNamePrefixes = (): Record<string, string> | undefined => {
         const text = textOf(prefixesPath);
         if (text === undefined) return undefined;
@@ -235,7 +257,7 @@ export function init(modules: { typescript: typeof ts }): {
 
       const inputsKey = (): string =>
         [...host.getScriptFileNames().filter((f) => isInput(f)), schemaPath, prefixesPath]
-          .concat(fixturePaths())
+          .concat(fixturePaths(), configPaths())
           .map((f) => `${f}@${origGetVersion(f)}`)
           .join("\0");
 
@@ -248,6 +270,8 @@ export function init(modules: { typescript: typeof ts }): {
       const watchers = [
         info.serverHost?.watchFile(prefixesPath, changed, 2000),
         info.serverHost?.watchDirectory(fixturesDir, changed, true),
+        info.serverHost?.watchFile(applicationPath, changed, 2000),
+        info.serverHost?.watchDirectory(initializersDir, changed, false),
       ];
       if (origGetProjectVersion) {
         host.getProjectVersion = () => `${origGetProjectVersion()}+models`;
@@ -262,6 +286,7 @@ export function init(modules: { typescript: typeof ts }): {
         }
         const schemaText = textOf(schemaPath);
         const fixtures = fixturePaths();
+        const timeZone = timeZoneAwareAttributes();
         let plugin: AppModelsPlugin | null;
         try {
           plugin = appModelsPlugin(
@@ -275,6 +300,7 @@ export function init(modules: { typescript: typeof ts }): {
                 text: textOf(f) ?? "",
               })),
               tableNamePrefixes: tableNamePrefixes(),
+              timeZoneAwareAttributes: timeZone,
             },
           );
         } catch (err) {
@@ -284,7 +310,7 @@ export function init(modules: { typescript: typeof ts }): {
         const versioned = (paths: readonly string[]): string =>
           paths.map((f) => `${f}@${origGetVersion(f)}`).join(",");
         const tables = host.getScriptFileNames().filter((f) => CONSTANT_TABLE.test(f));
-        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? [])].join(",")}`;
+        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? [])].join(",")}:${timeZone}`;
         current = { key, plugin, version };
         return current;
       };
@@ -326,7 +352,7 @@ export function init(modules: { typescript: typeof ts }): {
         };
       }
 
-      const service = remappedLanguageService(info.languageService, (p) => {
+      const service = remappedLanguageService(tsLib, info.languageService, (p) => {
         const v = virtualized.get(p);
         return v === undefined || v.deltas.length === 0 ? undefined : v;
       });
@@ -340,6 +366,7 @@ export function init(modules: { typescript: typeof ts }): {
 }
 
 function remappedLanguageService(
+  tsLib: typeof ts,
   service: ts.LanguageService,
   entry: (fileName: string) => Virtualized | undefined,
 ): ts.LanguageService {
@@ -384,10 +411,14 @@ function remappedLanguageService(
     const from = forward(fileName, start);
     return { start: from, length: forward(fileName, start + length) - from };
   };
+  const textRange = (fileName: string, at: ts.TextRange): ts.TextRange => ({
+    pos: forward(fileName, at.pos),
+    end: forward(fileName, at.end),
+  });
   const range = (fileName: string, at: number | ts.TextRange): number | ts.TextRange =>
-    typeof at === "number"
-      ? forward(fileName, at)
-      : { pos: forward(fileName, at.pos), end: forward(fileName, at.end) };
+    typeof at === "number" ? forward(fileName, at) : textRange(fileName, at);
+  const spans = (fileName: string, found: readonly ts.TextSpan[]): ts.TextSpan[] =>
+    found.filter((s) => !dropped(fileName, s)).map((s) => span(fileName, s));
   const changes = (fileName: string, edits: readonly ts.TextChange[]): ts.TextChange[] =>
     edits
       .filter((e) => !dropped(fileName, e.span))
@@ -421,6 +452,50 @@ function remappedLanguageService(
       }),
     };
   };
+  const barItem = (fileName: string, item: ts.NavigationBarItem): ts.NavigationBarItem => {
+    const kept = spans(fileName, item.spans);
+    return {
+      ...item,
+      spans: kept.length > 0 ? kept : item.spans.map((s) => span(fileName, s)),
+      childItems: barItems(fileName, item.childItems),
+    };
+  };
+  const barItems = (fileName: string, items: ts.NavigationBarItem[]): ts.NavigationBarItem[] =>
+    items
+      .filter((item) => item.spans.length === 0 || !item.spans.every((s) => dropped(fileName, s)))
+      .map((item) => barItem(fileName, item));
+  const isGenerated = ({ file, span: { start, length } }: ts.CallHierarchyItem): boolean => {
+    const v = entry(file);
+    return v !== undefined && isInserted(v, start) && isInserted(v, start + length);
+  };
+  const callItem = (item: ts.CallHierarchyItem): ts.CallHierarchyItem => ({
+    ...item,
+    span: span(item.file, item.span),
+    selectionSpan: span(item.file, item.selectionSpan),
+  });
+  const selection = (fileName: string, found: ts.SelectionRange): ts.SelectionRange => ({
+    textSpan: span(fileName, found.textSpan),
+    ...(found.parent && { parent: selection(fileName, found.parent) }),
+  });
+  const classified = <T extends { textSpan: ts.TextSpan }>(fileName: string, found: T[]): T[] =>
+    found
+      .filter((c) => !dropped(fileName, c.textSpan))
+      .map((c) => ({ ...c, textSpan: span(fileName, c.textSpan) }));
+  const sourceService = (fileName: string, source: string): ts.LanguageService =>
+    tsLib.createLanguageService(
+      {
+        getScriptFileNames: () => [fileName],
+        getScriptVersion: () => "1",
+        getScriptSnapshot: () => tsLib.ScriptSnapshot.fromString(source),
+        getCurrentDirectory: () => "",
+        getCompilationSettings: () => ({}),
+        getDefaultLibFileName: () => "",
+        fileExists: () => false,
+        readFile: () => undefined,
+      },
+      undefined,
+      tsLib.LanguageServiceMode.Syntactic,
+    );
   const proxy: ts.LanguageService = Object.create(service) as ts.LanguageService;
   proxy.getFormattingEditsForRange = (fileName, start, end, options) =>
     changes(
@@ -559,8 +634,145 @@ function remappedLanguageService(
       ),
     };
   };
-  proxy.getCompletionEntryDetails = (fileName, position, ...rest) =>
-    service.getCompletionEntryDetails(fileName, forward(fileName, position), ...rest);
+  proxy.getCompletionEntryDetails = (fileName, position, ...rest) => {
+    const details = service.getCompletionEntryDetails(
+      fileName,
+      forward(fileName, position),
+      ...rest,
+    );
+    return (
+      (details?.codeActions && {
+        ...details,
+        codeActions: details.codeActions.map((action) => ({
+          ...action,
+          changes: fileChanges(action.changes),
+        })),
+      }) ??
+      details
+    );
+  };
+  proxy.getCompletionEntrySymbol = (fileName, position, ...rest) =>
+    service.getCompletionEntrySymbol(fileName, forward(fileName, position), ...rest);
+  proxy.getSyntacticClassifications = (fileName: string, textSpan: ts.TextSpan, ...rest: []) =>
+    classified(
+      fileName,
+      service.getSyntacticClassifications(fileName, virtualSpan(fileName, textSpan), ...rest),
+    );
+  proxy.getSemanticClassifications = (fileName: string, textSpan: ts.TextSpan, ...rest: []) =>
+    classified(
+      fileName,
+      service.getSemanticClassifications(fileName, virtualSpan(fileName, textSpan), ...rest),
+    );
+  proxy.getNameOrDottedNameSpan = (fileName, startPos, endPos) => {
+    const found = service.getNameOrDottedNameSpan(
+      fileName,
+      forward(fileName, startPos),
+      forward(fileName, endPos),
+    );
+    return found && span(fileName, found);
+  };
+  proxy.getBreakpointStatementAtPosition = (fileName, position) => {
+    const found = service.getBreakpointStatementAtPosition(fileName, forward(fileName, position));
+    return found && span(fileName, found);
+  };
+  proxy.getSpanOfEnclosingComment = (fileName, position, ...rest) => {
+    const found = service.getSpanOfEnclosingComment(fileName, forward(fileName, position), ...rest);
+    return found && span(fileName, found);
+  };
+  proxy.getSmartSelectionRange = (fileName, position) =>
+    selection(fileName, service.getSmartSelectionRange(fileName, forward(fileName, position)));
+  proxy.getFileReferences = (fileName) =>
+    service
+      .getFileReferences(fileName)
+      .filter((r) => !dropped(r.fileName, r.textSpan))
+      .map(located);
+  proxy.getNavigationBarItems = (fileName) =>
+    barItems(fileName, service.getNavigationBarItems(fileName));
+  proxy.prepareCallHierarchy = (fileName, position) => {
+    const found = service.prepareCallHierarchy(fileName, forward(fileName, position));
+    if (Array.isArray(found)) return found.filter((item) => !isGenerated(item)).map(callItem);
+    return found && !isGenerated(found) ? callItem(found) : undefined;
+  };
+  proxy.provideCallHierarchyIncomingCalls = (fileName, position) =>
+    service
+      .provideCallHierarchyIncomingCalls(fileName, forward(fileName, position))
+      .filter(({ from }) => !isGenerated(from))
+      .map(({ from, fromSpans }) => ({
+        from: callItem(from),
+        fromSpans: spans(from.file, fromSpans),
+      }))
+      .filter(({ fromSpans }) => fromSpans.length > 0);
+  proxy.provideCallHierarchyOutgoingCalls = (fileName, position) =>
+    service
+      .provideCallHierarchyOutgoingCalls(fileName, forward(fileName, position))
+      .filter(({ to }) => !isGenerated(to))
+      .map(({ to, fromSpans }) => ({ to: callItem(to), fromSpans: spans(fileName, fromSpans) }))
+      .filter(({ fromSpans }) => fromSpans.length > 0);
+  proxy.getTodoComments = (fileName, descriptors) =>
+    service
+      .getTodoComments(fileName, descriptors)
+      .filter((todo) => !dropped(fileName, { start: todo.position, length: 0 }))
+      .map((todo) => ({
+        ...todo,
+        position: span(fileName, { start: todo.position, length: 0 }).start,
+      }));
+  proxy.getBraceMatchingAtPosition = (fileName, position) =>
+    spans(fileName, service.getBraceMatchingAtPosition(fileName, forward(fileName, position)));
+  proxy.getIndentationAtPosition = (fileName, position, options) =>
+    service.getIndentationAtPosition(fileName, forward(fileName, position), options);
+  proxy.getDocCommentTemplateAtPosition = (fileName, position, ...rest) =>
+    service.getDocCommentTemplateAtPosition(fileName, forward(fileName, position), ...rest);
+  proxy.isValidBraceCompletionAtPosition = (fileName, position, openingBrace) =>
+    service.isValidBraceCompletionAtPosition(fileName, forward(fileName, position), openingBrace);
+  proxy.getJsxClosingTagAtPosition = (fileName, position) =>
+    service.getJsxClosingTagAtPosition(fileName, forward(fileName, position));
+  proxy.getLinkedEditingRangeAtPosition = (fileName, position) => {
+    const info = service.getLinkedEditingRangeAtPosition(fileName, forward(fileName, position));
+    return info && { ...info, ranges: spans(fileName, info.ranges) };
+  };
+  proxy.toLineColumnOffset = (fileName, position) => {
+    const v = entry(fileName);
+    if (v === undefined) return service.toLineColumnOffset!(fileName, position);
+    const [line, character] = toLineAndCharacter(v.source, position);
+    return { line, character };
+  };
+  for (const name of [
+    "toggleLineComment",
+    "toggleMultilineComment",
+    "commentSelection",
+    "uncommentSelection",
+  ] as const) {
+    proxy[name] = (fileName, at) => {
+      const v = entry(fileName);
+      return (v === undefined ? service : sourceService(fileName, v.source))[name](fileName, at);
+    };
+  }
+  proxy.getMoveToRefactoringFileSuggestions = (fileName, positionOrRange, ...rest) =>
+    service.getMoveToRefactoringFileSuggestions(
+      fileName,
+      range(fileName, positionOrRange),
+      ...rest,
+    );
+  proxy.preparePasteEditsForFile = (fileName, copiedTextRanges) =>
+    service.preparePasteEditsForFile(
+      fileName,
+      copiedTextRanges.map((at) => textRange(fileName, at)),
+    );
+  proxy.getPasteEdits = (args, formatOptions) => {
+    const { targetFile, pasteLocations, copiedFrom } = args;
+    const pasted = service.getPasteEdits(
+      {
+        ...args,
+        pasteLocations: pasteLocations.map((at) => textRange(targetFile, at)),
+        copiedFrom: copiedFrom && {
+          file: copiedFrom.file,
+          range: copiedFrom.range.map((at) => textRange(copiedFrom.file, at)),
+        },
+      },
+      formatOptions,
+    );
+    return { ...pasted, edits: fileChanges(pasted.edits) };
+  };
   proxy.organizeImports = (...args) => fileChanges(service.organizeImports(...args));
   proxy.getEditsForFileRename = (...args) => fileChanges(service.getEditsForFileRename(...args));
   proxy.getNavigateToItems = (...args) =>

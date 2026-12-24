@@ -1,4 +1,5 @@
 import { include, rbMakeException, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbCBasicObject, rbInspect } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -46,13 +47,14 @@ export class PipelinedConnection {
     return block(this);
   }
 
-  async multi(block: (transaction: MultiConnection) => unknown): Promise<MultiFuture> {
+  async multi(block?: (transaction: MultiConnection) => unknown): Promise<MultiFuture> {
     const transaction = new MultiConnection(this._pipeline, this._futures, {
       client: this._client,
       exception: this._exception,
     });
     this.sendCommand(["multi"]);
     const size = this._futures.length;
+    if (typeof block !== "function") throw new LocalJumpError("no block given (yield)");
     await block(transaction);
     const multiFuture = new MultiFuture(this._futures.slice(size));
     this._pipeline.callV(["exec"], (result) => multiFuture._set(result));

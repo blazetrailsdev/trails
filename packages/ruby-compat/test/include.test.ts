@@ -7,6 +7,8 @@ import {
   rbInspect,
   rbCBasicObject,
   rbObjClass,
+  rbFSend,
+  rbObjRespondTo,
   rbModName,
   rbModToS,
   rbObjSingletonClass,
@@ -58,6 +60,7 @@ import {
   rbDefineAllocFunc,
   rbClassAllocM,
 } from "../lib/include.js";
+import { methodCacheSerial } from "../lib/method-cache.js";
 import { rbClassInstanceMethods, rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
 
 type DynMethods = Record<string, (...args: unknown[]) => unknown>;
@@ -3429,5 +3432,71 @@ describe("rbClassAllocM", () => {
     class Host {}
     rbDefineAllocFunc(Host, () => ({}) as Host);
     expect(() => rbClassAllocM(Host)).toThrow("wrong instance allocation");
+  });
+});
+
+describe("extend and the method cache", () => {
+  it("leaves the cache standing when it extends an instance", () => {
+    class Host {
+      greet(): string {
+        return "host";
+      }
+    }
+    const a = new Host();
+    const b = new Host();
+    expect(rbFSend(a, "greet")).toBe("host");
+    expect(rbObjRespondTo(a, "wave")).toBe(false);
+    const serial = methodCacheSerial;
+    const mod = defineModule({
+      greet: () => "extended",
+      wave: () => "wave",
+    });
+    extend(a, mod);
+    expect(methodCacheSerial).toBe(serial);
+    expect(rbFSend(a, "greet")).toBe("extended");
+    expect(rbFSend(a, "wave")).toBe("wave");
+    expect(rbObjRespondTo(a, "wave")).toBe(true);
+    expect(rbObjIsKindOf(a, mod)).toBe(true);
+    expect(rbFSend(b, "greet")).toBe("host");
+    expect(rbObjRespondTo(b, "wave")).toBe(false);
+    expect(rbObjIsKindOf(b, mod)).toBe(false);
+  });
+
+  it("clears the cache when it extends a class or a prototype", () => {
+    class Host {}
+    for (const receiver of [Host, Host.prototype]) {
+      const serial = methodCacheSerial;
+      extend(receiver, { wave: () => "wave" });
+      expect(methodCacheSerial).not.toBe(serial);
+    }
+    expect(rbFSend(new Host(), "wave")).toBe("wave");
+  });
+
+  it("clears the cache when it extends an object another object inherits from", () => {
+    class Host {
+      greet(): string {
+        return "host";
+      }
+      set label(value: string) {
+        labels.push(value);
+      }
+    }
+    const labels: string[] = [];
+    const proto = Object.create(Host.prototype) as object;
+    const obj = Object.create(Object.create(proto) as object) as object;
+    expect(rbFSend(obj, "greet")).toBe("host");
+    expect(rbObjRespondTo(obj, "wave")).toBe(false);
+    rbFSend(obj, "label=", "a");
+    const serial = methodCacheSerial;
+    extend(proto, {
+      greet: () => "extended",
+      wave: () => "wave",
+      setLabel: (value: string) => labels.push(`extended ${value}`),
+    });
+    expect(methodCacheSerial).not.toBe(serial);
+    expect(rbFSend(obj, "greet")).toBe("extended");
+    expect(rbObjRespondTo(obj, "wave")).toBe(true);
+    rbFSend(obj, "label=", "b");
+    expect(labels).toEqual(["a", "extended b"]);
   });
 });

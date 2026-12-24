@@ -20,6 +20,34 @@ export function rbClearMethodCache(): void {
 }
 
 /**
+ * Every object a cached entry was looked up through: `RCLASS_SUBCLASSES`, which
+ * `clear_method_cache_by_id_in_class` (`vendor/ruby/v3.3.11/vm_method.c:181`)
+ * reads to tell a class others inherit from.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export const _cachedThrough = new WeakSet<object>();
+
+/**
+ * Records in {@link _cachedThrough} the chain a new entry keyed on `proto` is
+ * looked up through (`vendor/ruby/v3.3.11/vm_method.c:181`).
+ *
+ * @internal
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function _cacheThrough(proto: object): void {
+  for (
+    let o: object | null = proto;
+    o && !_cachedThrough.has(o);
+    o = Object.getPrototypeOf(o) as object | null
+  ) {
+    _cachedThrough.add(o);
+  }
+}
+
+/**
  * Each method's `super` slot, which {@link rbSeatSuper} writes and
  * `rbCallSuper` reads (MRI `vm_search_super_method`,
  * `vendor/ruby/v3.3.11/vm_insnhelper.c:4680`).

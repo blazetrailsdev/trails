@@ -1,7 +1,6 @@
 /* eslint-disable vitest/no-conditional-in-test, vitest/no-conditional-expect */
 import { describe, expect, it } from "vitest";
 import { HTML4, Nokogiri, usesLibxml } from "../../lib/index.js";
-import type { ElementDescription as Description } from "../../lib/html4/element-description.js";
 
 const { ElementDescription } = HTML4;
 
@@ -78,15 +77,10 @@ describe("TestElementDescription", () => {
     }
   });
 
-  // BLOCKED: nokogiri-html4-document
-  it.skip("null default sub element", () => {
-    const doc = (
-      Nokogiri as unknown as {
-        HTML4(string: string): { root: { description: Description } };
-      }
-    ).HTML4("foo");
+  it("null default sub element", () => {
+    const doc = Nokogiri.HTML4("foo");
 
-    expect(() => doc.root.description.defaultSubElement).not.toThrow();
+    expect(() => doc.root!.description!.defaultSubElement).not.toThrow();
   });
 
   it("optional attributes", () => {

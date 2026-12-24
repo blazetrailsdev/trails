@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { Base } from "../../../lib/base.js";
 import { currentRole } from "../../../lib/core.js";
 import { ConnectionNotDefined } from "../../../lib/errors.js";
@@ -15,8 +15,15 @@ describe("ConnectionHandlersShardingDbTest", () => {
 
   const { self } = fixtures(["people"], { useTransactionalTests: false });
 
+  let shardKeysWas: typeof Base._shardKeys;
+
+  beforeEach(() => {
+    shardKeysWas = Base._shardKeys;
+  });
+
   afterEach(async () => {
     await self().cleanUpConnectionHandler();
+    Base._shardKeys = shardKeysWas;
   });
 
   it.skipIf(inMemoryDb())(

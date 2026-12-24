@@ -8255,6 +8255,27 @@ describe("extractFromProgram — classAttribute() generated accessors", () => {
     };
   `;
 
+  it("credits nothing for an accessor declared on a class the instance holds", () => {
+    const info = extractFromFiles("/p", {
+      "model-config.ts": `
+        import { classAttribute } from "@blazetrails/activesupport";
+        import { rbModAttrReader } from "@blazetrails/ruby-compat/object";
+        export class ModelConfig {
+          private _modelClass: any;
+          setup(): void {
+            classAttribute.call(this._modelClass, "paperTrailOptions");
+            rbModAttrReader(this._modelClass, "paperTrailEvent");
+          }
+        }
+      `,
+    });
+    const klass = info.classes["model-config.ts:ModelConfig"];
+    const names = [...klass.instanceMethods, ...klass.classMethods].map((m) => m.name);
+    expect(names).toContain("setup");
+    expect(names).not.toContain("paperTrailOptions");
+    expect(names).not.toContain("paperTrailEvent");
+  });
+
   it("credits the accessor as a bodied member of the module that calls it", () => {
     const info = extractFromFiles("/p", { "time-zone-conversion.ts": TZ });
     const mod = info.modules["time-zone-conversion.ts:TimeZoneConversion"];

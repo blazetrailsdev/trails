@@ -18,8 +18,15 @@ case "$(basename "$0") $1" in
   "curl "*) echo \${CURL_STATUS:-200} ;;
   "pnpm pack") echo /tmp/pkg.tgz ;;
   "pnpm "*) ;;
-  "npm pkg"|"npm whoami") [ -n "\${EXPIRING:-}" ] || { echo "npm asked for auth" >&2; exit 1; } ;;
+  "npm whoami") [ -z "\${LOGGED_OUT:-}" ] || exit 1
+    [ -n "\${EXPIRING:-}" ] || { echo "npm asked for auth" >&2; exit 1; } ;;
+  "npm login")
+    n=$(( $(cat "$EXPIRING" 2>/dev/null || echo 0) + 1 )); echo $n > "$EXPIRING"
+    [ $n -gt \${EXPIRES:-0} ] && { rm "$EXPIRING"; export EXPIRES=0; exit 0; }
+    echo "npm error Exit handler never called!" >&2; exit 1 ;;
+  "npm pkg") [ -n "\${EXPIRING:-}" ] || { echo "npm asked for auth" >&2; exit 1; } ;;
   "npm publish")
+    [ -z "\${CRASHES:-}" ] || { echo "npm error Exit handler never called!" >&2; exit 1; }
     [ -n "\${EXPIRING:-}" ] || { echo "npm asked for auth" >&2; exit 1; }
     n=$(( $(cat "$EXPIRING" 2>/dev/null || echo 0) + 1 )); echo $n > "$EXPIRING"
     [ $n -gt \${EXPIRES:-0} ] && exit 0
@@ -57,13 +64,15 @@ async function bootstrap(args: string[], trusted: string[], env: Record<string, 
         "bash",
         [
           "-c",
-          'PATH="$1:$PATH" TRUSTED_STATE="$2" EXPIRING="$3" CURL_STATUS="$4" EXPIRES="$5" exec bash "${@:6}"',
+          'PATH="$1:$PATH" TRUSTED_STATE="$2" EXPIRING="$3" CURL_STATUS="$4" EXPIRES="$5" LOGGED_OUT="$6" CRASHES="$7" exec bash "${@:8}"',
           "_",
           bin,
           state,
           env.EXPIRES ? path.join(dir, "publishes") : "",
           env.EXPIRES ? "404" : "200",
           env.EXPIRES ?? "0",
+          env.LOGGED_OUT ?? "",
+          env.CRASHES ?? "",
           path.join(dir, "scripts/release/bootstrap-packages.sh"),
           ...args,
         ],
@@ -74,7 +83,7 @@ async function bootstrap(args: string[], trusted: string[], env: Record<string, 
       ),
     );
     const calls = (await readFile(log, "utf8")).split("\n");
-    return { code, stdout, npm: calls.filter((c) => c.startsWith("npm ")) };
+    return { code, stdout, calls, npm: calls.filter((c) => c.startsWith("npm ")) };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -100,13 +109,40 @@ describe("bootstrap-packages.sh", () => {
     expect(code).toBe(0);
     expect(stdout).toContain("approval 1 expired; asking again");
     expect(stdout.match(/^::release-time \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/gm)).toHaveLength(3);
-    expect(stdout).not.toContain("npm approval expired");
+    expect(stdout).not.toContain("::release-error");
   });
 
   it("fails with one line when the second npm approval expires", async () => {
     const { code, stdout, npm } = await bootstrap([], all, { EXPIRES: "9" });
     expect(code).not.toBe(0);
-    expect(stdout).toMatch(/npm approval expired \(link issued \d\d:\d\d UTC, ~5 min lifetime\)/);
+    expect(stdout).toMatch(
+      /^::release-error npm approval expired unapproved \(link issued \d\d:\d\d UTC, ~5 min lifetime\)$/m,
+    );
     expect(npm.filter((c) => c.startsWith("npm publish"))).toHaveLength(2);
+  });
+
+  it("does not repeat a publish npm crashed in", async () => {
+    const { code, stdout, npm } = await bootstrap([], all, { EXPIRES: "1", CRASHES: "1" });
+    expect(code).not.toBe(0);
+    expect(stdout).not.toContain("asking again");
+    expect(stdout).not.toContain("::release-error");
+    expect(npm.filter((c) => c.startsWith("npm publish"))).toHaveLength(1);
+  });
+
+  it("builds before it asks for a login, and asks again once when the link expires", async () => {
+    const { calls, stdout } = await bootstrap([], all, { EXPIRES: "1", LOGGED_OUT: "1" });
+    expect(stdout).toContain("login 1 expired; asking again");
+    expect(calls.filter((c) => c.startsWith("npm login"))).toHaveLength(2);
+    expect(calls.indexOf("pnpm build")).toBeGreaterThan(-1);
+    expect(calls.indexOf("pnpm build")).toBeLessThan(
+      calls.findIndex((c) => c.startsWith("npm login")),
+    );
+  });
+
+  it("says the login expired when the second link does too", async () => {
+    const { code, stdout, npm } = await bootstrap([], all, { EXPIRES: "9", LOGGED_OUT: "1" });
+    expect(code).not.toBe(0);
+    expect(stdout).toMatch(/^::release-error npm login expired unapproved \(link issued /m);
+    expect(npm.filter((c) => c.startsWith("npm publish"))).toEqual([]);
   });
 });

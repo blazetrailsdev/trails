@@ -216,6 +216,8 @@ const type = (text) =>
     const view = globalThis.playgroundEditor.view;
     view.executeEdits("smoke", [{ range: view.getModel().getFullModelRange(), text: value }]);
   }, text);
+const typeChecked = () =>
+  page.locator("#problems[aria-busy=false]").waitFor({ state: "attached", timeout: 60_000 });
 const session = () =>
   page.evaluate(() =>
     new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get("session"),
@@ -605,12 +607,23 @@ try {
     await page.locator("#code .squiggly-warning").first().waitFor();
     await shot("type-error");
     const started = await runs.count();
+    await page.evaluate(() => {
+      document.querySelector("#preview").contentWindow.beforeRestart = true;
+    });
     await type(model);
     await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
     await type(typedView);
     await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
     await runs.nth(started).waitFor({ state: "attached", timeout: 30_000 });
     await status.filter({ hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
+    await page.waitForFunction(
+      () => {
+        const { beforeRestart, document: shown } = document.querySelector("#preview").contentWindow;
+        return !beforeRestart && shown.readyState === "complete";
+      },
+      null,
+      { timeout: 30_000 },
+    );
     await see("h1", "Edited posts");
     await page.locator("#tree .file", { hasText: "post.ts" }).first().click();
     await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
@@ -1010,6 +1023,7 @@ try {
     await frame
       .locator("turbo-cable-stream-source[connected]")
       .waitFor({ state: "attached", timeout: 30_000 });
+    await typeChecked();
     const preview = new URL(await page.locator("#preview").getAttribute("src"), url);
     const sender = await context.newPage();
     await sender.goto(new URL("new", `${preview.href.replace(/\/$/, "")}/`).href);
@@ -1047,6 +1061,7 @@ try {
     await frame.locator("body", { hasText: "Pride and Prejudice" }).waitFor({ timeout: 30_000 });
     if (await page.locator("#tree .file", { hasText: "posts-controller.ts" }).count())
       throw new Error("the bookshelf example shows the blog's files");
+    await typeChecked();
     await page.locator('#tree .file[title="/app/views/books/_book.html.tse"]').click();
     const bookView = await source();
     await type(`${bookView}<p>smoke edit</p>\n`);

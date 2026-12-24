@@ -1,6 +1,8 @@
 import { Commands, Distributed, PipelinedConnection, Redis } from "@blazetrails/redis";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { Hash } from "@blazetrails/ruby-compat/hash";
+import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
 import { expect, it, describe, vi } from "vitest";
 
 type Pipeline = ConstructorParameters<typeof PipelinedConnection>[0];
@@ -264,5 +266,14 @@ describe("command modules", () => {
       () => r.zrangestore("a", "b", 0, 1),
     ])
       expect(block).toThrow(Distributed.CannotDistribute);
+  });
+
+  it("sort raises on an unknown keyword", () => {
+    expect(() => command((r) => r.sort("k", { gte: 1 } as object))).toThrow(ArgumentError);
+  });
+
+  it("multi in a pipeline raises without a block", async () => {
+    const pipeline = new PipelinedConnection({ callV: () => {} } as unknown as Pipeline);
+    await expect(pipeline.multi()).rejects.toThrow(LocalJumpError);
   });
 });

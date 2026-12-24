@@ -1,7 +1,7 @@
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { rbModAppendFeatures } from "@blazetrails/ruby-compat/include";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { fixtures } from "../support/use-fixtures.js";
 import { Base } from "../../lib/base.js";
 import { Task } from "../models/task.js";
@@ -215,18 +215,13 @@ describe("schema reflection does not dirty the query cache (trails)", () => {
       execute: (...a: unknown[]) => unknown;
       internalExecQuery: (sql: string, name?: string | null) => Promise<unknown>;
     };
-    const original = conn.execute;
-    let executeCalls = 0;
-    conn.execute = function (...args: unknown[]) {
-      executeCalls++;
-      return original.apply(this, args);
-    };
+    const execute = vi.spyOn(conn, "execute");
     try {
       await conn.internalExecQuery("SELECT 1", "SCHEMA");
+      expect(execute).not.toHaveBeenCalled();
     } finally {
-      conn.execute = original;
+      vi.restoreAllMocks();
     }
-    expect(executeCalls).toBe(0);
   });
 });
 

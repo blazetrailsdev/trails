@@ -1,5 +1,6 @@
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { Block } from "../client.js";
 import type { CommandHost, Key } from "../commands.js";
@@ -253,11 +254,15 @@ export const Keys = {
     return this.sendCommand(["renamenx", oldName, newName], TopLevel.Redis!.Commands.Boolify);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   sort(this: CommandHost, key: Key, options: SortOptions = {}): Promise<unknown> {
+    rbGetKwargs(options, ["by", "limit", "get", "order", "store"]);
     return Keys._sort.call(this, "sort", key, options);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   sortRo(this: CommandHost, key: Key, options: Omit<SortOptions, "store"> = {}): Promise<unknown> {
+    rbGetKwargs(options, ["by", "limit", "get", "order"]);
     return Keys._sort.call(this, "sort_ro", key, options);
   },
 

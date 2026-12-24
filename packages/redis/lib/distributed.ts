@@ -810,6 +810,16 @@ export class Distributed {
     return this.ensureSameNode("zmpop", keys, (node) => node.zmpop(...keys, { modifier, count }));
   }
 
+  bzmove(
+    source: Key,
+    destination: Key,
+    options: Parameters<Redis["bzmove"]>[2] = {},
+  ): ReturnType<Redis["bzmove"]> {
+    return this.ensureSameNode("bzmove", [source, destination], (node) =>
+      node.bzmove(source, destination, options),
+    );
+  }
+
   zrange(...args: Parameters<Redis["zrange"]>): ReturnType<Redis["zrange"]> {
     return this.nodeFor(args[0]).zrange(...args) as ReturnType<Redis["zrange"]>;
   }

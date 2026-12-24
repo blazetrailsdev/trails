@@ -39,6 +39,7 @@ async function templatesIn(path: string): Promise<string[]> {
   if (!(await getFs().stat!(path)).isDirectory()) return [path];
   const found: string[] = [];
   for (const child of (await Dir.childrenAsync(path)).sort()) {
+    if (child.endsWith(".tmp")) continue;
     const full = File.join(path, child);
     if ((await getFs().stat!(full)).isDirectory()) found.push(...(await templatesIn(full)));
     else if (child.endsWith(".tt") || child === "USAGE") found.push(full);

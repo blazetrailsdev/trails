@@ -6,8 +6,8 @@
 (^|/)packages/activestorage/test/fixtures/files/
 (^|/)packages/lexxy/test/fixtures/files/
 (^|/)packages/actionpack/test/fixtures/multipart/
-(^|/)packages/mail/test/fixtures/attachments/
-(^|/)packages/mail/test/fixtures/emails/multi_charset/
+(^|/)packages/mail/test/fixtures/(attachments|emails/multi_charset)/
 (^|/)packages/activerecord/test/support/(schema_cache|marshal_compatibility)_fixtures/.*\.dump$
 (^|/)packages/mail/lib/values/unicode_tables\.dat$
+(^|/)packages/paper-trail/test/fixtures/ruby-written/versions\.sqlite3$
 (^|/)packages/libxml2-wasm/wasm/libxml2raw\.mjs$

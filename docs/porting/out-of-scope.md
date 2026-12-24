@@ -155,7 +155,7 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   `protocol/meta.rb`, `protocol/connection_manager.rb`,
   `protocol/request_formatter.rb`, `protocol/response_processor.rb`,
   `protocol/response_buffer.rb` and `pipelined_{getter,setter,deleter}.rb`,
-  with their unit tests. The members of `protocol/base.rb`, `ring.rb` and
+  with their unit tests. The members of `protocol/base.rb` and
   `client.rb` that drive meta pipelining or build those objects are scoped
   skips. Both lists are in `packages/dalli/parity.config.ts`.
 - `protocol/connection-manager.ts`, `protocol/response-buffer.ts` and
@@ -183,7 +183,7 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   | `drain_deferred_responses`                                              | reads the replies `quiet` left pending under the `defer_drain` option                                    |
   | `fetch_with_lock`                                                       | a lock key taken with `add`, on the server that holds the key                                            |
   | `get_with_metadata`, `get_multi_with_metadata` and their `_result` pair | the value and cas; `hit_before`, `last_access` and `ttl_remaining` are `null`, as only meta reports them |
-  | `with_deadline`                                                         | each memjs operation's timeout is clamped to the time the deadline has left                              |
+  | `with_deadline`                                                         | a timer per request, set to the time the deadline has left, fails the memjs socket when it fires         |
 
 - `fetch_with_lock`, and `vivify_ttl` on `get_with_metadata`, read the key and,
   on a miss, `add` a lock key (`Base#lockKey`) that lives for `lock_ttl` or
@@ -209,6 +209,9 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
     read. Upstream applies the namespace a second time
     (`vendor/dalli/v5.5.0/lib/dalli/client.rb:1115`), so it never reads the
     value back. The difference is permanent (operator ruling, 2026-12-23).
+- A negative TTL is sent as a Unix time long past, because the binary protocol's
+  expiry is unsigned and memcached would keep the item. The item expires at once,
+  as upstream.
 - `get_multi` with a block reads replies while the block runs, where Ruby reads
   between yields. A request to the same server from inside the block waits for
   those replies and then succeeds, where `raise_pipeline_closed` fires upstream.

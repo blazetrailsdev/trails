@@ -9,7 +9,7 @@ import {
 } from "typescript/sync";
 import * as path from "node:path";
 import * as fs from "node:fs";
-import * as ts from "typescript/ast";
+import type * as ts from "typescript/ast";
 import { tsApi } from "../type-virtualization/ts-api.js";
 import {
   classKey,
@@ -30,6 +30,7 @@ import {
   sortAndDeduplicateDiagnostics,
 } from "./ar-program.js";
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
+import { readTimeZoneAwareAttributes } from "../type-virtualization/time-zone-aware-attributes.js";
 import { constantTableAssociationTargets } from "./ar-models-plugin.js";
 import { promiseConditionDiagnostics } from "./promise-conditions.js";
 import { parseSchemaTs } from "./schema-ts-parser.js";
@@ -134,31 +135,13 @@ export async function loadTimeZoneAwareAttributes(appRoot: string): Promise<bool
   for (const entry of entries.sort()) {
     if (/\.[cm]?ts$/.test(entry)) files.push(path.join(initializers, entry));
   }
-  let value: boolean | undefined = true;
-  for (const file of files) {
-    const text = await fs.promises.readFile(file, "utf8").catch(() => "");
-    const assigned: [string, ts.Expression][] = [];
-    const visit = (node: ts.Node): void => {
-      if (
-        ts.isBinaryExpression(node) &&
-        node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-        ts.isPropertyAccessExpression(node.left)
-      ) {
-        assigned.push([node.left.name.text, node.right]);
-      }
-      node.forEachChild(visit);
-    };
-    using retained = tsApi().createSourceFile(file, text);
-    visit(retained.sourceFile);
-    for (const [name, right] of assigned) {
-      if (name === "timeZoneAwareTypes") return undefined;
-      if (name !== "timeZoneAwareAttributes") continue;
-      if (right.kind === ts.SyntaxKind.TrueKeyword) value = true;
-      else if (right.kind === ts.SyntaxKind.FalseKeyword) value = false;
-      else return undefined;
-    }
-  }
-  return value;
+  return readTimeZoneAwareAttributes(
+    await Promise.all(
+      files.map(
+        async (file) => [file, await fs.promises.readFile(file, "utf8").catch(() => "")] as const,
+      ),
+    ),
+  );
 }
 
 function loadSchemaFile(resolved: string): SchemaColumns | undefined {

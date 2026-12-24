@@ -24,7 +24,7 @@ export class Time extends ActiveModelTime {
 
   override serialize(value: unknown): Value | null {
     value = super.serialize(value);
-    return value instanceof RubyTime || value instanceof TimeWithZone
+    return !(value instanceof Value) && (value instanceof RubyTime || value instanceof TimeWithZone)
       ? new Value(value)
       : (value as Value | null);
   }

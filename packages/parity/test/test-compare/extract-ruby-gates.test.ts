@@ -107,6 +107,20 @@ describe("Ruby extractor gate detection", () => {
     expect(g["pre 3.4 arm"]).toBeNull();
   });
 
+  it("decides an ActiveRecord.gem_version gate against the vendored Rails", () => {
+    const g = rubyGates({
+      "models/skipper_spec.rb": `
+        if ActiveRecord.gem_version >= Gem::Version.new("6")
+          test "Rails 6 arm" do; end
+        else
+          test "Rails 5 arm" do; end
+        end
+      `,
+    });
+    expect(Object.keys(g)).toEqual(["Rails 6 arm"]);
+    expect(g["Rails 6 arm"]).toBeNull();
+  });
+
   it("derives gates from dir, class wrapping, and in-body skips", () => {
     const g = rubyGates({
       "cases/adapters/postgresql/foo_test.rb": `test "pg dir" do; end`,
