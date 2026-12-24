@@ -190,14 +190,16 @@ describe("Widget", { meta: { versioning: true } }, () => {
         const widget = await Widget.create({ name: "Henry" });
         await widget.update({ name: "Harry" });
         const lastObjChanges = (await widget.versions.last())!.object_changes;
-        const reject = (changes: Iterable<[string, unknown]>) =>
-          Object.fromEntries([...changes].filter(([k]) => k !== "updated_at"));
-        let actual = reject(
-          PaperTrail.serializer.load(lastObjChanges as string) as Map<string, unknown>,
+        let actual = Object.fromEntries(
+          [
+            ...(PaperTrail.serializer.load(lastObjChanges as string) as Map<string, unknown>),
+          ].filter(([k]) => k !== "updated_at"),
         );
         expect(actual).toEqual({ name: ["Henry", "Harry"] });
-        actual = reject(
-          Object.entries((await (await widget.versions.last())!.changeset())!.toHash()),
+        actual = Object.fromEntries(
+          Object.entries((await (await widget.versions.last())!.changeset())!.toHash()).filter(
+            ([k]) => k !== "updated_at",
+          ),
         );
         expect(actual).toEqual({ name: ["Henry", "Harry"] });
       });
@@ -343,8 +345,6 @@ describe("Widget", { meta: { versioning: true } }, () => {
     let widget: Widget;
     let previousWidget: Widget;
 
-    const format = (t: unknown) => (t as AnyTime).utc().strftime("%H:%M:%S");
-
     beforeEach(async () => {
       d0 = new RubyDate(2009, 5, 29);
       t0 = timeCurrent();
@@ -398,6 +398,7 @@ describe("Widget", { meta: { versioning: true } }, () => {
     });
 
     it("handle times (time only, no date)", () => {
+      const format = (t: unknown) => (t as AnyTime).utc().strftime("%H:%M:%S");
       expect(format(previousWidget.a_time)).toBe(format(t0));
     });
 
@@ -428,6 +429,7 @@ describe("Widget", { meta: { versioning: true } }, () => {
         expect(reified.a_float).toBeWithinDelta(153.01, 0.001);
         expect(Number(reified.a_decimal)).toBeWithinDelta(2.7183, 0.0001);
         expect(reified.a_datetime!.toTime().utc().toI()).toBe(t0.toTime().utc().toI());
+        const format = (t: unknown) => (t as AnyTime).utc().strftime("%H:%M:%S");
         expect(format(reified.a_time)).toBe(format(t0));
         expect(reified.a_date).toEqualRuby(d0);
         expect(reified.a_boolean).toBeTruthy();

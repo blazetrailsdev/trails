@@ -66,9 +66,10 @@ describe("Person", { meta: { versioning: true } }, () => {
       const actual = (await (await person.versions.last())!.changeset())!;
       actual.delete("id");
       expect(actual).toEqualRuby(changesBeforeSave);
-      const changeset = (await (await person.versions.last())!.changeset())!;
       expect(
-        (changeset.get("time_zone") as unknown[]).map((value) => value?.constructor ?? null),
+        ((await (await person.versions.last())!.changeset())!.get("time_zone") as unknown[]).map(
+          (value) => value?.constructor ?? null,
+        ),
       ).toEqual([null, TimeZone]);
     });
 
@@ -156,9 +157,10 @@ describe("Person", { meta: { versioning: true } }, () => {
         const changesBeforeSave = person.changes.dup();
         await person.saveBang();
         expect(await (await person.versions.last())!.changeset()).toEqualRuby(changesBeforeSave);
-        const changeset = (await (await person.versions.last())!.changeset())!;
         expect(
-          (changeset.get("time_zone") as unknown[]).map((value) => value?.constructor ?? null),
+          ((await (await person.versions.last())!.changeset())!.get("time_zone") as unknown[]).map(
+            (value) => value?.constructor ?? null,
+          ),
         ).toEqual([TimeZone, TimeZone]);
       });
     });
