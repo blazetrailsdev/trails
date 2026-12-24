@@ -9,6 +9,7 @@ export default {
     { name: "actionview", tsRoot: "packages/actionview/lib", testRoot: "packages/actionview/test/", privates: true },
     { name: "rails-dom-testing", tsRoot: "packages/actionview/lib/rails-dom-testing", testRoot: "packages/actionview/test/rails-dom-testing/assertions/", testGlobs: ["packages/actionview/test/rails-dom-testing/**/*.test.ts"] },
   ],
+  exempt: { hookDefinition: { actionview: "CONVERGEABLE hook-definitions-scored-in-the-rails-units" } },
   unportedFiles: [
     {
       pattern: "template/handlers/erb/erubi.rb",

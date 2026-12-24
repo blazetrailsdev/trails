@@ -2298,6 +2298,7 @@ export function extractFromProgram(
             ? hostInfo.file
             : path.relative(srcDir, from.getSourceFile().fileName).replace(/\\/g, "/");
         for (const m of methods) {
+          if (isMixinHook(m.name)) continue;
           if (hostInfo.instanceMethods.some((existing) => existing.name === m.name)) continue;
           hostInfo.instanceMethods.push({
             ...m,
@@ -2456,6 +2457,7 @@ export function extractFromProgram(
 
       const pushMethods = (methods: MethodInfo[]): void => {
         for (const m of methods) {
+          if (isMixinHook(m.name)) continue;
           if (hostInfo.classMethods.some((existing) => existing.name === m.name)) continue;
           hostInfo.classMethods.push({ ...m, file: hostInfo.file, isStatic: true });
         }
@@ -5637,9 +5639,9 @@ export function harvestObjectLiteralMethods(
     if (
       ts.isMethodDeclaration(prop) &&
       prop.name &&
-      (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name))
+      (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name) || isModuleHookName(prop.name))
     ) {
-      mname = prop.name.text;
+      mname = ts.isComputedPropertyName(prop.name) ? prop.name.getText() : prop.name.text;
       params = extractParameters(prop.parameters);
       optionKeys = extractOptionKeys(prop.parameters, checker);
       optionReads = extractOptionReads(prop.parameters, prop.body);
@@ -5759,6 +5761,20 @@ export function harvestObjectLiteralMethods(
     });
   }
   return out.every((m) => slots.has(m.name)) ? [] : out;
+}
+
+/** A module's own `included` / `extended` hook: mixing the module in runs it and never copies it. */
+function isMixinHook(name: string): boolean {
+  return name === "[included]" || name === "[extended]";
+}
+
+/** `[included]`, `[extended]` or `[inherited]`: a Ruby module hook, keyed by its ruby-compat symbol. */
+function isModuleHookName(name: ts.PropertyName): name is ts.ComputedPropertyName {
+  return (
+    ts.isComputedPropertyName(name) &&
+    ts.isIdentifier(name.expression) &&
+    ["included", "extended", "inherited"].includes(name.expression.text)
+  );
 }
 
 /**

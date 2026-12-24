@@ -11,6 +11,7 @@ export default {
     },
   ],
   units: [{ name: "devise", tsRoot: "packages/devise/lib", testRoot: "packages/devise/test/" }],
+  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units" },
   conventions: {
     rubyFileTsOverrideGroups: [
       {

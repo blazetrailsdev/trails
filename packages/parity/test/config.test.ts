@@ -224,6 +224,27 @@ describe("gate exemptions", () => {
     const pinned = {
       rubyCompatCalls: ["ruby-compat"],
       callArgsNaming: ["chat", "listen", "ruby-compat"],
+      hookDefinition: [
+        "abstractcontroller",
+        "actioncontroller",
+        "actionview",
+        "activemodel",
+        "activerecord",
+        "activesupport",
+        "dalli",
+        "devise",
+        "hashie",
+        "jwt",
+        "nokogiri",
+        "omniauth-oauth2",
+        "pagy",
+        "paper-trail",
+        "rack-session",
+        "rails-html-sanitizer",
+        "thor",
+        "tzinfo",
+        "warden",
+      ],
     };
     const exempt = Object.entries(parityConfig.exempt).map(([gate, units]) => [
       gate,

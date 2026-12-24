@@ -15,6 +15,7 @@ import {
 import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { block } from "@blazetrails/ruby-compat/hash";
+import { inherited } from "@blazetrails/ruby-compat/include";
 import { rbFLoad, loadIseqEval, rbFRequireFile, LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { setSourceMapsSupport } from "@blazetrails/ruby-compat/process-adapter";
@@ -40,9 +41,6 @@ import { Collection, type InitializerGroup } from "./initializable.js";
 import { Logger } from "@blazetrails/activesupport";
 import type { MiddlewareStack, RackApp, RackAppObject, Request } from "@blazetrails/actionpack";
 import type { RackEnv } from "@blazetrails/rack";
-
-/** @internal */
-const _registered = new WeakSet<typeof Application>();
 
 const INITIAL_VARIABLES = [
   "config",
@@ -115,15 +113,11 @@ export class Application extends Engine {
     return new this(initialVariableValues, block).runLoadHooksBang();
   }
 
-  static override register(subclass: typeof Application, calledFrom?: string): void {
-    const fresh = !_registered.has(subclass);
-    super.register(subclass, calledFrom);
-    Trails.appClass = subclass;
-    if (fresh) {
-      _registered.add(subclass);
-      this.addLibToLoadPathBang(subclass.findRoot(subclass.calledFrom()));
-      runLoadHooks("before_configuration", subclass);
-    }
+  static override [inherited](base: typeof Application): void {
+    super[inherited](base);
+    Trails.appClass = base;
+    this.addLibToLoadPathBang(this.findRoot(base.calledFrom()));
+    runLoadHooks("before_configuration", base);
   }
 
   static override get config(): Configuration {
@@ -178,9 +172,9 @@ export class Application extends Engine {
 
   get initializers(): Collection {
     const bootstrap = Bootstrap.initializersFor(this);
-    const inherited = super.initializers;
+    const initializers = super.initializers;
     return bootstrap
-      .plus(this.railtiesInitializers(inherited))
+      .plus(this.railtiesInitializers(initializers))
       .plus(Finisher.initializersFor(this));
   }
 

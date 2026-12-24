@@ -182,6 +182,39 @@ describe("ScaffoldGeneratorEngineTypecheckTest", { timeout: 600_000 }, () => {
     }
   });
 
+  it("keeps watching after lib/bukkits.ts raises at boot, and builds once it is repaired", async () => {
+    const root = Dir.mktmpdir("bukkits", File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
+    try {
+      await new PluginHelpers().withNewPlugin(
+        `${root}/bukkits`,
+        "--mountable",
+        "--api",
+        async () => {
+          await quietly(() => rbFBackquote("bin/trails g model thing name:string"));
+          await quietly(() => rbFBackquote("bin/trails db:migrate"));
+          const lib = "lib/bukkits.ts";
+          const source = await File.readAsync(lib);
+          await appendTo(lib, 'throw new Error("boom in lib");\n');
+          await appendTo(
+            "app/models/bukkits/thing.ts",
+            "export const n: number = new Thing().name;\n",
+          );
+          await IO.popen("exec bin/trails build --watch 2>&1", async (primary: PipeIO) => {
+            try {
+              await assertOutput("boom in lib", primary, 100);
+              await File.writeAsync(lib, source);
+              await assertOutput("Type 'string | null' is not assignable", primary, 100);
+            } finally {
+              Process.kill("INT", primary.pid()!);
+            }
+          });
+        },
+      );
+    } finally {
+      await FileUtils.rmRfAsync(root);
+    }
+  });
+
   it("types an isolated engine's route helpers on its own classes and the host's mounted proxy", async () => {
     const root = Dir.mktmpdir("bukkits", File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
     try {

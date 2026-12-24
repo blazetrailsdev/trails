@@ -6,7 +6,7 @@ import {
   underscore,
 } from "@blazetrails/activesupport";
 import { DSL } from "@blazetrails/rake";
-import { extend, include, type Included } from "@blazetrails/ruby-compat/include";
+import { extend, include, inherited, type Included } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbFSend, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -14,7 +14,6 @@ import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { Initializable, type Collection, type InitializableClass } from "./initializable.js";
 import { Configuration } from "./trailtie/configuration.js";
 import { ownState, readOwnState, writeOwnState } from "./trailtie/per-class-state.js";
-import { assertNotSealed } from "./trailtie/configurable.js";
 
 const ABSTRACT_RAILTIES = ["Trails::Railtie", "Trails::Engine", "Trails::Application"];
 
@@ -57,9 +56,11 @@ export class Trailtie {
   static register(subclass: typeof Trailtie): void {
     const superclass = Object.getPrototypeOf(subclass) as typeof Trailtie;
     if (DescendantsTracker.subclasses(superclass).includes(subclass)) return;
-    assertNotSealed(subclass);
-    if (subclass.loadIndex() === undefined) subclass.incrementLoadIndex();
+    const chain: Array<typeof Trailtie> = [];
     for (let klass = subclass; klass !== Trailtie; klass = Object.getPrototypeOf(klass)) {
+      chain.unshift(klass);
+    }
+    for (const klass of chain) {
       DescendantsTracker.registerSubclass(Object.getPrototypeOf(klass), klass);
     }
   }
@@ -88,6 +89,10 @@ export class Trailtie {
 
   static configure<T>(block: (this: Trailtie) => T): T {
     return this.instance().configure(block);
+  }
+
+  static [inherited](subclass: typeof Trailtie): void {
+    subclass.incrementLoadIndex();
   }
 
   /** @internal */
@@ -223,6 +228,9 @@ export function resetTrailtieRegistry(): () => void {
   ]);
   const toPrepareBlocks = [...Configuration._toPrepareBlocks];
   const options = { ...Configuration._options };
+  const eagerLoadNamespaces = [...Configuration._eagerLoadNamespaces];
+  const appGenerators = Configuration._appGenerators;
+  Configuration._appGenerators = appGenerators?.dup();
 
   return () => {
     for (const klass of DescendantsTracker.descendants(Trailtie) as Array<typeof Trailtie>) {
@@ -230,6 +238,9 @@ export function resetTrailtieRegistry(): () => void {
     }
     Configuration._toPrepareBlocks.length = 0;
     Configuration._toPrepareBlocks.push(...toPrepareBlocks);
+    Configuration._eagerLoadNamespaces.length = 0;
+    Configuration._eagerLoadNamespaces.push(...eagerLoadNamespaces);
+    Configuration._appGenerators = appGenerators;
     for (const key of Object.keys(Configuration._options)) delete Configuration._options[key];
     Object.assign(Configuration._options, options);
   };

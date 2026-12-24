@@ -29,6 +29,8 @@ import {
   PROTOCOL_DEFINITION_NAMES,
   PROTOCOL_DEFINITION_ENROLLED_PACKAGES,
   PROTOCOL_CALL_ENROLLED_PACKAGES,
+  HOOK_DEFINITION_ENROLLED_PACKAGES,
+  HOOK_DEFINITION_NAMES,
   rubyCallToTs,
 } from "../lib/conventions.js";
 
@@ -239,6 +241,26 @@ describe("rubyMethodToTsIgnoringSkip", () => {
 
   it("still refuses operators", () => {
     expect(rubyMethodToTsIgnoringSkip("==")).toBeNull();
+  });
+});
+
+describe("HOOK_DEFINITION_NAMES", () => {
+  it("is scored per definition in an enrolled package only", () => {
+    expect(HOOK_DEFINITION_ENROLLED_PACKAGES.has("trailties")).toBe(true);
+    expect(HOOK_DEFINITION_ENROLLED_PACKAGES.has("activerecord")).toBe(false);
+    for (const name of HOOK_DEFINITION_NAMES) {
+      expect(SKIP.has(name)).toBe(true);
+      expect(rubyMethodToTs(name)).toBeNull();
+      expect(rubyMethodToTs(name, undefined, "activerecord")).toBeNull();
+      expect(rubyMethodToTs(name, undefined, "trailties")).not.toBeNull();
+    }
+  });
+
+  it("spells a module hook as its symbol-keyed member", () => {
+    for (const hook of ["included", "extended", "inherited"]) {
+      expect(rubyMethodToTs(hook, undefined, "trailties")).toEqual([`[${hook}]`]);
+    }
+    expect(rubyMethodToTs("method_missing", undefined, "trailties")).toContain("methodMissing");
   });
 });
 

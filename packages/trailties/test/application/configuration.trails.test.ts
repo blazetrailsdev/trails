@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { HTML } from "@blazetrails/html-sanitizer";
 import { Configuration } from "../../lib/application/configuration.js";
 import { Custom } from "../../lib/application/configuration.js";
+import { Configuration as EngineConfiguration } from "../../lib/engine/configuration.js";
 import { RAILS_VERSION } from "../../lib/gem-version.js";
 
 describe("Configuration#loadDefaults 7.1", () => {
@@ -95,5 +96,13 @@ describe("Application::Configuration#paths", () => {
     ]);
     expect(c.paths()).toBe(c.paths());
     expect(c.paths().keys()).toEqual(keys);
+  });
+});
+
+describe("Configuration#generators", () => {
+  it("is app_generators itself, so an application's settings reach an engine's copy", () => {
+    const c = new Configuration(new Pathname("/app"));
+    expect(c.generators()).toBe(c.appGenerators());
+    expect(new EngineConfiguration().generators()).not.toBe(c.appGenerators());
   });
 });

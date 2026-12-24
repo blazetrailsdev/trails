@@ -285,6 +285,8 @@ export {
   rbCModule,
   constDefined,
   constSet,
+  rbDefineModule,
+  rbDefineModuleUnder,
   defineModule,
   Kernel,
   type KernelModule,

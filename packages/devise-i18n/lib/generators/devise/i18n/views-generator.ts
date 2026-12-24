@@ -19,6 +19,7 @@ interface ViewPathTemplatesHost extends Base {
 }
 
 export const ViewPathTemplates = {
+  /** @noRailsEquivalent PERMANENT */
   [included](base: unknown): void {
     const klass = base as typeof Base;
     klass.argument("scope", { required: false, default: null, desc: "The scope to copy views to" });

@@ -30,6 +30,14 @@ interface PluginCreateInfo {
   config: { schema?: string };
 }
 
+interface PasteHost {
+  runWithTemporaryFileUpdate?(
+    rootFile: string,
+    updatedText: string,
+    cb: (updated: ts.Program, original: ts.Program | undefined, file?: ts.SourceFile) => void,
+  ): void;
+}
+
 type Columns = Record<string, Record<string, SchemaColumnValue>>;
 type AppModelsPlugin = TscPlugin & {
   models: ReadonlySet<string>;
@@ -332,15 +340,35 @@ export function init(modules: { typescript: typeof ts }): {
         }
       };
 
+      let pasted: { path: string; text: string } | undefined;
+      const pasteHost = host as PasteHost;
+      const origTemporaryUpdate = pasteHost.runWithTemporaryFileUpdate?.bind(host);
+      pasteHost.runWithTemporaryFileUpdate = (rootFile, updatedText, cb) => {
+        if (origTemporaryUpdate !== undefined && !virtualized.has(rootFile)) {
+          return origTemporaryUpdate(rootFile, updatedText, cb);
+        }
+        const original = info.languageService.getProgram();
+        pasted = { path: rootFile, text: updatedText };
+        info.project.markAsDirty?.();
+        try {
+          const updated = info.languageService.getProgram()!;
+          cb(updated, original, updated.getSourceFile(rootFile));
+        } finally {
+          pasted = undefined;
+          info.project.markAsDirty?.();
+        }
+      };
       host.getScriptVersion = (p) => {
         const version = origGetVersion(p);
         if (!isSource(p)) return version;
+        if (pasted?.path === p) return `${version}+pasted`;
         const { plugin, version: inputs } = pluginFor();
         return plugin !== null && isVirtualized(plugin, p) ? `${version}+${inputs}` : version;
       };
       host.getScriptSnapshot = (p) => {
         const snap = origGetSnapshot(p);
         if (snap === undefined) return snap;
+        if (pasted?.path === p) return tsLib.ScriptSnapshot.fromString(pasted.text);
         const text = snap.getText(0, snap.getLength());
         const out = virtualize(p, text);
         return out === text ? snap : tsLib.ScriptSnapshot.fromString(out);
@@ -419,12 +447,95 @@ function remappedLanguageService(
     typeof at === "number" ? forward(fileName, at) : textRange(fileName, at);
   const spans = (fileName: string, found: readonly ts.TextSpan[]): ts.TextSpan[] =>
     found.filter((s) => !dropped(fileName, s)).map((s) => span(fileName, s));
-  const changes = (fileName: string, edits: readonly ts.TextChange[]): ts.TextChange[] =>
-    edits
-      .filter((e) => !dropped(fileName, e.span))
-      .map((e) => ({ ...e, span: span(fileName, e.span) }));
+  const importClause = (line: string): ts.ImportClause | undefined => {
+    const [statement] = tsLib.createSourceFile("", line, tsLib.ScriptTarget.Latest).statements;
+    return statement && tsLib.isImportDeclaration(statement) ? statement.importClause : undefined;
+  };
+  const insertedImport = (
+    fileName: string,
+    edits: readonly ts.TextChange[],
+  ): { specifier: string; change: ts.TextChange } | undefined => {
+    const v = entry(fileName);
+    const at = edits.find((e) => dropped(fileName, e.span))?.span.start;
+    if (v === undefined || at === undefined) return undefined;
+    const start = v.text.lastIndexOf("\n", at - 1) + 1;
+    const end = v.text.indexOf("\n", at);
+    const line = v.text.slice(start, end);
+    const inserted = /^import type .+ from "(.+)";$/u.exec(line);
+    if (inserted === null) return undefined;
+    const edited = edits
+      .filter((e) => e.span.start >= start && e.span.start + e.span.length <= end)
+      .reverse()
+      .reduce(
+        (text, { span: { start: from, length }, newText }) =>
+          text.slice(0, from - start) + newText + text.slice(from - start + length),
+        line,
+      );
+    const elements = (clause?: ts.ImportClause): readonly ts.ImportSpecifier[] =>
+      clause?.namedBindings !== undefined && tsLib.isNamedImports(clause.namedBindings)
+        ? clause.namedBindings.elements
+        : [];
+    const clause = importClause(edited);
+    if (clause === undefined || clause.isTypeOnly) return undefined;
+    const held = new Set(elements(importClause(line)).map((e) => e.name.text));
+    const names = elements(clause)
+      .filter((e) => !e.isTypeOnly || !held.has(e.name.text))
+      .map((e) => `${e.isTypeOnly ? "type " : ""}${e.name.text}`);
+    const binding = [
+      ...(clause.name === undefined ? [] : [clause.name.text]),
+      ...(names.length === 0 ? [] : [`{ ${names.join(", ")} }`]),
+    ].join(", ");
+    if (binding === "") return undefined;
+    const source = tsLib.createSourceFile(fileName, v.source, tsLib.ScriptTarget.Latest);
+    const imports = source.statements.filter((st) => tsLib.isImportDeclaration(st));
+    const style = imports
+      .map(({ moduleSpecifier }) => (moduleSpecifier as ts.StringLiteral).text)
+      .find((text) => /^\.\.?\//u.test(text));
+    const program = service.getProgram();
+    const isTs =
+      style === undefined
+        ? program?.getCompilerOptions().allowImportingTsExtensions === true
+        : /\.[cm]?tsx?$/u.test(style);
+    let specifier = inserted[1];
+    if (isTs) {
+      const tsx = specifier.replace(/\.js$/u, ".tsx");
+      const isTsx = program?.getSourceFile(File.expandPath(tsx, File.dirname(fileName)));
+      specifier = isTsx ? tsx : specifier.replace(/\.js$/u, ".ts");
+    } else if (style !== undefined && !/\.[cm]?jsx?$/u.test(style)) {
+      specifier = specifier.replace(/\.js$/u, "");
+    }
+    const last = imports.at(-1);
+    const quote = last?.moduleSpecifier.getText(source)[0] ?? '"';
+    const eol = last === undefined ? -1 : v.source.indexOf("\n", last.end);
+    return {
+      specifier,
+      change: {
+        span: { start: eol + 1, length: 0 },
+        newText: `import ${binding} from ${quote}${specifier}${quote};${v.source.includes("\r\n") ? "\r\n" : "\n"}`,
+      },
+    };
+  };
+  const changes = (fileName: string, edits: readonly ts.TextChange[]): ts.TextChange[] => {
+    const added = insertedImport(fileName, edits)?.change;
+    return [
+      ...(added === undefined ? [] : [added]),
+      ...edits
+        .filter((e) => !dropped(fileName, e.span))
+        .map((e) => ({ ...e, span: span(fileName, e.span) })),
+    ];
+  };
   const fileChanges = (edits: readonly ts.FileTextChanges[]): ts.FileTextChanges[] =>
     edits.map((e) => ({ ...e, textChanges: changes(e.fileName, e.textChanges) }));
+  const codeAction = <T extends ts.CodeAction>(action: T): T => {
+    const added = action.changes
+      .map((c) => insertedImport(c.fileName, c.textChanges))
+      .find((found) => found !== undefined);
+    return {
+      ...action,
+      ...(added && { description: `Add import from "${added.specifier}"` }),
+      changes: fileChanges(action.changes),
+    };
+  };
   const classifications = (fileName: string, found: ts.Classifications): ts.Classifications => {
     if (entry(fileName) === undefined) return found;
     const spans: number[] = [];
@@ -537,7 +648,7 @@ function remappedLanguageService(
   proxy.getCodeFixesAtPosition = (fileName, start, end, ...rest) =>
     service
       .getCodeFixesAtPosition(fileName, forward(fileName, start), forward(fileName, end), ...rest)
-      .map((fix) => ({ ...fix, changes: fileChanges(fix.changes) }));
+      .map(codeAction);
   proxy.getCombinedCodeFix = (...args) => {
     const combined = service.getCombinedCodeFix(...args);
     return { ...combined, changes: fileChanges(combined.changes) };
@@ -643,10 +754,7 @@ function remappedLanguageService(
     return (
       (details?.codeActions && {
         ...details,
-        codeActions: details.codeActions.map((action) => ({
-          ...action,
-          changes: fileChanges(action.changes),
-        })),
+        codeActions: details.codeActions.map(codeAction),
       }) ??
       details
     );

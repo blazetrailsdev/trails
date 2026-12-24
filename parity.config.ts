@@ -9,6 +9,7 @@ import {
 import {
   INHERITANCE_SKIP_CLASSES,
   PHRASE_RENAMES,
+  HOOK_DEFINITION_NAMES,
   PROTOCOL_DEFINITION_NAMES,
   SCOPED_SKIP_GROUPS,
   SKIP_GROUPS,
@@ -50,6 +51,7 @@ export default defineParityConfig({
       inheritanceSkipClasses: INHERITANCE_SKIP_CLASSES,
       arityOverrideGroups: [],
       protocolDefinitionNames: PROTOCOL_DEFINITION_NAMES,
+      hookDefinitionNames: HOOK_DEFINITION_NAMES,
       skipGroups: SKIP_GROUPS,
       scopedSkipGroups: SCOPED_SKIP_GROUPS,
     },

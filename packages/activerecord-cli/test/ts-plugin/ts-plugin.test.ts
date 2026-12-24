@@ -521,7 +521,7 @@ describe("activerecord-cli ts-plugin positions", { timeout: 30_000 }, () => {
     .replace(
       "extends ApplicationRecord {\n",
       "extends ApplicationRecord {\n  declare nickname: string;\n",
-    )}export const broken: number = "x";\nexport const   spaced = 1;\nexport const fixed = brokn;\n// TODO: later\nexport function callee(): number {\n  return [1].length;\n}\nexport const caller = (): number => callee();\nexport type Attrs = HashWithIndiff;\n`;
+    )}export const broken: number = "x";\nexport const   spaced = 1;\nexport const fixed = brokn;\n// TODO: later\nexport function callee(): number {\n  return [1].length;\n}\nexport const caller = (): number => callee();\nexport type Attrs = HashWithIndiff;\nexport const favorite = () => Follow;\nexport const follower = () => Follo;\nexport const signIn = (user: User): string | null => user.login;\n`;
 
   function service(): ts.LanguageService {
     const roots = [...ts.sys.readDirectory(`${app}/app/models`, [".ts"]), `${app}/db/schema.ts`];
@@ -556,6 +556,18 @@ describe("activerecord-cli ts-plugin positions", { timeout: 30_000 }, () => {
       config: {},
     });
   }
+
+  const unvirtualized = (fileName: string, text: string): ts.LanguageService =>
+    ts.createLanguageService({
+      getScriptFileNames: () => [fileName],
+      getScriptVersion: () => "1",
+      getScriptSnapshot: () => ts.ScriptSnapshot.fromString(text),
+      getCurrentDirectory: () => app,
+      getCompilationSettings: () => ({ noLib: true, noResolve: true }),
+      getDefaultLibFileName: () => "/lib.d.ts",
+      fileExists: () => false,
+      readFile: () => undefined,
+    });
 
   let ls: ts.LanguageService;
   beforeAll(() => {
@@ -745,6 +757,181 @@ describe("activerecord-cli ts-plugin positions", { timeout: 30_000 }, () => {
     const todo = at("// TODO");
     expect(ls.uncommentSelection(user, { pos: todo, end: todo + 5 })).toEqual([
       { span: { start: todo, length: 2 }, newText: "" },
+    ]);
+  });
+
+  const followImport = {
+    span: { start: userText.indexOf("\nexport class User"), length: 0 },
+    newText: 'import { Follow } from "./follow.ts";\n',
+  };
+
+  it("adds a value import for a completed model that only an inserted import names", () => {
+    const at = userText.indexOf("Follo;") + "Follo".length;
+    const preferences = { includeCompletionsForModuleExports: true };
+    const entry = ls
+      .getCompletionsAtPosition(user, at, preferences)!
+      .entries.find((e) => e.name === "Follow" && e.hasAction)!;
+    const details = ls.getCompletionEntryDetails(
+      user,
+      at,
+      entry.name,
+      {},
+      entry.source,
+      preferences,
+      entry.data,
+    );
+    expect(details!.codeActions).toEqual([
+      {
+        description: 'Add import from "./follow.ts"',
+        changes: [{ fileName: user, textChanges: [followImport] }],
+      },
+    ]);
+  });
+
+  it("adds a value import in the code fix for a model that only an inserted import names", () => {
+    const at = userText.indexOf("Follow;");
+    const [error] = ls.getSemanticDiagnostics(user).filter((d) => d.start === at);
+    expect(error.code).toBe(1361);
+    const options = ts.getDefaultFormatCodeSettings("\n");
+    const fixes = ls.getCodeFixesAtPosition(user, at, at + 6, [error.code], options, {});
+    expect(fixes.map(({ description, changes }) => ({ description, changes }))).toEqual([
+      {
+        description: 'Add import from "./follow.ts"',
+        changes: [{ fileName: user, textChanges: [followImport] }],
+      },
+    ]);
+  });
+
+  it("leaves a call hierarchy item that only inserted text holds out", () => {
+    const at = (text: string): number => userText.indexOf(text);
+    expect(ls.prepareCallHierarchy(user, at("user.login") + "user.".length)).toBeUndefined();
+    expect(ls.provideCallHierarchyOutgoingCalls(user, at("signIn"))).toEqual([]);
+  });
+
+  it("answers indentation, doc comments and brace completion as the source does", () => {
+    const options = { ...ts.getDefaultFormatCodeSettings("\n"), indentSize: 2 };
+    const source = unvirtualized(user, userText);
+    const body = userText.indexOf("return [1]");
+    expect(source.getIndentationAtPosition(user, body, options)).toBe(2);
+    expect(ls.getIndentationAtPosition(user, body, options)).toBe(2);
+
+    const callee = userText.indexOf("export function callee");
+    const template = source.getDocCommentTemplateAtPosition(user, callee, {})!;
+    expect(template.newText).toBe("/** */");
+    expect(ls.getDocCommentTemplateAtPosition(user, callee, {})).toEqual(template);
+
+    const string = userText.indexOf('"x";\n') + 1;
+    expect(ls.isValidBraceCompletionAtPosition(user, string, 123)).toBe(false);
+    expect(ls.isValidBraceCompletionAtPosition(user, body, 123)).toBe(true);
+  });
+
+  it("maps a move-to-file below the inserted declarations", () => {
+    const callee = userText.indexOf("export function callee");
+    const moved = { pos: callee, end: userText.indexOf("export const caller") - 1 };
+    const { newFileName, files } = ls.getMoveToRefactoringFileSuggestions(user, moved, {});
+    expect(newFileName).toBe(`${app}/app/models/callee.ts`);
+    expect(files).toContain(`${app}/app/models/tweet.ts`);
+
+    const comment = userText.indexOf("// TODO: later");
+    expect(ls.preparePasteEditsForFile(user, [{ pos: comment, end: comment + 9 }])).toBe(false);
+    const caller = { pos: moved.end + 1, end: userText.indexOf("export type Attrs") };
+    expect(ls.preparePasteEditsForFile(user, [caller])).toBe(true);
+  });
+
+  it("maps a paste below the inserted declarations and leaves the model's text as it was", () => {
+    const options = ts.getDefaultFormatCodeSettings("\n");
+    const callee = userText.indexOf("export function callee");
+    const rows = "export const rows = new HashWithIndifferentAccess();\n";
+    const { edits } = ls.getPasteEdits(
+      {
+        targetFile: user,
+        pastedText: [rows],
+        pasteLocations: [{ pos: callee, end: callee }],
+        copiedFrom: undefined,
+        preferences: {},
+      },
+      options,
+    );
+    expect(edits.map((e) => [e.fileName, e.textChanges])).toEqual([
+      [
+        user,
+        [
+          {
+            span: { start: userText.indexOf("\nexport class User"), length: 0 },
+            newText: expect.stringMatching(/^import \{ HashWithIndifferentAccess \} from /u),
+          },
+          { span: { start: callee, length: 0 }, newText: rows },
+        ],
+      ],
+    ]);
+    expect(ls.getSemanticDiagnostics(user).map((d) => d.start)).toContain(
+      userText.indexOf("broken"),
+    );
+
+    const caller = {
+      pos: userText.indexOf("export const caller"),
+      end: userText.indexOf("export type Attrs"),
+    };
+    const tweet = `${app}/app/models/tweet.ts`;
+    const tweetText = ts.sys.readFile(tweet)!;
+    const pasted = ls.getPasteEdits(
+      {
+        targetFile: tweet,
+        pastedText: [userText.slice(caller.pos, caller.end)],
+        pasteLocations: [{ pos: tweetText.length, end: tweetText.length }],
+        copiedFrom: { file: user, range: [caller] },
+        preferences: {},
+      },
+      options,
+    ).edits;
+    expect(pasted.map((e) => e.fileName)).toEqual([tweet]);
+    const [imported, body] = pasted[0].textChanges;
+    expect(imported.newText).toBe('import { callee } from "./user.ts";\n');
+    expect(tweetText.slice(0, imported.span.start)).toMatch(/;\n$/u);
+    expect(body).toEqual({
+      span: { start: tweetText.length, length: 0 },
+      newText: userText.slice(caller.pos, caller.end),
+    });
+  });
+
+  it("maps a closing tag and linked editing in a model's .tsx file", () => {
+    const model = "/app/app/models/post.tsx";
+    const text =
+      'import { Base } from "@blazetrails/activerecord";\nexport class Post extends Base {}\nexport const open = <div>;\n';
+    const closed = text.replace("<div>;", "<div></div>;");
+    const serviceFor = (source: string): ts.LanguageService => {
+      const files: Record<string, string> = {
+        [model]: source,
+        "/app/db/schema.ts":
+          'await Schema.get(8).define({ version: 1 }, async (ctx) => {\n  await ctx.createTable("posts", {}, (t) => {\n    t.string("title");\n  });\n});\n',
+      };
+      const host = {
+        getScriptFileNames: () => [model],
+        getScriptVersion: () => "1",
+        getScriptSnapshot: (f: string) =>
+          files[f] === undefined ? undefined : ts.ScriptSnapshot.fromString(files[f]),
+        readFile: (f: string) => files[f],
+        getCurrentDirectory: () => "/app",
+        getCompilationSettings: () => ({ noLib: true, jsx: ts.JsxEmit.Preserve }),
+        getDefaultLibFileName: () => "/lib.d.ts",
+        fileExists: (f: string) => files[f] !== undefined,
+      } as unknown as ts.LanguageServiceHost;
+      const tsx = init({ typescript: ts }).create({
+        languageService: ts.createLanguageService(host),
+        languageServiceHost: host,
+        project: { getCurrentDirectory: () => "/app" },
+        config: {},
+      });
+      expect(host.getScriptSnapshot(model)!.getLength()).toBeGreaterThan(source.length);
+      return tsx;
+    };
+    const tag = text.indexOf("<div>");
+    expect(serviceFor(text).getJsxClosingTagAtPosition(model, tag + 5)).toEqual({
+      newText: "</div>",
+    });
+    expect(serviceFor(closed).getLinkedEditingRangeAtPosition(model, tag + 2)?.ranges).toEqual([
+      { start: tag + 1, length: 3 },
+      { start: tag + 7, length: 3 },
     ]);
   });
 });

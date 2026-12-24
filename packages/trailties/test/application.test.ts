@@ -46,6 +46,7 @@ import {
   ActionController,
 } from "@blazetrails/actionpack";
 import { Engine } from "../lib/engine.js";
+import { resetTrailtieRegistry } from "../lib/trailtie.js";
 import { Collection } from "../lib/initializable.js";
 import { Root } from "../lib/paths.js";
 import { Trails } from "../lib/trails.js";
@@ -194,6 +195,12 @@ describe("Application", () => {
   });
 
   describe("ensure_generator_templates_added", () => {
+    let restoreRegistry: () => void;
+    beforeEach(() => {
+      restoreRegistry = resetTrailtieRegistry();
+    });
+    afterEach(() => restoreRegistry());
+
     it("unshifts the existent lib/templates paths ahead of the configured ones", async () => {
       installFs(new Set(["/", "/app", "/app/lib", "/app/lib/templates"]), new Set());
       class TemplatesApp extends Application {}
@@ -633,7 +640,9 @@ describe("Application::Configuration", () => {
     expect(c.timeZone).toBe("UTC");
     expect(c.beginningOfWeek).toBe(":monday");
     expect(c.logLevel).toBe("debug");
-    expect(c.publicFileServer).toEqual({ enabled: true, indexName: "index", headers: null });
+    expect(c.publicFileServer.enabled).toBe(true);
+    expect(c.publicFileServer.indexName).toBe("index");
+    expect(c.publicFileServer.headers == null).toBe(true);
     expect(c.assumeSsl).toBe(false);
     expect(c.forceSsl).toBe(false);
     expect(c.hosts).toEqual([]);

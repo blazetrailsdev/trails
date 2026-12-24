@@ -3,6 +3,7 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 export default {
   sources: [{ name: "rails", version: "v8.1.4.1" }],
   units: [{ name: "activemodel", tsRoot: "packages/activemodel/lib", testRoot: "packages/activemodel/test/", privates: true }],
+  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-rails-units" },
   conventions: {
     rubyFileTsOverrideGroups: [
       { reason: "`validations.rb` opens `Validations::ClassMethods` first, so `validates`, `validates!` and their two private helpers bucket under it. trails keeps all four in the file whose name Rails gives them.", files: { "activemodel:validations/validates.rb": "validations/validates.ts" } },

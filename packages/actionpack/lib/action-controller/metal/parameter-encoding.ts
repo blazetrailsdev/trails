@@ -2,7 +2,6 @@ import { ActionController } from "../../namespaces.js";
 import { Concern, extend } from "@blazetrails/activesupport";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { Hash } from "@blazetrails/ruby-compat/hash";
-import { extended } from "@blazetrails/ruby-compat/include";
 import { rbModSingletonP, toS } from "@blazetrails/ruby-compat/object";
 import type { EncodingTemplate } from "../../action-dispatch/http/param-builder.js";
 
@@ -19,19 +18,17 @@ function inherited(this: ParameterEncodingHost, klass: { setupParamEncode(): voi
 }
 
 export const ClassMethods = {
-  [extended](base: ParameterEncodingHost): void {
-    Object.defineProperty(base, "_parameterEncodings", {
-      configurable: true,
-      get(this: Stored) {
-        if (!Object.hasOwn(this, parameterEncodings) && !rbModSingletonP(this)) {
-          inherited.call(Object.getPrototypeOf(this), this as never);
-        }
-        return this[parameterEncodings];
-      },
-      set(this: Stored, value: Hash<string, EncodingTemplate>) {
-        this[parameterEncodings] = value;
-      },
-    });
+  /** @internal */
+  get _parameterEncodings(): Hash<string, EncodingTemplate> {
+    const host = this as unknown as Stored;
+    if (!Object.hasOwn(host, parameterEncodings) && !rbModSingletonP(host)) {
+      inherited.call(Object.getPrototypeOf(host), host as never);
+    }
+    return host[parameterEncodings]!;
+  },
+
+  set _parameterEncodings(value: Hash<string, EncodingTemplate>) {
+    (this as unknown as Stored)[parameterEncodings] = value;
   },
 
   /** @internal */

@@ -49,6 +49,7 @@ async function define<A extends DatabaseAdapter>(
 export const Definition = {
   ClassMethods: { define: defineClassMethod as DefineClassMethod },
   define,
+  /** @noRailsEquivalent PERMANENT */
   [included](base: object): void {
     extend(base, Definition.ClassMethods);
   },

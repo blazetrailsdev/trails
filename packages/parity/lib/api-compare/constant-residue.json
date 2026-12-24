@@ -2081,7 +2081,7 @@
     }
   },
   "trailties": {
-    "rows": 188,
+    "rows": 186,
     "excluded": [
       "application/dummy-config.ts::DummyConfig",
       "commands/build.ts::BuildCommand",
@@ -2263,8 +2263,6 @@
       "test-unit/runner.ts::Runner": "Trails::TestUnit::Runner",
       "test-unit/trailtie.ts::TestUnitRailtie": "Trails::TestUnitRailtie",
       "trailtie.ts::Trailtie": "Trails::Trailtie",
-      "trailtie/configurable.ts::ClassMethods": "Trails::Trailtie::Configurable::ClassMethods",
-      "trailtie/configurable.ts::Configurable": "Trails::Trailtie::Configurable",
       "trailtie/configuration.ts::Configuration": "Trails::Trailtie::Configuration",
       "trailties/action-controller.ts::Trailtie": "ActionController::Railtie",
       "trailties/action-dispatch.ts::Trailtie": "ActionDispatch::Railtie",

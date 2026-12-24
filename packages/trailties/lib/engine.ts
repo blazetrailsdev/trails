@@ -13,6 +13,7 @@ import {
 } from "@blazetrails/activesupport";
 import { uniqBang } from "@blazetrails/ruby-compat/array";
 import { File } from "@blazetrails/ruby-compat/file";
+import { inherited } from "@blazetrails/ruby-compat/include";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { LOAD_PATH, rbFLoad, rbFRequireFile, resolveTsThenJs } from "@blazetrails/ruby-compat/load";
 import { rbModName, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
@@ -89,14 +90,18 @@ export class Engine extends Trailtie {
   }
 
   static override register(base: typeof Trailtie, calledFrom?: string): void {
-    if (!base.isAbstractRailtie()) {
-      const eagerLoadNamespaces = TrailtieConfiguration.eagerLoadNamespaces;
-      /** @inventedArm if — PERMANENT */
-      if (!eagerLoadNamespaces.includes(base)) eagerLoadNamespaces.push(base);
-
-      if (calledFrom !== undefined) (base as typeof Engine).calledFrom(calledFrom);
+    if (calledFrom !== undefined && !base.isAbstractRailtie()) {
+      (base as typeof Engine).calledFrom(calledFrom);
     }
     super.register(base);
+  }
+
+  static override [inherited](base: typeof Trailtie): void {
+    if (!base.isAbstractRailtie()) {
+      TrailtieConfiguration.eagerLoadNamespaces.push(base);
+    }
+
+    super[inherited](base);
   }
 
   static engineName(name?: string): string {

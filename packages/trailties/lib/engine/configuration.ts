@@ -10,7 +10,7 @@ export type RouteSetClass = { newWithConfig(config: Configuration): RouteSet };
 export class Configuration extends RailtieConfiguration {
   private _root: Pathname | null;
   protected _paths?: Root;
-  private _generators?: Generators;
+  protected _generators?: Generators;
 
   middleware: MiddlewareStackProxy | MiddlewareStack = new MiddlewareStackProxy();
   javascriptPath = "javascript";

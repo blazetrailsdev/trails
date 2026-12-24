@@ -17,7 +17,6 @@ import * as m14 from "./rack.js";
 import * as m15 from "./rack/logger.js";
 import * as m16 from "./rack/silence-request.js";
 import * as m17 from "./source-annotation-extractor.js";
-import * as m18 from "./trailtie/configurable.js";
 
 defineConstants([
   [() => m0, "Application", "Trails::Application"],
@@ -51,7 +50,5 @@ defineConstants([
   [() => m17, "Annotation", "Trails::SourceAnnotationExtractor::Annotation"],
   [() => m17, "ParserExtractor", "Trails::SourceAnnotationExtractor::ParserExtractor"],
   [() => m17, "PatternExtractor", "Trails::SourceAnnotationExtractor::PatternExtractor"],
-  [() => m18, "Configurable", "Trails::Trailtie::Configurable"],
-  [() => m18, "ClassMethods", "Trails::Trailtie::Configurable::ClassMethods"],
   [() => m11, "VERSION", "Trails::VERSION"],
 ]);

@@ -36,11 +36,14 @@ export interface Conventions {
   inheritanceSkipClassFqns: ReadonlySet<string>;
   arityOverrideFiles: ReadonlyMap<string, ReadonlySet<string>>;
   protocolDefinitionEnrolledPackages: ReadonlySet<string>;
+  hookDefinitionEnrolledPackages: ReadonlySet<string>;
   protocolCallEnrolledPackages: ReadonlySet<string>;
 }
 
 /** Compiles `config`'s `conventions` and `exempt` for the engine functions above. */
-export function compileConventions(config: ParityConfig): Conventions {
+export function compileConventions(
+  config: Pick<ParityConfig, "conventions" | "packages" | "exempt">,
+): Conventions {
   const tables = config.conventions;
   const arityOverrideFiles = new Map<string, Set<string>>();
   for (const g of tables.arityOverrideGroups) {
@@ -70,6 +73,7 @@ export function compileConventions(config: ParityConfig): Conventions {
     inheritanceSkipClassFqns: new Set(tables.inheritanceSkipClasses.map((c) => c.fqn)),
     arityOverrideFiles,
     protocolDefinitionEnrolledPackages: new Set(enrolledUnits(config, "protocolDefinition")),
+    hookDefinitionEnrolledPackages: new Set(enrolledUnits(config, "hookDefinition")),
     protocolCallEnrolledPackages: new Set(enrolledUnits(config, "protocolCall")),
   };
 }
@@ -384,6 +388,26 @@ export const PROTOCOL_DEFINITION_NAMES: readonly string[] =
   parityConfig.conventions.protocolDefinitionNames;
 
 /**
+ * Ruby's `method_missing` family and module hooks, scored per definition
+ * wherever {@link HOOK_DEFINITION_ENROLLED_PACKAGES} lists the package. Calls
+ * TO them stay unmapped, as {@link PROTOCOL_DEFINITION_NAMES}' do.
+ */
+export const HOOK_DEFINITION_NAMES: readonly string[] =
+  parityConfig.conventions.hookDefinitionNames;
+
+/**
+ * The hooks whose one TS spelling is not the camelized name. A module hook is
+ * keyed by its ruby-compat symbol, which the extractor records as written, and
+ * `respondTo` is `MimeResponds#respond_to` (docs/porting/dispatch.md).
+ */
+const HOOK_DEFINITION_SPELLINGS: ReadonlyMap<string, string> = new Map([
+  ["included", "[included]"],
+  ["extended", "[extended]"],
+  ["inherited", "[inherited]"],
+  ["respond_to?", "isRespondTo"],
+]);
+
+/**
  * Ruby methods parity:api never expects a TS counterpart for, grouped by the
  * reason they're skipped. The grouping is the single source of truth for both
  * the `SKIP` lookup set (below) and the generated conventions doc — keeping the
@@ -421,6 +445,13 @@ export const RUBY_FILE_TS_OVERRIDES: Readonly<Record<string, string>> =
  */
 export const PROTOCOL_DEFINITION_ENROLLED_PACKAGES: ReadonlySet<string> =
   TRAILS_CONVENTIONS.protocolDefinitionEnrolledPackages;
+
+/**
+ * Packages whose {@link HOOK_DEFINITION_NAMES} definitions are scored, on the
+ * terms of {@link PROTOCOL_DEFINITION_ENROLLED_PACKAGES}.
+ */
+export const HOOK_DEFINITION_ENROLLED_PACKAGES: ReadonlySet<string> =
+  TRAILS_CONVENTIONS.hookDefinitionEnrolledPackages;
 
 /**
  * Packages whose Ruby bodies' CALLS to a {@link PROTOCOL_DEFINITION_NAMES} name
@@ -655,8 +686,12 @@ export function rubyMethodToTs(
   pkg?: string,
   conventions: Conventions = TRAILS,
 ): string[] | null {
-  if (conventions.skip.has(name) && !isScoredProtocolDefinition(name, pkg, conventions))
+  if (isScoredHookDefinition(name, pkg, conventions)) {
+    const spelling = HOOK_DEFINITION_SPELLINGS.get(name);
+    if (spelling !== undefined) return [spelling];
+  } else if (conventions.skip.has(name) && !isScoredProtocolDefinition(name, pkg, conventions)) {
     return null;
+  }
   return rubyMethodToTsIgnoringSkip(name, siblingRubyNames, conventions);
 }
 
@@ -690,6 +725,18 @@ function isScoredProtocolDefinition(
     pkg !== undefined &&
     conventions.protocolDefinitionEnrolledPackages.has(pkg) &&
     conventions.tables.protocolDefinitionNames.includes(name)
+  );
+}
+
+function isScoredHookDefinition(
+  name: string,
+  pkg: string | undefined,
+  conventions: Conventions,
+): boolean {
+  return (
+    pkg !== undefined &&
+    conventions.hookDefinitionEnrolledPackages.has(pkg) &&
+    conventions.tables.hookDefinitionNames.includes(name)
   );
 }
 

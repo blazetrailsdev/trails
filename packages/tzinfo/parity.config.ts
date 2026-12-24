@@ -6,6 +6,7 @@ const zoneinfo =
 export default {
   sources: [{ name: "tzinfo", version: "v2.0.6" }],
   units: [{ name: "tzinfo", tsRoot: "packages/tzinfo/lib", testRoot: "packages/tzinfo/test/" }],
+  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units" },
   unportedFiles: [
     { package: "tzinfo", pattern: "/data_sources/zoneinfo_data_source.rb", reason: zoneinfo },
     { package: "tzinfo", pattern: "/data_sources/zoneinfo_reader.rb", reason: zoneinfo },

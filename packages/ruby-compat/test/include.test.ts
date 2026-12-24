@@ -32,11 +32,14 @@ import {
   rbObjIsKindOf,
   constDefined,
   constSet,
+  rbDefineModule,
+  rbDefineModuleUnder,
   constSourceLocation,
   prepend,
   extend,
   included,
   extended,
+  inherited as inheritedHook,
   prepended,
   rbObjClone,
   rbObjDup,
@@ -3430,7 +3433,7 @@ describe("rbClassAllocM", () => {
 
   it("raises TypeError for an allocator that returns another class", () => {
     class Host {}
-    rbDefineAllocFunc(Host, () => ({}) as Host);
+    rbDefineAllocFunc(Host, () => ({}));
     expect(() => rbClassAllocM(Host)).toThrow("wrong instance allocation");
   });
 });
@@ -3498,5 +3501,44 @@ describe("extend and the method cache", () => {
     expect(rbObjRespondTo(obj, "wave")).toBe(true);
     rbFSend(obj, "label=", "b");
     expect(labels).toEqual(["a", "extended b"]);
+  });
+});
+
+describe("rbDefineModule", () => {
+  it("defines the module once and reopens it after that", () => {
+    const mod = rbDefineModule("DefinedModule");
+    try {
+      expect(rbModName(mod)).toBe("DefinedModule");
+      expect(constGet(Object, "DefinedModule")).toBe(mod);
+      expect(rbDefineModule("DefinedModule")).toBe(mod);
+      const nested = rbDefineModuleUnder(mod, "Nested");
+      expect(nested.name).toBe("DefinedModule::Nested");
+      expect(rbDefineModuleUnder(mod, "Nested")).toBe(nested);
+      expect(rbDefineModuleUnder(mod, "Object")).not.toBe(Object);
+    } finally {
+      rbModRemoveConst(Object, "DefinedModule");
+    }
+  });
+
+  it("refuses a name that a class holds", () => {
+    expect(() => rbDefineModule("Object")).toThrow("Object is not a module (Class)");
+  });
+});
+
+describe("extend with an [inherited] member", () => {
+  it("gives the receiver the module's hook and leaves one of its own alone", () => {
+    const seen: string[] = [];
+    const hook = { [inheritedHook]: () => seen.push("module") };
+    class Host {}
+    class Own {
+      static [inheritedHook](): void {
+        seen.push("own");
+      }
+    }
+    for (const host of [Host, Own]) {
+      extend(host, hook);
+      (host as unknown as typeof hook)[inheritedHook]();
+    }
+    expect(seen).toEqual(["module", "own"]);
   });
 });
