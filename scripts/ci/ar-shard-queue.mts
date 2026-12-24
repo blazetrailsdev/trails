@@ -13,18 +13,19 @@
  * leg gets each batch) and records itself in .../owner/<leg>/<i>. A claim
  * POST that got a 5xx or no answer and then 422 on retry may have been this
  * leg's own, so the leg runs that batch: it may run twice, never not at all. Once
- * GitHub keeps refusing ref writes it had accepted earlier in the run, the leg
- * runs every remaining batch itself with no ref recorded, so a batch may run
- * twice but never not at all. A re-run
+ * GitHub refuses a leg's ref write, the leg claims no more and takes its static
+ * share of the remaining batches: batch i goes to leg (i mod total) + 1, as in
+ * a run without a token that may write refs (a fork PR). A claim that was
+ * unanswered before the refusal still runs on the leg that sent it. A re-run
  * leg (attempt > 1) runs the batches it owned, the ones claimed with no owner
  * recorded, and any nobody claimed. About six batches a lane keep a run near
  * 45 calls on GITHUB_TOKEN's 1000-an-hour repository budget. One
  * vitest instance runs every batch a leg claims, so globalSetup and the
- * transform cache are paid once. Without a token that may write refs (a fork
- * PR), batch i goes to leg (i mod total) + 1. The `ci` job deletes a run's
- * refs once it passes, and every run's refs once they are 30 days old.
+ * transform cache are paid once. The `ci` job deletes a run's refs once it
+ * passes, and every run's refs once they are 30 days old.
  */
 import { createVitest, parseCLI, type TestSpecification } from "vitest/node";
+import { shardClaims } from "./ar-shard-claims.mts";
 import { loadDurations, specKey, weigher } from "./duration-sequencer.ts";
 
 const [shardArg, ...vitestArgs] = process.argv.slice(2);
@@ -33,137 +34,13 @@ if (!(index >= 1 && count >= index)) throw new Error("usage: ar-shard-queue.mts 
 
 const { GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_JOB } =
   process.env;
-const queue = `ci-queue/${GITHUB_RUN_ID}/${GITHUB_JOB}`;
-const api = `https://api.github.com/repos/${GITHUB_REPOSITORY}/git`;
-let shared = Boolean(GITHUB_TOKEN && GITHUB_REPOSITORY && GITHUB_RUN_ID);
-
-async function request(method: string, path: string, body?: unknown): Promise<Response> {
-  ambiguous = false;
-  for (let attempt = 1; ; attempt++) {
-    const response = await fetch(`${api}/${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${GITHUB_TOKEN}`,
-        accept: "application/vnd.github+json",
-        "x-github-api-version": "2022-11-28",
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }).catch((error: unknown) => error as Error);
-    const status = response instanceof Response ? response.status : 0;
-    const limited =
-      response instanceof Response &&
-      (status === 429 ||
-        (status === 403 &&
-          (response.headers.has("retry-after") ||
-            response.headers.get("x-ratelimit-remaining") === "0" ||
-            /secondary rate limit/i.test(await response.clone().text()))));
-    const refused =
-      response instanceof Response &&
-      status === 403 &&
-      wroteRef &&
-      /resource not accessible by integration/i.test(await response.clone().text());
-    if (response instanceof Response && !limited && !refused && status < 500) return response;
-    if (attempt === 5 && refused) return response;
-    if (method === "POST" && !limited && !refused) ambiguous = true;
-    if (attempt === 5)
-      throw new Error(
-        `${method} ${path}${body === undefined ? "" : ` ${JSON.stringify(body)}`} failed with ${status}${response instanceof Response ? `: ${await response.text()}` : ""}`,
-      );
-    const retryAfter = response instanceof Response ? response.headers.get("retry-after") : null;
-    const reset = response instanceof Response ? response.headers.get("x-ratelimit-reset") : null;
-    const wait = retryAfter
-      ? Number(retryAfter) * 1000
-      : reset &&
-          response instanceof Response &&
-          response.headers.get("x-ratelimit-remaining") === "0"
-        ? Math.max(0, Number(reset) * 1000 - Date.now())
-        : limited || refused
-          ? 60_000
-          : 2000 * attempt;
-    await new Promise((resolve) => setTimeout(resolve, wait));
-  }
-}
-
-const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
-const QUEUE_AUTHOR = {
-  name: "ci-queue",
-  email: "ci-queue@users.noreply.github.com",
-  date: "2026-01-01T00:00:00Z",
-};
-
-async function commitWithoutWorkflows(): Promise<string | null> {
-  const response = await request("POST", "commits", {
-    message: "ci-queue",
-    tree: EMPTY_TREE,
-    parents: [],
-    author: QUEUE_AUTHOR,
-    committer: QUEUE_AUTHOR,
-  });
-  if (response.status === 201) return ((await response.json()) as { sha: string }).sha;
-  if (response.status !== 403 && response.status !== 404)
-    throw new Error(
-      `creating the queue commit failed with ${response.status}: ${await response.text()}`,
-    );
-  console.log(`::warning title=AR shard queue::commit writes refused; static split`);
-  shared = false;
-  return null;
-}
-
-async function create(ref: string): Promise<boolean> {
-  const response = await request("POST", "refs", { ref: `refs/${ref}`, sha: target });
-  if (response.status === 201 || response.status === 422) wroteRef = true;
-  if (response.status === 201) return true;
-  if (response.status === 422 && ambiguous) {
-    console.log(
-      `::warning title=AR shard queue::${ref} existed on retry after an unanswered POST; running it here`,
-    );
-    return true;
-  }
-  if (response.status === 422) return false;
-  if ((response.status === 403 || response.status === 404) && !wroteRef && !ambiguous) {
-    console.log(`::warning title=AR shard queue::ref writes refused; static split`);
-    shared = false;
-    return false;
-  }
-  const body = await response.text();
-  if (response.status === 403 && /resource not accessible by integration/i.test(body)) {
-    console.log(
-      `::warning title=AR shard queue::${ref} write refused after retries (${body}); running every remaining batch here`,
-    );
-    runAll = true;
-    return true;
-  }
-  throw new Error(`creating ${ref} failed with ${response.status}: ${body}`);
-}
-
-let target: string | null = null;
-let wroteRef = false;
-let ambiguous = false;
-let runAll = false;
-
-async function claim(i: number): Promise<boolean> {
-  if (!shared) return i % count === index - 1;
-  if (runAll) return true;
-  if (!(await create(`${queue}/claim/${i}`))) return shared ? false : claim(i);
-  if (!runAll) await create(`${queue}/owner/${index}/${i}`);
-  return true;
-}
-
-async function refsUnder(prefix: string): Promise<string[]> {
-  const response = await request("GET", `matching-refs/${queue}/${prefix}?per_page=100`);
-  if (!response.ok) throw new Error(`listing ${queue}/${prefix} failed with ${response.status}`);
-  return ((await response.json()) as { ref: string }[]).map(({ ref }) =>
-    ref.slice(`refs/${queue}/${prefix}`.length),
-  );
-}
-
-async function rerunBatches(): Promise<Set<number>> {
-  const owners = (await refsUnder("owner/")).map((rest) => rest.split("/").map(Number));
-  const ownedByAnyone = new Set(owners.map(([, i]) => i));
-  const mine = owners.filter(([leg]) => leg === index).map(([, i]) => i);
-  const orphans = (await refsUnder("claim/")).map(Number).filter((i) => !ownedByAnyone.has(i));
-  return new Set([...mine, ...orphans]);
-}
+const claims = shardClaims({
+  index,
+  count,
+  queue: `ci-queue/${GITHUB_RUN_ID}/${GITHUB_JOB}`,
+  api: `https://api.github.com/repos/${GITHUB_REPOSITORY}/git`,
+  token: GITHUB_REPOSITORY && GITHUB_RUN_ID ? GITHUB_TOKEN || undefined : undefined,
+});
 
 function batches(specs: TestSpecification[], weigh: (spec: TestSpecification) => number) {
   const weighed = specs
@@ -206,10 +83,10 @@ const keepAlive = setInterval(() => {}, 60_000);
 let ran = 0;
 let failed = false;
 try {
-  if (shared) target = await commitWithoutWorkflows();
-  const rerun = shared && Number(GITHUB_RUN_ATTEMPT ?? 1) > 1 ? await rerunBatches() : null;
+  const rerun = Number(GITHUB_RUN_ATTEMPT ?? 1) > 1 ? await claims.rerunBatches() : null;
+  await claims.open();
   for (let i = 0; i < queued.length; i++) {
-    if (rerun ? !rerun.has(i) && !(await claim(i)) : !(await claim(i))) continue;
+    if (!rerun?.has(i) && !(await claims.claim(i))) continue;
     ran += queued[i].length;
     console.log(`::group::batch ${i + 1}/${queued.length} (${queued[i].length} files)`);
     for (const spec of queued[i]) console.log(`  ${specKey(vitest.config.root, spec)}`);

@@ -35,16 +35,23 @@ jobs:
     permissions:
       contents: write
       actions: write
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Tag the version if it has no tag
+        id: tag
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           version="$(jq -r .version packages/trails/package.json)"
           tag="v$version"
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+          tagged="$(git ls-remote --tags origin "refs/tags/$tag" | cut -f1)"
+          if [ -z "$tagged" ] || [ "$tagged" = "$GITHUB_SHA" ]; then
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -n "$tagged" ]; then
             echo "$tag already exists; nothing to do"
             exit 0
           fi
@@ -53,3 +60,33 @@ jobs:
           gh workflow run release.yml --ref "$tag"
           gh workflow run release-perf.yml --ref "$tag" -f new_ref="$tag"
           gh workflow run docs-archive.yml --ref "$tag"
+
+  bump:
+    name: Open the version-bump PR for late packages
+    needs: tag
+    if: ${{ !cancelled() && needs.tag.outputs.version != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: shard-durations
+    concurrency:
+      group: release-version-bump
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.0
+          package-manager-cache: false
+      # SHARD_DURATIONS_TOKEN, because a PR opened with GITHUB_TOKEN starts no
+      # CI. It already pushes a branch and opens a PR in shard-durations.yml.
+      - env:
+          GH_TOKEN: ${{ secrets.SHARD_DURATIONS_TOKEN }}
+          VERSION: ${{ needs.tag.outputs.version }}
+        run: |
+          gh auth setup-git
+          scripts/release/open-version-bump-pr.sh "$VERSION"

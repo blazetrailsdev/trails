@@ -395,7 +395,11 @@ a row, and never re-pin a body you did not re-read
 comparison gate stack (`pnpm parity:comparison --package <unit>`) scoped to each changed package (~20–30s each, a
 quarter of the cores' worth at once; `--jobs=<n>` sets it). When
 `ruby-compat` or `activesupport` changed, `--full` adds the unscoped
-`pnpm parity:api` compare; it does not run the gate stack unscoped.
+`pnpm parity:api` compare; it does not run the gate stack unscoped. When `ruby-compat`
+changed, `--full` also runs the CI checks outside the stack that such a change can red:
+`parity:api:extra` and `parity:api:extra:gate` over every package,
+`parity:promises`, and, after a `pnpm build`, the [size and boot-graph
+checks](#package-size-and-boot-graph).
 The receipt audit and the naming-shape gate run with it, and so does
 `pnpm parity:api:privates:runtime`, which fails when the committed
 `packages/activesupport/test/support/rails-private-methods.generated.ts` is not
@@ -427,6 +431,20 @@ file, and an edit to a TypeScript file that only rewrites a Markdown citation, o
 comment on lines of its own between two statements or class members, with no kept
 tag or directive beside it. A unit with inert changes only is not run, needs no
 pass to be pushed, and leaves every recorded pass standing.
+
+## Package size and boot graph
+
+CI's Build & Type Check job runs both on the build, so run `pnpm build` first.
+
+- `pnpm tsx scripts/package-size/measure.ts` fails when a package's tarball, unpacked
+  size or file count, or the bundle of `Base`, is more than 1% above its row in
+  `scripts/package-size/baseline.json`. Shrink it, or raise that one row by hand with a
+  `reason`; `--tighten` only lowers rows.
+- `pnpm tsx scripts/boot-graph/measure.mts` fails when the example app loads more
+  `ruby-compat` modules at boot than `scripts/boot-graph/baseline.json` allows, when a
+  mark in it rises, or when `scc-map.json` is stale. `--write` updates the map and the
+  counts, and never raises a mark
+  ([README](../scripts/boot-graph/README.md)).
 
 ## What the pre-commit hook regenerates
 

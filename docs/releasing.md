@@ -37,8 +37,15 @@ version, by `.github/workflows/release.yml`.
    before this one, then re-run the job. The release needs no second PR, but
    `main` does: the package keeps its old version there, so
    `scripts/package-publish-shape.test.ts` fails on `main`, and on every PR that
-   runs it, until a PR with `pnpm release:version <version>` merges. Open that
-   PR right after the release. If the job fails before
+   runs it, until its version is set. `release-tag.yml`'s "Open the version-bump
+   PR for late packages" job opens that PR
+   (`scripts/release/open-version-bump-pr.sh`): the diff of
+   `pnpm release:version <version>` on `main`, from the branch
+   `ci/release-version-<version>`. Merge it when green. The job opens nothing
+   when every public package on `main` is at the version, and re-running it
+   never opens a second PR for one version. It uses the
+   `SHARD_DURATIONS_TOKEN` secret, as `shard-durations.yml` does, because a PR
+   opened with the workflow's own `GITHUB_TOKEN` starts no CI. If the job fails before
    tagging, tag the merge commit by hand and push the tag
    (`git tag v<version> <sha> && git push origin v<version>`); a hand-pushed
    tag still publishes and runs release perf. If either dispatch fails after
