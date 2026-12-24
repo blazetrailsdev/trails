@@ -7,6 +7,7 @@ import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import type { Block } from "../client.js";
 import type { CommandHost, Key } from "../commands.js";
 
+type PopOptions = { modifier?: string; count?: number | null };
 type Where = "LEFT" | "RIGHT" | "left" | "right";
 
 export const Lists = {
@@ -159,10 +160,7 @@ export const Lists = {
       modifier = "LEFT",
       count = null,
       ...rest
-    } = (rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}) as {
-      modifier?: string;
-      count?: number | null;
-    };
+    } = (rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}) as PopOptions;
     rbGetKwargs(rest, []);
     const keys = keysAndOptions;
     if (!(modifier === "LEFT" || modifier === "RIGHT")) {
@@ -181,10 +179,7 @@ export const Lists = {
       modifier = "LEFT",
       count = null,
       ...rest
-    } = (rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}) as {
-      modifier?: string;
-      count?: number | null;
-    };
+    } = (rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}) as PopOptions;
     rbGetKwargs(rest, []);
     const keys = keysAndOptions;
     if (!(modifier === "LEFT" || modifier === "RIGHT")) {
