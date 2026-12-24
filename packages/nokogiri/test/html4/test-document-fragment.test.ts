@@ -286,8 +286,7 @@ describe("TestDocumentFragment", () => {
     describe("encoding", () => {
       describe("#fragment", () => {
         it("parses an encoded string", () => {
-          const input = EUC_JP_INPUT;
-          const fragment = HTML4.fragment(input);
+          const fragment = HTML4.fragment(EUC_JP_INPUT);
           expect((fragment.document as Html4Document).encoding).toBe("EUC-JP");
           expect(fragment.content).toBe("こんにちは！");
         });
@@ -303,9 +302,7 @@ describe("TestDocumentFragment", () => {
 
       describe("#parse", () => {
         it("parses an encoded string", () => {
-          const input = EUC_JP_INPUT;
-
-          const fragment = DocumentFragment.parse(input);
+          const fragment = DocumentFragment.parse(EUC_JP_INPUT);
           expect((fragment.document as Html4Document).encoding).toBe("EUC-JP");
           expect(fragment.content).toBe("こんにちは！");
         });
