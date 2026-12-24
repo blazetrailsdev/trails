@@ -71,11 +71,8 @@ export class Config {
     return merged;
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE extractor-does-not-model-private-class-method
-   */
-  static canDupe(value: unknown): boolean {
+  /** @internal */
+  private static canDupe(value: unknown): boolean {
     return !(
       value === true ||
       value === false ||
