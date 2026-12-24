@@ -56,8 +56,9 @@ function augments(file: ts.SourceFile, reference: string): boolean {
  *
  * A `declare module` or `declare global` block can name a declaration of its own
  * file, which the checker reads without asking for the file. Name resolution
- * gets there through the file's `locals`, so reading those consults it. Binding and merging also read them, and
- * neither counts: a type that names a local resolves it again when it is read.
+ * gets there through the file's `locals`, so reading those consults it. Binding
+ * and merging also read them, and neither counts: a type that names a local
+ * resolves it again when it is read.
  */
 export function recordConsulted(program: ts.Program): () => Set<string> {
   const resolving = program as ResolvingProgram;
