@@ -2428,7 +2428,7 @@ describe("CI runs every tooling test suite", () => {
 
   it("puts every package in exactly one promise shard, a new one included", async () => {
     const packages = [...(await readdir(path.join(REPO_ROOT, "packages"))), "scripts", "brand-new"];
-    const filters = (PROMISE_SHARDS as { filter: string }[]).map(({ filter }) => filter);
+    const filters = PROMISE_SHARDS.map(({ filter }) => filter);
     const holds = filters.map((filter) => {
       const [flag, list] = filter.split(" ");
       return (pkg: string) => list.split(",").includes(pkg) === (flag === "--only");
