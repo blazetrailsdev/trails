@@ -27,6 +27,7 @@ const NOT_IN_COMMAND: Record<string, string> = {
       "trails-i18n-locales",
       "unicode-normalize-tables",
       "onigmo-ctype",
+      "sanitize-relaxed",
     ].map((name) => `pnpm vitest scripts/generate-${name}.test.ts`),
     "pnpm mail:parsers",
   ),
