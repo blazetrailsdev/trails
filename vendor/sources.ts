@@ -2002,6 +2002,27 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "launchy",
+    origin: {
+      type: "git",
+      url: "https://github.com/copiousfreetime/launchy.git",
+      ref: "v3.1.1",
+    },
+    packages: [
+      {
+        name: "launchy",
+        libPath: "lib",
+        testPath: "spec",
+        compareApi: false,
+        apiExcludedReason:
+          "not ported: npm open stands in for it (RFC 0424-devise-gallery-example § 4), so no TS tree maps onto it.",
+        compareTests: false,
+        testsExcludedReason:
+          "not ported: npm open's own test suite covers it (RFC 0424-devise-gallery-example § 4).",
+      },
+    ],
+  },
+  {
     name: "letter_opener_web",
     origin: { type: "git", url: "https://github.com/fgrehm/letter_opener_web.git", ref: "v3.0.0" },
     packages: [

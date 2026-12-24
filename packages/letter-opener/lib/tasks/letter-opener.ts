@@ -6,7 +6,7 @@ DSL.namespace("tmp", () => {
   DSL.task(
     "letter-opener",
     block(async () => {
-      await main.rmRf(await Dir.globAsync("tmp/letter_opener/[^.]*"), { verbose: false });
+      await main.rmRf(await Dir.globAsync("tmp/letter-opener/[^.]*"), { verbose: false });
     }),
   );
 

@@ -16,6 +16,7 @@
     "Zlib"
   ],
   "sourcePackages": {
+    "launchy": ["letter-opener"],
     "i18n-spec": ["vitest-matchers"],
     "iso": ["vitest-matchers"],
     "libyaml": ["ruby-compat"],

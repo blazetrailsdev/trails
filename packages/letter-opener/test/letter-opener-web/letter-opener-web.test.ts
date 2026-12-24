@@ -8,7 +8,7 @@ describe("LetterOpenerWeb", () => {
 
   describe(".config", () => {
     it("sets defaults", () => {
-      const expected = Trails.root()!.join("tmp", "letter_opener");
+      const expected = Trails.root()!.join("tmp", "letter-opener");
       expect(LetterOpenerWeb.config().lettersLocation).toEqual(expected);
     });
   });
@@ -37,7 +37,7 @@ describe("LetterOpenerWeb", () => {
 
       LetterOpenerWeb.resetBang();
 
-      const expected = Trails.root()!.join("tmp", "letter_opener");
+      const expected = Trails.root()!.join("tmp", "letter-opener");
       expect(LetterOpenerWeb.config().lettersLocation).toEqual(expected);
     });
   });

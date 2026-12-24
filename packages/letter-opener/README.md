@@ -25,7 +25,7 @@ config.actionMailer.deliveryMethod = "letter_opener";
 config.actionMailer.performDeliveries = true;
 ```
 
-Each mail is written to `tmp/letter_opener` and opened with
+Each mail is written to `tmp/letter-opener` and opened with
 [`open`](https://github.com/sindresorhus/open).
 
 ```ts
@@ -40,12 +40,16 @@ LetterOpener.configure((config) => {
 
 | Option            | What it does                                                   |
 | ----------------- | -------------------------------------------------------------- |
-| `location`        | Where mail is written. The default is `tmp/letter_opener`      |
+| `location`        | Where mail is written. The default is `tmp/letter-opener`      |
 | `messageTemplate` | `"default"` shows the headers; `"light"` shows only the body   |
 | `fileUriScheme`   | A prefix for the path that is opened. The default is no prefix |
 
 `trails tmp:letter-opener` removes the written mail, and `trails tmp:clear` runs
 it too. Set `LAUNCHY_DRY_RUN=true` to print the command and open nothing.
+
+On a machine without a browser, such as a container, the mail is still written.
+The delivery then raises `Launchy.CommandNotFoundError`, whose message has the
+path of the file. Use `letter_opener_web` there.
 
 Without Trails, use it with `@blazetrails/mail`:
 
@@ -54,7 +58,7 @@ import { DeliveryMethod } from "@blazetrails/letter-opener";
 import { Mail } from "@blazetrails/mail";
 
 Mail.defaults(function () {
-  this.deliveryMethod(DeliveryMethod, { location: "/tmp/letter_opener" });
+  this.deliveryMethod(DeliveryMethod, { location: "/tmp/letter-opener" });
 });
 ```
 
@@ -91,8 +95,7 @@ LetterOpenerWeb.configure((config) => {
 
 - The two gems are one package. `letter_opener_web` is the
   `@blazetrails/letter-opener/letter-opener-web` entry.
-- The npm package `open` stands in for the `launchy` gem. It does not report a
-  browser command that starts and then fails, so on a machine without a browser
-  `letter_opener` can write the mail and open nothing. Use `letter_opener_web`
-  there.
+- The npm package `open` stands in for the `launchy` gem. Of launchy's options,
+  only the dry run is supported.
+- Mail is kept in `tmp/letter-opener`, not `tmp/letter_opener`.
 - `Letter`'s readers and `Message`'s renderers return promises.

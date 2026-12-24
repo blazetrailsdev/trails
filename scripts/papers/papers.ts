@@ -74,6 +74,9 @@ export function detectLicense(text: string): string {
   if (/2-clause BSDL|same terms as Ruby/.test(text)) return "BSD-2-Clause OR Ruby";
   const found: string[] = [];
   if (/Permission is hereby granted, free of charge/.test(text)) found.push("MIT");
+  if (/Permission to use, copy, modify, and\/or distribute this software/.test(text)) {
+    found.push("ISC");
+  }
   if (/Apache License[\s\S]{0,80}Version 2\.0/.test(text)) found.push("Apache-2.0");
   if (/Redistribution and use in source and binary forms/.test(text)) {
     found.push(/Neither the name/.test(text) ? "BSD-3-Clause" : "BSD-2-Clause");

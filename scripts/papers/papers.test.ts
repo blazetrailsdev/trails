@@ -127,6 +127,11 @@ describe("licenses", () => {
       "BSD-2-Clause OR Ruby",
     );
     expect(detectLicense("Apache License\n Version 2.0, January 2004")).toBe("Apache-2.0");
+    expect(
+      detectLicense(
+        "Permission to use, copy, modify, and/or distribute this software for any\npurpose",
+      ),
+    ).toBe("ISC");
   });
 
   it("joins trails' MIT with each upstream license", () => {

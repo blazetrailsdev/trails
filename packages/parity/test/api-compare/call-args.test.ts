@@ -187,6 +187,22 @@ describe("compareCallArgs colon-kept Symbol spelling", () => {
     ).toBe("mismatch");
   });
 
+  it("credits a kebab-case segment of a path join", () => {
+    const ruby = site("join", ["str:tmp", "str:letter_opener"]);
+    expect(compareCallArgs(ruby, site("join", ["str:tmp", "str:letter-opener"])).verdict).toBe(
+      "match",
+    );
+    expect(compareCallArgs(ruby, site("join", ["str:tmp", "str:letter-closer"])).verdict).toBe(
+      "mismatch",
+    );
+  });
+
+  it("compares the separator of an Array join exactly", () => {
+    expect(compareCallArgs(site("join", ["str:a_b"]), site("join", ["str:a-b"])).verdict).toBe(
+      "mismatch",
+    );
+  });
+
   it("strips the colon in one direction only", () => {
     expect(compareCallArgs(site("add", ["str::a.b"]), site("add", ["str:a.b"])).verdict).toBe(
       "mismatch",

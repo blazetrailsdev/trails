@@ -15,7 +15,7 @@ export const LetterOpenerWeb = {
   config(): Config {
     if (_config == null) {
       _config = new Config();
-      _config.lettersLocation = TopLevel.Trails!.root()!.join("tmp", "letter_opener");
+      _config.lettersLocation = TopLevel.Trails!.root()!.join("tmp", "letter-opener");
     }
     return _config;
   },
