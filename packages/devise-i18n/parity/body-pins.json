@@ -1,0 +1,10 @@
+[
+{"package":"devise-i18n","rubyFile":"generators/devise/i18n/locale_generator.rb","rubyName":"copy_locale","digest":"91be0191fc17b2cf","ref":"v1.12.1"},
+{"package":"devise-i18n","rubyFile":"generators/devise/i18n/views_generator.rb","rubyName":"copy_views","digest":"4e5d428fbb0a6422","ref":"v1.12.1"},
+{"package":"devise-i18n","rubyFile":"generators/devise/i18n/views_generator.rb","rubyName":"default_target_path","digest":"f0e3f97f5213771a","ref":"v1.12.1"},
+{"package":"devise-i18n","rubyFile":"generators/devise/i18n/views_generator.rb","rubyName":"plural_scope","digest":"4fcc1b3b629e5659","ref":"v1.12.1"},
+{"package":"devise-i18n","rubyFile":"generators/devise/i18n/views_generator.rb","rubyName":"view_directory","digest":"f01dbe8851b2c855","ref":"v1.12.1"},
+{"package":"devise-i18n","rubyFile":"railtie.rb","rubyName":"add","digest":"ebe70470ebf2d444","ref":"v1.12.1"},
+{"package":"devise-i18n","rubyFile":"railtie.rb","rubyName":"pattern_from","digest":"6f0814547f6ae5c1","ref":"v1.12.1"},
+{"package":"devise-i18n","rubyFile":"view_helpers.rb","rubyName":"devise_i18n_fix_model_name_case","digest":"91ec5454914d1538","ref":"v1.12.1"}
+]
