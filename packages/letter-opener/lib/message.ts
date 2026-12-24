@@ -6,7 +6,7 @@ import type { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
-import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
@@ -92,10 +92,11 @@ export class Message {
       }
     }
 
-    const erb = new TSE(await this.template());
-    erb.filename = File.expandPath(`../templates/${this._template}.html.tse`, __FILE__);
-    const result = await erb.result(rbFBinding(this));
-    await File.openAsync(this.filepath(), "w", (f) => f.writeAsync(result));
+    await File.openAsync(this.filepath(), "w", async (f) => {
+      const erb = new TSE(await this.template());
+      erb.filename = File.expandPath(`../templates/${this._template}.html.tse`, __FILE__);
+      await f.writeAsync(await erb.result(rbFBinding(this)));
+    });
 
     this.mail.set(`location_${this.type()}`, this.filepath());
   }
@@ -109,7 +110,7 @@ export class Message {
   }
 
   contentType(): string | null {
-    return ((this._part && this._part.contentType()) || this.mail.contentType()) as string | null;
+    return ((this._part && this._part.contentType()) ?? this.mail.contentType()) as string | null;
   }
 
   body(): string {
@@ -159,8 +160,8 @@ export class Message {
     return /html/.test(this.contentType() ?? "") ? "rich" : "plain";
   }
 
-  encoding(): Encoding {
-    return rbObjEncoding(this.body());
+  encoding(): Encoding | string {
+    return rbObjRespondTo(this.body(), "encoding") ? rbObjEncoding(this.body()) : "utf-8";
   }
 
   autoLink(text: string): string {

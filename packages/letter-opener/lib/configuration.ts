@@ -2,7 +2,7 @@ import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 
 export class Configuration {
-  declare location: string | Pathname | null;
+  location: string | Pathname | null = null;
   messageTemplate: string | null;
   fileUriScheme: string | null;
 
@@ -13,8 +13,6 @@ export class Configuration {
       TopLevel.Trails.root() != null
     ) {
       this.location = TopLevel.Trails.root()!.join("tmp", "letter_opener");
-    } else {
-      this.location = null;
     }
     this.messageTemplate = "default";
     this.fileUriScheme = null;
