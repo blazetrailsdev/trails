@@ -174,6 +174,7 @@ export class ModelName {
     return this.name;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   toStr(): string {
     return this.name;
   }
