@@ -133,7 +133,7 @@ export class ModelConfig {
 
   setup(options: PaperTrailOptions = {}): void {
     options.on ??= ["create", "update", "destroy", "touch"];
-    options.on = [...(rbFArray(options.on) as string[])];
+    options.on = rbFArray(options.on) as string[];
     include(this._modelClass, PaperTrail.Model.InstanceMethods);
     this.setupOptions(options);
     this.setupAssociations(options);

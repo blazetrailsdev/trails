@@ -12,7 +12,7 @@ export class Song extends ApplicationRecord {
   }
 
   get length(): number {
-    return (this.readAttribute("length") as number) / 60;
+    return Math.floor((this.readAttribute("length") as number) / 60);
   }
 
   set length(minutes: number) {

@@ -97,7 +97,6 @@ export function queries(
 
     if (columnType === "text") {
       it("raises error", async () => {
-        await record.saveBang();
         expect(() => record.versions.whereAttributeChanges("name")).toThrow(
           new PaperTrail.UnsupportedColumnType({
             method: "where_attribute_changes",
@@ -206,7 +205,6 @@ export function queries(
 
     if (columnType === "text") {
       it("raises error", async () => {
-        await record.saveBang();
         expect(() => record.versions.whereObjectChanges({ name: "foo" })).toThrow(
           new PaperTrail.UnsupportedColumnType({
             method: "where_object_changes",
@@ -292,7 +290,6 @@ export function queries(
 
     if (columnType === "text") {
       it("raises error", async () => {
-        await record.saveBang();
         expect(() => record.versions.whereObjectChangesFrom({ name: "foo" })).toThrow(
           new PaperTrail.UnsupportedColumnType({
             method: "where_object_changes_from",
@@ -385,7 +382,6 @@ export function queries(
 
     if (columnType === "text") {
       it("raises error", async () => {
-        await record.saveBang();
         expect(() => record.versions.whereObjectChangesTo({ name: "foo" })).toThrow(
           new PaperTrail.UnsupportedColumnType({
             method: "where_object_changes_to",
