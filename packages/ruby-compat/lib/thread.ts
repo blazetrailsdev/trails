@@ -198,16 +198,18 @@ function _withEnclosing<T extends object>(innermost: T | undefined): T[] {
 }
 
 function _ensure<T>(bProc: () => T, eProc: () => void): T {
+  const leave = (value: T) => (eProc(), value);
+  const fail = (error: unknown) => {
+    eProc();
+    throw error;
+  };
   let result: T;
   try {
     result = bProc();
   } catch (error) {
-    eProc();
-    throw error;
+    return fail(error);
   }
-  if (result instanceof Promise) return result.finally(eProc) as T;
-  eProc();
-  return result;
+  return result instanceof Promise ? (result.then(leave, fail) as T) : leave(result);
 }
 
 function _currentBodies(): BlockedBody[] {
