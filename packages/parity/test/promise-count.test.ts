@@ -143,7 +143,7 @@ describe("promise-count gate", () => {
     expect(packages("packages/rack/parity/promise-count-mark.json")).toEqual(["rack"]);
     expect(packages("packages/rack/tsconfig.test.json")).toEqual(["rack"]);
     expect(packages("packages/rack/test/fixtures/app/tsconfig.json")).toEqual(["rack"]);
-    expect(packages("packages/rack/tsconfig.json")).toEqual(["rack", "warden"]);
+    expect(packages("packages/rack/tsconfig.json")).toEqual(["rack", "scripts", "warden"]);
     expect(changedScope(["packages/thor/lib/a.ts", "eslint.config.mjs"], all, closureOf)).toEqual({
       packages: ["thor"],
       widening: ["eslint.config.mjs"],

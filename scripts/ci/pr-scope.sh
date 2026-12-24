@@ -36,7 +36,7 @@ promise_packages() {
   pkgs=$(changed_packages "$files")
   retyped=$(grep -E '^packages/[^/]+/tsconfig[^/]*\.json$' <<<"$files" | grep -vE '/tsconfig\.test[^/]*$' || true)
   if [ -n "$retyped" ]; then
-    pkgs=$(printf '%s\n%s\n' "$pkgs" "$(dependents "$(changed_packages "$retyped")" devDependencies | grep -v /)")
+    pkgs=$(printf '%s\n%s\nscripts\n' "$pkgs" "$(dependents "$(changed_packages "$retyped")" devDependencies | grep -v /)")
   fi
   if grep -q '^scripts/' <<<"$files"; then pkgs=$(printf '%s\nscripts\n' "$pkgs"); fi
   sort -u <<<"$pkgs" | grep . || true
@@ -144,7 +144,7 @@ if [ "${1:-}" = --self-test ]; then
   expect_promises "packages/jwt/parity/promise-count-mark.json" "jwt"
   expect_promises "packages/jwt/tsconfig.test.json" "jwt"
   expect_promises "packages/jwt/test/fixtures/tsconfig.json" "jwt"
-  expect_promises "packages/jwt/tsconfig.json" "jwt oauth2 omniauth-oauth2 web-push"
+  expect_promises "packages/jwt/tsconfig.json" "jwt oauth2 omniauth-oauth2 scripts web-push"
   expect "docs/x.md" promise_shards "[]"
   expect $'packages/activerecord/lib/base.ts\npackages/activerecord/tsconfig.test.json' promise_shards \
     '[{"shard":"activerecord","filter":"--only activerecord"}]'

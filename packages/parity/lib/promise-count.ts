@@ -145,8 +145,10 @@ const PACKAGE_TSCONFIG_RE = /^packages\/([^/]+)\/tsconfig(?!\.test)[^/]*\.json$/
 /**
  * The packages of `all` that `files` re-measure: each one holding a file, and
  * each one that depends on (`closureOf`) a package whose tsconfig changed, a
- * `tsconfig.test*.json` left out. `widening` is the files that re-measure all of them instead. A
- * dependency's source re-measures its dependents on `main` alone.
+ * `tsconfig.test*.json` left out; `scripts`, whose tsconfig references the
+ * packages it imports, counts as depending on each. `widening` is the files
+ * that re-measure all of them instead. A dependency's source re-measures its
+ * dependents on `main` alone.
  */
 export function changedScope(
   files: readonly string[],
@@ -159,7 +161,8 @@ export function changedScope(
     packages: all.filter(
       (pkg) =>
         held.has(pkg) ||
-        (retyped.length > 0 && closureOf(pkg).some((dep) => retyped.includes(dep))),
+        (retyped.length > 0 &&
+          (pkg === "scripts" || closureOf(pkg).some((dep) => retyped.includes(dep)))),
     ),
     widening: files.filter(changesEveryPackage),
   };
