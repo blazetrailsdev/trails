@@ -18,13 +18,14 @@ async function load(checkout: string): Promise<[name: string, fn: Fn][]> {
     "activerecord/dist/attribute-methods/time-zone-conversion.js",
   );
   const { Time } = await dist("date/dist/index.js");
-  const { unpack1 } = await dist("ruby-compat/dist/array.js");
+  const { pack, unpack1 } = await dist("ruby-compat/dist/array.js");
   const { rbObjClone, rbObjDup, rbObjIsKindOf } = await dist("ruby-compat/dist/include.js");
   const { b } = await dist("ruby-compat/dist/string/b.js");
   const { Zlib } = await dist("ruby-compat/dist/zlib.js");
 
   setZone("UTC");
   const bytes = Uint8Array.from({ length: 20_480 }, (_, i) => i * 7);
+  const token = bytes.subarray(0, 32);
   const tags = Array.from({ length: 60 }, (_, i) => `tag${i}`);
   const tagSet = new Set(tags);
   const html = `<div class="message">hello world – 日本</div>\n`.repeat(700);
@@ -38,6 +39,9 @@ async function load(checkout: string): Promise<[name: string, fn: Fn][]> {
 
   return [
     [`unpack1(20 KB, "H*")`, () => unpack1(bytes, "H*")],
+    [`pack([20 KB], "m0")`, () => pack([bytes], "m0")],
+    [`pack([20 KB], "m")`, () => pack([bytes], "m")],
+    [`pack([32 bytes], "m0")`, () => pack([token], "m0")],
     ["rbObjDup(60-element Array)", () => rbObjDup(tags)],
     ["rbObjClone(60-element Array)", () => rbObjClone(tags)],
     ["rbObjDup(60-element Set)", () => rbObjDup(tagSet)],
