@@ -87,8 +87,9 @@ export class DocumentFragment extends Node {
   }
 
   css(...args: unknown[]): NodeSet {
-    if (this.children.length > 0) {
-      return this.children.css(...args);
+    const children = this.children;
+    if (children.length > 0) {
+      return children.css(...args);
     } else {
       return new NodeSet(this.document);
     }

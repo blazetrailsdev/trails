@@ -392,7 +392,9 @@ export class Node {
   get namespaceScopes(): Namespace[] {
     const scopes: Namespace[] = [];
     const seen = new Set<string | null>();
-    for (const node of [this, ...this.ancestors().toA()]) {
+    const nodes: Node[] = [this];
+    for (const node of nodes) {
+      if (node.parent) nodes.push(node.parent);
       if (!node.isElement()) continue;
       for (const ns of node.namespaceDefinitions) {
         if (seen.has(ns.prefix)) continue;

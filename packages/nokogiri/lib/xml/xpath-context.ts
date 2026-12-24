@@ -17,6 +17,7 @@ import { NodeSet } from "./node-set.js";
 import { Namespace } from "./namespace.js";
 import {
   evaluate,
+  NO_CHILDREN,
   toXPathString,
   type FunctionContext,
   type NodeKind,
@@ -104,11 +105,13 @@ function parse5InScopeNamespaces(element: Parse5Element): Record<string, string>
 }
 
 function parse5Children(node: Parse5Node): Parse5Node[] {
-  const children = (node as { childNodes?: Parse5Node[] }).childNodes ?? [];
-  const content = (node as { content?: { childNodes: Parse5Node[] } }).content;
-  return [...children, ...(content?.childNodes ?? [])].filter(
-    (c) => c.nodeName !== "#documentType",
-  );
+  const { childNodes, content } = node as {
+    childNodes?: Parse5Node[];
+    content?: { childNodes: Parse5Node[] };
+  };
+  if (childNodes === undefined) return NO_CHILDREN;
+  const children = childNodes.filter((c) => c.nodeName !== "#documentType");
+  return content === undefined ? children : children.concat(content.childNodes);
 }
 
 const PARSE5_TREE: Tree<Parse5XPathNode> = {
@@ -130,7 +133,7 @@ const PARSE5_TREE: Tree<Parse5XPathNode> = {
     return n;
   },
   children(node) {
-    return isParse5Attr(node) || node instanceof NamespaceNode ? [] : parse5Children(node);
+    return isParse5Attr(node) || node instanceof NamespaceNode ? NO_CHILDREN : parse5Children(node);
   },
   attributes(node) {
     if (isParse5Attr(node) || node instanceof NamespaceNode || !("tagName" in node)) return [];

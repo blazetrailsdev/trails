@@ -1,4 +1,4 @@
-import { rbInspect, rbObjId } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjId, rbObjSingletonClass } from "@blazetrails/ruby-compat/object";
 import { PP } from "@blazetrails/ruby-compat/pp";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
@@ -240,6 +240,28 @@ describe("Nokogiri::XML::Node#dup over libxml2", () => {
     expect(copy.document).toBe(doc2);
     expect("awesome" in copy).toBe(true);
     expect("awesome" in copy.dup()).toBe(false);
+  });
+
+  it("dup drops a singleton method from a decorated node and keeps the decorator", () => {
+    const doc = HTML5.Document.parse("<div></div>");
+    const div = doc.atCss("div")!;
+    Object.assign(rbObjSingletonClass(div).prototype, { mine: () => 1, awesome: () => "own" });
+    doc.decorators(XML.Node).push({ awesome: () => "decorator" });
+    div.decorateBang();
+    div.decorateBang();
+    expect((div as unknown as { mine(): number }).mine()).toBe(1);
+    expect((div as unknown as { awesome(): string }).awesome()).toBe("own");
+    const copy = div.dup();
+    expect("mine" in copy).toBe(false);
+    expect((copy as unknown as { awesome(): string }).awesome()).toBe("decorator");
+  });
+
+  it("the last decorator pushed wins, and a node decorated again keeps the order", () => {
+    const doc = HTML5.Document.parse("<div></div>");
+    doc.decorators(XML.Node).push({ awesome: () => 1, first: () => 1 }, { awesome: () => 2 });
+    const div = doc.atCss("div")! as unknown as Node & { awesome(): number; first(): number };
+    div.decorateBang();
+    expect([div.awesome(), div.first()]).toEqual([2, 1]);
   });
 
   it("frees an unattached copy with its document", () => {

@@ -27,6 +27,12 @@ export interface Tree<N> {
   key(node: N): unknown;
 }
 
+/**
+ * @noRailsEquivalent PERMANENT
+ * @perf 1.1x — PERMANENT
+ */
+export const NO_CHILDREN: never[] = [];
+
 export type Value<N> = N[] | string | number | boolean;
 
 /** @noRailsEquivalent PERMANENT */
@@ -58,6 +64,7 @@ type Token =
 
 type Ast =
   | { type: "binary"; op: string; left: Ast; right: Ast }
+  | { type: "logical"; op: "and" | "or"; operands: Ast[] }
   | { type: "negate"; operand: Ast }
   | { type: "literal"; value: string }
   | { type: "number"; value: number }
@@ -228,12 +235,22 @@ class Parser {
     }
   }
 
+  /** @perf 1.5x — PERMANENT */
+  private logical(next: () => Ast, op: "and" | "or"): Ast {
+    const operands = [next()];
+    while (this.isOp(op)) {
+      this.pos++;
+      operands.push(next());
+    }
+    return operands.length === 1 ? operands[0] : { type: "logical", op, operands };
+  }
+
   private orExpr(): Ast {
-    return this.binary(() => this.andExpr(), ["or"]);
+    return this.logical(() => this.andExpr(), "or");
   }
 
   private andExpr(): Ast {
-    return this.binary(() => this.equalityExpr(), ["and"]);
+    return this.logical(() => this.equalityExpr(), "and");
   }
 
   private equalityExpr(): Ast {
@@ -278,7 +295,12 @@ class Parser {
       if (this.isOp("/") || this.isOp("//")) {
         const steps: Step[] = [];
         this.continuePath(steps);
-        return { type: "path", absolute: false, filter, steps };
+        return {
+          type: "path",
+          absolute: false,
+          filter,
+          steps: collapseDescendantSteps(steps),
+        };
       }
       return filter;
     }
@@ -295,7 +317,7 @@ class Parser {
     }
     steps.push(this.step());
     this.continuePath(steps);
-    return { type: "path", absolute, filter: null, steps };
+    return { type: "path", absolute, filter: null, steps: collapseDescendantSteps(steps) };
   }
 
   private continuePath(steps: Step[]): void {
@@ -420,7 +442,7 @@ const BOOLEAN_FUNCTIONS = new Set([
   "starts-with",
   "lang",
 ]);
-const COMPARISON_OPS = new Set(["=", "!=", "<", ">", "<=", ">=", "and", "or"]);
+const COMPARISON_OPS = new Set(["=", "!=", "<", ">", "<=", ">="]);
 
 function usesContextPosition(ast: Ast): boolean {
   switch (ast.type) {
@@ -428,6 +450,8 @@ function usesContextPosition(ast: Ast): boolean {
       return ast.name === "position" || ast.name === "last" || ast.args.some(usesContextPosition);
     case "binary":
       return usesContextPosition(ast.left) || usesContextPosition(ast.right);
+    case "logical":
+      return ast.operands.some(usesContextPosition);
     case "negate":
       return usesContextPosition(ast.operand);
     case "filter":
@@ -443,6 +467,7 @@ function isPositionIndependent(predicate: Ast): boolean {
   if (usesContextPosition(predicate)) return false;
   switch (predicate.type) {
     case "path":
+    case "logical":
       return true;
     case "binary":
       return COMPARISON_OPS.has(predicate.op);
@@ -456,13 +481,8 @@ function isPositionIndependent(predicate: Ast): boolean {
 }
 
 /** @perf 10x — PERMANENT */
-const collapsedSteps = new WeakMap<Step[], Step[]>();
-
-/** @perf 10x — PERMANENT */
 function collapseDescendantSteps(steps: Step[]): Step[] {
-  let collapsed = collapsedSteps.get(steps);
-  if (collapsed !== undefined) return collapsed;
-  collapsed = [];
+  const collapsed: Step[] = [];
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
     const next = steps[i + 1];
@@ -481,7 +501,6 @@ function collapseDescendantSteps(steps: Step[]): Step[] {
       collapsed.push(step);
     }
   }
-  collapsedSteps.set(steps, collapsed);
   return collapsed;
 }
 
@@ -523,7 +542,7 @@ class Evaluator<N> {
   private readonly childrenCache = new Map<unknown, N[]>();
   /** @perf 3x — PERMANENT */
   private readonly functionCache = new Map<
-    Ast,
+    Ast | string,
     { core: CoreFunction<N> | undefined; fn: XPathFunction<N> | undefined }
   >();
 
@@ -535,7 +554,7 @@ class Evaluator<N> {
     let children = this.childrenCache.get(key);
     if (children === undefined) {
       children = this.tree.children(node);
-      this.childrenCache.set(key, children);
+      if (children !== NO_CHILDREN) this.childrenCache.set(key, children);
     }
     return children;
   }
@@ -707,6 +726,8 @@ class Evaluator<N> {
         return -this.toNum(this.evaluate(ast.operand, node, position, size));
       case "binary":
         return this.binary(ast, node, position, size);
+      case "logical":
+        return this.logical(ast, node, position, size);
       case "call":
         return this.call(ast, node, position, size);
       case "filter": {
@@ -721,19 +742,35 @@ class Evaluator<N> {
 
   /** @perf 1.5x — PERMANENT */
   private test(ast: Ast, node: N, position: number, size: number): boolean {
+    if (ast.type === "logical") return this.logical(ast, node, position, size);
+    if (ast.type === "call" && ast.name === "not" && ast.args.length === 1) {
+      return !this.test(ast.args[0], node, position, size);
+    }
     if (ast.type === "path" && !ast.absolute && ast.filter === null && ast.steps.length === 1) {
       const step = ast.steps[0];
       if (step.axis === "self") {
-        return (
-          this.matches(step, node) &&
-          step.predicates.every((p) => {
-            const value = this.evaluate(p, node, 1, 1);
-            return typeof value === "number" ? value === 1 : this.toBool(value);
-          })
-        );
+        if (!this.matches(step, node)) return false;
+        for (const p of step.predicates) {
+          const value = this.evaluate(p, node, 1, 1);
+          if (!(typeof value === "number" ? value === 1 : this.toBool(value))) return false;
+        }
+        return true;
       }
     }
     return this.toBool(this.evaluate(ast, node, position, size));
+  }
+
+  private logical(
+    ast: Extract<Ast, { type: "logical" }>,
+    node: N,
+    position: number,
+    size: number,
+  ): boolean {
+    const isOr = ast.op === "or";
+    for (const operand of ast.operands) {
+      if (this.test(operand, node, position, size) === isOr) return isOr;
+    }
+    return !isOr;
   }
 
   private binary(
@@ -742,16 +779,6 @@ class Evaluator<N> {
     position: number,
     size: number,
   ): Value<N> {
-    if (ast.op === "or") {
-      return (
-        this.test(ast.left, node, position, size) || this.test(ast.right, node, position, size)
-      );
-    }
-    if (ast.op === "and") {
-      return (
-        this.test(ast.left, node, position, size) && this.test(ast.right, node, position, size)
-      );
-    }
     const left = this.evaluate(ast.left, node, position, size);
     const right = this.evaluate(ast.right, node, position, size);
     switch (ast.op) {
@@ -827,7 +854,7 @@ class Evaluator<N> {
     } else {
       set = [ast.absolute ? this.tree.root(node) : node];
     }
-    for (const step of collapseDescendantSteps(ast.steps)) {
+    for (const step of ast.steps) {
       const next: N[] = [];
       for (const n of set) {
         const indexed = step.nodeLocal === true ? this.nodeLocalDescendants(step, n) : null;
@@ -960,9 +987,10 @@ class Evaluator<N> {
     if (ast.name === "not" && ast.args.length === 1) {
       return !this.test(ast.args[0], node, position, size);
     }
-    let resolved = this.functionCache.get(ast);
+    const colon = ast.name.indexOf(":");
+    const cacheKey = colon === -1 ? ast : ast.name;
+    let resolved = this.functionCache.get(cacheKey);
     if (resolved === undefined) {
-      const colon = ast.name.indexOf(":");
       let uri: string | null = null;
       let local = ast.name;
       if (colon !== -1) {
@@ -978,9 +1006,10 @@ class Evaluator<N> {
         core !== undefined
           ? { core: core as unknown as CoreFunction<N>, fn: undefined }
           : { core: undefined, fn: this.ctx.lookupFunction(local, uri) };
-      this.functionCache.set(ast, resolved);
+      this.functionCache.set(cacheKey, resolved);
     }
-    const args = ast.args.map((a) => this.evaluate(a, node, position, size));
+    const args: Value<N>[] = [];
+    for (const a of ast.args) args.push(this.evaluate(a, node, position, size));
     if (resolved.core !== undefined) {
       return resolved.core.call(this, { node, position, size }, args);
     }

@@ -5,6 +5,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import {
+  FL_SINGLETON,
   rbBuiltinClassName,
   rbModUndefMethod,
   rbObjClassname,
@@ -55,8 +56,9 @@ import { XPathVisitor } from "../css/xpath-visitor.js";
 
 type Parse5Document = DefaultTreeAdapterMap["document"];
 
-const decoratorMethods = new WeakSet<object>();
-const decoratorNames = new Set<string>();
+/** @perf 2x — PERMANENT */
+const singletonProtos = new WeakMap<object, WeakMap<object, object>>();
+const singletonMods = new WeakMap<object, object>();
 
 export class Document extends Node {
   declare css: (...args: unknown[]) => NodeSet;
@@ -563,14 +565,13 @@ export class Document extends Node {
    * @perf 1.4x — PERMANENT
    */
   _undecorate<T extends object>(node: T): T {
-    for (const name of decoratorNames) {
-      const value = Object.getOwnPropertyDescriptor(node, name)?.value;
-      if (decoratorMethods.has(value)) Reflect.deleteProperty(node, name);
-    }
-    return node;
+    let proto = Object.getPrototypeOf(node) as object;
+    if (!singletonMods.has(proto)) return node;
+    while (singletonMods.has(proto)) proto = Object.getPrototypeOf(proto) as object;
+    return Object.setPrototypeOf(node, proto) as T;
   }
 
-  /** @perf 1.9x — PERMANENT */
+  /** @perf 2x — PERMANENT */
   decorate(node: object): void {
     if (this._decorators == null) return;
 
@@ -578,12 +579,28 @@ export class Document extends Node {
       if (!(node instanceof (klass as typeof Node))) continue;
 
       for (const mod of list) {
-        for (const [name, value] of Object.entries(mod)) {
-          if (typeof value !== "function") continue;
-          decoratorNames.add(name);
-          decoratorMethods.add(value);
-          Object.defineProperty(node, name, { value, writable: true, configurable: true });
+        const singleton = Object.getPrototypeOf(node) as object;
+        const obj = Object.hasOwn(singleton, FL_SINGLETON) ? singleton : node;
+        const klass = Object.getPrototypeOf(obj) as object;
+        let o = klass;
+        while (singletonMods.has(o) && singletonMods.get(o) !== mod) {
+          o = Object.getPrototypeOf(o) as object;
         }
+        if (singletonMods.has(o)) continue;
+
+        let protos = singletonProtos.get(klass);
+        if (protos === undefined) singletonProtos.set(klass, (protos = new WeakMap()));
+        let proto = protos.get(mod);
+        if (proto === undefined) {
+          proto = Object.create(klass) as object;
+          for (const [name, value] of Object.entries(mod)) {
+            if (typeof value !== "function") continue;
+            Object.defineProperty(proto, name, { value, writable: true, configurable: true });
+          }
+          singletonMods.set(proto, mod);
+          protos.set(mod, proto);
+        }
+        Object.setPrototypeOf(obj, proto);
       }
     }
   }
