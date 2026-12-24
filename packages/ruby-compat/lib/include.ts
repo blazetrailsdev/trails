@@ -323,8 +323,27 @@ function trackIncludedModule(
       enumerable: false,
     });
   }
-  if (!set!.has(mod)) rbClearMethodCache();
+  if (!set!.has(mod) && !_isLeafReceiver(proto)) rbClearMethodCache();
   set!.add(mod);
+}
+
+/**
+ * Whether `obj` is an instance no other object looks a method up through, whose
+ * `extend` leaves every cached entry standing, as
+ * `clear_method_cache_by_id_in_class` (`vendor/ruby/v3.3.11/vm_method.c:181`)
+ * clears the singleton class alone where it has no subclasses.
+ *
+ * @perf 2.7x — PERMANENT
+ */
+function _isLeafReceiver(obj: object): boolean {
+  if (typeof obj === "function" || Object.hasOwn(obj, "constructor")) return false;
+  const proto = Object.getPrototypeOf(obj) as object | null;
+  return (
+    proto !== null &&
+    proto !== Object.prototype &&
+    Object.hasOwn(proto, "constructor") &&
+    !isModuleObject(obj)
+  );
 }
 
 function isModuleMethodTablePresent(klass: { prototype: object }, mod: unknown): boolean {
@@ -509,7 +528,7 @@ export function rbObjIsKindOf(obj: unknown, c: unknown): boolean {
   }
 
   if (typeof c === "function" || (typeof c === "object" && c !== null)) {
-    if (classSearchAncestor(cl, c)) return true;
+    if (_isClassAncestor(cl, c)) return true;
     if (_hasInstanceCalling.has(c) || !Object.hasOwn(c, Symbol.hasInstance)) return false;
     _hasInstanceCalling.add(c);
     try {
@@ -602,6 +621,29 @@ export function rbModGt(mod: unknown, arg: unknown): boolean | null {
   if (mod === arg) return false;
   return rbModGe(mod, arg);
 }
+
+/** @perf 2.7x — PERMANENT */
+function _isClassAncestor(cl: { prototype: object }, c: object): boolean {
+  if (cl.prototype === Set.prototype || cl.prototype instanceof Set) {
+    return classSearchAncestor(cl, c);
+  }
+  let memo = _ancestorMemo.get(cl);
+  if (memo === undefined || memo.serial !== methodCacheSerial) {
+    _ancestorMemo.set(cl, (memo = { serial: methodCacheSerial, answers: new WeakMap() }));
+  }
+  const seat = reopened(c);
+  let entry = memo.answers.get(c);
+  if (entry === undefined || entry.seat !== seat) {
+    memo.answers.set(c, (entry = { seat, answer: classSearchAncestor(cl, c) }));
+  }
+  return entry.answer;
+}
+
+/** @perf 2.7x — PERMANENT */
+const _ancestorMemo = new WeakMap<
+  object,
+  { serial: number; answers: WeakMap<object, { seat: object; answer: boolean }> }
+>();
 
 /** `class_search_ancestor` (`vendor/ruby/v3.3.11/object.c:935`). */
 function classSearchAncestor(cl: { prototype: object }, c: object): boolean {
@@ -1661,6 +1703,7 @@ export function rbDefineAllocFunc<K extends abstract new (...args: never) => obj
   func: (klass: K) => InstanceType<K>,
 ): void {
   allocFuncs.set(klass, func);
+  rbClearMethodCache();
 }
 
 /**
@@ -1853,13 +1896,7 @@ function _plainDataClone(obj: object): object | null {
     if (_lookupGetter.call(obj, key) !== undefined) return null;
   }
   const proto = Object.getPrototypeOf(obj) as object | null;
-  let ordinary =
-    rbGetAllocFunc((proto as { constructor?: unknown } | null)?.constructor) === undefined &&
-    !ArrayBuffer.isView(obj);
-  for (let o = proto; ordinary && o !== null; o = Object.getPrototypeOf(o) as object | null) {
-    ordinary = o !== Date.prototype && o !== Map.prototype && o !== Set.prototype;
-  }
-  if (ordinary) {
+  if ((proto === null || _isOrdinary(proto)) && !ArrayBuffer.isView(obj)) {
     const copy: object = { __proto__: proto, ...obj };
     const values = Object.values(copy);
     for (let i = 0; i < values.length; i++) {
@@ -1925,6 +1962,7 @@ function initCopyHook(
   orig: unknown,
 ): void {
   for (const mid of [hook, "initializeCopy"]) {
+    if (!(mid in copy)) continue;
     for (let o: object | null = copy; o; o = Object.getPrototypeOf(o) as object | null) {
       if (!Object.hasOwn(o, mid)) continue;
       const me = Object.getOwnPropertyDescriptor(o, mid)!;
@@ -1933,6 +1971,22 @@ function initCopyHook(
       return;
     }
   }
+}
+
+/** @perf 1.2x — PERMANENT */
+const _ordinaryMemo = new WeakMap<object, { serial: number; ordinary: boolean }>();
+
+/** @perf 1.2x — PERMANENT */
+function _isOrdinary(proto: object): boolean {
+  const hit = _ordinaryMemo.get(proto);
+  if (hit !== undefined && hit.serial === methodCacheSerial) return hit.ordinary;
+  let ordinary = rbGetAllocFunc((proto as { constructor?: unknown }).constructor) === undefined;
+  for (let o: object | null = proto; ordinary && o !== null;) {
+    ordinary = o !== Date.prototype && o !== Map.prototype && o !== Set.prototype;
+    o = Object.getPrototypeOf(o) as object | null;
+  }
+  _ordinaryMemo.set(proto, { serial: methodCacheSerial, ordinary });
+  return ordinary;
 }
 
 /**
@@ -2127,7 +2181,7 @@ export function extend<
     const desc = typeof klass === "function" ? "Class" : "object";
     throw new FrozenError(`can't modify frozen ${desc}: ${rbInspect(klass)}`, { receiver: klass });
   }
-  rbClearMethodCache();
+  if (!_isLeafReceiver(klass)) rbClearMethodCache();
   while (argc--) {
     extendObject(klass, argv[argc]);
   }

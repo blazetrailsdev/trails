@@ -58,6 +58,8 @@ import {
   rbDefineAllocFunc,
   rbClassAllocM,
 } from "../lib/include.js";
+import { methodCacheSerial } from "../lib/method-cache.js";
+import { rbFSend, rbObjRespondTo } from "../lib/object.js";
 import { rbClassInstanceMethods, rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
 
 type DynMethods = Record<string, (...args: unknown[]) => unknown>;
@@ -3429,5 +3431,86 @@ describe("rbClassAllocM", () => {
     class Host {}
     rbDefineAllocFunc(Host, () => ({}) as Host);
     expect(() => rbClassAllocM(Host)).toThrow("wrong instance allocation");
+  });
+});
+
+describe("extend and the method cache", () => {
+  it("leaves the cache standing when it extends an instance", () => {
+    class Host {
+      greet(): string {
+        return "host";
+      }
+    }
+    const a = new Host();
+    const b = new Host();
+    expect(rbFSend(a, "greet")).toBe("host");
+    expect(rbObjRespondTo(a, "wave")).toBe(false);
+    const serial = methodCacheSerial;
+    const mod = defineModule({
+      greet: () => "extended",
+      wave: () => "wave",
+    });
+    extend(a, mod);
+    expect(methodCacheSerial).toBe(serial);
+    expect(rbFSend(a, "greet")).toBe("extended");
+    expect(rbFSend(a, "wave")).toBe("wave");
+    expect(rbObjRespondTo(a, "wave")).toBe(true);
+    expect(rbObjIsKindOf(a, mod)).toBe(true);
+    expect(rbFSend(b, "greet")).toBe("host");
+    expect(rbObjRespondTo(b, "wave")).toBe(false);
+    expect(rbObjIsKindOf(b, mod)).toBe(false);
+  });
+
+  it("clears the cache when it extends a class or a prototype", () => {
+    class Host {}
+    for (const receiver of [Host, Host.prototype]) {
+      const serial = methodCacheSerial;
+      extend(receiver, { wave: () => "wave" });
+      expect(methodCacheSerial).not.toBe(serial);
+    }
+    expect(rbFSend(new Host(), "wave")).toBe("wave");
+  });
+});
+
+describe("memoized class answers", () => {
+  it("answers kind_of? for a module included after the first ask", () => {
+    class Host {}
+    class Sub extends Host {}
+    const outer = defineModule({});
+    const inner = defineModule({});
+    const obj = new Sub();
+    expect(rbObjIsKindOf(obj, outer)).toBe(false);
+    include(Host, outer);
+    expect(rbObjIsKindOf(obj, outer)).toBe(true);
+    expect(rbObjIsKindOf(obj, inner)).toBe(false);
+    include(Sub, inner);
+    expect(rbObjIsKindOf(obj, inner)).toBe(true);
+  });
+
+  it("copies through an allocator defined after the first copy", () => {
+    class Host {
+      value = 1;
+    }
+    const allocated: Host[] = [];
+    expect(rbObjDup(new Host()).value).toBe(1);
+    rbDefineAllocFunc(Host, (klass) => {
+      const obj = Object.create(klass.prototype) as Host;
+      allocated.push(obj);
+      return obj;
+    });
+    const copy = rbObjDup(new Host());
+    expect(allocated).toEqual([copy]);
+    expect(copy.value).toBe(1);
+  });
+
+  it("reads the class a proxy answers over its target's", () => {
+    class Target {}
+    class Proxied {}
+    expect(rbObjClass(new Target())).toBe(Target);
+    const proxy = new Proxy(new Target(), {
+      get: (target, prop) =>
+        prop === "constructor" ? Proxied : (Reflect.get(target, prop) as unknown),
+    });
+    expect(rbObjClass(proxy)).toBe(Proxied);
   });
 });
