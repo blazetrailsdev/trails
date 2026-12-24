@@ -964,7 +964,7 @@
       ]
     },
     "@blazetrails/redis": {
-      "license": "MIT",
+      "license": "MIT AND BSD-2-Clause",
       "dependencies": [
         "@blazetrails/ruby-compat",
         "ioredis@6.2.0"

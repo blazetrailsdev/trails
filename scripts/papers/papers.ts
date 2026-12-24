@@ -20,6 +20,8 @@ export interface PapersConfig {
   sourcePackages: Record<string, string[]>;
   /** Extra attribution paragraphs, by package directory. */
   notes: Record<string, string>;
+  /** SPDX expression of the code a `notes` entry licenses beyond its upstreams, by package directory. */
+  noteLicenses: Record<string, string>;
 }
 
 interface Upstream {
@@ -85,7 +87,7 @@ function wrap(expr: string): string {
 }
 
 /** trails' own MIT, then each distinct upstream license, in source order. */
-export function packageLicense(upstreams: readonly Upstream[]): string {
+export function packageLicense(upstreams: readonly Pick<Upstream, "license">[]): string {
   const parts = ["MIT"];
   for (const upstream of upstreams) {
     for (const part of upstream.license.split(" AND ").map(wrap)) {
@@ -334,7 +336,10 @@ export async function papers(options: PapersOptions): Promise<PapersResult> {
       problems.push(`${ws.json.name}: NOTICE is out of date`);
       writes.set(noticePath, notice);
     }
-    const license = packageLicense(upstreams);
+    const noteLicense = config.noteLicenses[ws.dir];
+    const license = packageLicense(
+      noteLicense ? [...upstreams, { license: noteLicense }] : upstreams,
+    );
     const files = (ws.json.files as string[] | undefined) ?? [];
     if (ws.json.license !== license || !files.includes("NOTICE")) {
       if (ws.json.license !== license) {
