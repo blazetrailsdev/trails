@@ -8,10 +8,12 @@ import { setManifestDir } from "./manifest-dir.mjs";
 import constructorCreatesNoPromise from "./constructor-creates-no-promise.mjs";
 import expectedFixtures from "./expected-fixtures.mjs";
 import inlinedFromPlacement from "./inlined-from-placement.mjs";
+import noBareRubyCompatImport from "./no-bare-ruby-compat-import.mjs";
 import noFloatingMaybePromise from "./no-floating-maybe-promise.mjs";
 import noFreeformComments from "./no-freeform-comments.mjs";
 import noGetterCalledAsMethod from "./no-getter-called-as-method.mjs";
 import noNativeDate from "./no-native-date.mjs";
+import noNodeBuiltins from "./no-node-builtins.mjs";
 import noProcessBypass from "./no-process-bypass.mjs";
 import noQSuffixPredicate from "./no-q-suffix-predicate.mjs";
 import noRawControlBytes from "./no-raw-control-bytes.mjs";
@@ -37,11 +39,17 @@ export {
 export { sweptFilesInsideUnsweptTrees } from "./no-freeform-comments-scope.mjs";
 
 /**
- * Seats the manifest directory `parityConfig.eslintManifestDir` names,
- * resolved against `rootDir`, the directory holding `parity.config.ts`.
+ * Seats what the rules read for the files under `rootDir`, the directory holding
+ * `parity.config.ts`: the manifests in `parityConfig.eslintManifestDir` and the
+ * `rubyCompatSubpathMap`. Each config in a process seats its own root.
  */
 export function configureParityPlugin(parityConfig, rootDir) {
-  setManifestDir(path.resolve(rootDir, parityConfig.eslintManifestDir));
+  const { eslintManifestDir, rubyCompatSubpathMap } = parityConfig;
+  setManifestDir(
+    path.resolve(rootDir, eslintManifestDir),
+    path.resolve(rootDir),
+    rubyCompatSubpathMap === undefined ? null : path.resolve(rootDir, rubyCompatSubpathMap),
+  );
 }
 
 export default {
@@ -49,10 +57,12 @@ export default {
     "constructor-creates-no-promise": constructorCreatesNoPromise,
     "expected-fixtures": expectedFixtures,
     "inlined-from-placement": inlinedFromPlacement,
+    "no-bare-ruby-compat-import": noBareRubyCompatImport,
     "no-floating-maybe-promise": noFloatingMaybePromise,
     "no-freeform-comments": noFreeformComments,
     "no-getter-called-as-method": noGetterCalledAsMethod,
     "no-native-date": noNativeDate,
+    "no-node-builtins": noNodeBuiltins,
     "no-process-bypass": noProcessBypass,
     "no-q-suffix-predicate": noQSuffixPredicate,
     "no-raw-control-bytes": noRawControlBytes,

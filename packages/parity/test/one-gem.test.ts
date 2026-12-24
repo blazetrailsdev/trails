@@ -32,16 +32,18 @@ describe("GreeterTest", () => {
 describe("a repository that is one gem", () => {
   let root: string;
 
-  const git = (cwd: string, ...args: string[]) => run("git", [...IDENTITY, ...args], { cwd });
-  const parity = (command: string, cwd = root, input = "") => {
-    const running = run("node", [BIN, ...command.split(" ")], {
-      cwd,
-      env: { ...process.env, CI: "", PARITY_OUTPUT_DIR: "", PARITY_CACHE_DIR: `${root}/.cache` },
-    });
-    running.child.stdin?.end(input);
-    return running
+  const unset = { CI: "", PARITY_OUTPUT_DIR: "" };
+  const env = () => ({ ...process.env, ...unset, PARITY_CACHE_DIR: `${root}/.cache` });
+  const git = (cwd: string, ...args: string[]) =>
+    run("git", [...IDENTITY, ...args], { cwd, env: env() });
+  const settled = (running: ReturnType<typeof git>) =>
+    running
       .catch((e: { code: number; stdout: string; stderr: string }) => e)
       .then((r) => ({ code: "code" in r ? r.code : 0, output: r.stdout + r.stderr }));
+  const parity = (command: string, cwd = root, input = "") => {
+    const running = run("node", [BIN, ...command.split(" ")], { cwd, env: env() });
+    running.child.stdin?.end(input);
+    return settled(running);
   };
 
   const readSummary = async () => {
@@ -58,7 +60,8 @@ describe("a repository that is one gem", () => {
     await fs.cp(path.join(import.meta.dirname, "fixtures/one-gem"), root, { recursive: true });
     await fs.rename(path.join(root, "one-gem.eslint.mjs"), path.join(root, "eslint.config.mjs"));
     await fs.mkdir(path.join(root, "node_modules/@blazetrails"), { recursive: true });
-    for (const name of ["eslint", "prettier", "tsx", "typescript-eslint", ".bin"])
+    const tools = "eslint lint-staged prettier tsx typescript typescript-eslint .bin";
+    for (const name of tools.split(" "))
       await fs.symlink(path.join(ROOT_DIR, "node_modules", name), `${root}/node_modules/${name}`);
     for (const name of ["parity", "ruby-compat"])
       await fs.symlink(`${ROOT_DIR}/packages/${name}`, `${root}/node_modules/@blazetrails/${name}`);
@@ -69,7 +72,7 @@ describe("a repository that is one gem", () => {
       ".cache\nnode_modules\nvendor\nupstream\ndist\nparity/output\nparity/eslint\n*.tsbuildinfo\n",
     );
     for (const repo of [path.join(root, "upstream"), root]) {
-      await git(repo, "init", "--quiet");
+      await git(repo, "init", "--quiet", "--initial-branch=main");
       await git(repo, "add", "--all");
       await git(repo, "commit", "--quiet", "--message", "fixture");
     }
@@ -129,6 +132,79 @@ describe("a repository that is one gem", () => {
     expect((await parity("pre-push", root, push)).code).toBe(0);
     expect((await parity("changed")).output).not.toContain("ts-api: exit");
   }, 180_000);
+
+  it("runs each hook of the README, on a change that passes and on one that does not", async () => {
+    const readme = await fs.readFile(path.join(ROOT_DIR, "packages/parity/README.md"), "utf-8");
+    const hooks = [...readme.matchAll(/^`([\w-]+)`:\n\n```sh\n(.+)\n```$/gm)];
+    const names = "pre-commit pre-push post-merge post-rewrite";
+    expect(hooks.map((m) => m[1]).join(" ")).toBe(names);
+    const install = async (only: string) => {
+      for (const [, name, line] of hooks) {
+        const text = `#!/bin/sh\n${only.split(" ").includes(name) ? line : ""}\n`;
+        await fs.writeFile(`${root}/.git/hooks/${name}`, text, { mode: 0o755 });
+      }
+    };
+    const write = (file: string, text: string) => fs.writeFile(path.join(root, file), text);
+    const commit = async (message: string) => {
+      await git(root, "add", "--all");
+      return settled(git(root, "commit", "--message", message));
+    };
+    const says = (code: number, text: string) => ({ code, output: expect.stringContaining(text) });
+
+    await install("pre-commit");
+    await write("notes.md", "a raw \x01 byte\n");
+    expect(await commit("control byte")).toEqual(says(1, "notes.md"));
+    await write("notes.md", "no raw byte\n");
+    await write("lib/farewell.ts", "export class Farewell {}\n");
+    await fs.appendFile(`${root}/lib/index.ts`, 'export { Farewell } from "./farewell.js";\n');
+    expect(await commit("class")).toEqual(says(0, "regenerated and staged"));
+    const committed = (await git(root, "show", "--name-only", "--format=", "HEAD")).stdout;
+    expect(committed).toContain("parity/constant-residue.json");
+    expect((await git(root, "status", "--porcelain")).stdout).toBe("");
+
+    await install("pre-push");
+    const remote = path.join(root, ".cache/remote.git");
+    await git(root, "init", "--quiet", "--bare", remote);
+    const push = () => settled(git(root, "push", remote, "HEAD:refs/heads/x"));
+    expect(await push()).toEqual(says(1, "run `pnpm exec parity changed`"));
+    await parity("changed");
+    expect((await push()).code).toBe(0);
+    await write("lib/farewell.ts", "export class Farewell {}\nexport const n: number = '';\n");
+    await git(root, "commit", "--quiet", "--all", "--message", "type error");
+    expect(await push()).toEqual(says(1, "tsc --build` fails on this tree"));
+    await git(root, "reset", "--quiet", "--hard", "HEAD^");
+
+    await install("post-merge post-rewrite");
+    const lines = Array.from({ length: 9 }, (_, i) => `export const n${i} = ${i};\n`);
+    const both = async (branch: string, start: string, end: string) => {
+      await git(root, "switch", "--quiet", "--force-create", branch, "base");
+      await write("lib/both.ts", [start, ...lines.slice(1, -1), end].join(""));
+      await git(root, "commit", "--quiet", "--all", "--message", branch);
+    };
+    await write("lib/both.ts", lines.join(""));
+    await git(root, "add", "--all");
+    await git(root, "commit", "--quiet", "--message", "base");
+    await git(root, "tag", "base");
+    const linted = async (rewrite: (branch: string) => Promise<{ output: string }>) => {
+      const outputs: string[] = [];
+      for (const first of ["export const a = 1;\n", "export const = 1;\n"]) {
+        await both("feature", first, lines[8]);
+        await both("upstream", lines[0], "export const z = 1;\n");
+        outputs.push((await rewrite("feature")).output);
+      }
+      await git(root, "switch", "--quiet", "main");
+      return outputs;
+    };
+    const reports = ["files lint clean", "LINT ERRORS"].map((s) => expect.stringContaining(s));
+    expect(await linted((name) => settled(git(root, "merge", "--no-edit", name)))).toEqual(reports);
+    expect(await linted((name) => settled(git(root, "rebase", "upstream", name)))).toEqual(reports);
+    await install("");
+  }, 300_000);
+
+  it("names the register it wrote by its path at the root", async () => {
+    const pin = await parity("parity:api:pins:pin --prune");
+    expect(pin).toEqual({ code: 0, output: expect.stringContaining("Wrote parity/body-pins.") });
+  }, 60_000);
 
   it("reds a gate on a new finding", async () => {
     await fs.appendFile(

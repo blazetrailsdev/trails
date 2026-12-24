@@ -2,8 +2,11 @@
  * Where the parity rules read their generated manifests
  * (`rails-private-methods.json`, `rails-test-names.json`, …): the
  * `eslintManifestDir` a `parity.config.ts` names (RFC 0272), seated by
- * `configureParityPlugin` before ESLint runs a rule.
+ * `configureParityPlugin` before ESLint runs a rule. ESLint loads the nearest
+ * config of each file, so one process may hold several; a file reads what the
+ * innermost configured root above it seated.
  */
+import * as fs from "fs";
 import * as path from "path";
 
 const GENERATED = new Set([
@@ -12,19 +15,52 @@ const GENERATED = new Set([
   "rails-test-names.json",
 ]);
 
-let manifestDir = null;
+const seated = new Map();
+let latest = null;
 
-/** Seats the manifest directory, an absolute path. */
-export function setManifestDir(dir) {
-  manifestDir = dir;
+/**
+ * Seats the manifest directory, an absolute path, of the files under `root`,
+ * and the absolute path of the ruby-compat subpath map, if its config names one.
+ */
+export function setManifestDir(dir, root = process.cwd(), subpathMap = null) {
+  latest = { dir, root, subpathMap };
+  seated.set(root, latest);
+}
+
+function configOf(filename) {
+  if (filename === undefined || seated.size < 2) return latest;
+  const file = path.resolve(filename);
+  let nearest = null;
+  for (const config of seated.values())
+    if (file.startsWith(config.root + path.sep) && config.root.length > (nearest?.root.length ?? 0))
+      nearest = config;
+  if (nearest === null)
+    throw new Error(
+      `@blazetrails/parity/eslint: ${file} is under none of the configured roots ` +
+        [...seated.keys()].join(", "),
+    );
+  return nearest;
+}
+
+/** `filename` relative to the root of the config that lints it, with forward slashes. */
+export function relFromRoot(filename) {
+  const root = configOf(filename)?.root ?? process.cwd();
+  return path.relative(root, filename).split(path.sep).join("/");
+}
+
+/** The ruby-compat subpath map of the config that lints `filename`, or null. */
+export function subpathMapPath(filename) {
+  return configOf(filename)?.subpathMap ?? null;
 }
 
 /**
- * The absolute path of manifest `name` under the configured directory, or
- * under `PARITY_OUTPUT_DIR` for the gitignored ones (`lib/output-dir.ts`).
+ * The absolute path of manifest `name` for the linted `filename` (omitted, for
+ * the config seated last), under its configured directory, or under
+ * `PARITY_OUTPUT_DIR` for the gitignored ones (`lib/output-dir.ts`).
  */
-export function manifestPath(name) {
-  if (manifestDir === null) {
+export function manifestPath(name, filename) {
+  const config = configOf(filename);
+  if (config === null) {
     throw new Error(
       `@blazetrails/parity/eslint: no manifest directory for ${name}; ` +
         "call configureParityPlugin(parityConfig, rootDir) first",
@@ -33,5 +69,18 @@ export function manifestPath(name) {
   const moved = process.env.PARITY_OUTPUT_DIR;
   return moved && GENERATED.has(name)
     ? path.join(moved, "eslint", name)
-    : path.join(manifestDir, name);
+    : path.join(config.dir, name);
+}
+
+/** The `files` manifest at `file`; empty when it is absent. */
+export function readManifestFile(file) {
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { files: {} };
+}
+
+const manifests = new Map();
+
+/** {@link readManifestFile}, once a process. */
+export function loadManifestFile(file) {
+  if (!manifests.has(file)) manifests.set(file, readManifestFile(file));
+  return manifests.get(file);
 }

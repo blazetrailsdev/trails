@@ -35,8 +35,8 @@ import {
   isInstanceMember,
   loadManifest,
   manifestAvailable,
-  relFromRepoRoot,
 } from "./rails-private-jsdoc.mjs";
+import { relFromRoot } from "./manifest-dir.mjs";
 import { lineLeadingTagReasons } from "./jsdoc-tag-line.mjs";
 
 /**
@@ -81,6 +81,8 @@ function hasFileLevelReceipt(sourceCode) {
 
 function check(context, node, name) {
   if (!name) return;
+  const filename = context.filename ?? context.getFilename?.();
+  if (!filename) return;
   // No manifest means no information, and this rule's polarity turns that into
   // "every `@internal` is unbacked" — the opposite of `rails-private-jsdoc`,
   // which requires the tag NOWHERE under the same condition. The standalone
@@ -88,15 +90,13 @@ function check(context, node, name) {
   // is genuinely absent and this rule must fail open, exactly as
   // `rails-file-structure-method-order` no-ops there. It goes live in the
   // `rails-comparison` job, which extracts rails-api.json first.
-  if (!manifestAvailable()) return;
+  if (!manifestAvailable(filename)) return;
   // `_`-prefixed names are dropped from the measured surface by name alone
   // (`walkTsFileSurface` in extra-surface.ts), before `internal` is even read.
   // An `@internal` there hides nothing, and a `@noRailsEquivalent` written on
   // one would score STALE, so neither remedy in the message applies.
   if (name.startsWith("_")) return;
   const target = node.parent && node.parent.type === "ExportNamedDeclaration" ? node.parent : node;
-  const filename = context.filename ?? context.getFilename?.();
-  if (!filename) return;
 
   const sourceCode = context.sourceCode ?? context.getSourceCode();
   const comment = attachedJsDoc(target, sourceCode);
@@ -107,8 +107,8 @@ function check(context, node, name) {
   // Backed either file-wide, on the instance half alone (`attribute`,
   // attributes.rb:59 vs :161), or on the enclosing entity alone
   // (`LoaderRecords#load_records`, association.rb:91 vs :197).
-  const manifest = loadManifest();
-  const rel = relFromRepoRoot(filename);
+  const manifest = loadManifest(filename);
+  const rel = relFromRoot(filename);
   if (manifest.files?.[rel]?.includes(name)) return;
   if (manifest.ledgered?.[rel]?.includes(name)) return;
   if (isInstanceMember(node)) {

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const SCRIPT = path.resolve(import.meta.dirname, "lint-rewritten-files.sh");
+const SCRIPT = path.resolve(import.meta.dirname, "../lib/lint-rewritten-files.sh");
 
 let repo: string;
 
@@ -47,6 +47,12 @@ describe("lint-rewritten-files.sh", () => {
     expect(output).toContain("rewritten files lint clean");
     expect(output).not.toContain("LINT ERRORS");
     expect(output).not.toContain("DID NOT COMPLETE");
+  });
+
+  it("runs where parity.config.ts does not load", () => {
+    const bin = path.resolve(SCRIPT, "../../bin/parity.js");
+    fs.writeFileSync(path.join(repo, "parity.config.ts"), 'throw new Error("x");');
+    expect(spawnSync("node", [bin, "lint:rewritten", "amend"], { cwd: repo }).status).toBe(0);
   });
 
   it("reports lint errors on exit 1", () => {

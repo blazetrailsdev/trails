@@ -149,7 +149,7 @@ if [ "${1:-}" = --self-test ]; then
   expect $'packages/activerecord/lib/base.ts\npackages/activerecord/tsconfig.test.json' promise_shards \
     '[{"shard":"activerecord","filter":"--only activerecord"}]'
   expect "packages/brand-new/lib/a.ts" promise_shards "$(jq -c '[.[-1]]' <<<"$ALL_PROMISE_SHARDS")"
-  for file in tsconfig.json pnpm-lock.yaml package.json eslint.config.mjs eslint/no-node-builtins.mjs \
+  for file in tsconfig.json pnpm-lock.yaml package.json eslint.config.mjs eslint/no-raw-sql.mjs \
     packages/parity/eslint/no-swallowed-rejection.mjs parity/promise-count-mark.json; do
     expect "$file" promise_shards "$ALL_PROMISE_SHARDS"
   done

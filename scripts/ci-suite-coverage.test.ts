@@ -334,10 +334,6 @@ function gateRegex(name: string): RegExp {
  *  packages/parity/eslint/rails-private-jsdoc.config.test.mjs is a drift guard between
  *  it and packages/parity/eslint/rails-private-jsdoc.config.mjs, so an isolated change
  *  to the root config must still run the guard.
- *  scripts/ci/check-control-bytes.sh is named for the same reason:
- *  packages/parity/eslint/no-raw-control-bytes.drift.test.mjs is a drift guard between
- *  its byte set and the ESLint rule's, and scripts/ci/ is carved out
- *  of the infra sweep (INFRA_CARVEOUT_RE).
  *
  *  WEBSITE_RE
  *  website_affected gates the Website build (SvelteKit + typedoc +
@@ -554,7 +550,7 @@ function gateRegex(name: string): RegExp {
  *  build-and-typecheck, which no package gate guards, and their tests ride
  *  UNIT_TESTS_RE's `scripts/`; papers/ has its own papers_affected gate.
  *  scripts/boot-graph/scc-map.json is in LINT_ALL_RE because
- *  eslint/no-node-builtins.mjs imports it.
+ *  packages/parity/eslint/no-node-builtins.mjs reads it.
  *
  *  INFRA_CARVEOUT_RE: generate-*.ts
  *  The table generators, by name, write committed files; no lane runs one.
@@ -2381,7 +2377,7 @@ describe("CI runs every tooling test suite", () => {
     const driver = await readFile(path.join(REPO_ROOT, "scripts/ci/pr-scope.sh"), "utf8");
     const all = new RegExp(/^PROMISE_ALL_RE='(.+)'$/m.exec(driver)![1]);
     for (const file of [
-      "eslint/no-node-builtins.mjs",
+      "eslint/no-raw-sql.mjs",
       "packages/parity/eslint/no-swallowed-rejection.mjs",
       "eslint.config.mjs",
       "package.json",

@@ -1,1 +1,1 @@
-bash scripts/lint-rewritten-files.sh "$1"
+node_modules/.bin/parity lint:rewritten "$1"

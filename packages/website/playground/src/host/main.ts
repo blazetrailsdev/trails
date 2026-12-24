@@ -162,16 +162,29 @@ let typeChecking = false;
 let helperNames: string[] = [];
 let bootedSession = 0;
 let checkTimer: ReturnType<typeof setTimeout> | undefined;
+let checkInput: { files: Record<string, string>; helperNames: string[] } | null = null;
 
 const allProblems = (): Problem[] => [...typeWarnings, ...problems];
 
 const CHECK_ATTEMPTS = 3;
 
+function checkInputChanged(): boolean {
+  if (!checkInput || checkInput.helperNames.join() !== helperNames.join()) return true;
+  const before = checkInput.files;
+  const paths = Object.keys(files);
+  return (
+    paths.length !== Object.keys(before).length ||
+    paths.some((path) => !Object.hasOwn(before, path) || before[path] !== files[path])
+  );
+}
+
 /** Phones show no editor, so they load no type checker either: TypeScript and trails-tsc stay off the wire. */
 function checkTypes(attempt = 1): void {
   clearTimeout(checkTimer);
+  if (typeChecking && wide.matches && !checkInputChanged()) return;
   checker?.terminate();
   checker = null;
+  checkInput = null;
   typeChecking = wide.matches;
   $("problems").ariaBusy = String(typeChecking);
   if (!typeChecking) return;
@@ -179,7 +192,8 @@ function checkTypes(attempt = 1): void {
     () => {
       if (!wide.matches) return checkTypes();
       checker = startChecker(attempt);
-      checker.postMessage({ checker: typeCheckUrl, files, helperNames });
+      checkInput = { files: { ...files }, helperNames };
+      checker.postMessage({ checker: typeCheckUrl, ...checkInput });
     },
     300 * 4 ** (attempt - 1),
   );
@@ -197,6 +211,7 @@ function startChecker(attempt: number): Worker {
   const fail = (message: string, retry: boolean) => {
     if (checker !== worker) return;
     stop();
+    checkInput = null;
     if (retry && attempt < CHECK_ATTEMPTS) return checkTypes(attempt + 1);
     $("problems").ariaBusy = "false";
     log("warn", `The type checker stopped: ${message}`);
@@ -571,15 +586,7 @@ async function loadEditor(): Promise<void> {
   wide.removeEventListener("change", onWiden);
   precache([]);
   const { Editor } = await import("./editor.ts");
-  code = new Editor(
-    $("code"),
-    edited,
-    () => {
-      clearTimeout(restartTimer);
-      restart();
-    },
-    () => $("back").focus(),
-  );
+  code = new Editor($("code"), edited, restartByHand, () => $("back").focus());
   Object.assign(globalThis, { playgroundEditor: code });
   if (current) open(current);
   const line = Number(linked.get("line"));
@@ -905,7 +912,7 @@ $("forward").onclick = () => preview.contentWindow?.history.forward();
 $("routes").onclick = () => navigate("/trails/info/routes");
 $("popout").onclick = () => window.open(`${previewPath}${previewLocation() ?? "/"}`, "_blank");
 $("clear").onclick = () => consoleEl.replaceChildren();
-$("run").onclick = () => restart();
+$("run").onclick = restartByHand;
 $("reset-db").onclick = () =>
   askToConfirm(
     "Reset database",
@@ -1289,6 +1296,10 @@ addEventListener("message", (event: MessageEvent) => {
 let bootQueued = false;
 let settleBoot = (): void => {};
 let booting = Promise.resolve();
+function restartByHand(): void {
+  if (checker) checkInput = null;
+  restart();
+}
 function restart(): void {
   clearTimeout(restartTimer);
   if (bootQueued) return;

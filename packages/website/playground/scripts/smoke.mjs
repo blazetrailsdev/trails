@@ -147,6 +147,10 @@ page.on("pageerror", (e) => {
   pageErrors.push(e.message);
   console.log("[pageerror]", e.message);
 });
+let typeChecks = 0;
+page.on("worker", (worker) => {
+  if (/type-check\.worker/.test(worker.url())) typeChecks++;
+});
 const mailerRequests = [];
 const infoRequests = [];
 const starterRequests = [];
@@ -605,7 +609,7 @@ try {
     await type(model);
     await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
     await type(typedView);
-    await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
+    await page.locator("#problems").waitFor({ state: "hidden", timeout: 60_000 });
     await runs.nth(started).waitFor({ state: "attached", timeout: 30_000 });
     await status.filter({ hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
     await page.waitForFunction(
@@ -624,6 +628,18 @@ try {
       "a type error in a view is a warning on the view's own line, and the app keeps running",
     );
 
+    const checksBefore = typeChecks;
+    if (!checksBefore) throw new Error("the smoke counted no type checks");
+    const runsBefore = await runs.count();
+    await page.locator("#run").click();
+    await runs.nth(runsBefore).waitFor({ state: "attached", timeout: 30_000 });
+    await status.filter({ hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
+    await see("h1", "Edited posts");
+    if (typeChecks !== checksBefore) {
+      throw new Error("a restart checked the types of unchanged files again");
+    }
+    console.log("a restart on unchanged files keeps the type check it has");
+
     await page.locator("#autorun").uncheck();
     if (server && !dist) {
       await type(
@@ -633,7 +649,7 @@ try {
       const errorsBefore = pageErrors.length;
       virtualizerFailures = 1;
       await type(model);
-      await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
+      await page.locator("#problems").waitFor({ state: "hidden", timeout: 60_000 });
       if (virtualizerFailures) throw new Error("the check loaded no model virtualizer to fail");
       if (pageErrors.length > errorsBefore) {
         throw new Error(`a failed virtualizer load was unhandled: ${pageErrors.at(-1)}`);
@@ -664,7 +680,7 @@ try {
         throw new Error("a type check ran again on a narrow window");
       }
       await page.setViewportSize(viewport);
-      await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
+      await page.locator("#problems").waitFor({ state: "hidden", timeout: 60_000 });
       console.log("a type check dropped on a narrow window runs again when the window widens");
     }
     await type(

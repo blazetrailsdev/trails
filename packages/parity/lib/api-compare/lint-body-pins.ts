@@ -32,7 +32,7 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { ROOT_DIR } from "./config.js";
+import { ROOT_DIR, bodyPinsLabel } from "./config.js";
 import { packageFolders } from "../config.js";
 import { inScope, scopeMismatch, scopeOf } from "./scope.js";
 import {
@@ -177,7 +177,7 @@ export async function main(argv: string[]): Promise<number> {
     );
     console.error(
       `The method was removed/renamed or the pair stopped matching. Remove the ` +
-        `entr(ies) from packages/<pkg>/parity/body-pins.json:\n`,
+        `entr(ies) from ${bodyPinsLabel("<pkg>")}:\n`,
     );
     for (const s of red.sort((a, b) => keyOf(a).localeCompare(keyOf(b)))) {
       console.error(`  - ${s.package}  ${s.rubyFile}:${s.rubyName}`);

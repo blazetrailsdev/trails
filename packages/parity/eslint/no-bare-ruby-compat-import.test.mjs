@@ -1,6 +1,13 @@
+import * as path from "path";
 import { RuleTester } from "eslint";
 import { describe, expect, it } from "vitest";
-import rule, { ENROLLED, enrolledPackage } from "./no-bare-ruby-compat-import.mjs";
+import { setManifestDir } from "./manifest-dir.mjs";
+import rule, { enrolledLib, enrolledPackages } from "./no-bare-ruby-compat-import.mjs";
+
+const ROOT = path.resolve(import.meta.dirname, "../../..");
+setManifestDir(import.meta.dirname, ROOT);
+setManifestDir("/one-gem/parity/eslint", "/one-gem");
+const ENROLLED = enrolledPackages(import.meta.filename);
 
 const LIB = "packages/activerecord/lib/relation.ts";
 const UNENROLLED = "packages/unenrolled/lib/message.ts";
@@ -90,9 +97,16 @@ tester.run("no-bare-ruby-compat-import", rule, {
 
 describe("no-bare-ruby-compat-import enrollment", () => {
   it("names the package whose lib holds the file", () => {
-    expect(enrolledPackage("/repo/packages/arel/lib/nodes/node.ts")).toBe("arel");
-    expect(enrolledPackage("packages/arel/test/nodes/node.test.ts")).toBeNull();
-    expect(enrolledPackage("packages/unenrolled/lib/message.ts")).toBeNull();
+    const at = (file) => enrolledLib(file, ENROLLED);
+    expect(at("/repo/packages/arel/lib/nodes/node.ts")).toBe("packages/arel/lib");
+    expect(at("packages/arel/test/nodes/node.test.ts")).toBeNull();
+    expect(at("packages/unenrolled/lib/message.ts")).toBeNull();
+  });
+
+  it("enrolls nothing without a list, and the root lib of one gem by `.`", () => {
+    expect(enrolledPackages("/one-gem/lib/a.ts")).toEqual([]);
+    expect(enrolledLib("/one-gem/lib/a.ts", ["."])).toBe("lib");
+    expect(enrolledLib("/one-gem/test/a.test.ts", ["."])).toBeNull();
   });
 
   it("holds the eight packages already at zero, sorted", () => {

@@ -20,9 +20,10 @@
  * rather than autofixed into a call that does not type-check. `crypto` has no
  * Ruby class of its own, so it keeps the `getCrypto()` adapter accessor.
  *
- * Each seat is imported from the ruby-compat subpath that owns it, read from
- * `scripts/boot-graph/scc-map.json` ({@link importSourceFor}): the barrel
- * loads every ruby-compat module, a subpath only what it names (RFC 0192).
+ * Each seat is imported from the ruby-compat subpath that owns it, read from the
+ * `rubyCompatSubpathMap` of `parity.config.ts` ({@link importSourceFor}): the
+ * barrel loads every ruby-compat module, a subpath only what it names (RFC 0192).
+ * A config that names no map gets the barrel.
  *
  * The transforms, each read off the seat's own signature:
  *
@@ -81,14 +82,21 @@ export const RUBY_COMPAT_REPLACEMENTS = {
 };
 
 import { builtinModules } from "node:module";
-import sccMap from "../scripts/boot-graph/scc-map.json" with { type: "json" };
+import { loadManifestFile, subpathMapPath } from "./manifest-dir.mjs";
 
 const RUBY_COMPAT = "@blazetrails/ruby-compat";
 
-/** The ruby-compat subpath that owns `name`, e.g. `@blazetrails/ruby-compat/file`. */
-export function importSourceFor(name) {
-  const owner = sccMap.bindings[name];
-  if (!owner) throw new Error(`no-node-builtins: scc-map.json has no owner for ${name}`);
+/**
+ * The ruby-compat subpath that owns `name`, e.g. `@blazetrails/ruby-compat/file`,
+ * for the linted `filename`; the barrel where its config names no subpath map.
+ */
+export function importSourceFor(name, filename) {
+  const map = subpathMapPath(filename);
+  if (map === null) return RUBY_COMPAT;
+  const { bindings } = loadManifestFile(map);
+  if (!bindings) throw new Error(`no-node-builtins: rubyCompatSubpathMap ${map} is not a map`);
+  const owner = bindings[name];
+  if (!owner) throw new Error(`no-node-builtins: ${map} has no owner for ${name}`);
   return `${RUBY_COMPAT}/${owner.module.replace(/\.js$/, "")}`;
 }
 
@@ -203,9 +211,9 @@ const rule = {
     function replaceNodeImport(fixer, node, names) {
       const fixes = [];
       const localNames = {};
-      const added = [];
+      const added = new Map();
       for (const name of names) {
-        const source = importSourceFor(name);
+        const source = importSourceFor(name, context.filename);
         // Already imported (possibly aliased) — use the local name for rewrites
         const spec = [
           ...findExistingAdapterImports(node, source),
@@ -217,7 +225,7 @@ const rule = {
         if (spec) continue;
         const existing = findExistingAdapterImports(node, source)[0];
         if (!existing) {
-          added.push(`import { ${name} } from "${source}";`);
+          added.set(source, [...(added.get(source) ?? []), name]);
           continue;
         }
         // Existing import uses default/namespace style — bail, can't safely merge
@@ -225,7 +233,10 @@ const rule = {
         const lastSpec = existing.specifiers[existing.specifiers.length - 1];
         fixes.push(fixer.insertTextAfter(lastSpec, `, ${name}`));
       }
-      fixes.push(added.length > 0 ? fixer.replaceText(node, added.join("\n")) : fixer.remove(node));
+      const imports = [...added].map(
+        ([from, all]) => `import { ${all.join(", ")} } from "${from}";`,
+      );
+      fixes.push(added.size > 0 ? fixer.replaceText(node, imports.join("\n")) : fixer.remove(node));
       fixes._localNames = localNames;
       return fixes;
     }
