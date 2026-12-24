@@ -137,6 +137,8 @@ describe("Ruby extractor undescribed examples", () => {
         it { is_expected.not_to be_nil }
         it { is_expected.to_not be_empty }
         it { expect(x).to eq(1) }
+        it { locale_file.should be_a_subset_of('rails/locale/en.yml') }
+        it { locale_file.should_not be_named("x") }
       end
     `);
     expect(Object.keys(cases)).toEqual([
@@ -146,6 +148,8 @@ describe("Ruby extractor undescribed examples", () => {
       "is expected not to be_nil",
       "is expected not to be_empty",
       "expect(x).to eq(1)",
+      "is expected to be_a_subset_of('rails/locale/en.yml')",
+      'is expected not to be_named("x")',
     ]);
   });
 
@@ -328,5 +332,51 @@ describe("Ruby extractor implicit-subject should", () => {
       `),
     );
     expect(names).toEqual(['is expected to have_sent_email.from("a").to("b")']);
+  });
+});
+
+describe("Ruby extractor shared examples outside a shared directory", () => {
+  it("reads them before their callers and expands them at each use", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec-forms-shared-"));
+    try {
+      const write = (file: string, src: string) => {
+        fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+        fs.writeFileSync(path.join(dir, file), src);
+      };
+      write(
+        "unit/a_spec.rb",
+        "describe Foo do\n  it_behaves_like 'one-other forms language'\n  it_behaves_like 'cyrillic'\nend\n",
+      );
+      write(
+        "unit/pluralization/one_other.rb",
+        "shared_examples 'one-other forms language' do\n  it 'has one and other' do\n    x.should == 2\n  end\nend\n",
+      );
+      write(
+        "unit/transliteration/cyrillic.rb",
+        "shared_examples 'cyrillic' do\n  it 'maps letters' do\n    x.should == 2\n  end\nend\n",
+      );
+      write("support/helper.rb", "module Helper\nend\n");
+      const driver = `
+        require_relative ${JSON.stringify(RUBY_SCRIPT)}
+        require "json"
+        dir = ${JSON.stringify(dir)}
+        files = package_test_files("trails-i18n", dir).sort
+        shared, callers = files.partition { |f| shared_example_file?(f) }
+        ex = TestExtractor.new
+        (shared + callers).each { |f| ex.process_file(f, dir) }
+        puts JSON.generate(
+          shared: shared.map { |f| f.delete_prefix(dir + "/") },
+          callers: callers.map { |f| f.delete_prefix(dir + "/") },
+          names: ex.test_files.flat_map { |f| f[:testCases].map { |tc| tc[:description] } },
+        )
+      `;
+      expect(JSON.parse(execFileSync("ruby", ["-e", driver], { encoding: "utf-8" }))).toEqual({
+        shared: ["unit/pluralization/one_other.rb", "unit/transliteration/cyrillic.rb"],
+        callers: ["unit/a_spec.rb"],
+        names: ["has one and other", "maps letters"],
+      });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
