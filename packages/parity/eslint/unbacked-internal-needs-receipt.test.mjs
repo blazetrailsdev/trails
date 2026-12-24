@@ -175,4 +175,30 @@ for (const [label, manifest] of [
   });
 }
 
+// A build from a scoped extraction holds one package's private methods, so an
+// `@internal` anywhere else is not known to be unbacked.
+const SCOPED = {
+  files: { "packages/activemodel/lib/attributes.ts": [] },
+  scope: "packages/activemodel/lib",
+};
+tester.run("unbacked-internal-needs-receipt (scoped manifest)", rule, {
+  valid: [
+    {
+      filename: baseFile,
+      code: `/** @internal */\nexport function computeType() {}\n`,
+      before: () => setManifestForTests(SCOPED),
+      after: () => setManifestForTests(FIXTURE),
+    },
+  ],
+  invalid: [
+    {
+      filename: attributesFile,
+      code: `/** @internal */\nexport function seam() {}\n`,
+      errors: [{ messageId: "unbackedInternal" }],
+      before: () => setManifestForTests(SCOPED),
+      after: () => setManifestForTests(FIXTURE),
+    },
+  ],
+});
+
 console.log("unbacked-internal-needs-receipt: ok");

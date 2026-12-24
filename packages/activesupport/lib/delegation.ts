@@ -113,7 +113,6 @@ export namespace Delegation {
   /**
    * @inventedArm if — PERMANENT
    * @inventedArm throw — PERMANENT
-   * @inventedArm and — PERMANENT
    */
   export function generate<T extends object>(
     owner: T,
@@ -478,7 +477,6 @@ export namespace Delegation {
   const methodMissingLayers = new WeakSet<object>();
 
   /**
-   * @inventedArm then — PERMANENT
    * @inventedArm if — PERMANENT
    * @inventedArm if — PERMANENT
    * @inventedArm throw — PERMANENT

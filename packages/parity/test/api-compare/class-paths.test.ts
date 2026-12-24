@@ -5,10 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ledgeredClassEntries,
   constantResidue,
+  holdTsManifest,
   isReceipted,
   keptResidue,
   neededUnits,
   renderSeatBlock,
+  requireTsManifest,
   runNode,
   seatedRows,
   tabledPaths,
@@ -447,5 +449,42 @@ describe("tabledPaths", () => {
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("requireTsManifest", () => {
+  const seated = async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "ts-manifest-"));
+    const srcDir = path.join(root, "packages/solid-queue/lib");
+    await fs.mkdir(srcDir, { recursive: true });
+    await fs.writeFile(path.join(srcDir, "job.ts"), "export class Job {}\n");
+    const manifest = path.join(root, "ts-api.json");
+    await fs.writeFile(manifest, "{}\n");
+    const roots = [{ dir: "solid-queue", srcDir, distDir: "", configPath: "" }];
+    await holdTsManifest(manifest, roots);
+    const later = async (file: string, text: string) => {
+      await fs.writeFile(path.join(srcDir, file), text);
+      const at = new Date(Date.now() + 60_000);
+      await fs.utimes(path.join(srcDir, file), at, at);
+    };
+    return { root, manifest, roots, later };
+  };
+
+  it("refuses a manifest extracted before a module was merged, naming the command", async () => {
+    const { root, manifest, roots, later } = await seated();
+    await expect(requireTsManifest(manifest, roots)).resolves.toBeUndefined();
+    await later("batch.ts", "export class Batch {}\n");
+    await expect(requireTsManifest(manifest, roots)).rejects.toThrow(
+      /ts-api\.json is stale: run `pnpm parity:api`/,
+    );
+    await fs.rm(root, { recursive: true });
+  });
+
+  it("accepts it after a write of the generated tables", async () => {
+    const { root, manifest, roots, later } = await seated();
+    await later("constants.generated.ts", "export {};\n");
+    await holdTsManifest(manifest, roots);
+    await expect(requireTsManifest(manifest, roots)).resolves.toBeUndefined();
+    await fs.rm(root, { recursive: true });
   });
 });

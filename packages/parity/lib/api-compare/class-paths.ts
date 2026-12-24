@@ -9,15 +9,20 @@
  * the `classpaths` a `const_set` or a module-eval seat wrote, and before
  * `klass.name`.
  *
- *   pnpm parity:class-paths           # rewrite the tables from the walk
- *   pnpm parity:class-paths --record  # rewrite constant-residue.json from the pairing first
+ *   pnpm parity:class-paths           # rewrite constant-residue.json from the pairing,
+ *                                     # then the tables from the walk
+ *   pnpm parity:class-paths --walk    # rewrite the tables alone, for the commit hook: only
+ *                                     # for a change that pairs no class differently
  *   pnpm parity:class-paths --check   # red on a stale table or record, or on a
  *                                     # generated path that disagrees with a seated one
  *   ... --package <pkg>               # one package directory, or that of one api-compare unit
  *
  * The rows are written from `walkConstants`, `constant-residue.json` and
- * `rails-api.json`, which every run requires current. Under `--check` the
- * manifest also drives the pairing, which is
+ * `rails-api.json`. Every run but `--walk` also pairs, which writes or checks the
+ * record, so a write and the `--check` after it read one table. The pairing reads
+ * `rails-api.json` and `ts-api.json`, both required whole and
+ * current: a class missing from either pairs with nothing, and the record would
+ * exclude it. It is
  * compare.ts's own: `rubyFileToTs` for the file and
  * `resolveTsClassForRuby` for the class, so a class gets a path exactly where
  * the inheritance check finds its counterpart.
@@ -45,12 +50,15 @@ import {
   ROOT_DIR,
   ROOT_PACKAGE_NAME,
   TS_ONLY_PACKAGES,
+  apiComparePackageRoots,
   packageDirPath,
   packageSrcDir,
+  type PackageRoots,
 } from "./config.js";
 import { packageParityConfigFiles, vendoredSourceFiles } from "../config.js";
 import { parityConfig } from "../root.js";
 import type { ClassInfo } from "@blazetrails/parity/types";
+import { manifestIsStale, sourceDigest, sourceDigestPath } from "./build-freshness.js";
 import { libEntryFilesManifest } from "../vendored.js";
 import { outputDir } from "../output-dir.js";
 import {
@@ -1865,7 +1873,7 @@ export async function keptResidue(
 
 /**
  * The cross-check: the `rails-api.json` pairing's record against the one on
- * disk (rewritten under `--record`), and its rows against the walk's.
+ * disk (rewritten unless `--check`), and its rows against the walk's.
  */
 async function checkConstantResidue(
   tables: Map<string, ClassPathEntry[]>,
@@ -1939,7 +1947,7 @@ async function checkConstantResidue(
   });
   if (current === next) return;
   if (write) await fs.writeFile(RECORD, next);
-  else stale.push(`${path.relative(ROOT_DIR, RECORD)} (run with --record)`);
+  else stale.push(path.relative(ROOT_DIR, RECORD));
 }
 
 /** The files `extract-ruby-api.rb`'s `ruby_api_inputs` hashes into `inputsHash`, in its order. */
@@ -1963,6 +1971,29 @@ async function requireRailsManifest(): Promise<void> {
   throw new globalThis.Error(
     `${path.relative(ROOT_DIR, file)} is ${source === null ? "missing" : "stale"}: run \`pnpm parity:api\` before \`pnpm parity:class-paths\``,
   );
+}
+
+/** Throws unless the `ts-api.json` at `file` was extracted from the sources of `roots`. */
+export async function requireTsManifest(
+  file: string,
+  roots: readonly PackageRoots[] = apiComparePackageRoots(),
+): Promise<void> {
+  if (!(await manifestIsStale(file, roots))) return;
+  throw new globalThis.Error(
+    `${path.relative(ROOT_DIR, file)} is stale: run \`pnpm parity:api\` before \`pnpm parity:class-paths\``,
+  );
+}
+
+/**
+ * Records that the current `ts-api.json` at `file` describes the sources after a
+ * write too. A write changes only generated tables and seats, which name the
+ * classes the manifest already holds, so the next `--check` needs no extraction.
+ */
+export async function holdTsManifest(
+  file: string,
+  roots: readonly PackageRoots[] = apiComparePackageRoots(),
+): Promise<void> {
+  await fs.writeFile(sourceDigestPath(file), `${await sourceDigest(roots)}\n`);
 }
 
 /** The compare units a run over `only` reads: every one in the directory it is or sits in. */
@@ -2029,28 +2060,30 @@ async function checkSeats(tables: Map<string, ClassPathEntry[]>, only?: string):
 }
 
 export async function main(argv: string[]): Promise<void> {
-  await requireRailsManifest();
+  const tsManifest = path.join(OUTPUT_DIR, "ts-api.json");
   const check = argv.includes("--check");
+  const pairs = check || !argv.includes("--walk");
+  await Promise.all([requireRailsManifest(), pairs ? requireTsManifest(tsManifest) : undefined]);
   const at = argv.indexOf("--package");
   const only = at === -1 ? undefined : argv[at + 1];
   const stale: string[] = [];
-  const record = argv.includes("--record");
+  let wrote = false;
   await requireHeld("rails-api.json", only);
   const pair = async () => {
     await requireHeld("ts-api.json", only);
     const paired = await collectClassPaths(only);
     await holdLedgeredClasses(paired);
-    await checkConstantResidue(paired, record, stale, only);
+    await checkConstantResidue(paired, !check, stale, only);
   };
   const walk = async () => {
     const tables = await walkedTables(only);
     return { tables, seats: check ? await checkSeats(tables, only) : [] };
   };
-  if (record) await pair();
+  if (pairs && !check) await pair();
   const [{ tables, seats }, coreSeats] = await Promise.all([
     walk(),
     check && portsCore(only) ? checkCoreSeatsAlone() : [],
-    check && !record ? pair() : undefined,
+    check ? pair() : undefined,
   ]);
   const targets = (
     await Promise.all(
@@ -2127,6 +2160,7 @@ export async function main(argv: string[]): Promise<void> {
       if (check) stale.push(`${path.relative(ROOT_DIR, target)} (no paired classes left)`);
       else {
         await fs.rm(target);
+        wrote = true;
         console.error(
           `Removed ${path.relative(ROOT_DIR, target)}: drop its import from the entry.`,
         );
@@ -2144,7 +2178,14 @@ export async function main(argv: string[]): Promise<void> {
     const current = await fs.readFile(target, "utf8").catch(() => null);
     if (current === next) continue;
     if (check) stale.push(path.relative(ROOT_DIR, target));
-    else await fs.writeFile(target, next);
+    else {
+      await fs.writeFile(target, next);
+      wrote = true;
+    }
+  }
+  if (!check) {
+    if (pairs) await holdTsManifest(tsManifest);
+    if (wrote) console.log("Run `pnpm build` before `pnpm parity:class-paths --check`.");
   }
   if (check && unexportedModules.length > 0) {
     console.error(

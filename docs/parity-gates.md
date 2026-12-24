@@ -396,7 +396,10 @@ comparison gate stack (`pnpm parity:comparison --package <unit>`) scoped to each
 quarter of the cores' worth at once; `--jobs=<n>` sets it). When
 `ruby-compat` or `activesupport` changed, `--full` adds the unscoped
 `pnpm parity:api` compare; it does not run the gate stack unscoped.
-The receipt audit and the naming-shape gate run with it. The pre-push hook
+The receipt audit and the naming-shape gate run with it, and so does
+`pnpm parity:api:privates:runtime`, which fails when the committed
+`packages/activesupport/test/support/rails-private-methods.generated.ts` is not
+what `pnpm rails-privates:manifest` writes. The pre-push hook
 stops a push that changes a compared package's `lib` or `test` until this has
 passed every unit of that package on that content, and a push whose tree
 fails `pnpm typecheck`. A rerun skips a unit whose recorded pass still holds;

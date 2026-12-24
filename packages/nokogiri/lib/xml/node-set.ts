@@ -168,6 +168,7 @@ export class NodeSet implements Iterable<Node> {
 
   /** @missingRailsArgs join — PERMANENT */
   toHtml(options: { saveWith?: number; encoding?: string | null } = {}): string {
+    if (this.isEmpty()) return "";
     return this.map((node) => node.toHtml(options)).join("");
   }
 

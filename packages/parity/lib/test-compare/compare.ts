@@ -34,7 +34,8 @@
  *                 missing-gate / wrong-gate / over-gated). Advisory: does not
  *                 affect the matched/skipped/percent counts. Always emitted to
  *                 the JSON artifact regardless of this flag.
- *   --check       Hard-zero CI gate: exit non-zero if the gate-mismatch count
+ *   --check       Hard-zero CI gate: exit non-zero if an enforced package
+ *                 has more tests misplaced than matched, or if the gate-mismatch count
  *                 for an enforced package (GATE_ENFORCED_PACKAGES — activerecord
  *                 only) is non-zero. No baseline, no exclude-list. Combine with
  *                 --gates so the CI log carries the per-test breakdown too.
@@ -107,7 +108,24 @@ export function gateMismatchOffenders<T extends { package: string; totalGateMism
   return results.filter((r) => GATE_ENFORCED_PACKAGES.has(r.package) && r.totalGateMismatch > 0);
 }
 
-function enforceGateZero(results: { package: string; totalGateMismatch: number }[]): void {
+interface MatchTotals {
+  package: string;
+  totalMatched: number;
+  totalMisplaced: number;
+}
+
+/**
+ * The enforced packages with more tests misplaced than matched. That is a wrong
+ * test root, never a port's progress, and it leaves the gate-mismatch count
+ * almost nothing to count.
+ */
+export function collapsedPackages<T extends MatchTotals>(results: T[]): T[] {
+  return results.filter(
+    (r) => GATE_ENFORCED_PACKAGES.has(r.package) && r.totalMisplaced > r.totalMatched,
+  );
+}
+
+function enforceGateZero(results: (MatchTotals & { totalGateMismatch: number })[]): void {
   const enforced = results.filter((r) => GATE_ENFORCED_PACKAGES.has(r.package));
   if (enforced.length === 0) {
     console.error("");
@@ -117,7 +135,17 @@ function enforceGateZero(results: { package: string; totalGateMismatch: number }
     console.error("  The gate can't be scoped away — drop the --package filter or fix the wiring.");
     process.exit(1);
   }
-  const offenders = enforced.filter((r) => r.totalGateMismatch > 0);
+  const collapsed = collapsedPackages(enforced);
+  if (collapsed.length > 0) {
+    console.error("");
+    console.error("✗ --check found more tests misplaced than matched, so it has too few to gate:");
+    for (const r of collapsed) {
+      console.error(`  ${r.package}: ${r.totalMatched} matched, ${r.totalMisplaced} misplaced`);
+    }
+    console.error("  Check the package's testRoot in its parity.config.ts.");
+    process.exit(1);
+  }
+  const offenders = gateMismatchOffenders(enforced);
   if (offenders.length === 0) return;
   console.error("");
   console.error("✗ gate-mismatch check failed (hard zero, no baseline):");

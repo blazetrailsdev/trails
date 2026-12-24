@@ -232,7 +232,7 @@ export async function main(): Promise<void> {
       console.error(`hook-timing: extract-ts-api ${Math.round(performance.now() - started)}ms`);
   }
   for (const dir of [...todo.records, ...todo.tables]) {
-    const args = [...(todo.records.includes(dir) ? ["--record"] : []), "--package", dir];
+    const args = [...(todo.records.includes(dir) ? [] : ["--walk"]), "--package", dir];
     run(["node", parity, "class-paths", ...args], gate(`class-paths ${args.join(" ")}`));
   }
   const written = toStage(todo, before, unstaged(), ROOT_GEM);
@@ -243,6 +243,6 @@ export async function main(): Promise<void> {
   if (todo.staleTables)
     console.log(
       "staged: this commit may stale any package's constant tables and constant-residue.json. " +
-        `Run \`${gate("api")}\`, then \`${gate("class-paths --record")}\`, and commit what it writes.`,
+        `Run \`${gate("api")}\`, then \`${gate("class-paths")}\`, and commit what it writes.`,
     );
 }

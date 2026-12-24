@@ -633,6 +633,7 @@ ${requireStatements.join("\n")}`;
   /**
    * @internal
    * @missingRailsArgs floats — PERMANENT
+   * @missingRailsCall using_importmap? — PERMANENT
    */
   protected javascriptPackageEntry(): PackageEntry | undefined {
     if (this.options.skipJavascript) return;
@@ -720,7 +721,10 @@ ${requireStatements.join("\n")}`;
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsCall using_node? — PERMANENT
+   */
   protected async nodeVersion(): Promise<string> {
     return await fetch(
       ENV,

@@ -6794,6 +6794,23 @@ function extractInterface(
   };
 }
 
+/** What the call gates compare of a function body: none of it for an overload or a stub. */
+function bodyRecordsOf(
+  body: ts.ConciseBody | undefined,
+  conventions: Conventions,
+): Partial<MethodInfo> {
+  const calls = extractCalls(body, conventions);
+  const callSeq = extractCallSeq(body, conventions);
+  const callArgs = extractCallArgs(body);
+  const skeleton = extractSkeleton(body);
+  return {
+    ...(calls !== undefined ? { calls } : {}),
+    ...(callSeq !== undefined ? { callSeq } : {}),
+    ...(callArgs !== undefined ? { callArgs } : {}),
+    ...(skeleton !== undefined ? { skeleton } : {}),
+  };
+}
+
 /**
  * `nested` collects every `export namespace` declared INSIDE this one, so the
  * caller can register it as a file-level entity of its own.
@@ -6828,6 +6845,8 @@ function extractNamespace(
           line,
           file,
           ...(noRailsEquivalent !== undefined ? { noRailsEquivalent } : {}),
+          ...bodyRecordsOf(stmt.body, conventions),
+          ...missingRailsTagsOf(stmt),
         });
       } else if (ts.isModuleDeclaration(stmt) && stmt.name && isExported(stmt)) {
         nested.push(extractNamespace(stmt, checker, file, nested, conventions));
@@ -6840,9 +6859,11 @@ function extractNamespace(
           const init = decl.initializer;
           let params: ParamInfo[] = [];
           let isFunctionLike = false;
+          let body: ts.ConciseBody | undefined;
           if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
             isFunctionLike = true;
             params = extractParameters(init.parameters);
+            body = init.body;
           } else if (init) {
             const type = checker.getTypeAtLocation(init);
             const signatures = type.getCallSignatures();
@@ -6863,6 +6884,8 @@ function extractNamespace(
               line,
               file,
               ...(noRailsEquivalent !== undefined ? { noRailsEquivalent } : {}),
+              ...bodyRecordsOf(body, conventions),
+              ...missingRailsTagsOf(stmt),
             });
           }
         }
