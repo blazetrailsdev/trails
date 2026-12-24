@@ -20,7 +20,7 @@ function inherited(this: ParameterEncodingHost, klass: { setupParamEncode(): voi
 export const ClassMethods = {
   /** @internal */
   get _parameterEncodings(): Hash<string, EncodingTemplate> {
-    const host = this as unknown as Stored;
+    const host = this as Stored;
     if (!Object.hasOwn(host, parameterEncodings) && !rbModSingletonP(host)) {
       inherited.call(Object.getPrototypeOf(host), host as never);
     }
@@ -29,7 +29,7 @@ export const ClassMethods = {
 
   /** @internal */
   set _parameterEncodings(value: Hash<string, EncodingTemplate>) {
-    (this as unknown as Stored)[parameterEncodings] = value;
+    (this as Stored)[parameterEncodings] = value;
   },
 
   /** @internal */
