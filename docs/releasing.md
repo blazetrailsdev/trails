@@ -33,9 +33,12 @@ version, by `.github/workflows/release.yml`.
    tag that is not `packages/trails`' version and otherwise sets every public
    package to it before the build. If that package is not on npm yet, the
    Publish job fails before publishing anything: run `pnpm release:bootstrap`
-   ("Adding a package") and re-run the job. On `main` the package keeps its old
-   version, which fails `scripts/package-publish-shape.test.ts` there: commit
-   `pnpm release:version <version>` in any later PR. If the job fails before
+   ("Adding a package"), which publishes only that package and at the version
+   before this one, then re-run the job. The release needs no second PR, but
+   `main` does: the package keeps its old version there, so
+   `scripts/package-publish-shape.test.ts` fails on `main`, and on every PR that
+   runs it, until a PR with `pnpm release:version <version>` merges. Open that
+   PR right after the release. If the job fails before
    tagging, tag the merge commit by hand and push the tag
    (`git tag v<version> <sha> && git push origin v<version>`); a hand-pushed
    tag still publishes and runs release perf. If either dispatch fails after
@@ -151,7 +154,7 @@ if needed, then for each public package npm does not have, in dependency
 order:
 
 1. publishes it from a build of `main`, at the version of the last release
-   tag and under the `alpha` dist-tag, asking for an OTP;
+   tag that npm has `@blazetrails/trails` at, and under the `alpha` dist-tag, asking for an OTP;
 2. runs `pnpm release:trust` ("Dist-tags", above), which adds a Trusted
    Publisher with **Allow npm dist-tag** already on to every package without
    one, and gives the permission to any that lack it. It needs 2FA and is
@@ -171,8 +174,8 @@ Then push the next release tag within two days. npm expires a Trusted
 Publisher configuration that has not completed a publish in that window, and
 it must then be deleted and added again.
 
-The new package is published at the last released version, not the coming
-one, because the workflow's Publish job skips a version the registry already
+The new package is published at the last version on npm, not the coming one
+or one that is tagged but not published yet, because the workflow's Publish job skips a version the registry already
 has. The next tag then publishes its second version through OIDC,
 which is what validates its Trusted Publisher. That first version's
 `@blazetrails` dependencies resolve to the last release, which may predate

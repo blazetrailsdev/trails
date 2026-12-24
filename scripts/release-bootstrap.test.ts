@@ -13,9 +13,13 @@ const SCRIPT = path.resolve(
 const STUB = (log: string) => `#!/usr/bin/env bash
 echo "$(basename "$0") $*" >> ${log}
 case "$(basename "$0") $1" in
-  "git describe") echo v0.1.0 ;;
+  "git describe") case "\${!#}" in *^) echo v0.0.9 ;; *) echo v0.1.0 ;; esac ;;
   "git status") ;;
-  "curl "*) echo \${CURL_STATUS:-200} ;;
+  "curl "*) case "\${!#}" in
+      */@blazetrails%2ftrails/0.1.0*) echo \${TAG_STATUS:-200} ;;
+      */@blazetrails%2ftrails/*) echo 200 ;;
+      *) echo \${CURL_STATUS:-200} ;;
+    esac ;;
   "pnpm pack") echo /tmp/pkg.tgz ;;
   "pnpm "*) ;;
   "npm whoami") [ -z "\${LOGGED_OUT:-}" ] || exit 1
@@ -64,7 +68,7 @@ async function bootstrap(args: string[], trusted: string[], env: Record<string, 
         "bash",
         [
           "-c",
-          'PATH="$1:$PATH" TRUSTED_STATE="$2" EXPIRING="$3" CURL_STATUS="$4" EXPIRES="$5" LOGGED_OUT="$6" CRASHES="$7" exec bash "${@:8}"',
+          'PATH="$1:$PATH" TRUSTED_STATE="$2" EXPIRING="$3" CURL_STATUS="$4" EXPIRES="$5" LOGGED_OUT="$6" CRASHES="$7" TAG_STATUS="$8" exec bash "${@:9}"',
           "_",
           bin,
           state,
@@ -73,6 +77,7 @@ async function bootstrap(args: string[], trusted: string[], env: Record<string, 
           env.EXPIRES ?? "0",
           env.LOGGED_OUT ?? "",
           env.CRASHES ?? "",
+          env.TAG_STATUS ?? "",
           path.join(dir, "scripts/release/bootstrap-packages.sh"),
           ...args,
         ],
@@ -127,6 +132,27 @@ describe("bootstrap-packages.sh", () => {
     expect(stdout).not.toContain("asking again");
     expect(stdout).not.toContain("::release-error");
     expect(npm.filter((c) => c.startsWith("npm publish"))).toHaveLength(1);
+  });
+
+  it("publishes a new package at the last published version when the last tag is not published", async () => {
+    const { code, stdout, npm, calls } = await bootstrap([], all, {
+      EXPIRES: "0",
+      TAG_STATUS: "404",
+    });
+    expect(code).toBe(0);
+    expect(stdout).toContain("v0.1.0 is tagged but not published");
+    expect(npm).toContain("npm pkg set version=0.0.9");
+    expect(npm).not.toContain("npm pkg set version=0.1.0");
+    const probed = calls.filter((c) => /%2f[ab]\//.test(c));
+    expect(probed).toHaveLength(2);
+    expect(probed.every((c) => c.includes("/0.0.9?"))).toBe(true);
+  });
+
+  it("stops when the registry does not say whether the last tag is published", async () => {
+    const { code, stdout, npm } = await bootstrap([], all, { EXPIRES: "0", TAG_STATUS: "503" });
+    expect(code).toBe(1);
+    expect(stdout).toContain("The registry answered 503 for @blazetrails/trails@0.1.0.");
+    expect(npm).toEqual([]);
   });
 
   it("builds before it asks for a login, and asks again once when the link expires", async () => {
