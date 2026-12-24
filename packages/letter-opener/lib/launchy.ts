@@ -1,16 +1,31 @@
 import open from "open";
+import { File } from "@blazetrails/ruby-compat/file";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
 import { env as ENV, stdout as $stdout } from "@blazetrails/ruby-compat/process-adapter";
+import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
+import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
 class LaunchyError extends StandardError {}
 
 class CommandNotFoundError extends LaunchyError {}
 
-const EXIT_WAIT = 1000;
+const NIX = /(linux|bsd|aix|solaris|sunos|dragonfly)/i;
 
-const XDG_OPEN_NO_BROWSER = 3;
+const FALLBACK_BROWSERS = [
+  "firefox",
+  "iceweasel",
+  "seamonkey",
+  "opera",
+  "mozilla",
+  "netscape",
+  "galeon",
+  "links",
+  "lynx",
+];
+
+const WSL_BROWSER = "powershell.exe";
 
 /** @noRailsEquivalent PERMANENT */
 export const Launchy = {
@@ -33,19 +48,29 @@ export const Launchy = {
         return;
       }
 
-      const subprocess = await open(uri);
-      const status =
-        subprocess.exitCode ??
-        (await new Promise<number | null>((resolve) => {
-          const timer = setTimeout(resolve, EXIT_WAIT, null);
-          subprocess.once("exit", (code) => {
-            clearTimeout(timer);
-            resolve(code);
-          });
-        }));
-      if (status === XDG_OPEN_NO_BROWSER) {
-        throw new CommandNotFoundError(`No command found to run with args '${uriS}'.`);
+      if (NIX.test(RbConfig.CONFIG["host_os"])) {
+        let possibilities = (ENV.BROWSER ?? "")
+          .split(File.PATH_SEPARATOR)
+          .filter((browser) => browser.trim() !== "")
+          .map((browser) => Shellwords.shellwords(browser)[0]);
+        if (possibilities.length === 0) {
+          possibilities = ["xdg-open", ...FALLBACK_BROWSERS, WSL_BROWSER];
+          if (ENV.KDE_FULL_SESSION != null) possibilities.push("kde-open");
+          if (ENV.GNOME_DESKTOP_SESSION_ID != null) possibilities.push("gnome-open");
+          if (/xfce/i.test(ENV.XDG_CURRENT_DESKTOP ?? ENV.DESKTOP_SESSION ?? "")) {
+            possibilities.push("exo-open");
+          }
+        }
+        const paths = ENV.PATH?.split(File.PATH_SEPARATOR) ?? [];
+        const files = possibilities.flatMap((bin) =>
+          bin.includes("/") ? [bin] : paths.map((path) => File.join(path, bin)),
+        );
+        const executable = await Promise.all(files.map((file) => File.isExecutableAsync(file)));
+        if (!executable.includes(true)) {
+          throw new CommandNotFoundError(`No command found to run with args '${uriS}'.`);
+        }
       }
+      await open(uri);
     } catch (e) {
       let error = e;
       if ((e as { code?: string }).code === "ENOENT") {

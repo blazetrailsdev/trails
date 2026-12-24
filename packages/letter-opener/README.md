@@ -49,7 +49,9 @@ it too. Set `LAUNCHY_DRY_RUN=true` to print the command and open nothing.
 
 On a machine without a browser, such as a container, the mail is still written.
 The delivery then raises `Launchy.CommandNotFoundError`, whose message has the
-path of the file. Use `letter_opener_web` there.
+path of the file. Use `letter_opener_web` there. On Linux, a browser is a command
+in `$BROWSER`, or `xdg-open`, the desktop's own opener or a well-known browser on
+`PATH`.
 
 Without Trails, use it with `@blazetrails/mail`:
 
