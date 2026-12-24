@@ -151,6 +151,28 @@ export async function watchAutoload(
   return { close: () => listener.stop() };
 }
 
+/** @noRailsEquivalent PERMANENT */
+export async function watchSources(
+  roots: readonly string[],
+  onChange: () => void,
+): Promise<{ close(): Promise<void> }> {
+  const dirs: string[] = [];
+  for (const root of roots) {
+    for (const name of ["app", "config", "lib"]) {
+      const dir = File.join(root, name);
+      if (await File.isDirectoryAsync(dir)) dirs.push(dir);
+    }
+  }
+  const { Listen } = await import("@blazetrails/listen");
+  const listener = Listen.to(
+    ...dirs,
+    { ignoreBang: [] },
+    block((_modified: string[]) => onChange()),
+  );
+  await listener.start();
+  return { close: () => listener.stop() };
+}
+
 const BOOT_PATHS = [
   "config/routes.ts",
   "config/routes",

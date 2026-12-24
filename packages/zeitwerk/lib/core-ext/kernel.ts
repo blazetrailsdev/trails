@@ -9,7 +9,7 @@ import {
 } from "@blazetrails/ruby-compat/load";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { getAsyncContext, type AsyncContext } from "@blazetrails/ruby-compat/async-context-adapter";
-import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
+import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { env, getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { Error as ZeitwerkError } from "../error.js";
@@ -27,6 +27,12 @@ let _heldConstants: AsyncContext<string[]> | null = null;
 let _resolveHookInstalled = false;
 
 /** @noRailsEquivalent PERMANENT */
+const _imports = new Map<string, Set<string>>();
+
+/** @noRailsEquivalent PERMANENT */
+let _recordsImports = false;
+
+/** @noRailsEquivalent PERMANENT */
 export const _generations = new Map<string, number>();
 
 /**
@@ -37,6 +43,11 @@ export async function _installResolveHook(loader: Loader): Promise<void> {
   if (loader.invalidator !== null) {
     return loader.invalidator((path) => _reloadingLoader(path) === loader);
   }
+  _registerResolveHook();
+}
+
+/** @noRailsEquivalent PERMANENT */
+function _registerResolveHook(): void {
   if (_resolveHookInstalled) return;
 
   const adapter = getProcessAdapter();
@@ -45,23 +56,103 @@ export async function _installResolveHook(loader: Loader): Promise<void> {
       "registerGenerationalLoader() function is unimplemented on this machine",
     );
   }
+  adapter.registerGenerationalLoader((path, importer) => {
+    if (_recordsImports && importer !== undefined && !_isDependency(path)) {
+      let imports = _imports.get(importer);
+      if (imports === undefined) _imports.set(importer, (imports = new Set()));
+      imports.add(path);
+    }
+    return _generationOf(path);
+  });
   _resolveHookInstalled = true;
+}
 
-  adapter.registerGenerationalLoader(_generationOf);
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function _recordImports(loader: Loader): void {
+  if (loader.imports !== null || loader.invalidator !== null) return;
+  if (Object.keys(loader.autoloads).length === 0) return;
+  try {
+    _registerResolveHook();
+    _recordsImports = true;
+  } catch (error) {
+    if (!(error instanceof NotImplementedError)) throw error;
+  }
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export async function _keepImportedFiles(loader: Loader): Promise<void> {
+  if (loader.invalidator !== null || _imports.size === 0) return;
+  const fs = getFs();
+  const queue = await Promise.all(
+    LOADED_FEATURES.map((file) => fs.realpath!(file).catch(() => file)),
+  );
+  const seen = new Set(queue);
+  let path: string | undefined;
+  while ((path = queue.shift()) !== undefined) {
+    const generation = _generationOf(path);
+    const importer = generation === undefined ? path : `${path}?zeitwerk=${generation}`;
+    for (const imported of _imports.get(importer) ?? []) {
+      if (seen.has(imported)) continue;
+      seen.add(imported);
+      const file = _managedFile(loader, imported);
+      if (file !== undefined && loader._loadedGenerations[file] === undefined) {
+        const url = getPath().pathToFileURL!(imported);
+        if (loader._generation !== 1) url.searchParams.set("zeitwerk", String(loader._generation));
+        try {
+          await loadImport(url.href, loader.importer);
+        } catch {
+          continue;
+        }
+        loader._loadedGenerations[file] = loader._generation;
+      }
+      queue.push(imported);
+    }
+  }
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function _forgetImports(loader: Loader): void {
+  for (const importer of _imports.keys()) {
+    if (_managedFile(loader, importer.replace(/\?.*$/u, "")) !== undefined) {
+      _imports.delete(importer);
+    }
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
+function _isDependency(path: string): boolean {
+  const { sep } = getPath();
+  if (!path.includes(`${sep}node_modules${sep}`)) return false;
+  return ![...Registry.loaders].some((loader) => _managedFile(loader, path) !== undefined);
+}
+
+/** @noRailsEquivalent PERMANENT */
+function _managedFile(loader: Loader, path: string): string | undefined {
+  for (const [realRoot, rootDir] of Object.entries(loader._realRoots)) {
+    if (!path.startsWith(`${realRoot}${getPath().sep}`)) continue;
+    const file = rootDir + path.slice(realRoot.length);
+    if (loader.isIgnores(file)) continue;
+    if (!loader._fs.isJsExtension(path)) continue;
+    const segments = path.slice(realRoot.length + 1).split(getPath().sep);
+    if (segments.some((segment) => loader._fs.isHidden(segment))) continue;
+    return file;
+  }
+  return undefined;
 }
 
 /** @noRailsEquivalent PERMANENT */
 function _reloadingLoader(path: string): Loader | undefined {
   for (const loader of Registry.loaders) {
-    if (loader._generation === 1) continue;
-    for (const [realRoot, rootDir] of Object.entries(loader._realRoots)) {
-      if (!path.startsWith(`${realRoot}${getPath().sep}`)) continue;
-      if (loader.isIgnores(rootDir + path.slice(realRoot.length))) continue;
-      if (!loader._fs.isJsExtension(path)) continue;
-      const segments = path.slice(realRoot.length + 1).split(getPath().sep);
-      if (segments.some((segment) => loader._fs.isHidden(segment))) continue;
-      return loader;
-    }
+    if (loader._generation !== 1 && _managedFile(loader, path) !== undefined) return loader;
   }
   return undefined;
 }
@@ -70,15 +161,8 @@ function _reloadingLoader(path: string): Loader | undefined {
 function _generationOf(path: string): number | undefined {
   const loader = _reloadingLoader(path);
   if (loader === undefined) return undefined;
-  for (const [realRoot, rootDir] of Object.entries(loader._realRoots)) {
-    if (!path.startsWith(`${realRoot}${getPath().sep}`)) continue;
-    const file = rootDir + path.slice(realRoot.length);
-    const loaded = loader._loadedGenerations[file];
-    if (loaded !== undefined && LOADED_FEATURES.includes(file)) {
-      return loaded === 1 ? undefined : loaded;
-    }
-  }
-  return loader._generation;
+  const generation = loader._loadedGenerations[_managedFile(loader, path)!] ?? loader._generation;
+  return generation === 1 ? undefined : generation;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -126,17 +210,19 @@ function _evaluation(fname: string): (() => Promise<unknown>) | undefined {
   const cref = loader?.autoloads[fname];
   if (loader == null || cref === undefined) return undefined;
 
-  const isCurrent = loader._generation === 1 || loader.invalidator !== null;
+  const generation = loader._loadedGenerations[fname] ?? loader._generation;
+  const isCurrent = generation === 1 || loader.invalidator !== null;
   const thunk = isCurrent
     ? (compiledFileEvaluation(fname) ?? loader.imports?.[cref.path()])
     : undefined;
   if (thunk === undefined && isCurrent) _tableFallback(loader, fname);
 
   const url = getPath().pathToFileURL!(fname);
-  if (!isCurrent) url.searchParams.set("zeitwerk", String(loader._generation));
-  return () => {
-    loader._loadedGenerations[fname] = loader._generation;
-    return thunk !== undefined ? thunk() : loadImport(url.href, loader.importer);
+  if (!isCurrent) url.searchParams.set("zeitwerk", String(generation));
+  return async () => {
+    const exports = await (thunk !== undefined ? thunk() : loadImport(url.href, loader.importer));
+    loader._loadedGenerations[fname] = generation;
+    return exports;
   };
 }
 

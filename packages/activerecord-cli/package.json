@@ -44,6 +44,7 @@
   "files": [
     "dist",
     "bin",
+    "ts-plugin",
     "NOTICE",
     "!dist/**/*.d.ts.map"
   ],

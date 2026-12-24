@@ -1,4 +1,11 @@
-import { _generations, _installResolveHook, autoloadGet } from "./core-ext/kernel.js";
+import {
+  _forgetImports,
+  _generations,
+  _installResolveHook,
+  _keepImportedFiles,
+  _recordImports,
+  autoloadGet,
+} from "./core-ext/kernel.js";
 import { Internal } from "./internal.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { LOADED_FEATURES } from "@blazetrails/ruby-compat/load";
@@ -243,6 +250,8 @@ export class Loader {
         }
       }
 
+      if (!this.isReloadingEnabled()) _recordImports(this);
+
       for (const callback of this.onSetupCallbacks) await callback();
 
       this._setup = true;
@@ -256,8 +265,17 @@ export class Loader {
     });
   }
 
-  /** @inventedArm _installResolveHook — PERMANENT */
+  /**
+   * @inventedArm _installResolveHook — PERMANENT
+   * @inventedArm if — PERMANENT
+   */
   async __unload(): Promise<void> {
+    if (!this.isReloadingEnabled()) await _keepImportedFiles(this);
+    else {
+      _forgetImports(this);
+      this._loadedGenerations = {};
+    }
+
     const unloadedFiles = new Set<string>();
 
     for (const [abspath, cref] of Object.entries(this.autoloads)) {
