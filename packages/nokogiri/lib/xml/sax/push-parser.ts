@@ -17,6 +17,7 @@ export class PushParser {
   /** @internal */
   protected _ctxt!: number;
 
+  /** @inventedArm if — PERMANENT */
   constructor(
     doc: Document = new Document(),
     fileName: string | null = null,

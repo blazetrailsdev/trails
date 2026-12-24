@@ -9,25 +9,25 @@ describe("Nokogiri::XML::SAX::PushParser", () => {
     parser = new SAX.PushParser(new Doc()) as typeof parser;
   });
 
-  it("test_exception", () => {
+  it("exception", () => {
     expect(() => parser.write("<foo /><foo />")).toThrow(XML.SyntaxError);
 
     expect(() => parser.write(null)).toThrow(XML.SyntaxError);
   });
 
-  it("test_early_finish", () => {
+  it("early_finish", () => {
     parser.write("<foo>");
     expect(() => parser.finish()).toThrow(XML.SyntaxError);
   });
 
-  it("test_write_last_chunk", () => {
+  it("write_last_chunk", () => {
     parser.write("<foo>");
     parser.write("</foo>", true);
     expect(parser.document.startElements).toEqual([["foo", []]]);
     expect(parser.document.endElements).toEqual([["foo"]]);
   });
 
-  it("test_empty_doc", () => {
+  it("empty_doc", () => {
     parser.options |= XML.ParseOptions.RECOVER;
     parser.finish();
 
@@ -37,15 +37,15 @@ describe("Nokogiri::XML::SAX::PushParser", () => {
     expect(parser.document.endDocumentCalled).toBeTruthy();
   });
 
-  it("test_writing_nil", () => {
+  it("writing_nil", () => {
     expect(parser.write(null)).toBe(parser);
   });
 
-  it("test_default_options", () => {
+  it("default_options", () => {
     expect(parser.options).toBe(0);
   });
 
-  it("test_replace_entities_attribute_behavior", () => {
+  it("replace_entities_attribute_behavior", () => {
     expect(parser.replaceEntities).toBeFalsy();
 
     parser.replaceEntities = true;
