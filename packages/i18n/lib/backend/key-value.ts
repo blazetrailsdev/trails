@@ -2,6 +2,7 @@ import { Hash, hashAref } from "@blazetrails/ruby-compat/hash";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { isModuleObject } from "@blazetrails/ruby-compat/classpath";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { rbInspect, rbObjClass } from "@blazetrails/ruby-compat/object";
 
@@ -122,8 +123,7 @@ export class KeyValue {
       [...this.store!.keys()]
         .map((mainKey) => {
           const mainValue: unknown = JSON.decode(this.store!.get(mainKey)!);
-          return String(mainKey)
-            .split(".")
+          return stringSplit(String(mainKey), ".")
             .reverse()
             .reduce<unknown>(
               (value, key) => new Hash<unknown, unknown>().set(`:${key}`, value),

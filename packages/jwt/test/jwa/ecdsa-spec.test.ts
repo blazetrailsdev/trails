@@ -18,25 +18,25 @@ const testPkey = (name: string): InstanceType<typeof OpenSSL.PKey.EC> =>
 describe("JWT::JWA::Ecdsa", () => {
   describe(".curve_by_name", () => {
     describe("when secp256r1 is given", () => {
-      it('is expected to eq {algorithm: "ES256", digest: "sha256"}', () => {
+      it("is expected to eq(algorithm: 'ES256', digest: 'sha256')", () => {
         expect(Ecdsa.curveByName("secp256r1")).toEqual({ algorithm: "ES256", digest: "sha256" });
       });
     });
 
     describe("when prime256v1 is given", () => {
-      it('is expected to eq {algorithm: "ES256", digest: "sha256"}', () => {
+      it("is expected to eq(algorithm: 'ES256', digest: 'sha256')", () => {
         expect(Ecdsa.curveByName("prime256v1")).toEqual({ algorithm: "ES256", digest: "sha256" });
       });
     });
 
     describe("when secp521r1 is given", () => {
-      it('is expected to eq {algorithm: "ES512", digest: "sha512"}', () => {
+      it("is expected to eq(algorithm: 'ES512', digest: 'sha512')", () => {
         expect(Ecdsa.curveByName("secp521r1")).toEqual({ algorithm: "ES512", digest: "sha512" });
       });
     });
 
     describe("when secp256k1 is given", () => {
-      it('is expected to eq {algorithm: "ES256K", digest: "sha256"}', () => {
+      it("is expected to eq(algorithm: 'ES256K', digest: 'sha256')", () => {
         expect(Ecdsa.curveByName("secp256k1")).toEqual({ algorithm: "ES256K", digest: "sha256" });
       });
     });

@@ -201,6 +201,12 @@ also puts rule 1 under a gate.
 | `Set` (`#add`, `#delete`, `#has`, `#clear`, `#subtract`)                | `lib/set.rb:243,316,393,511,529,609`                                     | `activerecord/lib/associations/preloader/association.ts` (`LoaderRecords`' `@keys_to_load = Set.new` and `subtract`, `preloader/association.rb:64,88`)                                                                                                                                                                                                                                                        |
 | `rbDefineInspectCustom`                                                 | `io.c:9023` `rb_p` (prints `rb_inspect`)                                 | `activerecord/lib/connection-adapters/abstract/connection-pool.ts`, `abstract-adapter.ts`, `encryption/cipher/aes256-gcm.ts`                                                                                                                                                                                                                                                                                  |
 
+### The empty Symbol has no spelling
+
+A Ruby Symbol is the string of its name with a leading colon, so `:""` would be
+`":"`. That string is the String `":"`: a colon is real text (a translation's
+`":"`), and an empty Symbol names nothing. `isSymbol(":")` is false.
+
 ### Core classes are class objects; `Symbol` is seated but classifies nothing
 
 `rbObjClass` answers `Object#class` as a class object. `NilClass`, `TrueClass`,

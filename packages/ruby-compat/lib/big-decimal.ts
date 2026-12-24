@@ -4,8 +4,9 @@ import { FloatDomainError } from "./float-domain-error.js";
 import { rbCNumeric } from "./numeric-class.js";
 import { Rational, ZeroDivisionError } from "./rational.js";
 import { rbBuiltinClassName, rbObjClassname } from "./object.js";
-import { rbFloatTypeP, rbIntegerTypeP } from "./numeric.js";
-import { stringValue } from "./string/support.js";
+import { FLOAT_DIG, rbFloatTypeP, rbIntegerTypeP } from "./numeric.js";
+import { RangeError as RbRangeError } from "./range-error.js";
+import { num2long, stringValue } from "./string/support.js";
 
 const BASE_FIG = 9;
 const BASE = 1000000000n;
@@ -18,6 +19,38 @@ const VP_SIGN_POSITIVE_FINITE = 2;
 const VP_SIGN_NEGATIVE_FINITE = -2;
 const VP_SIGN_POSITIVE_INFINITE = 3;
 const VP_SIGN_NEGATIVE_INFINITE = -3;
+
+/**
+ * `rbd_rounding_modes` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:4632-4643`), with the
+ * camelCase spelling of the two-word names beside each.
+ */
+const ROUNDING_MODES: ReadonlySet<string> = new Set([
+  "up",
+  "down",
+  "half_up",
+  "halfUp",
+  "half_down",
+  "halfDown",
+  "ceil",
+  "floor",
+  "half_even",
+  "halfEven",
+  "default",
+  "truncate",
+  "banker",
+  "ceiling",
+]);
+
+/** `VP_ROUND_*` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.h:122-128`), by the mode each code names. */
+const VP_ROUND_MODES: Readonly<Record<number, string>> = {
+  1: ":up",
+  2: ":down",
+  3: ":half_up",
+  4: ":half_down",
+  5: ":ceil",
+  6: ":floor",
+  7: ":half_even",
+};
 
 const NON_FINITE_REGEX = /^\s*(?:(NaN)|([+-]?)Infinity)\s*$/;
 
@@ -60,9 +93,19 @@ export class BigDecimal extends rbCNumeric {
     const boxed: unknown = value;
     const isFloat = typeof value === "number" || boxed instanceof Number;
     const isRational = !isFloat && typeof value === "object";
+    const isFloatZero = rbFloatTypeP(value) && value.valueOf() === 0;
+    const isRubyFloat = rbFloatTypeP(value) && Number.isFinite(value.valueOf()) && !isFloatZero;
+    if (isRubyFloat && ndigits > FLOAT_DIG + 1) throw new ArgumentError("precision too large.");
     const parsed = isRational
       ? parseRational(value, ndigits)
-      : parse(value.valueOf() as string | number | bigint, ndigits);
+      : parse(
+          isRubyFloat && ndigits > 0
+            ? _dtoa(value.valueOf(), ndigits)
+            : isFloatZero && Object.is(value.valueOf(), -0)
+              ? "-0"
+              : (value.valueOf() as string | number | bigint),
+          ndigits,
+        );
     if (parsed === null) {
       if (typeof value === "string") {
         throw new ArgumentError(`invalid value for BigDecimal(): ${JSON.stringify(value)}`);
@@ -75,11 +118,13 @@ export class BigDecimal extends rbCNumeric {
     this.nonFinite = parsed.nonFinite;
     this.#maxPrec = parsed.maxPrec;
     if (parsed.nonFinite === null && ndigits > 0 && (isRational || isFloat)) {
-      const rounded = this.round(ndigits - this.exponent(), ":default");
+      const mode = isRubyFloat ? ":half_even" : ":default";
+      const rounded = this.round(ndigits - this.exponent(), mode);
       this._sign = rounded._sign;
       this.digits = rounded.digits;
       this.exp = rounded.exp;
     }
+    if (isRubyFloat) this.digits = this.digits.slice(0, FLOAT_DIG + 1).replace(/0+$/, "");
     if (isFloat && this.nonFinite === null && this.digits !== "") {
       this.#maxPrec = floatMaxPrec(this.digits, this.exp);
     }
@@ -309,21 +354,7 @@ export class BigDecimal extends rbCNumeric {
    * @noRailsEquivalent PERMANENT
    */
   div(b: unknown): number | bigint {
-    let rr: BigDecimal | null;
-    if (b instanceof BigDecimal) {
-      rr = b;
-    } else if (rbIntegerTypeP(b)) {
-      rr = new BigDecimal(b);
-    } else if (rbFloatTypeP(b)) {
-      rr = new BigDecimal(b.valueOf());
-    } else if (b instanceof Rational) {
-      rr = new BigDecimal(b, this.prec() * BASE_FIG);
-    } else {
-      rr = null;
-    }
-    if (rr === null)
-      throw new TypeError(`${rbBuiltinClassName(b)} can't be coerced into ${rbObjClassname(this)}`);
-
+    const rr = this._divisor(b);
     if (this.isNan() || rr.isNan()) return BigDecimal.NAN.toI();
     if (this.nonFinite !== null && rr.nonFinite !== null) return BigDecimal.NAN.toI();
     if (rr.isZero()) {
@@ -339,6 +370,56 @@ export class BigDecimal extends rbCNumeric {
     const q = n / d - (n % d !== 0n && n < 0n !== d < 0n ? 1n : 0n);
     const num = Number(q);
     return Number.isSafeInteger(num) ? num : q;
+  }
+
+  /**
+   * `BigDecimal#%` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:2053` `BigDecimal_mod`):
+   * the modulus `BigDecimal_DoDivmod` answers (`:1936`), which takes the divisor's sign.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  mod(r: unknown): BigDecimal {
+    const b = this._divisor(r);
+
+    if (this.isNan() || b.isNan()) return BigDecimal.NAN;
+    if (this.nonFinite !== null && b.nonFinite !== null) return BigDecimal.NAN;
+    if (b.isZero()) {
+      throw new ZeroDivisionError("divided by 0");
+    }
+    if (this.nonFinite !== null) return BigDecimal.NAN;
+    if (b.nonFinite !== null) return this;
+    if (this.isZero()) return new BigDecimal("0");
+
+    const s = Math.max(this.scale(), b.scale());
+    const d = b._unscaled(s);
+    let c = this._unscaled(s) % d;
+    if (c !== 0n && c < 0n !== d < 0n) c += d;
+    const mx = BigDecimal._getAddSubPrec(this, b) * 2 * BASE_FIG;
+    return BigDecimal.fromUnscaled(c, s, c < 0n, mx);
+  }
+
+  /**
+   * `BigDecimal#coerce` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:1390`
+   * `BigDecimal_coerce`): `other` as a BigDecimal, with the receiver.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  coerce(other: unknown): [BigDecimal, BigDecimal] {
+    return [this._divisor(other), this];
+  }
+
+  /**
+   * The operand conversion of `BigDecimal_DoDivmod` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:1946`).
+   *
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private _divisor(b: unknown): BigDecimal {
+    if (b instanceof BigDecimal) return b;
+    if (rbIntegerTypeP(b)) return new BigDecimal(b);
+    if (rbFloatTypeP(b)) return new BigDecimal(b.valueOf());
+    if (b instanceof Rational) return new BigDecimal(b, this.prec() * BASE_FIG);
+    throw new TypeError(`${rbBuiltinClassName(b)} can't be coerced into ${rbObjClassname(this)}`);
   }
 
   /**
@@ -397,15 +478,19 @@ export class BigDecimal extends rbCNumeric {
    * (`check_rounding_mode_option`, `:831`). The rounding is `VpActiveRound`
    * (`:7461`).
    * `BigDecimal.mode` is not ported, so `VpGetRoundMode()` is its initial
-   * `ROUND_HALF_UP`, spelled `":default"`.
+   * `ROUND_HALF_UP`, spelled `":default"`. A named mode goes through
+   * `check_rounding_mode` (`:879`).
    *
    * @noRailsEquivalent PERMANENT */
   round(): number;
   round(opts: { half?: string | null }): BigDecimal;
   round(n: number): BigDecimal | number;
-  round(n: number, mode: string | { half?: string | null }): BigDecimal;
+  round(n: number, mode: string | number | bigint | { half?: string | null }): BigDecimal;
   round(
-    ...argv: [] | [number | { half?: string | null }] | [number, string | { half?: string | null }]
+    ...argv:
+      | []
+      | [number | { half?: string | null }]
+      | [number, string | number | bigint | { half?: string | null }]
   ): BigDecimal | number {
     const checkRoundingModeOption = (opts: { half?: string | null }): string => {
       const mode = opts.half;
@@ -423,6 +508,22 @@ export class BigDecimal extends rbCNumeric {
           break;
       }
       throw new ArgumentError(`invalid rounding mode (${s})`);
+    };
+    const checkRoundingMode = (v: string | number | bigint): string => {
+      if (typeof v !== "string") {
+        const num = num2long(v);
+        if (num < -32768 || num > 65535) {
+          throw new RbRangeError(
+            `integer ${num} too ${num < 0 ? "small" : "big"} to convert to \`unsigned short'`,
+          );
+        }
+        const sw = VP_ROUND_MODES[num];
+        if (sw === undefined) throw new ArgumentError(`invalid rounding mode (${v})`);
+        return sw;
+      }
+      const id = v.replace(/^:/, "");
+      if (!ROUNDING_MODES.has(id)) throw new ArgumentError(`invalid rounding mode (${id})`);
+      return v;
     };
     const vpActiveRound = (mode: string, n: number): BigDecimal => {
       const mx = this.prec() * (BASE_FIG + 1);
@@ -467,7 +568,7 @@ export class BigDecimal extends rbCNumeric {
         if (typeof argv[1] === "object") {
           sw = checkRoundingModeOption(argv[1]);
         } else {
-          sw = argv[1];
+          sw = checkRoundingMode(argv[1]);
         }
         break;
     }
@@ -664,7 +765,6 @@ function roundsAway(rest: string, kept: string, negative: boolean, mode: string)
       return first > 5 || (first === 5 && /[1-9]/.test(rest.slice(1)));
     case "half_even":
     case "halfEven":
-    case "even":
     case "banker":
       if (first !== 5) return first > 5;
       if (/[1-9]/.test(rest.slice(1))) return true;
@@ -709,7 +809,7 @@ function groupFromLeft(s: string, n: number): string {
 
 function parseRational(value: RationalLike, ndigits: number): Parsed | null {
   if (ndigits <= 0) {
-    throw new TypeError("can't omit precision for a Rational.");
+    throw new ArgumentError("can't omit precision for a Rational.");
   }
   const negative = value.numerator < 0n !== value.denominator < 0n;
   const sign: "" | "-" = negative ? "-" : "";
@@ -797,6 +897,72 @@ function floatMaxPrec(digits: string, decpt: number): number {
   return inumMaxPrec(BigInt(buf));
 }
 
+const BIGTENS = [1e16, 1e32, 1e64, 1e128, 1e256];
+
+/**
+ * The digits `BigDecimal_dtoa`'s mode 2 rounds half to even
+ * (`vendor/ruby/v3.3.11/ext/bigdecimal/missing/dtoa.c:2641`): the exact ones, or the kept
+ * ones and a 5 where its floating-point pass (`:2886`) lands within `eps` of a half.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _dtoa(value: number, ndigits: number): string {
+  const exact = value.toExponential(99);
+  if (ndigits > 14) return exact;
+
+  let d = Math.abs(value);
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, d);
+  const i = (view.getUint32(0) >>> 20) - 1023;
+  view.setUint32(0, (view.getUint32(0) & 0xfffff) | 0x3ff00000);
+  let k = Math.floor(
+    (view.getFloat64(0) - 1.5) * 0.289529654602168 + 0.1760912590558 + i * 0.301029995663981,
+  );
+  const kCheck = k < 0 || k > 22;
+  if (!kCheck && d < Number(`1e${k}`)) k--;
+
+  let ieps = 2;
+  if (k > 0) {
+    let ds = Number(`1e${k & 0xf}`);
+    let j = k >> 4;
+    if (j & 0x10) {
+      j &= 0xf;
+      d /= 1e256;
+      ieps++;
+    }
+    for (let n = 0; j; j >>= 1, n++) {
+      if (j & 1) {
+        ieps++;
+        ds *= BIGTENS[n];
+      }
+    }
+    d /= ds;
+  } else if (k < 0) {
+    d *= Number(`1e${-k & 0xf}`);
+    for (let j = -k >> 4, n = 0; j; j >>= 1, n++) {
+      if (j & 1) {
+        ieps++;
+        d *= BIGTENS[n];
+      }
+    }
+  }
+  if (kCheck && d < 1) {
+    d *= 10;
+    ieps++;
+  }
+
+  const eps = (ieps * d + 7) * 2 ** -52 * Number(`1e${ndigits - 1}`);
+  for (let n = 1; ; n++, d *= 10) {
+    d -= Math.trunc(d);
+    if (d === 0) return exact;
+    if (n === ndigits) break;
+  }
+  if (Math.abs(d - 0.5) > eps) return exact;
+  const [mantissa, exponent] = exact.split("e");
+  return `${mantissa.slice(0, mantissa.indexOf(".") + ndigits)}5e${exponent}`;
+}
+
 function parse(value: string | number | bigint, mx = 0): Parsed | null {
   if (typeof value === "bigint") {
     const negative = value < 0n;
@@ -855,13 +1021,21 @@ const INTERPRET_LOOSELY_REGEX =
   /^[ \t\n\v\f\r]*[+-]?(?:\d(?:_?\d)*(?:\.(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?/;
 
 /**
- * Ruby's `String#to_d` (`vendor/ruby/v3.3.11/ext/bigdecimal/lib/bigdecimal/util.rb:72`).
+ * Ruby's `Integer#to_d` (`vendor/ruby/v3.3.11/ext/bigdecimal/lib/bigdecimal/util.rb:23`), with
+ * the Float (`:50`), String (`:72`), BigDecimal (`:110`), Rational (`:132`) and nil
+ * (`:182`) forms.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function toD(str: string): BigDecimal {
-  return BigDecimal.interpretLoosely(str);
+export function toD(x: unknown, precision?: number): BigDecimal {
+  if (typeof x === "string") return BigDecimal.interpretLoosely(x);
+  if (x == null) return new BigDecimal(0);
+  if (x instanceof BigDecimal) return x;
+  if (x instanceof Rational && precision === undefined) {
+    throw new ArgumentError("wrong number of arguments (given 0, expected 1)");
+  }
+  return new BigDecimal(x as number, precision);
 }
 
 classpaths.set(BigDecimal, { path: "BigDecimal", permanent: true });

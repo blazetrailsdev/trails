@@ -11,6 +11,7 @@ import { MockRequest } from "@blazetrails/rack";
 import { Application, Trails } from "@blazetrails/trailties";
 import { Devise } from "@blazetrails/devise";
 import "@blazetrails/devise-i18n";
+import { Trailtie } from "../lib/trailtie.js";
 
 export class ApplicationController extends ActionController.Base {
   static {
@@ -60,5 +61,12 @@ describe("Engine", () => {
     const response = await request.get("/users/password/new", { HTTP_HOST: "localhost" });
     expect(response.status).toBe(200);
     expect(response.body).toContain("Mot de passe oublié");
+  });
+});
+
+describe("Trailtie", () => {
+  it("names a Symbol locale's files as it does a String's", () => {
+    expect(Trailtie.patternFrom([":en", ":fr"])).toBe("{en,fr}");
+    expect(Trailtie.patternFrom(["en", "fr"])).toBe("{en,fr}");
   });
 });

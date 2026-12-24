@@ -7,9 +7,9 @@ describe("generate-devise-i18n-locales", () => {
   it("reproduces the committed locale modules", async () => {
     const modules = await generate(SRC);
     const committed = (await readdir(OUT)).sort();
-    expect([...modules.keys()].map((locale) => `${locale}.ts`)).toEqual(committed);
-    for (const [locale, code] of modules) {
-      expect(code, locale).toBe(await readFile(path.join(OUT, `${locale}.ts`), "utf8"));
+    expect([...modules.keys()]).toEqual(committed);
+    for (const [file, code] of modules) {
+      expect(code, file).toBe(await readFile(path.join(OUT, file), "utf8"));
     }
   }, 60_000);
 });

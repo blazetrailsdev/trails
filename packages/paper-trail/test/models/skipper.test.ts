@@ -9,7 +9,7 @@ describe("Skipper", { meta: { versioning: true } }, () => {
   const t1 = () => timeZoneLocal(2015, 7, 15, 20, 34, 0);
   const t2 = () => timeZoneLocal(2015, 7, 15, 20, 34, 30);
 
-  it("is expected to be versioned", () => {
+  it("is expected to be_versioned", () => {
     expect(new Skipper()).beVersioned();
   });
 

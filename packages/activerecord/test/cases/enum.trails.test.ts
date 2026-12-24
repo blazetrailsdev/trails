@@ -231,7 +231,6 @@ describe("Enum private validators", () => {
       );
     });
     it("rejects array with blank-description Symbol", () => {
-      expect(() => assertValidEnumDefinitionValues([":"])).toThrow(/blank name/);
       expect(() => assertValidEnumDefinitionValues([":   "])).toThrow(/blank name/);
     });
     it("rejects non-plain-object values (Map/Date/class instances)", () => {
@@ -260,7 +259,7 @@ describe("Enum private validators", () => {
       expect(out).toBeDefined();
     });
     it("rejects hash with blank-description symbol key", () => {
-      expect(() => assertValidEnumDefinitionValues({ ":": 0 })).toThrow(/blank name/);
+      expect(() => assertValidEnumDefinitionValues({ ":   ": 0 })).toThrow(/blank name/);
     });
   });
 

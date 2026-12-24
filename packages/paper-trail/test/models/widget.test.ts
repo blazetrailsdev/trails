@@ -563,7 +563,7 @@ describe("Widget", { meta: { versioning: true } }, () => {
         await versions[2].update({ created_at: days(1).ago() });
         await widget.updateAttribute("updated_at", days(1).ago());
         const between = async (from: unknown, to: unknown) =>
-          (await widget.paperTrail.versionsBetween(from as AnyTime, to as AnyTime)).map(nameOf);
+          (await widget.paperTrail.versionsBetween(from, to)).map(nameOf);
         expect(await between(days(20).ago(), days(10).ago())).toEqual(["Fidget"]);
         expect(await between(days(45).ago(), days(10).ago())).toEqual(["Widget", "Fidget"]);
         expect(await between(days(16).ago(), minutes(1).ago())).toEqual([
@@ -715,7 +715,7 @@ describe("Widget", { meta: { versioning: true } }, () => {
   });
 
   describe("`be_versioned` matcher", () => {
-    it("is expected to be versioned", () => {
+    it("is expected to be_versioned", () => {
       expect(new Widget()).beVersioned();
     });
   });

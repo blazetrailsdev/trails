@@ -63,13 +63,13 @@ const raisingKeyFinder = (_token: unknown): never => {
 
 describe("JWT::EncodedToken", () => {
   describe("#unverified_payload", () => {
-    it('is expected to eq {"pay" => "load"}', () => {
+    it("expect(token.unverified_payload).to eq(payload)", () => {
       expect(subject().unverifiedPayload).toEqual(PAYLOAD);
     });
 
     describe("when payload is detached", () => {
       describe("when payload provided in separate", () => {
-        it('is expected to eq {"pay" => "load"}', () => {
+        it("expect(token.unverified_payload).to eq(payload)", () => {
           const detached = detachedPayloadToken();
           const token = subject(detached.jwt());
           token.encodedPayload = detached.encodedPayload();
@@ -108,7 +108,7 @@ describe("JWT::EncodedToken", () => {
 
   describe("#payload", () => {
     describe("when token is verified using #valid?", () => {
-      it('is expected to eq {"pay" => "load"}', () => {
+      it("expect(token.payload).to eq(payload)", () => {
         const token = subject();
         token.isValid({ signature: { algorithm: "HS256", key: "secret" } });
         expect(token.payload).toEqual(PAYLOAD);
@@ -116,7 +116,7 @@ describe("JWT::EncodedToken", () => {
     });
 
     describe("when token is verified using #verify_signature! and #verify_claims!", () => {
-      it('is expected to eq {"pay" => "load"}', () => {
+      it("expect(token.payload).to eq(payload)", () => {
         const token = subject();
         token.verifySignatureBang({ algorithm: "HS256", key: "secret" });
         token.verifyClaimsBang();
@@ -125,7 +125,7 @@ describe("JWT::EncodedToken", () => {
     });
 
     describe("when token is checked using #valid_signature? and #valid_claims?", () => {
-      it('is expected to eq {"pay" => "load"}', () => {
+      it("expect(token.payload).to eq(payload)", () => {
         const token = subject();
         token.isValidSignature({ algorithm: "HS256", key: "secret" });
         token.isValidClaims();
@@ -240,7 +240,7 @@ describe("JWT::EncodedToken", () => {
   });
 
   describe("#header", () => {
-    it('is expected to eq {"alg" => "HS256"}', () => {
+    it("expect(token.header).to eq({ 'alg' => 'HS256' })", () => {
       expect(subject().header).toEqual({ alg: "HS256" });
     });
 
@@ -275,13 +275,13 @@ describe("JWT::EncodedToken", () => {
   });
 
   describe("#signature", () => {
-    it("is expected to be a kind of String", () => {
+    it("expect(token.signature).to be_a(String)", () => {
       expect(subject().signature).toBeInstanceOf(Uint8Array);
     });
   });
 
   describe("#signing_input", () => {
-    it('is expected to eq "eyJhbGciOiJIUzI1NiJ9.eyJwYXkiOiJsb2FkIn0"', () => {
+    it("expect(token.signing_input).to eq('eyJhbGciOiJIUzI1NiJ9.eyJwYXkiOiJsb2FkIn0')", () => {
       expect(subject().signingInput).toBe("eyJhbGciOiJIUzI1NiJ9.eyJwYXkiOiJsb2FkIn0");
     });
   });

@@ -1719,6 +1719,22 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "rails-i18n",
+    origin: {
+      type: "git",
+      url: "https://github.com/svenfuchs/rails-i18n.git",
+      ref: "v8.1.2",
+    },
+    packages: [
+      {
+        name: "trails-i18n",
+        libPath: "lib/rails_i18n",
+        libEntryFile: "lib/rails_i18n.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "i18n-spec",
     origin: {
       type: "git",

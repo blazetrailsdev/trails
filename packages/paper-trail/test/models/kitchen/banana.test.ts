@@ -5,7 +5,7 @@ import { Banana, BananaVersion } from "../../dummy-app/app/models.js";
 describe("Banana", () => {
   useTransactionalFixtures();
 
-  it("is expected to be versioned", () => {
+  it("is expected to be_versioned", () => {
     expect(new Banana()).beVersioned();
   });
 

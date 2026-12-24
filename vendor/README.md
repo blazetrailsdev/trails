@@ -231,6 +231,16 @@ that `logstash-event.gemspec` picks out of logstash, so `vendor/logstash/` is
 logstash **1.2.2**, the tag whose gemspec builds the newest release on
 rubygems.org (1.2.02).
 
+## `vendor/rails-i18n/` — the rails-i18n anchor
+
+RFC 0422 ports `rails-i18n` (**8.1.2**) to `packages/trails-i18n`, with two
+gems its specs use, `i18n-spec` (**0.6.0**) and `iso` (**0.4.0**). Rails depends
+on none of them, so the RFC is the pins' authority.
+
+`scripts/generate-trails-i18n-locales.ts` writes the modules under
+`packages/trails-i18n/lib/rails/` from `rails/`. On a bump, run it again; it
+fails on a Ruby file whose shape it does not know.
+
 ## `vendor/paper-trail/` — the paper_trail anchor
 
 RFC 0415 ports `paper_trail` (**17.0.1**) to `packages/paper-trail`. Its two

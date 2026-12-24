@@ -1368,6 +1368,54 @@ describe("when parsed from 'http://example.com'", () => {
 });
 
 describe("when a setter raises an error", () => {
+  const snapshot = (uri: URI) => {
+    const components = [
+      "scheme",
+      "user",
+      "password",
+      "userinfo",
+      "host",
+      "port",
+      "authority",
+      "path",
+      "query",
+      "fragment",
+      "site",
+    ] as const;
+    const state: unknown[] = components.map((component) => uri[component]);
+    state.push(uri.toString(), uri.normalize().toString(), uri.hash());
+    return state;
+  };
+
+  for (const [uri, setter, value] of [
+    ["http://example.com/", "host", "evil.example/@"],
+    ["http://example.com", "host", null],
+    ["http://user@example.com/", "host", null],
+    ["http://example.com/", "authority", "exa mple.com"],
+    ["http://example.com/", "site", "http://a b"],
+    ["http://example.com/a", "scheme", "1http"],
+    ["/path", "user", "alice"],
+    ["/path", "password", "secret"],
+    ["/path", "userinfo", "alice:secret"],
+    ["/path", "port", 8080],
+    ["/a", "path", "//b"],
+    ["http://example.com/?q=1#f", "port", "bogus"],
+  ] as const) {
+    it(`should leave '${uri}' unchanged when ${setter}= ${rbInspect(value)} raises`, () => {
+      const fresh = URI.parse(uri)!;
+      const expected = snapshot(fresh);
+      for (const warm of [false, true]) {
+        const target = URI.parse(uri)!;
+        if (warm) snapshot(target);
+        expect(() => {
+          (target as unknown as Record<string, unknown>)[setter] = value;
+        }).toThrow(URI.InvalidURIError);
+        expect(snapshot(target)).toEqual(expected);
+        expect(target.equals(fresh)).toBe(true);
+      }
+    });
+  }
+
   it("should keep the changes of setters that succeed", () => {
     const uri = URI.parse("http://example.com/")!;
     uri.host = "other.example";

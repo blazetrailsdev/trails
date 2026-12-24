@@ -158,6 +158,19 @@ export const REQUIRED_TEST_MODULES: Record<string, string> = {
   testsLocalizationDateTime: "packages/i18n/test/support/tests/localization/date-time.ts",
   testsLocalizationTime: "packages/i18n/test/support/tests/localization/time.ts",
   testsLocalizationProcs: "packages/i18n/test/support/tests/localization/procs.ts",
+  eastSlavic: "packages/trails-i18n/test/unit/pluralization/east-slavic.ts",
+  oneFewOtherFormsLanguage: "packages/trails-i18n/test/unit/pluralization/one-few-other.ts",
+  oneOtherFormsLanguage: "packages/trails-i18n/test/unit/pluralization/one-other.ts",
+  oneTwoOtherFormsLanguage: "packages/trails-i18n/test/unit/pluralization/one-two-other.ts",
+  oneUpto2OtherFormsLanguage: "packages/trails-i18n/test/unit/pluralization/one-upto-two-other.ts",
+  oneWithZeroOtherFormsLanguage:
+    "packages/trails-i18n/test/unit/pluralization/one-with-zero-other.ts",
+  anOrdinaryPluralizationRule: "packages/trails-i18n/test/unit/pluralization/ordinary.ts",
+  otherFormLanguage: "packages/trails-i18n/test/unit/pluralization/other.ts",
+  romanianLanguage: "packages/trails-i18n/test/unit/pluralization/romanian.ts",
+  westSlavic: "packages/trails-i18n/test/unit/pluralization/west-slavic.ts",
+  anOrdinaryTransliterationRule: "packages/trails-i18n/test/unit/transliteration/ordinary.ts",
+  ukrainianTransliteration: "packages/trails-i18n/test/unit/transliteration/ukrainian.ts",
 };
 
 /** The top-level function `name` declared in a required test-module file. */
@@ -789,7 +802,7 @@ export function extractTestsFromSource(
     const mixed = new Set<number>();
     if (!ts.isIdentifier(name)) {
       names.forEach((_, i) => {
-        const kinds = new Set(elements.map((element) => typeof element.tuple?.[i] === "string"));
+        const kinds = new Set(elements.map((element) => boundText(element.tuple?.[i]) !== null));
         if (kinds.size > 1) mixed.add(i);
       });
     }
@@ -798,7 +811,7 @@ export function extractTestsFromSource(
     const bind = (element: IterableElement, run: () => void) => {
       const pairs: [string, BoundValue | null | undefined][] = [];
       const values = ts.isIdentifier(name)
-        ? [element.scalar]
+        ? [element.inspected ?? element.scalar]
         : (element.tuple ?? []).map((v, i) => (mixed.has(i) ? null : v));
       names.forEach((n, i) => pairs.push([n, values[i]]));
       nestedNames.forEach((inner, i) => {
@@ -1229,10 +1242,7 @@ function evalBoundExpression(
   bindings: ReadonlyMap<string, BoundValue>,
 ): string | null {
   const e = unwrapExpression(expr);
-  if (ts.isIdentifier(e)) {
-    const bound = bindings.get(e.text);
-    return typeof bound === "string" ? bound : null;
-  }
+  if (ts.isIdentifier(e)) return boundText(bindings.get(e.text));
   if (
     ts.isCallExpression(e) &&
     ts.isPropertyAccessExpression(e.expression) &&
@@ -1278,6 +1288,8 @@ function evalBoundExpression(
     e.expression.name.text === "stringify" &&
     e.arguments.length === 1
   ) {
+    const inspected = boundInspected(e.arguments[0], bindings);
+    if (inspected !== null) return inspected.text;
     const inner = evalBoundExpression(e.arguments[0], bindings);
     return inner === null ? null : JSON.stringify(inner);
   }
@@ -1287,6 +1299,8 @@ function evalBoundExpression(
     e.expression.text === "rbInspect" &&
     e.arguments.length === 1
   ) {
+    const inspected = boundInspected(e.arguments[0], bindings);
+    if (inspected !== null) return inspected.inspect;
     const inner = evalBoundExpression(e.arguments[0], bindings);
     return inner === null || !/^[ -~]*$/.test(inner)
       ? null
@@ -1302,6 +1316,15 @@ function evalBoundExpression(
     return inner === null ? null : inner.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
   return null;
+}
+
+function boundInspected(
+  expr: ts.Expression,
+  bindings: ReadonlyMap<string, BoundValue>,
+): InspectedValue | null {
+  const e = unwrapExpression(expr);
+  const bound = ts.isIdentifier(e) ? bindings.get(e.text) : undefined;
+  return bound !== undefined && typeof bound !== "string" && "text" in bound ? bound : null;
 }
 
 /** A global regexp literal's value (`/\W/g`), or null — `replaceAll` rejects a non-global one. */
@@ -1378,6 +1401,7 @@ function literalValue(expr: ts.Expression): string | null {
  */
 type IterableElement = {
   scalar: string | null;
+  inspected?: InspectedValue | null;
   tuple: (BoundValue | null)[] | null;
   /**
    * Per tuple position, the tuple that position itself holds, for a nested
@@ -1392,7 +1416,32 @@ type IterableElement = {
  * literal's length (so an `if (params.length > 1) continue;` guard can skip
  * the rows a loop does not register).
  */
-type BoundValue = string | { readonly keys: readonly string[] } | { readonly length: number };
+type BoundValue =
+  string | InspectedValue | { readonly keys: readonly string[] } | { readonly length: number };
+
+type InspectedValue = { readonly text: string; readonly inspect: string };
+
+function boundText(bound: BoundValue | null | undefined): string | null {
+  if (typeof bound === "string") return bound;
+  return bound != null && "text" in bound ? bound.text : null;
+}
+
+function inspectedValue(expr: ts.Expression): InspectedValue | null {
+  const e = unwrapExpression(expr);
+  if (ts.isNumericLiteral(e)) return { text: e.text, inspect: e.text };
+  if (e.kind === ts.SyntaxKind.NullKeyword) return { text: "null", inspect: "nil" };
+  if (
+    ts.isCallExpression(e) &&
+    ts.isIdentifier(e.expression) &&
+    e.expression.text === "toF" &&
+    e.arguments.length === 1
+  ) {
+    const arg = unwrapExpression(e.arguments[0]);
+    if (!ts.isNumericLiteral(arg)) return null;
+    return { text: arg.text, inspect: arg.text.includes(".") ? arg.text : `${arg.text}.0` };
+  }
+  return null;
+}
 
 /**
  * The statically-known elements of a `for...of` iterable: an array literal; an
@@ -1434,7 +1483,7 @@ function staticIterableElements(
       if (!source) return null;
       return source.map((element, i) => ({
         scalar: null,
-        tuple: [String(i), element.scalar],
+        tuple: [String(i), element.inspected ?? element.scalar],
         nested: [null, element.tuple],
       }));
     }
@@ -1469,13 +1518,16 @@ function staticIterableElements(
   for (const element of e.elements) {
     const inner = unwrapExpression(element);
     if (ts.isArrayLiteralExpression(inner)) {
-      const tuple = inner.elements.map((value) => memberValue(value) ?? arrayLiteralLength(value));
+      const tuple = inner.elements.map(
+        (value) => inspectedValue(value) ?? memberValue(value) ?? arrayLiteralLength(value),
+      );
       if (tuple.every((value) => value === null)) return null;
       out.push({ scalar: null, tuple });
     } else {
-      const scalar = literalValue(inner);
+      const inspected = inspectedValue(inner);
+      const scalar = inspected?.text ?? literalValue(inner);
       if (scalar === null) return null;
-      out.push({ scalar, tuple: null });
+      out.push({ scalar, inspected, tuple: null });
     }
   }
   return out;

@@ -327,7 +327,7 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     return dir === "." ? tsFile : path.join(dir, tsFile);
   }
 
-  if (pkg === "devise-i18n") {
+  if (pkg === "devise-i18n" || pkg === "trails-i18n") {
     return rubyFile.replace(/_spec\.rb$/, "").replace(/_/g, "-") + ".test.ts";
   }
 
@@ -534,7 +534,7 @@ export function aliasKey(key: string): string | undefined {
 // Rails uses ERB and RuboCop; we use TSE and ESLint — normalize class/test names to match
 function normalizeErb(s: string): string {
   return normalize(s)
-    .replace(/erb/g, "tse")
+    .replace(/(?<![a-z])erb|erb(?![a-z])/g, "tse")
     .replace(/\birb\b/g, "tsrepl")
     .replace(/rubocop/g, "eslint")
     .replace(/capybara/g, "vitest")
@@ -1404,8 +1404,13 @@ export function main(
         totalValueMismatch++;
       };
 
+      const ownFirst = [
+        ...[...file.testCases.keys()].filter((ri) => !file.testCases[ri].shared),
+        ...[...file.testCases.keys()].filter((ri) => !!file.testCases[ri].shared),
+      ];
+
       // Pass 1: Path matches (exact ancestor + description match)
-      for (let ri = 0; ri < file.testCases.length; ri++) {
+      for (const ri of ownFirst) {
         const tc = file.testCases[ri];
         if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
         const np = normPath(tc.ancestors, tc.description);
@@ -1449,7 +1454,7 @@ export function main(
       // Handles cases where TS wraps tests in an extra outer describe
       // (e.g., TS: "arel > equality > or > makes an or node"
       //  Ruby: "equality > or > makes an or node").
-      for (let ri = 0; ri < file.testCases.length; ri++) {
+      for (const ri of ownFirst) {
         if (matchedRuby.has(ri)) continue;
         const tc = file.testCases[ri];
         if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;

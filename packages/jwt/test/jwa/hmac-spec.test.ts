@@ -20,7 +20,7 @@ describe("JWT::JWA::Hmac", () => {
     const subject = () => instance.sign({ data: "test", signingKey: hmacSecret });
 
     describe("when signing with a key", () => {
-      it("is expected to eq valid_signature", () => {
+      it("is expected to eq(valid_signature)", () => {
         hmacSecret = "secret_key";
         expect(Uint8Array.from(subject())).toEqual(validSignature);
       });
@@ -96,7 +96,7 @@ describe("JWT::JWA::Hmac", () => {
           vi.spyOn(OpenSSL.HMAC, "digest").mockReturnValue(response);
         });
 
-        it("is expected to eql response", () => {
+        it("is expected to eql(response)", () => {
           expect(subject()).toEqual(response);
         });
       });
@@ -140,13 +140,13 @@ describe("JWT::JWA::Hmac", () => {
     });
 
     describe("when signature is valid", () => {
-      it("is expected to be true", () => {
+      it("is expected to be(true)", () => {
         expect(subject()).toBe(true);
       });
     });
 
     describe("when signature is invalid", () => {
-      it("is expected to be false", () => {
+      it("is expected to be(false)", () => {
         signature = Uint8Array.from([60, 56, 87, 72, 185, 194]);
         expect(subject()).toBe(false);
       });

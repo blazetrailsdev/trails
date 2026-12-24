@@ -6,11 +6,11 @@ import { ChunkyPNG, Dimension } from "../lib/chunky-png.js";
 describe("ChunkyPNG::Dimension", () => {
   const subject = new Dimension(2, 3);
 
-  it("should respond to #width", () => {
+  it("is expected to respond_to(:width)", () => {
     expect(subject).toRespondTo("width");
   });
 
-  it("should respond to #height", () => {
+  it("is expected to respond_to(:height)", () => {
     expect(subject).toRespondTo("height");
   });
 

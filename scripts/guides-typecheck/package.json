@@ -94,6 +94,7 @@
     "@blazetrails/orm-adapter": "workspace:*",
     "@blazetrails/devise": "workspace:*",
     "@blazetrails/devise-i18n": "workspace:*",
+    "@blazetrails/trails-i18n": "workspace:*",
     "@blazetrails/devise-invitable": "workspace:*",
     "@blazetrails/devise-passwordless": "workspace:*",
     "@blazetrails/devise-security": "workspace:*",

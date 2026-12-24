@@ -1,0 +1,7 @@
+export const ro: Record<string, unknown> = {
+  i18n: {
+    transliterate: {
+      rule: { ă: "a", â: "a", î: "i", ș: "s", ț: "t", Ă: "A", Â: "A", Î: "I", Ș: "S", Ț: "T" },
+    },
+  },
+};

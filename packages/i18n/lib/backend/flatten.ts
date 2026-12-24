@@ -1,5 +1,6 @@
 import { toSym } from "@blazetrails/ruby-compat/object";
 import { trTrans } from "@blazetrails/ruby-compat/string/tr";
+import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import { defaultSeparator, newDoubleNestedCache } from "../i18n.js";
 import type { TranslationData } from "../utils.js";
 
@@ -106,7 +107,7 @@ export function flattenTranslations(
     if (isHash(value)) {
       if (subtree) hash[key] = value;
     } else {
-      if (typeof value === "string" && value.startsWith(":")) this.storeLink(locale, key, value);
+      if (isSymbol(value)) this.storeLink(locale, key, value);
       hash[key] = value;
     }
   });

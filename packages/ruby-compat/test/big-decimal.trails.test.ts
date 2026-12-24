@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "../lib/argument-error.js";
 import { BigDecimal, toD } from "../lib/big-decimal.js";
+import { Rational } from "../lib/rational.js";
+import { rbDbl2num } from "../lib/numeric.js";
 
 describe("BigDecimal", () => {
   it("sign answers the VP_SIGN code", () => {
@@ -336,7 +338,7 @@ describe("BigDecimal", () => {
     expect(new BigDecimal({ numerator: 2n, denominator: 3n }, 5).toString("F")).toBe("0.66667");
     expect(new BigDecimal({ numerator: -1n, denominator: 8n }, 18).toString("F")).toBe("-0.125");
     expect(() => new BigDecimal({ numerator: 1n, denominator: 3n })).toThrow(
-      /can't omit precision for a Rational/,
+      new ArgumentError("can't omit precision for a Rational."),
     );
   });
 
@@ -525,6 +527,104 @@ describe("BigDecimal#round", () => {
         expected,
       ]);
     }
+  });
+});
+
+describe("BigDecimal#round's mode", () => {
+  it("takes every mode Ruby names, with or without the colon", () => {
+    const rows: [string, number][] = [
+      ["up", 2],
+      ["down", 1],
+      ["truncate", 1],
+      ["half_up", 2],
+      ["halfUp", 2],
+      ["default", 2],
+      ["half_down", 1],
+      ["halfDown", 1],
+      ["half_even", 2],
+      ["halfEven", 2],
+      ["banker", 2],
+      ["ceiling", 2],
+      ["ceil", 2],
+      ["floor", 1],
+    ];
+    for (const [mode, expected] of rows) {
+      expect(new BigDecimal("1.5").round(0, mode).toF()).toBe(expected);
+      expect(new BigDecimal("1.5").round(0, `:${mode}`).toF()).toBe(expected);
+    }
+  });
+
+  it("takes the Integer codes, 1 to 7", () => {
+    const modes = [1, 2, 3, 4, 5, 6, 7];
+    const rounded = (s: string) => modes.map((m) => new BigDecimal(s).round(0, m).toF());
+    expect(rounded("2.5")).toEqual([3, 2, 3, 2, 3, 2, 2]);
+    expect(new BigDecimal("-1.5").round(0, 5).toF()).toBe(-1);
+    for (const mode of [0, 8, -1]) {
+      expect(() => new BigDecimal("1.5").round(0, mode)).toThrow(`invalid rounding mode (${mode})`);
+    }
+    expect(new BigDecimal("2.5").round(0, 3n).toF()).toBe(3);
+    expect(() => new BigDecimal("1.5").round(0, 8n)).toThrow("invalid rounding mode (8)");
+    expect(() => new BigDecimal("2.5").round(0, 65539)).toThrow(
+      "integer 65539 too big to convert to `unsigned short'",
+    );
+  });
+
+  it("raises for a Symbol Ruby does not know, even when nothing is rounded off", () => {
+    for (const mode of [":nonsense", "nonsense"]) {
+      for (const value of ["1.5", "1"]) {
+        expect(() => new BigDecimal(value).round(0, mode)).toThrow(ArgumentError);
+        expect(() => new BigDecimal(value).round(0, mode)).toThrow(
+          "invalid rounding mode (nonsense)",
+        );
+      }
+    }
+    expect(() => new BigDecimal("1.5").round(0, ":even")).toThrow("invalid rounding mode (even)");
+  });
+});
+
+describe("#to_d", () => {
+  it("converts each Numeric, a String and nil", () => {
+    expect(toD(1.5).inspect()).toBe("0.15e1");
+    expect(toD(0.1).inspect()).toBe("0.1e0");
+    expect(toD(3).inspect()).toBe("0.3e1");
+    expect(toD(10n ** 20n).inspect()).toBe("0.1e21");
+    expect(toD(null).inspect()).toBe("0.0");
+    expect(toD("1x").inspect()).toBe("0.1e1");
+    const d = new BigDecimal("2.5");
+    expect(toD(d)).toBe(d);
+  });
+
+  it("keeps 16 digits of a Float, and rounds a given precision half to even", () => {
+    expect(toD(1.0000000000000002).inspect()).toBe("0.1e1");
+    expect(toD(100.00000000000001).inspect()).toBe("0.1e3");
+    expect(toD(0.1 + 0.2).inspect()).toBe("0.3e0");
+    expect(toD(1.234, 2).inspect()).toBe("0.12e1");
+    expect(toD(2.5, 1).inspect()).toBe("0.2e1");
+    expect(toD(3.5, 1).inspect()).toBe("0.4e1");
+    expect(toD(0.125, 2).inspect()).toBe("0.12e0");
+    expect(toD(0.1, 16).inspect()).toBe("0.1e0");
+    expect(toD(123.455, 5).inspect()).toBe("0.12346e3");
+    expect(toD(1.45, 2).inspect()).toBe("0.14e1");
+    expect(toD(2.675, 3).inspect()).toBe("0.268e1");
+    expect(toD(26031.798693144516, 14).inspect()).toBe("0.26031798693144e5");
+    expect(toD(8991.278415272345, 15).inspect()).toBe("0.899127841527235e4");
+    expect(toD(-1.5e-7, 1).inspect()).toBe("-0.2e-6");
+    expect(() => toD(0.5, 17)).toThrow("precision too large.");
+  });
+
+  it("keeps a Float zero's sign, whatever the precision", () => {
+    for (const precision of [undefined, 3, 17]) {
+      expect(toD(rbDbl2num(-0), precision).inspect()).toBe("-0.0");
+      expect(toD(rbDbl2num(0), precision).inspect()).toBe("0.0");
+    }
+  });
+
+  it("requires a precision for a Rational", () => {
+    expect(toD(new Rational(1, 3), 4).inspect()).toBe("0.3333e0");
+    expect(() => toD(new Rational(1, 3))).toThrow(ArgumentError);
+    expect(() => toD(new Rational(1, 3))).toThrow(
+      "wrong number of arguments (given 0, expected 1)",
+    );
   });
 });
 

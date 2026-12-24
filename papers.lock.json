@@ -1124,6 +1124,18 @@
       ],
       "upstreams": []
     },
+    "@blazetrails/trails-i18n": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport",
+        "@blazetrails/i18n",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/trailties"
+      ],
+      "upstreams": [
+        "rails-i18n@v8.1.2"
+      ]
+    },
     "@blazetrails/trails-tsc": {
       "license": "MIT",
       "dependencies": [

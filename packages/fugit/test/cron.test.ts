@@ -1174,7 +1174,7 @@ describe("Fugit::Cron", () => {
         "* * * 0 *",
         "* * * 00 *",
       ]) {
-        it(`returns nil for ${JSON.stringify(cron)}`, () => {
+        it(`returns nil for ${rbInspect(cron)}`, () => {
           expect(Cron.parse(cron)).toEqual(null);
         });
       }
@@ -1212,7 +1212,7 @@ describe("Fugit::Cron", () => {
         });
       }
       for (const [cron] of days.filter(([, modays]) => !modays)) {
-        it(`returns nil for ${JSON.stringify(cron)}`, () => {
+        it(`returns nil for ${rbInspect(cron)}`, () => {
           expect(Cron.parse(cron)).toEqual(null);
         });
       }

@@ -1,6 +1,7 @@
 import { Hash, hashAref } from "@blazetrails/ruby-compat";
 import { describe, expect, it } from "vitest";
 
+import * as I18n from "../../lib/index.js";
 import { Base } from "../../lib/backend/base.js";
 import { Simple } from "../../lib/backend/simple.js";
 import { deepSymbolizeKeys } from "../../lib/utils.js";
@@ -34,6 +35,30 @@ describe("Backend::Simple", () => {
     expect(backend.translate("en", "foo")).toBe("bar");
   });
 
+  it("answers each available locale as a String and a Symbol, however it was given", () => {
+    try {
+      for (const locale of ["en", ":en"]) {
+        I18n.config().availableLocales = [locale];
+        expect([...I18n.config().availableLocalesSet]).toEqual(["en", ":en"]);
+      }
+    } finally {
+      I18n.config().availableLocales = null;
+    }
+  });
+
+  it("stores a file's Symbol locale while the available locales are enforced", () => {
+    I18n.config().availableLocales = ["en", "fr"];
+    try {
+      const backend = new Simple();
+      backend.storeTranslations(":fr", { foo: "bar" });
+      backend.storeTranslations(":de", { foo: "baz" });
+      expect(backend.translate("fr", "foo")).toBe("bar");
+      expect([...backend.translations().keys()]).toEqual([":fr"]);
+    } finally {
+      I18n.config().availableLocales = null;
+    }
+  });
+
   it("keeps an Integer key of a symbolized Hash apart from its Symbol twin", () => {
     const backend = new Simple();
     const counts = new Hash<unknown, unknown>().set(1, "one").set(":1", "uno");
@@ -63,6 +88,14 @@ describe("Backend::Simple", () => {
 
     expect(backend.translate("en", "foo.bar")).toBe("baz");
     expect(backend.translate(":en", ":foo.bar")).toBe("baz");
+  });
+
+  it("answers a lone colon as the String it is", () => {
+    const backend = new Simple();
+    backend.storeTranslations("tt", { errors: { template: { body: ":" } } });
+
+    expect(backend.translate("tt", "errors.template.body")).toBe(":");
+    expect(backend.translate("tt", "missing", { default: ":" })).toBe(":");
   });
 
   it("stores the caller's own subtree when skipSymbolizeKeys is set", () => {

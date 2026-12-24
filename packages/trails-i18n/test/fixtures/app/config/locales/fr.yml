@@ -1,0 +1,4 @@
+fr:
+  date:
+    formats:
+      long: "le %d/%m/%Y"

@@ -1,0 +1,3 @@
+export const da: Record<string, unknown> = {
+  i18n: { transliterate: { rule: { æ: "ae", ø: "oe", å: "aa", Æ: "Ae", Ø: "Oe", Å: "Aa" } } },
+};

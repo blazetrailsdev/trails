@@ -532,6 +532,9 @@ describe("Hashie::Mash", () => {
   describe(".load(filename, options = {})", () => {
     describe("if the file exists", () => {
       // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
+      it.skip("is expected to be_a(described_class)", () => {});
+
+      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
       it.skip("return a Mash from a file", () => {});
 
       // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".

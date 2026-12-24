@@ -1,19 +1,15 @@
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
-import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { rbEqq, rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Mail } from "../mail.js";
 import type { Message } from "../message.js";
-
-interface AttachmentMatcher {
-  caseEquals(other: unknown): unknown;
-}
 
 export class HasSentEmailMatcher {
   declare private _sender: unknown;
   declare private _recipients: unknown[];
   declare private _copyRecipients: unknown[];
   declare private _blindCopyRecipients: unknown[];
-  declare private _attachments: AttachmentMatcher[];
+  declare private _attachments: unknown[];
   declare private _havingAttachments: boolean;
   declare private _subject: unknown;
   declare private _subjectMatcher: RegExp;
@@ -65,7 +61,7 @@ export class HasSentEmailMatcher {
 
   withAttachments(attachments: unknown): this {
     this._attachments ||= [];
-    this._attachments.push(...(rbFArray(attachments) as AttachmentMatcher[]));
+    this._attachments.push(...rbFArray(attachments));
     return this;
   }
 
@@ -204,7 +200,7 @@ export class HasSentEmailMatcher {
       return (
         sentAttachments != null &&
         sentAttachments !== false &&
-        attachment.caseEquals(delivery.attachments()[index] ?? null)
+        rbEqq(attachment, delivery.attachments()[index] ?? null)
       );
     }, true);
   }
