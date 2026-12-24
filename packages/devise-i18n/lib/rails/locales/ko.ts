@@ -27,7 +27,7 @@ export const ko: Record<string, unknown> = {
         updated_at: "업데이트된 시간",
       },
     },
-    models: { user: "사용자" },
+    models: { user: { other: "사용자" } },
   },
   devise: {
     confirmations: {
@@ -149,7 +149,7 @@ export const ko: Record<string, unknown> = {
         sign_in_with_provider: "%{provider}(으)로 로그인",
         sign_up: "회원 가입",
       },
-      minimum_password_length: "최소 길이 %{count} 자",
+      minimum_password_length: { other: "최소 길이 %{count} 자" },
     },
     unlocks: {
       new: { resend_unlock_instructions: "계정 잠금 해제 재요청" },
@@ -167,7 +167,7 @@ export const ko: Record<string, unknown> = {
       expired: "이(가) 만료되었습니다 새로 요청해 주세요.",
       not_found: "찾을 수 없습니다.",
       not_locked: "은(는) 잠기지 않았습니다.",
-      not_saved: "%{count}개의 오류로 인해 %{resource}이(가) 저장되지 못했습니다.",
+      not_saved: { other: "%{count}개의 오류로 인해 %{resource}이(가) 저장되지 못했습니다." },
     },
   },
 };

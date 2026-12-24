@@ -27,7 +27,7 @@ export const ro: Record<string, unknown> = {
         updated_at: "Actualizat la",
       },
     },
-    models: { user: "Utilizator" },
+    models: { user: { one: "Utilizator", few: "Utilizator", other: "Utilizator" } },
   },
   devise: {
     confirmations: {
@@ -154,8 +154,8 @@ export const ro: Record<string, unknown> = {
         sign_up: "Înregistrare",
       },
       minimum_password_length: {
-        few: "(minim %{count} caractere)",
         one: "(minim %{count} caracter)",
+        few: "(minim %{count} caractere)",
         other: "(minim %{count} caractere)",
       },
     },
@@ -177,8 +177,8 @@ export const ro: Record<string, unknown> = {
       not_found: "nu există",
       not_locked: "nu este blocat",
       not_saved: {
-        few: "%{count} erori nu au permis %{resource} să fie salvat:",
         one: "1 eroare nu a permis %{resource} să fie salvat:",
+        few: "%{count} erori nu au permis %{resource} să fie salvat:",
         other: "%{count} erori nu au permis %{resource} să fie salvat:",
       },
     },

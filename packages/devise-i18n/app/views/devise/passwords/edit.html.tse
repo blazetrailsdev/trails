@@ -5,16 +5,16 @@
   <%= f.hiddenField("reset_password_token") %>
 
   <div class="field">
-    <%= f.label("password", t(".new_password")) %><br />
+    <p><%= f.label("password", t(".new_password")) %></p>
     <% if (this.minimumPasswordLength != null && this.minimumPasswordLength !== false) { %>
-      <em><%= t("devise.shared.minimum_password_length", { count: this.minimumPasswordLength }) %></em><br />
+      <p><em><%= t("devise.shared.minimum_password_length", { count: this.minimumPasswordLength }) %></em></p>
     <% } %>
-    <%= f.passwordField("password", { autofocus: true, autocomplete: "new-password" }) %>
+    <p><%= f.passwordField("password", { autofocus: true, autocomplete: "new-password" }) %></p>
   </div>
 
   <div class="field">
-    <%= f.label("passwordConfirmation", t(".confirm_new_password")) %><br />
-    <%= f.passwordField("passwordConfirmation", { autocomplete: "new-password" }) %>
+    <p><%= f.label("passwordConfirmation", t(".confirm_new_password")) %></p>
+    <p><%= f.passwordField("passwordConfirmation", { autocomplete: "new-password" }) %></p>
   </div>
 
   <div class="actions">

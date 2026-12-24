@@ -27,7 +27,7 @@ export const fr: Record<string, unknown> = {
         updated_at: "Date de mise à jour",
       },
     },
-    models: { user: "Utilisateur" },
+    models: { user: { one: "Utilisateur", many: "Utilisateur", other: "Utilisateur" } },
   },
   devise: {
     confirmations: {
@@ -159,6 +159,7 @@ export const fr: Record<string, unknown> = {
       },
       minimum_password_length: {
         one: "(%{count} caractère au moins)",
+        many: "(%{count} caractères au moins)",
         other: "(%{count} caractères au moins)",
       },
     },
@@ -181,6 +182,7 @@ export const fr: Record<string, unknown> = {
       not_locked: "n’était pas verrouillé(e)",
       not_saved: {
         one: "une erreur a empêché ce (cet ou cette) %{resource} d’être enregistré(e) :",
+        many: "%{count} erreurs ont empêché ce (cet ou cette) %{resource} d’être enregistré(e) :",
         other: "%{count} erreurs ont empêché ce (cet ou cette) %{resource} d’être enregistré(e) :",
       },
     },

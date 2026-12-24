@@ -27,7 +27,7 @@ export const ha: Record<string, unknown> = {
         updated_at: null,
       },
     },
-    models: { user: "Mai amfani deshi" },
+    models: { user: { one: "Mai amfani deshi", other: "Mai amfani deshi" } },
   },
   devise: {
     confirmations: {
@@ -145,7 +145,7 @@ export const ha: Record<string, unknown> = {
         sign_in_with_provider: "shiga da %{provider}",
         sign_up: "Bayar de sabon bayanin akaut",
       },
-      minimum_password_length: null,
+      minimum_password_length: { one: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Sake  turo da bayanin bude akaut" },

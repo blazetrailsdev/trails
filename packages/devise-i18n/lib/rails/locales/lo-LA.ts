@@ -27,7 +27,7 @@ const locale: Record<string, unknown> = {
         updated_at: null,
       },
     },
-    models: { user: "ຜູ່ໃຊ້" },
+    models: { user: { one: "ຜູ່ໃຊ້", other: "ຜູ່ໃຊ້" } },
   },
   devise: {
     confirmations: {
@@ -142,7 +142,7 @@ const locale: Record<string, unknown> = {
         sign_in_with_provider: "ເຂົ້າສູ່ລະບົບດ້ວຍ %{provider}",
         sign_up: "ສະໝັກ",
       },
-      minimum_password_length: null,
+      minimum_password_length: { one: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "ສົ່ງຂັ້ນຕອນການປົດລັອກໃໝ່" },
@@ -160,12 +160,8 @@ const locale: Record<string, unknown> = {
       not_found: "ບໍ່ພັບເຫັນ",
       not_locked: "ບໍ່ໄດ້ຖືກລັອກ",
       not_saved: {
-        few: "ຂໍ້ຜິດພາດບາງຢ່າງໄດ້ຢຸດ %{resource} ບໍ່ໃຫ້ຖືກບັນທຶກໄດ້.",
-        many: "ຂໍ້ຜິດພາດຫຼາຍຢ່າງໄດ້ຢຸດ %{resource} ບໍ່ໃຫ້ຖືກບັນທຶກໄດ້.",
-        one: "ຂໍ້ຜິດພາດ 1 ຢ່າງໄດ້ຢຸດ %{resource} ບໍ່ໃຫ້ຖືກບັນທຶກໄດ້.",
+        one: "ຂໍ້ຜິດພາດ %{count}ຢ່າງໄດ້ຢຸດ %{resource} ບໍ່ໃຫ້ຖືກບັນທຶກໄດ້.",
         other: "ຂໍ້ຜິດພາດ %{count}ຢ່າງໄດ້ຢຸດ %{resource} ບໍ່ໃຫ້ຖືກບັນທຶກໄດ້.",
-        two: "ຂໍ້ຜິດພາດ 2 ຢ່າງໄດ້ຢຸດ %{resource} ບໍ່ໃຫ້ຖືກບັນທຶກໄດ້.",
-        zero: "ຂໍ້ຜິດພາດ 0 ຢ່າງໄດ້ຢຸດ %{resource} ບໍ່ໃຫ້ຖືກບັນທຶກໄດ້.",
       },
     },
   },

@@ -27,7 +27,7 @@ export const ja: Record<string, unknown> = {
         updated_at: "更新日",
       },
     },
-    models: { user: "ユーザー" },
+    models: { user: { other: "ユーザー" } },
   },
   devise: {
     confirmations: {
@@ -150,7 +150,7 @@ export const ja: Record<string, unknown> = {
         sign_in_with_provider: "%{provider}でログイン",
         sign_up: "アカウント登録",
       },
-      minimum_password_length: "（%{count}字以上）",
+      minimum_password_length: { other: "（%{count}字以上）" },
     },
     unlocks: {
       new: { resend_unlock_instructions: "アカウントのロック解除方法を再送する" },
@@ -169,7 +169,6 @@ export const ja: Record<string, unknown> = {
       not_found: "は見つかりませんでした。",
       not_locked: "はロックされていません。",
       not_saved: {
-        one: "エラーが発生したため %{resource} は保存されませんでした。",
         other: "%{count} 件のエラーが発生したため %{resource} は保存されませんでした。",
       },
     },

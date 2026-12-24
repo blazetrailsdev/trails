@@ -1705,8 +1705,8 @@ export const SOURCES: readonly UpstreamSource[] = [
     name: "devise-i18n",
     origin: {
       type: "git",
-      url: "https://github.com/tigrish/devise-i18n.git",
-      ref: "v1.12.1",
+      url: "https://github.com/devise-i18n/devise-i18n.git",
+      ref: "v1.16.1",
     },
     packages: [
       {

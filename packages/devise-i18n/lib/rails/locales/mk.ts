@@ -61,6 +61,7 @@ export const mk: Record<string, unknown> = {
         greeting: "Здраво %{recipient}!",
         message:
           "Ве контактираме за да Ве известиме дека Вашата е-маил адреса е заменета со %{email}.",
+        message_unconfirmed: null,
         subject: "Промена на е-маил",
       },
       "password-change": {

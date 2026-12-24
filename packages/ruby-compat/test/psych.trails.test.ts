@@ -141,6 +141,24 @@ describe("Psych.unsafe_load on a source held as its bytes", () => {
   });
 });
 
+describe("Psych.unsafe_load on a quoted scalar", () => {
+  it("continues it on a line indented less than its parent", async () => {
+    const { Psych } = await import("../lib/psych.js");
+    const { rbInspect } = await import("../lib/object.js");
+    expect(
+      rbInspect(
+        Psych.unsafeLoad(`a:\n  b: "x\n y\n\nz"\n  c: ["q\nr"]\n  d: '\n    \n w'\ne: f\n`),
+      ),
+    ).toBe('{"a"=>{"b"=>"x y\\nz", "c"=>["q r"], "d"=>"\\nw"}, "e"=>"f"}');
+  });
+
+  it("raises SyntaxError for a document marker or the end of the stream inside it", async () => {
+    const { Psych } = await import("../lib/psych.js");
+    expect(() => Psych.unsafeLoad('a: "x\n--- y"\n')).toThrow(Psych.SyntaxError);
+    expect(() => Psych.unsafeLoad('a: "x\n')).toThrow(Psych.SyntaxError);
+  });
+});
+
 describe("Psych.load and Psych.safe_load", () => {
   it("permits Symbol under load but not under safe_load", async () => {
     const { Psych } = await import("../lib/psych.js");

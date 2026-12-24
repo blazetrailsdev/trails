@@ -27,7 +27,7 @@ export const ka: Record<string, unknown> = {
         updated_at: null,
       },
     },
-    models: { user: "მომხმარებელი\n" },
+    models: { user: { one: "მომხმარებელი", other: "მომხმარებელი" } },
   },
   devise: {
     confirmations: {
@@ -146,7 +146,7 @@ export const ka: Record<string, unknown> = {
         sign_in_with_provider: "%{provider}-ით ავთენტიკაცია",
         sign_up: "რეგისტრაცია",
       },
-      minimum_password_length: null,
+      minimum_password_length: { one: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "ხელახლა ანგარიშის გახსნის ინსტრუქციის გაგზავნა " },

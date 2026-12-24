@@ -50,11 +50,13 @@ describe("psych-adapter backend resolution", () => {
   });
 
   it("dispatches to a registered adapter", () => {
-    const parseAllDocuments = vi.fn((src: string) => yaml.parseAllDocuments(src));
-    adapter.registerPsychAdapter("fake", { ...yaml, parseAllDocuments });
+    const Composer = vi.fn(function () {
+      return new yaml.Composer();
+    });
+    adapter.registerPsychAdapter("fake", { ...yaml, Composer });
     adapter.psychAdapterConfig.adapter = "fake";
     expect(Psych.unsafeLoad("x")).toBe("x");
-    expect(parseAllDocuments).toHaveBeenCalledOnce();
+    expect(Composer).toHaveBeenCalledOnce();
   });
 
   it("resolves the yaml backend at the call, not at import", () => {

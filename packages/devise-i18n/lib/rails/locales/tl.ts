@@ -27,7 +27,7 @@ export const tl: Record<string, unknown> = {
         updated_at: null,
       },
     },
-    models: { user: null },
+    models: { user: { one: null, other: null } },
   },
   devise: {
     confirmations: {
@@ -153,7 +153,7 @@ export const tl: Record<string, unknown> = {
         sign_in_with_provider: "Mag-sign in gamit ang %{provider}",
         sign_up: "Mag-sign up",
       },
-      minimum_password_length: null,
+      minimum_password_length: { one: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Muling ipadala ang mga tagubilin sa pag-unlock" },

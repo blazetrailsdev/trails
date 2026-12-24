@@ -27,7 +27,7 @@ const locale: Record<string, unknown> = {
         updated_at: "更新于",
       },
     },
-    models: { user: "用户" },
+    models: { user: { other: "用户" } },
   },
   devise: {
     confirmations: {
@@ -143,7 +143,7 @@ const locale: Record<string, unknown> = {
         sign_in_with_provider: "通过 %{provider} 登录",
         sign_up: "注册",
       },
-      minimum_password_length: "（最少%{count}个字符）",
+      minimum_password_length: { other: "（最少%{count}个字符）" },
     },
     unlocks: {
       new: { resend_unlock_instructions: "重发解锁邮件" },
@@ -159,10 +159,7 @@ const locale: Record<string, unknown> = {
       expired: "邮件确认已过期，请重新注册。",
       not_found: "找不到",
       not_locked: "未被锁定",
-      not_saved: {
-        one: "发生 1 个错误，导致%{resource}保存失败：",
-        other: "发生 %{count} 个错误，导致%{resource}保存失败：",
-      },
+      not_saved: { other: "发生 %{count} 个错误，导致%{resource}保存失败：" },
     },
   },
 };

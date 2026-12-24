@@ -27,7 +27,7 @@ export const bg: Record<string, unknown> = {
         updated_at: null,
       },
     },
-    models: { user: "Потребител" },
+    models: { user: { one: "Потребител", other: "Потребител" } },
   },
   devise: {
     confirmations: {
@@ -153,7 +153,7 @@ export const bg: Record<string, unknown> = {
         sign_in_with_provider: "Вход с %{provider}",
         sign_up: "Регистрация",
       },
-      minimum_password_length: null,
+      minimum_password_length: { one: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Повторно изпращане на инструкции за отключване" },

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { YAML } from "../packages/ruby-compat/lib/yaml.js";
 import { localeModule, REPO_ROOT, toTree, type Tree, writeModules } from "./locale-modules.js";
 
-export const SRC = join(REPO_ROOT, "vendor/devise-i18n/v1.12.1/rails/locales");
+export const SRC = join(REPO_ROOT, "vendor/devise-i18n/v1.16.1/rails/locales");
 export const OUT = join(REPO_ROOT, "packages/devise-i18n/lib/rails/locales");
 
 const VIRTUAL_ATTRIBUTES: Record<string, string> = {

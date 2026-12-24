@@ -27,7 +27,7 @@ export const ms: Record<string, unknown> = {
         updated_at: "Dikemaskinikan pada",
       },
     },
-    models: { user: "User" },
+    models: { user: { other: "User" } },
   },
   devise: {
     confirmations: {
@@ -150,7 +150,7 @@ export const ms: Record<string, unknown> = {
         sign_in_with_provider: "Log masuk dengan %{provider}",
         sign_up: "Daftar",
       },
-      minimum_password_length: null,
+      minimum_password_length: { other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Hantar semula arahan buka akaun" },
@@ -168,10 +168,7 @@ export const ms: Record<string, unknown> = {
       expired: "telah tamat, sila minta yang baharu",
       not_found: "tidak dijumpai",
       not_locked: "tidak dikunci",
-      not_saved: {
-        one: "1 ralat telah melarang %{resource} ini daripada disimpan:",
-        other: "%{count} ralat telah melarang %{resource} daripada disimpan:",
-      },
+      not_saved: { other: "%{count} ralat telah melarang %{resource} daripada disimpan:" },
     },
   },
 };

@@ -9,6 +9,7 @@ import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import { Trailtie as TrailsTrailtie } from "@blazetrails/trailties/trailtie";
 import { DeviseI18n } from "./namespaces.js";
 import { ViewHelpers } from "./view-helpers.js";
+import "@blazetrails/trails-i18n";
 
 const __FILE__ = import.meta.filename;
 

@@ -27,7 +27,7 @@ export const ca: Record<string, unknown> = {
         updated_at: "Actualitzat a les",
       },
     },
-    models: { user: "Usuari" },
+    models: { user: { one: "Usuari", other: "Usuari" } },
   },
   devise: {
     confirmations: {

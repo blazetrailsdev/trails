@@ -27,7 +27,7 @@ export const ig: Record<string, unknown> = {
         updated_at: null,
       },
     },
-    models: { user: "Onye nwe" },
+    models: { user: { one: "Onye nwe", other: "Onye nwe" } },
   },
   devise: {
     confirmations: {
@@ -144,7 +144,7 @@ export const ig: Record<string, unknown> = {
         sign_in_with_provider: "Were %{provider} banye",
         sign_up: "Dabanye aha",
       },
-      minimum_password_length: null,
+      minimum_password_length: { one: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Zighachi usoro mgbaghe" },
@@ -163,7 +163,7 @@ export const ig: Record<string, unknown> = {
       not_found: "Ahughi ya",
       not_locked: "Agbachi ya",
       not_saved: {
-        one: "otu ihe mmebi gbochiri   nkea %{resource} na idekwaba ya.",
+        one: "%{count} che mmebi nke gbochiri nkea %{resource}  na idekwaba ya. ",
         other: "%{count} che mmebi nke gbochiri nkea %{resource}  na idekwaba ya. ",
       },
     },

@@ -27,7 +27,7 @@ export const si: Record<string, unknown> = {
         updated_at: "යාවත්කාලීන කලේ",
       },
     },
-    models: { user: "පරිශීලක" },
+    models: { user: { one: "පරිශීලක", other: "පරිශීලක" } },
   },
   devise: {
     confirmations: {
@@ -145,7 +145,7 @@ export const si: Record<string, unknown> = {
         sign_in_with_provider: "ඇතුළුවන්න සමගින්  %{provider}",
         sign_up: "ලියාපදිංචි වන්න",
       },
-      minimum_password_length: null,
+      minimum_password_length: { one: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "ඇගුළු හැරීමේ උපදෙස් නැවත එවන්න " },
