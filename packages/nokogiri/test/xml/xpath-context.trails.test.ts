@@ -55,6 +55,27 @@ describe("XPathContext", () => {
     ).toEqual(["2"]);
   });
 
+  it("binds and tighter than or, and stops at the first operand that decides", () => {
+    const doc = Document.parse("<p>1</p>");
+    const context = new XPathContext(doc);
+    expect(context.evaluate("true() or false() and false()")).toBe(true);
+    expect(context.evaluate("(true() or false()) and false() and true()")).toBe(false);
+    expect(context.evaluate("0 or '' or //missing")).toBe(false);
+    expect(context.evaluate("1 and 'a' and //p")).toBe(true);
+    const calls: string[] = [];
+    const handler = {
+      yes: () => (calls.push("yes"), true),
+      no: () => (calls.push("no"), false),
+    };
+    expect(context.evaluate("nokogiri:yes() and nokogiri:no() and nokogiri:yes()", handler)).toBe(
+      false,
+    );
+    expect(context.evaluate("nokogiri:no() or nokogiri:yes() or nokogiri:no()", handler)).toBe(
+      true,
+    );
+    expect(calls).toEqual(["yes", "no", "no", "yes"]);
+  });
+
   it("answers local-name-is only while its prefix names the builtin namespace", () => {
     const doc = Document.parse("<p>1</p>");
     const context = new XPathContext(doc);
