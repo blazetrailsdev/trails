@@ -5,7 +5,8 @@ import { rbCNumeric } from "./numeric-class.js";
 import { Rational, ZeroDivisionError } from "./rational.js";
 import { rbBuiltinClassName, rbObjClassname } from "./object.js";
 import { FLOAT_DIG, rbFloatTypeP, rbIntegerTypeP } from "./numeric.js";
-import { stringValue } from "./string/support.js";
+import { RangeError as RbRangeError } from "./range-error.js";
+import { num2long, stringValue } from "./string/support.js";
 
 const BASE_FIG = 9;
 const BASE = 1000000000n;
@@ -92,14 +93,17 @@ export class BigDecimal extends rbCNumeric {
     const boxed: unknown = value;
     const isFloat = typeof value === "number" || boxed instanceof Number;
     const isRational = !isFloat && typeof value === "object";
-    const isRubyFloat = rbFloatTypeP(value) && Number.isFinite(value.valueOf());
+    const isFloatZero = rbFloatTypeP(value) && value.valueOf() === 0;
+    const isRubyFloat = rbFloatTypeP(value) && Number.isFinite(value.valueOf()) && !isFloatZero;
     if (isRubyFloat && ndigits > FLOAT_DIG + 1) throw new ArgumentError("precision too large.");
     const parsed = isRational
       ? parseRational(value, ndigits)
       : parse(
           isRubyFloat && ndigits > 0
             ? _dtoa(value.valueOf(), ndigits)
-            : (value.valueOf() as string | number | bigint),
+            : isFloatZero && Object.is(value.valueOf(), -0)
+              ? "-0"
+              : (value.valueOf() as string | number | bigint),
           ndigits,
         );
     if (parsed === null) {
@@ -481,12 +485,12 @@ export class BigDecimal extends rbCNumeric {
   round(): number;
   round(opts: { half?: string | null }): BigDecimal;
   round(n: number): BigDecimal | number;
-  round(n: number, mode: string | number | { half?: string | null }): BigDecimal;
+  round(n: number, mode: string | number | bigint | { half?: string | null }): BigDecimal;
   round(
     ...argv:
       | []
       | [number | { half?: string | null }]
-      | [number, string | number | { half?: string | null }]
+      | [number, string | number | bigint | { half?: string | null }]
   ): BigDecimal | number {
     const checkRoundingModeOption = (opts: { half?: string | null }): string => {
       const mode = opts.half;
@@ -505,9 +509,15 @@ export class BigDecimal extends rbCNumeric {
       }
       throw new ArgumentError(`invalid rounding mode (${s})`);
     };
-    const checkRoundingMode = (v: string | number): string => {
-      if (typeof v === "number") {
-        const sw = VP_ROUND_MODES[Math.trunc(v)];
+    const checkRoundingMode = (v: string | number | bigint): string => {
+      if (typeof v !== "string") {
+        const num = num2long(v);
+        if (num < -32768 || num > 65535) {
+          throw new RbRangeError(
+            `integer ${num} too ${num < 0 ? "small" : "big"} to convert to \`unsigned short'`,
+          );
+        }
+        const sw = VP_ROUND_MODES[num];
         if (sw === undefined) throw new ArgumentError(`invalid rounding mode (${v})`);
         return sw;
       }

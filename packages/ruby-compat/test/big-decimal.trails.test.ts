@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ArgumentError } from "../lib/argument-error.js";
 import { BigDecimal, toD } from "../lib/big-decimal.js";
 import { Rational } from "../lib/rational.js";
+import { rbDbl2num } from "../lib/numeric.js";
 
 describe("BigDecimal", () => {
   it("sign answers the VP_SIGN code", () => {
@@ -561,6 +562,11 @@ describe("BigDecimal#round's mode", () => {
     for (const mode of [0, 8, -1]) {
       expect(() => new BigDecimal("1.5").round(0, mode)).toThrow(`invalid rounding mode (${mode})`);
     }
+    expect(new BigDecimal("2.5").round(0, 3n).toF()).toBe(3);
+    expect(() => new BigDecimal("1.5").round(0, 8n)).toThrow("invalid rounding mode (8)");
+    expect(() => new BigDecimal("2.5").round(0, 65539)).toThrow(
+      "integer 65539 too big to convert to `unsigned short'",
+    );
   });
 
   it("raises for a Symbol Ruby does not know, even when nothing is rounded off", () => {
@@ -604,6 +610,13 @@ describe("#to_d", () => {
     expect(toD(8991.278415272345, 15).inspect()).toBe("0.899127841527235e4");
     expect(toD(-1.5e-7, 1).inspect()).toBe("-0.2e-6");
     expect(() => toD(0.5, 17)).toThrow("precision too large.");
+  });
+
+  it("keeps a Float zero's sign, whatever the precision", () => {
+    for (const precision of [undefined, 3, 17]) {
+      expect(toD(rbDbl2num(-0), precision).inspect()).toBe("-0.0");
+      expect(toD(rbDbl2num(0), precision).inspect()).toBe("0.0");
+    }
   });
 
   it("requires a precision for a Rational", () => {
