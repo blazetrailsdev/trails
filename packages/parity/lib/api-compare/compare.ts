@@ -1105,7 +1105,8 @@ export function suppressedCallClaims(
  *   1. only calls in `significant` (SIGNIFICANT_CALLS);
  *   2. only calls whose mapped TS candidate is a ported method that TAKES
  *      arguments somewhere (`isPortedWithArgs`) — excludes zero-arg attribute
- *      readers, which Ruby records as calls but TS accesses as `this.x`;
+ *      readers, which Ruby records as calls but TS accesses as `this.x`, and
+ *      with them the zero-arg guards {@link missingSelfPredicates} checks;
  *   3. flagged only when the TS body makes NONE of the mapped candidates, nor
  *      any JS-native analogue of the Ruby call (`aliasCall`, e.g. `some` for
  *      `any?`).
@@ -1177,6 +1178,47 @@ export function significantMissingCalls(
     missing.push(`${rc} → ${mapped.join("|")}`);
   }
   return missing;
+}
+
+/**
+ * The predicates a Ruby body calls on itself (`if using_node?`) that the TS body
+ * neither calls nor reads, in {@link significantMissingCalls}'s row format. That
+ * check skips a port taking no arguments, as Ruby's attribute readers do, and a
+ * guard dropped with it changes what the method does.
+ *
+ * Only a predicate `isDefined` answers for, one the package's Ruby spells with a
+ * `def`: an attribute query (`batch_id?`) is generated and has no port to call.
+ * One called only on a receiver (`receivers`) names a method of a class this
+ * comparison cannot see. {@link suppressedCallClaims} takes no name from these, since a
+ * property read (`this.isUtc`) and a sibling's call (`isUtc(value)`) are one name
+ * in `tsCalls`.
+ */
+export function missingSelfPredicates(
+  rubyName: string,
+  rubyCalls: readonly string[],
+  tsCalls: ReadonlySet<string>,
+  receivers: Record<string, readonly string[]> | undefined,
+  isDefined: (rubyCall: string) => boolean,
+  isPorted: (tsName: string) => boolean,
+  mapCall: (rubyCall: string) => string[] | null,
+  significant: { has(value: string): boolean } = SIGNIFICANT_CALLS,
+  conventions: Conventions = TRAILS_CONVENTIONS,
+): string[] {
+  return rubyCalls.flatMap((rc) => {
+    if (!rc.endsWith("?") || rc === rubyName || !significant.has(rc) || !isDefined(rc)) return [];
+    const kinds =
+      receivers !== undefined && Object.hasOwn(receivers, rc) ? receivers[rc] : ["self"];
+    if (!kinds.includes("self")) return [];
+    const mapped = narrowPredicateCandidates(
+      rc,
+      mapCall(rc) ?? [],
+      rubyCalls,
+      mapCall,
+      conventions,
+    );
+    if (!mapped.some(isPorted) || mapped.some((c) => tsCalls.has(c))) return [];
+    return [`${rc} → ${mapped.join("|")}`];
+  });
 }
 
 /**
@@ -4999,6 +5041,11 @@ function compareUnder(
       sameFilePartitions.set(file, byName);
       return byName;
     };
+    const rubyDefinedInPkg = new Set(
+      [...Object.values(rubyPkg.classes), ...Object.values(rubyPkg.modules)].flatMap((entity) =>
+        [...entity.instanceMethods, ...entity.classMethods].map((method) => method.name),
+      ),
+    );
     const portedWithArgsSigs = (tsFile: string, name: string): ParamInfo[][] =>
       resolvePortedWithArgsSigs(
         tsParamsByFileNameInPkg,
@@ -6109,6 +6156,19 @@ function compareUnder(
         for (const c of graphCalls.nativeForms) tsNativeForms.add(c);
         for (const c of invokeForms(invokedNames(own.nativeForms))) tsNativeForms.add(c);
         callsCompared++;
+        const significant = unreachableSingletonCallsDropped(
+          significantCallsForReceivers(
+            rubyOwned?.receivers,
+            callsSignificant,
+            tsNativeForms,
+            rubyOwned?.receiverNames,
+            conventions,
+          ),
+          level,
+          rubyOwned?.receivers,
+          (rc) => seen.has(rubyLevelKey("class", rc)) && !seen.has(rubyLevelKey("instance", rc)),
+        );
+        const mapCall = (rc: string) => rubyCallToTsForBody(rc, rubyOwned?.receivers);
         const missing = significantMissingCalls(
           rubyName,
           rubyCalls,
@@ -6116,23 +6176,25 @@ function compareUnder(
           // promote zero-arg readers (`spawn`, `isReadonlyAttribute`) past the
           // gate the moment alias bindings started carrying real params.
           (c) => portedWithArgsSigs(tsFile, c).some((sig) => stripThis(sig).length > 0),
-          (rc) => rubyCallToTsForBody(rc, rubyOwned?.receivers),
-          unreachableSingletonCallsDropped(
-            significantCallsForReceivers(
-              rubyOwned?.receivers,
-              callsSignificant,
-              tsNativeForms,
-              rubyOwned?.receiverNames,
-              conventions,
-            ),
-            level,
-            rubyOwned?.receivers,
-            (rc) => seen.has(rubyLevelKey("class", rc)) && !seen.has(rubyLevelKey("instance", rc)),
-          ),
+          mapCall,
+          significant,
           (rc) => jsEnumerableAliases(rc, rubyOwned?.receivers?.[rc]),
           negatedTsCalls,
           rubyOwned?.calls ?? rubyCalls,
           conventions,
+        );
+        missing.push(
+          ...missingSelfPredicates(
+            rubyName,
+            rubyCalls,
+            tsCalls,
+            rubyOwned?.receivers,
+            (rc) => rubyDefinedInPkg.has(rc),
+            (c) => portedWithArgsSigs(tsFile, c).length > 0,
+            mapCall,
+            significant,
+            conventions,
+          ).filter((row) => !missing.includes(row)),
         );
         const rubySkeleton =
           segments.length > 0

@@ -1122,9 +1122,6 @@ export function isBuildCountSubquery(
   const isAll = columnName === ":all";
   const selectValues = this.selectValues ?? [];
   return (
-    operation === "count" &&
-    (((isAll || many(selectValues)) && distinct) ||
-      this.limitValue !== null ||
-      this.offsetValue !== null)
+    operation === "count" && (((isAll || many(selectValues)) && distinct) || this.hasLimitOrOffset)
   );
 }

@@ -49,6 +49,7 @@ export namespace Configurable {
       block(config.call(this));
     }
 
+    /** @missingRailsCall class_eval — PERMANENT */
     export function configAccessor(
       this: any,
       ...namesAndOptions: (string | ConfigAccessorOptions | Block<unknown>)[]

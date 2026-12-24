@@ -6711,6 +6711,38 @@ describe("extractFromProgram — a namespace nested inside a namespace", () => {
   });
 });
 
+describe("extractFromProgram — the bodies of a namespace's members", () => {
+  const info = extractFromFiles("/p", {
+    "http-authentication.ts": `
+      export namespace Basic {
+        /** @missingRailsCall scheme — PERMANENT */
+        export function authenticate(request: any, realm: string): unknown {
+          if (hasBasicCredentials(request)) return decode(request, realm);
+          return null;
+        }
+        export const decode = (request: any, realm: string): unknown => unescape(request);
+        export const alias = authenticate;
+      }
+    `,
+  });
+  const member = (name: string) =>
+    info.modules["http-authentication.ts:Basic"].instanceMethods.find((m) => m.name === name)!;
+
+  it("records the calls, order, arguments, arms and receipts of a function", () => {
+    const authenticate = member("authenticate");
+    expect(authenticate.calls).toEqual(expect.arrayContaining(["hasBasicCredentials", "decode"]));
+    expect(authenticate.callSeq).toEqual(["hasBasicCredentials", "decode"]);
+    expect(authenticate.callArgs!.map((c) => c.name)).toEqual(["hasBasicCredentials", "decode"]);
+    expect(authenticate.skeleton).toEqual(["if", "ref:hasBasicCredentials", "ref:decode"]);
+    expect(authenticate.missingRailsCalls).toEqual(["scheme"]);
+  });
+
+  it("records them for a function-valued const, and none for one that names another", () => {
+    expect(member("decode").callSeq).toEqual(["unescape"]);
+    expect(member("alias").calls).toBeUndefined();
+  });
+});
+
 describe("extractFromProgram — interface merged with a namespace of the same name", () => {
   const IFACE = `
     /** @noRailsEquivalent duck-typed collaborator shape */

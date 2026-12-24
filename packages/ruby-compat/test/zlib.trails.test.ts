@@ -243,6 +243,34 @@ describe("Zlib::GzipReader header", () => {
   });
 });
 
+describe("Zlib::GzipReader.wrap", () => {
+  const zipped = (): StringIO<Uint8Array> => {
+    const io = new StringIO(new Uint8Array(0));
+    const gz = new Zlib.GzipWriter(io);
+    gz.write("body");
+    gz.finish();
+    return new StringIO(io.string());
+  };
+
+  it("answers the block's own value and closes the reader after it", () => {
+    let reader: InstanceType<typeof Zlib.GzipReader> | undefined;
+    const read = Zlib.GzipReader.wrap(zipped(), (gz) => (reader = gz).read());
+    expect(read).toBe("body");
+    expect(() => reader!.read()).toThrow(Zlib.GzipFile.Error);
+  });
+
+  it("closes the reader once an async block settles", async () => {
+    let reader: InstanceType<typeof Zlib.GzipReader> | undefined;
+    const read = Zlib.GzipReader.wrap(zipped(), async (gz) => {
+      reader = gz;
+      await Promise.resolve();
+      return gz.read();
+    });
+    expect(await read).toBe("body");
+    expect(() => reader!.read()).toThrow(Zlib.GzipFile.Error);
+  });
+});
+
 describe("Zlib::GzipReader at a read boundary", () => {
   const stored = (): Uint8Array => {
     const io = new StringIO(new Uint8Array(0));

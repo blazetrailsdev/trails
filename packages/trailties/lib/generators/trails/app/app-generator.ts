@@ -324,7 +324,10 @@ export class AppBuilder {
     await this.bin();
   }
 
-  /** @missingRailsArgs template — PERMANENT */
+  /**
+   * @missingRailsArgs template — PERMANENT
+   * @missingRailsCall skip_bundler_audit? — PERMANENT
+   */
   async config(): Promise<void> {
     await this.emptyDirectory("config");
 
@@ -343,7 +346,10 @@ export class AppBuilder {
     });
   }
 
-  /** @missingRailsArgs template — PERMANENT */
+  /**
+   * @missingRailsArgs template — PERMANENT
+   * @missingRailsCall skip_bundler_audit? — PERMANENT
+   */
   async configWhenUpdating(): Promise<void> {
     const root = this.destinationRoot;
     const actionCableConfigExist = await File.isExistAsync(File.join(root, "config/cable.ts"));
@@ -705,6 +711,7 @@ export class AppGenerator extends AppBase {
     this.afterBundleCallbacks = [];
   }
 
+  /** @missingRailsCall using_node? — PERMANENT */
   async createRootFiles(): Promise<void> {
     await this.build("readme");
     await this.build("rakefile");

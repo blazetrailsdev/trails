@@ -254,6 +254,7 @@ export namespace DupCoder {
     }
   }
 
+  /** @missingRailsArgs load — PERMANENT */
   export function loadValue(string: string): unknown {
     if (string.startsWith(MARSHAL_SIGNATURE)) {
       return coder.load(string.slice(MARSHAL_SIGNATURE.length));

@@ -38,6 +38,7 @@ import {
   blazetrailsDepKeys,
   buildEntitiesByName,
   resolveEntityByDeclaringFile,
+  missingSelfPredicates,
   significantMissingCalls,
   suppressedCallClaims,
   invokeForms,
@@ -192,6 +193,52 @@ describe("resolvePortedWithArgsSigs", () => {
         writerSigs,
       ),
     ).toEqual([sig(0)]);
+  });
+});
+
+describe("missingSelfPredicates", () => {
+  const isDefined = (rc: string) => rc === "using_node?";
+  const run = (
+    rubyCalls: string[],
+    tsCalls: string[],
+    receivers?: Record<string, string[]>,
+    ported = ["usingNode"],
+  ) =>
+    missingSelfPredicates(
+      "node_version",
+      rubyCalls,
+      new Set(tsCalls),
+      receivers,
+      isDefined,
+      (c) => ported.includes(c),
+      (rc) => rubyMethodToTs(rc),
+    );
+  const row = ["using_node? → isUsingNode|usingNode|_isUsingNode|_usingNode"];
+
+  it("flags a guard the TS body drops, though its port takes no arguments", () => {
+    expect(run(["using_node?", "fetch"], ["fetch"])).toEqual(row);
+  });
+
+  it("credits the guard under either spelling", () => {
+    expect(run(["using_node?"], ["usingNode"])).toEqual([]);
+    expect(run(["using_node?"], ["isUsingNode"])).toEqual([]);
+  });
+
+  it("flags one the body calls both on itself and on a receiver", () => {
+    expect(run(["using_node?"], [], { "using_node?": ["local", "self"] })).toEqual(row);
+  });
+
+  it("ignores one called only on a receiver, one no Ruby `def` spells, and one with no port", () => {
+    expect(run(["using_node?"], [], { "using_node?": ["local"] })).toEqual([]);
+    expect(run(["batch_id?"], [], undefined, ["batchId"])).toEqual([]);
+    expect(run(["using_node?"], [], undefined, [])).toEqual([]);
+  });
+
+  it("does not read the method's own name, or the plain call's port, as the guard", () => {
+    expect(
+      run(["using_node?", "using_node"], ["usingNode"], undefined, ["usingNode", "isUsingNode"]),
+    ).toHaveLength(1);
+    expect(run(["using_node"], [])).toEqual([]);
   });
 });
 

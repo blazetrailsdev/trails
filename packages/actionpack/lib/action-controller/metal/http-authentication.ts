@@ -7,6 +7,7 @@ import { rbFSend, rbInspect, rbObjClassname } from "@blazetrails/ruby-compat/obj
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { rbStrToI } from "@blazetrails/ruby-compat/string/convert";
 import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
+import { stringDelete } from "@blazetrails/ruby-compat/string/delete";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { extend, included, type Included } from "@blazetrails/ruby-compat/include";
 import {
@@ -294,12 +295,7 @@ export namespace HttpAuthentication {
         Object.fromEntries(
           stringSplit(String(header ?? "").replace(/^Digest\s+/gm, ""), ",").map((pair) => {
             const [key, value] = stringSplit(pair, "=", 2);
-            return [
-              key.trim(),
-              String(value ?? "")
-                .replace(/^"|"$/gm, "")
-                .replace(/'/g, ""),
-            ];
+            return [key.trim(), stringDelete(String(value ?? "").replace(/^"|"$/gm, ""), "'")];
           }),
         ),
       );
@@ -334,6 +330,7 @@ export namespace HttpAuthentication {
       return Buffer.from(key).toString("latin1");
     }
 
+    /** @missingRailsArgs hexdigest — PERMANENT */
     export function nonce(secretKey: string, time: number = Math.floor(Date.now() / 1000)): string {
       const t = Math.trunc(time);
       const hashed = [t, secretKey];
@@ -355,6 +352,7 @@ export namespace HttpAuthentication {
       );
     }
 
+    /** @missingRailsArgs hexdigest — PERMANENT */
     export function opaque(secretKey: string): string {
       return OpenSSL.Digest.MD5.hexdigest(Buffer.from(secretKey, "latin1"));
     }

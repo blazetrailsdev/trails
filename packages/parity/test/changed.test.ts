@@ -30,6 +30,7 @@ import {
 } from "../lib/changed-summary.js";
 
 const flat = (s: Schedule): Step[] => [...s.first, ...s.units.flat(), ...s.last];
+const LAST = ["whole Ruby manifest", "naming-shape", "rails-private runtime artifact"];
 const labels = (s: Schedule): string[] => flat(s).map((step) => step.label);
 
 describe("changedPackages", () => {
@@ -137,7 +138,7 @@ describe("steps", () => {
       ["ruby-compat"],
       ["thor"],
     ]);
-    expect(schedule.last.map((s) => s.label)).toEqual(["whole Ruby manifest", "naming-shape"]);
+    expect(schedule.last.map((s) => s.label)).toEqual(LAST);
     expect(labels(steps(p, false))[0]).toBe("reasons");
   });
 
@@ -148,9 +149,15 @@ describe("steps", () => {
     expect(steps(p, false).units.every(([s]) => s.args.includes("--no-repo-wide"))).toBe(true);
   });
 
+  it("checks the committed Rails-private names against the whole Ruby manifest", () => {
+    const step = steps(p, false).last.find((s) => s.label === "rails-private runtime artifact")!;
+    expect(step.after).toBe("whole Ruby manifest");
+    expect(rerunCommand(step)).toBe("pnpm exec parity api:privates:runtime");
+  });
+
   it("runs the naming-shape gate for a package that is not enrolled", () => {
     const p = plan(["packages/website/lib/a.ts"], new Set(["thor"]));
-    expect(labels(steps(p, false))).toEqual(["whole Ruby manifest", "naming-shape"]);
+    expect(labels(steps(p, false))).toEqual(LAST);
   });
 });
 
@@ -243,20 +250,14 @@ describe("per-unit results", () => {
 
   it("reruns only the unit whose inputs changed, the repo-wide gates counting against it", () => {
     const schedule = steps(thor, false, new Set(["rake"]));
-    expect(labels(schedule)).toEqual([
-      "reasons",
-      "legacy",
-      "thor",
-      "whole Ruby manifest",
-      "naming-shape",
-    ]);
+    expect(labels(schedule)).toEqual(["reasons", "legacy", "thor", ...LAST]);
     expect(schedule.first.map((s) => s.unit)).toEqual(["thor", "thor"]);
   });
 
   it("runs the reasons and legacy gates when every unit is skipped", () => {
     const schedule = steps(thor, false, new Set(["rake", "thor"]));
     expect(schedule.first.map((s) => s.unit)).toEqual([undefined, undefined]);
-    expect(labels(schedule)).toEqual(["reasons", "legacy", "whole Ruby manifest", "naming-shape"]);
+    expect(labels(schedule)).toEqual(["reasons", "legacy", ...LAST]);
   });
 
   it("reads the unit's own folder, its mixin closure and the shared inputs", () => {

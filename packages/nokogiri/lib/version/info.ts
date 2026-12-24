@@ -118,6 +118,7 @@ export class VersionInfo {
     return warnings;
   }
 
+  /** @missingRailsCall windows? — PERMANENT */
   toHash(): {
     warnings: string[];
     nokogiri: { version: string };
