@@ -49,18 +49,18 @@ export const Launchy = {
       }
 
       if (NIX.test(RbConfig.CONFIG["host_os"])) {
-        let possibilities = (ENV.BROWSER ?? "")
+        const browserEnv = (ENV.BROWSER ?? "")
           .split(File.PATH_SEPARATOR)
-          .filter((browser) => browser.trim() !== "")
-          .map((browser) => Shellwords.shellwords(browser)[0]);
-        if (possibilities.length === 0) {
-          possibilities = ["xdg-open", ...FALLBACK_BROWSERS, WSL_BROWSER];
-          if (ENV.KDE_FULL_SESSION != null) possibilities.push("kde-open");
-          if (ENV.GNOME_DESKTOP_SESSION_ID != null) possibilities.push("gnome-open");
-          if (/xfce/i.test(ENV.XDG_CURRENT_DESKTOP ?? ENV.DESKTOP_SESSION ?? "")) {
-            possibilities.push("exo-open");
-          }
+          .filter((b) => b.trim() !== "")
+          .map((b) => Shellwords.shellwords(b)[0]);
+        const appList: string[] = [];
+        if (ENV.KDE_FULL_SESSION != null) appList.push("kde-open");
+        if (ENV.GNOME_DESKTOP_SESSION_ID != null) appList.push("gnome-open");
+        if (/xfce/i.test(ENV.XDG_CURRENT_DESKTOP ?? ENV.DESKTOP_SESSION ?? "")) {
+          appList.push("exo-open");
         }
+        appList.push("xdg-open", ...FALLBACK_BROWSERS, WSL_BROWSER);
+        const possibilities = browserEnv.length > 0 ? browserEnv : appList;
         const paths = ENV.PATH?.split(File.PATH_SEPARATOR) ?? [];
         const files = possibilities.flatMap((bin) =>
           bin.includes("/") ? [bin] : paths.map((path) => File.join(path, bin)),
