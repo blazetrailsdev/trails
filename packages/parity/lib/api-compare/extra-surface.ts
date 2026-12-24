@@ -3386,7 +3386,7 @@ export function buildReport(
   const privatesRead =
     opts.privatesRead ??
     new Set(
-      buildPrivatesReport(ruby, ts, { filterPkg: opts.filterPkg })
+      buildPrivatesReport(ruby, ts, { filterPkg: null })
         .names.filter((n) => n.receipted === true)
         .map(allowKeyOf),
     );

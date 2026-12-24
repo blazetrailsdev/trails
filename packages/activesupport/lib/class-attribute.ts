@@ -26,10 +26,7 @@ function inspect(value: unknown): string {
 }
 
 export namespace ClassAttribute {
-  /**
-   * @perf 11ms — PERMANENT
-   * @missingRailsCall redefine_method — PERMANENT
-   */
+  /** @perf 11ms — PERMANENT */
   export function redefine(
     owner: AttributeOwner,
     name: string,
@@ -39,9 +36,9 @@ export namespace ClassAttribute {
     if (rbModSingletonP(owner)) {
       const attachedObject = rbClassAttachedObject(owner);
       if (rbObjIsKindOf(attachedObject, rbCModule)) {
-        redefineMethod(owner.prototype, namespacedName, true, () => value);
+        redefineMethod(owner.prototype, namespacedName, { private: true }, () => value);
       } else {
-        redefineMethod(owner.prototype, name, false, () => value);
+        redefineMethod(owner.prototype, name, {}, () => value);
       }
     }
 
@@ -62,7 +59,7 @@ export namespace ClassAttribute {
   export function redefineMethod(
     owner: object,
     name: string,
-    isPrivate: boolean,
+    { private: isPrivate = false }: { private?: boolean },
     fn: () => unknown,
   ): void {
     Object.defineProperty(owner, name, {
@@ -136,14 +133,14 @@ export function classAttribute(this: object, ...attrs: (string | ClassAttributeO
       const lead = /^_*/.exec(name)![0];
       const bare = name.slice(lead.length);
       const predicateName = `${lead}is${bare.charAt(0).toUpperCase()}${bare.slice(1)}`;
-      ClassAttribute.redefineMethod(this, predicateName, false, function (this: Slots) {
+      ClassAttribute.redefineMethod(this, predicateName, {}, function (this: Slots) {
         return this[name] != null && this[name] !== false;
       });
       if (instanceReader) {
         ClassAttribute.redefineMethod(
           (this as AttributeOwner).prototype,
           predicateName,
-          false,
+          {},
           function (this: Slots) {
             return this[name] != null && this[name] !== false;
           },

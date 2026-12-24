@@ -175,4 +175,28 @@ for (const [label, manifest] of [
   });
 }
 
+const SCOPED = {
+  files: { "packages/activemodel/lib/attributes.ts": [] },
+  scope: "packages/activemodel/lib",
+};
+tester.run("unbacked-internal-needs-receipt (scoped manifest)", rule, {
+  valid: [
+    {
+      filename: baseFile,
+      code: `/** @internal */\nexport function computeType() {}\n`,
+      before: () => setManifestForTests(SCOPED),
+      after: () => setManifestForTests(FIXTURE),
+    },
+  ],
+  invalid: [
+    {
+      filename: attributesFile,
+      code: `/** @internal */\nexport function seam() {}\n`,
+      errors: [{ messageId: "unbackedInternal" }],
+      before: () => setManifestForTests(SCOPED),
+      after: () => setManifestForTests(FIXTURE),
+    },
+  ],
+});
+
 console.log("unbacked-internal-needs-receipt: ok");

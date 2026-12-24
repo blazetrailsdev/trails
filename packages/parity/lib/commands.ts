@@ -23,7 +23,7 @@ const LINT_HEAP = 10240;
 /** The gates that read files only the trails repository has; the bin refuses them elsewhere. */
 export const TRAILS_ONLY: ReadonlySet<string> = new Set(
   `parity:app parity:api:conventions parity:api:deps parity:api:deps:lint parity:api:drift
-  parity:api:receipts:gate parity:bump:dry-run parity:bump:stories parity:guards parity:legacy-names
+  parity:api:privates:runtime parity:api:receipts:gate parity:bump:dry-run parity:bump:stories parity:guards parity:legacy-names
   parity:pipeline:query parity:pipeline:schema parity:pipeline:validate
   parity:ruby-compat:native parity:ruby-compat:native-forms parity:skips:stories
   parity:test:closure parity:types:casts stats:sync vendor:mirrors`.split(/\s+/),
@@ -46,6 +46,10 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   },
   "parity:api:drift": { module: "api-compare/drift.ts" },
   "parity:api:extra": { module: "api-compare/extra-surface.ts" },
+  "parity:api:privates:runtime": {
+    module: "api-compare/build-rails-privates-manifest.ts",
+    args: ["--check-runtime"],
+  },
   "parity:api:privates": { module: "api-compare/privates-surface.ts" },
   "parity:api:build": { module: "api-compare/build.ts" },
   "parity:api:extra:gate": { module: "api-compare/lint-extra-surface-ratchet.ts" },

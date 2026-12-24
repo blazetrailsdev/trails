@@ -38,21 +38,21 @@ import {
   qualifyByParent,
   resolveLastSegmentCollision,
 } from "./rails-file-structure-collisions.js";
-import { railsApiAvailable } from "./require-rails-api.js";
+import { readRailsApi } from "./require-rails-api.js";
 import { isTrails } from "../config.js";
-import { MANIFEST_ROOT, type ManifestRoot } from "./config.js";
+import { MANIFEST_ROOT, manifestUnits, type ManifestRoot } from "./config.js";
 
 export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): number {
   const OUT = path.join(loaded.generatedManifestDir, "rails-file-structure-method-order.json");
-  if (
-    !railsApiAvailable({
-      scriptName: "build-rails-file-structure-manifest",
-      railsApiPath: loaded.railsApiPath,
-      manifestName: "packages/parity/eslint/rails-file-structure-method-order.json",
-      ruleName: "rails-file-structure-method-order",
-      argv,
-    })
-  ) {
+  const railsApi = readRailsApi<{ packages: Record<string, RubyPackage> }>({
+    scriptName: "build-rails-file-structure-manifest",
+    railsApiPath: loaded.railsApiPath,
+    manifestName: "packages/parity/eslint/rails-file-structure-method-order.json",
+    ruleName: "rails-file-structure-method-order",
+    argv,
+    packages: manifestUnits(loaded),
+  });
+  if (railsApi === null) {
     fs.mkdirSync(path.dirname(OUT), { recursive: true });
     writeJsonManifest(OUT, { files: {} });
     return 0;
@@ -79,8 +79,6 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
   // manifest needs to know whether the interleaved entry was a class method.
   const tagStatic = (methods: RubyMethod[] = [], isStatic: boolean): TaggedMethod[] =>
     methods.map((m) => ({ ...m, isStatic }));
-
-  const railsApi = JSON.parse(fs.readFileSync(loaded.railsApiPath, "utf8"));
 
   // Order data is keyed per TS container, not per file: `classes[Name]` holds
   // the member order for the class `Name`, and `functions` holds the order for

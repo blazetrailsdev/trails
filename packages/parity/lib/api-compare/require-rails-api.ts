@@ -14,6 +14,12 @@
  * run without Ruby (the `prelint` chain, and therefore the standalone Lint CI
  * job) opt in with `--allow-missing`, which restores the empty-manifest write
  * but announces that the rule is inert for that run.
+ *
+ * A partial `rails-api.json`, one a scoped extraction left holding a package or
+ * two, is missing input too: a manifest built from it lists none of the other
+ * packages' private methods, and `unbacked-internal-needs-receipt` flags every
+ * `@internal` it does not list. A builder run with `--package` asks for that
+ * package alone.
  */
 import * as fs from "fs";
 
@@ -33,25 +39,35 @@ export interface MissingRailsApiOptions {
   ruleName: string;
   /** Process argv (`process.argv.slice(2)` at the call site). */
   argv: readonly string[];
+  /** The compare packages the builder reads; the file is partial without one of them. */
+  packages: readonly string[];
 }
 
 /**
- * Returns `true` when `rails-api.json` is present and the builder should carry
- * on with real data.
+ * The parsed `rails-api.json`, when it is present and holds every one of
+ * `packages`.
  *
- * Returns `false` when it is absent *and* `--allow-missing` was passed — the
- * caller should write its empty manifest and exit 0.
+ * Returns `null` when it is absent or partial *and* `--allow-missing` was
+ * passed: the caller should write its empty manifest and exit 0.
  *
- * Throws when it is absent without `--allow-missing`. Callers run this before
- * any work, so throwing gives a non-zero exit plus the remediation command.
+ * Throws otherwise. Callers run this before any work, so throwing gives a
+ * non-zero exit plus the remediation command.
  */
-export function railsApiAvailable(options: MissingRailsApiOptions): boolean {
-  const { scriptName, railsApiPath, manifestName, ruleName, argv } = options;
-  if (fs.existsSync(railsApiPath)) return true;
+export function readRailsApi<T extends { packages: object }>(
+  options: MissingRailsApiOptions,
+): T | null {
+  const { scriptName, railsApiPath, manifestName, ruleName, argv, packages } = options;
+  let problem = "is missing";
+  if (fs.existsSync(railsApiPath)) {
+    const railsApi = JSON.parse(fs.readFileSync(railsApiPath, "utf8")) as T;
+    const absent = packages.filter((pkg) => !Object.hasOwn(railsApi.packages, pkg));
+    if (absent.length === 0) return railsApi;
+    problem = `was written by a scoped run and holds no ${absent.join(", ")}`;
+  }
 
   if (!allowMissingRailsApi(argv)) {
     throw new Error(
-      `[${scriptName}] ${railsApiPath} is missing, so ${manifestName} cannot be built ` +
+      `[${scriptName}] ${railsApiPath} ${problem}, so ${manifestName} cannot be built ` +
         `and \`blazetrails/${ruleName}\` would silently match nothing.\n` +
         `Run \`pnpm parity:api\` to generate it (needs Ruby + \`pnpm vendor:fetch\`), ` +
         `or pass \`--allow-missing\` to accept an inert manifest.`,
@@ -59,9 +75,9 @@ export function railsApiAvailable(options: MissingRailsApiOptions): boolean {
   }
 
   console.warn(
-    `[${scriptName}] ${railsApiPath} missing; wrote an EMPTY ${manifestName}. ` +
+    `[${scriptName}] ${railsApiPath} ${problem}; wrote an EMPTY ${manifestName}. ` +
       `\`blazetrails/${ruleName}\` is INERT for this run and will report nothing. ` +
       `Run \`pnpm parity:api\` to regenerate with real data.`,
   );
-  return false;
+  return null;
 }

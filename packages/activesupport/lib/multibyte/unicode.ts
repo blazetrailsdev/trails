@@ -1,17 +1,18 @@
 import { bytes } from "@blazetrails/ruby-compat/string/bytes";
+import { codepoints as _codepoints } from "@blazetrails/ruby-compat/string/each";
 import { scrub } from "@blazetrails/ruby-compat/string/scrub";
 
 export namespace Unicode {
   export function decompose(type: string, codepoints: number[]): number[] {
     if (type === ":compatibility") {
-      return codepointsOf(String.fromCodePoint(...codepoints).normalize("NFKD"));
+      return _codepoints(String.fromCodePoint(...codepoints).normalize("NFKD"));
     } else {
-      return codepointsOf(String.fromCodePoint(...codepoints).normalize("NFD"));
+      return _codepoints(String.fromCodePoint(...codepoints).normalize("NFD"));
     }
   }
 
   export function compose(codepoints: number[]): number[] {
-    return codepointsOf(String.fromCodePoint(...codepoints).normalize("NFC"));
+    return _codepoints(String.fromCodePoint(...codepoints).normalize("NFC"));
   }
 
   export function tidyBytes(string: string, force: boolean = false): string {
@@ -33,10 +34,6 @@ export namespace Unicode {
 }
 
 const WINDOWS_1252_UNDEF = new Set([0x81, 0x8d, 0x8f, 0x90, 0x9d]);
-
-function codepointsOf(string: string): number[] {
-  return Array.from(string, (c) => c.codePointAt(0)!);
-}
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => Unicode, null, "ActiveSupport::Multibyte::Unicode"]]);
