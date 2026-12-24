@@ -86,6 +86,19 @@ describe("unreceiptedSkips on a skip under another spelling", () => {
     ];
     expect(lines(text.join("\n"))).toEqual([1, 2, 3, 4]);
   });
+
+  it("reads the test's own context, destructured or not, and no other object's skip", () => {
+    const text = [
+      `it("a", ({ skip }) => { skip(); });`,
+      `it("b", async ({ skip: park }) => { park("later"); });`,
+      `it.skipIf(!pgLane)("c", function (ctx) { if (x) ctx.skip(true, "later"); });`,
+      `it("d", (ctx) => { ctx.skip(!pg); });`,
+      `it("e", (ctx) => { scanner.skip(/x/); list.skip(2); skip(); });`,
+      `scanner.skip(/x/);`,
+      `it("f", () => { skip(); });`,
+    ];
+    expect(lines(text.join("\n"))).toEqual([1, 2, 3]);
+  });
 });
 
 describe("uncitedSkips", () => {
@@ -101,6 +114,23 @@ describe("uncitedSkips", () => {
       `it.skip("c", () => {});`,
     ];
     expect(uncitedSkips(text.join("\n"))).toEqual([5, 7]);
+  });
+
+  it("reads every comment form skipReceipt accepts", () => {
+    const text = [
+      `/* PERMANENT-SKIP: nope */`,
+      `it.skip("a", () => {});`,
+      `//PERMANENT-SKIP: nope`,
+      `it.skip("b", () => {});`,
+      `/**`,
+      ` * PERMANENT-SKIP: nope`,
+      ` */`,
+      `it.skip("c", () => {});`,
+      `/* PERMANENT-SKIP: CLAUDE.md, "The application`,
+      ` * loader is Zeitwerk" */`,
+      `it.skip("d", () => {});`,
+    ];
+    expect(uncitedSkips(text.join("\n"))).toEqual([1, 3, 6]);
   });
 });
 

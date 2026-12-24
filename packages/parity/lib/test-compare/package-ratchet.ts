@@ -101,7 +101,6 @@ function isPendingCall(node: ts.CallExpression): boolean {
   if (chain === null) return false;
   const [root, ...rest] = chain;
   const last = rest.at(-1);
-  if (!TEST_ROOTS.has(root) && last === "skip") return true;
   if (TEST_ROOTS.has(root) && last !== undefined && Object.hasOwn(LITERAL_GATES, last)) {
     return node.arguments[0]?.kind === LITERAL_GATES[last];
   }
@@ -112,6 +111,49 @@ function isPendingCall(node: ts.CallExpression): boolean {
   if (rest.includes("each")) return true;
   const title = node.arguments[0];
   return title !== undefined && (ts.isStringLiteral(title) || ts.isTemplateLiteral(title));
+}
+
+/** The root of `node`'s callee, through a modifier's own call: `it` in `it.skipIf(x)("a", fn)`. */
+function calleeRoot(node: ts.CallExpression): string | undefined {
+  return ts.isCallExpression(node.expression)
+    ? calleeRoot(node.expression)
+    : calleeChain(node.expression)?.[0];
+}
+
+/**
+ * The calls in a test's callbacks that skip it through its context, `ctx.skip()`
+ * or a destructured `skip()`. One on a runtime condition, `ctx.skip(!pg)`, is a
+ * lane gate and is left out.
+ */
+function contextSkips(node: ts.CallExpression): ts.CallExpression[] {
+  const root = calleeRoot(node);
+  if (root !== "it" && root !== "test") return [];
+  const found: ts.CallExpression[] = [];
+  for (const fn of node.arguments) {
+    if (!ts.isArrowFunction(fn) && !ts.isFunctionExpression(fn)) continue;
+    const context = fn.parameters[0]?.name;
+    if (context === undefined || ts.isArrayBindingPattern(context)) continue;
+    const skip = ts.isIdentifier(context)
+      ? `${context.text}.skip`
+      : context.elements
+          .find((e) => (e.propertyName ?? e.name).getText() === "skip")
+          ?.name.getText();
+    const visit = (inner: ts.Node): void => {
+      if (ts.isCallExpression(inner) && calleeChain(inner.expression)?.join(".") === skip) {
+        const [condition] = inner.arguments;
+        if (
+          condition === undefined ||
+          ts.isStringLiteralLike(condition) ||
+          condition.kind === ts.SyntaxKind.TrueKeyword
+        ) {
+          found.push(inner);
+        }
+      }
+      ts.forEachChild(inner, visit);
+    };
+    if (skip !== undefined) visit(fn.body);
+  }
+  return found;
 }
 
 /**
@@ -125,8 +167,10 @@ export function unreceiptedSkips(
 ): UnreceiptedSkip[] {
   const sourceFile = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
   const found: UnreceiptedSkip[] = [];
+  const skipping = new Set<ts.Node>();
   const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && isPendingCall(node)) {
+    if (ts.isCallExpression(node)) for (const skip of contextSkips(node)) skipping.add(skip);
+    if (ts.isCallExpression(node) && (skipping.has(node) || isPendingCall(node))) {
       const receipt = skipReceipt(sourceFile, node);
       const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
       if (receipt === null) found.push({ line });
@@ -259,13 +303,13 @@ export function unreceiptedExclusions(
 /** The lines of `text` whose `PERMANENT-SKIP:` comment cites no document section by name. */
 export function uncitedSkips(text: string): number[] {
   const lines = text.split("\n");
+  const opener = /^\s*(?:\/\/|\/\*+|\*)\s*/;
   return lines.flatMap((line, i) => {
-    const at = line.indexOf("// PERMANENT-SKIP:");
-    if (at < 0) return [];
+    if (!opener.test(line) || !line.includes("PERMANENT-SKIP:")) return [];
     let end = i + 1;
-    while (/^\s*\/\//.test(lines[end] ?? "")) end++;
-    const comment = [line.slice(at), ...lines.slice(i + 1, end)].join(" ");
-    return /\.md\b[^"]*"[^"]+"/.test(comment.replace(/\s*\/\/\s*/g, " ")) ? [] : [i + 1];
+    while (opener.test(lines[end] ?? "")) end++;
+    const comment = lines.slice(i, end).map((l) => l.replace(opener, ""));
+    return /\.md\b[^"]*"[^"]+"/.test(comment.join(" ")) ? [] : [i + 1];
   });
 }
 

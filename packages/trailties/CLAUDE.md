@@ -799,8 +799,8 @@ fails when any of these holds:
   in its reason: an `unportedFiles` row, a scoped skip, an arity override, or a
   class in `inheritanceSkipClasses` or `rubyOnlyClasses`.
 
-`it.skipIf(<condition>)` on a runtime condition is a lane gate, not a skip, and
-passes. Global `skipGroups` are shared by every package and are not checked.
+A runtime condition, `it.skipIf(<condition>)` or `ctx.skip(<condition>)`, is a
+lane gate, not a skip, and passes. Global `skipGroups` are shared by every package and are not checked.
 
 The web-console tests of `app_generator_test.rb` are `PERMANENT-SKIP` here and
 belong to RFC 0250, which un-skips them when it ports the gem.
