@@ -37,7 +37,7 @@ export default {
     {
       testFile: "xml/sax/test_parser.rb",
       reason: NOT_CALLED,
-      tests: ["parses a file", "parses a compressed file"],
+      tests: ["parses a compressed file"],
     },
     { testFile: "/css/test_css.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/css/test_css_integration.rb", package: "nokogiri", reason: NOT_YET_PORTED },
