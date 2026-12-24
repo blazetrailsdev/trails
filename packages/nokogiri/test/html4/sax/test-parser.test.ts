@@ -19,7 +19,6 @@ const newParser = (doc = new Doc(), encoding: string | null = null) =>
 describe("TestCase", () => {
   describe("Nokogiri::HTML4::SAX::Parser", () => {
     let parser: DocParser;
-
     beforeEach(() => {
       parser = newParser();
     });
@@ -43,7 +42,6 @@ describe("TestCase", () => {
 
     it("parse_file", async () => {
       await parser.parseFile(HTML_FILE);
-
       expect(parser.document.endElements!.length).toBe(1111);
     });
 
@@ -146,7 +144,6 @@ describe("TestCase", () => {
 
     it("parse_document", () => {
       parser.parseMemory("<p>Paragraph 1</p>\n<p>Paragraph 2</p>\n");
-
       expect(parser.document.startElements).toEqual([
         ["html", []],
         ["body", []],

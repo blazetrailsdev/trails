@@ -114,7 +114,6 @@ describe("Nokogiri::HTML4::SAX::ParserContext", () => {
 
       describe(".file", () => {
         let file: Tempfile;
-
         beforeEach(() => {
           file = Tempfile.new();
           file.write(htmlEncodingBroken2);

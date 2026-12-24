@@ -420,11 +420,16 @@ describe("TestDocumentFragment", () => {
 
           it("takes a config block", () => {
             let defaultConfig: ParseOptions | null = null;
-            const doc = new Document();
-            const frag = new DocumentFragment(doc, input, undefined, undefined, (config) => {
-              defaultConfig = rbObjDup(config);
-              config.huge();
-            });
+            const frag = new DocumentFragment(
+              new Document(),
+              input,
+              undefined,
+              undefined,
+              (config) => {
+                defaultConfig = rbObjDup(config);
+                config.huge();
+              },
+            );
             expect(defaultConfig).toEqual(html4Default);
             expect(defaultConfig!.isHuge()).toBeFalsy();
             expect(frag.parseOptions!.isHuge()).toBeTruthy();
@@ -474,7 +479,6 @@ describe("TestDocumentFragment", () => {
       class Klass extends DocumentFragment {
         initializedWith: unknown[];
         initializedCount = 0;
-
         constructor(...args: ConstructorParameters<typeof DocumentFragment>) {
           super(...args);
           this.initializedWith = args;
