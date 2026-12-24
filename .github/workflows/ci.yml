@@ -813,6 +813,9 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      # Before the build: a second vitest fails it with type errors that do not name the lockfile.
+      - name: The lockfile holds one vite and one vitest
+        run: pnpm vitest run scripts/deps/lock-variants.test.ts
       - uses: ./.github/actions/cache-build
       # packages/parity/lib/pipeline/query/node spawns the dump runners as real subprocesses;
       # they resolve @blazetrails/* through package `main` entries, so the

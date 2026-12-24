@@ -58,6 +58,13 @@ const engine = process.env.BROWSER ?? "chromium";
 if (!["chromium", "firefox", "webkit"].includes(engine)) {
   throw new Error(`BROWSER must be chromium, firefox or webkit, not ${engine}`);
 }
+const isPlaywright160FirefoxWorkerConsoleRace = (error) =>
+  /reading 'attribution'/.test(error?.message) && /FFSession/.test(error?.stack);
+process.on("uncaughtException", (error) => {
+  if (isPlaywright160FirefoxWorkerConsoleRace(error)) return;
+  console.error(error);
+  process.exit(1);
+});
 const browser = await playwright[engine].launch();
 console.log("browser:", engine);
 const colorScheme = process.env.COLOR_SCHEME === "dark" ? "dark" : "light";

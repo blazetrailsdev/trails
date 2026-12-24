@@ -1,3 +1,5 @@
+import type { Snapshots } from "./workspace.js";
+
 export const REPAIR = `Take main's lockfile, then let pnpm add only what the manifests ask for:
   git checkout origin/main -- pnpm-lock.yaml && pnpm install --lockfile-only
 An importer whose wide range still admits the old version keeps it. Move that one with:
@@ -6,17 +8,17 @@ An importer whose wide range still admits the old version keeps it. Move that on
 /**
  * Each of vite and vitest that `snapshots` holds twice, with its variants. Two
  * copies of vitest are two modules, and `declare module "vitest"` augments one.
- * vitepress brings a vite major of its own, so vite may repeat across majors.
+ * The vite that vitepress depends on does not count: it is a major behind ours.
  */
-export function splitPackages(snapshots: readonly string[]): string[] {
-  const groups = new Map<string, string[]>();
-  for (const snapshot of snapshots) {
-    const [, name, major] = /^(vite|vitest)@(\d+)\./.exec(snapshot) ?? [];
-    if (!name) continue;
-    const group = name === "vite" ? `vite ${major}` : name;
-    groups.set(group, [...(groups.get(group) ?? []), snapshot]);
-  }
-  return [...groups]
-    .filter(([, variants]) => variants.length > 1)
-    .map(([group, variants]) => `${group}: ${variants.join(", ")}`);
+export function splitPackages(snapshots: Snapshots): string[] {
+  const keys = Object.keys(snapshots);
+  const vitepressVites = keys
+    .filter((key) => key.startsWith("vitepress@"))
+    .map((key) => `vite@${snapshots[key].dependencies?.vite}`);
+  return ["vite", "vitest"].flatMap((name) => {
+    const variants = keys.filter(
+      (key) => key.startsWith(`${name}@`) && !vitepressVites.includes(key),
+    );
+    return variants.length > 1 ? [`${name}: ${variants.join(", ")}`] : [];
+  });
 }
