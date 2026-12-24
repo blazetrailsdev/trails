@@ -435,7 +435,6 @@ describe("TestDocumentFragment", () => {
           const input = "<div>foo</div";
           let document: Html4Document;
           let contextNode: ReturnType<Html4Document["atCss"]>;
-
           beforeEach(() => {
             document = Document.parse("<context></context>");
             contextNode = document.atCss("context");
