@@ -2180,7 +2180,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rgrove/sanitize.git",
-      // RFC 0407 (flipper-gem-port): flipper's UI requires it.
       ref: "v7.0.4",
     },
     packages: [

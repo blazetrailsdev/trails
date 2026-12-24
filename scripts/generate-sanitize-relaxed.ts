@@ -8,7 +8,6 @@ export const OUT = join(REPO_ROOT, "packages/sanitize/lib/config/relaxed.ts");
 
 const WIDTH = 100;
 
-/** Renders a `%w[]` list on one line, or packed to the line width where it does not fit. */
 function wordList(words: string[], column: number, indent: string): string {
   const quoted = words.map((word) => JSON.stringify(word));
   const inline = `[${quoted.join(", ")}]`;
