@@ -29,12 +29,14 @@ GEM=connection_pool
 mkdir -p "$APP/vendor"
 cp "$HERE"/fixture/{package.json,parity.config.ts} "$APP"
 cp "$HERE/fixture/standalone.tsconfig.json" "$APP/tsconfig.json"
+cp "$HERE/fixture/standalone.tsconfig.test.json" "$APP/tsconfig.test.json"
 cp "$HERE/fixture/standalone.eslint.mjs" "$APP/eslint.config.mjs"
 cp "$HERE/fixture/standalone.pnpmfile.cjs" "$APP/.pnpmfile.cjs"
 cp "$HERE/fixture/standalone.gitignore" "$APP/.gitignore"
 ref="$(jq -er --arg gem "$GEM" '.sources[$gem].ref' "$ROOT/vendor/sources.lock.json")"
 sed -i "s/ref: \"[^\"]*\"/ref: \"$ref\"/" "$APP/parity.config.ts"
 cp -R "$PORT"/{lib,test,parity} "$APP"
+sed -i 's#// eslint-disable-next-line vitest/.*##' "$APP"/test/*.ts
 cp "$ROOT/.prettierrc.json" "$APP"
 sed -i 's#"\(\.\./\)*parity/lib/#"@blazetrails/parity/lib/#' "$APP/parity/assertion-receipts.ts"
 mkdir -p "$APP/parity/eslint"
@@ -99,13 +101,17 @@ wait "$eslint"
 test -z "$(git status --porcelain)" || { git status --short; echo "::error::a gate left the tree dirty"; exit 1; }
 
 section "every lint rule reports"
-cat "$HERE/fixture/probe.txt" >>lib/timed-stack.ts
-printf 'export const control = "\x01";\n' >>lib/timed-stack.ts
-idle="$(comm -23 \
-  <(node_modules/.bin/eslint --print-config lib/timed-stack.ts | jq -r '.rules | keys[]' | sort) \
-  <(node_modules/.bin/eslint --format json lib/timed-stack.ts | jq -r '.[].messages[].ruleId // "a parse error"' | sort -u))"
+idle_rules() {
+  cat "$HERE/fixture/probe.txt" >>"$1"
+  printf 'export const control = "\x01";\n' >>"$1"
+  comm -23 \
+    <(node_modules/.bin/eslint --print-config "$1" | jq -r '.rules | keys[]' | sort) \
+    <(node_modules/.bin/eslint --format json "$1" | jq -r '.[].messages[].ruleId // "a parse error"' | sort -u) |
+    sed "s#^#$1: #"
+}
+idle="$(for file in lib/timed-stack.ts test/connection-pool.test.ts; do idle_rules "$file" & done; wait)"
 test -z "$idle" || { echo "$idle"; echo "::error::the rules above reported nothing on fixture/probe.txt"; exit 1; }
-git checkout --quiet lib/timed-stack.ts
+git checkout --quiet lib test
 
 section "hooks"
 node "$HERE/readme.mjs" hooks "$APP/.git/hooks"

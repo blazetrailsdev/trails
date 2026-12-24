@@ -38,12 +38,12 @@ pnpm add @blazetrails/ruby-compat
 ```
 
 `scripts/parity-standalone/fixture/` holds a working copy of each config file
-below. The ones named `standalone.*` are `tsconfig.json`, `eslint.config.mjs`,
-`.pnpmfile.cjs` and `.gitignore`, renamed so that trails' own tools do not load
-them. `scripts/parity-standalone/run.sh` copies them beside connection-pool
-outside this workspace, runs the install lines, the hooks and the `parity` CI
-steps it reads from this section, and holds each number to the one trails
-reports.
+below. The ones named `standalone.*` are `tsconfig.json`, `tsconfig.test.json`,
+`eslint.config.mjs`, `.pnpmfile.cjs` and `.gitignore`, renamed so that trails' own
+tools do not load them. `scripts/parity-standalone/run.sh` copies them beside
+connection-pool outside this workspace, runs the install lines, the hooks and the
+`parity` CI steps it reads from this section, and holds each number to the one
+trails reports.
 
 **Config.** `parity.config.ts` exports `defineParityConfig({ ... })`: `sources`
 names the gem's repository, ref and paths, `packages` the port, and `conventions`
