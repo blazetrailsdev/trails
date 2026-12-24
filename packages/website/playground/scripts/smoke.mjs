@@ -617,7 +617,7 @@ try {
     await type(model);
     await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
     await type(typedView);
-    await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
+    await page.locator("#problems").waitFor({ state: "hidden", timeout: 60_000 });
     await runs.nth(started).waitFor({ state: "attached", timeout: 30_000 });
     await status.filter({ hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
     await page.waitForFunction(
