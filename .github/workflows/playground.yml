@@ -79,6 +79,7 @@ jobs:
           path: ~/playwright-apt
           key: playwright-apt-v1-${{ matrix.browser }}-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: playwright-apt-v1-${{ matrix.browser }}-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-
+      - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data && pnpm exec tsc --build tsconfig.json
       - name: Install the browser and its apt packages
         id: install

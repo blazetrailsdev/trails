@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PACKAGES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../packages");
+const CI_YML = path.resolve(PACKAGES, "../.github/workflows/ci.yml");
 const FIELDS = ["dependencies", "peerDependencies", "devDependencies"];
 const SCOPE = "@blazetrails/";
 
@@ -23,6 +24,17 @@ export function reverseEdges(packagesDir = PACKAGES) {
     }
   }
   return dependents;
+}
+
+/**
+ * The packages the `unit-tests` job's un-narrowed step runs, read from ci.yml,
+ * so a package added there is also selected on the pull requests that affect it.
+ */
+export function unitPackages(yml = readFileSync(CI_YML, "utf8")) {
+  const job = yml.split(/^ {2}unit-tests:\n/m)[1]?.split(/^ {2}[\w-]+:\n/m)[0] ?? "";
+  const dirs = [...job.matchAll(/^ {10}((?:packages|examples)\/\S+)$/gm)].map((m) => m[1]);
+  if (dirs.length === 0) throw new Error("ci.yml's unit-tests job lists no package");
+  return dirs;
 }
 
 export function affectedPackages(files, dependents = reverseEdges()) {

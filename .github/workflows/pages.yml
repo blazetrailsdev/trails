@@ -37,6 +37,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
       - name: Download parity summary
         env:
           GH_TOKEN: ${{ github.token }}

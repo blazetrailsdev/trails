@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { readManifests, sqlLanes } from "./sql-lanes.mjs";
-import { affectedPackages } from "./unit-packages.mjs";
+import { affectedPackages, unitPackages } from "./unit-packages.mjs";
 
 /**
  * The CI plan, in two stages.
@@ -100,8 +100,6 @@ const PACKAGE_ONLY_RE =
 /** A change to the scoping machinery itself un-scopes the SQL lanes. */
 const UNSCOPED_RE =
   /^(scripts\/ci\/(plan|unit-packages|sql-lanes)\.mjs$|(packages\/parity\/)?eslint\/|eslint\.config\.mjs$|vendor\/)/;
-const UNIT_RE =
-  /^packages\/(arel|activejob|activemodel|activesupport|bcrypt|builder|chronic|date|did-you-mean|et-orbi|fugit|globalid|hashie|oauth2|omniauth|html-sanitizer|i18n|listen|lograge|mail|marcel|image-processing|mini-magick|mini-mime|msgpack|net-smtp|nokogiri|raabro|connection-pool|rake|ruby-compat|tzinfo|vite-plugin-trails|vitest-matchers|zeitwerk|addressable|jwt|web-push|rqrcode-core|rqrcode|chunky-png)$/;
 
 /**
  * The package gates derived from the workspace graph: each names the suites
@@ -354,7 +352,8 @@ function scopedGates(changed, additive, manifests, packageGates, deps = false) {
       Object.assign(out, { ar_scope: "", sqlite_only: false });
       out.unit_packages = "";
     } else {
-      const unit = affectedPackages(files).filter((p) => UNIT_RE.test(p));
+      const listed = unitPackages();
+      const unit = affectedPackages(files).filter((p) => listed.includes(p));
       out.unit_packages = unit.length > 0 ? unit.join(" ") : "none";
     }
   }
