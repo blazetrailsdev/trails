@@ -49,6 +49,7 @@
   "rack-timeout",
   "rackup",
   "redis",
+  "rotp",
   "rqrcode",
   "rqrcode-core",
   "solid-cable",

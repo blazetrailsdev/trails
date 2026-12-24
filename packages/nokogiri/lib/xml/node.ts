@@ -869,12 +869,26 @@ export class Node {
     return this.serialize(options);
   }
 
+  writeHtmlTo(
+    io: StringIO<string | Uint8Array>,
+    options: { saveWith?: number; encoding?: string | null; indent?: number } = {},
+  ): StringIO<string | Uint8Array> {
+    return this.writeFormatTo(SaveOptions.DEFAULT_HTML, io, options);
+  }
+
+  writeXhtmlTo(
+    io: StringIO<string | Uint8Array>,
+    options: { saveWith?: number; encoding?: string | null; indent?: number } = {},
+  ): StringIO<string | Uint8Array> {
+    return this.writeFormatTo(SaveOptions.DEFAULT_XHTML, io, options);
+  }
+
   writeXmlTo(
     io: StringIO<string | Uint8Array>,
     options: { saveWith?: number; encoding?: string | null; indent?: number } = {},
-  ): void {
+  ): StringIO<string | Uint8Array> {
     options.saveWith ??= SaveOptions.DEFAULT_XML;
-    this.writeTo(io, options);
+    return this.writeTo(io, options);
   }
 
   canonicalize(
@@ -894,11 +908,11 @@ export class Node {
     );
   }
 
-  toXhtml(options: { saveWith?: number } = {}): string {
+  toXhtml(options: { saveWith?: number; encoding?: string | null; indent?: number } = {}): string {
     return this.toFormat(SaveOptions.DEFAULT_XHTML, options);
   }
 
-  writeTo(io: StringIO<string | Uint8Array>, ...options: unknown[]): void {
+  writeTo(io: StringIO<string | Uint8Array>, ...options: unknown[]): StringIO<string | Uint8Array> {
     const block =
       typeof options.at(-1) === "function"
         ? (options.pop() as (config: SaveOptions) => void)
@@ -922,7 +936,7 @@ export class Node {
     const config = new SaveOptions(Number(saveOptions));
     if (block) block(config);
 
-    this.nativeWriteTo(io, encoding ?? null, indentation, config.options);
+    return this.nativeWriteTo(io, encoding ?? null, indentation, config.options);
   }
 
   /** @internal */
@@ -950,6 +964,16 @@ export class Node {
   ): string {
     if (options.saveWith == null) options.saveWith = saveOption;
     return this.serialize(options);
+  }
+
+  /** @internal */
+  protected writeFormatTo(
+    saveOption: number,
+    io: StringIO<string | Uint8Array>,
+    options: { saveWith?: number; encoding?: string | null; indent?: number },
+  ): StringIO<string | Uint8Array> {
+    options.saveWith ??= saveOption;
+    return this.writeTo(io, options);
   }
 
   /** @internal */

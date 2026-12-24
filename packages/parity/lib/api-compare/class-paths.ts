@@ -230,6 +230,7 @@ const SEATED_PACKAGES = new Set([
   "logstash-event",
   "responders",
   "pundit",
+  "rotp",
   "web-push",
   "zeitwerk",
 ]);
@@ -353,6 +354,7 @@ const LAZY_DIRS: Record<string, string[]> = {
     "frameworks/vitest/",
     "generators/",
   ],
+  rotp: ["arguments.ts", "cli.ts"],
   pundit: ["generators/", "rspec.ts", "trailtie.ts"],
   responders: ["generators/"],
   "solid-cable": ["generators/"],

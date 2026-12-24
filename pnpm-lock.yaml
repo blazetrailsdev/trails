@@ -3162,6 +3162,25 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
 
+  packages/rotp:
+    dependencies:
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../date
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+
   packages/rqrcode:
     dependencies:
       '@blazetrails/activesupport':
@@ -4261,6 +4280,9 @@ importers:
       '@blazetrails/responders':
         specifier: workspace:*
         version: link:../../packages/responders
+      '@blazetrails/rotp':
+        specifier: workspace:*
+        version: link:../../packages/rotp
       '@blazetrails/rqrcode':
         specifier: workspace:*
         version: link:../../packages/rqrcode

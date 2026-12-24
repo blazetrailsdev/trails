@@ -1010,6 +1010,17 @@
         "responders@v3.2.1"
       ]
     },
+    "@blazetrails/rotp": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport",
+        "@blazetrails/date",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "rotp@v6.4.0"
+      ]
+    },
     "@blazetrails/rqrcode": {
       "license": "MIT",
       "dependencies": [

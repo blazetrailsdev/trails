@@ -1002,6 +1002,7 @@ jobs:
           packages/controller-testing
           packages/responders
           packages/pundit
+          packages/rotp
           packages/useragent
           packages/image-processing
           packages/listen
@@ -1377,6 +1378,7 @@ jobs:
           packages/controller-testing
           packages/responders
           packages/pundit
+          packages/rotp
           packages/useragent
           packages/image-processing
           packages/listen

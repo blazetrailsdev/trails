@@ -1633,6 +1633,7 @@ export default defineConfig(
       "packages/nokogiri/**/*.{ts,tsx,mts,cts}",
       "packages/pagy/**/*.{ts,tsx,mts,cts}",
       "packages/pundit/**/*.{ts,tsx,mts,cts}",
+      "packages/rotp/**/*.{ts,tsx,mts,cts}",
       "packages/rack/**/*.{ts,tsx,mts,cts}",
       "packages/rack-attack/**/*.{ts,tsx,mts,cts}",
       "packages/rack-timeout/**/*.{ts,tsx,mts,cts}",

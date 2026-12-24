@@ -38,10 +38,13 @@ export const Node = {
     return result;
   },
 
-  writeTo(this: Node, io: StringIO<string | Uint8Array>, ...options: unknown[]): void {
+  writeTo(
+    this: Node,
+    io: StringIO<string | Uint8Array>,
+    ...options: unknown[]
+  ): StringIO<string | Uint8Array> {
     if (!(this.document instanceof HTML5.Document)) {
-      rbCallSuper(this, Node.writeTo, io, ...options);
-      return;
+      return rbCallSuper(this, Node.writeTo, io, ...options) as typeof io;
     }
 
     const block =
@@ -69,7 +72,7 @@ export const Node = {
 
     const configOptions = config.options;
     if ((configOptions & (SaveOptions.AS_XML | SaveOptions.AS_XHTML)) !== 0) {
-      this.nativeWriteTo(io, encoding ?? null, indentString, configOptions);
+      return this.nativeWriteTo(io, encoding ?? null, indentString, configOptions);
     } else {
       const html = this.htmlStandardSerialize(
         opts.preserveNewline || false,
@@ -80,6 +83,7 @@ export const Node = {
       io.write(
         encode(html, encoding, { fallback: (c) => `&#x${c.codePointAt(0)!.toString(16)};` }),
       );
+      return io;
     }
   },
 

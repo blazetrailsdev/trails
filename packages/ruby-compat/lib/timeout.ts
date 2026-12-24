@@ -33,7 +33,7 @@ async function timeout<R>(
 
   message ??= "execution expired";
 
-  const request: Parameters<typeof runBody>[0] = { unblock: null };
+  const request = {};
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {

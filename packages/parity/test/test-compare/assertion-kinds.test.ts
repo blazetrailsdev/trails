@@ -156,8 +156,8 @@ describe("normalizeRailsKind", () => {
     for (const matcher of ["an_instance_of", "instance_of"]) {
       expect(normalizeRailsKind(`expect_not_to_be_${matcher}`)).toBeNull();
     }
+    expect(normalizeRailsKind("expect_to_be_between")).toBeNull();
     for (const matcher of ["within", "between"]) {
-      expect(normalizeRailsKind(`expect_to_be_${matcher}`)).toBeNull();
       expect(normalizeRailsKind(`expect_not_to_be_${matcher}`)).toBeNull();
     }
   });
@@ -281,6 +281,11 @@ describe("diffHistograms", () => {
 
   it("maps assert_in_epsilon onto inDelta", () => {
     expect(normalizeRailsKind("assert_in_epsilon")).toBe("inDelta");
+  });
+
+  it("pairs RSpec's be_within(delta).of with toBeWithinDelta", () => {
+    expect(normalizeRailsKind("expect_to_be_within")).toBe("inDelta");
+    expect(normalizeTrailsKind("toBeWithinDelta")).toBe("inDelta");
   });
 
   it("returns per-kind deltas where counts differ", () => {

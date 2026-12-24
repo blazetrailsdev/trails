@@ -310,6 +310,7 @@ describe("vendor/sources.ts", () => {
       "lines",
       "dotenv",
       "pundit",
+      "rotp",
     ]);
     expect(apiComparePackages()).toContain("i18n");
     expect(Object.keys(libPathsManifest())).toContain("i18n");

@@ -1,0 +1,15 @@
+
+\e[32m  Usage: \e[0m\e[1mrotp [options]\e[22m
+
+\e[32m  Examples:   \e[0m
+    \e[1mrotp --secret p4ssword\e[22m                       # Generates a time-based one-time password
+    \e[1mrotp --hmac --secret p4ssword --counter 42\e[22m   # Generates a counter-based one-time password
+
+\e[32m  Options:\e[0m
+    -s, --secret [SECRET]            The shared secret
+    -c, --counter [COUNTER]          The counter for counter-based hmac OTP
+    -t, --time                       Use time-based OTP according to RFC 6238 (default)
+    -m, --hmac                       Use counter-based OTP according to RFC 4226
+    -d, --digest [ALGORITHM]         Use algorithm for the digest (default sha1)
+    -h, --help                       Show this message
+

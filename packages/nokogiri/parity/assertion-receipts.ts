@@ -1,6 +1,16 @@
 import type { AssertionReceipt } from "../../parity/lib/test-compare/assertion-receipts.js";
 
 export const nokogiri: Record<string, AssertionReceipt[]> = {
+  "nokogiri:html4/test_document_encoding.rb › TestNokogiriHtmlDocument › Nokogiri::HTML4::Document › Encoding › encoding":
+    [
+      {
+        kind: "assert_equal",
+        value: "s:Shift_JIS",
+        as: null,
+        reason:
+          'html4/test_document_encoding.rb:16 `assert_equal("Shift_JIS", doc.to_html.encoding.name)` — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
+      },
+    ],
   "nokogiri:xml/sax/test_parser.rb › TestCase › Nokogiri::XML::SAX::Parser › encoding › overrides the UTF-8 document's encoding when set via initializer":
     [
       {
