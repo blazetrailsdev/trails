@@ -3,7 +3,7 @@ import memjs from "memjs";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { rbFSleep } from "@blazetrails/ruby-compat/thread";
+import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { Dalli, DeadlineExceededError, NetworkError, RetryableNetworkError } from "../dalli.js";
 import type { Deadline } from "../deadline.js";
@@ -293,25 +293,27 @@ export class ConnectionManager {
       return;
     }
     try {
-      await new Promise<void>((resolve, reject) => {
+      const failure = await Thread.blockingRegion<{ raised: unknown } | null>((wake) => {
         sock.onResponse(
           opaque,
           Object.assign(
             (response: MemjsResponse) => {
               try {
                 handler(response);
-                if (!handler.quiet || response.header.totalBodyLength === 0) resolve();
+                if (!handler.quiet || response.header.totalBodyLength === 0) wake(null);
               } catch (e) {
-                reject(e);
+                wake({ raised: e });
               }
             },
             { quiet: handler.quiet },
           ),
         );
-        sock.onError(opaque, (error) => reject(new SocketError(error)));
+        sock.onError(opaque, (error) => wake({ raised: new SocketError(error) }));
         if (this._requestInProgress) this._requestSent = true;
         sock.write(request);
+        return () => {};
       });
+      if (failure) throw failure.raised;
     } catch (error) {
       if (!(error instanceof SocketError)) throw error;
       const e = error.cause as Error;

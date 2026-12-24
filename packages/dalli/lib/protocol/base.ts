@@ -797,6 +797,7 @@ export class Base {
   async version(): Promise<string> {
     let version = "";
     await this.write(frame(VERSION, "", "", ""), (response) => {
+      if (response.header.status !== SUCCESS) this.raiseUnexpected(response);
       version = response.val.toString();
     });
     return version;

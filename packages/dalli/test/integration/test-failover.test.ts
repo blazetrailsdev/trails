@@ -22,6 +22,7 @@ describe("failover", () => {
     describe("timeouts", () => {
       it("not lead to corrupt sockets", async () => {
         await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
           const value = { test: "123" };
           let timedOut = false;
           try {
