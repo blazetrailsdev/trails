@@ -91,5 +91,8 @@ LetterOpenerWeb.configure((config) => {
 
 - The two gems are one package. `letter_opener_web` is the
   `@blazetrails/letter-opener/letter-opener-web` entry.
-- The npm package `open` stands in for the `launchy` gem.
+- The npm package `open` stands in for the `launchy` gem. It does not report a
+  browser command that starts and then fails, so on a machine without a browser
+  `letter_opener` can write the mail and open nothing. Use `letter_opener_web`
+  there.
 - `Letter`'s readers and `Message`'s renderers return promises.
