@@ -258,13 +258,16 @@ describe("TestCase", () => {
       });
 
       it("raises when given an invalid encoding name", () => {
-        const invalid = "not an encoding";
-        expect(() => newParser(new Doc(), invalid).parseIo(new StringIO("<root/>"))).toThrow(
+        expect(() =>
+          newParser(new Doc(), "not an encoding").parseIo(new StringIO("<root/>")),
+        ).toThrow(ArgumentError);
+        expect(() => newParser(new Doc(), "not an encoding").parseMemory("<root/>")).toThrow(
           ArgumentError,
         );
-        expect(() => newParser(new Doc(), invalid).parseMemory("<root/>")).toThrow(ArgumentError);
-        expect(() => parser.parseIo(new StringIO("<root/>"), invalid)).toThrow(ArgumentError);
-        expect(() => parser.parseMemory("<root/>", invalid)).toThrow(ArgumentError);
+        expect(() => parser.parseIo(new StringIO("<root/>"), "not an encoding")).toThrow(
+          ArgumentError,
+        );
+        expect(() => parser.parseMemory("<root/>", "not an encoding")).toThrow(ArgumentError);
       });
 
       it("autodetects the encoding if not overridden", () => {
@@ -412,10 +415,8 @@ describe("TestCase", () => {
       expect(parser.document.comments).toEqual([" This is a comment "]);
     });
 
-    const paragraph = `<p id="asdfasdf">Paragraph 1</p>\n`;
-
     it("characters is called when text is parsed", () => {
-      parser.parseMemory(paragraph);
+      parser.parseMemory(`<p id="asdfasdf">Paragraph 1</p>\n`);
 
       expect(parser.document.data).toEqual(["Paragraph 1"]);
     });
@@ -423,19 +424,19 @@ describe("TestCase", () => {
     it("end_document is called when parsing is complete", () => {
       expect(parser.document.endDocumentCalled).toBeFalsy();
 
-      parser.parseMemory(paragraph);
+      parser.parseMemory(`<p id="asdfasdf">Paragraph 1</p>\n`);
 
       expect(parser.document.endDocumentCalled).toBeTruthy();
     });
 
     it("end_element is called when an element is closed", () => {
-      parser.parseMemory(paragraph);
+      parser.parseMemory(`<p id="asdfasdf">Paragraph 1</p>\n`);
 
       expect(parser.document.endElements).toEqual([["p"]]);
     });
 
     it("start_element is called when an element is opened", () => {
-      parser.parseMemory(paragraph);
+      parser.parseMemory(`<p id="asdfasdf">Paragraph 1</p>\n`);
 
       expect(parser.document.startElements).toEqual([["p", [["id", "asdfasdf"]]]]);
     });
@@ -566,8 +567,6 @@ describe("TestCase", () => {
     });
 
     describe("entities", () => {
-      const xmlDecl = `<?xml version="1.0" encoding="UTF-8"?>\n`;
-
       it("does not replace entities by default", () => {
         let parserContext: InstanceType<typeof SAX.ParserContext> | null = null;
         parser.parse("<root></root>", (ctx) => {
@@ -578,7 +577,7 @@ describe("TestCase", () => {
       });
 
       describe("character references", () => {
-        const xml = `${xmlDecl}<root><foo>&#146;</foo><foo>&#146;</foo></root>\n`;
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<root><foo>&#146;</foo><foo>&#146;</foo></root>\n`;
 
         for (const replaceEntities of [true, false]) {
           it(`always replace when replace_entities=${replaceEntities}`, () => {
@@ -596,7 +595,7 @@ describe("TestCase", () => {
       });
 
       describe("predefined entities", () => {
-        const xml = `${xmlDecl}<root><foo>&amp;</foo><foo>&amp;</foo></root>\n`;
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<root><foo>&amp;</foo><foo>&amp;</foo></root>\n`;
 
         for (const replaceEntities of [true, false]) {
           it(`always replace when replace_entities=${replaceEntities}`, () => {
@@ -614,7 +613,7 @@ describe("TestCase", () => {
       });
 
       describe("internal entities", () => {
-        const xml = `${xmlDecl}<!DOCTYPE root [ <!ENTITY bar "quux"> ]>
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE root [ <!ENTITY bar "quux"> ]>
 <root><foo>&bar;</foo><foo>&bar;</foo></root>
 `;
 
@@ -643,7 +642,7 @@ describe("TestCase", () => {
       });
 
       describe("undeclared entities", () => {
-        const xml = `${xmlDecl}<root><foo>&bar;</foo><foo>&bar;</foo></root>\n`;
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<root><foo>&bar;</foo><foo>&bar;</foo></root>\n`;
 
         for (const replaceEntities of [true, false]) {
           it(`does not replace undeclared entities when replace_entities is ${replaceEntities}`, () => {
@@ -679,17 +678,16 @@ describe("TestCase", () => {
       });
 
       describe("local external entities", () => {
-        const xml = (systemId: string) => `${xmlDecl}<!DOCTYPE doc [
-  <!ENTITY local SYSTEM "${systemId}">
-]>
-<doc><foo>&local;</foo><foo>&local;</foo></doc>
-`;
-
         it("does not resolve local external entities when replace_entities is false", () => {
           Tempfile.create(undefined, undefined, (io) => {
             io.write("local-contents");
             io.close();
-            parser.parse(xml(`file:///${io.path()}`), (pc) => (pc.replaceEntities = false));
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE doc [
+  <!ENTITY local SYSTEM "file:///${io.path()}">
+]>
+<doc><foo>&local;</foo><foo>&local;</foo></doc>
+`;
+            parser.parse(xml, (pc) => (pc.replaceEntities = false));
           });
 
           expect(parser.document.errors).toHaveLength(0);
@@ -708,7 +706,12 @@ describe("TestCase", () => {
             const contents = await File.binreadAsync(io.path()!);
             const provider = new XmlBufferInputProvider({ [io.path()!]: contents });
             xmlRegisterInputProvider(provider);
-            parser.parse(xml(io.path()!), (pc) => (pc.replaceEntities = true));
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE doc [
+  <!ENTITY local SYSTEM "${io.path()}">
+]>
+<doc><foo>&local;</foo><foo>&local;</foo></doc>
+`;
+            parser.parse(xml, (pc) => (pc.replaceEntities = true));
             provider.removeBuffer(io.path()!);
           });
 
@@ -719,7 +722,7 @@ describe("TestCase", () => {
       });
 
       it("does not resolve network external entities when replace_entities is false", () => {
-        const xml = `${xmlDecl}<!DOCTYPE doc [
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE doc [
   <!ENTITY remote SYSTEM "http://0.0.0.0:8080/evil.dtd">
 ]>
 <doc><foo>&remote;</foo><foo>&remote;</foo></doc>
