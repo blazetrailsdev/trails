@@ -586,15 +586,7 @@ async function loadEditor(): Promise<void> {
   wide.removeEventListener("change", onWiden);
   precache([]);
   const { Editor } = await import("./editor.ts");
-  code = new Editor(
-    $("code"),
-    edited,
-    () => {
-      clearTimeout(restartTimer);
-      restart();
-    },
-    () => $("back").focus(),
-  );
+  code = new Editor($("code"), edited, restartByHand, () => $("back").focus());
   Object.assign(globalThis, { playgroundEditor: code });
   if (current) open(current);
   const line = Number(linked.get("line"));
@@ -920,10 +912,7 @@ $("forward").onclick = () => preview.contentWindow?.history.forward();
 $("routes").onclick = () => navigate("/trails/info/routes");
 $("popout").onclick = () => window.open(`${previewPath}${previewLocation() ?? "/"}`, "_blank");
 $("clear").onclick = () => consoleEl.replaceChildren();
-$("run").onclick = () => {
-  if (checker) checkInput = null;
-  restart();
-};
+$("run").onclick = restartByHand;
 $("reset-db").onclick = () =>
   askToConfirm(
     "Reset database",
@@ -1307,6 +1296,10 @@ addEventListener("message", (event: MessageEvent) => {
 let bootQueued = false;
 let settleBoot = (): void => {};
 let booting = Promise.resolve();
+function restartByHand(): void {
+  if (checker) checkInput = null;
+  restart();
+}
 function restart(): void {
   clearTimeout(restartTimer);
   if (bootQueued) return;
