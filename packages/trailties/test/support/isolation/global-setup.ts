@@ -6,6 +6,7 @@ export default async function setup(): Promise<(() => Promise<void>) | undefined
   const { FileUtils } = await import("@blazetrails/ruby-compat/file-utils");
   const { AppGenerator } = await import("../../../lib/generators/trails/app/app-generator.js");
   const { Paths, TRAILS_FRAMEWORK_ROOT } = await import("./paths.js");
+  const { externalizeFrameworkPackages } = await import("../externalize-framework-packages.js");
 
   await FileUtils.mkdirPAsync(File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
   const templates = Dir.mktmpdir("templates", File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
@@ -49,14 +50,7 @@ import "@blazetrails/trailties/all";\n`,
     ),
   );
 
-  const viteConfigPath = File.join(appTemplatePath, "vite.config.ts");
-  const viteConfig = await File.readAsync(viteConfigPath);
-  const externalized = viteConfig.replace(
-    /^ {2}test: \{\n/m,
-    "$&    server: { deps: { external: [/\\/packages\\/[^/]+\\/dist\\//] } },\n",
-  );
-  if (externalized === viteConfig) throw new Error(`${viteConfigPath} has no \`test\` block`);
-  await File.writeAsync(viteConfigPath, externalized);
+  await externalizeFrameworkPackages(File.join(appTemplatePath, "vite.config.ts"));
 
   const nodeModules = File.join(TRAILS_FRAMEWORK_ROOT, "tmp/node_modules");
   if (!File.isSymlink(nodeModules)) {
