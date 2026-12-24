@@ -162,16 +162,37 @@ let typeChecking = false;
 let helperNames: string[] = [];
 let bootedSession = 0;
 let checkTimer: ReturnType<typeof setTimeout> | undefined;
+/** What the running check, or the last one to answer, was given. */
+let checkInput: { files: Record<string, string>; helperNames: string[] } | null = null;
 
 const allProblems = (): Problem[] => [...typeWarnings, ...problems];
 
 const CHECK_ATTEMPTS = 3;
 
-/** Phones show no editor, so they load no type checker either: TypeScript and trails-tsc stay off the wire. */
+function checkInputChanged(): boolean {
+  if (!checkInput || checkInput.helperNames.join() !== helperNames.join()) return true;
+  const before = checkInput.files;
+  const paths = Object.keys(files);
+  return (
+    paths.length !== Object.keys(before).length ||
+    paths.some((path) => !Object.hasOwn(before, path) || before[path] !== files[path])
+  );
+}
+
+/**
+ * A check of the same input is left to finish, or its answer kept: a restart
+ * sends every file again, and a check starts cold, so running it again on each
+ * restart could hold its answer back for as long as the app kept restarting.
+ *
+ * Phones show no editor, so they load no type checker either: TypeScript and trails-tsc
+ * stay off the wire.
+ */
 function checkTypes(attempt = 1): void {
   clearTimeout(checkTimer);
+  if (typeChecking && wide.matches && !checkInputChanged()) return;
   checker?.terminate();
   checker = null;
+  checkInput = null;
   typeChecking = wide.matches;
   $("problems").ariaBusy = String(typeChecking);
   if (!typeChecking) return;
@@ -179,7 +200,8 @@ function checkTypes(attempt = 1): void {
     () => {
       if (!wide.matches) return checkTypes();
       checker = startChecker(attempt);
-      checker.postMessage({ checker: typeCheckUrl, files, helperNames });
+      checkInput = { files: { ...files }, helperNames };
+      checker.postMessage({ checker: typeCheckUrl, ...checkInput });
     },
     300 * 4 ** (attempt - 1),
   );
@@ -197,6 +219,7 @@ function startChecker(attempt: number): Worker {
   const fail = (message: string, retry: boolean) => {
     if (checker !== worker) return;
     stop();
+    checkInput = null;
     if (retry && attempt < CHECK_ATTEMPTS) return checkTypes(attempt + 1);
     $("problems").ariaBusy = "false";
     log("warn", `The type checker stopped: ${message}`);

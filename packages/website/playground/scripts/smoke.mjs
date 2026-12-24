@@ -155,6 +155,10 @@ page.on("pageerror", (e) => {
   pageErrors.push(e.message);
   console.log("[pageerror]", e.message);
 });
+let typeChecks = 0;
+page.on("worker", (worker) => {
+  if (/type-check\.worker/.test(worker.url())) typeChecks++;
+});
 const mailerRequests = [];
 const infoRequests = [];
 const starterRequests = [];
@@ -631,6 +635,18 @@ try {
     console.log(
       "a type error in a view is a warning on the view's own line, and the app keeps running",
     );
+
+    const checksBefore = typeChecks;
+    if (!checksBefore) throw new Error("the smoke counted no type checks");
+    const runsBefore = await runs.count();
+    await page.locator("#run").click();
+    await runs.nth(runsBefore).waitFor({ state: "attached", timeout: 30_000 });
+    await status.filter({ hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
+    await see("h1", "Edited posts");
+    if (typeChecks !== checksBefore) {
+      throw new Error("a restart checked the types of unchanged files again");
+    }
+    console.log("a restart on unchanged files keeps the type check it has");
 
     await page.locator("#autorun").uncheck();
     if (server && !dist) {
