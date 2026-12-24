@@ -1,7 +1,8 @@
 import { isBlank } from "@blazetrails/activesupport";
 import type { Base } from "@blazetrails/activerecord";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
-import { dup, eachPair, hashAset, slice, type Hash } from "@blazetrails/ruby-compat/hash";
+import { eachPair, hashAset, slice } from "@blazetrails/ruby-compat/hash";
+import { rbObjClone } from "@blazetrails/ruby-compat/include";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { CastAttributeSerializer } from "./cast-attribute-serializer.js";
 
@@ -29,7 +30,7 @@ export class ObjectChangesAttribute {
   private alter(changes: Attributes, serializationMethod: "serialize" | "deserialize"): Attributes {
     const changesToSerialize = this.isObjectChangesColIsJson()
       ? slice(changes as Map<string, unknown>, ...this._encryptedAttributes)
-      : dup(changes as Hash<string, unknown>);
+      : rbObjClone(changes);
     if (isBlank(changesToSerialize)) return changes;
 
     const serializer = new CastAttributeSerializer(this._itemClass);

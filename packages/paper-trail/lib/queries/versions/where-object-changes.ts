@@ -1,4 +1,5 @@
 import { ActiveSupportJSON, deepDup } from "@blazetrails/activesupport";
+import { eachPair, hashAset } from "@blazetrails/ruby-compat/hash";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Relation } from "@blazetrails/activerecord";
 import { UnsupportedColumnType } from "../../errors.js";
@@ -6,17 +7,16 @@ import { PaperTrail } from "../../namespaces.js";
 import type { VersionClass, VersionRecord } from "../../version-concern.js";
 
 type Adapter = {
-  whereObjectChanges(
-    klass: VersionClass,
-    attributes: Record<string, unknown>,
-  ): Relation<VersionRecord>;
+  whereObjectChanges(klass: VersionClass, attributes: Attributes): Relation<VersionRecord>;
 };
+
+type Attributes = Record<string, unknown> | Map<string, unknown>;
 
 export class WhereObjectChanges {
   private readonly _versionModelClass: VersionClass;
-  private readonly _attributes: Record<string, unknown>;
+  private readonly _attributes: Attributes;
 
-  constructor(versionModelClass: VersionClass, attributes: Record<string, unknown>) {
+  constructor(versionModelClass: VersionClass, attributes: Attributes) {
     this._versionModelClass = versionModelClass;
     this._attributes = deepDup(attributes);
   }
@@ -47,22 +47,22 @@ export class WhereObjectChanges {
   private json(): Relation<VersionRecord> {
     const predicates: string[] = [];
     const values: unknown[] = [];
-    for (const [field, value] of Object.entries(this._attributes)) {
+    eachPair(this._attributes, (field, value) => {
       predicates.push("((object_changes->>? ILIKE ?) OR (object_changes->>? ILIKE ?))");
       const sanitizedValue = this._versionModelClass.sanitizeSqlLike(
         ActiveSupportJSON.encode(value),
       );
       values.push(field, `[${sanitizedValue},%`, field, `[%,${sanitizedValue}]%`);
-    }
+    });
     const sql = predicates.join(" and ");
     return this._versionModelClass.where(sql, ...values);
   }
 
   /** @internal */
   private jsonb(): Relation<VersionRecord> {
-    for (const [field, value] of Object.entries(this._attributes)) {
-      this._attributes[field] = [value];
-    }
+    eachPair(this._attributes, (field, value) => {
+      hashAset(this._attributes as Map<string, unknown>, field, [value]);
+    });
     return this._versionModelClass.where(
       "object_changes @> ?",
       ActiveSupportJSON.encode(this._attributes),

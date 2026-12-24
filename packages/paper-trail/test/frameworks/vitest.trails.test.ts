@@ -51,7 +51,10 @@ describe("@blazetrails/paper-trail/vitest", () => {
 
   it("says what beVersioned expected", () => {
     expect(() => expect(new User()).beVersioned()).toThrow(/expected .* to be versioned/s);
-    expect(() => expect(Widget).not.beVersioned()).toThrow(/expected .* not to be versioned/s);
+    expect(() => expect(new Widget()).not.beVersioned()).toThrow(
+      /expected .* not to be versioned/s,
+    );
+    expect(Widget).not.beVersioned();
   });
 
   it("says what haveAVersionWith expected", { meta: { versioning: true } }, async () => {

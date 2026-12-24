@@ -1,3 +1,4 @@
+import { last } from "@blazetrails/ruby-compat/array";
 import { groupBy } from "@blazetrails/ruby-compat/enumerable";
 import { days } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
@@ -23,7 +24,8 @@ export const Cleaner = {
     };
     for (const itemVersions of (await gatherVersions(itemId, date)).values()) {
       for (const dateVersions of groupVersionsByDate(itemVersions).values()) {
-        dateVersions.splice(Math.max(dateVersions.length - keeping, 0));
+        // eslint-disable-next-line blazetrails/ruby-compat-native-required -- a negative count raises ArgumentError
+        dateVersions.splice(dateVersions.length - last(dateVersions, keeping).length);
         for (const version of dateVersions) await version.destroy();
       }
     }

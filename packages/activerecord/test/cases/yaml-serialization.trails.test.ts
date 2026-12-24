@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { Psych } from "@blazetrails/ruby-compat/psych";
 import { rbFloatTypeP } from "@blazetrails/ruby-compat/numeric";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Time } from "@blazetrails/date";
 import { TimeWithZone, TimeZone } from "@blazetrails/activesupport";
 import { fixtures } from "../support/use-fixtures.js";
@@ -49,12 +50,19 @@ describe("YAML of a cast attribute", () => {
     const value = new Value(
       new TimeWithZone(Time.utc(2000, 1, 1, 3, 4, 5), TimeZone.find("UTC") as TimeZone),
     );
-    expect(Psych.dump(value)).toBe(
+    const yaml = Psych.dump(value);
+    expect(yaml).toBe(
       "--- !ruby/object:ActiveRecord::Type::Time::Value\n" +
         "utc: &1 2000-01-01 03:04:05.000000000 Z\n" +
         "zone: !ruby/object:ActiveSupport::TimeZone\n" +
         "  name: Etc/UTC\n" +
         "time: *1\n",
     );
+    const loaded = Psych.safeLoad(yaml, {
+      permittedClasses: [Value, Time, TimeWithZone, TimeZone],
+      aliases: true,
+    }) as Value;
+    expect(loaded).toBeInstanceOf(Value);
+    expect(() => loaded.__getobj__()).toThrow(new ArgumentError("not delegated"));
   });
 });

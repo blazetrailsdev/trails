@@ -1,5 +1,4 @@
 import "./constants.generated.js";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
 import "./frameworks/active-record.js";
 
 export { PaperTrail } from "./paper-trail.js";
@@ -10,5 +9,3 @@ export type { PaperTrailModel, VersionsProxy } from "./has-paper-trail.js";
 export type { ReifyOptions } from "./reifier.js";
 export type { RequestOptions } from "./request.js";
 export type { Serializer } from "./config.js";
-
-if (TopLevel.Trails !== undefined) await import("./frameworks/trails.js");

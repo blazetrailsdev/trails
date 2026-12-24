@@ -39,6 +39,16 @@ class AsyncUserController extends NoUserController {
   }
 }
 
+class GetterUserController extends NoUserController {
+  static {
+    constSet(TopLevel, "GetterUserController", this);
+  }
+
+  get currentUser(): { id: number } {
+    return { id: 7 };
+  }
+}
+
 describe("PaperTrail::Trails::Controller", { meta: { versioning: true } }, () => {
   useTransactionalFixtures();
 
@@ -82,6 +92,10 @@ describe("PaperTrail::Trails::Controller", { meta: { versioning: true } }, () =>
 
   it("records null when the controller has no currentUser", async () => {
     expect(await whodunnitFrom(NoUserController)).toBeNull();
+  });
+
+  it("records the user a currentUser getter answers", async () => {
+    expect(await whodunnitFrom(GetterUserController)).toBe("7");
   });
 
   it("records the user an async userForPaperTrail resolves to", async () => {

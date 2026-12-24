@@ -58,7 +58,7 @@ export class InstallGenerator extends MigrationGenerator {
   /** @internal */
   private versionTablePrimaryKeyType(): string {
     if (this.options.uuid) {
-      return 'id: "uuid"';
+      return ', id: "uuid"';
     } else {
       return "";
     }
@@ -83,7 +83,7 @@ export class InstallGenerator extends MigrationGenerator {
   /** @internal */
   private async versionsTableOptions(): Promise<string> {
     if (await this.isMysql()) {
-      return 'options: "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"';
+      return ', options: "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"';
     } else {
       return "";
     }

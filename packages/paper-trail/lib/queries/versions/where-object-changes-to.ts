@@ -1,4 +1,5 @@
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
+import { eachPair } from "@blazetrails/ruby-compat/hash";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Relation } from "@blazetrails/activerecord";
 import { UnsupportedColumnType } from "../../errors.js";
@@ -6,17 +7,16 @@ import { PaperTrail } from "../../namespaces.js";
 import type { VersionClass, VersionRecord } from "../../version-concern.js";
 
 type Adapter = {
-  whereObjectChangesTo(
-    klass: VersionClass,
-    attributes: Record<string, unknown>,
-  ): Relation<VersionRecord>;
+  whereObjectChangesTo(klass: VersionClass, attributes: Attributes): Relation<VersionRecord>;
 };
+
+type Attributes = Record<string, unknown> | Map<string, unknown>;
 
 export class WhereObjectChangesTo {
   private readonly _versionModelClass: VersionClass;
-  private readonly _attributes: Record<string, unknown>;
+  private readonly _attributes: Attributes;
 
-  constructor(versionModelClass: VersionClass, attributes: Record<string, unknown>) {
+  constructor(versionModelClass: VersionClass, attributes: Attributes) {
     this._versionModelClass = versionModelClass;
     this._attributes = attributes;
   }
@@ -46,13 +46,13 @@ export class WhereObjectChangesTo {
   private json(): Relation<VersionRecord> {
     const predicates: string[] = [];
     const values: unknown[] = [];
-    for (const [field, value] of Object.entries(this._attributes)) {
+    eachPair(this._attributes, (field, value) => {
       predicates.push("(object_changes->>? ILIKE ?)");
       const sanitizedValue = this._versionModelClass.sanitizeSqlLike(
         ActiveSupportJSON.encode(value),
       );
       values.push(field, `[%${sanitizedValue}]`);
-    }
+    });
     const sql = predicates.join(" and ");
     return this._versionModelClass.where(sql, ...values);
   }

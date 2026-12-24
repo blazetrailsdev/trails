@@ -15,6 +15,7 @@ import { TestCase } from "@blazetrails/trailties/generators/test-case";
 import { InstallGenerator } from "../lib/generators/paper-trail/install/install-generator.js";
 import { UpdateItemSubtypeGenerator } from "../lib/generators/paper-trail/update-item-subtype/update-item-subtype-generator.js";
 import { Animal, ApplicationRecord, Cat, Dog, Plant, Widget } from "./dummy-app/app/models.js";
+import { isPostgres } from "./dummy-app/config/database.js";
 import buildTemplates from "./support/build-templates.js";
 import { PaperTrailSpecMigrator } from "./support/paper-trail-spec-migrator.js";
 
@@ -102,6 +103,36 @@ describe("the install migration", { meta: { versioning: true } }, () => {
     const version = (await versions.order("id").last())!;
     expect(((await version.reify()) as GeneratedWidget).name).toBe("Henry");
     expect((await version.changeset())!.get("name")).toEqual(["Henry", "Harry"]);
+  });
+
+  it.runIf(isPostgres())("fills in the subtype of versions with uuid ids", async () => {
+    await t.runGenerator(["GeneratedVersion", "--with-changes", "--uuid"]);
+    await migrate();
+    const connection = await Base.leaseConnection();
+    await connection.addColumn("generated_versions", "item_subtype", "string");
+    const versions = GeneratedVersion as unknown as VersionClass;
+    versions.resetColumnInformation();
+    await versions.loadSchema();
+    for (const species of ["Cat", "Cat", "Dog", 5]) {
+      const object = PaperTrail.serializer.dump({ species });
+      await versions.createBang({ item_type: "Animal", item_id: "1", event: "update", object });
+    }
+    FileUtils.rmRf(File.join(t.destinationRoot, "db/migrate"));
+    GeneratedInstallTest.tests(UpdateItemSubtypeGenerator);
+    try {
+      await t.runGenerator();
+    } finally {
+      GeneratedInstallTest.tests(InstallGenerator);
+    }
+    const [file] = Dir.glob(File.join(t.destinationRoot, "db/migrate/*"));
+    File.write(file, File.read(file).replace('"PaperTrail::Version"', '"GeneratedVersion"'));
+    await migrate();
+    expect(await versions.order("created_at").pluck("item_subtype")).toEqual([
+      "Cat",
+      "Cat",
+      "Dog",
+      "5",
+    ]);
   });
 
   it("keeps an existing migration and says so", async () => {

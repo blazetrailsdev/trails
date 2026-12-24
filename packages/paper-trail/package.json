@@ -20,6 +20,8 @@
       "types": "./dist/frameworks/vitest.d.ts",
       "default": "./dist/frameworks/vitest.js"
     },
+    "./constants.helpers.generated": null,
+    "./constants.helpers.generated.js": null,
     "./*.js": {
       "types": "./dist/*.d.ts",
       "default": "./dist/*.js"
@@ -49,7 +51,7 @@
   "peerDependencies": {
     "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
-    "vitest": ">=5"
+    "vitest": "^5.0.0"
   },
   "peerDependenciesMeta": {
     "@blazetrails/actionpack": {

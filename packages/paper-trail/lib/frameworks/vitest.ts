@@ -1,5 +1,5 @@
 import { rbFSend, TopLevel } from "@blazetrails/ruby-compat/object";
-import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import type { Base } from "@blazetrails/activerecord";
 import { beforeEach, expect } from "vitest";
 import { PaperTrail } from "../paper-trail.js";
@@ -36,8 +36,7 @@ beforeEach(({ task }) => {
 
 expect.extend({
   beVersioned(actual: object) {
-    const klass = typeof actual === "function" ? actual : actual.constructor;
-    const pass = isModuleIncluded(klass, PaperTrail.Model.InstanceMethods);
+    const pass = rbObjIsKindOf(actual, PaperTrail.Model.InstanceMethods);
     return {
       pass,
       message: () =>

@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import "../spec-helper.js";
 import { IsolatedExecutionState } from "@blazetrails/activesupport";
+import { asyncContextAdapterConfig } from "@blazetrails/ruby-compat/async-context-adapter";
 import { PaperTrail } from "@blazetrails/paper-trail";
+import { Widget } from "../dummy-app/app/models.js";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 
@@ -62,20 +64,34 @@ describe("Request", () => {
     expect(await answer).toBe(2);
   });
 
-  it("empties the store when an option is invalid, as the gem's ensure does", () => {
+  it("leaves the caller's store alone when an option is invalid or no block is given", () => {
     PaperTrail.request().whodunnit = "caller";
+    PaperTrail.request().disableModel(Widget);
     expect(() => PaperTrail.request({ invalid: 1 } as never, () => null)).toThrow(
       new PaperTrail.InvalidOption("Invalid option: invalid"),
     );
-    expect(PaperTrail.request().whodunnit).toBeNull();
-    expect(PaperTrail.request().isEnabled()).toBe(false);
+    expect(PaperTrail.request({ whodunnit: "Alice" })).toBeUndefined();
+    expect(PaperTrail.request().whodunnit).toBe("caller");
+    expect(PaperTrail.request().isEnabled()).toBe(true);
+    expect(PaperTrail.request().isEnabledForModel(Widget)).toBe(false);
   });
 
-  it("empties the store when no block is given, as the gem's ensure does", () => {
-    PaperTrail.request().whodunnit = "caller";
-    expect(PaperTrail.request({ whodunnit: "Alice" })).toBeUndefined();
-    expect(PaperTrail.request().whodunnit).toBeNull();
-    expect(PaperTrail.request().isEnabled()).toBe(false);
+  it("keeps the options until an async block settles, without an async context", async () => {
+    const { adapter } = asyncContextAdapterConfig;
+    asyncContextAdapterConfig.adapter = "fallback";
+    try {
+      PaperTrail.request().whodunnit = "caller";
+      const seen = await PaperTrail.request({ whodunnit: "Alice", enabled: false }, async () => {
+        await tick();
+        return [PaperTrail.request().whodunnit, PaperTrail.request().isEnabled()];
+      });
+      expect(seen).toEqual(["Alice", false]);
+      expect(PaperTrail.request().whodunnit).toBe("caller");
+      expect(PaperTrail.request().isEnabled()).toBe(true);
+    } finally {
+      IsolatedExecutionState.delete("paper_trail");
+      asyncContextAdapterConfig.adapter = adapter;
+    }
   });
 
   it("restores the caller's store when the block raises", async () => {

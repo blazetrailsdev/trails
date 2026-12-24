@@ -10,7 +10,7 @@ export class Create extends Base {
       whodunnit: await PaperTrail.request().whodunnit,
     };
     if (rbObjRespondTo(this._record, "updated_at")) {
-      data.created_at = this._record.get("updated_at");
+      data.created_at = (this._record as typeof this._record & { updated_at: unknown }).updated_at;
     }
     if (this.isRecordObjectChanges() && (await this.isChangedNotably())) {
       const changes = await this.notableChanges();

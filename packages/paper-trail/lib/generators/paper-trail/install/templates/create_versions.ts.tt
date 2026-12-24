@@ -1,4 +1,4 @@
-<% const tableOptions = [await this.versionsTableOptions(), this.versionTablePrimaryKeyType()].filter((option) => option !== ""); -%>
+<% const tableOptions = `${await this.versionsTableOptions()}${this.versionTablePrimaryKeyType()}`; -%>
 import { Migration } from "@blazetrails/activerecord";
 
 // This migration creates the `<%= this.tableName() %>` table for the <%= this.versionClassName %> class.
@@ -12,7 +12,7 @@ const TEXT_BYTES = 1_073_741_823;
 
 export class Create<%= ActiveSupport.Inflector.pluralize(this.versionClassName) %> extends Migration.get(<%= this.migrationVersion() %>) {
   async change()<%= this.isTypeScript() ? ": Promise<void>" : "" %> {
-    await this.createTable("<%= this.tableName() %>"<%= tableOptions.length > 0 ? `, { ${tableOptions.join(", ")} }` : "" %>, async (t) => {
+    await this.createTable("<%= this.tableName() %>"<%= tableOptions === "" ? "" : `, { ${tableOptions.slice(2)} }` %>, async (t) => {
       // Consider using bigint type for performance if you are going to store only numeric ids.
       // await t.bigint("whodunnit");
       await t.string("whodunnit");

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { useTransactionalFixtures } from "../spec-helper.js";
-import { days, useZone, type TimeWithZone } from "@blazetrails/activesupport";
+import {
+  days,
+  HashWithIndifferentAccess,
+  useZone,
+  type TimeWithZone,
+} from "@blazetrails/activesupport";
 import { PaperTrail } from "@blazetrails/paper-trail";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import {
@@ -48,6 +53,19 @@ describe("VersionConcern", { meta: { versioning: true } }, () => {
     expect(() => Version.whereObject("name" as never)).toThrow(ArgumentError);
   });
 
+  it("filters by a Map or a HashWithIndifferentAccess as by a plain object", async () => {
+    for (const name of ["Joan", "Jill"]) {
+      const widget = await Widget.create({ name });
+      await widget.update({ name: `${name} 2` });
+    }
+    for (const attributes of [
+      new Map([["name", "Joan"]]),
+      new HashWithIndifferentAccess({ name: "Joan" }),
+    ] as never[]) {
+      expect(await Version.whereObject(attributes).count()).toBe(1);
+    }
+  });
+
   it("matches a text object column with LIKE", async () => {
     await Version.loadSchema();
     expect(Version.whereObject({ name: "a", an_integer: 1 }).toSql()).toMatch(
@@ -57,6 +75,27 @@ describe("VersionConcern", { meta: { versioning: true } }, () => {
 
   describe.runIf(isPostgres())("json columns", () => {
     const versionsOf = (klass: unknown) => klass as typeof Version;
+
+    it("filters changes by a Map or a HashWithIndifferentAccess", async () => {
+      for (const [model, klass] of [
+        [Fruit, versionsOf(JsonVersion)],
+        [Vegetable, versionsOf(JsonbVersion)],
+      ] as const) {
+        for (const name of ["Joan", "Jill"]) {
+          const record = await model.create({ name });
+          await record.update({ name: `${name} 2` });
+        }
+        for (const attributes of [
+          new Map([["name", "Joan"]]),
+          new HashWithIndifferentAccess({ name: "Joan" }),
+        ] as never[]) {
+          expect(await klass.whereObject(attributes).count()).toBe(1);
+          expect(await klass.whereObjectChanges(attributes).count()).toBe(2);
+          expect(await klass.whereObjectChangesFrom(attributes).count()).toBe(1);
+          expect(await klass.whereObjectChangesTo(attributes).count()).toBe(1);
+        }
+      }
+    });
 
     it("matches a jsonb column by containment", async () => {
       await JsonbVersion.loadSchema();

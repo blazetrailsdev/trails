@@ -12,7 +12,7 @@ import "@blazetrails/trailties/trailties/active-record";
 import "@blazetrails/trailties/trailties/action-controller";
 import "@blazetrails/trailties/trailties/active-job";
 import "@blazetrails/controller-testing";
-import "@blazetrails/paper-trail";
+import "@blazetrails/paper-trail/frameworks/trails.js";
 
 export const YAML_COLUMN_PERMITTED_CLASSES = Object.freeze([
   Value,

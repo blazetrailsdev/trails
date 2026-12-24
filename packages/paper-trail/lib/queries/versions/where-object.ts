@@ -1,4 +1,6 @@
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
+import { toA } from "@blazetrails/ruby-compat/array";
+import { eachPair } from "@blazetrails/ruby-compat/hash";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import type { Nodes } from "@blazetrails/arel";
 import type { Relation } from "@blazetrails/activerecord";
@@ -6,11 +8,13 @@ import { Error } from "../../errors.js";
 import { PaperTrail } from "../../namespaces.js";
 import type { VersionClass, VersionRecord } from "../../version-concern.js";
 
+type Attributes = Record<string, unknown> | Map<string, unknown>;
+
 export class WhereObject {
   private readonly _versionModelClass: VersionClass;
-  private readonly _attributes: Record<string, unknown>;
+  private readonly _attributes: Attributes;
 
-  constructor(versionModelClass: VersionClass, attributes: Record<string, unknown>) {
+  constructor(versionModelClass: VersionClass, attributes: Attributes) {
     this._versionModelClass = versionModelClass;
     this._attributes = attributes;
   }
@@ -33,10 +37,10 @@ export class WhereObject {
   private json(): Relation<VersionRecord> {
     const predicates: string[] = [];
     const values: unknown[] = [];
-    for (const [field, value] of Object.entries(this._attributes)) {
+    eachPair(this._attributes, (field, value) => {
       predicates.push("object->>? = ?");
       values.push(field, rbObjAsString(value));
-    }
+    });
     const sql = predicates.join(" and ");
     return this._versionModelClass.where(sql, ...values);
   }
@@ -50,7 +54,7 @@ export class WhereObject {
   private text(): Relation<VersionRecord> {
     const arelField = this._versionModelClass.arelTable.get("object");
 
-    const whereConditions = Object.entries(this._attributes)
+    const whereConditions = (toA(this._attributes) as [string, unknown][])
       .map(([field, value]) => PaperTrail.serializer.whereObjectCondition(arelField, field, value))
       .reduce<Nodes.Node | null>((a, e) => (a == null ? e : a.and(e)), null);
     return this._versionModelClass.where(whereConditions!);

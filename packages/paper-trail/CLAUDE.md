@@ -30,6 +30,15 @@ This section is the receipt for the missing `RequestStore.store` call:
 `parity:api:calls` does not flag it, so a `@missingRailsCall` tag would be stale. The
 `fork` call carries `@inventedArm fork — PERMANENT`.
 
+## The application imports the trailtie (`require "paper_trail/frameworks/rails"`)
+
+`paper_trail.rb:134-140` requires `frameworks/rails` when `Rails` is defined.
+`@blazetrails/trailties` is an optional peer, so the root entry cannot import it
+statically, and a top-level `await` is barred from a package's root import graph
+(`scripts/test-deps/yaml-optional-dependency.test.ts`). The application imports
+`@blazetrails/paper-trail/frameworks/trails.js` itself, as it does
+`rack-attack`'s trailtie.
+
 ## A `":name"` in `meta` is a method, a `"name"` is a value
 
 Ruby tells `meta: { a: :title }` and `meta: { a: "title" }` apart by type.

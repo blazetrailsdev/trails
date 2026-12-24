@@ -30,9 +30,18 @@ bin/trails generate paper-trail:install --with-changes
 bin/trails db:migrate
 ```
 
-A generated application loads the package from `package.json`. Without
-`Bundler.require` in `config/application.ts`, add
-`import "@blazetrails/paper-trail";` there.
+Then load it in `config/application.ts`, above the application class:
+
+```ts
+import "@blazetrails/paper-trail/frameworks/trails.js";
+```
+
+**Do not leave this import out.** It adds the controller methods and clears
+`whodunnit` when a request or job ends. Without it, a request can record the user of
+an earlier one. In Ruby the gem does this itself when Rails is loaded.
+
+A generated application's `Bundler.require` loads the rest of the package. Without it,
+add `import "@blazetrails/paper-trail";` too.
 
 The `object` column holds YAML, and `reify` and `changeset` raise
 `Psych::DisallowedClass` for a class that is not permitted, as in Rails. Permit the

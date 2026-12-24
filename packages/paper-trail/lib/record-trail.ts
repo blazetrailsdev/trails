@@ -214,7 +214,7 @@ export class RecordTrail {
       rbObjRespondTo(this._record, "updated_at") &&
       this._record.paperTrailOptions.synchronizeVersionCreationTimestamp !== false
     ) {
-      data.created_at = this._record.get("updated_at");
+      data.created_at = (this._record as PaperTrailRecord & { updated_at: unknown }).updated_at;
     }
 
     Object.assign(data, this.dataForUpdate());

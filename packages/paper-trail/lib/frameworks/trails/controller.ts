@@ -13,7 +13,8 @@ export const Controller = {
   /** @internal */
   async userForPaperTrail(this: object): Promise<unknown> {
     if (!rbObjRespondTo(this, "currentUser")) return null;
-    const currentUser = await (this as { currentUser(): unknown }).currentUser();
+    const { currentUser: reader } = this as { currentUser: unknown };
+    const currentUser = await (typeof reader === "function" ? reader.call(this) : reader);
     return (currentUser as { id?: unknown } | null)?.id ?? currentUser;
   },
 

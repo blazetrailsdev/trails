@@ -32,7 +32,7 @@ export class Update<%= ActiveSupport.Inflector.pluralize(this.versionClassName) 
     const versionClass = constantize("<%= this.fullyQualifiedVersionClassName() %>")<%= ts ? " as VersionClass" : "" %>;
 
     // Find all ActiveRecord models mentioned in existing versions
-    const changes<%= ts ? ": Record<string, number[]>" : "" %> = {};
+    const changes = new Map<%= ts ? "<unknown, (string | number | bigint)[]>" : "" %>();
     const modelNames = await versionClass.select("item_type").distinct().map((version) => version.item_type);
     for (const modelName of modelNames) {
       const hint = hints[modelName] ?? [];
@@ -51,7 +51,7 @@ export class Update<%= ActiveSupport.Inflector.pluralize(this.versionClassName) 
           if (loaded == null) continue;
           const objectDetail<%= ts ? ": Record<string, unknown>" : "" %> =
             loaded instanceof Map ? Object.fromEntries(loaded) : loaded;
-          const id = Number(obj.id);
+          const id = obj.id<%= ts ? " as number" : "" %>;
           let subtypeName = null;
           for (const [first, last, column] of hint) {
             if (first <= id && id <= last && (subtypeName = objectDetail[column] ?? null) != null) break;
@@ -59,9 +59,11 @@ export class Update<%= ActiveSupport.Inflector.pluralize(this.versionClassName) 
           if (subtypeName == null && hasInheritanceColumn) {
             subtypeName = objectDetail[inheritanceColumn];
           }
-          if (Array.isArray(subtypeName)) subtypeName = subtypeName.at(-1);
-          if (typeof subtypeName === "string" && subtypeName !== modelName) {
-            (changes[subtypeName] ??= []).push(id);
+          if (subtypeName != null && subtypeName !== false) {
+            if (Array.isArray(subtypeName)) subtypeName = subtypeName.at(-1);
+            if (subtypeName !== modelName) {
+              changes.set(subtypeName, [...(changes.get(subtypeName) ?? []), id]);
+            }
           }
         }
       } catch (ex) {
@@ -69,11 +71,11 @@ export class Update<%= ActiveSupport.Inflector.pluralize(this.versionClassName) 
         this.say(`Skipping reference to ${modelName}`, true);
       }
     }
-    for (const [k, v] of Object.entries(changes)) {
+    for (const [k, v] of changes) {
       // Update in blocks of up to 100 at a time
       let blockOfIds = [];
       let numUpdated = 0;
-      for (const id of v.sort((a, b) => a - b)) {
+      for (const id of v.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
         blockOfIds.push(id);
         if (blockOfIds.length === 100) {
           numUpdated += await versionClass.where({ id: blockOfIds }).updateAll({ item_subtype: k });
@@ -82,7 +84,7 @@ export class Update<%= ActiveSupport.Inflector.pluralize(this.versionClassName) 
       }
       numUpdated += await versionClass.where({ id: blockOfIds }).updateAll({ item_subtype: k });
       if (numUpdated > 0) {
-        this.say(`Associated ${numUpdated} ${numUpdated === 1 ? "record" : pluralize("record")} to ${k}`, true);
+        this.say(`Associated ${numUpdated} ${numUpdated === 1 ? "record" : pluralize("record")} to ${k ?? ""}`, true);
       }
     }
   }
