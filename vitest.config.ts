@@ -942,6 +942,7 @@ const RUNTIME_PACKAGES = [
   "responders",
   "rqrcode",
   "rqrcode-core",
+  "trails-tsc",
   "tsc-core",
   "tse-compiler",
   "useragent",
@@ -1333,6 +1334,7 @@ export default defineConfig({
           name: "runtime",
           globals: true,
           testTimeout: 30_000,
+          server: { deps: { inline: [/\/node_modules\/@blazetrails\//] } },
           include: ["packages/ruby-compat/test/**/*.test.ts", `${RUNTIME_GLOB}/test/**/*.test.ts`],
           exclude: [
             ...VENDOR_EXCLUDE,
