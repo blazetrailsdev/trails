@@ -1,3 +1,4 @@
+import "./helper.js";
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { UnmarshalError } from "../lib/dalli.js";

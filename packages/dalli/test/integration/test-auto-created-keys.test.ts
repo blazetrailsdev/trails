@@ -13,9 +13,13 @@ describe("Keys that need base64 encoding", () => {
     const odd = "z s1\r\nVA 6 f0 kvictim s6\r\nFORGED";
     await dc.incr(odd, 1, 0, 5);
     const values: unknown[] = [];
-    for (const name of ["get_multi with a block", "get_multi", "get_multi_cas"]) {
+    for (const call of [
+      () => dc.getMulti("victim", odd, (_: string, v: unknown) => values.push(v)),
+      async () => values.push(...(await dc.getMulti("victim", odd))!.values()),
+      async () => values.push(...(await MULTI_GETS.get_multi_cas(dc, ["victim", odd])).values()),
+    ]) {
       try {
-        values.push(...(await MULTI_GETS[name](dc, ["victim", odd])).values());
+        await call();
       } catch (e) {
         if (!(e instanceof DalliError)) throw e;
       }

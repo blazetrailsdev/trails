@@ -1,3 +1,4 @@
+import "../helper.js";
 import { describe, it } from "vitest";
 
 describe("Fork safety", () => {

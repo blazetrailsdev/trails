@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { prepend, rbCallSuper } from "../lib/include.js";
 import { Warning, rbWarningSAref, rbWarningSAset, warn } from "../lib/kernel-warn.js";
 import { stderr } from "../lib/process-adapter.js";
@@ -33,12 +33,9 @@ describe("Kernel#warn", () => {
     expect(write).toHaveBeenLastCalledWith("warning: far\n");
     expect(() => warn("x", { uplevel: -1 })).toThrow("negative level (-1)");
   });
-});
 
-describe("Warning.warn", () => {
   it("is what Kernel#warn calls, so a prepended module can filter a warning", () => {
     const write = vi.spyOn(stderr, "write").mockImplementation(() => true);
-    onTestFinished(() => write.mockRestore());
     const Filter = {
       warn(this: object, msg: string, options?: object): unknown {
         if (msg.startsWith("drop")) return null;

@@ -118,7 +118,7 @@ describe("get_multi_with_metadata", () => {
         const dc = serverCount === 1 ? singleServerClient() : twoServerClient();
         await dc.flush();
         for (const [k, v] of expected) await dc.set(k, v);
-        await storeUndeserializable("bad");
+        for (const { port } of dc["ring"]().servers) await storeUndeserializable(port!, "bad");
         return dc;
       }
 

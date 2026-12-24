@@ -1,3 +1,4 @@
+import "../helper.js";
 import { describe, expect, it } from "vitest";
 import { pack } from "@blazetrails/ruby-compat/array";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";

@@ -56,7 +56,7 @@ export function warn(
 
 /**
  * Ruby's `Warning` module (`vendor/ruby/v3.3.11/error.c:319` `rb_warning_warn`), whose
- * `warn` every warning is sent through, so a module prepended to it can filter them.
+ * `warn` {@link warn} calls, so a module prepended to it can filter those warnings.
  *
  * @noRailsEquivalent PERMANENT
  */

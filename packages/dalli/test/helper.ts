@@ -55,24 +55,6 @@ export function socks(client: Client): unknown[] {
   return client["ring"]().servers.map((s: Base) => s["_connectionManager"].sock);
 }
 
-export async function stubRequest(
-  server: Base,
-  request: (original: Base["request"], opkey: string, ...args: unknown[]) => Promise<unknown>,
-  block: () => Promise<void>,
-): Promise<void> {
-  const original = server.request.bind(server);
-  server.request = (opkey, ...args) => request(original, opkey, ...args);
-  try {
-    await block();
-  } finally {
-    delete (server as { request?: unknown }).request;
-  }
-}
-
-export async function setAll(dc: Client, hash: Record<string, unknown>): Promise<void> {
-  for (const [k, v] of Object.entries(hash)) await dc.set(k, v);
-}
-
 export async function assertError(
   error: new (...args: never[]) => Error,
   regexp: RegExp | null,

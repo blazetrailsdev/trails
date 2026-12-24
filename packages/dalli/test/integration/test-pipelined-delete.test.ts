@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DalliError, NetworkError, RetryableNetworkError } from "../../lib/dalli.js";
-import { setAll, singleServerClient, stubRequest, twoServerClient } from "../helper.js";
+import { singleServerClient, twoServerClient } from "../helper.js";
 
 describe("Pipelined Delete", () => {
   describe("using the meta protocol", () => {
@@ -8,7 +8,9 @@ describe("Pipelined Delete", () => {
       it("deletes multiple keys", async () => {
         const dc = singleServerClient();
         await dc.flush();
-        await setAll(dc, { d1: "v1", d2: "v2", d3: "v3" });
+        await dc.set("d1", "v1");
+        await dc.set("d2", "v2");
+        await dc.set("d3", "v3");
         expect(await dc.get("d1")).toBe("v1");
         await dc.deleteMulti(["d1", "d2", "d3"]);
         expect(await dc.get("d1")).toBeNull();
@@ -30,7 +32,8 @@ describe("Pipelined Delete", () => {
       it("only deletes specified keys", async () => {
         const dc = singleServerClient();
         await dc.flush();
-        await setAll(dc, { keep: "keep_val", remove: "remove_val" });
+        await dc.set("keep", "keep_val");
+        await dc.set("remove", "remove_val");
         await dc.deleteMulti(["remove"]);
         expect(await dc.get("keep")).toBe("keep_val");
         expect(await dc.get("remove")).toBeNull();
@@ -39,7 +42,8 @@ describe("Pipelined Delete", () => {
       it("handles Unicode and space keys", async () => {
         const dc = singleServerClient();
         await dc.flush();
-        await setAll(dc, { "contains space": "space_val", "ƒ©åÍÎ": "unicode_val" });
+        await dc.set("contains space", "space_val");
+        await dc.set("ƒ©åÍÎ", "unicode_val");
         await dc.deleteMulti(["contains space", "ƒ©åÍÎ"]);
         expect(await dc.get("contains space")).toBeNull();
         expect(await dc.get("ƒ©åÍÎ")).toBeNull();
@@ -58,7 +62,8 @@ describe("Pipelined Delete", () => {
       it("returns the number of keys that were deleted", async () => {
         const dc = singleServerClient();
         await dc.flush();
-        await setAll(dc, { del_key1: "value1", del_key2: "value2" });
+        await dc.set("del_key1", "value1");
+        await dc.set("del_key2", "value2");
         expect(await dc.deleteMulti(["del_key1", "del_key2"])).toBe(2);
       });
 
@@ -72,19 +77,19 @@ describe("Pipelined Delete", () => {
       it("retries on a transient (retryable) network error and returns the real count", async () => {
         const dc = singleServerClient();
         await dc.flush();
-        await setAll(dc, { del_key1: "value1", del_key2: "value2" });
+        await dc.set("del_key1", "value1");
+        await dc.set("del_key2", "value2");
+        const server = dc["ring"]().servers[0];
+        const originalRequest = server.request.bind(server);
         let attempts = 0;
-        await stubRequest(
-          dc["ring"]().servers[0],
-          async (originalRequest, opkey, ...args) => {
-            if (opkey === "deleteMultiReq") {
-              attempts += 1;
-              if (attempts === 1) throw new RetryableNetworkError("transient blip");
-            }
-            return await originalRequest(opkey, ...args);
-          },
-          async () => expect(await dc.deleteMulti(["del_key1", "del_key2"])).toBe(2),
-        );
+        vi.spyOn(server, "request").mockImplementation(async (opkey, ...args) => {
+          if (opkey === "deleteMultiReq") {
+            attempts += 1;
+            if (attempts === 1) throw new RetryableNetworkError("transient blip");
+          }
+          return await originalRequest(opkey, ...args);
+        });
+        expect(await dc.deleteMulti(["del_key1", "del_key2"])).toBe(2);
         expect(attempts).toBe(2);
       });
 
@@ -92,14 +97,12 @@ describe("Pipelined Delete", () => {
         const dc = singleServerClient();
         await dc.flush();
         await dc.set("del_key1", "value1");
-        await stubRequest(
-          dc["ring"]().servers[0],
-          async (_, opkey, ...args) => {
-            if (opkey === "deleteMultiReq") throw new NetworkError("localhost is down");
-            throw new Error(`unexpected request: ${opkey}, ${JSON.stringify(args)}`);
-          },
-          () => expect(dc.deleteMulti(["del_key1"])).rejects.toThrow(NetworkError),
-        );
+        const server = dc["ring"]().servers[0];
+        vi.spyOn(server, "request").mockImplementation(async (opkey, ...args) => {
+          if (opkey === "deleteMultiReq") throw new NetworkError("localhost is down");
+          throw new Error(`unexpected request: ${opkey}, ${JSON.stringify(args)}`);
+        });
+        await expect(dc.deleteMulti(["del_key1"])).rejects.toThrow(NetworkError);
       });
     });
 
@@ -132,18 +135,17 @@ describe("Pipelined Delete", () => {
         const dc = twoServerClient();
         const ring = dc["ring"]();
         await dc.flush();
-        await setAll(dc, { successful_key: "value1", failing_key: "value2" });
+        await dc.set("successful_key", "value1");
+        await dc.set("failing_key", "value2");
         const failingKeyServer = await ring.serverForKey("failing_key");
-        await stubRequest(
-          failingKeyServer,
-          async (originalRequest, opkey, ...args) => {
-            if (opkey === "pipelinedDelete" && args[0] === "failing_key") {
-              throw new DalliError("error writing request");
-            }
-            return await originalRequest(opkey, ...args);
-          },
-          async () => expect(await dc.deleteMulti(["successful_key", "failing_key"])).toBe(1),
-        );
+        const originalRequest = failingKeyServer.request.bind(failingKeyServer);
+        vi.spyOn(failingKeyServer, "request").mockImplementation(async (opkey, ...args) => {
+          if (opkey === "pipelinedDelete" && args[0] === "failing_key") {
+            throw new DalliError("error writing request");
+          }
+          return await originalRequest(opkey, ...args);
+        });
+        expect(await dc.deleteMulti(["successful_key", "failing_key"])).toBe(1);
         expect(await dc.get("failing_key")).toBe("value2");
       });
     });

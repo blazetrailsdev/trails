@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { connect, createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import memjs from "memjs";
 import { onTestFinished } from "vitest";
-import { MEMCACHE_SERVERS } from "../helper.js";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
 export const OP = {
   GET: 0x00,
@@ -68,13 +68,13 @@ export async function gets(socket: Socket): Promise<MockRequest> {
   return parseRequest(data)![0];
 }
 
-export async function storeUndeserializable(key: string): Promise<string> {
-  const [host, port] = MEMCACHE_SERVERS.split(",")[0].split(":");
-  const sock = connect(Number(port), host);
+export async function storeUndeserializable(port: number, key: string): Promise<string> {
+  const sock = connect(port, "127.0.0.1");
   sock.write(`set ${key} 1 0 7\r\ngarbage\r\n`);
-  const [reply] = await once(sock, "data");
+  const reply = String((await once(sock, "data"))[0]);
   sock.destroy();
-  return String(reply);
+  if (reply !== "STORED\r\n") throw new RuntimeError("garbage value not stored");
+  return reply;
 }
 
 async function listen(server: Server): Promise<number> {

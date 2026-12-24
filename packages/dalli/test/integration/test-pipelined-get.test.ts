@@ -17,7 +17,6 @@ import {
   MULTI_GETS,
   assertCallerKeys,
   memcachedPersistent,
-  setAll,
   singleServerClient,
   socks,
   twoServerClient,
@@ -50,7 +49,7 @@ describe("Pipelined Get", () => {
         expect(expectedResp).toBeEmpty();
         const arr = Array.from({ length: 1000 }, (_, idx) => idx);
         await dc.multi(async () => {
-          for (const idx of arr) await dc.set(idx as never, idx);
+          for (const idx of arr) await dc.set(idx, idx);
         });
         const result = (await dc.getMulti(arr))!;
         expect(result.size).toBe(1000);
@@ -274,7 +273,7 @@ describe("Pipelined Get", () => {
           const longKey = "x".repeat(300);
           const expected: Record<string, string> = { [longKey]: "long", "\xff": "binary" };
           for (const k of keys) expected[k] = `v-${k}`;
-          await setAll(dc, expected);
+          for (const [k, v] of Object.entries(expected)) await dc.set(k, v);
           const repeated = [longKey, ...Object.keys(expected), "\xff"];
           assertCallerKeys(expected, await multiGet(dc, repeated));
         });
@@ -285,7 +284,7 @@ describe("Pipelined Get", () => {
         await dc.flush();
         const expected: Record<string, string> = Object.fromEntries(keys.map((k) => [k, `v-${k}`]));
         Object.assign(expected, { ["x".repeat(300)]: "long", "caf\xe9": "binary" });
-        await setAll(dc, expected);
+        for (const [k, v] of Object.entries(expected)) await dc.set(k, v);
         const batch = [...Object.keys(expected), ...absentKeys];
         assertCallerKeys(expected, (await dc.getMulti(batch))!);
         assertCallerKeys(expected, await getMultiCas(dc, batch));
@@ -359,8 +358,9 @@ describe("Pipelined Get", () => {
 
       async function assertInStep(client: Client, newKeys: string[]): Promise<void> {
         const expected = new Map(newKeys.map((k) => [k, `val-${k}`]));
-        expect(await getMultiCas(client, newKeys)).toEqual(expected);
-        expect(await getMultiWithBlock(client, newKeys)).toEqual(expected);
+        const batch = [...newKeys, ...absentKeys];
+        expect(await getMultiCas(client, batch)).toEqual(expected);
+        expect(await getMultiWithBlock(client, batch)).toEqual(expected);
         expect(await client.get("missing")).toBeNull();
         expect(await client.get("new3")).toBe("val-new3");
         expect(await client.get("old1")).toBe(bigValue("old1"));
@@ -413,7 +413,8 @@ describe("Pipelined Get", () => {
 
       it("stays in step when a value cannot be deserialized", async () => {
         await withStoppedGetMultiClient(async (dc, oldKeys, newKeys) => {
-          expect(await storeUndeserializable("bad")).toBe("STORED\r\n");
+          const { port } = dc["ring"]().servers[0];
+          expect(await storeUndeserializable(port!, "bad")).toBe("STORED\r\n");
           const keys = [...oldKeys.slice(0, 3), "bad", ...oldKeys.slice(3)];
           await expect(dc.getMulti(keys, () => null)).rejects.toThrow(UnmarshalError);
           assertPipelineClosed(dc);
@@ -457,7 +458,7 @@ describe("Pipelined Get", () => {
         const dc = serverCount === 1 ? singleServerClient(options) : twoServerClient(options);
         await dc.flush();
         for (const k of goodKeys) await dc.set(k, `val-${k}`);
-        await storeUndeserializable("bad");
+        for (const { port } of dc["ring"]().servers) await storeUndeserializable(port!, "bad");
         return dc;
       }
 

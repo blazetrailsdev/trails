@@ -6,7 +6,6 @@ import {
   isOpAddsetSucceeds,
   isOpReplaceSucceeds,
   memcachedPersistent,
-  setAll,
   singleServerClient,
 } from "../helper.js";
 
@@ -568,12 +567,13 @@ describe("operations", () => {
       it("deletes multiple keys", async () => {
         await memcachedPersistent({}, async (dc) => {
           await dc.flush();
-          const hash = { del_key1: "value1", del_key2: "value2", del_key3: "value3" };
-          await setAll(dc, hash);
+          await dc.set("del_key1", "value1");
+          await dc.set("del_key2", "value2");
+          await dc.set("del_key3", "value3");
           expect(await dc.get("del_key1")).toBe("value1");
           expect(await dc.get("del_key2")).toBe("value2");
           expect(await dc.get("del_key3")).toBe("value3");
-          await dc.deleteMulti(Object.keys(hash));
+          await dc.deleteMulti(["del_key1", "del_key2", "del_key3"]);
           expect(await dc.get("del_key1")).toBeNull();
           expect(await dc.get("del_key2")).toBeNull();
           expect(await dc.get("del_key3")).toBeNull();
@@ -596,7 +596,8 @@ describe("operations", () => {
       it("deletes only specified keys", async () => {
         await memcachedPersistent({}, async (dc) => {
           await dc.flush();
-          await setAll(dc, { keep_key: "keep_value", delete_key: "delete_value" });
+          await dc.set("keep_key", "keep_value");
+          await dc.set("delete_key", "delete_value");
           await dc.deleteMulti(["delete_key"]);
           expect(await dc.get("keep_key")).toBe("keep_value");
           expect(await dc.get("delete_key")).toBeNull();
