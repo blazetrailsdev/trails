@@ -452,12 +452,17 @@ try {
       });
       const dial = (path) =>
         shared.locator("body").evaluate(
-          (_, href) =>
-            new Promise((resolve) => {
+          async (_, href) => {
+            if (document.readyState !== "complete")
+              await new Promise((resolve) =>
+                globalThis.addEventListener("load", resolve, { once: true }),
+              );
+            return new Promise((resolve) => {
               const socket = new globalThis.WebSocket(href);
               socket.onclose = ({ code }) => resolve(code);
               setTimeout(() => resolve("no close in 15s"), 15_000);
-            }),
+            });
+          },
           new URL(path.replace("KEY", key), link).href.replace(/^http/, "ws"),
         );
       await dial("preview/KEY/no-such-socket");
