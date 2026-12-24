@@ -49,10 +49,11 @@ trails reports.
 names the gem's repository, ref and paths, `packages` the port, and `conventions`
 the names Ruby and TypeScript spell differently. `parity vendor:fetch` clones the
 gem into `vendor/` and writes `vendor/sources.lock.json`; commit the lockfile and
-ignore the clone, `parity/output/` and `parity/eslint/rails-*.json`. Seed the registers under
-`parity/` once: each gate that lacks its mark names the file, `import-cycles`
-starts from `{ "edges": [] }`, and once `origin/main` holds a first commit,
-`parity api` then `parity class-paths --record` writes `constant-residue.json`. After that they only shrink.
+ignore the clone, `parity/output/` and `parity/eslint/rails-*.json`. Seed the
+registers under `parity/` once: each gate that lacks its mark names the file,
+`import-cycles` starts from `{ "edges": [] }`, and once `origin/main` holds a first
+commit, `tsc --build`, `parity api` and `parity class-paths --record` write
+`constant-residue.json`. After that they only shrink.
 
 **Hooks.** Copy the four files in [Git hooks](#git-hooks), and give lint-staged
 `"*": "parity control-bytes"`.

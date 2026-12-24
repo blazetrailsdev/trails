@@ -67,6 +67,7 @@ git commit --quiet --message "connection_pool"
 git update-ref refs/remotes/origin/main HEAD
 
 section "seed the constant record"
+quiet node_modules/.bin/tsc --build
 quiet parity api
 quiet parity class-paths --record
 diff <(jq -S '{"connection-pool"}' "$ROOT/packages/parity/lib/api-compare/constant-residue.json") \
