@@ -17,7 +17,7 @@ export interface Tree<N> {
   kind(node: N): NodeKind;
   parent(node: N): N | null;
   root(node: N): N;
-  children(node: N): N[];
+  children(node: N): N[] | null;
   attributes(node: N): N[];
   namespaces(node: N): N[];
   localName(node: N): string;
@@ -26,12 +26,6 @@ export interface Tree<N> {
   stringValue(node: N): string;
   key(node: N): unknown;
 }
-
-/**
- * @noRailsEquivalent PERMANENT
- * @perf 1.1x — PERMANENT
- */
-export const NO_CHILDREN: never[] = [];
 
 export type Value<N> = N[] | string | number | boolean;
 
@@ -551,11 +545,11 @@ class Evaluator<N> {
   /** @perf 3x — PERMANENT */
   private childrenOf(node: N): N[] {
     const key = this.tree.key(node);
-    let children = this.childrenCache.get(key);
-    if (children === undefined) {
-      children = this.tree.children(node);
-      if (children !== NO_CHILDREN) this.childrenCache.set(key, children);
-    }
+    const cached = this.childrenCache.get(key);
+    if (cached !== undefined) return cached;
+    const children = this.tree.children(node);
+    if (children === null) return [];
+    this.childrenCache.set(key, children);
     return children;
   }
 
