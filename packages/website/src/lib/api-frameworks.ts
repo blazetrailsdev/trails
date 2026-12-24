@@ -58,6 +58,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "lograge" },
       { dir: "letter-opener" },
       { dir: "paper-trail" },
+      { dir: "strong-migrations" },
     ],
   },
   {

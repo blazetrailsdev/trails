@@ -25,14 +25,18 @@ import * as m22 from "./type-map-by-oid.js";
 import * as m23 from "./type-map.js";
 
 defineConstants([
+  [() => m4, "CheckViolation", "PG::CheckViolation"],
   [() => m0, "Coder", "PG::Coder"],
   [() => m0, "CompositeCoder", "PG::CompositeCoder"],
   [() => m1, "CompositeDecoder", "PG::CompositeDecoder"],
   [() => m2, "CompositeEncoder", "PG::CompositeEncoder"],
   [() => m3, "Connection", "PG::Connection"],
   [() => m4, "ConnectionBad", "PG::ConnectionBad"],
+  [() => m4, "DuplicateTable", "PG::DuplicateTable"],
   [() => m4, "Error", "PG::Error"],
   [() => m4, "FeatureNotSupported", "PG::FeatureNotSupported"],
+  [() => m4, "ForeignKeyViolation", "PG::ForeignKeyViolation"],
+  [() => m4, "IntegrityConstraintViolation", "PG::IntegrityConstraintViolation"],
   [() => m5, "Result", "PG::Result"],
   [() => m4, "ServerError", "PG::ServerError"],
   [() => m6, "SimpleCoder", "PG::SimpleCoder"],

@@ -1,3 +1,5 @@
+import { rbScanArgs } from "@blazetrails/ruby-compat/keyword-splat";
+import { checkArity } from "@blazetrails/ruby-compat/string/support";
 import { extractBang } from "@blazetrails/activesupport/core-ext/hash/slice";
 import { block, fetch, hashDelete, slice, hasKey } from "@blazetrails/ruby-compat/hash";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
@@ -350,6 +352,10 @@ export class SchemaStatements {
       | null = null,
     options: { column?: string | string[]; name?: string; ifExists?: boolean } = {},
   ): Promise<unknown> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 2);
+    }
     if (!(typeof columnName === "string" || Array.isArray(columnName))) {
       options = { ...columnName, ...options };
       columnName = null;
@@ -505,6 +511,10 @@ export class SchemaStatements {
     toTable: string,
     options: AddForeignKeyOptions = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     if (!this.useForeignKeys()) return;
 
     options = this.foreignKeyOptions(fromTable, toTable, options as Record<string, unknown>);
@@ -562,6 +572,10 @@ export class SchemaStatements {
       [key: string]: unknown;
     } = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     const support = this as { supportsCheckConstraints?: () => Promise<boolean> };
     if (
       typeof support.supportsCheckConstraints === "function" &&
@@ -1229,14 +1243,9 @@ export class SchemaStatements {
     const quotedColumns = eachWithObject(columnNames, new Map<string, string>(), (name, result) => {
       result.set(name, this.quoteColumnName(name));
     });
-    return Array.from(
-      (
-        await this.addOptionsForIndexColumns(
-          quotedColumns,
-          options as { order?: string | Record<string, string> },
-        )
-      ).values(),
-    ).join(", ");
+    return Array.from((await this.addOptionsForIndexColumns(quotedColumns, options)).values()).join(
+      ", ",
+    );
   }
 
   isOptionsIncludeDefault(options: Record<string, unknown>): boolean {

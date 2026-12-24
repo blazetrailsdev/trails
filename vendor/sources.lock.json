@@ -396,6 +396,10 @@
       "ref": "v1.3.4",
       "sha": "8e34f2e4dd7716224317b635db1e5d9ed58324b1"
     },
+    "strong-migrations": {
+      "ref": "v3.0.0",
+      "sha": "6556c578a895a585af27d0d5ed29acfda201c25f"
+    },
     "surfguard": {
       "ref": "59e278c01a537755f22791429051891949231ead",
       "sha": "59e278c01a537755f22791429051891949231ead"

@@ -1260,6 +1260,30 @@ export default defineConfig(
     },
   },
 
+  // The gem's own tests branch on its test helper's predicates
+  // (vendor/strong-migrations/v3.0.0/test/support/helpers.rb).
+  {
+    files: ["packages/strong-migrations/test/*.test.ts"],
+    ignores: ["packages/strong-migrations/test/*.trails.test.ts"],
+    rules: {
+      "vitest/no-conditional-in-test": "off",
+      "vitest/no-conditional-expect": "off",
+      "blazetrails/no-conditional-in-test": [
+        "error",
+        {
+          adapterPredicates: [
+            "isPostgresql",
+            "isMysql",
+            "isMariadb",
+            "isTransactionTimeout",
+            "isEnforcedOption",
+          ],
+          versionReaders: ["arVersion", "postgresqlVersion"],
+        },
+      ],
+    },
+  },
+
   // ── activerecord: no-conditional-tests and no-conditional-in-test are
   // clean. no-conditional-expect still has outstanding violations; enable
   // it in a follow-up PR as the sites are driven to zero.
@@ -1618,6 +1642,7 @@ export default defineConfig(
       "packages/omniauth/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-rails-csrf-protection/**/*.{ts,tsx,mts,cts}",
       "packages/paper-trail/**/*.{ts,tsx,mts,cts}",
+      "packages/strong-migrations/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-openid/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-oauth2/**/*.{ts,tsx,mts,cts}",
       "packages/oauth2/**/*.{ts,tsx,mts,cts}",

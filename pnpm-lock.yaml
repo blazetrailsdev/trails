@@ -3404,6 +3404,40 @@ importers:
         specifier: 26.6.12
         version: 26.6.12
 
+  packages/strong-migrations:
+    dependencies:
+      '@blazetrails/activerecord':
+        specifier: workspace:*
+        version: link:../activerecord
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../date
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/pg':
+        specifier: workspace:*
+        version: link:../pg
+      '@blazetrails/rake':
+        specifier: workspace:*
+        version: link:../rake
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+
   packages/thor:
     dependencies:
       '@blazetrails/did-you-mean':
@@ -4312,6 +4346,9 @@ importers:
       '@blazetrails/stimulus':
         specifier: workspace:*
         version: link:../../packages/stimulus
+      '@blazetrails/strong-migrations':
+        specifier: workspace:*
+        version: link:../../packages/strong-migrations
       '@blazetrails/thor':
         specifier: workspace:*
         version: link:../../packages/thor

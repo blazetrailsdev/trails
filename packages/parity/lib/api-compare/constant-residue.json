@@ -1696,7 +1696,7 @@
     }
   },
   "pg": {
-    "rows": 35,
+    "rows": 39,
     "excluded": ["pg.ts::Constants"],
     "unwalked": [],
     "residue": {
@@ -1705,9 +1705,13 @@
       "composite-decoder.ts::CompositeDecoder": "PG::CompositeDecoder",
       "composite-encoder.ts::CompositeEncoder": "PG::CompositeEncoder",
       "connection.ts::Connection": "PG::Connection",
+      "exceptions.ts::CheckViolation": "PG::CheckViolation",
       "exceptions.ts::ConnectionBad": "PG::ConnectionBad",
+      "exceptions.ts::DuplicateTable": "PG::DuplicateTable",
       "exceptions.ts::Error": "PG::Error",
       "exceptions.ts::FeatureNotSupported": "PG::FeatureNotSupported",
+      "exceptions.ts::ForeignKeyViolation": "PG::ForeignKeyViolation",
+      "exceptions.ts::IntegrityConstraintViolation": "PG::IntegrityConstraintViolation",
       "exceptions.ts::ServerError": "PG::ServerError",
       "exceptions.ts::SyntaxError": "PG::SyntaxError",
       "exceptions.ts::SyntaxErrorOrAccessRuleViolation": "PG::SyntaxErrorOrAccessRuleViolation",
@@ -2090,6 +2094,7 @@
     "unwalked": [],
     "residue": { "engine.ts::Engine": "Stimulus::Engine" }
   },
+  "strong-migrations": { "rows": 17, "excluded": [], "unwalked": [], "residue": {} },
   "thor": {
     "rows": 42,
     "excluded": ["thor.ts::Thor"],

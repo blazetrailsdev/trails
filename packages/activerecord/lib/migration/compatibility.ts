@@ -1,8 +1,10 @@
 import { ArgumentError } from "@blazetrails/activemodel";
-import { isPresent, reverseMergeBang } from "@blazetrails/activesupport";
+import { isPlainObject, isPresent, reverseMergeBang } from "@blazetrails/activesupport";
 import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbInspect, rbObjSingletonClass, rtest } from "@blazetrails/ruby-compat/object";
+import { rbScanArgs } from "@blazetrails/ruby-compat/keyword-splat";
 import { stringDelete } from "@blazetrails/ruby-compat/string/delete";
+import { checkArity } from "@blazetrails/ruby-compat/string/support";
 import { prepend } from "@blazetrails/ruby-compat/include";
 import { Current, Migration } from "../migration.js";
 import * as Compatibility from "./compatibility.js";
@@ -243,6 +245,10 @@ export class V7_0 extends V7_1 {
     toTable: string,
     options: AddForeignKeyOptions = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     if (
       (await this.connection).adapterName === "PostgreSQL" &&
       (options.deferrable as unknown) === true
@@ -665,6 +671,10 @@ export class V4_2 extends V5_0 {
     columnName: string | string[] | RemoveIndexOptions | null = null,
     options: RemoveIndexOptions = {},
   ): Promise<unknown> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 2);
+    }
     if (!(typeof columnName === "string" || Array.isArray(columnName))) {
       options = { ...columnName, ...options };
       columnName = null;

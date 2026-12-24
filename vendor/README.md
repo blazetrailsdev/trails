@@ -263,6 +263,11 @@ rotp is no dependency of Rails; `packages/rotp` ports it whole, command line
 tool included, and RFC 0419 (`devise-two-factor-gem-port`) is its pin's
 authority. It is pinned at **`v6.4.0`**, the newest release.
 
+## `vendor/strong-migrations/` — the strong_migrations anchor
+
+RFC 0420 ports `strong_migrations` (**3.0.0**) to `packages/strong-migrations`. Its one
+runtime dependency is `activerecord`, which is `packages/activerecord`.
+
 ## `vendor/oauth2/`, `vendor/snaky_hash/`, `vendor/auth-sanitizer/`, `vendor/omniauth-oauth2/` — the OAuth 2 anchors
 
 RFC 0413 ports `oauth2` (**2.1.0**) with the two gems it needs, `snaky_hash`

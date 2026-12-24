@@ -59,6 +59,7 @@ import {
   type AddForeignKeyOptions,
   type ForeignKeyLookupOptions,
   type AddIndexOptions,
+  type AddReferenceOptions,
   type IdHashOptions,
   type IndexDefinition,
 } from "./connection-adapters/abstract/schema-definitions.js";
@@ -66,7 +67,10 @@ import {
   type JoinTableOptions,
   type CommentOrChanges,
 } from "./connection-adapters/abstract/schema-statements.js";
-import type { UniqueConstraintOptions } from "./connection-adapters/postgresql/schema-definitions.js";
+import type {
+  ExclusionConstraintOptions,
+  UniqueConstraintOptions,
+} from "./connection-adapters/postgresql/schema-definitions.js";
 import { CommandRecorder } from "./migration/command-recorder.js";
 import { SchemaMigration, NullSchemaMigration } from "./schema-migration.js";
 import { InternalMetadata, NullInternalMetadata } from "./internal-metadata.js";
@@ -96,6 +100,14 @@ import {
   timestampedMigrations,
   validateMigrationTimestamps,
 } from "./active-record.js";
+
+/** @internal */
+export interface RemoveIndexOptions {
+  column?: string | string[];
+  name?: string;
+  ifExists?: boolean;
+  algorithm?: string;
+}
 
 /** @internal */
 export interface ColumnExistsOptions {
@@ -463,9 +475,8 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
   async removeIndex(
     ...args: [
       tableName: string,
-      columnOrOptions?:
-        string | string[] | { column?: string | string[]; name?: string; ifExists?: boolean },
-      options?: { column?: string | string[]; name?: string; ifExists?: boolean },
+      columnOrOptions?: string | string[] | RemoveIndexOptions,
+      options?: RemoveIndexOptions,
     ]
   ): Promise<unknown> {
     return await this.methodMissing("removeIndex", ...args);
@@ -535,31 +546,13 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
   }
 
   async addReference(
-    ...args: [
-      tableName: string,
-      refName: string,
-      options?: ColumnOptions & {
-        polymorphic?: boolean;
-        foreignKey?: boolean;
-        type?: ColumnType;
-        index?: boolean;
-      },
-    ]
+    ...args: [tableName: string, refName: string, options?: AddReferenceOptions]
   ): Promise<void> {
     await this.methodMissing("addReference", ...args);
   }
 
   async addBelongsTo(
-    ...args: [
-      tableName: string,
-      refName: string,
-      options?: ColumnOptions & {
-        polymorphic?: boolean;
-        foreignKey?: boolean;
-        type?: ColumnType;
-        index?: boolean;
-      },
-    ]
+    ...args: [tableName: string, refName: string, options?: AddReferenceOptions]
   ): Promise<void> {
     await this.methodMissing("addBelongsTo", ...args);
   }
@@ -718,6 +711,32 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
     await this.methodMissing("renameEnumValue", name, options);
   }
 
+  async addEnumValue(
+    ...args: [
+      typeName: string,
+      value: string,
+      options?: { before?: string; after?: string; ifNotExists?: boolean },
+    ]
+  ): Promise<void> {
+    await this.methodMissing("addEnumValue", ...args);
+  }
+
+  async renameSchema(schemaName: string, newName: string): Promise<void> {
+    await this.methodMissing("renameSchema", schemaName, newName);
+  }
+
+  async addExclusionConstraint(
+    ...args: [tableName: string, expression: string, options?: ExclusionConstraintOptions]
+  ): Promise<void> {
+    await this.methodMissing("addExclusionConstraint", ...args);
+  }
+
+  async removeExclusionConstraint(
+    ...args: [tableName: string, expression?: string | null, options?: Record<string, unknown>]
+  ): Promise<void> {
+    await this.methodMissing("removeExclusionConstraint", ...args);
+  }
+
   async addUniqueConstraint(
     tableName: string,
     columnName?: string | string[],
@@ -863,6 +882,14 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
     return (await this.methodMissing("transaction", ...args)) as T | undefined;
   }
 
+  async beginDbTransaction(): Promise<void> {
+    await this.methodMissing("beginDbTransaction");
+  }
+
+  async commitDbTransaction(): Promise<void> {
+    await this.methodMissing("commitDbTransaction");
+  }
+
   async execute(...args: [sql: string, name?: string | null]): Promise<unknown> {
     return await this.methodMissing("execute", ...args);
   }
@@ -986,6 +1013,10 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
 
   get version(): number | undefined {
     return this._version;
+  }
+
+  set version(value: number | undefined) {
+    this._version = value;
   }
 
   write(text = ""): void {

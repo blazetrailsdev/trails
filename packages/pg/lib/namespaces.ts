@@ -1,8 +1,12 @@
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type {
+  CheckViolation,
   ConnectionBad,
+  DuplicateTable,
   Error,
   FeatureNotSupported,
+  ForeignKeyViolation,
+  IntegrityConstraintViolation,
   ServerError,
   SyntaxError,
   SyntaxErrorOrAccessRuleViolation,
@@ -52,8 +56,12 @@ export interface PGNamespace {
   Error: typeof Error;
   ServerError: typeof ServerError;
   UnableToSend: typeof UnableToSend;
+  IntegrityConstraintViolation: typeof IntegrityConstraintViolation;
+  ForeignKeyViolation: typeof ForeignKeyViolation;
+  CheckViolation: typeof CheckViolation;
   SyntaxErrorOrAccessRuleViolation: typeof SyntaxErrorOrAccessRuleViolation;
   SyntaxError: typeof SyntaxError;
+  DuplicateTable: typeof DuplicateTable;
   ConnectionBad: typeof ConnectionBad;
   FeatureNotSupported: typeof FeatureNotSupported;
   Coder: typeof Coder;

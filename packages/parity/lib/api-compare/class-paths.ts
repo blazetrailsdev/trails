@@ -373,6 +373,7 @@ const LAZY_DIRS: Record<string, string[]> = {
   "solid-cache": ["generators/"],
   "solid-queue": ["generators/"],
   stimulus: ["generators/"],
+  "strong-migrations": ["generators/", "tasks.ts", "trailtie.ts"],
   trailties: [
     "application-controller.ts",
     "commands/",

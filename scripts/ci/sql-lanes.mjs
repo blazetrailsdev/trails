@@ -23,6 +23,7 @@ export const SUITES = [
   "devise-passwordless",
   "devise-security",
   "paper-trail",
+  "strong-migrations",
   "activestorage",
   "actionmailbox",
   "actiontext",

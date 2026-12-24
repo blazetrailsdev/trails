@@ -1,3 +1,6 @@
+import { isPlainObject } from "@blazetrails/activesupport";
+import { rbScanArgs } from "@blazetrails/ruby-compat/keyword-splat";
+import { checkArity } from "@blazetrails/ruby-compat/string/support";
 import { SQLite3 } from "@blazetrails/sqlite3";
 import "../constants.sqlite3-adapter.generated.js";
 import { ConnectionAdapters } from "../namespaces.js";
@@ -434,6 +437,10 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
       string | string[] | { name?: string; column?: string | string[]; ifExists?: boolean },
     options: { name?: string; column?: string | string[]; ifExists?: boolean } = {},
   ): Promise<unknown> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 2);
+    }
     if (!(typeof columnName === "string" || Array.isArray(columnName))) {
       options = { ...columnName, ...options };
       columnName = undefined;

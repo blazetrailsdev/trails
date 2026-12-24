@@ -17,11 +17,24 @@ tester.run("no-conditional-in-test", rule, {
     'it("x", () => { if (isMariaDb) { expect(1).toBe(1); } else { expect(2).toBe(2); } });',
     'it("x", () => { if (adapterType === "mysql" || !currentAdapter("postgres")) {} });',
     'it("x", () => { if (!inMemoryDb()) {} });',
+    {
+      code: 'it("x", () => { if (isMysql() || isMariadb()) {} else if (arVersion() >= 8.2) {} });',
+      options: [{ adapterPredicates: ["isMysql", "isMariadb"], versionReaders: ["arVersion"] }],
+    },
     'it("x", () => { if (File.ALT_SEPARATOR) { expect(1).toBe(1); } });',
     "function helper(x) { if (x) {} }",
     'describe("x", () => { beforeEach(() => { if (y) {} }); });',
   ],
   invalid: [
+    {
+      code: 'it("x", () => { if (isMysql()) {} });',
+      errors: [{ messageId: "noConditionalInTest" }],
+    },
+    {
+      code: 'it("x", () => { if (arVersion() >= minimum) {} });',
+      options: [{ adapterPredicates: ["isMysql", "isMariadb"], versionReaders: ["arVersion"] }],
+      errors: [{ messageId: "noConditionalInTest" }],
+    },
     {
       code: 'it("x", () => { if (adapterType === "mysql" || rows.length) {} });',
       errors: [{ messageId: "noConditionalInTest" }],

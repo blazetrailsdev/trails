@@ -220,6 +220,7 @@ export const ROWLESS_PACKAGES = trailsOnly([
   "devise-passwordless",
   "devise-security",
   "paper-trail",
+  "strong-migrations",
   "rails-email-validator",
 ]);
 
