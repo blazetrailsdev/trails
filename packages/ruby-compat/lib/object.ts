@@ -27,6 +27,7 @@ import {
   _reopenableIncluders,
   reopenable,
   _superSlot,
+  _cacheThrough,
   methodCacheSerial,
   rbClearMethodCache,
   rbModDefineMethod,
@@ -815,6 +816,7 @@ function _methodBound(obj: unknown, mid: string): boolean | null {
   if (entries === undefined || entries.serial !== methodCacheSerial) {
     entries = { serial: methodCacheSerial, bound: new Map() };
     _boundEntries.set(proto, entries);
+    _cacheThrough(proto);
   }
   let bound = entries.bound.get(mid);
   if (bound === undefined) entries.bound.set(mid, (bound = methodBoundp(obj, mid)));
@@ -1167,6 +1169,7 @@ function _chainEntry(obj: unknown, name: string): unknown {
   if (proto !== null && (entries === undefined || entries.serial !== methodCacheSerial)) {
     entries = { serial: methodCacheSerial, values: new Map() };
     _chainEntries.set(proto, entries);
+    _cacheThrough(proto);
   }
   if (entries !== undefined) {
     const cached = entries.values.get(name);
@@ -1902,6 +1905,7 @@ function _writerFor(recv: object, mid: string): AnyFunction | null {
     entry.proto = proto;
     entry.serial = methodCacheSerial;
     entry.write = null;
+    _cacheThrough(proto);
     if (!(proto instanceof Date || proto === Date.prototype || temporalTag(proto) !== null)) {
       for (let o: object | null = proto; o; o = Object.getPrototypeOf(o) as object | null) {
         const desc = Object.getOwnPropertyDescriptor(o, entry.mid);
@@ -1950,6 +1954,7 @@ function _methodFor(recv: object, mid: string): AnyFunction | null {
   if (entries === undefined || entries.serial !== methodCacheSerial) {
     entries = { serial: methodCacheSerial, methods: new Map(), readers: new Map() };
     _methodEntries.set(proto, entries);
+    _cacheThrough(proto);
   }
   let method = entries.methods.get(mid);
   if (method === null) return null;

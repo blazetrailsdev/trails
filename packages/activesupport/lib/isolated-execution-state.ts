@@ -75,8 +75,7 @@ function forks(): AsyncContext<Fork> {
 }
 
 /** @internal */
-function forkedState(key: IsolatedKey): Store | null {
-  const context = IsolatedExecutionState.context();
+function forkedState(key: IsolatedKey, context: Thread | Fiber): Store | null {
   for (let fork = forks().getStore() ?? null; fork; fork = fork.parent) {
     if (fork.context === context && fork.key === key) return fork.state;
   }
@@ -113,24 +112,28 @@ export const IsolatedExecutionState = {
     _isolationLevel = level;
   },
   get<T = unknown>(key: IsolatedKey): T | undefined {
-    const state = forkedState(key) ?? _scope.current().activeSupportExecutionState();
+    const context = _scope.current();
+    const state = forkedState(key, context) ?? context.activeSupportExecutionState();
     if (state) {
       return state.get(key) as T | undefined;
     }
   },
   set<T>(key: IsolatedKey, value: T): T {
+    const context = _scope.current();
     const state =
-      forkedState(key) ??
-      _scope.current().activeSupportExecutionState() ??
-      _scope.current().setActiveSupportExecutionState(new Map())!;
+      forkedState(key, context) ??
+      context.activeSupportExecutionState() ??
+      context.setActiveSupportExecutionState(new Map())!;
     state.set(key, value);
     return value;
   },
   isKey(key: IsolatedKey): boolean {
-    return (forkedState(key) ?? _scope.current().activeSupportExecutionState())?.has(key) ?? false;
+    const context = _scope.current();
+    return (forkedState(key, context) ?? context.activeSupportExecutionState())?.has(key) ?? false;
   },
   delete<T = unknown>(key: IsolatedKey): T | undefined {
-    const state = forkedState(key) ?? _scope.current().activeSupportExecutionState();
+    const context = _scope.current();
+    const state = forkedState(key, context) ?? context.activeSupportExecutionState();
     const value = state?.get(key) as T | undefined;
     state?.delete(key);
     return value;

@@ -875,21 +875,23 @@ export class TransactionManager {
   }
 
   async materializeTransactions(): Promise<void> {
-    await this._connection.lock.synchronize(async () => {
-      if (this._materializingTransactions) return;
-      if (!this._hasUnmaterializedTransactions) return;
-      try {
-        this._materializingTransactions = true;
-        for (const t of this._stack) {
-          if (t instanceof Transaction && !t.isMaterialized()) {
-            await t.materializeBang();
+    if (this._hasUnmaterializedTransactions) {
+      await this._connection.lock.synchronize(async () => {
+        if (this._materializingTransactions) return;
+        if (!this._hasUnmaterializedTransactions) return;
+        try {
+          this._materializingTransactions = true;
+          for (const t of this._stack) {
+            if (t instanceof Transaction && !t.isMaterialized()) {
+              await t.materializeBang();
+            }
           }
+        } finally {
+          this._materializingTransactions = false;
         }
-      } finally {
-        this._materializingTransactions = false;
-      }
-      this._hasUnmaterializedTransactions = false;
-    });
+        this._hasUnmaterializedTransactions = false;
+      });
+    }
   }
 
   async commitTransaction(): Promise<void> {

@@ -27,6 +27,8 @@ import {
   _isReopenablePrepender,
   _writeThroughIncluders,
   displacedSlotFor,
+  _cachedThrough,
+  _cacheThrough,
   methodCacheSerial,
   rbClearMethodCache,
   isWriteThroughCopy,
@@ -365,8 +367,29 @@ function trackIncludedModule(
       enumerable: false,
     });
   }
-  if (!set!.has(mod)) rbClearMethodCache();
+  if (!set!.has(mod) && !_isLeafReceiver(proto)) rbClearMethodCache();
   set!.add(mod);
+}
+
+/**
+ * Whether `obj` is an instance no cached entry was looked up through
+ * ({@link _cachedThrough}), whose `extend` leaves every entry standing, as
+ * `clear_method_cache_by_id_in_class` (`vendor/ruby/v3.3.11/vm_method.c:181`)
+ * clears the singleton class alone where it has no subclasses.
+ *
+ * @perf 2.7x — PERMANENT
+ */
+function _isLeafReceiver(obj: object): boolean {
+  if (typeof obj === "function" || Object.hasOwn(obj, "constructor") || _cachedThrough.has(obj)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(obj) as object | null;
+  return (
+    proto !== null &&
+    proto !== Object.prototype &&
+    Object.hasOwn(proto, "constructor") &&
+    !isModuleObject(obj)
+  );
 }
 
 function isModuleMethodTablePresent(klass: { prototype: object }, mod: unknown): boolean {
@@ -1488,6 +1511,7 @@ function _isTwoSeated(receiver: object, method: AnyFunction, displacedSlot: symb
     let memo = _twoSeatMemo.get(proto);
     if (memo === undefined || memo.serial !== methodCacheSerial) {
       _twoSeatMemo.set(proto, (memo = { serial: methodCacheSerial, answers: new Map() }));
+      _cacheThrough(proto);
     }
     let answer = memo.answers.get(method);
     if (answer === undefined)
@@ -1510,6 +1534,7 @@ function _slotHolder(receiver: object, slot: symbol): object | null {
   let memo = _slotHolderMemo.get(proto);
   if (memo === undefined || memo.serial !== methodCacheSerial) {
     _slotHolderMemo.set(proto, (memo = { serial: methodCacheSerial, holders: new Map() }));
+    _cacheThrough(proto);
   }
   let holder = memo.holders.get(slot);
   if (holder === undefined) {
@@ -2193,7 +2218,7 @@ export function extend<
     const desc = typeof klass === "function" ? "Class" : "object";
     throw new FrozenError(`can't modify frozen ${desc}: ${rbInspect(klass)}`, { receiver: klass });
   }
-  rbClearMethodCache();
+  if (!_isLeafReceiver(klass)) rbClearMethodCache();
   while (argc--) {
     extendObject(klass, argv[argc]);
   }

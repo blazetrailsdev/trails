@@ -99,15 +99,16 @@ describe("Relation value accessor Rails semantics", () => {
     expect(relation().selectValues).toEqual([]);
   });
 
-  it("an unset clause reader hands back a fresh clause, so only the writer persists", () => {
+  it("an unset clause reader hands back the shared frozen empty clause", () => {
     const rel = relation();
-    expect(rel.whereClause).not.toBe(rel.whereClause);
-
-    rel.whereClause.predicates.push(new Nodes.SqlLiteral("1=0"));
-    expect(rel.whereClause.predicates).toEqual([]);
+    expect(rel.whereClause).toBe(relation().whereClause);
+    expect(rel.fromClause).toBe(relation().fromClause);
+    expect(Object.isFrozen(rel.whereClause)).toBe(true);
+    expect(Object.isFrozen(rel.fromClause)).toBe(true);
 
     rel.whereClause = rel.whereClause.plus(new WhereClause([new Nodes.SqlLiteral("1=0")]));
     expect(rel.whereClause.predicates).toHaveLength(1);
+    expect(relation().whereClause.predicates).toEqual([]);
   });
 
   it("values() covers exactly the Relation::VALUE_METHODS key set", () => {
