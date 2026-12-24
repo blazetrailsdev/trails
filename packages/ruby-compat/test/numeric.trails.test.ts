@@ -1,5 +1,6 @@
 import { b } from "../lib/string/b.js";
 import { describe, it, expect } from "vitest";
+import { BigDecimal } from "../lib/big-decimal.js";
 import { Complex } from "../lib/complex.js";
 import { FloatDomainError } from "../lib/float-domain-error.js";
 import { NoMethodError } from "../lib/no-method-error.js";
@@ -19,6 +20,7 @@ import {
   numericAbs,
   numericDiv,
   numericMinus,
+  numericFloor,
   numericModulo,
   numericMul,
   numericPow,
@@ -137,6 +139,16 @@ describe("Numeric#-@ and #abs", () => {
 });
 
 describe("Numeric#%", () => {
+  it("numericFloor answers the greatest Integer not above the receiver", () => {
+    expect([1.5, -1.5, 1e-7, -0.5, 7].map((n) => numericFloor(n))).toEqual([1, -2, 0, -1, 7]);
+    expect(numericFloor(toF(1e20))).toBe(100000000000000000000n);
+    expect(numericFloor(new Rational(-3, 2))).toBe(-2);
+    expect(numericFloor(new BigDecimal("-1.5"))).toBe(-2);
+    expect(numericFloor(new BigDecimal("1.5"))).toBe(1);
+    expect(() => numericFloor(NaN)).toThrow(FloatDomainError);
+    expect(() => numericFloor("1")).toThrow(NoMethodError);
+  });
+
   it("takes the divisor's sign across the Integer, Float and Rational seats", () => {
     expect(numericModulo(-7, 3)).toBe(2);
     expect(numericModulo(-7, 2.5)).toBe(0.5);
@@ -144,6 +156,34 @@ describe("Numeric#%", () => {
     expect(numericModulo(5.5, new Rational(1, 3))).toBe(0.16666666666666696);
     expect(() => numericModulo(5, 0)).toThrow("divided by 0");
     expect(() => numericModulo(5.5, 0)).toThrow("divided by 0");
+  });
+
+  it("answers a BigDecimal when either side is one", () => {
+    const rows: [unknown, unknown, string][] = [
+      [new BigDecimal("1.21"), 1, "0.21e0"],
+      [new BigDecimal("-1.5"), 1, "0.5e0"],
+      [new BigDecimal("21"), 10, "0.1e1"],
+      [21, new BigDecimal("10"), "0.1e1"],
+      [1.21, new BigDecimal("1"), "0.21e0"],
+      [new Rational(1, 4), new BigDecimal("0.2"), "0.5e-1"],
+      [new BigDecimal("-21"), 10, "0.9e1"],
+      [new BigDecimal("5.5"), -2, "-0.5e0"],
+      [new BigDecimal("1.21"), 0.5, "0.21e0"],
+      [new BigDecimal("5"), new BigDecimal("Infinity"), "0.5e1"],
+      [new BigDecimal("NaN"), 1, "NaN"],
+      [new BigDecimal("Infinity"), 1, "NaN"],
+      [new BigDecimal("0"), 3, "0.0"],
+      [new BigDecimal("1e-7"), 1, "0.1e-6"],
+      [new BigDecimal("-6"), 3, "0.0"],
+      [10n ** 30n, new BigDecimal("7"), "0.1e1"],
+    ];
+    expect(rows.map(([x, y]) => String(numericModulo(x, y)))).toEqual(rows.map((row) => row[2]));
+    for (const zero of [0, 0.0, new BigDecimal("0")]) {
+      expect(() => numericModulo(new BigDecimal("1"), zero)).toThrow(ZeroDivisionError);
+    }
+    expect(() => numericModulo(new BigDecimal("1"), "1")).toThrow(
+      "String can't be coerced into BigDecimal",
+    );
   });
 });
 

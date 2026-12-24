@@ -88,6 +88,12 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   lograge: { root: "Lograge", siblings: true },
   lines: { root: "Lines", siblings: true },
   "logstash-event": { root: "LogStash", siblings: true },
+  "letter-opener": { root: "LetterOpener", siblings: true },
+  "letter-opener-web": {
+    root: "LetterOpenerWeb",
+    collapse: ["app/controllers/letter-opener-web", "app/models/letter-opener-web"],
+    siblings: true,
+  },
   i18n: { root: "I18n", siblings: true },
   listen: { root: "Listen" },
   mail: { root: "Mail", collapse: ["fields", "elements"] },
@@ -114,6 +120,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   trailties: { root: "Rails", collapse: ["commands"] },
   "controller-testing": { root: "Rails::Controller::Testing", siblings: true },
   pundit: { root: "Pundit", siblings: true },
+  rotp: { root: "ROTP", siblings: true },
   responders: { root: "Responders", siblings: true },
   devise: { root: "Devise", collapse: ["generators/devise"], siblings: true },
   "devise-i18n": {
@@ -121,6 +128,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
     collapse: ["generators/devise/i18n"],
     siblings: true,
   },
+  "trails-i18n": { siblings: true },
   "devise-invitable": {
     root: "DeviseInvitable",
     collapse: ["generators/devise-invitable"],

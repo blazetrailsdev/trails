@@ -1,5 +1,6 @@
 import { ArgumentError, Dir, Pathname } from "@blazetrails/ruby-compat";
 import { Queue as ThreadQueue } from "@blazetrails/ruby-compat/queue";
+import type {} from "@blazetrails/vitest-matchers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Queue } from "../../../lib/event/queue.js";
@@ -13,16 +14,16 @@ describe("Listen::Event::Queue", () => {
 
   describe("#empty?", () => {
     describe("when empty", () => {
-      it("is expected to be empty", () => {
+      it("is expected to be_empty", () => {
         vi.spyOn(ThreadQueue.prototype, "isEmpty").mockReturnValue(true);
-        expect(subject(false).isEmpty()).toBe(true);
+        expect(subject(false)).toBeEmpty();
       });
     });
 
     describe("when not empty", () => {
-      it("is expected not to be empty", () => {
+      it("is expected not to be_empty", () => {
         vi.spyOn(ThreadQueue.prototype, "isEmpty").mockReturnValue(false);
-        expect(subject(false).isEmpty()).toBe(false);
+        expect(subject(false)).not.toBeEmpty();
       });
     });
   });

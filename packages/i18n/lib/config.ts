@@ -1,6 +1,6 @@
 import { enforceAvailableLocalesBang, type Locale, type TranslationKey } from "./i18n.js";
 import { ExceptionHandler, MissingInterpolationArgument, NoMethodError } from "./exceptions.js";
-import { TopLevel, rbInspect } from "@blazetrails/ruby-compat/object";
+import { TopLevel, rbInspect, toS, toSym } from "@blazetrails/ruby-compat/object";
 import { DEFAULT_INTERPOLATION_PATTERNS } from "./interpolate/ruby.js";
 import type { Base } from "./backend/base.js";
 
@@ -69,7 +69,7 @@ export class Config {
 
   get availableLocalesSet(): Set<Locale> {
     availableLocalesSet ??= this.availableLocales.reduce(
-      (set, locale) => set.add(locale),
+      (set, locale) => set.add(toS(locale)).add(toSym(locale)),
       new Set<Locale>(),
     );
     return availableLocalesSet;

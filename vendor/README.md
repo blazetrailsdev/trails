@@ -221,6 +221,13 @@ snaky_hash back to older releases.
 Both suites were run against these pins on ruby 3.3.11: devise 5.0.4's (878 runs)
 and omniauth 2.4.2's (579 examples), with no failures.
 
+## `vendor/letter_opener/`, `vendor/letter_opener_web/` — the letter_opener anchors
+
+`packages/letter-opener` ports both gems at their newest releases:
+`letter_opener` (**1.10.0**) and its browsing interface `letter_opener_web`
+(**3.0.0**). Their `launchy` dependency is the npm package `open`, by operator
+ruling, and `rexml` is activesupport's `rexml/document`.
+
 ## `vendor/lograge/`, `vendor/lines-ruby/`, `vendor/logstash/` — the lograge anchors
 
 `packages/lograge` ports `lograge` (**0.16.0**). The gem's runtime dependency,
@@ -231,12 +238,28 @@ that `logstash-event.gemspec` picks out of logstash, so `vendor/logstash/` is
 logstash **1.2.2**, the tag whose gemspec builds the newest release on
 rubygems.org (1.2.02).
 
+## `vendor/rails-i18n/` — the rails-i18n anchor
+
+RFC 0422 ports `rails-i18n` (**8.1.2**) to `packages/trails-i18n`, with two
+gems its specs use, `i18n-spec` (**0.6.0**) and `iso` (**0.4.0**). Rails depends
+on none of them, so the RFC is the pins' authority.
+
+`scripts/generate-trails-i18n-locales.ts` writes the modules under
+`packages/trails-i18n/lib/rails/` from `rails/`. On a bump, run it again; it
+fails on a Ruby file whose shape it does not know.
+
 ## `vendor/paper-trail/` — the paper_trail anchor
 
 RFC 0415 ports `paper_trail` (**17.0.1**) to `packages/paper-trail`. Its two
 runtime dependencies are `activerecord`, which is `packages/activerecord`, and
 `request_store`, which is mapped onto `IsolatedExecutionState` and not vendored
 (`packages/paper-trail/CLAUDE.md`).
+
+## `vendor/rotp/` — the ROTP anchor
+
+rotp is no dependency of Rails; `packages/rotp` ports it whole, command line
+tool included, and RFC 0419 (`devise-two-factor-gem-port`) is its pin's
+authority. It is pinned at **`v6.4.0`**, the newest release.
 
 ## `vendor/oauth2/`, `vendor/snaky_hash/`, `vendor/auth-sanitizer/`, `vendor/omniauth-oauth2/` — the OAuth 2 anchors
 

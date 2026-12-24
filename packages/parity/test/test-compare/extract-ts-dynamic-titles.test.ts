@@ -344,6 +344,23 @@ describe("empty-string describe titles", () => {
     ]);
   });
 
+  it("titles by rbInspect of a number, a null and a boxed Float", () => {
+    expect(
+      titles(`
+        for (const count of [1, 1_000, 0.5, toF(10), null, "abc"]) {
+          it(\`detects \${rbInspect(count)}\`, () => {});
+        }
+      `),
+    ).toEqual([
+      ["detects 1", false],
+      ["detects 1000", false],
+      ["detects 0.5", false],
+      ["detects 10.0", false],
+      ["detects nil", false],
+      ['detects "abc"', false],
+    ]);
+  });
+
   it("leaves a position that is a literal in only some rows dynamic in every row", () => {
     expect(
       titles(`

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Hash, TypeError } from "@blazetrails/ruby-compat";
 import { Base } from "../../lib/backend/base.js";
 import { KeyValue, SubtreeProxy } from "../../lib/backend/key-value.js";
+import { deepSymbolizeKeys } from "../../lib/utils.js";
 
 describe("prototype-chain method_missing", () => {
   it("a subclass with a #private field still answers the dynamic names", () => {
@@ -54,5 +55,29 @@ describe("KeyValue#storeTranslations data contract", () => {
     backend.storeTranslations("en", { foo: { bar: "bar", baz: "baz" } });
     backend.storeTranslations("en", { foo: { baz: "BAZ" } });
     expect(JSON.parse(store.get("en.foo")!)).toEqual({ baz: "BAZ" });
+  });
+});
+
+describe("an empty key", () => {
+  it("is a lone colon from deepSymbolizeKeys, at any depth", () => {
+    const inner = deepSymbolizeKeys({ "": { "": 1 } }).get(":") as Map<unknown, unknown>;
+    expect([...inner]).toEqual([[":", 1]]);
+  });
+
+  it("is a lone colon in the middle of a flat key, and dropped from the end of one", () => {
+    const backend = new KeyValue(new Map<string, unknown>() as never);
+    backend.storeTranslations("en", { "": { a: 1 } });
+
+    expect(backend["translations"]()).toEqual(deepSymbolizeKeys({ en: { a: 1, "": { a: 1 } } }));
+  });
+});
+
+describe("a lone colon", () => {
+  it("is a String, as a translation and as a default", () => {
+    const backend = new KeyValue(new Map<string, unknown>() as never);
+    backend.storeTranslations("tt", { errors: { template: { body: ":" } } });
+
+    expect(backend.translate("tt", "errors.template.body")).toBe(":");
+    expect(backend.translate("tt", "missing", { default: ":" })).toBe(":");
   });
 });

@@ -1,5 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { rbMethodName, stringToSym } from "../lib/symbol.js";
+import { JSON } from "../lib/json.js";
+import { Marshal } from "../lib/marshal.js";
+import { rbFSend } from "../lib/object.js";
+import { isSymbol, rbMethodName, stringToSym } from "../lib/symbol.js";
+import { YAML } from "../lib/yaml.js";
+
+describe("the empty Symbol", () => {
+  it("has no spelling, a lone colon being the String", () => {
+    expect(isSymbol(":")).toBe(false);
+    expect(isSymbol(":a")).toBe(true);
+  });
+
+  it("is a lone colon from every builder that is handed an empty name", () => {
+    expect(stringToSym("")).toBe(":");
+    expect(rbFSend("", "intern")).toBe(":");
+    expect(rbFSend("", "toSym")).toBe(":");
+    expect([...(JSON.parse('{"":1}', { symbolizeNames: true }) as Map<string, number>)]).toEqual([
+      [":", 1],
+    ]);
+    expect([...(YAML.load('"": 1', { symbolizeNames: true }) as Map<string, number>)]).toEqual([
+      [":", 1],
+    ]);
+    expect(YAML.unsafeLoad('--- :""')).toBe(":");
+    expect(Marshal.load("\x04\b[\x07:\x00;\x00")).toEqual([":", ":"]);
+  });
+});
 
 describe("rbMethodName", () => {
   it("inverts the predicate, bang, operator and camelCase spellings", () => {

@@ -2135,10 +2135,10 @@ describe("CI runs every tooling test suite", () => {
       const runGate = await gateRunner();
       const trailties =
         "packages/actionmailer packages/controller-testing packages/devise-i18n packages/dotenv " +
-        "packages/jbuilder packages/lograge packages/omniauth packages/omniauth-oauth2 " +
+        "packages/jbuilder packages/letter-opener packages/lograge packages/omniauth packages/omniauth-oauth2 " +
         "packages/omniauth-openid packages/omniauth-rails-csrf-protection packages/pundit " +
-        "packages/responders packages/stimulus packages/vite-assets packages/vite-plugin-trails " +
-        "packages/vite-trails";
+        "packages/responders packages/stimulus packages/trails-i18n packages/vite-assets " +
+        "packages/vite-plugin-trails packages/vite-trails";
       expect((await runGate("packages/trailties/lib/a.ts")).unit_packages).toBe(trailties);
       expect((await runGate("packages/zeitwerk/lib/a.ts")).unit_packages).toBe(
         `${trailties} packages/zeitwerk`,

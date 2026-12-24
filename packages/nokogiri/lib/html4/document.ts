@@ -82,6 +82,31 @@ export class Document extends XmlDocument {
     );
   }
 
+  get title(): string | null {
+    const title = this.atXpath("//title");
+    return title && title.innerText();
+  }
+
+  set title(text: string) {
+    const tnode = new Text(text, this);
+    let title: Node | null;
+    if ((title = this.atXpath("//title"))) {
+      title.children = tnode;
+      return;
+    }
+
+    title = new XML.Node("title", this).append(tnode) as Node;
+    let head: Node | null;
+    let meta: Node | null;
+    if ((head = this.atXpath("//head"))) {
+      head.append(title);
+    } else if ((meta = this.atXpath("//meta[@charset]") ?? this.metaContentType())) {
+      meta.addNextSibling(title);
+    } else {
+      this.setMetadataElement(title);
+    }
+  }
+
   /** @internal */
   private setMetadataElement(element: Node): void {
     let head: Node | null;

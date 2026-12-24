@@ -139,7 +139,7 @@ describe("Object#inspect", () => {
   });
   it("quotes a Symbol whose name is not a symname, as sym_inspect does", () => {
     const names = ["foo", "Foo", "foo?", "foo!", "foo=", "foo?=", "de-AT", "@a", "@@a", "$a"];
-    names.push("$1", "$~", "[]", "[]=", "<=>", "==", "=", "+@", "!", "a b", "", "1a", "é", "@1");
+    names.push("$1", "$~", "[]", "[]=", "<=>", "==", "=", "+@", "!", "a b", "1a", "é", "@1");
     expect(names.map((name) => inspect(`:${name}`))).toEqual([
       ":foo",
       ":Foo",
@@ -161,11 +161,14 @@ describe("Object#inspect", () => {
       ":+@",
       ":!",
       ':"a b"',
-      ':""',
       ':"1a"',
       ":é",
       ':"@1"',
     ]);
+  });
+
+  it("renders a lone colon as the String it is", () => {
+    expect(inspect(":")).toBe('":"');
   });
 
   it("follows rb_enc_symname_type's operator and sigil arms", () => {

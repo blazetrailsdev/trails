@@ -88,6 +88,9 @@
     },
     {
       "path": "../packages/zeitwerk"
+    },
+    {
+      "path": "../packages/trails-i18n"
     }
   ]
 }

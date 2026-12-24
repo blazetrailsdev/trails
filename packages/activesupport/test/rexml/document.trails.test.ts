@@ -75,4 +75,47 @@ describe("REXML::Document", () => {
       "<root a='1'><b>x</b></root>",
     );
   });
+
+  it("writes text, attribute values, comments, CDATA and instructions as they were read", () => {
+    const source = "<a href='x?a=1&amp;b=2'>A&nbsp;c<!-- c --><![CDATA[ <z> ]]><?pi q?></a>";
+    expect(new Document(source).toString()).toBe(source);
+  });
+
+  it("writes attributes sorted by name, in single quotes", () => {
+    expect(new Document(`<a href="x" class="b" title="it's"/>`).toString()).toBe(
+      "<a class='b' href='x' title='it&apos;s'/>",
+    );
+  });
+
+  it("assigns an attribute and appends text, normalizing both", () => {
+    const root = new Document(`<a href="x"/>`).root!;
+    root.attributes.set("title", "a & 'b'");
+    expect(root.attributes.get("title")).toBe("a & 'b'");
+    expect(root.attributes.get("missing")).toBeNull();
+    expect(root.text).toBeNull();
+    root.addText("");
+    expect(root.toString()).toBe("<a href='x' title='a &amp; &apos;b&apos;'></a>");
+  });
+
+  it("finds the next element and deletes elements", () => {
+    const root = new Document("<dl><dt>A:</dt> <dd>x</dd> </dl>").root!;
+    const label = root.elements.find((e) => e.getText()?.value === "A:")!;
+    expect(root.deleteElement(label.nextElement())!.name).toBe("dd");
+    expect(label.nextElement()).toBeNull();
+    root.deleteElement(label);
+    expect(root.toString()).toBe("<dl>  </dl>");
+  });
+
+  it("raises ParseException on an illegal character in raw text or an attribute", () => {
+    for (const source of ["<a>A & B</a>", "<a>A &nbsp B</a>", "<a b='x&c=1'/>", "<a b='x<y'/>"]) {
+      expect(() => new Document(source)).toThrow(ParseException);
+    }
+    expect(() => new Document("<a>A & B</a>")).toThrow(
+      '#<RuntimeError: Illegal character "&" in raw string "A & B">',
+    );
+  });
+
+  it("raises ParseException on a duplicate attribute", () => {
+    expect(() => new Document("<a b='1' b='2'/>")).toThrow('Duplicate attribute "b"');
+  });
 });

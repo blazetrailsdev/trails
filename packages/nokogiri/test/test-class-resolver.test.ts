@@ -28,8 +28,7 @@ describe("Nokogiri::ClassResolver", () => {
   });
 
   describe("Nokogiri::XML::SAX::Parser", () => {
-    // BLOCKED: nokogiri-html4-sax-parser-context-and-xml-push-parser
-    it.skip("finds the right things", () => {
+    it("finds the right things", () => {
       const xmlSax = SAX as unknown as Namespace;
       expect(new xmlSax.Parser().relatedClass("ParserContext")).toBe(xmlSax.ParserContext);
       expect(new HTML4.SAX.Parser().relatedClass("ParserContext")).toBe(HTML4.SAX.ParserContext);

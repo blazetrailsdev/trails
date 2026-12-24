@@ -1719,6 +1719,22 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "rails-i18n",
+    origin: {
+      type: "git",
+      url: "https://github.com/svenfuchs/rails-i18n.git",
+      ref: "v8.1.2",
+    },
+    packages: [
+      {
+        name: "trails-i18n",
+        libPath: "lib/rails_i18n",
+        libEntryFile: "lib/rails_i18n.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "i18n-spec",
     origin: {
       type: "git",
@@ -1974,6 +1990,31 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "letter_opener",
+    origin: { type: "git", url: "https://github.com/ryanb/letter_opener.git", ref: "v1.10.0" },
+    packages: [
+      {
+        name: "letter-opener",
+        libPath: "lib/letter_opener",
+        libEntryFile: "lib/letter_opener.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "letter_opener_web",
+    origin: { type: "git", url: "https://github.com/fgrehm/letter_opener_web.git", ref: "v3.0.0" },
+    packages: [
+      {
+        name: "letter-opener-web",
+        libPath: "lib/letter_opener_web",
+        libEntryFile: "lib/letter_opener_web.rb",
+        extraLibPaths: ["app/controllers", "app/models"],
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "rack-openid",
     origin: {
       type: "git",
@@ -2058,6 +2099,23 @@ export const SOURCES: readonly UpstreamSource[] = [
         libEntryFile: "lib/pundit.rb",
         extraLibPaths: ["lib/./generators"],
         testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "rotp",
+    origin: {
+      type: "git",
+      url: "https://github.com/mdp/rotp.git",
+      // RFC 0419 (devise-two-factor-gem-port).
+      ref: "v6.4.0",
+    },
+    packages: [
+      {
+        name: "rotp",
+        libPath: "lib/rotp",
+        libEntryFile: "lib/rotp.rb",
+        testPath: "spec/lib/rotp",
       },
     ],
   },

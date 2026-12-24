@@ -326,4 +326,14 @@ describe("Thread#kill unwinding (trails)", () => {
     th.raise(new RangeError("original"), "replaced");
     await expect(th.value()).rejects.toThrow("replaced");
   });
+
+  it("a region whose exec throws is released", async () => {
+    const th = new Thread(async () => {
+      await Thread.blockingRegion(() => JSON.parse("{")).catch(() => null);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await rbFSleep(1);
+    });
+    setTimeout(() => th.raise("stop"), 5);
+    await expect(th.value()).rejects.toThrow("stop");
+  });
 });

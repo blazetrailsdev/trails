@@ -31,7 +31,7 @@ function options(sourceDirs: Record<string, string[]>, exceptions = {}): PapersO
     sources: Object.keys(sourceDirs).map(source),
     sourceRoot: (s) => join(root, "vendor", s.name, "v1"),
     sourceDirs: new Map(Object.entries(sourceDirs)),
-    config: { allowlist: ["MIT", "ISC"], sourcePackages: {}, notes: {} },
+    config: { allowlist: ["MIT", "ISC"], sourcePackages: {}, notes: {}, noteLicenses: {} },
     exceptions,
   };
 }
@@ -135,6 +135,16 @@ describe("licenses", () => {
     expect(packageLicense([up("MIT AND Apache-2.0"), up("BSD-2-Clause OR Ruby")])).toBe(
       "MIT AND Apache-2.0 AND (BSD-2-Clause OR Ruby)",
     );
+  });
+
+  it("adds a note's license to its package's", async () => {
+    const opts = options({ gem: ["lib"] });
+    opts.config.noteLicenses = { lib: "BSD-2-Clause" };
+    opts.config.allowlist.push("BSD-2-Clause");
+    await write(opts);
+    const json = JSON.parse(await fs.readFile(join(root, "packages/lib/package.json"), "utf-8"));
+    expect(json.license).toBe("MIT AND BSD-2-Clause");
+    expect((await papers(opts)).problems).toEqual([]);
   });
 
   it("evaluates SPDX expressions against the allowlist", () => {

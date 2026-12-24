@@ -296,6 +296,7 @@ describe("vendor/sources.ts", () => {
       "orm-adapter",
       "devise",
       "devise-i18n",
+      "trails-i18n",
       "devise-invitable",
       "controller-testing",
       "hashie",
@@ -307,8 +308,11 @@ describe("vendor/sources.ts", () => {
       "paper-trail",
       "lograge",
       "lines",
+      "letter-opener",
+      "letter-opener-web",
       "dotenv",
       "pundit",
+      "rotp",
     ]);
     expect(apiComparePackages()).toContain("i18n");
     expect(Object.keys(libPathsManifest())).toContain("i18n");

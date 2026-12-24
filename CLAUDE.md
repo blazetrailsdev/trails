@@ -324,7 +324,9 @@ as convergence classes.
 - **Size.** The LOC ceiling is the number in your prompt's "Hard rules" block;
   with no such prompt, keep the PR small and ask before opening a big one. It
   counts additions plus deletions, tests and fixtures included; lockfiles,
-  snapshots, generated parity fixtures and docs-only changes (`.md`) are exempt.
+  snapshots, generated parity fixtures, the generated locale modules under
+  `packages/{trails-i18n,devise-i18n}/lib/rails/` and docs-only changes (`.md`)
+  are exempt.
 - **One story, one PR, from `main`.** Never stack PRs or fan out into siblings.
   Ship the part that fits and file the rest with
   `tasks new <rfc> <slug> --body-file <path>`, its `## Context` carrying the

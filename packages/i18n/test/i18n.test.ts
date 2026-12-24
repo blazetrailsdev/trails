@@ -522,7 +522,7 @@ describe("I18nTest", () => {
 
   it("available_locales_set should return a set", () => {
     expect(config().availableLocalesSet.constructor).toBe(Set);
-    expect(config().availableLocalesSet.size).toBe(config().availableLocales.length);
+    expect(config().availableLocalesSet.size).toBe(config().availableLocales.length * 2);
   });
 
   it("I18n.locale_available? returns true when the passed locale is available", () => {

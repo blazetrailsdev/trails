@@ -169,7 +169,10 @@ const UNPORTED_URI_SPEC_EXAMPLES: Record<string, string[]> = {
   ],
   "when given false for a component": ["covers enough URIs and setters to be meaningful", "makes every setter treat false as it treats true", "makes URI.new and #merge treat false as they treat true"],
   "when a setter raises an error": [
-    "should leave '' unchanged when   raises",
+    `should leave 'mailto:x@y' unchanged when origin= "https://o.example" raises`,
+    `should leave 'http://example.com/' unchanged when origin= "ftp://exa mple.com" raises`,
+    `should leave 'http://example.com/' unchanged when hostname= "a b" raises`,
+    `should leave 'http://example.com/' unchanged when tld= "a b" raises`,
     "should leave the URI unchanged when validation raises at the end of defer_validation",
     "should leave the URI unchanged when the defer_validation block raises",
     "should restore the URI from the outermost defer_validation block",

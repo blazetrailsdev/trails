@@ -742,8 +742,11 @@
       "messages/serializer-with-fallback.ts::Thrown",
       "null-logger.ts::NullLogger",
       "rexml/document.ts::Attributes",
+      "rexml/document.ts::CData",
+      "rexml/document.ts::Comment",
       "rexml/document.ts::Document",
       "rexml/document.ts::Element",
+      "rexml/document.ts::Instruction",
       "rexml/document.ts::ParseException",
       "rexml/document.ts::Text",
       "thread-local-var.ts::ThreadLocalVar",
@@ -1292,6 +1295,18 @@
       "x5c-key-finder.ts::X5cKeyFinder": "JWT::X5cKeyFinder"
     }
   },
+  "letter-opener": {
+    "rows": 9,
+    "excluded": ["launchy.ts::CommandNotFoundError", "launchy.ts::Launchy"],
+    "unwalked": [],
+    "residue": {
+      "delivery-method.ts::InvalidOption": "LetterOpener::DeliveryMethod::InvalidOption",
+      "letter-opener-web/app/models/letter-opener-web/letter.ts::Letter": "LetterOpenerWeb::Letter",
+      "letter-opener-web/delivery-method.ts::DeliveryMethod": "LetterOpenerWeb::DeliveryMethod",
+      "letter-opener-web/engine.ts::Engine": "LetterOpenerWeb::Engine",
+      "letter-opener-web/letter-opener-web.ts::Config": "LetterOpenerWeb::Config"
+    }
+  },
   "lexxy": {
     "rows": 4,
     "excluded": [],
@@ -1433,7 +1448,7 @@
     }
   },
   "nokogiri": {
-    "rows": 57,
+    "rows": 59,
     "excluded": ["xml/comment.ts::Comment", "xml/element.ts::Element"],
     "unwalked": [],
     "residue": {
@@ -1455,6 +1470,7 @@
       "html4/encoding-reader.ts::EncodingReader": "Nokogiri::HTML4::EncodingReader",
       "html4/encoding-reader.ts::EncodingReader.EncodingFound": "Nokogiri::HTML4::EncodingReader::EncodingFound",
       "html4/encoding-reader.ts::EncodingReader.SAXHandler": "Nokogiri::HTML4::EncodingReader::SAXHandler",
+      "html4/sax/parser-context.ts::ParserContext": "Nokogiri::HTML4::SAX::ParserContext",
       "html4/sax/parser.ts::Parser": "Nokogiri::HTML4::SAX::Parser",
       "html4/sax/push-parser.ts::PushParser": "Nokogiri::HTML4::SAX::PushParser",
       "html5.ts::HTML5": "Nokogiri::HTML5",
@@ -1490,6 +1506,7 @@
       "xml/sax/parser-context.ts::ParserContext": "Nokogiri::XML::SAX::ParserContext",
       "xml/sax/parser.ts::Parser": "Nokogiri::XML::SAX::Parser",
       "xml/sax/parser.ts::Parser.Attribute": "Nokogiri::XML::SAX::Parser::Attribute",
+      "xml/sax/push-parser.ts::PushParser": "Nokogiri::XML::SAX::PushParser",
       "xml/syntax-error.ts::SyntaxError": "Nokogiri::XML::SyntaxError",
       "xml/text.ts::Text": "Nokogiri::XML::Text",
       "xml/xpath-context.ts::XPathContext": "Nokogiri::XML::XPathContext",
@@ -1941,6 +1958,16 @@
       "generators/trails/responders-controller-generator.ts::RespondersControllerGenerator": "Trails::Generators::RespondersControllerGenerator"
     }
   },
+  "rotp": {
+    "rows": 9,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "arguments.ts::Options": "ROTP::Arguments::Options",
+      "base32.ts::Base32Error": "ROTP::Base32::Base32Error",
+      "otp/uri.ts::URI": "ROTP::OTP::URI"
+    }
+  },
   "rqrcode": {
     "rows": 8,
     "excluded": [],
@@ -2080,6 +2107,12 @@
       "core-ext/hash-with-indifferent-access.ts::CoreExt": "Thor::CoreExt",
       "invocation.ts::ClassMethods": "Thor::Invocation::ClassMethods"
     }
+  },
+  "trails-i18n": {
+    "rows": 1,
+    "excluded": [],
+    "unwalked": [],
+    "residue": { "trailtie.ts::Trailtie": "TrailsI18n::Trailtie" }
   },
   "trailties": {
     "rows": 186,

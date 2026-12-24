@@ -472,12 +472,8 @@ export const SortedSets = {
     return this.sendCommand(["zcount", key, min, max]);
   },
 
-  zinter(
-    this: CommandHost,
-    keys: unknown[],
-    options: ZsetsOperationOptions = {},
-  ): Promise<unknown> {
-    return SortedSets._zsetsOperation.call(this, "zinter", keys, options);
+  zinter(this: CommandHost, ...args: unknown[]): Promise<unknown> {
+    return SortedSets._zsetsOperation.call(this, "zinter", ...args);
   },
 
   zintercard(this: CommandHost, ...keys: unknown[]): Promise<number> {
@@ -499,12 +495,8 @@ export const SortedSets = {
     return SortedSets._zsetsOperationStore.call(this, "zinterstore", destination, keys, options);
   },
 
-  zunion(
-    this: CommandHost,
-    keys: unknown[],
-    options: ZsetsOperationOptions = {},
-  ): Promise<unknown> {
-    return SortedSets._zsetsOperation.call(this, "zunion", keys, options);
+  zunion(this: CommandHost, ...args: unknown[]): Promise<unknown> {
+    return SortedSets._zsetsOperation.call(this, "zunion", ...args);
   },
 
   zunionstore(
@@ -516,12 +508,11 @@ export const SortedSets = {
     return SortedSets._zsetsOperationStore.call(this, "zunionstore", destination, keys, options);
   },
 
-  zdiff(
-    this: CommandHost,
-    keys: unknown[],
-    { withScores = false }: { withScores?: boolean } = {},
-  ): Promise<unknown> {
-    return SortedSets._zsetsOperation.call(this, "zdiff", keys, { withScores });
+  zdiff(this: CommandHost, ...keys: unknown[]): Promise<unknown> {
+    const { withScores = false } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+      withScores?: boolean;
+    };
+    return SortedSets._zsetsOperation.call(this, "zdiff", ...keys, { withScores });
   },
 
   zdiffstore(this: CommandHost, destination: Key, keys: unknown[]): Promise<number> {
@@ -559,12 +550,12 @@ export const SortedSets = {
     })();
   },
   /** @internal */
-  _zsetsOperation(
-    this: CommandHost,
-    cmd: string,
-    keys: unknown[],
-    { weights = null, aggregate = null, withScores = false }: ZsetsOperationOptions,
-  ): Promise<unknown> {
+  _zsetsOperation(this: CommandHost, cmd: string, ...keys: unknown[]): Promise<unknown> {
+    const {
+      weights = null,
+      aggregate = null,
+      withScores = false,
+    } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as ZsetsOperationOptions;
     keys = keys.flat(1);
     const command: unknown[] = [cmd, keys.length, ...keys];
 

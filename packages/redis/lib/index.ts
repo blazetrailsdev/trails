@@ -29,6 +29,7 @@ export {
 } from "./pipeline.js";
 export { SubscribedClient, Subscription } from "./subscribe.js";
 export { VERSION } from "./version.js";
+export * as XXH3 from "./xxh3.js";
 
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Redis } from "./redis.js";

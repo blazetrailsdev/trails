@@ -48,7 +48,7 @@ describe("JoinedVersion", { meta: { versioning: true } }, () => {
   });
 
   describe("#index", () => {
-    it("is expected to respond to #index", async () => {
+    it("is expected to respond_to(:index)", async () => {
       await JoinedVersion.loadSchema();
       expect(new JoinedVersion()).toRespondTo("index");
     });

@@ -14,6 +14,7 @@ import {
   toS,
   rtest,
 } from "@blazetrails/ruby-compat/object";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import {
   Dalli,
   DalliError,
@@ -1157,7 +1158,7 @@ export class Client {
           replies.clear();
           replies.close();
           await Promise.allSettled(requests);
-          await yields;
+          if (Thread.current().isAlive()) await yields;
         }
         if (unmarshalError !== null) throw unmarshalError;
         return null;

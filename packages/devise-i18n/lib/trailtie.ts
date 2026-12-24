@@ -1,5 +1,6 @@
-import { isBlank, kernelArray, onLoad } from "@blazetrails/activesupport";
+import { isBlank, onLoad } from "@blazetrails/activesupport";
 import * as I18n from "@blazetrails/i18n";
+import { aryJoin, rbFArray } from "@blazetrails/ruby-compat/array";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -43,8 +44,8 @@ export class Trailtie extends TrailsTrailtie {
   }
 
   static patternFrom(args: string | string[] | null | undefined): string {
-    const array = kernelArray(args ?? []);
-    return isBlank(array) ? "*" : `{${array.join(",")}}`;
+    const array = rbFArray(args ?? []);
+    return isBlank(array) ? "*" : `{${aryJoin(array, ",")}}`;
   }
 }
 

@@ -245,12 +245,16 @@ it("can set same site cookies with symbol value", () => {
   expect(response.headers["set-cookie"]).toBe("foo=bar; samesite=strict");
 });
 
-it("omits same site attribute given a  value", () => {
-  for (const val of [null, false]) {
-    const response = new Response();
-    response.setCookie("foo", { value: "bar", sameSite: val });
-    expect(response.headers["set-cookie"]).toBe("foo=bar");
-  }
+it("omits same site attribute given a nil value", () => {
+  const response = new Response();
+  response.setCookie("foo", { value: "bar", sameSite: null });
+  expect(response.headers["set-cookie"]).toBe("foo=bar");
+});
+
+it("omits same site attribute given a false value", () => {
+  const response = new Response();
+  response.setCookie("foo", { value: "bar", sameSite: false });
+  expect(response.headers["set-cookie"]).toBe("foo=bar");
 });
 
 it("can delete cookies", () => {

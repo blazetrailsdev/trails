@@ -18,6 +18,18 @@ describe("ChunkyPNG::Canvas", () => {
     subject = new Canvas(1, 1, Color.WHITE);
   });
 
+  it("is expected to respond_to(:width)", () => {
+    expect(subject).toRespondTo("width");
+  });
+
+  it("is expected to respond_to(:height)", () => {
+    expect(subject).toRespondTo("height");
+  });
+
+  it("is expected to respond_to(:pixels)", () => {
+    expect(subject).toRespondTo("pixels");
+  });
+
   describe("#initialize", () => {
     it("should accept a single color value as background color", () => {
       const canvas = new Canvas(2, 2, "red @ 0.8");

@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import "@blazetrails/vitest-matchers";
 import { ActionController } from "@blazetrails/actionpack";
 import { LogSubscriber as ActionViewLogSubscriber } from "@blazetrails/actionview/log-subscriber";
@@ -172,38 +172,33 @@ describe("Lograge", () => {
       }
     }
 
-    describe("by default", () => {
-      beforeEach(() => appendInfoToPayload("Base"));
-
-      it("should eq payload merged with the custom payload", () => {
-        expect(subject).toEqual({
-          ...payload,
-          appended: true,
-          customPayload: { userId: "24601" },
-        });
+    it("is expected to eq(payload.merge(appended: true, custom_payload: { user_id: '24601' }))", async () => {
+      await appendInfoToPayload("Base");
+      expect(subject).toEqual({
+        ...payload,
+        appended: true,
+        customPayload: { userId: "24601" },
       });
     });
 
     describe("when base_controller_class option is set", () => {
-      beforeEach(() => appendInfoToPayload("API", "ActionController::API"));
-
-      it("should eq payload merged with the custom payload", () => {
+      it("is expected to eq(payload.merge(appended: true, custom_payload: { user_id: '24601' }))", async () => {
+        await appendInfoToPayload("API", "ActionController::API");
         expect(subject).toEqual({
           ...payload,
           appended: true,
           customPayload: { userId: "24601" },
         });
       });
-    });
 
-    describe("when base_controller_class is an array", () => {
-      beforeEach(() => appendInfoToPayload("API", ["ActionController::API"]));
-
-      it("should eq payload merged with the custom payload", () => {
-        expect(subject).toEqual({
-          ...payload,
-          appended: true,
-          customPayload: { userId: "24601" },
+      describe("when base_controller_class is an array", () => {
+        it("is expected to eq(payload.merge(appended: true, custom_payload: { user_id: '24601' }))", async () => {
+          await appendInfoToPayload("API", ["ActionController::API"]);
+          expect(subject).toEqual({
+            ...payload,
+            appended: true,
+            customPayload: { userId: "24601" },
+          });
         });
       });
     });

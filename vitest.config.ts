@@ -140,6 +140,10 @@ const alias = {
     __dirname,
     "packages/activesupport/lib/core-ext/array/conversions.ts",
   ),
+  "@blazetrails/activesupport/core-ext/tse/util": path.resolve(
+    __dirname,
+    "packages/activesupport/lib/core-ext/tse/util.ts",
+  ),
   "@blazetrails/activesupport/hash-utils": path.resolve(
     __dirname,
     "packages/activesupport/lib/hash-utils.ts",
@@ -241,6 +245,10 @@ const alias = {
     "packages/activesupport/lib/configuration-file.ts",
   ),
   "@blazetrails/activesupport/glob": path.resolve(__dirname, "packages/activesupport/lib/glob.ts"),
+  "@blazetrails/activesupport/rexml/document": path.resolve(
+    __dirname,
+    "packages/activesupport/lib/rexml/document.ts",
+  ),
   "@blazetrails/activesupport/message-pack": path.resolve(
     __dirname,
     "packages/activesupport/lib/message-pack.ts",
@@ -422,6 +430,7 @@ const alias = {
     "packages/controller-testing/lib/index.ts",
   ),
   "@blazetrails/pundit/": path.resolve(__dirname, "packages/pundit/lib") + "/",
+  "@blazetrails/rotp/": path.resolve(__dirname, "packages/rotp/lib") + "/",
   "@blazetrails/responders/": path.resolve(__dirname, "packages/responders/lib") + "/",
   "@blazetrails/responders": path.resolve(__dirname, "packages/responders/lib/index.ts"),
   "@blazetrails/rackup/": path.resolve(__dirname, "packages/rackup/lib") + "/",
@@ -583,6 +592,7 @@ const alias = {
   "@blazetrails/addressable/": path.resolve(__dirname, "packages/addressable/lib") + "/",
   "@blazetrails/orm-adapter/": path.resolve(__dirname, "packages/orm-adapter/lib") + "/",
   "@blazetrails/devise-i18n/": path.resolve(__dirname, "packages/devise-i18n/lib") + "/",
+  "@blazetrails/trails-i18n/": path.resolve(__dirname, "packages/trails-i18n/lib") + "/",
   "@blazetrails/devise-passwordless/":
     path.resolve(__dirname, "packages/devise-passwordless/lib") + "/",
   "@blazetrails/devise/": path.resolve(__dirname, "packages/devise/lib") + "/",
@@ -599,6 +609,11 @@ const alias = {
   "@blazetrails/rqrcode/": path.resolve(__dirname, "packages/rqrcode/lib") + "/",
   "@blazetrails/dotenv/": path.resolve(__dirname, "packages/dotenv/lib") + "/",
   "@blazetrails/lograge/": path.resolve(__dirname, "packages/lograge/lib") + "/",
+  "@blazetrails/letter-opener/letter-opener-web": path.resolve(
+    __dirname,
+    "packages/letter-opener/lib/letter-opener-web/index.ts",
+  ),
+  "@blazetrails/letter-opener/": path.resolve(__dirname, "packages/letter-opener/lib") + "/",
   "@blazetrails/platform-agent/":
     path.resolve(__dirname, "examples/chat/packages/platform-agent/lib") + "/",
   "@blazetrails/surfguard/": path.resolve(__dirname, "examples/chat/packages/surfguard/lib") + "/",
@@ -766,6 +781,10 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/devise-i18n/lib/devise-i18n.ts"),
   },
   {
+    find: /^@blazetrails\/trails-i18n$/,
+    replacement: path.resolve(__dirname, "packages/trails-i18n/lib/index.ts"),
+  },
+  {
     find: /^@blazetrails\/devise-passwordless$/,
     replacement: path.resolve(__dirname, "packages/devise-passwordless/lib/passwordless.ts"),
   },
@@ -833,6 +852,10 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/rqrcode/lib/rqrcode.ts"),
   },
   {
+    find: /^@blazetrails\/letter-opener$/,
+    replacement: path.resolve(__dirname, "packages/letter-opener/lib/index.ts"),
+  },
+  {
     find: /^@blazetrails\/lograge$/,
     replacement: path.resolve(__dirname, "packages/lograge/lib/index.ts"),
   },
@@ -843,6 +866,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/pundit$/,
     replacement: path.resolve(__dirname, "packages/pundit/lib/pundit.ts"),
+  },
+  {
+    find: /^@blazetrails\/rotp$/,
+    replacement: path.resolve(__dirname, "packages/rotp/lib/rotp.ts"),
   },
   {
     find: /^@blazetrails\/platform-agent$/,
@@ -948,6 +975,7 @@ const RUNTIME_PACKAGES = [
   "parity",
   "pg",
   "pundit",
+  "rotp",
   "rack",
   "rack-attack",
   "rack-cache",
@@ -1240,7 +1268,10 @@ export default defineConfig({
                 ]),
             ...SHARED_EXCLUDE,
           ],
-          globalSetup: ["./packages/actionview/test/support/build-precompiled-fixtures.ts"],
+          globalSetup: [
+            "./packages/actionview/test/support/build-precompiled-fixtures.ts",
+            "./packages/letter-opener/test/support/build-templates.ts",
+          ],
           setupFiles: otherSetupFiles,
         },
       },
