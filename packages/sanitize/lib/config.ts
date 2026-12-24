@@ -43,12 +43,12 @@ export class Config {
               : Config.merge(oldval, newval)
             : Array.isArray(newval) && key !== "transformers"
               ? new Set(newval)
-              : Config.isCanDupe(newval)
+              : Config.canDupe(newval)
                 ? rbObjDup(newval)
                 : newval,
         );
       } else {
-        hashAset(merged, key, Config.isCanDupe(oldval) ? rbObjDup(oldval) : oldval);
+        hashAset(merged, key, Config.canDupe(oldval) ? rbObjDup(oldval) : oldval);
       }
     });
 
@@ -56,7 +56,7 @@ export class Config {
   }
 
   /** @internal */
-  private static isCanDupe(value: unknown): boolean {
+  private static canDupe(value: unknown): boolean {
     return !(
       value === true ||
       value === false ||
