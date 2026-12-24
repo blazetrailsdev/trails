@@ -14,6 +14,8 @@ const XDG_OPEN_NO_BROWSER = 3;
 /** @noRailsEquivalent PERMANENT */
 export const Launchy = {
   Error: LaunchyError,
+
+  /** @noRailsEquivalent PERMANENT */
   CommandNotFoundError,
 
   /** @noRailsEquivalent PERMANENT */

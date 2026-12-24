@@ -561,7 +561,7 @@
       ]
     },
     "@blazetrails/letter-opener": {
-      "license": "MIT",
+      "license": "MIT AND ISC",
       "dependencies": [
         "@blazetrails/activesupport",
         "@blazetrails/date",
@@ -571,6 +571,7 @@
       ],
       "upstreams": [
         "letter_opener@v1.10.0",
+        "launchy@v3.1.1",
         "letter_opener_web@v3.0.0"
       ]
     },

@@ -48,7 +48,7 @@ LetterOpener.configure((config) => {
 it too. Set `LAUNCHY_DRY_RUN=true` to print the command and open nothing.
 
 On a machine without a browser, such as a container, the mail is still written.
-The delivery then raises `Launchy::CommandNotFoundError`, whose message has the
+The delivery then raises `Launchy.CommandNotFoundError`, whose message has the
 path of the file. Use `letter_opener_web` there.
 
 Without Trails, use it with `@blazetrails/mail`:
