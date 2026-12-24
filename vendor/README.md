@@ -300,9 +300,9 @@ Rails app with OmniAuth.
 
 RFC 0407 ports `flipper` (**1.5.1**), the feature-flag gem. Rails does not
 depend on it, so the RFC is the pin's authority. The one repository publishes
-the core gem and a gem for each storage adapter, the UI, the API and the Cloud
-client; all of them share `lib/flipper`, so they are one package here. The
-generators sit outside it, in `lib/generators`, and come in through
+the core gem, plus separate gems for several storage adapters, the UI, the API
+and the Cloud client; all of them share `lib/flipper`, so they are one package
+here. The generators sit outside it, in `lib/generators`, and come in through
 `extraLibPaths`. The suites are RSpec under `spec` and Minitest under `test`
 and `test_rails`.
 
