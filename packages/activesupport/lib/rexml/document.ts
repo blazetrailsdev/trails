@@ -1,3 +1,4 @@
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
 /** @noRailsEquivalent PERMANENT */
@@ -8,7 +9,7 @@ export class ParseException extends Error {
 /** @noRailsEquivalent PERMANENT */
 export class Text {
   constructor(
-    private readonly raw: string,
+    protected readonly raw: string,
     private readonly entities: Record<string, string> = {},
   ) {}
 
@@ -16,27 +17,110 @@ export class Text {
   get value(): string {
     return unescapeXml(this.raw, this.entities);
   }
+
+  /** @noRailsEquivalent PERMANENT */
+  toString(): string {
+    return this.raw;
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
+export class CData extends Text {
+  override get value(): string {
+    return this.raw;
+  }
+
+  override toString(): string {
+    return `<![CDATA[${this.raw}]]>`;
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
+export class Comment {
+  constructor(private readonly string: string) {}
+
+  /** @noRailsEquivalent PERMANENT */
+  toString(): string {
+    return `<!--${this.string}-->`;
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
+export class Instruction {
+  constructor(private readonly content: string) {}
+
+  /** @noRailsEquivalent PERMANENT */
+  toString(): string {
+    return `<?${this.content}?>`;
+  }
 }
 
 /** @noRailsEquivalent PERMANENT */
 export class Attributes {
-  private readonly entries = new Map<string, string>();
+  private readonly entries = new Map<string, Text>();
 
-  set(name: string, value: string): void {
-    this.entries.set(name, value);
+  /** @noRailsEquivalent PERMANENT */
+  get(name: string): string | null {
+    return this.entries.get(name)?.value ?? null;
+  }
+
+  set(name: string, value: string | Text): void {
+    this.entries.set(name, value instanceof Text ? value : new Text(normalize(value)));
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  has(name: string): boolean {
+    return this.entries.has(name);
   }
 
   each(fn: (name: string, value: string) => void): void {
-    for (const [name, value] of this.entries) fn(name, value);
+    for (const [name, value] of this.entries) fn(name, value.value);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  toString(): string {
+    return [...this.entries]
+      .sort(([a], [b]) => (localName(a) < localName(b) ? -1 : localName(a) > localName(b) ? 1 : 0))
+      .map(([name, value]) => ` ${name}='${value.toString().replaceAll("'", "&apos;")}'`)
+      .join("");
   }
 }
+
+type Child = Element | Text | Comment | Instruction;
 
 /** @noRailsEquivalent PERMANENT */
 export class Element {
   readonly attributes = new Attributes();
-  readonly children: Array<Element | Text> = [];
+  readonly children: Child[] = [];
+  private parent: Element | null = null;
 
   constructor(public readonly name: string) {}
+
+  /** @noRailsEquivalent PERMANENT */
+  add(child: Child): void {
+    if (child instanceof Element) child.parent = this;
+    this.children.push(child);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  get elements(): Element[] {
+    return this.children.filter((child): child is Element => child instanceof Element);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  nextElement(): Element | null {
+    const siblings = this.parent?.elements ?? [];
+    return siblings[siblings.indexOf(this) + 1] ?? null;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  deleteElement(element: Element | null): Element | null {
+    const index = element === null ? -1 : this.children.indexOf(element);
+    if (index === -1) return null;
+    this.children.splice(index, 1);
+    element!.parent = null;
+    return element;
+  }
 
   /** @noRailsEquivalent PERMANENT */
   hasElements(): boolean {
@@ -59,16 +143,24 @@ export class Element {
   }
 
   /** @noRailsEquivalent PERMANENT */
+  getText(): Text | null {
+    return this.texts[0] ?? null;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  get text(): string | null {
+    return this.getText()?.value ?? null;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  addText(text: string): void {
+    this.add(new Text(normalize(text)));
+  }
+
+  /** @noRailsEquivalent PERMANENT */
   toString(): string {
-    let attrs = "";
-    this.attributes.each((name, value) => {
-      attrs += ` ${name}='${escapeXml(value)}'`;
-    });
-    if (this.children.length === 0) return `<${this.name}${attrs}/>`;
-    const body = this.children
-      .map((child) => (child instanceof Element ? child.toString() : escapeXml(child.value)))
-      .join("");
-    return `<${this.name}${attrs}>${body}</${this.name}>`;
+    if (this.children.length === 0) return `<${this.name}${this.attributes}/>`;
+    return `<${this.name}${this.attributes}>${this.children.join("")}</${this.name}>`;
   }
 }
 
@@ -80,8 +172,29 @@ const ENTITIES: Record<string, string> = {
   apos: "'",
 };
 
-function escapeXml(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function localName(name: string): string {
+  return name.slice(name.indexOf(":") + 1);
+}
+
+function normalize(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
+}
+
+const ILLEGAL_CHARACTER = /<|&(?!(?:[\p{L}_:][\p{L}\p{N}\-_.:]*|#0*(?:\d+|x[a-fA-F0-9]+));)/u;
+
+function check(raw: string): string {
+  const illegal = ILLEGAL_CHARACTER.exec(raw);
+  if (illegal) {
+    throw new ParseException(
+      `#<RuntimeError: Illegal character ${rbInspect(illegal[0])} in raw string ${rbInspect(raw)}>`,
+    );
+  }
+  return raw;
 }
 
 export { RuntimeError };
@@ -166,19 +279,23 @@ export class Document {
       if (next > pos) {
         const text = source.slice(pos, next);
         const parent = stack[stack.length - 1];
-        if (parent) parent.children.push(new Text(text, this.entities));
+        if (parent) parent.add(new Text(check(text), this.entities));
         pos = next;
       }
 
       if (source.startsWith("<?", pos)) {
+        const start = pos + 2;
         skipTo("?>");
+        stack.at(-1)?.add(new Instruction(source.slice(start, pos - 2)));
       } else if (source.startsWith("<!--", pos)) {
+        const start = pos + 4;
         skipTo("-->");
+        stack.at(-1)?.add(new Comment(source.slice(start, pos - 3)));
       } else if (source.startsWith("<![CDATA[", pos)) {
         const end = source.indexOf("]]>", pos);
         if (end === -1) fail(`Missing end of CDATA at ${pos}`);
         const parent = stack[stack.length - 1];
-        if (parent) parent.children.push(new Text(escapeXml(source.slice(pos + 9, end))));
+        if (parent) parent.add(new CData(source.slice(pos + 9, end)));
         pos = end + 3;
       } else if (source.startsWith("<!", pos)) {
         const subset = source.indexOf("[", pos);
@@ -218,7 +335,7 @@ export class Document {
         pos += selfClosing ? 2 : 1;
 
         const parent = stack[stack.length - 1];
-        if (parent) parent.children.push(element);
+        if (parent) parent.add(element);
         else if (this.root) fail("Malformed XML: Extra tag at the end of the document");
         else this.root = element;
 
@@ -244,7 +361,8 @@ export class Document {
       attribute.lastIndex = pos;
       const match = attribute.exec(source);
       if (!match) fail(`Malformed attribute at ${pos}`);
-      element.attributes.set(match[1], unescapeXml(match[3] ?? match[4], this.entities));
+      if (element.attributes.has(match[1])) fail(`Duplicate attribute ${rbInspect(match[1])}`);
+      element.attributes.set(match[1], new Text(check(match[3] ?? match[4]), this.entities));
       pos = attribute.lastIndex;
     }
   }

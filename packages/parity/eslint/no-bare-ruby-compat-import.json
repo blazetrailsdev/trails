@@ -23,6 +23,7 @@
   "image-processing",
   "jbuilder",
   "jwt",
+  "letter-opener",
   "libxml-ruby",
   "listen",
   "lograge",

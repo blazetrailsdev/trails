@@ -1,0 +1,33 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "outDir": "dist",
+    "rootDir": "lib",
+    "types": ["node"]
+  },
+  "include": ["lib"],
+  "references": [
+    {
+      "path": "../actionpack"
+    },
+    {
+      "path": "../activesupport"
+    },
+    {
+      "path": "../date"
+    },
+    {
+      "path": "../mail"
+    },
+    {
+      "path": "../rake"
+    },
+    {
+      "path": "../ruby-compat"
+    },
+    {
+      "path": "../trailties"
+    }
+  ]
+}

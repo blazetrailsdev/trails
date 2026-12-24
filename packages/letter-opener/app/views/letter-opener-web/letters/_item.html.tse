@@ -1,0 +1,12 @@
+<% const classes = ["list-group-item", "list-group-action", "d-flex", "justify-content-between", "align-items-start", "p-2", "message-headers"]; %>
+<% if (active) classes.push("active"); %>
+<% const headers = await letter.headers(); %>
+<% const style = await letter.defaultStyle(); %>
+<%= contentTag("li", { class: classes }, null, true, () => { %>
+  <%= linkTo(letterPath(letter, { style }), { target: "mail" }, null, () => { %>
+    <%= headers %>
+  <% }) %>
+  <button class="btn btn-danger btn-sm" data-remote="true" data-url="<%= deleteLetterPath(letter) %>" data-method="post" data-confirm="Are you sure?">
+    <strong><small>X</small></strong>
+  </button>
+<% }) %>

@@ -308,6 +308,8 @@ describe("vendor/sources.ts", () => {
       "paper-trail",
       "lograge",
       "lines",
+      "letter-opener",
+      "letter-opener-web",
       "dotenv",
       "pundit",
       "rotp",

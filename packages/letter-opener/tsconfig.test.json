@@ -1,0 +1,25 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist-test",
+    "rootDir": "."
+  },
+  "include": ["test"],
+  "references": [
+    {
+      "path": "./tsconfig.json"
+    },
+    {
+      "path": "../actionmailer"
+    },
+    {
+      "path": "../rack"
+    },
+    {
+      "path": "../trails-tsc"
+    },
+    {
+      "path": "../vitest-matchers"
+    }
+  ]
+}

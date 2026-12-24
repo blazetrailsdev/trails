@@ -93,6 +93,8 @@ export const GATED_PACKAGES = enrolledHere([
   "lograge",
   "lines",
   "logstash-event",
+  "letter-opener",
+  "letter-opener-web",
   "responders",
   "pundit",
   "rotp",

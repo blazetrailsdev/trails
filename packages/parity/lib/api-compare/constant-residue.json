@@ -742,8 +742,11 @@
       "messages/serializer-with-fallback.ts::Thrown",
       "null-logger.ts::NullLogger",
       "rexml/document.ts::Attributes",
+      "rexml/document.ts::CData",
+      "rexml/document.ts::Comment",
       "rexml/document.ts::Document",
       "rexml/document.ts::Element",
+      "rexml/document.ts::Instruction",
       "rexml/document.ts::ParseException",
       "rexml/document.ts::Text",
       "thread-local-var.ts::ThreadLocalVar",
@@ -1290,6 +1293,18 @@
       "token.ts::Token": "JWT::Token",
       "version.ts::VERSION": "JWT::VERSION",
       "x5c-key-finder.ts::X5cKeyFinder": "JWT::X5cKeyFinder"
+    }
+  },
+  "letter-opener": {
+    "rows": 9,
+    "excluded": ["launchy.ts::CommandNotFoundError", "launchy.ts::Launchy"],
+    "unwalked": [],
+    "residue": {
+      "delivery-method.ts::InvalidOption": "LetterOpener::DeliveryMethod::InvalidOption",
+      "letter-opener-web/app/models/letter-opener-web/letter.ts::Letter": "LetterOpenerWeb::Letter",
+      "letter-opener-web/delivery-method.ts::DeliveryMethod": "LetterOpenerWeb::DeliveryMethod",
+      "letter-opener-web/engine.ts::Engine": "LetterOpenerWeb::Engine",
+      "letter-opener-web/letter-opener-web.ts::Config": "LetterOpenerWeb::Config"
     }
   },
   "lexxy": {

@@ -23,6 +23,7 @@ export const STEPS = [
   ["actionmailbox", "build:templates"],
   ["turbo", "build:templates"],
   ["lexxy", "build:templates"],
+  ["letter-opener", "build:templates"],
   ["stimulus", "build:templates"],
   ["solid-queue", "build:templates"],
   ["solid-cable", "build:templates"],
@@ -120,6 +121,10 @@ export const IO = {
   "lexxy build:templates": {
     inputs: ["app/views", ...VIEWS],
     outputs: ["dist/.trails", ".trails", "dist/app/views"],
+  },
+  "letter-opener build:templates": {
+    inputs: ["app/views", "lib/templates", ...VIEWS],
+    outputs: [".trails", "dist/templates"],
   },
   "stimulus build:templates": {
     inputs: ["lib/install/app", "lib/generators", ...VIEWS],

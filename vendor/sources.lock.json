@@ -120,6 +120,14 @@
       "ref": "v3.0.1",
       "sha": "c557a62719948aa96a0b94746d24e3bb0adc3f02"
     },
+    "letter_opener": {
+      "ref": "v1.10.0",
+      "sha": "f6a925b0232be166fabdb63e75509b03aa659c54"
+    },
+    "letter_opener_web": {
+      "ref": "v3.0.0",
+      "sha": "84eec2913fddba50dfceabea6febb578e069c13e"
+    },
     "lexxy": {
       "ref": "v0.9.24",
       "sha": "116d138a7f800d3114198d39cf437a2c5760b09a"

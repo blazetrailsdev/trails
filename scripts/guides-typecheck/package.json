@@ -24,6 +24,7 @@
     "@blazetrails/dalli": "workspace:*",
     "@blazetrails/date": "workspace:*",
     "@blazetrails/dotenv": "workspace:*",
+    "@blazetrails/letter-opener": "workspace:*",
     "@blazetrails/lograge": "workspace:*",
     "@blazetrails/libxml-ruby": "workspace:*",
     "@blazetrails/libxml2-wasm": "workspace:*",
