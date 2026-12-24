@@ -2077,4 +2077,21 @@ export const SOURCES: readonly UpstreamSource[] = [
       },
     ],
   },
+  {
+    name: "rotp",
+    origin: {
+      type: "git",
+      url: "https://github.com/mdp/rotp.git",
+      // RFC 0419 (devise-two-factor-gem-port).
+      ref: "v6.4.0",
+    },
+    packages: [
+      {
+        name: "rotp",
+        libPath: "lib/rotp",
+        libEntryFile: "lib/rotp.rb",
+        testPath: "spec/lib/rotp",
+      },
+    ],
+  },
 ];

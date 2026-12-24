@@ -95,6 +95,7 @@ export const GATED_PACKAGES = enrolledHere([
   "logstash-event",
   "responders",
   "pundit",
+  "rotp",
   "devise",
   "devise-i18n",
   "trails-i18n",

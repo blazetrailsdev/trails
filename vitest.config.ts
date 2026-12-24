@@ -140,6 +140,10 @@ const alias = {
     __dirname,
     "packages/activesupport/lib/core-ext/array/conversions.ts",
   ),
+  "@blazetrails/activesupport/core-ext/tse/util": path.resolve(
+    __dirname,
+    "packages/activesupport/lib/core-ext/tse/util.ts",
+  ),
   "@blazetrails/activesupport/hash-utils": path.resolve(
     __dirname,
     "packages/activesupport/lib/hash-utils.ts",
@@ -422,6 +426,7 @@ const alias = {
     "packages/controller-testing/lib/index.ts",
   ),
   "@blazetrails/pundit/": path.resolve(__dirname, "packages/pundit/lib") + "/",
+  "@blazetrails/rotp/": path.resolve(__dirname, "packages/rotp/lib") + "/",
   "@blazetrails/responders/": path.resolve(__dirname, "packages/responders/lib") + "/",
   "@blazetrails/responders": path.resolve(__dirname, "packages/responders/lib/index.ts"),
   "@blazetrails/rackup/": path.resolve(__dirname, "packages/rackup/lib") + "/",
@@ -850,6 +855,10 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/pundit/lib/pundit.ts"),
   },
   {
+    find: /^@blazetrails\/rotp$/,
+    replacement: path.resolve(__dirname, "packages/rotp/lib/rotp.ts"),
+  },
+  {
     find: /^@blazetrails\/platform-agent$/,
     replacement: path.resolve(
       __dirname,
@@ -953,6 +962,7 @@ const RUNTIME_PACKAGES = [
   "parity",
   "pg",
   "pundit",
+  "rotp",
   "rack",
   "rack-attack",
   "rack-cache",

@@ -1940,6 +1940,16 @@
       "generators/trails/responders-controller-generator.ts::RespondersControllerGenerator": "Trails::Generators::RespondersControllerGenerator"
     }
   },
+  "rotp": {
+    "rows": 9,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "arguments.ts::Options": "ROTP::Arguments::Options",
+      "base32.ts::Base32Error": "ROTP::Base32::Base32Error",
+      "otp/uri.ts::URI": "ROTP::OTP::URI"
+    }
+  },
   "rqrcode": {
     "rows": 8,
     "excluded": [],
