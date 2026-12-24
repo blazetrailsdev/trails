@@ -330,7 +330,6 @@ export function rubyApiInputs(): string[] {
   ];
 }
 
-/** Past `source`, `generatedAt` and `extractorHash`, so a header's first bytes hold it. */
 const INPUTS_HASH = /"inputsHash":\s*"([0-9a-f]+)"/;
 
 /**

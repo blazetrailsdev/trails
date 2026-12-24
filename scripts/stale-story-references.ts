@@ -25,10 +25,6 @@ const PENDING_PHRASE =
 // "convergeable" in prose promises nothing.
 const RECEIPT_PHRASE = /\bCONVERGEABLE\b/;
 
-/**
- * A receipt tag's claim. It carries nothing but the story id, so any id is
- * a story reference, where {@link STORY_SLUG} in prose may be another name.
- */
 const RECEIPT = /^(?:\/\*+|\*)?\s*@[A-Za-z]+\b.*?\bCONVERGEABLE ([a-z0-9][a-z0-9-]*)/;
 
 const PROVENANCE_PHRASE = /regression for|\blanded\b|added by|introduced by|ported in/i;
@@ -54,7 +50,6 @@ const SKIP_FILES = new Set([
   path.join("scripts", "closing-story-references.test.ts"),
 ]);
 
-/** The receipt rules' own tests, whose fixtures state receipts of made-up stories. */
 const RECEIPT_FIXTURES = /^packages\/parity\/(?:test|eslint)\//;
 
 export interface StoryReference {

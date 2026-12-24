@@ -3586,13 +3586,14 @@ export function gateUnclassified(tagged: TaggedSummary): string | null {
  * Every failure of `report`'s `@noRailsEquivalent` tags. All of them are
  * collected before exiting: a tree that is both stale and unclassified should
  * report both in one run, not one CI round trip each.
+ *
+ * Stale tags can't be judged when `excludeGlobs` hides whole TS files: a hidden
+ * file drops out of the extras too, so a tag that still flags there reads as
+ * stale. Classification is per-tag, and an exclusion can only hide a tag, never
+ * invent one, so that gate stays armed either way.
  */
 export function tagFailures(report: Report, excludeGlobs: readonly string[] = []): string[] {
   return [
-    // Stale tags can't be judged when --exclude-glob hides whole TS files: a
-    // hidden file drops out of the extras too, so a tag that still flags there
-    // reads as stale. Classification is per-tag, and an exclusion can only hide
-    // a tag, never invent one, so that gate stays armed either way.
     ...(excludeGlobs.length === 0 ? [gateStale(report.tagged), gateRedundant(report.tagged)] : []),
     gateUnclassified(report.tagged),
     gateFileTagRejections(report.fileTagRejections),

@@ -589,8 +589,6 @@ jobs:
           pnpm parity:api:sends
           pnpm vitest run packages/parity/test/send-count.test.ts
 
-      # Each ratchet gate holds its measurement at or under the committed mark;
-      # only this one holds the mark at or under its own value on the base.
       - name: Only-shrink marks
         id: mark-raises
         if: ${{ !cancelled() }}

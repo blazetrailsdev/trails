@@ -119,13 +119,15 @@ export async function unreadableArtifactMessage(
   artifactPath: string,
   env: Record<string, string | undefined>,
   command = "pnpm parity:api",
-  isStale: (artifactPath: string) => Promise<boolean> = artifactIsStale,
 ): Promise<string | null> {
   const present = await fs.access(artifactPath).then(
     () => true,
     () => false,
   );
-  if (present && (env.API_COMPARE_ALLOW_STALE_BUILD === "1" || !(await isStale(artifactPath))))
+  if (
+    present &&
+    (env.API_COMPARE_ALLOW_STALE_BUILD === "1" || !(await artifactIsStale(artifactPath)))
+  )
     return null;
   return (
     `\n${gate}: REFUSING to gate — ${path.relative(ROOT_DIR, artifactPath)} ` +
