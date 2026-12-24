@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Fails when a public package on main is not at the release PR's version, so
-# that merging the PR would leave a tree release-tag.yml refuses to tag.
-# Usage: scripts/release/lockstep-check.sh <release head> <main>
 set -euo pipefail
 
 head=$1

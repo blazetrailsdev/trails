@@ -162,7 +162,6 @@ jobs:
           for f in *.tgz; do
             missing+=("$(tar -xzOf "$f" package/package.json | jq -r .name)")
           done
-          # npm lists a first publish some 5 minutes after it.
           for attempt in $(seq 1 21); do
             unlisted=()
             for name in "${missing[@]}"; do

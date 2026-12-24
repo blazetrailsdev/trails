@@ -144,9 +144,6 @@ jobs:
           set -euo pipefail
           labels=$(scripts/ci/gh-api-retry.sh "$LABELS_PATH" --jq '[.[].name] | tojson')
           echo "labels=$labels" | tee -a "$GITHUB_OUTPUT"
-      # Not the payload's `draft`: a push and a ready_for_review seconds apart
-      # start two runs in either order, and the one that survives the
-      # concurrency group may be the push's, whose payload still says draft.
       - name: Read whether the PR is a draft
         id: draft
         if: github.event_name == 'pull_request'
@@ -422,8 +419,6 @@ jobs:
           github.event_name == 'pull_request' }}
         run: scripts/ci/check-merge-conflict.sh "$REPO" "$PR_NUMBER"
 
-      # An opt-in label nobody created cannot be added, so its lanes can never
-      # be asked for.
       - name: Opt-in labels exist
         id: opt-in-labels
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
@@ -438,8 +433,6 @@ jobs:
             process.exitCode = missing.length > 0 ? 1 : 0;
           '
 
-      # Against main as it is now, not the merge commit CI started from:
-      # release-tag.yml re-runs this when a package lands on main meanwhile.
       - name: Every package on main is at the release version
         id: release-lockstep
         if: ${{ !cancelled() && needs.changes.outputs.release == 'true' && github.event_name == 'pull_request' }}
@@ -1108,8 +1101,6 @@ jobs:
       - uses: ./.github/actions/activestorage-media-binaries
       - run: pnpm vitest run --project system
 
-  # The two smoke boots took 60% to 85% of the `system-tests` job and share
-  # nothing with its suite or each other, so each has a time limit of its own.
   playground-smoke:
     name: Playground Smoke (chromium, regex modifiers ${{ matrix.regexp-modifiers }})
     needs: [changes, plan]
@@ -2888,8 +2879,6 @@ jobs:
       - name: Models comparison
         run: node scripts/ci/bg-gates.mjs wait models
       - name: Background gate timings
-        # A job cancelled during checkout has no script to run, and a failing
-        # step would turn its `cancelled` into `failure`.
         if: always() && hashFiles('scripts/ci/bg-gates.mjs') != ''
         run: node scripts/ci/bg-gates.mjs summary
 

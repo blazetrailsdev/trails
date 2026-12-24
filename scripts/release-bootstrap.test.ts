@@ -118,6 +118,7 @@ describe("bootstrap-packages.sh", () => {
     );
     expect(npm.filter((c) => c.startsWith("npm publish"))).toHaveLength(2);
   });
+
   it("builds before it asks for a login, and asks again once when the link expires", async () => {
     const { calls, stdout } = await bootstrap([], all, { EXPIRES: "1", LOGGED_OUT: "1" });
     expect(stdout).toContain("login 1 expired; asking again");

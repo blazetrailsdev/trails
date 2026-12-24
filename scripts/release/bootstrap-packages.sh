@@ -49,7 +49,6 @@ fi
 
 [ -z "$(git status --porcelain)" ] || { echo "Working tree not clean." >&2; exit 1; }
 
-# with_approval <what npm is asked for> <command...>
 with_approval() {
   local what=$1
   shift

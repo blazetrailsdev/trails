@@ -12,7 +12,6 @@ const SCRIPT = path.resolve(
 );
 const run = promisify(execFile);
 
-/** The check's answer for a release PR at 2.0.0 cut from `base`, once main holds `main`. */
 async function lockstep(main: Record<string, object>) {
   const dir = await mkdtemp(path.join(tmpdir(), "release-lockstep-"));
   const git = (...args: string[]) =>
