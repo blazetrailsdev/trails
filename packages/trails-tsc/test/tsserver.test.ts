@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const PACKAGES = path.resolve(import.meta.dirname, "../..");
 const FIXTURE = path.join(import.meta.dirname, "plugins/fixtures/declare-free");
-const TSSERVER = fileURLToPath(import.meta.resolve("typescript-5/lib/tsserver.js"));
+const TYPESCRIPT = path.dirname(fileURLToPath(import.meta.resolve("typescript-5/package.json")));
 
 function installPackage(app: string, name: string): void {
   const source = path.join(PACKAGES, name);
@@ -36,10 +36,11 @@ function linkDependencies(app: string, name: string): void {
 }
 
 async function quickInfo(app: string, file: string, expected: RegExp): Promise<string> {
+  const tsserver = path.join(app, "node_modules/typescript-5/lib/tsserver.js");
   const args = ["--allowLocalPluginLoads", "--pluginProbeLocations", app];
   const child = spawn(
     process.execPath,
-    [TSSERVER, ...args, "--disableAutomaticTypingAcquisition"],
+    [tsserver, ...args, "--disableAutomaticTypingAcquisition"],
     {
       cwd: app,
       stdio: ["pipe", "pipe", "inherit"],
@@ -94,6 +95,9 @@ describe("a stock TypeScript 5 tsserver", { timeout: 60_000 }, () => {
         fs.cpSync(FIXTURE, app, { recursive: true });
         for (const name of ["trails-tsc", "activerecord-cli"]) linkDependencies(app, name);
         for (const name of ["trails-tsc", "activerecord-cli"]) installPackage(app, name);
+        const typescript = path.join(app, "node_modules/typescript-5");
+        fs.rmSync(typescript, { force: true });
+        fs.cpSync(TYPESCRIPT, typescript, { recursive: true });
         const configPath = path.join(app, "tsconfig.json");
         const config = JSON.parse(fs.readFileSync(configPath, "utf8")) as {
           compilerOptions: object;
