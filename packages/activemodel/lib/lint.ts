@@ -81,14 +81,11 @@ export namespace Tests {
 
   type ModelName = { human(): string; singular: string; plural: string };
   type ModelNamingHost = { modelName: ModelName; constructor: object };
-  /**
-   * @missingRailsArgs model — PERMANENT
-   * @missingRailsArgs assert_respond_to — PERMANENT
-   */
+  /** @missingRailsArgs model — PERMANENT */
   export function testModelNaming(input: { toModel(): ModelNamingHost }): void {
     assertRespondTo(model(input).constructor, "modelName");
     const modelName = (model(input).constructor as { modelName: ModelName }).modelName;
-    assertRespondTo(modelName, "toString");
+    assertRespondTo(modelName, "toStr");
     assertRespondTo(modelName.human(), "toStr");
     assertRespondTo(modelName.singular, "toStr");
     assertRespondTo(modelName.plural, "toStr");

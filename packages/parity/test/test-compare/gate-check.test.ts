@@ -44,17 +44,23 @@ describe("gateMismatchOffenders (hard-zero --check gate)", () => {
 });
 
 describe("collapsedPackages (a wrong test root)", () => {
-  it("flags an enforced package whose tests are all misplaced", () => {
-    const collapsed = { package: "activerecord", totalMatched: 0, totalMisplaced: 8828 };
-    expect(collapsedPackages([collapsed])).toEqual([collapsed]);
+  const activerecord = { package: "activerecord", totalRubyTests: 8997 };
+
+  it("flags an enforced package whose tests are all misplaced, all missing, or not extracted", () => {
+    const collapsed = [
+      { ...activerecord, totalMatched: 0, totalMisplaced: 8828 },
+      { ...activerecord, totalMatched: 0, totalMisplaced: 0 },
+      { ...activerecord, totalRubyTests: 0, totalMatched: 0, totalMisplaced: 0 },
+      { ...activerecord, totalMatched: 4000, totalMisplaced: 12 },
+    ];
+    expect(collapsedPackages(collapsed)).toEqual(collapsed);
   });
 
-  it("passes a package that matches more than it misplaces, or that ported nothing", () => {
+  it("passes a package that matches most of its tests, or that is not enforced", () => {
     expect(
       collapsedPackages([
-        { package: "activerecord", totalMatched: 8900, totalMisplaced: 12 },
-        { package: "activerecord", totalMatched: 0, totalMisplaced: 0 },
-        { package: "activemodel", totalMatched: 0, totalMisplaced: 5 },
+        { ...activerecord, totalMatched: 8900, totalMisplaced: 12 },
+        { package: "activemodel", totalRubyTests: 5, totalMatched: 0, totalMisplaced: 5 },
       ]),
     ).toEqual([]);
   });
@@ -63,22 +69,20 @@ describe("collapsedPackages (a wrong test root)", () => {
 describe("compare.ts --check", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  function check(tsFile: string): { code: number | undefined; errors: string } {
+  function check(tsFile: string | null): { code: number | undefined; errors: string } {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gate-check-"));
-    const manifest = (file: string) => ({
+    const manifest = (file: string | null) => ({
       packages: {
         activerecord: {
-          files: [
-            {
-              file,
-              testCases: ["creates", "updates"].map((description) => ({
-                path: `BasicsTest > ${description}`,
-                description,
-                ancestors: ["BasicsTest"],
-                assertionCount: 1,
-              })),
-            },
-          ],
+          files: (file === null ? [] : [file]).map((file) => ({
+            file,
+            testCases: ["creates", "updates"].map((description) => ({
+              path: `BasicsTest > ${description}`,
+              description,
+              ancestors: ["BasicsTest"],
+              assertionCount: 1,
+            })),
+          })),
         },
       },
     });
@@ -104,7 +108,13 @@ describe("compare.ts --check", () => {
   it("exits non-zero when every test of an enforced package is misplaced", () => {
     const { code, errors } = check("packages/activerecord/test/cases/cases/base.test.ts");
     expect(code).toBe(1);
-    expect(errors).toContain("activerecord: 0 matched, 2 misplaced");
+    expect(errors).toContain("activerecord: 0 of 2 matched, 2 misplaced");
+  });
+
+  it("exits non-zero when an enforced package's test root holds no test", () => {
+    const { code, errors } = check(null);
+    expect(code).toBe(1);
+    expect(errors).toContain("activerecord: 0 of 2 matched, 0 misplaced");
   });
 
   it("passes when the tests sit in the convention file", () => {

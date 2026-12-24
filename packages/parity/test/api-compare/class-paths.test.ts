@@ -2,10 +2,10 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { sourceDigest, sourceDigestPath } from "../../lib/api-compare/build-freshness.js";
 import {
   ledgeredClassEntries,
   constantResidue,
-  holdTsManifest,
   isReceipted,
   keptResidue,
   neededUnits,
@@ -461,7 +461,7 @@ describe("requireTsManifest", () => {
     const manifest = path.join(root, "ts-api.json");
     await fs.writeFile(manifest, "{}\n");
     const roots = [{ dir: "solid-queue", srcDir, distDir: "", configPath: "" }];
-    await holdTsManifest(manifest, roots);
+    await fs.writeFile(sourceDigestPath(manifest), `${await sourceDigest(roots)}\n`);
     const later = async (file: string, text: string) => {
       await fs.writeFile(path.join(srcDir, file), text);
       const at = new Date(Date.now() + 60_000);
@@ -480,11 +480,13 @@ describe("requireTsManifest", () => {
     await fs.rm(root, { recursive: true });
   });
 
-  it("accepts it after a write of the generated tables", async () => {
+  it("accepts it after a write of the generated tables, and not after a source edit", async () => {
     const { root, manifest, roots, later } = await seated();
     await later("constants.generated.ts", "export {};\n");
-    await holdTsManifest(manifest, roots);
+    await later("constants.engine.generated.ts", "export {};\n");
     await expect(requireTsManifest(manifest, roots)).resolves.toBeUndefined();
+    await later("job.ts", "export class Job { perform() {} }\n");
+    await expect(requireTsManifest(manifest, roots)).rejects.toThrow(/stale/);
     await fs.rm(root, { recursive: true });
   });
 });

@@ -58,7 +58,7 @@ import {
 import { packageParityConfigFiles, vendoredSourceFiles } from "../config.js";
 import { parityConfig } from "../root.js";
 import type { ClassInfo } from "@blazetrails/parity/types";
-import { manifestIsStale, sourceDigest, sourceDigestPath } from "./build-freshness.js";
+import { CONSTANT_TABLE, manifestIsStale } from "./build-freshness.js";
 import { libEntryFilesManifest } from "../vendored.js";
 import { outputDir } from "../output-dir.js";
 import {
@@ -1016,12 +1016,13 @@ export async function writeSeatBlocks(
   entries: readonly ClassPathEntry[],
   check: boolean,
   stale: string[],
-): Promise<void> {
+): Promise<boolean> {
+  let wrote = false;
   const byFile = new Map<string, ClassPathEntry[]>();
   for (const e of entries) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
   const files = new Set(byFile.keys());
   for (const file of await fs.readdir(srcRoot, { recursive: true })) {
-    if (!file.endsWith(".ts") || /constants\.(.+\.)?generated\.ts$/.test(file) || files.has(file)) {
+    if (!file.endsWith(".ts") || CONSTANT_TABLE.test(file) || files.has(file)) {
       continue;
     }
     const source = await fs.readFile(path.join(srcRoot, file), "utf8");
@@ -1038,8 +1039,12 @@ export async function writeSeatBlocks(
     });
     if (current === next) continue;
     if (check) stale.push(path.relative(ROOT_DIR, target));
-    else await fs.writeFile(target, next);
+    else {
+      await fs.writeFile(target, next);
+      wrote = true;
+    }
   }
+  return wrote;
 }
 
 /**
@@ -1984,18 +1989,6 @@ export async function requireTsManifest(
   );
 }
 
-/**
- * Records that the current `ts-api.json` at `file` describes the sources after a
- * write too. A write changes only generated tables and seats, which name the
- * classes the manifest already holds, so the next `--check` needs no extraction.
- */
-export async function holdTsManifest(
-  file: string,
-  roots: readonly PackageRoots[] = apiComparePackageRoots(),
-): Promise<void> {
-  await fs.writeFile(sourceDigestPath(file), `${await sourceDigest(roots)}\n`);
-}
-
 /** The compare units a run over `only` reads: every one in the directory it is or sits in. */
 export function neededUnits(only?: string): readonly string[] {
   if (only === undefined) return PACKAGES;
@@ -2068,6 +2061,7 @@ export async function main(argv: string[]): Promise<void> {
   const only = at === -1 ? undefined : argv[at + 1];
   const stale: string[] = [];
   let wrote = false;
+  let wroteSeats = false;
   await requireHeld("rails-api.json", only);
   const pair = async () => {
     await requireHeld("ts-api.json", only);
@@ -2138,7 +2132,7 @@ export async function main(argv: string[]): Promise<void> {
   }
   for (const [dir, entries] of tables) {
     if (!SEATED_PACKAGES.has(dir)) continue;
-    await writeSeatBlocks(
+    const seated = await writeSeatBlocks(
       path.join(packageDirPath(dir), "lib"),
       await seatedRows(
         path.join(packageDirPath(dir), "lib"),
@@ -2148,6 +2142,7 @@ export async function main(argv: string[]): Promise<void> {
       check,
       stale,
     );
+    if (seated) wroteSeats = true;
   }
   for (const [dir, table, entries] of targets) {
     const target = path.join(packageDirPath(dir), "lib", table);
@@ -2184,8 +2179,11 @@ export async function main(argv: string[]): Promise<void> {
     }
   }
   if (!check) {
-    if (pairs) await holdTsManifest(tsManifest);
-    if (wrote) console.log("Run `pnpm build` before `pnpm parity:class-paths --check`.");
+    if (wroteSeats) {
+      console.log(
+        "Run `pnpm build` and `pnpm parity:api` before `pnpm parity:class-paths --check`.",
+      );
+    } else if (wrote) console.log("Run `pnpm build` before `pnpm parity:class-paths --check`.");
   }
   if (check && unexportedModules.length > 0) {
     console.error(

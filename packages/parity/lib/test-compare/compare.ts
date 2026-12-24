@@ -110,18 +110,22 @@ export function gateMismatchOffenders<T extends { package: string; totalGateMism
 
 interface MatchTotals {
   package: string;
+  totalRubyTests: number;
   totalMatched: number;
   totalMisplaced: number;
 }
 
 /**
- * The enforced packages with more tests misplaced than matched. That is a wrong
- * test root, never a port's progress, and it leaves the gate-mismatch count
- * almost nothing to count.
+ * The enforced packages that match none, or fewer than half, of their Ruby
+ * tests. An enforced package is ported, so that is a wrong test root, whether
+ * it scores the rest misplaced or missing, and it leaves the gate-mismatch
+ * count almost nothing to count.
  */
 export function collapsedPackages<T extends MatchTotals>(results: T[]): T[] {
   return results.filter(
-    (r) => GATE_ENFORCED_PACKAGES.has(r.package) && r.totalMisplaced > r.totalMatched,
+    (r) =>
+      GATE_ENFORCED_PACKAGES.has(r.package) &&
+      (r.totalMatched === 0 || r.totalMatched * 2 < r.totalRubyTests),
   );
 }
 
@@ -138,9 +142,13 @@ function enforceGateZero(results: (MatchTotals & { totalGateMismatch: number })[
   const collapsed = collapsedPackages(enforced);
   if (collapsed.length > 0) {
     console.error("");
-    console.error("✗ --check found more tests misplaced than matched, so it has too few to gate:");
+    console.error(
+      "✗ --check matched under half of an enforced package's tests, so it has too few to gate:",
+    );
     for (const r of collapsed) {
-      console.error(`  ${r.package}: ${r.totalMatched} matched, ${r.totalMisplaced} misplaced`);
+      console.error(
+        `  ${r.package}: ${r.totalMatched} of ${r.totalRubyTests} matched, ${r.totalMisplaced} misplaced`,
+      );
     }
     console.error("  Check the package's testRoot in its parity.config.ts.");
     process.exit(1);
