@@ -19,7 +19,7 @@ import { Parser } from "./parser.js";
 
 export class ParserContext {
   /** @internal */
-  private readonly _ctxt!: number;
+  protected readonly _ctxt!: number;
 
   constructor(input: string | Uint8Array | Readable, encoding: Parser["encoding"] = null) {
     if (["read", "close"].every((x) => rbObjRespondTo(input, x))) {
@@ -226,7 +226,7 @@ const contexts = new FinalizationRegistry<number>((ctxt) => {
 });
 
 /** @internal */
-function nokoXmlSaxParserContextWrap(
+export function nokoXmlSaxParserContextWrap(
   klass: { prototype: ParserContext },
   cContext: number,
 ): ParserContext {
@@ -238,7 +238,10 @@ function nokoXmlSaxParserContextWrap(
 }
 
 /** @internal */
-function nokoXmlSaxParserContextSetEncoding(cContext: number, rbEncoding: Encoding | null): void {
+export function nokoXmlSaxParserContextSetEncoding(
+  cContext: number,
+  rbEncoding: Encoding | null,
+): void {
   if (rbEncoding != null) {
     const libxml = Nokogiri.LibXml2!;
     const handlerState = { userData: 0, handler: 0 };

@@ -2,6 +2,8 @@ import type { Document as Html4Document } from "./html4/document.js";
 import type { DocumentFragment as Html4DocumentFragment } from "./html4/document-fragment.js";
 import type { ElementDescription as Html4ElementDescription } from "./html4/element-description.js";
 import type { EncodingReader as Html4EncodingReader } from "./html4/encoding-reader.js";
+import type { Parser as SaxParser } from "./html4/sax/parser.js";
+import type { ParserContext as SaxParserContext } from "./html4/sax/parser-context.js";
 import type { PushParser as SaxPushParser } from "./html4/sax/push-parser.js";
 
 function HTML4(...args: Parameters<typeof Html4Document.parse>): Html4Document {
@@ -25,6 +27,8 @@ declare namespace HTML4 {
   let EncodingReader: typeof Html4EncodingReader;
   let SAX: {
     name: string;
+    Parser: typeof SaxParser;
+    ParserContext: typeof SaxParserContext;
     PushParser: typeof SaxPushParser;
   };
 }

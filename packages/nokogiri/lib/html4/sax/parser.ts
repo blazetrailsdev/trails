@@ -1,4 +1,4 @@
-import { Nokogiri } from "../../namespaces.js";
+import { HTML4, Nokogiri } from "../../namespaces.js";
 import { nokoXmlSaxParserCallback, Parser as XmlSaxParser } from "../../xml/sax/parser.js";
 
 let cStartDocument: number | null = null;
@@ -18,3 +18,5 @@ export class Parser extends XmlSaxParser {
     libxml.XmlSAXHandlerStruct.set(this._handler, "startDocument", cStartDocument);
   }
 }
+
+HTML4.SAX.Parser = Parser;
