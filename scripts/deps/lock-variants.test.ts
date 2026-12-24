@@ -39,4 +39,15 @@ describe("splitPackages", () => {
       "vite: vite@7.1.0, vite@8.4.5",
     ]);
   });
+
+  it("counts vitepress's vite when vitest uses it too", () => {
+    expect(
+      splitPackages({
+        "vitepress@2.0.0": { dependencies: { vite: "8.4.5" } },
+        "vitest@5.1.2(vite@8.4.5)": { dependencies: { vite: "8.4.5" } },
+        "vite@8.4.4": {},
+        "vite@8.4.5": {},
+      }),
+    ).toEqual(["vite: vite@8.4.4, vite@8.4.5"]);
+  });
 });

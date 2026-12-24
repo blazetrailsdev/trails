@@ -8,17 +8,18 @@ An importer whose wide range still admits the old version keeps it. Move that on
 /**
  * Each of vite and vitest that `snapshots` holds twice, with its variants. Two
  * copies of vitest are two modules, and `declare module "vitest"` augments one.
- * The vite that vitepress depends on does not count: it is a major behind ours.
+ * The vite that vitepress depends on does not count, unless vitest uses it too.
  */
 export function splitPackages(snapshots: Snapshots): string[] {
   const keys = Object.keys(snapshots);
-  const vitepressVites = keys
-    .filter((key) => key.startsWith("vitepress@"))
-    .map((key) => `vite@${snapshots[key].dependencies?.vite}`);
+  const vitesOf = (name: string): string[] =>
+    keys
+      .filter((key) => key.startsWith(`${name}@`))
+      .map((key) => `vite@${snapshots[key].dependencies?.vite}`);
+  const ours = vitesOf("vitest");
+  const exempt = vitesOf("vitepress").filter((key) => !ours.includes(key));
   return ["vite", "vitest"].flatMap((name) => {
-    const variants = keys.filter(
-      (key) => key.startsWith(`${name}@`) && !vitepressVites.includes(key),
-    );
+    const variants = keys.filter((key) => key.startsWith(`${name}@`) && !exempt.includes(key));
     return variants.length > 1 ? [`${name}: ${variants.join(", ")}`] : [];
   });
 }
