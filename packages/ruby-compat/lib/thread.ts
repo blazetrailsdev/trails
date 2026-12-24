@@ -1,6 +1,5 @@
 import { excBacktraceLocations, type Location } from "./backtrace-location.js";
 import { rbClassPath } from "./classpath.js";
-import { rbEnsure } from "./ensure.js";
 import { Exception } from "./exception.js";
 import { rbFiberInheritStorage } from "./fiber.js";
 import { excFuncallException } from "./exception.js";
@@ -198,6 +197,19 @@ function _withEnclosing<T extends object>(innermost: T | undefined): T[] {
   return chain;
 }
 
+function _ensure<T>(bProc: () => T, eProc: () => void): T {
+  let result: T;
+  try {
+    result = bProc();
+  } catch (error) {
+    eProc();
+    throw error;
+  }
+  if (result instanceof Promise) return result.finally(eProc) as T;
+  eProc();
+  return result;
+}
+
 function _currentBodies(): BlockedBody[] {
   return _withEnclosing(currentSlot() && _body!.getStore());
 }
@@ -219,7 +231,7 @@ export function runBody<T>(
   _pendingInterruptMaskStack.set(body, [...maskStack]);
   const enclosing = _body!.getStore();
   if (enclosing) _enclosing.set(body, enclosing);
-  return rbEnsure(
+  return _ensure(
     () => _body!.run(body, block),
     () => _handUp(body, maskStack),
   );
@@ -312,7 +324,7 @@ export class Thread<R = unknown> {
       const thenable = typeof (result as PromiseLike<T> | null)?.then === "function";
       return thenable ? (Promise.resolve(result) as T) : result;
     };
-    return rbEnsure(
+    return _ensure(
       () => (_masks ? _masks.run(maskStack, run) : run()),
       () => {
         for (const active of targets) active.splice(active.lastIndexOf(maskArg), 1);
@@ -633,8 +645,10 @@ export class Thread<R = unknown> {
 
     const region = _unblockingFunctions.get(this);
     if (this === Thread.current()) {
-      _pendingInterruptEnque(this, exc);
-      const pending = _executeInterrupts(false);
+      const maskStack = _currentMaskStack();
+      const held = _masks && _isInterruptHeld(maskStack, exc, false);
+      _pendingInterruptEnque(held ? maskStack : this, exc);
+      const pending = _executeInterrupts(false, maskStack);
       if (pending) throw pending.raised;
     } else if (region && !_isInterruptHeld(region.maskStack, exc, true)) {
       _unblockingFunctions.delete(this);

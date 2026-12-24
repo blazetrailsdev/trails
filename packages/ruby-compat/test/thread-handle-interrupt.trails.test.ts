@@ -149,6 +149,16 @@ describe("Thread.handleInterrupt masks (trails)", () => {
     expect(log).toEqual([]);
   });
 
+  it("a held self-raise stays with the context that raised it", async () => {
+    const masked = Thread.handleInterrupt(never, async () => {
+      Thread.current().raise("stop");
+      await sleep();
+    });
+    const sibling = (async () => Thread.checkInts())();
+    await expect(sibling).resolves.not.toThrow();
+    await expect(masked).rejects.toThrow("stop");
+  });
+
   it("join waits for the ensure of a thread that kills itself", async () => {
     const log: string[] = [];
     const th = new Thread(async () => {
