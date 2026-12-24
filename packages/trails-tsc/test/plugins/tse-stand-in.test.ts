@@ -1,3 +1,4 @@
+import "../../../actionview/test/support/setup-compile-template.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ts from "typescript-5";
 import {

@@ -27,6 +27,7 @@ export default defineParityConfig({
   outputDirs: {
     "api-compare": "packages/parity/lib/api-compare/output",
     "test-compare": "packages/parity/lib/test-compare/output",
+    comparison: "packages/parity/lib/output",
   },
   constantResidue: "packages/parity/lib/api-compare/constant-residue.json",
   unportedFiles: [

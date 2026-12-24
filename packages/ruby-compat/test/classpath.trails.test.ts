@@ -209,3 +209,80 @@ describe("TopLevel", () => {
     expect(TopLevel.RuntimeError).toBe(RuntimeError);
   });
 });
+
+describe("constSet over a class with nested classes", () => {
+  it("names a class held in a capitalised static, at any depth", () => {
+    class NestOuterPolicy {
+      static Scope = class {
+        static Row = class {};
+      };
+    }
+    constSet(TopLevel, "NestOuterPolicy", NestOuterPolicy);
+    expect(rbModName(NestOuterPolicy.Scope)).toBe("NestOuterPolicy::Scope");
+    expect(rbModName(NestOuterPolicy.Scope.Row)).toBe("NestOuterPolicy::Scope::Row");
+    expect(constGet(Object, "NestOuterPolicy::Scope")).toBe(NestOuterPolicy.Scope);
+  });
+
+  it("keeps the first owner's name for an inherited static", () => {
+    class NestBasePolicy {
+      static Scope = class {};
+    }
+    class NestChildPolicy extends NestBasePolicy {}
+    constSet(TopLevel, "NestBasePolicy", NestBasePolicy);
+    constSet(TopLevel, "NestChildPolicy", NestChildPolicy);
+    expect(rbModName(NestChildPolicy.Scope)).toBe("NestBasePolicy::Scope");
+  });
+
+  it("leaves an aliased class under another property name alone", () => {
+    class NestAliased {}
+    class NestAliasPolicy {
+      static Model = NestAliased;
+      static Date = Date;
+    }
+    constSet(TopLevel, "NestAliasPolicy", NestAliasPolicy);
+    expect(rbModName(NestAliased)).toBe("NestAliased");
+    expect(rbModName(Date)).toBe("Date");
+  });
+
+  it("lets a later seat of an aliased class replace the nested name", () => {
+    class NestPost {}
+    class NestSamePolicy {
+      static NestPost = NestPost;
+    }
+    constSet(TopLevel, "NestSamePolicy", NestSamePolicy);
+    expect(rbModName(NestPost)).toBe("NestSamePolicy::NestPost");
+    constSet(TopLevel, "NestPost", NestPost);
+    expect(rbModName(NestPost)).toBe("NestPost");
+  });
+
+  it("leaves an aliased class that is already seated alone", () => {
+    class NestSeated {}
+    class NestAfterPolicy {
+      static Model = NestSeated;
+      static NestSeated = NestSeated;
+    }
+    constSet(TopLevel, "NestSeated", NestSeated);
+    constSet(TopLevel, "NestAfterPolicy", NestAfterPolicy);
+    expect(rbModName(NestSeated)).toBe("NestSeated");
+  });
+
+  it("re-paths a nested class when an unnamed owner is named", () => {
+    const Inner = class {
+      static Scope = class {};
+    };
+    const nestOwner = (() => class {})();
+    constSet(nestOwner, "Inner", Inner);
+    expect(rbModName(Inner.Scope)).toMatch(/^#<Class:.*>::Inner::Scope$/);
+    constSet(TopLevel, "NestInner", Inner);
+    expect(rbModName(Inner.Scope)).toBe("NestInner::Scope");
+  });
+
+  it("does not call a static getter", () => {
+    class NestGetterPolicy {
+      static get Scope(): unknown {
+        throw new RuntimeError("read");
+      }
+    }
+    expect(() => constSet(TopLevel, "NestGetterPolicy", NestGetterPolicy)).not.toThrow();
+  });
+});

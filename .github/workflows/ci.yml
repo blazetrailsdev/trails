@@ -921,6 +921,7 @@ jobs:
           packages/jbuilder
           packages/controller-testing
           packages/responders
+          packages/pundit
           packages/useragent
           packages/image-processing
           packages/listen
@@ -1268,6 +1269,7 @@ jobs:
           packages/jbuilder
           packages/controller-testing
           packages/responders
+          packages/pundit
           packages/useragent
           packages/image-processing
           packages/listen

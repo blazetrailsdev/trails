@@ -8,9 +8,13 @@ import "<%= root %>test-helper.js";
 import { describe, it } from "vitest";
 import { IntegrationTest } from "@blazetrails/actionpack/testing";
 import { assertDifference } from "@blazetrails/activesupport/testing/assertions";
+<% if (owner !== "") { -%>
 import { constGet } from "@blazetrails/ruby-compat/variable";
+<% } -%>
 import { constSet } from "@blazetrails/ruby-compat/include";
+<% if (owner === "") { -%>
 import { TopLevel } from "@blazetrails/ruby-compat/object";
+<% } -%>
 <% if (this.isMountableEngine()) { -%>
 import { include } from "@blazetrails/activesupport";
 <% } -%>

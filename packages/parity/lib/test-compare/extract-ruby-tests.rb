@@ -2463,7 +2463,7 @@ class TestExtractor
     end
 
     count = 0
-    name = self_call_name(node)
+    name = self_call_name(node) unless mspec_should_kind(node)
     if name
       if assertion_method?(name)
         count += 1 unless spec_value_receiver?(node)
@@ -2547,6 +2547,9 @@ class TestExtractor
   MSPEC_SHOULD = %w[should should_not].freeze
 
   def mspec_should_kind(node)
+    if node[0] == :command && MSPEC_SHOULD.include?(ident_name(node[1]))
+      node = [:command_call, nil, nil, node[1], node[2]]
+    end
     if node[0] == :binary && node[1].is_a?(Array) && node[1][0] == :call &&
        MSPEC_SHOULD.include?(ident_name(node[1][3]))
       "#{ident_name(node[1][3])}_#{node[2]}"
@@ -2795,7 +2798,7 @@ class TestExtractor
       values << literal_token(positional_args(matcher_args)&.first)
     end
 
-    name = self_call_name(node)
+    name = self_call_name(node) unless mspec_should_kind(node)
     if name
       if assertion_method?(name)
         # A parenthesized call `assert_equal(a, b)` is `[:method_add_arg,

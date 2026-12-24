@@ -208,6 +208,7 @@ export const ROWLESS_PACKAGES = trailsOnly([
   "lines",
   "logstash-event",
   "responders",
+  "pundit",
   "devise",
   "devise-i18n",
   "devise-invitable",

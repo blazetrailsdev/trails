@@ -43,6 +43,7 @@
     "@blazetrails/rack-test": "workspace:*",
     "@blazetrails/warden": "workspace:*",
     "@blazetrails/controller-testing": "workspace:*",
+    "@blazetrails/pundit": "workspace:*",
     "@blazetrails/responders": "workspace:*",
     "@blazetrails/rackup": "workspace:*",
     "@blazetrails/rake": "workspace:*",

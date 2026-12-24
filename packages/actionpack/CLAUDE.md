@@ -49,6 +49,15 @@ still name (`beforeAction(":_setPost")`), or as an ES `#setPost()` method, which
 is not on the prototype at all; `actionMethods()` and `isAvailableAction()` skip
 both (`abstract-controller/base.trails.test.ts`).
 
+**A mixed-in module's `protected` and `private` methods are not actions.** The
+two sections of a `defineModule` body stand for Ruby's `protected` and `private`,
+and `actionMethods()` leaves their names out, as `public_instance_methods` does.
+So `GET /posts/authorize` finds no action in a controller that includes
+`Pundit::Authorization`. The cost: a controller that overrides such a name still
+has it left out, although a Ruby override written under `public` would be an
+action, so an action cannot be named after one (`authorize`, `policies`). The
+operator accepted this on 2026-12-23 (RFC 0416).
+
 **What lives in a file is kebab-case.** A template's file name and a
 lazy-lookup locale key are the action's name in kebab-case: the action
 `nextBundle` renders `next-bundle.html.tse` and scopes `t(".title")` by

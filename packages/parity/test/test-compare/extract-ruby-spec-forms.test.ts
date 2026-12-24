@@ -248,3 +248,17 @@ describe("Ruby extractor probatio forms", () => {
     ).toEqual(["assert", "assert", "assert"]);
   });
 });
+
+describe("Ruby extractor implicit-subject should", () => {
+  it("counts RSpec's `should matcher` on the implicit subject", () => {
+    const { compares } = rubyTestCases(`
+      describe Foo do
+        it "compares" do
+          should permit(user, post)
+          should_not permit(user, other)
+        end
+      end
+    `);
+    expect(compares.kinds).toEqual(["should_permit", "should_not_permit"]);
+  });
+});

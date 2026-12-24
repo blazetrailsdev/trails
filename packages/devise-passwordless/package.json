@@ -49,7 +49,7 @@
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
-    "playwright": "^1.65.2",
+    "playwright": "^1.66.1",
     "vite": "^8.0.0"
   },
   "engines": {

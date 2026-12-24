@@ -31,6 +31,7 @@ import {
 } from "./ar-program.js";
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
 import { constantTableAssociationTargets } from "./ar-models-plugin.js";
+import { promiseConditionDiagnostics } from "./promise-conditions.js";
 import { parseSchemaTs } from "./schema-ts-parser.js";
 import type { FixtureFile } from "./fixture-sets-plugin.js";
 import type { TseSourceMap } from "./ar-program.js";
@@ -642,6 +643,17 @@ export async function typecheck({
   }
 
   const tseSourceMaps = await loadTseSourceMaps(program);
+  diagnostics.push(
+    ...promiseConditionDiagnostics(
+      [...tseSourceMaps.keys()].map((fileName) => program.getSourceFile(fileName)!),
+      program.getProject().checker,
+    ).filter(
+      (found) =>
+        !diagnostics.some(
+          (d) => d.code === found.code && d.fileName === found.fileName && d.pos === found.pos,
+        ),
+    ),
+  );
   const remapped = remapDiagnostics(diagnostics, {
     ...host,
     getTseSourceMap: (fileName) => tseSourceMaps.get(fileName),

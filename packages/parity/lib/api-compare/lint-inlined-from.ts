@@ -85,6 +85,7 @@ export const MISSING_TAG_PACKAGES = enrolledHere([
   "lines",
   "logstash-event",
   "responders",
+  "pundit",
   "devise",
   "devise-i18n",
   "devise-invitable",

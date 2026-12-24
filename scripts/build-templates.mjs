@@ -29,6 +29,7 @@ export const STEPS = [
   ["jbuilder", "build:templates"],
   ["solid-cache", "build:templates"],
   ["responders", "build:templates"],
+  ["pundit", "build:templates"],
   ["activestorage", "build:templates"],
   ["mail", "build:values"],
   ["mini-mime", "build:db"],
@@ -149,6 +150,10 @@ export const IO = {
   "responders build:templates": {
     inputs: ["lib/generators", "lib/responders/locales/en.ts", ...VIEWS],
     outputs: ["dist/generators", "dist/responders/locales/en.ts"],
+  },
+  "pundit build:templates": {
+    inputs: ["lib/generators", ...VIEWS],
+    outputs: ["dist/generators"],
   },
   "activestorage build:templates": { inputs: ["lib/image-magick"], outputs: ["dist/image-magick"] },
   "mail build:values": {
