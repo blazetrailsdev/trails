@@ -46,6 +46,7 @@
  */
 import {
   loadManifestFile,
+  readManifestFile,
   manifestPath as parityManifestPath,
   relFromRoot,
 } from "./manifest-dir.mjs";
@@ -65,7 +66,8 @@ const manifestFile = (filename) =>
  * inert — see the tasks repo's `archive/trails-docs/infrastructure/rails-file-structure-mirror-plan.md`.
  */
 export function isManifestAvailable(manifestPath = manifestFile()) {
-  return Object.keys(loadManifestFile(manifestPath).files ?? {}).length > 0;
+  const read = manifestPath === manifestFile() ? loadManifestFile : readManifestFile;
+  return Object.keys(read(manifestPath).files ?? {}).length > 0;
 }
 
 // Opt-in coverage report (set RAILS_STRUCTURE_REPORT=1, as the CI step does).

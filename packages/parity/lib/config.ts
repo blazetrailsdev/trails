@@ -216,10 +216,7 @@ export interface StagedGenerator {
   readsVendor?: true;
 }
 
-/**
- * What `parity staged` and `parity pre-push` run besides parity's own commands.
- * Each entry is absent by default, and its step is then left out.
- */
+/** What the git hooks also run; an absent entry's step is left out. */
 export interface HooksConfig {
   /** Type-checks the tree and writes the declarations the constant tables are paired against. */
   typecheck?: HookCommand;
@@ -254,7 +251,6 @@ export interface ParityConfig {
   outputDirs?: Partial<Record<OutputTool, string>>;
   /** Repo-relative record `parity:class-paths` keeps; omitted, `parity/constant-residue.json`. */
   constantResidue?: string;
-  /** What the git hooks run besides parity's own commands. */
   hooks?: HooksConfig;
   /** The Ruby files and tests nothing ports, every package config's included. */
   unportedFiles?: readonly UnportedFile[];

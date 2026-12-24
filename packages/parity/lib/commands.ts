@@ -5,7 +5,8 @@
  * ordered list of gates, each with the arguments it is called with; the
  * arguments given on the command line go to the last step, and the chain's
  * `env` is set for the first step only, as `VAR=1 a && b args` had it. An
- * `exec` row runs a program that is not a parity module, with no shell. A
+ * `exec` row runs a program that is not a parity module, with no shell, and a
+ * `script` row a shell script under `lib/`. A
  * `fromCwd` gate keeps the caller's working directory; the others run in the
  * directory of the `parity.config.ts` nearest it.
  */
@@ -14,6 +15,7 @@ export type Step = readonly [gate: string, ...args: string[]];
 export type Command =
   | { module: string; args?: readonly string[]; heap?: number; fromCwd?: true }
   | { chain: readonly Step[]; env?: Readonly<Record<string, string>> }
+  | { script: string; description: string }
   | { exec: readonly [string, ...string[]]; description: string };
 
 const LINT_HEAP = 10240;
@@ -34,8 +36,14 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   "parity:guards": { module: "guards.ts" },
   "parity:staged": { module: "staged.ts" },
   "parity:pre-push": { module: "pre-push.ts" },
-  "parity:control-bytes": { module: "control-bytes.ts" },
-  "parity:lint:rewritten": { module: "lint-rewritten.ts" },
+  "parity:control-bytes": {
+    script: "check-control-bytes.sh",
+    description: "fail on a raw control byte in a tracked file, or in the paths given",
+  },
+  "parity:lint:rewritten": {
+    script: "lint-rewritten-files.sh",
+    description: "lint the files a rebase (from git's stdin) or a `merge` rewrote",
+  },
   "parity:api:drift": { module: "api-compare/drift.ts" },
   "parity:api:extra": { module: "api-compare/extra-surface.ts" },
   "parity:api:privates": { module: "api-compare/privates-surface.ts" },

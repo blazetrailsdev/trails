@@ -730,6 +730,7 @@ describe("isManifestAvailable", () => {
   });
 
   it("is true for a manifest carrying order data", () => {
-    expect(isManifestAvailable(MANIFEST_PATH)).toBe(true);
+    fs.writeFileSync(tmp, JSON.stringify(fixture));
+    expect(isManifestAvailable(tmp)).toBe(true);
   });
 });

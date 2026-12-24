@@ -199,13 +199,14 @@ const ROOT_PACKAGE = parityConfig.packages.find((pkg) => packageDir(pkg) === "."
 /** A one-gem repository's package, whose directory is the root; `undefined` with a `packages/`. */
 export const ROOT_PACKAGE_NAME: string | undefined = ROOT_PACKAGE?.name;
 
-/**
- * How a message names the register `file`: its path in a one-gem repository, and
- * `packages/<dir>/parity/<file>` beside a `packages/`, whose placeholder is `dir`.
- */
-export function registerLabel(file: string, dir = "<pkg>"): string {
-  const registers = ROOT_PACKAGE ? packageRegisterDir(ROOT_PACKAGE) : `packages/${dir}/parity`;
-  return `${registers}/${file}`;
+/** How a message names the register `file`, which `packageRegisterDir` places. */
+export function registerLabel(file: string): string {
+  return `${ROOT_PACKAGE ? packageRegisterDir(ROOT_PACKAGE) : "packages/<pkg>/parity"}/${file}`;
+}
+
+/** How a message names the body pins of `dir`, which no `registerDir` moves. */
+export function bodyPinsLabel(dir: string): string {
+  return `${ROOT_PACKAGE ? "" : `packages/${dir}/`}parity/body-pins.json`;
 }
 
 /** `trails` in the trails repository, whose packages it names; none elsewhere. */

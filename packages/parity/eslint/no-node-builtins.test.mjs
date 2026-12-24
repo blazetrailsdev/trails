@@ -28,7 +28,7 @@ tester.run("no-node-builtins", rule, {
       code: 'import * as fs from "fs";\nfs.readdirSync("x");\nfs.existsSync("y");',
       errors: [{ messageId: "useAdapter" }],
       output:
-        'import { Dir } from "@blazetrails/ruby-compat";\nimport { File } from "@blazetrails/ruby-compat";\nDir.children("x");\nFile.isExist("y");',
+        'import { Dir, File } from "@blazetrails/ruby-compat";\nDir.children("x");\nFile.isExist("y");',
     },
     // Namespace import — rewrites import + all usage sites
     {
@@ -232,6 +232,11 @@ tester.run("no-node-builtins", rule, {
 });
 
 describe("no-node-builtins seats", () => {
+  it("names a subpath map that is not there", () => {
+    setManifestDir("/gone/eslint", "/gone", "/gone/map.json");
+    expect(() => importSourceFor("File", "/gone/a.js")).toThrow("/gone/map.json is not a map");
+  });
+
   it("every seat the autofix writes exists on @blazetrails/ruby-compat", () => {
     for (const [builtin, replacement] of Object.entries(RUBY_COMPAT_REPLACEMENTS)) {
       expect(rubyCompat[replacement.importName], builtin).toBeDefined();

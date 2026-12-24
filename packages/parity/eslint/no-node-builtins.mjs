@@ -93,7 +93,9 @@ const RUBY_COMPAT = "@blazetrails/ruby-compat";
 export function importSourceFor(name, filename) {
   const map = subpathMapPath(filename);
   if (map === null) return RUBY_COMPAT;
-  const owner = loadManifestFile(map).bindings?.[name];
+  const { bindings } = loadManifestFile(map);
+  if (!bindings) throw new Error(`no-node-builtins: rubyCompatSubpathMap ${map} is not a map`);
+  const owner = bindings[name];
   if (!owner) throw new Error(`no-node-builtins: ${map} has no owner for ${name}`);
   return `${RUBY_COMPAT}/${owner.module.replace(/\.js$/, "")}`;
 }
@@ -209,7 +211,7 @@ const rule = {
     function replaceNodeImport(fixer, node, names) {
       const fixes = [];
       const localNames = {};
-      const added = [];
+      const added = new Map();
       for (const name of names) {
         const source = importSourceFor(name, context.filename);
         // Already imported (possibly aliased) — use the local name for rewrites
@@ -223,7 +225,7 @@ const rule = {
         if (spec) continue;
         const existing = findExistingAdapterImports(node, source)[0];
         if (!existing) {
-          added.push(`import { ${name} } from "${source}";`);
+          added.set(source, [...(added.get(source) ?? []), name]);
           continue;
         }
         // Existing import uses default/namespace style — bail, can't safely merge
@@ -231,7 +233,10 @@ const rule = {
         const lastSpec = existing.specifiers[existing.specifiers.length - 1];
         fixes.push(fixer.insertTextAfter(lastSpec, `, ${name}`));
       }
-      fixes.push(added.length > 0 ? fixer.replaceText(node, added.join("\n")) : fixer.remove(node));
+      const imports = [...added].map(
+        ([from, all]) => `import { ${all.join(", ")} } from "${from}";`,
+      );
+      fixes.push(added.size > 0 ? fixer.replaceText(node, imports.join("\n")) : fixer.remove(node));
       fixes._localNames = localNames;
       return fixes;
     }

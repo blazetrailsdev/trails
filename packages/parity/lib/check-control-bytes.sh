@@ -41,6 +41,15 @@ scanPaths() {
   return "$status"
 }
 
+textPaths() {
+  local patterns status=0
+  patterns=$(grep -v '^[[:space:]]*$' "$BINARY_FILES" 2>/dev/null) || true
+  grep -zvE -e "$BINARY_RE" ${patterns:+-e "$patterns"} || status=$?
+  [ "$status" -le 1 ] && return
+  echo "check-control-bytes: $BINARY_FILES holds an invalid grep -E pattern." >&2
+  return 2
+}
+
 selfTestDir=""
 selfTestStatus=0
 
@@ -68,6 +77,16 @@ selfTest() {
   selfTestCase 'tab, LF and CR' clean 'ok\t= 1\r\n'
   selfTestCase 'multibyte UTF-8 with C1-ranged continuation bytes' clean 'em = "\xe2\x80\x94 \xc3\xa9"\n'
 
+  BINARY_FILES="$selfTestDir/patterns"
+  printf '\n^bin/\n\n' >"$BINARY_FILES"
+  local texts
+  texts=$(printf 'bin/a\0a.png\0a.txt\0' | textPaths | tr '\0' ' ')
+  echo '(' >"$BINARY_FILES"
+  if [ "$texts" != 'a.txt ' ] || printf 'a.txt\0' | textPaths >/dev/null 2>&1; then
+    echo "self-test FAILED: a blank or an invalid line of $BINARY_FILES passed a path" >&2
+    selfTestStatus=1
+  fi
+
   [ "$selfTestStatus" -eq 0 ] && echo "check-control-bytes: self-test passed."
   return "$selfTestStatus"
 }
@@ -92,7 +111,8 @@ case "${1:-}" in
 esac
 
 candidates=$(mktemp)
-trap 'rm -f "$candidates"' EXIT
+text=$(mktemp)
+trap 'rm -f "$candidates" "$text"' EXIT
 
 if [ "$#" -gt 0 ]; then
   printf '%s\0' "$@" >"$candidates"
@@ -104,10 +124,9 @@ else
   fi
 fi
 
-binary=(-e "$BINARY_RE")
-if [ -f "$BINARY_FILES" ]; then binary+=(-f "$BINARY_FILES"); fi
+textPaths <"$candidates" >"$text" || exit 2
 
-if { grep -zvE "${binary[@]}" <"$candidates" || true; } | scanPaths; then
+if scanPaths <"$text"; then
   echo "check-control-bytes: no raw control bytes found."
 else
   echo >&2

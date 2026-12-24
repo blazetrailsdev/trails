@@ -6,7 +6,7 @@
 # (e.g. an import orphaned by two sibling deletions) first surfaces in CI.
 #
 # Reads "<old-sha> <new-sha>" commit pairs on stdin (the post-rewrite format) and
-# lints the files each *replayed* commit touches. Reports only — never blocks,
+# lints the files each *replayed* commit touches; `merge` reads ORIG_HEAD and HEAD. Reports only — never blocks,
 # since a rebase is not a commit the user can amend in flight.
 #
 # Scope is `<new>^..<new>`, NOT `<old>..<new>`: the latter is a tree diff across
@@ -24,7 +24,11 @@ set -uo pipefail
 # were already linted by pre-commit; re-linting them buys nothing.
 [ "${1:-}" = "amend" ] && exit 0
 
-ranges=$(cat)
+if [ "${1:-}" = "merge" ]; then
+  ranges=$(git rev-parse ORIG_HEAD HEAD 2>/dev/null | tr '\n' ' ')
+else
+  ranges=$(cat)
+fi
 [ -n "$ranges" ] || exit 0
 
 # Read loop rather than `mapfile`: stock macOS ships Bash 3.2, which has no

@@ -18,22 +18,11 @@ const GENERATED = new Set([
 const seated = new Map();
 let latest = null;
 
-let workspace = null;
-function workspaceRoot() {
-  if (workspace) return workspace;
-  let dir = import.meta.dirname;
-  while (dir !== path.dirname(dir)) {
-    if (fs.existsSync(path.join(dir, "pnpm-workspace.yaml"))) return (workspace = dir);
-    dir = path.dirname(dir);
-  }
-  return (workspace = process.cwd());
-}
-
 /**
  * Seats the manifest directory, an absolute path, of the files under `root`,
  * and the absolute path of the ruby-compat subpath map, if its config names one.
  */
-export function setManifestDir(dir, root = workspaceRoot(), subpathMap = null) {
+export function setManifestDir(dir, root = process.cwd(), subpathMap = null) {
   latest = { dir, root, subpathMap };
   seated.set(root, latest);
 }
@@ -55,7 +44,7 @@ function configOf(filename) {
 
 /** `filename` relative to the root of the config that lints it, with forward slashes. */
 export function relFromRoot(filename) {
-  const root = configOf(filename)?.root ?? workspaceRoot();
+  const root = configOf(filename)?.root ?? process.cwd();
   return path.relative(root, filename).split(path.sep).join("/");
 }
 
@@ -83,14 +72,15 @@ export function manifestPath(name, filename) {
     : path.join(config.dir, name);
 }
 
+/** The `files` manifest at `file`; empty when it is absent. */
+export function readManifestFile(file) {
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { files: {} };
+}
+
 const manifests = new Map();
 
-/** The `files` manifest at `file`, read once a process; empty when it is absent. */
+/** {@link readManifestFile}, once a process. */
 export function loadManifestFile(file) {
-  let manifest = manifests.get(file);
-  if (manifest === undefined) {
-    manifest = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { files: {} };
-    manifests.set(file, manifest);
-  }
-  return manifest;
+  if (!manifests.has(file)) manifests.set(file, readManifestFile(file));
+  return manifests.get(file);
 }

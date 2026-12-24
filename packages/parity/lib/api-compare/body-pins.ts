@@ -72,8 +72,8 @@ import {
   PACKAGE_DIR_OVERRIDES,
   PACKAGES,
   ROOT_DIR,
+  bodyPinsLabel,
   packageDirPath,
-  registerLabel,
 } from "./config.js";
 import { packageFolders } from "../config.js";
 import { rubyFileToTs } from "../conventions.js";
@@ -91,9 +91,6 @@ export const MANIFEST_PATHS = [":(glob)packages/*/parity/body-pins.json", "parit
 export function manifestFile(pkg: string): string {
   return path.join(packageDirPath(PACKAGE_DIR_OVERRIDES[pkg] ?? pkg), "parity", "body-pins.json");
 }
-
-/** How a message names every shard. */
-const MANIFEST_LABEL = registerLabel("body-pins.json", "*");
 
 /** Every committed shard, `packages/<dir>/parity/body-pins.json`. */
 export function manifestFiles(root = ROOT_DIR): string[] {
@@ -487,7 +484,7 @@ export async function main(args: string[]): Promise<number> {
   if (args.includes("--ts-files")) {
     const next = recordTsFiles(artifact.hashes, pins);
     await saveManifest(next);
-    console.log(`Wrote ${MANIFEST_LABEL}: recorded each pin's cross-file tsFiles`);
+    console.log(`Wrote ${bodyPinsLabel("*")}: recorded each pin's cross-file tsFiles`);
     return 0;
   }
 
@@ -500,7 +497,7 @@ export async function main(args: string[]): Promise<number> {
     await saveManifest(next);
     await clearLedgerRows(pins, next, artifact.hashes);
     console.log(
-      `Wrote ${MANIFEST_LABEL}: dropped ${pins.length - next.length} ` +
+      `Wrote ${bodyPinsLabel("*")}: dropped ${pins.length - next.length} ` +
         `stale pin(s), ${next.length} remaining`,
     );
     return 0;
@@ -583,7 +580,7 @@ export async function main(args: string[]): Promise<number> {
     await saveManifest(next);
     await clearLedgerRows(pins, next, artifact.hashes, source?.name);
     console.log(
-      `Wrote ${MANIFEST_LABEL}: ${next.length} pinned pair(s)` +
+      `Wrote ${bodyPinsLabel("*")}: ${next.length} pinned pair(s)` +
         (pinFile
           ? ` (pinned/re-pinned ${pinFile}${methods.size > 0 ? ` ${[...methods].join(", ")}` : ""})`
           : source

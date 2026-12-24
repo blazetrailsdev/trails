@@ -140,9 +140,8 @@ describe("a repository that is one gem", () => {
     expect(hooks.map((m) => m[1]).join(" ")).toBe(names);
     const install = async (only: string) => {
       for (const [, name, line] of hooks) {
-        await fs.rm(`${root}/.git/hooks/${name}`, { force: true });
-        if (!only.split(" ").includes(name)) continue;
-        await fs.writeFile(`${root}/.git/hooks/${name}`, `#!/bin/sh\n${line}\n`, { mode: 0o755 });
+        const text = `#!/bin/sh\n${only.split(" ").includes(name) ? line : ""}\n`;
+        await fs.writeFile(`${root}/.git/hooks/${name}`, text, { mode: 0o755 });
       }
     };
     const write = (file: string, text: string) => fs.writeFile(path.join(root, file), text);
@@ -196,10 +195,7 @@ describe("a repository that is one gem", () => {
       await git(root, "switch", "--quiet", "main");
       return outputs;
     };
-    const reports = [
-      expect.stringContaining("rewritten files lint clean"),
-      expect.stringContaining("LINT ERRORS"),
-    ];
+    const reports = ["files lint clean", "LINT ERRORS"].map((s) => expect.stringContaining(s));
     expect(await linted((name) => settled(git(root, "merge", "--no-edit", name)))).toEqual(reports);
     expect(await linted((name) => settled(git(root, "rebase", "upstream", name)))).toEqual(reports);
     await install("");

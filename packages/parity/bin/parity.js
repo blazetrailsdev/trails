@@ -12,7 +12,7 @@ const load = (module) => import(pathToFileURL(path.join(LIB, module)).href);
 const { COMMANDS, TRAILS_ONLY } = await load("commands.ts");
 
 async function description(command) {
-  if ("exec" in command) return command.description;
+  if ("description" in command) return command.description;
   if ("chain" in command)
     return `runs ${command.chain.map((s) => s.join(" ").replace(/^parity:/, "")).join(", then ")}`;
   const text = await readFile(path.join(LIB, command.module), "utf8");
@@ -39,6 +39,10 @@ function needsHeap(heap) {
 
 async function run(name, args) {
   const command = COMMANDS[name];
+  if ("script" in command) {
+    const script = path.join(LIB, command.script);
+    return spawnSync("bash", [script, ...args], { stdio: "inherit" }).status ?? 1;
+  }
   if ("exec" in command) {
     const [program, ...rest] = command.exec;
     const result = spawnSync(program, [...rest, ...args], { stdio: "inherit", cwd: LIB });
