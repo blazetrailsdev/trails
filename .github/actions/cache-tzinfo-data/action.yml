@@ -1,10 +1,6 @@
 name: Cache tzinfo-data
 description: Restores the vendor/tzinfo-data clone that packages/tzinfo's build:data reads, so a warm run clones nothing.
 
-# Place BEFORE the step that runs `build:data` (or a build that runs it). The
-# cache-build action includes this one; scripts/ci-suite-coverage.test.ts fails
-# a job that runs `build:data` after neither.
-
 runs:
   using: composite
   steps:
