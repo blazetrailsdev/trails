@@ -160,6 +160,83 @@ describe("a cached extraction and its sibling declarations", () => {
     expect(await served(entry)).toBe(false);
   });
 
+  describe("a module whose block names its own declaration", () => {
+    const ENTRY = [
+      'import { Starred } from "./starred.js";',
+      'declare module "./target.js" { interface Target { mixed: typeof Own; } }',
+      "declare global { interface Reached extends Base { own: typeof Own; } }",
+      "export declare const Own: { starred: Starred; run(): void };",
+      "export interface Base { based(): void; }",
+    ].join("\n");
+    const RETYPED = ENTRY.replace("run(): void", "run: number");
+    const REBASED = ENTRY.replace("based()", "rebased()");
+
+    beforeEach(() => write(dep("augment"), ENTRY));
+
+    const app = (body: string) =>
+      write("packages/app/lib/app.ts", `import "../../dep/dist/index.js";\n${body}`);
+
+    it.each([
+      ["gains an export", `${ENTRY}\nexport declare const Late: number;`],
+      ["gains an import", `import { Unused } from "./unused.js";\n${ENTRY}`],
+      ["retypes the declaration", RETYPED],
+      ["renames a member of the block's base", REBASED],
+    ])("serves the entry when nothing read the declaration and it %s", async (_what, after) => {
+      const entry = await cache();
+      expect(Object.keys(entry.loaded)).toContain(dep("augment"));
+      write(dep("augment"), after);
+      expect(await served(entry)).toBe(true);
+      expect(extract().package).toEqual(entry.package);
+    });
+
+    it.each([
+      ["reads its type", "export const run = (null! as Reached).own.run;", RETYPED],
+      ["inherits from it", "export interface App extends Reached {}", REBASED],
+    ])("extracts again when the package %s and it changes", async (_what, body, after) => {
+      app(body);
+      const entry = await cache();
+      expect(Object.keys(entry.inputs)).toContain(dep("augment"));
+      write(dep("augment"), after);
+      expect(await served(entry)).toBe(false);
+      expect(extract().package).not.toEqual(entry.package);
+    });
+
+    it("extracts again when the package reads an import the block names and it is repointed", async () => {
+      write(dep("before"), "export declare const imported: () => void;");
+      write(dep("after"), "export declare const imported: number;");
+      const importing = (file: string) =>
+        [
+          `import { imported } from "./${file}.js";`,
+          'declare module "./target.js" { interface Target { mixed: typeof imported; } }',
+          "export {};",
+        ].join("\n");
+      write(dep("augment"), importing("before"));
+      write(
+        "packages/app/lib/app.ts",
+        'import { Target } from "../../dep/dist/index.js";\nexport const run = new Target().mixed;',
+      );
+      const entry = await cache();
+      expect(Object.keys(entry.inputs)).toContain(dep("augment"));
+      write(dep("augment"), importing("after"));
+      expect(await served(entry)).toBe(false);
+      expect(extract().package).not.toEqual(entry.package);
+    });
+
+    it("extracts again when the block's text changes", async () => {
+      const entry = await cache();
+      write(dep("augment"), ENTRY.replace("mixed:", "renamed:"));
+      expect(await served(entry)).toBe(false);
+    });
+
+    it("extracts again when the module becomes a script of the same blocks", async () => {
+      const block = "declare global { interface Reached { own: number; } }";
+      write(dep("augment"), `${block}export {};`);
+      const entry = await cache();
+      write(dep("augment"), block);
+      expect(await served(entry)).toBe(false);
+    });
+  });
+
   it("extracts again when the ambient files load in another order", async () => {
     write(dep("first"), "interface Merged { call(): number; }");
     write(dep("second"), "interface Merged { call(): string; }");
@@ -295,6 +372,20 @@ describe("ambientKey", () => {
 
   it("covers the whole text of a script", () => {
     expect(key("declare const a: number;")).not.toBe(key("declare const a: string;"));
+  });
+
+  it("covers a module's blocks and not the types of what they name", () => {
+    const module = (block: string, own: string) =>
+      key(`declare global { ${block} }\nexport declare const own: ${own};`);
+    const block = "var a: typeof own;";
+    expect(module(block, "number")).toBe(module(block, "string"));
+    expect(module(block, "number")).not.toBe(module("var b: typeof own;", "number"));
+  });
+
+  it("covers the whole text of a module that exports a UMD global", () => {
+    const module = (own: string) =>
+      key(`export as namespace Late;\nexport declare const own: ${own};`);
+    expect(module("number")).not.toBe(module("string"));
   });
 
   it("covers inline import types", () => {

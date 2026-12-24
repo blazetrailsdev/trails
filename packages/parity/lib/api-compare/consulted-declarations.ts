@@ -53,6 +53,12 @@ function augments(file: ts.SourceFile, reference: string): boolean {
  * module is resolved again. Files the same merge reached (the module's
  * `export *` and alias targets) are not asked for again, so they form a group,
  * consulted as soon as one member is.
+ *
+ * A `declare module` or `declare global` block can name a declaration of its own
+ * file, which the checker reads without asking for the file. Name resolution
+ * gets there through the file's `locals`, so reading those consults it. Binding
+ * and merging also read them, and neither counts: a type that names a local
+ * resolves it again when it is read.
  */
 export function recordConsulted(program: ts.Program): () => Set<string> {
   const resolving = program as ResolvingProgram;
@@ -87,6 +93,12 @@ export function recordConsulted(program: ts.Program): () => Set<string> {
     }
     return sourceFile;
   };
+  for (const sourceFile of program.getSourceFiles()) {
+    if (isDeclarationFile(sourceFile.fileName) && augmentations(sourceFile).length > 0)
+      onLocalsRead(sourceFile, () => {
+        if (!creating) consulted.add(sourceFile.fileName);
+      });
+  }
   program.getTypeChecker();
   creating = false;
 
@@ -107,15 +119,34 @@ export function isDeclarationFile(fileName: string): boolean {
   return /\.d\.[cm]?ts$/.test(fileName);
 }
 
-function isAmbient(sourceFile: ts.SourceFile): boolean {
+function onLocalsRead(sourceFile: ts.SourceFile, read: () => void): void {
+  const scope = sourceFile as { locals?: unknown };
+  let locals = scope.locals;
+  Object.defineProperty(scope, "locals", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      read();
+      return locals;
+    },
+    set(value) {
+      locals = value;
+    },
+  });
+}
+
+function isGlobal(sourceFile: ts.SourceFile): boolean {
   return (
-    !ts.isExternalModule(sourceFile) ||
-    sourceFile.statements.some(
-      (node) =>
-        ts.isNamespaceExportDeclaration(node) ||
-        (ts.isModuleDeclaration(node) &&
-          (ts.isStringLiteral(node.name) || (node.flags & ts.NodeFlags.GlobalAugmentation) !== 0)),
-    )
+    !ts.isExternalModule(sourceFile) || sourceFile.statements.some(ts.isNamespaceExportDeclaration)
+  );
+}
+
+function augmentations(sourceFile: ts.SourceFile): ts.ModuleDeclaration[] {
+  if (!ts.isExternalModule(sourceFile)) return [];
+  return sourceFile.statements.filter(
+    (node): node is ts.ModuleDeclaration =>
+      ts.isModuleDeclaration(node) &&
+      (ts.isStringLiteral(node.name) || (node.flags & ts.NodeFlags.GlobalAugmentation) !== 0),
   );
 }
 
@@ -192,9 +223,15 @@ function augmentationTargets(program: ts.Program): ts.SourceFile[] {
   return [...reached];
 }
 
-function resolutionKey(program: ts.Program, rootDir: string, file: ts.SourceFile): string {
+function resolutionKey(
+  program: ts.Program,
+  rootDir: string,
+  file: ts.SourceFile,
+  references?: ReadonlySet<string>,
+): string {
   const resolved: string[] = [];
   (program as ResolvingProgram).forEachResolvedModule((resolution, reference, mode) => {
+    if (references !== undefined && !references.has(reference)) return;
     const target = resolution.resolvedModule?.resolvedFileName;
     const rel = target === undefined ? "" : path.relative(rootDir, target).replace(/\\/g, "/");
     resolved.push(JSON.stringify([reference, mode ?? null, rel]));
@@ -219,11 +256,29 @@ export function programResolutions(program: ts.Program, rootDir: string): Record
   );
 }
 
+function ambientSurface(program: ts.Program, rootDir: string, file: ts.SourceFile): string {
+  if (isGlobal(file))
+    return hashParts(["global", file.text, resolutionKey(program, rootDir, file)]);
+  const blocks = augmentations(file);
+  const references = new Set<string>();
+  const collect = (node: ts.Node): void => {
+    if (ts.isStringLiteralLike(node)) references.add(node.text);
+    ts.forEachChild(node, collect);
+  };
+  blocks.forEach(collect);
+  return hashParts([
+    "blocks",
+    ...blocks.map((block) => file.text.slice(block.pos, block.end)),
+    resolutionKey(program, rootDir, file, references),
+  ]);
+}
+
 /**
  * What `program` merges when its checker is created: its ambient files in
- * order, with the text of each and what its imports resolve to, and what every
- * module an augmentation names exports, along with the modules those exports
- * come from. The lockfile covers a third-party file.
+ * order, with the text of each and what its imports resolve to, or only those
+ * of its blocks where it is a module, and what every module an augmentation
+ * names exports, along with the modules those exports come from. The lockfile
+ * covers a third-party file.
  */
 export function programAmbience(program: ts.Program, rootDir: string): string {
   const entries = (files: readonly ts.SourceFile[], of: (file: ts.SourceFile) => string) =>
@@ -233,8 +288,8 @@ export function programAmbience(program: ts.Program, rootDir: string): string {
     });
   return hashParts([
     ...entries(
-      program.getSourceFiles().filter(isAmbient),
-      (file) => file.text + resolutionKey(program, rootDir, file),
+      program.getSourceFiles().filter((file) => isGlobal(file) || augmentations(file).length > 0),
+      (file) => ambientSurface(program, rootDir, file),
     ),
     "augmented",
     ...entries(augmentationTargets(program), (file) => mergeSurface(file).key),
@@ -294,12 +349,13 @@ export function loadingHost(
 
 /**
  * What a declaration file contributes to a program by being loaded: its
- * references and imports in order, what it exports, and its whole text when it
- * is a script, augments the global scope or a module, or exports a UMD global.
+ * references and imports in order, what it exports, the blocks that augment the
+ * global scope or a module, and its whole text when it is a script or exports a
+ * UMD global.
  */
 export function ambientKey(fileName: string, text: string): string {
   const sourceFile = ts.createSourceFile(fileName, text, ts.ScriptTarget.ESNext);
-  if (isAmbient(sourceFile)) return hashParts(["ambient", text]);
+  if (isGlobal(sourceFile)) return hashParts(["global", text]);
   const reached = ts.preProcessFile(text, true, false);
   const names = (refs: readonly ts.FileReference[]) =>
     JSON.stringify(refs.map((ref) => [ref.fileName, ref.resolutionMode ?? null]));
