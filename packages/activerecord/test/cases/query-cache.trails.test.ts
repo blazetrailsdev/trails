@@ -224,7 +224,7 @@ describe("schema reflection does not dirty the query cache (trails)", () => {
     try {
       await conn.internalExecQuery("SELECT 1", "SCHEMA");
     } finally {
-      conn.execute = original;
+      delete (conn as Partial<typeof conn>).execute;
     }
     expect(executeCalls).toBe(0);
   });

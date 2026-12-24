@@ -15,10 +15,23 @@ const SETUPS = [
   "../../../pundit/test/support/build-templates.ts",
 ];
 
-export default async function setup(): Promise<void> {
-  for (const file of SETUPS) {
-    const path = decodeURIComponent(new URL(file, import.meta.url).pathname);
-    const { default: run } = (await import(path)) as { default: () => Promise<void> };
-    await run();
+export default async function setup(): Promise<() => Promise<void>> {
+  const teardowns: (() => Promise<void>)[] = [];
+  const teardownAll = async () => {
+    for (const teardown of teardowns) await teardown();
+  };
+  try {
+    for (const file of SETUPS) {
+      const path = decodeURIComponent(new URL(file, import.meta.url).pathname);
+      const { default: run } = (await import(path)) as {
+        default: () => Promise<(() => Promise<void>) | undefined | void>;
+      };
+      const teardown = await run();
+      if (teardown) teardowns.push(teardown);
+    }
+  } catch (error) {
+    await teardownAll();
+    throw error;
   }
+  return teardownAll;
 }

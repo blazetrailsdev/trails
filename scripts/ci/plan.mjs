@@ -59,6 +59,8 @@ export const INFRA_CARVEOUT_RE =
 /** The draft opt-in for the PG/MariaDB suites. */
 export const DB_ADAPTER_RE =
   /^(packages\/activerecord\/(test\/cases\/adapters\/(postgresql|abstract-mysql-adapter)|(lib|test\/cases)\/connection-adapters\/(postgresql|mysql|mysql2|abstract-mysql-adapter|abstract\/|abstract-adapter\.ts|column\.ts|adapter-args\.ts|sql-classification\.ts|pool))|packages\/mysql2\/|packages\/pg\/|packages\/arel\/lib\/visitors\/(postgres|mysql)|packages\/activerecord-cli\/test\/__e2e__\/(postgres|mysql))/;
+/** The driver itself: MariaDB's prepared-statement lane too. */
+export const MYSQL2_RE = /^packages\/mysql2\//;
 export const TRAILS_TSC_RE = /^packages\/(trails-tsc|tsc-core)\//;
 export const TSE_COMPILER_RE = /^packages\/tse-compiler\//;
 export const UNIT_TESTS_RE =
@@ -156,6 +158,7 @@ function packagesRe(names) {
 
 const GATE_NAMES = [
   "db_adapter_affected",
+  "mysql2_affected",
   "actionpack_affected",
   "actionview_affected",
   "rack_affected",
@@ -314,6 +317,7 @@ function scopedGates(changed, additive, manifests, packageGates, deps = false) {
     DB_ADAPTER_RE,
     infraAll.filter((f) => f !== ".github/workflows/ci.yml"),
   );
+  setGate("mysql2_affected", MYSQL2_RE, []);
   for (const [name, suites] of Object.entries(packageGates)) {
     setGate(name, packagesRe(laneClosure(suites, manifests)));
   }
@@ -433,7 +437,11 @@ export const LANES = {
       suitesOptIn(c) &&
       !c.docs &&
       (c.is("actionpack_affected") || c.is("trailties_affected") || c.ar),
-    steps: { compat: (c) => c.sat("compat") },
+  },
+  "playground-smoke": {
+    gate: "actionpack_affected",
+    run: (c) => LANES["system-tests"].run(c),
+    matrix: (c) => ({ "regexp-modifiers": c.sat("compat") ? ["on", "off"] : ["on"] }),
   },
   "trailties-tests": {
     gate: "trailties_affected",
@@ -579,7 +587,10 @@ export const LANES = {
     gate: "activerecord_affected",
     run: (c) =>
       (nightly(c) && c.ar) ||
-      (!c.docs && c.ar && (weekly(c) || (c.pr && (c.label("run-mysql-prepared") || c.release)))),
+      (!c.docs &&
+        c.ar &&
+        (weekly(c) ||
+          (c.pr && (c.is("mysql2_affected") || c.label("run-mysql-prepared") || c.release)))),
     shards: () => FULL,
   },
   "mysql-tests": {
@@ -685,7 +696,7 @@ function dbAdaptersOptIn(c) {
  * @param {Record<string, string>} input.changes the `changes` job's outputs
  * @param {string} input.event github.event_name
  * @param {string} [input.schedule] github.event.schedule
- * @param {boolean | null} [input.draft] github.event.pull_request.draft
+ * @param {boolean | null} [input.draft] whether the PR is a draft now
  * @param {boolean} [input.fork] the PR's head is another repository
  * @param {string[]} [input.labels] the PR's label names
  */

@@ -27,7 +27,7 @@ async function captureUpdate(
   try {
     await fn();
   } finally {
-    conn[key] = original;
+    delete conn[key];
   }
   const update = calls.find((c) => c.sql.startsWith("UPDATE"));
   if (!update) throw new Error(`no UPDATE captured; saw: ${calls.map((c) => c.sql).join(" | ")}`);

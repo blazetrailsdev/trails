@@ -12,7 +12,14 @@ version, by `.github/workflows/release.yml`.
    sweep runs (the parity suites, Quickstart, SQLite `:memory:`, MariaDB
    prepared statements, the adapter suites, the Vite bundle check, Bun Tests)
    plus the Website build. All but Bun Tests block the merge. The `release`
-   label does the same on any other PR. Merge it when green.
+   label does the same on any other PR. Preflight's "Every package on main is
+   at the release version" compares the PR with `main` as it is when the step
+   runs, and `release-tag.yml` re-runs the CI of every open release PR when a
+   push to `main` changes a `packages/*/package.json`. So a package merged
+   while the release PR is open turns its `CI` check pending, then red: merge
+   `main` into the branch and run `pnpm release:version <version>` again. Do
+   not merge the release PR in the few seconds between such a push and the
+   re-run; `release-tag.yml` refuses to tag that commit. Merge it when green.
 2. `.github/workflows/release-tag.yml` tags the merge commit `v<version>` and
    dispatches `release.yml` and `release-perf.yml` on the tag. It runs on any
    push to `main` that changes a `packages/*/package.json`, and does nothing
@@ -61,8 +68,10 @@ and force-pushing `refs/heads/release/v*` to repository admins, who bypass it;
 nobody else can start an rc publish.
 
 Run `pnpm release:bootstrap` before pushing the release branch: a package npm
-does not have cannot be published by trusted publishing, and the job's
-"Every package is bootstrapped" step fails naming it.
+does not have cannot be published by trusted publishing. The job's "Every
+package is bootstrapped" step covers both an rc and a tag: it waits up to 10
+minutes for npm to list a package that was just bootstrapped, then fails naming
+the ones still missing, before anything is published.
 
 ## Dist-tags
 

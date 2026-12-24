@@ -48,10 +48,11 @@ if [ ${#missing[@]} -eq 0 ] && [ ${#unknown[@]} -eq 0 ]; then
 fi
 
 [ -z "$(git status --porcelain)" ] || { echo "Working tree not clean." >&2; exit 1; }
-echo "Checking npm login..."
-npm whoami >/dev/null 2>&1 || { echo "::release-time $(date -u +%Y-%m-%dT%H:%M:%SZ)"; npm login --auth-type=web; }
 
+# with_approval <what npm is asked for> <command...>
 with_approval() {
+  local what=$1
+  shift
   local log="$TMPDIR_PACK/approval.log" attempt issued status
   for attempt in 1 2; do
     issued=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -59,9 +60,9 @@ with_approval() {
     status=0
     { "$@" 2>&1 1>&3 | tee "$log" >&2; } 3>&1 || status=$?
     [ "$status" = 0 ] && return 0
-    grep -q '404 Not Found - GET .*/-/v1/done' "$log" || return 1
-    [ "$attempt" = 2 ] && { echo "npm approval expired (link issued ${issued:11:5} UTC, ~5 min lifetime)" >&2; return 1; }
-    echo "approval $attempt expired; asking again"
+    grep -qE '404 Not Found - GET .*/-/v1/done|Exit handler never called' "$log" || return 1
+    [ "$attempt" = 2 ] && { echo "::release-error npm $what expired unapproved (link issued ${issued:11:5} UTC, ~5 min lifetime)" >&2; return 1; }
+    echo "$what $attempt expired; asking again"
   done
 }
 
@@ -76,7 +77,12 @@ if [ ${#missing[@]} -gt 0 ]; then
 echo "Installing and building the workspace (several minutes)..."
 pnpm install --frozen-lockfile
 pnpm build
+fi
 
+echo "Checking npm login..."
+npm whoami >/dev/null 2>&1 || with_approval login npm login --auth-type=web
+
+if [ ${#missing[@]} -gt 0 ]; then
 remaining=("${missing[@]}")
 while [ ${#remaining[@]} -gt 0 ]; do
   next=()
@@ -90,7 +96,7 @@ while [ ${#remaining[@]} -gt 0 ]; do
     if [ "$blocked" = 1 ]; then next+=("$name"); continue; fi
     tarball=$(cd "$(dir_of "$name")" && pnpm pack --pack-destination "$TMPDIR_PACK" | tail -1)
     echo "Publishing $name@$version (npm asks for 2FA: a code, or a browser link for a passkey)."
-    with_approval npm publish "$tarball" --access public --tag alpha
+    with_approval approval npm publish "$tarball" --access public --tag alpha
     progressed=1
   done
   [ "$progressed" = 1 ] || { echo "Dependency cycle among: ${next[*]}" >&2; exit 1; }

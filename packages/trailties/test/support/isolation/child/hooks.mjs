@@ -1,12 +1,16 @@
 import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = new URL("../../../../../../", import.meta.url).href;
 const TMP = `${ROOT}tmp/`;
 const FALLBACK = `${ROOT}packages/trailties/package.json`;
 const VITEST = pathToFileURL(realpathSync(fileURLToPath(`${ROOT}node_modules/vitest`))).href;
-const CACHE = fileURLToPath(`${TMP}isolation-resolve-cache.json`);
+const CACHE = join(
+  process.env.ISOLATION_TEMPLATES ?? fileURLToPath(TMP),
+  "isolation-resolve-cache.json",
+);
 const LIB = /^(.*\/packages\/[^/]+)\/lib\/(.+?)(?:\.d)?\.[jt]s$/;
 const isRunner = process.argv[1] === fileURLToPath(new URL("runner.mjs", import.meta.url));
 
@@ -64,7 +68,7 @@ registerHooks({
 });
 
 process.on("exit", () => {
-  if (Object.keys(added).length === 0 || !existsSync(fileURLToPath(TMP))) return;
+  if (Object.keys(added).length === 0 || !existsSync(dirname(CACHE))) return;
   const merged = read();
   for (const [parent, entries] of Object.entries(added))
     Object.assign((merged[parent] ??= {}), entries);

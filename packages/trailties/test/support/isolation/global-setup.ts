@@ -1,5 +1,5 @@
-export default async function setup(): Promise<void> {
-  const { env: ENV } = await import("@blazetrails/ruby-compat/process-adapter");
+export default async function setup(): Promise<(() => Promise<void>) | undefined> {
+  const { env: ENV, setEnv } = await import("@blazetrails/ruby-compat/process-adapter");
   if (ENV["ISOLATION_TEST"] != null) return;
   const { Dir } = await import("@blazetrails/ruby-compat/dir");
   const { File } = await import("@blazetrails/ruby-compat/file");
@@ -7,12 +7,11 @@ export default async function setup(): Promise<void> {
   const { AppGenerator } = await import("../../../lib/generators/trails/app/app-generator.js");
   const { Paths, TRAILS_FRAMEWORK_ROOT } = await import("./paths.js");
 
+  await FileUtils.mkdirPAsync(File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
+  const templates = Dir.mktmpdir("templates", File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
+  setEnv("ISOLATION_TEMPLATES", templates);
   const appTemplatePath = Paths.prototype.appTemplatePath();
-
-  await FileUtils.rmRfAsync(appTemplatePath);
   await FileUtils.mkdirPAsync(appTemplatePath);
-
-  await FileUtils.rmRfAsync(File.join(TRAILS_FRAMEWORK_ROOT, "tmp/isolation-resolve-cache.json"));
 
   const pwd = Dir.pwd();
   try {
@@ -59,10 +58,17 @@ import "@blazetrails/trailties/all";\n`,
   if (externalized === viteConfig) throw new Error(`${viteConfigPath} has no \`test\` block`);
   await File.writeAsync(viteConfigPath, externalized);
 
-  await FileUtils.lnSfAsync(
-    File.join(TRAILS_FRAMEWORK_ROOT, "packages/trailties/node_modules"),
-    File.join(TRAILS_FRAMEWORK_ROOT, "tmp/node_modules"),
-  );
+  const nodeModules = File.join(TRAILS_FRAMEWORK_ROOT, "tmp/node_modules");
+  if (!File.isSymlink(nodeModules)) {
+    try {
+      await FileUtils.lnSAsync(
+        File.join(TRAILS_FRAMEWORK_ROOT, "packages/trailties/node_modules"),
+        nodeModules,
+      );
+    } catch (error) {
+      if ((error as { code?: string }).code !== "EEXIST") throw error;
+    }
+  }
 
   const workspacePath = File.join(appTemplatePath, "pnpm-workspace.yaml");
   const overrides = Object.entries(
@@ -95,4 +101,8 @@ import "@blazetrails/trailties/all";\n`,
     await FileUtils.mkdirPAsync(File.dirname(File.join(appTemplatePath, "node_modules", name)));
     await FileUtils.lnSfAsync(target, File.join(appTemplatePath, "node_modules", name));
   }
+
+  return async () => {
+    await FileUtils.rmRfAsync(templates);
+  };
 }

@@ -38,6 +38,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile
       - name: Set the rc version
         id: rc
@@ -111,7 +112,7 @@ jobs:
     needs: pack
     if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     environment: release
     permissions:
       id-token: write
@@ -154,23 +155,34 @@ jobs:
             test "v$(tar -xzOf "$f" package/package.json | jq -r .version)" = "$GITHUB_REF_NAME"
           done
       - name: Every package is bootstrapped
-        if: github.ref_type == 'branch'
         working-directory: ${{ runner.temp }}/tarballs
         run: |
           set -euo pipefail
-          missing=0
+          missing=()
           for f in *.tgz; do
-            name="$(tar -xzOf "$f" package/package.json | jq -r .name)"
-            if ! err="$(npm view "$name" name 2>&1 >/dev/null)"; then
+            missing+=("$(tar -xzOf "$f" package/package.json | jq -r .name)")
+          done
+          # npm lists a first publish some 5 minutes after it.
+          for attempt in $(seq 1 21); do
+            unlisted=()
+            for name in "${missing[@]}"; do
+              err="$(npm view "$name" name 2>&1 >/dev/null)" && continue
               if ! grep -q E404 <<<"$err"; then
                 echo "$err" >&2
                 exit 1
               fi
-              echo "::error::$name is not on npm; run pnpm release:bootstrap (docs/releasing.md, Adding a package) before pushing the release branch"
-              missing=1
-            fi
+              unlisted+=("$name")
+            done
+            [ ${#unlisted[@]} -gt 0 ] || exit 0
+            missing=("${unlisted[@]}")
+            [ "$attempt" = 21 ] && break
+            echo "npm does not list ${missing[*]} yet; asking again in 30s"
+            sleep 30
           done
-          exit "$missing"
+          for name in "${missing[@]}"; do
+            echo "::error::$name is not on npm after 10 minutes, so nothing was published; run pnpm release:bootstrap (docs/releasing.md, Adding a package), then re-run this job"
+          done
+          exit 1
       - name: Publish
         working-directory: ${{ runner.temp }}/tarballs
         run: |
@@ -212,6 +224,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: scripts/release/registry-check.sh "${GITHUB_REF_NAME#v}"
 
   latest:
