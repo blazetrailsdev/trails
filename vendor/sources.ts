@@ -2197,7 +2197,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/flippercloud/flipper.git",
-      // RFC 0407 (flipper-gem-port).
       ref: "v1.5.1",
     },
     packages: [
