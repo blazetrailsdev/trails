@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "../lib/argument-error.js";
 import { BigDecimal, toD } from "../lib/big-decimal.js";
+import { Rational } from "../lib/rational.js";
 
 describe("BigDecimal", () => {
   it("sign answers the VP_SIGN code", () => {
@@ -562,6 +563,27 @@ describe("BigDecimal#round's mode", () => {
       }
     }
     expect(() => new BigDecimal("1.5").round(0, ":even")).toThrow("invalid rounding mode (even)");
+  });
+});
+
+describe("#to_d", () => {
+  it("converts each Numeric, a String and nil", () => {
+    expect(toD(1.5).inspect()).toBe("0.15e1");
+    expect(toD(0.1).inspect()).toBe("0.1e0");
+    expect(toD(3).inspect()).toBe("0.3e1");
+    expect(toD(10n ** 20n).inspect()).toBe("0.1e21");
+    expect(toD(null).inspect()).toBe("0.0");
+    expect(toD("1x").inspect()).toBe("0.1e1");
+    const d = new BigDecimal("2.5");
+    expect(toD(d)).toBe(d);
+  });
+
+  it("requires a precision for a Rational", () => {
+    expect(toD(new Rational(1, 3), 4).inspect()).toBe("0.3333e0");
+    expect(() => toD(new Rational(1, 3))).toThrow(ArgumentError);
+    expect(() => toD(new Rational(1, 3))).toThrow(
+      "wrong number of arguments (given 0, expected 1)",
+    );
   });
 });
 

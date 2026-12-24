@@ -4,7 +4,7 @@ import { numericAbs, toI } from "@blazetrails/ruby-compat/numeric";
 export const fr: Record<string, unknown> = {
   number: {
     nth: {
-      ordinals: (_key: unknown, { number }: { number?: unknown }) => {
+      ordinals: (_key: unknown, { number }: { number: unknown }) => {
         if (numericAbs(toI(number)) === 1) {
           return "er";
         } else {
@@ -12,7 +12,7 @@ export const fr: Record<string, unknown> = {
         }
       },
 
-      ordinalized: (_key: unknown, { number }: { number?: unknown }) =>
+      ordinalized: (_key: unknown, { number }: { number: unknown }) =>
         `${number}${ActiveSupport.Inflector.ordinal(number as number)}`,
     },
   },

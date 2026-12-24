@@ -120,12 +120,12 @@ describe("plural rules", () => {
     );
   });
 
-  it("OneFewOther refuses a Rational, as Rational#to_d without a precision does", () => {
+  it("OneFewOther refuses a Rational, whose to_d requires a precision", () => {
     const rationals = COUNTS.filter(([, count]) => count instanceof Rational);
     expect(rationals).not.toHaveLength(0);
     for (const [title, count] of rationals) {
       expect(() => OneFewOther.rule()(count), title).toThrow(
-        "can't omit precision for a Rational.",
+        "wrong number of arguments (given 0, expected 1)",
       );
     }
   });

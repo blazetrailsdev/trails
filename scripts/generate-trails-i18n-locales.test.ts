@@ -47,7 +47,6 @@ async function load(file: string): Promise<Record<string, unknown>> {
 
 type Rules = Record<string, { rule(): (count: unknown) => unknown }>;
 
-/** The ported rule modules, by the name each Ruby file calls them. */
 async function ruleModules(): Promise<Rules> {
   const shared = await readdir(path.join(OUT, "../common-pluralizations"));
   const modules = await Promise.all(

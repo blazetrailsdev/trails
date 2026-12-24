@@ -1404,8 +1404,6 @@ export function main(
         totalValueMismatch++;
       };
 
-      // A spec's own example outranks an `it_behaves_like` copy of the same path:
-      // the copy can still be credited against the shared TS case.
       const ownFirst = [
         ...[...file.testCases.keys()].filter((ri) => !file.testCases[ri].shared),
         ...[...file.testCases.keys()].filter((ri) => !!file.testCases[ri].shared),

@@ -1401,7 +1401,6 @@ function literalValue(expr: ts.Expression): string | null {
  */
 type IterableElement = {
   scalar: string | null;
-  /** The scalar's bound form, where it is not the string itself. */
   inspected?: InspectedValue | null;
   tuple: (BoundValue | null)[] | null;
   /**
@@ -1420,7 +1419,6 @@ type IterableElement = {
 type BoundValue =
   string | InspectedValue | { readonly keys: readonly string[] } | { readonly length: number };
 
-/** A number or `null` member: its `${...}` text, and what `rbInspect` answers for it. */
 type InspectedValue = { readonly text: string; readonly inspect: string };
 
 function boundText(bound: BoundValue | null | undefined): string | null {
@@ -1428,10 +1426,6 @@ function boundText(bound: BoundValue | null | undefined): string | null {
   return bound != null && "text" in bound ? bound.text : null;
 }
 
-/**
- * A number, `null`, or ruby-compat's `toF(n)` (a Float even where integral), as
- * extract-ruby-tests.rb's `LoopNumber` and `LOOP_FALSY` hold the Ruby member.
- */
 function inspectedValue(expr: ts.Expression): InspectedValue | null {
   const e = unwrapExpression(expr);
   if (ts.isNumericLiteral(e)) return { text: e.text, inspect: e.text };

@@ -1,6 +1,6 @@
 /* eslint-disable blazetrails/ruby-compat-native-required -- the remainder of a Float or a BigDecimal is an object, which Array#include? compares by `==` */
 import { aryIncludes } from "@blazetrails/ruby-compat/array";
-import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
+import { toD } from "@blazetrails/ruby-compat/big-decimal";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { numericModulo, toI } from "@blazetrails/ruby-compat/numeric";
 import { rbCNumeric } from "@blazetrails/ruby-compat/numeric-class";
@@ -15,7 +15,7 @@ export class OneFewOther {
     return (n) => {
       if (!rbObjIsKindOf(n, rbCNumeric)) return ":other";
 
-      const frac = new BigDecimal(n as number).mod(1);
+      const frac = toD(n).mod(1);
 
       if (!frac.isZero()) {
         n = toI(frac.toString().split(".").at(-1));

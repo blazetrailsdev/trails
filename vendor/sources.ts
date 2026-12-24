@@ -1707,7 +1707,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/svenfuchs/rails-i18n.git",
-      // rails-i18n is not in vendor/rails/v8.1.4.1/Gemfile.lock; the pin's authority is RFC 0422.
       ref: "v8.1.2",
     },
     packages: [

@@ -917,13 +917,21 @@ const INTERPRET_LOOSELY_REGEX =
   /^[ \t\n\v\f\r]*[+-]?(?:\d(?:_?\d)*(?:\.(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?/;
 
 /**
- * Ruby's `String#to_d` (`vendor/ruby/v3.3.11/ext/bigdecimal/lib/bigdecimal/util.rb:72`).
+ * Ruby's `Integer#to_d` (`vendor/ruby/v3.3.11/ext/bigdecimal/lib/bigdecimal/util.rb:23`), with
+ * the Float (`:50`), String (`:72`), BigDecimal (`:110`), Rational (`:132`) and nil
+ * (`:182`) forms.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function toD(str: string): BigDecimal {
-  return BigDecimal.interpretLoosely(str);
+export function toD(x: unknown, precision?: number): BigDecimal {
+  if (typeof x === "string") return BigDecimal.interpretLoosely(x);
+  if (x == null) return new BigDecimal(0);
+  if (x instanceof BigDecimal) return x;
+  if (x instanceof Rational && precision === undefined) {
+    throw new ArgumentError("wrong number of arguments (given 0, expected 1)");
+  }
+  return new BigDecimal(x as number, precision);
 }
 
 classpaths.set(BigDecimal, { path: "BigDecimal", permanent: true });

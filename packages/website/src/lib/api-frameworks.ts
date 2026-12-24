@@ -30,7 +30,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
     packages: [
       { dir: "activerecord", includes: ["arel"] },
       { dir: "activemodel" },
-      { dir: "activesupport", includes: ["i18n", "tzinfo", "connection-pool"] },
+      { dir: "activesupport", includes: ["i18n", "trails-i18n", "tzinfo", "connection-pool"] },
       { dir: "actionpack", includes: ["useragent"] },
       { dir: "actionview", includes: ["builder", "html-sanitizer"] },
       { dir: "actionmailer" },
@@ -86,7 +86,6 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
     packages: [
       { dir: "devise", includes: ["warden", "orm-adapter", "responders", "bcrypt"] },
       { dir: "devise-i18n" },
-      { dir: "trails-i18n" },
       { dir: "devise-invitable" },
       { dir: "devise-passwordless" },
       { dir: "devise-security" },
