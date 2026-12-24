@@ -131,6 +131,24 @@ describe("Thread.handleInterrupt masks (trails)", () => {
     expect(log).toEqual(["ran", "ensure"]);
   });
 
+  it("a nested immediate mask delivers what any enclosing mask holds", async () => {
+    const log: string[] = [];
+    const immediate = () =>
+      Thread.handleInterrupt({ Exception: "immediate" }, () =>
+        tick().then(() => log.push("inner")),
+      );
+    const nested = (hold: () => unknown) =>
+      Thread.handleInterrupt(never, async () => {
+        await hold();
+        await Thread.handleInterrupt(never, immediate);
+        log.push("after");
+      });
+    await expect(nested(() => Thread.current().raise("stop"))).rejects.toThrow("stop");
+    const timeout = () => Timeout.timeout(0.01, null, null, sleep);
+    await expect(nested(timeout)).rejects.toThrow("execution expired");
+    expect(log).toEqual([]);
+  });
+
   it("join waits for the ensure of a thread that kills itself", async () => {
     const log: string[] = [];
     const th = new Thread(async () => {

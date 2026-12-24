@@ -1,4 +1,3 @@
-import { ArgumentError } from "./argument-error.js";
 import { Digest } from "./digest.js";
 import { Encoding } from "./encoding.js";
 import { Errno } from "./errno.js";
@@ -250,7 +249,7 @@ export class PStore {
 
   /**
    * `load_data` (`vendor/ruby/v3.3.11/lib/pstore.rb:648`). `Marshal.load` reads
-   * bytes and not an IO, so the `EOFError` of `:654` is its "too short" error.
+   * bytes and not an IO, so the `EOFError` of `:654` is the empty file.
    */
   private async loadData(
     file: File,
@@ -258,15 +257,8 @@ export class PStore {
   ): Promise<[table: Table, checksum?: Uint8Array, size?: number]> {
     const data = (await file.readAsync()) as Uint8Array;
     if (readOnly) {
-      let table: unknown;
-      try {
-        table = this.load(data);
-        if (!(table instanceof Hash)) throw new PStoreError("PStore file seems to be corrupted.");
-      } catch (error) {
-        const eof = error instanceof ArgumentError && error.message === "marshal data too short";
-        if (!eof) throw error;
-        table = new Hash();
-      }
+      const table = data.length === 0 ? new Hash() : this.load(data);
+      if (!(table instanceof Hash)) throw new PStoreError("PStore file seems to be corrupted.");
       return [table as Table];
     } else {
       let table: unknown;

@@ -151,7 +151,7 @@ function _executeInterrupts(
   bodies = _currentBodies(),
   scope: object = maskStack,
 ): PendingInterrupt | undefined {
-  for (const target of [th, ...bodies, scope]) {
+  for (const target of [th, ...bodies, ..._withEnclosing(scope)]) {
     const queue = _pendingInterruptQueue.get(target);
     const i = queue?.findIndex(({ raised }) => !_isInterruptHeld(maskStack, raised, blocking));
     if (i == null || i < 0) continue;
@@ -190,13 +190,16 @@ interface BlockedBody {
 }
 
 let _body: AsyncContext<BlockedBody> | null = null;
-const _enclosingBody = new WeakMap<object, BlockedBody>();
+const _enclosing = new WeakMap<object, object>();
+
+function _withEnclosing<T extends object>(innermost: T | undefined): T[] {
+  const chain: T[] = [];
+  for (let o = innermost; o; o = _enclosing.get(o) as T | undefined) chain.push(o);
+  return chain;
+}
 
 function _currentBodies(): BlockedBody[] {
-  const bodies: BlockedBody[] = [];
-  let body = currentSlot() && _body!.getStore();
-  for (; body; body = _enclosingBody.get(body)) bodies.push(body);
-  return bodies;
+  return _withEnclosing(currentSlot() && _body!.getStore());
 }
 
 /**
@@ -215,7 +218,7 @@ export function runBody<T>(
   const maskStack = _currentMaskStack();
   _pendingInterruptMaskStack.set(body, [...maskStack]);
   const enclosing = _body!.getStore();
-  if (enclosing) _enclosingBody.set(body, enclosing);
+  if (enclosing) _enclosing.set(body, enclosing);
   return rbEnsure(
     () => _body!.run(body, block),
     () => _handUp(body, maskStack),
@@ -301,7 +304,10 @@ export class Thread<R = unknown> {
     });
     const maskStack = _masks ? [...outer, maskArg] : targets.at(-1)!;
     const rest = _masks ? outer : maskStack;
+    if (_masks) _enclosing.set(maskStack, outer);
     const run = () => {
+      const pending = _executeInterrupts(false, maskStack, th, bodies);
+      if (pending) throw pending.raised;
       const result = block();
       const thenable = typeof (result as PromiseLike<T> | null)?.then === "function";
       return thenable ? (Promise.resolve(result) as T) : result;

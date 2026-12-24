@@ -42,6 +42,8 @@ describe("PStore (trails)", () => {
         new PStore.Error("PStore file seems to be corrupted."),
       );
     }
+    await File.writeAsync(file, '\x04\x08{\x06I"\x06a');
+    await expect(pstore.transaction(true, () => {})).rejects.toThrow("marshal data too short");
     const missing = PStore.new("/no/such/dir/store");
     await expect(missing).rejects.toThrow("directory /no/such/dir does not exist");
   });
