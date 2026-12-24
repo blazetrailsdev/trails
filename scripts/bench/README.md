@@ -61,9 +61,10 @@ pairs the two builds as `actionview-form-helpers.mts` does. `actionpack-form-url
 cases on the Rails in `vendor/rails`, and needs the gems Action Pack depends on.
 
 `chat-request-copies.mts` times the copies and casts behind one page of `examples/chat`: the hex of
-a cached fragment (`unpack1 "H*"`), `dup` of a sanitizer allow-list, `String#b` and
-`Coder#dumpCompressed` of a fragment, a timestamp column's cast, and `is_a?`. Given the path of
-another built checkout, it pairs the two builds as `actionview-form-helpers.mts` does.
+a cached fragment (`unpack1 "H*"`), Base64 of 20 KB and of a CSRF token (`pack "m"`), `dup` of a
+sanitizer allow-list, `String#b` and `Coder#dumpCompressed` of a fragment, a timestamp column's
+cast, and `is_a?`. Given the path of another built checkout, it pairs the two builds as
+`actionview-form-helpers.mts` does.
 
 ## conduit
 

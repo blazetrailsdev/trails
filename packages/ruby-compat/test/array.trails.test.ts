@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Hash } from "../lib/hash.js";
 import { ArgumentError } from "../lib/argument-error.js";
 import { TypeError } from "../lib/type-error.js";
@@ -124,6 +124,38 @@ describe("Array#pack", () => {
     expect(pack([Uint8Array.of(0x80, 0xff)], "m0")).toBe("gP8=");
     expect(pack(["\xff"], "m0")).toBe("w78=");
     expect(pack(["café ☃"], "m")).toBe("Y2Fmw6kg4piD\n");
+  });
+
+  it("encodes m through toBase64 as the byte loop does, and u through the loop alone", () => {
+    const every = Uint8Array.from({ length: 300 }, (_, i) => i * 7);
+    const packAll = (fmt: string) =>
+      Array.from({ length: 300 }, (_, i) => pack([every.subarray(i % 5, i)], fmt));
+    const formats = ["m", "m0", "m6", "m10", "m90", "u", "u30"];
+
+    const toBase64 = vi.spyOn(Uint8Array.prototype, "toBase64");
+    let native: (string | Uint8Array)[][];
+    let calls: number[];
+    try {
+      calls = ["m0", "m", "u"].map((fmt) => {
+        toBase64.mockClear();
+        pack([every], fmt);
+        return toBase64.mock.calls.length;
+      });
+      native = formats.map(packAll);
+    } finally {
+      toBase64.mockRestore();
+    }
+    expect(calls).toEqual([1, 7, 0]);
+
+    const descriptor = Object.getOwnPropertyDescriptor(Uint8Array.prototype, "toBase64")!;
+    let looped: (string | Uint8Array)[][];
+    try {
+      Reflect.deleteProperty(Uint8Array.prototype, "toBase64");
+      looped = formats.map(packAll);
+    } finally {
+      Object.defineProperty(Uint8Array.prototype, "toBase64", descriptor);
+    }
+    expect(native).toEqual(looped);
   });
 
   it("packs the HTTP Basic credential Rack::Test builds", () => {
