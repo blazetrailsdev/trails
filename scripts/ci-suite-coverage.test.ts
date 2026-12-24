@@ -2080,8 +2080,27 @@ describe("CI runs every tooling test suite", () => {
   });
 
   it("restores the tzinfo-data cache before every step that runs build:data", async () => {
-    const RUNS_BUILD_DATA =
-      /\bbuild:data\b|\bpnpm (run )?(build|typecheck|test)\s*($|[;&|])|\bplayground:build\b/m;
+    const runsBuildData = (run: string) =>
+      /\bbuild:data\b|\bplayground:build\b/.test(run) ||
+      [
+        ...run.matchAll(
+          /\bpnpm\s+((?:-\S+\s+(?:[^-\s]\S*\s+)??|run\s+)*)(?:build|typecheck|test)\s*(?:$|[;&|])/gm,
+        ),
+      ].some(([, flags]) => {
+        const only = /(?:-C|--dir|-F|--filter)[\s=]"?([^\s"]+)/.exec(flags)?.[1];
+        return only === undefined || only.endsWith("...") || /(^|\/)tzinfo$/.test(only);
+      });
+    for (const run of [
+      "pnpm build",
+      "pnpm run build",
+      "pnpm -r build",
+      "pnpm -C packages/tzinfo build",
+      "pnpm --filter @blazetrails/tzinfo build",
+      'pnpm --filter "@blazetrails/rackup..." build',
+    ]) {
+      expect(runsBuildData(run), run).toBe(true);
+    }
+    expect(runsBuildData("pnpm --filter @blazetrails/ruby-compat build")).toBe(false);
     const RESTORES = /^\.\/\.github\/actions\/cache-(build|tzinfo-data)$/;
     const PUBLISHES_UNCACHED = "release.yml pack";
     const dir = path.dirname(CI_YML);
@@ -2092,7 +2111,7 @@ describe("CI runs every tooling test suite", () => {
         jobs?: Record<string, { steps?: { run?: string; uses?: string }[] }>;
       };
       for (const [job, { steps = [] }] of Object.entries(jobs)) {
-        const first = steps.findIndex((s) => RUNS_BUILD_DATA.test(s.run ?? ""));
+        const first = steps.findIndex((s) => runsBuildData(s.run ?? ""));
         if (first === -1) continue;
         found++;
         if (!steps.slice(0, first).some((s) => RESTORES.test(s.uses ?? ""))) {
@@ -2114,17 +2133,19 @@ describe("CI runs every tooling test suite", () => {
     { timeout: 60_000 },
     async () => {
       const runGate = await gateRunner();
-      const zeitwerk = (await runGate("packages/zeitwerk/lib/a.ts")).unit_packages.split(" ");
-      expect(zeitwerk).toEqual(
-        expect.arrayContaining([
-          "packages/lograge",
-          "packages/omniauth",
-          "packages/vite-plugin-trails",
-          "packages/zeitwerk",
-        ]),
+      const trailties =
+        "packages/actionmailer packages/controller-testing packages/devise-i18n packages/dotenv " +
+        "packages/jbuilder packages/lograge packages/omniauth packages/omniauth-oauth2 " +
+        "packages/omniauth-openid packages/omniauth-rails-csrf-protection packages/pundit " +
+        "packages/responders packages/stimulus packages/vite-assets packages/vite-plugin-trails " +
+        "packages/vite-trails";
+      expect((await runGate("packages/trailties/lib/a.ts")).unit_packages).toBe(trailties);
+      expect((await runGate("packages/zeitwerk/lib/a.ts")).unit_packages).toBe(
+        `${trailties} packages/zeitwerk`,
       );
-      const trailties = (await runGate("packages/trailties/lib/a.ts")).unit_packages.split(" ");
-      expect(trailties).toEqual(zeitwerk.filter((p) => p !== "packages/zeitwerk"));
+      expect((await runGate("packages/useragent/lib/a.ts")).unit_packages.split(" ")).toContain(
+        "examples/chat/packages/platform-agent",
+      );
       expect((await runGate("packages/nokogiri/lib/a.ts")).unit_packages.split(" ")).toContain(
         "packages/vite-plugin-trails",
       );
