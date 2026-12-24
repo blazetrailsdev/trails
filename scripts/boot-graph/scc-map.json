@@ -1530,6 +1530,14 @@
       "module": "string/method-table.js",
       "scc": 0
     },
+    "rbDefineModule": {
+      "module": "include.js",
+      "scc": 2
+    },
+    "rbDefineModuleUnder": {
+      "module": "include.js",
+      "scc": 2
+    },
     "rbEnsure": {
       "module": "ensure.js",
       "scc": null
