@@ -140,7 +140,6 @@ export class Parser {
     });
   }
 
-  /** @missingRailsArgs append_separator — CONVERGEABLE call-args-reads-a-frozen-string-literal-as-its-literal */
   static stringify(nodes: Node | null | (Node | null)[], options: StringifyOptions = {}): string {
     const string: StringBuffer = { pieces: [], bytesize: 0 };
     const state: StringifyState = {};
@@ -322,10 +321,7 @@ export class Parser {
     }
   }
 
-  /**
-   * @internal
-   * @missingRailsArgs append_separator — CONVERGEABLE call-args-reads-a-frozen-string-literal-as-its-literal
-   */
+  /** @internal */
   private static stringifyToken(
     string: StringBuffer,
     state: StringifyState,
