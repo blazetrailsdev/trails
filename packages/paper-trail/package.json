@@ -1,0 +1,92 @@
+{
+  "name": "@blazetrails/paper-trail",
+  "version": "0.1.0-alpha0.18",
+  "description": "Track changes to your models, for auditing or versioning, mirroring the paper_trail gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/paper-trail"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/paper-trail#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./vitest": {
+      "types": "./dist/frameworks/vitest.d.ts",
+      "default": "./dist/frameworks/vitest.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc && pnpm build:templates",
+    "build:templates": "rm -rf dist/.trails && node -e \"require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\\\.ts$/.test(source) })\" && trails-tsc-views build-templates dist/generators"
+  },
+  "dependencies": {
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/arel": "workspace:*",
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "peerDependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "vitest": ">=5"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/actionpack": {
+      "optional": true
+    },
+    "@blazetrails/trailties": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activejob": "workspace:*",
+    "@blazetrails/controller-testing": "workspace:*",
+    "@blazetrails/i18n": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/rack-test": "workspace:*",
+    "@blazetrails/rackup": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/tzinfo": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "paper-trail",
+      "ref": "v17.0.1",
+      "sha": "eda55aff66fe78d217a5ba07c40135da4ab33d4c"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

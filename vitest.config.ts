@@ -354,6 +354,10 @@ const alias = {
     __dirname,
     "packages/activerecord/lib/encryption/index.ts",
   ),
+  "@blazetrails/activerecord/connection-adapters/":
+    path.resolve(__dirname, "packages/activerecord/lib/connection-adapters") + "/",
+  "@blazetrails/activerecord/type/":
+    path.resolve(__dirname, "packages/activerecord/lib/type") + "/",
   "@blazetrails/activerecord-cli/ts-plugin": path.resolve(
     __dirname,
     "packages/activerecord-cli/lib/ts-plugin.ts",
@@ -581,6 +585,7 @@ const alias = {
   "@blazetrails/devise/": path.resolve(__dirname, "packages/devise/lib") + "/",
   "@blazetrails/devise-invitable/": path.resolve(__dirname, "packages/devise-invitable/lib") + "/",
   "@blazetrails/devise-security/": path.resolve(__dirname, "packages/devise-security/lib") + "/",
+  "@blazetrails/paper-trail/": path.resolve(__dirname, "packages/paper-trail/lib") + "/",
   "@blazetrails/rails-email-validator/":
     path.resolve(__dirname, "packages/rails-email-validator/lib") + "/",
   "@blazetrails/pagy/": path.resolve(__dirname, "packages/pagy/lib") + "/",
@@ -768,6 +773,14 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/devise-invitable$/,
     replacement: path.resolve(__dirname, "packages/devise-invitable/lib/index.ts"),
+  },
+  {
+    find: /^@blazetrails\/paper-trail$/,
+    replacement: path.resolve(__dirname, "packages/paper-trail/lib/index.ts"),
+  },
+  {
+    find: /^@blazetrails\/paper-trail\/vitest$/,
+    replacement: path.resolve(__dirname, "packages/paper-trail/lib/frameworks/vitest.ts"),
   },
   {
     find: /^@blazetrails\/devise-security$/,
@@ -1038,6 +1051,7 @@ export default defineConfig({
                   "packages/devise-invitable/test/**/*.test.ts",
                   "packages/devise-passwordless/test/**/*.test.ts",
                   "packages/devise-security/test/**/*.test.ts",
+                  "packages/paper-trail/test/**/*.test.ts",
                   "packages/activestorage/test/**/*.test.ts",
                   "packages/actionmailbox/test/**/*.test.ts",
                   "packages/actiontext/test/**/*.test.ts",
@@ -1059,6 +1073,7 @@ export default defineConfig({
             "packages/devise-invitable/test/generators.test.ts",
             "packages/devise-passwordless/test/generators/**",
             "packages/devise-security/test/test-install-generator.test.ts",
+            "packages/paper-trail/test/generators/**/*.test.ts",
             "packages/responders/test/generators/**",
           ],
           // Phase 0 sqlite template-clone (perf): build the canonical schema
@@ -1174,6 +1189,7 @@ export default defineConfig({
             "packages/devise-passwordless/**",
             "packages/devise-i18n/test/generators/**",
             "packages/devise-security/**",
+            "packages/paper-trail/**",
             "packages/activestorage/**",
             "packages/actionmailbox/**",
             "packages/actiontext/**",
@@ -1278,6 +1294,7 @@ export default defineConfig({
             "packages/devise-invitable/test/generators.test.ts",
             "packages/devise-passwordless/test/generators/**/*.test.ts",
             "packages/devise-security/test/test-install-generator.test.ts",
+            "packages/paper-trail/test/generators/**/*.test.ts",
             "packages/responders/test/generators/**/*.test.ts",
             "packages/stimulus/test/generator.test.ts",
             "packages/jbuilder/test/jbuilder-generator.test.ts",

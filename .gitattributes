@@ -25,6 +25,8 @@ packages/actionpack/test/fixtures/公共/**/*.gz binary
 packages/actionpack/test/fixtures/公共/**/*.br binary
 # Byte-for-byte copies of vendor/mail/2.9.0/spec/fixtures: the CRLF and LF emails differ only in line endings.
 packages/mail/test/fixtures/** binary
+# A versions table written by the Ruby gem (versions.rb beside it).
+packages/paper-trail/test/fixtures/ruby-written/versions.sqlite3 binary
 # Byte-for-byte copy of vendor/mail/2.9.0/lib/mail/values/unicode_tables.dat: Marshal.load reads it.
 packages/mail/lib/values/unicode_tables.dat binary
 packages/libxml2-wasm/wasm/libxml2raw.mjs -diff linguist-generated

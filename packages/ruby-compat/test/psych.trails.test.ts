@@ -710,3 +710,35 @@ describe("Psych exception class paths", () => {
     }
   });
 });
+
+describe("Psych over a Float", () => {
+  it.each([
+    [new Number(1), "--- 1.0\n"],
+    [new Number(-0), "--- -0.0\n"],
+    [new Number(NaN), "--- .nan\n"],
+    [NaN, "--- .nan\n"],
+    [new Number(Infinity), "--- .inf\n"],
+    [Infinity, "--- .inf\n"],
+    [new Number(-Infinity), "--- -.inf\n"],
+    [-Infinity, "--- -.inf\n"],
+    [[new Number(1), new Number(1e20)], "---\n- 1.0\n- 1.0e+20\n"],
+    [{ x: new Number(2) }, "---\nx: 2.0\n"],
+  ])("dumps %s as %j", async (value, yaml) => {
+    const { Psych } = await import("../lib/psych.js");
+    expect(Psych.dump(value)).toBe(yaml);
+    expect(Psych.safeDump(value)).toBe(yaml);
+  });
+
+  it("dumps a Float key", async () => {
+    const { Psych } = await import("../lib/psych.js");
+    expect(Psych.dump(new Map([[new Number(2), "x"]]))).toBe("---\n2.0: x\n");
+  });
+
+  it("loads a dumped whole Float as a Float", async () => {
+    const { Psych } = await import("../lib/psych.js");
+    const { rbFloatTypeP } = await import("../lib/numeric.js");
+    const loaded = Psych.safeLoad(Psych.dump(new Number(1)));
+    expect(rbFloatTypeP(loaded)).toBe(true);
+    expect(Number(loaded)).toBe(1);
+  });
+});

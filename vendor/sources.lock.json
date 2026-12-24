@@ -228,6 +228,10 @@
       "ref": "43.8.9",
       "sha": "17f05f65a80d8de0748c63c4b2d3190d9e7bcf01"
     },
+    "paper-trail": {
+      "ref": "v17.0.1",
+      "sha": "eda55aff66fe78d217a5ba07c40135da4ab33d4c"
+    },
     "pg": {
       "ref": "v1.6.3",
       "sha": "d4539c25dcc89d47088e1423f8d1915c041920f5"

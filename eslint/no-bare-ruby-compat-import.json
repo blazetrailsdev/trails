@@ -37,6 +37,7 @@
   "omniauth-oauth2",
   "omniauth-openid",
   "omniauth-rails-csrf-protection",
+  "paper-trail",
   "raabro",
   "rack",
   "rack-attack",

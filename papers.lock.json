@@ -793,6 +793,20 @@
         "pagy@43.8.9"
       ]
     },
+    "@blazetrails/paper-trail": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activemodel",
+        "@blazetrails/activerecord",
+        "@blazetrails/activesupport",
+        "@blazetrails/arel",
+        "@blazetrails/date",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "paper-trail@v17.0.1"
+      ]
+    },
     "@blazetrails/pg": {
       "license": "MIT AND (BSD-2-Clause OR Ruby)",
       "dependencies": [

@@ -1655,6 +1655,28 @@
       "toolbox/paginators/offset.ts::OffsetPaginator": "Pagy::OffsetPaginator"
     }
   },
+  "paper-trail": {
+    "rows": 41,
+    "excluded": [],
+    "unwalked": [
+      "serializers/json.ts::JSON",
+      "serializers/yaml.ts::YAML",
+      "version-concern.ts::VersionConcern",
+      "version-number.ts::VERSION"
+    ],
+    "residue": {
+      "frameworks/trails/controller.ts::Controller": "PaperTrail::Trails::Controller",
+      "frameworks/trails/trailtie.ts::Trailtie": "PaperTrail::Trailtie",
+      "frameworks/vitest/helpers.ts::ClassMethods": "PaperTrail::RSpec::Helpers::ClassMethods",
+      "frameworks/vitest/helpers.ts::InstanceMethods": "PaperTrail::RSpec::Helpers::InstanceMethods",
+      "generators/paper-trail/install/install-generator.ts::InstallGenerator": "PaperTrail::InstallGenerator",
+      "generators/paper-trail/migration-generator.ts::MigrationGenerator": "PaperTrail::MigrationGenerator",
+      "generators/paper-trail/update-item-subtype/update-item-subtype-generator.ts::UpdateItemSubtypeGenerator": "PaperTrail::UpdateItemSubtypeGenerator",
+      "has-paper-trail.ts::ClassMethods": "PaperTrail::Model::ClassMethods",
+      "has-paper-trail.ts::InstanceMethods": "PaperTrail::Model::InstanceMethods",
+      "version-concern.ts::ClassMethods": "PaperTrail::VersionConcern::ClassMethods"
+    }
+  },
   "pg": {
     "rows": 35,
     "excluded": ["pg.ts::Constants"],

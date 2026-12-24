@@ -18,6 +18,7 @@ export const STEPS = [
   ["devise-i18n", "build:templates"],
   ["devise-invitable", "build:templates"],
   ["devise-security", "build:templates"],
+  ["paper-trail", "build:templates"],
   ["actiontext", "build:templates"],
   ["actionmailbox", "build:templates"],
   ["turbo", "build:templates"],
@@ -92,6 +93,10 @@ export const IO = {
   "devise-security build:templates": {
     inputs: ["app/views", "lib/generators", "lib/config/locales", ...VIEWS],
     outputs: ["dist/.trails", "dist/app/views", "dist/generators", "dist/config/locales"],
+  },
+  "paper-trail build:templates": {
+    inputs: ["lib/generators", ...VIEWS],
+    outputs: ["dist/generators"],
   },
   "actiontext build:templates": {
     inputs: ["app/views", "lib/generators", "lib/trails/generators", ...VIEWS],

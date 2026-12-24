@@ -1610,6 +1610,7 @@ export default defineConfig(
       "packages/hashie/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-rails-csrf-protection/**/*.{ts,tsx,mts,cts}",
+      "packages/paper-trail/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-openid/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-oauth2/**/*.{ts,tsx,mts,cts}",
       "packages/oauth2/**/*.{ts,tsx,mts,cts}",

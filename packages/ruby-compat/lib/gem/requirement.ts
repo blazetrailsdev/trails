@@ -1,5 +1,5 @@
 import { ArgumentError } from "../argument-error.js";
-import { rbInspect } from "../object.js";
+import { rbInspect, rbObjAsString } from "../object.js";
 import { Version } from "./version.js";
 
 type Op = "=" | "!=" | ">" | "<" | ">=" | "<=" | "~>";
@@ -85,6 +85,16 @@ export class Requirement {
     } else {
       this.requirements = requirements.map((r) => Requirement.parse(r));
     }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  asList(): string[] {
+    return this.requirements.map(([op, version]) => `${op} ${rbObjAsString(version)}`);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  toString(): string {
+    return this.asList().join(", ");
   }
 
   /**

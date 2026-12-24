@@ -28,7 +28,7 @@ import {
 } from "@blazetrails/activesupport";
 import { except } from "@blazetrails/ruby-compat/hash";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { rtest, toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, rtest, toS } from "@blazetrails/ruby-compat/object";
 import { rbRegMatchP } from "@blazetrails/ruby-compat/regexp";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -130,7 +130,7 @@ export abstract class AbstractReflection {
   }
 
   get className(): string {
-    return (this._className ??= toS(
+    return (this._className ??= rbObjAsString(
       this._concrete().options.className ??
         (this as unknown as { deriveClassName(): string }).deriveClassName(),
     ));
