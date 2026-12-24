@@ -39,6 +39,7 @@
   "omniauth-rails-csrf-protection",
   "paper-trail",
   "pundit",
+  "rotp",
   "raabro",
   "rack",
   "rack-attack",

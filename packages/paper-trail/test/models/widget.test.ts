@@ -969,10 +969,7 @@ describe("Widget", { meta: { versioning: true } }, () => {
       const widget = await Widget.create({ updated_at: "2015-01-01 15:00" });
       await widget.paperTrail.updateColumns({ name: "Bugle" });
       const version = (await widget.versions.where({ event: "update" }).last())!;
-      expect((version.created_at as AnyTime).toF()).toBeBetween(
-        Date.now() / 1000 - 5,
-        Date.now() / 1000 + 5,
-      );
+      expect((version.created_at as AnyTime).toF()).toBeWithinDelta(Date.now() / 1000, 5.0);
     });
   });
 

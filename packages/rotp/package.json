@@ -1,0 +1,62 @@
+{
+  "name": "@blazetrails/rotp",
+  "version": "0.1.0-alpha0.18",
+  "description": "HOTP and TOTP one-time passwords for Trails, mirroring Ruby's rotp",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/rotp"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/rotp#readme",
+  "type": "module",
+  "bin": {
+    "rotp": "./bin/rotp.js"
+  },
+  "main": "dist/rotp.js",
+  "types": "dist/rotp.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/rotp.d.ts",
+      "default": "./dist/rotp.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "bin",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "rotp",
+      "ref": "v6.4.0",
+      "sha": "50be75c5214cac20d9a39b59c30e48b738ee09a3"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

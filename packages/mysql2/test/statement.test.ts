@@ -388,7 +388,7 @@ describe("Mysql2::Statement", () => {
     it("should return Float for a FLOAT value", async () => {
       const test_result = await testResult(state.client);
       expect(test_result["float_test"]).toBeExactInstanceOf(rbCFloat);
-      expect(test_result["float_test"]).toSatisfy((v: number) => Math.abs(v - 10.3) <= 1e-5);
+      expect(test_result["float_test"]).toBeWithinDelta(10.3, 1e-5);
     });
     it("should return Float for a DOUBLE value", async () => {
       const test_result = await testResult(state.client);
