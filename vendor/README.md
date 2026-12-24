@@ -296,6 +296,19 @@ and its gemspec asks for `omniauth ~> 2.0`, which the omniauth pin satisfies.
 `compareTests` is off until the RFC ports the upstream tests, which boot a
 Rails app with OmniAuth.
 
+## `vendor/flipper/` — the flipper anchor
+
+RFC 0407 ports `flipper` (**1.5.1**), the feature-flag gem. Rails does not
+depend on it, so the RFC is the pin's authority. The one repository publishes
+the core gem and a gem for each storage adapter, the UI, the API and the Cloud
+client; all of them share `lib/flipper`, so they are one package here. The
+generators sit outside it, in `lib/generators`, and come in through
+`extraLibPaths`. The suites are RSpec under `spec` and Minitest under `test`
+and `test_rails`.
+
+`compareApi` and `compareTests` are off until RFC 0407's
+`flipper-package-setup` story creates `packages/flipper`.
+
 ## Scoping a Rails bump (dry run)
 
 Scope any bump, Rails or a gem, with the dry run (RFC 0191 § 7):
