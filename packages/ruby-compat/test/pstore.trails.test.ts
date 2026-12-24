@@ -41,8 +41,7 @@ describe("PStore (trails)", () => {
         new PStore.Error("PStore file seems to be corrupted."),
       );
     }
-    await expect(PStore.new("/no/such/dir/store")).rejects.toThrow(
-      new PStore.Error("directory /no/such/dir does not exist"),
-    );
+    const missing = PStore.new("/no/such/dir/store");
+    await expect(missing).rejects.toThrow("directory /no/such/dir does not exist");
   });
 });

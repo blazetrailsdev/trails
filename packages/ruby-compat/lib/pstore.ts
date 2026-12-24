@@ -12,17 +12,20 @@ import { Marshal } from "./marshal.js";
 import { Mutex } from "./mutex.js";
 import { TopLevel } from "./object.js";
 import { Process } from "./process.js";
+import { rbEqual } from "./rb-equal.js";
 import { RUBY_PLATFORM } from "./ruby-platform.js";
 import { StandardError } from "./standard-error.js";
 import { ThreadError } from "./thread-error.js";
 
 type Table = Hash<unknown, unknown>;
 
-const EMPTY_MARSHAL_DATA = Marshal.dump(new Hash());
+const RDWR_ACCESS = { mode: File.RDWR | File.CREAT, binmode: true };
+const RD_ACCESS = { mode: File.RDONLY, binmode: true };
+const WR_ACCESS = { mode: File.WRONLY | File.CREAT | File.TRUNC, binmode: true };
 
-function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
-  return a.length === b.length && a.every((byte, i) => byte === b[i]);
-}
+const CHECKSUM_ALGO = Digest.SHA512;
+const ON_WINDOWS = () => /mswin|mingw|bccwin|wince/.test(RUBY_PLATFORM());
+const EMPTY_MARSHAL_DATA = Marshal.dump(new Hash());
 
 /**
  * Ruby's stdlib `PStore` (`vendor/ruby/v3.3.11/lib/pstore.rb:328`): a Hash
@@ -183,10 +186,6 @@ export class PStore {
     }
     const rdonly = readOnly;
     let value: T | null = null;
-    const yieldSelf = () =>
-      kernelCatch(":pstore_abort_transaction", async () => {
-        value = await block!(this);
-      });
     const locked = async (): Promise<void> => {
       this.rdonly = rdonly;
       this._abort = false;
@@ -196,7 +195,9 @@ export class PStore {
           const [table, checksum, originalDataSize] = await this.loadData(file, rdonly);
           this.table = table;
 
-          await yieldSelf();
+          await kernelCatch(":pstore_abort_transaction", async () => {
+            value = await block!(this);
+          });
 
           if (!this._abort && !rdonly) await this.saveData(checksum!, originalDataSize!, file);
         } finally {
@@ -204,7 +205,9 @@ export class PStore {
         }
       } else {
         this.table = new Hash();
-        await yieldSelf();
+        await kernelCatch(":pstore_abort_transaction", async () => {
+          value = await block!(this);
+        });
       }
     };
 
@@ -232,7 +235,7 @@ export class PStore {
   private async openAndLockFile(filename: string, readOnly: boolean): Promise<File | null> {
     if (readOnly) {
       try {
-        const file = await File.openAsync(filename, { mode: File.RDONLY, binmode: true });
+        const file = await File.openAsync(filename, RD_ACCESS);
         try {
           await file.flockAsync(File.LOCK_SH);
           return file;
@@ -245,16 +248,16 @@ export class PStore {
         return null;
       }
     } else {
-      const file = await File.openAsync(filename, {
-        mode: File.RDWR | File.CREAT,
-        binmode: true,
-      });
+      const file = await File.openAsync(filename, RDWR_ACCESS);
       await file.flockAsync(File.LOCK_EX);
       return file;
     }
   }
 
-  /** `load_data` (`vendor/ruby/v3.3.11/lib/pstore.rb:648`). */
+  /**
+   * `load_data` (`vendor/ruby/v3.3.11/lib/pstore.rb:648`). `Marshal.load` reads
+   * bytes and not an IO, so the `EOFError` of `:654` is its "too short" error.
+   */
   private async loadData(
     file: File,
     readOnly: boolean,
@@ -281,7 +284,7 @@ export class PStore {
         size = this.emptyMarshalData().length;
       } else {
         table = this.load(data);
-        checksum = Digest.SHA512.digest(data);
+        checksum = CHECKSUM_ALGO.digest(data);
         size = data.length;
         if (!(table instanceof Hash)) throw new PStoreError("PStore file seems to be corrupted.");
       }
@@ -298,22 +301,19 @@ export class PStore {
 
     if (
       newData.length !== originalFileSize ||
-      !equalBytes(Digest.SHA512.digest(newData), originalChecksum)
+      !rbEqual(CHECKSUM_ALGO.digest(newData), originalChecksum)
     ) {
-      if (this.ultraSafe && !/mswin|mingw|bccwin|wince/.test(RUBY_PLATFORM())) {
-        await this.saveDataWithAtomicFileRenameStrategy(newData);
+      if (this.ultraSafe && !ON_WINDOWS()) {
+        await this.saveDataWithAtomicFileRenameStrategy(newData, file);
       } else {
         await this.saveDataWithFastStrategy(newData, file);
       }
     }
   }
 
-  private async saveDataWithAtomicFileRenameStrategy(data: Uint8Array): Promise<void> {
+  private async saveDataWithAtomicFileRenameStrategy(data: Uint8Array, _file: File): Promise<void> {
     const tempFilename = `${this.filename}.tmp.${Process.pid}.${kernelRand(1000000)}`;
-    const tempFile = await File.openAsync(tempFilename, {
-      mode: File.WRONLY | File.CREAT | File.TRUNC,
-      binmode: true,
-    });
+    const tempFile = await File.openAsync(tempFilename, WR_ACCESS);
     try {
       await tempFile.flockAsync(File.LOCK_EX);
       await tempFile.writeAsync(data);
@@ -346,7 +346,7 @@ export class PStore {
   }
 
   protected emptyMarshalChecksum(): Uint8Array {
-    return Digest.SHA512.digest(EMPTY_MARSHAL_DATA);
+    return CHECKSUM_ALGO.digest(EMPTY_MARSHAL_DATA);
   }
 }
 
