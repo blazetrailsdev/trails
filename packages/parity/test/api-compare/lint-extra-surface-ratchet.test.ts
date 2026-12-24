@@ -17,13 +17,25 @@ const manifest = (source: "ruby" | "typescript", name: string, methods: MethodIn
     source,
     generatedAt: "",
     packages: {
-      activemodel: { classes: { [name]: { ...info, instanceMethods: methods } }, modules: {} },
+      actionpackversion: {
+        classes: { [name]: { ...info, instanceMethods: methods } },
+        modules: {},
+      },
     },
   } as ApiManifest;
 };
 
-const RUBY = manifest("ruby", "ActiveModel::Foo", [method("bar")]);
+const RUBY = manifest("ruby", "ActionPack::Foo", [method("bar")]);
 const TAG = { noRailsEquivalent: "PERMANENT" };
+
+vi.mock("../../lib/api-compare/bump-ledger.js", async (original) => {
+  const ledger = await original<typeof import("../../lib/api-compare/bump-ledger.js")>();
+  return {
+    ...ledger,
+    loadLedgers: async () => new Map(),
+    loadLedgerScope: async () => ledger.ledgerScope([], []),
+  };
+});
 
 describe("extra-surface gate", () => {
   let errors: string[];
@@ -39,10 +51,13 @@ describe("extra-surface gate", () => {
     vi.restoreAllMocks();
   });
 
-  const gate = async (methods: MethodInfo[], fileNoRailsEquivalent = {}) => {
+  const gate = async (methods: MethodInfo[], fileNoRailsEquivalent = {}, flags: string[] = []) => {
     const ts = manifest("typescript", "Foo", methods);
-    Object.assign(ts.packages.activemodel, { fileNoRailsEquivalent });
-    const code = await main([], { ruby: structuredClone(RUBY), ts });
+    Object.assign(ts.packages.actionpackversion, { fileNoRailsEquivalent });
+    const code = await main(["--package", "actionpackversion", ...flags], {
+      ruby: structuredClone(RUBY),
+      ts,
+    });
     return { code, output: errors.join("\n") };
   };
 
@@ -50,14 +65,23 @@ describe("extra-surface gate", () => {
     const { code, output } = await gate([method("bar")], { "js-only.ts": "PERMANENT" });
     expect(code).toBe(1);
     expect(output).toContain("1 STALE @noRailsEquivalent tag(s)");
-    expect(output).toContain("activemodel  js-only.ts  (file-level tag)");
+    expect(output).toContain("actionpackversion  js-only.ts  (file-level tag)");
   });
 
   it("fails on a redundant @noRailsEquivalent tag", async () => {
     const { code, output } = await gate([method("bar", TAG)]);
     expect(code).toBe(1);
     expect(output).toContain("1 REDUNDANT @noRailsEquivalent tag(s)");
-    expect(output).toContain("activemodel  foo.ts  bar");
+    expect(output).toContain("actionpackversion  foo.ts  bar");
+  });
+
+  it("goes on to the marks after a bad tag, and leaves the tags out under --no-tags", async () => {
+    const both = await gate([method("bar", TAG), method("invented")]);
+    expect(both.code).toBe(1);
+    expect(both.output).toContain("1 REDUNDANT @noRailsEquivalent tag(s)");
+    expect(both.output).toContain("actionpackversion  novel: 0 → current 1");
+    errors.length = 0;
+    expect(await gate([method("bar", TAG)], {}, ["--no-tags"])).toEqual({ code: 0, output: "" });
   });
 
   it("has no failure for a tag that covers extra surface", () => {

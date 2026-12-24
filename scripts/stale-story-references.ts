@@ -25,7 +25,8 @@ const PENDING_PHRASE =
 // "convergeable" in prose promises nothing.
 const RECEIPT_PHRASE = /\bCONVERGEABLE\b/;
 
-const RECEIPT = /^(?:\/\*+|\*)?\s*@[A-Za-z]+\b.*?\bCONVERGEABLE ([a-z0-9][a-z0-9-]*)/;
+const RECEIPT =
+  /^(?:\/\*+|\*|\/\/)\s*(?:@[A-Za-z]+\b.*?\bCONVERGEABLE ([a-z0-9][a-z0-9-]*)|CONVERGEABLE ([a-z0-9][a-z0-9-]*)$)/;
 
 const PROVENANCE_PHRASE = /regression for|\blanded\b|added by|introduced by|ported in/i;
 
@@ -50,6 +51,7 @@ const SKIP_FILES = new Set([
   path.join("scripts", "closing-story-references.test.ts"),
 ]);
 
+const RECEIPT_ROOTS = [...SOURCE_ROOTS, "examples"];
 const RECEIPT_FIXTURES = /^packages\/parity\/(?:test|eslint)\//;
 
 export interface StoryReference {
@@ -94,11 +96,12 @@ export function extractStoryReferences(source: string, file: string): StoryRefer
   return blockReferences(blocks, file);
 }
 
-/** The story each `CONVERGEABLE <story-id>` receipt tag in `source` names, by its own line. */
+/** The story each `CONVERGEABLE <story-id>` receipt in `source` names, by its own line. */
 export function extractReceipts(source: string, file: string): StoryReference[] {
   return source.split("\n").flatMap((line, i) => {
     const text = line.trim();
-    const slug = COMMENT_LINE.test(line) ? RECEIPT.exec(text)?.[1] : undefined;
+    const match = RECEIPT.exec(text);
+    const slug = match?.[1] ?? match?.[2];
     return slug === undefined ? [] : [{ file, line: i + 1, slug, text }];
   });
 }
@@ -252,13 +255,24 @@ export function describeStale(ref: StoryReference, stories: readonly IndexStory[
   return `${ref.file}:${ref.line} cites ${ref.slug}, which is ${story.status}${reason}`;
 }
 
-/** Every {@link extractReceipts} receipt in the source roots this check covers. */
+/** The receipts of one file at a commit; none for a path {@link scanReceipts} does not read. */
+export function extractFileReceipts(source: string, file: string): StoryReference[] {
+  const segments = file.split("/");
+  const scanned =
+    /\.(ts|mjs)$/.test(file) &&
+    RECEIPT_ROOTS.includes(segments[0]) &&
+    !segments.slice(0, -1).some((dir) => SKIP_DIRS.has(dir)) &&
+    !SKIP_FILES.has(file) &&
+    !RECEIPT_FIXTURES.test(file);
+  return scanned ? extractReceipts(source, file) : [];
+}
+
+/** Every receipt in the source roots and the example apps. */
 export async function scanReceipts(repoRoot: string): Promise<StoryReference[]> {
   const refs: StoryReference[] = [];
-  for (const root of SOURCE_ROOTS) {
+  for (const root of RECEIPT_ROOTS) {
     for (const file of await collectSourceFiles(repoRoot, path.join(repoRoot, root))) {
-      if (SKIP_FILES.has(file) || RECEIPT_FIXTURES.test(file)) continue;
-      refs.push(...extractReceipts(await readFile(path.join(repoRoot, file), "utf8"), file));
+      refs.push(...extractFileReceipts(await readFile(path.join(repoRoot, file), "utf8"), file));
     }
   }
   return refs;

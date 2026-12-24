@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
+import { createHash } from "crypto";
+import { rubyApiInputs } from "../../lib/api-compare/build-freshness.js";
 import {
   NO_REGEN_FLAG,
   REGEN_SKIP_ENV,
@@ -107,6 +109,26 @@ describe("unreadableArtifactMessage", () => {
     expect(message).toContain("predates the sources it describes");
     expect(message).toContain(COMMAND);
     expect(await refusal(artifact, { API_COMPARE_ALLOW_STALE_BUILD: "1" })).toBeNull();
+  });
+
+  it("refuses an artifact whose Ruby manifest is of other inputs, or newer than it", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "gate-regen-"));
+    const artifact = path.join(dir, "call-skeletons.json");
+    const rails = path.join(dir, "rails-api.json");
+    const hash = createHash("sha256");
+    for (const input of rubyApiInputs()) hash.update(await fs.readFile(input));
+    const header = (inputsHash: string) => fs.writeFile(rails, JSON.stringify({ inputsHash }));
+    await header(hash.digest("hex").slice(0, 16));
+    await fs.writeFile(artifact, "{}");
+    expect(await refusal(artifact)).toBeNull();
+
+    const later = new Date(Date.now() + 60_000);
+    await fs.utimes(rails, later, later);
+    expect(await refusal(artifact)).toContain("REFUSING to gate");
+
+    await header("0000000000000000");
+    await fs.writeFile(artifact, "{}");
+    expect(await refusal(artifact)).toContain("REFUSING to gate");
   });
 
   it("refuses a missing artifact, whatever the env", async () => {

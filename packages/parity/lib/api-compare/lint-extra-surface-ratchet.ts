@@ -20,7 +20,8 @@
  *     relabelled `@internal` to leave the measured population;
  *   - TAGS — a `@noRailsEquivalent` tag `extra-surface.ts` fails on: one that is
  *     stale, redundant, states no permanence or heads a file Rails has. CI runs
- *     that report as its own step, so this gate answers for it locally;
+ *     that report as its own step and passes `--no-tags` here, so this gate
+ *     answers for it locally;
  *   - STRANDED — a mark row for a rowless package, which carries none by
  *     construction;
  *   - STALE — a mark left ABOVE the current measurement. The mark only
@@ -118,11 +119,8 @@ export async function main(argv: string[], manifests?: Manifests): Promise<numbe
     topN: 0,
     concernHooks: await loadConcernHooks(ruby, scope),
   });
-  const tags = tighten ? [] : tagFailures(report);
-  if (tags.length > 0) {
-    for (const failure of tags) console.error(failure);
-    return 1;
-  }
+  const tags = tighten || argv.includes("--no-tags") ? [] : tagFailures(report);
+  for (const failure of tags) console.error(failure);
   const ledgered = withoutRemoved(report.packages, await loadLedgerScope(undefined, ruby));
   console.log(renderSkipped("extra-surface gate", ledgered.skipped));
   const staleConstants = staleConstantRows(
@@ -277,6 +275,7 @@ export async function main(argv: string[], manifests?: Manifests): Promise<numbe
     console.error(staleFailure);
     return 1;
   }
+  if (tags.length > 0) return 1;
   const taggedOnly = new Set<string>(TAGGED_ONLY_PACKAGES);
   const rowless = new Set<string>(ROWLESS_PACKAGES);
   const summary = Object.entries(current)

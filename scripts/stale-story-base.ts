@@ -34,11 +34,12 @@ export async function resolveBase(root: string, { event, base }: Run): Promise<s
   return sha;
 }
 
-/** The citations of `slugs` in the tree at `base`. */
+/** The citations of `slugs` in the tree at `base`, as `extract` reads them off a file. */
 export async function baseReferences(
   root: string,
   base: string,
   slugs: ReadonlySet<string>,
+  extract: typeof extractFileReferences = extractFileReferences,
 ): Promise<StoryReference[]> {
   if (slugs.size === 0) return [];
   const patterns = [...slugs].flatMap((slug) => ["-e", slug]);
@@ -47,7 +48,7 @@ export async function baseReferences(
   const refs: StoryReference[] = [];
   for (const file of files) {
     const source = await git(root, ["show", file]);
-    refs.push(...extractFileReferences(source, file.slice(base.length + 1)));
+    refs.push(...extract(source, file.slice(base.length + 1)));
   }
   return refs.filter((ref) => slugs.has(ref.slug));
 }

@@ -372,8 +372,9 @@ PR and is void once that merges.
 `parity:api:extra` and `parity:api:extra:gate` refuse a `ts-api.json` older than the
 sources, and a `rails-api.json` whose `inputsHash` is not that of this checkout's
 lockfile, configs and extractor. The `arms:throws`, `params`, `blocks`,
-`predicates`, `parents` and `exports` gates refuse a missing or older artifact and
-print the command that rewrites it. `API_COMPARE_ALLOW_STALE_BUILD=1` measures anyway.
+`predicates`, `parents` and `exports` gates refuse an artifact that is
+missing, older than the sources or derived from another `rails-api.json`, and print
+the command that rewrites it. `API_COMPARE_ALLOW_STALE_BUILD=1` measures anyway.
 
 ## Hot-path code (`@perf`)
 
