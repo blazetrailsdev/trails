@@ -1,0 +1,31 @@
+import { hours, seconds } from "@blazetrails/activesupport";
+import { StrongMigrations } from "@blazetrails/strong-migrations";
+
+// Mark existing migrations as safe
+StrongMigrations.startAfter = <%= this.startAfter() %>;
+
+// Set timeouts for migrations<%= this.pgbouncerMessage() %>
+StrongMigrations.lockTimeout = seconds(10);
+StrongMigrations.statementTimeout = hours(1);
+
+// Analyze tables after indexes are added
+// Outdated statistics can sometimes hurt performance
+StrongMigrations.autoAnalyze = true;
+
+// Set the version of the production database
+// so the right checks are run in development
+// StrongMigrations.targetVersion = "<%= this.targetVersion() %>";
+
+// Add custom checks
+// StrongMigrations.addCheck(function (method, args) {
+//   if (method === "addIndex" && args[0] === "users") {
+//     this.stopBang("No more indexes on the users table");
+//   }
+// });<% if (this.isPostgresql()) { %>
+
+// Remove invalid indexes when rerunning migrations
+// StrongMigrations.removeInvalidIndexes = true;
+
+// Make some operations safe by default
+// See https://github.com/ankane/strong_migrations#safe-by-default
+// StrongMigrations.safeByDefault = true;<% } %>

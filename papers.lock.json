@@ -1120,6 +1120,18 @@
         "stimulus-rails@v1.3.4"
       ]
     },
+    "@blazetrails/strong-migrations": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activerecord",
+        "@blazetrails/activesupport",
+        "@blazetrails/date",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "strong-migrations@v3.0.0"
+      ]
+    },
     "@blazetrails/thor": {
       "license": "MIT",
       "dependencies": [

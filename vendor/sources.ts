@@ -1959,6 +1959,23 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "strong-migrations",
+    origin: {
+      type: "git",
+      url: "https://github.com/ankane/strong_migrations.git",
+      ref: "v3.0.0",
+    },
+    packages: [
+      {
+        name: "strong-migrations",
+        libPath: "lib/strong_migrations",
+        libEntryFile: "lib/strong_migrations.rb",
+        extraLibPaths: ["lib/./generators"],
+        testPath: "test",
+      },
+    ],
+  },
+  {
     name: "lograge",
     origin: { type: "git", url: "https://github.com/roidrage/lograge.git", ref: "v0.16.0" },
     packages: [

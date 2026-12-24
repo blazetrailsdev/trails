@@ -645,6 +645,7 @@ const TRAILTIES_SUITES = [
   "solid-cable",
   "solid-cache",
   "solid-queue",
+  "strong-migrations",
   "turbo",
 ]
   .map((p) => `packages/${p}`)

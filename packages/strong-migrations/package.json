@@ -1,0 +1,76 @@
+{
+  "name": "@blazetrails/strong-migrations",
+  "version": "0.1.0-alpha0.18",
+  "description": "Catch unsafe migrations in development, mirroring the strong_migrations gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/strong-migrations"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/strong-migrations#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc && pnpm build:templates",
+    "build:templates": "rm -rf dist/.trails && node -e \"require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\\\.ts$/.test(source) })\" && trails-tsc-views build-templates dist/generators"
+  },
+  "dependencies": {
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "peerDependencies": {
+    "@blazetrails/rake": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/rake": {
+      "optional": true
+    },
+    "@blazetrails/trailties": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@blazetrails/pg": "workspace:*",
+    "@blazetrails/rake": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "strong-migrations",
+      "ref": "v3.0.0",
+      "sha": "6556c578a895a585af27d0d5ed29acfda201c25f"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

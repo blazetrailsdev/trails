@@ -823,6 +823,11 @@ export class SchemaStatements extends AbstractSchemaStatements {
       ifExists?: boolean;
     } = {},
   ): Promise<unknown> {
+    if (arguments.length > 3 || typeof options === "string") {
+      // eslint-disable-next-line prefer-rest-params
+      const given = [...arguments].filter((arg) => !isPlainObject(arg)).length;
+      throw new ArgumentError(`wrong number of arguments (given ${given}, expected 1..2)`);
+    }
     if (!(typeof columnName === "string" || Array.isArray(columnName))) {
       options = { ...columnName, ...options };
       columnName = undefined;
@@ -880,6 +885,11 @@ export class SchemaStatements extends AbstractSchemaStatements {
     toTable: string,
     options: AddForeignKeyOptions = {},
   ): Promise<void> {
+    if (arguments.length > 3 || typeof options === "string") {
+      // eslint-disable-next-line prefer-rest-params
+      const given = [...arguments].filter((arg) => !isPlainObject(arg)).length;
+      throw new ArgumentError(`wrong number of arguments (given ${given}, expected 2)`);
+    }
     this.assertValidDeferrable(options.deferrable);
     await super.addForeignKey(fromTable, toTable, options);
   }

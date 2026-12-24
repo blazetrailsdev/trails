@@ -97,6 +97,7 @@ export const MISSING_TAG_PACKAGES = enrolledHere([
   "devise-passwordless",
   "devise-security",
   "paper-trail",
+  "strong-migrations",
   "rails-email-validator",
   "useragent",
   "connection-pool",

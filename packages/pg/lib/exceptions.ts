@@ -31,16 +31,29 @@ export class ConnectionBad extends Error {}
 
 export class FeatureNotSupported extends ServerError {}
 
+export class IntegrityConstraintViolation extends ServerError {}
+
+export class ForeignKeyViolation extends IntegrityConstraintViolation {}
+
+export class CheckViolation extends IntegrityConstraintViolation {}
+
 export class SyntaxErrorOrAccessRuleViolation extends ServerError {}
 
 export class SyntaxError extends SyntaxErrorOrAccessRuleViolation {}
 
+export class DuplicateTable extends SyntaxErrorOrAccessRuleViolation {}
+
 export const ERROR_CLASSES: Record<string, typeof Error> = {
   "0A000": FeatureNotSupported,
   "0A": FeatureNotSupported,
+  "23000": IntegrityConstraintViolation,
+  "23": IntegrityConstraintViolation,
+  "23503": ForeignKeyViolation,
+  "23514": CheckViolation,
   "42000": SyntaxErrorOrAccessRuleViolation,
   "42": SyntaxErrorOrAccessRuleViolation,
   "42601": SyntaxError,
+  "42P07": DuplicateTable,
 };
 
 /** @internal */
@@ -66,7 +79,11 @@ PG.ERROR_CLASSES = ERROR_CLASSES;
 PG.Error = Error;
 PG.ServerError = ServerError;
 PG.UnableToSend = UnableToSend;
+PG.IntegrityConstraintViolation = IntegrityConstraintViolation;
+PG.ForeignKeyViolation = ForeignKeyViolation;
+PG.CheckViolation = CheckViolation;
 PG.SyntaxErrorOrAccessRuleViolation = SyntaxErrorOrAccessRuleViolation;
 PG.SyntaxError = SyntaxError;
+PG.DuplicateTable = DuplicateTable;
 PG.ConnectionBad = ConnectionBad;
 PG.FeatureNotSupported = FeatureNotSupported;

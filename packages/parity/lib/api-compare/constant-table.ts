@@ -155,6 +155,11 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
     ],
     siblings: true,
   },
+  "strong-migrations": {
+    root: "StrongMigrations",
+    collapse: ["generators/strong-migrations"],
+    siblings: true,
+  },
   warden: { root: "Warden", siblings: true },
   zeitwerk: { root: "Zeitwerk", siblings: true },
 };

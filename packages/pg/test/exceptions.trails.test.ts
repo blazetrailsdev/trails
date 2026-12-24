@@ -1,12 +1,18 @@
 import { StandardError } from "@blazetrails/ruby-compat";
 import { describe, expect, it } from "vitest";
 import {
+  CheckViolation,
   ConnectionBad,
   Constants,
+  DuplicateTable,
   Error,
   FeatureNotSupported,
+  ForeignKeyViolation,
+  IntegrityConstraintViolation,
   Result,
   ServerError,
+  SyntaxErrorOrAccessRuleViolation,
+  lookupErrorClass,
 } from "../lib/index.js";
 
 describe("PG::Error", () => {
@@ -29,6 +35,17 @@ describe("PG::Error", () => {
 
   it("defines FeatureNotSupported under ServerError", () => {
     expect(new FeatureNotSupported()).toBeInstanceOf(ServerError);
+  });
+
+  it("defines the constraint and duplicate table errors under their SQLSTATE class", () => {
+    expect(lookupErrorClass("23503")).toBe(ForeignKeyViolation);
+    expect(lookupErrorClass("23514")).toBe(CheckViolation);
+    expect(lookupErrorClass("23000")).toBe(IntegrityConstraintViolation);
+    expect(lookupErrorClass("23999")).toBe(IntegrityConstraintViolation);
+    expect(lookupErrorClass("42P07")).toBe(DuplicateTable);
+    expect(new ForeignKeyViolation()).toBeInstanceOf(IntegrityConstraintViolation);
+    expect(new CheckViolation()).toBeInstanceOf(IntegrityConstraintViolation);
+    expect(new DuplicateTable()).toBeInstanceOf(SyntaxErrorOrAccessRuleViolation);
   });
 });
 

@@ -52,6 +52,23 @@ describeIfPg("PG::Error#result (trails)", () => {
     expect(cause.result?.errorField(PG.PG_DIAG_SQLSTATE)).toBe("0A000");
   });
 
+  it.for([
+    ["ForeignKeyViolation", "INSERT INTO fk_test_has_fk (fk_id) VALUES (-1)"],
+    [
+      "CheckViolation",
+      "ALTER TABLE accounts ADD CHECK (credit_limit < -1000), ADD CHECK (id < 0); " +
+        "INSERT INTO accounts (id, credit_limit) VALUES (9999, 1)",
+    ],
+    ["DuplicateTable", "CREATE TABLE accounts (id integer)"],
+  ] as const)("a %s is raised by the statement that violates it", async ([name, sql]) => {
+    const error = (await adapter
+      .transaction(async () => {
+        await adapter.execute(sql);
+      })
+      .catch((e: unknown) => e)) as StatementInvalid;
+    expect((error.cause as PG.Error).constructor).toBe(PG[name]);
+  });
+
   it("a server error's result is a PG::Result answering every diagnostic field", async () => {
     const error = (await adapter
       .execute("SELECT * FROM missing_error_result_table")
