@@ -161,6 +161,26 @@ export const SortedSets = {
     );
   },
 
+  bzmove(
+    this: CommandHost,
+    source: Key,
+    destination: Key,
+    {
+      timeout = 0,
+      modifier = "MIN",
+      count = null,
+    }: { timeout?: number; modifier?: string; count?: number | null } = {},
+  ): Promise<[string, number][] | null> {
+    if (!(modifier === "MIN" || modifier === "MAX")) {
+      throw new ArgumentError("Pick either MIN or MAX");
+    }
+
+    const args: unknown[] = ["bzmove", source, destination, modifier, timeout];
+    if (count != null) args.push("COUNT", kernelInteger(count));
+
+    return this.sendBlockingCommand(args, timeout, TopLevel.Redis!.Commands.FloatifyPairs);
+  },
+
   bzpopmax(this: CommandHost, ...args: unknown[]): Promise<unknown> {
     return Lists._bpop.call(this, "bzpopmax", args, (reply) =>
       Array.isArray(reply)
