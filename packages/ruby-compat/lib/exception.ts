@@ -138,7 +138,8 @@ export function excSeatObjClone(objClone: <T>(obj: T) => T): void {
 
 /**
  * `exc_exception` (`vendor/ruby/v3.3.11/error.c:1442-1454`), what `raise exc, string`
- * sends: a clone of `self` whose message is `string`. A JS engine may answer
+ * sends: a clone of `self` whose `mesg` is `string`, which a `message` the class
+ * itself defines still overrides. A JS engine may answer
  * `stack` only on the object it built, so the clone holds its own copy, headed
  * by the new message.
  *
@@ -147,12 +148,13 @@ export function excSeatObjClone(objClone: <T>(obj: T) => T): void {
  */
 export function excException<E extends Error>(self: E, string: string): E {
   const exc = _objClone(self);
-  exc.message = string;
+  if (exc instanceof Exception) hiddenIvarSet(exc, "mesg", string);
+  else Reflect.set(exc, "message", string);
   const { stack } = self;
   if (stack !== undefined) {
     const frames = stack.indexOf("\n    at ");
     Object.defineProperty(exc, "stack", {
-      value: frames === -1 ? stack : `${exc.name}: ${string}${stack.slice(frames)}`,
+      value: frames === -1 ? stack : `${exc.name}: ${exc.message}${stack.slice(frames)}`,
       writable: true,
       configurable: true,
     });

@@ -149,4 +149,17 @@ describe("excException", () => {
     const original = new Copied();
     expect(excException(original, "m").copiedFrom).toBe(original);
   });
+
+  it("keeps a message the class overrides with only a getter", () => {
+    class Overridden extends Exception {
+      override get message(): string {
+        return `overridden: ${this.toString()}`;
+      }
+    }
+    expect(excException(new Overridden("a"), "b").message).toBe("overridden: b");
+
+    class Plain extends Error {}
+    Object.defineProperty(Plain.prototype, "message", { get: () => "overridden" });
+    expect(excException(new Plain(), "b").message).toBe("overridden");
+  });
 });
