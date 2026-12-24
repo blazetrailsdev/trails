@@ -1,5 +1,4 @@
 import { ActiveSupportJSON, deepDup } from "@blazetrails/activesupport";
-import {} from "@blazetrails/ruby-compat/hash";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Relation } from "@blazetrails/activerecord";
 import { UnsupportedColumnType } from "../../errors.js";

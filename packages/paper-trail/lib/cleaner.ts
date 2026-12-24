@@ -1,7 +1,7 @@
 import { groupBy } from "@blazetrails/ruby-compat/enumerable";
 import { days } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Relation } from "@blazetrails/activerecord";
 import { PaperTrail } from "./namespaces.js";
 import type { VersionClass, VersionRecord } from "./version-concern.js";
@@ -44,10 +44,8 @@ async function gatherVersions(
       : PaperTrail.Version;
   versions = (versions as VersionClass).order(PaperTrail.Version.timestampSortOrder());
   if (date !== "all") {
-    versions = (versions as unknown as VersionClass).between(
-      rbFSend(date, "toDate"),
-      days(1).since(rbFSend(date, "toDate") as Temporal.PlainDate),
-    );
+    const toDate = "toDate" in date ? date.toDate() : Temporal.PlainDate.from(date);
+    versions = (versions as unknown as VersionClass).between(toDate, days(1).since(toDate));
   }
 
   if ((versions as unknown) === PaperTrail.Version) versions = PaperTrail.Version.all();

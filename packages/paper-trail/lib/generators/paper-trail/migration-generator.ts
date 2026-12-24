@@ -69,17 +69,12 @@ export class MigrationGenerator extends Base {
     return pluralize(underscore(this.versionClassName));
   }
 
-  /**
-   * @internal
-   * @inventedArm if — PERMANENT
-   */
+  /** @internal */
   protected mapTemplateName(template: string): string {
     if (template.startsWith("create_")) {
       return "create_versions";
     } else if (template.startsWith("add_object_changes_to_")) {
       return "add_object_changes_to_versions";
-    } else if (template.startsWith("update_")) {
-      return "update_versions_for_item_subtype";
     } else {
       return template;
     }

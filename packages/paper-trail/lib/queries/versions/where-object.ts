@@ -1,5 +1,4 @@
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
-import {} from "@blazetrails/ruby-compat/hash";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import type { Nodes } from "@blazetrails/arel";
 import type { Relation } from "@blazetrails/activerecord";

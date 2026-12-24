@@ -161,12 +161,8 @@ describe("the update-item-subtype migration", { meta: { versioning: true } }, ()
     ]);
   });
 
-  it("names the migration and the class after --version-class-name", async () => {
+  it("finds no template for another version class, as in the gem", async () => {
     await t.runGenerator(["--version-class-name=CommentVersion"]);
-    await t.assertMigration(
-      "db/migrate/update_comment_versions_for_item_subtype.ts",
-      /class UpdateCommentVersionsForItemSubtype extends/,
-      /constantize\("CommentVersion"\)/,
-    );
+    await t.assertNoMigration("db/migrate/update_comment_versions_for_item_subtype.ts");
   });
 });

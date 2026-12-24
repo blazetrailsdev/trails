@@ -1,5 +1,4 @@
 import { deepDup, IsolatedExecutionState } from "@blazetrails/activesupport";
-import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { rbModName, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
@@ -59,14 +58,20 @@ export const Request = {
 
   /** @inventedArm fork — PERMANENT */
   with<T>(options: RequestOptions, block?: () => T): T | undefined {
-    if (block === undefined) return;
-    validatePublicOptions(options);
-    const before = toH();
-    return IsolatedExecutionState.fork("paper_trail", () => {
-      merge(before);
-      merge(options);
-      return rbEnsure(block, () => set(before));
-    });
+    let before: Store | null = null;
+    try {
+      if (block === undefined) return;
+      validatePublicOptions(options);
+      before = toH();
+      const current = store();
+      return IsolatedExecutionState.fork("paper_trail", () => {
+        merge(current);
+        merge(options);
+        return block();
+      });
+    } finally {
+      set(before);
+    }
   },
 
   set whodunnit(value: unknown) {
@@ -80,14 +85,14 @@ export const Request = {
 };
 
 /** @internal */
-function merge(options: RequestOptions | Store): void {
-  for (const [k, v] of Object.entries(options)) {
+function merge(options: RequestOptions | Store | null): void {
+  for (const [k, v] of Object.entries(options ?? {})) {
     store()[k] = v;
   }
 }
 
 /** @internal */
-function set(options: Store): void {
+function set(options: Store | null): void {
   for (const k of Object.keys(store())) delete store()[k];
   merge(options);
 }

@@ -207,8 +207,9 @@ export const ClassMethods = {
 
 /** @internal */
 function precedingById(this: VersionClass, obj: VersionRecord): Relation<VersionRecord> {
-  const primaryKey = this.arelTable.get(this.primaryKey as string);
-  return this.where(primaryKey.lt(obj.id)).order(primaryKey.desc());
+  return this.where(this.arelTable.get(this.primaryKey as string).lt(obj.id)).order(
+    this.arelTable.get(this.primaryKey as string).desc(),
+  );
 }
 
 /** @internal */
@@ -221,8 +222,9 @@ function precedingByTimestamp(this: VersionClass, obj: unknown): Relation<Versio
 
 /** @internal */
 function subsequentById(this: VersionClass, version: VersionRecord): Relation<VersionRecord> {
-  const primaryKey = this.arelTable.get(this.primaryKey as string);
-  return this.where(primaryKey.gt(version.id)).order(primaryKey.asc());
+  return this.where(this.arelTable.get(this.primaryKey as string).gt(version.id)).order(
+    this.arelTable.get(this.primaryKey as string).asc(),
+  );
 }
 
 /** @internal */

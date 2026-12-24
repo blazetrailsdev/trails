@@ -48,7 +48,10 @@ function applyDefaultsTo(options: ReifyOptions, version: VersionRecord): ReifyOp
   };
 }
 
-/** @internal */
+/**
+ * @internal
+ * @inventedArm loadSchema — PERMANENT
+ */
 async function initModel(
   attrs: Attrs,
   options: ReifyOptions,
@@ -83,8 +86,7 @@ function initModelByFindingItemId(
 
 /** @internal */
 function initUnversionedAttrs(attrs: Attrs, model: Model): void {
-  const versioned = keys(attrs);
-  for (const k of model.attributeNames().filter((name) => !versioned.includes(name))) {
+  for (const k of model.attributeNames().filter((name) => !keys(attrs).includes(name))) {
     hashAset(attrs, k, null);
   }
 }

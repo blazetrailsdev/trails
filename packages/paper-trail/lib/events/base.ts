@@ -1,4 +1,3 @@
-import { isPresent } from "@blazetrails/activesupport";
 import type { HashWithIndifferentAccess } from "@blazetrails/activesupport";
 import { deleteIf, except, keys } from "@blazetrails/ruby-compat/hash";
 import { format } from "@blazetrails/ruby-compat/kernel-format";
@@ -235,7 +234,7 @@ export class Base {
     if (this._notablyChanged === undefined) {
       const only = await this.evaluateOnly();
       const cani = await this.changedAndNotIgnored();
-      this._notablyChanged = isPresent(only) ? cani.filter((attr) => only.includes(attr)) : cani;
+      this._notablyChanged = only.length === 0 ? cani : cani.filter((attr) => only.includes(attr));
     }
     return this._notablyChanged;
   }

@@ -1,6 +1,6 @@
 import "../../constants.controller.generated.js";
 import { included } from "@blazetrails/ruby-compat/include";
-import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { PaperTrail } from "../../namespaces.js";
 
 interface ControllerHost {
@@ -13,7 +13,7 @@ export const Controller = {
   /** @internal */
   async userForPaperTrail(this: object): Promise<unknown> {
     if (!rbObjRespondTo(this, "currentUser")) return null;
-    const currentUser = await rbFSend(this, "currentUser");
+    const currentUser = await (this as { currentUser(): unknown }).currentUser();
     return (currentUser as { id?: unknown } | null)?.id ?? currentUser;
   },
 

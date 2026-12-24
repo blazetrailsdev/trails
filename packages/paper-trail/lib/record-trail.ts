@@ -169,7 +169,11 @@ export class RecordTrail {
   }
 
   async versionsBetween(startTime: unknown, endTime: unknown): Promise<(Base | null)[]> {
-    const versions = await this.versions().between(startTime, endTime).toArray();
+    const versions = await (
+      rbFSend(this, this._record.constructor.versionsAssociationName) as VersionsProxy
+    )
+      .between(startTime, endTime)
+      .toArray();
     const records: (Base | null)[] = [];
     for (const version of versions) records.push(await this.versionAt(version.created_at));
     return records;
@@ -178,7 +182,9 @@ export class RecordTrail {
   /** @internal */
   private assignAndResetVersionAssociation(version: VersionRecord): void {
     rbFSend(this._record, `${this._record.constructor.versionAssociationName}=`, version);
-    this.versions().reset() as unknown;
+    (
+      rbFSend(this._record, this._record.constructor.versionsAssociationName) as VersionsProxy
+    ).reset() as unknown;
   }
 
   /** @internal */
@@ -277,15 +283,21 @@ export class RecordTrail {
     }
   }
 
-  /** @inventedArm loadSchema — PERMANENT */
+  /**
+   * @internal
+   * @inventedArm loadSchema — PERMANENT
+   */
   private async recordUpdateColumns(changes: Data): Promise<VersionRecord | undefined> {
     if (!this.isEnabled()) return;
     await this._record.constructor.paperTrail.versionClass.loadSchema();
     const data = await new Update(this._record, false, false, changes).data();
     Object.assign(data, this.dataForUpdateColumns());
 
-    const versionsAssoc = this.versions();
-    const version = versionsAssoc.build(data) as VersionRecord;
+    const versionsAssoc = rbFSend(
+      this._record,
+      this._record.constructor.versionsAssociationName,
+    ) as VersionsProxy;
+    const version = versionsAssoc.new(data) as VersionRecord;
     try {
       await version.saveBang();
       return version;
