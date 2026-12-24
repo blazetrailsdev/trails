@@ -27,7 +27,7 @@ const RD_ACCESS = { mode: File.RDONLY, binmode: true, encoding };
 const WR_ACCESS = { mode: File.WRONLY | File.CREAT | File.TRUNC, binmode: true, encoding };
 
 const CHECKSUM_ALGO = Digest.SHA512;
-const ON_WINDOWS = () => /mswin|mingw|bccwin|wince/.test(RUBY_PLATFORM());
+const ON_WINDOWS = /mswin|mingw|bccwin|wince/.test(RUBY_PLATFORM());
 const EMPTY_MARSHAL_DATA = Marshal.dump(new Hash());
 const EMPTY_MARSHAL_CHECKSUM = CHECKSUM_ALGO.digest(EMPTY_MARSHAL_DATA);
 
@@ -297,7 +297,7 @@ export class PStore {
       newData.length !== originalFileSize ||
       !rbEqual(CHECKSUM_ALGO.digest(newData), originalChecksum)
     ) {
-      if (this.ultraSafe && !ON_WINDOWS()) {
+      if (this.ultraSafe && !ON_WINDOWS) {
         await this.#saveDataWithAtomicFileRenameStrategy(newData, file);
       } else {
         await this.#saveDataWithFastStrategy(newData, file);
