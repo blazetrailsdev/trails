@@ -82,9 +82,9 @@ export const CHAT_DEPS_RE = /^(packages|examples\/chat)\//;
 export const GENERATORS_RE = /^(packages\/trailties\/|scripts\/generated-app-smoke\.sh$)/;
 export const COMPARISON_RE =
   /^(packages\/|examples\/chat\/|scripts\/(fixtures|schema)-compare\/|scripts\/generate-|vendor\/|parity\/|parity\.config\.ts$|docs\/ruby-ts-conventions\.md$)/;
-/** What the standalone parity job packs, copies out and runs. */
+/** What the standalone parity job copies out and runs; the nightly adds the packages it packs. */
 export const PARITY_PACKAGE_RE =
-  /^(packages\/(parity|connection-pool)|scripts\/parity-standalone)\//;
+  /^(packages\/(parity|connection-pool)\/|scripts\/parity-standalone\/|vendor\/sources\.(ts|lock\.json)$)/;
 /** A changed rule INPUT: the scoped lint is unsound, so the whole tree is linted. */
 export const LINT_ALL_RE =
   /^(eslint\.config\.mjs$|(packages\/parity\/)?eslint\/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor\/|packages\/activerecord\/test\/support\/stubbed-ddl-methods\.ts$|scripts\/boot-graph\/scc-map\.json$)/;
@@ -332,6 +332,10 @@ function scopedGates(changed, additive, manifests, packageGates, deps = false) {
   setGate("trails_tsc_affected", TRAILS_TSC_RE);
   setGate("tse_compiler_affected", TSE_COMPILER_RE);
   setGate("parity_package_affected", PARITY_PACKAGE_RE, []);
+  if (deps) {
+    const packed = packagesRe(laneClosure(["parity", "connection-pool"], manifests));
+    if (files.some((f) => packed.test(f))) out.parity_package_affected = true;
+  }
   setGate("unit_tests_affected", UNIT_TESTS_RE);
   setGate("website_affected", deps ? WEBSITE_DEPS_RE : WEBSITE_RE);
   setGate("examples_affected", deps ? EXAMPLES_DEPS_RE : EXAMPLES_RE);

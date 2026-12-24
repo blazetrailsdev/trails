@@ -490,8 +490,18 @@ describe("plan: ci-plan-lint-shards", () => {
       "packages/parity/package.json",
       "packages/connection-pool/lib/a.ts",
       "scripts/parity-standalone/run.sh",
+      "vendor/sources.lock.json",
     ])
       expect(affected(file), file).toBe("true");
+    expect(affected("packages/ruby-compat/lib/symbol.ts")).toBe("false");
+  });
+
+  it("runs the standalone parity job nightly for a change to a package it packs", () => {
+    const affected = (file) =>
+      gates({ files: [file], event: "schedule", schedule: NIGHTLY, manifests: readManifests() })
+        .parity_package_affected;
+    for (const name of ["ruby-compat", "did-you-mean", "zeitwerk", "vitest-matchers"])
+      expect(affected(`packages/${name}/lib/a.ts`), name).toBe("true");
     expect(affected("packages/jwt/lib/jwt.ts")).toBe("false");
   });
 

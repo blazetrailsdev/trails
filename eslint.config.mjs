@@ -242,7 +242,7 @@ export default defineConfig(
     },
   },
   {
-    files: [".pnpmfile.cjs"],
+    files: [".pnpmfile.cjs", "scripts/parity-standalone/fixture/standalone.pnpmfile.cjs"],
     languageOptions: { sourceType: "commonjs", globals: { module: "writable" } },
   },
   {

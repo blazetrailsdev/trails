@@ -1,7 +1,9 @@
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { installLines } from "./readme.mjs";
 
-const [app, tarballs, root] = process.argv.slice(2);
+const [app, tarballs, root, port] = process.argv.slice(2);
+const readJson = async (file) => JSON.parse(await readFile(file, "utf8"));
 const files = await readdir(tarballs);
 const packed = Object.fromEntries(
   files.map((file) => [
@@ -9,18 +11,22 @@ const packed = Object.fromEntries(
     `file:${path.join(tarballs, file)}`,
   ]),
 );
-const { devDependencies: tools } = JSON.parse(
-  await readFile(path.join(root, "package.json"), "utf8"),
-);
-const pick = (from, names) => Object.fromEntries(names.map((name) => [name, from[name]]));
+const { devDependencies: tools } = await readJson(path.join(root, "package.json"));
+const own = await readJson(path.join(port, "package.json"));
+const { dev, runtime } = installLines();
+const pick = (names) =>
+  Object.fromEntries(
+    names.map((name) => {
+      const range = packed[name] ?? tools[name];
+      if (range === undefined) throw new Error(`no version of ${name} to install`);
+      return [name, range];
+    }),
+  );
 
 const file = path.join(app, "package.json");
-const manifest = JSON.parse(await readFile(file, "utf8"));
-manifest.dependencies = pick(packed, ["@blazetrails/ruby-compat"]);
-manifest.devDependencies = {
-  ...pick(packed, ["@blazetrails/parity", "@blazetrails/vitest-matchers"]),
-  ...pick(tools, "eslint lint-staged prettier tsx typescript typescript-eslint vitest".split(" ")),
-};
+const manifest = await readJson(file);
+manifest.dependencies = pick([...runtime, ...Object.keys(own.dependencies)]);
+manifest.devDependencies = pick([...dev, ...Object.keys(own.devDependencies)]);
 await writeFile(file, JSON.stringify(manifest, null, 2) + "\n");
 const overrides = Object.entries(packed).map(([name, tarball]) => `  "${name}": "${tarball}"`);
 await writeFile(

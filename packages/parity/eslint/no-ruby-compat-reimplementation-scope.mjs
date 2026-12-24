@@ -6,10 +6,11 @@
  * maintained lists disagree after any file move.
  */
 
-/** Files the rule applies to (repo-relative globs). */
+/** Files the rule applies to (repo-relative globs); a one-gem repository has a root `lib/`. */
 export const noRubyCompatReimplementationFiles = [
   "packages/*/src/**/*.ts",
   "packages/*/lib/**/*.ts",
+  "lib/**/*.ts",
 ];
 
 /**
@@ -83,7 +84,7 @@ function globToRegExp(glob) {
       source += ch;
     }
   }
-  return new RegExp(`(^|/)${source}$`);
+  return new RegExp(`^${source}$`);
 }
 
 const fileMatchers = noRubyCompatReimplementationFiles.map(globToRegExp);

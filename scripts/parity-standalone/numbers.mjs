@@ -12,11 +12,14 @@ const NOT_NUMBERS = new Set([
   "ar-closure.json",
 ]);
 
+const ARITY_POOL = {
+  story: "arity-pool-compares-a-getter-with-a-dependency-homonym",
+  values: "trails 30, standalone 27",
+};
+
 const KNOWN = {
-  "api-compare/api-comparison.json.results.0.arity.compared":
-    "arity-pool-compares-a-getter-with-a-dependency-homonym",
-  "api-compare/arity-mismatches.json.compared":
-    "arity-pool-compares-a-getter-with-a-dependency-homonym",
+  "api-compare/api-comparison.json.results.0.arity.compared": ARITY_POOL,
+  "api-compare/arity-mismatches.json.compared": ARITY_POOL,
 };
 
 const read = async (file) =>
@@ -44,7 +47,8 @@ for (const tool of ["api-compare", "test-compare"]) {
     );
     artifacts[name] = a;
     for (const [at, values] of differences(a, b, `${tool}/${name}`)) {
-      if (known.delete(at)) console.log(`known (${KNOWN[at]}): ${at}: ${values}`);
+      const isKnown = known.delete(at) && KNOWN[at].values === values;
+      if (isKnown) console.log(`known (${KNOWN[at].story}): ${at}: ${values}`);
       else failures.push(`${at}: ${values}`);
     }
   }

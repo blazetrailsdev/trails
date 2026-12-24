@@ -53,6 +53,11 @@ class Parameters { dig(...keys: string[]): unknown { return keys; } }`,
 
   invalid: [
     {
+      filename: "lib/new-helper.ts",
+      code: `function escapeRegExp(s: string): string { return s; }`,
+      errors: [{ messageId: "reimplementation" }],
+    },
+    {
       filename: FLAGGED,
       code: `function escapeRegExp(s: string): string { return s; }`,
       errors: [{ messageId: "reimplementation" }],

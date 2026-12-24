@@ -33,14 +33,17 @@ Install the tool, the libraries the rules read types with, and the port's own
 runtime:
 
 ```bash
-pnpm add -D @blazetrails/parity eslint lint-staged typescript typescript-eslint
+pnpm add -D @blazetrails/parity eslint lint-staged tsx typescript typescript-eslint vitest
 pnpm add @blazetrails/ruby-compat
 ```
 
-`scripts/parity-standalone/fixture/` holds a working copy of every file below,
-and `scripts/parity-standalone/run.sh` installs the packed tool with them outside
-this workspace, then holds each number to the one trails reports for the same
-port.
+`scripts/parity-standalone/fixture/` holds a working copy of each config file
+below. The ones named `standalone.*` are `tsconfig.json`, `eslint.config.mjs`,
+`.pnpmfile.cjs` and `.gitignore`, renamed so that trails' own tools do not load
+them. `scripts/parity-standalone/run.sh` copies them beside connection-pool
+outside this workspace, runs the install lines, the hooks and the `parity` CI
+steps it reads from this section, and holds each number to the one trails
+reports.
 
 **Config.** `parity.config.ts` exports `defineParityConfig({ ... })`: `sources`
 names the gem's repository, ref and paths, `packages` the port, and `conventions`
@@ -48,8 +51,8 @@ the names Ruby and TypeScript spell differently. `parity vendor:fetch` clones th
 gem into `vendor/` and writes `vendor/sources.lock.json`; commit the lockfile and
 ignore the clone, `parity/output/` and `parity/eslint/`. Seed the registers under
 `parity/` once: each gate that lacks its mark names the file, `import-cycles`
-starts from `{ "edges": [] }`, and `parity class-paths --record` writes
-`constant-residue.json`. After that they only shrink.
+starts from `{ "edges": [] }`, and once `origin/main` holds a first commit,
+`parity api` then `parity class-paths --record` writes `constant-residue.json`. After that they only shrink.
 
 **Hooks.** Copy the four files in [Git hooks](#git-hooks), and give lint-staged
 `"*": "parity control-bytes"`.
@@ -58,7 +61,7 @@ starts from `{ "edges": [] }`, and `parity class-paths --record` writes
 `configureParityPlugin` and registers the plugin as `blazetrails`. The rules read
 the manifests `parity comparison` writes, so run it before a first lint.
 typescript-eslint reads types through TypeScript 6; with TypeScript 7 installed,
-pin its `typescript` peer to 6 as `.pnpmfile.cjs` does.
+pin its `typescript` peer to 6 as `standalone.pnpmfile.cjs` does.
 
 **CI.** The job needs Ruby 3.3 and Node 26, and a checkout deep enough to hold
 `origin/main`, which the only-shrink checks read:
@@ -70,6 +73,10 @@ pin its `typescript` peer to 6 as `.pnpmfile.cjs` does.
 - run: pnpm exec parity comparison
 - run: pnpm exec eslint --max-warnings 0 .
 - run: pnpm exec parity promises --all
+- run: pnpm exec parity lint:counts
+- run: pnpm exec parity import-cycles
+- run: pnpm exec parity api:sends
+- run: pnpm exec parity control-bytes
 ```
 
 ### What it holds

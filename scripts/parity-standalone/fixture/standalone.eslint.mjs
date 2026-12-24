@@ -29,6 +29,7 @@ export default [
       "blazetrails/no-process-bypass": "error",
       "blazetrails/no-q-suffix-predicate": "error",
       "blazetrails/no-raw-control-bytes": "error",
+      "blazetrails/no-ruby-compat-reimplementation": "error",
       "blazetrails/rails-private-jsdoc": "error",
       "blazetrails/unbacked-internal-needs-receipt": "error",
     },
