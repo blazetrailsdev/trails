@@ -208,6 +208,8 @@ export const ROWLESS_PACKAGES = trailsOnly([
   "lograge",
   "lines",
   "logstash-event",
+  "letter-opener",
+  "letter-opener-web",
   "responders",
   "pundit",
   "rotp",

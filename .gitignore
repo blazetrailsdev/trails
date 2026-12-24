@@ -86,6 +86,7 @@ log/
 packages/solid-queue/lib/generators/solid-queue/update/templates/db/*.ts.js
 packages/solid-cable/lib/generators/solid-cable/update/templates/db/migrate/*.ts.js
 USAGE.js
+packages/letter-opener/lib/templates/*.tse.js
 packages/thor/test/fixtures/doc/*.rb.js
 .wrangler/
 

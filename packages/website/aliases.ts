@@ -86,6 +86,11 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/dotenv", "../dotenv/lib/index.ts"],
   ["@blazetrails/lograge", "../lograge/lib/index.ts"],
   [
+    "@blazetrails/letter-opener/letter-opener-web",
+    "../letter-opener/lib/letter-opener-web/index.ts",
+  ],
+  ["@blazetrails/letter-opener", "../letter-opener/lib/index.ts"],
+  [
     "@blazetrails/platform-agent",
     "../../examples/chat/packages/platform-agent/lib/platform-agent.ts",
   ],

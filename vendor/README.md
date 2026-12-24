@@ -221,6 +221,13 @@ snaky_hash back to older releases.
 Both suites were run against these pins on ruby 3.3.11: devise 5.0.4's (878 runs)
 and omniauth 2.4.2's (579 examples), with no failures.
 
+## `vendor/letter_opener/`, `vendor/letter_opener_web/` — the letter_opener anchors
+
+`packages/letter-opener` ports both gems at their newest releases:
+`letter_opener` (**1.10.0**) and its browsing interface `letter_opener_web`
+(**3.0.0**). Their `launchy` dependency is the npm package `open`, by operator
+ruling, and `rexml` is activesupport's `rexml/document`.
+
 ## `vendor/lograge/`, `vendor/lines-ruby/`, `vendor/logstash/` — the lograge anchors
 
 `packages/lograge` ports `lograge` (**0.16.0**). The gem's runtime dependency,

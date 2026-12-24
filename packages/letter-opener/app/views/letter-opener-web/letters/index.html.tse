@@ -1,0 +1,25 @@
+<div class="col left">
+  <h1>
+    Letters
+    <span class="float-end">
+      <%= linkTo(lettersPath(), { class: "btn btn-primary refresh" }, null, () => { %>
+        Refresh
+      <% }) %>
+      <%= linkTo(clearLettersPath(), { method: "post", data: { confirm: "Are you sure?" }, class: "btn btn-danger" }, null, () => { %>
+        Clear
+      <% }) %>
+    </span>
+  </h1>
+    <div class="letter-opener" data-letters-path="<%= lettersPath() %>">
+      <ul class="list-group rounded-0 pt-2">
+        <% const firstLetter = this.letters.shift(); %>
+        <% if (firstLetter) { %>
+          <%= render({ partial: "item", locals: { letter: firstLetter, active: true } }) %>
+        <% } %>
+        <%= render({ partial: "item", collection: this.letters, as: "letter", locals: { active: false } }) %>
+      </ul>
+    </div>
+</div>
+<div class="col right">
+  <iframe name="mail" id="mail" src="<%= firstLetter ? letterPath(firstLetter, { style: await firstLetter.defaultStyle() }) : "about:blank" %>"></iframe>
+</div>

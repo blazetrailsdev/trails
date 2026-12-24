@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>LetterOpenerWeb</title>
+  <%= render("layouts/letter-opener-web/styles") %>
+  <% if (typeof cspMetaTag === "function") { %>
+    <%= cspMetaTag() %>
+  <% } %>
+  <%= csrfMetaTags() %>
+</head>
+<body>
+  <%= yield() %>
+  <%= render("layouts/letter-opener-web/javascripts") %>
+</body>
+</html>

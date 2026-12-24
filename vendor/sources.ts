@@ -1990,6 +1990,31 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "letter_opener",
+    origin: { type: "git", url: "https://github.com/ryanb/letter_opener.git", ref: "v1.10.0" },
+    packages: [
+      {
+        name: "letter-opener",
+        libPath: "lib/letter_opener",
+        libEntryFile: "lib/letter_opener.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "letter_opener_web",
+    origin: { type: "git", url: "https://github.com/fgrehm/letter_opener_web.git", ref: "v3.0.0" },
+    packages: [
+      {
+        name: "letter-opener-web",
+        libPath: "lib/letter_opener_web",
+        libEntryFile: "lib/letter_opener_web.rb",
+        extraLibPaths: ["app/controllers", "app/models"],
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "rack-openid",
     origin: {
       type: "git",

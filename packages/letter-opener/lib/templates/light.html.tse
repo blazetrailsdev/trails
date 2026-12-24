@@ -1,0 +1,11 @@
+<html>
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=<%= encoding() %>">
+    <% if (mail.subject() != null) { %>
+      <title><%= h(mail.subject()) %></title>
+    <% } %>
+  </head>
+  <body>
+    <%= body() %>
+  </body>
+</html>

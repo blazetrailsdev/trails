@@ -52,6 +52,7 @@ export const OPERATOR_SPELLING_BY_FQN: Record<string, Record<string, string[]>> 
     "~@": ["bitwiseNot"],
   },
   "Chronic::Repeater": { "<=>": ["compareTo"] },
+  "LetterOpener::Message": { "<=>": ["compareTo"] },
   "Rake::EarlyTime": { "<=>": ["compareTo"] },
   "Rake::LateTime": { "<=>": ["compareTo"] },
   "TZInfo::Timestamp": { "<=>": ["compareTo"] },

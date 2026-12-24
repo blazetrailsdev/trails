@@ -1,0 +1,99 @@
+{
+  "name": "@blazetrails/letter-opener",
+  "version": "0.1.0-alpha0.18",
+  "description": "Preview mail in the browser instead of sending it, and browse the sent mail, mirroring the letter_opener and letter_opener_web gems",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/letter-opener"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/letter-opener#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./letter-opener-web": {
+      "types": "./dist/letter-opener-web/index.d.ts",
+      "default": "./dist/letter-opener-web/index.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    ".trails",
+    "app",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc && pnpm build:templates",
+    "build:templates": "rm -rf dist/templates .trails && cp -R lib/templates dist/ && rm -f dist/templates/*.js && trails-tsc-views build-templates dist/templates/default.html.tse dist/templates/light.html.tse && trails-tsc-views build --views app/views --in-place"
+  },
+  "dependencies": {
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/mail": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "open": "11.0.4"
+  },
+  "peerDependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/rake": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/actionpack": {
+      "optional": true
+    },
+    "@blazetrails/actionview": {
+      "optional": true
+    },
+    "@blazetrails/rake": {
+      "optional": true
+    },
+    "@blazetrails/trailties": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@blazetrails/actionmailer": "workspace:*",
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/rake": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "letter_opener",
+      "ref": "v1.10.0",
+      "sha": "f6a925b0232be166fabdb63e75509b03aa659c54"
+    },
+    {
+      "source": "letter_opener_web",
+      "ref": "v3.0.0",
+      "sha": "84eec2913fddba50dfceabea6febb578e069c13e"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
