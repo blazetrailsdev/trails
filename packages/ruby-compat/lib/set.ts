@@ -102,6 +102,15 @@ export class Set<T> extends JsSet<T> {
   }
 
   /**
+   * `Set#freeze` (`vendor/ruby/v3.3.11/lib/set.rb:295`).
+   * @noRailsEquivalent PERMANENT
+   */
+  freeze(): this {
+    this._hash.freeze();
+    return Object.freeze(this);
+  }
+
+  /**
    * `Set#size` (`vendor/ruby/v3.3.11/lib/set.rb:301`).
    * @noRailsEquivalent PERMANENT
    */

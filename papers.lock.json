@@ -1083,6 +1083,15 @@
         "libyaml@0.2.5"
       ]
     },
+    "@blazetrails/sanitize": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "sanitize@v7.0.4"
+      ]
+    },
     "@blazetrails/solid-cable": {
       "license": "MIT",
       "dependencies": [

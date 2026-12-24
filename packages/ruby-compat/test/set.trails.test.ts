@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { ArgumentError } from "../lib/argument-error.js";
+import { FrozenError } from "../lib/frozen-error.js";
+import { rbObjDup } from "../lib/include.js";
 import { Set } from "../lib/set.js";
 
 describe("Set", () => {
@@ -85,5 +87,14 @@ describe("Set", () => {
     expect(set.has(member)).toBe(true);
     expect(set.has([1, 2])).toBe(false);
     expect(set.add([1, 2]).size).toBe(2);
+  });
+
+  it("freeze freezes the members, and a dup of a frozen Set can be changed", () => {
+    const set = new Set([1]).freeze();
+
+    expect(Object.isFrozen(set)).toBe(true);
+    expect(() => set.add(2)).toThrow(FrozenError);
+    expect([...set]).toEqual([1]);
+    expect([...rbObjDup(set).add(2)]).toEqual([1, 2]);
   });
 });

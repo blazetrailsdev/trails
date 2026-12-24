@@ -423,6 +423,7 @@ const alias = {
   ),
   "@blazetrails/pundit/": path.resolve(__dirname, "packages/pundit/lib") + "/",
   "@blazetrails/rotp/": path.resolve(__dirname, "packages/rotp/lib") + "/",
+  "@blazetrails/sanitize/": path.resolve(__dirname, "packages/sanitize/lib") + "/",
   "@blazetrails/responders/": path.resolve(__dirname, "packages/responders/lib") + "/",
   "@blazetrails/responders": path.resolve(__dirname, "packages/responders/lib/index.ts"),
   "@blazetrails/rackup/": path.resolve(__dirname, "packages/rackup/lib") + "/",
@@ -887,6 +888,10 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/rotp/lib/rotp.ts"),
   },
   {
+    find: /^@blazetrails\/sanitize$/,
+    replacement: path.resolve(__dirname, "packages/sanitize/lib/sanitize.ts"),
+  },
+  {
     find: /^@blazetrails\/platform-agent$/,
     replacement: path.resolve(
       __dirname,
@@ -1007,6 +1012,7 @@ const RUNTIME_PACKAGES = [
   "responders",
   "rqrcode",
   "rqrcode-core",
+  "sanitize",
   "trails-tsc",
   "tsc-core",
   "tse-compiler",

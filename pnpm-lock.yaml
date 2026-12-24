@@ -3315,6 +3315,16 @@ importers:
         specifier: ^2.8.3
         version: 2.9.1
 
+  packages/sanitize:
+    dependencies:
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/solid-cable:
     dependencies:
       '@blazetrails/actioncable':
@@ -4427,6 +4437,9 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../../packages/ruby-compat
+      '@blazetrails/sanitize':
+        specifier: workspace:*
+        version: link:../../packages/sanitize
       '@blazetrails/solid-cable':
         specifier: workspace:*
         version: link:../../packages/solid-cable

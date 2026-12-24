@@ -1016,6 +1016,7 @@ jobs:
           packages/responders
           packages/pundit
           packages/rotp
+          packages/sanitize
           packages/useragent
           packages/image-processing
           packages/listen
@@ -1396,6 +1397,7 @@ jobs:
           packages/responders
           packages/pundit
           packages/rotp
+          packages/sanitize
           packages/useragent
           packages/image-processing
           packages/listen
@@ -2579,6 +2581,8 @@ jobs:
         run: pnpm vitest run scripts/generate-devise-i18n-locales.test.ts
       - name: trails-i18n locale generator freshness check
         run: pnpm vitest run scripts/generate-trails-i18n-locales.test.ts
+      - name: sanitize relaxed config generator freshness check
+        run: pnpm vitest run scripts/generate-sanitize-relaxed.test.ts
       - name: unicode-normalize tables generator freshness check
         run: pnpm vitest run scripts/generate-unicode-normalize-tables.test.ts
       - name: onigmo ctype generator freshness check

@@ -47,6 +47,7 @@
     "@blazetrails/controller-testing": "workspace:*",
     "@blazetrails/pundit": "workspace:*",
     "@blazetrails/rotp": "workspace:*",
+    "@blazetrails/sanitize": "workspace:*",
     "@blazetrails/responders": "workspace:*",
     "@blazetrails/rackup": "workspace:*",
     "@blazetrails/rake": "workspace:*",
