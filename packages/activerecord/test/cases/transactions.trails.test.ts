@@ -197,13 +197,18 @@ describe("TransactionManager#materializeTransactions and the connection lock", (
     const sibling = tm.materializeTransactions().then(() => {
       materialized = transaction.isMaterialized();
     });
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    expect(materialized).toBeNull();
-    release();
-    await Promise.all([first, sibling]);
-    expect(materialized).toBe(true);
-    expect(spy).toHaveBeenCalledTimes(1);
-    await tm.rollbackTransaction();
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(materialized).toBeNull();
+      release();
+      await Promise.all([first, sibling]);
+      expect(materialized).toBe(true);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      release();
+      await Promise.all([first, sibling]);
+      await tm.rollbackTransaction();
+    }
   });
 
   it("leaves the lock alone when every transaction is materialized", async () => {
@@ -212,10 +217,13 @@ describe("TransactionManager#materializeTransactions and the connection lock", (
     await tm.beginTransaction();
     await tm.materializeTransactions();
     const synchronize = vi.spyOn(connection.lock, "synchronize");
-    await tm.materializeTransactions();
-    expect(synchronize).not.toHaveBeenCalled();
-    synchronize.mockRestore();
-    await tm.rollbackTransaction();
+    try {
+      await tm.materializeTransactions();
+      expect(synchronize).not.toHaveBeenCalled();
+    } finally {
+      synchronize.mockRestore();
+      await tm.rollbackTransaction();
+    }
   });
 });
 
