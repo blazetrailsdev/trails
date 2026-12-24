@@ -48,12 +48,9 @@ describe("Pipelined Get", () => {
           delete expectedResp[k];
         });
         expect(expectedResp).toBeEmpty();
-        const arr: number[] = [];
+        const arr = Array.from({ length: 1000 }, (_, idx) => idx);
         await dc.multi(async () => {
-          for (let idx = 0; idx < 1000; idx++) {
-            await dc.set(idx, idx);
-            arr.push(idx);
-          }
+          for (const idx of arr) await dc.set(idx as never, idx);
         });
         const result = (await dc.getMulti(arr))!;
         expect(result.size).toBe(1000);
@@ -370,7 +367,7 @@ describe("Pipelined Get", () => {
       }
 
       function assertPipelineClosed(client: Client): void {
-        const server = client["ring"]().servers[0];
+        const [server] = client["ring"]().servers;
         expect(server["_connectionManager"].isRequestInProgress()).toBeFalsy();
       }
 
