@@ -54,12 +54,6 @@ export default {
       },
       {
         reason: WIRE_LAYER,
-        names: ["pipeline_consume_and_ignore_responses"],
-        rubyFiles: ["ring.rb"],
-        packages: ["dalli"],
-      },
-      {
-        reason: WIRE_LAYER,
         names: ["pipelined_getter", "pipelined_setter", "pipelined_deleter"],
         rubyFiles: ["client.rb"],
         packages: ["dalli"],

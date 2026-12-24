@@ -2,8 +2,10 @@ import type { Socket } from "node:net";
 import memjs from "memjs";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { rbFSleep } from "@blazetrails/ruby-compat/thread";
-import { Dalli, NetworkError, RetryableNetworkError } from "../dalli.js";
+import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
+import { Timeout } from "@blazetrails/ruby-compat/timeout";
+import { Dalli, DeadlineExceededError, NetworkError, RetryableNetworkError } from "../dalli.js";
+import type { Deadline } from "../deadline.js";
 import type { SocketType } from "./server-config-parser.js";
 
 export interface MemjsResponse {
@@ -68,6 +70,16 @@ export class ConnectionManager {
   /** @internal */
   private _failCount = 0;
   /** @internal */
+  private _deadlineKey: string | undefined;
+  /** @internal */
+  private _deadline: Deadline | null = null;
+  /** @internal */
+  private _requestTimeout: number | null = null;
+  /** @internal */
+  private _requestTimer: ReturnType<typeof setTimeout> | undefined;
+  /** @internal */
+  private _connecting: MemjsServer | null = null;
+  /** @internal */
   private _downAt: number | null = null;
   /** @internal */
   private _lastDownAt: number | null = null;
@@ -86,6 +98,7 @@ export class ConnectionManager {
     this.port = port;
     this.socketType = socketType;
     this.options = { ...ConnectionManager.DEFAULTS, ...clientOptions };
+    this._deadlineKey = this.options.deadlineKey as string | undefined;
   }
 
   get name(): string {
@@ -205,6 +218,31 @@ export class ConnectionManager {
 
     this._requestInProgress = true;
     this._requestSent = false;
+    if (this._deadline) this.limitToDeadline();
+  }
+
+  checkDeadlineBang(): void {
+    if (this._deadlineKey === undefined) return;
+
+    this._deadline = Thread.current().get(this._deadlineKey) as Deadline | null;
+    this._deadline?.clamp(Infinity);
+  }
+
+  async withinConnectDeadline(block: () => Promise<void>): Promise<void> {
+    const deadline =
+      this._deadlineKey !== undefined &&
+      (Thread.current().get(this._deadlineKey) as Deadline | null);
+    if (!deadline) return await block();
+
+    const timeout = (this.options.connectTimeout ??
+      this.options.socketTimeout ??
+      Infinity) as number;
+    this.limitToDeadline(deadline, timeout);
+    try {
+      await block();
+    } finally {
+      this.restoreTimeout();
+    }
   }
 
   finishRequestBang(): void {
@@ -214,6 +252,7 @@ export class ConnectionManager {
 
     this._requestInProgress = false;
     this._requestSent = false;
+    if (this._requestTimeout !== null) this.restoreTimeout();
     this._failCount = 0;
   }
 
@@ -224,10 +263,13 @@ export class ConnectionManager {
 
     this._requestInProgress = false;
     this._requestSent = false;
+    if (this._requestTimeout !== null) this.restoreTimeout();
   }
+
   abortRequestBang(): void {
     this._requestInProgress = false;
     this._requestSent = false;
+    if (this._requestTimeout !== null) this.restoreTimeout();
   }
 
   async write([request, opaque]: [Buffer, number], handler: ResponseHandler | null): Promise<void> {
@@ -274,6 +316,9 @@ export class ConnectionManager {
 
   /** @missingRailsArgs down! — PERMANENT */
   async errorOnRequestBang(errOrString: Error): Promise<never> {
+    if (this._requestTimeout !== null && this.isTimeoutError(errOrString)) {
+      this.deadlineExceededBang(errOrString);
+    }
     this.logWarnMessage(errOrString);
 
     this._failCount += 1;
@@ -306,9 +351,10 @@ export class ConnectionManager {
 
     const server = new memjs.Server(this.hostname, this.port!, undefined, undefined, {
       timeout: this.socketTimeout,
-      conntimeout: this.socketTimeout,
+      conntimeout: this.options.connectTimeout ?? this.socketTimeout,
       keepAlive: this.options.keepalive,
     }) as MemjsServer;
+    this._connecting = server;
     const opaque = nextOpaque();
     return new Promise((resolve, reject) => {
       server.onError(opaque, reject);
@@ -323,6 +369,40 @@ export class ConnectionManager {
         resolve(server);
       });
     });
+  }
+
+  /** @internal */
+  private limitToDeadline(
+    deadline = this._deadline!,
+    timeout = this.socketTimeout ?? Infinity,
+  ): void {
+    const limit = deadline.clamp(timeout);
+    if (limit === timeout) return;
+
+    this._requestTimeout = limit;
+    this._requestTimer = setTimeout(() => {
+      const error = new Timeout.Error(`IO timeout waiting for ${this.name}`);
+      (this.sock ?? this._connecting)?.error(error);
+    }, limit * 1000);
+  }
+
+  /** @internal */
+  private restoreTimeout(): void {
+    clearTimeout(this._requestTimer);
+    this._requestTimeout = null;
+  }
+
+  /** @internal */
+  private isTimeoutError(errOrString: Error): boolean {
+    return errOrString instanceof Timeout.Error;
+  }
+
+  /** @internal */
+  private deadlineExceededBang(err: Error): never {
+    Dalli.logger().debug(`${this.name}: deadline exceeded (${err.constructor.name})`);
+    this.close();
+    this._requestTimeout = null;
+    throw new DeadlineExceededError(`Deadline exceeded waiting for ${this.name}`);
   }
 
   logWarnMessage(errOrString: Error | string): void {

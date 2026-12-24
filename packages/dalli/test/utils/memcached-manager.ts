@@ -17,9 +17,24 @@ function store(items: Map<string, Item>, request: MockRequest): Buffer {
       return item ? buildReply(request, 0, item.value, "", item.extras) : miss(request);
     case OP.GETKQ:
       return item ? buildReply(request, 0, item.value, key, item.extras) : Buffer.alloc(0);
+    case OP.ADD:
+      if (item) return buildReply(request, 0x02);
+    // eslint-disable-next-line no-fallthrough
     case OP.SET:
       items.set(key, { value: request.value, extras: request.extras.subarray(0, 4) });
       return buildReply(request);
+    case OP.APPEND:
+      if (!item) return buildReply(request, 0x05);
+      item.value = Buffer.concat([item.value, request.value]);
+      return buildReply(request);
+    case OP.INCREMENT: {
+      if (!item) return miss(request);
+      const count = BigInt(item.value.toString()) + request.extras.readBigUInt64BE(0);
+      item.value = Buffer.from(String(count));
+      const reply = Buffer.alloc(8);
+      reply.writeBigUInt64BE(count);
+      return buildReply(request, 0, reply);
+    }
     case OP.FLUSH:
       items.clear();
       return buildReply(request);

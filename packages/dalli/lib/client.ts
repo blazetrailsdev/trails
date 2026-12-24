@@ -307,13 +307,7 @@ export class Client {
         return await block();
       } finally {
         if (!rtest(this._options.deferDrain)) {
-          for (const s of this._ring?.servers ?? []) {
-            if (!s.isQuietResponsesPending()) continue;
-
-            await s.request("noop").catch((e: unknown) => {
-              if (!(e instanceof NetworkError)) throw e;
-            });
-          }
+          await this._ring?.pipelineConsumeAndIgnoreResponses();
         }
         Fiber.set(QUIET, old);
       }
@@ -338,6 +332,11 @@ export class Client {
     } finally {
       Thread.current().set(this._deadlineKey, outer);
     }
+  }
+
+  async drainDeferredResponses(): Promise<null> {
+    await this._ring?.pipelineConsumeAndIgnoreResponses();
+    return null;
   }
 
   async set(
