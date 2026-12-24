@@ -11,14 +11,30 @@ export class Config {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   */
   static freezeConfig<T>(config: T): T {
     if (isPlainHash(config)) {
-      Object.values(config).forEach((c) => Config.freezeConfig(c));
-    } else if (Array.isArray(config) || config instanceof globalThis.Set) {
-      config.forEach((c: unknown) => Config.freezeConfig(c));
+      Object.entries(config).forEach(([key, c]) => {
+        const frozen = Config.freezeConfig(c);
+        if (frozen !== c) hashAset(config, key, frozen);
+      });
+    } else if (Array.isArray(config)) {
+      config.forEach((c: unknown, i) => {
+        const frozen = Config.freezeConfig(c);
+        if (frozen !== c) config[i] = frozen;
+      });
+    } else if (config instanceof globalThis.Set) {
+      const set = config instanceof Set ? config : new Set(config);
+      set.forEach((c: unknown) => Config.freezeConfig(c));
+      return set.freeze() as T;
     }
 
-    return config instanceof Set ? config.freeze() : Object.freeze(config);
+    return Object.freeze(config);
   }
 
   static merge(config: object, otherConfig: object = {}): Record<string, unknown> {
@@ -55,8 +71,11 @@ export class Config {
     return merged;
   }
 
-  /** @internal */
-  private static canDupe(value: unknown): boolean {
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE extractor-does-not-model-private-class-method
+   */
+  static canDupe(value: unknown): boolean {
     return !(
       value === true ||
       value === false ||

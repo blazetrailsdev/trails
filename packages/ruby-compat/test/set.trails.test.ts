@@ -94,6 +94,9 @@ describe("Set", () => {
 
     expect(Object.isFrozen(set)).toBe(true);
     expect(() => set.add(2)).toThrow(FrozenError);
+    expect(() => set.delete(1)).toThrow(FrozenError);
+    expect(() => set.delete(2)).toThrow(FrozenError);
+    expect(() => set.subtract([2])).toThrow(FrozenError);
     expect([...set]).toEqual([1]);
     expect([...rbObjDup(set).add(2)]).toEqual([1, 2]);
   });

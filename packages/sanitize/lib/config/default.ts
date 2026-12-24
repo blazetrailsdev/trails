@@ -8,7 +8,29 @@ declare module "../config.js" {
   }
 }
 
-export const DEFAULT: Readonly<Record<string, unknown>> = Config.freezeConfig({
+export const DEFAULT: {
+  readonly addAttributes: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  readonly allowComments: boolean;
+  readonly allowDoctype: boolean;
+  readonly attributes: Readonly<Record<string, readonly string[]>>;
+  readonly css: {
+    readonly allowComments: boolean;
+    readonly allowHacks: boolean;
+    readonly atRules: readonly string[];
+    readonly atRulesWithProperties: readonly string[];
+    readonly atRulesWithStyles: readonly string[];
+    readonly properties: readonly string[];
+    readonly protocols: readonly string[];
+  };
+  readonly elements: readonly string[];
+  readonly parserOptions: Readonly<Record<string, unknown>>;
+  readonly protocols: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
+  readonly removeContents: readonly string[];
+  readonly transformers: readonly unknown[];
+  readonly whitespaceElements: Readonly<
+    Record<string, { readonly before: string; readonly after: string }>
+  >;
+} = Config.freezeConfig({
   addAttributes: {},
 
   allowComments: false,

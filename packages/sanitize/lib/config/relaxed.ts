@@ -10,7 +10,20 @@ declare module "../config.js" {
 }
 
 // prettier-ignore
-export const RELAXED: Readonly<Record<string, unknown>> = Config.freezeConfig({
+export const RELAXED: {
+  readonly elements: readonly string[];
+  readonly allowDoctype: boolean;
+  readonly attributes: Readonly<Record<string, readonly string[] | ReadonlySet<string>>>;
+  readonly protocols: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
+  readonly css: {
+    readonly allowComments: boolean;
+    readonly allowHacks: boolean;
+    readonly atRulesWithProperties: readonly string[];
+    readonly atRulesWithStyles: readonly string[];
+    readonly properties: readonly string[];
+    readonly protocols: readonly string[];
+  };
+} = Config.freezeConfig({
   elements: BASIC.elements.concat([
     "address", "article", "aside", "bdi", "bdo", "body", "caption", "col", "colgroup", "data",
     "del", "div", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "head",
@@ -43,13 +56,13 @@ export const RELAXED: Readonly<Record<string, unknown>> = Config.freezeConfig({
       "width",
     ],
     ul: ["type"],
-  }),
+  }) as (typeof RELAXED)["attributes"],
 
   protocols: Config.merge(BASIC.protocols, {
     del: { cite: ["http", "https", ":relative"] },
     img: { src: ["http", "https", ":relative"] },
     ins: { cite: ["http", "https", ":relative"] },
-  }),
+  }) as (typeof RELAXED)["protocols"],
 
   css: {
     allowComments: true,

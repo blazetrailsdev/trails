@@ -36,7 +36,8 @@ export function translate(source: string): string {
     .replace(/BASIC\[:elements\] \+ (%w\[[^\]]*\])/, "BASIC.elements.concat($1)")
     .replace(
       /merge\(BASIC\[:(\w+)\],\n([^()]*)\)/g,
-      (_, key: string, pairs: string) => `Config.merge(BASIC.${key}, {\n${pairs},\n  })`,
+      (_, key: string, pairs: string) =>
+        `Config.merge(BASIC.${key}, {\n${pairs},\n  }) as (typeof RELAXED)["${key}"]`,
     )
     .replace(/:(\w+) => /g, '":$1" => ')
     .replace(/, :(\w+)\]/g, ', ":$1"]')
@@ -63,7 +64,20 @@ declare module "../config.js" {
 }
 
 // prettier-ignore
-export const RELAXED: Readonly<Record<string, unknown>> = Config.freezeConfig({
+export const RELAXED: {
+  readonly elements: readonly string[];
+  readonly allowDoctype: boolean;
+  readonly attributes: Readonly<Record<string, readonly string[] | ReadonlySet<string>>>;
+  readonly protocols: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
+  readonly css: {
+    readonly allowComments: boolean;
+    readonly allowHacks: boolean;
+    readonly atRulesWithProperties: readonly string[];
+    readonly atRulesWithStyles: readonly string[];
+    readonly properties: readonly string[];
+    readonly protocols: readonly string[];
+  };
+} = Config.freezeConfig({
 ${translated}
 });
 constSet(Config, "RELAXED", RELAXED);

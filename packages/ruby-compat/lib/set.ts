@@ -291,9 +291,9 @@ export class Set<T> extends JsSet<T> {
    * @noRailsEquivalent PERMANENT
    */
   override delete(o: T): boolean {
-    if (!this.has(o)) return false;
+    const included = this.has(o);
     this._hash.delete(o);
-    return true;
+    return included;
   }
 
   /**

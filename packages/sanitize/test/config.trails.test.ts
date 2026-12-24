@@ -14,11 +14,27 @@ describe("Config", () => {
   });
 
   it("merges a built-in allowlist into one that can be changed", () => {
-    const attributes = Config.merge(Config.RELAXED.attributes as object, { b: ["id"] });
+    const attributes = Config.merge(Config.RELAXED.attributes, { b: ["id"] });
     const a = attributes.a as Set<string>;
     a.add("target");
     expect(a.has("target")).toBe(true);
     expect(attributes.b).toEqual(new Set(["id"]));
+  });
+
+  it("freezes a config that holds a JS Set", () => {
+    const allowed = new globalThis.Set(["a"]);
+    const config = Config.freezeConfig({ elements: allowed, list: [allowed] });
+    expect(() => config.elements.add("b")).toThrow(FrozenError);
+    expect(() => config.list[0].add("b")).toThrow(FrozenError);
+    expect(() => Config.freezeConfig(allowed).add("b")).toThrow(FrozenError);
+    expect([...config.elements]).toEqual(["a"]);
+  });
+
+  it("extends an allowlist of RELAXED without a cast", () => {
+    const config = Config.merge(Config.RELAXED, {
+      elements: [...Config.RELAXED.elements, "video"],
+    });
+    expect(config.elements).toEqual(new Set([...Config.RELAXED.elements, "video"]));
   });
 
   it("keeps transformers an Array, and a function the same function", () => {
