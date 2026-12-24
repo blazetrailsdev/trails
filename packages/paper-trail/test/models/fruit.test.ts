@@ -3,6 +3,12 @@ import { useTransactionalFixtures } from "../spec-helper.js";
 import { Fruit, JsonVersion } from "../dummy-app/app/models.js";
 import { isPostgres } from "../dummy-app/config/database.js";
 
+async function items(versions: ReturnType<typeof JsonVersion.whereObject>): Promise<unknown[]> {
+  const result: unknown[] = [];
+  for (const version of await versions) result.push(await version.item);
+  return result;
+}
+
 describe.runIf(isPostgres() && (await JsonVersion.tableExists()))(
   "Fruit",
   { meta: { versioning: true } },
@@ -30,41 +36,27 @@ describe.runIf(isPostgres() && (await JsonVersion.tableExists()))(
       });
 
       it("return the fruit whose name has changed", async () => {
-        const result = await Promise.all(
-          (await JsonVersion.whereAttributeChanges("name")).map((version) => version.item),
-        );
+        const result = await items(JsonVersion.whereAttributeChanges("name"));
         expect(result).toInclude(fruit);
       });
 
       it("returns the fruit whose name was Fidget", async () => {
-        const result = await Promise.all(
-          (await JsonVersion.whereObjectChangesFrom({ name: "Fidget" })).map(
-            (version) => version.item,
-          ),
-        );
+        const result = await items(JsonVersion.whereObjectChangesFrom({ name: "Fidget" }));
         expect(result).toInclude(fruit);
       });
 
       it("returns the fruit whose name became Digit", async () => {
-        const result = await Promise.all(
-          (await JsonVersion.whereObjectChangesTo({ name: "Digit" })).map(
-            (version) => version.item,
-          ),
-        );
+        const result = await items(JsonVersion.whereObjectChangesTo({ name: "Digit" }));
         expect(result).toInclude(fruit);
       });
 
       it("returns the fruit where the object was named Fidget before it changed", async () => {
-        const result = await Promise.all(
-          (await JsonVersion.whereObject({ name: "Fidget" })).map((version) => version.item),
-        );
+        const result = await items(JsonVersion.whereObject({ name: "Fidget" }));
         expect(result).toInclude(fruit);
       });
 
       it("returns the fruit that changed to Fidget", async () => {
-        const result = await Promise.all(
-          (await JsonVersion.whereObjectChanges({ name: "Fidget" })).map((version) => version.item),
-        );
+        const result = await items(JsonVersion.whereObjectChanges({ name: "Fidget" }));
         expect(result).toInclude(fruit);
       });
     });
