@@ -7,6 +7,7 @@ import { Trailtie, resetTrailtieRegistry } from "../../lib/trailtie.js";
 import { Configuration } from "../../lib/trailtie/configuration.js";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { include } from "@blazetrails/ruby-compat/include";
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { Configurable } from "../../lib/trailtie/configurable.js";
 
 describe("Trailtie (trails-only)", () => {
@@ -29,6 +30,10 @@ describe("Trailtie (trails-only)", () => {
     Trailtie.register(C);
     await C.instance().runConsoleBlocks({});
     expect(ran).toEqual(["p"]);
+  });
+
+  it("names Configurable under Trailtie when it is loaded on its own", () => {
+    expect(rbModName(Configurable)).toBe("Trails::Trailtie::Configurable");
   });
 
   it("runs inherited for an unregistered superclass first, at its subclass's call site", async () => {

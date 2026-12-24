@@ -1,3 +1,4 @@
+import "../constants.configurable.generated.js";
 import { Concern } from "@blazetrails/activesupport";
 import { extend, inherited } from "@blazetrails/ruby-compat/include";
 import {
