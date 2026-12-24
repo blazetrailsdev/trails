@@ -83,7 +83,7 @@ export class Base extends Array<UserAgent> {
     return this.detectProduct(symbol) ? true : basicObjRespondTo(this, symbol);
   }
 
-  methodMissing(method: string, ..._args: unknown[]): UserAgent {
+  methodMissing(method: string, ..._args: unknown[] | [...unknown[], () => unknown]): UserAgent {
     const product = this.detectProduct(method);
     if (product) return product;
     throw new NoMethodError(

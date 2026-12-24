@@ -33,7 +33,7 @@ export class Cookie {
     this.secure = args["secure"];
   }
 
-  methodMissing(methodName: string, ...args: unknown[]): any {
+  methodMissing(methodName: string, ...args: unknown[] | [...unknown[], () => unknown]): any {
     return rbObjRespondTo(this.value, methodName)
       ? rbFSend(this.value, methodName, ...args)
       : Reflect.get(this.value, methodName);

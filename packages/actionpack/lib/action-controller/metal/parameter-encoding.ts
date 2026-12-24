@@ -27,6 +27,7 @@ export const ClassMethods = {
     return host[parameterEncodings]!;
   },
 
+  /** @internal */
   set _parameterEncodings(value: Hash<string, EncodingTemplate>) {
     (this as unknown as Stored)[parameterEncodings] = value;
   },

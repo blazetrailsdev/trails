@@ -1721,7 +1721,7 @@
     }
   },
   "pundit": {
-    "rows": 20,
+    "rows": 21,
     "excluded": ["rspec.ts::PermitMatcher"],
     "unwalked": ["authorization.ts::Authorization"],
     "residue": {
@@ -1730,7 +1730,8 @@
       "generators/rspec/policy-generator.ts::PolicyGenerator": "Rspec::Generators::PolicyGenerator",
       "generators/test-unit/policy-generator.ts::PolicyGenerator": "TestUnit::Generators::PolicyGenerator",
       "rspec.ts::DSL": "Pundit::RSpec::DSL",
-      "rspec.ts::Matchers": "Pundit::RSpec::Matchers"
+      "rspec.ts::Matchers": "Pundit::RSpec::Matchers",
+      "rspec.ts::PolicyExampleGroup": "Pundit::RSpec::PolicyExampleGroup"
     }
   },
   "raabro": { "rows": 3, "excluded": [], "unwalked": [], "residue": {} },

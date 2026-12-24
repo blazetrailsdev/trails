@@ -82,7 +82,7 @@ export class BodyProxy {
     }
   }
 
-  methodMissing(methodName: string, ...args: unknown[]): any {
+  methodMissing(methodName: string, ...args: unknown[] | [...unknown[], () => unknown]): any {
     switch (methodName) {
       case "toStr":
         throw new NoMethodError(

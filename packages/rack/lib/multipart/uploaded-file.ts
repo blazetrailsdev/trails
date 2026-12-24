@@ -75,7 +75,7 @@ export class UploadedFile {
     return rbObjRespondTo(this._tempfile, name);
   }
 
-  methodMissing(methodName: string, ...args: unknown[]): unknown {
+  methodMissing(methodName: string, ...args: unknown[] | [...unknown[], () => unknown]): unknown {
     return rbFSend(this._tempfile, methodName, ...args);
   }
 
