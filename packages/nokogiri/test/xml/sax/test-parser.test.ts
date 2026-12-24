@@ -1,21 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type {} from "@blazetrails/vitest-matchers";
-import {
-  ArgumentError,
-  Errno,
-  Exception,
-  File,
-  StringIO,
-  Tempfile,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError, Errno, Exception, File, Tempfile } from "@blazetrails/ruby-compat";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Nokogiri, SAX, XML } from "../../../lib/index.js";
 import { Doc } from "../../support/doc.js";
 
 const XML_FILE = "vendor/nokogiri/v1.19.7/test/files/staff.xml";
-const { Attribute } = SAX.Parser;
 
 type DocParser = InstanceType<typeof SAX.Parser> & { document: Doc };
 
@@ -202,7 +194,7 @@ describe("TestCase", () => {
         ["root", [], null, null, [["foo", uri]]],
         [
           "a",
-          [expect.toSatisfy((attr) => new Attribute("bar", "foo", uri, "hello").eql(attr))],
+          [expect.toSatisfy((a) => new SAX.Parser.Attribute("bar", "foo", uri, "hello").eql(a))],
           "foo",
           uri,
           [],
