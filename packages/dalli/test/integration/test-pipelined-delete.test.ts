@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { Client } from "../../lib/client.js";
 import { DalliError, NetworkError, RetryableNetworkError } from "../../lib/dalli.js";
 import { setAll, singleServerClient, stubRequest, twoServerClient } from "../helper.js";
 
@@ -105,18 +104,14 @@ describe("Pipelined Delete", () => {
     });
 
     describe("multi-server delete_multi pipelined path", () => {
-      async function setMultiDel(dc: Client): Promise<string[]> {
-        const keys = Array.from({ length: 6 }, (_, i) => `multi_del_${i}`);
-        for (const k of keys) await dc.set(k, "value");
-        return keys;
-      }
+      const keys = Array.from({ length: 6 }, (_, i) => `multi_del_${i}`);
 
       it("aggregates the number of keys deleted per server", async () => {
         const dc = twoServerClient();
         const ring = dc["ring"]();
         expect(ring.servers.length).toBe(2);
         await dc.flush();
-        const keys = await setMultiDel(dc);
+        for (const k of keys) await dc.set(k, "value");
         const servers = await Promise.all(keys.map((k) => ring.serverForKey(k)));
         expect(new Set(servers).size).toBe(2);
         expect(await dc.deleteMulti(keys)).toBe(6);
@@ -127,7 +122,7 @@ describe("Pipelined Delete", () => {
         const ring = dc["ring"]();
         expect(ring.servers.length).toBe(2);
         await dc.flush();
-        const keys = await setMultiDel(dc);
+        for (const k of keys) await dc.set(k, "value");
         const servers = await Promise.all(keys.map((k) => ring.serverForKey(k)));
         expect(new Set(servers).size).toBe(2);
         expect(await dc.deleteMulti([...keys, "missing_key"])).toBe(6);
