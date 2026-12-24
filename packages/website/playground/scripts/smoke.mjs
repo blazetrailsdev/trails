@@ -2,7 +2,7 @@ import * as playwright from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { createServer, preview } from "vite";
+import { createLogger, createServer, preview } from "vite";
 
 let server;
 let url = process.argv[2];
@@ -23,6 +23,7 @@ if (signaling) {
 }
 const port = Number(process.env.PORT ?? 4179);
 let virtualizerFailures = 0;
+const lateDependencies = [];
 let virtualizerHeld = null;
 const failVirtualizer = {
   name: "smoke-fail-virtualizer",
@@ -46,7 +47,15 @@ if (dist) {
   });
   url = `http://localhost:${port}${base}`;
 } else if (!url) {
+  const customLogger = createLogger();
+  const info = customLogger.info;
+  customLogger.info = (message, options) => {
+    if (/dependenc(y|ies) optimized|optimized dependencies changed/.test(message))
+      lateDependencies.push(message);
+    info(message, options);
+  };
   server = await createServer({
+    customLogger,
     plugins: [failVirtualizer],
     server: { port, strictPort: true, host: true },
   });
@@ -156,20 +165,46 @@ const infoRequests = [];
 const starterRequests = [];
 let chatBytes = 0;
 const chatRequests = new Map();
-context.on("requestfinished", async (r) => {
+const chatTransfers = [];
+const unreadTransfers = [];
+const transferredBody = async (r, response) => {
+  const read = await response.body().catch((e) => e);
+  if (read.length || (await response.headerValue("content-length")) === "0") return read;
+  const reason = read instanceof Error ? read.message.split("\n")[0] : "an empty body";
+  console.log(`the browser gave no body for ${r.url()} (${reason}); reading it from the server`);
+  try {
+    const again = await fetch(r.url());
+    const body = Buffer.from(await again.arrayBuffer());
+    if (again.ok && body.length) return body;
+    throw new Error(`${again.status} with ${body.length} bytes`);
+  } catch (e) {
+    unreadTransfers.push(`${r.url()}: ${reason}, then ${e.message}`);
+    return null;
+  }
+};
+const countTransfer = async (r) => {
   if (!/\/starter-chat-|\/images\/chat\.sqlite|\/vite-playground\//.test(r.url())) return;
   const response = await r.response().catch(() => null);
   if (!response || response.fromServiceWorker()) return;
   const encoded = (await response.allHeaders())["content-encoding"];
-  const body = encoded ? null : await response.body().catch(() => null);
-  const bytes = body
-    ? gzipSync(body).length
-    : (await r.sizes().catch(() => ({ responseBodySize: 0 }))).responseBodySize;
+  let bytes;
+  if (encoded) {
+    bytes = (await r.sizes()).responseBodySize;
+  } else {
+    const body = await transferredBody(r, response);
+    if (!body) return;
+    bytes = gzipSync(body).length;
+  }
   const url = r.url().replace(/[?#].*/, "");
   const [counted = 0, count = 0] = chatRequests.get(url) ?? [];
   chatBytes += Math.max(counted, bytes) - counted;
   chatRequests.set(url, [Math.max(counted, bytes), count + 1]);
-});
+};
+context.on("requestfinished", (r) =>
+  chatTransfers.push(
+    countTransfer(r).catch((e) => unreadTransfers.push(`${r.url()}: ${e.message}`)),
+  ),
+);
 context.on("request", (r) => {
   if (r.serviceWorker()) return;
   if (
@@ -1521,6 +1556,10 @@ try {
   if (unrendered) throw new Error(`a seeded message of chat did not render: ${unrendered[0]}`);
   const CHAT_BUDGET = 15 * 1024 * 1024;
   const measured = engine === "chromium" || (engine === "webkit" && !dist);
+  await Promise.all(chatTransfers);
+  if (measured && unreadTransfers.length) {
+    throw new Error(`opening chat's transfer was not measured:\n${unreadTransfers.join("\n")}`);
+  }
   if (measured && chatBytes < 1024 * 1024) {
     throw new Error(`opening chat counted only ${chatBytes} bytes; the transfer was not measured`);
   }
@@ -1858,6 +1897,11 @@ try {
   await chat.locator("#composer, [data-controller~=composer]").first().waitFor({ timeout: 60_000 });
   console.log("Reset files keeps chat booting with its built assets");
   await reloadRoutes();
+  if (lateDependencies.length) {
+    throw new Error(
+      `Vite bundled dependencies after the pages opened; add them to optimizeDeps.include:\n${lateDependencies.join("\n")}`,
+    );
+  }
   if (overlaps.length) throw new Error(`async context scopes overlapped: ${overlaps[0]}`);
   console.log("no boot, request or socket overlapped another's async context scopes");
   failed = false;

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Base } from "@blazetrails/activerecord";
 import { SQLite3 } from "@blazetrails/sqlite3";
 import { engine } from "@blazetrails/sqlite3/engine/better-sqlite3";
@@ -8,6 +8,7 @@ import {
   clearForSeed,
   createImage,
   dropAppTables,
+  fetchImage,
   persisted,
   isSeedPending,
   readImage,
@@ -37,6 +38,49 @@ async function deflate(text: string): Promise<Uint8Array> {
   const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("deflate"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
+
+describe("fetchImage", () => {
+  const url = "http://localhost/images/blog.sqlite";
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const stubFetch = (...answers: (Response | Error)[]) => {
+    const fetched = vi.fn(async () => {
+      const answer = answers.length > 1 ? answers.shift()! : answers[0];
+      if (answer instanceof Error) throw answer;
+      return answer;
+    });
+    vi.stubGlobal("fetch", fetched);
+    return fetched;
+  };
+
+  it("downloads again when the browser drops the request", async () => {
+    const dropped = new TypeError("NetworkError when attempting to fetch resource.");
+    const fetched = stubFetch(dropped, dropped, new Response(new Uint8Array([1, 2, 3])));
+    const image = fetchImage(url);
+    await vi.runAllTimersAsync();
+    expect(await image).toEqual(new Uint8Array([1, 2, 3]));
+    expect(fetched).toHaveBeenCalledTimes(3);
+  });
+
+  it("names the image and the reason when every download is dropped", async () => {
+    const fetched = stubFetch(new TypeError("Failed to fetch"));
+    const failed = expect(fetchImage(url)).rejects.toThrow(
+      `could not fetch ${url}: Failed to fetch`,
+    );
+    await vi.runAllTimersAsync();
+    await failed;
+    expect(fetched).toHaveBeenCalledTimes(5);
+  });
+
+  it("does not ask again when the server answers with an error", async () => {
+    const fetched = stubFetch(new Response(null, { status: 404 }));
+    await expect(fetchImage(url)).rejects.toThrow(`could not fetch ${url}: 404`);
+    expect(fetched).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe("app image", () => {
   let dir: string;

@@ -144,7 +144,7 @@ export async function openSqlite(
     await ask({ op: "open", app, starter, starters, legacy });
   } catch (e) {
     worker.terminate();
-    if (e instanceof Error && e.message.startsWith("there is no app named")) throw e;
+    if (e instanceof Error && /^(there is no app named|could not fetch) /.test(e.message)) throw e;
     console.warn("This tab could not open its saved database, and runs on a copy of it:", e);
     return fallback();
   }
