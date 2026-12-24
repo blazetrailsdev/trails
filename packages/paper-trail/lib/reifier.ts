@@ -48,10 +48,7 @@ function applyDefaultsTo(options: ReifyOptions, version: VersionRecord): ReifyOp
   };
 }
 
-/**
- * @internal
- * @inventedArm loadSchema — PERMANENT
- */
+/** @internal */
 async function initModel(
   attrs: Attrs,
   options: ReifyOptions,
