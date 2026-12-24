@@ -68,6 +68,19 @@ A Rails test that asserts on a Minitest failure message or `diff` output loses
 that assertion permanently. Record it with a row in
 `packages/<pkg>/parity/assertion-receipts.ts`.
 
+## The Vitest transform cache
+
+`fsModuleCache` in `vitest.config.ts` keeps transformed modules in
+`node_modules/.vitest-cache` between runs. An entry is keyed by the file's content,
+the aliases, and the contents of `vitest.config.ts` and what it imports
+(`autoloadPlugin` included). An entry that resolved a path now gone is dropped.
+
+Two changes are not noticed: a new file that would win over one an import already
+resolved to (`a.mjs` beside `a.ts`), and an edited `exports` in a `package.json`.
+Run once with `--fsModuleCache=false`, or empty the cache with
+`pnpm exec vitest --clearCache`. Nothing bounds its size but that and a changed
+lockfile, which empties it.
+
 ## Porting a webrat call
 
 webrat is not ported or vendored, as Capybara is not
