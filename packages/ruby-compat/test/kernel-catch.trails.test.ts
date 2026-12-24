@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "../lib/argument-error.js";
+import { excException } from "../lib/exception.js";
 import {
   asyncContextAdapterConfig,
   getAsyncContext,
@@ -60,6 +61,14 @@ describe("kernelCatch", () => {
     const unformattable = new Ctor(":a", 1, 123);
     expect(() => unformattable.message).toThrow("no implicit conversion of Integer into String");
     expect(() => new Ctor(":a", 1, "m", "n")).toThrow(ArgumentError);
+  });
+
+  it("formats the message an UncaughtThrowError is raised again with", () => {
+    const Ctor = UncaughtThrowError as unknown as new (...args: unknown[]) => UncaughtThrowError;
+    const error = new Ctor(":a", 1, "uncaught throw %p");
+    expect(excException(error, "x").message).toBe("x");
+    expect(excException(error, "t %p!").toString()).toBe("t :a!");
+    expect(error.toString()).toBe("uncaught throw :a");
   });
 
   it("does not let a child async resource throw to a catch that has settled", async () => {

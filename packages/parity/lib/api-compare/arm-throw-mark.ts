@@ -103,6 +103,7 @@ export const GATED_PACKAGES = enrolledHere([
   "paper-trail",
   "rails-email-validator",
   "rack-attack",
+  "rack-timeout",
   "redis",
   "dalli",
 ]);

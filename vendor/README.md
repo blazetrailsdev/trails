@@ -128,6 +128,13 @@ is ready (23 classes, 5 modules, 158 public methods), but `extract-ts-api.ts`
 refuses a package with no `dist`. RFC 0168's
 `enroll-rack-cache-in-compare-tooling` creates the TS workspace and flips it on.
 
+## `vendor/rack-timeout/` — the Rack::Timeout anchor
+
+rack-timeout is no dependency of Rails; `packages/rack-timeout` ports it whole.
+It is pinned at **`v0.7.0`**, the newest release, and cloned from git because
+the `.gem` ships no `test/`. `lib/rack-timeout.rb` is the gem's entry file
+rather than a member of `lib/rack`, so it is recovered through `libEntryFile`.
+
 ## `vendor/dalli/` — the Dalli anchor
 
 Dalli is the memcached client `ActiveSupport::Cache::MemCacheStore` builds

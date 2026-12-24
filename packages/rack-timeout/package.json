@@ -1,0 +1,70 @@
+{
+  "name": "@blazetrails/rack-timeout",
+  "version": "0.1.0-alpha0.18",
+  "description": "Rack middleware which aborts requests that have been running for longer than a specified timeout, mirroring Ruby's rack-timeout",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/rack-timeout"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/rack-timeout#readme",
+  "type": "module",
+  "main": "dist/rack-timeout.js",
+  "types": "dist/rack-timeout.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/rack-timeout.d.ts",
+      "default": "./dist/rack-timeout.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "dependencies": {
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "peerDependencies": {
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/trailties": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "devDependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/rack-test": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "mirrors": [
+    {
+      "source": "rack-timeout",
+      "ref": "v0.7.0",
+      "sha": "edb4626530400a75db61caa1094f15596f36f4fb"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

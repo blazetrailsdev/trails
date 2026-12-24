@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Monitor, newCond } from "../lib/monitor.js";
 import { Queue } from "../lib/queue.js";
 import { stderr } from "../lib/process-adapter.js";
-import { rbFSleep, Thread } from "../lib/thread.js";
+import { rbFSleep, sleepHrtime, Thread, vmLeave } from "../lib/thread.js";
 
 function spawn(): Thread {
   return new Thread(() => null);
@@ -237,5 +237,93 @@ describe("Thread#kill unwinding (trails)", () => {
     th.raise("interrupted");
     release();
     await expect(th.value()).rejects.toThrow("interrupted");
+  });
+
+  it("raise with an exception and a message raises a clone holding the message", async () => {
+    const original = new RangeError("original");
+    const th = new Thread(() => rbFSleep());
+    while (th.status === "run") await Thread.pass();
+    th.raise(original, "replaced");
+    const error = await th.value().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RangeError);
+    expect(error).not.toBe(original);
+    expect((error as Error).message).toBe("replaced");
+    expect(original.message).toBe("original");
+  });
+
+  it("sleepHrtime tells a wakeup from a deadline", async () => {
+    expect(await sleepHrtime(0.01)).toBe(false);
+    const th = new Thread(() => sleepHrtime(60));
+    while (th.status === "run") await Thread.pass();
+    await th.run();
+    expect(await th.value()).toBe(true);
+  });
+
+  it("wakeup ends rbFSleep early", async () => {
+    const th = new Thread(() => rbFSleep());
+    while (th.status === "run") await Thread.pass();
+    th.wakeup();
+    expect(await th.value()).toBe(0);
+  });
+
+  it("vmLeave raises an interrupt still pending when its block returns, once", async () => {
+    const th = new Thread(async () => {
+      const raised = await vmLeave(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return "discarded";
+      }).catch((e: Error) => e.message);
+      return [raised, await vmLeave(() => "next")];
+    });
+    th.raise("late");
+    expect(await th.value()).toEqual(["late", "next"]);
+  });
+
+  it("vmLeave raises a pending interrupt over the block's own error", async () => {
+    const th = new Thread(async () => {
+      const raised = await vmLeave(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        throw new RangeError("own");
+      }).catch((e: Error) => e.message);
+      return [raised, await vmLeave(() => "next")];
+    });
+    th.raise("late");
+    expect(await th.value()).toEqual(["late", "next"]);
+  });
+
+  it("wakeup leaves no timer behind", async () => {
+    vi.useFakeTimers();
+    try {
+      const th = new Thread(() => sleepHrtime(60));
+      while (th.status === "run") await Promise.resolve();
+      expect(vi.getTimerCount()).toBe(1);
+      th.wakeup();
+      expect(vi.getTimerCount()).toBe(0);
+      expect(await th.value()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("raise sends the exception its own exception method", async () => {
+    class Custom extends Error {
+      exception(message: string | null = null) {
+        return new RangeError(`via ${message}`);
+      }
+    }
+    for (const message of ["msg", null]) {
+      const th = new Thread(() => rbFSleep());
+      while (th.status === "run") await Thread.pass();
+      th.raise(new Custom(), message);
+      await expect(th.value()).rejects.toThrow(`via ${message}`);
+    }
+  });
+
+  it("raise with a message works when thread.ts is the only module loaded", async () => {
+    vi.resetModules();
+    const alone = await import("../lib/thread.js");
+    const th = new alone.Thread(() => alone.rbFSleep());
+    while (th.status === "run") await alone.Thread.pass();
+    th.raise(new RangeError("original"), "replaced");
+    await expect(th.value()).rejects.toThrow("replaced");
   });
 });

@@ -99,6 +99,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   "rack-cors": { root: "Rack", siblings: true },
   "rack-protection": { root: "Rack::Protection", siblings: true },
   "rack-attack": { root: "Rack", siblings: true },
+  "rack-timeout": { root: "Rack", siblings: true },
   redis: { root: "Redis" },
   dalli: { root: "Dalli", siblings: true },
   "rack-proxy": { root: "Rack", siblings: true },

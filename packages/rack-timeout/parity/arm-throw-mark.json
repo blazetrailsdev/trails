@@ -1,0 +1,6 @@
+{
+  "rack-timeout": {
+    "total": 0,
+    "byFile": {}
+  }
+}
