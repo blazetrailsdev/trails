@@ -2,13 +2,12 @@ import { classModule, constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Base32, Base32Error } from "./base32.js";
 import { OTP } from "./otp.js";
-import { URI } from "./otp/uri.js";
 import { HOTP } from "./hotp.js";
 import { DEFAULT_INTERVAL, TOTP } from "./totp.js";
 
 export type { OTPOptions } from "./otp.js";
 export type { TimeLike, TOTPOptions } from "./totp.js";
-export { Base32, Base32Error, DEFAULT_INTERVAL, HOTP, OTP, TOTP, URI };
+export { Base32, Base32Error, DEFAULT_INTERVAL, HOTP, OTP, TOTP };
 
 /** @noRailsEquivalent PERMANENT */
 export class ROTP {

@@ -19,13 +19,12 @@ export class CLI {
   }
 
   async errors(): Promise<string | null> {
-    if (["time", "hmac"].includes((await this.options()).mode)) {
-      if (((await this.options()).secret ?? "") === "") {
+    const options = await this.options();
+    if (["time", "hmac"].includes(options.mode)) {
+      if ((options.secret ?? "") === "") {
         return this.red("You must also specify a --secret. Try --help for help.");
       } else if (
-        [...((await this.options()).secret ?? "")].some(
-          (c) => ROTP.Base32.CHARS.indexOf(c.toUpperCase()) === -1,
-        )
+        [...(options.secret ?? "")].some((c) => ROTP.Base32.CHARS.indexOf(c.toUpperCase()) === -1)
       ) {
         return this.red(
           "Secret must be in RFC4648 Base32 format - http://en.wikipedia.org/wiki/Base32#RFC_4648_Base32_alphabet",

@@ -20,6 +20,7 @@ export class TOTP extends OTP {
   constructor(s: string, options: TOTPOptions = {}) {
     super(s, options);
     this.interval = options.interval ?? DEFAULT_INTERVAL;
+    this.issuer = options.issuer ?? null;
   }
 
   at(time: TimeLike): string {

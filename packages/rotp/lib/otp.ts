@@ -59,7 +59,7 @@ export class OTP {
   }
 
   /** @internal */
-  protected verify(input: string, generated: string, ..._rest: unknown[]): boolean {
+  protected verify(input: string, generated: string): boolean {
     if (typeof input !== "string") throw new ArgumentError("`otp` should be a String");
 
     return this.timeConstantCompare(input, generated);
