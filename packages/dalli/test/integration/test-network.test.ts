@@ -146,12 +146,10 @@ describe("Network", () => {
         ];
         const addresses = servers.map((s) => s.address).join(",");
         const keys = Array.from({ length: 100 }, (_, i) => `k${i}`);
-
         const calls = [
           (dc: Client) => dc.setMulti(Object.fromEntries(keys.map((k) => [k, "v"]))),
           (dc: Client) => dc.deleteMulti(keys),
         ];
-
         for (const failover of [true, false]) {
           for (const call of calls) {
             const dc = newClient(addresses, { socketTimeout: 2, failover });
@@ -171,7 +169,6 @@ describe("Network", () => {
           [two, (dc) => dc.getMulti(...keys, () => null)],
           [one, (dc) => dc.getMultiWithMetadata(["a", "b"])],
         ];
-
         for (const [addresses, call] of calls) {
           const dc = newClient(addresses, { socketTimeout: 0.3, enforceReadTimeout: true });
           await givesUp(call(dc));
@@ -185,7 +182,6 @@ describe("Network", () => {
           downRetryDelay: 0,
           enforceReadTimeout: true,
         });
-
         for (const call of [
           () => dc.getWithMetadata("k"),
           () => dc.fetchWithLock("k", () => "v"),
@@ -391,7 +387,6 @@ describe("Network", () => {
       await withNilLogger(async () => {
         await memcachedPersistent({}, async (dc) => {
           await dc.set("test_key", "test_value");
-
           dc["ring"]().servers[0]["_connectionManager"].sock?.close();
           expect(await dc.get("test_key")).toBe("test_value");
         });
@@ -574,7 +569,6 @@ describe("Network", () => {
           await singleServerClient().set(key, "value");
           await losing(OP.GET, async (dc) => expect(await dc.get(key)).toBe("value"), 2);
         });
-
         const succeeds = async (stored: Promise<unknown>) =>
           expect(isOpAddsetSucceeds(await stored)).toBeTruthy();
 
@@ -595,7 +589,6 @@ describe("Network", () => {
           await losing(OP.ADD, (dc) => assertNotRetried(() => dc.add(key, "value")));
           expect(await singleServerClient().get(key)).toBe("value");
         });
-
         const casOf = async (dc: Client, key: string) => (await dc.getCas(key, raw))[1];
         type Call = (dc: Client, key: string) => Promise<unknown>;
         const setCas: Call = async (dc, key) => dc.setCas(key, "new", await casOf(dc, key), 0, raw);
@@ -615,7 +608,6 @@ describe("Network", () => {
           it(`raises from ${name} instead of retrying it`, async () => {
             const [direct, key] = await seeded(name, initial);
             await losing(command, (dc) => assertNotRetried(() => call(dc, key)));
-
             const assertEqual = (value: unknown) => expect(value).toBe(expected);
             const assertNil = (value: unknown) => expect(value).toBeNull();
             (expected ? assertEqual : assertNil)(await getRaw(direct, key));

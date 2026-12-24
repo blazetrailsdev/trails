@@ -339,7 +339,6 @@ describe("Dalli::Client across two servers", () => {
       await expect(Timeout.timeout(0.2, null, null, () => call(dc, keys))).rejects.toThrow(
         Timeout.Error,
       );
-
       const thread = new Thread(() => call(dc, keys).catch((e: unknown) => e));
       await thread.join(0.2);
       thread.raise("stop");

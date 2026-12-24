@@ -105,7 +105,6 @@ describe("requests larger than the socket buffer", () => {
       const large = LARGE_VALUE_BYTES;
       const big = Object.entries(keysAndValues(20, large * 3)).map(([k, v]) => [`big-${k}`, v]);
       const expected = { ...keysAndValues(60, 100), ...Object.fromEntries(big) } as Pairs;
-
       await assertLargeRequestsWork(dc, expected);
       await dc.quiet(async () => {
         for (const [key, value] of Object.entries(expected)) await dc.set(key, value);

@@ -700,13 +700,18 @@ export class Thread<R = unknown> {
         else _blockedRegions.set(target, new Set([region]));
       }
       if (th.status === "run") th.status = "sleep";
-      ubf = exec((value) => {
+      const wake = (value: T) => {
         if (settled) return;
         settled = true;
         resume();
         release();
         resolve(value);
-      });
+      };
+      try {
+        ubf = exec(wake);
+      } catch (error) {
+        unblock(error);
+      }
     });
   }
 

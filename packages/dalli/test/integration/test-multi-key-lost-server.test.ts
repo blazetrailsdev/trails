@@ -75,7 +75,6 @@ describe("Multi-key operations when a server stops while connected", () => {
     it(`${name} ${write ? "raises RingError" : "leaves the keys out"} with failover when its only server stops`, async () => {
       await withServers(1, { failover: true }, async (client, ports) => {
         await memcachedKill(ports[0]);
-
         const assertRaises = () => expect(operation(client)).rejects.toThrow(RingError);
         await (write ? assertRaises() : operation(client));
       });
@@ -84,7 +83,6 @@ describe("Multi-key operations when a server stops while connected", () => {
     it(`${name} moves the stopped server's keys elsewhere with failover`, async () => {
       await withServers(2, { failover: true }, async (client) => {
         await stopLaterServer(client);
-
         await operation(client);
       });
     });
@@ -93,7 +91,6 @@ describe("Multi-key operations when a server stops while connected", () => {
       await withServers(2, {}, async (client) => {
         await stopLaterServer(client);
         await client.close();
-
         const assertRaises = () => expect(operation(client)).rejects.toThrow(RingError);
         await (write ? assertRaises() : operation(client));
       });
@@ -108,7 +105,6 @@ describe("Multi-key operations when a server stops while connected", () => {
     await withServers(2, {}, async (client) => {
       const [, lostKeys] = await stopLaterServer(client);
       await client.close();
-
       let error: unknown = null;
       await expect(
         operations[name](client).catch((e: unknown) => Promise.reject((error = e))),
@@ -174,7 +170,6 @@ describe("Multi-key operations when a server stops while connected", () => {
         }
         return await original(op, ...args);
       };
-
       const results = (await client.getMultiWithMetadata(keys))!;
       expect([...results.keys()].sort()).toEqual(without(lostKeys).sort());
       expect(failed).toBeTruthy();
@@ -185,7 +180,6 @@ describe("Multi-key operations when a server stops while connected", () => {
     await withServers(1, {}, async (client, ports) => {
       await memcachedKill(ports[0]);
       await expect(client.getMulti(keys)).rejects.toThrow(NetworkError);
-
       await start(ports[0]);
       await client.close();
       await client.set("after-restart", "value");
