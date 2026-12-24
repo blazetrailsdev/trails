@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { Base } from "../../../lib/index.js";
+import { Base, Migration } from "../../../lib/index.js";
 import { fixtures } from "../../support/use-fixtures.js";
 
 fixtures({});
@@ -29,4 +29,14 @@ it("an extra positional argument is an ArgumentError on every adapter", async ()
   for (const [call, message] of calls) {
     await expect(call()).rejects.toThrow(message);
   }
+});
+
+it("an old migration version raises on an extra positional argument", async () => {
+  const migration = new (Migration.get(4.2))();
+  await expect(migration.addForeignKey(...afterHash("accounts", "companies"))).rejects.toThrow(
+    "(given 4, expected 2)",
+  );
+  await expect(migration.removeIndex(...afterHash("accounts", "firm_id"))).rejects.toThrow(
+    "(given 4, expected 1..2)",
+  );
 });

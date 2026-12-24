@@ -537,6 +537,10 @@ export class CommandRecorder {
     return _joinTableName(table1, table2);
   }
 
+  respondToMissing(method: string, _includePrivate = false): boolean {
+    return !method.startsWith("_") && rbObjRespondTo(this.delegate, method);
+  }
+
   methodMissing(method: string, ...args: unknown[]): unknown {
     if (!method.startsWith("_") && rbObjRespondTo(this.delegate, method)) {
       return rbFSend(this.delegate, method, ...args);
@@ -549,10 +553,6 @@ export class CommandRecorder {
         { receiver: this },
       );
     }
-  }
-
-  respondToMissing(method: string, _includePrivate = false): boolean {
-    return !method.startsWith("_") && rbObjRespondTo(this.delegate, method);
   }
 }
 
