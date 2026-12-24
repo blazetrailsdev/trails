@@ -3,6 +3,7 @@ import "../../spec-helper.js";
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
 import { Nodes } from "@blazetrails/arel";
 import { PaperTrail } from "@blazetrails/paper-trail";
+import { kernelRand } from "@blazetrails/ruby-compat/kernel-rand";
 import { FFaker } from "../../support/ffaker.js";
 import { arelValue } from "../../support/pt-arel-helpers.js";
 
@@ -16,7 +17,7 @@ describe("JSON", () => {
 
   beforeEach(() => {
     wordHash = Object.fromEntries([1, 2, 3, 4].map((i) => [`key${i}`, FFaker.Lorem.word()]));
-    wordArray = Array.from({ length: 6 }, () => FFaker.Lorem.word());
+    wordArray = Array.from({ length: 4 + Number(kernelRand(5)) }, () => FFaker.Lorem.word());
   });
 
   describe(".load", () => {

@@ -15,14 +15,6 @@ function originalAttributesOf(customer: Customer): Record<string, unknown> {
   );
 }
 
-async function changesets(customer: Customer): Promise<unknown[]> {
-  const result: unknown[] = [];
-  for (const version of await customer.versions) {
-    result.push((await version.changeset())!.toHash());
-  }
-  return result;
-}
-
 describe("PaperTrail serializers", { meta: { versioning: true } }, () => {
   useTransactionalFixtures();
 
@@ -71,9 +63,9 @@ describe("PaperTrail serializers", { meta: { versioning: true } }, () => {
         await customer.update({ name: "Some more text." });
         const initialChangeset = { name: [null, "Some text."], id: [null, customer.id] };
         const secondChangeset = { name: ["Some text.", "Some more text."] };
-        const actual = await changesets(customer);
-        expect(actual[0]).toEqual(initialChangeset);
-        expect(actual[1]).toEqual(secondChangeset);
+        const versions = await customer.versions.toArray();
+        expect((await versions[0].changeset())!.toHash()).toEqual(initialChangeset);
+        expect((await versions[1].changeset())!.toHash()).toEqual(secondChangeset);
       });
     });
   });
@@ -107,9 +99,9 @@ describe("PaperTrail serializers", { meta: { versioning: true } }, () => {
       it("store object_changes", async () => {
         const customer = await Customer.create();
         await customer.update({ name: "banana" });
-        const actual = await changesets(customer);
-        expect(actual[0]).toEqual({ id: [null, customer.id] });
-        expect(actual[1]).toEqual({ name: [null, "banana"] });
+        const versions = await customer.versions.toArray();
+        expect((await versions[0].changeset())!.toHash()).toEqual({ id: [null, customer.id] });
+        expect((await versions[1].changeset())!.toHash()).toEqual({ name: [null, "banana"] });
       });
     });
   });

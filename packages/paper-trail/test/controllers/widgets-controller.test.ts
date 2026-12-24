@@ -45,10 +45,9 @@ describe("WidgetsController", { meta: { versioning: true } }, () => {
         await tc.post("create", { params: { widget: { name: "Flugel" } } });
         const widget = assignedWidget();
         expect(await widget.versions.length()).toBe(1);
-        const last = await lastVersion(widget);
-        expect(Number(last.whodunnit)).toBe(153);
-        expect(last.ip).toBe("127.0.0.1");
-        expect(last.user_agent).toBe("Trails Testing");
+        expect(Number((await lastVersion(widget)).whodunnit)).toBe(153);
+        expect((await lastVersion(widget)).ip).toBe("127.0.0.1");
+        expect((await lastVersion(widget)).user_agent).toBe("Trails Testing");
       });
 
       it("controller metadata methods should get evaluated", async () => {
@@ -90,10 +89,9 @@ describe("WidgetsController", { meta: { versioning: true } }, () => {
       await tc.delete("destroy", { params: { id: w.id } });
       const widget = assignedWidget();
       expect(await widget.versions.length()).toBe(2);
-      const last = await lastVersion(widget);
-      expect(last.ip).toBe("127.0.0.1");
-      expect(last.user_agent).toBe("Trails Testing");
-      expect(Number(last.whodunnit)).toBe(153);
+      expect((await lastVersion(widget)).ip).toBe("127.0.0.1");
+      expect((await lastVersion(widget)).user_agent).toBe("Trails Testing");
+      expect(Number((await lastVersion(widget)).whodunnit)).toBe(153);
     });
   });
 
@@ -104,10 +102,9 @@ describe("WidgetsController", { meta: { versioning: true } }, () => {
       await tc.put("update", { params: { id: w.id, widget: { name: "Bugle" } } });
       const widget = assignedWidget();
       expect(await widget.versions.length()).toBe(2);
-      const last = await lastVersion(widget);
-      expect(Number(last.whodunnit)).toBe(153);
-      expect(last.ip).toBe("127.0.0.1");
-      expect(last.user_agent).toBe("Trails Testing");
+      expect(Number((await lastVersion(widget)).whodunnit)).toBe(153);
+      expect((await lastVersion(widget)).ip).toBe("127.0.0.1");
+      expect((await lastVersion(widget)).user_agent).toBe("Trails Testing");
     });
 
     it("can be disabled", async () => {

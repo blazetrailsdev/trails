@@ -3,11 +3,9 @@ import { useTransactionalFixtures } from "../../spec-helper.js";
 import type { Relation } from "@blazetrails/activerecord";
 import { CelebrityFamily } from "../../dummy-app/app/models.js";
 
-async function newFamily(name: string, pathToStardom: string): Promise<CelebrityFamily> {
+async function newFamily(attributes: Record<string, unknown>): Promise<CelebrityFamily> {
   await CelebrityFamily.loadSchema();
-  const parent = new CelebrityFamily({ name });
-  parent.path_to_stardom = pathToStardom;
-  return parent;
+  return new CelebrityFamily(attributes);
 }
 
 describe("CelebrityFamily", { meta: { versioning: true } }, () => {
@@ -39,16 +37,14 @@ describe("CelebrityFamily", { meta: { versioning: true } }, () => {
   describe("#reify", () => {
     describe("with belongs_to", () => {
       it("uses the correct item_subtype", async () => {
-        const parent = await newFamily(
-          "Jermaine Jackson",
-          "Emulating Motown greats such as the Temptations and The Supremes",
-        );
+        const parent = await newFamily({ name: "Jermaine Jackson" });
+        parent.path_to_stardom = "Emulating Motown greats such as the Temptations and The Supremes";
         const child1 = parent.children.build({ name: "Jaimy Jermaine Jackson" });
         parent.children.build({ name: "Autumn Joy Jackson" });
         await parent.saveBang();
         await parent.updateBang({
           name: "Hazel Gordy",
-          childrenAttributes: [{ id: child1.id, name: "Jay Jackson" }],
+          childrenAttributes: { id: child1.id, name: "Jay Jackson" },
         });
         expect(await parent.versions.count()).toBe(2);
         for (const parentVersion of await parent.versions) {
@@ -61,10 +57,9 @@ describe("CelebrityFamily", { meta: { versioning: true } }, () => {
 
     describe("with has_many", () => {
       it("uses the correct item_type in queries", async () => {
-        const parent = await newFamily(
-          "Gomez Addams",
-          "Buy a Victorian house next to a sprawling graveyard, and just become super aloof.",
-        );
+        const parent = await newFamily({ name: "Gomez Addams" });
+        parent.path_to_stardom =
+          "Buy a Victorian house next to a sprawling graveyard, and just become super aloof.";
         parent.children.build({ name: "Wednesday" });
         await parent.saveBang();
         parent.name = "Morticia Addams";
@@ -80,11 +75,10 @@ describe("CelebrityFamily", { meta: { versioning: true } }, () => {
 
     describe("with has_many through", () => {
       it("uses the correct item_type in queries", async () => {
-        const parent = await newFamily(
-          "Grandad",
+        const parent = await newFamily({ name: "Grandad" });
+        parent.path_to_stardom =
           "Took a suitcase and started running a market trading company out of it, while " +
-            "proclaiming, 'This time next year, we'll be millionaires!'",
-        );
+          "proclaiming, 'This time next year, we'll be millionaires!'";
         parent.grandsons.build({ name: "Del Boy" });
         await parent.saveBang();
         parent.name = "Del";
@@ -100,11 +94,10 @@ describe("CelebrityFamily", { meta: { versioning: true } }, () => {
 
     describe("with has_one", () => {
       it("uses the correct item_type in queries", async () => {
-        const parent = await newFamily(
-          "Minnie Marx",
+        const parent = await newFamily({ name: "Minnie Marx" });
+        parent.path_to_stardom =
           "Gain a relentless dedication to the stage by having a mother who performs as a " +
-            "yodeling harpist, and then bring up 5 boys who have a true zest for comedy.",
-        );
+          "yodeling harpist, and then bring up 5 boys who have a true zest for comedy.";
         await parent.buildMentee({ name: "Abraham Schönberg" });
         await parent.saveBang();
         await parent.update({

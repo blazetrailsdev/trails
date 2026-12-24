@@ -108,8 +108,8 @@ describe("Request", { meta: { versioning: true } }, () => {
 
     describe("when set to a primtive value", () => {
       it("returns the primitive value", () => {
-        Request.whodunnit = ":some_whodunnit";
-        expect(Request.whodunnit).toBe(":some_whodunnit");
+        Request.whodunnit = "some_whodunnit";
+        expect(Request.whodunnit).toBe("some_whodunnit");
       });
     });
   });

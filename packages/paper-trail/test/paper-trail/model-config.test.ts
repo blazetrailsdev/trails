@@ -34,7 +34,7 @@ describe("ModelConfig", () => {
         expect(warn).toHaveBeenCalledExactlyOnceWith(
           expect.stringMatching(/^Passing versions association name/),
           expect.toSatisfy((lines: unknown[]) =>
-            lines.some((line) => String(line).includes("model-config.test")),
+            lines.some((line) => String(line).includes(`${import.meta.filename}:`)),
           ),
         );
       });
@@ -113,7 +113,7 @@ describe("ModelConfig", () => {
         expect(warn).toHaveBeenCalledExactlyOnceWith(
           expect.stringMatching(/^Passing Version class name/),
           expect.toSatisfy((lines: unknown[]) =>
-            lines.some((line) => String(line).includes("model-config.test")),
+            lines.some((line) => String(line).includes(`${import.meta.filename}:`)),
           ),
         );
       });

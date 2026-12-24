@@ -3,6 +3,7 @@ import "./spec-helper.js";
 import { PaperTrail } from "@blazetrails/paper-trail";
 import { describeWithVersioning, withVersioning } from "@blazetrails/paper-trail/vitest";
 import { Gem } from "@blazetrails/ruby-compat/gem";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 
 describe("PaperTrail", () => {
@@ -73,9 +74,9 @@ describe("PaperTrail", () => {
         expect(PaperTrail.isEnabled()).toBeFalsy();
         expect(() =>
           withVersioning(() => {
-            throw new Error("unhandled exception");
+            throw new RuntimeError("unhandled exception");
           }),
-        ).toThrow(Error);
+        ).toThrow(RuntimeError);
         expect(PaperTrail.isEnabled()).toBeFalsy();
       });
     });

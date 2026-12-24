@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, it } from "vitest";
 import { Base, VERSION } from "@blazetrails/activerecord";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -34,9 +34,12 @@ describe("PaperTrail::InstallGenerator", () => {
     File.write(File.join(t.destinationRoot, "tsconfig.json"), "{}");
   });
 
+  afterEach(() => {
+    t.prepareDestination();
+  });
+
   afterAll(() => {
     Base.configurations(configurations);
-    t.prepareDestination();
   });
 
   describe("no options", () => {

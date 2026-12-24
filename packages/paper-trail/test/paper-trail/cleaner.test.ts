@@ -15,18 +15,13 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
 
     const firstDate = async (animal: Animal) =>
       ((await animal.versions.first())!.created_at as TimeWithZone).toDate();
-    const between = (animal: Animal, date: Awaited<ReturnType<typeof firstDate>>) =>
-      animal.versions.between(date, date.add({ days: 1 }));
-
-    async function backdate(animal: Animal): Promise<void> {
-      for (const ver of await animal.versions) {
-        await ver.updateAttribute("created_at", (ver.created_at as TimeWithZone).minus(days(1)));
-      }
-    }
 
     beforeEach(async () => {
       await Animal.loadSchema();
-      animals = [(animal = new Animal()), (dog = new Dog()), new Cat()];
+      animal = new Animal();
+      dog = new Dog();
+      const cat = new Cat();
+      animals = [animal, dog, cat];
       for (const animal of animals) {
         for (let i = 0; i < 3; i += 1) await animal.updateAttribute("name", FFaker.Name.name());
       }
@@ -70,7 +65,9 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
 
     describe("with the :date option", () => {
       it("only deletes versions created on the given date", async () => {
-        await backdate(animal);
+        for (const ver of await animal.versions) {
+          await ver.updateAttribute("created_at", (ver.created_at as TimeWithZone).minus(days(1)));
+        }
         const date = await firstDate(animal);
         await animal.updateAttribute("name", FFaker.Name.name());
         expect(await PaperTrail.Version.count()).toBe(10);
@@ -111,7 +108,12 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
       describe("with :date", () => {
         beforeEach(async () => {
           for (const a of [animal, dog]) {
-            await backdate(a);
+            for (const ver of await a.versions) {
+              await ver.updateAttribute(
+                "created_at",
+                (ver.created_at as TimeWithZone).minus(days(1)),
+              );
+            }
             await a.updateAttribute("name", FFaker.Name.name());
           }
         });
@@ -121,7 +123,7 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
           expect(await PaperTrail.Version.count()).toBe(11);
           for (const a of [animal, dog]) {
             expect(await a.versions.size()).toBe(4);
-            expect(await between(a, date).size()).toBe(3);
+            expect(await a.versions.between(date, date.add({ days: 1 })).size()).toBe(3);
           }
         });
 
@@ -132,7 +134,7 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
             for (const a of [animal, dog]) {
               await a.versions.reload();
               expect(await a.versions.size()).toBe(3);
-              expect(await between(a, date).size()).toBe(2);
+              expect(await a.versions.between(date, date.add({ days: 1 })).size()).toBe(2);
             }
             expect(await PaperTrail.Version.count()).toBe(9);
           });
@@ -144,7 +146,7 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
             await PaperTrail.cleanVersionsBang({ date, itemId: dog.id });
             await dog.versions.reload();
             expect(await dog.versions.size()).toBe(2);
-            expect(await between(dog, date).size()).toBe(1);
+            expect(await dog.versions.between(date, date.add({ days: 1 })).size()).toBe(1);
             expect(await PaperTrail.Version.count()).toBe(9);
           });
         });
@@ -155,7 +157,7 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
             await PaperTrail.cleanVersionsBang({ date, itemId: dog.id, keeping: 2 });
             await dog.versions.reload();
             expect(await dog.versions.size()).toBe(3);
-            expect(await between(dog, date).size()).toBe(2);
+            expect(await dog.versions.between(date, date.add({ days: 1 })).size()).toBe(2);
             expect(await PaperTrail.Version.count()).toBe(10);
           });
         });

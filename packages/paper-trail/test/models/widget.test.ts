@@ -12,6 +12,7 @@ import {
 import { Date as RubyDate, type Time } from "@blazetrails/date";
 import { PaperTrail, type VersionRecord } from "@blazetrails/paper-trail";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
+import { objectChangesDeserialized } from "../../lib/version-concern.js";
 import { Whatchamajigger, Widget } from "../dummy-app/app/models.js";
 import { CustomObjectChangesAdapter } from "../support/custom-object-changes-adapter.js";
 import { FFaker } from "../support/ffaker.js";
@@ -75,7 +76,8 @@ describe("Widget", { meta: { versioning: true } }, () => {
       });
 
       it("defaults to the original behavior", async () => {
-        PaperTrail.config().objectChangesAdapter = new (class {})();
+        const adapter = new (class {})();
+        PaperTrail.config().objectChangesAdapter = adapter;
         const widget = await Widget.create({ name: "Henry" });
         const changeset = await (await lastVersion(widget)).changeset();
         expect(changeset!.get("name")).toEqual([null, "Henry"]);
@@ -86,12 +88,15 @@ describe("Widget", { meta: { versioning: true } }, () => {
   describe("#object_changes_deserialized", () => {
     describe("when the serializer raises a Psych::DisallowedClass error", () => {
       it("prints a warning to stderr", async () => {
-        const widget = await Widget.create({ name: "Henry" });
-        const ver = await lastVersion(widget);
         vi.spyOn(PaperTrail.serializer, "load").mockImplementation(() => {
           throw new YAML.Exception("kaboom");
         });
-        await expect(() => ver.changeset()).toOutput(/kaboom/, "stderr");
+        const widget = await Widget.create({ name: "Henry" });
+        const ver = await lastVersion(widget);
+        await expect(() => objectChangesDeserialized.call(ver as never)).toOutput(
+          /kaboom/,
+          "stderr",
+        );
       });
     });
   });
@@ -142,18 +147,15 @@ describe("Widget", { meta: { versioning: true } }, () => {
     });
 
     describe("when updated with changes", () => {
-      let widget: Widget;
-
-      beforeEach(async () => {
-        widget = await Widget.create({ name: "Henry" });
-        await widget.update({ name: "Harry" });
-      });
-
       it("have three previous versions", async () => {
+        const widget = await Widget.create({ name: "Henry" });
+        await widget.update({ name: "Harry" });
         expect(await widget.versions.length()).toBe(2);
       });
 
       it("be available in its previous version", async () => {
+        const widget = await Widget.create({ name: "Henry" });
+        await widget.update({ name: "Harry" });
         expect(widget.name).toBe("Harry");
         expect((await lastVersion(widget)).object).not.toBeNull();
         const reifiedWidget = await reifyLast(widget);
@@ -162,14 +164,20 @@ describe("Widget", { meta: { versioning: true } }, () => {
       });
 
       it("have the same ID in its previous version", async () => {
+        const widget = await Widget.create({ name: "Henry" });
+        await widget.update({ name: "Harry" });
         expect((await reifyLast(widget)).id).toBe(widget.id);
       });
 
       it("record the correct event", async () => {
+        const widget = await Widget.create({ name: "Henry" });
+        await widget.update({ name: "Harry" });
         expect((await lastVersion(widget)).event).toMatch(/update/i);
       });
 
       it("have versions that are not live", async () => {
+        const widget = await Widget.create({ name: "Henry" });
+        await widget.update({ name: "Harry" });
         const reified: Widget[] = [];
         for (const version of await widget.versions) {
           const v = (await version.reify()) as Widget | null;
@@ -179,23 +187,30 @@ describe("Widget", { meta: { versioning: true } }, () => {
       });
 
       it("have stored changes", async () => {
-        const last = await lastVersion(widget);
-        const loaded = PaperTrail.serializer.load(last.object_changes as string) as Map<
-          string,
-          unknown
-        >;
+        const widget = await Widget.create({ name: "Henry" });
+        await widget.update({ name: "Harry" });
+        const lastObjChanges = (await lastVersion(widget)).object_changes;
         const reject = (changes: Iterable<[string, unknown]>) =>
           Object.fromEntries([...changes].filter(([k]) => k !== "updated_at"));
-        expect(reject(loaded)).toEqual({ name: ["Henry", "Harry"] });
-        expect(reject(Object.entries((await last.changeset())!.toHash()))).toEqual({
-          name: ["Henry", "Harry"],
-        });
+        let actual = reject(
+          PaperTrail.serializer.load(lastObjChanges as string) as Map<string, unknown>,
+        );
+        expect(actual).toEqual({ name: ["Henry", "Harry"] });
+        actual = reject(Object.entries((await (await lastVersion(widget)).changeset())!.toHash()));
+        expect(actual).toEqual({ name: ["Henry", "Harry"] });
       });
 
       it("return changes with indifferent access", async () => {
-        const changeset = (await (await lastVersion(widget)).changeset())!;
-        expect(changeset.get("name")).toEqual(["Henry", "Harry"]);
-        expect(changeset.get(":name")).toEqual(["Henry", "Harry"]);
+        const widget = await Widget.create({ name: "Henry" });
+        await widget.update({ name: "Harry" });
+        expect((await (await lastVersion(widget)).changeset())!.get(":name")).toEqual([
+          "Henry",
+          "Harry",
+        ]);
+        expect((await (await lastVersion(widget)).changeset())!.get("name")).toEqual([
+          "Henry",
+          "Harry",
+        ]);
       });
     });
 
@@ -253,26 +268,25 @@ describe("Widget", { meta: { versioning: true } }, () => {
     });
 
     describe("when updated, and then destroyed", () => {
-      let widget: Widget;
-
-      beforeEach(async () => {
-        widget = await Widget.create({ name: "Henry" });
-        await widget.update({ name: "Harry" });
-      });
-
       const reified = async () => (await (await Version.last())!.reify()) as Widget;
 
       it("record the correct event", async () => {
+        const widget = await Widget.create({ name: "Henry" });
+        await widget.update({ name: "Harry" });
         await widget.destroy();
         expect((await Version.last())!.event).toMatch(/destroy/i);
       });
 
       it("have three previous versions", async () => {
+        const widget = await Widget.create({ name: "Henry" });
+        await widget.update({ name: "Harry" });
         await widget.destroy();
         expect(await Version.withItemKeys("Widget", widget.id).length()).toBe(3);
       });
 
       it("returns the expected attributes for the reified widget", async () => {
+        const widget = await Widget.create({ name: "Henry" });
+        await widget.update({ name: "Harry" });
         await widget.destroy();
         const reifiedWidget = await reified();
         expect(reifiedWidget.id).toBe(widget.id);
@@ -295,11 +309,15 @@ describe("Widget", { meta: { versioning: true } }, () => {
       });
 
       it("be re-creatable from its previous version", async () => {
+        const widget = await Widget.create({ name: "Henry" });
+        await widget.update({ name: "Harry" });
         await widget.destroy();
         expect(await (await reified()).save()).toBeTruthy();
       });
 
       it("restore its associations on its previous version", async () => {
+        const widget = await Widget.create({ name: "Henry" });
+        await widget.update({ name: "Harry" });
         await widget.fluxors.create({ name: "flux" });
         await widget.destroy();
         const reifiedWidget = await reified();
@@ -308,6 +326,8 @@ describe("Widget", { meta: { versioning: true } }, () => {
       });
 
       it("have nil item for last version", async () => {
+        const widget = await Widget.create({ name: "Henry" });
+        await widget.update({ name: "Harry" });
         await widget.destroy();
         expect(await (await widget.versions.first())!.item).not.toBe(widget);
         expect(await (await lastVersion(widget)).item).not.toBe(widget);
@@ -504,15 +524,14 @@ describe("Widget", { meta: { versioning: true } }, () => {
 
       beforeEach(async () => {
         widget = await Widget.create({ name: "Widget" });
-        t0 = days(2).ago() as TimeWithZone;
-        t1 = days(1).ago() as TimeWithZone;
-        t2 = hours(1).ago() as TimeWithZone;
         await widget.update({ name: "Fidget" });
         await widget.update({ name: "Digit" });
-        const versions = await widget.versions.toArray();
-        await versions[0].update({ created_at: t0 });
-        await versions[1].update({ created_at: t1 });
-        await versions[2].update({ created_at: t2 });
+        t0 = days(2).ago() as TimeWithZone;
+        await (await widget.versions[0])!.update({ created_at: t0 });
+        t1 = days(1).ago() as TimeWithZone;
+        await (await widget.versions[1])!.update({ created_at: t1 });
+        t2 = hours(1).ago() as TimeWithZone;
+        await (await widget.versions[2])!.update({ created_at: t2 });
         await widget.updateAttribute("updated_at", t2);
       });
 
@@ -545,10 +564,15 @@ describe("Widget", { meta: { versioning: true } }, () => {
       });
 
       it("still return a widget when appropriate, when passing timestamp as string", async () => {
-        const at = (t: TimeWithZone) => widget.paperTrail.versionAt(t.plus(seconds(1)).toString());
-        expect(nameOf(await at(t0))).toBe("Widget");
-        expect(nameOf(await at(t1))).toBe("Fidget");
-        expect(nameOf(await at(t2))).toBe("Digit");
+        expect(nameOf(await widget.paperTrail.versionAt(t0.plus(seconds(1)).toString()))).toBe(
+          "Widget",
+        );
+        expect(nameOf(await widget.paperTrail.versionAt(t1.plus(seconds(1)).toString()))).toBe(
+          "Fidget",
+        );
+        expect(nameOf(await widget.paperTrail.versionAt(t2.plus(seconds(1)).toString()))).toBe(
+          "Digit",
+        );
       });
     });
 
@@ -557,21 +581,22 @@ describe("Widget", { meta: { versioning: true } }, () => {
         const widget = await Widget.create({ name: "Widget" });
         await widget.update({ name: "Fidget" });
         await widget.update({ name: "Digit" });
-        const versions = await widget.versions.toArray();
-        await versions[0].update({ created_at: days(30).ago() });
-        await versions[1].update({ created_at: days(15).ago() });
-        await versions[2].update({ created_at: days(1).ago() });
+        await (await widget.versions[0])!.update({ created_at: days(30).ago() });
+        await (await widget.versions[1])!.update({ created_at: days(15).ago() });
+        await (await widget.versions[2])!.update({ created_at: days(1).ago() });
         await widget.updateAttribute("updated_at", days(1).ago());
-        const between = async (from: unknown, to: unknown) =>
-          (await widget.paperTrail.versionsBetween(from, to)).map(nameOf);
-        expect(await between(days(20).ago(), days(10).ago())).toEqual(["Fidget"]);
-        expect(await between(days(45).ago(), days(10).ago())).toEqual(["Widget", "Fidget"]);
-        expect(await between(days(16).ago(), minutes(1).ago())).toEqual([
-          "Fidget",
-          "Digit",
-          "Digit",
-        ]);
-        expect(await between(days(60).ago(), days(45).ago())).toEqual([]);
+        expect(
+          (await widget.paperTrail.versionsBetween(days(20).ago(), days(10).ago())).map(nameOf),
+        ).toEqual(["Fidget"]);
+        expect(
+          (await widget.paperTrail.versionsBetween(days(45).ago(), days(10).ago())).map(nameOf),
+        ).toEqual(["Widget", "Fidget"]);
+        expect(
+          (await widget.paperTrail.versionsBetween(days(16).ago(), minutes(1).ago())).map(nameOf),
+        ).toEqual(["Fidget", "Digit", "Digit"]);
+        expect(
+          (await widget.paperTrail.versionsBetween(days(60).ago(), days(45).ago())).map(nameOf),
+        ).toEqual([]);
       });
     });
 
@@ -580,10 +605,14 @@ describe("Widget", { meta: { versioning: true } }, () => {
       let version: VersionRecord;
 
       beforeEach(async () => {
-        widget = await Widget.create({ name: "Widget" });
-        version = await lastVersion(widget);
+        const widget = await Widget.create({ name: "Widget" });
         await widget.update({ name: "Fidget" });
         await widget.update({ name: "Digit" });
+      });
+
+      beforeEach(async () => {
+        widget = await Widget.create({ name: "Widget" });
+        version = await lastVersion(widget);
       });
 
       it("have a nil previous version", async () => {
@@ -591,7 +620,7 @@ describe("Widget", { meta: { versioning: true } }, () => {
       });
 
       it("return the next version", async () => {
-        expect(await version.next()).toEqualRuby((await widget.versions.toArray())[1]);
+        expect(await version.next()).toEqualRuby((await widget.versions[1]) ?? null);
       });
 
       it("return the correct index", async () => {
@@ -611,8 +640,9 @@ describe("Widget", { meta: { versioning: true } }, () => {
       });
 
       it("return the previous version", async () => {
-        const versions = await widget.versions.toArray();
-        expect(await version.previous()).toEqualRuby(versions[versions.length - 2]);
+        expect(await version.previous()).toEqualRuby(
+          await widget.versions[(await widget.versions.length()) - 2],
+        );
       });
 
       it("have a nil next version", async () => {
@@ -625,14 +655,10 @@ describe("Widget", { meta: { versioning: true } }, () => {
     });
   });
 
-  async function renamedWidget(widget: Widget): Promise<Widget> {
-    for (const name of ["Tom", "Dick", "Jane"]) await widget.update({ name });
-    return widget;
-  }
-
   describe("with a reified item", () => {
     it("know which version it came from, and return its previous self", async () => {
-      let widget = await renamedWidget(await Widget.create({ name: "Bob" }));
+      let widget = await Widget.create({ name: "Bob" });
+      for (const name of ["Tom", "Dick", "Jane"]) await widget.update({ name });
       const version = await lastVersion(widget);
       widget = (await version.reify()) as Widget;
       expect(widget.version).toEqualRuby(version);
@@ -645,7 +671,8 @@ describe("Widget", { meta: { versioning: true } }, () => {
   describe("#next_version", () => {
     describe("with a reified item", () => {
       it("returns the object (not a Version) as it became next", async () => {
-        const widget = await renamedWidget(await Widget.create({ name: "Bob" }));
+        const widget = await Widget.create({ name: "Bob" });
+        for (const name of ["Tom", "Dick", "Jane"]) await widget.update({ name });
         const versions = await widget.versions.toArray();
         const secondWidget = (await versions[1].reify()) as Widget;
         const lastWidget = await reifyLast(widget);
@@ -661,7 +688,7 @@ describe("Widget", { meta: { versioning: true } }, () => {
         const widget = new Widget();
         expect(await widget.paperTrail.nextVersion()).toBeNull();
         await widget.save();
-        await renamedWidget(widget);
+        for (const name of ["Tom", "Dick", "Jane"]) await widget.update({ name });
         expect(await widget.paperTrail.nextVersion()).toBeNull();
       });
     });
@@ -670,7 +697,8 @@ describe("Widget", { meta: { versioning: true } }, () => {
   describe("#previous_version", () => {
     describe("with a reified item", () => {
       it("returns the object (not a Version) as it was most recently", async () => {
-        const widget = await renamedWidget(await Widget.create({ name: "Bob" }));
+        const widget = await Widget.create({ name: "Bob" });
+        for (const name of ["Tom", "Dick", "Jane"]) await widget.update({ name });
         const versions = await widget.versions.toArray();
         const secondWidget = (await versions[1].reify()) as Widget;
         const lastWidget = await reifyLast(widget);
@@ -686,7 +714,7 @@ describe("Widget", { meta: { versioning: true } }, () => {
         const widget = new Widget();
         expect(await widget.paperTrail.previousVersion()).toBeNull();
         await widget.save();
-        await renamedWidget(widget);
+        for (const name of ["Tom", "Dick", "Jane"]) await widget.update({ name });
         expect(nameOf(await widget.paperTrail.previousVersion())).toBe(
           (await reifyLast(widget)).name,
         );
@@ -829,7 +857,7 @@ describe("Widget", { meta: { versioning: true } }, () => {
       it("does not create an event for changes that did not happen", async () => {
         for (const version of await widget.versions) {
           const changeset = (await version.changeset())!;
-          expect(changeset.get("name") ?? []).not.toContain(rolledBackName);
+          expect(changeset.fetch("name", [])).not.toContain(rolledBackName);
         }
       });
 
@@ -844,7 +872,7 @@ describe("Widget", { meta: { versioning: true } }, () => {
       it("sorts by the timestamp order from the `VersionConcern`", async () => {
         const widget = await Widget.createBang({ name: "Bob", an_integer: 1 });
         expect(widget.versions.toSql()).toBe(
-          widget.versions.reorder(...Version.timestampSortOrder()).toSql(),
+          widget.versions.reorder(Version.timestampSortOrder()).toSql(),
         );
       });
     });
@@ -858,16 +886,16 @@ describe("Widget", { meta: { versioning: true } }, () => {
   });
 
   describe("#destroy", { meta: { versioning: true } }, () => {
-    const versions = (widget: Widget) => Version.withItemKeys("Widget", widget.id);
-
     it("creates a version record", async () => {
       const widget = await Widget.create();
       expect(await widget.versions.length()).toBe(1);
       await widget.destroy();
-      expect(await versions(widget).length()).toBe(2);
+      const versionsForWidget = Version.withItemKeys("Widget", widget.id);
+      expect(await versionsForWidget.length()).toBe(2);
     });
 
     it("can have multiple destruction records", async () => {
+      const versions = (widget: Widget) => Version.withItemKeys("Widget", widget.id);
       let widget = await Widget.create();
       expect(await widget.versions.length()).toBe(1);
       await widget.destroy();

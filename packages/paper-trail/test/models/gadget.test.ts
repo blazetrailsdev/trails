@@ -9,15 +9,15 @@ describe("Gadget", () => {
 
   let gadget: Gadget;
 
-  beforeEach(async () => {
-    gadget = await Gadget.createBang({ name: "Wrench", brand: "Acme" });
-  });
-
   it("is expected to be_versioned", () => {
     expect(new Gadget()).beVersioned();
   });
 
   describe("updates", { meta: { versioning: true } }, () => {
+    beforeEach(async () => {
+      gadget = await Gadget.createBang({ name: "Wrench", brand: "Acme" });
+    });
+
     it("generates a version for updates", async () => {
       await expect(() => gadget.updateAttribute("name", "Hammer")).toChange(
         () => gadget.versions.size(),

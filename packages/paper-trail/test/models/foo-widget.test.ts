@@ -15,9 +15,10 @@ describe("FooWidget", { meta: { versioning: true } }, () => {
     });
 
     it("reify with the correct type", async () => {
-      const last = (await PaperTrail.Version.last())!;
-      expect(await last.previous()).toEqualRuby(await foo.versions.first());
-      expect(await last.next()).toBeNull();
+      expect(await (await PaperTrail.Version.last())!.previous()).toEqualRuby(
+        await foo.versions.first(),
+      );
+      expect(await (await PaperTrail.Version.last())!.next()).toBeNull();
     });
 
     it("returns the correct originator", async () => {
@@ -33,9 +34,10 @@ describe("FooWidget", { meta: { versioning: true } }, () => {
 
       it("reify with the correct type", async () => {
         expect(await (await foo.versions.last())!.reify()).toBeInstanceOf(FooWidget);
-        const last = (await PaperTrail.Version.last())!;
-        expect(await last.previous()).toEqualRuby(await foo.versions[1]);
-        expect(await last.next()).toBeNull();
+        expect(await (await PaperTrail.Version.last())!.previous()).toEqualRuby(
+          await foo.versions[1],
+        );
+        expect(await (await PaperTrail.Version.last())!.next()).toBeNull();
       });
     });
   });
