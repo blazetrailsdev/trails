@@ -311,7 +311,7 @@ describe("command modules", () => {
     ["set", (r) => r.set("k", "v", bogus)],
     ["pipelined", (r) => r.pipelined(bogus, () => {})],
   ])("%s raises on an unknown keyword", async (_name, block) => {
-    await expect(async () => block(new Redis())).rejects.toThrow(
+    await expect(async () => block(new Redis({ port: 1 }))).rejects.toThrow(
       new ArgumentError("unknown keyword: :bogus"),
     );
   });
