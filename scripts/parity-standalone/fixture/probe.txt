@@ -1,0 +1,27 @@
+
+import * as barrel from "@blazetrails/ruby-compat";
+import * as fs from "node:fs";
+// a prose comment
+/** @internal */
+export function seam(): void {}
+export function escapeRegExp(s: string): string {
+  return s + String(barrel) + String(fs) + String(process.env.HOME) + String(new Date());
+}
+export function connectedQ(record: any): boolean {
+  return record.hasChangesToSave();
+}
+declare function maybeLater(): PromiseLike<void> | void;
+export async function later(): Promise<void> {
+  maybeLater();
+  later();
+  [1].forEach(later);
+  later().catch(() => {});
+}
+export class ConnectionPool {
+  p: unknown;
+  constructor() {
+    this.p = later();
+  }
+  /** @inlinedFrom probe.rb:1 Probe#initialize */
+  currentTime(): void {}
+}

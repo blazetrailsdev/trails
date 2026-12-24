@@ -37,6 +37,8 @@ sed -i "s/ref: \"[^\"]*\"/ref: \"$ref\"/" "$APP/parity.config.ts"
 cp -R "$PORT"/{lib,test,parity} "$APP"
 cp "$ROOT/.prettierrc.json" "$APP"
 sed -i 's#"\(\.\./\)*parity/lib/#"@blazetrails/parity/lib/#' "$APP/parity/assertion-receipts.ts"
+mkdir -p "$APP/parity/eslint"
+cp "$HERE/fixture/no-bare-ruby-compat-import.json" "$APP/parity/eslint"
 cp -RL "$ROOT/vendor/$GEM" "$APP/vendor/$GEM"
 jq --arg gem "$GEM" '.sources |= with_entries(select(.key == $gem))' "$ROOT/vendor/sources.lock.json" >"$APP/vendor/sources.lock.json"
 for register in extra-surface-mark import-cycles-mark; do cp "$HERE/fixture/$register.json" "$APP/parity"; done
@@ -95,6 +97,15 @@ gates="$(node "$HERE/readme.mjs" gates)"
 while read -ra gate; do quiet parity "${gate[@]}" </dev/null; done <<<"$gates"
 wait "$eslint"
 test -z "$(git status --porcelain)" || { git status --short; echo "::error::a gate left the tree dirty"; exit 1; }
+
+section "every lint rule reports"
+cat "$HERE/fixture/probe.txt" >>lib/timed-stack.ts
+printf 'export const control = "\x01";\n' >>lib/timed-stack.ts
+idle="$(comm -23 \
+  <(node_modules/.bin/eslint --print-config lib/timed-stack.ts | jq -r '.rules | keys[]' | sort) \
+  <(node_modules/.bin/eslint --format json lib/timed-stack.ts | jq -r '.[].messages[].ruleId // "a parse error"' | sort -u))"
+test -z "$idle" || { echo "$idle"; echo "::error::the rules above reported nothing on fixture/probe.txt"; exit 1; }
+git checkout --quiet lib/timed-stack.ts
 
 section "hooks"
 node "$HERE/readme.mjs" hooks "$APP/.git/hooks"

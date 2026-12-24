@@ -49,7 +49,7 @@ reports.
 names the gem's repository, ref and paths, `packages` the port, and `conventions`
 the names Ruby and TypeScript spell differently. `parity vendor:fetch` clones the
 gem into `vendor/` and writes `vendor/sources.lock.json`; commit the lockfile and
-ignore the clone, `parity/output/` and `parity/eslint/`. Seed the registers under
+ignore the clone, `parity/output/` and `parity/eslint/rails-*.json`. Seed the registers under
 `parity/` once: each gate that lacks its mark names the file, `import-cycles`
 starts from `{ "edges": [] }`, and once `origin/main` holds a first commit,
 `parity api` then `parity class-paths --record` writes `constant-residue.json`. After that they only shrink.
@@ -63,6 +63,9 @@ the manifests `parity comparison` writes, so run it before a first lint.
 `rails-test-name-parity` is the exception: its `rails-test-names.json` comes from
 trails' own `scripts/build-rails-test-names-manifest.ts`, so it reports nothing
 in another repository.
+`no-bare-ruby-compat-import` reads a list you keep by hand: create
+`no-bare-ruby-compat-import.json` in `eslintManifestDir`, holding `["."]` for a root
+`lib/`. Without it the rule reports nothing.
 typescript-eslint reads types through TypeScript 6; with TypeScript 7 installed,
 pin its `typescript` peer to 6 as `standalone.pnpmfile.cjs` does.
 
