@@ -4765,9 +4765,6 @@ class ApiExtractor
     end
   end
 
-  # `Kernel.raise` and a bare or `self.` one raise here. `thread.raise` and
-  # `fiber.raise` are `Thread#raise` and `Fiber#raise`, which raise in the
-  # receiver, and a port spells them as the member call `ref:raise` names.
   def kernel_raise?(recv)
     return true if recv.nil?
     return false unless recv.is_a?(Array) && %i[var_ref top_const_ref].include?(recv[0])

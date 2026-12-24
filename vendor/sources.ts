@@ -310,7 +310,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/zombocom/rack-timeout.git",
-      // v0.7.0 is the latest release on rubygems.org.
       ref: "v0.7.0",
     },
     packages: [
