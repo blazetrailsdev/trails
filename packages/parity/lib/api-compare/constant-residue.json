@@ -1297,7 +1297,7 @@
   },
   "letter-opener": {
     "rows": 9,
-    "excluded": ["launchy.ts::CommandNotFoundError", "launchy.ts::Launchy"],
+    "excluded": ["launchy.ts::Launchy"],
     "unwalked": [],
     "residue": {
       "delivery-method.ts::InvalidOption": "LetterOpener::DeliveryMethod::InvalidOption",

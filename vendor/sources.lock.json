@@ -120,6 +120,10 @@
       "ref": "v3.0.1",
       "sha": "c557a62719948aa96a0b94746d24e3bb0adc3f02"
     },
+    "launchy": {
+      "ref": "v3.1.1",
+      "sha": "531d9d53fec158ada706db7eee635d5fa23237f9"
+    },
     "letter_opener": {
       "ref": "v1.10.0",
       "sha": "f6a925b0232be166fabdb63e75509b03aa659c54"

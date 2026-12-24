@@ -9,7 +9,7 @@ import { Trails } from "@blazetrails/trailties";
 
 describe("Letter", () => {
   const location = new Pathname(import.meta.dirname).join("..", "..", "tmp").cleanpath();
-  const letterOpener = Trails.root()!.join("tmp", "letter_opener");
+  const letterOpener = Trails.root()!.join("tmp", "letter-opener");
 
   const richText = (mailId: string) => `Rich text for ${mailId}
 <!DOCTYPE html>

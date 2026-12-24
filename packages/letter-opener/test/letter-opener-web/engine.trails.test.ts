@@ -14,7 +14,7 @@ import {
   Letter,
   LetterOpenerWeb,
 } from "@blazetrails/letter-opener/letter-opener-web";
-import { CommandNotFoundError, Launchy } from "@blazetrails/letter-opener/launchy";
+import { Launchy } from "@blazetrails/letter-opener/launchy";
 import { Trails } from "@blazetrails/trailties";
 
 const location = Trails.root()!.join("tmp", "engine");
@@ -59,7 +59,7 @@ describe("Engine", () => {
         (ActionMailerBase as unknown as Record<string, { location: unknown }>)
           .letterOpenerWebSettings.location,
       ),
-    ).toBe(Trails.root()!.join("tmp", "letter_opener").toString());
+    ).toBe(Trails.root()!.join("tmp", "letter-opener").toString());
   });
 
   it("lists, shows and removes a delivered letter", async () => {
@@ -117,7 +117,7 @@ describe("Engine", () => {
   });
 
   it("ignores a missing browser command", async () => {
-    vi.spyOn(Launchy, "open").mockRejectedValue(new CommandNotFoundError("none"));
+    vi.spyOn(Launchy, "open").mockRejectedValue(new Launchy.CommandNotFoundError("none"));
     await deliver("hello");
     expect(await Letter.search()).toHaveLength(1);
   });
@@ -126,10 +126,10 @@ describe("Engine", () => {
     const cwd = Dir.pwd();
     Dir.chdir(Trails.root()!.toString());
     try {
-      await FileUtils.mkdirPAsync("tmp/letter_opener/1234");
+      await FileUtils.mkdirPAsync("tmp/letter-opener/1234");
       await Trails.application!.loadTasks();
       await (await Task.get("tmp:letter-opener")).invoke();
-      expect(File.isExist("tmp/letter_opener/1234")).toBe(false);
+      expect(File.isExist("tmp/letter-opener/1234")).toBe(false);
     } finally {
       Dir.chdir(cwd);
     }

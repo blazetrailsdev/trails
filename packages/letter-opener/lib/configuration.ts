@@ -12,7 +12,7 @@ export class Configuration {
       rbObjRespondTo(TopLevel.Trails, "root") &&
       TopLevel.Trails.root() != null
     ) {
-      this.location = TopLevel.Trails.root()!.join("tmp", "letter_opener");
+      this.location = TopLevel.Trails.root()!.join("tmp", "letter-opener");
     }
     this.messageTemplate = "default";
     this.fileUriScheme = null;
