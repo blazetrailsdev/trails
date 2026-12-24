@@ -62,6 +62,32 @@ function xmlCreateFileParserCtxt(filename: string): number {
   return withCStrings(cFunctions.xmlCreateFileParserCtxt, filename);
 }
 
+function xmlCreatePushParserCtxt(sax: number, userData: number, filename: string | null): number {
+  return withCStrings(
+    (cFilename) => cFunctions.xmlCreatePushParserCtxt(sax, userData, 0, 0, cFilename),
+    filename,
+  );
+}
+
+function xmlParseChunk(ctxt: number, chunk: string | Uint8Array, terminate: number): number {
+  return withBuffer(
+    (cChunk, size) => cFunctions.xmlParseChunk(ctxt, cChunk, size, terminate),
+    chunk,
+  );
+}
+
+function htmlCreateMemoryParserCtxt(buffer: string | Uint8Array): number {
+  return withBuffer(cFunctions.htmlCreateMemoryParserCtxt, buffer);
+}
+
+function htmlCreateFileParserCtxt(filename: string, encoding: string | null): number {
+  return withCStrings(
+    (...strings) => cFunctions.htmlCreateFileParserCtxt(...(strings as [number, number])),
+    filename,
+    encoding,
+  );
+}
+
 function htmlCreatePushParserCtxt(
   sax: number,
   userData: number,
@@ -403,6 +429,8 @@ Nokogiri.LibXml2 = {
   XmlParserInputStruct,
   XmlSAXHandlerStruct,
   XmlTreeCommonStruct,
+  htmlCreateFileParserCtxt,
+  htmlCreateMemoryParserCtxt,
   htmlCreatePushParserCtxt,
   htmlNewDoc,
   htmlParseChunk,
@@ -413,6 +441,7 @@ Nokogiri.LibXml2 = {
   xmlCreateFileParserCtxt,
   xmlCreateIntSubset,
   xmlCreateMemoryParserCtxt,
+  xmlCreatePushParserCtxt,
   xmlEncodeSpecialChars,
   xmlGetNoNsProp,
   xmlGetNsProp,
@@ -422,6 +451,7 @@ Nokogiri.LibXml2 = {
   xmlNewDocPI,
   xmlNodeSetName,
   xmlParseCharEncoding,
+  xmlParseChunk,
   xmlReadIO,
   xmlSplitQName2,
   xmlStrdup,

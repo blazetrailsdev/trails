@@ -1433,7 +1433,7 @@
     }
   },
   "nokogiri": {
-    "rows": 57,
+    "rows": 59,
     "excluded": ["xml/comment.ts::Comment", "xml/element.ts::Element"],
     "unwalked": [],
     "residue": {
@@ -1455,6 +1455,7 @@
       "html4/encoding-reader.ts::EncodingReader": "Nokogiri::HTML4::EncodingReader",
       "html4/encoding-reader.ts::EncodingReader.EncodingFound": "Nokogiri::HTML4::EncodingReader::EncodingFound",
       "html4/encoding-reader.ts::EncodingReader.SAXHandler": "Nokogiri::HTML4::EncodingReader::SAXHandler",
+      "html4/sax/parser-context.ts::ParserContext": "Nokogiri::HTML4::SAX::ParserContext",
       "html4/sax/parser.ts::Parser": "Nokogiri::HTML4::SAX::Parser",
       "html4/sax/push-parser.ts::PushParser": "Nokogiri::HTML4::SAX::PushParser",
       "html5.ts::HTML5": "Nokogiri::HTML5",
@@ -1490,6 +1491,7 @@
       "xml/sax/parser-context.ts::ParserContext": "Nokogiri::XML::SAX::ParserContext",
       "xml/sax/parser.ts::Parser": "Nokogiri::XML::SAX::Parser",
       "xml/sax/parser.ts::Parser.Attribute": "Nokogiri::XML::SAX::Parser::Attribute",
+      "xml/sax/push-parser.ts::PushParser": "Nokogiri::XML::SAX::PushParser",
       "xml/syntax-error.ts::SyntaxError": "Nokogiri::XML::SyntaxError",
       "xml/text.ts::Text": "Nokogiri::XML::Text",
       "xml/xpath-context.ts::XPathContext": "Nokogiri::XML::XPathContext",

@@ -50,8 +50,7 @@ describe("Nokogiri::HTML4::SAX::PushParser", () => {
     expect(document.comments).toEqual([" This is a comment "]);
   });
 
-  // BLOCKED: nokogiri-html4-sax-parser-context-and-xml-push-parser
-  it.skip("default_options", () => {
-    expect((parser as unknown as { options: number }).options).toBe(0);
+  it("default_options", () => {
+    expect(parser.options).toBe(0);
   });
 });

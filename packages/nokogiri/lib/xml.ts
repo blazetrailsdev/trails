@@ -21,6 +21,7 @@ import type { ProcessingInstruction as XmlProcessingInstruction } from "./xml/pr
 import type { Document as SaxDocument } from "./xml/sax/document.js";
 import type { Parser as SaxParser } from "./xml/sax/parser.js";
 import type { ParserContext as SaxParserContext } from "./xml/sax/parser-context.js";
+import type { PushParser as SaxPushParser } from "./xml/sax/push-parser.js";
 import type { SyntaxError as XmlSyntaxError } from "./xml/syntax-error.js";
 import type { Text as XmlText } from "./xml/text.js";
 import type { XPathContext as XmlXPathContext } from "./xml/xpath-context.js";
@@ -72,6 +73,7 @@ declare namespace XML {
     Document: typeof SaxDocument;
     Parser: typeof SaxParser;
     ParserContext: typeof SaxParserContext;
+    PushParser: typeof SaxPushParser;
   };
 }
 

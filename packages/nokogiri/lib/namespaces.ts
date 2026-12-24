@@ -56,6 +56,8 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "XmlNodeStruct"
     | "XmlNsStruct"
     | "XmlTreeCommonStruct"
+    | "htmlCreateFileParserCtxt"
+    | "htmlCreateMemoryParserCtxt"
     | "htmlCreatePushParserCtxt"
     | "htmlNewDoc"
     | "htmlParseChunk"
@@ -66,6 +68,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlCreateFileParserCtxt"
     | "xmlCreateIntSubset"
     | "xmlCreateMemoryParserCtxt"
+    | "xmlCreatePushParserCtxt"
     | "xmlEncodeSpecialChars"
     | "xmlGetNoNsProp"
     | "xmlGetNsProp"
@@ -78,8 +81,11 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlSplitQName2"
     | "xmlStrdup"
     | "xmlParseCharEncoding"
+    | "xmlParseChunk"
     | "xmlSwitchEncodingName"
   > & {
+    htmlCreateFileParserCtxt(filename: string, encoding: string | null): number;
+    htmlCreateMemoryParserCtxt(buffer: string | Uint8Array): number;
     htmlCreatePushParserCtxt(
       sax: number,
       userData: number,
@@ -105,7 +111,9 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     htmlTagLookup(tag: string): number;
     xmlCreateFileParserCtxt(filename: string): number;
     xmlCreateMemoryParserCtxt(buffer: string | Uint8Array): number;
+    xmlCreatePushParserCtxt(sax: number, userData: number, filename: string | null): number;
     xmlParseCharEncoding(name: string): number;
+    xmlParseChunk(ctxt: number, chunk: string | Uint8Array, terminate: number): number;
     xmlSwitchEncodingName(ctxt: number, encoding: string): number;
     HtmlElemDescStruct: Record<
       | "name"

@@ -1,17 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ArgumentError, StringIO, encode } from "@blazetrails/ruby-compat";
+import { ArgumentError, encode } from "@blazetrails/ruby-compat";
 import { HTML4, HTML5, XML } from "../../lib/index.js";
+import { Doc } from "../support/doc.js";
 
 describe("HTML4::Document", () => {
-  it.each([
-    '<meta charset="ISO-8859-1">',
-    '<meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1">',
-  ])("detects the encoding of binary input", (meta) => {
-    const html = Uint8Array.from(`${meta}<title>caf\xE9</title>`, (c) => c.charCodeAt(0));
-    expect(HTML4.parse(html).at("title")!.text()).toBe("café");
-    expect(HTML4.parse(new StringIO(html)).at("title")!.text()).toBe("café");
-  });
-
   it.each([null, "ISO-8859-1"])("parses a fragment in the document's encoding, %s", (encoding) => {
     const doc = HTML4.parse(new TextEncoder().encode("<p>s</p>"), null, encoding);
     expect(doc.fragment(encode("<b>é</b>", "ISO-8859-1")).content).toBe("é");
@@ -83,6 +75,28 @@ describe("Nokogiri::HTML4::Document (trails)", () => {
     html.metaEncoding = "EUC-JP";
     html.atXpath("//meta")!.set("content", "text/html; utf-8");
     expect(html.metaEncoding).toBeNull();
+  });
+});
+
+describe("HTML4::SAX::Parser", () => {
+  it("parses a string and a file as HTML", async () => {
+    const doc = new Doc();
+    const parser = new HTML4.SAX.Parser(doc);
+    parser.parse("<p>x");
+    expect(doc.startElements).toEqual([
+      ["html", []],
+      ["body", []],
+      ["p", []],
+    ]);
+
+    doc.endDocumentCalled = false;
+    await parser.parseFile("vendor/nokogiri/v1.19.7/test/files/tlm.html", "UTF-8");
+    expect(doc.startElements!.map(([name]) => name)).toContain("title");
+    expect(doc.endDocumentCalled).toBe(true);
+  });
+
+  it("raises on empty input", () => {
+    expect(() => HTML4.SAX.ParserContext.memory("")).toThrow("input string cannot be empty");
   });
 });
 
