@@ -9,7 +9,7 @@ type SystemTestHost = {
       selector: string,
       options?: { hasText: RegExp },
     ): {
-      evaluate<A>(fn: (element: unknown, arg: A) => void, arg: A): Promise<void>;
+      evaluate(fn: (element: unknown, html: string) => void, html: string): Promise<void>;
     };
   }>;
 };

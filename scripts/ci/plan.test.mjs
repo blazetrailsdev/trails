@@ -609,6 +609,15 @@ describe("gates: the changes job's outputs", () => {
     expect(at(["vendor/rails/v8.1.4.1/a.rb"]).trailties_affected).toBe("false");
   });
 
+  it("runs both generator suites for the range owners they read", () => {
+    const out = at(["scripts/deps/range-owners.json"]);
+    expect(out.trailties_affected).toBe("true");
+    expect(out.ar_scope.split(" ")).toContain("packages/activerecord-cli");
+    const { lanes } = plan({ event: "pull_request", draft: false, changes: planInput(out) });
+    expect(lanes["trailties-tests"].run).toBe(true);
+    expect(lanes["sqlite-tests"].run).toBe(true);
+  });
+
   it("hands plan() the gates without the changed-file lists", () => {
     const files = Array.from({ length: 5000 }, (_, i) => `packages/jwt/lib/f${i}.ts`);
     const out = at(files);

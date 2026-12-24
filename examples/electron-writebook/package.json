@@ -58,7 +58,7 @@
     "@blazetrails/vite-plugin-trails": "workspace:*",
     "@types/node": "^26.6.12",
     "electron": "^45.8.2",
-    "playwright": "^1.60.0",
+    "playwright": "^1.65.2",
     "vite": "^8.0.0",
     "vite-plugin-ruby": "^5.2.6",
     "vitest": "^5.0.0"

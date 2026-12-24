@@ -1197,7 +1197,7 @@ addEventListener("message", (event: MessageEvent) => {
       if (data.storage === "memory") {
         log(
           "warn",
-          "This browser has no OPFS: the database cannot be saved in place, so it runs in memory.",
+          "This browser, or this private window, has no OPFS: the database cannot be saved in place, so it runs in memory.",
         );
       } else if (data.storage === "holder" && owner) {
         log("warn", "Another tab holds this app's database. This tab runs on its copy in memory.");

@@ -3,7 +3,7 @@ import { codeToHtml } from "shiki";
 import * as fs from "fs/promises";
 import * as path from "path";
 
-import { GITHUB_REPO, REPO_ROOT, loadParity, percent, shortSha } from "$lib/parity";
+import { GITHUB_REPO, REPO_ROOT, loadParity, percent, shortSha } from "#lib/parity.ts";
 
 const EXAMPLE = "examples/homepage";
 const EXAMPLE_ROOT = path.join(REPO_ROOT, EXAMPLE);

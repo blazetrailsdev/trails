@@ -89,7 +89,11 @@ describe("ArInitTest", () => {
   });
 
   it("writes the dependency ranges the workspace's own manifests declare", async () => {
-    const owners: Record<string, string> = { "@types/node": "packages/activerecord-cli" };
+    const readJson = async (path: string) =>
+      JSON.parse(await File.readAsync(File.expandPath(`../../../${path}`, import.meta.dirname)));
+    const { aliases, activerecordCli: owners } = (await readJson(
+      "scripts/deps/range-owners.json",
+    )) as Record<"aliases" | "activerecordCli", Record<string, string>>;
     for (const driver of ["better-sqlite3", "pg", "mysql2"]) {
       const dir = File.join(root, driver);
       await mkdir(dir);
@@ -100,13 +104,12 @@ describe("ArInitTest", () => {
       >;
       for (const [name, range] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) {
         if (name.startsWith("@blazetrails/")) continue;
-        const owner = JSON.parse(
-          await File.readAsync(
-            File.expandPath(`../../../${owners[name] ?? "."}/package.json`, import.meta.dirname),
-          ),
-        ) as Record<string, Record<string, string> | undefined>;
+        const owner = (await readJson(`${owners[name] ?? "."}/package.json`)) as Record<
+          string,
+          Record<string, string> | undefined
+        >;
         const declared = ["dependencies", "devDependencies", "optionalDependencies"]
-          .map((field) => owner[field]?.[name])
+          .map((field) => owner[field]?.[aliases[name] ?? name]?.replace(`npm:${name}@`, ""))
           .filter((r) => r != null);
         expect(declared, `${name} in ${owners[name] ?? "the root package.json"}`).toContain(range);
       }

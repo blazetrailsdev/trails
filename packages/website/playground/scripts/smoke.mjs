@@ -69,6 +69,10 @@ const browser = await playwright[engine].launch();
 console.log("browser:", engine);
 const colorScheme = process.env.COLOR_SCHEME === "dark" ? "dark" : "light";
 const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, colorScheme });
+const removePlaywright165WebKitPushManager = () => {
+  delete globalThis.ServiceWorkerRegistration?.prototype.pushManager;
+};
+if (engine === "webkit") await context.addInitScript(removePlaywright165WebKitPushManager);
 const bootOnly = process.env.REGEXP_MODIFIERS === "off";
 if (bootOnly) {
   await context.addInitScript(() => {
@@ -101,7 +105,13 @@ if (bootOnly) {
   console.log("regexp modifier groups: rejected, as Safari before 26 does");
 }
 const failures = process.env.FAILURE_DIR;
-if (failures) await context.tracing.start({ screenshots: true, snapshots: true });
+const playwright165SnapshotsCrashThePage = engine === "chromium";
+if (failures) {
+  await context.tracing.start({
+    screenshots: true,
+    snapshots: !playwright165SnapshotsCrashThePage,
+  });
+}
 const bounded = async (promise, what, ms = 30_000) => {
   const error = new Error(`${what} did not settle in ${ms}ms`);
   let timer;
@@ -155,9 +165,10 @@ context.on("requestfinished", async (r) => {
   const response = await r.response().catch(() => null);
   if (!response || response.fromServiceWorker()) return;
   const encoded = (await response.allHeaders())["content-encoding"];
-  const bytes = encoded
-    ? (await r.sizes().catch(() => ({ responseBodySize: 0 }))).responseBodySize
-    : gzipSync((await response.body().catch(() => null)) ?? Buffer.alloc(0)).length;
+  const body = encoded ? null : await response.body().catch(() => null);
+  const bytes = body
+    ? gzipSync(body).length
+    : (await r.sizes().catch(() => ({ responseBodySize: 0 }))).responseBodySize;
   const url = r.url().replace(/[?#].*/, "");
   const [counted = 0, count = 0] = chatRequests.get(url) ?? [];
   chatBytes += Math.max(counted, bytes) - counted;
@@ -1333,22 +1344,37 @@ try {
     await second.close();
     console.log("a second page on the same app boots on the holder's copy");
 
-    const noOpfs = await browser.newContext();
-    await guardOverlaps(noOpfs);
-    await noOpfs.addInitScript(() => {
-      delete globalThis.StorageManager.prototype.getDirectory;
-    });
-    const bare = await noOpfs.newPage();
-    await bare.goto(url);
-    await bare
-      .locator("#status", { hasText: /^Running$/ })
-      .waitFor({ state: "attached", timeout: 120_000 });
-    await bare.frameLocator("#preview").locator("h1", { hasText: "Posts" }).waitFor();
-    if ((await bare.evaluate(() => document.body.dataset.storage)) !== "memory") {
-      throw new Error("a browser without OPFS did not report the in-memory fallback");
+    for (const [stub, which] of [
+      [
+        () => {
+          delete globalThis.StorageManager.prototype.getDirectory;
+        },
+        "a browser without OPFS",
+      ],
+      [
+        () => {
+          globalThis.StorageManager.prototype.getDirectory = () =>
+            Promise.reject(new globalThis.DOMException("unknown transient reason", "UnknownError"));
+        },
+        "a private window whose OPFS rejects",
+      ],
+    ]) {
+      const noOpfs = await browser.newContext();
+      await guardOverlaps(noOpfs);
+      await noOpfs.addInitScript(stub);
+      const bare = await noOpfs.newPage();
+      await bare.goto(url);
+      await bare
+        .locator("#status", { hasText: /^Running$/ })
+        .waitFor({ state: "attached", timeout: 120_000 });
+      await bare.frameLocator("#preview").locator("h1", { hasText: "Posts" }).waitFor();
+      if ((await bare.evaluate(() => document.body.dataset.storage)) !== "memory") {
+        throw new Error(`${which} did not report the in-memory fallback`);
+      }
+      await bare.locator("#app-list [data-app]").nth(1).waitFor({ state: "attached" });
+      await noOpfs.close();
+      console.log(`${which} runs on SQLite in memory and says so`);
     }
-    await noOpfs.close();
-    console.log("a browser without OPFS runs on SQLite in memory and says so");
 
     for (const [stub, expected] of [
       [

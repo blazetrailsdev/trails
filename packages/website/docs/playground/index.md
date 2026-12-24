@@ -189,7 +189,8 @@ worker. The stock `SQLite3Adapter` runs unchanged on top of the shim.
   tabs on different apps never block each other. The app list is a separate small pool, `apps`.
 - **A second tab on the same app** asks the tab that holds the pool for a copy over a
   `BroadcastChannel`. It runs on that copy in memory and warns that its changes are not saved.
-- **No OPFS** (an older browser, or a private window without OPFS): the shim falls back to
+- **No OPFS** (an older browser, or a private window: WebKit's has `getDirectory()`, but it rejects
+  with `UnknownError`): the shim falls back to
   in-memory [sql.js](https://sql.js.org) and the console warns that the database cannot be saved in place.
   Edited files are still kept in `localStorage`.
 - **Starters** (Blog, Bookshelf, New) are images built at deploy time. They are migrated and seeded
