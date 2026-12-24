@@ -170,6 +170,55 @@ describe("TransactionTest", () => {
   });
 });
 
+describe("TransactionManager#materializeTransactions and the connection lock", () => {
+  fixtures({}, { useTransactionalTests: false });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("waits for a sibling that is mid-materialization", async () => {
+    const { adapter } = await makeSQLiteTopic();
+    const tm = adapter.transactionManager;
+    const transaction = await tm.beginTransaction();
+    const materializeBang = transaction.materializeBang.bind(transaction);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let enter!: () => void;
+    const entered = new Promise<void>((resolve) => (enter = resolve));
+    const spy = vi.spyOn(transaction, "materializeBang").mockImplementation(async () => {
+      enter();
+      await gate;
+      await materializeBang();
+    });
+
+    const first = tm.materializeTransactions();
+    await entered;
+    let materialized: boolean | null = null;
+    const sibling = tm.materializeTransactions().then(() => {
+      materialized = transaction.isMaterialized();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(materialized).toBeNull();
+    release();
+    await Promise.all([first, sibling]);
+    expect(materialized).toBe(true);
+    expect(spy).toHaveBeenCalledTimes(1);
+    await tm.rollbackTransaction();
+  });
+
+  it("leaves the lock alone when every transaction is materialized", async () => {
+    const { adapter } = await makeSQLiteTopic();
+    const tm = adapter.transactionManager;
+    await tm.beginTransaction();
+    await tm.materializeTransactions();
+    const synchronize = vi.spyOn(adapter.lock, "synchronize");
+    await tm.materializeTransactions();
+    expect(synchronize).not.toHaveBeenCalled();
+    synchronize.mockRestore();
+    await tm.rollbackTransaction();
+  });
+});
+
 describe("savepoint statements dirty the current transaction (trails ensure relocation)", () => {
   fixtures({}, { useTransactionalTests: false });
   afterEach(() => {

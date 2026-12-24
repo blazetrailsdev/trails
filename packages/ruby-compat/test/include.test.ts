@@ -7,6 +7,8 @@ import {
   rbInspect,
   rbCBasicObject,
   rbObjClass,
+  rbFSend,
+  rbObjRespondTo,
   rbModName,
   rbModToS,
   rbObjSingletonClass,
@@ -59,7 +61,6 @@ import {
   rbClassAllocM,
 } from "../lib/include.js";
 import { methodCacheSerial } from "../lib/method-cache.js";
-import { rbFSend, rbObjRespondTo } from "../lib/object.js";
 import { rbClassInstanceMethods, rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
 
 type DynMethods = Record<string, (...args: unknown[]) => unknown>;
@@ -3469,5 +3470,33 @@ describe("extend and the method cache", () => {
       expect(methodCacheSerial).not.toBe(serial);
     }
     expect(rbFSend(new Host(), "wave")).toBe("wave");
+  });
+
+  it("clears the cache when it extends an object another object inherits from", () => {
+    class Host {
+      greet(): string {
+        return "host";
+      }
+      set label(value: string) {
+        labels.push(value);
+      }
+    }
+    const labels: string[] = [];
+    const proto = Object.create(Host.prototype) as object;
+    const obj = Object.create(Object.create(proto) as object) as object;
+    expect(rbFSend(obj, "greet")).toBe("host");
+    expect(rbObjRespondTo(obj, "wave")).toBe(false);
+    rbFSend(obj, "label=", "a");
+    const serial = methodCacheSerial;
+    extend(proto, {
+      greet: () => "extended",
+      wave: () => "wave",
+      setLabel: (value: string) => labels.push(`extended ${value}`),
+    });
+    expect(methodCacheSerial).not.toBe(serial);
+    expect(rbFSend(obj, "greet")).toBe("extended");
+    expect(rbObjRespondTo(obj, "wave")).toBe(true);
+    rbFSend(obj, "label=", "b");
+    expect(labels).toEqual(["a", "extended b"]);
   });
 });
