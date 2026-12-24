@@ -2852,10 +2852,6 @@ jobs:
         # extraction twice.
         run: node scripts/ci/bg-gates.mjs wait assertions
       - name: Trailties 100% parity gate
-        # RFC 0248 trailties-parity-100-gate: API and test Miss, Desc and Move are
-        # 0, every file is ported, inheritance and arity match, and every skip,
-        # unported file and scoped skip is receipted PERMANENT. Reads the
-        # api-compare and test-compare outputs above.
         run: pnpm parity:test:ratchet --package trailties
       - name: Prune parity shared cache
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
