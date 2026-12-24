@@ -1,5 +1,4 @@
 import { isPlainObject } from "@blazetrails/activesupport";
-import { Time as RubyTime } from "@blazetrails/date";
 import {
   type CounterCacheTouchOption,
   type touchAttributesWithTime,
@@ -870,7 +869,7 @@ export async function touch(this: Base, ...names: TouchArgs): Promise<boolean> {
 export async function _touchRow(
   this: Base,
   attributeNames: readonly string[],
-  time?: RubyTime | null,
+  time?: TouchOptions["time"],
 ): Promise<number> {
   time ||= await this.currentTimeFromProperTimezone();
 

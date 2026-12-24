@@ -7,12 +7,6 @@ import { FFaker } from "../support/ffaker.js";
 
 const { Version } = PaperTrail;
 
-async function animalWithTwoUpdates(): Promise<Animal> {
-  const animal = await Animal.create();
-  for (let i = 0; i < 2; i += 1) await animal.update({ name: FFaker.Lorem.word() });
-  return animal;
-}
-
 describe("Version", { meta: { versioning: true } }, () => {
   useTransactionalFixtures();
 
@@ -52,7 +46,8 @@ describe("Version", { meta: { versioning: true } }, () => {
   describe(".subsequent", () => {
     describe("with a timestamp", () => {
       it("returns all versions that were created after the timestamp", async () => {
-        const animal = await animalWithTwoUpdates();
+        const animal = await Animal.create();
+        for (let i = 0; i < 2; i += 1) await animal.update({ name: FFaker.Lorem.word() });
         const value = Version.subsequent(hours(1).ago(), true);
         expect(await value).toEqualRuby(await animal.versions.toArray());
         expect(value.toSql()).toMatch(
@@ -63,7 +58,8 @@ describe("Version", { meta: { versioning: true } }, () => {
 
     describe("with a Version", () => {
       it("grab the timestamp from the version and use that as the value", async () => {
-        const animal = await animalWithTwoUpdates();
+        const animal = await Animal.create();
+        for (let i = 0; i < 2; i += 1) await animal.update({ name: FFaker.Lorem.word() });
         expect(await Version.subsequent((await animal.versions.first())!)).toEqualRuby(
           (await animal.versions.toArray()).slice(1),
         );
@@ -74,7 +70,8 @@ describe("Version", { meta: { versioning: true } }, () => {
   describe(".preceding", () => {
     describe("with a timestamp", () => {
       it("returns all versions that were created before the timestamp", async () => {
-        const animal = await animalWithTwoUpdates();
+        const animal = await Animal.create();
+        for (let i = 0; i < 2; i += 1) await animal.update({ name: FFaker.Lorem.word() });
         const value = Version.preceding(seconds(5).fromNow(), true);
         expect(await value).toEqualRuby([...(await animal.versions.toArray())].reverse());
         expect(value.toSql()).toMatch(
@@ -85,7 +82,8 @@ describe("Version", { meta: { versioning: true } }, () => {
 
     describe("with a Version", () => {
       it("grab the timestamp from the version and use that as the value", async () => {
-        const animal = await animalWithTwoUpdates();
+        const animal = await Animal.create();
+        for (let i = 0; i < 2; i += 1) await animal.update({ name: FFaker.Lorem.word() });
         expect(await Version.preceding((await animal.versions.last())!)).toEqualRuby(
           (await animal.versions.toArray()).slice(0, -1).reverse(),
         );

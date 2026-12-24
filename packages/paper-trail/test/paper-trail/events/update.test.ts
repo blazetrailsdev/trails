@@ -7,18 +7,13 @@ describe("Update", () => {
   useTransactionalFixtures();
 
   describe("#data", { meta: { versioning: true } }, () => {
-    const createCarter = async () => {
-      const carter = await CelebrityFamily.create({
-        name: "Carter",
-        path_to_stardom: "Mexican radio",
-      });
-      carter.path_to_stardom = "Johnny";
-      return carter;
-    };
-
     describe("when is_touch false", () => {
       it("object_changes is present", async () => {
-        const carter = await createCarter();
+        const carter = await CelebrityFamily.create({
+          name: "Carter",
+          path_to_stardom: "Mexican radio",
+        });
+        carter.path_to_stardom = "Johnny";
         const data = await new Update(carter, false, false, null).data();
         expect(data.object_changes).toBe("---\npath_to_stardom:\n- Mexican radio\n- Johnny\n");
       });
@@ -26,7 +21,11 @@ describe("Update", () => {
 
     describe("when is_touch true", () => {
       it("object_changes is nil", async () => {
-        const carter = await createCarter();
+        const carter = await CelebrityFamily.create({
+          name: "Carter",
+          path_to_stardom: "Mexican radio",
+        });
+        carter.path_to_stardom = "Johnny";
         const data = await new Update(carter, false, true, null).data();
         expect(data.object_changes ?? null).toBeNull();
       });

@@ -31,14 +31,16 @@ export function activeRecordEncryption(model: VersionedModel): void {
         expect.arrayContaining(["create", "update"]),
       );
 
-      const last = (await record.versions.last())!;
-      const object = last.object as Record<string, string>;
+      const object = (await record.versions.last())!.object as Record<string, string>;
       expect(JSON.stringify(object)).not.toContain("XYZ");
       expect(object.supplier).not.toBe(originalSupplier);
       expect(object.name).toBe(originalName);
       expect(JSON.parse(object.supplier)).toEqual(encrypted);
 
-      const objectChanges = last.object_changes as Record<string, string[]>;
+      const objectChanges = (await record.versions.last())!.object_changes as Record<
+        string,
+        string[]
+      >;
       expect(JSON.stringify(objectChanges)).not.toContain("XYZ");
       expect(objectChanges.supplier).not.toEqual([originalSupplier, "XYZ"]);
       expect(objectChanges.name).toEqual([originalName, "Avocado"]);

@@ -1,13 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { useTransactionalFixtures } from "../spec-helper.js";
+import { hours } from "@blazetrails/activesupport";
+import { Date as RubyDate } from "@blazetrails/date";
 import { PaperTrail } from "@blazetrails/paper-trail";
+import { sortBy } from "@blazetrails/ruby-compat/enumerable";
+import { kernelRand } from "@blazetrails/ruby-compat/kernel-rand";
 import { toYaml } from "@blazetrails/ruby-compat/yaml";
 import { Animal, Dog, LimitedBicycle, Widget } from "../dummy-app/app/models.js";
-import { timeZoneLocal } from "../support/time.js";
-import { hours } from "@blazetrails/activesupport";
-
-const versionsCount = async (klass: typeof Widget | typeof Dog, id: unknown) =>
-  ((await klass.find(id)) as unknown as Widget).versions.count();
 
 describe("Cleaner", { meta: { versioning: true } }, () => {
   useTransactionalFixtures();
@@ -22,7 +21,7 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
     const bike = await LimitedBicycle.create({ name: "Bike" });
 
     for (let i = 0; i < 15; i += 1) await bike.update({ name: `Name ${i}` });
-    expect(await versionsCount(LimitedBicycle as never, bike.id)).toBe(4);
+    expect(await (await LimitedBicycle.find(bike.id)).versions.count()).toBe(4);
   });
 
   it("cleans up old versions with limit specified on base class", async () => {
@@ -35,7 +34,7 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
     const dog = await Dog.create({ name: "Fluffy" });
 
     for (let i = 0; i < 15; i += 1) await dog.update({ name: `Name ${i}` });
-    expect(await versionsCount(Dog, dog.id)).toBe(6);
+    expect(await (await Dog.find(dog.id)).versions.count()).toBe(6);
   });
 
   it("cleans up old versions", async () => {
@@ -44,23 +43,23 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
 
     for (let i = 0; i < 100; i += 1) {
       await widget.update({ name: `Name ${i}` });
-      expect(await versionsCount(Widget, widget.id)).toBeLessThanOrEqual(11);
+      expect(await (await Widget.find(widget.id)).versions.count()).toBeLessThanOrEqual(11);
     }
   });
 
   it("deletes oldest versions, when the database returns them in a different order", async () => {
-    const epoch = timeZoneLocal(2017, 1, 1);
+    const epoch = new RubyDate(2017, 1, 1);
     const widget = await Widget.create({ created_at: epoch });
 
-    for (const n of [3, 5, 1, 4, 2]) {
+    for (const n of sortBy([1, 2, 3, 4, 5], () => kernelRand())) {
       await PaperTrail.Version.createBang({
-        created_at: epoch.plus(hours(n)),
+        created_at: hours(n).since(epoch),
         item: widget,
         event: "update",
         object: toYaml({ id: widget.id, name: `Name ${n}` }),
       });
     }
-    expect(await versionsCount(Widget, widget.id)).toBe(6);
+    expect(await (await Widget.find(widget.id)).versions.count()).toBe(6);
 
     PaperTrail.config().versionLimit = 3;
     await (await widget.versions.last())!.enforceVersionLimitBang();

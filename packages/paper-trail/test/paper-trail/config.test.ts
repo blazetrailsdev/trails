@@ -34,9 +34,6 @@ describe("Config", () => {
     let logger: Logger;
     let warn: ReturnType<typeof vi.spyOn>;
 
-    const createComment = () =>
-      PaperTrail.request({ whodunnit: "Foo" }, () => Comment.createBang({ content: "Henry" }));
-
     beforeEach(() => {
       logger = new Logger(null);
       logger.level = Logger.WARN;
@@ -62,19 +59,25 @@ describe("Config", () => {
         });
 
         it("logs but does not raise error on update", async () => {
-          const comment = await createComment();
+          const comment = await PaperTrail.request({ whodunnit: "Foo" }, () =>
+            Comment.createBang({ content: "Henry" }),
+          );
           await expect(comment.updateBang({ content: "Brad" })).resolves.not.toThrow();
           expect(warn).toHaveBeenCalled();
         });
 
         it("does not raise error or log on update_columns", async () => {
-          const comment = await createComment();
+          const comment = await PaperTrail.request({ whodunnit: "Foo" }, () =>
+            Comment.createBang({ content: "Henry" }),
+          );
           await expect(comment.updateColumns({ content: "Brad" })).resolves.not.toThrow();
           expect(warn).not.toHaveBeenCalled();
         });
 
         it("logs but does not raise error on destroy", async () => {
-          const comment = await createComment();
+          const comment = await PaperTrail.request({ whodunnit: "Foo" }, () =>
+            Comment.createBang({ content: "Henry" }),
+          );
           await expect(comment.destroyBang()).resolves.not.toThrow();
           expect(warn).toHaveBeenCalled();
         });
@@ -97,19 +100,25 @@ describe("Config", () => {
         });
 
         it("raises an error but does not on update", async () => {
-          const comment = await createComment();
+          const comment = await PaperTrail.request({ whodunnit: "Foo" }, () =>
+            Comment.createBang({ content: "Henry" }),
+          );
           await expect(comment.updateBang({ content: "Brad" })).rejects.toThrow(RecordInvalid);
           expect(warn).not.toHaveBeenCalled();
         });
 
         it("does not raise an error or log on update_columns", async () => {
-          const comment = await createComment();
+          const comment = await PaperTrail.request({ whodunnit: "Foo" }, () =>
+            Comment.createBang({ content: "Henry" }),
+          );
           await expect(comment.updateColumns({ content: "Brad" })).resolves.not.toThrow();
           expect(warn).not.toHaveBeenCalled();
         });
 
         it("raises an error but does not log on destroy", async () => {
-          const comment = await createComment();
+          const comment = await PaperTrail.request({ whodunnit: "Foo" }, () =>
+            Comment.createBang({ content: "Henry" }),
+          );
           await expect(comment.destroyBang()).rejects.toThrow(RecordInvalid);
           expect(warn).not.toHaveBeenCalled();
         });
@@ -132,19 +141,25 @@ describe("Config", () => {
         });
 
         it("logs and does not raise an error on update", async () => {
-          const comment = await createComment();
+          const comment = await PaperTrail.request({ whodunnit: "Foo" }, () =>
+            Comment.createBang({ content: "Henry" }),
+          );
           await expect(comment.updateBang({ content: "Brad" })).resolves.not.toThrow();
           expect(warn).toHaveBeenCalled();
         });
 
         it("does not raise an error or log on update_columns", async () => {
-          const comment = await createComment();
+          const comment = await PaperTrail.request({ whodunnit: "Foo" }, () =>
+            Comment.createBang({ content: "Henry" }),
+          );
           await expect(comment.updateColumns({ content: "Brad" })).resolves.not.toThrow();
           expect(warn).not.toHaveBeenCalled();
         });
 
         it("logs and does not raise an error on destroy", async () => {
-          const comment = await createComment();
+          const comment = await PaperTrail.request({ whodunnit: "Foo" }, () =>
+            Comment.createBang({ content: "Henry" }),
+          );
           await expect(comment.destroyBang()).resolves.not.toThrow();
           expect(warn).toHaveBeenCalled();
         });
@@ -167,19 +182,25 @@ describe("Config", () => {
         });
 
         it("does not log or raise an error on update", async () => {
-          const comment = await createComment();
+          const comment = await PaperTrail.request({ whodunnit: "Foo" }, () =>
+            Comment.createBang({ content: "Henry" }),
+          );
           await expect(comment.updateBang({ content: "Brad" })).resolves.not.toThrow();
           expect(warn).not.toHaveBeenCalled();
         });
 
         it("does not log or raise an error on update_columns", async () => {
-          const comment = await createComment();
+          const comment = await PaperTrail.request({ whodunnit: "Foo" }, () =>
+            Comment.createBang({ content: "Henry" }),
+          );
           await expect(comment.updateColumns({ content: "Brad" })).resolves.not.toThrow();
           expect(warn).not.toHaveBeenCalled();
         });
 
         it("does not log or raise an error on destroy", async () => {
-          const comment = await createComment();
+          const comment = await PaperTrail.request({ whodunnit: "Foo" }, () =>
+            Comment.createBang({ content: "Henry" }),
+          );
           await expect(comment.destroyBang()).resolves.not.toThrow();
           expect(warn).not.toHaveBeenCalled();
         });

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "../../spec-helper.js";
+import { kernelRand } from "@blazetrails/ruby-compat/kernel-rand";
 import { PostgresArraySerializer } from "../../../lib/type-serializers/postgres-array-serializer.js";
 import { FFaker } from "../../support/ffaker.js";
 
@@ -8,7 +9,7 @@ describe("PostgresArraySerializer", () => {
   let theThing: PostgresArraySerializer;
 
   beforeEach(() => {
-    wordArray = Array.from({ length: 6 }, () => FFaker.Lorem.word());
+    wordArray = Array.from({ length: 4 + Number(kernelRand(5)) }, () => FFaker.Lorem.word());
     theThing = new PostgresArraySerializer("foo" as never, "bar");
   });
 

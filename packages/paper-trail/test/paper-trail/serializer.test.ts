@@ -9,27 +9,15 @@ import { CustomJsonSerializer } from "../support/custom-json-serializer.js";
 
 type Reachable = { nonskippedAttributesBeforeChange(isTouch: boolean): Record<string, unknown> };
 
-function originalAttributesOf(customer: Customer): Record<string, unknown> {
-  return (new EventsBase(customer, false) as unknown as Reachable).nonskippedAttributesBeforeChange(
-    false,
-  );
-}
-
-async function changesets(customer: Customer): Promise<unknown[]> {
-  const result: unknown[] = [];
-  for (const version of await customer.versions) {
-    result.push((await version.changeset())!.toHash());
-  }
-  return result;
-}
-
 describe("PaperTrail serializers", { meta: { versioning: true } }, () => {
   useTransactionalFixtures();
 
   describe("with YAML serializer", () => {
     it("saves the expected YAML in the object column", async () => {
       const customer = await Customer.create({ name: "Some text." });
-      const originalAttributes = originalAttributesOf(customer);
+      const originalAttributes = (
+        new EventsBase(customer, false) as unknown as Reachable
+      ).nonskippedAttributesBeforeChange(false);
       await customer.update({ name: "Some more text." });
       const versions = await customer.versions.toArray();
       expect(versions.length).toBe(2);
@@ -55,7 +43,9 @@ describe("PaperTrail serializers", { meta: { versioning: true } }, () => {
 
     it("reify with JSON serializer", async () => {
       const customer = await Customer.create({ name: "Some text." });
-      const originalAttributes = originalAttributesOf(customer);
+      const originalAttributes = (
+        new EventsBase(customer, false) as unknown as Reachable
+      ).nonskippedAttributesBeforeChange(false);
       await customer.update({ name: "Some more text." });
       const versions = await customer.versions.toArray();
       expect(versions.length).toBe(2);
@@ -71,9 +61,9 @@ describe("PaperTrail serializers", { meta: { versioning: true } }, () => {
         await customer.update({ name: "Some more text." });
         const initialChangeset = { name: [null, "Some text."], id: [null, customer.id] };
         const secondChangeset = { name: ["Some text.", "Some more text."] };
-        const actual = await changesets(customer);
-        expect(actual[0]).toEqual(initialChangeset);
-        expect(actual[1]).toEqual(secondChangeset);
+        const versions = await customer.versions.toArray();
+        expect((await versions[0].changeset())!.toHash()).toEqual(initialChangeset);
+        expect((await versions[1].changeset())!.toHash()).toEqual(secondChangeset);
       });
     });
   });
@@ -92,7 +82,11 @@ describe("PaperTrail serializers", { meta: { versioning: true } }, () => {
     it("reify with custom serializer", async () => {
       const customer = await Customer.create();
       const originalAttributes = Object.fromEntries(
-        Object.entries(originalAttributesOf(customer)).filter(([, v]) => v != null),
+        Object.entries(
+          (
+            new EventsBase(customer, false) as unknown as Reachable
+          ).nonskippedAttributesBeforeChange(false),
+        ).filter(([, v]) => v != null),
       );
       await customer.update({ name: "Some more text." });
       const versions = await customer.versions.toArray();
@@ -107,9 +101,9 @@ describe("PaperTrail serializers", { meta: { versioning: true } }, () => {
       it("store object_changes", async () => {
         const customer = await Customer.create();
         await customer.update({ name: "banana" });
-        const actual = await changesets(customer);
-        expect(actual[0]).toEqual({ id: [null, customer.id] });
-        expect(actual[1]).toEqual({ name: [null, "banana"] });
+        const versions = await customer.versions.toArray();
+        expect((await versions[0].changeset())!.toHash()).toEqual({ id: [null, customer.id] });
+        expect((await versions[1].changeset())!.toHash()).toEqual({ name: [null, "banana"] });
       });
     });
   });

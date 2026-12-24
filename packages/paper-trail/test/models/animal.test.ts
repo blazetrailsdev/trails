@@ -69,9 +69,8 @@ describe("Animal", { meta: { versioning: true } }, () => {
 
   describe("reifying ignored columns", () => {
     let attributes: Record<string, unknown>;
-    let version: VersionRecord;
 
-    function buildVersion(): VersionRecord {
+    function newVersion(): VersionRecord {
       return new PaperTrail.Version({
         item_type: "Animal",
         event: "update",
@@ -81,13 +80,13 @@ describe("Animal", { meta: { versioning: true } }, () => {
 
     beforeEach(() => {
       attributes = { species: "NamelessAnimal", name: "Historical name" };
-      version = buildVersion();
     });
 
     for (const dup of [false, true]) {
       it(`skips ignored columns with an inherited setter when dup is ${dup}`, async () => {
         await Animal.loadSchema();
         expect(new NamelessAnimal()).toRespondTo("name=");
+        const version = newVersion();
         const reified = (await version.reify({ dup })) as NamelessAnimal;
         expect(reified).toBeExactInstanceOf(NamelessAnimal);
         expect(reified.species).toBe("NamelessAnimal");
@@ -97,6 +96,7 @@ describe("Animal", { meta: { versioning: true } }, () => {
     }
 
     it("skips ignored columns without a warning when reifying a destroyed record", async () => {
+      const version = newVersion();
       const logger = new Logger(null);
       const warn = vi.spyOn(logger, "warn");
       vi.spyOn(version, "logger", "get").mockReturnValue(logger);
@@ -107,8 +107,9 @@ describe("Animal", { meta: { versioning: true } }, () => {
     });
 
     it("skips ignored columns stored with symbol keys", async () => {
-      attributes = { species: "NamelessAnimal", ":name": "Historical name" };
-      version = buildVersion();
+      attributes[":name"] = attributes.name;
+      delete attributes.name;
+      const version = newVersion();
       expect(await version.reify({ dup: true })).not.toSatisfy(hasName);
       expect(version.objectDeserialized()).toEqualRuby(new Map(Object.entries(attributes)));
     });
@@ -120,18 +121,18 @@ describe("Animal", { meta: { versioning: true } }, () => {
       expect(loaded).toBeExactInstanceOf(NamelessAnimal);
       expect(loaded).toSatisfy(hasName);
       await loaded.paperTrail.saveWithVersion();
-      const last = (await loaded.versions.last())!;
-      expect((last.objectDeserialized() as Map<string, unknown>).get("name")).toBe(
+      const version = (await loaded.versions.last())!;
+      expect((version.objectDeserialized() as Map<string, unknown>).get("name")).toBe(
         "Historical name",
       );
 
       await Animal.where({ id }).updateAll({ name: "Current name" });
-      expect((await last.reify())!.get("name")).toBe("Historical name");
+      expect((await version.reify())!.get("name")).toBe("Historical name");
     });
 
     it("restores the column for a sibling subclass that does not ignore it", async () => {
       attributes.species = "Dog";
-      const reified = (await buildVersion().reify({ dup: true })) as Dog;
+      const reified = (await newVersion().reify({ dup: true })) as Dog;
       expect(reified).toBeExactInstanceOf(Dog);
       expect(reified.name).toBe("Historical name");
     });
@@ -157,7 +158,9 @@ describe("Animal", { meta: { versioning: true } }, () => {
 
       it("does not break reify", async () => {
         await callbackCat.destroy();
-        await expect((await callbackCat.versions.last())!.reify()).resolves.not.toThrow();
+        await expect(
+          (async () => (await callbackCat.versions.last())!.reify())(),
+        ).resolves.not.toThrow();
       });
     });
   });

@@ -1,4 +1,3 @@
-import type { Time as RubyTime } from "@blazetrails/date";
 import type { Duration } from "@blazetrails/activesupport";
 import {
   type Hash,
@@ -2211,7 +2210,11 @@ for (const [name, fn] of [
             dirtyNames,
             dirtyTime,
             (lockNames: string[], lockTime: unknown) =>
-              _Persistence._touchRow.call(this, lockNames, lockTime as RubyTime | null),
+              _Persistence._touchRow.call(
+                this,
+                lockNames,
+                lockTime as Timestamp.TouchOptions["time"],
+              ),
           ) as Promise<number>,
       );
     },

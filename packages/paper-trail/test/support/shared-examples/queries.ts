@@ -1,12 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Base } from "@blazetrails/activerecord";
-import {
-  PaperTrail,
-  type PaperTrailModel,
-  type VersionClass,
-  type VersionRecord,
-} from "@blazetrails/paper-trail";
+import { PaperTrail, type PaperTrailModel } from "@blazetrails/paper-trail";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { kernelRand } from "@blazetrails/ruby-compat/kernel-rand";
 import { CustomObjectChangesAdapter } from "../custom-object-changes-adapter.js";
 import { FFaker } from "../ffaker.js";
 
@@ -19,31 +15,14 @@ export function queries(
 ): void {
   let record: Base & PaperTrailModel;
   let name: string;
-  const int = columnType === "text" ? 1 : 5;
-
-  const versionClass = (): VersionClass => model.paperTrail.versionClass;
-
-  async function expectVersions(actual: unknown, indexes: number[]): Promise<void> {
-    const versions = await record.versions.toArray();
-    expect(await actual).toEqualRuby(indexes.map((i) => versions[i]));
-  }
-
-  async function expectSameVersions(
-    bicycle: PaperTrailModel,
-    actual: unknown,
-    indexes: number[],
-  ): Promise<void> {
-    const versions = await bicycle.versions.toArray();
-    expect((await actual) as VersionRecord[]).toContainExactly(
-      ...indexes.map((i) => versions[i]).filter((v) => v != null),
-    );
-  }
+  let int: number;
 
   beforeEach(async () => {
     await model.loadSchema();
-    await versionClass().loadSchema();
+    await model.paperTrail.versionClass.loadSchema();
     record = new model() as Base & PaperTrailModel;
     name = FFaker.Name.firstName();
+    int = columnType === "text" ? 1 : 2 + Number(kernelRand(5));
   });
 
   afterEach(() => {
@@ -53,8 +32,12 @@ export function queries(
 
   describe("#where_attribute_changes", { meta: { versioning: true } }, () => {
     it("requires its argument to be a string or a symbol", () => {
-      expect(() => versionClass().whereAttributeChanges({} as never)).toThrow(ArgumentError);
-      expect(() => versionClass().whereAttributeChanges([] as never)).toThrow(ArgumentError);
+      expect(() => model.paperTrail.versionClass.whereAttributeChanges({} as never)).toThrow(
+        ArgumentError,
+      );
+      expect(() => model.paperTrail.versionClass.whereAttributeChanges([] as never)).toThrow(
+        ArgumentError,
+      );
     });
 
     describe("with object_changes_adapter configured", () => {
@@ -66,18 +49,21 @@ export function queries(
         const adapter = new CustomObjectChangesAdapter();
         const bicycle = await model.createBang({ name: "abc" });
         await bicycle.updateBang({ name: "xyz" });
-        const versions = await bicycle.versions.toArray();
         const whereAttributeChanges = vi
           .spyOn(adapter, "whereAttributeChanges")
-          .mockReturnValue([0, 1].map((i) => versions[i]).filter((v) => v != null));
+          .mockReturnValue([await bicycle.versions[0], await bicycle.versions[1]]);
 
         PaperTrail.config().objectChangesAdapter = adapter;
-        await expectSameVersions(bicycle, bicycle.versions.whereAttributeChanges("name"), [0, 1]);
-        expect(whereAttributeChanges).toHaveBeenCalledWith(versionClass(), "name");
+        expect(await bicycle.versions.whereAttributeChanges("name")).toContainExactly(
+          await bicycle.versions[0],
+          await bicycle.versions[1],
+        );
+        expect(whereAttributeChanges).toHaveBeenCalledWith(model.paperTrail.versionClass, "name");
       });
 
       it("defaults to the original behavior", async () => {
-        PaperTrail.config().objectChangesAdapter = new (class {})();
+        const adapter = new (class {})();
+        PaperTrail.config().objectChangesAdapter = adapter;
         const bicycle = await model.createBang({ name: "abc" });
         await bicycle.updateBang({ name: "xyz" });
 
@@ -90,7 +76,10 @@ export function queries(
             }),
           );
         } else {
-          await expectSameVersions(bicycle, bicycle.versions.whereAttributeChanges("name"), [0, 1]);
+          expect(await bicycle.versions.whereAttributeChanges("name")).toContainExactly(
+            await bicycle.versions[0],
+            await bicycle.versions[1],
+          );
         }
       });
     });
@@ -110,10 +99,15 @@ export function queries(
         await record.updateBang({ name: "foobar", [nameOfIntegerColumn]: 100 });
         await record.updateBang({ [nameOfIntegerColumn]: 17 });
 
-        await expectVersions(record.versions.whereAttributeChanges("name"), [0]);
-        await expectVersions(record.versions.whereAttributeChanges(nameOfIntegerColumn), [0, 1]);
+        expect(await record.versions.whereAttributeChanges("name")).toEqualRuby([
+          await record.versions[0],
+        ]);
+        expect(await record.versions.whereAttributeChanges(nameOfIntegerColumn)).toEqualRuby([
+          await record.versions[0],
+          await record.versions[1],
+        ]);
         expect(model.columnNames()).toContain("color");
-        await expectVersions(record.versions.whereAttributeChanges("color"), []);
+        expect(await record.versions.whereAttributeChanges("color")).toEqualRuby([]);
       });
     }
   });
@@ -123,8 +117,10 @@ export function queries(
       await record.updateBang({ name, [nameOfIntegerColumn]: int });
       await record.updateBang({ name: "foobar", [nameOfIntegerColumn]: 100 });
       await record.updateBang({ name: FFaker.Name.lastName(), [nameOfIntegerColumn]: 15 });
-      expect(() => versionClass().whereObject(":foo" as never)).toThrow(ArgumentError);
-      expect(() => versionClass().whereObject([] as never)).toThrow(ArgumentError);
+      expect(() => model.paperTrail.versionClass.whereObject("foo" as never)).toThrow(
+        ArgumentError,
+      );
+      expect(() => model.paperTrail.versionClass.whereObject([] as never)).toThrow(ArgumentError);
     });
 
     describe("with YAML serializer", () => {
@@ -133,9 +129,15 @@ export function queries(
         await record.updateBang({ name, [nameOfIntegerColumn]: int });
         await record.updateBang({ name: "foobar", [nameOfIntegerColumn]: 100 });
         await record.updateBang({ name: FFaker.Name.lastName(), [nameOfIntegerColumn]: 15 });
-        await expectVersions(versionClass().whereObject({ [nameOfIntegerColumn]: int }), [1]);
-        await expectVersions(versionClass().whereObject({ name }), [1]);
-        await expectVersions(versionClass().whereObject({ [nameOfIntegerColumn]: 100 }), [2]);
+        expect(
+          await model.paperTrail.versionClass.whereObject({ [nameOfIntegerColumn]: int }),
+        ).toEqualRuby([await record.versions[1]]);
+        expect(await model.paperTrail.versionClass.whereObject({ name })).toEqualRuby([
+          await record.versions[1],
+        ]);
+        expect(
+          await model.paperTrail.versionClass.whereObject({ [nameOfIntegerColumn]: 100 }),
+        ).toEqualRuby([await record.versions[2]]);
       });
     });
 
@@ -146,17 +148,27 @@ export function queries(
         await record.updateBang({ name, [nameOfIntegerColumn]: int });
         await record.updateBang({ name: "foobar", [nameOfIntegerColumn]: 100 });
         await record.updateBang({ name: FFaker.Name.lastName(), [nameOfIntegerColumn]: 15 });
-        await expectVersions(versionClass().whereObject({ [nameOfIntegerColumn]: int }), [1]);
-        await expectVersions(versionClass().whereObject({ name }), [1]);
-        await expectVersions(versionClass().whereObject({ [nameOfIntegerColumn]: 100 }), [2]);
+        expect(
+          await model.paperTrail.versionClass.whereObject({ [nameOfIntegerColumn]: int }),
+        ).toEqualRuby([await record.versions[1]]);
+        expect(await model.paperTrail.versionClass.whereObject({ name })).toEqualRuby([
+          await record.versions[1],
+        ]);
+        expect(
+          await model.paperTrail.versionClass.whereObject({ [nameOfIntegerColumn]: 100 }),
+        ).toEqualRuby([await record.versions[2]]);
       });
     });
   });
 
   describe("#where_object_changes", { meta: { versioning: true } }, () => {
     it("requires its argument to be a Hash", async () => {
-      expect(() => versionClass().whereObjectChanges(":foo" as never)).toThrow(ArgumentError);
-      expect(() => versionClass().whereObjectChanges([] as never)).toThrow(ArgumentError);
+      expect(() => model.paperTrail.versionClass.whereObjectChanges("foo" as never)).toThrow(
+        ArgumentError,
+      );
+      expect(() => model.paperTrail.versionClass.whereObjectChanges([] as never)).toThrow(
+        ArgumentError,
+      );
     });
 
     describe("with object_changes_adapter configured", () => {
@@ -167,22 +179,22 @@ export function queries(
       it("calls the adapter's where_object_changes method", async () => {
         const adapter = new CustomObjectChangesAdapter();
         const bicycle = await model.createBang({ name: "abc" });
-        const versions = await bicycle.versions.toArray();
         const whereObjectChanges = vi
           .spyOn(adapter, "whereObjectChanges")
-          .mockReturnValue([0, 1].map((i) => versions[i]).filter((v) => v != null));
+          .mockReturnValue((await bicycle.versions.toArray()).slice(0, 2));
 
         PaperTrail.config().objectChangesAdapter = adapter;
-        await expectSameVersions(
-          bicycle,
-          bicycle.versions.whereObjectChanges({ name: "abc" }),
-          [0, 1],
+        expect(await bicycle.versions.whereObjectChanges({ name: "abc" })).toContainExactly(
+          ...(await bicycle.versions.toArray()).slice(0, 2),
         );
-        expect(whereObjectChanges).toHaveBeenCalledWith(versionClass(), { name: "abc" });
+        expect(whereObjectChanges).toHaveBeenCalledWith(model.paperTrail.versionClass, {
+          name: "abc",
+        });
       });
 
       it("defaults to the original behavior", async () => {
-        PaperTrail.config().objectChangesAdapter = new (class {})();
+        const adapter = new (class {})();
+        PaperTrail.config().objectChangesAdapter = adapter;
         const bicycle = await model.createBang({ name: "abc" });
 
         if (columnType === "text") {
@@ -194,10 +206,8 @@ export function queries(
             }),
           );
         } else {
-          await expectSameVersions(
-            bicycle,
-            bicycle.versions.whereObjectChanges({ name: "abc" }),
-            [0, 1],
+          expect(await bicycle.versions.whereObjectChanges({ name: "abc" })).toContainExactly(
+            ...(await bicycle.versions.toArray()).slice(0, 2),
           );
         }
       });
@@ -219,27 +229,30 @@ export function queries(
         await record.updateBang({ name: "foobar", [nameOfIntegerColumn]: 100 });
         await record.updateBang({ name: FFaker.Name.lastName(), [nameOfIntegerColumn]: int });
 
-        await expectVersions(record.versions.whereObjectChanges({ name }), [0, 1]);
-        await expectVersions(
-          record.versions.whereObjectChanges({ [nameOfIntegerColumn]: 100 }),
-          [1, 2],
+        expect(await record.versions.whereObjectChanges({ name })).toEqualRuby(
+          (await record.versions.toArray()).slice(0, 2),
         );
-        await expectVersions(
-          record.versions.whereObjectChanges({ [nameOfIntegerColumn]: int }),
-          [2],
-        );
-        await expectVersions(
-          record.versions.whereObjectChanges({ [nameOfIntegerColumn]: 100, name: "foobar" }),
-          [1, 2],
-        );
+        expect(
+          await record.versions.whereObjectChanges({ [nameOfIntegerColumn]: 100 }),
+        ).toEqualRuby((await record.versions.toArray()).slice(1, 3));
+        expect(
+          await record.versions.whereObjectChanges({ [nameOfIntegerColumn]: int }),
+        ).toEqualRuby([await record.versions.last()]);
+        expect(
+          await record.versions.whereObjectChanges({ [nameOfIntegerColumn]: 100, name: "foobar" }),
+        ).toEqualRuby((await record.versions.toArray()).slice(1, 3));
       });
     }
   });
 
   describe("#where_object_changes_from", { meta: { versioning: true } }, () => {
     it("requires its argument to be a Hash", async () => {
-      expect(() => versionClass().whereObjectChangesFrom(":foo" as never)).toThrow(ArgumentError);
-      expect(() => versionClass().whereObjectChangesFrom([] as never)).toThrow(ArgumentError);
+      expect(() => model.paperTrail.versionClass.whereObjectChangesFrom("foo" as never)).toThrow(
+        ArgumentError,
+      );
+      expect(() => model.paperTrail.versionClass.whereObjectChangesFrom([] as never)).toThrow(
+        ArgumentError,
+      );
     });
 
     describe("with object_changes_adapter configured", () => {
@@ -251,22 +264,22 @@ export function queries(
         const adapter = new CustomObjectChangesAdapter();
         const bicycle = await model.createBang({ name: "abc" });
         await bicycle.updateBang({ name: "xyz" });
-        const versions = await bicycle.versions.toArray();
         const whereObjectChangesFrom = vi
           .spyOn(adapter, "whereObjectChangesFrom")
-          .mockReturnValue([1].map((i) => versions[i]).filter((v) => v != null));
+          .mockReturnValue([await bicycle.versions[1]]);
 
         PaperTrail.config().objectChangesAdapter = adapter;
-        await expectSameVersions(
-          bicycle,
-          bicycle.versions.whereObjectChangesFrom({ name: "abc" }),
-          [1],
+        expect(await bicycle.versions.whereObjectChangesFrom({ name: "abc" })).toContainExactly(
+          await bicycle.versions[1],
         );
-        expect(whereObjectChangesFrom).toHaveBeenCalledWith(versionClass(), { name: "abc" });
+        expect(whereObjectChangesFrom).toHaveBeenCalledWith(model.paperTrail.versionClass, {
+          name: "abc",
+        });
       });
 
       it("defaults to the original behavior", async () => {
-        PaperTrail.config().objectChangesAdapter = new (class {})();
+        const adapter = new (class {})();
+        PaperTrail.config().objectChangesAdapter = adapter;
         const bicycle = await model.createBang({ name: "abc" });
         await bicycle.updateBang({ name: "xyz" });
 
@@ -279,10 +292,8 @@ export function queries(
             }),
           );
         } else {
-          await expectSameVersions(
-            bicycle,
-            bicycle.versions.whereObjectChangesFrom({ name: "abc" }),
-            [1],
+          expect(await bicycle.versions.whereObjectChangesFrom({ name: "abc" })).toContainExactly(
+            await bicycle.versions[1],
           );
         }
       });
@@ -304,19 +315,21 @@ export function queries(
         await record.updateBang({ name: "foobar", [nameOfIntegerColumn]: 100 });
         await record.updateBang({ name: FFaker.Name.lastName(), [nameOfIntegerColumn]: int });
 
-        await expectVersions(record.versions.whereObjectChangesFrom({ name }), [1]);
-        await expectVersions(
-          record.versions.whereObjectChangesFrom({ [nameOfIntegerColumn]: 100 }),
-          [2],
-        );
-        await expectVersions(
-          record.versions.whereObjectChangesFrom({ [nameOfIntegerColumn]: int }),
-          [],
-        );
-        await expectVersions(
-          record.versions.whereObjectChangesFrom({ [nameOfIntegerColumn]: 100, name: "foobar" }),
-          [2],
-        );
+        expect(await record.versions.whereObjectChangesFrom({ name })).toEqualRuby([
+          await record.versions[1],
+        ]);
+        expect(
+          await record.versions.whereObjectChangesFrom({ [nameOfIntegerColumn]: 100 }),
+        ).toEqualRuby([await record.versions[2]]);
+        expect(
+          await record.versions.whereObjectChangesFrom({ [nameOfIntegerColumn]: int }),
+        ).toEqualRuby([]);
+        expect(
+          await record.versions.whereObjectChangesFrom({
+            [nameOfIntegerColumn]: 100,
+            name: "foobar",
+          }),
+        ).toEqualRuby([await record.versions[2]]);
       });
 
       it("escapes values", async () => {
@@ -330,8 +343,12 @@ export function queries(
 
   describe("#where_object_changes_to", { meta: { versioning: true } }, () => {
     it("requires its argument to be a Hash", async () => {
-      expect(() => versionClass().whereObjectChangesTo(":foo" as never)).toThrow(ArgumentError);
-      expect(() => versionClass().whereObjectChangesTo([] as never)).toThrow(ArgumentError);
+      expect(() => model.paperTrail.versionClass.whereObjectChangesTo("foo" as never)).toThrow(
+        ArgumentError,
+      );
+      expect(() => model.paperTrail.versionClass.whereObjectChangesTo([] as never)).toThrow(
+        ArgumentError,
+      );
     });
 
     describe("with object_changes_adapter configured", () => {
@@ -343,22 +360,22 @@ export function queries(
         const adapter = new CustomObjectChangesAdapter();
         const bicycle = await model.createBang({ name: "abc" });
         await bicycle.updateBang({ name: "xyz" });
-        const versions = await bicycle.versions.toArray();
         const whereObjectChangesTo = vi
           .spyOn(adapter, "whereObjectChangesTo")
-          .mockReturnValue([1].map((i) => versions[i]).filter((v) => v != null));
+          .mockReturnValue([await bicycle.versions[1]]);
 
         PaperTrail.config().objectChangesAdapter = adapter;
-        await expectSameVersions(
-          bicycle,
-          bicycle.versions.whereObjectChangesTo({ name: "xyz" }),
-          [1],
+        expect(await bicycle.versions.whereObjectChangesTo({ name: "xyz" })).toContainExactly(
+          await bicycle.versions[1],
         );
-        expect(whereObjectChangesTo).toHaveBeenCalledWith(versionClass(), { name: "xyz" });
+        expect(whereObjectChangesTo).toHaveBeenCalledWith(model.paperTrail.versionClass, {
+          name: "xyz",
+        });
       });
 
       it("defaults to the original behavior", async () => {
-        PaperTrail.config().objectChangesAdapter = new (class {})();
+        const adapter = new (class {})();
+        PaperTrail.config().objectChangesAdapter = adapter;
         const bicycle = await model.createBang({ name: "abc" });
         await bicycle.updateBang({ name: "xyz" });
 
@@ -371,10 +388,8 @@ export function queries(
             }),
           );
         } else {
-          await expectSameVersions(
-            bicycle,
-            bicycle.versions.whereObjectChangesTo({ name: "xyz" }),
-            [1],
+          expect(await bicycle.versions.whereObjectChangesTo({ name: "xyz" })).toContainExactly(
+            await bicycle.versions[1],
           );
         }
       });
@@ -396,23 +411,24 @@ export function queries(
         await record.updateBang({ name: "foobar", [nameOfIntegerColumn]: 100 });
         await record.updateBang({ name: FFaker.Name.lastName(), [nameOfIntegerColumn]: int });
 
-        await expectVersions(record.versions.whereObjectChangesTo({ name }), [0]);
-        await expectVersions(
-          record.versions.whereObjectChangesTo({ [nameOfIntegerColumn]: 100 }),
-          [1],
-        );
-        await expectVersions(
-          record.versions.whereObjectChangesTo({ [nameOfIntegerColumn]: int }),
-          [2],
-        );
-        await expectVersions(
-          record.versions.whereObjectChangesTo({ [nameOfIntegerColumn]: 100, name: "foobar" }),
-          [1],
-        );
-        await expectVersions(
-          record.versions.whereObjectChangesTo({ [nameOfIntegerColumn]: -1 }),
-          [],
-        );
+        expect(await record.versions.whereObjectChangesTo({ name })).toEqualRuby([
+          await record.versions[0],
+        ]);
+        expect(
+          await record.versions.whereObjectChangesTo({ [nameOfIntegerColumn]: 100 }),
+        ).toEqualRuby([await record.versions[1]]);
+        expect(
+          await record.versions.whereObjectChangesTo({ [nameOfIntegerColumn]: int }),
+        ).toEqualRuby([await record.versions[2]]);
+        expect(
+          await record.versions.whereObjectChangesTo({
+            [nameOfIntegerColumn]: 100,
+            name: "foobar",
+          }),
+        ).toEqualRuby([await record.versions[1]]);
+        expect(
+          await record.versions.whereObjectChangesTo({ [nameOfIntegerColumn]: -1 }),
+        ).toEqualRuby([]);
       });
 
       it("escapes values", async () => {

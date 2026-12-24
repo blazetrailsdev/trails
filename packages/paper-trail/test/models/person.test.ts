@@ -12,9 +12,9 @@ async function last(person: Person) {
   return (await person.versions.last())!;
 }
 
-async function newPerson(): Promise<Person> {
+async function newPerson(attributes: Record<string, unknown>): Promise<Person> {
   await Person.loadSchema();
-  return new Person({ time_zone: "Samoa" });
+  return new Person(attributes);
 }
 
 const classes = (values: unknown[]) => values.map((value) => value?.constructor ?? null);
@@ -24,21 +24,21 @@ describe("Person", { meta: { versioning: true } }, () => {
 
   describe("#time_zone", () => {
     it("returns an ActiveSupport::TimeZone", async () => {
-      const person = await newPerson();
+      const person = await newPerson({ time_zone: "Samoa" });
       expect(person.time_zone!.constructor).toBe(TimeZone);
     });
   });
 
   describe("when the model is saved", () => {
     it("version.object_changes should store long serialization of TimeZone object", async () => {
-      const person = await newPerson();
+      const person = await newPerson({ time_zone: "Samoa" });
       await person.saveBang();
       const len = ((await last(person)).object_changes as string).length;
       expect(len < 105).toBeTruthy();
     });
 
     it("version.object_changes attribute should have stored the value from serializer", async () => {
-      const person = await newPerson();
+      const person = await newPerson({ time_zone: "Samoa" });
       await person.saveBang();
       const asStoredInVersion = loadStored((await last(person)).object_changes);
       expect(asStoredInVersion.get("time_zone")).toEqual([null, "Samoa"]);
@@ -47,7 +47,7 @@ describe("Person", { meta: { versioning: true } }, () => {
     });
 
     it("version.changeset should convert attribute to original, unserialized value", async () => {
-      const person = await newPerson();
+      const person = await newPerson({ time_zone: "Samoa" });
       await person.saveBang();
       const unserializedValue = TimeZoneSerializer.load(person.time_zone);
       const changeset = (await (await last(person)).changeset())!;
@@ -55,14 +55,14 @@ describe("Person", { meta: { versioning: true } }, () => {
     });
 
     it("record.changes (before save) returns the original, unserialized values", async () => {
-      const person = await newPerson();
+      const person = await newPerson({ time_zone: "Samoa" });
       const changesBeforeSave = person.changes.dup();
       await person.saveBang();
       expect(classes(changesBeforeSave.get("time_zone") as unknown[])).toEqual([null, TimeZone]);
     });
 
     it("version.changeset should be the same as record.changes was before the save", async () => {
-      const person = await newPerson();
+      const person = await newPerson({ time_zone: "Samoa" });
       const changesBeforeSave = person.changes.dup();
       await person.saveBang();
       const actual = (await (await last(person)).changeset())!;
@@ -74,7 +74,7 @@ describe("Person", { meta: { versioning: true } }, () => {
 
     describe("when that attribute is updated", () => {
       it("object should not store long serialization of TimeZone object", async () => {
-        const person = await newPerson();
+        const person = await newPerson({ time_zone: "Samoa" });
         await person.saveBang();
         person.assignAttributes({ time_zone: "Pacific Time (US & Canada)" });
         await person.saveBang();
@@ -83,7 +83,7 @@ describe("Person", { meta: { versioning: true } }, () => {
       });
 
       it("object_changes should not store long serialization of TimeZone object", async () => {
-        const person = await newPerson();
+        const person = await newPerson({ time_zone: "Samoa" });
         await person.saveBang();
         person.assignAttributes({ time_zone: "Pacific Time (US & Canada)" });
         await person.saveBang();
@@ -92,7 +92,7 @@ describe("Person", { meta: { versioning: true } }, () => {
       });
 
       it("version.object attribute should have stored value from serializer", async () => {
-        const person = await newPerson();
+        const person = await newPerson({ time_zone: "Samoa" });
         await person.saveBang();
         const attributeValueBeforeChange = person.time_zone;
         person.assignAttributes({ time_zone: "Pacific Time (US & Canada)" });
@@ -104,7 +104,7 @@ describe("Person", { meta: { versioning: true } }, () => {
       });
 
       it("version.object_changes attribute should have stored value from serializer", async () => {
-        const person = await newPerson();
+        const person = await newPerson({ time_zone: "Samoa" });
         await person.saveBang();
         person.assignAttributes({ time_zone: "Pacific Time (US & Canada)" });
         await person.saveBang();
@@ -115,7 +115,7 @@ describe("Person", { meta: { versioning: true } }, () => {
       });
 
       it("version.reify should convert attribute to original, unserialized value", async () => {
-        const person = await newPerson();
+        const person = await newPerson({ time_zone: "Samoa" });
         await person.saveBang();
         const attributeValueBeforeChange = person.time_zone;
         person.assignAttributes({ time_zone: "Pacific Time (US & Canada)" });
@@ -127,7 +127,7 @@ describe("Person", { meta: { versioning: true } }, () => {
       });
 
       it("version.changeset should convert attribute to original, unserialized value", async () => {
-        const person = await newPerson();
+        const person = await newPerson({ time_zone: "Samoa" });
         await person.saveBang();
         person.assignAttributes({ time_zone: "Pacific Time (US & Canada)" });
         await person.saveBang();
@@ -137,7 +137,7 @@ describe("Person", { meta: { versioning: true } }, () => {
       });
 
       it("record.changes (before save) returns the original, unserialized values", async () => {
-        const person = await newPerson();
+        const person = await newPerson({ time_zone: "Samoa" });
         await person.saveBang();
         person.assignAttributes({ time_zone: "Pacific Time (US & Canada)" });
         const changesBeforeSave = person.changes.dup();
@@ -149,13 +149,13 @@ describe("Person", { meta: { versioning: true } }, () => {
       });
 
       it("version.changeset should be the same as record.changes was before the save", async () => {
-        const person = await newPerson();
+        const person = await newPerson({ time_zone: "Samoa" });
         await person.saveBang();
         person.assignAttributes({ time_zone: "Pacific Time (US & Canada)" });
         const changesBeforeSave = person.changes.dup();
         await person.saveBang();
+        expect(await (await last(person)).changeset()).toEqualRuby(changesBeforeSave);
         const changeset = (await (await last(person)).changeset())!;
-        expect(changeset).toEqualRuby(changesBeforeSave);
         expect(classes(changeset.get("time_zone") as unknown[])).toEqual([TimeZone, TimeZone]);
       });
     });

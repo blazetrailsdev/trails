@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { useTransactionalFixtures } from "../spec-helper.js";
 import { describeWithVersioning } from "@blazetrails/paper-trail/vitest";
 import { PostWithStatus } from "../dummy-app/app/models.js";
@@ -7,13 +7,10 @@ describe("PostWithStatus", () => {
   useTransactionalFixtures();
 
   describeWithVersioning(() => {
-    let post: PostWithStatus;
-
-    beforeEach(async () => {
-      post = await PostWithStatus.createBang({ status: "draft" });
-    });
+    const createPost = () => PostWithStatus.createBang({ status: "draft" });
 
     it("saves the enum value in versions", async () => {
+      const post = await createPost();
       await post.publishedBang();
       await post.archivedBang();
       expect(((await post.paperTrail.previousVersion()) as PostWithStatus).isPublished()).toBe(
@@ -33,6 +30,7 @@ describe("PostWithStatus", () => {
 
     describe("when storing enum object_changes", () => {
       it("saves the enum value properly in versions object_changes", async () => {
+        const post = await createPost();
         await post.publishedBang();
         await post.archivedBang();
         const postVersion = (await post.versions.last())!;
