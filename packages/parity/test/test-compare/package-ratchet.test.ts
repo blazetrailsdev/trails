@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   check,
   main,
+  uncitedSkips,
   unreceiptedExclusions,
   unreceiptedSkips,
 } from "../../lib/test-compare/package-ratchet.js";
@@ -73,6 +74,36 @@ describe("unreceiptedSkips", () => {
   });
 });
 
+describe("unreceiptedSkips on a skip under another spelling", () => {
+  it("reads ctx.skip, fails and a literal condition, and passes a runtime one", () => {
+    const text = [
+      `it("a", (ctx) => { ctx.skip(); });`,
+      `it.fails("b", () => {});`,
+      `it.skipIf(true)("c", () => {});`,
+      `it.runIf(false)("d", () => {});`,
+      `it.skipIf(false)("e", () => {});`,
+      `it.skipIf(!pgLane)("f", () => {});`,
+    ];
+    expect(lines(text.join("\n"))).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe("uncitedSkips", () => {
+  it("accepts a section cited by name, wrapped or not, and nothing less", () => {
+    const text = [
+      `// PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose"`,
+      `// PERMANENT-SKIP: CLAUDE.md § "The application`,
+      `// loader is Zeitwerk"`,
+      `it.skip("a", () => {});`,
+      `// PERMANENT-SKIP: no JS form`,
+      `it.skip("b", () => {});`,
+      `// PERMANENT-SKIP: docs/porting/runtime-facts.md`,
+      `it.skip("c", () => {});`,
+    ];
+    expect(uncitedSkips(text.join("\n"))).toEqual([5, 7]);
+  });
+});
+
 describe("check", () => {
   let root: string;
 
@@ -114,6 +145,13 @@ describe("check", () => {
           ...api,
         },
       ],
+    });
+    const entity = { file: "a.rb", instanceMethods: [{ name: "a" }], classMethods: [] };
+    await write(path.join(outputDir("api-compare", root), "rails-api.json"), {
+      packages: { pkg: { classes: { A: entity }, modules: {} } },
+    });
+    await write(path.join(outputDir("test-compare", root), "rails-tests.json"), {
+      packages: { pkg: { files: [{ file: "a_test.rb", testCases: [{ description: "a" }] }] } },
     });
     await write(path.join(root, "packages/pkg/test/a.test.ts"), testFile);
     await write(
@@ -175,7 +213,10 @@ describe("check", () => {
     const complete = { ratchet: { complete: true }, missing: 0, apiMissing: 0 };
 
     it("passes at 100%, with permanent skips and no tasks checkout", async () => {
-      await fixture({ ...complete, testFile: `// PERMANENT-SKIP: x\nit.skip("a", () => {});\n` });
+      await fixture({
+        ...complete,
+        testFile: `// PERMANENT-SKIP: CLAUDE.md, "x"\nit.skip("a", () => {});\n`,
+      });
       await fs.rm(path.join(root, "tasks"), { recursive: true });
       expect(await check("pkg", root)).toEqual([]);
     });
@@ -216,35 +257,71 @@ describe("check", () => {
 });
 
 describe("unreceiptedExclusions", () => {
-  it("names the package's exclusions with no PERMANENT receipt, and no other package's", () => {
-    const skip = (name: string, reason: string, packages?: string[]) => ({
-      names: [name],
-      rubyFiles: ["a.rb"],
-      reason,
-      packages,
-    });
-    const config = {
-      unportedFiles: [
-        { pattern: "x.rb", package: "pkg", reason: "Later." },
-        { testFile: "y_test.rb", package: "pkg", reason: "No JS form. PERMANENT: docs." },
-        { pattern: "z.rb", package: "other", reason: "Later." },
-      ],
-      conventions: {
-        ...parityConfig.conventions,
-        scopedSkipGroups: [
-          skip("own", "Later.", ["pkg"]),
-          skip("receipted", "PERMANENT: docs.", ["pkg"]),
-          skip("other", "Later.", ["other"]),
-          skip("anywhere", "Later."),
-        ],
-      },
-    };
-    const row = (what: string) => `pkg: ${what} has no \`PERMANENT:\` receipt in its reason.`;
-    expect(unreceiptedExclusions("pkg", new Set(["a.rb"]), config)).toEqual([
+  const ruby = {
+    methods: new Set(["a.rb#own", "skipped.rb#anywhere"]),
+    files: new Set(["a.rb", "skipped.rb"]),
+    classes: new Set(["A", "B"]),
+    tests: new Map([["a_test.rb", new Set(["runs"])]]),
+  };
+  const none = {
+    unportedFiles: [],
+    conventions: {
+      ...parityConfig.conventions,
+      scopedSkipGroups: [],
+      arityOverrideGroups: [],
+      inheritanceSkipClasses: [],
+      rubyOnlyClasses: [],
+    },
+  };
+  const row = (what: string) => `pkg: ${what} has no \`PERMANENT:\` receipt in its reason.`;
+  const later = { reason: "Later." };
+  const permanent = { reason: "No JS form. PERMANENT: docs." };
+
+  it("reads the unported rows that name the package or match its Ruby", () => {
+    const unportedFiles = [
+      { pattern: "x.rb", package: "pkg", ...later },
+      { testFile: "y_test.rb", package: "pkg", ...permanent },
+      { pattern: "a.rb", package: "other", ...later },
+      { pattern: "/skipped.rb", ...later },
+      { pattern: "elsewhere.rb", ...later },
+      { testFile: "a_test.rb", tests: ["runs"], ...later },
+      { testFile: "a_test.rb", tests: ["walks"], ...later },
+    ];
+    expect(unreceiptedExclusions("pkg", ruby, { ...none, unportedFiles })).toEqual([
       row("unported file x.rb"),
+      row("unported file /skipped.rb"),
+      row("unported file a_test.rb"),
+    ]);
+  });
+
+  it("reads scoped skips, one that empties a file included, arity overrides and skipped classes", () => {
+    const group = (name: string, file: string, reason = later) => ({
+      names: [name],
+      rubyFiles: [file],
+      ...reason,
+    });
+    const conventions = {
+      ...none.conventions,
+      scopedSkipGroups: [
+        { ...group("own", "a.rb"), packages: ["pkg"] },
+        { ...group("own", "a.rb"), packages: ["other"] },
+        group("anywhere", "skipped.rb"),
+        group("own", "a.rb", permanent),
+        group("absent", "a.rb"),
+      ],
+      arityOverrideGroups: [group("own", "a.rb"), group("own", "b.rb")],
+      inheritanceSkipClasses: [
+        { fqn: "A", ...later },
+        { fqn: "Elsewhere", ...later },
+      ],
+      rubyOnlyClasses: [{ fqn: "B", ...later }],
+    };
+    expect(unreceiptedExclusions("pkg", ruby, { ...none, conventions })).toEqual([
       row("scoped skip own"),
       row("scoped skip anywhere"),
+      row("arity override own"),
+      row("skipped class A"),
+      row("skipped class B"),
     ]);
-    expect(unreceiptedExclusions("pkg", new Set(), config)).toHaveLength(2);
   });
 });

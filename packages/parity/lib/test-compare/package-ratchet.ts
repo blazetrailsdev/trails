@@ -7,7 +7,8 @@
  *   - a test sits under a describe path the Ruby class does not use (Desc) or
  *     in another file than its Ruby counterpart's (Move);
  *   - a skipped or todo test (`it.skip`, `test.skip`, `describe.skip`, their
- *     `.each` forms, `it.todo`, `xit`, `xtest`, `xdescribe`) carries neither a
+ *     `.each` forms, `it.todo`, `it.fails`, `xit`, `xtest`, `xdescribe`,
+ *     `ctx.skip()`, `it.skipIf(true)`, `it.runIf(false)`) carries neither a
  *     `PERMANENT-SKIP:` line nor a `BLOCKED: <story-id>` line naming an open
  *     story, read by the extractor's own {@link skipReceipt};
  *   - test Miss or API Miss is above the committed baseline.
@@ -19,11 +20,12 @@
  * `{ "complete": true }` in place of the counts is the 100% gate. Miss, Desc and
  * Move are 0, every Ruby file has its TS file, no file is misplaced,
  * inheritance and arity match, a `BLOCKED:` skip is refused like an unreceipted
- * one, and the package's unported files and scoped skips
- * ({@link unreceiptedExclusions}) are each `PERMANENT:`.
+ * one, each `PERMANENT-SKIP:` cites a section ({@link uncitedSkips}), and each
+ * row that takes part of the package out of the comparison
+ * ({@link unreceiptedExclusions}) is `PERMANENT:`.
  *
  * Reads `convention-comparison.json` (`pnpm parity:test`),
- * `api-comparison.json` (`pnpm parity:api`) and the story markdown of the
+ * `api-comparison.json` (`pnpm parity:api`), the Ruby manifests beside them and the story markdown of the
  * tasks checkout at `<root>/tasks`, which a complete package does not need.
  *
  * Hard rules: no node:* imports, no process.*, async fs only.
@@ -38,6 +40,7 @@ import type { ParityConfig } from "../config.js";
 import { outputDir, ROOT_DIR } from "../output-dir.js";
 import { parityConfig } from "../root.js";
 import { skipReceipt } from "./extract-ts-core.js";
+import type { UnportedFile } from "../unported-files/types.js";
 
 export const description =
   "per-package parity ratchet, or 100% gate: Desc/Move, skip receipts, Miss";
@@ -88,13 +91,23 @@ function calleeChain(expression: ts.Expression): string[] | null {
   return null;
 }
 
+const LITERAL_GATES: Record<string, ts.SyntaxKind> = {
+  skipIf: ts.SyntaxKind.TrueKeyword,
+  runIf: ts.SyntaxKind.FalseKeyword,
+};
+
 function isPendingCall(node: ts.CallExpression): boolean {
   const chain = calleeChain(node.expression);
   if (chain === null) return false;
   const [root, ...rest] = chain;
+  const last = rest.at(-1);
+  if (!TEST_ROOTS.has(root) && last === "skip") return true;
+  if (TEST_ROOTS.has(root) && last !== undefined && Object.hasOwn(LITERAL_GATES, last)) {
+    return node.arguments[0]?.kind === LITERAL_GATES[last];
+  }
   const pending =
     ["xit", "xtest", "xdescribe"].includes(root) ||
-    (TEST_ROOTS.has(root) && (rest.includes("skip") || rest.includes("todo")));
+    (TEST_ROOTS.has(root) && ["skip", "todo", "fails"].some((m) => rest.includes(m)));
   if (!pending) return false;
   if (rest.includes("each")) return true;
   const title = node.arguments[0];
@@ -157,25 +170,103 @@ async function readJson<T>(file: string): Promise<T> {
   return JSON.parse(await fs.readFile(file, "utf-8")) as T;
 }
 
+/** What a package's Ruby defines, before any skip or unported row drops part of it. */
+export interface RubySide {
+  /** `<file>#<method>` for each method. */
+  methods: ReadonlySet<string>;
+  files: ReadonlySet<string>;
+  classes: ReadonlySet<string>;
+  /** Each test file's test names. */
+  tests: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
+interface RubyEntityRow {
+  file: string;
+  instanceMethods: { name: string; file?: string }[];
+  classMethods: { name: string; file?: string }[];
+}
+
+async function rubySide(pkg: string, root: string): Promise<RubySide> {
+  const api = await readJson<{
+    packages: Record<string, Record<"classes" | "modules", Record<string, RubyEntityRow>>>;
+  }>(path.join(outputDir("api-compare", root), "rails-api.json"));
+  const suite = await readJson<{
+    packages: Record<string, { files: { file: string; testCases: { description: string }[] }[] }>;
+  }>(path.join(outputDir("test-compare", root), "rails-tests.json"));
+  const { classes, modules } = api.packages[pkg];
+  const entities = [...Object.values(classes), ...Object.values(modules)];
+  const defs = entities.flatMap((e) =>
+    [...e.instanceMethods, ...e.classMethods].map((m) => ({
+      name: m.name,
+      file: m.file ?? e.file,
+    })),
+  );
+  const tests = new Map<string, Set<string>>();
+  for (const { file, testCases } of suite.packages[pkg].files) {
+    const names = tests.get(file) ?? new Set();
+    tests.set(file, names);
+    for (const t of testCases) names.add(t.description);
+  }
+  return {
+    methods: new Set(defs.map((d) => `${d.file}#${d.name}`)),
+    files: new Set([...entities, ...defs].map((d) => d.file)),
+    classes: new Set([...Object.keys(classes), ...Object.keys(modules)]),
+    tests,
+  };
+}
+
 /**
- * The rows that take a `pkg` file or method out of the comparison with no
- * `PERMANENT:` receipt: its unported files, and the scoped skips that name `pkg`
- * or, naming no package, one of its `rubyFiles`.
+ * The rows that take part of `pkg` out of the comparison with no `PERMANENT:`
+ * receipt: unported files and tests, scoped skips, arity overrides, and the
+ * classes the inheritance check or the whole comparison skips. A row that names
+ * no package is `pkg`'s when it matches what `ruby` defines.
  */
 export function unreceiptedExclusions(
   pkg: string,
-  rubyFiles: ReadonlySet<string>,
+  ruby: RubySide,
   config: Pick<ParityConfig, "unportedFiles" | "conventions"> = parityConfig,
 ): string[] {
-  const unported = (config.unportedFiles ?? [])
-    .filter((u) => u.package === pkg)
-    .map((u) => ({ row: `unported file ${u.pattern ?? u.testFile}`, reason: u.reason }));
-  const skips = config.conventions.scopedSkipGroups
-    .filter((g) => g.packages?.includes(pkg) ?? g.rubyFiles.some((f) => rubyFiles.has(f)))
-    .map((g) => ({ row: `scoped skip ${g.names.join(", ")}`, reason: g.reason }));
-  return [...unported, ...skips]
+  const { scopedSkipGroups, arityOverrideGroups, inheritanceSkipClasses, rubyOnlyClasses } =
+    config.conventions;
+  const names = (pattern: string | undefined, file: string) =>
+    pattern !== undefined && `/${file}`.includes(pattern);
+  const drops = (u: UnportedFile) =>
+    [...ruby.files].some((f) => names(u.pattern, f)) ||
+    [...ruby.tests].some(
+      ([f, cases]) => names(u.testFile, f) && (u.tests?.some((t) => cases.has(t)) ?? true),
+    );
+  const defines = (g: { names: string[]; rubyFiles: string[] }) =>
+    g.rubyFiles.some((f) => g.names.some((n) => ruby.methods.has(`${f}#${n}`)));
+  const rows = [
+    ...(config.unportedFiles ?? [])
+      .filter((u) => ("package" in u && u.package ? u.package === pkg : drops(u)))
+      .map((u) => ({ row: `unported file ${u.pattern ?? u.testFile}`, reason: u.reason })),
+    ...scopedSkipGroups
+      .filter((g) => g.packages?.includes(pkg) ?? defines(g))
+      .map((g) => ({ row: `scoped skip ${g.names.join(", ")}`, reason: g.reason })),
+    ...arityOverrideGroups
+      .filter(defines)
+      .map((g) => ({ row: `arity override ${g.names.join(", ")}`, reason: g.reason })),
+    ...[...inheritanceSkipClasses, ...rubyOnlyClasses]
+      .filter((c) => ruby.classes.has(c.fqn))
+      .map((c) => ({ row: `skipped class ${c.fqn}`, reason: c.reason })),
+  ];
+  return rows
     .filter(({ reason }) => !reason.includes("PERMANENT:"))
     .map(({ row }) => `${pkg}: ${row} has no \`PERMANENT:\` receipt in its reason.`);
+}
+
+/** The lines of `text` whose `PERMANENT-SKIP:` comment cites no document section by name. */
+export function uncitedSkips(text: string): number[] {
+  const lines = text.split("\n");
+  return lines.flatMap((line, i) => {
+    const at = line.indexOf("// PERMANENT-SKIP:");
+    if (at < 0) return [];
+    let end = i + 1;
+    while (/^\s*\/\//.test(lines[end] ?? "")) end++;
+    const comment = [line.slice(at), ...lines.slice(i + 1, end)].join(" ");
+    return /\.md\b[^"]*"[^"]+"/.test(comment.replace(/\s*\/\/\s*/g, " ")) ? [] : [i + 1];
+  });
 }
 
 function incompleteApi(pkg: string, api: ApiResult): string[] {
@@ -223,7 +314,13 @@ export async function check(pkg: string, root = ROOT_DIR): Promise<string[]> {
   const isOpen = (id: string) => statuses.has(id) && !CLOSED_STATUSES.has(statuses.get(id)!);
   for (const file of await testFiles(path.join(pkgDir, "test"))) {
     const rel = path.relative(root, file);
-    for (const skip of unreceiptedSkips(await fs.readFile(file, "utf-8"), isOpen, file)) {
+    const text = await fs.readFile(file, "utf-8");
+    if (complete) {
+      for (const line of uncitedSkips(text)) {
+        failures.push(`${rel}:${line}: \`PERMANENT-SKIP:\` cites no section by name`);
+      }
+    }
+    for (const skip of unreceiptedSkips(text, isOpen, file)) {
       if (complete) {
         failures.push(`${rel}:${skip.line}: skip with no \`PERMANENT-SKIP:\` line above it`);
         continue;
@@ -248,7 +345,7 @@ export async function check(pkg: string, root = ROOT_DIR): Promise<string[]> {
       failures.push(`${pkg}: ${f.rubyFile} has no TS test file.`);
     }
     failures.push(...incompleteApi(pkg, apiResult));
-    failures.push(...unreceiptedExclusions(pkg, new Set(apiResult.files.map((f) => f.rubyFile))));
+    failures.push(...unreceiptedExclusions(pkg, await rubySide(pkg, root)));
   }
 
   const measured: Baseline = { testMissing: sum("missing"), apiMissing: apiResult.missing };

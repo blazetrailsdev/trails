@@ -108,8 +108,7 @@ export const NOT_EXERCISED: {
   {
     name: "Trailties 100% parity gate",
     covers: ["pnpm parity:test:ratchet"],
-    reason:
-      "holds trailties at 100%; a flip PR whose bump adds Miss puts counts back in parity-ratchet.json until its burn-down",
+    reason: "holds trailties at 100%, so the flip PR ports whatever the bump adds to its Miss",
   },
   {
     name: "Bump-ledger gate",

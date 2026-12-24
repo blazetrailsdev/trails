@@ -791,10 +791,16 @@ fails when any of these holds:
 - `parity:api` reports a Miss, a file with no trails file, a misplaced file,
   or an inheritance or arity mismatch;
 - a skipped or todo test or suite under `packages/trailties/test` (`it.skip`,
-  `test.skip`, `describe.skip`, their `.each` forms, `it.todo`, `xit`) has no
-  `PERMANENT-SKIP:` line. `BLOCKED: <story-id>` is refused too: port the test;
-- a trailties row in `unportedFiles`, or a scoped skip that applies to a
-  trailties file, has no `PERMANENT:` in its reason.
+  `test.skip`, `describe.skip`, their `.each` forms, `it.todo`, `it.fails`,
+  `xit`, `ctx.skip()`, `it.skipIf(true)`, `it.runIf(false)`) has no
+  `PERMANENT-SKIP:` line, or one that cites no document section by name.
+  `BLOCKED: <story-id>` is refused too: port the test;
+- a row that takes part of trailties out of the comparison has no `PERMANENT:`
+  in its reason: an `unportedFiles` row, a scoped skip, an arity override, or a
+  class in `inheritanceSkipClasses` or `rubyOnlyClasses`.
+
+`it.skipIf(<condition>)` on a runtime condition is a lane gate, not a skip, and
+passes. Global `skipGroups` are shared by every package and are not checked.
 
 The web-console tests of `app_generator_test.rb` are `PERMANENT-SKIP` here and
 belong to RFC 0250, which un-skips them when it ports the gem.
@@ -809,6 +815,4 @@ receipted run inherits that run's receipt. Give every new skip its own comment
 line.
 
 A Rails bump that adds methods or tests raises Miss, which no bump ledger
-covers. Its flip PR ports them, or replaces `complete` with the measured
-`{ "testMissing": <n>, "apiMissing": <n> }` and files the burn-down, whose last
-story puts `complete` back. Nothing else may lower the gate.
+covers, so its flip PR ports them.
