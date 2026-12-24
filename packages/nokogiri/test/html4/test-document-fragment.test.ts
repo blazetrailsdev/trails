@@ -44,7 +44,6 @@ describe("TestDocumentFragment", () => {
 
     it("inner html=", () => {
       const fragment = HTML4.fragment("<hr />");
-
       fragment.setInnerHtml("hello");
       expect(fragment.innerHtml()).toBe("hello");
     });
@@ -102,22 +101,26 @@ describe("TestDocumentFragment", () => {
     });
 
     it("html fragment has outer text", () => {
-      const fragment = new Document().fragment("a<div>b</div>c");
+      const doc = "a<div>b</div>c";
+      const fragment = new Document().fragment(doc);
       expect(fragment.toString()).toBe("a<div>b</div>c");
     });
 
     it("html fragment case insensitivity", () => {
-      const fragment = new Document().fragment("<Div>b</Div>");
+      const doc = "<Div>b</Div>";
+      const fragment = new Document().fragment(doc);
       expect(fragment.toString()).toBe("<div>b</div>");
     });
 
     it("html fragment with leading whitespace", () => {
-      const fragment = new Document().fragment("     <div>b</div>  ");
+      const doc = "     <div>b</div>  ";
+      const fragment = new Document().fragment(doc);
       expect(fragment.toString()).toMatch(/ {5}<div>b<\/div> */);
     });
 
     it("html fragment with leading whitespace and newline", () => {
-      const fragment = new Document().fragment("     \n<div>b</div>  ");
+      const doc = "     \n<div>b</div>  ";
+      const fragment = new Document().fragment(doc);
       expect(fragment.toString()).toMatch(/ {5}\n<div>b<\/div> */);
     });
 
@@ -293,7 +296,6 @@ describe("TestDocumentFragment", () => {
 
         it("returns a string matching the passed encoding", () => {
           const input = "<div>hello world</div>";
-
           const fragment = HTML4.fragment(input, "ISO-8859-1");
           expect((fragment.document as Html4Document).encoding).toBe("ISO-8859-1");
           expect(fragment.content).toBe("hello world");
@@ -309,7 +311,6 @@ describe("TestDocumentFragment", () => {
 
         it("returns a string matching the passed encoding", () => {
           const input = "<div>hello world</div>";
-
           const fragment = DocumentFragment.parse(input, "ISO-8859-1");
           expect((fragment.document as Html4Document).encoding).toBe("ISO-8859-1");
           expect(fragment.content).toBe("hello world");
@@ -317,7 +318,6 @@ describe("TestDocumentFragment", () => {
 
         it("returns a string matching an encoding passed with kwargs", () => {
           const input = "<div>hello world</div>";
-
           const fragment = DocumentFragment.parse(input, { encoding: "ISO-8859-1" });
           expect((fragment.document as Html4Document).encoding).toBe("ISO-8859-1");
           expect(fragment.content).toBe("hello world");
@@ -431,34 +431,33 @@ describe("TestDocumentFragment", () => {
 
         describe("with a context node", () => {
           const input = "<div>foo</div";
-          const context = () => {
-            const document = Document.parse("<context></context>");
-            return [document, input, document.atCss("context")] as const;
-          };
+          const document = Document.parse("<context></context>");
+          const contextNode = document.atCss("context");
 
           it("has sane defaults", () => {
-            const frag = new DocumentFragment(...context());
+            const frag = new DocumentFragment(document, input, contextNode);
             expect(frag.toHtml()).toBe("<div>foo</div>");
             expect(frag.errors).not.toHaveLength(0);
           });
 
           it("accepts options", () => {
-            const frag = new DocumentFragment(...context(), html4Default);
+            const frag = new DocumentFragment(document, input, contextNode, html4Default);
             expect(frag.toHtml()).toBe("<div>foo</div>");
             expect(frag.errors).not.toHaveLength(0);
-            expect(() => new DocumentFragment(...context(), html4Strict)).toThrow(
+            expect(() => new DocumentFragment(document, input, contextNode, html4Strict)).toThrow(
               Nokogiri.SyntaxError,
             );
           });
 
           it("takes a config block", () => {
             let defaultConfig: ParseOptions | null = null;
-            new DocumentFragment(...context(), undefined, (config) => {
+            new DocumentFragment(document, input, contextNode, undefined, (config) => {
               defaultConfig = config;
             });
             expect(defaultConfig!.isStrict()).toBeFalsy();
             expect(
-              () => new DocumentFragment(...context(), undefined, (o) => o.norecover()),
+              () =>
+                new DocumentFragment(document, input, contextNode, undefined, (o) => o.norecover()),
             ).toThrow(Nokogiri.SyntaxError);
           });
         });
