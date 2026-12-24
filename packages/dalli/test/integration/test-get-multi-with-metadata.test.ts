@@ -7,9 +7,9 @@ import {
   memcachedPersistent,
   singleServerClient,
   socks,
-  storeUndeserializable,
   twoServerClient,
 } from "../helper.js";
+import { storeUndeserializable } from "../utils/memcached-mock.js";
 
 describe("get_multi_with_metadata", () => {
   describe("using the meta protocol", () => {

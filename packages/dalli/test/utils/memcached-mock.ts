@@ -1,7 +1,8 @@
 import { once } from "node:events";
-import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
+import { connect, createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import memjs from "memjs";
 import { onTestFinished } from "vitest";
+import { MEMCACHE_SERVERS } from "../helper.js";
 
 export const OP = {
   GET: 0x00,
@@ -65,6 +66,15 @@ export function parseRequest(data: Buffer): [MockRequest, Buffer] | null {
 export async function gets(socket: Socket): Promise<MockRequest> {
   const [data] = (await once(socket, "data")) as [Buffer];
   return parseRequest(data)![0];
+}
+
+export async function storeUndeserializable(key: string): Promise<string> {
+  const [host, port] = MEMCACHE_SERVERS.split(",")[0].split(":");
+  const sock = connect(Number(port), host);
+  sock.write(`set ${key} 1 0 7\r\ngarbage\r\n`);
+  const [reply] = await once(sock, "data");
+  sock.destroy();
+  return String(reply);
 }
 
 async function listen(server: Server): Promise<number> {

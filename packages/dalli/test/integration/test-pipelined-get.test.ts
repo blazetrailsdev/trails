@@ -20,9 +20,9 @@ import {
   setAll,
   singleServerClient,
   socks,
-  storeUndeserializable,
   twoServerClient,
 } from "../helper.js";
+import { storeUndeserializable } from "../utils/memcached-mock.js";
 
 const getMultiCas = MULTI_GETS["get_multi_cas"];
 const getMultiWithBlock = MULTI_GETS["get_multi with a block"];

@@ -1,6 +1,4 @@
 import "./support/strict-warnings.js";
-import { once } from "node:events";
-import { connect } from "node:net";
 import { expect, onTestFinished } from "vitest";
 import { Logger } from "@blazetrails/ruby-compat/logger";
 import { Client, type ClientOptions } from "../lib/client.js";
@@ -51,15 +49,6 @@ export function twoServerClient(clientOptions: ClientOptions = {}): Client {
   const client = new Client(`localhost:${port},127.0.0.1:${port}`, clientOptions);
   onTestFinished(() => client.close());
   return client;
-}
-
-export async function storeUndeserializable(key: string): Promise<string> {
-  const [host, port] = MEMCACHE_SERVERS.split(",")[0].split(":");
-  const sock = connect(Number(port), host);
-  sock.write(`set ${key} 1 0 7\r\ngarbage\r\n`);
-  const [reply] = await once(sock, "data");
-  sock.destroy();
-  return String(reply);
 }
 
 export function socks(client: Client): unknown[] {
