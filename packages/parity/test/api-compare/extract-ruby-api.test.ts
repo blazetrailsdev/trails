@@ -944,6 +944,26 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
     expect(s["Foo#c"]).toEqual(["throw"]);
   });
 
+  it("reads raise on a thread or fiber as a member call, and on Kernel or self as the throw", () => {
+    const s = rubySkeletons({
+      "foo.rb": `
+        class Foo
+          def a(thr); thr.raise(Boom.new, "m"); end
+          def b; @fiber.raise(Boom, "m"); end
+          def c; Kernel.raise Boom; end
+          def d; ::Kernel.raise Boom; end
+          def e; self.raise Boom; end
+        end
+      `,
+    });
+    expect(s["Foo#a"]).toContain("ref:raise");
+    expect(s["Foo#a"]!.some((t) => t.startsWith("throw"))).toBe(false);
+    expect(s["Foo#b"]).toContain("ref:raise");
+    expect(s["Foo#c"]).toEqual(["throw"]);
+    expect(s["Foo#d"]).toEqual(["throw"]);
+    expect(s["Foo#e"]).toEqual(["throw"]);
+  });
+
   it("tokens Kernel#fail as the throw raise is, class and all", () => {
     const s = rubySkeletons({
       "foo.rb": `

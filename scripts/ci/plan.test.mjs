@@ -740,7 +740,7 @@ describe("graph-derived package gates", () => {
     trailties_affected:
       "trailties actioncable actionmailer actionpack actionview activerecord arel activejob activemodel bcrypt activesupport globalid rack rack-cache date did-you-mean thor trails-tsc tsc-core vitest-matchers",
     rack_affected:
-      "rack rack-attack rack-cors rack-protection rack-proxy rack-session rack-cache rack-test rackup redis warden activesupport dalli date vitest-matchers",
+      "rack rack-attack rack-cors rack-protection rack-proxy rack-session rack-cache rack-test rack-timeout rackup redis warden activesupport dalli date vitest-matchers",
     actioncable_affected:
       "actioncable actionpack actionview activemodel activerecord arel activesupport bcrypt dalli date did-you-mean html-sanitizer i18n msgpack nokogiri rack rack-attack rack-session rack-test redis ruby-compat tse-compiler vitest-matchers",
   };

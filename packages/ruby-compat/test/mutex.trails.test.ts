@@ -180,4 +180,32 @@ describe("Mutex", () => {
     expect(mutex.tryLock()).toBe(true);
     mutex.unlock();
   });
+
+  it("sleep gives the mutex up, keeps the synchronize hold and answers a wakeup", async () => {
+    const mutex = new Mutex();
+    const order: string[] = [];
+    const sleeper = new Thread(() =>
+      mutex.synchronize(async () => {
+        order.push("sleep");
+        order.push(`woken ${await mutex.sleep(60)}`);
+      }),
+    );
+    while (sleeper.status === "run") await Thread.pass();
+    await mutex.synchronize(async () => {
+      sleeper.wakeup();
+      await Thread.pass();
+      order.push("held");
+    });
+    await sleeper.join();
+    expect(order).toEqual(["sleep", "held", "woken 0"]);
+    expect(mutex.tryLock()).toBe(true);
+    mutex.unlock();
+  });
+
+  it("sleep answers nil when its timeout passes", async () => {
+    const mutex = new Mutex();
+    expect(await mutex.synchronize(() => mutex.sleep(0.01))).toBeNull();
+    expect(mutex.tryLock()).toBe(true);
+    mutex.unlock();
+  });
 });

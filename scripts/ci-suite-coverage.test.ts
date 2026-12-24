@@ -938,7 +938,7 @@ describe("CI runs every tooling test suite", () => {
       const dirs = ["packages/rack", "packages/rack-proxy"];
 
       const full =
-        "run: pnpm vitest run packages/rack packages/rack-attack packages/rack-cors packages/rack-protection packages/rack-proxy packages/rack-session packages/rack-test packages/rackup packages/rack-cache packages/warden packages/dalli\n";
+        "run: pnpm vitest run packages/rack packages/rack-attack packages/rack-cors packages/rack-protection packages/rack-proxy packages/rack-session packages/rack-test packages/rack-timeout packages/rackup packages/rack-cache packages/warden packages/dalli\n";
       const short =
         "run: pnpm vitest run packages/rack packages/rack-attack packages/rack-cors packages/rack-protection\n";
       const broken = yml.replace(full, short);

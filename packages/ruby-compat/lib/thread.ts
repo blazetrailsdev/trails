@@ -1,5 +1,6 @@
 import { excBacktraceLocations, type Location } from "./backtrace-location.js";
 import { rbFiberInheritStorage } from "./fiber.js";
+import { excException } from "./exception.js";
 import { Process } from "./process.js";
 import { ThreadError } from "./thread-error.js";
 import { RuntimeError } from "./runtime-error.js";
@@ -54,6 +55,20 @@ function _creationFrame(ctor: unknown): { stack?: string } {
     v8.stackTraceLimit = limit;
   }
   return frame;
+}
+
+/**
+ * `rb_thread_schedule` (`vendor/ruby/v3.3.11/thread.c:1467`): one turn of the
+ * event loop. A host with no `setImmediate` takes it on a timer.
+ *
+ * @perf 10x — PERMANENT
+ */
+function _threadSchedule(): Promise<void> {
+  const { setImmediate } = globalThis as { setImmediate?: (fn: () => void) => unknown };
+  return new Promise((resolve) => {
+    if (setImmediate) setImmediate(() => resolve());
+    else setTimeout(() => resolve(), 0);
+  });
 }
 
 const _wakeups = new WeakMap<object, (() => void) | true>();
@@ -413,7 +428,7 @@ export class Thread<R = unknown> {
    */
   async run(): Promise<this> {
     this.wakeup();
-    await Thread.pass();
+    await _threadSchedule();
     return this;
   }
 
@@ -421,7 +436,8 @@ export class Thread<R = unknown> {
    * @noRailsEquivalent PERMANENT — Ruby core `Thread#raise` (`thread_raise_m`,
    * `vendor/ruby/v3.3.11/thread.c:2682-2695`; `rb_threadptr_raise`, `:2519-2545`),
    * which builds the exception as `rb_make_exception` does (none is a
-   * `RuntimeError`, a String its message, a class its instance), raises it at
+   * `RuntimeError`, a String its message, a class its instance, an exception
+   * with a message its clone, `exc_exception`, `error.c:1442`), raises it at
    * once on the current thread, and otherwise queues it as a pending interrupt
    * and wakes the target from a blocking region. JS cannot stop a running async
    * body, so the exception is raised where the target next blocks
@@ -436,6 +452,8 @@ export class Thread<R = unknown> {
       exc = new RuntimeError(exception);
     } else if (typeof exception === "function") {
       exc = new (exception as new (message?: string) => unknown)(message ?? undefined);
+    } else if (message != null) {
+      exc = excException(exception as Error, message);
     } else {
       exc = exception;
     }
@@ -624,31 +642,82 @@ export class Thread<R = unknown> {
 }
 
 /**
- * Ruby's `Kernel#sleep` (`rb_f_sleep`, `vendor/ruby/v3.3.11/process.c:5055-5078`):
- * sleeps the current thread, forever with no argument, and answers the whole
- * seconds slept. `Thread#raise` interrupts it. A timer that fires before the
- * deadline sleeps again for the rest, as `sleep_hrtime`'s `hrtime_update_expire`
- * loop does (`vendor/ruby/v3.3.11/thread.c:1278-1311`). The sleep of a
- * thread marked `holdsProcess = false` does not keep the process alive.
+ * Runs `block` and raises an interrupt still pending when it returns, as the
+ * `leave` instruction does (`vendor/ruby/v3.3.11/insns.def:969-976`): MRI checks
+ * for interrupts when any frame is popped, so a `Thread#raise` that lands
+ * during a call is raised before the call's caller goes on. A block that
+ * awaits something other than `Thread.blockingRegion` cannot be interrupted, and
+ * the exception would otherwise stay queued for whatever the thread runs next.
+ * An exception the block itself raises is the one that propagates.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function rbFSleep(duration: number | null = null): Promise<number> {
+export async function vmLeave<T>(block: () => T | Promise<T>): Promise<T> {
+  const th = Thread.current();
+  let result: T;
+  try {
+    result = await block();
+  } catch (error) {
+    if (_pendingInterrupts.get(th)?.raised !== _eKillSignal) _pendingInterrupts.delete(th);
+    throw error;
+  }
+  const pending = _pendingInterrupts.get(th);
+  if (pending) {
+    _pendingInterrupts.delete(th);
+    throw pending.raised;
+  }
+  return result;
+}
+
+/**
+ * `sleep_hrtime` (`vendor/ruby/v3.3.11/thread.c:1278-1311`), or
+ * `sleep_forever` (`:1238-1262`) with no `duration`: sleeps the current thread
+ * and answers whether `Thread#wakeup` ended the sleep before its deadline.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export async function sleepHrtime(duration: number | null): Promise<boolean> {
+  const th = Thread.current();
+  let wakeup: (() => void) | null = null;
+  try {
+    return await Thread.blockingRegion<boolean>((wake) => {
+      wakeup = () => wake(true);
+      _wakeups.set(th, wakeup);
+      if (duration == null) return () => {};
+      const end = Process.clockGettime(Process.CLOCK_MONOTONIC) + duration;
+      let timer: ReturnType<typeof setTimeout>;
+      const nativeSleep = (rel: number) => {
+        timer = setTimeout(() => {
+          const now = Process.clockGettime(Process.CLOCK_MONOTONIC);
+          if (now > end) wake(false);
+          else nativeSleep(end - now);
+        }, rel * 1000);
+        if (!th.holdsProcess) (timer as { unref?(): unknown }).unref?.();
+      };
+      nativeSleep(duration);
+      return () => clearTimeout(timer);
+    });
+  } finally {
+    if (_wakeups.get(th) === wakeup) _wakeups.delete(th);
+  }
+}
+
+/**
+ * Ruby's `Kernel#sleep` (`rb_f_sleep`, `vendor/ruby/v3.3.11/process.c:5055-5078`):
+ * sleeps the current thread, forever with no argument, and answers the whole
+ * seconds slept. `Thread#raise` interrupts it and `Thread#wakeup` ends it. A
+ * timer that fires before the deadline sleeps again for the rest, as
+ * `sleep_hrtime`'s `hrtime_update_expire` loop does
+ * (`vendor/ruby/v3.3.11/thread.c:1278-1311`). The sleep of a thread marked
+ * `holdsProcess = false` does not keep the process alive.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export async function rbFSleep(duration: number | null = null): Promise<number> {
   const beg = Math.floor(Date.now() / 1000);
-  return Thread.blockingRegion<number>((wake) => {
-    if (duration == null) return () => {};
-    const end = Process.clockGettime(Process.CLOCK_MONOTONIC) + duration;
-    let timer: ReturnType<typeof setTimeout>;
-    const nativeSleep = (rel: number) => {
-      timer = setTimeout(() => {
-        const now = Process.clockGettime(Process.CLOCK_MONOTONIC);
-        if (now > end) wake(Math.floor(Date.now() / 1000) - beg);
-        else nativeSleep(end - now);
-      }, rel * 1000);
-      if (!Thread.current().holdsProcess) (timer as { unref?(): unknown }).unref?.();
-    };
-    nativeSleep(duration);
-    return () => clearTimeout(timer);
-  });
+  await sleepHrtime(duration);
+  return Math.floor(Date.now() / 1000) - beg;
 }

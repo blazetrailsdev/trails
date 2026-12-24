@@ -920,6 +920,17 @@
         "rack-test@v2.2.0"
       ]
     },
+    "@blazetrails/rack-timeout": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date",
+        "@blazetrails/rack",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "rack-timeout@v0.7.0"
+      ]
+    },
     "@blazetrails/rackup": {
       "license": "MIT",
       "dependencies": [

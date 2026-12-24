@@ -69,6 +69,7 @@ export const MISSING_TAG_PACKAGES = enrolledHere([
   "trailties",
   "warden",
   "rack-attack",
+  "rack-timeout",
   "redis",
   "dalli",
   "controller-testing",

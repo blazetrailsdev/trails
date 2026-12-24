@@ -4754,7 +4754,7 @@ class ApiExtractor
   def skeleton_push_name(tokens, name, recv, args = nil)
     return unless name
 
-    if name == "raise" || (name == "fail" && recv.nil? && !@defines_fail && !fail_with_symbol?(args))
+    if (name == "raise" && kernel_raise?(recv)) || (name == "fail" && recv.nil? && !@defines_fail && !fail_with_symbol?(args))
       const = skeleton_raise_class(args)
       tokens << (const ? "throw:#{const}" : "throw")
     elsif name == "new"
@@ -4763,6 +4763,16 @@ class ApiExtractor
     else
       tokens << "ref:#{name}"
     end
+  end
+
+  # `Kernel.raise` and a bare or `self.` one raise here. `thread.raise` and
+  # `fiber.raise` are `Thread#raise` and `Fiber#raise`, which raise in the
+  # receiver, and a port spells them as the member call `ref:raise` names.
+  def kernel_raise?(recv)
+    return true if recv.nil?
+    return false unless recv.is_a?(Array) && %i[var_ref top_const_ref].include?(recv[0])
+
+    %w[Kernel self].include?(recv[1][1])
   end
 
   def fail_with_symbol?(args)

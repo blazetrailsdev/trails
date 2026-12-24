@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Exception, excSetupMessage } from "../lib/exception.js";
+import { Exception, excException, excSetupMessage } from "../lib/exception.js";
 import { StandardError, constSet } from "../lib/index.js";
 
 describe("excSetupMessage", () => {
@@ -118,5 +118,23 @@ describe("SignalException.new", () => {
       2,
       "x",
     ]);
+  });
+});
+
+describe("excException", () => {
+  it("clones the exception with a new message and the same frames", () => {
+    class Timeout extends Exception {
+      constructor(readonly env: object) {
+        super();
+      }
+    }
+    const env = {};
+    const original = new Timeout(env);
+    const clone = excException(original, "too slow");
+    expect(clone).toBeInstanceOf(Timeout);
+    expect([clone.message, clone.env]).toEqual(["too slow", env]);
+    expect(original.message).not.toBe("too slow");
+    expect(clone.stack).toContain("too slow\n    at ");
+    expect(clone.stack!.split("\n").slice(1)).toEqual(original.stack!.split("\n").slice(1));
   });
 });

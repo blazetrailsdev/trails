@@ -1,5 +1,5 @@
 import { rbClassPath, classpaths, TopLevel } from "./classpath.js";
-import { hiddenIvarGet, hiddenIvarSet } from "./ivar-table.js";
+import { hiddenIvarGet, hiddenIvarsCopy, hiddenIvarSet } from "./ivar-table.js";
 
 /**
  * Ruby's core `Exception` (`vendor/ruby/v3.3.11/error.c:3294` `rb_eException`) — the
@@ -111,6 +111,34 @@ Object.defineProperty(Exception.prototype, "message", {
     hiddenIvarSet(this, "mesg", value);
   },
 });
+
+/**
+ * `exc_exception` (`vendor/ruby/v3.3.11/error.c:1442-1454`), what `raise exc, string`
+ * sends: a clone of `self` whose message is `string`. A JS engine may answer
+ * `stack` only on the object it built, so the clone holds its own copy, headed
+ * by the new message.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function excException<E extends Error>(self: E, string: string): E {
+  const exc = Object.create(
+    Object.getPrototypeOf(self) as object,
+    Object.getOwnPropertyDescriptors(self),
+  ) as E;
+  hiddenIvarsCopy(exc, self);
+  exc.message = string;
+  const { stack } = self;
+  if (stack !== undefined) {
+    const frames = stack.indexOf("\n    at ");
+    Object.defineProperty(exc, "stack", {
+      value: frames === -1 ? stack : `${exc.name}: ${string}${stack.slice(frames)}`,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return exc;
+}
 
 /**
  * `exc_setup_message` and `exc_setup_cause`
