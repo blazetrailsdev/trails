@@ -3,12 +3,6 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import config from "../vitest.config.js";
 
-/**
- * Vite drops the trailing slash of a `"@blazetrails/<pkg>/"` string alias, so it
- * also matches the bare root import and wins over a string root entry. The root
- * then resolves to the `lib` directory, which is a file only through
- * `lib/index.ts`. Any other root file needs an exact regex entry.
- */
 interface AliasEntry {
   find: string | RegExp;
   replacement: string;
