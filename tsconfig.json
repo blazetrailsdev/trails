@@ -97,6 +97,8 @@
     { "path": "packages/omniauth-oauth2/tsconfig.test.json" },
     { "path": "packages/controller-testing" },
     { "path": "packages/controller-testing/tsconfig.test.json" },
+    { "path": "packages/pundit" },
+    { "path": "packages/pundit/tsconfig.test.json" },
     { "path": "packages/responders" },
     { "path": "packages/responders/tsconfig.test.json" },
     { "path": "packages/rackup" },

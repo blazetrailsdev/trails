@@ -1,5 +1,6 @@
 import { Configurable, include, underscore } from "@blazetrails/activesupport";
 import { Correctable, SpellChecker } from "@blazetrails/did-you-mean";
+import { publicInstanceMethods } from "@blazetrails/ruby-compat/include";
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
 import { rbFSend, rbModName, rbObjId } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -201,8 +202,9 @@ export class Base {
   static actionMethods(): ReadonlySet<string> {
     if (!Object.hasOwn(this, "_actionMethodCache") || !this._actionMethodCache) {
       const internalMethods = new Set(this.internalMethods());
+      const publicMethods = new Set(publicInstanceMethods(this, true));
       const methods = allPublicMethodNames(this.prototype).filter(
-        (name) => !internalMethods.has(name),
+        (name) => publicMethods.has(name) && !internalMethods.has(name),
       );
       this._actionMethodCache = new Set(methods);
     }

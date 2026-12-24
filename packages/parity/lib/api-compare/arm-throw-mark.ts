@@ -94,6 +94,7 @@ export const GATED_PACKAGES = enrolledHere([
   "lines",
   "logstash-event",
   "responders",
+  "pundit",
   "devise",
   "devise-i18n",
   "devise-invitable",

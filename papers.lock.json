@@ -803,6 +803,16 @@
         "pg@v1.6.3"
       ]
     },
+    "@blazetrails/pundit": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "pundit@v2.5.2"
+      ]
+    },
     "@blazetrails/raabro": {
       "license": "MIT",
       "dependencies": [

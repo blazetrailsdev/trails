@@ -1,0 +1,12 @@
+<% this.moduleNamespacing(() => { -%>
+import { ApplicationPolicy } from "<%= "../".repeat(this.classPath().length) || "./" %>application-policy<%= this.ext() %>";
+
+export class <%= this.className().split("::").pop() %>Policy extends ApplicationPolicy {
+  static Scope = class extends ApplicationPolicy.Scope {
+    // NOTE: Be explicit about which records you allow access to!
+    // resolve() {
+    //   return this.scope.all();
+    // }
+  };
+}
+<% }) -%>

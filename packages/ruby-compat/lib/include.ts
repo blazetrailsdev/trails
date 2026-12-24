@@ -47,7 +47,7 @@ import { NoMethodError } from "./no-method-error.js";
 import { autoloadDelete, constGet } from "./variable.js";
 import { temporalTag } from "./temporal-tag.js";
 import { classModule } from "./class-module.js";
-import { isModuleObject, markModuleObject } from "./classpath.js";
+import { isClassPathPending, isModuleObject, markModuleObject, rbClassPath } from "./classpath.js";
 export { classModule };
 import { Enumerable } from "./enumerable.js";
 import { Comparable } from "./comparable.js";
@@ -149,6 +149,7 @@ export function constSet<T>(
     const valPath = classpaths.get(value);
     if (mod === Object || mod === TopLevel) {
       if (valPath?.permanent !== true) classpaths.set(value, { path: id, permanent: true });
+      if (typeof value === "function") _nameNestedClasses(value, valPath?.path);
       return value;
     }
     const parentalPathPermanent =
@@ -166,8 +167,49 @@ export function constSet<T>(
     } else if (!parentalPathPermanent && valPath === undefined) {
       classpaths.set(value, { path: `${parentalPath}::${id}`, permanent: false });
     }
+    if (typeof value === "function") _nameNestedClasses(value, valPath?.path);
   }
   return value;
+}
+
+/**
+ * A class body's `class Scope` under `PostPolicy` is `rb_const_set` on the
+ * enclosing class (`vendor/ruby/v3.3.11/variable.c:3648-3668`). TypeScript
+ * writes it as a static property, which calls nothing, so the classes `owner`
+ * holds are named when `owner` itself is seated. A class counts as defined
+ * there when JS named it after the property, or left it unnamed, as a
+ * transpiler that lowers static fields does. The path is temporary, so a later
+ * `const_set` of a class that was only aliased (`static Post = Post`) replaces
+ * it. `was` is the path `owner` had before, which its nested classes were
+ * named under.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _nameNestedClasses(owner: object, was: string | undefined): void {
+  for (const [id, { value }] of Object.entries(Object.getOwnPropertyDescriptors(owner))) {
+    if (
+      typeof value !== "function" ||
+      value === owner ||
+      ![id, "", undefined].includes(Object.getOwnPropertyDescriptor(value, "name")?.value) ||
+      !/^[\p{Lu}\p{Lt}]/u.test(id) ||
+      Object.getOwnPropertyDescriptor(value, "prototype")?.writable !== false ||
+      (globalThis as Record<string, unknown>)[id] === value
+    ) {
+      continue;
+    }
+    const named = classpaths.get(value);
+    const path = named?.path;
+    if (named !== undefined && (named.permanent || path !== `${was}::${id}`)) continue;
+    if (named === undefined && (isClassPathPending(value) || rbClassPath(value) !== undefined)) {
+      continue;
+    }
+    classpaths.set(value, {
+      path: `${rbModName(owner)}::${id}`,
+      permanent: false,
+    });
+    _nameNestedClasses(value, path);
+  }
 }
 
 /**
@@ -865,15 +907,19 @@ function assertSectionsDisjoint(sections: ModuleVisibility): void {
  * Known limitation: TypeScript's `private` / `protected` are erased at runtime,
  * so the class form cannot see them and reports every prototype member. Only a
  * `#`-private field and a `defineModule` section are visible here; enforcement
- * of the rest is a compare-time gate rather than this runtime walk.
+ * of the rest is a compare-time gate rather than this runtime walk. A name an
+ * included module declares protected or private is left out, and stays out
+ * where the class or a subclass overrides it, since whether the override is
+ * itself `private` is erased (docs/porting/visibility.md).
  */
 export function publicInstanceMethods(mod: ModuleObject | AnyClass, includeSuper = true): string[] {
   if (typeof mod === "function") {
+    const hidden = _nonPublicModuleMethods(mod as AnyClass);
     const names = new Set<string>();
     let proto: object | null = (mod as AnyClass).prototype as object;
     while (proto && proto !== Object.prototype) {
       for (const name of Object.getOwnPropertyNames(proto)) {
-        if (name !== "constructor") names.add(name);
+        if (name !== "constructor" && !hidden.has(name)) names.add(name);
       }
       if (!includeSuper) break;
       proto = Object.getPrototypeOf(proto) as object | null;
@@ -892,6 +938,26 @@ export function publicInstanceMethods(mod: ModuleObject | AnyClass, includeSuper
     }
   }
   return names;
+}
+
+/** @noRailsEquivalent PERMANENT */
+function _nonPublicModuleMethods(klass: AnyClass): Set<string> {
+  const hidden = new Set<string>();
+  const seen = new Set<string>();
+  for (const mod of includedModules(klass)) {
+    const isClassModule = typeof mod === "function";
+    const sections = isClassModule
+      ? undefined
+      : ((mod as Record<symbol, unknown>)[moduleVisibility] as ModuleVisibility | undefined);
+    for (const name of [...(sections?.protected ?? []), ...(sections?.private ?? [])]) {
+      if (!seen.has(name)) hidden.add(name);
+    }
+    const names = isClassModule
+      ? Object.getOwnPropertyNames((mod as AnyClass).prototype)
+      : Object.keys(mod as object);
+    for (const name of names) seen.add(name);
+  }
+  return hidden;
 }
 
 type CallableMethods<M extends object> = {

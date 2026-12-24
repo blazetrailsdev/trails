@@ -1,5 +1,5 @@
 import { autoloadGet } from "../lib/core-ext/kernel.js";
-import { File, LOADED_FEATURES, TopLevel } from "@blazetrails/ruby-compat";
+import { File, LOADED_FEATURES, TopLevel, rbModName } from "@blazetrails/ruby-compat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cref } from "../lib/cref.js";
 import { Error as ZeitwerkError, NameError } from "../lib/error.js";
@@ -32,6 +32,16 @@ describe("Zeitwerk::Loader::Callbacks and EagerLoad", () => {
         `expected file ${file} to define constant X, but didn't`,
       );
       expect(new Cref(Object, "X").isDefined()).toBe(false);
+    });
+  });
+
+  it("names a class nested in an autoloaded class after its owner", async () => {
+    const files: [string, string][] = [
+      ["wiki-policy.ts", "export class WikiPolicy { static Scope = class {}; }"],
+    ];
+    await withSetup(loader, files, {}, async () => {
+      await loader.eagerLoad();
+      expect(rbModName(top.WikiPolicy.Scope)).toBe("WikiPolicy::Scope");
     });
   });
 

@@ -298,7 +298,8 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     pkg === "mysql2" ||
     pkg === "useragent" ||
     pkg === "rails-email-validator" ||
-    pkg === "chunky-png"
+    pkg === "chunky-png" ||
+    pkg === "pundit"
   ) {
     // Specs are reported relative to `spec`, so each repeats the gem's
     // `lib/rack/test` root as a leading `rack/` (plus a further `test/` below

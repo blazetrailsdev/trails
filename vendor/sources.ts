@@ -2010,4 +2010,22 @@ export const SOURCES: readonly UpstreamSource[] = [
       },
     ],
   },
+  {
+    name: "pundit",
+    origin: {
+      type: "git",
+      url: "https://github.com/varvet/pundit.git",
+      // RFC 0416 (pundit-gem-port).
+      ref: "v2.5.2",
+    },
+    packages: [
+      {
+        name: "pundit",
+        libPath: "lib/pundit",
+        libEntryFile: "lib/pundit.rb",
+        extraLibPaths: ["lib/./generators"],
+        testPath: "spec",
+      },
+    ],
+  },
 ];

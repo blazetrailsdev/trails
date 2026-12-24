@@ -1,0 +1,41 @@
+<% const ts = this.isTypeScript(); -%>
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { rbModName } from "@blazetrails/ruby-compat/object";
+
+// Pundit awaits every predicate, so one may load an association before it answers.
+// A caller must await it too: `if (await policy(post).isUpdate())`.
+export class ApplicationPolicy {
+<% if (ts) { -%>
+  readonly user: unknown;
+  readonly record: unknown;
+
+<% } -%>
+  constructor(user<%= ts ? ": unknown" : "" %>, record<%= ts ? ": unknown" : "" %>) {
+    this.user = user;
+    this.record = record;
+  }
+
+<% for (const [query, answer] of [["isIndex", "false"], ["isShow", "false"], ["isCreate", "false"], ["isNew", "this.isCreate()"], ["isUpdate", "false"], ["isEdit", "this.isUpdate()"], ["isDestroy", "false"]]) { -%>
+  async <%= query %>()<%= ts ? ": Promise<boolean>" : "" %> {
+    return <%= answer %>;
+  }
+
+<% } -%>
+  static Scope = class {
+<% if (ts) { -%>
+    protected readonly user: unknown;
+    protected readonly scope: unknown;
+
+<% } -%>
+    constructor(user<%= ts ? ": unknown" : "" %>, scope<%= ts ? ": unknown" : "" %>) {
+      this.user = user;
+      this.scope = scope;
+    }
+
+    // Do not make resolve() async: returning a relation from an async function
+    // runs its query, so the caller would get an array it cannot chain.
+    resolve()<%= ts ? ": unknown" : "" %> {
+      throw new NoMethodError(`You must define #resolve in ${rbModName(this.constructor)}`);
+    }
+  };
+}

@@ -12,6 +12,7 @@ const SETUPS = [
   "../../../devise-invitable/test/support/build-templates.ts",
   "../../../devise-security/test/support/build-templates.ts",
   "../../../responders/test/support/build-templates.ts",
+  "../../../pundit/test/support/build-templates.ts",
 ];
 
 export default async function setup(): Promise<void> {

@@ -306,6 +306,7 @@ describe("vendor/sources.ts", () => {
       "lograge",
       "lines",
       "dotenv",
+      "pundit",
     ]);
     expect(apiComparePackages()).toContain("i18n");
     expect(Object.keys(libPathsManifest())).toContain("i18n");
