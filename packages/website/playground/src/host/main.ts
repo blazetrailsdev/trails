@@ -162,7 +162,6 @@ let typeChecking = false;
 let helperNames: string[] = [];
 let bootedSession = 0;
 let checkTimer: ReturnType<typeof setTimeout> | undefined;
-/** What the running check, or the last one to answer, was given. */
 let checkInput: { files: Record<string, string>; helperNames: string[] } | null = null;
 
 const allProblems = (): Problem[] => [...typeWarnings, ...problems];
@@ -179,14 +178,7 @@ function checkInputChanged(): boolean {
   );
 }
 
-/**
- * A check of the same input is left to finish, or its answer kept: a restart
- * sends every file again, and a check starts cold, so running it again on each
- * restart could hold its answer back for as long as the app kept restarting.
- *
- * Phones show no editor, so they load no type checker either: TypeScript and trails-tsc
- * stay off the wire.
- */
+/** Phones show no editor, so they load no type checker either: TypeScript and trails-tsc stay off the wire. */
 function checkTypes(attempt = 1): void {
   clearTimeout(checkTimer);
   if (typeChecking && wide.matches && !checkInputChanged()) return;
