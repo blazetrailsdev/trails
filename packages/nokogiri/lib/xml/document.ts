@@ -581,18 +581,18 @@ export class Document extends Node {
       for (const mod of list) {
         const singleton = Object.getPrototypeOf(node) as object;
         const obj = Object.hasOwn(singleton, FL_SINGLETON) ? singleton : node;
-        const klass = Object.getPrototypeOf(obj) as object;
-        let o = klass;
+        const superclass = Object.getPrototypeOf(obj) as object;
+        let o = superclass;
         while (singletonMods.has(o) && singletonMods.get(o) !== mod) {
           o = Object.getPrototypeOf(o) as object;
         }
         if (singletonMods.has(o)) continue;
 
-        let protos = singletonProtos.get(klass);
-        if (protos === undefined) singletonProtos.set(klass, (protos = new WeakMap()));
+        let protos = singletonProtos.get(superclass);
+        if (protos === undefined) singletonProtos.set(superclass, (protos = new WeakMap()));
         let proto = protos.get(mod);
         if (proto === undefined) {
-          proto = Object.create(klass) as object;
+          proto = Object.create(superclass) as object;
           for (const [name, value] of Object.entries(mod)) {
             if (typeof value !== "function") continue;
             Object.defineProperty(proto, name, { value, writable: true, configurable: true });
