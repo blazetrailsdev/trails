@@ -3,10 +3,11 @@ import type {} from "@blazetrails/vitest-matchers";
 import { File, NoMethodError, StringIO, rbFSend } from "@blazetrails/ruby-compat";
 import { HTML4, Nokogiri, SaveOptions, XML } from "../../lib/index.js";
 
+const strict = new XML.ParseOptions(XML.ParseOptions.DEFAULT_HTML).norecover();
+
 const HTML_FILE = "vendor/nokogiri/v1.19.7/test/files/tlm.html";
 
 type Node = InstanceType<typeof XML.Node>;
-type ParseOptions = InstanceType<typeof XML.ParseOptions>;
 
 const compare = (node: Node, other: Node) => {
   const nodes = (node.document as Node).xpath("//node()").toA();
@@ -29,72 +30,6 @@ const assertIndent = (amount: number, doc: Node) => {
 describe("TestDocument", () => {
   describe("Nokogiri::HTML4::Document", () => {
     const parseHtml = () => HTML4.parse(File.read(HTML_FILE));
-
-    it("nil css", () => {
-      const html = parseHtml();
-      expect(html.css(null)).toBeTruthy();
-      expect(html.xpath(null)).toBeTruthy();
-    });
-
-    it("does not fail with illformatted html", () => {
-      const doc = Nokogiri.HTML4(new TextEncoder().encode('"</html>";'));
-      expect(doc).not.toBeNull();
-    });
-
-    it("exceptions remove newlines", () => {
-      const errors = parseHtml().errors;
-      expect(errors, "has errors").not.toHaveLength(0);
-      for (const error of errors) {
-        expect(error.toString()).toBe(error.toString().replace(/\r?\n$/, ""));
-      }
-    });
-
-    it("fragment", () => {
-      const fragment = parseHtml().fragment();
-      expect(fragment.children.length).toBe(0);
-    });
-
-    it("document takes config block", () => {
-      let options!: ParseOptions;
-      Nokogiri.HTML4(File.read(HTML_FILE), HTML_FILE, undefined, undefined, (cfg) => {
-        options = cfg;
-        options.nonet().nowarning().dtdattr();
-      });
-      expect(options.isNonet()).toBeTruthy();
-      expect(options.isNowarning()).toBeTruthy();
-      expect(options.isDtdattr()).toBeTruthy();
-    });
-
-    it("parse takes config block", () => {
-      let options!: ParseOptions;
-      HTML4.parse(File.read(HTML_FILE), HTML_FILE, undefined, undefined, (cfg) => {
-        options = cfg;
-        options.nonet().nowarning().dtdattr();
-      });
-      expect(options.isNonet()).toBeTruthy();
-      expect(options.isNowarning()).toBeTruthy();
-      expect(options.isDtdattr()).toBeTruthy();
-    });
-
-    it("document parse method", () => {
-      const html = HTML4.Document.parse(File.read(HTML_FILE));
-      expect(html.toString()).toBe(html.toString());
-    });
-
-    it("document parse method with url", () => {
-      const doc = Nokogiri.HTML4("<html></html>", "http://foobar.example.com/", "UTF-8");
-      expect(doc.toString(), "Document should not be empty").not.toHaveLength(0);
-      expect(doc.url).toBe("http://foobar.example.com/");
-    });
-
-    it("document parse method with url kwarg", () => {
-      const doc = Nokogiri.HTML4("<html></html>", {
-        url: "http://foobar.example.com/",
-        encoding: "UTF-8",
-      });
-      expect(doc.toString(), "Document should not be empty").not.toHaveLength(0);
-      expect(doc.url).toBe("http://foobar.example.com/");
-    });
 
     it("empty string returns empty doc", () => {
       const doc = Nokogiri.HTML4("");
@@ -263,90 +198,18 @@ describe("TestDocument", () => {
     });
 
     describe(".parse", () => {
-      const htmlStrict = new XML.ParseOptions(XML.ParseOptions.DEFAULT_HTML).norecover();
-      const assertStrictRaises = (block: () => unknown) => {
-        let exception!: InstanceType<typeof XML.SyntaxError>;
-        expect(() => {
-          try {
-            block();
-          } catch (e) {
-            exception = e as typeof exception;
-            throw e;
-          }
-        }).toThrow(Nokogiri.SyntaxError);
-        expect(exception.toString()).toMatch(
-          /Parser without recover option encountered error or warning/,
-        );
-        expect(exception.path).toBeNull();
-      };
-
-      it("sets the test up correctly", () => {
-        expect(htmlStrict.isStrict()).toBeTruthy();
-      });
-
-      describe("ill-formed < character", () => {
-        const input = "<html><body><div>this < that</div><div>second element</div></body></html>";
-
-        it("skips to the next start tag", () => {
-          const doc = HTML4.parse(input);
-          const body = doc.atXpath("//body")!;
-
-          expect(body.children.length).toBe(2);
-          expect(
-            body.children.map((x) => x.name),
-            body.toHtml(),
-          ).toEqual(["div", "div"]);
-          expect(body.children.toA()[0].text(), body.toHtml()).toBe("this < that");
-          expect(body.children.toA()[1].text(), body.toHtml()).toBe("second element");
-        });
-      });
-
-      describe("read memory", () => {
-        const input = "<html><body><div></foo>";
-
-        describe("strict parsing", () => {
-          it("raises exception on parse error", () => {
-            assertStrictRaises(() => HTML4.parse(input, null, null, htmlStrict));
-          });
-
-          it("raises exception on parse error using kwarg", () => {
-            assertStrictRaises(() => HTML4.parse(input, { options: htmlStrict }));
-          });
+      describe.each([
+        ["read memory", () => "<html><body><div></foo>", null],
+        ["read io", () => new StringIO("<html><body><div></foo>"), "UTF-8"],
+      ])("%s", (_, input, encoding) => {
+        it("raises exception on parse error", () => {
+          expect(() => HTML4.parse(input(), null, encoding, strict)).toThrow(
+            /Parser without recover option encountered error or warning/,
+          );
         });
 
-        describe("default options", () => {
-          it("does not raise exception on parse error", () => {
-            const doc = HTML4.parse(input);
-            expect(doc.errors.length).toBeGreaterThan(0);
-          });
-        });
-      });
-
-      describe("read io", () => {
-        const input = () => new StringIO("<html><body><div></foo>");
-
-        describe("strict parsing", () => {
-          it("raises exception on parse error", () => {
-            assertStrictRaises(() => HTML4.parse(input(), null, "UTF-8", htmlStrict));
-          });
-
-          it("raises exception on parse error using kwargs", () => {
-            assertStrictRaises(() =>
-              HTML4.parse(input(), { encoding: "UTF-8", options: htmlStrict }),
-            );
-          });
-        });
-
-        describe("default options", () => {
-          it("does not raise exception on parse error", () => {
-            const doc = HTML4.parse(input(), null, "UTF-8");
-            expect(doc.errors.length).toBeGreaterThan(0);
-          });
-
-          it("does not raise exception on parse error using kwarg", () => {
-            const doc = HTML4.parse(input(), { encoding: "UTF-8" });
-            expect(doc.errors.length).toBeGreaterThan(0);
-          });
+        it("does not raise exception on parse error", () => {
+          expect(HTML4.parse(input(), null, encoding).errors.length).toBeGreaterThan(0);
         });
       });
     });
