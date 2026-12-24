@@ -11,7 +11,7 @@
  * ends if others run beside it. `--full` also runs the unscoped `pnpm parity:api` compare, so a
  * change to a shared package is compared against its callers in every
  * package; the scoped gate stack still runs only for the changed packages.
- * With `ruby-compat` changed it adds the checks of {@link rubyCompatChecks} too.
+ * With `ruby-compat` changed it adds the other CI checks such a change can red in any package.
  * The gates that read the whole repo run first, and the ones that need a whole
  * Ruby manifest last: naming-shape, and the committed copy of the Rails-private
  * names (`rails-private-methods.generated.ts`). CI's full job stays the backstop.
@@ -168,7 +168,7 @@ export interface Step {
 export interface Schedule {
   /** The steps that run in turn before any unit. */
   first: Step[];
-  /** Each unit's own steps, in order, then {@link rubyCompatChecks}. The lists run in the pool. */
+  /** Each unit's own steps, in order, then the `ruby-compat` checks. The lists run in the pool. */
   units: Step[][];
   /** The steps that run in turn once every unit has ended. */
   last: Step[];
@@ -195,11 +195,6 @@ function parity(label: string, ...args: string[]): Step {
 const UNSCOPED_COMPARE = "parity:api (unscoped)";
 const BUILD: Step = { label: "build", cmd: "pnpm", args: ["build"] };
 
-/**
- * The CI gates outside the scoped stack that a `ruby-compat` change can red in
- * any package, each list in its own seat in the pool. The size and boot-graph
- * checks read the `dist` {@link BUILD} writes.
- */
 function rubyCompatChecks(): Step[][] {
   const script = (label: string, file: string): Step => ({
     label,

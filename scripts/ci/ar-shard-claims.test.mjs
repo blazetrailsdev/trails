@@ -5,7 +5,6 @@ const BATCHES = 6;
 const QUEUE = "ci-queue/1/maria-tests";
 const REFUSED = "Resource not accessible by integration";
 
-/** The git refs API. `answer(leg, write, ref)` overrides the reply to a leg's nth ref write. */
 function fakeRefsApi(answer = () => undefined) {
   const refs = new Set();
   const writes = {};
@@ -34,7 +33,6 @@ function fakeRefsApi(answer = () => undefined) {
 const leg = (index, token = String(index)) =>
   shardClaims({ index, count: 3, queue: QUEUE, api: "https://git.test", token });
 
-/** What `claims` runs, a batch taking `ticks` turns of the event loop. */
 async function run(claims, ticks = 1, rerun = null) {
   const ran = [];
   await claims.open();

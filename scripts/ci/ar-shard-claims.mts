@@ -1,10 +1,3 @@
-/**
- * The refs a leg of ar-shard-queue.mts claims batches with. A leg moves past
- * batch i only when another leg's claim on it exists, or when GitHub refused
- * this leg's ref write and i is in another leg's static split, which that leg
- * runs whether it is refused too or still claiming. So no batch is dropped,
- * though one may run twice.
- */
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const QUEUE_AUTHOR = {
   name: "ci-queue",
@@ -31,6 +24,13 @@ export interface Claims {
   rerunBatches(): Promise<Set<number>>;
 }
 
+/**
+ * The refs a leg of ar-shard-queue.mts claims batches with. A leg moves past
+ * batch i only when another leg's claim on it exists, or when GitHub refused
+ * this leg's ref write and i is in another leg's static split, which that leg
+ * runs whether it is refused too or still claiming. So no batch is dropped,
+ * though one may run twice.
+ */
 export function shardClaims({ index, count, queue, api, token }: Leg): Claims {
   let shared = token !== undefined;
   let target: string | null = null;
@@ -102,7 +102,6 @@ export function shardClaims({ index, count, queue, api, token }: Leg): Claims {
       );
   }
 
-  /** Whether `ref` is, or may be, this leg's. */
   async function create(ref: string): Promise<boolean> {
     const response = await request("POST", "refs", { ref: `refs/${ref}`, sha: target });
     if (response.status === 201) return true;

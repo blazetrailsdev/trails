@@ -82,8 +82,6 @@ jobs:
         with:
           node-version: 26.13.0
           package-manager-cache: false
-      # SHARD_DURATIONS_TOKEN, because a PR opened with GITHUB_TOKEN starts no
-      # CI. It already pushes a branch and opens a PR in shard-durations.yml.
       - env:
           GH_TOKEN: ${{ secrets.SHARD_DURATIONS_TOKEN }}
           VERSION: ${{ needs.tag.outputs.version }}
