@@ -28,12 +28,22 @@ interface LockImporter {
   [field: string]: Record<string, { version: string }> | undefined;
 }
 
-let parsed: Promise<Record<string, LockImporter>> | undefined;
+/** `name@version(peers)` → what that copy resolves its dependencies to. */
+export type Snapshots = Record<string, { dependencies?: Record<string, string> }>;
 
-const importers = (): Promise<Record<string, LockImporter>> =>
-  (parsed ??= readRoot("pnpm-lock.yaml").then(
-    (text) => (parse(text) as { importers: Record<string, LockImporter> }).importers,
-  ));
+interface Lockfile {
+  importers: Record<string, LockImporter>;
+  snapshots: Snapshots;
+}
+
+let parsed: Promise<Lockfile> | undefined;
+
+const lockfile = (): Promise<Lockfile> =>
+  (parsed ??= readRoot("pnpm-lock.yaml").then((text) => parse(text) as Lockfile));
+
+const importers = async (): Promise<Record<string, LockImporter>> => (await lockfile()).importers;
+
+export const snapshots = async (): Promise<Snapshots> => (await lockfile()).snapshots;
 
 /** Every workspace manifest: `pnpm-lock.yaml` names one importer for each. */
 export async function manifests(): Promise<Manifest[]> {

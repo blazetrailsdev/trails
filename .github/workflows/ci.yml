@@ -319,14 +319,33 @@ jobs:
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm -C packages/tzinfo build:data
+      - name: Restore promise counts
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/promise-counts
+          key: promise-counts-${{ matrix.shard }}-${{ github.sha }}
+          restore-keys: promise-counts-${{ matrix.shard }}-
       - name: Promise finding counts
         env:
           NODE_OPTIONS: --max-old-space-size=10240
           FILTER: ${{ matrix.filter }}
+          SCOPE: ${{ github.event_name == 'pull_request' && '--changed HEAD^1' || '--all' }}
         run: |
           set -euo pipefail
-          read -r flag list <<<"$FILTER"
-          pnpm exec tsx -e "import('./packages/parity/lib/promise-count.ts').then((m) => m.main(['--changed', 'HEAD^1', '$flag', '$list'])).then(console.log)"
+          read -ra args <<<"$SCOPE $FILTER --cache $RUNNER_TEMP/promise-counts"
+          pnpm exec tsx -e "import('./packages/parity/lib/promise-count.ts').then((m) => m.main(process.argv.slice(1))).then(console.log)" -- "${args[@]}"
+      - name: Prune promise counts
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/promise-counts"
+          find "$RUNNER_TEMP/promise-counts" -type f -mtime +2 -delete
+          du -sh "$RUNNER_TEMP/promise-counts"
+      - name: Save promise counts
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/promise-counts
+          key: promise-counts-${{ matrix.shard }}-${{ github.sha }}
   # Consolidated sub-minute PR/push preflight checks. Each of prettier,
   # docs-AR-freeze, and pr-attribution does a few seconds of independent shell
   # work; GitHub bills every job rounded UP to a whole minute, so running them
@@ -813,6 +832,9 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
+      # Before the build: a second vitest fails it with type errors that do not name the lockfile.
+      - name: The lockfile holds one vite and one vitest
+        run: pnpm vitest run scripts/deps/lock-variants.test.ts
       - uses: ./.github/actions/cache-build
       # packages/parity/lib/pipeline/query/node spawns the dump runners as real subprocesses;
       # they resolve @blazetrails/* through package `main` entries, so the

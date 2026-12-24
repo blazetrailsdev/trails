@@ -15,13 +15,16 @@
  *
  * With no arguments it lints the packages that differ from the merge base with
  * `origin/main`, uncommitted and untracked files included; `--all` lints every
- * package, and named packages lint those. `--changed <ref>`, which CI runs,
- * lints the packages holding a file that differs from `<ref>`, or every package
- * when {@link changesEveryPackage} holds of one. Both of these first fail any
+ * package, which CI runs on `main`, and named packages lint those. `--changed
+ * <ref>`, which CI runs on a PR, lints the packages {@link changedScope} gives
+ * for the files that differ from `<ref>`, or every package when
+ * {@link changesEveryPackage} holds of one. Both of these first fail any
  * mark raised above the mark committed at the ref. `--only a,b` and
  * `--except a,b` narrow the set, so CI can split the run across jobs: the mark
  * is per package, so each job checks exactly its own packages. `--tighten` and
- * the two filters start from every package unless one is named.
+ * the two filters start from every package unless one is named. `--cache <dir>`
+ * serves a package's counts from `<dir>` while its {@link packageKeys} key
+ * stands; without it every package is linted.
  *
  * Hard rules: no node:* imports, no process.*, async fs only, no third-party
  * runtime deps. The entry point throws on failure, which is the exit status.
@@ -29,6 +32,7 @@
 
 import { execFile } from "child_process";
 import { ESLint } from "eslint";
+import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
 import { promisify } from "util";
@@ -37,6 +41,7 @@ import { readPackageMarks, writePackageMarks } from "./api-compare/baseline-json
 import { PACKAGE_TREES, ROOT_PACKAGE_DIRS, ROOT_PACKAGE_NAME } from "./api-compare/config.js";
 import { packageFolders } from "./config.js";
 import { pool } from "./pool.js";
+import { hashParts, readShared, workspaceClosures, writeShared } from "./shared-cache.js";
 
 export const description =
   "gate the floating, swallowed and constructor promise marks (--all, --tighten)";
@@ -104,9 +109,9 @@ export function tightened(mark: Counts, current: Counts, linted: string[]): Coun
   return next;
 }
 
-async function git(args: string[]): Promise<string> {
+async function git(args: string[], cwd = ROOT_DIR): Promise<string> {
   const { stdout } = await promisify(execFile)("git", args, {
-    cwd: ROOT_DIR,
+    cwd,
     maxBuffer: 1 << 26,
   });
   return stdout;
@@ -119,6 +124,8 @@ async function allPackages(): Promise<string[]> {
   return [...names, "scripts"].sort();
 }
 
+const MARK_FILE = `${MARK_GATE}-mark.json`;
+
 /** A change to one of these can move any package's count, so it re-measures every package. */
 export function changesEveryPackage(file: string): boolean {
   return (
@@ -127,16 +134,38 @@ export function changesEveryPackage(file: string): boolean {
     file === "eslint.config.mjs" ||
     file === "package.json" ||
     file === "pnpm-lock.yaml" ||
+    file === `parity/${MARK_FILE}` ||
     file.startsWith("packages/parity/lib/promise-count") ||
-    path.basename(file) === `${MARK_GATE}-mark.json` ||
-    /(?:^|\/)tsconfig[^/]*\.json$/.test(file)
+    /^tsconfig[^/]*\.json$/.test(file)
   );
 }
 
-async function changedPackages(ref: string): Promise<string[]> {
-  const files = (await git(["diff", "--name-only", ref])).split("\n").filter((f) => f !== "");
-  if (files.some(changesEveryPackage)) return allPackages();
-  return [...new Set(files.map(packageOf).filter((p): p is string => p !== null))].sort();
+const PACKAGE_TSCONFIG_RE = /^packages\/([^/]+)\/tsconfig(?!\.test)[^/]*\.json$/;
+
+/**
+ * The packages of `all` that `files` re-measure: each one holding a file, and
+ * each one that depends on (`closureOf`) a package whose tsconfig changed, a
+ * `tsconfig.test*.json` left out; `scripts`, whose tsconfig references the
+ * packages it imports, counts as depending on each. `widening` is the files
+ * that re-measure all of them instead. A dependency's source re-measures its
+ * dependents on `main` alone.
+ */
+export function changedScope(
+  files: readonly string[],
+  all: readonly string[],
+  closureOf: (pkg: string) => readonly string[],
+): { packages: string[]; widening: string[] } {
+  const held = new Set(files.map(packageOf));
+  const retyped = files.flatMap((file) => PACKAGE_TSCONFIG_RE.exec(file)?.[1] ?? []);
+  return {
+    packages: all.filter(
+      (pkg) =>
+        held.has(pkg) ||
+        (retyped.length > 0 &&
+          (pkg === "scripts" || closureOf(pkg).some((dep) => retyped.includes(dep)))),
+    ),
+    widening: files.filter(changesEveryPackage),
+  };
 }
 
 const BASE = "origin/main";
@@ -144,18 +173,6 @@ const BASE = "origin/main";
 /** Whether `args` leave the choice of packages to what differs from {@link BASE}. */
 export function isScoped(args: readonly string[]): boolean {
   return args.length === 0;
-}
-
-/** The packages of `all` that hold one of `files`, and the files CI lints every package for. */
-export function localScope(
-  files: readonly string[],
-  all: readonly string[],
-): { packages: string[]; widening: string[] } {
-  const held = new Set(files.map(packageOf));
-  return {
-    packages: all.filter((pkg) => held.has(pkg)),
-    widening: files.filter(changesEveryPackage),
-  };
 }
 
 async function mergeBase(): Promise<string> {
@@ -215,7 +232,7 @@ export function packageMajor(mark: Counts): Record<string, Record<string, number
 async function markAt(ref: string): Promise<Counts | null> {
   const files = (await git(["ls-tree", "-r", "--name-only", ref, "--", "packages", "parity"]))
     .split("\n")
-    .filter((f) => path.basename(f) === `${MARK_GATE}-mark.json`);
+    .filter((f) => path.basename(f) === MARK_FILE);
   if (files.length === 0) return null;
   const byPackage: Record<string, Record<string, number>> = {};
   for (const file of files) {
@@ -232,19 +249,91 @@ async function markAt(ref: string): Promise<Counts | null> {
   return ruleMajor(byPackage);
 }
 
+const SOURCE_RE = /\.(?:[cm]?[jt]sx?|json)$/;
+const ROOT_SOURCE_RE = /^(?:(?:parity\/.+|vendor\/[^/]+|[^/]+)\.m?ts)$/;
+const TEST_IMPORT_RE = /["'`](?:(?:\.\.\/)+(?:packages\/)?|@blazetrails\/)([a-z0-9-]+)\/test\//g;
+
+function sharedInput(file: string): boolean {
+  return (
+    (changesEveryPackage(file) && path.basename(file) !== MARK_FILE) ||
+    file === "packages/parity/lib/config.ts" ||
+    file === "vendor/sources.lock.json"
+  );
+}
+
+function treeOf(file: string): string | null {
+  const pkg = packageOf(file);
+  if (pkg === null && ROOT_SOURCE_RE.test(file)) return ".";
+  if (pkg === null || !SOURCE_RE.test(file) || /^packages\/[^/]+\/parity\/.+\.json$/.test(file))
+    return null;
+  return file.startsWith(`packages/${pkg}/test/`) ? `${pkg}/test` : pkg;
+}
+
+/**
+ * The content key each package's counts are cached under:
+ * {@link changesEveryPackage}'s files, the type each `parity.config.ts` imports,
+ * the pin `tzinfo`'s generated data is built from, the package, and what it and its transitive `@blazetrails/*` dependencies
+ * hold outside `test/`, tsconfigs and manifests included. A dependency's
+ * `test/` counts only where an import names it, so a test edit leaves the
+ * dependents that never read it cached. `scripts` and `parity`, whose tsconfigs
+ * include files of every package, read every tree, as does the package of a
+ * one-package repository.
+ */
+export async function packageKeys(
+  packages: readonly string[],
+  root = ROOT_DIR,
+): Promise<Map<string, string>> {
+  const listed = await git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"], root);
+  const shared: string[] = [];
+  const trees = new Map<string, string[]>();
+  const testImports = new Map<string, Set<string>>();
+  await pool([...new Set(listed.split("\0"))], 64, async (file) => {
+    const tree = treeOf(file);
+    if (tree === null && !sharedInput(file)) return;
+    const text = await fs.readFile(path.join(root, file), "utf8").catch(() => null);
+    if (text === null) return;
+    const line = `${file}\t${hashParts([text])}`;
+    if (sharedInput(file)) shared.push(line);
+    if (tree === null) return;
+    if (!trees.has(tree)) {
+      trees.set(tree, []);
+      testImports.set(tree, new Set());
+    }
+    trees.get(tree)!.push(line);
+    for (const [, dep] of text.matchAll(TEST_IMPORT_RE)) testImports.get(tree)!.add(dep);
+  });
+  const closureOf = await workspaceClosures(path.join(root, "packages"));
+  return new Map(
+    packages.map((pkg) => {
+      const queue =
+        pkg === "scripts" || pkg === "parity" || pkg === ROOT_PACKAGE_NAME
+          ? [...trees.keys()]
+          : [`${pkg}/test`, ...closureOf(pkg)];
+      const read = new Set<string>();
+      for (const tree of queue) {
+        if (read.has(tree)) continue;
+        read.add(tree);
+        for (const dep of testImports.get(tree) ?? []) queue.push(`${dep}/test`, ...closureOf(dep));
+      }
+      const lines = [...read].flatMap((tree) => trees.get(tree) ?? []);
+      return [pkg, hashParts([...shared.sort(), "", ...lines.sort()]).slice(0, 16)];
+    }),
+  );
+}
+
 function lintTargets(pkg: string): string[] {
   if (pkg === ROOT_PACKAGE_NAME) return [...ROOT_PACKAGE_DIRS];
   return [pkg === "scripts" ? "scripts" : `packages/${pkg}`];
 }
 
-/** One package's findings, linted in this process. */
-export async function measureOne(pkg: string): Promise<Counts> {
+/** The findings of `packages`, linted in this process. */
+export async function measureHere(packages: readonly string[]): Promise<Counts> {
   const eslint = new ESLint({
     cwd: ROOT_DIR,
     errorOnUnmatchedPattern: false,
     ruleFilter: ({ ruleId }) => (RULES as readonly string[]).includes(ruleId),
   });
-  const results = await eslint.lintFiles(lintTargets(pkg));
+  const results = await eslint.lintFiles(packages.flatMap(lintTargets));
   return tally(
     results.map((r) => ({
       file: path.relative(ROOT_DIR, r.filePath),
@@ -256,29 +345,55 @@ export async function measureOne(pkg: string): Promise<Counts> {
 const GB = 2 ** 30;
 
 /**
- * How many packages are linted at once: a third of the cores, each lint keeping
- * about two busy, held to the free memory. `activerecord` peaks at 6 GB and the
- * others at about 2, so 6 GB are kept for one lane and 2.5 for each other.
+ * How many batches are linted at once: half of the cores, each lint keeping
+ * about two busy, held to the free memory. `activerecord` peaks at 6 GB and a
+ * batch at 5.4, so 6 GB are kept for one lane and 5.5 for each other.
  */
 export function lintJobs(cores: number, freeBytes: number): number {
-  const byMemory = 1 + Math.floor((freeBytes - 6 * GB) / (2.5 * GB));
-  return Math.max(1, Math.min(Math.floor(cores / 3), byMemory));
+  const byMemory = 1 + Math.floor((freeBytes - 6 * GB) / (5.5 * GB));
+  return Math.max(1, Math.min(Math.floor(cores / 2), byMemory));
 }
 
-async function largestFirst(packages: readonly string[]): Promise<string[]> {
+const BATCH_PACKAGES = 8;
+const BATCH_FILES = 900;
+
+/**
+ * `packages`, largest first, in batches of at most {@link BATCH_PACKAGES} and
+ * {@link BATCH_FILES}; a package above that is a batch of its own. The
+ * packages of a batch share the programs of what they depend on, most of a
+ * small package's lint.
+ */
+export function lintBatches(
+  packages: readonly string[],
+  files: ReadonlyMap<string | null, number>,
+): string[][] {
+  const size = (pkg: string) => files.get(pkg) ?? 0;
+  const batches: { packages: string[]; files: number }[] = [];
+  for (const pkg of [...packages].sort((a, b) => size(b) - size(a))) {
+    let batch = batches.find(
+      (b) => b.packages.length < BATCH_PACKAGES && b.files + size(pkg) <= BATCH_FILES,
+    );
+    if (batch === undefined) batches.push((batch = { packages: [], files: 0 }));
+    batch.packages.push(pkg);
+    batch.files += size(pkg);
+  }
+  return batches.map((batch) => batch.packages);
+}
+
+async function fileCounts(): Promise<Map<string | null, number>> {
   const sizes = new Map<string | null, number>();
   for (const file of (await git(["ls-files", "--", ...PACKAGE_TREES, "scripts"])).split("\n")) {
     if (!/\.tsx?$/.test(file)) continue;
     const pkg = packageOf(file);
     sizes.set(pkg, (sizes.get(pkg) ?? 0) + 1);
   }
-  return [...packages].sort((a, b) => (sizes.get(b) ?? 0) - (sizes.get(a) ?? 0));
+  return sizes;
 }
 
 /**
- * Each package is linted in a child process: the TypeScript programs a typed
- * lint builds outlive their ESLint instance, so one process over every package
- * exhausts the 10 GB heap. After a child fails no other starts.
+ * Each of {@link lintBatches} is linted in a child process: the TypeScript
+ * programs a typed lint builds outlive their ESLint instance, so one process
+ * over every package exhausts the 10 GB heap. After a child fails no other starts.
  */
 export async function measure(
   packages: string[],
@@ -286,8 +401,9 @@ export async function measure(
 ): Promise<Counts> {
   const counts = tally([]);
   const errors: unknown[] = [];
-  await pool(await largestFirst(packages), jobs, async (pkg) => {
+  await pool(lintBatches(packages, await fileCounts()), jobs, async (batch) => {
     if (errors.length > 0) return;
+    const started = performance.now();
     try {
       const { stdout } = await promisify(execFile)(
         "node",
@@ -295,18 +411,47 @@ export async function measure(
           "--import",
           import.meta.resolve("tsx"),
           "-e",
-          `import(${JSON.stringify(import.meta.url)}).then((m) => m.measureOne(${JSON.stringify(pkg)})).then((c) => console.log(JSON.stringify(c)))`,
+          `import(${JSON.stringify(import.meta.url)}).then((m) => m.measureHere(${JSON.stringify(batch)})).then((c) => console.log(JSON.stringify(c)))`,
         ],
         { cwd: ROOT_DIR, maxBuffer: 1 << 26 },
       );
-      const one = JSON.parse(stdout.trim().split("\n").at(-1)!) as Counts;
-      for (const rule of RULES) Object.assign(counts[rule], one[rule]);
+      const some = JSON.parse(stdout.trim().split("\n").at(-1)!) as Counts;
+      for (const rule of RULES) Object.assign(counts[rule], some[rule]);
+      const seconds = ((performance.now() - started) / 1000).toFixed(1);
+      console.log(`promise-count: ${seconds}s for ${batch.join(", ")}`);
     } catch (error) {
       errors.push(error);
     }
   });
   if (errors.length > 0) throw errors[0];
   return counts;
+}
+
+/**
+ * {@link measure}, with each package whose key `dir` holds served from it and
+ * the others written there. A null `dir` lints every package.
+ */
+export async function measureCached(
+  packages: string[],
+  dir: string | null,
+  lint: (packages: string[]) => Promise<Counts> = measure,
+  root = ROOT_DIR,
+): Promise<{ counts: Counts; served: number }> {
+  if (dir === null) return { counts: await lint(packages), served: 0 };
+  const keys = await packageKeys(packages, root);
+  const entry = (pkg: string) => [dir, `${MARK_GATE}-${pkg}`, keys.get(pkg)!] as const;
+  const rows: Record<string, Record<string, number>> = {};
+  for (const pkg of packages) {
+    const body = await readShared(...entry(pkg));
+    if (body !== null) rows[pkg] = JSON.parse(body) as Record<string, number>;
+  }
+  const missed = packages.filter((pkg) => !Object.hasOwn(rows, pkg));
+  const linted = packageMajor(await lint(missed));
+  for (const pkg of missed) {
+    rows[pkg] = linted[pkg] ?? {};
+    await writeShared(...entry(pkg), JSON.stringify(rows[pkg]), path.basename(root));
+  }
+  return { counts: ruleMajor(rows), served: packages.length - missed.length };
 }
 
 function gateError(message: string): Error {
@@ -318,6 +463,7 @@ function gateError(message: string): Error {
 export async function main(args: string[] = []): Promise<string> {
   const byPackage = await readPackageMarks<Record<string, number>>(MARK_GATE, parityConfig);
   const mark = ruleMajor(byPackage);
+  const closureOf = await workspaceClosures(path.join(ROOT_DIR, "packages"));
   const changed = args.indexOf("--changed");
   const scoped = isScoped(args);
   const ref = scoped ? await mergeBase() : changed >= 0 ? args[changed + 1] : undefined;
@@ -328,18 +474,28 @@ export async function main(args: string[] = []): Promise<string> {
   const only = listAfter("--only");
   const except = listAfter("--except");
   const valued = new Set(
-    ["--changed", "--only", "--except"].map((f) => args.indexOf(f) + 1).filter((i) => i > 0),
+    ["--changed", "--only", "--except", "--cache"]
+      .map((f) => args.indexOf(f) + 1)
+      .filter((i) => i > 0),
   );
   const named = args.filter((a, i) => !a.startsWith("--") && !valued.has(i));
-  const local = scoped ? localScope(await workingFiles(ref!), await allPackages()) : null;
+  const all = await allPackages();
+  const local = scoped ? changedScope(await workingFiles(ref!), all, closureOf) : null;
+  const differing = async () => {
+    const files = (await git(["diff", "--name-only", "--no-renames", ref!]))
+      .split("\n")
+      .filter((f) => f !== "");
+    const { packages, widening } = changedScope(files, all, closureOf);
+    return widening.length > 0 ? all : packages;
+  };
   const packages = (
     local !== null
       ? local.packages
       : ref !== undefined
-        ? await changedPackages(ref)
+        ? await differing()
         : named.length > 0
           ? named
-          : await allPackages()
+          : all
   ).filter((p) => (only === null || only.includes(p)) && (except === null || !except.includes(p)));
   const scope = `scoped to what differs from ${BASE}`;
   const linted =
@@ -364,7 +520,8 @@ export async function main(args: string[] = []): Promise<string> {
         `${scoped ? `, ${scope}` : ""})`,
     );
   }
-  const current = await measure(packages);
+  const cacheDir = args.includes("--cache") ? args[args.indexOf("--cache") + 1] : null;
+  const { counts: current, served } = await measureCached(packages, cacheDir);
   if (args.includes("--tighten")) {
     await writePackageMarks(
       MARK_GATE,
@@ -383,5 +540,6 @@ export async function main(args: string[] = []): Promise<string> {
         `\npromise-count gate: FAILED (${linted})`,
     );
   }
-  return `promise-count gate: OK (${linted})`;
+  const fromCache = cacheDir === null ? "" : `, ${served} from the cache`;
+  return `promise-count gate: OK (${linted}${fromCache})`;
 }

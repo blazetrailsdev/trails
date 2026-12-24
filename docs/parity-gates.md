@@ -326,14 +326,23 @@ constructor), and `pnpm parity:promises:tighten` writes each mark DOWN
 after a convergence.
 
 With no arguments it lints the packages that differ from the merge base with
-`origin/main`, uncommitted and untracked files included, and its last line says
-how many. Name packages to lint those, or pass `--all` to lint every one, which
-takes minutes; `:tighten` with no package does too. CI runs
-`pnpm parity:promises:ci` over the packages the PR changes, and widens that to
-every package when the PR touches the rules, the lint config, a tsconfig, the
-root `package.json`, the lockfile or a mark. A local run says so and stays with
-the changed packages. Packages are linted side by side, as many as a third of the
-cores and the free memory allow.
+`origin/main`, uncommitted and untracked files included, and those that depend on
+one whose non-test tsconfig differs, `scripts` among them. Its last line says how
+many. Name packages to lint those, or pass `--all` to lint every one, which takes
+minutes; `:tighten` with no package does too. On a PR, CI measures the same
+packages for the PR's diff, and every package when the PR touches the rules, the
+lint config, a root tsconfig, the root `package.json`, the lockfile or the root
+mark. A local run says so and stays with the narrower set. Small packages are
+linted in batches of one process each, as many at once as half of the cores and
+the free memory allow.
+
+A PR does not re-measure the dependents of a package whose source it changes, so
+a function that starts to return a promise can put a dependent above its mark.
+The push to `main` measures every package and fails there. It serves a package
+from the counts an earlier push saved while the package, its transitive
+`@blazetrails/*` dependencies' sources, the lockfile and the lint config are
+unchanged (`packageKeys`, `packages/parity/lib/promise-count.ts`). CI's shards are
+`scripts/ci/promise-shards.json`; a package it does not name falls in the last one.
 
 ## Hot-path code (`@perf`)
 

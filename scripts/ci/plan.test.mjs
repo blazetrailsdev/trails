@@ -6,6 +6,7 @@ import {
   LANES,
   NIGHTLY,
   OPT_IN_LABELS,
+  PROMISE_SHARDS,
   PACKAGE_GATES,
   gates,
   isAdditiveRegistration,
@@ -439,18 +440,26 @@ describe("plan: ci-plan-lint-shards", () => {
     expect(runs("lint", { ...ALL_ON, docs_only: "true" })).toBe(false);
   });
 
-  it("starts the promise-count shards pr_lanes chose, on a PR only", () => {
+  it("starts the promise-count shards pr_lanes chose on a PR, and every one on a push", () => {
     const entry = plan({ ...READY_PR, changes: ALL_ON }).lanes["promise-counts"];
     expect(entry).toEqual({
       run: true,
       matrix: { include: [{ shard: "rest", filter: "--except a" }] },
     });
     const expected = Object.fromEntries(
-      Object.keys(UNDEFERRED).map((k) => [k, !["push", "schedule", "dispatch"].includes(k)]),
+      Object.keys(UNDEFERRED).map((k) => [k, !["schedule", "dispatch"].includes(k)]),
     );
     expect(matrixFor("promise-counts", ALL_ON)).toEqual(expected);
     expect(runs("promise-counts", { ...ALL_ON, promise_shards: "[]" })).toBe(false);
     expect(runs("promise-counts", { ...ALL_ON, website_only: "true" })).toBe(false);
+
+    const push = { event: "push" };
+    const none = { ...ALL_ON, promise_shards: "" };
+    expect(plan({ ...push, changes: none }).lanes["promise-counts"]).toEqual({
+      run: true,
+      matrix: { include: PROMISE_SHARDS },
+    });
+    expect(runs("promise-counts", { ...none, docs_only: "true" }, push)).toBe(false);
   });
 
   it("lints everything on a non-PR event or a changed rule input", () => {

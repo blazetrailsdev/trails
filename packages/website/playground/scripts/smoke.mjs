@@ -69,10 +69,6 @@ const browser = await playwright[engine].launch();
 console.log("browser:", engine);
 const colorScheme = process.env.COLOR_SCHEME === "dark" ? "dark" : "light";
 const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, colorScheme });
-const removePlaywright165WebKitPushManager = () => {
-  delete globalThis.ServiceWorkerRegistration?.prototype.pushManager;
-};
-if (engine === "webkit") await context.addInitScript(removePlaywright165WebKitPushManager);
 const bootOnly = process.env.REGEXP_MODIFIERS === "off";
 if (bootOnly) {
   await context.addInitScript(() => {
@@ -105,12 +101,8 @@ if (bootOnly) {
   console.log("regexp modifier groups: rejected, as Safari before 26 does");
 }
 const failures = process.env.FAILURE_DIR;
-const playwright165SnapshotsCrashThePage = engine === "chromium";
 if (failures) {
-  await context.tracing.start({
-    screenshots: true,
-    snapshots: !playwright165SnapshotsCrashThePage,
-  });
+  await context.tracing.start({ screenshots: true, snapshots: true });
 }
 const bounded = async (promise, what, ms = 30_000) => {
   const error = new Error(`${what} did not settle in ${ms}ms`);
