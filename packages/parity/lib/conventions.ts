@@ -395,11 +395,6 @@ export const PROTOCOL_DEFINITION_NAMES: readonly string[] =
 export const HOOK_DEFINITION_NAMES: readonly string[] =
   parityConfig.conventions.hookDefinitionNames;
 
-/**
- * The hooks whose one TS spelling is not the camelized name. A module hook is
- * keyed by its ruby-compat symbol, which the extractor records as written, and
- * `respondTo` is `MimeResponds#respond_to` (docs/porting/dispatch.md).
- */
 const HOOK_DEFINITION_SPELLINGS: ReadonlyMap<string, string> = new Map([
   ["included", "[included]"],
   ["extended", "[extended]"],
