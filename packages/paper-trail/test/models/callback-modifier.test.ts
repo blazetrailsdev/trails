@@ -40,7 +40,7 @@ describe("CallbackModifier", { meta: { versioning: true } }, () => {
 
     describe.runIf(!Base.belongsToRequiredByDefault)("when :after", () => {
       it("creates the version after destroy", async () => {
-        const modifier = await AfterDestroyModifier.createBang({
+        const modifier = await AfterDestroyModifier!.createBang({
           some_content: FFaker.Lorem.sentence(),
         });
         await modifier.testDestroy();

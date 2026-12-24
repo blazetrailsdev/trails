@@ -14,6 +14,10 @@ export class ApplicationController extends ActionController.Base {
     this.beforeAction(":setPaperTrailWhodunnit");
   }
 
+  rescueAction(e: unknown): never {
+    throw e;
+  }
+
   currentUser(): unknown {
     return this._currentUser;
   }

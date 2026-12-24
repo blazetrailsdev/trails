@@ -49,6 +49,20 @@ describe("Events", { meta: { versioning: true } }, () => {
     IsolatedExecutionState.delete("paper_trail");
   });
 
+  it("records a version when unless is not callable", async () => {
+    for (const condition of [false, ":title"]) {
+      class UnlessWidget extends ApplicationRecord {
+        static {
+          constSet(TopLevel, "UnlessWidget", this);
+          this.tableName = "widgets";
+          this.hasPaperTrail({ unless: condition as never });
+        }
+      }
+      const widget = await UnlessWidget.create({ name: "a" });
+      expect(await (widget as unknown as Widget).versions.count()).toBe(1);
+    }
+  });
+
   it("records what an async meta function, method and whodunnit resolve to", async () => {
     PaperTrail.request().whodunnit = () => later("Alice");
     const article = await AsyncArticle.create({ content: "text" });

@@ -39,6 +39,18 @@ statically, and a top-level `await` is barred from a package's root import graph
 `@blazetrails/paper-trail/frameworks/trails.js` itself, as it does
 `rack-attack`'s trailtie.
 
+`paper-trail:install` adds that import (`addTrailsImport`), which the gem's generator
+has no need to. A forgotten import fails silently: `whodunnit` carries over between
+requests. Ruled by the operator on 2026-12-23.
+
+## `--version-class-name` finds its template (`map_template_name`)
+
+The gem's `map_template_name`
+(`vendor/paper-trail/v17.0.1/lib/generators/paper_trail/migration_generator.rb`) has no
+arm for `update_` names, so `update_item_subtype --version-class-name=X` looks for a
+template that does not exist and writes nothing. The port adds the arm. Ruled by the
+operator on 2026-12-23.
+
 ## A `":name"` in `meta` is a method, a `"name"` is a value
 
 Ruby tells `meta: { a: :title }` and `meta: { a: "title" }` apart by type.

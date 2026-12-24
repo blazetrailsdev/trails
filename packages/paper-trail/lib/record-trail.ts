@@ -5,6 +5,7 @@ import {
   rbModName,
   rbObjAsString,
   rbObjRespondTo,
+  rbProcCall,
   rtest,
 } from "@blazetrails/ruby-compat/object";
 import { Create } from "./events/create.js";
@@ -133,7 +134,11 @@ export class RecordTrail {
     const unlessCondition = this._record.paperTrailOptions.unless;
     return (
       (isBlank(ifCondition) || rtest(await ifCondition!(this._record))) &&
-      !rtest(await unlessCondition?.(this._record))
+      !rtest(
+        rbObjRespondTo(unlessCondition, "call")
+          ? await rbProcCall(unlessCondition, this._record)
+          : null,
+      )
     );
   }
 

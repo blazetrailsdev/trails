@@ -30,6 +30,7 @@ export class InstallGenerator extends MigrationGenerator {
     });
     this.methodAdded("createInitializerFile");
     this.methodAdded("createMigrationFile");
+    this.methodAdded("addTrailsImport");
   }
 
   /** @missingRailsArgs copy_file — PERMANENT */
@@ -48,6 +49,20 @@ export class InstallGenerator extends MigrationGenerator {
       await this.addPaperTrailMigration(`add_object_changes_to_${this.tableName()}`);
     }
     await this.createInitializerFile();
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async addTrailsImport(): Promise<void> {
+    const application = `config/application${this.ext()}`;
+    const statement = 'import "@blazetrails/paper-trail/frameworks/trails.js";\n';
+    const flag = /^import \{[^}]*\} from "@blazetrails\/trailties";\n/m;
+    const path = File.expandPath(application, this.destinationRoot);
+    const content = (await File.isExistAsync(path)) ? await File.readAsync(path) : "";
+    if (flag.test(content) || content.includes(statement)) {
+      await this.injectIntoFile(application, statement, { after: flag });
+    } else {
+      this.say(`Add this line to ${application}:\n\n  ${statement}`, "yellow");
+    }
   }
 
   /** @internal */

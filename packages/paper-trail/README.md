@@ -30,13 +30,13 @@ bin/trails generate paper-trail:install --with-changes
 bin/trails db:migrate
 ```
 
-Then load it in `config/application.ts`, above the application class:
+The install generator adds this line to `config/application.ts`:
 
 ```ts
 import "@blazetrails/paper-trail/frameworks/trails.js";
 ```
 
-**Do not leave this import out.** It adds the controller methods and clears
+**Do not remove it.** It adds the controller methods and clears
 `whodunnit` when a request or job ends. Without it, a request can record the user of
 an earlier one. In Ruby the gem does this itself when Rails is loaded.
 
@@ -203,7 +203,8 @@ await withVersioning(() => article.update({ title: "Third" }));
 - `paper-trail:update-item-subtype` writes a migration that fills in `item_subtype`
   for versions of STI records made before that column existed. If the model's
   inheritance column has changed since, give the old one and the ids it applies to:
-  `"Animal(species):1..4"`.
+  `"Animal(species):1..4"`. `--version-class-name` names the class when it is not
+  `PaperTrail::Version`.
 
 ## Moving from Rails
 

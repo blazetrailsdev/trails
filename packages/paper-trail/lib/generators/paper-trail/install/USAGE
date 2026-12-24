@@ -10,6 +10,8 @@ Examples:
     db/migrate/[TIMESTAMP]_create_versions.ts
     config/initializers/paper-trail.ts
 
+  and add the paper-trail import to config/application.ts
+
   trails generate paper-trail:install --with-changes
 
   This will create:

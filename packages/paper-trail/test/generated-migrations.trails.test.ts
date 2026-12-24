@@ -120,12 +120,10 @@ describe("the install migration", { meta: { versioning: true } }, () => {
     FileUtils.rmRf(File.join(t.destinationRoot, "db/migrate"));
     GeneratedInstallTest.tests(UpdateItemSubtypeGenerator);
     try {
-      await t.runGenerator();
+      await t.runGenerator(["--version-class-name=GeneratedVersion"]);
     } finally {
       GeneratedInstallTest.tests(InstallGenerator);
     }
-    const [file] = Dir.glob(File.join(t.destinationRoot, "db/migrate/*"));
-    File.write(file, File.read(file).replace('"PaperTrail::Version"', '"GeneratedVersion"'));
     await migrate();
     expect(await versions.order("created_at").pluck("item_subtype")).toEqual([
       "Cat",
@@ -133,6 +131,27 @@ describe("the install migration", { meta: { versioning: true } }, () => {
       "Dog",
       "5",
     ]);
+  });
+
+  it("adds the trailtie import to config/application.ts once, after boot", async () => {
+    const application = File.join(t.destinationRoot, "config/application.ts");
+    FileUtils.mkdirP(File.dirname(application));
+    File.write(
+      application,
+      'import "./boot.ts";\n\nimport { Trails } from "@blazetrails/trailties";\n\nexport {};\n',
+    );
+    await t.runGenerator();
+    await t.runGenerator();
+    expect(File.read(application)).toBe(
+      'import "./boot.ts";\n\nimport { Trails } from "@blazetrails/trailties";\n' +
+        'import "@blazetrails/paper-trail/frameworks/trails.js";\n\nexport {};\n',
+    );
+  });
+
+  it("says which import to add when it cannot add it", async () => {
+    expect(await t.runGenerator()).toContain(
+      'Add this line to config/application.ts:\n\n  import "@blazetrails/paper-trail/frameworks/trails.js";',
+    );
   });
 
   it("keeps an existing migration and says so", async () => {
@@ -192,8 +211,12 @@ describe("the update-item-subtype migration", { meta: { versioning: true } }, ()
     ]);
   });
 
-  it("finds no template for another version class, as in the gem", async () => {
+  it("names the migration and the class after --version-class-name", async () => {
     await t.runGenerator(["--version-class-name=CommentVersion"]);
-    await t.assertNoMigration("db/migrate/update_comment_versions_for_item_subtype.ts");
+    await t.assertMigration(
+      "db/migrate/update_comment_versions_for_item_subtype.ts",
+      /class UpdateCommentVersionsForItemSubtype extends/,
+      /constantize\("CommentVersion"\)/,
+    );
   });
 });

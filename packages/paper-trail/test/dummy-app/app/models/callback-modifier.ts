@@ -9,6 +9,8 @@ interface Modifier extends Base {
   deleted: boolean | null;
 }
 
+type Modified = Modifier & typeof InstanceMethods;
+
 const InstanceMethods = {
   async testDestroy(this: Modifier): Promise<void> {
     await this.transaction(async () => {
@@ -31,18 +33,10 @@ CallbackModifier.included(null, function (this: typeof Base) {
   this.tableName = "callback_modifiers";
 });
 
-class ModifierRecord extends ApplicationRecord {
-  declare some_content: string | null;
-  declare deleted: boolean | null;
-  declare testDestroy: () => Promise<void>;
-  declare isFlaggedDeleted: () => boolean;
-
-  static {
-    this.abstractClass = true;
-  }
+export interface BeforeDestroyModifier extends Modified {
+  some_content: string | null;
 }
-
-export class BeforeDestroyModifier extends ModifierRecord {
+export class BeforeDestroyModifier extends ApplicationRecord {
   static {
     constSet(TopLevel, "BeforeDestroyModifier", this);
     include(this, CallbackModifier);
@@ -51,7 +45,27 @@ export class BeforeDestroyModifier extends ModifierRecord {
   }
 }
 
-export class NoArgDestroyModifier extends ModifierRecord {
+export const AfterDestroyModifier: typeof BeforeDestroyModifier | null =
+  Base.belongsToRequiredByDefault
+    ? null
+    : class AfterDestroyModifier extends ApplicationRecord {
+        declare some_content: string | null;
+        declare deleted: boolean | null;
+        declare testDestroy: () => Promise<void>;
+        declare isFlaggedDeleted: () => boolean;
+
+        static {
+          constSet(TopLevel, "AfterDestroyModifier", this);
+          include(this, CallbackModifier);
+          this.hasPaperTrail({ on: [] });
+          this.paperTrail.onDestroy("after");
+        }
+      };
+
+export interface NoArgDestroyModifier extends Modified {
+  some_content: string | null;
+}
+export class NoArgDestroyModifier extends ApplicationRecord {
   static {
     constSet(TopLevel, "NoArgDestroyModifier", this);
     include(this, CallbackModifier);
@@ -60,7 +74,10 @@ export class NoArgDestroyModifier extends ModifierRecord {
   }
 }
 
-export class UpdateModifier extends ModifierRecord {
+export interface UpdateModifier extends Modified {
+  some_content: string | null;
+}
+export class UpdateModifier extends ApplicationRecord {
   static {
     constSet(TopLevel, "UpdateModifier", this);
     include(this, CallbackModifier);
@@ -69,7 +86,10 @@ export class UpdateModifier extends ModifierRecord {
   }
 }
 
-export class CreateModifier extends ModifierRecord {
+export interface CreateModifier extends Modified {
+  some_content: string | null;
+}
+export class CreateModifier extends ApplicationRecord {
   static {
     constSet(TopLevel, "CreateModifier", this);
     include(this, CallbackModifier);
@@ -78,19 +98,13 @@ export class CreateModifier extends ModifierRecord {
   }
 }
 
-export class DefaultModifier extends ModifierRecord {
+export interface DefaultModifier extends Modified {
+  some_content: string | null;
+}
+export class DefaultModifier extends ApplicationRecord {
   static {
     constSet(TopLevel, "DefaultModifier", this);
     include(this, CallbackModifier);
     this.hasPaperTrail();
-  }
-}
-
-export class AfterDestroyModifier extends ModifierRecord {
-  static {
-    constSet(TopLevel, "AfterDestroyModifier", this);
-    include(this, CallbackModifier);
-    this.hasPaperTrail({ on: [] });
-    if (!Base.belongsToRequiredByDefault) this.paperTrail.onDestroy("after");
   }
 }
