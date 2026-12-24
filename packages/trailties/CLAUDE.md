@@ -749,6 +749,12 @@ the loader's module instances under any host. `bin/trails` loads only `ENGINE_PA
 (`rb_define_module`, `vendor/ruby/v3.3.11/class.c:1087`) answers the module the loader made, or
 makes it, and `constSet` seats `Engine` on it. The loader then descends into the module it finds.
 
+`requireApplicationBang` loads `ENGINE_PATH` with `Kernel.require` and `APP_PATH` with `loadIseqEval`, where
+Rails `require`s both (`vendor/rails/v8.1.4.1/railties/lib/rails/command/actions.rb:14-15`). `Kernel.require`
+imports a file under a URL of its own. `lib/<name>.ts` requires the engine the same way and gets that instance,
+but `config/environment.ts` imports `./application.ts` statically, so a required `APP_PATH` would evaluate and
+register the application twice.
+
 ## A non-isolated engine's generated class reads its parent through the loader (`ApplicationController` in a `--full` plugin)
 
 In a non-isolated engine, `class DashboardController < ApplicationController`

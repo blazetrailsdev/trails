@@ -3523,6 +3523,15 @@ describe("rbDefineModule", () => {
   it("refuses a name that a class holds", () => {
     expect(() => rbDefineModule("Object")).toThrow("Object is not a module (Class)");
   });
+
+  it("answers a module ported as a class and refuses a value that is no module", () => {
+    class ClassModule {
+      static readonly [classModule] = true;
+    }
+    const outer = defineModule({ ClassModule, VERSION: "1.0" });
+    expect(rbDefineModuleUnder(outer, "ClassModule")).toBe(ClassModule);
+    expect(() => rbDefineModuleUnder(outer, "VERSION")).toThrow("is not a module (String)");
+  });
 });
 
 describe("extend with an [inherited] member", () => {

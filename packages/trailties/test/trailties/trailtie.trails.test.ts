@@ -1,7 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { resetLoadHooks, runLoadHooks } from "@blazetrails/activesupport";
+import { onLoad, resetLoadHooks, runLoadHooks } from "@blazetrails/activesupport";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { Application } from "../../lib/application.js";
+import { Trails } from "../../lib/trails.js";
 import { Trailtie, resetTrailtieRegistry } from "../../lib/trailtie.js";
 import { Configuration } from "../../lib/trailtie/configuration.js";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Configurable } from "../../lib/trailtie/configurable.js";
 
@@ -25,6 +29,24 @@ describe("Trailtie (trails-only)", () => {
     Trailtie.register(C);
     await C.instance().runConsoleBlocks({});
     expect(ran).toEqual(["p"]);
+  });
+
+  it("runs inherited for an unregistered superclass first, at its subclass's call site", async () => {
+    const appClass = Trails.appClass;
+    const configured: unknown[] = [];
+    onLoad("before_configuration", { yield: true }, (base: unknown) => configured.push(base));
+    const root = Dir.mktmpdir("inherited");
+    try {
+      class BaseApp extends Application {}
+      class App extends BaseApp {}
+      Application.register(App, root);
+      expect(configured).toEqual([BaseApp, App]);
+      expect([BaseApp.calledFrom(), App.calledFrom()]).toEqual([root, root]);
+      expect(Trails.appClass).toBe(App);
+    } finally {
+      Trails.appClass = appClass;
+      await FileUtils.rmRfAsync(root);
+    }
   });
 
   const HOOKS = [

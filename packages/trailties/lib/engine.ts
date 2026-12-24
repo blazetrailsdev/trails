@@ -90,8 +90,11 @@ export class Engine extends Trailtie {
   }
 
   static override register(base: typeof Trailtie, calledFrom?: string): void {
-    if (calledFrom !== undefined && !base.isAbstractRailtie()) {
-      (base as typeof Engine).calledFrom(calledFrom);
+    if (calledFrom !== undefined) {
+      for (let klass = base as typeof Engine; !klass.isAbstractRailtie();) {
+        if (klass === base || klass.calledFrom() === undefined) klass.calledFrom(calledFrom);
+        klass = Object.getPrototypeOf(klass) as typeof Engine;
+      }
     }
     super.register(base);
   }

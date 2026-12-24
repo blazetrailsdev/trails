@@ -37,6 +37,14 @@
       "types": "./dist/rack/logger.d.ts",
       "default": "./dist/rack/logger.js"
     },
+    "./engine/lazy-route-set": {
+      "types": "./dist/engine/lazy-route-set.d.ts",
+      "default": "./dist/engine/lazy-route-set.js"
+    },
+    "./trailtie/configurable": {
+      "types": "./dist/trailtie/configurable.d.ts",
+      "default": "./dist/trailtie/configurable.js"
+    },
     "./trailties/*": {
       "types": "./dist/trailties/*.d.ts",
       "default": "./dist/trailties/*.js"

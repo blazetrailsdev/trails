@@ -451,15 +451,24 @@ function remappedLanguageService(
     const [statement] = tsLib.createSourceFile("", line, tsLib.ScriptTarget.Latest).statements;
     return statement && tsLib.isImportDeclaration(statement) ? statement.importClause : undefined;
   };
+  const insertedImports = (
+    fileName: string,
+    edits: readonly ts.TextChange[],
+  ): { specifier: string; change: ts.TextChange }[] => {
+    const text = entry(fileName)?.text;
+    if (text === undefined) return [];
+    const starts = edits
+      .filter((e) => dropped(fileName, e.span))
+      .map((e) => text.lastIndexOf("\n", e.span.start - 1) + 1);
+    return [...new Set(starts)].flatMap((start) => insertedImport(fileName, edits, start) ?? []);
+  };
   const insertedImport = (
     fileName: string,
     edits: readonly ts.TextChange[],
+    start: number,
   ): { specifier: string; change: ts.TextChange } | undefined => {
-    const v = entry(fileName);
-    const at = edits.find((e) => dropped(fileName, e.span))?.span.start;
-    if (v === undefined || at === undefined) return undefined;
-    const start = v.text.lastIndexOf("\n", at - 1) + 1;
-    const end = v.text.indexOf("\n", at);
+    const v = entry(fileName)!;
+    const end = v.text.indexOf("\n", start);
     const line = v.text.slice(start, end);
     const inserted = /^import type .+ from "(.+)";$/u.exec(line);
     if (inserted === null) return undefined;
@@ -476,13 +485,14 @@ function remappedLanguageService(
         ? clause.namedBindings.elements
         : [];
     const clause = importClause(edited);
-    if (clause === undefined || clause.isTypeOnly) return undefined;
+    if (clause === undefined) return undefined;
+    const isType = (e: ts.ImportSpecifier): boolean => clause.isTypeOnly || e.isTypeOnly;
     const held = new Set(elements(importClause(line)).map((e) => e.name.text));
     const names = elements(clause)
-      .filter((e) => !e.isTypeOnly || !held.has(e.name.text))
-      .map((e) => `${e.isTypeOnly ? "type " : ""}${e.name.text}`);
+      .filter((e) => !isType(e) || !held.has(e.name.text))
+      .map((e) => `${isType(e) ? "type " : ""}${e.name.text}`);
     const binding = [
-      ...(clause.name === undefined ? [] : [clause.name.text]),
+      ...(clause.name === undefined || clause.isTypeOnly ? [] : [clause.name.text]),
       ...(names.length === 0 ? [] : [`{ ${names.join(", ")} }`]),
     ].join(", ");
     if (binding === "") return undefined;
@@ -516,9 +526,8 @@ function remappedLanguageService(
     };
   };
   const changes = (fileName: string, edits: readonly ts.TextChange[]): ts.TextChange[] => {
-    const added = insertedImport(fileName, edits)?.change;
     return [
-      ...(added === undefined ? [] : [added]),
+      ...insertedImports(fileName, edits).map((e) => e.change),
       ...edits
         .filter((e) => !dropped(fileName, e.span))
         .map((e) => ({ ...e, span: span(fileName, e.span) })),
@@ -527,9 +536,7 @@ function remappedLanguageService(
   const fileChanges = (edits: readonly ts.FileTextChanges[]): ts.FileTextChanges[] =>
     edits.map((e) => ({ ...e, textChanges: changes(e.fileName, e.textChanges) }));
   const codeAction = <T extends ts.CodeAction>(action: T): T => {
-    const added = action.changes
-      .map((c) => insertedImport(c.fileName, c.textChanges))
-      .find((found) => found !== undefined);
+    const [added] = action.changes.flatMap((c) => insertedImports(c.fileName, c.textChanges));
     return {
       ...action,
       ...(added && { description: `Add import from "${added.specifier}"` }),

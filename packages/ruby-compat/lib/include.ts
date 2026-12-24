@@ -260,7 +260,13 @@ function _defineModuleAt(outer: object, name: string, cpath: string): { readonly
   }
   const table = outer as Record<string, object>;
   const mod = Object.hasOwn(outer, name) ? table[name] : (TopLevel as Record<string, object>)[name];
-  if (typeof mod === "function") throw new TypeError(`${cpath} is not a module (Class)`);
+  const isModule =
+    typeof mod === "function"
+      ? Object.hasOwn(mod, classModule)
+      : typeof mod === "object" && mod !== null && isModuleObject(mod);
+  if (!isModule) {
+    throw new TypeError(`${cpath} is not a module (${rbObjClassname(mod)})`);
+  }
   return mod as { readonly name: string };
 }
 

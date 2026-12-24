@@ -521,11 +521,16 @@ describe("activerecord-cli ts-plugin positions", { timeout: 30_000 }, () => {
     .replace(
       "extends ApplicationRecord {\n",
       "extends ApplicationRecord {\n  declare nickname: string;\n",
-    )}export const broken: number = "x";\nexport const   spaced = 1;\nexport const fixed = brokn;\n// TODO: later\nexport function callee(): number {\n  return [1].length;\n}\nexport const caller = (): number => callee();\nexport type Attrs = HashWithIndiff;\nexport const favorite = () => Follow;\nexport const follower = () => Follo;\nexport const signIn = (user: User): string | null => user.login;\n`;
+    )}export const broken: number = "x";\nexport const   spaced = 1;\nexport const fixed = brokn;\n// TODO: later\nexport function callee(): number {\n  return [1].length;\n}\nexport const caller = (): number => callee();\nexport type Attrs = HashWithIndiff;\nexport const favorite = () => Follow;\nexport const follower = () => Follo;\nexport const signIn = (user: User): string | null => user.login;\nexport type Kinds = [FollowKind, TweetKind];\n`;
 
   function service(): ts.LanguageService {
     const roots = [...ts.sys.readDirectory(`${app}/app/models`, [".ts"]), `${app}/db/schema.ts`];
-    const read = (f: string) => (f === user ? userText : ts.sys.readFile(f));
+    const read = (f: string) => {
+      const kind = /\/models\/(follow|tweet)\.ts$/u.exec(f)?.[1];
+      if (kind === undefined) return f === user ? userText : ts.sys.readFile(f);
+      const name = kind === "follow" ? "FollowKind" : "TweetKind";
+      return `${ts.sys.readFile(f)}export type ${name} = "a";\n`;
+    };
     const host: ts.LanguageServiceHost = {
       getScriptFileNames: () => roots,
       getScriptVersion: () => "1",
@@ -799,6 +804,19 @@ describe("activerecord-cli ts-plugin positions", { timeout: 30_000 }, () => {
         description: 'Add import from "./follow.ts"',
         changes: [{ fileName: user, textChanges: [followImport] }],
       },
+    ]);
+  });
+
+  it("adds an import for each inserted line that a fix-all edits", () => {
+    const at = userText.indexOf("FollowKind");
+    const options = ts.getDefaultFormatCodeSettings("\n");
+    const [fix] = ls.getCodeFixesAtPosition(user, at, at + 10, [2304], options, {});
+    const scope = { type: "file", fileName: user } as const;
+    const { changes } = ls.getCombinedCodeFix(scope, "fixMissingImport", options, {});
+    expect(fix.description).toBe('Add import from "./follow.ts"');
+    expect(changes[0].textChanges.map((c) => c.newText).sort()).toEqual([
+      'import { type FollowKind } from "./follow.ts";\n',
+      'import { type TweetKind } from "./tweet.ts";\n',
     ]);
   });
 
