@@ -2,7 +2,7 @@ import "@blazetrails/actionpack";
 import type { MiddlewareStack } from "@blazetrails/actionpack/action-dispatch";
 import { Application, Trails } from "@blazetrails/trailties";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import "../lib/rack-timeout.js";
+import { Trailtie } from "@blazetrails/rack-timeout/timeout/trails";
 
 describe("Rack::Timeout::Trailtie", () => {
   const env = String(Trails.env);
@@ -32,7 +32,6 @@ describe("Rack::Timeout::Trailtie", () => {
 
   it("does not insert it in the test environment", async () => {
     Trails.env = "test";
-    const { Trailtie } = await import("../lib/timeout/trails.js");
     const before = names();
     const initializer = Trailtie.initializers.find((i) => i.name === "rack-timeout.prepend")!;
     await initializer.bind(Trails.application!).run(Trails.application);

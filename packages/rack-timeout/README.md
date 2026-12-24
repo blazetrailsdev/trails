@@ -8,13 +8,21 @@ request lifecycle, settings, observers and logging.
 
 ## Usage
 
-In a trails app, importing the package after `@blazetrails/trailties` inserts the
-middleware with the default timeout of 15 seconds, except in the test
-environment. To choose the position yourself, import only the base:
+In a trails app, import the trailtie. It inserts the middleware with the default
+timeout of 15 seconds, except in the test environment:
 
 ```ts
-import "@blazetrails/rack-timeout/timeout/base";
-import { Timeout } from "@blazetrails/rack-timeout/timeout/core";
+import "@blazetrails/rack-timeout/timeout/trails";
+```
+
+The gem requires its railtie itself when Rails is loaded. A JavaScript module can
+only load another conditionally with a top-level `await`, which `require()` cannot
+load, so here the import is yours to write.
+
+To choose the position yourself, import the package without the trailtie:
+
+```ts
+import { Timeout } from "@blazetrails/rack-timeout";
 
 app.config.middleware.insertBefore(Rack.Runtime, Timeout, { serviceTimeout: 15 });
 ```
