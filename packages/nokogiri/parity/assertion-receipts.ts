@@ -10,23 +10,6 @@ export const nokogiri: Record<string, AssertionReceipt[]> = {
         reason:
           'html4/test_document_encoding.rb:16 `assert_equal("Shift_JIS", doc.to_html.encoding.name)` — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
       },
-      {
-        kind: "assert_match",
-        value: "s:UTF-8",
-        as: null,
-        reason:
-          'html4/test_document_encoding.rb:20 `assert_match("UTF-8", doc.to_html(encoding: "UTF-8").encoding.name)` — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
-      },
-    ],
-  "nokogiri:html4/test_document_encoding.rb › TestNokogiriHtmlDocument › Nokogiri::HTML4::Document › Encoding › encoding without charset":
-    [
-      {
-        kind: "assert_match",
-        value: "s:UTF-8",
-        as: null,
-        reason:
-          'html4/test_document_encoding.rb:30 `assert_match("UTF-8", doc.to_html(encoding: "UTF-8").encoding.name)` — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
-      },
     ],
   "nokogiri:xml/sax/test_parser.rb › TestCase › Nokogiri::XML::SAX::Parser › encoding › overrides the UTF-8 document's encoding when set via initializer":
     [

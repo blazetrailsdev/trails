@@ -869,6 +869,13 @@ export class Node {
     return this.serialize(options);
   }
 
+  writeHtmlTo(
+    io: StringIO<string | Uint8Array>,
+    options: { saveWith?: number; encoding?: string | null; indent?: number } = {},
+  ): StringIO<string | Uint8Array> {
+    return this.writeFormatTo(SaveOptions.DEFAULT_HTML, io, options);
+  }
+
   writeXhtmlTo(
     io: StringIO<string | Uint8Array>,
     options: { saveWith?: number; encoding?: string | null; indent?: number } = {},

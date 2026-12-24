@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { File, StringIO, forceEncoding } from "@blazetrails/ruby-compat";
+import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { HTML4, Nokogiri } from "../../lib/index.js";
 
 const ASSETS_DIR = "vendor/nokogiri/v1.19.7/test/files";
@@ -34,6 +35,7 @@ describe("TestNokogiriHtmlDocument", () => {
 
         expect(doc.toHtml({ encoding: "UTF-8" })).toMatch(hello);
         expect(doc.toHtml({ encoding: "UTF-8" })).toMatch("UTF-8");
+        expect(rbObjEncoding(doc.toHtml({ encoding: "UTF-8" })).name).toMatch("UTF-8");
       });
 
       it("encoding without charset", () => {
@@ -43,6 +45,7 @@ describe("TestNokogiriHtmlDocument", () => {
 
         expect(doc.content).toMatch(hello);
         expect(doc.toHtml({ encoding: "UTF-8" })).toMatch(hello);
+        expect(rbObjEncoding(doc.toHtml({ encoding: "UTF-8" })).name).toMatch("UTF-8");
       });
 
       it("default to encoding from string", () => {
