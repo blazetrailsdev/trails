@@ -71,7 +71,7 @@ describe("buildViews initializers", () => {
     expect(ran).toEqual(["active_storage.attached", "load_config_initializers", "report"]);
     expect(app.isInitialized()).toBe(true);
     expect(global.TrailsTscAudit).toBeDefined();
-  }, 30_000);
+  });
 
   it("does not initialize an application that is already initialized", async () => {
     const cwd = scratchApp();
@@ -83,7 +83,7 @@ describe("buildViews initializers", () => {
 
     expect(ran).toEqual([]);
     expect(global.TrailsTscAudit).toBeUndefined();
-  }, 30_000);
+  });
 
   it("types a view's route helpers from the drawn named routes", async () => {
     const cwd = scratchApp();
@@ -122,7 +122,7 @@ describe("buildViews initializers", () => {
       .map((d) => `${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`);
     expect(codes).toHaveLength(1);
     expect(codes[0]).toMatch(/^2339 Property 'reportsPath' does not exist/);
-  }, 30_000);
+  });
 
   it("scopes an isolated engine's route helpers to its namespace and the mounted proxy", async () => {
     const cwd = scratchApp();
@@ -252,5 +252,5 @@ export class HostTest {
     expect(shim("audits/show")).toContain(
       "{ auditsPath(...args: unknown[]): string; readonly bukkits",
     );
-  }, 30_000);
+  });
 });

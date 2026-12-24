@@ -894,6 +894,7 @@ jobs:
           scripts/non-transactional-row-writes.test.ts
           scripts/package-files-field.test.ts
           scripts/package-publish-shape.test.ts
+          scripts/vitest-package-root-alias.test.ts
           scripts/typescript-prerelease-pin.test.ts
           scripts/release-bootstrap.test.ts
           scripts/release-lockstep.test.ts

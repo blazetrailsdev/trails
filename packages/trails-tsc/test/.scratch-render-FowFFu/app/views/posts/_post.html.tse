@@ -1,0 +1,1 @@
+<%# locals: (post:) %><%! types: { post: { title: string } } !%><li><%= post.title %></li>

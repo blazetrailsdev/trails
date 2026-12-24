@@ -38,7 +38,7 @@ describe("watchViews", () => {
     } finally {
       handle.close();
     }
-  }, 30_000);
+  });
 
   it("touches a changed template after its module is emitted, once", async () => {
     const cwd = mkScratch();
@@ -64,7 +64,7 @@ describe("watchViews", () => {
     } finally {
       handle.close();
     }
-  }, 30_000);
+  });
 
   it("settles when two watchers share the views and the output", async () => {
     const cwd = mkScratch();
@@ -100,7 +100,7 @@ describe("watchViews", () => {
       clearInterval(served);
       for (const handle of handles) handle.close();
     }
-  }, 30_000);
+  });
 
   it("rebuilds a template of any registered handler", async () => {
     const cwd = mkScratch();
@@ -116,7 +116,7 @@ describe("watchViews", () => {
     } finally {
       handle.close();
     }
-  }, 30_000);
+  });
 
   it("rebuilds a template saved again right after its touch", async () => {
     const cwd = mkScratch();
@@ -137,7 +137,7 @@ describe("watchViews", () => {
     } finally {
       handle.close();
     }
-  }, 30_000);
+  });
 
   it("creates the views dir if missing and surfaces build errors", async () => {
     const cwd = mkScratch();

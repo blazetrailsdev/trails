@@ -1,0 +1,1 @@
+<%= render({ partial: "posts/post", locals: { item: 1 } }) %><%= render("posts/post", { item: 1 }) %>

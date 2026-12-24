@@ -401,7 +401,7 @@ describe("trails-tsc .jbuilder views", () => {
       Template.unregisterTemplateHandler("jbuilder");
       fs.rmSync(root, { recursive: true, force: true });
     }
-  }, 30_000);
+  });
 });
 
 describe("trails-tsc transitive extends — Phase 1b.3", () => {
@@ -618,7 +618,7 @@ describe("trails-tsc --build composite projects — Phase 1b.5", () => {
       const authorDts = fs.readFileSync(path.join(dir, "models", "dist", "author.d.ts"), "utf8");
       expect(authorDts).toContain("bio");
     });
-  }, 30_000);
+  });
 });
 
 describe("trails-tsc — schemaColumnsByTable (Phase R.3)", () => {

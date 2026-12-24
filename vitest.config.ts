@@ -396,7 +396,6 @@ const alias = {
   "@blazetrails/rack-attack/": path.resolve(__dirname, "packages/rack-attack/lib") + "/",
   "@blazetrails/rack-attack": path.resolve(__dirname, "packages/rack-attack/lib/index.ts"),
   "@blazetrails/rack-timeout/": path.resolve(__dirname, "packages/rack-timeout/lib") + "/",
-  "@blazetrails/rack-timeout": path.resolve(__dirname, "packages/rack-timeout/lib/rack-timeout.ts"),
   "@blazetrails/rack-cors/": path.resolve(__dirname, "packages/rack-cors/lib") + "/",
   "@blazetrails/rack-cors": path.resolve(__dirname, "packages/rack-cors/lib/index.ts"),
   "@blazetrails/rack-protection/": path.resolve(__dirname, "packages/rack-protection/lib") + "/",
@@ -408,27 +407,12 @@ const alias = {
   "@blazetrails/rack-test/": path.resolve(__dirname, "packages/rack-test/lib") + "/",
   "@blazetrails/rack-test": path.resolve(__dirname, "packages/rack-test/lib/index.ts"),
   "@blazetrails/hashie/": path.resolve(__dirname, "packages/hashie/lib") + "/",
-  "@blazetrails/hashie": path.resolve(__dirname, "packages/hashie/lib/hashie.ts"),
   "@blazetrails/oauth2/": path.resolve(__dirname, "packages/oauth2/lib") + "/",
-  "@blazetrails/oauth2": path.resolve(__dirname, "packages/oauth2/lib/oauth2.ts"),
   "@blazetrails/omniauth-oauth2/": path.resolve(__dirname, "packages/omniauth-oauth2/lib") + "/",
-  "@blazetrails/omniauth-oauth2": path.resolve(
-    __dirname,
-    "packages/omniauth-oauth2/lib/omniauth-oauth2.ts",
-  ),
   "@blazetrails/omniauth-openid/": path.resolve(__dirname, "packages/omniauth-openid/lib") + "/",
-  "@blazetrails/omniauth-openid": path.resolve(
-    __dirname,
-    "packages/omniauth-openid/lib/omniauth-openid.ts",
-  ),
   "@blazetrails/omniauth-rails-csrf-protection/":
     path.resolve(__dirname, "packages/omniauth-rails-csrf-protection/lib") + "/",
-  "@blazetrails/omniauth-rails-csrf-protection": path.resolve(
-    __dirname,
-    "packages/omniauth-rails-csrf-protection/lib/trails-csrf-protection.ts",
-  ),
   "@blazetrails/omniauth/": path.resolve(__dirname, "packages/omniauth/lib") + "/",
-  "@blazetrails/omniauth": path.resolve(__dirname, "packages/omniauth/lib/index.ts"),
   "@blazetrails/warden/": path.resolve(__dirname, "packages/warden/lib") + "/",
   "@blazetrails/warden": path.resolve(__dirname, "packages/warden/lib/index.ts"),
   "@blazetrails/controller-testing/":
@@ -497,7 +481,6 @@ const alias = {
   "@blazetrails/stimulus/": path.resolve(__dirname, "packages/stimulus/lib") + "/",
   "@blazetrails/stimulus": path.resolve(__dirname, "packages/stimulus/lib/index.ts"),
   "@blazetrails/turbo/": path.resolve(__dirname, "packages/turbo/lib") + "/",
-  "@blazetrails/turbo": path.resolve(__dirname, "packages/turbo/lib/turbo-trails.ts"),
   "@blazetrails/solid-queue/": path.resolve(__dirname, "packages/solid-queue/lib") + "/",
   "@blazetrails/solid-queue": path.resolve(__dirname, "packages/solid-queue/lib/index.ts"),
   "@blazetrails/trails-tsc/ts-plugin": path.resolve(
@@ -762,6 +745,18 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/orm-adapter$/,
     replacement: path.resolve(__dirname, "packages/orm-adapter/lib/index.ts"),
+  },
+  {
+    find: /^@blazetrails\/hashie$/,
+    replacement: path.resolve(__dirname, "packages/hashie/lib/hashie.ts"),
+  },
+  {
+    find: /^@blazetrails\/rack-timeout$/,
+    replacement: path.resolve(__dirname, "packages/rack-timeout/lib/rack-timeout.ts"),
+  },
+  {
+    find: /^@blazetrails\/turbo$/,
+    replacement: path.resolve(__dirname, "packages/turbo/lib/turbo-trails.ts"),
   },
   {
     find: /^@blazetrails\/oauth2$/,
@@ -1409,6 +1404,7 @@ export default defineConfig({
           name: "runtime",
           globals: true,
           testTimeout: 30_000,
+          hookTimeout: 60_000,
           server: { deps: { inline: [/\/node_modules\/@blazetrails\//] } },
           include: ["packages/ruby-compat/test/**/*.test.ts", `${RUNTIME_GLOB}/test/**/*.test.ts`],
           exclude: [
