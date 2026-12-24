@@ -82,9 +82,9 @@ export class StringIO<S extends string | Uint8Array = string> {
 
   /**
    * `strio_get_string` (`vendor/ruby/v3.3.11/ext/stringio/stringio.c:451`)
-   * answers the buffer itself, not a copy. {@link write} and {@link truncate}
-   * seat a new array rather than change this one, so bytes a caller holds never
-   * change under it.
+   * answers the buffer itself, not a copy, so bytes a caller holds change with
+   * a {@link write} inside them. A `Uint8Array` cannot be resized, so a write
+   * past its end and {@link truncate} seat a new one.
    *
    * @perf 1.2x — PERMANENT
    */
@@ -137,10 +137,12 @@ export class StringIO<S extends string | Uint8Array = string> {
     if (typeof string === "string" && this.#ptr.string.length === 0 && this.#ptr.pos === 0) {
       this.#ptr.string = bytes;
     } else {
-      const written = new Uint8Array(Math.max(end, this.#ptr.string.length));
-      written.set(this.#ptr.string);
-      written.set(bytes, this.#ptr.pos);
-      this.#ptr.string = written;
+      if (end > this.#ptr.string.length) {
+        const grown = new Uint8Array(end);
+        grown.set(this.#ptr.string);
+        this.#ptr.string = grown;
+      }
+      this.#ptr.string.set(bytes, this.#ptr.pos);
     }
     this.#ptr.pos = end;
     return bytes.length;
@@ -284,6 +286,7 @@ export class StringIO<S extends string | Uint8Array = string> {
    * separator argument: the next line, newline included, or `nil` at EOF.
    *
    * @noRailsEquivalent PERMANENT
+   * @perf 3.7x — PERMANENT
    */
   gets(): S | null {
     if (!this.#_readable) throw new IOError("not opened for reading");

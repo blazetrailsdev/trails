@@ -54,14 +54,14 @@ describe("StringIO", () => {
     expect(io3.string()).toBe("abZ");
   });
 
-  it("keeps the bytes a caller holds through a later write", () => {
+  it("writes into the bytes a caller holds", () => {
     const io = new StringIO<Uint8Array>(new Uint8Array(0));
     io.write("abc");
     const held = io.string();
     io.rewind();
     io.write("XY");
-    expect(held).toEqual(b("abc"));
-    expect(io.string()).toEqual(b("XYc"));
+    expect(held).toEqual(b("XYc"));
+    expect(io.string()).toBe(held);
   });
 
   it("copies the bytes it is given to write", () => {
