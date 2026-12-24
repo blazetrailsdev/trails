@@ -9,14 +9,12 @@ describe("defer_drain behavior", () => {
     const hex = () => SecureRandom.hex(3);
     const servers = (client: Client): Base[] => client["ring"]().servers;
     const isPending = (client: Client) => servers(client).some((s) => s.isQuietResponsesPending());
-
     async function deferredClient(options: ClientOptions = { deferDrain: true }): Promise<Client> {
       const dc = twoServerClient(options);
       await dc.close();
       await dc.flush();
       return dc;
     }
-
     function countNoopBarriers(client: Client): { sum: number } {
       const counts = { sum: 0 };
       for (const server of servers(client)) {
@@ -28,7 +26,6 @@ describe("defer_drain behavior", () => {
       }
       return counts;
     }
-
     async function keyOn(client: Client, server: Base, prefix: string): Promise<string> {
       for (let i = 1; ; i++) {
         if ((await client["ring"]().serverForKey(`${prefix}${i}`)) === server) return prefix + i;

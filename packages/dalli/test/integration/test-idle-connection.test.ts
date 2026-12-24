@@ -5,7 +5,6 @@ import { memcached } from "../utils/memcached-manager.js";
 
 describe("A connection the server closed while it was idle", () => {
   const port = 31_778;
-
   async function withIdleTimeoutServer(
     clientOptions: ClientOptions,
     block: (client: Client) => Promise<void>,
@@ -14,7 +13,6 @@ describe("A connection the server closed while it was idle", () => {
     const run = (client: Client) => client.flush().then(() => block(client));
     await memcached(port, () => withClosedClient(`localhost:${port}`, options, run), 1);
   }
-
   async function waitForServerClose(client: Client): Promise<void> {
     const sock = client["ring"]().servers[0]["_connectionManager"].sock as { _socket?: unknown };
     await vi.waitUntil(() => sock._socket === undefined, { timeout: 15_000, interval: 200 });
