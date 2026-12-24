@@ -4,12 +4,6 @@ import { Logger } from "@blazetrails/activesupport";
 import { PaperTrail, type VersionRecord } from "@blazetrails/paper-trail";
 import { Animal, Cat, Dog, NamelessAnimal } from "../dummy-app/app/models.js";
 
-async function reifiedNames(versions: VersionRecord[]): Promise<(string | null)[]> {
-  const names: (string | null)[] = [];
-  for (const v of versions) names.push((await v.reify())?.constructor.name ?? null);
-  return names;
-}
-
 const hasName = (record: Animal) => record.hasAttribute("name");
 
 describe("Animal", { meta: { versioning: true } }, () => {
@@ -52,12 +46,20 @@ describe("Animal", { meta: { versioning: true } }, () => {
     const dogVersions = PaperTrail.Version.where({ item_id: dog.id }).order("created_at");
     expect(await dogVersions.count()).toBe(4);
     expect(await (await dogVersions.first())!.reify()).toBeNull();
-    expect(await reifiedNames(await dogVersions.toArray())).toEqual([null, "Dog", "Dog", "Dog"]);
+    expect(
+      await Promise.all(
+        (await dogVersions.toArray()).map(async (v) => (await v.reify())?.constructor.name ?? null),
+      ),
+    ).toEqual([null, "Dog", "Dog", "Dog"]);
 
     const catVersions = PaperTrail.Version.where({ item_id: cat.id }).order("created_at");
     expect(await catVersions.count()).toBe(4);
     expect(await (await catVersions.first())!.reify()).toBeNull();
-    expect(await reifiedNames(await catVersions.toArray())).toEqual([null, "Cat", "Cat", "Cat"]);
+    expect(
+      await Promise.all(
+        (await catVersions.toArray()).map(async (v) => (await v.reify())?.constructor.name ?? null),
+      ),
+    ).toEqual([null, "Cat", "Cat", "Cat"]);
   });
 
   it("allows the inheritance_column (species) to be updated", async () => {

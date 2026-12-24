@@ -30,7 +30,7 @@ describe.runIf(await JsonVersion.tableExists())(
 
       describe("with invalid arguments", () => {
         it("raises an error", () => {
-          expect(() => JsonVersion.whereObject(":foo" as never)).toThrow(ArgumentError);
+          expect(() => JsonVersion.whereObject("foo" as never)).toThrow(ArgumentError);
           expect(() => JsonVersion.whereObject([] as never)).toThrow(ArgumentError);
         });
       });
@@ -69,7 +69,7 @@ describe.runIf(await JsonVersion.tableExists())(
 
       describe("with invalid arguments", () => {
         it("raises an error", () => {
-          expect(() => JsonVersion.whereObjectChanges(":foo" as never)).toThrow(ArgumentError);
+          expect(() => JsonVersion.whereObjectChanges("foo" as never)).toThrow(ArgumentError);
           expect(() => JsonVersion.whereObjectChanges([] as never)).toThrow(ArgumentError);
         });
       });

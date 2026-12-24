@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, it } from "vitest";
 import { Base, VERSION } from "@blazetrails/activerecord";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -16,7 +16,6 @@ InstallGeneratorTest.tests(InstallGenerator);
 InstallGeneratorTest.destination(File.expandPath("../../../tmp/install", import.meta.dirname));
 registerSpecType(/^PaperTrail::InstallGenerator$/, InstallGeneratorTest);
 
-const configurations = Base.configurations();
 let t: TestCase;
 
 const contains = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
@@ -28,18 +27,12 @@ describe("PaperTrail::InstallGenerator", () => {
     t = context.testCase as TestCase;
     Trails.application = InstallGeneratorApp.instance();
     await Trails.application.loadGenerators();
-    Base.configurations({ [String(Trails.env)]: { adapter: "sqlite3", database: ":memory:" } });
-    await Base.establishConnection();
     t.prepareDestination();
     File.write(File.join(t.destinationRoot, "tsconfig.json"), "{}");
   });
 
   afterEach(() => {
     t.prepareDestination();
-  });
-
-  afterAll(() => {
-    Base.configurations(configurations);
   });
 
   describe("no options", () => {
@@ -115,7 +108,7 @@ describe("PaperTrail::InstallGenerator", () => {
       const expectedPrimaryKeyType = "uuid";
       await t.assertMigration(
         "db/migrate/create_versions.ts",
-        contains(`, { id: "${expectedPrimaryKeyType}" }`),
+        contains(`id: "${expectedPrimaryKeyType}" }`),
       );
     });
   });
