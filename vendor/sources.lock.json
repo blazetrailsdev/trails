@@ -49,8 +49,8 @@
       "sha": "9ea459de9aec5f1217ad738c58e0d23fb9f5beaa"
     },
     "devise-i18n": {
-      "ref": "v1.12.1",
-      "sha": "f2713666732f5fb86bf4aa716c9a6c2b27828ca5"
+      "ref": "v1.16.1",
+      "sha": "5f0b37f6170088443b49bac1e7e07af1aed9784a"
     },
     "devise-passwordless": {
       "ref": "v1.1.0",

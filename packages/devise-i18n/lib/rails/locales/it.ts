@@ -27,7 +27,7 @@ export const it: Record<string, unknown> = {
         updated_at: "Aggiornato il",
       },
     },
-    models: { user: { one: "Utente", other: "Utenti" } },
+    models: { user: { one: null, many: null, other: null } },
   },
   devise: {
     confirmations: {
@@ -155,10 +155,7 @@ export const it: Record<string, unknown> = {
         sign_in_with_provider: "Accedi con %{provider}",
         sign_up: "Registrati",
       },
-      minimum_password_length: {
-        one: "(minimo %{count} carattere)",
-        other: "(minimo %{count} caratteri)",
-      },
+      minimum_password_length: { one: null, many: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Invia di nuovo le istruzioni per lo sblocco" },
@@ -177,10 +174,7 @@ export const it: Record<string, unknown> = {
       expired: "è scaduto, si prega di richiederne uno nuovo",
       not_found: "non trovato",
       not_locked: "non era bloccato",
-      not_saved: {
-        one: "Non posso salvare questo %{resource}: 1 errore",
-        other: "Non posso salvare questo %{resource}: %{count} errori.",
-      },
+      not_saved: { one: null, many: null, other: null },
     },
   },
 };

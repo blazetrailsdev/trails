@@ -27,7 +27,7 @@ export const th: Record<string, unknown> = {
         updated_at: "แก้ไขเมื่อ",
       },
     },
-    models: { user: "ผู้ใช้งาน" },
+    models: { user: { other: "ผู้ใช้งาน" } },
   },
   devise: {
     confirmations: {
@@ -146,7 +146,7 @@ export const th: Record<string, unknown> = {
         sign_in_with_provider: "เข้าสู่ระบบด้วย %{provider}",
         sign_up: "สมัครสมาชิก",
       },
-      minimum_password_length: "(จำนวนตัวอักษรขั้นต่ำ %{count} ตัวอักษร)",
+      minimum_password_length: { other: "(จำนวนตัวอักษรขั้นต่ำ %{count} ตัวอักษร)" },
     },
     unlocks: {
       new: { resend_unlock_instructions: "ส่งคำขอปลดล็อคอีกครั้ง" },
@@ -162,7 +162,7 @@ export const th: Record<string, unknown> = {
       expired: "การยืนยันหมดอายุแล้ว กรุณาขอใหม่อีกครั้ง",
       not_found: "ไม่พบ",
       not_locked: "ไม่ถูกล็อก",
-      not_saved: "%{count} ผิดพลาด %{resource} นี้ถูกห้ามบันทึก:",
+      not_saved: { other: "%{count} ผิดพลาด %{resource} นี้ถูกห้ามบันทึก:" },
     },
   },
 };

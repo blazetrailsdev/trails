@@ -27,7 +27,7 @@ const locale: Record<string, unknown> = {
         updated_at: "Aktualisiert am",
       },
     },
-    models: { user: "Benutzer" },
+    models: { user: { one: "Benutzer", other: "Benutzer" } },
   },
   devise: {
     confirmations: {

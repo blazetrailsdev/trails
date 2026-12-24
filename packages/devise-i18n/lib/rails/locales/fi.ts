@@ -27,7 +27,7 @@ export const fi: Record<string, unknown> = {
         updated_at: "Päivitetty",
       },
     },
-    models: { user: "Käyttäjä" },
+    models: { user: { one: "Käyttäjä", other: "Käyttäjä" } },
   },
   devise: {
     confirmations: {

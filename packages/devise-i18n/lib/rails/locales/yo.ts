@@ -27,7 +27,7 @@ export const yo: Record<string, unknown> = {
         updated_at: null,
       },
     },
-    models: { user: "aṣàmúlò" },
+    models: { user: { one: "aṣàmúlò", other: "aṣàmúlò" } },
   },
   devise: {
     confirmations: {
@@ -92,7 +92,7 @@ export const yo: Record<string, unknown> = {
       },
       new: {
         forgot_your_password: "Ṣé o gbàgbé aṣínà rẹ? ",
-        send_me_reset_password_instructions: "Fi ṣàtúntò aṣínà ìtọ́sọ́nà ránṣẹ́\n",
+        send_me_reset_password_instructions: "Fi ṣàtúntò aṣínà ìtọ́sọ́nà ránṣẹ́",
       },
       no_token:
         "O ko le wọlé síí ìwé yii láì se nípasẹ̀ àtúntò í-meèlì aṣínà re. Tí o bá wá láti aṣínà àtúntò í-meèlì, jọ̀wọ́ rii dáni loju pé o lo URL tí a pèsè",
@@ -144,7 +144,7 @@ export const yo: Record<string, unknown> = {
         sign_in_with_provider: "Wọlé pẹ̀lú %{provider}",
         sign_up: "Forúkọsílẹ̀",
       },
-      minimum_password_length: null,
+      minimum_password_length: { one: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Fi kọ́kọ́rọ́ ilana ṣọwó lẹ́ẹ̀kàn si\n" },
@@ -163,7 +163,7 @@ export const yo: Record<string, unknown> = {
       not_found: "Kò sí\n",
       not_locked: "A kò tí",
       not_saved: {
-        one: "1 àsìse sèdíwọ elè yìí %{resource} láti lè fi pamọ́\n",
+        one: "%{count}àsìse sèdíwọ elè yìí %{resource} láti lè fi pamọ́",
         other: "%{count}àsìse sèdíwọ elè yìí %{resource} láti lè fi pamọ́",
       },
     },

@@ -27,7 +27,7 @@ export const af: Record<string, unknown> = {
         updated_at: null,
       },
     },
-    models: { user: "Gebruiker" },
+    models: { user: { one: "Gebruiker", other: "Gebruiker" } },
   },
   devise: {
     confirmations: {
@@ -148,7 +148,7 @@ export const af: Record<string, unknown> = {
         sign_in_with_provider: "Teken aan met %{provider}",
         sign_up: "Teken in",
       },
-      minimum_password_length: null,
+      minimum_password_length: { one: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Stuur weer ontsluitingsinstruksies" },

@@ -27,7 +27,7 @@ export const sv: Record<string, unknown> = {
         updated_at: "Uppdaterad",
       },
     },
-    models: { user: "Användare" },
+    models: { user: { one: "Användare", other: "Användare" } },
   },
   devise: {
     confirmations: {

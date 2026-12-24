@@ -4,8 +4,8 @@
   <%= await render("devise/shared/error_messages", { resource: resource() }) %>
 
   <div class="field">
-    <%= f.label("email") %><br />
-    <%= f.emailField("email", { autofocus: true, autocomplete: "email" }) %>
+    <p><%= f.label("email") %></p>
+    <p><%= f.emailField("email", { autofocus: true, autocomplete: "email" }) %></p>
   </div>
 
   <% if (deviseMapping().isConfirmable() && resource().isPendingReconfirmation()) { %>
@@ -13,22 +13,21 @@
   <% } %>
 
   <div class="field">
-    <%= f.label("password") %> <i>(<%= t(".leave_blank_if_you_don_t_want_to_change_it") %>)</i><br />
-    <%= f.passwordField("password", { autocomplete: "new-password" }) %>
+    <p><%= f.label("password") %> <i>(<%= t(".leave_blank_if_you_don_t_want_to_change_it") %>)</i></p>
+    <p><%= f.passwordField("password", { autocomplete: "new-password" }) %></p>
     <% if (this.minimumPasswordLength != null && this.minimumPasswordLength !== false) { %>
-      <br />
-      <em><%= t("devise.shared.minimum_password_length", { count: this.minimumPasswordLength }) %></em>
+      <p><em><%= t("devise.shared.minimum_password_length", { count: this.minimumPasswordLength }) %></em></p>
     <% } %>
   </div>
 
   <div class="field">
-    <%= f.label("passwordConfirmation") %><br />
-    <%= f.passwordField("passwordConfirmation", { autocomplete: "new-password" }) %>
+    <p><%= f.label("passwordConfirmation") %></p>
+    <p><%= f.passwordField("passwordConfirmation", { autocomplete: "new-password" }) %></p>
   </div>
 
   <div class="field">
-    <%= f.label("currentPassword") %> <i>(<%= t(".we_need_your_current_password_to_confirm_your_changes") %>)</i><br />
-    <%= f.passwordField("currentPassword", { autocomplete: "current-password" }) %>
+    <p><%= f.label("currentPassword") %> <i>(<%= t(".we_need_your_current_password_to_confirm_your_changes") %>)</i></p>
+    <p><%= f.passwordField("currentPassword", { autocomplete: "current-password" }) %></p>
   </div>
 
   <div class="actions">

@@ -27,7 +27,7 @@ export const no: Record<string, unknown> = {
         updated_at: "Oppdatert",
       },
     },
-    models: { user: "Bruker" },
+    models: { user: { one: "Bruker", other: "Bruker" } },
   },
   devise: {
     confirmations: {
@@ -151,7 +151,7 @@ export const no: Record<string, unknown> = {
         sign_in_with_provider: "Logg inn med %{provider}",
         sign_up: "Opprett konto",
       },
-      minimum_password_length: null,
+      minimum_password_length: { one: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Send nye aktiveringsinstruksjoner" },

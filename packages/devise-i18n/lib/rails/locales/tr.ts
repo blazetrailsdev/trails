@@ -27,7 +27,7 @@ export const tr: Record<string, unknown> = {
         updated_at: "Güncellendi",
       },
     },
-    models: { user: "Kullanıcı" },
+    models: { user: { one: "Kullanıcı", other: "Kullanıcı" } },
   },
   devise: {
     confirmations: {
@@ -154,7 +154,10 @@ export const tr: Record<string, unknown> = {
         sign_in_with_provider: "%{provider} ile giriş yap",
         sign_up: "Kaydol",
       },
-      minimum_password_length: "(Minimum %{count} karakter)",
+      minimum_password_length: {
+        one: "(Minimum %{count} karakter)",
+        other: "(Minimum %{count} karakter)",
+      },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Hesap geri açma talimatlarını tekrar gönder" },
@@ -173,7 +176,10 @@ export const tr: Record<string, unknown> = {
       expired: "süresi doldu, lütfen yeni bir tane isteyin",
       not_found: "bulunamadı",
       not_locked: "kilitlenmemiş",
-      not_saved: "%{count} tane hata %{resource}'ın kaydını engelledi.",
+      not_saved: {
+        one: "%{count} tane hata %{resource}'ın kaydını engelledi.",
+        other: "%{count} tane hata %{resource}'ın kaydını engelledi.",
+      },
     },
   },
 };

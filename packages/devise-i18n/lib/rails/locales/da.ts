@@ -27,7 +27,7 @@ export const da: Record<string, unknown> = {
         updated_at: "Opdateret",
       },
     },
-    models: { user: "Bruger" },
+    models: { user: { one: "Bruger", other: "Bruger" } },
   },
   devise: {
     confirmations: {

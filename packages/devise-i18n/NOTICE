@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  devise-i18n v1.12.1 (https://github.com/tigrish/devise-i18n), licensed under MIT
+  devise-i18n v1.16.1 (https://github.com/devise-i18n/devise-i18n), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

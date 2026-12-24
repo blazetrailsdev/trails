@@ -27,7 +27,7 @@ export const et: Record<string, unknown> = {
         updated_at: "Uuendatud",
       },
     },
-    models: { user: "Kasutaja" },
+    models: { user: { one: "Kasutaja", other: "Kasutaja" } },
   },
   devise: {
     confirmations: {

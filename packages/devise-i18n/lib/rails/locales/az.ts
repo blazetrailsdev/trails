@@ -27,7 +27,7 @@ export const az: Record<string, unknown> = {
         updated_at: "Yeniləndi",
       },
     },
-    models: { user: "İstifadəçi" },
+    models: { user: { one: "İstifadəçi", other: "İstifadəçi" } },
   },
   devise: {
     confirmations: {
@@ -155,7 +155,10 @@ export const az: Record<string, unknown> = {
         sign_in_with_provider: "%{provider} ilə daxil ol",
         sign_up: "Qeydiyyat",
       },
-      minimum_password_length: "(minimum %{count} simvol)",
+      minimum_password_length: {
+        one: "(minimum %{count} simvol)",
+        other: "(minimum %{count} simvol)",
+      },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Bərpa ilə bağlı təlimatları yenidən göndər" },
@@ -175,7 +178,10 @@ export const az: Record<string, unknown> = {
       expired: "vaxtı bitmişdir, zəhmət olmasa yenisini istəyin",
       not_found: "tapılmadı",
       not_locked: "bloklanmış deyildi",
-      not_saved: "%{count} səhv / səhvlər %{resource} resursunun yenilənməsinə mane olur",
+      not_saved: {
+        one: "%{count} səhv / səhvlər %{resource} resursunun yenilənməsinə mane olur",
+        other: "%{count} səhv / səhvlər %{resource} resursunun yenilənməsinə mane olur",
+      },
     },
   },
 };

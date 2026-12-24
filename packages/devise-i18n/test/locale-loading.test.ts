@@ -24,7 +24,7 @@ describe("Locale loading", () => {
 
     it("loads only specified locales", () => {
       const expectedTranslations =
-        "In Arabic: تم غلق حسابك.\n" +
+        "In Arabic: قُفِل حسابك.\n" +
         "In Azerbajani: Sizin hesabınız bloklanmışdır.\n" +
         "In Bulgarian: Translation missing: bg.devise.failure.locked\n";
 
@@ -43,7 +43,7 @@ describe("Locale loading", () => {
 
     it("loads only this locale", () => {
       const expectedTranslations =
-        "In Arabic: تم غلق حسابك.\n" +
+        "In Arabic: قُفِل حسابك.\n" +
         "In Azerbajani: Translation missing: az.devise.failure.locked\n" +
         "In Bulgarian: Translation missing: bg.devise.failure.locked\n";
 
@@ -60,7 +60,7 @@ describe("Locale loading", () => {
 
     it("loads all locales", () => {
       const expectedTranslations =
-        "In Arabic: تم غلق حسابك.\n" +
+        "In Arabic: قُفِل حسابك.\n" +
         "In Azerbajani: Sizin hesabınız bloklanmışdır.\n" +
         "In Bulgarian: Профилът Ви е заключен.\n";
 

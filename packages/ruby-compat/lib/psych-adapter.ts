@@ -9,8 +9,9 @@ import { LoadError } from "./load-error.js";
  * @noRailsEquivalent PERMANENT
  */
 export interface PsychAdapter {
+  Composer: new () => unknown;
   LineCounter: new () => unknown;
-  parseAllDocuments(src: string, ...options: unknown[]): unknown;
+  Parser: new (onNewLine?: (offset: number) => void) => unknown;
   isAlias(node: unknown): boolean;
   isCollection(node: unknown): boolean;
   isMap(node: unknown): boolean;

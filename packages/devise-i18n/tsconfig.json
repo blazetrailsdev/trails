@@ -11,6 +11,7 @@
     { "path": "../activesupport" },
     { "path": "../i18n" },
     { "path": "../trailties" },
+    { "path": "../trails-i18n" },
     { "path": "../devise" }
   ]
 }

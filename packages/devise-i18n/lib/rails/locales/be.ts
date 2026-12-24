@@ -27,7 +27,14 @@ export const be: Record<string, unknown> = {
         updated_at: null,
       },
     },
-    models: { user: "Карыстальнік" },
+    models: {
+      user: {
+        one: "Карыстальнік",
+        few: "Карыстальнік",
+        many: "Карыстальнік",
+        other: "Карыстальнік",
+      },
+    },
   },
   devise: {
     confirmations: {
@@ -148,7 +155,7 @@ export const be: Record<string, unknown> = {
         sign_in_with_provider: "Увайсці з дапамогай:  %{provider}",
         sign_up: "Рэгістрацыя",
       },
-      minimum_password_length: null,
+      minimum_password_length: { one: null, few: null, many: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Выслаць пацверджанне зноўку" },
@@ -168,9 +175,9 @@ export const be: Record<string, unknown> = {
       not_found: "не знойдзены",
       not_locked: "не заблакаван",
       not_saved: {
+        one: "%{resource}: захаванне не атрымалася з-за %{count} памылкі:",
         few: "%{resource}: захаванне не атрымалася з-за %{count} памылак:",
         many: "%{resource}: захаванне не атрымалася з-за %{count} памылак:",
-        one: "%{resource}: захаванне не атрымалася з-за %{count} памылкі:",
         other: "%{resource}: захаванне не атрымалася з-за %{count} памылкі:",
       },
     },

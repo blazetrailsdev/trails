@@ -27,7 +27,7 @@ export const vi: Record<string, unknown> = {
         updated_at: "Được cập nhật lúc",
       },
     },
-    models: { user: "Người dùng" },
+    models: { user: { other: "Người dùng" } },
   },
   devise: {
     confirmations: {
@@ -154,10 +154,7 @@ export const vi: Record<string, unknown> = {
         sign_in_with_provider: "Đăng nhập với %{provider}",
         sign_up: "Đăng ký",
       },
-      minimum_password_length: {
-        one: "(Tối thiểu %{count} ký tự)",
-        other: "(Tối thiểu %{count} ký tự)",
-      },
+      minimum_password_length: { other: "(Tối thiểu %{count} ký tự)" },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Gửi lại hướng dẫn mở khoá tài khoản" },
@@ -176,7 +173,7 @@ export const vi: Record<string, unknown> = {
       expired: "đã hết hạn, vui lòng gửi yêu cầu mới.",
       not_found: "không tìm thấy",
       not_locked: "không bị khóa",
-      not_saved: { one: "1 lỗi khi lưu %{resource}:", other: "%{count} lỗi khi lưu %{resource}:" },
+      not_saved: { other: "%{count} lỗi khi lưu %{resource}:" },
     },
   },
 };

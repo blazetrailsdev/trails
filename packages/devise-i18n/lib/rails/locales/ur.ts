@@ -27,7 +27,7 @@ export const ur: Record<string, unknown> = {
         updated_at: "ترمیم کرنے کا وقت",
       },
     },
-    models: { user: "صارف" },
+    models: { user: { one: "صارف", other: "صارف" } },
   },
   devise: {
     confirmations: {
@@ -150,7 +150,7 @@ export const ur: Record<string, unknown> = {
         sign_in_with_provider: "کے ساتھ سائن ان کریں %{provider}",
         sign_up: "سائن اپ کریں",
       },
-      minimum_password_length: null,
+      minimum_password_length: { one: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "انلاک ہدایات دوبارہ بھیجیں" },

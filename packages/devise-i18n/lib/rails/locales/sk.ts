@@ -27,7 +27,7 @@ export const sk: Record<string, unknown> = {
         updated_at: "Aktualizované",
       },
     },
-    models: { user: "Používateľ" },
+    models: { user: { one: null, few: null, many: null, other: null } },
   },
   devise: {
     confirmations: {
@@ -148,11 +148,7 @@ export const sk: Record<string, unknown> = {
         sign_in_with_provider: "Prihlásiť sa cez %{provider}",
         sign_up: "Zaregistrovať sa",
       },
-      minimum_password_length: {
-        few: "(minimálne %{count} znaky)",
-        one: "(minimálne %{count} znak)",
-        other: "(minimálne %{count} znakov)",
-      },
+      minimum_password_length: { one: null, few: null, many: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Poslať znovu inštrukcie na odomknutie účtu" },
@@ -170,11 +166,7 @@ export const sk: Record<string, unknown> = {
       expired: "vypršal, prosím vyžiadajte si nový",
       not_found: "nenájdený",
       not_locked: "nebol zamknutý",
-      not_saved: {
-        few: "%{resource} nebol uložený kvôli %{count} chybám:",
-        one: "%{resource} nebol uložený kvôli chybe:",
-        other: "%{resource} nebol uložený kvôli %{count} chybám:",
-      },
+      not_saved: { one: null, few: null, many: null, other: null },
     },
   },
 };

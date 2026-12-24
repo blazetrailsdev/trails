@@ -27,7 +27,7 @@ export const is: Record<string, unknown> = {
         updated_at: "Uppfært kl",
       },
     },
-    models: { user: "Notandi" },
+    models: { user: { one: "Notandi", other: "Notandi" } },
   },
   devise: {
     confirmations: {

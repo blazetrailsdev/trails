@@ -27,7 +27,7 @@ export const cs: Record<string, unknown> = {
         updated_at: "Upraveno",
       },
     },
-    models: { user: "Uživatel" },
+    models: { user: { one: "Uživatel", few: "Uživatel", many: "Uživatel", other: "Uživatel" } },
   },
   devise: {
     confirmations: {
@@ -154,9 +154,10 @@ export const cs: Record<string, unknown> = {
         sign_up: "Zaregistrovat se",
       },
       minimum_password_length: {
+        one: "(minimálně %{count} znaky)",
         few: "(minimálně %{count} znaky)",
-        one: "(minimálně %{count} znak)",
-        other: "(minimálně %{count} znaků)",
+        many: "(minimálně %{count} znaky)",
+        other: "(minimálně %{count} znaky)",
       },
     },
     unlocks: {
@@ -175,8 +176,9 @@ export const cs: Record<string, unknown> = {
       not_found: "nenalezen",
       not_locked: "nebyl uzamčen",
       not_saved: {
+        one: "%{resource} nebyl uložen kvůli %{count} chybám:",
         few: "%{resource} nebyl uložen kvůli %{count} chybám:",
-        one: "%{resource} nebyl uložen kvůli chybě:",
+        many: "%{resource} nebyl uložen kvůli %{count} chybám:",
         other: "%{resource} nebyl uložen kvůli %{count} chybám:",
       },
     },

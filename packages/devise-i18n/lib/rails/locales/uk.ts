@@ -27,7 +27,9 @@ export const uk: Record<string, unknown> = {
         updated_at: "Змінений",
       },
     },
-    models: { user: "Користувач" },
+    models: {
+      user: { one: "Користувач", few: "Користувач", many: "Користувач", other: "Користувач" },
+    },
   },
   devise: {
     confirmations: {
@@ -159,10 +161,10 @@ export const uk: Record<string, unknown> = {
         sign_up: "Зареєструватися",
       },
       minimum_password_length: {
-        few: "",
-        many: "",
         one: "(мінімум %{count} символ)",
-        other: "(мінімум %{count} символи/ів)",
+        few: "(мінімум %{count} символа)",
+        many: "(мінімум %{count} символів)",
+        other: "(мінімум %{count} символів)",
       },
     },
     unlocks: {
@@ -183,9 +185,9 @@ export const uk: Record<string, unknown> = {
       not_found: "не знайдено",
       not_locked: "не заблоковано",
       not_saved: {
+        one: "%{resource}: не вдалося зберегти через %{count} помилку",
         few: "%{resource}: не вдалося зберегти через %{count} помилки",
         many: "%{resource}: не вдалося зберегти через %{count} помилок",
-        one: "%{resource}: не вдалося зберегти через %{count} помилку",
         other: "%{resource}: не вдалося зберегти через %{count} помилок",
       },
     },
