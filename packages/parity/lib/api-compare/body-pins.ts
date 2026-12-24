@@ -67,7 +67,14 @@ import { existsSync, readFileSync } from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { SOURCES } from "../vendored.js";
-import { OUTPUT_DIR, PACKAGE_DIR_OVERRIDES, PACKAGES, ROOT_DIR, packageDirPath } from "./config.js";
+import {
+  OUTPUT_DIR,
+  PACKAGE_DIR_OVERRIDES,
+  PACKAGES,
+  ROOT_DIR,
+  packageDirPath,
+  registerLabel,
+} from "./config.js";
 import { packageFolders } from "../config.js";
 import { rubyFileToTs } from "../conventions.js";
 
@@ -84,6 +91,9 @@ export const MANIFEST_PATHS = [":(glob)packages/*/parity/body-pins.json", "parit
 export function manifestFile(pkg: string): string {
   return path.join(packageDirPath(PACKAGE_DIR_OVERRIDES[pkg] ?? pkg), "parity", "body-pins.json");
 }
+
+/** How a message names every shard. */
+const MANIFEST_LABEL = registerLabel("body-pins.json", "*");
 
 /** Every committed shard, `packages/<dir>/parity/body-pins.json`. */
 export function manifestFiles(root = ROOT_DIR): string[] {
@@ -477,7 +487,7 @@ export async function main(args: string[]): Promise<number> {
   if (args.includes("--ts-files")) {
     const next = recordTsFiles(artifact.hashes, pins);
     await saveManifest(next);
-    console.log("Wrote packages/*/parity/body-pins.json: recorded each pin's cross-file tsFiles");
+    console.log(`Wrote ${MANIFEST_LABEL}: recorded each pin's cross-file tsFiles`);
     return 0;
   }
 
@@ -490,7 +500,7 @@ export async function main(args: string[]): Promise<number> {
     await saveManifest(next);
     await clearLedgerRows(pins, next, artifact.hashes);
     console.log(
-      `Wrote packages/*/parity/body-pins.json: dropped ${pins.length - next.length} ` +
+      `Wrote ${MANIFEST_LABEL}: dropped ${pins.length - next.length} ` +
         `stale pin(s), ${next.length} remaining`,
     );
     return 0;
@@ -573,7 +583,7 @@ export async function main(args: string[]): Promise<number> {
     await saveManifest(next);
     await clearLedgerRows(pins, next, artifact.hashes, source?.name);
     console.log(
-      `Wrote packages/*/parity/body-pins.json: ${next.length} pinned pair(s)` +
+      `Wrote ${MANIFEST_LABEL}: ${next.length} pinned pair(s)` +
         (pinFile
           ? ` (pinned/re-pinned ${pinFile}${methods.size > 0 ? ` ${[...methods].join(", ")}` : ""})`
           : source

@@ -23,7 +23,7 @@ export const TRAILS_ONLY: ReadonlySet<string> = new Set(
   `parity:app parity:api:conventions parity:api:deps parity:api:deps:lint parity:api:drift
   parity:api:receipts:gate parity:bump:dry-run parity:bump:stories parity:guards parity:legacy-names
   parity:pipeline:query parity:pipeline:schema parity:pipeline:validate
-  parity:ruby-compat:native parity:ruby-compat:native-forms parity:skips:stories parity:staged
+  parity:ruby-compat:native parity:ruby-compat:native-forms parity:skips:stories
   parity:test:closure parity:types:casts stats:sync vendor:mirrors`.split(/\s+/),
 );
 
@@ -34,6 +34,8 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   "parity:guards": { module: "guards.ts" },
   "parity:staged": { module: "staged.ts" },
   "parity:pre-push": { module: "pre-push.ts" },
+  "parity:control-bytes": { module: "control-bytes.ts" },
+  "parity:lint:rewritten": { module: "lint-rewritten.ts" },
   "parity:api:drift": { module: "api-compare/drift.ts" },
   "parity:api:extra": { module: "api-compare/extra-surface.ts" },
   "parity:api:privates": { module: "api-compare/privates-surface.ts" },

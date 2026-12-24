@@ -16,7 +16,11 @@ working directory, never on the one this package sits in. The config names
 where output goes (`outputDirs`), where `parity:class-paths` keeps its record
 (`constantResidue`) and which Ruby files nothing ports (`unportedFiles`);
 omitted, output is `parity/output/<tool>` and the record is
-`parity/constant-residue.json`. A repository that is one gem puts `lib/`,
+`parity/constant-residue.json`. `rubyCompatSubpathMap` names the JSON
+`no-node-builtins` reads for its fix; without it the fix imports the ruby-compat
+barrel. The rules read `eslintManifestDir`, and a process holding two configs reads
+each file's own. There `no-bare-ruby-compat-import.json` lists the packages kept off
+that barrel, with `"."` for a root `lib/`. A repository that is one gem puts `lib/`,
 `test/` and `parity/` at its root and names `tsRoot: "lib"`.
 `test/fixtures/one-gem/` is a complete example (its `one-gem.eslint.mjs` is the `eslint.config.mjs`: under that name trails' own `eslint .` would load it and read the fixture's manifests), and `test/one-gem.test.ts` runs
 the gates in it. A gate's enrollment list names trails' packages, so elsewhere
@@ -124,8 +128,56 @@ has are left out elsewhere.
   the config's `outputDirs.comparison` (by default `parity/output/comparison`).
 
 `parity changed` and `parity pre-push` run through it, so they work in any
-repository with a root `parity.config.ts`. Outside trails `pre-push` leaves the
-type check to the repository.
+repository with a root `parity.config.ts`.
+
+## Git hooks
+
+A repository copies these four files, in husky's `.husky/` or git's own hooks
+directory. `test/one-gem.test.ts` reads them from here and runs each one.
+
+`pre-commit`:
+
+```sh
+node_modules/.bin/lint-staged && node_modules/.bin/parity staged
+```
+
+`pre-push`:
+
+```sh
+node_modules/.bin/parity pre-push
+```
+
+`post-merge`:
+
+```sh
+node_modules/.bin/parity lint:rewritten merge
+```
+
+`post-rewrite`:
+
+```sh
+node_modules/.bin/parity lint:rewritten "$1"
+```
+
+- `parity staged` rewrites and stages the constant tables and
+  `constant-residue.json` when a commit adds or removes a class, constant or module.
+- `parity pre-push` type-checks the tree, then refuses a push that changes a
+  compared `lib/` or `test/` no `parity changed` run has passed.
+- `parity lint:rewritten` lints the files a rebase or merge changed, which no
+  pre-commit hook saw. It reports and never fails.
+- `parity control-bytes [path...]` fails on a raw control byte, which makes grep skip a
+  file as binary. Give it every staged file from the lint-staged config:
+  `"*": "parity control-bytes"`. A line of `parity/binary-files.txt` is a `grep -E`
+  pattern for paths that are binary. It needs GNU grep.
+
+`hooks` in the root `parity.config.ts` names what else they run. Every entry is
+absent by default, and its step is then left out:
+
+| Entry        | What it runs                                                                                                                                                                 |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `typecheck`  | The type check, in `pre-push` and before `staged` pairs a new class. **Without it `pre-push` checks no types.**                                                              |
+| `linkVendor` | What puts a vendored clone the worktree lacks in `vendor/`. Without it the commit stops and names `parity vendor:fetch`.                                                     |
+| `generators` | The repository's own generated files: its `run` runs when the commit stages a path `inputs` matches, and what `outputs` matches is staged. Trails' are in `parity/hooks.ts`. |
 
 ## Moving the generated output
 

@@ -3,5 +3,9 @@
   "type": "module",
   "exports": {
     ".": "./dist/index.js"
+  },
+  "lint-staged": {
+    "*.ts": "prettier --write",
+    "*": "parity control-bytes"
   }
 }

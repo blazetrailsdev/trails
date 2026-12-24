@@ -46,8 +46,9 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const mappingFile = () =>
-  process.env.TEST_FIXTURE_PARITY_MAP_PATH ?? parityManifestPath("test-fixture-parity.json");
+const mappingFile = (filename) =>
+  process.env.TEST_FIXTURE_PARITY_MAP_PATH ??
+  parityManifestPath("test-fixture-parity.json", filename);
 // Ratcheted baseline of files exempt from the hard `error` gate — backlog
 // tests that port Rails fixture-tests with inline models rather than
 // `useFixtures`. Mirrors the `expected-fixtures` precedent; ratchet down as
@@ -56,13 +57,13 @@ const EXCLUDE_PATH =
   process.env.TEST_FIXTURE_PARITY_EXCLUDE_PATH ??
   path.resolve(__dirname, "test-fixture-parity-exclude.json");
 
-let mappingCache = null;
-let mappingCacheMtime = -1;
-function loadMapping() {
-  if (!fs.existsSync(mappingFile())) return {};
-  const mtime = fs.statSync(mappingFile()).mtimeMs;
-  if (mappingCache && mtime === mappingCacheMtime) return mappingCache;
-  const raw = JSON.parse(fs.readFileSync(mappingFile(), "utf8"));
+const mappingCache = new Map();
+function loadMapping(file) {
+  if (!fs.existsSync(file)) return {};
+  const mtime = fs.statSync(file).mtimeMs;
+  const hit = mappingCache.get(file);
+  if (hit?.mtime === mtime) return hit.mapping;
+  const raw = JSON.parse(fs.readFileSync(file, "utf8"));
   const out = {};
   for (const [k, v] of Object.entries(raw)) {
     out[k] = {
@@ -71,9 +72,8 @@ function loadMapping() {
       titles: new Set(v.tests.map((t) => t.slice(t.indexOf(" > ") + 3))),
     };
   }
-  mappingCache = out;
-  mappingCacheMtime = mtime;
-  return mappingCache;
+  mappingCache.set(file, { mtime, mapping: out });
+  return out;
 }
 
 let excludeCache = null;
@@ -293,7 +293,7 @@ const rule = {
     if (rel && exclude.files.has(rel)) return {};
     const excludedTests = (rel && exclude.tests.get(rel)) || new Set();
 
-    const mapping = loadMapping();
+    const mapping = loadMapping(mappingFile(filename));
     const fixtureTests = mapping[key];
     if (!fixtureTests || fixtureTests.tests.size === 0) return {};
 

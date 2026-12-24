@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const SCRIPT = path.resolve(import.meta.dirname, "lint-rewritten-files.sh");
+const SCRIPT = path.resolve(import.meta.dirname, "../lib/lint-rewritten-files.sh");
 
 let repo: string;
 

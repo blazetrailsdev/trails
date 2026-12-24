@@ -8,5 +8,5 @@ export default {
   },
   "*.{json,json5,jsonc,md,mdx,yml,yaml,css,scss,less,html,htm,vue,svelte,graphql,gql,hbs,handlebars}":
     ["scripts/hook-timed.sh prettier --write --ignore-unknown"],
-  "*": ["scripts/hook-timed.sh scripts/ci/check-control-bytes.sh"],
+  "*": ["scripts/hook-timed.sh packages/parity/lib/check-control-bytes.sh"],
 };

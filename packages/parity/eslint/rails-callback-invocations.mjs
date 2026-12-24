@@ -25,9 +25,9 @@ import fs from "fs";
 
 // Resolved lazily so the unit test can point at a tmp fixture via an env var
 // without import-time ordering games.
-const manifestPath = () =>
+const manifestPath = (filename) =>
   process.env.RAILS_CALLBACK_INVOCATIONS_PATH ??
-  parityManifestPath("rails-callback-invocations.json");
+  parityManifestPath("rails-callback-invocations.json", filename);
 
 // Callee names that fire callbacks in the TS port. `runCallbacks("event")` is
 // the direct equivalent of Rails' `run_callbacks(:event)`; `runAllCallbacks`
@@ -48,8 +48,8 @@ function loadJson(p, fallback) {
   return value;
 }
 
-function loadManifest() {
-  return loadJson(manifestPath(), { methods: {} }).methods ?? {};
+function loadManifest(filename) {
+  return loadJson(manifestPath(filename), { methods: {} }).methods ?? {};
 }
 
 /** Repo-relative POSIX path when in scope (packages/activerecord/{lib,test}/**.ts); else null. */
@@ -125,7 +125,7 @@ const rule = {
     const filename = context.filename ?? context.getFilename?.() ?? "";
     const rel = repoRel(filename);
     if (!rel) return {};
-    const manifest = loadManifest();
+    const manifest = loadManifest(filename);
     const sourceCode = context.sourceCode ?? context.getSourceCode();
 
     const check = (fnNode, name, reportNode) => {

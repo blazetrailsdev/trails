@@ -27,8 +27,8 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const manifestFile = () =>
-  process.env.RAILS_TEST_NAMES_PATH ?? parityManifestPath("rails-test-names.json");
+const manifestFile = (filename) =>
+  process.env.RAILS_TEST_NAMES_PATH ?? parityManifestPath("rails-test-names.json", filename);
 export const MARK_PATH =
   process.env.RAILS_TEST_NAME_PARITY_MARK_PATH ??
   path.resolve(__dirname, "rails-test-name-parity-mark.json");
@@ -142,10 +142,11 @@ const rule = {
     },
   },
   create(context) {
-    const rel = repoRel(context.filename ?? context.getFilename?.() ?? "");
+    const filename = context.filename ?? context.getFilename?.() ?? "";
+    const rel = repoRel(filename);
     if (!rel || rel.endsWith(".trails.test.ts")) return {};
 
-    const railsNames = loadJson(manifestFile(), {})[rel];
+    const railsNames = loadJson(manifestFile(filename), {})[rel];
     if (!railsNames) return {};
     const known = new Set(railsNames);
 

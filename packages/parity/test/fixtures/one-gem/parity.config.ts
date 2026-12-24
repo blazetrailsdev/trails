@@ -34,6 +34,7 @@ export default defineParityConfig({
   },
   exempt: {},
   eslintManifestDir: "parity/eslint",
+  hooks: { typecheck: ["node_modules/.bin/tsc", "--build"] },
   marks: packageMarks([{ units: packages }], import.meta.dirname),
   packages,
 });

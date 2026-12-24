@@ -126,7 +126,7 @@ if [ "${1:-}" = --self-test ]; then
   expect "docs/x.md" promise_shards "[]"
   expect "packages/jwt/tsconfig.json" promise_shards "$ALL_PROMISE_SHARDS"
   expect "packages/jwt/parity/promise-count-mark.json" promise_shards "$ALL_PROMISE_SHARDS"
-  expect "eslint/no-node-builtins.mjs" promise_shards "$ALL_PROMISE_SHARDS"
+  expect "eslint/no-raw-sql.mjs" promise_shards "$ALL_PROMISE_SHARDS"
 
   expect "packages/jwt/lib/jwt.ts" sat_lanes ""
   expect "packages/activestorage/lib/service.ts" sat_lanes "activestorage"

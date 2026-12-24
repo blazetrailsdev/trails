@@ -10,7 +10,6 @@ import {
 } from "./eslint/promise-rule-prefilters.mjs";
 import unusedImports from "eslint-plugin-unused-imports";
 import vitest from "@vitest/eslint-plugin";
-import noNodeBuiltins from "./eslint/no-node-builtins.mjs";
 import noSuperOverSeatedMember from "./eslint/no-super-over-seated-member.mjs";
 import perfTagPlacement from "./eslint/perf-tag-placement.mjs";
 import nieRequiresAnnotation from "./eslint/nie-requires-annotation.mjs";
@@ -32,7 +31,6 @@ import {
 import noStandaloneAssociations from "./eslint/no-standalone-associations.mjs";
 import rubyCompatNativeRequired from "./eslint/ruby-compat-native-required.mjs";
 import rubyCompatNativeFormTag from "./eslint/ruby-compat-native-form-tag.mjs";
-import noBareRubyCompatImport from "./eslint/no-bare-ruby-compat-import.mjs";
 import noInternalCanonicalLoaders from "./eslint/no-internal-canonical-loaders.mjs";
 import noLoadSchemaWithStubbedDdl from "./eslint/no-load-schema-with-stubbed-ddl.mjs";
 import thorImportBoundary from "./eslint/thor-import-boundary.mjs";
@@ -401,7 +399,6 @@ export default defineConfig(
       blazetrails: {
         rules: {
           ...parityPlugin.rules,
-          "no-node-builtins": noNodeBuiltins,
           "no-super-over-seated-member": noSuperOverSeatedMember,
           "perf-tag-placement": perfTagPlacement,
           "no-conditional-in-test": noConditionalInTest,
@@ -417,7 +414,6 @@ export default defineConfig(
           "no-standalone-associations": noStandaloneAssociations,
           "ruby-compat-native-required": rubyCompatNativeRequired,
           "ruby-compat-native-form-tag": rubyCompatNativeFormTag,
-          "no-bare-ruby-compat-import": noBareRubyCompatImport,
           "no-internal-canonical-loaders": noInternalCanonicalLoaders,
           "no-load-schema-with-stubbed-ddl": noLoadSchemaWithStubbedDdl,
           "thor-import-boundary": thorImportBoundary,

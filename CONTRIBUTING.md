@@ -177,7 +177,7 @@ deleting a different caller of the same import orphans that import; the first
 signal is the `Lint` CI job (this bit #5356).
 
 The `post-rewrite` and `post-merge` husky hooks now lint the files each
-**replayed commit** touches (`scripts/lint-rewritten-files.sh` — for each
+**replayed commit** touches (`parity lint:rewritten` — for each
 `<old> <new>` pair git reports, it lints `git diff <new>^!`). That is
 deliberately narrower than `<old>..<new>`, which is a tree diff across the base
 move and would also name every file the new upstream changed and your commit

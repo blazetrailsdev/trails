@@ -1,0 +1,13 @@
+(^|/)packages/actionpack/test/fixtures/(public|公共)/.*\.(gz|br)$
+(^|/)packages/rack/test/multipart/
+(^|/)packages/rack/test/cgi/test\.gz$
+(^|/)packages/marcel/test/fixtures/
+(^|/)packages/mini-magick/test/fixtures/
+(^|/)packages/activestorage/test/fixtures/files/
+(^|/)packages/lexxy/test/fixtures/files/
+(^|/)packages/actionpack/test/fixtures/multipart/
+(^|/)packages/mail/test/fixtures/attachments/
+(^|/)packages/mail/test/fixtures/emails/multi_charset/
+(^|/)packages/activerecord/test/support/(schema_cache|marshal_compatibility)_fixtures/.*\.dump$
+(^|/)packages/mail/lib/values/unicode_tables\.dat$
+(^|/)packages/libxml2-wasm/wasm/libxml2raw\.mjs$

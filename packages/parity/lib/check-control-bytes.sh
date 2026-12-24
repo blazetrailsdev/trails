@@ -2,7 +2,8 @@
 set -euo pipefail
 
 CONTROL_RE='[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]|\xC2[\x80-\x9F]'
-BINARY_RE='\.(png|jpe?g|webp|gif|mp3|bmp|mov)$|(^|/)packages/actionpack/test/fixtures/(public|公共)/.*\.(gz|br)$|(^|/)packages/rack/test/multipart/|(^|/)packages/rack/test/cgi/test\.gz$|(^|/)packages/marcel/test/fixtures/|(^|/)packages/mini-magick/test/fixtures/|(^|/)packages/activestorage/test/fixtures/files/|(^|/)packages/lexxy/test/fixtures/files/|(^|/)packages/actionpack/test/fixtures/multipart/|(^|/)packages/mail/test/fixtures/attachments/|(^|/)packages/mail/test/fixtures/emails/multi_charset/|(^|/)packages/activerecord/test/support/(schema_cache|marshal_compatibility)_fixtures/.*\.dump$|(^|/)packages/mail/lib/values/unicode_tables\.dat$|(^|/)packages/libxml2-wasm/wasm/libxml2raw\.mjs$'
+BINARY_RE='\.(png|jpe?g|webp|gif|mp3|bmp|mov)$'
+BINARY_FILES=parity/binary-files.txt
 
 usage() {
   cat <<'MSG'
@@ -16,6 +17,10 @@ tab/LF/CR, plus DEL and C1), which makes grep and ripgrep treat the file as
 binary and skip it while utf8 reads stay unaffected. Write the byte as an
 escape, e.g. "\0". This is the non-JS/TS half of the ESLint rule
 blazetrails/no-raw-control-bytes; keep the two byte sets in step.
+
+Run it at the root of the repository. An image, an MP3 or a video is skipped by
+its extension, and so is a path matching a line of parity/binary-files.txt, a
+`grep -E` pattern each.
 MSG
 }
 
@@ -99,7 +104,10 @@ else
   fi
 fi
 
-if { grep -zvE "$BINARY_RE" <"$candidates" || true; } | scanPaths; then
+binary=(-e "$BINARY_RE")
+if [ -f "$BINARY_FILES" ]; then binary+=(-f "$BINARY_FILES"); fi
+
+if { grep -zvE "${binary[@]}" <"$candidates" || true; } | scanPaths; then
   echo "check-control-bytes: no raw control bytes found."
 else
   echo >&2
