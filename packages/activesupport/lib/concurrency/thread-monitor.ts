@@ -4,8 +4,8 @@ import { Thread } from "@blazetrails/ruby-compat/thread";
 import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
 import { synchronize } from "./monitor.js";
 
-const EXCEPTION_NEVER = Object.freeze({ Exception: ":never" });
-const EXCEPTION_IMMEDIATE = Object.freeze({ Exception: ":immediate" });
+const EXCEPTION_NEVER = Object.freeze({ Exception: "never" });
+const EXCEPTION_IMMEDIATE = Object.freeze({ Exception: "immediate" });
 
 export class ThreadMonitor {
   private owner: Fiber | null;

@@ -274,6 +274,14 @@ export class VirtualFs {
       async writeAsync(fd, buffer, offset, length, position) {
         return fs.writeSync(fd, buffer, offset, length, position);
       },
+      async ftruncate(fd, len) {
+        const handle = vfs.fds.get(fd);
+        if (!handle) throw fsError("EBADF", "ftruncate", String(fd));
+        const data = asBytes(vfs.read(handle.path));
+        const next = new Uint8Array(len);
+        next.set(data.subarray(0, len));
+        vfs.write(handle.path, next);
+      },
       closeSync: (fd) => void vfs.fds.delete(fd),
       fstatSync(fd) {
         const handle = vfs.fds.get(fd);

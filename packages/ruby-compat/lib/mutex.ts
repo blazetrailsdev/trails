@@ -72,6 +72,14 @@ export class Mutex {
   }
 
   /**
+   * @noRailsEquivalent PERMANENT — Ruby core `Mutex#locked?`
+   * (`vendor/ruby/v3.3.11/thread_sync.c:228`).
+   */
+  isLocked(): boolean {
+    return mutexData(this).release !== null;
+  }
+
+  /**
    * `vendor/ruby/v3.3.11/thread_sync.c:475` `rb_mutex_lock`.
    *
    * Sibling promises share a fiber, so a second `lock` waits where

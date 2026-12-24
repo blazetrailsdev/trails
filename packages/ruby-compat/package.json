@@ -126,6 +126,7 @@
     "./dist/pp.js",
     "./dist/process-adapter.js",
     "./dist/process.js",
+    "./dist/pstore.js",
     "./dist/psych-yaml.js",
     "./dist/psych.js",
     "./dist/psych/class-loader.js",

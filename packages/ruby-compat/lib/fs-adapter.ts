@@ -122,6 +122,8 @@ export interface FsAdapter {
     length: number,
     position: number | null,
   ): Promise<number>;
+  /** @noRailsEquivalent PERMANENT */
+  ftruncate?(fd: number, len: number): Promise<void>;
   closeSync(fd: number): void;
   copyFileSync(src: string, dest: string): void;
   cwd(): string;
@@ -422,6 +424,7 @@ function tryAutoRegisterNode(): boolean {
         position: number | null,
         cb: (error: Error | null, written: number) => void,
       ): void;
+      ftruncate(fd: number, len: number, cb: (error: Error | null) => void): void;
     };
     const isWorkerd =
       (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent ===
@@ -484,6 +487,10 @@ function tryAutoRegisterNode(): boolean {
             if (error) reject(error);
             else resolve(bytesRead);
           });
+        }),
+      ftruncate: (fd: number, len: number) =>
+        new Promise<void>((resolve, reject) => {
+          nodeCallbackFs.ftruncate(fd, len, (error) => (error ? reject(error) : resolve()));
         }),
       exists: (p: string) =>
         fsPromises.access(p).then(

@@ -150,6 +150,7 @@ describe("the node adapter", () => {
     readAsync: true,
     writeSync: true,
     writeAsync: true,
+    ftruncate: true,
     accessAsync: true,
     closeSync: true,
     copyFileSync: true,
