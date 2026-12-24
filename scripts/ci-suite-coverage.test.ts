@@ -2428,15 +2428,14 @@ describe("CI runs every tooling test suite", () => {
 
   it("puts every package in exactly one promise shard, a new one included", async () => {
     const packages = [...(await readdir(path.join(REPO_ROOT, "packages"))), "scripts", "brand-new"];
-    const holds = PROMISE_SHARDS.map(({ filter }: { filter: string }) => {
+    const filters = (PROMISE_SHARDS as { filter: string }[]).map(({ filter }) => filter);
+    const holds = filters.map((filter) => {
       const [flag, list] = filter.split(" ");
       return (pkg: string) => list.split(",").includes(pkg) === (flag === "--only");
     });
     for (const pkg of packages) expect(holds.filter((h) => h(pkg)).length, pkg).toBe(1);
-    const named = PROMISE_SHARDS.flatMap(({ filter }: { filter: string }) =>
-      filter.split(" ")[1].split(","),
-    );
-    expect(named.filter((pkg: string) => !packages.includes(pkg))).toEqual([]);
+    const named = filters.flatMap((filter) => filter.split(" ")[1].split(","));
+    expect(named.filter((pkg) => !packages.includes(pkg))).toEqual([]);
   });
 
   it("hands the scoped job's naming-shape gate the whole rails-api.json", async () => {
