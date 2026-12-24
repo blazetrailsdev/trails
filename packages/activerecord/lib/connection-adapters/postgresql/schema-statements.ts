@@ -886,6 +886,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
     toTable: string,
     options: AddForeignKeyOptions = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     this.assertValidDeferrable(options.deferrable);
     await super.addForeignKey(fromTable, toTable, options);
   }
