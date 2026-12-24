@@ -280,7 +280,6 @@ describe("KeyManager", () => {
 
   describe("validate_key wire length", () => {
     const keyManager = new KeyManager({});
-
     const wireBytes = (key: string) =>
       rbStrBytesize(KeyRegularizer.isRequired(key) ? KeyRegularizer.encode(key) : key);
 

@@ -18,10 +18,8 @@ describe("Dalli::Client#with_deadline", () => {
 
   const connectionManager = (client: Client, index = 0): ConnectionManager =>
     client["ring"]().servers[index]["_connectionManager"];
-
   const connectionManagerFor = async (client: Client, key: string): Promise<ConnectionManager> =>
     (await client["ring"]().serverForKey(key))["_connectionManager"];
-
   const twentyKeys = Array.from({ length: 20 }, (_, i) => `key${i}`);
 
   describe("against a server that never answers", () => {

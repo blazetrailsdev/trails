@@ -234,10 +234,14 @@ export class ConnectionManager {
       (Thread.current().get(this._deadlineKey) as Deadline | null);
     if (!deadline) return await block();
 
-    const timeout = (this.options.connectTimeout ??
-      this.options.socketTimeout ??
-      Infinity) as number;
-    this.limitToDeadline(deadline, timeout);
+    const timeout = (this.options.connectTimeout ?? this.socketTimeout ?? Infinity) as number;
+    const limit = deadline.clamp(timeout);
+    if (limit === timeout) return await block();
+
+    this._requestTimeout = limit;
+    this._requestTimer = setTimeout(() => {
+      (this.sock ?? this._connecting)?.error(new Timeout.Error("execution expired"));
+    }, limit * 1000);
     try {
       await block();
     } finally {
@@ -372,17 +376,14 @@ export class ConnectionManager {
   }
 
   /** @internal */
-  private limitToDeadline(
-    deadline = this._deadline!,
-    timeout = this.socketTimeout ?? Infinity,
-  ): void {
-    const limit = deadline.clamp(timeout);
+  private limitToDeadline(): void {
+    const timeout = this.socketTimeout ?? Infinity;
+    const limit = this._deadline!.clamp(timeout);
     if (limit === timeout) return;
 
     this._requestTimeout = limit;
     this._requestTimer = setTimeout(() => {
-      const error = new Timeout.Error(`IO timeout waiting for ${this.name}`);
-      (this.sock ?? this._connecting)?.error(error);
+      this.sock?.error(new Timeout.Error(`IO timeout waiting for ${this.name}`));
     }, limit * 1000);
   }
 
