@@ -45,6 +45,12 @@ import {
   type MeasuredRow,
 } from "./param-name-mark.js";
 
+/** What a new finding is told to do; `parity explain` prints it too. */
+export const FIX =
+  "A parameter keeps the Rails identifier, camelCased (CLAUDE.md, " +
+  "docs/ruby-ts-conventions.md).\nRename it rather than raising the mark:\n" +
+  "  pnpm parity:api --package <pkg> --params\n";
+
 export const description = "gate the parameter-name ratchet (--tighten narrows the marks)";
 
 interface ParamNameArtifact {
@@ -135,11 +141,7 @@ export async function main(argv: string[]): Promise<number> {
 
   if (grew.length > 0) {
     console.error(`\nparam-name gate: ${grew.length} dimension(s) GREW past the committed mark.`);
-    console.error(
-      "A parameter keeps the Rails identifier, camelCased (CLAUDE.md, " +
-        "docs/ruby-ts-conventions.md).\nRename it rather than raising the mark:\n" +
-        "  pnpm parity:api --package <pkg> --params\n",
-    );
+    console.error(FIX);
     for (const v of grew) {
       console.error(`  + ${v.package}  ${v.dimension}: mark ${v.mark} → current ${v.current}`);
     }

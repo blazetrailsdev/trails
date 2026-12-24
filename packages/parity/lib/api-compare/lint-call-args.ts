@@ -98,6 +98,20 @@ import {
   thisTypedFunctionsByPackage,
 } from "./report-call-args.js";
 
+/** What a new finding is told to do; `parity explain` prints it too. */
+export const FIX =
+  "A ported TS call site passes a different argument list than Rails' — a different " +
+  "count, order, literal value or kwarg key. Pass what Rails passes, or — if the " +
+  "deviation is justified — add it (with a one-line reason) to its per-source " +
+  `baseline file under\n  ${BASELINE_LABEL}/  ` +
+  "(<package>/<tsFile .ts→.json>).\n";
+
+/** The same, for a `naming` row, which no baseline holds. */
+export const NAMING_FIX =
+  "Rename the TS identifier to the Rails one (camelCased). A pair no rename can close takes " +
+  `\`${NAME_TAG} <ruby_identifier> — PERMANENT\` on the enclosing declaration; a receipt on ` +
+  "a convergeable pair is rejected, and a receipt matching no row must be deleted.\n";
+
 export const description = "gate the call-argument ratchet (--report groups, --write reseeds)";
 
 const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-arg-mismatches.json");
@@ -190,9 +204,7 @@ export function namingFindings(
 export function renderNamingFindings(findings: NamingFinding[]): string {
   return [
     `\ncall-args naming gate: ${findings.length} failure(s) in the AR closure / NAMING_ENROLLED_PACKAGES.`,
-    "Rename the TS identifier to the Rails one (camelCased). A pair no rename can close takes " +
-      `\`${NAME_TAG} <ruby_identifier> — PERMANENT\` on the enclosing declaration; a receipt on ` +
-      "a convergeable pair is rejected, and a receipt matching no row must be deleted.\n",
+    NAMING_FIX,
     ...findings.map(
       (f) =>
         `  ${f.problem}  ${f.package}  ${f.tsFile}  ${f.tsName}  ${f.call}` +
@@ -331,13 +343,7 @@ export async function gate(
 
   if (added.length > 0) {
     console.error(`\ncall-args ratchet: ${added.length} NEW call-argument mismatch(es).`);
-    console.error(
-      "A ported TS call site passes a different argument list than Rails' — a different " +
-        "count, order, literal value or kwarg key. Pass what Rails passes, or — if the " +
-        "deviation is justified — add it (with a one-line reason) to its per-source " +
-        `baseline file under\n  ${BASELINE_LABEL}/  ` +
-        "(<package>/<tsFile .ts→.json>).\n",
-    );
+    console.error(FIX);
     for (const k of sortKeys(added)) console.error(`  + ${renderKey(k)}  (${relPathFor(k)})`);
   }
 

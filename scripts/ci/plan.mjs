@@ -60,7 +60,7 @@ export const INFRA_RE =
   /^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|scripts\/|\.github\/workflows\/ci\.yml$|\.github\/actions\/)/;
 /** Subtrees of scripts/ that INFRA_RE sweeps up but that are not cross-cutting. */
 export const INFRA_CARVEOUT_RE =
-  /^scripts\/((tasks|ci(?!\/(plan\.mjs|ar-shard-(queue|claims)\.mts)$)|guides-typecheck|rails-find|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|fixtures-compare|schema-compare|bench|boot-graph|package-size|papers|deps)\/|(strip-asany|ci-suite-coverage|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references|generate-(fixture-parity-(exclude|map)|onigmo-ctype|tzdata-(abbreviations|isdst)|unicode-normalize-tables))(\.test)?\.ts$)/;
+  /^scripts\/((tasks|ci(?!\/(plan\.mjs|ar-shard-(queue|claims)\.mts)$)|guides-typecheck|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|fixtures-compare|schema-compare|bench|boot-graph|package-size|papers|deps)\/|(strip-asany|ci-suite-coverage|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references|generate-(fixture-parity-(exclude|map)|onigmo-ctype|tzdata-(abbreviations|isdst)|unicode-normalize-tables))(\.test)?\.ts$)/;
 /** The draft opt-in for the PG/MariaDB suites. */
 export const DB_ADAPTER_RE =
   /^(packages\/activerecord\/(test\/cases\/adapters\/(postgresql|abstract-mysql-adapter)|(lib|test\/cases)\/connection-adapters\/(postgresql|mysql|mysql2|abstract-mysql-adapter|abstract\/|abstract-adapter\.ts|column\.ts|adapter-args\.ts|sql-classification\.ts|pool))|packages\/mysql2\/|packages\/pg\/|packages\/arel\/lib\/visitors\/(postgres|mysql)|packages\/activerecord-cli\/test\/__e2e__\/(postgres|mysql))/;

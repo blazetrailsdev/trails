@@ -87,6 +87,10 @@ pin its `typescript` peer to 6 as `standalone.pnpmfile.cjs` does.
 - run: pnpm exec parity marks
 ```
 
+`parity explain <gate> <package> <ts file> <name>` says where a finding is in Ruby
+and here, whether a mark or baseline row already holds it, and how to fix it.
+`parity explain <name>` finds a method or test in the vendored gem.
+
 ### What it holds
 
 `@blazetrails/parity/ruby-conventions` exports the convention rows that describe

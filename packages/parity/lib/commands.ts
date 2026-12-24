@@ -32,6 +32,8 @@ export const TRAILS_ONLY: ReadonlySet<string> = new Set(
 export const COMMANDS: Readonly<Record<string, Command>> = {
   "parity:api": { module: "api-compare/orchestrate.ts" },
   "parity:changed": { module: "changed.ts" },
+  "parity:explain": { module: "explain.ts" },
+  "rails:find": { module: "rails-find.ts" },
   "parity:comparison": { module: "comparison.ts" },
   "parity:guards": { module: "guards.ts" },
   "parity:staged": { module: "staged.ts" },
