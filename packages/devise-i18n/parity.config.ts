@@ -1,7 +1,7 @@
 import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
-  sources: [{ name: "devise-i18n", version: "v1.12.1" }],
+  sources: [{ name: "devise-i18n", version: "v1.16.1" }],
   units: [
     {
       name: "devise-i18n",

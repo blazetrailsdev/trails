@@ -27,7 +27,7 @@ export const he: Record<string, unknown> = {
         updated_at: "עודכן ב",
       },
     },
-    models: { user: "משתמש" },
+    models: { user: { one: null, two: null, other: null } },
   },
   devise: {
     confirmations: {
@@ -148,7 +148,7 @@ export const he: Record<string, unknown> = {
         sign_in_with_provider: "כניסה באמצעות %{provider}",
         sign_up: "הרשמה",
       },
-      minimum_password_length: { one: "(מינימום תו אחד)", other: "(מינימום %{count} תווים)" },
+      minimum_password_length: { one: null, two: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "שלח שוב הוראות ביטול נעילה" },
@@ -165,10 +165,7 @@ export const he: Record<string, unknown> = {
       expired: "פג תוקף, אנא בקש אחד חדש.",
       not_found: "לא נמצא.",
       not_locked: "לא היה נעול.",
-      not_saved: {
-        one: "שגיאה אחת מנעה את ה%{resource} מלהישמר:",
-        other: "%{count} שגיאות מנעו מ%{resource} מלהישמר:",
-      },
+      not_saved: { one: null, two: null, other: null },
     },
   },
 };

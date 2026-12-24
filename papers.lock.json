@@ -367,10 +367,11 @@
         "@blazetrails/devise",
         "@blazetrails/i18n",
         "@blazetrails/ruby-compat",
+        "@blazetrails/trails-i18n",
         "@blazetrails/trailties"
       ],
       "upstreams": [
-        "devise-i18n@v1.12.1"
+        "devise-i18n@v1.16.1"
       ]
     },
     "@blazetrails/devise-invitable": {

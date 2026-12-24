@@ -19,10 +19,8 @@ describe("Version", () => {
   });
 
   describe("#object_changes", { meta: { versioning: true } }, () => {
-    const value = async () => {
-      const widget = await Widget.createBang({ name: "Dashboard" });
-      return (await widget.versions.last())!.object_changes;
-    };
+    const widget = () => Widget.createBang({ name: "Dashboard" });
+    const value = async () => (await (await widget()).versions.last())!.object_changes;
 
     describe("when serializer is YAML", () => {
       it("expect(PaperTrail.serializer).to be PaperTrail::Serializers::YAML", () => {
@@ -44,14 +42,15 @@ describe("Version", () => {
         PaperTrail.config().objectChangesAdapter = adapter;
         const customChangesValue = [["name", null, "Dashboard"]];
         const diff = vi.spyOn(adapter, "diff").mockReturnValue(customChangesValue);
-        const yaml = await value();
+        const yaml = (await (await widget()).versions.last())!.object_changes;
         expect(YAML.load(yaml as string)).toEqual(customChangesValue);
         expect(diff).toHaveBeenCalledWith(expect.objectContaining({ name: [null, "Dashboard"] }));
       });
 
       it("defaults to the original behavior", async () => {
-        PaperTrail.config().objectChangesAdapter = new (class {})();
-        expect(await value()).toStartWith("---");
+        const adapter = new (class {})();
+        PaperTrail.config().objectChangesAdapter = adapter;
+        expect((await (await widget()).versions.last())!.object_changes).toStartWith("---");
       });
     });
 

@@ -127,19 +127,43 @@ describe("steps", () => {
   );
 
   it("runs the repo-wide steps first, each unit's own steps in the pool, and the naming gate last", () => {
-    const schedule = steps(p, true);
+    const schedule = steps(plan(["packages/activemodel/lib/a.ts"], new Set(["activemodel"])), true);
     expect(schedule.first.map(rerunCommand)).toEqual([
       "API_COMPARE_FORCE=1 pnpm exec parity api",
       "pnpm exec parity parity:api:reasons",
       "pnpm exec parity legacy-names",
     ]);
-    expect(schedule.units.map((unit) => unit.map((s) => s.label))).toEqual([
+    expect(schedule.last.map((s) => s.label)).toEqual(LAST);
+    expect(steps(p, false).units.map((unit) => unit.map((s) => s.label))).toEqual([
       ["activemodel"],
       ["ruby-compat"],
       ["thor"],
     ]);
-    expect(schedule.last.map((s) => s.label)).toEqual(LAST);
     expect(labels(steps(p, false))[0]).toBe("reasons");
+  });
+
+  it("adds the CI checks a ruby-compat change can red under --full, and only then", () => {
+    const units = [["activemodel"], ["ruby-compat"], ["thor"]];
+    const schedule = steps(p, true);
+    expect(schedule.first.slice(0, 2).map(rerunCommand)).toEqual([
+      "pnpm build",
+      "API_COMPARE_FORCE=1 pnpm exec parity api",
+    ]);
+    const added = schedule.units.slice(units.length);
+    expect(added.map((list) => list.map(rerunCommand))).toEqual([
+      ["pnpm exec parity parity:api:extra", "pnpm exec parity parity:api:extra:gate"],
+      ["pnpm exec parity parity:promises"],
+      ["pnpm tsx scripts/package-size/measure.ts", "pnpm tsx scripts/package-size/bundle-smoke.ts"],
+      ["pnpm tsx scripts/boot-graph/measure.mts"],
+    ]);
+    const ran = new Set(schedule.first.map((s) => s.label));
+    for (const { after } of added.flat()) if (after !== undefined) expect(ran).toContain(after);
+
+    expect(steps(p, false).units).toHaveLength(units.length);
+    const other = plan(["packages/activesupport/lib/a.ts"], new Set(["activesupport"]));
+    expect(labels(steps(other, true))).not.toContain("build");
+    const alone = plan(["packages/ruby-compat/lib/b.ts"], new Set(["ruby-compat"]));
+    expect(steps(alone, true, new Set(["ruby-compat"])).units).toHaveLength(added.length);
   });
 
   it("gives each unit its own output directory, and leaves the repo-wide gates out of it", () => {

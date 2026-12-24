@@ -4,6 +4,7 @@ export const APPLICATION_ID = 0x54524c53;
 export const USER_VERSION = 1;
 export const IMAGE_TABLES = ["sqlar", "trails_meta"];
 
+const FETCH_ATTEMPTS = 5;
 const KEPT_BY_SEED = [...IMAGE_TABLES, "schema_migrations", "ar_internal_metadata"];
 const S_IFMT = 0o170000;
 const S_IFDIR = 0o040000;
@@ -29,9 +30,21 @@ export function starterUrl(
 
 export async function fetchImage(starter: string | null): Promise<Uint8Array | null> {
   if (starter === null) return null;
-  const response = await fetch(starter);
-  if (!response.ok) throw new Error(`could not fetch ${starter}: ${response.status}`);
-  return new Uint8Array(await response.arrayBuffer());
+  for (let attempt = 1; ; attempt++) {
+    let reason: unknown;
+    try {
+      const response = await fetch(starter);
+      if (response.ok) return new Uint8Array(await response.arrayBuffer());
+      reason = response.status;
+    } catch (e) {
+      if (attempt < FETCH_ATTEMPTS) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        continue;
+      }
+      reason = e instanceof Error ? e.message : e;
+    }
+    throw new Error(`could not fetch ${starter}: ${reason}`);
+  }
 }
 
 async function pragma(db: Database, name: string): Promise<number> {

@@ -57,7 +57,7 @@ export function hiddenIvarsCopy(dest: object, obj: object): void {
  * `initialize_copy`.
  *
  * @internal
- * @perf 1.3x — PERMANENT
+ * @perf 5x — PERMANENT
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
@@ -67,6 +67,7 @@ export function initCopyHook(
   orig: unknown,
 ): void {
   for (const mid of [hook, "initializeCopy"]) {
+    if (!(mid in copy)) continue;
     for (let o: object | null = copy; o; o = Object.getPrototypeOf(o) as object | null) {
       if (!Object.hasOwn(o, mid)) continue;
       const me = Object.getOwnPropertyDescriptor(o, mid)!;

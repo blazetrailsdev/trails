@@ -27,7 +27,7 @@ export const el: Record<string, unknown> = {
         updated_at: "Ενημερώθηκε",
       },
     },
-    models: { user: "Χρήστης" },
+    models: { user: { one: "Χρήστης", other: "Χρήστης" } },
   },
   devise: {
     confirmations: {

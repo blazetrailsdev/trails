@@ -19,6 +19,7 @@ function isRailsSupportsSafeLoad(): boolean {
 describe("YAML", { meta: { versioning: true } }, () => {
   let array: string[];
   let hash: Map<string, unknown>;
+  let hashWithIndifferentAccess: HashWithIndifferentAccess<unknown>;
 
   const stringifyKeys = (hash: Map<string, unknown>) =>
     new Map([...hash].map(([k, v]) => [k.slice(1), v]));
@@ -32,6 +33,7 @@ describe("YAML", { meta: { versioning: true } }, () => {
       [":int", 42],
       [":float", 4.2],
     ]);
+    hashWithIndifferentAccess = new HashWithIndifferentAccess(Object.fromEntries(hash));
   });
 
   afterEach(() => {
@@ -47,15 +49,15 @@ describe("YAML", { meta: { versioning: true } }, () => {
     /* eslint-disable vitest/no-conditional-in-test, vitest/no-conditional-expect */
     it("calls the expected load method based on Psych version", () => {
       if (isRailsSupportsSafeLoad()) {
-        const safeLoad = vi.spyOn(RubyYAML, "safeLoad");
+        const safeLoad = vi.spyOn(RubyYAML, "safeLoad").mockReturnValue(null);
         YAML.load("string");
         expect(safeLoad).toHaveBeenCalled();
       } else if (rbObjRespondTo(RubyYAML, "unsafeLoad")) {
-        const unsafeLoad = vi.spyOn(RubyYAML, "unsafeLoad");
+        const unsafeLoad = vi.spyOn(RubyYAML, "unsafeLoad").mockReturnValue(null);
         YAML.load("string");
         expect(unsafeLoad).toHaveBeenCalled();
       } else {
-        const load = vi.spyOn(RubyYAML, "load");
+        const load = vi.spyOn(RubyYAML, "load").mockReturnValue(null);
         YAML.load("string");
         expect(load).toHaveBeenCalled();
       }
@@ -66,9 +68,7 @@ describe("YAML", { meta: { versioning: true } }, () => {
   describe(".dump", () => {
     it("serializes Ruby to YAML", () => {
       expect(YAML.dump(hash)).toBe(toYaml(hash));
-      expect(
-        YAML.dump(new HashWithIndifferentAccess(Object.fromEntries(stringifyKeys(hash)))),
-      ).toBe(toYaml(stringifyKeys(hash)));
+      expect(YAML.dump(hashWithIndifferentAccess)).toBe(toYaml(stringifyKeys(hash)));
       expect(YAML.dump(array)).toBe(toYaml(array));
     });
   });

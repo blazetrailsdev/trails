@@ -27,7 +27,7 @@ const locale: Record<string, unknown> = {
         updated_at: "Измењено у",
       },
     },
-    models: { user: { few: "Корисника", many: "Корисника", one: "Корисник", other: "Корисника" } },
+    models: { user: { one: "Корисник", few: "Корисника", other: "Корисника" } },
   },
   devise: {
     confirmations: {
@@ -153,9 +153,8 @@ const locale: Record<string, unknown> = {
         sign_up: "Регистуј се",
       },
       minimum_password_length: {
-        few: "(%{count} знака минимум)",
-        many: "(%{count} знакова минимум)",
         one: "(%{count} знак минимум)",
+        few: "(%{count} знака минимум)",
         other: "(%{count} знакова минимум)",
       },
     },
@@ -177,9 +176,8 @@ const locale: Record<string, unknown> = {
       not_found: "није пронађено",
       not_locked: "није закључан",
       not_saved: {
-        few: "%{count} грешке спречавају снимање %{resource}:",
-        many: "%{count} грешака спречавају снимање %{resource}:",
         one: "1 грешка спречава снимање %{resource}:",
+        few: "%{count} грешке спречавају снимање %{resource}:",
         other: "%{count} грешака спречавају снимање %{resource}:",
       },
     },

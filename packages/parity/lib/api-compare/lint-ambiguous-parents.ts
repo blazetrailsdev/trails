@@ -15,6 +15,7 @@
  * Hard rules: no node:* imports, async fs only, no third-party runtime deps.
  */
 
+import { unreadableArtifactMessage } from "./gate-regen.js";
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import { parityConfig } from "../root.js";
 import * as fs from "fs/promises";
@@ -97,6 +98,15 @@ export async function main(argv: string[]): Promise<number> {
   const tighten = argv.includes("--tighten");
   const scope = scopeOf(argv);
   const artifact = path.join(OUTPUT_DIR, "ambiguous-parents.json");
+  const unreadable = await unreadableArtifactMessage(
+    "ambiguous-parent gate",
+    artifact,
+    process.env,
+  );
+  if (unreadable !== null) {
+    console.error(unreadable);
+    return 1;
+  }
   const current = JSON.parse(await fs.readFile(artifact, "utf-8")) as AmbiguousParentCounts;
   if (scope !== null) {
     const comparison = path.join(OUTPUT_DIR, "api-comparison.json");

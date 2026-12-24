@@ -6,13 +6,15 @@ import { Widget } from "../dummy-app/app/models.js";
 
 const { Request } = PaperTrail;
 
-function messageRaisedBy(subject: () => unknown): string | null {
-  try {
-    subject();
-  } catch (e) {
-    return (e as Error).message;
-  }
-  return null;
+function raising(subject: () => unknown, block: (e: Error) => void): () => unknown {
+  return () => {
+    try {
+      return subject();
+    } catch (e) {
+      block(e as Error);
+      throw e;
+    }
+  };
 }
 
 describe("Request", { meta: { versioning: true } }, () => {
@@ -108,8 +110,8 @@ describe("Request", { meta: { versioning: true } }, () => {
 
     describe("when set to a primtive value", () => {
       it("returns the primitive value", () => {
-        Request.whodunnit = ":some_whodunnit";
-        expect(Request.whodunnit).toBe(":some_whodunnit");
+        Request.whodunnit = "some_whodunnit";
+        expect(Request.whodunnit).toBe("some_whodunnit");
       });
     });
   });
@@ -155,8 +157,11 @@ describe("Request", { meta: { versioning: true } }, () => {
               throw new Error("This block should not be reached");
             });
 
-          expect(subject).toThrow(PaperTrail.InvalidOption);
-          expect(messageRaisedBy(subject)).toBe("Invalid option: invalid_option");
+          expect(
+            raising(subject, (e) => {
+              expect(e.message).toBe("Invalid option: invalid_option");
+            }),
+          ).toThrow(PaperTrail.InvalidOption);
         });
       });
 
@@ -167,8 +172,11 @@ describe("Request", { meta: { versioning: true } }, () => {
               throw new Error("This block should not be reached");
             });
 
-          expect(subject).toThrow(PaperTrail.InvalidOption);
-          expect(messageRaisedBy(subject)).toBe("Invalid option: invalid_option");
+          expect(
+            raising(subject, (e) => {
+              expect(e.message).toBe("Invalid option: invalid_option");
+            }),
+          ).toThrow(PaperTrail.InvalidOption);
         });
       });
     });

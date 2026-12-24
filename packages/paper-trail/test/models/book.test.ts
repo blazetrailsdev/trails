@@ -46,8 +46,9 @@ describe("Book", { meta: { versioning: true } }, () => {
       const count = await PaperTrail.Version.count();
       await (await (await book.authorships.reload()).last())!.destroy();
       expect((await PaperTrail.Version.count()) - count).toBe(1);
-      const reified = (await (await PaperTrail.Version.last())!.reify()) as Authorship;
+      let reified = (await (await PaperTrail.Version.last())!.reify()) as Authorship;
       expect(await reified.book).toEqualRuby(book);
+      reified = (await (await PaperTrail.Version.last())!.reify()) as Authorship;
       expect(await reified.author).toEqualRuby(dostoyevsky);
     });
 
@@ -59,8 +60,9 @@ describe("Book", { meta: { versioning: true } }, () => {
       const count = await PaperTrail.Version.count();
       await (await book.authorships.reload()).destroyAll();
       expect((await PaperTrail.Version.count()) - count).toBe(1);
-      const reified = (await (await PaperTrail.Version.last())!.reify()) as Authorship;
+      let reified = (await (await PaperTrail.Version.last())!.reify()) as Authorship;
       expect(await reified.book).toEqualRuby(book);
+      reified = (await (await PaperTrail.Version.last())!.reify()) as Authorship;
       expect(await reified.author).toEqualRuby(dostoyevsky);
     });
   });

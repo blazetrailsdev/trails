@@ -10,7 +10,6 @@
     { "path": "../actionpack" },
     { "path": "../activemodel" },
     { "path": "../omniauth" },
-    { "path": "../rack" },
-    { "path": "../vitest-matchers" }
+    { "path": "../rack" }
   ]
 }

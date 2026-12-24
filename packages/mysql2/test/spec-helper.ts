@@ -12,6 +12,7 @@ const DatabaseCredentials = {
 };
 
 let clients: Client[] = [];
+let threadIds: number[] = [];
 
 export async function newClient(optionOverrides: object = {}): Promise<Client> {
   const client = await Mysql2.Client.new({
@@ -21,8 +22,41 @@ export async function newClient(optionOverrides: object = {}): Promise<Client> {
     ...optionOverrides,
   });
   clients.push(client);
+  threadIds.push(client.threadId());
+  const reconnecting = client as unknown as { connect(...args: unknown[]): Promise<void> };
+  const connect = reconnecting.connect;
+  reconnecting.connect = async (...args) => {
+    await connect.apply(client, args);
+    threadIds.push(client.threadId());
+  };
   return client;
 }
+
+/** @noRailsEquivalent PERMANENT */
+async function serverClosed(ids: number[]): Promise<void> {
+  const client = await Mysql2.Client.new({
+    ...DatabaseCredentials.root,
+    username: "rails",
+    database: "activerecord_unittest",
+  });
+  try {
+    for (;;) {
+      const rows = (await client.query("SHOW PROCESSLIST"))!.toA() as { Id: number }[];
+      if (!rows.some((row) => ids.includes(row.Id))) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  } finally {
+    await client.close();
+  }
+}
+
+afterEach(async () => {
+  for (const c of clients) if (!c.isClosed()) await c.close();
+  clients = [];
+  const ids = threadIds;
+  threadIds = [];
+  if (ids.length > 0) await serverClosed(ids);
+});
 
 export function specHelper(): { client: Client } {
   const state = {} as { client: Client };
@@ -76,10 +110,6 @@ export function specHelper(): { client: Client } {
   });
   beforeEach(async () => {
     state.client = await newClient();
-  });
-  afterEach(async () => {
-    for (const c of clients) if (!c.isClosed()) await c.close();
-    clients = [];
   });
   return state;
 }

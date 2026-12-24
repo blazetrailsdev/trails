@@ -18,9 +18,10 @@
  */
 
 import { spawn } from "child_process";
+import * as fs from "fs/promises";
 import * as path from "path";
 import { ROOT_DIR, apiComparePackageRoots } from "./config.js";
-import { manifestIsStale } from "./build-freshness.js";
+import { manifestIsStale, railsManifestIsStale } from "./build-freshness.js";
 
 /** This package's own `parity`, run directly: `pnpm exec` may first install into the repository. */
 export const PARITY_BIN = path.join(import.meta.dirname, "../../bin/parity.js");
@@ -106,6 +107,49 @@ export function regenerateArtifact(
  */
 export function artifactIsStale(artifactPath: string): Promise<boolean> {
   return manifestIsStale(artifactPath, apiComparePackageRoots());
+}
+
+/**
+ * Whether the `rails-api.json` beside `artifactPath` is of other inputs than this
+ * checkout's, or was extracted again after the artifact was derived from it.
+ */
+export async function artifactPredatesRails(artifactPath: string): Promise<boolean> {
+  const railsPath = path.join(path.dirname(artifactPath), "rails-api.json");
+  const rails = await fs.stat(railsPath).catch(() => null);
+  if (rails === null) return false;
+  if ((await fs.stat(artifactPath)).mtimeMs < rails.mtimeMs) return true;
+  return railsManifestIsStale(railsPath);
+}
+
+/**
+ * Why `gate`, which never regenerates, cannot read `artifactPath`: it is missing,
+ * or it predates the TS sources or the Ruby extraction it describes. `null` when
+ * it can, or under `API_COMPARE_ALLOW_STALE_BUILD=1`, which skips the age check.
+ * `command` rewrites it.
+ */
+export async function unreadableArtifactMessage(
+  gate: string,
+  artifactPath: string,
+  env: Record<string, string | undefined>,
+  command = "pnpm parity:api",
+): Promise<string | null> {
+  const present = await fs.access(artifactPath).then(
+    () => true,
+    () => false,
+  );
+  if (present) {
+    if (env.API_COMPARE_ALLOW_STALE_BUILD === "1") return null;
+    const stale = await Promise.all([
+      artifactIsStale(artifactPath),
+      artifactPredatesRails(artifactPath),
+    ]);
+    if (!stale.includes(true)) return null;
+  }
+  return (
+    `\n${gate}: REFUSING to gate — ${path.relative(ROOT_DIR, artifactPath)} ` +
+    `${present ? "predates the sources it describes" : "is missing"}. Regenerate it and re-run:\n` +
+    `  ${command}\n`
+  );
 }
 
 /** The operator-facing refusal text for a stale artifact. */

@@ -13,20 +13,12 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
     let dog: Dog;
     let animals: Animal[];
 
-    const firstDate = async (animal: Animal) =>
-      ((await animal.versions.first())!.created_at as TimeWithZone).toDate();
-    const between = (animal: Animal, date: Awaited<ReturnType<typeof firstDate>>) =>
-      animal.versions.between(date, date.add({ days: 1 }));
-
-    async function backdate(animal: Animal): Promise<void> {
-      for (const ver of await animal.versions) {
-        await ver.updateAttribute("created_at", (ver.created_at as TimeWithZone).minus(days(1)));
-      }
-    }
-
     beforeEach(async () => {
       await Animal.loadSchema();
-      animals = [(animal = new Animal()), (dog = new Dog()), new Cat()];
+      animal = new Animal();
+      dog = new Dog();
+      const cat = new Cat();
+      animals = [animal, dog, cat];
       for (const animal of animals) {
         for (let i = 0; i < 3; i += 1) await animal.updateAttribute("name", FFaker.Name.name());
       }
@@ -38,14 +30,6 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
     });
 
     describe("with no options provided", () => {
-      const lastNames = async () => {
-        const names: unknown[] = [];
-        for (const animal of animals) {
-          names.push(((await (await animal.versions.last())!.reify()) as Animal).name);
-        }
-        return names;
-      };
-
       it("removes extra versions for each item", async () => {
         await PaperTrail.cleanVersionsBang();
         expect(await PaperTrail.Version.count()).toBe(3);
@@ -53,9 +37,17 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
       });
 
       it("removes the earliest version(s)", async () => {
-        const before = await lastNames();
+        const before = await Promise.all(
+          animals.map(
+            async (animal) => ((await (await animal.versions.last())!.reify()) as Animal).name,
+          ),
+        );
         await PaperTrail.cleanVersionsBang();
-        const after = await lastNames();
+        const after = await Promise.all(
+          animals.map(
+            async (animal) => ((await (await animal.versions.last())!.reify()) as Animal).name,
+          ),
+        );
         expect(after).toEqual(before);
       });
     });
@@ -70,8 +62,10 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
 
     describe("with the :date option", () => {
       it("only deletes versions created on the given date", async () => {
-        await backdate(animal);
-        const date = await firstDate(animal);
+        for (const ver of await animal.versions) {
+          await ver.updateAttribute("created_at", (ver.created_at as TimeWithZone).minus(days(1)));
+        }
+        const date = ((await animal.versions.first())!.created_at as TimeWithZone).toDate();
         await animal.updateAttribute("name", FFaker.Name.name());
         expect(await PaperTrail.Version.count()).toBe(10);
         expect(await animal.versions.size()).toBe(4);
@@ -81,7 +75,9 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
         await PaperTrail.cleanVersionsBang({ date });
         expect(await PaperTrail.Version.count()).toBe(8);
         expect(await (await animal.versions.reload()).size()).toBe(2);
-        expect(await firstDate(animal)).toEqualRuby(date);
+        expect(((await animal.versions.first())!.created_at as TimeWithZone).toDate()).toEqualRuby(
+          date,
+        );
         expect(date === ((await animal.versions.last())!.created_at as TimeWithZone).toDate()).toBe(
           false,
         );
@@ -111,28 +107,33 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
       describe("with :date", () => {
         beforeEach(async () => {
           for (const a of [animal, dog]) {
-            await backdate(a);
+            for (const ver of await a.versions) {
+              await ver.updateAttribute(
+                "created_at",
+                (ver.created_at as TimeWithZone).minus(days(1)),
+              );
+            }
             await a.updateAttribute("name", FFaker.Name.name());
           }
         });
 
         it("baseline test setup", async () => {
-          const date = await firstDate(animal);
+          const date = ((await animal.versions.first())!.created_at as TimeWithZone).toDate();
           expect(await PaperTrail.Version.count()).toBe(11);
           for (const a of [animal, dog]) {
             expect(await a.versions.size()).toBe(4);
-            expect(await between(a, date).size()).toBe(3);
+            expect(await a.versions.between(date, date.add({ days: 1 })).size()).toBe(3);
           }
         });
 
         describe("with :keeping", () => {
           it("restrict cleaning properly", async () => {
-            const date = await firstDate(animal);
+            const date = ((await animal.versions.first())!.created_at as TimeWithZone).toDate();
             await PaperTrail.cleanVersionsBang({ date, keeping: 2 });
             for (const a of [animal, dog]) {
               await a.versions.reload();
               expect(await a.versions.size()).toBe(3);
-              expect(await between(a, date).size()).toBe(2);
+              expect(await a.versions.between(date, date.add({ days: 1 })).size()).toBe(2);
             }
             expect(await PaperTrail.Version.count()).toBe(9);
           });
@@ -140,22 +141,22 @@ describe("Cleaner", { meta: { versioning: true } }, () => {
 
         describe("with :item_id", () => {
           it("restrict cleaning properly", async () => {
-            const date = await firstDate(animal);
+            const date = ((await animal.versions.first())!.created_at as TimeWithZone).toDate();
             await PaperTrail.cleanVersionsBang({ date, itemId: dog.id });
             await dog.versions.reload();
             expect(await dog.versions.size()).toBe(2);
-            expect(await between(dog, date).size()).toBe(1);
+            expect(await dog.versions.between(date, date.add({ days: 1 })).size()).toBe(1);
             expect(await PaperTrail.Version.count()).toBe(9);
           });
         });
 
         describe("with :item_id, and :keeping", () => {
           it("restrict cleaning properly", async () => {
-            const date = await firstDate(animal);
+            const date = ((await animal.versions.first())!.created_at as TimeWithZone).toDate();
             await PaperTrail.cleanVersionsBang({ date, itemId: dog.id, keeping: 2 });
             await dog.versions.reload();
             expect(await dog.versions.size()).toBe(3);
-            expect(await between(dog, date).size()).toBe(2);
+            expect(await dog.versions.between(date, date.add({ days: 1 })).size()).toBe(2);
             expect(await PaperTrail.Version.count()).toBe(10);
           });
         });

@@ -10,11 +10,12 @@ import {
   currentTimeInstant,
   included,
   indexWith,
+  type TimeWithZone,
 } from "@blazetrails/activesupport";
 import { reloadSchemaFromCache as attributesReloadSchemaFromCache } from "./attributes.js";
 
 export interface TouchOptions {
-  time?: RubyTime | null;
+  time?: RubyTime | TimeWithZone | null;
 }
 
 export type TouchArgs = string[] | [...names: string[], options: TouchOptions];

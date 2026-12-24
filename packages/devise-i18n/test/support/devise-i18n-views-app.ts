@@ -7,6 +7,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
 import { Application, Trails } from "@blazetrails/trailties";
+import "@blazetrails/devise-i18n";
 import { ViewHelpers } from "../../lib/view-helpers.js";
 
 const PACKAGE_ROOT = File.expandPath("../..", import.meta.dirname);
@@ -89,7 +90,7 @@ export class DeviseI18nViewsApp extends Application {
   }
 
   static useDeviseViewsBang(): void {
-    this.viewPath = File.join(import.meta.dirname, "devise/app/views");
+    this.viewPath = File.expandPath("../devise/app/views", PACKAGE_ROOT);
   }
 
   static {
@@ -99,7 +100,17 @@ export class DeviseI18nViewsApp extends Application {
 
     Trails.logger = this.instance().config.logger = new Logger(null);
 
-    this.instance()
+    this.instance().config.eagerLoad = false;
+
+    this.instance().config.logLevel = "warn";
+  }
+}
+
+export async function initializeViewsAppBang(): Promise<void> {
+  if (!DeviseI18nViewsApp.instance().isInitialized()) {
+    await DeviseI18nViewsApp.instance().initializeBang();
+
+    DeviseI18nViewsApp.instance()
       .routes()
       .draw(function (this: Mapper) {
         this.get("index", { to: "test#index" });

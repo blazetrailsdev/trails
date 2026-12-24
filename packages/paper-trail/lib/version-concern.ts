@@ -329,7 +329,7 @@ async function loadChangeset(this: Version): Promise<HashWithIndifferentAccess> 
 }
 
 /** @internal */
-function objectChangesDeserialized(this: Version): unknown {
+export function objectChangesDeserialized(this: Version): unknown {
   if (this.constructor.isObjectChangesColIsJson()) {
     return this.object_changes;
   } else {

@@ -1112,7 +1112,6 @@ export default defineConfig({
             "packages/devise-invitable/test/generators.test.ts",
             "packages/devise-passwordless/test/generators/**",
             "packages/devise-security/test/test-install-generator.test.ts",
-            "packages/paper-trail/test/generators/**/*.test.ts",
             "packages/responders/test/generators/**",
           ],
           // Phase 0 sqlite template-clone (perf): build the canonical schema
@@ -1336,7 +1335,6 @@ export default defineConfig({
             "packages/devise-invitable/test/generators.test.ts",
             "packages/devise-passwordless/test/generators/**/*.test.ts",
             "packages/devise-security/test/test-install-generator.test.ts",
-            "packages/paper-trail/test/generators/**/*.test.ts",
             "packages/responders/test/generators/**/*.test.ts",
             "packages/pundit/test/generators*.test.ts",
             "packages/pundit/test/app/**/*.test.ts",

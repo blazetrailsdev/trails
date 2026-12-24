@@ -27,7 +27,7 @@ export const sr: Record<string, unknown> = {
         updated_at: "Izmenjeno u",
       },
     },
-    models: { user: { few: "Korisnika", many: "Korisnika", one: "Korisnik", other: "Korisnika" } },
+    models: { user: { one: "Korisnik", few: "Korisnika", other: "Korisnika" } },
   },
   devise: {
     confirmations: {
@@ -150,7 +150,7 @@ export const sr: Record<string, unknown> = {
         sign_in_with_provider: null,
         sign_up: null,
       },
-      minimum_password_length: null,
+      minimum_password_length: { one: null, few: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: null },
@@ -170,9 +170,8 @@ export const sr: Record<string, unknown> = {
       not_found: "nije pronađeno",
       not_locked: "nije zaključan",
       not_saved: {
-        few: "%{count} greške sprečavaju snimanje %{resource}:",
-        many: "%{count} grešaka sprečavaju snimanje %{resource}:",
         one: "1 greška sprečava snimanje %{resource}:",
+        few: "%{count} greške sprečavaju snimanje %{resource}:",
         other: "%{count} grešaka sprečavaju snimanje %{resource}:",
       },
     },

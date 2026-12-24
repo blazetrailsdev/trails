@@ -222,7 +222,10 @@ new public name with no Ruby counterpart raises `novel` or `total` and turns
 it red, and the fix is to remove the name — never to raise the mark.
 **Converged something?** Narrow the mark with
 `pnpm parity:api:extra:tighten`, which writes each dimension DOWN and never
-up. There is **no reseed**. Three regimes exist, and the mark file is the
+up. There is **no reseed**. The gate also fails on what CI's extra-surface
+report fails on: a `@noRailsEquivalent` tag that is stale, redundant (on a name
+the scorer already allows), without a permanence claim, or at the top of a file
+Rails has. Three regimes exist, and the mark file is the
 record of which package is in which:
 
 - **Gated with a row**: `novel` and `total` ratchet down from the row.
@@ -346,6 +349,33 @@ from the counts an earlier push saved while the package, its transitive
 unchanged (`packageKeys`, `packages/parity/lib/promise-count.ts`). CI's shards are
 `scripts/ci/promise-shards.json`; a package it does not name falls in the last one.
 
+## A committed mark (`pnpm parity:marks`)
+
+Each ratchet gate asks whether its measurement is at or under the committed mark,
+so none of them sees the mark itself go up. `pnpm parity:marks` compares every
+register in `REGISTERS` (`packages/parity/lib/mark-raises.ts`) with its copy at the
+merge-base with `origin/main`, and fails when a counter rose. A lowered counter, a
+new key and a removed key pass. CI runs it in Preflight.
+
+Where the old value was never a measurement, a commit on the branch receipts the
+raise, one line each, with the exact new value:
+
+```text
+Raises-mark: packages/<pkg>/parity/<gate>-mark.json <key> <new value> <reason>
+```
+
+The gate reads the commits since the merge-base only, so a receipt excuses its own
+PR and is void once that merges.
+
+## A measurement that predates the tree
+
+`parity:api:extra` and `parity:api:extra:gate` refuse a `ts-api.json` older than the
+sources, and a `rails-api.json` whose `inputsHash` is not that of this checkout's
+lockfile, configs and extractor. The `arms:throws`, `params`, `blocks`,
+`predicates`, `parents` and `exports` gates refuse an artifact that is
+missing, older than the sources or derived from another `rails-api.json`, and print
+the command that rewrites it. `API_COMPARE_ALLOW_STALE_BUILD=1` measures anyway.
+
 ## Hot-path code (`@perf`)
 
 A declaration or arm that exists only for a measured hot path
@@ -395,7 +425,11 @@ a row, and never re-pin a body you did not re-read
 comparison gate stack (`pnpm parity:comparison --package <unit>`) scoped to each changed package (~20–30s each, a
 quarter of the cores' worth at once; `--jobs=<n>` sets it). When
 `ruby-compat` or `activesupport` changed, `--full` adds the unscoped
-`pnpm parity:api` compare; it does not run the gate stack unscoped.
+`pnpm parity:api` compare; it does not run the gate stack unscoped. When `ruby-compat`
+changed, `--full` also runs the CI checks outside the stack that such a change can red:
+`parity:api:extra` and `parity:api:extra:gate` over every package,
+`parity:promises`, and, after a `pnpm build`, the [size and boot-graph
+checks](#package-size-and-boot-graph).
 The receipt audit and the naming-shape gate run with it, and so does
 `pnpm parity:api:privates:runtime`, which fails when the committed
 `packages/activesupport/test/support/rails-private-methods.generated.ts` is not
@@ -427,6 +461,22 @@ file, and an edit to a TypeScript file that only rewrites a Markdown citation, o
 comment on lines of its own between two statements or class members, with no kept
 tag or directive beside it. A unit with inert changes only is not run, needs no
 pass to be pushed, and leaves every recorded pass standing.
+
+## Package size and boot graph
+
+CI's Build & Type Check job runs these on the build, so run `pnpm build` first.
+
+- `pnpm tsx scripts/package-size/measure.ts` fails when a package's tarball, unpacked
+  size or file count, or the bundle of `Base`, is more than 1% above its row in
+  `scripts/package-size/baseline.json`. Shrink it, or raise that one row by hand with a
+  `reason`; `--tighten` only lowers rows.
+- `pnpm tsx scripts/package-size/bundle-smoke.ts` fails when an app bundled with
+  `--minify` no longer runs, as when a `sideEffects` array drops a module it needs.
+- `pnpm tsx scripts/boot-graph/measure.mts` fails when the example app loads more
+  `ruby-compat` modules at boot than `scripts/boot-graph/baseline.json` allows, when a
+  mark in it rises, or when `scc-map.json` is stale. `--write` updates the map and the
+  counts, and never raises a mark
+  ([README](../scripts/boot-graph/README.md)).
 
 ## What the pre-commit hook regenerates
 

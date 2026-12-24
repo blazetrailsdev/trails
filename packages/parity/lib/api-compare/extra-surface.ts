@@ -89,7 +89,7 @@ import * as fs from "fs";
 import * as fsp from "fs/promises";
 import * as path from "path";
 import type { ApiManifest, ClassInfo, MethodInfo, PackageInfo } from "@blazetrails/parity/types";
-import { OUTPUT_DIR, TS_ONLY_PACKAGES, apiComparePackageRoots } from "./config.js";
+import { OUTPUT_DIR, TS_ONLY_PACKAGES } from "./config.js";
 import {
   SKIP,
   SKIP_TS_MIRROR_IS_DRIFT,
@@ -112,7 +112,7 @@ import {
 import { operatorSpelling } from "./operator-order-spelling.js";
 import { stdlibFilesByTsFile, stdlibPrivates } from "./stdlib-privates.js";
 import { isSourceUnported } from "@blazetrails/parity/unported-files";
-import { manifestIsStale } from "./build-freshness.js";
+import { staleManifestsMessage } from "./build-freshness.js";
 import { loadManifests, type Manifests } from "./manifests.js";
 import { libExtraPathsManifest, libPathsManifest } from "../vendored.js";
 
@@ -3582,6 +3582,24 @@ export function gateUnclassified(tagged: TaggedSummary): string | null {
   );
 }
 
+/**
+ * Every failure of `report`'s `@noRailsEquivalent` tags. All of them are
+ * collected before exiting: a tree that is both stale and unclassified should
+ * report both in one run, not one CI round trip each.
+ *
+ * Stale tags can't be judged when `excludeGlobs` hides whole TS files: a hidden
+ * file drops out of the extras too, so a tag that still flags there reads as
+ * stale. Classification is per-tag, and an exclusion can only hide a tag, never
+ * invent one, so that gate stays armed either way.
+ */
+export function tagFailures(report: Report, excludeGlobs: readonly string[] = []): string[] {
+  return [
+    ...(excludeGlobs.length === 0 ? [gateStale(report.tagged), gateRedundant(report.tagged)] : []),
+    gateUnclassified(report.tagged),
+    gateFileTagRejections(report.fileTagRejections),
+  ].filter((message) => message !== null);
+}
+
 export async function main(argv = process.argv.slice(2), manifests?: Manifests): Promise<number> {
   const args = parseArgs(argv);
 
@@ -3596,15 +3614,9 @@ export async function main(argv = process.argv.slice(2), manifests?: Manifests):
   // A manifest older than the sources describes a different commit — reporting
   // its totals as this checkout's is exactly the stale baseline this guard
   // exists to stop (see build-freshness.ts).
-  if (
-    process.env.API_COMPARE_ALLOW_STALE_BUILD !== "1" &&
-    (await manifestIsStale(tsPath, apiComparePackageRoots()))
-  ) {
-    console.error(
-      "output/ts-api.json predates the api-compared package sources — it describes a\n" +
-        "different checkout.\n" +
-        "Run `pnpm parity:api` to regenerate the manifests before measuring.",
-    );
+  const staleManifests = await staleManifestsMessage(process.env);
+  if (staleManifests !== null) {
+    console.error(staleManifests);
     return 1;
   }
   const { ruby, ts } = manifests ?? (await loadManifests());
@@ -3623,24 +3635,7 @@ export async function main(argv = process.argv.slice(2), manifests?: Manifests):
     printHumanReport(report, args.topN, args.maxDetail, args.verbose);
   }
 
-  // Both gates are collected before exiting: a tree that is both stale and
-  // unclassified should report both in one run, not one CI round trip each.
-  const failures: string[] = [];
-  // Stale tags can't be judged when --exclude-glob hides whole TS files: a
-  // hidden file drops out of the extras too, so a tag that still flags there
-  // reads as stale. Classification is per-tag, and an exclusion can only hide
-  // a tag, never invent one, so that gate stays armed either way.
-  if (args.excludeGlobs.length === 0) {
-    const staleMessage = gateStale(report.tagged);
-    if (staleMessage) failures.push(staleMessage);
-    const redundantMessage = gateRedundant(report.tagged);
-    if (redundantMessage) failures.push(redundantMessage);
-  }
-  const unclassifiedMessage = gateUnclassified(report.tagged);
-  if (unclassifiedMessage) failures.push(unclassifiedMessage);
-  const rejectedMessage = gateFileTagRejections(report.fileTagRejections);
-  if (rejectedMessage) failures.push(rejectedMessage);
-
+  const failures = tagFailures(report, args.excludeGlobs);
   if (failures.length === 0) return 0;
   for (const failure of failures) console.error(failure);
   return 1;

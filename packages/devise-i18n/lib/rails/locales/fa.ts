@@ -27,7 +27,7 @@ export const fa: Record<string, unknown> = {
         updated_at: "بروزرسانی در",
       },
     },
-    models: { user: "کاربر" },
+    models: { user: { one: "کاربر", other: "کاربر" } },
   },
   devise: {
     confirmations: {
@@ -152,7 +152,7 @@ export const fa: Record<string, unknown> = {
         sign_in_with_provider: "ورود با %{provider}",
         sign_up: "ثبت نام",
       },
-      minimum_password_length: "(حداقل %{count} حرف)",
+      minimum_password_length: { one: "(حداقل %{count} حرف)", other: "(حداقل %{count} حرف)" },
     },
     unlocks: {
       new: { resend_unlock_instructions: "ارسال مجدد راهنمای بازکردن حساب" },

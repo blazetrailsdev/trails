@@ -54,6 +54,33 @@ describe("StringIO", () => {
     expect(io3.string()).toBe("abZ");
   });
 
+  it("writes into the bytes a caller holds", () => {
+    const io = new StringIO<Uint8Array>(new Uint8Array(0));
+    io.write("abc");
+    const held = io.string();
+    io.rewind();
+    io.write("XY");
+    expect(held).toEqual(b("XYc"));
+    expect(io.string()).toBe(held);
+  });
+
+  it("copies the bytes it is given to write", () => {
+    const given = b("abc");
+    const io = new StringIO<Uint8Array>(new Uint8Array(0));
+    io.write(given);
+    given[0] = 0x7a;
+    expect(io.string()).toEqual(b("abc"));
+  });
+
+  it("answers written text, invalid bytes and a byte-order mark included", () => {
+    const io = new StringIO();
+    io.write("\u{feff}café\n\udcff");
+    expect(io.string()).toBe("\u{feff}café\n\udcff");
+    io.rewind();
+    expect(io.gets()).toBe("\u{feff}café\n");
+    expect(io.gets()).toBe("\udcff");
+  });
+
   it("closes", () => {
     const io = new StringIO();
     expect(io.isClosed()).toBe(false);

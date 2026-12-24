@@ -16,6 +16,11 @@ const SCALAR_STYLES: Record<string, number> = {
 };
 const DEFAULT_TAG_DIRECTIVES: Record<string, string> = { "!": "!", "!!": "tag:yaml.org,2002:" };
 
+interface QuotedScalarLexer {
+  indentNext: number;
+  parseQuotedScalar(): Generator<string, string | null>;
+}
+
 /**
  * `Psych::Parser` (`vendor/ruby/v3.3.11/ext/psych/lib/psych/parser.rb:33`). The libyaml
  * event loop `psych_parser.c` runs is driven here off the backend's composed
@@ -111,8 +116,17 @@ export class Parser {
       }
     }
     const lineCounter = new (yaml().LineCounter)();
-    const parsed = yaml().parseAllDocuments(yamlSource, { lineCounter });
-    const docs = Array.isArray(parsed) ? parsed : [];
+    const parser = new (yaml().Parser)(lineCounter.addNewLine);
+    const lexer = Reflect.get(parser, "lexer") as QuotedScalarLexer;
+    const { parseQuotedScalar } = lexer;
+    lexer.parseQuotedScalar = function* () {
+      const { indentNext } = this;
+      this.indentNext = 0;
+      const next = yield* parseQuotedScalar.call(this);
+      this.indentNext = indentNext;
+      return next;
+    };
+    const docs = [...new (yaml().Composer)().compose(parser.parse(yamlSource))];
     const location = (start: number, end: number): void => {
       const s = lineCounter.linePos(start);
       const e = lineCounter.linePos(end);
@@ -130,15 +144,8 @@ export class Parser {
       const errors = closed ? doc.errors.filter((e) => e.pos[0] < end) : doc.errors;
       if (errors.length > 0) {
         const [error] = errors;
-        const mark = error.linePos?.[0] ?? { line: 0, col: 0 };
-        throw new SyntaxError(
-          path,
-          mark.line,
-          mark.col,
-          error.pos[0],
-          error.message.split(" at line ")[0],
-          null,
-        );
+        const mark = lineCounter.linePos(error.pos[0]);
+        throw new SyntaxError(path, mark.line, mark.col, error.pos[0], error.message, null);
       }
       const { directives } = doc;
       const version = directives.yaml.explicit

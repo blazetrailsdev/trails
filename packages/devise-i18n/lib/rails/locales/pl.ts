@@ -27,7 +27,7 @@ export const pl: Record<string, unknown> = {
         updated_at: "Data uaktualnienia",
       },
     },
-    models: { user: { few: "Użytkowników", one: "Użytkownik", other: "Użytkowników" } },
+    models: { user: { one: null, few: null, many: null, other: null } },
   },
   devise: {
     confirmations: {
@@ -158,9 +158,9 @@ export const pl: Record<string, unknown> = {
         sign_up: "Zarejestruj się",
       },
       minimum_password_length: {
+        one: "(minimum %{count} znak)",
         few: "(minimum %{count} znaki)",
         many: "(minimum %{count} znaków)",
-        one: "(minimum %{count} znak)",
         other: "(minimum %{count} znaku)",
       },
     },
@@ -182,9 +182,9 @@ export const pl: Record<string, unknown> = {
       not_found: "nie znaleziono",
       not_locked: "nie był zablokowany",
       not_saved: {
+        one: "%{resource} nie został zapisany z powodu jednego błędu:",
         few: "%{resource} nie został zapisany z powodu %{count} błędów:",
         many: "%{resource} nie został zapisany z powodu %{count} błędów:",
-        one: "%{resource} nie został zapisany z powodu jednego błędu:",
         other: "%{resource} nie został zapisany z powodu %{count} błędów:",
       },
     },

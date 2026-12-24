@@ -190,6 +190,10 @@ export default defineConfig(
         "monaco-editor/editor/editor.api",
         "monaco-editor/languages/definitions/typescript/register",
         "monaco-editor/languages/definitions/html/register",
+        "@blazetrails/trailties > @blazetrails/bcrypt > bcryptjs",
+        ...["client-s3", "lib-storage", "s3-request-presigner"].map(
+          (name) => `@blazetrails/trailties > @blazetrails/activestorage > @aws-sdk/${name}`,
+        ),
       ],
     },
   }),

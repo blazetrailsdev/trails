@@ -27,7 +27,7 @@ export const hu: Record<string, unknown> = {
         updated_at: null,
       },
     },
-    models: { user: "Felhasználó" },
+    models: { user: { one: "Felhasználó", other: "Felhasználó" } },
   },
   devise: {
     confirmations: {
@@ -142,7 +142,7 @@ export const hu: Record<string, unknown> = {
         sign_in_with_provider: "%{provider} belépés",
         sign_up: "Regisztráció",
       },
-      minimum_password_length: null,
+      minimum_password_length: { one: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Feloldási teendők újraküldése" },

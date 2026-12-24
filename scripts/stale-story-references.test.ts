@@ -11,12 +11,16 @@ import {
   addedReferences,
   collectMarkdownFiles,
   describeStale,
+  extractFileReceipts,
   extractMarkdownStoryReferences,
+  extractReceipts,
   extractStoryReferences,
   loadStories,
+  scanReceipts,
   scanStoryReferences,
   staleExemptions,
   staleStoryReferences,
+  unresolvedReceipts,
   type IndexStory,
 } from "./stale-story-references.js";
 import { resolveTasksDir } from "./tasks/cli.js";
@@ -101,6 +105,32 @@ describe("stale story references", () => {
         STORIES,
       ),
     ).toEqual([]);
+  });
+
+  it("flags a CONVERGEABLE receipt whose id names no story, by its own line", () => {
+    const source =
+      "/**\n * @inventedArm if — CONVERGEABLE converge-connection-pool-lifecycle-async\n" +
+      " * @missingRailsCall new — CONVERGEABLE conection-pool-typo\n" +
+      " * @missingRailsCall map — PERMANENT\n */\n" +
+      "/** @noRailsEquivalent CONVERGEABLE cache-entry-remaining-methods */\n" +
+      "/** @noRailsEquivalent CONVERGEABLE typo */\n" +
+      'const tag = "@noRailsEquivalent CONVERGEABLE not-a-comment";\n';
+    const missing = unresolvedReceipts(extractReceipts(source, "x.ts"), STORIES);
+    expect(missing.map((ref) => describeStale(ref, STORIES))).toEqual([
+      "x.ts:3 cites conection-pool-typo, which names no story",
+      "x.ts:7 cites typo, which names no story",
+    ]);
+  });
+
+  it("reads a bare CONVERGEABLE comment as a receipt, and prose about one as none", () => {
+    const source = "// CONVERGEABLE typo\n// CONVERGEABLE receipts name a story\n";
+    expect(extractReceipts(source, "x.ts").map((ref) => ref.slug)).toEqual(["typo"]);
+  });
+
+  it("flags a receipt whose landed story has a short id", () => {
+    const stories = [{ id: "join-a", status: "done" }];
+    const receipts = extractReceipts("/** @noRailsEquivalent CONVERGEABLE join-a */\n", "x.ts");
+    expect(staleStoryReferences(receipts, stories)).toHaveLength(1);
   });
 
   it("ignores a landed-story citation in a block that promises a different story", () => {
@@ -200,6 +230,7 @@ describe("stale story references", () => {
 
   let treeStories: IndexStory[];
   let treeRefs: Awaited<ReturnType<typeof scanStoryReferences>>;
+  let treeReceipts: Awaited<ReturnType<typeof scanReceipts>>;
   let treeBase: string | null;
   let scanFailure: Error | undefined;
 
@@ -211,6 +242,7 @@ describe("stale story references", () => {
       treeRefs = await scan("scanStoryReferences over the trails tree", () =>
         scanStoryReferences(REPO_ROOT),
       );
+      treeReceipts = await scan("scanReceipts over the trails tree", () => scanReceipts(REPO_ROOT));
       treeBase = await resolveBase(REPO_ROOT, {
         event: env.GITHUB_EVENT_NAME,
         base: env.STALE_STORY_BASE,
@@ -230,6 +262,24 @@ describe("stale story references", () => {
         : addedReferences(stale, await baseReferences(REPO_ROOT, treeBase, slugs));
     for (const ref of stale.filter((ref) => !added.includes(ref)))
       console.warn(`already on the base: ${describeStale(ref, treeStories)}`);
+    expect(added.map((ref) => describeStale(ref, treeStories))).toEqual([]);
+  });
+
+  it("no receipt in the tree names a story that has landed or does not exist", async () => {
+    if (scanFailure) throw scanFailure;
+    expect(treeReceipts.length).toBeGreaterThan(0);
+    const wrong = [
+      ...unresolvedReceipts(treeReceipts, treeStories),
+      ...staleStoryReferences(treeReceipts, treeStories),
+    ];
+    const slugs = new Set(wrong.map((ref) => ref.slug));
+    const added =
+      treeBase === null
+        ? wrong
+        : addedReferences(
+            wrong,
+            await baseReferences(REPO_ROOT, treeBase, slugs, extractFileReceipts),
+          );
     expect(added.map((ref) => describeStale(ref, treeStories))).toEqual([]);
   });
 
@@ -325,6 +375,20 @@ describe("citations the base already holds", () => {
     await rm(path.join(root, "packages/a/new.ts"));
     await write("packages/a/old.ts", `// TODO(${SLUG}): drop it.\nconst a = 1;\n${PROMISE}`);
     expect(await added()).toEqual(["packages/a/old.ts:1"]);
+  });
+
+  it("excuses a short-id receipt the base holds, in an example app too", async () => {
+    await mkdir(path.join(root, "examples/b"), { recursive: true });
+    await write("examples/b/old.ts", "/** @noRailsEquivalent CONVERGEABLE join-a */\n");
+    await git("add", ".");
+    await git("commit", "-q", "-m", "receipt");
+    await write("examples/b/new.ts", "/** @noRailsEquivalent CONVERGEABLE join-a */\n");
+    const base = await git("rev-parse", "HEAD");
+    const old = await baseReferences(root, base, new Set(["join-a"]), extractFileReceipts);
+    const added = addedReferences(await scanReceipts(root), old);
+    expect(added.map((ref) => ref.file)).toHaveLength(1);
+    await rm(path.join(root, "examples/b/new.ts"));
+    expect(addedReferences(await scanReceipts(root), old)).toEqual([]);
   });
 
   it("does not excuse a new promise for an old one deleted elsewhere", async () => {

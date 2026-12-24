@@ -27,7 +27,7 @@ const locale: Record<string, unknown> = {
         updated_at: "更新於",
       },
     },
-    models: { user: "使用者" },
+    models: { user: { other: "使用者" } },
   },
   devise: {
     confirmations: {
@@ -143,7 +143,7 @@ const locale: Record<string, unknown> = {
         sign_in_with_provider: "用 %{provider} 登入",
         sign_up: "註冊",
       },
-      minimum_password_length: "（最少%{count}個字符）",
+      minimum_password_length: { other: "（最少%{count}個字符）" },
     },
     unlocks: {
       new: { resend_unlock_instructions: "重發解鎖說明信件" },
@@ -159,10 +159,7 @@ const locale: Record<string, unknown> = {
       expired: "已經過期，請重新申請。",
       not_found: "找不到。",
       not_locked: "並未被鎖定。",
-      not_saved: {
-        one: "有一個錯誤導致 %{resource} 不能被儲存：",
-        other: "有 %{count} 個錯誤導致 %{resource} 不能被儲存：",
-      },
+      not_saved: { other: "有 %{count} 個錯誤導致 %{resource} 不能被儲存：" },
     },
   },
 };

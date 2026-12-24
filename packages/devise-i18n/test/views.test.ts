@@ -1,14 +1,18 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TestCase } from "@blazetrails/actionpack/testing";
 import { I18n } from "@blazetrails/activesupport";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
-import { DeviseI18nViewsApp, TestController } from "./support/devise-i18n-views-app.js";
+import {
+  DeviseI18nViewsApp,
+  initializeViewsAppBang,
+  TestController,
+} from "./support/devise-i18n-views-app.js";
 
 const LOCALES = File.expandPath("../lib/rails/locales", import.meta.dirname);
 
 function deviseViews(): string[] {
-  return Dir.glob(File.join(import.meta.dirname, "support/devise/app/views/**/*.html.tse"))
+  return Dir.glob(File.expandPath("../../devise/app/views/**/*.html.tse", import.meta.dirname))
     .map((viewPath) => viewPath.split("/").slice(-3).join("/"))
     .map((viewPath) => viewPath.split(".")[0]);
 }
@@ -26,10 +30,6 @@ class TestControllerTest extends TestCase {
 }
 
 let tc: TestControllerTest;
-
-beforeAll(async () => {
-  await I18n.setLoadPath(Dir.glob(File.join(LOCALES, "*.ts")));
-});
 
 beforeEach(async ({ task }) => {
   tc = new TestControllerTest(task.name);
@@ -55,8 +55,10 @@ async function renderDeviseI18nView(): Promise<string> {
 
 for (const viewPath of deviseViews()) {
   describe(`${viewPath}`, () => {
-    beforeEach(() => {
+    beforeEach(async () => {
+      await initializeViewsAppBang();
       DeviseI18nViewsApp.viewToRender = viewPath;
+      I18n.setAvailableLocales(availableLocales());
     });
 
     it("is the same as the devise view when rendered with English", async () => {

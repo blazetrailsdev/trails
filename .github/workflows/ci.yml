@@ -590,6 +590,16 @@ jobs:
           pnpm parity:api:sends
           pnpm vitest run packages/parity/test/send-count.test.ts
 
+      - name: Only-shrink marks
+        id: mark-raises
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile --prefer-offline
+          pnpm -C packages/tzinfo build:data
+          pnpm parity:marks
+          pnpm vitest run packages/parity/test/mark-raises.test.ts
+
       - name: Module-eval import cycles
         id: import-cycles
         if: ${{ !cancelled() }}
@@ -871,6 +881,7 @@ jobs:
           scripts/strip-asany.test.ts
           scripts/tasks-shim.test.ts
           scripts/ci-suite-coverage.test.ts
+          scripts/ci/ar-shard-claims.test.mjs
           scripts/ci/bg-gates.test.mjs
           scripts/ci/plan.test.mjs
           scripts/ci/prune-build-cache.test.mjs
@@ -940,6 +951,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - uses: ./.github/actions/activestorage-media-binaries
+        timeout-minutes: 10
       - run: pnpm build
       - if: needs.changes.outputs.unit_packages == '' || contains(needs.changes.outputs.unit_packages, 'packages/mini-mime')
         run: pnpm vendor:fetch --source mime-types-data
@@ -1137,6 +1149,7 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright-core install chromium
       - uses: ./.github/actions/activestorage-media-binaries
+        timeout-minutes: 10
       - run: pnpm vitest run --project system
 
   playground-smoke:
@@ -1284,6 +1297,7 @@ jobs:
       - if: ${{ matrix.shard == 1 }}
         run: scripts/bun-generated-app-smoke.sh "$RUNNER_TEMP/generated-app"
       - uses: ./.github/actions/activestorage-media-binaries
+        timeout-minutes: 10
       - run: bun --bun node_modules/vitest/vitest.mjs run packages/activerecord/ --project '!system' --shard=${{ matrix.shard }}/3
 
   # The root README's Quickstart, run as written against this checkout, with
@@ -1335,6 +1349,7 @@ jobs:
       - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data
       - uses: ./.github/actions/activestorage-media-binaries
+        timeout-minutes: 10
       - name: Run vitest with coverage (non-AR packages)
         run: >
           pnpm vitest run
@@ -1489,6 +1504,7 @@ jobs:
         run: pnpm vitest run scripts/test-deps packages/parity/test/pipeline/query/node scripts/mixin-declaration-drift.test.ts
       - if: needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activestorage') || contains(needs.plan.outputs.ar_scope, 'packages/lexxy')
         uses: ./.github/actions/activestorage-media-binaries
+        timeout-minutes: 10
       - if: needs.plan.outputs.ar_scope == '' && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
         run: scripts/ci/ar-non-isolated-cases.sh ${{ matrix.shard }}/${{ strategy.job-total }}
         env:
@@ -1543,6 +1559,7 @@ jobs:
       # is excluded: it owns no `inMemoryDb()` guards, so it has nothing this
       # lane can check.
       - uses: ./.github/actions/activestorage-media-binaries
+        timeout-minutes: 10
       - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/orm-adapter/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/paper-trail/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system' --shard=${{ matrix.shard }}/2
         env:
           VITEST_SHARD_DURATIONS: sqlite3
@@ -1897,6 +1914,7 @@ jobs:
       # / perturb fork scheduling — see trails-models-dump tests).
       - if: needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activestorage') || contains(needs.plan.outputs.ar_scope, 'packages/lexxy')
         uses: ./.github/actions/activestorage-media-binaries
+        timeout-minutes: 10
       - if: needs.plan.outputs.ar_scope != ''
         run: bash scripts/ci/ar-scope.sh $AR_SCOPE
         env:
@@ -1988,6 +2006,7 @@ jobs:
           docker logs seaweedfs; docker logs fake-gcs-server; exit 1
       - run: node packages/activestorage/test/support/emulators/create-buckets.ts
       - uses: ./.github/actions/activestorage-media-binaries
+        timeout-minutes: 10
       - run: pnpm vitest run packages/activestorage/test/service/ packages/activestorage/test/controllers/ --project '!system'
         env:
           ACTIVE_STORAGE_S3_ENDPOINT: http://localhost:8333
@@ -2282,6 +2301,7 @@ jobs:
       # large suite's worker scheduler (they otherwise starve its reporter RPC
       # / perturb fork scheduling — see trails-models-dump tests).
       - uses: ./.github/actions/activestorage-media-binaries
+        timeout-minutes: 10
       - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/orm-adapter/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/paper-trail/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
         env:
           ARCONN: mysql2
@@ -2368,6 +2388,7 @@ jobs:
       # / perturb fork scheduling — see trails-models-dump tests).
       - if: needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activestorage') || contains(needs.plan.outputs.ar_scope, 'packages/lexxy')
         uses: ./.github/actions/activestorage-media-binaries
+        timeout-minutes: 10
       - if: needs.plan.outputs.ar_scope != ''
         run: bash scripts/ci/ar-scope.sh $AR_SCOPE
         env:
@@ -2460,6 +2481,7 @@ jobs:
             FLUSH PRIVILEGES;
             SET GLOBAL innodb_snapshot_isolation = OFF;"
       - uses: ./.github/actions/activestorage-media-binaries
+        timeout-minutes: 10
       - run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/orm-adapter/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/paper-trail/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -2580,7 +2602,7 @@ jobs:
           path: |
             packages/parity/lib/api-compare/output/rails-api.json
             packages/parity/lib/test-compare/output/rails-tests.json
-          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/eslint/version-dir.mjs', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
+          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'examples/*/parity.config.ts', 'examples/*/packages/*/parity.config.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/eslint/version-dir.mjs', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
       - name: Fetch origin/main and the merge base
         run: |
           git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
@@ -3039,7 +3061,7 @@ jobs:
           path: |
             packages/parity/lib/api-compare/output/rails-api.json
             packages/parity/lib/test-compare/output/rails-tests.json
-          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/eslint/version-dir.mjs', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
+          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'examples/*/parity.config.ts', 'examples/*/packages/*/parity.config.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/eslint/version-dir.mjs', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
       - name: Naming-shape gate
         if: ${{ !cancelled() }}
         env:

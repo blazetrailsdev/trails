@@ -27,7 +27,7 @@ export const id: Record<string, unknown> = {
         updated_at: "Diubah pada",
       },
     },
-    models: { user: "Pengguna" },
+    models: { user: { other: "Pengguna" } },
   },
   devise: {
     confirmations: {
@@ -159,7 +159,7 @@ export const id: Record<string, unknown> = {
         sign_in_with_provider: "Masuk dengan akun %{provider}",
         sign_up: "Mendaftar",
       },
-      minimum_password_length: "(%{count} karakter minimal)",
+      minimum_password_length: { other: "(%{count} karakter minimal)" },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Kirim ulang instruksi untuk membuka kunci akun" },
@@ -177,7 +177,7 @@ export const id: Record<string, unknown> = {
       expired: "telah kadaluarsa, tolong pesan lagi",
       not_found: "tidak ditemukan",
       not_locked: "tidak dikunci",
-      not_saved: "%{count} kesalahan membuat %{resource} tidak bisa disimpan:",
+      not_saved: { other: "%{count} kesalahan membuat %{resource} tidak bisa disimpan:" },
     },
   },
 };

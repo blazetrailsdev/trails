@@ -1546,22 +1546,31 @@ describe("CI runs every tooling test suite", () => {
     expect(planStep.env.PR_DRAFT).toBe("${{ needs.changes.outputs.draft }}");
   });
 
-  it("bounds every setup-pnpm step, whose hang would otherwise last until the job's limit", async () => {
-    const dir = path.join(REPO_ROOT, ".github/workflows");
-    const unbounded: string[] = [];
-    for (const file of await readdir(dir)) {
-      const wf = parseYaml(await readFile(path.join(dir, file), "utf8"));
-      for (const [job, { steps = [] }] of Object.entries<{ steps?: Record<string, unknown>[] }>(
-        wf.jobs,
-      )) {
-        for (const step of steps) {
-          if (step.uses !== "./.github/actions/setup-pnpm") continue;
-          if (!((step["timeout-minutes"] as number) <= 5)) unbounded.push(`${file}: ${job}`);
+  it.each([
+    ["setup-pnpm", 5],
+    ["activestorage-media-binaries", 10],
+  ])(
+    "bounds every %s step, whose hang would otherwise last until the job's limit",
+    async (action, limit) => {
+      const dir = path.join(REPO_ROOT, ".github/workflows");
+      const unbounded: string[] = [];
+      let uses = 0;
+      for (const file of await readdir(dir)) {
+        const wf = parseYaml(await readFile(path.join(dir, file), "utf8"));
+        for (const [job, { steps = [] }] of Object.entries<{ steps?: Record<string, unknown>[] }>(
+          wf.jobs,
+        )) {
+          for (const step of steps) {
+            if (step.uses !== `./.github/actions/${action}`) continue;
+            uses++;
+            if (!((step["timeout-minutes"] as number) <= limit)) unbounded.push(`${file}: ${job}`);
+          }
         }
       }
-    }
-    expect(unbounded).toEqual([]);
-  });
+      expect(uses).toBeGreaterThan(0);
+      expect(unbounded).toEqual([]);
+    },
+  );
 
   // The `lint` job lints only the changed files, so a rule whose INPUT changed
   // — the rule source, its exclude JSON, the eslint pin, a file a rule parses

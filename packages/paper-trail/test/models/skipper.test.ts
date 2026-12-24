@@ -27,14 +27,14 @@ describe("Skipper", { meta: { versioning: true } }, () => {
   describe("#touch", () => {
     it("does not create a version for skipped attributes", async () => {
       const skipper = await Skipper.createBang({ another_timestamp: t1() });
-      await expect(() => skipper.touch("another_timestamp", { time: t2().toTime() })).not.toChange(
-        () => skipper.versions.length(),
+      await expect(() => skipper.touch("another_timestamp", { time: t2() })).not.toChange(() =>
+        skipper.versions.length(),
       );
     });
 
     it("does not create a version for ignored attributes", async () => {
       const skipper = await Skipper.createBang({ created_at: t1() });
-      await expect(() => skipper.touch("created_at", { time: t2().toTime() })).not.toChange(() =>
+      await expect(() => skipper.touch("created_at", { time: t2() })).not.toChange(() =>
         skipper.versions.length(),
       );
     });

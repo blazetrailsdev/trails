@@ -4,8 +4,8 @@
   <%= await render("devise/shared/error_messages", { resource: resource() }) %>
 
   <div class="field">
-    <%= f.label("email") %><br />
-    <%= f.emailField("email", { autofocus: true, autocomplete: "email" }) %>
+    <p><%= f.label("email") %></p>
+    <p><%= f.emailField("email", { autofocus: true, autocomplete: "email" }) %></p>
   </div>
 
   <div class="actions">

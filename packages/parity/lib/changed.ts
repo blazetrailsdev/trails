@@ -11,6 +11,7 @@
  * ends if others run beside it. `--full` also runs the unscoped `pnpm parity:api` compare, so a
  * change to a shared package is compared against its callers in every
  * package; the scoped gate stack still runs only for the changed packages.
+ * With `ruby-compat` changed it adds the other CI checks such a change can red in any package.
  * The gates that read the whole repo run first, and the ones that need a whole
  * Ruby manifest last: naming-shape, and the committed copy of the Rails-private
  * names (`rails-private-methods.generated.ts`). CI's full job stays the backstop.
@@ -167,7 +168,7 @@ export interface Step {
 export interface Schedule {
   /** The steps that run in turn before any unit. */
   first: Step[];
-  /** Each unit's own steps, in order. The units run in the pool. */
+  /** Each unit's own steps, in order, then the `ruby-compat` checks. The lists run in the pool. */
   units: Step[][];
   /** The steps that run in turn once every unit has ended. */
   last: Step[];
@@ -191,6 +192,33 @@ function parity(label: string, ...args: string[]): Step {
   return { label, cmd: "node", args: [PARITY_BIN, ...args] };
 }
 
+const UNSCOPED_COMPARE = "parity:api (unscoped)";
+const BUILD: Step = { label: "build", cmd: "pnpm", args: ["build"] };
+
+function rubyCompatChecks(): Step[][] {
+  const script = (label: string, file: string): Step => ({
+    label,
+    cmd: "pnpm",
+    args: ["tsx", file],
+    after: BUILD.label,
+  });
+  return [
+    [
+      { ...parity("extra-surface (unscoped)", "parity:api:extra"), after: UNSCOPED_COMPARE },
+      {
+        ...parity("extra-surface gate (unscoped)", "parity:api:extra:gate"),
+        after: UNSCOPED_COMPARE,
+      },
+    ],
+    [parity("promise counts", "parity:promises")],
+    [
+      script("package size", "scripts/package-size/measure.ts"),
+      script("bundle smoke", "scripts/package-size/bundle-smoke.ts"),
+    ],
+    [script("boot graph", "scripts/boot-graph/measure.mts")],
+  ];
+}
+
 /**
  * The gates that read the whole repo whatever the package run once, before the
  * units. A failure of one counts against the first unit that runs, so the
@@ -198,8 +226,10 @@ function parity(label: string, ...args: string[]): Step {
  */
 export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Set()): Schedule {
   const out: Schedule = { first: [], units: [], last: [] };
+  const rubyCompat = full && isTrails(ROOT_DIR) && p.shared.includes("ruby-compat");
+  if (rubyCompat) out.first.push(BUILD);
   if (full) {
-    out.first.push({ ...parity("parity:api (unscoped)", "api"), env: { API_COMPARE_FORCE: "1" } });
+    out.first.push({ ...parity(UNSCOPED_COMPARE, "api"), env: { API_COMPARE_FORCE: "1" } });
   }
   const run = p.run.filter((pkg) => !skip.has(pkg));
   if (p.run.length + p.inert.length > 0) {
@@ -216,6 +246,7 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
       },
     ]);
   }
+  if (rubyCompat) out.units.push(...rubyCompatChecks());
   if (p.run.length + p.skipped.length > 0) {
     out.last.push(parity("whole Ruby manifest", "api:ruby-extract"), {
       ...parity("naming-shape", "api:naming-shape"),
@@ -442,6 +473,7 @@ export function enrolledPackages(): Set<string> {
 
 /** The command that reruns `step` alone. */
 export function rerunCommand(step: Step): string {
+  if (step.cmd === "pnpm") return ["pnpm", ...step.args].join(" ");
   const force = step.env?.API_COMPARE_FORCE === undefined ? [] : ["API_COMPARE_FORCE=1"];
   return [...force, "pnpm exec parity", ...step.args.slice(1)].join(" ");
 }
@@ -534,7 +566,7 @@ export async function main(argv: string[]): Promise<number> {
     console.error(
       `parity:changed: ${shared} changed. Other packages call into it, and a ` +
         "scoped run cannot see them. Run `pnpm parity:changed --full` to add the unscoped " +
-        "pnpm parity:api compare.",
+        "pnpm parity:api compare, and the CI checks a ruby-compat change can red.",
     );
     if (p.run.length === 0) return 1;
     unowned.push(`${shared} (needs --full)`);
@@ -588,9 +620,11 @@ export async function main(argv: string[]): Promise<number> {
     inputs.set(unit, objectsAt(tree, unitInputs(unit, closure)));
   });
   const schedule = steps(p, full, skip);
-  const atOnce = Math.min(jobs, units.length);
+  const atOnce = Math.min(jobs, schedule.units.length);
   if (atOnce > 1) {
-    emit(`parity:changed: ${units.length} units, ${atOnce} at a time, each printed as it ends\n`);
+    emit(
+      `parity:changed: ${schedule.units.length} units and checks, ${atOnce} at a time, each printed as it ends\n`,
+    );
   }
   const unitEnv = {
     ...process.env,

@@ -148,6 +148,7 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   "parity:packages": { module: "package-summary.ts" },
   "parity:api:naming-shape": { module: "api-compare/lint-naming-shape.ts" },
   "parity:api:sends": { module: "send-count.ts" },
+  "parity:marks": { module: "mark-raises.ts" },
   "parity:api:blocks": { module: "api-compare/lint-block-params.ts" },
   "parity:api:blocks:tighten": { module: "api-compare/lint-block-params.ts", args: ["--tighten"] },
   "parity:class-paths": { module: "api-compare/class-paths.ts" },

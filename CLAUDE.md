@@ -373,7 +373,7 @@ receipt anything. Write only `parity:*` script names, never the deprecated
 
 Every ratchet is **only-shrink**: fix the code, never the mark. Delete a converged
 row by hand, narrow its mark with the gate's `:tighten` command, and never reseed
-(`--write`).
+(`--write`). `pnpm parity:marks` fails on a mark that [rose](docs/parity-gates.md#a-committed-mark-pnpm-paritymarks).
 
 1. **[Size](docs/parity-gates.md#size)** is within the LOC ceiling.
 2. **[Ported method body](docs/parity-gates.md#a-ported-method-body)**: `pnpm parity:api:calls`, `pnpm parity:api:calls:args`. A row **you** add needs a real `reason`; a `naming` row is never baselined; an arm or call your body ADDS is converged or receipted (`@inventedArm`); `@inlinedFrom` tags pass `pnpm parity:api:inlined`.
@@ -386,7 +386,8 @@ row by hand, narrow its mark with the gate's `:tighten` command, and never resee
 9. **[Unawaited promise](docs/parity-gates.md#an-unawaited-promise)**: `pnpm parity:promises`.
 10. **[Bump-ledger row](docs/parity-gates.md#bump-ledger-parityapipinsledger)**: re-read and converge the port, then `--pin`; never add a row.
 11. **[`pnpm parity:changed`](docs/parity-gates.md#the-local-check-pnpm-paritychanged)**, with `--full` when `ruby-compat` or `activesupport` changed. The pre-push hook requires it and `pnpm typecheck`.
-12. **[`pnpm guards`](docs/parity-gates.md#hand-kept-lists-pnpm-guards)** after adding a package, test file, script or CI job.
+12. **[Package size and boot graph](docs/parity-gates.md#package-size-and-boot-graph)**, after `pnpm build`, when a package's shipped code or an import edge changed: `pnpm tsx scripts/package-size/measure.ts`, `pnpm tsx scripts/package-size/bundle-smoke.ts`, `pnpm tsx scripts/boot-graph/measure.mts`. Step 11's `--full` runs all three when `ruby-compat` changed.
+13. **[`pnpm guards`](docs/parity-gates.md#hand-kept-lists-pnpm-guards)** after adding a package, test file, script or CI job.
 
 The pre-commit hook
 [regenerates generated files](docs/parity-gates.md#what-the-pre-commit-hook-regenerates);

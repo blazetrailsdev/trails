@@ -27,7 +27,7 @@ export const lv: Record<string, unknown> = {
         updated_at: "Atjaunināts",
       },
     },
-    models: { user: "Lietotājs" },
+    models: { user: { zero: "Lietotājs", one: "Lietotājs", other: "Lietotājs" } },
   },
   devise: {
     confirmations: {
@@ -154,9 +154,9 @@ export const lv: Record<string, unknown> = {
         sign_up: "Reģistrēties",
       },
       minimum_password_length: {
+        zero: "(vismaz %{count} zīmes)",
         one: "(vismaz %{count} zīme)",
         other: "(vismaz %{count} zīmes)",
-        zero: "(vismaz %{count} zīmes)",
       },
     },
     unlocks: {
@@ -177,9 +177,9 @@ export const lv: Record<string, unknown> = {
       not_found: "netika atrasts",
       not_locked: "netika nobloķēts",
       not_saved: {
+        zero: "%{resource} netika saglabāts %{count} kļūdu dēļ:",
         one: "%{resource} netika saglabāts %{count} kļūdas dēļ:",
         other: "%{resource} netika saglabāts %{count} kļūdu dēļ:",
-        zero: "%{resource} netika saglabāts %{count} kļūdu dēļ:",
       },
     },
   },

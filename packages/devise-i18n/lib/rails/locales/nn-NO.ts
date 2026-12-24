@@ -27,7 +27,7 @@ const locale: Record<string, unknown> = {
         updated_at: "Oppdatert",
       },
     },
-    models: { user: "Brukar" },
+    models: { user: { one: "Brukar", other: "Brukar" } },
   },
   devise: {
     confirmations: {
@@ -147,7 +147,7 @@ const locale: Record<string, unknown> = {
         sign_in_with_provider: "Logg inn med %{provider}",
         sign_up: "Registrer",
       },
-      minimum_password_length: null,
+      minimum_password_length: { one: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Send instruksjonar på nytt for å låse opp konto" },

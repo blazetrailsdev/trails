@@ -27,7 +27,7 @@ const locale: Record<string, unknown> = {
         updated_at: "Atualizado em",
       },
     },
-    models: { user: { one: "Usuário", other: "Usuários" } },
+    models: { user: { one: null, many: null, other: null } },
   },
   devise: {
     confirmations: {
@@ -156,10 +156,7 @@ const locale: Record<string, unknown> = {
         sign_in_with_provider: "Entrar com %{provider}",
         sign_up: "Inscrever-se",
       },
-      minimum_password_length: {
-        one: "(Mínimo de %{count} caractere)",
-        other: "(Mínimo de %{count} caracteres)",
-      },
+      minimum_password_length: { one: null, many: null, other: null },
     },
     unlocks: {
       new: { resend_unlock_instructions: "Reenviar instruções de desbloqueio" },
@@ -178,10 +175,7 @@ const locale: Record<string, unknown> = {
       expired: "expirou, por favor solicite uma nova",
       not_found: "não encontrado",
       not_locked: "não foi bloqueado",
-      not_saved: {
-        one: "Não foi possível salvar %{resource}: 1 erro",
-        other: "Não foi possível salvar %{resource}: %{count} erros.",
-      },
+      not_saved: { one: null, many: null, other: null },
     },
   },
 };
