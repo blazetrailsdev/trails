@@ -128,5 +128,38 @@ export function BlockingCommands(t: Generic): {
       ).rejects.toThrow(ArgumentError);
     }));
 
+  it("bzmove", () =>
+    t.targetVersion("8.11.242", async () => {
+      expect(await r().bzmove("{szap}foo", "{szap}bar")).toEqual([["a", 0.0]]);
+      expect(await r().bzmove("{szap}foo", "{szap}bar", { modifier: "MAX", count: 5 })).toEqual([
+        ["c", 2.0],
+        ["b", 1.0],
+      ]);
+      expect(await r().exists("{szap}foo")).toBe(0);
+      expect(await r().zrange("{szap}bar", 0, -1, { withScores: true })).toEqual(
+        Object.entries({ a: 0.0, b: 1.0, d: 1.0, c: 2.0, e: 2.0 }),
+      );
+    }));
+
+  it("bzmove timeout", () =>
+    t.targetVersion("8.11.242", () =>
+      mock({}, async (r) => {
+        const timeout = LOW_TIMEOUT;
+        expect(await r.bzmove("{szap}foo", "{szap}bar")).toEqual([["0", 0.0]]);
+        expect(await r.bzmove("{szap}foo", "{szap}bar", { timeout })).toEqual([[`${timeout}`, 0]]);
+      }),
+    ));
+
+  it("bzmove blocks until timeout", () =>
+    t.targetVersion("8.11.242", async () => {
+      const timeout = LOW_TIMEOUT;
+      expect(await r().bzmove("{szap}empty", "{szap}bar", { timeout })).toBeNull();
+      expect(await r().zrange("{szap}bar", 0, -1)).toEqual(["c", "d", "e"]);
+      const modifier = "MID";
+      await expect(async () => r().bzmove("{szap}foo", "{szap}bar", { modifier })).rejects.toThrow(
+        ArgumentError,
+      );
+    }));
+
   return { mock };
 }
