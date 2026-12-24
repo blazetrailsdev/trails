@@ -122,15 +122,18 @@ function hashOf(literal: object): Hash<unknown, unknown> {
 describe("SerializedAttributeTest", () => {
   const { posts, self } = fixtures(["topics", "posts"]);
 
+  let useYamlUnsafeLoadWas: boolean;
   let yamlColumnPermittedClassesDefault: unknown[];
 
   beforeEach(() => {
+    useYamlUnsafeLoadWas = useYamlUnsafeLoad();
     setUseYamlUnsafeLoad(true);
     yamlColumnPermittedClassesDefault = yamlColumnPermittedClasses();
   });
   afterEach(() => {
     Topic.serialize("content");
     setYamlColumnPermittedClasses(yamlColumnPermittedClassesDefault);
+    setUseYamlUnsafeLoad(useYamlUnsafeLoadWas);
   });
 
   it("serialize does not eagerly load columns", async () => {

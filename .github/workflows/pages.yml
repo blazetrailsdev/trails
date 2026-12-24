@@ -35,6 +35,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Download parity summary
         env:

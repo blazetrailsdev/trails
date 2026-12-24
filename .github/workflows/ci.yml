@@ -14,6 +14,7 @@ on:
     #                         Opting in also gates the merge on it: the job is
     #                         in the `ci` aggregator's `needs:`.
     #   run-mysql-prepared  — the MYSQL_PREPARED_STATEMENTS AR suite (otherwise
+    #                         only on a PR that changes packages/mysql2/, and
     #                         only the nightly when ActiveRecord changed, the
     #                         weekly sweep and workflow_dispatch — it does not
     #                         run on pushes to main).
@@ -83,10 +84,12 @@ jobs:
       pull-requests: read
     outputs:
       labels: ${{ steps.labels.outputs.labels }}
+      draft: ${{ steps.draft.outputs.draft }}
       docs_only: ${{ steps.filter.outputs.docs_only }}
       plan_input: ${{ steps.filter.outputs.plan_input }}
       activerecord_affected: ${{ steps.filter.outputs.activerecord_affected }}
       db_adapter_affected: ${{ steps.filter.outputs.db_adapter_affected }}
+      mysql2_affected: ${{ steps.filter.outputs.mysql2_affected }}
       actionpack_affected: ${{ steps.filter.outputs.actionpack_affected }}
       actionview_affected: ${{ steps.filter.outputs.actionview_affected }}
       rack_affected: ${{ steps.filter.outputs.rack_affected }}
@@ -141,6 +144,17 @@ jobs:
           set -euo pipefail
           labels=$(scripts/ci/gh-api-retry.sh "$LABELS_PATH" --jq '[.[].name] | tojson')
           echo "labels=$labels" | tee -a "$GITHUB_OUTPUT"
+      - name: Read whether the PR is a draft
+        id: draft
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_PATH: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          draft=$(scripts/ci/gh-api-retry.sh "$PR_PATH" --jq .draft)
+          [ "$draft" = true ] || [ "$draft" = false ]
+          echo "draft=$draft" | tee -a "$GITHUB_OUTPUT"
       - id: filter
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
@@ -198,7 +212,7 @@ jobs:
           CHANGES_COMPARISON_SCOPE: ${{ needs.changes.outputs.comparison_scope }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
-          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_DRAFT: ${{ needs.changes.outputs.draft }}
           S3_PUBLIC_ROLE: ${{ vars.AWS_S3_PUBLIC_ROLE_ARN != '' }}
           PR_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
           PR_LABELS: ${{ needs.changes.outputs.labels }}
@@ -219,6 +233,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - id: build
@@ -262,6 +277,7 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm -C packages/tzinfo build:data
       # `__ALL__` is the fallback sentinel from the `changes` job: each shard
@@ -300,6 +316,7 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm -C packages/tzinfo build:data
       - name: Promise finding counts
@@ -402,6 +419,29 @@ jobs:
           github.event_name == 'pull_request' }}
         run: scripts/ci/check-merge-conflict.sh "$REPO" "$PR_NUMBER"
 
+      - name: Opt-in labels exist
+        id: opt-in-labels
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: |
+          set -euo pipefail
+          existing=$(GH_API_RETRY_SOFT=1 scripts/ci/gh-api-retry.sh "repos/$REPO/labels?per_page=100" --paginate --jq '.[].name') || exit 0
+          EXISTING="$existing" node --input-type=module -e '
+            import { OPT_IN_LABELS } from "./scripts/ci/plan.mjs";
+            const existing = process.env.EXISTING.split("\n");
+            const missing = OPT_IN_LABELS.filter((label) => !existing.includes(label));
+            for (const label of missing) console.log(`::error::plan.mjs reads the label "${label}", which this repository does not have; gh label create ${label}`);
+            process.exitCode = missing.length > 0 ? 1 : 0;
+          '
+
+      - name: Every package on main is at the release version
+        id: release-lockstep
+        if: ${{ !cancelled() && needs.changes.outputs.release == 'true' && github.event_name == 'pull_request' }}
+        env:
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags origin main
+          scripts/release/lockstep-check.sh "$HEAD" FETCH_HEAD
+
       # Prettier. Unconditional, exactly as the standalone job was: it runs on
       # push and PR (the events that carry a meaningful diff) and also on the
       # weekly `schedule` sweep / `workflow_dispatch`, where the `changes` job
@@ -468,6 +508,7 @@ jobs:
         # !cancelled() as above, so an earlier step's failure can't skip it.
         if: ${{ !cancelled() }}
         uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - name: Closing-story citations
         id: closing-story-citations
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
@@ -690,8 +731,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - uses: ./.github/actions/activestorage-media-binaries
+        timeout-minutes: 10
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
@@ -711,6 +754,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - id: playwright-version
         run: echo "version=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
@@ -739,6 +783,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm -C packages/tzinfo build:data
       - run: pnpm test:types:virtualized
@@ -766,6 +811,7 @@ jobs:
           path: tasks
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       # packages/parity/lib/pipeline/query/node spawns the dump runners as real subprocesses;
@@ -810,6 +856,8 @@ jobs:
           scripts/package-publish-shape.test.ts
           scripts/typescript-prerelease-pin.test.ts
           scripts/release-bootstrap.test.ts
+          scripts/release-lockstep.test.ts
+          scripts/release-recheck.test.ts
           scripts/release-trust.test.ts
           scripts/release-hooks.test.ts
           scripts/package-size/side-effects.test.ts
@@ -858,6 +906,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - uses: ./.github/actions/activestorage-media-binaries
@@ -970,6 +1019,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - id: install
         run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm -C packages/tzinfo build:data
@@ -1010,6 +1060,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm -C packages/tzinfo build:data
       - run: pnpm vitest run packages/actionpack --project "!system"
@@ -1029,6 +1080,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm -C packages/tzinfo build:data
       - name: Resolve the playwright-core version
@@ -1050,24 +1102,37 @@ jobs:
         run: pnpm exec playwright-core install chromium
       - uses: ./.github/actions/activestorage-media-binaries
       - run: pnpm vitest run --project system
+
+  playground-smoke:
+    name: Playground Smoke (chromium, regex modifiers ${{ matrix.regexp-modifiers }})
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['playground-smoke'].run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.lanes)['playground-smoke'].matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm -C packages/tzinfo build:data
+      - run: pnpm exec tsc --build tsconfig.json
+      - name: Install chromium
+        run: pnpm --filter @blazetrails/website exec playwright install chromium
       - name: Boot the browser playground (packages/website/playground)
-        run: |
-          pnpm -C packages/tzinfo build:data
-          pnpm exec tsc --build tsconfig.json
-          pnpm --filter @blazetrails/website exec playwright install chromium
-          pnpm --filter @blazetrails/website run playground:smoke
+        run: pnpm --filter @blazetrails/website run playground:smoke
         env:
-          FAILURE_DIR: ${{ runner.temp }}/playground-smoke-failure
-      - name: Boot the browser playground without regex modifier groups
-        if: fromJSON(needs.plan.outputs.lanes)['system-tests'].steps.compat
-        run: REGEXP_MODIFIERS=off pnpm --filter @blazetrails/website run playground:smoke
-        env:
+          REGEXP_MODIFIERS: ${{ matrix.regexp-modifiers }}
           FAILURE_DIR: ${{ runner.temp }}/playground-smoke-failure
       - name: Upload the smoke's trace and console
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playground-smoke-failure-system-tests
+          name: playground-smoke-failure-ci-${{ matrix.regexp-modifiers }}
           path: ${{ runner.temp }}/playground-smoke-failure
           if-no-files-found: ignore
 
@@ -1100,6 +1165,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
@@ -1132,6 +1198,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
@@ -1170,6 +1237,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.x
@@ -1194,6 +1262,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
@@ -1224,6 +1293,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm -C packages/tzinfo build:data
       - uses: ./.github/actions/activestorage-media-binaries
@@ -1347,6 +1417,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
@@ -1422,6 +1493,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
@@ -1457,6 +1529,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
@@ -1507,6 +1580,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
@@ -1551,6 +1625,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
@@ -1580,6 +1655,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm build
       - run: bash scripts/standalone-ar-install-smoke/run.sh
@@ -1600,6 +1676,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
@@ -1699,6 +1776,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
@@ -1822,6 +1900,7 @@ jobs:
             mirror.gcr.io/fsouza/fake-gcs-server:1.56.1@sha256:797ce226d62f947c009dc40246b30cfb456b8473d8241407f9d6f2c04e4d69ef \
             -scheme http -port 4443 -public-host 127.0.0.1:4443
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
@@ -1868,6 +1947,7 @@ jobs:
           role-to-assume: ${{ vars.AWS_S3_PUBLIC_ROLE_ARN }}
           aws-region: ${{ vars.AWS_S3_PUBLIC_REGION }}
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
@@ -1901,6 +1981,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm -C packages/tzinfo build:data
       - run: pnpm vitest run --no-file-parallelism packages/dalli/test/integration packages/dalli/test/test-instrumentation.test.ts
@@ -1959,6 +2040,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm -C packages/tzinfo build:data
       - name: Provision Rails' test role
@@ -2007,6 +2089,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm build
       - name: Provision Rails' test role
@@ -2059,6 +2142,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm build
       - run: pnpm vitest run packages/trailties/test/application/test-runner.test.ts -t "parallel testing when schema is not up to date"
@@ -2104,6 +2188,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
@@ -2182,6 +2267,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
@@ -2245,9 +2331,10 @@ jobs:
           # worker count and the slot-DB pool from the runner's vCPU count.
 
   # A second full pass over the AR suite, so off the per-PR/per-merge critical
-  # path entirely: it runs on the Monday sweep, on `workflow_dispatch`, and on a
-  # PR labelled `run-mysql-prepared` — never on a push to `main`, never on an
-  # unlabelled PR. It is in the `ci` aggregator's `needs:`, so whenever it does
+  # path entirely: it runs on the Monday sweep, on `workflow_dispatch`, on a
+  # nightly where ActiveRecord changed, on a release PR, on a PR that changes
+  # `packages/mysql2/` and on a PR labelled `run-mysql-prepared` — never on a
+  # push to `main`, never on any other PR. It is in the `ci` aggregator's `needs:`, so whenever it does
   # run a failure blocks the merge; when it legitimately doesn't run the
   # aggregator treats the skip as "not required here".
   maria-prepared-tests:
@@ -2280,6 +2367,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
@@ -2314,6 +2402,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
         with:
@@ -2359,6 +2448,7 @@ jobs:
           path: tasks
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: "3.3"
@@ -2791,7 +2881,7 @@ jobs:
       - name: Models comparison
         run: node scripts/ci/bg-gates.mjs wait models
       - name: Background gate timings
-        if: always()
+        if: always() && hashFiles('scripts/ci/bg-gates.mjs') != ''
         run: node scripts/ci/bg-gates.mjs summary
 
   rails-comparison-scoped:
@@ -2811,6 +2901,7 @@ jobs:
           fetch-depth: 30
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: "3.3"
@@ -2902,6 +2993,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: "3.3"
@@ -2941,6 +3033,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm -C packages/tzinfo build:data
       - name: Build dependency packages for trails introspection
@@ -2967,6 +3060,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -3012,6 +3106,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: "3.3"
@@ -3048,6 +3143,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm -C packages/tzinfo build:data
       - name: Build activerecord and its workspace dependencies
@@ -3074,6 +3170,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -3097,6 +3194,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm --filter @blazetrails/ruby-compat build
       - name: Cache vendored upstream Ruby sources
@@ -3109,7 +3207,7 @@ jobs:
       - run: pnpm vendor:fetch
       - run: pnpm papers
   ci:
-    name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(needs.changes.outputs.labels, '"run-full-ci"') && needs.changes.outputs.release != 'true') && 'CI (draft)' || 'CI' }}
+    name: ${{ (github.event_name == 'pull_request' && needs.changes.outputs.draft == 'true' && !contains(needs.changes.outputs.labels, '"run-full-ci"') && needs.changes.outputs.release != 'true') && 'CI (draft)' || 'CI' }}
     if: ${{ always() }}
     needs:
       - changes
@@ -3129,6 +3227,7 @@ jobs:
       - unit-tests
       - actionpack-tests
       - system-tests
+      - playground-smoke
       - trailties-tests
       - generated-app-tests
       - quickstart

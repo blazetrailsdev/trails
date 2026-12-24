@@ -1512,6 +1512,7 @@ describe("CI runs every tooling test suite", () => {
     expect(deferred).toEqual([
       "actionpack-tests",
       "leaf-tests",
+      "playground-smoke",
       "system-tests",
       "trailties-tests",
       "unit-tests",
@@ -1526,10 +1527,39 @@ describe("CI runs every tooling test suite", () => {
     expect(deferred.filter((job) => !released.lanes[job].run)).toEqual([]);
     expect(wf.jobs.ci.steps[0].run).not.toContain("SUITES_DRAFT_DEFERRED");
     expect(wf.jobs.ci.name).toBe(
-      "${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && " +
+      "${{ (github.event_name == 'pull_request' && needs.changes.outputs.draft == 'true' && " +
         "!contains(needs.changes.outputs.labels, '\"run-full-ci\"') && " +
         "needs.changes.outputs.release != 'true') && 'CI (draft)' || 'CI' }}",
     );
+  });
+
+  it("decides the plan and the check name by the PR's draft state now, not the payload's", async () => {
+    const yml = await readFile(CI_YML, "utf8");
+    const wf = parseYaml(yml);
+    expect(yml).not.toContain("pull_request.draft");
+    expect(wf.jobs.changes.outputs.draft).toBe("${{ steps.draft.outputs.draft }}");
+    const step = wf.jobs.changes.steps.find((s: { id?: string }) => s.id === "draft");
+    expect(step.if).toBe("github.event_name == 'pull_request'");
+    expect(step.run).toContain('gh-api-retry.sh "$PR_PATH" --jq .draft');
+    const planStep = wf.jobs.plan.steps.find((s: { id?: string }) => s.id === "plan");
+    expect(planStep.env.PR_DRAFT).toBe("${{ needs.changes.outputs.draft }}");
+  });
+
+  it("bounds every setup-pnpm step, whose hang would otherwise last until the job's limit", async () => {
+    const dir = path.join(REPO_ROOT, ".github/workflows");
+    const unbounded: string[] = [];
+    for (const file of await readdir(dir)) {
+      const wf = parseYaml(await readFile(path.join(dir, file), "utf8"));
+      for (const [job, { steps = [] }] of Object.entries<{ steps?: Record<string, unknown>[] }>(
+        wf.jobs,
+      )) {
+        for (const step of steps) {
+          if (step.uses !== "./.github/actions/setup-pnpm") continue;
+          if (!((step["timeout-minutes"] as number) <= 5)) unbounded.push(`${file}: ${job}`);
+        }
+      }
+    }
+    expect(unbounded).toEqual([]);
   });
 
   // The `lint` job lints only the changed files, so a rule whose INPUT changed
@@ -2232,12 +2262,15 @@ describe("CI runs every tooling test suite", () => {
       expect(runs(lane), job).toBe(true);
       expect(runs("compat"), job).toBe(false);
     }
-    const smoke = (wf.jobs["system-tests"].steps as { run?: string; if?: string }[]).filter(
-      (step) => step.run?.includes("playground:smoke"),
+    const smoke = wf.jobs["playground-smoke"];
+    expect(smoke.strategy.matrix).toBe(
+      "${{ fromJSON(needs.plan.outputs.lanes)['playground-smoke'].matrix }}",
     );
-    expect(smoke.map((step) => step.if)).toEqual([
-      undefined,
-      "fromJSON(needs.plan.outputs.lanes)['system-tests'].steps.compat",
+    const boots = (smoke.steps as { run?: string; if?: string; env?: object }[]).filter((step) =>
+      step.run?.includes("playground:smoke"),
+    );
+    expect(boots.map(({ if: gate, env }) => [gate, env])).toEqual([
+      [undefined, expect.objectContaining({ REGEXP_MODIFIERS: "${{ matrix.regexp-modifiers }}" })],
     ]);
   });
 

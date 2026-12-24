@@ -45,6 +45,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
         if: env.HAS_TOKEN == 'true'
       - if: env.HAS_TOKEN == 'true'
         run: pnpm install --frozen-lockfile --prefer-offline

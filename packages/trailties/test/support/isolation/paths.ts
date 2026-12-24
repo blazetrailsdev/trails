@@ -2,6 +2,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { classModule } from "@blazetrails/ruby-compat/class-module";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 
 export const TRAILS_FRAMEWORK_ROOT = File.expandPath(
   decodeURIComponent(new URL("../../../../..", import.meta.url).pathname),
@@ -12,7 +13,10 @@ export class Paths {
   declare _tmpPath: string | undefined;
 
   appTemplatePath(): string {
-    return File.join(TRAILS_FRAMEWORK_ROOT, "tmp/templates/app_template");
+    return File.join(
+      ENV["ISOLATION_TEMPLATES"] ?? File.join(TRAILS_FRAMEWORK_ROOT, "tmp/templates"),
+      "app_template",
+    );
   }
 
   bootsnapCachePath(): string {
