@@ -111,7 +111,7 @@ describe.runIf(process.env.REDIS_URL)("TestBlockingCommands", () => {
   });
 
   it("brpoplpush in pipeline", () =>
-    mock({}, async (r) => {
+    mock(undefined, async (r) => {
       const results = await r.pipelined((transaction) => {
         transaction.brpoplpush("foo", "bar");
         transaction.brpoplpush("foo", "bar", { timeout: 2 });

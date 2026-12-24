@@ -141,11 +141,8 @@ describe.runIf(process.env.REDIS_URL)("TestCommandsOnValueTypes", () => {
       const defaultDb = redis._client.db;
       const defaultTimeout = Math.trunc(redis._client.timeout);
 
-      let actual: unknown;
-      let expected: string[];
-
-      actual = await redis.migrate("foo", options);
-      expected = ["127.0.0.1", "1234", "foo", String(defaultDb), String(defaultTimeout)];
+      let actual: unknown = await redis.migrate("foo", options);
+      let expected = ["127.0.0.1", "1234", "foo", String(defaultDb), String(defaultTimeout)];
       expect(actual).toEqual(expected);
 
       actual = await redis.migrate("foo", { ...options, db: defaultDb + 1 });

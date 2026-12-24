@@ -254,24 +254,16 @@ export const Keys = {
     return this.sendCommand(["renamenx", oldName, newName], TopLevel.Redis!.Commands.Boolify);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   sort(this: CommandHost, key: Key, options: SortOptions = {}): Promise<unknown> {
+    rbGetKwargs(options, ["by", "limit", "get", "order", "store"]);
     return Keys._sort.call(this, "sort", key, options);
   },
 
   /** @inventedArm rbGetKwargs — PERMANENT */
-  sortRo(
-    this: CommandHost,
-    key: Key,
-    {
-      by = null,
-      limit = null,
-      get = null,
-      order = null,
-      ...keywordHash
-    }: Omit<SortOptions, "store"> = {},
-  ): Promise<unknown> {
-    rbGetKwargs(keywordHash, []);
-    return Keys._sort.call(this, "sort_ro", key, { by, limit, get, order });
+  sortRo(this: CommandHost, key: Key, options: Omit<SortOptions, "store"> = {}): Promise<unknown> {
+    rbGetKwargs(options, ["by", "limit", "get", "order"]);
+    return Keys._sort.call(this, "sort_ro", key, options);
   },
 
   type(this: CommandHost, key: Key): Promise<string> {

@@ -6,7 +6,7 @@ import { type Generic, LOW_TIMEOUT, TIMEOUT } from "../helper.js";
 import type { Commands } from "../support/redis-mock.js";
 
 export function BlockingCommands(t: Generic): {
-  mock: (options: { delay?: number }, blk: (r: Redis) => unknown) => Promise<unknown>;
+  mock: (options: { delay?: number } | undefined, blk: (r: Redis) => unknown) => Promise<unknown>;
 } {
   const r = () => t.r as Redis;
 
@@ -26,7 +26,7 @@ export function BlockingCommands(t: Generic): {
     return `$${obj.length}\r\n${obj}\r\n`;
   }
 
-  function mock(options: { delay?: number }, blk: (r: Redis) => unknown): Promise<unknown> {
+  function mock(options: { delay?: number } = {}, blk: (r: Redis) => unknown): Promise<unknown> {
     const commands = buildMockCommands(options);
     return t.redisMock(commands, { timeout: TIMEOUT }, (redis) => blk(redis as Redis));
   }
@@ -85,7 +85,7 @@ export function BlockingCommands(t: Generic): {
 
   it("blmovem timeout", () =>
     t.targetVersion("8.9", () =>
-      mock({}, async (r) => {
+      mock(undefined, async (r) => {
         expect(await r.blmovem("{zap}foo", "{zap}bar", "LEFT", "RIGHT")).toEqual(["0"]);
         expect(
           await r.blmovem("{zap}foo", "{zap}bar", "LEFT", "RIGHT", { timeout: LOW_TIMEOUT }),
@@ -143,7 +143,7 @@ export function BlockingCommands(t: Generic): {
 
   it("bzmove timeout", () =>
     t.targetVersion("8.11.242", () =>
-      mock({}, async (r) => {
+      mock(undefined, async (r) => {
         const timeout = LOW_TIMEOUT;
         expect(await r.bzmove("{szap}foo", "{szap}bar")).toEqual([["0", 0.0]]);
         expect(await r.bzmove("{szap}foo", "{szap}bar", { timeout })).toEqual([[`${timeout}`, 0]]);
@@ -152,13 +152,11 @@ export function BlockingCommands(t: Generic): {
 
   it("bzmove blocks until timeout", () =>
     t.targetVersion("8.11.242", async () => {
-      const timeout = LOW_TIMEOUT;
-      expect(await r().bzmove("{szap}empty", "{szap}bar", { timeout })).toBeNull();
+      expect(await r().bzmove("{szap}empty", "{szap}bar", { timeout: LOW_TIMEOUT })).toBeNull();
       expect(await r().zrange("{szap}bar", 0, -1)).toEqual(["c", "d", "e"]);
-      const modifier = "MID";
-      await expect(async () => r().bzmove("{szap}foo", "{szap}bar", { modifier })).rejects.toThrow(
-        ArgumentError,
-      );
+      await expect(async () =>
+        r().bzmove("{szap}foo", "{szap}bar", { modifier: "MID" }),
+      ).rejects.toThrow(ArgumentError);
     }));
 
   return { mock };
