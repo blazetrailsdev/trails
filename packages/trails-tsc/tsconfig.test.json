@@ -13,5 +13,9 @@
     "test/plugins/fixtures/record-as-json",
     "test/plugins/fixtures/virtualized-controller"
   ],
-  "references": [{ "path": "./tsconfig.json" }, { "path": "../actionpack" }]
+  "references": [
+    { "path": "./tsconfig.json" },
+    { "path": "../actionpack" },
+    { "path": "../actionview/tsconfig.test.json" }
+  ]
 }
