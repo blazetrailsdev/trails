@@ -610,6 +610,17 @@ export function testLedgerPath(source: string, dir = LEDGER_DIR): string {
   return path.join(dir, source, "bump-ledger", `${source}.tests.json`);
 }
 
+/** Writes a source's test ledger, whose directory a source with no committed ledger lacks. */
+export async function saveTestLedger(
+  source: string,
+  rows: readonly TestLedgerRow[],
+  dir = LEDGER_DIR,
+): Promise<void> {
+  const file = testLedgerPath(source, dir);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, serializeLedger(rows));
+}
+
 export function testLedgerKey(pkg: string, rubyFile: string, testPath: string): string {
   return `${pkg} ${rubyFile} ${testPath}`;
 }
