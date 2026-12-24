@@ -24,10 +24,6 @@ describe("WidgetsController", { meta: { versioning: true } }, () => {
 
   let tc: WidgetsControllerTest;
 
-  const assignedWidget = () => tc.assigns("widget") as Widget;
-  const lastVersion = async (widget: Widget) =>
-    (await widget.versions.last()) as unknown as ControllerVersion;
-
   beforeEach(async ({ task }) => {
     tc = new WidgetsControllerTest(task.name);
     await tc.beforeSetup();
@@ -43,11 +39,17 @@ describe("WidgetsController", { meta: { versioning: true } }, () => {
     describe("with PT enabled", () => {
       it("stores information like IP address in version", async () => {
         await tc.post("create", { params: { widget: { name: "Flugel" } } });
-        const widget = assignedWidget();
+        const widget = tc.assigns("widget") as Widget;
         expect(await widget.versions.length()).toBe(1);
-        expect(Number((await lastVersion(widget)).whodunnit)).toBe(153);
-        expect((await lastVersion(widget)).ip).toBe("127.0.0.1");
-        expect((await lastVersion(widget)).user_agent).toBe("Trails Testing");
+        expect(
+          Number(((await widget.versions.last()) as unknown as ControllerVersion).whodunnit),
+        ).toBe(153);
+        expect(((await widget.versions.last()) as unknown as ControllerVersion).ip).toBe(
+          "127.0.0.1",
+        );
+        expect(((await widget.versions.last()) as unknown as ControllerVersion).user_agent).toBe(
+          "Trails Testing",
+        );
       });
 
       it("controller metadata methods should get evaluated", async () => {
@@ -65,7 +67,7 @@ describe("WidgetsController", { meta: { versioning: true } }, () => {
       it("does not save a version, and metadata is not set", async () => {
         tc.request.env.HTTP_USER_AGENT = "Disable User-Agent";
         await tc.post("create", { params: { widget: { name: "Flugel" } } });
-        expect(await assignedWidget().versions.length()).toBe(0);
+        expect(await (tc.assigns("widget") as Widget).versions.length()).toBe(0);
         expect(PaperTrail.request().isEnabled()).toBe(false);
         expect(PaperTrail.request().whodunnit).toBeNull();
         expect(PaperTrail.request().controllerInfo).toEqual({});
@@ -77,7 +79,7 @@ describe("WidgetsController", { meta: { versioning: true } }, () => {
     it("can be disabled", async () => {
       tc.request.env.HTTP_USER_AGENT = "Disable User-Agent";
       await tc.post("create", { params: { widget: { name: "Flugel" } } });
-      const w = assignedWidget();
+      const w = tc.assigns("widget") as Widget;
       expect(await w.versions.length()).toBe(0);
       await tc.delete("destroy", { params: { id: w.id } });
       expect(await PaperTrail.Version.withItemKeys("Widget", w.id).size()).toBe(0);
@@ -87,11 +89,15 @@ describe("WidgetsController", { meta: { versioning: true } }, () => {
       const w = await Widget.create({ name: "Roundel" });
       expect(await w.versions.length()).toBe(1);
       await tc.delete("destroy", { params: { id: w.id } });
-      const widget = assignedWidget();
+      const widget = tc.assigns("widget") as Widget;
       expect(await widget.versions.length()).toBe(2);
-      expect((await lastVersion(widget)).ip).toBe("127.0.0.1");
-      expect((await lastVersion(widget)).user_agent).toBe("Trails Testing");
-      expect(Number((await lastVersion(widget)).whodunnit)).toBe(153);
+      expect(((await widget.versions.last()) as unknown as ControllerVersion).ip).toBe("127.0.0.1");
+      expect(((await widget.versions.last()) as unknown as ControllerVersion).user_agent).toBe(
+        "Trails Testing",
+      );
+      expect(
+        Number(((await widget.versions.last()) as unknown as ControllerVersion).whodunnit),
+      ).toBe(153);
     });
   });
 
@@ -100,20 +106,24 @@ describe("WidgetsController", { meta: { versioning: true } }, () => {
       const w = await Widget.create({ name: "Duvel" });
       expect(await w.versions.length()).toBe(1);
       await tc.put("update", { params: { id: w.id, widget: { name: "Bugle" } } });
-      const widget = assignedWidget();
+      const widget = tc.assigns("widget") as Widget;
       expect(await widget.versions.length()).toBe(2);
-      expect(Number((await lastVersion(widget)).whodunnit)).toBe(153);
-      expect((await lastVersion(widget)).ip).toBe("127.0.0.1");
-      expect((await lastVersion(widget)).user_agent).toBe("Trails Testing");
+      expect(
+        Number(((await widget.versions.last()) as unknown as ControllerVersion).whodunnit),
+      ).toBe(153);
+      expect(((await widget.versions.last()) as unknown as ControllerVersion).ip).toBe("127.0.0.1");
+      expect(((await widget.versions.last()) as unknown as ControllerVersion).user_agent).toBe(
+        "Trails Testing",
+      );
     });
 
     it("can be disabled", async () => {
       tc.request.env.HTTP_USER_AGENT = "Disable User-Agent";
       await tc.post("create", { params: { widget: { name: "Flugel" } } });
-      const w = assignedWidget();
+      const w = tc.assigns("widget") as Widget;
       expect(await w.versions.length()).toBe(0);
       await tc.put("update", { params: { id: w.id, widget: { name: "Bugle" } } });
-      const widget = assignedWidget();
+      const widget = tc.assigns("widget") as Widget;
       expect(await widget.versions.length()).toBe(0);
     });
   });
