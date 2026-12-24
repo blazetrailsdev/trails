@@ -1,5 +1,6 @@
 import { ArgumentError } from "./argument-error.js";
 import { Digest } from "./digest.js";
+import { Encoding } from "./encoding.js";
 import { Errno } from "./errno.js";
 import { Fiber } from "./fiber.js";
 import { File } from "./file.js";
@@ -15,17 +16,20 @@ import { Process } from "./process.js";
 import { rbEqual } from "./rb-equal.js";
 import { RUBY_PLATFORM } from "./ruby-platform.js";
 import { StandardError } from "./standard-error.js";
+import { isSymbol, symbolToS } from "./symbol.js";
 import { ThreadError } from "./thread-error.js";
 
 type Table = Hash<unknown, unknown>;
 
-const RDWR_ACCESS = { mode: File.RDWR | File.CREAT, binmode: true };
-const RD_ACCESS = { mode: File.RDONLY, binmode: true };
-const WR_ACCESS = { mode: File.WRONLY | File.CREAT | File.TRUNC, binmode: true };
+const encoding = Encoding.ASCII_8BIT;
+const RDWR_ACCESS = { mode: File.RDWR | File.CREAT, binmode: true, encoding };
+const RD_ACCESS = { mode: File.RDONLY, binmode: true, encoding };
+const WR_ACCESS = { mode: File.WRONLY | File.CREAT | File.TRUNC, binmode: true, encoding };
 
 const CHECKSUM_ALGO = Digest.SHA512;
 const ON_WINDOWS = () => /mswin|mingw|bccwin|wince/.test(RUBY_PLATFORM());
 const EMPTY_MARSHAL_DATA = Marshal.dump(new Hash());
+const EMPTY_MARSHAL_CHECKSUM = CHECKSUM_ALGO.digest(EMPTY_MARSHAL_DATA);
 
 /**
  * Ruby's stdlib `PStore` (`vendor/ruby/v3.3.11/lib/pstore.rb:328`): a Hash
@@ -41,32 +45,22 @@ export class PStore {
   /** @noRailsEquivalent PERMANENT */
   declare static Error: typeof PStoreError;
 
-  /**
-   * `PStore#ultra_safe` (`vendor/ruby/v3.3.11/lib/pstore.rb:358`): post changes
-   * by renaming a written temporary file over the store.
-   *
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @noRailsEquivalent PERMANENT — `PStore#ultra_safe` (`vendor/ruby/v3.3.11/lib/pstore.rb:358`). */
   ultraSafe = false;
 
-  private readonly filename: string;
-  private _abort = false;
-  private readonly threadSafe: boolean;
-  private readonly lock = new Mutex();
-  private rdonly = false;
-  private table: Table = new Hash();
+  readonly #filename: string;
+  #abort = false;
+  readonly #threadSafe: boolean;
+  readonly #lock = new Mutex();
+  #rdonly = false;
+  #table: Table = new Hash();
 
   protected constructor(file: string, threadSafe = false) {
-    this.filename = file;
-    this.threadSafe = threadSafe;
+    this.#filename = file;
+    this.#threadSafe = threadSafe;
   }
 
-  /**
-   * `PStore#initialize` (`vendor/ruby/v3.3.11/lib/pstore.rb:375`), an awaited
-   * `static new` because it stats the file.
-   *
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @noRailsEquivalent PERMANENT — `PStore#initialize` (`vendor/ruby/v3.3.11/lib/pstore.rb:375`). */
   static async new<T extends PStore>(
     this: { prototype: T },
     file: string,
@@ -82,50 +76,50 @@ export class PStore {
     return rbClassNewInstance(this, file, threadSafe);
   }
 
-  private inTransaction(): void {
-    if (!this.lock.isLocked()) throw new PStoreError("not in transaction");
+  #inTransaction(): void {
+    if (!this.#lock.isLocked()) throw new PStoreError("not in transaction");
   }
 
-  private inTransactionWr(): void {
-    this.inTransaction();
-    if (this.rdonly) throw new PStoreError("in read-only transaction");
+  #inTransactionWr(): void {
+    this.#inTransaction();
+    if (this.#rdonly) throw new PStoreError("in read-only transaction");
   }
 
   /** @noRailsEquivalent PERMANENT — `PStore#[]` (`vendor/ruby/v3.3.11/lib/pstore.rb:420`). */
   get(key: unknown): unknown {
-    this.inTransaction();
-    return this.table.get(key) ?? null;
+    this.#inTransaction();
+    return this.#table.get(key) ?? null;
   }
 
   /** @noRailsEquivalent PERMANENT — `PStore#fetch` (`vendor/ruby/v3.3.11/lib/pstore.rb:439`). */
   fetch(key: unknown, defaultValue: unknown = PStoreError): unknown {
-    this.inTransaction();
-    if (!this.table.isKey(key)) {
+    this.#inTransaction();
+    if (!this.#table.isKey(key)) {
       if (defaultValue === PStoreError) {
-        throw new PStoreError(format("undefined key '%s'", key));
+        throw new PStoreError(format("undefined key '%s'", isSymbol(key) ? symbolToS(key) : key));
       } else {
         return defaultValue;
       }
     }
-    return this.table.get(key);
+    return this.#table.get(key);
   }
 
   /** @noRailsEquivalent PERMANENT — `PStore#[]=` (`vendor/ruby/v3.3.11/lib/pstore.rb:462`). */
   set(key: unknown, value: unknown): void {
-    this.inTransactionWr();
-    this.table.set(key, value);
+    this.#inTransactionWr();
+    this.#table.set(key, value);
   }
 
   /** @noRailsEquivalent PERMANENT — `PStore#delete` (`vendor/ruby/v3.3.11/lib/pstore.rb:479`). */
   delete(key: unknown): unknown {
-    this.inTransactionWr();
-    return hashDelete(this.table, key);
+    this.#inTransactionWr();
+    return hashDelete(this.#table, key);
   }
 
   /** @noRailsEquivalent PERMANENT — `PStore#keys` (`vendor/ruby/v3.3.11/lib/pstore.rb:493`). */
   keys(): unknown[] {
-    this.inTransaction();
-    return [...this.table.keys()];
+    this.#inTransaction();
+    return [...this.#table.keys()];
   }
 
   /** @noRailsEquivalent PERMANENT — `PStore#roots` (`vendor/ruby/v3.3.11/lib/pstore.rb:497`). */
@@ -135,8 +129,8 @@ export class PStore {
 
   /** @noRailsEquivalent PERMANENT — `PStore#key?` (`vendor/ruby/v3.3.11/lib/pstore.rb:508`). */
   isKey(key: unknown): boolean {
-    this.inTransaction();
-    return this.table.isKey(key);
+    this.#inTransaction();
+    return this.#table.isKey(key);
   }
 
   /** @noRailsEquivalent PERMANENT — `PStore#root?` (`vendor/ruby/v3.3.11/lib/pstore.rb:512`). */
@@ -146,20 +140,20 @@ export class PStore {
 
   /** @noRailsEquivalent PERMANENT — `PStore#path` (`vendor/ruby/v3.3.11/lib/pstore.rb:518`). */
   path(): string {
-    return this.filename;
+    return this.#filename;
   }
 
   /** @noRailsEquivalent PERMANENT — `PStore#commit` (`vendor/ruby/v3.3.11/lib/pstore.rb:527`). */
   commit(): never {
-    this.inTransaction();
-    this._abort = false;
+    this.#inTransaction();
+    this.#abort = false;
     kernelThrow(":pstore_abort_transaction");
   }
 
   /** @noRailsEquivalent PERMANENT — `PStore#abort` (`vendor/ruby/v3.3.11/lib/pstore.rb:538`). */
   abort(): never {
-    this.inTransaction();
-    this._abort = true;
+    this.#inTransaction();
+    this.#abort = true;
     kernelThrow(":pstore_abort_transaction");
   }
 
@@ -187,42 +181,42 @@ export class PStore {
     const rdonly = readOnly;
     let value: T | null = null;
     const locked = async (): Promise<void> => {
-      this.rdonly = rdonly;
-      this._abort = false;
-      const file = await this.openAndLockFile(this.filename, rdonly);
+      this.#rdonly = rdonly;
+      this.#abort = false;
+      const file = await this.#openAndLockFile(this.#filename, rdonly);
       if (file) {
         try {
-          const [table, checksum, originalDataSize] = await this.loadData(file, rdonly);
-          this.table = table;
+          const [table, checksum, originalDataSize] = await this.#loadData(file, rdonly);
+          this.#table = table;
 
           await kernelCatch(":pstore_abort_transaction", async () => {
             value = await block!(this);
           });
 
-          if (!this._abort && !rdonly) await this.saveData(checksum!, originalDataSize!, file);
+          if (!this.#abort && !rdonly) await this.#saveData(checksum!, originalDataSize!, file);
         } finally {
           file.close();
         }
       } else {
-        this.table = new Hash();
+        this.#table = new Hash();
         await kernelCatch(":pstore_abort_transaction", async () => {
           value = await block!(this);
         });
       }
     };
 
-    if (!this.threadSafe) {
+    if (!this.#threadSafe) {
       const fiber = Fiber.current();
-      if (!this.lock.tryLock()) throw new PStoreError("nested transaction");
+      if (!this.#lock.tryLock()) throw new PStoreError("nested transaction");
       try {
         await locked();
       } finally {
-        this.lock.unlock(fiber);
+        this.#lock.unlock(fiber);
       }
     } else {
       let synchronized: Promise<void>;
       try {
-        synchronized = this.lock.synchronize(locked);
+        synchronized = this.#lock.synchronize(locked);
       } catch (error) {
         if (!(error instanceof ThreadError)) throw error;
         throw new PStoreError("nested transaction");
@@ -232,7 +226,7 @@ export class PStore {
     return value;
   }
 
-  private async openAndLockFile(filename: string, readOnly: boolean): Promise<File | null> {
+  async #openAndLockFile(filename: string, readOnly: boolean): Promise<File | null> {
     if (readOnly) {
       try {
         const file = await File.openAsync(filename, RD_ACCESS);
@@ -258,7 +252,7 @@ export class PStore {
    * `load_data` (`vendor/ruby/v3.3.11/lib/pstore.rb:648`). `Marshal.load` reads
    * bytes and not an IO, so the `EOFError` of `:654` is its "too short" error.
    */
-  private async loadData(
+  async #loadData(
     file: File,
     readOnly: boolean,
   ): Promise<[table: Table, checksum?: Uint8Array, size?: number]> {
@@ -292,33 +286,33 @@ export class PStore {
     }
   }
 
-  private async saveData(
+  async #saveData(
     originalChecksum: Uint8Array,
     originalFileSize: number,
     file: File,
   ): Promise<void> {
-    const newData = this.dump(this.table);
+    const newData = this.dump(this.#table);
 
     if (
       newData.length !== originalFileSize ||
       !rbEqual(CHECKSUM_ALGO.digest(newData), originalChecksum)
     ) {
       if (this.ultraSafe && !ON_WINDOWS()) {
-        await this.saveDataWithAtomicFileRenameStrategy(newData, file);
+        await this.#saveDataWithAtomicFileRenameStrategy(newData, file);
       } else {
-        await this.saveDataWithFastStrategy(newData, file);
+        await this.#saveDataWithFastStrategy(newData, file);
       }
     }
   }
 
-  private async saveDataWithAtomicFileRenameStrategy(data: Uint8Array, _file: File): Promise<void> {
-    const tempFilename = `${this.filename}.tmp.${Process.pid}.${kernelRand(1000000)}`;
+  async #saveDataWithAtomicFileRenameStrategy(data: Uint8Array, _file: File): Promise<void> {
+    const tempFilename = `${this.#filename}.tmp.${Process.pid}.${kernelRand(1000000)}`;
     const tempFile = await File.openAsync(tempFilename, WR_ACCESS);
     try {
       await tempFile.flockAsync(File.LOCK_EX);
       await tempFile.writeAsync(data);
       tempFile.flush();
-      await File.renameAsync(tempFilename, this.filename);
+      await File.renameAsync(tempFilename, this.#filename);
     } catch (error) {
       await File.deleteAsync(tempFilename).catch(() => null);
       throw error;
@@ -327,26 +321,30 @@ export class PStore {
     }
   }
 
-  private async saveDataWithFastStrategy(data: Uint8Array, file: File): Promise<void> {
+  async #saveDataWithFastStrategy(data: Uint8Array, file: File): Promise<void> {
     file.rewind();
     await file.writeAsync(data);
     await file.truncateAsync(data.length);
   }
 
-  protected dump(table: Table): Uint8Array {
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/pstore.rb:720`. */
+  dump(table: Table): Uint8Array {
     return Marshal.dump(table);
   }
 
-  protected load(content: Uint8Array): unknown {
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/pstore.rb:726`. */
+  load(content: Uint8Array): unknown {
     return Marshal.load(content);
   }
 
-  protected emptyMarshalData(): Uint8Array {
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/pstore.rb:730`. */
+  emptyMarshalData(): Uint8Array {
     return EMPTY_MARSHAL_DATA;
   }
 
-  protected emptyMarshalChecksum(): Uint8Array {
-    return CHECKSUM_ALGO.digest(EMPTY_MARSHAL_DATA);
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/pstore.rb:733`. */
+  emptyMarshalChecksum(): Uint8Array {
+    return EMPTY_MARSHAL_CHECKSUM;
   }
 }
 

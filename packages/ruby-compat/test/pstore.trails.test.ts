@@ -15,6 +15,7 @@ describe("PStore (trails)", () => {
     const pstore = await PStore.new(file);
     await pstore.transaction(() => {
       expect(() => pstore.fetch("nope")).toThrow(new PStore.Error("undefined key 'nope'"));
+      expect(() => pstore.fetch(":nope")).toThrow("undefined key 'nope'");
       expect(pstore.fetch("nope", null)).toBeNull();
       pstore.set("nope", 1);
       expect(pstore.fetch("nope")).toBe(1);

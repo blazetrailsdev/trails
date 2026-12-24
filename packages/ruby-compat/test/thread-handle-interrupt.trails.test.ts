@@ -1,16 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "../lib/argument-error.js";
+import { asyncContextAdapterConfig } from "../lib/async-context-adapter.js";
 import { rbFSleep, Thread } from "../lib/thread.js";
 import { Timeout } from "../lib/timeout.js";
 
 describe("Thread.handleInterrupt masks (trails)", () => {
   const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+  const sleep = () => rbFSleep(0.05);
+  const checks = () => tick().then(() => Thread.checkInts());
+  const raise = (th: Thread) => th.raise("stop");
+  const kill = (th: Thread) => th.kill();
+  const never = { Exception: "never" };
 
   async function interrupted(
     mask: Record<string, string>,
     interrupt: (th: Thread) => unknown,
     region: () => unknown,
-  ): Promise<[string[], unknown]> {
+  ): Promise<string[]> {
     const log: string[] = [];
     const th = new Thread(async () => {
       try {
@@ -20,11 +26,8 @@ describe("Thread.handleInterrupt masks (trails)", () => {
             log.push("ran");
           } catch {
             log.push("inside");
-          } finally {
-            log.push("ensure");
           }
         });
-        log.push("after");
       } catch (error) {
         log.push("outside");
         throw error;
@@ -33,103 +36,109 @@ describe("Thread.handleInterrupt masks (trails)", () => {
     th.reportOnException = false;
     interrupt(th);
     if (!th.toKill) expect(th.isAlive()).toBe(true);
-    const raised = await Promise.resolve(th.join()).then(
-      () => null,
-      (error: Error) => error.message,
-    );
+    await Promise.resolve(th.join()).catch((error: Error) => log.push(error.message));
     expect(th.isAlive()).toBe(false);
-    return [log, raised];
+    return log;
   }
 
-  const checks = async () => {
-    await tick();
-    await Thread.checkInts();
-  };
-  const raise = (th: Thread) => th.raise("stop");
-  const kill = (th: Thread) => th.kill();
+  for (const [timing, blocking, checked] of [
+    ["never", false, false],
+    ["on_blocking", true, false],
+    ["immediate", true, true],
+  ] as const) {
+    it(`${timing} times Thread#raise in blockingRegion and checkInts`, async () => {
+      const expected = (now: boolean) => (now ? ["inside"] : ["ran", "outside", "stop"]);
+      const mask = { RuntimeError: timing };
+      expect(await interrupted(mask, raise, sleep)).toEqual(expected(blocking));
+      expect(await interrupted(mask, raise, checks)).toEqual(expected(checked));
+    });
 
-  it("never holds Thread#raise in checkInts and blockingRegion until the mask is popped", async () => {
-    const held = [["ran", "ensure", "outside"], "stop"];
-    expect(await interrupted({ RuntimeError: "never" }, raise, () => rbFSleep(0.01))).toEqual(held);
-    expect(await interrupted({ Exception: "never" }, raise, checks)).toEqual(held);
+    it(`${timing} times Thread#kill in blockingRegion and checkInts`, async () => {
+      const expected = (now: boolean) => (now ? ["inside"] : ["ran", "outside"]);
+      const mask = { Object: timing };
+      const nested = () => tick().then(() => Thread.handleInterrupt(mask, () => checks()));
+      expect(await interrupted(mask, kill, sleep)).toEqual(expected(blocking));
+      expect(await interrupted({ Object: "never" }, kill, nested)).toEqual(expected(checked));
+    });
+  }
+
+  it("an Exception mask does not hold a kill, and the innermost mask decides", async () => {
+    expect(await interrupted(never, kill, sleep)).toEqual(["inside"]);
+    const inner = () => Thread.handleInterrupt({ StandardError: "immediate" }, sleep);
+    expect(await interrupted(never, raise, inner)).toEqual(["inside"]);
   });
 
-  it("on_blocking delivers Thread#raise from blockingRegion only", async () => {
-    const mask = { RuntimeError: "on_blocking" };
-    const delivered = [["inside", "ensure", "after"], null];
-    expect(await interrupted(mask, raise, () => rbFSleep(1))).toEqual(delivered);
-    expect(await interrupted(mask, raise, checks)).toEqual([["ran", "ensure", "outside"], "stop"]);
-  });
-
-  it("immediate delivers Thread#raise in both", async () => {
-    const delivered = [["inside", "ensure", "after"], null];
-    const mask = { RuntimeError: "immediate" };
-    expect(await interrupted(mask, raise, () => rbFSleep(1))).toEqual(delivered);
-    expect(await interrupted(mask, raise, checks)).toEqual(delivered);
-  });
-
-  it("never holds Thread#kill under Object and not under Exception", async () => {
-    const held = [["ran", "ensure", "outside"], null];
-    expect(await interrupted({ Object: "never" }, kill, () => rbFSleep(0.01))).toEqual(held);
-    expect(await interrupted({ Object: "never" }, kill, checks)).toEqual(held);
-    const [log] = await interrupted({ Exception: "never" }, kill, () => rbFSleep(1));
-    expect(log).toEqual(["inside", "ensure", "after"]);
-  });
-
-  it("on_blocking delivers Thread#kill from blockingRegion only", async () => {
-    const mask = { Object: "on_blocking" };
-    expect((await interrupted(mask, kill, () => rbFSleep(1)))[0][0]).toBe("inside");
-    expect((await interrupted(mask, kill, checks))[0]).toEqual(["ran", "ensure", "outside"]);
-  });
-
-  it("immediate delivers Thread#kill in blockingRegion and checkInts", async () => {
-    const mask = { Object: "immediate" };
-    expect((await interrupted(mask, kill, () => rbFSleep(1)))[0][0]).toBe("inside");
-    const th = new Thread(() =>
-      Thread.handleInterrupt({ Object: "never" }, async () => {
-        await tick();
-        await Thread.handleInterrupt(mask, () => Thread.checkInts());
-        return "unreached";
-      }),
-    );
-    th.kill();
-    expect(await th.value()).toBeNull();
-  });
-
-  it("the innermost mask for the class decides, and a new thread inherits the masks", async () => {
-    const mask = { Exception: "never" };
-    const [log] = await interrupted(mask, raise, () =>
-      Thread.handleInterrupt({ StandardError: "immediate" }, () => rbFSleep(1)),
-    );
-    expect(log).toEqual(["inside", "ensure", "after"]);
-
-    const child = Thread.handleInterrupt(mask, () => new Thread(() => rbFSleep(0.01)));
+  it("a new thread inherits its creator's masks and not a sibling's", async () => {
+    const child = Thread.handleInterrupt(never, () => new Thread(sleep));
     child.raise("stop");
     expect(await child.value()).toBe(0);
+
+    const sibling = Thread.handleInterrupt(never, () => tick());
+    const other = new Thread(sleep);
+    other.reportOnException = false;
+    other.raise("stop");
+    await expect(other.value()).rejects.toThrow("stop");
+    await sibling;
   });
 
-  it("holds Thread#raise on the current thread until the mask is popped", () => {
+  it("holds Thread#raise on the current thread, but not Thread#kill", async () => {
     const log: string[] = [];
-    expect(() =>
-      Thread.handleInterrupt({ RuntimeError: "never" }, () => {
+    const raising = () =>
+      Thread.handleInterrupt(never, () => {
         Thread.current().raise("stop");
         log.push("ran");
-      }),
-    ).toThrow("stop");
+      });
+    expect(raising).toThrow("stop");
     expect(log).toEqual(["ran"]);
-    expect(Thread.checkInts()).not.toBeInstanceOf(Promise);
-  });
 
-  it("holds a Timeout raised into the masked block", async () => {
-    const log: string[] = [];
-    const timed = Timeout.timeout(0.01, null, null, () =>
-      Thread.handleInterrupt({ Exception: "never" }, async () => {
-        await rbFSleep(0.05);
-        log.push("ran");
+    const killed = new Thread(() =>
+      Thread.handleInterrupt({ Object: "never" }, () => {
+        Thread.current().kill();
+        log.push("unreached");
       }),
     );
-    await expect(timed).rejects.toThrow("execution expired");
+    expect(await killed.value()).toBeNull();
     expect(log).toEqual(["ran"]);
+  });
+
+  it("holds a Timeout whether the mask is inside or around it", async () => {
+    for (const region of [sleep, () => new Promise((resolve) => setTimeout(resolve, 50))]) {
+      const log: string[] = [];
+      const run = () => Promise.resolve(region()).then(() => log.push("ran"));
+      const timeout = (block: () => unknown) => Timeout.timeout(0.01, null, null, block);
+      const inside = timeout(() => Thread.handleInterrupt(never, run));
+      await expect(inside).rejects.toThrow("execution expired");
+      const around = Thread.handleInterrupt(never, () =>
+        timeout(run).then(() => log.push("after")),
+      );
+      await expect(around).rejects.toThrow("execution expired");
+      expect(log).toEqual(["ran", "ran", "after"]);
+    }
+  });
+
+  it("lasts until a thenable settles", async () => {
+    const th = new Thread(() =>
+      Thread.handleInterrupt(never, () => ({
+        then: (resolve: (value: unknown) => void) => void sleep().then(resolve),
+      })),
+    );
+    th.reportOnException = false;
+    th.raise("stop");
+    await expect(Promise.resolve(th.value())).rejects.toThrow("stop");
+  });
+
+  it("holds an interrupt without AsyncLocalStorage, and lets masks overlap", async () => {
+    asyncContextAdapterConfig.adapter = "fallback";
+    try {
+      const masked = () => Thread.handleInterrupt(never, sleep);
+      await Promise.all([Thread.handleInterrupt(never, () => tick()), masked()]);
+      const th = new Thread(masked);
+      th.reportOnException = false;
+      th.raise("stop");
+      await expect(th.value()).rejects.toThrow("stop");
+    } finally {
+      asyncContextAdapterConfig.adapter = null;
+    }
   });
 
   it("raises ArgumentError for an unknown mask", () => {

@@ -250,7 +250,8 @@ export class File extends IO {
 
   /**
    * `vendor/ruby/v3.3.11/file.c:7839` — `File::LOCK_SH`. No backend has a
-   * shared lock, so `flock` takes the exclusive one, which readers queue for.
+   * shared lock, so `flock` takes the exclusive one: readers queue for it, and
+   * its lock file needs a writable directory.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `File::LOCK_SH`.
    */
