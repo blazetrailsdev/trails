@@ -110,7 +110,6 @@ describe("TestCase", () => {
         let parser = newParser();
         parser.parseMemory(htmlEncodingBroken);
         expect(parser.document.data!.join("").trim()).toBe("BÃ¶hnhardt");
-
         parser = newParser(new Doc(), "UTF-8");
         parser.parseMemory(htmlEncodingBroken);
         expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
@@ -120,7 +119,6 @@ describe("TestCase", () => {
         let parser = newParser();
         parser.parseMemory(htmlEncodingBroken2);
         expect(parser.document.errors.some((e) => /Invalid byte/.test(e))).toBeTruthy();
-
         parser = newParser();
         parser.parseMemory(htmlEncodingBroken2, "ISO-8859-1");
         expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
@@ -131,7 +129,6 @@ describe("TestCase", () => {
         let parser = newParser();
         parser.parseIo(new StringIO(htmlEncodingBroken), "UTF-8");
         expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
-
         parser = newParser();
         parser.parseIo(new StringIO(htmlEncodingBroken2), "ISO-8859-1");
         expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
@@ -141,7 +138,6 @@ describe("TestCase", () => {
         let parser = newParser();
         parser.parseMemory(htmlEncodingBroken, "UTF-8");
         expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
-
         parser = newParser();
         parser.parseMemory(htmlEncodingBroken2, "ISO-8859-1");
         expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
@@ -162,14 +158,12 @@ describe("TestCase", () => {
     it("parser_attributes", () => {
       const html =
         '<html>\n  <head>\n    <title>hello</title>\n  </head>\n<body>\n  <img src="face.jpg" title="daddy &amp; me">\n  <hr noshade size="2">\n</body>\n</html>\n';
-
       let blockCalled = false;
       parser.parse(html, (ctx) => {
         blockCalled = true;
         ctx.replaceEntities = true;
       });
       expect(blockCalled).toBeTruthy();
-
       const noshadeValue = ["noshade", null];
       expect(parser.document.startElements).toEqual([
         ["html", []],

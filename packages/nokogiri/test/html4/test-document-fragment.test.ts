@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type {} from "@blazetrails/vitest-matchers";
 import { File, StringIO, forceEncoding, rbObjDup } from "@blazetrails/ruby-compat";
 import { HTML4, Nokogiri, XML } from "../../lib/index.js";
@@ -238,7 +238,6 @@ describe("TestDocumentFragment", () => {
       const doc = Document.parse("<html><body><div></jimmy></body></html>");
       expect(doc.errors).not.toHaveLength(0);
       const docErrors = doc.errors.map(String);
-
       const contextNode = doc.atCss("div");
       const frag = new DocumentFragment(doc, "<hello>oh, hello there.</goodbye>", contextNode);
       expect(frag.errors).not.toHaveLength(0);
@@ -251,7 +250,6 @@ describe("TestDocumentFragment", () => {
     it("capturing nonparse errors during fragment clone", () => {
       const original = HTML4.fragment("<div id='unique'></div><div id='unique'></div>");
       const originalErrors = rbObjDup(original.errors);
-
       const copy = original.dup();
       expect(copy.errors).toEqual(originalErrors);
     });
@@ -265,7 +263,6 @@ describe("TestDocumentFragment", () => {
       const originalErrors2 = rbObjDup(frag2.errors);
       expect(originalErrors1).not.toHaveLength(0);
       expect(originalErrors2).not.toHaveLength(0);
-
       node1.addChild(node2);
       expect(frag1.errors).toEqual(originalErrors1);
       expect(frag2.errors).toEqual(originalErrors2);
@@ -281,7 +278,6 @@ describe("TestDocumentFragment", () => {
       let fragment = DocumentFragment.parse(new StringIO("<div>hello</div>"), "UTF-8");
       expect(fragment).toBeExactInstanceOf(DocumentFragment);
       expect(fragment.toString()).toBe("<div>hello</div>");
-
       fragment = DocumentFragment.parse(new StringIO("<div>hello</div>"));
       expect(fragment.toString()).toBe("<div>hello</div>");
     });
@@ -289,7 +285,8 @@ describe("TestDocumentFragment", () => {
     describe("encoding", () => {
       describe("#fragment", () => {
         it("parses an encoded string", () => {
-          const fragment = HTML4.fragment(EUC_JP_INPUT);
+          const input = EUC_JP_INPUT;
+          const fragment = HTML4.fragment(input);
           expect((fragment.document as Html4Document).encoding).toBe("EUC-JP");
           expect(fragment.content).toBe("こんにちは！");
         });
@@ -304,7 +301,8 @@ describe("TestDocumentFragment", () => {
 
       describe("#parse", () => {
         it("parses an encoded string", () => {
-          const fragment = DocumentFragment.parse(EUC_JP_INPUT);
+          const input = EUC_JP_INPUT;
+          const fragment = DocumentFragment.parse(input);
           expect((fragment.document as Html4Document).encoding).toBe("EUC-JP");
           expect(fragment.content).toBe("こんにちは！");
         });
@@ -334,10 +332,14 @@ describe("TestDocumentFragment", () => {
     });
 
     describe("parse options", () => {
-      const html4Default = new XML.ParseOptions(XML.ParseOptions.DEFAULT_HTML);
-      const html4Strict = new XML.ParseOptions(XML.ParseOptions.DEFAULT_HTML).norecover();
-      const html4Huge = new XML.ParseOptions(XML.ParseOptions.DEFAULT_HTML).huge();
+      let html4Default: ParseOptions, html4Strict: ParseOptions, html4Huge: ParseOptions;
       const input = "<div>foo</div>";
+
+      beforeEach(() => {
+        html4Default = new XML.ParseOptions(XML.ParseOptions.DEFAULT_HTML);
+        html4Strict = new XML.ParseOptions(XML.ParseOptions.DEFAULT_HTML).norecover();
+        html4Huge = new XML.ParseOptions(XML.ParseOptions.DEFAULT_HTML).huge();
+      });
 
       it("sets the test up correctly", () => {
         expect(html4Default.isStrict()).toBeFalsy();
@@ -431,8 +433,13 @@ describe("TestDocumentFragment", () => {
 
         describe("with a context node", () => {
           const input = "<div>foo</div";
-          const document = Document.parse("<context></context>");
-          const contextNode = document.atCss("context");
+          let document: Html4Document;
+          let contextNode: ReturnType<Html4Document["atCss"]>;
+
+          beforeEach(() => {
+            document = Document.parse("<context></context>");
+            contextNode = document.atCss("context");
+          });
 
           it("has sane defaults", () => {
             const frag = new DocumentFragment(document, input, contextNode);

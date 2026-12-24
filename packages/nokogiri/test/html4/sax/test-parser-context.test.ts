@@ -86,12 +86,10 @@ describe("Nokogiri::HTML4::SAX::ParserContext", () => {
           await expect(() => {
             enc = Parser.ENCODINGS["ISO-8859-1"];
           }).toOutput(/deprecated/, "stderr");
-
           let pc!: InstanceType<typeof ParserContext>;
           await expect(() => {
             pc = ParserContext.io(new StringIO(htmlEncodingBroken2), enc);
           }).toOutput(/deprecated/, "stderr");
-
           const parser = newParser();
           pc.parseWith(parser);
           expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
