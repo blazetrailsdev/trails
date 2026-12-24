@@ -732,6 +732,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/activestorage-media-binaries
+        timeout-minutes: 10
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline
@@ -856,6 +857,7 @@ jobs:
           scripts/typescript-prerelease-pin.test.ts
           scripts/release-bootstrap.test.ts
           scripts/release-lockstep.test.ts
+          scripts/release-recheck.test.ts
           scripts/release-trust.test.ts
           scripts/release-hooks.test.ts
           scripts/package-size/side-effects.test.ts

@@ -7,6 +7,9 @@ version_at() {
     -H "Accept: application/vnd.github.raw+json" | jq -r .version
 }
 main=$(version_at main)
+prs=$(gh api --paginate "repos/$REPO/pulls?state=open&base=main&per_page=100" \
+  --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | "\(.number) \(.head.sha)"')
+[ -n "$prs" ] || exit 0
 failed=0
 while read -r number sha; do
   version=$(version_at "$sha")
@@ -14,6 +17,5 @@ while read -r number sha; do
   if [ "$version" = "$main" ] || [ "$version" = "$(version_at "$base")" ]; then continue; fi
   echo "#$number releases $version"
   PR_NUMBER=$number HEAD_SHA=$sha LABELED_AT=$since node scripts/ci/rerun-for-label.mjs || failed=1
-done < <(gh api --paginate "repos/$REPO/pulls?state=open&base=main&per_page=100" \
-  --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | "\(.number) \(.head.sha)"')
+done <<<"$prs"
 exit "$failed"

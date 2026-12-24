@@ -19,7 +19,9 @@ version, by `.github/workflows/release.yml`.
    while the release PR is open turns its `CI` check pending, then red: merge
    `main` into the branch and run `pnpm release:version <version>` again. Do
    not merge the release PR in the few seconds between such a push and the
-   re-run; `release-tag.yml` refuses to tag that commit. Merge it when green.
+   re-run; `release-tag.yml` refuses to tag that commit. If its "Re-run CI of
+   open release PRs" job is red, a release PR may still show its old green
+   `CI`: re-run that PR's CI by hand before merging. Merge it when green.
 2. `.github/workflows/release-tag.yml` tags the merge commit `v<version>` and
    dispatches `release.yml` and `release-perf.yml` on the tag. It runs on any
    push to `main` that changes a `packages/*/package.json`, and does nothing

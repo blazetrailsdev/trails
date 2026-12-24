@@ -53,13 +53,15 @@ with_approval() {
   local what=$1
   shift
   local log="$TMPDIR_PACK/approval.log" attempt issued status
+  local expired='404 Not Found - GET .*/-/v1/done'
+  [ "$what" = login ] && expired+='|Exit handler never called'
   for attempt in 1 2; do
     issued=$(date -u +%Y-%m-%dT%H:%M:%SZ)
     echo "::release-time $issued"
     status=0
     { "$@" 2>&1 1>&3 | tee "$log" >&2; } 3>&1 || status=$?
     [ "$status" = 0 ] && return 0
-    grep -qE '404 Not Found - GET .*/-/v1/done|Exit handler never called' "$log" || return 1
+    grep -qE "$expired" "$log" || return 1
     [ "$attempt" = 2 ] && { echo "::release-error npm $what expired unapproved (link issued ${issued:11:5} UTC, ~5 min lifetime)" >&2; return 1; }
     echo "$what $attempt expired; asking again"
   done

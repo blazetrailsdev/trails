@@ -26,6 +26,7 @@ case "$(basename "$0") $1" in
     echo "npm error Exit handler never called!" >&2; exit 1 ;;
   "npm pkg") [ -n "\${EXPIRING:-}" ] || { echo "npm asked for auth" >&2; exit 1; } ;;
   "npm publish")
+    [ -z "\${CRASHES:-}" ] || { echo "npm error Exit handler never called!" >&2; exit 1; }
     [ -n "\${EXPIRING:-}" ] || { echo "npm asked for auth" >&2; exit 1; }
     n=$(( $(cat "$EXPIRING" 2>/dev/null || echo 0) + 1 )); echo $n > "$EXPIRING"
     [ $n -gt \${EXPIRES:-0} ] && exit 0
@@ -63,7 +64,7 @@ async function bootstrap(args: string[], trusted: string[], env: Record<string, 
         "bash",
         [
           "-c",
-          'PATH="$1:$PATH" TRUSTED_STATE="$2" EXPIRING="$3" CURL_STATUS="$4" EXPIRES="$5" LOGGED_OUT="$6" exec bash "${@:7}"',
+          'PATH="$1:$PATH" TRUSTED_STATE="$2" EXPIRING="$3" CURL_STATUS="$4" EXPIRES="$5" LOGGED_OUT="$6" CRASHES="$7" exec bash "${@:8}"',
           "_",
           bin,
           state,
@@ -71,6 +72,7 @@ async function bootstrap(args: string[], trusted: string[], env: Record<string, 
           env.EXPIRES ? "404" : "200",
           env.EXPIRES ?? "0",
           env.LOGGED_OUT ?? "",
+          env.CRASHES ?? "",
           path.join(dir, "scripts/release/bootstrap-packages.sh"),
           ...args,
         ],
@@ -117,6 +119,14 @@ describe("bootstrap-packages.sh", () => {
       /^::release-error npm approval expired unapproved \(link issued \d\d:\d\d UTC, ~5 min lifetime\)$/m,
     );
     expect(npm.filter((c) => c.startsWith("npm publish"))).toHaveLength(2);
+  });
+
+  it("does not repeat a publish npm crashed in", async () => {
+    const { code, stdout, npm } = await bootstrap([], all, { EXPIRES: "1", CRASHES: "1" });
+    expect(code).not.toBe(0);
+    expect(stdout).not.toContain("asking again");
+    expect(stdout).not.toContain("::release-error");
+    expect(npm.filter((c) => c.startsWith("npm publish"))).toHaveLength(1);
   });
 
   it("builds before it asks for a login, and asks again once when the link expires", async () => {

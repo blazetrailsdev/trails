@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { Time as RubyTime } from "@blazetrails/date";
 import { Nodes } from "@blazetrails/arel";
 import { fixtures } from "../../support/use-fixtures.js";
@@ -18,16 +18,13 @@ async function captureUpdate(
     .connectionPool()
     .withConnectionSync((c) => c as Record<string, Mutator>);
   const key = conn.internalExecute ? "internalExecute" : "execute";
-  const original = conn[key];
-  const calls: { sql: string; binds: unknown[] }[] = [];
-  conn[key] = function (sql: string, ...rest: unknown[]) {
-    calls.push({ sql, binds: (rest[1] as unknown[]) ?? [] });
-    return original.call(this, sql, ...rest);
-  };
+  const spy = vi.spyOn(conn, key);
+  let calls: { sql: string; binds: unknown[] }[];
   try {
     await fn();
+    calls = spy.mock.calls.map(([sql, , binds]) => ({ sql, binds: (binds as unknown[]) ?? [] }));
   } finally {
-    delete conn[key];
+    vi.restoreAllMocks();
   }
   const update = calls.find((c) => c.sql.startsWith("UPDATE"));
   if (!update) throw new Error(`no UPDATE captured; saw: ${calls.map((c) => c.sql).join(" | ")}`);

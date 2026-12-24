@@ -7,10 +7,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: release-tag
-  cancel-in-progress: false
-
 jobs:
   recheck:
     name: Re-run CI of open release PRs
@@ -33,6 +29,9 @@ jobs:
     name: Tag and dispatch the release
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    concurrency:
+      group: release-tag
+      cancel-in-progress: false
     permissions:
       contents: write
       actions: write

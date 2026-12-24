@@ -290,6 +290,7 @@
     "scripts/rails-find/core.test.ts",
     "scripts/release-bootstrap.test.ts",
     "scripts/release-lockstep.test.ts",
+    "scripts/release-recheck.test.ts",
     "scripts/release-trust.test.ts",
     "scripts/start-worktree.test.ts",
     "scripts/strip-asany.test.ts",
