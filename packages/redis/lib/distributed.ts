@@ -869,9 +869,7 @@ export class Distributed {
   }
 
   zinter(...keys: unknown[]): ReturnType<Redis["zinter"]> {
-    const options = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as Parameters<
-      Redis["zinter"]
-    >[1];
+    const options = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as Record<string, unknown>;
     keys = keys.flat(1);
     return this.ensureSameNode("zinter", keys, (node) => node.zinter(keys, options)) as ReturnType<
       Redis["zinter"]
@@ -894,9 +892,7 @@ export class Distributed {
   }
 
   zunion(...keys: unknown[]): ReturnType<Redis["zunion"]> {
-    const options = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as Parameters<
-      Redis["zunion"]
-    >[1];
+    const options = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as Record<string, unknown>;
     keys = keys.flat(1);
     return this.ensureSameNode("zunion", keys, (node) => node.zunion(keys, options)) as ReturnType<
       Redis["zunion"]
