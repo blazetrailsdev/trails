@@ -327,23 +327,19 @@ export class PStore {
     await file.truncateAsync(data.length);
   }
 
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/pstore.rb:720`. */
-  dump(table: Table): Uint8Array {
+  protected dump(table: Table): Uint8Array {
     return Marshal.dump(table);
   }
 
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/pstore.rb:726`. */
-  load(content: Uint8Array): unknown {
+  protected load(content: Uint8Array): unknown {
     return Marshal.load(content);
   }
 
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/pstore.rb:730`. */
-  emptyMarshalData(): Uint8Array {
+  protected emptyMarshalData(): Uint8Array {
     return EMPTY_MARSHAL_DATA;
   }
 
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/pstore.rb:733`. */
-  emptyMarshalChecksum(): Uint8Array {
+  protected emptyMarshalChecksum(): Uint8Array {
     return EMPTY_MARSHAL_CHECKSUM;
   }
 }

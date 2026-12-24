@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "../lib/argument-error.js";
 import { asyncContextAdapterConfig } from "../lib/async-context-adapter.js";
+import { include } from "../lib/include.js";
+import { RuntimeError } from "../lib/runtime-error.js";
 import { rbFSleep, Thread } from "../lib/thread.js";
 import { Timeout } from "../lib/timeout.js";
 
@@ -114,6 +116,47 @@ describe("Thread.handleInterrupt masks (trails)", () => {
       await expect(around).rejects.toThrow("execution expired");
       expect(log).toEqual(["ran", "ran", "after"]);
     }
+  });
+
+  it("reaches every enclosing Timeout", async () => {
+    const log: string[] = [];
+    const nested = (region: () => unknown) =>
+      Timeout.timeout(0.01, null, null, () => Timeout.timeout(5, null, null, region));
+    const masked = nested(() =>
+      Thread.handleInterrupt(never, () => sleep().then(() => log.push("ran"))),
+    );
+    await expect(masked).rejects.toThrow("execution expired");
+    expect(log).toEqual(["ran"]);
+    await expect(nested(() => rbFSleep(5).finally(() => log.push("ensure")))).rejects.toThrow();
+    expect(log).toEqual(["ran", "ensure"]);
+  });
+
+  it("join waits for the ensure of a thread that kills itself", async () => {
+    const log: string[] = [];
+    const th = new Thread(async () => {
+      try {
+        Thread.current().kill();
+      } finally {
+        await tick();
+        log.push("ensure");
+      }
+    });
+    await th.join();
+    expect(log).toEqual(["ensure"]);
+  });
+
+  it("matches a module among the ancestors", async () => {
+    for (const mod of ["Kernel", "BasicObject", "Comparable"]) {
+      const held = await interrupted({ [mod]: "never" }, kill, sleep);
+      expect(held).toEqual(["ran", "outside"]);
+    }
+    const held = await interrupted({ Kernel: "never" }, raise, sleep);
+    expect(held).toEqual(["ran", "outside", "stop"]);
+    const Tagged = { name: "Tagged" };
+    class TaggedError extends RuntimeError {}
+    include(TaggedError, Tagged);
+    const tagged = (th: Thread) => th.raise(new TaggedError("stop"));
+    expect(await interrupted({ Tagged: "never" }, tagged, sleep)).toEqual(held);
   });
 
   it("lasts until a thenable settles", async () => {

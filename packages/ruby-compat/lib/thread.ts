@@ -92,26 +92,27 @@ function _currentMaskStack(): InterruptMask[] {
   return (_masks ? _masks.getStore() : _pendingInterruptMaskStack.get(target)) ?? [];
 }
 
+const includedModulesKey = Symbol.for("@blazetrails/ruby-compat:includedModules");
+
 /**
  * The class names `rb_threadptr_pending_interrupt_check_mask` walks
  * (`vendor/ruby/v3.3.11/thread.c:1973`). A kill is the Integer
  * `RUBY_FATAL_THREAD_KILLED`, so an `Exception` mask does not hold it.
  */
 function _interruptAncestors(err: unknown): string[] {
-  if (err === _eKillSignal) return ["Integer", "Numeric", "Object"];
-  const names: string[] = [];
-  for (let mod = err; mod != null; mod = Object.getPrototypeOf(mod)) {
-    if (mod === err || !Object.hasOwn(mod, "constructor")) continue;
-    if (mod === Error.prototype) {
-      if (!(err instanceof Exception)) names.push("StandardError");
-      names.push("Exception");
-    } else if (mod === Object.prototype) names.push("Object");
-    else {
-      const klass = mod.constructor;
-      names.push(rbClassPath(klass) ?? klass.name);
-    }
+  const names = err === _eKillSignal ? ["Integer", "Numeric", "Comparable"] : [];
+  for (
+    let p = Object.getPrototypeOf(err);
+    p && p !== Object.prototype;
+    p = Object.getPrototypeOf(p)
+  ) {
+    const mods = Object.hasOwn(p, includedModulesKey) ? [...p[includedModulesKey]].reverse() : [];
+    if (p === Error.prototype && !(err instanceof Exception)) names.push("StandardError");
+    if (p === Error.prototype) names.push("Exception");
+    else if (Object.hasOwn(p, "constructor")) mods.unshift(p.constructor);
+    for (const mod of mods) names.push(rbClassPath(mod) ?? mod.name);
   }
-  return names;
+  return [...names, "Object", "Kernel", "BasicObject"];
 }
 
 /** `rb_threadptr_pending_interrupt_check_mask` (`vendor/ruby/v3.3.11/thread.c:1973-2014`). */
@@ -147,11 +148,11 @@ function _executeInterrupts(
   blocking: boolean,
   maskStack = _currentMaskStack(),
   th = Thread.current(),
-  body = _body!.getStore(),
+  bodies = _currentBodies(),
   scope: object = maskStack,
 ): PendingInterrupt | undefined {
-  for (const target of [th, body, scope]) {
-    const queue = target && _pendingInterruptQueue.get(target);
+  for (const target of [th, ...bodies, scope]) {
+    const queue = _pendingInterruptQueue.get(target);
     const i = queue?.findIndex(({ raised }) => !_isInterruptHeld(maskStack, raised, blocking));
     if (i == null || i < 0) continue;
     const [pending] = queue!.splice(i, 1);
@@ -189,6 +190,14 @@ interface BlockedBody {
 }
 
 let _body: AsyncContext<BlockedBody> | null = null;
+const _enclosingBody = new WeakMap<object, BlockedBody>();
+
+function _currentBodies(): BlockedBody[] {
+  const bodies: BlockedBody[] = [];
+  let body = currentSlot() && _body!.getStore();
+  for (; body; body = _enclosingBody.get(body)) bodies.push(body);
+  return bodies;
+}
 
 /**
  * Runs `block` as `body`, so the regions it blocks in register with `body` as
@@ -205,6 +214,8 @@ export function runBody<T>(
 ): T {
   const maskStack = _currentMaskStack();
   _pendingInterruptMaskStack.set(body, [...maskStack]);
+  const enclosing = _body!.getStore();
+  if (enclosing) _enclosingBody.set(body, enclosing);
   return rbEnsure(
     () => _body!.run(body, block),
     () => _handUp(body, maskStack),
@@ -281,8 +292,8 @@ export class Thread<R = unknown> {
 
     const outer = _currentMaskStack();
     const th = Thread.current();
-    const body = _body!.getStore();
-    const targets = (body ? [th, body] : [th]).map((target) => {
+    const bodies = _currentBodies();
+    const targets = [th, ...[...bodies].reverse()].map((target) => {
       const active = _pendingInterruptMaskStack.get(target) ?? [];
       _pendingInterruptMaskStack.set(target, active);
       active.push(maskArg);
@@ -299,7 +310,7 @@ export class Thread<R = unknown> {
       () => (_masks ? _masks.run(maskStack, run) : run()),
       () => {
         for (const active of targets) active.splice(active.lastIndexOf(maskArg), 1);
-        const pending = _executeInterrupts(false, rest, th, body, maskStack);
+        const pending = _executeInterrupts(false, rest, th, bodies, maskStack);
         _handUp(maskStack, rest);
         if (pending) throw pending.raised;
       },
@@ -638,9 +649,9 @@ export class Thread<R = unknown> {
    */
   static blockingRegion<T>(exec: (wake: (value: T) => void) => () => void): Promise<T> {
     const th = Thread.current();
-    const body = _body!.getStore();
+    const bodies = _currentBodies();
     const maskStack = _currentMaskStack();
-    const pending = _executeInterrupts(true, maskStack, th, body);
+    const pending = _executeInterrupts(true, maskStack, th, bodies);
     if (pending) return Promise.reject(pending.raised);
     return new Promise<T>((resolve, reject) => {
       let settled = false;
@@ -650,7 +661,7 @@ export class Thread<R = unknown> {
       };
       const release = () => {
         if (_unblockingFunctions.get(th) === region) _unblockingFunctions.delete(th);
-        if (body?.unblock === unblockBody) body.unblock = null;
+        for (const [body, ubf] of unblocks) if (body.unblock === ubf) body.unblock = null;
       };
       const unblock = (error: unknown) => {
         if (settled) return;
@@ -660,13 +671,15 @@ export class Thread<R = unknown> {
         ubf?.();
         reject(error);
       };
-      const unblockBody = (error: unknown) => {
-        if (_isInterruptHeld(maskStack, error, true)) _pendingInterruptEnque(body!, error);
-        else unblock(error);
-      };
+      const unblocks = bodies.map((body) => {
+        body.unblock = (error: unknown) => {
+          if (_isInterruptHeld(maskStack, error, true)) _pendingInterruptEnque(body, error);
+          else unblock(error);
+        };
+        return [body, body.unblock] as const;
+      });
       const region = { unblock, maskStack };
       _unblockingFunctions.set(th, region);
-      if (body) body.unblock = unblockBody;
       if (th.status === "run") th.status = "sleep";
       ubf = exec((value) => {
         if (settled) return;
@@ -693,7 +706,6 @@ export class Thread<R = unknown> {
     if (this.status === "dead") return this;
     if (this === Thread.current() && this !== Thread.main) {
       _threadptrToKill(this);
-      this.#kill();
       throw _eKillSignal;
     }
     const region = _unblockingFunctions.get(this);
@@ -822,9 +834,9 @@ export class Thread<R = unknown> {
 export async function vmLeave<T>(block: () => T | Promise<T>): Promise<T> {
   const maskStack = _currentMaskStack();
   const th = Thread.current();
-  const body = _body!.getStore();
+  const bodies = _currentBodies();
   const leave = () => {
-    const pending = _executeInterrupts(false, maskStack, th, body);
+    const pending = _executeInterrupts(false, maskStack, th, bodies);
     if (pending) throw pending.raised;
   };
   let result: T;
