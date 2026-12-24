@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Packs @blazetrails/parity and its workspace runtime closure, copies the
-# connection-pool port and its vendored gem into a repository of its own with
-# `lib/` at the root, installs the tarballs there, and holds every parity number
-# to the ones trails reports for the same port in the same run (RFC 0408).
-# Run after `pnpm build`. KEEP=<dir> works in <dir> and leaves it.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

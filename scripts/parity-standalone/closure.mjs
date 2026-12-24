@@ -1,4 +1,3 @@
-/** Prints the directory of each named workspace package and of every one it needs at runtime. */
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 

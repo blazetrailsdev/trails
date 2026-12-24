@@ -1,8 +1,3 @@
-/**
- * Adds the packed `@blazetrails/*` tarballs and the tools a consumer brings to
- * the copied port's `package.json`. pnpm's strict `node_modules` then hides
- * whatever a packed manifest does not declare.
- */
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 

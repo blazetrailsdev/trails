@@ -1,15 +1,9 @@
-/**
- * Holds what the comparers wrote for one port in two repositories equal: every
- * count, row and digest in each artifact, not only the totals. A path loses its
- * `packages/<pkg>/`, which a one-gem repository has none of.
- */
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 const [pkg, trails, standalone] = process.argv.slice(2);
 
-/** Inputs of the comparison, and two that describe the whole repository. */
 const NOT_NUMBERS = new Set([
   "rails-api.json",
   "ts-api.json",
@@ -18,7 +12,6 @@ const NOT_NUMBERS = new Set([
   "ar-closure.json",
 ]);
 
-/** Differences with a filed cause. Each must still differ, so a fixed one is removed here. */
 const KNOWN = {
   "api-compare/api-comparison.json.results.0.arity.compared":
     "arity-pool-compares-a-getter-with-a-dependency-homonym",
@@ -31,7 +24,6 @@ const read = async (file) =>
     key === "generatedAt" ? undefined : value,
   );
 
-/** Every leaf the two sides disagree on, by its path. */
 function differences(a, b, at = "") {
   if (isDeepStrictEqual(a, b)) return [];
   const branches = [a, b].every((v) => typeof v === "object" && v !== null);

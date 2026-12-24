@@ -1704,14 +1704,13 @@ jobs:
   parity-standalone:
     name: Standalone parity
     needs: plan
-    # Packs @blazetrails/parity, installs it in a repository holding only the
-    # connection-pool port, and holds every number to the one trails measures.
     if: fromJSON(needs.plan.outputs.lanes)['parity-standalone'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 30
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
@@ -1730,6 +1729,7 @@ jobs:
             !vendor/*/bump-ledger/
           key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'packages/parity/lib/vendor-fetch.ts', 'packages/parity/lib/vendored-sources.ts') }}
       - run: pnpm vendor:fetch
+      - run: git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
       - run: bash scripts/parity-standalone/run.sh
 
   trails-tsc-coverage:

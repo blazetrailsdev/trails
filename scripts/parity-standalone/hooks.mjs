@@ -1,4 +1,3 @@
-/** Installs the git hooks `packages/parity/README.md` tells a repository to copy. */
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
