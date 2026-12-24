@@ -19,9 +19,12 @@ function store(items: Map<string, Item>, request: MockRequest): Buffer {
       return item ? buildReply(request, 0, item.value, key, item.extras) : Buffer.alloc(0);
     case OP.ADD:
     case OP.SET:
+    case OP.SETQ:
       if (item && request.opcode === OP.ADD) return buildReply(request, 0x02);
       items.set(key, { value: request.value, extras: request.extras.subarray(0, 4) });
-      return buildReply(request);
+      return request.opcode === OP.SETQ ? Buffer.alloc(0) : buildReply(request);
+    case OP.DELETEQ:
+      return items.delete(key) ? Buffer.alloc(0) : miss(request);
     case OP.APPEND:
       if (!item) return buildReply(request, 0x05);
       item.value = Buffer.concat([item.value, request.value]);
@@ -49,7 +52,7 @@ function store(items: Map<string, Item>, request: MockRequest): Buffer {
   }
 }
 
-async function start(port: number, idleTimeout: number): Promise<void> {
+export async function start(port: number, idleTimeout = 0): Promise<void> {
   const items = new Map<string, Item>();
   const sockets = new Set<Socket>();
   const server = createServer((socket) => {
