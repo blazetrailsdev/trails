@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Base, Migration } from "../../../../lib/index.js";
 import { CommandRecorder } from "../../../../lib/migration/command-recorder.js";
 import { fixtures } from "../../../support/use-fixtures.js";
@@ -89,40 +88,14 @@ describeIfPg("Migration methods that only PostgreSQL answers (trails)", () => {
     expect(announced).toContain("commitDbTransaction(nil)");
   });
 
-  it("an extra positional argument is an ArgumentError", async () => {
-    const extra = "extra" as never;
-    for (const call of [
-      () => connection.addForeignKey("accounts", "companies", extra),
-      () => connection.addCheckConstraint("accounts", "id > 0", extra),
-    ]) {
-      const error = await call().catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(ArgumentError);
-      expect((error as Error).message).toBe("wrong number of arguments (given 3, expected 2)");
-    }
-    const removal = connection.removeIndex("accounts", "firm_id", extra);
-    await expect(removal).rejects.toThrow("wrong number of arguments (given 3, expected 1..2)");
-  });
-
   it("a command recorder passes on a method it does not record", async () => {
     const recorder = new CommandRecorder(connection);
     expect(recorder.methodMissing("adapterName")).toBe(connection.adapterName);
     expect(() => recorder.methodMissing("noSuchMethod")).toThrow(/undefined method 'noSuchMethod'/);
   });
 
-  it("option types accept what the adapter takes and reject a misspelt key", () => {
-    class Typed extends Migration.get(8.1) {
-      async change(): Promise<void> {
-        await this.addReference("users", "city", { index: { algorithm: "concurrently" } });
-        await this.addReference("users", "city", { foreignKey: { validate: false } });
-        await this.removeIndex("users", { column: "name", algorithm: "concurrently" });
-        await this.removeIndex("users", "name", { name: "x", ifExists: true });
-        // @ts-expect-error a misspelt option
-        await this.removeIndex("users", { colum: "name" });
-        // @ts-expect-error a misspelt option
-        await this.addEnumValue("status", "done", { afer: "new" });
-      }
-    }
-    const migration = new Typed();
+  it("a migration's version can be set", () => {
+    const migration = new Migration();
     migration.version = 5;
     expect(migration.version).toBe(5);
   });

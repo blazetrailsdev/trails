@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Base } from "@blazetrails/activerecord";
 import { minutes } from "@blazetrails/activesupport";
 import {
@@ -15,6 +15,7 @@ import {
   outsideDeveloperEnv,
   withOption,
 } from "./test-helper.js";
+import { WrappedConnection } from "../lib/schema-dumper.js";
 
 const { MariaDBAdapter, MySQLAdapter, PostgreSQLAdapter } = StrongMigrations.Adapters;
 
@@ -216,4 +217,22 @@ describe.skipIf(isSqlite())("the changeColumnDefault check", () => {
       Base.partialInserts = partialInserts;
     }
   });
+});
+
+class CallableUuidDefault extends TestMigration {
+  async change(): Promise<void> {
+    await this.addColumn("users", "token", "uuid", { default: () => "gen_random_uuid()" });
+  }
+}
+
+it.runIf(isPostgresql())("a callable default on a uuid column is told apart from a string", () =>
+  assertUnsafe(CallableUuidDefault, /Strong Migrations does not support inspecting callable/),
+);
+
+it("a wrapped connection passes on every argument to columns", async () => {
+  const columns = vi.fn(async () => []);
+  await new WrappedConnection({ columns } as never).columns(
+    ...(["users", "extra"] as unknown as [string]),
+  );
+  expect(columns).toHaveBeenCalledWith("users", "extra");
 });

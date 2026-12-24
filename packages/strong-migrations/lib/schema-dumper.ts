@@ -43,8 +43,10 @@ export class WrappedConnection {
     this._connection = connection;
   }
 
-  async columns(tableName: string): Promise<Column[] | Record<string, Column[]>> {
-    const columns = (await this._connection.columns(tableName)) as
+  async columns(
+    ...args: Parameters<AbstractAdapter["columns"]>
+  ): Promise<Column[] | Record<string, Column[]>> {
+    const columns = (await this._connection.columns(...args)) as
       Column[] | Record<string, Column[]>;
     if (parseFloat(VERSION.STRING) >= 8.2 && isPlainObject(columns)) {
       return Object.fromEntries(

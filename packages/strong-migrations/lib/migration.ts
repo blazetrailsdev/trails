@@ -24,7 +24,11 @@ export async function methodMissing(
     return await rbCallSuper(this, methodMissing, method, ...args);
   }
 
-  const block = takeBlock(method, args);
+  const block =
+    !["changeColumnNull", "changeColumnDefault"].includes(method) &&
+    typeof args.at(-1) === "function"
+      ? args.pop()
+      : undefined;
   return await kernelCatch("safe", () =>
     this.strongMigrationsChecker().perform(method, ...args, () =>
       rbCallSuper(this, methodMissing, method, ...args, ...(block === undefined ? [] : [block])),
@@ -57,12 +61,6 @@ export function stopBang(
 /** @internal */
 function strongMigrationsChecker(this: Host): Checker {
   return (this._strongMigrationsChecker ??= new StrongMigrations.Checker(this));
-}
-
-/** @noRailsEquivalent PERMANENT */
-export function takeBlock(method: string, args: unknown[]): unknown {
-  if (["changeColumnNull", "changeColumnDefault"].includes(method)) return undefined;
-  return typeof args.at(-1) === "function" ? args.pop() : undefined;
 }
 
 export const Migration = {

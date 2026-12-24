@@ -1252,13 +1252,35 @@ export default defineConfig(
     files: [
       "packages/rake/test/test-rake-path-map-explode.test.ts",
       "packages/rake/test/test-rake-path-map.test.ts",
-      "packages/strong-migrations/test/*.test.ts",
     ],
-    ignores: ["packages/strong-migrations/test/*.trails.test.ts"],
     rules: {
       "vitest/no-conditional-in-test": "off",
       "vitest/no-conditional-expect": "off",
       "blazetrails/no-conditional-in-test": "error",
+    },
+  },
+
+  // The gem's own tests branch on its test helper's predicates
+  // (vendor/strong-migrations/v3.0.0/test/support/helpers.rb).
+  {
+    files: ["packages/strong-migrations/test/*.test.ts"],
+    ignores: ["packages/strong-migrations/test/*.trails.test.ts"],
+    rules: {
+      "vitest/no-conditional-in-test": "off",
+      "vitest/no-conditional-expect": "off",
+      "blazetrails/no-conditional-in-test": [
+        "error",
+        {
+          adapterPredicates: [
+            "isPostgresql",
+            "isMysql",
+            "isMariadb",
+            "isTransactionTimeout",
+            "isEnforcedOption",
+          ],
+          versionReaders: ["arVersion", "postgresqlVersion"],
+        },
+      ],
     },
   },
 

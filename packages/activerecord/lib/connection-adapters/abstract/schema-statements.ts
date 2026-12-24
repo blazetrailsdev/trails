@@ -1,3 +1,5 @@
+import { rbScanArgs } from "@blazetrails/ruby-compat/keyword-splat";
+import { checkArity } from "@blazetrails/ruby-compat/string/support";
 import { extractBang } from "@blazetrails/activesupport/core-ext/hash/slice";
 import { block, fetch, hashDelete, slice, hasKey } from "@blazetrails/ruby-compat/hash";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
@@ -350,10 +352,9 @@ export class SchemaStatements {
       | null = null,
     options: { column?: string | string[]; name?: string; ifExists?: boolean } = {},
   ): Promise<unknown> {
-    if (arguments.length > 3 || typeof options === "string") {
+    if (arguments.length > 3 || !isPlainObject(options)) {
       // eslint-disable-next-line prefer-rest-params
-      const given = [...arguments].filter((arg) => !isPlainObject(arg)).length;
-      throw new ArgumentError(`wrong number of arguments (given ${given}, expected 1..2)`);
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 2);
     }
     if (!(typeof columnName === "string" || Array.isArray(columnName))) {
       options = { ...columnName, ...options };
@@ -510,10 +511,9 @@ export class SchemaStatements {
     toTable: string,
     options: AddForeignKeyOptions = {},
   ): Promise<void> {
-    if (arguments.length > 3 || typeof options === "string") {
+    if (arguments.length > 3 || !isPlainObject(options)) {
       // eslint-disable-next-line prefer-rest-params
-      const given = [...arguments].filter((arg) => !isPlainObject(arg)).length;
-      throw new ArgumentError(`wrong number of arguments (given ${given}, expected 2)`);
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
     }
     if (!this.useForeignKeys()) return;
 
@@ -572,10 +572,9 @@ export class SchemaStatements {
       [key: string]: unknown;
     } = {},
   ): Promise<void> {
-    if (arguments.length > 3 || typeof options === "string") {
+    if (arguments.length > 3 || !isPlainObject(options)) {
       // eslint-disable-next-line prefer-rest-params
-      const given = [...arguments].filter((arg) => !isPlainObject(arg)).length;
-      throw new ArgumentError(`wrong number of arguments (given ${given}, expected 2)`);
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
     }
     const support = this as { supportsCheckConstraints?: () => Promise<boolean> };
     if (

@@ -1,3 +1,5 @@
+import { rbScanArgs } from "@blazetrails/ruby-compat/keyword-splat";
+import { checkArity } from "@blazetrails/ruby-compat/string/support";
 import { PG } from "@blazetrails/pg";
 import "../../constants.postgresql-schema-statements.generated.js";
 import { ArgumentError } from "@blazetrails/activemodel";
@@ -823,10 +825,9 @@ export class SchemaStatements extends AbstractSchemaStatements {
       ifExists?: boolean;
     } = {},
   ): Promise<unknown> {
-    if (arguments.length > 3 || typeof options === "string") {
+    if (arguments.length > 3 || !isPlainObject(options)) {
       // eslint-disable-next-line prefer-rest-params
-      const given = [...arguments].filter((arg) => !isPlainObject(arg)).length;
-      throw new ArgumentError(`wrong number of arguments (given ${given}, expected 1..2)`);
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 2);
     }
     if (!(typeof columnName === "string" || Array.isArray(columnName))) {
       options = { ...columnName, ...options };
@@ -885,11 +886,6 @@ export class SchemaStatements extends AbstractSchemaStatements {
     toTable: string,
     options: AddForeignKeyOptions = {},
   ): Promise<void> {
-    if (arguments.length > 3 || typeof options === "string") {
-      // eslint-disable-next-line prefer-rest-params
-      const given = [...arguments].filter((arg) => !isPlainObject(arg)).length;
-      throw new ArgumentError(`wrong number of arguments (given ${given}, expected 2)`);
-    }
     this.assertValidDeferrable(options.deferrable);
     await super.addForeignKey(fromTable, toTable, options);
   }

@@ -78,6 +78,7 @@ async function checkAddColumn(this: Checker, ...args: unknown[]): Promise<void> 
       (volatile =
         (await this.isPostgresql()) &&
         String(type) === "uuid" &&
+        typeof default_ !== "function" &&
         rbObjAsString(default_).includes("()") &&
         (await (adapter as PostgreSQLAdapter).isDefaultVolatile(default_))))
   ) {

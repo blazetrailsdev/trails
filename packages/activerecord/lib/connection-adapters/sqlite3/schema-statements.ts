@@ -1,3 +1,6 @@
+import { isPlainObject } from "@blazetrails/activesupport";
+import { rbScanArgs } from "@blazetrails/ruby-compat/keyword-splat";
+import { checkArity } from "@blazetrails/ruby-compat/string/support";
 import "../../constants.sqlite3-schema-statements.generated.js";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { any, isPresent } from "@blazetrails/activesupport";
@@ -117,6 +120,10 @@ export async function addForeignKey(
   toTable: string,
   options: AddForeignKeyOptions = {},
 ): Promise<void> {
+  if (arguments.length > 3 || !isPlainObject(options)) {
+    // eslint-disable-next-line prefer-rest-params
+    checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+  }
   assertValidDeferrable(options.deferrable);
 
   await this.alterTable(fromTable, undefined, undefined, undefined, (definition) => {
@@ -185,6 +192,10 @@ export async function addCheckConstraint(
   expression: string,
   options: { name?: string; validate?: boolean } = {},
 ): Promise<void> {
+  if (arguments.length > 3 || !isPlainObject(options)) {
+    // eslint-disable-next-line prefer-rest-params
+    checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+  }
   await this.alterTable(tableName, undefined, undefined, undefined, (definition) => {
     definition.checkConstraint(expression, options);
   });
