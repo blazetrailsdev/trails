@@ -445,6 +445,8 @@ export function normalizeTrailsKind(token: string): CanonicalKind | null {
   if (!kind && /^(assert|refute|must|wont|expect)/.test(bare)) {
     kind = normalizeRailsKind(camelToSnake(bare));
   }
+  // A matcher that keeps RSpec's own predicate name: `expect(x).beVersioned()`.
+  if (!kind && /^be[A-Z]/.test(bare)) kind = normalizeRailsKind(`expect_to_${camelToSnake(bare)}`);
   if (kind && neg) return NEGATION[kind] ?? kind;
   return kind;
 }

@@ -214,6 +214,7 @@ export const ROWLESS_PACKAGES = trailsOnly([
   "devise-invitable",
   "devise-passwordless",
   "devise-security",
+  "paper-trail",
   "rails-email-validator",
 ]);
 
@@ -261,12 +262,10 @@ function dimensionsFor(
   name: string,
   dimensions: readonly MarkDimension[] = MARK_DIMENSIONS,
 ): readonly MarkDimension[] {
-  const gated = (UNGATED_ALLOWED_PACKAGES as readonly string[]).includes(name)
+  const gated = UNGATED_ALLOWED_PACKAGES.includes(name)
     ? dimensions.filter((d) => d !== "allowed")
     : dimensions;
-  return (INLINED_FROM_PACKAGES as readonly string[]).includes(name)
-    ? [...gated, "inlinedFrom"]
-    : gated;
+  return INLINED_FROM_PACKAGES.includes(name) ? [...gated, "inlinedFrom"] : gated;
 }
 
 export type MarkDimension = (typeof MARK_DIMENSIONS)[number] | "inlinedFrom";
@@ -321,10 +320,10 @@ export function measure(packages: readonly MeasuredTotals[]): SurfaceMarks {
       total: measured.totalExtras,
       noCounterpartFiles: measured.noCounterpartFiles,
     };
-    if (!(UNGATED_ALLOWED_PACKAGES as readonly string[]).includes(name)) {
+    if (!UNGATED_ALLOWED_PACKAGES.includes(name)) {
       marks[name].allowed = measured.totalAllowlisted;
     }
-    if ((INLINED_FROM_PACKAGES as readonly string[]).includes(name)) {
+    if (INLINED_FROM_PACKAGES.includes(name)) {
       marks[name].inlinedFrom = measured.inlinedFrom.length;
     }
   }

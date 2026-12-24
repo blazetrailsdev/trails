@@ -61,6 +61,7 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/devise-invitable", "../devise-invitable/lib/index.ts"],
   ["@blazetrails/devise-passwordless", "../devise-passwordless/lib/passwordless.ts"],
   ["@blazetrails/devise-security", "../devise-security/lib/index.ts"],
+  ["@blazetrails/paper-trail", "../paper-trail/lib/index.ts"],
   ["@blazetrails/rails-email-validator", "../rails-email-validator/lib/trails-email-validator.ts"],
   ["@blazetrails/addressable", "../addressable/lib/uri.ts"],
   ["@blazetrails/autolink", "../autolink/lib/helpers.ts"],

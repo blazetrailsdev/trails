@@ -1,0 +1,14 @@
+import { Migration } from "@blazetrails/activerecord";
+
+// The largest text column available in all supported RDBMS.
+// See `create_<%= this.tableName() %>` for details.
+const TEXT_BYTES = 1_073_741_823;
+
+// This migration adds the optional `object_changes` column, in which PaperTrail
+// will store the `changes` diff for each update event. See the readme for
+// details.
+export class AddObjectChangesTo<%= ActiveSupport.Inflector.pluralize(this.versionClassName) %> extends Migration.get(<%= this.migrationVersion() %>) {
+  async change()<%= this.isTypeScript() ? ": Promise<void>" : "" %> {
+    await this.addColumn("<%= this.tableName() %>", "object_changes", "text", { limit: TEXT_BYTES });
+  }
+}

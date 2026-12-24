@@ -1,0 +1,91 @@
+<%
+  const parseCustomEntry = (text) => {
+    const parts = text.split("):");
+    const range = parts.at(-1).split("..").map((id) => parseInt(id, 10));
+    return [...parts[0].split("("), [range[0], range.at(-1)]];
+  };
+  // Running:
+  //   trails g paper-trail:update-item-subtype "Animal(species):1..4" "Plant(genus):42..1337"
+  // results in:
+  //   // Versions of item_type "Animal" with IDs between 1 and 4 will be updated based on `species`
+  //   // Versions of item_type "Plant" with IDs between 42 and 1337 will be updated based on `genus`
+  //   const hints = {"Animal":[[1,4,"species"]],"Plant":[[42,1337,"genus"]]};
+  let hintDescriptions = "";
+  const hints = (this.hints ?? []).reduce((s, v) => {
+    const [klass, column, range] = parseCustomEntry(v);
+    hintDescriptions += `    // Versions of item_type "${klass}" with IDs between ${range[0]} and ${range[1]} will be updated based on \`${column}\`\n`;
+    (s[klass] ??= []).push([...range, column]);
+    return s;
+  }, {});
+  const ts = this.isTypeScript();
+-%>
+import { constantize, NameError, pluralize } from "@blazetrails/activesupport";
+import { Migration<%= ts ? ", type Base" : "" %> } from "@blazetrails/activerecord";
+import { PaperTrail<%= ts ? ", type VersionClass" : "" %> } from "@blazetrails/paper-trail";
+
+// This migration updates existing `versions` that have `item_type` that refers to
+// the base_class, and changes them to refer to the subclass instead.
+export class Update<%= ActiveSupport.Inflector.pluralize(this.versionClassName) %>ForItemSubtype extends Migration.get(<%= this.migrationVersion() %>) {
+  async up()<%= ts ? ": Promise<void>" : "" %> {
+<%= hintDescriptions -%>
+    const hints<%= ts ? ": Record<string, [number, number, string][]>" : "" %> = <%= JSON.stringify(hints) %>;
+    const versionClass = constantize("<%= this.fullyQualifiedVersionClassName() %>")<%= ts ? " as VersionClass" : "" %>;
+
+    // Find all ActiveRecord models mentioned in existing versions
+    const changes = new Map<%= ts ? "<unknown, (string | number | bigint)[]>" : "" %>();
+    const modelNames = await versionClass.select("item_type").distinct().map((version) => version.item_type);
+    for (const modelName of modelNames) {
+      const hint = hints[modelName] ?? [];
+      try {
+        const klass = constantize(modelName)<%= ts ? " as typeof Base" : "" %>;
+        await klass.loadSchema();
+        // Actually implements an inheritanceColumn?  (Usually "type")
+        const inheritanceColumn = klass.inheritanceColumn<%= ts ? " as string" : "" %>;
+        const hasInheritanceColumn = klass.columnNames().includes(inheritanceColumn);
+        // Find domain of types stored in PaperTrail versions
+        const versions = await versionClass
+          .where({ item_type: modelName, item_subtype: null })
+          .select("id", "object", "object_changes");
+        for (const obj of versions) {
+          const loaded = PaperTrail.serializer.load((obj.object ?? obj.object_changes)<%= ts ? " as string" : "" %>);
+          if (loaded == null) continue;
+          const objectDetail<%= ts ? ": Record<string, unknown>" : "" %> =
+            loaded instanceof Map ? Object.fromEntries(loaded) : loaded;
+          const id = obj.id<%= ts ? " as number" : "" %>;
+          let subtypeName = null;
+          for (const [first, last, column] of hint) {
+            if (first <= id && id <= last && (subtypeName = objectDetail[column] ?? null) != null) break;
+          }
+          if (subtypeName == null && hasInheritanceColumn) {
+            subtypeName = objectDetail[inheritanceColumn];
+          }
+          if (subtypeName != null && subtypeName !== false) {
+            if (Array.isArray(subtypeName)) subtypeName = subtypeName.at(-1);
+            if (subtypeName !== modelName) {
+              changes.set(subtypeName, [...(changes.get(subtypeName) ?? []), id]);
+            }
+          }
+        }
+      } catch (ex) {
+        if (!(ex instanceof NameError)) throw ex;
+        this.say(`Skipping reference to ${modelName}`, true);
+      }
+    }
+    for (const [k, v] of changes) {
+      // Update in blocks of up to 100 at a time
+      let blockOfIds = [];
+      let numUpdated = 0;
+      for (const id of v.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+        blockOfIds.push(id);
+        if (blockOfIds.length === 100) {
+          numUpdated += await versionClass.where({ id: blockOfIds }).updateAll({ item_subtype: k });
+          blockOfIds = [];
+        }
+      }
+      numUpdated += await versionClass.where({ id: blockOfIds }).updateAll({ item_subtype: k });
+      if (numUpdated > 0) {
+        this.say(`Associated ${numUpdated} ${numUpdated === 1 ? "record" : pluralize("record")} to ${k ?? ""}`, true);
+      }
+    }
+  }
+}

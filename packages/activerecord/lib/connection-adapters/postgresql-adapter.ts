@@ -15,7 +15,8 @@ import {
 import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { filterMap, type Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { toA } from "@blazetrails/ruby-compat/array";
-import { ValueType, ArgumentError, BinaryData, TimeType } from "@blazetrails/activemodel";
+import { ValueType, ArgumentError, BinaryData } from "@blazetrails/activemodel";
+import { Time as TimeType } from "../type/time.js";
 import {
   classAttribute,
   include,

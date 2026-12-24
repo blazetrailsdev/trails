@@ -171,6 +171,8 @@
     { "path": "packages/rails-email-validator/tsconfig.test.json" },
     { "path": "packages/devise-security" },
     { "path": "packages/devise-security/tsconfig.test.json" },
+    { "path": "packages/paper-trail" },
+    { "path": "packages/paper-trail/tsconfig.test.json" },
     { "path": "packages/addressable/tsconfig.test.json" },
     { "path": "packages/jbuilder" },
     { "path": "packages/jbuilder/tsconfig.test.json" },

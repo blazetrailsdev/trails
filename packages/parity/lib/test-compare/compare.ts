@@ -291,6 +291,7 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     pkg === "lograge" ||
     pkg === "lines" ||
     pkg === "logstash-event" ||
+    pkg === "paper-trail" ||
     pkg === "thor" ||
     pkg === "bcrypt" ||
     pkg === "msgpack" ||

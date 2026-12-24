@@ -323,13 +323,12 @@ export class Delegator {
   }
 
   /**
-   * `Delegator#marshal_dump` (`vendor/ruby/v3.3.11/lib/delegate.rb:203-210`). `@delegate_dc_obj`
-   * and `@delegate_sd_obj` are spelled `@delegateDcObj` and `@delegateSdObj`.
+   * `Delegator#marshal_dump` (`vendor/ruby/v3.3.11/lib/delegate.rb:203-210`).
    *
    * @noRailsEquivalent PERMANENT
    */
   marshalDump(): unknown[] {
-    const ivars = rbObjInstanceVariables(this).filter((v) => !/^@delegate[A-Z]/.test(v));
+    const ivars = rbObjInstanceVariables(this).filter((v) => !/^@delegate_/.test(v));
     return [":__v2__", ivars, ivars.map((v) => rbObjIvarGet(this, v)), this.__getobj__()];
   }
 

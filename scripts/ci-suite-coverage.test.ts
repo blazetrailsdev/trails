@@ -640,6 +640,7 @@ const TRAILTIES_SUITES = [
   "geared-pagination",
   "lexxy",
   "pagy",
+  "paper-trail",
   "solid-cable",
   "solid-cache",
   "solid-queue",

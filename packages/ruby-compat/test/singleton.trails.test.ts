@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { include } from "../lib/include.js";
+import { NoMethodError } from "../lib/no-method-error.js";
 import { Singleton } from "../lib/singleton.js";
 
 describe("Singleton", () => {
@@ -17,6 +18,13 @@ describe("Singleton", () => {
     class Sub extends Config {}
     expect(Sub.instance()).toBeInstanceOf(Sub);
     expect(Sub.instance()).not.toBe(Config.instance());
+  });
+
+  it("raises NoMethodError from new", () => {
+    expect(() => (Config as unknown as Record<"new", () => never>).new()).toThrow(NoMethodError);
+    expect(() => (Config as unknown as Record<"new", () => never>).new()).toThrow(
+      "private method `new' called for class Config",
+    );
   });
 
   it("raises TypeError on clone and dup", () => {

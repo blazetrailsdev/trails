@@ -1959,6 +1959,7 @@ class TestExtractor
     release = rack_release_condition(cond)
     release = ruby_version_condition(cond) if release.nil?
     release = event_reporter_log_subscribers_condition(cond) if release.nil?
+    release = active_record_gem_version_condition(cond) if release.nil?
     unless release.nil?
       taken = release == positive ? body : els
       walk(taken) if taken.is_a?(Array)
@@ -1999,6 +2000,17 @@ class TestExtractor
     return nil unless lit.is_a?(Array) && lit[0] == :string_literal && lit[1].is_a?(Array) && lit[1].length == 2 &&
                       lit[1][1][0] == :@tstring_content
     rack_release&.start_with?(lit[1][1][1])
+  end
+
+  # `if ActiveRecord.gem_version >= Gem::Version.new("6")`
+  def active_record_gem_version_condition(cond)
+    return nil unless cond.is_a?(Array) && cond[0] == :binary && %i[>= > < <=].include?(cond[2])
+    recv = cond[1]
+    required = cond[3]
+    return nil unless recv.is_a?(Array) && recv[0] == :call && ident_name(recv[3]) == "gem_version" &&
+                      recv[1].is_a?(Array) && recv[1][0] == :var_ref && recv[1][1][1] == "ActiveRecord"
+    version = required.flatten.each_cons(2).find { |type, _| type == :@tstring_content }&.last
+    version && rails_release.public_send(cond[2], Gem::Version.new(version))
   end
 
   def event_reporter_log_subscribers_condition(cond)

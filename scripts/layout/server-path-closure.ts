@@ -75,7 +75,9 @@ const SERVER_EXPORTS = new Set([
 /** True for an export key naming a testing entry. */
 export function isTestingExport(key: string): boolean {
   if (SERVER_EXPORTS.has(key.replace(/\.js$/, ""))) return false;
-  return key.split(/[/.*-]/).some((token) => ["test", "testing", "tests"].includes(token));
+  return key
+    .split(/[/.*-]/)
+    .some((token) => ["test", "testing", "tests", "vitest"].includes(token));
 }
 
 /** True for a built module path that is testing code by where it lives. */

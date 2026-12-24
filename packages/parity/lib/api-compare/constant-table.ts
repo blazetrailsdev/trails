@@ -135,6 +135,17 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
     collapse: ["generators/devise-security", "validators"],
     siblings: true,
   },
+  "paper-trail": {
+    root: "PaperTrail",
+    collapse: [
+      "generators/paper-trail",
+      "generators/paper-trail/install",
+      "generators/paper-trail/update-item-subtype",
+      "frameworks/active-record/models/paper-trail",
+      "frameworks/trails",
+    ],
+    siblings: true,
+  },
   warden: { root: "Warden", siblings: true },
   zeitwerk: { root: "Zeitwerk", siblings: true },
 };

@@ -21,6 +21,7 @@ describe("server-path-closure", () => {
   it("tells a testing export key and module path from a server one", () => {
     expect(isTestingExport("./testing/assertions")).toBe(true);
     expect(isTestingExport("./log-subscriber/test-helper")).toBe(true);
+    expect(isTestingExport("./vitest")).toBe(true);
     expect(isTestingExport("./latest")).toBe(false);
     expect(isTestingExport("./network/delivery-methods/test-mailer")).toBe(false);
     expect(isTestingExport("./queue-adapters/test-adapter")).toBe(false);

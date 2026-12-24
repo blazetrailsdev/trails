@@ -109,6 +109,8 @@ export class Registrar {
   }
 }
 
+const delegateClass = Symbol.for("@blazetrails/ruby-compat:delegateClass");
+
 /**
  * `Psych::Visitors::YAMLTree` (`vendor/ruby/v3.3.11/ext/psych/lib/psych/visitors/yaml_tree.rb:15`).
  *
@@ -166,6 +168,9 @@ export class YAMLTree {
     if (rbObjRespondTo(target, "encodeWith")) {
       return this.dumpCoder(target as { encodeWith(coder: Coder): void });
     }
+    if ((target as Record<symbol, unknown> | null)?.[delegateClass] === true) {
+      return this.visitObject(target as object);
+    }
     if (typeof target === "string") {
       return /^:./s.test(target) ? this.visitSymbol(target) : this.visitString(target);
     }
@@ -202,6 +207,7 @@ export class YAMLTree {
     if (target instanceof Omap) return this.visitPsychOmap(target);
     if (target instanceof Map) return this.visitHash(target);
     if (isStruct(target)) return this.visitStruct(target);
+    if (target instanceof Number) return this.visitFloat(target.valueOf());
     if (target !== null && typeof target === "object") {
       return [Object.prototype, null].includes(Object.getPrototypeOf(target) as object | null)
         ? this.visitHash(target)

@@ -100,6 +100,7 @@ export const GATED_PACKAGES = enrolledHere([
   "devise-invitable",
   "devise-passwordless",
   "devise-security",
+  "paper-trail",
   "rails-email-validator",
   "rack-attack",
   "redis",
