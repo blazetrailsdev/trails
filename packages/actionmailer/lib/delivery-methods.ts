@@ -1,5 +1,6 @@
 import {
   Concern,
+  camelize,
   cattrAccessor,
   classAttribute,
   extend,
@@ -28,8 +29,9 @@ export function addDeliveryMethod(
   klass: unknown,
   defaultOptions: Settings = {},
 ): void {
-  if (!(`${symbol}Settings` in this)) classAttribute.call(this, `${symbol}Settings`);
-  this[`${symbol}Settings`] = defaultOptions;
+  const settings = camelize(`${symbol}_settings`, "lower") as `${string}Settings`;
+  if (!(settings in this)) classAttribute.call(this, settings);
+  this[settings] = defaultOptions;
   this.deliveryMethods = Object.freeze({ ...this.deliveryMethods, [symbol]: klass });
 }
 
@@ -49,7 +51,7 @@ export function wrapDeliveryBehavior(
     const klass = this.deliveryMethods[method];
     if (klass != null) {
       mail.deliveryMethod(klass, {
-        ...(this[`${method}Settings`] ?? {}),
+        ...(this[camelize(`${method}_settings`, "lower") as `${string}Settings`] ?? {}),
         ...((options as Settings | null) ?? {}),
       });
     } else {

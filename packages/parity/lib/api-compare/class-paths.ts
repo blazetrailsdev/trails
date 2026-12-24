@@ -228,6 +228,8 @@ const SEATED_PACKAGES = new Set([
   "lograge",
   "lines",
   "logstash-event",
+  "letter-opener",
+  "letter-opener-web",
   "responders",
   "pundit",
   "rotp",
@@ -291,6 +293,7 @@ const SUBPATH_ENTRIES: Record<string, string | string[]> = {
   activerecord: "fixtures.ts",
   activesupport: "configuration-file.ts",
   activestorage: "transformers/image-processing-transformer.ts",
+  "letter-opener": "letter-opener-web/index.ts",
 };
 /** A subpath entry that must not load another subpath's table, so its table is named for it. */
 const SEPARATE_SUBPATH_ENTRIES: Record<string, string> = {};
@@ -347,6 +350,7 @@ const LAZY_DIRS: Record<string, string[]> = {
   "devise-invitable": ["generators/", "invitation-delivery-job.ts", "invitation.ts"],
   "devise-passwordless": ["generators/"],
   "devise-security": ["generators/", "models/active-record/"],
+  "letter-opener": ["trailtie.ts"],
   "paper-trail": [
     "frameworks/trails/",
     "frameworks/trails.ts",

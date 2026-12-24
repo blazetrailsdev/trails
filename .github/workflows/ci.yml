@@ -997,6 +997,7 @@ jobs:
           packages/trails-i18n
           packages/dotenv
           packages/lograge
+          packages/letter-opener
           packages/rails-email-validator
           packages/jbuilder
           packages/controller-testing
@@ -1373,6 +1374,7 @@ jobs:
           packages/trails-i18n
           packages/dotenv
           packages/lograge
+          packages/letter-opener
           packages/rails-email-validator
           packages/jbuilder
           packages/controller-testing
