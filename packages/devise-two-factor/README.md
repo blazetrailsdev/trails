@@ -1,0 +1,158 @@
+# @blazetrails/devise-two-factor
+
+[devise-two-factor](https://github.com/devise-two-factor/devise-two-factor) 6.4.1 for
+trails: Devise asks for a one-time code as well as a password. It works with Google
+Authenticator and other TOTP apps, and with backup codes.
+
+## Read this first
+
+- **Never list `databaseAuthenticatable` with `twoFactorAuthenticatable`.** The
+  password strategy then runs when the two-factor one refuses, and a password alone
+  signs in. `twoFactorAuthenticatable` already includes what it needs from
+  `databaseAuthenticatable`. The generator removes it, and warns when it could not.
+- **Set `config.signInAfterResetPassword = false`** in `config/initializers/devise.ts`
+  if you use `recoverable`. Otherwise a password reset signs the user in without a
+  code. Any other way in that does not run these strategies, such as `omniauthable`,
+  `rememberable` or your own `signIn(user)`, skips the code too.
+- **Await `rbCallSuper` in an override of `isValidForAuthentication`.** It returns a
+  promise, which is always true. `super.isValidForAuthentication` does not exist, since
+  the method comes from a module:
+
+  ```ts
+  import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+
+  async isValidForAuthentication(block?: () => unknown): Promise<unknown> {
+    return (
+      (await rbCallSuper(this, User.prototype.isValidForAuthentication, block)) &&
+      this.isApproved()
+    );
+  }
+  ```
+
+- **`toJSON()` includes the decrypted `otp_secret`**, `consumed_timestep` and
+  `otp_backup_codes`, as in Rails. Never render a whole user as JSON.
+- **Two sign-ins that arrive at the same moment can use one code twice.** The check
+  and the save are two queries, as in the gem.
+
+## Set up
+
+Devise and Active Record encryption have to be in place. `trails db:encryption:init`
+prints a set of keys for your credentials. Then:
+
+```sh
+trails generate devise-two-factor User
+trails db:migrate
+```
+
+The generator adds `otp_secret`, `consumed_timestep` and `otp_required_for_login`,
+puts the strategy first in `config/initializers/devise.ts`, and edits the model.
+
+Permit the code in your sign-in form. It is `otpAttempt`, not `otp_attempt`:
+
+```ts
+export class ApplicationController extends ActionController.Base {
+  static {
+    this.beforeAction(":configurePermittedParameters", { if: ":isDeviseController" });
+  }
+
+  protected configurePermittedParameters(): void {
+    this.deviseParameterSanitizer().permit("signIn", { keys: ["otpAttempt"] });
+  }
+}
+```
+
+## Turn it on for a user
+
+```ts
+user.otp_secret = User.generateOtpSecret();
+await user.saveBang();
+
+user.otpProvisioningUri(user.email, { issuer: "My Service" }); // show it as a QR code
+
+if (await user.validateAndConsumeOtpBang(code)) {
+  user.otp_required_for_login = true;
+  await user.saveBang();
+}
+```
+
+Ask for a code before you set `otp_required_for_login`, so nobody is locked out by a
+secret they never scanned. A user without it signs in with a password alone.
+
+`validateAndConsumeOtpBang` accepts each code once. A wrong password with a valid code
+uses the code up.
+
+## Backup codes
+
+Add the module to the model, a column for the hashes, and the strategy after the one
+the generator wrote:
+
+```ts
+this.devise("twoFactorAuthenticatable", "twoFactorBackupable");
+```
+
+```ts
+manager.defaultStrategies({ scope: "user" }).unshift("twoFactorAuthenticatable");
+manager.defaultStrategies({ scope: "user" }).unshift("twoFactorBackupable");
+```
+
+On PostgreSQL the column is a string array:
+
+```ts
+await this.addColumn("users", "otp_backup_codes", "string", { array: true });
+```
+
+On SQLite, MySQL and MariaDB it is text, and the model serializes it:
+
+```ts
+await this.addColumn("users", "otp_backup_codes", "text");
+```
+
+```ts
+this.serialize("otp_backup_codes", { type: Array, coder: JSON });
+```
+
+```ts
+const codes = user.generateOtpBackupCodesBang(); // show these once
+await user.saveBang();
+```
+
+The user types a backup code in the same `otpAttempt` field.
+
+**With `lockable`, each failed sign-in then counts twice**, once for each strategy, so
+double `maximumAttempts`. A sign-in with a TOTP code also counts one failure on the way
+before it resets the count, so a user one failure short of the limit is locked out by a
+correct code.
+
+## Options
+
+Set these in `Devise.setup`, or pass them to `this.devise(...)`:
+
+| Option                         | Default | Meaning                                          |
+| ------------------------------ | ------- | ------------------------------------------------ |
+| `otpSecretLength`              | `20`    | Bytes in a new secret                            |
+| `otpAllowedDrift`              | `30`    | Seconds a code is accepted before and after      |
+| `otpEncryptedAttributeOptions` | `{}`    | Passed to `encrypts("otp_secret", …)`            |
+| `otpBackupCodeLength`          | `16`    | Bytes in a backup code, shown as twice the hex   |
+| `otpNumberOfBackupCodes`       | `5`     | Backup codes made at a time                      |
+| `otpSecretEncryptionKey`       | `null`  | Read only by your own `legacyOtpSecret` override |
+
+## Coming from Rails
+
+The columns and their contents are the same. With the same encryption keys and digest,
+each side reads rows the other wrote.
+
+## Test your own model
+
+```ts
+import {
+  twoFactorAuthenticatable,
+  twoFactorBackupable,
+} from "@blazetrails/devise-two-factor/spec-helpers";
+
+describe("User", () => {
+  twoFactorAuthenticatable(() => new User());
+  twoFactorBackupable(() => new User());
+});
+```
+
+This needs `vitest`.

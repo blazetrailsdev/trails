@@ -380,3 +380,60 @@ describe("Ruby extractor shared examples outside a shared directory", () => {
     }
   });
 });
+
+describe("RSpec.shared_examples", () => {
+  const cases = rubyTestCases(`
+    RSpec.shared_examples "a group" do
+      it "from the string-named group" do
+        expect(subject).to eq(1)
+      end
+    end
+
+    RSpec.describe Foo do
+      it_behaves_like "a group", :with_an_argument
+    end
+  `);
+
+  it("credits the body once, to the group that calls it", () => {
+    expect(cases).toEqual({
+      "from the string-named group": { count: 1, kinds: ["expect_to_eq"] },
+    });
+  });
+});
+
+describe("shared examples shipped outside the test directory", () => {
+  it("reads the definitions before the specs that use them", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shared-examples-rb-"));
+    try {
+      fs.mkdirSync(path.join(dir, "spec"));
+      fs.mkdirSync(path.join(dir, "lib"));
+      fs.writeFileSync(path.join(dir, "lib/plain.rb"), "class Plain; end\n");
+      fs.writeFileSync(
+        path.join(dir, "lib/zebra_shared_examples.rb"),
+        'RSpec.shared_examples "zebra" do\n  it "has stripes" do\n    expect(1).to eq(1)\n  end\nend\n',
+      );
+      fs.writeFileSync(
+        path.join(dir, "spec/animal_spec.rb"),
+        'RSpec.describe "Animal" do\n  it_behaves_like "zebra"\nend\n',
+      );
+      execFileSync("ruby", [RUBY_SCRIPT], {
+        env: {
+          ...process.env,
+          TEST_PATHS_JSON: JSON.stringify({ zoo: path.join(dir, "spec") }),
+          TEST_EXTRA_PATHS_JSON: JSON.stringify({ zoo: [path.join(dir, "lib")] }),
+          TEST_COMPARE_OUTPUT_DIR: path.join(dir, "out"),
+        },
+      });
+      const manifest = JSON.parse(
+        fs.readFileSync(path.join(dir, "out/rails-tests.json"), "utf-8"),
+      ) as {
+        packages: Record<string, { files: { file: string; testCases: { path: string }[] }[] }>;
+      };
+      expect(
+        manifest.packages.zoo.files.map((f) => [f.file, f.testCases.map((c) => c.path)]),
+      ).toEqual([["animal_spec.rb", ["Animal > has stripes"]]]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

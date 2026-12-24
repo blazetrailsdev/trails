@@ -22,6 +22,7 @@ export const SUITES = [
   "devise-invitable",
   "devise-passwordless",
   "devise-security",
+  "devise-two-factor",
   "paper-trail",
   "strong-migrations",
   "activestorage",

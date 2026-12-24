@@ -9,6 +9,7 @@ import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
 import { TopLevel, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { abort, env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { rbStrToI } from "@blazetrails/ruby-compat/string/convert";
 import { Base } from "../base.js";
 import { EnvironmentStorageError, Migration, Migrator, type MigrationProxy } from "../migration.js";
@@ -721,6 +722,24 @@ DSL.namespace("db", (dbNamespace) => {
         }),
       );
     });
+  });
+
+  DSL.namespace("encryption", () => {
+    DSL.desc(
+      "Generate a set of keys for configuring Active Record encryption in a given environment",
+    );
+    DSL.task(
+      "init",
+      block(() => {
+        STDOUT.puts(
+          "Add this entry to the credentials of the target environment: \n\n" +
+            "active_record_encryption:\n" +
+            `  primary_key: ${SecureRandom.alphanumeric(32)}\n` +
+            `  deterministic_key: ${SecureRandom.alphanumeric(32)}\n` +
+            `  key_derivation_salt: ${SecureRandom.alphanumeric(32)}\n`,
+        );
+      }),
+    );
   });
 
   DSL.namespace("test", () => {

@@ -171,6 +171,10 @@ export const REQUIRED_TEST_MODULES: Record<string, string> = {
   westSlavic: "packages/trails-i18n/test/unit/pluralization/west-slavic.ts",
   anOrdinaryTransliterationRule: "packages/trails-i18n/test/unit/transliteration/ordinary.ts",
   ukrainianTransliteration: "packages/trails-i18n/test/unit/transliteration/ukrainian.ts",
+  twoFactorAuthenticatable:
+    "packages/devise-two-factor/lib/spec-helpers/two-factor-authenticatable-shared-examples.ts",
+  twoFactorBackupable:
+    "packages/devise-two-factor/lib/spec-helpers/two-factor-backupable-shared-examples.ts",
 };
 
 /** The top-level function `name` declared in a required test-module file. */

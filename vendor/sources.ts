@@ -2157,4 +2157,23 @@ export const SOURCES: readonly UpstreamSource[] = [
       },
     ],
   },
+  {
+    name: "devise-two-factor",
+    origin: {
+      type: "git",
+      url: "https://github.com/devise-two-factor/devise-two-factor.git",
+      // RFC 0419 (devise-two-factor-gem-port).
+      ref: "v6.4.1",
+    },
+    packages: [
+      {
+        name: "devise-two-factor",
+        libPath: "lib/devise_two_factor",
+        libEntryFile: "lib/devise-two-factor.rb",
+        extraLibPaths: ["lib/./generators"],
+        testPath: "spec",
+        extraTestPaths: ["lib/devise_two_factor/spec_helpers"],
+      },
+    ],
+  },
 ];

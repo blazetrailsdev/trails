@@ -1,0 +1,52 @@
+{
+  "sha256": {
+    "email": "ada@example.com",
+    "encrypted_password": "$2a$04$tcbcj9I/rtvdilm2XKCfKO.B5unq0FUbf/9Dhs8KV9eX5y1ENGpS2",
+    "otp_secret": "{\"p\":\"KyY9FjkQZCI0aHwroXVls4Dn80NUKkigB28QTo4t1Qw=\",\"h\":{\"iv\":\"UOAnorGpLnbiLjaI\",\"at\":\"K1Pm70G5KGmXljScyk5+iA==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
+    "consumed_timestep": 60000000,
+    "otp_required_for_login": true,
+    "otp_backup_codes": "[\"$2a$04$qhfWMc5IDuRRoj1y1V2/EOUHFOdnWuTv38DyLw89o30NFuEa5CdZe\",\"$2a$04$zhyUiZEK0urWsEkxoILPDOzUntibuQPTucVa/rbgb8NmgcgLig6NC\",\"$2a$04$KNMb7eA071uU995CLSq97uzn9Mta5CGpFAEXcl3bZw2vnT6RR969.\"]",
+    "otp_backup_codes_array": "{$2a$04$qhfWMc5IDuRRoj1y1V2/EOUHFOdnWuTv38DyLw89o30NFuEa5CdZe,$2a$04$zhyUiZEK0urWsEkxoILPDOzUntibuQPTucVa/rbgb8NmgcgLig6NC,$2a$04$KNMb7eA071uU995CLSq97uzn9Mta5CGpFAEXcl3bZw2vnT6RR969.}",
+    "password": "correct horse battery",
+    "plain_otp_secret": "2ZPVO7UEJAGQX6NZWICNKMG3B67MHQBI",
+    "plain_backup_codes": [
+      "3055ae0ac3693e95fc8152adfd396441",
+      "1f861f8a3be71ddd8372b70c09a2b638",
+      "21b2904449f2e8a9d2724b69fe70ebeb"
+    ],
+    "used_code": "819182",
+    "now": 1800000000
+  },
+  "sha1": {
+    "email": "ada@example.com",
+    "encrypted_password": "$2a$04$dXjzCZFrB/2bNem35DrKXuoDUaWy646X3C3SJIRoPlriRbLPBACpS",
+    "otp_secret": "{\"p\":\"6qEeCD4tSBxx/DbNlJLL1xDw21A+mftgS9KR0t+cAM4=\",\"h\":{\"iv\":\"fxsmYHpaY443OqU4\",\"at\":\"FsgmbBdMQ6W4Wlltu7x3eQ==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
+    "consumed_timestep": 60000000,
+    "otp_required_for_login": true,
+    "otp_backup_codes": "[\"$2a$04$ZSwdMNI2i0/k6MDo0JFWq.FexJxacOc3GjpYsbICb07mx7lry/ss.\",\"$2a$04$upcarWzA5/LJXtkpfwCQ2u/tNrj4lOAaj8TxsvlKBYKP4M3k.lerS\",\"$2a$04$h3YewAFEUeL0f/UGULCCUOsqxI9YEr2J4ntOn5BTNvvpmBzN9TCCC\"]",
+    "otp_backup_codes_array": "{$2a$04$ZSwdMNI2i0/k6MDo0JFWq.FexJxacOc3GjpYsbICb07mx7lry/ss.,$2a$04$upcarWzA5/LJXtkpfwCQ2u/tNrj4lOAaj8TxsvlKBYKP4M3k.lerS,$2a$04$h3YewAFEUeL0f/UGULCCUOsqxI9YEr2J4ntOn5BTNvvpmBzN9TCCC}",
+    "password": "correct horse battery",
+    "plain_otp_secret": "IFMHEAK6Z7ZACOCG2V2WYNWGRN7OROPN",
+    "plain_backup_codes": [
+      "34213442c1ac01539157f1ffe7ff7833",
+      "5de65bbcb7c06a0364312591ff7c2c50",
+      "5962010c257d0579c1820dfae5879139"
+    ],
+    "used_code": "906788",
+    "now": 1800000000
+  },
+  "custom_key": {
+    "email": "ada@example.com",
+    "encrypted_password": "$2a$04$wSSuPKtye8LhMaRTWu1TZO2Hj4IwsorAxI1HRq7zmIu6/gGJWmFvO",
+    "otp_secret": "{\"p\":\"zIQlsFKpwMDtB3XrkR5PePlrBRSFW6nf2K8bCxL7XRQ=\",\"h\":{\"iv\":\"F5Nhyh2W26XmiyCt\",\"at\":\"Rhu/bh0GX1ua/6TGmdFRtg==\",\"e\":\"QVNDSUktOEJJVA==\"}}",
+    "consumed_timestep": 60000000,
+    "otp_required_for_login": true,
+    "otp_backup_codes": null,
+    "otp_backup_codes_array": "{}",
+    "password": "correct horse battery",
+    "plain_otp_secret": "KESWHJYATOGQ7ZIFZKZX2NWNBYLRBBAC",
+    "plain_backup_codes": [],
+    "used_code": "176116",
+    "now": 1800000000
+  }
+}

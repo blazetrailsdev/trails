@@ -1062,6 +1062,16 @@
       "models/session-limitable.ts::SessionLimitable": "Devise::Models::SessionLimitable"
     }
   },
+  "devise-two-factor": {
+    "rows": 7,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "generators/devise-two-factor/devise-two-factor-generator.ts::DeviseTwoFactorGenerator": "DeviseTwoFactor::Generators::DeviseTwoFactorGenerator",
+      "models/two-factor-authenticatable.ts::ClassMethods": "Devise::Models::TwoFactorAuthenticatable::ClassMethods",
+      "models/two-factor-backupable.ts::ClassMethods": "Devise::Models::TwoFactorBackupable::ClassMethods"
+    }
+  },
   "did-you-mean": {
     "rows": 11,
     "excluded": ["spell-checkers/name-error-checkers.ts::NameErrorCheckers"],

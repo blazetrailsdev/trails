@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist-test",
+    "rootDir": "."
+  },
+  "include": ["test"],
+  "references": [
+    { "path": "./tsconfig.json" },
+    { "path": "../actionpack" },
+    { "path": "../activemodel" },
+    { "path": "../vitest-matchers" },
+    { "path": "../activerecord/tsconfig.test.json" },
+    { "path": "../trailties/tsconfig.test.json" }
+  ]
+}

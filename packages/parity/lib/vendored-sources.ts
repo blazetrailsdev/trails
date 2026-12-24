@@ -58,6 +58,8 @@ export interface PackageEntry {
    * more suite roots of the same package. Each must be a sibling of `testPath`:
    * its files are recorded relative to `testPath` (`../api/current_test.rb`)
    * and port to `packages/<pkg>/test/<dir>/` (`test/api/current.test.ts`).
+   * A file here that defines RSpec `shared_examples` is read too, so its cases
+   * are credited to the specs that call them.
    */
   extraTestPaths?: string[];
   /**

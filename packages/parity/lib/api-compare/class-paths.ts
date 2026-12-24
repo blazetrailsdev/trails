@@ -358,6 +358,7 @@ const LAZY_DIRS: Record<string, string[]> = {
   "devise-invitable": ["generators/", "invitation-delivery-job.ts", "invitation.ts"],
   "devise-passwordless": ["generators/"],
   "devise-security": ["generators/", "models/active-record/"],
+  "devise-two-factor": ["generators/", "spec-helpers.ts", "spec-helpers/"],
   "letter-opener": ["trailtie.ts"],
   "paper-trail": [
     "frameworks/trails/",

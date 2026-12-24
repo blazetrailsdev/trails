@@ -314,6 +314,7 @@ describe("vendor/sources.ts", () => {
       "dotenv",
       "pundit",
       "rotp",
+      "devise-two-factor",
     ]);
     expect(apiComparePackages()).toContain("i18n");
     expect(Object.keys(libPathsManifest())).toContain("i18n");

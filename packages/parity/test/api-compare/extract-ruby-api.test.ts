@@ -995,11 +995,16 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
         class Foo < Base
           def a; fail(:invalid); end
           def b; fail :not_found; end
+          def c; fail(quiet ? :invalid : :not_found); end
+          def d; fail(quiet ? :invalid : "message"); end
         end
       `,
     });
     expect(s["Foo#a"]).toEqual(["ref:fail"]);
     expect(s["Foo#b"]).toEqual(["ref:fail"]);
+    expect(s["Foo#c"]).toContain("ref:fail");
+    expect(s["Foo#c"]!.join()).not.toContain("throw");
+    expect(s["Foo#d"]!.join()).toContain("throw");
   });
 
   it("emits a short-circuit token for a logical op-assign, as the ??= port does", () => {

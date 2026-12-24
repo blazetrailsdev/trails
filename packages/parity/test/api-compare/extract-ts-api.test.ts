@@ -170,6 +170,23 @@ describe("extractClass — a declared column attribute reader", () => {
     expect(reader(cls, "do_thing")).toBeUndefined();
   });
 
+  it("marks a class module's getter only where it reads the column it is named for", () => {
+    const members = `
+        declare get: (attrName: string) => unknown;
+        get batch_id() { const id = this.get("batch_id"); return id ?? this.fallback(); }
+        get other_id() { return this.get("batch_id"); }
+        get do_thing() { return 1; }
+        fallback() { return null; }`;
+    const cls = extractFromSource(
+      `declare const classModule: unique symbol;
+      class Foo { static readonly [classModule] = true; ${members} }`,
+    );
+    expect(reader(cls, "batch_id")).toBe(true);
+    expect(reader(cls, "other_id")).toBeUndefined();
+    expect(reader(cls, "do_thing")).toBeUndefined();
+    expect(reader(extractFromSource(`class Foo { ${members} }`), "batch_id")).toBeUndefined();
+  });
+
   it("leaves a plain class's declares unmarked", () => {
     const cls = extractFromSource(`class Foo { declare batch_id: number; }`);
     expect(reader(cls, "batch_id")).toBeUndefined();

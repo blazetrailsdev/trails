@@ -291,3 +291,18 @@ describe("Devise::Mailers::Helpers", () => {
     ]);
   });
 });
+
+describe("Encryptor with a pepper", () => {
+  const klass = { pepper: "pepper", stretches: 1 };
+
+  it("compares an array by its Ruby to_s, not as the value it holds", () => {
+    const hashed = Devise.Encryptor!.digest(klass, "secret");
+    expect(Devise.Encryptor!.compare(klass, hashed, "secret")).toBe(true);
+    expect(Devise.Encryptor!.compare(klass, hashed, ["secret"] as never)).toBe(false);
+  });
+
+  it("reads a nil password as an empty string", () => {
+    const hashed = Devise.Encryptor!.digest(klass, null);
+    expect(Devise.Encryptor!.compare(klass, hashed, "")).toBe(true);
+  });
+});
