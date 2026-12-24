@@ -307,9 +307,10 @@ function kebabSpellings(callName: string, rubyRaw: string[], tsRaw: string[]): s
   return tsRaw.map((tsArg, i) => {
     const rubyArg = rubyRaw[i];
     if (rubyArg === undefined || !tsArg.startsWith("str:")) return tsArg;
-    if (!rubyArg.startsWith("sym:") && !(joinsPath && rubyArg.startsWith("str:"))) return tsArg;
+    const prefix = joinsPath && rubyArg.startsWith("str:") ? "str:" : "sym:";
+    if (!rubyArg.startsWith(prefix)) return tsArg;
     const text = unescapeDescriptorText(tsArg.slice("str:".length));
-    const name = unescapeDescriptorText(rubyArg.slice("sym:".length));
+    const name = unescapeDescriptorText(rubyArg.slice(prefix.length));
     return KEBAB_IDENTIFIER.test(text) && text.replaceAll("-", "_") === name
       ? `str:${name}`
       : tsArg;

@@ -1,5 +1,6 @@
 import open from "open";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
 import { env as ENV, stdout as $stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
@@ -26,9 +27,8 @@ export const Launchy = {
   ): Promise<void> {
     try {
       const uri = uriS.startsWith("file://") ? uriS.replaceAll(" ", "%20") : uriS;
-      const dryRun =
-        options.dryRun != null && options.dryRun !== false ? options.dryRun : ENV.LAUNCHY_DRY_RUN;
-      if (dryRun === true || dryRun === "true") {
+      const dryRun = [options.dryRun, ENV.LAUNCHY_DRY_RUN];
+      if (dryRun.some((arg) => arg === true || arg === "true")) {
         $stdout.write(`open ${uri}\n`);
         return;
       }
@@ -46,9 +46,6 @@ export const Launchy = {
       if (status === XDG_OPEN_NO_BROWSER) {
         throw new CommandNotFoundError(`No command found to run with args '${uriS}'.`);
       }
-      if (status != null && status !== 0) {
-        throw new StandardError(`the browser command exited with status ${status}`);
-      }
     } catch (e) {
       let error = e;
       if ((e as { code?: string }).code === "ENOENT") {
@@ -62,3 +59,7 @@ export const Launchy = {
     }
   },
 };
+
+constSet(TopLevel, "Launchy", Launchy);
+constSet(Launchy, "Error", LaunchyError);
+constSet(Launchy, "CommandNotFoundError", CommandNotFoundError);
