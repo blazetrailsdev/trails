@@ -63,6 +63,7 @@
     "scripts/deps/coupled-pins.test.ts",
     "scripts/deps/dependabot.test.ts",
     "scripts/deps/finish.test.ts",
+    "scripts/deps/lock-variants.test.ts",
     "scripts/deps/ranges.test.ts",
     "scripts/fixtures-compare/compare.test.ts",
     "scripts/generate-tzdata-abbreviations.test.ts",

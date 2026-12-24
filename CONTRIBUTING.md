@@ -237,6 +237,23 @@ it. semver promises the rest are compatible, and an exact pin would give an app 
 second copy of a dependency, or a peer it cannot satisfy, on every patch release.
 When a release breaks that promise, narrow the range in the PR that finds it.
 
+Dependabot can leave a second `vite` or `vitest` in `pnpm-lock.yaml` on a bump of
+neither. The type errors that follow name `toEqualRuby`, not the lockfile;
+`scripts/deps/lock-variants.test.ts` names the copies. Take main's lockfile and let
+pnpm add only what the manifests ask for:
+
+```bash
+git checkout origin/main -- pnpm-lock.yaml && pnpm install --lockfile-only
+```
+
+An importer whose wide range still admits the old version keeps it, as
+`packages/actionpack`'s `playwright: ^1.40.0` does, and
+`scripts/deps/coupled-pins.test.ts` fails. This moves it without editing the manifest:
+
+```bash
+pnpm update -r --no-save --lockfile-only playwright playwright-core
+```
+
 `pnpm-lock.yaml` must stay one YAML document. GitHub's dependency graph does not
 read a two-document one, and Dependabot raises no alert without the graph.
 
