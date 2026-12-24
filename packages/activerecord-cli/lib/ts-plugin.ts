@@ -352,7 +352,7 @@ export function init(modules: { typescript: typeof ts }): {
         };
       }
 
-      const service = remappedLanguageService(info.languageService, (p) => {
+      const service = remappedLanguageService(tsLib, info.languageService, (p) => {
         const v = virtualized.get(p);
         return v === undefined || v.deltas.length === 0 ? undefined : v;
       });
@@ -366,6 +366,7 @@ export function init(modules: { typescript: typeof ts }): {
 }
 
 function remappedLanguageService(
+  tsLib: typeof ts,
   service: ts.LanguageService,
   entry: (fileName: string) => Virtualized | undefined,
 ): ts.LanguageService {
@@ -463,6 +464,10 @@ function remappedLanguageService(
     items
       .filter((item) => item.spans.length === 0 || !item.spans.every((s) => dropped(fileName, s)))
       .map((item) => barItem(fileName, item));
+  const isGenerated = ({ file, span: { start, length } }: ts.CallHierarchyItem): boolean => {
+    const v = entry(file);
+    return v !== undefined && isInserted(v, start) && isInserted(v, start + length);
+  };
   const callItem = (item: ts.CallHierarchyItem): ts.CallHierarchyItem => ({
     ...item,
     span: span(item.file, item.span),
@@ -476,6 +481,21 @@ function remappedLanguageService(
     found
       .filter((c) => !dropped(fileName, c.textSpan))
       .map((c) => ({ ...c, textSpan: span(fileName, c.textSpan) }));
+  const sourceService = (fileName: string, source: string): ts.LanguageService =>
+    tsLib.createLanguageService(
+      {
+        getScriptFileNames: () => [fileName],
+        getScriptVersion: () => "1",
+        getScriptSnapshot: () => tsLib.ScriptSnapshot.fromString(source),
+        getCurrentDirectory: () => "",
+        getCompilationSettings: () => ({}),
+        getDefaultLibFileName: () => "",
+        fileExists: () => false,
+        readFile: () => undefined,
+      },
+      undefined,
+      tsLib.LanguageServiceMode.Syntactic,
+    );
   const proxy: ts.LanguageService = Object.create(service) as ts.LanguageService;
   proxy.getFormattingEditsForRange = (fileName, start, end, options) =>
     changes(
@@ -661,16 +681,22 @@ function remappedLanguageService(
   };
   proxy.getSmartSelectionRange = (fileName, position) =>
     selection(fileName, service.getSmartSelectionRange(fileName, forward(fileName, position)));
-  proxy.getFileReferences = (fileName) => service.getFileReferences(fileName).map(located);
+  proxy.getFileReferences = (fileName) =>
+    service
+      .getFileReferences(fileName)
+      .filter((r) => !dropped(r.fileName, r.textSpan))
+      .map(located);
   proxy.getNavigationBarItems = (fileName) =>
     barItems(fileName, service.getNavigationBarItems(fileName));
   proxy.prepareCallHierarchy = (fileName, position) => {
     const found = service.prepareCallHierarchy(fileName, forward(fileName, position));
-    return Array.isArray(found) ? found.map(callItem) : found && callItem(found);
+    if (Array.isArray(found)) return found.filter((item) => !isGenerated(item)).map(callItem);
+    return found && !isGenerated(found) ? callItem(found) : undefined;
   };
   proxy.provideCallHierarchyIncomingCalls = (fileName, position) =>
     service
       .provideCallHierarchyIncomingCalls(fileName, forward(fileName, position))
+      .filter(({ from }) => !isGenerated(from))
       .map(({ from, fromSpans }) => ({
         from: callItem(from),
         fromSpans: spans(from.file, fromSpans),
@@ -679,6 +705,7 @@ function remappedLanguageService(
   proxy.provideCallHierarchyOutgoingCalls = (fileName, position) =>
     service
       .provideCallHierarchyOutgoingCalls(fileName, forward(fileName, position))
+      .filter(({ to }) => !isGenerated(to))
       .map(({ to, fromSpans }) => ({ to: callItem(to), fromSpans: spans(fileName, fromSpans) }))
       .filter(({ fromSpans }) => fromSpans.length > 0);
   proxy.getTodoComments = (fileName, descriptors) =>
@@ -715,8 +742,10 @@ function remappedLanguageService(
     "commentSelection",
     "uncommentSelection",
   ] as const) {
-    proxy[name] = (fileName, at) =>
-      changes(fileName, service[name](fileName, textRange(fileName, at)));
+    proxy[name] = (fileName, at) => {
+      const v = entry(fileName);
+      return (v === undefined ? service : sourceService(fileName, v.source))[name](fileName, at);
+    };
   }
   proxy.getMoveToRefactoringFileSuggestions = (fileName, positionOrRange, ...rest) =>
     service.getMoveToRefactoringFileSuggestions(

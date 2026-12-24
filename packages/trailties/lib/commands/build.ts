@@ -99,6 +99,8 @@ export class BuildCommand extends Base {
     };
     const handles = [];
     const roots = appRoot === cwd ? [cwd] : [appRoot, cwd];
+    const change = new Queue<boolean>();
+    const sources = await watchSources(roots, () => change.push(true));
     let failed = false;
     for (const root of roots) {
       handles.push(
@@ -115,14 +117,13 @@ export class BuildCommand extends Base {
       );
       if (!failed || Trails.application?.isInitialized()) continue;
       for (const handle of handles) handle.close();
-      const change = new Queue<boolean>();
-      const sources = await watchSources(roots, () => change.push(true));
       trap("INT", () => change.push(false));
       const isChanged = await change.pop();
       await sources.close();
       if (isChanged) this.restart();
       return;
     }
+    await sources.close();
     await buildAutoload({ cwd: appRoot });
     const autoload = await watchAutoload(report, lock);
     const interrupted = new Promise<void>((resolve) => trap("INT", () => resolve()));

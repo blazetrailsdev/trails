@@ -30,6 +30,9 @@ let _resolveHookInstalled = false;
 const _imports = new Map<string, Set<string>>();
 
 /** @noRailsEquivalent PERMANENT */
+let _recordsImports = false;
+
+/** @noRailsEquivalent PERMANENT */
 export const _generations = new Map<string, number>();
 
 /**
@@ -54,7 +57,7 @@ function _registerResolveHook(): void {
     );
   }
   adapter.registerGenerationalLoader((path, importer) => {
-    if (importer !== undefined) {
+    if (_recordsImports && importer !== undefined && !_isDependency(path)) {
       let imports = _imports.get(importer);
       if (imports === undefined) _imports.set(importer, (imports = new Set()));
       imports.add(path);
@@ -73,6 +76,7 @@ export function _recordImports(loader: Loader): void {
   if (Object.keys(loader.autoloads).length === 0) return;
   try {
     _registerResolveHook();
+    _recordsImports = true;
   } catch (error) {
     if (!(error instanceof NotImplementedError)) throw error;
   }
@@ -110,6 +114,25 @@ export async function _keepImportedFiles(loader: Loader): Promise<void> {
       queue.push(imported);
     }
   }
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function _forgetImports(loader: Loader): void {
+  for (const importer of _imports.keys()) {
+    if (_managedFile(loader, importer.replace(/\?.*$/u, "")) !== undefined) {
+      _imports.delete(importer);
+    }
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
+function _isDependency(path: string): boolean {
+  const { sep } = getPath();
+  if (!path.includes(`${sep}node_modules${sep}`)) return false;
+  return ![...Registry.loaders].some((loader) => _managedFile(loader, path) !== undefined);
 }
 
 /** @noRailsEquivalent PERMANENT */

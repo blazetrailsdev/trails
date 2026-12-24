@@ -6,7 +6,6 @@ import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { IO, type PipeIO } from "@blazetrails/ruby-compat/io";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
 import { Process } from "@blazetrails/ruby-compat/process";
-import { rbFSleep } from "@blazetrails/ruby-compat/thread";
 import { init } from "@blazetrails/trails-tsc/ts-plugin";
 import { quietly } from "@blazetrails/activesupport/testing/stream";
 import { assertOutput } from "../support/console-helpers.js";
@@ -168,24 +167,11 @@ describe("ScaffoldGeneratorEngineTypecheckTest", { timeout: 600_000 }, () => {
           const source = await File.readAsync(model);
           await appendTo(model, 'throw new Error("boom at load");\n');
           await IO.popen("exec bin/trails build --watch 2>&1", async (primary: PipeIO) => {
-            let editing = true;
-            const edit = async (): Promise<void> => {
-              while (editing) {
-                await File.writeAsync(
-                  model,
-                  `${source}export const n: number = new Thing().name;\n`,
-                );
-                await rbFSleep(2);
-              }
-            };
-            let edits: Promise<void> | undefined;
             try {
               await assertOutput("boom at load", primary, 100);
-              edits = edit();
+              await File.writeAsync(model, `${source}export const n: number = new Thing().name;\n`);
               await assertOutput("Type 'string | null' is not assignable", primary, 100);
             } finally {
-              editing = false;
-              await edits;
               Process.kill("INT", primary.pid()!);
             }
           });

@@ -521,7 +521,7 @@ describe("activerecord-cli ts-plugin positions", { timeout: 30_000 }, () => {
     .replace(
       "extends ApplicationRecord {\n",
       "extends ApplicationRecord {\n  declare nickname: string;\n",
-    )}export const broken: number = "x";\nexport const   spaced = 1;\nexport const fixed = brokn;\n// TODO: later\nexport function callee(): number {\n  return [1].length;\n}\nexport const caller = (): number => callee();\n`;
+    )}export const broken: number = "x";\nexport const   spaced = 1;\nexport const fixed = brokn;\n// TODO: later\nexport function callee(): number {\n  return [1].length;\n}\nexport const caller = (): number => callee();\nexport type Attrs = HashWithIndiff;\n`;
 
   function service(): ts.LanguageService {
     const roots = [...ts.sys.readDirectory(`${app}/app/models`, [".ts"]), `${app}/db/schema.ts`];
@@ -672,6 +672,31 @@ describe("activerecord-cli ts-plugin positions", { timeout: 30_000 }, () => {
     expect(references).toHaveLength(1);
     const { start, length } = references[0].textSpan;
     expect(userText.slice(start, start + length)).toContain("application-record.ts");
+  });
+
+  it("leaves out a file reference that only an inserted import makes", () => {
+    const references = ls.getFileReferences(`${app}/app/models/tweet.ts`);
+    expect(references.filter((r) => r.fileName === user)).toEqual([]);
+  });
+
+  it("maps the edits of an auto-import completion below the inserted declarations", () => {
+    const at = userText.indexOf("HashWithIndiff;") + "HashWithIndiff".length;
+    const preferences = { includeCompletionsForModuleExports: true };
+    const entry = ls
+      .getCompletionsAtPosition(user, at, preferences)!
+      .entries.find((e) => e.name === "HashWithIndifferentAccess")!;
+    const details = ls.getCompletionEntryDetails(
+      user,
+      at,
+      entry.name,
+      {},
+      entry.source,
+      preferences,
+      entry.data,
+    );
+    const [{ span, newText }] = details!.codeActions![0].changes[0].textChanges;
+    expect(newText).toMatch(/^import \{ HashWithIndifferentAccess \} from "[^"]+";\n$/u);
+    expect(span).toEqual({ start: userText.indexOf("\nexport class User"), length: 0 });
   });
 
   it("maps classifications, spans and comments to the source", () => {

@@ -1,4 +1,5 @@
 import {
+  _forgetImports,
   _generations,
   _installResolveHook,
   _keepImportedFiles,
@@ -270,7 +271,10 @@ export class Loader {
    */
   async __unload(): Promise<void> {
     if (!this.isReloadingEnabled()) await _keepImportedFiles(this);
-    else this._loadedGenerations = {};
+    else {
+      _forgetImports(this);
+      this._loadedGenerations = {};
+    }
 
     const unloadedFiles = new Set<string>();
 
