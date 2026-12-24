@@ -9,8 +9,6 @@ import { arelValue } from "../../support/pt-arel-helpers.js";
 
 const { JSON } = PaperTrail.Serializers;
 
-const objectColumn = () => PaperTrail.Version.arelTable.get("object");
-
 describe("JSON", () => {
   let wordHash: Record<string, string>;
   let wordArray: string[];
@@ -37,7 +35,11 @@ describe("JSON", () => {
   describe(".where_object_condition", () => {
     describe("when value is a string", () => {
       it("construct correct WHERE query", () => {
-        const matches = JSON.whereObjectCondition(objectColumn(), "arg1", "Val 1") as Nodes.Matches;
+        const matches = JSON.whereObjectCondition(
+          PaperTrail.Version.arelTable.get("object"),
+          "arg1",
+          "Val 1",
+        ) as Nodes.Matches;
         expect(matches.constructor === Nodes.Matches).toBe(true);
         expect(arelValue(matches.right)).toBe('%"arg1":"Val 1"%');
       });
@@ -45,7 +47,11 @@ describe("JSON", () => {
 
     describe("when value is null", () => {
       it("construct correct WHERE query", () => {
-        const matches = JSON.whereObjectCondition(objectColumn(), "arg1", null) as Nodes.Matches;
+        const matches = JSON.whereObjectCondition(
+          PaperTrail.Version.arelTable.get("object"),
+          "arg1",
+          null,
+        ) as Nodes.Matches;
         expect(matches.constructor === Nodes.Matches).toBe(true);
         expect(arelValue(matches.right)).toBe('%"arg1":null%');
       });
@@ -53,7 +59,11 @@ describe("JSON", () => {
 
     describe("when value is a number", () => {
       it("construct correct WHERE query", () => {
-        const grouping = JSON.whereObjectCondition(objectColumn(), "arg1", -3.5) as Nodes.Grouping;
+        const grouping = JSON.whereObjectCondition(
+          PaperTrail.Version.arelTable.get("object"),
+          "arg1",
+          -3.5,
+        ) as Nodes.Grouping;
         expect(grouping.constructor === Nodes.Grouping).toBe(true);
         const disjunction = grouping.expr as Nodes.Or;
         expect(disjunction).toBeInstanceOf(Nodes.Or);

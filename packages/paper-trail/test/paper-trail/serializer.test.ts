@@ -9,19 +9,15 @@ import { CustomJsonSerializer } from "../support/custom-json-serializer.js";
 
 type Reachable = { nonskippedAttributesBeforeChange(isTouch: boolean): Record<string, unknown> };
 
-function originalAttributesOf(customer: Customer): Record<string, unknown> {
-  return (new EventsBase(customer, false) as unknown as Reachable).nonskippedAttributesBeforeChange(
-    false,
-  );
-}
-
 describe("PaperTrail serializers", { meta: { versioning: true } }, () => {
   useTransactionalFixtures();
 
   describe("with YAML serializer", () => {
     it("saves the expected YAML in the object column", async () => {
       const customer = await Customer.create({ name: "Some text." });
-      const originalAttributes = originalAttributesOf(customer);
+      const originalAttributes = (
+        new EventsBase(customer, false) as unknown as Reachable
+      ).nonskippedAttributesBeforeChange(false);
       await customer.update({ name: "Some more text." });
       const versions = await customer.versions.toArray();
       expect(versions.length).toBe(2);
@@ -47,7 +43,9 @@ describe("PaperTrail serializers", { meta: { versioning: true } }, () => {
 
     it("reify with JSON serializer", async () => {
       const customer = await Customer.create({ name: "Some text." });
-      const originalAttributes = originalAttributesOf(customer);
+      const originalAttributes = (
+        new EventsBase(customer, false) as unknown as Reachable
+      ).nonskippedAttributesBeforeChange(false);
       await customer.update({ name: "Some more text." });
       const versions = await customer.versions.toArray();
       expect(versions.length).toBe(2);
@@ -84,7 +82,11 @@ describe("PaperTrail serializers", { meta: { versioning: true } }, () => {
     it("reify with custom serializer", async () => {
       const customer = await Customer.create();
       const originalAttributes = Object.fromEntries(
-        Object.entries(originalAttributesOf(customer)).filter(([, v]) => v != null),
+        Object.entries(
+          (
+            new EventsBase(customer, false) as unknown as Reachable
+          ).nonskippedAttributesBeforeChange(false),
+        ).filter(([, v]) => v != null),
       );
       await customer.update({ name: "Some more text." });
       const versions = await customer.versions.toArray();

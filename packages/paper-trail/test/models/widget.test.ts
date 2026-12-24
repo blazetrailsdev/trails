@@ -274,8 +274,6 @@ describe("Widget", { meta: { versioning: true } }, () => {
     });
 
     describe("when updated, and then destroyed", () => {
-      const reified = async () => (await (await Version.last())!.reify()) as Widget;
-
       it("record the correct event", async () => {
         const widget = await Widget.create({ name: "Henry" });
         await widget.update({ name: "Harry" });
@@ -294,7 +292,7 @@ describe("Widget", { meta: { versioning: true } }, () => {
         const widget = await Widget.create({ name: "Henry" });
         await widget.update({ name: "Harry" });
         await widget.destroy();
-        const reifiedWidget = await reified();
+        const reifiedWidget = (await (await Version.last())!.reify()) as Widget;
         expect(reifiedWidget.id).toBe(widget.id);
         const expected = widget.attributes;
         const actual = reifiedWidget.attributes;
@@ -318,7 +316,8 @@ describe("Widget", { meta: { versioning: true } }, () => {
         const widget = await Widget.create({ name: "Henry" });
         await widget.update({ name: "Harry" });
         await widget.destroy();
-        expect(await (await reified()).save()).toBeTruthy();
+        const reifiedWidget = (await (await Version.last())!.reify()) as Widget;
+        expect(await reifiedWidget.save()).toBeTruthy();
       });
 
       it("restore its associations on its previous version", async () => {
@@ -326,7 +325,7 @@ describe("Widget", { meta: { versioning: true } }, () => {
         await widget.update({ name: "Harry" });
         await widget.fluxors.create({ name: "flux" });
         await widget.destroy();
-        const reifiedWidget = await reified();
+        const reifiedWidget = (await (await Version.last())!.reify()) as Widget;
         await reifiedWidget.save();
         expect(await reifiedWidget.fluxors.length()).toBe(1);
       });
