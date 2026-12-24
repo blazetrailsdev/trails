@@ -4,8 +4,6 @@ import { Logger } from "@blazetrails/activesupport";
 import { PaperTrail, type VersionRecord } from "@blazetrails/paper-trail";
 import { Animal, Cat, Dog, NamelessAnimal } from "../dummy-app/app/models.js";
 
-const hasName = (record: Animal) => record.hasAttribute("name");
-
 describe("Animal", { meta: { versioning: true } }, () => {
   useTransactionalFixtures();
 
@@ -92,7 +90,7 @@ describe("Animal", { meta: { versioning: true } }, () => {
         const reified = (await version.reify({ dup })) as NamelessAnimal;
         expect(reified).toBeExactInstanceOf(NamelessAnimal);
         expect(reified.species).toBe("NamelessAnimal");
-        expect(reified).not.toSatisfy(hasName);
+        expect(reified).not.toSatisfy((record: Animal) => record.hasAttribute("name"));
         expect(version.objectDeserialized()).toEqualRuby(new Map(Object.entries(attributes)));
       });
     }
@@ -104,7 +102,7 @@ describe("Animal", { meta: { versioning: true } }, () => {
       vi.spyOn(version, "logger", "get").mockReturnValue(logger);
       version.event = "destroy";
 
-      expect(await version.reify()).not.toSatisfy(hasName);
+      expect(await version.reify()).not.toSatisfy((record: Animal) => record.hasAttribute("name"));
       expect(warn).not.toHaveBeenCalled();
     });
 
@@ -112,7 +110,9 @@ describe("Animal", { meta: { versioning: true } }, () => {
       attributes[":name"] = attributes.name;
       delete attributes.name;
       const version = newVersion();
-      expect(await version.reify({ dup: true })).not.toSatisfy(hasName);
+      expect(await version.reify({ dup: true })).not.toSatisfy((record: Animal) =>
+        record.hasAttribute("name"),
+      );
       expect(version.objectDeserialized()).toEqualRuby(new Map(Object.entries(attributes)));
     });
 
@@ -121,7 +121,7 @@ describe("Animal", { meta: { versioning: true } }, () => {
       await Animal.where({ id }).updateAll({ name: "Historical name" });
       const loaded = await Animal.find(id);
       expect(loaded).toBeExactInstanceOf(NamelessAnimal);
-      expect(loaded).toSatisfy(hasName);
+      expect(loaded).toSatisfy((record: Animal) => record.hasAttribute("name"));
       await loaded.paperTrail.saveWithVersion();
       const version = (await loaded.versions.last())!;
       expect((version.objectDeserialized() as Map<string, unknown>).get("name")).toBe(
