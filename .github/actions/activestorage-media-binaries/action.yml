@@ -13,7 +13,8 @@ description: >-
   hung Ubuntu mirror cannot fail the job.
   A failed install still saves what it downloaded under a run-scoped key that
   the next run restores, and a retry drops the Azure mirror for
-  archive.ubuntu.com.
+  archive.ubuntu.com. The install gives up after 8 minutes, because a caller's
+  10-minute step limit would cancel that save too.
 runs:
   using: composite
   steps:
@@ -46,21 +47,22 @@ runs:
         CACHE_HIT: ${{ steps.restore.outputs.cache-hit }}
       run: |
         mkdir -p "$DEBS/partial"
+        budget() { local left=$((480 - SECONDS)); echo $((left < 1 ? 1 : left < $1 ? left : $1)); }
         APT_OPTS=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o DPkg::Lock::Timeout=120
           -o Dir::Cache::Archives="$DEBS" -o APT::Keep-Downloaded-Packages=true -o APT::Sandbox::User=root)
         if [ "$CACHE_HIT" = true ] && compgen -G "$DEBS/*.deb" >/dev/null \
-          && sudo timeout -k 10 300 apt-get "${APT_OPTS[@]}" install -y --no-install-recommends --no-download "$DEBS"/*.deb; then
+          && sudo timeout -k 10 "$(budget 300)" apt-get "${APT_OPTS[@]}" install -y --no-install-recommends --no-download "$DEBS"/*.deb; then
           exit 0
         fi
         [ "$CACHE_HIT" = true ] && echo "offline install from cached .debs failed; falling back to apt-get update"
         for attempt in 1 2 3; do
-          sudo timeout -k 10 60 apt-get "${APT_OPTS[@]}" update -q \
-            && sudo timeout -k 10 300 apt-get "${APT_OPTS[@]}" install -y --no-install-recommends $PACKAGES \
+          sudo timeout -k 10 "$(budget 60)" apt-get "${APT_OPTS[@]}" update -q \
+            && sudo timeout -k 10 "$(budget 300)" apt-get "${APT_OPTS[@]}" install -y --no-install-recommends $PACKAGES \
             && break
-          [ "$attempt" = 3 ] && exit 1
+          if [ "$attempt" = 3 ] || [ "$SECONDS" -ge 480 ]; then exit 1; fi
           echo "apt attempt $attempt failed; retrying"
           sleep 10
-          sudo dpkg --configure -a || true
+          sudo timeout -k 10 "$(budget 60)" dpkg --configure -a || true
           if [ -f /etc/apt/apt-mirrors.txt ] && grep -qvE 'azure\.archive\.ubuntu\.com|^[[:space:]]*$' /etc/apt/apt-mirrors.txt; then
             sudo sed -i '/azure\.archive\.ubuntu\.com/d' /etc/apt/apt-mirrors.txt
           fi

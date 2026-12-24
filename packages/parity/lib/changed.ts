@@ -211,7 +211,10 @@ function rubyCompatChecks(): Step[][] {
       },
     ],
     [parity("promise counts", "parity:promises")],
-    [script("package size", "scripts/package-size/measure.ts")],
+    [
+      script("package size", "scripts/package-size/measure.ts"),
+      script("bundle smoke", "scripts/package-size/bundle-smoke.ts"),
+    ],
     [script("boot graph", "scripts/boot-graph/measure.mts")],
   ];
 }

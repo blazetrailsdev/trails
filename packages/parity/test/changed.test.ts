@@ -153,7 +153,7 @@ describe("steps", () => {
     expect(added.map((list) => list.map(rerunCommand))).toEqual([
       ["pnpm exec parity parity:api:extra", "pnpm exec parity parity:api:extra:gate"],
       ["pnpm exec parity parity:promises"],
-      ["pnpm tsx scripts/package-size/measure.ts"],
+      ["pnpm tsx scripts/package-size/measure.ts", "pnpm tsx scripts/package-size/bundle-smoke.ts"],
       ["pnpm tsx scripts/boot-graph/measure.mts"],
     ]);
     const ran = new Set(schedule.first.map((s) => s.label));

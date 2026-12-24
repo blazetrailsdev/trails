@@ -5,7 +5,7 @@ const BATCHES = 6;
 const QUEUE = "ci-queue/1/maria-tests";
 const REFUSED = "Resource not accessible by integration";
 
-function fakeRefsApi(answer = () => undefined) {
+function fakeRefsApi(answer = () => undefined, commit = () => 201) {
   const refs = new Set();
   const writes = {};
   const reply = (status, body = {}) => new globalThis.Response(JSON.stringify(body), { status });
@@ -21,7 +21,7 @@ function fakeRefsApi(answer = () => undefined) {
         found.map((ref) => ({ ref })),
       );
     }
-    if (path === "commits") return reply(201, { sha: "c0" });
+    if (path === "commits") return reply(commit(), { sha: "c0" });
     const { ref } = JSON.parse(body);
     writes[leg] = (writes[leg] ?? 0) + 1;
     const create = () => (refs.has(ref) ? reply(422) : (refs.add(ref), reply(201)));
@@ -125,6 +125,21 @@ describe("shardClaims", () => {
     const again = leg(2);
     const rerun = await again.rerunBatches();
     const ranAgain = await run(again, 1, rerun);
+    expect(ranAgain).toEqual(expect.arrayContaining(second));
+  });
+
+  it.each([
+    ["before", true],
+    ["after", false],
+  ])("reruns them when the queue commit is refused, listed %s it", async (_name, listFirst) => {
+    let status = 201;
+    fakeRefsApi(undefined, () => status);
+    const [, second] = await Promise.all([run(leg(1), 9), run(leg(2)), run(leg(3), 9)]);
+    expect(second.some((i) => i % 3 !== 1)).toBe(true);
+    status = 403;
+    const again = leg(2);
+    if (!listFirst) await again.open();
+    const ranAgain = await run(again, 1, await again.rerunBatches());
     expect(ranAgain).toEqual(expect.arrayContaining(second));
   });
 });

@@ -20,7 +20,7 @@ export interface Claims {
   /** Creates the commit the refs point at. Call it before the first `claim`. */
   open(): Promise<void>;
   claim(i: number): Promise<boolean>;
-  /** The batches this leg owned in an earlier attempt, and those claimed with no owner recorded. */
+  /** The batches this leg owned in an earlier attempt, and those claimed with no owner recorded, whether or not `open` was refused. */
   rerunBatches(): Promise<Set<number>>;
 }
 
@@ -139,7 +139,7 @@ export function shardClaims({ index, count, queue, api, token }: Leg): Claims {
   }
 
   async function rerunBatches(): Promise<Set<number>> {
-    if (!shared) return new Set();
+    if (token === undefined) return new Set();
     const owners = (await refsUnder("owner/")).map((rest) => rest.split("/").map(Number));
     const ownedByAnyone = new Set(owners.map(([, i]) => i));
     const mine = owners.filter(([leg]) => leg === index).map(([, i]) => i);

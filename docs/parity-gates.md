@@ -434,12 +434,14 @@ pass to be pushed, and leaves every recorded pass standing.
 
 ## Package size and boot graph
 
-CI's Build & Type Check job runs both on the build, so run `pnpm build` first.
+CI's Build & Type Check job runs these on the build, so run `pnpm build` first.
 
 - `pnpm tsx scripts/package-size/measure.ts` fails when a package's tarball, unpacked
   size or file count, or the bundle of `Base`, is more than 1% above its row in
   `scripts/package-size/baseline.json`. Shrink it, or raise that one row by hand with a
   `reason`; `--tighten` only lowers rows.
+- `pnpm tsx scripts/package-size/bundle-smoke.ts` fails when an app bundled with
+  `--minify` no longer runs, as when a `sideEffects` array drops a module it needs.
 - `pnpm tsx scripts/boot-graph/measure.mts` fails when the example app loads more
   `ruby-compat` modules at boot than `scripts/boot-graph/baseline.json` allows, when a
   mark in it rises, or when `scc-map.json` is stale. `--write` updates the map and the

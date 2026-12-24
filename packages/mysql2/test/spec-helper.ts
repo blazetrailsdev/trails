@@ -23,6 +23,12 @@ export async function newClient(optionOverrides: object = {}): Promise<Client> {
   });
   clients.push(client);
   threadIds.push(client.threadId());
+  const reconnecting = client as unknown as { connect(...args: unknown[]): Promise<void> };
+  const connect = reconnecting.connect;
+  reconnecting.connect = async (...args) => {
+    await connect.apply(client, args);
+    threadIds.push(client.threadId());
+  };
   return client;
 }
 
