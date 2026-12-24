@@ -4,14 +4,6 @@ import { Logger } from "@blazetrails/activesupport";
 import { PaperTrail, type VersionRecord } from "@blazetrails/paper-trail";
 import { Animal, Cat, Dog, NamelessAnimal } from "../dummy-app/app/models.js";
 
-async function reifiedNames(versions: VersionRecord[]): Promise<(string | null)[]> {
-  const names: (string | null)[] = [];
-  for (const v of versions) names.push((await v.reify())?.constructor.name ?? null);
-  return names;
-}
-
-const hasName = (record: Animal) => record.hasAttribute("name");
-
 describe("Animal", { meta: { versioning: true } }, () => {
   useTransactionalFixtures();
 
@@ -52,12 +44,20 @@ describe("Animal", { meta: { versioning: true } }, () => {
     const dogVersions = PaperTrail.Version.where({ item_id: dog.id }).order("created_at");
     expect(await dogVersions.count()).toBe(4);
     expect(await (await dogVersions.first())!.reify()).toBeNull();
-    expect(await reifiedNames(await dogVersions.toArray())).toEqual([null, "Dog", "Dog", "Dog"]);
+    expect(
+      await Promise.all(
+        (await dogVersions).map(async (v) => (await v.reify())?.constructor.name ?? null),
+      ),
+    ).toEqual([null, "Dog", "Dog", "Dog"]);
 
     const catVersions = PaperTrail.Version.where({ item_id: cat.id }).order("created_at");
     expect(await catVersions.count()).toBe(4);
     expect(await (await catVersions.first())!.reify()).toBeNull();
-    expect(await reifiedNames(await catVersions.toArray())).toEqual([null, "Cat", "Cat", "Cat"]);
+    expect(
+      await Promise.all(
+        (await catVersions).map(async (v) => (await v.reify())?.constructor.name ?? null),
+      ),
+    ).toEqual([null, "Cat", "Cat", "Cat"]);
   });
 
   it("allows the inheritance_column (species) to be updated", async () => {
@@ -90,7 +90,7 @@ describe("Animal", { meta: { versioning: true } }, () => {
         const reified = (await version.reify({ dup })) as NamelessAnimal;
         expect(reified).toBeExactInstanceOf(NamelessAnimal);
         expect(reified.species).toBe("NamelessAnimal");
-        expect(reified).not.toSatisfy(hasName);
+        expect(reified).not.toSatisfy((record: Animal) => record.hasAttribute("name"));
         expect(version.objectDeserialized()).toEqualRuby(new Map(Object.entries(attributes)));
       });
     }
@@ -102,7 +102,7 @@ describe("Animal", { meta: { versioning: true } }, () => {
       vi.spyOn(version, "logger", "get").mockReturnValue(logger);
       version.event = "destroy";
 
-      expect(await version.reify()).not.toSatisfy(hasName);
+      expect(await version.reify()).not.toSatisfy((record: Animal) => record.hasAttribute("name"));
       expect(warn).not.toHaveBeenCalled();
     });
 
@@ -110,7 +110,9 @@ describe("Animal", { meta: { versioning: true } }, () => {
       attributes[":name"] = attributes.name;
       delete attributes.name;
       const version = newVersion();
-      expect(await version.reify({ dup: true })).not.toSatisfy(hasName);
+      expect(await version.reify({ dup: true })).not.toSatisfy((record: Animal) =>
+        record.hasAttribute("name"),
+      );
       expect(version.objectDeserialized()).toEqualRuby(new Map(Object.entries(attributes)));
     });
 
@@ -119,7 +121,7 @@ describe("Animal", { meta: { versioning: true } }, () => {
       await Animal.where({ id }).updateAll({ name: "Historical name" });
       const loaded = await Animal.find(id);
       expect(loaded).toBeExactInstanceOf(NamelessAnimal);
-      expect(loaded).toSatisfy(hasName);
+      expect(loaded).toSatisfy((record: Animal) => record.hasAttribute("name"));
       await loaded.paperTrail.saveWithVersion();
       const version = (await loaded.versions.last())!;
       expect((version.objectDeserialized() as Map<string, unknown>).get("name")).toBe(

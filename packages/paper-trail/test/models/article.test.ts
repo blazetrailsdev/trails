@@ -11,10 +11,6 @@ interface ArticleVersion {
   title: string | null;
 }
 
-async function lastVersion(article: Article): Promise<ArticleVersion> {
-  return (await article.versions.last()) as unknown as ArticleVersion;
-}
-
 function load(string: unknown): Record<string, unknown> {
   return Object.fromEntries(PaperTrail.serializer.load(string as string) as Map<string, unknown>);
 }
@@ -193,23 +189,31 @@ describe("Article", { meta: { versioning: true } }, () => {
       });
 
       it("store fixed meta data", async () => {
-        expect((await lastVersion(article)).answer).toBe(42);
+        expect(((await article.versions.last()) as unknown as ArticleVersion).answer).toBe(42);
       });
 
       it("store dynamic meta data which is independent of the item", async () => {
-        expect((await lastVersion(article)).question).toBe("31 + 11 = 42");
+        expect(((await article.versions.last()) as unknown as ArticleVersion).question).toBe(
+          "31 + 11 = 42",
+        );
       });
 
       it("store dynamic meta data which depends on the item", async () => {
-        expect((await lastVersion(article)).article_id).toBe(article.id);
+        expect(((await article.versions.last()) as unknown as ArticleVersion).article_id).toBe(
+          article.id,
+        );
       });
 
       it("store dynamic meta data based on a method of the item", async () => {
-        expect((await lastVersion(article)).action).toBe(article.actionDataProviderMethod());
+        expect(((await article.versions.last()) as unknown as ArticleVersion).action).toBe(
+          article.actionDataProviderMethod(),
+        );
       });
 
       it("store dynamic meta data based on an attribute of the item at creation", async () => {
-        expect((await lastVersion(article)).title).toBe(initialTitle);
+        expect(((await article.versions.last()) as unknown as ArticleVersion).title).toBe(
+          initialTitle,
+        );
       });
     });
 
@@ -220,19 +224,25 @@ describe("Article", { meta: { versioning: true } }, () => {
       });
 
       it("store fixed meta data", async () => {
-        expect((await lastVersion(article)).answer).toBe(42);
+        expect(((await article.versions.last()) as unknown as ArticleVersion).answer).toBe(42);
       });
 
       it("store dynamic meta data which is independent of the item", async () => {
-        expect((await lastVersion(article)).question).toBe("31 + 11 = 42");
+        expect(((await article.versions.last()) as unknown as ArticleVersion).question).toBe(
+          "31 + 11 = 42",
+        );
       });
 
       it("store dynamic meta data which depends on the item", async () => {
-        expect((await lastVersion(article)).article_id).toBe(article.id);
+        expect(((await article.versions.last()) as unknown as ArticleVersion).article_id).toBe(
+          article.id,
+        );
       });
 
       it("store dynamic meta data based on an attribute of the item prior to the update", async () => {
-        expect((await lastVersion(article)).title).toBe(initialTitle);
+        expect(((await article.versions.last()) as unknown as ArticleVersion).title).toBe(
+          initialTitle,
+        );
       });
     });
 
@@ -243,19 +253,25 @@ describe("Article", { meta: { versioning: true } }, () => {
       });
 
       it("store fixed metadata", async () => {
-        expect((await lastVersion(article)).answer).toBe(42);
+        expect(((await article.versions.last()) as unknown as ArticleVersion).answer).toBe(42);
       });
 
       it("store dynamic metadata which is independent of the item", async () => {
-        expect((await lastVersion(article)).question).toBe("31 + 11 = 42");
+        expect(((await article.versions.last()) as unknown as ArticleVersion).question).toBe(
+          "31 + 11 = 42",
+        );
       });
 
       it("store dynamic metadata which depends on the item", async () => {
-        expect((await lastVersion(article)).article_id).toBe(article.id);
+        expect(((await article.versions.last()) as unknown as ArticleVersion).article_id).toBe(
+          article.id,
+        );
       });
 
       it("store dynamic metadata based on attribute of item prior to destruction", async () => {
-        expect((await lastVersion(article)).title).toBe(initialTitle);
+        expect(((await article.versions.last()) as unknown as ArticleVersion).title).toBe(
+          initialTitle,
+        );
       });
     });
   });

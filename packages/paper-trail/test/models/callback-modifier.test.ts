@@ -13,10 +13,6 @@ import { FFaker } from "../support/ffaker.js";
 
 type Modifier = BeforeDestroyModifier;
 
-async function reifiedLast(modifier: Modifier): Promise<Modifier> {
-  return (await (await modifier.versions.last())!.reify()) as Modifier;
-}
-
 describe("CallbackModifier", { meta: { versioning: true } }, () => {
   useTransactionalFixtures();
 
@@ -34,7 +30,9 @@ describe("CallbackModifier", { meta: { versioning: true } }, () => {
           some_content: FFaker.Lorem.sentence(),
         });
         await modifier.testDestroy();
-        expect((await reifiedLast(modifier)).isFlaggedDeleted()).toBeFalsy();
+        expect(
+          ((await (await modifier.versions.last())!.reify()) as Modifier).isFlaggedDeleted(),
+        ).toBeFalsy();
       });
     });
 
@@ -44,7 +42,9 @@ describe("CallbackModifier", { meta: { versioning: true } }, () => {
           some_content: FFaker.Lorem.sentence(),
         });
         await modifier.testDestroy();
-        expect((await reifiedLast(modifier)).isFlaggedDeleted()).toBeTruthy();
+        expect(
+          ((await (await modifier.versions.last())!.reify()) as Modifier).isFlaggedDeleted(),
+        ).toBeTruthy();
       });
     });
 
@@ -54,7 +54,9 @@ describe("CallbackModifier", { meta: { versioning: true } }, () => {
           some_content: FFaker.Lorem.sentence(),
         });
         await modifier.testDestroy();
-        expect((await reifiedLast(modifier)).isFlaggedDeleted()).toBeFalsy();
+        expect(
+          ((await (await modifier.versions.last())!.reify()) as Modifier).isFlaggedDeleted(),
+        ).toBeFalsy();
       });
     });
   });
