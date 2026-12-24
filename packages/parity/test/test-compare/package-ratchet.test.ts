@@ -108,8 +108,8 @@ describe("uncitedSkips", () => {
   it("accepts a section cited by name, wrapped or not, and nothing less", () => {
     const text = [
       `// PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose"`,
-      `// PERMANENT-SKIP: CLAUDE.md § "The application`,
-      `// loader is Zeitwerk"`,
+      `// PERMANENT-SKIP: CLAUDE.md §`,
+      `// "Workflow"`,
       `it.skip("a", () => {});`,
       `// PERMANENT-SKIP: no JS form`,
       `it.skip("b", () => {});`,
@@ -129,8 +129,8 @@ describe("uncitedSkips", () => {
       ` * PERMANENT-SKIP: nope`,
       ` */`,
       `it.skip("c", () => {});`,
-      `/* PERMANENT-SKIP: CLAUDE.md, "The application`,
-      ` * loader is Zeitwerk" */`,
+      `/* PERMANENT-SKIP: CLAUDE.md,`,
+      ` * "Workflow" */`,
       `it.skip("d", () => {});`,
     ];
     expect(uncitedSkips(text.join("\n"))).toEqual([1, 3, 6]);
@@ -248,7 +248,7 @@ describe("check", () => {
     it("passes at 100%, with permanent skips and no tasks checkout", async () => {
       await fixture({
         ...complete,
-        testFile: `// PERMANENT-SKIP: CLAUDE.md, "x"\nit.skip("a", () => {});\n`,
+        testFile: `// PERMANENT-SKIP: CLAUDE.md, "Workflow"\nit.skip("a", () => {});\n`,
       });
       await fs.rm(path.join(root, "tasks"), { recursive: true });
       expect(await check("pkg", root)).toEqual([]);
