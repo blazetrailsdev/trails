@@ -16,6 +16,7 @@ export interface PackageManifest {
 export type Gates = Record<string, string>;
 export declare const NIGHTLY: string;
 export declare const OPT_IN_LABELS: string[];
+export const PROMISE_SHARDS: { shard: string; filter: string }[];
 export declare const ADDITIVE_CANDIDATE_RE: RegExp;
 export declare const INFRA_RE: RegExp;
 export declare const INFRA_CARVEOUT_RE: RegExp;

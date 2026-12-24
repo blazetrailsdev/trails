@@ -1,0 +1,19 @@
+[
+  { "shard": "activerecord", "filter": "--only activerecord" },
+  {
+    "shard": "action-and-support",
+    "filter": "--only actionpack,actionview,activesupport,trailties"
+  },
+  {
+    "shard": "rest-1",
+    "filter": "--only actiontext,addressable,autolink,browser-runtime,builder,chronic,controller-testing,devise,devise-i18n,did-you-mean,dotenv,fugit,globalid,libxml2-wasm,mail,msgpack,mysql2,nokogiri,oauth2,omniauth-openid,omniauth-rails-csrf-protection,orm-adapter,parity,pundit,rack-attack,rack-cors,rack-protection,rack-proxy,rails-email-validator,rake,redis,responders,vite-trails,zeitwerk"
+  },
+  {
+    "shard": "rest-2",
+    "filter": "--only actioncable,actionmailer,activejob,activerecord-cli,activestorage,arel,dalli,date,devise-invitable,devise-security,et-orbi,html-sanitizer,jbuilder,lexxy,libxml-ruby,listen,marcel,mini-magick,mini-mime,paper-trail,pg,rack-test,rackup,rqrcode-core,solid-queue,stimulus,thor,trails-tsc,tsc-core,useragent,vite-assets,warden,web-push"
+  },
+  {
+    "shard": "rest-3",
+    "filter": "--except activerecord,actionpack,actionview,activesupport,trailties,actiontext,addressable,autolink,browser-runtime,builder,chronic,controller-testing,devise,devise-i18n,did-you-mean,dotenv,fugit,globalid,libxml2-wasm,mail,msgpack,mysql2,nokogiri,oauth2,omniauth-openid,omniauth-rails-csrf-protection,orm-adapter,parity,pundit,rack-attack,rack-cors,rack-protection,rack-proxy,rails-email-validator,rake,redis,responders,vite-trails,zeitwerk,actioncable,actionmailer,activejob,activerecord-cli,activestorage,arel,dalli,date,devise-invitable,devise-security,et-orbi,html-sanitizer,jbuilder,lexxy,libxml-ruby,listen,marcel,mini-magick,mini-mime,paper-trail,pg,rack-test,rackup,rqrcode-core,solid-queue,stimulus,thor,trails-tsc,tsc-core,useragent,vite-assets,warden,web-push"
+  }
+]
