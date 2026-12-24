@@ -5,7 +5,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Struct } from "@blazetrails/ruby-compat/struct";
-import { rbModDeprecateConstant } from "@blazetrails/ruby-compat/variable";
+import { rbConstWarnIfDeprecated, rbModDeprecateConstant } from "@blazetrails/ruby-compat/variable";
 
 import { ClassResolver } from "../../class-resolver.js";
 import { SAX, Nokogiri } from "../../namespaces.js";
@@ -55,7 +55,10 @@ export class Parser {
     declare uri: string | null;
     declare value: string;
   };
-  static readonly ENCODINGS = ENCODINGS;
+  static get ENCODINGS(): Record<string, number> {
+    rbConstWarnIfDeprecated(Parser, "ENCODINGS");
+    return ENCODINGS;
+  }
   static readonly REVERSE_ENCODINGS: Record<number, string> = Object.fromEntries(
     Object.entries(ENCODINGS).map(([name, id]) => [id, name]),
   );
