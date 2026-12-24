@@ -33,6 +33,7 @@
     "!eslint/**/*.test.mjs",
     "!eslint/rails-private-jsdoc.config.mjs",
     "!eslint/*-fixture",
+    "!lib/**/*_test.rb",
     "!lib/**/output",
     "!lib/pipeline/fixtures"
   ],

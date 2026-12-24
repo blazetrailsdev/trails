@@ -17,11 +17,11 @@ mkdir -p "$WORK/tarballs"
 node "$HERE/closure.mjs" "$ROOT" @blazetrails/parity @blazetrails/connection-pool @blazetrails/vitest-matchers >"$WORK/closure"
 xargs -P 4 -d '\n' -I{} pnpm --dir {} pack --pack-destination "$WORK/tarballs" <"$WORK/closure" >/dev/null
 parity_files="$(tar -tzf "$WORK"/tarballs/blazetrails-parity-*.tgz)"
-if grep -E '^package/(test/|dist/|lib/pipeline/fixtures/|eslint/[^/]*(-fixture/|\.test\.mjs$))' <<<"$parity_files"; then
+if grep -E '^package/(test/|dist/|lib/pipeline/fixtures/|eslint/[^/]*(-fixture/|\.test\.mjs$)|.*_test\.rb$)' <<<"$parity_files"; then
   echo "::error::@blazetrails/parity ships the test files above"
   exit 1
 fi
-diff <(cd "$ROOT/packages/parity" && git ls-files 'lib/**/*.rb' 'lib/*.rb' | grep -v '^lib/pipeline/fixtures/' | sort -u) \
+diff <(cd "$ROOT/packages/parity" && git ls-files 'lib/**/*.rb' 'lib/*.rb' | grep -vE '^lib/pipeline/fixtures/|_test\.rb$' | sort -u) \
   <(sed -n 's#^package/\(lib/.*\.rb\)$#\1#p' <<<"$parity_files" | sort)
 
 section "copy the port"

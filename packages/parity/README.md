@@ -60,6 +60,9 @@ starts from `{ "edges": [] }`, and once `origin/main` holds a first commit,
 **Lint.** `eslint.config.mjs` loads the config with `tsImport`, passes it to
 `configureParityPlugin` and registers the plugin as `blazetrails`. The rules read
 the manifests `parity comparison` writes, so run it before a first lint.
+`rails-test-name-parity` is the exception: its `rails-test-names.json` comes from
+trails' own `scripts/build-rails-test-names-manifest.ts`, so it reports nothing
+in another repository.
 typescript-eslint reads types through TypeScript 6; with TypeScript 7 installed,
 pin its `typescript` peer to 6 as `standalone.pnpmfile.cjs` does.
 
