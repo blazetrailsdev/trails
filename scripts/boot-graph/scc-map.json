@@ -1274,6 +1274,10 @@
       "module": "net/protocol.js",
       "scc": null
     },
+    "PStore": {
+      "module": "pstore.js",
+      "scc": null
+    },
     "publicInstanceMethods": {
       "module": "include.js",
       "scc": 2

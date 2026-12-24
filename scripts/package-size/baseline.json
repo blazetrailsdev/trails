@@ -109,16 +109,16 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1176892,
-      "reason": "6KB of drift already on main (1171055 at 08eec0a973); OptionParser's order/permute, typed arguments and summarize, and SSLContext#_setup's certificate, key and ciphers add about 6KB (trails#11758)"
+      "value": 1191829,
+      "reason": "PStore and the Thread.handle_interrupt masks (trails#11793), on top of drift already on main"
     },
     "unpacked": {
-      "value": 5778666,
-      "reason": "29KB of drift already on main (5749066 at 08eec0a973); OptionParser's order/permute, typed arguments and summarize, and SSLContext#_setup's certificate, key and ciphers add 30KB (trails#11758)"
+      "value": 5853392,
+      "reason": "PStore and the Thread.handle_interrupt masks (trails#11793), on top of drift already on main"
     },
     "entries": {
-      "value": 690,
-      "reason": "worker adapter (worker-adapter.js), the single-process adapter and the sync cp_r / ln_s / ln_sr of FileUtils"
+      "value": 699,
+      "reason": "6 files of drift already on main (696 without this PR); PStore adds pstore.js, its source map and its declaration (trails#11793)"
     }
   },
   "bundle:Base": {

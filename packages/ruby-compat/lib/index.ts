@@ -568,6 +568,7 @@ export {
 export { ConditionVariable, Mutex } from "./mutex.js";
 export { rbEnsure } from "./ensure.js";
 export { coreHashMergeKwd, keywordSplat, rbGetKwargs, rbScanArgs } from "./keyword-splat.js";
+export { PStore } from "./pstore.js";
 export { Queue, SizedQueue } from "./queue.js";
 export { Fiber } from "./fiber.js";
 export { Logger, type Logdev, type LoggerFormatter, type LoggerKwargs } from "./logger.js";

@@ -6,7 +6,8 @@ import { Encoding } from "./encoding.js";
 import { getFs, getPath } from "./fs-adapter.js";
 import type { FsStatResult } from "./fs-adapter.js";
 import { getOs } from "./os-adapter.js";
-import { IO } from "./io.js";
+import { FMODE_WRITABLE, IO } from "./io.js";
+import { IOError } from "./io-error.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { rbGetPath, type PathLike } from "./get-path.js";
 
@@ -246,6 +247,15 @@ export class File extends IO {
   static get TRUNC(): number {
     return getFs().constants.O_TRUNC;
   }
+
+  /**
+   * `vendor/ruby/v3.3.11/file.c:7839` — `File::LOCK_SH`. No backend has a
+   * shared lock, so `flock` takes the exclusive one: readers queue for it, and
+   * its lock file needs a writable directory.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `File::LOCK_SH`.
+   */
+  static readonly LOCK_SH = 1;
 
   /**
    * `vendor/ruby/v3.3.11/file.c:7841` — `File::LOCK_EX`, the exclusive-lock operation
@@ -1298,6 +1308,24 @@ export class File extends IO {
     while (fs.flockSync?.(this.fd, "exnb") === false) {
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
+    return 0;
+  }
+
+  /**
+   * `rb_file_truncate` (`vendor/ruby/v3.3.11/file.c:5173`) over the backend's
+   * async `ftruncate`. A backend with none raises, as `rb_f_notimplement`
+   * (`:5191`) does.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `File#truncate`
+   * (`vendor/ruby/v3.3.11/file.c:5173`).
+   */
+  async truncateAsync(len: number): Promise<number> {
+    if (!(this.mode & FMODE_WRITABLE)) throw new IOError("not opened for writing");
+    const fs = getFs();
+    if (!fs.ftruncate) {
+      throw new NotImplementedError("truncate() function is unimplemented on this machine");
+    }
+    await fs.ftruncate(this.fd, len);
     return 0;
   }
 
