@@ -31,17 +31,11 @@ const [shardArg, ...vitestArgs] = process.argv.slice(2);
 const [index, count] = (shardArg ?? "").split("/").map(Number);
 if (!(index >= 1 && count >= index)) throw new Error("usage: ar-shard-queue.mts <shard>/<total> …");
 
-const {
-  GITHUB_TOKEN,
-  GITHUB_REPOSITORY,
-  GITHUB_SHA,
-  GITHUB_RUN_ID,
-  GITHUB_RUN_ATTEMPT,
-  GITHUB_JOB,
-} = process.env;
+const { GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_JOB } =
+  process.env;
 const queue = `ci-queue/${GITHUB_RUN_ID}/${GITHUB_JOB}`;
 const api = `https://api.github.com/repos/${GITHUB_REPOSITORY}/git`;
-let shared = Boolean(GITHUB_TOKEN && GITHUB_REPOSITORY && GITHUB_SHA && GITHUB_RUN_ID);
+let shared = Boolean(GITHUB_TOKEN && GITHUB_REPOSITORY && GITHUB_RUN_ID);
 
 async function request(method: string, path: string, body?: unknown): Promise<Response> {
   ambiguous = false;
@@ -90,8 +84,33 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
   }
 }
 
+const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+const QUEUE_AUTHOR = {
+  name: "ci-queue",
+  email: "ci-queue@users.noreply.github.com",
+  date: "2026-01-01T00:00:00Z",
+};
+
+async function commitWithoutWorkflows(): Promise<string | null> {
+  const response = await request("POST", "commits", {
+    message: "ci-queue",
+    tree: EMPTY_TREE,
+    parents: [],
+    author: QUEUE_AUTHOR,
+    committer: QUEUE_AUTHOR,
+  });
+  if (response.status === 201) return ((await response.json()) as { sha: string }).sha;
+  if (response.status !== 403 && response.status !== 404)
+    throw new Error(
+      `creating the queue commit failed with ${response.status}: ${await response.text()}`,
+    );
+  console.log(`::warning title=AR shard queue::commit writes refused; static split`);
+  shared = false;
+  return null;
+}
+
 async function create(ref: string): Promise<boolean> {
-  const response = await request("POST", "refs", { ref: `refs/${ref}`, sha: GITHUB_SHA });
+  const response = await request("POST", "refs", { ref: `refs/${ref}`, sha: target });
   if (response.status === 201 || response.status === 422) wroteRef = true;
   if (response.status === 201) return true;
   if (response.status === 422 && ambiguous) {
@@ -117,6 +136,7 @@ async function create(ref: string): Promise<boolean> {
   throw new Error(`creating ${ref} failed with ${response.status}: ${body}`);
 }
 
+let target: string | null = null;
 let wroteRef = false;
 let ambiguous = false;
 let runAll = false;
@@ -186,6 +206,7 @@ const keepAlive = setInterval(() => {}, 60_000);
 let ran = 0;
 let failed = false;
 try {
+  if (shared) target = await commitWithoutWorkflows();
   const rerun = shared && Number(GITHUB_RUN_ATTEMPT ?? 1) > 1 ? await rerunBatches() : null;
   for (let i = 0; i < queued.length; i++) {
     if (rerun ? !rerun.has(i) && !(await claim(i)) : !(await claim(i))) continue;
