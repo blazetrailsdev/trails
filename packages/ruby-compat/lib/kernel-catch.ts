@@ -4,6 +4,7 @@ import {
   type AsyncContext,
   type AsyncContextAdapter,
 } from "./async-context-adapter.js";
+import { hiddenIvarGet, hiddenIvarSet } from "./ivar-table.js";
 import { format } from "./kernel-format.js";
 import { LocalJumpError } from "./local-jump-error.js";
 import { rbBuiltinClassName } from "./object.js";
@@ -14,10 +15,8 @@ import { TypeError as RbTypeError } from "./type-error.js";
  * (`vendor/ruby/v3.3.11/vm_eval.c:2588-2591`): `initialize(tag, value, *args)` stores
  * the tag and value and hands the rest to `super`
  * (`uncaught_throw_init`, `vm_eval.c:2180-2188`); `to_s` formats the message
- * with the tag (`uncaught_throw_to_s`, `vm_eval.c:2222-2228`). JS has no
- * `to_s` hook on an `Error`, so the constructor installs `message` as a getter
- * that runs that format on read, raising `TypeError` for a nil or non-String
- * message just as `rb_str_format` does.
+ * with the tag (`uncaught_throw_to_s`, `vm_eval.c:2222-2228`), raising
+ * `TypeError` for a nil or non-String message just as `rb_str_format` does.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `UncaughtThrowError`, which Rails
  * inherits rather than defines.
@@ -32,18 +31,18 @@ export class UncaughtThrowError extends ArgumentError {
       throw new ArgumentError(`wrong number of arguments (given ${args.length}, expected 0..1)`);
     }
     super();
-    const mesg = args.length === 0 ? null : args[0];
+    hiddenIvarSet(this, "mesg", args.length === 0 ? null : args[0]);
     Object.assign(this, { tag: argv[0], value: argv[1] });
-    Object.defineProperty(this, "message", {
-      get: () => {
-        if (typeof mesg !== "string") {
-          throw new RbTypeError(
-            `no implicit conversion of ${rbBuiltinClassName(mesg)} into String`,
-          );
-        }
-        return format(mesg, argv[0]);
-      },
-    });
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  override toString(): string {
+    const mesg = hiddenIvarGet(this, "mesg");
+    const tag = this.tag;
+    if (typeof mesg !== "string") {
+      throw new RbTypeError(`no implicit conversion of ${rbBuiltinClassName(mesg)} into String`);
+    }
+    return format(mesg, tag);
   }
 }
 
