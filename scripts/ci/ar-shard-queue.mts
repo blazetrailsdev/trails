@@ -10,15 +10,19 @@
  * a fraction of what is left (guided self-scheduling), so the last batches
  * are small. A leg claims batch i by creating the ref
  * refs/ci-queue/<run>/<job>/claim/<i> (ref creation is atomic, so exactly one
- * leg gets each batch) and records itself in .../owner/<leg>/<i>. A claim
- * POST that got a 5xx or no answer and then 422 on retry may have been this
- * leg's own, so the leg runs that batch: it may run twice, never not at all. Once
+ * leg gets each batch) and records itself in .../owner/<leg>/<i>. The refs
+ * point at an empty commit, not at GITHUB_SHA: GITHUB_TOKEN has no `workflows`
+ * permission, so GitHub refuses a ref to a commit whose .github/workflows no
+ * branch tip holds any more, as happens to a run on main once a merge changes
+ * ci.yml. A claim POST that got a 5xx or no answer and then 422 on retry may
+ * have been this leg's own, so the leg runs that batch: it may run twice, never
+ * not at all. Once
  * GitHub keeps refusing ref writes it had accepted earlier in the run, the leg
  * runs every remaining batch itself with no ref recorded, so a batch may run
  * twice but never not at all. A re-run
  * leg (attempt > 1) runs the batches it owned, the ones claimed with no owner
  * recorded, and any nobody claimed. About six batches a lane keep a run near
- * 45 calls on GITHUB_TOKEN's 1000-an-hour repository budget. One
+ * 50 calls on GITHUB_TOKEN's 1000-an-hour repository budget. One
  * vitest instance runs every batch a leg claims, so globalSetup and the
  * transform cache are paid once. Without a token that may write refs (a fork
  * PR), batch i goes to leg (i mod total) + 1. The `ci` job deletes a run's
@@ -31,17 +35,11 @@ const [shardArg, ...vitestArgs] = process.argv.slice(2);
 const [index, count] = (shardArg ?? "").split("/").map(Number);
 if (!(index >= 1 && count >= index)) throw new Error("usage: ar-shard-queue.mts <shard>/<total> …");
 
-const {
-  GITHUB_TOKEN,
-  GITHUB_REPOSITORY,
-  GITHUB_SHA,
-  GITHUB_RUN_ID,
-  GITHUB_RUN_ATTEMPT,
-  GITHUB_JOB,
-} = process.env;
+const { GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_JOB } =
+  process.env;
 const queue = `ci-queue/${GITHUB_RUN_ID}/${GITHUB_JOB}`;
 const api = `https://api.github.com/repos/${GITHUB_REPOSITORY}/git`;
-let shared = Boolean(GITHUB_TOKEN && GITHUB_REPOSITORY && GITHUB_SHA && GITHUB_RUN_ID);
+let shared = Boolean(GITHUB_TOKEN && GITHUB_REPOSITORY && GITHUB_RUN_ID);
 
 async function request(method: string, path: string, body?: unknown): Promise<Response> {
   ambiguous = false;
@@ -90,8 +88,34 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
   }
 }
 
+const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+const QUEUE_AUTHOR = {
+  name: "ci-queue",
+  email: "ci-queue@users.noreply.github.com",
+  date: "2026-01-01T00:00:00Z",
+};
+
+/** The fixed author and date give every leg the same commit. */
+async function emptyCommit(): Promise<string | null> {
+  const response = await request("POST", "commits", {
+    message: "ci-queue",
+    tree: EMPTY_TREE,
+    parents: [],
+    author: QUEUE_AUTHOR,
+    committer: QUEUE_AUTHOR,
+  });
+  if (response.status === 201) return ((await response.json()) as { sha: string }).sha;
+  if (response.status !== 403 && response.status !== 404)
+    throw new Error(
+      `creating the queue commit failed with ${response.status}: ${await response.text()}`,
+    );
+  console.log(`::warning title=AR shard queue::commit writes refused; static split`);
+  shared = false;
+  return null;
+}
+
 async function create(ref: string): Promise<boolean> {
-  const response = await request("POST", "refs", { ref: `refs/${ref}`, sha: GITHUB_SHA });
+  const response = await request("POST", "refs", { ref: `refs/${ref}`, sha: target });
   if (response.status === 201 || response.status === 422) wroteRef = true;
   if (response.status === 201) return true;
   if (response.status === 422 && ambiguous) {
@@ -117,6 +141,7 @@ async function create(ref: string): Promise<boolean> {
   throw new Error(`creating ${ref} failed with ${response.status}: ${body}`);
 }
 
+let target: string | null = null;
 let wroteRef = false;
 let ambiguous = false;
 let runAll = false;
@@ -186,6 +211,7 @@ const keepAlive = setInterval(() => {}, 60_000);
 let ran = 0;
 let failed = false;
 try {
+  if (shared) target = await emptyCommit();
   const rerun = shared && Number(GITHUB_RUN_ATTEMPT ?? 1) > 1 ? await rerunBatches() : null;
   for (let i = 0; i < queued.length; i++) {
     if (rerun ? !rerun.has(i) && !(await claim(i)) : !(await claim(i))) continue;
