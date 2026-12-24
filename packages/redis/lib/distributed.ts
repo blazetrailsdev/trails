@@ -1063,6 +1063,7 @@ export class Distributed {
       rbObjIsKindOf(fields.at(-1), Hash) ? fields.pop() : {}
     ) as TtlOptions & { persist?: boolean };
     rbGetKwargs(rest, []);
+    fields = fields.flat(1);
     return this.nodeFor(key).hgetex(key, ...fields, { ex, px, exat, pxat, persist });
   }
 
