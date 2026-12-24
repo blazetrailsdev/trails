@@ -374,10 +374,9 @@ function isBaseClassLimitOption(klass: typeof Base | null): boolean {
   return rbObjRespondTo(klass, "baseClass") && isLimitOption(klass!.baseClass);
 }
 
-InstanceMethods.versionAuthor = InstanceMethods.terminator;
-
 export const VersionConcern = InstanceMethods as typeof InstanceMethods &
   Extended<typeof Concern> & { ClassMethods: typeof ClassMethods };
+VersionConcern.versionAuthor = VersionConcern.terminator;
 extend(VersionConcern, Concern);
 
 VersionConcern.included(null, function (this: VersionClass) {
