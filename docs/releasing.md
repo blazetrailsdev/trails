@@ -17,26 +17,26 @@ version, by `.github/workflows/release.yml`.
    runs, and `release-tag.yml` re-runs the CI of every open release PR when a
    push to `main` changes a `packages/*/package.json`. So a package merged
    while the release PR is open turns its `CI` check pending, then red: merge
-   `main` into the branch and run `pnpm release:version <version>` again. Do
-   not merge the release PR in the few seconds between such a push and the
-   re-run; `release-tag.yml` refuses to tag that commit. If its "Re-run CI of
-   open release PRs" job is red, a release PR may still show its old green
-   `CI`: re-run that PR's CI by hand before merging. Merge it when green.
+   `main` into the branch and run `pnpm release:version <version>` again. A
+   few seconds remain between such a push and the re-run, and if
+   `release-tag.yml`'s "Re-run CI of open release PRs" job is red the PR may
+   still show its old green `CI`. A release PR merged then is still a complete
+   release: `release.yml` applies the tag's version to every public package
+   before it builds (step 2), so no second release PR is needed. Merge it when
+   green.
 2. `.github/workflows/release-tag.yml` tags the merge commit `v<version>` and
    dispatches `release.yml` and `release-perf.yml` on the tag. It runs on any
    push to `main` that changes a `packages/*/package.json`, and does nothing
-   if the version is already tagged. If it fails because a package is not at
-   the release version (one added while the release PR was open), do not tag
-   that commit by hand: `release.yml` refuses it too. Run
-   `pnpm release:bootstrap` if the package is not on npm yet ("Adding a
-   package"), then merge a PR with a second `pnpm release:version <version>`;
-   that push tags the release. If the tag was already pushed on the commit with
-   the stray package and nothing was published from it, first delete it on
-   origin and locally (`git push origin :refs/tags/v<version>` and
-   `git tag -d v<version>`), whichever version is released next:
-   `release:bootstrap` publishes at the version of the last tag it finds, and
-   `git fetch` does not remove a local tag. If the job fails before tagging
-   for another reason, tag the merge commit by hand and push the tag
+   if the version is already tagged. In the tagged commit a package that was
+   merged while the release PR was open may still be at the previous version;
+   `release.yml` runs `scripts/release/apply-tag-version.sh`, which refuses a
+   tag that is not `packages/trails`' version and otherwise sets every public
+   package to it before the build. If that package is not on npm yet, the
+   Publish job fails before publishing anything: run `pnpm release:bootstrap`
+   ("Adding a package") and re-run the job. On `main` the package keeps its old
+   version, which fails `scripts/package-publish-shape.test.ts` there: commit
+   `pnpm release:version <version>` in any later PR. If the job fails before
+   tagging, tag the merge commit by hand and push the tag
    (`git tag v<version> <sha> && git push origin v<version>`); a hand-pushed
    tag still publishes and runs release perf. If either dispatch fails after
    the tag is pushed, re-running the job exits at "tag already exists", so

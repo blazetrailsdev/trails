@@ -48,6 +48,9 @@ jobs:
           version="${GITHUB_REF_NAME#release/v}-rc.g${GITHUB_SHA::7}"
           pnpm release:version "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Apply the tag's version to every public package
+        if: github.ref_type == 'tag'
+        run: scripts/release/apply-tag-version.sh "${GITHUB_REF_NAME#v}"
       - run: pnpm build
       - run: pnpm vitest run scripts/package-publish-shape.test.ts
       - name: Pack every public package

@@ -48,11 +48,6 @@ jobs:
             echo "$tag already exists; nothing to do"
             exit 0
           fi
-          stray=$(jq -r --arg v "$version" 'select(.private != true and .version != $v) | input_filename' packages/*/package.json)
-          if [ -n "$stray" ]; then
-            echo "::error::not at $version, so not a lockstep release: $stray"
-            exit 1
-          fi
           git tag "$tag" "$GITHUB_SHA"
           git push origin "refs/tags/$tag"
           gh workflow run release.yml --ref "$tag"
