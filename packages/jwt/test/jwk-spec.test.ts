@@ -94,19 +94,19 @@ describe("JWT::JWK", () => {
 
   describe(".new", () => {
     describe("when RSA key is given", () => {
-      it("is expected to be a kind of JWT::JWK::RSA", () => {
+      it("is expected to be_a(JWT::JWK::RSA)", () => {
         expect(JWK.new(rsaKey, null)).toBeInstanceOf(RSA);
       });
     });
 
     describe("when secret key is given", () => {
-      it("is expected to be a kind of JWT::JWK::HMAC", () => {
+      it("is expected to be_a(JWT::JWK::HMAC)", () => {
         expect(JWK.new("secret-key", null)).toBeInstanceOf(HMAC);
       });
     });
 
     describe("when EC key is given", () => {
-      it("is expected to be a kind of JWT::JWK::EC", () => {
+      it("is expected to be_a(JWT::JWK::EC)", () => {
         expect(JWK.new(ecKey, null)).toBeInstanceOf(EC);
       });
     });

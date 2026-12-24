@@ -386,12 +386,41 @@ export function numericAbs(x: unknown): unknown {
 }
 
 /**
+ * `Integer#floor` (`vendor/ruby/v3.3.11/numeric.c:5750` `int_floor`), `Float#floor`
+ * (`numeric.c:2204` `flo_floor`), `Rational#floor` (`vendor/ruby/v3.3.11/rational.c:1435`
+ * `nurat_floor_n`) and `BigDecimal#floor`
+ * (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:2604` `BigDecimal_floor`), with no
+ * digits: the greatest Integer not above `x`.
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function numericFloor(x: unknown): number | bigint {
+  if (rbIntegerTypeP(x)) return x;
+  if (rbFloatTypeP(x)) return toI(Math.floor(x.valueOf()));
+  if (x instanceof Rational) return x.div(1);
+  if (isBigDecimal(x)) {
+    return toI((x as { round(n: number, mode: string): unknown }).round(0, ":floor"));
+  }
+  throw new NoMethodError(`undefined method 'floor' for an instance of ${rbObjClassname(x)}`);
+}
+
+function isBigDecimal(x: unknown): boolean {
+  return x instanceof rbCNumeric && rbObjClassname(x) === "BigDecimal";
+}
+
+/**
  * `fix_mod` (`vendor/ruby/v3.3.11/numeric.c:4268`), `flo_mod` (`numeric.c:1416`),
  * `num_modulo` (`numeric.c:700`) for a Rational: the result takes the divisor's sign.
+ * A BigDecimal answers its own `%`, or `rb_num_coerce_bin`'s (`numeric.c:477`) as the divisor.
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function numericModulo(x: unknown, y: unknown): unknown {
+  if (isBigDecimal(x)) return (x as { mod(r: unknown): unknown }).mod(y);
+  if (isBigDecimal(y) && (rbIntegerTypeP(x) || rbFloatTypeP(x) || x instanceof Rational)) {
+    const [a, b] = (y as { coerce(o: unknown): [unknown, unknown] }).coerce(x);
+    return numericModulo(a, b);
+  }
   if (x instanceof Rational || y instanceof Rational) {
     if (rbFloatTypeP(x) || rbFloatTypeP(y)) {
       return numericModulo(rbDbl2num(toF(x)), rbDbl2num(toF(y)));

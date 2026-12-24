@@ -189,6 +189,13 @@ ADAPTER_SYMBOL_MAP = {
 # (activesupport/test/cache/serializer_with_fallback_test.rb:42-43).
 class LoopSymbolName < String; end
 
+# An Integer or Float loop member, held as its `to_s` and told from a String by `inspect`.
+class LoopNumber < String
+  def self.from_literal(node)
+    new((node[0] == :@int ? Integer(node[1]) : Float(node[1])).to_s)
+  end
+end
+
 LoopTestEncoding = Struct.new(:name) do
   def to_method
     name.downcase.gsub("-", "_")
@@ -903,28 +910,65 @@ class TestExtractor
     }, body_node)
   end
 
-  # A description-less RSpec example (`it { is_expected.to eq "x" }`) is named
-  # by RSpec from its matcher, `is expected to eq "x"`
+  # A description-less RSpec example (`it { is_expected.to eq "x" }`,
+  # `it { should eq "x" }`, `it { locale_file.should eq "x" }`) is named by
+  # RSpec from its matcher, `is expected to eq "x"`
   # (rspec-core `RSpec::Matchers.generated_description`). The stand-in spells
   # the matcher as its source text, which is what that description renders for
-  # a literal argument; nil when the body is not a single `is_expected` line.
+  # a literal argument; nil when the body is not a single expectation.
   def generated_description(node)
     block = node[2]
     return nil unless block.is_a?(Array) && %i[brace_block do_block].include?(block[0])
     stmts = block[0] == :do_block ? block[2] && block[2][1] : block[2]
     return nil unless stmts.is_a?(Array) && stmts.length == 1
     stmt = stmts[0]
-    return nil unless stmt.is_a?(Array) && stmt[0] == :command_call
-    return expect_description(stmt) if expect_receiver?(stmt[1])
-    return nil unless stmt[1].is_a?(Array) && stmt[1][0] == :vcall && ident_name(stmt[1][1]) == "is_expected"
-    verb = { "to" => "to", "not_to" => "not to", "to_not" => "not to" }[ident_name(stmt[3])]
-    matcher = stmt[4].is_a?(Array) ? stmt[4][0] : nil
-    return nil unless verb && matcher.is_a?(Array) && matcher[0] == :command
-    line, col = matcher[1][2]
-    source = @source_lines[line - 1]
+    return nil unless stmt.is_a?(Array)
+    return expect_description(stmt) if stmt[0] == :command_call && expect_receiver?(stmt[1])
+    verb, args = undescribed_expectation(stmt)
+    matcher = args && (positional_args(args) || args).first
+    text = matcher && source_from(matcher)
+    text && "is expected #{verb} #{text}"
+  end
+
+  IMPLICIT_SUBJECT_VERBS = { "should" => "to", "should_not" => "not to" }.freeze
+  IS_EXPECTED_VERBS = { "to" => "to", "not_to" => "not to", "to_not" => "not to" }.freeze
+
+  # The verb and matcher arguments of `should m`, `x.should m` and `is_expected.to m`.
+  def undescribed_expectation(stmt)
+    case stmt[0]
+    when :command
+      verb = IMPLICIT_SUBJECT_VERBS[ident_name(stmt[1])]
+      verb && [verb, stmt[2]]
+    when :command_call
+      recv = stmt[1]
+      is_expected = recv.is_a?(Array) && recv[0] == :vcall && ident_name(recv[1]) == "is_expected"
+      verb = (is_expected ? IS_EXPECTED_VERBS : IMPLICIT_SUBJECT_VERBS)[ident_name(stmt[3])]
+      verb && [verb, stmt[4]]
+    end
+  end
+
+  # A one-line block's source from `node` to the block's end, with the lines a
+  # trailing `.` chains onto it.
+  def source_from(node)
+    line, col = first_token_pos(node)
+    source = line && @source_lines[line - 1]
     return nil unless source
-    text = source[col..].rstrip.sub(/\s*\}\z/, "")
-    "is expected #{verb} #{text}"
+    source = source.byteslice(col..).rstrip
+    while source.end_with?(".") && (chained = @source_lines[line])
+      source += chained.strip
+      line += 1
+    end
+    source.sub(/\s*\}\z/, "")
+  end
+
+  def first_token_pos(node)
+    return nil unless node.is_a?(Array)
+    return node[2] if node[0].is_a?(Symbol) && node[0].start_with?("@")
+    node.each do |child|
+      pos = first_token_pos(child)
+      return pos if pos
+    end
+    nil
   end
 
   # `it { expect(subject.added).to eq({}) }` renders as `is expected to eq {}`
@@ -1418,7 +1462,7 @@ class TestExtractor
     name = ident_name(receiver[1])
     return nil unless klass && bindings.key?(name)
     bound = bindings[name]
-    klass == String ? bound.is_a?(String) && !bound.is_a?(LoopSymbolName) : bound.is_a?(klass)
+    klass == String ? bound.instance_of?(String) : bound.is_a?(klass)
   end
 
   # Collect every same-file `CONST = [...]`, name → the array's literal element
@@ -1648,10 +1692,10 @@ class TestExtractor
       # `%w(a b)` / `%i(a b)` elements, which Ripper emits bare.
       node[1]
     when :@int, :@float
-      node[1]
+      LoopNumber.from_literal(node)
     when :unary
       operand = node[2]
-      @define_method_loop && node[1] == :-@ && operand.is_a?(Array) && %i[@int @float].include?(operand[0]) ? "-#{operand[1]}" : nil
+      @define_method_loop && node[1] == :-@ && operand.is_a?(Array) && %i[@int @float].include?(operand[0]) ? LoopNumber.new("-#{LoopNumber.from_literal(operand)}") : nil
     when :array
       # A table row (`["/", [:SLASH]]`) — resolved so a destructuring loop can
       return array_literal_values(node[1]) unless @define_method_loop
@@ -1797,6 +1841,10 @@ class TestExtractor
       eval_loop_expr(taken ? node[2] : node[3], bindings)
     when :call
       var = node[1]
+      if var.is_a?(Array) && %i[var_ref vcall].include?(var[0]) && ident_name(node[3]) == "inspect"
+        falsy = LOOP_FALSY.key(bindings[ident_name(var[1])])
+        return falsy if falsy
+      end
       if var.is_a?(Array) && %i[var_ref vcall].include?(var[0]) && ident_name(node[3]) == "to_method"
         bound = bindings[ident_name(var[1])]
         return bound.is_a?(LoopTestEncoding) ? bound.to_method : nil
@@ -1807,7 +1855,11 @@ class TestExtractor
       when "name", "to_s", "to_sym" then receiver
       when "downcase" then @define_method_loop ? receiver.downcase : nil
       when "inspect"
-        receiver.is_a?(LoopSymbolName) ? receiver.to_sym.inspect : String.new(receiver).inspect
+        case receiver
+        when LoopNumber then String.new(receiver)
+        when LoopSymbolName then receiver.to_sym.inspect
+        else String.new(receiver).inspect
+        end
       end
     when :method_add_arg
       inner = node[1]
@@ -2558,6 +2610,7 @@ class TestExtractor
     elsif node[0] == :command_call && MSPEC_SHOULD.include?(ident_name(node[3]))
       args = node[4]
       matcher = args.is_a?(Array) && args[0].is_a?(Array) ? args[0] : positional_args(args)&.first
+      matcher = matcher[1] if matcher.is_a?(Array) && matcher[0] == :method_add_block
       matcher = matcher[1] if matcher.is_a?(Array) && matcher[0] == :method_add_arg
       name = matcher.is_a?(Array) && %i[fcall vcall command].include?(matcher[0]) ? ident_name(matcher[1]) : nil
       name = "be_#{matcher.dig(2, 1, 0, 1, 1)}" if name == "be" && matcher[0] == :command &&
@@ -3229,6 +3282,10 @@ def select_package_test_files!(pkg_name, pkg_dir, test_files)
 
   test_files.concat(Dir.glob(File.join(pkg_dir, "test.rb"))) if pkg_name == "erubi"
 
+  if pkg_name == "trails-i18n"
+    test_files.concat(Dir.glob(File.join(pkg_dir, "unit", "{pluralization,transliteration}", "*.rb")))
+  end
+
   test_files.replace(Dir.glob(File.join(pkg_dir, "event.rb"))) if pkg_name == "logstash-event"
 
   if pkg_name == "solid-cache"
@@ -3262,6 +3319,12 @@ def package_test_files(pkg_name, pkg_dir)
   test_files.uniq!
 
   select_package_test_files!(pkg_name, pkg_dir, test_files)
+end
+
+# A file under `shared/`, or one that is no spec itself and defines a `shared_examples` group.
+def shared_example_file?(file)
+  return true if file.include?("#{File::SEPARATOR}shared#{File::SEPARATOR}")
+  !file.end_with?("_spec.rb", "_test.rb") && File.read(file).match?(/^\s*(?:RSpec\.)?shared_examples(?:_for)?\b/)
 end
 
 GEM_BEHAVIOR_TEST_RENAMES = {
@@ -3325,7 +3388,7 @@ def run
 
     # Shared bodies first: `it_behaves_like` resolves against a registry the
     # definition has to be in already, and the definition is in another file.
-    shared, callers = test_files.partition { |f| f.include?("#{File::SEPARATOR}shared#{File::SEPARATOR}") }
+    shared, callers = test_files.partition { |f| shared_example_file?(f) }
     (shared + callers).each do |filepath|
       extractor.process_file(filepath, pkg_dir)
     end

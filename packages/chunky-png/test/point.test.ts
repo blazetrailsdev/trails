@@ -6,29 +6,29 @@ import { ChunkyPNG, Dimension, Point } from "../lib/chunky-png.js";
 describe("ChunkyPNG::Point", () => {
   const subject = new Point(1, 2);
 
-  it("should respond to #x", () => {
+  it("is expected to respond_to(:x)", () => {
     expect(subject).toRespondTo("x");
   });
 
-  it("should respond to #y", () => {
+  it("is expected to respond_to(:y)", () => {
     expect(subject).toRespondTo("y");
   });
 
   describe("#within_bounds?", () => {
-    it("should be within bounds 2 and 3", () => {
-      expect(subject.isWithinBounds(2, 3)).toBe(true);
+    it("is expected to be_within_bounds(2, 3)", () => {
+      expect(subject.isWithinBounds(2, 3)).toBeTruthy();
     });
 
-    it('should not be within bounds "1x3"', () => {
-      expect(subject.isWithinBounds("1x3")).toBe(false);
+    it('is expected not to be_within_bounds("1x3")', () => {
+      expect(subject.isWithinBounds("1x3")).toBeFalsy();
     });
 
-    it("should not be within bounds 2 and 2", () => {
-      expect(subject.isWithinBounds(2, 2)).toBe(false);
+    it("is expected not to be_within_bounds(2, 2)", () => {
+      expect(subject.isWithinBounds(2, 2)).toBeFalsy();
     });
 
-    it('should not be within bounds "[1 2]"', () => {
-      expect(subject.isWithinBounds("[1 2]")).toBe(false);
+    it('is expected not to be_within_bounds("[1 2]")', () => {
+      expect(subject.isWithinBounds("[1 2]")).toBeFalsy();
     });
   });
 

@@ -392,6 +392,7 @@ export {
   numericAbs,
   numericDiv,
   numericUminus,
+  numericFloor,
   numericModulo,
   numericMul,
   numericPlus,

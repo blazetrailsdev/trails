@@ -88,6 +88,7 @@ export const MISSING_TAG_PACKAGES = enrolledHere([
   "pundit",
   "devise",
   "devise-i18n",
+  "trails-i18n",
   "devise-invitable",
   "devise-passwordless",
   "devise-security",

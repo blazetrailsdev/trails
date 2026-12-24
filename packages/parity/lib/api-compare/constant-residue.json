@@ -2066,6 +2066,12 @@
       "invocation.ts::ClassMethods": "Thor::Invocation::ClassMethods"
     }
   },
+  "trails-i18n": {
+    "rows": 1,
+    "excluded": [],
+    "unwalked": [],
+    "residue": { "trailtie.ts::Trailtie": "TrailsI18n::Trailtie" }
+  },
   "trailties": {
     "rows": 188,
     "excluded": [

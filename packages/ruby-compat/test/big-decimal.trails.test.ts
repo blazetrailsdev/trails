@@ -336,7 +336,7 @@ describe("BigDecimal", () => {
     expect(new BigDecimal({ numerator: 2n, denominator: 3n }, 5).toString("F")).toBe("0.66667");
     expect(new BigDecimal({ numerator: -1n, denominator: 8n }, 18).toString("F")).toBe("-0.125");
     expect(() => new BigDecimal({ numerator: 1n, denominator: 3n })).toThrow(
-      /can't omit precision for a Rational/,
+      new ArgumentError("can't omit precision for a Rational."),
     );
   });
 
@@ -525,6 +525,43 @@ describe("BigDecimal#round", () => {
         expected,
       ]);
     }
+  });
+});
+
+describe("BigDecimal#round's mode", () => {
+  it("takes every mode Ruby names, with or without the colon", () => {
+    const rows: [string, number][] = [
+      ["up", 2],
+      ["down", 1],
+      ["truncate", 1],
+      ["half_up", 2],
+      ["halfUp", 2],
+      ["default", 2],
+      ["half_down", 1],
+      ["halfDown", 1],
+      ["half_even", 2],
+      ["halfEven", 2],
+      ["banker", 2],
+      ["ceiling", 2],
+      ["ceil", 2],
+      ["floor", 1],
+    ];
+    for (const [mode, expected] of rows) {
+      expect(new BigDecimal("1.5").round(0, mode).toF()).toBe(expected);
+      expect(new BigDecimal("1.5").round(0, `:${mode}`).toF()).toBe(expected);
+    }
+  });
+
+  it("raises for a Symbol Ruby does not know, even when nothing is rounded off", () => {
+    for (const mode of [":nonsense", "nonsense"]) {
+      for (const value of ["1.5", "1"]) {
+        expect(() => new BigDecimal(value).round(0, mode)).toThrow(ArgumentError);
+        expect(() => new BigDecimal(value).round(0, mode)).toThrow(
+          "invalid rounding mode (nonsense)",
+        );
+      }
+    }
+    expect(() => new BigDecimal("1.5").round(0, ":even")).toThrow("invalid rounding mode (even)");
   });
 });
 

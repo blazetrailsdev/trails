@@ -1,0 +1,63 @@
+{
+  "name": "@blazetrails/trails-i18n",
+  "version": "0.1.0-alpha0.18",
+  "description": "Translations, plural rules, ordinals and transliteration for 123 locales, mirroring the rails-i18n gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/trails-i18n"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/trails-i18n#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/rails/locale/iso-639-2",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/i18n": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "rails-i18n",
+      "ref": "v8.1.2",
+      "sha": "b49ac83fa703287d36070a1c26118f84a7f0b596"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

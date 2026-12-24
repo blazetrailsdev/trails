@@ -295,6 +295,7 @@ describe("vendor/sources.ts", () => {
       "orm-adapter",
       "devise",
       "devise-i18n",
+      "trails-i18n",
       "devise-invitable",
       "controller-testing",
       "hashie",

@@ -21,9 +21,13 @@ const NOT_IN_COMMAND: Record<string, string> = {
   ),
   ...because(
     "regenerates a file of a trails package from its vendored Ruby",
-    ...["tzinfo-data", "devise-i18n-locales", "unicode-normalize-tables", "onigmo-ctype"].map(
-      (name) => `pnpm vitest scripts/generate-${name}.test.ts`,
-    ),
+    ...[
+      "tzinfo-data",
+      "devise-i18n-locales",
+      "trails-i18n-locales",
+      "unicode-normalize-tables",
+      "onigmo-ctype",
+    ].map((name) => `pnpm vitest scripts/generate-${name}.test.ts`),
     "pnpm mail:parsers",
   ),
   ...because(

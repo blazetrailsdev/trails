@@ -14,7 +14,8 @@
 /**
  * Ruby `Symbol === x` — the type test a `case`/`when Symbol` makes
  * (`vendor/ruby/v3.3.11/symbol.c:954` `rb_sym2str` is what answers for one), spelled
- * against the colon convention above.
+ * against the colon convention above. A lone `":"` is the String: the empty
+ * Symbol (`:""`) has no spelling.
  *
  * Call sites: `i18n/lib/backend/base.ts`, `backend/fallbacks.ts`,
  * `backend/simple.ts`, `backend/key-value.ts`,
@@ -25,7 +26,7 @@
  * rather than defines.
  */
 export function isSymbol(value: unknown): value is string {
-  return typeof value === "string" && value.startsWith(":");
+  return typeof value === "string" && value.length > 1 && value.startsWith(":");
 }
 
 /**

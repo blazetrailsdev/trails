@@ -5,7 +5,7 @@ import { CustomPrimaryKeyRecord, CustomPrimaryKeyRecordVersion } from "../dummy-
 describe("CustomPrimaryKeyRecord", () => {
   useTransactionalFixtures();
 
-  it("is expected to be versioned", () => {
+  it("is expected to be_versioned", () => {
     expect(new CustomPrimaryKeyRecord()).beVersioned();
   });
 

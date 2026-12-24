@@ -106,35 +106,35 @@ describe("Rack::Protection", () => {
   describe("#html?", () => {
     describe("given an appropriate content-type header", () => {
       const subject = () => new Base(null).isHtml({ "content-type": "text/html" });
-      it("is expected to be truthy", () => {
+      it("is expected to be_truthy", () => {
         expect(subject()).toBeTruthy();
       });
     });
 
     describe("given an appropriate content-type header of text/xml", () => {
       const subject = () => new Base(null).isHtml({ "content-type": "text/xml" });
-      it("is expected to be truthy", () => {
+      it("is expected to be_truthy", () => {
         expect(subject()).toBeTruthy();
       });
     });
 
     describe("given an appropriate content-type header of application/xml", () => {
       const subject = () => new Base(null).isHtml({ "content-type": "application/xml" });
-      it("is expected to be truthy", () => {
+      it("is expected to be_truthy", () => {
         expect(subject()).toBeTruthy();
       });
     });
 
     describe("given an inappropriate content-type header", () => {
       const subject = () => new Base(null).isHtml({ "content-type": "image/gif" });
-      it("is expected to be falsey", () => {
+      it("is expected to be_falsey", () => {
         expect(subject()).toBeFalsy();
       });
     });
 
     describe("given no content-type header", () => {
       const subject = () => new Base(null).isHtml({});
-      it("is expected to be falsey", () => {
+      it("is expected to be_falsey", () => {
         expect(subject()).toBeFalsy();
       });
     });
@@ -151,7 +151,7 @@ describe("Rack::Protection", () => {
     describe("with an instrumenter specified", () => {
       const app = () => new Base(null, { instrumenter: instrumenter });
 
-      it("is expected to receive instrument", () => {
+      it("expect(instrumenter).to receive(:instrument).with('rack.protection', env)", () => {
         const e = env();
         app().instrument(e);
         expect(instrumenter.instrument).toHaveBeenCalledWith("rack.protection", e);
@@ -161,7 +161,7 @@ describe("Rack::Protection", () => {
     describe("with no instrumenter specified", () => {
       const app = () => new Base(null);
 
-      it("is expected not to receive instrument", () => {
+      it("expect(instrumenter).not_to receive(:instrument)", () => {
         app().instrument(env());
         expect(instrumenter.instrument).not.toHaveBeenCalled();
       });

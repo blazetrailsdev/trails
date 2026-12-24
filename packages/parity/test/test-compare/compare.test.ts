@@ -1102,6 +1102,24 @@ describe("main shared example credit", () => {
     expect([f.matched, f.wrongDescribe, f.missing, f.extra]).toEqual([2, 0, 1, 0]);
   });
 
+  it("credits a spec's own example ahead of a shared copy of its path", async () => {
+    const description = "detects that 1 in category 'one'";
+    const own = { ancestors: ["Serbian"], description };
+    const f = await compareOne(
+      "trails-i18n",
+      "unit/pluralization_spec.rb",
+      [{ ...own, shared: true }, own],
+      [own, { ancestors: [], description, shared: true }],
+    );
+    expect([f.matched, f.wrongDescribe, f.missing, f.extra]).toEqual([2, 0, 0, 0]);
+  });
+
+  it("matches a describe whose name holds erb inside a word", async () => {
+    const testCase = { ancestors: ["Serbian"], description: "renders" };
+    const f = await compareOne("trails-i18n", "unit/pluralization_spec.rb", [testCase], [testCase]);
+    expect([f.matched, f.wrongDescribe]).toEqual([1, 0]);
+  });
+
   it("credits each shared copy of an interpolated name against one loop expansion", async () => {
     const pattern = ["Packer", "defaults to <expr> packer if no extension is present"];
     const rubyCase = () => ({

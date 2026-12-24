@@ -211,6 +211,7 @@ export const ROWLESS_PACKAGES = trailsOnly([
   "pundit",
   "devise",
   "devise-i18n",
+  "trails-i18n",
   "devise-invitable",
   "devise-passwordless",
   "devise-security",

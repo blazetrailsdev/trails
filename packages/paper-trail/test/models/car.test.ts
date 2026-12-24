@@ -8,7 +8,7 @@ import { YAML } from "@blazetrails/ruby-compat/yaml";
 describe("Car", () => {
   useTransactionalFixtures();
 
-  it("is expected to be versioned", () => {
+  it("is expected to be_versioned", () => {
     expect(new Car()).beVersioned();
   });
 

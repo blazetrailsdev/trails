@@ -3,7 +3,7 @@ import "../spec-helper.js";
 import { Vehicle } from "../dummy-app/app/models.js";
 
 describe("Vehicle", () => {
-  it("is expected not to be versioned", () => {
+  it("is expected not to be_versioned", () => {
     expect(new Vehicle()).not.beVersioned();
   });
 });

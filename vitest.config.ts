@@ -581,6 +581,7 @@ const alias = {
   "@blazetrails/addressable/": path.resolve(__dirname, "packages/addressable/lib") + "/",
   "@blazetrails/orm-adapter/": path.resolve(__dirname, "packages/orm-adapter/lib") + "/",
   "@blazetrails/devise-i18n/": path.resolve(__dirname, "packages/devise-i18n/lib") + "/",
+  "@blazetrails/trails-i18n/": path.resolve(__dirname, "packages/trails-i18n/lib") + "/",
   "@blazetrails/devise-passwordless/":
     path.resolve(__dirname, "packages/devise-passwordless/lib") + "/",
   "@blazetrails/devise/": path.resolve(__dirname, "packages/devise/lib") + "/",
@@ -762,6 +763,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/devise-i18n$/,
     replacement: path.resolve(__dirname, "packages/devise-i18n/lib/devise-i18n.ts"),
+  },
+  {
+    find: /^@blazetrails\/trails-i18n$/,
+    replacement: path.resolve(__dirname, "packages/trails-i18n/lib/index.ts"),
   },
   {
     find: /^@blazetrails\/devise-passwordless$/,

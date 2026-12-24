@@ -19,6 +19,27 @@ const VP_SIGN_NEGATIVE_FINITE = -2;
 const VP_SIGN_POSITIVE_INFINITE = 3;
 const VP_SIGN_NEGATIVE_INFINITE = -3;
 
+/**
+ * `rbd_rounding_modes` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:4632-4643`), with the
+ * camelCase spelling of the two-word names beside each.
+ */
+const ROUNDING_MODES: ReadonlySet<string> = new Set([
+  "up",
+  "down",
+  "half_up",
+  "halfUp",
+  "half_down",
+  "halfDown",
+  "ceil",
+  "floor",
+  "half_even",
+  "halfEven",
+  "default",
+  "truncate",
+  "banker",
+  "ceiling",
+]);
+
 const NON_FINITE_REGEX = /^\s*(?:(NaN)|([+-]?)Infinity)\s*$/;
 
 type RationalLike = { numerator: bigint; denominator: bigint };
@@ -309,21 +330,7 @@ export class BigDecimal extends rbCNumeric {
    * @noRailsEquivalent PERMANENT
    */
   div(b: unknown): number | bigint {
-    let rr: BigDecimal | null;
-    if (b instanceof BigDecimal) {
-      rr = b;
-    } else if (rbIntegerTypeP(b)) {
-      rr = new BigDecimal(b);
-    } else if (rbFloatTypeP(b)) {
-      rr = new BigDecimal(b.valueOf());
-    } else if (b instanceof Rational) {
-      rr = new BigDecimal(b, this.prec() * BASE_FIG);
-    } else {
-      rr = null;
-    }
-    if (rr === null)
-      throw new TypeError(`${rbBuiltinClassName(b)} can't be coerced into ${rbObjClassname(this)}`);
-
+    const rr = this._divisor(b);
     if (this.isNan() || rr.isNan()) return BigDecimal.NAN.toI();
     if (this.nonFinite !== null && rr.nonFinite !== null) return BigDecimal.NAN.toI();
     if (rr.isZero()) {
@@ -339,6 +346,56 @@ export class BigDecimal extends rbCNumeric {
     const q = n / d - (n % d !== 0n && n < 0n !== d < 0n ? 1n : 0n);
     const num = Number(q);
     return Number.isSafeInteger(num) ? num : q;
+  }
+
+  /**
+   * `BigDecimal#%` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:2053` `BigDecimal_mod`):
+   * the modulus `BigDecimal_DoDivmod` answers (`:1936`), which takes the divisor's sign.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  mod(r: unknown): BigDecimal {
+    const b = this._divisor(r);
+
+    if (this.isNan() || b.isNan()) return BigDecimal.NAN;
+    if (this.nonFinite !== null && b.nonFinite !== null) return BigDecimal.NAN;
+    if (b.isZero()) {
+      throw new ZeroDivisionError("divided by 0");
+    }
+    if (this.nonFinite !== null) return BigDecimal.NAN;
+    if (b.nonFinite !== null) return this;
+    if (this.isZero()) return new BigDecimal("0");
+
+    const s = Math.max(this.scale(), b.scale());
+    const d = b._unscaled(s);
+    let c = this._unscaled(s) % d;
+    if (c !== 0n && c < 0n !== d < 0n) c += d;
+    const mx = BigDecimal._getAddSubPrec(this, b) * 2 * BASE_FIG;
+    return BigDecimal.fromUnscaled(c, s, c < 0n, mx);
+  }
+
+  /**
+   * `BigDecimal#coerce` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:1390`
+   * `BigDecimal_coerce`): `other` as a BigDecimal, with the receiver.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  coerce(other: unknown): [BigDecimal, BigDecimal] {
+    return [this._divisor(other), this];
+  }
+
+  /**
+   * The operand conversion of `BigDecimal_DoDivmod` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:1946`).
+   *
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private _divisor(b: unknown): BigDecimal {
+    if (b instanceof BigDecimal) return b;
+    if (rbIntegerTypeP(b)) return new BigDecimal(b);
+    if (rbFloatTypeP(b)) return new BigDecimal(b.valueOf());
+    if (b instanceof Rational) return new BigDecimal(b, this.prec() * BASE_FIG);
+    throw new TypeError(`${rbBuiltinClassName(b)} can't be coerced into ${rbObjClassname(this)}`);
   }
 
   /**
@@ -397,7 +454,8 @@ export class BigDecimal extends rbCNumeric {
    * (`check_rounding_mode_option`, `:831`). The rounding is `VpActiveRound`
    * (`:7461`).
    * `BigDecimal.mode` is not ported, so `VpGetRoundMode()` is its initial
-   * `ROUND_HALF_UP`, spelled `":default"`.
+   * `ROUND_HALF_UP`, spelled `":default"`. A named mode goes through
+   * `check_rounding_mode` (`:879`).
    *
    * @noRailsEquivalent PERMANENT */
   round(): number;
@@ -423,6 +481,11 @@ export class BigDecimal extends rbCNumeric {
           break;
       }
       throw new ArgumentError(`invalid rounding mode (${s})`);
+    };
+    const checkRoundingMode = (v: string): string => {
+      const id = v.replace(/^:/, "");
+      if (!ROUNDING_MODES.has(id)) throw new ArgumentError(`invalid rounding mode (${id})`);
+      return v;
     };
     const vpActiveRound = (mode: string, n: number): BigDecimal => {
       const mx = this.prec() * (BASE_FIG + 1);
@@ -467,7 +530,7 @@ export class BigDecimal extends rbCNumeric {
         if (typeof argv[1] === "object") {
           sw = checkRoundingModeOption(argv[1]);
         } else {
-          sw = argv[1];
+          sw = checkRoundingMode(argv[1]);
         }
         break;
     }
@@ -664,7 +727,6 @@ function roundsAway(rest: string, kept: string, negative: boolean, mode: string)
       return first > 5 || (first === 5 && /[1-9]/.test(rest.slice(1)));
     case "half_even":
     case "halfEven":
-    case "even":
     case "banker":
       if (first !== 5) return first > 5;
       if (/[1-9]/.test(rest.slice(1))) return true;
@@ -709,7 +771,7 @@ function groupFromLeft(s: string, n: number): string {
 
 function parseRational(value: RationalLike, ndigits: number): Parsed | null {
   if (ndigits <= 0) {
-    throw new TypeError("can't omit precision for a Rational.");
+    throw new ArgumentError("can't omit precision for a Rational.");
   }
   const negative = value.numerator < 0n !== value.denominator < 0n;
   const sign: "" | "-" = negative ? "-" : "";

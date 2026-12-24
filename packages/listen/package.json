@@ -37,6 +37,7 @@
     "node": ">=26"
   },
   "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*",
     "@parcel/watcher": "2.6.0"
   },
   "peerDependencies": {

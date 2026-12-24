@@ -1,0 +1,7 @@
+export const de: Record<string, unknown> = {
+  i18n: {
+    transliterate: {
+      rule: { ä: "ae", é: "e", ü: "ue", ö: "oe", Ä: "Ae", Ü: "Ue", Ö: "Oe", ß: "ss", ẞ: "SS" },
+    },
+  },
+};

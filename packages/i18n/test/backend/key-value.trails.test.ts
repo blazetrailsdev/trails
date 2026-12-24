@@ -56,3 +56,13 @@ describe("KeyValue#storeTranslations data contract", () => {
     expect(JSON.parse(store.get("en.foo")!)).toEqual({ baz: "BAZ" });
   });
 });
+
+describe("a lone colon", () => {
+  it("is a String, as a translation and as a default", () => {
+    const backend = new KeyValue(new Map<string, unknown>() as never);
+    backend.storeTranslations("tt", { errors: { template: { body: ":" } } });
+
+    expect(backend.translate("tt", "errors.template.body")).toBe(":");
+    expect(backend.translate("tt", "missing", { default: ":" })).toBe(":");
+  });
+});

@@ -13,7 +13,7 @@ describe("Gadget", () => {
     gadget = await Gadget.createBang({ name: "Wrench", brand: "Acme" });
   });
 
-  it("is expected to be versioned", () => {
+  it("is expected to be_versioned", () => {
     expect(new Gadget()).beVersioned();
   });
 

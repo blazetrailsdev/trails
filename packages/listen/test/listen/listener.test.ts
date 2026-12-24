@@ -24,6 +24,10 @@ describe("Listener", () => {
   });
 
   describe("initialize", () => {
+    it("is expected not to be_paused", () => {
+      expect(subject().isPaused()).toBeFalsy();
+    });
+
     describe("with a block", () => {
       it("passes the block to the event processor", async () => {
         const myblock = vi.fn();
@@ -118,6 +122,29 @@ describe("Listener", () => {
   });
 
   const spyConfigure = () => vi.spyOn(Silencer.prototype, "configure");
+
+  describe("#listen?", () => {
+    describe("when processing", () => {
+      it("is expected to be_processing", async () => {
+        await subject().start();
+        expect(subject().isProcessing()).toBeTruthy();
+      });
+    });
+
+    describe("when stopped", () => {
+      it("is expected not to be_processing", () => {
+        expect(subject().isProcessing()).toBeFalsy();
+      });
+    });
+
+    describe("when paused", () => {
+      it("is expected not to be_processing", async () => {
+        await subject().start();
+        await subject().pause();
+        expect(subject().isProcessing()).toBeFalsy();
+      });
+    });
+  });
 
   describe("#ignore", () => {
     describe("with existing ignore options", () => {

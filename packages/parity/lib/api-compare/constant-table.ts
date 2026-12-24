@@ -120,6 +120,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
     collapse: ["generators/devise/i18n"],
     siblings: true,
   },
+  "trails-i18n": { siblings: true },
   "devise-invitable": {
     root: "DeviseInvitable",
     collapse: ["generators/devise-invitable"],

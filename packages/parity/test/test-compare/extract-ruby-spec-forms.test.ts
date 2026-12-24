@@ -113,7 +113,7 @@ describe("Ruby extractor loop-member string escapes", () => {
 });
 
 describe("Ruby extractor loop-member floats", () => {
-  it("unrolls a Float member into the test name, bound as a string like an Integer member", () => {
+  it("unrolls a Float member into the test name, inspected as a number", () => {
     const cases = rubyTestCases(`
       describe Foo do
         [ [ 1001.05, 'PT1001.05S' ] ].each do |source, target|
@@ -123,7 +123,49 @@ describe("Ruby extractor loop-member floats", () => {
         end
       end
     `);
-    expect(Object.keys(cases)).toEqual(['turns numeric "1001.05" into ISO "PT1001.05S"']);
+    expect(Object.keys(cases)).toEqual(['turns numeric 1001.05 into ISO "PT1001.05S"']);
+  });
+});
+
+describe("Ruby extractor undescribed examples", () => {
+  it("names an example after its matcher, whichever way the expectation is spelled", () => {
+    const cases = rubyTestCases(`
+      describe Foo do
+        it { should be_parseable }
+        it { should_not have_missing(1) }
+        it { is_expected.to respond_to(:x) }
+        it { is_expected.not_to be_nil }
+        it { is_expected.to_not be_empty }
+        it { expect(x).to eq(1) }
+      end
+    `);
+    expect(Object.keys(cases)).toEqual([
+      "is expected to be_parseable",
+      "is expected not to have_missing(1)",
+      "is expected to respond_to(:x)",
+      "is expected not to be_nil",
+      "is expected not to be_empty",
+      "expect(x).to eq(1)",
+    ]);
+  });
+
+  it("inspects a number, nil and a String member apart", () => {
+    const cases = rubyTestCases(`
+      describe Foo do
+        [1, 1_000, 10.0, nil, "1"].each do |count|
+          it "detects #{count.inspect}" do
+            rule.call(count).should == :one
+          end
+        end
+      end
+    `);
+    expect(Object.keys(cases)).toEqual([
+      "detects 1",
+      "detects 1000",
+      "detects 10.0",
+      "detects nil",
+      'detects "1"',
+    ]);
   });
 });
 
@@ -260,5 +302,31 @@ describe("Ruby extractor implicit-subject should", () => {
       end
     `);
     expect(compares.kinds).toEqual(["should_permit", "should_not_permit"]);
+  });
+
+  it("counts `x.should satisfy { … }`, whose block is the matcher's", () => {
+    const { compares } = rubyTestCases(`
+      describe Foo do
+        it "compares" do
+          rule.should satisfy { |rule| rule.is_a?(Proc) }
+        end
+      end
+    `);
+    expect(compares.kinds).toEqual(["should_satisfy"]);
+  });
+
+  it("names an undescribed example by its whole matcher, over lines chained by a trailing dot", () => {
+    const names = Object.keys(
+      rubyTestCases(`
+        describe Foo do
+          it {
+            should have_sent_email.
+              from("a").
+              to("b")
+          }
+        end
+      `),
+    );
+    expect(names).toEqual(['is expected to have_sent_email.from("a").to("b")']);
   });
 });
