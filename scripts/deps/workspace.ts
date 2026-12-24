@@ -28,12 +28,20 @@ interface LockImporter {
   [field: string]: Record<string, { version: string }> | undefined;
 }
 
-let parsed: Promise<Record<string, LockImporter>> | undefined;
+interface Lockfile {
+  importers: Record<string, LockImporter>;
+  snapshots: Record<string, unknown>;
+}
 
-const importers = (): Promise<Record<string, LockImporter>> =>
-  (parsed ??= readRoot("pnpm-lock.yaml").then(
-    (text) => (parse(text) as { importers: Record<string, LockImporter> }).importers,
-  ));
+let parsed: Promise<Lockfile> | undefined;
+
+const lockfile = (): Promise<Lockfile> =>
+  (parsed ??= readRoot("pnpm-lock.yaml").then((text) => parse(text) as Lockfile));
+
+const importers = async (): Promise<Record<string, LockImporter>> => (await lockfile()).importers;
+
+/** Every `name@version(peers)` the lockfile holds. */
+export const snapshots = async (): Promise<string[]> => Object.keys((await lockfile()).snapshots);
 
 /** Every workspace manifest: `pnpm-lock.yaml` names one importer for each. */
 export async function manifests(): Promise<Manifest[]> {
