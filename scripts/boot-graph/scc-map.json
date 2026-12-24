@@ -2522,6 +2522,10 @@
       "module": "kernel-warn.js",
       "scc": 0
     },
+    "Warning": {
+      "module": "kernel-warn.js",
+      "scc": 0
+    },
     "writerSpelling": {
       "module": "object.js",
       "scc": 0

@@ -1,7 +1,8 @@
 import { once } from "node:events";
-import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
+import { connect, createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import memjs from "memjs";
 import { onTestFinished } from "vitest";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
 export const OP = {
   GET: 0x00,
@@ -65,6 +66,15 @@ export function parseRequest(data: Buffer): [MockRequest, Buffer] | null {
 export async function gets(socket: Socket): Promise<MockRequest> {
   const [data] = (await once(socket, "data")) as [Buffer];
   return parseRequest(data)![0];
+}
+
+export async function storeUndeserializable(port: number, key: string): Promise<string> {
+  const sock = connect(port, "127.0.0.1");
+  sock.write(`set ${key} 1 0 7\r\ngarbage\r\n`);
+  const reply = String((await once(sock, "data"))[0]);
+  sock.destroy();
+  if (reply !== "STORED\r\n") throw new RuntimeError("garbage value not stored");
+  return reply;
 }
 
 async function listen(server: Server): Promise<number> {

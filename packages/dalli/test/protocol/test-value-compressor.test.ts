@@ -1,3 +1,4 @@
+import "../helper.js";
 import { describe, expect, it } from "vitest";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { Compressor } from "../../lib/compressor.js";

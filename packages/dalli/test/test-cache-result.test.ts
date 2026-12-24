@@ -1,3 +1,4 @@
+import "./helper.js";
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { CacheResult } from "../lib/cache-result.js";

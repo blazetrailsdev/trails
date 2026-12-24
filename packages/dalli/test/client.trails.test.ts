@@ -1,3 +1,4 @@
+import "./helper.js";
 import net, { type Socket } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import "@blazetrails/date";

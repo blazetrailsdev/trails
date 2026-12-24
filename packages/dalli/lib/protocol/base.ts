@@ -359,6 +359,7 @@ export class Base {
   private finishRequest(opkey: string): void {
     switch (opkey) {
       case "pipelinedSet":
+      case "pipelinedDelete":
         this._connectionManager.finishUnansweredRequestBang();
         break;
       default:
@@ -857,11 +858,23 @@ export class Base {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async deleteMultiReq(keys: string[], _reqOptions: RequestOptions = null): Promise<number> {
+  async pipelinedDelete(
+    key: string,
+    _reqOptions: RequestOptions = null,
+  ): Promise<[Buffer, number]> {
+    return frame(DELETEQ, key, "", "");
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async finishPipelinedDelete(sent: [Buffer, number][]): Promise<number> {
     let nonDeletions = 0;
-    const requests = keys.map((key) => frame(DELETEQ, key, "", ""));
-    await this.noop(requests, () => (nonDeletions += 1));
-    return keys.length - nonDeletions;
+    await this.noop(sent, () => (nonDeletions += 1));
+    return sent.length - nonDeletions;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async deleteMultiReq(keys: string[], _reqOptions: RequestOptions = null): Promise<number> {
+    return await this.finishPipelinedDelete(keys.map((key) => frame(DELETEQ, key, "", "")));
   }
 
   /** @noRailsEquivalent PERMANENT */

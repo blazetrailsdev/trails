@@ -1,3 +1,4 @@
+import "../helper.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { TtlSanitizer } from "../../lib/protocol/ttl-sanitizer.js";

@@ -1,3 +1,4 @@
+import "./helper.js";
 import { describe, expect, it } from "vitest";
 import { extend } from "@blazetrails/ruby-compat/include";
 import { Threadsafe } from "../lib/options.js";

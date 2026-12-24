@@ -1,7 +1,9 @@
+import "./support/strict-warnings.js";
 import { expect, onTestFinished } from "vitest";
 import { Logger } from "@blazetrails/ruby-compat/logger";
 import { Client, type ClientOptions } from "../lib/client.js";
 import { Dalli } from "../lib/dalli.js";
+import type { Base } from "../lib/protocol/base.js";
 
 Dalli.setLogger({ debug() {}, info() {}, warn() {}, error() {} } as never);
 
@@ -47,6 +49,10 @@ export function twoServerClient(clientOptions: ClientOptions = {}): Client {
   const client = new Client(`localhost:${port},127.0.0.1:${port}`, clientOptions);
   onTestFinished(() => client.close());
   return client;
+}
+
+export function socks(client: Client): unknown[] {
+  return client["ring"]().servers.map((s: Base) => s["_connectionManager"].sock);
 }
 
 export async function assertError(

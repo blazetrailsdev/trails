@@ -1,3 +1,4 @@
+import "./helper.js";
 import { describe, it } from "vitest";
 
 const GEM_COMPATIBILITY_TEST_GEMS = { "resolv-replace": "resolv-replace", socksify: "socksify" };

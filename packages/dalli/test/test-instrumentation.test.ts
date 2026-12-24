@@ -278,6 +278,17 @@ describe("Dalli::Instrumentation", () => {
         });
       });
 
+      it("includes multiple keys for set_multi with :include", async () => {
+        await memcachedPersistent({ otelDbStatement: "include" }, async (dc) => {
+          await dc.setMulti({ key1: "v1", key2: "v2" });
+          const span = mockTracer.spans.at(-1)!;
+          const text = span.attributes["db.query.text"];
+          expect(text).toContain("set_multi");
+          expect(text).toContain("key1");
+          expect(text).toContain("key2");
+        });
+      });
+
       it("includes keys for get_multi with :include", async () => {
         await memcachedPersistent({ otelDbStatement: "include" }, async (dc) => {
           await dc.set("gm1", "v1");
@@ -292,6 +303,20 @@ describe("Dalli::Instrumentation", () => {
           expect(text).toContain("get_multi");
           expect(text).toContain("gm1");
           expect(text).toContain("gm2");
+        });
+      });
+
+      it("includes keys for delete_multi with :include", async () => {
+        await memcachedPersistent({ otelDbStatement: "include" }, async (dc) => {
+          await dc.set("dm1", "v1");
+          await dc.set("dm2", "v2");
+          mockTracer.spans.length = 0;
+          await dc.deleteMulti(["dm1", "dm2"]);
+          const span = mockTracer.spans.at(-1)!;
+          const text = span.attributes["db.query.text"];
+          expect(text).toContain("delete_multi");
+          expect(text).toContain("dm1");
+          expect(text).toContain("dm2");
         });
       });
     });

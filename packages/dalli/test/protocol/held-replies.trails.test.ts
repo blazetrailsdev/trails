@@ -1,3 +1,4 @@
+import "../helper.js";
 import { describe, expect, it } from "vitest";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { HeldReplies, type HeldRepliesSocket } from "../../lib/protocol/held-replies.js";
