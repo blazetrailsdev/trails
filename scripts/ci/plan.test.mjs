@@ -700,6 +700,7 @@ describe("gates: the changes job's outputs", () => {
 
   it("sweeps a change to the AR shard queue into the activerecord gate", () => {
     expect(at(["scripts/ci/ar-shard-queue.mts"]).activerecord_affected).toBe("true");
+    expect(at(["scripts/ci/ar-shard-claims.mts"]).activerecord_affected).toBe("true");
   });
 
   it("does not sweep an additive registration into the package gates", () => {

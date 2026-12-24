@@ -282,6 +282,7 @@
     "packages/parity/test/vendor-recite.test.ts",
     "packages/parity/test/write-json-manifest.test.ts",
     "scripts/boot-graph-marks.test.ts",
+    "scripts/ci/ar-shard-claims.test.mjs",
     "scripts/ci/bg-gates.test.mjs",
     "scripts/ci/prune-build-cache.test.mjs",
     "scripts/deps/drift.test.ts",
