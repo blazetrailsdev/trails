@@ -26,7 +26,9 @@ import {
   rbObjRespondTo,
   rbModDefineMethod,
   rtest,
+  toSym,
 } from "@blazetrails/ruby-compat/object";
+import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { numStep } from "@blazetrails/ruby-compat/numeric";
 
 import "../action-view.js";
@@ -594,7 +596,7 @@ export class DateTimeSelector {
       locale: this._options.locale as string,
       default: [],
     }) as unknown[];
-    dateOrder = dateOrder.map((o) => String(o));
+    dateOrder = dateOrder.map((o) => symbolToS(toSym(o)));
 
     const forbiddenElements = dateOrder.filter(
       (o) => !["year", "month", "day"].includes(o as string),
