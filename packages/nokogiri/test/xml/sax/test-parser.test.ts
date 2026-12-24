@@ -80,9 +80,9 @@ describe("TestCase", () => {
         await expect(parser.parseFile(null!)).rejects.toThrow(ArgumentError);
 
         await expect(parser.parseFile("")).rejects.toThrow(Errno.ENOENT);
-        await expect(parser.parseFile(File.expandPath(File.dirname(XML_FILE)))).rejects.toThrow(
-          Errno.EISDIR,
-        );
+        await expect(
+          parser.parseFile(File.expandPath(File.dirname(import.meta.filename))),
+        ).rejects.toThrow(Errno.EISDIR);
       });
     });
 
