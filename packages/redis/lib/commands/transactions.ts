@@ -1,4 +1,5 @@
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
 import { Client, RedisClientError, type Pipeline } from "../client.js";
 import type { CommandHost, Key } from "../commands.js";
 import { ConnectionError } from "../errors.js";
@@ -13,13 +14,15 @@ type TransactionsHost = CommandHost & {
 export const Transactions = {
   async multi(
     this: TransactionsHost,
-    block: (transaction: MultiConnectionType) => unknown,
+    block?: (transaction: MultiConnectionType) => unknown,
   ): Promise<unknown[] | null> {
     try {
       return await this.synchronize((client) =>
-        client.multi({}, (rawTransaction: Pipeline) =>
-          block(new MultiConnection(rawTransaction, [], { client })),
-        ),
+        client.multi({}, (rawTransaction: Pipeline) => {
+          const transaction = new MultiConnection(rawTransaction, [], { client });
+          if (typeof block !== "function") throw new LocalJumpError("no block given (yield)");
+          return block(transaction);
+        }),
       );
     } catch (error) {
       if (!(error instanceof RedisClientError)) throw error;

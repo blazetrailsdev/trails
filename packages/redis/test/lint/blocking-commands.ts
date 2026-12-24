@@ -5,7 +5,9 @@ import { beforeEach, expect, it } from "vitest";
 import { type Generic, LOW_TIMEOUT, TIMEOUT } from "../helper.js";
 import type { Commands } from "../support/redis-mock.js";
 
-export function BlockingCommands(t: Generic): void {
+export function BlockingCommands(t: Generic): {
+  mock: (options: { delay?: number }, blk: (r: Redis) => unknown) => Promise<unknown>;
+} {
   const r = () => t.r as Redis;
 
   beforeEach(async () => {
@@ -17,7 +19,9 @@ export function BlockingCommands(t: Generic): void {
     await r().zadd("{szap}bar", [0, "c", 1, "d", 2, "e"]);
   });
 
-  function toProtocol(obj: string | string[]): string {
+  type Obj = string | Obj[];
+
+  function toProtocol(obj: Obj): string {
     if (Array.isArray(obj)) return `*${obj.length}\r\n${obj.map((e) => toProtocol(e)).join("")}`;
     return `$${obj.length}\r\n${obj}\r\n`;
   }
@@ -29,9 +33,37 @@ export function BlockingCommands(t: Generic): void {
 
   function buildMockCommands(options: { delay?: number } = {}): Commands {
     return {
+      blmove: async (...args) => {
+        if (options.delay != null) await rbFSleep(options.delay);
+        return toProtocol(args.at(-1)!);
+      },
       blmovem: async (...args) => {
         if (options.delay != null) await rbFSleep(options.delay);
         return toProtocol([args[4]]);
+      },
+      blpop: async (...args) => {
+        if (options.delay != null) await rbFSleep(options.delay);
+        return toProtocol([args[0], args.at(-1)!]);
+      },
+      brpop: async (...args) => {
+        if (options.delay != null) await rbFSleep(options.delay);
+        return toProtocol([args[0], args.at(-1)!]);
+      },
+      brpoplpush: async (...args) => {
+        if (options.delay != null) await rbFSleep(options.delay);
+        return toProtocol(args.at(-1)!);
+      },
+      bzmove: async (...args) => {
+        if (options.delay != null) await rbFSleep(options.delay);
+        return toProtocol([[args[3], "0"]]);
+      },
+      bzpopmax: async (...args) => {
+        if (options.delay != null) await rbFSleep(options.delay);
+        return toProtocol([args[0], args.at(-1)!]);
+      },
+      bzpopmin: async (...args) => {
+        if (options.delay != null) await rbFSleep(options.delay);
+        return toProtocol([args[0], args.at(-1)!]);
       },
     };
   }
@@ -95,4 +127,6 @@ export function BlockingCommands(t: Generic): void {
         r().blmovem("{zap}foo", "{zap}bar", "LEFT", "RIGHT", { order: "BULK" }),
       ).rejects.toThrow(ArgumentError);
     }));
+
+  return { mock };
 }

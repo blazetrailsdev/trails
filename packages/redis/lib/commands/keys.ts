@@ -1,5 +1,6 @@
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { Block } from "../client.js";
 import type { CommandHost, Key } from "../commands.js";
@@ -257,8 +258,20 @@ export const Keys = {
     return Keys._sort.call(this, "sort", key, options);
   },
 
-  sortRo(this: CommandHost, key: Key, options: Omit<SortOptions, "store"> = {}): Promise<unknown> {
-    return Keys._sort.call(this, "sort_ro", key, options);
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  sortRo(
+    this: CommandHost,
+    key: Key,
+    {
+      by = null,
+      limit = null,
+      get = null,
+      order = null,
+      ...keywordHash
+    }: Omit<SortOptions, "store"> = {},
+  ): Promise<unknown> {
+    rbGetKwargs(keywordHash, []);
+    return Keys._sort.call(this, "sort_ro", key, { by, limit, get, order });
   },
 
   type(this: CommandHost, key: Key): Promise<string> {
