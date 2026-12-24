@@ -202,7 +202,7 @@ describe("a repository that is one gem", () => {
   }, 300_000);
 
   it("names the register it wrote by its path at the root", async () => {
-    const pin = await parity("api:pins:pin --prune");
+    const pin = await parity("parity:api:pins:pin --prune");
     expect(pin).toEqual({ code: 0, output: expect.stringContaining("Wrote parity/body-pins.") });
   }, 60_000);
 
