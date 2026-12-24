@@ -1,5 +1,6 @@
 import { Time } from "@blazetrails/date";
 import { fixDiv, toI } from "@blazetrails/ruby-compat/numeric";
+import { rbObjClass } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { OTP, type OTPOptions } from "./otp.js";
 import "./otp/uri.js";
@@ -71,9 +72,9 @@ export class TOTP extends OTP {
 
   /** @internal */
   private timeint(time: TimeLike): number {
-    if (!(time instanceof Time)) return toI(time) as number;
+    if (rbObjClass(time) !== Time) return toI(time) as number;
 
-    return time.utc().toI();
+    return (time as Time).utc().toI();
   }
 
   /** @internal */

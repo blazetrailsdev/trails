@@ -70,6 +70,20 @@ describe("OTP", () => {
     expect(() => new ROTP.HOTP(SECRET).at(NaN)).toThrow(error);
   });
 
+  it("raises on a fractional counter", () => {
+    expect(() => new ROTP.HOTP(SECRET).at(1.5)).toThrow(
+      new NoMethodError("undefined method '&' for an instance of Float"),
+    );
+  });
+
+  it("generates the gem's codes for 16 digits and more", () => {
+    const at = (digits: number, count: number) => new ROTP.HOTP(SECRET, { digits }).at(count);
+    expect(at(16, 1)).toBe("0000001094287082");
+    expect(at(16, 3)).toBe("0000001726969429");
+    expect(at(17, 3)).toBe("00000001726969429");
+    expect(at(25, 3)).toBe("0000000000000001726969429");
+  });
+
   it("raises on an unknown digest", () => {
     expect(() => new ROTP.TOTP(SECRET, { digest: "nope" }).at(1)).toThrow(RuntimeError);
   });
@@ -131,6 +145,17 @@ describe("TOTP#verify", () => {
     expect(totp.at(zoned)).toBe(code);
     expect(totp.verify(code, { at: zoned, after: zoned.minus(hours(1)) })).toBe(1_111_111_110);
     expect(totp.verify(code, { at: zoned, after: zoned })).toBeNull();
+  });
+
+  it("converts a Time to UTC, but leaves an instance of a subclass alone", () => {
+    class SubTime extends Time {}
+    const time = Time.at(59, { in: "+09:00" });
+    expect(totp.at(time)).toBe("287082");
+    expect(time.utcOffset).toBe(0);
+
+    const sub = Object.setPrototypeOf(Time.at(59, { in: "+09:00" }), SubTime.prototype) as SubTime;
+    expect(totp.at(sub)).toBe("287082");
+    expect(sub.utcOffset).toBe(32400);
   });
 
   it("checks the current time when at is not given", () => {

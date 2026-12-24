@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { Base32 } from "./base32.js";
@@ -54,7 +55,9 @@ export class OTP {
       ((hmac[offset + 1] & 0xff) << 16) |
       ((hmac[offset + 2] & 0xff) << 8) |
       (hmac[offset + 3] & 0xff);
-    const codeStr = String(10 ** this.digits + (code % 10 ** this.digits));
+    const codeStr = String(
+      10n ** BigInt(this.digits) + (BigInt(code) % 10n ** BigInt(this.digits)),
+    );
     return codeStr.slice(-this.digits);
   }
 
@@ -70,10 +73,17 @@ export class OTP {
     return Base32.decode(this.secret);
   }
 
-  /** @internal */
+  /**
+   * @inventedArm if — PERMANENT
+   * @internal
+   */
   private intToBytestring(int: number | bigint, padding = 8): Uint8Array {
     if (!(int >= 0)) {
       throw new ArgumentError("#int_to_bytestring requires a positive number");
+    }
+
+    if (typeof int === "number" && !Number.isInteger(int)) {
+      throw new NoMethodError("undefined method '&' for an instance of Float");
     }
 
     int = BigInt(int);
