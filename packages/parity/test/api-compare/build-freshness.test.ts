@@ -14,6 +14,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import {
   ensureFreshBuild,
@@ -22,6 +23,7 @@ import {
   staleBuilds,
   staleBuildMessage,
   manifestIsStale,
+  railsManifestIsStale,
   sourceDigest,
   sourceDigestPath,
 } from "../../lib/api-compare/build-freshness.js";
@@ -520,5 +522,50 @@ describe("ensureFreshBuild", () => {
     await expect(ensureFreshBuild([rootFor(packagesDir, "arel")], {}, typeBuild)).rejects.toThrow(
       "error TS1: no",
     );
+  });
+});
+
+describe("railsManifestIsStale", () => {
+  const LONG_AGO = 1000;
+
+  function extracted(root: string): { manifest: string; inputs: string[] } {
+    const inputs = ["sources.lock.json", "sources.ts", "extract-ruby-api.rb"].map((name) => {
+      const file = path.join(root, name);
+      fs.writeFileSync(file, `${name}\n`);
+      return file;
+    });
+    const hash = createHash("sha256");
+    for (const input of inputs) hash.update(fs.readFileSync(input));
+    const manifest = path.join(root, "rails-api.json");
+    const inputsHash = hash.digest("hex").slice(0, 16);
+    const header = { source: "ruby", generatedAt: "", extractorHash: "0", inputsHash };
+    fs.writeFileSync(manifest, JSON.stringify({ ...header, packages: {} }, null, 2));
+    return { manifest, inputs };
+  }
+
+  it("is true once the lockfile is pinned anew", async () => {
+    const { manifest, inputs } = extracted(mkTmp());
+    expect(await railsManifestIsStale(manifest, inputs)).toBe(false);
+    fs.writeFileSync(inputs[0], "another sha\n");
+    expect(await railsManifestIsStale(manifest, inputs)).toBe(true);
+  });
+
+  it("is false for a CI cache restore, whose manifest is older than the checkout", async () => {
+    const { manifest, inputs } = extracted(mkTmp());
+    fs.utimesSync(manifest, LONG_AGO, LONG_AGO);
+    expect(await railsManifestIsStale(manifest, inputs)).toBe(false);
+  });
+
+  it("is true for a manifest that records no inputs, or an input that is gone", async () => {
+    const root = mkTmp();
+    const { manifest, inputs } = extracted(root);
+    fs.rmSync(inputs[1]);
+    expect(await railsManifestIsStale(manifest, inputs)).toBe(true);
+    fs.writeFileSync(manifest, '{"source":"ruby","packages":{}}');
+    expect(await railsManifestIsStale(manifest, [inputs[0]])).toBe(true);
+  });
+
+  it("is false when the manifest does not exist", async () => {
+    expect(await railsManifestIsStale(path.join(mkTmp(), "absent.json"), [])).toBe(false);
   });
 });

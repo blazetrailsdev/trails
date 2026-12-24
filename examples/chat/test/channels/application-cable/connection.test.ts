@@ -41,15 +41,15 @@ describe("ApplicationCable::ConnectionTest", () => {
     await t().assertRejectConnection(() => t().connect());
   });
 
-  // CONVERGEABLE actioncable-connection-test-socket-rails-8-2
+  // PERMANENT-SKIP: needs the Rails 8.2 connection-test socket; trails targets Rails 8.1.4.1.
   it.skip("closes once its session has ended without it hearing", () => {});
 
-  // CONVERGEABLE actioncable-connection-test-socket-rails-8-2
+  // PERMANENT-SKIP: needs the Rails 8.2 connection-test socket; trails targets Rails 8.1.4.1.
   it.skip("keeps checking its session while open", () => {});
 
-  // CONVERGEABLE actioncable-connection-test-socket-rails-8-2
+  // PERMANENT-SKIP: needs the Rails 8.2 connection-test socket; trails targets Rails 8.1.4.1.
   it.skip("checks its session at most once a minute", () => {});
 
-  // CONVERGEABLE actioncable-connection-test-socket-rails-8-2
+  // PERMANENT-SKIP: needs the Rails 8.2 connection-test socket; trails targets Rails 8.1.4.1.
   it.skip("a rejected connection's heartbeat doesn't fail", () => {});
 });

@@ -19,6 +19,7 @@
  * Hard rules: no node:* imports, async fs only, no third-party runtime deps.
  */
 
+import { unreadableArtifactMessage } from "./gate-regen.js";
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import { parityConfig } from "../root.js";
 import * as fs from "fs/promises";
@@ -49,6 +50,11 @@ export async function main(argv: string[]): Promise<number> {
   const tighten = argv.includes("--tighten");
   const scope = scopeOf(argv);
   const file = path.join(OUTPUT_DIR, "api-comparison.json");
+  const unreadable = await unreadableArtifactMessage("predicate-kind gate", file, process.env);
+  if (unreadable !== null) {
+    console.error(unreadable);
+    return 1;
+  }
   const { results } = JSON.parse(await fs.readFile(file, "utf-8")) as ApiComparison;
   if (scope !== null) {
     const measured = results.map((r) => r.package);

@@ -52,8 +52,16 @@ import { createRequire } from "module";
 import { promisify } from "util";
 import { createHash } from "crypto";
 import ts from "typescript-5";
-import { APP_PACKAGE_ROOTS, apiComparePackageRoots, packageDirPath, ROOT_DIR } from "./config.js";
+import {
+  APP_PACKAGE_ROOTS,
+  OUTPUT_DIR,
+  apiComparePackageRoots,
+  packageDirPath,
+  ROOT_DIR,
+} from "./config.js";
 import type { PackageRoots } from "./config.js";
+import { packageParityConfigFiles, vendoredSourceFiles } from "../config.js";
+import { parityConfig } from "../root.js";
 
 /**
  * Reported for a project that has no `dist` at all. Not one of tsc's statuses —
@@ -316,6 +324,74 @@ export async function sourceDigest(roots: readonly PackageRoots[]): Promise<stri
   );
   entries.sort();
   return createHash("sha1").update(entries.join("\n")).digest("hex");
+}
+
+/** The files `extract-ruby-api.rb`'s `ruby_api_inputs` hashes into `inputsHash`, in its order. */
+export function rubyApiInputs(): string[] {
+  return [
+    ...vendoredSourceFiles(parityConfig, ROOT_DIR),
+    path.join(ROOT_DIR, "parity.config.ts"),
+    ...packageParityConfigFiles(ROOT_DIR),
+    path.join(import.meta.dirname, "../vendored-sources.ts"),
+    path.join(import.meta.dirname, "extract-ruby-api.rb"),
+  ];
+}
+
+const INPUTS_HASH = /"inputsHash":\s*"([0-9a-f]+)"/;
+
+/**
+ * Whether the Ruby manifest at `manifestPath` was extracted from other inputs
+ * than this checkout's: the lockfile that pins the vendored sources, the
+ * configs that name their paths, and the extractor.
+ *
+ * The oracle is the `inputsHash` the extractor stamps into the manifest and no
+ * mtime: CI restores both the clones and this manifest from an `actions/cache`
+ * tarball with their archive mtimes, under inputs the checkout has just
+ * written. A missing manifest is not stale; the caller has a better error for
+ * that.
+ */
+export async function railsManifestIsStale(
+  manifestPath: string,
+  inputs: readonly string[] = rubyApiInputs(),
+): Promise<boolean> {
+  const handle = await fs.open(manifestPath, "r").catch(() => null);
+  if (handle === null) return false;
+  let header: string;
+  try {
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(4096), 0, 4096, 0);
+    header = buffer.toString("utf8", 0, bytesRead);
+  } finally {
+    await handle.close();
+  }
+  const contents = await Promise.all(inputs.map((file) => fs.readFile(file).catch(() => null)));
+  const hash = createHash("sha256");
+  for (const content of contents) {
+    if (content === null) return true;
+    hash.update(content);
+  }
+  return INPUTS_HASH.exec(header)?.[1] !== hash.digest("hex").slice(0, 16);
+}
+
+/** Why the two manifests in {@link OUTPUT_DIR} cannot be measured, or `null` when they can. */
+export async function staleManifestsMessage(
+  env: Record<string, string | undefined>,
+): Promise<string | null> {
+  if (env.API_COMPARE_ALLOW_STALE_BUILD === "1") return null;
+  const [ts, rails] = await Promise.all([
+    manifestIsStale(path.join(OUTPUT_DIR, "ts-api.json"), apiComparePackageRoots()),
+    railsManifestIsStale(path.join(OUTPUT_DIR, "rails-api.json")),
+  ]);
+  const reasons = [
+    ...(ts ? ["output/ts-api.json predates the api-compared package sources."] : []),
+    ...(rails
+      ? [
+          "output/rails-api.json was extracted from another lockfile, parity config or\n" +
+            "extractor than this checkout's.",
+        ]
+      : []),
+  ];
+  if (reasons.length === 0) return null;
+  return `${reasons.join("\n")}\nRun \`pnpm parity:api\` to regenerate the manifests before measuring.`;
 }
 
 async function sourceFiles(dir: string, rel: string): Promise<[string, string][]> {

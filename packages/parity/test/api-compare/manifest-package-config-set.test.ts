@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { rubyApiInputs } from "../../lib/api-compare/class-paths.js";
+import { rubyApiInputs } from "../../lib/api-compare/build-freshness.js";
 import { ROOT_DIR } from "../../lib/api-compare/config.js";
 import { railsOutputFresh } from "../../lib/api-compare/orchestrate.js";
 

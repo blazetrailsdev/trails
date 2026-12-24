@@ -22,7 +22,8 @@
  *   pnpm tsx packages/parity/lib/api-compare/lint-arm-throws.ts            # gate (CI)
  *   pnpm tsx packages/parity/lib/api-compare/lint-arm-throws.ts --tighten  # narrow marks
  *
- * Run `pnpm parity:api --calls` first so output/call-skeletons.json is fresh.
+ * Run `pnpm parity:api --calls` first: the gate refuses an output/call-skeletons.json
+ * that is missing or older than the sources, unless API_COMPARE_ALLOW_STALE_BUILD=1.
  *
  * Hard rules: no node:* imports, async fs only, no third-party runtime deps.
  */
@@ -31,6 +32,7 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { OUTPUT_DIR } from "./config.js";
+import { unreadableArtifactMessage } from "./gate-regen.js";
 import { scopeMismatch, scopeOf, scopedMarks } from "./scope.js";
 import { compareArms, staleArmReceipts, type SkeletonArtifact } from "./report-arms.js";
 import { TAG as INVENTED_ARM_TAG } from "./invented-arm-tags.js";
@@ -51,14 +53,25 @@ import {
 
 export const description = "gate the missing-throw arm ratchet (--tighten narrows the marks)";
 
+const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-skeletons.json");
+
 async function readArtifact(): Promise<SkeletonArtifact> {
-  const file = path.join(OUTPUT_DIR, "call-skeletons.json");
-  return JSON.parse(await fs.readFile(file, "utf-8")) as SkeletonArtifact;
+  return JSON.parse(await fs.readFile(ARTIFACT_PATH, "utf-8")) as SkeletonArtifact;
 }
 
 export async function main(argv: string[]): Promise<number> {
   const tighten = argv.includes("--tighten");
   const scope = scopeOf(argv);
+  const unreadable = await unreadableArtifactMessage(
+    "arm-throw gate",
+    ARTIFACT_PATH,
+    process.env,
+    "pnpm parity:api --calls",
+  );
+  if (unreadable !== null) {
+    console.error(unreadable);
+    return 1;
+  }
   const artifact = await readArtifact();
 
   if (scope !== null) {

@@ -38,7 +38,7 @@ export const GATES: readonly [string, Gate, string[], boolean][] = [
     "lint-extra-surface-ratchet.ts",
     (argv, manifests) =>
       extraRatchet(argv, { ...manifests, ruby: structuredClone(manifests.ruby) }),
-    [],
+    ["--no-tags"],
     true,
   ],
   ["report-void-returns.ts", voidReturns, ["--gate"], true],

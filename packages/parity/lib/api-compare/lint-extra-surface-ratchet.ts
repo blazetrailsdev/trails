@@ -18,6 +18,10 @@
  *   - INTERNAL — a gated package's `@internal` count rose above its mark in
  *     extra-surface-internal-mark.json (RFC 0120), which would be surface
  *     relabelled `@internal` to leave the measured population;
+ *   - TAGS — a `@noRailsEquivalent` tag `extra-surface.ts` fails on: one that is
+ *     stale, redundant, states no permanence or heads a file Rails has. CI runs
+ *     that report as its own step and passes `--no-tags` here, so this gate
+ *     answers for it locally;
  *   - STRANDED — a mark row for a rowless package, which carries none by
  *     construction;
  *   - STALE — a mark left ABOVE the current measurement. The mark only
@@ -43,10 +47,10 @@ import type { Manifests } from "./manifests.js";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { OUTPUT_DIR, apiComparePackageRoots } from "./config.js";
-import { manifestIsStale } from "./build-freshness.js";
+import { OUTPUT_DIR } from "./config.js";
+import { staleManifestsMessage } from "./build-freshness.js";
 import type { ApiManifest } from "@blazetrails/parity/types";
-import { buildReport, loadConcernHooks } from "./extra-surface.js";
+import { buildReport, loadConcernHooks, tagFailures } from "./extra-surface.js";
 import { staleMarkFailure } from "./param-name-mark.js";
 import { scopeMismatch, scopeOf, scopedMarks } from "./scope.js";
 import {
@@ -89,14 +93,9 @@ async function readManifest(name: string): Promise<ApiManifest> {
 export async function main(argv: string[], manifests?: Manifests): Promise<number> {
   const tighten = argv.includes("--tighten");
   const scope = scopeOf(argv);
-  if (
-    process.env.API_COMPARE_ALLOW_STALE_BUILD !== "1" &&
-    (await manifestIsStale(path.join(OUTPUT_DIR, "ts-api.json"), apiComparePackageRoots()))
-  ) {
-    console.error(
-      "\nextra-surface gate: output/ts-api.json predates the api-compared package sources.\n" +
-        "Run `pnpm parity:api` to regenerate the manifests before gating.\n",
-    );
+  const staleManifests = await staleManifestsMessage(process.env);
+  if (staleManifests !== null) {
+    console.error(`\nextra-surface gate: ${staleManifests}\n`);
     return 1;
   }
   const ruby = manifests?.ruby ?? (await readManifest("rails-api.json"));
@@ -120,6 +119,8 @@ export async function main(argv: string[], manifests?: Manifests): Promise<numbe
     topN: 0,
     concernHooks: await loadConcernHooks(ruby, scope),
   });
+  const tags = tighten || argv.includes("--no-tags") ? [] : tagFailures(report);
+  for (const failure of tags) console.error(failure);
   const ledgered = withoutRemoved(report.packages, await loadLedgerScope(undefined, ruby));
   console.log(renderSkipped("extra-surface gate", ledgered.skipped));
   const staleConstants = staleConstantRows(
@@ -274,6 +275,7 @@ export async function main(argv: string[], manifests?: Manifests): Promise<numbe
     console.error(staleFailure);
     return 1;
   }
+  if (tags.length > 0) return 1;
   const taggedOnly = new Set<string>(TAGGED_ONLY_PACKAGES);
   const rowless = new Set<string>(ROWLESS_PACKAGES);
   const summary = Object.entries(current)

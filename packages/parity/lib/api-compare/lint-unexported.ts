@@ -33,6 +33,7 @@ import { readFile, readdir, stat } from "fs/promises";
 import { fileURLToPath } from "url";
 import { OUTPUT_DIR, PACKAGE_DIR_OVERRIDES, packageDirPath, packageSrcDir } from "./config.js";
 import { exceedances, staleMarks, tightened } from "./lint-ambiguous-parents.js";
+import { unreadableArtifactMessage } from "./gate-regen.js";
 import { scopeOf, scopedMarks } from "./scope.js";
 
 export const description =
@@ -321,6 +322,15 @@ export async function unexported(
 export async function main(argv: string[], manifests?: Manifests): Promise<number> {
   const scope = scopeOf(argv);
   const tighten = argv.includes("--tighten");
+  const unreadable = await unreadableArtifactMessage(
+    "exports gate",
+    path.join(OUTPUT_DIR, "api-comparison.json"),
+    process.env,
+  );
+  if (unreadable !== null) {
+    console.error(unreadable);
+    return 1;
+  }
   const rows = await unexported(scope, manifests);
   const current = Object.fromEntries(Object.entries(rows).map(([pkg, r]) => [pkg, r.length]));
   const marks = scopedMarks(await readPackageMarks<number>(MARK_GATE, parityConfig), scope);
