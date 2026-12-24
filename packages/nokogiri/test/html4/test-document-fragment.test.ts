@@ -12,7 +12,9 @@ const EUC_JP_INPUT = forceEncoding(
   "EUC-JP",
 );
 
-type Html4Document = InstanceType<typeof HTML4.Document>;
+const { Document, DocumentFragment } = HTML4;
+
+type Html4Document = InstanceType<typeof Document>;
 type ParseOptions = InstanceType<typeof XML.ParseOptions>;
 
 describe("TestDocumentFragment", () => {
@@ -21,16 +23,16 @@ describe("TestDocumentFragment", () => {
 
     it("ascii 8bit encoding", () => {
       const s = new TextEncoder().encode("hello");
-      expect(HTML4.DocumentFragment.parse(s).toHtml()).toBe("hello");
+      expect(DocumentFragment.parse(s).toHtml()).toBe("hello");
     });
 
     it("unlink empty document", () => {
-      const frag = HTML4.DocumentFragment.parse("").unlink();
+      const frag = DocumentFragment.parse("").unlink();
       expect(frag.parent).toBeNull();
     });
 
     it("colons are not removed", () => {
-      const doc = HTML4.DocumentFragment.parse("<span>3:30pm</span>");
+      const doc = DocumentFragment.parse("<span>3:30pm</span>");
       expect(doc.toString()).toMatch(/3:30/);
     });
 
@@ -55,22 +57,22 @@ describe("TestDocumentFragment", () => {
     });
 
     it("new", () => {
-      expect(new HTML4.DocumentFragment(parseHtml())).toBeTruthy();
+      expect(new DocumentFragment(parseHtml())).toBeTruthy();
     });
 
     it("body fragment should contain body", () => {
-      const fragment = HTML4.DocumentFragment.parse("  <body><div>foo</div></body>");
+      const fragment = DocumentFragment.parse("  <body><div>foo</div></body>");
       expect(fragment.toString()).toMatch(/^<body>/);
     });
 
     it("nonbody fragment should not contain body", () => {
-      const fragment = HTML4.DocumentFragment.parse("<div>foo</div>");
+      const fragment = DocumentFragment.parse("<div>foo</div>");
       expect(fragment.toString()).toMatch(/^<div>/);
     });
 
     it("fragment should have document", () => {
       const html = parseHtml();
-      const fragment = new HTML4.DocumentFragment(html);
+      const fragment = new DocumentFragment(html);
       expect(fragment.document).toBe(html);
     });
 
@@ -85,13 +87,13 @@ describe("TestDocumentFragment", () => {
     });
 
     it("name", () => {
-      const fragment = new HTML4.DocumentFragment(parseHtml());
+      const fragment = new DocumentFragment(parseHtml());
       expect(fragment.name).toBe("#document-fragment");
     });
 
     it("static method", () => {
-      const fragment = HTML4.DocumentFragment.parse("<div>a</div>");
-      expect(fragment).toBeExactInstanceOf(HTML4.DocumentFragment);
+      const fragment = DocumentFragment.parse("<div>a</div>");
+      expect(fragment).toBeExactInstanceOf(DocumentFragment);
     });
 
     it("html fragment", () => {
@@ -100,106 +102,102 @@ describe("TestDocumentFragment", () => {
     });
 
     it("html fragment has outer text", () => {
-      const fragment = new HTML4.Document().fragment("a<div>b</div>c");
+      const fragment = new Document().fragment("a<div>b</div>c");
       expect(fragment.toString()).toBe("a<div>b</div>c");
     });
 
     it("html fragment case insensitivity", () => {
-      const fragment = new HTML4.Document().fragment("<Div>b</Div>");
+      const fragment = new Document().fragment("<Div>b</Div>");
       expect(fragment.toString()).toBe("<div>b</div>");
     });
 
     it("html fragment with leading whitespace", () => {
-      const fragment = new HTML4.Document().fragment("     <div>b</div>  ");
+      const fragment = new Document().fragment("     <div>b</div>  ");
       expect(fragment.toString()).toMatch(/ {5}<div>b<\/div> */);
     });
 
     it("html fragment with leading whitespace and newline", () => {
-      const fragment = new HTML4.Document().fragment("     \n<div>b</div>  ");
+      const fragment = new Document().fragment("     \n<div>b</div>  ");
       expect(fragment.toString()).toMatch(/ {5}\n<div>b<\/div> */);
     });
 
     it("html fragment with input and intermediate whitespace", () => {
       const doc = '<label>Label</label><input type="text"> <span>span</span>';
-      const fragment = new HTML4.Document().fragment(doc);
+      const fragment = new Document().fragment(doc);
       expect(fragment.toString()).toBe('<label>Label</label><input type="text"> <span>span</span>');
     });
 
     it("html fragment with leading text and newline", () => {
-      const fragment = new HTML4.Document().fragment("First line\nSecond line<br>Broken line");
+      const fragment = new Document().fragment("First line\nSecond line<br>Broken line");
       expect(fragment.toString()).toBe("First line\nSecond line<br>Broken line");
     });
 
     it("html fragment with leading whitespace and text and newline", () => {
-      const fragment = new HTML4.Document().fragment("  First line\nSecond line<br>Broken line");
+      const fragment = new Document().fragment("  First line\nSecond line<br>Broken line");
       expect(fragment.toString()).toBe("  First line\nSecond line<br>Broken line");
     });
 
     it("html fragment with leading entity", () => {
       const failed = "&quot;test<br/>test&quot;";
-      const fragment = HTML4.DocumentFragment.parse(failed);
+      const fragment = DocumentFragment.parse(failed);
       expect(fragment.toHtml()).toBe('"test<br>test"');
     });
 
     it("to s", () => {
       const doc = "<span>foo<br></span><span>bar</span>";
-      const fragment = new HTML4.Document().fragment(doc);
+      const fragment = new Document().fragment(doc);
       expect(fragment.toString()).toBe("<span>foo<br></span><span>bar</span>");
     });
 
     it("to html", () => {
       const doc = "<span>foo<br></span><span>bar</span>";
-      const fragment = new HTML4.Document().fragment(doc);
+      const fragment = new Document().fragment(doc);
       expect(fragment.toHtml()).toBe("<span>foo<br></span><span>bar</span>");
     });
 
     it("to xhtml", () => {
       const doc = "<span>foo<br></span><span>bar</span><p></p>";
-      const fragment = new HTML4.Document().fragment(doc);
+      const fragment = new Document().fragment(doc);
       expect(fragment.toXhtml()).toBe("<span>foo<br /></span><span>bar</span><p></p>");
     });
 
     it("to xml", () => {
       const doc = "<span>foo<br></span><span>bar</span>";
-      const fragment = new HTML4.Document().fragment(doc);
+      const fragment = new Document().fragment(doc);
       expect(fragment.toXml()).toBe("<span>foo<br/></span><span>bar</span>");
     });
 
     it("element with xmlns attribute and child element", () => {
       const html = '<p xmlns="foo"><bad>x</bad></p>';
-      const fragment = HTML4.DocumentFragment.parse(html);
+      const fragment = DocumentFragment.parse(html);
       expect(fragment.toHtml()).toBe(html);
       expect(fragment.atCss("bad")!.text()).toBe("x");
     });
 
     it("fragment script tag with cdata", () => {
-      const doc = new HTML4.Document();
+      const doc = new Document();
       const fragment = doc.fragment("<script>var foo = 'bar';</script>");
       expect(fragment.toString()).toBe("<script>var foo = 'bar';</script>");
     });
 
     it("fragment with comment", () => {
-      const doc = new HTML4.Document();
+      const doc = new Document();
       const fragment = doc.fragment("<p>hello<!-- your ad here --></p>");
       expect(fragment.toString()).toBe("<p>hello<!-- your ad here --></p>");
     });
 
     it("element children counts", () => {
-      const doc = HTML4.DocumentFragment.parse("   <div>  </div>\n   ");
+      const doc = DocumentFragment.parse("   <div>  </div>\n   ");
       expect(doc.elementChildren.length).toBe(1);
     });
 
     it("malformed fragment is corrected", () => {
-      const fragment = HTML4.DocumentFragment.parse("<div </div>");
+      const fragment = DocumentFragment.parse("<div </div>");
 
       expect(
-        fragment.deconstruct().map((node) => ({
-          name: node.name,
-          attributes: (node.attributeNodes as InstanceType<typeof XML.Attr>[]).map((attr) => ({
-            name: attr.name,
-            value: attr.value,
-          })),
-        })),
+        fragment
+          .deconstruct()
+          .map(({ name, attributeNodes }) => ({ name, attributes: attributeNodes })),
       ).toMatchObject([
         {
           name: "div",
@@ -212,41 +210,35 @@ describe("TestDocumentFragment", () => {
     });
 
     it.fails("malformed html5 fragment serializes like gumbo", () => {
-      const fragment = HTML4.DocumentFragment.parse("<div </div>");
-
+      const fragment = DocumentFragment.parse("<div </div>");
       expect(fragment.toString()).toBe('<div <="" div=""></div>');
     });
 
     it("unclosed script tag", () => {
-      const fragment = HTML4.DocumentFragment.parse("foo <script>bar");
+      const fragment = DocumentFragment.parse("foo <script>bar");
       expect(fragment.toHtml()).toBe("foo <script>bar</script>");
     });
 
     it("error propagation on fragment parse", () => {
-      const frag = HTML4.DocumentFragment.parse("<hello>oh, hello there</goodbye>");
+      const frag = DocumentFragment.parse("<hello>oh, hello there</goodbye>");
       expect(frag.errors).not.toHaveLength(0);
     });
 
     it("error propagation on fragment parse in node context", () => {
-      const doc = HTML4.Document.parse("<html><body><div></div></body></html>");
+      const doc = Document.parse("<html><body><div></div></body></html>");
       const contextNode = doc.atCss("div");
-      const frag = new HTML4.DocumentFragment(doc, "<hello>oh, hello there</goodbye>", contextNode);
+      const frag = new DocumentFragment(doc, "<hello>oh, hello there</goodbye>", contextNode);
       expect(frag.errors).not.toHaveLength(0);
     });
 
     it("error propagation on fragment parse in node context should not include preexisting errors", () => {
-      const doc = HTML4.Document.parse("<html><body><div></jimmy></body></html>");
+      const doc = Document.parse("<html><body><div></jimmy></body></html>");
       expect(doc.errors).not.toHaveLength(0);
       const docErrors = doc.errors.map(String);
 
       const contextNode = doc.atCss("div");
-      const frag = new HTML4.DocumentFragment(
-        doc,
-        "<hello>oh, hello there.</goodbye>",
-        contextNode,
-      );
+      const frag = new DocumentFragment(doc, "<hello>oh, hello there.</goodbye>", contextNode);
       expect(frag.errors).not.toHaveLength(0);
-
       expect(
         !frag.errors.some((err) => docErrors.includes(String(err))),
         "errors should not include pre-existing document errors",
@@ -268,28 +260,26 @@ describe("TestDocumentFragment", () => {
       const node2 = frag2.atCss("#unique")!;
       const originalErrors1 = rbObjDup(frag1.errors);
       const originalErrors2 = rbObjDup(frag2.errors);
-
       expect(originalErrors1).not.toHaveLength(0);
       expect(originalErrors2).not.toHaveLength(0);
 
       node1.addChild(node2);
-
       expect(frag1.errors).toEqual(originalErrors1);
       expect(frag2.errors).toEqual(originalErrors2);
     });
 
     it("dup should create an html document fragment", () => {
-      const original = HTML4.DocumentFragment.parse("<div><p>hello</p></div>");
+      const original = DocumentFragment.parse("<div><p>hello</p></div>");
       const duplicate = original.dup();
-      expect(duplicate).toBeExactInstanceOf(HTML4.DocumentFragment);
+      expect(duplicate).toBeExactInstanceOf(DocumentFragment);
     });
 
     it("parse with io", () => {
-      let fragment = HTML4.DocumentFragment.parse(new StringIO("<div>hello</div>"), "UTF-8");
-      expect(fragment).toBeExactInstanceOf(HTML4.DocumentFragment);
+      let fragment = DocumentFragment.parse(new StringIO("<div>hello</div>"), "UTF-8");
+      expect(fragment).toBeExactInstanceOf(DocumentFragment);
       expect(fragment.toString()).toBe("<div>hello</div>");
 
-      fragment = HTML4.DocumentFragment.parse(new StringIO("<div>hello</div>"));
+      fragment = DocumentFragment.parse(new StringIO("<div>hello</div>"));
       expect(fragment.toString()).toBe("<div>hello</div>");
     });
 
@@ -315,7 +305,7 @@ describe("TestDocumentFragment", () => {
         it("parses an encoded string", () => {
           const input = EUC_JP_INPUT;
 
-          const fragment = HTML4.DocumentFragment.parse(input);
+          const fragment = DocumentFragment.parse(input);
           expect((fragment.document as Html4Document).encoding).toBe("EUC-JP");
           expect(fragment.content).toBe("こんにちは！");
         });
@@ -323,7 +313,7 @@ describe("TestDocumentFragment", () => {
         it("returns a string matching the passed encoding", () => {
           const input = "<div>hello world</div>";
 
-          const fragment = HTML4.DocumentFragment.parse(input, "ISO-8859-1");
+          const fragment = DocumentFragment.parse(input, "ISO-8859-1");
           expect((fragment.document as Html4Document).encoding).toBe("ISO-8859-1");
           expect(fragment.content).toBe("hello world");
         });
@@ -331,7 +321,7 @@ describe("TestDocumentFragment", () => {
         it("returns a string matching an encoding passed with kwargs", () => {
           const input = "<div>hello world</div>";
 
-          const fragment = HTML4.DocumentFragment.parse(input, { encoding: "ISO-8859-1" });
+          const fragment = DocumentFragment.parse(input, { encoding: "ISO-8859-1" });
           expect((fragment.document as Html4Document).encoding).toBe("ISO-8859-1");
           expect(fragment.content).toBe("hello world");
         });
@@ -362,21 +352,18 @@ describe("TestDocumentFragment", () => {
       describe("HTML4.fragment", () => {
         it("has reasonable defaults", () => {
           const frag = HTML4.fragment(input);
-
           expect(frag.toHtml()).toBe("<div>foo</div>");
           expect(frag.parseOptions).toEqual(html4Default);
         });
 
         it("accepts options", () => {
           const frag = HTML4.fragment(input, null, html4Huge);
-
           expect(frag.toHtml()).toBe("<div>foo</div>");
           expect(frag.parseOptions).toEqual(html4Huge);
         });
 
         it("accepts options as kwargs", () => {
-          const frag = HTML4.DocumentFragment.parse(input, { options: html4Huge });
-
+          const frag = DocumentFragment.parse(input, { options: html4Huge });
           expect(frag.toHtml()).toBe("<div>foo</div>");
           expect(frag.parseOptions).toEqual(html4Huge);
         });
@@ -387,7 +374,6 @@ describe("TestDocumentFragment", () => {
             defaultConfig = rbObjDup(config);
             config.huge();
           });
-
           expect(defaultConfig).toEqual(html4Default);
           expect(defaultConfig!.isHuge()).toBeFalsy();
           expect(frag.parseOptions!.isHuge()).toBeTruthy();
@@ -396,26 +382,23 @@ describe("TestDocumentFragment", () => {
 
       describe("HTML4::DocumentFragment.parse", () => {
         it("has reasonable defaults", () => {
-          const frag = HTML4.DocumentFragment.parse(input);
-
+          const frag = DocumentFragment.parse(input);
           expect(frag.toHtml()).toBe("<div>foo</div>");
           expect(frag.parseOptions).toEqual(html4Default);
         });
 
         it("accepts options", () => {
-          const frag = HTML4.DocumentFragment.parse(input, null, html4Huge);
-
+          const frag = DocumentFragment.parse(input, null, html4Huge);
           expect(frag.toHtml()).toBe("<div>foo</div>");
           expect(frag.parseOptions).toEqual(html4Huge);
         });
 
         it("takes a config block", () => {
           let defaultConfig: ParseOptions | null = null;
-          const frag = HTML4.DocumentFragment.parse(input, undefined, undefined, (config) => {
+          const frag = DocumentFragment.parse(input, undefined, undefined, (config) => {
             defaultConfig = rbObjDup(config);
             config.huge();
           });
-
           expect(defaultConfig).toEqual(html4Default);
           expect(defaultConfig!.isHuge()).toBeFalsy();
           expect(frag.parseOptions!.isHuge()).toBeTruthy();
@@ -425,27 +408,24 @@ describe("TestDocumentFragment", () => {
       describe("HTML4::DocumentFragment.new", () => {
         describe("without a context node", () => {
           it("has reasonable defaults", () => {
-            const frag = new HTML4.DocumentFragment(new HTML4.Document(), input);
-
+            const frag = new DocumentFragment(new Document(), input);
             expect(frag.toHtml()).toBe("<div>foo</div>");
             expect(frag.parseOptions).toEqual(html4Default);
           });
 
           it("accepts options", () => {
-            const frag = new HTML4.DocumentFragment(new HTML4.Document(), input, null, html4Huge);
-
+            const frag = new DocumentFragment(new Document(), input, null, html4Huge);
             expect(frag.toHtml()).toBe("<div>foo</div>");
             expect(frag.parseOptions).toEqual(html4Huge);
           });
 
           it("takes a config block", () => {
             let defaultConfig: ParseOptions | null = null;
-            const doc = new HTML4.Document();
-            const frag = new HTML4.DocumentFragment(doc, input, undefined, undefined, (config) => {
+            const doc = new Document();
+            const frag = new DocumentFragment(doc, input, undefined, undefined, (config) => {
               defaultConfig = rbObjDup(config);
               config.huge();
             });
-
             expect(defaultConfig).toEqual(html4Default);
             expect(defaultConfig!.isHuge()).toBeFalsy();
             expect(frag.parseOptions!.isHuge()).toBeTruthy();
@@ -455,35 +435,33 @@ describe("TestDocumentFragment", () => {
         describe("with a context node", () => {
           const input = "<div>foo</div";
           const context = () => {
-            const document = HTML4.Document.parse("<context></context>");
+            const document = Document.parse("<context></context>");
             return [document, input, document.atCss("context")] as const;
           };
 
           it("has sane defaults", () => {
-            const frag = new HTML4.DocumentFragment(...context());
+            const frag = new DocumentFragment(...context());
             expect(frag.toHtml()).toBe("<div>foo</div>");
             expect(frag.errors).not.toHaveLength(0);
           });
 
           it("accepts options", () => {
-            const frag = new HTML4.DocumentFragment(...context(), html4Default);
+            const frag = new DocumentFragment(...context(), html4Default);
             expect(frag.toHtml()).toBe("<div>foo</div>");
             expect(frag.errors).not.toHaveLength(0);
-
-            expect(() => new HTML4.DocumentFragment(...context(), html4Strict)).toThrow(
+            expect(() => new DocumentFragment(...context(), html4Strict)).toThrow(
               Nokogiri.SyntaxError,
             );
           });
 
           it("takes a config block", () => {
             let defaultConfig: ParseOptions | null = null;
-            new HTML4.DocumentFragment(...context(), undefined, (config) => {
+            new DocumentFragment(...context(), undefined, (config) => {
               defaultConfig = config;
             });
             expect(defaultConfig!.isStrict()).toBeFalsy();
-
             expect(
-              () => new HTML4.DocumentFragment(...context(), undefined, (o) => o.norecover()),
+              () => new DocumentFragment(...context(), undefined, (o) => o.norecover()),
             ).toThrow(Nokogiri.SyntaxError);
           });
         });
@@ -491,11 +469,11 @@ describe("TestDocumentFragment", () => {
     });
 
     describe("subclassing", () => {
-      class Klass extends HTML4.DocumentFragment {
+      class Klass extends DocumentFragment {
         initializedWith: unknown[];
         initializedCount = 0;
 
-        constructor(...args: ConstructorParameters<typeof HTML4.DocumentFragment>) {
+        constructor(...args: ConstructorParameters<typeof DocumentFragment>) {
           super(...args);
           this.initializedWith = args;
           this.initializedCount += 1;
@@ -538,7 +516,7 @@ describe("TestDocumentFragment", () => {
 
         it("passes the fragment", () => {
           const fragment = Klass.parse("<div>a</div>");
-          expect(fragment.toString()).toBe(HTML4.DocumentFragment.parse("<div>a</div>").toString());
+          expect(fragment.toString()).toBe(DocumentFragment.parse("<div>a</div>").toString());
         });
       });
     });

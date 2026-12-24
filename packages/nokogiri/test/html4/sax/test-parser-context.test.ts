@@ -34,7 +34,6 @@ describe("Nokogiri::HTML4::SAX::ParserContext", () => {
       const ctx = await ParserContext.file(HTML_FILE, "UTF-8");
       const parser = newParser();
       ctx.parseWith(parser);
-
       expect(parser.document.startDocumentCalled).toBeTruthy();
       expect(parser.document.endDocumentCalled).toBeTruthy();
     });
@@ -72,7 +71,6 @@ describe("Nokogiri::HTML4::SAX::ParserContext", () => {
           const pc = ParserContext.io(new StringIO(htmlEncodingBroken2), "ISO-8859-1");
           const parser = newParser();
           pc.parseWith(parser);
-
           expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
         });
 
@@ -80,7 +78,6 @@ describe("Nokogiri::HTML4::SAX::ParserContext", () => {
           const pc = ParserContext.io(new StringIO(htmlEncodingBroken2), ISO_8859_1);
           const parser = newParser();
           pc.parseWith(parser);
-
           expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
         });
 
@@ -97,7 +94,6 @@ describe("Nokogiri::HTML4::SAX::ParserContext", () => {
 
           const parser = newParser();
           pc.parseWith(parser);
-
           expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
         });
       });
@@ -107,7 +103,6 @@ describe("Nokogiri::HTML4::SAX::ParserContext", () => {
           const pc = ParserContext.memory(htmlEncodingBroken2, "ISO-8859-1");
           const parser = newParser();
           pc.parseWith(parser);
-
           expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
         });
 
@@ -115,7 +110,6 @@ describe("Nokogiri::HTML4::SAX::ParserContext", () => {
           const pc = ParserContext.memory(htmlEncodingBroken2, ISO_8859_1);
           const parser = newParser();
           pc.parseWith(parser);
-
           expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
         });
       });
@@ -133,7 +127,6 @@ describe("Nokogiri::HTML4::SAX::ParserContext", () => {
           const pc = await ParserContext.file(file.path()!, "ISO-8859-1");
           const parser = newParser();
           pc.parseWith(parser);
-
           expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
         });
 
@@ -141,7 +134,6 @@ describe("Nokogiri::HTML4::SAX::ParserContext", () => {
           const pc = await ParserContext.file(file.path()!, ISO_8859_1);
           const parser = newParser();
           pc.parseWith(parser);
-
           expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
         });
       });
@@ -157,7 +149,6 @@ describe("Nokogiri::HTML4::SAX::ParserContext", () => {
     it("parses when passed a sax parser", () => {
       const ctx = new ParserContext("<root/>");
       const parser = newParser();
-
       expect(ctx.parseWith(parser)).toBeNull();
       expect(parser.document.startDocumentCalled).toBeTruthy();
       expect(parser.document.endDocumentCalled).toBeTruthy();

@@ -9,10 +9,12 @@ import { Doc } from "../../support/doc.js";
 const ASSETS_DIR = "vendor/nokogiri/v1.19.7/test/files";
 const HTML_FILE = File.join(ASSETS_DIR, "tlm.html");
 
-type DocParser = InstanceType<typeof HTML4.SAX.Parser> & { document: Doc };
+const { Parser } = HTML4.SAX;
+
+type DocParser = InstanceType<typeof Parser> & { document: Doc };
 
 const newParser = (doc = new Doc(), encoding: string | null = null) =>
-  new HTML4.SAX.Parser(doc, encoding) as DocParser;
+  new Parser(doc, encoding) as DocParser;
 
 describe("TestCase", () => {
   describe("Nokogiri::HTML4::SAX::Parser", () => {
@@ -36,7 +38,6 @@ describe("TestCase", () => {
 
     it("parse_empty_file", async () => {
       const emptyFileName = File.join(ASSETS_DIR, "bogus.xml");
-
       await expect(parser.parseFile(emptyFileName)).resolves.not.toThrow();
     });
 
@@ -102,31 +103,26 @@ describe("TestCase", () => {
       it("autodetects the encoding if not overridden", () => {
         const parser = newParser();
         parser.parse(htmlEncodingIso8859);
-
         expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
       });
 
       it("overrides the ISO-8859-1 document's encoding when set via initializer", () => {
         let parser = newParser();
         parser.parseMemory(htmlEncodingBroken);
-
         expect(parser.document.data!.join("").trim()).toBe("BÃ¶hnhardt");
 
         parser = newParser(new Doc(), "UTF-8");
         parser.parseMemory(htmlEncodingBroken);
-
         expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
       });
 
       it("overrides the UTF-8 document's encoding when set via initializer", () => {
         let parser = newParser();
         parser.parseMemory(htmlEncodingBroken2);
-
         expect(parser.document.errors.some((e) => /Invalid byte/.test(e))).toBeTruthy();
 
         parser = newParser();
         parser.parseMemory(htmlEncodingBroken2, "ISO-8859-1");
-
         expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
         expect(parser.document.errors.some((e) => /Invalid byte/.test(e))).toBeFalsy();
       });
@@ -134,24 +130,20 @@ describe("TestCase", () => {
       it("can be set via parse_io", () => {
         let parser = newParser();
         parser.parseIo(new StringIO(htmlEncodingBroken), "UTF-8");
-
         expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
 
         parser = newParser();
         parser.parseIo(new StringIO(htmlEncodingBroken2), "ISO-8859-1");
-
         expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
       });
 
       it("can be set via parse_memory", () => {
         let parser = newParser();
         parser.parseMemory(htmlEncodingBroken, "UTF-8");
-
         expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
 
         parser = newParser();
         parser.parseMemory(htmlEncodingBroken2, "ISO-8859-1");
-
         expect(parser.document.data!.join("").trim()).toBe("Böhnhardt");
       });
     });
@@ -176,11 +168,9 @@ describe("TestCase", () => {
         blockCalled = true;
         ctx.replaceEntities = true;
       });
-
       expect(blockCalled).toBeTruthy();
 
       const noshadeValue = ["noshade", null];
-
       expect(parser.document.startElements).toEqual([
         ["html", []],
         ["head", []],
@@ -215,9 +205,9 @@ describe("TestCase", () => {
     });
 
     it("handles invalid types gracefully", () => {
-      expect(() => new HTML4.SAX.Parser().parse(0xcafecafe as never)).toThrow(TypeError);
-      expect(() => new HTML4.SAX.Parser().parseMemory(0xcafecafe as never)).toThrow(TypeError);
-      expect(() => new HTML4.SAX.Parser().parseIo(0xcafecafe as never)).toThrow(TypeError);
+      expect(() => new Parser().parse(0xcafecafe as never)).toThrow(TypeError);
+      expect(() => new Parser().parseMemory(0xcafecafe as never)).toThrow(TypeError);
+      expect(() => new Parser().parseIo(0xcafecafe as never)).toThrow(TypeError);
     });
 
     it("raises a non-standard error from the IO's read", () => {
@@ -230,7 +220,6 @@ describe("TestCase", () => {
           return chunk;
         },
       });
-
       expect(() => parser.parseIo(interruptingIo(""))).toThrow(Interrupt);
       expect(() => parser.parseIo(interruptingIo("<root>"))).toThrow(Interrupt);
     });
