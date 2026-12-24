@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TestCase } from "@blazetrails/actionpack/testing";
 import { I18n } from "@blazetrails/activesupport";
 import { Dir } from "@blazetrails/ruby-compat/dir";
@@ -30,8 +30,6 @@ class TestControllerTest extends TestCase {
 }
 
 let tc: TestControllerTest;
-
-beforeAll(initializeViewsAppBang);
 
 beforeEach(async ({ task }) => {
   tc = new TestControllerTest(task.name);
