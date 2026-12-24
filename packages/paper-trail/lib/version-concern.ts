@@ -263,9 +263,7 @@ const InstanceMethods = {
     return ((this as Version)._terminator ??= this.whodunnit ?? null);
   },
 
-  get versionAuthor(): (this: VersionRecord) => string | null {
-    return this.terminator;
-  },
+  versionAuthor: undefined as unknown as (this: VersionRecord) => string | null,
 
   async next(this: VersionRecord): Promise<VersionRecord | null> {
     return ((this as Version)._next ??= await (
@@ -375,6 +373,8 @@ function isLimitOption(klass: typeof Base | null): boolean {
 function isBaseClassLimitOption(klass: typeof Base | null): boolean {
   return rbObjRespondTo(klass, "baseClass") && isLimitOption(klass!.baseClass);
 }
+
+InstanceMethods.versionAuthor = InstanceMethods.terminator;
 
 export const VersionConcern = InstanceMethods as typeof InstanceMethods &
   Extended<typeof Concern> & { ClassMethods: typeof ClassMethods };
