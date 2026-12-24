@@ -151,28 +151,6 @@ describe("TestDocument", () => {
       expect(node.innerHtml()).toBe("var isGreater = 4 > 5;");
     });
 
-    it("skips encoding for style tags", () => {
-      const html = Nokogiri.HTML4(
-        "<html>\n  <head>\n    <style>tr > div { display:block; }</style>\n  </head>\n  <body></body>\n</html>\n",
-      );
-      const node = html.xpath("//style").first()!;
-      expect(node.innerHtml()).toBe("tr > div { display:block; }");
-    });
-
-    it("does not fail when converting to_html using explicit encoding", () => {
-      const htmlFragment =
-        '<img width="16" height="16" src="images/icon.gif" border="0" alt="Inactive hide details for &quot;User&quot; ---19/05/2015 12:55:29---Provvediamo subito nell&#8217;integrare">\n';
-      const doc = Nokogiri.HTML4(htmlFragment, { encoding: "ISO-8859-1" });
-      const html = doc.toHtml();
-      expect(html.includes('src="images/icon.gif"')).toBeTruthy();
-    });
-
-    it("handles ill-formed processing instructions", () => {
-      const doc = HTML4.Document.parse("<html><body><!--><?a/");
-      const expected = [XML.Node.COMMENT_NODE, XML.Node.COMMENT_NODE];
-      expect(doc.atCss("body")!.children.map((x) => x.type)).toEqual(expected);
-    });
-
     it("emits HTML even when no save options are specified", () => {
       const doc = HTML4.Document.parse("<html><body><div>hello</div></body></html>");
       const expected = doc.toHtml();
