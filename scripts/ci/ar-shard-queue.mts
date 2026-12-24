@@ -10,19 +10,15 @@
  * a fraction of what is left (guided self-scheduling), so the last batches
  * are small. A leg claims batch i by creating the ref
  * refs/ci-queue/<run>/<job>/claim/<i> (ref creation is atomic, so exactly one
- * leg gets each batch) and records itself in .../owner/<leg>/<i>. The refs
- * point at an empty commit, not at GITHUB_SHA: GITHUB_TOKEN has no `workflows`
- * permission, so GitHub refuses a ref to a commit whose .github/workflows no
- * branch tip holds any more, as happens to a run on main once a merge changes
- * ci.yml. A claim POST that got a 5xx or no answer and then 422 on retry may
- * have been this leg's own, so the leg runs that batch: it may run twice, never
- * not at all. Once
+ * leg gets each batch) and records itself in .../owner/<leg>/<i>. A claim
+ * POST that got a 5xx or no answer and then 422 on retry may have been this
+ * leg's own, so the leg runs that batch: it may run twice, never not at all. Once
  * GitHub keeps refusing ref writes it had accepted earlier in the run, the leg
  * runs every remaining batch itself with no ref recorded, so a batch may run
  * twice but never not at all. A re-run
  * leg (attempt > 1) runs the batches it owned, the ones claimed with no owner
  * recorded, and any nobody claimed. About six batches a lane keep a run near
- * 50 calls on GITHUB_TOKEN's 1000-an-hour repository budget. One
+ * 45 calls on GITHUB_TOKEN's 1000-an-hour repository budget. One
  * vitest instance runs every batch a leg claims, so globalSetup and the
  * transform cache are paid once. Without a token that may write refs (a fork
  * PR), batch i goes to leg (i mod total) + 1. The `ci` job deletes a run's
@@ -95,7 +91,6 @@ const QUEUE_AUTHOR = {
   date: "2026-01-01T00:00:00Z",
 };
 
-/** The fixed author and date give every leg the same commit. */
 async function emptyCommit(): Promise<string | null> {
   const response = await request("POST", "commits", {
     message: "ci-queue",
