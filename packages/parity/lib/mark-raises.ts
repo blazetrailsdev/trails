@@ -34,7 +34,7 @@ export const description = "gate the committed marks against a raise since the m
 export const REGISTERS: readonly string[] = [
   ":(glob)**/parity/*-mark.json",
   ":(glob)**/parity/call-mismatches-unreviewed/**/*.json",
-  "packages/parity/eslint/no-ruby-compat-reimplementation-mark.json",
+  ":(glob)packages/parity/eslint/*-mark.json",
 ];
 
 const FIXTURES = ":(exclude,glob)**/test/fixtures/**";
