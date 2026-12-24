@@ -248,6 +248,14 @@ export default defineConfig(
     languageOptions: { sourceType: "commonjs", globals: { module: "writable" } },
   },
   {
+    files: ["packages/*/ts-plugin/index.cjs"],
+    languageOptions: {
+      sourceType: "commonjs",
+      globals: { module: "writable", require: "readonly" },
+    },
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
+  {
     files: ["examples/chat/app/views/pwa/service-worker.js"],
     languageOptions: { globals: { self: "readonly", clients: "readonly" } },
   },

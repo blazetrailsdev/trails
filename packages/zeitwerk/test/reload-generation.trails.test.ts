@@ -250,6 +250,51 @@ const DISABLED_REPAIR_FILES: [string, string][] = [
   ],
 ];
 
+const IMPORTED_REPAIR_MAIN = `
+import { File, TopLevel } from "${packageDist("ruby-compat")}index.js";
+import { Loader } from "${packageDist("zeitwerk")}zeitwerk.js";
+
+const loader = new Loader();
+await loader.pushDir("app");
+await loader.setup();
+const message = await loader.eagerLoad().catch((error) => error.message);
+const { Alpha } = TopLevel;
+await loader.unload();
+File.write("app/broken.ts", 'export class Broken {}');
+await loader.setup();
+await loader.eagerLoad();
+const { Beta, Broken, Deep, Zed } = TopLevel;
+console.log(JSON.stringify({
+  message,
+  kept: TopLevel.Alpha === Alpha,
+  imported: Alpha.Zed === Zed,
+  transitive: Alpha.Deep === Deep,
+  repaired: Beta.Zed === Zed && Beta.Broken === Broken,
+  evaluated: globalThis.evaluated,
+}));
+`;
+
+const IMPORTED_REPAIR_FILES: [string, string][] = [
+  ["main.mjs", IMPORTED_REPAIR_MAIN],
+  [
+    "app/alpha.ts",
+    `import { Deep } from "../lib/deep.ts";
+import { Zed } from "./zed.ts";
+await import("./beta.ts").catch(() => {});
+export class Alpha { static Deep = Deep; static Zed = Zed; }`,
+  ],
+  [
+    "app/beta.ts",
+    `import { Broken } from "./broken.ts";
+import { Zed } from "./zed.ts";
+export class Beta { static Broken = Broken; static Zed = Zed; }`,
+  ],
+  ["app/broken.ts", 'throw new globalThis.Error("boom");\nexport class Broken {}'],
+  ["app/deep.ts", `export class Deep {}\n${TAIL}`],
+  ["app/zed.ts", `export class Zed {}\n${TAIL}`],
+  ["lib/deep.ts", 'export { Deep } from "../app/deep.ts";'],
+];
+
 const UNREGISTER_MAIN = `
 import { TopLevel } from "${packageDist("ruby-compat")}index.js";
 import { Loader } from "${packageDist("zeitwerk")}zeitwerk.js";
@@ -364,6 +409,24 @@ describe("Loader#reload under real Node", () => {
         repaired: "function",
         kept: true,
         child: "function",
+      });
+    });
+  }, 30_000);
+
+  it("keeps a file only a static import evaluated when a file that raised is repaired with reloading disabled", async () => {
+    await withFiles(IMPORTED_REPAIR_FILES, async () => {
+      const [output, status] = await Open3.capture2e(
+        `"${getProcessAdapter().execPath!()}" main.mjs`,
+      );
+
+      expect(status.isSuccess(), output).toBe(true);
+      expect(JSON.parse(output)).toEqual({
+        message: "boom",
+        kept: true,
+        imported: true,
+        transitive: true,
+        repaired: true,
+        evaluated: ["deep.ts", "zed.ts"],
       });
     });
   }, 30_000);

@@ -9,7 +9,13 @@ const typecheck = vi.hoisted(() =>
 const watchAutoload = vi.hoisted(() =>
   vi.fn(async (_onError?: unknown) => ({ close: async () => {} })),
 );
-vi.mock("@blazetrails/trails-tsc", () => ({ buildAutoload, watchAutoload, watchViews }));
+const watchSources = vi.hoisted(() => vi.fn());
+vi.mock("@blazetrails/trails-tsc", () => ({
+  buildAutoload,
+  watchAutoload,
+  watchSources,
+  watchViews,
+}));
 vi.mock("@blazetrails/activerecord-cli/tsc", () => ({ typecheck }));
 const invoke = vi.hoisted(() => vi.fn(async (_namespace: string, _args: string[]) => {}));
 const exit = vi.hoisted(() => vi.fn());
@@ -98,6 +104,7 @@ describe("BuildCommand", () => {
     expect(watchViews).toHaveBeenCalledOnce();
     expect(buildAutoload).toHaveBeenCalledOnce();
     expect(watchAutoload).toHaveBeenCalledOnce();
+    expect(watchSources).not.toHaveBeenCalled();
     expect(buildAutoload.mock.invocationCallOrder[0]).toBeLessThan(
       watchAutoload.mock.invocationCallOrder[0],
     );

@@ -158,6 +158,58 @@ describe("activerecord-cli ts-plugin inputs", () => {
     expect(text(model)).not.toContain("get title()");
   });
 
+  it("types a datetime attribute with the application's timeZoneAwareAttributes, and re-reads it", () => {
+    const model = "/app/app/models/post.ts";
+    const application = "/app/config/application.ts";
+    const files: Record<string, string> = {
+      [model]:
+        'import { Base } from "@blazetrails/activerecord";\nexport class Post extends Base {}\n',
+      "/app/db/schema.ts":
+        'await Schema.get(8).define({ version: 1 }, async (ctx) => {\n  await ctx.createTable("posts", {}, (t) => {\n    t.datetime("published_at");\n  });\n});\n',
+      [application]: "export class Application extends Trails.Application {}\n",
+    };
+    const versions: Record<string, number> = {};
+    const host = {
+      getScriptFileNames: () => [model],
+      getScriptVersion: (f: string) => String(versions[f] ?? 0),
+      getScriptSnapshot: (f: string) =>
+        files[f] === undefined ? undefined : ts.ScriptSnapshot.fromString(files[f]),
+      readFile: (f: string) => files[f],
+      readDirectory: (dir: string) => Object.keys(files).filter((f) => f.startsWith(`${dir}/`)),
+    } as unknown as ts.LanguageServiceHost;
+    init({ typescript: ts }).create({
+      languageService: {} as ts.LanguageService,
+      languageServiceHost: host,
+      project: { getCurrentDirectory: () => "/app" },
+      config: {},
+    });
+    const text = (): string => {
+      const snap = host.getScriptSnapshot(model)!;
+      return snap.getText(0, snap.getLength());
+    };
+    const built = (timeZoneAwareAttributes: boolean | undefined): string => {
+      const schema = { path: "/app/db/schema.ts", text: files["/app/db/schema.ts"] };
+      const models = new Map([[model, files[model]]]);
+      return appModelsPlugin(ts, models, schema, undefined, {
+        timeZoneAwareAttributes,
+      }).virtualize(model, files[model])!.ts;
+    };
+    expect(built(true)).not.toBe(built(false));
+    expect(built(true)).not.toBe(built(undefined));
+    expect(text()).toBe(built(true));
+
+    const version = host.getScriptVersion(model);
+    files["/app/config/initializers/time-zone.ts"] =
+      "ActiveRecord.Base.timeZoneAwareAttributes = false;\n";
+    expect(host.getScriptVersion(model)).not.toBe(version);
+    expect(text()).toBe(built(false));
+    files[application] += "config.activeRecord.timeZoneAwareTypes = [];\n";
+    versions[application] = 1;
+    expect(text()).toBe(built(undefined));
+    delete files[application];
+    expect(text()).toBe(built(undefined));
+  });
+
   it("re-reads a prefix file and a fixture created after the project loaded", () => {
     const model = "/app/app/models/admin/post.ts";
     const helper = "/app/test/test-helper.ts";
@@ -469,7 +521,7 @@ describe("activerecord-cli ts-plugin positions", { timeout: 30_000 }, () => {
     .replace(
       "extends ApplicationRecord {\n",
       "extends ApplicationRecord {\n  declare nickname: string;\n",
-    )}export const broken: number = "x";\nexport const   spaced = 1;\nexport const fixed = brokn;\n`;
+    )}export const broken: number = "x";\nexport const   spaced = 1;\nexport const fixed = brokn;\n// TODO: later\nexport function callee(): number {\n  return [1].length;\n}\nexport const caller = (): number => callee();\n`;
 
   function service(): ts.LanguageService {
     const roots = [...ts.sys.readDirectory(`${app}/app/models`, [".ts"]), `${app}/db/schema.ts`];
@@ -584,5 +636,90 @@ describe("activerecord-cli ts-plugin positions", { timeout: 30_000 }, () => {
       userText.indexOf("fixed =") + "fixed".length,
     );
     expect(hints.every((hint) => hint.position <= userText.length)).toBe(true);
+  });
+
+  it("maps smart selection, brace matching and the call hierarchy to the source", () => {
+    const at = (text: string): number => userText.indexOf(text);
+    const source = ({ start, length }: ts.TextSpan): string =>
+      userText.slice(start, start + length);
+    const ranges: string[] = [];
+    let range: ts.SelectionRange | undefined = ls.getSmartSelectionRange(user, at("callee()"));
+    for (; range !== undefined; range = range.parent) ranges.push(source(range.textSpan));
+    expect(ranges[0]).toBe("callee");
+    expect(ranges).toContain("export function callee(): number {\n  return [1].length;\n}");
+    expect(ranges.at(-1)).toBe(userText);
+
+    const open = at("[1].length");
+    expect(ls.getBraceMatchingAtPosition(user, open).map((s) => s.start)).toEqual([open, open + 2]);
+
+    const callee = [ls.prepareCallHierarchy(user, at("callee()"))].flat();
+    expect(callee.map((item) => item && source(item.selectionSpan))).toEqual(["callee"]);
+    const incoming = ls.provideCallHierarchyIncomingCalls(user, at("callee()"));
+    expect(incoming.map(({ from }) => source(from.selectionSpan))).toEqual(["caller"]);
+    expect(incoming.flatMap(({ fromSpans }) => fromSpans.map((s) => s.start))).toEqual([
+      userText.lastIndexOf("callee()"),
+    ]);
+    const outgoing = ls.provideCallHierarchyOutgoingCalls(user, at("caller ="));
+    expect(outgoing.map(({ to }) => source(to.selectionSpan))).toEqual(["callee"]);
+    expect(outgoing.flatMap(({ fromSpans }) => fromSpans.map((s) => s.start))).toEqual([
+      userText.lastIndexOf("callee()"),
+    ]);
+  });
+
+  it("maps file references to the source of a model that imports the file", () => {
+    const record = `${app}/app/models/application-record.ts`;
+    const references = ls.getFileReferences(record).filter((r) => r.fileName === user);
+    expect(references).toHaveLength(1);
+    const { start, length } = references[0].textSpan;
+    expect(userText.slice(start, start + length)).toContain("application-record.ts");
+  });
+
+  it("maps classifications, spans and comments to the source", () => {
+    const at = (text: string): number => userText.indexOf(text);
+    const source = ({ start, length }: ts.TextSpan): string =>
+      userText.slice(start, start + length);
+    const statement = "export const   spaced = 1;";
+    const span = { start: at(statement), length: statement.length };
+    for (const found of [
+      ls.getSyntacticClassifications(user, span),
+      ls.getSemanticClassifications(user, { start: 0, length: userText.length }),
+    ]) {
+      expect(found.length).toBeGreaterThan(0);
+      for (const { textSpan } of found) expect(source(textSpan)).toMatch(/^(\S+|\S.*\S)$/u);
+    }
+    expect(source(ls.getBreakpointStatementAtPosition(user, at("spaced"))!)).toContain(
+      "spaced = 1",
+    );
+    const dotted = at("[1].length") + 4;
+    expect(source(ls.getNameOrDottedNameSpan(user, dotted, dotted)!)).toContain("length");
+    expect(source(ls.getSpanOfEnclosingComment(user, at("TODO"), false)!)).toBe("// TODO: later");
+    const todos = ls.getTodoComments(user, [{ text: "TODO", priority: 0 }]);
+    expect(todos.map((todo) => todo.position)).toEqual([at("TODO")]);
+    const lines = userText.slice(0, at("spaced")).split("\n");
+    expect(ls.toLineColumnOffset!(user, at("spaced"))).toEqual({
+      line: lines.length - 1,
+      character: lines.at(-1)!.length,
+    });
+    const bar = ls.getNavigationBarItems(user).flatMap((item) => [item, ...item.childItems]);
+    expect(
+      bar.filter((item) => item.text === "callee").flatMap((i) => i.spans.map(source)),
+    ).toEqual(
+      expect.arrayContaining(["export function callee(): number {\n  return [1].length;\n}"]),
+    );
+
+    const selected = { pos: at("export const   spaced"), end: at("1;\nexport const fixed") };
+    expect(ls.toggleLineComment(user, selected).map((e) => e.span.start)).toEqual([selected.pos]);
+    expect(ls.commentSelection(user, selected).map((e) => e.span.start)).toEqual([
+      selected.pos,
+      selected.end,
+    ]);
+    expect(ls.toggleMultilineComment(user, selected).map((e) => e.span.start)).toEqual([
+      selected.pos,
+      selected.end,
+    ]);
+    const todo = at("// TODO");
+    expect(ls.uncommentSelection(user, { pos: todo, end: todo + 5 })).toEqual([
+      { span: { start: todo, length: 2 }, newText: "" },
+    ]);
   });
 });
