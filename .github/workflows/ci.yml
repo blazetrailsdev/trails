@@ -325,8 +325,6 @@ jobs:
           path: ${{ runner.temp }}/promise-counts
           key: promise-counts-${{ matrix.shard }}-${{ github.sha }}
           restore-keys: promise-counts-${{ matrix.shard }}-
-      # Main measures every package: a PR measures those it changes, so a finding it
-      # causes in a dependent first shows here.
       - name: Promise finding counts
         env:
           NODE_OPTIONS: --max-old-space-size=10240

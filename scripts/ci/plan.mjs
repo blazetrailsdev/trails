@@ -642,7 +642,6 @@ function offPush(c) {
   return c.event !== "push";
 }
 
-/** The shards scripts/ci/pr-scope.sh chose for a PR; every one on a push to main. */
 function promiseShards(c) {
   return c.event === "push" ? PROMISE_SHARDS : JSON.parse(c.out.promise_shards || "[]");
 }

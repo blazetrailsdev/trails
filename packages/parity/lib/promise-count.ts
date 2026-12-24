@@ -140,13 +140,12 @@ export function changesEveryPackage(file: string): boolean {
   );
 }
 
-/** A tsconfig the packages that depend on its package load too; a `tsconfig.test*.json` is its package's own. */
 const PACKAGE_TSCONFIG_RE = /^packages\/([^/]+)\/tsconfig(?!\.test)[^/]*\.json$/;
 
 /**
  * The packages of `all` that `files` re-measure: each one holding a file, and
- * each one whose dependencies, `closureOf` it, hold a {@link PACKAGE_TSCONFIG_RE}
- * file. `widening` is the files that re-measure all of them instead. A
+ * each one that depends on (`closureOf`) a package whose tsconfig changed, a
+ * `tsconfig.test*.json` left out. `widening` is the files that re-measure all of them instead. A
  * dependency's source re-measures its dependents on `main` alone.
  */
 export function changedScope(
@@ -251,7 +250,6 @@ const SOURCE_RE = /\.(?:[cm]?[jt]sx?|json)$/;
 const ROOT_SOURCE_RE = /^(?:(?:parity\/.+|vendor\/[^/]+|[^/]+)\.m?ts)$/;
 const TEST_IMPORT_RE = /["'`](?:(?:\.\.\/)+(?:packages\/)?|@blazetrails\/)([a-z0-9-]+)\/test\//g;
 
-/** What a count reads beside its packages: {@link changesEveryPackage}'s files, the type each `parity.config.ts` imports, and the pin `tzinfo`'s generated data is built from. */
 function sharedInput(file: string): boolean {
   return (
     (changesEveryPackage(file) && path.basename(file) !== MARK_FILE) ||
@@ -260,7 +258,6 @@ function sharedInput(file: string): boolean {
   );
 }
 
-/** The tree of {@link packageKeys} that holds `file`: `<package>`, `<package>/test`, or `.` for the root's own sources; null for a file no typed lint reads. */
 function treeOf(file: string): string | null {
   const pkg = packageOf(file);
   if (pkg === null && ROOT_SOURCE_RE.test(file)) return ".";
@@ -270,8 +267,9 @@ function treeOf(file: string): string | null {
 }
 
 /**
- * The content key each package's counts are cached under: the shared inputs,
- * the package, and what it and its transitive `@blazetrails/*` dependencies
+ * The content key each package's counts are cached under:
+ * {@link changesEveryPackage}'s files, the type each `parity.config.ts` imports,
+ * the pin `tzinfo`'s generated data is built from, the package, and what it and its transitive `@blazetrails/*` dependencies
  * hold outside `test/`, tsconfigs and manifests included. A dependency's
  * `test/` counts only where an import names it, so a test edit leaves the
  * dependents that never read it cached. `scripts` and `parity`, whose tsconfigs
