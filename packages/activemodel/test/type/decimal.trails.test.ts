@@ -16,6 +16,12 @@ describe("DecimalTypeTrails", () => {
     expect(noPrec.cast(1.2346)).toEqual(bd("1.2346"));
   });
 
+  it("convertFloatToBigDecimal: without a precision a Float keeps 16 digits", () => {
+    const type = new Types.DecimalType();
+    expect(type.cast(0.1 + 0.2)).toEqual(bd("0.3"));
+    expect(type.cast(1.0000000000000002)).toEqual(bd("1"));
+  });
+
   it("cast_value reads a boxed whole-valued number as the Float it seats", () => {
     const type = new Types.DecimalType({ precision: 3 });
     expect(type.cast(new Number(1234))).toEqual(bd("1230"));
