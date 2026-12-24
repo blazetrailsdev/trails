@@ -177,8 +177,8 @@ describe("TransactionManager#materializeTransactions and the connection lock", (
   });
 
   it("waits for a sibling that is mid-materialization", async () => {
-    const { adapter } = await makeSQLiteTopic();
-    const tm = adapter.transactionManager;
+    const connection = await Base.leaseConnection();
+    const tm = connection.transactionManager;
     const transaction = await tm.beginTransaction();
     const materializeBang = transaction.materializeBang.bind(transaction);
     let release!: () => void;
@@ -207,11 +207,11 @@ describe("TransactionManager#materializeTransactions and the connection lock", (
   });
 
   it("leaves the lock alone when every transaction is materialized", async () => {
-    const { adapter } = await makeSQLiteTopic();
-    const tm = adapter.transactionManager;
+    const connection = await Base.leaseConnection();
+    const tm = connection.transactionManager;
     await tm.beginTransaction();
     await tm.materializeTransactions();
-    const synchronize = vi.spyOn(adapter.lock, "synchronize");
+    const synchronize = vi.spyOn(connection.lock, "synchronize");
     await tm.materializeTransactions();
     expect(synchronize).not.toHaveBeenCalled();
     synchronize.mockRestore();
