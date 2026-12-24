@@ -1,5 +1,6 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { Trailtie } from "@blazetrails/trails-i18n/trailtie";
 import { boot } from "./support/boot.js";
 
 async function i18n() {
@@ -17,6 +18,13 @@ async function loaded(): Promise<string[]> {
 const MINUTES = "datetime.distance_in_words.x_minutes";
 
 describe("Trailtie", () => {
+  it("names a Symbol locale's files as it does a String's", () => {
+    expect(Trailtie.patternFrom([":en", ":fr"])).toBe("{en,fr}");
+    expect(Trailtie.patternFrom(["en", "fr"])).toBe("{en,fr}");
+    expect(Trailtie.patternFrom(":en")).toBe("{en}");
+    expect(Trailtie.patternFrom(null)).toBe("*");
+  });
+
   it("loads only the locales the application names", async () => {
     await boot((config) => {
       config.i18n.availableLocales = ["en", "fr", "ru"];

@@ -174,13 +174,15 @@ export class Slovenian {
     return (n) => {
       if (!rbObjIsKindOf(n, rbCNumeric)) return ":other";
 
+      const mod100 = numericModulo(n, 100);
+
       switch (true) {
-        case rbEqq(1, numericModulo(n, 100)):
+        case rbEqq(1, mod100):
           return ":one";
-        case rbEqq(2, numericModulo(n, 100)):
+        case rbEqq(2, mod100):
           return ":two";
-        case rbEqq(3, numericModulo(n, 100)):
-        case rbEqq(4, numericModulo(n, 100)):
+        case rbEqq(3, mod100):
+        case rbEqq(4, mod100):
           return ":few";
         default:
           return ":other";

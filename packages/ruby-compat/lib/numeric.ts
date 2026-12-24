@@ -398,14 +398,10 @@ export function numericFloor(x: unknown): number | bigint {
   if (rbIntegerTypeP(x)) return x;
   if (rbFloatTypeP(x)) return toI(Math.floor(x.valueOf()));
   if (x instanceof Rational) return x.div(1);
-  if (isBigDecimal(x)) {
+  if (x instanceof rbCNumeric && rbObjClassname(x) === "BigDecimal") {
     return toI((x as { round(n: number, mode: string): unknown }).round(0, ":floor"));
   }
   throw new NoMethodError(`undefined method 'floor' for an instance of ${rbObjClassname(x)}`);
-}
-
-function isBigDecimal(x: unknown): boolean {
-  return x instanceof rbCNumeric && rbObjClassname(x) === "BigDecimal";
 }
 
 /**
@@ -416,8 +412,13 @@ function isBigDecimal(x: unknown): boolean {
  * @noRailsEquivalent PERMANENT
  */
 export function numericModulo(x: unknown, y: unknown): unknown {
-  if (isBigDecimal(x)) return (x as { mod(r: unknown): unknown }).mod(y);
-  if (isBigDecimal(y) && (rbIntegerTypeP(x) || rbFloatTypeP(x) || x instanceof Rational)) {
+  if (x instanceof rbCNumeric && rbObjClassname(x) === "BigDecimal")
+    return (x as { mod(r: unknown): unknown }).mod(y);
+  if (
+    y instanceof rbCNumeric &&
+    rbObjClassname(y) === "BigDecimal" &&
+    (rbIntegerTypeP(x) || rbFloatTypeP(x) || x instanceof Rational)
+  ) {
     const [a, b] = (y as { coerce(o: unknown): [unknown, unknown] }).coerce(x);
     return numericModulo(a, b);
   }

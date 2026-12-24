@@ -553,6 +553,16 @@ describe("BigDecimal#round's mode", () => {
     }
   });
 
+  it("takes the Integer codes, 1 to 7", () => {
+    const modes = [1, 2, 3, 4, 5, 6, 7];
+    const rounded = (s: string) => modes.map((m) => new BigDecimal(s).round(0, m).toF());
+    expect(rounded("2.5")).toEqual([3, 2, 3, 2, 3, 2, 2]);
+    expect(new BigDecimal("-1.5").round(0, 5).toF()).toBe(-1);
+    for (const mode of [0, 8, -1]) {
+      expect(() => new BigDecimal("1.5").round(0, mode)).toThrow(`invalid rounding mode (${mode})`);
+    }
+  });
+
   it("raises for a Symbol Ruby does not know, even when nothing is rounded off", () => {
     for (const mode of [":nonsense", "nonsense"]) {
       for (const value of ["1.5", "1"]) {
@@ -576,6 +586,24 @@ describe("#to_d", () => {
     expect(toD("1x").inspect()).toBe("0.1e1");
     const d = new BigDecimal("2.5");
     expect(toD(d)).toBe(d);
+  });
+
+  it("keeps 16 digits of a Float, and rounds a given precision half to even", () => {
+    expect(toD(1.0000000000000002).inspect()).toBe("0.1e1");
+    expect(toD(100.00000000000001).inspect()).toBe("0.1e3");
+    expect(toD(0.1 + 0.2).inspect()).toBe("0.3e0");
+    expect(toD(1.234, 2).inspect()).toBe("0.12e1");
+    expect(toD(2.5, 1).inspect()).toBe("0.2e1");
+    expect(toD(3.5, 1).inspect()).toBe("0.4e1");
+    expect(toD(0.125, 2).inspect()).toBe("0.12e0");
+    expect(toD(0.1, 16).inspect()).toBe("0.1e0");
+    expect(toD(123.455, 5).inspect()).toBe("0.12346e3");
+    expect(toD(1.45, 2).inspect()).toBe("0.14e1");
+    expect(toD(2.675, 3).inspect()).toBe("0.268e1");
+    expect(toD(26031.798693144516, 14).inspect()).toBe("0.26031798693144e5");
+    expect(toD(8991.278415272345, 15).inspect()).toBe("0.899127841527235e4");
+    expect(toD(-1.5e-7, 1).inspect()).toBe("-0.2e-6");
+    expect(() => toD(0.5, 17)).toThrow("precision too large.");
   });
 
   it("requires a precision for a Rational", () => {

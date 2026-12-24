@@ -4,7 +4,7 @@ import { FloatDomainError } from "./float-domain-error.js";
 import { rbCNumeric } from "./numeric-class.js";
 import { Rational, ZeroDivisionError } from "./rational.js";
 import { rbBuiltinClassName, rbObjClassname } from "./object.js";
-import { rbFloatTypeP, rbIntegerTypeP } from "./numeric.js";
+import { FLOAT_DIG, rbFloatTypeP, rbIntegerTypeP } from "./numeric.js";
 import { stringValue } from "./string/support.js";
 
 const BASE_FIG = 9;
@@ -39,6 +39,17 @@ const ROUNDING_MODES: ReadonlySet<string> = new Set([
   "banker",
   "ceiling",
 ]);
+
+/** `VP_ROUND_*` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.h:122-128`), by the mode each code names. */
+const VP_ROUND_MODES: Readonly<Record<number, string>> = {
+  1: ":up",
+  2: ":down",
+  3: ":half_up",
+  4: ":half_down",
+  5: ":ceil",
+  6: ":floor",
+  7: ":half_even",
+};
 
 const NON_FINITE_REGEX = /^\s*(?:(NaN)|([+-]?)Infinity)\s*$/;
 
@@ -81,9 +92,16 @@ export class BigDecimal extends rbCNumeric {
     const boxed: unknown = value;
     const isFloat = typeof value === "number" || boxed instanceof Number;
     const isRational = !isFloat && typeof value === "object";
+    const isRubyFloat = rbFloatTypeP(value) && Number.isFinite(value.valueOf());
+    if (isRubyFloat && ndigits > FLOAT_DIG + 1) throw new ArgumentError("precision too large.");
     const parsed = isRational
       ? parseRational(value, ndigits)
-      : parse(value.valueOf() as string | number | bigint, ndigits);
+      : parse(
+          isRubyFloat && ndigits > 0
+            ? _dtoa(value.valueOf(), ndigits)
+            : (value.valueOf() as string | number | bigint),
+          ndigits,
+        );
     if (parsed === null) {
       if (typeof value === "string") {
         throw new ArgumentError(`invalid value for BigDecimal(): ${JSON.stringify(value)}`);
@@ -96,11 +114,13 @@ export class BigDecimal extends rbCNumeric {
     this.nonFinite = parsed.nonFinite;
     this.#maxPrec = parsed.maxPrec;
     if (parsed.nonFinite === null && ndigits > 0 && (isRational || isFloat)) {
-      const rounded = this.round(ndigits - this.exponent(), ":default");
+      const mode = isRubyFloat ? ":half_even" : ":default";
+      const rounded = this.round(ndigits - this.exponent(), mode);
       this._sign = rounded._sign;
       this.digits = rounded.digits;
       this.exp = rounded.exp;
     }
+    if (isRubyFloat) this.digits = this.digits.slice(0, FLOAT_DIG + 1).replace(/0+$/, "");
     if (isFloat && this.nonFinite === null && this.digits !== "") {
       this.#maxPrec = floatMaxPrec(this.digits, this.exp);
     }
@@ -461,9 +481,12 @@ export class BigDecimal extends rbCNumeric {
   round(): number;
   round(opts: { half?: string | null }): BigDecimal;
   round(n: number): BigDecimal | number;
-  round(n: number, mode: string | { half?: string | null }): BigDecimal;
+  round(n: number, mode: string | number | { half?: string | null }): BigDecimal;
   round(
-    ...argv: [] | [number | { half?: string | null }] | [number, string | { half?: string | null }]
+    ...argv:
+      | []
+      | [number | { half?: string | null }]
+      | [number, string | number | { half?: string | null }]
   ): BigDecimal | number {
     const checkRoundingModeOption = (opts: { half?: string | null }): string => {
       const mode = opts.half;
@@ -482,7 +505,12 @@ export class BigDecimal extends rbCNumeric {
       }
       throw new ArgumentError(`invalid rounding mode (${s})`);
     };
-    const checkRoundingMode = (v: string): string => {
+    const checkRoundingMode = (v: string | number): string => {
+      if (typeof v === "number") {
+        const sw = VP_ROUND_MODES[Math.trunc(v)];
+        if (sw === undefined) throw new ArgumentError(`invalid rounding mode (${v})`);
+        return sw;
+      }
       const id = v.replace(/^:/, "");
       if (!ROUNDING_MODES.has(id)) throw new ArgumentError(`invalid rounding mode (${id})`);
       return v;
@@ -857,6 +885,72 @@ function floatMaxPrec(digits: string, decpt: number): number {
     buf = "0".repeat(nlz10) + buf + "0".repeat(ntz10);
   }
   return inumMaxPrec(BigInt(buf));
+}
+
+const BIGTENS = [1e16, 1e32, 1e64, 1e128, 1e256];
+
+/**
+ * The digits `BigDecimal_dtoa`'s mode 2 rounds half to even
+ * (`vendor/ruby/v3.3.11/ext/bigdecimal/missing/dtoa.c:2641`): the exact ones, or the kept
+ * ones and a 5 where its floating-point pass (`:2886`) lands within `eps` of a half.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _dtoa(value: number, ndigits: number): string {
+  const exact = value.toExponential(99);
+  if (ndigits > 14) return exact;
+
+  let d = Math.abs(value);
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, d);
+  const i = (view.getUint32(0) >>> 20) - 1023;
+  view.setUint32(0, (view.getUint32(0) & 0xfffff) | 0x3ff00000);
+  let k = Math.floor(
+    (view.getFloat64(0) - 1.5) * 0.289529654602168 + 0.1760912590558 + i * 0.301029995663981,
+  );
+  const kCheck = k < 0 || k > 22;
+  if (!kCheck && d < Number(`1e${k}`)) k--;
+
+  let ieps = 2;
+  if (k > 0) {
+    let ds = Number(`1e${k & 0xf}`);
+    let j = k >> 4;
+    if (j & 0x10) {
+      j &= 0xf;
+      d /= 1e256;
+      ieps++;
+    }
+    for (let n = 0; j; j >>= 1, n++) {
+      if (j & 1) {
+        ieps++;
+        ds *= BIGTENS[n];
+      }
+    }
+    d /= ds;
+  } else if (k < 0) {
+    d *= Number(`1e${-k & 0xf}`);
+    for (let j = -k >> 4, n = 0; j; j >>= 1, n++) {
+      if (j & 1) {
+        ieps++;
+        d *= BIGTENS[n];
+      }
+    }
+  }
+  if (kCheck && d < 1) {
+    d *= 10;
+    ieps++;
+  }
+
+  const eps = (ieps * d + 7) * 2 ** -52 * Number(`1e${ndigits - 1}`);
+  for (let n = 1; ; n++, d *= 10) {
+    d -= Math.trunc(d);
+    if (d === 0) return exact;
+    if (n === ndigits) break;
+  }
+  if (Math.abs(d - 0.5) > eps) return exact;
+  const [mantissa, exponent] = exact.split("e");
+  return `${mantissa.slice(0, mantissa.indexOf(".") + ndigits)}5e${exponent}`;
 }
 
 function parse(value: string | number | bigint, mx = 0): Parsed | null {

@@ -35,6 +35,17 @@ describe("Backend::Simple", () => {
     expect(backend.translate("en", "foo")).toBe("bar");
   });
 
+  it("answers each available locale as a String and a Symbol, however it was given", () => {
+    try {
+      for (const locale of ["en", ":en"]) {
+        I18n.config().availableLocales = [locale];
+        expect([...I18n.config().availableLocalesSet]).toEqual(["en", ":en"]);
+      }
+    } finally {
+      I18n.config().availableLocales = null;
+    }
+  });
+
   it("stores a file's Symbol locale while the available locales are enforced", () => {
     I18n.config().availableLocales = ["en", "fr"];
     try {

@@ -10,11 +10,13 @@ spend a cycle on.
 
 ## Size
 
-`git diff --shortstat origin/main...HEAD -- ':!**/pnpm-lock.yaml' ':!**/__snapshots__/**' ':!**/*.md' ':!packages/trails-i18n/lib/rails/**'`
+`git diff --shortstat origin/main...HEAD -- ':!**/pnpm-lock.yaml' ':!**/__snapshots__/**' ':!**/*.md' ':!packages/trails-i18n/lib/rails/**' ':!packages/devise-i18n/lib/rails/**'`
 — compare against the LOC ceiling in your prompt's "Hard rules" block (see
-Workflow). The locale modules under `packages/trails-i18n/lib/rails/` are
-generated, and `scripts/generate-trails-i18n-locales.test.ts` checks them in CI.
-The seven files there that are ported by hand still count: the five
+Workflow). The locale modules under `packages/trails-i18n/lib/rails/` and
+`packages/devise-i18n/lib/rails/` are generated, and
+`scripts/generate-trails-i18n-locales.test.ts` and
+`scripts/generate-devise-i18n-locales.test.ts` check them in CI. The seven files
+in trails-i18n that are ported by hand still count: the five
 `ordinals/{fr,fr-CA,fr-CH,fr-FR,gd}.ts` and `transliteration/{ru,uk}.ts`.
 
 ## A ported method body

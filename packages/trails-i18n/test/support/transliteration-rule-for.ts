@@ -6,6 +6,8 @@ const TRANSLITERATIONS_DIR = File.expandPath(
   import.meta.dirname,
 );
 
+const RUBY_RULES = ["ru", "uk"];
+
 export interface Language {
   locale: string;
   file: TransliterationFile;
@@ -14,7 +16,10 @@ export interface Language {
 }
 
 export function transliterationRuleFor(locale: string): Language {
-  const file = new TransliterationFile(File.join(TRANSLITERATIONS_DIR, `${locale}.ts`), locale);
+  const file = TransliterationFile.make(
+    File.join(TRANSLITERATIONS_DIR, `${locale}.ts`),
+    RUBY_RULES.includes(locale) ? ".rb" : ".yml",
+  );
   return {
     locale,
     file,

@@ -1122,6 +1122,10 @@
       "module": "numeric.js",
       "scc": 0
     },
+    "numericFloor": {
+      "module": "numeric.js",
+      "scc": 0
+    },
     "numericMinus": {
       "module": "numeric.js",
       "scc": 0

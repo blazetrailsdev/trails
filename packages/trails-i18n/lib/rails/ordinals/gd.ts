@@ -1,5 +1,6 @@
 import { ActiveSupport } from "@blazetrails/activesupport";
 import { numericAbs, toI } from "@blazetrails/ruby-compat/numeric";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 
 export const gd: Record<string, unknown> = {
   number: {
@@ -18,7 +19,7 @@ export const gd: Record<string, unknown> = {
       },
 
       ordinalized: (_key: unknown, { number }: { number: unknown }) =>
-        `${number}${ActiveSupport.Inflector.ordinal(number as number)}`,
+        `${rbObjAsString(number)}${ActiveSupport.Inflector.ordinal(number as number)}`,
     },
   },
 };

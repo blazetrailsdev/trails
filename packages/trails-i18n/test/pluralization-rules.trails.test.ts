@@ -120,6 +120,11 @@ describe("plural rules", () => {
     );
   });
 
+  it("OneFewOther reads the 16 digits Float#to_d keeps", () => {
+    expect(OneFewOther.rule()(1.0000000000000002)).toBe(":other");
+    expect(OneFewOther.rule()(100.00000000000001)).toBe(":other");
+  });
+
   it("OneFewOther refuses a Rational, whose to_d requires a precision", () => {
     const rationals = COUNTS.filter(([, count]) => count instanceof Rational);
     expect(rationals).not.toHaveLength(0);

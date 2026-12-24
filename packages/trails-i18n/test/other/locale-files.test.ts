@@ -6,11 +6,15 @@ import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { CheckLocales } from "../support/check-locales.js";
-import { traversePath } from "../support/traverse-path.js";
 
 const LOCALE = File.expandPath("../../lib/rails/locale", import.meta.dirname);
 
-async function select(block: (translations: Record<string, unknown>) => boolean) {
+interface Translations {
+  date?: { order?: string[] };
+  number?: { format?: { round_mode?: string } };
+}
+
+async function select(block: (translations: Translations) => boolean) {
   const files: string[] = [];
   for (const file of Dir.glob(File.join(LOCALE, "*.ts"))) {
     const [translations] = Object.values((await import(file)) as object);
@@ -30,7 +34,7 @@ describe("Locale files", () => {
 
   it("date.order should only contain year, month and day", async () => {
     const invalid = await select((translations) => {
-      const order = traversePath(translations, "date", "order") as string[] | null;
+      const order = translations.date?.order;
       return order != null && [...order].sort().join() !== "day,month,year";
     });
     expect(invalid).toBeEmpty();
@@ -38,11 +42,11 @@ describe("Locale files", () => {
 
   it("number.format.round_mode should be a BigDecimal rounding mode", async () => {
     const invalid = await select((translations) => {
-      const mode = traversePath(translations, "number", "format", "round_mode");
+      const mode = translations.number?.format?.round_mode;
       if (mode == null) return false;
 
       try {
-        new BigDecimal("1.5").round(0, mode as string);
+        new BigDecimal("1.5").round(0, mode);
         return false;
       } catch (e) {
         if (!(e instanceof ArgumentError)) throw e;
