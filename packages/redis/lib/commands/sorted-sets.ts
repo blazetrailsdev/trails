@@ -3,6 +3,7 @@ import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import type { CommandHost, Key } from "../commands.js";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Keys, type ScanOptions } from "./keys.js";
@@ -36,6 +37,7 @@ export const SortedSets = {
     return this.sendCommand(["zcard", key]);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zadd(this: CommandHost, key: Key, ...argsAndOptions: unknown[]): Promise<unknown> {
     const last = argsAndOptions.at(-1);
     const {
@@ -45,9 +47,11 @@ export const SortedSets = {
       gt = null,
       ch = null,
       incr = null,
+      ...rest
     } = (
       argsAndOptions.length > 1 && rbObjIsKindOf(last, Hash) ? argsAndOptions.pop() : {}
     ) as Record<string, boolean | null | undefined>;
+    rbGetKwargs(rest, []);
     const args = argsAndOptions;
     const command: unknown[] = ["zadd", key];
     if (nx) command.push("NX");
@@ -112,10 +116,14 @@ export const SortedSets = {
     });
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   bzmpop(this: CommandHost, timeout: number, ...keys: unknown[]): Promise<unknown> {
-    const { modifier = "MIN", count = null } = (
-      rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}
-    ) as PopOptions;
+    const {
+      modifier = "MIN",
+      count = null,
+      ...rest
+    } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as PopOptions;
+    rbGetKwargs(rest, []);
     if (!(modifier === "MIN" || modifier === "MAX")) {
       throw new ArgumentError("Pick either MIN or MAX");
     }
@@ -137,10 +145,14 @@ export const SortedSets = {
     );
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zmpop(this: CommandHost, ...keys: unknown[]): Promise<unknown> {
-    const { modifier = "MIN", count = null } = (
-      rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}
-    ) as PopOptions;
+    const {
+      modifier = "MIN",
+      count = null,
+      ...rest
+    } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as PopOptions;
+    rbGetKwargs(rest, []);
     if (!(modifier === "MIN" || modifier === "MAX")) {
       throw new ArgumentError("Pick either MIN or MAX");
     }
@@ -161,6 +173,7 @@ export const SortedSets = {
     );
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   bzmove(
     this: CommandHost,
     source: Key,
@@ -169,8 +182,10 @@ export const SortedSets = {
       timeout = 0,
       modifier = "MIN",
       count = null,
+      ...rest
     }: { timeout?: number; modifier?: string; count?: number | null } = {},
   ): Promise<[string, number][] | null> {
+    rbGetKwargs(rest, []);
     if (!(modifier === "MIN" || modifier === "MAX")) {
       throw new ArgumentError("Pick either MIN or MAX");
     }
@@ -207,6 +222,7 @@ export const SortedSets = {
     );
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zrandmember(
     this: CommandHost,
     key: Key,
@@ -214,8 +230,10 @@ export const SortedSets = {
     {
       withscores = false,
       withScores = withscores,
+      ...rest
     }: { withscores?: boolean; withScores?: boolean } = {},
   ): Promise<unknown> {
+    rbGetKwargs(rest, []);
     if (withScores && count == null) {
       throw new ArgumentError("count argument must be specified");
     }
@@ -232,6 +250,7 @@ export const SortedSets = {
     return this.sendCommand(args, block);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zrange(
     this: CommandHost,
     key: Key,
@@ -246,8 +265,10 @@ export const SortedSets = {
       limit = null,
       withscores = false,
       withScores = withscores,
+      ...rest
     }: RangeOptions = {},
   ): Promise<unknown> {
+    rbGetKwargs(rest, []);
     if (byScore && byLex) {
       throw new ArgumentError("only one of :by_score or :by_lex can be specified");
     }
@@ -276,6 +297,7 @@ export const SortedSets = {
     return this.sendCommand(args, block);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zrangestore(
     this: CommandHost,
     destKey: Key,
@@ -289,8 +311,10 @@ export const SortedSets = {
       byLex = bylex,
       rev = false,
       limit = null,
+      ...rest
     }: Omit<RangeOptions, "withscores" | "withScores"> = {},
   ): Promise<number> {
+    rbGetKwargs(rest, []);
     if (byScore && byLex) {
       throw new ArgumentError("only one of :by_score or :by_lex can be specified");
     }
@@ -313,6 +337,7 @@ export const SortedSets = {
     return this.sendCommand(args);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zrevrange(
     this: CommandHost,
     key: Key,
@@ -321,8 +346,10 @@ export const SortedSets = {
     {
       withscores = false,
       withScores = withscores,
+      ...rest
     }: { withscores?: boolean; withScores?: boolean } = {},
   ): Promise<unknown> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["zrevrange", key, kernelInteger(start), kernelInteger(stop)];
 
     let block;
@@ -334,12 +361,18 @@ export const SortedSets = {
     return this.sendCommand(args, block);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zrank(
     this: CommandHost,
     key: Key,
     member: unknown,
-    { withscore = false, withScore = withscore }: { withscore?: boolean; withScore?: boolean } = {},
+    {
+      withscore = false,
+      withScore = withscore,
+      ...rest
+    }: { withscore?: boolean; withScore?: boolean } = {},
   ): Promise<unknown> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["zrank", key, member];
 
     let block;
@@ -351,12 +384,18 @@ export const SortedSets = {
     return this.sendCommand(args, block);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zrevrank(
     this: CommandHost,
     key: Key,
     member: unknown,
-    { withscore = false, withScore = withscore }: { withscore?: boolean; withScore?: boolean } = {},
+    {
+      withscore = false,
+      withScore = withscore,
+      ...rest
+    }: { withscore?: boolean; withScore?: boolean } = {},
   ): Promise<unknown> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["zrevrank", key, member];
 
     let block;
@@ -376,13 +415,15 @@ export const SortedSets = {
     return this.sendCommand(["zlexcount", key, min, max]);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zrangebylex(
     this: CommandHost,
     key: Key,
     min: unknown,
     max: unknown,
-    { limit = null }: { limit?: [unknown, unknown] | null } = {},
+    { limit = null, ...rest }: { limit?: [unknown, unknown] | null } = {},
   ): Promise<string[]> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["zrangebylex", key, min, max];
 
     if (limit != null) {
@@ -393,13 +434,15 @@ export const SortedSets = {
     return this.sendCommand(args);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zrevrangebylex(
     this: CommandHost,
     key: Key,
     max: unknown,
     min: unknown,
-    { limit = null }: { limit?: [unknown, unknown] | null } = {},
+    { limit = null, ...rest }: { limit?: [unknown, unknown] | null } = {},
   ): Promise<string[]> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["zrevrangebylex", key, max, min];
 
     if (limit != null) {
@@ -410,6 +453,7 @@ export const SortedSets = {
     return this.sendCommand(args);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zrangebyscore(
     this: CommandHost,
     key: Key,
@@ -419,8 +463,10 @@ export const SortedSets = {
       withscores = false,
       withScores = withscores,
       limit = null,
+      ...rest
     }: { withscores?: boolean; withScores?: boolean; limit?: [unknown, unknown] | null } = {},
   ): Promise<unknown> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["zrangebyscore", key, min, max];
 
     let block;
@@ -437,6 +483,7 @@ export const SortedSets = {
     return this.sendCommand(args, block);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zrevrangebyscore(
     this: CommandHost,
     key: Key,
@@ -446,8 +493,10 @@ export const SortedSets = {
       withscores = false,
       withScores = withscores,
       limit = null,
+      ...rest
     }: { withscores?: boolean; withScores?: boolean; limit?: [unknown, unknown] | null } = {},
   ): Promise<unknown> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["zrevrangebyscore", key, max, min];
 
     let block;
@@ -476,10 +525,12 @@ export const SortedSets = {
     return SortedSets._zsetsOperation.call(this, "zinter", ...args);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zintercard(this: CommandHost, ...keys: unknown[]): Promise<number> {
-    const { limit } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+    const { limit, ...rest } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
       limit?: number | null;
     };
+    rbGetKwargs(rest, []);
     keys = keys.flat(1);
     const args: unknown[] = ["zintercard", keys.length, ...keys];
     if (limit != null) args.push("LIMIT", kernelInteger(limit));
@@ -508,15 +559,24 @@ export const SortedSets = {
     return SortedSets._zsetsOperationStore.call(this, "zunionstore", destination, keys, options);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zdiff(this: CommandHost, ...keys: unknown[]): Promise<unknown> {
-    const { withScores = false } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+    const { withScores = false, ...rest } = (
+      rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}
+    ) as {
       withScores?: boolean;
     };
+    rbGetKwargs(rest, []);
     return SortedSets._zsetsOperation.call(this, "zdiff", ...keys, { withScores });
   },
 
-  zdiffstore(this: CommandHost, destination: Key, keys: unknown[]): Promise<number> {
-    return SortedSets._zsetsOperationStore.call(this, "zdiffstore", destination, keys, {});
+  zdiffstore(
+    this: CommandHost,
+    destination: Key,
+    keys: unknown[],
+    options: Omit<ZsetsOperationOptions, "withScores"> = {},
+  ): Promise<number> {
+    return SortedSets._zsetsOperationStore.call(this, "zdiffstore", destination, keys, options);
   },
 
   zscan(
@@ -549,13 +609,18 @@ export const SortedSets = {
       }
     })();
   },
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   _zsetsOperation(this: CommandHost, cmd: string, ...keys: unknown[]): Promise<unknown> {
     const {
       weights = null,
       aggregate = null,
       withScores = false,
+      ...rest
     } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as ZsetsOperationOptions;
+    rbGetKwargs(rest, []);
     keys = keys.flat(1);
     const command: unknown[] = [cmd, keys.length, ...keys];
 
@@ -575,14 +640,18 @@ export const SortedSets = {
     return this.sendCommand(command, block);
   },
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   _zsetsOperationStore(
     this: CommandHost,
     cmd: string,
     destination: Key,
     keys: unknown[],
-    { weights = null, aggregate = null }: Omit<ZsetsOperationOptions, "withScores">,
+    { weights = null, aggregate = null, ...rest }: Omit<ZsetsOperationOptions, "withScores">,
   ): Promise<number> {
+    rbGetKwargs(rest, []);
     keys = keys.flat(1);
     const command: unknown[] = [cmd, destination, keys.length, ...keys];
 

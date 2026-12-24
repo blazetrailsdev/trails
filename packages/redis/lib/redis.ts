@@ -1,6 +1,8 @@
 import { include, rbCallSuper, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
 import { Monitor } from "@blazetrails/ruby-compat/monitor";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -114,21 +116,27 @@ export class Redis {
     this.close();
   }
 
-  with<T>(block: (redis: this) => T): T {
+  with<T>(block?: (redis: this) => T): T {
+    if (typeof block !== "function") throw new LocalJumpError("no block given (yield)");
     return block(this);
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   async pipelined(
-    blockOrOptions: ((pipeline: PipelinedConnection) => unknown) | { exception?: boolean },
+    blockOrOptions: ((pipeline: PipelinedConnection) => unknown) | { exception?: boolean } = {},
     maybeBlock?: (pipeline: PipelinedConnection) => unknown,
   ): Promise<unknown[]> {
-    const { exception = true } = typeof blockOrOptions === "function" ? {} : blockOrOptions;
-    const block = (typeof blockOrOptions === "function" ? blockOrOptions : maybeBlock)!;
+    const { exception = true, ...rest } =
+      typeof blockOrOptions === "function" ? {} : blockOrOptions;
+    rbGetKwargs(rest, []);
+    const block = typeof blockOrOptions === "function" ? blockOrOptions : maybeBlock;
     try {
       return (await this.synchronize((client) =>
-        client.pipelined({ exception }, (rawPipeline) =>
-          block(new PipelinedConnection(rawPipeline, [], { client, exception })),
-        ),
+        client.pipelined({ exception }, (rawPipeline) => {
+          const pipeline = new PipelinedConnection(rawPipeline, [], { client, exception });
+          if (typeof block !== "function") throw new LocalJumpError("no block given (yield)");
+          return block(pipeline);
+        }),
       )) as unknown[];
     } catch (error) {
       if (!(error instanceof RedisClientError)) throw error;

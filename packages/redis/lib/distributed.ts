@@ -5,6 +5,7 @@ import { rbFSend, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { uniq } from "@blazetrails/ruby-compat/array";
 import { groupBy } from "@blazetrails/ruby-compat/enumerable";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import type { Key } from "./commands.js";
 import type { SortOptions } from "./commands/keys.js";
 import type { BlessScanOptions } from "./commands/bless.js";
@@ -440,6 +441,7 @@ export class Distributed {
     ) as ReturnType<Redis["lmove"]>;
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   lmovem(
     source: Key,
     destination: Key,
@@ -449,25 +451,30 @@ export class Distributed {
       count = null,
       exactly = null,
       order = null,
+      ...rest
     }: { count?: number | null; exactly?: number | null; order?: string | null } = {},
   ): Promise<string[] | null> {
+    rbGetKwargs(rest, []);
     return this.ensureSameNode("lmovem", [source, destination], (node) =>
       node.lmovem(source, destination, whereSource, whereDestination, { count, exactly, order }),
     );
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   blmove(
     source: Key,
     destination: Key,
     whereSource: Parameters<Redis["blmove"]>[2],
     whereDestination: Parameters<Redis["blmove"]>[3],
-    { timeout = 0 }: { timeout?: number } = {},
+    { timeout = 0, ...rest }: { timeout?: number } = {},
   ): Promise<string | null> {
+    rbGetKwargs(rest, []);
     return this.ensureSameNode("lmove", [source, destination], (node) =>
       node.blmove(source, destination, whereSource, whereDestination, { timeout }),
     );
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   blmovem(
     source: Key,
     destination: Key,
@@ -478,8 +485,10 @@ export class Distributed {
       count = null,
       exactly = null,
       order = null,
+      ...rest
     }: Parameters<Redis["blmovem"]>[4] = {},
   ): Promise<string[] | null> {
+    rbGetKwargs(rest, []);
     return this.ensureSameNode("blmovem", [source, destination], (node) =>
       node.blmovem(source, destination, whereSource, whereDestination, {
         timeout,
@@ -591,20 +600,34 @@ export class Distributed {
     return this.nodeFor(args[0]).ltrim(...args) as ReturnType<Redis["ltrim"]>;
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   blmpop(timeout: number, ...keysAndOptions: unknown[]): Promise<unknown> {
-    const { modifier = "LEFT", count = null } = (
-      rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}
-    ) as { modifier?: string; count?: number | null };
+    const {
+      modifier = "LEFT",
+      count = null,
+      ...rest
+    } = (rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}) as {
+      modifier?: string;
+      count?: number | null;
+    };
+    rbGetKwargs(rest, []);
     const keys = keysAndOptions;
     return this.ensureSameNode("blmpop", keys, (node) =>
       node.blmpop(timeout, ...keys, { modifier, count }),
     );
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   lmpop(...keysAndOptions: unknown[]): Promise<unknown> {
-    const { modifier = "LEFT", count = null } = (
-      rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}
-    ) as { modifier?: string; count?: number | null };
+    const {
+      modifier = "LEFT",
+      count = null,
+      ...rest
+    } = (rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}) as {
+      modifier?: string;
+      count?: number | null;
+    };
+    rbGetKwargs(rest, []);
     const keys = keysAndOptions;
     return this.ensureSameNode("lmpop", keys, (node) => node.lmpop(...keys, { modifier, count }));
   }
@@ -715,10 +738,12 @@ export class Distributed {
     );
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   sdiffcard(...keys: unknown[]): Promise<number> {
-    const { limit = null } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+    const { limit = null, ...rest } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
       limit?: number | null;
     };
+    rbGetKwargs(rest, []);
     keys = keys.flat(1);
     return this.ensureSameNode("sdiffcard", keys, (node) => node.sdiffcard(keys, { limit }));
   }
@@ -728,11 +753,13 @@ export class Distributed {
     return this.ensureSameNode("sinter", keys, (node) => node.sinter(keys));
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   sintercard(...keysAndOptions: unknown[]): Promise<number> {
     const last = keysAndOptions.at(-1);
-    const { limit = null } = (rbObjIsKindOf(last, Hash) ? keysAndOptions.pop() : {}) as {
+    const { limit = null, ...rest } = (rbObjIsKindOf(last, Hash) ? keysAndOptions.pop() : {}) as {
       limit?: number | null;
     };
+    rbGetKwargs(rest, []);
     const keys = keysAndOptions.flat(1);
     return this.ensureSameNode("sintercard", keys, (node) => node.sintercard(keys, { limit }));
   }
@@ -749,10 +776,17 @@ export class Distributed {
     return this.ensureSameNode("sunion", keys, (node) => node.sunion(keys));
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   sunioncard(...keys: unknown[]): Promise<number> {
-    const { approx = false, limit = null } = (
-      rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}
-    ) as { approx?: boolean; limit?: number | null };
+    const {
+      approx = false,
+      limit = null,
+      ...rest
+    } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+      approx?: boolean;
+      limit?: number | null;
+    };
+    rbGetKwargs(rest, []);
     keys = keys.flat(1);
     return this.ensureSameNode("sunioncard", keys, (node) =>
       node.sunioncard(keys, { approx, limit }),
@@ -794,19 +828,33 @@ export class Distributed {
     return this.nodeFor(args[0]).zmscore(...args) as ReturnType<Redis["zmscore"]>;
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   bzmpop(timeout: number, ...keys: unknown[]): Promise<unknown> {
-    const { modifier = "MIN", count = null } = (
-      rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}
-    ) as { modifier?: string; count?: number | null };
+    const {
+      modifier = "MIN",
+      count = null,
+      ...rest
+    } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+      modifier?: string;
+      count?: number | null;
+    };
+    rbGetKwargs(rest, []);
     return this.ensureSameNode("bzmpop", keys, (node) =>
       node.bzmpop(timeout, ...keys, { modifier, count }),
     );
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zmpop(...keys: unknown[]): Promise<unknown> {
-    const { modifier = "MIN", count = null } = (
-      rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}
-    ) as { modifier?: string; count?: number | null };
+    const {
+      modifier = "MIN",
+      count = null,
+      ...rest
+    } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+      modifier?: string;
+      count?: number | null;
+    };
+    rbGetKwargs(rest, []);
     return this.ensureSameNode("zmpop", keys, (node) => node.zmpop(...keys, { modifier, count }));
   }
 
@@ -876,10 +924,12 @@ export class Distributed {
     >;
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   zintercard(...keys: unknown[]): Promise<number> {
-    const { limit = null } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+    const { limit = null, ...rest } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
       limit?: number | null;
     };
+    rbGetKwargs(rest, []);
     keys = keys.flat(1);
     return this.ensureSameNode("zintercard", keys, (node) => node.zintercard(keys, { limit }));
   }
@@ -916,9 +966,10 @@ export class Distributed {
     >;
   }
 
-  zdiffstore(destination: string, keys: unknown[]): Promise<number> {
+  zdiffstore(...args: Parameters<Redis["zdiffstore"]>): Promise<number> {
+    const [destination, keys, options] = args;
     return this.ensureSameNode("zdiffstore", [destination, ...keys.flat(1)], (node) =>
-      node.zdiffstore(destination, keys),
+      node.zdiffstore(destination, keys, options),
     );
   }
 

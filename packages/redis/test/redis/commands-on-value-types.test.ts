@@ -1,6 +1,7 @@
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Client } from "../helper.js";
+import { ValueTypes } from "../lint/value-types.js";
 
 describe.runIf(process.env.REDIS_URL)("TestCommandsOnValueTypes", () => {
   const t = new Client();
@@ -8,6 +9,8 @@ describe.runIf(process.env.REDIS_URL)("TestCommandsOnValueTypes", () => {
 
   beforeEach((context) => t.setup(context));
   afterEach(() => t.teardown());
+
+  ValueTypes(t);
 
   it("del", async () => {
     await r().set("foo", "s1");

@@ -3,6 +3,7 @@ import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { rbModName, rbObjClass, toS } from "@blazetrails/ruby-compat/object";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import type { Block } from "../client.js";
 import type { CommandHost, Key } from "../commands.js";
 
@@ -25,6 +26,7 @@ export const Lists = {
     return this.sendCommand(["lmove", source, destination, whereSource, whereDestination]);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   lmovem(
     this: CommandHost,
     source: Key,
@@ -35,8 +37,10 @@ export const Lists = {
       count = null,
       exactly = null,
       order = null,
+      ...rest
     }: { count?: number | null; exactly?: number | null; order?: string | null } = {},
   ): Promise<string[] | null> {
+    rbGetKwargs(rest, []);
     [whereSource, whereDestination] = Lists._normalizeMoveWheres(whereSource, whereDestination);
 
     const args: unknown[] = ["lmovem", source, destination, whereSource, whereDestination];
@@ -45,6 +49,7 @@ export const Lists = {
     return this.sendCommand(args);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   blmovem(
     this: CommandHost,
     source: Key,
@@ -56,6 +61,7 @@ export const Lists = {
       count = null,
       exactly = null,
       order = null,
+      ...rest
     }: {
       timeout?: number;
       count?: number | null;
@@ -63,6 +69,7 @@ export const Lists = {
       order?: string | null;
     } = {},
   ): Promise<string[] | null> {
+    rbGetKwargs(rest, []);
     [whereSource, whereDestination] = Lists._normalizeMoveWheres(whereSource, whereDestination);
 
     const command: unknown[] = [
@@ -78,14 +85,16 @@ export const Lists = {
     return this.sendBlockingCommand(command, timeout);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   blmove(
     this: CommandHost,
     source: Key,
     destination: Key,
     whereSource: Where,
     whereDestination: Where,
-    { timeout = 0 }: { timeout?: number } = {},
+    { timeout = 0, ...rest }: { timeout?: number } = {},
   ): Promise<string | null> {
+    rbGetKwargs(rest, []);
     [whereSource, whereDestination] = Lists._normalizeMoveWheres(whereSource, whereDestination);
 
     const command = ["blmove", source, destination, whereSource, whereDestination, timeout];
@@ -132,20 +141,29 @@ export const Lists = {
     return Lists._bpop.call(this, "brpop", args) as Promise<[string, string] | null>;
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   brpoplpush(
     this: CommandHost,
     source: Key,
     destination: Key,
-    { timeout = 0 }: { timeout?: number } = {},
+    { timeout = 0, ...rest }: { timeout?: number } = {},
   ): Promise<string | null> {
+    rbGetKwargs(rest, []);
     const command = ["brpoplpush", source, destination, timeout];
     return this.sendBlockingCommand(command, timeout);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   blmpop(this: CommandHost, timeout: number, ...keysAndOptions: unknown[]): Promise<unknown> {
-    const { modifier = "LEFT", count = null } = (
-      rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}
-    ) as { modifier?: string; count?: number | null };
+    const {
+      modifier = "LEFT",
+      count = null,
+      ...rest
+    } = (rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}) as {
+      modifier?: string;
+      count?: number | null;
+    };
+    rbGetKwargs(rest, []);
     const keys = keysAndOptions;
     if (!(modifier === "LEFT" || modifier === "RIGHT")) {
       throw new ArgumentError("Pick either LEFT or RIGHT");
@@ -157,10 +175,17 @@ export const Lists = {
     return this.sendBlockingCommand(args, timeout);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   lmpop(this: CommandHost, ...keysAndOptions: unknown[]): Promise<unknown> {
-    const { modifier = "LEFT", count = null } = (
-      rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}
-    ) as { modifier?: string; count?: number | null };
+    const {
+      modifier = "LEFT",
+      count = null,
+      ...rest
+    } = (rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}) as {
+      modifier?: string;
+      count?: number | null;
+    };
+    rbGetKwargs(rest, []);
     const keys = keysAndOptions;
     if (!(modifier === "LEFT" || modifier === "RIGHT")) {
       throw new ArgumentError("Pick either LEFT or RIGHT");

@@ -5,6 +5,7 @@ import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import type { CommandHost, Key } from "../commands.js";
 
 export type ArgrepOptions = {
@@ -93,12 +94,14 @@ export const Arrays = {
     return this.sendCommand(["arnext", key]);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   arlastitems(
     this: CommandHost,
     key: Key,
     count: unknown,
-    { rev = false }: { rev?: boolean } = {},
+    { rev = false, ...rest }: { rev?: boolean } = {},
   ): Promise<unknown[]> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["arlastitems", key, kernelInteger(count)];
     if (rev) args.push("REV");
     return this.sendCommand(args);
@@ -108,18 +111,21 @@ export const Arrays = {
     return this.sendCommand(["arring", key, kernelInteger(size), ...values]);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   arscan(
     this: CommandHost,
     key: Key,
     start: unknown,
     stop: unknown,
-    { limit = null }: { limit?: number | null } = {},
+    { limit = null, ...rest }: { limit?: number | null } = {},
   ): Promise<unknown[]> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["arscan", key, kernelInteger(start), kernelInteger(stop)];
     if (limit != null) args.push("LIMIT", kernelInteger(limit));
     return this.sendCommand(args);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   argrep(
     this: ArraysHost,
     key: Key,
@@ -134,8 +140,10 @@ export const Arrays = {
       limit = null,
       withValues = null,
       nocase = null,
+      ...rest
     }: ArgrepOptions = {},
   ): Promise<unknown[]> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["argrep", key, this.argrepBound(start), this.argrepBound(stop)];
     for (const [predicate, values] of Object.entries({
       EXACT: exact,
@@ -157,14 +165,16 @@ export const Arrays = {
     return this.sendCommand(args);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   arop(
     this: CommandHost,
     key: Key,
     start: unknown,
     stop: unknown,
     operation: string,
-    { value = null }: { value?: unknown } = {},
+    { value = null, ...rest }: { value?: unknown } = {},
   ): Promise<unknown> {
+    rbGetKwargs(rest, []);
     operation = String(operation).toUpperCase();
     if (operation === "MATCH" && value == null)
       throw new ArgumentError("value is required for the MATCH operation");
@@ -179,11 +189,13 @@ export const Arrays = {
     }
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   arinfo(
     this: CommandHost,
     key: Key,
-    { full = false }: { full?: boolean } = {},
+    { full = false, ...rest }: { full?: boolean } = {},
   ): Promise<Record<string, unknown>> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = ["arinfo", key];
     if (full) args.push("FULL");
     return this.sendCommand(args, TopLevel.Redis!.Commands.HashifyArrayInfo);

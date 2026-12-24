@@ -1,4 +1,4 @@
-import type { Redis } from "@blazetrails/redis";
+import { type Redis, TimeoutError } from "@blazetrails/redis";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFSleep } from "@blazetrails/ruby-compat/thread";
 import { beforeEach, expect, it } from "vitest";
@@ -67,6 +67,24 @@ export function BlockingCommands(t: Generic): {
       },
     };
   }
+
+  it("blmove", () =>
+    t.targetVersion("6.2", async () => {
+      expect(await r().blmove("{zap}foo", "{zap}bar", "LEFT", "RIGHT")).toBe("s1");
+      expect(await r().lrange("{zap}foo", 0, -1)).toEqual(["s2"]);
+      expect(await r().lrange("{zap}bar", 0, -1)).toEqual(["s1", "s2", "s1"]);
+    }));
+
+  it("blmove timeout", () =>
+    t.targetVersion("6.2", () =>
+      mock(undefined, async (r) => {
+        const timeout = LOW_TIMEOUT;
+        expect(await r.blmove("{zap}foo", "{zap}bar", "LEFT", "RIGHT")).toBe("0");
+        expect(await r.blmove("{zap}foo", "{zap}bar", "LEFT", "RIGHT", { timeout })).toBe(
+          String(LOW_TIMEOUT),
+        );
+      }),
+    ));
 
   it("blmovem", () =>
     t.targetVersion("8.9", async () => {
@@ -157,6 +175,115 @@ export function BlockingCommands(t: Generic): {
       await expect(async () =>
         r().bzmove("{szap}foo", "{szap}bar", { modifier: "MID" }),
       ).rejects.toThrow(ArgumentError);
+    }));
+
+  it("blpop", async () => {
+    expect(await r().blpop("{zap}foo")).toEqual(["{zap}foo", "s1"]);
+    expect(await r().blpop(["{zap}foo"])).toEqual(["{zap}foo", "s2"]);
+    expect(await r().blpop(["{zap}bar", "{zap}foo"])).toEqual(["{zap}bar", "s1"]);
+    expect(await r().blpop(["{zap}foo", "{zap}bar"])).toEqual(["{zap}bar", "s2"]);
+  });
+
+  it("blpop timeout", () =>
+    mock(undefined, async (r) => {
+      const timeout = LOW_TIMEOUT;
+      expect(await r.blpop("{zap}foo")).toEqual(["{zap}foo", "0"]);
+      expect(await r.blpop("{zap}foo", { timeout })).toEqual(["{zap}foo", String(LOW_TIMEOUT)]);
+    }));
+
+  class FakeDuration {
+    constructor(private int: number) {}
+
+    toInt(): number {
+      return this.int;
+    }
+  }
+
+  it("blpop integer like timeout", async () => {
+    await expect(async () => {
+      expect(await r().blpop("{zap}foo", { timeout: new FakeDuration(1) })).toEqual([
+        "{zap}foo",
+        "1",
+      ]);
+    }).rejects.toThrow(ArgumentError);
+  });
+
+  it("brpop", async () => {
+    expect(await r().brpop("{zap}foo")).toEqual(["{zap}foo", "s2"]);
+    expect(await r().brpop(["{zap}foo"])).toEqual(["{zap}foo", "s1"]);
+    expect(await r().brpop(["{zap}bar", "{zap}foo"])).toEqual(["{zap}bar", "s2"]);
+    expect(await r().brpop(["{zap}foo", "{zap}bar"])).toEqual(["{zap}bar", "s1"]);
+  });
+
+  it("brpop timeout", () =>
+    mock(undefined, async (r) => {
+      const timeout = LOW_TIMEOUT;
+      expect(await r.brpop("{zap}foo")).toEqual(["{zap}foo", "0"]);
+      expect(await r.brpop("{zap}foo", { timeout })).toEqual(["{zap}foo", String(LOW_TIMEOUT)]);
+    }));
+
+  it("brpoplpush", async () => {
+    expect(await r().brpoplpush("{zap}foo", "{zap}qux")).toBe("s2");
+    expect(await r().lrange("{zap}qux", 0, -1)).toEqual(["s2"]);
+  });
+
+  it("brpoplpush timeout", () =>
+    mock(undefined, async (r) => {
+      const timeout = LOW_TIMEOUT;
+      expect(await r.brpoplpush("{zap}foo", "{zap}bar")).toBe("0");
+      expect(await r.brpoplpush("{zap}foo", "{zap}bar", { timeout })).toBe(String(LOW_TIMEOUT));
+    }));
+
+  it("bzpopmin", async () => {
+    expect(await r().bzpopmin("{szap}foo", "{szap}bar", { timeout: 1 })).toEqual([
+      "{szap}foo",
+      "a",
+      0.0,
+    ]);
+  });
+
+  it("bzpopmin float timeout", () =>
+    t.targetVersion("6.0", async () => {
+      expect(await r().bzpopmin("{szap}aaa", "{szap}bbb", { timeout: LOW_TIMEOUT })).toBeNull();
+    }));
+
+  it("bzpopmax", async () => {
+    expect(await r().bzpopmax("{szap}foo", "{szap}bar", { timeout: 1 })).toEqual([
+      "{szap}foo",
+      "c",
+      2.0,
+    ]);
+  });
+
+  it("bzpopmax float timeout", () =>
+    t.targetVersion("6.0", async () => {
+      expect(await r().bzpopmax("{szap}aaa", "{szap}bbb", { timeout: LOW_TIMEOUT })).toBeNull();
+    }));
+
+  it("blmove socket timeout", () =>
+    t.targetVersion("6.2", () =>
+      mock({ delay: TIMEOUT * 5 }, async (r) => {
+        await expect(
+          r.blmove("{zap}foo", "{zap}bar", "LEFT", "RIGHT", { timeout: LOW_TIMEOUT }),
+        ).rejects.toThrow(TimeoutError);
+      }),
+    ));
+
+  it("blpop socket timeout", () =>
+    mock({ delay: TIMEOUT * 5 }, async (r) => {
+      await expect(r.blpop("{zap}foo", { timeout: LOW_TIMEOUT })).rejects.toThrow(TimeoutError);
+    }));
+
+  it("brpop socket timeout", () =>
+    mock({ delay: TIMEOUT * 5 }, async (r) => {
+      await expect(r.brpop("{zap}foo", { timeout: LOW_TIMEOUT })).rejects.toThrow(TimeoutError);
+    }));
+
+  it("brpoplpush socket timeout", () =>
+    mock({ delay: TIMEOUT * 5 }, async (r) => {
+      await expect(r.brpoplpush("{zap}foo", "{zap}bar", { timeout: LOW_TIMEOUT })).rejects.toThrow(
+        TimeoutError,
+      );
     }));
 
   return { mock };

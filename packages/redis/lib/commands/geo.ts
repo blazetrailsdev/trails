@@ -3,6 +3,7 @@ import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import type { CommandHost, Key } from "../commands.js";
 
 export type GeoArgumentsOptions = {
@@ -27,16 +28,19 @@ type GeoHost = CommandHost & {
 };
 
 export const Geo = {
+  /** @inventedArm rbGetKwargs — PERMANENT */
   geoadd(this: CommandHost, key: Key, ...member: unknown[]): Promise<number> {
     const {
       nx = false,
       xx = false,
       ch = false,
+      ...rest
     } = (rbObjIsKindOf(member.at(-1), Hash) ? member.pop() : {}) as {
       nx?: boolean;
       xx?: boolean;
       ch?: boolean;
     };
+    rbGetKwargs(rest, []);
     if (nx && xx) throw new ArgumentError("can't supply both nx and xx");
 
     const args: unknown[] = ["geoadd", key];
@@ -67,6 +71,7 @@ export const Geo = {
     return this.sendCommand(["geopos", key, member]);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   geosearch(
     this: GeoHost,
     key: Key,
@@ -81,8 +86,10 @@ export const Geo = {
       withcoord = false,
       withdist = false,
       withhash = false,
+      ...rest
     }: GeoSearchOptions & { withcoord?: boolean; withdist?: boolean; withhash?: boolean } = {},
   ): Promise<unknown> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = [key];
     if (frommember != null) args.push("FROMMEMBER", frommember);
     if (fromlonlat != null) args.push("FROMLONLAT", fromlonlat[0], fromlonlat[1]);
@@ -99,6 +106,7 @@ export const Geo = {
     return this.sendCommand(["geosearch", ...geoarguments]);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   geosearchstore(
     this: GeoHost,
     destination: Key,
@@ -112,8 +120,10 @@ export const Geo = {
       count = null,
       countAny = false,
       storedist = false,
+      ...rest
     }: GeoSearchOptions & { storedist?: boolean } = {},
   ): Promise<number> {
+    rbGetKwargs(rest, []);
     const args: unknown[] = [destination, source];
     if (frommember != null) args.push("FROMMEMBER", frommember);
     if (fromlonlat != null) args.push("FROMLONLAT", fromlonlat[0], fromlonlat[1]);
@@ -138,14 +148,19 @@ export const Geo = {
     return this.sendCommand(["geodist", key, member1, member2, unit]);
   },
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   _geoarguments(...args: unknown[]): unknown[] {
     const {
       options = null,
       sort = null,
       count = null,
       countAny = false,
+      ...rest
     } = (rbObjIsKindOf(args.at(-1), Hash) ? args.pop() : {}) as GeoArgumentsOptions;
+    rbGetKwargs(rest, []);
     if (sort != null) args.push(sort);
     if (count != null) {
       args.push("COUNT", kernelInteger(count));

@@ -1,4 +1,10 @@
-import { Commands, Distributed, PipelinedConnection, Redis } from "@blazetrails/redis";
+import {
+  Commands,
+  Distributed,
+  PipelinedConnection,
+  Redis,
+  Subscription,
+} from "@blazetrails/redis";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { Hash } from "@blazetrails/ruby-compat/hash";
@@ -277,12 +283,72 @@ describe("command modules", () => {
       expect(block).toThrow(Distributed.CannotDistribute);
   });
 
-  it("sort raises on an unknown keyword", () => {
-    expect(() => command((r) => r.sort("k", { gte: 1 } as object))).toThrow(ArgumentError);
+  const bogus = { bogus: 1 } as object;
+
+  it.each<[string, (r: Redis) => unknown]>([
+    ["arscan", (r) => r.arscan("k", 0, 9, bogus)],
+    ["bitcount", (r) => r.bitcount("k", 0, -1, bogus)],
+    ["blessScan", (r) => r.blessScan(0, "NO-EVICT", bogus)],
+    ["geoadd", (r) => r.geoadd("k", 13, 38, "p", bogus)],
+    ["georadius", (r) => r.georadius("k", 15, 37, 200, "km", bogus)],
+    ["geosearch", (r) => r.geosearch("k", bogus)],
+    ["hexpire", (r) => r.hexpire("k", 5, "a", bogus)],
+    ["hsetex", (r) => r.hsetex("k", "a", 1, bogus)],
+    ["copy", (r) => r.copy("a", "b", bogus)],
+    ["restore", (r) => r.restore("k", 0, "v", bogus)],
+    ["scan", (r) => r.scan(0, bogus)],
+    ["sort", (r) => r.sort("k", bogus)],
+    ["blmove", (r) => r.blmove("a", "b", "LEFT", "RIGHT", bogus)],
+    ["lmpop", (r) => r.lmpop("a", bogus)],
+    ["shutdown", (r) => r.shutdown(bogus)],
+    ["sscan", (r) => r.sscan("k", 0, bogus)],
+    ["sunioncard", (r) => r.sunioncard("a", bogus)],
+    ["zadd", (r) => r.zadd("k", 1, "a", bogus)],
+    ["zdiffstore", (r) => r.zdiffstore("d", ["a"], bogus)],
+    ["zinterstore", (r) => r.zinterstore("d", ["a"], bogus)],
+    ["zrange", (r) => r.zrange("k", 0, -1, bogus)],
+    ["zunion", (r) => r.zunion("a", bogus)],
+    ["set", (r) => r.set("k", "v", bogus)],
+    ["pipelined", (r) => r.pipelined(bogus, () => {})],
+  ])("%s raises on an unknown keyword", async (_name, block) => {
+    await expect(async () => block(new Redis())).rejects.toThrow(
+      new ArgumentError("unknown keyword: :bogus"),
+    );
+  });
+
+  it.each<[string, (r: Distributed) => unknown]>([
+    ["blmpop", (r) => r.blmpop(1, "a", "b", bogus)],
+    ["lmovem", (r) => r.lmovem("a", "b", "LEFT", "RIGHT", bogus)],
+    ["sintercard", (r) => r.sintercard("a", "b", bogus)],
+    ["zintercard", (r) => r.zintercard("a", "b", bogus)],
+    ["zmpop", (r) => r.zmpop("a", "b", bogus)],
+    ["hexpire", (r) => r.hexpire("k", 5, "a", bogus)],
+    ["set", (r) => r.set("k", "v", bogus)],
+  ])("Distributed#%s raises on an unknown keyword", async (_name, block) => {
+    const r = new Distributed(["redis://127.0.0.1:1/0", "redis://127.0.0.1:2/0"]);
+    await expect(async () => block(r)).rejects.toThrow(
+      new ArgumentError("unknown keyword: :bogus"),
+    );
+  });
+
+  it("migrate, flushall and flushdb take a positional Hash", () => {
+    const options = { host: "h", port: 1, db: 0, timeout: 1, bogus: 1 };
+    expect(command((r) => r.migrate("k", options))).toBe("migrate h 1 k 0 1");
+    expect(command((r) => r.flushall(bogus))).toBe("flushall");
+    expect(command((r) => r.flushdb(bogus))).toBe("flushdb");
   });
 
   it("multi in a pipeline raises without a block", async () => {
     const pipeline = new PipelinedConnection({ callV: () => {} } as unknown as Pipeline);
     await expect(pipeline.multi()).rejects.toThrow(LocalJumpError);
+  });
+
+  it.each<[string, () => unknown]>([
+    ["Redis#with", () => new Redis().with()],
+    ["Redis#pipelined", () => new Redis().pipelined()],
+    ["PipelinedConnection#pipelined", () => new PipelinedConnection({} as Pipeline).pipelined()],
+    ["Subscription#initialize", () => new Subscription()],
+  ])("%s raises without a block", async (_name, block) => {
+    await expect(async () => block()).rejects.toThrow(new LocalJumpError("no block given (yield)"));
   });
 });
