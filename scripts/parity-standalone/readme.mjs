@@ -20,6 +20,6 @@ if (command === "hooks") {
   for (const [name, line] of lines(/^`([\w-]+)`:\n\n```sh\n(.+)\n```$/gm, 4, "hooks"))
     await writeFile(path.join(dir, name), `#!/bin/sh\n${line}\n`, { mode: 0o755 });
 } else if (command === "gates") {
-  const steps = lines(/^- run: pnpm exec parity (.+)$/gm, 7, "parity CI steps").flat();
+  const steps = lines(/^- run: pnpm exec parity (.+)$/gm, 8, "parity CI steps").flat();
   console.log(steps.filter((step) => !["vendor:fetch", "comparison"].includes(step)).join("\n"));
 }

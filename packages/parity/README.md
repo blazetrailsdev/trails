@@ -84,6 +84,7 @@ pin its `typescript` peer to 6 as `standalone.pnpmfile.cjs` does.
 - run: pnpm exec parity import-cycles
 - run: pnpm exec parity api:sends
 - run: pnpm exec parity control-bytes
+- run: pnpm exec parity marks
 ```
 
 ### What it holds
