@@ -104,11 +104,10 @@ export const Sets = {
   },
 
   /** @inventedArm rbGetKwargs — PERMANENT */
-  sintercard(
-    this: CommandHost,
-    keys: unknown[],
-    { limit = null, ...rest }: { limit?: number | null } = {},
-  ): Promise<number> {
+  sintercard(this: CommandHost, ...keys: unknown[]): Promise<number> {
+    const { limit, ...rest } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+      limit?: number | null;
+    };
     rbGetKwargs(rest, []);
     keys = keys.flat(1);
     const args: unknown[] = ["sintercard", keys.length, ...keys];

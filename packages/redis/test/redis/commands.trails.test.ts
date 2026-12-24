@@ -54,6 +54,7 @@ describe("command modules", () => {
     ["zunion 2 a b WITHSCORES", (r) => r.zunion(["a", "b"], { withScores: true })],
     ["zdiff 2 a b WITHSCORES", (r) => r.zdiff("a", "b", { withScores: true })],
     ["zdiff 2 a b", (r) => r.zdiff(["a", "b"])],
+    ["sintercard 2 a b LIMIT 1", (r) => r.sintercard("a", "b", { limit: 1 })],
     ["sdiffcard 2 a b LIMIT 0", (r) => r.sdiffcard("a", "b", { limit: 0 })],
     ["sunioncard 2 a b APPROX", (r) => r.sunioncard("a", "b", { approx: true })],
     ["sexpire k 5 GT MEMBERS 1 a", (r) => r.sexpire("k", 5, "a", { gt: true })],
@@ -329,6 +330,17 @@ describe("command modules", () => {
     await expect(async () => block(r)).rejects.toThrow(
       new ArgumentError("unknown keyword: :bogus"),
     );
+  });
+
+  it.each<[string, (r: Distributed) => unknown]>([
+    ["hsetex", (r) => r.hsetex("k", "a", 1, bogus)],
+    ["bitcount", (r) => r.bitcount("k", 0, -1, bogus)],
+    ["arinfo", (r) => r.arinfo("k", bogus)],
+  ])("Distributed#%s binds its keywords before it picks a node", (_name, block) => {
+    const r = new Distributed(["redis://127.0.0.1:1/0"]);
+    const nodeFor = vi.spyOn(r, "nodeFor");
+    expect(() => block(r)).toThrow(new ArgumentError("unknown keyword: :bogus"));
+    expect(nodeFor).not.toHaveBeenCalled();
   });
 
   it("migrate, flushall and flushdb take a positional Hash", () => {
