@@ -96,8 +96,11 @@ describe("unreceiptedSkips on a skip under another spelling", () => {
       `it("e", (ctx) => { scanner.skip(/x/); list.skip(2); skip(); });`,
       `scanner.skip(/x/);`,
       `it("f", () => { skip(); });`,
+      `beforeEach(({ skip }) => skip());`,
+      `it.for(rows)("g", (row, { skip }) => skip());`,
+      `it.for(rows)("h", (row) => { row.skip(); });`,
     ];
-    expect(lines(text.join("\n"))).toEqual([1, 2, 3]);
+    expect(lines(text.join("\n"))).toEqual([1, 2, 3, 8, 9]);
   });
 });
 

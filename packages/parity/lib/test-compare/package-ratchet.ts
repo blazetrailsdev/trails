@@ -113,25 +113,28 @@ function isPendingCall(node: ts.CallExpression): boolean {
   return title !== undefined && (ts.isStringLiteral(title) || ts.isTemplateLiteral(title));
 }
 
-/** The root of `node`'s callee, through a modifier's own call: `it` in `it.skipIf(x)("a", fn)`. */
-function calleeRoot(node: ts.CallExpression): string | undefined {
+const CONTEXT_ROOTS = new Set(["it", "test", "beforeEach", "afterEach"]);
+
+/** `node`'s callee chain, through a modifier's own call: `it`, `skipIf` in `it.skipIf(x)("a", fn)`. */
+function testChain(node: ts.CallExpression): string[] {
   return ts.isCallExpression(node.expression)
-    ? calleeRoot(node.expression)
-    : calleeChain(node.expression)?.[0];
+    ? testChain(node.expression)
+    : (calleeChain(node.expression) ?? []);
 }
 
 /**
- * The calls in a test's callbacks that skip it through its context, `ctx.skip()`
+ * The calls in a test's or hook's callbacks that skip the test through its context, `ctx.skip()`
  * or a destructured `skip()`. One on a runtime condition, `ctx.skip(!pg)`, is a
  * lane gate and is left out.
  */
 function contextSkips(node: ts.CallExpression): ts.CallExpression[] {
-  const root = calleeRoot(node);
-  if (root !== "it" && root !== "test") return [];
+  const [root, ...modifiers] = testChain(node);
+  if (!CONTEXT_ROOTS.has(root)) return [];
+  const at = modifiers.includes("for") ? 1 : 0;
   const found: ts.CallExpression[] = [];
   for (const fn of node.arguments) {
     if (!ts.isArrowFunction(fn) && !ts.isFunctionExpression(fn)) continue;
-    const context = fn.parameters[0]?.name;
+    const context = fn.parameters[at]?.name;
     if (context === undefined || ts.isArrayBindingPattern(context)) continue;
     const skip = ts.isIdentifier(context)
       ? `${context.text}.skip`
