@@ -40,7 +40,6 @@ export async function run(this: Host, ...args: unknown[]): Promise<unknown> {
 /** @internal */
 function strongMigrationsProcessException(this: Host, e: Error): never {
   if (e.cause instanceof StrongMigrations.Error) {
-    const backtrace = excBacktrace(e);
     const message = `${e.message.replace("\n\n\n", "\n\n")}\n`;
     Object.defineProperty(e, "cause", { value: null, configurable: true, writable: true });
     Object.defineProperty(e, "message", { value: message, configurable: true, writable: true });
@@ -48,9 +47,8 @@ function strongMigrationsProcessException(this: Host, e: Error): never {
     if (!TopLevel.Rake?.application?.options.trace) {
       const bc = new BacktraceCleaner();
       bc.addSilencer((line) => /strong-migrations/.test(line));
+      const backtrace = excBacktrace(e);
       excSetBacktrace(e, backtrace && bc.clean(backtrace));
-    } else {
-      excSetBacktrace(e, backtrace);
     }
   }
 
