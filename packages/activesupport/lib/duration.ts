@@ -828,7 +828,6 @@ Object.defineProperty(rbCNumeric, Symbol.hasInstance, {
   value(this: typeof rbCNumeric, other: unknown): boolean {
     /** @perf 50x — PERMANENT */
     const isObject = typeof other === "object" && other !== null;
-    if (!isObject && typeof other !== "number" && typeof other !== "bigint") return false;
     if (!isObject && this !== rbCNumeric && this !== rbCInteger && this !== rbCFloat) {
       return false;
     }

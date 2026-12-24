@@ -85,17 +85,6 @@ export function rbObjClass(obj: unknown): Klass {
       ? rbCClass
       : rbCProc;
   }
-  const proto = Object.getPrototypeOf(obj) as object | null;
-  if (proto !== null) {
-    const klass = _classMemo.get(proto);
-    if (
-      klass !== undefined &&
-      obj.constructor === klass &&
-      !Object.hasOwn(obj, Symbol.toStringTag)
-    ) {
-      return klass;
-    }
-  }
   const tag = temporalTag(obj);
   if (tag === null) {
     const klass = obj.constructor as Klass | undefined;
@@ -106,9 +95,8 @@ export function rbObjClass(obj: unknown): Klass {
       klass !== String &&
       klass !== Uint8Array &&
       klass !== (globalThis as { Buffer?: unknown }).Buffer &&
-      klass.prototype === proto
+      klass.prototype === Object.getPrototypeOf(obj)
     ) {
-      if (Object.hasOwn(proto as object, "constructor")) _classMemo.set(proto as object, klass);
       return klass;
     }
   }
@@ -132,9 +120,6 @@ export function rbObjClass(obj: unknown): Klass {
   if (klass === Date) return reopened(rbCTime) as Klass;
   return typeof klass === "function" ? klass : Object;
 }
-
-/** @perf 1.3x — PERMANENT */
-const _classMemo = new WeakMap<object, Klass>();
 
 /**
  * The receiver phrase of `name_err_mesg_to_str`

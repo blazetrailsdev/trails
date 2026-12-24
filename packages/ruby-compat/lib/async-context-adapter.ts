@@ -256,7 +256,7 @@ function resolve(): AsyncContextAdapter {
  * @noRailsEquivalent PERMANENT
  */
 export function getAsyncContext(): AsyncContextAdapter {
-  return resolved ?? resolve();
+  return resolve();
 }
 
 /** @noRailsEquivalent PERMANENT */

@@ -189,10 +189,8 @@ export function fetch(
   }
   const plain = Object.getPrototypeOf(receiver) === Object.prototype;
   if (plain && given <= 3) {
-    if (Object.hasOwn(receiver, key as string)) {
-      const value = (receiver as Record<string, unknown>)[key as string];
-      if (value !== undefined) return value;
-    } else if (given === 3 && !rbBlockGivenP(arg)) return arg;
+    const value = (receiver as Record<string, unknown>)[key as string];
+    if (value !== undefined && Object.hasOwn(receiver, key as string)) return value;
   }
   if (!plain) {
     const own = receiver instanceof Hash ? receiver.fetch : ownMethod(receiver, "fetch");
