@@ -35,7 +35,7 @@ const E_YAML_PERMITTED_CLASSES =
 export interface VersionClass extends VersionModelClass, VersionClassMethods {}
 
 /** @noRailsEquivalent PERMANENT */
-export interface VersionColumns {
+export type VersionColumns = {
   item_type: string;
   item_id: unknown;
   item_subtype?: string | null;
@@ -46,7 +46,7 @@ export interface VersionColumns {
   created_at: RubyTime | TimeWithZone | null;
   get item(): Promise<Base | null> | Base | null;
   set item(value: Base | null);
-}
+};
 
 /** @noRailsEquivalent PERMANENT */
 export type VersionRecord = VersionModel;

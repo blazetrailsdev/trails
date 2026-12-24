@@ -1656,7 +1656,7 @@
     }
   },
   "paper-trail": {
-    "rows": 41,
+    "rows": 42,
     "excluded": [],
     "unwalked": [
       "serializers/json.ts::JSON",
@@ -1665,6 +1665,7 @@
       "version-number.ts::VERSION"
     ],
     "residue": {
+      "frameworks/active-record/models/paper-trail/version.ts::Version": "PaperTrail::Version",
       "frameworks/trails/controller.ts::Controller": "PaperTrail::Trails::Controller",
       "frameworks/trails/trailtie.ts::Trailtie": "PaperTrail::Trailtie",
       "frameworks/vitest/helpers.ts::ClassMethods": "PaperTrail::RSpec::Helpers::ClassMethods",
