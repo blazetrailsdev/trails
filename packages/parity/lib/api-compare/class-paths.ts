@@ -26,7 +26,6 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { execFile, fork, type ChildProcess } from "node:child_process";
-import { createHash } from "node:crypto";
 import { promisify } from "node:util";
 import * as prettier from "prettier";
 import ts from "typescript-5";
@@ -34,6 +33,7 @@ import { isGuardedExport } from "./guarded-assignment.js";
 import { isExportedAsCallableClass } from "./callable-class.js";
 import { TOKEN_RENAMES, TS_CLASS_RENAMES, isRubyOnlyClass, rubyFileToTs } from "../conventions.js";
 import { isSourceUnported } from "@blazetrails/parity/unported-files";
+import { railsManifestIsStale } from "./build-freshness.js";
 import { loadLedgers, resolveRevisions } from "./bump-ledger.js";
 import { resolveTsClassForRuby } from "./compare.js";
 import { BRAND_RENAMES, derivedConstantPath, walkConstants } from "./constant-table.js";
@@ -48,7 +48,6 @@ import {
   packageDirPath,
   packageSrcDir,
 } from "./config.js";
-import { packageParityConfigFiles, vendoredSourceFiles } from "../config.js";
 import { parityConfig } from "../root.js";
 import type { ClassInfo } from "@blazetrails/parity/types";
 import { libEntryFilesManifest } from "../vendored.js";
@@ -1942,26 +1941,15 @@ async function checkConstantResidue(
   else stale.push(`${path.relative(ROOT_DIR, RECORD)} (run with --record)`);
 }
 
-/** The files `extract-ruby-api.rb`'s `ruby_api_inputs` hashes into `inputsHash`, in its order. */
-export function rubyApiInputs(): string[] {
-  return [
-    ...vendoredSourceFiles(parityConfig, ROOT_DIR),
-    path.join(ROOT_DIR, "parity.config.ts"),
-    ...packageParityConfigFiles(ROOT_DIR),
-    path.join(import.meta.dirname, "../vendored-sources.ts"),
-    path.join(import.meta.dirname, "extract-ruby-api.rb"),
-  ];
-}
-
 async function requireRailsManifest(): Promise<void> {
   const file = path.join(OUTPUT_DIR, "rails-api.json");
-  const source = await fs.readFile(file, "utf8").catch(() => null);
-  const inputs = await Promise.all(rubyApiInputs().map((p) => fs.readFile(p)));
-  const current = createHash("sha256").update(Buffer.concat(inputs)).digest("hex").slice(0, 16);
-  const built = source === null ? null : (JSON.parse(source) as { inputsHash?: string }).inputsHash;
-  if (built === current) return;
+  const present = await fs.access(file).then(
+    () => true,
+    () => false,
+  );
+  if (present && !(await railsManifestIsStale(file))) return;
   throw new globalThis.Error(
-    `${path.relative(ROOT_DIR, file)} is ${source === null ? "missing" : "stale"}: run \`pnpm parity:api\` before \`pnpm parity:class-paths\``,
+    `${path.relative(ROOT_DIR, file)} is ${present ? "stale" : "missing"}: run \`pnpm parity:api\` before \`pnpm parity:class-paths\``,
   );
 }
 

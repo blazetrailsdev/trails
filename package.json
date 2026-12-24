@@ -87,6 +87,7 @@
     "parity:packages": "parity packages",
     "parity:api:naming-shape": "parity api:naming-shape",
     "parity:api:sends": "parity api:sends",
+    "parity:marks": "parity marks",
     "parity:api:blocks": "parity api:blocks",
     "parity:api:blocks:tighten": "parity api:blocks:tighten",
     "parity:class-paths": "parity class-paths",

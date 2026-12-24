@@ -25,6 +25,12 @@ const PENDING_PHRASE =
 // "convergeable" in prose promises nothing.
 const RECEIPT_PHRASE = /\bCONVERGEABLE\b/;
 
+/**
+ * A receipt tag's claim. It carries nothing but the story id, so any id is
+ * a story reference, where {@link STORY_SLUG} in prose may be another name.
+ */
+const RECEIPT = /^(?:\/\*+|\*)?\s*@[A-Za-z]+\b.*?\bCONVERGEABLE ([a-z0-9][a-z0-9-]*)/;
+
 const PROVENANCE_PHRASE = /regression for|\blanded\b|added by|introduced by|ported in/i;
 
 // Frontmatter `status:` of a story file, matched before any body prose.
@@ -47,6 +53,9 @@ const SKIP_FILES = new Set([
   path.join("scripts", "stale-story-references.test.ts"),
   path.join("scripts", "closing-story-references.test.ts"),
 ]);
+
+/** The receipt rules' own tests, whose fixtures state receipts of made-up stories. */
+const RECEIPT_FIXTURES = /^packages\/parity\/(?:test|eslint)\//;
 
 export interface StoryReference {
   file: string;
@@ -88,6 +97,15 @@ export function extractStoryReferences(source: string, file: string): StoryRefer
     block.text.push(match[1].trim());
   });
   return blockReferences(blocks, file);
+}
+
+/** The story each `CONVERGEABLE <story-id>` receipt tag in `source` names, by its own line. */
+export function extractReceipts(source: string, file: string): StoryReference[] {
+  return source.split("\n").flatMap((line, i) => {
+    const text = line.trim();
+    const slug = COMMENT_LINE.test(line) ? RECEIPT.exec(text)?.[1] : undefined;
+    return slug === undefined ? [] : [{ file, line: i + 1, slug, text }];
+  });
 }
 
 /**
@@ -234,8 +252,21 @@ export function addedReferences(
 /** `file:line`, then the cited story, its status and why it closed. */
 export function describeStale(ref: StoryReference, stories: readonly IndexStory[]): string {
   const story = stories.find(({ id }) => id === ref.slug);
-  const reason = story?.closedReason ? `: ${story.closedReason}` : "";
-  return `${ref.file}:${ref.line} cites ${ref.slug}, which is ${story?.status}${reason}`;
+  if (story === undefined) return `${ref.file}:${ref.line} cites ${ref.slug}, which names no story`;
+  const reason = story.closedReason ? `: ${story.closedReason}` : "";
+  return `${ref.file}:${ref.line} cites ${ref.slug}, which is ${story.status}${reason}`;
+}
+
+/** Every {@link extractReceipts} receipt in the source roots this check covers. */
+export async function scanReceipts(repoRoot: string): Promise<StoryReference[]> {
+  const refs: StoryReference[] = [];
+  for (const root of SOURCE_ROOTS) {
+    for (const file of await collectSourceFiles(repoRoot, path.join(repoRoot, root))) {
+      if (SKIP_FILES.has(file) || RECEIPT_FIXTURES.test(file)) continue;
+      refs.push(...extractReceipts(await readFile(path.join(repoRoot, file), "utf8"), file));
+    }
+  }
+  return refs;
 }
 
 /** Every pending citation in the source roots this check covers. */
@@ -338,4 +369,13 @@ export function staleStoryReferences(
     const status = byId.get(ref.slug)?.status;
     return status === "done" || status === "closed";
   });
+}
+
+/** The `receipts` whose id names no story: a typo, or a slug the tasks repo renamed. */
+export function unresolvedReceipts(
+  receipts: readonly StoryReference[],
+  stories: readonly IndexStory[],
+): StoryReference[] {
+  const ids = new Set(stories.map((story) => story.id));
+  return receipts.filter((ref) => !ids.has(ref.slug));
 }

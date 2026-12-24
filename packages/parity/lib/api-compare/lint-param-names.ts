@@ -27,6 +27,7 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { OUTPUT_DIR } from "./config.js";
+import { unreadableArtifactMessage } from "./gate-regen.js";
 import { scopeOf } from "./scope.js";
 import { loadLedgerScope, loadLedgers, renderSkipped, staleSignatureRows } from "./bump-ledger.js";
 import {
@@ -51,14 +52,20 @@ interface ParamNameArtifact {
   mismatches: (MeasuredRow & { rubyName: string })[];
 }
 
+const ARTIFACT_PATH = path.join(OUTPUT_DIR, "param-name-mismatches.json");
+
 async function readArtifact(): Promise<ParamNameArtifact> {
-  const file = path.join(OUTPUT_DIR, "param-name-mismatches.json");
-  return JSON.parse(await fs.readFile(file, "utf-8")) as ParamNameArtifact;
+  return JSON.parse(await fs.readFile(ARTIFACT_PATH, "utf-8")) as ParamNameArtifact;
 }
 
 export async function main(argv: string[]): Promise<number> {
   const tighten = argv.includes("--tighten");
   const scope = scopeOf(argv);
+  const unreadable = await unreadableArtifactMessage("param-name gate", ARTIFACT_PATH, process.env);
+  if (unreadable !== null) {
+    console.error(unreadable);
+    return 1;
+  }
   const artifact = await readArtifact();
   const gated = scope === null ? GATED_PACKAGES : GATED_PACKAGES.filter((name) => name === scope);
 

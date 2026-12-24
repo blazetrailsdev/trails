@@ -222,7 +222,10 @@ new public name with no Ruby counterpart raises `novel` or `total` and turns
 it red, and the fix is to remove the name — never to raise the mark.
 **Converged something?** Narrow the mark with
 `pnpm parity:api:extra:tighten`, which writes each dimension DOWN and never
-up. There is **no reseed**. Three regimes exist, and the mark file is the
+up. There is **no reseed**. The gate also fails on what CI's extra-surface
+report fails on: a `@noRailsEquivalent` tag that is stale, redundant (on a name
+the scorer already allows), without a permanence claim, or at the top of a file
+Rails has. Three regimes exist, and the mark file is the
 record of which package is in which:
 
 - **Gated with a row**: `novel` and `total` ratchet down from the row.
@@ -345,6 +348,32 @@ from the counts an earlier push saved while the package, its transitive
 `@blazetrails/*` dependencies' sources, the lockfile and the lint config are
 unchanged (`packageKeys`, `packages/parity/lib/promise-count.ts`). CI's shards are
 `scripts/ci/promise-shards.json`; a package it does not name falls in the last one.
+
+## A committed mark (`pnpm parity:marks`)
+
+Each ratchet gate asks whether its measurement is at or under the committed mark,
+so none of them sees the mark itself go up. `pnpm parity:marks` compares every
+register in `REGISTERS` (`packages/parity/lib/mark-raises.ts`) with its copy at the
+merge-base with `origin/main`, and fails when a counter rose. A lowered counter, a
+new key and a removed key pass. CI runs it in Preflight.
+
+Where the old value was never a measurement, a commit on the branch receipts the
+raise, one line each, with the exact new value:
+
+```text
+Raises-mark: packages/<pkg>/parity/<gate>-mark.json <key> <new value> <reason>
+```
+
+The gate reads the commits since the merge-base only, so a receipt excuses its own
+PR and is void once that merges.
+
+## A measurement that predates the tree
+
+`parity:api:extra` and `parity:api:extra:gate` refuse a `ts-api.json` older than the
+sources, and a `rails-api.json` whose `inputsHash` is not that of this checkout's
+lockfile, configs and extractor. The `arms:throws`, `params`, `blocks`,
+`predicates`, `parents` and `exports` gates refuse a missing or older artifact and
+print the command that rewrites it. `API_COMPARE_ALLOW_STALE_BUILD=1` measures anyway.
 
 ## Hot-path code (`@perf`)
 

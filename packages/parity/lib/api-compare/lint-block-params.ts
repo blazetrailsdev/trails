@@ -22,6 +22,7 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { OUTPUT_DIR } from "./config.js";
+import { unreadableArtifactMessage } from "./gate-regen.js";
 import { BLOCK_IDIOM } from "./block-params.js";
 import { scopeOf } from "./scope.js";
 import { loadLedgerScope, renderSkipped } from "./bump-ledger.js";
@@ -54,6 +55,11 @@ export async function main(argv: string[]): Promise<number> {
   const scope = scopeOf(argv);
   const gated = scope === null ? GATED_PACKAGES : GATED_PACKAGES.filter((name) => name === scope);
   const file = path.join(OUTPUT_DIR, "block-param-mismatches.json");
+  const unreadable = await unreadableArtifactMessage("block-param gate", file, process.env);
+  if (unreadable !== null) {
+    console.error(unreadable);
+    return 1;
+  }
   const artifact = JSON.parse(await fs.readFile(file, "utf-8")) as BlockParamArtifact;
 
   const absent = unmeasuredPackages(artifact.packages, gated);

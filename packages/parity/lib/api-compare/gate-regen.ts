@@ -18,6 +18,7 @@
  */
 
 import { spawn } from "child_process";
+import * as fs from "fs/promises";
 import * as path from "path";
 import { ROOT_DIR, apiComparePackageRoots } from "./config.js";
 import { manifestIsStale } from "./build-freshness.js";
@@ -106,6 +107,31 @@ export function regenerateArtifact(
  */
 export function artifactIsStale(artifactPath: string): Promise<boolean> {
   return manifestIsStale(artifactPath, apiComparePackageRoots());
+}
+
+/**
+ * Why `gate`, which never regenerates, cannot read `artifactPath`: it is missing,
+ * or older than the sources it describes. `null` when it can, or under
+ * `API_COMPARE_ALLOW_STALE_BUILD=1`, which skips the age check. `command` rewrites it.
+ */
+export async function unreadableArtifactMessage(
+  gate: string,
+  artifactPath: string,
+  env: Record<string, string | undefined>,
+  command = "pnpm parity:api",
+  isStale: (artifactPath: string) => Promise<boolean> = artifactIsStale,
+): Promise<string | null> {
+  const present = await fs.access(artifactPath).then(
+    () => true,
+    () => false,
+  );
+  if (present && (env.API_COMPARE_ALLOW_STALE_BUILD === "1" || !(await isStale(artifactPath))))
+    return null;
+  return (
+    `\n${gate}: REFUSING to gate — ${path.relative(ROOT_DIR, artifactPath)} ` +
+    `${present ? "predates the sources it describes" : "is missing"}. Regenerate it and re-run:\n` +
+    `  ${command}\n`
+  );
 }
 
 /** The operator-facing refusal text for a stale artifact. */

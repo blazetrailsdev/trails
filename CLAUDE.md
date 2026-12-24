@@ -373,7 +373,7 @@ receipt anything. Write only `parity:*` script names, never the deprecated
 
 Every ratchet is **only-shrink**: fix the code, never the mark. Delete a converged
 row by hand, narrow its mark with the gate's `:tighten` command, and never reseed
-(`--write`).
+(`--write`). `pnpm parity:marks` fails on a mark that [rose](docs/parity-gates.md#a-committed-mark-pnpm-paritymarks).
 
 1. **[Size](docs/parity-gates.md#size)** is within the LOC ceiling.
 2. **[Ported method body](docs/parity-gates.md#a-ported-method-body)**: `pnpm parity:api:calls`, `pnpm parity:api:calls:args`. A row **you** add needs a real `reason`; a `naming` row is never baselined; an arm or call your body ADDS is converged or receipted (`@inventedArm`); `@inlinedFrom` tags pass `pnpm parity:api:inlined`.
