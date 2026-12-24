@@ -175,8 +175,6 @@ for (const [label, manifest] of [
   });
 }
 
-// A build from a scoped extraction holds one package's private methods, so an
-// `@internal` anywhere else is not known to be unbacked.
 const SCOPED = {
   files: { "packages/activemodel/lib/attributes.ts": [] },
   scope: "packages/activemodel/lib",

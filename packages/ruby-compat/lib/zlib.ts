@@ -1,3 +1,4 @@
+import { rbEnsure } from "./ensure.js";
 import { constSet } from "./include.js";
 import { TopLevel, rbObjRespondTo } from "./object.js";
 import { File } from "./file.js";
@@ -181,19 +182,13 @@ class GzipReader extends GzipFile<File | StringIO<Uint8Array>> {
   }
 
   /** `rb_gzfile_s_wrap` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:3222`). */
-  static wrap<T>(
-    io: File | StringIO<Uint8Array>,
-    block: (gz: GzipReader) => T | Promise<T>,
-  ): Promise<T> {
+  static wrap<T>(io: File | StringIO<Uint8Array>, block: (gz: GzipReader) => T): T {
     return gzfileWrap(new GzipReader(io), block);
   }
 
   static open(filename: string): GzipReader;
-  static open<T>(filename: string, block: (gz: GzipReader) => T | Promise<T>): Promise<T>;
-  static open<T>(
-    filename: string,
-    block?: (gz: GzipReader) => T | Promise<T>,
-  ): Promise<T> | GzipReader {
+  static open<T>(filename: string, block: (gz: GzipReader) => T): T;
+  static open<T>(filename: string, block?: (gz: GzipReader) => T): T | GzipReader {
     const io = File.open(filename, "rb");
     const gz = new GzipReader(io);
     if (!block) return gz;
@@ -452,19 +447,13 @@ class GzipWriter extends GzipFile<File | Tempfile | StringIO<Uint8Array>> {
   }
 
   /** `rb_gzfile_s_wrap` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:3222`). */
-  static wrap<T>(
-    io: File | Tempfile | StringIO<Uint8Array>,
-    block: (gz: GzipWriter) => T | Promise<T>,
-  ): Promise<T> {
+  static wrap<T>(io: File | Tempfile | StringIO<Uint8Array>, block: (gz: GzipWriter) => T): T {
     return gzfileWrap(new GzipWriter(io), block);
   }
 
   static open(filename: string): GzipWriter;
-  static open<T>(filename: string, block: (gz: GzipWriter) => T | Promise<T>): Promise<T>;
-  static open<T>(
-    filename: string,
-    block?: (gz: GzipWriter) => T | Promise<T>,
-  ): Promise<T> | GzipWriter {
+  static open<T>(filename: string, block: (gz: GzipWriter) => T): T;
+  static open<T>(filename: string, block?: (gz: GzipWriter) => T): T | GzipWriter {
     const io = File.open(filename, "wb");
     const gz = new GzipWriter(io);
     if (!block) return gz;
@@ -833,15 +822,12 @@ function gzfileEnsureClose(gz: GzipReader | GzipWriter): void {
   }
 }
 
-async function gzfileWrap<G extends GzipReader | GzipWriter, T>(
-  gz: G,
-  block: (gz: G) => T | Promise<T>,
-): Promise<T> {
-  try {
-    return await block(gz);
-  } finally {
-    gzfileEnsureClose(gz);
-  }
+/** `gzfile_wrap` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:3178`). */
+function gzfileWrap<G extends GzipReader | GzipWriter, T>(gz: G, block: (gz: G) => T): T {
+  return rbEnsure(
+    () => block(gz),
+    () => gzfileEnsureClose(gz),
+  );
 }
 
 /**

@@ -17,14 +17,11 @@ export class Stream extends StringIO<Uint8Array> {
 export namespace Gzip {
   export type StreamType = Stream;
 
-  /** @missingRailsCall wrap — PERMANENT */
   export function decompress(source: Uint8Array): string {
-    const gz = new Zlib.GzipReader(new StringIO(source));
-    try {
-      return forceEncoding(gz.read(), "UTF-8");
-    } finally {
-      gz.close();
-    }
+    return forceEncoding(
+      Zlib.GzipReader.wrap(new StringIO(source), (gz) => gz.read()),
+      "UTF-8",
+    );
   }
 
   export function compress(
