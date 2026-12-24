@@ -4,11 +4,11 @@ export const PAPERS_RE =
   /(^|\/)(package\.json|pnpm-lock\.yaml|LICENSE[^/]*|NOTICE|papers\.lock\.json)$|^vendor\/sources\.(ts|lock\.json)$|^parity\.config\.ts$|^packages\/[^/]+\/parity\.config\.ts$|^scripts\/papers\//;
 
 export const HOOKS: HooksConfig = {
-  typecheck: ["node", "scripts/typecheck.mjs"],
-  linkVendor: ["bash", "scripts/link-vendor.sh"],
+  typecheck: ["pnpm", "typecheck"],
+  linkVendor: ["pnpm", "vendor:link"],
   generators: [
     {
-      run: ["node", "packages/parity/bin/parity.js", "api:conventions"],
+      run: ["pnpm", "parity:api:conventions"],
       inputs:
         /^(packages\/parity\/lib\/conventions\.ts|parity\/conventions\.ts|parity\.config\.ts|packages\/[^/]+\/parity\.config\.ts)$/,
       outputs: /^docs\/ruby-ts-conventions\.md$/,
