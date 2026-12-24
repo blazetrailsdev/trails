@@ -2,7 +2,7 @@
   "name": "@blazetrails/redis",
   "version": "0.1.0-alpha0.18",
   "description": "A Redis client for Trails, mirroring Ruby's redis gem",
-  "license": "MIT",
+  "license": "MIT AND BSD-2-Clause",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
     "directory": "packages/redis"
