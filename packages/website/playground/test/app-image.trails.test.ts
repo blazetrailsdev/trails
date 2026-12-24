@@ -18,6 +18,7 @@ import {
   freshen,
   writeBack,
 } from "@blazetrails/browser-runtime/app-image.ts";
+import { openSqlite } from "@blazetrails/browser-runtime/expo-sqlite-opfs.ts";
 import { ImageDatabaseTasks } from "@blazetrails/browser-runtime/image-database-tasks.ts";
 import { VirtualFs } from "@blazetrails/browser-runtime/vfs.ts";
 
@@ -78,6 +79,27 @@ describe("fetchImage", () => {
   it("does not ask again when the server answers with an error", async () => {
     const fetched = stubFetch(new Response(null, { status: 404 }));
     await expect(fetchImage(url)).rejects.toThrow(`could not fetch ${url}: 404`);
+    expect(fetched).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops openSqlite, which does not fall back to a database it cannot save", async () => {
+    const fetched = stubFetch(new Response(null, { status: 503 }));
+    const terminate = vi.fn();
+    class FailingWorker {
+      onmessage: ((event: { data: unknown }) => void) | null = null;
+      terminate = terminate;
+      postMessage({ id, request }: { id: number; request: { starter: string } }) {
+        void fetchImage(request.starter).catch((e: Error) =>
+          this.onmessage!({ data: { id, error: e.message } }),
+        );
+      }
+    }
+    vi.stubGlobal("Worker", FailingWorker);
+    vi.stubGlobal("navigator", { storage: { getDirectory: async () => ({}) } });
+    await expect(openSqlite("blog", url, true, null, { blog: "Blog" })).rejects.toThrow(
+      `could not fetch ${url}: 503`,
+    );
+    expect(terminate).toHaveBeenCalledTimes(1);
     expect(fetched).toHaveBeenCalledTimes(1);
   });
 });

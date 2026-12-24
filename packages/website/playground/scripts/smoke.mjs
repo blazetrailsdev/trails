@@ -169,8 +169,10 @@ const chatTransfers = [];
 const unreadTransfers = [];
 const transferredBody = async (r, response) => {
   const read = await response.body().catch((e) => e);
-  if (read.length || (await response.headerValue("content-length")) === "0") return read;
-  const reason = read instanceof Error ? read.message.split("\n")[0] : "an empty body";
+  const failed = read instanceof Error;
+  if (!failed && (read.length || (await response.headerValue("content-length")) === "0"))
+    return read;
+  const reason = failed ? read.message.split("\n")[0] : "an empty body";
   console.log(`the browser gave no body for ${r.url()} (${reason}); reading it from the server`);
   try {
     const again = await fetch(r.url());
@@ -1556,7 +1558,7 @@ try {
   if (unrendered) throw new Error(`a seeded message of chat did not render: ${unrendered[0]}`);
   const CHAT_BUDGET = 15 * 1024 * 1024;
   const measured = engine === "chromium" || (engine === "webkit" && !dist);
-  await Promise.all(chatTransfers);
+  await bounded(Promise.all(chatTransfers), "reading chat's transfers", 60_000);
   if (measured && unreadTransfers.length) {
     throw new Error(`opening chat's transfer was not measured:\n${unreadTransfers.join("\n")}`);
   }
