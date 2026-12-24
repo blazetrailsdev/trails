@@ -91,7 +91,7 @@ const QUEUE_AUTHOR = {
   date: "2026-01-01T00:00:00Z",
 };
 
-async function emptyCommit(): Promise<string | null> {
+async function commitWithoutWorkflows(): Promise<string | null> {
   const response = await request("POST", "commits", {
     message: "ci-queue",
     tree: EMPTY_TREE,
@@ -206,7 +206,7 @@ const keepAlive = setInterval(() => {}, 60_000);
 let ran = 0;
 let failed = false;
 try {
-  if (shared) target = await emptyCommit();
+  if (shared) target = await commitWithoutWorkflows();
   const rerun = shared && Number(GITHUB_RUN_ATTEMPT ?? 1) > 1 ? await rerunBatches() : null;
   for (let i = 0; i < queued.length; i++) {
     if (rerun ? !rerun.has(i) && !(await claim(i)) : !(await claim(i))) continue;
