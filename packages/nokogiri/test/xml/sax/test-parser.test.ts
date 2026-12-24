@@ -171,8 +171,8 @@ describe("TestCase", () => {
         },
       });
 
-      expect(() => parser.parseIo(interruptingIo("") as never)).toThrow(Interrupt);
-      expect(() => parser.parseIo(interruptingIo("<root>") as never)).toThrow(Interrupt);
+      expect(() => parser.parseIo(interruptingIo(""))).toThrow(Interrupt);
+      expect(() => parser.parseIo(interruptingIo("<root>"))).toThrow(Interrupt);
     });
 
     it("preserves the order of namespace decls", () => {
