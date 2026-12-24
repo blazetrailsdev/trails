@@ -162,7 +162,7 @@ describe("Thread.handleInterrupt masks (trails)", () => {
   it("lasts until a thenable settles", async () => {
     const th = new Thread(() =>
       Thread.handleInterrupt(never, () => ({
-        then: (resolve: (value: unknown) => void) => void sleep().then(resolve),
+        then: (...args: Parameters<Promise<number>["then"]>) => sleep().then(...args),
       })),
     );
     th.reportOnException = false;

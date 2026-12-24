@@ -60,7 +60,7 @@ export class PStore {
     this.#threadSafe = threadSafe;
   }
 
-  /** @noRailsEquivalent PERMANENT — `PStore#initialize` (`vendor/ruby/v3.3.11/lib/pstore.rb:375`). */
+  /** `PStore#initialize` (`vendor/ruby/v3.3.11/lib/pstore.rb:375`). */
   static async new<T extends PStore>(
     this: { prototype: T },
     file: string,
