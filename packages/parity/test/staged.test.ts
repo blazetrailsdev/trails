@@ -20,6 +20,18 @@ function edited(file: string, before = "", after = before): StagedFile {
   return { path: file, before: `const x = 1;\n${before}`, after: `const x = 2;\n${after}` };
 }
 
+describe("staged classPathsRuns", () => {
+  it("pairs every record in one run, so one package's seats do not stale the next", () => {
+    expect(
+      staged.classPathsRuns({ records: ["activejob", "activesupport"], tables: ["rake", "thor"] }),
+    ).toEqual([
+      ["--package", "activejob", "--package", "activesupport"],
+      ["--walk", "--package", "rake", "--package", "thor"],
+    ]);
+    expect(staged.classPathsRuns({ records: [], tables: [] })).toEqual([]);
+  });
+});
+
 describe("staged plan", () => {
   it("regenerates nothing for a change no generated file reads", () => {
     const lib = "packages/rake/lib/task.ts";

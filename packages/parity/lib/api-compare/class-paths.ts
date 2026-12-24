@@ -15,7 +15,8 @@
  *                                     # for a change that pairs no class differently
  *   pnpm parity:class-paths --check   # red on a stale table or record, or on a
  *                                     # generated path that disagrees with a seated one
- *   ... --package <pkg>               # one package directory, or that of one api-compare unit
+ *   ... --package <pkg>               # one package directory, or that of one api-compare unit;
+ *                                     # repeat it for several
  *
  * The rows are written from `walkConstants`, `constant-residue.json` and
  * `rails-api.json`. Every run but `--walk` also pairs, which writes or checks the
@@ -2052,13 +2053,26 @@ async function checkSeats(tables: Map<string, ClassPathEntry[]>, only?: string):
   return checked.flat();
 }
 
+/** The value of each `--package` in `argv`, or one `undefined` for every package. */
+export function packageArgs(argv: readonly string[]): (string | undefined)[] {
+  const named = argv.filter((_, i) => argv[i - 1] === "--package");
+  return named.length > 0 ? named : [undefined];
+}
+
+/**
+ * The manifests are checked once, before the first package: writing one
+ * package's seats makes `ts-api.json` older than the sources, and pairs no
+ * class of the next one differently.
+ */
 export async function main(argv: string[]): Promise<void> {
   const tsManifest = path.join(OUTPUT_DIR, "ts-api.json");
   const check = argv.includes("--check");
   const pairs = check || !argv.includes("--walk");
   await Promise.all([requireRailsManifest(), pairs ? requireTsManifest(tsManifest) : undefined]);
-  const at = argv.indexOf("--package");
-  const only = at === -1 ? undefined : argv[at + 1];
+  for (const only of packageArgs(argv)) await regenerate(only, check, pairs);
+}
+
+async function regenerate(only: string | undefined, check: boolean, pairs: boolean): Promise<void> {
   const stale: string[] = [];
   let wrote = false;
   let wroteSeats = false;

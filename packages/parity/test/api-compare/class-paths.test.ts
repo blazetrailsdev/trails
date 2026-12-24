@@ -10,6 +10,7 @@ import {
   keptResidue,
   neededUnits,
   renderSeatBlock,
+  packageArgs,
   requireTsManifest,
   runNode,
   seatedRows,
@@ -449,6 +450,16 @@ describe("tabledPaths", () => {
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("packageArgs", () => {
+  it("reads every --package, and one run over everything for none", () => {
+    expect(packageArgs(["--package", "activejob", "--package", "warden"])).toEqual([
+      "activejob",
+      "warden",
+    ]);
+    expect(packageArgs(["--check"])).toEqual([undefined]);
   });
 });
 

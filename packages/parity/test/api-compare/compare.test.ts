@@ -224,7 +224,11 @@ describe("missingSelfPredicates", () => {
     expect(run(["using_node?"], ["isUsingNode"])).toEqual([]);
   });
 
-  it("ignores one with a receiver, one no Ruby `def` spells, and one with no port", () => {
+  it("flags one the body calls both on itself and on a receiver", () => {
+    expect(run(["using_node?"], [], { "using_node?": ["local", "self"] })).toEqual(row);
+  });
+
+  it("ignores one called only on a receiver, one no Ruby `def` spells, and one with no port", () => {
     expect(run(["using_node?"], [], { "using_node?": ["local"] })).toEqual([]);
     expect(run(["batch_id?"], [], undefined, ["batchId"])).toEqual([]);
     expect(run(["using_node?"], [], undefined, [])).toEqual([]);

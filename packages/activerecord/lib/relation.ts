@@ -1677,7 +1677,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   }
 
   get hasLimitOrOffset(): boolean {
-    return this.limitValue !== null || this.offsetValue !== null;
+    return this.limitValue != null || this.offsetValue != null;
   }
 
   aliasTracker(joins: Nodes.Node[] = [], aliases?: Hash<string, number>): AliasTracker {

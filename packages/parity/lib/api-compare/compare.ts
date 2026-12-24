@@ -1188,8 +1188,8 @@ export function significantMissingCalls(
  *
  * Only a predicate `isDefined` answers for, one the package's Ruby spells with a
  * `def`: an attribute query (`batch_id?`) is generated and has no port to call.
- * One with a receiver (`receivers`) names a method of a class this comparison
- * cannot see. {@link suppressedCallClaims} takes no name from these, since a
+ * One called only on a receiver (`receivers`) names a method of a class this
+ * comparison cannot see. {@link suppressedCallClaims} takes no name from these, since a
  * property read (`this.isUtc`) and a sibling's call (`isUtc(value)`) are one name
  * in `tsCalls`.
  */
@@ -1206,7 +1206,9 @@ export function missingSelfPredicates(
 ): string[] {
   return rubyCalls.flatMap((rc) => {
     if (!rc.endsWith("?") || rc === rubyName || !significant.has(rc) || !isDefined(rc)) return [];
-    if (receivers !== undefined && Object.hasOwn(receivers, rc)) return [];
+    const kinds =
+      receivers !== undefined && Object.hasOwn(receivers, rc) ? receivers[rc] : ["self"];
+    if (!kinds.includes("self")) return [];
     const mapped = narrowPredicateCandidates(
       rc,
       mapCall(rc) ?? [],
