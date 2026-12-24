@@ -208,6 +208,7 @@
     "packages/parity/test/api-compare/report-structural-duplicates.test.ts",
     "packages/parity/test/api-compare/report-void-returns.test.ts",
     "packages/parity/test/api-compare/require-rails-api.test.ts",
+    "packages/parity/test/api-compare/runtime-privates.test.ts",
     "packages/parity/test/api-compare/scoped-dep-packages.test.ts",
     "packages/parity/test/api-compare/setter-dispatch.test.ts",
     "packages/parity/test/api-compare/source-order.test.ts",

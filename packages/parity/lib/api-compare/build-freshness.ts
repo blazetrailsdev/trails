@@ -288,6 +288,12 @@ export async function manifestIsStale(
   return recorded !== (await sourceDigest(roots));
 }
 
+/**
+ * A constant table `class-paths.ts` writes. It exports nothing, so the
+ * extractor records nothing from it and {@link sourceDigest} leaves it out.
+ */
+export const CONSTANT_TABLE = /(^|\/)constants\.(.+\.)?generated\.ts$/;
+
 /** Where `extract-ts-api.ts` records the {@link sourceDigest} a manifest was built from. */
 export function sourceDigestPath(manifestPath: string): string {
   return `${manifestPath}.sources`;
@@ -296,7 +302,8 @@ export function sourceDigestPath(manifestPath: string): string {
 /**
  * A content digest over the same `.ts` sources {@link manifestIsStale} reads
  * mtimes from, keyed by repo-independent relative path, so a renamed, added or
- * deleted file moves it and a touched one does not.
+ * deleted file moves it and a touched one does not. A {@link CONSTANT_TABLE}
+ * is not a source.
  */
 export async function sourceDigest(roots: readonly PackageRoots[]): Promise<string> {
   const files = (await Promise.all(roots.map((root) => sourceFiles(root.srcDir, root.dir)))).flat();
@@ -324,6 +331,7 @@ async function sourceFiles(dir: string, rel: string): Promise<[string, string][]
       const childRel = `${rel}/${entry.name}`;
       if (entry.isDirectory()) return sourceFiles(full, childRel);
       if (!entry.name.endsWith(".ts") || entry.name.endsWith(".d.ts")) return [];
+      if (CONSTANT_TABLE.test(entry.name)) return [];
       return [[childRel, full]];
     }),
   );

@@ -11,8 +11,9 @@
  * ends if others run beside it. `--full` also runs the unscoped `pnpm parity:api` compare, so a
  * change to a shared package is compared against its callers in every
  * package; the scoped gate stack still runs only for the changed packages.
- * The gates that read the whole repo run first, and the naming-shape gate last,
- * over a whole Ruby manifest. CI's full job stays the backstop.
+ * The gates that read the whole repo run first, and the ones that need a whole
+ * Ruby manifest last: naming-shape, and the committed copy of the Rails-private
+ * names (`rails-private-methods.generated.ts`). CI's full job stays the backstop.
  *
  * Each run records, per unit, whether it passed and the objects of every input
  * it read. A later run skips a unit whose pass still holds, and the pre-push
@@ -220,6 +221,12 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
       ...parity("naming-shape", "api:naming-shape"),
       after: "whole Ruby manifest",
     });
+    if (isTrails(ROOT_DIR)) {
+      out.last.push({
+        ...parity("rails-private runtime artifact", "api:privates:runtime"),
+        after: "whole Ruby manifest",
+      });
+    }
   }
   return out;
 }

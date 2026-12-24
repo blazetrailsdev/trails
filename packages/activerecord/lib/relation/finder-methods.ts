@@ -193,7 +193,7 @@ export async function firstBang(this: FinderRelation): Promise<any> {
 }
 
 export async function last(this: FinderRelation, limit?: number): Promise<any> {
-  if (this.isLoaded || this.limitValue != null || this.offsetValue != null) {
+  if (this.isLoaded || this.hasLimitOrOffset) {
     return findLast.call(this, limit);
   }
   let result = orderedRelation.call(this).limit(limit ?? null);

@@ -152,6 +152,21 @@ export function toStage(
   });
 }
 
+/**
+ * The arguments of each `class-paths` run `todo` needs. The records are one run,
+ * since a run that writes a seat leaves `ts-api.json` too old for the next to pair from.
+ */
+export function classPathsRuns({
+  tables,
+  records,
+}: Pick<Regeneration, "tables" | "records">): string[][] {
+  const named = (dirs: string[]) => dirs.flatMap((dir) => ["--package", dir]);
+  return [
+    ...(records.length > 0 ? [named(records)] : []),
+    ...(tables.length > 0 ? [["--walk", ...named(tables)]] : []),
+  ];
+}
+
 /** The `vendor/` clones `sources` names that `exists` does not find. */
 export function missingClones(
   sources: readonly UpstreamSource[],
@@ -231,8 +246,7 @@ export async function main(): Promise<void> {
     if (process.env.HOOK_TIMING)
       console.error(`hook-timing: extract-ts-api ${Math.round(performance.now() - started)}ms`);
   }
-  for (const dir of [...todo.records, ...todo.tables]) {
-    const args = [...(todo.records.includes(dir) ? ["--record"] : []), "--package", dir];
+  for (const args of classPathsRuns(todo)) {
     run(["node", parity, "class-paths", ...args], gate(`class-paths ${args.join(" ")}`));
   }
   const written = toStage(todo, before, unstaged(), ROOT_GEM);
@@ -243,6 +257,6 @@ export async function main(): Promise<void> {
   if (todo.staleTables)
     console.log(
       "staged: this commit may stale any package's constant tables and constant-residue.json. " +
-        `Run \`${gate("api")}\`, then \`${gate("class-paths --record")}\`, and commit what it writes.`,
+        `Run \`${gate("api")}\`, then \`${gate("class-paths")}\`, and commit what it writes.`,
     );
 }

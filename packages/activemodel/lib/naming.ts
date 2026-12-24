@@ -174,6 +174,11 @@ export class ModelName {
     return this.name;
   }
 
+  /** @noRailsEquivalent PERMANENT */
+  toStr(): string {
+    return this.name;
+  }
+
   asJson(_options?: unknown): string {
     return this.name;
   }

@@ -470,14 +470,14 @@ export function reloadSchemaFromCache(this: SchemaKlass, recursive = true): void
 }
 
 export function loadSchema(this: SchemaKlass): void {
-  if (ownSchemaMemo(this, "_schemaLoaded")) return;
+  if (isSchemaLoaded.call(this)) return;
   try {
     this.loadSchemaBang();
   } catch (error) {
     this.reloadSchemaFromCache();
     throw error;
   }
-  if (!ownSchemaMemo(this, "_schemaLoaded")) {
+  if (!isSchemaLoaded.call(this)) {
     this._columnsHash = undefined;
   }
 }

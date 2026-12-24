@@ -324,6 +324,13 @@ export function manifestRootOf(
   };
 }
 
+/** The packages a manifest build over all of `loaded` reads from `rails-api.json`. */
+export function manifestUnits(
+  loaded: Pick<ManifestRoot, "libPaths" | "packageDirs">,
+): readonly string[] {
+  return Object.keys(loaded.packageDirs).filter((pkg) => Object.hasOwn(loaded.libPaths, pkg));
+}
+
 /** This checkout's {@link ManifestRoot}, over {@link PACKAGE_DIRS}. */
 export const MANIFEST_ROOT: ManifestRoot = {
   ...manifestRootOf(parityConfig, ROOT_DIR, OUTPUT_DIR),

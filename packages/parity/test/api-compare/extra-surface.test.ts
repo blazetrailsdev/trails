@@ -5141,7 +5141,7 @@ describe("buildReport — members Ruby supplies without a def in the mapped file
 
 describe("buildReport — --package does not scope the stale-tag check", () => {
   it("reports a stale tag in another package under a filtered run", () => {
-    const stale: MethodInfo = {
+    const receipted: MethodInfo = {
       ...method("hidden"),
       internal: true,
       noRailsEquivalent: "PERMANENT",
@@ -5185,23 +5185,22 @@ describe("buildReport — --package does not scope the stale-tag check", () => {
       generatedAt: "",
       packages: {
         activemodel: {
-          classes: { Foo: host("Foo", "foo.ts", [method("bar"), stale]) },
+          classes: { Foo: host("Foo", "foo.ts", [method("bar"), receipted]) },
           modules: {},
+          fileNoRailsEquivalent: { "gone.ts": "PERMANENT" },
         },
         activerecord: { classes: { Baz: host("Baz", "baz.ts", [method("quux")]) }, modules: {} },
       },
     };
-    const report = buildReport(ruby, ts, {
-      filterPkg: "activerecord",
-      excludeGlobs: [],
-      novelOnly: false,
-      topN: 50,
-    });
+    const reportFor = (filterPkg: string | null) =>
+      buildReport(ruby, ts, { filterPkg, excludeGlobs: [], novelOnly: false, topN: 50 });
+    const report = reportFor("activerecord");
     expect(report.packages.map((p) => p.package)).toEqual(["activerecord"]);
     expect(report.tagged.stale.map((e) => [e.package, e.tsFile])).toEqual([
-      ["activemodel", "foo.ts"],
+      ["activemodel", "gone.ts"],
     ]);
-    expect(gateStale(report.tagged)).toContain("activemodel  foo.ts");
+    expect(report.tagged.stale).toEqual(reportFor(null).tagged.stale);
+    expect(gateStale(report.tagged)).toContain("activemodel  gone.ts");
   });
 });
 

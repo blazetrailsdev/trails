@@ -21,7 +21,8 @@
  *
  * The manifest is gitignored and built from rails-api.json, so this rule only
  * goes live in the `rails-comparison` CI job; it no-ops wherever the manifest
- * is absent (see `manifestAvailable`).
+ * is absent (see `manifestAvailable`), and outside the `scope` of one built
+ * from a scoped extraction.
  *
  * ENROLLMENT is per package, in the `files` list of the rule's block in
  * eslint.config.mjs and packages/parity/eslint/rails-private-jsdoc.config.mjs. That set is
@@ -109,6 +110,7 @@ function check(context, node, name) {
   // (`LoaderRecords#load_records`, association.rb:91 vs :197).
   const manifest = loadManifest(filename);
   const rel = relFromRoot(filename);
+  if (manifest.scope !== undefined && !rel.startsWith(`${manifest.scope}/`)) return;
   if (manifest.files?.[rel]?.includes(name)) return;
   if (manifest.ledgered?.[rel]?.includes(name)) return;
   if (isInstanceMember(node)) {

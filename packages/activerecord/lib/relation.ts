@@ -1254,10 +1254,14 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   private instantiateRecords(rows: Result, block?: (record: T) => void): T[] {
     if (rows.isEmpty()) return [];
 
-    const joinDependency = this._joinDependency;
-    if (joinDependency) {
+    if (this.isEagerLoading) {
+      const records = this._joinDependency!.instantiate(
+        rows,
+        this.strictLoadingValue,
+        block,
+      ) as T[];
       this._joinDependency = null;
-      return joinDependency.instantiate(rows, this.strictLoadingValue, block) as T[];
+      return records;
     }
 
     return this._model._loadFromSql(rows, block as ((record: M) => void) | undefined) as T[];
@@ -1673,7 +1677,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   }
 
   get hasLimitOrOffset(): boolean {
-    return this.limitValue !== null || this.offsetValue !== null;
+    return this.limitValue != null || this.offsetValue != null;
   }
 
   aliasTracker(joins: Nodes.Node[] = [], aliases?: Hash<string, number>): AliasTracker {

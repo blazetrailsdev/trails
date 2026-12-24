@@ -39,6 +39,7 @@
     "parity:api:drift": "parity api:drift",
     "parity:api:extra": "parity api:extra",
     "parity:api:privates": "parity api:privates",
+    "parity:api:privates:runtime": "parity api:privates:runtime",
     "parity:api:build": "parity api:build",
     "parity:api:extra:gate": "parity api:extra:gate",
     "parity:api:receipts": "parity api:receipts",
