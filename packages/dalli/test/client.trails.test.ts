@@ -3,6 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Thread } from "@blazetrails/ruby-compat/thread";
+import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { Client } from "../lib/client.js";
 import { Dalli, DalliError, DeadlineExceededError, MarshalError, RingError } from "../lib/dalli.js";
@@ -315,6 +316,36 @@ describe("Dalli::Client across two servers", () => {
 
   it("raises for a blank key given to get_multi_cas", async () => {
     await expect(new Client("127.0.0.1:1").getMultiCas("a", null)).rejects.toThrow(ArgumentError);
+  });
+
+  it("interrupts a multi-server request while one server hangs", async () => {
+    const answering = await fakeMemcached((socket, request) => {
+      if (request.opcode === OP.NOOP) socket.write(buildReply(request));
+    });
+    const servers = [(await fakeMemcached(() => {})).address, answering.address];
+    const calls: ((dc: Client, keys: string[]) => Promise<unknown>)[] = [
+      (dc, keys) => dc.setMulti(Object.fromEntries(keys.map((k) => [k, "v"]))),
+      (dc, keys) => dc.getMulti(keys),
+    ];
+    for (const [call, reversed] of calls.flatMap((c) => [
+      [c, false] as const,
+      [c, true] as const,
+    ])) {
+      const dc = new Client(servers, { socketTimeout: 10 });
+      const candidates = Array.from({ length: 50 }, (_, i) => `k${i}`);
+      const groups = await dc["ring"]().keysGroupedByServer(candidates);
+      const keys = [...groups.values()].map(([key]) => key);
+      if (reversed) keys.reverse();
+      await expect(Timeout.timeout(0.2, null, null, () => call(dc, keys))).rejects.toThrow(
+        Timeout.Error,
+      );
+
+      const thread = new Thread(() => call(dc, keys).catch((e: unknown) => e));
+      await thread.join(0.2);
+      thread.raise("stop");
+      expect(await thread.join(1)).toBe(thread);
+      await dc.close();
+    }
   });
 });
 

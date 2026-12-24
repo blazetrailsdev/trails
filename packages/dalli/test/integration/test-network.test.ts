@@ -23,7 +23,6 @@ import {
   assertError,
   bytes,
   isOpAddsetSucceeds,
-  isOpReplaceSucceeds,
   memcachedPersistent,
   singleServerClient,
   twoServerClient,
@@ -53,15 +52,21 @@ function socketOf(dc: Client): Socket {
   return (sock as unknown as { _socket: Socket })._socket;
 }
 
+async function givesUp(call: Promise<unknown>): Promise<void> {
+  const started = performance.now();
+  await expect(call).rejects.toThrow(NetworkError);
+  expect(performance.now() - started).toBeLessThan(5000);
+}
+
 class ReplyLosingProxy {
   port = 0;
   private _commands: number[] = [];
   private _lost = false;
   private _sockets: Socket[] = [];
-  private _server = createServer((client) => this.accept(client));
+  private _server = createServer((client) => this.forward(client));
 
   constructor(
-    private _lose: (opcode: number) => boolean,
+    private _lose: number | null,
     private _delay: number,
     private _dropFirstConnection: boolean,
   ) {}
@@ -81,17 +86,13 @@ class ReplyLosingProxy {
     await new Promise((resolve) => this._server.close(resolve));
   }
 
-  private accept(client: Socket): void {
+  private forward(client: Socket): void {
     client.on("error", () => {});
     if (this._dropFirstConnection) {
       this._dropFirstConnection = false;
       client.destroy();
       return;
     }
-    this.forward(client);
-  }
-
-  private forward(client: Socket): void {
     const [host, port] = MEMCACHE_SERVERS.split(",")[0].split(":");
     const upstream = connect(Number(port), host);
     const close = () => [client, upstream].forEach((sock) => sock.destroy());
@@ -109,18 +110,13 @@ class ReplyLosingProxy {
       buffer = Buffer.concat([buffer, data]);
       for (let parsed; !muted && (parsed = parseRequest(buffer)) !== null;) {
         const [{ opcode }, rest] = parsed;
-        muted = this.record(opcode);
+        this._commands.push(opcode);
+        muted = !this._lost && opcode === this._lose;
+        this._lost ||= muted;
         upstream.write(buffer.subarray(0, buffer.length - rest.length));
         buffer = rest;
       }
     });
-  }
-
-  private record(command: number): boolean {
-    this._commands.push(command);
-    if (this._lost || !this._lose(command)) return false;
-
-    return (this._lost = true);
   }
 }
 
@@ -159,10 +155,7 @@ describe("Network", () => {
         for (const failover of [true, false]) {
           for (const call of calls) {
             const dc = newClient(addresses, { socketTimeout: 2, failover });
-            const started = performance.now();
-
-            await expect(call(dc)).rejects.toThrow(NetworkError);
-            expect(performance.now() - started).toBeLessThan(5000);
+            await givesUp(call(dc));
           }
         }
       });
@@ -181,10 +174,7 @@ describe("Network", () => {
 
         for (const [addresses, call] of calls) {
           const dc = newClient(addresses, { socketTimeout: 0.3, enforceReadTimeout: true });
-          const started = performance.now();
-
-          await expect(call(dc)).rejects.toThrow(NetworkError);
-          expect(performance.now() - started).toBeLessThan(5000);
+          await givesUp(call(dc));
         }
       });
 
@@ -200,10 +190,7 @@ describe("Network", () => {
           () => dc.getWithMetadata("k"),
           () => dc.fetchWithLock("k", () => "v"),
         ]) {
-          const started = performance.now();
-
-          await expect(call()).rejects.toThrow(NetworkError);
-          expect(performance.now() - started).toBeLessThan(5000);
+          await givesUp(call());
         }
       });
 
@@ -389,7 +376,6 @@ describe("Network", () => {
           vi.spyOn(sock, "write").mockImplementation(() => {
             sock.error(new Timeout.Error());
           });
-
           expect(await dc.getMulti(["abc"])).toBeEmpty();
         });
       });
@@ -407,7 +393,6 @@ describe("Network", () => {
           await dc.set("test_key", "test_value");
 
           dc["ring"]().servers[0]["_connectionManager"].sock?.close();
-
           expect(await dc.get("test_key")).toBe("test_value");
         });
       });
@@ -425,10 +410,8 @@ describe("Network", () => {
         }
       });
       await thread.join(0.01 + Math.random() * 0.19);
-
       block(thread);
       const joinedThread = await thread.join(1);
-
       expect(joinedThread).not.toBeNull();
       expect(joinedThread!.isAlive()).toBeFalsy();
     }
@@ -442,12 +425,10 @@ describe("Network", () => {
         await withNilLogger(async () => {
           await memcached(30_192, async (dc) => {
             for (let i = 0; i < 10; i++) {
-              await dc.set(`key:${i}`, String(i));
-
+              if (name === "raise") await dc.set(`key:${i}`, String(i));
               await interrupt(async () => {
                 expect(await dc.set(`key:${i}`, String(i))).toBeTypeOf("number");
               }, block);
-
               expect(await dc.get(`key:${i}`)).toBe(String(i));
             }
           });
@@ -463,11 +444,9 @@ describe("Network", () => {
               );
               const keys = [...expectedResponse.keys()];
               for (const [key, val] of expectedResponse) await dc.set(key, val);
-
               await interrupt(async () => {
                 expect(await dc.getMulti(keys)).toEqual(expectedResponse);
               }, block);
-
               expect(await dc.getMulti(keys)).toEqual(expectedResponse);
             }
           });
@@ -535,7 +514,6 @@ describe("Network", () => {
       });
       const dc = newClient(address, { raw: true, socketTimeout: 2, socketMaxFailures: 2 });
       const connMgr = dc["ring"]().servers[0]["_connectionManager"];
-
       expect(bytes(await dc.get("trunc_key"))).toBe(value);
       expect(getCount).toBe(2);
       expect(connMgr.isRequestInProgress()).toBeFalsy();
@@ -549,40 +527,29 @@ describe("Network", () => {
     };
 
     async function withLostReply(
-      {
-        lose,
-        delay,
-        clientOptions = {},
-        dropFirstConnection = false,
-      }: {
-        lose: (opcode: number) => boolean;
-        delay: number;
-        clientOptions?: ClientOptions;
-        dropFirstConnection?: boolean;
-      },
+      command: number | null,
+      delay: number,
       block: (dc: Client, proxy: ReplyLosingProxy) => Promise<void>,
+      clientOptions: ClientOptions = {},
+      dropFirstConnection = false,
     ): Promise<void> {
-      const proxy = await new ReplyLosingProxy(lose, delay, dropFirstConnection).start();
-      const dc = new Client(`127.0.0.1:${proxy.port}`, {
-        socketTimeout: 0.2,
-        socketFailureDelay: 0,
-        ...clientOptions,
-      });
-      try {
-        await withNilLogger(() => block(dc, proxy));
-      } finally {
-        await dc.close();
-        await proxy.close();
-      }
+      const proxy = await new ReplyLosingProxy(command, delay, dropFirstConnection).start();
+      onTestFinished(() => proxy.close());
+      const options = { socketTimeout: 0.2, socketFailureDelay: 0, ...clientOptions };
+      await withNilLogger(() => block(newClient(`127.0.0.1:${proxy.port}`, options), proxy));
     }
 
-    const commandNamed = (command: number) => (opcode: number) => opcode === command;
     const raw = { raw: true };
     const getRaw = async (direct: Client, key: string) => bytes(await direct.get(key, raw));
+    async function seeded(name: string, value: string): Promise<[Client, string]> {
+      const direct = singleServerClient();
+      const key = `${name}-${SecureRandom.hex(4)}`;
+      await direct.set(key, value, 0, raw);
+      return [direct, key];
+    }
 
     async function assertNotRetried(block: () => Promise<unknown>): Promise<void> {
       const err: unknown = await block().catch((e: unknown) => e);
-
       expect(err).toBeInstanceOf(NetworkError);
       expect(err).not.toBeInstanceOf(RetryableNetworkError);
       expect((err as Error).message).toMatch(/may have been applied/);
@@ -591,55 +558,41 @@ describe("Network", () => {
     for (const [mode, delay] of Object.entries(lostReplyModes)) {
       describe(mode, () => {
         const losing = (command: number, block: (dc: Client) => Promise<void>, count = 1) =>
-          withLostReply({ lose: commandNamed(command), delay }, async (dc, proxy) => {
+          withLostReply(command, delay, async (dc, proxy) => {
             await block(dc);
             expect(proxy.count(command)).toBe(count);
           });
 
         it("raises from incr instead of applying it twice", async () => {
-          const direct = singleServerClient();
-          const key = `incr-${SecureRandom.hex(4)}`;
-          await direct.set(key, "10", 0, raw);
-
+          const [direct, key] = await seeded("incr", "10");
           await losing(OP.INCREMENT, (dc) => assertNotRetried(() => dc.incr(key, 1)));
-
           expect(await getRaw(direct, key)).toBe("11");
         });
 
         it("retries get and returns the value", async () => {
           const key = `get-${SecureRandom.hex(4)}`;
           await singleServerClient().set(key, "value");
-
           await losing(OP.GET, async (dc) => expect(await dc.get(key)).toBe("value"), 2);
         });
 
+        const succeeds = async (stored: Promise<unknown>) =>
+          expect(isOpAddsetSucceeds(await stored)).toBeTruthy();
+
         it("retries a set without a CAS", async () => {
           const key = `set-${SecureRandom.hex(4)}`;
-
-          const set = async (dc: Client) =>
-            expect(isOpAddsetSucceeds(await dc.set(key, "value"))).toBeTruthy();
-          await losing(OP.SET, set, 2);
-
+          await losing(OP.SET, (dc) => succeeds(dc.set(key, "value")), 2);
           expect(await singleServerClient().get(key)).toBe("value");
         });
 
         it("retries a replace without a CAS", async () => {
-          const direct = singleServerClient();
-          const key = `replace-${SecureRandom.hex(4)}`;
-          await direct.set(key, "old");
-
-          const replace = async (dc: Client) =>
-            expect(isOpReplaceSucceeds(await dc.replace(key, "new"))).toBeTruthy();
-          await losing(OP.REPLACE, replace, 2);
-
+          const [direct, key] = await seeded("replace", "old");
+          await losing(OP.REPLACE, (dc) => succeeds(dc.replace(key, "new")), 2);
           expect(await direct.get(key)).toBe("new");
         });
 
         it("raises from add instead of returning false for an add that succeeded", async () => {
           const key = `add-${SecureRandom.hex(4)}`;
-
           await losing(OP.ADD, (dc) => assertNotRetried(() => dc.add(key, "value")));
-
           expect(await singleServerClient().get(key)).toBe("value");
         });
 
@@ -660,10 +613,7 @@ describe("Network", () => {
         };
         for (const [name, [command, initial, call, expected]] of Object.entries(cases)) {
           it(`raises from ${name} instead of retrying it`, async () => {
-            const direct = singleServerClient();
-            const key = `${name}-${SecureRandom.hex(4)}`;
-            await direct.set(key, initial, 0, raw);
-
+            const [direct, key] = await seeded(name, initial);
             await losing(command, (dc) => assertNotRetried(() => call(dc, key)));
 
             const assertEqual = (value: unknown) => expect(value).toBe(expected);
@@ -674,76 +624,65 @@ describe("Network", () => {
 
         it("does not replay an incr with an initial value for a base64-encoded key", async () => {
           const key = `counter ${SecureRandom.hex(4)}`;
-
-          await withLostReply({ lose: commandNamed(OP.INCREMENT), delay }, async (dc, proxy) => {
+          await withLostReply(OP.INCREMENT, delay, async (dc, proxy) => {
             await assertNotRetried(() => dc.incr(key, 1, 0, 5));
             expect(proxy.count(OP.INCREMENT)).toBe(1);
             expect(proxy.count(OP.VERSION)).toBe(1);
           });
-
           expect(await getRaw(singleServerClient(), key)).toBe("5");
         });
 
         it("raises from fetch_with_lock instead of losing the recache race it won", async () => {
           const key = `lock-${SecureRandom.hex(4)}`;
           const flunk = () => expect.unreachable("the block ran");
-
           await losing(OP.ADD, (dc) => assertNotRetried(() => dc.fetchWithLock(key, flunk)));
         });
       });
     }
 
     it("retries an incr when the connection closes while connecting", async () => {
-      const direct = singleServerClient();
-      const key = `incr-${SecureRandom.hex(4)}`;
-      await direct.set(key, "10", 0, raw);
-
+      const [direct, key] = await seeded("incr", "10");
       await withLostReply(
-        { lose: () => false, delay: 0, dropFirstConnection: true },
+        null,
+        0,
         async (dc, proxy) => {
           expect(await dc.incr(key, 1)).toBe(11);
           expect(proxy.count(OP.INCREMENT)).toBe(1);
         },
+        {},
+        true,
       );
-
       expect(await getRaw(direct, key)).toBe("11");
     });
 
     it("retries an incr when connecting is refused once", async () => {
-      const direct = singleServerClient();
-      const key = `incr-${SecureRandom.hex(4)}`;
-      await direct.set(key, "10", 0, raw);
+      const [direct, key] = await seeded("incr", "10");
       const dc = singleServerClient({ socketFailureDelay: 0 });
       const open = vi
         .spyOn(ConnectionManager.prototype, "memcachedSocket")
         .mockRejectedValueOnce(new Errno.ECONNREFUSED());
       onTestFinished(() => open.mockRestore());
-
       await withNilLogger(async () => {
         expect(await dc.incr(key, 1)).toBe(11);
       });
-
       expect(open.mock.calls.length).toBe(2);
       expect(await getRaw(direct, key)).toBe("11");
     });
 
     it("retries an incr when draining an earlier quiet block fails", async () => {
-      const direct = singleServerClient();
-      const key = `incr-${SecureRandom.hex(4)}`;
+      const [direct, key] = await seeded("incr", "10");
       const quietKey = `quiet-${SecureRandom.hex(4)}`;
-      await direct.set(key, "10", 0, raw);
-
       await withLostReply(
-        { lose: commandNamed(OP.NOOP), delay: 0, clientOptions: { deferDrain: true } },
+        OP.NOOP,
+        0,
         async (dc, proxy) => {
           await dc.quiet(() => dc.set(quietKey, "value"));
-
           expect(await dc.incr(key, 1)).toBe(11);
           expect(proxy.count(OP.INCREMENT)).toBe(1);
           expect(proxy.count(OP.SETQ)).toBe(1);
         },
+        { deferDrain: true },
       );
-
       expect(await getRaw(direct, key)).toBe("11");
       expect(await direct.get(quietKey)).toBe("value");
     });

@@ -179,16 +179,20 @@ interface BlockedRegion {
   unblock: (error: unknown) => void;
   maskStack: InterruptMask[];
 }
-const _unblockingFunctions = new WeakMap<object, BlockedRegion>();
+const _blockedRegions = new WeakMap<object, Set<BlockedRegion>>();
+
+function _unblock(target: object, error: unknown): boolean {
+  const regions = [...(_blockedRegions.get(target) ?? [])].filter(
+    ({ maskStack }) => !_isInterruptHeld(maskStack, error, true),
+  );
+  for (const region of regions) region.unblock(error);
+  return regions.length > 0;
+}
 /** MRI's `RUBY_FATAL_THREAD_KILLED` (`vendor/ruby/v3.3.11/thread.c:2729-2730`), raised into a killed thread's blocking region. */
 const _eKillSignal = { killSignal: true };
 const _variables = new WeakMap<object, Map<string, unknown>>();
 
-interface BlockedBody {
-  unblock: ((error: unknown) => void) | null;
-}
-
-let _body: AsyncContext<BlockedBody> | null = null;
+let _body: AsyncContext<object> | null = null;
 const _enclosing = new WeakMap<object, object>();
 
 function _withEnclosing<T extends object>(innermost: T | undefined): T[] {
@@ -212,7 +216,7 @@ function _ensure<T>(bProc: () => T, eProc: () => void): T {
   return result instanceof Promise ? (result.then(leave, fail) as T) : leave(result);
 }
 
-function _currentBodies(): BlockedBody[] {
+function _currentBodies(): object[] {
   return _withEnclosing(currentSlot() && _body!.getStore());
 }
 
@@ -225,10 +229,7 @@ function _currentBodies(): BlockedBody[] {
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function runBody<T>(
-  body: { unblock: ((error: unknown) => void) | null },
-  block: () => T,
-): T {
+export function runBody<T>(body: object, block: () => T): T {
   const maskStack = _currentMaskStack();
   _pendingInterruptMaskStack.set(body, [...maskStack]);
   const enclosing = _body!.getStore();
@@ -247,10 +248,13 @@ export function runBody<T>(
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function raiseInBody(body: Parameters<typeof runBody>[0], error: unknown): boolean {
-  if (body.unblock) return (body.unblock(error), false);
+export function raiseInBody(body: object, error: unknown): boolean {
+  if (_unblock(body, error)) return false;
   _pendingInterruptEnque(body, error);
-  return !_isInterruptHeld(_pendingInterruptMaskStack.get(body)!, error, false);
+  return (
+    !_blockedRegions.get(body)?.size &&
+    !_isInterruptHeld(_pendingInterruptMaskStack.get(body)!, error, false)
+  );
 }
 
 function currentSlot(): AsyncContext<Thread> {
@@ -258,7 +262,7 @@ function currentSlot(): AsyncContext<Thread> {
   if (!_current || _adapter !== adapter) {
     _adapter = adapter;
     _current = adapter.create<Thread>();
-    _body = adapter.create<BlockedBody>();
+    _body = adapter.create<object>();
     _masks = adapter.snapshot?.() == null ? adapter.create() : null;
   }
   return _current;
@@ -645,17 +649,13 @@ export class Thread<R = unknown> {
       exc = excFuncallException(exception as Error, message);
     }
 
-    const region = _unblockingFunctions.get(this);
     if (this === Thread.current()) {
       const maskStack = _currentMaskStack();
       const held = _masks && _isInterruptHeld(maskStack, exc, false);
       _pendingInterruptEnque(held ? maskStack : this, exc);
       const pending = _executeInterrupts(false, maskStack);
       if (pending) throw pending.raised;
-    } else if (region && !_isInterruptHeld(region.maskStack, exc, true)) {
-      _unblockingFunctions.delete(this);
-      region.unblock(exc);
-    } else {
+    } else if (!_unblock(this, exc)) {
       _pendingInterruptEnque(this, exc);
     }
     return null;
@@ -682,8 +682,7 @@ export class Thread<R = unknown> {
         if (th.status === "sleep") th.status = "run";
       };
       const release = () => {
-        if (_unblockingFunctions.get(th) === region) _unblockingFunctions.delete(th);
-        for (const [body, ubf] of unblocks) if (body.unblock === ubf) body.unblock = null;
+        for (const target of targets) _blockedRegions.get(target)?.delete(region);
       };
       const unblock = (error: unknown) => {
         if (settled) return;
@@ -693,15 +692,13 @@ export class Thread<R = unknown> {
         ubf?.();
         reject(error);
       };
-      const unblocks = bodies.map((body) => {
-        body.unblock = (error: unknown) => {
-          if (_isInterruptHeld(maskStack, error, true)) _pendingInterruptEnque(body, error);
-          else unblock(error);
-        };
-        return [body, body.unblock] as const;
-      });
       const region = { unblock, maskStack };
-      _unblockingFunctions.set(th, region);
+      const targets = [th, ...bodies];
+      for (const target of targets) {
+        const regions = _blockedRegions.get(target);
+        if (regions) regions.add(region);
+        else _blockedRegions.set(target, new Set([region]));
+      }
       if (th.status === "run") th.status = "sleep";
       ubf = exec((value) => {
         if (settled) return;
@@ -730,17 +727,16 @@ export class Thread<R = unknown> {
       _threadptrToKill(this);
       throw _eKillSignal;
     }
-    const region = _unblockingFunctions.get(this);
-    const maskStack = region?.maskStack ?? _pendingInterruptMaskStack.get(this) ?? [];
-    if (_isInterruptHeld(maskStack, _eKillSignal, region != null)) {
+    const regions = [...(_blockedRegions.get(this) ?? [])];
+    const maskStacks = regions.length
+      ? regions.map(({ maskStack }) => maskStack)
+      : [_pendingInterruptMaskStack.get(this) ?? []];
+    if (maskStacks.every((m) => _isInterruptHeld(m, _eKillSignal, regions.length > 0))) {
       _pendingInterruptEnque(this, _eKillSignal);
       return this;
     }
     _threadptrToKill(this);
-    if (region) {
-      _unblockingFunctions.delete(this);
-      region.unblock(_eKillSignal);
-    } else {
+    if (!_unblock(this, _eKillSignal)) {
       _pendingInterruptEnque(this, _eKillSignal);
       this.#kill();
     }

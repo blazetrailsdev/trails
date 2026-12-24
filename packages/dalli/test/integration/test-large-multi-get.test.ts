@@ -37,81 +37,57 @@ describe("requests larger than the socket buffer", () => {
   async function assertLargeRequestsWork(client: Client, expected: Pairs): Promise<void> {
     const keys = Object.keys(expected);
     await client.setMulti(expected);
-
     expect(await getMulti(client, keys)).toEqual(expected);
     expect(await getMultiWithMetadata(client, keys)).toEqual(expected);
     expect(await getMultiCas(client, keys)).toEqual(expected);
-
     await client.deleteMulti(keys);
-
     expect(await client.getMulti(keys)).toBeEmpty();
   }
 
   async function assertConnectionStillWorks(client: Client): Promise<void> {
     const value = "v".repeat(100_000);
     await client.set("after-large-request", value);
-
     for (let i = 0; i < 10; i++) {
       expect(bytes(await client.get("after-large-request"))).toBe(value);
     }
   }
 
-  it("returns every value from get_multi", async () => {
-    await withClient(async (dc) => {
-      const expected = keysAndValues(8_000, 1_000);
-      await dc.setMulti(expected);
-
-      expect(await getMulti(dc, Object.keys(expected))).toEqual(expected);
-      await assertConnectionStillWorks(dc);
+  const reads = [
+    ["get_multi", getMulti],
+    ["get_multi_with_metadata", getMultiWithMetadata],
+    ["get_multi_cas", getMultiCas],
+  ] as const;
+  for (const [name, read] of reads) {
+    it(`returns every value from ${name}`, async () => {
+      await withClient(async (dc) => {
+        const expected = keysAndValues(8_000, 1_000);
+        await dc.setMulti(expected);
+        expect(await read(dc, Object.keys(expected))).toEqual(expected);
+        await assertConnectionStillWorks(dc);
+      });
     });
-  });
+  }
 
-  it("returns every value from get_multi_with_metadata", async () => {
-    await withClient(async (dc) => {
-      const expected = keysAndValues(8_000, 1_000);
-      await dc.setMulti(expected);
-
-      expect(await getMultiWithMetadata(dc, Object.keys(expected))).toEqual(expected);
-      await assertConnectionStillWorks(dc);
+  const requests = [
+    ["request fits the send buffer", 1_500, 1_000],
+    ["keys are sent in chunks", INTERLEAVE_THRESHOLD + 2_000, 200],
+  ] as const;
+  for (const [name, count, valueBytes] of requests) {
+    it(`returns every value from get_multi_cas when the ${name}`, async () => {
+      await withClient(async (dc) => {
+        const expected = keysAndValues(count, valueBytes);
+        await dc.setMulti(expected);
+        expect(await getMultiCas(dc, Object.keys(expected))).toEqual(expected);
+      });
     });
-  });
-
-  it("returns every value from get_multi_cas", async () => {
-    await withClient(async (dc) => {
-      const expected = keysAndValues(8_000, 1_000);
-      await dc.setMulti(expected);
-
-      expect(await getMultiCas(dc, Object.keys(expected))).toEqual(expected);
-      await assertConnectionStillWorks(dc);
-    });
-  });
-
-  it("returns every value from get_multi_cas when the request fits the send buffer", async () => {
-    await withClient(async (dc) => {
-      const expected = keysAndValues(1_500, 1_000);
-      await dc.setMulti(expected);
-
-      expect(await getMultiCas(dc, Object.keys(expected))).toEqual(expected);
-    });
-  });
-
-  it("returns every value from get_multi_cas when the keys are sent in chunks", async () => {
-    await withClient(async (dc) => {
-      const expected = keysAndValues(INTERLEAVE_THRESHOLD + 2_000, 200);
-      await dc.setMulti(expected);
-
-      expect(await getMultiCas(dc, Object.keys(expected))).toEqual(expected);
-    });
-  });
+  }
 
   it("deletes every key with delete_multi, missing or not", async () => {
     await withClient(async (dc) => {
       const expected = keysAndValues(10_000, 10);
       const keys = Object.keys(expected);
       await dc.setMulti(Object.fromEntries(Object.entries(expected).slice(0, 5_000)));
-
       await dc.deleteMulti(keys);
-
       expect(await dc.getMulti(keys)).toBeEmpty();
       await assertConnectionStillWorks(dc);
     });
@@ -134,11 +110,9 @@ describe("requests larger than the socket buffer", () => {
       await dc.quiet(async () => {
         for (const [key, value] of Object.entries(expected)) await dc.set(key, value);
       });
-
       expect(await getMulti(dc, Object.keys(expected))).toEqual(expected);
       const utf8 = "é".repeat(large);
       await dc.set("big-utf8", utf8);
-
       expect(await dc.get("big-utf8")).toEqual(new TextEncoder().encode(utf8));
       await assertConnectionStillWorks(dc);
     }, smallBuffers);
@@ -151,7 +125,6 @@ describe("requests larger than the socket buffer", () => {
         await dc.set("large-value-key", value);
         value.fill(0);
       });
-
       expect(bytes(await dc.get("large-value-key"))).toBe("v".repeat(LARGE_VALUE_BYTES * 2));
     });
   });
@@ -161,7 +134,7 @@ describe("requests larger than the socket buffer", () => {
 
   describe("from a server that sends but never reads the request", () => {
     for (const pause of [0.01, null]) {
-      // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — `ConnectionManager` reads replies while it writes a request; memjs hands the whole request to Node's socket.
+      // BLOCKED: dalli-request-timeout-fires-while-server-sends
       it.skip(`fails after socket_timeout without sending, as a blocking write does (pause ${rbInspect(pause)})`, () => {});
     }
 
@@ -174,7 +147,7 @@ describe("requests larger than the socket buffer", () => {
     // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — memjs matches a reply to its request by opaque and drops the others.
     it.skip("fails on more replies than requests while a large value is sent", () => {});
 
-    // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — `ConnectionManager` reads replies while it writes a request; memjs hands the whole request to Node's socket.
+    // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — `HeldReplies` checks a reply's declared size as it arrives; memjs buffers the whole reply and has no size limit.
     it.skip("fails on a value larger than max_response_bytes", () => {});
   });
 });

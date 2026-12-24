@@ -44,11 +44,9 @@ describe("Multi-key operations when a server stops while connected", () => {
 
   async function stopLaterServer(client: Client): Promise<[Base, string[]]> {
     const groups = await client["ring"]().keysGroupedByServer(keys);
-
     expect(groups.size).toBe(2);
 
     const [lost, lostKeys] = [...groups].at(-1)! as [Base, string[]];
-
     expect(lost.isConnected()).toBeTruthy();
     await memcachedKill(lost.port!);
     return [lost, lostKeys];
@@ -60,7 +58,6 @@ describe("Multi-key operations when a server stops while connected", () => {
     it(`${name} raises when its only server stops while connected`, async () => {
       await withServers(1, {}, async (client, ports) => {
         await memcachedKill(ports[0]);
-
         expect(client["ring"]().servers[0].isConnected()).toBeTruthy();
         await expect(operation(client)).rejects.toThrow(NetworkError);
       });
@@ -69,7 +66,6 @@ describe("Multi-key operations when a server stops while connected", () => {
     it(`${name} raises when one of its servers stops while connected`, async () => {
       await withServers(2, {}, async (client) => {
         await stopLaterServer(client);
-
         await expect(operation(client)).rejects.toThrow(NetworkError);
       });
     });
@@ -104,36 +100,35 @@ describe("Multi-key operations when a server stops while connected", () => {
     });
   }
 
-  it("set_multi writes the keys that have a server before raising RingError", async () => {
+  async function raisesForUnrouted(
+    name: string,
+    verb: string,
+    block: (client: Client, lostKeys: string[]) => Promise<void>,
+  ): Promise<void> {
     await withServers(2, {}, async (client) => {
       const [, lostKeys] = await stopLaterServer(client);
       await client.close();
 
       let error: unknown = null;
       await expect(
-        operations.set_multi(client).catch((e: unknown) => Promise.reject((error = e))),
+        operations[name](client).catch((e: unknown) => Promise.reject((error = e))),
       ).rejects.toThrow(RingError);
       expect((error as Error).message).toBe(
-        `No server available for ${lostKeys.length} keys, which were not written`,
+        `No server available for ${lostKeys.length} keys, which were not ${verb}`,
       );
-      expect(Object.fromEntries((await client.getMulti(keys))!)).toEqual(
-        toH(without(lostKeys), () => "new"),
-      );
+      await block(client, lostKeys);
+    });
+  }
+
+  it("set_multi writes the keys that have a server before raising RingError", async () => {
+    await raisesForUnrouted("set_multi", "written", async (client, lostKeys) => {
+      const written = Object.fromEntries((await client.getMulti(keys))!);
+      expect(written).toEqual(toH(without(lostKeys), () => "new"));
     });
   });
 
   it("delete_multi deletes the keys that have a server before raising RingError", async () => {
-    await withServers(2, {}, async (client) => {
-      const [, lostKeys] = await stopLaterServer(client);
-      await client.close();
-
-      let error: unknown = null;
-      await expect(
-        client.deleteMulti(keys).catch((e: unknown) => Promise.reject((error = e))),
-      ).rejects.toThrow(RingError);
-      expect((error as Error).message).toBe(
-        `No server available for ${lostKeys.length} keys, which were not deleted`,
-      );
+    await raisesForUnrouted("delete_multi", "deleted", async (client) => {
       expect(await client.getMulti(keys)).toBeEmpty();
     });
   });
@@ -142,7 +137,6 @@ describe("Multi-key operations when a server stops while connected", () => {
     await withServers(2, { failover: true }, async (client) => {
       const [, lostKeys] = await stopLaterServer(client);
       const expected = toH(without(lostKeys), (k) => `value-${k}`);
-
       expect(Object.fromEntries((await client.getMulti(keys))!)).toEqual(expected);
     });
   });
@@ -151,7 +145,6 @@ describe("Multi-key operations when a server stops while connected", () => {
     await withServers(2, { failover: true }, async (client) => {
       await stopLaterServer(client);
       await client.setMulti(toH(keys, () => "new"));
-
       expect(Object.fromEntries((await client.getMulti(keys))!)).toEqual(toH(keys, () => "new"));
     });
   });
@@ -160,11 +153,9 @@ describe("Multi-key operations when a server stops while connected", () => {
     await withServers(2, {}, async (client) => {
       await stopLaterServer(client);
       const yielded: unknown[] = [];
-
       await expect(
         client.getMultiWithMetadata(keys, (key, metadata) => yielded.push([key, metadata])),
       ).rejects.toThrow(NetworkError);
-
       expect(yielded).toBeEmpty();
     });
   });
@@ -193,13 +184,11 @@ describe("Multi-key operations when a server stops while connected", () => {
   it("reads from a restarted server once it is back", async () => {
     await withServers(1, {}, async (client, ports) => {
       await memcachedKill(ports[0]);
-
       await expect(client.getMulti(keys)).rejects.toThrow(NetworkError);
 
       await start(ports[0]);
       await client.close();
       await client.set("after-restart", "value");
-
       expect(await client.getMulti("after-restart", "missing")).toEqual(
         new Map([["after-restart", "value"]]),
       );
