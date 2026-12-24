@@ -26,7 +26,8 @@ export const Launchy = {
   ): Promise<void> {
     try {
       const uri = uriS.startsWith("file://") ? uriS.replaceAll(" ", "%20") : uriS;
-      const dryRun = options.dryRun || ENV.LAUNCHY_DRY_RUN;
+      const dryRun =
+        options.dryRun != null && options.dryRun !== false ? options.dryRun : ENV.LAUNCHY_DRY_RUN;
       if (dryRun === true || dryRun === "true") {
         $stdout.write(`open ${uri}\n`);
         return;

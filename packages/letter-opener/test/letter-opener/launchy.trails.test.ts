@@ -55,6 +55,16 @@ describe("Launchy", () => {
     expect(write.mock.calls).toEqual([["open /tmp/rich.html\n"], ["open /tmp/plain.html\n"]]);
   });
 
+  it("reads LAUNCHY_DRY_RUN only when the option is nil or false", async () => {
+    const write = vi.spyOn(stdout, "write").mockReturnValue(true);
+    setEnv("LAUNCHY_DRY_RUN", "true");
+    await Launchy.open("/tmp/rich.html", { dryRun: false });
+    expect(write).toHaveBeenCalledOnce();
+    expect(open).not.toHaveBeenCalled();
+    await Launchy.open("/tmp/rich.html", { dryRun: "" });
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it("wraps a failure in Launchy::Error", async () => {
     open.mockRejectedValue(new Error("boom"));
     const error = await Launchy.open("/tmp/rich.html").catch((e: unknown) => e);
