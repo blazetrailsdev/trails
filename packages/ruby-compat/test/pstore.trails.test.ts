@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Dir } from "../lib/dir.js";
 import { File } from "../lib/file.js";
 import { Process } from "../lib/process.js";
@@ -31,6 +31,17 @@ describe("PStore (trails)", () => {
       await pstore.transaction(() => pstore.set("long", "x".repeat(500)));
       await pstore.transaction(() => pstore.delete("long"));
       expect(await File.binreadAsync(file)).toEqual(new Uint8Array([4, 8, 123, 0]));
+    }
+  });
+
+  it("loads before a filesystem adapter is registered", async () => {
+    vi.resetModules();
+    vi.stubGlobal("process", undefined);
+    try {
+      expect(await import("../lib/pstore.js")).toHaveProperty("PStore");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
     }
   });
 

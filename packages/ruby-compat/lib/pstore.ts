@@ -21,14 +21,31 @@ import { ThreadError } from "./thread-error.js";
 type Table = Hash<unknown, unknown>;
 
 const encoding = Encoding.ASCII_8BIT;
-const RDWR_ACCESS = { mode: File.RDWR | File.CREAT, binmode: true, encoding };
-const RD_ACCESS = { mode: File.RDONLY, binmode: true, encoding };
-const WR_ACCESS = { mode: File.WRONLY | File.CREAT | File.TRUNC, binmode: true, encoding };
+const RDWR_ACCESS = {
+  get mode() {
+    return File.RDWR | File.CREAT;
+  },
+  binmode: true,
+  encoding,
+};
+const RD_ACCESS = {
+  get mode() {
+    return File.RDONLY;
+  },
+  binmode: true,
+  encoding,
+};
+const WR_ACCESS = {
+  get mode() {
+    return File.WRONLY | File.CREAT | File.TRUNC;
+  },
+  binmode: true,
+  encoding,
+};
 
 const CHECKSUM_ALGO = Digest.SHA512;
-const ON_WINDOWS = /mswin|mingw|bccwin|wince/.test(RUBY_PLATFORM());
 const EMPTY_MARSHAL_DATA = Marshal.dump(new Hash());
-const EMPTY_MARSHAL_CHECKSUM = CHECKSUM_ALGO.digest(EMPTY_MARSHAL_DATA);
+let EMPTY_MARSHAL_CHECKSUM: Uint8Array | null = null;
 
 /**
  * Ruby's stdlib `PStore` (`vendor/ruby/v3.3.11/lib/pstore.rb:328`): a Hash
@@ -289,7 +306,7 @@ export class PStore {
       newData.length !== originalFileSize ||
       !rbEqual(CHECKSUM_ALGO.digest(newData), originalChecksum)
     ) {
-      if (this.ultraSafe && !ON_WINDOWS) {
+      if (this.ultraSafe && !/mswin|mingw|bccwin|wince/.test(RUBY_PLATFORM())) {
         await this.saveDataWithAtomicFileRenameStrategy(newData, file);
       } else {
         await this.saveDataWithFastStrategy(newData, file);
@@ -332,7 +349,7 @@ export class PStore {
   }
 
   protected emptyMarshalChecksum(): Uint8Array {
-    return EMPTY_MARSHAL_CHECKSUM;
+    return (EMPTY_MARSHAL_CHECKSUM ??= CHECKSUM_ALGO.digest(EMPTY_MARSHAL_DATA));
   }
 }
 
