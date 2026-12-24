@@ -11,10 +11,6 @@
  * {@link ambientKey} is a hash of exactly those, so a cache entry can keep a content hash for the
  * consulted files and this weaker key for the rest. Where that key changed,
  * {@link programAmbience} of the program as it loads now decides.
- *
- * A `declare module` or `declare global` block can also name a declaration of
- * its own file, which the checker reads without asking for the file. That read
- * goes through the file's scope, so it counts as consulting the file.
  */
 import * as fs from "fs/promises";
 import * as path from "path";
@@ -58,8 +54,9 @@ function augments(file: ts.SourceFile, reference: string): boolean {
  * `export *` and alias targets) are not asked for again, so they form a group,
  * consulted as soon as one member is.
  *
- * Name resolution leaves a block for its file through the file's `locals`, so
- * reading those consults the file too. Binding and merging also read them, and
+ * A `declare module` or `declare global` block can name a declaration of its own
+ * file, which the checker reads without asking for the file. Name resolution
+ * gets there through the file's `locals`, so reading those consults it. Binding and merging also read them, and
  * neither counts: a type that names a local resolves it again when it is read.
  */
 export function recordConsulted(program: ts.Program): () => Set<string> {
@@ -137,14 +134,12 @@ function onLocalsRead(sourceFile: ts.SourceFile, read: () => void): void {
   });
 }
 
-/** Whether every declaration of `sourceFile` is reachable as a global: a script, or a UMD module. */
 function isGlobal(sourceFile: ts.SourceFile): boolean {
   return (
     !ts.isExternalModule(sourceFile) || sourceFile.statements.some(ts.isNamespaceExportDeclaration)
   );
 }
 
-/** The `declare module "…"` and `declare global` blocks of a module. */
 function augmentations(sourceFile: ts.SourceFile): ts.ModuleDeclaration[] {
   if (!ts.isExternalModule(sourceFile)) return [];
   return sourceFile.statements.filter(
