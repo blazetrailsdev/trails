@@ -20,7 +20,7 @@ const PACKAGES = [
 ];
 
 async function starter(): Promise<Starter> {
-  const files: Starter = { packages: {}, modules: {}, views: {} };
+  const files: Starter = { packages: {}, modules: {}, views: {}, chunks: {} };
   for (const pkg of PACKAGES) {
     const { modules, views } = await engineFiles(root(pkg));
     for (const file of modules)
@@ -60,6 +60,16 @@ describe("seatEngines", () => {
     else expect(await compiledFileEvaluation(full)!()).toEqual({ url: `/${file}` });
   });
 
+  it("fetches a locale file that is not named for its locale", async () => {
+    const load = vi.fn(async (url: string) => ({ url }));
+    const names = ["defaults.js", "en.models.js", "models.fr.js", "app.js"];
+    const modules = Object.fromEntries(names.map((name) => [`/gem/config/locales/${name}`, name]));
+    const files: Starter = { packages: {}, modules, views: {}, chunks: {} };
+    seatEngines(new VirtualFs(), files, () => ["en"], load);
+    for (const file of Object.keys(modules)) await compiledFileEvaluation(file)!();
+    expect(load.mock.calls.flat()).toEqual(["defaults.js", "en.models.js", "app.js"]);
+  });
+
   it("fetches only the locales in availableLocales", async () => {
     const load = vi.fn(async (_url: string) => ({}));
     let available: string[] | null = ["en", "fr"];
@@ -79,22 +89,43 @@ describe("seatEngines", () => {
 describe("engineModule", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("points a reloaded engine file's imports at the reloaded engine files", async () => {
-    const files: Starter = {
-      packages: {},
-      modules: { "/gem/a-controller.js": "/assets/a-1.js", "/gem/base.js": "/assets/base-2.js" },
-      views: {},
-    };
+  const files: Starter = {
+    packages: {},
+    modules: { "/gem/a.js": "/assets/a-1.js", "/gem/base.js": "/assets/base-2.js" },
+    views: {},
+    chunks: { "/gem/base.js": "/assets/base-chunk-3.js" },
+  };
+  const generationOf = (file: string) => (file === "/gem/base.js" ? 2 : undefined);
+  const serve = async (path: string, source: string, isChunk = false) => {
     vi.stubGlobal("location", { href: "http://localhost/runtime.html" });
-    const source = 'import{B}from"./base-2.js";import{c}from"./c-3.js";export{B,c};';
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(source)),
-    );
-    const generationOf = (file: string) => (file === "/gem/base.js" ? 2 : undefined);
-    expect(await engineModule(files, "/gem/a-controller.js", "/rt/vfs/", generationOf)).toBe(
-      'import{B}from"/rt/vfs/gem/base.js?zeitwerk=2";import{c}from"http://localhost/assets/c-3.js";export{B,c};',
-    );
-    expect(await engineModule(files, "/app/models/post.ts", "/rt/vfs/", generationOf)).toBeNull();
+    const fetched = vi.fn(async (_url: string) => new Response(source));
+    vi.stubGlobal("fetch", fetched);
+    const js = await engineModule(files, path, "/rt/vfs/", isChunk, generationOf);
+    return [js, fetched.mock.calls[0]?.[0]];
+  };
+
+  it("points a reloaded engine file's imports at the reloaded engine files", async () => {
+    expect(
+      await serve(
+        "/gem/a.js",
+        'import{B}from"./base-2.js";import{c}from"./c-3.js";export{B,c};import("./d-4.js");',
+      ),
+    ).toEqual([
+      'import{B}from"/rt/vfs/gem/base.js?zeitwerk=2";import{c}from"http://localhost/assets/c-3.js";export{B,c};import("http://localhost/assets/d-4.js");',
+      "http://localhost/assets/a-1.js",
+    ]);
+    expect(await serve("/app/models/post.ts", "")).toEqual([null, undefined]);
+  });
+
+  it("finds an import after a regexp that holds quotes", async () => {
+    const [js] = await serve("/gem/a.js", 'const r=/["\'`]/g;export{y}from"./base-2.js"');
+    expect(js).toBe('const r=/["\'`]/g;export{y}from"/rt/vfs/gem/base.js?zeitwerk=2"');
+  });
+
+  it("reloads the chunk a built engine file re-exports", async () => {
+    const [facade] = await serve("/gem/base.js", 'export{t as Base}from"./base-chunk-3.js"');
+    expect(facade).toBe('export{t as Base}from"/rt/vfs/gem/base.js?zeitwerk=2&chunk"');
+    const [, url] = await serve("/gem/base.js", "", true);
+    expect(url).toBe("http://localhost/assets/base-chunk-3.js");
   });
 });

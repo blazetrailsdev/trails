@@ -178,7 +178,8 @@ its own type declarations for whatever the other starters do not list.
 The runtime seats every listed workspace package, so an engine's views, locales, routes,
 controllers, helpers, mailers and models are found under `/node_modules/@blazetrails/<package>`, as
 on Node. A module is fetched when the app first loads it, and a locale file only when
-`config.i18n.availableLocales` names its locale or is unset. An app imports each engine it uses in
+`config.i18n.availableLocales` names its locale or is unset. A locale file whose name holds no
+locale (`defaults.js`) is always fetched. An app imports each engine it uses in
 `config/application.ts`, since a tab has no `node_modules` for `Bundler.require` to read.
 
 The service worker's precache leaves out a chunk only one starter needs, and one that only lazy

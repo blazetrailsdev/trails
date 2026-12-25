@@ -1,6 +1,6 @@
 import { glob, readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { packageShim } from "@blazetrails/browser-runtime/modules.ts";
+import { importSpecifiers, packageShim, transpile } from "@blazetrails/browser-runtime/modules.ts";
 import { PACKAGE_NAMES } from "@blazetrails/browser-runtime/package-names.ts";
 import { leftOut } from "@blazetrails/browser-runtime/vite";
 import { starterDeclarations } from "../scripts/declarations.ts";
@@ -15,11 +15,16 @@ describe("PACKAGE_NAMES", () => {
     const missing = new Set<string>();
     for await (const file of glob("{app,config,db,lib}/**/*.{ts,tse}", { cwd: root })) {
       const text = await readFile(root + file, "utf8");
-      for (const [line, name] of text.matchAll(
-        /^import (?:[^"]*? from )?"(@blazetrails\/[^"]+)"/gm,
-      )) {
-        if (!line.startsWith("import type") && !PACKAGE_NAMES[id].includes(name)) missing.add(name);
-      }
+      const found = file.endsWith(".ts")
+        ? importSpecifiers(transpile(text, `/${file}`, "")).map(({ spec }) =>
+            decodeURIComponent(spec),
+          )
+        : [...text.matchAll(/^import .*from "([^"]+)"|await import\("([^"]+)"/gm)].map(
+            ([, from, dynamic]) => from ?? dynamic,
+          );
+      for (const name of found)
+        if (name.startsWith("@blazetrails/") && !PACKAGE_NAMES[id].includes(name))
+          missing.add(name);
     }
     expect([...missing]).toEqual([]);
   });
@@ -50,12 +55,23 @@ describe("leftOut", () => {
   const files = ["base.js", "both.js", "all.js", "blog.js", "chat.js", "lazy.js"];
 
   it("names the chunks only one starter needs, or only lazy ones", () => {
-    const out = leftOut(files, reached, new Set(["chat", "devise"]));
+    const out = leftOut(files, reached, new Set(["chat", "devise"]), new Map());
     expect([...out]).toEqual(["blog.js", "chat.js", "lazy.js"]);
   });
 
+  it("keeps the module an eager starter boots from", () => {
+    const own = new Map([
+      ["blog", "blog.js"],
+      ["chat", "chat.js"],
+    ]);
+    const out = leftOut(files, reached, new Set(["chat", "devise"]), own);
+    expect([...out]).toEqual(["chat.js", "lazy.js"]);
+  });
+
   it("names none for a build with one starter", () => {
-    expect(leftOut(files, new Map([["blog", new Set(["blog.js"])]]), new Set()).size).toBe(0);
+    expect(
+      leftOut(files, new Map([["blog", new Set(["blog.js"])]]), new Set(), new Map()).size,
+    ).toBe(0);
   });
 });
 

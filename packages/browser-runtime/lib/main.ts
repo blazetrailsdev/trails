@@ -540,7 +540,13 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
     try {
       const js =
         (await generatorModule(path)) ??
-        (await engineModule(starterFiles, path, moduleBase, host.generationOf)) ??
+        (await engineModule(
+          starterFiles,
+          path,
+          moduleBase,
+          url.searchParams.has("chunk"),
+          host.generationOf,
+        )) ??
         transpile(
           vfs.readText(path),
           path,

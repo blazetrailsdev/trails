@@ -116,6 +116,8 @@ function tabVips(): Plugin {
 
 const STARTERS = "\0trails-starters";
 const VIRTUAL_STARTERS = "virtual:trails-starters";
+const SEATED_CHUNKS = "%SEATED_CHUNKS%";
+const SEATED_CHUNKS_USE = new RegExp(`(["'\`])${SEATED_CHUNKS}\\1`);
 
 export type StarterApp = { root: string; lazy?: boolean };
 
@@ -139,6 +141,7 @@ export function leftOut(
   files: Iterable<string>,
   reached: Map<string, Set<string>>,
   lazy: Set<string>,
+  own: Map<string, string>,
 ): Set<string> {
   const out = new Set<string>();
   if (reached.size < 2) return out;
@@ -146,17 +149,24 @@ export function leftOut(
     const by = [...reached].filter(([, seen]) => seen.has(file)).map(([id]) => id);
     if (by.length && (by.length === 1 || by.every((id) => lazy.has(id)))) out.add(file);
   }
+  for (const [id, file] of own) if (!lazy.has(id)) out.delete(file);
   return out;
 }
 
-function trailsStarters(starters: Record<string, StarterApp>, unshared: Set<string>): Plugin {
+function trailsStarters(
+  starters: Record<string, StarterApp>,
+  unshared: Set<string>,
+  seated: Map<string, Map<string, string>>,
+): Plugin {
   let build = false;
+  let baseUrl = "/";
   const refs = new Map<string, string>();
   const starterModule = (id: string) => `${STARTERS}/${id}`;
   return {
     name: "trails-starters",
     configResolved(config) {
       build = config.command === "build";
+      baseUrl = config.base;
     },
     resolveId: (id) =>
       id === VIRTUAL_STARTERS || id.startsWith(`${VIRTUAL_STARTERS}/`)
@@ -191,11 +201,16 @@ function trailsStarters(starters: Record<string, StarterApp>, unshared: Set<stri
         if (pkg) engines.set(pkg, dir);
       }
       const modules: Record<string, string> = {};
+      const held = new Map<string, string>();
+      seated.set(name, held);
       const views: Record<string, string> = {};
       for (const [pkg, dir] of engines) {
         const files = await engineFiles(dir);
-        for (const file of files.modules)
-          modules[`${FRAMEWORK_ROOT}/${pkg}/${file}`] = urlOf(`${dir}/${file}`);
+        for (const file of files.modules) {
+          const path = `${FRAMEWORK_ROOT}/${pkg}/${file}`;
+          modules[path] = urlOf(`${dir}/${file}`);
+          if (!/\/locales\//.test(file)) held.set(`${dir}/${file}`, path);
+        }
         for (const file of files.views) {
           this.addWatchFile(`${dir}/${file}`);
           const source = await readFile(`${dir}/${file}`, "utf8");
@@ -208,6 +223,7 @@ function trailsStarters(starters: Record<string, StarterApp>, unshared: Set<stri
         `export const packages = ${object(packages)};`,
         `export const modules = ${object(modules)};`,
         `export const views = ${object(views)};`,
+        `export const chunks = ${build ? `"${SEATED_CHUNKS}"` : "{}"};`,
       ].join("\n");
     },
     generateBundle(_options, bundle) {
@@ -242,8 +258,22 @@ function trailsStarters(starters: Record<string, StarterApp>, unshared: Set<stri
         [...starterChunks].map(([name, chunk]) => [name, reach([chunk], base)]),
       );
       const lazy = new Set(Object.keys(starters).filter((name) => starters[name].lazy));
-      for (const file of leftOut(Object.keys(bundle), reached, lazy)) unshared.add(file);
-      for (const [name, chunk] of starterChunks) if (!lazy.has(name)) unshared.delete(chunk);
+      for (const file of leftOut(Object.keys(bundle), reached, lazy, starterChunks))
+        unshared.add(file);
+      for (const [name, files] of seated) {
+        const output = bundle[starterChunks.get(name)!];
+        if (output.type !== "chunk") continue;
+        const chunks: Record<string, string> = {};
+        for (const [file, path] of files) {
+          const chunk = chunkOf(file);
+          if (chunk === undefined) continue;
+          const holder = bundle[chunk];
+          if (holder.type === "chunk" && holder.moduleIds.length > 1)
+            this.error(`${chunk} holds ${file} and other modules, which a reload would run again`);
+          if (chunk !== this.getFileName(refs.get(file)!)) chunks[path] = baseUrl + chunk;
+        }
+        output.code = output.code.replace(SEATED_CHUNKS_USE, () => JSON.stringify(chunks));
+      }
     },
   };
 }
@@ -352,6 +382,7 @@ function runtimeAssets(): Plugin {
 
 export function runtimeConfig(from: string, starters: Record<string, StarterApp>): UserConfig {
   const unshared = new Set<string>();
+  const seated = new Map<string, Map<string, string>>();
   return {
     plugins: [
       {
@@ -365,7 +396,7 @@ export function runtimeConfig(from: string, starters: Record<string, StarterApp>
       tabActionCable(),
       tabUnavailable(),
       tabVips(),
-      trailsStarters(starters, unshared),
+      trailsStarters(starters, unshared, seated),
       runtimeAssets(),
       importMetaPaths(),
       offlinePrecache(unshared),
@@ -382,7 +413,23 @@ export function runtimeConfig(from: string, starters: Record<string, StarterApp>
     },
     build: {
       target: "esnext",
-      rolldownOptions: { preserveEntrySignatures: "strict", output: { keepNames: true } },
+      rolldownOptions: {
+        preserveEntrySignatures: "allow-extension",
+        output: {
+          keepNames: true,
+          codeSplitting: {
+            groups: [
+              {
+                name: (id) => {
+                  const path = [...seated.values()].map((files) => files.get(id)).find(Boolean);
+                  return path?.slice(FRAMEWORK_ROOT.length + 1, -".js".length).replaceAll("/", "-");
+                },
+                includeDependenciesRecursively: false,
+              },
+            ],
+          },
+        },
+      },
     },
     optimizeDeps: {
       include: [
