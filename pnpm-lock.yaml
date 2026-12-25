@@ -585,15 +585,42 @@ importers:
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../../packages/activesupport
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../../packages/date
+      '@blazetrails/devise':
+        specifier: workspace:*
+        version: link:../../packages/devise
+      '@blazetrails/devise-i18n':
+        specifier: workspace:*
+        version: link:../../packages/devise-i18n
+      '@blazetrails/devise-invitable':
+        specifier: workspace:*
+        version: link:../../packages/devise-invitable
+      '@blazetrails/devise-passwordless':
+        specifier: workspace:*
+        version: link:../../packages/devise-passwordless
+      '@blazetrails/devise-security':
+        specifier: workspace:*
+        version: link:../../packages/devise-security
       '@blazetrails/letter-opener':
         specifier: workspace:*
         version: link:../../packages/letter-opener
+      '@blazetrails/omniauth':
+        specifier: workspace:*
+        version: link:../../packages/omniauth
+      '@blazetrails/omniauth-rails-csrf-protection':
+        specifier: workspace:*
+        version: link:../../packages/omniauth-rails-csrf-protection
       '@blazetrails/rack':
         specifier: workspace:*
         version: link:../../packages/rack
       '@blazetrails/rackup':
         specifier: workspace:*
         version: link:../../packages/rackup
+      '@blazetrails/rails-email-validator':
+        specifier: workspace:*
+        version: link:../../packages/rails-email-validator
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../../packages/ruby-compat
@@ -1869,6 +1896,9 @@ importers:
 
   packages/devise-i18n:
     dependencies:
+      '@blazetrails/actionview':
+        specifier: workspace:*
+        version: link:../actionview
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
@@ -1915,6 +1945,9 @@ importers:
       '@blazetrails/actionpack':
         specifier: workspace:*
         version: link:../actionpack
+      '@blazetrails/actionview':
+        specifier: workspace:*
+        version: link:../actionview
       '@blazetrails/activejob':
         specifier: workspace:*
         version: link:../activejob
@@ -1943,9 +1976,6 @@ importers:
         specifier: workspace:*
         version: link:../trailties
     devDependencies:
-      '@blazetrails/actionview':
-        specifier: workspace:*
-        version: link:../actionview
       '@blazetrails/controller-testing':
         specifier: workspace:*
         version: link:../controller-testing
@@ -2037,6 +2067,9 @@ importers:
       '@blazetrails/actionpack':
         specifier: workspace:*
         version: link:../actionpack
+      '@blazetrails/actionview':
+        specifier: workspace:*
+        version: link:../actionview
       '@blazetrails/activemodel':
         specifier: workspace:*
         version: link:../activemodel
@@ -2065,9 +2098,6 @@ importers:
       '@blazetrails/actionmailer':
         specifier: workspace:*
         version: link:../actionmailer
-      '@blazetrails/actionview':
-        specifier: workspace:*
-        version: link:../actionview
       '@blazetrails/controller-testing':
         specifier: workspace:*
         version: link:../controller-testing

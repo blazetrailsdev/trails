@@ -26,6 +26,7 @@
     "vite.config.ts",
     "app",
     "config",
+    "db",
     "lib",
     "test",
     ".trails/template-registry-augmentation.d.ts",

@@ -372,6 +372,7 @@
     "@blazetrails/devise-i18n": {
       "license": "MIT",
       "dependencies": [
+        "@blazetrails/actionview",
         "@blazetrails/activesupport",
         "@blazetrails/devise",
         "@blazetrails/i18n",
@@ -388,6 +389,7 @@
       "dependencies": [
         "@blazetrails/actionmailer",
         "@blazetrails/actionpack",
+        "@blazetrails/actionview",
         "@blazetrails/activejob",
         "@blazetrails/activemodel",
         "@blazetrails/activerecord",
@@ -423,6 +425,7 @@
       "license": "MIT",
       "dependencies": [
         "@blazetrails/actionpack",
+        "@blazetrails/actionview",
         "@blazetrails/activemodel",
         "@blazetrails/activerecord",
         "@blazetrails/activesupport",
