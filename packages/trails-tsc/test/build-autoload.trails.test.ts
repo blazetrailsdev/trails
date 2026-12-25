@@ -301,8 +301,14 @@ describe("buildAutoload", () => {
         },
       };
 
+      FileUtils.mkdirP("vendor/guest/locales");
+      File.write("vendor/guest/locales/fr.js", "export const fr = {};\n");
+      const guestLocale = File.expandPath("vendor/guest/locales/fr.js");
+      const bundledLocale = File.expandPath("vendor/framework/locale/en.js");
+      seats.I18n = { loadPath: () => [bundledLocale, [guestLocale]] };
+
       await buildAutoload();
-      expect(File.read(".trails/boot.generated.js")).not.toContain("config/locales");
+      expect(File.read(".trails/boot.generated.js")).not.toMatch(/config\/locales|vendor\/guest/);
       await buildAutoload({ locales: true });
 
       const boot = File.read(".trails/boot.generated.js");
@@ -326,6 +332,7 @@ describe("buildAutoload", () => {
         "app/helpers/application-helper.ts",
         "app/helpers/admin/users_helper.ts",
         "config/locales/en.ts",
+        "vendor/guest/locales/fr.js",
         "config/database.ts",
         "config/cable.ts",
         "config/storage.ts",
@@ -338,6 +345,7 @@ describe("buildAutoload", () => {
       expect(boot).toContain(
         String.raw`"config/locales/admin/fr.json": async () => ({ source: "{ \"fr\": {} }\n" }),`,
       );
+      expect(boot).not.toContain("vendor/framework");
       expect(boot).not.toContain("production.d.ts");
       expect(boot).not.toContain("app/helpers/format.ts");
       expect(boot).not.toContain("posts-helper.test.ts");

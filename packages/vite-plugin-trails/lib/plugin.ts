@@ -320,6 +320,10 @@ async function applicationFiles(root: string): Promise<string[]> {
       }
     }
   }
+  const { I18n } = TopLevel as { I18n?: { loadPath(): (string | string[])[] } };
+  for (const file of I18n?.loadPath().flat() ?? []) {
+    if (/\.[cm]?[jt]s$/.test(file)) dirs.push(normalizePath(getPath().relative!(root, file)));
+  }
   const found = new Set<string>();
   for (const file of ["config.ts", "config.js", "app/", "config/", "lib/", ...dirs]) {
     const full = getPath().join(root, file);

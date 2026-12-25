@@ -43,6 +43,8 @@
   },
   "devDependencies": {
     "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/devise-i18n": "workspace:*",
+    "@blazetrails/trails-i18n": "workspace:*",
     "@blazetrails/tzinfo": "workspace:*",
     "@blazetrails/vite-trails": "workspace:*",
     "@blazetrails/zeitwerk": "workspace:*",

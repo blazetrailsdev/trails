@@ -491,6 +491,12 @@ async function writeBoot(
   for (const dir of application.config.helpersPaths ?? []) {
     if (await File.isDirectoryAsync(dir)) await helperFiles(dir, files);
   }
+  if (locales) {
+    const { I18n } = TopLevel as { I18n?: { loadPath(): (string | string[])[] } };
+    for (const file of I18n?.loadPath().flat() ?? []) {
+      if (/\.[cm]?[jt]s$/.test(file) && (await File.isExistAsync(file))) files.add(file);
+    }
+  }
   if (environmentFile !== undefined) loaded.add(environmentFile);
   const entries: string[] = [];
   for (const file of files) {
