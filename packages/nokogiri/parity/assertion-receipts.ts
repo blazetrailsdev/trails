@@ -29,16 +29,6 @@ export const nokogiri: Record<string, AssertionReceipt[]> = {
         "html4/sax/test_parser.rb:34 `assert_equal(1120, ...)` is the `else` of `Nokogiri.uses_libxml?`, the JRuby arm; trails runs on libxml2",
     },
   ],
-  "nokogiri:html4/test_document.rb › TestDocument › Nokogiri::HTML4::Document › does not fail when converting to_html using explicit encoding":
-    [
-      {
-        kind: "assert_equal",
-        value: "s:ISO-8859-1",
-        as: null,
-        reason:
-          'html4/test_document.rb:743 `assert_equal "ISO-8859-1", html.encoding.name` — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
-      },
-    ],
   "nokogiri:html4/test_document.rb › TestDocument › Nokogiri::HTML4::Document › .parse › ill-formed < character › skips to the next start tag":
     [
       {
@@ -75,6 +65,16 @@ export const nokogiri: Record<string, AssertionReceipt[]> = {
         as: null,
         reason:
           'html4/test_document.rb:808 `assert_equal("second element", div.children[1].content)` is the libxml2 = 2.9.13 arm; trails\' libxml2-wasm is >= 2.14.0',
+      },
+    ],
+  "nokogiri:html4/test_document.rb › TestDocument › Nokogiri::HTML4::Document › does not fail when converting to_html using explicit encoding":
+    [
+      {
+        kind: "assert_equal",
+        value: "s:ISO-8859-1",
+        as: null,
+        reason:
+          'html4/test_document.rb:743 `assert_equal "ISO-8859-1", html.encoding.name` — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
       },
     ],
   "nokogiri:html4/test_document_encoding.rb › TestNokogiriHtmlDocument › Nokogiri::HTML4::Document › Encoding › encoding":
