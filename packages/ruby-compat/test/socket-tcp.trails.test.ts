@@ -9,6 +9,7 @@ import { Errno } from "../lib/errno.js";
 import { IOError } from "../lib/io-error.js";
 import { NotImplementedError } from "../lib/not-implemented-error.js";
 import { Addrinfo, type BasicSocket, Socket, SocketError, UNIXSocket } from "../lib/socket.js";
+import { TypeError } from "../lib/type-error.js";
 
 const servers: Server[] = [];
 const sockets: { close?(): unknown; destroy?(): unknown }[] = [];
@@ -129,6 +130,7 @@ describe.skipIf(process.platform !== "linux")("BasicSocket#setsockopt", () => {
     const ss = execFileSync("ss", ["-Htno", `dport = :${port(server)}`]).toString();
     expect(ss).toMatch(/keepalive,(1min5\d|2min|119|120)/);
     expect(() => sock.setsockopt("SOCKET", "RCVBUF", 1024)).toThrow(NotImplementedError);
+    expect(() => sock.setsockopt("SOCKET", "KEEPALIVE", null)).toThrow(TypeError);
     sock.close();
     expect(() => sock.setsockopt("SOCKET", "KEEPALIVE", 1)).toThrow(IOError);
   });

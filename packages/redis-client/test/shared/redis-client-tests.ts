@@ -673,7 +673,7 @@ export function RedisClientTests(shared: ClientTest): void {
   it("custom result casting", async () => {
     const positive = (m: number): boolean => m > 0;
     expect(await redis().call("SISMEMBER", "set", "unknown")).toBe(0);
-    expect(await redis().call("SISMEMBER", "set", "unknown", positive)).toBeFalsy();
+    expect(await redis().call("SISMEMBER", "set", "unknown", positive)).toBe(false);
     expect(await redis().pipelined((p) => p.call("SISMEMBER", "set", "unknown", positive))).toEqual(
       [false],
     );

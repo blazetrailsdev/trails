@@ -15,6 +15,7 @@ import { NotImplementedError } from "./not-implemented-error.js";
 import { getProcessAdapter } from "./process-adapter.js";
 import { IPAddr } from "./ipaddr.js";
 import { Thread } from "./thread.js";
+import { TypeError } from "./type-error.js";
 
 const HIGH_WATER_MARK = 64 * 1024;
 

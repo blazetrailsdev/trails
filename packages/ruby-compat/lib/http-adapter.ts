@@ -401,8 +401,12 @@ function _nodeStartTls(
     ...(options.maxVersion !== undefined && { maxVersion: options.maxVersion }),
     ...(options.session != null && { session: options.session }),
   });
-  if (options.sessionNewCb)
-    io.on("session", (session?: Uint8Array) => options.sessionNewCb!(session!));
+  let verified = false;
+  if (options.sessionNewCb) {
+    io.on("session", (session?: Uint8Array) => {
+      if (verified) options.sessionNewCb!(session!);
+    });
+  }
   const secure = new Promise<void>((resolve, reject) => {
     io.once("error", reject);
     io.once("secureConnect", () => {
@@ -414,6 +418,7 @@ function _nodeStartTls(
         reject(e);
         return;
       }
+      verified = true;
       if (options.peerCertCb) {
         const cert = io.getPeerCertificate!();
         options.peerCertCb(cert?.raw != null ? new Uint8Array(cert.raw) : null);

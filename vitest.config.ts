@@ -973,7 +973,7 @@ const RUBY_COMPAT_IN_OTHER = ["include", "logger.trails"];
 const REDIS_CLIENT_SERVER_TESTS = [
   "packages/redis-client/test/redis-client.test.ts",
   "packages/redis-client/test/sentinel/**",
-  "packages/redis-client/test/redis-client/{circuit-breaker,connection,decorator,decorator.trails,middlewares,pooled,ractor,subscriptions}.test.ts",
+  "packages/redis-client/test/redis-client/{circuit-breaker,connection,decorator,decorator.trails,middlewares,multi.trails,pooled,ractor,subscriptions}.test.ts",
 ];
 
 const RUNTIME_PACKAGES = [

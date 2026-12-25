@@ -1,4 +1,4 @@
-import { createServer, type Server, type TLSSocket } from "node:tls";
+import { createServer, type Server, type TlsOptions, type TLSSocket } from "node:tls";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stderr } from "../lib/process-adapter.js";
@@ -35,6 +35,7 @@ const servers: { server: Server; sockets: TLSSocket[] }[] = [];
 async function serve(
   chain: Certificate[],
   leaf: Issued = commonLeaf,
+  options: TlsOptions = {},
 ): Promise<{ port: number; received: () => string }> {
   let received = "";
   const sockets: TLSSocket[] = [];
@@ -42,6 +43,7 @@ async function serve(
     {
       cert: [leaf.cert, ...chain].map((c) => c.toPem()).join(""),
       key: leaf.key.toPem(),
+      ...options,
     },
     (socket) => {
       sockets.push(socket);
@@ -220,6 +222,21 @@ describe("OpenSSL::SSL.verify_certificate_identity in the handshake", () => {
 });
 
 describe("Net::HTTP verify_callback and verify_depth", () => {
+  async function start(ivars: Record<string, unknown>, options: TlsOptions) {
+    const { port, received } = await serve([mid.cert], commonLeaf, options);
+    const http = new Net.HTTP("localhost", port);
+    http.useSsl = true;
+    const store = new OpenSSL.X509.Store();
+    store.addCert(root.cert);
+    Object.assign(http, { certStore: store }, ivars);
+    const get = () =>
+      http.get("/").then(
+        (res) => res.code,
+        (e: unknown) => e,
+      );
+    return { get, received };
+  }
+
   async function get(ivars: Record<string, unknown>, trust = true) {
     const { port, received } = await serve([mid.cert]);
     const http = new Net.HTTP("localhost", port);
@@ -242,5 +259,33 @@ describe("Net::HTTP verify_callback and verify_depth", () => {
       expect(code).toBeInstanceOf(OpenSSL.SSL.SSLError);
       expect(received).toBe("");
     }
+  });
+
+  it.each(["TLSv1.2", "TLSv1.3"] as const)(
+    "keep the session of a rejected %s chain from being resumed",
+    async (maxVersion) => {
+      const ivars = { verifyCallback: () => false, verifyHostname: false };
+      const { get, received } = await start(ivars, { maxVersion });
+      for (let attempt = 0; attempt < 3; attempt++) {
+        expect(await get()).toBeInstanceOf(OpenSSL.SSL.SSLError);
+      }
+      expect(received()).toBe("");
+    },
+  );
+
+  it("resume the session of an accepted chain without verifying it again", async () => {
+    const verifyCallback = vi.fn((ok: boolean) => ok);
+    const { get } = await start({ verifyCallback }, { maxVersion: "TLSv1.2" });
+    expect(await get()).toBe("200");
+    const calls = verifyCallback.mock.calls.length;
+    expect(calls).toBeGreaterThan(0);
+    expect(await get()).toBe("200");
+    expect(verifyCallback).toHaveBeenCalledTimes(calls);
+  });
+});
+
+describe("SSLContext#ca_path", () => {
+  it("may name a directory that does not exist", async () => {
+    expect((await handshake([mid.cert], { caPath: "/nonexistent" })).message).toBe("ok");
   });
 });

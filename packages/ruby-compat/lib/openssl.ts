@@ -692,7 +692,7 @@ export class SSLContext {
     }
     if (this.caPath != null) {
       const fs = getFs();
-      for (const name of await fs.readdir!(this.caPath)) {
+      for (const name of await fs.readdir!(this.caPath).catch(() => [])) {
         if (!/^[0-9a-f]{8}\.\d+$/.test(name)) continue;
         certs.push(new TextDecoder().decode(await fs.readFile(`${this.caPath}/${name}`)));
       }
