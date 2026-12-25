@@ -105,18 +105,11 @@ describe("Dalli::Protocol::Base", () => {
     const keys = Array.from({ length: 20 }, (_, i) => `a${i}`);
     for (const threadsafe of [false, true]) {
       for (const servers of [addresses.slice(0, 1), addresses]) {
-        for (const nested of [
-          (dc: Client) => dc.get("c"),
-          (dc: Client) => {
-            sets = true;
-            return dc.setMulti(Object.fromEntries(keys.map((k) => [k, "v"])));
-          },
-        ]) {
-          sets = false;
+        for (sets of [false, true]) {
           const dc = new Client(servers, { socketFailureDelay: 0, threadsafe });
-          await expect(dc.getMulti(keys, () => nested(dc))).rejects.toThrow(
-            /while a get_multi was/,
-          );
+          const pairs = Object.fromEntries(keys.map((k) => [k, "v"]));
+          const nested = () => (sets ? dc.setMulti(pairs) : dc.get("c"));
+          await expect(dc.getMulti(keys, nested)).rejects.toThrow(/while a get_multi was/);
           await dc.close();
         }
       }

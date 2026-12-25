@@ -1238,10 +1238,10 @@ export class Client {
     for (;;) {
       try {
         let valueError: DalliError | null = null;
-        const pairs = new Map(
-          Object.entries(hash).map(([k, v]) => [this._keyManager.validateKey(toS(k)), v]),
-        );
         await this.ring().lock(async () => {
+          const pairs = new Map(
+            Object.entries(hash).map(([k, v]) => [this._keyManager.validateKey(toS(k)), v]),
+          );
           const groups = await grouping.groupsForKeys([...pairs.keys()], "set");
           const sent = new Map<Base, unknown[]>();
           for (const [server, keysForServer] of groups) {
@@ -1296,8 +1296,8 @@ export class Client {
     const grouping = this.keyGrouping();
     for (;;) {
       try {
-        const validatedKeys = keys.map((k) => this._keyManager.validateKey(toS(k)));
         const deleted = await this.ring().lock(async () => {
+          const validatedKeys = keys.map((k) => this._keyManager.validateKey(toS(k)));
           const groups = await grouping.groupsForKeys(validatedKeys, "delete");
           const sent = new Map<Base, unknown[]>();
           for (const [server, keysForServer] of groups) {

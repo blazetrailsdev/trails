@@ -42,8 +42,7 @@ describe("Dalli::Protocol::ValueSerializer", () => {
       vi.resetModules();
       ({ ValueSerializer } = await import("../../lib/protocol/value-serializer.js"));
       const { Dalli } = await import("../../lib/dalli.js");
-      warn.mockClear();
-      Dalli.setLogger({ warn } as never);
+      Dalli.setLogger({ warn: warn.mockClear() } as never);
     });
 
     it("logs a warning when using default Marshal serializer", () => {
