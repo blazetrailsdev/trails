@@ -1,3 +1,4 @@
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { BaseError } from "./errors.js";
 import type * as Channels from "./keyspace-notifications/channels.js";
 import type { Manager } from "./keyspace-notifications/manager.js";
@@ -8,10 +9,16 @@ export class ParseError extends BaseError {
   readonly channel: string | null;
   readonly payload: string | null;
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   constructor(
     message: string,
-    { channel = null, payload = null }: { channel?: string | null; payload?: string | null } = {},
+    {
+      channel = null,
+      payload = null,
+      ...rest
+    }: { channel?: string | null; payload?: string | null } = {},
   ) {
+    rbGetKwargs(rest, []);
     super(message);
     this.channel = channel;
     this.payload = payload;
@@ -31,16 +38,19 @@ declare module "./redis.js" {
   }
 }
 
+/** @inventedArm rbGetKwargs — PERMANENT */
 export function keyspaceNotifications(
   this: Redis,
   {
     errorHandler = null,
     reconnectAttempts = KeyspaceNotifications.Manager.DEFAULT_RECONNECT_ATTEMPTS,
+    ...rest
   }: {
     errorHandler?: ((error: unknown) => unknown) | null;
     reconnectAttempts?: number | readonly number[];
   } = {},
 ): Manager {
+  rbGetKwargs(rest, []);
   return new KeyspaceNotifications.Manager({
     redis: this.dup({ reconnectAttempts: 0 }),
     errorHandler,

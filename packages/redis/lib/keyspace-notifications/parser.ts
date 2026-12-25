@@ -2,6 +2,7 @@ import * as Parser from "./parser.js";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { byteslice } from "@blazetrails/ruby-compat/string/byte-methods";
 import { strNew } from "@blazetrails/ruby-compat/string/bytes";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { KeyspaceNotifications, ParseError } from "../keyspace-notifications.js";
 import { Notification } from "./notification.js";
@@ -12,12 +13,16 @@ export const HEADER =
 export const COMMA = 0x2c;
 export const PIPE = 0x7c;
 
-/** @missingRailsArgs new — PERMANENT */
+/**
+ * @missingRailsArgs new — PERMANENT
+ * @inventedArm rbGetKwargs — PERMANENT
+ */
 export function parse(
   channel: string | Uint8Array,
   payload: string | Uint8Array,
-  { pattern = null }: { pattern?: string | null } = {},
+  { pattern = null, ...keywords }: { pattern?: string | null } = {},
 ): Notification | null {
+  rbGetKwargs(keywords, []);
   channel = b(channel);
   payload = b(payload);
   const match = HEADER.exec(strNew(channel));

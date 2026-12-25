@@ -4,6 +4,7 @@ import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { Monitor, newCond, type MonitorConditionVariable } from "@blazetrails/ruby-compat/monitor";
 import { Exception } from "@blazetrails/ruby-compat/exception";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { rbInspect, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
@@ -110,11 +111,13 @@ export class Manager {
     redis,
     errorHandler = null,
     reconnectAttempts = Manager.DEFAULT_RECONNECT_ATTEMPTS,
+    ...rest
   }: {
     redis: Redis;
     errorHandler?: ((error: unknown) => unknown) | null;
     reconnectAttempts?: number | readonly number[];
   }) {
+    rbGetKwargs(rest, []);
     this._redis = redis;
     this._errorHandler = errorHandler;
     if (typeof reconnectAttempts === "number" && Number.isInteger(reconnectAttempts)) {
@@ -139,6 +142,7 @@ export class Manager {
     }
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   subscribe(
     ...patterns: [...unknown[], { handler?: Handler | null } | Handler] | unknown[]
   ): Promise<void>;
@@ -146,10 +150,12 @@ export class Manager {
     const block =
       typeof patterns.at(-1) === "function" ? (patterns.pop() as unknown as Handler) : null;
     const last = patterns.at(-1);
-    let { handler = null } =
+    const options: { handler?: Handler | null } =
       last != null && Object.getPrototypeOf(last) === Object.prototype
         ? (patterns.pop() as unknown as { handler?: Handler | null })
         : {};
+    rbGetKwargs(options, ["handler"]);
+    let { handler = null } = options;
     if (patterns.length === 0) throw new ArgumentError("no patterns given");
 
     handler ??= block;
@@ -286,55 +292,67 @@ export class Manager {
     return null;
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   subscribeKeyspace(
     key = "*",
-    { db = 0 }: { db?: Db } = {},
+    { db = 0, ...rest }: { db?: Db } = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    rbGetKwargs(rest, []);
     return this.subscribe(Channels.keyspace(key, { db }), { handler });
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   subscribeKeyevent(
     event = "*",
-    { db = 0 }: { db?: Db } = {},
+    { db = 0, ...rest }: { db?: Db } = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    rbGetKwargs(rest, []);
     return this.subscribe(Channels.keyevent(event, { db }), { handler });
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   subscribeSubkeyspace(
     key = "*",
-    { db = 0 }: { db?: Db } = {},
+    { db = 0, ...rest }: { db?: Db } = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    rbGetKwargs(rest, []);
     return this.subscribe(Channels.subkeyspace(key, { db }), { handler });
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   subscribeSubkeyevent(
     event = "*",
-    { db = 0 }: { db?: Db } = {},
+    { db = 0, ...rest }: { db?: Db } = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    rbGetKwargs(rest, []);
     return this.subscribe(Channels.subkeyevent(event, { db }), { handler });
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   subscribeSubkeyspaceitem(
     key: string,
     subkey = "*",
-    { db = 0 }: { db?: Db } = {},
+    { db = 0, ...rest }: { db?: Db } = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    rbGetKwargs(rest, []);
     return this.subscribe(Channels.subkeyspaceitem(Channels.globEscape(key), subkey, { db }), {
       handler,
     });
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   subscribeSubkeyspaceevent(
     event = "*",
     key = "*",
-    { db = 0 }: { db?: Db } = {},
+    { db = 0, ...rest }: { db?: Db } = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    rbGetKwargs(rest, []);
     return this.subscribe(Channels.subkeyspaceevent(event, key, { db }), { handler });
   }
 
@@ -369,9 +387,12 @@ export class Manager {
     return await this._lock.synchronize(() => this._closed);
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   async close({
     timeout = Manager.DEFAULT_CLOSE_TIMEOUT,
+    ...rest
   }: { timeout?: number } = {}): Promise<null> {
+    rbGetKwargs(rest, []);
     const thread = await this._lock.synchronize(() => {
       if (this._closed) return undefined;
 

@@ -5,6 +5,11 @@ import {
   Redis,
   Subscription,
 } from "@blazetrails/redis";
+import { ParseError } from "@blazetrails/redis/keyspace-notifications.js";
+import * as Channels from "@blazetrails/redis/keyspace-notifications/channels.js";
+import { Manager } from "@blazetrails/redis/keyspace-notifications/manager.js";
+import { Notification } from "@blazetrails/redis/keyspace-notifications/notification.js";
+import * as Parser from "@blazetrails/redis/keyspace-notifications/parser.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { Hash } from "@blazetrails/ruby-compat/hash";
@@ -314,6 +319,59 @@ describe("command modules", () => {
       new ArgumentError("unknown keyword: :bogus"),
     );
   });
+
+  it.each<[string, (manager: Manager) => unknown]>([
+    ["keyspaceNotifications", () => new Redis({ port: 1 }).keyspaceNotifications(bogus)],
+    ["Manager#initialize", () => new Manager({ redis: new Redis({ port: 1 }), ...bogus })],
+    ["Manager#subscribe", (manager) => manager.subscribe("p", { ...bogus, handler: null })],
+    ["Manager#subscribeKeyspace", (manager) => manager.subscribeKeyspace("k", bogus)],
+    ["Manager#subscribeKeyevent", (manager) => manager.subscribeKeyevent("e", bogus)],
+    ["Manager#subscribeSubkeyspace", (manager) => manager.subscribeSubkeyspace("k", bogus)],
+    ["Manager#subscribeSubkeyevent", (manager) => manager.subscribeSubkeyevent("e", bogus)],
+    ["Manager#subscribeSubkeyspaceitem", (m) => m.subscribeSubkeyspaceitem("k", "s", bogus)],
+    ["Manager#subscribeSubkeyspaceevent", (m) => m.subscribeSubkeyspaceevent("e", "k", bogus)],
+    ["Manager#close", (manager) => manager.close(bogus)],
+    ["Channels.keyspace", () => Channels.keyspace("k", bogus)],
+    ["Channels.keyevent", () => Channels.keyevent("e", bogus)],
+    ["Channels.subkeyspace", () => Channels.subkeyspace("k", bogus)],
+    ["Channels.subkeyevent", () => Channels.subkeyevent("e", bogus)],
+    ["Channels.subkeyspaceitem", () => Channels.subkeyspaceitem("k", "s", bogus)],
+    ["Channels.subkeyspaceevent", () => Channels.subkeyspaceevent("e", "k", bogus)],
+    ["Parser.parse", () => Parser.parse("__keyspace@0__:k", "set", bogus)],
+    ["ParseError#initialize", () => new ParseError("m", bogus)],
+    [
+      "Notification#initialize",
+      () => {
+        const [family, event, key, channel, payload] = ["keyspace", "set", "k", "c", "set"];
+        return new Notification({ family, db: 0, event, key, channel, payload, ...bogus });
+      },
+    ],
+  ])("keyspace notifications: %s raises on an unknown keyword", async (_name, block) => {
+    const manager = new Manager({ redis: new Redis({ port: 1 }), reconnectAttempts: 0 });
+    vi.spyOn(manager, "startListener").mockImplementation(() => {
+      throw new Error("subscribed");
+    });
+    await expect(async () => block(manager)).rejects.toThrow(
+      new ArgumentError("unknown keyword: :bogus"),
+    );
+  });
+
+  it.each(["zinterstore", "zunionstore", "zdiffstore"] as const)(
+    "Distributed#%s takes splat keys or one array and forwards its options",
+    async (name) => {
+      const r = new Distributed(["redis://127.0.0.1:1/0"]);
+      const store = vi.spyOn(r.nodes[0], name).mockResolvedValue(1);
+      const options = { weights: [2, 1] };
+      expect(await r[name]("{t}d", "{t}a", "{t}b", options)).toBe(1);
+      expect(await r[name]("{t}d", ["{t}a", "{t}b"], options)).toBe(1);
+      expect(await r[name]("{t}d", ["{t}a", "{t}b"])).toBe(1);
+      expect(store.mock.calls).toEqual([
+        ["{t}d", ["{t}a", "{t}b"], options],
+        ["{t}d", ["{t}a", "{t}b"], options],
+        ["{t}d", ["{t}a", "{t}b"], {}],
+      ]);
+    },
+  );
 
   it.each<[string, (r: Distributed) => unknown]>([
     ["lmovem", (r) => r.lmovem("a", "b", "LEFT", "RIGHT", bogus)],

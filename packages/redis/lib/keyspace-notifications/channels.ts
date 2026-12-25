@@ -2,6 +2,7 @@ import * as Channels from "./channels.js";
 import { KeyspaceNotifications } from "../keyspace-notifications.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { fetch } from "@blazetrails/ruby-compat/hash";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { strNew } from "@blazetrails/ruby-compat/string/bytes";
@@ -18,30 +19,49 @@ export const FAMILIES = Object.freeze({
 
 export type Family = keyof typeof FAMILIES;
 
-export function keyspace(key: Key, { db = 0 }: { db?: number | bigint | string } = {}): string {
+/** @inventedArm rbGetKwargs — PERMANENT */
+export function keyspace(
+  key: Key,
+  { db = 0, ...rest }: { db?: number | bigint | string } = {},
+): string {
+  rbGetKwargs(rest, []);
   return build("keyspace", db, key);
 }
 
-export function keyevent(event: Key, { db = 0 }: { db?: number | bigint | string } = {}): string {
+/** @inventedArm rbGetKwargs — PERMANENT */
+export function keyevent(
+  event: Key,
+  { db = 0, ...rest }: { db?: number | bigint | string } = {},
+): string {
+  rbGetKwargs(rest, []);
   return build("keyevent", db, event);
 }
 
-export function subkeyspace(key: Key, { db = 0 }: { db?: number | bigint | string } = {}): string {
+/** @inventedArm rbGetKwargs — PERMANENT */
+export function subkeyspace(
+  key: Key,
+  { db = 0, ...rest }: { db?: number | bigint | string } = {},
+): string {
+  rbGetKwargs(rest, []);
   return build("subkeyspace", db, key);
 }
 
+/** @inventedArm rbGetKwargs — PERMANENT */
 export function subkeyevent(
   event: Key,
-  { db = 0 }: { db?: number | bigint | string } = {},
+  { db = 0, ...rest }: { db?: number | bigint | string } = {},
 ): string {
+  rbGetKwargs(rest, []);
   return build("subkeyevent", db, event);
 }
 
+/** @inventedArm rbGetKwargs — PERMANENT */
 export function subkeyspaceitem(
   key: Key,
   subkey: Key,
-  { db = 0 }: { db?: number | bigint | string } = {},
+  { db = 0, ...rest }: { db?: number | bigint | string } = {},
 ): string {
+  rbGetKwargs(rest, []);
   if (typeof key === "string" ? key.includes("\n") : key.includes(0x0a))
     throw new ArgumentError('subkeyspaceitem keys must not contain "\\n"');
 
@@ -49,11 +69,13 @@ export function subkeyspaceitem(
   return channel + "\n" + strNew(b(subkey));
 }
 
+/** @inventedArm rbGetKwargs — PERMANENT */
 export function subkeyspaceevent(
   event: Key,
   key: Key,
-  { db = 0 }: { db?: number | bigint | string } = {},
+  { db = 0, ...rest }: { db?: number | bigint | string } = {},
 ): string {
+  rbGetKwargs(rest, []);
   const channel = build("subkeyspaceevent", db, event);
   return channel + "|" + strNew(b(key));
 }
