@@ -68,6 +68,8 @@ describe("Method#arity", () => {
     expect(arity((a: unknown) => a)).toBe(1);
     expect(arity(async (a: unknown, b: unknown) => [a, b])).toBe(2);
     expect(arity(async (a: unknown) => a)).toBe(1);
+    expect(arity(((a: unknown, b: unknown) => [a, b]).bind(null))).toBe(2);
+    expect(arity(Object.defineProperty(() => 1, "arity", { value: () => -3 }))).toBe(-3);
   });
 
   it("reads method shorthand and async method forms", () => {

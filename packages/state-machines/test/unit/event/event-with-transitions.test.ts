@@ -22,7 +22,7 @@ describe("EventWithTransitionsTest", () => {
   });
 
   it("should include new transition states after calling known states", () => {
-    event.knownStates;
+    void event.knownStates;
     event.transition({ stalled: "idling" });
     expect(event.knownStates).toEqual(["parked", "idling", "first_gear", "stalled"]);
   });

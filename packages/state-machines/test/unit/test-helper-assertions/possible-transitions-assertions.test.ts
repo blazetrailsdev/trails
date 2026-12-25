@@ -22,7 +22,7 @@ describe("PossibleTransitionsAssertionsTest", () => {
           event.transition({ from: event.all.except("flying"), to: event.same }),
         );
         machine.event("scrub", (event: any) =>
-          event.transition({ from: event.all.except("grounded", "scrubbed"), to: "scrubbed" }),
+          event.transition({ from: event.all.except(["grounded", "scrubbed"]), to: "scrubbed" }),
         );
         machine.event("reset", (event: any) => event.transition({ scrubbed: null }));
         machine.event("refuel", (event: any) => event.transition({ from: null, to: "grounded" }));

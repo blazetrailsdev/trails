@@ -10,7 +10,6 @@ describe("StateWithRedefinedContextMethodTest", () => {
   let machine: any;
   let state: any;
   let oldContext: any;
-  let oldSpeedMethod: any;
   let currentContext: any;
   let currentSpeedMethod: any;
 
@@ -19,16 +18,13 @@ describe("StateWithRedefinedContextMethodTest", () => {
     machine = new Machine(klass);
     machine.states.append((state = new State(machine, "on")));
     let localOldContext: any = null;
-    let localOldSpeedMethod: any = null;
     state.context((state: any) => {
       localOldContext = state;
       state.defineMethod("speed", function (this: any) {
         return 0;
       });
-      localOldSpeedMethod = state.table.speed;
     });
     oldContext = localOldContext;
-    oldSpeedMethod = localOldSpeedMethod;
     let localCurrentContext: any = null;
     let localCurrentSpeedMethod: any = null;
     state.context((state: any) => {

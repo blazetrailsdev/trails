@@ -10,7 +10,6 @@ describe("EventWithConflictingHelpersBeforeDefinitionTest", () => {
   let superclass: any;
   let klass: any;
   let machine: any;
-  let event: any;
   let object: any;
   let stderr: any;
 
@@ -36,7 +35,7 @@ describe("EventWithConflictingHelpersBeforeDefinitionTest", () => {
     };
     klass = newClass(superclass);
     machine = new Machine(klass);
-    machine.events.append((event = new Event(machine, "ignite")));
+    machine.events.append(new Event(machine, "ignite"));
     object = new klass();
   });
 

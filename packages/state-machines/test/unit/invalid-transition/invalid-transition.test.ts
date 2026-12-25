@@ -7,14 +7,13 @@ import { InvalidTransition } from "@blazetrails/state-machines/error";
 describe("InvalidTransitionTest", () => {
   let klass: any;
   let machine: any;
-  let state: any;
   let object: any;
   let invalidTransition: any;
 
   beforeEach(() => {
     klass = newClass();
     machine = new Machine(klass);
-    state = machine.state("parked");
+    machine.state("parked");
     machine.event("ignite");
     object = new klass();
     object.state = "parked";

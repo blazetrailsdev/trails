@@ -9,7 +9,6 @@ describe("MachineWithActionAlreadyOverriddenTest", () => {
   let superclass: any;
   let klass: any;
   let machine: any;
-  let object: any;
 
   beforeEach(() => {
     superclass = class {
@@ -22,7 +21,7 @@ describe("MachineWithActionAlreadyOverriddenTest", () => {
     klass = newClass(superclass);
     new Machine(klass, { action: "save" });
     machine = new Machine(klass, "status", { action: "save" });
-    object = new klass();
+    new klass();
   });
 
   it("should not redefine action", () => {

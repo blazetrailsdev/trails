@@ -19,11 +19,11 @@ describe("NodeCollectionAfterBeingCopiedTest", () => {
     collection = new NodeCollection(machine);
     collection.append((parked = new Node("parked")));
     contextsRun = localContextsRun = [];
-    collection.context(["parked"], (state: any) => localContextsRun.push("parked"));
+    collection.context(["parked"], (_state: any) => localContextsRun.push("parked"));
     contextsRun.length = 0;
     copiedCollection = rbObjDup(collection);
     copiedCollection.append((idling = new Node("idling")));
-    copiedCollection.context(["first_gear"], (state: any) => localContextsRun.push("first_gear"));
+    copiedCollection.context(["first_gear"], (_state: any) => localContextsRun.push("first_gear"));
   });
 
   it("should not modify the original list", () => {

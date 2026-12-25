@@ -6,6 +6,7 @@ import {
   isPlainHash,
   rbDefineInspectCustom,
   rbInspect,
+  rbObjClassname,
   rbModDefineMethod,
   rbObjId,
   rbObjRespondTo,
@@ -286,7 +287,7 @@ export class State {
   }
 
   inspect(): string {
-    return `#<StateMachines::State name=${symInspect(this.name)} value=${rbInspect(this._value ?? null)} initial=${this.isInitial()}>`;
+    return `#<${rbObjClassname(this)} name=${symInspect(this.name)} value=${rbInspect(this._value ?? null)} initial=${this.isInitial()}>`;
   }
 
   /** @internal */

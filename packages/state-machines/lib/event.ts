@@ -10,6 +10,7 @@ import {
   isPlainHash,
   rbDefineInspectCustom,
   rbInspect,
+  rbObjClassname,
   rbObjIvarDefined,
   rbObjIvarGet,
   rbObjIvarSet,
@@ -144,6 +145,14 @@ export class Event {
       return this.machine.branchCallback(type, callables as Callable | Callable[]);
     });
 
+    const stateKeys = ["from", "to", "exceptFrom", "exceptTo"];
+    const keys = [...requirements.keys()] as string[];
+    if (
+      keys.some((key) => stateKeys.includes(key)) &&
+      keys.every((key) => [...stateKeys, "on", "exceptOn"].includes(key))
+    ) {
+      OptionsValidator.assertValidKeysBang(Object.fromEntries(requirements), ...stateKeys);
+    }
     OptionsValidator.assertValidKeysBang(guards, ...GUARD_KEYS);
 
     const branch = new Branch(
@@ -273,7 +282,7 @@ export class Event {
       )
       .join(", ");
 
-    return `#<StateMachines::Event name=${symInspect(this.name)} transitions=[${transitions}]>`;
+    return `#<${rbObjClassname(this)} name=${symInspect(this.name)} transitions=[${transitions}]>`;
   }
 
   /** @internal */

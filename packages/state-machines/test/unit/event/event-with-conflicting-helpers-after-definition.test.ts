@@ -10,7 +10,6 @@ import { InvalidTransition } from "@blazetrails/state-machines/error";
 describe("EventWithConflictingHelpersAfterDefinitionTest", () => {
   let klass: any;
   let machine: any;
-  let event: any;
   let object: any;
   let stderr: any;
 
@@ -35,7 +34,7 @@ describe("EventWithConflictingHelpersAfterDefinitionTest", () => {
       }
     };
     machine = new Machine(klass);
-    machine.events.append((event = new Event(machine, "ignite")));
+    machine.events.append(new Event(machine, "ignite"));
     object = new klass();
   });
 

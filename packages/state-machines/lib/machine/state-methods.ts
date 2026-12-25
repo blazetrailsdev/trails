@@ -5,7 +5,9 @@ import {
   rbModToS,
   rbObjIvarGet,
   rbObjIvarSet,
+  rbObjRespondTo,
 } from "@blazetrails/ruby-compat/object";
+import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import type { Callable } from "../eval-helpers.js";
 import type { Machine } from "../machine.js";
 import { Matcher } from "../matcher.js";
@@ -115,10 +117,7 @@ export const StateMethods = {
   isInitializeState(this: Machine, object: object): boolean {
     const value = this.read(object, "state");
     return (
-      (value === null ||
-        value === "" ||
-        (Array.isArray(value) && value.length === 0) ||
-        (isPlainHash(value) && Object.keys(value).length === 0)) &&
+      (value === null || (rbObjRespondTo(value, "isEmpty") && isEmpty(value as object))) &&
       this.states.get(value, "value") === null
     );
   },

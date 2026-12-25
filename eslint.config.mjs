@@ -1327,9 +1327,6 @@ export default defineConfig(
     files: ["packages/state-machines/test/**/*.ts"],
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
-      "@typescript-eslint/no-this-alias": "off",
-      "@typescript-eslint/no-unused-expressions": "off",
-      "unused-imports/no-unused-vars": "off",
     },
   },
 

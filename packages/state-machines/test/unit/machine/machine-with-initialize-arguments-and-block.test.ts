@@ -5,7 +5,6 @@ import { Machine } from "@blazetrails/state-machines/machine";
 describe("MachineWithInitializeArgumentsAndBlockTest", () => {
   let superclass: any;
   let klass: any;
-  let machine: any;
   let object: any;
 
   beforeEach(() => {
@@ -25,7 +24,7 @@ describe("MachineWithInitializeArgumentsAndBlockTest", () => {
         this.initializeStateMachines();
       }
     };
-    machine = new Machine(klass, { initial: "parked" });
+    new Machine(klass, { initial: "parked" });
     object = new klass(1, 2, 3, () => {});
   });
 

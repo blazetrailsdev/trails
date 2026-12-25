@@ -145,7 +145,7 @@ export class Callback {
     if (arity === 1 && type === "around") arity += 1;
 
     const method = (object: unknown, ...args: unknown[]): unknown => block.apply(object, args);
-    Object.defineProperty(method, "length", { value: Math.max(arity, 0) });
+    Object.defineProperty(method, "arity", { value: () => arity });
     return method;
   }
 }

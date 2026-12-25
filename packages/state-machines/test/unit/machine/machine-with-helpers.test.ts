@@ -7,12 +7,11 @@ import { KeyError } from "@blazetrails/ruby-compat/key-error";
 describe("MachineWithHelpersTest", () => {
   let klass: any;
   let machine: any;
-  let object: any;
 
   beforeEach(() => {
     klass = newClass();
     machine = new Machine(klass);
-    object = new klass();
+    new klass();
   });
 
   it("should throw exception with invalid scope", () => {

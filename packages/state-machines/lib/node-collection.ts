@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { include, rbObjDup } from "@blazetrails/ruby-compat/include";
@@ -41,13 +42,14 @@ export class NodeCollection<T extends Node<B>, B extends (node: never) => unknow
     options: { index?: string | string[]; stringKeys?: string | string[] } = {},
   ) {
     OptionsValidator.assertValidKeysBang(options, "index", "stringKeys");
-    const index = options.index ?? "name";
+    options = { index: "name", ...options };
 
     this._machine = machine;
     this._nodes = [];
-    this._indexNames = Array.isArray(index) ? index : [index];
-    const stringKeys = options.stringKeys ?? this._indexNames;
-    this._stringKeys = Array.isArray(stringKeys) ? stringKeys : [stringKeys];
+    this._indexNames = rbFArray(options.index) as string[];
+    this._stringKeys = rbFArray(
+      Object.hasOwn(options, "stringKeys") ? options.stringKeys : this._indexNames,
+    ) as string[];
     const unknown = this._stringKeys.filter((name) => !this._indexNames.includes(name));
     if (unknown.length > 0) {
       throw new ArgumentError(`Invalid stringKeys: ${symInspect(unknown)} not in the indices`);

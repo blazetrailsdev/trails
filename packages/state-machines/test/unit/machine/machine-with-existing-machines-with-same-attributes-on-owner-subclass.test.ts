@@ -5,18 +5,15 @@ import { Machine } from "@blazetrails/state-machines/machine";
 
 describe("MachineWithExistingMachinesWithSameAttributesOnOwnerSubclassTest", () => {
   let klass: any;
-  let machine: any;
-  let secondMachine: any;
   let subclass: any;
-  let object: any;
   let firstGear: any;
 
   beforeEach(() => {
     klass = newClass();
-    machine = new Machine(klass, { initial: "parked" });
-    secondMachine = new Machine(klass, "public_state", { initial: "idling", attribute: "state" });
+    new Machine(klass, { initial: "parked" });
+    new Machine(klass, "public_state", { initial: "idling", attribute: "state" });
     subclass = newClass(klass);
-    object = new subclass();
+    new subclass();
   });
 
   it("should not copy sibling machines to subclass after initialization", () => {

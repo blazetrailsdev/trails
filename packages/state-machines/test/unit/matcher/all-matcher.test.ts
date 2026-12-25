@@ -24,7 +24,7 @@ describe("AllMatcherTest", () => {
   });
 
   it("should generate blacklist matcher after subtraction", () => {
-    const localMatcher: any = matcher.except("parked", "idling");
+    const localMatcher: any = matcher.except(["parked", "idling"]);
     expect(localMatcher).toBeInstanceOf(BlacklistMatcher);
     expect(localMatcher.values).toEqual(["parked", "idling"]);
   });

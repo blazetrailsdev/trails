@@ -38,7 +38,7 @@ describe("CallbackCallablesTest", () => {
     const object: any = {};
     const ran: any = [];
     const callback: any = new Callback("before", { do: (target: any) => ran.push(target) });
-    callback.callables;
+    void callback.callables;
     await callback.call(object);
     expect(ran).toEqualRuby([object]);
   });

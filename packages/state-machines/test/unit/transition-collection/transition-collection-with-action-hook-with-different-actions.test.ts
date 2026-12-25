@@ -8,14 +8,13 @@ import { Transition } from "@blazetrails/state-machines/transition";
 
 describe("TransitionCollectionWithActionHookWithDifferentActionsTest", () => {
   let klass: any;
-  let superclass: any;
   let machine: any;
   let object: any;
   let transition: any;
   let result: any;
 
   beforeEach(async () => {
-    ({ klass, superclass, machine, object, transition } = actionHook());
+    ({ klass, machine, object, transition } = actionHook());
     rbModDefineMethod(klass, "saveStatus", function (this: any) {
       return true;
     });

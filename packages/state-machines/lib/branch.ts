@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { isPlainHash, rbInspect, rbModToS, rtest } from "@blazetrails/ruby-compat/object";
 import type { Callback } from "./callback.js";
@@ -290,14 +291,14 @@ export class Branch {
     if (query.guard === false) return true;
 
     let ifPasses = true;
-    for (const condition of _callables(this.ifCondition)) {
+    for (const condition of rbFArray(this.ifCondition) as Callable[]) {
       if (rtest(await this.evaluateMethodWithEventArgs(object, condition, eventArgs))) continue;
       ifPasses = false;
       break;
     }
 
     let unlessPasses = true;
-    for (const condition of _callables(this.unlessCondition)) {
+    for (const condition of rbFArray(this.unlessCondition) as Callable[]) {
       if (!rtest(await this.evaluateMethodWithEventArgs(object, condition, eventArgs))) continue;
       unlessPasses = false;
       break;
@@ -351,12 +352,6 @@ export class Branch {
   }
 }
 include(Branch, EvalHelpers);
-
-/** @noRailsEquivalent PERMANENT */
-function _callables(conditions: GuardConditions["if"]): readonly Callable[] {
-  if (conditions == null || (conditions as unknown) === false) return [];
-  return Array.isArray(conditions) ? conditions : [conditions as Callable];
-}
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => Branch, null, "StateMachines::Branch"]]);

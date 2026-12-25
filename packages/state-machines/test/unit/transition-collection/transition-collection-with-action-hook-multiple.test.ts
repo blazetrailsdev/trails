@@ -9,17 +9,15 @@ import { TransitionCollection } from "@blazetrails/state-machines/transition-col
 
 describe("TransitionCollectionWithActionHookMultipleTest", () => {
   let klass: any;
-  let superclass: any;
   let machine: any;
   let object: any;
-  let transition: any;
   let statusMachine: any;
   let stateTransition: any;
   let statusTransition: any;
   let result: any;
 
   beforeEach(async () => {
-    ({ klass, superclass, machine, object, transition } = actionHook());
+    ({ klass, machine, object } = actionHook());
     statusMachine = new Machine(klass, "status", { initial: "first_gear", action: "save" });
     statusMachine.state("second_gear");
     statusMachine.event("shift_up");

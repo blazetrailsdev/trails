@@ -5,7 +5,6 @@ import { Machine } from "@blazetrails/state-machines/machine";
 
 describe("MachineWithoutInitializationTest", () => {
   let klass: any;
-  let machine: any;
 
   beforeEach(() => {
     klass = class {
@@ -16,7 +15,7 @@ describe("MachineWithoutInitializationTest", () => {
         }
       }
     };
-    machine = new Machine(klass, { initial: "parked", initialize: false });
+    new Machine(klass, { initial: "parked", initialize: false });
   });
 
   it("should not have an initial state", () => {

@@ -17,13 +17,13 @@ describe("NodeCollectionWithMatcherContextsTest", () => {
 
   it("should always run all matcher context", () => {
     const contextsRun: any = [];
-    collection.context([AllMatcher.instance()], (state: any) => contextsRun.push("all"));
+    collection.context([AllMatcher.instance()], (_state: any) => contextsRun.push("all"));
     expect(contextsRun).toEqual(["all"]);
   });
 
   it("should only run blacklist matcher if not matched", () => {
     const contextsRun: any = [];
-    collection.context([new BlacklistMatcher(["parked"])], (state: any) =>
+    collection.context([new BlacklistMatcher(["parked"])], (_state: any) =>
       contextsRun.push("blacklist"),
     );
     expect(contextsRun).toHaveLength(0);

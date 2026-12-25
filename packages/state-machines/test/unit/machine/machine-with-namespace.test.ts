@@ -5,12 +5,11 @@ import { Machine } from "@blazetrails/state-machines/machine";
 
 describe("MachineWithNamespaceTest", () => {
   let klass: any;
-  let machine: any;
   let object: any;
 
   beforeEach(() => {
     klass = newClass();
-    machine = new Machine(klass, { namespace: "alarm", initial: "active" }, (machine: any) => {
+    new Machine(klass, { namespace: "alarm", initial: "active" }, (machine: any) => {
       machine.event("enable", (event: any) => event.transition({ off: "active" }));
       machine.event("disable", (event: any) => event.transition({ active: "off" }));
     });

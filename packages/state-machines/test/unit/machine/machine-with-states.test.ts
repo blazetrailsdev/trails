@@ -10,14 +10,12 @@ describe("MachineWithStatesTest", () => {
   let klass: any;
   let machine: any;
   let parked: any;
-  let idling: any;
-  let object: any;
 
   beforeEach(() => {
     klass = newClass();
     machine = new Machine(klass);
-    [parked, idling] = machine.state("parked", "idling");
-    object = new klass();
+    [parked] = machine.state("parked", "idling");
+    new klass();
   });
 
   it("should have states", () => {

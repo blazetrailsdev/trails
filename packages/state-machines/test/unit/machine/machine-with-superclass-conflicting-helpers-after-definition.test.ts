@@ -10,10 +10,9 @@ describe("MachineWithSuperclassConflictingHelpersAfterDefinitionTest", () => {
   let klass: any;
   let machine: any;
   let object: any;
-  let stderr: any;
 
   beforeEach(() => {
-    stderr = captureStderr();
+    captureStderr();
     superclass = newClass();
     klass = newClass(superclass);
     machine = new Machine(klass);

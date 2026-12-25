@@ -6,7 +6,6 @@ import { newClass } from "../../support/new-class.js";
 
 describe("MachineWithInitialStateWithValueAndOwnerDefaultTest", () => {
   let klass: any;
-  let machine: any;
   let stderr: any;
 
   beforeEach(() => {
@@ -17,7 +16,7 @@ describe("MachineWithInitialStateWithValueAndOwnerDefaultTest", () => {
       }
     };
     klass = newClass();
-    machine = new stateMachineWithDefaults(klass, { initial: "parked" }, (machine: any) =>
+    new stateMachineWithDefaults(klass, { initial: "parked" }, (machine: any) =>
       machine.state("parked", { value: 0 }),
     );
   });

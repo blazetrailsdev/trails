@@ -1,9 +1,5 @@
 import { describe, it } from "vitest";
 import "../../test-helper.js";
-import { Branch } from "@blazetrails/state-machines/branch";
-import { Callback } from "@blazetrails/state-machines/callback";
-import { Machine } from "@blazetrails/state-machines/machine";
-import { newClass } from "../../support/new-class.js";
 
 describe("EvalHelpersValidateEvalStringTest", () => {
   // PERMANENT-SKIP: packages/state-machines/CLAUDE.md, "Ruby-source strings are not evaluated"
@@ -61,10 +57,6 @@ describe("EvalHelpersValidateEvalStringVisibilityTest", () => {
 });
 
 describe("EvalHelpersValidateEvalStringEvaluationTest", () => {
-  function evaluators() {
-    return [new Machine(newClass()), new Branch(), new Callback("before", "foo")];
-  }
-
   // PERMANENT-SKIP: packages/state-machines/CLAUDE.md, "Ruby-source strings are not evaluated"
   it.skip("should allow yield everywhere", () => {});
 

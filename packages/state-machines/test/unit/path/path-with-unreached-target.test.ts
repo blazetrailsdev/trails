@@ -10,7 +10,6 @@ describe("PathWithUnreachedTargetTest", () => {
   let machine: any;
   let object: any;
   let path: any;
-  let igniteTransition: any;
 
   beforeEach(() => {
     klass = newClass();
@@ -20,7 +19,7 @@ describe("PathWithUnreachedTargetTest", () => {
     object = new klass();
     object.state = "parked";
     path = new Path(object, machine, { target: "parked" });
-    path.push((igniteTransition = new Transition(object, machine, "ignite", "parked", "idling")));
+    path.push(new Transition(object, machine, "ignite", "parked", "idling"));
   });
 
   it("should not be complete", async () => {

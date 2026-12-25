@@ -2,11 +2,9 @@ import { beforeEach, describe, it } from "vitest";
 import "../../test-helper.js";
 
 describe("EvalHelpersProcWithBlockWithoutArgumentsTest", () => {
-  let object: any;
   let proc: any;
 
   beforeEach(() => {
-    object = {};
     proc = (...args: any[]) => args;
     proc.arity = function (this: any) {
       return 0;

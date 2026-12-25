@@ -10,10 +10,6 @@ describe("PathWithDeepTargetReachedTest", () => {
   let machine: any;
   let object: any;
   let path: any;
-  let igniteTransition: any;
-  let parkTransition: any;
-  let shiftUpTransition: any;
-  let parkTransition2: any;
 
   beforeEach(() => {
     klass = newClass();
@@ -28,10 +24,10 @@ describe("PathWithDeepTargetReachedTest", () => {
     object.state = "parked";
     path = new Path(object, machine, { target: "parked" });
     path.push(
-      (igniteTransition = new Transition(object, machine, "ignite", "parked", "idling")),
-      (parkTransition = new Transition(object, machine, "park", "idling", "parked")),
-      (shiftUpTransition = new Transition(object, machine, "shift_up", "parked", "first_gear")),
-      (parkTransition2 = new Transition(object, machine, "park", "first_gear", "parked")),
+      new Transition(object, machine, "ignite", "parked", "idling"),
+      new Transition(object, machine, "park", "idling", "parked"),
+      new Transition(object, machine, "shift_up", "parked", "first_gear"),
+      new Transition(object, machine, "park", "first_gear", "parked"),
     );
   });
 

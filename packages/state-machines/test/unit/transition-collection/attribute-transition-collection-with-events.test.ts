@@ -11,8 +11,6 @@ describe("AttributeTransitionCollectionWithEventsTest", () => {
   let status: any;
   let object: any;
   let transitions: any;
-  let stateTransition: any;
-  let statusTransition: any;
   let result: any;
 
   beforeEach(async () => {
@@ -27,8 +25,8 @@ describe("AttributeTransitionCollectionWithEventsTest", () => {
     object.stateEvent = "ignite";
     object.statusEvent = "shift_up";
     transitions = new AttributeTransitionCollection([
-      (stateTransition = new Transition(object, state, "ignite", "parked", "idling")),
-      (statusTransition = new Transition(object, status, "shift_up", "first_gear", "second_gear")),
+      new Transition(object, state, "ignite", "parked", "idling"),
+      new Transition(object, status, "shift_up", "first_gear", "second_gear"),
     ]);
     result = await transitions.perform();
   });

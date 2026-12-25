@@ -7,14 +7,13 @@ import { InvalidTransition } from "@blazetrails/state-machines/error";
 describe("InvalidTransitionWithNamespaceTest", () => {
   let klass: any;
   let machine: any;
-  let state: any;
   let object: any;
   let invalidTransition: any;
 
   beforeEach(() => {
     klass = newClass();
     machine = new Machine(klass, { namespace: "alarm" });
-    state = machine.state("active");
+    machine.state("active");
     machine.event("disable");
     object = new klass();
     object.state = "active";

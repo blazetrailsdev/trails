@@ -16,7 +16,6 @@ describe("StateWithConflictingHelpersTest", () => {
   }
   let klass: any;
   let machine: any;
-  let object: any;
   let output: any;
   let stderr: any;
 
@@ -24,7 +23,7 @@ describe("StateWithConflictingHelpersTest", () => {
     try {
       klass = newClass(SuperKlass);
       machine = new Machine(klass);
-      object = new klass();
+      new klass();
       stderr = captureStderr();
       try {
         machine.state("parked");

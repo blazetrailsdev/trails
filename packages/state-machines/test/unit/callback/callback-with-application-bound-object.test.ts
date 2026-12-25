@@ -11,15 +11,15 @@ describe("CallbackWithApplicationBoundObjectTest", () => {
   beforeEach(async () => {
     originalBindToObject = Callback.bindToObject;
     Callback.bindToObject = true;
-    let localContext: any = null;
+    const contexts: any[] = [];
     callback = new Callback("before", {
       do: function (this: any, ..._args: any[]) {
-        localContext = this;
+        contexts.push(this);
       },
     });
     object = {};
     await callback.call(object);
-    context = localContext;
+    context = contexts[0];
   });
 
   afterEach(() => {

@@ -8,14 +8,12 @@ import { TransitionCollection } from "@blazetrails/state-machines/transition-col
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
 describe("TransitionCollectionWithActionHookErrorTest", () => {
-  let klass: any;
   let superclass: any;
-  let machine: any;
   let object: any;
   let transition: any;
 
   beforeEach(async () => {
-    ({ klass, superclass, machine, object, transition } = actionHook());
+    ({ superclass, object, transition } = actionHook());
     rbModRemoveMethod(superclass, "save");
     rbModDefineMethod(superclass, "save", function (this: any) {
       return raise(new ArgumentError());

@@ -4,7 +4,6 @@ import { Machine } from "@blazetrails/state-machines/machine";
 
 describe("MachineWithInitializeAndSuperTest", () => {
   let klass: any;
-  let machine: any;
   let object: any;
 
   beforeEach(() => {
@@ -14,7 +13,7 @@ describe("MachineWithInitializeAndSuperTest", () => {
         this.initializeStateMachines?.();
       }
     };
-    machine = new Machine(klass, { initial: "parked" });
+    new Machine(klass, { initial: "parked" });
     object = new klass();
   });
 

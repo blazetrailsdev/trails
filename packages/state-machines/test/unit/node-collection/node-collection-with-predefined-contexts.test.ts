@@ -14,8 +14,8 @@ describe("NodeCollectionWithPredefinedContextsTest", () => {
     const machine: any = new Machine(newClass());
     collection = new NodeCollection(machine);
     contextsRun = localContextsRun = [];
-    collection.context(["parked"], (state: any) => localContextsRun.push("parked"));
-    collection.context(["parked"], (state: any) => localContextsRun.push("second_parked"));
+    collection.context(["parked"], (_state: any) => localContextsRun.push("parked"));
+    collection.context(["parked"], (_state: any) => localContextsRun.push("second_parked"));
   });
 
   it("should run contexts in the order defined", () => {

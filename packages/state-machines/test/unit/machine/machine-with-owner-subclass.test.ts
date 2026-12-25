@@ -5,12 +5,11 @@ import { Machine } from "@blazetrails/state-machines/machine";
 
 describe("MachineWithOwnerSubclassTest", () => {
   let klass: any;
-  let machine: any;
   let subclass: any;
 
   beforeEach(() => {
     klass = newClass();
-    machine = new Machine(klass);
+    new Machine(klass);
     subclass = newClass(klass);
   });
 

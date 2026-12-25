@@ -10,16 +10,16 @@ describe("CallbackWithAroundTypeAndBoundMethodTest", () => {
   });
 
   it("should call method within the context of the object", async () => {
-    let context: any = null;
+    const contexts: any[] = [];
     const callback: any = new Callback("around", {
       do: async function (this: any, block: any) {
-        context = this;
+        contexts.push(this);
         return await block();
       },
       bindToObject: true,
     });
     await callback.call(object, {}, [1, 2, 3]);
-    expect(context).toEqualRuby(object);
+    expect(contexts[0]).toEqualRuby(object);
   });
 
   it("should include arguments if specified", async () => {

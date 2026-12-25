@@ -20,10 +20,9 @@ describe("StateWithConflictingHelpersAfterDefinitionTest", () => {
   let machine: any;
   let output: any;
   let object: any;
-  let stderr: any;
 
   beforeEach(() => {
-    stderr = captureStderr();
+    captureStderr();
     klass = newClass(SuperKlass);
     machine = new Machine(klass);
     output = captureIo(() => machine.state("parked")).join("");

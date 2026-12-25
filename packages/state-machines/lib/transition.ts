@@ -4,8 +4,10 @@ import {
   isPlainHash,
   rbDefineInspectCustom,
   rbInspect,
+  rbObjClassname,
   rtest,
 } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import type { Branch } from "./branch.js";
 import type { Callback, CallbackType } from "./callback.js";
 import type { Event } from "./event.js";
@@ -249,7 +251,7 @@ export class Transition {
     return (
       other instanceof Transition &&
       other.constructor === this.constructor &&
-      other.object === this.object &&
+      rbEqual(other.object, this.object) &&
       other.machine === this.machine &&
       other.fromName === this.fromName &&
       other.toName === this.toName &&
@@ -258,7 +260,7 @@ export class Transition {
   }
 
   inspect(): string {
-    return `#<StateMachines::Transition attribute=${symInspect(this.attribute)} event=${symInspect(this.event)} from=${rbInspect(this.from ?? null)} from_name=${symInspect(this.fromName)} to=${rbInspect(this.to ?? null)} to_name=${symInspect(this.toName)}>`;
+    return `#<${rbObjClassname(this)} attribute=${symInspect(this.attribute)} event=${symInspect(this.event)} from=${rbInspect(this.from ?? null)} from_name=${symInspect(this.fromName)} to=${rbInspect(this.to ?? null)} to_name=${symInspect(this.toName)}>`;
   }
 
   isPreviewed(): boolean {

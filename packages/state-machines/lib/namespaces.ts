@@ -42,7 +42,8 @@ export interface ExplicitRequirements {
   exceptTo?: StateName | readonly StateName[];
 }
 
-type ReservedKey = keyof GuardConditions | "before" | "around" | "after" | "do";
+type ReservedKey =
+  keyof ExplicitRequirements | keyof GuardConditions | "before" | "around" | "after" | "do";
 
 /** @noRailsEquivalent PERMANENT */
 export type ImplicitRequirements = { readonly [from: string]: StateMatch | undefined } & {

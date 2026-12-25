@@ -10,22 +10,22 @@ describe("CallbackWithMultipleBoundMethodsTest", () => {
 
   beforeEach(async () => {
     object = {};
-    let localFirstContext: any = null;
-    let localSecondContext: any = null;
+    const firstContexts: any[] = [];
+    const secondContexts: any[] = [];
     callback = new Callback("before", {
       do: [
         function (this: any) {
-          localFirstContext = this;
+          firstContexts.push(this);
         },
         function (this: any) {
-          localSecondContext = this;
+          secondContexts.push(this);
         },
       ],
       bindToObject: true,
     });
     await callback.call(object);
-    firstContext = localFirstContext;
-    secondContext = localSecondContext;
+    firstContext = firstContexts[0];
+    secondContext = secondContexts[0];
   });
 
   it("should call each method within the context of the object", () => {

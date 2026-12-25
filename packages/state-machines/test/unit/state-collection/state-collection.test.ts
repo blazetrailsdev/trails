@@ -12,18 +12,16 @@ describe("StateCollectionTest", () => {
   let klass: any;
   let machine: any;
   let states: any;
-  let nil: any;
   let parked: any;
-  let idling: any;
   let object: any;
 
   beforeEach(() => {
     klass = newClass();
     machine = new Machine(klass);
     states = new StateCollection(machine);
-    states.append((nil = new State(machine, null)));
+    states.append(new State(machine, null));
     states.append((parked = new State(machine, "parked")));
-    states.append((idling = new State(machine, "idling")));
+    states.append(new State(machine, "idling"));
     machine.states.concat(states);
     object = new klass();
   });

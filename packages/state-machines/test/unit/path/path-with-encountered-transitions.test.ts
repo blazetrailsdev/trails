@@ -10,8 +10,6 @@ describe("PathWithEncounteredTransitionsTest", () => {
   let machine: any;
   let object: any;
   let path: any;
-  let igniteTransition: any;
-  let parkTransition: any;
 
   beforeEach(() => {
     klass = newClass();
@@ -23,8 +21,8 @@ describe("PathWithEncounteredTransitionsTest", () => {
     object.state = "parked";
     path = new Path(object, machine);
     path.push(
-      (igniteTransition = new Transition(object, machine, "ignite", "parked", "idling")),
-      (parkTransition = new Transition(object, machine, "park", "idling", "parked")),
+      new Transition(object, machine, "ignite", "parked", "idling"),
+      new Transition(object, machine, "park", "idling", "parked"),
     );
   });
 

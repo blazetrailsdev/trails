@@ -11,8 +11,6 @@ describe("AttributeTransitionCollectionWithCallbacksTest", () => {
   let status: any;
   let object: any;
   let transitions: any;
-  let stateTransition: any;
-  let statusTransition: any;
   let beforeStateEvent: any;
   let aroundStateEvent: any;
   let stateEvent: any;
@@ -31,8 +29,8 @@ describe("AttributeTransitionCollectionWithCallbacksTest", () => {
     status.event("shift_up");
     object = new klass();
     transitions = new AttributeTransitionCollection([
-      (stateTransition = new Transition(object, state, "ignite", "parked", "idling")),
-      (statusTransition = new Transition(object, status, "shift_up", "first_gear", "second_gear")),
+      new Transition(object, state, "ignite", "parked", "idling"),
+      new Transition(object, status, "shift_up", "first_gear", "second_gear"),
     ]);
   });
 

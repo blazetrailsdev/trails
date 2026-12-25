@@ -10,7 +10,6 @@ describe("PathWithoutTransitionsTest", () => {
   let machine: any;
   let object: any;
   let path: any;
-  let igniteTransition: any;
 
   beforeEach(() => {
     klass = newClass();
@@ -19,7 +18,7 @@ describe("PathWithoutTransitionsTest", () => {
     machine.event("ignite");
     object = new klass();
     path = new Path(object, machine);
-    path.push((igniteTransition = new Transition(object, machine, "ignite", "parked", "idling")));
+    path.push(new Transition(object, machine, "ignite", "parked", "idling"));
   });
 
   it("should not be able to walk anywhere", async () => {

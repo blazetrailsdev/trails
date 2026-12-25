@@ -16,13 +16,13 @@ describe("NodeCollectionWithPostdefinedContextsTest", () => {
 
   it("should run context if matched", () => {
     const contextsRun: any = [];
-    collection.context(["parked"], (state: any) => contextsRun.push("parked"));
+    collection.context(["parked"], (_state: any) => contextsRun.push("parked"));
     expect(contextsRun).toEqual(["parked"]);
   });
 
   it("should not run contexts if not matched", () => {
     const contextsRun: any = [];
-    collection.context(["idling"], (state: any) => contextsRun.push("idling"));
+    collection.context(["idling"], (_state: any) => contextsRun.push("idling"));
     expect(contextsRun).toHaveLength(0);
   });
 });

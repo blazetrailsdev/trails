@@ -21,7 +21,6 @@ describe("EventCollectionWithValidationsTest", () => {
   let klass: any;
   let machine: any;
   let events: any;
-  let parked: any;
   let idling: any;
   let ignite: any;
   let object: any;
@@ -38,7 +37,7 @@ describe("EventCollectionWithValidationsTest", () => {
     };
     machine = new Machine(klass, { initial: "parked", action: "save", integration: "custom" });
     events = new EventCollection(machine);
-    [parked, idling] = machine.state("parked", "idling");
+    [, idling] = machine.state("parked", "idling");
     events.append((ignite = new Event(machine, "ignite")));
     machine.events.concat(events);
     object = new klass();

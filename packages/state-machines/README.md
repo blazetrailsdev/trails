@@ -103,6 +103,7 @@ matcher may not be, because a constructor runs them.
 | `def speed` in a state block                       | `state.defineMethod("speed", function () { … })`                       |
 | `if: "paid? && shipped?"` (Ruby source)            | not supported: a string names a method                                 |
 | `super` in your own `def ignite`                   | `rbCallSuper(this, Vehicle.prototype.ignite, ...args)`                 |
+| `validates :speed, **options` in a state block     | `state.validates("speed", { ...options })`                             |
 
 State and event names keep the spelling you give them, because they are stored as data. The
 methods made from them are camelCase: the state `first_gear` gives `isFirstGear()`.
@@ -110,6 +111,12 @@ methods made from them are camelCase: the state `first_gear` gives `isFirstGear(
 A class that defines its own `ignite` keeps it. The generated method is not on a parent class,
 so `super.ignite()` does not find it. Use `rbCallSuper` from
 `@blazetrails/ruby-compat/include`, as in the table.
+
+A state block adds its condition to the options object you pass, as the gem does to a Hash. Copy
+an object that two state blocks share.
+
+An `aroundTransition` method takes the block as its last parameter: `(block)` or
+`(transition, block)`. A method with one parameter gets the block.
 
 ## Types
 

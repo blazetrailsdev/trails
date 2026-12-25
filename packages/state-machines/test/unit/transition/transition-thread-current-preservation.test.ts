@@ -30,7 +30,7 @@ describe("TransitionThreadCurrentPreservationTest", () => {
     const originalObjectId: any = rbObjId(Fiber.get<any>("test_store"));
     klass
       .stateMachine()
-      .beforeTransition((obj: any, transition: any) =>
+      .beforeTransition((_obj: any, _transition: any) =>
         objectIds.push(rbObjId(Fiber.get<any>("test_store"))),
       );
     klass.stateMachine().aroundTransition(async (obj: any, transition: any, block: any) => {
@@ -40,7 +40,7 @@ describe("TransitionThreadCurrentPreservationTest", () => {
     });
     klass
       .stateMachine()
-      .afterTransition((obj: any, transition: any) =>
+      .afterTransition((_obj: any, _transition: any) =>
         objectIds.push(rbObjId(Fiber.get<any>("test_store"))),
       );
     const object: any = new klass();
@@ -61,11 +61,11 @@ describe("TransitionThreadCurrentPreservationTest", () => {
       store2: rbObjId(Fiber.get<any>("store2")),
     };
     const collectedIds: any = { store1: [], store2: [] };
-    klass.stateMachine().beforeTransition((obj: any, transition: any) => {
+    klass.stateMachine().beforeTransition((_obj: any, _transition: any) => {
       collectedIds.store1.push(rbObjId(Fiber.get<any>("store1")));
       return collectedIds.store2.push(rbObjId(Fiber.get<any>("store2")));
     });
-    klass.stateMachine().afterTransition((obj: any, transition: any) => {
+    klass.stateMachine().afterTransition((_obj: any, _transition: any) => {
       collectedIds.store1.push(rbObjId(Fiber.get<any>("store1")));
       return collectedIds.store2.push(rbObjId(Fiber.get<any>("store2")));
     });
@@ -79,7 +79,7 @@ describe("TransitionThreadCurrentPreservationTest", () => {
     Fiber.set("nil_store", null);
     klass
       .stateMachine()
-      .beforeTransition((obj: any, transition: any) => Fiber.get<any>("nil_store"));
+      .beforeTransition((_obj: any, _transition: any) => Fiber.get<any>("nil_store"));
     const object: any = new klass();
     await object.proceed();
     expect(true).toBeTruthy();
@@ -91,7 +91,7 @@ describe("TransitionThreadCurrentPreservationTest", () => {
     klass
       .stateMachine()
       .beforeTransition(
-        (obj: any, transition: any) => (Fiber.get<any>("modifiable")["count"] += 1),
+        (_obj: any, _transition: any) => (Fiber.get<any>("modifiable")["count"] += 1),
       );
     klass.stateMachine().aroundTransition(async (obj: any, transition: any, block: any) => {
       Fiber.get<any>("modifiable")["count"] += 10;
@@ -101,7 +101,7 @@ describe("TransitionThreadCurrentPreservationTest", () => {
     klass
       .stateMachine()
       .afterTransition(
-        (obj: any, transition: any) => (Fiber.get<any>("modifiable")["count"] += 1000),
+        (_obj: any, _transition: any) => (Fiber.get<any>("modifiable")["count"] += 1000),
       );
     const object: any = new klass();
     await object.proceed();

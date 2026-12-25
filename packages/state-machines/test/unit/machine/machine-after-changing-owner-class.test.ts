@@ -9,7 +9,6 @@ describe("MachineAfterChangingOwnerClassTest", () => {
   let machine: any;
   let newKlass: any;
   let newMachine: any;
-  let object: any;
 
   beforeEach(() => {
     originalClass = newClass();
@@ -17,7 +16,7 @@ describe("MachineAfterChangingOwnerClassTest", () => {
     newKlass = newClass(originalClass);
     newMachine = rbObjClone(machine);
     newMachine.ownerClass = newKlass;
-    object = new newKlass();
+    new newKlass();
   });
 
   it("should update owner class", () => {

@@ -4,7 +4,14 @@ import { classModule } from "@blazetrails/ruby-compat/class-module";
 import { rbModAncestors } from "@blazetrails/ruby-compat/include";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
-import { rbModToS, rbObjIvarDefined, rbSingletonClass } from "@blazetrails/ruby-compat/object";
+import {
+  rbFSend,
+  rbModName,
+  rbModToS,
+  rbObjIvarDefined,
+  rbObjRespondTo,
+  rbSingletonClass,
+} from "@blazetrails/ruby-compat/object";
 import { isMethodDefined, type HelperScope } from "../helper-module.js";
 import type { Machine } from "../machine.js";
 import type { StateName } from "../namespaces.js";
@@ -99,8 +106,13 @@ export const Utilities = {
     definedIn: object,
   ): string {
     const scopeLabel = scope === "class" ? "Class" : "Instance";
+    const name: unknown = rbModName(definedIn);
     const definedInName =
-      typeof definedIn === "function" ? rbModToS(definedIn as never) : String(definedIn);
+      typeof name === "string" && name !== ""
+        ? name
+        : typeof definedIn !== "function" && Object.hasOwn(definedIn, "toString")
+          ? String(definedIn)
+          : rbModToS(definedIn as never);
     const location = this.conflictingMethodLocation(scope, method, definedIn);
     const locationLabel = location !== null ? ` at ${location[0]}:${location[1]}` : "";
 
@@ -133,7 +145,11 @@ export const Utilities = {
 
   /** @internal */
   pluralize(this: Machine, word: string): string {
-    return `${word}s`;
+    if (rbObjRespondTo(word, "pluralize")) {
+      return rbFSend(word, "pluralize") as string;
+    } else {
+      return `${word}s`;
+    }
   },
 
   /** @internal */

@@ -25,7 +25,7 @@ describe("VehicleUnsavedTest", () => {
   it("should raise exception if getting name of invalid state", () => {
     vehicle.state = "invalid";
     expect(() => {
-      vehicle.stateName;
+      void vehicle.stateName;
     }).toThrow(ArgumentError);
   });
 

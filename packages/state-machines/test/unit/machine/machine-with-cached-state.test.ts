@@ -6,13 +6,12 @@ import { Machine } from "@blazetrails/state-machines/machine";
 describe("MachineWithCachedStateTest", () => {
   let klass: any;
   let machine: any;
-  let state: any;
   let object: any;
 
   beforeEach(() => {
     klass = newClass();
     machine = new Machine(klass, { initial: "parked" });
-    state = machine.state("parked", { value: () => ({}), cache: true });
+    machine.state("parked", { value: () => ({}), cache: true });
     object = new klass();
   });
 

@@ -26,8 +26,8 @@ export abstract class Matcher {
 export class AllMatcher extends Matcher {
   declare static instance: () => AllMatcher;
 
-  except(...other: unknown[]): BlacklistMatcher {
-    return new BlacklistMatcher(other.flat());
+  except(other: unknown): BlacklistMatcher {
+    return new BlacklistMatcher(other);
   }
 
   matches(_value: unknown, _context: MatchContext = {}): boolean {

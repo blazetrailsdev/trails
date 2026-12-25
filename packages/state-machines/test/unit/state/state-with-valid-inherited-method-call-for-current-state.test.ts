@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import "../../test-helper.js";
 import { newClass } from "../../support/new-class.js";
 import { Machine } from "@blazetrails/state-machines/machine";
-import { rbCallSuper, rbModAncestors } from "@blazetrails/ruby-compat/include";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { raise } from "../../support/assertions.js";
 
@@ -10,7 +10,6 @@ describe("StateWithValidInheritedMethodCallForCurrentStateTest", () => {
   let superclass: any;
   let klass: any;
   let machine: any;
-  let ancestors: any;
   let state: any;
   let object: any;
 
@@ -26,7 +25,6 @@ describe("StateWithValidInheritedMethodCallForCurrentStateTest", () => {
     };
     klass = newClass(superclass);
     machine = new Machine(klass, { initial: "idling" });
-    ancestors = rbModAncestors(klass);
     state = machine.state("idling");
     state.context((state: any) =>
       state.defineMethod("speed", function speed(this: any, arg: any = null) {
