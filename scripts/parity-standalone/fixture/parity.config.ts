@@ -1,5 +1,9 @@
 import { defineParityConfig, packageMarks } from "@blazetrails/parity/config";
-import { PROTOCOL_DEFINITION_NAMES, RUBY_SKIP_GROUPS } from "@blazetrails/parity/ruby-conventions";
+import {
+  HOOK_DEFINITION_NAMES,
+  PROTOCOL_DEFINITION_NAMES,
+  RUBY_SKIP_GROUPS,
+} from "@blazetrails/parity/ruby-conventions";
 
 const packages = [{ name: "connection-pool", tsRoot: "lib", testRoot: "test/", privates: true }];
 
@@ -32,6 +36,7 @@ export default defineParityConfig({
     inheritanceSkipClasses: [],
     arityOverrideGroups: [],
     protocolDefinitionNames: PROTOCOL_DEFINITION_NAMES,
+    hookDefinitionNames: HOOK_DEFINITION_NAMES,
     skipGroups: RUBY_SKIP_GROUPS,
     scopedSkipGroups: [],
   },
