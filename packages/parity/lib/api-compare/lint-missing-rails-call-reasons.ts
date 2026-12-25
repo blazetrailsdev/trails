@@ -21,6 +21,7 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { ROOT_DIR, ROOT_PACKAGE_DIRS, ROOT_PACKAGE_NAME } from "./config.js";
 import { TAG, parseJsdoc } from "./build.js";
+import { RECEIPT_SHAPES } from "./missing-rails-call-tags.js";
 import { COMMITTED_TS_FILES, walkPackageTsFiles, walkTsFiles } from "./ts-file-walk.js";
 
 export const description = "enforce the @missingRailsCall empty-reason contract";
@@ -75,6 +76,16 @@ export function lintBareConvergeable(fileName: string, text: string): string[] {
   return errors;
 }
 
+/** The `@noRailsEquivalent` tags of a source file that claim neither `PERMANENT` nor `CONVERGEABLE`. */
+export function lintClaimless(fileName: string, text: string): string[] {
+  const claimless =
+    /^\s*(?:\/\*\*|\*) {0,2}@noRailsEquivalent\b(?!\s+(?:PERMANENT|CONVERGEABLE)\b)/;
+  return text.split("\n").flatMap((line, i) => {
+    if (!claimless.test(line)) return [];
+    return [`@noRailsEquivalent states no claim: ${fileName}:${i + 1}. ${RECEIPT_SHAPES}.`];
+  });
+}
+
 const RUBY_COMPAT_PROSE_RECEIPTS = 1348;
 
 /** How many `@noRailsEquivalent PERMANENT` receipts of `text` have prose after the token. */
@@ -112,6 +123,7 @@ export async function main(_argv: string[] = []): Promise<number> {
     const rel = path.relative(ROOT_DIR, abs);
     const text = await fs.readFile(abs, "utf-8");
     errors.push(...lintFileText(rel, text), ...lintBareConvergeable(rel, text));
+    if (/^(?:packages\/[^/]+\/)?lib\//.test(rel)) errors.push(...lintClaimless(rel, text));
     if (rel.startsWith("packages/ruby-compat/lib/")) prose += proseReceipts(text);
   }
   if (ROOT_PACKAGE_NAME === undefined && prose !== RUBY_COMPAT_PROSE_RECEIPTS) {

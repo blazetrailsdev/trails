@@ -5500,6 +5500,10 @@ describe("mid-line tag mentions in reason prose", () => {
     for (const [line, text] of [
       [4, `export class A {${good}go() {} } export class B {${bad}go() {} }`],
       [2, `${bad}export class C {}`],
+      [
+        2,
+        `\n/** @noRailsEquivalent PERMANENT MOVED-BY-SHORT-NAME: a, b is prose */ export class M {}`,
+      ],
       [2, `${bad}export interface I { a(): void }`],
       [2, `${bad}export const K = 1;`],
       [2, `${bad}import "./x.js";\nexport class D {}`],

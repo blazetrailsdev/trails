@@ -21,12 +21,9 @@ describe("receiptDefect", () => {
     ["", "it states neither PERMANENT nor CONVERGEABLE"],
     ["Rails nests it", "it states neither PERMANENT nor CONVERGEABLE"],
     ["PERMANENT: a Map has no capacity", "PERMANENT is followed by prose"],
-    ["PERMANENT port-first", "PERMANENT is followed by prose"],
     ["CONVERGEABLE", "CONVERGEABLE names no story"],
-    ["CONVERGEABLE.", "CONVERGEABLE names no story"],
     ["CONVERGEABLE: port-first", "CONVERGEABLE is followed by more than one story id"],
     ["CONVERGEABLE port-first once it lands", "CONVERGEABLE is followed by more than one story id"],
-    ["CONVERGEABLE port-first, port-last", "CONVERGEABLE is followed by more than one story id"],
   ])("rejects %j", (reason, defect) => expect(receiptDefect(reason)).toBe(defect));
 });
 

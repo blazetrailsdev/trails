@@ -19,7 +19,7 @@
  *     extra-surface-internal-mark.json (RFC 0120), which would be surface
  *     relabelled `@internal` to leave the measured population;
  *   - TAGS — a `@noRailsEquivalent` tag `extra-surface.ts` fails on: one that is
- *     stale, redundant, no receipt in shape or heads a file Rails has. CI runs
+ *     stale, redundant, states no permanence or heads a file Rails has. CI runs
  *     that report as its own step and passes `--no-tags` here, so this gate
  *     answers for it locally;
  *   - STRANDED — a mark row for a rowless package, which carries none by

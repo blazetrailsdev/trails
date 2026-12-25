@@ -4146,7 +4146,7 @@ export function noRailsEquivalentReason(node: ts.Node): string | undefined {
     const defect =
       classifyReason(receipt) === "unclassified"
         ? null
-        : receiptDefect(receipt.replace(/\bMOVED-BY-SHORT-NAME:[^.]*/, ""));
+        : receiptDefect(receipt.replace(/\bMOVED-BY-SHORT-NAME:\s*[\w$]+(?:,\s*[\w$]+)*/, ""));
     if (defect !== null) {
       throw new Error(
         `@noRailsEquivalent is malformed: ${sf.fileName}:${line} — ${defect}. ${RECEIPT_SHAPES}.`,

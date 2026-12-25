@@ -754,14 +754,14 @@ export function argReasons(rows: readonly ExcludeEntry[]): Map<string, string> {
   const reasons = new Map<string, string>();
   for (const e of rows) {
     const key = keyOf(e);
-    if (!justifiesReceipt(e.reason)) reasons.set(key, DEFAULT_TAG_REASON);
+    if (!justifiesArgs(e.reason)) reasons.set(key, DEFAULT_TAG_REASON);
     else if (!reasons.has(key)) reasons.set(key, e.reason);
   }
   return reasons;
 }
 
 /** Whether the extractor accepts a receipt of `reason`; a row of any other stays baselined. */
-export function justifiesReceipt(reason: string): boolean {
+export function justifiesArgs(reason: string): boolean {
   return receiptDefect(reason) === null;
 }
 
@@ -994,7 +994,7 @@ export async function main(argv: string[]): Promise<number> {
           group,
           (rubyName, call) => {
             const reason = reasons.get(keyOf({ package: pkg, tsFile, rubyName, call })) ?? "";
-            return justifiesReceipt(reason) ? reason : DEFAULT_TAG_REASON;
+            return justifiesArgs(reason) ? reason : DEFAULT_TAG_REASON;
           },
           onlyCall.size > 0 ? onlyCall : undefined,
           staleByDeclFile.get(declFile),

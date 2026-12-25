@@ -94,8 +94,9 @@ at the call site — the call-ARGUMENT twin of `@missingRailsCall`.
 **A receipt has two shapes and no prose**: `PERMANENT` alone, or
 `CONVERGEABLE` and one story id. A tag that claims neither, a `CONVERGEABLE`
 that names no story, and either token followed by more text are errors that name
-the `file:line`: `pnpm parity:api:extra:gate` reports a `@noRailsEquivalent` that
-claims neither, and the extraction (`pnpm parity:api`) throws on the rest.
+the `file:line`: the extraction (`pnpm parity:api`) throws on them, except that
+`pnpm parity:api:reasons` names a `@noRailsEquivalent` that claims neither, which
+`pnpm parity:api:extra:gate` fails on too.
 ruby-compat's receipts that name their MRI source after `PERMANENT` are read as the
 bare token until `ruby-compat-receipts-are-bare-permanent` rewrites them;
 `pnpm parity:api:reasons` holds their number, which only shrinks.
