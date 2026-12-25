@@ -401,12 +401,14 @@ describe("command modules", () => {
     await manager.subscribeSubkeyspaceitem("k", { db: 3 }, handler);
     await manager.subscribeSubkeyspaceitem("k", "s", handler);
     await manager.subscribeSubkeyspaceitem("k", "s", { db: 3 }, handler);
+    await manager.subscribeSubkeyspaceitem("k", new TextEncoder().encode("s"), handler);
     expect(subscribe.mock.calls).toEqual([
       ["__subkeyspaceitem@0__:k\n*", { handler }],
       ["__subkeyspaceitem@3__:k\n*", { handler: null }],
       ["__subkeyspaceitem@3__:k\n*", { handler }],
       ["__subkeyspaceitem@0__:k\ns", { handler }],
       ["__subkeyspaceitem@3__:k\ns", { handler }],
+      ["__subkeyspaceitem@0__:k\ns", { handler }],
     ]);
     expect(() => manager.subscribeSubkeyspaceitem("k", bogus, handler)).toThrow(
       new ArgumentError("unknown keyword: :bogus"),
@@ -425,6 +427,8 @@ describe("command modules", () => {
     await manager.subscribeSubkeyspaceevent("e", { db: 3 }, handler);
     await manager.subscribeSubkeyspaceevent("e", "k", handler);
     await manager.subscribeSubkeyspaceevent("e", "k", { db: 3 }, handler);
+    await manager.subscribeSubkeyspaceevent(new TextEncoder().encode("e"), handler);
+    await manager.subscribeSubkeyspaceevent("e", new TextEncoder().encode("k"), handler);
     expect(subscribe.mock.calls).toEqual([
       ["__subkeyspaceevent@0__:*|*", { handler }],
       ["__subkeyspaceevent@3__:*|*", { handler: null }],
@@ -434,6 +438,8 @@ describe("command modules", () => {
       ["__subkeyspaceevent@3__:e|*", { handler }],
       ["__subkeyspaceevent@0__:e|k", { handler }],
       ["__subkeyspaceevent@3__:e|k", { handler }],
+      ["__subkeyspaceevent@0__:e|*", { handler }],
+      ["__subkeyspaceevent@0__:e|k", { handler }],
     ]);
     expect(() => manager.subscribeSubkeyspaceevent(bogus, handler)).toThrow(
       new ArgumentError("unknown keyword: :bogus"),

@@ -294,7 +294,11 @@ export class Manager {
     return null;
   }
 
-  /** @inventedArm rbGetKwargs — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   subscribeKeyspace(
     key: Key | { db?: Db } | Handler = "*",
     options: { db?: Db } | Handler = {},
@@ -307,7 +311,7 @@ export class Manager {
     if (typeof key === "function") {
       handler = key;
       key = "*";
-    } else if (typeof key === "object" && !(key instanceof Uint8Array)) {
+    } else if (typeof key === "object" && key !== null && !(key instanceof Uint8Array)) {
       options = key;
       key = "*";
     }
@@ -316,7 +320,11 @@ export class Manager {
     return this.subscribe(Channels.keyspace(key, { db }), { handler });
   }
 
-  /** @inventedArm rbGetKwargs — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   subscribeKeyevent(
     event: Key | { db?: Db } | Handler = "*",
     options: { db?: Db } | Handler = {},
@@ -329,7 +337,7 @@ export class Manager {
     if (typeof event === "function") {
       handler = event;
       event = "*";
-    } else if (typeof event === "object" && !(event instanceof Uint8Array)) {
+    } else if (typeof event === "object" && event !== null && !(event instanceof Uint8Array)) {
       options = event;
       event = "*";
     }
@@ -338,7 +346,11 @@ export class Manager {
     return this.subscribe(Channels.keyevent(event, { db }), { handler });
   }
 
-  /** @inventedArm rbGetKwargs — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   subscribeSubkeyspace(
     key: Key | { db?: Db } | Handler = "*",
     options: { db?: Db } | Handler = {},
@@ -351,7 +363,7 @@ export class Manager {
     if (typeof key === "function") {
       handler = key;
       key = "*";
-    } else if (typeof key === "object" && !(key instanceof Uint8Array)) {
+    } else if (typeof key === "object" && key !== null && !(key instanceof Uint8Array)) {
       options = key;
       key = "*";
     }
@@ -360,7 +372,11 @@ export class Manager {
     return this.subscribe(Channels.subkeyspace(key, { db }), { handler });
   }
 
-  /** @inventedArm rbGetKwargs — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   subscribeSubkeyevent(
     event: Key | { db?: Db } | Handler = "*",
     options: { db?: Db } | Handler = {},
@@ -373,7 +389,7 @@ export class Manager {
     if (typeof event === "function") {
       handler = event;
       event = "*";
-    } else if (typeof event === "object" && !(event instanceof Uint8Array)) {
+    } else if (typeof event === "object" && event !== null && !(event instanceof Uint8Array)) {
       options = event;
       event = "*";
     }
@@ -382,7 +398,11 @@ export class Manager {
     return this.subscribe(Channels.subkeyevent(event, { db }), { handler });
   }
 
-  /** @inventedArm rbGetKwargs — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   subscribeSubkeyspaceitem(
     key: Key,
     subkey: Key | { db?: Db } | Handler = "*",
@@ -396,7 +416,7 @@ export class Manager {
     if (typeof subkey === "function") {
       handler = subkey;
       subkey = "*";
-    } else if (typeof subkey === "object" && !(subkey instanceof Uint8Array)) {
+    } else if (typeof subkey === "object" && subkey !== null && !(subkey instanceof Uint8Array)) {
       options = subkey;
       subkey = "*";
     }
@@ -407,7 +427,13 @@ export class Manager {
     });
   }
 
-  /** @inventedArm rbGetKwargs — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   subscribeSubkeyspaceevent(
     event: Key | { db?: Db } | Handler = "*",
     key: Key | { db?: Db } | Handler = "*",
@@ -421,14 +447,14 @@ export class Manager {
     if (typeof key === "function") {
       handler = key;
       key = "*";
-    } else if (typeof key === "object" && !(key instanceof Uint8Array)) {
+    } else if (typeof key === "object" && key !== null && !(key instanceof Uint8Array)) {
       options = key;
       key = "*";
     }
     if (typeof event === "function") {
       handler = event;
       event = "*";
-    } else if (typeof event === "object" && !(event instanceof Uint8Array)) {
+    } else if (typeof event === "object" && event !== null && !(event instanceof Uint8Array)) {
       options = event;
       event = "*";
     }
