@@ -8,7 +8,6 @@ import { toF, toI } from "@blazetrails/ruby-compat/numeric";
 import {
   isPlainHash,
   rbCNumeric,
-  rbFSend,
   rbInspect,
   rbObjAsString,
   rbObjRespondTo,
@@ -81,7 +80,7 @@ export class Typecast {
     if (value == null || isEmpty(value)) return new Set<T>();
 
     if (rbObjRespondTo(value, "toSet")) {
-      return rbFSend(value, "toSet") as Set<T>;
+      return Array.isArray(value) ? new Set<T>(value) : (value as { toSet(): Set<T> }).toSet();
     } else {
       throw new ArgumentError(`${rbInspect(value)} cannot be converted to a set`);
     }
