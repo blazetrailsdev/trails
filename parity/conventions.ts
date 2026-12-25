@@ -26,15 +26,6 @@ const ADDRESSABLE_NOT_CALLED_REASON =
 export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   {
     reason:
-      "`otp_secret` overrides the reader ActiveRecord generates for the column of that " +
-      "name (devise_two_factor/models/two_factor_authenticatable.rb:14-24). A column's " +
-      "reader keeps the column's own snake_case name in trails, so the port is " +
-      "`get otp_secret()` and an `otpSecret` would override nothing. PERMANENT.",
-    names: ["otp_secret"],
-    rubyFiles: ["models/two_factor_authenticatable.rb"],
-  },
-  {
-    reason:
       "`GeneratedRelationMethods#generate_method` (relation/delegation.rb:66-85) " +
       "`module_eval`s a delegator per scope onto a module every Relation subclass " +
       "includes. trails generates none: a delegated class method answers through " +

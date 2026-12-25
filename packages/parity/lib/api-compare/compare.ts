@@ -4196,6 +4196,16 @@ export function splitOverriddenFileBuckets(entity: RubyEntity): RubyEntity[] {
 }
 
 /**
+ * Whether `m` is a class module's getter over the column it is named for. A
+ * column's reader keeps the column's own snake_case name, so Ruby's
+ * `def otp_secret` reading `self[:otp_secret]` ports as `get otp_secret()`. A
+ * `declare`d column carries `attributeReader` too, but has no body to call from.
+ */
+export function overridesColumnReader(m: MethodInfo): boolean {
+  return m.attributeReader === true && m.calls !== undefined;
+}
+
+/**
  * `rubyMethodToTs`, plus the OPERATOR spellings pinned per declaring Ruby class
  * in `OPERATOR_SPELLING_BY_FQN` (`operator-order-spelling.ts`).
  *
@@ -5020,6 +5030,8 @@ function compareUnder(
     const tsBodiedOwnersByFileName = new Map<string, Map<string, Set<string>>>();
     const tsAliasNamesByFileName = new Map<string, Set<string>>();
     const tsAdmitsBooleanByFileName = new Map<string, Map<string, (boolean | undefined)[]>>();
+    // (file → names) whose getter overrides its column's reader.
+    const tsColumnReadersByFile = new Map<string, Set<string>>();
     // Same call-sets unioned by NAME across this package and its deps. Consulted ONLY by the delegation-transparency
     // gate (see effectiveTsCalls), never as the primary population — the
     // per-file scoping above is what keeps same-named methods on unrelated
@@ -5123,6 +5135,12 @@ function compareUnder(
           tsAdmitsBooleanByFileName.get(file) ?? new Map<string, (boolean | undefined)[]>();
         admits.set(m.name, [...(admits.get(m.name) ?? []), m.admitsBoolean]);
         tsAdmitsBooleanByFileName.set(file, admits);
+        if (overridesColumnReader(m)) {
+          tsColumnReadersByFile.set(
+            file,
+            (tsColumnReadersByFile.get(file) ?? new Set<string>()).add(m.name),
+          );
+        }
         const byShape = m.bodyless === true ? tsBodylessOwnersByFileName : tsBodiedOwnersByFileName;
         const shapeOwners = byShape.get(file) ?? new Map<string, Set<string>>();
         shapeOwners.set(m.name, (shapeOwners.get(m.name) ?? new Set<string>()).add(owner));
@@ -6788,7 +6806,9 @@ function compareUnder(
           rubyName,
           ownerIsModule,
           tsMethods,
-          mirrorCandidates,
+          level !== "class" && tsColumnReadersByFile.get(expectedTs)?.has(rubyName) === true
+            ? [rubyName, ...mirrorCandidates]
+            : mirrorCandidates,
         );
         const notePredicateKind = (tsFile: string, tsName: string) => {
           const admits = tsAdmitsBooleanByFileName.get(tsFile)?.get(tsName);
