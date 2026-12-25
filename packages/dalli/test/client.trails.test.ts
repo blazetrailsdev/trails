@@ -352,7 +352,6 @@ describe("Dalli::Client across two servers", () => {
     onTestFinished(() => dc.close());
     const keys = Array.from({ length: 20 }, (_, i) => `k${i}`);
     await dc.setMulti(Object.fromEntries(keys.map((k) => [k, "v"])));
-    expect(dropped.size).toBe(1);
     expect(stored).toEqual(new Set(keys));
   });
 

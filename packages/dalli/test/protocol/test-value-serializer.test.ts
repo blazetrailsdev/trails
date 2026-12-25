@@ -20,13 +20,15 @@ function stubMarshal(method: "dump" | "load", error: Error): void {
 }
 
 function raised(error: new (message: string) => Error, block: () => unknown): Error {
-  try {
-    block();
-  } catch (e) {
-    expect(e).toBeInstanceOf(error);
-    return e as Error;
-  }
-  return expect.unreachable();
+  let exception!: Error;
+  expect(() => {
+    try {
+      block();
+    } catch (e) {
+      throw (exception = e as Error);
+    }
+  }).toThrow(error);
+  return exception;
 }
 
 describe("Dalli::Protocol::ValueSerializer", () => {

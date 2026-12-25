@@ -28,7 +28,8 @@ describe("Dalli::Instrumentation over @opentelemetry/api", () => {
   });
 
   it("exports a client span once the block's promise settles", async () => {
-    const { promise, resolve } = Promise.withResolvers<string>();
+    let resolve = (_: string) => {};
+    const promise = new Promise<string>((res) => (resolve = res));
     const result = Instrumentation.trace("get", { "db.operation.name": "get" }, () => promise);
     expect(exporter.getFinishedSpans()).toEqual([]);
     resolve("value");
@@ -52,11 +53,9 @@ describe("Dalli::Instrumentation over @opentelemetry/api", () => {
 
     const spans = exporter.getFinishedSpans();
     expect(spans).toHaveLength(2);
+    const message = "Unhandled exception of type: Dalli::DalliError";
     for (const { status, events } of spans) {
-      expect(status).toEqual({
-        code: SpanStatusCode.ERROR,
-        message: "Unhandled exception of type: Dalli::DalliError",
-      });
+      expect(status).toEqual({ code: SpanStatusCode.ERROR, message });
       expect(events.map(({ name }) => name)).toEqual(["exception"]);
     }
   });

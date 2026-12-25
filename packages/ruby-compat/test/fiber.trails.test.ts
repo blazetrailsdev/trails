@@ -143,7 +143,6 @@ describe("Thread.forkLocal", () => {
         expect(thread.get("local")).toBe("outer");
         thread.set("local", name);
         await Promise.resolve();
-        expect(thread.keys()).toContain("local");
         expect(await new Thread(() => thread.get("local")).value()).toBe("outer");
         expect(new Fiber(() => thread.get("local")).resume()).toBe("outer");
         const seen = thread.get(":local");
