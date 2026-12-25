@@ -97,8 +97,7 @@ describe("Dalli::Protocol::Base", () => {
   it("raises when a request made from inside a get_multi block closes its connection", async () => {
     const reply: Parameters<typeof fakeMemcached>[0] = (socket, request) => {
       if (request.opcode === OP.GET) socket.write(miss(request));
-      else if (request.key.startsWith("a")) socket.write(rawHit(request, "1"));
-      else if (request.opcode === OP.SETQ) return;
+      else if (request.opcode === OP.GETKQ) socket.write(rawHit(request, "1"));
       else if (request.opcode === OP.NOOP && sets) socket.write(buildReply(request));
     };
     let sets = false;

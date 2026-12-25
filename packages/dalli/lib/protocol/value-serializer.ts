@@ -11,6 +11,8 @@ export type RequestOptions = { [key: string]: unknown } | null | undefined;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+let _marshalWarningLogged = false;
+
 /** @noRailsEquivalent PERMANENT */
 const PlainObjectMarshal: Serializer = {
   dump: (value) => Marshal.dump(value, -1, true),
@@ -24,9 +26,6 @@ export class ValueSerializer {
   });
 
   static readonly OPTIONS = Object.freeze(Object.keys(ValueSerializer.DEFAULTS));
-
-  /** @internal */
-  private static _marshalWarningLogged = false;
 
   serializationOptions: { serializer: Serializer; stringFastpath: boolean };
 
@@ -74,7 +73,8 @@ export class ValueSerializer {
     } catch (e) {
       if (e instanceof Timeout.Error) throw e;
       if (!(e instanceof Error)) throw e;
-      const exc = new MarshalError(e.message, { cause: e });
+      const exc = new MarshalError(e.message);
+      exc.cause = e;
       exc.stack = e.stack;
       throw exc;
     }
@@ -110,7 +110,7 @@ export class ValueSerializer {
   /** @internal */
   private warnIfMarshalDefault(protocolOptions: { [key: string]: unknown }): void {
     if (Object.hasOwn(protocolOptions, "serializer")) return;
-    if (ValueSerializer._marshalWarningLogged) return;
+    if (_marshalWarningLogged) return;
 
     Dalli.logger().warn(
       "SECURITY WARNING: Dalli is using Marshal for serialization. " +
@@ -118,7 +118,7 @@ export class ValueSerializer {
         "If your memcached server could be compromised, consider using " +
         "a safer serializer: Dalli::Client.new(servers, serializer: Dalli::JSONSerializer)",
     );
-    ValueSerializer._marshalWarningLogged = true;
+    _marshalWarningLogged = true;
   }
 }
 

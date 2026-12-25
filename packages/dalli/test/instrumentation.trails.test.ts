@@ -28,14 +28,10 @@ describe("Dalli::Instrumentation over @opentelemetry/api", () => {
   });
 
   it("exports a client span once the block's promise settles", async () => {
-    let settle = (_: string) => {};
-    const result = Instrumentation.trace(
-      "get",
-      { "db.operation.name": "get" },
-      () => new Promise<string>((resolve) => (settle = resolve)),
-    );
+    const { promise, resolve } = Promise.withResolvers<string>();
+    const result = Instrumentation.trace("get", { "db.operation.name": "get" }, () => promise);
     expect(exporter.getFinishedSpans()).toEqual([]);
-    settle("value");
+    resolve("value");
     expect(await result).toBe("value");
 
     const [span] = exporter.getFinishedSpans();

@@ -86,7 +86,7 @@ function acquire(
   return Promise.resolve(adapter.blocking ? adapter.blocking(granted) : granted);
 }
 
-function leave(data: MonData, owner: Owner): void {
+function _monLeave(data: MonData, owner: Owner): void {
   const entry = data.entries.find((entry) => entry.owner === owner)!;
   entry.count -= 1;
   if (entry.count === 0) release(data, owner);
@@ -169,7 +169,7 @@ export function exit(this: object): void {
   const owner = currentOwner(data);
   const entry = data.entries.find((entry) => entry.owner === owner);
   if (!entry) throw new ThreadError("current fiber not owner");
-  leave(data, owner);
+  _monLeave(data, owner);
 }
 
 /**
@@ -217,22 +217,22 @@ function _monRunHeld<T>(data: MonData, owner: symbol, block: () => T | Promise<T
   try {
     result = data.storage!.run(owner, () => block());
   } catch (error) {
-    leave(data, owner);
+    _monLeave(data, owner);
     throw error;
   }
   if (typeof (result as PromiseLike<T> | null)?.then === "function") {
     return Promise.resolve(result).then(
       (value) => {
-        leave(data, owner);
+        _monLeave(data, owner);
         return value;
       },
       (error: unknown) => {
-        leave(data, owner);
+        _monLeave(data, owner);
         throw error;
       },
     );
   }
-  leave(data, owner);
+  _monLeave(data, owner);
   return result;
 }
 

@@ -33,6 +33,33 @@ const openTelemetry = await import("@opentelemetry/api").catch((error: Error) =>
 });
 if (openTelemetry !== null) constSet(TopLevel, "OpenTelemetry", openTelemetry);
 
+function _inSpan<T>(
+  tracer: Tracer,
+  name: string,
+  attributes: { [key: string]: unknown },
+  block: (span: Span) => T,
+): T {
+  return tracer.startActiveSpan(name, { attributes, kind: CLIENT }, (span) => {
+    const fail = (e: unknown): never => {
+      span.recordException(e as Error);
+      const message = `Unhandled exception of type: ${rbObjClassname(e)}`;
+      span.setStatus({ code: ERROR, message });
+      throw e;
+    };
+    return rbEnsure(
+      () => {
+        try {
+          const result = block(span);
+          return result instanceof Promise ? (result.catch(fail) as T) : result;
+        } catch (e) {
+          return fail(e);
+        }
+      },
+      () => span.end(),
+    );
+  });
+}
+
 export class Instrumentation {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
@@ -67,7 +94,8 @@ export class Instrumentation {
   static trace<T>(name: string, attributes: { [key: string]: unknown } = {}, block: () => T): T {
     if (!this.isEnabled()) return block();
 
-    return this.inSpan(name, { ...this.DEFAULT_ATTRIBUTES, ...attributes }, (_span) => block());
+    const attrs = { ...this.DEFAULT_ATTRIBUTES, ...attributes };
+    return _inSpan(this.tracer()!, name, attrs, (_span) => block());
   }
 
   static traceWithResult<T>(
@@ -77,38 +105,8 @@ export class Instrumentation {
   ): T {
     if (!this.isEnabled()) return block(null);
 
-    return this.inSpan(name, { ...this.DEFAULT_ATTRIBUTES, ...attributes }, block);
-  }
-
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  private static inSpan<T>(
-    name: string,
-    attributes: { [key: string]: unknown },
-    block: (span: Span) => T,
-  ): T {
-    return this.tracer()!.startActiveSpan(name, { attributes, kind: CLIENT }, (span) => {
-      const fail = (e: unknown): never => {
-        const exception = e instanceof Error ? e : new Error(String(e));
-        span.recordException(exception);
-        const message = `Unhandled exception of type: ${rbObjClassname(e)}`;
-        span.setStatus({ code: ERROR, message });
-        throw e;
-      };
-      return rbEnsure(
-        () => {
-          try {
-            const result = block(span);
-            return result instanceof Promise ? (result.catch(fail) as T) : result;
-          } catch (e) {
-            return fail(e);
-          }
-        },
-        () => span.end(),
-      );
-    });
+    const attrs = { ...this.DEFAULT_ATTRIBUTES, ...attributes };
+    return _inSpan(this.tracer()!, name, attrs, block);
   }
 }
 

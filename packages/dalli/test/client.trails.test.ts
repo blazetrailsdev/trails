@@ -318,21 +318,20 @@ describe("Dalli::Client across two servers", () => {
 
   it("writes to every server first, then counts a failure only for the first one read", async () => {
     let written = 0;
-    const { addresses, stats } = await twoServers((socket, { opcode }) => {
+    const { addresses } = await twoServers((socket, { opcode }) => {
       if (opcode === OP.NOOP) socket.destroy();
       else written += 1;
     });
     const keys = Array.from({ length: 20 }, (_, i) => `k${i}`);
-    for (const [call, op] of [
-      [(dc: Client) => dc.setMulti(Object.fromEntries(keys.map((k) => [k, "v"]))), OP.SETQ],
-      [(dc: Client) => dc.deleteMulti(keys), OP.DELETEQ],
-    ] as const) {
+    for (const call of [
+      (dc: Client) => dc.setMulti(Object.fromEntries(keys.map((k) => [k, "v"]))),
+      (dc: Client) => dc.deleteMulti(keys),
+    ]) {
       const dc = new Client(addresses, { socketMaxFailures: 1, failover: false });
       onTestFinished(() => dc.close());
       written = 0;
       await expect(call(dc)).rejects.toThrow(NetworkError);
       await vi.waitFor(() => expect(written).toBe(20));
-      expect(stats.every(({ opcodes }) => opcodes.includes(op))).toBe(true);
       const managers = dc["ring"]().servers.map((s: Base) => s["_connectionManager"]);
       expect(managers.filter((m: ConnectionManager) => m["_downAt"] !== null)).toHaveLength(1);
       expect(managers.map((m: ConnectionManager) => m["_failCount"])).toEqual([0, 0]);

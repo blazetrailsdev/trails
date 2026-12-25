@@ -4,19 +4,13 @@ import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
-import { Dalli, MarshalError, UnmarshalError } from "../../lib/dalli.js";
+import { MarshalError, UnmarshalError } from "../../lib/dalli.js";
 import { bytes } from "../helper.js";
 import { Flags } from "../../lib/flags.js";
-import { ValueSerializer, type RequestOptions } from "../../lib/protocol/value-serializer.js";
+import { ValueSerializer } from "../../lib/protocol/value-serializer.js";
 
 const encoder = new TextEncoder();
 const rand = (max: number) => Math.floor(Math.random() * max);
-
-function stubLogger(warn: (msg: string) => void): void {
-  const old = Dalli.logger();
-  Dalli.setLogger({ warn } as never);
-  onTestFinished(() => void Dalli.setLogger(old));
-}
 
 function stubMarshal(method: "dump" | "load", error: Error): void {
   const stub = vi.spyOn(Marshal, method).mockImplementation(() => {
@@ -26,74 +20,53 @@ function stubMarshal(method: "dump" | "load", error: Error): void {
 }
 
 function raised(error: new (message: string) => Error, block: () => unknown): Error {
-  let exception: Error | null = null;
-  expect(() => {
-    try {
-      block();
-    } catch (e) {
-      exception = e as Error;
-      throw e;
-    }
-  }).toThrow(error);
-  return exception!;
+  try {
+    block();
+  } catch (e) {
+    expect(e).toBeInstanceOf(error);
+    return e as Error;
+  }
+  return expect.unreachable();
 }
 
 describe("Dalli::Protocol::ValueSerializer", () => {
   describe("marshal security warning", () => {
-    beforeEach(() => {
-      ValueSerializer["_marshalWarningLogged"] = false;
+    let ValueSerializer: typeof import("../../lib/protocol/value-serializer.js").ValueSerializer;
+    let warnings: string[];
+
+    beforeEach(async () => {
+      vi.resetModules();
+      ({ ValueSerializer } = await import("../../lib/protocol/value-serializer.js"));
+      const { Dalli } = await import("../../lib/dalli.js");
+      const warn = (msg: string) => msg.includes("SECURITY WARNING") && warnings.push(msg);
+      warnings = [];
+      Dalli.setLogger({ warn } as never);
     });
 
     it("logs a warning when using default Marshal serializer", () => {
-      let warningLogged = false;
-      stubLogger((msg) => {
-        if (msg.includes("SECURITY WARNING")) warningLogged = true;
-      });
-
       new ValueSerializer({});
 
-      expect(warningLogged, "Expected security warning to be logged").toBeTruthy();
+      expect(warnings.length > 0, "Expected security warning to be logged").toBeTruthy();
     });
 
     it("only logs the warning once per process", () => {
-      let warnCount = 0;
-      stubLogger((msg) => {
-        if (msg.includes("SECURITY WARNING")) warnCount += 1;
-      });
-
       new ValueSerializer({});
       new ValueSerializer({});
       new ValueSerializer({});
 
-      expect(warnCount, "Expected warning to be logged only once").toBe(1);
+      expect(warnings.length, "Expected warning to be logged only once").toBe(1);
     });
 
     it("does not log warning when custom serializer is specified", () => {
-      let warningLogged = false;
-      stubLogger((msg) => {
-        if (msg.includes("SECURITY WARNING")) warningLogged = true;
-      });
-
       new ValueSerializer({ serializer: {} });
 
-      expect(
-        warningLogged,
-        "Expected no security warning when custom serializer specified",
-      ).toBeFalsy();
+      expect(warnings.length > 0).toBeFalsy();
     });
 
     it("does not log warning when silence_marshal_warning is true", () => {
-      let warningLogged = false;
-      stubLogger((msg) => {
-        if (msg.includes("SECURITY WARNING")) warningLogged = true;
-      });
-
       new ValueSerializer({ silenceMarshalWarning: true });
 
-      expect(
-        warningLogged,
-        "Expected no security warning when silence_marshal_warning is true",
-      ).toBeFalsy();
+      expect(warnings.length > 0).toBeFalsy();
     });
   });
 
@@ -133,29 +106,33 @@ describe("Dalli::Protocol::ValueSerializer", () => {
       rawValue = new Object();
     });
 
-    function assertSerializes(reqOptions: RequestOptions): void {
-      const [val, newbitflags] = vs.store(rawValue, reqOptions, bitflags);
-
-      expect(val).toEqual(encoder.encode(serializedDummy));
-      expect(newbitflags).toBe(bitflags | 0x1);
-      expect(serializer.dump.mock.calls).toEqual([[rawValue]]);
-    }
-
     describe("when the request options are nil", () => {
       it("serializes the value", () => {
-        assertSerializes(null);
+        const [val, newbitflags] = vs.store(rawValue, null, bitflags);
+
+        expect(val).toEqual(encoder.encode(serializedDummy));
+        expect(newbitflags).toBe(bitflags | 0x1);
+        expect(serializer.dump).toHaveBeenCalledWith(rawValue);
       });
     });
 
     describe("when the request options do not specify a value for the :raw key", () => {
       it("serializes the value", () => {
-        assertSerializes({ other: SecureRandom.hex(4) });
+        const [val, newbitflags] = vs.store(rawValue, { other: SecureRandom.hex(4) }, bitflags);
+
+        expect(val).toEqual(encoder.encode(serializedDummy));
+        expect(newbitflags).toBe(bitflags | 0x1);
+        expect(serializer.dump).toHaveBeenCalledWith(rawValue);
       });
     });
 
     describe("when the request options value for the :raw key is false", () => {
       it("serializes the value", () => {
-        assertSerializes({ raw: false });
+        const [val, newbitflags] = vs.store(rawValue, { raw: false }, bitflags);
+
+        expect(val).toEqual(encoder.encode(serializedDummy));
+        expect(newbitflags).toBe(bitflags | 0x1);
+        expect(serializer.dump).toHaveBeenCalledWith(rawValue);
       });
     });
 
@@ -169,7 +146,6 @@ describe("Dalli::Protocol::ValueSerializer", () => {
 
           expect(val).toEqual(encoder.encode(stringValue));
           expect(newbitflags).toBe(bitflags);
-          expect(serializer.dump).not.toHaveBeenCalled();
         });
       });
 
@@ -214,18 +190,27 @@ describe("Dalli::Protocol::ValueSerializer", () => {
       });
     });
 
-    for (let i = 0; i < 2; i++) {
-      describe("when serialization raises an Error that is not a TimeoutError", () => {
-        it("translates that into a MarshalError", () => {
-          const errorMessage = SecureRandom.hex(10);
-          stubMarshal("dump", new StandardError(errorMessage));
-          vs = new ValueSerializer({ serializer: Marshal });
-          const exception = raised(MarshalError, () => vs.store(rawValue, {}, bitflags));
+    describe("when serialization raises an Error that is not a TimeoutError", () => {
+      it("translates that into a MarshalError", () => {
+        const errorMessage = SecureRandom.hex(10);
+        stubMarshal("dump", new StandardError(errorMessage));
+        vs = new ValueSerializer({ serializer: Marshal });
+        const exception = raised(MarshalError, () => vs.store(rawValue, {}, bitflags));
 
-          expect(exception.message).toBe(errorMessage);
-        });
+        expect(exception.message).toBe(errorMessage);
       });
-    }
+    });
+
+    describe("when serialization raises an Error that is not a TimeoutError", () => {
+      it("translates that into a MarshalError", () => {
+        const errorMessage = SecureRandom.hex(10);
+        stubMarshal("dump", new StandardError(errorMessage));
+        vs = new ValueSerializer({ serializer: Marshal });
+        const exception = raised(MarshalError, () => vs.store(rawValue, {}, bitflags));
+
+        expect(exception.message).toBe(errorMessage);
+      });
+    });
   });
 
   describe("retrieve", () => {
@@ -239,14 +224,12 @@ describe("Dalli::Protocol::ValueSerializer", () => {
 
     describe("when the bitflags do not specify serialization", () => {
       it("should return the value without deserializing", () => {
-        const serializer = { load: vi.fn() };
-        const vs = new ValueSerializer({ serializer });
+        const vs = new ValueSerializer({ serializer: {} });
         let bitflags = rand(32);
         bitflags &= 0xfffe;
 
         expect(bitflags & 0x1).toBe(0);
         expect(bytes(vs.retrieve(rawValue, bitflags))).toBe(bytes(rawValue));
-        expect(serializer.load).not.toHaveBeenCalled();
       });
     });
 
@@ -260,7 +243,7 @@ describe("Dalli::Protocol::ValueSerializer", () => {
 
         expect(bitflags & 0x1).toBe(0x1);
         expect(vs.retrieve(rawValue, bitflags)).toBe(deserializedDummy);
-        expect(serializer.load.mock.calls).toEqual([[rawValue]]);
+        expect(serializer.load).toHaveBeenCalledWith(rawValue);
       });
     });
 

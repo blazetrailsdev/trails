@@ -1131,21 +1131,14 @@ export class Client {
         const callerKeys = this._keyManager.callerKeysByWireKey(keys.flat(Infinity));
         const grouped = await grouping.groupsForKeys([...callerKeys.keys()], "get");
         const replies = new Queue<[string, [unknown, number | bigint]]>();
-        const stopped = new AbortController();
-        const locks: (<T>(block: () => T) => T)[] = [];
+        const [stopped, locks] = [new AbortController(), [] as (<T>(block: () => T) => T)[]];
         let unmarshalError: UnmarshalError | null = null;
         const push = (key: string, value: unknown, cas: number | bigint) =>
           replies.push([key, [value, cas]]);
         const requests = [...grouped].map(async ([server, wireKeys]) => {
           try {
-            await server!.request(
-              "pipelinedGet",
-              wireKeys,
-              reqOptions,
-              push,
-              stopped.signal,
-              locks,
-            );
+            const { signal } = stopped;
+            await server!.request("pipelinedGet", wireKeys, reqOptions, push, signal, locks);
           } catch (e) {
             if (!(e instanceof UnmarshalError)) throw e;
             unmarshalError ??= e;
