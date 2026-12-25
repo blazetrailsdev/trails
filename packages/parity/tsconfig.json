@@ -22,6 +22,7 @@
     "../../examples/*/packages/*/parity.config.ts"
   ],
   "references": [
+    { "path": "../app-parity" },
     { "path": "../activesupport" },
     { "path": "../ruby-compat" },
     { "path": "../arel" },

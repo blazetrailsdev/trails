@@ -144,6 +144,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "trails-tsc", includes: ["tsc-core", "tse-compiler"] },
       { dir: "vitest-matchers" },
       { dir: "parity" },
+      { dir: "app-parity" },
     ],
   },
 ];

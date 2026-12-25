@@ -6,7 +6,7 @@
  * functions: no I/O, no `process`.
  */
 import type { MethodInfo, ParamInfo } from "../../types.js";
-import type { TestGate } from "../../test-compare/types.js";
+import type { TestGate } from "@blazetrails/app-parity/test-compare/types";
 
 export type Side = "ruby" | "ts";
 

@@ -115,6 +115,11 @@ The comparison tools live in four directories, two here and two still under
 | `scripts/fixtures-compare/`         | Rails fixtures/models → trails ones   | `compare.ts` |
 | `scripts/schema-compare/`           | `schema.rb` → the canonical TS schema | `compare.ts` |
 
+The naming rules `conventions.ts` applies and the test extractor
+(`extract-ts-core.ts`, `gates.ts`, `assertion-kinds.ts`, `types.ts`) live in
+`packages/app-parity/lib/`, the comparer users install for their own apps;
+`parity:app <name>` runs it on an app under `examples/`.
+
 `packages/parity/lib/` itself holds what all four share — `conventions.ts` (the
 Ruby→TS name and path translation table, and the source `docs/ruby-ts-conventions.md`
 is generated from), `unported-files/`, and the manifest writer.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractTestsFromSource } from "../../lib/test-compare/extract-ts-core.js";
+import { extractTestsFromSource } from "@blazetrails/app-parity/test-compare/extract-ts-core";
 
 function flags(source: string) {
   const info = extractTestsFromSource(source, "packages/mail/test/x.test.ts");

@@ -40,7 +40,7 @@ import type { ParityConfig } from "../config.js";
 import { compileConventions, rubyMethodToTs } from "../conventions.js";
 import { outputDir, ROOT_DIR } from "../output-dir.js";
 import { parityConfig } from "../root.js";
-import { skipReceipt } from "./extract-ts-core.js";
+import { skipReceipt } from "@blazetrails/app-parity/test-compare/extract-ts-core";
 import type { UnportedFile } from "../unported-files/types.js";
 
 export const description =

@@ -101,7 +101,7 @@ export function assertRegisteredGateWrapper(name: string, file?: string): void {
   throw new Error(
     `test-compare: unregistered gate wrapper \`${name}\`${where}. ` +
       "Tests inside it would silently read as ungated. Register it in " +
-      "`gateFromWrapper` (packages/parity/lib/test-compare/gates.ts) and, if it takes the " +
+      "`gateFromWrapper` (packages/app-parity/lib/test-compare/gates.ts) and, if it takes the " +
       "title as its first argument, in `ADAPTER_GATE_WRAPPERS` there too.",
   );
 }

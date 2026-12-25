@@ -1,0 +1,44 @@
+{
+  "name": "@blazetrails/app-parity",
+  "version": "0.1.0-alpha0.18",
+  "description": "Compares a Rails application with its trails port: methods and tests, from source, without booting either",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/app-parity"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/app-parity#readme",
+  "type": "module",
+  "bin": {
+    "trails-parity": "./bin/trails-parity.js"
+  },
+  "exports": {
+    ".": "./lib/config.ts",
+    "./app-compare": "./lib/app-compare.ts",
+    "./conventions": "./lib/conventions.ts",
+    "./load-config": "./lib/load-config.ts",
+    "./config": "./lib/config.ts",
+    "./ruby-conventions": "./lib/ruby-conventions.ts",
+    "./sibling": "./lib/sibling.ts",
+    "./test-compare/*": "./lib/test-compare/*.ts"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "NOTICE"
+  ],
+  "dependencies": {
+    "@blazetrails/ruby-compat": "workspace:*",
+    "tsx": "^4.23.16",
+    "typescript-5": "npm:typescript@5.9.3"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -259,8 +259,8 @@ as convergence classes.
   `pnpm vendor:recite` rewrites a stale one, and CI fails on any it would rewrite.
 - Before you invent a spelling for a Ruby name, check
   [docs/ruby-ts-conventions.md](docs/ruby-ts-conventions.md) (generated: change
-  the rule in `packages/parity/lib/conventions.ts` or `parity/conventions.ts`,
-  never the doc) and `SKIP_GROUPS` / `SCOPED_SKIP_GROUPS` in
+  the rule in `packages/app-parity/lib/conventions.ts`,
+  `packages/parity/lib/conventions.ts` or `parity/conventions.ts`, never the doc) and `SKIP_GROUPS` / `SCOPED_SKIP_GROUPS` in
   `parity/conventions.ts`, the members deliberately not mirrored.
 
 **Write**

@@ -16,7 +16,7 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 
 import { runRubyExtract } from "../../api-compare/ruby-extract.js";
-import type { TestManifest } from "../../test-compare/types.js";
+import type { TestManifest } from "@blazetrails/app-parity/test-compare/types";
 import type { ApiManifest } from "../../types.js";
 import type { Fact } from "../index/facts.js";
 import { rubyManifestFacts } from "../index/from-manifests.js";

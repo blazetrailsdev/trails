@@ -322,6 +322,8 @@ const GLOBAL_INPUTS = [
   "packages/ruby-compat/package.json",
   "packages/activesupport/lib",
   "packages/activesupport/package.json",
+  "packages/app-parity/lib",
+  "packages/app-parity/package.json",
   "packages/parity/bin",
   "packages/parity/eslint",
   "packages/parity/lib",

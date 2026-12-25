@@ -9,7 +9,7 @@
 import { readFile } from "fs/promises";
 import * as path from "path";
 
-import type { TestManifest } from "../../test-compare/types.js";
+import type { TestManifest } from "@blazetrails/app-parity/test-compare/types";
 import type { ApiManifest, ClassInfo, MethodInfo } from "../../types.js";
 import { FactIndex, type FilePair } from "./fact-index.js";
 import { type Fact, type FileRef, type Side, type TagName, classId, memberId } from "./facts.js";

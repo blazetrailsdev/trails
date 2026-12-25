@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Lists, per Ruby file of a vendored Rails application, the methods and scopes
+# Lists, per Ruby file of a Rails application, the methods and scopes
 # it defines and the tests it declares. Read by app-compare.ts.
 #
 # Usage: ruby extract-ruby-app.rb <app-root>

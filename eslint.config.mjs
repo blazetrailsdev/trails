@@ -1199,6 +1199,7 @@ export default defineConfig(
       "eslint/**",
       "scripts/**",
       "packages/parity/**",
+      "packages/app-parity/lib/test-compare/{assertion-kinds,extract-ts-core,gates,types}.ts",
       "eslint.config.mjs",
       "vitest.config.ts",
       "vitest.dx-tests.config.ts",

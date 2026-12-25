@@ -547,3 +547,27 @@ export function diffHistograms(
   }
   return deltas;
 }
+
+/**
+ * Canonical kinds that carry a single, statically comparable literal expected
+ * value. Deliberately narrow: equality assertions (Rails first arg, trails
+ * matcher arg) and membership (`assert_includes coll, member` — Rails second
+ * arg — vs `toContain(member)`). Excluded are kinds whose "value" is typically
+ * non-literal or multi-arg (`match`/`inDelta`/`operator`/`length`); they still
+ * extract a value where one exists but are never value-compared.
+ *
+ * `same`/`notSame` carry a first-arg value on the Rails side (`assert_same
+ * expected, actual`). No trails matcher normalizes to them (`toBe` maps to
+ * `equal` by design — see assertion-kinds.ts TRAILS_MAP), so the only trails
+ * path is a helper callee (`assertSame(...)`); the extractor now captures that
+ * callee's mapped argument (extract-ts-core.ts helperCalleeValue), giving a live
+ * fully-literal path on both sides — hence they are value-compared here.
+ */
+export const VALUE_BEARING_KINDS: ReadonlySet<CanonicalKind> = new Set<CanonicalKind>([
+  "equal",
+  "notEqual",
+  "includes",
+  "excludes",
+  "same",
+  "notSame",
+]);

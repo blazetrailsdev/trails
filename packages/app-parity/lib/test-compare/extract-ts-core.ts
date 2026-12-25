@@ -3,10 +3,12 @@
 // Kept free of filesystem/glob deps so it can be imported by unit tests and by
 // the comparison; the file-walking CLI entrypoint lives in extract-ts-tests.ts.
 
-import * as path from "path";
 import * as ts from "typescript-5";
-import { NON_ASSERTION_TRAILS_HELPERS, normalizeTrailsKind } from "./assertion-kinds.js";
-import { VALUE_BEARING_KINDS } from "./assertion-values.js";
+import {
+  NON_ASSERTION_TRAILS_HELPERS,
+  VALUE_BEARING_KINDS,
+  normalizeTrailsKind,
+} from "./assertion-kinds.js";
 import {
   ADAPTER_GATE_WRAPPERS,
   assertRegisteredGateWrapper,
@@ -16,6 +18,7 @@ import {
   mergeGate,
 } from "./gates.js";
 import type { TestFileInfo, TestGate } from "./types.js";
+import { getPath } from "../sibling.js";
 
 const GATING_MODIFIERS = new Set(["skipIf", "runIf"]);
 
@@ -676,6 +679,8 @@ function calleeRootName(expression: ts.Expression): string | null {
  * (`describeIfPg`/`describeIfSupports`) push a gate onto a stack folded into
  * every contained test; inline `it.skipIf`/`runIf` add a per-test gate.
  * `pending` (it.skip/todo) stays a separate TODO signal, never a gate.
+ * `checkWrapper` sees every callee: the default rejects an unregistered
+ * `describeIf*` / `itIf*`, which only this repository's own suites must register.
  */
 export function extractTestsFromSource(
   content: string,
@@ -683,6 +688,7 @@ export function extractTestsFromSource(
   libTests: HelperMap = new Map(),
   requiredTests: HelperMap = new Map(),
   readModule: (relPath: string) => string | null = () => null,
+  checkWrapper: (name: string, file: string) => void = assertRegisteredGateWrapper,
 ): TestFileInfo {
   const fileSourceFile = ts.createSourceFile(relativePath, content, ts.ScriptTarget.ESNext, true);
   let sourceFile = fileSourceFile;
@@ -869,7 +875,7 @@ export function extractTestsFromSource(
     if (ts.isCallExpression(node)) {
       const expression = node.expression;
       const root = calleeRootName(expression);
-      if (root) assertRegisteredGateWrapper(root, relativePath);
+      if (root) checkWrapper(root, relativePath);
       if (ts.isIdentifier(expression)) {
         const funcName = expression.text;
         if (registrars.has(funcName)) {
@@ -1704,7 +1710,7 @@ function collectConstDeclarations(
     const spec = stmt.moduleSpecifier.text;
     const bindings = stmt.importClause?.namedBindings;
     if (!spec.startsWith(".") || !bindings || !ts.isNamedImports(bindings)) continue;
-    const target = path.join(path.dirname(relativePath), spec.replace(/\.js$/, ".ts"));
+    const target = getPath().join(getPath().dirname(relativePath), spec.replace(/\.js$/, ".ts"));
     const content = readModule(target);
     if (content === null) continue;
     const imported = collectConstDeclarations(
@@ -1743,7 +1749,7 @@ function getArgTemplateSkeleton(node: ts.CallExpression, index: number): string 
 }
 
 export function pkgFromPath(relPath: string): string {
-  const parts = relPath.split(path.sep);
+  const parts = relPath.split(getPath().sep);
   // packages/arel/lib/... -> arel
   if (parts[0] === "packages" && parts[1]) {
     if (parts[1] === "actionpack" && parts[3]) {

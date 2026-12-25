@@ -485,6 +485,7 @@ describe("plan: ci-plan-lint-shards", () => {
       gates({ files: [file], event: "pull_request", manifests: readManifests() })
         .parity_package_affected;
     for (const file of [
+      "packages/app-parity/lib/a.ts",
       "packages/parity/lib/a.ts",
       "packages/parity/eslint/a.mjs",
       "packages/parity/README.md",

@@ -1,7 +1,7 @@
 import * as path from "path";
 import * as fs from "fs";
 import { globSync } from "tinyglobby";
-import type { TestManifest, TestPackageInfo } from "./types.js";
+import type { TestManifest, TestPackageInfo } from "@blazetrails/app-parity/test-compare/types";
 import {
   LIB_TEST_MODULES,
   REQUIRED_TEST_MODULES,
@@ -9,13 +9,13 @@ import {
   collectLibTests,
   extractTestsFromSource,
   type HelperMap,
-} from "./extract-ts-core.js";
+} from "@blazetrails/app-parity/test-compare/extract-ts-core";
 import { scopeOf } from "../api-compare/scope.js";
 import { packageTestGlobs } from "../config.js";
 import { ROOT_DIR, parityConfig } from "../root.js";
 import { outputDir } from "../output-dir.js";
 
-export { extractTestsFromSource } from "./extract-ts-core.js";
+export { extractTestsFromSource } from "@blazetrails/app-parity/test-compare/extract-ts-core";
 
 const OUTPUT_DIR = outputDir("test-compare");
 

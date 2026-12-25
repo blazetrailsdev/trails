@@ -1,4 +1,4 @@
 {
   "$schema": "https://typedoc.org/schema.json",
-  "entryPoints": ["lib/config.ts", "lib/conventions.ts", "lib/ruby-conventions.ts", "lib/types.ts"]
+  "entryPoints": ["lib/config.ts", "lib/conventions.ts", "lib/ruby-names.ts", "lib/types.ts"]
 }
