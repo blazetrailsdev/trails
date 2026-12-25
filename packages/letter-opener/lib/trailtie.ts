@@ -12,12 +12,13 @@ declare module "@blazetrails/trailties/trailties/action-mailer" {
   }
 }
 
-const Trails = (TopLevel.Trails ?? { Trailtie: Object }) as unknown as typeof TopLevelTrails;
+const TrailsTrailtie = (TopLevel.Trails as unknown as typeof TopLevelTrails | undefined)?.Trailtie;
+const Trails = { Trailtie: TrailsTrailtie ?? Object } as typeof TopLevelTrails;
 
 export class Trailtie extends Trails.Trailtie {
   static {
     /** @inventedArm if — PERMANENT */
-    if (TopLevel.Trails != null) {
+    if (TrailsTrailtie !== undefined) {
       Trails.Trailtie.register(this);
 
       /** @missingRailsArgs initializer — PERMANENT */

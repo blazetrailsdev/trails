@@ -128,6 +128,15 @@ console.log(Trailtie.railtieName());`;
       );
     });
 
+    it("loads without a trailtie when Trails has no Trailtie", async () => {
+      const source = `import { TopLevel } from "@blazetrails/ruby-compat/object";
+TopLevel.Trails = {};
+const { LetterOpener } = await import("@blazetrails/letter-opener");
+console.log(LetterOpener.name);`;
+      const root = await app();
+      expect(await node(root, "--input-type=module", "-e", source)).toBe("LetterOpener\n");
+    });
+
     it.each(["tmp:letter-opener", "tmp:clear"])("empties the directory in %s", async (task) => {
       const root = await app();
       await node(root, "bin/trails.ts", task);
