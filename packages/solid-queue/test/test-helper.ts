@@ -8,7 +8,7 @@ import { ClaimedExecution } from "../lib/claimed-execution.js";
 import { FailedExecution } from "../lib/failed-execution.js";
 import { JobResult } from "./support/job-result.js";
 import { TestCase } from "@blazetrails/activesupport/test-case";
-import { File } from "@blazetrails/ruby-compat";
+import { File, RuntimeError, globalIoExecutor } from "@blazetrails/ruby-compat";
 import { SolidQueue } from "../lib/solid-queue.js";
 import { SolidQueueAdapter } from "../lib/active-job/queue-adapters/solid-queue-adapter.js";
 import { ExpectedTestError } from "./support/expected-test-error.js";
@@ -32,6 +32,16 @@ export async function destroyRecords() {
   await JobResult.deleteAll();
 }
 
+async function waitForExecutor(executor: ReturnType<typeof globalIoExecutor>) {
+  let timeout = 2;
+  while (executor.completedTaskCount !== executor.scheduledTaskCount) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    timeout -= 0.01;
+    if (!(timeout > 0))
+      throw new RuntimeError("Executor could not complete all tasks in 2 seconds");
+  }
+}
+
 TestCase.setup(async function (this: SolidQueueTestCase) {
   this._onThreadError = SolidQueue.onThreadError;
   SolidQueue.onThreadError = silentOnThreadErrorFor(ExpectedTestError, this._onThreadError);
@@ -45,6 +55,7 @@ TestCase.setup(async function (this: SolidQueueTestCase) {
 TestCase.teardown(async function (this: SolidQueueTestCase) {
   SolidQueue.onThreadError = this._onThreadError;
   JobBuffer.clear();
+  await waitForExecutor(globalIoExecutor());
 
   if (SolidQueue.supervisorPidfile && (await File.isExistAsync(SolidQueue.supervisorPidfile))) {
     await File.deleteAsync(SolidQueue.supervisorPidfile);
