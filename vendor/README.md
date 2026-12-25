@@ -135,6 +135,18 @@ It is pinned at **`v0.7.0`**, the newest release, and cloned from git because
 the `.gem` ships no `test/`. `lib/rack-timeout.rb` is the gem's entry file
 rather than a member of `lib/rack`, so it is recovered through `libEntryFile`.
 
+## `vendor/rack-contrib/`, `vendor/csshttprequest/`, `vendor/ruby-prof/` — the rack-contrib anchors
+
+rack-contrib is no dependency of Rails; `packages/rack-contrib` ports it whole.
+It is pinned at **`v2.5.0`**, the newest release, and cloned from git because
+the `.gem` ships no `test/`. Two gems its `Gemfile` names have no other port:
+
+- `csshttprequest` (**1.0.3**, published as `nbio-csshttprequest`) is one method,
+  ported beside its only caller in `packages/rack-contrib/lib/csshttprequest/`.
+- `ruby-prof` (**2.0.5**) is a C extension. Node's inspector stands in for it, so
+  neither compare flag is on: `packages/rack-contrib/lib/ruby-prof.ts` holds the
+  `Profile` and the printers `Rack::Profiler` can pick.
+
 ## `vendor/dalli/` — the Dalli anchor
 
 Dalli is the memcached client `ActiveSupport::Cache::MemCacheStore` builds

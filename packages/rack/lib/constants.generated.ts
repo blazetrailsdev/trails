@@ -28,9 +28,10 @@ import * as m25 from "./rewindable-input.js";
 import * as m26 from "./runtime.js";
 import * as m27 from "./sendfile.js";
 import * as m28 from "./show-exceptions.js";
-import * as m29 from "./tempfile-reaper.js";
-import * as m30 from "./urlmap.js";
-import * as m31 from "./utils.js";
+import * as m29 from "./static.js";
+import * as m30 from "./tempfile-reaper.js";
+import * as m31 from "./urlmap.js";
+import * as m32 from "./utils.js";
 
 defineConstants([
   [() => m0, "BadRequest", "Rack::BadRequest"],
@@ -94,7 +95,8 @@ defineConstants([
   [() => m27, "Sendfile", "Rack::Sendfile"],
   [() => m28, "ShowExceptions", "Rack::ShowExceptions"],
   [() => m28, "Frame", "Rack::ShowExceptions::Frame"],
-  [() => m29, "TempfileReaper", "Rack::TempfileReaper"],
-  [() => m30, "URLMap", "Rack::URLMap"],
-  [() => m31, "Context", "Rack::Utils::Context"],
+  [() => m29, "Static", "Rack::Static"],
+  [() => m30, "TempfileReaper", "Rack::TempfileReaper"],
+  [() => m31, "URLMap", "Rack::URLMap"],
+  [() => m32, "Context", "Rack::Utils::Context"],
 ]);

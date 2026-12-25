@@ -109,6 +109,7 @@ const BARE_RAISE_LIBS: Record<string, [source: string, lib: string, ns: string]>
   "rack-proxy": ["rack-proxy", "lib", "rack/"],
   "rack-session": ["rack-session", "lib", "rack/session/"],
   "rack-test": ["rack-test", "lib", "rack/test/"],
+  "rack-contrib": ["rack-contrib", "lib", "rack/"],
   "rack-timeout": ["rack-timeout", "lib", "rack/"],
   mysql2: ["mysql2", "lib", "mysql2/"],
   pg: ["pg", "lib", "pg/"],

@@ -116,6 +116,7 @@ export const PACKAGE_GATES = {
   rack_affected: [
     "rack",
     "rack-attack",
+    "rack-contrib",
     "rack-cors",
     "rack-protection",
     "rack-proxy",

@@ -1404,6 +1404,7 @@
     "rack-proxy": {},
     "rack-session": {},
     "rack-test": {},
+    "rack-contrib": {},
     "rack-timeout": {},
     "pg": {},
     "thor": {
@@ -1448,6 +1449,7 @@
     "rack-proxy": [],
     "rack-session": [],
     "rack-test": [],
+    "rack-contrib": [],
     "rack-timeout": [],
     "pg": [],
     "thor": []

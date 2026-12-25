@@ -216,4 +216,12 @@ describe("StringIO.new with a mode", () => {
   it("rejects an invalid mode", () => {
     expect(() => new StringIO("abc", "q")).toThrow(ArgumentError);
   });
+
+  it("iterates the lines from the position", () => {
+    const io = new StringIO("one\ntwo\nthree");
+    io.gets();
+    expect([...io]).toEqual(["two\n", "three"]);
+    expect(io.isEof()).toBe(true);
+    expect(() => [...new StringIO("", "w")]).toThrow(IOError);
+  });
 });

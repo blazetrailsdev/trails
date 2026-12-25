@@ -91,6 +91,12 @@ export interface ProcessAdapter {
   signalListenerCount?(name: SignalName): number;
   /** @noRailsEquivalent PERMANENT */
   onExit?(handler: () => void): void;
+  /**
+   * `gc_start_internal` (`vendor/ruby/v3.3.11/gc.c:9921`): a full garbage collection.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  gc?(): void;
   readonly stdout: WriteStream;
   readonly stderr: WriteStream;
   readonly stdin: ReadStream;
@@ -540,7 +546,14 @@ export function onSignal(name: SignalName, handler: () => void): () => void {
 }
 
 type TrapCommand =
-  (() => void) | "" | "IGNORE" | "SIG_IGN" | "DEFAULT" | "SIG_DFL" | "SYSTEM_DEFAULT" | "EXIT";
+  | ((signo: number) => unknown)
+  | ""
+  | "IGNORE"
+  | "SIG_IGN"
+  | "DEFAULT"
+  | "SIG_DFL"
+  | "SYSTEM_DEFAULT"
+  | "EXIT";
 
 const SIGLIST: Record<string, number> = {
   EXIT: 0,
@@ -655,7 +668,7 @@ export function trap(signal: number | string, command: TrapCommand): TrapCommand
   let off: (() => void) | null;
   let oldcmd: TrapCommand;
   if (typeof command === "function") {
-    off = install(command);
+    off = install(() => command(sig));
     oldcmd = command;
   } else if (command === "" || command === "IGNORE" || command === "SIG_IGN") {
     off = sig === 0 ? null : install(() => {});
@@ -1165,6 +1178,7 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
   };
   const stdoutWrite = blockingWrite(proc.stdout, 1);
   const stderrWrite = blockingWrite(proc.stderr, 2);
+  let collect: (() => void) | undefined;
   return {
     envSnapshot: () => ({ ...proc.env }),
     argvSnapshot: () => [...proc.argv],
@@ -1184,6 +1198,16 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
       (proc.getBuiltinModule?.("node:os") as { constants: { signals: Record<string, number> } })
         .constants.signals[name],
     hostname: () => (proc.getBuiltinModule?.("node:os") as { hostname(): string }).hostname(),
+    gc: () => {
+      if (collect === undefined) {
+        const v8 = proc.getBuiltinModule!("node:v8") as { setFlagsFromString(flags: string): void };
+        const vm = proc.getBuiltinModule!("node:vm") as { runInNewContext(code: string): unknown };
+        v8.setFlagsFromString("--expose-gc");
+        collect = vm.runInNewContext("gc") as () => void;
+        v8.setFlagsFromString("--no-expose-gc");
+      }
+      collect();
+    },
     setEnv: (key, value) => {
       if (value === undefined) delete proc.env[key];
       else proc.env[key] = value;

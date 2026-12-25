@@ -1,0 +1,60 @@
+# @blazetrails/rack-contrib
+
+A TypeScript port of [rack-contrib](https://github.com/rack/rack-contrib)
+v2.5.0: contributed Rack middleware. The gem's own
+[README](https://github.com/rack/rack-contrib/blob/v2.5.0/README.md) describes
+each one.
+
+## Usage
+
+```ts
+import { Builder } from "@blazetrails/rack";
+import { JSONBodyParser, StaticCache } from "@blazetrails/rack-contrib";
+
+new Builder(null, {}, (b) => {
+  b.use(JSONBodyParser);
+  b.use(StaticCache, { urls: ["/images"], root: "public" });
+  b.run(app);
+});
+```
+
+In a trails app, use `app.config.middleware.use(JSONBodyParser)`. Each middleware
+is also a module of its own, such as `@blazetrails/rack-contrib/contrib/jsonp`,
+which loads without the others.
+
+Option keys are camelCase (`requestThreshold`, `versionRegex`). A middleware
+that Ruby configures with `instance_eval` takes a `function`, whose `this` is
+the middleware, or an arrow function, which gets it as the argument:
+
+```ts
+b.use(HostMeta, (hostMeta) => {
+  hostMeta.link({ uri: "/robots.txt", rel: "robots" });
+});
+```
+
+`cookies[]`, `RouteExceptions[]=` and `ExpectationCascade#<<` are `get` / `set`,
+`set` and `append`.
+
+## Differences from Ruby
+
+- The port follows the Rack 3 arm wherever the gem tests `Rack.release`.
+- `ResponseCache` and `LazyConditionalGet` keep whatever object they are given. A
+  cache whose `get` and `set` return promises works with `LazyConditionalGet`.
+- `GarbageCollector` asks V8 for a full collection, which stops the process while
+  it runs.
+
+### Profiler
+
+There is no ruby-prof for Node, so `Profiler` measures with V8's own profiler,
+through `node:inspector`, and prints the result with ports of ruby-prof's
+printers.
+
+- `profile=process_time`, `wall_time` and `allocations` are the modes, as in
+  ruby-prof 2. Any other mode writes a message to `rack.errors`.
+- Call counts are exact. Times are sampled every 0.1 ms, so a short function can
+  show zero. `allocations` samples every byte and is slow.
+- V8 measures the whole process. Requests served at the same moment appear in
+  each other's profile, and only one profile runs at a time per middleware.
+- Anyone who can add `?profile=` to a URL can start a profile. Do not put this
+  middleware in front of the public, as with the gem.
+- `printer: "callTree"` raises an `ArgumentError`, as it does with ruby-prof 2.

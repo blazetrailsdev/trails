@@ -248,6 +248,7 @@ describe("vendor/sources.ts", () => {
       "redis",
       "dalli",
       "rack-attack",
+      "rack-contrib",
       "rack-timeout",
       "rack-proxy",
       "rack-test",

@@ -54,4 +54,43 @@ end
 `);
     expect(names).toEqual(["runs", "also runs"]);
   });
+
+  it("skips a def test_* outside every class of a spec file, which is a helper and not a test", () => {
+    const names = rubyTestNames(`
+def test_exception
+  raise "boom"
+rescue => boom
+  boom
+end
+
+describe "Mailer" do
+  def test_in_a_spec_class
+    assert true
+  end
+
+  it "sends mail" do
+    assert test_exception
+  end
+end
+
+Class.new(Minitest::Test) do
+  def test_in_an_anonymous_class
+    assert true
+  end
+end
+`);
+    expect(names).toEqual(["in a spec class", "sends mail", "in an anonymous class"]);
+  });
+
+  it("joins a title split by a backslash-newline, as the String Ruby builds", () => {
+    const names = rubyTestNames(`
+describe "Chr" do
+  it "is set when \
+    the path ends with .chr" do
+    assert true
+  end
+end
+`);
+    expect(names).toEqual(["is set when     the path ends with .chr"]);
+  });
 });

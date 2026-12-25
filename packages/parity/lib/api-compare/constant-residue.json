@@ -1770,7 +1770,7 @@
   },
   "raabro": { "rows": 3, "excluded": [], "unwalked": [], "residue": {} },
   "rack": {
-    "rows": 64,
+    "rows": 65,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -1824,6 +1824,28 @@
       "request.ts::Request": "Rack::Cache::Request",
       "response.ts::Response": "Rack::Cache::Response",
       "storage.ts::Storage": "Rack::Cache::Storage"
+    }
+  },
+  "rack-contrib": {
+    "rows": 37,
+    "excluded": [
+      "csshttprequest/csshttprequest.ts::CSSHTTPRequest",
+      "ruby-prof.ts::RubyProf",
+      "ruby-prof/printers.ts::AbstractPrinter",
+      "ruby-prof/printers.ts::CallStackPrinter",
+      "ruby-prof/printers.ts::CallTreePrinter",
+      "ruby-prof/printers.ts::FlatPrinter",
+      "ruby-prof/printers.ts::GraphHtmlPrinter",
+      "ruby-prof/printers.ts::GraphPrinter",
+      "ruby-prof/profile.ts::CallTree",
+      "ruby-prof/profile.ts::MethodInfo",
+      "ruby-prof/profile.ts::Profile",
+      "ruby-prof/profile.ts::Thread"
+    ],
+    "unwalked": [],
+    "residue": {
+      "contrib/cookies.ts::CookieJar": "Rack::Cookies::CookieJar",
+      "contrib/signals.ts::BodyWithCallback": "Rack::Signals::BodyWithCallback"
     }
   },
   "rack-cors": {

@@ -461,7 +461,7 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     return dir === "." ? tsFile : path.join(dir, tsFile);
   }
 
-  if (pkg === "rack" || pkg === "rack-session" || pkg === "rackup") {
+  if (pkg === "rack" || pkg === "rack-session" || pkg === "rackup" || pkg === "rack-contrib") {
     const dir = path.dirname(rubyFile);
     // rack-session's lib root is `lib/rack/session` while its test root is
     // `test`, so every spec repeats that root as a leading `session_` segment
@@ -470,6 +470,8 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     // sides land on `packages/rack-session/lib/pool`.
     let base = path.basename(rubyFile, ".rb").replace(/^spec_/, "");
     if (pkg === "rack-session") base = base.replace(/^session_/, "");
+    // Every rack-contrib spec is `spec_rack_<file>.rb`, and one ends in `_spec` too.
+    if (pkg === "rack-contrib") base = base.replace(/^rack_/, "").replace(/_spec$/, "");
     const kebab = base.replace(/_/g, "-");
     const tsFile = kebab + ".test.ts";
     return dir === "." ? tsFile : path.join(dir, tsFile);

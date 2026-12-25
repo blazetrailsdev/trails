@@ -253,10 +253,12 @@ class TestExtractor
     @class_stack = []
     @in_non_test_class = false
     @non_test_classes = []
+    @block_depth = 0
     @test_cases = []
     @interpolated_names = {}.compare_by_identity
     @source_lines = source.lines
     @quote_styles = build_quote_styles(source)
+    @spec_file = source.scrub.match?(/^\s*describe\b/)
     @probatio = source.scrub.match?(/^group\s.+\sdo$/)
     @gate_stack = []
     @file_adapter_gate = dir_adapter_gate(rel_path)
@@ -359,7 +361,9 @@ class TestExtractor
     when :sclass, :do_block, :brace_block
       prev_private = @in_private
       @in_private = false
+      @block_depth += 1
       node.each { |child| walk(child) if child.is_a?(Array) }
+      @block_depth -= 1
       @in_private = prev_private
     when :class
       process_class(node)
@@ -1060,6 +1064,10 @@ class TestExtractor
     return unless name.start_with?("test_")
     return if @in_non_test_class
     return if @in_private
+    # In a spec file, a `def test_*` outside every class and block is a private
+    # method of Object, a helper Minitest never runs (rack-contrib's
+    # test/spec_rack_mailexceptions.rb:13).
+    return if @spec_file && @class_stack.empty? && @block_depth.zero?
     # Minitest invokes test methods with no arguments, so a `def test_*` that
     # declares a *required* parameter (e.g. the private helper
     # `test_lock_free(lock_name)`) can never be run as a test — skip it so it
@@ -3146,6 +3154,14 @@ class TestExtractor
       content = node[1]
       if content.is_a?(Array) && content[0] == :string_content
         parts = content[1..]
+        # A backslash-newline inside double quotes is a line continuation and
+        # adds nothing to the String.
+        if double_quoted_literal?(node)
+          parts = parts.map { |p|
+            next p unless p.is_a?(Array) && p[0] == :@tstring_content
+            [p[0], p[1].gsub("\\\n", ""), *p[2..]]
+          }
+        end
         blanked = parts.map { |p| p.is_a?(Array) && p[0] == :@tstring_content ? p[1] : "" }.join
         if @interpolated_names && parts.any? { |p| p.is_a?(Array) && p[0] == :string_embexpr }
           @interpolated_names[blanked] = parts.map { |p|
