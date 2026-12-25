@@ -89,7 +89,7 @@ import * as fs from "fs";
 import * as fsp from "fs/promises";
 import * as path from "path";
 import type { ApiManifest, ClassInfo, MethodInfo, PackageInfo } from "@blazetrails/parity/types";
-import { OUTPUT_DIR, TS_ONLY_PACKAGES } from "./config.js";
+import { OUTPUT_DIR, TS_ONLY_PACKAGES, unitsWith } from "./config.js";
 import {
   SKIP,
   SKIP_TS_MIRROR_IS_DRIFT,
@@ -2110,7 +2110,7 @@ function resolveDelegatedClass(
  * otherwise score `moved` off `Nokogiri::XML::ParseOptions`, a gem none of them
  * depends on.
  */
-const OWN_MOVED_CREDIT_PACKAGES = new Set(["thor", "globalid", "fugit", "raabro", "pg"]);
+const OWN_MOVED_CREDIT_PACKAGES = new Set(unitsWith("ownMovedCredit", true));
 
 /** The Ruby-name oracle a file in `pkg` is scored against. */
 function creditCandidates(

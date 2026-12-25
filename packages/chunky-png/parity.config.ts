@@ -20,6 +20,7 @@ const UNPORTED_SOURCE: [string, string][] = [
 export default {
   sources: [{ name: "chunky_png", version: "v1.4.0" }],
   units: [{ name: "chunky-png", tsRoot: "packages/chunky-png/lib", testRoot: "packages/chunky-png/test/" }],
+  exempt: { armThrow: "CONVERGEABLE arm-throw-enroll-all", paramNames: "CONVERGEABLE param-names-enroll-all", extraSurface: "CONVERGEABLE extra-surface-enroll-all", inlinedFromTags: "CONVERGEABLE inlined-from-tags-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   unportedFiles: [
     ...UNPORTED_SOURCE.map(([pattern, testFile]) => ({
       package: "chunky-png",

@@ -7,6 +7,8 @@ export default {
       name: "rails-email-validator",
       tsRoot: "packages/rails-email-validator/lib",
       testRoot: "packages/rails-email-validator/test/",
+      extraSurface: "rowless",
     },
   ],
+  exempt: { paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
 } satisfies PackageParityConfig;

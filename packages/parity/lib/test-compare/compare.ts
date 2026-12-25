@@ -95,12 +95,12 @@ import {
   testLedgerProblems,
   testRowKey,
 } from "../api-compare/bump-ledger.js";
-import { enrolledHere } from "../api-compare/config.js";
+import { enrolledUnits } from "../config.js";
 import { outputDir } from "../output-dir.js";
 
 const OUTPUT_DIR = outputDir("test-compare");
 
-export const GATE_ENFORCED_PACKAGES = new Set(enrolledHere(["activerecord"]));
+export const GATE_ENFORCED_PACKAGES = new Set(enrolledUnits(parityConfig, "testGates"));
 
 export function gateMismatchOffenders<T extends { package: string; totalGateMismatch: number }>(
   results: T[],
@@ -1829,7 +1829,11 @@ export function main(
   const outPath = path.join(outputDir, "convention-comparison.json");
   fs.writeFileSync(
     outPath,
-    JSON.stringify({ generatedAt: new Date().toISOString(), results }, null, 2),
+    JSON.stringify(
+      { generatedAt: new Date().toISOString(), scopedTo: filterPkg ?? null, results },
+      null,
+      2,
+    ),
   );
 
   if (jsonOutput) {

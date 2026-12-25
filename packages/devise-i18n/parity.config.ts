@@ -8,6 +8,8 @@ export default {
       tsRoot: "packages/devise-i18n/lib",
       testRoot: "packages/devise-i18n/test/",
       privates: true,
+      extraSurface: "rowless",
     },
   ],
+  exempt: { paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
 } satisfies PackageParityConfig;

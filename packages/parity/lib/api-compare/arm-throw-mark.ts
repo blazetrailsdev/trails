@@ -38,7 +38,7 @@
  */
 
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
-import { enrolledHere } from "./config.js";
+import { gatedPackages } from "./config.js";
 import { parityConfig } from "../root.js";
 
 /** The gate key of each package's `arm-throw-mark.json`. */
@@ -48,73 +48,12 @@ export const MARK_GATE = "arm-throw";
 export const GATED_TOKEN = "throw";
 
 /**
- * The packages this gate covers — every package the skeleton artifact compares,
+ * The packages this gate covers — every compared package no config exempts,
  * including the ones already at zero. The stratum's yield was measured over the
  * whole population, not per package, so there is no package this evidence
  * covers less well than another; a package seeded at 0 starts armed.
  */
-export const GATED_PACKAGES = enrolledHere([
-  "abstractcontroller",
-  "actioncable",
-  "actioncontroller",
-  "actiondispatch",
-  "actionpackversion",
-  "actionview",
-  "activemodel",
-  "activerecord",
-  "activerecord-test-support",
-  "activesupport",
-  "arel",
-  "bcrypt",
-  "did-you-mean",
-  "globalid",
-  "i18n",
-  "mysql2",
-  "pg",
-  "rack",
-  "rack-session",
-  "rack-test",
-  "sqlite3",
-  "thor",
-  "trailties",
-  "useragent",
-  "connection-pool",
-  "warden",
-  "controller-testing",
-  "hashie",
-  "omniauth",
-  "omniauth-rails-csrf-protection",
-  "omniauth-openid",
-  "omniauth-oauth2",
-  "rack-openid",
-  "oauth2",
-  "snaky-hash",
-  "auth-sanitizer",
-  "crass",
-  "lograge",
-  "lines",
-  "logstash-event",
-  "letter-opener",
-  "letter-opener-web",
-  "responders",
-  "pundit",
-  "rotp",
-  "sanitize",
-  "devise",
-  "devise-i18n",
-  "trails-i18n",
-  "devise-invitable",
-  "devise-passwordless",
-  "devise-security",
-  "devise-two-factor",
-  "paper-trail",
-  "strong-migrations",
-  "rails-email-validator",
-  "rack-attack",
-  "rack-timeout",
-  "redis",
-  "dalli",
-]);
+export const GATED_PACKAGES = gatedPackages("armThrow");
 
 export interface PackageMark {
   /** Rows in the package that drop at least one `throw`. */

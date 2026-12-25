@@ -94,6 +94,57 @@ describe("loadParity", () => {
     expect(data.summary).toBeNull();
   });
 
+  it("says why a gate has no figure: not enrolled, not run, or an enrolled zero", async () => {
+    const [on, off, idle] = ["enrolled", "not-enrolled", "not-run"].map((state) => ({ state }));
+    const entry = {
+      name: "arel",
+      railsCounterpart: "activerecord",
+      tags: {},
+      marks: {
+        callMismatchesExclude: 0,
+        callArgsBaseline: 3,
+        rubyCompatBaseline: 0,
+        extraSurfaceNovel: null,
+        extraSurfaceTotal: null,
+        sends: 0,
+      },
+      params: null,
+      predicates: null,
+      permanentSkips: {},
+    };
+    const coverage = {
+      callMismatchesExclude: on,
+      callArgsBaseline: on,
+      rubyCompatBaseline: off,
+      extraSurface: on,
+      sends: on,
+      params: off,
+      predicates: idle,
+      api: idle,
+      tests: off,
+    };
+    const page = async (packages: object[]) => {
+      const summary = { packages, tagSites: [], files: [], claudeSections: [] };
+      await write("packages/parity/lib/output/package-summary.json", JSON.stringify(summary));
+      return packagePage(await loadParity(root), "arel");
+    };
+    const covered = await page([{ ...entry, coverage }]);
+    for (const row of [
+      "| Baselined missing calls | 0 |",
+      "| Baselined call arguments | 3 |",
+      "| Baselined ruby-compat calls | not enrolled |",
+      "| Names Rails does not have | 0 |",
+      "| Parameter names matched | not enrolled |",
+      "| Predicates matched | not run |",
+      "| API methods matched | not run |",
+      "| Rails tests matched | not enrolled |",
+    ])
+      expect(covered).toContain(row);
+    const older = await page([entry]);
+    expect(older).toContain("| Baselined ruby-compat calls | 0 |");
+    expect(older).toContain("| Predicates matched | — |");
+  });
+
   it("sums file rows and lists own and cited CLAUDE.md sections", async () => {
     const section = (file: string, heading: string, anchor: string) => ({
       file,

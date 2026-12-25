@@ -125,9 +125,9 @@ twice or out of Ruby's chain order, or a citation that differs from the
 `def` span in `rails-api.json`. Only the last has an autofix. A nested
 `ClassMethods` counts as extended only through an explicit `extend` or a
 module that extends `ActiveSupport::Concern`. The reverse arm, a constructor missing the tag for a cross-file
-body its Rails class reaches, gates the packages in `MISSING_TAG_PACKAGES`
-of `packages/parity/lib/api-compare/lint-inlined-from.ts`. That set is **only-grow**: a
-package joins in the PR that converts its constructors.
+body its Rails class reaches, gates every package its `parity.config.ts` does
+not `exempt` from `inlinedFromTags`. That set is **only-grow**: a package's
+exemption goes in the PR that converts its constructors.
 
 ## A signature
 
@@ -140,7 +140,7 @@ pnpm parity:api:params   # the parameter-name ratchet
 ```
 
 fails on any increase over the committed per-package/per-file mark for the
-packages in `GATED_PACKAGES` of `packages/parity/lib/api-compare/param-name-mark.ts`;
+packages whose `parity.config.ts` does not `exempt` them from `paramNames`;
 other packages are measured and reported and join by their own story. A
 parameter keeps the Rails identifier, camelCased — so the fix is the rename,
 never the mark. Converged one? `pnpm parity:api:params:tighten` writes the
@@ -249,8 +249,10 @@ record of which package is in which:
 
 A package is pinned or made rowless as a reviewed step of its own burndown
 RFC. That direction is **only-grow**: no package is ever un-pinned to turn a
-red run green, and widening `GATED_PACKAGES` is a separate decision with its
-own burndown, not a mechanical step.
+red run green. The mode is the unit's `extraSurface` in its `parity.config.ts`
+(`tagged-only` or `rowless`; with none, the unit is held to its mark row), and
+dropping an `extraSurface` exemption is a separate decision with its own
+burndown, not a mechanical step.
 
 ## An `@internal` tag
 
@@ -507,16 +509,16 @@ package's `parity/` directory, the packages `parity:api:calls:ruby-compat` cover
 These cannot be derived, because each row records a decision or text the tree does
 not hold:
 
-| List                                                                    | What a row decides                                       |
-| ----------------------------------------------------------------------- | -------------------------------------------------------- |
-| `ci.yml`'s vitest filters, and `KNOWN_UNRUN`                            | which job runs a suite, or why none does                 |
-| `scripts/ci/repo-checks-suites.json`                                    | whether a suite reads the package tree or tests its tool |
-| `SCOPED_COMPARISON_SKIPS`, and the bump dry run's step lists            | why a comparison script does not run there               |
-| `sideEffects` in a package's `package.json`                             | which modules a bundler must keep                        |
-| `API_FRAMEWORKS` (website)                                              | where a package sits in the API reference                |
-| A counterpart or a "trails only" row in `package-summary.ts`            | which gem a package ports                                |
-| `vendor/sources.ts`, with its lock entry and `package.json` mirror      | which upstream ref is ported                             |
-| The unported-files rows, and the i18n file list                         | why a Ruby file is not ported                            |
-| `MISSING_TAG_PACKAGES`, and the arm-throw and param-name gated packages | that a package's rows were converged before it joined    |
-| The MySQL grants                                                        | which database names CI may create                       |
-| `build:templates` in the root `package.json`                            | the order the template builds run in                     |
+| List                                                               | What a row decides                                       |
+| ------------------------------------------------------------------ | -------------------------------------------------------- |
+| `ci.yml`'s vitest filters, and `KNOWN_UNRUN`                       | which job runs a suite, or why none does                 |
+| `scripts/ci/repo-checks-suites.json`                               | whether a suite reads the package tree or tests its tool |
+| `SCOPED_COMPARISON_SKIPS`, and the bump dry run's step lists       | why a comparison script does not run there               |
+| `sideEffects` in a package's `package.json`                        | which modules a bundler must keep                        |
+| `API_FRAMEWORKS` (website)                                         | where a package sits in the API reference                |
+| A counterpart or a "trails only" row in `package-summary.ts`       | which gem a package ports                                |
+| `vendor/sources.ts`, with its lock entry and `package.json` mirror | which upstream ref is ported                             |
+| The unported-files rows, and the i18n file list                    | why a Ruby file is not ported                            |
+| `exempt` and `extraSurface` in a package's `parity.config.ts`      | that a package's rows were converged before it joined    |
+| The MySQL grants                                                   | which database names CI may create                       |
+| `build:templates` in the root `package.json`                       | the order the template builds run in                     |

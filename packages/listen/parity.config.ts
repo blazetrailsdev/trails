@@ -4,8 +4,14 @@ const PARCEL_WATCHER = "PERMANENT: @parcel/watcher supplies listen's backends, e
 
 export default {
   sources: [{ name: "listen", version: "v3.10.0" }],
-  units: [{ name: "listen", tsRoot: "packages/listen/lib", testRoot: "packages/listen/test/", privates: true }],
-  exempt: { callArgsNaming: "CONVERGEABLE listen-kernel-pathname-call-args" },
+  units: [{ name: "listen", tsRoot: "packages/listen/lib", testRoot: "packages/listen/test/", privates: true, extraSurface: "rowless" }],
+  exempt: {
+    callArgsNaming: "CONVERGEABLE listen-kernel-pathname-call-args",
+    armThrow: "CONVERGEABLE arm-throw-enroll-all",
+    inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all",
+    inlinedFromTags: "CONVERGEABLE inlined-from-tags-enroll-all",
+    testGates: "CONVERGEABLE test-gates-enroll-all",
+  },
   unportedFiles: [
     {
       pattern: "/adapter/base.rb",

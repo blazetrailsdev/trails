@@ -6,10 +6,16 @@ export default {
     { name: "rails-dom-testing", version: "v2.3.0" },
   ],
   units: [
-    { name: "actionview", tsRoot: "packages/actionview/lib", testRoot: "packages/actionview/test/", privates: true },
-    { name: "rails-dom-testing", tsRoot: "packages/actionview/lib/rails-dom-testing", testRoot: "packages/actionview/test/rails-dom-testing/assertions/", testGlobs: ["packages/actionview/test/rails-dom-testing/**/*.test.ts"] },
+    { name: "actionview", tsRoot: "packages/actionview/lib", testRoot: "packages/actionview/test/", privates: true, extraSurface: "tagged-only" },
+    { name: "rails-dom-testing", tsRoot: "packages/actionview/lib/rails-dom-testing", testRoot: "packages/actionview/test/rails-dom-testing/assertions/", testGlobs: ["packages/actionview/test/rails-dom-testing/**/*.test.ts"], extraSurface: "rowless" },
   ],
-  exempt: { hookDefinition: { actionview: "CONVERGEABLE hook-definitions-scored-in-the-rails-units" } },
+  exempt: {
+    hookDefinition: { actionview: "CONVERGEABLE hook-definitions-scored-in-the-rails-units" },
+    armThrow: { "rails-dom-testing": "CONVERGEABLE arm-throw-enroll-all" },
+    inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all",
+    inlinedFromTags: { "rails-dom-testing": "CONVERGEABLE inlined-from-tags-enroll-all" },
+    testGates: "CONVERGEABLE test-gates-enroll-all",
+  },
   unportedFiles: [
     {
       pattern: "template/handlers/erb/erubi.rb",

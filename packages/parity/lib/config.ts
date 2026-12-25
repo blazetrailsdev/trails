@@ -51,7 +51,19 @@ export interface ParityPackage {
    * `parity/` in the `packages/<dir>/` the `tsRoot` sits under.
    */
   registerDir?: string;
+  /**
+   * How the extra-surface gate holds the unit (`extra-surface-mark.ts`).
+   * Omitted, a compared unit is held to its mark row, and a TS-only one is not held.
+   */
+  extraSurface?: ExtraSurfaceMode;
+  /** Its class paths are seated beside each class, not in a table: `parity:class-paths`. */
+  classPathSeats?: boolean;
+  /** Its extras are credited from its own Ruby names, not every gem's. */
+  ownMovedCredit?: boolean;
 }
+
+const EXTRA_SURFACE_MODES: readonly unknown[] = ["tagged-only", "rowless"];
+export type ExtraSurfaceMode = "tagged-only" | "rowless";
 
 export interface SkipGroup {
   /** Why every name in this group is skipped. */
@@ -181,6 +193,13 @@ const PARITY_GATES = [
   "rubyCompatCalls",
   "namingShape",
   "callArgsNaming",
+  "armThrow",
+  "paramNames",
+  "extraSurface",
+  "extraSurfaceAllowed",
+  "inlinedFromBucket",
+  "inlinedFromTags",
+  "testGates",
 ] as const;
 
 /**
@@ -193,6 +212,13 @@ const PARITY_GATES = [
  * - `rubyCompatCalls`: `parity:api:calls:ruby-compat` (RFC 0129).
  * - `namingShape`: `parity:api:naming-shape` (RFC 0208).
  * - `callArgsNaming`: the `naming` call-argument rows (RFC 0153).
+ * - `armThrow`: `parity:api:arms:throws`, the missing-`throw` mark (RFC 0113).
+ * - `paramNames`: `parity:api:params` (RFC 0126) and `parity:api:blocks`.
+ * - `extraSurface`: `parity:api:extra:gate` (RFC 0117).
+ * - `extraSurfaceAllowed`: that gate's `allowed` count.
+ * - `inlinedFromBucket`: that gate's `inlinedFrom` count.
+ * - `inlinedFromTags`: the missing-tag arm of `parity:api:inlined`.
+ * - `testGates`: the gate-mismatch zero of `parity:test --check`.
  */
 export type ParityGate = (typeof PARITY_GATES)[number];
 
@@ -414,6 +440,9 @@ export function mergePackageConventions(
 }
 
 const UNIT_KEYS: Record<keyof ParityPackage, "string" | "boolean" | "strings"> = {
+  extraSurface: "string",
+  classPathSeats: "boolean",
+  ownMovedCredit: "boolean",
   name: "string",
   tsRoot: "string",
   testRoot: "string",
@@ -478,6 +507,11 @@ function checkExempt(exempt: unknown, units: unknown, problems: string[]): void 
         checkReceipt(receipt, `exempt.${gate}.${unit}`);
       }
   }
+  const held = exempt.extraSurface;
+  for (const unit of Array.isArray(units) ? units : [])
+    if (isPlainObject(unit) && unit.extraSurface !== undefined && held !== undefined)
+      if (!isPlainObject(held) || Object.hasOwn(held, String(unit.name)))
+        problems.push(`exempt.extraSurface: \`${unit.name}\` sets the mode that gate holds it in`);
 }
 
 /**
@@ -512,6 +546,8 @@ export function validatePackageParityConfig(value: unknown, file: string): Packa
       if (typeof unit.name !== "string") problems.push(`${where}.name: required`);
       if (typeof unit.tsRoot !== "string") problems.push(`${where}.tsRoot: required`);
       checkKeys(unit, UNIT_KEYS, where, problems);
+      if (typeof unit.extraSurface === "string" && !EXTRA_SURFACE_MODES.includes(unit.extraSurface))
+        problems.push(`${where}.extraSurface: expected ${EXTRA_SURFACE_MODES.join(" or ")}`);
     });
   if (value.unportedFiles !== undefined) {
     if (!Array.isArray(value.unportedFiles)) problems.push("`unportedFiles` must be an array");

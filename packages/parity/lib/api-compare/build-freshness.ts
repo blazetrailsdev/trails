@@ -269,10 +269,11 @@ async function staleProjects(roots: readonly PackageRoots[]): Promise<StaleProje
  * commit's totals with nothing to signal it — the same stale baseline the build
  * guard exists to stop, one step further downstream.
  *
- * mtimes ARE the right oracle here, unlike for `dist`: the manifest is written
- * by a local run that just read those sources, never restored from an archive,
- * so nothing can rewind its timestamp below theirs. Missing manifests are not
- * stale; the caller already has a better error for that.
+ * The oracle is the {@link sourceDigest} recorded beside the manifest, taken
+ * before the extraction reads a source. The manifest's mtime is not one: a
+ * rebase that lands while an extraction runs leaves a manifest of the old
+ * sources that is newer than the new ones. With no digest, mtimes decide. Missing
+ * manifests are not stale; the caller already has a better error for that.
  */
 export async function manifestIsStale(
   manifestPath: string,
@@ -284,16 +285,12 @@ export async function manifestIsStale(
   } catch {
     return false;
   }
-  const newest = await Promise.all(roots.map((root) => newestSourceMtime(root.srcDir)));
-  const newestSource = newest.reduce((a, b) => (b > a ? b : a), 0);
-  if (newestSource <= manifestMtime) return false;
-  let recorded: string;
-  try {
-    recorded = (await fs.readFile(sourceDigestPath(manifestPath), "utf-8")).trim();
-  } catch {
-    return true;
+  const recorded = await fs.readFile(sourceDigestPath(manifestPath), "utf-8").catch(() => null);
+  if (recorded === null) {
+    const newest = await Promise.all(roots.map((root) => newestSourceMtime(root.srcDir)));
+    return newest.some((mtime) => mtime > manifestMtime);
   }
-  return recorded !== (await sourceDigest(roots));
+  return recorded.trim() !== (await sourceDigest(roots));
 }
 
 /**
@@ -308,7 +305,7 @@ export function sourceDigestPath(manifestPath: string): string {
 }
 
 /**
- * A content digest over the same `.ts` sources {@link manifestIsStale} reads
+ * A content digest over the same `.ts` sources {@link newestSourceMtime} reads
  * mtimes from, keyed by repo-independent relative path, so a renamed, added or
  * deleted file moves it and a touched one does not. A {@link CONSTANT_TABLE}
  * is not a source.

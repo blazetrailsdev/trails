@@ -14,7 +14,7 @@
  * arel is enrolled first because it is already at zero (PRs #7123 and #7148
  * between them fixed all 16 of its renames), so the gate starts armed rather
  * than budgeted. Every other package is measured and reported and joins by its
- * own burndown story — widening GATED_PACKAGES without one is the same
+ * own burndown story — dropping its `paramNames` exemption without one is the same
  * not-mechanical step the extra-surface mark warns about.
  *
  * Hard rules: no node:* imports, no process.*, async fs only, no third-party
@@ -22,41 +22,14 @@
  */
 
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
-import { enrolledHere } from "./config.js";
+import { gatedPackages } from "./config.js";
 import { parityConfig } from "../root.js";
 
 /** The gate key of each package's `param-name-mark.json`. */
 export const MARK_GATE = "param-name";
 
 /** The packages this gate covers — see the module comment. */
-export const GATED_PACKAGES = enrolledHere([
-  "abstractcontroller",
-  "actioncable",
-  "actioncontroller",
-  "actiondispatch",
-  "actionview",
-  "activemodel",
-  "activerecord",
-  "activesupport",
-  "arel",
-  "bcrypt",
-  "builder",
-  "chronic",
-  "did-you-mean",
-  "et-orbi",
-  "raabro",
-  "zeitwerk",
-  "fugit",
-  "globalid",
-  "listen",
-  "marcel",
-  "mini-magick",
-  "rack",
-  "rails-dom-testing",
-  "trailties",
-  "useragent",
-  "connection-pool",
-]);
+export const GATED_PACKAGES = gatedPackages("paramNames");
 
 export interface PackageMark {
   /** Every param-name row in the package. */

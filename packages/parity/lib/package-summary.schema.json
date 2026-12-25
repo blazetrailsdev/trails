@@ -4,6 +4,18 @@
   "title": "package-summary.json",
   "description": "The frozen contract trailmap's package pages read (RFC 0285 \u00a7 \"The frozen contract\"). Mirrors `Summary` in package-summary.ts.",
   "definitions": {
+    "coverage": {
+      "type": "object",
+      "required": ["state", "enrollment"],
+      "properties": {
+        "state": {
+          "enum": ["enrolled", "not-enrolled", "not-run"]
+        },
+        "enrollment": {
+          "type": ["string", "null"]
+        }
+      }
+    },
     "ratio": {
       "type": "object",
       "required": ["matched", "total"],
@@ -61,6 +73,7 @@
     "package": {
       "type": "object",
       "required": [
+        "coverage",
         "name",
         "railsCounterpart",
         "vendorSource",
@@ -74,6 +87,23 @@
         "permanentSkips"
       ],
       "properties": {
+        "coverage": {
+          "type": "object",
+          "required": [
+            "callMismatchesExclude",
+            "callArgsBaseline",
+            "rubyCompatBaseline",
+            "extraSurface",
+            "sends",
+            "params",
+            "predicates",
+            "api",
+            "tests"
+          ],
+          "additionalProperties": {
+            "$ref": "#/definitions/coverage"
+          }
+        },
         "name": {
           "type": "string"
         },
@@ -297,8 +327,11 @@
     }
   },
   "type": "object",
-  "required": ["packages", "tagSites", "files", "claudeSections"],
+  "required": ["scope", "packages", "tagSites", "files", "claudeSections"],
   "properties": {
+    "scope": {
+      "enum": ["full", "scoped"]
+    },
     "packages": {
       "type": "array",
       "items": {

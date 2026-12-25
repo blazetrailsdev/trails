@@ -3,10 +3,17 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 export default {
   sources: [{ name: "rails", version: "v8.1.4.1" }],
   units: [
-    { name: "activerecord", tsRoot: "packages/activerecord/lib", testRoot: "packages/activerecord/test/cases/", testGlobs: ["packages/activerecord/test/**/*.test.ts", "packages/activerecord/test/**/behaviors/*-behavior.ts"], privates: true },
+    { name: "activerecord", tsRoot: "packages/activerecord/lib", testRoot: "packages/activerecord/test/cases/", testGlobs: ["packages/activerecord/test/**/*.test.ts", "packages/activerecord/test/**/behaviors/*-behavior.ts"], privates: true, extraSurface: "rowless" },
     { name: "activerecord-test-support", tsRoot: "packages/activerecord/test/support" },
   ],
-  exempt: { hookDefinition: { activerecord: "CONVERGEABLE hook-definitions-scored-in-the-rails-units" } },
+  exempt: {
+    hookDefinition: { activerecord: "CONVERGEABLE hook-definitions-scored-in-the-rails-units" },
+    paramNames: { "activerecord-test-support": "CONVERGEABLE param-names-enroll-all" },
+    extraSurface: { "activerecord-test-support": "CONVERGEABLE extra-surface-enroll-all" },
+    inlinedFromBucket: { activerecord: "CONVERGEABLE inlined-from-bucket-enroll-all" },
+    inlinedFromTags: { "activerecord-test-support": "CONVERGEABLE inlined-from-tags-enroll-all" },
+    testGates: { "activerecord-test-support": "CONVERGEABLE test-gates-enroll-all" },
+  },
   unportedFiles: [
     {
       testFile: "normalized_attribute_test.rb",

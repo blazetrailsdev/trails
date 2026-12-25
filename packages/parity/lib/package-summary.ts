@@ -22,7 +22,9 @@
  * run, so a renamed heading cannot strand its citations.
  *
  * The params and predicates figures read `packages/parity/lib/api-compare/output/`, which
- * `pnpm parity:api` writes; without it they are `null`, never 0.
+ * `pnpm parity:api` writes; without it they are `null`, never 0. `coverage` says
+ * per gate whether a package's figure was measured, and `scope` whether an output
+ * came from a `--package` run, which {@link main} refuses without `--allow-scoped`.
  *
  * Hard rules: no node:* imports, no process.*, async fs only.
  */
@@ -32,8 +34,9 @@ import * as path from "path";
 import ts from "typescript-5";
 import { ROOT_DIR, parityConfig } from "./root.js";
 import { lineLeadingTag } from "../eslint/jsdoc-tag-line.mjs";
-import { SOURCES } from "./vendored.js";
+import { SOURCES, testPathsManifest } from "./vendored.js";
 import {
+  PACKAGES,
   PACKAGE_DIR_OVERRIDES,
   ROOT_PACKAGE_DIRS,
   ROOT_PACKAGE_NAME,
@@ -42,11 +45,13 @@ import {
   ROOT_DIR as API_ROOT_DIR,
 } from "./api-compare/config.js";
 import { packageRegisterDirs, readPackageMarks } from "./api-compare/baseline-json.js";
+import { GATED_PACKAGES as EXTRA_SURFACE_GATED } from "./api-compare/extra-surface-mark.js";
+import { GATED_PACKAGES as PARAM_NAME_GATED } from "./api-compare/param-name-mark.js";
 import { rowsOfKind } from "./api-compare/call-mismatch-baseline.js";
 import type { RowKind } from "./api-compare/call-mismatch-baseline.js";
 import { measure as measureSends } from "./send-count.js";
 import { TOOLING_PACKAGES } from "./tooling-packages.js";
-import { configOutputDir, packageFolders } from "./config.js";
+import { configOutputDir, enrolledUnits, packageFolders } from "./config.js";
 import { outputDir } from "./output-dir.js";
 
 export const description = "write the per-package summary trailmap's package pages read";
@@ -103,6 +108,30 @@ export interface Ratio {
   total: number;
 }
 
+export type CoveredGate =
+  | "callMismatchesExclude"
+  | "callArgsBaseline"
+  | "rubyCompatBaseline"
+  | "extraSurface"
+  | "sends"
+  | "params"
+  | "predicates"
+  | "api"
+  | "tests";
+
+/**
+ * `enrolled`: the gate holds a unit of the package's directory; the rows of one it
+ * exempts there (`racc` in `ruby-compat`) still count in the figure. `not-run`: it
+ * holds the package, but no output read here measured every unit it holds.
+ */
+export type CoverageState = "enrolled" | "not-enrolled" | "not-run";
+
+export interface Coverage {
+  state: CoverageState;
+  /** What enrolls a package: a gate of the package configs, or a `vendor/sources.ts` field. */
+  enrollment: string | null;
+}
+
 export interface PackageSummary {
   name: string;
   railsCounterpart: string | null;
@@ -122,6 +151,7 @@ export interface PackageSummary {
   params: Ratio | null;
   predicates: Ratio | null;
   permanentSkips: Record<string, SkipTest[]>;
+  coverage: Record<CoveredGate, Coverage>;
 }
 
 export interface FileRow {
@@ -144,6 +174,8 @@ export interface FileRow {
 }
 
 export interface Summary {
+  /** `scoped` when an output read here was written by a `--package` run. */
+  scope: "full" | "scoped";
   packages: PackageSummary[];
   tagSites: TagSite[];
   files: FileRow[];
@@ -401,7 +433,25 @@ export function testsExcludedReasonOf(dir: string): string | null {
   return entriesOf(dir).find((e) => e.p.compareTests === false)?.p.testsExcludedReason ?? null;
 }
 
+/**
+ * The state of a gate holding `held` for the package whose units are `units`.
+ * `measured` is the units an output covers, or `null` where the figure is read
+ * from the tree.
+ */
+function coverageOf(
+  enrollment: string,
+  held: readonly string[],
+  units: readonly string[],
+  measured: readonly string[] | null,
+): Coverage {
+  const own = units.filter((unit) => held.includes(unit));
+  if (own.length === 0) return { state: "not-enrolled", enrollment };
+  const ran = measured === null || own.every((unit) => measured.includes(unit));
+  return { state: ran ? "enrolled" : "not-run", enrollment };
+}
+
 interface ApiComparison {
+  scopedTo?: string | null;
   results: {
     package: string;
     paramNames?: { compared: number };
@@ -419,6 +469,7 @@ interface ApiComparison {
 }
 
 interface TestComparison {
+  scopedTo?: string | null;
   results: {
     package: string;
     files: {
@@ -544,8 +595,14 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
     path.join(outputDir("test-compare", root), "convention-comparison.json"),
   );
   const paramArtifact = await readJson<{
+    packages: string[];
     mismatches: { package: string; rubyFile: string; rubyName: string }[];
   }>(path.join(outputDir("api-compare", root), "param-name-mismatches.json"));
+
+  const compared = comparison?.results.map((r) => r.package) ?? [];
+  const tested = testComparison?.results.map((r) => r.package) ?? [];
+  const testUnits = Object.keys(testPathsManifest());
+  const rubyCompat = enrolledUnits(parityConfig, "rubyCompatCalls");
 
   const single = folders.get(ROOT_PACKAGE_NAME ?? "") === root;
   const [sourceDir, testDir = sourceDir] = single ? ROOT_PACKAGE_DIRS : ["lib", "."];
@@ -580,6 +637,7 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
     }
 
     const keys = (k: string) => packageDirOf(k) === name;
+    const units = parityConfig.packages.map((unit) => unit.name).filter(keys);
     const ownRows = baseline.filter((r) => keys(r.package));
     const extra = Object.entries(extraMark).filter(([k]) => keys(k));
     const results = comparison?.results.filter((r) => keys(r.package)) ?? [];
@@ -626,13 +684,37 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
         ? { matched: predicateTotal - predicateMismatched, total: predicateTotal }
         : null,
       permanentSkips,
+      coverage: {
+        callMismatchesExclude: coverageOf("compareApi", PACKAGES, units, null),
+        callArgsBaseline: coverageOf("compareApi", PACKAGES, units, null),
+        rubyCompatBaseline: coverageOf("rubyCompatCalls", rubyCompat, units, null),
+        extraSurface: coverageOf("extraSurface", EXTRA_SURFACE_GATED, units, null),
+        sends: { state: "enrolled", enrollment: null },
+        params: coverageOf("paramNames", PARAM_NAME_GATED, units, paramArtifact?.packages ?? []),
+        predicates: coverageOf("compareApi", PACKAGES, units, compared),
+        api: coverageOf("compareApi", PACKAGES, units, compared),
+        tests: coverageOf("compareTests", testUnits, units, tested),
+      },
     });
   }
-  return { packages, tagSites, files: fileRows(comparison, testComparison), claudeSections };
+  const scoped = [comparison, testComparison].some((output) => output?.scopedTo != null);
+  return {
+    scope: scoped ? "scoped" : "full",
+    packages,
+    tagSites,
+    files: fileRows(comparison, testComparison),
+    claudeSections,
+  };
 }
 
-export async function main(_argv: readonly string[] = [], root = ROOT_DIR): Promise<string> {
+export async function main(argv: readonly string[] = [], root = ROOT_DIR): Promise<string> {
   const summary = await summarize(root);
+  if (summary.scope === "scoped" && !argv.includes("--allow-scoped")) {
+    throw new Error(
+      "package-summary: the parity:api or parity:test output is of one package (--package). " +
+        "Rerun both over every package, or pass --allow-scoped to write a summary marked `scoped`.",
+    );
+  }
   const out = path.join(root, OUTPUT_PATH);
   await fs.mkdir(path.dirname(out), { recursive: true });
   await fs.writeFile(out, JSON.stringify(summary, null, 2) + "\n");

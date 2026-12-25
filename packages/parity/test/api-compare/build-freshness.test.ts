@@ -406,6 +406,19 @@ describe("manifestIsStale", () => {
     expect(await manifestIsStale(manifest, roots)).toBe(true);
   });
 
+  it("is true when a rebase landed while the extraction ran, though the manifest is newer", async () => {
+    const root = mkTmp();
+    const packagesDir = path.join(root, "packages");
+    const pkg = agedPackage(packagesDir, "solid-queue", 1000);
+    const roots = [rootFor(packagesDir, "solid-queue")];
+    const manifest = writeManifest(root, 5000);
+    fs.writeFileSync(sourceDigestPath(manifest), `${await sourceDigest(roots)}\n`);
+    fs.writeFileSync(path.join(pkg, "src", "batch.ts"), "export class Batch {}\n");
+    ageTree(path.join(pkg, "src"), new Date(2000 * 1000));
+
+    expect(await manifestIsStale(manifest, roots)).toBe(true);
+  });
+
   it("is false when the manifest does not exist", async () => {
     const root = mkTmp();
     const packagesDir = path.join(root, "packages");

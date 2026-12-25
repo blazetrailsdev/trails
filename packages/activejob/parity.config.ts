@@ -4,7 +4,8 @@ const GEM_ADAPTER = "a thin shim over a Ruby gem's client with no Node counterpa
 
 export default {
   sources: [{ name: "rails", version: "v8.1.4.1" }],
-  units: [{ name: "activejob", tsRoot: "packages/activejob/lib", testRoot: "packages/activejob/test/", privates: true }],
+  units: [{ name: "activejob", tsRoot: "packages/activejob/lib", testRoot: "packages/activejob/test/", privates: true, classPathSeats: true }],
+  exempt: { armThrow: "CONVERGEABLE arm-throw-enroll-all", paramNames: "CONVERGEABLE param-names-enroll-all", extraSurface: "CONVERGEABLE extra-surface-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   unportedFiles: [
     {
       pattern: "queue_adapters/backburner_adapter.rb",

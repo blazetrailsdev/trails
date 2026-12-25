@@ -11,9 +11,18 @@ export default {
   ],
   units: [
     { name: "racc", tsRoot: "packages/ruby-compat/lib/racc", testRoot: "packages/ruby-compat/test/racc/", testGlobs: ["packages/ruby-compat/test/racc/**/*.test.ts"] },
-    { name: "ruby-compat", tsRoot: "packages/ruby-compat/lib", testRoot: "packages/ruby-compat/test/" },
+    { name: "ruby-compat", tsRoot: "packages/ruby-compat/lib", testRoot: "packages/ruby-compat/test/", extraSurface: "tagged-only" },
   ],
-  exempt: { rubyCompatCalls: { "ruby-compat": "PERMANENT" }, callArgsNaming: { "ruby-compat": "PERMANENT" } },
+  exempt: {
+    rubyCompatCalls: { "ruby-compat": "PERMANENT" },
+    callArgsNaming: { "ruby-compat": "PERMANENT" },
+    armThrow: { racc: "CONVERGEABLE arm-throw-enroll-all" },
+    paramNames: { racc: "CONVERGEABLE param-names-enroll-all" },
+    extraSurface: { racc: "CONVERGEABLE extra-surface-enroll-all" },
+    inlinedFromTags: { racc: "CONVERGEABLE inlined-from-tags-enroll-all" },
+    testGates: "CONVERGEABLE test-gates-enroll-all",
+    extraSurfaceAllowed: { "ruby-compat": "PERMANENT" },
+  },
   unportedFiles: [
     ...COMPILER_FILES.map((file) => ({
       pattern: `/${file}`,

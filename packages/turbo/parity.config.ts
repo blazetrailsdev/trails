@@ -3,6 +3,7 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 export default {
   sources: [{ name: "turbo-rails", version: "v2.0.23" }],
   units: [{ name: "turbo-rails", tsRoot: "packages/turbo/lib", testRoot: "packages/turbo/test/", testGlobs: ["packages/turbo/test/**/*.test.ts"] }],
+  exempt: { armThrow: "CONVERGEABLE arm-throw-enroll-all", paramNames: "CONVERGEABLE param-names-enroll-all", extraSurface: "CONVERGEABLE extra-surface-enroll-all", inlinedFromTags: "CONVERGEABLE inlined-from-tags-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   conventions: {
     rubyFileTsOverrideGroups: [
       {

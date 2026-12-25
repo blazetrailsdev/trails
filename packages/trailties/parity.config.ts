@@ -6,6 +6,7 @@ const VITE = 'PERMANENT: docs/porting/out-of-scope.md § "importmap-rails and pr
 export default {
   sources: [{ name: "rails", version: "v8.1.4.1" }],
   units: [{ name: "trailties", tsRoot: "packages/trailties/lib", testRoot: "packages/trailties/test/", privates: true }],
+  exempt: { extraSurface: "CONVERGEABLE extra-surface-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   unportedFiles: [
     {
       pattern: "api/generator.rb",

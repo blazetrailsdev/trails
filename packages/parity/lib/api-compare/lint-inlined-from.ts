@@ -41,7 +41,7 @@ import {
   OUTPUT_DIR,
   ROOT_DIR,
   apiComparePackageRoots,
-  enrolledHere,
+  gatedPackages,
   packageSrcDir,
 } from "./config.js";
 import { sourceDigest, sourceDigestPath } from "./build-freshness.js";
@@ -62,57 +62,7 @@ export const description =
  * The packages whose missing-tag arm gates. Only-grow: a package joins in the
  * PR that converts its constructors, and none leaves to turn a red run green.
  */
-export const MISSING_TAG_PACKAGES = enrolledHere([
-  "actioncable",
-  "actioncontroller",
-  "actiondispatch",
-  "actionview",
-  "activerecord",
-  "activejob",
-  "activesupport",
-  "i18n",
-  "rack",
-  "rack-test",
-  "thor",
-  "trailties",
-  "warden",
-  "rack-attack",
-  "rack-timeout",
-  "redis",
-  "dalli",
-  "controller-testing",
-  "hashie",
-  "omniauth",
-  "omniauth-rails-csrf-protection",
-  "omniauth-openid",
-  "omniauth-oauth2",
-  "rack-openid",
-  "oauth2",
-  "snaky-hash",
-  "auth-sanitizer",
-  "crass",
-  "lograge",
-  "lines",
-  "logstash-event",
-  "letter-opener",
-  "letter-opener-web",
-  "responders",
-  "pundit",
-  "rotp",
-  "sanitize",
-  "devise",
-  "devise-i18n",
-  "trails-i18n",
-  "devise-invitable",
-  "devise-passwordless",
-  "devise-security",
-  "devise-two-factor",
-  "paper-trail",
-  "strong-migrations",
-  "rails-email-validator",
-  "useragent",
-  "connection-pool",
-]);
+export const MISSING_TAG_PACKAGES = gatedPackages("inlinedFromTags");
 
 export interface InlinedFromFinding {
   package: string;

@@ -2,11 +2,13 @@ import * as path from "path";
 
 import { ROOT_DIR, parityConfig } from "../root.js";
 import {
-  isTrails,
+  enrolledUnits,
   libPathsFromConfig,
   packageDir,
   packageRegisterDir,
   type ParityConfig,
+  type ParityGate,
+  type ParityPackage,
 } from "../config.js";
 import { generatedManifestDir, outputDir } from "../output-dir.js";
 
@@ -209,14 +211,17 @@ export function bodyPinsLabel(dir: string): string {
   return `${ROOT_PACKAGE ? "" : `packages/${dir}/`}parity/body-pins.json`;
 }
 
-/** `trails` in the trails repository, whose packages it names; none elsewhere. */
-export function trailsOnly(trails: readonly string[]): readonly string[] {
-  return isTrails(ROOT_DIR) ? trails : [];
+/** The compared packages `gate` holds: every one no package config exempts from it. */
+export function gatedPackages(gate: ParityGate): readonly string[] {
+  return enrolledUnits(parityConfig, gate).filter((name) => PACKAGES.includes(name));
 }
 
-/** The packages a gate holds: its list in trails, every compared one elsewhere. */
-export function enrolledHere(trails: readonly string[]): readonly string[] {
-  return isTrails(ROOT_DIR) ? trails : PACKAGES;
+/** The units whose package config sets `key` to `value`. */
+export function unitsWith<K extends keyof ParityPackage>(
+  key: K,
+  value: ParityPackage[K],
+): readonly string[] {
+  return parityConfig.packages.filter((unit) => unit[key] === value).map((unit) => unit.name);
 }
 
 /** The root-relative source and test directories of {@link ROOT_PACKAGE_NAME}, else none. */

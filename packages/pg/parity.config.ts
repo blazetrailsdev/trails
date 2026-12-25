@@ -8,7 +8,8 @@ const PG_LIBRARY_VERSION_REASON = '`PG.library_version` is `PQlibVersion()` and 
 
 export default {
   sources: [{ name: "pg", version: "v1.6.3" }],
-  units: [{ name: "pg", tsRoot: "packages/pg/lib", testRoot: "packages/pg/test/", privates: true }],
+  units: [{ name: "pg", tsRoot: "packages/pg/lib", testRoot: "packages/pg/test/", privates: true, ownMovedCredit: true }],
+  exempt: { paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", inlinedFromTags: "CONVERGEABLE inlined-from-tags-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   unportedFiles: [
     { pattern: "/basic_type_map_based_on_result.rb", package: "pg", reason: NOT_CALLED },
     { pattern: "/basic_type_map_for_queries.rb", package: "pg", reason: NOT_CALLED },

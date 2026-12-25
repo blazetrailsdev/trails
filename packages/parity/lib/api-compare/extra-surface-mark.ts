@@ -112,7 +112,7 @@
  */
 
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
-import { enrolledHere, trailsOnly } from "./config.js";
+import { gatedPackages, unitsWith } from "./config.js";
 import { parityConfig } from "../root.js";
 import { serializeBaseline } from "./baseline-json.js";
 
@@ -140,7 +140,9 @@ export type InternalMarks = Record<string, number>;
  * Gated packages whose `novel` is still a number to burn down rather than a
  * rule to hold, so the mark's value governs both dimensions.
  */
-export const COUNTED_PACKAGES = enrolledHere(["pg"]);
+export const COUNTED_PACKAGES = gatedPackages("extraSurface").filter((name) =>
+  unitsWith("extraSurface", undefined).includes(name),
+);
 
 /**
  * Gated packages whose `novel` is pinned at the constant 0 regardless of what
@@ -148,84 +150,14 @@ export const COUNTED_PACKAGES = enrolledHere(["pg"]);
  * a row, because `total` stays gated in both modes. Only-grow: a package joins
  * on reaching zero and never leaves.
  */
-export const TAGGED_ONLY_PACKAGES = trailsOnly([
-  "actioncontroller",
-  "actiondispatch",
-  "actionview",
-  "i18n",
-  "ruby-compat",
-]);
+export const TAGGED_ONLY_PACKAGES = unitsWith("extraSurface", "tagged-only");
 
 /**
  * Gated packages pinned at the constant 0 in BOTH `novel` and `total`, which
  * therefore carry no mark row — see ROWLESS MODE in the module comment.
  * Only-grow, like {@link TAGGED_ONLY_PACKAGES}.
  */
-export const ROWLESS_PACKAGES = trailsOnly([
-  "abstractcontroller",
-  "actioncable",
-  "actionpackversion",
-  "activemodel",
-  "activerecord",
-  "arel",
-  "autolink",
-  "bcrypt",
-  "builder",
-  "chronic",
-  "did-you-mean",
-  "et-orbi",
-  "raabro",
-  "zeitwerk",
-  "fugit",
-  "globalid",
-  "listen",
-  "marcel",
-  "mini-magick",
-  "rack",
-  "rack-attack",
-  "rack-timeout",
-  "rack-cache",
-  "redis",
-  "dalli",
-  "rack-session",
-  "rack-test",
-  "rackup",
-  "rails-dom-testing",
-  "thor",
-  "useragent",
-  "connection-pool",
-  "warden",
-  "controller-testing",
-  "hashie",
-  "omniauth",
-  "omniauth-rails-csrf-protection",
-  "omniauth-openid",
-  "omniauth-oauth2",
-  "rack-openid",
-  "oauth2",
-  "snaky-hash",
-  "auth-sanitizer",
-  "crass",
-  "lograge",
-  "lines",
-  "logstash-event",
-  "letter-opener",
-  "letter-opener-web",
-  "responders",
-  "pundit",
-  "rotp",
-  "sanitize",
-  "devise",
-  "devise-i18n",
-  "trails-i18n",
-  "devise-invitable",
-  "devise-passwordless",
-  "devise-security",
-  "devise-two-factor",
-  "paper-trail",
-  "strong-migrations",
-  "rails-email-validator",
-]);
+export const ROWLESS_PACKAGES = unitsWith("extraSurface", "rowless");
 
 /**
  * The packages this gate covers, in either mode. Everything else is measured
@@ -244,7 +176,9 @@ export const GATED_PACKAGES: readonly string[] = [
  * until its own burndown, exactly like `novel`'s enrollment: only-grow, and no
  * package leaves to turn a red run green.
  */
-export const INLINED_FROM_PACKAGES = enrolledHere(["arel"]);
+export const INLINED_FROM_PACKAGES = gatedPackages("inlinedFromBucket").filter((name) =>
+  GATED_PACKAGES.includes(name),
+);
 
 /**
  * The dimensions every mark row carries, compared by {@link exceedances},
@@ -264,7 +198,7 @@ const PINNED_DIMENSIONS = ["novel", "total"] as const;
  * puts a receipt on every export, so a receipted addition is mark-neutral and
  * `allowed` grows with the package. Their rows carry no `allowed`.
  */
-export const UNGATED_ALLOWED_PACKAGES = trailsOnly(["ruby-compat"]);
+export const UNGATED_ALLOWED_PACKAGES = Object.keys(parityConfig.exempt.extraSurfaceAllowed ?? {});
 
 /** The dimensions gated for one package — see {@link INLINED_FROM_PACKAGES}. */
 function dimensionsFor(

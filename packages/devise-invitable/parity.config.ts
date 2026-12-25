@@ -33,8 +33,10 @@ export default {
       name: "devise-invitable",
       tsRoot: "packages/devise-invitable/lib",
       testRoot: "packages/devise-invitable/test/",
+      extraSurface: "rowless",
     },
   ],
+  exempt: { paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   conventions: {
     scopedSkipGroups: [
       {

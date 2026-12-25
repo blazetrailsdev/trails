@@ -24,6 +24,11 @@ import {
 } from "../lib/config.js";
 import { SOURCES } from "../../../vendor/sources.js";
 import { libPathsManifest } from "../lib/vendored.js";
+import { GATED_PACKAGES as ARM_THROW } from "../lib/api-compare/arm-throw-mark.js";
+import { GATED_PACKAGES, INLINED_FROM_PACKAGES } from "../lib/api-compare/extra-surface-mark.js";
+import { MISSING_TAG_PACKAGES } from "../lib/api-compare/lint-inlined-from.js";
+import { GATED_PACKAGES as PARAM_NAMES } from "../lib/api-compare/param-name-mark.js";
+import { GATE_ENFORCED_PACKAGES } from "../lib/test-compare/compare.js";
 import { activeVersion } from "../lib/vendored-sources.js";
 import parityConfig from "../../../parity.config.js";
 
@@ -185,6 +190,53 @@ describe("package sources and marks", () => {
   });
 });
 
+const HELD: Record<string, [Iterable<string>, string]> = {
+  inlinedFromBucket: [INLINED_FROM_PACKAGES, "arel"],
+  testGates: [GATE_ENFORCED_PACKAGES, "activerecord"],
+  armThrow: [
+    ARM_THROW,
+    `abstractcontroller actioncable actioncontroller actiondispatch actionpackversion
+     actionview activemodel activerecord activerecord-test-support activesupport arel
+     auth-sanitizer bcrypt connection-pool controller-testing crass dalli devise devise-i18n
+     devise-invitable devise-passwordless devise-security devise-two-factor did-you-mean
+     globalid hashie i18n letter-opener letter-opener-web lines lograge logstash-event mysql2
+     oauth2 omniauth omniauth-oauth2 omniauth-openid omniauth-rails-csrf-protection paper-trail
+     pg pundit rack rack-attack rack-openid rack-session rack-test rack-timeout
+     rails-email-validator redis responders rotp sanitize snaky-hash sqlite3 strong-migrations
+     thor trails-i18n trailties useragent warden`,
+  ],
+  paramNames: [
+    PARAM_NAMES,
+    `abstractcontroller actioncable actioncontroller actiondispatch actionview activemodel
+     activerecord activesupport arel bcrypt builder chronic connection-pool did-you-mean
+     et-orbi fugit globalid listen marcel mini-magick raabro rack rails-dom-testing trailties
+     useragent zeitwerk`,
+  ],
+  extraSurface: [
+    GATED_PACKAGES,
+    `abstractcontroller actioncable actioncontroller actiondispatch actionpackversion
+     actionview activemodel activerecord arel auth-sanitizer autolink bcrypt builder chronic
+     connection-pool controller-testing crass dalli devise devise-i18n devise-invitable
+     devise-passwordless devise-security devise-two-factor did-you-mean et-orbi fugit globalid
+     hashie i18n letter-opener letter-opener-web lines listen lograge logstash-event marcel
+     mini-magick oauth2 omniauth omniauth-oauth2 omniauth-openid omniauth-rails-csrf-protection
+     paper-trail pg pundit raabro rack rack-attack rack-cache rack-openid rack-session
+     rack-test rack-timeout rackup rails-dom-testing rails-email-validator redis responders
+     rotp ruby-compat sanitize snaky-hash strong-migrations thor trails-i18n useragent warden
+     zeitwerk`,
+  ],
+  inlinedFromTags: [
+    MISSING_TAG_PACKAGES,
+    `actioncable actioncontroller actiondispatch actionview activejob activerecord
+     activesupport auth-sanitizer connection-pool controller-testing crass dalli devise
+     devise-i18n devise-invitable devise-passwordless devise-security devise-two-factor hashie
+     i18n letter-opener letter-opener-web lines lograge logstash-event oauth2 omniauth
+     omniauth-oauth2 omniauth-openid omniauth-rails-csrf-protection paper-trail pundit rack
+     rack-attack rack-openid rack-test rack-timeout rails-email-validator redis responders rotp
+     sanitize snaky-hash strong-migrations thor trails-i18n trailties useragent warden`,
+  ],
+};
+
 describe("gate exemptions", () => {
   const units = [
     { name: "a", tsRoot: "packages/a/lib" },
@@ -220,6 +272,23 @@ describe("gate exemptions", () => {
     );
   });
 
+  it("refuses an extra-surface mode the gate does not have", () => {
+    const unit = { ...units[0], extraSurface: "counted" };
+    expect(() => validatePackageParityConfig({ units: [unit] }, "x.ts")).toThrow(
+      "units[0].extraSurface: expected tagged-only or rowless",
+    );
+  });
+
+  it("refuses to exempt a unit from the extra-surface gate that sets its mode", () => {
+    const moded = [{ ...units[0], extraSurface: "rowless" }, units[1]];
+    const check = (extraSurface: unknown) => () =>
+      validatePackageParityConfig({ units: moded, exempt: { extraSurface } }, "x.ts");
+    const refused = "exempt.extraSurface: `a` sets the mode that gate holds it in";
+    expect(check("PERMANENT")).toThrow(refused);
+    expect(check({ a: "PERMANENT" })).toThrow(refused);
+    expect(check({ b: "PERMANENT" })).not.toThrow();
+  });
+
   it("exempts exactly these units: the set only shrinks", () => {
     const pinned = {
       rubyCompatCalls: ["ruby-compat"],
@@ -245,11 +314,16 @@ describe("gate exemptions", () => {
         "tzinfo",
         "warden",
       ],
+      extraSurfaceAllowed: ["ruby-compat"],
     };
-    const exempt = Object.entries(parityConfig.exempt).map(([gate, units]) => [
-      gate,
-      Object.keys(units).sort(),
-    ]);
+    const exempt = Object.entries(parityConfig.exempt)
+      .filter(([gate]) => !(gate in HELD))
+      .map(([gate, units]) => [gate, Object.keys(units).sort()]);
     expect(Object.fromEntries(exempt)).toEqual(pinned);
+  });
+
+  it.each(Object.keys(HELD))("%s holds exactly these units: the set only grows", (gate) => {
+    const [held, names] = HELD[gate];
+    expect([...held].sort()).toEqual(names.split(/\s+/));
   });
 });

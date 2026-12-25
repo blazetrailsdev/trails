@@ -15,9 +15,10 @@ export default {
       tsRoot: "packages/paper-trail/lib",
       testRoot: "packages/paper-trail/test/",
       privates: true,
+      extraSurface: "rowless",
     },
   ],
-  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units" },
+  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units", paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   conventions: {
     rubyFileTsOverrideGroups: [
       {

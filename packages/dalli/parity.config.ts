@@ -19,8 +19,8 @@ const TESTS = [
 
 export default {
   sources: [{ name: "dalli", version: "v5.5.0" }],
-  units: [{ name: "dalli", tsRoot: "packages/dalli/lib", testRoot: "packages/dalli/test/", privates: true }],
-  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units" },
+  units: [{ name: "dalli", tsRoot: "packages/dalli/lib", testRoot: "packages/dalli/test/", privates: true, extraSurface: "rowless" }],
+  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units", paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   unportedFiles: [...FILES.map((pattern) => ({ pattern, package: "dalli", reason: WIRE_LAYER })), ...TESTS.map((testFile) => ({ testFile, package: "dalli", reason: WIRE_LAYER }))],
   conventions: {
     scopedSkipGroups: [

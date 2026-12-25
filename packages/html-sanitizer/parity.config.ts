@@ -11,7 +11,14 @@ export default {
     { name: "rails-html-sanitizer", tsRoot: "packages/html-sanitizer/lib", testRoot: "packages/html-sanitizer/test/", testGlobs: ["packages/html-sanitizer/test/*.test.ts"] },
     { name: "loofah", tsRoot: "packages/html-sanitizer/lib/loofah", testRoot: "packages/html-sanitizer/test/loofah/", testGlobs: ["packages/html-sanitizer/test/loofah/**/*.test.ts"] },
   ],
-  exempt: { hookDefinition: { "rails-html-sanitizer": "CONVERGEABLE hook-definitions-scored-in-the-gem-units" } },
+  exempt: {
+    hookDefinition: { "rails-html-sanitizer": "CONVERGEABLE hook-definitions-scored-in-the-gem-units" },
+    armThrow: "CONVERGEABLE arm-throw-enroll-all",
+    paramNames: "CONVERGEABLE param-names-enroll-all",
+    extraSurface: "CONVERGEABLE extra-surface-enroll-all",
+    inlinedFromTags: "CONVERGEABLE inlined-from-tags-enroll-all",
+    testGates: "CONVERGEABLE test-gates-enroll-all",
+  },
   unportedFiles: [
     { testFile: "/html5/test_sanitizer.rb", package: "loofah", reason: NOT_YET_PORTED },
     { testFile: "/integration/test_helpers.rb", package: "loofah", reason: NOT_YET_PORTED },

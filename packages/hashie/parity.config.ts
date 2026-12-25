@@ -100,8 +100,8 @@ const SPECS = [
 
 export default {
   sources: [{ name: "hashie", version: "v5.2.0" }],
-  units: [{ name: "hashie", tsRoot: "packages/hashie/lib", testRoot: "packages/hashie/test/", privates: true }],
-  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units" },
+  units: [{ name: "hashie", tsRoot: "packages/hashie/lib", testRoot: "packages/hashie/test/", privates: true, extraSurface: "rowless", classPathSeats: true }],
+  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units", paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   unportedFiles: [...FILES.map((pattern) => ({ pattern, package: "hashie", reason: OUT_OF_CLOSURE })), ...SPECS.map((testFile) => ({ testFile, package: "hashie", reason: OUT_OF_CLOSURE }))],
   conventions: {
     scopedSkipGroups: [

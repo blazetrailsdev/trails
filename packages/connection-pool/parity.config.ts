@@ -8,6 +8,8 @@ export default {
       tsRoot: "packages/connection-pool/lib",
       testRoot: "packages/connection-pool/test/",
       privates: true,
+      extraSurface: "rowless",
     },
   ],
+  exempt: { inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
 } satisfies PackageParityConfig;

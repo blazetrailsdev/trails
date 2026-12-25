@@ -499,7 +499,38 @@ describe("package-summary", () => {
         "utf-8",
       ),
     );
-    expect(Object.keys(out)).toEqual(["packages", "tagSites", "files", "claudeSections"]);
+    expect(Object.keys(out)).toEqual(["scope", "packages", "tagSites", "files", "claudeSections"]);
+    expect(out.scope).toBe("full");
+  });
+
+  it("refuses scoped outputs, or marks the summary scoped under --allow-scoped", async () => {
+    const file = "packages/parity/lib/api-compare/output/api-comparison.json";
+    await write(file, JSON.stringify({ scopedTo: "activerecord", results: [] }));
+    await expect(main([], root)).rejects.toThrow(/one package \(--package\)/);
+    const summary = path.join(root, "packages/parity/lib/output/package-summary.json");
+    await expect(fs.stat(summary)).rejects.toThrow(/ENOENT/);
+    await main(["--allow-scoped"], root);
+    expect(JSON.parse(await fs.readFile(summary, "utf-8")).scope).toBe("scoped");
+  });
+
+  it("says per gate whether a package is enrolled, not enrolled or not run", async () => {
+    const states = async () => {
+      const [ar, minitest] = (await summarize(root)).packages;
+      return [ar, minitest].map(({ coverage: c }) => [c.rubyCompatBaseline, c.params, c.api]);
+    };
+    const is = (state: string, enrollment: string) => ({ state, enrollment });
+    const lists = ["rubyCompatCalls", "paramNames", "compareApi"];
+    const off = lists.map((enrollment) => is("not-enrolled", enrollment));
+    const committed = is("enrolled", "rubyCompatCalls");
+    expect(await states()).toEqual([
+      [committed, is("enrolled", "paramNames"), is("enrolled", "compareApi")],
+      off,
+    ]);
+    await fs.rm(path.join(root, "packages/parity/lib/api-compare/output"), { recursive: true });
+    expect(await states()).toEqual([
+      [committed, is("not-run", "paramNames"), is("not-run", "compareApi")],
+      off,
+    ]);
   });
 
   it("matches the committed package-summary schema, and fails on a removed or retyped field", async () => {

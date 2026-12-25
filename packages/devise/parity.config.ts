@@ -10,8 +10,8 @@ export default {
       reason: "PERMANENT: trails has no Mongoid ORM port (operator ruling); only the Active Record ORM is supported.",
     },
   ],
-  units: [{ name: "devise", tsRoot: "packages/devise/lib", testRoot: "packages/devise/test/" }],
-  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units" },
+  units: [{ name: "devise", tsRoot: "packages/devise/lib", testRoot: "packages/devise/test/", extraSurface: "rowless" }],
+  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units", paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   conventions: {
     rubyFileTsOverrideGroups: [
       {

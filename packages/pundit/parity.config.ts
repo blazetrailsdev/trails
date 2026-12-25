@@ -7,6 +7,9 @@ export default {
       name: "pundit",
       tsRoot: "packages/pundit/lib",
       testRoot: "packages/pundit/test/",
+      extraSurface: "rowless",
+      classPathSeats: true,
     },
   ],
+  exempt: { paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
 } satisfies PackageParityConfig;
