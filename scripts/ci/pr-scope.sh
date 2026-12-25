@@ -156,11 +156,11 @@ if [ "${1:-}" = --self-test ]; then
 
   expect "packages/jwt/lib/jwt.ts" sat_lanes ""
   expect "packages/activestorage/lib/service.ts" sat_lanes "activestorage"
-  expect "packages/actioncable/lib/server.ts" sat_lanes "actioncable"
+  expect "packages/actioncable/lib/server.ts" sat_lanes "actioncable compat"
   expect "packages/tsc-core/lib/a.ts" sat_lanes ""
   expect "packages/pg/lib/a.ts" sat_lanes "actioncable"
   expect "packages/rack-attack/lib/a.ts" sat_lanes "actioncable"
-  expect $'packages/actioncable/lib/a.ts\npackages/rack-attack/lib/a.ts' sat_lanes "actioncable"
+  expect $'packages/actioncable/lib/a.ts\npackages/rack-attack/lib/a.ts' sat_lanes "actioncable compat"
   expect "packages/image-processing/lib/a.ts" sat_lanes "activestorage"
   expect "packages/browser-runtime/lib/a.ts" sat_lanes "compat"
   expect "packages/ruby-compat/lib/object.ts" sat_lanes "$ALL_SAT_LANES"

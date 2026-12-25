@@ -159,7 +159,6 @@ let problems: Problem[] = [];
 let typeWarnings: Problem[] = [];
 let checker: Worker | null = null;
 let typeChecking = false;
-/** The starter whose packages the runtime serves the open app. */
 let runtimeStarter = "blog";
 let helperNames: string[] = [];
 let bootedSession = 0;

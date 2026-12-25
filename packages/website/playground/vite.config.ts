@@ -84,7 +84,6 @@ function chatAssetFileName({ originalFileNames }: { originalFileNames: string[] 
 
 let declarations: ReturnType<typeof starterDeclarations> | null = null;
 
-/** What every starter's declarations share, and a load for the rest of each one's. */
 function trailsDeclarations(): Plugin {
   const virtual = "virtual:trails-declarations";
   return {

@@ -163,7 +163,13 @@ const { sqlite, storage } = await load(
 );
 post({ type: "storage", storage });
 if (files.legacy && storage === "opfs") post({ type: "legacy-moved" });
-(globalThis as { __expoSqlite?: unknown }).__expoSqlite = sqlite;
+(globalThis as { __expoSqlite?: unknown }).__expoSqlite = {
+  ...sqlite,
+  async openDatabaseAsync(name: string) {
+    vfs.write(name, "", false);
+    return sqlite.openDatabaseAsync(name);
+  },
+};
 const imageDb = await sqlite.openDatabaseAsync("browser.db");
 if (starter === null && !files.legacy && storage === "memory") {
   await load(Promise.reject(new Error(`there is no app named ${files.app}`)));
@@ -248,10 +254,7 @@ host.installHost(
 
 status("Loading trails…");
 const { consoleLine, packageShim, syntaxErrors, transpile } = await load(import("./modules.ts"));
-const { SQLite3Adapter } = await load(
-  import("@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js"),
-);
-SQLite3Adapter.prototype.databaseExists = async () => true;
+await load(import("@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js"));
 const { installTemplateCompiler } = await load(import("./template-compiler.ts"));
 const { templateProblems } = await load(import("./template-problems.ts"));
 installTemplateCompiler();
@@ -266,7 +269,7 @@ const rescues = import.meta.glob(
 );
 for (const [p, source] of Object.entries(rescues)) {
   const relative = p.slice(p.indexOf("/templates/") + "/templates/".length);
-  vfs.write(`${DebugView.RESCUES_TEMPLATE_PATHS[0]}/${relative}`, source, false);
+  vfs.write(`${DebugView.RESCUES_TEMPLATE_PATHS[0]}/${relative}`, source as string, false);
 }
 const info = import.meta.glob("../../trailties/lib/templates/**/*.tse", {
   query: "?raw",
@@ -275,7 +278,7 @@ const info = import.meta.glob("../../trailties/lib/templates/**/*.tse", {
 });
 for (const [p, source] of Object.entries(info)) {
   const relative = p.slice(p.indexOf("/templates/"));
-  vfs.write(`${FRAMEWORK_ROOT}/trailties/dist${relative}`, source, false);
+  vfs.write(`${FRAMEWORK_ROOT}/trailties/dist${relative}`, source as string, false);
 }
 vfs.write(
   `${FRAMEWORK_ROOT}/vite-assets/default.vite.json`,

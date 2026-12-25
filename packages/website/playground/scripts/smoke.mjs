@@ -747,7 +747,6 @@ try {
         }
       }
     };
-    // The form reads a column's accessor before any query has filled the schema cache.
     const forms = await frame
       .locator('a[href$="/posts/new"]')
       .first()
@@ -1309,7 +1308,6 @@ export const SmokeMail = {
       console.log("Action Mailer boots in the tab and renders a message its test method delivers");
 
       const turboFrame = () =>
-        // From the host page: the preview navigates once more after a restart.
         page.locator("#preview").evaluate(async (preview) => {
           const response = await fetch(preview.src, { headers: { "Turbo-Frame": "x" } });
           return response.text();
