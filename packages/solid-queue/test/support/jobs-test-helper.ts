@@ -1,6 +1,5 @@
 import { expect } from "vitest";
 import type { Base as ActiveJobBase } from "@blazetrails/activejob";
-
 import { skipActiveRecordQueryCache, waitWhileWithTimeout } from "./processes-test-helper.js";
 import { ClaimedExecution } from "../../lib/claimed-execution.js";
 import { Job } from "../../lib/job.js";
