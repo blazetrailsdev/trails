@@ -1,5 +1,6 @@
 import { Scanner } from "./scanner.js";
 
+/** @noRailsEquivalent PERMANENT */
 export interface Node {
   node: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
