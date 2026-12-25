@@ -1,4 +1,5 @@
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 
@@ -21,6 +22,7 @@ export class Notification {
   readonly payload: string;
   readonly pattern: string | null;
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   constructor({
     family,
     db,
@@ -30,6 +32,7 @@ export class Notification {
     payload,
     subkeys = [],
     pattern = null,
+    ...rest
   }: {
     family: string;
     db: number | string;
@@ -40,6 +43,7 @@ export class Notification {
     subkeys?: string[];
     pattern?: string | null;
   }) {
+    rbGetKwargs(rest, []);
     this.family = family;
     this.db = this.frozenCopy(db);
     this.event = this.frozenCopy(event);

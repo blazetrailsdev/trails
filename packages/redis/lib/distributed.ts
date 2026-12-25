@@ -974,11 +974,12 @@ export class Distributed {
     return this.ensureSameNode("zintercard", keys, (node) => node.zintercard(keys, { limit }));
   }
 
-  zinterstore(...args: Parameters<Redis["zinterstore"]>): ReturnType<Redis["zinterstore"]> {
-    const [destination, keys, options] = args;
-    return this.ensureSameNode("zinterstore", [destination, ...keys.flat(1)], (node) =>
+  zinterstore(destination: Key, ...keys: unknown[]): Promise<number> {
+    const options = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as Record<string, unknown>;
+    keys = keys.flat(1);
+    return this.ensureSameNode("zinterstore", [destination, ...keys], (node) =>
       node.zinterstore(destination, keys, options),
-    ) as ReturnType<Redis["zinterstore"]>;
+    );
   }
 
   zunion(...keys: unknown[]): ReturnType<Redis["zunion"]> {
@@ -989,11 +990,12 @@ export class Distributed {
     >;
   }
 
-  zunionstore(...args: Parameters<Redis["zunionstore"]>): ReturnType<Redis["zunionstore"]> {
-    const [destination, keys, options] = args;
-    return this.ensureSameNode("zunionstore", [destination, ...keys.flat(1)], (node) =>
+  zunionstore(destination: Key, ...keys: unknown[]): Promise<number> {
+    const options = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as Record<string, unknown>;
+    keys = keys.flat(1);
+    return this.ensureSameNode("zunionstore", [destination, ...keys], (node) =>
       node.zunionstore(destination, keys, options),
-    ) as ReturnType<Redis["zunionstore"]>;
+    );
   }
 
   zdiff(...keys: unknown[]): ReturnType<Redis["zdiff"]> {
@@ -1006,9 +1008,10 @@ export class Distributed {
     >;
   }
 
-  zdiffstore(...args: Parameters<Redis["zdiffstore"]>): Promise<number> {
-    const [destination, keys, options] = args;
-    return this.ensureSameNode("zdiffstore", [destination, ...keys.flat(1)], (node) =>
+  zdiffstore(destination: Key, ...keys: unknown[]): Promise<number> {
+    const options = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as Record<string, unknown>;
+    keys = keys.flat(1);
+    return this.ensureSameNode("zdiffstore", [destination, ...keys], (node) =>
       node.zdiffstore(destination, keys, options),
     );
   }
