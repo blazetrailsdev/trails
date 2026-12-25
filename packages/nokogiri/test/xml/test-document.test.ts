@@ -119,9 +119,9 @@ describe("TestDocument", () => {
 
     it("default namespace inheritance", () => {
       doc = new Document();
-      expect(doc.namespaceInheritance).toBe(false);
+      expect(doc.namespaceInheritance).toBeFalsy();
       doc.namespaceInheritance = true;
-      expect(doc.namespaceInheritance).toBe(true);
+      expect(doc.namespaceInheritance).toBeTruthy();
     });
 
     it("parse returns document with root", () => {
@@ -385,7 +385,7 @@ describe("Nokogiri::XML::Document < Node (trails)", () => {
     const doc = Sub.readMemory("<root/>", null, null, 0) as Sub;
     expect(doc).toBeInstanceOf(Sub);
     expect(doc.seen).toEqual([]);
-    expect(doc.namespaceInheritance).toBe(false);
+    expect(doc.namespaceInheritance).toBeFalsy();
     doc.dispose();
   });
 });

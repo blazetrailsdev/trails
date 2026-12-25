@@ -310,7 +310,7 @@ describe("TestDocumentFragment", () => {
       const html =
         '<html>\n  <head>\n    <meta http-equiv="Content-Type" content="text/html; charset=shizzle" />\n  </head>\n  <body>\n    <div>Foo</div>\n  </body>\n</html>\n';
       const doc = Nokogiri.HTML4(html);
-      expect(() => doc.atCss("div")!.replace("Bar")).not.toThrow();
+      doc.atCss("div")!.replace("Bar");
     });
 
     describe("parse options", () => {
@@ -326,43 +326,77 @@ describe("TestDocumentFragment", () => {
         expect(xmlStrict.isStrict()).toBeTruthy();
       });
 
-      describe.each([
-        ["XML.fragment", (...args: Parameters<typeof XML.fragment>) => XML.fragment(...args)],
-        [
-          "XML::DocumentFragment.parse",
-          (...args: Parameters<typeof XML.fragment>) => DocumentFragment.parse(...args),
-        ],
-      ])("%s", (_, parse) => {
+      describe("XML.fragment", () => {
         it("has sane defaults", () => {
-          const frag = parse(input);
+          const frag = XML.fragment(input);
           expect(frag.toHtml()).toBe("<a>foo</a>");
           expect(frag.errors).not.toHaveLength(0);
         });
 
         it("accepts options", () => {
-          const frag = parse(input, xmlDefault);
+          const frag = XML.fragment(input, xmlDefault);
           expect(frag.toHtml()).toBe("<a>foo</a>");
           expect(frag.errors).not.toHaveLength(0);
 
-          expect(() => parse(input, xmlStrict)).toThrow(Nokogiri.SyntaxError);
+          expect(() => XML.fragment(input, xmlStrict)).toThrow(Nokogiri.SyntaxError);
         });
 
         it("accepts kwargs", () => {
-          const frag = parse(input, { options: xmlDefault });
+          const frag = XML.fragment(input, { options: xmlDefault });
           expect(frag.toHtml()).toBe("<a>foo</a>");
           expect(frag.errors).not.toHaveLength(0);
 
-          expect(() => parse(input, { options: xmlStrict })).toThrow(Nokogiri.SyntaxError);
+          expect(() => XML.fragment(input, { options: xmlStrict })).toThrow(Nokogiri.SyntaxError);
         });
 
         it("takes a config block", () => {
           let defaultConfig: Options | null = null;
-          parse(input, undefined, (config) => {
+          XML.fragment(input, undefined, (config) => {
             defaultConfig = config;
           });
           expect(defaultConfig!.isStrict()).toBeFalsy();
 
-          expect(() => parse(input, undefined, (o) => o.norecover())).toThrow(Nokogiri.SyntaxError);
+          expect(() => XML.fragment(input, undefined, (o) => o.norecover())).toThrow(
+            Nokogiri.SyntaxError,
+          );
+        });
+      });
+
+      describe("XML::DocumentFragment.parse", () => {
+        it("has sane defaults", () => {
+          const frag = DocumentFragment.parse(input);
+          expect(frag.toHtml()).toBe("<a>foo</a>");
+          expect(frag.errors).not.toHaveLength(0);
+        });
+
+        it("accepts options", () => {
+          const frag = DocumentFragment.parse(input, xmlDefault);
+          expect(frag.toHtml()).toBe("<a>foo</a>");
+          expect(frag.errors).not.toHaveLength(0);
+
+          expect(() => DocumentFragment.parse(input, xmlStrict)).toThrow(Nokogiri.SyntaxError);
+        });
+
+        it("accepts kwargs", () => {
+          const frag = DocumentFragment.parse(input, { options: xmlDefault });
+          expect(frag.toHtml()).toBe("<a>foo</a>");
+          expect(frag.errors).not.toHaveLength(0);
+
+          expect(() => DocumentFragment.parse(input, { options: xmlStrict })).toThrow(
+            Nokogiri.SyntaxError,
+          );
+        });
+
+        it("takes a config block", () => {
+          let defaultConfig: Options | null = null;
+          DocumentFragment.parse(input, undefined, (config) => {
+            defaultConfig = config;
+          });
+          expect(defaultConfig!.isStrict()).toBeFalsy();
+
+          expect(() => DocumentFragment.parse(input, undefined, (o) => o.norecover())).toThrow(
+            Nokogiri.SyntaxError,
+          );
         });
       });
 
