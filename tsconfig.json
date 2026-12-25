@@ -177,6 +177,8 @@
     { "path": "packages/rails-email-validator/tsconfig.test.json" },
     { "path": "packages/devise-security" },
     { "path": "packages/devise-security/tsconfig.test.json" },
+    { "path": "packages/devise-two-factor" },
+    { "path": "packages/devise-two-factor/tsconfig.test.json" },
     { "path": "packages/paper-trail" },
     { "path": "packages/strong-migrations" },
     { "path": "packages/paper-trail/tsconfig.test.json" },

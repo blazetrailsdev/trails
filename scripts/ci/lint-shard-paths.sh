@@ -7,7 +7,7 @@ activerecord=(packages/activerecord)
 rails_and_scripts=(packages/activemodel packages/actionpack packages/trailties scripts)
 rest_a=(
   packages/actiontext packages/activejob packages/activerecord-cli
-  packages/builder packages/chronic packages/et-orbi packages/listen
+  packages/builder packages/chronic packages/devise-two-factor packages/et-orbi packages/listen
   packages/mysql2 packages/pg packages/rack packages/rack-proxy
   packages/rack-session packages/rack-test packages/rake packages/ruby-compat
   packages/solid-cache packages/sqlite3 packages/vitest-matchers packages/website

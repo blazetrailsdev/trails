@@ -427,6 +427,21 @@
         "devise-security@v0.18.0"
       ]
     },
+    "@blazetrails/devise-two-factor": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport",
+        "@blazetrails/date",
+        "@blazetrails/devise",
+        "@blazetrails/rotp",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/thor",
+        "@blazetrails/warden"
+      ],
+      "upstreams": [
+        "devise-two-factor@v6.4.1"
+      ]
+    },
     "@blazetrails/did-you-mean": {
       "license": "MIT",
       "dependencies": [

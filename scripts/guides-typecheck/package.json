@@ -101,6 +101,7 @@
     "@blazetrails/devise-invitable": "workspace:*",
     "@blazetrails/devise-passwordless": "workspace:*",
     "@blazetrails/devise-security": "workspace:*",
+    "@blazetrails/devise-two-factor": "workspace:*",
     "@blazetrails/rails-email-validator": "workspace:*",
     "@blazetrails/jwt": "workspace:*",
     "@blazetrails/web-push": "workspace:*",

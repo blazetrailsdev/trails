@@ -37,7 +37,9 @@ does. Elsewhere the rule is enforced by review.
    not measured, and so is a name that is its column's: a `declare`d column
    reader, or a generated attribute method (`content_typePreviouslyChanged`),
    on an `ActiveRecord::Base` descendant, and a `declare`d non-callable field
-   on a class module, which types its host record's column. A static constant
+   on a class module, which types its host record's column, or a class module's
+   getter that overrides that column's reader and reads it with
+   `get("<its own name>")` (devise-two-factor's `otp_secret`). A static constant
    keeps its Ruby spelling (racc's `Racc_arg`) and is not measured either.
 5. **JS protocol members** (static `call`, `valueOf`, `toJSON`, `Symbol.*`
    keys) carry a `@noRailsEquivalent PERMANENT` receipt citing the section

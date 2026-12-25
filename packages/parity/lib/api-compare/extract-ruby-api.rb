@@ -4776,7 +4776,14 @@ class ApiExtractor
     args = args[1] if args.is_a?(Array) && args[0] == :arg_paren
     return false unless args.is_a?(Array) && args[0] == :args_add_block
     first = args[1].is_a?(Array) ? args[1][0] : nil
-    first.is_a?(Array) && %i[symbol_literal dyna_symbol].include?(first[0])
+    symbol_node?(first)
+  end
+
+  def symbol_node?(node)
+    return false unless node.is_a?(Array)
+    return symbol_node?(node[2]) && symbol_node?(node[3]) if node[0] == :ifop
+
+    %i[symbol_literal dyna_symbol].include?(node[0])
   end
 
   # The class a `raise` names, as its LAST constant segment

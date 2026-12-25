@@ -6291,6 +6291,31 @@ function isClassModule(node: ts.ClassDeclaration | ts.ClassExpression): boolean 
   );
 }
 
+function isThisReceiver(node: ts.Expression): boolean {
+  if (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isSatisfiesExpression(node)
+  ) {
+    return isThisReceiver(node.expression);
+  }
+  return node.kind === ts.SyntaxKind.ThisKeyword;
+}
+
+function overridesColumnReader(member: ts.GetAccessorDeclaration, name: string): boolean {
+  const reads = (node: ts.Node): boolean =>
+    (ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === "get" &&
+      isThisReceiver(node.expression.expression) &&
+      node.arguments.length === 1 &&
+      ts.isStringLiteral(node.arguments[0]) &&
+      node.arguments[0].text === name) ||
+    ts.forEachChild(node, (child) => reads(child) || undefined) === true;
+  return member.body !== undefined && reads(member.body);
+}
+
 export function extractClass(
   node: ts.ClassDeclaration | ts.ClassExpression,
   checker: ts.TypeChecker,
@@ -6503,6 +6528,9 @@ export function extractClass(
         ...(callArgs !== undefined ? { callArgs } : {}),
         ...(skeleton !== undefined ? { skeleton } : {}),
         ...(shapeTokens !== undefined ? { shapeTokens } : {}),
+        ...(!isStatic && isClassModule(node) && overridesColumnReader(member, memberName)
+          ? { attributeReader: true }
+          : {}),
       };
       if (isStatic) {
         classMethods.push(method);

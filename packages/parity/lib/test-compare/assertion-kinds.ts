@@ -217,6 +217,8 @@ const MSPEC_MAP: Record<string, CanonicalKind> = {
 
 const RSPEC_MAP: Record<string, CanonicalKind> = {
   expect_to_eq: "equal",
+  expect_to_contain_exactly: "equal",
+  expect_to_match_array: "equal",
   expect_not_to_eq: "notEqual",
   expect_to_eql: "equal",
   expect_not_to_eql: "notEqual",
@@ -316,6 +318,7 @@ const TRAILS_MAP: Record<string, CanonicalKind> = {
   toContainEqual: "includes",
   toMatch: "match",
   toMatchObject: "match",
+  toContainExactly: "equal",
   toThrow: "raises",
   toThrowError: "raises",
   toBeInstanceOf: "kindOf",

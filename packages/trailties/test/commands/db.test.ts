@@ -1817,6 +1817,21 @@ export class CreatePosts extends Migration.Current {
     );
     expect(process.exitCode).toBe(1);
   });
+
+  it("db:encryption:init prints a new set of keys", async () => {
+    await runTaskLogging("db:encryption:init", logs);
+    const output = logs.join("\n");
+    expect(output).toContain(
+      "Add this entry to the credentials of the target environment: \n\nactive_record_encryption:\n",
+    );
+    const keys = [...output.matchAll(/^ {2}(\w+): ([A-Za-z0-9]{32})$/gm)];
+    expect(keys.map(([, name]) => name)).toEqual([
+      "primary_key",
+      "deterministic_key",
+      "key_derivation_salt",
+    ]);
+    expect(new Set(keys.map(([, , value]) => value)).size).toBe(3);
+  });
 });
 
 describe("db command multi-database parity", { timeout: 30_000 }, () => {

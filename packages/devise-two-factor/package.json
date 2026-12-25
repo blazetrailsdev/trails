@@ -1,0 +1,77 @@
+{
+  "name": "@blazetrails/devise-two-factor",
+  "version": "0.1.0-alpha0.18",
+  "description": "Two-factor authentication for Devise, mirroring the devise-two-factor gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/devise-two-factor"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/devise-two-factor#readme",
+  "type": "module",
+  "main": "dist/devise-two-factor.js",
+  "types": "dist/devise-two-factor.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/devise-two-factor.d.ts",
+      "default": "./dist/devise-two-factor.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "peerDependencies": {
+    "@blazetrails/trailties": "workspace:*",
+    "vitest": "^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/trailties": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/devise": "workspace:*",
+    "@blazetrails/rotp": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/thor": "workspace:*",
+    "@blazetrails/warden": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "devise-two-factor",
+      "ref": "v6.4.1",
+      "sha": "5e74a938293510d736f1e81c317198f0dba14fa7"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

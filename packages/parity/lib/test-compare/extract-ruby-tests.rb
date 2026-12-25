@@ -411,6 +411,13 @@ class TestExtractor
     end
 
     if inner.is_a?(Array) && inner[0] == :command_call &&
+        %w[shared_examples shared_examples_for].include?(ident_name(inner[3])) &&
+        const_name_from_args(inner[1]) == "RSpec"
+      name = extract_first_string(inner[4])
+      return define_shared_example(name, node) if name
+    end
+
+    if inner.is_a?(Array) && inner[0] == :command_call &&
         ident_name(inner[3]) == "describe" && const_name_from_args(inner[1]) == "RSpec"
       desc = extract_first_string(inner[4])
       if desc
@@ -740,10 +747,10 @@ class TestExtractor
   # an 8-line shell. The call site is a real line in that file and names the
   # shared body, which is the one hop a reader wants.
   def materialize_shared_example(args, node)
-    name = first_symbol_name(args) || extract_first_string(args)
+    name = [first_symbol_name(args), extract_first_string(args)].find { |n| @shared_examples.key?(n) }
     return unless name
     line = extract_line(node)
-    (@shared_examples[name] || []).each do |t|
+    @shared_examples[name].each do |t|
       ancestors = @describe_stack + t[:ancestors]
       @test_cases << t.merge(
         path: (ancestors + [t[:description]]).join(" > "),
@@ -3315,6 +3322,7 @@ def package_test_files(pkg_name, pkg_dir)
                Dir.glob(File.join(pkg_dir, "**", "*_spec.rb"))
   package_extra_test_dirs.fetch(pkg_name, []).each do |extra_dir|
     test_files.concat(Dir.glob(File.join(extra_dir, "**", "*_test.rb")))
+    test_files.concat(Dir.glob(File.join(extra_dir, "**", "*.rb")).select { |f| shared_example_file?(f) })
   end
   test_files.uniq!
 

@@ -589,6 +589,8 @@ const alias = {
   "@blazetrails/devise/": path.resolve(__dirname, "packages/devise/lib") + "/",
   "@blazetrails/devise-invitable/": path.resolve(__dirname, "packages/devise-invitable/lib") + "/",
   "@blazetrails/devise-security/": path.resolve(__dirname, "packages/devise-security/lib") + "/",
+  "@blazetrails/devise-two-factor/":
+    path.resolve(__dirname, "packages/devise-two-factor/lib") + "/",
   "@blazetrails/paper-trail/": path.resolve(__dirname, "packages/paper-trail/lib") + "/",
   "@blazetrails/strong-migrations/":
     path.resolve(__dirname, "packages/strong-migrations/lib") + "/",
@@ -816,6 +818,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/devise-security$/,
     replacement: path.resolve(__dirname, "packages/devise-security/lib/index.ts"),
+  },
+  {
+    find: /^@blazetrails\/devise-two-factor$/,
+    replacement: path.resolve(__dirname, "packages/devise-two-factor/lib/devise-two-factor.ts"),
   },
   {
     find: /^@blazetrails\/rails-email-validator$/,
@@ -1099,6 +1105,7 @@ export default defineConfig({
                   "packages/devise-invitable/test/**/*.test.ts",
                   "packages/devise-passwordless/test/**/*.test.ts",
                   "packages/devise-security/test/**/*.test.ts",
+                  "packages/devise-two-factor/test/**/*.test.ts",
                   "packages/paper-trail/test/**/*.test.ts",
                   "packages/strong-migrations/test/**/*.test.ts",
                   "packages/activestorage/test/**/*.test.ts",
@@ -1123,6 +1130,7 @@ export default defineConfig({
             "packages/devise-passwordless/test/generators/**",
             "packages/devise-security/test/test-install-generator.test.ts",
             "packages/strong-migrations/test/generators/**/*.test.ts",
+            "packages/devise-two-factor/test/generators/**",
             "packages/responders/test/generators/**",
           ],
           // Phase 0 sqlite template-clone (perf): build the canonical schema
@@ -1237,6 +1245,7 @@ export default defineConfig({
             "packages/devise-passwordless/**",
             "packages/devise-i18n/test/generators/**",
             "packages/devise-security/**",
+            "packages/devise-two-factor/**",
             "packages/paper-trail/**",
             "packages/strong-migrations/**",
             "packages/activestorage/**",
@@ -1347,6 +1356,7 @@ export default defineConfig({
             "packages/devise-passwordless/test/generators/**/*.test.ts",
             "packages/devise-security/test/test-install-generator.test.ts",
             "packages/strong-migrations/test/generators/**/*.test.ts",
+            "packages/devise-two-factor/test/generators/**/*.test.ts",
             "packages/responders/test/generators/**/*.test.ts",
             "packages/pundit/test/generators*.test.ts",
             "packages/pundit/test/app/**/*.test.ts",

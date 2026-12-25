@@ -268,6 +268,13 @@ authority. It is pinned at **`v6.4.0`**, the newest release.
 RFC 0420 ports `strong_migrations` (**3.0.0**) to `packages/strong-migrations`. Its one
 runtime dependency is `activerecord`, which is `packages/activerecord`.
 
+## `vendor/devise-two-factor/` — the devise-two-factor anchor
+
+RFC 0419 ports `devise-two-factor` (**6.4.1**) to `packages/devise-two-factor`.
+The RSpec shared examples it ships in `lib/devise_two_factor/spec_helpers/` are an
+`extraTestPaths` entry, so `parity:test` credits them to the two specs that use
+them.
+
 ## `vendor/oauth2/`, `vendor/snaky_hash/`, `vendor/auth-sanitizer/`, `vendor/omniauth-oauth2/` — the OAuth 2 anchors
 
 RFC 0413 ports `oauth2` (**2.1.0**) with the two gems it needs, `snaky_hash`

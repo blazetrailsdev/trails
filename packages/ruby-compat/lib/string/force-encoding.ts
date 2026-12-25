@@ -119,7 +119,9 @@ export function isValidEncoding(
 /**
  * Ruby core `String#ascii_only?` (`vendor/ruby/v3.3.11/string.c:11019`
  * `rb_str_is_ascii_only_p`): whether every byte of the receiver is 7-bit. A
- * JS string is read as its UTF-8 text, a `Uint8Array` as its bytes.
+ * JS string is read as its UTF-8 text, a `Uint8Array` as its bytes. Bytes in an
+ * encoding that is not ASCII-compatible (`rb_enc_asciicompat`: a dummy one, or
+ * one whose characters are wider than a byte) are never ASCII only.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `rb_str_is_ascii_only_p` (`vendor/ruby/v3.3.11/string.c:11019`).
@@ -127,6 +129,8 @@ export function isValidEncoding(
 export function isAsciiOnly(string: string | Uint8Array): boolean {
   // eslint-disable-next-line no-control-regex -- `rb_str_is_ascii_only_p` (string.c:11019)
   if (typeof string === "string") return /^[\x00-\x7f]*$/.test(string);
+  const enc = rbObjEncoding(string);
+  if (enc.isDummy() || /^UTF-(16|32)[BL]E$/.test(enc.name)) return false;
   return string.every((byte) => byte < 0x80);
 }
 

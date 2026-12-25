@@ -22,6 +22,8 @@ describe("server-path-closure", () => {
     expect(isTestingExport("./testing/assertions")).toBe(true);
     expect(isTestingExport("./log-subscriber/test-helper")).toBe(true);
     expect(isTestingExport("./vitest")).toBe(true);
+    expect(isTestingExport("./spec-helpers/two-factor-backupable-shared-examples")).toBe(true);
+    expect(isTestingExport("./inspect")).toBe(false);
     expect(isTestingExport("./latest")).toBe(false);
     expect(isTestingExport("./network/delivery-methods/test-mailer")).toBe(false);
     expect(isTestingExport("./queue-adapters/test-adapter")).toBe(false);
