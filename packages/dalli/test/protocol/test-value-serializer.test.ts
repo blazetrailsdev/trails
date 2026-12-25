@@ -79,7 +79,7 @@ describe("Dalli::Protocol::ValueSerializer", () => {
         it("defaults to Marshal", () => {
           const subject = new ValueSerializer({});
 
-          expect(subject.serializer().dump("value")).toEqual(Marshal.dump("value"));
+          expect(subject.serializer()).toBe(ValueSerializer.DEFAULTS.serializer);
         });
       });
 

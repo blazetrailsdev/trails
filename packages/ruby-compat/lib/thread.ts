@@ -219,17 +219,12 @@ function _variableFork(thread: Thread, key: string): VariableFork | null {
   return null;
 }
 
-function _localForks(thread: Thread): VariableFork[] {
-  const forks: VariableFork[] = [];
-  for (let fork = _variableForkSlot().getStore() ?? null; fork; fork = fork.parent) {
-    if (fork.thread !== thread || fork.fiber !== Fiber.current()) continue;
-    if (!forks.some(({ key }) => key === fork.key)) forks.push(fork);
-  }
-  return forks;
-}
-
 function _localFork(thread: Thread, key: string): VariableFork | null {
-  return _localForks(thread).find((fork) => fork.key === key) ?? null;
+  for (let fork = _variableForkSlot().getStore() ?? null; fork; fork = fork.parent) {
+    if (fork.key !== key || fork.fiber === null || fork.thread !== thread) continue;
+    if (fork.fiber === Fiber.current()) return fork;
+  }
+  return null;
 }
 
 let _body: AsyncContext<object> | null = null;
@@ -899,9 +894,10 @@ export class Thread<R = unknown> {
    */
   keys(): string[] {
     const keys = new Set(_locals.get(this)?.keys());
-    for (const { key, value } of _localForks(this)) {
-      if (value == null) keys.delete(key);
-      else keys.add(key);
+    for (let fork = _variableForkSlot().getStore() ?? null; fork; fork = fork.parent) {
+      if (fork.fiber === null) continue;
+      if (this.get(fork.key) === null) keys.delete(fork.key);
+      else keys.add(fork.key);
     }
     return [...keys];
   }

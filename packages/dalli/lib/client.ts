@@ -1128,42 +1128,46 @@ export class Client {
     const grouping = this.keyGrouping();
     for (;;) {
       try {
-        const callerKeys = this._keyManager.callerKeysByWireKey(keys.flat(Infinity));
-        const grouped = await grouping.groupsForKeys([...callerKeys.keys()], "get");
-        const replies = new Queue<[string, [unknown, number | bigint]]>();
-        const [stopped, locks] = [new AbortController(), [] as (<T>(block: () => T) => T)[]];
-        let unmarshalError: UnmarshalError | null = null;
-        const push = (key: string, value: unknown, cas: number | bigint) =>
-          replies.push([key, [value, cas]]);
-        const requests = [...grouped].map(async ([server, wireKeys]) => {
+        await this.ring().lock(async () => {
+          const callerKeys = this._keyManager.callerKeysByWireKey(keys.flat(Infinity));
+          const grouped = await grouping.groupsForKeys([...callerKeys.keys()], "get");
+          const replies = new Queue<[string, [unknown, number | bigint], () => void]>();
+          const [stopped, locks] = [new AbortController(), [] as (<T>(block: () => T) => T)[]];
+          let unmarshalError: UnmarshalError | null = null;
+          const push = (key: string, value: unknown, cas: number | bigint, yielded: () => void) =>
+            replies.push([key, [value, cas], yielded]);
+          const requests = [...grouped].map(async ([server, wireKeys]) => {
+            try {
+              const { signal } = stopped;
+              await server!.request("pipelinedGet", wireKeys, reqOptions, push, signal, locks);
+            } catch (e) {
+              if (!(e instanceof UnmarshalError)) throw e;
+              unmarshalError ??= e;
+            }
+          });
+          const yields = (async () => {
+            for (let reply; (reply = await replies.pop()) !== null;) {
+              const k = this._keyManager.callerKey(callerKeys, reply[0]);
+              if (k !== undefined) {
+                await locks.reduce(
+                  (run, lock) => () => lock(run),
+                  () => block(k, reply[1]),
+                )();
+              }
+              reply[2]();
+            }
+          })();
           try {
-            const { signal } = stopped;
-            await server!.request("pipelinedGet", wireKeys, reqOptions, push, signal, locks);
-          } catch (e) {
-            if (!(e instanceof UnmarshalError)) throw e;
-            unmarshalError ??= e;
+            await Promise.all([yields, Promise.all(requests).then(() => replies.close())]);
+          } finally {
+            stopped.abort();
+            replies.clear();
+            replies.close();
+            await Promise.allSettled(requests);
+            if (Thread.current().isAlive()) await yields;
           }
+          if (unmarshalError !== null) throw unmarshalError;
         });
-        const yields = (async () => {
-          for (let reply; (reply = await replies.pop()) !== null;) {
-            const k = this._keyManager.callerKey(callerKeys, reply[0]);
-            if (k === undefined) continue;
-            await locks.reduce(
-              (run, lock) => () => lock(run),
-              () => block(k, reply[1]),
-            )();
-          }
-        })();
-        try {
-          await Promise.all([yields, Promise.all(requests).then(() => replies.close())]);
-        } finally {
-          stopped.abort();
-          replies.clear();
-          replies.close();
-          await Promise.allSettled(requests);
-          if (Thread.current().isAlive()) await yields;
-        }
-        if (unmarshalError !== null) throw unmarshalError;
         return null;
       } catch (e) {
         if (!(e instanceof RetryableNetworkError)) throw e;
@@ -1243,15 +1247,10 @@ export class Client {
             Object.entries(hash).map(([k, v]) => [this._keyManager.validateKey(toS(k)), v]),
           );
           const groups = await grouping.groupsForKeys([...pairs.keys()], "set");
-          const sent = new Map<Base, unknown[]>();
           for (const [server, keysForServer] of groups) {
-            const sets: unknown[] = [];
-            sent.set(server!, sets);
             for (const key of keysForServer) {
               try {
-                sets.push(
-                  await server!.request("pipelinedSet", key, pairs.get(key), ttl, reqOptions),
-                );
+                await server!.request("pipelinedSet", key, pairs.get(key), ttl, reqOptions);
               } catch (e) {
                 if (e instanceof NetworkError || e instanceof DeadlineExceededError) throw e;
                 if (e instanceof MarshalError || e instanceof ValueOverMaxSize) {
@@ -1265,14 +1264,14 @@ export class Client {
               }
             }
           }
-          for (const [server, sets] of sent) {
+          for (const server of groups.keys()) {
             try {
-              await server.request("noop", sets);
+              await server!.request("noop");
             } catch (e) {
               if (e instanceof NetworkError || e instanceof DeadlineExceededError) throw e;
               if (!(e instanceof DalliError)) throw e;
               Dalli.logger().debug(rbInspect(e));
-              Dalli.logger().debug(`unable to complete pipelined set on server ${server.name}`);
+              Dalli.logger().debug(`unable to complete pipelined set on server ${server!.name}`);
             }
           }
         });

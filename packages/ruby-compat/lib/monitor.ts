@@ -30,6 +30,7 @@ interface MonData {
 }
 
 const MON_DATA = new WeakMap<object, MonData>();
+const FLOW_OWNER = "__monitor_flow_owner__";
 
 function monData(self: object): MonData {
   let data = MON_DATA.get(self);
@@ -49,7 +50,7 @@ function currentOwner(data: MonData): Owner {
   const store = data.storage!.getStore();
   const thread = Thread.current();
   if (data.entries.some((entry) => entry.owner === store && entry.thread === thread)) return store!;
-  return Fiber.current();
+  return (thread.get(FLOW_OWNER) as symbol | null) ?? Fiber.current();
 }
 
 function topOwner(data: MonData): Owner | null {
@@ -87,7 +88,8 @@ function acquire(
 }
 
 function _monLeave(data: MonData, owner: Owner): void {
-  const entry = data.entries.find((entry) => entry.owner === owner)!;
+  const entry = data.entries.find((entry) => entry.owner === owner);
+  if (!entry) throw new ThreadError("current fiber not owner");
   entry.count -= 1;
   if (entry.count === 0) release(data, owner);
 }
@@ -166,10 +168,21 @@ export function tryEnter(this: object): boolean {
  */
 export function exit(this: object): void {
   const data = monData(this);
-  const owner = currentOwner(data);
-  const entry = data.entries.find((entry) => entry.owner === owner);
-  if (!entry) throw new ThreadError("current fiber not owner");
-  _monLeave(data, owner);
+  _monLeave(data, currentOwner(data));
+}
+
+/**
+ * `mc_owner_p` (`vendor/ruby/v3.3.11/ext/monitor/monitor.c:53`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function forkOwner<T>(block: () => T): T {
+  return Thread.forkLocal(FLOW_OWNER, () => {
+    const thread = Thread.current();
+    if (thread.get(FLOW_OWNER) === null) thread.set(FLOW_OWNER, Symbol("monitor"));
+    return block();
+  });
 }
 
 /**

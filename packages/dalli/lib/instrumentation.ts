@@ -1,5 +1,5 @@
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
-import { classModule, constSet } from "@blazetrails/ruby-compat/include";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import { TopLevel, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { Dalli } from "./dalli.js";
 import { VERSION } from "./version.js";
@@ -26,12 +26,6 @@ interface OpenTelemetryApi {
 
 const CLIENT = 2;
 const ERROR = 2;
-
-const openTelemetry = await import("@opentelemetry/api").catch((error: Error) => {
-  if (error.message.includes("@opentelemetry/api")) return null;
-  throw error;
-});
-if (openTelemetry !== null) constSet(TopLevel, "OpenTelemetry", openTelemetry);
 
 function _inSpan<T>(
   tracer: Tracer,

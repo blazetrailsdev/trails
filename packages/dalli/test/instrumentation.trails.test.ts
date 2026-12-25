@@ -6,7 +6,7 @@ import {
   SimpleSpanProcessor,
 } from "@opentelemetry/sdk-trace-base";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DalliError } from "../lib/dalli.js";
+import { Dalli, DalliError } from "../lib/dalli.js";
 import { Client } from "../lib/client.js";
 import { Instrumentation } from "../lib/instrumentation.js";
 import { VERSION } from "../lib/version.js";
@@ -15,7 +15,8 @@ import { fakeMemcached, rawHit } from "./utils/memcached-mock.js";
 describe("Dalli::Instrumentation over @opentelemetry/api", () => {
   const exporter = new InMemorySpanExporter();
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    await Dalli.loadPath["@opentelemetry/api"]();
     const spanProcessors = [new SimpleSpanProcessor(exporter)];
     trace.setGlobalTracerProvider(new BasicTracerProvider({ spanProcessors }));
     Instrumentation._tracer = undefined;

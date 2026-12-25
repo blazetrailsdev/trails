@@ -57,6 +57,8 @@ export class ConnectionManager {
 
   static readonly MAX_LINE_BYTES = 8 * 1024;
 
+  static readonly WRITE_BUFFER_FLUSH_BYTES = 64 * 1024;
+
   hostname: string;
   port: number | null;
   socketType: SocketType;
@@ -67,6 +69,8 @@ export class ConnectionManager {
   private _requestInProgress = false;
   /** @internal */
   private _quietResponsesPending = false;
+  /** @internal */
+  private _unansweredBytes = 0;
   /** @internal */
   private _failCount = 0;
   /** @internal */
@@ -158,7 +162,7 @@ export class ConnectionManager {
 
   confirmReadyBang(): void {
     if (this.isRequestInProgress()) this.close();
-    if (this.sock === null || this._quietResponsesPending) return;
+    if (this.sock === null || this._quietResponsesPending || this._unansweredBytes > 0) return;
 
     this.closeIfClosedByPeerBang();
   }
@@ -173,6 +177,7 @@ export class ConnectionManager {
   close(): void {
     if (!this.sock) return;
 
+    this._unansweredBytes = 0;
     try {
       this.closeSocket();
     } catch {
@@ -262,6 +267,7 @@ export class ConnectionManager {
     this._requestSent = false;
     if (this._requestTimeout !== null) this.restoreTimeout();
     this._failCount = 0;
+    this._unansweredBytes = 0;
   }
 
   finishUnansweredRequestBang(): void {
@@ -287,7 +293,14 @@ export class ConnectionManager {
     }
     if (handler === null) {
       if (this._requestInProgress) this._requestSent = true;
-      sockets.get(sock)!.write(request);
+      this._unansweredBytes += request.length;
+      const socket = sockets.get(sock)!;
+      if (socket.writableCorked === 0) {
+        socket.cork();
+        setImmediate(() => socket.uncork());
+      }
+      socket.write(request);
+      if (socket.writableLength >= ConnectionManager.WRITE_BUFFER_FLUSH_BYTES) socket.uncork();
       return;
     }
     try {

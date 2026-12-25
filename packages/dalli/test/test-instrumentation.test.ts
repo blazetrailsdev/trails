@@ -63,8 +63,6 @@ function removeMockOpenTelemetry() {
 }
 
 describe("Dalli::Instrumentation", () => {
-  beforeEach(removeMockOpenTelemetry);
-
   describe(".tracer", () => {
     it("returns nil when OpenTelemetry is not defined", () => {
       clearTracerCache();

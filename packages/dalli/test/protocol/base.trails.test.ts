@@ -1,7 +1,9 @@
+import { Socket } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { Client } from "../../lib/client.js";
+import type { Base } from "../../lib/protocol/base.js";
 import { NetworkError, ValueOverMaxSize } from "../../lib/dalli.js";
 import "../helper.js";
 import { OP, buildReply, fakeMemcached, miss, rawHit } from "../utils/memcached-mock.js";
@@ -94,46 +96,91 @@ describe("Dalli::Protocol::Base", () => {
     await dc.close();
   });
 
-  it("raises when a request made from inside a get_multi block closes its connection", async () => {
-    const reply: Parameters<typeof fakeMemcached>[0] = (socket, request) => {
-      if (request.opcode === OP.GET) socket.write(miss(request));
-      else if (request.opcode === OP.GETKQ) socket.write(rawHit(request, "1"));
-      else if (request.opcode === OP.NOOP && sets) socket.write(buildReply(request));
+  const keys = Array.from({ length: 20 }, (_, i) => `a${i}`);
+  const pairs = Object.fromEntries(keys.map((k) => [k, "v"]));
+
+  async function twoServers(withholdNoop = false): Promise<string[]> {
+    const reply = () => {
+      let hits: Buffer[] = [];
+      return fakeMemcached((socket, request) => {
+        if (request.opcode === OP.GET) socket.write(miss(request));
+        else if (request.opcode === OP.GETKQ && withholdNoop) socket.write(rawHit(request, "1"));
+        else if (request.opcode === OP.GETKQ) hits.push(rawHit(request, "1"));
+        else if (request.opcode === OP.NOOP && !withholdNoop) {
+          socket.write(Buffer.concat([...hits, buildReply(request)]));
+          hits = [];
+        }
+      });
     };
-    let sets = false;
-    const addresses = [(await fakeMemcached(reply)).address, (await fakeMemcached(reply)).address];
-    const keys = Array.from({ length: 20 }, (_, i) => `a${i}`);
-    for (const threadsafe of [false, true]) {
-      for (const servers of [addresses.slice(0, 1), addresses]) {
-        for (sets of [false, true]) {
-          const dc = new Client(servers, { socketFailureDelay: 0, threadsafe });
-          const pairs = Object.fromEntries(keys.map((k) => [k, "v"]));
-          const nested = () => (sets ? dc.setMulti(pairs) : dc.get("c"));
-          await expect(dc.getMulti(keys, nested)).rejects.toThrow(/while a get_multi was/);
-          await dc.close();
+    return [(await reply()).address, (await reply()).address];
+  }
+
+  it("raises when a request made from inside a get_multi block closes its connection", async () => {
+    for (const withholdNoop of [false, true]) {
+      const addresses = await twoServers(withholdNoop);
+      for (const threadsafe of [false, true]) {
+        for (const servers of [addresses.slice(0, 1), addresses]) {
+          for (const sets of withholdNoop ? [false] : [false, true]) {
+            const dc = new Client(servers, { socketFailureDelay: 0, threadsafe });
+            let yields = 0;
+            const nested = async () => {
+              yields += 1;
+              if (sets) await dc.setMulti(pairs);
+              else for (const key of keys) await dc.get(key);
+            };
+            await expect(dc.getMulti(keys, nested)).rejects.toThrow(/while a get_multi was/);
+            expect(yields).toBe(1);
+            await dc.close();
+          }
         }
       }
     }
   });
 
+  it("does not deadlock two get_multi blocks that each reach the other's server", async () => {
+    const dc = new Client(await twoServers(), { socketFailureDelay: 0 });
+    onTestFinished(() => dc.close());
+    const servers = await Promise.all(keys.map((k) => dc["ring"]().serverForKey(k)));
+    const [a, b] = dc["ring"]().servers.map((s: Base) => keys[servers.indexOf(s)]);
+    const order: string[] = [];
+    const flow = (key: string, other: string) =>
+      dc.getMulti(key, async () => {
+        order.push(key);
+        await sleep(5);
+        await dc.get(other);
+        order.push(key);
+      });
+    await Promise.all([flow(a, b), flow(b, a)]);
+    expect(order).toEqual([a, a, b, b]);
+  });
+
   it("makes a request from outside a get_multi block wait for its replies", async () => {
+    const dc = new Client(await twoServers(), { socketFailureDelay: 0 });
+    onTestFinished(() => dc.close());
     let finish = () => {};
-    const { address } = await fakeMemcached((socket, request) => {
-      if (request.opcode === OP.GET) socket.write(miss(request));
-      else if (request.key === "a") socket.write(rawHit(request, "1"));
-      else if (request.opcode === OP.NOOP) finish = () => socket.write(buildReply(request));
-    });
-    const dc = new Client([address], { socketFailureDelay: 0 });
     let yielded = () => {};
+    const blocked = new Promise<void>((resolve) => (finish = resolve));
     const inBlock = new Promise<void>((resolve) => (yielded = resolve));
-    const multi = dc.getMulti("a", "b", () => yielded());
+    const multi = dc.getMulti("a", () => (yielded(), blocked));
     await inBlock;
     const outside = dc.get("c").then((value) => ["read", value]);
     expect(await Promise.race([outside, sleep(50, "waiting")])).toBe("waiting");
     finish();
     expect(await multi).toBeNull();
     expect(await outside).toEqual(["read", null]);
-    await dc.close();
+  });
+
+  it("sends the requests of a set_multi together, flushing at 64 KiB", async () => {
+    const dc = new Client(await twoServers(), { raw: true });
+    onTestFinished(() => dc.close());
+    await dc.getMulti(keys);
+    const flush = vi.spyOn(Socket.prototype, "uncork");
+    onTestFinished(() => flush.mockRestore());
+    await dc.setMulti(pairs);
+    expect(flush).toHaveBeenCalledTimes(2);
+    flush.mockClear();
+    await dc.setMulti({ ...pairs, a0: "x".repeat(70_000) });
+    expect(flush.mock.calls.length).toBeGreaterThan(2);
   });
 
   it("refuses an ssl_context rather than connecting in the clear", async () => {
