@@ -19,7 +19,6 @@ export class RouteExceptions {
     return ROUTES;
   }
 
-  /** @noRailsEquivalent PERMANENT */
   static set = RouteExceptions.route;
 
   /** @internal */

@@ -115,7 +115,6 @@ export class CallTree extends Measured {
     super();
     this.parent = parent;
     this.target = target;
-    this.called = target.called;
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -154,6 +153,7 @@ export class CallTree extends Measured {
 
   /** @noRailsEquivalent PERMANENT */
   add(other: Measured): void {
+    this.called += other.called;
     this.totalTime += other.totalTime;
     this.selfTime += other.selfTime;
     this.waitTime += other.waitTime;
@@ -388,22 +388,24 @@ function _buildThread(frame: Frame, scripts: Map<string, Script>, measureMode: n
     }
   }
 
-  if (measureMode !== ALLOCATIONS) {
-    for (const { called, callTrees } of methods) {
-      for (const callTree of callTrees.trees) {
-        if (callTree.children.length === 0 && callTree.selfTime + callTree.waitTime === 0) {
-          callTree.selfTime = Math.min(called, SAMPLING_INTERVAL) / 1e6;
-        }
-      }
-    }
-  }
-
   const total = (callTree: CallTree): number =>
     (callTree.totalTime = callTree.children.reduce(
       (sum, child) => sum + total(child),
       callTree.selfTime + callTree.waitTime,
     ));
   total(root);
+  for (const method of methods) _divideCalls(method);
+
+  if (measureMode !== ALLOCATIONS) {
+    for (const { callTrees } of methods) {
+      for (const callTree of callTrees.trees) {
+        if (callTree.children.length === 0 && callTree.totalTime === 0) {
+          callTree.selfTime = Math.min(callTree.called, SAMPLING_INTERVAL) / 1e6;
+        }
+      }
+    }
+    total(root);
+  }
 
   for (const method of methods) {
     for (const callTree of method.callTrees.trees) {
@@ -413,6 +415,21 @@ function _buildThread(frame: Frame, scripts: Map<string, Script>, measureMode: n
     }
   }
   return new Thread(root, methods);
+}
+
+function _divideCalls({ called, callTrees: { trees } }: MethodInfo): void {
+  const each = called >= trees.length ? 1 : 0;
+  const rest = called - each * trees.length;
+  const time = trees.reduce((sum, { totalTime }) => sum + totalTime, 0);
+  let share = 0;
+  let given = 0;
+  for (const callTree of trees) {
+    share += time === 0 ? 1 / trees.length : callTree.totalTime / time;
+    const upTo = Math.round(rest * Math.min(share, 1));
+    callTree.called = each + upTo - given;
+    given = upTo;
+  }
+  if (trees.length > 0) trees.at(-1)!.called += rest - given;
 }
 
 function _findMethod(callFrame: CallFrame, scripts: Map<string, Script>): MethodInfo | undefined {

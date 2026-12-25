@@ -55,6 +55,7 @@ export const OPERATOR_SPELLING_BY_FQN: Record<string, Record<string, string[]>> 
   "LetterOpener::Message": { "<=>": ["compareTo"] },
   "Rack::Cookies::CookieJar": { "[]": ["get"], "[]=": ["set"] },
   "Rack::ExpectationCascade": { "<<": ["append"] },
+  "Rack::RouteExceptions": { "self.[]=": ["set"] },
   "Rake::EarlyTime": { "<=>": ["compareTo"] },
   "Rake::LateTime": { "<=>": ["compareTo"] },
   "TZInfo::Timestamp": { "<=>": ["compareTo"] },

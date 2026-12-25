@@ -95,6 +95,26 @@ describe("Rack::Profiler", () => {
     expect(result.threads[0].totalTime).toBeGreaterThan(500);
   });
 
+  it("divides a function's calls among its callers", async () => {
+    const shared = (n: number): number => {
+      let sum = 0;
+      for (let i = 0; i < n; i++) sum += Math.sqrt(i);
+      return sum;
+    };
+    const often = (): number => shared(3_000_000) + shared(3_000_000) + shared(3_000_000);
+    const once = (): number => shared(3_000_000);
+    const result = await new RubyProf.Profile().profile(() => often() + once());
+    const method = result.threads[0].methods.find(({ methodName }) => methodName === "shared")!;
+    const callers = method.callTrees.callers();
+    expect(callers.map(({ parent }) => parent!.target.methodName).sort()).toEqual([
+      "often",
+      "once",
+    ]);
+    expect(method.called).toBe(4);
+    expect(callers.reduce((sum, { called }) => sum + called, 0)).toBe(4);
+    expect(callers.every(({ called }) => called >= 1)).toBe(true);
+  });
+
   it("refuses a second profile inside a first", async () => {
     const profile = new RubyProf.Profile();
     await expect(profile.profile(() => profile.profile(() => {}))).rejects.toThrow(
