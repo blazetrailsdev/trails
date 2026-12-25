@@ -121,16 +121,16 @@ export class Client {
     return (this._client as ScanHost).scan(...args);
   }
 
-  hscan(key: unknown, ...args: unknown[]): unknown {
-    return (this._client as ScanHost).hscan(key, ...args);
+  hscan(...args: unknown[]): unknown {
+    return (this._client as ScanHost).hscan(...args);
   }
 
-  sscan(key: unknown, ...args: unknown[]): unknown {
-    return (this._client as ScanHost).sscan(key, ...args);
+  sscan(...args: unknown[]): unknown {
+    return (this._client as ScanHost).sscan(...args);
   }
 
-  zscan(key: unknown, ...args: unknown[]): unknown {
-    return (this._client as ScanHost).zscan(key, ...args);
+  zscan(...args: unknown[]): unknown {
+    return (this._client as ScanHost).zscan(...args);
   }
 
   get id(): string | null {
