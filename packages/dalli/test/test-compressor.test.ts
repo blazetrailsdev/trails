@@ -81,6 +81,9 @@ for (const [name, compressor] of [
       }
     });
 
+    // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" — "A signal that interrupts zlib": the test skips itself off MRI, as it needs MRI signal handling.
+    it.skip("round-trips values while signals interrupt zlib", () => {});
+
     it("has no limit without max_bytes", () => {
       expect(bin(compressor.decompress(compressed))).toBe(bin(data));
     });

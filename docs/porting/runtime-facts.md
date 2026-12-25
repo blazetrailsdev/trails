@@ -80,6 +80,12 @@ ratified here so no port re-derives them.
   `vendor/sqlite3/v2.9.4/test/test_integration_pending.rb:116-179`). A
   synchronous engine (better-sqlite3, node:sqlite) waits inside `step` on the
   one JS thread, so nothing else runs until it returns.
+- **A signal that interrupts zlib.** MRI's zlib can return before the stream is
+  done when a signal interrupts the thread that is compressing (ruby/zlib#49).
+  Node runs a signal listener on a later event-loop turn, so nothing interrupts
+  a synchronous zlib call. dalli's test for this
+  (`vendor/dalli/v5.5.0/test/test_compressor.rb:53-70`) skips itself on any
+  engine but MRI.
 - **The VM's arity check.** Ruby raises `ArgumentError` for a surplus
   positional before a method body runs (`argument_arity_error`,
   `vendor/ruby/v3.3.11/vm_args.c:800`); TypeScript rejects the call at compile
