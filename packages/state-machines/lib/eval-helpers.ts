@@ -57,8 +57,10 @@ export const EvalHelpers = {
       if (arity === 0) args = [];
       else if (arity === 1) args = [object];
       else if (arity === -1) args = [object, ...eventArgs];
-      else if (arity > 1) args = [object, ...eventArgs.slice(0, arity - 1)];
-      else args = [object, ...eventArgs];
+      else if (arity > 1) {
+        const argsNeeded = arity - 1;
+        args = [object, ...eventArgs.slice(0, argsNeeded)];
+      } else args = [object, ...eventArgs];
       return method instanceof Method ? method.call(...args) : method(...args);
     } else {
       return EvalHelpers.evaluateMethod(object, method);
