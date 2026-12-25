@@ -122,6 +122,19 @@ export async function artifactPredatesRails(artifactPath: string): Promise<boole
 }
 
 /**
+ * Whether `artifactPath`, which exists, describes other inputs than this checkout's.
+ * Each manifest has one side's inputs only, and is extracted beside the other,
+ * so which of the two is the newer says nothing.
+ */
+async function describesAnotherTree(artifactPath: string): Promise<boolean> {
+  const name = path.basename(artifactPath);
+  if (name === "rails-api.json") return railsManifestIsStale(artifactPath);
+  if (name === "ts-api.json") return artifactIsStale(artifactPath);
+  const stale = [artifactIsStale(artifactPath), artifactPredatesRails(artifactPath)];
+  return (await Promise.all(stale)).includes(true);
+}
+
+/**
  * Why `gate`, which never regenerates, cannot read `artifactPath`: it is missing,
  * or it predates the TS sources or the Ruby extraction it describes. `null` when
  * it can, or under `API_COMPARE_ALLOW_STALE_BUILD=1`, which skips the age check.
@@ -139,17 +152,27 @@ export async function unreadableArtifactMessage(
   );
   if (present) {
     if (env.API_COMPARE_ALLOW_STALE_BUILD === "1") return null;
-    const stale = await Promise.all([
-      artifactIsStale(artifactPath),
-      artifactPredatesRails(artifactPath),
-    ]);
-    if (!stale.includes(true)) return null;
+    if (!(await describesAnotherTree(artifactPath))) return null;
   }
   return (
     `\n${gate}: REFUSING to gate — ${path.relative(ROOT_DIR, artifactPath)} ` +
     `${present ? "predates the sources it describes" : "is missing"}. Regenerate it and re-run:\n` +
     `  ${command}\n`
   );
+}
+
+/** {@link unreadableArtifactMessage} for the first of `artifactPaths` it refuses. */
+export async function unreadableArtifactsMessage(
+  gate: string,
+  artifactPaths: readonly string[],
+  env: Record<string, string | undefined>,
+  command = "pnpm parity:api --calls",
+): Promise<string | null> {
+  for (const artifactPath of artifactPaths) {
+    const message = await unreadableArtifactMessage(gate, artifactPath, env, command);
+    if (message !== null) return message;
+  }
+  return null;
 }
 
 /** The operator-facing refusal text for a stale artifact. */

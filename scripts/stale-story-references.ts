@@ -28,6 +28,12 @@ const RECEIPT_PHRASE = /\bCONVERGEABLE\b/;
 const RECEIPT =
   /^(?:\/\*+|\*|\/\/)\s*(?:@[A-Za-z]+\b.*?\bCONVERGEABLE ([a-z0-9][a-z0-9-]*)|CONVERGEABLE ([a-z0-9][a-z0-9-]*)$)/;
 
+const LITERAL = String.raw`"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\`(?:[^\`\\]|\\.)*\``;
+/** A string literal, or several joined by `+`. */
+const LITERALS = new RegExp(`(?:${LITERAL})(?:\\s*\\+\\s*(?:${LITERAL}))*`, "g");
+const LITERAL_JOIN = /["'`]\s*\+\s*["'`]/g;
+const REASON_RECEIPT = /\bCONVERGEABLE ([a-z0-9]+(?:-[a-z0-9]+)+)/g;
+
 const PROVENANCE_PHRASE = /regression for|\blanded\b|added by|introduced by|ported in/i;
 
 // Frontmatter `status:` of a story file, matched before any body prose.
@@ -53,6 +59,10 @@ const SKIP_FILES = new Set([
 
 const RECEIPT_ROOTS = [...SOURCE_ROOTS, "examples"];
 const RECEIPT_FIXTURES = /^packages\/parity\/(?:test|eslint)\//;
+
+/** The files whose `reason` strings receipt a deviation. */
+const REASON_FILES =
+  /(?:^|\/)(?:parity\.config\.ts|parity\/(?:assertion-receipts\.ts|unscoped\.ts|call-mismatches-exclude\/.+\.json))$/;
 
 export interface StoryReference {
   file: string;
@@ -107,6 +117,22 @@ export function extractReceipts(source: string, file: string): StoryReference[] 
 }
 
 /**
+ * The story each `CONVERGEABLE <story-id>` in a string of `source` names, by
+ * the id's own line. A story id has a hyphen, so prose about the word, like
+ * "a CONVERGEABLE receipt", names none.
+ */
+export function extractReasonReceipts(source: string, file: string): StoryReference[] {
+  return [...source.matchAll(LITERALS)].flatMap((literal) => {
+    const text = literal[0].replace(LITERAL_JOIN, "").slice(1, -1);
+    return [...text.matchAll(REASON_RECEIPT)].map(([receipt, slug]) => {
+      const at = Math.max(literal[0].indexOf(receipt), literal[0].indexOf(slug));
+      const line = source.slice(0, literal.index + Math.max(at, 0)).split("\n").length;
+      return { file, line, slug, text: receipt };
+    });
+  });
+}
+
+/**
  * The same promises in markdown prose. Every line is prose, so a block is a
  * paragraph — blank-line separated — rather than a run of comment lines, and
  * fenced code is skipped so an example comment quoted in a fence is not read
@@ -151,11 +177,14 @@ function blockReferences(blocks: readonly Block[], file: string): StoryReference
   return refs;
 }
 
-/** Repo-relative `.ts`/`.mjs` paths under `dir`. */
+const isSource = (name: string): boolean => name.endsWith(".ts") || name.endsWith(".mjs");
+
+/** Repo-relative `.ts`/`.mjs` paths under `dir`, or of the names `accepts` takes. */
 export async function collectSourceFiles(
   root: string,
   dir = root,
   acc: string[] = [],
+  accepts = isSource,
 ): Promise<string[]> {
   let entries;
   try {
@@ -166,8 +195,8 @@ export async function collectSourceFiles(
   for (const entry of entries) {
     const abs = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) await collectSourceFiles(root, abs, acc);
-    } else if (entry.name.endsWith(".ts") || entry.name.endsWith(".mjs")) {
+      if (!SKIP_DIRS.has(entry.name)) await collectSourceFiles(root, abs, acc, accepts);
+    } else if (accepts(entry.name)) {
       acc.push(path.relative(root, abs));
     }
   }
@@ -258,20 +287,25 @@ export function describeStale(ref: StoryReference, stories: readonly IndexStory[
 /** The receipts of one file at a commit; none for a path {@link scanReceipts} does not read. */
 export function extractFileReceipts(source: string, file: string): StoryReference[] {
   const segments = file.split("/");
-  const scanned =
-    /\.(ts|mjs)$/.test(file) &&
-    RECEIPT_ROOTS.includes(segments[0]) &&
+  const read =
+    [...RECEIPT_ROOTS, "parity"].includes(segments[0]) &&
     !segments.slice(0, -1).some((dir) => SKIP_DIRS.has(dir)) &&
     !SKIP_FILES.has(file) &&
     !RECEIPT_FIXTURES.test(file);
-  return scanned ? extractReceipts(source, file) : [];
+  if (!read) return [];
+  return [
+    ...(isSource(file) && segments[0] !== "parity" ? extractReceipts(source, file) : []),
+    ...(REASON_FILES.test(file) ? extractReasonReceipts(source, file) : []),
+  ];
 }
 
-/** Every receipt in the source roots and the example apps. */
+/** Every receipt in the source roots, the example apps and the parity registers. */
 export async function scanReceipts(repoRoot: string): Promise<StoryReference[]> {
   const refs: StoryReference[] = [];
-  for (const root of RECEIPT_ROOTS) {
-    for (const file of await collectSourceFiles(repoRoot, path.join(repoRoot, root))) {
+  const accepts = (name: string): boolean => isSource(name) || name.endsWith(".json");
+  for (const root of [...RECEIPT_ROOTS, "parity"]) {
+    const files = await collectSourceFiles(repoRoot, path.join(repoRoot, root), [], accepts);
+    for (const file of files.filter((f) => isSource(f) || REASON_FILES.test(f))) {
       refs.push(...extractFileReceipts(await readFile(path.join(repoRoot, file), "utf8"), file));
     }
   }

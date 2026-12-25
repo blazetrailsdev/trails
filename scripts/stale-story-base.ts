@@ -43,7 +43,19 @@ export async function baseReferences(
 ): Promise<StoryReference[]> {
   if (slugs.size === 0) return [];
   const patterns = [...slugs].flatMap((slug) => ["-e", slug]);
-  const args = ["grep", "-l", "-z", "-F", ...patterns, base, "--", "*.ts", "*.mjs", "*.md"];
+  const args = [
+    "grep",
+    "-l",
+    "-z",
+    "-F",
+    ...patterns,
+    base,
+    "--",
+    "*.ts",
+    "*.mjs",
+    "*.md",
+    "*.json",
+  ];
   const files = (await git(root, args, [0, 1])).split("\0").filter(Boolean);
   const refs: StoryReference[] = [];
   for (const file of files) {

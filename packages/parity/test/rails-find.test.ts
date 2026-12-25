@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, writeFile, rm, utimes } from "fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm, utimes } from "fs/promises";
 import { tmpdir } from "os";
 import * as path from "path";
 
@@ -12,9 +12,11 @@ import {
   findTests,
   grepVendor,
   railsFind,
+  rubyPath,
   type FindOutput,
 } from "../lib/rails-find.js";
-import { main as explain, rubyPath } from "../lib/explain.js";
+import { ROOT_DIR } from "../lib/root.js";
+import { main as explain } from "../lib/explain.js";
 
 const TEST_MANIFEST_FIXTURE = {
   packages: {
@@ -98,7 +100,67 @@ describe("rubyPath", () => {
     ["connection-pool", "connection_pool.rb", "/lib/connection_pool.rb"],
     ["solid-cache", "entry.rb", "/app/models/solid_cache/entry.rb"],
   ])("finds %s's %s outside its lib directory", (pkg, file, at) => {
-    expect(rubyPath(pkg, file, (path) => String(path).endsWith(at))).toMatch(new RegExp(`${at}$`));
+    const found = rubyPath(pkg, { name: "x", file }, (path) => String(path).endsWith(at));
+    expect(found).toMatch(new RegExp(`^vendor/.*${at}$`));
+  });
+
+  const inLib = "lib/global_id/global_id.rb";
+  const entry = "lib/global_id.rb";
+  it.each([
+    ["create", inLib],
+    ["deprecator", entry],
+  ])("tells a lib file from the entry file of its basename by GlobalID.%s", async (name, at) => {
+    const vendored = rubyPath("globalid", { name, file: "locator.rb" }).replace(
+      "lib/global_id/locator.rb",
+      at,
+    );
+    const lines = (await readFile(path.join(ROOT_DIR, vendored), "utf-8")).split("\n");
+    const line = lines.findIndex(
+      (l) => l.includes(`def self.${name}`) || l.includes(`def ${name}`),
+    );
+    const fixture = {
+      packages: {
+        globalid: {
+          classes: {
+            GlobalID: {
+              instanceMethods: [],
+              classMethods: [{ name, file: "global_id.rb", line: line + 1 }],
+            },
+          },
+          modules: {},
+        },
+      },
+    };
+    expect(line).toBeGreaterThan(0);
+    expect(findMethods(fixture as never, name)[0]).toMatchObject({
+      file: vendored,
+      line: line + 1,
+    });
+  });
+
+  it("places a method and a constant of an entry file beside the lib directory", () => {
+    const file = "connection_pool.rb";
+    const fixture = {
+      packages: {
+        "connection-pool": {
+          classes: {
+            ConnectionPool: {
+              instanceMethods: [{ name: "discard_current_connection", file, line: 115 }],
+              classMethods: [],
+            },
+          },
+          modules: {},
+          fileConstants: { [file]: { DEFAULTS: { kind: "expr" } } },
+        },
+      },
+    };
+    const at = expect.stringMatching(/^vendor\/connection_pool\/[^/]+\/lib\/connection_pool\.rb$/);
+    expect(findMethods(fixture as never, "discard_current_connection")).toMatchObject([
+      { file: at, line: 115 },
+    ]);
+    expect(findMethods(fixture as never, "DEFAULTS")).toMatchObject([
+      { mode: "constant", file: at },
+    ]);
   });
 });
 

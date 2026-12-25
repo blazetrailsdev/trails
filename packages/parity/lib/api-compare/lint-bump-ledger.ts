@@ -27,7 +27,8 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { promisify } from "util";
 import { SOURCES } from "../vendored.js";
-import { ROOT_DIR, bodyPinsLabel } from "./config.js";
+import { OUTPUT_DIR, ROOT_DIR, bodyPinsLabel } from "./config.js";
+import { unreadableArtifactMessage } from "./gate-regen.js";
 import { MANIFEST_PATHS, keyOf, loadArtifact, loadManifest, loadManifestAt } from "./body-pins.js";
 import {
   type LedgerProblem,
@@ -98,6 +99,15 @@ function describe(p: LedgerProblem): string {
 export async function main(argv: string[]): Promise<number> {
   const i = argv.indexOf("--base");
   const baseBranch = i >= 0 ? argv[i + 1] : "origin/main";
+  const unreadable = await unreadableArtifactMessage(
+    "bump-ledger gate",
+    path.join(OUTPUT_DIR, "body-hashes.json"),
+    process.env,
+  );
+  if (unreadable !== null) {
+    console.error(unreadable);
+    return 1;
+  }
   const ledgers = await loadLedgers();
   for (const s of SOURCES) console.log(summaryLine(s.name, ledgers.get(s.name) ?? []));
   const revs = await resolveRevisions(git, baseBranch);

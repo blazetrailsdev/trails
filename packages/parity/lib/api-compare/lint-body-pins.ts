@@ -32,7 +32,7 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { ROOT_DIR, bodyPinsLabel } from "./config.js";
+import { OUTPUT_DIR, ROOT_DIR, bodyPinsLabel } from "./config.js";
 import { packageFolders } from "../config.js";
 import { inScope, scopeMismatch, scopeOf } from "./scope.js";
 import {
@@ -45,6 +45,7 @@ import {
   missingScope,
 } from "./body-pins.js";
 import { loadLedgered, partitionLedgered } from "./bump-ledger.js";
+import { unreadableArtifactsMessage } from "./gate-regen.js";
 
 export const description = "gate the source-hash body pins against the current Rails and TS bodies";
 
@@ -78,6 +79,16 @@ export async function inlinedFromOutside(
 
 export async function main(argv: string[]): Promise<number> {
   const scope = scopeOf(argv);
+  const unreadable = await unreadableArtifactsMessage(
+    "body-pins gate",
+    ["body-hashes.json", "rails-api.json"].map((f) => path.join(OUTPUT_DIR, f)),
+    process.env,
+    "pnpm parity:api",
+  );
+  if (unreadable !== null) {
+    console.error(unreadable);
+    return 1;
+  }
   const artifact = await loadArtifact();
   const pins = inScope(await loadManifest(), scope);
 

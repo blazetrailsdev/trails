@@ -7,7 +7,11 @@
  * {@link REGISTERS} with its own copy at the merge-base with `origin/main` and
  * fails when a counter rose. It reads git alone and no measurement.
  *
- * A new register or key is not a raise, and nor is a removed one.
+ * A removed register or key is not a raise. A new one is, from 0, where the gate
+ * reads an absent key as 0: a package's row in {@link ZERO_WITHOUT_A_ROW}, and a
+ * `byFile` row of a package the register already holds. A moved file is no
+ * raise: its new row takes the count of an old one that left. Elsewhere a gate
+ * demands the row, so a new one enrolls a package.
  *
  * A raise that is right (RFC 0105 had to seed marks that had never been
  * measured) is receipted by a trailer in a commit of the branch, printed for
@@ -37,6 +41,16 @@ export const REGISTERS: readonly string[] = [
   ":(glob)packages/parity/eslint/*-mark.json",
 ];
 
+/** The registers whose gate holds a package, rule or file with no row at 0. */
+const ZERO_WITHOUT_A_ROW: ReadonlySet<string> = new Set([
+  "ambiguous-parent-mark.json",
+  "predicate-kind-mark.json",
+  "promise-count-mark.json",
+  "rails-test-name-parity-mark.json",
+  "returns-block-mark.json",
+  "unexported-mark.json",
+]);
+
 const FIXTURES = ":(exclude,glob)**/test/fixtures/**";
 
 export interface Raise {
@@ -56,13 +70,49 @@ export function counters(value: unknown, key = ""): Map<string, number> {
   );
 }
 
-/** The counters of `register` above their value in `base`; a key `base` lacks is new. */
+/** Whether the gate of `register` read `key` as 0 while the base, `before`, lacked it. */
+function readAsZero(register: string, key: string, before: ReadonlyMap<string, number>): boolean {
+  const [pkg, file] = key.split(".byFile.");
+  if (file !== undefined) return before.has(`${pkg}.total`);
+  if (register.includes("/call-mismatches-unreviewed/")) return true;
+  return ZERO_WITHOUT_A_ROW.has(path.basename(register));
+}
+
+/** The register's rows for files, by the package that holds them; null for a counter of no file. */
+function fileGroup(register: string, key: string): string | null {
+  if (key.includes(".byFile.")) return key.split(".byFile.")[0];
+  return path.basename(register) === "rails-test-name-parity-mark.json" ? "" : null;
+}
+
+/** The `added` rows left once each has taken the count of an old file's row that left. */
+function withoutMoves(added: Raise[], left: ReadonlyMap<string, number>): Raise[] {
+  const gone = [...left];
+  return added
+    .sort((a, b) => b.current - a.current)
+    .filter(({ register, key, current }) => {
+      const group = fileGroup(register, key);
+      if (group === null) return true;
+      const from = gone.findIndex(([k, n]) => fileGroup(register, k) === group && n >= current);
+      if (from >= 0) gone.splice(from, 1);
+      return from < 0;
+    });
+}
+
+/** The counters of `register` above their value in `base`, which is `{}` for a new register. */
 export function raises(register: string, base: unknown, current: unknown): Raise[] {
   const before = counters(base);
-  return [...counters(current)].flatMap(([key, now]) => {
+  const now = counters(current);
+  const raised: Raise[] = [];
+  const added: Raise[] = [];
+  for (const [key, count] of now) {
     const was = before.get(key);
-    return was !== undefined && now > was ? [{ register, key, base: was, current: now }] : [];
-  });
+    const raise = { register, key, base: was ?? 0, current: count };
+    if (count <= raise.base) continue;
+    if (was !== undefined) raised.push(raise);
+    else if (readAsZero(register, key, before)) added.push(raise);
+  }
+  const left = new Map([...before].filter(([key]) => !now.has(key)));
+  return [...raised, ...withoutMoves(added, left)];
 }
 
 /** Whether a `Raises-mark:` trailer in `messages` receipts this exact raise, with a reason. */
@@ -83,11 +133,25 @@ export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promis
   if (i >= 0 && argv[i + 1] === undefined) throw new Error("usage: --base <ref>");
   const baseBranch = i >= 0 ? argv[i + 1] : "origin/main";
   const ref = (await git(["merge-base", baseBranch, "HEAD"], cwd)).trim();
-  const diff = ["diff", "--name-only", "--no-renames", "--diff-filter=M", "-z", ref, "--"];
-  const changed = (await git([...diff, ...REGISTERS, FIXTURES], cwd)).split("\0").filter(Boolean);
+  const registersOf = async (filter: string): Promise<string[]> => {
+    const diff = [
+      "diff",
+      "--name-only",
+      "--no-renames",
+      `--diff-filter=${filter}`,
+      "-z",
+      ref,
+      "--",
+    ];
+    return (await git([...diff, ...REGISTERS, FIXTURES], cwd)).split("\0").filter(Boolean);
+  };
+  const added = new Set(await registersOf("A"));
+  const changed = [...(await registersOf("M")), ...added];
   const raised: Raise[] = [];
   for (const register of changed) {
-    const base: unknown = JSON.parse(await git(["show", `${ref}:${register}`], cwd));
+    const base: unknown = added.has(register)
+      ? {}
+      : JSON.parse(await git(["show", `${ref}:${register}`], cwd));
     const current: unknown = JSON.parse(await fs.readFile(path.join(cwd, register), "utf8"));
     raised.push(...raises(register, base, current));
   }
