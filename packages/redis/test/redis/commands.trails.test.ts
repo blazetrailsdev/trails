@@ -14,6 +14,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { expect, it, describe, vi } from "vitest";
 
 type Pipeline = ConstructorParameters<typeof PipelinedConnection>[0];
@@ -390,6 +391,7 @@ describe("command modules", () => {
     expect(() => manager[name](bogus, handler)).toThrow(
       new ArgumentError("unknown keyword: :bogus"),
     );
+    expect(() => manager[name]([] as never)).toThrow(NoMethodError);
   });
 
   it("Manager#subscribeSubkeyspaceitem binds after a skipped positional", async () => {
@@ -413,6 +415,7 @@ describe("command modules", () => {
     expect(() => manager.subscribeSubkeyspaceitem("k", bogus, handler)).toThrow(
       new ArgumentError("unknown keyword: :bogus"),
     );
+    expect(() => manager.subscribeSubkeyspaceitem("k", [] as never)).toThrow(NoMethodError);
   });
 
   it("Manager#subscribeSubkeyspaceevent binds after a skipped positional", async () => {
@@ -444,6 +447,8 @@ describe("command modules", () => {
     expect(() => manager.subscribeSubkeyspaceevent(bogus, handler)).toThrow(
       new ArgumentError("unknown keyword: :bogus"),
     );
+    expect(() => manager.subscribeSubkeyspaceevent([] as never)).toThrow(NoMethodError);
+    expect(() => manager.subscribeSubkeyspaceevent("e", [] as never)).toThrow(NoMethodError);
   });
 
   it.each(["zinterstore", "zunionstore", "zdiffstore"] as const)(

@@ -311,13 +311,13 @@ export class Manager {
     if (typeof key === "function") {
       handler = key;
       key = "*";
-    } else if (typeof key === "object" && key !== null && !(key instanceof Uint8Array)) {
-      options = key;
+    } else if (key != null && Object.getPrototypeOf(key) === Object.prototype) {
+      options = key as { db?: Db };
       key = "*";
     }
     const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
-    return this.subscribe(Channels.keyspace(key, { db }), { handler });
+    return this.subscribe(Channels.keyspace(key as Key, { db }), { handler });
   }
 
   /**
@@ -337,13 +337,13 @@ export class Manager {
     if (typeof event === "function") {
       handler = event;
       event = "*";
-    } else if (typeof event === "object" && event !== null && !(event instanceof Uint8Array)) {
-      options = event;
+    } else if (event != null && Object.getPrototypeOf(event) === Object.prototype) {
+      options = event as { db?: Db };
       event = "*";
     }
     const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
-    return this.subscribe(Channels.keyevent(event, { db }), { handler });
+    return this.subscribe(Channels.keyevent(event as Key, { db }), { handler });
   }
 
   /**
@@ -363,13 +363,13 @@ export class Manager {
     if (typeof key === "function") {
       handler = key;
       key = "*";
-    } else if (typeof key === "object" && key !== null && !(key instanceof Uint8Array)) {
-      options = key;
+    } else if (key != null && Object.getPrototypeOf(key) === Object.prototype) {
+      options = key as { db?: Db };
       key = "*";
     }
     const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
-    return this.subscribe(Channels.subkeyspace(key, { db }), { handler });
+    return this.subscribe(Channels.subkeyspace(key as Key, { db }), { handler });
   }
 
   /**
@@ -389,13 +389,13 @@ export class Manager {
     if (typeof event === "function") {
       handler = event;
       event = "*";
-    } else if (typeof event === "object" && event !== null && !(event instanceof Uint8Array)) {
-      options = event;
+    } else if (event != null && Object.getPrototypeOf(event) === Object.prototype) {
+      options = event as { db?: Db };
       event = "*";
     }
     const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
-    return this.subscribe(Channels.subkeyevent(event, { db }), { handler });
+    return this.subscribe(Channels.subkeyevent(event as Key, { db }), { handler });
   }
 
   /**
@@ -416,15 +416,18 @@ export class Manager {
     if (typeof subkey === "function") {
       handler = subkey;
       subkey = "*";
-    } else if (typeof subkey === "object" && subkey !== null && !(subkey instanceof Uint8Array)) {
-      options = subkey;
+    } else if (subkey != null && Object.getPrototypeOf(subkey) === Object.prototype) {
+      options = subkey as { db?: Db };
       subkey = "*";
     }
     const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
-    return this.subscribe(Channels.subkeyspaceitem(Channels.globEscape(key), subkey, { db }), {
-      handler,
-    });
+    return this.subscribe(
+      Channels.subkeyspaceitem(Channels.globEscape(key), subkey as Key, { db }),
+      {
+        handler,
+      },
+    );
   }
 
   /**
@@ -447,20 +450,20 @@ export class Manager {
     if (typeof key === "function") {
       handler = key;
       key = "*";
-    } else if (typeof key === "object" && key !== null && !(key instanceof Uint8Array)) {
-      options = key;
+    } else if (key != null && Object.getPrototypeOf(key) === Object.prototype) {
+      options = key as { db?: Db };
       key = "*";
     }
     if (typeof event === "function") {
       handler = event;
       event = "*";
-    } else if (typeof event === "object" && event !== null && !(event instanceof Uint8Array)) {
-      options = event;
+    } else if (event != null && Object.getPrototypeOf(event) === Object.prototype) {
+      options = event as { db?: Db };
       event = "*";
     }
     const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
-    return this.subscribe(Channels.subkeyspaceevent(event, key, { db }), { handler });
+    return this.subscribe(Channels.subkeyspaceevent(event as Key, key as Key, { db }), { handler });
   }
 
   async onNotification(block: Handler | null): Promise<null> {
