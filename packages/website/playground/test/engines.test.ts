@@ -91,16 +91,23 @@ describe("engineModule", () => {
 
   const files: Starter = {
     packages: {},
-    modules: { "/gem/a.js": "/assets/a-1.js", "/gem/base.js": "/assets/base-2.js" },
+    modules: {
+      "/gem/a.js": "/assets/a-1.js",
+      "/gem/base.js": "/assets/base-2.js",
+      "/gem/routes.js": "/assets/routes-4.js",
+    },
     views: {},
-    chunks: { "/gem/base.js": "/assets/base-chunk-3.js" },
+    chunks: {
+      "/gem/base.js": "/assets/base-chunk-3.js",
+      "/gem/routes.js": "/assets/routes-chunk-5.js",
+    },
   };
   const generationOf = (file: string) => (file === "/gem/base.js" ? 2 : undefined);
-  const serve = async (path: string, source: string, isChunk = false) => {
+  const serve = async (path: string, source: string, search = "?zeitwerk=2") => {
     vi.stubGlobal("location", { href: "http://localhost/runtime.html" });
     const fetched = vi.fn(async (_url: string) => new Response(source));
     vi.stubGlobal("fetch", fetched);
-    const js = await engineModule(files, path, "/rt/vfs/", isChunk, generationOf);
+    const js = await engineModule(files, path, "/rt/vfs/", search, generationOf);
     return [js, fetched.mock.calls[0]?.[0]];
   };
 
@@ -125,7 +132,12 @@ describe("engineModule", () => {
   it("reloads the chunk a built engine file re-exports", async () => {
     const [facade] = await serve("/gem/base.js", 'export{t as Base}from"./base-chunk-3.js"');
     expect(facade).toBe('export{t as Base}from"/rt/vfs/gem/base.js?zeitwerk=2&chunk"');
-    const [, url] = await serve("/gem/base.js", "", true);
+    const [, url] = await serve("/gem/base.js", "", "?zeitwerk=2&chunk");
     expect(url).toBe("http://localhost/assets/base-chunk-3.js");
+  });
+
+  it("runs a built routes file's chunk again on each load", async () => {
+    const [facade] = await serve("/gem/routes.js", 'import"./routes-chunk-5.js"', "?load=3");
+    expect(facade).toBe('import"/rt/vfs/gem/routes.js?load=3&chunk"');
   });
 });

@@ -63,11 +63,11 @@ export async function engineModule(
   starter: Starter,
   path: string,
   moduleBase: string,
-  isChunk: boolean,
+  search: string,
   generationOf: ((path: string) => number | undefined) | null,
 ): Promise<string | null> {
   if (!Object.hasOwn(starter.modules, path)) return null;
-  const at = isChunk ? starter.chunks[path] : starter.modules[path];
+  const at = search.endsWith("&chunk") ? starter.chunks[path] : starter.modules[path];
   const url = new URL(at, location.href).href;
   const response = await fetch(url);
   if (!response.ok) throw new Error(`could not fetch ${url}: ${response.status}`);
@@ -77,6 +77,10 @@ export async function engineModule(
     const target = new URL(spec, url).href;
     const imported = enginePath(starter, target);
     const chunk = imported !== null && pathname(target) === chunkOf(starter, imported);
+    if (chunk && imported === path) {
+      source = `${source.slice(0, start)}${moduleBase}${path.slice(1)}${search}&chunk${source.slice(end)}`;
+      continue;
+    }
     const generation = imported === null ? undefined : generationOf?.(imported);
     const reloaded =
       generation === undefined
