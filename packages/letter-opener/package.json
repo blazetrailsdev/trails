@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/letter-opener",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "Preview mail in the browser instead of sending it, and browse the sent mail, mirroring the letter_opener and letter_opener_web gems",
   "license": "MIT AND ISC",
   "repository": {

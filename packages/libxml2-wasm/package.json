@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/libxml2-wasm",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "libxml2-wasm 0.7.2 rebuilt with the extra libxml2 exports nokogiri and libxml-ruby call",
   "license": "MIT",
   "repository": {

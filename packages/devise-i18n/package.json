@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/devise-i18n",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "Translations for devise, mirroring the devise-i18n gem",
   "license": "MIT",
   "repository": {

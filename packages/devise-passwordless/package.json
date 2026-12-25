@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/devise-passwordless",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "Passwordless (email-only) login strategy for Devise, mirroring the devise-passwordless gem",
   "license": "MIT",
   "repository": {

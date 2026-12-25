@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/oauth2",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "OAuth 2 client for Trails, mirroring the oauth2 gem",
   "license": "MIT",
   "repository": {

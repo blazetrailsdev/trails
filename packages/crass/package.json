@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/crass",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "CSS parser for Trails, mirroring Ruby's crass",
   "license": "MIT",
   "repository": {

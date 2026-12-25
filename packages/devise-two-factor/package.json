@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/devise-two-factor",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "Two-factor authentication for Devise, mirroring the devise-two-factor gem",
   "license": "MIT",
   "repository": {
