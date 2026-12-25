@@ -34,21 +34,23 @@ function raised(error: new (message: string) => Error, block: () => unknown): Er
 describe("Dalli::Protocol::ValueSerializer", () => {
   describe("marshal security warning", () => {
     let ValueSerializer: typeof import("../../lib/protocol/value-serializer.js").ValueSerializer;
-    let warnings: string[];
+    const warn = vi.fn();
+    const warnCount = () =>
+      warn.mock.calls.filter(([msg]) => msg.includes("SECURITY WARNING")).length;
 
     beforeEach(async () => {
       vi.resetModules();
       ({ ValueSerializer } = await import("../../lib/protocol/value-serializer.js"));
       const { Dalli } = await import("../../lib/dalli.js");
-      const warn = (msg: string) => msg.includes("SECURITY WARNING") && warnings.push(msg);
-      warnings = [];
+      warn.mockClear();
       Dalli.setLogger({ warn } as never);
     });
 
     it("logs a warning when using default Marshal serializer", () => {
       new ValueSerializer({});
 
-      expect(warnings.length > 0, "Expected security warning to be logged").toBeTruthy();
+      expect(warn).toHaveBeenCalled();
+      expect(warnCount() > 0, "Expected security warning to be logged").toBeTruthy();
     });
 
     it("only logs the warning once per process", () => {
@@ -56,19 +58,19 @@ describe("Dalli::Protocol::ValueSerializer", () => {
       new ValueSerializer({});
       new ValueSerializer({});
 
-      expect(warnings.length, "Expected warning to be logged only once").toBe(1);
+      expect(warnCount(), "Expected warning to be logged only once").toBe(1);
     });
 
     it("does not log warning when custom serializer is specified", () => {
       new ValueSerializer({ serializer: {} });
 
-      expect(warnings.length > 0).toBeFalsy();
+      expect(warnCount() > 0).toBeFalsy();
     });
 
     it("does not log warning when silence_marshal_warning is true", () => {
       new ValueSerializer({ silenceMarshalWarning: true });
 
-      expect(warnings.length > 0).toBeFalsy();
+      expect(warnCount() > 0).toBeFalsy();
     });
   });
 

@@ -42,8 +42,7 @@ function _inSpan<T>(
   return tracer.startActiveSpan(name, { attributes, kind: CLIENT }, (span) => {
     const fail = (e: unknown): never => {
       span.recordException(e as Error);
-      const message = `Unhandled exception of type: ${rbObjClassname(e)}`;
-      span.setStatus({ code: ERROR, message });
+      span.setStatus({ code: ERROR, message: `Unhandled exception of type: ${rbObjClassname(e)}` });
       throw e;
     };
     return rbEnsure(
