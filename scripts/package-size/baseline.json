@@ -128,7 +128,7 @@
     },
     "gzip": {
       "value": 1448520,
-      "reason": "14KB of drift already on main (1448185 at 93c69418c5, from 1434243 at b5c27058be); the migration forwarders and arity checks strong_migrations needs add 335 bytes (trails#11811)"
+      "reason": "14KB of drift already on main (1448185 at 93c69418c5, from 1434243 at b5c27058be); the migration forwarders and arity checks strong_migrations needs add 224 bytes (trails#11811) and Warning.warn adds 111 (trails#11822)"
     }
   }
 }
