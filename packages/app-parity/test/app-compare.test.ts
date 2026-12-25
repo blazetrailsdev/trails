@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { rubyFileToTs } from "../../lib/conventions.js";
+import { rubyFileToTs } from "../lib/conventions.js";
 import {
   interpolationPattern,
   isPorted,
   rubyTestFileToTs,
   tsDeclaredMembers,
   type RubyMethod,
-} from "../../lib/app-compare/app-compare.js";
+} from "../lib/app-compare.js";
 
 const def = (owner: string, name: string, singleton = false): RubyMethod => ({
   owner,

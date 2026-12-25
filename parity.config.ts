@@ -8,6 +8,7 @@ import {
 } from "@blazetrails/parity/config";
 import {
   INHERITANCE_SKIP_CLASSES,
+  PATH_SEGMENT_ALIASES,
   PHRASE_RENAMES,
   HOOK_DEFINITION_NAMES,
   PROTOCOL_DEFINITION_NAMES,
@@ -42,7 +43,7 @@ export default defineParityConfig({
   marks: packageMarks(packageConfigs, import.meta.dirname),
   conventions: mergePackageConventions(
     {
-      pathSegmentAliases: { yarn: "pnpm", railtie: "trailtie", railties: "trailties" },
+      pathSegmentAliases: PATH_SEGMENT_ALIASES,
       rubyFileTsOverrideGroups: [],
       tokenRenames: TOKEN_RENAMES,
       tsClassRenames: TS_CLASS_RENAMES,

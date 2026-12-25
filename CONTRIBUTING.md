@@ -39,7 +39,7 @@ ruby-compat function to assert. In Minitest `exp` is the first argument; in
 `expect` the actual value goes in `expect(...)`, so the order flips. A `msg`
 argument becomes `expect(x, msg)`. The `refute_*` / `assert_not_*` forms
 (`refute_equal`, `refute_nil`, `assert_not_empty`, …) are the same row with
-`.not`. `packages/parity/lib/test-compare/assertion-kinds.ts` credits the built-in and the
+`.not`. `packages/app-parity/lib/test-compare/assertion-kinds.ts` credits the built-in and the
 Ruby matcher of a row with the same kind.
 
 | Minitest (`assertions.rb`)               | Built-in                                                                               | Ruby matcher                           | Use the Ruby matcher only when                                   |

@@ -969,6 +969,7 @@ const RUBY_COMPAT_IN_OTHER = ["include", "logger.trails"];
 // tzinfo (packages/activesupport/package.json, tsconfig.json references).
 const RUNTIME_PACKAGES = [
   "addressable",
+  "app-parity",
   "autolink",
   "bcrypt",
   "builder",

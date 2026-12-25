@@ -17,7 +17,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import type { TestManifest, TestCaseInfo } from "./types.js";
+import type { TestManifest, TestCaseInfo } from "@blazetrails/app-parity/test-compare/types";
 import { PKG_SRC_DIRS } from "./compare.js";
 import { outputDir } from "../output-dir.js";
 import { ROOT_DIR } from "../root.js";

@@ -78,7 +78,7 @@ export interface TestCaseInfo {
    * assertion method name (`assert_equal`) or, on the TS side, the terminal
    * matcher of an `expect(...)` chain (`toEqual`, `not:toBeNull`) / a trails
    * `assert*`/`expect*` helper callee. Feeds parity:test's assertion-kind
-   * histogram comparison (see packages/parity/lib/test-compare/assertion-kinds.ts). Same
+   * histogram comparison (see packages/app-parity/lib/test-compare/assertion-kinds.ts). Same
    * length as `assertionCount`; `assertions` is this list deduped.
    */
   assertionKinds?: string[];

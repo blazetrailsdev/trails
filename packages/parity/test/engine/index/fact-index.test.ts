@@ -18,7 +18,7 @@ import {
   memberId,
 } from "../../../lib/engine/index/facts.js";
 import { indexFromManifests, readIndex } from "../../../lib/engine/index/from-manifests.js";
-import type { TestManifest } from "../../../lib/test-compare/types.js";
+import type { TestManifest } from "@blazetrails/app-parity/test-compare/types";
 import type { ApiManifest, MethodInfo } from "../../../lib/types.js";
 
 const FIXTURE = path.join(import.meta.dirname, "../../fixtures/parity-config");

@@ -32,6 +32,9 @@ importers:
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:packages/activesupport
+      '@blazetrails/app-parity':
+        specifier: workspace:*
+        version: link:packages/app-parity
       '@blazetrails/image-processing':
         specifier: workspace:*
         version: link:packages/image-processing
@@ -722,6 +725,9 @@ importers:
       '@blazetrails/activerecord-cli':
         specifier: workspace:*
         version: link:../../packages/activerecord-cli
+      '@blazetrails/app-parity':
+        specifier: workspace:*
+        version: link:../../packages/app-parity
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../../packages/trails-tsc
@@ -1525,6 +1531,22 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+
+  packages/app-parity:
+    dependencies:
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
+      typescript-5:
+        specifier: npm:typescript@5.9.3
+        version: typescript@5.9.3
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/arel:
     dependencies:
@@ -2942,6 +2964,9 @@ importers:
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
+      '@blazetrails/app-parity':
+        specifier: workspace:*
+        version: link:../app-parity
       '@blazetrails/arel':
         specifier: workspace:*
         version: link:../arel

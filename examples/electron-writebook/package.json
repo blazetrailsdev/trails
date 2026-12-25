@@ -54,6 +54,7 @@
   },
   "devDependencies": {
     "@blazetrails/activerecord-cli": "workspace:*",
+    "@blazetrails/app-parity": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/vite-plugin-trails": "workspace:*",
     "@types/node": "^26.6.12",

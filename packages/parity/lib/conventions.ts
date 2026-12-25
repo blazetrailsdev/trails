@@ -3,7 +3,16 @@
  * Used by compare.ts and lint-deps.ts.
  */
 
-import * as path from "path";
+import * as naming from "@blazetrails/app-parity/conventions";
+import {
+  ALREADY_PREDICATE_PREFIXES,
+  CONTAINMENT_PREDICATE_ALIASES,
+  HAS_PREDICATE_ALIASES,
+  OPERATORS,
+  PLURAL_PREDICATE_ALIASES,
+  compileNaming,
+  type NamingConventions,
+} from "@blazetrails/app-parity/conventions";
 import {
   enrolledUnits,
   type ArityOverrideGroup,
@@ -22,16 +31,17 @@ export type {
   SkipGroup,
 } from "./config.js";
 import { parityConfig } from "./root.js";
-import { PLURAL_PREDICATE_ALIAS_ROWS } from "./sibling.js";
+
+export {
+  ALREADY_PREDICATE_PREFIXES,
+  COPY_HOOKS,
+  OPERATORS,
+} from "@blazetrails/app-parity/conventions";
 
 /** One `parity.config.ts`'s conventions, compiled to the lookups the engine reads. */
-export interface Conventions {
+export interface Conventions extends NamingConventions {
   tables: ParityConventions;
-  tokenRenamePattern: RegExp;
-  fileTokenRenamePattern: RegExp;
-  phraseRenamePattern: RegExp;
   rubyFileTsOverrides: Readonly<Record<string, string>>;
-  skip: ReadonlySet<string>;
   rubyOnlyClassFqns: ReadonlySet<string>;
   inheritanceSkipClassFqns: ReadonlySet<string>;
   arityOverrideFiles: ReadonlyMap<string, ReadonlySet<string>>;
@@ -54,21 +64,14 @@ export function compileConventions(
     }
   }
   return {
-    tables,
-    tokenRenamePattern: new RegExp(
-      `(^|_)(${tokenRenameAlternation(tables.tokenRenames)})(?=_|$|[A-Z])`,
-      "g",
-    ),
-    fileTokenRenamePattern: fileTokenRenamePattern(tables.tokenRenames),
-    phraseRenamePattern: new RegExp(
-      `(^|_)(${tokenRenameAlternation(tables.phraseRenames)})(?=_|$)`,
-      "g",
+    ...compileNaming(
+      tables,
+      tables.skipGroups.flatMap((g) => g.names),
     ),
     rubyFileTsOverrides: Object.assign(
       {},
       ...tables.rubyFileTsOverrideGroups.map((group) => group.files),
     ),
-    skip: new Set(tables.skipGroups.flatMap((g) => g.names)),
     rubyOnlyClassFqns: new Set(tables.rubyOnlyClasses.map((c) => c.fqn)),
     inheritanceSkipClassFqns: new Set(tables.inheritanceSkipClasses.map((c) => c.fqn)),
     arityOverrideFiles,
@@ -178,38 +181,6 @@ export const TS_CLASS_RENAMES: Readonly<Record<string, string>> =
   parityConfig.conventions.tsClassRenames;
 
 /**
- * Alternation built from `TOKEN_RENAMES` itself, so an entry added to the table
- * can never be dead code — the regex used to restate the token list and the two
- * drifted (the `rb` entry sat unreachable on main until #6043 widened the
- * literal). Longest key first so a longer token beats a shorter one that
- * suffixes it (`erb` must win over `rb`), and keys are escaped so a future entry
- * containing a metacharacter cannot corrupt the pattern.
- */
-/** Longest key first (`erb` must beat `rb`), each escaped. */
-function tokenRenameAlternation(tokenRenames: Readonly<Record<string, string>>): string {
-  const keys = Object.keys(tokenRenames);
-  if (keys.length === 0) return "(?!)";
-  return keys
-    .sort((a, b) => b.length - a.length || (a < b ? -1 : 1))
-    .map((tok) => tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-    .join("|");
-}
-
-/**
- * The same table over file paths, which by this point are kebab-cased — so the
- * boundary is `\b` rather than the identifier form's `_`-anchor plus
- * CamelCase lookahead. Two patterns, one table: an entry added to
- * `TOKEN_RENAMES` used to reach method names and silently not file paths,
- * which is exactly how the `rb` entry sat dead between #6017 and #6043.
- */
-function fileTokenRenamePattern(tokenRenames: Readonly<Record<string, string>>): RegExp {
-  return new RegExp(
-    `\\b(${tokenRenameAlternation(tokenRenames)})\\b(?!-(?:dom-testing|html-sanitizer|api))`,
-    "g",
-  );
-}
-
-/**
  * Multi-word renames, for a word that is only renamed in these phrases. trails
  * installs through a package manager, never Bundler: `run_bundle`
  * (generators/app_base.rb:705-707), `bundle_command` (:645), `bundle_install?`
@@ -220,34 +191,11 @@ export const PHRASE_RENAMES: Readonly<Record<string, string>> =
   parityConfig.conventions.phraseRenames;
 
 export function applyTokenRenames(snake: string, conventions: Conventions = TRAILS): string {
-  const { phraseRenames, tokenRenames } = conventions.tables;
-  return snake
-    .replace(
-      conventions.phraseRenamePattern,
-      (_m, pre, phrase: string) => pre + phraseRenames[phrase],
-    )
-    .replace(conventions.tokenRenamePattern, (_m, pre, tok: string) => pre + tokenRenames[tok]);
-}
-
-function applyFileTokenRenames(segment: string, conventions: Conventions): string {
-  return segment.replace(
-    conventions.fileTokenRenamePattern,
-    (_m, tok: string) => conventions.tables.tokenRenames[tok],
-  );
+  return naming.applyTokenRenames(snake, conventions);
 }
 
 export function snakeToCamel(name: string, conventions: Conventions = TRAILS): string {
-  // Preserve leading underscores (e.g., _load_from → _loadFrom)
-  const match = name.match(/^(_+)/);
-  const prefix = match ? match[1] : "";
-  const rest = applyTokenRenames(name.slice(prefix.length), conventions);
-  // Match runs of `_` followed by any letter or digit so Ruby names with
-  // capitalized segments (e.g. `visit_Arel_Nodes_SelectStatement`) OR
-  // doubled underscores (Ruby's private-alias-target convention, e.g.
-  // `visit__regexp`, `visit__no_edges`) collapse to the same camelCase
-  // shape — `visit_Arel_Nodes_X → visitArelNodesX`,
-  // `visit__regexp → visitRegexp`, `visit__no_edges → visitNoEdges`.
-  return prefix + rest.replace(/_+([a-zA-Z0-9])/g, (_, ch: string) => ch.toUpperCase());
+  return naming.snakeToCamel(name, conventions);
 }
 
 /**
@@ -305,18 +253,11 @@ export function railsCommandFileToTs(
   rubyFile: string,
   conventions: Conventions = TRAILS,
 ): string | undefined {
-  const m = /^commands\/([a-z0-9_]+)\/([a-z0-9_]+)_command\.rb$/.exec(rubyFile);
-  if (!m || m[1] !== m[2]) return undefined;
-  return `commands/${applyFileTokenRenames(m[1].replace(/_/g, "-"), conventions)}.ts`;
+  return naming.railsCommandFileToTs(rubyFile, conventions);
 }
 
 /**
  * Ruby file path → expected TS file path (kebab-case, .ts extension).
- *
- * Uses `path.posix.*` so the mapping stays cross-platform stable —
- * Ruby source paths are POSIX, the rest of api-compare keys files by
- * POSIX paths, and the default `path.join` would return backslashes
- * on Windows.
  *
  * `overrides: false` answers the file the path itself mirrors, past any
  * `RUBY_FILE_TS_OVERRIDES` entry.
@@ -328,54 +269,8 @@ export function rubyFileToTs(
   conventions: Conventions = TRAILS,
 ): string {
   const override = overrides ? rubyFileTsOverride(rubyFile, pkg, conventions) : undefined;
-  if (override !== undefined) return override;
-  const command = railsCommandFileToTs(rubyFile, conventions);
-  const aliases = conventions.tables.pathSegmentAliases;
-  if (command !== undefined) return command;
-  const dir = path.posix.dirname(rubyFile);
-  const base = path.posix.basename(rubyFile, ".rb");
-  const aliasedBase = aliases[base] ?? base;
-  const kebab = aliasedBase.replace(/_/g, "-");
-  const tsFile = applyFileTokenRenames(kebab, conventions) + ".ts";
-  // A gem's umbrella file sits one level above its lib path, so the extractor
-  // records it as `../<gem>.rb`; it ports to the package's src root, not to a
-  // sibling of the package.
-  if (dir === "." || dir === "..") return tsFile;
-  const tsDir = dir
-    .split("/")
-    .map((d) => aliases[d] ?? d)
-    .map((d) => applyFileTokenRenames(d.replace(/_/g, "-"), conventions))
-    .join("/");
-  return path.posix.join(tsDir, tsFile);
+  return override ?? naming.rubyFileToTs(rubyFile, conventions);
 }
-
-export const OPERATORS = new Set([
-  "[]",
-  "[]=",
-  "==",
-  "===",
-  "!=",
-  "<=>",
-  "<",
-  "<=",
-  ">",
-  ">=",
-  "+",
-  "-",
-  "*",
-  "/",
-  "%",
-  "&",
-  "|",
-  "^",
-  "~",
-  "!",
-  "!~",
-  "=~",
-  ">>",
-  "<<",
-  "~@",
-]);
 
 /**
  * Ruby value-protocol names that translate directly (`inspect`, the dup
@@ -553,96 +448,6 @@ export function isArityOverridden(
 }
 
 /**
- * Camel-prefixes that are *already* predicates, so the bare camel form is the
- * canonical candidate and the `is*` form is only a disambiguating fallback
- * (e.g. `hasOne` + `isHasOne`). `rubyMethodToTs` matches on these and the
- * generated conventions doc enumerates them — keeping the single list here
- * means the doc can't name a different set than the matcher actually uses.
- */
-export const ALREADY_PREDICATE_PREFIXES = [
-  "has",
-  "supports",
-  "can",
-  "should",
-  "needs",
-  "includes",
-  "responds",
-  "allows",
-  "uses",
-];
-
-const ALREADY_PREDICATE_RE = new RegExp(`^(${ALREADY_PREDICATE_PREFIXES.join("|")})`);
-
-/**
- * Bare Ruby predicates whose faithful TS port is a native JS *containment*
- * spelling rather than either camel form. `include?` ports to `.includes()`,
- * so without this the only candidates are `isInclude` / `include` — neither of
- * which exists on a JS string or array, and every such port had to be
- * hand-excluded from the call ratchet.
- *
- * The extra name is appended as a LAST candidate, so ports that already spell
- * `isInclude()` (CollectionAssociation, Clusivity) keep matching exactly as
- * before; this only widens what counts, it can never take a match away.
- */
-/**
- * Bare predicates that Rails itself aliases to a `has_*?` method, mapped to the
- * `has*` spelling a port may use. The Rails alias is the parity basis:
- * `value?` is `alias value? has_value?`
- * (actionpack/lib/action_controller/metal/strong_parameters.rb:1001), and
- * `key?` is `alias :key? :has_key?`
- * (actionpack/lib/action_dispatch/request/session.rb:138,
- * rack/lib/rack/headers.rb:148). A blanket `has*` for every bare predicate is
- * NOT offered: `class_attribute :encrypted_attributes` generates a public
- * `encrypted_attributes?` whose `hasEncryptedAttributes` would collide with the
- * private `has_encrypted_attributes?`
- * (activerecord/lib/active_record/encryption/encryptable_record.rb:204).
- *
- * Appended as a LAST candidate, so it only widens what counts.
- */
-const HAS_PREDICATE_ALIASES = new Map<string, string>([
-  ["key?", "hasKey"],
-  ["value?", "hasValue"],
-]);
-
-/**
- * Bare predicates whose subject is a plural noun, mapped to the `has*` spelling a
- * port may use (`active_connections?` → `hasActiveConnections`). Every
- * plural-noun predicate in `vendor/rails/*\/lib` that is not already verb-led
- * (`supports_*?`, `*_exists?`, `matches?`, `has_*?`) is admitted, flag or
- * existence test alike: `has*` is offered, never imposed, so the port picks the
- * reading. `active_connections?`
- * (activerecord/lib/active_record/connection_adapters/abstract/connection_handler.rb:157)
- * is the case that motivated it.
- *
- * Kept apart from {@link HAS_PREDICATE_ALIASES}, whose admission rule — Rails
- * itself aliases the name to a `has_*?` method — these do not meet. None of
- * them has a `has_*?` sibling in `vendor/rails/*\/lib`, so the
- * `encrypted_attributes?` collision that rule guards against cannot arise.
- *
- * Appended as a LAST candidate, so it only widens what counts.
- */
-const PLURAL_PREDICATE_ALIASES = new Map<string, string>(PLURAL_PREDICATE_ALIAS_ROWS);
-
-const CONTAINMENT_PREDICATE_ALIASES = new Map<string, string>([
-  // `member?` is a Ruby alias of `include?` in Rails (finder_methods.rb,
-  // strong_parameters.rb), so it gets the same containment spelling.
-  ["include?", "includes"],
-  ["member?", "includes"],
-  // ActiveSupport's `exclude?` (Enumerable/String core-ext) is the negation;
-  // a port spells it `excludes`.
-  ["exclude?", "excludes"],
-  // `key?` / `has_key?` stay OUT, settled: `has` is their only JS analogue and
-  // is too generic as a method-NAME candidate — it would match any unrelated
-  // `has()` in the file. Nothing is lost. Both Rails classes defining the
-  // predicate already port under the names the rules above produce unaided:
-  // `HashWithIndifferentAccess#key?`/`has_key?`/`member?`
-  // (hash_with_indifferent_access.rb:150-156) is `key()`/`hasKey()`/`member()`,
-  // and `Parameters#has_key?`/`key?` (strong_parameters.rb:253-254) likewise.
-  // `has` remains a CALL alias in `JS_ENUMERABLE_ALIASES`, where the file's
-  // symbol set is not at stake.
-]);
-
-/**
  * Convert Ruby method name → candidate TS names to try matching.
  *
  * Returns null if the method should be skipped entirely. Otherwise
@@ -736,18 +541,6 @@ function isScoredHookDefinition(
 }
 
 /**
- * Ruby's copy hooks, each mapped to the copy methods that run it. `Object#dup`
- * calls `initialize_dup` and `Object#clone` calls `initialize_clone`, both of
- * which default to `initialize_copy`, and JS has no `Object#dup`, so a port
- * may land the hook's body in either hook's spelling or in an own copy method
- * that runs it. compare.ts lets one TS member answer only one hook per file.
- */
-export const COPY_HOOKS: ReadonlyMap<string, readonly string[]> = new Map([
-  ["initialize_copy", ["dup", "clone"]],
-  ["initialize_dup", ["dup"]],
-]);
-
-/**
  * {@link rubyMethodToTs} without the {@link SKIP} gate.
  *
  * A SKIP entry means "don't expect a TS counterpart" for *scoring coverage* —
@@ -757,37 +550,12 @@ export const COPY_HOOKS: ReadonlyMap<string, readonly string[]> = new Map([
  * entry point answers it; the SKIP gate stays in place for compare.ts, so a
  * skipped method still never counts as a missing port.
  */
-/** Ruby names whose TS counterpart is a fixed JS spelling, not a portable identifier. */
-const FIXED_TS_SPELLINGS = new Set([
-  "initialize",
-  "new",
-  "to_s",
-  "to_str",
-  "to_json",
-  "to_sql",
-  "-@",
-]);
-
 export function rubyMethodToTsIgnoringSkip(
   name: string,
   siblingRubyNames?: ReadonlySet<string>,
   conventions: Conventions = TRAILS,
 ): string[] | null {
-  const candidates = rubyMethodToTsWithoutUnderscore(name, siblingRubyNames, conventions);
-  if (candidates === null) return null;
-  // trails prefixes a private helper with `_` to keep it off the public
-  // surface — the convention `packages/parity/eslint/rails-private-methods.json` is generated
-  // from — so Ruby's `convert_value_to_parameters` legitimately ports as
-  // `_convertValueToParameters`. The underscored spelling is offered LAST, so it
-  // only ever widens what counts and can never move an existing pairing.
-  // The fixed JS spellings (`constructor`, `toString`, `toJSON`, `toSql`,
-  // `negate`) are language-mandated names, never private-helper names, so they
-  // are left alone.
-  if (FIXED_TS_SPELLINGS.has(name)) return candidates;
-  const underscored = candidates
-    .filter((c) => /^[a-zA-Z][A-Za-z0-9]*$/.test(c))
-    .map((c) => "_" + c);
-  return [...new Set([...candidates, ...underscored])];
+  return naming.rubyMethodToTsIgnoringSkip(name, siblingRubyNames, conventions);
 }
 
 /**
@@ -798,120 +566,6 @@ export function rubyMethodToTsIgnoringSkip(
  * every other `new`.
  */
 export const OWN_NEW_TS_CANDIDATES: readonly string[] = ["constructor"];
-
-function rubyMethodToTsWithoutUnderscore(
-  name: string,
-  siblingRubyNames: ReadonlySet<string> | undefined,
-  conventions: Conventions,
-): string[] | null {
-  const camelize = (snake: string): string => snakeToCamel(snake, conventions);
-  if (OPERATORS.has(name)) return null;
-  // An instance-level or module-level `new` beside `initialize`
-  // (`ActionController::Renderer#new`, `renderer.rb:72`, next to `#initialize`
-  // at `:111`) WRAPS the constructor; it is a second Ruby member, not a second
-  // spelling of the same one.
-  if (name === "new" && siblingRubyNames?.has("initialize") === true) return null;
-  if (name === "initialize") return ["constructor"];
-  if (name === "new") return ["constructor", "new"];
-  if (name === "to_s" || name === "to_str") return ["toString"];
-  if (name === "to_json") return ["toJSON"];
-  if (name === "to_sql") return ["toSql"];
-  // Ruby unary minus (`-@`) ports to a named `negate` method (e.g.
-  // ActiveSupport::Duration#-@ → Duration#negate).
-  if (name === "-@") return ["negate"];
-  if (name === "to_a") return ["toA", "toArray"];
-  if (COPY_HOOKS.has(name)) {
-    const own = camelize(name);
-    const other = [...COPY_HOOKS.keys()].filter((h) => h !== name).map(camelize);
-    const copies = COPY_HOOKS.get(name)!.filter((c) => siblingRubyNames?.has(c) !== true);
-    return [own, ...other, ...copies];
-  }
-
-  if (name.endsWith("?")) {
-    const base = name.slice(0, -1);
-    const camel = camelize(base);
-    // When the Ruby file ALSO defines the bare `foo` next to `foo?`
-    // (`Logger#debug` and `Logger#debug?`), the camel candidate `debug` names
-    // the sibling, and pairing `debug?` with the port of `debug` compares two
-    // unrelated bodies. The quoted literal spelling is a legal TS member name
-    // and is how trails ports such a predicate (`get "debug?"` in logger.ts),
-    // so offer it FIRST in that case — and only in it, so no existing pairing
-    // moves.
-    const collides = siblingRubyNames?.has(base) === true;
-    const literal = collides ? [camelize(base) + "?"] : [];
-    const lead = /^_*/.exec(camel)![0];
-    const isPrefixed = lead + "is" + camel.slice(lead.length).replace(/^./, (c) => c.toUpperCase());
-    // Names already starting with `is_` collapse to one candidate so
-    // `is_number?` → ["isNumber"] (not ["isIsNumber", "isNumber"]).
-    // The `isPrefixed` form is intentionally NOT offered as a fallback
-    // here — Ruby already conveys the predicate via the `is_` prefix,
-    // and offering `isIsNumber` would let a trails author land that
-    // doubled form and still get parity:api credit. Test on the Ruby
-    // base name (with the underscore) so e.g. `isolation_level?` —
-    // which camelizes to `isolationLevel` — is NOT swept into this
-    // branch.
-    if (base.startsWith("is_")) {
-      return [...literal, camel];
-    }
-    // Other already-predicate Ruby prefixes (has_one?, supports_x?,
-    // can_y?, …) keep both candidates: the canonical camel form
-    // (`hasOne`) and the isPrefixed fallback (`isHasOne`). The
-    // fallback exists because trails sometimes needs the disambiguating
-    // alias when the bare name collides with a macro (e.g. Reflection
-    // exposes `isHasOne()` as a predicate alongside the `Model.hasOne`
-    // association declaration).
-    if (ALREADY_PREDICATE_RE.test(camel)) {
-      return [...literal, camel, isPrefixed];
-    }
-    const containment = CONTAINMENT_PREDICATE_ALIASES.get(name);
-    if (containment !== undefined) {
-      return [...literal, isPrefixed, camel, containment];
-    }
-    const hasAlias = HAS_PREDICATE_ALIASES.get(name) ?? PLURAL_PREDICATE_ALIASES.get(name);
-    return [...literal, isPrefixed, camel, ...(hasAlias === undefined ? [] : [hasAlias])];
-  }
-
-  if (name.endsWith("!")) {
-    const base = name.slice(0, -1);
-    return [camelize(base) + "Bang"];
-  }
-
-  if (name.endsWith("=")) {
-    const base = name.slice(0, -1);
-    // A Ruby PREDICATE writer carries the `?` into the writer name —
-    // `Struct.new(:exclude_end?)` generates `exclude_end?=` alongside its
-    // `exclude_end?` reader. The `?` is not a legal TypeScript identifier
-    // character, so strip it before spelling the candidates; the reader half
-    // is already handled by the predicate rules below.
-    const camel = camelize(base.endsWith("?") ? base.slice(0, -1) : base);
-    // Underscore-prefixed writers are `class_attribute` storage slots
-    // (`_reflections=`), never blocking writers — `set_reflections` would only
-    // be a nonsense candidate, so they keep the bare form alone.
-    if (camel.startsWith("_")) return [camel];
-    // `setX` is offered *after* the bare camel name so plain-value writers
-    // (`table_name=`) keep matching the accessor they always matched. It exists
-    // for writers whose Rails body blocks on I/O — has_one's `#{name}=`
-    // persists the displacement inline (has_one_association.rb:59-84) — which a
-    // synchronous JS property setter cannot express; the awaitable `set#{Name}`
-    // is the faithful rendering there (RFC 0068).
-    const setter = "set" + camel.charAt(0).toUpperCase() + camel.slice(1);
-    // …unless the Ruby surface also defines the *reader* `#{base}`: that reader
-    // has already claimed the bare camel name, so leaving it first here
-    // resolves the writer to the reader's body and reports every call the
-    // writer's Ruby body makes as missing (`Date.beginning_of_week=` →
-    // `beginningOfWeek`, losing `find_beginning_of_week!`). With the pair
-    // present, `set#{Name}` is the only spelling that can be the writer.
-    // …and only when Ruby has no `set_#{base}` of its own: `content_type=`
-    // sits next to a private `set_content_type` (actionpack
-    // `http/response.rb:75-81`), whose port already owns `setContentType`.
-    const readerBase = base.endsWith("?") ? base.slice(0, -1) : base;
-    if (siblingRubyNames?.has(base) && !siblingRubyNames.has(`set_${readerBase}`))
-      return [setter, camel];
-    return [camel, setter];
-  }
-
-  return [camelize(name)];
-}
 
 /**
  * Render the Ruby→TypeScript naming conventions as Markdown.

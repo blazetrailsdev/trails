@@ -30,6 +30,7 @@ export const BASE_INPUTS = [
   "vendor/sources.ts",
   "parity.config.ts",
   "packages/*/parity.config.ts",
+  ":(glob)packages/app-parity/lib/**/*.ts",
   "packages/parity/eslint",
   ":(glob)packages/parity/lib/**/*.ts",
   ":(glob)packages/parity/lib/**/*.mjs",

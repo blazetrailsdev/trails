@@ -30,7 +30,6 @@
     "packages/parity/test/api-compare/post-compare-gates.test.ts",
     "packages/parity/test/api-compare/scope.test.ts",
     "packages/parity/test/api-compare/stale-artifact-gates.test.ts",
-    "packages/parity/test/app-compare/app-compare.test.ts",
     "packages/parity/test/cast-count.test.ts",
     "packages/parity/test/comparison.test.ts",
     "packages/parity/test/config.test.ts",

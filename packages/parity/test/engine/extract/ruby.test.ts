@@ -8,7 +8,7 @@ import { main as parityApi } from "../../../lib/api-compare/orchestrate.js";
 import { extractRubyFacts, type RubyExtraction } from "../../../lib/engine/extract/ruby.js";
 import type { ClassFact } from "../../../lib/engine/index/facts.js";
 import { rubyManifestFacts } from "../../../lib/engine/index/from-manifests.js";
-import type { TestManifest } from "../../../lib/test-compare/types.js";
+import type { TestManifest } from "@blazetrails/app-parity/test-compare/types";
 import type { ApiManifest } from "../../../lib/types.js";
 
 const FIXTURE = path.join(import.meta.dirname, "../../fixtures/parity-config");

@@ -2162,6 +2162,7 @@
       "application/dummy-config.ts::DummyConfig",
       "commands/build.ts::BuildCommand",
       "commands/openapi.ts::OpenapiCommand",
+      "commands/parity.ts::ParityCommand",
       "info.ts::PropertyList"
     ],
     "unwalked": [],

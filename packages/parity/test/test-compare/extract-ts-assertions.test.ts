@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractTestsFromSource } from "../../lib/test-compare/extract-ts-core.js";
+import { extractTestsFromSource } from "@blazetrails/app-parity/test-compare/extract-ts-core";
 
 /** Index a file's extracted tests by description → assertionCount. */
 function tsAssertionCounts(source: string, relPath = "packages/activerecord/test/cases/x.test.ts") {

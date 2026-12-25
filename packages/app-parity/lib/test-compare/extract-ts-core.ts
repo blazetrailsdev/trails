@@ -3,10 +3,12 @@
 // Kept free of filesystem/glob deps so it can be imported by unit tests and by
 // the comparison; the file-walking CLI entrypoint lives in extract-ts-tests.ts.
 
-import * as path from "path";
 import * as ts from "typescript-5";
-import { NON_ASSERTION_TRAILS_HELPERS, normalizeTrailsKind } from "./assertion-kinds.js";
-import { VALUE_BEARING_KINDS } from "./assertion-values.js";
+import {
+  NON_ASSERTION_TRAILS_HELPERS,
+  VALUE_BEARING_KINDS,
+  normalizeTrailsKind,
+} from "./assertion-kinds.js";
 import {
   ADAPTER_GATE_WRAPPERS,
   assertRegisteredGateWrapper,
@@ -1688,6 +1690,15 @@ function continueGuards(statement: ts.Statement): ts.Expression[] {
  * Every `const NAME = <expr>` in the file, keyed by name. A name declared more
  * than once is dropped rather than guessed at.
  */
+function joinRelative(from: string, spec: string): string {
+  const parts = from.split(/[\\/]/).slice(0, -1);
+  for (const part of spec.split("/")) {
+    if (part === ".." && parts.length > 0 && parts.at(-1) !== "..") parts.pop();
+    else if (part !== ".") parts.push(part);
+  }
+  return parts.join("/");
+}
+
 /**
  * Same-file `const` initializers, plus the named imports a relative import
  * pulls from a sibling module, so a loop over an imported constant table
@@ -1704,7 +1715,7 @@ function collectConstDeclarations(
     const spec = stmt.moduleSpecifier.text;
     const bindings = stmt.importClause?.namedBindings;
     if (!spec.startsWith(".") || !bindings || !ts.isNamedImports(bindings)) continue;
-    const target = path.join(path.dirname(relativePath), spec.replace(/\.js$/, ".ts"));
+    const target = joinRelative(relativePath, spec.replace(/\.js$/, ".ts"));
     const content = readModule(target);
     if (content === null) continue;
     const imported = collectConstDeclarations(
@@ -1743,7 +1754,7 @@ function getArgTemplateSkeleton(node: ts.CallExpression, index: number): string 
 }
 
 export function pkgFromPath(relPath: string): string {
-  const parts = relPath.split(path.sep);
+  const parts = relPath.split(/[\\/]/);
   // packages/arel/lib/... -> arel
   if (parts[0] === "packages" && parts[1]) {
     if (parts[1] === "actionpack" && parts[3]) {

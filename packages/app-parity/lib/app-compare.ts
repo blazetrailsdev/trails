@@ -1,45 +1,11 @@
-/**
- * API and test parity for a ported Rails application (RFC-less tooling, the
- * application analogue of `parity:api` / `parity:test`).
- *
- * The gem-shaped gate stack resolves every port under `packages/<pkg>/lib`, so
- * an application ported under `examples/` is compared here instead: each
- * vendored `.rb` under `app/`, `lib/` and `test/` is mapped to its TS file by
- * `rubyFileToTs`, each Ruby method and `scope` to its TS spellings by
- * `rubyMethodToTs`, and each Ruby test name to an `it` / `test` title by
- * test-compare's `normalize`.
- *
- * The API denominator is the `def`s and `scope :name` calls a file writes.
- * Methods a macro generates (`attr_*`, `delegate`, associations, `enum`) are
- * not counted on either side.
- *
- * Usage: pnpm parity:app [writebook] [--json] [--missing] [--min-api <pct>] [--min-tests <pct>]
- */
-import { execFileSync } from "node:child_process";
-import * as fs from "node:fs";
-import * as path from "node:path";
-import { fileURLToPath } from "node:url";
 import * as ts from "typescript-5";
-import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "../conventions.js";
-import { normalize } from "../test-compare/compare.js";
-import { extractTestsFromSource } from "../test-compare/extract-ts-core.js";
-import { ROOT_DIR } from "../root.js";
-
-export const description = "API and test parity for a ported Rails application";
-
-export interface AppEntry {
-  /** The `vendor/<source>/<ref>` tree the app is read from. */
-  rubyRoot: string;
-  /** The directory the port lives in. */
-  tsRoot: string;
-}
-
-export const APPS: Record<string, AppEntry> = {
-  writebook: {
-    rubyRoot: "vendor/writebook/v1.2.9",
-    tsRoot: "examples/electron-writebook",
-  },
-};
+import { SURFACES, type Surface } from "./config.js";
+import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
+import type { App } from "./load-config.js";
+import { ParityError } from "./parity-error.js";
+import { File, Open3 } from "./sibling.js";
+import { extractTestsFromSource } from "./test-compare/extract-ts-core.js";
+import { normalize } from "./test-compare/normalize.js";
 
 interface RubyTest {
   name: string;
@@ -47,13 +13,8 @@ interface RubyTest {
   interpolated?: boolean;
 }
 
-/** A line that opens a Vitest test as a statement, so a `.map((it) => it.get("src"))` is not read as one. */
 const TEST_CALL = /^\s*(it|test)(\.\w+)*(\([^)]*\))?\(/;
 
-/**
- * A Ruby test name written with `#{…}` (one test per loop iteration) as a
- * pattern each TS title it expands to matches.
- */
 export function interpolationPattern(name: string): RegExp {
   const parts = normalize(name).split(/#\{[^}]*\}/);
   return new RegExp(`^${parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+")}$`);
@@ -69,7 +30,6 @@ export interface RubyMethod {
 
 interface RubyFile {
   methods: RubyMethod[];
-  /** `interpolated` names keep their `#{…}` source, so they count as missing until ported. */
   tests: RubyTest[];
 }
 
@@ -80,34 +40,21 @@ export interface FileResult {
   total: number;
   matched: number;
   missing: string[];
-  /** Ruby tests whose TS port is pending (`it.skip` / `it.todo`); also in `missing`. */
   skipped: string[];
-  /** TS test titles in the mapped file that no Ruby test names. */
   extra: string[];
 }
 
-/** `foo_test.rb` → the `foo.test.ts` / `foo.system.test.ts` it may port to. */
 export function rubyTestFileToTs(rubyFile: string): string[] {
   const base = rubyFileToTs(rubyFile.replace(/_test\.rb$/, ".rb")).replace(/\.ts$/, "");
   return [`${base}.test.ts`, `${base}.system.test.ts`];
 }
 
-/** One member a TS file declares, with the class or module object it sits on. */
 export interface TsMember {
-  /** The class or module-object name; `null` for a top-level function or a `scope` call. */
   owner: string | null;
-  /** Which side of Ruby's method table it answers; `any` for a top-level function. */
   side: "static" | "instance" | "any";
   name: string;
 }
 
-/**
- * The members a TS file declares: class members (static or instance), the
- * methods of an object literal bound to a top-level `const` (directly or
- * as any object argument of `defineModule(…)`; a `ClassMethods` object answers the static
- * side), top-level functions, and the names a `scope("name", …)` call
- * registers. Function locals and option keys are never members.
- */
 export function tsDeclaredMembers(source: string, fileName: string): TsMember[] {
   const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.ESNext, false);
   const members: TsMember[] = [];
@@ -187,12 +134,6 @@ export function tsDeclaredMembers(source: string, fileName: string): TsMember[] 
   return members;
 }
 
-/**
- * Whether `m` is ported by one of `members`: a candidate spelling on the same
- * side of the method table, on the TS class or module object named after the
- * Ruby owner's last segment, or on the file's only owner where it declares
- * no such name.
- */
 export function isPorted(m: RubyMethod, members: readonly TsMember[]): boolean {
   const candidates = candidatesFor(m);
   const side = m.singleton ? "static" : "instance";
@@ -211,22 +152,29 @@ function candidatesFor(m: RubyMethod): string[] {
   return rubyMethodToTs(m.name) ?? [];
 }
 
-function readIfExists(file: string): string | null {
-  return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+async function readIfExists(file: string): Promise<string | null> {
+  return (await File.isExistAsync(file)) ? File.readAsync(file) : null;
 }
 
-export function compareApp(app: AppEntry, rubyFiles: Record<string, RubyFile>): FileResult[] {
+export async function compareApp(
+  app: Pick<App, "tsRoot">,
+  rubyFiles: Record<string, RubyFile>,
+): Promise<FileResult[]> {
   const results: FileResult[] = [];
   for (const [rubyFile, info] of Object.entries(rubyFiles)) {
     if (rubyFile.startsWith("test/")) {
       if (info.tests.length === 0) continue;
-      const tsFile = rubyTestFileToTs(rubyFile).find((f) =>
-        fs.existsSync(path.join(ROOT_DIR, app.tsRoot, f)),
-      );
+      let tsFile: string | null = null;
+      for (const f of rubyTestFileToTs(rubyFile)) {
+        if (await File.isExistAsync(File.join(app.tsRoot, f))) {
+          tsFile = f;
+          break;
+        }
+      }
       const titles = new Set<string>();
       const pending = new Set<string>();
       if (tsFile) {
-        const source = fs.readFileSync(path.join(ROOT_DIR, app.tsRoot, tsFile), "utf8");
+        const source = await File.readAsync(File.join(app.tsRoot, tsFile));
         const lines = source.split("\n");
         for (const tc of extractTestsFromSource(source, tsFile).testCases) {
           if (!TEST_CALL.test(lines[tc.line - 1] ?? "")) continue;
@@ -253,7 +201,7 @@ export function compareApp(app: AppEntry, rubyFiles: Record<string, RubyFile>): 
       );
       results.push({
         rubyFile,
-        tsFile: tsFile ?? null,
+        tsFile,
         kind: "test",
         total: info.tests.length,
         matched: info.tests.length - missing.length,
@@ -266,7 +214,7 @@ export function compareApp(app: AppEntry, rubyFiles: Record<string, RubyFile>): 
     const methods = info.methods.filter((m) => candidatesFor(m).length > 0);
     if (methods.length === 0) continue;
     const tsFile = rubyFileToTs(rubyFile);
-    const source = readIfExists(path.join(ROOT_DIR, app.tsRoot, tsFile));
+    const source = await readIfExists(File.join(app.tsRoot, tsFile));
     const members = source ? tsDeclaredMembers(source, tsFile) : [];
     const missing = methods
       .filter((m) => !isPorted(m, members))
@@ -285,16 +233,28 @@ export function compareApp(app: AppEntry, rubyFiles: Record<string, RubyFile>): 
   return results;
 }
 
-function extractRuby(app: AppEntry): Record<string, RubyFile> {
-  const out = execFileSync(
-    "ruby",
-    [
-      path.join(ROOT_DIR, "packages/parity/lib/app-compare/extract-ruby-app.rb"),
-      path.join(ROOT_DIR, app.rubyRoot),
-    ],
-    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-  );
-  return JSON.parse(out) as Record<string, RubyFile>;
+const LOAD_EXTRACTOR = [
+  'abort "ruby >= 3.3 is needed, this is #{RUBY_VERSION}" if (RUBY_VERSION.split(".").map(&:to_i) <=> [3, 3]) < 0',
+  'begin; require "prism"; rescue LoadError; abort "the prism gem is needed: gem install prism"; end',
+  "load ARGV.shift",
+].join("; ");
+
+export async function extractRuby(
+  rubyRoot: string,
+  ruby = "ruby",
+): Promise<Record<string, RubyFile>> {
+  const extractor = File.join(import.meta.dirname, "extract-ruby-app.rb");
+  const [out, err, status] = await Open3.capture3(
+    ruby,
+    "-e",
+    LOAD_EXTRACTOR,
+    extractor,
+    rubyRoot,
+  ).catch((error: Error) => {
+    throw new ParityError(`ruby >= 3.3 is needed to read the Rails app: ${error.message}`);
+  });
+  if (!status.isSuccess()) throw new ParityError(err.trim());
+  return JSON.parse(String(out)) as Record<string, RubyFile>;
 }
 
 function pct(matched: number, total: number): number {
@@ -306,25 +266,41 @@ function flagValue(args: string[], flag: string): number | undefined {
   if (i === -1) return undefined;
   const value = Number(args[i + 1]);
   if (args[i + 1] === undefined || Number.isNaN(value)) {
-    throw new Error(`${flag} needs a numeric percentage`);
+    throw new ParityError(`${flag} needs a numeric percentage`);
   }
   return value;
 }
 
-export function main(args: string[] = process.argv.slice(2)): number {
-  const name = args.find((a) => !a.startsWith("--") && !/^\d/.test(a)) ?? "writebook";
-  const app = APPS[name];
-  if (!app) throw new Error(`unknown app ${name}; known: ${Object.keys(APPS).join(", ")}`);
-  if (!fs.existsSync(path.join(ROOT_DIR, app.rubyRoot))) {
-    throw new Error(`${app.rubyRoot} is not vendored; run pnpm vendor:fetch`);
+function surfacesFor(app: App, args: string[]): readonly Surface[] {
+  const named = args.filter(
+    (a, i) => !a.startsWith("-") && !["--min-api", "--min-tests"].includes(args[i - 1]),
+  );
+  for (const name of named) {
+    if (!SURFACES.some((s) => s === name)) {
+      throw new ParityError(`unknown surface ${name}; known: ${SURFACES.join(", ")}`);
+    }
   }
-  const results = compareApp(app, extractRuby(app));
+  return named.length === 0 ? app.surfaces : SURFACES.filter((s) => named.includes(s));
+}
+
+export async function main(app: App, args: string[]): Promise<number> {
+  const { name } = app;
+  const surfaces = surfacesFor(app, args);
+  if (!(await File.isDirectoryAsync(app.rubyRoot))) {
+    throw new ParityError(`the Rails app ${app.rubyRoot} is not a directory`);
+  }
+  const kinds = (["api", "test"] as const).filter((kind) =>
+    surfaces.includes(kind === "api" ? "api" : "tests"),
+  );
+  const results = (await compareApp(app, await extractRuby(app.rubyRoot))).filter((r) =>
+    kinds.includes(r.kind),
+  );
   if (args.includes("--json")) {
     console.log(JSON.stringify(results, null, 2));
     return 0;
   }
   let status = 0;
-  for (const kind of ["api", "test"] as const) {
+  for (const kind of kinds) {
     const rows = results.filter((r) => r.kind === kind);
     const total = rows.reduce((s, r) => s + r.total, 0);
     const matched = rows.reduce((s, r) => s + r.matched, 0);
@@ -354,8 +330,4 @@ export function main(args: string[] = process.argv.slice(2)): number {
     }
   }
   return status;
-}
-
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exitCode = main();
 }
