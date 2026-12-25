@@ -232,6 +232,15 @@
         "addressable@2.10.0"
       ]
     },
+    "@blazetrails/app-parity": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat",
+        "tsx@4.23.16",
+        "typescript@5.9.3"
+      ],
+      "upstreams": []
+    },
     "@blazetrails/arel": {
       "license": "MIT",
       "dependencies": [
@@ -867,6 +876,7 @@
         "@blazetrails/activemodel",
         "@blazetrails/activerecord",
         "@blazetrails/activesupport",
+        "@blazetrails/app-parity",
         "@blazetrails/arel",
         "@blazetrails/did-you-mean",
         "@blazetrails/ruby-compat",

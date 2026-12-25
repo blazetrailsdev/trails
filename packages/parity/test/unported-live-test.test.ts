@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { PKG_SRC_DIRS, normalize, rubyToConventionTs } from "../lib/test-compare/compare.js";
 import { extractTestsFromSource } from "../lib/test-compare/extract-ts-tests.js";
 import { testPathsManifest } from "../lib/vendored.js";
-import type { TestCaseInfo } from "../lib/test-compare/types.js";
+import type { TestCaseInfo } from "@blazetrails/app-parity/test-compare/types";
 import type { UnportedFile } from "../lib/unported-files/index.js";
 import { UNPORTED_FILES } from "../lib/unported-files/index.js";
 

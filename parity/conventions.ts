@@ -5,6 +5,11 @@ import {
   RUBY_SKIP_GROUPS,
 } from "@blazetrails/parity/ruby-conventions";
 
+export {
+  PATH_SEGMENT_ALIASES,
+  PHRASE_RENAMES,
+  TOKEN_RENAMES,
+} from "@blazetrails/app-parity/conventions";
 export { HOOK_DEFINITION_NAMES, PROTOCOL_DEFINITION_NAMES };
 
 export const SKIP_GROUPS: SkipGroup[] = [
@@ -1015,28 +1020,6 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   },
 ];
 
-export const TOKEN_RENAMES: Record<string, string> = {
-  erb: "tse",
-  rb: "js",
-  ERB: "TSE",
-  Erb: "Tse",
-  irb: "tsrepl",
-  IRB: "TSREPL",
-  Irb: "Tsrepl",
-  rubocop: "eslint",
-  RuboCop: "ESLint",
-  Rubocop: "Eslint",
-  capybara: "vitest",
-  Capybara: "Vitest",
-  yarn: "pnpm",
-  Yarn: "Pnpm",
-  rails: "trails",
-  Rails: "Trails",
-  RAILS: "TRAILS",
-  ViteRuby: "ViteAssets",
-  ViteRails: "ViteTrails",
-};
-
 export const TS_CLASS_RENAMES: Record<string, string> = {
   Name: "ModelName",
   Railtie: "Trailtie",
@@ -1046,18 +1029,6 @@ export const TS_CLASS_RENAMES: Record<string, string> = {
   GemfileEntry: "PackageEntry",
   ViteRuby: "ViteAssets",
   ViteRails: "ViteTrails",
-};
-
-export const PHRASE_RENAMES: Record<string, string> = {
-  apply_rails_template: "apply_trails_template",
-  run_bundle: "run_install",
-  bundle_command: "install_command",
-  bundle_install: "install",
-  skip_bundle: "skip_install",
-  gemfile_entry: "package_entry",
-  gemfile_entries: "package_entries",
-  edit_gemfile: "edit_package_json",
-  vite_ruby: "vite_assets",
 };
 
 export const INHERITANCE_SKIP_CLASSES: RubyOnlyClass[] = [

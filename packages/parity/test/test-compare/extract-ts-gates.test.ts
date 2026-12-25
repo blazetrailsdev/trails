@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { extractTestsFromSource } from "../../lib/test-compare/extract-ts-core.js";
-import { gateFromGuardExpr, gateFromWrapper, mergeGate } from "../../lib/test-compare/gates.js";
-import type { TestGate } from "../../lib/test-compare/types.js";
+import { extractTestsFromSource } from "@blazetrails/app-parity/test-compare/extract-ts-core";
+import {
+  gateFromGuardExpr,
+  gateFromWrapper,
+  mergeGate,
+} from "@blazetrails/app-parity/test-compare/gates";
+import type { TestGate } from "@blazetrails/app-parity/test-compare/types";
 
 /** Index a file's extracted tests by description → gate (or undefined). */
 function tsGates(source: string, relPath = "packages/activerecord/test/cases/x.test.ts") {

@@ -147,7 +147,7 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   "parity:import-cycles:tighten": { module: "import-cycles.ts", args: ["--tighten"] },
   "parity:bump:dry-run": { module: "bump-dry-run/dry-run.ts" },
   "parity:bump:stories": { module: "bump-dry-run/generate-stories.ts" },
-  "parity:app": { module: "app-compare/app-compare.ts" },
+  "parity:app": { module: "app-compare.ts" },
   "parity:packages": { module: "package-summary.ts" },
   "parity:api:naming-shape": { module: "api-compare/lint-naming-shape.ts" },
   "parity:api:sends": { module: "send-count.ts" },

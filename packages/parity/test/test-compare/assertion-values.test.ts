@@ -1,8 +1,6 @@
+import { VALUE_BEARING_KINDS } from "@blazetrails/app-parity/test-compare/assertion-kinds";
 import { describe, expect, it } from "vitest";
-import {
-  assertionValueMismatch,
-  VALUE_BEARING_KINDS,
-} from "../../lib/test-compare/assertion-values.js";
+import { assertionValueMismatch } from "../../lib/test-compare/assertion-values.js";
 
 describe("assertionValueMismatch", () => {
   it("returns null when both sides assert the same literal values", () => {

@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { normalizeRailsKind } from "../../lib/test-compare/assertion-kinds.js";
+import { normalizeRailsKind } from "@blazetrails/app-parity/test-compare/assertion-kinds";
 
 const RUBY_SCRIPT = path.join(__dirname, "../../lib/test-compare/extract-ruby-tests.rb");
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractTestsFromSource } from "../../lib/test-compare/extract-ts-core.js";
+import { extractTestsFromSource } from "@blazetrails/app-parity/test-compare/extract-ts-core";
 
 /** The extracted test names, in order, paired with their `dynamic` flag. */
 function titles(source: string) {

@@ -4,7 +4,7 @@ import {
   diffHistograms,
   normalizeRailsKind,
   normalizeTrailsKind,
-} from "../../lib/test-compare/assertion-kinds.js";
+} from "@blazetrails/app-parity/test-compare/assertion-kinds";
 
 describe("normalizeRailsKind", () => {
   it("maps a matcher that keeps an RSpec predicate name like the predicate itself", () => {

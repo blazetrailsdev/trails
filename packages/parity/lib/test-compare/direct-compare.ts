@@ -11,7 +11,7 @@
 
 import * as fs from "fs";
 import * as path from "path";
-import type { TestManifest } from "./types.js";
+import type { TestManifest } from "@blazetrails/app-parity/test-compare/types";
 import { outputDir } from "../output-dir.js";
 
 const OUTPUT_DIR = outputDir("test-compare");

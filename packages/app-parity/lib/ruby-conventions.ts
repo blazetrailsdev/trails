@@ -1,6 +1,9 @@
-import type { SkipGroup } from "./config.js";
+export interface SkipGroup {
+  reason: string;
+  names: string[];
+  tsMirrorIsDrift?: true;
+}
 
-/** The object protocol methods a port scores per definition. */
 export const PROTOCOL_DEFINITION_NAMES = [
   "inspect",
   "pretty_print",
@@ -14,7 +17,6 @@ export const PROTOCOL_DEFINITION_NAMES = [
   "to_hash",
 ];
 
-/** The dispatch and lifecycle hooks a port scores per definition. */
 export const HOOK_DEFINITION_NAMES = [
   "method_missing",
   "respond_to_missing?",
@@ -26,7 +28,6 @@ export const HOOK_DEFINITION_NAMES = [
   "prepend_features",
 ];
 
-/** The skip groups that describe Ruby itself, for any port. */
 export const RUBY_SKIP_GROUPS: SkipGroup[] = [
   {
     reason:

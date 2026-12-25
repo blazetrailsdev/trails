@@ -158,7 +158,7 @@ MAX_HELPER_DEPTH = 5
 
 # ---- Test gating (adapter / feature conditionals) ----
 #
-# Mirrors packages/parity/lib/test-compare/gates.ts. We derive, per test, the static
+# Mirrors packages/app-parity/lib/test-compare/gates.ts. We derive, per test, the static
 # answer to "under which adapters / DB features does Rails run this?" from
 # three sources: the adapters/<db>/ directory, `if/unless current_adapter?`
 # wrapping, and in-body `skip "..." (if|unless) <pred>` guards.

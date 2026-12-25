@@ -291,6 +291,7 @@ describe("package-summary", () => {
       .map((d) => d.name);
     const tooling = [
       "activerecord-cli",
+      "app-parity",
       "browser-runtime",
       "libxml2-wasm",
       "parity",

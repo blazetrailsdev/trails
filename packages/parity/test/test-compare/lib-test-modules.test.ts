@@ -8,7 +8,7 @@ import {
   collectLibTests,
   collectRequiredTests,
   extractTestsFromSource,
-} from "../../lib/test-compare/extract-ts-core.js";
+} from "@blazetrails/app-parity/test-compare/extract-ts-core";
 
 const RUBY_SCRIPT = path.join(__dirname, "../../lib/test-compare/extract-ruby-tests.rb");
 

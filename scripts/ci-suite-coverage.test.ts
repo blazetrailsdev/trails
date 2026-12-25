@@ -479,7 +479,7 @@ function gateRegex(name: string): RegExp {
  *
  *  package_only
  *  True only on a pull_request whose EVERY changed path is under packages/
- *  (packages/parity/ aside), examples/ or docs/ and is not a package.json,
+ *  (packages/parity/ and packages/app-parity/ aside), examples/ or docs/ and is not a package.json,
  *  tsconfig*.json or parity.config.ts. repo-checks then runs the `tree` suites
  *  of scripts/ci/repo-checks-suites.json instead of its whole list:
  *  - `tree`: reads a package's sources, tests, dist/ or parity registers, or
@@ -2010,6 +2010,7 @@ describe("CI runs every tooling test suite", () => {
       "eslint/no-raw-sql.mjs",
       "vendor/sources.ts",
       "packages/parity/lib/config.ts",
+      "packages/app-parity/lib/conventions.ts",
       "packages/arel/parity.config.ts",
       "packages/arel/package.json",
       "packages/arel/tsconfig.test.json",

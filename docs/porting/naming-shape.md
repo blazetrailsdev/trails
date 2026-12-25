@@ -10,7 +10,7 @@ list names, against the same file at the merge-base, as `parity:api:sends`
 does. Elsewhere the rule is enforced by review.
 
 1. **`foo?`** is `isFoo`, `hasFoo` (`HAS_PREDICATE_ALIASES` /
-   `PLURAL_PREDICATE_ALIASES` in `packages/parity/lib/conventions.ts`), or bare
+   `PLURAL_PREDICATE_ALIASES` in `packages/app-parity/lib/conventions.ts`), or bare
    `foo` for a value-returning predicate. A quoted `"foo?"` member is allowed
    only where Ruby also defines the bare `foo` (`Logger#info` / `info?`), or
    where it is a Ruby-visible dispatch key on a ratified Proxy row

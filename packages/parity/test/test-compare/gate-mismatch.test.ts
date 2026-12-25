@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { classifyGateMismatch } from "../../lib/test-compare/gates.js";
-import type { TestGate } from "../../lib/test-compare/types.js";
+import { classifyGateMismatch } from "@blazetrails/app-parity/test-compare/gates";
+import type { TestGate } from "@blazetrails/app-parity/test-compare/types";
 
 const pg: TestGate = { adapters: ["postgresql"], source: ["dir"] };
 const pgWrapper: TestGate = { adapters: ["postgresql"], source: ["wrapper"] };

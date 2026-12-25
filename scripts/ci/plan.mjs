@@ -84,7 +84,7 @@ export const COMPARISON_RE =
   /^(packages\/|examples\/chat\/|scripts\/(fixtures|schema)-compare\/|scripts\/generate-|vendor\/|parity\/|parity\.config\.ts$|docs\/ruby-ts-conventions\.md$)/;
 /** What the standalone parity job copies out and runs; the nightly adds the packages it packs. */
 export const PARITY_PACKAGE_RE =
-  /^(packages\/(parity|connection-pool)\/|scripts\/parity-standalone\/|vendor\/sources\.(ts|lock\.json)$)/;
+  /^(packages\/(app-parity|parity|connection-pool)\/|scripts\/parity-standalone\/|vendor\/sources\.(ts|lock\.json)$)/;
 /** A changed rule INPUT: the scoped lint is unsound, so the whole tree is linted. */
 export const LINT_ALL_RE =
   /^(eslint\.config\.mjs$|(packages\/parity\/)?eslint\/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor\/|packages\/activerecord\/test\/support\/stubbed-ddl-methods\.ts$|scripts\/boot-graph\/scc-map\.json$)/;
@@ -99,7 +99,7 @@ const THOR_ONLY_RE = /^(packages\/thor\/|vendor\/thor\/)/;
 const ACTIONCABLE_ONLY_RE = /^packages\/actioncable\//;
 const WEBSITE_ONLY_RE = /^packages\/website\//;
 const PACKAGE_ONLY_RE =
-  /^(packages\/(?!parity\/)[^/]+|examples|docs)\/(?!(.*\/)?(package\.json|parity\.config\.ts|tsconfig[^/]*\.json)$)/;
+  /^(packages\/(?!(app-)?parity\/)[^/]+|examples|docs)\/(?!(.*\/)?(package\.json|parity\.config\.ts|tsconfig[^/]*\.json)$)/;
 /** A change to the scoping machinery itself un-scopes the SQL lanes. */
 const UNSCOPED_RE =
   /^(scripts\/ci\/(plan|unit-packages|sql-lanes)\.mjs$|(packages\/parity\/)?eslint\/|eslint\.config\.mjs$|vendor\/)/;

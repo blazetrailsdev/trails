@@ -23,7 +23,7 @@ import {
   testPathsManifest,
   VENDOR_DIR,
 } from "./vendored.js";
-import type { TestCaseInfo, TestManifest } from "./test-compare/types.js";
+import type { TestCaseInfo, TestManifest } from "@blazetrails/app-parity/test-compare/types";
 
 export const description =
   "find a test, method or constant in the vendored Ruby (--all, --refresh)";

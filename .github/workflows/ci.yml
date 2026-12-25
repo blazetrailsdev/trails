@@ -1006,6 +1006,7 @@ jobs:
           packages/jwt
           examples/chat/packages/surfguard
           packages/addressable
+          packages/app-parity
           examples/chat/packages/platform-agent
           packages/chunky-png
           packages/rqrcode-core
@@ -1389,6 +1390,7 @@ jobs:
           packages/jwt
           examples/chat/packages/surfguard
           packages/addressable
+          packages/app-parity
           examples/chat/packages/platform-agent
           packages/chunky-png
           packages/rqrcode-core
@@ -2673,7 +2675,7 @@ jobs:
           test-compare after ruby-tests: pnpm exec tsx packages/parity/lib/test-compare/extract-ts-tests.ts && pnpm exec tsx packages/parity/lib/test-compare/compare.ts --gates --check
           assertions after test-compare: pnpm exec tsx packages/parity/lib/test-compare/lint-assertion-mismatches.ts --no-regen
           closure after ruby-tests: pnpm exec tsx packages/parity/lib/test-compare/closure-cli.ts --check
-          schema-tests: pnpm vitest run scripts/schema-compare scripts/deps/coupled-trix-pin.test.ts packages/parity/test/vendor-lock-citations.test.ts packages/parity/test/unported-live-test.test.ts
+          schema-tests: pnpm vitest run scripts/schema-compare scripts/deps/coupled-trix-pin.test.ts packages/parity/test/vendor-lock-citations.test.ts packages/parity/test/unported-live-test.test.ts packages/app-parity/test/cli.test.ts
           fixtures: pnpm exec tsx scripts/fixtures-compare/compare.ts --package activerecord --ci
           models: pnpm exec tsx scripts/fixtures-compare/compare.ts --models
           legacy-names: pnpm exec tsx packages/parity/lib/lint-legacy-script-names.ts

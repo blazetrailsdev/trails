@@ -983,6 +983,7 @@ const REDIS_CLIENT_SERVER_TESTS = [
 
 const RUNTIME_PACKAGES = [
   "addressable",
+  "app-parity",
   "autolink",
   "bcrypt",
   "builder",

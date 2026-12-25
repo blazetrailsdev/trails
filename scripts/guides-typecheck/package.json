@@ -15,6 +15,7 @@
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/activerecord-cli": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/app-parity": "workspace:*",
     "@blazetrails/arel": "workspace:*",
     "@blazetrails/autolink": "workspace:*",
     "@blazetrails/bcrypt": "workspace:*",

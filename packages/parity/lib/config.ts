@@ -3,9 +3,13 @@ import { access, open } from "fs/promises";
 import * as path from "path";
 import { pathToFileURL } from "url";
 
+import { isAppParityConfig } from "@blazetrails/app-parity/config";
+import type { SkipGroup } from "@blazetrails/app-parity/ruby-conventions";
+
 import type { UnportedFile } from "./unported-files/types.js";
 import { activeVersion, validateSources, type UpstreamSource } from "./vendored-sources.js";
 
+export type { SkipGroup };
 export type { UpstreamSource } from "./vendored-sources.js";
 
 /**
@@ -64,26 +68,6 @@ export interface ParityPackage {
 
 const EXTRA_SURFACE_MODES: readonly unknown[] = ["tagged-only", "rowless"];
 export type ExtraSurfaceMode = "tagged-only" | "rowless";
-
-export interface SkipGroup {
-  /** Why every name in this group is skipped. */
-  reason: string;
-  names: string[];
-  /**
-   * A TS declaration of these names is *drift*, not a faithful mirror, even
-   * when the matched Ruby file defines the method — so extra-surface must keep
-   * flagging it (`rubyMethodToTsIgnoringSkip` is not consulted for them).
-   *
-   * Set on the Ruby-hook groups: `included`/`extended`/`inherited` /
-   * `singleton_method_added` have no TS equivalent at all, so a same-named TS
-   * method isn't carrying the Rails pattern through — it's a trails invention
-   * that the group's `reason` exists to keep OUT of the port. Everything else
-   * on SKIP is a method that genuinely exists in Rails and whose skip is about
-   * *scoring* (one unportable variant, an ivar-reader shape), so a TS override
-   * in the file where Ruby defines it IS the port.
-   */
-  tsMirrorIsDrift?: true;
-}
 
 /**
  * Like {@link SkipGroup}, but the skip applies *only* within the listed Ruby
@@ -664,6 +648,7 @@ export async function loadPackageParityConfigs(root: string): Promise<PackagePar
   const configs: PackageParityConfig[] = [];
   for (const file of packageParityConfigFiles(root)) {
     const mod = (await import(pathToFileURL(file).href)) as { default?: unknown };
+    if (isAppParityConfig(mod.default)) continue;
     configs.push(validatePackageParityConfig(mod.default, file));
   }
   return configs;
@@ -678,7 +663,7 @@ async function exists(file: string): Promise<boolean> {
 
 async function isPackageConfig(file: string): Promise<boolean> {
   const mod = (await import(pathToFileURL(file).href)) as { default?: unknown };
-  return isPlainObject(mod.default) && "units" in mod.default;
+  return isAppParityConfig(mod.default) || (isPlainObject(mod.default) && "units" in mod.default);
 }
 
 /** Types a `parity.config.ts` default export, and validates its `sources`. */
@@ -689,7 +674,7 @@ export function defineParityConfig(config: ParityConfig): ParityConfig {
 
 /**
  * The nearest root `parity.config.ts` at or above `cwd`, or `null` when no
- * directory up to the filesystem root holds one. A package's own config is
+ * directory up to the filesystem root holds one. A package's or an app's own config is
  * walked past.
  */
 export async function findParityConfig(cwd: string): Promise<string | null> {

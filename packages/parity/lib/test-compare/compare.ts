@@ -71,10 +71,21 @@
 
 import * as fs from "fs";
 import * as path from "path";
-import type { TestManifest, TestGate } from "./types.js";
-import { DYNAMIC_TITLE_PLACEHOLDER, collapseDynamicTitle } from "./extract-ts-core.js";
-import { classifyGateMismatch, type GateMismatchKind } from "./gates.js";
-import { buildHistogram, diffHistograms, type KindDelta } from "./assertion-kinds.js";
+import type { TestManifest, TestGate } from "@blazetrails/app-parity/test-compare/types";
+import {
+  DYNAMIC_TITLE_PLACEHOLDER,
+  collapseDynamicTitle,
+} from "@blazetrails/app-parity/test-compare/extract-ts-core";
+import { normalize } from "@blazetrails/app-parity/test-compare/normalize";
+import {
+  classifyGateMismatch,
+  type GateMismatchKind,
+} from "@blazetrails/app-parity/test-compare/gates";
+import {
+  buildHistogram,
+  diffHistograms,
+  type KindDelta,
+} from "@blazetrails/app-parity/test-compare/assertion-kinds";
 import { assertionValueMismatch, type ValueDelta } from "./assertion-values.js";
 import { isTestCaseUnported, isTestFileUnported } from "@blazetrails/parity/unported-files";
 import {
@@ -531,27 +542,7 @@ function rubyTestDirToTs(dir: string): string {
   );
 }
 
-/**
- * Fold a description to its comparison key.
- *
- * A LEADING space is significant, and deliberately so: the Ruby extractor
- * derives a `def test_x` case's description by
- * `name.sub(/^test_/, "").tr("_", " ")` (extract-ruby-tests.rb:648), so the
- * doubled underscore of `test__parse` becomes a leading space and is the only
- * thing telling it apart from `test_parse` in the same file.
- * `vendor/date/v3.5.1/test/date/test_date_parse.rb` has five such pairs — `test__parse`
- * (:8) / `test_parse` (:214), and the same split on `_parse__2`, `_iso8601`,
- * `_xmlschema` and `_jisx0301`. Trimming mapped each pair onto one key, so the
- * greedy matcher handed a single ported test to whichever Ruby case came first
- * in file order and charged it the other one's assertion counts (PR #6661).
- *
- * A trailing space is NOT significant: it carries no such distinction, and a
- * Rails `test "#{validation} finds …"` leaves one behind wherever an
- * interpolation ends the name.
- */
-export function normalize(s: string): string {
-  return s.toLowerCase().replace(/\s+/g, " ").replace(/\s+$/, "");
-}
+export { normalize };
 
 /**
  * The key a TS test ALSO answers to, or `undefined` where it has none.

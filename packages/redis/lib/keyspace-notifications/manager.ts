@@ -13,6 +13,7 @@ import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { RedisClient } from "@blazetrails/redis-client";
 import { Client } from "../client.js";
+import type { Key } from "../commands.js";
 import { BaseConnectionError, CommandError, SubscriptionError } from "../errors.js";
 import { KeyspaceNotifications, ParseError } from "../keyspace-notifications.js";
 import type { Redis } from "../redis.js";
@@ -293,68 +294,176 @@ export class Manager {
     return null;
   }
 
-  /** @inventedArm rbGetKwargs — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   subscribeKeyspace(
-    key = "*",
-    { db = 0, ...rest }: { db?: Db } = {},
+    key: Key | { db?: Db } | Handler = "*",
+    options: { db?: Db } | Handler = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    if (typeof options === "function") {
+      handler = options;
+      options = {};
+    }
+    if (typeof key === "function") {
+      handler = key;
+      key = "*";
+    } else if (key != null && Object.getPrototypeOf(key) === Object.prototype) {
+      options = key as { db?: Db };
+      key = "*";
+    }
+    const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
-    return this.subscribe(Channels.keyspace(key, { db }), { handler });
+    return this.subscribe(Channels.keyspace(key as Key, { db }), { handler });
   }
 
-  /** @inventedArm rbGetKwargs — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   subscribeKeyevent(
-    event = "*",
-    { db = 0, ...rest }: { db?: Db } = {},
+    event: Key | { db?: Db } | Handler = "*",
+    options: { db?: Db } | Handler = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    if (typeof options === "function") {
+      handler = options;
+      options = {};
+    }
+    if (typeof event === "function") {
+      handler = event;
+      event = "*";
+    } else if (event != null && Object.getPrototypeOf(event) === Object.prototype) {
+      options = event as { db?: Db };
+      event = "*";
+    }
+    const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
-    return this.subscribe(Channels.keyevent(event, { db }), { handler });
+    return this.subscribe(Channels.keyevent(event as Key, { db }), { handler });
   }
 
-  /** @inventedArm rbGetKwargs — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   subscribeSubkeyspace(
-    key = "*",
-    { db = 0, ...rest }: { db?: Db } = {},
+    key: Key | { db?: Db } | Handler = "*",
+    options: { db?: Db } | Handler = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    if (typeof options === "function") {
+      handler = options;
+      options = {};
+    }
+    if (typeof key === "function") {
+      handler = key;
+      key = "*";
+    } else if (key != null && Object.getPrototypeOf(key) === Object.prototype) {
+      options = key as { db?: Db };
+      key = "*";
+    }
+    const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
-    return this.subscribe(Channels.subkeyspace(key, { db }), { handler });
+    return this.subscribe(Channels.subkeyspace(key as Key, { db }), { handler });
   }
 
-  /** @inventedArm rbGetKwargs — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   subscribeSubkeyevent(
-    event = "*",
-    { db = 0, ...rest }: { db?: Db } = {},
+    event: Key | { db?: Db } | Handler = "*",
+    options: { db?: Db } | Handler = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    if (typeof options === "function") {
+      handler = options;
+      options = {};
+    }
+    if (typeof event === "function") {
+      handler = event;
+      event = "*";
+    } else if (event != null && Object.getPrototypeOf(event) === Object.prototype) {
+      options = event as { db?: Db };
+      event = "*";
+    }
+    const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
-    return this.subscribe(Channels.subkeyevent(event, { db }), { handler });
+    return this.subscribe(Channels.subkeyevent(event as Key, { db }), { handler });
   }
 
-  /** @inventedArm rbGetKwargs — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   subscribeSubkeyspaceitem(
-    key: string,
-    subkey = "*",
-    { db = 0, ...rest }: { db?: Db } = {},
+    key: Key,
+    subkey: Key | { db?: Db } | Handler = "*",
+    options: { db?: Db } | Handler = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    if (typeof options === "function") {
+      handler = options;
+      options = {};
+    }
+    if (typeof subkey === "function") {
+      handler = subkey;
+      subkey = "*";
+    } else if (subkey != null && Object.getPrototypeOf(subkey) === Object.prototype) {
+      options = subkey as { db?: Db };
+      subkey = "*";
+    }
+    const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
-    return this.subscribe(Channels.subkeyspaceitem(Channels.globEscape(key), subkey, { db }), {
-      handler,
-    });
+    return this.subscribe(
+      Channels.subkeyspaceitem(Channels.globEscape(key), subkey as Key, { db }),
+      {
+        handler,
+      },
+    );
   }
 
-  /** @inventedArm rbGetKwargs — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   subscribeSubkeyspaceevent(
-    event = "*",
-    key = "*",
-    { db = 0, ...rest }: { db?: Db } = {},
+    event: Key | { db?: Db } | Handler = "*",
+    key: Key | { db?: Db } | Handler = "*",
+    options: { db?: Db } | Handler = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    if (typeof options === "function") {
+      handler = options;
+      options = {};
+    }
+    if (typeof key === "function") {
+      handler = key;
+      key = "*";
+    } else if (key != null && Object.getPrototypeOf(key) === Object.prototype) {
+      options = key as { db?: Db };
+      key = "*";
+    }
+    if (typeof event === "function") {
+      handler = event;
+      event = "*";
+    } else if (event != null && Object.getPrototypeOf(event) === Object.prototype) {
+      options = event as { db?: Db };
+      event = "*";
+    }
+    const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
-    return this.subscribe(Channels.subkeyspaceevent(event, key, { db }), { handler });
+    return this.subscribe(Channels.subkeyspaceevent(event as Key, key as Key, { db }), { handler });
   }
 
   async onNotification(block: Handler | null): Promise<null> {
