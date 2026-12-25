@@ -237,9 +237,6 @@ export function justifies(reason: string): boolean {
  *  mint a suppression for a call nobody tagged. */
 export function suppressedCallsIn(comment: string, origin?: JsdocOrigin): string[] {
   const { entries } = parseJsdoc(comment, origin);
-  // A seeded reason stands in for a justification rather than making one, so
-  // asking it for a receipt's shape would only turn a known-unreviewed tag into
-  // a hard error.
   const justified = entries.filter((e) => justifies(e.reason));
   requireReceiptShape(TAG, justified, origin);
   return [...new Set(justified.map((e) => e.call))].sort();

@@ -33,7 +33,6 @@ export class Current extends CurrentAttributes {
     }
   }
 
-  // a route's `direct` block is synchronous, so it reads the account `account()` loaded for this request.
   /** @noRailsEquivalent PERMANENT */
   declare static _account: Account | null | undefined;
 

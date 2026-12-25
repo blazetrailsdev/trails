@@ -17,7 +17,6 @@ export interface ParserDrift extends Pick<ParserSource, "repository" | "commit">
   moved: string[] | Error;
 }
 
-/** A file's text on trailmap's `main`, `null` when it is gone. */
 type ReadMain = (url: string) => Promise<string | null>;
 
 const readMain: ReadMain = async (url) => {

@@ -412,10 +412,6 @@ const TAGS_ALLOWED_AFTER_NO_RAILS_EQUIVALENT = new Set([
   "perf",
 ]);
 
-/**
- * ruby-compat's 1,300 receipts that name their MRI source are read as the bare
- * token until `ruby-compat-receipts-are-bare-permanent` rewrites them.
- */
 const NAMES_ITS_MRI_SOURCE = /\/packages\/ruby-compat\//;
 
 if (!isMainThread && parentPort) {

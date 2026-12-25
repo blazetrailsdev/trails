@@ -281,7 +281,6 @@ export async function gate(
     for (const c of changes) {
       if (c.base === null) continue;
       const text = await git(["show", `${ref}:${srcRepo}/${c.base}`]);
-      // The extractor throws on a malformed call receipt, which the base may hold.
       overrides.set(path.join(srcDir, c.base), text.replaceAll("@missingRails", "@base"));
     }
     const headRows = debtRows(pkg, label(pkg, rails));

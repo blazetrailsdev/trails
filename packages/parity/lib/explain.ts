@@ -80,7 +80,6 @@ interface Row {
   /** The file that declares it, where the finding's own only re-exports it. */
   tsDeclFile?: string;
   rubyFile?: string;
-  /** The classes the artifact names, either standing for the other where it names one. */
   rubyModule?: string;
   tsClass?: string;
   /** The package that defines it, where that is not the finding's own. */
@@ -161,7 +160,6 @@ const signature = (
   },
 });
 
-/** A compared pair of a call artifact: `missing` where it lists calls, else the one `call`. */
 interface CallPair extends ArtifactRow {
   missing?: string[];
   call?: string;
@@ -170,14 +168,13 @@ interface CallPair extends ArtifactRow {
   tsArgs?: string[];
 }
 
-/** Whether the comparison reports the finding `row` on `pair`. */
 function finds(pair: CallPair, row: CallMismatchKey): boolean {
   if (pair.rubyName !== row.rubyName) return false;
   if (pair.missing !== undefined) return pair.missing.some((m) => callOf(m) === row.call);
   return pair.call === row.call && pair.rubyArgs?.join() === row.rubyArgs?.join();
 }
 
-/** A gate whose baseline holds one reasoned row per finding: a row for each compared pair that shares it. */
+/** A gate whose baseline holds one reasoned row per finding. */
 async function baselined(
   site: Site,
   kind: RowKind,

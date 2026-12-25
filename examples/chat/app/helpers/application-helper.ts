@@ -13,7 +13,6 @@ type Host = ViewHost & {
 };
 
 export const ApplicationHelper = {
-  // Four core extensions a template reaches through its helpers, by operator ruling (2026-11-29).
   /** @noRailsEquivalent PERMANENT */
   isAllEmoji,
 

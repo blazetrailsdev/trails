@@ -63,13 +63,11 @@ interface Job {
   steps: Step[];
 }
 
-/** The step's `##[group]Run` line, which is all of its command the classifier sees. */
 const header = ({ run, uses }: Step) => (run ?? uses ?? "").trim().split("\n")[0];
 
 const classified = ({ steps }: Job) =>
   steps.map((step) => classifyCompareStep(header(step))).filter((name) => name !== null);
 
-/** What trailmap's `lib/stats-sync/sync.ts` needs of the job, and `job` does not give it. */
 function missingFromFeed(job: Job): string[] {
   const SUMMARY = "packages/parity/lib/output/package-summary.json";
   const names = classified(job);
