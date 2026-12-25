@@ -76,7 +76,7 @@ export async function verdictsIn(dir: string, unit: string | null): Promise<Verd
     const log = await readFile(path.join(dir, LOG), "utf8");
     if (unit === null) throw new Error(`no gate of the whole comparison ran:\n${log.trim()}`);
     const rows = new Map([["comparison", new Set(["no gate ran", ...failingRows(log)])]]);
-    return { rows, skipped: new Set() };
+    return { rows, skipped: new Set(FOLLOWED.map((g) => g.id)) };
   }
   const { failures, passed } = gateFailures(gatesDir(dir), unit, true);
   const same = (row: string): string =>
@@ -128,20 +128,24 @@ export async function unitsOf(row: string): Promise<string[]> {
  * no verdict to compare: a gate one run skipped, and the whole run's failing
  * rows of a gate only the whole stack has, of a package `scopable` does not
  * hold, or of no unit it can tell while some units have no scoped run.
+ * `skipped` holds the `<unit>/<gate>` pairs one run skipped.
  */
 export async function disagreements(
   whole: Verdicts,
   scoped: ReadonlyMap<string, Verdicts>,
   scopable: ReadonlySet<string>,
-): Promise<{ found: Disagreement[]; uncompared: string[] }> {
+): Promise<{ found: Disagreement[]; uncompared: string[]; skipped: Set<string> }> {
   const found: Disagreement[] = [];
   const uncompared: string[] = [];
+  const skipped = new Set<string>();
   const skips = (run: string, gates: readonly string[]): void => {
     if (gates.length > 0)
       uncompared.push(`${gates.join(", ")}: skipped by the ${run} run, a gate before it failed`);
   };
   skips(WHOLE, [...whole.skipped].filter(isScoped));
   for (const [unit, own] of scoped) {
+    for (const gate of [...whole.skipped, ...own.skipped])
+      skipped.add(`${unit}/${gate}`).add(`${ANY_UNIT}/${gate}`);
     skips(
       unit,
       [...own.skipped].filter((gate) => !whole.skipped.has(gate)),
@@ -165,29 +169,31 @@ export async function disagreements(
         found.push({ unit: owned ? ran[0] : ANY_UNIT, gate, side: "whole", row });
     }
   }
-  return { found, uncompared };
+  return { found, uncompared, skipped };
 }
 
 /**
  * `found` without the rows `known` lists, and the listed rows of the units
- * `judged` that no longer disagree.
+ * `judged` that no longer disagree. A row of a gate in `skipped` has no verdict.
  */
 export function judge(
   found: readonly Disagreement[],
   known: Readonly<Record<string, readonly Known[]>>,
   judged: ReadonlySet<string>,
+  skipped: ReadonlySet<string>,
 ): { unknown: Disagreement[]; stale: string[] } {
   const key = (at: string, side: string, row: string): string => [at, side, row].join("\n");
   const listed = new Set<string>();
   const now = new Set(found.map((d) => key(`${d.unit}/${d.gate}`, d.side, d.row)));
   const stale: string[] = [];
   for (const [at, rows] of Object.entries(known)) {
+    const [unit, gate] = at.split("/");
+    const compared = judged.has(unit) && !skipped.has(`${unit}/${gate}`);
     for (const { side, row, receipt } of rows) {
       if (!/^CONVERGEABLE [a-z0-9]+(-[a-z0-9]+)+$/.test(receipt))
         throw new Error(`${KNOWN}: ${at}: "receipt" is CONVERGEABLE <story-id>, got "${receipt}"`);
       listed.add(key(at, side, row));
-      if (judged.has(at.split("/")[0]) && !now.has(key(at, side, row)))
-        stale.push(`${at}: ${side} only: ${row}`);
+      if (compared && !now.has(key(at, side, row))) stale.push(`${at}: ${side} only: ${row}`);
     }
   }
   const unknown = found.filter((d) => !listed.has(key(`${d.unit}/${d.gate}`, d.side, d.row)));
@@ -246,10 +252,10 @@ export async function main(argv: string[]): Promise<number> {
       await rm(path.join(OUTPUTS, unit), { recursive: true, force: true });
   });
 
-  const { found, uncompared } = await disagreements(whole, scoped, new Set(enrolled));
+  const { found, uncompared, skipped } = await disagreements(whole, scoped, new Set(enrolled));
   const everyUnit = units.length === enrolled.length;
   const judged = new Set([...units, ...(everyUnit ? [ANY_UNIT] : [])]);
-  const { unknown, stale } = judge(found, known, judged);
+  const { unknown, stale } = judge(found, known, judged, skipped);
   for (const row of uncompared) console.log(`not compared: ${row}`);
   for (const { unit, gate, side, row } of unknown)
     console.error(`${unit}/${gate}: ${side} only: ${row}`);

@@ -58,12 +58,12 @@ describe("disagreements", () => {
   it("reports a whole row that names no unit only when every unit ran and none has it", async () => {
     const whole = { "body-pins": "  ~ stale" };
     const passed = { "body-pins": "" };
-    expect(await compared(whole, { mail: whole })).toEqual({ found: [], uncompared: [] });
+    expect(await compared(whole, { mail: whole })).toMatchObject({ found: [], uncompared: [] });
     expect((await compared(whole, { mail: passed, date: whole })).found).toEqual([]);
     expect((await compared(whole, { mail: passed, date: passed })).found).toEqual([
       { unit: "any-unit", gate: "body-pins", side: "whole", row: "~ stale" },
     ]);
-    expect(await compared(whole, { mail: passed })).toEqual({
+    expect(await compared(whole, { mail: passed })).toMatchObject({
       found: [],
       uncompared: ["body-pins: ~ stale"],
     });
@@ -71,7 +71,10 @@ describe("disagreements", () => {
 
   it("reports nothing for a unit nobody asked for", async () => {
     const whole = { params: "  + date total: mark 1 → current 2" };
-    expect(await compared(whole, { mail: { params: "" } })).toEqual({ found: [], uncompared: [] });
+    expect(await compared(whole, { mail: { params: "" } })).toMatchObject({
+      found: [],
+      uncompared: [],
+    });
   });
 
   it("agrees on a row that names each run's own output directory", async () => {
@@ -94,11 +97,11 @@ describe("disagreements", () => {
     const whole = { compare: row, ...skipped };
     expect(
       await compared(whole, { mail, date: { ...passed, params: "  + date total: 1" } }),
-    ).toEqual({
+    ).toMatchObject({
       found: [],
       uncompared: ["params, blocks: skipped by the whole run, a gate before it failed"],
     });
-    expect(await compared(passed, { mail, date: passed })).toEqual({
+    expect(await compared(passed, { mail, date: passed })).toMatchObject({
       found: [{ unit: "mail", gate: "compare", side: "scoped", row: row.trim() }],
       uncompared: ["params, blocks: skipped by the mail run, a gate before it failed"],
     });
@@ -156,18 +159,41 @@ describe("judge", () => {
   });
 
   it("passes a disagreement that is listed with its story", () => {
-    expect(judge(found, known("+ r"), new Set(["mail"]))).toEqual({ unknown: [], stale: [] });
-    expect(judge(found, {}, new Set(["mail"])).unknown).toEqual(found);
+    expect(judge(found, known("+ r"), new Set(["mail"]), new Set())).toEqual({
+      unknown: [],
+      stale: [],
+    });
+    expect(judge(found, {}, new Set(["mail"]), new Set()).unknown).toEqual(found);
   });
 
   it("fails a listed row that no longer disagrees, of a unit that ran", () => {
-    expect(judge([], known("+ r"), new Set(["mail"])).stale).toEqual([
+    expect(judge([], known("+ r"), new Set(["mail"]), new Set()).stale).toEqual([
       "mail/params: scoped only: + r",
     ]);
-    expect(judge([], known("+ r"), new Set(["date"])).stale).toEqual([]);
+    expect(judge([], known("+ r"), new Set(["date"]), new Set()).stale).toEqual([]);
+  });
+
+  it("keeps a listed row whose gate one run skipped, or never reached", async () => {
+    const skip = { params: { skipped: "compare" } };
+    const listed = known("+ r");
+    const judged = async (whole: Gates, mail: Gates) => {
+      const { found: rows, skipped } = await compared(whole, { mail });
+      return judge(rows, listed, new Set(["mail"]), skipped);
+    };
+    const none = { unknown: [], stale: [] };
+    expect(await judged(skip, { params: "" })).toEqual(none);
+    expect(await judged({ params: "" }, skip)).toEqual(none);
+    expect((await judged({ params: "" }, { params: "" })).stale).toHaveLength(1);
+
+    await writeFile(path.join(root, "comparison.log"), "no current build\n");
+    const crashed = new Map([["mail", await verdictsIn(root, "mail")]]);
+    const run = await disagreements(await ran("whole", { params: "" }), crashed, SCOPABLE);
+    expect(judge(run.found, listed, new Set(["mail"]), run.skipped).stale).toEqual([]);
   });
 
   it("refuses a row with no story", () => {
-    expect(() => judge(found, known("+ r", "later"), new Set(["mail"]))).toThrow("CONVERGEABLE");
+    expect(() => judge(found, known("+ r", "later"), new Set(["mail"]), new Set())).toThrow(
+      "CONVERGEABLE",
+    );
   });
 });
