@@ -23,8 +23,8 @@ each file's own. There `no-bare-ruby-compat-import.json` lists the packages kept
 that barrel, with `"."` for a root `lib/`. A repository that is one gem puts `lib/`,
 `test/` and `parity/` at its root and names `tsRoot: "lib"`.
 `test/fixtures/one-gem/` is a complete example (its `one-gem.eslint.mjs` is the `eslint.config.mjs`: under that name trails' own `eslint .` would load it and read the fixture's manifests), and `test/one-gem.test.ts` runs
-the gates in it. A gate's enrollment list names trails' packages, so elsewhere
-every compared package is held, from a mark file under `parity/`. The commands in
+the gates in it. A gate holds every compared package no `parity.config.ts` exempts
+from it, there as in trails, from a mark file under `parity/`. The commands in
 `TRAILS_ONLY` (`lib/commands.ts`) read files only trails has and refuse to run.
 
 ### Setting up a repository
@@ -129,7 +129,8 @@ package name). A package config is a plain default export
 `satisfies PackageParityConfig`, checked by `validatePackageParityConfig` when
 `loadPackageParityConfigs` reads it. Every gate holds every package by default;
 a config's `exempt` takes a package out of one, with a receipt (`PERMANENT` or
-`CONVERGEABLE <story-id>`) per gate. `index.ts`
+`CONVERGEABLE <story-id>`) per gate. How a gate holds a unit, where that varies, is
+a setting of the unit: `extraSurface`, `classPathSeats` and `ownMovedCredit`. `index.ts`
 concatenates every package config's `unportedFiles` with `parity/unscoped.ts`
 into `UNPORTED_FILES`
 and owns the three `is*Unported` predicates every consumer imports through the
@@ -194,6 +195,9 @@ has are left out elsewhere.
   annotation on its file and line. GitHub shows the first ten of a step.
 - A whole run ends by writing `package-summary.json`, the file trailmap reads, to
   the config's `outputDirs.comparison` (by default `parity/output/comparison`).
+  Its `coverage` says per gate whether a package is `enrolled`, `not-enrolled` or
+  `not-run`. `parity packages` refuses the outputs of a `--package` run unless
+  `--allow-scoped` is given.
 
 `parity changed` and `parity pre-push` run through it, so they work in any
 repository with a root `parity.config.ts`.

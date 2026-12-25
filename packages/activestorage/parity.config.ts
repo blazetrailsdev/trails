@@ -5,6 +5,7 @@ const JAVASCRIPT_PACKAGE = "PERMANENT: tests the browser JavaScript, a non-goal 
 export default {
   sources: [{ name: "rails", version: "v8.1.4.1" }],
   units: [{ name: "activestorage", tsRoot: "packages/activestorage/lib", testRoot: "packages/activestorage/test/", privates: true }],
+  exempt: { armThrow: "CONVERGEABLE arm-throw-enroll-all", paramNames: "CONVERGEABLE param-names-enroll-all", extraSurface: "CONVERGEABLE extra-surface-enroll-all", inlinedFromTags: "CONVERGEABLE inlined-from-tags-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   unportedFiles: [{ testFile: "javascript_package_test.rb", package: "activestorage", reason: JAVASCRIPT_PACKAGE }],
   conventions: {
     rubyFileTsOverrideGroups: [

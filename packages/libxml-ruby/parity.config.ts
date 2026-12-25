@@ -5,6 +5,7 @@ const NOT_CALLED = "not called by activesupport";
 export default {
   sources: [{ name: "libxml-ruby", version: "6.0.0" }],
   units: [{ name: "libxml-ruby", tsRoot: "packages/libxml-ruby/lib", testRoot: "packages/libxml-ruby/test/", privates: true }],
+  exempt: { armThrow: "CONVERGEABLE arm-throw-enroll-all", paramNames: "CONVERGEABLE param-names-enroll-all", extraSurface: "CONVERGEABLE extra-surface-enroll-all", inlinedFromTags: "CONVERGEABLE inlined-from-tags-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   unportedFiles: [
     { pattern: "/attr_decl.rb", package: "libxml-ruby", reason: NOT_CALLED },
     { pattern: "/html_parser.rb", package: "libxml-ruby", reason: NOT_CALLED },

@@ -2,7 +2,8 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
   sources: [{ name: "i18n", version: "v1.14.8" }],
-  units: [{ name: "i18n", tsRoot: "packages/i18n/lib", testRoot: "packages/i18n/test/", privates: true }],
+  units: [{ name: "i18n", tsRoot: "packages/i18n/lib", testRoot: "packages/i18n/test/", privates: true, extraSurface: "tagged-only" }],
+  exempt: { paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   unportedFiles: [
     {
       pattern: "backend/cache.rb",

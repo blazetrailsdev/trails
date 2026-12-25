@@ -18,8 +18,10 @@ export default {
       name: "devise-security",
       tsRoot: "packages/devise-security/lib",
       testRoot: "packages/devise-security/test/",
+      extraSurface: "rowless",
     },
   ],
+  exempt: { paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   conventions: {
     scopedSkipGroups: [
       {

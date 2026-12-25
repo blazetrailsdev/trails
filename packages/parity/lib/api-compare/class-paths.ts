@@ -54,6 +54,7 @@ import {
   apiComparePackageRoots,
   packageDirPath,
   packageSrcDir,
+  unitsWith,
   type PackageRoots,
 } from "./config.js";
 import { parityConfig } from "../root.js";
@@ -216,36 +217,9 @@ const SKIPPED = new Set(["activerecord-test-support", ...Object.keys(APP_PACKAGE
  * `Init_*` seats are: any subpath that loads the class seats its path, with no
  * barrel table and no extra module.
  */
-const SEATED_PACKAGES = new Set([
-  "activejob",
-  "activesupport",
-  "tzinfo",
-  "vite-assets",
-  "vite-trails",
-  "warden",
-  "crass",
-  "controller-testing",
-  "hashie",
-  "omniauth",
-  "omniauth-rails-csrf-protection",
-  "omniauth-openid",
-  "omniauth-oauth2",
-  "rack-openid",
-  "oauth2",
-  "snaky-hash",
-  "auth-sanitizer",
-  "lograge",
-  "lines",
-  "logstash-event",
-  "letter-opener",
-  "letter-opener-web",
-  "responders",
-  "pundit",
-  "rotp",
-  "sanitize",
-  "web-push",
-  "zeitwerk",
-]);
+const SEATED_PACKAGES = new Set(
+  unitsWith("classPathSeats", true).map((pkg) => PACKAGE_DIR_OVERRIDES[pkg] ?? pkg),
+);
 /**
  * A zero-import module (docs/porting/constant-resolution.md § "Call-time constant resolution") in a seated
  * package: it can take no seat block, so each module that imports it as a

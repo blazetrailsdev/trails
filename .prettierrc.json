@@ -8,7 +8,7 @@
   "arrowParens": "always",
   "overrides": [
     {
-      "files": "packages/*/parity.config.ts",
+      "files": ["packages/*/parity.config.ts", "examples/**/parity.config.ts"],
       "options": {
         "printWidth": 300
       }

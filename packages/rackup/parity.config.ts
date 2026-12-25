@@ -2,7 +2,8 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
   sources: [{ name: "rackup", version: "v2.3.1" }],
-  units: [{ name: "rackup", tsRoot: "packages/rackup/lib", testRoot: "packages/rackup/test/", privates: true }],
+  units: [{ name: "rackup", tsRoot: "packages/rackup/lib", testRoot: "packages/rackup/test/", privates: true, extraSurface: "rowless" }],
+  exempt: { armThrow: "CONVERGEABLE arm-throw-enroll-all", paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", inlinedFromTags: "CONVERGEABLE inlined-from-tags-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   unportedFiles: [
     {
       package: "rackup",

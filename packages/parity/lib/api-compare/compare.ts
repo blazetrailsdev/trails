@@ -7453,6 +7453,7 @@ function compareUnder(
     JSON.stringify(
       {
         generatedAt: new Date().toISOString(),
+        scopedTo: filterPkg ?? null,
         results: results.map(({ bodyHashes: _bodyHashes, ...rest }) => rest),
       },
       null,

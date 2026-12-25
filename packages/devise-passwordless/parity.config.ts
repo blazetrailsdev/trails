@@ -8,8 +8,10 @@ export default {
       tsRoot: "packages/devise-passwordless/lib",
       testRoot: "packages/devise-passwordless/test/",
       privates: true,
+      extraSurface: "rowless",
     },
   ],
+  exempt: { paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   conventions: {
     rubyFileTsOverrideGroups: [
       {

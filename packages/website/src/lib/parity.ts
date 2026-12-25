@@ -16,6 +16,8 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import type {
   ClaudeSection,
+  Coverage,
+  CoveredGate,
   FileRow,
   PackageSummary,
   Ratio,
@@ -229,7 +231,50 @@ function tsUrl(f: FileRow, ref: string): string | null {
   return f.tsPath ? `${GITHUB_REPO}/blob/${ref}/${f.tsPath}` : null;
 }
 
-function statsLines(data: ParityData, fig: PackageFigures | undefined, files: FileRow[] | null) {
+const UNCOVERED = { "not-enrolled": "not enrolled", "not-run": "not run" } as const;
+
+/**
+ * `value`, or why the gate has no figure when it is blank or 0. A summary
+ * written before `coverage` shows `value` as it is.
+ */
+function covered(value: string, coverage: Coverage | undefined): string {
+  const blank = value === DASH || value === "0";
+  if (!blank || coverage === undefined || coverage.state === "enrolled") return value;
+  return UNCOVERED[coverage.state];
+}
+
+function gateLines(entry: PackageSummary | undefined | null): string[] {
+  const lines = ["### Parity gates", ""];
+  if (!entry?.marks) return [...lines, DASH, ""];
+  const { marks, params, predicates, coverage } = entry;
+  const count = (n: number | null) => (n === null ? DASH : String(n));
+  const pinned = coverage?.extraSurface.state === "enrolled" ? 0 : null;
+  const ratio = (r: Ratio | null) => (r === null ? DASH : `${r.matched} of ${r.total}`);
+  const rows: [string, string, CoveredGate][] = [
+    ["Baselined missing calls", count(marks.callMismatchesExclude), "callMismatchesExclude"],
+    ["Baselined call arguments", count(marks.callArgsBaseline), "callArgsBaseline"],
+    ["Baselined ruby-compat calls", count(marks.rubyCompatBaseline), "rubyCompatBaseline"],
+    ["Names Rails does not have", count(marks.extraSurfaceNovel ?? pinned), "extraSurface"],
+    ["Extra names, moved ones included", count(marks.extraSurfaceTotal ?? pinned), "extraSurface"],
+    ["Sends by a literal name", count(marks.sends), "sends"],
+    ["Parameter names matched", ratio(params), "params"],
+    ["Predicates matched", ratio(predicates), "predicates"],
+  ];
+  return [
+    ...lines,
+    "| Gate | Figure |",
+    "| --- | ---: |",
+    ...rows.map(([label, value, gate]) => `| ${label} | ${covered(value, coverage?.[gate])} |`),
+    "",
+  ];
+}
+
+function statsLines(
+  data: ParityData,
+  fig: PackageFigures | undefined,
+  files: FileRow[] | null,
+  coverage: PackageSummary["coverage"] | undefined,
+) {
   const counterpart =
     fig?.railsCounterpart == null
       ? "none (TypeScript-only package)"
@@ -242,8 +287,8 @@ function statsLines(data: ParityData, fig: PackageFigures | undefined, files: Fi
     "| Measure | Value |",
     "| --- | --- |",
     `| Rails counterpart | ${counterpart} |`,
-    `| API methods matched | ${ratio(fig?.api ?? null)} |`,
-    `| Rails tests matched | ${ratio(fig?.tests ?? null)}${permanentNote(fig?.testsPermanent ?? 0)} |`,
+    `| API methods matched | ${covered(ratio(fig?.api ?? null), coverage?.api)} |`,
+    `| Rails tests matched | ${covered(ratio(fig?.tests ?? null), coverage?.tests)}${permanentNote(fig?.testsPermanent ?? 0)} |`,
     `| Ruby files ported | ${ported} |`,
     `| Ruby files unported | ${unported} |`,
     `| Measured at | ${shortSha(data.measuredAt)} |`,
@@ -378,7 +423,7 @@ export function packagePage(data: ParityData, pkg: string, typedoc: string | nul
     head = `${typedoc?.slice(0, split) ?? ""}${crumb ? "\n\n" : ""}${title}`;
     body = `${description}\n${typedoc?.slice(split).replace(/^\n+/, "") ?? ""}`;
   }
-  const lines = [head, "", ...statsLines(data, fig, files)];
+  const lines = [head, "", ...statsLines(data, fig, files, entry?.coverage)];
   lines.push(
     ...npmDependencyLines(fig?.npmDependencies ?? []),
     `[packages/${pkg} on GitHub →](${GITHUB_REPO}/tree/${data.buildRef}/packages/${pkg})`,
@@ -391,6 +436,7 @@ export function packagePage(data: ParityData, pkg: string, typedoc: string | nul
     ...gapLines(files, data.buildRef),
     ...missingLines(files),
     ...unportedLines(files),
+    ...gateLines(data.summary ? entry : null),
     ...tagLines(data.summary ? entry : null),
     ...skipLines(data, data.summary ? entry : null),
     ":::",

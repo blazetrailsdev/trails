@@ -17,6 +17,8 @@ export default {
       testRoot: "packages/letter-opener/test/",
       testGlobs: ["packages/letter-opener/test/letter-opener/**/*.test.ts"],
       privates: true,
+      extraSurface: "rowless",
+      classPathSeats: true,
     },
     {
       name: "letter-opener-web",
@@ -24,8 +26,11 @@ export default {
       testRoot: "packages/letter-opener/test/letter-opener-web/",
       testGlobs: ["packages/letter-opener/test/letter-opener-web/**/*.test.ts"],
       privates: true,
+      extraSurface: "rowless",
+      classPathSeats: true,
     },
   ],
+  exempt: { paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   conventions: {
     rubyFileTsOverrideGroups: [
       {

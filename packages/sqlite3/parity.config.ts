@@ -5,6 +5,7 @@ const NOT_CALLED = "not called by activerecord";
 export default {
   sources: [{ name: "sqlite3", version: "v2.9.4" }],
   units: [{ name: "sqlite3", tsRoot: "packages/sqlite3/lib", testGlobs: ["packages/sqlite3/test/**/*.test.ts", "packages/sqlite3/test/**/behaviors/*-behavior.ts"], privates: true }],
+  exempt: { paramNames: "CONVERGEABLE param-names-enroll-all", extraSurface: "CONVERGEABLE extra-surface-enroll-all", inlinedFromTags: "CONVERGEABLE inlined-from-tags-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   unportedFiles: [
     { testFile: "/test_backup.rb", package: "sqlite3", reason: NOT_CALLED },
     { testFile: "/test_collation.rb", package: "sqlite3", reason: NOT_CALLED },

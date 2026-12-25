@@ -7,7 +7,14 @@ const NOT_YET_PORTED = "No TS test file, under any name, ports a test of this Ru
 export default {
   sources: [{ name: "nokogiri", version: "v1.19.7" }],
   units: [{ name: "nokogiri", tsRoot: "packages/nokogiri/lib", testRoot: "packages/nokogiri/test/", testGlobs: ["packages/nokogiri/test/**/*.test.ts"] }],
-  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units" },
+  exempt: {
+    hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units",
+    armThrow: "CONVERGEABLE arm-throw-enroll-all",
+    paramNames: "CONVERGEABLE param-names-enroll-all",
+    extraSurface: "CONVERGEABLE extra-surface-enroll-all",
+    inlinedFromTags: "CONVERGEABLE inlined-from-tags-enroll-all",
+    testGates: "CONVERGEABLE test-gates-enroll-all",
+  },
   unportedFiles: [
     { pattern: "/encoding_handler.rb", package: "nokogiri", reason: NOT_CALLED },
     { pattern: "/html4/builder.rb", package: "nokogiri", reason: NOT_CALLED },

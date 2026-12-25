@@ -13,6 +13,8 @@ export default {
       testRoot: "packages/lograge/test/",
       testGlobs: ["packages/lograge/test/{,formatters/,formatters/helpers/,log-subscribers/}*.test.ts"],
       privates: true,
+      extraSurface: "rowless",
+      classPathSeats: true,
     },
     {
       name: "lines",
@@ -20,6 +22,8 @@ export default {
       testRoot: "packages/lograge/test/lines/",
       testGlobs: ["packages/lograge/test/lines/**/*.test.ts"],
       privates: true,
+      extraSurface: "rowless",
+      classPathSeats: true,
     },
     {
       name: "logstash-event",
@@ -27,6 +31,9 @@ export default {
       testRoot: "packages/lograge/test/logstash-event/",
       testGlobs: ["packages/lograge/test/logstash-event/**/*.test.ts"],
       privates: true,
+      extraSurface: "rowless",
+      classPathSeats: true,
     },
   ],
+  exempt: { paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
 } satisfies PackageParityConfig;

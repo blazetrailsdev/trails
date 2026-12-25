@@ -5,8 +5,15 @@ const zoneinfo =
 
 export default {
   sources: [{ name: "tzinfo", version: "v2.0.6" }],
-  units: [{ name: "tzinfo", tsRoot: "packages/tzinfo/lib", testRoot: "packages/tzinfo/test/" }],
-  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units" },
+  units: [{ name: "tzinfo", tsRoot: "packages/tzinfo/lib", testRoot: "packages/tzinfo/test/", classPathSeats: true }],
+  exempt: {
+    hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units",
+    armThrow: "CONVERGEABLE arm-throw-enroll-all",
+    paramNames: "CONVERGEABLE param-names-enroll-all",
+    extraSurface: "CONVERGEABLE extra-surface-enroll-all",
+    inlinedFromTags: "CONVERGEABLE inlined-from-tags-enroll-all",
+    testGates: "CONVERGEABLE test-gates-enroll-all",
+  },
   unportedFiles: [
     { package: "tzinfo", pattern: "/data_sources/zoneinfo_data_source.rb", reason: zoneinfo },
     { package: "tzinfo", pattern: "/data_sources/zoneinfo_reader.rb", reason: zoneinfo },

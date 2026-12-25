@@ -16,7 +16,7 @@ const KNOWN = {};
 
 const read = async (file) =>
   JSON.parse((await readFile(file, "utf8")).replaceAll(`packages/${pkg}/`, ""), (key, value) =>
-    key === "generatedAt" ? undefined : value,
+    ["generatedAt", "scopedTo"].includes(key) ? undefined : value,
   );
 
 function differences(a, b, at = "") {

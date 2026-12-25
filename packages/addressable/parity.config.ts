@@ -618,6 +618,7 @@ const IDNA_TO_UNICODE_EXAMPLES = [
 export default {
   sources: [{ name: "addressable", version: "addressable-2.10.0" }],
   units: [{ name: "addressable", tsRoot: "packages/addressable/lib", testRoot: "packages/addressable/test/" }],
+  exempt: { armThrow: "CONVERGEABLE arm-throw-enroll-all", paramNames: "CONVERGEABLE param-names-enroll-all", extraSurface: "CONVERGEABLE extra-surface-enroll-all", inlinedFromTags: "CONVERGEABLE inlined-from-tags-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   unportedFiles: [
     { pattern: "/idna.rb", package: "addressable", reason: NOT_CALLED },
     { pattern: "idna/native.rb", package: "addressable", reason: NOT_CALLED },

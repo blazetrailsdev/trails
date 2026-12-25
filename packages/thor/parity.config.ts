@@ -12,8 +12,8 @@ const LCS_DIFF_REASON = "`LCSDiff`: needs the `diff-lcs` gem, which is not vendo
 
 export default {
   sources: [{ name: "thor", version: "v1.5.0" }],
-  units: [{ name: "thor", tsRoot: "packages/thor/lib", testRoot: "packages/thor/test/", privates: true }],
-  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units" },
+  units: [{ name: "thor", tsRoot: "packages/thor/lib", testRoot: "packages/thor/test/", privates: true, extraSurface: "rowless", ownMovedCredit: true }],
+  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units", paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   unportedFiles: [
     {
       pattern: "/runner.rb",
