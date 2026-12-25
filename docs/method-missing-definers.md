@@ -63,3 +63,4 @@ Class-specific rules live in the owning package's `CLAUDE.md`, under
 | `user_agent/browsers/base.rb`                         | Proxy (proto chain)   |
 | `redis/commands.rb`                                   | Proxy (proto chain)   |
 | `auth/sanitizer/sanitized_logger.rb`                  | Proxy (proto chain)   |
+| `state_machines/state_context.rb`                     | Proxy (proto chain)   |

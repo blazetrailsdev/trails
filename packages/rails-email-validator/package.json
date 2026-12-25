@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/rails-email-validator",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "Email validator for Active Model, mirroring the rails_email_validator gem",
   "license": "MIT",
   "repository": {

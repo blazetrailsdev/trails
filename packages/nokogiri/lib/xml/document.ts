@@ -409,10 +409,6 @@ export class Document extends Node {
     return this;
   }
 
-  /**
-   * @missingRailsCall noko__structured_error_func_save_and_set — CONVERGEABLE nokogiri-create-entity-structured-error-func
-   * @missingRailsCall noko__structured_error_func_restore — CONVERGEABLE nokogiri-create-entity-structured-error-func
-   */
   createEntity(
     rbName: string | null,
     rbType: number | null = null,
@@ -423,7 +419,9 @@ export class Document extends Node {
     nokoXmlDocumentUnwrap(this);
     if (isParse5Node(this._node)) return Parse5.addDocEntity();
 
+    const handlerState = { userData: 0, handler: 0 };
     const rbErrors: SyntaxError[] = [];
+    nokoStructuredErrorFuncSaveAndSet(handlerState, rbErrors, nokoErrorArrayPusher);
 
     const cEntity = Nokogiri.LibXml2!.xmlAddDocEntity(
       this.pointerId,
@@ -433,6 +431,8 @@ export class Document extends Node {
       rbSysId == null ? null : stringValueCStr(rbSysId),
       rbContent == null ? null : stringValueCStr(rbContent),
     );
+
+    nokoStructuredErrorFuncRestore(handlerState);
 
     if (!cEntity) {
       const exception = SyntaxError.aggregate(rbErrors);
@@ -513,29 +513,12 @@ export class Document extends Node {
     return new Text(String(string ?? ""), this, block);
   }
 
-  /** @inventedArm isParse5Node — CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
   createCdata(string: unknown, block?: (node: Node) => void): Node {
-    const libxml = Nokogiri.LibXml2!;
-    const node = new CDATA(
-      isParse5Node(this._node)
-        ? Parse5.newCDataBlock(String(string))
-        : libxml.createNode(libxml.xmlNewCDataBlock(this.pointerId, String(string))),
-      this,
-    );
-    if (block) block(node);
-    return node;
+    return new CDATA(this, String(string ?? ""), block);
   }
 
   createComment(string: unknown, block?: (node: Node) => void): Node {
-    const libxml = Nokogiri.LibXml2!;
-    const node = new Comment(
-      isParse5Node(this._node)
-        ? Parse5.newDocComment(String(string))
-        : libxml.createNode(libxml.xmlNewDocComment(this.pointerId, String(string))),
-      this,
-    );
-    if (block) block(node);
-    return node;
+    return new Comment(this, String(string ?? ""), block);
   }
 
   override get name(): string {

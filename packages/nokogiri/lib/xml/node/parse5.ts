@@ -9,7 +9,7 @@ import { HTML5, XML } from "../../namespaces.js";
 import type { Node as Html5Node } from "../../html5/node.js";
 import type { Attr } from "../attr.js";
 import { Namespace } from "../namespace.js";
-import { NodeSet } from "../node-set.js";
+import { nokoXmlNodeSetWrap, NodeSet } from "../node-set.js";
 import { nokoXmlNodeWrap, type Node as XmlNode } from "../node.js";
 import { SaveOptions } from "./save-options.js";
 
@@ -195,7 +195,7 @@ export function nativeContent(this: XmlNode, content: string): void {
 export function children(this: XmlNode): NodeSet {
   const node = _p5(this);
   if (!("childNodes" in node)) return new NodeSet(this.document);
-  return new NodeSet(this.document, childNodes(node, this.document));
+  return nokoXmlNodeSetWrap(childNodes(node, this.document), this.document);
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */

@@ -61,6 +61,7 @@
   "solid-cable",
   "solid-cache",
   "solid-queue",
+  "state-machines",
   "stimulus",
   "strong-migrations",
   "thor",

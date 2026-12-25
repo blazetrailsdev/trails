@@ -316,6 +316,7 @@ describe("vendor/sources.ts", () => {
       "letter-opener-web",
       "dotenv",
       "flipper",
+      "state-machines",
       "pundit",
       "rotp",
       "devise-two-factor",

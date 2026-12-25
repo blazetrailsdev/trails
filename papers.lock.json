@@ -1216,6 +1216,16 @@
         "sqlite3@v2.9.4"
       ]
     },
+    "@blazetrails/state-machines": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/did-you-mean",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "state-machines@v0.306.0"
+      ]
+    },
     "@blazetrails/stimulus": {
       "license": "MIT",
       "dependencies": [

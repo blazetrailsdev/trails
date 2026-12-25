@@ -298,9 +298,15 @@ describe("Nokogiri::XML::Document.parse (trails)", () => {
   it("a preloaded external DTD serves one parse", async () => {
     const file = "vendor/nokogiri/v1.19.7/test/files/staff.xml";
     const options = ParseOptions.DEFAULT_XML | ParseOptions.DTDLOAD;
-    await Nokogiri.LibXml2!.preloadInputFile("vendor/nokogiri/v1.19.7/test/files/staff.dtd");
-    expect(Document.parse(File.read(file), file, null, options).externalSubset).not.toBeNull();
-    expect(Document.parse(File.read(file), file, null, options).externalSubset).toBeNull();
+    const dtd = "vendor/nokogiri/v1.19.7/test/files/staff.dtd";
+    const parse = (flags: number) => Document.parse(File.read(file), file, null, flags);
+    const { preloadInputFile } = Nokogiri.LibXml2!;
+    expect((await preloadInputFile(() => parse(options), dtd)).externalSubset).not.toBeNull();
+    expect(parse(options).externalSubset).toBeNull();
+    await preloadInputFile(() => parse(ParseOptions.DEFAULT_XML), dtd);
+    expect(parse(options).externalSubset).toBeNull();
+    await expect(preloadInputFile(() => parse(null!), dtd)).rejects.toThrow();
+    expect(parse(options).externalSubset).toBeNull();
   });
 
   it("xinclude start and end nodes follow NOXINCNODE", () => {
@@ -1270,10 +1276,11 @@ describe("TestDocument", () => {
 
     it("external subset", async () => {
       expect(xml().externalSubset).toBeNull();
-      await Nokogiri.LibXml2!.preloadInputFile("vendor/nokogiri/v1.19.7/test/files/staff.dtd");
       const file = "vendor/nokogiri/v1.19.7/test/files/staff.xml";
-      const doc = Document.parse(File.read(file), file, undefined, undefined, (config) =>
-        config.dtdload(),
+      const doc = await Nokogiri.LibXml2!.preloadInputFile(
+        () =>
+          Document.parse(File.read(file), file, undefined, undefined, (config) => config.dtdload()),
+        "vendor/nokogiri/v1.19.7/test/files/staff.dtd",
       );
       expect(doc.externalSubset).toBeTruthy();
     });

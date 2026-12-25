@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { RuntimeError } from "@blazetrails/ruby-compat";
+import { RuntimeError, TypeError } from "@blazetrails/ruby-compat";
 import { HTML5, Nokogiri } from "../../lib/index.js";
 import { Document } from "../../lib/xml/document.js";
 import { EntityDecl } from "../../lib/xml/entity-decl.js";
+import { EntityReference } from "../../lib/xml/entity-reference.js";
 import { ProcessingInstruction } from "../../lib/xml/processing-instruction.js";
 
 describe("Nokogiri::XML::Document#create_entity (trails)", () => {
@@ -22,9 +23,26 @@ describe("Nokogiri::XML::Document#create_entity (trails)", () => {
     doc.dispose();
   });
 
-  it("raises when libxml2 does not create the entity", () => {
+  it("raises when libxml2 does not create the entity, and restores the error handler", () => {
     const doc = Document.parse("<a/>");
+    const set = vi.spyOn(Nokogiri.LibXml2!, "xmlSetStructuredErrorFunc");
     expect(() => doc.createEntity("foo")).toThrow(new RuntimeError("Could not create entity"));
+    expect(set.mock.calls).toEqual([
+      [expect.any(Number), expect.any(Number)],
+      [0, 0],
+    ]);
+    set.mockRestore();
+    doc.dispose();
+  });
+
+  it("raises TypeError for a document that is not one", () => {
+    const doc = Document.parse("<a/>");
+    expect(() => new EntityReference("x" as never, "amp")).toThrow(
+      new TypeError("wrong argument type String (expected xmlDoc)"),
+    );
+    expect(() => new EntityReference(doc.root as never, "amp")).toThrow(
+      new TypeError("wrong argument type xmlNode (expected xmlDoc)"),
+    );
     doc.dispose();
   });
 

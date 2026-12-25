@@ -25,6 +25,7 @@ import { Hash } from "./hash.js";
 import { toEnum } from "./enumerator.js";
 import {
   _reopenableIncluders,
+  isWriteThroughCopy,
   reopenable,
   _superSlot,
   _cacheThrough,
@@ -1543,10 +1544,41 @@ export function rbModRemoveMethod<M extends object>(mod: M, ...mids: string[]): 
     const displaced = Object.hasOwn(table, DISPLACED_INCLUDED)
       ? (table as Record<symbol, Record<string, unknown>>)[DISPLACED_INCLUDED]
       : undefined;
-    if (displaced !== undefined && Object.hasOwn(displaced, mid)) {
-      Object.defineProperty(table, mid, Object.getOwnPropertyDescriptor(displaced, mid)!);
-      delete displaced[mid];
-      (table as Record<symbol, Set<string>>)[INCLUDED_KEYS].add(mid);
+    const included =
+      displaced === undefined ? undefined : Object.getOwnPropertyDescriptor(displaced, mid);
+    if (included !== undefined) delete displaced![mid];
+    const restore = (
+      proto: object,
+      isRestored: (fn: object) => boolean,
+      included?: PropertyDescriptor,
+    ): boolean => {
+      const below = (half: "value" | "get" | "set"): unknown => {
+        const fn = removed[half] as unknown;
+        if (typeof fn !== "function") return undefined;
+        const slot = superSlotFor(fn as (...args: never[]) => unknown, mid).slot;
+        const seated: unknown = Object.hasOwn(proto, slot) ? Reflect.get(proto, slot) : undefined;
+        return typeof seated === "function" && isRestored(seated) ? seated : undefined;
+      };
+      const value = below("value");
+      const get = below("get");
+      const set = below("set");
+      if (value !== undefined) {
+        Object.defineProperty(proto, mid, { value, writable: true, configurable: true });
+      } else if (get !== undefined || set !== undefined) {
+        Object.defineProperty(proto, mid, {
+          get: (get ?? included?.get) as (() => unknown) | undefined,
+          set: (set ?? included?.set) as ((v: unknown) => void) | undefined,
+          configurable: true,
+        });
+      } else {
+        return false;
+      }
+      return true;
+    };
+    const restored = restore(table, (value) => isWriteThroughCopy({ value }), included);
+    if (!restored && included !== undefined) Object.defineProperty(table, mid, included);
+    if (restored || included !== undefined) {
+      (table as Record<symbol, Set<string> | undefined>)[INCLUDED_KEYS]?.add(mid);
     }
     for (const proto of _reopenableIncluders(mod)) {
       const own = Object.getOwnPropertyDescriptor(proto, mid);
@@ -1558,26 +1590,7 @@ export function rbModRemoveMethod<M extends object>(mod: M, ...mids: string[]): 
       ) {
         continue;
       }
-      const below = (half: "value" | "get" | "set"): unknown => {
-        const fn = removed[half] as unknown;
-        if (typeof fn !== "function") return undefined;
-        const slot = superSlotFor(fn as (...args: never[]) => unknown, mid).slot;
-        return Object.hasOwn(proto, slot) ? Reflect.get(proto, slot) : undefined;
-      };
-      const value = below("value");
-      const get = below("get");
-      const set = below("set");
-      if (typeof value === "function") {
-        Object.defineProperty(proto, mid, { value, writable: true, configurable: true });
-      } else if (typeof get === "function" || typeof set === "function") {
-        Object.defineProperty(proto, mid, {
-          get: get as (() => unknown) | undefined,
-          set: set as ((v: unknown) => void) | undefined,
-          configurable: true,
-        });
-      } else {
-        delete (proto as Record<string, unknown>)[mid];
-      }
+      if (!restore(proto, () => true)) delete (proto as Record<string, unknown>)[mid];
     }
   }
   return mod;

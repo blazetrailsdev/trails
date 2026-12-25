@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/omniauth-oauth2",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "Abstract OAuth 2 strategy for OmniAuth, mirroring Ruby's omniauth-oauth2",
   "license": "MIT",
   "repository": {

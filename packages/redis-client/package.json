@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/redis-client",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "A simple low-level client for Redis 6+, mirroring the redis-client gem",
   "license": "MIT",
   "repository": {

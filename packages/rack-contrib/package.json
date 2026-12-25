@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/rack-contrib",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "Contributed Rack middleware and utilities, mirroring Ruby's rack-contrib",
   "license": "MIT AND Apache-2.0 AND BSD-2-Clause",
   "repository": {

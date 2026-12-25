@@ -16,6 +16,7 @@ export type NodeKind =
 export interface Tree<N> {
   kind(node: N): NodeKind;
   parent(node: N): N | null;
+  contextParent(node: N): N | null;
   root(node: N): N;
   children(node: N): N[] | null;
   attributes(node: N): N[];
@@ -872,9 +873,9 @@ class Evaluator<N> {
   private axis(axis: Axis, node: N): N[] {
     const t = this.tree;
     const descendants = (n: N): N[] => this.descendants(n);
-    const ancestors = (n: N): N[] => {
+    const ancestors = (first: N | null): N[] => {
       const result: N[] = [];
-      for (let p = t.parent(n); p !== null; p = t.parent(p)) result.push(p);
+      for (let p = first; p !== null; p = t.parent(p)) result.push(p);
       return result;
     };
     const siblings = (n: N): [N[], N[]] => {
@@ -897,13 +898,13 @@ class Evaluator<N> {
       case "self":
         return [node];
       case "parent": {
-        const p = t.parent(node);
+        const p = t.contextParent(node);
         return p === null ? [] : [p];
       }
       case "ancestor":
-        return ancestors(node);
+        return ancestors(t.contextParent(node));
       case "ancestor-or-self":
-        return [node, ...ancestors(node)];
+        return [node, ...ancestors(t.parent(node))];
       case "attribute":
         return t.attributes(node);
       case "namespace":

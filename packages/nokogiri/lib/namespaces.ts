@@ -162,7 +162,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
       encoding: string | null,
       options: number,
     ): number;
-    preloadInputFile(filename: string): Promise<void>;
+    preloadInputFile<T>(parse: () => T, ...filenames: string[]): Promise<T>;
     xmlHashScan<T>(
       hash: number,
       scan: (payload: number, data: T, name: string) => void,
@@ -217,7 +217,9 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     XmlParserInputStruct: Record<"line" | "col" | "encoding", (ptr: number) => number>;
     XmlErrorStruct: Record<string, (ptr: number) => number>;
     XmlDtdStruct: {
+      elements(ptr: number): number;
       attributes(ptr: number): number;
+      entities(ptr: number): number;
       ExternalID(ptr: number): number;
       SystemID(ptr: number): number;
     };

@@ -72,6 +72,14 @@ it("raises for invalid input, encodings, parsers and filenames", async () => {
   await expect(new Parser().parseFile("vendor")).rejects.toThrow("Is a directory");
 });
 
+it("reports a directory as libxml2 2.15 does, whose I/O error stops the parser", async () => {
+  const document = new Doc();
+  const error = vi.spyOn(document, "error");
+  const context = await ParserContext.file("vendor");
+  expect(context.parseWith(new Parser(document))).toBeNull();
+  expect(error.mock.calls).toEqual([["Is a directory\n"]]);
+});
+
 it("sends each libxml2 callback to the document", () => {
   const document = new SAX.Document();
   const names = ["xmldecl", "startElement", "processingInstruction", "reference", "error"] as const;

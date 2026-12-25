@@ -199,13 +199,14 @@ export function rbObjMethods(obj: unknown, recur = true): string[] {
  * `Proc#arity` (`proc_arity`, `vendor/ruby/v3.3.11/proc.c:1062`, over
  * `rb_proc_arity` at `:1120`). A JS function is a lambda, so it answers the
  * required count when that is also the maximum, else `-min-1`; any other
- * receiver answers its own `arity`.
+ * receiver, and a function with its own `arity`, answers that.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbProcArity(proc: unknown): number {
-  if (typeof proc !== "function") return (proc as { arity(): number }).arity();
+  if (typeof proc !== "function" || Object.hasOwn(proc, "arity"))
+    return (proc as { arity(): number }).arity();
   const [min, max] = rbIseqMinMaxArity(proc as (...args: never[]) => unknown);
   return min === max ? min : -min - 1;
 }
@@ -240,7 +241,9 @@ export function rbIseqMinMaxArity(func: (...args: never[]) => unknown): [number,
  * One without a default whose keys all have defaults stays a `:req`
  * positional, because JS requires the argument and no Ruby keyword shape
  * does. Any other destructured parameter has no name and answers its type
- * alone.
+ * alone. A native or bound function has no source to read, so its `length`
+ * required parameters stand for it, as `rb_unnamed_parameters`
+ * (`vendor/ruby/v3.3.11/proc.c:1388`) does for a C function.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -249,6 +252,9 @@ export function rbIseqParameters(
   iseq: (...args: never[]) => unknown,
 ): ([string] | [string, string])[] {
   const src = Function.prototype.toString.call(iseq);
+  if (/\{\s*\[native code\]\s*\}$/.test(src)) {
+    return Array.from({ length: iseq.length }, (): [string] => [":req"]);
+  }
   const open = src.indexOf("(");
   const arrow = src.indexOf("=>");
   if (arrow !== -1 && (open === -1 || arrow < open)) {

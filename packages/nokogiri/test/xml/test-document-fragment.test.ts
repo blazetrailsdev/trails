@@ -12,6 +12,8 @@ type XmlNode = InstanceType<typeof Node>;
 type Options = InstanceType<typeof ParseOptions>;
 type Unported = XmlNode & { child: XmlNode; parse(input: string): InstanceType<typeof NodeSet> };
 
+const refuteValgrindErrors = <T>(block: () => T): T => block();
+
 const utilDecorate = (document: XmlDocument, decoratorModule: object) => {
   document.decorators(Node).push(decoratorModule);
   document.decorators(NodeSet).push(decoratorModule);
@@ -238,10 +240,11 @@ describe("TestDocumentFragment", () => {
       expect(fragment.children, fragment.children.constructor.name).toRespondTo("awesomeBang");
     });
 
-    // BLOCKED: nokogiri-xml-comment-and-cdata-native-new
-    it.skip("add node to doc fragment segfault", () => {
-      const frag = new DocumentFragment(xml, "<p>hello world</p>");
-      expect(() => new Comment(frag as never, "moo")).not.toThrow();
+    it("add node to doc fragment segfault", () => {
+      refuteValgrindErrors(() => {
+        const frag = new DocumentFragment(xml, "<p>hello world</p>");
+        new Comment(frag, "moo");
+      });
     });
 
     it("issue 1077 parsing of frozen strings", () => {

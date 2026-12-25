@@ -393,6 +393,11 @@ export const NON_ASSERTION_TRAILS_HELPERS = new Set([
   "mustBeLike",
   "expectCalledWith",
   "expectInvalidHost",
+  "expectNoRefusal",
+  "expectParallelRefused",
+  "expectRefusal",
+  "expectToBeRefused",
+  "expectToRaiseRefusal",
 ]);
 
 // Minitest spec-form expectations whose builtin twin is NOT the bare

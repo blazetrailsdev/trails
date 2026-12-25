@@ -1,0 +1,8 @@
+{
+  "state-machines": {
+    "total": 7,
+    "byFile": {
+      "test-helper.ts": 7
+    }
+  }
+}

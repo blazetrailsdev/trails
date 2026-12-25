@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/hashie",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "Hash-like objects for Trails, mirroring the hashie gem's Mash",
   "license": "MIT",
   "repository": {

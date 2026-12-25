@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/paper-trail",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "Track changes to your models, for auditing or versioning, mirroring the paper_trail gem",
   "license": "MIT",
   "repository": {

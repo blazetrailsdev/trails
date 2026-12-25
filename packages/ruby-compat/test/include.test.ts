@@ -64,7 +64,12 @@ import {
   rbClassAllocM,
 } from "../lib/include.js";
 import { methodCacheSerial } from "../lib/method-cache.js";
-import { rbClassInstanceMethods, rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
+import {
+  rbClassInstanceMethods,
+  rbSingletonClass,
+  rbModRemoveMethod,
+  rbModUndefMethod,
+} from "../lib/object.js";
 
 type DynMethods = Record<string, (...args: unknown[]) => unknown>;
 type DynProps = Record<string, unknown>;
@@ -2587,6 +2592,113 @@ describe("include() of a reopenable module", () => {
     rbModDefineMethod(mod, "greet", () => "new");
     expect(new Own().greet()).toBe("own");
     expect((new Copied() as unknown as { greet(): string }).greet()).toBe("new");
+  });
+
+  it("keeps the super chain of an includer's own method in include order", () => {
+    class Superclass {
+      wave(): string[] {
+        return ["super"];
+      }
+    }
+    class Own extends Superclass {
+      override wave(): string[] {
+        return ["own", ...(rbCallSuper(this, Own.prototype.wave) as string[])];
+      }
+    }
+    class Copied extends Superclass {}
+    const define = (mod: object, name: string): void => {
+      const wave = function (this: object): string[] {
+        return [name, ...(rbCallSuper(this, wave) as string[])];
+      };
+      rbModDefineMethod(mod, "wave", wave);
+    };
+    for (const [klass, head] of [
+      [Own, ["own"]],
+      [Copied, []],
+    ] as const) {
+      const [first, second, third] = [reopened(), reopened(), reopened()].map((mod) => {
+        delete (mod as { greet?: unknown }).greet;
+        return mod;
+      });
+      include(klass, first);
+      include(klass, second);
+      define(second, "second");
+      expect(new klass().wave()).toEqual([...head, "second", "super"]);
+      define(first, "first");
+      expect(new klass().wave()).toEqual([...head, "second", "first", "super"]);
+      define(second, "redefined");
+      expect(new klass().wave()).toEqual([...head, "redefined", "first", "super"]);
+      include(klass, third);
+      define(third, "third");
+      expect(new klass().wave()).toEqual([...head, "third", "redefined", "first", "super"]);
+    }
+  });
+
+  it("keeps a module method beneath an own method that is defined again or removed", () => {
+    const mod = reopened();
+    class Own {}
+    include(Own, mod);
+    const greet = (): unknown => (new Own() as unknown as { greet(): unknown }).greet();
+    const from = (name: string): (() => string) => {
+      const own = function (this: object): string {
+        return `${name} ${String(rbCallSuper(this, own))}`;
+      };
+      return own;
+    };
+    rbModDefineMethod(mod, "greet", () => "module");
+    rbModDefineMethod(Own, "greet", from("first"));
+    expect(greet()).toBe("first module");
+    rbModDefineMethod(mod, "greet", () => "later");
+    expect(greet()).toBe("first later");
+    rbModDefineMethod(Own, "greet", from("second"));
+    expect(greet()).toBe("second later");
+    rbModRemoveMethod(Own, "greet");
+    expect(greet()).toBe("later");
+  });
+
+  it("seats an extended method as the super of a singleton method", () => {
+    const mod = reopened();
+    rbModDefineMethod(mod, "greet", () => "module");
+    for (const singletonFirst of [false, true]) {
+      class Receiver {}
+      const greet = function (this: object): string {
+        return `own ${String(rbCallSuper(this, greet))}`;
+      };
+      const define = (): unknown => rbModDefineMethod(rbSingletonClass(Receiver), "greet", greet);
+      if (singletonFirst) define();
+      extend(Receiver, mod);
+      if (!singletonFirst) define();
+      expect((Receiver as unknown as { greet(): string }).greet()).toBe("own module");
+    }
+  });
+
+  it("lets an extended writer reach the inherited one through super", () => {
+    const seen: string[] = [];
+    class Parent {
+      static set level(value: string) {
+        seen.push(`parent ${value}`);
+      }
+    }
+    class Child extends Parent {}
+    const mod = {
+      set level(value: string) {
+        seen.push(`module ${value}`);
+        rbCallSuper(this, writer, value);
+      },
+    };
+    const writer = Object.getOwnPropertyDescriptor(mod, "level")!.set!;
+    extend(Child, mod);
+    Child.level = "high";
+    expect(seen).toEqual(["module high", "parent high"]);
+  });
+
+  it("lists prepended modules before the class, the last one first", () => {
+    const [inner, first, last] = [{ inner() {} }, { first() {} }, { last() {} }];
+    include(first, inner);
+    class Klass {}
+    prepend(Klass, first);
+    prepend(Klass, last);
+    expect(rbModAncestors(Klass).slice(0, 4)).toEqual([last, first, inner, Klass]);
   });
 
   it("seats a later method as the super of an includer's own method", () => {
