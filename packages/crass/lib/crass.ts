@@ -8,6 +8,9 @@ import { Tokenizer } from "./tokenizer.js";
 import type { Node, TokenizerOptions } from "./tokenizer.js";
 
 export { Parser } from "./parser.js";
+export { Scanner } from "./scanner.js";
+export { TokenScanner } from "./token-scanner.js";
+export { Tokenizer } from "./tokenizer.js";
 export type { Node, TokenizerOptions } from "./tokenizer.js";
 
 export const Crass = {
