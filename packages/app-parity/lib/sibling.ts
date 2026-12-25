@@ -1,8 +1,10 @@
 export async function sibling(source: string, published: string): Promise<unknown> {
+  const { href } = new URL(`../../${source}`, import.meta.url);
   try {
-    return await import(new URL(`../../${source}`, import.meta.url).href);
+    return await import(href);
   } catch (error) {
-    if ((error as { code?: string }).code !== "ERR_MODULE_NOT_FOUND") throw error;
+    const { code, url } = error as { code?: string; url?: string };
+    if (code !== "ERR_MODULE_NOT_FOUND" || url?.split("?")[0] !== href) throw error;
     return import(published);
   }
 }
