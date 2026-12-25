@@ -432,7 +432,10 @@ export class Persisted {
     const session = new (this.sessionClass())(this, req);
     req.setHeader(RACK_SESSION, session);
     req.setHeader(RACK_SESSION_OPTIONS, { ...this.defaultOptions });
-    if (isTruthy(sessionWas)) await session.mergeBang((await sessionWas.toHash?.()) ?? sessionWas);
+    if (isTruthy(sessionWas)) {
+      await session.loadBang();
+      await session.mergeBang((await sessionWas.toHash?.()) ?? sessionWas);
+    }
   }
 
   /**

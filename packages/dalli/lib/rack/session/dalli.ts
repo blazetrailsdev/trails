@@ -10,7 +10,7 @@ import {
 } from "@blazetrails/rack-session";
 import type { PersistedRequest, PersistedSession, SessionClass } from "@blazetrails/rack-session";
 import { Errno } from "@blazetrails/ruby-compat/errno";
-import { hashAref } from "@blazetrails/ruby-compat/hash";
+import { hashAref, hashDelete, reject } from "@blazetrails/ruby-compat/hash";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import {
@@ -37,6 +37,7 @@ class AsyncSessionHash extends SecureSessionHash {
   private loading: Promise<void> | null = null;
 
   static {
+    Object.defineProperty(this, "name", { value: SecureSessionHash.name });
     const readers = "each get dig fetch hasKey toHash isEmpty keys values".split(" ");
     const writers = "set clear destroy update replace delete".split(" ");
     for (const name of [...readers, ...writers]) {
@@ -242,17 +243,15 @@ export class Dalli extends PersistedSecure {
       throw new RuntimeError("Rack::Session::Dalli no longer supports the :cache option.");
     }
     const clientOptions = this.retrieveClientOptions(options);
-    const serverConfigurations = clientOptions.memcacheServer;
-    delete clientOptions.memcacheServer;
+    const serverConfigurations = hashDelete(clientOptions, "memcacheServer");
     return [serverConfigurations, clientOptions, this.retrievePoolOptions(options)];
   }
 
   /** @internal */
   private retrieveClientOptions(options: Hash): ClientOptions {
-    const filteredOpts = Object.fromEntries(
-      Object.entries(options).filter(
-        ([k]) => !(Object.hasOwn(DEFAULT_OPTIONS, k) || Object.hasOwn(POOL_OPTIONS, k)),
-      ),
+    const filteredOpts = reject(
+      options,
+      (k) => Object.hasOwn(DEFAULT_OPTIONS, k) || Object.hasOwn(POOL_OPTIONS, k),
     );
     return { ...Dalli.DEFAULT_DALLI_OPTIONS, ...filteredOpts };
   }

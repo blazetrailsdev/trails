@@ -1,3 +1,4 @@
+import "@blazetrails/connection-pool";
 import { Lint, MockRequest, Response, Utils } from "@blazetrails/rack";
 import type { MockResponse, RackApp, RackEnv } from "@blazetrails/rack";
 import { SessionId, type SecureSessionHash } from "@blazetrails/rack-session";
@@ -17,6 +18,9 @@ class SessionOptionsWithoutSlice {
   constructor(private options: Record<string, unknown>) {}
   get(key: string): unknown {
     return this.options[key];
+  }
+  set(key: string, value: unknown): void {
+    this.options[key] = value;
   }
   toHash(): Record<string, unknown> {
     return { ...this.options };
@@ -154,7 +158,6 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
 
   it("upgrades to a connection pool", async () => {
     const opts = { namespace: "test:rack:session", poolSize: 10 };
-    await import("@blazetrails/connection-pool");
     const rsd = build(incrementor, opts);
     expect((rsd.data as Exclude<typeof rsd.data, Client>).available()).toBe(10);
     expect((await rsd.data.with((mc) => mc["_options"])).namespace).toBe(opts.namespace);
@@ -172,7 +175,6 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
 
   it("does not pass pool options to Dalli::Client or modify the options hash", async () => {
     const opts = Object.freeze({ namespace: "test:rack:session", poolSize: 2, poolTimeout: 3 });
-    await import("@blazetrails/connection-pool");
     const rsd = build(incrementor, opts);
     expect((rsd.data as Exclude<typeof rsd.data, Client>).available()).toBe(2);
     const clientOptions = await rsd.data.with((mc) => mc["_options"]);
@@ -201,8 +203,7 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
     const req = request(rsd);
     const oldCookie = setCookie(await req("/login"));
     const oldSid = new SessionId(sidMatch(oldCookie)[1]);
-    const port = Number(server.slice(server.lastIndexOf(":") + 1));
-    await storeUndeserializable(port, `rack:session:${oldSid.privateId}`);
+    await storeUndeserializable(Number(server.split(":")[1]), `rack:session:${oldSid.privateId}`);
     const log = useLogger();
     const res = await req("/", oldCookie);
     expect(res.status).toBe(200);
@@ -404,7 +405,6 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
       }
       return new Response(session.inspect()).toA();
     };
-    const rsd = build(app, { path: "/app", domain: "example.com" });
-    await logoutExpiresSlow(rsd);
+    await logoutExpiresSlow(build(app, { path: "/app", domain: "example.com" }));
   });
 });

@@ -20,11 +20,9 @@ const rejectsTtl = async (key: string, options: Record<string, unknown>, name: s
   await dc.flush();
   await dc.set("survivor", "value");
   const connMgr = dc["ring"]().servers[0]["_connectionManager"];
-  const request = dc.getWithMetadata(key, options);
-  await expect(request).rejects.toThrow(ArgumentError);
-  expect(await request.catch((e: Error) => e.message)).toBe(
-    `${name} must be an Integer, got "abc"`,
-  );
+  const reply = dc.getWithMetadata(key, options);
+  await expect(reply).rejects.toThrow(ArgumentError);
+  expect(await reply.catch((e: Error) => e.message)).toBe(`${name} must be an Integer, got "abc"`);
   expect(connMgr.isConnected()).toBeTruthy();
   expect(await dc.get("survivor")).toBe("value");
 };
