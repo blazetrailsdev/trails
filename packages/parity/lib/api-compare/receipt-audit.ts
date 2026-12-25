@@ -254,20 +254,19 @@ export async function main(argv: readonly string[]): Promise<void> {
   }
   const ruby = await readJson<ApiManifest>("rails-api.json");
   const ts = await readJson<ApiManifest>("ts-api.json");
-  if (ruby === null || ts === null) {
+  const callArtifacts = await Promise.all(
+    CALL_ARTIFACTS.map((file) => readJson<CallTagArtifact>(file)),
+  );
+  if (ruby === null || ts === null || (gate && callArtifacts.includes(null))) {
     console.error("Missing manifests. Run `pnpm parity:api --calls` first.");
+    if (gate) process.exitCode = 1;
     return;
   }
   const coveringNothing = receiptsCoveringNothing(ruby, ts, filterPkg);
   const unverifiable = unverifiableReceipts(ts, await readSources(ts, filterPkg));
   const ledger = await loadLedgerScope();
-  const [callTags, argTags] = await Promise.all(
-    CALL_ARTIFACTS.map(async (file) =>
-      skipLedgered(
-        callTagsSuppressingNothing((await readJson<CallTagArtifact>(file)) ?? {}, filterPkg),
-        ledger.tsName,
-      ),
-    ),
+  const [callTags, argTags] = callArtifacts.map((artifact) =>
+    skipLedgered(callTagsSuppressingNothing(artifact ?? {}, filterPkg), ledger.tsName),
   );
   const [calls, args] = [callTags.counted, argTags.counted];
   console.log(renderSkipped("receipt-audit", callTags.skipped.length + argTags.skipped.length));

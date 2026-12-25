@@ -95,4 +95,11 @@ describe("compare.ts, the signatures a pair's arity is checked against", () => {
       names: [],
     });
   });
+
+  it("asks no original of an own dup() that runs a copy hook", () => {
+    const hook = { initialize_dup: [required("other")] };
+    expect(arity(hook, { dup: [] })).toEqual({ compared: 0, names: [] });
+    expect(arity(hook, { dup: [required("other")] })).toEqual({ compared: 1, names: [] });
+    expect(arity(hook, { initializeDup: [] })).toEqual({ compared: 1, names: ["initialize_dup"] });
+  });
 });

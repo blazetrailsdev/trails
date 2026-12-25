@@ -549,7 +549,8 @@ export async function main(argv: string[], manifests?: Manifests): Promise<numbe
       await fs.writeFile(file, fixCitations(await fs.readFile(file, "utf-8"), here));
       console.log(`rewrote ${path.relative(ROOT_DIR, file)}`);
     }
-    if (files.size > 0) await recordFixes(ts, findings, pairsPath);
+    const current = process.env.API_COMPARE_ALLOW_STALE_BUILD !== "1";
+    if (files.size > 0 && current) await recordFixes(ts, findings, pairsPath);
     findings = findings.filter((f) => f.fix === undefined);
   }
   for (const f of findings) {

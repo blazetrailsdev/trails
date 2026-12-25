@@ -131,6 +131,17 @@ describe("a gate that regenerates nothing", { timeout: 60_000 }, () => {
     });
   }
 
+  it("receipt-audit fails on an input it cannot parse", async () => {
+    const { file, argv, inputs } = GATES["receipt-audit"];
+    await write("rails-api.json");
+    for (const input of inputs.slice(1)) {
+      for (const other of inputs.slice(1)) await write(other);
+      await fs.writeFile(output(input), "{");
+      expect(await run(file, argv), input).toBe(1);
+      expect(errors.join("\n")).toContain("Missing manifests");
+    }
+  });
+
   it("inlined-from gate passes right after --fix has rewritten a source", async () => {
     const file = "activerecord/lib/active_record/core.rb";
     const body = { name: "initialize", visibility: "public", params: [], calls: [] };
@@ -183,6 +194,19 @@ describe("a gate that regenerates nothing", { timeout: 60_000 }, () => {
 
     expect(await run("lint-inlined-from")).toBe(1);
     expect(errors.join("\n")).toContain("citation is stale");
+
+    vi.stubEnv("API_COMPARE_ALLOW_STALE_BUILD", "1");
+    await fs.utimes(output("ts-api.json"), new Date(0), new Date(0));
+    const before = await fs.readFile(output("ts-api.json"), "utf8");
+    expect(await run("lint-inlined-from", ["--fix"])).toBe(0);
+    vi.unstubAllEnvs();
+    expect(await fs.readFile(output("ts-api.json"), "utf8")).toBe(before);
+    expect(await run("lint-inlined-from")).toBe(1);
+    expect(errors.join("\n")).toContain("REFUSING to gate");
+
+    await fs.writeFile(source(), `/** ${cited}:1-2 */\n`);
+    await fs.writeFile(output("ts-api.json"), before);
+    await fs.writeFile(output("inlined-from-pairs.json"), "[]");
     expect(await run("lint-inlined-from", ["--fix"])).toBe(0);
     expect(await fs.readFile(source(), "utf8")).toBe(`/** ${cited}:3-9 */\n`);
     expect(await run("lint-inlined-from")).toBe(0);

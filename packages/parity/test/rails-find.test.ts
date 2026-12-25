@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, writeFile, rm, utimes } from "fs/promises";
+import { mkdtemp, mkdir, writeFile, rm, utimes } from "fs/promises";
 import { tmpdir } from "os";
 import * as path from "path";
 
@@ -15,8 +15,25 @@ import {
   rubyPath,
   type FindOutput,
 } from "../lib/rails-find.js";
-import { ROOT_DIR } from "../lib/root.js";
 import { main as explain } from "../lib/explain.js";
+
+vi.mock("fs", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("fs")>();
+  const gems: Record<string, string> = {
+    "/lib/global_id.rb": "class GlobalID\n  def self.deprecator\n",
+    "/lib/global_id/global_id.rb": "class GlobalID\n  class << self\n    def create(model)\n",
+    "/lib/connection_pool.rb": "",
+  };
+  const gemFile = (file: unknown) =>
+    /\/vendor\/(?:globalid|connection_pool)\/[^/]+(.*)/.exec(String(file))?.[1];
+  return {
+    ...fs,
+    existsSync: (file: string) =>
+      (gemFile(file) ?? "") in gems || (!gemFile(file) && fs.existsSync(file)),
+    readFileSync: (...args: Parameters<typeof fs.readFileSync>) =>
+      gems[gemFile(args[0]) ?? ""] ?? fs.readFileSync(...args),
+  };
+});
 
 const TEST_MANIFEST_FIXTURE = {
   packages: {
@@ -104,38 +121,23 @@ describe("rubyPath", () => {
     expect(found).toMatch(new RegExp(`^vendor/.*${at}$`));
   });
 
-  const inLib = "lib/global_id/global_id.rb";
-  const entry = "lib/global_id.rb";
   it.each([
-    ["create", inLib],
-    ["deprecator", entry],
-  ])("tells a lib file from the entry file of its basename by GlobalID.%s", async (name, at) => {
-    const vendored = rubyPath("globalid", { name, file: "locator.rb" }).replace(
-      "lib/global_id/locator.rb",
-      at,
-    );
-    const lines = (await readFile(path.join(ROOT_DIR, vendored), "utf-8")).split("\n");
-    const line = lines.findIndex(
-      (l) => l.includes(`def self.${name}`) || l.includes(`def ${name}`),
-    );
+    ["create", "lib/global_id/global_id.rb", 3],
+    ["deprecator", "lib/global_id.rb", 2],
+  ])("tells a lib file from the entry file of its basename by GlobalID.%s", (name, at, line) => {
     const fixture = {
       packages: {
         globalid: {
           classes: {
-            GlobalID: {
-              instanceMethods: [],
-              classMethods: [{ name, file: "global_id.rb", line: line + 1 }],
-            },
+            GlobalID: { instanceMethods: [], classMethods: [{ name, file: "global_id.rb", line }] },
           },
           modules: {},
         },
       },
     };
-    expect(line).toBeGreaterThan(0);
-    expect(findMethods(fixture as never, name)[0]).toMatchObject({
-      file: vendored,
-      line: line + 1,
-    });
+    expect(findMethods(fixture as never, name)).toMatchObject([
+      { file: expect.stringMatching(new RegExp(`^vendor/globalid/[^/]+/${at}$`)), line },
+    ]);
   });
 
   it("places a method and a constant of an entry file beside the lib directory", () => {

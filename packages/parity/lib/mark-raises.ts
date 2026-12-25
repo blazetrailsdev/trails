@@ -130,16 +130,9 @@ export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promis
   const baseBranch = i >= 0 ? argv[i + 1] : "origin/main";
   const ref = (await git(["merge-base", baseBranch, "HEAD"], cwd)).trim();
   const registersOf = async (filter: string): Promise<string[]> => {
-    const diff = [
-      "diff",
-      "--name-only",
-      "--no-renames",
-      `--diff-filter=${filter}`,
-      "-z",
-      ref,
-      "--",
-    ];
-    return (await git([...diff, ...REGISTERS, FIXTURES], cwd)).split("\0").filter(Boolean);
+    const options = ["--name-only", "--no-renames", `--diff-filter=${filter}`, "-z"];
+    const diff = ["diff", ...options, ref, "--", ...REGISTERS, FIXTURES];
+    return (await git(diff, cwd)).split("\0").filter(Boolean);
   };
   const added = new Set(await registersOf("A"));
   const changed = [...(await registersOf("M")), ...added];

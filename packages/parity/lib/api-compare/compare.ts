@@ -6549,7 +6549,6 @@ function compareUnder(
         // Ruby writers (`foo=`) map to a TS setter/assignable property; the name
         // match already confirms it exists and arity isn't meaningful here.
         if (rubyName.endsWith("=")) return;
-        if (COPY_HOOKS.get(rubyName)?.includes(tsName) === true) return;
         const rubyParams = rubyParamsByName.get(rubyName);
         if (!rubyParams) return;
         const ownerSigs =
@@ -6681,6 +6680,8 @@ function compareUnder(
         }
         if (candidates.every((c) => shouldSkipArity(rubyParams, c))) return;
         const verdict = matchArityAgainst(rubyParams, candidates);
+        const runsHook = COPY_HOOKS.get(rubyName)?.includes(tsName) === true;
+        if (runsHook && !verdict.matched && verdict.tsRange.max === 0) return;
         arityCompared++;
         if (verdict.matched) return;
         arityMismatches.push({
