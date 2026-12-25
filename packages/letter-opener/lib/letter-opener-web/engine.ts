@@ -1,5 +1,6 @@
 import { onLoad } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
+import "@blazetrails/trailties/trails";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import "../letter-opener.js";
 import "../trailtie.js";

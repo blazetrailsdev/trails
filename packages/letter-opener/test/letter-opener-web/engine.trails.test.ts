@@ -53,6 +53,9 @@ describe("Engine", () => {
 
   it("registers both delivery methods with Action Mailer", () => {
     expect(ActionMailerBase.deliveryMethods.letterOpener).toBe(LetterOpenerDeliveryMethod);
+    expect((ActionMailerBase as unknown as Record<string, unknown>).letterOpenerSettings).toEqual({
+      messageTemplate: "light",
+    });
     expect(ActionMailerBase.deliveryMethods.letterOpenerWeb).toBe(DeliveryMethod);
     expect(
       String(

@@ -118,6 +118,16 @@ await import("@blazetrails/trailties/commands");
       expect(File.read(path)).not.toContain("message_headers");
     });
 
+    it("registers when the engine is imported before trails", async () => {
+      const source = `import "@blazetrails/letter-opener/letter-opener-web";
+import { Trailtie } from "@blazetrails/letter-opener/trailtie";
+console.log(Trailtie.railtieName());`;
+      const root = await app();
+      expect(await node(root, "--input-type=module", "-e", source)).toBe(
+        "letter_opener_trailtie\n",
+      );
+    });
+
     it.each(["tmp:letter-opener", "tmp:clear"])("empties the directory in %s", async (task) => {
       const root = await app();
       await node(root, "bin/trails.ts", task);

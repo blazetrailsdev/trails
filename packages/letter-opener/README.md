@@ -54,6 +54,13 @@ these defaults:
 config.actionMailer.letterOpenerSettings = { messageTemplate: "light" };
 ```
 
+`Bundler.require` loads the package at run time only. For the type of this
+setting, add this to `config/application.ts`:
+
+```ts
+import type {} from "@blazetrails/letter-opener";
+```
+
 `bin/trails tmp:letter-opener` removes the mail in `tmp/letter-opener`, and
 `bin/trails tmp:clear` runs it too.
 
