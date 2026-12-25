@@ -11,7 +11,6 @@ import { isParse5Node, newDocComment } from "./node/parse5.js";
 
 /** @noRailsEquivalent PERMANENT */
 export class Comment extends CharacterData {
-  /** @inventedArm isParse5Node — CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
   constructor(document: Document | Node, content: string, block?: (node: Comment) => void) {
     if (typeof content !== "string") {
       throw new TypeError(`wrong argument type ${rbBuiltinClassName(content)} (expected String)`);

@@ -9,7 +9,6 @@ import { isParse5Node, newCDataBlock } from "./node/parse5.js";
 import { Text } from "./text.js";
 
 export class CDATA extends Text {
-  /** @inventedArm isParse5Node — CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
   constructor(rbDocument: Document | Node, rbContent: string, block?: (node: CDATA) => void) {
     if (typeof rbContent !== "string") {
       throw new TypeError(`wrong argument type ${rbBuiltinClassName(rbContent)} (expected String)`);

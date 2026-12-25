@@ -240,7 +240,7 @@ describe("TestDocumentFragment", () => {
 
     it("add node to doc fragment segfault", () => {
       const frag = new DocumentFragment(xml, "<p>hello world</p>");
-      expect(() => new Comment(frag, "moo")).not.toThrow();
+      new Comment(frag, "moo");
     });
 
     it("issue 1077 parsing of frozen strings", () => {
