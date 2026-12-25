@@ -131,6 +131,7 @@ function stored<T>(key: string, fallback: T): T {
   }
 }
 
+document.documentElement.dataset.started = "";
 const tabId = crypto.randomUUID().slice(0, 8);
 /** A read-only mirror of the app's files: the runtime is the image's only writer. */
 let files: Record<string, string> = {};
@@ -167,6 +168,7 @@ let checkInput: { files: Record<string, string>; helperNames: string[] } | null 
 const allProblems = (): Problem[] => [...typeWarnings, ...problems];
 
 const CHECK_ATTEMPTS = 3;
+const BOOT_ATTEMPTS = 3;
 
 function checkInputChanged(): boolean {
   if (!checkInput || checkInput.helperNames.join() !== helperNames.join()) return true;
@@ -1150,6 +1152,7 @@ addEventListener("message", (event: MessageEvent) => {
     problems?: Problem[];
     storage?: string;
     isolated?: boolean;
+    dropped?: boolean;
     files?: Record<string, string>;
     open?: string | null;
   };
@@ -1177,6 +1180,7 @@ addEventListener("message", (event: MessageEvent) => {
           },
           location.origin,
         );
+        bootReset = resetDb;
         resetDb = false;
       }, console.error);
       break;
@@ -1267,7 +1271,19 @@ addEventListener("message", (event: MessageEvent) => {
       break;
     case "boot-failed":
       settleBoot();
+      if (data.dropped && bootReset) resetDb = true;
       if (bootQueued) break;
+      if (data.dropped && bootAttempt < BOOT_ATTEMPTS) {
+        bootAttempt++;
+        log(
+          "warn",
+          `The browser dropped a module request. Starting the app again (attempt ${bootAttempt} of ${BOOT_ATTEMPTS}).`,
+        );
+        retryTimer = setTimeout(restart, 1000, true);
+        break;
+      }
+      bootAttempt = 1;
+      setStatus("Boot failed");
       if (waitingForRuntime.length && !listening) {
         waitingForRuntime.length = 0;
         log("warn", "The app did not start, so Fork or Export was not run. Fix it and try again.");
@@ -1281,6 +1297,7 @@ addEventListener("message", (event: MessageEvent) => {
       if (bootQueued) break;
       overlay.hidden = true;
       bootedSession = session;
+      bootAttempt = 1;
       {
         const names = data.helperNames ?? [];
         const changed = names.join() !== helperNames.join();
@@ -1294,14 +1311,19 @@ addEventListener("message", (event: MessageEvent) => {
 });
 
 let bootQueued = false;
+let bootAttempt = 1;
+let bootReset = false;
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let settleBoot = (): void => {};
 let booting = Promise.resolve();
 function restartByHand(): void {
   if (checker) checkInput = null;
   restart();
 }
-function restart(): void {
+function restart(retrying = false): void {
   clearTimeout(restartTimer);
+  clearTimeout(retryTimer);
+  if (!retrying) bootAttempt = 1;
   if (bootQueued) return;
   bootQueued = true;
   const start = (): void => {
@@ -1311,7 +1333,7 @@ function restart(): void {
   };
   const timeout = new Promise((r) => setTimeout(r, 60_000));
   const settled = Promise.race([booting, timeout]);
-  if (session > 0 && statusEl.dataset.state === "busy")
+  if (session > 0 && !retrying && statusEl.dataset.state === "busy")
     log("system", "— waiting for the current start to finish before restarting —");
   settled.then(() => writes).then(start, start);
 }
@@ -1319,6 +1341,7 @@ function restart(): void {
 function boot(): void {
   booting = new Promise((resolve) => (settleBoot = resolve));
   session += 1;
+  bootReset = false;
   log("system", `— starting trails (run ${session}) —`);
   setStatus("Starting…");
   for (const [, fail] of answers) fail({ error: "the app restarted" });
@@ -1563,6 +1586,7 @@ async function start(): Promise<void> {
     }
   }
   sessionStorage.removeItem("trails-browser:sw-retried");
+  sessionStorage.removeItem("trails-browser:page-retries");
   precache(wide.matches ? [] : ["assets/editor"]);
   owner = await holdExample();
   if (owner && example === "blog") await migrateLegacyStorage();

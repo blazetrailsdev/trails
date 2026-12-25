@@ -23,12 +23,14 @@ if (signaling) {
 }
 const port = Number(process.env.PORT ?? 4179);
 let virtualizerFailures = 0;
+let droppedModule = null;
 const lateDependencies = [];
 let virtualizerHeld = null;
-const failVirtualizer = {
-  name: "smoke-fail-virtualizer",
+const failModules = {
+  name: "smoke-fail-modules",
   configureServer: ({ middlewares }) => {
     middlewares.use(async (request, response, next) => {
+      if (droppedModule?.test(request.url)) return request.socket.destroy();
       if (!virtualizerFailures || !/\/model-types\/virtualizer\.ts/.test(request.url))
         return next();
       virtualizerFailures--;
@@ -56,7 +58,7 @@ if (dist) {
   };
   server = await createServer({
     customLogger,
-    plugins: [failVirtualizer],
+    plugins: [failModules],
     server: { port, strictPort: true, host: true },
   });
   await server.listen();
@@ -222,7 +224,12 @@ if (process.env.VERBOSE)
   page.on("response", (r) => r.status() >= 400 && console.log("[bad]", r.status(), r.url()));
 if (process.env.VERBOSE) page.on("console", (m) => console.log(`[${m.type()}]`, m.text()));
 const overlaps = [];
-const guardOverlaps = async (ctx) => {
+const failedRequests = [];
+const guard = async (ctx) => {
+  ctx.on("requestfailed", (r) => {
+    const reason = r.failure()?.errorText ?? "no reason given";
+    if (!/abort|cancell?ed/i.test(reason)) failedRequests.push(`${reason} ${r.url()}`);
+  });
   await ctx.exposeFunction("smokeOverlap", (text) => overlaps.push(text));
   await ctx.addInitScript(() => {
     globalThis.addEventListener("message", (event) => {
@@ -232,7 +239,7 @@ const guardOverlaps = async (ctx) => {
     });
   });
 };
-await guardOverlaps(context);
+await guard(context);
 const frame = page.frameLocator("#preview");
 const shot = async (name) => {
   if (!shots) return;
@@ -242,6 +249,17 @@ const shot = async (name) => {
   await page
     .locator("#preview")
     .screenshot({ path: `${shots}/${name}-preview-${colorScheme}.png` });
+};
+const running = async (p, timeout = 120_000) => {
+  const status = p.locator("#status");
+  await status
+    .filter({ hasText: /^(Running|Boot failed|Could not start)$/ })
+    .waitFor({ state: "attached", timeout });
+  const text = await status.textContent();
+  if (/^(Boot failed|Could not start)$/.test(text))
+    throw new Error(
+      `the app did not boot: ${text}: ${await p.locator("#overlay-text").textContent()}`,
+    );
 };
 const source = () => page.evaluate(() => globalThis.playgroundEditor.value());
 const type = (text) =>
@@ -269,7 +287,7 @@ const confirmAndReboot = async () => {
     before,
     { timeout: 120_000 },
   );
-  await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+  await running(page);
 };
 const debug = failures && engine === "chromium" ? await context.newCDPSession(page) : null;
 const scripts = new Map();
@@ -302,15 +320,7 @@ try {
     await page.locator(`#app-menu ${item}`).click();
   };
   const chooseApp = (id) => menu(`[data-app="${id}"]`);
-  await page.waitForFunction(
-    () =>
-      ["Running", "Boot failed"].includes(document.getElementById("status")?.textContent ?? "") ||
-      /Error/.test(document.getElementById("console")?.textContent ?? ""),
-    null,
-    { timeout: 120_000 },
-  );
-  console.log("status:", await status.textContent());
-  if ((await status.textContent()) !== "Running") throw new Error("the app did not boot");
+  await running(page);
   if (!infoRequests.length) throw new Error("boot fetched no info controller to compare with");
   if (mailerRequests.length) throw new Error(`boot fetched the mailers: ${mailerRequests[0]}`);
   console.log("boot loaded no mailers controller");
@@ -578,7 +588,7 @@ try {
         .locator("#share-ended", { hasText: "The host stopped sharing" })
         .waitFor({ timeout: 15_000 });
       await guests.close();
-      await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+      await running(page);
       console.log("reloading the host tab ends the share for its guests");
     }
 
@@ -636,7 +646,7 @@ try {
       .locator("#problems button.warning", { hasText: "Line 1: Type 'string' is not assignable" })
       .waitFor({ timeout: 60_000 });
     await page.locator("#code .squiggly-warning").first().waitFor();
-    await status.filter({ hasText: "Running" }).waitFor({ timeout: 30_000 });
+    await running(page, 30_000);
     await see("h1", "Edited posts");
     await page.locator("#tree .file", { hasText: "post.ts" }).first().click();
     await page
@@ -653,7 +663,7 @@ try {
     await type(typedView);
     await page.locator("#problems").waitFor({ state: "hidden", timeout: 60_000 });
     await runs.nth(started).waitFor({ state: "attached", timeout: 30_000 });
-    await status.filter({ hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
+    await running(page, 60_000);
     await page.waitForFunction(
       () => {
         const { beforeRestart, document: shown } = document.querySelector("#preview").contentWindow;
@@ -675,7 +685,7 @@ try {
     const runsBefore = await runs.count();
     await page.locator("#run").click();
     await runs.nth(runsBefore).waitFor({ state: "attached", timeout: 30_000 });
-    await status.filter({ hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
+    await running(page, 60_000);
     await see("h1", "Edited posts");
     if (typeChecks !== checksBefore) {
       throw new Error("a restart checked the types of unchanged files again");
@@ -875,7 +885,7 @@ try {
 
     const other = await context.newPage();
     await other.goto(url);
-    await other.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+    await running(other);
     await other
       .locator("#console", { hasText: "open in another tab" })
       .waitFor({ timeout: 30_000 });
@@ -944,7 +954,7 @@ try {
       .waitFor();
     await page.locator("#tree .file", { hasText: "tag.ts" }).first().waitFor({ timeout: 60_000 });
     await page.locator("#tree .file", { hasText: "_create_tags.ts" }).waitFor();
-    await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
+    await running(page, 60_000);
     await page.locator("#repl-input").fill("await Tag.count()");
     await page.locator("#repl-input").press("Enter");
     await answered("await Tag.count()", /^0$/);
@@ -964,7 +974,7 @@ try {
         before,
         { timeout },
       );
-      await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout });
+      await running(page, timeout);
     };
     let before = await session();
     await dialog.locator("button[value=run]").click();
@@ -1107,7 +1117,7 @@ try {
     console.log("the blog loads no other starter's sources");
     await chooseApp("bookshelf");
     await page.waitForURL(/./);
-    await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+    await running(page);
     await frame.locator("body", { hasText: "Pride and Prejudice" }).waitFor({ timeout: 30_000 });
     if (await page.locator("#tree .file", { hasText: "posts-controller.ts" }).count())
       throw new Error("the bookshelf example shows the blog's files");
@@ -1121,7 +1131,7 @@ try {
     console.log("Reset files brings back the starter's original sources");
     console.log("the bookshelf example runs with its own files and database");
     await chooseApp("blog");
-    await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+    await running(page);
     await see("h1", "Edited posts");
     console.log("switching back to the blog keeps its edits");
 
@@ -1144,7 +1154,30 @@ try {
     console.log("db:purge from the console drops the app's tables and keeps its files");
 
     await menu("#reset-db");
-    await confirmAndReboot();
+    if (server && !dist) {
+      const dropped = page.locator("#console .warn", { hasText: "The browser dropped a module" });
+      for (const [module, start] of [
+        [/\/lib\/vfs\.ts/, "#confirm-dialog-ok"],
+        [/\/default\.vite\.json/, "#run"],
+        [/\/src\/runtime\.ts/, "#run"],
+      ]) {
+        const before = await dropped.count();
+        droppedModule = module;
+        await page.locator(start).click();
+        await dropped.nth(before).waitFor({ state: "attached", timeout: 60_000 });
+        droppedModule = null;
+        await running(page);
+      }
+      console.log("a boot whose module requests are dropped starts again by itself");
+      droppedModule = /\/src\/host\/main\.ts/;
+      await page.reload();
+      await page.waitForFunction(() =>
+        globalThis.sessionStorage.getItem("trails-browser:page-retries"),
+      );
+      droppedModule = null;
+      await running(page);
+      console.log("a page whose module requests are dropped loads again by itself");
+    } else await confirmAndReboot();
     await see("h1", "Edited posts");
     await repl("await Post.count()", /^6$/);
     await repl("await Tag.count()", /^0$/);
@@ -1157,13 +1190,11 @@ try {
       else await page.locator("#app-dialog-ok").click();
     };
     const reloading = (action) => Promise.all([page.waitForEvent("load"), action()]);
-    const running = () =>
-      page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
     const opfs = (await page.evaluate(() => document.body.dataset.storage)) === "opfs";
     if (opfs) {
       await menu("#new-app");
       await reloading(() => appDialog("Smoke app", "blog", { enter: true }));
-      await running();
+      await running(page);
       await see("h1", "Posts");
       const parent = await page
         .locator("#app-list [aria-current=true]")
@@ -1175,15 +1206,15 @@ try {
       await repl("await Post.count()", /^7$/);
       await menu("#duplicate-app");
       await reloading(() => appDialog("Full fork", "all"));
-      await running();
+      await running(page);
       await see("h1", "Forked posts");
       await repl("await Post.count()", /^7$/);
       console.log("a fork of a new app keeps its edit and its rows");
       await reloading(() => chooseApp(parent));
-      await running();
+      await running(page);
       await menu("#duplicate-app");
       await reloading(() => appDialog("Code fork", "code"));
-      await running();
+      await running(page);
       await see("h1", "Forked posts");
       await repl("await Post.ids()", /\[1, 2, 3, 4, 5, 6\]/);
       await repl(
@@ -1207,7 +1238,7 @@ try {
 
       await menu("#delete-app");
       await reloading(() => page.locator("#confirm-dialog-ok").click());
-      await running();
+      await running(page);
       await page.locator("#app-list button", { hasText: "Blog" }).waitFor({ state: "attached" });
       if (await page.locator("#app-list button", { hasText: "Renamed fork" }).count())
         throw new Error("the deleted app is still listed");
@@ -1215,7 +1246,7 @@ try {
 
       await menu("#new-app");
       await reloading(() => appDialog("Blank $$ slate", "new"));
-      await running();
+      await running(page);
       await see("h1", "Your new trails app");
       if (await page.locator("#tree .file", { hasText: "posts-controller.ts" }).count())
         throw new Error("a new app holds the blog's files");
@@ -1227,7 +1258,7 @@ try {
       console.log("New app from the New starter holds one route and one page");
       await menu("#delete-app");
       await reloading(() => page.locator("#confirm-dialog-ok").click());
-      await running();
+      await running(page);
       await see("h1", "Edited posts");
 
       const inRuntime = (code) =>
@@ -1277,7 +1308,7 @@ try {
         );
       const moved = async (heading, posts) => {
         await reloading(() => page.reload());
-        await running();
+        await running(page);
         await see("h1", heading);
         await repl("await Post.count()", new RegExp(`^${posts}$`));
         if ((await legacyLeft()).some((v) => v !== null))
@@ -1316,7 +1347,7 @@ try {
       );
       await context.setOffline(true);
       await page.reload();
-      await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+      await running(page);
       await see("h1", "Edited posts");
       await context.setOffline(false);
       console.log("offline, the playground boots from its cache and serves the app");
@@ -1344,7 +1375,7 @@ try {
     console.log("at phone width the page is the running app alone");
 
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme });
-    await guardOverlaps(phone);
+    await guard(phone);
     const monacoRequests = [];
     const checkerRequests = [];
     phone.on("request", (r) => /monaco/.test(r.url()) && monacoRequests.push(r.url()));
@@ -1354,9 +1385,7 @@ try {
     );
     const small = await phone.newPage();
     await small.goto(url);
-    await small
-      .locator("#status", { hasText: /^Running$/ })
-      .waitFor({ state: "attached", timeout: 120_000 });
+    await running(small);
     await small.frameLocator("#preview").locator("h1").first().waitFor({ timeout: 30_000 });
     if (dist && engine === "chromium") {
       let keys = null;
@@ -1397,9 +1426,7 @@ try {
 
     const second = await context.newPage();
     await second.goto(url);
-    await second
-      .locator("#status", { hasText: /^Running$/ })
-      .waitFor({ state: "attached", timeout: 120_000 });
+    await running(second);
     const storage = (p) => p.evaluate(() => document.body.dataset.storage);
     if ((await storage(page)) === "opfs" && (await storage(second)) !== "holder") {
       throw new Error(
@@ -1425,13 +1452,11 @@ try {
       ],
     ]) {
       const noOpfs = await browser.newContext();
-      await guardOverlaps(noOpfs);
+      await guard(noOpfs);
       await noOpfs.addInitScript(stub);
       const bare = await noOpfs.newPage();
       await bare.goto(url);
-      await bare
-        .locator("#status", { hasText: /^Running$/ })
-        .waitFor({ state: "attached", timeout: 120_000 });
+      await running(bare);
       await bare.frameLocator("#preview").locator("h1", { hasText: "Posts" }).waitFor();
       if ((await bare.evaluate(() => document.body.dataset.storage)) !== "memory") {
         throw new Error(`${which} did not report the in-memory fallback`);
@@ -1473,7 +1498,7 @@ try {
   await page.goto("about:blank");
   const openedAt = Date.now();
   await page.goto(chatUrl, { waitUntil: "commit" });
-  await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
+  await running(page, 300_000);
   const chat = page.frameLocator("#preview");
   const submit = (action, fields, method = "post") =>
     chat.locator("body").evaluate(
@@ -1885,7 +1910,7 @@ try {
   if (engine !== "webkit" && stored !== "opfs")
     throw new Error(`chat's tab opened its database from ${stored}, not opfs`);
   await page.reload();
-  await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
+  await running(page, 300_000);
   if ((await storage()) !== stored)
     throw new Error(`the reloaded tab opened its database from ${await storage()}, not ${stored}`);
   const kept = chat.locator(".message", { hasText: "Hello from the smoke test" });
@@ -1908,6 +1933,10 @@ try {
   console.log("no boot, request or socket overlapped another's async context scopes");
   failed = false;
 } finally {
+  if (failed && failedRequests.length)
+    console.log(
+      `--- ${failedRequests.length} failed requests ---\n${failedRequests.slice(-40).join("\n")}`,
+    );
   const text = await page
     .locator("#console")
     .innerText({ timeout: 5000 })

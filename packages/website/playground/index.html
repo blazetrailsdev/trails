@@ -15,6 +15,40 @@
     />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="stylesheet" href="/src/host/style.css" />
+    <script>
+      {
+        let timer;
+        const retry = () => {
+          if ("started" in document.documentElement.dataset) return;
+          const retries = Number(sessionStorage.getItem("trails-browser:page-retries") ?? 0);
+          if (retries < 2) {
+            sessionStorage.setItem("trails-browser:page-retries", String(retries + 1));
+            location.reload();
+            return;
+          }
+          sessionStorage.removeItem("trails-browser:page-retries");
+          if (document.readyState === "loading") addEventListener("DOMContentLoaded", report);
+          else report();
+        };
+        const report = () => {
+          const status = document.getElementById("status");
+          status.textContent = "Could not start";
+          status.dataset.state = "error";
+          document.getElementById("overlay-text").textContent =
+            "The browser could not load the playground's scripts. Reload the page to try again.";
+          document.getElementById("overlay").hidden = false;
+        };
+        addEventListener(
+          "error",
+          ({ target }) => {
+            if (!(target instanceof HTMLScriptElement) || target.type !== "module") return;
+            clearTimeout(timer);
+            timer = setTimeout(retry, 1000);
+          },
+          true,
+        );
+      }
+    </script>
     <script type="module" src="/src/host/main.ts"></script>
   </head>
   <body>

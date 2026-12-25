@@ -6,6 +6,8 @@ export type Storage = "opfs" | "holder" | "starter" | "memory";
 type Result = { rows: unknown[]; changes: number; lastInsertRowId: number };
 
 const ASK_TIMEOUT = 2000;
+const WORKER_ATTEMPTS = 3;
+const WORKER_NOT_LOADED = "the SQLite worker did not load";
 
 function connect(worker: Worker) {
   let asked = 0;
@@ -26,7 +28,7 @@ function connect(worker: Worker) {
   worker.onerror = (event) => {
     event.preventDefault();
     for (const [, reject] of answers.values())
-      reject(new Error(event.message || "the SQLite worker failed"));
+      reject(new Error(event.message || WORKER_NOT_LOADED));
     answers.clear();
   };
   return <T>(request: Request, transfer: Transferable[] = []): Promise<T> =>
@@ -138,18 +140,25 @@ export async function openSqlite(
     return memory(kept ?? legacy?.db ?? (await fetchImage(starter)), "memory");
   }
   if (!owner) return fallback();
-  const worker = new Worker(new URL("./sqlite-worker.ts", import.meta.url), { type: "module" });
-  const ask = connect(worker);
-  try {
-    await ask({ op: "open", app, starter, starters, legacy });
-  } catch (e) {
-    worker.terminate();
-    if (e instanceof Error && /^(there is no app named|could not fetch) /.test(e.message)) throw e;
-    console.warn("This tab could not open its saved database, and runs on a copy of it:", e);
-    return fallback();
+  for (let attempt = 1; ; attempt++) {
+    const worker = new Worker(new URL("./sqlite-worker.ts", import.meta.url), { type: "module" });
+    const ask = connect(worker);
+    try {
+      await ask({ op: "open", app, starter, starters, legacy });
+    } catch (e) {
+      worker.terminate();
+      if (e instanceof Error && /^(there is no app named|could not fetch) /.test(e.message))
+        throw e;
+      if (e instanceof Error && e.message === WORKER_NOT_LOADED && attempt < WORKER_ATTEMPTS) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        continue;
+      }
+      console.warn("This tab could not open its saved database, and runs on a copy of it:", e);
+      return fallback();
+    }
+    addEventListener("pagehide", () => worker.terminate());
+    return { sqlite: workerShim(ask), storage: "opfs" as Storage };
   }
-  addEventListener("pagehide", () => worker.terminate());
-  return { sqlite: workerShim(ask), storage: "opfs" as Storage };
 }
 
 export function appsClient(starters: Record<string, string>) {

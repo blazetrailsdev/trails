@@ -3,6 +3,7 @@ import { Buffer } from "buffer";
 import { TAB_PORT_HEADER, refuseUpgrade, seatPort } from "./websocket-driver.ts";
 import { installRegExpModifiers } from "./regexp-modifiers.ts";
 
+document.documentElement.dataset.started = "";
 if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
 if (!("Buffer" in globalThis)) Object.assign(globalThis, { Buffer });
 installRegExpModifiers();
@@ -134,11 +135,22 @@ const files = await new Promise<HostMessage>((resolve) => {
   post({ type: "runtime:waiting", isolated: crossOriginIsolated });
 });
 
+const FAILED_IMPORT =
+  /^(Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed)/;
+let refusedModule = false;
+
+function bootFailed(e: unknown): void {
+  console.error("Boot failed:", e);
+  post({
+    type: "boot-failed",
+    text: e instanceof Error ? `${e.name}: ${e.message}` : String(e),
+    dropped: !refusedModule && e instanceof TypeError && FAILED_IMPORT.test(e.message),
+  });
+}
+
 function load<T>(promise: Promise<T>): Promise<T> {
   return promise.catch((e: unknown) => {
-    console.error("Boot failed:", e);
-    status("Boot failed");
-    post({ type: "boot-failed", text: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
+    bootFailed(e);
     throw e;
   });
 }
@@ -254,7 +266,7 @@ installTemplateCompiler();
 const { ActionDispatch } = await load(import("@blazetrails/actionpack"));
 const { rbFRequire } = await load(import("@blazetrails/ruby-compat/load"));
 /** @inventedArm rbFRequire — PERMANENT */
-await rbFRequire(ActionDispatch.loadPath, "action_dispatch/middleware/debug_view");
+await load(rbFRequire(ActionDispatch.loadPath, "action_dispatch/middleware/debug_view"));
 const { DebugView } = ActionDispatch;
 const rescues = import.meta.glob(
   "../../actionpack/lib/action-dispatch/middleware/templates/**/*.tse",
@@ -275,7 +287,7 @@ for (const [p, source] of Object.entries(info)) {
 }
 vfs.write(
   `${FRAMEWORK_ROOT}/vite-assets/default.vite.json`,
-  (await import("../../vite-assets/default.vite.json?raw")).default,
+  (await load(import("../../vite-assets/default.vite.json?raw"))).default,
   false,
 );
 const engineHelpers = import.meta.glob("../../{turbo,actiontext}/lib/app/helpers/**/*-helper.ts", {
@@ -559,6 +571,7 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
         transpile(vfs.readText(path), path, pkgBase, host.generationOf, (p) => moduleFile(vfs, p));
       respond(port, 200, [["content-type", "text/javascript; charset=utf-8"]], js);
     } catch (e) {
+      refusedModule = true;
       respond(port, 404, [["content-type", "text/plain"]], String(e));
     }
     return;
@@ -566,6 +579,7 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
   if (url.pathname.startsWith(pkgBase)) {
     const shim = packageShim(decodeURIComponent(url.pathname.slice(pkgBase.length)));
     if (shim == null) {
+      refusedModule = true;
       const name = decodeURIComponent(url.pathname.slice(pkgBase.length));
       console.error(
         `Cannot import "${name}": the browser runtime bundles only ${Object.keys(PACKAGES).join(", ")}`,
@@ -791,8 +805,6 @@ await serially(async () => {
     post({ type: "booted", helperNames: application.routes().namedRoutes.helperNames() });
   } catch (e) {
     bootError = e;
-    console.error("Boot failed:", e);
-    status("Boot failed");
-    post({ type: "boot-failed", text: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
+    bootFailed(e);
   }
 }, false);
