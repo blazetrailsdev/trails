@@ -215,6 +215,14 @@ describe("annotations", () => {
     ]);
   });
 
+  it("reads only the body of the class a finding is on", async () => {
+    const file = "packages/activerecord/lib/migration.ts";
+    const lines = (await readFile(path.join(ROOT_DIR, file), "utf8")).split("\n");
+    const line = lines.indexOf("  constructor(", lines.indexOf("export class Migrator {")) + 1;
+    const at = await locate("migration.ts constructor", "activerecord", 0, "Migrator");
+    expect(at).toEqual({ file, line });
+  });
+
   it("points a row that names no file at the package's config", async () => {
     const rows = failure("+ thor  novel: 0 → 50%", "and more");
     expect(await annotations(rows, null)).toEqual([

@@ -328,12 +328,14 @@ const SOURCE = /([^\s("'`:]+\.(?:ts|mts|mjs|rb|json|md|yml))(?::(\d+))?(.*)/;
  * Where a failing row points: the line it gives, else the line of its file that
  * declares a name, in Ruby or as ported, the row goes on to. A ratchet row's file is relative to its
  * package; a Ruby one stands for the TypeScript file that ports it. A row naming
- * nothing the file declares is at line `undeclared`.
+ * nothing the file declares is at line `undeclared`. The body of the class `within`
+ * comes before the rest of its file.
  */
 export async function locate(
   row: string,
   pkg: string | null,
   undeclared = 1,
+  within = "",
 ): Promise<{ file: string; line: number } | null> {
   const [, named, line, rest] = SOURCE.exec(row) ?? [];
   if (named === undefined) return null;
@@ -350,6 +352,8 @@ export async function locate(
   const at = { file: path.relative(ROOT_DIR, file), line: Number(line ?? undeclared) };
   if (line !== undefined) return at;
   const lines = (await readFile(file, "utf8")).split("\n");
+  const from = lines.findIndex((l) => new RegExp(`^(?:\\w+ )*class ${within || "$"}\\b`).test(l));
+  const to = lines.findIndex((l, i) => i >= from && (l === "}" || (i === from && l.endsWith("}"))));
   for (const [name] of rest.matchAll(/[A-Za-z_$][\w$]*[?!]?/g)) {
     const names = [name.replace(/\W$/, ""), ...(rubyMethodToTsIgnoringSkip(name) ?? [])]
       .filter((n) => /^[\w$]+$/.test(n))
@@ -357,7 +361,9 @@ export async function locate(
     const declares = new RegExp(
       `^(?!\\s*(?:return|await)\\b)[^(=]*(?<![\\w$.])(?:${names.replaceAll("$", "\\$")})\\s*[(<=:{]`,
     );
-    const found = lines.flatMap((l, i) => (declares.test(l) ? [i] : []));
+    const all = lines.flatMap((l, i) => (declares.test(l) ? [i] : []));
+    const own = all.filter((i) => from >= 0 && i >= from && i <= to);
+    const found = own.length > 0 ? own : all;
     const index = found.find((i) => !lines[i].endsWith(";")) ?? found[0];
     if (index !== undefined) return { ...at, line: index + 1 };
   }

@@ -1,9 +1,7 @@
 /**
- * `parity explain <gate> <package> <ts file> <name>`: a finding's Ruby and TS
- * `file:line`, whether the ratchet already holds it, and its gate's fix text.
- * `parity explain <method or test name>`: what `rails:find` answers. It reads the
- * artifacts the last comparison wrote and runs no gate; `--json` prints either
- * answer as data.
+ * `parity explain <gate> <package> <ts file> <name>`: a finding's Ruby and TS `file:line`,
+ * whether the ratchet already holds it, and its gate's fix text. It reads the artifacts the last
+ * comparison wrote and runs no gate. Given any other words it answers what `rails:find` does.
  */
 import * as fs from "fs/promises";
 import { existsSync } from "fs";
@@ -75,9 +73,7 @@ export const description = "locate a gate's finding, or a method or test name, i
 type State =
   | { in: "baseline"; reason: string }
   | { in: "mark"; file: string; mark: number; current: number }
-  | { in: "ledger" }
-  | { in: "receipt" }
-  | { in: "ungated" }
+  | { in: "ledger" | "receipt" | "ungated" }
   | { in: "new"; mark?: number; current?: number };
 
 interface Row {
@@ -145,10 +141,9 @@ async function fileMarked<R extends ArtifactRow & { tsFile?: string }>(
     .map((row) => {
       const mark = marks[site.pkg]?.byFile[row[key]!] ?? 0;
       const current = counted.filter((r) => r.package === site.pkg && r[key] === row[key]).length;
-      const state = counted.includes(row)
-        ? markState(gate, site.pkg, mark, current)
-        : ({ in: "ledger" } as const);
-      return { ...row, owners: [row.rubyModule ?? ""], detail: detail(row), state };
+      const held = counted.includes(row) && markState(gate, site.pkg, mark, current);
+      const owners = [row.rubyModule ?? ""];
+      return { ...row, owners, detail: detail(row), state: held || { in: "ledger" as const } };
     });
 }
 
@@ -162,13 +157,10 @@ const signature = (
   fix,
   artifact,
   gated: PARAM_PACKAGES,
-  rows: async (site) =>
-    fileMarked(
-      site,
-      gate,
-      (await site.artifact<{ mismatches: ParamRow[] }>(artifact)).mismatches,
-      detail,
-    ),
+  rows: async (site) => {
+    const { mismatches } = await site.artifact<{ mismatches: ParamRow[] }>(artifact);
+    return fileMarked(site, gate, mismatches, detail);
+  },
 });
 
 /** A gate whose baseline holds one reasoned row per finding. */
@@ -208,8 +200,8 @@ export const FINDING_GATES: Readonly<Record<string, FindingGate>> = {
     artifact: "call-mismatches.json",
     rows: async (site) => {
       const artifact = await site.artifact<Artifact>("call-mismatches.json");
-      const rows = flattenArtifact(artifact);
-      return baselined(site, "calls", rows, artifact, (row) => `omits ${row.call}`);
+      const detail = (row: CallMismatchKey) => `omits ${row.call}`;
+      return baselined(site, "calls", flattenArtifact(artifact), artifact, detail);
     },
   },
   "calls:args": {
@@ -221,13 +213,9 @@ export const FINDING_GATES: Readonly<Record<string, FindingGate>> = {
       const passed = new Map(
         artifact.mismatches.map((m) => [shardKeyOf({ ...m, kind: "args" }), m.tsArgs.join()]),
       );
-      const shape = await baselined(
-        site,
-        "args",
-        gatedRows(artifact),
-        artifact,
-        (row) => `passes ${row.call} (${passed.get(shardKeyOf(row))}), not (${row.rubyArgs})`,
-      );
+      const detail = (row: CallMismatchKey) =>
+        `passes ${row.call} (${passed.get(shardKeyOf(row))}), not (${row.rubyArgs})`;
+      const shape = await baselined(site, "args", gatedRows(artifact), artifact, detail);
       const naming = artifact.mismatches.filter(
         (m) => m.class === "naming" && m.package === site.pkg && m.tsFile === site.tsFile,
       );
@@ -309,17 +297,12 @@ export const FINDING_GATES: Readonly<Record<string, FindingGate>> = {
     fix: EXTRA_FIX,
     artifact: "api-comparison.json",
     gated: EXTRA_PACKAGES,
-    rows: async (site) => {
-      const ruby = await site.artifact<ApiManifest>("rails-api.json");
-      const ts = await site.artifact<ApiManifest>("ts-api.json");
-      const { pkg } = site;
-      const { packages } = buildReport(ruby, ts, {
-        filterPkg: pkg,
-        excludeGlobs: [],
-        novelOnly: false,
-        topN: 0,
-        concernHooks: await loadConcernHooks(ruby, pkg),
-      });
+    rows: async ({ pkg, tsFile, artifact }) => {
+      const ruby = await artifact<ApiManifest>("rails-api.json");
+      const ts = await artifact<ApiManifest>("ts-api.json");
+      const concernHooks = await loadConcernHooks(ruby, pkg);
+      const options = { filterPkg: pkg, excludeGlobs: [], novelOnly: false, topN: 0 };
+      const { packages } = buildReport(ruby, ts, { ...options, concernHooks });
       const ledger = await loadLedgerScope(undefined, ruby);
       const [report] = withoutRemoved(packages, ledger).packages;
       const mark = (await readPackageMarks<SurfaceMark>(EXTRA_MARK, parityConfig))[pkg];
@@ -327,7 +310,7 @@ export const FINDING_GATES: Readonly<Record<string, FindingGate>> = {
       const allowed = TAGGED_ONLY_PACKAGES.includes(pkg) ? 0 : (mark?.novel ?? 0);
       const novel = markState(EXTRA_MARK, pkg, allowed, report?.totalNovel ?? 0);
       return (report?.extraFiles ?? [])
-        .filter((file) => file.tsFile === site.tsFile)
+        .filter((file) => file.tsFile === tsFile)
         .flatMap((file) => file.extras.map((extra) => ({ ...extra, own: file.rubyFile })))
         .map(({ name, kind, owners, own }) => ({
           rubyName: owners?.[0]?.rubyName.split(/::|[#.]/).at(-1) ?? null,
@@ -336,8 +319,8 @@ export const FINDING_GATES: Readonly<Record<string, FindingGate>> = {
           tsName: name,
           detail: kind === "novel" ? "Rails has no such name" : "Rails defines it in another file",
           state:
-            ledger.removedTsName({ package: pkg, tsFile: site.tsFile, tsName: name }) ||
-            (own === null && ledger.removedTsFile({ package: pkg, tsFile: site.tsFile }))
+            ledger.removedTsName({ package: pkg, tsFile, tsName: name }) ||
+            (own === null && ledger.removedTsFile({ package: pkg, tsFile }))
               ? { in: "ledger" }
               : kind === "novel" && total.in === "mark"
                 ? novel
@@ -393,7 +376,8 @@ export async function explainFinding([gate, pkg, file, name]: readonly string[],
       .filter((row) => [row.rubyName, row.tsName, ...ported(row)].includes(name))
       .map(async (row) => {
         const tsName = row.tsName ?? name;
-        const at = await locate(`${site.tsFile} ${tsName}`, pkg, 0);
+        const owner = row.owners?.[0]?.split("::").at(-1);
+        const at = await locate(`${site.tsFile} ${tsName}`, pkg, 0, owner);
         return {
           gate: gateName(gate),
           finding: row.detail,
@@ -412,10 +396,11 @@ export function renderState(state: State): string {
   if (state.in === "baseline") return `in a baseline row: ${state.reason}`;
   if (state.in === "mark")
     return `in a mark: ${state.file} allows ${state.mark}, ${state.current} measured`;
+  if (state.in === "new")
+    return `new${state.mark === undefined ? "" : `: the mark allows ${state.mark}, ${state.current} measured`}`;
   if (state.in === "ledger") return "in the bump ledger, which the gate skips";
   if (state.in === "receipt") return "receipted at its declaration";
-  if (state.in === "ungated") return "not gated: the gate does not hold this package";
-  return `new${state.mark === undefined ? "" : `: the mark allows ${state.mark}, ${state.current} measured`}`;
+  return "not gated: the gate does not hold this package";
 }
 
 /** The newer of `pkg`'s scoped comparison and the whole one, refused as its gates refuse it. */
@@ -440,8 +425,7 @@ async function artifactDir(pkg: string, artifact: string): Promise<string | null
 export async function main(argv: string[], root = ROOT_DIR): Promise<number> {
   const json = argv.includes("--json");
   const words = argv.filter((arg) => !arg.startsWith("--"));
-  const gates = Object.keys(FINDING_GATES).join(" | ");
-  const usage = `[--json] <${gates}> <package> <ts file> <name>, or [--json] [--all] [--refresh] <test-name | method | constant | token>`;
+  const usage = `[--json] <${Object.keys(FINDING_GATES).join(" | ")}> <package> <ts file> <name>, or [--json] [--all] [--refresh] <test-name | method | constant | token>`;
   if (!words[2]?.endsWith(".ts")) return lookup(argv, { command: "parity explain", usage }, root);
   const gate = gateName(words[0]);
   if (words.length !== 4 || !Object.hasOwn(FINDING_GATES, gate)) {
