@@ -172,7 +172,7 @@ export class Document extends Node {
     if (typeof stringOrIo === "object" && stringOrIo !== null && "read" in stringOrIo) {
       if (stringOrIo instanceof Pathname) {
         const file = stringOrIo.expandPath().open();
-        stringOrIo = file;
+        stringOrIo = file as unknown as Readable;
         url ??= file.path();
       }
 

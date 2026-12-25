@@ -27,3 +27,14 @@ it("initialize pushes each node once, yields itself, and document is writable", 
     "node must be a Nokogiri::XML::Node or Nokogiri::XML::Namespace",
   );
 });
+
+it("holds a reparented node at the pointer it was pushed with", () => {
+  const doc = XML.Document.parse("<r><a/></r>");
+  const a = doc.xpath("//a").first()!;
+  const set = new XML.NodeSet(doc, [a]);
+  XML.Document.parse("<o/>").root!.addChild(a);
+  expect(set.delete(a)).toBeNull();
+  expect(set.push(a).length).toBe(2);
+  expect(set.delete(a)).toBe(a);
+  expect(set.length).toBe(1);
+});

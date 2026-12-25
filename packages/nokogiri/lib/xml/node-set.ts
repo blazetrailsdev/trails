@@ -283,6 +283,7 @@ export class NodeSet implements Iterable<Node> {
   delete(node: Node): Node | null {
     checkNodeSetNodeType(node);
 
+    if (!(node instanceof Namespace) && this._pointers?.has(node.pointerId) === false) return null;
     const i = this._list.findIndex((n1) =>
       n1 instanceof Namespace && node instanceof Namespace
         ? n1._node.owner === node._node.owner && n1.prefix === node.prefix

@@ -466,7 +466,7 @@ export class Node {
 
     return new NodeSet(
       this.document,
-      parents.filter((parent) => searchResults.isInclude(parent)) as Html5Node[],
+      parents.filter((parent) => searchResults.isInclude(parent as Html5Node)) as Html5Node[],
     );
   }
 

@@ -155,7 +155,7 @@ describe("XPathContext", () => {
         return true;
       },
     };
-    const ul = doc.css("ul").first()!;
+    const ul = (doc.css("ul") as NodeSet).first()!;
     const context = new XPathContext(ul);
     expect(names(context.evaluate(".//*[nokogiri:mark(.) = true()]", handler) as NodeSet)).toEqual([
       "one",
