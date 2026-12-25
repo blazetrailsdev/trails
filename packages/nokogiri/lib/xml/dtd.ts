@@ -25,7 +25,7 @@ export class DTD extends Node {
 
     if (!libxml.XmlDtdStruct.elements(dtd)) return null;
 
-    const hash: Record<string, ElementDecl> = {};
+    const hash: Record<string, ElementDecl> = Object.create(null);
 
     libxml.xmlHashScan(libxml.XmlDtdStruct.elements(dtd), elementCopier, [hash, this.document]);
 
@@ -38,7 +38,7 @@ export class DTD extends Node {
 
     if (!libxml.XmlDtdStruct.entities(dtd)) return null;
 
-    const hash: Record<string, EntityDecl> = {};
+    const hash: Record<string, EntityDecl> = Object.create(null);
 
     libxml.xmlHashScan(libxml.XmlDtdStruct.entities(dtd), elementCopier, [hash, this.document]);
 
@@ -50,7 +50,7 @@ export class DTD extends Node {
     const libxml = Nokogiri.LibXml2!;
     const dtd = this.pointerId;
 
-    const hash: Record<string, AttributeDecl> = {};
+    const hash: Record<string, AttributeDecl> = Object.create(null);
 
     if (!libxml.XmlDtdStruct.attributes(dtd)) return hash;
 
