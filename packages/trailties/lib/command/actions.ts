@@ -2,7 +2,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Rake } from "@blazetrails/rake";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
-import { defineModule } from "@blazetrails/ruby-compat/include";
+import { defineModule, Kernel } from "@blazetrails/ruby-compat/include";
 import { loadIseqEval, resolveTsThenJs } from "@blazetrails/ruby-compat/load";
 import { APP_PATH, ENGINE_PATH } from "../app-path.js";
 import { Engine } from "../engine.js";
@@ -19,7 +19,7 @@ export function setApplicationDirectoryBang(): void {
 }
 
 export async function requireApplicationBang(): Promise<void> {
-  if (ENGINE_PATH != null) await loadIseqEval(ENGINE_PATH);
+  if (ENGINE_PATH != null) await Kernel.require(ENGINE_PATH);
   if (APP_PATH != null) await loadIseqEval(APP_PATH);
 }
 

@@ -3,6 +3,7 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 export default {
   sources: [{ name: "rails", version: "v8.1.4.1" }],
   units: [{ name: "activesupport", tsRoot: "packages/activesupport/lib", testRoot: "packages/activesupport/test/", privates: true }],
+  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-rails-units" },
   unportedFiles: [
     {
       pattern: "core_ext/thread/backtrace/location.rb",

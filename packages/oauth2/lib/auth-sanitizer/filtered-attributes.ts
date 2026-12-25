@@ -42,10 +42,7 @@ export class FilteredAttributes {
   static readonly [classModule] = true;
   static readonly ClassMethods: typeof ClassMethods = ClassMethods;
 
-  /**
-   * @missingRailsCall prepend — PERMANENT
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @noRailsEquivalent PERMANENT */
   static [included](base: { prototype: { inspect(): string } }): void {
     extend(base, ClassMethods);
     rbDefineInspectCustom(base);

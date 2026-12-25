@@ -120,7 +120,7 @@ export class Configuration {
     return !Object.hasOwn(Configuration._options, key) && this.isRespondTo(key);
   }
 
-  methodMissing(name: string, ...args: unknown[]): unknown {
+  methodMissing(name: string, ...args: unknown[] | [...unknown[], () => unknown]): unknown {
     if (name.endsWith("=")) {
       const key = name.slice(0, -1);
       if (this.isActualMethod(key)) {

@@ -384,6 +384,7 @@ const LAZY_DIRS: Record<string, string[]> = {
     "mailers-controller.ts",
     "pwa-controller.ts",
     "test-unit/runner.ts",
+    "trailtie/configurable.ts",
     "welcome-controller.ts",
   ],
 };

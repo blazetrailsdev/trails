@@ -6,6 +6,7 @@ export default {
     { name: "activerecord", tsRoot: "packages/activerecord/lib", testRoot: "packages/activerecord/test/cases/", testGlobs: ["packages/activerecord/test/**/*.test.ts", "packages/activerecord/test/**/behaviors/*-behavior.ts"], privates: true },
     { name: "activerecord-test-support", tsRoot: "packages/activerecord/test/support" },
   ],
+  exempt: { hookDefinition: { activerecord: "CONVERGEABLE hook-definitions-scored-in-the-rails-units" } },
   unportedFiles: [
     {
       testFile: "normalized_attribute_test.rb",

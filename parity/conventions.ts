@@ -1,7 +1,11 @@
 import type { RubyOnlyClass, ScopedSkipGroup, SkipGroup } from "@blazetrails/parity/config";
-import { PROTOCOL_DEFINITION_NAMES, RUBY_SKIP_GROUPS } from "@blazetrails/parity/ruby-conventions";
+import {
+  HOOK_DEFINITION_NAMES,
+  PROTOCOL_DEFINITION_NAMES,
+  RUBY_SKIP_GROUPS,
+} from "@blazetrails/parity/ruby-conventions";
 
-export { PROTOCOL_DEFINITION_NAMES };
+export { HOOK_DEFINITION_NAMES, PROTOCOL_DEFINITION_NAMES };
 
 export const SKIP_GROUPS: SkipGroup[] = [
   ...RUBY_SKIP_GROUPS,

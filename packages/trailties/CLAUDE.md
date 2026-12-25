@@ -389,9 +389,9 @@ declaration, so this section is its receipt.
 `Rails::Command.subclasses`
 (`vendor/rails/v8.1.4.1/railties/lib/rails/command/base.rb:57-63`). JS has no hook
 at `extends` (docs/porting/class-model.md § "`inherited` is deferred to own-property memo guards"),
-so `Base.methodAdded` seats the class the first time it adds a command, and
-`Base.namespace(name)` seats it when it names its namespace, both with
-`inherited`'s guard. That second seat registers a class that defines no command
+so `Base.methodAdded` registers the class with `DescendantsTracker` the first time
+it adds a command, and `Base.namespace(name)` when it names its namespace. Either
+runs `Base[inherited]` once. That second seat registers a class that defines no command
 of its own (`RakeCommand` calls `namespace "rake"`,
 `vendor/rails/v8.1.4.1/railties/lib/rails/commands/rake/rake_command.rb`) and
 answers through `printing_commands` / `perform`. A subclass that does neither is
@@ -744,9 +744,16 @@ A plugin's `lib/<name>.ts` sets up `Registry.loaderForPackage` for its package,
 ignores `lib/assets`, `lib/generators` and `lib/tasks`, and eager loads the rest of
 `lib/`, which creates `Bukkits` from `lib/bukkits/` before `engine.ts` reads it. Its
 `require`s of `version` and `engine` go through `Kernel.require`, so they reach
-the loader's module instances under any host. `bin/trails` imports `lib/<name>.ts` before `engine/commands` imports
-`ENGINE_PATH`, because a synchronous reference does not yet create a directory's
-module (`sync-reference-autovivifies-implicit-namespace`).
+the loader's module instances under any host. `bin/trails` loads only `ENGINE_PATH`, as Rails'
+`bin/rails.tt` does, so `engine.ts` opens its module itself: `rbDefineModule("Bukkits")`
+(`rb_define_module`, `vendor/ruby/v3.3.11/class.c:1087`) answers the module the loader made, or
+makes it, and `constSet` seats `Engine` on it. The loader then descends into the module it finds.
+
+`requireApplicationBang` loads `ENGINE_PATH` with `Kernel.require` and `APP_PATH` with `loadIseqEval`, where
+Rails `require`s both (`vendor/rails/v8.1.4.1/railties/lib/rails/command/actions.rb:14-15`). `Kernel.require`
+imports a file under a URL of its own. `lib/<name>.ts` requires the engine the same way and gets that instance,
+but `config/environment.ts` imports `./application.ts` statically, so a required `APP_PATH` would evaluate and
+register the application twice.
 
 ## A non-isolated engine's generated class reads its parent through the loader (`ApplicationController` in a `--full` plugin)
 
@@ -796,11 +803,13 @@ fails when any of these holds:
   `PERMANENT-SKIP:` line, or one that cites no document section by name.
   `BLOCKED: <story-id>` is refused too: port the test;
 - a row that takes part of trailties out of the comparison has no `PERMANENT:`
-  in its reason: an `unportedFiles` row, a scoped skip, an arity override, or a
-  class in `inheritanceSkipClasses` or `rubyOnlyClasses`.
+  in its reason: an `unportedFiles` row, a global or scoped skip, an arity
+  override, or a class in `inheritanceSkipClasses` or `rubyOnlyClasses`. A global
+  skip counts for each name trailties defines and does not score, so its
+  `method_missing` and module-hook definitions stay scored (`hookDefinition`).
 
 A runtime condition, `it.skipIf(<condition>)` or `ctx.skip(<condition>)`, is a
-lane gate, not a skip, and passes. Global `skipGroups` are shared by every package and are not checked.
+lane gate, not a skip, and passes.
 
 The web-console tests of `app_generator_test.rb` are `PERMANENT-SKIP` here and
 belong to RFC 0250, which un-skips them when it ports the gem.

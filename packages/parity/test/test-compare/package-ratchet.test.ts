@@ -99,8 +99,10 @@ describe("unreceiptedSkips on a skip under another spelling", () => {
       `beforeEach(({ skip }) => skip());`,
       `it.for(rows)("g", (row, { skip }) => skip());`,
       `it.for(rows)("h", (row) => { row.skip(); });`,
+      `it.skipIf(x).for(rows)("i", (row, { skip }) => skip());`,
+      `it.each(rows)("j", (row) => row.skip());`,
     ];
-    expect(lines(text.join("\n"))).toEqual([1, 2, 3, 8, 9]);
+    expect(lines(text.join("\n"))).toEqual([1, 2, 3, 8, 9, 11]);
   });
 });
 
@@ -298,6 +300,8 @@ describe("unreceiptedExclusions", () => {
   };
   const none = {
     unportedFiles: [],
+    packages: [{ name: "pkg", tsRoot: "packages/pkg/lib" }],
+    exempt: {},
     conventions: {
       ...parityConfig.conventions,
       scopedSkipGroups: [],
@@ -355,6 +359,21 @@ describe("unreceiptedExclusions", () => {
       row("arity override own"),
       row("skipped class A"),
       row("skipped class B"),
+    ]);
+  });
+
+  it("reads a global skip of a name the package defines and does not score", () => {
+    const hooks = {
+      ...ruby,
+      methods: new Set(["a.rb#method_missing", "a.rb#to_i", "a.rb#send", "a.rb#included"]),
+    };
+    const exempt = { hookDefinition: { pkg: "CONVERGEABLE join-pkg" as const } };
+    const toI = row("global skip to_i");
+    expect(unreceiptedExclusions("pkg", hooks, none)).toEqual([toI]);
+    expect(unreceiptedExclusions("pkg", hooks, { ...none, exempt })).toEqual([
+      toI,
+      row("global skip method_missing"),
+      row("global skip included"),
     ]);
   });
 });

@@ -64,10 +64,13 @@ When NOT to use these:
   are Ruby lifecycle hooks; a TS method spelled that way is drift, not a
   mirror, which is why `SKIP_GROUPS` in `parity/conventions.ts` marks
   them `tsMirrorIsDrift: true` and `parity:api:extra` keeps flagging them. The
-  hooks above are symbol-keyed, so they never collide with that entry.
-- `inherited`, unlike the other two, has **no** equivalent: JS has no hook that
-  fires when a subclass is defined (see docs/porting/class-model.md § "`inherited` is deferred to
-  own-property memo guards").
+  hooks above are symbol-keyed, so they never collide with that entry. A package
+  that `parity.config.ts` does not exempt from `hookDefinition` has each Rails
+  definition of one scored as that symbol-keyed member.
+- `inherited`, unlike the other two, does not fire by itself: JS has no hook that
+  runs when a subclass is defined (see docs/porting/class-model.md § "`inherited` is deferred to
+  own-property memo guards"). A class that registers itself
+  (`DescendantsTracker.registerSubclass`) runs its parent's `[inherited]` then.
 - If the method needs Model-specific state beyond the host interface,
   keep it in `model.ts` directly.
 

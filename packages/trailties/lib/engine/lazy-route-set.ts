@@ -54,7 +54,7 @@ const missedMountedHelper: ProxyHandler<object> = {
   },
 };
 
-export const MountedHelpers = class {
+export class MountedHelpers {
   static readonly [classModule] = true;
 
   /** @noRailsEquivalent PERMANENT */
@@ -99,7 +99,7 @@ export const MountedHelpers = class {
       );
     }
   }
-};
+}
 extend(MountedHelpers, Concern);
 include(MountedHelpers, RouteSet.MountedHelpers);
 

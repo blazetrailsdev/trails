@@ -1,5 +1,5 @@
-import { isPresent } from "@blazetrails/activesupport";
-import { extend, include, included } from "@blazetrails/ruby-compat/include";
+import { Concern, isPresent } from "@blazetrails/activesupport";
+import { extend, include } from "@blazetrails/ruby-compat/include";
 import type { AbstractAdapter as DatabaseAdapter } from "./connection-adapters/abstract-adapter.js";
 import { Current, Migration } from "./migration.js";
 
@@ -49,10 +49,8 @@ async function define<A extends DatabaseAdapter>(
 export const Definition = {
   ClassMethods: { define: defineClassMethod as DefineClassMethod },
   define,
-  [included](base: object): void {
-    extend(base, Definition.ClassMethods);
-  },
 };
+extend(Definition, Concern);
 
 export class Schema<A extends DatabaseAdapter = DatabaseAdapter> extends Current<A> {
   declare static define: DefineClassMethod;

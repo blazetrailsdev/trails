@@ -154,6 +154,8 @@ export interface ParityConventions {
   rubyFileTsOverrideGroups: readonly RubyFileTsOverrideGroup[];
   /** Ruby value-protocol names scored per definition in enrolled packages. */
   protocolDefinitionNames: readonly string[];
+  /** Ruby dispatch and lifecycle hooks scored per definition in enrolled packages. */
+  hookDefinitionNames: readonly string[];
   /** Ruby methods never expected to have a TS counterpart, by reason. */
   skipGroups: readonly SkipGroup[];
   /** `TOKEN_RENAMES` in `packages/parity/lib/conventions.ts`. */
@@ -174,6 +176,7 @@ export interface ParityConventions {
 
 const PARITY_GATES = [
   "protocolDefinition",
+  "hookDefinition",
   "protocolCall",
   "rubyCompatCalls",
   "namingShape",
@@ -185,6 +188,7 @@ const PARITY_GATES = [
  * config exempts ({@link enrolledUnits}).
  *
  * - `protocolDefinition`: scores the unit's protocol-name definitions (RFC 0156).
+ * - `hookDefinition`: scores the unit's `method_missing`, `respond_to?` and module-hook definitions.
  * - `protocolCall`: maps the unit's Ruby calls to a protocol name in the call gate.
  * - `rubyCompatCalls`: `parity:api:calls:ruby-compat` (RFC 0129).
  * - `namingShape`: `parity:api:naming-shape` (RFC 0208).
@@ -342,7 +346,7 @@ export function checkPackageSources(
 ): void {
   const problems: string[] = [];
   for (const c of configs) {
-    const where = c.units[0]!.name;
+    const where = c.units[0].name;
     for (const named of c.sources ?? []) {
       const source = sources.find((s) => s.name === named.name);
       if (source === undefined) problems.push(`${where}: source ${named.name} is not vendored`);

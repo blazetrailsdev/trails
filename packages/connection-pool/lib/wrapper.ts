@@ -55,7 +55,10 @@ export class Wrapper<C = unknown> {
     return this.with((c) => rbObjRespondTo(c, id));
   }
 
-  methodMissing(name: string, ...args: unknown[]): Promise<unknown> {
+  methodMissing(
+    name: string,
+    ...args: unknown[] | [...unknown[], () => unknown]
+  ): Promise<unknown> {
     return this.with((connection) => rbFSend(connection, name, ...args));
   }
 }

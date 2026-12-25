@@ -11,4 +11,5 @@ export default {
       privates: true,
     },
   ],
+  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units" },
 } satisfies PackageParityConfig;

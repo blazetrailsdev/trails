@@ -37,6 +37,7 @@ import * as path from "path";
 import * as ts from "typescript-5";
 import { ROOT_PACKAGE_NAME } from "../api-compare/config.js";
 import type { ParityConfig } from "../config.js";
+import { compileConventions, rubyMethodToTs } from "../conventions.js";
 import { outputDir, ROOT_DIR } from "../output-dir.js";
 import { parityConfig } from "../root.js";
 import { skipReceipt } from "./extract-ts-core.js";
@@ -115,21 +116,21 @@ function isPendingCall(node: ts.CallExpression): boolean {
 
 const CONTEXT_ROOTS = new Set(["it", "test", "beforeEach", "afterEach"]);
 
-/** `node`'s callee chain, through a modifier's own call: `it`, `skipIf` in `it.skipIf(x)("a", fn)`. */
-function testChain(node: ts.CallExpression): string[] {
-  return ts.isCallExpression(node.expression)
-    ? testChain(node.expression)
-    : (calleeChain(node.expression) ?? []);
+/** `node`'s callee chain, through each modifier's own call: `it`, `skipIf`, `for` in `it.skipIf(x).for(rows)("a", fn)`. */
+function testChain(node: ts.Expression): string[] {
+  if (ts.isCallExpression(node)) return testChain(node.expression);
+  if (ts.isPropertyAccessExpression(node)) return [...testChain(node.expression), node.name.text];
+  return ts.isIdentifier(node) ? [node.text] : [];
 }
 
 /**
  * The calls in a test's or hook's callbacks that skip the test through its context, `ctx.skip()`
  * or a destructured `skip()`. One on a runtime condition, `ctx.skip(!pg)`, is a
- * lane gate and is left out.
+ * lane gate and is left out, and `.each` passes its callback row data and no context.
  */
 function contextSkips(node: ts.CallExpression): ts.CallExpression[] {
   const [root, ...modifiers] = testChain(node);
-  if (!CONTEXT_ROOTS.has(root)) return [];
+  if (!CONTEXT_ROOTS.has(root) || modifiers.includes("each")) return [];
   const at = modifiers.includes("for") ? 1 : 0;
   const found: ts.CallExpression[] = [];
   for (const fn of node.arguments) {
@@ -264,17 +265,28 @@ async function rubySide(pkg: string, root: string): Promise<RubySide> {
 
 /**
  * The rows that take part of `pkg` out of the comparison with no `PERMANENT:`
- * receipt: unported files and tests, scoped skips, arity overrides, and the
- * classes the inheritance check or the whole comparison skips. A row that names
+ * receipt: unported files and tests, global and scoped skips, arity overrides, and the
+ * classes the inheritance check or the whole comparison skips. A global skip is
+ * `pkg`'s for each name it defines and does not score. A row that names
  * no package is `pkg`'s when it matches what `ruby` defines.
  */
 export function unreceiptedExclusions(
   pkg: string,
   ruby: RubySide,
-  config: Pick<ParityConfig, "unportedFiles" | "conventions"> = parityConfig,
+  config: Pick<
+    ParityConfig,
+    "unportedFiles" | "conventions" | "packages" | "exempt"
+  > = parityConfig,
 ): string[] {
-  const { scopedSkipGroups, arityOverrideGroups, inheritanceSkipClasses, rubyOnlyClasses } =
-    config.conventions;
+  const conventions = compileConventions(config);
+  const defined = new Set([...ruby.methods].map((m) => m.slice(m.indexOf("#") + 1)));
+  const {
+    skipGroups,
+    scopedSkipGroups,
+    arityOverrideGroups,
+    inheritanceSkipClasses,
+    rubyOnlyClasses,
+  } = config.conventions;
   const names = (pattern: string | undefined, file: string) =>
     pattern !== undefined && `/${file}`.includes(pattern);
   const drops = (u: UnportedFile) =>
@@ -288,6 +300,15 @@ export function unreceiptedExclusions(
     ...(config.unportedFiles ?? [])
       .filter((u) => ("package" in u && u.package ? u.package === pkg : drops(u)))
       .map((u) => ({ row: `unported file ${u.pattern ?? u.testFile}`, reason: u.reason })),
+    ...skipGroups
+      .map(({ names, reason }) => ({
+        names: names.filter(
+          (n) => defined.has(n) && rubyMethodToTs(n, undefined, pkg, conventions) === null,
+        ),
+        reason,
+      }))
+      .filter((g) => g.names.length > 0)
+      .map((g) => ({ row: `global skip ${g.names.join(", ")}`, reason: g.reason })),
     ...scopedSkipGroups
       .filter((g) => g.packages?.includes(pkg) ?? defines(g))
       .map((g) => ({ row: `scoped skip ${g.names.join(", ")}`, reason: g.reason })),

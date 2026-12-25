@@ -23,6 +23,7 @@ import * as Nokogiri from "@blazetrails/nokogiri";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { File } from "@blazetrails/ruby-compat/file";
+import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { loadIseqEval } from "@blazetrails/ruby-compat/load";
 import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
@@ -71,6 +72,11 @@ export class Configuration extends EngineConfiguration {
   constructor(root: Pathname | null = null) {
     super(root);
     this.encoding = Encoding.UTF_8;
+    this.publicFileServer = new OrderedOptions() as unknown as PublicFileServer;
+    this.publicFileServer.enabled = true;
+    this.publicFileServer.indexName = "index";
+    this._generators = this.appGenerators();
+    this.x = new Custom();
   }
 
   allowConcurrency: boolean | "unsafe" | null = null;
@@ -89,7 +95,7 @@ export class Configuration extends EngineConfiguration {
       ]
     : [];
   hostAuthorization: Record<string, unknown> = {};
-  publicFileServer: PublicFileServer = { enabled: true, indexName: "index", headers: null };
+  publicFileServer: PublicFileServer;
   assumeSsl = false;
   forceSsl = false;
   sslOptions: SslOptions = {};
@@ -111,7 +117,7 @@ export class Configuration extends EngineConfiguration {
   fileWatcher: unknown = FileUpdateChecker;
   exceptionsApp: unknown = null;
   private _debugExceptionResponseFormat: "default" | "api" | null = null;
-  x: Custom = new Custom();
+  x: Custom;
   railtiesOrder: Array<string | { instance(): unknown }> = [":all"];
   relativeUrlRoot: string | null = getEnv("TRAILS_RELATIVE_URL_ROOT") ?? null;
   requireMasterKey = false;
@@ -781,19 +787,21 @@ export class Configuration extends EngineConfiguration {
 
 export class Custom {
   [configuration: string]: any;
-  #configurations: Map<string, unknown>;
+  #configurations: Record<string, unknown>;
 
   constructor() {
-    this.#configurations = new Map();
+    this.#configurations = {};
   }
 
   methodMissing(method: string, ...args: unknown[]): unknown {
     if (method.endsWith("=")) {
-      this.#configurations.set(method.slice(0, -1), args[0]);
-      return args[0];
+      return (this.#configurations[method.slice(0, -1)] = args[0]);
     } else if (args.length === 0) {
-      if (!this.#configurations.has(method)) this.#configurations.set(method, new OrderedOptions());
-      return this.#configurations.get(method);
+      return fetch(
+        this.#configurations,
+        method,
+        block(() => (this.#configurations[method] = new OrderedOptions())),
+      );
     } else {
       throw new ArgumentError(
         `wrong number of arguments (given ${args.length}, expected 0) when reading configuration \`${method}\``,
@@ -801,7 +809,7 @@ export class Custom {
     }
   }
 
-  respondToMissing(_symbol: string, _includePrivate: boolean): boolean {
+  respondToMissing(_symbol: string, _: boolean): boolean {
     return true;
   }
 }

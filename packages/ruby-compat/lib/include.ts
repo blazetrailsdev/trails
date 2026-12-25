@@ -249,6 +249,50 @@ export function constDefined(
   return true;
 }
 
+function _defineModuleAt(outer: object, name: string, cpath: string): { readonly name: string } {
+  if (!constDefined(outer, name, outer === Object)) {
+    const mod = Object.defineProperty(defineModule({}), "name", {
+      get(this: object): string | null {
+        return rbModName(this);
+      },
+    });
+    return constSet(outer === Object ? TopLevel : outer, name, mod) as { readonly name: string };
+  }
+  const table = outer as Record<string, object>;
+  const mod = Object.hasOwn(outer, name) ? table[name] : (TopLevel as Record<string, object>)[name];
+  const isModule =
+    typeof mod === "function"
+      ? Object.hasOwn(mod, classModule)
+      : typeof mod === "object" && mod !== null && isModuleObject(mod);
+  if (!isModule) {
+    throw new TypeError(`${cpath} is not a module (${rbObjClassname(mod)})`);
+  }
+  return mod as { readonly name: string };
+}
+
+/**
+ * Mirrors: `rb_define_module` (`vendor/ruby/v3.3.11/class.c:1087`), which a
+ * top-level `module Foo` runs: the module `name` already names, or a new one.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbDefineModule(name: string): { readonly name: string } {
+  return _defineModuleAt(Object, name, name);
+}
+
+/**
+ * Mirrors: `rb_define_module_under` (`vendor/ruby/v3.3.11/class.c:1111`), which
+ * a `module Foo` nested in another module's body runs.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbDefineModuleUnder(outer: object, name: string): { readonly name: string } {
+  const path = rbModName(outer);
+  return _defineModuleAt(outer, name, `${path}::${name}`);
+}
+
 /**
  * Mirrors: Ruby's Module#const_source_location —
  * vendor/ruby/v3.3.11/object.c:2756 `rb_mod_const_source_location`. JS records
@@ -2275,6 +2319,14 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass): v
         if (!owners.has(key)) owners.set(key, ancestor);
       }
     }
+  }
+  if (Object.hasOwn(mod, inherited) && !Object.hasOwn(klass, inherited)) {
+    Object.defineProperty(klass, inherited, {
+      value: (mod as Record<symbol, unknown>)[inherited],
+      writable: true,
+      configurable: true,
+      enumerable: false,
+    });
   }
   const installed = trackedKeys(klass, extendedKeys);
   let defined: Map<string, object> | undefined;

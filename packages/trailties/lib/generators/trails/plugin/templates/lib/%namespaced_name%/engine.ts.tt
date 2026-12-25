@@ -1,10 +1,13 @@
-<% if (this.isMountable()) { -%>
-import { constGet, TopLevel } from "@blazetrails/ruby-compat";
-<% } -%>
+<% const [outer, ...nested] = this.camelizedModules().split("::"); -%>
+import { <%= this.isMountable() ? "constGet, " : "" %>constSet, rbDefineModule<%= nested.length > 0 ? ", rbDefineModuleUnder" : "" %><%= this.isMountable() ? ", TopLevel" : "" %> } from "@blazetrails/ruby-compat";
 import { Trails } from "@blazetrails/trailties";
+
+const mod = <%= nested.reduce((under, name) => `rbDefineModuleUnder(${under}, "${name}")`, `rbDefineModule("${outer}")`) %>;
 
 <%= this.wrapInModules(`export class Engine extends Trails.Engine {
   static {
     Trails.Engine.register(this, import.meta.dirname);
 ${this.isMountable() ? "    this.isolateNamespace(constGet(TopLevel, \"" + this.camelizedModules() + "\") as Parameters<typeof Trails.Engine.isolateNamespace>[0]);\n" : ""}${this.isApi() ? "    this.config.generators().apiOnly = true;\n" : ""}  }
 }`) %>
+
+constSet(mod, "Engine", Engine);

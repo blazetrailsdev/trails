@@ -216,7 +216,6 @@ export abstract class Base extends (Group as unknown as (abstract new (
     return klass._desc;
   }
 
-  /** @missingRailsCall sourceRoot — PERMANENT */
   static [inherited](base: GeneratorClass): void {
     if (base.name && !base.name.endsWith("Base")) {
       Generators.subclasses().push(base);

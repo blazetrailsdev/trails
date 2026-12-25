@@ -1,8 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { resetLoadHooks, runLoadHooks } from "@blazetrails/activesupport";
+import { onLoad, resetLoadHooks, runLoadHooks } from "@blazetrails/activesupport";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { Application } from "../../lib/application.js";
+import { Trails } from "../../lib/trails.js";
 import { Trailtie, resetTrailtieRegistry } from "../../lib/trailtie.js";
 import { Configuration } from "../../lib/trailtie/configuration.js";
-import { sealAgainstInheritance } from "../../lib/trailtie/configurable.js";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { include } from "@blazetrails/ruby-compat/include";
+import { rbModName } from "@blazetrails/ruby-compat/object";
+import { Configurable } from "../../lib/trailtie/configurable.js";
 
 describe("Trailtie (trails-only)", () => {
   let restoreRegistry: () => void;
@@ -24,6 +30,28 @@ describe("Trailtie (trails-only)", () => {
     Trailtie.register(C);
     await C.instance().runConsoleBlocks({});
     expect(ran).toEqual(["p"]);
+  });
+
+  it("names Configurable under Trailtie when it is loaded on its own", () => {
+    expect(rbModName(Configurable)).toBe("Trails::Trailtie::Configurable");
+  });
+
+  it("runs inherited for an unregistered superclass first, at its subclass's call site", async () => {
+    const appClass = Trails.appClass;
+    const configured: unknown[] = [];
+    onLoad("before_configuration", { yield: true }, (base: unknown) => configured.push(base));
+    const root = Dir.mktmpdir("inherited");
+    try {
+      class BaseApp extends Application {}
+      class App extends BaseApp {}
+      Application.register(App, root);
+      expect(configured).toEqual([BaseApp, App]);
+      expect([BaseApp.calledFrom(), App.calledFrom()]).toEqual([root, root]);
+      expect(Trails.appClass).toBe(App);
+    } finally {
+      Trails.appClass = appClass;
+      await FileUtils.rmRfAsync(root);
+    }
   });
 
   const HOOKS = [
@@ -48,7 +76,7 @@ describe("Trailtie (trails-only)", () => {
 
   it("Configurable seal sees through an anonymous intermediate class", () => {
     class AnonSealed extends Trailtie {}
-    sealAgainstInheritance(AnonSealed);
+    include(AnonSealed, Configurable);
     const Anon = class extends AnonSealed {};
     class Grand extends Anon {}
     expect(() => Trailtie.register(Grand)).toThrow(
@@ -58,7 +86,7 @@ describe("Trailtie (trails-only)", () => {
 
   it("Configurable seals a class — single and multi-level inheritance", () => {
     class SealedTie extends Trailtie {}
-    sealAgainstInheritance(SealedTie);
+    include(SealedTie, Configurable);
     class Direct extends SealedTie {}
     class Mid extends SealedTie {}
     class Deep extends Mid {}

@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type */
 import "../../../constants.devise-i18n-views-generator.generated.js";
-import { dasherize, pluralize, presence, underscore } from "@blazetrails/activesupport";
+import { Concern, dasherize, pluralize, presence, underscore } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
-import { include, included, type Included } from "@blazetrails/ruby-compat/include";
+import { extend, include, type Included } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Base } from "@blazetrails/trailties/generators";
 
@@ -19,20 +19,6 @@ interface ViewPathTemplatesHost extends Base {
 }
 
 export const ViewPathTemplates = {
-  [included](base: unknown): void {
-    const klass = base as typeof Base;
-    klass.argument("scope", { required: false, default: null, desc: "The scope to copy views to" });
-
-    klass.classOption("formBuilder", { aliases: "-b" });
-    klass.classOption("views", {
-      aliases: "-v",
-      type: "array",
-      desc: "Select specific view directories to generate (confirmations, passwords, registrations, sessions, unlocks, mailer)",
-    });
-
-    klass.publicTask("copyViews");
-  },
-
   async copyViews(this: ViewPathTemplatesHost): Promise<void> {
     if (this.options.views) {
       for (const directory of this.options.views) {
@@ -78,6 +64,20 @@ export const ViewPathTemplates = {
       presence(this.scope) && pluralize(dasherize(underscore(this.scope!))));
   },
 };
+
+extend(ViewPathTemplates, Concern);
+Concern.included.call(ViewPathTemplates, null, function (this: typeof Base) {
+  this.argument("scope", { required: false, default: null, desc: "The scope to copy views to" });
+
+  this.classOption("formBuilder", { aliases: "-b" });
+  this.classOption("views", {
+    aliases: "-v",
+    type: "array",
+    desc: "Select specific view directories to generate (confirmations, passwords, registrations, sessions, unlocks, mailer)",
+  });
+
+  this.publicTask("copyViews");
+});
 
 type Host = Included<typeof ViewPathTemplates> & { scope: string | null };
 

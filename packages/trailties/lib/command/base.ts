@@ -1,7 +1,7 @@
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { classAttribute, underscore } from "@blazetrails/activesupport";
+import { classAttribute, DescendantsTracker, underscore } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
-import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { include, inherited, type Included } from "@blazetrails/ruby-compat/include";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { kebabCase, rbModName, rbObjAsString as toS } from "@blazetrails/ruby-compat/object";
@@ -82,15 +82,12 @@ export class Base extends Thor {
 
   /**
    * @inventedArm replaceAll — PERMANENT
-   * @inventedArm push — PERMANENT
    * @inventedArm if — PERMANENT
    */
   static namespace(name: string | null = null): string {
     const thor = Thor as unknown as ThorClass;
     if (name != null) {
-      if (this.name && !this.name.endsWith("Base") && !Command.subclasses().includes(this)) {
-        Command.subclasses().push(this);
-      }
+      DescendantsTracker.registerSubclass(Object.getPrototypeOf(this), this);
       return thor.namespace.call(this as unknown as ThorClass, name);
     } else {
       if (!Object.hasOwn(this, "_namespace") || this._namespace == null) {
@@ -105,14 +102,18 @@ export class Base extends Thor {
   }
 
   static methodAdded(meth: string): void {
-    if (this.name && !this.name.endsWith("Base") && !Command.subclasses().includes(this)) {
-      Command.subclasses().push(this);
-    }
+    DescendantsTracker.registerSubclass(Object.getPrototypeOf(this), this);
     (Thor as unknown as ThorClass).methodAdded.call(this as unknown as ThorClass, meth);
   }
 
   static hideCommandBang(): void {
     hiddenCommands().push(this);
+  }
+
+  static [inherited](base: typeof Base): void {
+    if (base.name && !base.name.endsWith("Base")) {
+      Command.subclasses().push(base);
+    }
   }
 
   static async perform(command: string, args: string[], config: BaseConfig): Promise<void> {

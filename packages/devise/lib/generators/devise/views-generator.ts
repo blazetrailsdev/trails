@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type */
 import { aryDelete } from "@blazetrails/ruby-compat/array";
 import "../../constants.devise-views-generator.generated.js";
-import { dasherize, pluralize, presence, underscore } from "@blazetrails/activesupport";
+import { Concern, dasherize, pluralize, presence, underscore } from "@blazetrails/activesupport";
 import { Base } from "@blazetrails/trailties/generators";
 import { File } from "@blazetrails/ruby-compat/file";
-import { include, included, rbCallSuper, type Included } from "@blazetrails/ruby-compat/include";
+import { extend, include, rbCallSuper, type Included } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 
 const __dir__ = import.meta.dirname;
@@ -68,22 +68,22 @@ export const ViewPathTemplates = {
     }
     return this._pluralScope;
   },
-
-  [included](base: unknown): void {
-    const klass = base as typeof Base;
-    klass.argument("scope", { required: false, default: null, desc: "The scope to copy views to" });
-
-    klass.classOption("formBuilder", { aliases: "-b" });
-    klass.classOption("markerb");
-    klass.classOption("views", {
-      aliases: "-v",
-      type: "array",
-      desc: "Select specific view directories to generate (confirmations, passwords, registrations, sessions, unlocks, mailer)",
-    });
-
-    klass.publicTask("copyViews");
-  },
 };
+
+extend(ViewPathTemplates, Concern);
+Concern.included.call(ViewPathTemplates, null, function (this: typeof Base) {
+  this.argument("scope", { required: false, default: null, desc: "The scope to copy views to" });
+
+  this.classOption("formBuilder", { aliases: "-b" });
+  this.classOption("markerb");
+  this.classOption("views", {
+    aliases: "-v",
+    type: "array",
+    desc: "Select specific view directories to generate (confirmations, passwords, registrations, sessions, unlocks, mailer)",
+  });
+
+  this.publicTask("copyViews");
+});
 
 type Host = Included<typeof ViewPathTemplates> & { scope: string | null };
 

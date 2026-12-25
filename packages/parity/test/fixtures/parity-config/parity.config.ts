@@ -12,6 +12,7 @@ export default defineParityConfig({
     inheritanceSkipClasses: [],
     arityOverrideGroups: [],
     protocolDefinitionNames: [],
+    hookDefinitionNames: [],
     skipGroups: [],
     scopedSkipGroups: [],
   },

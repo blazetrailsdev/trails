@@ -13,6 +13,7 @@ export default {
     { name: "loofah", tsRoot: "packages/html-sanitizer/lib/loofah", testRoot: "packages/html-sanitizer/test/loofah/", testGlobs: ["packages/html-sanitizer/test/loofah/**/*.test.ts"] },
     { name: "crass", tsRoot: "packages/html-sanitizer/lib/crass", testRoot: "packages/html-sanitizer/test/crass/", testGlobs: ["packages/html-sanitizer/test/crass/**/*.test.ts"] },
   ],
+  exempt: { hookDefinition: { "rails-html-sanitizer": "CONVERGEABLE hook-definitions-scored-in-the-gem-units" } },
   unportedFiles: [
     { testFile: "/html5/test_sanitizer.rb", package: "loofah", reason: NOT_YET_PORTED },
     { testFile: "/integration/test_helpers.rb", package: "loofah", reason: NOT_YET_PORTED },

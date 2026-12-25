@@ -14,6 +14,18 @@ export const PROTOCOL_DEFINITION_NAMES = [
   "to_hash",
 ];
 
+/** The dispatch and lifecycle hooks a port scores per definition. */
+export const HOOK_DEFINITION_NAMES = [
+  "method_missing",
+  "respond_to_missing?",
+  "respond_to?",
+  "extended",
+  "included",
+  "inherited",
+  "append_features",
+  "prepend_features",
+];
+
 /** The skip groups that describe Ruby itself, for any port. */
 export const RUBY_SKIP_GROUPS: SkipGroup[] = [
   {
@@ -43,7 +55,7 @@ export const RUBY_SKIP_GROUPS: SkipGroup[] = [
   },
   {
     reason:
-      "PERMANENT — dispatch by name and visibility reflection. trails has no runtime " +
+      "PERMANENT: dispatch by name and visibility reflection. trails has no runtime " +
       "visibility, so `send` / `public_send` dispatch alike and the `*_methods` / " +
       '`*_method_defined?` readers have no fact to report (docs/porting/visibility.md § "Method ' +
       'visibility is compile-time only"). A dispatch with a literal name is spelled ' +
@@ -71,7 +83,7 @@ export const RUBY_SKIP_GROUPS: SkipGroup[] = [
   },
   {
     reason:
-      "PERMANENT for scoring by name — JS spells `is_a?` as `instanceof`, customised by " +
+      "PERMANENT: not scored by name. JS spells `is_a?` as `instanceof`, customised by " +
       "`static [Symbol.hasInstance]` on the class tested AGAINST, so " +
       "`TimeWithZone#is_a?(Time)` ports as a hook on `Time`. A same-named `isA` is " +
       'judged against its Rails body per class (docs/porting/dispatch.md § "Ruby protocol methods ' +
@@ -80,14 +92,21 @@ export const RUBY_SKIP_GROUPS: SkipGroup[] = [
   },
   {
     reason:
-      "Decided per class — the JS mechanism is a `Proxy` trap, or typed forwarders, and " +
+      "Scored per definition in `HOOK_DEFINITION_ENROLLED_PACKAGES`, and skipped " +
+      "elsewhere only until that package's story enrolls it. The JS mechanism is a " +
+      "`Proxy` trap that asks `methodMissing` / `respondToMissing`, and " +
       "`respond_to?` is `rbObjRespondTo`, a function; `in` sees no name a " +
       '`respond_to_missing?` answers (docs/porting/dispatch.md § "Ruby protocol methods with a ' +
       'different JS mechanism", which lists every Rails definer).',
     names: ["method_missing", "respond_to_missing?", "respond_to?"],
   },
   {
-    reason: "Ruby module lifecycle hooks — no TypeScript equivalent.",
+    reason:
+      "Ruby module lifecycle hooks, scored per definition in " +
+      "`HOOK_DEFINITION_ENROLLED_PACKAGES`, and skipped elsewhere only until that " +
+      "package's story enrolls it. `included`, `extended` and `inherited` port as the " +
+      "symbol-keyed `[included]`, `[extended]` and `[inherited]` members " +
+      "(docs/porting/modules.md); a string-named one is drift.",
     names: ["extended", "included", "inherited", "append_features", "prepend_features"],
     tsMirrorIsDrift: true,
   },
