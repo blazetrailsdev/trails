@@ -13,18 +13,13 @@ import {
 import { rowsOfKind } from "../lib/api-compare/call-mismatch-baseline.js";
 import { FIX as BLOCKS_FIX } from "../lib/api-compare/lint-block-params.js";
 
+const owner = (name: string, file: string, line: number, includes: string[] = []) => ({
+  ...{ file, includes, instanceMethods: [{ name, file, line }], classMethods: [] },
+});
+const ConnectionPool = owner("with", "connection_pool.rb", 108);
+const Wrapper = owner("with", "connection_pool/wrapper.rb", 3);
 const API = {
-  packages: {
-    "connection-pool": {
-      classes: {
-        ConnectionPool: {
-          instanceMethods: [{ name: "with", file: "connection_pool.rb", line: 108 }],
-          classMethods: [{ name: "with", file: "connection_pool/wrapper.rb", line: 3 }],
-        },
-      },
-      modules: {},
-    },
-  },
+  packages: { "connection-pool": { classes: { ConnectionPool, Wrapper }, modules: {} } },
 };
 
 describe("parity explain <gate> <package> <ts file> <name>", () => {
@@ -45,9 +40,7 @@ describe("parity explain <gate> <package> <ts file> <name>", () => {
     await artifact("block-param-mismatches.json", { mismatches });
     const words = ["parity:api:blocks", "connection-pool", "lib/connection-pool.ts", "with"];
     const [finding] = await explainFinding(words, dir);
-    expect(finding.ruby).toEqual([
-      expect.stringMatching(/^vendor\/connection_pool\/v[\d.]+\/lib\/connection_pool\.rb:108$/),
-    ]);
+    expect(finding.ruby).toEqual([expect.stringMatching(/\/connection_pool\.rb:108$/)]);
     expect(finding.ts).toMatch(/^packages\/connection-pool\/lib\/connection-pool\.ts:[1-9]\d*$/);
     expect(finding.state).toEqual({ in: "new", mark: 0, current: 1 });
     expect(finding.fix).toBe(BLOCKS_FIX.trim());
@@ -67,10 +60,7 @@ describe("parity explain <gate> <package> <ts file> <name>", () => {
     expect(found[0].fix).toBe(CALLS_FIX.trim());
   });
 
-  it("reads the class or mixed-in module of the finding, under app/ too, and only it", async () => {
-    const owner = (name: string, file: string, line: number, includes: string[] = []) => ({
-      ...{ file, includes, instanceMethods: [{ name, file, line }], classMethods: [] },
-    });
+  it("reads the class or mixed-in module of the finding, and only it", async () => {
     const redis = {
       classes: { "Redis::Distributed": owner("multi", "distributed.rb", 1499) },
       modules: {
@@ -93,7 +83,7 @@ describe("parity explain <gate> <package> <ts file> <name>", () => {
     const [mixed] = await explainFinding(["blocks", "redis", "redis.ts", "multi"], dir);
     expect(mixed.ruby).toEqual([expect.stringMatching(/\/t\.rb:23$/)]);
     const [found] = await explainFinding(["blocks", "solid-cache", "entry.ts", "size"], dir);
-    expect(found.ruby).toEqual([expect.stringMatching(/app\/models\/solid_cache\/entry\.rb:7$/)]);
+    expect(found.ruby).toEqual([expect.stringMatching(/entry\.rb:7$/)]);
     expect(found.ts).toBe("packages/solid-cache/lib/entry.ts");
   });
 

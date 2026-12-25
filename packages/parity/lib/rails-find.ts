@@ -75,7 +75,7 @@ function toPosix(p: string): string {
   return p.split(path.sep).join("/");
 }
 
-async function mtimeMs(root: string, rel: string): Promise<number | null> {
+export async function mtimeMs(root: string, rel: string): Promise<number | null> {
   try {
     return (await fs.stat(path.join(root, rel))).mtimeMs;
   } catch {

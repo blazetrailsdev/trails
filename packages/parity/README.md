@@ -96,7 +96,7 @@ gates are `calls`, `calls:args`, `calls:ruby-compat`, `params`, `blocks`,
 ### What it holds
 
 `@blazetrails/parity/ruby-conventions` exports the convention rows that describe
-Ruby itself (`PROTOCOL_DEFINITION_NAMES`, `RUBY_SKIP_GROUPS`) for the config's
+Ruby itself (`HOOK_DEFINITION_NAMES`, `PROTOCOL_DEFINITION_NAMES`, `RUBY_SKIP_GROUPS`) for the config's
 `conventions`. Rows about a trails package stay in trails' `parity/conventions.ts`.
 
 Every gate is a `parity:*` script in the root `package.json`, each a one-line

@@ -8,10 +8,9 @@ import { existsSync } from "fs";
 import * as path from "path";
 import { ROOT_DIR, parityConfig } from "./root.js";
 import { outputDir } from "./output-dir.js";
-import { packageRegisterDir } from "./config.js";
 import { rubyFileToTs, rubyMethodToTsIgnoringSkip } from "./conventions.js";
 import { locate, scopedOutputDir } from "./comparison.js";
-import { lookup } from "./rails-find.js";
+import { lookup, mtimeMs } from "./rails-find.js";
 import type { ApiManifest } from "./types.js";
 import { libEntryFilesManifest, libExtraPathsManifest, libPathsManifest } from "./vendored.js";
 import {
@@ -79,10 +78,13 @@ type State =
 interface Row {
   rubyName: string | null;
   tsName?: string;
+  /** The file that declares it, where the finding's own only re-exports it. */
+  tsDeclFile?: string;
   rubyFile?: string;
+  rubyModule?: string;
   /** The package that defines it, where that is not the finding's own. */
   rubyPackage?: string;
-  /** The classes the artifact names, of the several its file may define the method in. */
+  /** The classes the artifact names, of the several its file may define the method in: else `rubyModule`. */
   owners?: string[];
   detail: string;
   state: State;
@@ -106,9 +108,8 @@ interface FindingGate {
   rows: (site: Site) => Promise<Row[]>;
 }
 
-interface ArtifactRow {
+interface ArtifactRow extends Pick<Row, "rubyModule" | "tsDeclFile"> {
   package: string;
-  rubyModule?: string;
   tsClass?: string;
   rubyFile: string;
   rubyName: string;
@@ -142,8 +143,7 @@ async function fileMarked<R extends ArtifactRow & { tsFile?: string }>(
       const mark = marks[site.pkg]?.byFile[row[key]!] ?? 0;
       const current = counted.filter((r) => r.package === site.pkg && r[key] === row[key]).length;
       const held = counted.includes(row) && markState(gate, site.pkg, mark, current);
-      const owners = [row.rubyModule ?? ""];
-      return { ...row, owners, detail: detail(row), state: held || { in: "ledger" as const } };
+      return { ...row, detail: detail(row), state: held || { in: "ledger" as const } };
     });
 }
 
@@ -335,11 +335,11 @@ export const gateName = (name: string): string =>
   name.replace(/^(?:parity:)?(?:api:)?/, "").replace(/^extra:gate$/, "extra");
 
 /** Where `file` of `pkg` is: under its lib directory, another it adds, or a file named by itself. */
-function rubyPath(pkg: string, file: string): string {
+export function rubyPath(pkg: string, file: string, exists = existsSync): string {
   const own = path.join(libPathsManifest()[pkg], file);
   const extra = [libEntryFilesManifest()[pkg] ?? "", ...(libExtraPathsManifest()[pkg] ?? [])];
   const paths = [own, ...extra.map((p) => (p.endsWith(`/${file}`) ? p : path.join(p, file)))];
-  return path.relative(ROOT_DIR, paths.find((p) => existsSync(p)) ?? own);
+  return path.relative(ROOT_DIR, paths.find((p) => exists(p)) ?? own);
 }
 
 /** The method in the row's own file, of its class where that has one, else in a module the file mixes in. */
@@ -373,11 +373,12 @@ export async function explainFinding([gate, pkg, file, name]: readonly string[],
   const ported = (row: Row) => rubyMethodToTsIgnoringSkip(row.rubyName ?? "") ?? [];
   return Promise.all(
     (await rows(site))
+      .map((row) => ({ owners: [row.rubyModule ?? ""], ...row }))
       .filter((row) => [row.rubyName, row.tsName, ...ported(row)].includes(name))
       .map(async (row) => {
         const tsName = row.tsName ?? name;
-        const owner = row.owners?.[0]?.split("::").at(-1);
-        const at = await locate(`${site.tsFile} ${tsName}`, pkg, 0, owner);
+        const owner = row.owners[0].split("::").at(-1);
+        const at = await locate(`${row.tsDeclFile ?? site.tsFile} ${tsName}`, pkg, 0, owner);
         return {
           gate: gateName(gate),
           finding: row.detail,
@@ -406,15 +407,8 @@ export function renderState(state: State): string {
 /** The newer of `pkg`'s scoped comparison and the whole one, refused as its gates refuse it. */
 async function artifactDir(pkg: string, artifact: string): Promise<string | null> {
   const dirs = [outputDir("api-compare"), path.join(scopedOutputDir(pkg), "api-compare")];
-  const [whole, scoped] = await Promise.all(
-    dirs.map((dir) =>
-      fs.stat(path.join(dir, artifact)).then(
-        (stat) => stat.mtimeMs,
-        () => 0,
-      ),
-    ),
-  );
-  const dir = scoped > whole ? dirs[1] : dirs[0];
+  const [whole, scoped] = await Promise.all(dirs.map((dir) => mtimeMs(dir, artifact)));
+  const dir = (scoped ?? 0) > (whole ?? 0) ? dirs[1] : dirs[0];
   const rerun = `pnpm exec parity comparison --package ${pkg}`;
   const file = path.join(dir, artifact);
   const unreadable = await unreadableArtifactMessage("explain", file, process.env, rerun);
@@ -439,9 +433,7 @@ export async function main(argv: string[], root = ROOT_DIR): Promise<number> {
   const findings = await explainFinding(words, dir);
   if (json) console.log(JSON.stringify(findings, null, 2));
   else if (findings.length === 0)
-    console.error(
-      `${gate} has no finding for ${words[3]} in ${words[2]} (${packageRegisterDir(pkg)})`,
-    );
+    console.error(`${gate} has no finding for ${words[3]} in ${words[2]}`);
   else
     for (const f of findings)
       console.log(

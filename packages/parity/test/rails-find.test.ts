@@ -14,7 +14,7 @@ import {
   railsFind,
   type FindOutput,
 } from "../lib/rails-find.js";
-import { main as explain } from "../lib/explain.js";
+import { main as explain, rubyPath } from "../lib/explain.js";
 
 const TEST_MANIFEST_FIXTURE = {
   packages: {
@@ -90,6 +90,15 @@ describe("findMethods", () => {
       mode: "constant",
       label: "VERSION",
     });
+  });
+});
+
+describe("rubyPath", () => {
+  it.each([
+    ["connection-pool", "connection_pool.rb", "/lib/connection_pool.rb"],
+    ["solid-cache", "entry.rb", "/app/models/solid_cache/entry.rb"],
+  ])("finds %s's %s outside its lib directory", (pkg, file, at) => {
+    expect(rubyPath(pkg, file, (path) => String(path).endsWith(at))).toMatch(new RegExp(`${at}$`));
   });
 });
 
