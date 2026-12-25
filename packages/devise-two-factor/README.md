@@ -31,9 +31,15 @@ Authenticator and other TOTP apps, and with backup codes.
   ```
 
 - **`toJSON()` includes the decrypted `otp_secret`**, `consumed_timestep` and
-  `otp_backup_codes`, as in Rails. Never render a whole user as JSON.
+  `otp_backup_codes`, as in Rails. Never render a whole user as JSON: name the
+  attributes you want, as in `user.asJson({ only: ["id", "email"] })`.
 - **Two sign-ins that arrive at the same moment can use one code twice.** The check
-  and the save are two queries, as in the gem.
+  and the save are two queries with no lock on the row, as in the gem.
+- **Limit guessing.** Use `lockable`, limit the rate of sign-in requests with
+  `@blazetrails/rack-attack`, and show one message for a wrong password and a wrong code.
+- **Keep codes out of the log.** New trails apps filter every parameter and attribute
+  whose name contains `otp` or `secret`. In an older app, add both to
+  `config.filterParameters`.
 
 ## Set up
 
@@ -51,6 +57,8 @@ puts the strategy first in `config/initializers/devise.ts`, and edits the model.
 Permit the code in your sign-in form. It is `otpAttempt`, not `otp_attempt`:
 
 ```ts
+import { ActionController } from "@blazetrails/actionpack";
+
 export class ApplicationController extends ActionController.Base {
   static {
     this.beforeAction(":configurePermittedParameters", { if: ":isDeviseController" });
@@ -64,20 +72,26 @@ export class ApplicationController extends ActionController.Base {
 
 ## Turn it on for a user
 
+Save a secret, and show its URI as a QR code (`@blazetrails/rqrcode` draws one):
+
 ```ts
 user.otp_secret = User.generateOtpSecret();
 await user.saveBang();
+const uri = user.otpProvisioningUri(user.email, { issuer: "My Service" });
+```
 
-user.otpProvisioningUri(user.email, { issuer: "My Service" }); // show it as a QR code
+Then ask for a code before you set `otp_required_for_login`, so nobody is locked out by a
+secret they never scanned:
 
+```ts
 if (await user.validateAndConsumeOtpBang(code)) {
   user.otp_required_for_login = true;
   await user.saveBang();
 }
 ```
 
-Ask for a code before you set `otp_required_for_login`, so nobody is locked out by a
-secret they never scanned. A user without it signs in with a password alone.
+That code is now used up: the first sign-in needs the next one. A user without
+`otp_required_for_login` signs in with a password alone.
 
 `validateAndConsumeOtpBang` accepts each code once. A wrong password with a valid code
 uses the code up.
@@ -116,6 +130,8 @@ this.serialize("otp_backup_codes", { type: Array, coder: JSON });
 const codes = user.generateOtpBackupCodesBang(); // show these once
 await user.saveBang();
 ```
+
+New codes replace the old ones.
 
 The user types a backup code in the same `otpAttempt` field.
 

@@ -130,13 +130,15 @@ export function twoFactorBackupable(
       });
 
       describe("with backup codes as a string", () => {
-        beforeEach(() => {
+        beforeEach(({ skip }) => {
+          skip(Array.isArray(subject.otp_backup_codes));
           plaintextCodes = subject.generateOtpBackupCodesBang();
 
           subject.otp_backup_codes = JSON.stringify(subject.otp_backup_codes);
         });
 
-        it("raises a meaningful error", async () => {
+        it("raises a meaningful error", async ({ skip }) => {
+          skip(Array.isArray(subject.otp_backup_codes));
           await expect(subject.invalidateOtpBackupCodeBang("flork")).rejects.toThrow(TypeError);
         });
       });

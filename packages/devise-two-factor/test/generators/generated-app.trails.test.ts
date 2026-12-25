@@ -1,20 +1,23 @@
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { generatedApp, type GeneratedApp } from "../../../trailties/test/support/generated-app.js";
 
-const APPLICATION_CONTROLLER = `import { ActionController } from "@blazetrails/actionpack";
+const README = File.read(File.expandPath("../../README.md", import.meta.dirname));
 
-export class ApplicationController extends ActionController.Base {
-  static {
-    this.beforeAction(":configurePermittedParameters", { if: ":isDeviseController" });
-  }
+const readmeBlocks = [...README.matchAll(/^( *)```(?:ts|sh)\n([\s\S]*?)^ *```$/gm)].map(
+  ([, indent, code]) => code.replaceAll(new RegExp(`^${indent}`, "gm"), ""),
+);
 
-  protected configurePermittedParameters(): void {
-    this.deviseParameterSanitizer().permit("signIn", { keys: ["otpAttempt"] });
-  }
+const usedBlocks = new Set<string>();
+
+function readme(containing: string): string {
+  const found = readmeBlocks.filter((code) => code.includes(containing));
+  expect(found, containing).toHaveLength(1);
+  usedBlocks.add(found[0]);
+  return found[0];
 }
-`;
 
 const HOME_CONTROLLER = `import { ApplicationController } from "./application-controller.ts";
 
@@ -29,25 +32,36 @@ export class HomeController extends ApplicationController {
 }
 `;
 
-const IS_VALID_FOR_AUTHENTICATION = `
+const IS_APPROVED = `
   isApproved(): boolean {
     return !(this as any).email.startsWith("new-");
   }
 
-  async isValidForAuthentication(block?: () => unknown): Promise<unknown> {
-    return (
-      (await rbCallSuper(this, User.prototype.isValidForAuthentication, block)) &&
-      this.isApproved()
-    );
-  }
 `;
 
-const SIGN_IN_TEST = `import "../test-helper.js";
+const indent = (code: string, by: string): string => code.replaceAll(/^(?=.)/gm, by);
+
+const signInTest = (): string => `import "../test-helper.js";
 import { describe, expect, it } from "vitest";
 import { IntegrationTest } from "@blazetrails/actionpack/testing";
+import { Time } from "@blazetrails/date";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { User } from "../../app/models/user.js";
+import { User as Model } from "../../app/models/user.js";
+
+const User = Model as any;
+const code = (user: any) => user.otp().at(Time.now().plus(30));
+
+async function enroll(user: any): Promise<string> {
+${indent(readme("generateOtpSecret()"), "  ")}  return uri;
+}
+
+async function confirm(user: any, code: string): Promise<void> {
+${indent(readme("validateAndConsumeOtpBang("), "  ")}}
+
+async function generateCodes(user: any): Promise<string[]> {
+${indent(readme("generateOtpBackupCodesBang()"), "  ")}  return codes;
+}
 
 export class SignInTest extends IntegrationTest {
   static {
@@ -55,9 +69,12 @@ export class SignInTest extends IntegrationTest {
   }
 
   async createUser(email: string): Promise<any> {
-    const user = (await User.createBang({ email, password: "correct horse" })) as any;
-    user.otp_secret = (User as any).generateOtpSecret();
-    user.otp_required_for_login = true;
+    const user = await User.createBang({ email, password: "correct horse" });
+    expect(await enroll(user)).toContain("issuer=My%20Service");
+    await confirm(user, "000000x");
+    expect(user.otp_required_for_login).toBeFalsy();
+    await confirm(user, user.currentOtp());
+    expect(user.otp_required_for_login).toBe(true);
     return user;
   }
 
@@ -73,12 +90,16 @@ export class SignInTest extends IntegrationTest {
 describe("SignInTest", () => {
   it<{ testCase: SignInTest }>("a user who needs a code", async ({ testCase: t }) => {
     const user = await t.createUser("ada@example.com");
-    const [backupCode] = user.generateOtpBackupCodesBang();
-    await user.saveBang();
+    const [backupCode] = await generateCodes(user);
+
+    expect(user.inspect()).toContain("otp_secret: [FILTERED]");
+    expect(user.inspect()).not.toContain(user.otp_secret);
+    expect(await user.asJson()).toHaveProperty("otp_secret", user.otp_secret);
+    expect(await user.asJson({ only: ["id", "email"] })).toEqual({ id: user.id, email: user.email });
 
     expect(await t.signIn({})).toBe(false);
     expect(await t.signIn({ otpAttempt: "000000x" })).toBe(false);
-    expect(await t.signIn({ otpAttempt: user.currentOtp() })).toBe(true);
+    expect(await t.signIn({ otpAttempt: code(user) })).toBe(true);
     await t.resetBang();
     expect(await t.signIn({ otpAttempt: backupCode })).toBe(true);
     await t.resetBang();
@@ -88,12 +109,30 @@ describe("SignInTest", () => {
   it<{ testCase: SignInTest }>("a user the model refuses", async ({ testCase: t }) => {
     const email = "new-ada@example.com";
     const user = await t.createUser(email);
-    await user.saveBang();
 
-    expect(await t.signIn({ email, otpAttempt: user.currentOtp() })).toBe(false);
+    expect(await t.signIn({ email, otpAttempt: code(user) })).toBe(false);
+  });
+
+  it<{ testCase: SignInTest }>("a password reset", async ({ testCase: t }) => {
+    const user = await t.createUser("ada@example.com");
+    const password = "battery staple";
+    const reset_password_token = await user.setResetPasswordToken();
+    const passwords = { password, password_confirmation: password };
+    await t.put("/users/password", { params: { user: { reset_password_token, ...passwords } } });
+
+    expect(await user.reload().then((user: any) => user.isValidPassword(password))).toBe(true);
+    await t.get("/");
+    expect(t.response.body).not.toBe("signed in");
+    expect(await t.signIn({ password })).toBe(false);
+    expect(await t.signIn({ password, otpAttempt: code(user) })).toBe(true);
   });
 });
 `;
+
+const userTest = (): string => `import "../test-helper.js";
+import { describe } from "vitest";
+import { User as Model } from "../../app/models/user.js";
+${readme("spec-helpers").replace("describe(", "const User = Model as any;\n\ndescribe(")}`;
 
 describe("devise-two-factor in a generated app", { timeout: 300_000 }, () => {
   let app: GeneratedApp;
@@ -136,10 +175,11 @@ describe("devise-two-factor in a generated app", { timeout: 300_000 }, () => {
     write("tmp/editor.sh", 'cat tmp/keys.yml >> "$1"\n');
     await succeed("env", "VISUAL=sh tmp/editor.sh", "node", "bin/trails", "credentials:edit");
     await trails("generate", "devise", "User");
-    await trails("generate", "devise-two-factor", "User");
     await trails("generate", "devise:views");
     await trails("generate", "migration", "AddOtpBackupCodesToUsers", "otp_backup_codes:text");
-    await trails("db:migrate");
+    for (const command of readme("trails db:migrate").trim().split("\n")) {
+      await trails(...command.split(" ").slice(1));
+    }
   }, 240_000);
 
   afterAll(() => app.remove());
@@ -162,15 +202,23 @@ describe("devise-two-factor in a generated app", { timeout: 300_000 }, () => {
     );
     await succeed("node", "node_modules/typescript/bin/tsc", "-p", "tsconfig.model.json");
 
+    const [migration] = Dir.glob(path("db/migrate/*_add_otp_backup_codes_to_users.ts"));
+    expect(File.read(migration)).toContain(readme('"otp_backup_codes", "text"').trim());
+
     edit(
       "app/models/user.ts",
-      'this.devise("twoFactorAuthenticatable");',
-      'this.devise("twoFactorAuthenticatable", "twoFactorBackupable");\n    this.serialize("otp_backup_codes", { type: Array, coder: JSON });',
+      '    this.devise("twoFactorAuthenticatable");\n',
+      indent(readme("this.devise(") + readme("this.serialize("), "    "),
     );
     edit(
       "config/initializers/devise.ts",
       /^.*unshift\("twoFactorAuthenticatable"\);\n/m,
-      '$&    manager.defaultStrategies({ scope: "user" }).unshift("twoFactorBackupable");\n',
+      indent(readme('unshift("twoFactorBackupable")'), "    "),
+    );
+    edit(
+      "config/initializers/devise.ts",
+      /^ *\/\/ config\.signInAfterResetPassword = true;$/m,
+      `  ${/`(config\.signInAfterResetPassword = false)`/.exec(README)![1]};`,
     );
     edit("config/routes.ts", /deviseFor\("users"\);/, '$&\n  this.root({ to: "home#index" });');
     edit(
@@ -178,20 +226,34 @@ describe("devise-two-factor in a generated app", { timeout: 300_000 }, () => {
       /^.*class="actions".*$/m,
       '  <div class="field"><%= f.textField("otpAttempt", { autocomplete: "one-time-code" }) %></div>\n\n$&',
     );
+    const [imports, isValidForAuthentication] = readme("rbCallSuper").split("\n\n");
+    edit("app/models/user.ts", /^/, `${imports}\n`);
     edit(
       "app/models/user.ts",
-      /^/,
-      'import { rbCallSuper } from "@blazetrails/ruby-compat/include";\n',
+      /\n\}\s*$/,
+      `\n${IS_APPROVED}${indent(isValidForAuthentication, "  ")}}\n`,
     );
-    edit("app/models/user.ts", /\n\}\s*$/, `\n${IS_VALID_FOR_AUTHENTICATION}}\n`);
-    write("app/controllers/application-controller.ts", APPLICATION_CONTROLLER);
+    write("app/controllers/application-controller.ts", readme("deviseParameterSanitizer"));
     write("app/controllers/home-controller.ts", HOME_CONTROLLER);
     write("test/fixtures/users.yml", "");
-    write("test/integration/sign-in.test.ts", SIGN_IN_TEST);
-    await succeed("node", "bin/trails", "test", "test/integration/sign-in.test.ts");
+    write("test/integration/sign-in.test.ts", signInTest());
+    write("test/models/user.test.ts", userTest());
+    const tests = ["test/integration/sign-in.test.ts", "test/models/user.test.ts"];
+    await succeed("node", "bin/trails", "test", ...tests);
 
     const log = File.read(path("log/test.log"));
     expect(log).toMatch(/otpAttempt\W+\[FILTERED\]/);
     expect(log).not.toContain("000000x");
+  });
+
+  it("the README shows the PostgreSQL column the test app migrates", () => {
+    const [migration] = Dir.glob(
+      File.expandPath("../trails-app/db/migrate/*.ts", import.meta.dirname),
+    );
+    expect(File.read(migration)).toContain(readme("{ array: true }").trim());
+  });
+
+  it("uses every example in the README", () => {
+    expect(readmeBlocks.filter((code) => !usedBlocks.has(code))).toEqual([]);
   });
 });

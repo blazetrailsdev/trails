@@ -28,7 +28,7 @@ import { ROTP } from "@blazetrails/rotp";
 const totp = new ROTP.TOTP("base32secret3232", { issuer: "My Service" });
 totp.now(); // "250939"
 totp.verify("250939"); // 1474590600, the start of the 30-second step
-totp.verify("250939"); // null once the step has passed
+totp.verify("250939", { at: 1474590660 }); // null, a minute later
 ```
 
 `at` and `after` take seconds, a `Time` or a `TimeWithZone`. As in Ruby, passing a
@@ -84,6 +84,6 @@ your own.
 
 ```bash
 rotp --secret p4ssword                       # a time-based code
-rotp --hmac --secret p4ssword --counter 42   # a counter-based code
+rotp --hmac --secret p4ssword --counter 42   # a counter-based code: 629947
 rotp --help
 ```
