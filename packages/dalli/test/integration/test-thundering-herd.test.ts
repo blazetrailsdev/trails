@@ -140,9 +140,8 @@ describe("thundering herd protection", () => {
       it("supports recache_ttl option for early recache", () =>
         flushed(async (dc) => {
           await dc.set("recache_key", "recache_value", 5);
-          expect((await dc.getWithMetadata("recache_key", { recacheTtl: 10 })).value).toBe(
-            "recache_value",
-          );
+          const result = await dc.getWithMetadata("recache_key", { recacheTtl: 10 });
+          expect(result.value).toBe("recache_value");
         }));
 
       // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — `hit_before` is the meta `h` flag.
