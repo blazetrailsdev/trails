@@ -33,6 +33,8 @@ export type Timeout = number | false | null;
 /** @noRailsEquivalent PERMANENT */
 export type Block<T = unknown> = { block(result: T): unknown }["block"];
 
+type CommandSplat = unknown[] | [...command: unknown[], block: Block];
+
 /** @noRailsEquivalent PERMANENT */
 export type MiddlewareBlock<T> = (command?: unknown) => T | Promise<T>;
 
@@ -454,7 +456,7 @@ export class Multi {
     this._retryable = true;
   }
 
-  call(...command: unknown[]): null {
+  call(...command: CommandSplat): null {
     const [kwargs, block] = _scanArgs(command);
     command = this._commandBuilder.generate(command, kwargs);
     if (block) (this._blockList ??= [])[this._commandList.length] = block;
@@ -469,7 +471,7 @@ export class Multi {
     return null;
   }
 
-  callOnce(...command: unknown[]): null {
+  callOnce(...command: CommandSplat): null {
     const [kwargs, block] = _scanArgs(command);
     command = this._commandBuilder.generate(command, kwargs);
     this._retryable = false;
@@ -543,7 +545,7 @@ export class Pipeline extends Multi {
     this._timeoutList = null;
   }
 
-  blockingCall(timeout: Timeout, ...command: unknown[]): null {
+  blockingCall(timeout: Timeout, ...command: CommandSplat): null {
     const [kwargs, block] = _scanArgs(command);
     command = this._commandBuilder.generate(command, kwargs);
     this._timeoutList ??= [];
@@ -867,7 +869,7 @@ export class RedisClient {
     );
   }
 
-  async call<T = unknown>(...command: unknown[]): Promise<T> {
+  async call<T = unknown>(...command: CommandSplat): Promise<T> {
     const [kwargs, block] = _scanArgs(command);
     command = this._commandBuilder.generate(command, kwargs);
     const result = await this.ensureConnected({}, (connection) =>
@@ -898,7 +900,7 @@ export class RedisClient {
     }
   }
 
-  async callOnce<T = unknown>(...command: unknown[]): Promise<T> {
+  async callOnce<T = unknown>(...command: CommandSplat): Promise<T> {
     const [kwargs, block] = _scanArgs(command);
     command = this._commandBuilder.generate(command, kwargs);
     const result = await this.ensureConnected({ retryable: false }, (connection) =>
@@ -929,7 +931,7 @@ export class RedisClient {
     }
   }
 
-  async blockingCall<T = unknown>(timeout: Timeout, ...command: unknown[]): Promise<T> {
+  async blockingCall<T = unknown>(timeout: Timeout, ...command: CommandSplat): Promise<T> {
     const [kwargs, block] = _scanArgs(command);
     command = this._commandBuilder.generate(command, kwargs);
     let error: ReadTimeoutError | null = null;

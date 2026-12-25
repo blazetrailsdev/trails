@@ -192,7 +192,7 @@ describe("package sources and marks", () => {
 
 const HELD: Record<string, [Iterable<string>, string]> = {
   inlinedFromBucket: [INLINED_FROM_PACKAGES, "arel csshttprequest rack-contrib"],
-  testGates: [GATE_ENFORCED_PACKAGES, "activerecord"],
+  testGates: [GATE_ENFORCED_PACKAGES, "activerecord redis-client"],
   armThrow: [
     ARM_THROW,
     `abstractcontroller actioncable actioncontroller actiondispatch actionpackversion
@@ -211,7 +211,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
     `abstractcontroller actioncable actioncontroller actiondispatch actionview activemodel
      activerecord activesupport arel bcrypt builder chronic connection-pool csshttprequest
      did-you-mean et-orbi fugit globalid listen marcel mini-magick raabro rack rack-contrib
-     rails-dom-testing trailties useragent zeitwerk`,
+     rails-dom-testing redis-client trailties useragent zeitwerk`,
   ],
   extraSurface: [
     GATED_PACKAGES,
