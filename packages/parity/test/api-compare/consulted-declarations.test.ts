@@ -9,6 +9,7 @@ import {
   ambientKey,
   declarationHashes,
   loadingCache,
+  mergeKey,
 } from "../../lib/api-compare/consulted-declarations.js";
 import {
   currentInputs,
@@ -121,6 +122,27 @@ describe("a cached extraction and its sibling declarations", () => {
     write(dep(file), text);
     expect(await served(entry)).toBe(true);
     expect(extract().package).toEqual(entry.package);
+  });
+
+  it("loads no program when a module no block names exports something new", async () => {
+    const entry = await cache();
+    write(
+      dep("unused"),
+      `${FILES["packages/dep/dist/unused.d.ts"]}\nexport declare const late: 1;`,
+    );
+    expect((await current(entry))!.inputs).toEqual(entry.inputs);
+    expect(loads).toBe(0);
+    expect(extract().package).toEqual(entry.package);
+  });
+
+  it("loads the program when a module a block names exports something new", async () => {
+    const entry = await cache();
+    write(
+      dep("bystander"),
+      `${FILES["packages/dep/dist/bystander.d.ts"]}\nexport declare const late: 1;`,
+    );
+    await current(entry);
+    expect(loads).toBe(1);
   });
 
   it.each([
@@ -395,9 +417,24 @@ describe("ambientKey", () => {
   });
 });
 
+describe("mergeKey", () => {
+  const key = (text: string) => mergeKey("/x.d.ts", text);
+
+  it("covers what a module exports, which ambientKey does not", () => {
+    const before = "export declare const a: number;";
+    const after = `${before}\nexport declare const b: number;`;
+    expect(key(before)).not.toBe(key(after));
+    expect(ambientKey("/x.d.ts", before)).toBe(ambientKey("/x.d.ts", after));
+  });
+
+  it("ignores the types of a module's own declarations", () => {
+    expect(key("export declare const a: number;")).toBe(key("export declare const a: string;"));
+  });
+});
+
 describe("programLoader", () => {
   it.each(["error", "exit"])("loads on a new worker after one ends with %s", async (event) => {
-    const program = { inputs: [], ambience: "", resolutions: {} };
+    const program = { inputs: [], augmented: [], ambience: "", resolutions: {} };
     let started = 0;
     const loader = programLoader(() => {
       const fails = started++ === 0;

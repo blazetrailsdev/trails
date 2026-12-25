@@ -68,6 +68,7 @@ import {
 import { RUBY_COMPAT_RECORDED_NAMES } from "../ruby-compat.js";
 import { callableClassApplyTrap, isExportedAsCallableClass } from "./callable-class.js";
 import {
+  augmentationTargets,
   declarationHashes,
   hashLoadedSet,
   isDeclarationFile,
@@ -250,6 +251,7 @@ export async function entryInputs(
   );
   const loaded = await hashLoadedSet(
     await normalizeReadSet(output.inputs.filter(isLoadedOnly), rootDir, ownRel),
+    new Set(await normalizeReadSet(output.augmented, rootDir)),
     rootDir,
     hashes,
   );
@@ -267,7 +269,7 @@ export async function entryInputs(
 }
 
 /** A package's program as it loads now. */
-export type LoadedProgram = Pick<WorkerOutput, "inputs" | "ambience" | "resolutions">;
+export type LoadedProgram = Pick<WorkerOutput, "inputs" | "augmented" | "ambience" | "resolutions">;
 
 /**
  * The inputs to serve `entry` under, or null when they no longer give the
@@ -347,6 +349,8 @@ interface WorkerOutput {
   inputs: string[];
   /** The subset of `inputs` the checker resolved a module specifier to. */
   consulted: string[];
+  /** The subset of `inputs` in {@link augmentationTargets}. */
+  augmented: string[];
   ambience: string;
   /** {@link programResolutions} of the program. */
   resolutions: Record<string, string>;
@@ -717,6 +721,8 @@ export async function main(
     sharedKey: string | null;
   }
   const pending: PendingExtract[] = [];
+  const started = performance.now();
+  let programs = 0;
 
   const loader = programLoader();
   const serve = async (pkg: string): Promise<void> => {
@@ -736,9 +742,10 @@ export async function main(
     );
     const cachePath = path.join(CACHE_DIR, `${pkg}.json`);
     const currentFor = (cached: CacheEntry) =>
-      currentInputs(cached, ROOT_DIR, dirName, ownRel, shape, inputHashes, () =>
-        loader.load({ package: pkg, srcDir: pkgDir }),
-      );
+      currentInputs(cached, ROOT_DIR, dirName, ownRel, shape, inputHashes, () => {
+        programs++;
+        return loader.load({ package: pkg, srcDir: pkgDir });
+      });
 
     if (!force && fs.existsSync(cachePath)) {
       const cached = parseEntry(fs.readFileSync(cachePath, "utf-8"));
@@ -794,6 +801,7 @@ export async function main(
   } finally {
     await loader.close();
   }
+  const checked = performance.now();
   pending.sort((a, b) => packages.indexOf(a.pkg) - packages.indexOf(b.pkg));
 
   // Pass 2: extract cache misses in parallel via worker threads.
@@ -837,6 +845,12 @@ export async function main(
       manifest.packages[pkg] = data;
     }
   }
+
+  const seconds = (from: number, to: number) => `${((to - from) / 1000).toFixed(1)}s`;
+  console.log(
+    `  ${seconds(started, checked)} checking the cache and loading ${programs} program(s), ` +
+      `${seconds(checked, performance.now())} extracting ${pending.length} package(s).`,
+  );
 
   // Print summary in TS_EXTRACT_PACKAGES order (not extraction order).
   for (const pkg of packages) {
@@ -935,6 +949,7 @@ export function extractPackage(
 export function loadedProgram(program: ts.Program, rootDir: string): LoadedProgram {
   return {
     inputs: program.getSourceFiles().map((sourceFile) => sourceFile.fileName),
+    augmented: augmentationTargets(program).map((sourceFile) => sourceFile.fileName),
     ambience: programAmbience(program, rootDir),
     resolutions: programResolutions(program, rootDir),
   };
