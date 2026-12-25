@@ -7,23 +7,15 @@ import { SOURCES } from "../vendor/sources.ts";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUTPUT = path.join(ROOT, "packages/app-parity/lib/gem-registry.json");
 
-/** `rails` is the gem that only depends on the others, and so is its package. */
 const RAILS = "rails";
 const META_PACKAGE = "packages/trails";
 
-/** The interpreter, which no lockfile names as a gem. */
 const INTERPRETER = "ruby";
 
-/**
- * The gem a vendored package is released as: the `gem` it names, else the
- * directory that holds it in a repository of several gems
- * (`railties/lib/rails`), else the source itself.
- */
 function gemOf(source, pkg) {
   return pkg.gem ?? /^([\w-]+)\/lib\//.exec(pkg.libPath)?.[1] ?? source.name;
 }
 
-/** `v8.1.4.1`, `addressable-2.10.0` and `vite_ruby@3.11.1` hold a version; a commit does not. */
 function versionOf(ref, gem) {
   if (/^[0-9a-f]{40}$/.test(ref)) return null;
   const [, prefix, version] = /^(?:(.+)[@-]|v?)(\d+(?:\.\d+)*)$/.exec(ref) ?? [];
@@ -45,7 +37,6 @@ async function manifests() {
   return found;
 }
 
-/** One line per gem, split only where Prettier would split it. */
 function serialize(registry) {
   const rows = Object.keys(registry)
     .sort()

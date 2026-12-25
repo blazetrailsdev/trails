@@ -61,7 +61,7 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
       ["has_rich_text", "body", { encrypted: true }],
       ["store", "settings", { accessors: ["color", "size"], coder: NON_LITERAL }],
       ["store_accessor", "settings", { keys: ["theme", "font"], prefix: "ui" }],
-      ["serialize", "data", { coder: NON_LITERAL }],
+      ["serialize", "data", { class_name_or_coder: NON_LITERAL }],
       ["include", "Searchable", {}],
       ["include", "Post::Taggable", {}],
       ["has_secure_password", "password", {}],
@@ -148,6 +148,6 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
     ]);
     const all = Object.entries(files).filter(([, { models }]) => Object.keys(models!).length > 0);
     expect(all.every(([file]) => file.startsWith("app/models/"))).toBe(true);
-    expect(all.flatMap(([, { models }]) => Object.values(models!).flat())).toHaveLength(63);
+    expect(all.flatMap(([, { models }]) => Object.values(models!).flat())).toHaveLength(61);
   });
 });

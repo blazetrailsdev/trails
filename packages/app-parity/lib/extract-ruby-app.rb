@@ -8,15 +8,13 @@
 require "json"
 require "prism"
 
-# Reads one macro call into `{ macro:, name:, options:, line: }` rows, one per
-# name it declares. A value that is not a literal is NON_LITERAL.
 class MacroCall
   NON_LITERAL = "<non-literal>"
   CALLBACK = /\A(before|after|around)_\w+\z/
   VALIDATION = /\Avalidates?\z|\Avalidates_\w+\z/
   ASSOCIATIONS = %i[has_many has_one belongs_to has_and_belongs_to_many].freeze
   ATTRIBUTES = %i[
-    delegated_type scope enum has_secure_password has_one_attached has_many_attached
+    scope enum has_secure_password has_one_attached has_many_attached
     has_rich_text store store_accessor serialize
   ].freeze
 
@@ -24,7 +22,6 @@ class MacroCall
     ASSOCIATIONS.include?(name) || ATTRIBUTES.include?(name) || several?(name)
   end
 
-  # The macros whose every positional argument is a name of its own.
   def self.several?(name) = %i[delegate include].include?(name) || name.match?(CALLBACK) || name.match?(VALIDATION)
 
   def initialize(node)
@@ -52,26 +49,22 @@ class MacroCall
 
   def names = @positional.empty? ? [NON_LITERAL] : @positional.map { |node| name_of(node) }
 
-  # The parameter each macro reads a second positional argument into.
   def positional_options
     rest = @positional.drop(1)
     case @macro
     when *ASSOCIATIONS then rest.empty? ? {} : { "scope" => literal(rest.first) }
     when :enum then rest.empty? ? {} : { "values" => literal(rest.first) }
     when :store_accessor then { "keys" => rest.flat_map { |node| literal(node) } }
-    when :serialize then rest.empty? ? {} : { "coder" => literal(rest.first) }
+    when :serialize then rest.empty? ? {} : { "class_name_or_coder" => literal(rest.first) }
     else {}
     end
   end
 
-  # `enum(name, values = nil, **options)` takes the options as the values when
-  # it is given no values (activerecord/lib/active_record/enum.rb).
   def options
     read = pairs(@options)
     @macro == :enum && @positional.one? ? { "values" => read } : read
   end
 
-  # Before Rails 7: `enum status: { draft: 0 }, _prefix: true`.
   def old_enum_rows
     settings, enums = pairs(@options).partition { |key, _| key.start_with?("_") }.map(&:to_h)
     enums.map { |name, values| row(name, { "values" => values }.merge(settings.transform_keys { |key| key.delete_prefix("_") })) }
@@ -159,8 +152,6 @@ class AppVisitor < Prism::Visitor
 
   private
 
-  # Records a `test`, a `scope` or a `class_methods` block, then yields to
-  # visit the call's children.
   def visit_listed_call(node)
     if node.receiver.nil?
       first = node.arguments&.arguments&.first
