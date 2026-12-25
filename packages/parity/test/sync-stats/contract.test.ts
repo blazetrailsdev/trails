@@ -38,30 +38,18 @@ describe("stats sync contract: the parsers trailmap runs", () => {
   it("holds each file as trailmap's recorded commit has it", async () => {
     const { commit, sha256 } = JSON.parse(await readFile(path.join(dir, "source.json"), "utf-8"));
     expect(commit).toMatch(/^[0-9a-f]{40}$/);
-    const files = (await readdir(dir)).filter((file) => file !== "source.json").sort();
-    const hashes = await Promise.all(
-      files.map(async (file) => [
-        file,
-        createHash("sha256")
-          .update(await readFile(path.join(dir, file)))
-          .digest("hex"),
-      ]),
-    );
-    expect(Object.fromEntries(hashes)).toEqual(sha256);
+    expect((await readdir(dir)).sort()).toEqual([...Object.keys(sha256), "source.json"]);
+    for (const [file, hash] of Object.entries(sha256)) {
+      const bytes = await readFile(path.join(dir, file));
+      expect(createHash("sha256").update(bytes).digest("hex"), file).toBe(hash);
+    }
   });
 });
 
-interface Step {
-  name?: string;
-  run?: string;
-  uses?: string;
-  with?: Record<string, string>;
-}
+type Step = { run?: string; uses?: string; with?: Record<string, string> };
+type Job = { name: string; steps: Step[] };
 
-interface Job {
-  name: string;
-  steps: Step[];
-}
+const STEPS = ["api_compare", "api_compare_privates", "api_calls", "test_compare"];
 
 const header = ({ run, uses }: Step) => (run ?? uses ?? "").trim().split("\n")[0];
 
@@ -72,17 +60,14 @@ function missingFromFeed(job: Job): string[] {
   const SUMMARY = "packages/parity/lib/output/package-summary.json";
   const names = classified(job);
   const upload = job.steps.find((step) => step.with?.name === "parity-outputs-${{ github.sha }}");
-  const staged = job.steps.some((step) =>
-    step.run?.includes(`cp ${SUMMARY} "$dir/${path.posix.dirname(SUMMARY)}/"`),
-  );
+  const copy = `cp ${SUMMARY} "$dir/${path.posix.dirname(SUMMARY)}/"`;
   const needs: Record<string, boolean> = {
     "job name": job.name === "Rails API/Test Comparison",
     "parity-outputs-<sha>": upload?.with?.path === "${{ runner.temp }}/parity-outputs/",
-    [SUMMARY]: staged,
+    [SUMMARY]: job.steps.some((step) => step.run?.includes(copy)),
     "compare.ts --privates": job.steps.some((s) => header(s).includes("compare.ts --privates")),
   };
-  for (const step of ["api_compare", "api_compare_privates", "api_calls", "test_compare"])
-    needs[step] = names.filter((name) => name === step).length === 1;
+  for (const step of STEPS) needs[step] = names.filter((name) => name === step).length === 1;
   return Object.keys(needs).filter((need) => !needs[need]);
 }
 
@@ -93,12 +78,7 @@ describe("stats sync contract: the rails-comparison job", () => {
   };
 
   it("has each compare step once, and no other step the classifier takes for one", async () => {
-    expect(classified(await readJob())).toEqual([
-      "api_compare",
-      "api_compare_privates",
-      "api_calls",
-      "test_compare",
-    ]);
+    expect(classified(await readJob())).toEqual(STEPS);
   });
 
   it("gives the sync its job name, its artifact and the privates step's command", async () => {
@@ -110,13 +90,7 @@ describe("stats sync contract: the rails-comparison job", () => {
     const compares = (step: Step) => classifyCompareStep(header(step)) !== null;
     const at = job.steps.findIndex(compares);
     const steps = job.steps.filter((step) => !compares(step));
-    steps.splice(at, 0, { name: "Comparison", run: "pnpm exec parity comparison" });
-    expect(missingFromFeed({ ...job, steps })).toEqual([
-      "compare.ts --privates",
-      "api_compare",
-      "api_compare_privates",
-      "api_calls",
-      "test_compare",
-    ]);
+    steps.splice(at, 0, { run: "pnpm exec parity comparison" });
+    expect(missingFromFeed({ ...job, steps })).toEqual(["compare.ts --privates", ...STEPS]);
   });
 });

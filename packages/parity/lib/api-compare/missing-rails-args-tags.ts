@@ -21,9 +21,10 @@
  * It is deliberately NOT cheaper than converging:
  *   - the shared parser rejects a bare tag and an empty reason
  *     (missing-rails-call-tags.ts, the family's empty-reason contract), and
- *   - the reason is `PERMANENT` alone or `CONVERGEABLE <story-id>`, the two
- *     shapes `parity:api:extra` enforces on `@noRailsEquivalent`. Anything else
- *     is an error.
+ *   - the reason must be `PERMANENT` or `CONVERGEABLE <story-id>`, alone,
+ *     the discipline `parity:api:extra` already enforces on
+ *     `@noRailsEquivalent`. A reason that claims neither is an error, not an
+ *     assumed PERMANENT.
  *
  * Hard rules: no node:* imports, no process.* references, async fs.
  */

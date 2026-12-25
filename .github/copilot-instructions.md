@@ -14,7 +14,7 @@ This is a re-implementation of Rails, not a library inspired by it. When code ha
 - **Decomposition** — if Rails extracts a private helper, so should we, at the Rails name. One Rails method is one TS method.
 - **Member order within the file**, and the file layout itself.
 - **Errors** — same class, same message, same raise site.
-- **No extra abstraction** — no helper, wrapper, indirection layer, or "cleaner" rewrite Rails doesn't have. `pnpm parity:api:extra` measures this; `@noRailsEquivalent <reason>` is the only sanctioned exception.
+- **No extra abstraction** — no helper, wrapper, indirection layer, or "cleaner" rewrite Rails doesn't have. `pnpm parity:api:extra` measures this; `@noRailsEquivalent PERMANENT|CONVERGEABLE <story-id>` is the only sanctioned exception.
 
 Only a genuine TypeScript language shortcoming justifies a deviation, and only after the settled workaround is ruled out (`setX()` where a Ruby `x=` setter must be async, `include()`/`Included<>` and `this`-typed functions for Ruby `include`). "Cleaner in TS", "more idiomatic", and "the tests pass either way" are not language shortcomings.
 

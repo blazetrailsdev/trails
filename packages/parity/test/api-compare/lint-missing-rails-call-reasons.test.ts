@@ -7,6 +7,7 @@ import {
   lintFileText,
   listSourceFiles,
   main,
+  proseReceipts,
 } from "../../lib/api-compare/lint-missing-rails-call-reasons.js";
 
 describe("lintBareConvergeable", () => {
@@ -41,6 +42,15 @@ describe("lintBareConvergeable", () => {
 
   it("ignores comments with no receipt tag", () => {
     expect(lintBareConvergeable("a.ts", "/** CONVERGEABLE */")).toEqual([]);
+  });
+});
+
+describe("proseReceipts", () => {
+  it("counts the PERMANENT receipts with text after the token", () => {
+    const tag = "@noRailsEquivalent PERMANENT";
+    for (const bare of [`/** ${tag} */`, `/** ${tag}. */`, `/**\n * ${tag}\n * @internal\n */`])
+      expect(proseReceipts(bare)).toBe(0);
+    expect(proseReceipts(`/** ${tag} — Ruby core */\n/**\n * ${tag}\n *   (io.c:1)\n */`)).toBe(2);
   });
 });
 

@@ -12,7 +12,6 @@ import {
   collectTaggedEntries,
   classifyReason,
   printClassificationBlock,
-  gateMalformed,
   gateUnclassified,
   gateStale,
   gateFileTagRejections,
@@ -3382,7 +3381,6 @@ describe("buildReport — @noRailsEquivalent tags", () => {
             reason: "public registry seam, no Rails counterpart",
           },
         ],
-        malformedEntries: [],
       },
     });
     expect(report).not.toHaveProperty("allowlist");
@@ -3514,7 +3512,6 @@ describe("buildReport — @noRailsEquivalent tags", () => {
             reason: "duck-typed collaborator shape",
           },
         ],
-        malformedEntries: [],
       },
     });
   });
@@ -3903,8 +3900,7 @@ describe("@noRailsEquivalent — extractor to report", () => {
 
   const DRIVER_ADAPTER = `
     /**
-     * @noRailsEquivalent PERMANENT — Ruby binds exactly one SQLite driver, so
-     * Rails has no class to map a per-driver subclass onto.
+     * @noRailsEquivalent PERMANENT.
      */
     import { SQLite3Adapter } from "./sqlite3-adapter.js";
 
@@ -3956,7 +3952,7 @@ describe("@noRailsEquivalent — extractor to report", () => {
   it("covers top-level functions and the synthesized file module too", () => {
     const report = reportFor(railsWithout(), {
       "sqlite/libsql.ts": `
-        /** @noRailsEquivalent PERMANENT — a driver binding Rails has no file for. */
+        /** @noRailsEquivalent PERMANENT */
         import type { SqliteDriver } from "../sqlite-adapter.js";
 
         export function libsqlDriver(): SqliteDriver | undefined { return undefined; }
@@ -3975,8 +3971,8 @@ describe("@noRailsEquivalent — extractor to report", () => {
   it("fails a file-level reason that states no permanence claim", () => {
     const report = reportFor(railsWithout(), {
       "connection-adapters/libsql-replica-adapter.ts": DRIVER_ADAPTER.replace(
-        "PERMANENT — Ruby",
-        "Ruby",
+        "PERMANENT.",
+        "Ruby binds one driver.",
       ),
     });
     expect(report.tagged.classification.unclassified).toBe(1);
@@ -4027,8 +4023,8 @@ describe("@noRailsEquivalent — extractor to report", () => {
   it("accepts a file-level tag whose reason declares the moved name as a short-name coincidence", () => {
     const report = reportFor(railsWithout([method("sync_replica")]), {
       "connection-adapters/libsql-replica-adapter.ts": DRIVER_ADAPTER.replace(
-        "subclass onto.",
-        "subclass onto. MOVED-BY-SHORT-NAME: syncReplica.",
+        "PERMANENT.",
+        "PERMANENT. MOVED-BY-SHORT-NAME: syncReplica.",
       ),
     });
     expect(report.fileTagRejections).toEqual([]);
@@ -4043,7 +4039,7 @@ describe("@noRailsEquivalent — extractor to report", () => {
       "connection-adapters/libsql-replica-adapter.ts": DRIVER_ADAPTER.replace(
         "syncReplica(): void {}",
         "syncReplica(): void {}\n      pragma(): void {}",
-      ).replace("subclass onto.", "subclass onto. MOVED-BY-SHORT-NAME: syncReplica."),
+      ).replace("PERMANENT.", "PERMANENT. MOVED-BY-SHORT-NAME: syncReplica."),
     });
     expect(report.fileTagRejections).toMatchObject([
       {
@@ -4059,8 +4055,8 @@ describe("@noRailsEquivalent — extractor to report", () => {
   it("rejects a declared name that no longer scores moved, so the declaration only shrinks", () => {
     const report = reportFor(railsWithout(), {
       "connection-adapters/libsql-replica-adapter.ts": DRIVER_ADAPTER.replace(
-        "subclass onto.",
-        "subclass onto. MOVED-BY-SHORT-NAME: syncReplica.",
+        "PERMANENT.",
+        "PERMANENT. MOVED-BY-SHORT-NAME: syncReplica.",
       ),
     });
     expect(report.fileTagRejections).toEqual([
@@ -4088,7 +4084,7 @@ describe("@noRailsEquivalent — extractor to report", () => {
     const report = reportFor(ruby, {
       "connection-adapters/sqlite3-adapter.ts": `
         /**
-         * @noRailsEquivalent PERMANENT — claims a counterpart-free file, wrongly.
+         * @noRailsEquivalent PERMANENT
          */
         import { AbstractAdapter } from "./abstract-adapter.js";
 
@@ -4115,13 +4111,13 @@ describe("@noRailsEquivalent — extractor to report", () => {
     const report = reportFor(railsWithout(), {
       "connection-adapters/libsql-replica-adapter.ts": `
         /**
-         * @noRailsEquivalent PERMANENT — nothing in this file is public.
+         * @noRailsEquivalent PERMANENT
          */
         import { SQLite3Adapter } from "./sqlite3-adapter.js";
 
-        /** @noRailsEquivalent PERMANENT — the declaration, tagged itself. */
+        /** @noRailsEquivalent PERMANENT */
         export class LibSQLReplicaAdapter extends SQLite3Adapter {
-          /** @noRailsEquivalent PERMANENT — the one member, tagged itself. */
+          /** @noRailsEquivalent PERMANENT */
           syncReplica(): void {}
         }
       `,
@@ -4337,7 +4333,7 @@ describe("buildReport — permanence classification", () => {
               extends: [],
               instanceMethods: [
                 method("bar"),
-                { ...method("tsOnlyHelper"), noRailsEquivalent: reason, line: 7 },
+                { ...method("tsOnlyHelper"), noRailsEquivalent: reason },
               ],
               classMethods: [],
             },
@@ -4355,14 +4351,14 @@ describe("buildReport — permanence classification", () => {
   };
 
   it("counts a PERMANENT tag as classified", () => {
-    const c = run("PERMANENT").tagged.classification;
+    const c = run("PERMANENT. JS iteration protocol, no Ruby method to mirror").tagged
+      .classification;
     expect(c).toEqual({
       permanent: 1,
       convergeable: 0,
       unclassified: 0,
       unclassifiedByPackage: {},
       unclassifiedEntries: [],
-      malformedEntries: [],
     });
   });
 
@@ -4376,15 +4372,6 @@ describe("buildReport — permanence classification", () => {
     expect(report.tagged.stale).toEqual([]);
     expect(report.packages[0].totalAllowlisted).toBe(1);
     expect(report.packages[0].totalNovel).toBe(0);
-  });
-
-  it("fails a tag that states its claim in neither shape, naming its file:line", () => {
-    for (const reason of ["PERMANENT", "CONVERGEABLE port-helper", "Rails has no such accessor"])
-      expect(gateMalformed(run(reason).tagged)).toBeNull();
-    expect(gateMalformed(run("PERMANENT. JS iteration protocol").tagged)).toContain(
-      "activemodel  foo.ts:7  tsOnlyHelper: PERMANENT is followed by prose",
-    );
-    expect(gateMalformed(run("CONVERGEABLE").tagged)).toContain("CONVERGEABLE names no story");
   });
 
   it("breaks unclassified tags down by package", () => {
@@ -4431,7 +4418,6 @@ describe("printClassificationBlock", () => {
         unclassified: unclassifiedEntries.length,
         unclassifiedByPackage,
         unclassifiedEntries,
-        malformedEntries: [],
       },
     };
   };
@@ -4483,7 +4469,6 @@ describe("gateUnclassified", () => {
       unclassified: unclassifiedEntries.length,
       unclassifiedByPackage: {},
       unclassifiedEntries,
-      malformedEntries: [],
     },
   });
 
@@ -4532,7 +4517,6 @@ describe("gateStale", () => {
       unclassified: 0,
       unclassifiedByPackage: {},
       unclassifiedEntries: [],
-      malformedEntries: [],
     },
   });
 

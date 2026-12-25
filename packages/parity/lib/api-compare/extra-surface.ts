@@ -41,7 +41,7 @@
  *      because the Ruby extractor reads `lib/` only, so they could never have
  *      a counterpart.
  *   5. Subtract the reasoned exceptions: a declaration carrying a
- *      `@noRailsEquivalent <reason>` JSDoc tag counts as `Allowed` rather
+ *      `@noRailsEquivalent <receipt>` JSDoc tag counts as `Allowed` rather
  *      than extra. Since RFC 0080 the tag is the ONLY such source — the
  *      former extra-surface-allow.json sidecar is gone — and a tag on a name
  *      that no longer flags is STALE and fails the run. The tag is read on
@@ -579,8 +579,6 @@ export interface TaggedEntry {
   tsFile: string;
   name: string;
   reason: string;
-  /** The declaration's line, where the manifest records one. */
-  line?: number;
   /**
    * True when the entry derives from a tagged `interface` DECLARATION rather
    * than from a tag written on this name — i.e. one of its MEMBERS. The
@@ -740,12 +738,7 @@ function staleMovedDeclarations(extras: readonly ExtraName[], reason: string): s
   return [...declaredCoincidentalMovedNames(reason)].filter((n) => !moved.has(n));
 }
 
-import {
-  RECEIPT_SHAPES,
-  classifyReason,
-  receiptDefect,
-  type Permanence,
-} from "./missing-rails-call-tags.js";
+import { classifyReason, type Permanence } from "./missing-rails-call-tags.js";
 import { buildPrivatesReport } from "./privates-surface.js";
 
 export const description = "list public TS names with no Rails counterpart and gate their receipts";
@@ -784,7 +777,6 @@ export function collectTaggedEntries(ts: ApiManifest): TaggedEntry[] {
     reason: string | undefined,
     inherited = false,
     namingShapeReceipt = false,
-    line?: number,
   ): void => {
     if (reason === undefined) return;
     const entry: TaggedEntry = {
@@ -794,7 +786,6 @@ export function collectTaggedEntries(ts: ApiManifest): TaggedEntry[] {
       reason,
       ...(inherited ? { inherited } : {}),
       ...(namingShapeReceipt ? { namingShapeReceipt } : {}),
-      ...(line !== undefined ? { line } : {}),
     };
     const key = allowKeyOf(entry);
     if (seen.has(key)) return;
@@ -809,7 +800,6 @@ export function collectTaggedEntries(ts: ApiManifest): TaggedEntry[] {
       m.noRailsEquivalent,
       m.noRailsEquivalentInherited === true,
       m.name.startsWith("_"),
-      m.line,
     );
   for (const [pkg, tsPkg] of Object.entries(ts.packages)) {
     for (const container of [tsPkg.classes, tsPkg.modules]) {
@@ -1000,8 +990,6 @@ export interface TaggedSummary {
     unclassified: number;
     unclassifiedByPackage: Record<string, number>;
     unclassifiedEntries: TaggedEntry[];
-    /** Tags stating a claim in neither shape of a receipt (`receiptDefect`). */
-    malformedEntries: (TaggedEntry & { defect: string })[];
   };
 }
 
@@ -1055,14 +1043,13 @@ not counted as moved: Rails reopens the module in every file under it, so it
 has no defining \`.rb\`. A binding that declares members stays scored.
 
 Reasoned exceptions: an extra is allowed by tagging its TS declaration
-\`@noRailsEquivalent <reason>\` in JSDoc. Allowed extras are subtracted from the
+\`@noRailsEquivalent PERMANENT|CONVERGEABLE <story-id>\` in JSDoc. Allowed extras are subtracted from the
 novel/moved counts and reported as an "Allowed" total; a tag on a name that no
 longer flags is STALE and fails the run. A reason opening with PERMANENT or
-CONVERGEABLE states its permanence claim; a tag stating neither fails the run,
-and so does \`PERMANENT\` with prose or \`CONVERGEABLE\` without one story id.
+CONVERGEABLE states its permanence claim; a tag stating neither fails the run.
 
 A whole file with no Rails counterpart can carry ONE reason instead: write
-\`@noRailsEquivalent <reason>\` in a JSDoc block at the top of the file, above the
+\`@noRailsEquivalent PERMANENT|CONVERGEABLE <story-id>\` in a JSDoc block at the top of the file, above the
 imports. It covers every otherwise-extra name in that file. The claim is checked,
 not trusted — if a Rails file maps onto it, or any name in it scores as moved
 (the name exists in Rails, just elsewhere), the tag is refused and the run fails.
@@ -3445,15 +3432,10 @@ export function buildReport(
   const claims: Record<Permanence, number> = { permanent: 0, convergeable: 0, unclassified: 0 };
   const unclassifiedEntries: TaggedEntry[] = [];
   const unclassifiedByPackage: Record<string, number> = {};
-  const malformedEntries: TaggedSummary["classification"]["malformedEntries"] = [];
   for (const e of written) {
     const claim = classifyReason(e.reason);
     claims[claim]++;
-    if (claim !== "unclassified") {
-      const defect = receiptDefect(e.reason);
-      if (defect !== null) malformedEntries.push({ ...e, defect });
-      continue;
-    }
+    if (claim !== "unclassified") continue;
     unclassifiedEntries.push(e);
     unclassifiedByPackage[e.package] = (unclassifiedByPackage[e.package] ?? 0) + 1;
   }
@@ -3475,7 +3457,6 @@ export function buildReport(
       unclassified: claims.unclassified,
       unclassifiedByPackage,
       unclassifiedEntries,
-      malformedEntries,
     },
   };
   return {
@@ -3602,23 +3583,6 @@ export function gateUnclassified(tagged: TaggedSummary): string | null {
 }
 
 /**
- * The shape gate, a hard 0 as {@link gateUnclassified} is: a written
- * `@noRailsEquivalent` is `PERMANENT` alone or `CONVERGEABLE <story-id>`.
- */
-export function gateMalformed(tagged: TaggedSummary): string | null {
-  const { malformedEntries } = tagged.classification;
-  if (malformedEntries.length === 0) return null;
-  const at = (e: TaggedEntry): string =>
-    e.line === undefined ? e.tsFile : `${e.tsFile}:${e.line}`;
-  return (
-    `\nextra-surface: ${malformedEntries.length} MALFORMED @noRailsEquivalent tag(s). ` +
-    `${RECEIPT_SHAPES}:\n` +
-    malformedEntries.map((e) => `  - ${e.package}  ${at(e)}  ${e.name}: ${e.defect}`).join("\n") +
-    "\n"
-  );
-}
-
-/**
  * Every failure of `report`'s `@noRailsEquivalent` tags. All of them are
  * collected before exiting: a tree that is both stale and unclassified should
  * report both in one run, not one CI round trip each.
@@ -3632,7 +3596,6 @@ export function tagFailures(report: Report, excludeGlobs: readonly string[] = []
   return [
     ...(excludeGlobs.length === 0 ? [gateStale(report.tagged), gateRedundant(report.tagged)] : []),
     gateUnclassified(report.tagged),
-    gateMalformed(report.tagged),
     gateFileTagRejections(report.fileTagRejections),
   ].filter((message) => message !== null);
 }

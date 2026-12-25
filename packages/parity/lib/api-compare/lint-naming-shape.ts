@@ -247,6 +247,13 @@ export function parseNameStatus(pkg: string, nameStatus: string): Change[] {
   return changes;
 }
 
+/** `text` of the merge base, without what the extractor throws on in a receipt written before its shape was held. */
+export function receiptsUnjudged(text: string): string {
+  return text
+    .replaceAll("@missingRails", "@base")
+    .replace(/(@noRailsEquivalent PERMANENT)\b(?:(?!\*\/|\n[\s*]*(?:@|\n))[^])*/g, "$1 ");
+}
+
 export async function gate(
   baseBranch = "origin/main",
   manifests?: Manifests,
@@ -281,7 +288,7 @@ export async function gate(
     for (const c of changes) {
       if (c.base === null) continue;
       const text = await git(["show", `${ref}:${srcRepo}/${c.base}`]);
-      overrides.set(path.join(srcDir, c.base), text.replaceAll("@missingRails", "@base"));
+      overrides.set(path.join(srcDir, c.base), receiptsUnjudged(text));
     }
     const headRows = debtRows(pkg, label(pkg, rails));
     const baseRows = debtRows(pkg, label(pkg, rails, overrides));

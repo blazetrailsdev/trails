@@ -75,6 +75,14 @@ export function lintBareConvergeable(fileName: string, text: string): string[] {
   return errors;
 }
 
+const RUBY_COMPAT_PROSE_RECEIPTS = 1348;
+
+/** How many `@noRailsEquivalent PERMANENT` receipts of `text` have prose after the token. */
+export function proseReceipts(text: string): number {
+  const prose = /@noRailsEquivalent PERMANENT\b(?![\s.]*(?:\*\/|\n[\s*]*(?:@|\n|\*\/)))/g;
+  return [...text.matchAll(prose)].length;
+}
+
 /** Run `parseJsdoc`'s empty-reason check over one file's JSDoc blocks, and
  *  return the resulting error messages. Each block is parsed independently so
  *  one bare tag doesn't hide the rest of the file. */
@@ -99,15 +107,23 @@ export async function main(_argv: string[] = []): Promise<number> {
   // Sequential: the tree is ~3k files, and fanning every read out at once
   // risks EMFILE for no measurable win (the whole pass is ~1s).
   const errors: string[] = [];
+  let prose = 0;
   for (const abs of files) {
     const rel = path.relative(ROOT_DIR, abs);
     const text = await fs.readFile(abs, "utf-8");
     errors.push(...lintFileText(rel, text), ...lintBareConvergeable(rel, text));
+    if (rel.startsWith("packages/ruby-compat/lib/")) prose += proseReceipts(text);
+  }
+  if (ROOT_PACKAGE_NAME === undefined && prose !== RUBY_COMPAT_PROSE_RECEIPTS) {
+    errors.push(
+      `ruby-compat has ${prose} PERMANENT receipts with prose, not ${RUBY_COMPAT_PROSE_RECEIPTS}: ` +
+        "make a new one bare, or lower RUBY_COMPAT_PROSE_RECEIPTS to the count.",
+    );
   }
   if (errors.length > 0) {
     for (const error of errors) console.error(`parity:api:reasons: ${error}`);
     console.error(
-      `parity:api:reasons: ${errors.length} tag(s) without a reason — see the empty-reason ` +
+      `parity:api:reasons: ${errors.length} receipt error(s) — see the empty-reason ` +
         "contract in the tasks repo's archive/trails-docs/infrastructure/api-build-stub-generation-plan.md.",
     );
     return 1;

@@ -95,17 +95,15 @@ export function regenerateArtifact(
 }
 
 /**
- * Whether `artifactPath` describes other sources than the tree's.
+ * Whether `artifactPath` predates the sources it describes.
  *
- * The companion to the forced regeneration above, for the runs that skip it:
+ * The companion to the forced regeneration above, for the runs that skip it —
  * `--no-regen`, API_COMPARE_SKIP_REGEN=1, or CI. Those gate whatever is on
- * disk, and the rows of an artifact of a tree that no longer exists are neither
- * reproducible nor falsifiable.
- *
- * An artifact is derived from the `ts-api.json` beside it, so it is stale when
- * that manifest was written after it, or no longer matches the source digest
- * recorded for it (see `manifestIsStale`). Only an artifact with no manifest
- * beside it is judged by the mtimes of the sources.
+ * disk, and an artifact older than a compared source describes a tree that no
+ * longer exists: its rows are neither reproducible nor falsifiable. It is derived
+ * from the `ts-api.json` beside it, so it is stale when that was written later or
+ * no longer matches the source digest recorded for it (see `manifestIsStale`).
+ * Only an artifact with no `ts-api.json` beside it is judged by source mtimes.
  */
 export async function artifactIsStale(
   artifactPath: string,

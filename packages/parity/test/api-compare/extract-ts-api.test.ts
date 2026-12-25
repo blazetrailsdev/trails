@@ -399,7 +399,7 @@ describe("harvestObjectLiteralMethods", () => {
     const methods = objectLiteralMethods(
       `/**
        * @internal
-       * @noRailsEquivalent PERMANENT — a language fact.
+       * @noRailsEquivalent PERMANENT
        */
       function receipted(a: number): void {}
       /** @internal */
@@ -410,12 +410,12 @@ describe("harvestObjectLiteralMethods", () => {
         viaProperty: receipted,
         /**
          * @internal
-         * @noRailsEquivalent PERMANENT — a language fact.
+         * @noRailsEquivalent PERMANENT
          */
         receiptOnProperty: hidden,
         /**
          * @internal
-         * @noRailsEquivalent PERMANENT — a language fact.
+         * @noRailsEquivalent PERMANENT
          */
         inline(a: number): void {},
       };`,
@@ -429,9 +429,7 @@ describe("harvestObjectLiteralMethods", () => {
       inline: false,
     });
     for (const name of ["receipted", "viaProperty", "receiptOnProperty", "inline"]) {
-      expect(methods.find((m) => m.name === name)!.noRailsEquivalent).toBe(
-        "PERMANENT — a language fact.",
-      );
+      expect(methods.find((m) => m.name === name)!.noRailsEquivalent).toBe("PERMANENT");
     }
   });
 
@@ -5062,8 +5060,8 @@ describe("extractFromProgram — @internal JSDoc on class members", () => {
 });
 
 describe("extractFromProgram — @noRailsEquivalent beats @internal (RFC 0121)", () => {
-  const R = "@internal\n         * @noRailsEquivalent PERMANENT — a language fact.";
-  const REASON = "PERMANENT — a language fact.";
+  const R = "@internal\n         * @noRailsEquivalent PERMANENT";
+  const REASON = "PERMANENT";
 
   it("clears internal on a receipted top-level function and exported const", () => {
     const info = extractFromFiles("/p", {
@@ -5391,8 +5389,7 @@ describe("extractFromProgram — file-level @noRailsEquivalent JSDoc", () => {
         /**
          * SQLite adapter backed by the \`libsql\` client.
          *
-         * @noRailsEquivalent PERMANENT — Ruby binds exactly one SQLite driver,
-         * so Rails has no class to map a per-driver subclass onto.
+         * @noRailsEquivalent PERMANENT
          */
         import { SQLite3Adapter } from "./sqlite3-adapter.js";
 
@@ -5401,23 +5398,19 @@ describe("extractFromProgram — file-level @noRailsEquivalent JSDoc", () => {
       "sqlite3-adapter.ts": `export class SQLite3Adapter {}`,
     });
     expect(info.fileNoRailsEquivalent).toEqual({
-      "libsql-adapter.ts":
-        "PERMANENT — Ruby binds exactly one SQLite driver, so Rails has no class to " +
-        "map a per-driver subclass onto.",
+      "libsql-adapter.ts": "PERMANENT",
     });
   });
 
   it("leaves the leading block of an import-less file as its declaration's tag", () => {
     const info = extractFromFiles("/p", {
       "connection-pool.ts": `
-        /** @noRailsEquivalent PERMANENT — Rails nests this class inside NullPool */
+        /** @noRailsEquivalent PERMANENT */
         export class NullConfig {}
       `,
     });
     expect(info.fileNoRailsEquivalent).toEqual({});
-    expect(classOf(info, "NullConfig").noRailsEquivalent).toBe(
-      "PERMANENT — Rails nests this class inside NullPool",
-    );
+    expect(classOf(info, "NullConfig").noRailsEquivalent).toBe("PERMANENT");
   });
 
   it("rejects a file-level reason truncated by a bare @word in its prose", () => {
@@ -5443,8 +5436,7 @@ describe("extractFromProgram — file-level @noRailsEquivalent JSDoc", () => {
         /**
          * Ruby truthiness, for ports of Ruby conditionals.
          *
-         * @noRailsEquivalent PERMANENT — a language primitive JS disagrees with
-         * for "", 0 and NaN.
+         * @noRailsEquivalent PERMANENT
          */
 
         /** Only \`nil\` and \`false\` are falsey in Ruby. */
@@ -5454,7 +5446,7 @@ describe("extractFromProgram — file-level @noRailsEquivalent JSDoc", () => {
       `,
     });
     expect(info.fileNoRailsEquivalent).toEqual({
-      "ruby-truthy.ts": 'PERMANENT — a language primitive JS disagrees with for "", 0 and NaN.',
+      "ruby-truthy.ts": "PERMANENT",
     });
   });
 
@@ -5480,35 +5472,50 @@ describe("extractFromProgram — file-level @noRailsEquivalent JSDoc", () => {
       "libsql-adapter.ts": `
         import { SQLite3Adapter } from "./sqlite3-adapter.js";
 
-        /** @noRailsEquivalent PERMANENT — bound to the class, not to the file */
+        /** @noRailsEquivalent PERMANENT */
         export class LibSQLAdapter extends SQLite3Adapter {}
       `,
       "sqlite3-adapter.ts": `export class SQLite3Adapter {}`,
     });
     expect(info.fileNoRailsEquivalent).toEqual({});
-    expect(classOf(info, "LibSQLAdapter").noRailsEquivalent).toBe(
-      "PERMANENT — bound to the class, not to the file",
-    );
+    expect(classOf(info, "LibSQLAdapter").noRailsEquivalent).toBe("PERMANENT");
   });
 });
 
-describe("mid-line tag mentions in a receipted comment", () => {
+describe("mid-line tag mentions in reason prose", () => {
   it("reads a ruby-compat receipt that names its MRI source as the bare token", () => {
     const source = {
       "s.ts": "/** @noRailsEquivalent PERMANENT — `String#chomp` */\nexport class S {}",
     };
     const reasonIn = (dir: string) => classOf(extractFromFiles(dir, source), "S").noRailsEquivalent;
     expect(reasonIn("/p/packages/ruby-compat/lib")).toBe("PERMANENT");
-    expect(reasonIn("/p/packages/arel/lib")).toBe("PERMANENT — `String#chomp`");
+    expect(() => reasonIn("/p/packages/arel/lib")).toThrow(
+      /is malformed: .*s\.ts:1 — PERMANENT is/,
+    );
   });
 
-  it("mints no @noRailsEquivalent from a mention above a @missingRailsCall receipt", () => {
+  it("rejects a malformed receipt on every tagged declaration, a namesake's included", () => {
+    const bad = "\n/** @noRailsEquivalent PERMANENT: prose */\n";
+    const good = "\n/** @noRailsEquivalent PERMANENT */\n";
+    for (const [line, text] of [
+      [4, `export class A {${good}go() {} } export class B {${bad}go() {} }`],
+      [2, `${bad}export class C {}`],
+      [2, `${bad}export interface I { a(): void }`],
+      [2, `${bad}export const K = 1;`],
+      [2, `${bad}import "./x.js";\nexport class D {}`],
+    ] as const)
+      expect(() => extractFromFiles("/p", { "s.ts": text }), text).toThrow(
+        `/p/s.ts:${line} — PERMANENT is followed by prose`,
+      );
+  });
+
+  it("mints no @noRailsEquivalent from a mention", () => {
     const info = extractFromSource(`
       class Foo {
         /**
-         * trails generates the readers at the end of every schema load (tagged
-         * by hand, @noRailsEquivalent against docs/porting/attribute-readers.md).
-         * @missingRailsCall has_attribute? — PERMANENT
+         * has_attribute?: trails generates the readers at the
+         *   end of every schema load (tagged @noRailsEquivalent against docs/porting/attribute-readers.md's
+         *   "Generated attribute readers are properties").
          */
         aliasAttributeMethodDefinition(): void {}
       }
@@ -5517,13 +5524,12 @@ describe("mid-line tag mentions in a receipted comment", () => {
     expect(method.noRailsEquivalent).toBeUndefined();
   });
 
-  it("mints no @internal from a mention above a @missingRailsCall receipt", () => {
+  it("mints no @internal from a mention", () => {
     const info = extractFromSource(`
       class Foo {
         /**
-         * The seam this replaces is the wiring one, which is why it carries
-         * the tag @internal rather than a name.
-         * @missingRailsCall attribute_types — PERMANENT
+         * attribute_types: the seam this replaces is
+         *   the wiring one, which is why it carries @internal rather than a name.
          */
         registerModel(): void {}
       }
@@ -5536,9 +5542,9 @@ describe("mid-line tag mentions in a receipted comment", () => {
     const info = extractFromSource(`
       class Foo {
         /**
-         * The readers are generated at schema load, tagged
+         * has_attribute?: the readers are generated
+         *   at schema load, tagged
          *   @noRailsEquivalent against CLAUDE.md's ratified rule.
-         * @missingRailsCall has_attribute? — PERMANENT
          */
         aliasAttributeMethodDefinition(): void {}
       }
@@ -5547,13 +5553,12 @@ describe("mid-line tag mentions in a receipted comment", () => {
     expect(method.noRailsEquivalent).toBeUndefined();
   });
 
-  it("mints no @missingRailsArgs from a mention above a @missingRailsCall receipt", () => {
+  it("mints no @missingRailsArgs from a mention", () => {
     const info = extractFromSource(`
       class Foo {
         /**
-         * The shape differs, but a tag of the @missingRailsArgs family would be
-         * the wrong one here.
-         * @missingRailsCall type_for_attribute — PERMANENT
+         * type_for_attribute: the shape differs, but a
+         *   tag of the @missingRailsArgs family would be the wrong one here.
          */
         typeForAttribute(): void {}
       }
@@ -5620,7 +5625,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
   it("records the reason on a tagged object-literal module", () => {
     const info = extractFromFiles("/p", {
       "quoting.ts": `
-        /** @noRailsEquivalent PERMANENT adapter-free quoting crutch */
+        /** @noRailsEquivalent PERMANENT */
         export const AbstractSchemaQuoter = {
           quoteColumnName(name: string): string { return name; },
         };
@@ -5630,9 +5635,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
         };
       `,
     });
-    expect(info.modules["quoting.ts:AbstractSchemaQuoter"].noRailsEquivalent).toBe(
-      "PERMANENT adapter-free quoting crutch",
-    );
+    expect(info.modules["quoting.ts:AbstractSchemaQuoter"].noRailsEquivalent).toBe("PERMANENT");
     expect(info.modules["quoting.ts:OtherQuoter"].noRailsEquivalent).toBeUndefined();
   });
 
@@ -6305,14 +6308,14 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
   it("accepts a CONVERGEABLE tag whose first token is a story id, and a bare PERMANENT", () => {
     const info = extractFromFiles("/p", {
       "seams.ts": `
-        /** @noRailsEquivalent CONVERGEABLE port-the-seam — the reason */
+        /** @noRailsEquivalent CONVERGEABLE port-the-seam */
         export class Seam {}
         /** @noRailsEquivalent PERMANENT */
         export class Fact {}
       `,
     });
     const reasons = Object.values(info.classes).map((c) => c.noRailsEquivalent);
-    expect(reasons).toEqual(["CONVERGEABLE port-the-seam — the reason", "PERMANENT"]);
+    expect(reasons).toEqual(["CONVERGEABLE port-the-seam", "PERMANENT"]);
   });
 
   it("throws when the tag carries no reason", () => {

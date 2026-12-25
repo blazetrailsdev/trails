@@ -93,9 +93,12 @@ at the call site — the call-ARGUMENT twin of `@missingRailsCall`.
 
 **A receipt has two shapes and no prose**: `PERMANENT` alone, or
 `CONVERGEABLE` and one story id. A tag that claims neither, a `CONVERGEABLE`
-that names no story, and either token followed by more text are errors: of the
-extraction on the two call tags, and of `pnpm parity:api:extra:gate` on
-`@noRailsEquivalent`. Each names the `file:line`.
+that names no story, and either token followed by more text are errors that name
+the `file:line`: `pnpm parity:api:extra:gate` reports a `@noRailsEquivalent` that
+claims neither, and the extraction (`pnpm parity:api`) throws on the rest.
+ruby-compat's receipts that name their MRI source after `PERMANENT` are read as the
+bare token until `ruby-compat-receipts-are-bare-permanent` rewrites them;
+`pnpm parity:api:reasons` holds their number, which only shrinks.
 
 **An arm or call your body ADDS to Rails'** — a branch Rails' method does
 not take, or a call it does not make — is invisible to both call gates, which
@@ -229,7 +232,7 @@ it red, and the fix is to remove the name — never to raise the mark.
 `pnpm parity:api:extra:tighten`, which writes each dimension DOWN and never
 up. There is **no reseed**. The gate also fails on what CI's extra-surface
 report fails on: a `@noRailsEquivalent` tag that is stale, redundant (on a name
-the scorer already allows), in neither shape of a receipt, or at the top of a file
+the scorer already allows), without a permanence claim, or at the top of a file
 Rails has. Three regimes exist, and the mark file is the
 record of which package is in which:
 
