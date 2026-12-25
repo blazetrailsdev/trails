@@ -3,6 +3,7 @@
   "compilerOptions": {
     "composite": false,
     "noEmit": true,
+    "types": ["node"],
     "paths": {
       "@blazetrails/actionpack": ["../lib/index.ts"],
       "@blazetrails/actionview/rails-dom-testing/*": [

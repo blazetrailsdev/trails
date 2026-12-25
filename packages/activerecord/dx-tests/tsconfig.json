@@ -3,6 +3,7 @@
   "compilerOptions": {
     "composite": false,
     "noEmit": true,
+    "types": ["node"],
     "paths": {
       "@blazetrails/activerecord/enum": ["../lib/enum.ts"],
       "@blazetrails/activerecord/connection-adapters/*.js": ["../lib/connection-adapters/*.ts"],

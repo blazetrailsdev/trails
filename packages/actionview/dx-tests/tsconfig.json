@@ -3,6 +3,7 @@
   "compilerOptions": {
     "composite": false,
     "noEmit": true,
+    "types": ["node"],
     "paths": {
       "@blazetrails/actionview": ["../lib/index.ts"],
       "@blazetrails/rack-session": ["../../rack-session/lib/index.ts"],
