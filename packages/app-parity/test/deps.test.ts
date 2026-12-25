@@ -61,6 +61,15 @@ describe("deps", () => {
     await expect(compareGems(import.meta.dirname)).rejects.toThrow("the deps surface needs");
   });
 
+  it("has no blocker for any gem `rails new` can add but trilogy", async () => {
+    const gems =
+      "bcrypt bootsnap brakeman bundler-audit capybara cssbundling-rails dartsass-rails debug image_processing importmap-rails jbuilder jsbundling-rails kamal mysql2 pg propshaft puma rack-cors rails redis rubocop-rails-omakase selenium-webdriver solid_cable solid_cache solid_queue sqlite3 stimulus-rails tailwindcss-rails thruster turbo-rails tzinfo-data web-console".split(
+        " ",
+      );
+    const rows = classifyGems({ gems: new Map(), direct: new Set(gems) }, await loadGemRegistry());
+    expect(rows.filter((r) => r.status === "unported")).toEqual([]);
+  });
+
   it("has a current gem registry", () => {
     execFileSync("node", [path.join(ROOT, "scripts/gem-registry.mjs"), "--check"]);
   });
