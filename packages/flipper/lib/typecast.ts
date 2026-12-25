@@ -36,7 +36,7 @@ export class Typecast {
   );
 
   static toBoolean(value: unknown): boolean {
-    return !!this.TRUTH_MAP.get(value);
+    return !!this.TRUTH_MAP.get(value instanceof Uint8Array ? stringValue(value) : value);
   }
 
   static toInteger(value: unknown): number | bigint {

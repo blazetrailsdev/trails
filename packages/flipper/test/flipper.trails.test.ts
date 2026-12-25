@@ -90,16 +90,16 @@ describe("Typecast", () => {
 
   it("round trips non-ASCII text and bytes that are not UTF-8 through gzip", () => {
     const { Typecast } = Flipper;
-    expect(Typecast.fromGzip(Typecast.toGzip("café 日本"))).toBe("café 日本");
-    const bytes = Uint8Array.of(97, 255);
-    expect(Typecast.fromGzip(Typecast.toGzip(bytes))).toEqual(bytes);
+    for (const source of ["café 日本", Uint8Array.of(97, 255)])
+      expect(Typecast.fromGzip(Typecast.toGzip(source))).toEqual(source);
   });
 
   it("converts a Hash to a set of pairs and bytes to an Integer, and raises without empty?", () => {
     const { Typecast } = Flipper;
     expect(Typecast.toSet({ a: 1 })).toEqual(new Set([["a", 1]]));
     expect(Typecast.toSet(new Map([["a", 1]]))).toEqual(new Set([["a", 1]]));
-    expect(Typecast.toNumber(Uint8Array.of(0x31))).toBe(1);
+    const one = Uint8Array.of(0x31);
+    expect([Typecast.toNumber(one), Typecast.toBoolean(one)]).toEqual([1, true]);
     const subject = (value: unknown) => () => Typecast.toSet(value as never);
     expect(subject(1)).toThrow("undefined method 'empty?' for an instance of Integer");
     expect(subject(true)).toThrow("undefined method 'empty?' for true");
