@@ -222,7 +222,7 @@ describe("EncryptedAttributeType#deserialize — a string Rails wrote in another
   it("keeps bytes that are not ASCII, and a binary column's bytes", () => {
     const type = new EncryptedAttributeType({ scheme: new Scheme({}) });
     const bytes = new Uint8Array([0x41, 0xff]);
-    expect(type.deserialize(encrypted(bytes, "ASCII-8BIT"))).not.toBe("A\ufffd");
+    expect(type.deserialize(encrypted(bytes, "ASCII-8BIT"))).toBeInstanceOf(Uint8Array);
 
     const binary = new EncryptedAttributeType({
       scheme: new Scheme({}),
@@ -230,5 +230,11 @@ describe("EncryptedAttributeType#deserialize — a string Rails wrote in another
     });
     const stored = binary.serialize(new Uint8Array([0x41, 0x42]));
     expect(binary.deserialize(stored)).not.toBeTypeOf("string");
+  });
+
+  it("keeps UTF-16 bytes that are all below 0x80", () => {
+    const type = new EncryptedAttributeType({ scheme: new Scheme({}) });
+    const bytes = new Uint8Array([0x41, 0x00, 0x42, 0x00]);
+    expect(type.deserialize(encrypted(bytes, "UTF-16LE"))).toBeInstanceOf(Uint8Array);
   });
 });
