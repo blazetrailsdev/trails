@@ -5,13 +5,13 @@ import { rbModAncestors } from "@blazetrails/ruby-compat/include";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import {
-  rbFSend,
   rbModName,
   rbModToS,
   rbObjIvarDefined,
   rbObjRespondTo,
   rbSingletonClass,
 } from "@blazetrails/ruby-compat/object";
+import { rbStrSend } from "@blazetrails/ruby-compat/string/method-table";
 import { isMethodDefined, type HelperScope } from "../helper-module.js";
 import type { Machine } from "../machine.js";
 import type { StateName } from "../namespaces.js";
@@ -146,7 +146,7 @@ export const Utilities = {
   /** @internal */
   pluralize(this: Machine, word: string): string {
     if (rbObjRespondTo(word, "pluralize")) {
-      return rbFSend(word, "pluralize") as string;
+      return rbStrSend(word, "pluralize")[0] as string;
     } else {
       return `${word}s`;
     }
