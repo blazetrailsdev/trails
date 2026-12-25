@@ -121,7 +121,7 @@ is generated from), `unported-files/`, and the manifest writer.
 
 `unported-files/` assembles the exclusion register. Its entries live in the
 package they describe, under `unportedFiles` in `packages/<pkg>/parity.config.ts`
-(so `packages/html-sanitizer`'s holds crass's, loofah's and
+(so `packages/html-sanitizer`'s holds loofah's and
 rails-html-sanitizer's), plus the root `parity/unscoped.ts`
 for the entries that carry no `package` (those match across every package —
 that is what "unscoped" means, and it is why they cannot be filed under a

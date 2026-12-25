@@ -94,6 +94,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
     collapse: ["app/controllers/letter-opener-web", "app/models/letter-opener-web"],
     siblings: true,
   },
+  crass: { root: "Crass", siblings: true },
   i18n: { root: "I18n", siblings: true },
   listen: { root: "Listen" },
   mail: { root: "Mail", collapse: ["fields", "elements"] },

@@ -1,0 +1,47 @@
+{
+  "name": "@blazetrails/crass",
+  "version": "0.1.0-alpha0.18",
+  "description": "CSS parser for Trails, mirroring Ruby's crass",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/crass"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/crass#readme",
+  "type": "module",
+  "main": "dist/crass.js",
+  "types": "dist/crass.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/crass.d.ts",
+      "default": "./dist/crass.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "dependencies": {
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "crass",
+      "ref": "v1.0.10",
+      "sha": "9734c116017532ec9466d772ee86984a9c42c10f"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

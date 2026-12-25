@@ -1,5 +1,6 @@
 import { Scanner } from "./scanner.js";
 
+/** @noRailsEquivalent PERMANENT */
 export interface Node {
   node: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -580,3 +581,6 @@ export class Tokenizer {
     return text[0] === "\\" && text[1] !== "\n";
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Tokenizer, null, "Crass::Tokenizer"]]);

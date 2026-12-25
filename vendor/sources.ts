@@ -865,6 +865,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       {
         name: "crass",
         libPath: "lib/crass",
+        libEntryFile: "lib/crass.rb",
         testPath: "test",
         compareTests: true,
       },

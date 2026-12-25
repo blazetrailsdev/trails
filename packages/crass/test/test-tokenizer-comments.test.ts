@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { Crass } from "../../lib/crass.js";
-import { Tokenizer } from "../../lib/crass/tokenizer.js";
+import { Crass } from "../lib/crass.js";
+import { Tokenizer } from "../lib/tokenizer.js";
 
 const COMMENT_COUNT = 50_000;
 

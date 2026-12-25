@@ -23,7 +23,7 @@ describe("package.json mirrors fields", () => {
   it("lists every source of a package built from several", async () => {
     const expected = await expectedMirrors();
     expect(expected.get("html-sanitizer")?.map((m) => m.source)).toEqual(
-      expect.arrayContaining(["crass", "loofah", "rails-html-sanitizer"]),
+      expect.arrayContaining(["loofah", "rails-html-sanitizer"]),
     );
     for (const mirrors of expected.values())
       for (const m of mirrors ?? []) expect(m.sha).toMatch(/^[0-9a-f]{40}$/);

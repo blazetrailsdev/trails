@@ -33,6 +33,7 @@
       "@blazetrails/did-you-mean": ["../../did-you-mean/lib/index.ts"],
       "@blazetrails/tse-compiler": ["../../tse-compiler/lib/index.ts"],
       "@blazetrails/builder": ["../../builder/lib/builder.ts"],
+      "@blazetrails/crass": ["../../crass/lib/crass.ts"],
       "@blazetrails/html-sanitizer": ["../../html-sanitizer/lib/index.ts"],
       "@blazetrails/msgpack": ["../../msgpack/lib/index.ts"],
       "@blazetrails/rack": ["../../rack/lib/index.ts"],

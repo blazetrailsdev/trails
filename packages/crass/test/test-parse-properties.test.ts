@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { Parser as CP } from "../../lib/crass/parser.js";
+import { Parser as CP } from "../lib/parser.js";
 import { assertTokens } from "./support/common.js";
-import { type TokenizerOptions } from "../../lib/crass/tokenizer.js";
+import { type TokenizerOptions } from "../lib/tokenizer.js";
 
 describe("Crass::Parser", () => {
   describe("#parse_properties", () => {

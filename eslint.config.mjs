@@ -1630,6 +1630,7 @@ export default defineConfig(
       "packages/arel/**/*.{ts,tsx,mts,cts}",
       "packages/builder/**/*.{ts,tsx,mts,cts}",
       "packages/chronic/**/*.{ts,tsx,mts,cts}",
+      "packages/crass/**/*.{ts,tsx,mts,cts}",
       "packages/date/**/*.{ts,tsx,mts,cts}",
       "packages/devise/**/*.{ts,tsx,mts,cts}",
       "packages/devise-i18n/**/*.{ts,tsx,mts,cts}",

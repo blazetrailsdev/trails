@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { Crass } from "../../lib/crass.js";
-import { Parser as CP } from "../../lib/crass/parser.js";
+import { Crass } from "../lib/crass.js";
+import { Parser as CP } from "../lib/parser.js";
 
 describe("Crass", () => {
   it("parse_properties() should call Crass::Parser.parse_properties", () => {

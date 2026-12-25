@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 
-import { Tokenizer as CT, type Node, type TokenizerOptions } from "../../../lib/crass/tokenizer.js";
+import { Tokenizer as CT, type Node, type TokenizerOptions } from "../../lib/tokenizer.js";
 
 export function assertTokens(
   input: string,

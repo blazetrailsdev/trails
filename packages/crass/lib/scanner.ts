@@ -94,3 +94,6 @@ export class Scanner {
     return match;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Scanner, null, "Crass::Scanner"]]);

@@ -90,6 +90,7 @@ export const GATED_PACKAGES = enrolledHere([
   "oauth2",
   "snaky-hash",
   "auth-sanitizer",
+  "crass",
   "lograge",
   "lines",
   "logstash-event",

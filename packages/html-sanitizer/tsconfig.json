@@ -8,6 +8,7 @@
   "include": ["lib"],
   "references": [
     { "path": "../activesupport" },
+    { "path": "../crass" },
     { "path": "../nokogiri" },
     { "path": "../ruby-compat" }
   ]

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { Parser as CP } from "../../lib/crass/parser.js";
-import { Tokenizer as CT } from "../../lib/crass/tokenizer.js";
+import { Parser as CP } from "../lib/parser.js";
+import { Tokenizer as CT } from "../lib/tokenizer.js";
 
 const TWO_BYTE = "\u00e9";
 const THREE_BYTE = "\u20ac";

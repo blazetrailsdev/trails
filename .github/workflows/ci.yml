@@ -957,7 +957,7 @@ jobs:
         run: pnpm vendor:fetch --source mime-types-data
       - if: needs.changes.outputs.unit_packages == '' || contains(needs.changes.outputs.unit_packages, 'packages/nokogiri')
         run: pnpm vendor:fetch --source nokogiri
-      - if: needs.changes.outputs.unit_packages == '' || contains(needs.changes.outputs.unit_packages, 'packages/html-sanitizer')
+      - if: needs.changes.outputs.unit_packages == '' || contains(needs.changes.outputs.unit_packages, 'packages/crass')
         run: pnpm vendor:fetch --source crass
       - if: (needs.changes.outputs.unit_packages == '' || contains(needs.changes.outputs.unit_packages, 'packages/activejob')) && matrix.shard == 1
         env:
@@ -991,6 +991,7 @@ jobs:
           packages/omniauth-openid
           packages/omniauth-oauth2
           packages/oauth2
+          packages/crass
           packages/html-sanitizer
           packages/i18n
           packages/mail
@@ -1406,6 +1407,7 @@ jobs:
           packages/msgpack
           packages/net-smtp
           packages/nokogiri
+          packages/crass
           packages/html-sanitizer
           packages/raabro
           packages/connection-pool

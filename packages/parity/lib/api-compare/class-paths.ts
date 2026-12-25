@@ -223,6 +223,7 @@ const SEATED_PACKAGES = new Set([
   "vite-assets",
   "vite-trails",
   "warden",
+  "crass",
   "controller-testing",
   "hashie",
   "omniauth",

@@ -205,6 +205,7 @@ export const ROWLESS_PACKAGES = trailsOnly([
   "oauth2",
   "snaky-hash",
   "auth-sanitizer",
+  "crass",
   "lograge",
   "lines",
   "logstash-event",

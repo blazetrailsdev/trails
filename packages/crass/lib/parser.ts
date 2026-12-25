@@ -992,3 +992,6 @@ export class Parser {
     return string.replace(/^[\t\n\v\f\r \0]+|[\t\n\v\f\r \0]+$/g, "");
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Parser, null, "Crass::Parser"]]);
