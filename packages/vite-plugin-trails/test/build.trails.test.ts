@@ -251,21 +251,24 @@ console.log(JSON.stringify([String(Trails.application.config.root), TopLevel.Pos
   );
 
   it.each([
-    ["cloudflare-worker", "worker/index.ts", "worker.js"],
-    ["serverless-lambda", "serverless/lambda.ts", "handler.mjs"],
+    ["cloudflare-worker", "worker/index.ts", "worker.js", ["en", "fr", "ru"]],
+    ["serverless-lambda", "serverless/lambda.ts", "handler.mjs", null],
   ])(
     "boots the %s bundle where no application file exists",
-    async (target, entry, output) => {
+    async (target, entry, output, availableLocales) => {
       await mkdir(join(root, entry, ".."), { recursive: true });
+      for (const name of ["trails-i18n", "devise-i18n"])
+        await symlink(join(pkg, "..", name), join(root, "node_modules/@blazetrails", name));
       const application = join(root, "config/application.ts");
       const setting = 'this.config.x.boot.setting = "set at boot";';
       await writeFile(
         application,
-        `import "guest";\n${await readFile(application, "utf8")}`.replace(
+        `import "guest";\nimport "@blazetrails/devise-i18n";\n${await readFile(application, "utf8")}`.replace(
           setting,
           `${setting}
     this.config.activeStorage.service = "local";
-    this.config.actionMailbox.ingress = "mandrill";`,
+    this.config.actionMailbox.ingress = "mandrill";
+    this.config.i18n.availableLocales = ${JSON.stringify(availableLocales)};`,
         ),
       );
       const guest = join(root, "node_modules/guest");
@@ -276,13 +279,28 @@ console.log(JSON.stringify([String(Trails.application.config.root), TopLevel.Pos
       );
       await writeFile(
         join(guest, "index.js"),
-        `import { Engine } from "@blazetrails/trailties/engine";
+        `import { Dir, TopLevel } from "@blazetrails/ruby-compat";
+import { Engine } from "@blazetrails/trailties/engine";
+import { Trailtie } from "@blazetrails/trailties/trailtie";
 export class Guest extends Engine {
   static {
     Engine.register(this, import.meta.dirname);
   }
 }
+export class GuestTrailtie extends Trailtie {
+  static {
+    Trailtie.register(this);
+    this.initializer("guest-locales", () => {
+      TopLevel.I18n.loadPath().push(...Dir.glob(import.meta.dirname + "/translations/*.js"));
+    });
+  }
+}
 `,
+      );
+      await mkdir(join(guest, "translations"));
+      await writeFile(
+        join(guest, "translations/fr.js"),
+        'export const fr = { guest: { pushed: "depuis le trailtie" } };\n',
       );
       await writeFile(
         join(guest, "config/initializers/guest.js"),
@@ -320,6 +338,15 @@ export default {
     if (pathname === "/locales") {
       const { I18n } = TopLevel;
       return new Response([I18n.t("guest.hello"), I18n.t("host.hello"), I18n.t("host.hello", { locale: "fr" })].join());
+    }
+    if (pathname === "/trailtie-locales") {
+      const { I18n } = TopLevel;
+      return new Response([
+        I18n.t("guest.pushed", { locale: "fr" }),
+        I18n.t("errors.messages.blank", { locale: "fr" }),
+        ...[1, 2, 5].map((count) => I18n.t("datetime.distance_in_words.x_days", { count, locale: "ru" })),
+        I18n.t("devise.confirmations.confirmed", { locale: "fr" }),
+      ].join());
     }
     if (pathname === "/zone")
       return new Response(TopLevel.TZInfo.DataSource.get().getTimezoneInfo("Europe/London").identifier);
@@ -369,6 +396,31 @@ export default { plugins: [trailsPlugin({ target: ${JSON.stringify(target)} })] 
         expect(files.filter((f) => !f.endsWith(".wasm")).length === 1).toBe(
           target === "cloudflare-worker",
         );
+        const codes = await Promise.all(
+          files.filter((f) => /\.m?js$/.test(f)).map((f) => readFile(join(bare, f), "utf8")),
+        );
+        const code = codes.join("\n");
+        for (const [name, dir] of [
+          ["trails-i18n", "rails/locale"],
+          ["trails-i18n", "rails/pluralization"],
+          ["trails-i18n", "rails/ordinals"],
+          ["trails-i18n", "rails/transliteration"],
+          ["devise-i18n", "rails/locales"],
+        ]) {
+          const shipped = (await readdir(join(pkg, "..", name, "dist", dir)))
+            .filter((f) => f.endsWith(".js"))
+            .map((f) => f.slice(0, -3));
+          const bundled = code.matchAll(
+            new RegExp(`"[^"\\n]*/${name}/dist/${dir}/([^/"]+)\\.js": \\(\\) =>`, "g"),
+          );
+          expect([...bundled].map(([, locale]) => locale).sort()).toEqual(
+            shipped.filter((locale) => availableLocales?.includes(locale) ?? true).sort(),
+          );
+        }
+        expect(code.includes("muss ausgefüllt werden")).toBe(availableLocales === null);
+        expect(code.includes("Ihre E-Mail-Adresse wurde erfolgreich bestätigt.")).toBe(
+          availableLocales === null,
+        );
         await writeFile(join(bare, "package.json"), '{ "type": "module" }');
         const script = `import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -388,7 +440,7 @@ if (${target === "cloudflare-worker"}) {
   });
 }
 const { default: { fetch } } = await import(${JSON.stringify(join(bare, output))});
-for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized"], ["/locales", "hello from the guest,hello from the host,bonjour"], ["/available", "${target !== "cloudflare-worker"},true"], ["/zone", "Europe/London"], ["/no-zone", "TZInfo::InvalidTimezoneIdentifier"], ["/unmatched", "id='route_table'"], ["/railties", ""]]) {
+for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized"], ["/locales", "hello from the guest,hello from the host,bonjour"], ["/trailtie-locales", "depuis le trailtie,doit être rempli(e),1 день,2 дня,5 дней,Votre compte a bien été confirmé."], ["/available", "${target !== "cloudflare-worker"},true"], ["/zone", "Europe/London"], ["/no-zone", "TZInfo::InvalidTimezoneIdentifier"], ["/unmatched", "id='route_table'"], ["/railties", ""]]) {
   const response = await fetch(new Request("http://localhost" + path));
   const text = await response.text();
   console.log("served", response.status, text.includes(body));
@@ -407,7 +459,7 @@ process.exit();`;
           env,
         });
         expect(stdout.match(/^served .*$/gm)).toEqual([
-          ...Array<string>(9).fill("served 200 true"),
+          ...Array<string>(10).fill("served 200 true"),
           "served 404 true",
           "served 200 true",
         ]);

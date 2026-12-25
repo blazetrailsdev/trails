@@ -32,6 +32,11 @@ boot and 8 MB more of heap (Node 26 on a desktop machine).
 Names are exact: `"fr"` does not load `"fr-CA"`. The names are the file names in
 [`lib/rails/locale`](lib/rails/locale).
 
+A Cloudflare Worker or Lambda bundle holds the files of the locales that
+`availableLocales` names when `vite build` runs. If you set it per environment,
+in `config/environments/`, build in the environment you deploy
+(`TRAILS_ENV=production vite build`).
+
 ## Choosing what is loaded
 
 The package has four modules: `locale`, `pluralization`, `ordinals` and

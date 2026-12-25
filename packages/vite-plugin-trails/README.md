@@ -21,6 +21,14 @@ graph, which is what vitest needs to boot the application. Two options do more:
 - `target` makes `vite build` build the application, for `"node"`,
   `"cloudflare-worker"` or `"serverless-lambda"`.
 
+The `"cloudflare-worker"` and `"serverless-lambda"` bundles have no file system,
+so the build puts the locale files in them: the `config/locales` of the
+application and its engines, and every `.js` or `.ts` file that a trailtie's
+initializer adds to `I18n.loadPath()`, as `@blazetrails/trails-i18n` does. The
+list is the one of the environment the build runs in. An application that sets
+`config.i18n.availableLocales` per environment needs a build in that environment
+(`TRAILS_ENV=production vite build`).
+
 The package also exports `DevServer`, the Rackup handler named `vite`. Its
 `/runtime` entry holds the fetch-to-Rack bridge the one-bundle targets use, and
 imports no `vite`.
