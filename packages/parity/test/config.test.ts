@@ -45,6 +45,12 @@ describe("findParityConfig", () => {
     );
   });
 
+  it("walks past an app's own parity.config.ts to the repository's", async () => {
+    expect(await findParityConfig(path.join(ROOT_DIR, "examples/electron-writebook/app"))).toBe(
+      path.join(ROOT_DIR, "parity.config.ts"),
+    );
+  });
+
   it("walks past a package's own parity.config.ts to the repository's", async () => {
     expect(await findParityConfig(path.join(ROOT_DIR, "packages/actionpack"))).toBe(
       path.join(ROOT_DIR, "parity.config.ts"),
