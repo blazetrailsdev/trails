@@ -169,6 +169,11 @@ export const NOT_EXERCISED: {
     reason: "reads the active version directory's tests against UNPORTED_FILES",
   },
   {
+    name: "App parity command line",
+    covers: ["packages/app-parity/test/cli.test.ts"],
+    reason: "reads its own fixture app, not the Rails ref",
+  },
+  {
     name: "lexxy trix pin",
     covers: ["scripts/deps/coupled-trix-pin.test.ts"],
     reason: "reads the vendored lexxy tree, not the Rails ref",

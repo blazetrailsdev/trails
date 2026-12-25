@@ -1,4 +1,4 @@
 {
   "$schema": "https://typedoc.org/schema.json",
-  "entryPoints": ["lib/index.ts"]
+  "entryPoints": ["lib/config.ts"]
 }

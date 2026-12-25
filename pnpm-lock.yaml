@@ -4393,6 +4393,9 @@ importers:
       '@blazetrails/addressable':
         specifier: workspace:*
         version: link:../../packages/addressable
+      '@blazetrails/app-parity':
+        specifier: workspace:*
+        version: link:../../packages/app-parity
       '@blazetrails/arel':
         specifier: workspace:*
         version: link:../../packages/arel

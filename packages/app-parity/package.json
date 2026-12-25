@@ -13,7 +13,7 @@
     "trails-parity": "./bin/trails-parity.js"
   },
   "exports": {
-    ".": "./lib/index.ts",
+    ".": "./lib/config.ts",
     "./app-compare": "./lib/app-compare.ts",
     "./conventions": "./lib/conventions.ts",
     "./load-config": "./lib/load-config.ts",
