@@ -10,8 +10,10 @@ import {
   type RackEnv,
   type RackResponse,
 } from "@blazetrails/rack";
+import { Exception } from "@blazetrails/ruby-compat/exception";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { JSON } from "@blazetrails/ruby-compat/json";
+import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbCString, rbObjClass, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { rbRegMatchP } from "@blazetrails/ruby-compat/regexp";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -98,7 +100,8 @@ export class JSONBodyParser {
     try {
       parsedBody = await this._parser(bodyContent);
     } catch (error) {
-      if (!(error instanceof StandardError)) throw error;
+      if (throwDataP(error) || (error instanceof Exception && !(error instanceof StandardError)))
+        throw error;
       throw new ParserError();
     }
 

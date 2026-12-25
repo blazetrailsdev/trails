@@ -1,128 +1,13 @@
 import { Time } from "@blazetrails/date";
 import { CGI } from "@blazetrails/ruby-compat/cgi";
+import { sortBy } from "@blazetrails/ruby-compat/enumerable";
 import { format } from "@blazetrails/ruby-compat/kernel-format";
-import type { CallTree, MethodInfo, Profile, Thread } from "../profile.js";
 import type { GraphHtmlPrinter } from "../printers.js";
 
 const h = CGI.escapeHTML;
 
-const _times = ({ totalTime, selfTime, waitTime, childrenTime }: CallTree | MethodInfo): string =>
-  [totalTime, selfTime, waitTime, childrenTime]
-    .map((time) => `<td>${format("%.2f", time)}</td>`)
-    .join("\n            ");
-
-const _methodRow = (
-  printer: GraphHtmlPrinter,
-  result: Profile,
-  thread: Thread,
-  method: MethodInfo,
-): string => {
-  const { totalTime } = thread;
-  const minTime = printer.minTime ?? (printer.nonzero ? 0.005 : null);
-  const totalPercentage = (method.totalTime / totalTime) * 100;
-  if (totalPercentage < printer.minPercent) return "";
-  if (minTime != null && method.totalTime < minTime) return "";
-  const selfPercentage = (method.selfTime / totalTime) * 100;
-  const relative = (callTree: CallTree, other: MethodInfo, calls: string, link: string): string =>
-    minTime != null && callTree.totalTime < minTime
-      ? ""
-      : `
-          <tr>
-            <td>&nbsp;</td>
-            <td>&nbsp;</td>
-            ${_times(callTree)}
-            <td>${calls}</td>
-            <td class="method_name">${printer.createLink(thread, totalTime, other)}</td>
-            ${result.isTrackAllocations() ? "<td>-</td>" : ""}
-            <td>${link}</td>
-          </tr>`;
-
-  return `
-        <!-- Parents -->
-        ${method.callTrees
-          .callers()
-          .sort((a, b) => a.compareTo(b))
-          .map((caller) => {
-            const { target } = caller.parent!;
-            const link = target.sourceFile ? printer.fileLink(target.sourceFile, caller.line) : "";
-            return relative(caller, target, `${caller.called}/${method.called}`, link);
-          })
-          .join("")}
-        <tr class="method">
-          <td>${format("%.2f%%", totalPercentage)}</td>
-          <td>${format("%.2f%%", selfPercentage)}</td>
-          ${_times(method)}
-          <td>${format("%i", method.called)}</td>
-          <td class="method_name">
-            <a name="${printer.methodHref(thread, method)}">
-              ${method.isRecursive() ? "*" : " "}${h(method.fullName())}
-            </a>
-          </td>
-          ${result.isTrackAllocations() ? `<td>${method.selfTime}</td>` : ""}
-          <td>${method.sourceFile ? printer.fileLink(method.sourceFile, method.line) : ""}</td>
-        </tr>
-
-        <!-- Children -->
-        ${method.callTrees
-          .callees()
-          .sort((a, b) => b.totalTime - a.totalTime)
-          .map((callee) =>
-            relative(
-              callee,
-              callee.target,
-              `${callee.called}/${callee.target.called}`,
-              printer.fileLink(callee.sourceFile, callee.line),
-            ),
-          )
-          .join("")}
-
-        <!-- Create divider row -->
-        <tr class="break">
-          <td colspan="10"></td>
-        </tr>`;
-};
-
-const _methodsTable = (printer: GraphHtmlPrinter, result: Profile, thread: Thread): string => {
-  const { sortMethod } = printer;
-  const sortedMethods = [...thread.methods].sort((a, b) =>
-    sortMethod ? a[sortMethod] - b[sortMethod] : a.compareTo(b),
-  );
-  return `
-    <h2><a name="${thread.fiberId}">Thread ${thread.id}, Fiber: ${thread.fiberId}</a></h2>
-    <table>
-      <thead>
-      <tr>
-        <th>%Total</th>
-        <th>%Self</th>
-        <th>Total</th>
-        <th>Self</th>
-        <th>Wait</th>
-        <th>Child</th>
-        <th>Calls</th>
-        <th class="method_name">Name</th>
-        ${result.isTrackAllocations() ? "<th>Allocations</th>" : ""}
-        <th>Line</th>
-      </tr>
-      </thead>
-      <tbody>${sortedMethods
-        .reverse()
-        .map((method) => _methodRow(printer, result, thread, method))
-        .join("")}
-      </tbody>
-      <tfoot>
-      <tr>
-        <td colspan="9">* indicates recursively called methods</td>
-      </tr>
-      </tfoot>
-    </table>
-  `;
-};
-
 /** @noRailsEquivalent PERMANENT */
-export const graphPrinterTemplate = (
-  printer: GraphHtmlPrinter,
-  result: Profile,
-): string => `<!DOCTYPE html>
+export const graphPrinterTemplate = (printer: GraphHtmlPrinter): string => `<!DOCTYPE html>
 <html>
 <head>
   <style media="all" type="text/css">
@@ -283,7 +168,7 @@ export const graphPrinterTemplate = (
   <div class="center">
     <div class="layout-left">
       <h6>Profile Report</h6>
-      <h1>${result.measureModeName()}</h1>
+      <h1>${printer.result.measureModeName()}</h1>
     </div>
     <div class="layout-right text-right">
       <div class="timestamp">${Time.now().strftime(printer.timeFormat())}</div>
@@ -298,7 +183,7 @@ export const graphPrinterTemplate = (
       <th>Fiber ID</th>
       <th>Total</th>
     </tr>
-    ${result.threads
+    ${printer.result.threads
       .map(
         (thread) => `
       <tr>
@@ -312,7 +197,120 @@ export const graphPrinterTemplate = (
   </table>
 
   <!-- Methods Tables -->
-  ${result.threads.map((thread) => _methodsTable(printer, result, thread)).join("")}
+  ${printer.result.threads
+    .map((thread) => {
+      const methods = thread.methods;
+      const totalTime = thread.totalTime;
+      const minTime = printer.minTime ?? (printer.nonzero ? 0.005 : null);
+      const { sortMethod } = printer;
+      const sortedMethods = sortMethod
+        ? sortBy(methods, (method) => method[sortMethod])
+        : [...methods].sort((a, b) => a.compareTo(b));
+      return `
+    <h2><a name="${thread.fiberId}">Thread ${thread.id}, Fiber: ${thread.fiberId}</a></h2>
+    <table>
+      <thead>
+      <tr>
+        <th>%Total</th>
+        <th>%Self</th>
+        <th>Total</th>
+        <th>Self</th>
+        <th>Wait</th>
+        <th>Child</th>
+        <th>Calls</th>
+        <th class="method_name">Name</th>
+        ${printer.result.isTrackAllocations() ? "<th>Allocations</th>" : ""}
+        <th>Line</th>
+      </tr>
+      </thead>
+      <tbody>
+      ${[...sortedMethods]
+        .reverse()
+        .map((method) => {
+          const totalPercentage = (method.totalTime / totalTime) * 100;
+          if (totalPercentage < printer.minPercent) return "";
+          if (minTime != null && method.totalTime < minTime) return "";
+          const selfPercentage = (method.selfTime / totalTime) * 100;
+          return `
+        <!-- Parents -->
+        ${method.callTrees
+          .callers()
+          .sort((a, b) => a.compareTo(b))
+          .map((caller) => {
+            if (minTime != null && caller.totalTime < minTime) return "";
+            return `
+          <tr>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>${format("%.2f", caller.totalTime)}</td>
+            <td>${format("%.2f", caller.selfTime)}</td>
+            <td>${format("%.2f", caller.waitTime)}</td>
+            <td>${format("%.2f", caller.childrenTime)}</td>
+            <td>${caller.called}/${method.called}</td>
+            <td class="method_name">${printer.createLink(thread, totalTime, caller.parent!.target)}</td>
+            ${printer.result.isTrackAllocations() ? "<td>-</td>" : ""}
+            <td>${
+              caller.parent!.target.sourceFile != null
+                ? printer.fileLink(caller.parent!.target.sourceFile, caller.line)
+                : ""
+            }</td>
+          </tr>`;
+          })
+          .join("")}
+        <tr class="method">
+          <td>${format("%.2f%%", totalPercentage)}</td>
+          <td>${format("%.2f%%", selfPercentage)}</td>
+          <td>${format("%.2f", method.totalTime)}</td>
+          <td>${format("%.2f", method.selfTime)}</td>
+          <td>${format("%.2f", method.waitTime)}</td>
+          <td>${format("%.2f", method.childrenTime)}</td>
+          <td>${format("%i", method.called)}</td>
+          <td class="method_name">
+            <a name="${printer.methodHref(thread, method)}">
+              ${method.isRecursive() ? "*" : " "}${h(method.fullName())}
+            </a>
+          </td>
+          ${printer.result.isTrackAllocations() ? `<td>${method.selfTime}</td>` : ""}
+          <td>${method.sourceFile != null ? printer.fileLink(method.sourceFile, method.line) : ""}</td>
+        </tr>
+
+        <!-- Children -->
+        ${sortBy(method.callTrees.callees(), (callee) => callee.totalTime)
+          .reverse()
+          .map((callee) => {
+            if (minTime != null && callee.totalTime < minTime) return "";
+            return `
+          <tr>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>${format("%.2f", callee.totalTime)}</td>
+            <td>${format("%.2f", callee.selfTime)}</td>
+            <td>${format("%.2f", callee.waitTime)}</td>
+            <td>${format("%.2f", callee.childrenTime)}</td>
+            <td>${callee.called}/${callee.target.called}</td>
+            <td class="method_name">${printer.createLink(thread, totalTime, callee.target)}</td>
+            ${printer.result.isTrackAllocations() ? "<td>-</td>" : ""}
+            <td>${printer.fileLink(callee.sourceFile, callee.line)}</td>
+          </tr>`;
+          })
+          .join("")}
+
+        <!-- Create divider row -->
+        <tr class="break">
+          <td colspan="10"></td>
+        </tr>`;
+        })
+        .join("")}
+      </tbody>
+      <tfoot>
+      <tr>
+        <td colspan="9">* indicates recursively called methods</td>
+      </tr>
+      </tfoot>
+    </table>
+  `;
+    })
+    .join("")}
 </div>
 
 <script type="application/javascript">

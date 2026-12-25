@@ -8,10 +8,12 @@ import {
   type RackResponse,
 } from "@blazetrails/rack";
 import { sortBy } from "@blazetrails/ruby-compat/enumerable";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { toF } from "@blazetrails/ruby-compat/numeric";
-import { rbProcCall } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { casecmp } from "@blazetrails/ruby-compat/string/case-mapping";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 
 const HEADERS_KLASS = Headers;
 
@@ -23,30 +25,36 @@ export class Locale {
     this._app = app;
   }
 
+  /** @inventedArm fork — PERMANENT */
   async call(env: RackEnv): Promise<RackResponse> {
-    const localeToRestore = I18n.locale();
-    try {
-      let locale: unknown = this.userPreferredLocale(env["HTTP_ACCEPT_LANGUAGE"] as string | null);
-      locale ??= I18n.defaultLocale();
+    return Thread.forkVariable(":i18n_config", async () => {
+      I18n.setConfig(rbObjDup(I18n.config()));
+      const localeToRestore = I18n.locale();
+      try {
+        let locale: unknown = this.userPreferredLocale(
+          env["HTTP_ACCEPT_LANGUAGE"] as string | null,
+        );
+        locale ??= I18n.defaultLocale();
 
-      I18n.setLocale(String(locale));
-      env["rack.locale"] = String(locale);
-      // eslint-disable-next-line prefer-const -- `headers` is reassigned
-      let [status, headers, body] = (await rbProcCall(this._app, env)) as [
-        number,
-        Headers,
-        RackBody,
-      ];
-      headers = new HEADERS_KLASS().merge(headers);
+        I18n.setLocale(String(locale));
+        env["rack.locale"] = String(locale);
+        // eslint-disable-next-line prefer-const -- `headers` is reassigned
+        let [status, headers, body] = (await rbProcCall(this._app, env)) as [
+          number,
+          Headers,
+          RackBody,
+        ];
+        headers = new HEADERS_KLASS().merge(headers);
 
-      if (headers.get("Content-Language") == null) {
-        headers.set("Content-Language", String(locale));
+        if (headers.get("Content-Language") == null) {
+          headers.set("Content-Language", String(locale));
+        }
+
+        return [status, headers, body];
+      } finally {
+        I18n.setLocale(localeToRestore);
       }
-
-      return [status, headers, body];
-    } finally {
-      I18n.setLocale(localeToRestore);
-    }
+    });
   }
 
   /** @internal */
@@ -55,8 +63,8 @@ export class Locale {
 
     const locales = sortBy(
       stringSplit(header.replace(/\s+/g, ""), ",")
-        .map((languageTag): [string, number] => {
-          const [locale = "", q] = stringSplit(languageTag, /;q=/i);
+        .map((languageTag): [string | null, number] => {
+          const [locale = null, q] = stringSplit(languageTag, /;q=/i);
           const quality = q != null ? Number(toF(q)) : 1.0;
           return [locale, quality];
         })
@@ -90,12 +98,12 @@ export class Locale {
 
   /** @internal */
   protected isMatch(s1: unknown, s2: unknown): boolean {
-    return casecmp(String(s1), String(s2)) === 0;
+    return casecmp(rbObjAsString(s1), rbObjAsString(s2)) === 0;
   }
 
   /** @internal */
-  protected isVariantMatch(s1: unknown, s2: string): boolean {
-    return casecmp(String(s1), s2.slice(0, 2)) === 0;
+  protected isVariantMatch(s1: unknown, s2: string | null): boolean {
+    return casecmp(rbObjAsString(s1), s2!.slice(0, 2)) === 0;
   }
 }
 

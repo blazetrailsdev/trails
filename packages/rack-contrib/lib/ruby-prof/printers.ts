@@ -1,17 +1,21 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { Dir } from "@blazetrails/ruby-compat/dir";
+import { sortBy } from "@blazetrails/ruby-compat/enumerable";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
 import { format } from "@blazetrails/ruby-compat/kernel-format";
-import { rbObjId } from "@blazetrails/ruby-compat/object";
-import { getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
+import { isPlainHash, rbObjId } from "@blazetrails/ruby-compat/object";
+import { getProcessAdapter, rbProgname } from "@blazetrails/ruby-compat/process-adapter";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { callStackPrinterTemplate } from "./assets/call-stack-printer.html.js";
 import { graphPrinterTemplate } from "./assets/graph-printer.html.js";
 import {
   ALLOCATIONS,
+  PROCESS_TIME,
+  WALL_TIME,
   type CallTree,
   type MethodInfo,
   type Profile,
@@ -34,6 +38,15 @@ interface PrintOptions {
 /** @noRailsEquivalent PERMANENT */
 export class AbstractPrinter {
   /** @noRailsEquivalent PERMANENT */
+  static isNeedsDir(): boolean {
+    return false;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  readonly result: Profile;
+  /** @noRailsEquivalent PERMANENT */
+  output: Output | null = null;
+  /** @noRailsEquivalent PERMANENT */
   minPercent = 0;
   /** @noRailsEquivalent PERMANENT */
   maxPercent = 100;
@@ -43,11 +56,6 @@ export class AbstractPrinter {
   sortMethod: Metric | null = null;
   /** @noRailsEquivalent PERMANENT */
   maxDepth: number | null = null;
-  /** @noRailsEquivalent PERMANENT */
-  output: Output = STDOUT;
-
-  /** @noRailsEquivalent PERMANENT */
-  readonly result: Profile;
 
   /** @noRailsEquivalent PERMANENT */
   constructor(result: Profile) {
@@ -60,24 +68,31 @@ export class AbstractPrinter {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  print(output: Output = STDOUT as Output, options: PrintOptions = {}): unknown {
-    this.setup(output, { ...options, sortMethod: options.sortMethod ?? "totalTime" });
+  print(
+    output: Output = STDOUT as Output,
+    {
+      minPercent = 0,
+      maxPercent = 100,
+      filterBy = "selfTime",
+      sortMethod = null,
+      maxDepth = null,
+    }: PrintOptions = {},
+  ): unknown {
+    this.output = output;
+    this.minPercent = minPercent;
+    this.maxPercent = maxPercent;
+    this.filterBy = filterBy;
+    this.sortMethod = sortMethod ?? "totalTime";
+    this.maxDepth = maxDepth;
     return this.printThreads();
   }
 
   /** @noRailsEquivalent PERMANENT */
-  setup(output: Output, options: PrintOptions): void {
-    this.output = output;
-    this.minPercent = options.minPercent ?? 0;
-    this.maxPercent = options.maxPercent ?? 100;
-    this.filterBy = options.filterBy ?? "selfTime";
-    this.sortMethod = options.sortMethod ?? null;
-    this.maxDepth = options.maxDepth ?? null;
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  methodLocation(method: MethodInfo): string {
-    return method.sourceFile ? `${method.sourceFile}:${method.line}` : "";
+  methodLocation(method: MethodInfo): string | null {
+    if (method.sourceFile != null) {
+      return `${method.sourceFile}:${method.line}`;
+    }
+    return null;
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -86,25 +101,28 @@ export class AbstractPrinter {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  printThreads(): void {
-    for (const thread of this.result.threads) this.printThread(thread);
+  printThreads(): unknown {
+    this.result.threads.forEach((thread) => {
+      this.printThread(thread);
+    });
+    return this.result.threads;
   }
 
   /** @noRailsEquivalent PERMANENT */
   printThread(thread: Thread): void {
     this.printHeader(thread);
     this.printMethods(thread);
-    this.printFooter();
+    this.printFooter(thread);
   }
 
   /** @noRailsEquivalent PERMANENT */
   printHeader(thread: Thread): void {
-    this.output.write(`Measure Mode: ${this.result.measureModeString()}\n`);
-    this.output.write(`Thread ID: ${thread.id}\n`);
-    if (thread.id !== thread.fiberId) this.output.write(`Fiber ID: ${thread.fiberId}\n`);
-    this.output.write(format("Total: %0.6f\n", thread.totalTime));
-    this.output.write(`Sort by: ${this.sortMethod}\n`);
-    this.output.write("\n");
+    this.output!.write(format("Measure Mode: %s\n", this.result.measureModeString()));
+    this.output!.write(format("Thread ID: %d\n", thread.id));
+    if (thread.id !== thread.fiberId) this.output!.write(format("Fiber ID: %d\n", thread.fiberId));
+    this.output!.write(format("Total: %0.6f\n", thread.totalTime));
+    this.output!.write(`Sort by: ${this.sortMethod}\n`);
+    this.output!.write("\n");
     this.printColumnHeaders();
   }
 
@@ -115,20 +133,29 @@ export class AbstractPrinter {
   printMethods(_thread: Thread): void {}
 
   /** @noRailsEquivalent PERMANENT */
-  printFooter(): void {
-    const { label, prefix, suffix } =
-      this.result.measureMode === ALLOCATIONS
-        ? { label: "allocations", prefix: "number of ", suffix: "made" }
-        : { label: "time", prefix: "", suffix: "spent" };
-    const metric1 = `${label} ${suffix}`;
-    const metric2 = `${prefix}${metric1}`;
+  printFooter(_thread: Thread): void {
+    const metricData = [
+      { label: "time", prefix: "", suffix: "spent" },
+      { label: "time", prefix: "", suffix: "spent" },
+      { label: "allocations", prefix: "number of ", suffix: "made" },
+    ];
 
-    this.output.write(`
+    const metric = metricData[this.result.measureMode];
+
+    const metricLabel = metric.label;
+    const metricSuffix = metric.suffix;
+    const metricPrefix = metric.prefix;
+
+    const metric1 = `${metricLabel} ${metricSuffix}`;
+    const metric2 = `${metricPrefix}${metric1}`;
+    const metric3 = metricLabel;
+
+    this.output!.write(`
 * recursively called methods
 
 Columns are:
 
-  %self     - The percentage of ${metric1} by this method relative to the total ${label} in the entire program.
+  %self     - The percentage of ${metric1} by this method relative to the total ${metric3} in the entire program.
   total     - The total ${metric2} by this method and its children.
   self      - The ${metric2} by this method.
   wait      - The time this method spent waiting for other threads.
@@ -149,27 +176,31 @@ The interpretation of method names is:
 /** @noRailsEquivalent PERMANENT */
 export class FlatPrinter extends AbstractPrinter {
   /** @noRailsEquivalent PERMANENT */
-  override print(output?: Output, options: PrintOptions = {}): unknown {
-    return super.print(output, { ...options, sortMethod: options.sortMethod ?? "selfTime" });
+  override print(
+    output: Output = STDOUT as Output,
+    { sortMethod = "selfTime", ...options }: PrintOptions = {},
+  ): unknown {
+    return super.print(output, { sortMethod, ...options });
   }
 
   /** @noRailsEquivalent PERMANENT */
   override printColumnHeaders(): void {
-    this.output.write(
+    this.output!.write(
       " %self      total      self      wait     child     calls  name                           location\n",
     );
   }
 
   /** @noRailsEquivalent PERMANENT */
   override printMethods(thread: Thread): void {
-    const { totalTime } = thread;
-    const sortMethod = this.sortMethod!;
-    for (const method of [...thread.methods].sort((a, b) => b[sortMethod] - a[sortMethod])) {
-      const percent = (method[this.filterBy] / totalTime) * 100;
-      if (percent < this.minPercent) continue;
-      if (percent > this.maxPercent) continue;
+    const totalTime = thread.totalTime;
+    const methods = sortBy(thread.methods, (method) => method[this.sortMethod!]).reverse();
 
-      this.output.write(
+    methods.forEach((method) => {
+      const percent = (method[this.filterBy] / totalTime) * 100;
+      if (percent < this.minPercent) return;
+      if (percent > this.maxPercent) return;
+
+      this.output!.write(
         format(
           "%6.2f  %9.3f %9.3f %9.3f %9.3f %8d  %s%-30s %s\n",
           (method.selfTime / totalTime) * 100,
@@ -183,82 +214,113 @@ export class FlatPrinter extends AbstractPrinter {
           this.methodLocation(method),
         ),
       );
-    }
+    });
   }
 }
 
 /** @noRailsEquivalent PERMANENT */
 export class GraphPrinter extends AbstractPrinter {
   /** @noRailsEquivalent PERMANENT */
+  static readonly PERCENTAGE_WIDTH = 8;
+  /** @noRailsEquivalent PERMANENT */
+  static readonly TIME_WIDTH = 11;
+  /** @noRailsEquivalent PERMANENT */
+  static readonly CALL_WIDTH = 17;
+
+  /** @noRailsEquivalent PERMANENT */
+  override print(
+    output: Output = STDOUT as Output,
+    { sortMethod = "totalTime", ...options }: PrintOptions = {},
+  ): unknown {
+    return super.print(output, { sortMethod, ...options });
+  }
+
+  /** @noRailsEquivalent PERMANENT */
   override printHeader(thread: Thread): void {
-    this.output.write(`Measure Mode: ${this.result.measureModeString()}\n`);
-    this.output.write(`Thread ID: ${thread.id}\n`);
-    this.output.write(`Fiber ID: ${thread.fiberId}\n`);
-    this.output.write(`Total Time: ${thread.totalTime}\n`);
-    this.output.write(`Sort by: ${this.sortMethod}\n`);
-    this.output.write("\n");
-    this.output.write(
-      format(
-        "%8s%8s%11s%11s%11s%11s%17s     name                          location\n",
-        "%total",
-        "%self",
-        "total",
-        "self",
-        "wait",
-        "child",
-        "calls",
-      ),
-    );
+    const { PERCENTAGE_WIDTH, TIME_WIDTH, CALL_WIDTH } = GraphPrinter;
+    this.output!.write(format("Measure Mode: %s\n", this.result.measureModeString()));
+    this.output!.write(`Thread ID: ${thread.id}\n`);
+    this.output!.write(`Fiber ID: ${thread.fiberId}\n`);
+    this.output!.write(`Total Time: ${thread.totalTime}\n`);
+    this.output!.write(`Sort by: ${this.sortMethod}\n`);
+    this.output!.write("\n");
+
+    this.output!.write(format(`%${PERCENTAGE_WIDTH}s`, "%total"));
+    this.output!.write(format(`%${PERCENTAGE_WIDTH}s`, "%self"));
+    this.output!.write(format(`%${TIME_WIDTH}s`, "total"));
+    this.output!.write(format(`%${TIME_WIDTH}s`, "self"));
+    this.output!.write(format(`%${TIME_WIDTH}s`, "wait"));
+    this.output!.write(format(`%${TIME_WIDTH}s`, "child"));
+    this.output!.write(format(`%${CALL_WIDTH}s`, "calls"));
+    this.output!.write("     name");
+    this.output!.write("                          location");
+    this.output!.write("\n");
   }
 
   /** @noRailsEquivalent PERMANENT */
   override printMethods(thread: Thread): void {
-    const { totalTime } = thread;
-    const sortMethod = this.sortMethod!;
-    for (const method of [...thread.methods].sort((a, b) => b[sortMethod] - a[sortMethod])) {
+    const { PERCENTAGE_WIDTH, TIME_WIDTH, CALL_WIDTH } = GraphPrinter;
+    const totalTime = thread.totalTime;
+    const methods = sortBy(thread.methods, (method) => method[this.sortMethod!]);
+
+    [...methods].reverse().forEach((method) => {
       const totalPercentage = (method.totalTime / totalTime) * 100;
-      if (totalPercentage < this.minPercent) continue;
+      if (totalPercentage < this.minPercent) return;
+
       const selfPercentage = (method.selfTime / totalTime) * 100;
 
-      this.output.write(`${"-".repeat(150)}\n`);
-      for (const caller of method.callTrees.callers().sort((a, b) => a.totalTime - b.totalTime)) {
-        this.printRelative(caller, caller.parent!.target, `${caller.called}/${method.called}`);
-      }
-      this.output.write(
-        format(
-          "%7.2f%%%7.2f%%%11.3f%11.3f%11.3f%11.3f%17i    %s%-30s %s\n",
-          totalPercentage,
-          selfPercentage,
-          method.totalTime,
-          method.selfTime,
-          method.waitTime,
-          method.childrenTime,
-          method.called,
-          method.isRecursive() ? "*" : " ",
-          method.fullName(),
-          this.methodLocation(method),
-        ),
-      );
-      for (const child of method.callTrees.callees().sort((a, b) => b.totalTime - a.totalTime)) {
-        this.printRelative(child, child.target, `${child.called}/${child.target.called}`);
-      }
-    }
+      this.output!.write(`${"-".repeat(150)}\n`);
+      this.printParents(thread, method);
+
+      this.output!.write(format(`%${PERCENTAGE_WIDTH - 1}.2f%%`, totalPercentage));
+      this.output!.write(format(`%${PERCENTAGE_WIDTH - 1}.2f%%`, selfPercentage));
+      this.output!.write(format(`%${TIME_WIDTH}.3f`, method.totalTime));
+      this.output!.write(format(`%${TIME_WIDTH}.3f`, method.selfTime));
+      this.output!.write(format(`%${TIME_WIDTH}.3f`, method.waitTime));
+      this.output!.write(format(`%${TIME_WIDTH}.3f`, method.childrenTime));
+      this.output!.write(format(`%${CALL_WIDTH}i`, method.called));
+      this.output!.write(format("    %s", method.isRecursive() ? "*" : " "));
+      this.output!.write(format("%-30s", method.fullName()));
+      this.output!.write(format(" %s", this.methodLocation(method)));
+      this.output!.write("\n");
+
+      this.printChildren(method);
+    });
   }
 
   /** @noRailsEquivalent PERMANENT */
-  printRelative(callTree: CallTree, method: MethodInfo, callCalled: string): void {
-    this.output.write(
-      format(
-        "%16s%11.3f%11.3f%11.3f%11.3f%17s     %s\n",
-        "",
-        callTree.totalTime,
-        callTree.selfTime,
-        callTree.waitTime,
-        callTree.childrenTime,
-        callCalled,
-        method.fullName(),
-      ),
-    );
+  printParents(_thread: Thread, method: MethodInfo): void {
+    const { PERCENTAGE_WIDTH, TIME_WIDTH, CALL_WIDTH } = GraphPrinter;
+    sortBy(method.callTrees.callers(), (caller) => caller.totalTime).forEach((caller) => {
+      this.output!.write(" ".repeat(2).repeat(PERCENTAGE_WIDTH));
+      this.output!.write(format(`%${TIME_WIDTH}.3f`, caller.totalTime));
+      this.output!.write(format(`%${TIME_WIDTH}.3f`, caller.selfTime));
+      this.output!.write(format(`%${TIME_WIDTH}.3f`, caller.waitTime));
+      this.output!.write(format(`%${TIME_WIDTH}.3f`, caller.childrenTime));
+
+      const callCalled = `${caller.called}/${method.called}`;
+      this.output!.write(format(`%${CALL_WIDTH}s`, callCalled));
+      this.output!.write(format("     %s", caller.parent!.target.fullName()));
+      this.output!.write("\n");
+    });
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  printChildren(method: MethodInfo): void {
+    const { PERCENTAGE_WIDTH, TIME_WIDTH, CALL_WIDTH } = GraphPrinter;
+    const callees = sortBy(method.callTrees.callees(), (callee) => callee.totalTime);
+    callees.reverse().forEach((child) => {
+      this.output!.write(" ".repeat(2).repeat(PERCENTAGE_WIDTH));
+      this.output!.write(format(`%${TIME_WIDTH}.3f`, child.totalTime));
+      this.output!.write(format(`%${TIME_WIDTH}.3f`, child.selfTime));
+      this.output!.write(format(`%${TIME_WIDTH}.3f`, child.waitTime));
+      this.output!.write(format(`%${TIME_WIDTH}.3f`, child.childrenTime));
+
+      const callCalled = `${child.called}/${child.target.called}`;
+      this.output!.write(format(`%${CALL_WIDTH}s`, callCalled));
+      this.output!.write(format("     %s", child.target.fullName()));
+      this.output!.write("\n");
+    });
   }
 }
 
@@ -272,12 +334,22 @@ export class GraphHtmlPrinter extends AbstractPrinter {
   /** @noRailsEquivalent PERMANENT */
   override print(
     output: Output = STDOUT as Output,
-    options: PrintOptions & { minTime?: number | null; nonzero?: boolean } = {},
+    {
+      minTime = null,
+      nonzero = false,
+      minPercent = 0,
+      maxPercent = 100,
+      filterBy = "selfTime",
+      sortMethod = null,
+    }: PrintOptions & { minTime?: number | null; nonzero?: boolean } = {},
   ): unknown {
-    this.setup(output, options);
-    this.minTime = options.minTime ?? null;
-    this.nonzero = options.nonzero ?? false;
-    return output.write(graphPrinterTemplate(this, this.result));
+    this.minPercent = minPercent;
+    this.maxPercent = maxPercent;
+    this.filterBy = filterBy;
+    this.sortMethod = sortMethod;
+    this.minTime = minTime;
+    this.nonzero = nonzero;
+    return output.write(this.template()(this));
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -286,40 +358,70 @@ export class GraphHtmlPrinter extends AbstractPrinter {
     if (totalPercent < this.minPercent) {
       return h(method.fullName());
     } else {
-      return `<a href="#${this.methodHref(thread, method)}">${h(method.fullName())}</a>`;
+      const href = `#${this.methodHref(thread, method)}`;
+      return `<a href="${href}">${h(method.fullName())}</a>`;
     }
   }
 
   /** @noRailsEquivalent PERMANENT */
   fileLink(path: string | null, linenum: number): string {
-    if (path == null) return "";
-    const srcfile = h(File.expandPath(path));
-    return `<a href="file://${srcfile}#${linenum}" title="${srcfile}:${linenum}">${linenum}</a>`;
+    if (path == null) {
+      return "";
+    } else {
+      const srcfile = File.expandPath(path);
+      return `<a href="file://${h(srcfile)}#${linenum}" title="${h(srcfile)}:${linenum}">${linenum}</a>`;
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  template(): typeof graphPrinterTemplate {
+    return graphPrinterTemplate;
   }
 }
 
 /** @noRailsEquivalent PERMANENT */
 export class CallStackPrinter extends AbstractPrinter {
   /** @noRailsEquivalent PERMANENT */
-  title = "ruby-prof call stack";
+  application = "";
   /** @noRailsEquivalent PERMANENT */
-  threshold = 1.0;
+  title = "";
   /** @noRailsEquivalent PERMANENT */
-  expansion = 10.0;
+  threshold = 0;
+  /** @noRailsEquivalent PERMANENT */
+  expansion = 0;
   /** @noRailsEquivalent PERMANENT */
   overallTime = 0;
 
   /** @noRailsEquivalent PERMANENT */
   override print(
     output: Output = STDOUT as Output,
-    options: PrintOptions & { title?: string; threshold?: number; expansion?: number } = {},
+    {
+      title = "ruby-prof call stack",
+      threshold = 1.0,
+      expansion = 10.0,
+      application = rbProgname(),
+      minPercent = 0,
+      maxPercent = 100,
+      filterBy = "selfTime",
+      sortMethod = null,
+      maxDepth = null,
+    }: PrintOptions & {
+      title?: string;
+      threshold?: number;
+      expansion?: number;
+      application?: string;
+    } = {},
   ): unknown {
-    this.setup(output, options);
-    this.title = options.title ?? "ruby-prof call stack";
-    this.threshold = options.threshold ?? 1.0;
-    this.expansion = options.expansion ?? 10.0;
-    this.overallTime = this.result.threads.reduce((val, thread) => val + thread.totalTime, 0);
-    return output.write(callStackPrinterTemplate(this, this.result));
+    this.minPercent = minPercent;
+    this.maxPercent = maxPercent;
+    this.filterBy = filterBy;
+    this.sortMethod = sortMethod;
+    this.maxDepth = maxDepth;
+    this.title = title;
+    this.threshold = threshold;
+    this.expansion = expansion;
+    this.application = application;
+    return output.write(this.template()(this));
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -330,10 +432,10 @@ export class CallStackPrinter extends AbstractPrinter {
     parentTime: number,
     depth = 0,
   ): void {
-    const { totalTime } = callTree;
-    const percentParent = parentTime === 0 ? 0 : (totalTime / parentTime) * 100;
-    const percentTotal = this.overallTime === 0 ? 0 : (totalTime / this.overallTime) * 100;
-    if (!(percentTotal > this.minPercent || totalTime === 0)) return;
+    const totalTime = callTree.totalTime;
+    const percentParent = (totalTime / parentTime) * 100;
+    const percentTotal = (totalTime / this.overallTime) * 100;
+    if (!(percentTotal > this.minPercent)) return;
     const color = this.color(percentTotal);
     const visible = percentTotal >= this.threshold;
     const expanded = percentTotal >= this.expansion;
@@ -344,14 +446,12 @@ export class CallStackPrinter extends AbstractPrinter {
     if (visited.has(callTree)) {
       output.write('<a href="#" class="toggle empty" ></a>\n');
       output.write(
-        `<span>${this.link(callTree.target, true)} ${this.graphLink(callTree)}</span>\n`,
+        format("<span>%s %s</span>\n", this.link(callTree.target, true), this.graphLink(callTree)),
       );
     } else {
       visited.add(callTree);
-      const leaf =
-        callTree.children.length === 0 || (this.maxDepth != null && depth >= this.maxDepth);
 
-      if (leaf) {
+      if (callTree.children.length === 0 || (this.maxDepth != null && depth >= this.maxDepth)) {
         output.write('<a href="#" class="toggle empty" ></a>\n');
       } else {
         const visibleChildren = callTree.children.some(
@@ -361,15 +461,20 @@ export class CallStackPrinter extends AbstractPrinter {
         output.write(`<a href="#" class="toggle ${image}" ></a>\n`);
       }
       output.write(
-        `<span>${format("%4.2f%% (%4.2f%%)", percentTotal, percentParent)} ` +
-          `${this.link(callTree.target, false)} ${this.graphLink(callTree)}</span>\n`,
+        format(
+          "<span>%4.2f%% (%4.2f%%) %s %s</span>\n",
+          percentTotal,
+          percentParent,
+          this.link(callTree.target, false),
+          this.graphLink(callTree),
+        ),
       );
 
-      if (!leaf) {
-        output.write(expanded ? "<ul>\n" : '<ul style="display:none">\n');
-        for (const child of [...callTree.children].sort((a, b) => b.totalTime - a.totalTime)) {
-          this.printStack(output, visited, child, totalTime, depth + 1);
-        }
+      if (!(callTree.children.length === 0 || (this.maxDepth != null && depth >= this.maxDepth))) {
+        output.write(`${expanded ? "<ul>" : '<ul style="display:none">'}\n`);
+        sortBy(callTree.children, (c) => -c.totalTime).forEach((childCallTree) => {
+          this.printStack(output, visited, childCallTree, totalTime, depth + 1);
+        });
         output.write("</ul>\n");
       }
 
@@ -391,75 +496,148 @@ export class CallStackPrinter extends AbstractPrinter {
 
   /** @noRailsEquivalent PERMANENT */
   graphLink(callTree: CallTree): string {
-    return `[${callTree.called} calls, ${callTree.target.called} total]`;
+    const totalCalls = callTree.target.called;
+    const totals = String(totalCalls);
+    return `[${callTree.called} calls, ${totals} total]`;
   }
 
   /** @noRailsEquivalent PERMANENT */
   color(p: number): string {
     const i = Math.trunc(p);
-    if (i <= 5) return "01";
-    if (i <= 10) return "05";
+    if (i >= 0 && i <= 5) return "01";
+    if (i >= 5 && i <= 10) return "05";
     if (i === 100) return "9";
-    return String(Math.trunc(i / 10));
+    return String(Math.floor(i / 10));
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  template(): typeof callStackPrinterTemplate {
+    return callStackPrinterTemplate;
   }
 }
 
 /** @noRailsEquivalent PERMANENT */
 export class CallTreePrinter extends AbstractPrinter {
   /** @noRailsEquivalent PERMANENT */
+  static override isNeedsDir(): boolean {
+    return true;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
   path = ".";
+  /** @noRailsEquivalent PERMANENT */
+  eventSpecification = "";
+  /** @noRailsEquivalent PERMANENT */
+  valueScale = 1;
+
+  /** @noRailsEquivalent PERMANENT */
+  calltreeName(methodInfo: MethodInfo): string {
+    const klassPath = methodInfo.klassName.replaceAll("::", "/");
+    return `${klassPath}::${methodInfo.methodName}`;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  determineEventSpecificationAndValueScale(): void {
+    this.eventSpecification = "events: ";
+    switch (this.result.measureMode) {
+      case PROCESS_TIME:
+        this.valueScale = 1_000_000;
+        this.eventSpecification += "process_time";
+        break;
+      case WALL_TIME:
+        this.valueScale = 1_000_000;
+        this.eventSpecification += "wall_time";
+        break;
+      case ALLOCATIONS:
+        this.valueScale = 1;
+        this.eventSpecification += "allocations";
+        break;
+      default:
+        throw new RuntimeError(`Unknown measure mode: ${this.result.measureMode}`);
+    }
+  }
 
   /** @noRailsEquivalent PERMANENT */
   override print(...args: unknown[]): unknown {
-    const options = args.at(-1) as { path?: string } | undefined;
-    if (args.length > 1) {
-      throw new ArgumentError(`wrong number of arguments (given ${args.length - 1}, expected 0)`);
+    const options = (isPlainHash(args.at(-1)) ? args.pop() : {}) as { path?: string };
+    if (args.length > 0) {
+      throw new ArgumentError(`wrong number of arguments (given ${args.length}, expected 0)`);
     }
-    this.path = options?.path ?? ".";
-    FileUtils.rmF(Dir.glob(File.join(this.path, `callgrind.out.${getProcessAdapter().pid()}.*`)));
+    const { path = "." } = options;
+    this.path = path;
+    this.determineEventSpecificationAndValueScale();
     return this.printThreads();
   }
 
   /** @noRailsEquivalent PERMANENT */
-  override printThread(thread: Thread): void {
-    File.open(File.join(this.path, this.fileNameForThread(thread)), "w", (f: File) => {
-      f.write(`events: ${this.result.measureModeString()}\n\n`);
-      for (const method of [...thread.methods].reverse()) this.printMethod(f, method);
+  override printThreads(): unknown {
+    this.removeSubsidiaryFilesFromPreviousProfileRuns();
+    this.result.threads.forEach((thread) => {
+      this.printThread(thread);
     });
+    return this.result.threads;
   }
 
   /** @noRailsEquivalent PERMANENT */
   convert(value: number): number {
-    return Math.round(value * (this.result.measureMode === ALLOCATIONS ? 1 : 1_000_000));
+    return Math.round(value * this.valueScale);
   }
 
   /** @noRailsEquivalent PERMANENT */
   file(method: MethodInfo): string {
-    return method.sourceFile ? File.expandPath(method.sourceFile) : "";
+    return method.sourceFile != null ? File.expandPath(method.sourceFile) : "";
   }
 
   /** @noRailsEquivalent PERMANENT */
-  calltreeName(method: MethodInfo): string {
-    return `${method.klassName.replaceAll("::", "/")}::${method.methodName}`;
+  override printThread(thread: Thread): void {
+    File.open(this.filePathForThread(thread), "w", (f: File) => {
+      this.printHeaders(f, thread);
+      [...thread.methods].reverse().forEach((method) => {
+        this.printMethod(f, method);
+      });
+    });
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  removeSubsidiaryFilesFromPreviousProfileRuns(): void {
+    const pattern = ["callgrind.out", getProcessAdapter().pid(), "*"].join(".");
+    const files = Dir.glob(File.join(this.path, pattern));
+    FileUtils.rmF(files);
   }
 
   /** @noRailsEquivalent PERMANENT */
   fileNameForThread(thread: Thread): string {
-    const name = `callgrind.out.${getProcessAdapter().pid()}`;
-    return thread.fiberId === Number(rbObjId(Fiber.current())) ? name : `${name}.${thread.fiberId}`;
+    if (thread.fiberId === Number(rbObjId(Fiber.current()))) {
+      return ["callgrind.out", getProcessAdapter().pid()].join(".");
+    } else {
+      return ["callgrind.out", getProcessAdapter().pid(), thread.fiberId].join(".");
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  filePathForThread(thread: Thread): string {
+    return File.join(this.path, this.fileNameForThread(thread));
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  printHeaders(output: Output, _thread: Thread): void {
+    output.write(`${this.eventSpecification}\n\n`);
   }
 
   /** @noRailsEquivalent PERMANENT */
   printMethod(output: Output, method: MethodInfo): void {
     output.write(`fl=${this.file(method)}\n`);
     output.write(`fn=${this.calltreeName(method)}\n`);
+
     output.write(`${method.line} ${this.convert(method.selfTime)}\n`);
-    for (const callee of method.callTrees.callees()) {
+
+    method.callTrees.callees().forEach((callee) => {
       output.write(`cfl=${this.file(callee.target)}\n`);
       output.write(`cfn=${this.calltreeName(callee.target)}\n`);
       output.write(`calls=${callee.called} ${callee.line}\n`);
+
       output.write(`${callee.line} ${this.convert(callee.totalTime)}\n`);
-    }
+    });
     output.write("\n");
   }
 }

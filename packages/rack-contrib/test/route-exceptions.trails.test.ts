@@ -1,6 +1,7 @@
 import { MockRequest, type RackApp, type RackEnv } from "@blazetrails/rack";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { kernelThrow, kernelCatch } from "@blazetrails/ruby-compat/kernel-catch";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { afterEach, describe, expect, it } from "vitest";
 import { RouteExceptions } from "../lib/contrib/route-exceptions.js";
 import { toA } from "./support/to-a.js";
@@ -23,6 +24,21 @@ describe("Rack::RouteExceptions", () => {
     expect(env["rack.route_exceptions.path_info"]).toBe("/boom");
     expect(env["rack.route_exceptions.exception"]).toBeInstanceOf(ArgumentError);
     expect(env["rack.route_exceptions.returned"]).toBeNull();
+  });
+
+  it("sends a native error to the route of Exception, or of StandardError", async () => {
+    const native: RackApp = async (env) => {
+      if (env["PATH_INFO"] === "/boom") throw new TypeError("boom");
+      return [200, {}, [env["PATH_INFO"] as string]];
+    };
+    const [, , body] = await new RouteExceptions(native).call(MockRequest.envFor("/boom"));
+    expect(await toA(body)).toEqual(["/error/internal"]);
+
+    RouteExceptions.ROUTES.length = 0;
+    RouteExceptions.route(ArgumentError, "/argument");
+    RouteExceptions.route(StandardError, "/standard");
+    const [, , standard] = await new RouteExceptions(native).call(MockRequest.envFor("/boom"));
+    expect(await toA(standard)).toEqual(["/standard"]);
   });
 
   it("sends a class to its own path, replacing an earlier route for it", async () => {

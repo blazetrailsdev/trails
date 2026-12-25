@@ -9,10 +9,14 @@ import {
 import { Time } from "@blazetrails/date";
 import { hashAref, hashAset, hasKey } from "@blazetrails/ruby-compat/hash";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 
 type Cache =
   | Record<string, string>
-  | { get(key: string): string | null | undefined; set(key: string, value: string): unknown };
+  | {
+      get(key: string): string | null | undefined | Promise<string | null | undefined>;
+      set(key: string, value: string): unknown;
+    };
 
 export class LazyConditionalGet {
   static readonly KEY = "global_last_modified";
@@ -26,26 +30,27 @@ export class LazyConditionalGet {
   constructor(app: RackApp, cache: Cache = {}) {
     this._app = app;
     this._cache = cache;
-    this.updateCache();
+    const updated = this.updateCache();
+    if (updated instanceof Promise) new Thread(() => updated);
     return new ConditionalGet(this) as never;
   }
 
   /** @missingRailsCall new — PERMANENT */
   async call(env: RackEnv): Promise<RackResponse> {
-    if (this.isReading(env) && this.isFresh(env)) {
+    if (this.isReading(env) && (await this.isFresh(env))) {
       return [304, { "last-modified": env["HTTP_IF_MODIFIED_SINCE"] as string }, []];
     }
 
     const [status, headers, body] = (await rbProcCall(this._app, env)) as RackResponse;
 
-    if (!(this.isReading(env) || this.isSkipping(headers))) this.updateCache();
-    if (this.isStampable(headers)) hashAset(headers, "last-modified", this.cachedValue());
+    if (!(this.isReading(env) || this.isSkipping(headers))) await this.updateCache();
+    if (this.isStampable(headers)) hashAset(headers, "last-modified", await this.cachedValue());
     return [status, headers, body];
   }
 
   /** @internal */
-  protected isFresh(env: RackEnv): boolean {
-    return env["HTTP_IF_MODIFIED_SINCE"] === this.cachedValue();
+  protected async isFresh(env: RackEnv): Promise<boolean> {
+    return env["HTTP_IF_MODIFIED_SINCE"] === (await this.cachedValue());
   }
 
   /** @internal */

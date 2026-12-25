@@ -1,14 +1,10 @@
 import { Time } from "@blazetrails/date";
 import { format } from "@blazetrails/ruby-compat/kernel-format";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
-import type { Profile } from "../profile.js";
 import type { CallStackPrinter } from "../printers.js";
 
 /** @noRailsEquivalent PERMANENT */
-export const callStackPrinterTemplate = (
-  printer: CallStackPrinter,
-  result: Profile,
-): string => `<!DOCTYPE html>
+export const callStackPrinterTemplate = (printer: CallStackPrinter): string => `<!DOCTYPE html>
 <html>
   <head>
     <meta charset="utf-8">
@@ -704,13 +700,13 @@ export const callStackPrinterTemplate = (
       }
     </script>
 
-    
+    ${((printer.overallTime = printer.result.threads.reduce((val, thread) => val + thread.totalTime, 0)), "")}
   </head>
   <body>
     <div id="header">
       <div class="header-left">
         <h6>Call Stack Report</h6>
-        <h1>${result.measureModeName()}</h1>
+        <h1>${printer.result.measureModeName()}</h1>
       </div>
       <div style="margin-left: auto; display: flex; align-items: flex-end; flex-direction: column;">
         <div style="font-size: 12px; margin-bottom: 0.5rem; color: rgba(255,255,255,0.6);">${Time.now().strftime(printer.timeFormat())}</div>
@@ -735,7 +731,7 @@ export const callStackPrinterTemplate = (
     </ul>
 
     <div id="content">
-      ${result.threads
+      ${printer.result.threads
         .map((thread) => {
           const threadPercent = 100 * (thread.totalTime / printer.overallTime);
           const threadInfo = `${format("%4.2f%%", threadPercent)} ~ ${printer.overallTime}`;

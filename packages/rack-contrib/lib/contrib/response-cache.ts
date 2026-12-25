@@ -68,7 +68,7 @@ export class ResponseCache {
           for await (const c of body) f.write(c);
         });
       } else {
-        hashAset(this._cache, path as string, body);
+        await hashAset(this._cache, path as string, body);
       }
     }
 

@@ -3,6 +3,7 @@ import { Exception } from "@blazetrails/ruby-compat/exception";
 import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
 export class RouteExceptions {
   static readonly ROUTES: [klass: unknown, to: string][] = [[Exception, "/error/internal"]];
@@ -37,7 +38,15 @@ export class RouteExceptions {
       if (!tryAgain) throw exception;
 
       for (const [klass, to] of RouteExceptions.ROUTES) {
-        if (!rbEqq(klass, exception)) continue;
+        if (
+          !rbEqq(klass, exception) &&
+          !(
+            (klass === Exception || klass === StandardError) &&
+            exception instanceof Error &&
+            !(exception instanceof Exception)
+          )
+        )
+          continue;
         return this.route(to, env, returned, exception);
       }
 

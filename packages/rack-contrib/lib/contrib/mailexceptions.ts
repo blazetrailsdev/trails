@@ -4,6 +4,8 @@ import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { excToS } from "@blazetrails/ruby-compat/exc-to-s";
+import { Exception } from "@blazetrails/ruby-compat/exception";
+import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
 import { format } from "@blazetrails/ruby-compat/kernel-format";
 import {
   rbObjAsString,
@@ -114,8 +116,9 @@ Backtrace:
     try {
       response = (await rbProcCall(this._app, env)) as RackResponse;
     } catch (boom) {
-      if (!(boom instanceof StandardError)) throw boom;
-      await this.sendNotification(boom, env);
+      if (throwDataP(boom) || (boom instanceof Exception && !(boom instanceof StandardError)))
+        throw boom;
+      await this.sendNotification(boom as Error, env);
       throw boom;
     }
     const [status, headers, body] = response;

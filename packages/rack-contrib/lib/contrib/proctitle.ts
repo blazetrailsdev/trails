@@ -3,6 +3,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { rbProgname, setArg0 } from "@blazetrails/ruby-compat/process-adapter";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 
 export class ProcTitle {
   static readonly F = File;
@@ -18,8 +19,7 @@ export class ProcTitle {
   constructor(app: RackApp) {
     this._app = app;
     this._appname =
-      Dir.pwd()
-        .split("/")
+      stringSplit(Dir.pwd(), "/")
         .reverse()
         .find((name) => !/^(\d+|current|releases)$/m.test(name)) ?? ProcTitle.PROGNAME;
     this._requests = 0;
