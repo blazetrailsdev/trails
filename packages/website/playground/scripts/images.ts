@@ -12,7 +12,7 @@ const IMAGE_TABLES = ["sqlar", "trails_meta"];
  * boots in its `playground` environment, keeps its own `db/schema.ts`, and
  * packs the files its seed stores under `storage/`.
  */
-const STARTERS: Record<string, [string, string[], true?]> = {
+export const STARTERS: Record<string, [string, string[], true?]> = {
   blog: [
     new URL("../../../../examples/browser-sqlite/", import.meta.url).pathname,
     ["app", "config", "db", "config.ts", "tsconfig.json"],

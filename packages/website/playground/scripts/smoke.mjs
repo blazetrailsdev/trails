@@ -1,5 +1,5 @@
 import * as playwright from "playwright";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { createLogger, createServer, preview } from "vite";
@@ -163,6 +163,7 @@ page.on("worker", (worker) => {
 const mailerRequests = [];
 const infoRequests = [];
 const starterRequests = [];
+const chatDeclarationRequests = [];
 let chatBytes = 0;
 const chatRequests = new Map();
 const chatTransfers = [];
@@ -216,6 +217,8 @@ context.on("request", (r) => {
   )
     starterRequests.push(r.url());
   if (/mailers-controller|\/actionmailer\//.test(r.url())) mailerRequests.push(r.url());
+  if (/\/editor-chat-|trails-declarations\/chat/.test(r.url()))
+    chatDeclarationRequests.push(r.url());
   if (/info-controller/.test(r.url())) infoRequests.push(r.url());
 });
 if (process.env.VERBOSE)
@@ -744,6 +747,20 @@ try {
         }
       }
     };
+    // The form reads a column's accessor before any query has filled the schema cache.
+    const forms = await frame
+      .locator('a[href$="/posts/new"]')
+      .first()
+      .evaluate(async (link) => {
+        const statuses = [];
+        for (let request = 0; request < 12; request++) {
+          statuses.push((await fetch(link.href)).status);
+          await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+        return statuses;
+      });
+    if (forms.some((status) => status !== 200))
+      throw new Error(`the new post form answered ${forms.join(", ")} across a reload`);
     await reloadsTo(/_post\.html\.tse \[1 times\]/);
     await type(model);
     await reloadsTo(/_post\.html\.tse \[(?:[2-9]|\d{2,}) times\]/);
@@ -1104,7 +1121,9 @@ try {
 
     if (starterRequests.length)
       throw new Error(`the blog loaded another starter's sources: ${starterRequests[0]}`);
-    console.log("the blog loads no other starter's sources");
+    if (chatDeclarationRequests.length)
+      throw new Error(`the blog loaded chat's declarations: ${chatDeclarationRequests[0]}`);
+    console.log("the blog loads no other starter's sources or declarations");
     await chooseApp("bookshelf");
     await page.waitForURL(/./);
     await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
@@ -1225,6 +1244,108 @@ try {
       if ((await page.locator("#repl-input").getAttribute("placeholder")) !== "1 + 1")
         throw new Error("the console hint names a model the new app does not have");
       console.log("New app from the New starter holds one route and one page");
+
+      const writeAndRestart = async (files, expected) => {
+        await page.evaluate(
+          (files) =>
+            new Promise((resolve, reject) => {
+              const { contentWindow } = document.querySelector("#runtime-holder iframe");
+              globalThis.addEventListener("message", function listen({ data }) {
+                if (data?.type !== "reply" || data.id !== -1) return;
+                globalThis.removeEventListener("message", listen);
+                if (data.error) reject(new Error(data.error));
+                else resolve();
+              });
+              contentWindow.postMessage(
+                { type: "host:write", id: -1, files },
+                globalThis.location.origin,
+              );
+            }),
+          files,
+        );
+        const before = await session();
+        await page.locator("#run").click();
+        await page.waitForFunction(
+          (b) =>
+            new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get(
+              "session",
+            ) !== b,
+          before,
+          { timeout: 120_000 },
+        );
+        await page.locator("#status", { hasText: expected }).waitFor({ timeout: 120_000 });
+      };
+      const appFile = (path) =>
+        readFile(new URL(`../templates/new/${path}`, import.meta.url), "utf8");
+      const application = await appFile("config/application.ts");
+      await writeAndRestart(
+        {
+          "/config/application.ts": `import "@blazetrails/turbo/engine";\nimport "@blazetrails/trailties/trailties/action-mailer";\n${application.replace(
+            "    this.config.eagerLoad = false;",
+            '    this.config.eagerLoad = false;\n    this.config.actionMailer.deliveryMethod = "test";',
+          )}`,
+          "/app/mailers/smoke-mailer.ts": `import { ActionMailer } from "@blazetrails/actionmailer";
+export class SmokeMailer extends ActionMailer.Base {
+  greeting(name: string) {
+    (this as unknown as { name: string }).name = name;
+    return this.mail({ to: "ada@example.com", from: "smoke@example.com", subject: "Hello" });
+  }
+}
+`,
+          "/app/views/smoke-mailer/greeting.html.tse": "<p>Welcome, <%= name %>, by mail</p>\n",
+          "/app/models/smoke-mail.ts": `import { ActionMailer } from "@blazetrails/actionmailer";
+import { SmokeMailer } from "../mailers/smoke-mailer.ts";
+export const SmokeMail = {
+  async deliver() {
+    await SmokeMailer.greeting("Ada").deliverNow();
+    return ActionMailer.Base.deliveries.map(String).join();
+  },
+};
+`,
+        },
+        /^Running$/,
+      );
+      await repl("await SmokeMail.deliver()", /Subject: Hello[^]*<p>Welcome, Ada, by mail<\/p>/);
+      console.log("Action Mailer boots in the tab and renders a message its test method delivers");
+
+      const turboFrame = () =>
+        frame.locator("body").evaluate(async () => {
+          const response = await fetch(globalThis.location.href, {
+            headers: { "Turbo-Frame": "x" },
+          });
+          return response.text();
+        });
+      await see("h1", "Your new trails app");
+      const engineLayout = await turboFrame();
+      if (
+        !engineLayout.includes("Your new trails app") ||
+        /<title>|smoke-layout/.test(engineLayout)
+      )
+        throw new Error(`turbo's frame layout did not render: ${engineLayout}`);
+      await writeAndRestart(
+        {
+          "/app/views/layouts/turbo_rails/frame.html.tse":
+            "<html><body><i>smoke-layout</i><%= yield %></body></html>\n",
+        },
+        /^Running$/,
+      );
+      await see("h1", "Your new trails app");
+      if (!(await turboFrame()).includes("smoke-layout"))
+        throw new Error("the app's view did not override turbo's");
+      console.log("an app's view overrides the engine's view of the same path");
+
+      await writeAndRestart(
+        {
+          "/config/application.ts": `import "@blazetrails/activestorage/engine";\n${application}`,
+        },
+        /^Boot failed$/,
+      );
+      await page
+        .locator("#console", {
+          hasText: 'Cannot import "@blazetrails/activestorage/engine": the browser runtime bundles',
+        })
+        .waitFor({ timeout: 30_000 });
+      console.log("importing a package outside the starter's list names the import");
       await menu("#delete-app");
       await reloading(() => page.locator("#confirm-dialog-ok").click());
       await running();

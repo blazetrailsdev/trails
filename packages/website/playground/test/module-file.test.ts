@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { VirtualFs, moduleFile } from "@blazetrails/browser-runtime/vfs.ts";
 
 describe("moduleFile", () => {
@@ -25,8 +25,6 @@ describe("moduleFile", () => {
     expect(moduleFile(vfs, "/app/models/tag")).toBeNull();
   });
 });
-
-vi.mock("virtual:trails-package-urls", () => ({ default: {} }));
 
 describe("transpile", () => {
   it("tags an extensionless relative import with its file's generation", async () => {

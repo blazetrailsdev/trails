@@ -111,13 +111,42 @@ async function relativeDeclaration(from: string, spec: string): Promise<string |
 }
 
 /**
- * The declarations the playground's type checker reads, keyed by the path it
- * sees them at: the `.d.ts` files reachable from the `PACKAGE_NAMES` entry
- * points through their imports, re-exports and references, under
- * `/node_modules/`, and TypeScript's lib files under `/lib/`. Built once, at
+ * The declarations the playground's type checker reads for each starter: the
+ * ones every starter has, and what each one's own packages add. Built once, at
  * build time.
  */
-export async function declarationFiles(): Promise<Record<string, string>> {
+export async function starterDeclarations(): Promise<{
+  shared: Record<string, string>;
+  own: Record<string, Record<string, string>>;
+}> {
+  const slimmed = new Map<string, string>();
+  const all: [string, Record<string, string>][] = [];
+  for (const [id, names] of Object.entries(PACKAGE_NAMES))
+    all.push([id, await declarationFiles(names, slimmed)]);
+  const isShared = (path: string) => all.every(([, files]) => path in files);
+  const pick = (files: Record<string, string>, keep: (path: string) => boolean) =>
+    Object.fromEntries(Object.entries(files).filter(([path]) => keep(path)));
+  return {
+    shared: pick(all[0][1], isShared),
+    own: Object.fromEntries(all.map(([id, files]) => [id, pick(files, (path) => !isShared(path))])),
+  };
+}
+
+/**
+ * One starter's declarations, keyed by the path the checker
+ * sees them at: the `.d.ts` files reachable from the `names` entry
+ * points through their imports, re-exports and references, under
+ * `/node_modules/`, and TypeScript's lib files under `/lib/`. `slimmed`
+ * keeps each file's text for the next starter.
+ */
+async function declarationFiles(
+  names: readonly string[],
+  slimmed: Map<string, string>,
+): Promise<Record<string, string>> {
+  const slimOnce = (path: string, text: string) => {
+    if (!slimmed.has(path)) slimmed.set(path, slim(path, text));
+    return slimmed.get(path)!;
+  };
   const dirs = new Map<string, string>();
   const manifests = new Map<string, Manifest>();
   for (const dir of await readdir(PACKAGES_DIR)) {
@@ -127,7 +156,7 @@ export async function declarationFiles(): Promise<Record<string, string>> {
     dirs.set(manifest.name, dir);
     manifests.set(manifest.name, manifest);
   }
-  const wanted = PACKAGE_NAMES.map((n) => n.split("/").slice(0, 2).join("/"));
+  const wanted = names.map((n) => n.split("/").slice(0, 2).join("/"));
   const seen = new Set<string>();
   while (wanted.length) {
     const name = wanted.pop()!;
@@ -153,9 +182,7 @@ export async function declarationFiles(): Promise<Record<string, string>> {
     return target ? new URL(target, `file://${pkg.root}`).pathname : null;
   };
   const files: Record<string, string> = {};
-  const queue = [...PACKAGE_NAMES, SCHEMA_ADAPTER]
-    .map(resolveBare)
-    .filter((p): p is string => p !== null);
+  const queue = [...names, SCHEMA_ADAPTER].map(resolveBare).filter((p): p is string => p !== null);
   const visited = new Set<string>();
   while (queue.length) {
     const path = queue.pop()!;
@@ -165,7 +192,7 @@ export async function declarationFiles(): Promise<Record<string, string>> {
     if (!pkg) continue;
     const text = await readFile(path, "utf8").catch(() => null);
     if (text === null) continue;
-    files[`/node_modules/${pkg.name}/${path.slice(pkg.root.length)}`] = slim(path, text);
+    files[`/node_modules/${pkg.name}/${path.slice(pkg.root.length)}`] = slimOnce(path, text);
     files[`/node_modules/${pkg.name}/package.json`] ??= await readFile(
       `${pkg.root}package.json`,
       "utf8",
@@ -181,7 +208,7 @@ export async function declarationFiles(): Promise<Record<string, string>> {
   }
   for (const path of await readdir(TS_LIB_DIR)) {
     if (/^lib\..*\.d\.ts$/.test(path))
-      files[`/lib/${path}`] = slim(path, await readFile(`${TS_LIB_DIR}${path}`, "utf8"));
+      files[`/lib/${path}`] = slimOnce(path, await readFile(`${TS_LIB_DIR}${path}`, "utf8"));
   }
   return files;
 }

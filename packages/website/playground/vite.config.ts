@@ -1,8 +1,9 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig, mergeConfig, type Plugin } from "vite";
 import { runtimeConfig } from "@blazetrails/browser-runtime/vite";
-import { declarationFiles } from "./scripts/declarations.ts";
-import { starterAssets, starterImages } from "./scripts/images.ts";
+import { starterDeclarations } from "./scripts/declarations.ts";
+import { STARTERS, starterAssets, starterImages } from "./scripts/images.ts";
+import { EXAMPLES } from "./src/host/examples.ts";
 
 const resolve = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -53,6 +54,7 @@ const EDITOR_ONLY = [
 ];
 
 const STARTER_SOURCES: [string, string][] = [
+  ...Object.keys(STARTERS).map((id): [string, string] => [`trails-starters/${id}`, id]),
   ["/examples/browser-sqlite/", "blog"],
   ["/playground/templates/bookshelf/", "bookshelf"],
   ["/playground/templates/new/", "new"],
@@ -64,6 +66,10 @@ function editorOnlyFileName(chunk: { moduleIds: string[] }): string {
   const starter = STARTER_SOURCES.find(([dir]) =>
     chunk.moduleIds.every((id) => id.includes(dir)),
   )?.[1];
+  const declared = Object.keys(STARTERS).find((id) =>
+    chunk.moduleIds.includes(`${DECLARATIONS}/${id}`),
+  );
+  if (declared) return `assets/editor-${declared}-[hash].js`;
   if (starter && chunk.moduleIds.length) return `assets/starter-${starter}-[name]-[hash].js`;
   return chunk.moduleIds.some((id) => EDITOR_ONLY.some((dir) => id.includes(dir)))
     ? "assets/editor-[name]-[hash].js"
@@ -76,17 +82,28 @@ function chatAssetFileName({ originalFileNames }: { originalFileNames: string[] 
     : "assets/[name]-[hash][extname]";
 }
 
+let declarations: ReturnType<typeof starterDeclarations> | null = null;
+
+/** What every starter's declarations share, and a load for the rest of each one's. */
 function trailsDeclarations(): Plugin {
+  const virtual = "virtual:trails-declarations";
   return {
     name: "trails-declarations",
-    resolveId: (id) => (id === "virtual:trails-declarations" ? DECLARATIONS : null),
-    load: async (id) =>
-      id === DECLARATIONS
-        ? {
-            code: `export default ${JSON.stringify(await declarationFiles())};`,
-            map: { mappings: "" },
-          }
+    resolveId: (id) =>
+      id === virtual || id.startsWith(`${virtual}/`)
+        ? DECLARATIONS + id.slice(virtual.length)
         : null,
+    async load(id) {
+      if (id !== DECLARATIONS && !id.startsWith(`${DECLARATIONS}/`)) return null;
+      const { shared, own } = await (declarations ??= starterDeclarations());
+      const starter = id.slice(DECLARATIONS.length + 1);
+      const files = `export default ${JSON.stringify(starter ? own[starter] : shared)};`;
+      const loads = Object.keys(own).map((name) => `${name}: () => import("${virtual}/${name}")`);
+      return {
+        code: starter ? files : `${files}\nexport const starters = {${loads.join(", ")}};`,
+        map: { mappings: "" },
+      };
+    },
   };
 }
 
@@ -143,8 +160,15 @@ function trailsWorkerEnvEmbedderPolicy(): Plugin {
   };
 }
 
+const starterApps = Object.fromEntries(
+  Object.entries(STARTERS).map(([id, [root]]) => [
+    id,
+    { root, lazy: EXAMPLES[id].precache === false },
+  ]),
+);
+
 export default defineConfig(
-  mergeConfig(runtimeConfig("@blazetrails/browser-runtime > "), {
+  mergeConfig(runtimeConfig("@blazetrails/browser-runtime > ", starterApps), {
     plugins: [
       trailsTypeCheckUrl(),
       trailsDeclarations(),

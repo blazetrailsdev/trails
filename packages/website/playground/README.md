@@ -165,7 +165,24 @@ The editor in dark mode:
 | Service worker (`public/sw.js`)                             | Sends a tab's `/preview/<tab>/*` requests to that tab's runtime, which hands them to the Rack app with `SCRIPT_NAME=/preview/<tab>`, and serves the app's modules: `pathToFileURL("/app/models/post.ts")` is a `/rt/<tab>/<run>/vfs/...` URL the worker answers. It keeps no state: it finds the runtime frame by its URL on every request |
 | Module loading (`src/runtime/modules.ts`)                   | Transpiles an app file with TypeScript's `transpileModule`, and points its `@blazetrails/*` imports at shims that `export *` from the URL each package is served at (by the dev server, or as its own chunk in a build), so app code shares the framework's module instances and live bindings                                             |
 | Templates (`src/runtime/template-compiler.ts`)              | A trails app precompiles `.tse` with `bin/trails build`; here the source is in the editor, so `setTemplateCompiler` builds the same stand-in module from it at first render                                                                                                                                                                |
-| SQLite (`packages/browser-runtime/lib/expo-sqlite-opfs.ts`) | The app's `database.ts` says `adapter: "expo-sqlite"`; the runtime answers expo-sqlite's async API with sqlite-wasm (on OPFS, or in memory where a browser has none), so the stock `SQLite3Adapter` runs unchanged                                                                                                                         |
+| SQLite (`packages/browser-runtime/lib/expo-sqlite-opfs.ts`) | The app's `database.ts` says `adapter: "expo-sqlite"`; the runtime answers expo-sqlite's async API with sqlite-wasm (on OPFS, or in memory where a browser has none), so the stock `SQLite3Adapter` runs, with `databaseExists` always true                                                                                                |
+
+### A starter's packages and engines
+
+`PACKAGE_NAMES` in `packages/browser-runtime/lib/package-names.ts` lists, per starter, every
+specifier its app can import. Each name is resolved from that starter's own directory, so add the
+package to the starter's `package.json` as well. An import off the list fails with an error that
+names it. Each starter gets its own module, which only that starter's runtime loads, and
+its own type declarations for whatever the other starters do not list.
+
+The runtime seats every listed workspace package, so an engine's views, locales, routes,
+controllers, helpers, mailers and models are found under `/node_modules/@blazetrails/<package>`, as
+on Node. A module is fetched when the app first loads it, and a locale file only when
+`config.i18n.availableLocales` names its locale or is unset. An app imports each engine it uses in
+`config/application.ts`, since a tab has no `node_modules` for `Bundler.require` to read.
+
+The service worker's precache leaves out a chunk only one starter needs, and one that only lazy
+starters (`precache: false` in `src/host/examples.ts`) share.
 
 ## What a browser needs that Node does not
 

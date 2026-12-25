@@ -213,6 +213,9 @@ if (storage === "memory" && files.legacy?.files) {
     if (!vfs.get(path) || vfs.readText(path) !== text) vfs.write(path, text);
   }
 }
+const { default: starters } = await load(import("virtual:trails-starters"));
+const starterName = await load(image.starterOf(imageDb, Object.keys(starters)));
+const starterFiles = await load(starters[starterName]());
 const opened = (await load(
   imageDb.getFirstAsync("SELECT value FROM trails_meta WHERE key = 'open'"),
 )) as { value: string } | null;
@@ -244,10 +247,11 @@ host.installHost(
 (await load(import("./crypto.ts"))).installCrypto();
 
 status("Loading trails…");
-const { PACKAGES, consoleLine, packageShim, syntaxErrors, transpile } = await load(
-  import("./modules.ts"),
+const { consoleLine, packageShim, syntaxErrors, transpile } = await load(import("./modules.ts"));
+const { SQLite3Adapter } = await load(
+  import("@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js"),
 );
-await load(import("@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js"));
+SQLite3Adapter.prototype.databaseExists = async () => true;
 const { installTemplateCompiler } = await load(import("./template-compiler.ts"));
 const { templateProblems } = await load(import("./template-problems.ts"));
 installTemplateCompiler();
@@ -262,7 +266,7 @@ const rescues = import.meta.glob(
 );
 for (const [p, source] of Object.entries(rescues)) {
   const relative = p.slice(p.indexOf("/templates/") + "/templates/".length);
-  vfs.write(`${DebugView.RESCUES_TEMPLATE_PATHS[0]}/${relative}`, source as string, false);
+  vfs.write(`${DebugView.RESCUES_TEMPLATE_PATHS[0]}/${relative}`, source, false);
 }
 const info = import.meta.glob("../../trailties/lib/templates/**/*.tse", {
   query: "?raw",
@@ -271,47 +275,25 @@ const info = import.meta.glob("../../trailties/lib/templates/**/*.tse", {
 });
 for (const [p, source] of Object.entries(info)) {
   const relative = p.slice(p.indexOf("/templates/"));
-  vfs.write(`${FRAMEWORK_ROOT}/trailties/dist${relative}`, source as string, false);
+  vfs.write(`${FRAMEWORK_ROOT}/trailties/dist${relative}`, source, false);
 }
 vfs.write(
   `${FRAMEWORK_ROOT}/vite-assets/default.vite.json`,
   (await import("../../vite-assets/default.vite.json?raw")).default,
   false,
 );
-const engineHelpers = import.meta.glob("../../{turbo,actiontext}/lib/app/helpers/**/*-helper.ts", {
-  query: "?raw",
-  import: "default",
-  eager: true,
+let Trails: unknown = null;
+const { engineModule, enginePath, seatEngines } = await load(import("./engines.ts"));
+seatEngines(vfs, starterFiles, () => {
+  const application = (Trails as typeof import("@blazetrails/trailties").Trails | null)
+    ?.application;
+  return application?.config.i18n.availableLocales;
 });
-for (const p of Object.keys(engineHelpers)) {
-  const pkg = p.split("/")[2];
-  const relative = p.slice(p.indexOf("/app/helpers/")).replace(/\.ts$/, ".js");
-  vfs.write(`${FRAMEWORK_ROOT}/${pkg}/dist${relative}`, "", false);
-}
-const engineViews = import.meta.glob("../../{turbo,actiontext}/app/views/**/*.tse", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
-for (const [p, source] of Object.entries(engineViews)) {
-  vfs.write(`${FRAMEWORK_ROOT}/${p.slice("../../".length)}`, source as string, false);
-}
-const { registerCompiledFiles } = await load(import("@blazetrails/ruby-compat/load"));
-for (const pkg of ["activestorage", "turbo"]) {
-  const engineRoutes = PACKAGES[`@blazetrails/${pkg}/config/routes`];
-  if (engineRoutes === undefined) continue;
-  vfs.write(
-    `${FRAMEWORK_ROOT}/${pkg}/dist/config/routes.js`,
-    `const url = new URL(${JSON.stringify(engineRoutes)}, location.href);
-url.searchParams.set("load", new URL(import.meta.url).searchParams.toString());
-await import(url.href);
-`,
-    false,
-  );
-  registerCompiledFiles(`${FRAMEWORK_ROOT}/${pkg}/dist`, {
-    "config/routes.js": () => import(engineRoutes),
-  });
-}
+const reloadedPackage = (name: string) => {
+  const path = enginePath(starterFiles, starterFiles.packages[name]);
+  const generation = path === null ? undefined : host.generationOf?.(path);
+  return generation === undefined ? null : `${moduleBase}${path!.slice(1)}?zeitwerk=${generation}`;
+};
 const { rackEnv, rackResult } = await load(import("./rack-bridge.ts"));
 const { generate, generatorModule, generators } = await load(import("./generate.ts"));
 
@@ -425,10 +407,9 @@ addEventListener("message", (event: MessageEvent) => {
   }
 });
 
-let Trails: unknown = null;
 let Base: unknown = null;
 let DatabaseTasks: unknown = null;
-post({ type: "files", files: appFiles(), open: opened?.value ?? null });
+post({ type: "files", files: appFiles(), open: opened?.value ?? null, starter: starterName });
 
 const NULL_BODY = new Set([101, 204, 205, 304]);
 
@@ -556,7 +537,15 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
     try {
       const js =
         (await generatorModule(path)) ??
-        transpile(vfs.readText(path), path, pkgBase, host.generationOf, (p) => moduleFile(vfs, p));
+        (await engineModule(starterFiles, path, moduleBase, host.generationOf)) ??
+        transpile(
+          vfs.readText(path),
+          path,
+          pkgBase,
+          host.generationOf,
+          (p) => moduleFile(vfs, p),
+          reloadedPackage,
+        );
       respond(port, 200, [["content-type", "text/javascript; charset=utf-8"]], js);
     } catch (e) {
       respond(port, 404, [["content-type", "text/plain"]], String(e));
@@ -564,11 +553,14 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
     return;
   }
   if (url.pathname.startsWith(pkgBase)) {
-    const shim = packageShim(decodeURIComponent(url.pathname.slice(pkgBase.length)));
+    const shim = packageShim(
+      starterFiles.packages,
+      decodeURIComponent(url.pathname.slice(pkgBase.length)),
+    );
     if (shim == null) {
       const name = decodeURIComponent(url.pathname.slice(pkgBase.length));
       console.error(
-        `Cannot import "${name}": the browser runtime bundles only ${Object.keys(PACKAGES).join(", ")}`,
+        `Cannot import "${name}": the browser runtime bundles only ${Object.keys(starterFiles.packages).join(", ")}`,
       );
       respond(port, 404, [["content-type", "text/plain"]], `unknown package ${name}`);
       return;

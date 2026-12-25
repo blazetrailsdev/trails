@@ -11,12 +11,19 @@
     "typecheck": "trails-tsc --schema db/schema.ts --noEmit -p web/tsconfig.json"
   },
   "dependencies": {
+    "@blazetrails/actioncable": "workspace:*",
+    "@blazetrails/actionmailer": "workspace:*",
     "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activejob": "workspace:*",
+    "@blazetrails/activemodel": "workspace:*",
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
     "@blazetrails/browser-runtime": "workspace:*",
     "@blazetrails/date": "workspace:*",
-    "@blazetrails/trailties": "workspace:*"
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/turbo": "workspace:*"
   },
   "devDependencies": {
     "@blazetrails/activerecord-cli": "workspace:*",

@@ -28,6 +28,13 @@ export function starterUrl(
   return Object.hasOwn(starters, app) ? new URL(`images/${app}.sqlite`, base).href : null;
 }
 
+export async function starterOf(db: Database, starters: string[]): Promise<string> {
+  const row = (await db.getFirstAsync("SELECT value FROM trails_meta WHERE key = 'name'")) as {
+    value: string;
+  } | null;
+  return row !== null && starters.includes(row.value) ? row.value : starters[0];
+}
+
 export async function fetchImage(starter: string | null): Promise<Uint8Array | null> {
   if (starter === null) return null;
   for (let attempt = 1; ; attempt++) {

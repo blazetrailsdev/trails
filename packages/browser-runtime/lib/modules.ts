@@ -1,12 +1,11 @@
 import path from "path-browserify";
 import ts from "typescript-5";
-import packageUrls from "virtual:trails-package-urls";
 
-export const PACKAGES: Readonly<Record<string, string>> = packageUrls;
-
-export function packageShim(name: string): string | null {
-  const url = PACKAGES[name];
-  return url === undefined ? null : `export * from ${JSON.stringify(url)};`;
+export function packageShim(
+  packages: Readonly<Record<string, string>>,
+  name: string,
+): string | null {
+  return Object.hasOwn(packages, name) ? `export * from ${JSON.stringify(packages[name])};` : null;
 }
 
 export function transpile(
@@ -15,6 +14,7 @@ export function transpile(
   pkgBase: string,
   generationOf: ((path: string) => number | undefined) | null = null,
   resolveFile: (path: string) => string | null = () => null,
+  reloadedPackage: (name: string) => string | null = () => null,
 ): string {
   const { outputText } = ts.transpileModule(source, {
     fileName,
@@ -43,7 +43,8 @@ export function transpile(
       out = `${out.slice(0, start)}${target}${search}${out.slice(start + spec.length)}`;
       continue;
     }
-    out = `${out.slice(0, start)}${pkgBase}${encodeURIComponent(spec)}${out.slice(start + spec.length)}`;
+    const target = reloadedPackage(spec) ?? `${pkgBase}${encodeURIComponent(spec)}`;
+    out = `${out.slice(0, start)}${target}${out.slice(start + spec.length)}`;
   }
   return out;
 }
