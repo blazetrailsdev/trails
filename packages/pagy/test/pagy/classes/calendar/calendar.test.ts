@@ -6,21 +6,12 @@ import { Pagy } from "../../../../lib/index.js";
 import type { Calendar, Options } from "../../../../lib/index.js";
 import { useTestCase } from "../../../helpers/models.js";
 import { local, useZone } from "../../../helpers/time.js";
+import { trailsI18n } from "../../../helpers/trails-i18n.js";
 import { MockApp } from "../../../mocks/app.js";
 
-const trailsI18n = vi.hoisted(() => ({ resolve: undefined as (() => string) | undefined }));
-
 vi.mock("node:module", async (importOriginal) => {
-  const original = await importOriginal<typeof import("node:module")>();
-  const createRequire = (url: string | URL) => {
-    const require = original.createRequire(url);
-    const resolve = (id: string, options?: { paths?: string[] }) =>
-      id === "@blazetrails/trails-i18n/package.json" && trailsI18n.resolve != null
-        ? trailsI18n.resolve()
-        : require.resolve(id, options);
-    return Object.assign((id: string) => require(id) as unknown, require, { resolve });
-  };
-  return { ...original, createRequire, default: { ...original, createRequire } };
+  const { stubTrailsI18n } = await import("../../../helpers/trails-i18n.js");
+  return stubTrailsI18n(await importOriginal<typeof import("node:module")>());
 });
 
 describe("Pagy::Calendar Specs", () => {
