@@ -4086,6 +4086,9 @@ importers:
       '@blazetrails/devise-i18n':
         specifier: workspace:*
         version: link:../devise-i18n
+      '@blazetrails/pagy':
+        specifier: workspace:*
+        version: link:../pagy
       '@blazetrails/trails-i18n':
         specifier: workspace:*
         version: link:../trails-i18n

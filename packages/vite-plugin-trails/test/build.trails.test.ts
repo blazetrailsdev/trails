@@ -37,7 +37,7 @@ describe("vite build with a target", () => {
   let env: NodeJS.ProcessEnv = {};
 
   beforeEach(async () => {
-    const { NODE_ENV: _node, RACK_ENV: _rack, ...inherited } = process.env;
+    const { NODE_ENV: _node, NODE_PATH: _path, RACK_ENV: _rack, ...inherited } = process.env;
     for (const name of Object.keys(inherited)) if (/^VITEST/.test(name)) delete inherited[name];
     env = { ...inherited, TRAILS_ENV: "test", SECRET_KEY_BASE: "secret" };
     root = join(trailties, "tmp", `build-${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -257,7 +257,7 @@ console.log(JSON.stringify([String(Trails.application.config.root), TopLevel.Pos
     "boots the %s bundle where no application file exists",
     async (target, entry, output, availableLocales) => {
       await mkdir(join(root, entry, ".."), { recursive: true });
-      for (const name of ["trails-i18n", "devise-i18n"])
+      for (const name of ["trails-i18n", "devise-i18n", "pagy"])
         await symlink(join(pkg, "..", name), join(root, "node_modules/@blazetrails", name));
       const application = join(root, "config/application.ts");
       const setting = 'this.config.x.boot.setting = "set at boot";';
@@ -270,6 +270,12 @@ console.log(JSON.stringify([String(Trails.application.config.root), TopLevel.Pos
     this.config.actionMailbox.ingress = "mandrill";
     this.config.i18n.availableLocales = ${JSON.stringify(availableLocales)};`,
         ),
+      );
+      await writeFile(
+        join(root, "config/initializers/pagy.ts"),
+        `import { Pagy } from "@blazetrails/pagy";
+await Pagy.Calendar.localizeWithTrailsI18nGem("fr");
+`,
       );
       const guest = join(root, "node_modules/guest");
       await mkdir(join(guest, "config/initializers"), { recursive: true });
@@ -325,6 +331,7 @@ export class GuestTrailtie extends Trailtie {
         `import { rackResponseToFetchResponse, requestToRackEnvWithBody } from "@blazetrails/vite-plugin-trails/runtime";
 import { Trails } from "@blazetrails/trailties";
 import { File, StringIO, Tempfile, TopLevel, rbModName } from "@blazetrails/ruby-compat";
+import { TimeZone } from "@blazetrails/activesupport";
 import "@blazetrails/activerecord/connection-adapters/postgresql-adapter.js";
 process.env.DATABASE_URL = "postgres://localhost/none";
 let booted;
@@ -347,6 +354,12 @@ export default {
         ...[1, 2, 5].map((count) => I18n.t("datetime.distance_in_words.x_days", { count, locale: "ru" })),
         I18n.t("devise.confirmations.confirmed", { locale: "fr" }),
       ].join());
+    }
+    if (pathname === "/calendar") {
+      const { I18n, Pagy } = TopLevel;
+      const zone = TimeZone.find("Etc/UTC");
+      const month = new Pagy.Calendar.Month({ period: [zone.local(2021, 2, 21), zone.local(2021, 11, 13)] });
+      return new Response(I18n.withLocale("fr", () => month.pageLabel(1)));
     }
     if (pathname === "/zone")
       return new Response(TopLevel.TZInfo.DataSource.get().getTimezoneInfo("Europe/London").identifier);
@@ -440,7 +453,7 @@ if (${target === "cloudflare-worker"}) {
   });
 }
 const { default: { fetch } } = await import(${JSON.stringify(join(bare, output))});
-for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized"], ["/locales", "hello from the guest,hello from the host,bonjour"], ["/trailtie-locales", "depuis le trailtie,doit être rempli(e),1 день,2 дня,5 дней,Votre compte a bien été confirmé."], ["/available", "${target !== "cloudflare-worker"},true"], ["/zone", "Europe/London"], ["/no-zone", "TZInfo::InvalidTimezoneIdentifier"], ["/unmatched", "id='route_table'"], ["/railties", ""]]) {
+for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized"], ["/locales", "hello from the guest,hello from the host,bonjour"], ["/trailtie-locales", "depuis le trailtie,doit être rempli(e),1 день,2 дня,5 дней,Votre compte a bien été confirmé."], ["/available", "${target !== "cloudflare-worker"},true"], ["/calendar", "fév."], ["/zone", "Europe/London"], ["/no-zone", "TZInfo::InvalidTimezoneIdentifier"], ["/unmatched", "id='route_table'"], ["/railties", ""]]) {
   const response = await fetch(new Request("http://localhost" + path));
   const text = await response.text();
   console.log("served", response.status, text.includes(body));
@@ -459,7 +472,7 @@ process.exit();`;
           env,
         });
         expect(stdout.match(/^served .*$/gm)).toEqual([
-          ...Array<string>(10).fill("served 200 true"),
+          ...Array<string>(11).fill("served 200 true"),
           "served 404 true",
           "served 200 true",
         ]);
