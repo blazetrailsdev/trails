@@ -300,6 +300,13 @@ try {
 } catch {
   globalThis.guestLookups.push("elsewhere");
 }
+try {
+  globalThis.guestLookups.push(
+    createRequire(import.meta.url).resolve("guest/package.json", { paths: [import.meta.dirname] }),
+  );
+} catch {
+  globalThis.guestLookups.push("paths");
+}
 export class Guest extends Engine {
   static {
     Engine.register(this, import.meta.dirname);
@@ -472,7 +479,7 @@ if (${target === "cloudflare-worker"}) {
   });
 }
 const { default: { fetch } } = await import(${JSON.stringify(join(bare, output))});
-for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized,sealed,elsewhere"], ["/locales", "hello from the guest,hello from the host,bonjour"], ["/trailtie-locales", "depuis le trailtie,doit être rempli(e),1 день,2 дня,5 дней,Votre compte a bien été confirmé."], ["/available", "${target !== "cloudflare-worker"},true"], ["/calendar", "fév."], ["/zone", "Europe/London"], ["/no-zone", "TZInfo::InvalidTimezoneIdentifier"], ["/unmatched", "id='route_table'"], ["/railties", ""]]) {
+for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized,sealed,elsewhere,paths"], ["/locales", "hello from the guest,hello from the host,bonjour"], ["/trailtie-locales", "depuis le trailtie,doit être rempli(e),1 день,2 дня,5 дней,Votre compte a bien été confirmé."], ["/available", "${target !== "cloudflare-worker"},true"], ["/calendar", "fév."], ["/zone", "Europe/London"], ["/no-zone", "TZInfo::InvalidTimezoneIdentifier"], ["/unmatched", "id='route_table'"], ["/railties", ""]]) {
   const response = await fetch(new Request("http://localhost" + path));
   const text = await response.text();
   console.log("served", response.status, text.includes(body));

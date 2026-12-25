@@ -151,7 +151,8 @@ function requireResolved(node: Node): string | undefined {
   const { object: meta, property: name } = ((args as Node[])[0] ?? {}) as Partial<Node>;
   if ((meta as Node | undefined)?.type !== "MetaProperty" || (name as Node).name !== "url")
     return undefined;
-  return literal((node.arguments as Node[])[0]);
+  const [id, ...rest] = node.arguments as Node[];
+  return rest.length === 0 ? literal(id) : undefined;
 }
 
 /** @noRailsEquivalent PERMANENT */
