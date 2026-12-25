@@ -48,6 +48,7 @@ export function installHost(
     chdir: (dir) => vfs.chdir(dir),
     platform: () => "browser",
     pid: () => 1,
+    hostname: () => location.hostname,
     setEnv(key, value) {
       env[key] = value;
     },

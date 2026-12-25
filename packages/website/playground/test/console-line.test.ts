@@ -1,7 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { consoleLine } from "@blazetrails/browser-runtime/modules.ts";
-
-vi.mock("virtual:trails-package-urls", () => ({ default: {} }));
 
 function console() {
   const scope: Record<string, unknown> = {};

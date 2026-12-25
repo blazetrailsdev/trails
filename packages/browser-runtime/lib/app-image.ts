@@ -1,4 +1,5 @@
 import type { VirtualFs } from "./vfs.ts";
+import type { App } from "./sqlite-worker.ts";
 
 export const APPLICATION_ID = 0x54524c53;
 export const USER_VERSION = 1;
@@ -26,6 +27,11 @@ export function starterUrl(
   starters: Record<string, string>,
 ): string | null {
   return Object.hasOwn(starters, app) ? new URL(`images/${app}.sqlite`, base).href : null;
+}
+
+export function starterOf(app: string, apps: App[], starters: string[]): string {
+  const starter = apps.find(({ id }) => id === app)?.starter ?? app;
+  return starters.includes(starter) ? starter : starters[0];
 }
 
 export async function fetchImage(starter: string | null): Promise<Uint8Array | null> {

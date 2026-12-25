@@ -1,6 +1,6 @@
-declare module "virtual:trails-package-urls" {
-  const urls: Record<string, string>;
-  export default urls;
+declare module "virtual:trails-starters" {
+  const starters: Record<string, () => Promise<import("./engines.ts").Starter>>;
+  export default starters;
 }
 
 declare module "@rails/actioncable/src" {

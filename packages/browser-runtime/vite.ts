@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { glob, readdir, readFile, writeFile } from "node:fs/promises";
 import { builtinModules } from "node:module";
-import { basename, join, relative } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseAst, type Plugin, type UserConfig } from "vite";
 import {
-  CHAT_PACKAGE_NAMES,
   FRAMEWORK_ROOT,
   PACKAGE_NAMES,
+  PREVIEW_MODULES,
   SEAT_FRAMEWORK_DIR,
 } from "./lib/package-names.ts";
 
@@ -114,72 +114,165 @@ function tabVips(): Plugin {
   };
 }
 
-const PACKAGE_URLS = "\0trails-package-urls";
+const STARTERS = "\0trails-starters";
+const VIRTUAL_STARTERS = "virtual:trails-starters";
+const SEATED_CHUNKS = "%SEATED_CHUNKS%";
+const SEATED_CHUNKS_USE = new RegExp(`(["'\`])${SEATED_CHUNKS}\\1`);
 
-function trailsPackageUrls(chatOnly: Set<string>): Plugin {
-  let build = false;
-  const chatRefs: string[] = [];
+export type StarterApp = { root: string; lazy?: boolean };
+
+const ENGINE_FILES = [
+  "dist/{app,config,rails}/**/*.js",
+  "dist/**/locales/**/*.js",
+  "app/views/**/*.tse",
+];
+
+export async function engineFiles(root: string): Promise<{ modules: string[]; views: string[] }> {
+  const files = new Set<string>();
+  for await (const file of glob(ENGINE_FILES, { cwd: root })) files.add(file);
+  const sorted = [...files].map((file) => file.split("\\").join("/")).sort();
   return {
-    name: "trails-package-urls",
+    modules: sorted.filter((file) => file.endsWith(".js") && !file.startsWith("dist/app/views/")),
+    views: sorted.filter((file) => file.endsWith(".tse")),
+  };
+}
+
+export function leftOut(
+  files: Iterable<string>,
+  reached: Map<string, Set<string>>,
+  lazy: Set<string>,
+  own: Map<string, string>,
+): Set<string> {
+  const out = new Set<string>();
+  if (reached.size < 2) return out;
+  for (const file of files) {
+    const by = [...reached].filter(([, seen]) => seen.has(file)).map(([id]) => id);
+    if (by.length && (by.length === 1 || by.every((id) => lazy.has(id)))) out.add(file);
+  }
+  for (const [id, file] of own) if (!lazy.has(id)) out.delete(file);
+  return out;
+}
+
+function trailsStarters(
+  starters: Record<string, StarterApp>,
+  unshared: Set<string>,
+  seated: Map<string, Map<string, string>>,
+): Plugin {
+  let build = false;
+  let baseUrl = "/";
+  const refs = new Map<string, string>();
+  const starterModule = (id: string) => `${STARTERS}/${id}`;
+  return {
+    name: "trails-starters",
     configResolved(config) {
       build = config.command === "build";
+      baseUrl = config.base;
     },
-    resolveId: (id) => (id === "virtual:trails-package-urls" ? PACKAGE_URLS : null),
+    resolveId: (id) =>
+      id === VIRTUAL_STARTERS || id.startsWith(`${VIRTUAL_STARTERS}/`)
+        ? STARTERS + id.slice(VIRTUAL_STARTERS.length)
+        : null,
     async load(id) {
-      if (id !== PACKAGE_URLS) return null;
-      const runtime = resolve("lib/modules.ts");
-      const chat = resolve("../../examples/chat/config/application.ts");
-      const names: [string, string][] = [
-        ...PACKAGE_NAMES.map((name): [string, string] => [name, runtime]),
-        ...CHAT_PACKAGE_NAMES.filter((name) => !PACKAGE_NAMES.some((n) => n === name)).map(
-          (name): [string, string] => [name, chat],
-        ),
-      ];
-      const entries: Record<string, string> = {};
-      for (const [name, importer] of names) {
-        const resolved = await this.resolve(name, importer);
-        if (!resolved) {
-          if (importer === chat)
-            this.error(`examples/chat imports ${name}, which does not resolve`);
-          continue;
-        }
-        if (!build) {
-          entries[name] = JSON.stringify(`/@fs${resolved.id}`);
-          continue;
-        }
-        const ref = this.emitFile({ type: "chunk", id: resolved.id, preserveSignature: "strict" });
-        if (importer === chat) chatRefs.push(ref);
-        entries[name] = `import.meta.ROLLUP_FILE_URL_${ref}`;
+      if (id === STARTERS) {
+        const loads = Object.keys(starters).map(
+          (name) => `${JSON.stringify(name)}: () => import("${VIRTUAL_STARTERS}/${name}")`,
+        );
+        return `export default {${loads.join(", ")}};`;
       }
-      const body = Object.entries(entries).map(([k, v]) => `${JSON.stringify(k)}: ${v}`);
-      return `export default {${body.join(", ")}};`;
+      if (!id.startsWith(`${STARTERS}/`)) return null;
+      const name = id.slice(STARTERS.length + 1);
+      const { root } = starters[name];
+      const urlOf = (file: string) => {
+        if (!build) return JSON.stringify(`/@fs${file}`);
+        const ref =
+          refs.get(file) ?? this.emitFile({ type: "chunk", id: file, preserveSignature: "strict" });
+        refs.set(file, ref);
+        return `import.meta.ROLLUP_FILE_URL_${ref}`;
+      };
+      const packages: Record<string, string> = {};
+      const engines = new Map<string, string>();
+      for (const spec of [...PACKAGE_NAMES[name], ...PREVIEW_MODULES]) {
+        const own = !PREVIEW_MODULES.some((module) => module === spec);
+        const importer = own ? join(root, "config/application.ts") : resolve("lib/main.ts");
+        const resolved = await this.resolve(spec, importer);
+        if (!resolved) this.error(`the ${name} starter lists ${spec}, which ${root} does not have`);
+        packages[spec] = urlOf(resolved.id);
+        const [, dir, pkg] = /^(.*\/packages\/([^/]+))\/dist\//.exec(resolved.id) ?? [];
+        if (pkg) engines.set(pkg, dir);
+      }
+      const modules: Record<string, string> = {};
+      const held = new Map<string, string>();
+      seated.set(name, held);
+      const views: Record<string, string> = {};
+      for (const [pkg, dir] of engines) {
+        const files = await engineFiles(dir);
+        for (const file of files.modules) {
+          const path = `${FRAMEWORK_ROOT}/${pkg}/${file}`;
+          modules[path] = urlOf(`${dir}/${file}`);
+          if (!/\/locales\//.test(file)) held.set(`${dir}/${file}`, path);
+        }
+        for (const file of files.views) {
+          this.addWatchFile(`${dir}/${file}`);
+          const source = await readFile(`${dir}/${file}`, "utf8");
+          views[`${FRAMEWORK_ROOT}/${pkg}/${file}`] = JSON.stringify(source);
+        }
+      }
+      const object = (entries: Record<string, string>) =>
+        `{${Object.entries(entries).map(([key, value]) => `${JSON.stringify(key)}: ${value}`)}}`;
+      return [
+        `export const packages = ${object(packages)};`,
+        `export const modules = ${object(modules)};`,
+        `export const views = ${object(views)};`,
+        `export const chunks = ${build ? `"${SEATED_CHUNKS}"` : "{}"};`,
+      ].join("\n");
     },
     generateBundle(_options, bundle) {
-      const chatEntries = new Set(chatRefs.map((ref) => this.getFileName(ref)));
-      const reach = (roots: string[], skip: Set<string>) => {
+      const chunkOf = (id: string) =>
+        Object.values(bundle).find((o) => o.type === "chunk" && o.moduleIds.includes(id))?.fileName;
+      const starterChunks = new Map(
+        Object.keys(starters).map((name) => [name, chunkOf(starterModule(name))!]),
+      );
+      const byName = new Map(Object.keys(bundle).map((file) => [file.split("/").at(-1)!, file]));
+      const reach = (roots: string[], stops: Set<string>) => {
         const seen = new Set<string>();
         const queue = [...roots];
         while (queue.length) {
           const file = queue.pop()!;
-          if (seen.has(file)) continue;
+          if (seen.has(file) || stops.has(file)) continue;
           seen.add(file);
           const output = bundle[file];
           if (output?.type !== "chunk") continue;
-          for (const next of [...output.imports, ...output.dynamicImports]) queue.push(next);
-          for (const next of Object.keys(bundle))
-            if (!skip.has(next) && output.code.includes(basename(next))) queue.push(next);
+          queue.push(...output.imports, ...output.dynamicImports);
+          for (const [name] of output.code.matchAll(/[\w.-]+\.\w+/g)) {
+            if (byName.has(name)) queue.push(byName.get(name)!);
+          }
         }
         return seen;
       };
-      const roots = Object.values(bundle).filter(
-        (o) => o.type === "chunk" && o.isEntry && !chatEntries.has(o.fileName),
+      const emitted = new Set([...refs.values()].map((ref) => this.getFileName(ref)));
+      const roots = Object.values(bundle)
+        .filter((o) => o.type === "chunk" && o.isEntry && !emitted.has(o.fileName))
+        .map((o) => o.fileName);
+      const base = reach(roots, new Set(starterChunks.values()));
+      const reached = new Map(
+        [...starterChunks].map(([name, chunk]) => [name, reach([chunk], base)]),
       );
-      const shared = reach(
-        roots.map((o) => o.fileName),
-        chatEntries,
-      );
-      for (const file of reach([...chatEntries], new Set())) {
-        if (!shared.has(file)) chatOnly.add(file);
+      const lazy = new Set(Object.keys(starters).filter((name) => starters[name].lazy));
+      for (const file of leftOut(Object.keys(bundle), reached, lazy, starterChunks))
+        unshared.add(file);
+      for (const [name, files] of seated) {
+        const output = bundle[starterChunks.get(name)!];
+        if (output.type !== "chunk") continue;
+        const chunks: Record<string, string> = {};
+        for (const [file, path] of files) {
+          const chunk = chunkOf(file);
+          if (chunk === undefined) continue;
+          const holder = bundle[chunk];
+          if (holder.type === "chunk" && holder.moduleIds.length > 1)
+            this.error(`${chunk} holds ${file} and other modules, which a reload would run again`);
+          if (chunk !== this.getFileName(refs.get(file)!)) chunks[path] = baseUrl + chunk;
+        }
+        output.code = output.code.replace(SEATED_CHUNKS_USE, () => JSON.stringify(chunks));
       }
     },
   };
@@ -230,7 +323,7 @@ export function importMetaPaths(): Plugin {
   };
 }
 
-function offlinePrecache(chatOnly: Set<string>): Plugin {
+function offlinePrecache(unshared: Set<string>): Plugin {
   let outDir = "";
   return {
     name: "offline-precache",
@@ -242,7 +335,7 @@ function offlinePrecache(chatOnly: Set<string>): Plugin {
       const files = (await readdir(outDir, { recursive: true, withFileTypes: true }))
         .filter((entry) => entry.isFile())
         .map((entry) => relative(outDir, join(entry.parentPath, entry.name)).split("\\").join("/"))
-        .filter((file) => file !== "sw.js" && !chatOnly.has(file))
+        .filter((file) => file !== "sw.js" && !unshared.has(file))
         .sort();
       const hash = createHash("sha256");
       for (const file of files) hash.update(file).update(await readFile(join(outDir, file)));
@@ -287,8 +380,9 @@ function runtimeAssets(): Plugin {
   };
 }
 
-export function runtimeConfig(from = ""): UserConfig {
-  const chatOnly = new Set<string>();
+export function runtimeConfig(from: string, starters: Record<string, StarterApp>): UserConfig {
+  const unshared = new Set<string>();
+  const seated = new Map<string, Map<string, string>>();
   return {
     plugins: [
       {
@@ -302,10 +396,10 @@ export function runtimeConfig(from = ""): UserConfig {
       tabActionCable(),
       tabUnavailable(),
       tabVips(),
-      trailsPackageUrls(chatOnly),
+      trailsStarters(starters, unshared, seated),
       runtimeAssets(),
       importMetaPaths(),
-      offlinePrecache(chatOnly),
+      offlinePrecache(unshared),
     ],
     worker: { format: "es", rolldownOptions: { output: { keepNames: true } } },
     resolve: {
@@ -319,7 +413,23 @@ export function runtimeConfig(from = ""): UserConfig {
     },
     build: {
       target: "esnext",
-      rolldownOptions: { preserveEntrySignatures: "strict", output: { keepNames: true } },
+      rolldownOptions: {
+        preserveEntrySignatures: "allow-extension",
+        output: {
+          keepNames: true,
+          codeSplitting: {
+            groups: [
+              {
+                name: (id) => {
+                  const path = [...seated.values()].map((files) => files.get(id)).find(Boolean);
+                  return path?.slice(FRAMEWORK_ROOT.length + 1, -".js".length).replaceAll("/", "-");
+                },
+                includeDependenciesRecursively: false,
+              },
+            ],
+          },
+        },
+      },
     },
     optimizeDeps: {
       include: [
