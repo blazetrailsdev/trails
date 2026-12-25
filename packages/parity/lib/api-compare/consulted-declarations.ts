@@ -8,17 +8,22 @@
  * at load time: it adds to the global scope or augments another module; its own
  * references bring other files into the program; or a module augmentation names
  * it, and what it exports decides which symbol the block merges into.
- * {@link ambientKey} is a hash of exactly those, so a cache entry can keep a content hash for the
- * consulted files and this weaker key for the rest. Where that key changed,
- * {@link programAmbience} of the program as it loads now decides.
+ * {@link ambientKey} is a hash of the first two and `mergeKey` of the
+ * third, so a cache entry can keep a content hash for the consulted files and
+ * these weaker keys for the rest. Where one changed, {@link programAmbience} of
+ * the program as it loads now decides.
  */
 import * as fs from "fs/promises";
 import * as path from "path";
 import * as ts from "typescript-5";
 import { fileHash, hashParts } from "@blazetrails/parity/shared-cache";
 
-/** Repo-relative path → `[content hash, ambient key]` of a file loaded but not consulted. */
-export type LoadedSet = Record<string, [hash: string, ambient: string]>;
+/**
+ * Repo-relative path → keys of a file loaded but not consulted. Only a file in
+ * {@link augmentationTargets} has a `merge` key: what any other one exports
+ * reaches no block, so it cannot change the program.
+ */
+export type LoadedSet = Record<string, [hash: string, ambient: string, merge?: string]>;
 
 interface ResolvingProgram extends ts.Program {
   forEachResolvedModule(
@@ -198,7 +203,8 @@ function mergeSurface(sourceFile: ts.SourceFile): { key: string; follows: ts.Str
   return { key: hashParts(key), follows };
 }
 
-function augmentationTargets(program: ts.Program): ts.SourceFile[] {
+/** The files a module augmentation of `program` names, and those their exports come from. */
+export function augmentationTargets(program: ts.Program): ts.SourceFile[] {
   const options = program.getCompilerOptions();
   const reached = new Set<ts.SourceFile>();
   const follow = (from: ts.SourceFile, reference: ts.StringLiteral): void => {
@@ -349,9 +355,8 @@ export function loadingHost(
 
 /**
  * What a declaration file contributes to a program by being loaded: its
- * references and imports in order, what it exports, the blocks that augment the
- * global scope or a module, and its whole text when it is a script or exports a
- * UMD global.
+ * references and imports in order, the blocks that augment the global scope or a
+ * module, and its whole text when it is a script or exports a UMD global.
  */
 export function ambientKey(fileName: string, text: string): string {
   const sourceFile = ts.createSourceFile(fileName, text, ts.ScriptTarget.ESNext);
@@ -364,18 +369,29 @@ export function ambientKey(fileName: string, text: string): string {
     names(reached.typeReferenceDirectives),
     names(reached.libReferenceDirectives),
     names(reached.importedFiles),
-    mergeSurface(sourceFile).key,
+    JSON.stringify(
+      sourceFile.statements
+        .filter((node) => ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+        .filter((node) => node.moduleSpecifier !== undefined)
+        .map((node) => text.slice(node.moduleSpecifier!.pos, node.end)),
+    ),
+    ...augmentations(sourceFile).map((block) => text.slice(block.pos, block.end)),
   ]);
+}
+
+function mergeKey(fileName: string, text: string): string {
+  return mergeSurface(ts.createSourceFile(fileName, text, ts.ScriptTarget.ESNext)).key;
 }
 
 /** Per-run memos, keyed by absolute path: packages load many of the same files. */
 export interface DeclarationHashes {
   content: Map<string, Promise<string | null>>;
   ambient: Map<string, Promise<string | null>>;
+  merge: Map<string, Promise<string | null>>;
 }
 
 export function declarationHashes(): DeclarationHashes {
-  return { content: new Map(), ambient: new Map() };
+  return { content: new Map(), ambient: new Map(), merge: new Map() };
 }
 
 function memoised(
@@ -391,16 +407,22 @@ function memoised(
   return pending;
 }
 
-async function fileAmbientKey(file: string): Promise<string | null> {
-  try {
-    return ambientKey(file, await fs.readFile(file, "utf-8"));
-  } catch {
-    return null;
-  }
+function fileKey(key: (fileName: string, text: string) => string) {
+  return async (file: string): Promise<string | null> => {
+    try {
+      return key(file, await fs.readFile(file, "utf-8"));
+    } catch {
+      return null;
+    }
+  };
 }
+
+const fileAmbientKey = fileKey(ambientKey);
+const fileMergeKey = fileKey(mergeKey);
 
 export async function hashLoadedSet(
   relPaths: readonly string[],
+  augmented: ReadonlySet<string>,
   rootDir: string,
   hashes: DeclarationHashes,
 ): Promise<LoadedSet> {
@@ -411,12 +433,14 @@ export async function hashLoadedSet(
       return Promise.all([
         memoised(hashes.content, file, fileHash),
         memoised(hashes.ambient, file, fileAmbientKey),
+        augmented.has(rel) ? memoised(hashes.merge, file, fileMergeKey) : undefined,
       ]);
     }),
   );
   relPaths.forEach((rel, i) => {
-    const [hash, ambient] = keys[i];
-    if (hash !== null && ambient !== null) loaded[rel] = [hash, ambient];
+    const [hash, ambient, merge] = keys[i];
+    if (hash === null || ambient === null || merge === null) return;
+    loaded[rel] = merge === undefined ? [hash, ambient] : [hash, ambient, merge];
   });
   return loaded;
 }
@@ -431,10 +455,11 @@ export async function loadedSetMatches(
   hashes: DeclarationHashes,
 ): Promise<boolean> {
   const matches = await Promise.all(
-    Object.entries(recorded).map(async ([rel, [hash, ambient]]) => {
+    Object.entries(recorded).map(async ([rel, [hash, ambient, merge]]) => {
       const file = path.join(rootDir, rel);
       if ((await memoised(hashes.content, file, fileHash)) === hash) return true;
-      return (await memoised(hashes.ambient, file, fileAmbientKey)) === ambient;
+      if ((await memoised(hashes.ambient, file, fileAmbientKey)) !== ambient) return false;
+      return merge === undefined || (await memoised(hashes.merge, file, fileMergeKey)) === merge;
     }),
   );
   return matches.every(Boolean);

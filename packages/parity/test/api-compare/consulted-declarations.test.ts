@@ -123,6 +123,37 @@ describe("a cached extraction and its sibling declarations", () => {
     expect(extract().package).toEqual(entry.package);
   });
 
+  it("loads no program when a module no block names exports something new", async () => {
+    const entry = await cache();
+    write(
+      dep("unused"),
+      `${FILES["packages/dep/dist/unused.d.ts"]}\nexport declare const late: 1;`,
+    );
+    expect((await current(entry))!.inputs).toEqual(entry.inputs);
+    expect(loads).toBe(0);
+    expect(extract().package).toEqual(entry.package);
+  });
+
+  it("loads the program when a module a block names exports something new", async () => {
+    const entry = await cache();
+    write(
+      dep("bystander"),
+      `${FILES["packages/dep/dist/bystander.d.ts"]}\nexport declare const late: 1;`,
+    );
+    expect(await current(entry)).toBeNull();
+    expect(loads).toBe(1);
+  });
+
+  it.each(["export * as late from", "export type * as late from"])(
+    "extracts again when a declaration nothing reads gains %s a file that declares a global",
+    async (clause) => {
+      write(dep("global"), "declare global { interface Array<T> { extra(): T; } }\nexport {};");
+      const entry = await cache();
+      write(dep("unused"), `${FILES["packages/dep/dist/unused.d.ts"]}\n${clause} "./global.js";`);
+      expect(await served(entry)).toBe(false);
+    },
+  );
+
   it.each([
     ["declares a global", "declare global { interface Array<T> { extra(): T; } }"],
     ["augments a module", 'declare module "./target.js" { interface Target { late(): void; } }'],
@@ -370,6 +401,20 @@ describe("ambientKey", () => {
     expect(key("export declare const a: number;")).toBe(key("export declare const a: string;"));
   });
 
+  it("ignores what a module exports", () => {
+    const before = "export declare const a: number;";
+    expect(key(before)).toBe(key(`${before}\nexport declare const b: number;`));
+  });
+
+  it.each(["export * as ns from", "export type * as ns from", "export * from", "import"])(
+    "covers the specifier and resolution mode of %s",
+    (clause) => {
+      const before = key(`${clause} "./a.js";`);
+      expect(key(`${clause} "./b.js";`)).not.toBe(before);
+      expect(key(`${clause} "./a.js" with { "resolution-mode": "require" };`)).not.toBe(before);
+    },
+  );
+
   it("covers the whole text of a script", () => {
     expect(key("declare const a: number;")).not.toBe(key("declare const a: string;"));
   });
@@ -397,7 +442,7 @@ describe("ambientKey", () => {
 
 describe("programLoader", () => {
   it.each(["error", "exit"])("loads on a new worker after one ends with %s", async (event) => {
-    const program = { inputs: [], ambience: "", resolutions: {} };
+    const program = { inputs: [], augmented: [], ambience: "", resolutions: {} };
     let started = 0;
     const loader = programLoader(() => {
       const fails = started++ === 0;
