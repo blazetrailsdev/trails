@@ -1,7 +1,7 @@
+import { createRequire } from "node:module";
 import { capitalize } from "@blazetrails/ruby-compat/string/case-mapping";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { prepend } from "@blazetrails/ruby-compat/include";
-import { Gem } from "@blazetrails/ruby-compat/gem";
 import { rbInspect, TopLevel, toS } from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 
@@ -61,19 +61,19 @@ export class Calendar {
       },
     });
 
-    let path: string | Pathname | undefined = (
-      Gem.loadedSpecs["rails-i18n"] as { fullGemPath?: string } | undefined
-    )?.fullGemPath;
-    if (path == null) {
+    let path: string | Pathname;
+    try {
+      path = createRequire(import.meta.url).resolve("@blazetrails/trails-i18n/package.json");
+    } catch {
       throw new TrailsI18nLoadError(
-        "Pagy: The gem 'rails-i18n' must be installed if you don't use Rails",
+        "Pagy: The package '@blazetrails/trails-i18n' must be installed if you don't use Trails",
       );
     }
 
-    path = new Pathname(path);
+    path = new Pathname(path).dirname();
     await I18n.setLoadPath([
       ...I18n.loadPath(),
-      ...locales.map((locale) => toS(path.join(`rails/locale/${locale}.yml`))),
+      ...locales.map((locale) => toS(path.join(`dist/rails/locale/${locale}.js`))),
     ]);
   }
 

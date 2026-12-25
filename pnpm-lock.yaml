@@ -2750,6 +2750,9 @@ importers:
       '@blazetrails/rack':
         specifier: workspace:*
         version: link:../rack
+      '@blazetrails/trails-i18n':
+        specifier: workspace:*
+        version: link:../trails-i18n
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../trailties

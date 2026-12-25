@@ -1,4 +1,4 @@
-import { Gem } from "@blazetrails/ruby-compat/gem";
+import { registerLocaleModule } from "@blazetrails/i18n";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,6 +7,21 @@ import type { Calendar, Options } from "../../../../lib/index.js";
 import { useTestCase } from "../../../helpers/models.js";
 import { local, useZone } from "../../../helpers/time.js";
 import { MockApp } from "../../../mocks/app.js";
+
+const trailsI18n = vi.hoisted(() => ({ resolve: undefined as (() => string) | undefined }));
+
+vi.mock("node:module", async (importOriginal) => {
+  const original = await importOriginal<typeof import("node:module")>();
+  const createRequire = (url: string | URL) => {
+    const require = original.createRequire(url);
+    const resolve = (id: string, options?: { paths?: string[] }) =>
+      id === "@blazetrails/trails-i18n/package.json" && trailsI18n.resolve != null
+        ? trailsI18n.resolve()
+        : require.resolve(id, options);
+    return Object.assign((id: string) => require(id) as unknown, require, { resolve });
+  };
+  return { ...original, createRequire, default: { ...original, createRequire } };
+});
 
 describe("Pagy::Calendar Specs", () => {
   useTestCase();
@@ -29,16 +44,14 @@ describe("Pagy::Calendar Specs", () => {
   };
 
   describe("class methods", () => {
-    let originalSpecs: typeof Gem.loadedSpecs;
-    beforeEach(() => {
-      originalSpecs = Gem.loadedSpecs;
-    });
     afterEach(() => {
-      Gem.loadedSpecs = originalSpecs;
+      trailsI18n.resolve = undefined;
     });
 
     it("raises error if rails-i18n not found", async () => {
-      Gem.loadedSpecs = {};
+      trailsI18n.resolve = () => {
+        throw new Error("Cannot find module '@blazetrails/trails-i18n/package.json'");
+      };
       await expect(Pagy.Calendar.localizeWithTrailsI18nGem()).rejects.toThrow(
         Pagy.TrailsI18nLoadError,
       );
@@ -58,23 +71,20 @@ describe("Pagy::Calendar Specs", () => {
 
       it("loads locales and prepends module", async () => {
         const localize = Pagy.Calendar.Unit.prototype.localize;
-        const fullGemPath = vi.fn(() => "/mock/gem/path");
-        const mockSpec = {
-          get fullGemPath() {
-            return fullGemPath();
-          },
-        };
-        Gem.loadedSpecs = { "rails-i18n": mockSpec as never };
+        const resolve = vi.fn(() => "/mock/gem/path/package.json");
+        trailsI18n.resolve = resolve;
+        registerLocaleModule("/mock/gem/path/dist/rails/locale/en.js", { en: {} });
+        registerLocaleModule("/mock/gem/path/dist/rails/locale/es.js", { es: {} });
 
         await Pagy.Calendar.localizeWithTrailsI18nGem("en", "es");
 
-        expect(I18n.loadPath()).toContain("/mock/gem/path/rails/locale/en.yml");
-        expect(I18n.loadPath()).toContain("/mock/gem/path/rails/locale/es.yml");
+        expect(I18n.loadPath()).toContain("/mock/gem/path/dist/rails/locale/en.js");
+        expect(I18n.loadPath()).toContain("/mock/gem/path/dist/rails/locale/es.js");
 
         expect(Pagy.Calendar.Unit.prototype.localize).toBeTypeOf("function");
         expect(Pagy.Calendar.Unit.prototype.localize).not.toBe(localize);
 
-        expect(fullGemPath).toHaveBeenCalledOnce();
+        expect(resolve).toHaveBeenCalledOnce();
       });
     });
   });

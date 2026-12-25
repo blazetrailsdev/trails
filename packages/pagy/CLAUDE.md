@@ -67,6 +67,10 @@ so both are async and are awaited once, in the initializer. Locale files keep
 the gem's snake_case keys and `%{item_name}` placeholders, so a helper passes
 its interpolations under those names.
 
+`localizeWithTrailsI18nGem` takes its locale modules from
+`@blazetrails/trails-i18n`, an optional peer it finds through the package's
+`package.json`. Without that package it raises `Pagy.TrailsI18nLoadError`.
+
 ## Search integrations are not ported (`Search`, `Searcher`, the search paginators)
 
 trails ports pagy's ActiveRecord integration only. Its search integrations
