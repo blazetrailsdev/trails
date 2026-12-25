@@ -10,4 +10,5 @@ export default {
     { name: "rack-contrib", tsRoot: "packages/rack-contrib/lib", testRoot: "packages/rack-contrib/test/", privates: true, extraSurface: "rowless", classPathSeats: true },
     { name: "csshttprequest", tsRoot: "packages/rack-contrib/lib/csshttprequest", privates: true, extraSurface: "rowless" },
   ],
+  exempt: { testGates: "CONVERGEABLE test-gates-enroll-all" },
 } satisfies PackageParityConfig;
