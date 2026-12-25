@@ -202,13 +202,8 @@ const ROOT_PACKAGE = parityConfig.packages.find((pkg) => packageDir(pkg) === "."
 export const ROOT_PACKAGE_NAME: string | undefined = ROOT_PACKAGE?.name;
 
 /** How a message names the register `file`, which `packageRegisterDir` places. */
-export function registerLabel(file: string): string {
-  return `${ROOT_PACKAGE ? packageRegisterDir(ROOT_PACKAGE) : "packages/<pkg>/parity"}/${file}`;
-}
-
-/** How a message names the body pins of `dir`, which no `registerDir` moves. */
-export function bodyPinsLabel(dir: string): string {
-  return `${ROOT_PACKAGE ? "" : `packages/${dir}/`}parity/body-pins.json`;
+export function registerLabel(file: string, dir = "<pkg>"): string {
+  return `${ROOT_PACKAGE ? packageRegisterDir(ROOT_PACKAGE) : `packages/${dir}/parity`}/${file}`;
 }
 
 /** The compared packages `gate` holds: every one no package config exempts from it. */

@@ -1,14 +1,20 @@
-import { getHttpAsync, type HttpClientSocket, type HttpSocket } from "./http-adapter.js";
+import {
+  getHttpAsync,
+  type HttpClientSocket,
+  type HttpSocket,
+  type HttpSslOptions,
+} from "./http-adapter.js";
 import { ArgumentError } from "./argument-error.js";
 import { StandardError } from "./standard-error.js";
 import { EOFError } from "./eof-error.js";
-import { Errno } from "./errno.js";
+import { Errno, SystemCallError } from "./errno.js";
 import { IO } from "./io.js";
 import { IOError } from "./io-error.js";
-import { rbInspect, rbObjAsString } from "./object.js";
+import { rbInspect, rbObjAsString, rbObjClassname } from "./object.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { getProcessAdapter } from "./process-adapter.js";
 import { IPAddr } from "./ipaddr.js";
+import { Thread } from "./thread.js";
 
 const HIGH_WATER_MARK = 64 * 1024;
 
@@ -25,7 +31,7 @@ const HIGH_WATER_MARK = 64 * 1024;
  * @noRailsEquivalent PERMANENT
  */
 export class BasicSocket extends IO {
-  private readonly _socket: HttpSocket;
+  private _socket: HttpSocket;
   private _rbuf: Uint8Array[] = [];
   private _rbufLength = 0;
   private _paused = false;
@@ -37,41 +43,63 @@ export class BasicSocket extends IO {
   private _peerGone = false;
   private _hostError: Error | null = null;
   private _writeWaiting: (() => void)[] = [];
+  private _handshake: Promise<unknown> | null = null;
+  private readonly _keepAlive: {
+    enable: boolean;
+    initialDelay?: number;
+    interval?: number;
+    count?: number;
+  } = { enable: false };
 
   /** @noRailsEquivalent PERMANENT */
   constructor(socket: HttpSocket) {
     super(-1, null, "r+b");
     this.binmode();
     this._socket = socket;
-    socket.on("data", (chunk) => {
-      if (!this._readClosed) {
-        this._rbuf.push(chunk);
-        this._rbufLength += chunk.length;
-        if (this._rbufLength > HIGH_WATER_MARK && !this._paused) {
-          this._paused = true;
-          socket.pause();
-        }
-      }
-      this._wake();
-    });
+    this._bind("on");
     socket.resume();
-    socket.on("end", () => {
-      this._eof = true;
-      this._wake();
-    });
-    socket.on("error", (error) => {
-      this._hostError = error;
-      this._eof = true;
-      this._wake();
-    });
-    socket.on("close", () => {
-      this._eof = true;
-      this._wake();
-      this._peerGone = true;
-      this._wakeWriters();
-    });
-    socket.on("drain", () => this._wakeWriters());
   }
+
+  private _bind(on: "on" | "removeListener"): void {
+    const socket = this._socket;
+    socket[on]("data", this._onData);
+    socket[on]("end", this._onEnd);
+    socket[on]("error", this._onError);
+    socket[on]("close", this._onClose);
+    socket[on]("drain", this._onDrain);
+  }
+
+  private readonly _onData = (chunk: Uint8Array): void => {
+    if (!this._readClosed) {
+      this._rbuf.push(chunk);
+      this._rbufLength += chunk.length;
+      if (this._rbufLength > HIGH_WATER_MARK && !this._paused) {
+        this._paused = true;
+        this._socket.pause();
+      }
+    }
+    this._wake();
+  };
+
+  private readonly _onEnd = (): void => {
+    this._eof = true;
+    this._wake();
+  };
+
+  private readonly _onError = (error: Error): void => {
+    this._hostError = error;
+    this._eof = true;
+    this._wake();
+  };
+
+  private readonly _onClose = (): void => {
+    this._eof = true;
+    this._wake();
+    this._peerGone = true;
+    this._wakeWriters();
+  };
+
+  private readonly _onDrain = (): void => this._wakeWriters();
 
   /**
    * `IO#read` (`vendor/ruby/v3.3.11/io.c:3731` `io_read`) over the bytes
@@ -160,13 +188,129 @@ export class BasicSocket extends IO {
 
   /**
    * `IO#wait_readable` (`vendor/ruby/v3.3.11/io.c:15559` `io_wait_readable`):
-   * resolves with the socket once a byte or end of file can be read.
+   * resolves with the socket once a byte or end of file can be read, or with
+   * `nil` once `timeout` seconds pass first. During a {@link startSsl} the
+   * bytes on the wire are the handshake's, so the end of it is the wait's.
+   * `Thread#raise` and `#kill` end the wait, as they do MRI's.
    *
    * @noRailsEquivalent PERMANENT
    */
-  waitReadable(): Promise<this> {
-    if (this._rbuf.length > 0 || this._eof) return Promise.resolve(this);
-    return new Promise((resolve) => this._waiting.push(() => resolve(this)));
+  waitReadable(): Promise<this>;
+  waitReadable(timeout: number | null): Promise<this | null>;
+  async waitReadable(timeout: number | null = null): Promise<this | null> {
+    if (this._closed || this._readClosed) throw new IOError("closed stream");
+    if (timeout !== null && timeout < 0)
+      throw new ArgumentError("time interval must not be negative");
+    if (this._handshake === null && (this._rbuf.length > 0 || this._eof)) return this;
+    const ready = await Thread.blockingRegion<boolean>((resume) => {
+      const forget = (): void => {
+        cancel?.();
+        const at = this._waiting.indexOf(wake);
+        if (at >= 0) this._waiting.splice(at, 1);
+      };
+      const wake = (): void => {
+        forget();
+        resume(true);
+      };
+      const cancel =
+        timeout === null
+          ? null
+          : _expireAfter(timeout, () => {
+              forget();
+              resume(false);
+            });
+      if (this._handshake === null) this._waiting.push(wake);
+      else void this._handshake.then(wake, wake);
+      return forget;
+    });
+    if (this._closed) throw new IOError("closed stream");
+    return ready ? this : null;
+  }
+
+  /**
+   * `BasicSocket#setsockopt` (`vendor/ruby/v3.3.11/ext/socket/basicsocket.c:246`)
+   * for the options a Node socket can set. Node sets the four keepalive options
+   * together, so each call sends what has been set so far; any other option
+   * raises.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  setsockopt(level: string | number, optname: string | number, optval: unknown): number {
+    const i = optval === true ? 1 : optval === false ? 0 : optval;
+    if (typeof i !== "number") {
+      throw new TypeError(`no implicit conversion of ${rbObjClassname(optval)} into String`);
+    }
+    if (this._closed) throw new IOError("closed stream");
+    const socket = this._socket;
+    if (_isOpt(level, optname, "IPPROTO_TCP", "TCP_NODELAY") && socket.setNoDelay) {
+      socket.setNoDelay(i !== 0);
+      return 0;
+    }
+    if (_isOpt(level, optname, "SOL_SOCKET", "SO_KEEPALIVE")) this._keepAlive.enable = i !== 0;
+    else if (_isOpt(level, optname, "IPPROTO_TCP", "TCP_KEEPIDLE")) {
+      this._keepAlive.initialDelay = i * 1000;
+    } else if (_isOpt(level, optname, "IPPROTO_TCP", "TCP_KEEPINTVL")) {
+      this._keepAlive.interval = i * 1000;
+    } else if (_isOpt(level, optname, "IPPROTO_TCP", "TCP_KEEPCNT")) this._keepAlive.count = i;
+    else throw new NotImplementedError(`setsockopt(${level}, ${optname}) is not implemented`);
+    if (socket.setKeepAlive === undefined) {
+      throw new NotImplementedError(`setsockopt(${level}, ${optname}) is not implemented`);
+    }
+    if (this._keepAlive.enable) socket.setKeepAlive({ ...this._keepAlive });
+    else if (optname === "KEEPALIVE" || optname === Socket.SO_KEEPALIVE)
+      socket.setKeepAlive({ enable: false });
+    return 0;
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  startSsl(options: HttpSslOptions): Promise<void> {
+    const handshake = this._startTls(options);
+    this._handshake = handshake;
+    const done = (): void => void (this._handshake = null);
+    handshake.then(done, done);
+    return handshake;
+  }
+
+  private async _startTls(options: HttpSslOptions): Promise<void> {
+    const adapter = await getHttpAsync();
+    if (adapter.startTls === undefined) {
+      throw new NotImplementedError("the HTTP adapter has no TLS");
+    }
+    this._bind("removeListener");
+    const { io, secure } = adapter.startTls(this._socket, options);
+    this._socket = io;
+    this._bind("on");
+    io.resume();
+    await secure;
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/socket/ipsocket.c:205` */
+  peeraddr(): [string, number, string, string] {
+    const { remoteAddress, remotePort, remoteFamily } = this._socket;
+    if (this._closed || remoteAddress === undefined) throw new IOError("closed stream");
+    const family = remoteFamily === "IPv6" ? "AF_INET6" : "AF_INET";
+    return [family, remotePort!, remoteAddress, remoteAddress];
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  get cipher(): string[] | null {
+    return this._socket.getCipher !== undefined ? [this._socket.getCipher().name] : null;
+  }
+
+  /**
+   * `IO#eof?` (`vendor/ruby/v3.3.11/io.c:2690`) over the bytes delivered so far.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  isEof(): boolean {
+    if (this._closed || this._readClosed) throw new IOError("closed stream");
+    return this._eof && this._rbufLength === 0;
   }
 
   /**
@@ -242,19 +386,25 @@ export class BasicSocket extends IO {
       throw new ArgumentError("time interval must not be negative");
     const full = this._socket.writableLength >= this._socket.writableHighWaterMark;
     if (full && !this._peerGone) {
-      const ready = await new Promise<boolean>((resolve) => {
-        const wake = (): void => {
-          if (timer !== null) clearTimeout(timer);
-          resolve(true);
+      const ready = await Thread.blockingRegion<boolean>((resume) => {
+        const forget = (): void => {
+          cancel?.();
+          const at = this._writeWaiting.indexOf(wake);
+          if (at >= 0) this._writeWaiting.splice(at, 1);
         };
-        const timer =
+        const wake = (): void => {
+          forget();
+          resume(true);
+        };
+        const cancel =
           timeout === null
             ? null
-            : setTimeout(() => {
-                this._writeWaiting.splice(this._writeWaiting.indexOf(wake), 1);
-                resolve(false);
-              }, timeout * 1000);
+            : _expireAfter(timeout, () => {
+                forget();
+                resume(false);
+              });
         this._writeWaiting.push(wake);
+        return forget;
       });
       if (this._closed) throw new IOError("closed stream");
       if (!ready) return null;
@@ -313,11 +463,13 @@ export class BasicSocket extends IO {
   }
 
   private _shift(length: number): Uint8Array {
-    const out = new Uint8Array(Math.min(length, this._rbufLength));
-    let n = 0;
-    while (n < out.length) {
+    const size = Math.min(length, this._rbufLength);
+    const whole = this._rbuf[0]?.length === size ? this._rbuf.shift()! : null;
+    const out = whole ? new Uint8Array(whole.buffer, whole.byteOffset, size) : new Uint8Array(size);
+    let n = whole ? size : 0;
+    while (n < size) {
       const chunk = this._rbuf[0];
-      const take = Math.min(chunk.length, out.length - n);
+      const take = Math.min(chunk.length, size - n);
       out.set(chunk.subarray(0, take), n);
       n += take;
       if (take === chunk.length) this._rbuf.shift();
@@ -338,6 +490,41 @@ export class BasicSocket extends IO {
   private _wake(): void {
     for (const wake of this._waiting.splice(0)) wake();
   }
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _expireAfter(timeout: number, expired: () => void): () => void {
+  const deadline = performance.now() + timeout * 1000;
+  let timer: ReturnType<typeof setTimeout>;
+  const arm = (): void => {
+    const remaining = deadline - performance.now();
+    if (remaining > 0) timer = setTimeout(arm, Math.ceil(remaining));
+    else expired();
+  };
+  timer = setTimeout(arm, Math.ceil(timeout * 1000));
+  return () => clearTimeout(timer);
+}
+
+/**
+ * `rsock_level_arg` and `rsock_optname_arg` (`vendor/ruby/v3.3.11/ext/socket/constants.c:63`,
+ * `:75`): an option named by its constant, or by its name with or without the
+ * prefix.
+ */
+function _isOpt(
+  level: string | number,
+  optname: string | number,
+  wantLevel: "IPPROTO_TCP" | "SOL_SOCKET",
+  wantOptname: "TCP_NODELAY" | "SO_KEEPALIVE" | "TCP_KEEPIDLE" | "TCP_KEEPINTVL" | "TCP_KEEPCNT",
+): boolean {
+  const names = (name: string) => [
+    Socket[name as "TCP_NODELAY"],
+    name,
+    name.replace(/^[A-Z]+_/, ""),
+  ];
+  return names(wantLevel).includes(level) && names(wantOptname).includes(optname);
 }
 
 /**
@@ -427,6 +614,48 @@ export class TCPSocket extends IPSocket {
       }
     }
     throw lastError!;
+  }
+}
+
+/**
+ * Ruby's `UNIXSocket` (`vendor/ruby/v3.3.11/ext/socket/unixsocket.c:566`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class UNIXSocket extends BasicSocket {
+  protected constructor(socket: HttpSocket) {
+    super(socket);
+  }
+
+  /**
+   * `UNIXSocket.new` (`vendor/ruby/v3.3.11/ext/socket/unixsocket.c:41-115`
+   * `rsock_init_unixsock`), whose `connect(2)` a Node socket reports later.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static async new(path: string): Promise<UNIXSocket> {
+    const adapter = await getHttpAsync();
+    if (adapter.connectSocket === undefined) {
+      throw new NotImplementedError("the HTTP adapter has no client connect");
+    }
+    const bytesize = new TextEncoder().encode(path).length;
+    if (bytesize > 108) {
+      throw new ArgumentError(
+        `too long unix socket path (${bytesize}bytes given but 108bytes max)`,
+      );
+    }
+    try {
+      return new UNIXSocket(await adapter.connectSocket({ path }));
+    } catch (e) {
+      const errno = (Errno as Record<string, unknown>)[String((e as { code?: unknown }).code)];
+      if (typeof errno !== "function") throw e;
+      throw new (errno as new (mesg: string) => Error)(`connect(2) for ${path}`);
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/socket/unixsocket.c:357` */
+  override peeraddr(): never {
+    throw new NotImplementedError("peeraddr() function is unimplemented on a UNIX socket");
   }
 }
 
@@ -560,6 +789,72 @@ export class Socket extends BasicSocket {
   static readonly SOCK_STREAM = 1;
   /** @noRailsEquivalent PERMANENT */
   static readonly AI_NUMERICHOST = 4;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/socket/mkconstants.rb:502` */
+  static readonly SOL_SOCKET = 1;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/socket/mkconstants.rb:514` */
+  static readonly IPPROTO_TCP = 6;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/socket/mkconstants.rb:507` */
+  static readonly SOL_TCP = 6;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/socket/mkconstants.rb:618` */
+  static readonly SO_KEEPALIVE = 9;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/socket/mkconstants.rb:679` */
+  static readonly TCP_NODELAY = 1;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/socket/mkconstants.rb:687` */
+  static readonly TCP_KEEPIDLE = 4;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/socket/mkconstants.rb:688` */
+  static readonly TCP_KEEPINTVL = 5;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/socket/mkconstants.rb:686` */
+  static readonly TCP_KEEPCNT = 6;
+
+  /**
+   * `Socket.tcp` (`vendor/ruby/v3.3.11/ext/socket/lib/socket.rb:628-676`): each
+   * resolved address in turn, `connectTimeout` seconds each, and the last
+   * error once none connects. A resolution over `resolvTimeout` is
+   * getaddrinfo(3)'s `EAI_AGAIN`.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static async tcp(
+    host: string,
+    port: number,
+    localHost: string | null = null,
+    localPort: number | null = null,
+    {
+      connectTimeout = null,
+      resolvTimeout = null,
+    }: { connectTimeout?: number | null; resolvTimeout?: number | null } = {},
+  ): Promise<Socket> {
+    const adapter = await getHttpAsync();
+    if (adapter.connectSocket === undefined) {
+      throw new NotImplementedError("the HTTP adapter has no client connect");
+    }
+    let lastError: Error | null = null;
+    for (const ai of await _withResolvTimeout(Addrinfo.getaddrinfo(host, port), resolvTimeout)) {
+      try {
+        return new Socket(
+          await adapter.connectSocket({
+            host: ai.ipAddress,
+            port: ai.ipPort,
+            localAddress: localHost,
+            localPort,
+            timeout: connectTimeout,
+          }),
+        );
+      } catch (e) {
+        if (!(e instanceof SystemCallError)) throw e;
+        const code = String((e as { code?: unknown }).code);
+        const errno = (Errno as Record<string, unknown>)[code];
+        const mesg =
+          code === "ETIMEDOUT" && e.message.endsWith("user specified timeout")
+            ? "user specified timeout"
+            : `connect(2) for ${ai.ipAddress.includes(":") ? `[${ai.ipAddress}]` : ai.ipAddress}:${ai.ipPort}`;
+        lastError =
+          typeof errno === "function" ? new (errno as new (mesg: string) => Error)(mesg) : e;
+      }
+    }
+    if (lastError) throw lastError;
+    throw new SocketError("no appropriate local address");
+  }
 
   /**
    * `Socket.getaddrinfo` (`vendor/ruby/v3.3.11/ext/socket/socket.c:1213`), the
@@ -603,5 +898,21 @@ export class Socket extends BasicSocket {
       throw new NotImplementedError("gethostname() function is unimplemented on this machine");
     }
     return adapter.hostname();
+  }
+}
+
+async function _withResolvTimeout<T>(resolution: Promise<T>, timeout: number | null): Promise<T> {
+  if (timeout === null) return await resolution;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () => reject(new ResolutionError("getaddrinfo: Temporary failure in name resolution")),
+      timeout * 1000,
+    );
+  });
+  try {
+    return await Promise.race([resolution, expired]);
+  } finally {
+    clearTimeout(timer);
   }
 }

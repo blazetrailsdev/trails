@@ -66,36 +66,39 @@ import * as fs from "fs/promises";
 import { existsSync, readFileSync } from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
+import { parityConfig } from "../root.js";
 import { SOURCES } from "../vendored.js";
-import {
-  OUTPUT_DIR,
-  PACKAGE_DIR_OVERRIDES,
-  PACKAGES,
-  ROOT_DIR,
-  bodyPinsLabel,
-  packageDirPath,
-} from "./config.js";
-import { packageFolders } from "../config.js";
+import { OUTPUT_DIR, PACKAGES, ROOT_DIR, registerLabel } from "./config.js";
+import { packageRegisterDir, type ParityConfig } from "../config.js";
+import { registerDirOfKey } from "./baseline-json.js";
 import { rubyFileToTs } from "../conventions.js";
 
 export const description = "pin each matched pair's Rails and TS body digests (--pin, --pin-all)";
 
 export const ARTIFACT_PATH = path.join(OUTPUT_DIR, "body-hashes.json");
-/**
- * One shard per trails package, `packages/<dir>/parity/body-pins.json`, one pin
- * per line; `PACKAGE_DIR_OVERRIDES` maps a Ruby namespace to the package that
- * ports it, so a shard holds every namespace its package ports.
- */
-export const MANIFEST_PATHS = [":(glob)packages/*/parity/body-pins.json", "parity/body-pins.json"];
+const MANIFEST = "body-pins.json";
 
-export function manifestFile(pkg: string): string {
-  return path.join(packageDirPath(PACKAGE_DIR_OVERRIDES[pkg] ?? pkg), "parity", "body-pins.json");
+/**
+ * One shard per package, `body-pins.json` in its `packageRegisterDir`, one pin
+ * per line; a shard holds every Ruby namespace its package ports.
+ */
+export function manifestPaths(config: ParityConfig = parityConfig): string[] {
+  const dirs = new Set(config.packages.map((pkg) => packageRegisterDir(pkg)));
+  return [...dirs].sort().map((dir) => path.posix.join(dir, MANIFEST));
 }
 
-/** Every committed shard, `packages/<dir>/parity/body-pins.json`. */
-export function manifestFiles(root = ROOT_DIR): string[] {
-  return packageFolders(root)
-    .map((dir) => path.join(dir, "parity", "body-pins.json"))
+export function manifestFile(
+  pkg: string,
+  root = ROOT_DIR,
+  config: ParityConfig = parityConfig,
+): string {
+  return path.join(root, registerDirOfKey(pkg, config), MANIFEST);
+}
+
+/** Every committed shard. */
+export function manifestFiles(root = ROOT_DIR, config: ParityConfig = parityConfig): string[] {
+  return manifestPaths(config)
+    .map((file) => path.join(root, file))
     .filter((file) => existsSync(file));
 }
 
@@ -353,9 +356,9 @@ export async function readJson<T>(file: string): Promise<T> {
 }
 
 /** Synchronous `loadManifest`, for compare.ts's synchronous report. */
-export function loadManifestSync(root = ROOT_DIR): BodyPin[] {
+export function loadManifestSync(root = ROOT_DIR, config: ParityConfig = parityConfig): BodyPin[] {
   return sortPins(
-    manifestFiles(root).flatMap((f) => JSON.parse(readFileSync(f, "utf-8")) as BodyPin[]),
+    manifestFiles(root, config).flatMap((f) => JSON.parse(readFileSync(f, "utf-8")) as BodyPin[]),
   );
 }
 
@@ -370,11 +373,10 @@ export async function loadManifest(): Promise<BodyPin[]> {
 export async function loadManifestAt(
   git: (args: string[]) => Promise<string | null>,
   rev: string,
+  config: ParityConfig = parityConfig,
 ): Promise<BodyPin[]> {
-  const listing = await git(["ls-tree", "-r", "--name-only", rev, "--", "packages/", "parity/"]);
-  const files = (listing ?? "")
-    .split("\n")
-    .filter((f) => /^(?:packages\/[^/]+\/)?parity\/body-pins\.json$/.test(f));
+  const listing = await git(["ls-tree", "-r", "--name-only", rev, "--", ...manifestPaths(config)]);
+  const files = (listing ?? "").split("\n").filter((f) => f !== "");
   const shards = await Promise.all(files.map((f) => git(["show", `${rev}:${f}`])));
   return sortPins(shards.flatMap((t) => (t === null ? [] : (JSON.parse(t) as BodyPin[]))));
 }
@@ -404,15 +406,19 @@ export function serializeShard(pins: BodyPin[]): string {
 }
 
 /** Writes only the shards whose content changed, and deletes emptied ones. */
-export async function saveManifest(pins: BodyPin[]): Promise<void> {
+export async function saveManifest(
+  pins: BodyPin[],
+  root = ROOT_DIR,
+  config: ParityConfig = parityConfig,
+): Promise<void> {
   const byFile = new Map<string, BodyPin[]>();
   for (const p of pins) {
-    const file = manifestFile(p.package);
+    const file = manifestFile(p.package, root, config);
     const shard = byFile.get(file) ?? [];
     shard.push(p);
     byFile.set(file, shard);
   }
-  for (const file of manifestFiles()) {
+  for (const file of manifestFiles(root, config)) {
     if (!byFile.has(file)) await fs.rm(file);
   }
   for (const [file, shard] of byFile) {
@@ -484,7 +490,7 @@ export async function main(args: string[]): Promise<number> {
   if (args.includes("--ts-files")) {
     const next = recordTsFiles(artifact.hashes, pins);
     await saveManifest(next);
-    console.log(`Wrote ${bodyPinsLabel("*")}: recorded each pin's cross-file tsFiles`);
+    console.log(`Wrote ${registerLabel(MANIFEST, "*")}: recorded each pin's cross-file tsFiles`);
     return 0;
   }
 
@@ -497,7 +503,7 @@ export async function main(args: string[]): Promise<number> {
     await saveManifest(next);
     await clearLedgerRows(pins, next, artifact.hashes);
     console.log(
-      `Wrote ${bodyPinsLabel("*")}: dropped ${pins.length - next.length} ` +
+      `Wrote ${registerLabel(MANIFEST, "*")}: dropped ${pins.length - next.length} ` +
         `stale pin(s), ${next.length} remaining`,
     );
     return 0;
@@ -580,7 +586,7 @@ export async function main(args: string[]): Promise<number> {
     await saveManifest(next);
     await clearLedgerRows(pins, next, artifact.hashes, source?.name);
     console.log(
-      `Wrote ${bodyPinsLabel("*")}: ${next.length} pinned pair(s)` +
+      `Wrote ${registerLabel(MANIFEST, "*")}: ${next.length} pinned pair(s)` +
         (pinFile
           ? ` (pinned/re-pinned ${pinFile}${methods.size > 0 ? ` ${[...methods].join(", ")}` : ""})`
           : source

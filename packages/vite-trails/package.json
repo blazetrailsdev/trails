@@ -44,6 +44,7 @@
     "@blazetrails/stimulus": "workspace:*",
     "@blazetrails/turbo": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12",
     "vite": "^8.0.0",
     "vite-plugin-ruby": "^5.2.6"
   },

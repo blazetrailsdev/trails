@@ -27,9 +27,9 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { promisify } from "util";
 import { SOURCES } from "../vendored.js";
-import { OUTPUT_DIR, ROOT_DIR, bodyPinsLabel } from "./config.js";
+import { OUTPUT_DIR, ROOT_DIR, registerLabel } from "./config.js";
 import { unreadableArtifactMessage } from "./gate-regen.js";
-import { MANIFEST_PATHS, keyOf, loadArtifact, loadManifest, loadManifestAt } from "./body-pins.js";
+import { manifestPaths, keyOf, loadArtifact, loadManifest, loadManifestAt } from "./body-pins.js";
 import {
   type LedgerProblem,
   type LedgerRow,
@@ -126,12 +126,12 @@ export async function main(argv: string[]): Promise<number> {
     revs.fork,
     revs.head,
     "--",
-    ...MANIFEST_PATHS,
+    ...manifestPaths(),
   ]);
   const moved = forkedBeforeRef(forkLock, baseLock, (pinsDiff ?? "").trim() !== "");
   if (moved.length > 0) {
     errors.push(
-      `body-pins: this PR edits ${bodyPinsLabel("*")} but forked before ${moved.join(", ")} moved its ref ` +
+      `body-pins: this PR edits ${registerLabel("body-pins.json", "*")} but forked before ${moved.join(", ")} moved its ref ` +
         `in ${LOCK}. Its pins were taken at the old ref: rebase onto main and re-pin.`,
     );
   }

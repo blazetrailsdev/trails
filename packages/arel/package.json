@@ -111,5 +111,8 @@
   ],
   "publishConfig": {
     "access": "public"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12"
   }
 }

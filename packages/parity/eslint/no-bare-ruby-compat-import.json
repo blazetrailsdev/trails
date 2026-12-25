@@ -52,6 +52,7 @@
   "rack-timeout",
   "rackup",
   "redis",
+  "redis-client",
   "rotp",
   "rqrcode",
   "rqrcode-core",

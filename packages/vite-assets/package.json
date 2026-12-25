@@ -51,7 +51,8 @@
   "devDependencies": {
     "@blazetrails/rack-test": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
-    "@blazetrails/vitest-matchers": "workspace:*"
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
   },
   "engines": {
     "node": ">=26"

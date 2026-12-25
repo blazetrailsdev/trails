@@ -85,6 +85,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "rack-contrib" },
       { dir: "rack-proxy" },
       { dir: "redis" },
+      { dir: "redis-client" },
     ],
   },
   {

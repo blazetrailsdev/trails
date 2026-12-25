@@ -287,6 +287,13 @@ The RSpec shared examples it ships in `lib/devise_two_factor/spec_helpers/` are 
 `extraTestPaths` entry, so `parity:test` credits them to the two specs that use
 them.
 
+## `vendor/redis-client/` — the redis-client anchor
+
+RFC 0408 ports `redis-client` (**0.32.0**), the client under `redis` 6.1.1, to
+`packages/redis-client`. Its one runtime dependency is `connection_pool`, which is
+`packages/connection-pool`. The repository also holds the `hiredis-client` gem, a C
+driver that is not ported.
+
 ## `vendor/oauth2/`, `vendor/snaky_hash/`, `vendor/auth-sanitizer/`, `vendor/omniauth-oauth2/` — the OAuth 2 anchors
 
 RFC 0413 ports `oauth2` (**2.1.0**) with the two gems it needs, `snaky_hash`

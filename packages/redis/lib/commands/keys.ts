@@ -2,7 +2,7 @@ import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import type { Block } from "../client.js";
+import type { Block } from "@blazetrails/redis-client";
 import type { CommandHost, Key } from "../commands.js";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 
@@ -329,7 +329,7 @@ export const Keys = {
     cursor: unknown,
     args: unknown[],
     { match = null, count = null, type = null, novalues = false, ...rest }: ScanOptions = {},
-    block?: Block,
+    block?: Block | null,
   ): Promise<[string, string[]]> {
     rbGetKwargs(rest, []);
     args.push(cursor);

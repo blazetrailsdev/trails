@@ -2498,6 +2498,10 @@
       "module": "array.js",
       "scc": 0
     },
+    "UNIXSocket": {
+      "module": "socket.js",
+      "scc": null
+    },
     "unpack": {
       "module": "array.js",
       "scc": 0

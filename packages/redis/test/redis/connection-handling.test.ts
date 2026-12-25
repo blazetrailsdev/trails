@@ -10,8 +10,7 @@ describe.runIf(process.env.REDIS_URL)("TestConnectionHandling", () => {
   beforeEach((context) => t.setup(context));
   afterEach(() => t.teardown());
 
-  // BLOCKED: port-redis-client-and-rebase-redis-on-it
-  it.skip("id", async () => {
+  it("id", async () => {
     let name: unknown[] | null = null;
     const commands = {
       client: (subcommand: string, ...args: unknown[]) => {

@@ -202,7 +202,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      did-you-mean globalid hashie i18n letter-opener letter-opener-web lines lograge
      logstash-event mysql2 oauth2 omniauth omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pg pundit rack rack-attack rack-contrib
-     rack-openid rack-session rack-test rack-timeout rails-email-validator redis responders
+     rack-openid rack-session rack-test rack-timeout rails-email-validator redis redis-client responders
      rotp sanitize snaky-hash sqlite3 strong-migrations thor trails-i18n trailties useragent
      warden`,
   ],
@@ -223,7 +223,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      logstash-event marcel mini-magick oauth2 omniauth omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pg pundit raabro rack rack-attack rack-cache
      rack-contrib rack-openid rack-session rack-test rack-timeout rackup rails-dom-testing
-     rails-email-validator redis responders rotp ruby-compat sanitize snaky-hash
+     rails-email-validator redis redis-client responders rotp ruby-compat sanitize snaky-hash
      strong-migrations thor trails-i18n useragent warden zeitwerk`,
   ],
   inlinedFromTags: [
@@ -234,7 +234,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      devise-two-factor hashie i18n letter-opener letter-opener-web lines lograge
      logstash-event oauth2 omniauth omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pundit rack rack-attack rack-contrib
-     rack-openid rack-test rack-timeout rails-email-validator redis responders rotp sanitize
+     rack-openid rack-test rack-timeout rails-email-validator redis redis-client responders rotp sanitize
      snaky-hash strong-migrations thor trails-i18n trailties useragent warden`,
   ],
 };

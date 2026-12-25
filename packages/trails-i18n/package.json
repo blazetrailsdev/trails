@@ -45,7 +45,8 @@
     "@blazetrails/actionview": "workspace:*",
     "@blazetrails/activemodel": "workspace:*",
     "@blazetrails/date": "workspace:*",
-    "@blazetrails/vitest-matchers": "workspace:*"
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
   },
   "engines": {
     "node": ">=26"

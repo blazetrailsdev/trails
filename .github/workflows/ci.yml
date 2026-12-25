@@ -1030,6 +1030,7 @@ jobs:
           packages/raabro
           packages/connection-pool
           packages/redis
+          packages/redis-client
           packages/rake
           packages/ruby-compat
           packages/stimulus
@@ -1426,6 +1427,7 @@ jobs:
           packages/rackup
           packages/rake
           packages/redis
+          packages/redis-client
           packages/actionpack
           packages/actionview
           packages/trailties
@@ -2107,6 +2109,26 @@ jobs:
         env:
           MEMCACHE_SERVERS: localhost:11211
           REDIS_URL: redis://localhost:6379/2
+
+  redis-client-tests:
+    name: Redis Client Tests
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['redis-client-tests'].run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
+      - run: pnpm -C packages/tzinfo build:data
+      - run: pnpm -C packages/redis-client servers
+      - run: pnpm vitest run --no-file-parallelism packages/redis-client
+        env:
+          REDIS_CLIENT_SERVERS: "1"
 
   # Action Cable's PostgreSQL subscription adapter against a real server
   # (actioncable/test/subscription_adapter/postgresql_test.rb). Gated on
@@ -3341,6 +3363,7 @@ jobs:
       - trailties-postgres-tests
       - trailties-maria-tests
       - actioncable-redis-tests
+      - redis-client-tests
       - activestorage-cloud-tests
       - mysql-tests
       - maria-tests

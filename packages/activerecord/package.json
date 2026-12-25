@@ -424,14 +424,15 @@
   ],
   "devDependencies": {
     "@blazetrails/actionpack": "workspace:*",
-    "@blazetrails/activejob": "workspace:*",
     "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activejob": "workspace:*",
     "@blazetrails/msgpack": "workspace:*",
     "@blazetrails/mysql2": "workspace:*",
     "@blazetrails/pg": "workspace:*",
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/sqlite3": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12",
     "mysql2": "^3.26.0",
     "pg": "^8.19.0",
     "typescript": "7.1.1-rc"

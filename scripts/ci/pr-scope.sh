@@ -10,6 +10,7 @@ SATELLITES='activestorage:activestorage:dependencies,peerDependencies,devDepende
 actioncable:actioncable:dependencies,peerDependencies,devDependencies
 actioncable:rack-attack:dependencies,peerDependencies,devDependencies
 actioncable:redis:dependencies,peerDependencies,devDependencies
+actioncable:redis-client:dependencies,peerDependencies,devDependencies
 compat:website:dependencies,peerDependencies,devDependencies'
 ALL_SAT_LANES=$(cut -d: -f1 <<<"$SATELLITES" | awk '!seen[$0]++' | tr '\n' ' ' | sed 's/ $//')
 SAT_ALL_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.github/|scripts/ci/pr-scope\.sh$)'

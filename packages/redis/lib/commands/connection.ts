@@ -1,9 +1,9 @@
-import type { Client } from "../client.js";
+import type { RedisClient } from "@blazetrails/redis-client";
 import type { CommandHost } from "../commands.js";
 import { ConnectionError } from "../errors.js";
 
 type ConnectionHost = CommandHost & {
-  synchronize<T>(block: (client: Client) => T | Promise<T>): Promise<T>;
+  synchronize<T>(block: (client: RedisClient) => T | Promise<T>): Promise<T>;
 };
 
 export const Connection = {

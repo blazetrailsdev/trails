@@ -142,7 +142,7 @@ describe.runIf(process.env.REDIS_URL)("TestCommandsOnValueTypes", () => {
       expect(/port not specified/.test(ex.message)).toBeTruthy();
 
       const defaultDb = redis._client.db;
-      const defaultTimeout = Math.trunc(redis._client.timeout);
+      const defaultTimeout = Math.trunc(redis._client.timeout as number);
 
       let actual: unknown = await redis.migrate("foo", options);
       let expected = ["127.0.0.1", "1234", "foo", String(defaultDb), String(defaultTimeout)];

@@ -246,6 +246,7 @@ describe("vendor/sources.ts", () => {
       "rack-cors",
       "rack-protection",
       "redis",
+      "redis-client",
       "dalli",
       "rack-attack",
       "rack-contrib",

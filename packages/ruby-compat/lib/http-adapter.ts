@@ -46,6 +46,17 @@ export interface HttpSocket {
   removeListener(event: "data", listener: (chunk: Uint8Array) => void): unknown;
   removeListener(event: "close" | "end" | "drain", listener: () => void): unknown;
   removeListener(event: "error", listener: (error: Error) => void): unknown;
+  setNoDelay?(noDelay: boolean): unknown;
+  setKeepAlive?(options: {
+    enable: boolean;
+    initialDelay?: number;
+    interval?: number;
+    count?: number;
+  }): unknown;
+  readonly remoteAddress?: string | undefined;
+  readonly remotePort?: number | undefined;
+  readonly remoteFamily?: string | undefined;
+  getCipher?(): { name: string };
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -101,6 +112,23 @@ export interface HttpConnectOptions {
   localPort?: number | null;
 }
 
+/**
+ * An address `Socket.tcp` or `UNIXSocket.new` connects to; `timeout` is in
+ * seconds and raises the `Errno::ETIMEDOUT` of `Addrinfo#connect_internal`
+ * (`vendor/ruby/v3.3.11/ext/socket/lib/socket.rb:57-61`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export interface HttpConnectSocketOptions {
+  host?: string;
+  port?: number;
+  path?: string;
+  localAddress?: string | null;
+  localPort?: number | null;
+  noDelay?: boolean;
+  timeout?: number | null;
+}
+
 /** @noRailsEquivalent PERMANENT */
 export interface HttpSslOptions {
   sslHostAddress: string | null;
@@ -112,7 +140,8 @@ export interface HttpSslOptions {
   cert?: string;
   key?: string;
   ciphers?: string;
-  verifyDepth?: number;
+  verifyPeerCb?: ((chain: Uint8Array[], hostError: string | null) => void) | null;
+  verifyIdentity?: (der: Uint8Array, hostname: string) => boolean;
   minVersion?: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3";
   maxVersion?: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3";
   session?: Uint8Array | null;
@@ -123,6 +152,8 @@ export interface HttpSslOptions {
 export interface HttpAdapter {
   createServer(handler?: (req: HttpRequest, res: HttpResponse) => void): HttpServer;
   connect?(options: HttpConnectOptions): Promise<HttpClientSocket>;
+  connectSocket?(options: HttpConnectSocketOptions): Promise<HttpSocket>;
+  startTls?(socket: HttpSocket, options: HttpSslOptions): { io: HttpSocket; secure: Promise<void> };
   getaddress?(host: string): Promise<string>;
   getaddrinfo?(host: string): Promise<string[]>;
   readonly rootCertificates?: readonly string[] | undefined;
@@ -152,6 +183,8 @@ function nodeProcess(): NodeProcess | undefined {
   return (globalThis as { process?: NodeProcess }).process;
 }
 
+type NodePeerCertificate = { raw?: Uint8Array; issuerCertificate?: NodePeerCertificate | null };
+
 type NodeSocket = {
   once(event: string, listener: (error?: Error) => void): unknown;
   on(event: string, listener: (arg?: never) => void): unknown;
@@ -164,7 +197,9 @@ type NodeSocket = {
   readonly remoteFamily?: string | undefined;
   getProtocol?(): string | null;
   getCipher?(): { name: string };
-  getPeerCertificate?(): { raw?: Uint8Array } | null;
+  getPeerCertificate?(detailed?: boolean): NodePeerCertificate | null;
+  isSessionReused?(): boolean;
+  readonly authorizationError?: string | null;
 };
 
 type NodeHttp = {
@@ -256,40 +291,13 @@ class _NodeClientSocket implements HttpClientSocket {
     return _nodeWait(this.io, ["drain", "error", "close"], () => this.writable, timeout);
   }
 
-  startSsl(options: HttpSslOptions): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.bind("removeListener");
-      this.io = this.tls.connect({
-        socket: this.io,
-        ...(options.sslHostAddress !== null && { servername: options.sslHostAddress }),
-        rejectUnauthorized: options.verifyPeer,
-        checkServerIdentity: (host: string, cert: unknown) =>
-          !options.verifyHostname
-            ? undefined
-            : this.tls.checkServerIdentity(options.sslHostAddress ?? host, cert),
-        ...(options.cert !== undefined && { cert: options.cert, key: options.key }),
-        ...(options.ciphers !== undefined && { ciphers: options.ciphers }),
-        ...(options.ca != null && {
-          ca: options.defaultPaths ? [..._rootCertificates(this.tls), ...options.ca] : options.ca,
-        }),
-        ...(options.minVersion !== undefined && { minVersion: options.minVersion }),
-        ...(options.maxVersion !== undefined && { maxVersion: options.maxVersion }),
-        ...(options.session != null && { session: options.session }),
-      });
-      if (options.sessionNewCb)
-        this.io.on("session", (session?: Uint8Array) => options.sessionNewCb!(session!));
-      this.ssl = true;
-      this.bind("on");
-      this.io.once("error", reject);
-      this.io.once("secureConnect", () => {
-        this.io.removeListener("error", reject as never);
-        if (options.peerCertCb) {
-          const cert = this.io.getPeerCertificate!();
-          options.peerCertCb(cert?.raw != null ? new Uint8Array(cert.raw) : null);
-        }
-        resolve();
-      });
-    });
+  async startSsl(options: HttpSslOptions): Promise<void> {
+    this.bind("removeListener");
+    const started = _nodeStartTls(this.tls, this.io, options);
+    this.io = started.io;
+    this.ssl = true;
+    this.bind("on");
+    await started.secure;
   }
 
   close(): void {
@@ -326,21 +334,138 @@ class _NodeClientSocket implements HttpClientSocket {
   }
 }
 
-function _nodeConnect(net: Pick<NodeNet, "connect">, tls: NodeNet, options: HttpConnectOptions) {
-  return new Promise<HttpClientSocket>((resolve, reject) => {
+/**
+ * @nativeForm none
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function _verifyPeerChain(io: unknown, options: HttpSslOptions): void {
+  const socket = io as Required<Pick<NodeSocket, "getPeerCertificate">> & NodeSocket;
+  if (options.verifyPeerCb == null || socket.isSessionReused?.()) return;
+  const chain: Uint8Array[] = [];
+  const seen = new Set<unknown>();
+  let cert = socket.getPeerCertificate(true);
+  while (cert?.raw != null && !seen.has(cert)) {
+    seen.add(cert);
+    chain.push(new Uint8Array(cert.raw));
+    cert = cert.issuerCertificate ?? null;
+  }
+  options.verifyPeerCb(chain, socket.authorizationError ?? null);
+}
+
+/**
+ * The host's check, replaced by {@link HttpSslOptions.verifyIdentity} where the
+ * caller has one: Node reads no Common Name for an IP address, which
+ * `OpenSSL::SSL.verify_certificate_identity` does
+ * (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/ssl.rb:297-304`).
+ *
+ * @nativeForm none
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function _checkServerIdentity(
+  tls: Pick<NodeNet, "checkServerIdentity">,
+  options: HttpSslOptions,
+  hostname: string,
+  cert: unknown,
+): Error | undefined {
+  const { raw } = cert as NodePeerCertificate;
+  if (options.verifyIdentity === undefined || raw == null) {
+    return tls.checkServerIdentity(hostname, cert);
+  }
+  if (options.verifyIdentity(raw, hostname)) return undefined;
+  return Object.assign(new Error("hostname mismatch"), { code: "HOSTNAME_MISMATCH" });
+}
+
+function _nodeStartTls(
+  tls: NodeNet,
+  socket: unknown,
+  options: HttpSslOptions,
+): { io: NodeSocket; secure: Promise<void> } {
+  const { sslHostAddress } = options;
+  const isIp = sslHostAddress !== null && /:|^\d+(\.\d+){3}$/.test(sslHostAddress);
+  const io = tls.connect({
+    socket,
+    ...(sslHostAddress !== null && !isIp && { servername: sslHostAddress }),
+    rejectUnauthorized: options.verifyPeer && options.verifyPeerCb == null,
+    checkServerIdentity: (_host: string, cert: unknown) =>
+      !options.verifyHostname || options.verifyPeerCb != null || sslHostAddress === null
+        ? undefined
+        : _checkServerIdentity(tls, options, sslHostAddress, cert),
+    ...(options.cert !== undefined && { cert: options.cert, key: options.key }),
+    ...(options.ciphers !== undefined && { ciphers: options.ciphers }),
+    ...(options.ca != null && {
+      ca: options.defaultPaths ? [..._rootCertificates(tls), ...options.ca] : options.ca,
+    }),
+    ...(options.minVersion !== undefined && { minVersion: options.minVersion }),
+    ...(options.maxVersion !== undefined && { maxVersion: options.maxVersion }),
+    ...(options.session != null && { session: options.session }),
+  });
+  if (options.sessionNewCb)
+    io.on("session", (session?: Uint8Array) => options.sessionNewCb!(session!));
+  const secure = new Promise<void>((resolve, reject) => {
+    io.once("error", reject);
+    io.once("secureConnect", () => {
+      io.removeListener("error", reject as never);
+      try {
+        _verifyPeerChain(io, options);
+      } catch (e) {
+        io.destroy();
+        reject(e);
+        return;
+      }
+      if (options.peerCertCb) {
+        const cert = io.getPeerCertificate!();
+        options.peerCertCb(cert?.raw != null ? new Uint8Array(cert.raw) : null);
+      }
+      resolve();
+    });
+  });
+  return { io, secure };
+}
+
+function _nodeConnectSocket(
+  net: Pick<NodeNet, "connect">,
+  options: HttpConnectSocketOptions,
+): Promise<NodeSocket> {
+  return new Promise<NodeSocket>((resolve, reject) => {
     const io = net.connect({
-      host: options.host,
-      port: options.port,
-      noDelay: true,
+      ...(options.path != null
+        ? { path: options.path }
+        : { host: options.host, port: options.port, noDelay: options.noDelay ?? false }),
       ...(options.localAddress != null && { localAddress: options.localAddress }),
       ...(options.localPort != null && { localPort: options.localPort }),
     });
-    io.once("error", reject);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (options.timeout != null) {
+      timer = setTimeout(() => {
+        io.destroy();
+        reject(
+          Object.assign(new Error("Connection timed out - user specified timeout"), {
+            code: "ETIMEDOUT",
+          }),
+        );
+      }, options.timeout * 1000);
+    }
+    const onError = (e?: Error): void => {
+      clearTimeout(timer);
+      reject(e!);
+    };
+    io.once("error", onError);
     io.once("connect", () => {
-      io.removeListener("error", reject as never);
-      resolve(new _NodeClientSocket(io, tls));
+      clearTimeout(timer);
+      io.removeListener("error", onError);
+      resolve(io);
     });
   });
+}
+
+async function _nodeConnect(
+  net: Pick<NodeNet, "connect">,
+  tls: NodeNet,
+  options: HttpConnectOptions,
+): Promise<HttpClientSocket> {
+  return new _NodeClientSocket(await _nodeConnectSocket(net, { ...options, noDelay: true }), tls);
 }
 
 function tryAutoRegisterNode(): boolean {
@@ -361,6 +486,12 @@ function tryAutoRegisterNode(): boolean {
     registry.set("node", {
       createServer: (handler) => http.createServer(handler),
       connect: (options) => _nodeConnect(net, tls, options),
+      connectSocket: (options) =>
+        _nodeConnectSocket(net, options) as Promise<unknown> as Promise<HttpSocket>,
+      startTls: (socket, options) => {
+        const { io, secure } = _nodeStartTls(tls, socket, options);
+        return { io: io as unknown as HttpSocket, secure };
+      },
       getaddress: async (host) => (await dns.promises.lookup(host)).address,
       getaddrinfo: async (host) =>
         (await dns.promises.lookup(host, { all: true })).map((ai) => ai.address),

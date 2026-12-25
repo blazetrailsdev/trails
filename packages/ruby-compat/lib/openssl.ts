@@ -8,8 +8,10 @@ import { RuntimeError } from "./runtime-error.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { NoMethodError, rbNilCheck } from "./no-method-error.js";
 import { IPAddr } from "./ipaddr.js";
+import { b } from "./string/b.js";
 import { stringSplit } from "./string/split.js";
-import type { HttpSslOptions } from "./http-adapter.js";
+import { getHttpAsync, type HttpSslOptions } from "./http-adapter.js";
+import { warn } from "./kernel-warn.js";
 import { ASN1, ASN1Data } from "./openssl-asn1.js";
 import { BN, BNError } from "./openssl-bn.js";
 import { KDF } from "./openssl-kdf.js";
@@ -75,6 +77,7 @@ const X509_VERIFY_RESULTS = {
   V_ERR_SELF_SIGNED_CERT_IN_CHAIN: 19,
   V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY: 20,
   V_ERR_UNABLE_TO_VERIFY_LEAF_SIGNATURE: 21,
+  V_ERR_CERT_CHAIN_TOO_LONG: 22,
   V_ERR_CERT_REVOKED: 23,
   V_ERR_INVALID_CA: 24,
   V_ERR_PATH_LENGTH_EXCEEDED: 25,
@@ -114,13 +117,17 @@ const X509_VERIFY_CERT_ERROR_STRINGS: Record<number, string> = {
   19: "self-signed certificate in certificate chain",
   20: "unable to get local issuer certificate",
   21: "unable to verify the first certificate",
+  22: "certificate chain too long",
   23: "certificate revoked",
   24: "invalid CA certificate",
   25: "path length constraint exceeded",
+  27: "certificate not trusted",
+  28: "certificate rejected",
   32: "key usage does not include certificate signing",
   34: "unhandled critical extension",
   35: "key usage does not include CRL signing",
   51: "unsupported name constraint type",
+  62: "hostname mismatch",
 };
 
 const HANDLED_CRITICAL_EXTENSIONS = [
@@ -195,6 +202,8 @@ export class Store {
   purpose = 0;
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:330` */
   time: Date | null = null;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:188` */
+  verifyCallback: VerifyCallback | null = null;
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:943` */
   error: number | null = null;
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:949` */
@@ -250,6 +259,9 @@ export class Store {
   }
 }
 
+/** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:61` */
+export type VerifyCallback = (preverifyOk: boolean, storeCtx: StoreContext) => unknown;
+
 /**
  * `OpenSSL::X509::StoreContext` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:576-992`).
  * `verify` is OpenSSL's `X509_verify_cert`: build the chain to a trusted
@@ -275,6 +287,13 @@ export class StoreContext {
   purpose: number;
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:850` */
   time: Date | null = null;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:619-636` */
+  verifyCallback: VerifyCallback | null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _depth: number | null = null;
 
   /** `ossl_x509stctx_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:576-611`). */
   constructor(
@@ -284,6 +303,7 @@ export class StoreContext {
   ) {
     this.flags = _store.flags;
     this.purpose = _store.purpose;
+    this.verifyCallback = _store.verifyCallback;
     if (_store.time != null) this.time = _store.time;
   }
 
@@ -308,11 +328,34 @@ export class StoreContext {
     return this._internalVerify(now);
   }
 
-  private _verifyCbCert(depth: number, error: number): false {
+  /**
+   * `ossl_verify_cb_call` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:68-106`):
+   * the callback's `true` clears the error and verification goes on; anything
+   * else ends it, as `V_ERR_CERT_REJECTED` where nothing was wrong.
+   */
+  private _verifyCb(ok: boolean): boolean {
+    if (this.verifyCallback == null) return ok;
+    let ret: unknown = false;
+    try {
+      ret = this.verifyCallback(ok, this);
+    } catch {
+      warn("exception in verify_callback is ignored");
+    }
+    if (ret === true) {
+      this.error = X509_VERIFY_RESULTS.V_OK;
+      return true;
+    }
+    if (this.error === X509_VERIFY_RESULTS.V_OK) {
+      this.error = X509_VERIFY_RESULTS.V_ERR_CERT_REJECTED;
+    }
+    return false;
+  }
+
+  private _verifyCbCert(depth: number, error: number): boolean {
     this.errorDepth = depth;
     this.currentCert = this.chain![depth];
     this.error = error;
-    return false;
+    return this._verifyCb(false);
   }
 
   private _isTrusted(x: Certificate): boolean {
@@ -343,16 +386,24 @@ export class StoreContext {
 
   private _buildChain(now: Date): boolean {
     const chain = this.chain!;
+    const depth = (this._depth ?? 100) + 1;
     let numUntrusted = 1;
     for (let x = chain[0]; ;) {
       const ss = _nameEq(x.subject, x.issuer);
       if (ss && this._isTrusted(x)) return true;
-      const issuer = ss
-        ? undefined
-        : (this._findIssuer(x, this._store._trusted, now) ??
-          this._findIssuer(x, this._untrusted ?? [], now));
+      const issuer =
+        ss || chain.length > depth
+          ? undefined
+          : (this._findIssuer(x, this._store._trusted, now) ??
+            this._findIssuer(x, this._untrusted ?? [], now));
       if (issuer === undefined) {
         const num = chain.length;
+        if (
+          num > depth &&
+          !this._verifyCbCert(num - 1, X509_VERIFY_RESULTS.V_ERR_CERT_CHAIN_TOO_LONG)
+        ) {
+          return false;
+        }
         if (this._store._defaultPaths) {
           throw new StoreError(
             "X509_STORE_set_default_paths: system certificates are not readable",
@@ -381,19 +432,31 @@ export class StoreContext {
     for (let i = 0; i < chain.length; i++) {
       const x = chain[i];
       const byOid = (oid: string) => x.extensions.find((e) => e.oid === oid);
-      if (x.extensions.some((e) => e.critical && !HANDLED_CRITICAL_EXTENSIONS.includes(e.oid))) {
-        return this._verifyCbCert(i, X509_VERIFY_RESULTS.V_ERR_UNHANDLED_CRITICAL_EXTENSION);
+      if (
+        x.extensions.some((e) => e.critical && !HANDLED_CRITICAL_EXTENSIONS.includes(e.oid)) &&
+        !this._verifyCbCert(i, X509_VERIFY_RESULTS.V_ERR_UNHANDLED_CRITICAL_EXTENSION)
+      ) {
+        return false;
       }
       if (i === 0) continue;
       const bc = byOid("basicConstraints");
       const fields = bc === undefined ? [] : _derSeq(_derRead(bc._value, 0).value);
-      if (!_checkCa(x, fields)) return this._verifyCbCert(i, X509_VERIFY_RESULTS.V_ERR_INVALID_CA);
-      if (byOid("nameConstraints") !== undefined) {
-        return this._verifyCbCert(i, X509_VERIFY_RESULTS.V_ERR_UNSUPPORTED_CONSTRAINT_TYPE);
+      if (!_checkCa(x, fields) && !this._verifyCbCert(i, X509_VERIFY_RESULTS.V_ERR_INVALID_CA)) {
+        return false;
+      }
+      if (
+        byOid("nameConstraints") !== undefined &&
+        !this._verifyCbCert(i, X509_VERIFY_RESULTS.V_ERR_UNSUPPORTED_CONSTRAINT_TYPE)
+      ) {
+        return false;
       }
       const pathlen = fields.find((f) => f.tag === 0x02);
-      if (pathlen !== undefined && plen > Number(_toInt(pathlen.value))) {
-        return this._verifyCbCert(i, X509_VERIFY_RESULTS.V_ERR_PATH_LENGTH_EXCEEDED);
+      if (
+        pathlen !== undefined &&
+        plen > Number(_toInt(pathlen.value)) &&
+        !this._verifyCbCert(i, X509_VERIFY_RESULTS.V_ERR_PATH_LENGTH_EXCEEDED)
+      ) {
+        return false;
       }
       if (!_nameEq(x.subject, x.issuer)) plen++;
     }
@@ -410,20 +473,37 @@ export class StoreContext {
       return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_UNABLE_TO_GET_CRL);
     this.currentCrl = crl;
     const issuer = chain[depth + 1] ?? x;
-    if (_hasKeyUsage(issuer, "cRLSign") === false) {
-      return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_KEYUSAGE_NO_CRL_SIGN);
+    if (
+      _hasKeyUsage(issuer, "cRLSign") === false &&
+      !this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_KEYUSAGE_NO_CRL_SIGN)
+    ) {
+      return false;
     }
-    if (crl.lastUpdate !== null && crl.lastUpdate > now) {
-      return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CRL_NOT_YET_VALID);
+    if (
+      crl.lastUpdate !== null &&
+      crl.lastUpdate > now &&
+      !this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CRL_NOT_YET_VALID)
+    ) {
+      return false;
     }
-    if (crl.nextUpdate !== null && crl.nextUpdate < now) {
-      return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CRL_HAS_EXPIRED);
+    if (
+      crl.nextUpdate !== null &&
+      crl.nextUpdate < now &&
+      !this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CRL_HAS_EXPIRED)
+    ) {
+      return false;
     }
-    if (!crl.verify(issuer.publicKey!)) {
-      return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CRL_SIGNATURE_FAILURE);
+    if (
+      !crl.verify(issuer.publicKey!) &&
+      !this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CRL_SIGNATURE_FAILURE)
+    ) {
+      return false;
     }
-    if (crl.revoked.some((r) => r._serial === x._serial)) {
-      return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CERT_REVOKED);
+    if (
+      crl.revoked.some((r) => r._serial === x._serial) &&
+      !this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CERT_REVOKED)
+    ) {
+      return false;
     }
     return true;
   }
@@ -433,20 +513,47 @@ export class StoreContext {
     let n = chain.length - 1;
     let xi = chain[n];
     let xs = xi;
+    let checkSignature = true;
+    if (!_nameEq(xi.subject, xi.issuer)) {
+      if (n <= 0) {
+        if (!this._verifyCbCert(0, X509_VERIFY_RESULTS.V_ERR_UNABLE_TO_VERIFY_LEAF_SIGNATURE)) {
+          return false;
+        }
+        checkSignature = false;
+      } else {
+        n--;
+        xs = chain[n];
+      }
+    }
     while (n >= 0) {
+      if (
+        checkSignature &&
+        xs !== xi &&
+        !xs.verify(xi.publicKey!) &&
+        !this._verifyCbCert(n, X509_VERIFY_RESULTS.V_ERR_CERT_SIGNATURE_FAILURE)
+      ) {
+        return false;
+      }
+      checkSignature = true;
+      if (
+        xs.notBefore !== null &&
+        xs.notBefore > now &&
+        !this._verifyCbCert(n, X509_VERIFY_RESULTS.V_ERR_CERT_NOT_YET_VALID)
+      ) {
+        return false;
+      }
+      if (
+        xs.notAfter !== null &&
+        xs.notAfter < now &&
+        !this._verifyCbCert(n, X509_VERIFY_RESULTS.V_ERR_CERT_HAS_EXPIRED)
+      ) {
+        return false;
+      }
       this.errorDepth = n;
       this.currentCert = xs;
-      if (xs !== xi && !xs.verify(xi.publicKey!)) {
-        return this._verifyCbCert(n, X509_VERIFY_RESULTS.V_ERR_CERT_SIGNATURE_FAILURE);
-      }
-      if (xs.notBefore !== null && xs.notBefore > now) {
-        return this._verifyCbCert(n, X509_VERIFY_RESULTS.V_ERR_CERT_NOT_YET_VALID);
-      }
-      if (xs.notAfter !== null && xs.notAfter < now) {
-        return this._verifyCbCert(n, X509_VERIFY_RESULTS.V_ERR_CERT_HAS_EXPIRED);
-      }
-      xi = xs;
+      if (!this._verifyCb(true)) return false;
       n--;
+      xi = xs;
       xs = chain[n];
     }
     this.error = X509_VERIFY_RESULTS.V_OK;
@@ -509,7 +616,7 @@ export class SSLContext {
   /** @noRailsEquivalent PERMANENT */
   extraChainCert: unknown = null;
   /** @noRailsEquivalent PERMANENT */
-  verifyCallback: unknown = null;
+  verifyCallback: VerifyCallback | null = null;
   /** @noRailsEquivalent PERMANENT */
   verifyDepth: number | null = null;
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_ssl.c:2722` */
@@ -564,7 +671,7 @@ export class SSLContext {
   /**
    * `ossl_sslctx_setup` (`vendor/ruby/v3.3.11/ext/openssl/ossl_ssl.c:691-830`) and
    * `set_minmax_proto_version` (`:162-185`): the trust anchors, client
-   * certificate chain, cipher list, verify depth and protocol bounds this
+   * certificate chain, cipher list and protocol bounds this
    * context hands the host's handshake.
    *
    * @internal @noRailsEquivalent PERMANENT
@@ -575,19 +682,26 @@ export class SSLContext {
     cert?: string;
     key?: string;
     ciphers?: string;
-    verifyDepth?: number;
     minVersion?: TlsVersion;
     maxVersion?: TlsVersion;
+    verifyIdentity: (der: Uint8Array, hostname: string) => boolean;
   }> {
     const certs: string[] = [];
     if (this.caFile != null) {
       certs.push(new TextDecoder().decode(await getFs().readFile(this.caFile)));
     }
+    if (this.caPath != null) {
+      const fs = getFs();
+      for (const name of await fs.readdir!(this.caPath)) {
+        if (!/^[0-9a-f]{8}\.\d+$/.test(name)) continue;
+        certs.push(new TextDecoder().decode(await fs.readFile(`${this.caPath}/${name}`)));
+      }
+    }
     if (this.certStore != null) {
       certs.push(...this.certStore._certs, ...this.certStore._trusted.map((c) => c.toPem()));
     }
-    const ca = certs.length > 0 ? certs : null;
     const defaultPaths = this.certStore?._defaultPaths ?? false;
+    const ca = certs.length > 0 || !defaultPaths ? certs : null;
     const min = _hostProtoVersion(this.minVersion);
     const max = _hostProtoVersion(this.maxVersion);
     if (this.key != null && !(this.key as RSA).isPrivate()) {
@@ -603,11 +717,96 @@ export class SSLContext {
       defaultPaths,
       ...chain,
       ...(this.ciphers != null && { ciphers: this.ciphers }),
-      ...(this.verifyDepth != null && { verifyDepth: this.verifyDepth }),
       ...(min && { minVersion: min }),
       ...(max && { maxVersion: max }),
+      verifyIdentity: (der, hostname) => verifyCertificateIdentity(new Certificate(der), hostname),
     };
   }
+
+  /**
+   * `ossl_ssl_verify_callback` (`vendor/ruby/v3.3.11/ext/openssl/ossl_ssl.c:320-353`)
+   * under `SSL_CTX_set_verify_depth` (`:907-908`), which the host has no hook
+   * for: the peer's chain is verified again by a {@link StoreContext} once the
+   * handshake is over and before any byte of the connection's own is sent. The
+   * host's own verdict still stands: an error only it found reaches the
+   * callback at depth 0, but for one about the time where the store sets its own.
+   * `null` where neither the callback, the depth nor a verify setting of the
+   * store is set, and the host's verification is all there is.
+   *
+   * @internal @noRailsEquivalent PERMANENT
+   */
+  async _verifyPeerCb(
+    ssl: SSLSocket,
+    ca: string[] | null,
+  ): Promise<((chain: Uint8Array[], hostError: string | null) => void) | null> {
+    const cb = this.verifyCallback;
+    const { flags = 0, purpose = 0, time = null } = this.certStore ?? {};
+    const settings = (flags & ~X509_VERIFY_FLAGS.V_FLAG_CRL_CHECK_ALL) | purpose;
+    if (cb == null && this.verifyDepth == null && !settings && time === null) return null;
+    const store = new Store();
+    store.flags = flags;
+    store.purpose = purpose;
+    store.time = time;
+    store._crls = this.certStore?._crls ?? [];
+    const pems = [...(ca ?? [])];
+    if (ca === null || this.certStore?._defaultPaths) {
+      pems.push(...((await getHttpAsync()).rootCertificates ?? []));
+    }
+    for (const pem of pems) {
+      for (const [text] of pem.matchAll(
+        /-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g,
+      )) {
+        try {
+          store._trusted.push(new Certificate(text));
+        } catch (e) {
+          if (!(e instanceof OpenSSLError || e instanceof ArgumentError)) throw e;
+        }
+      }
+    }
+    return (ders, hostError) => {
+      if (time !== null && /^CERT_(HAS_EXPIRED|NOT_YET_VALID)$/.test(hostError ?? "")) {
+        hostError = null;
+      }
+      const chain = ders.map((der) => new Certificate(der));
+      if (chain.length === 0) {
+        throw _verifyError(X509_VERIFY_RESULTS.V_ERR_CERT_REJECTED, "certificate rejected");
+      }
+      const ctx = new StoreContext(store, chain[0], chain.slice(1));
+      ctx._depth = this.verifyDepth;
+      let sawError = false;
+      ctx.verifyCallback = (preverifyOk, storeCtx) => {
+        if (!preverifyOk) sawError = true;
+        if (preverifyOk && storeCtx.errorDepth === 0) {
+          if (hostError !== null && !sawError) {
+            preverifyOk = false;
+            storeCtx.error =
+              (X509_VERIFY_RESULTS as Record<string, number>)[`V_ERR_${hostError}`] ??
+              X509_VERIFY_RESULTS.V_ERR_CERT_UNTRUSTED;
+          } else if (
+            this.verifyHostname &&
+            ssl.hostname != null &&
+            !verifyCertificateIdentity(chain[0], ssl.hostname)
+          ) {
+            preverifyOk = false;
+            storeCtx.error = X509_VERIFY_RESULTS.V_ERR_HOSTNAME_MISMATCH;
+          }
+        }
+        return cb == null ? preverifyOk : cb(preverifyOk, storeCtx);
+      };
+      const ok = ctx.verify();
+      ssl._seatVerifyResult(ctx.error);
+      if (!ok && this.verifyMode !== OpenSSL.SSL.VERIFY_NONE) {
+        throw _verifyError(ctx.error, ctx.errorString);
+      }
+    };
+  }
+}
+
+function _verifyError(result: number, message: string): Error {
+  const name = Object.entries(X509_VERIFY_RESULTS).find(([, value]) => value === result)?.[0];
+  return Object.assign(new Error(message), {
+    code: name?.replace("V_ERR_", "") ?? "CERT_REJECTED",
+  });
 }
 
 /** `METHODS_MAP` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/ssl.rb:223-230`). */
@@ -637,6 +836,18 @@ export interface SSLSocketIO {
   startSsl(options: HttpSslOptions): Promise<void>;
   peeraddr?(): [string, number, string, string];
   readonly cipher?: string[] | null;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface SSLSocketNonblockIO extends SSLSocketIO {
+  readNonblock(
+    len: number,
+    buf?: Uint8Array | null,
+    opts?: { exception?: boolean },
+  ): Uint8Array | "wait_readable" | null;
+  writeNonblock(buf: unknown, opts?: { exception?: boolean }): number | "wait_writable";
+  setsockopt(level: string | number, optname: string | number, optval: unknown): number;
+  isEof(): boolean;
 }
 
 const TLS1_DEFAULT_TIMEOUT = 7200;
@@ -822,6 +1033,8 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
   protected _session: Session | null = null;
   /** @internal */
   protected _peerCert: Certificate | null = null;
+  /** @internal */
+  protected _handshake: { settled: boolean; error: unknown } | null = null;
 
   constructor(
     /** @noRailsEquivalent PERMANENT */
@@ -833,6 +1046,14 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
   /** @noRailsEquivalent PERMANENT */
   get verifyResult(): number {
     return this._verifyResult;
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _seatVerifyResult(result: number): void {
+    this._verifyResult = result;
   }
 
   /** @internal */
@@ -853,6 +1074,48 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
    */
   async connect(): Promise<this> {
     const setup = await this.context._setup();
+    await this._startSsl({
+      ...setup,
+      verifyPeerCb: await this.context._verifyPeerCb(this, setup.ca),
+    });
+    return this;
+  }
+
+  /**
+   * `SSLSocket#connect_nonblock` with `exception: false`
+   * (`vendor/ruby/v3.3.11/ext/openssl/ossl_ssl.c:1876-1883`): starts the host's
+   * handshake, answers `:wait_readable` while it runs and the socket once it is
+   * over. The `wait_readable` of a `BasicSocket` returns when the handshake
+   * settles, so the loop Ruby writes around this call is the same one here.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  async connectNonblock(_opts: { exception: false }): Promise<this | "wait_readable"> {
+    if (this._handshake === null) {
+      const setup = await this.context._setup();
+      const verifyPeerCb = await this.context._verifyPeerCb(this, setup.ca);
+      const handshake = (this._handshake = { settled: false, error: null } as {
+        settled: boolean;
+        error: unknown;
+      });
+      void this._startSsl({ ...setup, verifyPeerCb }).then(
+        () => (handshake.settled = true),
+        (error: unknown) => {
+          handshake.settled = true;
+          handshake.error = error;
+        },
+      );
+    }
+    if (!this._handshake.settled) return "wait_readable";
+    if (this._handshake.error !== null) throw this._handshake.error;
+    return this;
+  }
+
+  /** @internal */
+  protected async _startSsl(
+    setup: Awaited<ReturnType<SSLContext["_setup"]>> & Pick<HttpSslOptions, "verifyPeerCb">,
+  ): Promise<void> {
+    const peeraddr = _peeraddrIpStr(this.io);
     try {
       await this.io.startSsl({
         sslHostAddress: this.hostname,
@@ -872,9 +1135,47 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
       });
     } catch (e) {
       this._setVerifyResult((e as { code?: unknown } | null)?.code);
-      throw _osslStartSslError(e, this.io);
+      throw _osslStartSslError(e, peeraddr);
     }
-    return this;
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/lib/openssl/ssl.rb:373-374` */
+  toIo(): IO {
+    return this.io;
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/lib/openssl/ssl.rb:268-270` */
+  setsockopt(
+    this: SSLSocket<SSLSocketNonblockIO>,
+    level: string | number,
+    optname: string | number,
+    optval: unknown,
+  ): number {
+    return this.toIo().setsockopt(level, optname, optval);
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/lib/openssl/buffering.rb:210-225` */
+  readNonblock(
+    this: SSLSocket<SSLSocketNonblockIO>,
+    maxlen: number,
+    buf: Uint8Array | null = null,
+    { exception = true }: { exception?: boolean } = {},
+  ): Uint8Array | "wait_readable" | null {
+    return this.io.readNonblock(maxlen, buf, { exception });
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/lib/openssl/buffering.rb:428-431` */
+  writeNonblock(
+    this: SSLSocket<SSLSocketNonblockIO>,
+    s: unknown,
+    { exception = true }: { exception?: boolean } = {},
+  ): number | "wait_writable" {
+    return this.io.writeNonblock(s, { exception });
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/lib/openssl/buffering.rb:307-310` */
+  isEof(this: SSLSocket<SSLSocketNonblockIO>): boolean {
+    return this.io.isEof();
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_ssl.c:2336-2348` */
@@ -935,6 +1236,21 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
 }
 
 /**
+ * `peeraddr_ip_str` (`vendor/ruby/v3.3.11/ext/openssl/ossl_ssl.c:1669-1690`). The
+ * host closes the socket when a handshake fails, where OpenSSL leaves it to the
+ * caller, so it is read before the handshake.
+ */
+function _peeraddrIpStr(io: SSLSocketIO): string {
+  try {
+    const addrinfo = io.peeraddr?.();
+    if (addrinfo !== undefined) return `${addrinfo[2]}:${addrinfo[1]}`;
+  } catch {
+    return "(null)";
+  }
+  return "(null)";
+}
+
+/**
  * `ossl_start_ssl`'s raise (`vendor/ruby/v3.3.11/ext/openssl/ossl_ssl.c:1797-1821`):
  * the host's TLS failure as the `OpenSSL::SSL::SSLError` Ruby raises. A
  * certificate-verify failure carries the host's verify code (the
@@ -943,20 +1259,13 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
  * any other failure appends OpenSSL's `ERR_reason_error_string`, the host
  * error's `reason`, as `ossl_make_error` does (`ext/openssl/ossl.c:272-297`).
  */
-function _osslStartSslError(e: unknown, io: SSLSocketIO): unknown {
+function _osslStartSslError(e: unknown, peeraddr: string): unknown {
   if (!(e instanceof SSLError)) return e;
   if (Function.prototype[Symbol.hasInstance].call(SSLError, e)) return e;
   const host = e as unknown as Error & { code: string; reason?: string };
   const errorAppend = SSL_VERIFY_CODES.includes(host.code)
     ? `: certificate verify failed (${host.message.replace(/; if the root CA .*$/s, "")})`
     : `: ${host.reason ?? host.message}`;
-  let peeraddr = "(null)";
-  try {
-    const addrinfo = io.peeraddr?.();
-    if (addrinfo !== undefined) peeraddr = `${addrinfo[2]}:${addrinfo[1]}`;
-  } catch {
-    peeraddr = "(null)";
-  }
   return new SSLError(
     `SSL_connect returned=1 errno=0 peeraddr=${peeraddr} state=error${errorAppend}`,
   );
@@ -1950,7 +2259,7 @@ function _verifySigned(
 }
 
 function _derOrPem(arg: Uint8Array | string, label: string): Uint8Array {
-  const bytes = typeof arg === "string" ? _utf8(arg) : arg;
+  const bytes = typeof arg === "string" ? b(arg) : arg;
   try {
     _derSigned(bytes);
     return bytes;

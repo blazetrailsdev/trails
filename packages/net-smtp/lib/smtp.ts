@@ -5,7 +5,11 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
-import type { HttpSslOptions } from "@blazetrails/ruby-compat/http-adapter";
+import {
+  _checkServerIdentity,
+  _verifyPeerChain,
+  type HttpSslOptions,
+} from "@blazetrails/ruby-compat/http-adapter";
 import { include, isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { binaryBytes, binaryString } from "@blazetrails/ruby-compat/io";
 import { IOError } from "@blazetrails/ruby-compat/io-error";
@@ -854,7 +858,7 @@ async function _startSsl(io: Connection, options: HttpSslOptions): Promise<void>
   const { ca, defaultPaths, cert, key, ciphers, minVersion, maxVersion } = options;
   io.options.tls = {
     ...(ca != null ? { ca: defaultPaths ? [...rootCertificates, ...ca] : ca } : {}),
-    rejectUnauthorized: options.verifyPeer,
+    rejectUnauthorized: options.verifyPeer && options.verifyPeerCb == null,
     secureOptions: options.options,
     ...(cert !== undefined ? { cert, key } : {}),
     ...(ciphers !== undefined ? { ciphers } : {}),
@@ -862,7 +866,9 @@ async function _startSsl(io: Connection, options: HttpSslOptions): Promise<void>
     ...(maxVersion !== undefined ? { maxVersion } : {}),
     ...(isIP(hostname) === 0 ? { servername: hostname } : {}),
     checkServerIdentity: (_host: string, cert: PeerCertificate) =>
-      options.verifyHostname ? checkServerIdentity(hostname, cert) : undefined,
+      options.verifyHostname && options.verifyPeerCb == null
+        ? _checkServerIdentity({ checkServerIdentity }, options, hostname, cert)
+        : undefined,
   };
   try {
     await new Promise<void>((resolve, reject) => {
@@ -874,8 +880,14 @@ async function _startSsl(io: Connection, options: HttpSslOptions): Promise<void>
       io.once("end", cleanup);
       io._upgradeConnection((err) => {
         cleanup();
-        if (err) reject(err);
-        else resolve();
+        if (err) return reject(err);
+        try {
+          _verifyPeerChain(io._socket, options);
+          resolve();
+        } catch (e) {
+          io.close();
+          reject(e);
+        }
       });
     });
   } catch (e) {

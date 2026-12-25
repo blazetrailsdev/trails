@@ -1,9 +1,10 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import SMTPConnection from "nodemailer/lib/smtp-connection/index.js";
 import { createServer } from "node:net";
 import { SMTPServer, type SMTPServerOptions } from "smtp-server";
 import "@blazetrails/ruby-compat/net/http";
-import { constGet, Net } from "@blazetrails/ruby-compat";
+import { constGet, Net, OpenSSL } from "@blazetrails/ruby-compat";
 import { ReadTimeout } from "../lib/protocol.js";
 import { SMTP, SMTPAuthenticationError, SMTPFatalError } from "../lib/smtp.js";
 
@@ -65,6 +66,42 @@ describe("SMTP (trails)", () => {
     expect(connection._destroyed).toBe(false);
     expect("_socket" in connection).toBe(true);
     expect(String(connection._remainingSetupTime)).toContain("_connectionDeadline");
+  });
+
+  it("verify_callback and verify_depth decide the STARTTLS handshake", async () => {
+    const fixture = (name: string) =>
+      readFileSync(new URL(`./net/fixtures/${name}`, import.meta.url), "utf8");
+    const secured: boolean[] = [];
+    const port = await fakeServerStart({
+      disabledCommands: ["AUTH"],
+      key: fixture("server.key"),
+      cert: fixture("server.crt"),
+      onConnect(session, callback) {
+        callback();
+        secured.push(session.secure);
+      },
+      onMailFrom(_address, session, callback) {
+        secured.push(session.secure);
+        callback();
+      },
+    });
+    const start = async (params: Record<string, unknown>) => {
+      const context = new OpenSSL.SSL.SSLContext();
+      context.setParams({ verifyHostname: false, certStore: new OpenSSL.X509.Store(), ...params });
+      const smtp = new SMTP("127.0.0.1", port);
+      smtp.enableStarttls(context);
+      await smtp.start();
+      await smtp.mailfrom("a@example.com");
+      await smtp.finish();
+    };
+    await expect(start({})).rejects.toThrow(OpenSSL.SSL.SSLError);
+    await expect(start({ verifyCallback: () => false })).rejects.toThrow("certificate verify");
+    expect(secured).not.toContain(true);
+    await start({ verifyCallback: () => true });
+    expect(secured.at(-1)).toBe(true);
+    secured.length = 0;
+    await expect(start({ verifyDepth: 0 })).rejects.toThrow("certificate verify failed");
+    expect(secured).not.toContain(true);
   });
 
   it("raises ReadTimeout when the greeting never comes", async () => {

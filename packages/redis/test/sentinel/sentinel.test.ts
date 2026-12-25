@@ -3,9 +3,9 @@ import {
   CommandError,
   ConnectionError,
   Redis,
-  RedisClientError,
   type RedisOptions,
 } from "@blazetrails/redis";
+import { RedisClient } from "@blazetrails/redis-client";
 import { block as rbBlock } from "@blazetrails/ruby-compat/hash";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PROTOCOL, Sentinel } from "../helper.js";
@@ -290,7 +290,7 @@ describe.runIf(process.env.REDIS_URL)("SentinelTest", () => {
       const error: Error = await rejection(redis.pipelined((pipe) => pipe.incr("key")));
       await expect(Promise.reject(error)).rejects.toThrow(CommandError);
       expect(error.message).toMatch(/WRONGTYPE/);
-      expect(error.cause).toBeInstanceOf(RedisClientError);
+      expect(error.cause).toBeInstanceOf(RedisClient.Error);
     });
   });
 

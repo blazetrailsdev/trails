@@ -1,5 +1,8 @@
 import { block } from "@blazetrails/ruby-compat/hash";
-import { CommandError } from "@blazetrails/redis";
+import { CommandError, Client as RedisRbClient } from "@blazetrails/redis";
+import { RedisClient } from "@blazetrails/redis-client";
+import { KeyError } from "@blazetrails/ruby-compat/key-error";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { bytes } from "@blazetrails/ruby-compat/string/bytes";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Client } from "../helper.js";
@@ -38,11 +41,19 @@ describe.runIf(process.env.REDIS_URL)("TestClient", () => {
     await expect(r().call("INCR")).rejects.toThrow(CommandError);
   });
 
-  // BLOCKED: port-redis-client-and-rebase-redis-on-it
-  it.skip("error translate subclasses", () => {});
+  it("error translate subclasses", () => {
+    const error = class extends RedisClient.CommandError {};
+    expect(RedisRbClient["translateErrorClass"](error)).toBe(CommandError);
 
-  // BLOCKED: port-redis-client-and-rebase-redis-on-it
-  it.skip("error translate subclasses with a frozen mapping", () => {});
+    expect(() => RedisRbClient["translateErrorClass"](StandardError)).toThrow(KeyError);
+  });
+
+  it("error translate subclasses with a frozen mapping", () => {
+    const mapping = Object.freeze(new Map(RedisRbClient.ERROR_MAPPING));
+    const error = class extends RedisClient.CommandError {};
+    expect(RedisRbClient["translateErrorClass"](error, { mapping })).toBe(CommandError);
+    expect(mapping.has(error)).toBeFalsy();
+  });
 
   it("mixed encoding", async () => {
     await r().call(

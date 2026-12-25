@@ -1,14 +1,7 @@
-import { rbModName } from "@blazetrails/ruby-compat/object";
+import { rbModName, TopLevel } from "@blazetrails/ruby-compat/object";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConnectionPool } from "@blazetrails/connection-pool";
-import {
-  BaseConnectionError,
-  Client,
-  CommandError,
-  Distributed,
-  Redis,
-  RedisClientError,
-} from "@blazetrails/redis";
+import { BaseConnectionError, Client, CommandError, Distributed, Redis } from "@blazetrails/redis";
 
 const redisNew = vi.hoisted(() => vi.fn());
 vi.mock("@blazetrails/redis/redis.js", async (importOriginal) => {
@@ -607,7 +600,7 @@ function emulatingUnavailability(
       );
     } else if (client === "redisClientError") {
       vi.spyOn(Client.prototype as unknown as Spied, "ensureConnected").mockRejectedValue(
-        new RedisClientError("RedisClient::Error", "RedisClient::Error"),
+        new TopLevel.RedisClient!.Error("RedisClient::Error"),
       );
       vi.spyOn(Client, "translateErrorBang").mockImplementation((error) => {
         throw error;

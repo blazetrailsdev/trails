@@ -1,4 +1,4 @@
-import { SentinelConfig } from "@blazetrails/redis/client.js";
+import { SentinelConfig } from "@blazetrails/redis-client";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { describe, expect, it } from "vitest";
 import { PROTOCOL } from "../helper.js";
@@ -25,7 +25,7 @@ describe.runIf(process.env.REDIS_URL)("SentinelConfig", () => {
 
   it("resolves once for concurrent callers", async () => {
     const commands = await withSentinel([], async (config) => {
-      const [a, b] = await Promise.all([config.config(), config.config()]);
+      const [a, b] = await Promise.all([config.resolve(), config.resolve()]);
       expect(a).toBe(b);
     });
     expect(commands).toEqual(["get-master-addr-by-name", "sentinels"]);
@@ -34,7 +34,7 @@ describe.runIf(process.env.REDIS_URL)("SentinelConfig", () => {
   it("reports the resolved master until it is reset", async () => {
     await withSentinel([], async (config) => {
       expect([config.isResolved(), config.host]).toEqual([false, "master1"]);
-      await config.config();
+      await config.resolve();
       expect([config.isResolved(), config.host, config.port]).toEqual([true, "10.0.0.1", 7000]);
       await config.reset();
       expect([config.isResolved(), config.host]).toEqual([false, "master1"]);
@@ -43,7 +43,7 @@ describe.runIf(process.env.REDIS_URL)("SentinelConfig", () => {
 
   it("raises KeyError for a sentinel without an address", async () => {
     await withSentinel([{ port: "26381" }], async (config) => {
-      await expect(config.config()).rejects.toThrow(KeyError);
+      await expect(config.resolve()).rejects.toThrow(KeyError);
       expect(config.sentinels).toHaveLength(1);
       await expect(config.newClient().callV(["ping"])).rejects.toThrow(KeyError);
     });

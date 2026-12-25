@@ -77,17 +77,16 @@ describe("SSLContext#_setup over a TLS server that requires a client certificate
     );
   });
 
-  it("hands over the chain, and the verify depth, and raises for a public key", async () => {
+  it("hands over the chain, and raises for a public key", async () => {
     const context = new OpenSSL.SSL.SSLContext();
     context.setParams({
       cert: client.cert,
       key: client.key,
       extraChainCert: [ca.cert],
-      verifyDepth: 1,
     });
     const setup = await context._setup();
     expect(setup.cert).toBe(client.cert.toPem() + ca.cert.toPem());
-    expect([setup.key, setup.verifyDepth]).toEqual([client.key.toPem(), 1]);
+    expect(setup.key).toBe(client.key.toPem());
     context.key = client.key.publicKey;
     await expect(context._setup()).rejects.toThrow("private key is needed");
   });

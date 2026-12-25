@@ -43,6 +43,7 @@
   },
   "devDependencies": {
     "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12",
     "wasm-vips": "0.0.20"
   },
   "peerDependencies": {

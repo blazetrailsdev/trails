@@ -1,6 +1,7 @@
-import { Client, RedisClientConnectionError, RedisClientError, type PubSub } from "./client.js";
-import { SubscriptionError } from "./errors.js";
-import { KeyError } from "@blazetrails/ruby-compat/key-error";
+import { type PubSub, RedisClient } from "@blazetrails/redis-client";
+import { Client } from "./client.js";
+import { type BaseError, SubscriptionError } from "./errors.js";
+import { fetch } from "@blazetrails/ruby-compat/hash";
 import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
 
 type Callback = (...args: unknown[]) => unknown;
@@ -69,7 +70,10 @@ export class SubscribedClient {
     this._client.close();
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName class — PERMANENT
+   */
   protected async subscription(
     start: string,
     stop: string,
@@ -85,12 +89,12 @@ export class SubscribedClient {
       await this.callV([start, ...channels]);
     }
 
-    let event: unknown[] | RedisClientError | null;
+    let event: unknown;
     while ((event = await this.nextEvent(timeout)) != null) {
-      if (event instanceof RedisClientError && !(event instanceof RedisClientConnectionError)) {
-        const redisError = Client.ERROR_MAPPING.get(event.klass);
-        if (redisError === undefined) throw new KeyError(`key not found: ${event.klass}`);
-        throw new redisError(event.message);
+      if (event instanceof RedisClient.CommandError) {
+        throw new (fetch(Client.ERROR_MAPPING, event.constructor) as typeof BaseError)(
+          event.message,
+        );
       }
 
       const [type, ...rest] = [event].flat() as [string, ...unknown[]];
@@ -101,10 +105,10 @@ export class SubscribedClient {
   }
 
   /** @internal */
-  protected async nextEvent(timeout: number): Promise<unknown[] | RedisClientError | null> {
+  protected async nextEvent(timeout: number): Promise<unknown> {
     if (this._closed) throw new SubscriptionError("This client is closed");
     try {
-      return await this._client.nextEvent(timeout > 0 ? timeout : null);
+      return await this._client.nextEvent(timeout);
     } catch (error) {
       if (this._closed) throw new SubscriptionError("This client is closed");
       throw error;
