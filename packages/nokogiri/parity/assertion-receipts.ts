@@ -227,6 +227,16 @@ export const nokogiri: Record<string, AssertionReceipt[]> = {
           "xml/test_document.rb:601 `assert_match(/xmlXPathCompOpEval: function .* not found/, ...)` is the libxml2 < 2.13 arm; trails' libxml2-wasm is >= 2.13",
       },
     ],
+  "nokogiri:xml/test_document_fragment.rb › TestDocumentFragment › Nokogiri::XML::DocumentFragment › for libxml in context memory badness when encountering encoding errors":
+    [
+      {
+        kind: "refute_valgrind_errors",
+        value: null,
+        as: null,
+        reason:
+          "xml/test_document_fragment.rb:333 `refute_valgrind_errors` counts one assertion for a C-heap check under valgrind (test/helper.rb:281-295); valgrind cannot run on the wasm heap",
+      },
+    ],
   "nokogiri:xml/test_xinclude.rb › xinclude processing › a wrapped <xi:include> element › in the  namespace › survives processing":
     [
       {
