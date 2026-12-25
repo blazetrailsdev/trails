@@ -1,22 +1,27 @@
 /**
  * Every value `syncJobLogs` extracts from one `Rails API/Test Comparison` job
  * log, before it writes its tables: which parser reads which step, and the
- * whole-log fallbacks. The stats sync and its contract tests both call this.
+ * whole-log fallbacks. Only the dormant stats sync here calls this.
  *
  * Hard rules: no node:* imports, no process.*, no I/O.
  */
 import { extractStepLogs } from "./extract-step-logs.js";
-import { type ApiComparePackageStats, parseApiCompareFromLogs } from "./parse-api-compare.js";
 import { type BumpLedgerStat, parseBumpLedgerSummaries } from "./parse-bump-history.js";
-import { type CallSummary, parseCallSummariesFromLogs } from "./parse-call-summaries.js";
 import { parsePostCompareGates } from "./parse-post-compare-gates.js";
-import { type TestComparePackageStats, parseTestCompareFromLogs } from "./parse-test-compare.js";
+import { parseApiCompareFromLogs } from "./trailmap/parse-api-compare.js";
+import { type CallSummary, parseCallSummariesFromLogs } from "./trailmap/parse-call-summaries.js";
+import {
+  type TestComparePackageStats,
+  parseTestCompareFromLogs,
+} from "./trailmap/parse-test-compare.js";
+
+export type ApiCompareStats = ReturnType<typeof parseApiCompareFromLogs>;
 
 export interface JobLogStats {
   stepLogs: Map<string, string>;
   testStats: Map<string, TestComparePackageStats>;
-  apiStats: Map<string, ApiComparePackageStats>;
-  apiPrivatesStats: Map<string, ApiComparePackageStats>;
+  apiStats: ApiCompareStats;
+  apiPrivatesStats: ApiCompareStats;
   calls: CallSummary | null;
   callArgs: CallSummary | null;
   ledgerStats: BumpLedgerStat[];

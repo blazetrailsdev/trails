@@ -1,14 +1,21 @@
 /**
- * Every value the stats sync extracts from one `Rails API/Test Comparison` job
- * log, read through `parseJobLog`, the function `syncJobLogs` calls. The committed
- * `*.expected.ts` beside each fixture is a {@link ContractValues}, so the
+ * Every value the live stats sync, `syncJobLogs` of trailmap's
+ * `lib/stats-sync/sync.ts`, extracts from one `Rails API/Test Comparison` job log,
+ * through its own files. Only the bump-ledger rows have no reader there. The
+ * committed `*.expected.ts` beside each fixture is a {@link ContractValues}, so the
  * equivalence harness can import the expectation as data.
  */
-import type { ApiComparePackageStats } from "./parse-api-compare.js";
-import type { BumpLedgerStat } from "./parse-bump-history.js";
-import type { CallSummary } from "./parse-call-summaries.js";
-import { parseJobLog } from "./parse-job-log.js";
-import type { TestComparePackageStats } from "./parse-test-compare.js";
+import { type BumpLedgerStat, parseBumpLedgerSummaries } from "./parse-bump-history.js";
+import { extractStepLogs } from "./trailmap/extract-step-logs.js";
+import { parseApiCompareFromLogs } from "./trailmap/parse-api-compare.js";
+import { type CallSummary, parseCallSummariesFromLogs } from "./trailmap/parse-call-summaries.js";
+import {
+  type TestComparePackageStats,
+  parseTestCompareFromLogs,
+} from "./trailmap/parse-test-compare.js";
+
+type ApiComparePackageStats =
+  ReturnType<typeof parseApiCompareFromLogs> extends Map<string, infer Stats> ? Stats : never;
 
 export interface ContractValues {
   /** The `compare_logs.step_name`s, in log order. */
@@ -27,14 +34,16 @@ export interface ContractValues {
 }
 
 export function contractValues(logs: string): ContractValues {
-  const stats = parseJobLog(logs);
+  const stepLogs = extractStepLogs(logs);
+  const step = (name: string) => stepLogs.get(name) ?? "";
+  const { calls, callArgs } = parseCallSummariesFromLogs(step("api_calls"));
   return {
-    steps: [...stats.stepLogs.keys()],
-    api: Object.fromEntries(stats.apiStats),
-    privates: Object.fromEntries(stats.apiPrivatesStats),
-    tests: Object.fromEntries(stats.testStats),
-    calls: stats.calls,
-    callArgs: stats.callArgs,
-    ledger: stats.ledgerStats,
+    steps: [...stepLogs.keys()],
+    api: Object.fromEntries(parseApiCompareFromLogs(step("api_compare") || logs)),
+    privates: Object.fromEntries(parseApiCompareFromLogs(step("api_compare_privates"))),
+    tests: Object.fromEntries(parseTestCompareFromLogs(logs)),
+    calls,
+    callArgs,
+    ledger: parseBumpLedgerSummaries(logs),
   };
 }

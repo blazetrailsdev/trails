@@ -7,7 +7,7 @@
  *     extra-surface-mark.json. The fix is to
  *     remove the invented surface (delete it, fold it into the ported method,
  *     or — for a genuine TypeScript shortcoming — tag it `@noRailsEquivalent
- *     <reason>`), never to raise the mark;
+ *     PERMANENT`), never to raise the mark;
  *   - UNMEASURED — a gated package the run never reported, which would
  *     otherwise disarm the gate silently;
  *   - UNRECEIPTED — a tagged-only package measured with any novel surface at
@@ -19,7 +19,7 @@
  *     extra-surface-internal-mark.json (RFC 0120), which would be surface
  *     relabelled `@internal` to leave the measured population;
  *   - TAGS — a `@noRailsEquivalent` tag `extra-surface.ts` fails on: one that is
- *     stale, redundant, states no permanence or heads a file Rails has. CI runs
+ *     stale, redundant, no receipt in shape or heads a file Rails has. CI runs
  *     that report as its own step and passes `--no-tags` here, so this gate
  *     answers for it locally;
  *   - STRANDED — a mark row for a rowless package, which carries none by
@@ -87,7 +87,7 @@ import {
 export const FIX =
   "Extra surface is public TS with no Ruby counterpart. Delete it, fold it into\n" +
   "the ported method, or — only for a genuine TypeScript shortcoming — tag it\n" +
-  "`@noRailsEquivalent <PERMANENT|CONVERGEABLE> <reason>`. Do NOT raise the mark.\n" +
+  "`@noRailsEquivalent PERMANENT` or `CONVERGEABLE <story-id>`. Do NOT raise the mark.\n" +
   "`noCounterpartFiles` grew: a new TS file maps onto no Rails file — move its\n" +
   "members to the file mirroring their `.rb`. `allowed` grew: a new receipt —\n" +
   "delete the name rather than tag it.\n" +

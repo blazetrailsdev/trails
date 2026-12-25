@@ -20,7 +20,7 @@
 import { spawn } from "child_process";
 import * as fs from "fs/promises";
 import * as path from "path";
-import { ROOT_DIR, apiComparePackageRoots } from "./config.js";
+import { ROOT_DIR, apiComparePackageRoots, type PackageRoots } from "./config.js";
 import { manifestIsStale, railsManifestIsStale } from "./build-freshness.js";
 
 /** This package's own `parity`, run directly: `pnpm exec` may first install into the repository. */
@@ -95,18 +95,29 @@ export function regenerateArtifact(
 }
 
 /**
- * Whether `artifactPath` predates the sources it describes.
+ * Whether `artifactPath` describes other sources than the tree's.
  *
- * The companion to the forced regeneration above, for the runs that skip it —
+ * The companion to the forced regeneration above, for the runs that skip it:
  * `--no-regen`, API_COMPARE_SKIP_REGEN=1, or CI. Those gate whatever is on
- * disk, and an artifact older than a compared source describes a tree that no
- * longer exists: its rows are neither reproducible nor falsifiable. mtimes are
- * the right oracle here for the same reason they are for the extraction
- * manifests — the artifact is only ever written by a local run that just read
- * those sources, never restored from an archive (see `manifestIsStale`).
+ * disk, and the rows of an artifact of a tree that no longer exists are neither
+ * reproducible nor falsifiable.
+ *
+ * An artifact is derived from the `ts-api.json` beside it, so it is stale when
+ * that manifest was written after it, or no longer matches the source digest
+ * recorded for it (see `manifestIsStale`). Only an artifact with no manifest
+ * beside it is judged by the mtimes of the sources.
  */
-export function artifactIsStale(artifactPath: string): Promise<boolean> {
-  return manifestIsStale(artifactPath, apiComparePackageRoots());
+export async function artifactIsStale(
+  artifactPath: string,
+  roots: readonly PackageRoots[] = apiComparePackageRoots(),
+): Promise<boolean> {
+  const manifestPath = path.join(path.dirname(artifactPath), "ts-api.json");
+  const [artifact, manifest] = await Promise.all(
+    [artifactPath, manifestPath].map((file) => fs.stat(file).catch(() => null)),
+  );
+  if (artifact === null) return false;
+  if (manifest === null) return manifestIsStale(artifactPath, roots);
+  return artifact.mtimeMs < manifest.mtimeMs || manifestIsStale(manifestPath, roots);
 }
 
 /**

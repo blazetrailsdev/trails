@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseApiCompareFromLogs } from "../../lib/sync-stats/parse-api-compare.js";
+import { parseApiCompareFromLogs } from "../../lib/sync-stats/trailmap/parse-api-compare.js";
 
 const currentFormatLog = `
   arel  —  335/442 methods (75.8%)  |  files: 50/80

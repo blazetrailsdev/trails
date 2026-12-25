@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTestCompareFromLogs } from "../../lib/sync-stats/parse-test-compare.js";
+import { parseTestCompareFromLogs } from "../../lib/sync-stats/trailmap/parse-test-compare.js";
 
 const currentFormatLog = `
 ==========================================================================================

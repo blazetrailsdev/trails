@@ -5492,14 +5492,14 @@ describe("extractFromProgram — file-level @noRailsEquivalent JSDoc", () => {
   });
 });
 
-describe("mid-line tag mentions in reason prose", () => {
-  it("mints no @noRailsEquivalent from a mention inside a @missingRailsCall reason", () => {
+describe("mid-line tag mentions in a receipted comment", () => {
+  it("mints no @noRailsEquivalent from a mention above a @missingRailsCall receipt", () => {
     const info = extractFromSource(`
       class Foo {
         /**
-         * @missingRailsCall has_attribute? — PERMANENT: trails generates the readers at the
-         *   end of every schema load (tagged @noRailsEquivalent against docs/porting/attribute-readers.md's
-         *   "Generated attribute readers are properties").
+         * trails generates the readers at the end of every schema load (tagged
+         * by hand, @noRailsEquivalent against docs/porting/attribute-readers.md).
+         * @missingRailsCall has_attribute? — PERMANENT
          */
         aliasAttributeMethodDefinition(): void {}
       }
@@ -5508,12 +5508,13 @@ describe("mid-line tag mentions in reason prose", () => {
     expect(method.noRailsEquivalent).toBeUndefined();
   });
 
-  it("mints no @internal from a mention inside a @missingRailsCall reason", () => {
+  it("mints no @internal from a mention above a @missingRailsCall receipt", () => {
     const info = extractFromSource(`
       class Foo {
         /**
-         * @missingRailsCall attribute_types — PERMANENT: the seam this replaces is
-         *   the wiring one, which is why it carries @internal rather than a name.
+         * The seam this replaces is the wiring one, which is why it carries
+         * the tag @internal rather than a name.
+         * @missingRailsCall attribute_types — PERMANENT
          */
         registerModel(): void {}
       }
@@ -5526,9 +5527,9 @@ describe("mid-line tag mentions in reason prose", () => {
     const info = extractFromSource(`
       class Foo {
         /**
-         * @missingRailsCall has_attribute? — PERMANENT: the readers are generated
-         *   at schema load, tagged
+         * The readers are generated at schema load, tagged
          *   @noRailsEquivalent against CLAUDE.md's ratified rule.
+         * @missingRailsCall has_attribute? — PERMANENT
          */
         aliasAttributeMethodDefinition(): void {}
       }
@@ -5537,12 +5538,13 @@ describe("mid-line tag mentions in reason prose", () => {
     expect(method.noRailsEquivalent).toBeUndefined();
   });
 
-  it("mints no @missingRailsArgs from a mention inside a @missingRailsCall reason", () => {
+  it("mints no @missingRailsArgs from a mention above a @missingRailsCall receipt", () => {
     const info = extractFromSource(`
       class Foo {
         /**
-         * @missingRailsCall type_for_attribute — PERMANENT: the shape differs, but a
-         *   tag of the @missingRailsArgs family would be the wrong one here.
+         * The shape differs, but a tag of the @missingRailsArgs family would be
+         * the wrong one here.
+         * @missingRailsCall type_for_attribute — PERMANENT
          */
         typeForAttribute(): void {}
       }
@@ -6832,7 +6834,7 @@ describe("@missingRailsCall extraction", () => {
       export class Foo {
         /**
          * Prose.
-         * @missingRailsCall synchronize — PERMANENT: Ruby guards with Mutex#synchronize; trails is single-threaded.
+         * @missingRailsCall synchronize — PERMANENT
          */
         bar(): void {}
       }
@@ -6843,7 +6845,7 @@ describe("@missingRailsCall extraction", () => {
   it("records a tag written as a one-line comment", () => {
     const cls = extractFromSource(`
       export class Foo {
-        /** @missingRailsCall synchronize — PERMANENT: trails is single-threaded. */
+        /** @missingRailsCall synchronize — PERMANENT */
         bar(): void {}
       }
     `);
@@ -6864,7 +6866,7 @@ describe("@missingRailsCall extraction", () => {
     const cls = extractFromSource(`
       export class Foo {
         /**
-         * @missingRailsCall synchronize — PERMANENT: single-threaded.
+         * @missingRailsCall synchronize — PERMANENT
          */
         bar(): void {}
         baz(): void {}
@@ -6890,12 +6892,12 @@ describe("@missingRailsCall extraction", () => {
     const info = extractFromFiles("/p", {
       "registry.ts": `
         /**
-         * @missingRailsCall each — PERMANENT: declared spelling iterates with for-of.
+         * @missingRailsCall each — PERMANENT
          */
         function registerModelClass(): void {}
 
         /**
-         * @missingRailsCall first — PERMANENT: the alias indexes instead.
+         * @missingRailsCall first — PERMANENT
          */
         export { registerModelClass as registerModel };
       `,

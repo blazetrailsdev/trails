@@ -12,6 +12,7 @@ import {
   collectTaggedEntries,
   classifyReason,
   printClassificationBlock,
+  gateMalformed,
   gateUnclassified,
   gateStale,
   gateFileTagRejections,
@@ -3381,6 +3382,7 @@ describe("buildReport — @noRailsEquivalent tags", () => {
             reason: "public registry seam, no Rails counterpart",
           },
         ],
+        malformedEntries: [],
       },
     });
     expect(report).not.toHaveProperty("allowlist");
@@ -3512,6 +3514,7 @@ describe("buildReport — @noRailsEquivalent tags", () => {
             reason: "duck-typed collaborator shape",
           },
         ],
+        malformedEntries: [],
       },
     });
   });
@@ -4304,7 +4307,7 @@ describe("classifyReason", () => {
 });
 
 describe("buildReport — permanence classification", () => {
-  const run = (reason: string) => {
+  const run = (reason: string, rubyCompat?: string) => {
     const ruby: ApiManifest = {
       source: "ruby",
       generatedAt: "",
@@ -4334,7 +4337,7 @@ describe("buildReport — permanence classification", () => {
               extends: [],
               instanceMethods: [
                 method("bar"),
-                { ...method("tsOnlyHelper"), noRailsEquivalent: reason },
+                { ...method("tsOnlyHelper"), noRailsEquivalent: reason, line: 7 },
               ],
               classMethods: [],
             },
@@ -4343,6 +4346,11 @@ describe("buildReport — permanence classification", () => {
         },
       },
     };
+    if (rubyCompat !== undefined)
+      tsManifest.packages["ruby-compat"] = {
+        ...{ classes: {}, modules: {} },
+        fileFunctions: { "s.ts": [{ ...method("chomp"), noRailsEquivalent: rubyCompat }] },
+      };
     return buildReport(ruby, tsManifest, {
       filterPkg: null,
       excludeGlobs: [],
@@ -4352,14 +4360,14 @@ describe("buildReport — permanence classification", () => {
   };
 
   it("counts a PERMANENT tag as classified", () => {
-    const c = run("PERMANENT. JS iteration protocol, no Ruby method to mirror").tagged
-      .classification;
+    const c = run("PERMANENT").tagged.classification;
     expect(c).toEqual({
       permanent: 1,
       convergeable: 0,
       unclassified: 0,
       unclassifiedByPackage: {},
       unclassifiedEntries: [],
+      malformedEntries: [],
     });
   });
 
@@ -4373,6 +4381,21 @@ describe("buildReport — permanence classification", () => {
     expect(report.tagged.stale).toEqual([]);
     expect(report.packages[0].totalAllowlisted).toBe(1);
     expect(report.packages[0].totalNovel).toBe(0);
+  });
+
+  it("fails a tag that states its claim in neither shape, naming its file:line", () => {
+    for (const reason of ["PERMANENT", "CONVERGEABLE port-helper", "Rails has no such accessor"])
+      expect(gateMalformed(run(reason).tagged)).toBeNull();
+    expect(gateMalformed(run("PERMANENT. JS iteration protocol").tagged)).toContain(
+      "activemodel  foo.ts:7  tsOnlyHelper: PERMANENT is followed by prose",
+    );
+    expect(gateMalformed(run("CONVERGEABLE").tagged)).toContain("CONVERGEABLE names no story");
+  });
+
+  it("passes a receipt ruby-compat names its MRI source in, wherever it is re-exported", () => {
+    const reason = "PERMANENT — `String#chomp` (string.c:9786)";
+    expect(gateMalformed(run(reason, reason).tagged)).toBeNull();
+    expect(gateMalformed(run("PERMANENT", "CONVERGEABLE").tagged)).toContain("ruby-compat  s.ts");
   });
 
   it("breaks unclassified tags down by package", () => {
@@ -4419,6 +4442,7 @@ describe("printClassificationBlock", () => {
         unclassified: unclassifiedEntries.length,
         unclassifiedByPackage,
         unclassifiedEntries,
+        malformedEntries: [],
       },
     };
   };
@@ -4470,6 +4494,7 @@ describe("gateUnclassified", () => {
       unclassified: unclassifiedEntries.length,
       unclassifiedByPackage: {},
       unclassifiedEntries,
+      malformedEntries: [],
     },
   });
 
@@ -4518,6 +4543,7 @@ describe("gateStale", () => {
       unclassified: 0,
       unclassifiedByPackage: {},
       unclassifiedEntries: [],
+      malformedEntries: [],
     },
   });
 

@@ -21,19 +21,18 @@
  * It is deliberately NOT cheaper than converging:
  *   - the shared parser rejects a bare tag and an empty reason
  *     (missing-rails-call-tags.ts, the family's empty-reason contract), and
- *   - the reason must open with a permanence token, PERMANENT or CONVERGEABLE,
- *     the discipline `parity:api:extra` already enforces on
- *     `@noRailsEquivalent`. A reason that claims neither is an error, not an
- *     assumed PERMANENT.
+ *   - the reason is `PERMANENT` alone or `CONVERGEABLE <story-id>`, the two
+ *     shapes `parity:api:extra` enforces on `@noRailsEquivalent`. Anything else
+ *     is an error.
  *
  * Hard rules: no node:* imports, no process.* references, async fs.
  */
 
 import {
   type JsdocOrigin,
-  classifyReason,
   justifies,
   parseJsdoc,
+  requireReceiptShape,
   suppressedCallReasonsIn,
 } from "./missing-rails-call-tags.js";
 
@@ -42,18 +41,11 @@ export const TAG = "@missingRailsArgs";
 /**
  * The Ruby call names one JSDoc comment JUSTIFIES as deliberately called with a
  * different argument list, sorted and deduplicated. Throws on a bare tag, an
- * empty reason, or a reason making no permanence claim.
+ * empty reason, or a reason in neither shape of a receipt.
  */
 export function suppressedArgCallsIn(comment: string, origin?: JsdocOrigin): string[] {
   const { entries } = parseJsdoc(comment, origin, TAG);
-  for (const entry of entries) {
-    if (classifyReason(entry.reason) !== "unclassified") continue;
-    throw new Error(
-      `${TAG} needs a permanence claim${origin ? ` in ${origin.fileName}` : ""} — open the ` +
-        `reason for \`${entry.call}\` with PERMANENT (a language- or runtime-level fact no ` +
-        `port can remove) or CONVERGEABLE (work not done yet; name its story).`,
-    );
-  }
+  requireReceiptShape(TAG, entries, origin);
   return [...new Set(entries.filter((e) => justifies(e.reason)).map((e) => e.call))].sort();
 }
 

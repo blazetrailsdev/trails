@@ -89,9 +89,13 @@ no row, reds the same gate. Everywhere else they remain report-only via
 passes; baselining is the fallback and costs a one-line `reason` on the
 baseline row. A single argument-shape deviation can instead carry a
 `@missingRailsArgs <ruby_call> — PERMANENT|CONVERGEABLE <story-id>` JSDoc tag
-at the call site — the call-ARGUMENT twin of `@missingRailsCall`. Its tag
-must open with `PERMANENT` or `CONVERGEABLE`; a tag claiming neither is an
-error, and a bare `CONVERGEABLE` with no story id is only half a receipt.
+at the call site — the call-ARGUMENT twin of `@missingRailsCall`.
+
+**A receipt has two shapes and no prose**: `PERMANENT` alone, or
+`CONVERGEABLE` and one story id. A tag that claims neither, a `CONVERGEABLE`
+that names no story, and either token followed by more text are errors: of the
+extraction on the two call tags, and of `pnpm parity:api:extra:gate` on
+`@noRailsEquivalent`. Each names the `file:line`.
 
 **An arm or call your body ADDS to Rails'** — a branch Rails' method does
 not take, or a call it does not make — is invisible to both call gates, which
@@ -204,7 +208,8 @@ is no reseed.
 lists every public TS method, getter, class, and top-level function in a
 Rails-matched file with no Ruby counterpart. Anything you added and can't
 trace to a Ruby method is invented surface: delete it, fold it into the
-ported method, or tag it `@noRailsEquivalent <reason>`. Do **not** reach for
+ported method, or tag it
+`@noRailsEquivalent PERMANENT|CONVERGEABLE <story-id>`. Do **not** reach for
 a baseline allowlist to defer it. The tag is a receipt, not absolution — it
 says "known extra surface, not yet removed", and someone will come back for
 it.
@@ -224,7 +229,7 @@ it red, and the fix is to remove the name — never to raise the mark.
 `pnpm parity:api:extra:tighten`, which writes each dimension DOWN and never
 up. There is **no reseed**. The gate also fails on what CI's extra-surface
 report fails on: a `@noRailsEquivalent` tag that is stale, redundant (on a name
-the scorer already allows), without a permanence claim, or at the top of a file
+the scorer already allows), in neither shape of a receipt, or at the top of a file
 Rails has. Three regimes exist, and the mark file is the
 record of which package is in which:
 
@@ -375,11 +380,11 @@ PR and is void once that merges.
 
 ## A measurement that predates the tree
 
-`parity:api:extra` and `parity:api:extra:gate` refuse a `ts-api.json` older than the
-sources, and a `rails-api.json` whose `inputsHash` is not that of this checkout's
+`parity:api:extra` and `parity:api:extra:gate` refuse a `ts-api.json` extracted from other
+sources than the tree's, by the digest recorded beside it, and a `rails-api.json` whose `inputsHash` is not that of this checkout's
 lockfile, configs and extractor. The `arms:throws`, `params`, `blocks`,
 `predicates`, `parents` and `exports` gates refuse an artifact that is
-missing, older than the sources or derived from another `rails-api.json`, and print
+missing, or derived from another `ts-api.json` or `rails-api.json` than this tree's, and print
 the command that rewrites it. So do `parity:api:inlined`, `parity:api:returns --gate`,
 `parity:api:receipts --gate`, `parity:api:pins`, `parity:api:pins:ledger` and
 `parity:api:deps:lint`, for each artifact they read. `parity:api:inlined:fix` leaves the

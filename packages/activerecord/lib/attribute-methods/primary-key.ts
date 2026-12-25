@@ -253,28 +253,8 @@ export function resetPrimaryKey(this: PrimaryKeyHost & typeof Base): void {
 }
 
 /**
- * Mirrors: ActiveRecord::AttributeMethods::PrimaryKey::ClassMethods#get_primary_key
- * (primary_key.rb:101-108).
- *
- * The `ActiveRecord::Base != self && table_exists?` arm reads the already-warmed
- * schema cache through `cachedSchemaCacheFor` (below), which resolves it without
- * leasing a connection; a cold cache falls through to the "id" convention.
- * The cache peek answering `undefined` is the `table_exists?` test, and the
- * second read is `schema_cache.primary_keys(table_name)`.
- *
- * @missingRailsCall table_exists? — CONVERGEABLE: `tableExists` is async in
- *   trails, and its synchronous cache-only view (`cachedTableExists`) leases a
- *   connection to reach the cache — which `getPrimaryKey` must not do, because
- *   `getPrimaryKeyAttr` / `primaryKey` are read from synchronous paths
- *   (model construction). The guard is subsumed by the read below: a table
- *   absent from the schema cache has no cached primary keys either, so
- *   `getCachedPrimaryKeys` returns `undefined` and both arms fall through to
- *   the same "id" convention. Converges once RFC 0073 settles the lease shape
- *   and a synchronous `tableExists` cache read is expressible.
- * @missingRailsCall primary_keys — CONVERGEABLE: `schemaCache.primaryKeys`
- *   (primary_key.rb:104) is async in trails; `getCachedPrimaryKeys` is its
- *   lease-free, cache-only view, called here for the same reason — this body
- *   runs on synchronous paths. Same RFC 0073 dependency.
+ * @missingRailsCall table_exists? — PERMANENT
+ * @missingRailsCall primary_keys — PERMANENT
  */
 export function getPrimaryKey(
   this: PrimaryKeyHost & { primaryKeyPrefixType?: string | null },
