@@ -6,6 +6,7 @@ import {
   rbObjIsKindOf,
   type Included,
 } from "@blazetrails/ruby-compat/include";
+import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbScanArgs } from "@blazetrails/ruby-compat/keyword-splat";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
@@ -935,17 +936,19 @@ export class RedisClient {
     const [kwargs, block] = _scanArgs(command);
     command = this._commandBuilder.generate(command, kwargs);
     let error: ReadTimeoutError | null = null;
-    const result = await this.ensureConnected({}, async (connection) => {
-      try {
-        return await this._middlewares.call(command as Command, this.config, () =>
-          connection.call(command as Command, timeout, this._deadline),
-        );
-      } catch (e) {
-        if (!(e instanceof ReadTimeoutError)) throw e;
-        error = e;
-        return null;
-      }
-    });
+    const result = await kernelCatch((tag) =>
+      this.ensureConnected({}, async (connection) => {
+        try {
+          return await this._middlewares.call(command as Command, this.config, () =>
+            connection.call(command as Command, timeout, this._deadline),
+          );
+        } catch (e) {
+          if (!(e instanceof ReadTimeoutError)) throw e;
+          error = e;
+          kernelThrow(tag);
+        }
+      }),
+    );
 
     if (error) {
       throw error as ReadTimeoutError;
@@ -963,17 +966,19 @@ export class RedisClient {
   ): Promise<T> {
     command = this._commandBuilder.generate(command);
     let error: ReadTimeoutError | null = null;
-    const result = await this.ensureConnected({}, async (connection) => {
-      try {
-        return await this._middlewares.call(command as Command, this.config, () =>
-          connection.call(command as Command, timeout, this._deadline),
-        );
-      } catch (e) {
-        if (!(e instanceof ReadTimeoutError)) throw e;
-        error = e;
-        return null;
-      }
-    });
+    const result = await kernelCatch((tag) =>
+      this.ensureConnected({}, async (connection) => {
+        try {
+          return await this._middlewares.call(command as Command, this.config, () =>
+            connection.call(command as Command, timeout, this._deadline),
+          );
+        } catch (e) {
+          if (!(e instanceof ReadTimeoutError)) throw e;
+          error = e;
+          kernelThrow(tag);
+        }
+      }),
+    );
 
     if (error) {
       throw error as ReadTimeoutError;

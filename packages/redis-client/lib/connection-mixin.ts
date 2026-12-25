@@ -2,6 +2,7 @@ import { sum } from "@blazetrails/ruby-compat/enumerable";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import type { Command } from "./command-builder.js";
 import {
   type ClientConfig,
@@ -61,7 +62,7 @@ export const ConnectionMixin = {
   },
 
   async revalidate(this: ConnectionMixinHost): Promise<boolean> {
-    if (this._pendingReads > 0 || !_isSameKey(this._serverKey, await this._config.serverKey)) {
+    if (this._pendingReads > 0 || !rbEqual(this._serverKey, await this._config.serverKey)) {
       this.close();
       return false;
     } else {
@@ -208,13 +209,5 @@ export const ConnectionMixin = {
     return error;
   },
 };
-
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
-function _isSameKey(a: readonly unknown[] | null, b: readonly unknown[]): boolean {
-  return a === b || (a !== null && a.every((part, i) => part === b[i]));
-}
 
 RedisClient.ConnectionMixin = ConnectionMixin;
