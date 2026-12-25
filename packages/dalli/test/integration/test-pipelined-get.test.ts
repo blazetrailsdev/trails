@@ -423,17 +423,14 @@ describe("Pipelined Get", () => {
       });
 
       it("raises and stays in step when the block makes a request to the same server", async () => {
-        await withStoppedGetMultiClient(
-          async (dc, oldKeys, newKeys) => {
-            await expect(dc.getMulti(oldKeys, (k) => dc.set(`copy-${k}`, "x"))).rejects.toThrow(
-              DalliError,
-            );
-            expect(await dc.get("copy-old0")).toBe("x");
-            assertPipelineClosed(dc);
-            await assertInStep(dc, newKeys);
-          },
-          { threadsafe: false },
-        );
+        await withStoppedGetMultiClient(async (dc, oldKeys, newKeys) => {
+          await expect(dc.getMulti(oldKeys, (k) => dc.set(`copy-${k}`, "x"))).rejects.toThrow(
+            DalliError,
+          );
+          expect(await dc.get("copy-old0")).toBe("x");
+          assertPipelineClosed(dc);
+          await assertInStep(dc, newKeys);
+        });
       });
 
       it("keeps the connection open when the get_multi completes", async () => {

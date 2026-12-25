@@ -86,6 +86,12 @@ function acquire(
   return Promise.resolve(adapter.blocking ? adapter.blocking(granted) : granted);
 }
 
+function leave(data: MonData, owner: Owner): void {
+  const entry = data.entries.find((entry) => entry.owner === owner)!;
+  entry.count -= 1;
+  if (entry.count === 0) release(data, owner);
+}
+
 function release(data: MonData, owner: Owner): MonEntry {
   let index = data.entries.length - 1;
   while (index >= 0 && data.entries[index].owner !== owner) index -= 1;
@@ -163,8 +169,23 @@ export function exit(this: object): void {
   const owner = currentOwner(data);
   const entry = data.entries.find((entry) => entry.owner === owner);
   if (!entry) throw new ThreadError("current fiber not owner");
-  entry.count -= 1;
-  if (entry.count === 0) release(data, owner);
+  leave(data, owner);
+}
+
+/**
+ * Answers a function that runs a block as the monitor's present holder, for as
+ * long as it holds. In MRI a block yielded to under the monitor runs on the
+ * thread that owns it, so `monitor_enter` re-enters
+ * (`vendor/ruby/v3.3.11/ext/monitor/monitor.c:76`); a JS block may instead run
+ * on a sibling async flow, which owns nothing.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function bindOwner(this: object): <T>(block: () => T) => T {
+  const data = monData(this);
+  const owner = currentOwner(data);
+  return (block) => (typeof owner === "symbol" ? data.storage!.run(owner, block) : block());
 }
 
 /**
@@ -196,22 +217,22 @@ function _monRunHeld<T>(data: MonData, owner: symbol, block: () => T | Promise<T
   try {
     result = data.storage!.run(owner, () => block());
   } catch (error) {
-    release(data, owner);
+    leave(data, owner);
     throw error;
   }
   if (typeof (result as PromiseLike<T> | null)?.then === "function") {
     return Promise.resolve(result).then(
       (value) => {
-        release(data, owner);
+        leave(data, owner);
         return value;
       },
       (error: unknown) => {
-        release(data, owner);
+        leave(data, owner);
         throw error;
       },
     );
   }
-  release(data, owner);
+  leave(data, owner);
   return result;
 }
 

@@ -151,10 +151,8 @@ describe("Network", () => {
           (dc: Client) => dc.deleteMulti(keys),
         ];
         for (const failover of [true, false]) {
-          for (const call of calls) {
-            const dc = newClient(addresses, { socketTimeout: 2, failover });
-            await givesUp(call(dc));
-          }
+          const dc = newClient(addresses, { socketTimeout: 2, failover });
+          for (const call of calls) await givesUp(call(dc));
         }
       });
 

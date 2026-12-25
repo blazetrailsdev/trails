@@ -17,11 +17,13 @@ import {
   ConnectionManager,
   nextOpaque,
   type MemjsResponse,
+  type MemjsServer,
   type ResponseHandler,
 } from "./connection-manager.js";
 import { ServerConfigParser } from "./server-config-parser.js";
 import { StringMarshaller } from "./string-marshaller.js";
 import { Digest } from "@blazetrails/ruby-compat/digest";
+import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { isPlainHash, rbInspect, rtest } from "@blazetrails/ruby-compat/object";
 import { ServersArgNormalizer } from "../servers-arg-normalizer.js";
@@ -67,6 +69,11 @@ const KEY_NOT_FOUND = 0x01;
 const KEY_EXISTS = 0x02;
 const VALUE_TOO_LARGE = 0x03;
 const ITEM_NOT_STORED = 0x05;
+
+interface PipelinedRequest {
+  sock: MemjsServer;
+  answered: boolean;
+}
 
 /** @noRailsEquivalent PERMANENT */
 function frame(
@@ -299,6 +306,14 @@ export class Base {
   lockBang(): Promise<void> | void {}
 
   unlockBang(): void {}
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  bindLock(): <T>(block: () => T) => T {
+    return (block) => block();
+  }
 
   isQuiet(): boolean {
     return Fiber.get(QUIET) === Fiber.current();
@@ -832,8 +847,8 @@ export class Base {
     value: unknown,
     ttl: unknown,
     options: RequestOptions,
-  ): Promise<[Buffer, number]> {
-    return this.storageFrame(SETQ, key, value, ttl, null, options);
+  ): Promise<PipelinedRequest> {
+    return await this.writePipelined(this.storageFrame(SETQ, key, value, ttl, null, options));
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -853,7 +868,7 @@ export class Base {
       }
     }
 
-    if (entries.length > 0) await this.noop(entries);
+    if (entries.length > 0) await this.writeMulti(entries);
     if (valueError !== null) throw valueError;
   }
 
@@ -861,25 +876,50 @@ export class Base {
   async pipelinedDelete(
     key: string,
     _reqOptions: RequestOptions = null,
-  ): Promise<[Buffer, number]> {
-    return frame(DELETEQ, key, "", "");
+  ): Promise<PipelinedRequest> {
+    return await this.writePipelined(frame(DELETEQ, key, "", ""));
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async finishPipelinedDelete(sent: [Buffer, number][]): Promise<number> {
-    let nonDeletions = 0;
-    await this.noop(sent, () => (nonDeletions += 1));
-    return sent.length - nonDeletions;
+  async finishPipelinedDelete(sent: PipelinedRequest[]): Promise<number> {
+    await this.noop(sent);
+    return sent.length - sent.filter(({ answered }) => answered).length;
   }
 
   /** @noRailsEquivalent PERMANENT */
   async deleteMultiReq(keys: string[], _reqOptions: RequestOptions = null): Promise<number> {
-    return await this.finishPipelinedDelete(keys.map((key) => frame(DELETEQ, key, "", "")));
+    let nonDeletions = 0;
+    const requests = keys.map((key) => frame(DELETEQ, key, "", ""));
+    await this.writeMulti(requests, () => (nonDeletions += 1));
+    return keys.length - nonDeletions;
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async noop(
-    requests: [Buffer, number][] = [],
+  async noop(sent: PipelinedRequest[] = []): Promise<void> {
+    if (sent.some(({ sock }) => sock !== this._connectionManager.sock)) {
+      await this._connectionManager.errorOnRequestBang(new EOFError("end of file reached"));
+    }
+    await this.writeMulti([]);
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private async writePipelined(frameAndOpaque: [Buffer, number]): Promise<PipelinedRequest> {
+    const request = { sock: this._connectionManager.sock!, answered: false };
+    const answer = Object.assign(() => (request.answered = true), { quiet: true });
+    request.sock.onResponse(frameAndOpaque[1], answer);
+    await this.write(frameAndOpaque, null);
+    return request;
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private async writeMulti(
+    requests: [Buffer, number][],
     onReply: (response: MemjsResponse) => void = () => {},
     onClosed?: () => never,
   ): Promise<void> {
@@ -887,16 +927,12 @@ export class Base {
     const quiet = Object.assign((r: MemjsResponse) => onReply(r), { quiet: true });
     for (const [, seq] of requests) sock.onResponse(seq, quiet);
     const [noop, noopSeq] = frame(NOOP, "", "", "");
-    try {
-      const buffer = Buffer.concat([...requests.map(([request]) => request), noop]);
-      const handler = Object.assign(() => {}, { onClosed });
-      await this.write([buffer, noopSeq], handler);
-      this._connectionManager.clearQuietResponsesPendingBang();
-    } finally {
-      for (const [, seq] of requests) {
-        delete sock.responseCallbacks[seq];
-        delete sock.errorCallbacks[seq];
-      }
+    const buffer = Buffer.concat([...requests.map(([request]) => request), noop]);
+    const handler = Object.assign(() => {}, { onClosed });
+    await this.write([buffer, noopSeq], handler);
+    this._connectionManager.clearQuietResponsesPendingBang();
+    for (const seq of Object.keys(sock.responseCallbacks)) {
+      if (Number(seq) < noopSeq) delete sock.responseCallbacks[Number(seq)];
     }
   }
 
@@ -906,14 +942,16 @@ export class Base {
     options: RequestOptions,
     block: (key: string, value: unknown, cas: number | bigint) => unknown,
     stopped?: AbortSignal,
+    locks?: (<T>(block: () => T) => T)[],
   ): Promise<void> {
+    locks?.push(this.bindLock());
     if (stopped?.aborted) this.raisePipelineClosed();
     const abort = () => this._connectionManager.close();
     stopped?.addEventListener("abort", abort);
     let error: unknown = null;
     const raw = this.isRawRequest(options);
     try {
-      await this.noop(
+      await this.writeMulti(
         keys.map((key) => frame(GETKQ, key, "", "")),
         (response) => {
           if (response.header.status !== SUCCESS) return;

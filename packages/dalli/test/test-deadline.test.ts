@@ -45,8 +45,7 @@ describe("Dalli::Client#with_deadline", () => {
   const client = new Client("127.0.0.1:1");
 
   function currentDeadline(client: Client): Deadline | null {
-    const deadlines = Fiber.get<Map<Fiber, Deadline>>(client["_deadlineKey"]);
-    return deadlines?.get(Fiber.current()) ?? null;
+    return Thread.current().get(client["_deadlineKey"]) as Deadline | null;
   }
 
   it("yields the client, returns the block's value and clears the deadline afterwards", async () => {

@@ -1,9 +1,10 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { Client } from "../../lib/client.js";
 import { NetworkError, ValueOverMaxSize } from "../../lib/dalli.js";
 import "../helper.js";
-import { OP, fakeMemcached, miss, rawHit } from "../utils/memcached-mock.js";
+import { OP, buildReply, fakeMemcached, miss, rawHit } from "../utils/memcached-mock.js";
 
 describe("Dalli::Protocol::Base", () => {
   it("fails a request whose connection the server closes, rather than waiting on it", async () => {
@@ -94,13 +95,52 @@ describe("Dalli::Protocol::Base", () => {
   });
 
   it("raises when a request made from inside a get_multi block closes its connection", async () => {
+    const reply: Parameters<typeof fakeMemcached>[0] = (socket, request) => {
+      if (request.opcode === OP.GET) socket.write(miss(request));
+      else if (request.key.startsWith("a")) socket.write(rawHit(request, "1"));
+      else if (request.opcode === OP.SETQ) return;
+      else if (request.opcode === OP.NOOP && sets) socket.write(buildReply(request));
+    };
+    let sets = false;
+    const addresses = [(await fakeMemcached(reply)).address, (await fakeMemcached(reply)).address];
+    const keys = Array.from({ length: 20 }, (_, i) => `a${i}`);
+    for (const threadsafe of [false, true]) {
+      for (const servers of [addresses.slice(0, 1), addresses]) {
+        for (const nested of [
+          (dc: Client) => dc.get("c"),
+          (dc: Client) => {
+            sets = true;
+            return dc.setMulti(Object.fromEntries(keys.map((k) => [k, "v"])));
+          },
+        ]) {
+          sets = false;
+          const dc = new Client(servers, { socketFailureDelay: 0, threadsafe });
+          await expect(dc.getMulti(keys, () => nested(dc))).rejects.toThrow(
+            /while a get_multi was/,
+          );
+          await dc.close();
+        }
+      }
+    }
+  });
+
+  it("makes a request from outside a get_multi block wait for its replies", async () => {
+    let finish = () => {};
     const { address } = await fakeMemcached((socket, request) => {
       if (request.opcode === OP.GET) socket.write(miss(request));
       else if (request.key === "a") socket.write(rawHit(request, "1"));
+      else if (request.opcode === OP.NOOP) finish = () => socket.write(buildReply(request));
     });
-    const dc = new Client([address], { socketFailureDelay: 0, threadsafe: false });
-
-    await expect(dc.getMulti("a", "b", () => dc.get("c"))).rejects.toThrow(/while a get_multi was/);
+    const dc = new Client([address], { socketFailureDelay: 0 });
+    let yielded = () => {};
+    const inBlock = new Promise<void>((resolve) => (yielded = resolve));
+    const multi = dc.getMulti("a", "b", () => yielded());
+    await inBlock;
+    const outside = dc.get("c").then((value) => ["read", value]);
+    expect(await Promise.race([outside, sleep(50, "waiting")])).toBe("waiting");
+    finish();
+    expect(await multi).toBeNull();
+    expect(await outside).toEqual(["read", null]);
     await dc.close();
   });
 

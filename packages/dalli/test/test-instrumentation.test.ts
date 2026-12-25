@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { SpanKind } from "@opentelemetry/api";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { DalliError } from "../lib/dalli.js";
@@ -8,9 +9,9 @@ import { isMemcachedConfigured, memcachedPersistent } from "./helper.js";
 class MockSpan {
   name: string;
   attributes: { [key: string]: unknown };
-  kind: string;
+  kind: number;
 
-  constructor(name: string, { attributes, kind }: { attributes: object; kind: string }) {
+  constructor(name: string, { attributes, kind }: { attributes: object; kind: number }) {
     this.name = name;
     this.attributes = { ...attributes };
     this.kind = kind;
@@ -20,17 +21,21 @@ class MockSpan {
     this.attributes[key] = value;
   }
 
-  addAttributes(attrs: object) {
+  setAttributes(attrs: object) {
     Object.assign(this.attributes, attrs);
   }
+
+  recordException() {}
+  setStatus() {}
+  end() {}
 }
 
 class MockTracer {
   spans: MockSpan[] = [];
 
-  inSpan<T>(
+  startActiveSpan<T>(
     name: string,
-    { attributes, kind }: { attributes: object; kind: string },
+    { attributes, kind }: { attributes: object; kind: number },
     block: (span: MockSpan) => T,
   ): T {
     const span = new MockSpan(name, { attributes, kind });
@@ -48,7 +53,7 @@ function clearTracerCache() {
 function defineMockOpenTelemetry(): MockTracer {
   clearTracerCache();
   const mockTracer = new MockTracer();
-  topLevel.OpenTelemetry = { tracerProvider: () => ({ tracer: () => mockTracer }) };
+  topLevel.OpenTelemetry = { trace: { getTracer: () => mockTracer } };
   return mockTracer;
 }
 
@@ -58,6 +63,8 @@ function removeMockOpenTelemetry() {
 }
 
 describe("Dalli::Instrumentation", () => {
+  beforeEach(removeMockOpenTelemetry);
+
   describe(".tracer", () => {
     it("returns nil when OpenTelemetry is not defined", () => {
       clearTracerCache();
@@ -143,7 +150,7 @@ describe("Dalli::Instrumentation", () => {
       expect(span.name).toBe("get");
       expect(span.attributes["db.system.name"]).toBe("memcached");
       expect(span.attributes["db.operation.name"]).toBe("get");
-      expect(span.kind).toBe("client");
+      expect(span.kind).toBe(SpanKind.CLIENT);
     });
 
     it("returns the block result", () => {

@@ -11,8 +11,6 @@ export type RequestOptions = { [key: string]: unknown } | null | undefined;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-let _marshalWarningLogged = false;
-
 /** @noRailsEquivalent PERMANENT */
 const PlainObjectMarshal: Serializer = {
   dump: (value) => Marshal.dump(value, -1, true),
@@ -26,6 +24,9 @@ export class ValueSerializer {
   });
 
   static readonly OPTIONS = Object.freeze(Object.keys(ValueSerializer.DEFAULTS));
+
+  /** @internal */
+  private static _marshalWarningLogged = false;
 
   serializationOptions: { serializer: Serializer; stringFastpath: boolean };
 
@@ -53,7 +54,7 @@ export class ValueSerializer {
         return this.serializer().load(value);
       } catch (error) {
         if (!(error instanceof Error)) throw error;
-        throw new UnmarshalError("Unable to unmarshal value");
+        throw new UnmarshalError("Unable to unmarshal value", { cause: error });
       }
     } else if ((bitflags & Flags.UTF8) !== 0) {
       return decoder.decode(value);
@@ -73,7 +74,7 @@ export class ValueSerializer {
     } catch (e) {
       if (e instanceof Timeout.Error) throw e;
       if (!(e instanceof Error)) throw e;
-      const exc = new MarshalError(e.message);
+      const exc = new MarshalError(e.message, { cause: e });
       exc.stack = e.stack;
       throw exc;
     }
@@ -109,7 +110,7 @@ export class ValueSerializer {
   /** @internal */
   private warnIfMarshalDefault(protocolOptions: { [key: string]: unknown }): void {
     if (Object.hasOwn(protocolOptions, "serializer")) return;
-    if (_marshalWarningLogged) return;
+    if (ValueSerializer._marshalWarningLogged) return;
 
     Dalli.logger().warn(
       "SECURITY WARNING: Dalli is using Marshal for serialization. " +
@@ -117,7 +118,7 @@ export class ValueSerializer {
         "If your memcached server could be compromised, consider using " +
         "a safer serializer: Dalli::Client.new(servers, serializer: Dalli::JSONSerializer)",
     );
-    _marshalWarningLogged = true;
+    ValueSerializer._marshalWarningLogged = true;
   }
 }
 

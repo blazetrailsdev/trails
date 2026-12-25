@@ -1,5 +1,5 @@
 import { defineModule, extended, rbCallSuper } from "@blazetrails/ruby-compat/include";
-import { Monitor } from "@blazetrails/ruby-compat/monitor";
+import { Monitor, bindOwner } from "@blazetrails/ruby-compat/monitor";
 import { Dalli } from "./dalli.js";
 
 interface ThreadsafeHost {
@@ -41,6 +41,14 @@ export function unlockBang(this: ThreadsafeHost): void {
   this._lock.monExit();
 }
 
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function bindLock(this: ThreadsafeHost): <T>(block: () => T) => T {
+  return bindOwner.call(this._lock);
+}
+
 export function initThreadsafe(this: ThreadsafeHost): void {
   this._lock = new Monitor();
 }
@@ -55,6 +63,7 @@ export const Threadsafe = defineModule(
     pipelineAbort,
     lockBang,
     unlockBang,
+    bindLock,
     initThreadsafe,
   },
   {},

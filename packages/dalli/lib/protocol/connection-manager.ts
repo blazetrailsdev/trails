@@ -1,7 +1,6 @@
 import type { Socket } from "node:net";
 import memjs from "memjs";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
-import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
@@ -225,15 +224,14 @@ export class ConnectionManager {
   checkDeadlineBang(): void {
     if (this._deadlineKey === undefined) return;
 
-    const deadlines = Fiber.get<Map<Fiber, Deadline>>(this._deadlineKey);
-    this._deadline = deadlines?.get(Fiber.current()) ?? null;
+    this._deadline = Thread.current().get(this._deadlineKey) as Deadline | null;
     this._deadline?.clamp(Infinity);
   }
 
   async withinConnectDeadline(block: () => Promise<void>): Promise<void> {
     const deadline =
       this._deadlineKey !== undefined &&
-      Fiber.get<Map<Fiber, Deadline>>(this._deadlineKey)?.get(Fiber.current());
+      (Thread.current().get(this._deadlineKey) as Deadline | null);
     if (!deadline) return await block();
 
     const timeout = (this.options.connectTimeout ?? this.socketTimeout ?? Infinity) as number;
