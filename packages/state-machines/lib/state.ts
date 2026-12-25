@@ -18,7 +18,7 @@ import type { Machine } from "./machine.js";
 import { StateMachines, type IO, type MachineClass, type StateName } from "./namespaces.js";
 import { OptionsValidator } from "./options-validator.js";
 import { StateContext } from "./state-context.js";
-import { symInspect } from "./sym-inspect.js";
+import { capitalized, symInspect } from "./sym-inspect.js";
 
 /** @noRailsEquivalent PERMANENT */
 export type HumanName<T> = string | ((node: T, klass: object) => string);
@@ -291,13 +291,13 @@ export class State {
 
   /** @internal */
   private isCacheValue(): boolean {
-    return this.cache === true;
+    return rtest(this.cache);
   }
 
   /** @internal */
   private addPredicate(): void {
     const name = camelized(this.qualifiedName!);
-    const predicateMethod = `is${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+    const predicateMethod = `is${capitalized(name)}`;
 
     const conflictingAncestor = this.machine.ownerClassAncestorHasMethod(
       "instance",

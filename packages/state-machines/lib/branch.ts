@@ -192,10 +192,9 @@ export class Branch {
 
   async match(
     object: object,
-    query: Query | null = {},
+    query: Query = {},
     eventArgs: readonly unknown[] = [],
   ): Promise<Match | null> {
-    query ??= {};
     OptionsValidator.assertValidKeysBang(query, "from", "to", "on", "guard");
 
     const match = this.matchQuery(query);

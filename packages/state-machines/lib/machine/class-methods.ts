@@ -42,7 +42,6 @@ export const ClassMethods = {
       options = null;
     }
     if (name != null && typeof name === "object") {
-      if (typeof options !== "function") block ??= null;
       options = name;
       name = null;
     }

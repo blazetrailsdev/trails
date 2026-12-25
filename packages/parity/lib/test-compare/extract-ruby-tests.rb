@@ -124,9 +124,6 @@ RUBY_COMPAT_LIBRARY_SPECS = {
   "yaml" => %w[dump load load_file to_yaml unsafe_load],
 }.freeze
 
-# `assert_*` names that are the library method under test, not an assertion:
-# `StateMachines::OptionsValidator` raises on a bad option hash
-# (state_machines/options_validator.rb).
 LIBRARY_GUARD_METHODS = %w[assert_valid_keys! assert_exclusive_keys!].freeze
 
 # Is `name` an assertion call? Matched by PREFIX (not a fixed list), the twin of

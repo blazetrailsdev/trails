@@ -315,11 +315,9 @@ export async function assertSmTriggersEvent(
 
   const expected = [expectedEvents].flat().map((event) => machine.events.fetch(event).name);
 
-  const [tempCallback] = [
-    machine.beforeTransition((_obj: object, transition: Transition) => {
-      if (transition.event !== null) triggeredEvents.push(transition.event);
-    }),
-  ].flat() as Callback[];
+  const tempCallback = machine.beforeTransition((_obj: object, transition: Transition) => {
+    if (transition.event !== null) triggeredEvents.push(transition.event);
+  });
 
   try {
     await block();
@@ -335,9 +333,7 @@ export async function assertSmTriggersEvent(
       _smFlunk(message ?? defaultMessage);
     }
   } finally {
-    machine.callbacks.before = machine.callbacks.before.filter(
-      (callback) => callback !== tempCallback,
-    );
+    machine.callbacks.before.splice(machine.callbacks.before.indexOf(tempCallback), 1);
   }
 }
 

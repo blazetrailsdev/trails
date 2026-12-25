@@ -98,12 +98,12 @@ export const StateMethods = {
   },
 
   read(this: Machine, object: object, attribute: string, ivar = false): unknown {
-    attribute = this.attribute(attribute === "eventTransition" ? "event_transition" : attribute);
+    attribute = this.attribute(attribute);
     return (ivar ? rbObjIvarGet(object, `@_${attribute}`) : rbFSend(object, attribute)) ?? null;
   },
 
   write(this: Machine, object: object, attribute: string, value: unknown, ivar = false): unknown {
-    attribute = this.attribute(attribute === "eventTransition" ? "event_transition" : attribute);
+    attribute = this.attribute(attribute);
     if (ivar) rbObjIvarSet(object, `@_${attribute}`, value);
     else if (Object.hasOwn(object, attribute)) {
       (object as Record<string, unknown>)[attribute] = value;

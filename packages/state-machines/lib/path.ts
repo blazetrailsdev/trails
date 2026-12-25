@@ -1,3 +1,4 @@
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import type { Machine } from "./machine.js";
 import type { StateName } from "./namespaces.js";
 import { OptionsValidator } from "./options-validator.js";
@@ -31,10 +32,8 @@ export class Path extends Array<Transition> {
     this._guard = options.guard;
   }
 
-  dup(): Path {
-    const path = new Path(this.object, this.machine, { target: this._target, guard: this._guard });
-    path.push(...this);
-    return path;
+  initializeCopy(_orig: this): void {
+    this._transitions = null;
   }
 
   get fromName(): StateName {
@@ -59,7 +58,7 @@ export class Path extends Array<Transition> {
 
   async walk(block: (path: Path) => unknown): Promise<void> {
     for (const transition of await this.transitions()) {
-      const path = this.dup();
+      const path = rbObjDup(this);
       path.push(transition);
       await block(path);
     }

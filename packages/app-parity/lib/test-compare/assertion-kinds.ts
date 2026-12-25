@@ -388,10 +388,6 @@ const AREL_HELPER_ALIAS: Record<string, string> = {
  * (`activesupport/lib/active_support/testing/method_call_assertions.rb:33-35`),
  * which only records a `Minitest::Mock#expect`; the `assert_mock` beside it is
  * the assertion, and the Ruby side does not count the setup call either.
- *
- * `expectRefusal` and its siblings are state_machines' own RSpec-style aliases
- * (`state_machines/test_helper.rb`, `alias expect_refusal assert_sm_refusal`).
- * The Ruby side counts no `expect_*` name, so neither side counts them.
  */
 export const NON_ASSERTION_TRAILS_HELPERS = new Set([
   "mustBeLike",

@@ -34,7 +34,7 @@ import type {
 import { OptionsValidator } from "./options-validator.js";
 import type { EventOptions } from "./machine/event-methods.js";
 import type { HumanName } from "./state.js";
-import { symInspect } from "./sym-inspect.js";
+import { capitalized, symInspect } from "./sym-inspect.js";
 import { Transition } from "./transition.js";
 
 const BRANCH_CALLBACK_TYPES = ["before", "around", "after"] as const;
@@ -280,7 +280,7 @@ export class Event {
   protected addActions(): void {
     const { name } = this;
     const method = camelized(this.qualifiedName);
-    const canMethod = `can${method.charAt(0).toUpperCase()}${method.slice(1)}`;
+    const canMethod = `can${capitalized(method)}`;
 
     this.machine.defineHelper(
       "instance",

@@ -1,9 +1,4 @@
-import {
-  extended,
-  isModuleIncluded,
-  rbCallSuper,
-  rbObjDup,
-} from "@blazetrails/ruby-compat/include";
+import { extended, rbCallSuper, rbObjDup } from "@blazetrails/ruby-compat/include";
 import {
   rbObjIvarDefined,
   rbObjRemoveInstanceVariable,
@@ -71,7 +66,6 @@ export const InstanceMethods = {
       options = {};
     }
     const klass = this.constructor as MachineClass;
-    if (!isModuleIncluded(klass, InstanceMethods)) return block === null ? null : block();
     return klass.stateMachines.initializeStates(this, options, {}, block);
   },
 };

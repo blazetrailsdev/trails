@@ -87,10 +87,9 @@ export class StateContext {
   }
 
   methodMissing(method: string, ...args: unknown[] | [...unknown[], HelperMethod]): unknown {
-    let index = args.length - 1;
-    while (index >= 0 && !isPlainHash(args[index])) index--;
-    if (index === -1) index = args.push({}) - 1;
-    const options = args[index] as Record<string, unknown>;
+    const block = typeof args.at(-1) === "function" ? [args.pop()] : [];
+    if (!isPlainHash(args.at(-1))) args.push({});
+    const options = args.at(-1) as Record<string, unknown>;
     const { if: ifCondition, unless: unlessCondition } = options;
     delete options.if;
     delete options.unless;
@@ -118,7 +117,7 @@ export class StateContext {
       return rtest(result) && passes(object, 0);
     };
 
-    return rbFSend(this.machine.ownerClass, method, ...args);
+    return rbFSend(this.machine.ownerClass, method, ...args, ...block);
   }
 }
 include(StateContext, EvalHelpers);
