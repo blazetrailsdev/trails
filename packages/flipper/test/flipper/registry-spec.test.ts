@@ -51,7 +51,7 @@ describe("Flipper::Registry", () => {
 
     describe("key not registered", () => {
       it("returns nil", () => {
-        expect(subject.get("admins")).toBe(null);
+        expect(subject.get("admins")).toBeNull();
       });
     });
   });

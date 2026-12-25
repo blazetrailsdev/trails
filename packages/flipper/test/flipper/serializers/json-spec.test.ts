@@ -10,7 +10,7 @@ describe("Flipper::Serializers::Json", () => {
   });
 
   it("doesn't fail with nil", () => {
-    expect(Json.serialize(null)).toBe(null);
-    expect(Json.deserialize(null)).toBe(null);
+    expect(Json.serialize(null)).toBeNull();
+    expect(Json.deserialize(null)).toBeNull();
   });
 });

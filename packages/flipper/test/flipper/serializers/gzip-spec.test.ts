@@ -10,7 +10,7 @@ describe("Flipper::Serializers::Gzip", () => {
   });
 
   it("doesn't fail with nil", () => {
-    expect(Gzip.serialize(null)).toBe(null);
-    expect(Gzip.deserialize(null)).toBe(null);
+    expect(Gzip.serialize(null)).toBeNull();
+    expect(Gzip.deserialize(null)).toBeNull();
   });
 });

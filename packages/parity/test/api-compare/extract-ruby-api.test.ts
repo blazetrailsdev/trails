@@ -1926,6 +1926,18 @@ describe("Ruby extractor alias arity resolution", { timeout: RUBY_SUBPROCESS_TIM
     expect(r["Arel::Visitors::ToSql#visit_String"].hasAliasTarget).toBe(false);
   });
 
+  it("records an `alias_method` sent to the singleton class", () => {
+    const r = aliasParams({
+      "t.rb": `
+        class Typecast
+          def self.to_number(value); end
+          singleton_class.send(:alias_method, :to_percentage, :to_number)
+        end
+      `,
+    });
+    expect(r["Typecast#to_percentage"]).toMatchObject({ params: ["value"], notes: "alias" });
+  });
+
   it("copies the target's params onto an `alias_method`", () => {
     const r = aliasParams({
       "m.rb": `

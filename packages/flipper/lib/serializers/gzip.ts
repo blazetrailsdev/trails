@@ -3,6 +3,7 @@ import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 
 export class Gzip {
+  /** @missingRailsArgs new — PERMANENT */
   static serialize(source: string | Uint8Array | null | undefined): Uint8Array | null {
     if (source == null) return null;
     const output = new StringIO(new Uint8Array(0));

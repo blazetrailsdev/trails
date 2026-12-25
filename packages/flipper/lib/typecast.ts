@@ -93,8 +93,7 @@ export class Typecast {
       .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
   }
 
-  /** @internal */
-  private static toUtf8(value: string | Uint8Array): string {
+  static toUtf8(value: string | Uint8Array): string {
     if (typeof value === "string") return value;
     if (rbObjEncoding(value) === Encoding.UTF_8 || isAsciiOnly(value)) return strNew(value);
     if (rbObjEncoding(value) === Encoding.BINARY) return strNew(value);
