@@ -2191,6 +2191,22 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "state-machines",
+    origin: {
+      type: "git",
+      url: "https://github.com/state-machines/state_machines.git",
+      ref: "v0.306.0",
+    },
+    packages: [
+      {
+        name: "state-machines",
+        libPath: "lib/state_machines",
+        libEntryFile: "lib/state_machines.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
     name: "lexxy",
     origin: {
       type: "git",

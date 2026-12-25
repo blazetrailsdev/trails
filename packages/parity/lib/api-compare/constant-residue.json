@@ -2141,6 +2141,12 @@
       "value.ts::Value": "SQLite3::Value"
     }
   },
+  "state-machines": {
+    "rows": 50,
+    "excluded": [],
+    "unwalked": ["stdio-renderer.ts::STDIORenderer"],
+    "residue": { "transition-claim.ts::Owner": "StateMachines::TransitionClaim::Owner" }
+  },
   "stimulus": {
     "rows": 1,
     "excluded": ["generators/stimulus/stimulus-generator.ts::StimulusGenerator"],

@@ -76,6 +76,7 @@
     "@blazetrails/omniauth": "workspace:*",
     "@blazetrails/omniauth-rails-csrf-protection": "workspace:*",
     "@blazetrails/paper-trail": "workspace:*",
+    "@blazetrails/state-machines": "workspace:*",
     "@blazetrails/strong-migrations": "workspace:*",
     "@blazetrails/omniauth-openid": "workspace:*",
     "@blazetrails/omniauth-oauth2": "workspace:*",

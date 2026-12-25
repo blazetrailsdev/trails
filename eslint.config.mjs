@@ -1322,6 +1322,17 @@ export default defineConfig(
     },
   },
 
+  // ── state-machines ──
+  {
+    files: ["packages/state-machines/test/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+      "@typescript-eslint/no-this-alias": "off",
+      "@typescript-eslint/no-unused-expressions": "off",
+      "unused-imports/no-unused-vars": "off",
+    },
+  },
+
   // ── rack ──
   {
     files: ["packages/rack/{lib,test}/**/*.ts"],
@@ -1667,6 +1678,7 @@ export default defineConfig(
       "packages/pagy/**/*.{ts,tsx,mts,cts}",
       "packages/pundit/**/*.{ts,tsx,mts,cts}",
       "packages/rotp/**/*.{ts,tsx,mts,cts}",
+      "packages/state-machines/**/*.{ts,tsx,mts,cts}",
       "packages/sanitize/**/*.{ts,tsx,mts,cts}",
       "packages/rack/**/*.{ts,tsx,mts,cts}",
       "packages/rack-attack/**/*.{ts,tsx,mts,cts}",

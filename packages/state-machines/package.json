@@ -1,0 +1,65 @@
+{
+  "name": "@blazetrails/state-machines",
+  "version": "0.1.0-alpha0.18",
+  "description": "State machines for any TypeScript class, mirroring the state_machines gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/state-machines"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/state-machines#readme",
+  "type": "module",
+  "main": "dist/state-machines.js",
+  "types": "dist/state-machines.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/state-machines.d.ts",
+      "default": "./dist/state-machines.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/did-you-mean": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "peerDependencies": {
+    "vitest": "^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "state-machines",
+      "ref": "v0.306.0",
+      "sha": "8c225ad3aba1cd12610ab787ddc6f2e19f3ec0de"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -62,6 +62,7 @@
   "solid-cache",
   "solid-queue",
   "stimulus",
+  "state-machines",
   "strong-migrations",
   "thor",
   "trails-i18n",

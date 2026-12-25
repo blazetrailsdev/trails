@@ -420,6 +420,10 @@
       "ref": "v2.9.4",
       "sha": "ae58899a84b42696291d7c9db544b027e7b6c517"
     },
+    "state-machines": {
+      "ref": "v0.306.0",
+      "sha": "8c225ad3aba1cd12610ab787ddc6f2e19f3ec0de"
+    },
     "stimulus-rails": {
       "ref": "v1.3.4",
       "sha": "8e34f2e4dd7716224317b635db1e5d9ed58324b1"

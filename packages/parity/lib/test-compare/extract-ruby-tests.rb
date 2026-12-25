@@ -124,6 +124,11 @@ RUBY_COMPAT_LIBRARY_SPECS = {
   "yaml" => %w[dump load load_file to_yaml unsafe_load],
 }.freeze
 
+# `assert_*` names that are the library method under test, not an assertion:
+# `StateMachines::OptionsValidator` raises on a bad option hash
+# (state_machines/options_validator.rb).
+LIBRARY_GUARD_METHODS = %w[assert_valid_keys! assert_exclusive_keys!].freeze
+
 # Is `name` an assertion call? Matched by PREFIX (not a fixed list), the twin of
 # TS isAssertionCallee (extract-ts-core.ts), so both sides count the full breadth
 # of Rails assertions: the `assert_*`/`refute_*` families incl. custom helpers
@@ -144,7 +149,7 @@ RUBY_COMPAT_LIBRARY_SPECS = {
 # `expect(obj).to receive` expectation set on every instance of `K`, so it
 # counts as one too; `allow_any_instance_of` only stubs, and does not.
 def assertion_method?(name)
-  return false unless name
+  return false if name.nil? || LIBRARY_GUARD_METHODS.include?(name)
   name == "expect" || name == "expects" || name == "expect_any_instance_of" ||
     name.match?(/\A(assert|refute)(_|\z)/) ||
     (name.match?(/\A(must|wont)_/) && !name.end_with?("?"))

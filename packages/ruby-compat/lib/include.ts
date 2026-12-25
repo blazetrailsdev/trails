@@ -23,6 +23,7 @@
 import {
   _prependedMethods,
   _recordReopenableIncluder,
+  _seatBelowOwn,
   _reopenableIncluders,
   _isReopenablePrepender,
   _writeThroughIncluders,
@@ -363,6 +364,7 @@ const includedKeys = Symbol.for("@blazetrails/ruby-compat:includedKeys");
 const extendedKeys = Symbol.for("@blazetrails/ruby-compat:extendedKeys");
 
 const includedModulesKey = Symbol.for("@blazetrails/ruby-compat:includedModules");
+const prependedModulesKey = Symbol.for("@blazetrails/ruby-compat:prependedModules");
 const moduleIncludesKey = Symbol.for("@blazetrails/ruby-compat:moduleIncludes");
 const includedForSubclassesKey = Symbol.for("@blazetrails/ruby-compat:includedForSubclasses");
 const extendedOwnersKey = Symbol("@blazetrails/ruby-compat:extendedOwners");
@@ -561,6 +563,10 @@ export function rbModAncestors(mod: { prototype: object } | ModuleObject): objec
       for (const m of (p as Record<symbol, Set<object>>)[includedForSubclassesKey]) {
         if (!ary.includes(m)) ary.push(m);
       }
+    }
+    if (Object.hasOwn(p, prependedModulesKey)) {
+      const mods = [...((p as Record<symbol, unknown>)[prependedModulesKey] as Set<object>)];
+      for (const m of mods.reverse()) if (!ary.includes(m)) ary.push(m);
     }
     if (Object.hasOwn(p, "constructor")) {
       const klass = (p as { constructor: object }).constructor;
@@ -1913,8 +1919,10 @@ function copyMethodTable(
     value: { ...Object.getOwnPropertyDescriptor(orig.prototype, "constructor"), value: clone },
     enumerable: true,
   });
-  const table = mTbl[includedModulesKey];
-  if (table) mTbl[includedModulesKey] = { ...table, value: new Set(table.value as Set<unknown>) };
+  for (const registry of [includedModulesKey, prependedModulesKey]) {
+    const table = mTbl[registry];
+    if (table) mTbl[registry] = { ...table, value: new Set(table.value as Set<unknown>) };
+  }
   descriptors["prototype"] = {
     value: Object.create(Object.getPrototypeOf(orig.prototype) as object | null, mTbl),
     writable: false,
@@ -2121,6 +2129,7 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
     }
   }
   trackIncludedModule(klass.prototype, mod);
+  trackIncludedModule(klass.prototype, mod, prependedModulesKey);
   _recordReopenableIncluder(mod, klass.prototype, true);
   const source = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
   rbIvarDeclarationsCopy(klass.prototype, source);
@@ -2350,6 +2359,8 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass): v
       /** @perf 9% — PERMANENT */
       const seated: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
       rbSeatSuper(klass, key, modDesc.value, seated);
+      rbSeatSuper(klass, key, modDesc.get, seated, "get");
+      rbSeatSuper(klass, key, modDesc.set, seated, "set");
       if (Object.getOwnPropertySymbols(seated).length > 0) Object.defineProperties(klass, seated);
     }
     if (!existing) {
@@ -2357,6 +2368,18 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass): v
       (defined ??= _extendedOwnersOf(klass)).set(key, owner);
       if (!modIsAccessor || modDesc.get != null) installed.add(key);
       if (modDesc.set != null) installed.add(writer);
+      continue;
+    }
+    if (
+      !getterIsMixin &&
+      typeof existing.value === "function" &&
+      typeof modDesc.value === "function" &&
+      existing.value !== modDesc.value &&
+      Object.hasOwn(mod, reopenable)
+    ) {
+      const below: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
+      _seatBelowOwn(klass, key, "value", existing.value, mod, modDesc.value, undefined, below);
+      Object.defineProperties(klass, below);
       continue;
     }
     const existingIsAccessor = existing.get != null || existing.set != null;
