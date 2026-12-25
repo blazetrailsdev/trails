@@ -35,8 +35,8 @@ export async function destroyRecords() {
 async function waitForExecutor(executor: ReturnType<typeof globalIoExecutor>) {
   let timeout = 2;
   while (executor.completedTaskCount !== executor.scheduledTaskCount) {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    timeout -= 0.01;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    timeout -= 0.1;
     if (!(timeout > 0))
       throw new RuntimeError("Executor could not complete all tasks in 2 seconds");
   }
