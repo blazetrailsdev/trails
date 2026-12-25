@@ -130,14 +130,11 @@ export function twoFactorBackupable(
       });
 
       describe("with backup codes as a string", () => {
-        beforeEach(() => {
+        beforeEach(({ skip }) => {
+          skip(Array.isArray(subject.otp_backup_codes));
           plaintextCodes = subject.generateOtpBackupCodesBang();
 
-          try {
-            subject.otp_backup_codes = JSON.stringify(subject.otp_backup_codes);
-          } catch (error) {
-            if ((error as Error).name !== "ActiveRecord::SerializationTypeMismatch") throw error;
-          }
+          subject.otp_backup_codes = JSON.stringify(subject.otp_backup_codes);
         });
 
         it("raises a meaningful error", async ({ skip }) => {

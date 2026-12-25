@@ -5030,7 +5030,6 @@ function compareUnder(
     const tsBodiedOwnersByFileName = new Map<string, Map<string, Set<string>>>();
     const tsAliasNamesByFileName = new Map<string, Set<string>>();
     const tsAdmitsBooleanByFileName = new Map<string, Map<string, (boolean | undefined)[]>>();
-    // (file → names) whose getter overrides its column's reader.
     const tsColumnReadersByFile = new Map<string, Set<string>>();
     // Same call-sets unioned by NAME across this package and its deps. Consulted ONLY by the delegation-transparency
     // gate (see effectiveTsCalls), never as the primary population — the
