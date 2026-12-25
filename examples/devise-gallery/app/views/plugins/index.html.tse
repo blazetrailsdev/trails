@@ -4,7 +4,7 @@
   adds and lets you go through the whole flow.
 </p>
 <p>
-  Most flows send an email. It opens in a new browser tab, so you can follow its link:
+  Most flows send an email. In development it opens in a new browser tab, ready to follow:
   <%= linkTo("see how mail opens", letterOpenerPath()) %>.
 </p>
 
