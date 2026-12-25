@@ -93,7 +93,7 @@ describe("deps", () => {
     ]) {
       expect([gem, status[gem]]).toEqual([gem, "ported"]);
     }
-    expect(rows.filter((r) => r.direct && r.status === "unported")).toEqual([]);
+    expect(rows.filter((r) => r.status === "unported").map((r) => r.gem)).toEqual(["kredis"]);
     expect(rows.filter((r) => r.unpublished).map((r) => r.gem)).toEqual([
       "platform_agent",
       "surfguard",

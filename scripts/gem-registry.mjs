@@ -1,11 +1,12 @@
 #!/usr/bin/env node
+import { execFileSync } from "node:child_process";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SOURCES } from "../vendor/sources.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const OUTPUT = path.join(ROOT, "packages/app-parity/lib/gem-registry.json");
+const REGISTRY = "packages/app-parity/lib/gem-registry.json";
 
 const RAILS = "rails";
 const META_PACKAGE = "packages/trails";
@@ -82,9 +83,13 @@ export async function gemRegistry() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const text = await gemRegistry();
-  if (!process.argv.includes("--check")) await writeFile(OUTPUT, text);
-  else if ((await readFile(OUTPUT, "utf8")) !== text) {
-    console.error("lib/gem-registry.json is stale; run pnpm -C packages/app-parity build");
+  if (!process.argv.includes("--check")) await writeFile(path.join(ROOT, REGISTRY), text);
+  else if (
+    execFileSync("git", ["show", `HEAD:${REGISTRY}`], { cwd: ROOT, encoding: "utf8" }) !== text
+  ) {
+    console.error(
+      `the committed ${REGISTRY} is stale; run pnpm -C packages/app-parity build and commit it`,
+    );
     process.exitCode = 1;
   }
 }

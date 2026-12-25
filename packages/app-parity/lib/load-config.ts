@@ -1,4 +1,10 @@
-import { SURFACES, isAppParityConfig, type AppParityConfig, type Surface } from "./config.js";
+import {
+  DEFAULT_SURFACES,
+  SURFACES,
+  isAppParityConfig,
+  type AppParityConfig,
+  type Surface,
+} from "./config.js";
 import { ParityError } from "./parity-error.js";
 import { File, getPath } from "./sibling.js";
 
@@ -25,7 +31,7 @@ export function resolveApp(config: unknown, file: string): App {
       `${file} must export defineParityConfig({ rails: { root }, port: { root } })`,
     );
   }
-  const { name, rails, port, surfaces = SURFACES }: AppParityConfig = config;
+  const { name, rails, port, surfaces = DEFAULT_SURFACES }: AppParityConfig = config;
   const unknown = surfaces.filter((s) => !SURFACES.includes(s));
   if (unknown.length > 0) {
     throw new ParityError(

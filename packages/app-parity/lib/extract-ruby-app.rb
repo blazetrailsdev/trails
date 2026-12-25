@@ -40,14 +40,18 @@ class MacroCall
     return old_enum_rows if @macro == :enum && @positional.empty?
     return names.map { |name| row(name, options) } if self.class.several?(@macro)
 
-    [row(@positional.empty? ? "password" : name_of(@positional.first), positional_options.merge(options))]
+    [row(names.first, positional_options.merge(options))]
   end
 
   private
 
   def row(name, options) = { macro: @macro, name:, options:, line: @line }
 
-  def names = @positional.empty? ? [NON_LITERAL] : @positional.map { |node| name_of(node) }
+  def names
+    return @positional.map { |node| name_of(node) } if @positional.any?
+
+    [@macro == :has_secure_password ? "password" : NON_LITERAL]
+  end
 
   def positional_options
     rest = @positional.drop(1)
@@ -67,7 +71,7 @@ class MacroCall
 
   def old_enum_rows
     settings, enums = pairs(@options).partition { |key, _| key.start_with?("_") }.map(&:to_h)
-    enums.map { |name, values| row(name, { "values" => values }.merge(settings.transform_keys { |key| key.delete_prefix("_") })) }
+    enums.map { |name, values| row(name == "**" ? NON_LITERAL : name, { "values" => values }.merge(settings.transform_keys { |key| key.delete_prefix("_") })) }
   end
 
   def pairs(hash)

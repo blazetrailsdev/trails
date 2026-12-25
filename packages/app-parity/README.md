@@ -30,7 +30,7 @@ export default defineParityConfig({
 });
 ```
 
-`name` sets the name the report prints; it defaults to the port's directory.
+`surfaces` defaults to `api` and `tests`. `name` sets the name the report prints; it defaults to the port's directory.
 
 ```sh
 pnpm trails-parity                # every surface in the config

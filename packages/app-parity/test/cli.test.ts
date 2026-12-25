@@ -28,13 +28,13 @@ describe("trails-parity", () => {
       name: "port",
       rubyRoot: path.join(PORT, "../rails"),
       tsRoot: PORT,
-      surfaces: ["api", "tests", "deps"],
+      surfaces: ["api", "tests"],
     });
   });
 
   it.runIf(hasRuby)("reports every surface", async () => {
     const lines = captured();
-    expect(await main(await app(), ["--missing"])).toBe(0);
+    expect(await main(await app(), ["api", "tests", "deps", "--missing"])).toBe(0);
     expect(lines).toEqual([
       "port api: 3/4 (75.0%), 1/1 files ported",
       "  app/models/book.rb → app/models/book.ts: 3/4",

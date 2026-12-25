@@ -69,6 +69,20 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
     ]);
   });
 
+  it("defaults only the name of has_secure_password", async () => {
+    expect(
+      await macros(`
+        has_many **OPTIONS
+        enum **OPTIONS
+        has_secure_password validations: false
+      `),
+    ).toEqual([
+      ["has_many", NON_LITERAL, { "**": NON_LITERAL }],
+      ["enum", NON_LITERAL, { values: NON_LITERAL }],
+      ["has_secure_password", "password", { validations: false }],
+    ]);
+  });
+
   it("reads each form of enum", async () => {
     expect(
       await macros(`

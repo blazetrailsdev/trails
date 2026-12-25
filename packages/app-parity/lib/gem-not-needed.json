@@ -14,10 +14,6 @@
   "front_matter_parser": { "use": "gray-matter", "reason": "npm equivalent" },
   "importmap-rails": { "use": "@blazetrails/vite-trails", "reason": "Vite serves JavaScript" },
   "jsbundling-rails": { "use": "@blazetrails/vite-trails", "reason": "Vite bundles JavaScript" },
-  "kredis": {
-    "use": "@blazetrails/redis",
-    "reason": "typed wrappers over Redis commands; call the client"
-  },
   "minitest": { "use": "vitest", "reason": "test framework" },
   "mocha": { "use": "vitest", "reason": "test doubles" },
   "ostruct": { "reason": "Ruby standard library; a JS object is open already" },
