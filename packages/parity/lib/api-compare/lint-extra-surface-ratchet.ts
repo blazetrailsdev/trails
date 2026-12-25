@@ -84,6 +84,16 @@ import {
   writeInternalMarks,
 } from "./extra-surface-mark.js";
 
+export const FIX =
+  "Extra surface is public TS with no Ruby counterpart. Delete it, fold it into\n" +
+  "the ported method, or — only for a genuine TypeScript shortcoming — tag it\n" +
+  "`@noRailsEquivalent <PERMANENT|CONVERGEABLE> <reason>`. Do NOT raise the mark.\n" +
+  "`noCounterpartFiles` grew: a new TS file maps onto no Rails file — move its\n" +
+  "members to the file mirroring their `.rb`. `allowed` grew: a new receipt —\n" +
+  "delete the name rather than tag it.\n" +
+  "See the offending names with:\n" +
+  "  pnpm parity:api:extra --package <pkg> --novel-only\n";
+
 export const description = "gate the extra-surface ratchet (--tighten narrows the marks)";
 
 async function readManifest(name: string): Promise<ApiManifest> {
@@ -254,16 +264,7 @@ export async function main(argv: string[], manifests?: Manifests): Promise<numbe
     console.error(
       `\nextra-surface gate: ${grew.length} dimension(s) GREW past the committed mark.`,
     );
-    console.error(
-      "Extra surface is public TS with no Ruby counterpart. Delete it, fold it into\n" +
-        "the ported method, or — only for a genuine TypeScript shortcoming — tag it\n" +
-        "`@noRailsEquivalent <PERMANENT|CONVERGEABLE> <reason>`. Do NOT raise the mark.\n" +
-        "`noCounterpartFiles` grew: a new TS file maps onto no Rails file — move its\n" +
-        "members to the file mirroring their `.rb`. `allowed` grew: a new receipt —\n" +
-        "delete the name rather than tag it.\n" +
-        "See the offending names with:\n" +
-        "  pnpm parity:api:extra --package <pkg> --novel-only\n",
-    );
+    console.error(FIX);
     for (const v of grew) {
       console.error(`  + ${v.package}  ${v.dimension}: mark ${v.mark} → current ${v.current}`);
     }

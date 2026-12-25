@@ -87,10 +87,16 @@ pin its `typescript` peer to 6 as `standalone.pnpmfile.cjs` does.
 - run: pnpm exec parity marks
 ```
 
+`parity explain <gate> <package> <ts file> <name>` says where a finding is in Ruby
+and here, whether a mark or baseline row already holds it, and how to fix it. The
+gates are `calls`, `calls:args`, `calls:ruby-compat`, `params`, `blocks`,
+`arms:throws`, `predicates` and `extra`.
+`parity explain <name>` finds a method or test in the vendored gem.
+
 ### What it holds
 
 `@blazetrails/parity/ruby-conventions` exports the convention rows that describe
-Ruby itself (`PROTOCOL_DEFINITION_NAMES`, `RUBY_SKIP_GROUPS`) for the config's
+Ruby itself (`HOOK_DEFINITION_NAMES`, `PROTOCOL_DEFINITION_NAMES`, `RUBY_SKIP_GROUPS`) for the config's
 `conventions`. Rows about a trails package stay in trails' `parity/conventions.ts`.
 
 Every gate is a `parity:*` script in the root `package.json`, each a one-line

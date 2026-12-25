@@ -34,6 +34,10 @@ import {
   type AmbiguousParentCounts as PackageCounts,
 } from "./lint-ambiguous-parents.js";
 
+export const FIX =
+  "Answer the Ruby predicate with an `isX` member returning the value Rails does\n" +
+  "rather than raising the mark.\n";
+
 export const description = "gate the predicate-kind ratchet (--tighten narrows the marks)";
 
 /** The gate key of each package's `predicate-kind-mark.json`. */
@@ -90,9 +94,7 @@ export async function main(argv: string[]): Promise<number> {
 
   if (grew.length > 0) {
     console.error(
-      `\npredicate-kind gate: ${grew.length} package(s) GREW past the committed mark.\n` +
-        "Answer the Ruby predicate with an `isX` member returning the value Rails does\n" +
-        "rather than raising the mark.\n",
+      `\npredicate-kind gate: ${grew.length} package(s) GREW past the committed mark.\n` + FIX,
     );
     for (const v of grew) {
       console.error(`  + ${v.package}: mark ${v.mark} → current ${v.current}`);

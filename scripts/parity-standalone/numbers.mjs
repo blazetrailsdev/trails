@@ -14,7 +14,7 @@ const NOT_NUMBERS = new Set([
 
 const ARITY_POOL = {
   story: "arity-pool-compares-a-getter-with-a-dependency-homonym",
-  values: "trails 30, standalone 27",
+  values: "trails 33, standalone 30",
 };
 
 const KNOWN = {

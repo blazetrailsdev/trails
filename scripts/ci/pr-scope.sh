@@ -16,7 +16,7 @@ SAT_ALL_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.github/|sc
 
 COMPARISON_FULL_PKGS='ruby-compat activesupport parity actionpack activerecord activemodel arel actionview date did-you-mean globalid i18n mail tzinfo'
 COMPARISON_FULL_RE='^(vendor/|parity/|eslint|docs/ruby-ts-conventions\.md$|(packages/[^/]+/|examples/chat/(packages/[^/]+/)?)?parity\.config\.ts$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|\.github/|scripts/)'
-COMPARISON_FREE_RE='^scripts/(bench|boot-graph|package-size|papers|tasks|guides-typecheck|rails-find)/'
+COMPARISON_FREE_RE='^scripts/(bench|boot-graph|package-size|papers|tasks|guides-typecheck)/'
 COMPARISON_MAX_PKGS=6
 COMPARISON_EXAMPLES_RE='examples/chat(/packages/[a-z0-9-]+)?'
 

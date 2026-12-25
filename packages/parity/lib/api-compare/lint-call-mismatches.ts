@@ -236,6 +236,12 @@ export const MARK_LABEL = registerLabel("call-mismatches-unreviewed");
 
 export { DEFAULT_REASON } from "./missing-rails-call-tags.js";
 
+export const FIX =
+  "A ported TS body omits a call Rails makes (population). Implement the " +
+  "call, or — if it is satisfied by a different path — add it (with a " +
+  "one-line reason) to its per-source baseline file under\n  " +
+  `${BASELINE_LABEL}/  (<package>/<tsFile .ts→.json>).\n`;
+
 export const description = "gate the call-set ratchet (--report, --unreviewed, --write, --tighten)";
 
 async function readJson<T>(file: string): Promise<T> {
@@ -896,12 +902,7 @@ export async function gate(
     console.error(
       `\ncall-mismatches ratchet: ${added.length} NEW mismatch(es) not in the baseline.`,
     );
-    console.error(
-      "A ported TS body omits a call Rails makes (population). Implement the " +
-        "call, or — if it is satisfied by a different path — add it (with a " +
-        "one-line reason) to its per-source baseline file under\n  " +
-        `${BASELINE_LABEL}/  (<package>/<tsFile .ts→.json>).\n`,
-    );
+    console.error(FIX);
     for (const k of sortKeys(added)) {
       console.error(`  + ${k.package}  ${k.tsFile}  ${k.rubyName}  ${k.call}  (${relPathFor(k)})`);
     }

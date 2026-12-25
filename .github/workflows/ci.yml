@@ -873,7 +873,6 @@ jobs:
           packages/parity
           scripts/fixtures-compare
           scripts/test-deps
-          scripts/rails-find
           scripts/papers
           scripts/deps
           scripts/layout

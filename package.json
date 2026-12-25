@@ -120,7 +120,7 @@
     "rails-deprecated:check": "pnpm tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts --check-deprecated",
     "rails-errors:manifest": "pnpm tsx scripts/build-rails-error-manifest.ts",
     "rails-tosql:manifest": "pnpm tsx scripts/build-rails-tosql-manifest.ts",
-    "rails:find": "bash scripts/rails-find/run.sh",
+    "rails:find": "parity rails:find",
     "test:deps": "pnpm vendor:fetch >/dev/null && pnpm tsx scripts/test-deps/rails-test-deps.ts",
     "fixture-baseline:refresh": "pnpm test:deps >/dev/null && pnpm tsx scripts/test-deps/build-fixture-baseline.ts",
     "fixture-parity-baseline:refresh": "pnpm tsx scripts/generate-fixture-parity-exclude.ts",
