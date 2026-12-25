@@ -1,3 +1,4 @@
+import { rbEnsure } from "./ensure.js";
 import { constSet } from "./include.js";
 import { TopLevel } from "./object.js";
 import { Fiber } from "./fiber.js";
@@ -34,6 +35,7 @@ const MON_DATA = new WeakMap<object, MonData>();
 interface Flow {
   fiber: Fiber;
   owner: symbol;
+  settled: boolean;
 }
 
 let _flows: AsyncContext<Flow> | null = null;
@@ -200,8 +202,13 @@ export function exit(this: object): void {
  */
 export function forkOwner<T>(block: () => T): T {
   const fiber = Fiber.current();
-  if (_flowSlot().getStore()?.fiber === fiber) return block();
-  return _flowSlot().run({ fiber, owner: Symbol("monitor") }, block);
+  const outer = _flowSlot().getStore();
+  if (outer?.fiber === fiber && !outer.settled) return block();
+  const flow = { fiber, owner: Symbol("monitor"), settled: false };
+  return rbEnsure(
+    () => _flowSlot().run(flow, block),
+    () => (flow.settled = true),
+  );
 }
 
 /**

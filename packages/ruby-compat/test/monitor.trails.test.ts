@@ -280,7 +280,14 @@ describe("Monitor owners across async flows", () => {
         monitor.exit();
       });
     await Promise.all([flow("a"), flow("b")]);
-    expect(order).toEqual(["a", "a", "b", "b"]);
+    const left = await forkOwner(async () =>
+      ["c", "d"].map(async (name) => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await flow(name);
+      }),
+    );
+    await Promise.all(left);
+    expect(order).toEqual(["a", "a", "b", "b", "c", "c", "d", "d"]);
   });
 
   it("re-enters in a forkOwner block what its fiber entered outside", async () => {
