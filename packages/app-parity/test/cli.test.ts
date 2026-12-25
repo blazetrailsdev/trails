@@ -1,13 +1,20 @@
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { compareApp, extractRuby, main } from "../lib/app-compare.js";
+import { resolveLevels } from "../lib/levels.js";
 import { findConfigFile, loadApp, resolveApp } from "../lib/load-config.js";
+import { buildReport, type Report } from "../lib/report.js";
 
 const PORT = path.join(import.meta.dirname, "fixtures/port");
 const app = () => loadApp(path.join(PORT, "parity.config.ts"));
+
+const WRITEBOOK = await loadApp(
+  path.join(import.meta.dirname, "../../../examples/electron-writebook/parity.config.ts"),
+);
 
 const PROBE = 'require "prism"; exit((RUBY_VERSION.split(".").map(&:to_i) <=> [3, 3]) >= 0)';
 const hasRuby = spawnSync("ruby", ["-e", PROBE]).status === 0;
@@ -28,39 +35,100 @@ describe("trails-parity", () => {
       name: "port",
       rubyRoot: path.join(PORT, "../rails"),
       tsRoot: PORT,
-      surfaces: ["api", "tests"],
+      levels: resolveLevels(),
     });
   });
 
-  it.runIf(hasRuby)("reports both surfaces", async () => {
+  it.runIf(hasRuby)("prints a line per level and the items missing", async () => {
     const lines = captured();
     expect(await main(await app(), ["--missing"])).toBe(0);
+    const empty = (level: string) => `port ${level}: 0/0 (n/a), 0/0 files ported, 0 excluded`;
     expect(lines).toEqual([
-      "port api: 3/4 (75.0%), 1/1 files ported",
+      empty("schema"),
+      "port models: 3/4 (75.0%), 1/1 files ported, 0 excluded",
       "  app/models/book.rb → app/models/book.ts: 3/4",
       "      - Book#cover_url (app/models/book.rb:10)",
-      "port test: 2/3 (66.7%), 1/1 files ported, 1 of the rest skipped",
+      ...["controllers", "routes", "views", "jobs", "gems", "config"].map(empty),
+      "port tests: 2/3 (66.7%), 1/1 files ported, 1 of the rest skipped, 0 excluded",
       "  test/models/book_test.rb → test/models/book.test.ts: 2/3",
       "      - has a cover (test/models/book_test.rb:5) [skipped]",
+      empty("other"),
+      "port overall: 5/7 (71.4%), 0 excluded, strict 71.4%",
     ]);
   });
 
-  it.runIf(hasRuby)("runs only the surfaces it is given, or the config lists", async () => {
+  it.runIf(hasRuby)("prints one level with each excluded item and its reason", async () => {
+    const lines = captured();
+    const exclude = [{ path: "app/models/**", item: "Book#cover_url", reason: "no covers" }];
+    const levels = resolveLevels({ models: { exclude }, tests: { disabled: { reason: "later" } } });
+    await main({ ...(await app()), levels }, ["--level", "models"]);
+    expect(lines.splice(0)).toEqual([
+      "port models: 3/3 (100.0%), 1/1 files ported, 1 excluded",
+      "  app/models/book.rb → app/models/book.ts: 3/3, 1 excluded",
+      "      - Book#cover_url (app/models/book.rb:10) [excluded: no covers]",
+    ]);
+    await main({ ...(await app()), levels }, []);
+    expect(lines).toContain("port tests: disabled (later), 3 excluded");
+    expect(lines.splice(0).at(-1)).toBe("port overall: 3/3 (100.0%), 4 excluded, strict 42.9%");
+    await main({ ...(await app()), levels }, ["--json"]);
+    expect(JSON.parse(lines[0])).toMatchObject({
+      schemaVersion: 1,
+      name: "port",
+      levels: {
+        models: { matched: 3, total: 3, excluded: 1, score: 100, strict: 75 },
+        tests: { disabled: "later", matched: 0, total: 0, excluded: 3, score: null, strict: 0 },
+      },
+      overall: { matched: 3, total: 3, excluded: 4, score: 100, strict: (3 / 7) * 100 },
+    });
+  });
+
+  it.runIf(hasRuby)("runs only the surfaces it is given", async () => {
     const lines = captured();
     await main(await app(), ["tests", "--json"]);
-    await main({ ...(await app()), surfaces: ["api"] }, ["--json"]);
-    const kinds = lines.map((line) => (JSON.parse(line) as { kind: string }[]).map((r) => r.kind));
-    expect(kinds).toEqual([["test"], ["api"]]);
+    const report = JSON.parse(lines[0]) as Report;
+    expect(Object.keys(report.surfaces)).toEqual(["tests"]);
+    expect(Object.keys(report.levels)).toEqual(["tests"]);
+    await expect(main(await app(), ["tests", "--level", "models"])).rejects.toThrow(
+      "the models level is not in the surfaces run",
+    );
     await expect(main(await app(), ["models"])).rejects.toThrow("unknown surface models");
+    await expect(main(await app(), ["--level"])).rejects.toThrow("unknown level ; known: schema");
   });
 
   it.runIf(hasRuby)("fails below a minimum", async () => {
     captured();
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await main(await app(), ["--min-api", "80"])).toBe(1);
-    expect(error).toHaveBeenCalledWith("port api parity 75.0% is below --min 80%");
+    expect(error).toHaveBeenCalledWith("port api parity 75.0% is below the floor of 80%");
     expect(await main(await app(), ["--min-api", "75"])).toBe(0);
+    const run = async (floor: number) =>
+      main({ ...(await app()), levels: resolveLevels({ models: { floor } }) }, []);
+    expect(await run(76)).toBe(1);
+    expect(error).toHaveBeenCalledWith("port models parity 75.0% is below the floor of 76%");
+    expect(await run(75)).toBe(0);
+    expect(await main({ ...(await app()), apiFloor: 80 }, [])).toBe(1);
   });
+
+  it.runIf(hasRuby && existsSync(WRITEBOOK.rubyRoot))(
+    "puts every item of writebook in one level",
+    async () => {
+      const results = await compareApp(WRITEBOOK, await extractRuby(WRITEBOOK.rubyRoot));
+      const { levels, overall } = buildReport(
+        WRITEBOOK.name,
+        WRITEBOOK.levels,
+        ["api", "tests"],
+        results,
+      );
+      const key = (file: string, i: { name: string; line: number }) =>
+        `${file}:${i.line} ${i.name}`;
+      const extracted = results.flatMap((r) => r.items.map((i) => key(r.rubyFile, i)));
+      const placed = Object.values(levels).flatMap((l) => l.items.map((i) => key(i.rubyFile, i)));
+      expect(extracted.length).toBeGreaterThan(600);
+      expect(placed.sort()).toEqual(extracted.sort());
+      expect(Object.values(levels).reduce((n, l) => n + l.total, 0)).toBe(extracted.length);
+      expect(overall.total).toBe(extracted.length);
+    },
+  );
 
   it("fails on a floor it would not check", async () => {
     const run = async (...args: string[]) => main(await app(), args);
@@ -68,6 +136,9 @@ describe("trails-parity", () => {
     await expect(run("--min-api=101")).rejects.toThrow("unknown option --min-api=101");
     await expect(run("--min-api", "")).rejects.toThrow("--min-api needs a numeric percentage");
     await expect(run("--json", "--min-api", "1")).rejects.toThrow("--json checks no minimum");
+    await expect(run("--level", "models", "--min-api", "1")).rejects.toThrow(
+      "--level checks no minimum",
+    );
   });
 
   it("reads a test file with a gate wrapper of the app's own", async () => {
@@ -79,7 +150,9 @@ describe("trails-parity", () => {
         'describeIfRedis("A", () => {\n  it("works", () => {});\n});\n',
       );
       const ruby = { "test/a_test.rb": { methods: [], tests: [{ name: "works", line: 1 }] } };
-      expect(await compareApp({ tsRoot: dir }, ruby)).toMatchObject([{ total: 1, matched: 1 }]);
+      expect(await compareApp({ tsRoot: dir }, ruby)).toMatchObject([
+        { surface: "tests", items: [{ name: "works", status: "matched" }] },
+      ]);
     } finally {
       await rm(dir, { recursive: true });
     }

@@ -5,4 +5,9 @@ describe("parity:app", () => {
   it("names the apps it knows when given another", async () => {
     await expect(main(["nosuch"])).rejects.toThrow("unknown app nosuch; known: writebook");
   });
+
+  it("does not read a level as an app", async () => {
+    await expect(main(["--level", "nosuch"])).rejects.toThrow("unknown level nosuch");
+    await expect(main(["nosuch", "--level", "models"])).rejects.toThrow("unknown app nosuch");
+  });
 });
