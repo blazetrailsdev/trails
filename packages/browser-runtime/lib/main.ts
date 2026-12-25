@@ -223,8 +223,11 @@ if (storage === "memory" && files.legacy?.files) {
 const { default: starters } = await load(import("virtual:trails-starters"));
 const askApps =
   "apps" in sqlite ? sqlite.apps : storage === "memory" ? null : appsClient(files.starters);
-const apps = askApps ? ((await load(askApps({ op: "apps" }))) as App[]) : [];
-const starterName = image.starterOf(files.app, apps, Object.keys(starters));
+const apps = await Promise.resolve(askApps?.({ op: "apps" }) ?? []).catch((e: unknown) => {
+  console.warn("This tab could not read the list of apps:", e);
+  return [];
+});
+const starterName = image.starterOf(files.app, apps as App[], Object.keys(starters));
 const starterFiles = await load(starters[starterName]());
 const opened = (await load(
   imageDb.getFirstAsync("SELECT value FROM trails_meta WHERE key = 'open'"),

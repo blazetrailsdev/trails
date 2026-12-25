@@ -1321,12 +1321,8 @@ export const SmokeMail = {
         throw new Error("the app's view did not override turbo's");
       console.log("an app's view overrides the engine's view of the same path");
 
-      await writeAndRestart(
-        {
-          "/config/application.ts": `import "@blazetrails/activestorage/engine";\n${application}`,
-        },
-        /^Boot failed$/,
-      );
+      const offList = `import "@blazetrails/activestorage/engine";\n${application}`;
+      await writeAndRestart({ "/config/application.ts": offList }, /^Boot failed$/);
       await page
         .locator("#console", {
           hasText: 'Cannot import "@blazetrails/activestorage/engine": the browser runtime bundles',
