@@ -1111,6 +1111,12 @@
     "unwalked": [],
     "residue": { "time.ts::EoTime": "EtOrbi::EoTime" }
   },
+  "flipper": {
+    "rows": 10,
+    "excluded": [],
+    "unwalked": [],
+    "residue": { "instrumenters/memory.ts::Event": "Flipper::Instrumenters::Memory::Event" }
+  },
   "fugit": { "rows": 13, "excluded": [], "unwalked": [], "residue": {} },
   "geared-pagination": {
     "rows": 14,

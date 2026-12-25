@@ -426,6 +426,7 @@ const alias = {
   ),
   "@blazetrails/pundit/": path.resolve(__dirname, "packages/pundit/lib") + "/",
   "@blazetrails/rotp/": path.resolve(__dirname, "packages/rotp/lib") + "/",
+  "@blazetrails/flipper/": path.resolve(__dirname, "packages/flipper/lib") + "/",
   "@blazetrails/sanitize/": path.resolve(__dirname, "packages/sanitize/lib") + "/",
   "@blazetrails/responders/": path.resolve(__dirname, "packages/responders/lib") + "/",
   "@blazetrails/responders": path.resolve(__dirname, "packages/responders/lib/index.ts"),
@@ -896,6 +897,10 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/rotp/lib/rotp.ts"),
   },
   {
+    find: /^@blazetrails\/flipper$/,
+    replacement: path.resolve(__dirname, "packages/flipper/lib/flipper.ts"),
+  },
+  {
     find: /^@blazetrails\/sanitize$/,
     replacement: path.resolve(__dirname, "packages/sanitize/lib/sanitize.ts"),
   },
@@ -1278,6 +1283,7 @@ export default defineConfig({
             "packages/turbo/**",
             "packages/trailties/**",
             "packages/thor/**",
+            "packages/flipper/**",
             `${RUNTIME_GLOB}/test/**`,
             "packages/ruby-compat/test/*/**",
             `packages/ruby-compat/test/!(${RUBY_COMPAT_IN_OTHER.join("|")}).test.ts`,
@@ -1430,6 +1436,20 @@ export default defineConfig({
           exclude: SHARED_EXCLUDE,
           globalSetup: ["./scripts/thor-build-templates.ts"],
           setupFiles: [...otherSetupFiles, "./packages/thor/test/support/setup.ts"],
+        },
+      },
+      {
+        resolve: otherResolve,
+        test: {
+          name: "flipper",
+          globals: true,
+          include: ["packages/flipper/test/**/*.test.ts"],
+          exclude: SHARED_EXCLUDE,
+          setupFiles: [
+            "./packages/vitest-matchers/lib/setup.ts",
+            "./packages/ruby-compat/test-setup/class-paths.ts",
+            "./packages/flipper/test/support/fail-on-output.ts",
+          ],
         },
       },
       {

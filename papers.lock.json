@@ -482,6 +482,17 @@
         "et-orbi@v1.4.0"
       ]
     },
+    "@blazetrails/flipper": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date",
+        "@blazetrails/rack",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "flipper@v1.5.1"
+      ]
+    },
     "@blazetrails/fugit": {
       "license": "MIT",
       "dependencies": [

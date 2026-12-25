@@ -1641,6 +1641,7 @@ export default defineConfig(
       "packages/devise-passwordless/**/*.{ts,tsx,mts,cts}",
       "packages/devise-security/**/*.{ts,tsx,mts,cts}",
       "packages/devise-two-factor/**/*.{ts,tsx,mts,cts}",
+      "packages/flipper/**/*.{ts,tsx,mts,cts}",
       "packages/fugit/**/*.{ts,tsx,mts,cts}",
       "packages/hashie/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth/**/*.{ts,tsx,mts,cts}",

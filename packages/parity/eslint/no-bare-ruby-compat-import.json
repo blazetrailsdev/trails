@@ -18,6 +18,7 @@
   "connection-pool",
   "crass",
   "et-orbi",
+  "flipper",
   "fugit",
   "hashie",
   "html-sanitizer",
