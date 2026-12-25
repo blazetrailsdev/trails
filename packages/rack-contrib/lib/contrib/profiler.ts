@@ -1,9 +1,10 @@
 import { Rack, Request, type RackApp, type RackEnv, type RackResponse } from "@blazetrails/rack";
 import { File } from "@blazetrails/ruby-compat/file";
+import { GC } from "@blazetrails/ruby-compat/gc";
 import { Hash, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { constDefined } from "@blazetrails/ruby-compat/include";
 import { toI } from "@blazetrails/ruby-compat/numeric";
-import { rbModName, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { rbModName, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { RubyProf } from "../ruby-prof.js";
@@ -11,6 +12,8 @@ import { RubyProf } from "../ruby-prof.js";
 type Printer = new (result: InstanceType<typeof RubyProf.Profile>) => {
   print(output: StringIO, options: { minPercent: number }): unknown;
 };
+
+type GCStats = { enableStats(): unknown; disableStats(): unknown };
 
 export interface ProfilerOptions {
   printer?: string | Printer | null;
@@ -86,13 +89,13 @@ export class Profiler {
 
   /** @internal */
   protected runs(request: Request): number {
-    const profilerRuns = request.params["profiler_runs"];
+    let profilerRuns = request.params["profiler_runs"] as string | number | null | undefined;
     if (profilerRuns != null) {
-      const runs = Number(toI(profilerRuns));
-      if (runs > this.maximumRuns) {
+      profilerRuns = Number(toI(profilerRuns));
+      if (profilerRuns > this.maximumRuns) {
         return this.maximumRuns;
       } else {
-        return runs;
+        return profilerRuns;
       }
     } else {
       return this._times;
@@ -104,12 +107,14 @@ export class Profiler {
     this._profile = new RubyProf.Profile({
       measureMode: constGet(RubyProf, mode.toUpperCase()) as number,
     });
+    if (rbObjRespondTo(GC, "enableStats")) (GC as unknown as GCStats).enableStats();
 
     const request = new Request({ ...env });
     const result = await this._profile.profile(async () => {
       for (let i = this.runs(request); i > 0; i--) await rbProcCall(this._app, env);
     });
 
+    if (rbObjRespondTo(GC, "disableStats")) (GC as unknown as GCStats).disableStats();
     return [200, this.headers(this._printer, env, mode), this.print(this._printer, result)];
   }
 

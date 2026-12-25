@@ -40,7 +40,7 @@ export class StaticCache {
   /** @internal */
   private _durationInSeconds: number;
 
-  constructor(app: RackApp, options: StaticCacheOptions) {
+  constructor(app: RackApp, options: StaticCacheOptions = {} as StaticCacheOptions) {
     this._app = app;
     this._urls = options.urls;
     this._noCache = {};

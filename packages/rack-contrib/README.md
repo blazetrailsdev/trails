@@ -38,8 +38,8 @@ b.use(HostMeta, (hostMeta) => {
 ## Differences from Ruby
 
 - The port follows the Rack 3 arm wherever the gem tests `Rack.release`.
-- `ResponseCache` and `LazyConditionalGet` keep whatever object they are given. A
-  cache whose `get` and `set` return promises works with `LazyConditionalGet`.
+- `ResponseCache` and `LazyConditionalGet` call their cache synchronously, as the gem
+  does. A cache whose `get` returns a promise does not work with `LazyConditionalGet`.
 - `GarbageCollector` asks V8 for a full collection, which stops the process while
   it runs.
 

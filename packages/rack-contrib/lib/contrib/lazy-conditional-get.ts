@@ -11,7 +11,8 @@ import { hashAref, hashAset, hasKey } from "@blazetrails/ruby-compat/hash";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 
 type Cache =
-  Record<string, unknown> | { get(key: string): unknown; set(key: string, value: string): unknown };
+  | Record<string, string>
+  | { get(key: string): string | null | undefined; set(key: string, value: string): unknown };
 
 export class LazyConditionalGet {
   static readonly KEY = "global_last_modified";
@@ -21,33 +22,30 @@ export class LazyConditionalGet {
   private _app: RackApp;
   /** @internal */
   private _cache: Cache;
-  /** @internal */
-  private _updated: unknown;
 
   constructor(app: RackApp, cache: Cache = {}) {
     this._app = app;
     this._cache = cache;
-    this._updated = this.updateCache();
+    this.updateCache();
     return new ConditionalGet(this) as never;
   }
 
   /** @missingRailsCall new — PERMANENT */
   async call(env: RackEnv): Promise<RackResponse> {
-    await this._updated;
-    if (this.isReading(env) && (await this.isFresh(env))) {
+    if (this.isReading(env) && this.isFresh(env)) {
       return [304, { "last-modified": env["HTTP_IF_MODIFIED_SINCE"] as string }, []];
     }
 
     const [status, headers, body] = (await rbProcCall(this._app, env)) as RackResponse;
 
-    if (!(this.isReading(env) || this.isSkipping(headers))) await this.updateCache();
-    if (this.isStampable(headers)) hashAset(headers, "last-modified", await this.cachedValue());
+    if (!(this.isReading(env) || this.isSkipping(headers))) this.updateCache();
+    if (this.isStampable(headers)) hashAset(headers, "last-modified", this.cachedValue());
     return [status, headers, body];
   }
 
   /** @internal */
-  protected async isFresh(env: RackEnv): Promise<boolean> {
-    return env["HTTP_IF_MODIFIED_SINCE"] === (await this.cachedValue());
+  protected isFresh(env: RackEnv): boolean {
+    return env["HTTP_IF_MODIFIED_SINCE"] === this.cachedValue();
   }
 
   /** @internal */

@@ -470,7 +470,6 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     // sides land on `packages/rack-session/lib/pool`.
     let base = path.basename(rubyFile, ".rb").replace(/^spec_/, "");
     if (pkg === "rack-session") base = base.replace(/^session_/, "");
-    // Every rack-contrib spec is `spec_rack_<file>.rb`, and one ends in `_spec` too.
     if (pkg === "rack-contrib") base = base.replace(/^rack_/, "").replace(/_spec$/, "");
     const kebab = base.replace(/_/g, "-");
     const tsFile = kebab + ".test.ts";

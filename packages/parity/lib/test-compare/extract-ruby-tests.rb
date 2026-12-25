@@ -1064,9 +1064,6 @@ class TestExtractor
     return unless name.start_with?("test_")
     return if @in_non_test_class
     return if @in_private
-    # In a spec file, a `def test_*` outside every class and block is a private
-    # method of Object, a helper Minitest never runs (rack-contrib's
-    # test/spec_rack_mailexceptions.rb:13).
     return if @spec_file && @class_stack.empty? && @block_depth.zero?
     # Minitest invokes test methods with no arguments, so a `def test_*` that
     # declares a *required* parameter (e.g. the private helper
@@ -3154,8 +3151,6 @@ class TestExtractor
       content = node[1]
       if content.is_a?(Array) && content[0] == :string_content
         parts = content[1..]
-        # A backslash-newline inside double quotes is a line continuation and
-        # adds nothing to the String.
         if double_quoted_literal?(node)
           parts = parts.map { |p|
             next p unless p.is_a?(Array) && p[0] == :@tstring_content
