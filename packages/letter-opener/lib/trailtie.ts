@@ -3,7 +3,6 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Trails as TopLevelTrails } from "@blazetrails/trailties";
-import type { Trailtie as TrailsTrailtie } from "@blazetrails/trailties/trailtie";
 import type {} from "@blazetrails/trailties/trailties/action-mailer";
 import { DeliveryMethod, type DeliveryMethodSettings } from "./delivery-method.js";
 
@@ -13,14 +12,13 @@ declare module "@blazetrails/trailties/trailties/action-mailer" {
   }
 }
 
-const Trails = TopLevel.Trails as unknown as typeof TopLevelTrails | undefined;
-const BaseTrailtie = (Trails?.Trailtie ?? Object) as typeof TrailsTrailtie;
+const Trails = (TopLevel.Trails ?? { Trailtie: Object }) as unknown as typeof TopLevelTrails;
 
-export class Trailtie extends BaseTrailtie {
+export class Trailtie extends Trails.Trailtie {
   static {
     /** @inventedArm if — PERMANENT */
-    if (Trails?.Trailtie !== undefined) {
-      BaseTrailtie.register(this);
+    if (TopLevel.Trails != null) {
+      Trails.Trailtie.register(this);
 
       /** @missingRailsArgs initializer — PERMANENT */
       this.initializer(
