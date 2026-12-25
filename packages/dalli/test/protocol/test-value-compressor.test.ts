@@ -21,19 +21,6 @@ const mockCompressor = () => ({
   decompress: vi.fn<(data: Uint8Array) => Uint8Array>(unmocked("decompress")),
 });
 
-const raised = (error: new (message: string) => Error, block: () => unknown): Error => {
-  let exception: Error | null = null;
-  expect(() => {
-    try {
-      block();
-    } catch (e) {
-      exception = e as Error;
-      throw e;
-    }
-  }).toThrow(error);
-  return exception!;
-};
-
 describe("Dalli::Protocol::ValueCompressor", () => {
   describe("options", () => {
     describe("compress_by_default?", () => {
@@ -539,9 +526,17 @@ describe("Dalli::Protocol::ValueCompressor", () => {
         bitflags |= 0x2;
 
         expect(bitflags & 0x2).toBe(0x2);
-        const exception = raised(UnmarshalError, () => vc.retrieve(rawValue, bitflags));
+        let exception: Error | null = null;
+        expect(() => {
+          try {
+            vc.retrieve(rawValue, bitflags);
+          } catch (e) {
+            exception = e as Error;
+            throw e;
+          }
+        }).toThrow(UnmarshalError);
 
-        expect(exception.message).toBe(`Unable to uncompress value: ${errorMessage}`);
+        expect(exception!.message).toBe(`Unable to uncompress value: ${errorMessage}`);
       });
     });
   });
