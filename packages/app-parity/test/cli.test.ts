@@ -123,6 +123,50 @@ describe("trails-parity", () => {
     expect(await main({ ...(await app()), apiFloor: 80 }, [])).toBe(1);
   });
 
+  it.runIf(hasRuby)("does not check a floor with nothing to count", async () => {
+    captured();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const levels = resolveLevels(
+      { models: { floor: 80, exclude: [{ path: "app/models/**", reason: "later" }] } },
+      undefined,
+      { schema: 80, deps: 80 },
+    );
+    expect(await main({ ...(await app()), levels }, [])).toBe(0);
+    expect(error.mock.calls.flat()).toEqual(
+      ["schema", "models", "gems"].map(
+        (l) => `port ${l} has nothing to count, so its floor of 80% is not checked`,
+      ),
+    );
+  });
+
+  it.runIf(hasRuby)("overrides a config floor with a minimum", async () => {
+    captured();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const config = { rails: { root: "../rails" }, port: { root: "." } };
+    const floored = resolveApp(
+      { ...config, floors: { api: 90, tests: 90 } },
+      path.join(PORT, "parity.config.ts"),
+    );
+    expect(await main(floored, ["--min-api", "50", "--min-tests", "50"])).toBe(0);
+    expect(await main(floored, ["--min-api", "50"])).toBe(1);
+    expect(await main(floored, ["--min-tests", "50"])).toBe(1);
+  });
+
+  it.runIf(hasRuby)("lists an exclusion that matches no item of its level", async () => {
+    const lines = captured();
+    const reason = "later";
+    const exclude = [
+      { path: "app/helpers/x.rb", reason },
+      { path: "app/models/book.rb", item: "Book#typo", reason },
+      { path: "app/models/book.rb", item: "Book#cover_url", reason },
+    ];
+    await main({ ...(await app()), levels: resolveLevels({ models: { exclude } }) }, []);
+    expect(lines.filter((l) => l.includes("matches no item"))).toEqual([
+      "  exclusion app/helpers/x.rb matches no item of this level",
+      "  exclusion app/models/book.rb Book#typo matches no item of this level",
+    ]);
+  });
+
   it.runIf(hasRuby && existsSync(WRITEBOOK.rubyRoot))(
     "puts every item of writebook in one level",
     async () => {

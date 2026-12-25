@@ -58,12 +58,14 @@ Only `.rb` files under `app/`, `lib/` and `test/` are read so far, so the
 
 A level's `paths` replaces its globs; two levels that claim one file are an
 error. `floor` makes a run without `--json` exit 1 when the level's share is
-lower. The overall share weighs each level by its item count.
+lower, unless the level has nothing to count, which the run says instead.
+`--min-api` and `--min-tests` override `floors.api` and the `tests` floor. The
+overall share weighs each level by its item count.
 
 `exclude` (`{ path, item?, reason }`, with `item` as `--level` prints it, such as
 `Book#cover_url`) and `disabled` (`{ reason }`) take items out of the count.
 Each is debt: the report prints how many there are, and `strict` counts them as
-missing.
+missing. An `exclude` entry that matches no item of its level is listed.
 
 `surfaces` and `floors`, keyed `api`, `tests`, `models`, `schema` and `deps`, are
 accepted as aliases: a level that `surfaces` leaves out is `disabled`, and a

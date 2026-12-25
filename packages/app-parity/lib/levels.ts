@@ -134,6 +134,9 @@ function checkLevel(at: string, level: Level, config: LevelsConfig[Level]): void
     if (typeof exclusion.path !== "string") {
       throw new ParityError(`${at}.exclude[${i}] needs a path`);
     }
+    if (exclusion.item !== undefined && typeof exclusion.item !== "string") {
+      throw new ParityError(`${at}.exclude[${i}].item must be a string`);
+    }
   }
   if (disabled !== undefined) checkReason(`${at}.disabled`, disabled, []);
 }

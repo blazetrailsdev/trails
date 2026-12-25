@@ -10,6 +10,7 @@ import {
   formatPct,
   levelLine,
   overallLine,
+  unusedLines,
   type LevelReport,
 } from "./report.js";
 import { File, Open3 } from "./sibling.js";
@@ -327,7 +328,12 @@ function floorsFor(
 }
 
 function isAboveFloor(label: string, score: number | null, floor: number | undefined): boolean {
-  if (floor === undefined || (score !== null && score >= floor)) return true;
+  if (floor === undefined) return true;
+  if (score === null) {
+    console.error(`${label} has nothing to count, so its floor of ${floor}% is not checked`);
+    return true;
+  }
+  if (score >= floor) return true;
   console.error(`${label} parity ${formatPct(score)} is below the floor of ${floor}%`);
   return false;
 }
@@ -355,13 +361,18 @@ export async function main(app: App, args: string[]): Promise<number> {
   const entries = Object.entries(report.levels) as [Level, LevelReport][];
   for (const [level, result] of entries) {
     console.log(levelLine(name, level, result));
+    for (const line of unusedLines(result)) console.log(line);
     if (only !== undefined || args.includes("--missing")) {
       for (const line of drilldown(result, only === undefined)) console.log(line);
     }
   }
   if (only === undefined) console.log(overallLine(report));
   const checks = entries.map(([level, { score }]) =>
-    isAboveFloor(`${name} ${level}`, score, levels[level].floor),
+    isAboveFloor(
+      `${name} ${level}`,
+      score,
+      level === "tests" && floors.tests !== undefined ? undefined : levels[level].floor,
+    ),
   );
   if (only === undefined) {
     for (const surface of surfaces) {

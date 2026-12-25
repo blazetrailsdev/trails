@@ -100,6 +100,8 @@ describe("levels", () => {
       [{ models: { exclude: [path] } }, "levels.models.exclude[0] must be an object"],
       // @ts-expect-error -- no reason
       [{ models: { exclude: [{ path }] } }, "levels.models.exclude[0] needs a non-empty reason"],
+      // @ts-expect-error -- not a string
+      [{ models: { exclude: [{ path, item: 5, reason: "x" }] } }, "levels.models.exclude[0].item"],
       // @ts-expect-error -- bare string
       [{ models: { disabled: "later" } }, "levels.models.disabled must be an object"],
       [{ models: { disabled: { reason: " " } } }, "levels.models.disabled needs a non-empty"],

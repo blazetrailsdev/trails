@@ -5,6 +5,7 @@ import {
   SURFACE_LEVELS,
   isPathMatch,
   levelOf,
+  type Exclusion,
   type Level,
   type ResolvedLevels,
 } from "./levels.js";
@@ -32,6 +33,7 @@ export interface FileReport extends Totals {
 
 export interface LevelReport extends Totals {
   disabled?: string;
+  unused: Exclusion[];
   files: FileReport[];
   items: ReportItem[];
 }
@@ -60,6 +62,11 @@ function totalsOf(items: readonly ReportItem[]): Totals {
   };
 }
 
+function isExcludedBy(exclusion: Exclusion, rubyFile: string, item: ItemResult): boolean {
+  const { path, item: name } = exclusion;
+  return (name === undefined || name === item.name) && isPathMatch(path, rubyFile);
+}
+
 export function buildReport(
   name: string,
   levels: ResolvedLevels,
@@ -72,11 +79,9 @@ export function buildReport(
       const { rubyFile, surface } = result;
       const level = levelOf(rubyFile, levels);
       const { disabled, exclude } = levels[level];
-      const exclusions = exclude.filter((e) => isPathMatch(e.path, rubyFile));
       const items = result.items.map((item): ReportItem => {
         const reason =
-          disabled?.reason ??
-          exclusions.find((e) => e.item === undefined || e.item === item.name)?.reason;
+          disabled?.reason ?? exclude.find((e) => isExcludedBy(e, rubyFile, item))?.reason;
         return {
           level,
           surface,
@@ -103,10 +108,14 @@ export function buildReport(
     const levelFiles = files.filter((f) => f.level === level);
     if (surfaces.length === 1 && !covered.has(level) && levelFiles.length === 0) continue;
     const levelItems = levelFiles.flatMap((f) => f.items);
-    const { disabled } = levels[level];
+    const { disabled, exclude } = levels[level];
+    const own = results.filter((r) => levelOf(r.rubyFile, levels) === level);
     report.levels[level] = {
       ...(disabled ? { disabled: disabled.reason } : {}),
       ...totalsOf(levelItems),
+      unused: exclude.filter(
+        (e) => !own.some((r) => r.items.some((item) => isExcludedBy(e, r.rubyFile, item))),
+      ),
       files: levelFiles.map(({ rubyFile, tsFile, extra, items: fileItems }) => ({
         rubyFile,
         tsFile,
@@ -138,6 +147,13 @@ export function levelLine(name: string, level: Level, report: LevelReport): stri
     ...(skipped > 0 ? [`${skipped} of the rest skipped`] : []),
     `${report.excluded} excluded`,
   ].join(", ");
+}
+
+export function unusedLines(report: LevelReport): string[] {
+  return report.unused.map(({ path, item }) => {
+    const named = item === undefined ? path : `${path} ${item}`;
+    return `  exclusion ${named} matches no item of this level`;
+  });
 }
 
 export function overallLine({ name, overall }: Report): string {
