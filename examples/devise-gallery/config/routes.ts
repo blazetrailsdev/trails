@@ -3,6 +3,9 @@ import { Trails } from "@blazetrails/trailties";
 Trails.application.routes().draw(function () {
   this.root("plugins#index");
 
+  this.deviseFor("users");
+  this.get("classic-account", { to: "classic_account#show", as: "user_root" });
+
   this.get("letter-opener", { to: "letter_opener#show", as: "letter_opener" });
 
   if (!Trails.env.isProduction()) {
