@@ -5493,6 +5493,15 @@ describe("extractFromProgram — file-level @noRailsEquivalent JSDoc", () => {
 });
 
 describe("mid-line tag mentions in a receipted comment", () => {
+  it("reads a ruby-compat receipt that names its MRI source as the bare token", () => {
+    const source = {
+      "s.ts": "/** @noRailsEquivalent PERMANENT — `String#chomp` */\nexport class S {}",
+    };
+    const reasonIn = (dir: string) => classOf(extractFromFiles(dir, source), "S").noRailsEquivalent;
+    expect(reasonIn("/p/packages/ruby-compat/lib")).toBe("PERMANENT");
+    expect(reasonIn("/p/packages/arel/lib")).toBe("PERMANENT — `String#chomp`");
+  });
+
   it("mints no @noRailsEquivalent from a mention above a @missingRailsCall receipt", () => {
     const info = extractFromSource(`
       class Foo {

@@ -4307,7 +4307,7 @@ describe("classifyReason", () => {
 });
 
 describe("buildReport — permanence classification", () => {
-  const run = (reason: string, rubyCompat?: string) => {
+  const run = (reason: string) => {
     const ruby: ApiManifest = {
       source: "ruby",
       generatedAt: "",
@@ -4346,11 +4346,6 @@ describe("buildReport — permanence classification", () => {
         },
       },
     };
-    if (rubyCompat !== undefined)
-      tsManifest.packages["ruby-compat"] = {
-        ...{ classes: {}, modules: {} },
-        fileFunctions: { "s.ts": [{ ...method("chomp"), noRailsEquivalent: rubyCompat }] },
-      };
     return buildReport(ruby, tsManifest, {
       filterPkg: null,
       excludeGlobs: [],
@@ -4390,12 +4385,6 @@ describe("buildReport — permanence classification", () => {
       "activemodel  foo.ts:7  tsOnlyHelper: PERMANENT is followed by prose",
     );
     expect(gateMalformed(run("CONVERGEABLE").tagged)).toContain("CONVERGEABLE names no story");
-  });
-
-  it("passes a receipt ruby-compat names its MRI source in, wherever it is re-exported", () => {
-    const reason = "PERMANENT — `String#chomp` (string.c:9786)";
-    expect(gateMalformed(run(reason, reason).tagged)).toBeNull();
-    expect(gateMalformed(run("PERMANENT", "CONVERGEABLE").tagged)).toContain("ruby-compat  s.ts");
   });
 
   it("breaks unclassified tags down by package", () => {

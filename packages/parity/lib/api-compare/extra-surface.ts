@@ -3445,18 +3445,13 @@ export function buildReport(
   const claims: Record<Permanence, number> = { permanent: 0, convergeable: 0, unclassified: 0 };
   const unclassifiedEntries: TaggedEntry[] = [];
   const unclassifiedByPackage: Record<string, number> = {};
-  const namesMriSource = new Set(
-    written
-      .filter((e) => e.package === NAMES_ITS_MRI_SOURCE && classifyReason(e.reason) === "permanent")
-      .map((e) => e.reason),
-  );
   const malformedEntries: TaggedSummary["classification"]["malformedEntries"] = [];
   for (const e of written) {
     const claim = classifyReason(e.reason);
     claims[claim]++;
     if (claim !== "unclassified") {
       const defect = receiptDefect(e.reason);
-      if (defect !== null && !namesMriSource.has(e.reason)) malformedEntries.push({ ...e, defect });
+      if (defect !== null) malformedEntries.push({ ...e, defect });
       continue;
     }
     unclassifiedEntries.push(e);
@@ -3605,13 +3600,6 @@ export function gateUnclassified(tagged: TaggedSummary): string | null {
     "\n"
   );
 }
-
-/**
- * ruby-compat's receipts name their MRI source after `PERMANENT`, 1,300 of them,
- * and a package that re-exports the member carries the receipt too. The story
- * `ruby-compat-receipts-are-bare-permanent` deletes this; no other text gets it.
- */
-const NAMES_ITS_MRI_SOURCE = "ruby-compat";
 
 /**
  * The shape gate, a hard 0 as {@link gateUnclassified} is: a written

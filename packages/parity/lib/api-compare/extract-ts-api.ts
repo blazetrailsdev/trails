@@ -4101,6 +4101,13 @@ function unresolvedSectionMessage(node: ts.Node, visibility: string): string {
   );
 }
 
+/**
+ * ruby-compat's receipts name their MRI source after `PERMANENT`, 1,300 of them,
+ * so there, and where another package re-exports the member, the receipt is read
+ * as the bare token. `ruby-compat-receipts-are-bare-permanent` deletes this.
+ */
+const NAMES_ITS_MRI_SOURCE = /\/packages\/ruby-compat\//;
+
 export function noRailsEquivalentReason(node: ts.Node): string | undefined {
   for (const tag of ts.getJSDocTags(node)) {
     if (tag.tagName.text !== "noRailsEquivalent" || !isLineLeadingJsDocTag(tag)) continue;
@@ -4135,7 +4142,9 @@ export function noRailsEquivalentReason(node: ts.Node): string | undefined {
             : "."),
       );
     }
-    return reason;
+    return NAMES_ITS_MRI_SOURCE.test(sf.fileName)
+      ? reason.replace(/^PERMANENT\b.*/, "PERMANENT")
+      : reason;
   }
   return undefined;
 }
