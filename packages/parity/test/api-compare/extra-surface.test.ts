@@ -3900,8 +3900,7 @@ describe("@noRailsEquivalent — extractor to report", () => {
 
   const DRIVER_ADAPTER = `
     /**
-     * @noRailsEquivalent PERMANENT — Ruby binds exactly one SQLite driver, so
-     * Rails has no class to map a per-driver subclass onto.
+     * @noRailsEquivalent PERMANENT.
      */
     import { SQLite3Adapter } from "./sqlite3-adapter.js";
 
@@ -3953,7 +3952,7 @@ describe("@noRailsEquivalent — extractor to report", () => {
   it("covers top-level functions and the synthesized file module too", () => {
     const report = reportFor(railsWithout(), {
       "sqlite/libsql.ts": `
-        /** @noRailsEquivalent PERMANENT — a driver binding Rails has no file for. */
+        /** @noRailsEquivalent PERMANENT */
         import type { SqliteDriver } from "../sqlite-adapter.js";
 
         export function libsqlDriver(): SqliteDriver | undefined { return undefined; }
@@ -3972,8 +3971,8 @@ describe("@noRailsEquivalent — extractor to report", () => {
   it("fails a file-level reason that states no permanence claim", () => {
     const report = reportFor(railsWithout(), {
       "connection-adapters/libsql-replica-adapter.ts": DRIVER_ADAPTER.replace(
-        "PERMANENT — Ruby",
-        "Ruby",
+        "PERMANENT.",
+        "Ruby binds one driver.",
       ),
     });
     expect(report.tagged.classification.unclassified).toBe(1);
@@ -4024,8 +4023,8 @@ describe("@noRailsEquivalent — extractor to report", () => {
   it("accepts a file-level tag whose reason declares the moved name as a short-name coincidence", () => {
     const report = reportFor(railsWithout([method("sync_replica")]), {
       "connection-adapters/libsql-replica-adapter.ts": DRIVER_ADAPTER.replace(
-        "subclass onto.",
-        "subclass onto. MOVED-BY-SHORT-NAME: syncReplica.",
+        "PERMANENT.",
+        "PERMANENT. MOVED-BY-SHORT-NAME: syncReplica.",
       ),
     });
     expect(report.fileTagRejections).toEqual([]);
@@ -4040,7 +4039,7 @@ describe("@noRailsEquivalent — extractor to report", () => {
       "connection-adapters/libsql-replica-adapter.ts": DRIVER_ADAPTER.replace(
         "syncReplica(): void {}",
         "syncReplica(): void {}\n      pragma(): void {}",
-      ).replace("subclass onto.", "subclass onto. MOVED-BY-SHORT-NAME: syncReplica."),
+      ).replace("PERMANENT.", "PERMANENT. MOVED-BY-SHORT-NAME: syncReplica."),
     });
     expect(report.fileTagRejections).toMatchObject([
       {
@@ -4056,8 +4055,8 @@ describe("@noRailsEquivalent — extractor to report", () => {
   it("rejects a declared name that no longer scores moved, so the declaration only shrinks", () => {
     const report = reportFor(railsWithout(), {
       "connection-adapters/libsql-replica-adapter.ts": DRIVER_ADAPTER.replace(
-        "subclass onto.",
-        "subclass onto. MOVED-BY-SHORT-NAME: syncReplica.",
+        "PERMANENT.",
+        "PERMANENT. MOVED-BY-SHORT-NAME: syncReplica.",
       ),
     });
     expect(report.fileTagRejections).toEqual([
@@ -4085,7 +4084,7 @@ describe("@noRailsEquivalent — extractor to report", () => {
     const report = reportFor(ruby, {
       "connection-adapters/sqlite3-adapter.ts": `
         /**
-         * @noRailsEquivalent PERMANENT — claims a counterpart-free file, wrongly.
+         * @noRailsEquivalent PERMANENT
          */
         import { AbstractAdapter } from "./abstract-adapter.js";
 
@@ -4112,13 +4111,13 @@ describe("@noRailsEquivalent — extractor to report", () => {
     const report = reportFor(railsWithout(), {
       "connection-adapters/libsql-replica-adapter.ts": `
         /**
-         * @noRailsEquivalent PERMANENT — nothing in this file is public.
+         * @noRailsEquivalent PERMANENT
          */
         import { SQLite3Adapter } from "./sqlite3-adapter.js";
 
-        /** @noRailsEquivalent PERMANENT — the declaration, tagged itself. */
+        /** @noRailsEquivalent PERMANENT */
         export class LibSQLReplicaAdapter extends SQLite3Adapter {
-          /** @noRailsEquivalent PERMANENT — the one member, tagged itself. */
+          /** @noRailsEquivalent PERMANENT */
           syncReplica(): void {}
         }
       `,

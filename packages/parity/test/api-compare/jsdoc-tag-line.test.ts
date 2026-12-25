@@ -41,7 +41,12 @@ function lintCredits(source: string): boolean {
 
 /** True when the extractor credits the same receipt. */
 function extractorCredits(source: string): boolean {
-  const sf = ts.createSourceFile("t.ts", source, ts.ScriptTarget.Latest, true);
+  const sf = ts.createSourceFile(
+    "/packages/ruby-compat/t.ts",
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  );
   return noRailsEquivalentReason(sf.statements[0]) !== undefined;
 }
 

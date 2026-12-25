@@ -1,17 +1,17 @@
-export interface ApiComparePackageStats {
-  matched: number;
-  total: number;
-  percent: number;
-  misplaced: number;
-  missing: number;
-}
-
-export function parseApiCompareFromLogs(logs: string): Map<string, ApiComparePackageStats> {
-  const results = new Map<string, ApiComparePackageStats>();
+export function parseApiCompareFromLogs(logs: string) {
+  const results = new Map<
+    string,
+    {
+      matched: number;
+      total: number;
+      percent: number;
+      misplaced: number;
+      missing: number;
+    }
+  >();
 
   // Match new method-centric format: "  arel  —  335/442 methods (75.8%)  |  files: 50/80"
-  const reNew =
-    /\s{2}([\w-]+)\s+—\s+(\d+)\/(\d+) methods \(([\d.]+)%\)\s+\|\s+files: (\d+)\/(\d+)/g;
+  const reNew = /\s{2}([\w-]+)\s+—\s+(\d+)\/(\d+) methods \(([\d.]+)%\)\s+\|\s+files: (\d+)\/(\d+)/g;
   // Also match old format for parsing historical CI logs
   const reOld =
     /\s{2}([\w-]+)\s+—\s+(\d+)\/(\d+) classes\/modules \(([\d.]+)%\)\s+\|\s+(\d+) misplaced\s+\|\s+(\d+) missing/g;

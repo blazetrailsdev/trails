@@ -992,9 +992,10 @@ describe("@missingRailsArgs receipts (--kind args)", () => {
     expect(r.inert).toEqual([]);
   });
 
-  it("justifiesArgs demands a permanence claim the call-set tag does not", () => {
-    expect(justifiesArgs("PERMANENT: a JS Map has no initial_capacity")).toBe(true);
-    expect(justifiesArgs("CONVERGEABLE: story <slug>")).toBe(true);
+  it("justifiesArgs demands one of the two shapes of a receipt", () => {
+    expect(justifiesArgs("PERMANENT")).toBe(true);
+    expect(justifiesArgs("CONVERGEABLE port-map")).toBe(true);
+    expect(justifiesArgs("PERMANENT: a JS Map has no initial_capacity")).toBe(false);
     expect(justifiesArgs("the argument is not needed here")).toBe(false);
     expect(justifiesArgs(DEFAULT_TAG_REASON)).toBe(false);
   });
@@ -1051,7 +1052,7 @@ describe("@missingRailsArgs receipts (--kind args)", () => {
       rubyArgs,
       reason,
     });
-    const curated = row(["true"], "PERMANENT: a JS Map has no initial_capacity");
+    const curated = row(["true"], "PERMANENT");
     expect(argReasons([curated]).get(keyOf(curated))).toBe(curated.reason);
     for (const rows of [
       [curated, row(["ref:stmt"], DEFAULT_TAG_REASON)],

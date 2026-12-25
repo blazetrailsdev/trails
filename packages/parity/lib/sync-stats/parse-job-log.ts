@@ -6,11 +6,17 @@
  * Hard rules: no node:* imports, no process.*, no I/O.
  */
 import { extractStepLogs } from "./extract-step-logs.js";
-import { type ApiComparePackageStats, parseApiCompareFromLogs } from "./parse-api-compare.js";
+import { parseApiCompareFromLogs } from "./trailmap/parse-api-compare.js";
 import { type BumpLedgerStat, parseBumpLedgerSummaries } from "./parse-bump-history.js";
-import { type CallSummary, parseCallSummariesFromLogs } from "./parse-call-summaries.js";
+import { type CallSummary, parseCallSummariesFromLogs } from "./trailmap/parse-call-summaries.js";
 import { parsePostCompareGates } from "./parse-post-compare-gates.js";
-import { type TestComparePackageStats, parseTestCompareFromLogs } from "./parse-test-compare.js";
+import {
+  type TestComparePackageStats,
+  parseTestCompareFromLogs,
+} from "./trailmap/parse-test-compare.js";
+
+export type ApiComparePackageStats =
+  ReturnType<typeof parseApiCompareFromLogs> extends Map<string, infer Stats> ? Stats : never;
 
 export interface JobLogStats {
   stepLogs: Map<string, string>;
@@ -22,8 +28,8 @@ export interface JobLogStats {
   ledgerStats: BumpLedgerStat[];
 }
 
-export function parseJobLog(logs: string): JobLogStats {
-  const stepLogs = extractStepLogs(logs);
+export function parseJobLog(logs: string, readSteps = extractStepLogs): JobLogStats {
+  const stepLogs = readSteps(logs);
   for (const [script, gate] of parsePostCompareGates(stepLogs.get("post_compare_gates") ?? "")) {
     const result = gate.passed ? "passed" : "FAILED";
     stepLogs.set(

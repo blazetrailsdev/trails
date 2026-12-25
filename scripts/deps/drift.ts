@@ -4,6 +4,7 @@ import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { SOURCES } from "../../vendor/sources.js";
 import type { UpstreamSource } from "@blazetrails/parity/vendored-sources";
 import { COUPLED_PINS, declaredRanges } from "./coupled-pins.js";
+import { COPY, type ParserDrift, parserDrift } from "./trailmap-parsers.js";
 import { installedVersions, type Manifest, manifests, ROOT } from "./workspace.js";
 
 export const STEPS = ["patch", "minor", "major"] as const;
@@ -139,6 +140,7 @@ export interface Report {
   outdated: Record<string, { latest: string }> | Error;
   installed: ReadonlyMap<string, ReadonlySet<string>>;
   manifests: readonly Manifest[];
+  parsers: ParserDrift;
 }
 
 export const code = (text: string): string => `\`${text.replace(/[`|\s]+/g, " ").trim()}\``;
@@ -210,8 +212,20 @@ export function render(report: Report): string {
         ),
     "## Coupled npm pins",
     table(["Package", "Pinned", "Latest", "Follows"], coupled),
+    "## Stats parsers copied from trailmap",
+    renderParsers(report.parsers),
     "",
   ].join("\n\n");
+}
+
+function renderParsers({ repository, commit, moved }: ParserDrift): string {
+  if (moved instanceof Error)
+    return `The main branch of ${repository} could not be read: ${code(moved.message)}`;
+  if (moved.length === 0) return "None.";
+  return (
+    `${repository}'s main has changed ${moved.map(code).join(", ")} since ${code(commit)}. ` +
+    `Copy the files into ${code(COPY)} and record the commit and hashes in its ${code("source.json")}.`
+  );
 }
 
 const attempt = async <T>(read: () => Promise<T>): Promise<T | Error> => {
@@ -269,13 +283,14 @@ export async function collect(): Promise<Report> {
       tags.set(url, await attempt(() => remoteTags(url)));
     }
   };
-  const [locks, outdated, installed, all] = await Promise.all([
+  const [locks, outdated, installed, all, parsers] = await Promise.all([
     Promise.all(LOCKS.map((name) => attempt(() => readLock(name)))),
     attempt(async (): Promise<Record<string, { latest: string }>> =>
       JSON.parse(await run("pnpm", ["outdated", "-r", "--format", "json"], [1])),
     ),
     installedVersions(),
     manifests(),
+    parserDrift(),
     ...Array.from({ length: 16 }, worker),
   ]);
   const read = locks.filter((l): l is Lock => !(l instanceof Error));
@@ -285,5 +300,6 @@ export async function collect(): Promise<Report> {
     outdated,
     installed,
     manifests: all,
+    parsers,
   };
 }

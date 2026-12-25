@@ -41,7 +41,7 @@
  *      because the Ruby extractor reads `lib/` only, so they could never have
  *      a counterpart.
  *   5. Subtract the reasoned exceptions: a declaration carrying a
- *      `@noRailsEquivalent <reason>` JSDoc tag counts as `Allowed` rather
+ *      `@noRailsEquivalent <receipt>` JSDoc tag counts as `Allowed` rather
  *      than extra. Since RFC 0080 the tag is the ONLY such source — the
  *      former extra-surface-allow.json sidecar is gone — and a tag on a name
  *      that no longer flags is STALE and fails the run. The tag is read on
@@ -1043,13 +1043,13 @@ not counted as moved: Rails reopens the module in every file under it, so it
 has no defining \`.rb\`. A binding that declares members stays scored.
 
 Reasoned exceptions: an extra is allowed by tagging its TS declaration
-\`@noRailsEquivalent <reason>\` in JSDoc. Allowed extras are subtracted from the
+\`@noRailsEquivalent PERMANENT|CONVERGEABLE <story-id>\` in JSDoc. Allowed extras are subtracted from the
 novel/moved counts and reported as an "Allowed" total; a tag on a name that no
 longer flags is STALE and fails the run. A reason opening with PERMANENT or
 CONVERGEABLE states its permanence claim; a tag stating neither fails the run.
 
 A whole file with no Rails counterpart can carry ONE reason instead: write
-\`@noRailsEquivalent <reason>\` in a JSDoc block at the top of the file, above the
+\`@noRailsEquivalent PERMANENT|CONVERGEABLE <story-id>\` in a JSDoc block at the top of the file, above the
 imports. It covers every otherwise-extra name in that file. The claim is checked,
 not trusted — if a Rails file maps onto it, or any name in it scores as moved
 (the name exists in Rails, just elsewhere), the tag is refused and the run fails.

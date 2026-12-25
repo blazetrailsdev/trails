@@ -132,6 +132,7 @@ describe("render", () => {
       { dir: "packages/a", json: { name: "a", dependencies: { "@rails/actioncable": "8.1.401" } } },
       { dir: ".", json: { name: "r", dependencies: { "typescript-5": "npm:typescript@5.9.3" } } },
     ],
+    parsers: { repository: "o/trailmap", commit: "abc", moved: [] },
   };
 
   it("lists an unreachable source beside the others", () => {
@@ -144,6 +145,13 @@ describe("render", () => {
     expect(text).toContain("- surfguard: pinned to a commit");
     expect(text).toContain("The Gemfile.lock of campfire could not be read");
     expect(text).toMatch(/\| `@rails\/actioncable` \| `8\.1\.401` \| `8\.2\.0` \| the `rails` ref/);
+  });
+
+  it("names the stats parsers trailmap changed, or why it could not be read", () => {
+    const parsers = (moved: string[] | Error) =>
+      render({ ...report, parsers: { ...report.parsers, moved } });
+    expect(parsers(["a.ts"])).toContain("o/trailmap's main has changed `a.ts` since `abc`");
+    expect(parsers(new Error("HTTP 503"))).toContain("could not be read: `HTTP 503`");
   });
 
   it("reads an npm: alias's latest under the real name", () => {

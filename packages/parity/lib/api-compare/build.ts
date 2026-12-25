@@ -96,9 +96,9 @@ import {
   NARROW_DEFAULT_REASON,
   TAG,
   type TagEntry,
-  classifyReason,
   justifies,
   parseJsdoc,
+  receiptDefect,
 } from "./missing-rails-call-tags.js";
 import { TAG as ARGS_TAG } from "./missing-rails-args-tags.js";
 import type { CallArgArtifact } from "./call-args-baseline.js";
@@ -760,14 +760,9 @@ export function argReasons(rows: readonly ExcludeEntry[]): Map<string, string> {
   return reasons;
 }
 
-/** A reason a `@missingRailsArgs` receipt may carry: argued prose (never a
- *  seed) that also opens with a permanence token, which is the extra discipline
- *  `@missingRailsArgs` enforces and `@missingRailsCall` does not (RFC 0099).
- *  A row failing it is left baselined exactly as an unjustified one is, rather
- *  than minting a tag `suppressedArgCallsIn` would then reject as a hard
- *  error. */
+/** Whether the extractor accepts a receipt of `reason`; a row of any other stays baselined. */
 export function justifiesArgs(reason: string): boolean {
-  return justifies(reason) && classifyReason(reason) !== "unclassified";
+  return receiptDefect(reason) === null;
 }
 
 /**
@@ -937,7 +932,6 @@ export async function main(argv: string[]): Promise<number> {
 
   const baseline = await loadSplitBaseline(BASELINE_DIRS);
   const kindRows = rowsOfKind(baseline, kind);
-  const justifiesFor = kind === "args" ? justifiesArgs : justifies;
   const reasons =
     kind === "args" ? argReasons(kindRows) : new Map(kindRows.map((e) => [keyOf(e), e.reason]));
 
@@ -1000,7 +994,7 @@ export async function main(argv: string[]): Promise<number> {
           group,
           (rubyName, call) => {
             const reason = reasons.get(keyOf({ package: pkg, tsFile, rubyName, call })) ?? "";
-            return justifiesFor(reason) ? reason : DEFAULT_TAG_REASON;
+            return justifiesArgs(reason) ? reason : DEFAULT_TAG_REASON;
           },
           onlyCall.size > 0 ? onlyCall : undefined,
           staleByDeclFile.get(declFile),

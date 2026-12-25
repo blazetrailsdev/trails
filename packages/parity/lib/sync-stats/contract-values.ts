@@ -1,14 +1,14 @@
 /**
- * Every value the stats sync extracts from one `Rails API/Test Comparison` job
- * log, read through `parseJobLog`, the function `syncJobLogs` calls. The committed
+ * Every value the live stats sync, trailmap's, extracts from one `Rails API/Test Comparison` job
+ * log, read by trailmap's own step reader and parsers. The committed
  * `*.expected.ts` beside each fixture is a {@link ContractValues}, so the
  * equivalence harness can import the expectation as data.
  */
-import type { ApiComparePackageStats } from "./parse-api-compare.js";
 import type { BumpLedgerStat } from "./parse-bump-history.js";
-import type { CallSummary } from "./parse-call-summaries.js";
-import { parseJobLog } from "./parse-job-log.js";
-import type { TestComparePackageStats } from "./parse-test-compare.js";
+import { type ApiComparePackageStats, parseJobLog } from "./parse-job-log.js";
+import { extractStepLogs } from "./trailmap/extract-step-logs.js";
+import type { CallSummary } from "./trailmap/parse-call-summaries.js";
+import type { TestComparePackageStats } from "./trailmap/parse-test-compare.js";
 
 export interface ContractValues {
   /** The `compare_logs.step_name`s, in log order. */
@@ -27,7 +27,7 @@ export interface ContractValues {
 }
 
 export function contractValues(logs: string): ContractValues {
-  const stats = parseJobLog(logs);
+  const stats = parseJobLog(logs, extractStepLogs);
   return {
     steps: [...stats.stepLogs.keys()],
     api: Object.fromEntries(stats.apiStats),

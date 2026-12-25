@@ -3,6 +3,7 @@ import {
   DEFAULT_REASON,
   NARROW_DEFAULT_REASON,
   claimsPermanenceButNamesOwner,
+  receiptDefect,
   suppressedCallsIn,
 } from "../../lib/api-compare/missing-rails-call-tags.js";
 import { ANY_CLASS, expectationKey, reconcileFileText } from "../../lib/api-compare/build.js";
@@ -10,12 +11,28 @@ import { ANY_CLASS, expectationKey, reconcileFileText } from "../../lib/api-comp
 const block = (...lines: string[]): string =>
   ["/**", ...lines.map((l) => ` * ${l}`), " */"].join("\n");
 
+describe("receiptDefect", () => {
+  it.each(["PERMANENT", "PERMANENT.", " PERMANENT \n", "CONVERGEABLE port-first"])(
+    "accepts %j",
+    (reason) => expect(receiptDefect(reason)).toBeNull(),
+  );
+
+  it.each([
+    ["", "it states neither PERMANENT nor CONVERGEABLE"],
+    ["Rails nests it", "it states neither PERMANENT nor CONVERGEABLE"],
+    ["PERMANENT: a Map has no capacity", "PERMANENT is followed by prose"],
+    ["CONVERGEABLE", "CONVERGEABLE names no story"],
+    ["CONVERGEABLE: port-first", "CONVERGEABLE is followed by more than one story id"],
+    ["CONVERGEABLE port-first once it lands", "CONVERGEABLE is followed by more than one story id"],
+  ])("rejects %j", (reason, defect) => expect(receiptDefect(reason)).toBe(defect));
+});
+
 describe("suppressedCallsIn", () => {
   it("returns the tagged calls, sorted and deduplicated", () => {
     const comment = block(
       "Prose.",
-      "@missingRailsCall synchronize — PERMANENT: Ruby guards with Mutex#synchronize; trails is single-threaded.",
-      "@missingRailsCall reload — PERMANENT: satisfied by the caller.",
+      "@missingRailsCall synchronize — PERMANENT",
+      "@missingRailsCall reload — PERMANENT",
     );
     expect(suppressedCallsIn(comment)).toEqual(["reload", "synchronize"]);
   });
@@ -83,36 +100,30 @@ describe("suppressedCallsIn", () => {
     );
   });
 
-  it("keeps a deeper-indented Ruby ivar in the reason prose out of the call set", () => {
-    // project_bare_jsdoc_tag_in_reason_prose_drops_surface: a line-leading `@`
-    // inside a reason has bitten this tag family before. The hang indent the
-    // generator writes keeps it a continuation, not a second tag.
+  it("reads a deeper-indented Ruby ivar as the reason's prose, not a second tag", () => {
     const comment = [
       "/**",
-      " * @missingRailsCall reset — PERMANENT: the reader memoizes through",
+      " * @missingRailsCall reset — PERMANENT",
       " *   @primary_key instead, so Rails' reset has no counterpart.",
       " */",
     ].join("\n");
-    expect(suppressedCallsIn(comment)).toEqual(["reset"]);
+    expect(() => suppressedCallsIn(comment)).toThrow(/PERMANENT is followed by prose/);
   });
 
   it("never mints a suppression from a line-leading prose tag in a reason", () => {
     const comment = block(
-      "@missingRailsCall reset — PERMANENT: see below.",
+      "@missingRailsCall reset — PERMANENT",
       "@primary_key is what the reader memoizes through.",
     );
     expect(suppressedCallsIn(comment)).toEqual(["reset"]);
   });
 
   it("parses a one-line comment carrying a tag", () => {
-    expect(
-      suppressedCallsIn("/** @missingRailsCall first — PERMANENT: the caller already ordered. */"),
-    ).toEqual(["first"]);
+    expect(suppressedCallsIn("/** @missingRailsCall first — PERMANENT */")).toEqual(["first"]);
   });
 
   it("keeps the prose of a one-line comment out of the call set", () => {
-    const comment =
-      "  /** Prose. @missingRailsCall first — PERMANENT: the caller already ordered. */";
+    const comment = "  /** Prose. @missingRailsCall first — PERMANENT */";
     expect(suppressedCallsIn(comment)).toEqual(["first"]);
   });
 
@@ -133,10 +144,17 @@ describe("suppressedCallsIn", () => {
     );
   });
 
-  it("accepts a CONVERGEABLE reason", () => {
-    expect(
-      suppressedCallsIn(block("@missingRailsCall first — CONVERGEABLE: pending RFC 0107.")),
-    ).toEqual(["first"]);
+  it("accepts a CONVERGEABLE reason that names its story", () => {
+    expect(suppressedCallsIn(block("@missingRailsCall first — CONVERGEABLE port-first"))).toEqual([
+      "first",
+    ]);
+  });
+
+  it("names the file:line and the broken shape of a malformed reason", () => {
+    const comment = block("Prose.", "@missingRailsCall first — CONVERGEABLE: pending RFC 0107.");
+    expect(() => suppressedCallsIn(comment, { fileName: "a/b.ts", startLine: 10 })).toThrow(
+      /is malformed: a\/b\.ts:12 — for `first`, CONVERGEABLE is followed by more than one story id/,
+    );
   });
 
   it("does not treat the seeded placeholder as a justification", () => {

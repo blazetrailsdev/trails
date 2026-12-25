@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import * as path from "path";
 
@@ -80,6 +80,83 @@ describe("parity explain <gate> <package> <ts file> <name>", () => {
     const [found] = await explainFinding(["blocks", "solid-cache", "entry.ts", "size"], dir);
     expect(found.ruby).toEqual([expect.stringMatching(/entry\.rb:7$/)]);
     expect(found.ts).toBe("packages/solid-cache/lib/entry.ts");
+  });
+
+  describe("where two classes of migration.rb share a method", () => {
+    const words = (gate: string) => [gate, "activerecord", "migration.ts", "initialize"];
+    const pair = (over: object) => ({
+      package: "activerecord",
+      ...{ rubyFile: "migration.rb", tsFile: "migration.ts" },
+      ...{ rubyName: "initialize", tsName: "constructor", ...over },
+    });
+    const placed = (finding: { ruby: string[]; ts: string }) => [
+      ...finding.ruby.map((at) => at.replace(/^.*\//, "")),
+      finding.ts.replace(/^.*\//, ""),
+    ];
+    let error: string;
+    let migrator: string;
+
+    beforeEach(async () => {
+      const classes = {
+        "ActiveRecord::MigrationError": owner("initialize", "migration.rb", 11),
+        "ActiveRecord::Migrator": owner("initialize", "migration.rb", 1430),
+      };
+      const packages = { activerecord: { classes, modules: {} } };
+      await artifact("rails-api.json", { packages });
+      const source = path.join(import.meta.dirname, "../../activerecord/lib/migration.ts");
+      const lines = (await readFile(source, "utf8")).split("\n");
+      const constructorOf = (name: string) => {
+        const opens = lines.findIndex((l) => l.startsWith(`export class ${name} `));
+        return `migration.ts:${lines.findIndex((l, i) => i > opens && l.startsWith("  constructor(")) + 1}`;
+      };
+      [error, migrator] = ["MigrationError", "Migrator"].map(constructorOf);
+      expect(error).not.toBe(migrator);
+    });
+
+    it("prints one result per class for a call both omit", async () => {
+      const mismatches = [
+        pair({ tsClass: "MigrationError", missing: ["never_called → neverCalled"] }),
+        pair({ tsClass: "Migrator", missing: ["never_called → neverCalled", "other_call"] }),
+      ];
+      await artifact("call-mismatches.json", { mismatches });
+      const found = await explainFinding(words("calls"), dir);
+      expect(found.map((f) => [f.finding, ...placed(f)])).toEqual([
+        ["omits never_called", "migration.rb:11", error],
+        ["omits never_called", "migration.rb:1430", migrator],
+        ["omits other_call", "migration.rb:1430", migrator],
+      ]);
+    });
+
+    it("matches a calls:args finding to each class's pair by the Ruby arguments too", async () => {
+      const at = (name: string, rubyArgs: string[], tsArgs: string[]) =>
+        pair({
+          call: "check",
+          class: "shape",
+          rubyModule: `ActiveRecord::${name}`,
+          rubyArgs,
+          tsArgs,
+        });
+      const mismatches = [
+        at("MigrationError", ["ref:a"], ["ref:b"]),
+        at("Migrator", ["ref:a"], []),
+        at("Migrator", ["ref:c"], ["ref:d"]),
+      ];
+      await artifact("call-arg-mismatches.json", { mismatches });
+      const found = await explainFinding(words("calls:args"), dir);
+      expect(found.map((f) => [f.finding, ...placed(f)])).toEqual([
+        ["passes check (ref:b), not (ref:a)", "migration.rb:11", error],
+        ["passes check (), not (ref:a)", "migration.rb:1430", migrator],
+        ["passes check (ref:d), not (ref:c)", "migration.rb:1430", migrator],
+      ]);
+    });
+
+    it("places an arms:throws finding by the class of its skeleton", async () => {
+      const skeleton = { ruby: ["if", "throw"], ts: ["if"], tsOwner: "Migrator" };
+      const skeletons = [pair({ ...skeleton, rubyOwner: "ActiveRecord::Migrator" })];
+      await artifact("call-skeletons.json", { skeletons });
+      const found = await explainFinding(words("arms:throws"), dir);
+      expect(found.map(placed)).toEqual([["migration.rb:1430", migrator]]);
+    });
   });
 
   it("refuses a gate it does not cover instead of searching for the words", async () => {

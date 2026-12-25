@@ -24,6 +24,7 @@ packages/devise/lib/generators/templates/**/README
 packages/devise/lib/generators/templates/README
 # Byte-for-byte copies of files in vendor/rails/v8.1.4.1/activerecord/test/support/yaml_compatibility_fixtures.
 packages/activerecord/test/support/yaml_compatibility_fixtures/
+packages/parity/lib/sync-stats/trailmap/*.ts
 
 # Generated parity baselines with their own canonical serializer
 # (packages/parity/lib/api-compare/baseline-json.ts#serializeBaseline, which the gates
