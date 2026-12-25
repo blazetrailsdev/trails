@@ -467,7 +467,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     const openElements = this.openElements;
     const consume = tokenizer._consume;
     const consumeWithinLimit = function (this: typeof tokenizer): number {
-      if (openElements.stackTop + 1 > maxTreeDepth) {
+      if (openElements.depth > maxTreeDepth) {
         throw new ArgumentError("Document tree depth limit exceeded");
       }
       return consume.call(this);
@@ -475,7 +475,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     const onItemPush = this.onItemPush;
     this.onItemPush = (node, tid, isTop) => {
       onItemPush.call(this, node, tid, isTop);
-      if (maxTreeDepth >= 0 && openElements.stackTop + 1 > maxTreeDepth) {
+      if (maxTreeDepth >= 0 && openElements.depth > maxTreeDepth) {
         tokenizer._consume = consumeWithinLimit;
       }
     };
@@ -811,11 +811,9 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
         : {
             inputType: token.type,
             inputName: tag!.tagName ?? null,
-            tagStack: this.openElements.items
-              .slice(0, this.openElements.stackTop + 1)
-              .map((el) =>
-                defaultTreeAdapter.getTagName(el as DefaultTreeAdapterMap["element"]).toLowerCase(),
-              ),
+            tagStack: this.openElementNodes().map((el) =>
+              defaultTreeAdapter.getTagName(el).toLowerCase(),
+            ),
             initial: this.insertionMode === InsertionMode.INITIAL,
           },
     });
@@ -849,9 +847,17 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     super.onEof(token);
   }
 
+  private openElementNodes(): DefaultTreeAdapterMap["element"][] {
+    const stack = this.openElements;
+    const nodes: DefaultTreeAdapterMap["element"][] = [];
+    for (let i = stack.stackTop; i >= 0; i = stack.slotBelow(i)) {
+      nodes.push(stack.items[i] as DefaultTreeAdapterMap["element"]);
+    }
+    return nodes.reverse();
+  }
+
   stackContainsNonclosableElement(): boolean {
-    for (let i = 0; i <= this.openElements.stackTop; ++i) {
-      const node = this.openElements.items[i] as DefaultTreeAdapterMap["element"];
+    for (const node of this.openElementNodes()) {
       if (
         defaultTreeAdapter.getNamespaceURI(node) !== html.NS.HTML ||
         !NONCLOSABLE_TAGS.has(defaultTreeAdapter.getTagName(node))

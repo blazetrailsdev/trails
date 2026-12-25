@@ -22,7 +22,7 @@ describe("Nokogiri::XML::CDATA", () => {
       const doc = new Document();
       const relatedNode = new Element("foo", doc);
 
-      const stderr = vi.spyOn(Warning, "warn").mockReturnValue(null);
+      const stderr = vi.spyOn(Warning, "warn").mockReturnValue(undefined);
       let node;
       try {
         node = new CDATA(relatedNode, "foo");

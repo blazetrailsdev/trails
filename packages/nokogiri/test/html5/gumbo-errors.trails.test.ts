@@ -537,4 +537,19 @@ describe("gumbo tree-construction errors", () => {
   ])("reports every token at the lexer's start: %s %j", (context, html, expected) => {
     expect(context === null ? first(html) : firstInFragment(html, context)).toEqual(expected);
   });
+
+  it("prints the tag stack past the depth at which parse5 indexes it", () => {
+    const html = "<div>".repeat(70) + "<a><b><table><a></b></table></a></td>";
+    const divs = "div, ".repeat(70);
+    expect(firstInFragment(html, "div")).toEqual([
+      `1:364: ERROR: Start tag 'a' isn't allowed here. Currently open tags: html, ${divs}a, b, table.`,
+      `1:364: ERROR: Start tag 'a' isn't allowed here. Currently open tags: html, ${divs}a, b, table.`,
+      `1:364: ERROR: Start tag 'a' isn't allowed here. Currently open tags: html, ${divs}a, b, table.`,
+      `1:367: ERROR: End tag 'b' isn't allowed here. Currently open tags: html, ${divs}b, table, a.`,
+      `1:367: ERROR: End tag 'b' isn't allowed here. Currently open tags: html, ${divs}b, table, a.`,
+      `1:379: ERROR: End tag 'a' isn't allowed here. Currently open tags: html, ${divs}b.`,
+      `1:383: ERROR: End tag 'td' isn't allowed here. Currently open tags: html, ${divs}b.`,
+      `1:388: ERROR: Premature end of file. Currently open tags: html, ${divs}b.`,
+    ]);
+  });
 });
