@@ -138,7 +138,7 @@ export function twoFactorBackupable(
         });
 
         it("raises a meaningful error", async ({ skip }) => {
-          skip(typeof subject.otp_backup_codes !== "string");
+          skip(Array.isArray(subject.otp_backup_codes));
           await expect(subject.invalidateOtpBackupCodeBang("flork")).rejects.toThrow(TypeError);
         });
       });

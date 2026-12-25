@@ -77,7 +77,7 @@ Save a secret, and show its URI as a QR code (`@blazetrails/rqrcode` draws one):
 ```ts
 user.otp_secret = User.generateOtpSecret();
 await user.saveBang();
-return user.otpProvisioningUri(user.email, { issuer: "My Service" });
+const uri = user.otpProvisioningUri(user.email, { issuer: "My Service" });
 ```
 
 Then ask for a code before you set `otp_required_for_login`, so nobody is locked out by a
@@ -127,9 +127,8 @@ this.serialize("otp_backup_codes", { type: Array, coder: JSON });
 ```
 
 ```ts
-const codes = user.generateOtpBackupCodesBang();
+const codes = user.generateOtpBackupCodesBang(); // show these once
 await user.saveBang();
-return codes; // show these once
 ```
 
 New codes replace the old ones.

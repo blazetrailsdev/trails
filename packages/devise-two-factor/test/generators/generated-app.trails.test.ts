@@ -53,13 +53,15 @@ const User = Model as any;
 const code = (user: any) => user.otp().at(Time.now().plus(30));
 
 async function enroll(user: any): Promise<string> {
-${indent(readme("generateOtpSecret()"), "  ")}}
+${indent(readme("generateOtpSecret()"), "  ")}  return uri;
+}
 
 async function confirm(user: any, code: string): Promise<void> {
 ${indent(readme("validateAndConsumeOtpBang("), "  ")}}
 
 async function generateCodes(user: any): Promise<string[]> {
-${indent(readme("generateOtpBackupCodesBang()"), "  ")}}
+${indent(readme("generateOtpBackupCodesBang()"), "  ")}  return codes;
+}
 
 export class SignInTest extends IntegrationTest {
   static {

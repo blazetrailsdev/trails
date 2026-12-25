@@ -76,7 +76,9 @@ describe("the README", () => {
     const shown = [...commands.matchAll(/^rotp ([^#\n]*)(?:#.*?(\d+)?)?$/gm)];
     expect(shown).toHaveLength(3);
     for (const [, args, expected] of shown) {
-      expect(await output(args)).toMatch(expected ?? /^\d{6}$|Usage:/);
+      expect(await output(args)).toMatch(
+        args.trim() === "--help" ? /Usage:/ : (expected ?? /^\d{6}$/),
+      );
     }
   });
 });
