@@ -440,6 +440,16 @@ describe("gumbo tree-construction errors", () => {
     expect(actual.map(brief).join(" | ")).toBe(expected);
   });
 
+  it("builds the same tree whether or not errors are recorded", () => {
+    const tree = (html: string, maxErrors: number) =>
+      HTML5.parse(html, null, null, { maxErrors }).at("body")!.innerHtml();
+    for (const maxErrors of [0, 10]) {
+      expect(tree("<!DOCTYPE html><table><tr></thead><td>x", maxErrors)).toBe(
+        "<table><tbody><tr><td>x</td></tr></tbody></table>",
+      );
+    }
+  });
+
   it("prints the tag stack past the depth at which parse5 indexes it", () => {
     const html = "<div>".repeat(70) + "<a><b><table><a></b></table></a></td>";
     const divs = "div, ".repeat(70);

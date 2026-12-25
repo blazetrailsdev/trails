@@ -1540,9 +1540,11 @@ export function nokoXmlNodeWrap(
 
 /** @internal */
 export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Namespace {
-  let rbNodeCache = nodeCaches.get(cDocument as object);
-  if (rbNodeCache === undefined) nodeCaches.set(cDocument as object, (rbNodeCache = new Map()));
-  let rbNamespace = rbNodeCache.get(cNamespace) as Namespace | undefined;
+  const nodeHasADocument = cDocument != null;
+
+  let rbNamespace = nodeHasADocument
+    ? (nodeCaches.get(cDocument as object)?.get(cNamespace) as Namespace | undefined)
+    : undefined;
   if (rbNamespace !== undefined) return rbNamespace;
 
   const libxml = Nokogiri.LibXml2!;
@@ -1554,7 +1556,11 @@ export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Na
     },
     cDocument,
   );
-  rbNodeCache.set(cNamespace, rbNamespace);
+  if (nodeHasADocument) {
+    let rbNodeCache = nodeCaches.get(cDocument as object);
+    if (rbNodeCache === undefined) nodeCaches.set(cDocument as object, (rbNodeCache = new Map()));
+    rbNodeCache.set(cNamespace, rbNamespace);
+  }
 
   return rbNamespace;
 }

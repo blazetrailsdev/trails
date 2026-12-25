@@ -28,7 +28,7 @@ export class NodeSet implements Iterable<Node> {
   private readonly _list: Node[] = [];
 
   /** @perf 1200x — PERMANENT */
-  private _pointers?: Set<number>;
+  private readonly _pointers = new Set<number>();
 
   constructor(
     public document: unknown,
@@ -269,9 +269,6 @@ export class NodeSet implements Iterable<Node> {
       return this;
     }
 
-    this._pointers ??= new Set(
-      this._list.filter((n1) => !(n1 instanceof Namespace)).map((n1) => n1.pointerId),
-    );
     const cNode = node.pointerId;
     if (!this._pointers.has(cNode)) {
       this._pointers.add(cNode);
@@ -283,7 +280,7 @@ export class NodeSet implements Iterable<Node> {
   delete(node: Node): Node | null {
     checkNodeSetNodeType(node);
 
-    if (!(node instanceof Namespace) && this._pointers?.has(node.pointerId) === false) return null;
+    if (!(node instanceof Namespace) && !this._pointers.has(node.pointerId)) return null;
     const i = this._list.findIndex((n1) =>
       n1 instanceof Namespace && node instanceof Namespace
         ? n1._node.owner === node._node.owner && n1.prefix === node.prefix
@@ -291,7 +288,7 @@ export class NodeSet implements Iterable<Node> {
     );
     if (i === -1) return null;
     this._list.splice(i, 1);
-    if (!(node instanceof Namespace)) this._pointers?.delete(node.pointerId);
+    if (!(node instanceof Namespace)) this._pointers.delete(node.pointerId);
     return node;
   }
 
@@ -333,6 +330,9 @@ function checkNodeSetNodeType(node: unknown): void {
 export function nokoXmlNodeSetWrap(cNodeSet: Node[], document: unknown): NodeSet {
   const rbNodeSet = Object.assign(Object.create(NodeSet.prototype) as NodeSet, {
     _list: cNodeSet,
+    _pointers: new Set(
+      cNodeSet.filter((node) => !(node instanceof Namespace)).map((node) => node.pointerId),
+    ),
     document,
   });
   if (document != null) (document as Document).decorate(rbNodeSet);

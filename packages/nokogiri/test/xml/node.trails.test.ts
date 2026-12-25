@@ -7,7 +7,7 @@ import { describe, it, expect, vi } from "vitest";
 import { Document } from "../../lib/xml/document.js";
 import { HTML5 } from "../../lib/index.js";
 import { Nokogiri, XML } from "../../lib/namespaces.js";
-import { Node, nokoXmlNodeWrap } from "../../lib/xml/node.js";
+import { Node, nokoXmlNamespaceWrap, nokoXmlNodeWrap } from "../../lib/xml/node.js";
 import { Text } from "../../lib/xml/text.js";
 
 describe("Nokogiri::XML::Node attribute values", () => {
@@ -394,4 +394,6 @@ it("a namespace pointer has one wrapper", () => {
   expect(second.namespaceScopes[0]).toBe(namespace);
   root.namespace = namespace;
   expect(root.namespace).toBe(namespace);
+  const { nsPtr } = namespace!._node as { nsPtr: number };
+  expect(nokoXmlNamespaceWrap(nsPtr, null).href).toBe("u");
 });

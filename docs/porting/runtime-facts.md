@@ -153,7 +153,7 @@ with a synchronous `fopen` from inside the parse (`xmlFileOpenSafe`, libxml2
 the parse inside `await Nokogiri.LibXml2.preloadInputFile(parse, ...filenames)`,
 which reads each file (the system id resolved against the document's URL), then
 calls `parse` synchronously and returns its result. A local external entity of
-a SAX parse with `replaceEntities` takes the same step. The bytes serve every
+a SAX parse with `replaceEntities` takes the same step. The caller names the entity files: the library does not find them from the document. To parse a file, wrap `parseWith` of an awaited `ParserContext.file`, since `Parser#parseFile` is async. The bytes serve every
 open `parse` makes and are dropped when it returns or raises, whether or not
 libxml2 opened them, so no other parse can read them and each parse reads the
 file again, as in C. Outside it, the DTD or entity is missing, as an unreadable

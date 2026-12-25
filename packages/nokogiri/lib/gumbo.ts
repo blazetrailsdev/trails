@@ -453,6 +453,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   private lexStart = 0;
   private tokenStart = 0;
   private cdataStart = -1;
+  private linePosition: [offset: number, line: number] = [0, 1];
   private inputStreamError: ParserError | null = null;
   private tokenizerErrors: [ParserError, Token.CharacterToken, number][] = [];
 
@@ -524,16 +525,13 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       popUntilTableCellPopped.call(stack);
     };
     const hasInTableScope = stack.hasInTableScope;
-    let ignored: Token.Token | null = null;
     stack.hasInTableScope = (tagName) => {
       const token = tagToken();
       const inScope = hasInTableScope.call(stack, tagName);
       if (!TABLE_SCOPE_INSERTION_MODES.includes(this.insertionMode)) return inScope;
-      if (ignored === token && this.insertionMode === InsertionMode.IN_ROW) return false;
       if (isStartTag($.TABLE) && tagName === $.TABLE) this.parserAddParseError();
       else if (!inScope && !(token.type === Token.TokenType.START_TAG && tagName === $.TD)) {
         this.parserAddParseError();
-        ignored = token;
       }
       return inScope;
     };
@@ -806,7 +804,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       offset,
       originalText,
       state: (this.tokenizer as unknown as { state: number }).state,
-      line: input.slice(0, offset).split(/\r\n?|\n/).length,
+      line: this.lineAt(offset),
       column,
       parser: tokenizerError
         ? null
@@ -819,6 +817,16 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
             initial: this.insertionMode === InsertionMode.INITIAL,
           },
     });
+  }
+
+  private lineAt(offset: number): number {
+    const endsLine = (i: number) =>
+      this.input[i] === "\n" || (this.input[i] === "\r" && this.input[i + 1] !== "\n");
+    let [i, line] = this.linePosition;
+    while (i < offset) if (endsLine(i++)) line++;
+    while (i > offset) if (endsLine(--i)) line--;
+    this.linePosition = [i, line];
+    return line;
   }
 
   override _err(token: Token.Token, code: ErrorCodes): void {
@@ -1019,6 +1027,13 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
 
   override _endTagOutsideForeignContent(token: Token.TagToken): void {
     let insertionMode = this.insertionMode;
+    if (
+      insertionMode === InsertionMode.IN_ROW &&
+      (token.tagID === $.TBODY || token.tagID === $.TFOOT || token.tagID === $.THEAD) &&
+      !this.openElements.hasInTableScope(token.tagID)
+    ) {
+      return;
+    }
     if (
       AFTER_BODY_INSERTION_MODES.includes(insertionMode) &&
       (token.tagID !== $.HTML || insertionMode === InsertionMode.AFTER_AFTER_BODY)

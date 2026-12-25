@@ -464,7 +464,10 @@ export class XPathContext {
     const host = node._node;
     if (host instanceof Nokogiri.LibXml2!.XmlTreeNode) return [LIBXML_TREE, host];
     if (host instanceof Nokogiri.LibXml2!.XmlNode) return [LIBXML_TREE, libXmlRoot(host.doc)];
-    return [PARSE5_TREE, host as Parse5Node];
+    const document = (node.document as { _node: Parse5Node })._node;
+    const contextParent = (n: Parse5XPathNode) =>
+      PARSE5_TREE.parent(n) ?? (PARSE5_TREE.kind(n) === "root" ? null : document);
+    return [{ ...PARSE5_TREE, contextParent }, host as Parse5Node];
   }
 
   private static arityError(): never {
