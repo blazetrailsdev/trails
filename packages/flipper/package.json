@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/flipper",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "Feature flags for Trails, mirroring the flipper gem",
   "license": "MIT",
   "repository": {
