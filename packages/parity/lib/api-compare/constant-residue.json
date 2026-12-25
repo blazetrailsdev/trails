@@ -948,7 +948,7 @@
   },
   "crass": { "rows": 4, "excluded": [], "unwalked": [], "residue": {} },
   "dalli": {
-    "rows": 35,
+    "rows": 37,
     "excluded": [],
     "unwalked": [
       "flags.ts::Flags",
@@ -957,7 +957,9 @@
       "options.ts::Threadsafe"
     ],
     "residue": {
-      "protocol/key-regularizer.ts::KeyRegularizer": "Dalli::Protocol::Meta::KeyRegularizer"
+      "protocol/key-regularizer.ts::KeyRegularizer": "Dalli::Protocol::Meta::KeyRegularizer",
+      "rack/session/dalli.ts::Dalli": "Rack::Session::Dalli",
+      "rack/session/dalli.ts::Dalli.MissingSessionError": "Rack::Session::Dalli::MissingSessionError"
     }
   },
   "date": {

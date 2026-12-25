@@ -222,6 +222,26 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   server, or with an `ssl_context`, raises `NotImplementedError`.
 - Tombstones (`delete` with `invalidate`) have no emulation: the binary
   protocol cannot express meta's `I` flag.
+- `Rack::Session::Dalli`
+  (`vendor/dalli/v5.5.0/lib/rack/session/dalli.rb`) reads memcached when the
+  app first touches the session. A memjs read is async, and rack-session's
+  `SessionHash` reads synchronously, so `sessionClass` returns
+  `AsyncSessionHash`: `SecureSessionHash` with each reader and writer
+  awaiting the load first. An app writes `await session.get("counter")`, as it
+  does on ActionDispatch's session.
+  - The inherited TypeScript types still read as synchronous. Await the
+    predicates too: `isKey`, `isInclude`, `hasKey` and `isEmpty` answer a
+    Promise even once the session is loaded, so `if (session.isInclude("x"))`
+    compiles and is always true.
+  - `toHash` answers a Promise. `update`, `mergeBang` and `replace` on an
+    `AsyncSessionHash` await it, and so does `Persisted#prepareSession`. A
+    synchronous `SessionHash` cannot: pass it `await other.toHash()`.
+  - `ensure_connection_pool_added!` (`dalli.rb:237`) requires the gem when a
+    pool option is given. A constructor cannot await an import, so an app that
+    passes `poolSize` or `poolTimeout` runs `import
+"@blazetrails/connection-pool"` first. Without it the constructor warns
+    that connection_pool is not installed, though it may only be unimported,
+    and raises `LoadError`.
 - An assertion that only the meta wire can satisfy (a request line, a meta
   flag, a pipeline's state) is a `PERMANENT-SKIP` that cites this section. A
   behavior memjs can produce is ported, not skipped.

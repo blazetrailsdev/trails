@@ -66,6 +66,13 @@ describe("Rack::Session::Abstract::Persisted", () => {
     expect(store.defaultOptions.path).toBe(DEFAULT_OPTIONS.path);
   });
 
+  it("prepare_session merges a session_was whose to_hash is async", async () => {
+    const req = new Request({ [RACK_SESSION]: { toHash: async () => ({ a: 1 }) } });
+    const store = Object.assign(new Persisted(), { findSession: () => ["id", {}] });
+    await store.prepareSession(req as PersistedRequest);
+    expect((req.getHeader(RACK_SESSION) as SessionHash).toHash()).toEqual({ a: 1 });
+  });
+
   it("find_session is not implemented", async () => {
     expect(() => new Persisted().findSession(stubRequest(), null)).toThrow(
       "#find_session not implemented.",

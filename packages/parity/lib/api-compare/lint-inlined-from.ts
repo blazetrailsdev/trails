@@ -221,8 +221,8 @@ function methodChain(
 }
 
 /**
- * A Ruby superclass from a gem trails does not vendor (`MemCacheStore <
- * Rack::Session::Dalli`, `mem_cache_store.rb:23`) has no manifest entry, so
+ * A Ruby superclass from another gem than the TS superclass (`MemCacheStore <
+ * Rack::Session::Dalli`, `mem_cache_store.rb:23`) is no TS ancestor, so
  * `include_modules_at` (`vendor/ruby/v3.3.11/class.c:1281,1291,1296`) would
  * see none of the modules the TS stand-in superclass already holds. The TS
  * class's own superclass is read through its Rails pair in that case.
@@ -241,7 +241,8 @@ function withTsSuperclass(
   for (const fqn of classes.keys()) {
     byShort.set(shortName(fqn), [...(byShort.get(shortName(fqn)) ?? []), fqn]);
   }
-  if (classes.has(resolveModuleName(superclass, entity.fqn, byShort))) return entity;
+  if (classes.get(resolveModuleName(superclass, entity.fqn, byShort))?.package === pkg)
+    return entity;
   const standIn = [...classes.values()].find(
     (c) =>
       c.package === pkg &&
