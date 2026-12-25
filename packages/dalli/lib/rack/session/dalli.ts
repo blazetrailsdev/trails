@@ -36,7 +36,6 @@ import { Dalli as DalliModule, DalliError, UnmarshalError } from "../../dalli.js
 
 type Hash = Record<string, unknown>;
 type Found = [SessionId | null, Hash];
-
 const POOL_OPTIONS = Object.freeze({ poolSize: "size", poolTimeout: "timeout" });
 
 /** @noRailsEquivalent PERMANENT */
@@ -48,9 +47,8 @@ class AsyncSessionHash extends SecureSessionHash {
     const writers = "set clear destroy update replace delete".split(" ");
     for (const name of [...readers, ...writers]) {
       const method = Reflect.get(this.prototype, name) as (...args: unknown[]) => unknown;
-      const isWriter = writers.includes(name);
       const load = async function (this: AsyncSessionHash, ...args: unknown[]) {
-        if (!this.isLoaded() && (isWriter || this.isExists())) await this.load();
+        if (!this.isLoaded() && (writers.includes(name) || this.isExists())) await this.load();
         return await method.apply(this, args);
       };
       Reflect.set(this.prototype, name, load);
@@ -75,7 +73,6 @@ export class Dalli extends PersistedSecure {
   static readonly RACK_SESSION_PERSISTED = "rack.session.persisted";
   static readonly DEFAULT_DALLI_OPTIONS: ClientOptions = { namespace: "rack:session" };
   readonly data: Client | ConnectionPool<Client>;
-
   /** @internal */
   private readonly _defaultTtl: number;
 
