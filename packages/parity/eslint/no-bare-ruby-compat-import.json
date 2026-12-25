@@ -45,6 +45,7 @@
   "rack",
   "rack-attack",
   "rack-cache",
+  "rack-contrib",
   "rack-cors",
   "rack-protection",
   "rack-proxy",

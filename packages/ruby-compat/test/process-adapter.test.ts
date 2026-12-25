@@ -623,6 +623,23 @@ describe("trap", () => {
     __INTERNAL_resetProcessAdapter_TEST_ONLY();
   });
 
+  it("passes a trap command the signal number", () => {
+    const listeners: (() => void)[] = [];
+    registerProcessAdapter(
+      makeFakeAdapter({
+        onSignal: (_name, handler) => {
+          listeners.push(handler);
+          return () => {};
+        },
+      }),
+    );
+    const signos: number[] = [];
+    trap("SIGINT", (signo) => signos.push(signo));
+    listeners[0]();
+    expect(signos).toEqual([2]);
+    trap("SIGINT", "DEFAULT");
+  });
+
   it("replaces the signal's previous trap", () => {
     const listeners = new Set<() => void>();
     registerProcessAdapter(

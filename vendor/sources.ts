@@ -307,6 +307,53 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "rack-contrib",
+    origin: {
+      type: "git",
+      url: "https://github.com/rack/rack-contrib.git",
+      ref: "v2.5.0",
+    },
+    packages: [
+      {
+        name: "rack-contrib",
+        libPath: "lib/rack",
+        libEntryFile: "lib/rack/contrib.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "csshttprequest",
+    origin: { type: "git", url: "https://github.com/nbio/csshttprequest.git", ref: "v1.0.3" },
+    packages: [
+      {
+        name: "csshttprequest",
+        libPath: "lib",
+        testPath: "test",
+        compareTests: false,
+        testsExcludedReason:
+          "no tests to port: the one Ruby test flunks on purpose and points at the repository's Python suite.",
+      },
+    ],
+  },
+  {
+    name: "ruby-prof",
+    origin: { type: "git", url: "https://github.com/ruby-prof/ruby-prof.git", ref: "2.0.5" },
+    packages: [
+      {
+        name: "ruby-prof",
+        libPath: "lib/ruby-prof",
+        testPath: "test",
+        compareApi: false,
+        apiExcludedReason:
+          "not ported: Node's inspector stands in for its C extension, and packages/rack-contrib/lib/ruby-prof.ts holds only what Rack::Profiler reads.",
+        compareTests: false,
+        testsExcludedReason:
+          "not ported: its suite tests the C extension, which Node's inspector stands in for.",
+      },
+    ],
+  },
+  {
     name: "rack-timeout",
     origin: {
       type: "git",

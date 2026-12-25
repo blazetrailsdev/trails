@@ -932,6 +932,22 @@
         "rack-cache@v1.17.0"
       ]
     },
+    "@blazetrails/rack-contrib": {
+      "license": "MIT AND Apache-2.0 AND BSD-2-Clause",
+      "dependencies": [
+        "@blazetrails/activesupport",
+        "@blazetrails/date",
+        "@blazetrails/i18n",
+        "@blazetrails/mail",
+        "@blazetrails/rack",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "rack-contrib@v2.5.0",
+        "csshttprequest@v1.0.3",
+        "ruby-prof@2.0.5"
+      ]
+    },
     "@blazetrails/rack-cors": {
       "license": "MIT",
       "dependencies": [

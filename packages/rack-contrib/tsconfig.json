@@ -1,0 +1,30 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "outDir": "dist",
+    "rootDir": "lib",
+    "types": ["node"]
+  },
+  "include": ["lib"],
+  "references": [
+    {
+      "path": "../activesupport"
+    },
+    {
+      "path": "../date"
+    },
+    {
+      "path": "../i18n"
+    },
+    {
+      "path": "../mail"
+    },
+    {
+      "path": "../rack"
+    },
+    {
+      "path": "../ruby-compat"
+    }
+  ]
+}

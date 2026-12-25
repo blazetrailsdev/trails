@@ -36,6 +36,10 @@
       "ref": "v1.0.10",
       "sha": "9734c116017532ec9466d772ee86984a9c42c10f"
     },
+    "csshttprequest": {
+      "ref": "v1.0.3",
+      "sha": "9f35f1a0bad7233297021a93cb5aca6fca7e5a9a"
+    },
     "dalli": {
       "ref": "v5.5.0",
       "sha": "bbecddddd6519ea6435fce6a680cbcb6434414e8"
@@ -284,6 +288,10 @@
       "ref": "v1.17.0",
       "sha": "5261d91b210735a5a79367ff9faebde2dea28788"
     },
+    "rack-contrib": {
+      "ref": "v2.5.0",
+      "sha": "d5265bc4f849f4bf55b230d3a0929e513acd5fac"
+    },
     "rack-cors": {
       "ref": "v3.0.0",
       "sha": "f73bcd39b91c19ffa3d059dccc5d6ae62f24340a"
@@ -379,6 +387,10 @@
     "ruby-openid": {
       "ref": "v2.9.2",
       "sha": "13a88ad6442133a613d2b7d6601991a84b34630d"
+    },
+    "ruby-prof": {
+      "ref": "2.0.5",
+      "sha": "769d3a452cb54312fa043224bd6b62b8a27a5acd"
     },
     "sanitize": {
       "ref": "v7.0.4",

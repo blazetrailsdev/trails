@@ -336,4 +336,30 @@ describe("Thread#kill unwinding (trails)", () => {
     setTimeout(() => th.raise("stop"), 5);
     await expect(th.value()).rejects.toThrow("stop");
   });
+
+  it("forkVariable gives an async block its own copy of one thread variable", async () => {
+    const thread = Thread.current();
+    thread.threadVariableSet("forked", "outer");
+    thread.threadVariableSet("shared", "outer");
+    const seen = await Promise.all(
+      ["a", "b"].map((value) =>
+        Thread.forkVariable("forked", async () => {
+          const before = Thread.current().threadVariableGet("forked");
+          Thread.current().threadVariableSet("forked", value);
+          Thread.current().threadVariableSet("shared", value);
+          await Promise.resolve();
+          const other = await new Thread(() =>
+            Thread.current().threadVariableGet("forked"),
+          ).value();
+          return [before, Thread.current().threadVariableGet("forked"), other];
+        }),
+      ),
+    );
+    expect(seen).toEqual([
+      ["outer", "a", null],
+      ["outer", "b", null],
+    ]);
+    expect(thread.threadVariableGet("forked")).toBe("outer");
+    expect(thread.threadVariableGet("shared")).toBe("b");
+  });
 });

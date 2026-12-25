@@ -121,3 +121,7 @@ packages/libxml2-wasm/wasm/libxml2raw.mjs
 packages/devise-passwordless/test/generators/templates/**
 
 packages/vitest-matchers/test/fixtures/*.yml
+
+# Byte-for-byte copies of vendor/rack-contrib/v2.5.0/test, whose bodies the specs compare whole.
+packages/rack-contrib/test/404.html
+packages/rack-contrib/test/Maintenance.html

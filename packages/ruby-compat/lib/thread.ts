@@ -192,6 +192,32 @@ function _unblock(target: object, error: unknown): boolean {
 const _eKillSignal = { killSignal: true };
 const _variables = new WeakMap<object, Map<string, unknown>>();
 
+interface VariableFork {
+  thread: Thread;
+  key: string;
+  value: unknown;
+  parent: VariableFork | null;
+}
+
+let _variableForks: AsyncContext<VariableFork> | null = null;
+let _variableForksAdapter: AsyncContextAdapter | null = null;
+
+function _variableForkSlot(): AsyncContext<VariableFork> {
+  const adapter = getAsyncContext();
+  if (!_variableForks || _variableForksAdapter !== adapter) {
+    _variableForksAdapter = adapter;
+    _variableForks = adapter.create<VariableFork>();
+  }
+  return _variableForks;
+}
+
+function _variableFork(thread: Thread, key: string): VariableFork | null {
+  for (let fork = _variableForkSlot().getStore() ?? null; fork; fork = fork.parent) {
+    if (fork.thread === thread && fork.key === key) return fork;
+  }
+  return null;
+}
+
 let _body: AsyncContext<object> | null = null;
 const _enclosing = new WeakMap<object, object>();
 
@@ -808,17 +834,31 @@ export class Thread<R = unknown> {
    * @noRailsEquivalent PERMANENT — Ruby core `Thread#thread_variable_get` (`vendor/ruby/v3.3.11/thread.c:3722`).
    */
   threadVariableGet(key: string): unknown {
-    return _variables.get(this)?.get(stringToSym(key)) ?? null;
+    key = stringToSym(key);
+    const fork = _variableFork(this, key);
+    if (fork !== null) return fork.value ?? null;
+    return _variables.get(this)?.get(key) ?? null;
   }
 
   /**
    * @noRailsEquivalent PERMANENT — Ruby core `Thread#thread_variable_set` (`vendor/ruby/v3.3.11/thread.c:3743`).
    */
   threadVariableSet(key: string, val: unknown): unknown {
+    key = stringToSym(key);
+    const fork = _variableFork(this, key);
+    if (fork !== null) return (fork.value = val);
     let locals = _variables.get(this);
     if (!locals) _variables.set(this, (locals = new Map()));
-    locals.set(stringToSym(key), val);
+    locals.set(key, val);
     return val;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  static forkVariable<T>(key: string, block: () => T): T {
+    const thread = Thread.current();
+    const value = thread.threadVariableGet(key);
+    const parent = _variableForkSlot().getStore() ?? null;
+    return _variableForkSlot().run({ thread, key: stringToSym(key), value, parent }, block);
   }
 
   /**

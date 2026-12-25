@@ -191,49 +191,51 @@ describe("package sources and marks", () => {
 });
 
 const HELD: Record<string, [Iterable<string>, string]> = {
-  inlinedFromBucket: [INLINED_FROM_PACKAGES, "arel"],
+  inlinedFromBucket: [INLINED_FROM_PACKAGES, "arel csshttprequest rack-contrib"],
   testGates: [GATE_ENFORCED_PACKAGES, "activerecord"],
   armThrow: [
     ARM_THROW,
     `abstractcontroller actioncable actioncontroller actiondispatch actionpackversion
      actionview activemodel activerecord activerecord-test-support activesupport arel
-     auth-sanitizer bcrypt connection-pool controller-testing crass dalli devise devise-i18n
-     devise-invitable devise-passwordless devise-security devise-two-factor did-you-mean
-     globalid hashie i18n letter-opener letter-opener-web lines lograge logstash-event mysql2
-     oauth2 omniauth omniauth-oauth2 omniauth-openid omniauth-rails-csrf-protection paper-trail
-     pg pundit rack rack-attack rack-openid rack-session rack-test rack-timeout
-     rails-email-validator redis responders rotp sanitize snaky-hash sqlite3 strong-migrations
-     thor trails-i18n trailties useragent warden`,
+     auth-sanitizer bcrypt connection-pool controller-testing crass csshttprequest dalli
+     devise devise-i18n devise-invitable devise-passwordless devise-security devise-two-factor
+     did-you-mean globalid hashie i18n letter-opener letter-opener-web lines lograge
+     logstash-event mysql2 oauth2 omniauth omniauth-oauth2 omniauth-openid
+     omniauth-rails-csrf-protection paper-trail pg pundit rack rack-attack rack-contrib
+     rack-openid rack-session rack-test rack-timeout rails-email-validator redis responders
+     rotp sanitize snaky-hash sqlite3 strong-migrations thor trails-i18n trailties useragent
+     warden`,
   ],
   paramNames: [
     PARAM_NAMES,
     `abstractcontroller actioncable actioncontroller actiondispatch actionview activemodel
-     activerecord activesupport arel bcrypt builder chronic connection-pool did-you-mean
-     et-orbi fugit globalid listen marcel mini-magick raabro rack rails-dom-testing trailties
-     useragent zeitwerk`,
+     activerecord activesupport arel bcrypt builder chronic connection-pool csshttprequest
+     did-you-mean et-orbi fugit globalid listen marcel mini-magick raabro rack rack-contrib
+     rails-dom-testing trailties useragent zeitwerk`,
   ],
   extraSurface: [
     GATED_PACKAGES,
     `abstractcontroller actioncable actioncontroller actiondispatch actionpackversion
      actionview activemodel activerecord arel auth-sanitizer autolink bcrypt builder chronic
-     connection-pool controller-testing crass dalli devise devise-i18n devise-invitable
-     devise-passwordless devise-security devise-two-factor did-you-mean et-orbi fugit globalid
-     hashie i18n letter-opener letter-opener-web lines listen lograge logstash-event marcel
-     mini-magick oauth2 omniauth omniauth-oauth2 omniauth-openid omniauth-rails-csrf-protection
-     paper-trail pg pundit raabro rack rack-attack rack-cache rack-openid rack-session
-     rack-test rack-timeout rackup rails-dom-testing rails-email-validator redis responders
-     rotp ruby-compat sanitize snaky-hash strong-migrations thor trails-i18n useragent warden
-     zeitwerk`,
+     connection-pool controller-testing crass csshttprequest dalli devise devise-i18n
+     devise-invitable devise-passwordless devise-security devise-two-factor did-you-mean
+     et-orbi fugit globalid hashie i18n letter-opener letter-opener-web lines listen lograge
+     logstash-event marcel mini-magick oauth2 omniauth omniauth-oauth2 omniauth-openid
+     omniauth-rails-csrf-protection paper-trail pg pundit raabro rack rack-attack rack-cache
+     rack-contrib rack-openid rack-session rack-test rack-timeout rackup rails-dom-testing
+     rails-email-validator redis responders rotp ruby-compat sanitize snaky-hash
+     strong-migrations thor trails-i18n useragent warden zeitwerk`,
   ],
   inlinedFromTags: [
     MISSING_TAG_PACKAGES,
     `actioncable actioncontroller actiondispatch actionview activejob activerecord
-     activesupport auth-sanitizer connection-pool controller-testing crass dalli devise
-     devise-i18n devise-invitable devise-passwordless devise-security devise-two-factor hashie
-     i18n letter-opener letter-opener-web lines lograge logstash-event oauth2 omniauth
-     omniauth-oauth2 omniauth-openid omniauth-rails-csrf-protection paper-trail pundit rack
-     rack-attack rack-openid rack-test rack-timeout rails-email-validator redis responders rotp
-     sanitize snaky-hash strong-migrations thor trails-i18n trailties useragent warden`,
+     activesupport auth-sanitizer connection-pool controller-testing crass csshttprequest
+     dalli devise devise-i18n devise-invitable devise-passwordless devise-security
+     devise-two-factor hashie i18n letter-opener letter-opener-web lines lograge
+     logstash-event oauth2 omniauth omniauth-oauth2 omniauth-openid
+     omniauth-rails-csrf-protection paper-trail pundit rack rack-attack rack-contrib
+     rack-openid rack-test rack-timeout rails-email-validator redis responders rotp sanitize
+     snaky-hash strong-migrations thor trails-i18n trailties useragent warden`,
   ],
 };
 

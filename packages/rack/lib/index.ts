@@ -69,6 +69,8 @@ export {
   RACK_HIJACK,
   RACK_INPUT,
   RACK_IS_HIJACK,
+  RACK_REQUEST_FORM_HASH,
+  RACK_REQUEST_FORM_INPUT,
   RACK_URL_SCHEME,
   REQUEST_PATH,
   SCRIPT_NAME,
@@ -83,6 +85,8 @@ export { BadRequest } from "./bad-request.js";
 export { Runtime } from "./runtime.js";
 export { Config } from "./config.js";
 export { Files } from "./files.js";
+export { Static, type StaticOptions } from "./static.js";
+export { MediaType } from "./media-type.js";
 export { Lint, LintError } from "./lint.js";
 export { Head } from "./head.js";
 export { Sendfile } from "./sendfile.js";

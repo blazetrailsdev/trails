@@ -590,6 +590,10 @@
       "module": "fs-adapter.js",
       "scc": null
     },
+    "GC": {
+      "module": "gc.js",
+      "scc": null
+    },
     "Gem": {
       "module": "gem.js",
       "scc": null

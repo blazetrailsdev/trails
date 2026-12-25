@@ -17,6 +17,7 @@
   ],
   "sourcePackages": {
     "launchy": ["letter-opener"],
+    "ruby-prof": ["rack-contrib"],
     "i18n-spec": ["vitest-matchers"],
     "iso": ["vitest-matchers"],
     "libyaml": ["ruby-compat"],

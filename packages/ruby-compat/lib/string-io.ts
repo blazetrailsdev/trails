@@ -310,6 +310,12 @@ export class StringIO<S extends string | Uint8Array = string> {
     return this;
   }
 
+  /** @noRailsEquivalent PERMANENT */
+  *[Symbol.iterator](): Generator<S> {
+    if (!this.#_readable) throw new IOError("not opened for reading");
+    while (!this.isEof()) yield this.gets()!;
+  }
+
   isEof(): boolean {
     if (!this.#_readable) throw new IOError("not opened for reading");
     return this.#ptr.pos >= this.#ptr.string.length;
