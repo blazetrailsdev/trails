@@ -27,6 +27,9 @@ export class NodeSet implements Iterable<Node> {
 
   private readonly _list: Node[] = [];
 
+  /** @perf 1200x — PERMANENT */
+  private _pointers?: Set<number>;
+
   constructor(
     public document: unknown,
     list: Node[] = [],
@@ -253,14 +256,27 @@ export class NodeSet implements Iterable<Node> {
   push(node: Node): this {
     checkNodeSetNodeType(node);
 
-    if (
-      !this._list.some((n1) =>
-        n1 instanceof Namespace && node instanceof Namespace
-          ? n1._node.owner === node._node.owner && n1.prefix === node.prefix
-          : n1.pointerId === node.pointerId,
+    if (node instanceof Namespace) {
+      if (
+        !this._list.some(
+          (n1) =>
+            n1 instanceof Namespace &&
+            n1._node.owner === node._node.owner &&
+            n1.prefix === node.prefix,
+        )
       )
-    )
+        this._list.push(node);
+      return this;
+    }
+
+    this._pointers ??= new Set(
+      this._list.filter((n1) => !(n1 instanceof Namespace)).map((n1) => n1.pointerId),
+    );
+    const cNode = node.pointerId;
+    if (!this._pointers.has(cNode)) {
+      this._pointers.add(cNode);
       this._list.push(node);
+    }
     return this;
   }
 
@@ -274,6 +290,7 @@ export class NodeSet implements Iterable<Node> {
     );
     if (i === -1) return null;
     this._list.splice(i, 1);
+    if (!(node instanceof Namespace)) this._pointers?.delete(node.pointerId);
     return node;
   }
 
