@@ -2,10 +2,8 @@ import { Lint, MockRequest, Response, Utils } from "@blazetrails/rack";
 import type { MockResponse, RackApp, RackEnv } from "@blazetrails/rack";
 import { SessionId, type SecureSessionHash } from "@blazetrails/rack-session";
 import { Logger, LoadError, RuntimeError, StringIO, Warning } from "@blazetrails/ruby-compat";
-import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbFSleep, rbInspect, setVerbose, TopLevel, verbose } from "@blazetrails/ruby-compat";
 import { stderr, stdout } from "@blazetrails/ruby-compat/process-adapter";
-import { rbFSleep } from "@blazetrails/ruby-compat/thread";
-import { setVerbose, verbose } from "@blazetrails/ruby-compat/verbose";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { Client } from "../lib/client.js";
 import { Dalli, NetworkError, RingError } from "../lib/dalli.js";
@@ -19,6 +17,9 @@ class SessionOptionsWithoutSlice {
   constructor(private options: Record<string, unknown>) {}
   get(key: string): unknown {
     return this.options[key];
+  }
+  toHash(): Record<string, unknown> {
+    return { ...this.options };
   }
 }
 
@@ -75,8 +76,7 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
   };
   let fiberYield: () => Promise<void>;
   const slowRequest = async (app: { call: RackApp }, cookie: string) => {
-    let yielded!: () => void;
-    let resume!: () => void;
+    let yielded!: () => void, resume!: () => void;
     const slow = new Promise<void>((resolve) => (yielded = resolve));
     const resumed = new Promise<void>((resolve) => (resume = resolve));
     fiberYield = () => {
