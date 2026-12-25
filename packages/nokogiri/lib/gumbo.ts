@@ -417,6 +417,12 @@ const TABLE_INSERTION_MODES: number[] = [
   InsertionMode.IN_ROW,
 ];
 
+const TABLE_SCOPE_INSERTION_MODES: number[] = [
+  ...TABLE_INSERTION_MODES,
+  InsertionMode.IN_CAPTION,
+  InsertionMode.IN_CELL,
+];
+
 const AFTER_BODY_INSERTION_MODES: number[] = [
   InsertionMode.AFTER_BODY,
   InsertionMode.AFTER_AFTER_BODY,
@@ -445,6 +451,9 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   private charOffsets = new WeakMap<Token.CharacterToken, number[]>();
   private entity: [Token.CharacterToken | null, number] = [null, 0];
   private lexStart = 0;
+  private tokenStart = 0;
+  private cdataStart = -1;
+  private inputStreamError: ParserError | null = null;
   private tokenizerErrors: [ParserError, Token.CharacterToken, number][] = [];
 
   /** @perf 2.4x — PERMANENT */
@@ -492,7 +501,8 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     const popUntilTagNamePopped = stack.popUntilTagNamePopped;
     stack.popUntilTagNamePopped = (tagName) => {
       this.anyOtherEndTag = false;
-      if (
+      if (this.token!.type === Token.TokenType.EOF) this.parserAddParseError();
+      else if (
         stack.currentTagId !== tagName &&
         !UNREPORTED_POPS.includes(tagName) &&
         !isStartTag($.BUTTON)
@@ -508,10 +518,35 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     };
     const popUntilTableCellPopped = stack.popUntilTableCellPopped;
     stack.popUntilTableCellPopped = () => {
-      if (stack.currentTagId !== (stack.hasInTableScope($.TD) ? $.TD : $.TH)) {
+      if (stack.currentTagId !== (hasInTableScope.call(stack, $.TD) ? $.TD : $.TH)) {
         this.parserAddParseError();
       }
       popUntilTableCellPopped.call(stack);
+    };
+    const hasInTableScope = stack.hasInTableScope;
+    let ignored: Token.Token | null = null;
+    stack.hasInTableScope = (tagName) => {
+      const token = tagToken();
+      const inScope = hasInTableScope.call(stack, tagName);
+      if (!TABLE_SCOPE_INSERTION_MODES.includes(this.insertionMode)) return inScope;
+      if (ignored === token && this.insertionMode === InsertionMode.IN_ROW) return false;
+      if (isStartTag($.TABLE) && tagName === $.TABLE) this.parserAddParseError();
+      else if (!inScope && !(token.type === Token.TokenType.START_TAG && tagName === $.TD)) {
+        this.parserAddParseError();
+        ignored = token;
+      }
+      return inScope;
+    };
+    const hasTableBodyContextInTableScope = stack.hasTableBodyContextInTableScope;
+    stack.hasTableBodyContextInTableScope = () => {
+      const inScope = hasTableBodyContextInTableScope.call(stack);
+      if (!inScope) this.parserAddParseError();
+      return inScope;
+    };
+    const clearBackToTableBodyContext = stack.clearBackToTableBodyContext;
+    stack.clearBackToTableBodyContext = () => {
+      if (isStartTag($.TD, $.TH)) this.parserAddParseError();
+      clearBackToTableBodyContext.call(stack);
     };
     const pop = stack.pop;
     stack.pop = () => {
@@ -626,12 +661,12 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   }
 
   addTokenizerError(err: ParserError): void {
+    if (/-in-input-stream$/.test(err.code)) this.inputStreamError = err;
     const pending = this.tokenizer["currentCharacterToken"];
     if (pending === null) this.addError(err, null);
     else {
       const offsets = this.charOffsets.get(pending)!;
-      const astral = Number(this.input.codePointAt(this.lexStart)! > 0xffff);
-      const nextLexed = err.startOffset === this.lexStart + astral;
+      const nextLexed = err.startOffset === this.lexStart && this.lexStart !== this.cdataStart;
       const index = /^(?!unknown-named).*character-reference/.test(err.code)
         ? Number(pending === this.entity[0] && this.entity[1])
         : offsets.length - Number(/-in-input-stream$/.test(err.code) && nextLexed);
@@ -648,8 +683,12 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
 
   private handleToken<T extends Token.Token>(token: T): T {
     this.flushTokenizerErrors(token, 0);
-    const lexed = !("chars" in token) && token.type !== Token.TokenType.EOF;
-    if (lexed) this.lexStart = this.tokenizer.preprocessor.offset + 1;
+    if (!("chars" in token) && this.token !== token) {
+      this.tokenStart = this.lexStart;
+      if (token.type !== Token.TokenType.EOF) {
+        this.lexStart = this.tokenizer.preprocessor.offset + 1;
+      }
+    }
     this.token = token;
     this.adoptionAgencyCalls = 0;
     this.pendingCharacterToken = 0;
@@ -667,8 +706,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     const offsets = this.charOffsets.get(token)!.slice(-chars.length);
     for (const [index, startOffset] of offsets.entries()) {
       this.flushTokenizerErrors(token, index);
-      const startLine = this.input.slice(0, startOffset).split(/\r\n?|\n/).length;
-      const err = { code: "generic-parser", startLine, startCol: 0, startOffset };
+      const err = { code: "generic-parser", startOffset };
       for (let i = 0; i < (times[index] ?? times.at(-1)!); i++) {
         this.addError(err as unknown as ParserError, token);
       }
@@ -689,7 +727,9 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       tokenizer[name] = (cp) => {
         state.call(tokenizer, cp);
         const offset = this.tokenizer.preprocessor.offset;
-        if (cp === 0x3e || this.input.startsWith("[CDATA[", offset - 6)) this.lexStart = offset + 1;
+        if (cp === 0x3e || this.input.startsWith("[CDATA[", offset - 6)) {
+          this.lexStart = this.cdataStart = offset + 1;
+        }
       };
     }
     let reconsumed = false;
@@ -697,6 +737,11 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     tokenizer._emitChars = (ch, cpOffset) => {
       reconsumed = ch.startsWith("<");
       emitChars.call(tokenizer, ch, cpOffset);
+      const err = this.inputStreamError;
+      if (reconsumed && err?.startOffset === this.tokenizer.preprocessor.offset) {
+        const pending = this.tokenizer["currentCharacterToken"]!;
+        this.tokenizerErrors.push([err, pending, this.charOffsets.get(pending)!.length - 1]);
+      }
       reconsumed = false;
     };
     const startCharacterReference = tokenizer._startCharacterReference;
@@ -713,7 +758,10 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       for (const _ of ch) offsets.push(this.lexStart++);
       const offset = this.tokenizer.preprocessor.offset;
       if (reconsumed) this.lexStart = offset;
-      else this.lexStart = offset + (this.input.startsWith("\r\n", offset) ? 2 : 1);
+      else {
+        const astral = this.input.codePointAt(offset)! > 0xffff;
+        this.lexStart = offset + (astral || this.input.startsWith("\r\n", offset) ? 2 : 1);
+      }
     };
     const extendRun = tokenizer._extendRun;
     tokenizer._extendRun = (cp) => {
@@ -739,6 +787,8 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     if (err.code.includes("character-reference")) {
       offset = input.lastIndexOf("&", err.startOffset);
       originalText = input.slice(offset, err.startOffset);
+    } else if (err.code === "cdata-in-html-content") {
+      offset = input.lastIndexOf("<", err.startOffset);
     }
     let column = 1;
     const lineStart = Math.max(
@@ -754,7 +804,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       offset,
       originalText,
       state: (this.tokenizer as unknown as { state: number }).state,
-      line: err.startLine,
+      line: input.slice(0, offset).split(/\r\n?|\n/).length,
       column,
       parser: tokenizerError
         ? null
@@ -773,20 +823,8 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
 
   override _err(token: Token.Token, code: ErrorCodes): void {
     if (this.maxErrors === 0) return;
-    let loc = token.location ?? { startLine: 1, startCol: 1, startOffset: 0 };
-    if (token.type === Token.TokenType.EOF) {
-      const startLine = this.input.slice(0, this.lexStart).split(/\r\n?|\n/).length;
-      loc = { ...loc, startLine, startOffset: this.lexStart };
-    }
-    this.addError(
-      {
-        code,
-        startLine: loc.startLine,
-        startCol: loc.startCol,
-        startOffset: loc.startOffset,
-      } as ParserError,
-      token,
-    );
+    const startOffset = "chars" in token ? token.location!.startOffset : this.tokenStart;
+    this.addError({ code, startOffset } as ParserError, token);
   }
 
   override onDoctype(token: Token.DoctypeToken): void {
@@ -802,13 +840,8 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     if (this.insertionMode === InsertionMode.IN_FRAMESET) {
       if (this.openElements.currentTagId !== $.HTML) this.parserAddParseError(token);
     } else if (
-      this.insertionMode === InsertionMode.IN_TEMPLATE ||
-      (BODY_EOF_INSERTION_MODES.includes(this.insertionMode) &&
-        this.tmplInsertionModeStack.length > 0)
-    ) {
-      if (this.openElements.tmplCount > 0) this._err(token, "eof-in-template" as ErrorCodes);
-    } else if (
       BODY_EOF_INSERTION_MODES.includes(this.insertionMode) &&
+      this.tmplInsertionModeStack.length === 0 &&
       this.stackContainsNonclosableElement()
     ) {
       this._err(token, "eof-in-body" as ErrorCodes);
@@ -872,18 +905,21 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   }
 
   override onStartTag(token: Token.TagToken): void {
-    this.handleToken(token);
+    super.onStartTag(this.handleToken(token));
+  }
+
+  override _processStartTag(token: Token.TagToken): void {
     if (
       this.shouldProcessStartTagTokenInForeignContent(token) &&
       foreignContent.causesExit(token)
     ) {
       this.parserAddParseError(token);
     }
-    super.onStartTag(token);
+    super._processStartTag(token);
   }
 
   override _insertFakeElement(tagName: string, tagID: number): void {
-    if (tagID === $.P || tagID === $.TR) this.parserAddParseError();
+    if (tagID === $.P) this.parserAddParseError();
     super._insertFakeElement(tagName, tagID);
     if (tagID === $.BODY) this.handleInBody(this.token!);
   }
@@ -929,8 +965,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       }
     } else if (
       TABLE_INSERTION_MODES.includes(insertionMode) &&
-      (token.tagID === $.TABLE ||
-        token.tagID === $.FORM ||
+      (token.tagID === $.FORM ||
         (token.tagID === $.INPUT &&
           token.attrs.some(
             (attr) => attr.name === "type" && attr.value.toLowerCase() === "hidden",
@@ -952,8 +987,26 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       ) {
         this.parserAddParseError(token);
       }
+      if (token.tagID !== $.P && token.tagID !== $.BR && this.closesNoForeignElement(token)) return;
     }
     super.onEndTag(token);
+  }
+
+  private closesNoForeignElement(token: Token.TagToken): boolean {
+    const stack = this.openElements;
+    let i = stack.stackTop;
+    while (i > 0) {
+      const node = stack.items[i] as DefaultTreeAdapterMap["element"];
+      if (defaultTreeAdapter.getTagName(node).toLowerCase() === token.tagName) return false;
+      i = stack.slotBelow(i);
+      if (
+        defaultTreeAdapter.getNamespaceURI(stack.items[i] as DefaultTreeAdapterMap["element"]) ===
+        html.NS.HTML
+      ) {
+        break;
+      }
+    }
+    return i === 0;
   }
 
   override _endTagOutsideForeignContent(token: Token.TagToken): void {

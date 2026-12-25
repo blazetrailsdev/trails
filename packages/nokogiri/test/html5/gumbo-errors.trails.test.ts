@@ -320,4 +320,221 @@ describe("gumbo tree-construction errors", () => {
       "1:24: ERROR: End tag 'b' isn't allowed here. Currently open tags: html, tbody.",
     ]);
   });
+
+  it.each([
+    [
+      "tr",
+      "<table><caption><table>",
+      [
+        "1:1: ERROR: Start tag 'table' isn't allowed here. Currently open tags: html.",
+        "1:8: ERROR: Start tag 'caption' isn't allowed here. Currently open tags: html.",
+        "1:17: ERROR: Start tag 'table' isn't allowed here. Currently open tags: html.",
+      ],
+    ],
+    [
+      "caption",
+      "</caption>",
+      ["1:1: ERROR: End tag 'caption' isn't allowed here. Currently open tags: html."],
+    ],
+    [
+      "caption",
+      "</table>",
+      ["1:1: ERROR: End tag 'table' isn't allowed here. Currently open tags: html."],
+    ],
+    [
+      "tr",
+      "<caption>",
+      ["1:1: ERROR: Start tag 'caption' isn't allowed here. Currently open tags: html."],
+    ],
+    ["tr", "<col>", ["1:1: ERROR: Start tag 'col' isn't allowed here. Currently open tags: html."]],
+    [
+      "tr",
+      "<tbody>",
+      ["1:1: ERROR: Start tag 'tbody' isn't allowed here. Currently open tags: html."],
+    ],
+    [
+      "tbody",
+      "<table><td></table><tr></tr></tbody>",
+      [
+        "1:1: ERROR: Start tag 'table' isn't allowed here. Currently open tags: html.",
+        "1:8: ERROR: Start tag 'td' isn't allowed here. Currently open tags: html.",
+        "1:12: ERROR: End tag 'table' isn't allowed here. Currently open tags: html, tr, td.",
+        "1:29: ERROR: End tag 'tbody' isn't allowed here. Currently open tags: html.",
+      ],
+    ],
+    [
+      "tr",
+      "</table>",
+      ["1:1: ERROR: End tag 'table' isn't allowed here. Currently open tags: html."],
+    ],
+    [
+      "td",
+      "</td><td>",
+      [
+        "1:1: ERROR: End tag 'td' isn't allowed here. Currently open tags: html.",
+        "1:6: ERROR: Start tag 'td' isn't allowed here. Currently open tags: html.",
+      ],
+    ],
+    ["td", "</tr>", ["1:1: ERROR: End tag 'tr' isn't allowed here. Currently open tags: html."]],
+    [
+      "tbody",
+      "<b><table> x<td>",
+      [
+        "1:1: ERROR: Start tag 'b' isn't allowed here. Currently open tags: html.",
+        "1:4: ERROR: Start tag 'table' isn't allowed here. Currently open tags: html, b.",
+        "1:11: ERROR: Character tokens aren't legal here",
+        "1:12: ERROR: Character tokens aren't legal here",
+        "1:13: ERROR: Start tag 'td' isn't allowed here. Currently open tags: html, b.",
+      ],
+    ],
+    [
+      null,
+      "<!DOCTYPE html><table><tr></thead>",
+      [
+        "1:27: ERROR: End tag 'thead' isn't allowed here. Currently open tags: html, body, table, tbody, tr.",
+        "1:35: ERROR: Premature end of file. Currently open tags: html, body, table, tbody, tr.",
+      ],
+    ],
+    [
+      null,
+      "<!DOCTYPE html><table><tr><td></th></thead>",
+      [
+        "1:31: ERROR: End tag 'th' isn't allowed here. Currently open tags: html, body, table, tbody, tr, td.",
+        "1:36: ERROR: End tag 'thead' isn't allowed here. Currently open tags: html, body, table, tbody, tr, td.",
+        "1:44: ERROR: Premature end of file. Currently open tags: html, body, table, tbody, tr, td.",
+      ],
+    ],
+  ])(
+    "records a token whose table element is not in table scope: %s %j",
+    (context, html, expected) => {
+      expect(context === null ? first(html) : firstInFragment(html, context)).toEqual(expected);
+    },
+  );
+
+  it.each([
+    [
+      null,
+      "<!DOCTYPE html><template><tr></table>",
+      [
+        "1:30: ERROR: End tag 'table' isn't allowed here. Currently open tags: html, head, template.",
+        "1:38: ERROR: Premature end of file. Currently open tags: html, head, template.",
+      ],
+    ],
+    [
+      "svg",
+      "<table><table>",
+      [
+        "1:1: ERROR: Start tag 'table' isn't allowed here. Currently open tags: html.",
+        "1:8: ERROR: Start tag 'table' isn't allowed here. Currently open tags: html, table.",
+        "1:8: ERROR: Start tag 'table' isn't allowed here. Currently open tags: html.",
+        "1:15: ERROR: Premature end of file. Currently open tags: html, table.",
+      ],
+    ],
+    [
+      "div",
+      "<template><td><template><th>",
+      [
+        "1:29: ERROR: Premature end of file. Currently open tags: html, template, td, template, th.",
+        "1:29: ERROR: Premature end of file. Currently open tags: html, template, td.",
+      ],
+    ],
+    [
+      "svg",
+      "<input></svg>",
+      [
+        "1:8: ERROR: End tag 'svg' isn't allowed here. Currently open tags: html, input.",
+        "1:14: ERROR: Premature end of file. Currently open tags: html, input.",
+      ],
+    ],
+    [
+      "table",
+      " <p> \n ",
+      [
+        "1:1: ERROR: Character tokens aren't legal here",
+        "1:2: ERROR: Start tag 'p' isn't allowed here. Currently open tags: html.",
+        "1:5: ERROR: Character tokens aren't legal here",
+        "1:6: ERROR: Character tokens aren't legal here",
+        "2:1: ERROR: Character tokens aren't legal here",
+      ],
+    ],
+  ])(
+    "records the second error of a token reprocessed in another mode: %s %j",
+    (context, html, expected) => {
+      expect(context === null ? first(html) : firstInFragment(html, context)).toEqual(expected);
+    },
+  );
+
+  it.each([
+    [
+      null,
+      "<!DOCTYPE html></></td>",
+      [
+        "1:18: ERROR: Missing end tag name.",
+        "1:16: ERROR: End tag 'td' isn't allowed here. Currently open tags: .",
+      ],
+    ],
+    [
+      null,
+      "<!DOCTYPE html></>\n</><p></p></td>",
+      [
+        "1:18: ERROR: Missing end tag name.",
+        "2:3: ERROR: Missing end tag name.",
+        "2:11: ERROR: End tag 'td' isn't allowed here. Currently open tags: html, body.",
+      ],
+    ],
+    [
+      "div",
+      "<![CDATA[z]]>",
+      ["1:1: ERROR: CDATA section outside foreign (SVG or MathML) content."],
+    ],
+    [
+      "div",
+      "a<\u0001",
+      [
+        "1:3: ERROR: Input contains prohibited control code point U+0001.",
+        "1:3: ERROR: Invalid first code point of tag name U+0001.",
+        "1:3: ERROR: Input contains prohibited control code point U+0001.",
+      ],
+    ],
+    [
+      "table",
+      "a<\u0001",
+      [
+        "1:1: ERROR: Character tokens aren't legal here",
+        "1:3: ERROR: Input contains prohibited control code point U+0001.",
+        "1:3: ERROR: Invalid first code point of tag name U+0001.",
+        "1:3: ERROR: Input contains prohibited control code point U+0001.",
+        "1:2: ERROR: Character tokens aren't legal here",
+        "1:3: ERROR: Character tokens aren't legal here",
+      ],
+    ],
+    [
+      null,
+      "a\u{1FFFE}",
+      ["1:2: ERROR: Input contains noncharacter U+1FFFE.", "1:1: ERROR: Expected a doctype token"],
+    ],
+    [
+      "table",
+      "\u{1F600}\u{1FFFE}b",
+      [
+        "1:2: ERROR: Input contains noncharacter U+1FFFE.",
+        "1:1: ERROR: Character tokens aren't legal here",
+        "1:2: ERROR: Character tokens aren't legal here",
+        "1:3: ERROR: Character tokens aren't legal here",
+      ],
+    ],
+    [
+      "table",
+      "<svg>\u0000<![CDATA[\u0001]]>",
+      [
+        "1:1: ERROR: Start tag 'svg' isn't allowed here. Currently open tags: html.",
+        "1:6: ERROR: Input contains unexpected U+0000.",
+        "1:6: ERROR: Null bytes are not allowed in HTML5",
+        "1:16: ERROR: Input contains prohibited control code point U+0001.",
+        "1:20: ERROR: Premature end of file. Currently open tags: html, svg.",
+      ],
+    ],
+  ])("reports every token at the lexer's start: %s %j", (context, html, expected) => {
+    expect(context === null ? first(html) : firstInFragment(html, context)).toEqual(expected);
+  });
 });
