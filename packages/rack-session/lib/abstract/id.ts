@@ -427,12 +427,13 @@ export class Persisted {
   }
 
   /** @internal */
-  prepareSession(req: PersistedRequest): void {
+  prepareSession(req: PersistedRequest): unknown {
     const sessionWas = req.getHeader(RACK_SESSION);
     const session = new (this.sessionClass())(this, req);
     req.setHeader(RACK_SESSION, session);
     req.setHeader(RACK_SESSION_OPTIONS, { ...this.defaultOptions });
-    if (isTruthy(sessionWas)) session.mergeBang(sessionWas);
+    if (isTruthy(sessionWas)) return session.mergeBang(sessionWas);
+    return null;
   }
 
   /**

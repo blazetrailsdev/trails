@@ -2082,7 +2082,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data
-      - run: pnpm vitest run --no-file-parallelism packages/dalli/test/integration packages/dalli/test/test-instrumentation.test.ts
+      - run: pnpm vitest run --no-file-parallelism packages/dalli/test/integration packages/dalli/test/test-instrumentation.test.ts packages/dalli/test/test-rack-session.test.ts
         env:
           MEMCACHE_SERVERS: localhost:11211
       - run: pnpm vitest run packages/activesupport/test/cache/stores/mem-cache-store.test.ts packages/activesupport/test/cache/stores/mem-cache-store.trails.test.ts

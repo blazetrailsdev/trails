@@ -411,6 +411,7 @@ const SUBPATH_EXPORT_TABLES: Record<string, string[]> = {
     "cache/redis-cache-store.ts",
     "gzip.ts",
   ],
+  dalli: ["rack/session/dalli.ts"],
   trailties: [
     "autoloaders.ts",
     "autoloaders/inflector.ts",

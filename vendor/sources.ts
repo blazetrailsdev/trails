@@ -284,6 +284,7 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "dalli",
         libPath: "lib/dalli",
         libEntryFile: "lib/dalli.rb",
+        extraLibPaths: ["lib/./rack/session"],
         testPath: "test",
       },
     ],

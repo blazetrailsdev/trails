@@ -37,8 +37,27 @@
     "@blazetrails/ruby-compat": "workspace:*",
     "memjs": "^1.3.2"
   },
+  "peerDependencies": {
+    "@blazetrails/connection-pool": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/rack-session": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/connection-pool": {
+      "optional": true
+    },
+    "@blazetrails/rack": {
+      "optional": true
+    },
+    "@blazetrails/rack-session": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@blazetrails/connection-pool": "workspace:*",
     "@blazetrails/date": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/rack-session": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "@types/node": "26.6.12"
   },
