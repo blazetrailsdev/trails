@@ -198,6 +198,16 @@ export class NodeSet implements Iterable<Node> {
     return this.delete(this.first()!);
   }
 
+  equals(other: unknown): boolean {
+    if (!(other instanceof NodeSet)) return false;
+    if (this.length !== other.length) return false;
+
+    for (const [i, node] of this._list.entries()) {
+      if (!node.equals(other._list[i])) return false;
+    }
+    return true;
+  }
+
   get children(): NodeSet {
     const nodeSet = new NodeSet(this.document);
     this.each((node) => {

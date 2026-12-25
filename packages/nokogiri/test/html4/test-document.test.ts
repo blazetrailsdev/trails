@@ -209,7 +209,7 @@ describe("TestDocument", () => {
       doc = Nokogiri.HTML4("<!DOCTYPE html><p>hello");
       doc.title = "new";
       expect(doc.title).toBe("new");
-      expect(doc.children.first()).toBeInstanceOf(XML.DTD);
+      expect(doc.children.first()).toBeExactInstanceOf(XML.DTD);
       expect(compare(doc.at("title")!, doc.at("p")!)).toBe(-1);
 
       doc = Nokogiri.HTML4("");
@@ -263,7 +263,7 @@ describe("TestDocument", () => {
     it("root node parent is document", () => {
       const html = parseHtml();
       const parent = html.root!.parent;
-      expect(parent).toBe(html);
+      expect(parent).toEqualRuby(html);
       expect(parent).toBeExactInstanceOf(HTML4.Document);
     });
 
@@ -314,7 +314,7 @@ describe("TestDocument", () => {
       File.open(HTML_FILE, "rb", (f) => tempHtmlFile.write(f.read()));
       tempHtmlFile.close();
       tempHtmlFile.open();
-      expect(HTML4.parse(tempHtmlFile as never).xpath("//div/a").length).toBe(
+      expect(HTML4.parse(tempHtmlFile).xpath("//div/a").length).toBe(
         HTML4.parse(File.read(HTML_FILE)).xpath("//div/a").length,
       );
     });
@@ -417,8 +417,8 @@ describe("TestDocument", () => {
       const foundById = html.css("#abc\\.123");
       const foundByClass = html.css(".special\\.character");
       expect(foundWithoutEscape.length).toBe(1);
-      expect(foundWithoutEscape.toA()).toEqual(foundById.toA());
-      expect(foundWithoutEscape.toA()).toEqual(foundByClass.toA());
+      expect(foundWithoutEscape).toEqualRuby(foundById);
+      expect(foundWithoutEscape).toEqualRuby(foundByClass);
     });
 
     it("find with function", () => {
@@ -448,7 +448,7 @@ describe("TestDocument", () => {
       const html = parseHtml();
       const dup = html.dup();
       expect(dup).toBeTruthy();
-      expect(dup.equals(html)).not.toBe(true);
+      expect(dup).not.toEqualRuby(html);
       expect(html.isHtml()).toBeTruthy();
       expect(dup).toBeExactInstanceOf(HTML4.Document);
       expect(dup.isHtml(), "duplicate should be html").toBeTruthy();
@@ -459,7 +459,7 @@ describe("TestDocument", () => {
       const html = parseHtml();
       const dup = html.dup(0);
       expect(dup).toBeTruthy();
-      expect(dup.equals(html)).not.toBe(true);
+      expect(dup).not.toEqualRuby(html);
     });
 
     it("dup", () => {
@@ -467,7 +467,7 @@ describe("TestDocument", () => {
       const dup = found.dup();
       expect(dup).toBeTruthy();
       expect(dup.content).toBe(found.content);
-      expect(dup.document).toBe(found.document);
+      expect(dup.document).toEqualRuby(found.document);
     });
 
     // BLOCKED: nokogiri-xml-node-parse-in-context
