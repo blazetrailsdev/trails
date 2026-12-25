@@ -1,6 +1,7 @@
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { include } from "@blazetrails/ruby-compat/include";
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 
 import { XML } from "../namespaces.js";
 import { Namespace } from "./namespace.js";
@@ -203,7 +204,7 @@ export class NodeSet implements Iterable<Node> {
     if (this.length !== other.length) return false;
 
     for (const [i, node] of this._list.entries()) {
-      if (!node.equals(other._list[i])) return false;
+      if (!rbEqual(node, other._list[i])) return false;
     }
     return true;
   }

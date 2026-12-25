@@ -7,6 +7,7 @@ import {
   Pathname,
   StringIO,
   Tempfile,
+  chomp,
   rbFSend,
   rbObjDup,
 } from "@blazetrails/ruby-compat";
@@ -55,7 +56,7 @@ describe("TestDocument", () => {
       const errors = parseHtml().errors;
       expect(errors, "has errors").not.toHaveLength(0);
       for (const error of errors) {
-        expect(error.toString()).toBe(error.toString().replace(/\r?\n$/, ""));
+        expect(error.toString()).toBe(chomp(error.toString()));
       }
     });
 
@@ -309,8 +310,8 @@ describe("TestDocument", () => {
       expect(() => HTML4.parse(io, null, "UTF-8")).toThrow(Interrupt);
     });
 
-    it("parse temp file", async () => {
-      const tempHtmlFile = await Tempfile.new("TEMP_HTML_FILE");
+    it("parse temp file", () => {
+      const tempHtmlFile = Tempfile.new("TEMP_HTML_FILE");
       File.open(HTML_FILE, "rb", (f) => tempHtmlFile.write(f.read()));
       tempHtmlFile.close();
       tempHtmlFile.open();
@@ -337,7 +338,7 @@ describe("TestDocument", () => {
     it("no xml header", () => {
       const html = Nokogiri.HTML4("<html>\n</html>\n");
       expect(html.toHtml(), "html length is too short").not.toHaveLength(0);
-      expect(html.toHtml()).not.toMatch(/^<\?xml/);
+      expect(html.toHtml()).not.toMatch(/^<\?xml/m);
     });
 
     it("document has error", () => {
@@ -692,8 +693,10 @@ describe("TestDocument", () => {
         const input = "<html><body><div></foo>";
 
         describe("strict parsing", () => {
+          const parseOptions = htmlStrict;
+
           it("raises exception on parse error", () => {
-            expect(reraise(() => HTML4.parse(input, null, null, htmlStrict))).toThrow(
+            expect(reraise(() => HTML4.parse(input, null, null, parseOptions))).toThrow(
               Nokogiri.SyntaxError,
             );
             expect(exception.toString()).toMatch(
@@ -703,7 +706,7 @@ describe("TestDocument", () => {
           });
 
           it("raises exception on parse error using kwarg", () => {
-            expect(reraise(() => HTML4.parse(input, { options: htmlStrict }))).toThrow(
+            expect(reraise(() => HTML4.parse(input, { options: parseOptions }))).toThrow(
               Nokogiri.SyntaxError,
             );
             expect(exception.toString()).toMatch(
@@ -725,8 +728,10 @@ describe("TestDocument", () => {
         const input = () => new StringIO("<html><body><div></foo>");
 
         describe("strict parsing", () => {
+          const parseOptions = htmlStrict;
+
           it("raises exception on parse error", () => {
-            expect(reraise(() => HTML4.parse(input(), null, "UTF-8", htmlStrict))).toThrow(
+            expect(reraise(() => HTML4.parse(input(), null, "UTF-8", parseOptions))).toThrow(
               Nokogiri.SyntaxError,
             );
             expect(exception.toString()).toMatch(
@@ -737,7 +742,7 @@ describe("TestDocument", () => {
 
           it("raises exception on parse error using kwargs", () => {
             expect(
-              reraise(() => HTML4.parse(input(), { encoding: "UTF-8", options: htmlStrict })),
+              reraise(() => HTML4.parse(input(), { encoding: "UTF-8", options: parseOptions })),
             ).toThrow(Nokogiri.SyntaxError);
             expect(exception.toString()).toMatch(
               /Parser without recover option encountered error or warning/,

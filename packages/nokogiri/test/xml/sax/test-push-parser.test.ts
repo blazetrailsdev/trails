@@ -68,7 +68,8 @@ describe("Nokogiri::XML::SAX::PushParser", () => {
     const parser = new SAX.PushParser(doc);
 
     expect(reraise(() => parser.write("</foo>"))).toThrow(RuntimeError);
-    expect(e.message).toBe("parse error");
+    const exception = e;
+    expect(exception.message).toBe("parse error");
   });
 
   it("writing_nil", () => {
