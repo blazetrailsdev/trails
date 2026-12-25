@@ -16,7 +16,7 @@ function localesNamed(path: string): string[] {
   const names = LOCALE_FILE.exec(path)?.[1].split(".") ?? [];
   return names.filter((name) => {
     const [language] = name.split("-");
-    return /^[a-z]{2}$/.test(language) || (/^[a-z]{3}$/.test(language) && LANGUAGES.of(language));
+    return /^[a-z]{2,3}$/.test(language) && LANGUAGES.of(language) !== undefined;
   });
 }
 

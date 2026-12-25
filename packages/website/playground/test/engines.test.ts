@@ -62,12 +62,17 @@ describe("seatEngines", () => {
 
   it("fetches a locale file that is not named for its locale", async () => {
     const load = vi.fn(async (url: string) => ({ url }));
-    const names = ["defaults.js", "en.models.js", "models.fr.js", "app.js"];
+    const names = ["defaults.js", "en.models.js", "models.fr.js", "app.js", "devise.ui.js"];
     const modules = Object.fromEntries(names.map((name) => [`/gem/config/locales/${name}`, name]));
     const files: Starter = { packages: {}, modules, views: {}, chunks: {} };
     seatEngines(new VirtualFs(), files, () => ["en"], load);
     for (const file of Object.keys(modules)) await compiledFileEvaluation(file)!();
-    expect(load.mock.calls.flat()).toEqual(["defaults.js", "en.models.js", "app.js"]);
+    expect(load.mock.calls.flat()).toEqual([
+      "defaults.js",
+      "en.models.js",
+      "app.js",
+      "devise.ui.js",
+    ]);
   });
 
   it("fetches only the locales in availableLocales", async () => {
@@ -78,7 +83,11 @@ describe("seatEngines", () => {
     expect(locales.length).toBeGreaterThan(20);
     const loadAll = () => Promise.all(locales.map((file) => compiledFileEvaluation(file)!()));
     await loadAll();
-    expect(load.mock.calls.map(([url]) => path.basename(url)).sort()).toEqual(["en.js", "fr.js"]);
+    expect(load.mock.calls.map(([url]) => path.basename(url)).sort()).toEqual([
+      "en.js",
+      "fr.js",
+      "ua.js",
+    ]);
     available = null;
     load.mockClear();
     await loadAll();
