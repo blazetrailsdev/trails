@@ -1827,7 +1827,7 @@
     }
   },
   "rack-contrib": {
-    "rows": 37,
+    "rows": 38,
     "excluded": [
       "csshttprequest/csshttprequest.ts::CSSHTTPRequest",
       "ruby-prof.ts::RubyProf",
@@ -1845,6 +1845,7 @@
     "unwalked": [],
     "residue": {
       "contrib/cookies.ts::CookieJar": "Rack::Cookies::CookieJar",
+      "contrib/json-body-parser.ts::ParserError": "Rack::JSONBodyParser::ParserError",
       "contrib/signals.ts::BodyWithCallback": "Rack::Signals::BodyWithCallback"
     }
   },

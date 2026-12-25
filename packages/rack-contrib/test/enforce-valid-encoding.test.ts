@@ -1,5 +1,6 @@
 import { Lint, MockRequest, Utils } from "@blazetrails/rack";
 import { bytes } from "@blazetrails/ruby-compat/string/bytes";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { isValidEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { beforeEach, describe, expect, it } from "vitest";
 import { EnforceValidEncoding } from "../lib/contrib/enforce-valid-encoding.js";
@@ -58,7 +59,7 @@ describe("Rack::EnforceValidEncoding", () => {
 
   it("should reject a request containing malformed multibyte characters", async () => {
     const response = await new MockRequest(app).get("/", {
-      QUERY_STRING: Uint8Array.from(bytes(Utils.unescape(INVALID_PATH))),
+      QUERY_STRING: Uint8Array.from(bytes(Utils.unescape(INVALID_PATH, Encoding.ASCII_8BIT))),
     });
     expect(response.status).toBe(400);
   });

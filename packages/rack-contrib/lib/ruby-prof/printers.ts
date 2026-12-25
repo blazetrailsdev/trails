@@ -489,7 +489,7 @@ export class CallStackPrinter extends AbstractPrinter {
     if (method.sourceFile == null) {
       return h(methodName);
     } else {
-      const file = h(File.expandPath(method.sourceFile));
+      const file = File.expandPath(method.sourceFile);
       return `<a href="file://${file}#${method.line}">${h(methodName)}</a>`;
     }
   }

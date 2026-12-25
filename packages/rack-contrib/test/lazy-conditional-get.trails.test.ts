@@ -26,4 +26,10 @@ describe("Rack::LazyConditionalGet", () => {
     expect(again).toBe(304);
     expect(calls).toBe(1);
   });
+
+  it("answers 304 when neither the cache nor the request has a date", async () => {
+    const cache = { get: () => null, set: () => null };
+    const app = new LazyConditionalGet(async () => [200, {}, ["data"]], cache);
+    expect((await app.call(MockRequest.envFor("/")))[0]).toBe(304);
+  });
 });

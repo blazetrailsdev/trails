@@ -24,9 +24,10 @@ type Matcher = (option: never, header: Header) => boolean;
 type Parser = (body: string | Uint8Array) => unknown;
 type Input = { read(): string | Uint8Array | null; rewind?(): unknown };
 
-class ParserError extends StandardError {}
+export class ParserError extends StandardError {}
 
 export class JSONBodyParser {
+  static readonly ParserError = ParserError;
   static readonly CONTENT_TYPE_MATCHERS: ReadonlyMap<unknown, Matcher> = new Map<unknown, Matcher>([
     [rbCString, (option: string, header: Header) => MediaType.type(header) === option],
     [
@@ -121,4 +122,7 @@ declare module "@blazetrails/rack" {
 }
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([[() => JSONBodyParser, null, "Rack::JSONBodyParser"]]);
+defineConstants([
+  [() => JSONBodyParser, null, "Rack::JSONBodyParser"],
+  [() => ParserError, null, "Rack::JSONBodyParser::ParserError"],
+]);

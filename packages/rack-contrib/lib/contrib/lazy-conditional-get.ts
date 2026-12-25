@@ -50,7 +50,7 @@ export class LazyConditionalGet {
 
   /** @internal */
   protected async isFresh(env: RackEnv): Promise<boolean> {
-    return env["HTTP_IF_MODIFIED_SINCE"] === (await this.cachedValue());
+    return (env["HTTP_IF_MODIFIED_SINCE"] ?? null) === ((await this.cachedValue()) ?? null);
   }
 
   /** @internal */
