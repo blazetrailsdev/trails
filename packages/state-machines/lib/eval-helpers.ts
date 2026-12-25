@@ -52,13 +52,14 @@ export const EvalHelpers = {
     eventArgs: readonly unknown[] = [],
   ): unknown {
     if (typeof method === "function" || method instanceof Method) {
-      const callable = method instanceof Method ? method : new Method(undefined, "call", method);
-      const arity = callable.arity();
-      if (arity === 0) return callable.call();
-      if (arity === 1) return callable.call(object);
-      if (arity === -1) return callable.call(object, ...eventArgs);
-      if (arity > 1) return callable.call(object, ...eventArgs.slice(0, arity - 1));
-      return callable.call(object, ...eventArgs);
+      const arity = rbProcArity(method);
+      let args: unknown[];
+      if (arity === 0) args = [];
+      else if (arity === 1) args = [object];
+      else if (arity === -1) args = [object, ...eventArgs];
+      else if (arity > 1) args = [object, ...eventArgs.slice(0, arity - 1)];
+      else args = [object, ...eventArgs];
+      return method instanceof Method ? method.call(...args) : method(...args);
     } else {
       return EvalHelpers.evaluateMethod(object, method);
     }

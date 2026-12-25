@@ -3,6 +3,7 @@ import "./test-helper.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Method } from "@blazetrails/ruby-compat/method";
 import { STRING_METHOD_TABLE } from "@blazetrails/ruby-compat/string/method-table";
+import { Branch } from "@blazetrails/state-machines/branch";
 import { EvalHelpers } from "@blazetrails/state-machines/eval-helpers";
 import { Event } from "@blazetrails/state-machines/event";
 import { Machine } from "@blazetrails/state-machines/machine";
@@ -28,6 +29,13 @@ describe("transition requirements", () => {
     const event: any = new Event(machine, "toggle");
     event.transition({ on: "off", off: "on" });
     expect(event.knownStates).toEqual(["on", "off"]);
+  });
+});
+
+describe("a false guard", () => {
+  it.each(["if", "unless"])("%s: false is no guard", async (key) => {
+    const branch: any = new Branch({}, { [key]: false } as never);
+    expect(await branch.matches({})).toBe(true);
   });
 });
 

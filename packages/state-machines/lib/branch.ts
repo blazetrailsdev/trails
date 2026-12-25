@@ -291,14 +291,16 @@ export class Branch {
     if (query.guard === false) return true;
 
     let ifPasses = true;
-    for (const condition of rbFArray(this.ifCondition) as Callable[]) {
+    const ifConditions = rtest(this.ifCondition) ? rbFArray(this.ifCondition) : [];
+    for (const condition of ifConditions as Callable[]) {
       if (rtest(await this.evaluateMethodWithEventArgs(object, condition, eventArgs))) continue;
       ifPasses = false;
       break;
     }
 
     let unlessPasses = true;
-    for (const condition of rbFArray(this.unlessCondition) as Callable[]) {
+    const unlessConditions = rtest(this.unlessCondition) ? rbFArray(this.unlessCondition) : [];
+    for (const condition of unlessConditions as Callable[]) {
       if (!rtest(await this.evaluateMethodWithEventArgs(object, condition, eventArgs))) continue;
       unlessPasses = false;
       break;
