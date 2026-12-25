@@ -2,6 +2,7 @@ import { cattrAccessor } from "@blazetrails/activesupport";
 import { prepend } from "@blazetrails/ruby-compat/include";
 import { block, except } from "@blazetrails/ruby-compat/hash";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import * as RedisGem from "@blazetrails/redis";
 import type { StreamEventLoop } from "../connection/stream-event-loop.js";
@@ -31,7 +32,7 @@ export class Redis extends Base {
   }
 
   override async broadcast(channel: string, payload: unknown): Promise<unknown> {
-    return (await this.redisConnectionForBroadcasts()).publish(channel, payload as string);
+    return (await this.redisConnectionForBroadcasts()).publish(channel, payload);
   }
 
   override async subscribe(
@@ -266,7 +267,7 @@ export class Listener extends SubscriberMap {
   }
 
   static readonly CONNECTION_ERRORS: readonly (abstract new (...args: never[]) => Error)[] =
-    Object.freeze([RedisGem.BaseConnectionError, RedisGem.RedisClientConnectionError]);
+    Object.freeze([RedisGem.BaseConnectionError, TopLevel.RedisClient!.ConnectionError]);
 
   /** @internal */
   private extractSubscribedClient(conn: RedisGem.Redis): RedisGem.Redis {

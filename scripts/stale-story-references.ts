@@ -60,7 +60,7 @@ const RECEIPT_ROOTS = [...SOURCE_ROOTS, "examples"];
 const RECEIPT_FIXTURES = /^packages\/parity\/(?:test|eslint)\//;
 
 const REASON_FILES =
-  /(?:^|\/)(?:parity\.config\.ts|parity\/(?:assertion-receipts\.ts|unscoped\.ts|call-mismatches-exclude\/.+\.json))$/;
+  /(?:^|\/)(?:parity\.config\.ts|parity\/(?:assertion-receipts\.ts|unscoped\.ts|scoped-verdicts-mark\.json|call-mismatches-exclude\/.+\.json))$/;
 
 export interface StoryReference {
   file: string;

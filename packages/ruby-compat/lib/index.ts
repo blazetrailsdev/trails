@@ -595,7 +595,15 @@ export {
   RejectedExecutionError,
   ThreadPoolExecutor,
 } from "./thread-pool-executor.js";
-export { Addrinfo, BasicSocket, IPSocket, Socket, SocketError, TCPSocket } from "./socket.js";
+export {
+  Addrinfo,
+  BasicSocket,
+  IPSocket,
+  Socket,
+  SocketError,
+  TCPSocket,
+  UNIXSocket,
+} from "./socket.js";
 export {
   Net,
   type NetModule,

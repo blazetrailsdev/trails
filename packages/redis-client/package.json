@@ -1,0 +1,58 @@
+{
+  "name": "@blazetrails/redis-client",
+  "version": "0.1.0-alpha0.18",
+  "description": "A simple low-level client for Redis 6+, mirroring the redis-client gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/redis-client"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/redis-client#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "servers": "bash test/fixtures/generate-certs.sh && docker compose up -d --wait"
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "dependencies": {
+    "@blazetrails/connection-pool": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "redis-client",
+      "ref": "v0.32.0",
+      "sha": "f26d0fdf7bf5f99add0448aa5e2d94069f58c6e0"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

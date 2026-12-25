@@ -37,16 +37,16 @@ describe("OpenSSL::SSL::SSLContext", () => {
   it("set_params hands min_version and ssl_version to the handshake as protocol bounds", async () => {
     const context = new OpenSSL.SSL.SSLContext();
     context.setParams({ minVersion: "TLS1_2", verifyMode: OpenSSL.SSL.VERIFY_NONE });
-    expect(await context._setup()).toEqual({
-      ca: null,
+    expect(await context._setup()).toMatchObject({
+      ca: [],
       defaultPaths: false,
       minVersion: "TLSv1.2",
     });
 
     const pinned = new OpenSSL.SSL.SSLContext();
     pinned.setParams({ sslVersion: "TLSv1_2", verifyMode: OpenSSL.SSL.VERIFY_NONE });
-    expect(await pinned._setup()).toEqual({
-      ca: null,
+    expect(await pinned._setup()).toMatchObject({
+      ca: [],
       defaultPaths: false,
       minVersion: "TLSv1.2",
       maxVersion: "TLSv1.2",

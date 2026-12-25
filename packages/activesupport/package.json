@@ -338,7 +338,8 @@
     "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/redis": "workspace:*",
-    "@blazetrails/vitest-matchers": "workspace:*"
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
   },
   "dependencies": {
     "@blazetrails/connection-pool": "workspace:*",

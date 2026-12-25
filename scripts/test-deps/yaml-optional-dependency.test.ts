@@ -250,8 +250,7 @@ describe("yaml optional dependency", () => {
   it("is imported for its values only by psych-yaml.ts", async () => {
     const importers: string[] = [];
     for (const pkg of LIBS) {
-      const manifest = await readFile(path.join(PACKAGES, pkg, "package.json"), "utf8");
-      if (YAML_PACKAGE in (JSON.parse(manifest).dependencies ?? {})) continue;
+      if (pkg === "parity") continue;
       const lib = path.join(PACKAGES, pkg, "lib");
       for (const file of await tsFiles(lib)) {
         if (`${pkg}/${file}` === "ruby-compat/psych-yaml.ts") continue;

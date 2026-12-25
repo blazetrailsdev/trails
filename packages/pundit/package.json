@@ -72,7 +72,8 @@
     "@blazetrails/thor": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
-    "@blazetrails/vitest-matchers": "workspace:*"
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
   },
   "engines": {
     "node": ">=26"

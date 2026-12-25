@@ -31,15 +31,6 @@ const ADDRESSABLE_NOT_CALLED_REASON =
 export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   {
     reason:
-      "`otp_secret` overrides the reader ActiveRecord generates for the column of that " +
-      "name (devise_two_factor/models/two_factor_authenticatable.rb:14-24). A column's " +
-      "reader keeps the column's own snake_case name in trails, so the port is " +
-      "`get otp_secret()` and an `otpSecret` would override nothing. PERMANENT.",
-    names: ["otp_secret"],
-    rubyFiles: ["models/two_factor_authenticatable.rb"],
-  },
-  {
-    reason:
       "`GeneratedRelationMethods#generate_method` (relation/delegation.rb:66-85) " +
       "`module_eval`s a delegator per scope onto a module every Relation subclass " +
       "includes. trails generates none: a delegated class method answers through " +
@@ -409,7 +400,7 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   {
     reason:
       "redis.rb:212-252 switches on the redis-rb version. trails ports the redis-rb 5 " +
-      "arm (`extract_subscribed_client(conn)` answers `conn`), which matches ioredis: " +
+      "arm (`extract_subscribed_client(conn)` answers `conn`), as `packages/redis` ports redis-rb 6: " +
       "it subscribes on the connection itself and has no inner raw client to write to. " +
       "The redis-rb 4 arm's `SubscribedClient#send_command` writes to `conn._client`, so it has no counterpart.",
     names: ["send_command"],
@@ -977,6 +968,33 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
       "other definition stay scored.",
     names: ["then"],
     rubyFiles: ["relation.rb"],
+  },
+  {
+    reason:
+      "PERMANENT: `Process.respond_to?(:fork)` is false in Node (docs/porting/runtime-facts.md), so " +
+      "`PIDCache` ports the arm for a Ruby without fork (pid_cache.rb:5-7), and these belong to the " +
+      "arm that watches `Process._fork` (pid_cache.rb:8-26).",
+    names: ["update!", "_fork"],
+    rubyFiles: ["pid_cache.rb"],
+    packages: ["redis-client"],
+  },
+  {
+    reason:
+      "PERMANENT: a Ruby Symbol is a JS string, so `RESP3::DUMP_TYPES` dumps `:GET` with " +
+      "`dumpString`, and `dump_symbol` (resp3.rb:124-132) has no value to answer for.",
+    names: ["dump_symbol"],
+    rubyFiles: ["ruby_connection/resp3.rb"],
+    packages: ["redis-client"],
+  },
+  {
+    reason:
+      "`alias_method :then, :with` (redis_client.rb:335, pooled.rb:53) lets a client or a " +
+      "pool stand in for a `ConnectionPool`. JavaScript calls an object's `then` when a " +
+      "promise resolves with it, so `await client` and an async function that returns a " +
+      "client would call `with` and hang. Call `with`. PERMANENT.",
+    names: ["then"],
+    rubyFiles: ["redis_client.rb", "pooled.rb"],
+    packages: ["redis-client"],
   },
   {
     reason:

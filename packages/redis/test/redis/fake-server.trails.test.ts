@@ -6,10 +6,10 @@ import {
   SubscriptionError,
   TimeoutError,
 } from "@blazetrails/redis";
-import type { Pipeline } from "@blazetrails/redis/client";
+import { RedisClient } from "@blazetrails/redis-client";
 import type { Subscription } from "@blazetrails/redis/subscribe.js";
 import { block } from "@blazetrails/ruby-compat/hash";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { RedisMock, type Session } from "../support/redis-mock.js";
 
 type Handler = (command: string[], session: Session) => string | null;
@@ -31,12 +31,9 @@ describe("Client against a scripted server", () => {
           await session.read(2);
         }
         const name = command[0].toLowerCase();
-        const reply =
-          name === "info"
-            ? "$0\r\n\r\n"
-            : ["select", "client", "auth"].includes(name)
-              ? "+OK\r\n"
-              : handler(command, session);
+        const reply = ["select", "client", "auth"].includes(name)
+          ? "+OK\r\n"
+          : handler(command, session);
         if (reply != null) session.write(reply);
       }
     };
@@ -92,6 +89,47 @@ describe("Client against a scripted server", () => {
     );
   });
 
+  it("names the server in the errors it raises", async () => {
+    await serve(
+      ([name], session) => {
+        if (name === "quit") session.close();
+        return name === "get" || name === "quit" ? null : "-ERR no\r\n";
+      },
+      async (port) => {
+        const r = client(port);
+        const at = `(redis://127.0.0.1:${port})`;
+        await expect(r.set("a", 1)).rejects.toThrow(`ERR no ${at}`);
+        await expect(r.pipelined((p) => p.set("a", 1))).rejects.toThrow(`ERR no ${at}`);
+        await expect(r.multi((m) => m.set("a", 1))).rejects.toThrow(`ERR no ${at}`);
+        const [reply] = await r.pipelined({ exception: false }, (p) => p.set("a", 1));
+        expect((reply as Error).message).toBe(`ERR no ${at}`);
+        await expect(r.get("a")).rejects.toThrow(`Waited 0.2 seconds ${at}`);
+        await expect(r.call("quit")).rejects.toThrow(at);
+      },
+    );
+    await expect(client(1).ping()).rejects.toThrow("(redis://127.0.0.1:1)");
+  });
+
+  it("connects with the prelude alone and warns once when HELLO is unknown", async () => {
+    const commands: string[] = [];
+    const write = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    onTestFinished(() => write.mockRestore());
+    await serve(
+      ([name]) => {
+        commands.push(name.toLowerCase());
+        return name.toLowerCase() === "ping" ? "+PONG\r\n" : "-ERR unknown command 'HELLO'\r\n";
+      },
+      async (port) => {
+        const redis = new Redis({ host: "127.0.0.1", port, timeout: 0.2 });
+        clients.push(redis);
+        expect(await redis.ping()).toBe("PONG");
+      },
+    );
+    expect(commands).toEqual(["hello", "ping"]);
+    const lines = write.mock.calls.map(([chunk]) => String(chunk)).join("");
+    expect(lines).toMatch(/^[^\n]*falling back to RESP2[^\n]*\n$/);
+  });
+
   it("raises the first queue-time error of a MULTI", async () => {
     await serve(
       (command) => {
@@ -132,7 +170,7 @@ describe("Client against a scripted server", () => {
           "a",
           block(() => {}),
         );
-        await expect(subscribed).rejects.toMatchObject({ klass: "RedisClient::ProtocolError" });
+        await expect(subscribed).rejects.toBeInstanceOf(RedisClient.ProtocolError);
         await expect(subscribed).rejects.toThrow(`"f" (redis://127.0.0.1:${port})`);
       },
     );
@@ -204,76 +242,5 @@ describe("Client against a scripted server", () => {
         expect(blpops).toBe(1);
       },
     );
-  });
-
-  let drop: () => void;
-
-  async function watched(
-    replies: Record<string, string | null>,
-    block: (transaction: Pipeline) => unknown,
-  ): Promise<[unknown, string[]]> {
-    const sent: string[] = [];
-    let result: unknown;
-    await serve(
-      (command, session) => {
-        const name = command[0].toLowerCase();
-        sent.push(name);
-        drop = () => session.close();
-        const reply = name in replies ? replies[name] : "+OK\r\n";
-        if (reply == null) session.close();
-        return reply;
-      },
-      async (port) => {
-        result = await client(port)
-          ._client.multi({ watch: ["k"] }, block)
-          .catch((error: unknown) => error);
-      },
-    );
-    return [result, sent];
-  }
-
-  it("runs a watched MULTI on the connection that sent WATCH", async () => {
-    const [result, sent] = await watched({ get: "+QUEUED\r\n", exec: "*1\r\n$1\r\n1\r\n" }, (t) =>
-      t.callV(["get", "a"]),
-    );
-    expect(result).toEqual(["1"]);
-    expect(sent).toEqual(["watch", "multi", "get", "exec"]);
-    expect(connections).toBe(1);
-  });
-
-  it("does not reconnect when a watched MULTI loses its connection", async () => {
-    const [result] = await watched({ multi: null }, (t) => t.callV(["get", "a"]));
-    expect(result).toBeInstanceOf(ConnectionError);
-    expect(connections).toBe(1);
-  });
-
-  it("does not reconnect when the connection drops inside the watched block", async () => {
-    const [result, sent] = await watched({}, async (t) => {
-      const r = clients.at(-1)!;
-      drop();
-      while (r.isConnected()) await new Promise((resolve) => setTimeout(resolve, 5));
-      t.callV(["get", "a"]);
-    });
-    expect(result).toBeInstanceOf(ConnectionError);
-    expect(sent).toEqual(["watch"]);
-    expect(connections).toBe(1);
-  });
-
-  it("sends MULTI and EXEC for an empty watched transaction", async () => {
-    const [result, sent] = await watched({ exec: "*0\r\n" }, () => {});
-    expect(result).toEqual([]);
-    expect(sent).toEqual(["watch", "multi", "exec"]);
-  });
-
-  it("answers nil for an empty watched transaction whose key changed", async () => {
-    const [result] = await watched({ exec: "*-1\r\n" }, () => {});
-    expect(result).toBeNull();
-  });
-
-  it("unwatches after the watched block raises", async () => {
-    const error = new Error("boom");
-    const [result, sent] = await watched({}, () => Promise.reject(error));
-    expect(result).toBe(error);
-    expect(sent).toEqual(["watch", "unwatch"]);
   });
 });

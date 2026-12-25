@@ -1080,6 +1080,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/actionpack:
     dependencies:
@@ -1141,6 +1144,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
       vite:
         specifier: ^8.0.0
         version: 8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.6.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
@@ -1245,6 +1251,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
       typescript:
         specifier: 7.1.1-rc
         version: 7.1.1-rc(patch_hash=b0cc6a53462839f5c736431a258a457856e53bab9673c27767d9ab62eda7da47)
@@ -1356,6 +1365,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
       mysql2:
         specifier: ^3.26.0
         version: 3.27.0(@types/node@26.6.12)
@@ -1521,6 +1533,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/addressable:
     dependencies:
@@ -1562,6 +1577,10 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/autolink:
     dependencies:
@@ -1746,6 +1765,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/crass:
     dependencies:
@@ -1860,6 +1882,9 @@ importers:
       '@types/jsdom':
         specifier: 28.0.1
         version: 28.0.1
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
       jsdom:
         specifier: 29.1.1
         version: 29.1.1(@noble/hashes@2.5.0)
@@ -1900,6 +1925,9 @@ importers:
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../trails-tsc
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/devise-invitable:
     dependencies:
@@ -1967,6 +1995,9 @@ importers:
       '@types/jsdom':
         specifier: 28.0.1
         version: 28.0.1
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
       jsdom:
         specifier: 29.1.1
         version: 29.1.1(@noble/hashes@2.5.0)
@@ -2013,6 +2044,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
       playwright:
         specifier: ^1.66.1
         version: 1.66.1
@@ -2074,6 +2108,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/devise-two-factor:
     dependencies:
@@ -2149,6 +2186,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/et-orbi:
     dependencies:
@@ -2221,6 +2261,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/globalid:
     dependencies:
@@ -2298,6 +2341,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
       wasm-vips:
         specifier: 0.0.20
         version: 0.0.20
@@ -2548,6 +2594,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/mail:
     dependencies:
@@ -2829,6 +2878,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/orm-adapter:
     dependencies:
@@ -3076,6 +3128,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/raabro:
     dependencies:
@@ -3278,6 +3333,9 @@ importers:
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/rack-timeout:
     dependencies:
@@ -3344,6 +3402,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/rake:
     dependencies:
@@ -3363,12 +3424,28 @@ importers:
 
   packages/redis:
     dependencies:
+      '@blazetrails/redis-client':
+        specifier: workspace:*
+        version: link:../redis-client
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
-      ioredis:
-        specifier: 6.2.0
-        version: 6.2.0(supports-color@10.2.2)
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+
+  packages/redis-client:
+    dependencies:
+      '@blazetrails/connection-pool':
+        specifier: workspace:*
+        version: link:../connection-pool
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
     devDependencies:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
@@ -3410,6 +3487,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/rotp:
     dependencies:
@@ -3786,6 +3866,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/trails-tsc:
     dependencies:
@@ -4080,6 +4163,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/vite-plugin-trails:
     dependencies:
@@ -4111,6 +4197,9 @@ importers:
       '@blazetrails/devise-i18n':
         specifier: workspace:*
         version: link:../devise-i18n
+      '@blazetrails/pagy':
+        specifier: workspace:*
+        version: link:../pagy
       '@blazetrails/trails-i18n':
         specifier: workspace:*
         version: link:../trails-i18n
@@ -4163,6 +4252,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
       vite:
         specifier: ^8.0.0
         version: 8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.6.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
@@ -4603,6 +4695,9 @@ importers:
       '@blazetrails/redis':
         specifier: workspace:*
         version: link:../../packages/redis
+      '@blazetrails/redis-client':
+        specifier: workspace:*
+        version: link:../../packages/redis-client
       '@blazetrails/responders':
         specifier: workspace:*
         version: link:../../packages/responders
@@ -6128,9 +6223,6 @@ packages:
     engines: {node: '>=20.9.0'}
     cpu: [x64]
     os: [win32]
-
-  '@ioredis/commands@2.4.0':
-    resolution: {integrity: sha512-fyu7ZM5RvtsYZ3pz4DFlPqSGB3aoVD9ir0vL6/TLtRo8EMuC7f0Z+qGBskDkUL/gJs5fzelxityZAfNNUCrVrQ==}
 
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
@@ -7998,10 +8090,6 @@ packages:
     resolution: {integrity: sha512-ZySD7Nf91aLB0RxL4KGrKHBXl7Eds1DAmEdcoVawXnLD7SDhpNgtuII2aAkg7a7QS41jxPSZ17p4VdGnMHk3MQ==}
     engines: {node: '>=0.4.0'}
 
-  denque@2.1.0:
-    resolution: {integrity: sha512-HVQE3AAb/pxF8fQAoiqpvg9i3evqug3hoiwakOyZAwJm+6vZehbkYXZ0l4JxS+I3QxM97v5aaRNhj8v5oBhekw==}
-    engines: {node: '>=0.10'}
-
   depd@2.0.0:
     resolution: {integrity: sha512-g7nH6P6dyDioJogAAGprGpCtVImJhpPk/roCzdb3fIh61/s/nPsfR6onyMwkCAR/OlC3yBC0lESvUoQEAssIrw==}
     engines: {node: '>= 0.8'}
@@ -8664,10 +8752,6 @@ packages:
 
   invariant@2.2.4:
     resolution: {integrity: sha512-phJfQVBuaJM5raOpJjSfkiD6BpbCE4Ns//LaXl6wGYtUBY83nWS6Rf9tXm2e8VaK60JEjYldbPif/A2B1C2gNA==}
-
-  ioredis@6.2.0:
-    resolution: {integrity: sha512-83CkI1bvtxX/Cw02kXUpLe4vrc5UX1N4q3iQawwXTiM2/+G0zSzkvUrTxn8fW4dCuWe5yDOd/HoYfmGLtk4Nfg==}
-    engines: {node: '>=20.0.0'}
 
   is-core-module@2.16.2:
     resolution: {integrity: sha512-evOr8xfXKxE6qSR0hSXL2r3sd7ALj8+7jQEUvPYcm5sgZFdJ+AYzT6yNmJenvIYQBgIGwfwz08sL8zoL7yq2BA==}
@@ -9729,10 +9813,6 @@ packages:
     resolution: {integrity: sha512-9u/sniCrY3D5WdsERHzHE4G2YCXqoG5FTHUiCC4SIbr6XcLZBY05ya9EKjYek9O5xOAwjGq+1JdGBAS7Q9ScoA==}
     engines: {node: '>= 6'}
 
-  redis-errors@1.2.0:
-    resolution: {integrity: sha512-1qny3OExCf0UvUV/5wpYKf2YwPcOqXzkwKKSmKHiE6ZMQs5heeE/c8eXK+PNllPvmjgAbfnsbpkGZWy8cBpn9w==}
-    engines: {node: '>=4'}
-
   regenerate-unicode-properties@10.2.2:
     resolution: {integrity: sha512-m03P+zhBeQd1RGnYxrGyDAPpWX/epKirLrp8e3qevZdVkKtnCrjjWczIbYc8+xd6vcTStVlqfycTx1KR4LOr0g==}
     engines: {node: '>=4'}
@@ -9968,9 +10048,6 @@ packages:
   stacktrace-parser@0.1.11:
     resolution: {integrity: sha512-WjlahMgHmCJpqzU8bIBy4qtsZdU9lRlcZE3Lvyej6t4tuOuv1vk57OW3MBrj6hXBFx/nNoC9MPMTcr5YA7NQbg==}
     engines: {node: '>=6'}
-
-  standard-as-callback@2.1.0:
-    resolution: {integrity: sha512-qoRRSyROncaz1z0mvYqIE4lCd9p2R90i6GxW3uZv5ucSu8tU7B5HXUP1gG8pVZsYNVaXjk8ClXHPttLyxAL48A==}
 
   statuses@1.5.0:
     resolution: {integrity: sha512-OpZ3zP+jT1PI7I8nemJX4AKmAX070ZkYPVWV/AaKTJl+tXCTGyVdC1a4SL8RUQYEwk/f34ZX8UTykN68FwrqAA==}
@@ -12521,8 +12598,6 @@ snapshots:
   '@img/sharp-win32-x64@0.35.5':
     optional: true
 
-  '@ioredis/commands@2.4.0': {}
-
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
   '@isaacs/ttlcache@1.4.1': {}
@@ -14395,8 +14470,6 @@ snapshots:
 
   delayed-stream@1.0.0: {}
 
-  denque@2.1.0: {}
-
   depd@2.0.0: {}
 
   dequal@2.0.3: {}
@@ -15377,16 +15450,6 @@ snapshots:
   invariant@2.2.4:
     dependencies:
       loose-envify: 1.4.0
-
-  ioredis@6.2.0(supports-color@10.2.2):
-    dependencies:
-      '@ioredis/commands': 2.4.0
-      debug: 4.4.3(supports-color@10.2.2)
-      denque: 2.1.0
-      redis-errors: 1.2.0
-      standard-as-callback: 2.1.0
-    transitivePeerDependencies:
-      - supports-color
 
   is-core-module@2.16.2:
     dependencies:
@@ -16715,8 +16778,6 @@ snapshots:
       string_decoder: 1.3.0
       util-deprecate: 1.0.2
 
-  redis-errors@1.2.0: {}
-
   regenerate-unicode-properties@10.2.2:
     dependencies:
       regenerate: 1.4.2
@@ -17024,8 +17085,6 @@ snapshots:
   stacktrace-parser@0.1.11:
     dependencies:
       type-fest: 0.7.1
-
-  standard-as-callback@2.1.0: {}
 
   statuses@1.5.0: {}
 

@@ -1,4 +1,5 @@
-import { type Redis, RedisClientError } from "@blazetrails/redis";
+import type { Redis } from "@blazetrails/redis";
+import { RedisClient } from "@blazetrails/redis-client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Client } from "../helper.js";
 import { assertRaises, Himport } from "../lint/himport.js";
@@ -18,8 +19,8 @@ describe.runIf(process.env.REDIS_URL)("TestHimport", () => {
     await t.teardown();
   });
 
-  const commandError = (error: RedisClientError) =>
-    error.klass === "RedisClient::CommandError" ? error : null;
+  const commandError = (error: unknown) =>
+    error instanceof RedisClient.CommandError ? error : null;
 
   Himport(t);
 
@@ -174,11 +175,11 @@ describe.runIf(process.env.REDIS_URL)("TestHimport", () => {
       const results = (await r().pipelined({ exception: false }, (pipeline) => {
         pipeline.himportPrepare("dupfs", ["f1", "f1"]);
         pipeline.himportSet("k1", "dupfs", ["v", "v"]);
-      })) as RedisClientError[];
+      })) as Error[];
 
-      expect(commandError(results[0])).toBeInstanceOf(RedisClientError);
+      expect(commandError(results[0])).toBeInstanceOf(RedisClient.CommandError);
       expect(results[0].message).toMatch(/duplicate field/);
-      expect(commandError(results[1])).toBeInstanceOf(RedisClientError);
+      expect(commandError(results[1])).toBeInstanceOf(RedisClient.CommandError);
       expect(results[1].message).toMatch(/no such fieldset/);
     }));
 });

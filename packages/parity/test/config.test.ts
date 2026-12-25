@@ -198,7 +198,7 @@ describe("package sources and marks", () => {
 
 const HELD: Record<string, [Iterable<string>, string]> = {
   inlinedFromBucket: [INLINED_FROM_PACKAGES, "arel csshttprequest rack-contrib"],
-  testGates: [GATE_ENFORCED_PACKAGES, "activerecord"],
+  testGates: [GATE_ENFORCED_PACKAGES, "activerecord redis-client"],
   armThrow: [
     ARM_THROW,
     `abstractcontroller actioncable actioncontroller actiondispatch actionpackversion
@@ -208,7 +208,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      did-you-mean globalid hashie i18n letter-opener letter-opener-web lines lograge
      logstash-event mysql2 oauth2 omniauth omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pg pundit rack rack-attack rack-contrib
-     rack-openid rack-session rack-test rack-timeout rails-email-validator redis responders
+     rack-openid rack-session rack-test rack-timeout rails-email-validator redis redis-client responders
      rotp sanitize snaky-hash sqlite3 strong-migrations thor trails-i18n trailties useragent
      warden`,
   ],
@@ -217,7 +217,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
     `abstractcontroller actioncable actioncontroller actiondispatch actionview activemodel
      activerecord activesupport arel bcrypt builder chronic connection-pool csshttprequest
      did-you-mean et-orbi fugit globalid listen marcel mini-magick raabro rack rack-contrib
-     rails-dom-testing trailties useragent zeitwerk`,
+     rails-dom-testing redis-client trailties useragent zeitwerk`,
   ],
   extraSurface: [
     GATED_PACKAGES,
@@ -229,7 +229,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      logstash-event marcel mini-magick oauth2 omniauth omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pg pundit raabro rack rack-attack rack-cache
      rack-contrib rack-openid rack-session rack-test rack-timeout rackup rails-dom-testing
-     rails-email-validator redis responders rotp ruby-compat sanitize snaky-hash
+     rails-email-validator redis redis-client responders rotp ruby-compat sanitize snaky-hash
      strong-migrations thor trails-i18n useragent warden zeitwerk`,
   ],
   inlinedFromTags: [
@@ -240,7 +240,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      devise-two-factor hashie i18n letter-opener letter-opener-web lines lograge
      logstash-event oauth2 omniauth omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pundit rack rack-attack rack-contrib
-     rack-openid rack-test rack-timeout rails-email-validator redis responders rotp sanitize
+     rack-openid rack-test rack-timeout rails-email-validator redis redis-client responders rotp sanitize
      snaky-hash strong-migrations thor trails-i18n trailties useragent warden`,
   ],
 };

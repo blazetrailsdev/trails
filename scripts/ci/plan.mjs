@@ -128,7 +128,14 @@ export const PACKAGE_GATES = {
     "warden",
     "dalli",
   ],
-  actioncable_affected: ["actioncable", "redis", "rack-attack", "activesupport", "dalli"],
+  actioncable_affected: [
+    "actioncable",
+    "redis",
+    "redis-client",
+    "rack-attack",
+    "activesupport",
+    "dalli",
+  ],
 };
 
 const OWN_EDGES = ["dependencies", "devDependencies", "peerDependencies"];
@@ -512,6 +519,11 @@ export const LANES = {
     run: (c) => c.s3PublicRole && (!c.pr || !c.fork) && activestorage(c),
   },
   "actioncable-redis-tests": {
+    gate: "actioncable_affected",
+    sat: "actioncable",
+    run: (c) => actioncable(c),
+  },
+  "redis-client-tests": {
     gate: "actioncable_affected",
     sat: "actioncable",
     run: (c) => actioncable(c),

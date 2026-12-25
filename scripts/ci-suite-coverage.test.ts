@@ -2340,6 +2340,7 @@ describe("CI runs every tooling test suite", () => {
       "activestorage-cloud-tests": "activestorage",
       "activestorage-s3-public-tests": "activestorage",
       "actioncable-redis-tests": "actioncable",
+      "redis-client-tests": "actioncable",
       "actioncable-postgres-tests": "actioncable",
     };
     for (const job of ["standalone-ar-install", "generated-app-tests"]) {

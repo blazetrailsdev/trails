@@ -1,5 +1,6 @@
 import { createConnection } from "node:net";
-import { RedisClientConnectionError, Redis, SubscriptionError } from "@blazetrails/redis";
+import { RedisClient } from "@blazetrails/redis-client";
+import { Redis, SubscriptionError } from "@blazetrails/redis";
 import type { Subscription } from "@blazetrails/redis/subscribe.js";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { Queue } from "@blazetrails/ruby-compat/queue";
@@ -32,7 +33,7 @@ describe.runIf(process.env.REDIS_URL)("TestPublishSubscribe", () => {
       try {
         if (!(await thread.join(2))) console.warn("leaked thread");
       } catch (error) {
-        if (!(error instanceof RedisClientConnectionError)) throw error;
+        if (!(error instanceof RedisClient.ConnectionError)) throw error;
       }
     }
   });

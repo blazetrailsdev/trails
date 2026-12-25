@@ -34,8 +34,8 @@
     "!dist/**/*.d.ts.map"
   ],
   "dependencies": {
-    "@blazetrails/ruby-compat": "workspace:*",
-    "ioredis": "6.2.0"
+    "@blazetrails/redis-client": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
   },
   "devDependencies": {
     "@blazetrails/vitest-matchers": "workspace:*",

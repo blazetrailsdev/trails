@@ -6,7 +6,7 @@ import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
-import type { Block } from "../client.js";
+import type { Block } from "@blazetrails/redis-client";
 import type { CommandHost, Key } from "../commands.js";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Keys, type ScanOptions } from "./keys.js";

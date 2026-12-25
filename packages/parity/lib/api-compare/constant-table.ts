@@ -110,6 +110,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   csshttprequest: { siblings: true },
   "rack-timeout": { root: "Rack", siblings: true },
   redis: { root: "Redis" },
+  "redis-client": { root: "RedisClient", siblings: true },
   dalli: { root: "Dalli", siblings: true },
   "rack-proxy": { root: "Rack", siblings: true },
   "rack-session": { root: "Rack::Session", siblings: true },

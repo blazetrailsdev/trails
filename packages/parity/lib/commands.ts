@@ -35,6 +35,7 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   "parity:explain": { module: "explain.ts" },
   "rails:find": { module: "rails-find.ts" },
   "parity:comparison": { module: "comparison.ts" },
+  "parity:comparison:scopes": { module: "comparison-scopes.ts" },
   "parity:guards": { module: "guards.ts" },
   "parity:staged": { module: "staged.ts" },
   "parity:pre-push": { module: "pre-push.ts" },

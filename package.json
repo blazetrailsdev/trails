@@ -36,6 +36,7 @@
     "parity:api": "parity api",
     "parity:changed": "parity changed",
     "parity:comparison": "parity comparison",
+    "parity:comparison:scopes": "parity comparison:scopes",
     "parity:api:drift": "parity api:drift",
     "parity:api:extra": "parity api:extra",
     "parity:api:privates": "parity api:privates",

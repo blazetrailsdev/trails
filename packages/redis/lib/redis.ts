@@ -1,3 +1,4 @@
+import { type Block, RedisClient, type SentinelConfigOptions } from "@blazetrails/redis-client";
 import { include, rbCallSuper, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
@@ -6,7 +7,7 @@ import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
 import { Monitor } from "@blazetrails/ruby-compat/monitor";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
-import { type Block, Client, RedisClientError } from "./client.js";
+import { Client } from "./client.js";
 import { Commands, type AllCommands, type Key } from "./commands.js";
 import { CommandError, SubscriptionError } from "./errors.js";
 import { PipelinedConnection } from "./pipeline.js";
@@ -33,6 +34,7 @@ export type RedisOptions = Record<string, unknown> & {
   reconnectAttempts?: number | number[];
   inheritSocket?: boolean;
   himportAutoPrepare?: boolean;
+  driverInfo?: string | string[] | false;
   name?: string;
   ssl?: boolean;
   sslParams?: Record<string, unknown>;
@@ -77,7 +79,7 @@ export class Redis {
   /** @internal */
   _subscriptionClient: SubscribedClient | null;
   /** @internal */
-  _client: Client;
+  _client: RedisClient;
 
   constructor(options: RedisOptions = {}) {
     this._monitor = new Monitor();
@@ -103,8 +105,8 @@ export class Redis {
     return await this.synchronize((client) => client.disableReconnection(block));
   }
 
-  isConnected(): boolean {
-    return this._client.isConnected() || this._subscriptionClient != null;
+  async isConnected(): Promise<boolean> {
+    return (await this._client.isConnected()) || this._subscriptionClient != null;
   }
 
   close(): void {
@@ -139,7 +141,7 @@ export class Redis {
         }),
       )) as unknown[];
     } catch (error) {
-      if (!(error instanceof RedisClientError)) throw error;
+      if (!(error instanceof RedisClient.Error)) throw error;
       Client.translateErrorBang(error);
     }
   }
@@ -236,38 +238,38 @@ export class Redis {
   }
 
   /** @internal */
-  private buildClient(): Client {
+  private buildClient(): RedisClient {
     const client = this.initializeClient(this._options);
-    if (this._inheritSocket) client.inheritSocketBang();
+    if (this._inheritSocket) (client as Client).inheritSocketBang();
     return client;
   }
 
   /** @internal */
-  private initializeClient(options: RedisOptions): Client {
+  private initializeClient(options: RedisOptions): RedisClient {
     if (Object.hasOwn(options, "cluster")) {
       throw new RuntimeError("Redis Cluster support was moved to the `redis-clustering` gem.");
     }
 
     if (Object.hasOwn(options, "sentinels")) {
-      return Client.sentinel(options).newClient();
+      return Client.sentinel(options as SentinelConfigOptions).newClient();
     } else {
       return Client.config(options).newClient();
     }
   }
 
   /** @internal */
-  synchronize<T>(block: (client: Client) => T | Promise<T>): Promise<T> {
+  synchronize<T>(block: (client: RedisClient) => T | Promise<T>): Promise<T> {
     return Promise.resolve(
       this._monitor.synchronize(() => this.withProtocolFallback(() => block(this._client))),
     );
   }
 
   /** @internal */
-  async sendCommand<T = unknown>(command: unknown[], block?: Block): Promise<T> {
+  async sendCommand<T = unknown>(command: unknown[], block?: Block | null): Promise<T> {
     try {
       return (await this.synchronize((client) => client.callV(command, block))) as T;
     } catch (error) {
-      if (!(error instanceof RedisClientError)) throw error;
+      if (!(error instanceof RedisClient.Error)) throw error;
       Client.translateErrorBang(error);
     }
   }
@@ -276,14 +278,14 @@ export class Redis {
   async sendBlockingCommand<T = unknown>(
     command: unknown[],
     timeout: number | null,
-    block?: Block,
+    block?: Block | null,
   ): Promise<T> {
     try {
       return (await this.synchronize((client) =>
         client.blockingCallV(timeout, command, block),
       )) as T;
     } catch (error) {
-      if (!(error instanceof RedisClientError)) throw error;
+      if (!(error instanceof RedisClient.Error)) throw error;
       Client.translateErrorBang(error);
     }
   }
@@ -295,7 +297,7 @@ export class Redis {
         return await block();
       } catch (error) {
         if (
-          error instanceof RedisClientError &&
+          error instanceof RedisClient.Error &&
           Number(this._options.protocol ?? 3) === 3 &&
           Client.isResp3Unsupported(error)
         ) {

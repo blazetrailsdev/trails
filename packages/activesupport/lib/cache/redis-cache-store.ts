@@ -8,7 +8,7 @@ import { rbCmpint } from "@blazetrails/ruby-compat/comparable";
 import { Gem } from "@blazetrails/ruby-compat/gem";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { prepend, type Included } from "@blazetrails/ruby-compat/include";
-import { rbInspect, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbModName, rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { ActiveSupport } from "../namespaces.js";
 import { wrap } from "../core-ext/array/wrap.js";
@@ -139,7 +139,7 @@ export class RedisCacheStore extends Store implements CacheStore {
     const redis = (redisOptions as { redis?: unknown }).redis;
 
     const alreadyPool =
-      (redis != null && (redis as object).constructor === ConnectionPool) ||
+      (redis != null && redis.constructor === ConnectionPool) ||
       (rbObjRespondTo(redis, "wrappedPool") &&
         (redis as Wrapper).wrappedPool().constructor === ConnectionPool);
 
@@ -500,7 +500,7 @@ const FAILSAFE_ERRORS: readonly (abstract new (...args: never[]) => Error)[] = O
   RedisGem.BaseError,
   ConnectionPool.Error,
   ConnectionPool.TimeoutError,
-  RedisGem.RedisClientError,
+  TopLevel.RedisClient!.Error,
 ]);
 
 ActiveSupport.Cache.RedisCacheStore = RedisCacheStore;

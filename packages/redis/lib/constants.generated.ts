@@ -26,9 +26,10 @@ import * as m23 from "./keyspace-notifications/channels.js";
 import * as m24 from "./keyspace-notifications/manager.js";
 import * as m25 from "./keyspace-notifications/notification.js";
 import * as m26 from "./keyspace-notifications/parser.js";
-import * as m27 from "./pipeline.js";
-import * as m28 from "./redis.js";
-import * as m29 from "./subscribe.js";
+import * as m27 from "./lib-identity.js";
+import * as m28 from "./pipeline.js";
+import * as m29 from "./redis.js";
+import * as m30 from "./subscribe.js";
 
 defineConstants([
   [() => m20, "BaseConnectionError", "Redis::BaseConnectionError"],
@@ -55,11 +56,11 @@ defineConstants([
   [() => m17, "Strings", "Redis::Commands::Strings"],
   [() => m18, "Transactions", "Redis::Commands::Transactions"],
   [() => m20, "ConnectionError", "Redis::ConnectionError"],
-  [() => m28, "Deprecated", "Redis::Deprecated"],
+  [() => m29, "Deprecated", "Redis::Deprecated"],
   [() => m19, "Distributed", "Redis::Distributed"],
   [() => m19, "CannotDistribute", "Redis::Distributed::CannotDistribute"],
-  [() => m27, "Future", "Redis::Future"],
-  [() => m27, "FutureNotReady", "Redis::FutureNotReady"],
+  [() => m28, "Future", "Redis::Future"],
+  [() => m28, "FutureNotReady", "Redis::FutureNotReady"],
   [() => m21, "HashRing", "Redis::HashRing"],
   [() => m20, "InheritedError", "Redis::InheritedError"],
   [() => m20, "InvalidClientOptionError", "Redis::InvalidClientOptionError"],
@@ -70,16 +71,17 @@ defineConstants([
   [() => m25, "Notification", "Redis::KeyspaceNotifications::Notification"],
   [() => m22, "ParseError", "Redis::KeyspaceNotifications::ParseError"],
   [() => m26, null, "Redis::KeyspaceNotifications::Parser"],
-  [() => m27, "MultiConnection", "Redis::MultiConnection"],
-  [() => m27, "MultiFuture", "Redis::MultiFuture"],
+  [() => m27, "LibIdentity", "Redis::LibIdentity"],
+  [() => m28, "MultiConnection", "Redis::MultiConnection"],
+  [() => m28, "MultiFuture", "Redis::MultiFuture"],
   [() => m20, "NoScriptError", "Redis::NoScriptError"],
   [() => m20, "OutOfMemoryError", "Redis::OutOfMemoryError"],
   [() => m20, "PermissionError", "Redis::PermissionError"],
-  [() => m27, "PipelinedConnection", "Redis::PipelinedConnection"],
+  [() => m28, "PipelinedConnection", "Redis::PipelinedConnection"],
   [() => m20, "ProtocolError", "Redis::ProtocolError"],
   [() => m20, "ReadOnlyError", "Redis::ReadOnlyError"],
-  [() => m29, "SubscribedClient", "Redis::SubscribedClient"],
-  [() => m29, "Subscription", "Redis::Subscription"],
+  [() => m30, "SubscribedClient", "Redis::SubscribedClient"],
+  [() => m30, "Subscription", "Redis::Subscription"],
   [() => m20, "SubscriptionError", "Redis::SubscriptionError"],
   [() => m20, "TimeoutError", "Redis::TimeoutError"],
   [() => m20, "WrongTypeError", "Redis::WrongTypeError"],

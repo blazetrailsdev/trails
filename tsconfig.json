@@ -68,6 +68,8 @@
     { "path": "packages/rack-timeout" },
     { "path": "packages/rack-timeout/tsconfig.test.json" },
     { "path": "packages/rack-cors" },
+    { "path": "packages/redis-client" },
+    { "path": "packages/redis-client/tsconfig.test.json" },
     { "path": "packages/redis" },
     { "path": "packages/redis/tsconfig.test.json" },
     { "path": "packages/rack-attack" },

@@ -47,6 +47,7 @@ const ZERO_WITHOUT_A_ROW: ReadonlySet<string> = new Set([
   "promise-count-mark.json",
   "rails-test-name-parity-mark.json",
   "returns-block-mark.json",
+  "scoped-verdicts-mark.json",
   "unexported-mark.json",
 ]);
 

@@ -6017,6 +6017,39 @@ describe(
   () => {
     const RUBY_SCRIPT = path.join(HERE, "../../lib/api-compare/extract-ruby-api.rb");
 
+    it("reads `Const.include(Mod)` in the body that defines Const", () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "const-include-rb-"));
+      try {
+        fs.writeFileSync(
+          path.join(dir, "client.rb"),
+          `
+          class RedisClient
+            ConnectionError = Class.new(StandardError)
+            ReadOnlyError = Class.new(ConnectionError)
+            ReadOnlyError.include(HasCommand)
+            ReadOnlyError.include(HasCode)
+            Elsewhere.include(HasCode)
+          end
+        `,
+        );
+        const driver = `
+        require_relative ${JSON.stringify(RUBY_SCRIPT)}
+        require "json"
+        ex = ApiExtractor.new
+        ex.process_file(File.join(${JSON.stringify(dir)}, "client.rb"), ${JSON.stringify(dir)})
+        puts JSON.generate(ex.classes.transform_values { |info| info[:includes] })
+      `;
+        const out = JSON.parse(execFileSync("ruby", ["-e", driver], { encoding: "utf-8" }));
+        expect(out).toEqual({
+          RedisClient: [],
+          "RedisClient::ConnectionError": [],
+          "RedisClient::ReadOnlyError": ["HasCommand", "HasCode"],
+        });
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
     it("records an include inside `included do` as an included-hook mixin", () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "included-rb-"));
       try {

@@ -124,4 +124,56 @@ describe("parity api over a loaded config root", () => {
       await rm(skipRoot, { recursive: true, force: true });
     }
   }, 60_000);
+
+  it("credits a column reader's override under the column's own name", async () => {
+    const readerRoot = await mkdtemp(path.join(tmpdir(), "parity-config-reader-"));
+    try {
+      await cp(root, readerRoot, { recursive: true });
+      await rm(path.join(readerRoot, "parity"), { recursive: true, force: true });
+      await writeFile(
+        path.join(readerRoot, "vendor/fixture-gem/lib/fixture_gem/farewell.rb"),
+        `module FixtureGem
+  module Farewell
+    def wave_count
+      self[:wave_count] || 1
+    end
+
+    def last_wave
+      1
+    end
+  end
+end
+`,
+      );
+      await writeFile(
+        path.join(readerRoot, "packages/fixture-gem/lib/farewell.ts"),
+        `declare const classModule: unique symbol;
+
+export class Farewell {
+  static readonly [classModule] = true;
+  declare get: (name: string) => number | null;
+
+  get wave_count(): number {
+    return this.get("wave_count") ?? 1;
+  }
+
+  get last_wave(): number {
+    return 1;
+  }
+}
+`,
+      );
+
+      await parityApi([], readerRoot);
+
+      const { results } = JSON.parse(
+        await readFile(path.join(readerRoot, "parity", "output", "api-comparison.json"), "utf-8"),
+      ) as { results: unknown[] };
+      expect(results[0]).toMatchObject({ matched: 3, missing: 1 });
+      expect(JSON.stringify(results[0])).toContain("last_wave");
+      expect(JSON.stringify(results[0])).not.toContain("wave_count");
+    } finally {
+      await rm(readerRoot, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

@@ -3,6 +3,7 @@
   "compilerOptions": {
     "composite": false,
     "noEmit": true,
+    "types": ["node"],
     "paths": {
       "@blazetrails/activerecord/enum": ["../lib/enum.ts"],
       "@blazetrails/activerecord/connection-adapters/*.js": ["../lib/connection-adapters/*.ts"],
@@ -85,6 +86,7 @@
       "@blazetrails/bcrypt": ["../../bcrypt/lib/index.ts"],
       "@blazetrails/connection-pool": ["../../connection-pool/lib/index.ts"],
       "@blazetrails/redis": ["../../redis/lib/index.ts"],
+      "@blazetrails/redis-client": ["../../redis-client/lib/index.ts"],
       "@blazetrails/date": ["../../date/lib/index.ts"],
       "@blazetrails/tzinfo": ["../../tzinfo/lib/index.ts"],
       "@blazetrails/did-you-mean": ["../../did-you-mean/lib/index.ts"],

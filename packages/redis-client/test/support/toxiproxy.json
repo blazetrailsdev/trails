@@ -1,0 +1,45 @@
+[
+  { "name": "redis", "upstream": "127.0.0.1:16380", "listen": "127.0.0.1:16379", "enabled": true },
+  {
+    "name": "redis_tls",
+    "upstream": "127.0.0.1:26380",
+    "listen": "127.0.0.1:26379",
+    "enabled": true
+  },
+  {
+    "name": "sentinel_redis",
+    "upstream": "127.0.0.1:16386",
+    "listen": "127.0.0.1:16385",
+    "enabled": true
+  },
+  {
+    "name": "redis_replica",
+    "upstream": "127.0.0.1:16382",
+    "listen": "127.0.0.1:16381",
+    "enabled": true
+  },
+  {
+    "name": "redis_replica_2",
+    "upstream": "127.0.0.1:16384",
+    "listen": "127.0.0.1:16383",
+    "enabled": true
+  },
+  {
+    "name": "redis_sentinel_1",
+    "upstream": "127.0.0.1:26301",
+    "listen": "127.0.0.1:26300",
+    "enabled": true
+  },
+  {
+    "name": "redis_sentinel_2",
+    "upstream": "127.0.0.1:26303",
+    "listen": "127.0.0.1:26302",
+    "enabled": true
+  },
+  {
+    "name": "redis_sentinel_3",
+    "upstream": "127.0.0.1:26305",
+    "listen": "127.0.0.1:26304",
+    "enabled": true
+  }
+]

@@ -39,7 +39,8 @@ does. Elsewhere the rule is enforced by review.
    on an `ActiveRecord::Base` descendant, and a `declare`d non-callable field
    on a class module, which types its host record's column, or a class module's
    getter that overrides that column's reader and reads it with
-   `get("<its own name>")` (devise-two-factor's `otp_secret`). A static constant
+   `get("<its own name>")` (devise-two-factor's `otp_secret`). `parity:api`
+   credits that getter to the Ruby method of the same name. A static constant
    keeps its Ruby spelling (racc's `Racc_arg`) and is not measured either.
 5. **JS protocol members** (static `call`, `valueOf`, `toJSON`, `Symbol.*`
    keys) carry a `@noRailsEquivalent PERMANENT` receipt citing the section

@@ -1,0 +1,97 @@
+# The servers of the redis-client suites, on the ports of the gem's
+# test/support/servers.rb. Start them with `pnpm -C packages/redis-client servers`,
+# which first generates the TLS certificates. The sentinels watch a master of
+# their own, where the gem stops them for its other suites: those delay and cut
+# the connections to `redis`, which a sentinel answers with a failover.
+x-redis-image: &redis-image
+  image: mirror.gcr.io/library/redis:${REDIS_VERSION:-7}
+  network_mode: host
+  # The image's own entrypoint drops to the redis user, which cannot write the socket.
+  entrypoint: ["/usr/bin/env"]
+
+services:
+  redis:
+    <<: *redis-image
+    command: >-
+      redis-server --port 16380 --protected-mode no
+      --save "" --appendonly no
+      --unixsocket /sockets/redis.sock --unixsocketperm 777
+      --tls-port 26380
+      --tls-cert-file /certs/redis.crt
+      --tls-key-file /certs/redis.key
+      --tls-ca-cert-file /certs/ca.crt
+    volumes:
+      - ${SOCKETS_DIR:-./tmp}:/sockets
+      - ./test/fixtures/certs:/certs:ro
+    healthcheck: &healthcheck
+      test: ["CMD", "redis-cli", "-p", "16380", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.4.0
+    network_mode: host
+    command: ["-host", "127.0.0.1", "-port", "8475", "-config", "/toxiproxy.json"]
+    volumes:
+      - ./test/support/toxiproxy.json:/toxiproxy.json:ro
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "/toxiproxy-cli", "-host", "http://127.0.0.1:8475", "list"]
+
+  master:
+    <<: *redis-image
+    command: >-
+      redis-server --port 16386 --protected-mode no --save "" --appendonly no
+      --repl-diskless-sync-delay 0
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "redis-cli", "-p", "16386", "ping"]
+
+  replica: &replica
+    <<: *redis-image
+    depends_on:
+      master:
+        condition: service_healthy
+    command: >-
+      redis-server --port 16382 --protected-mode no
+      --save "" --appendonly no --replicaof 127.0.0.1 16386 --repl-diskless-sync-delay 0
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "redis-cli -p 16382 info replication | grep -q master_link_status:up"]
+
+  replica-2:
+    <<: *replica
+    command: >-
+      redis-server --port 16384 --protected-mode no
+      --save "" --appendonly no --replicaof 127.0.0.1 16386 --repl-diskless-sync-delay 0
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "redis-cli -p 16384 info replication | grep -q master_link_status:up"]
+
+  sentinel:
+    <<: *redis-image
+    depends_on:
+      replica:
+        condition: service_healthy
+      replica-2:
+        condition: service_healthy
+      toxiproxy:
+        condition: service_healthy
+    command:
+      - sh
+      - -c
+      - |
+        for port in 26301 26303 26305; do
+          cp /redis/sentinel.conf /tmp/$$port.conf
+          redis-sentinel /tmp/$$port.conf --port $$port --protected-mode no &
+        done
+        wait
+    volumes:
+      - ./test/support/sentinel.conf:/redis/sentinel.conf:ro
+    healthcheck:
+      <<: *healthcheck
+      test:
+        - CMD-SHELL
+        - for port in 26301 26303 26305; do
+          redis-cli -p $$port sentinel ckquorum cache | grep -q '^OK 3 usable' || exit 1; done

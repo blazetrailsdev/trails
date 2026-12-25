@@ -109,12 +109,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1191829,
-      "reason": "PStore and the Thread.handle_interrupt masks (trails#11793), on top of drift already on main"
+      "value": 1207734,
+      "reason": "UNIXSocket, Socket.tcp, setsockopt and the SSLContext verify callback, depth and store settings that redis-client needs (RFC 0408)"
     },
     "unpacked": {
-      "value": 5853392,
-      "reason": "PStore and the Thread.handle_interrupt masks (trails#11793), on top of drift already on main"
+      "value": 5932251,
+      "reason": "UNIXSocket, Socket.tcp, setsockopt and the SSLContext verify callback, depth and store settings that redis-client needs (RFC 0408)"
     },
     "entries": {
       "value": 699,

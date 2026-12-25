@@ -1,0 +1,65 @@
+name: Scoped verdicts
+
+on:
+  schedule:
+    - cron: "11 3 * * *"
+  workflow_dispatch:
+    inputs:
+      units:
+        description: units to compare, separated by spaces (every unit when empty)
+        default: ""
+
+concurrency:
+  group: scoped-verdicts
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  scopes:
+    name: Scoped and whole verdicts
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 30
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.3"
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-build
+        with:
+          restore-only: "true"
+      - run: pnpm build
+      - run: pnpm vendor:fetch
+      - run: git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
+      - name: Compare each unit's scoped verdicts with the whole run's
+        timeout-minutes: 100
+        env:
+          UNITS: ${{ inputs.units }}
+          PARITY_GATE_JOBS: "4"
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -ra units <<< "$UNITS"
+          pnpm parity:comparison:scopes "${units[@]}"
+      - name: Open an issue for a red scheduled run
+        if: ${{ failure() && github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Scheduled scoped-verdicts failed"
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number -q '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" -R "$GITHUB_REPOSITORY" --body "$url"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "$url"
+          fi

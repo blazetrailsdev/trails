@@ -40,6 +40,7 @@
     "@blazetrails/rack-contrib": "workspace:*",
     "@blazetrails/rack-timeout": "workspace:*",
     "@blazetrails/redis": "workspace:*",
+    "@blazetrails/redis-client": "workspace:*",
     "@blazetrails/rack-cors": "workspace:*",
     "@blazetrails/rack-protection": "workspace:*",
     "@blazetrails/rack-proxy": "workspace:*",

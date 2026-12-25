@@ -26,8 +26,7 @@ import type { RFC3986Parser } from "./rfc3986-parser.js";
  * mutable setters, `merge` and the private helpers it reaches through. The
  * unsent ones are not, and the list is exhaustive: `build2` (`generic.rb:78`),
  * `registry` and its `check_` / `set_` / `=` trio
- * (`generic.rb:252,750,755,760`), the `password=` setter
- * (`generic.rb:498`), `set_password` (`generic.rb:534`),
+ * (`generic.rb:252,750,755,760`),
  * `escape_userpass` (`generic.rb:551`),
  * `decoded_user` / `decoded_password` (`generic.rb:584,589`),
  * `hierarchical?` (`generic.rb:976`), `merge!` (`generic.rb:1096`), `route_from_path` / `route_from0` /
@@ -387,6 +386,25 @@ export class Generic {
    */
   get password(): string | null {
     return this._password;
+  }
+
+  /**
+   * `password=` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:498`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  set password(password: string | null) {
+    this.checkPassword(password);
+    this.setPassword(password);
+  }
+
+  /**
+   * `set_password` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:534`).
+   * @internal
+   */
+  protected setPassword(v: string | null): string | null {
+    this._password = v;
+    return v;
   }
 
   /** `authority` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:579`) — the array of user,
