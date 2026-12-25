@@ -73,6 +73,7 @@ export const Launchy = {
         }
         argv = Shellwords.shellwords(cmd).map((arg) => arg.replaceAll("%s", () => uri));
         if (!cmd.includes("%s")) argv.push(uri);
+        argv = argv.filter((a) => a !== "");
       }
 
       const dryRun = [options.dryRun, ENV.LAUNCHY_DRY_RUN];

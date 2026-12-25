@@ -209,6 +209,7 @@ describe("Launchy", () => {
       ["BROWSER over the desktop", { ...kde, BROWSER: "custom" }, ["kde-open"], ["custom", uri]],
       ["the first BROWSER", { BROWSER: " :custom:other" }, [], ["custom", uri]],
       ["BROWSER arguments", { BROWSER: "custom --new 'a b'" }, [], ["custom", "--new", "a b", uri]],
+      ["BROWSER without its empty words", { BROWSER: "custom \"\" ''" }, [], ["custom", uri]],
       ["BROWSER with %s", { BROWSER: "custom --url=%s -x" }, [], ["custom", `--url=${uri}`, "-x"]],
     ])("runs the command for %s", async (_name, env, commands, [command, ...args]) => {
       FileUtils.rmRf(File.join(bin, "xdg-open"));
