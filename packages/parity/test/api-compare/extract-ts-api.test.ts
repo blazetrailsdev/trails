@@ -174,6 +174,8 @@ describe("extractClass — a declared column attribute reader", () => {
     const members = `
         declare get: (attrName: string) => unknown;
         get batch_id() { const id = this.get("batch_id"); return id ?? this.fallback(); }
+        get cast_id() { return (this as unknown as Foo).get("cast_id"); }
+        get cached_id() { return this.cache.get("cached_id"); }
         get other_id() { return this.get("batch_id"); }
         get do_thing() { return 1; }
         fallback() { return null; }`;
@@ -182,6 +184,8 @@ describe("extractClass — a declared column attribute reader", () => {
       class Foo { static readonly [classModule] = true; ${members} }`,
     );
     expect(reader(cls, "batch_id")).toBe(true);
+    expect(reader(cls, "cast_id")).toBe(true);
+    expect(reader(cls, "cached_id")).toBeUndefined();
     expect(reader(cls, "other_id")).toBeUndefined();
     expect(reader(cls, "do_thing")).toBeUndefined();
     expect(reader(extractFromSource(`class Foo { ${members} }`), "batch_id")).toBeUndefined();

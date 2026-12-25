@@ -78,7 +78,7 @@ describe("DeviseTwoFactorGenerator", () => {
     ["single-quoted", "'databaseAuthenticatable', 'lockable'", "'lockable'"],
   ])("removes databaseAuthenticatable as the %s entry", async (_, before, after) => {
     await write("app/models/user.ts", model(`this.devise(${before});`));
-    const output = await t.runGenerator(["User"]);
+    await t.runGenerator(["User"]);
     expect(await read("app/models/user.ts")).toBe(`export class User extends ApplicationRecord {
   static {
     this.devise("twoFactorAuthenticatable");
@@ -89,7 +89,6 @@ describe("DeviseTwoFactorGenerator", () => {
   }
 }
 `);
-    expect(output).not.toContain("still names");
   });
 
   it("edits the model devise generates", async () => {
@@ -108,23 +107,26 @@ describe("DeviseTwoFactorGenerator", () => {
     expect(edited).not.toContain("attrAccessible");
   });
 
-  it("warns when databaseAuthenticatable is on a later line and stays in the model", async () => {
+  it("leaves databaseAuthenticatable on a later line, as the gem does", async () => {
     await write(
       "app/models/user.ts",
       model('this.devise(\n      "lockable",\n      "databaseAuthenticatable",\n    );'),
     );
-    const output = await t.runGenerator(["User"]);
+    await t.runGenerator(["User"]);
     expect(await read("app/models/user.ts")).toContain("databaseAuthenticatable");
-    expect(output).toContain("app/models/user.ts still names databaseAuthenticatable");
   });
 
-  it("edits a namespaced model", async () => {
-    await write(
-      "app/models/admin/user.ts",
-      model('this.devise("databaseAuthenticatable", "lockable");', "Admin::User"),
-    );
+  it("edits a namespaced model as the model generator writes it", async () => {
+    await write("app/models/application-record.ts", "export class ApplicationRecord {}\n");
+    await DeviseGenerator.start(["admin/user", "--quiet"], { destinationRoot });
+    const generated = await read("app/models/admin/user.ts");
+    expect(generated).toContain("export class User extends ApplicationRecord {\n");
+    expect(generated).toContain('this.devise("databaseAuthenticatable", "registerable",');
+
     await t.runGenerator(["admin/user"]);
-    expect(await read("app/models/admin/user.ts")).not.toContain("databaseAuthenticatable");
-    await t.assertMigration("db/migrate/add_devise_two_factor_to_users.ts");
+    const edited = await read("app/models/admin/user.ts");
+    expect(edited).toContain('this.devise("twoFactorAuthenticatable");');
+    expect(edited).toContain('this.devise("registerable",');
+    expect(edited).not.toContain("databaseAuthenticatable");
   });
 });

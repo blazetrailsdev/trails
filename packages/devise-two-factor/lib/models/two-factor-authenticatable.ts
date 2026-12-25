@@ -57,8 +57,7 @@ export class TwoFactorAuthenticatable {
 
   get otp_secret(): string | null {
     const otpSecret = (this as unknown as TwoFactorAuthenticatableRecord).get("otp_secret") as
-      string | Uint8Array | null;
-    if (otpSecret instanceof Uint8Array) return new TextDecoder().decode(otpSecret);
+      string | null;
     if (otpSecret != null) return otpSecret;
 
     return this.legacyOtpSecret();

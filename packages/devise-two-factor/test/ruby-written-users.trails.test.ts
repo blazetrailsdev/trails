@@ -84,6 +84,21 @@ describe("a user written by devise-two-factor on Rails", () => {
     expect(await t.signIn("user", { otpAttempt: next })).toBe(true);
   });
 
+  it("reads as a string everywhere, and is not written again by an unrelated save", async () => {
+    await insert(rows.sha256);
+    const user = (await User.firstBang()) as User;
+    const secret = rows.sha256.plain_otp_secret;
+    expect(user.get("otp_secret")).toBe(secret);
+    expect(user.attributes["otp_secret"]).toBe(secret);
+    expect(user.isChanged).toBe(false);
+
+    const stored = async () =>
+      (await User.leaseConnection()).selectValue("SELECT otp_secret FROM users");
+    const before = await stored();
+    await user.updateBang({ failed_attempts: 1 });
+    expect(await stored()).toBe(before);
+  });
+
   it("signs in once with a backup code", async () => {
     const [code] = rows.sha256.plain_backup_codes;
     await insert(rows.sha256);

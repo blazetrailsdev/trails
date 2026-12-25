@@ -70,7 +70,7 @@ export class DeviseGenerator extends Base {
     if (await this.isModelExists()) {
       await (this as unknown as ThorInsertHost).injectIntoClass(
         this.modelPath(),
-        classPath.at(-1),
+        classPath.at(-1)!.split("::").at(-1),
         content,
       );
     }

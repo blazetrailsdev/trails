@@ -6,6 +6,7 @@ import type { EncryptorLike } from "./encryptor.js";
 import { Encryption } from "../encryption.js";
 import { Encoding, Decryption, Base } from "./errors.js";
 import { rbObjAsString as toS, rtest } from "@blazetrails/ruby-compat/object";
+import { forceEncoding, isAsciiOnly } from "@blazetrails/ruby-compat/string/force-encoding";
 import { NullEncryptor } from "./null-encryptor.js";
 
 export class EncryptedAttributeType extends ValueType {
@@ -233,10 +234,15 @@ export class EncryptedAttributeType extends ValueType {
     }));
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm if — PERMANENT
+   */
   private textToDatabaseType(value: unknown): unknown {
     if (value != null && this.castType.isBinary()) {
       return new BinaryData(value);
+    } else if (value instanceof Uint8Array && isAsciiOnly(value)) {
+      return forceEncoding(value, "UTF-8");
     } else {
       return value;
     }

@@ -147,6 +147,22 @@ describe("devise-two-factor in a generated app", { timeout: 300_000 }, () => {
   it("refuses a password alone, and accepts a TOTP code or an unused backup code", async () => {
     expect(File.read(path("app/models/user.ts"))).not.toContain("databaseAuthenticatable");
     edit(
+      "app/models/application-record.ts",
+      /^(export class ApplicationRecord .*\n)/m,
+      "$1  declare static devise: (...modules: (string | object)[]) => void;\n\n",
+    );
+    write(
+      "tsconfig.model.json",
+      JSON.stringify({
+        extends: "./tsconfig.json",
+        compilerOptions: { noEmit: true },
+        include: [],
+        files: ["app/models/user.ts"],
+      }),
+    );
+    await succeed("node", "node_modules/typescript/bin/tsc", "-p", "tsconfig.model.json");
+
+    edit(
       "app/models/user.ts",
       'this.devise("twoFactorAuthenticatable");',
       'this.devise("twoFactorAuthenticatable", "twoFactorBackupable");\n    this.serialize("otp_backup_codes", { type: Array, coder: JSON });',

@@ -6277,11 +6277,24 @@ function isClassModule(node: ts.ClassDeclaration | ts.ClassExpression): boolean 
   );
 }
 
+function isThisReceiver(node: ts.Expression): boolean {
+  if (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isSatisfiesExpression(node)
+  ) {
+    return isThisReceiver(node.expression);
+  }
+  return node.kind === ts.SyntaxKind.ThisKeyword;
+}
+
 function overridesColumnReader(member: ts.GetAccessorDeclaration, name: string): boolean {
   const reads = (node: ts.Node): boolean =>
     (ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
       node.expression.name.text === "get" &&
+      isThisReceiver(node.expression.expression) &&
       node.arguments.length === 1 &&
       ts.isStringLiteral(node.arguments[0]) &&
       node.arguments[0].text === name) ||

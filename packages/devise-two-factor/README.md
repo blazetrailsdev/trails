@@ -9,7 +9,8 @@ Authenticator and other TOTP apps, and with backup codes.
 - **Never list `databaseAuthenticatable` with `twoFactorAuthenticatable`.** The
   password strategy then runs when the two-factor one refuses, and a password alone
   signs in. `twoFactorAuthenticatable` already includes what it needs from
-  `databaseAuthenticatable`. The generator removes it, and warns when it could not.
+  `databaseAuthenticatable`. The generator removes it when it is on the same
+  line as `this.devise(`, and leaves it otherwise, so check the model.
 - **Set `config.signInAfterResetPassword = false`** in `config/initializers/devise.ts`
   if you use `recoverable`. Otherwise a password reset signs the user in without a
   code. Any other way in that does not run these strategies, such as `omniauthable`,

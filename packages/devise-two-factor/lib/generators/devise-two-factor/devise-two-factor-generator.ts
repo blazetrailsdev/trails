@@ -63,10 +63,7 @@ export class DeviseTwoFactorGenerator extends NamedBase {
     await this.injectIntoFile(configPath, content, { after: "Devise.setup((config) => {\n" });
   }
 
-  /**
-   * @internal
-   * @inventedArm if — PERMANENT
-   */
+  /** @internal */
   private async injectDeviseDirectivesIntoModel(): Promise<void> {
     const modelPath = File.join(
       "app",
@@ -86,7 +83,7 @@ export class DeviseTwoFactorGenerator extends NamedBase {
 
     await (this as unknown as ThorFileHost).injectIntoClass(
       modelPath,
-      classPath.at(-1),
+      classPath.at(-1)!.split("::").at(-1),
       content.join("\n") + "\n",
     );
 
@@ -95,18 +92,6 @@ export class DeviseTwoFactorGenerator extends NamedBase {
       /(devise\(.*?)(?:(["'])databaseAuthenticatable\2,\s*|,\s*(["'])databaseAuthenticatable\3|(["'])databaseAuthenticatable\4)/,
       "\\1",
     );
-
-    const path = File.expandPath(modelPath, this.destinationRoot);
-    if (
-      (await File.isExistAsync(path)) &&
-      /\bdatabaseAuthenticatable\b/.test(await File.readAsync(path))
-    ) {
-      this.sayStatus(
-        "warning",
-        `${modelPath} still names databaseAuthenticatable. Remove it from the devise modules: with both modules, a password alone signs in.`,
-        ":red",
-      );
-    }
   }
 
   /** @internal */
