@@ -120,45 +120,31 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
 
   it.runIf(existsSync(WRITEBOOK))("reads writebook's models", async () => {
     const files = await extractRuby(WRITEBOOK);
+    const row = (line: number, macro: string, name: string, options = {}) => ({
+      macro,
+      name,
+      options,
+      line,
+    });
     expect(files["app/models/book.rb"].models).toEqual({
       Book: [
-        { macro: "include", name: "Accessable", options: {}, line: 2 },
-        { macro: "include", name: "Sluggable", options: {}, line: 2 },
-        { macro: "has_many", name: "leaves", options: { dependent: "destroy" }, line: 4 },
-        {
-          macro: "has_one_attached",
-          name: "cover",
-          options: { dependent: "purge_later" },
-          line: 5,
-        },
-        { macro: "scope", name: "ordered", options: {}, line: 7 },
-        { macro: "scope", name: "published", options: {}, line: 8 },
-        {
-          macro: "enum",
-          name: "theme",
-          options: { values: NON_LITERAL, suffix: true, default: "blue" },
-          line: 10,
-        },
+        row(2, "include", "Accessable"),
+        row(2, "include", "Sluggable"),
+        row(4, "has_many", "leaves", { dependent: "destroy" }),
+        row(5, "has_one_attached", "cover", { dependent: "purge_later" }),
+        row(7, "scope", "ordered"),
+        row(8, "scope", "published"),
+        row(10, "enum", "theme", { values: NON_LITERAL, suffix: true, default: "blue" }),
       ],
     });
     expect(files["app/models/user/role.rb"].models).toEqual({
       "User::Role": [
-        {
-          macro: "enum",
-          name: "role",
-          options: { values: ["member", "administrator"], default: "member" },
-          line: 5,
-        },
+        row(5, "enum", "role", { values: ["member", "administrator"], default: "member" }),
       ],
     });
     expect(files["app/models/leaf/editable.rb"].models!["Leaf::Editable"]).toEqual([
-      { macro: "has_many", name: "edits", options: { dependent: "destroy" }, line: 7 },
-      {
-        macro: "after_update",
-        name: "record_moved_to_trash",
-        options: { if: "was_trashed?" },
-        line: 9,
-      },
+      row(7, "has_many", "edits", { dependent: "destroy" }),
+      row(9, "after_update", "record_moved_to_trash", { if: "was_trashed?" }),
     ]);
     const all = Object.entries(files).filter(([, { models }]) => Object.keys(models!).length > 0);
     expect(all.every(([file]) => file.startsWith("app/models/"))).toBe(true);
