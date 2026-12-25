@@ -11,7 +11,7 @@ class LaunchyError extends StandardError {}
 
 class CommandNotFoundError extends LaunchyError {}
 
-const NIX = /(linux|bsd|aix|solaris|sunos|dragonfly)/i;
+const NIX = /(linux|android|bsd|aix|solaris|sunos|dragonfly)/i;
 
 const FALLBACK_BROWSERS = [
   "firefox",

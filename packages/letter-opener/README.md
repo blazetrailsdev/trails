@@ -101,7 +101,7 @@ LetterOpenerWeb.configure((config) => {
 - The two gems are one package. `letter_opener_web` is the
   `@blazetrails/letter-opener/letter-opener-web` entry.
 - The npm package `open` stands in for the `launchy` gem. Of launchy's options,
-  only the dry run is supported. `links` and `lynx` are used only when `$BROWSER`
-  names them, since `open` gives them no terminal.
+  only the dry run is supported. Browsers that run in a terminal, such as `links`
+  and `lynx`, are not supported, even in `$BROWSER`: `open` gives them no terminal.
 - Mail is kept in `tmp/letter-opener`, not `tmp/letter_opener`.
 - `Letter`'s readers and `Message`'s renderers return promises.

@@ -166,6 +166,11 @@ describe("Launchy", () => {
       await raises();
     });
 
+    it("raises on Android, whose host_os is linux-android in Ruby", async () => {
+      runsOn("android");
+      await raises();
+    });
+
     it("raises before a dry run", async () => {
       setEnv("LAUNCHY_DRY_RUN", "true");
       await raises();
