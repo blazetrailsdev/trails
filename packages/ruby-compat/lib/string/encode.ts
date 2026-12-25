@@ -109,11 +109,11 @@ export function encode(
     }
     if (decoderLabel === null || senc.name === "Windows-1258") return null;
     try {
-      const decoder = new TextDecoder(decoderLabel, { fatal: !invalidReplace, ignoreBOM: true });
-      const decoded = decoder.decode(str);
-      return text + (invalidReplace ? decoded.replaceAll("\ufffd", () => invalidRep) : decoded);
+      return text + new TextDecoder(decoderLabel, { fatal: true, ignoreBOM: true }).decode(str);
     } catch {
-      throw invalidByteSequence(Array.from(str), 0, 1, senc, denc);
+      if (!invalidReplace) throw invalidByteSequence(Array.from(str), 0, 1, senc, denc);
+      const decoded = new TextDecoder(decoderLabel, { ignoreBOM: true }).decode(str);
+      return text + decoded.replaceAll("\ufffd", () => invalidRep);
     }
   };
   if (typeof str !== "string" && !unicode(senc) && !(senc.name in SINGLE_BYTE)) {

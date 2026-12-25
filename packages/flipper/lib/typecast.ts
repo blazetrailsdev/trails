@@ -21,6 +21,7 @@ import {
   rbObjEncoding,
 } from "@blazetrails/ruby-compat/string/force-encoding";
 import { scrub } from "@blazetrails/ruby-compat/string/scrub";
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { Gzip } from "./serializers/gzip.js";
 import { Json } from "./serializers/json.js";
 
@@ -60,8 +61,8 @@ export class Typecast {
     try {
       if (rbObjIsKindOf(value, rbCNumeric)) {
         return value as number | bigint;
-      } else if (typeof value === "string") {
-        return value.includes(".") ? this.toFloat(value) : this.toInteger(value);
+      } else if (typeof value === "string" || value instanceof Uint8Array) {
+        return stringValue(value).includes(".") ? this.toFloat(value) : this.toInteger(value);
       } else if (value == null) {
         return 0;
       } else {
@@ -79,8 +80,10 @@ export class Typecast {
     if (value instanceof Set) return value as Set<T>;
     if (value == null || isEmpty(value)) return new Set<T>();
 
-    if (rbObjRespondTo(value, "toSet")) {
-      return Array.isArray(value) ? new Set<T>(value) : (value as { toSet(): Set<T> }).toSet();
+    if (Array.isArray(value) || value instanceof Map || isPlainHash(value)) {
+      return new Set((isPlainHash(value) ? Object.entries(value) : value) as Iterable<T>);
+    } else if (rbObjRespondTo(value, "toSet")) {
+      return (value as { toSet(): Set<T> }).toSet();
     } else {
       throw new ArgumentError(`${rbInspect(value)} cannot be converted to a set`);
     }
@@ -146,7 +149,7 @@ export class Typecast {
     return Gzip.serialize(source);
   }
 
-  static fromGzip(source: Uint8Array | null | undefined): string | null {
+  static fromGzip(source: Uint8Array | null | undefined): string | Uint8Array | null {
     return Gzip.deserialize(source);
   }
 }

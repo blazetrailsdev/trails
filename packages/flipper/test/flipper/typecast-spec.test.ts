@@ -124,11 +124,7 @@ describe("Flipper::Typecast", () => {
 
   describe("#features_hash", () => {
     it("returns new hash", () => {
-      const hash = {
-        search: {
-          boolean: null,
-        },
-      };
+      const hash = { search: { boolean: null } };
       const result = Typecast.featuresHash(hash);
       expect(result).not.toBe(hash);
       expect(result["search"]).not.toBe(hash["search"]);
@@ -213,15 +209,7 @@ describe("Flipper::Typecast", () => {
         },
       };
       const result = Typecast.featuresHash(hash);
-      expect(result).toEqual({
-        search: {
-          boolean: null,
-          groups: new Set(),
-          actors: new Set(),
-          percentage_of_actors: null,
-          percentage_of_time: null,
-        },
-      });
+      expect(result).toEqual(hash);
     });
   });
 

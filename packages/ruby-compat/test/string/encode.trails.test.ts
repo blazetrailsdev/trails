@@ -90,6 +90,7 @@ describe("String#encode", () => {
     expect(replace(binary(0x61, 0xff), "UTF-8", "xy")).toBe("axy");
     expect(replace(forceEncoding(binary(0x61, 0xff), "Shift_JIS"), "UTF-8", "")).toBe("a");
     expect(replace(forceEncoding(binary(0x61, 0xff), "Shift_JIS"), "UTF-8", "xy")).toBe("axy");
+    expect(replace(encode("a\ufffd", "UTF-16LE"), "UTF-8", "")).toBe("a\ufffd");
     expect(replace("aé\udcff", "US-ASCII", "xy")).toBe("axyxy");
   });
 });

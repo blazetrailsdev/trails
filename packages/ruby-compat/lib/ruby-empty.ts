@@ -1,3 +1,6 @@
+import { NoMethodError } from "./no-method-error.js";
+import { rbObjClassname } from "./object.js";
+
 /**
  * Ruby's `empty?` — `Array#empty?` (`vendor/ruby/v3.3.11/array.c:2686`
  * `rb_ary_empty_p`), `Hash#empty?` (`vendor/ruby/v3.3.11/hash.c:3023`
@@ -28,6 +31,10 @@
 export function isEmpty(value: readonly unknown[] | string | object): boolean {
   if (typeof value === "string" || Array.isArray(value)) return value.length === 0;
   if (value instanceof Set || value instanceof Map) return value.size === 0;
+  if (["number", "bigint", "boolean"].includes(typeof value)) {
+    const recv = typeof value === "boolean" ? value : `an instance of ${rbObjClassname(value)}`;
+    throw new NoMethodError(`undefined method 'empty?' for ${recv}`);
+  }
   const proto: unknown = Object.getPrototypeOf(value);
   if (proto !== Object.prototype && proto !== null) {
     const own = (value as { isEmpty?: unknown }).isEmpty;

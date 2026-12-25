@@ -94,9 +94,22 @@ describe("Typecast", () => {
     expect(Flipper.Typecast.toFeatureName(name)).toBe("a");
   });
 
-  it("round trips non-ASCII text through gzip", () => {
+  it("round trips non-ASCII text and bytes that are not UTF-8 through gzip", () => {
     const { Typecast } = Flipper;
     expect(Typecast.fromGzip(Typecast.toGzip("café 日本"))).toBe("café 日本");
+    const bytes = Uint8Array.of(97, 255);
+    expect(Typecast.fromGzip(Typecast.toGzip(bytes))).toEqual(bytes);
+  });
+
+  it("converts a Hash to a set of pairs and bytes to an Integer, and raises without empty?", () => {
+    const { Typecast } = Flipper;
+    expect(Typecast.toSet({ a: 1 })).toEqual(new Set([["a", 1]]));
+    expect(Typecast.toSet(new Map([["a", 1]]))).toEqual(new Set([["a", 1]]));
+    expect(Typecast.toNumber(Uint8Array.of(0x31))).toBe(1);
+    expect(() => Typecast.toSet(1 as never)).toThrow(
+      "undefined method 'empty?' for an instance of Integer",
+    );
+    expect(() => Typecast.toSet(true as never)).toThrow("undefined method 'empty?' for true");
   });
 });
 
@@ -116,6 +129,9 @@ describe("SyncVersion", () => {
     expect([version.scope, version.number]).toEqual(["https://a.test", 42]);
     expect(version.hash()).toBe(new Flipper.SyncVersion("https://a.test", 42).hash());
     expect(version.eql(new Flipper.SyncVersion("https://b.test", 42))).toBe(false);
+    expect(Flipper.SyncVersion.parse(Uint8Array.of(0x61, 0x3a, 0x31))).toEqualRuby(
+      new Flipper.SyncVersion("a", 1n),
+    );
     expect(version.inspect()).toBe("#<Flipper::SyncVersion https://a.test:42>");
   });
 });

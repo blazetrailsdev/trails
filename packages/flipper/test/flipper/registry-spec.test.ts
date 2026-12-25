@@ -28,17 +28,13 @@ describe("Flipper::Registry", () => {
     it("raises exception if key already registered", () => {
       subject.add("admins", "thing");
 
-      expect(() => {
-        subject.add("admins", "again");
-      }).toThrow(Registry.DuplicateKey);
+      expect(() => subject.add("admins", "again")).toThrow(Registry.DuplicateKey);
     });
   });
 
   describe("#get", () => {
     describe("key registered", () => {
-      beforeEach(() => {
-        source["admins"] = "thing";
-      });
+      beforeEach(() => void (source["admins"] = "thing"));
 
       it("returns value", () => {
         expect(subject.get("admins")).toEqual("thing");
@@ -57,9 +53,7 @@ describe("Flipper::Registry", () => {
   });
 
   describe("#key?", () => {
-    beforeEach(() => {
-      source["admins"] = "admins";
-    });
+    beforeEach(() => void (source["admins"] = "admins"));
 
     it("returns true if the key exists", () => {
       expect(subject.isKey("admins")).toEqual(true);
@@ -71,10 +65,7 @@ describe("Flipper::Registry", () => {
   });
 
   describe("#each", () => {
-    beforeEach(() => {
-      source["admins"] = "admins";
-      source["devs"] = "devs";
-    });
+    beforeEach(() => void Object.assign(source, { admins: "admins", devs: "devs" }));
 
     it("iterates source keys and values", () => {
       const results: Record<string, unknown> = {};
@@ -86,10 +77,7 @@ describe("Flipper::Registry", () => {
   });
 
   describe("#keys", () => {
-    beforeEach(() => {
-      source["admins"] = "admins";
-      source["devs"] = "devs";
-    });
+    beforeEach(() => void Object.assign(source, { admins: "admins", devs: "devs" }));
 
     it("returns the keys", () => {
       expect(subject.keys().sort()).toEqual(["admins", "devs"]);
@@ -103,10 +91,7 @@ describe("Flipper::Registry", () => {
   });
 
   describe("#values", () => {
-    beforeEach(() => {
-      source["admins"] = "admins";
-      source["devs"] = "devs";
-    });
+    beforeEach(() => void Object.assign(source, { admins: "admins", devs: "devs" }));
 
     it("returns the values", () => {
       expect(subject.values().map(String).sort()).toEqual(["admins", "devs"]);
@@ -114,10 +99,7 @@ describe("Flipper::Registry", () => {
   });
 
   describe("enumeration", () => {
-    beforeEach(() => {
-      source["admins"] = "admins";
-      source["devs"] = "devs";
-    });
+    beforeEach(() => void Object.assign(source, { admins: "admins", devs: "devs" }));
 
     it("works", () => {
       const keys: string[] = [];
@@ -134,9 +116,7 @@ describe("Flipper::Registry", () => {
   });
 
   describe("#clear", () => {
-    beforeEach(() => {
-      source["admins"] = "admins";
-    });
+    beforeEach(() => void (source["admins"] = "admins"));
 
     it("clears the source", () => {
       subject.clear();

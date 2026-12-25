@@ -1,7 +1,9 @@
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { rbModName, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { rbStrRpartition } from "@blazetrails/ruby-compat/string/sub";
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 
 export class SyncVersion {
   static readonly HEADER = "flipper-sync-version";
@@ -12,17 +14,17 @@ export class SyncVersion {
   readonly number: number | bigint;
 
   static fromHeader(scope: unknown, value: unknown): SyncVersion | null {
-    const number = kernelInteger(rbObjAsString(value), 10, { exception: false });
+    const number = kernelInteger(stringValue(rbObjAsString(value)), 10, { exception: false });
     return number != null ? new this(scope, number) : null;
   }
 
   static parse(value: unknown): SyncVersion | null {
-    const [scope, , number] = rbStrRpartition(rbObjAsString(value), ":");
+    const [scope, , number] = rbStrRpartition(stringValue(rbObjAsString(value)), ":");
     return scope !== "" ? this.fromHeader(scope, number) : null;
   }
 
   constructor(scope: unknown, number: number | bigint) {
-    this.scope = rbObjAsString(scope);
+    this.scope = stringValue(rbObjAsString(scope));
     this.number = number;
   }
 
@@ -33,7 +35,9 @@ export class SyncVersion {
 
   equals(other: unknown): boolean {
     return (
-      other instanceof SyncVersion && this.scope === other.scope && this.number === other.number
+      other instanceof SyncVersion &&
+      this.scope === other.scope &&
+      rbEqual(this.number, other.number)
     );
   }
   declare eql: SyncVersion["equals"];

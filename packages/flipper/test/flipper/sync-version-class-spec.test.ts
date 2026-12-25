@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Flipper } from "../../lib/flipper.js";
 
 const { SyncVersion } = Flipper;
@@ -30,10 +30,7 @@ describe("Flipper::SyncVersion", () => {
   });
 
   describe("#older_than?", () => {
-    let version: InstanceType<typeof SyncVersion>;
-    beforeEach(() => {
-      version = new SyncVersion("abc", 10);
-    });
+    const version = new SyncVersion("abc", 10);
 
     it("compares numbers within a scope", () => {
       expect(version.isOlderThan(new SyncVersion("abc", 11))).toBe(true);
