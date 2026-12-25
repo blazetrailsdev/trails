@@ -86,6 +86,7 @@ describe("DispatcherTeardownTest", () => {
     } finally {
       await dispatcher.stop();
       setTimeout(release, 300);
+      expect(unblock).toHaveBeenCalled();
       unblock.mockRestore();
     }
   });
