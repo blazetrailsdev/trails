@@ -40,9 +40,9 @@ export default {
   },
   unportedFiles: [
     ...launchy(covered("behind Launchy.open, Launchy.Error and Launchy.CommandNotFoundError in lib/launchy.ts"), "/launchy.rb", "launchy/error.rb"),
-    ...launchy(covered("open(target), which picks the application"), "launchy/application.rb", "launchy/applications/browser.rb", "launchy/descendant_tracker.rb"),
-    ...launchy(covered("platform and xdg-open desktop detection"), "launchy/detect.rb", "launchy/detect/host_os.rb", "launchy/detect/host_os_family.rb", "launchy/detect/nix_desktop_environment.rb", "launchy/os_family.rb"),
-    ...launchy(covered("child process spawn, with the dry run and exit status read in lib/launchy.ts"), "launchy/runner.rb", "launchy/argv.rb"),
+    ...launchy(covered("open(target) and openApp(name), with the search for a browser in lib/launchy.ts"), "launchy/application.rb", "launchy/applications/browser.rb", "launchy/descendant_tracker.rb"),
+    ...launchy(covered("platform and xdg-open desktop detection, with the desktop's browsers listed in lib/launchy.ts"), "launchy/detect.rb", "launchy/detect/host_os.rb", "launchy/detect/host_os_family.rb", "launchy/detect/nix_desktop_environment.rb", "launchy/os_family.rb"),
+    ...launchy(covered("child process spawn, with the dry run in lib/launchy.ts"), "launchy/runner.rb", "launchy/argv.rb"),
     ...launchy(covered("and its open-cli command"), "launchy/cli.rb"),
     ...launchy(covered("package version"), "launchy/version.rb"),
     { testFile: "_spec.rb", package: "launchy", reason: covered("and its own test suite") },

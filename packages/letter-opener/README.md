@@ -47,9 +47,14 @@ LetterOpener.configure((config) => {
 `trails tmp:letter-opener` removes the written mail, and `trails tmp:clear` runs
 it too. Set `LAUNCHY_DRY_RUN=true` to print the command and open nothing.
 
-On a machine without a browser, such as a container, the mail is still written.
-The delivery then raises `Launchy.CommandNotFoundError`, whose message has the
-path of the file. Use `letter_opener_web` there.
+On Linux, the command in `$BROWSER` opens the mail. Without it, the desktop's own
+opener, `xdg-open` or a well-known browser on `PATH` does. On WSL, set `$BROWSER`,
+for example to `wslview`.
+
+When none of these is found, as in a container, the mail is still written. The
+delivery then raises `Launchy.CommandNotFoundError`, whose message has the path of
+the file. Use `letter_opener_web` there, or set `LAUNCHY_DRY_RUN=true` and
+`BROWSER=/dev/null`.
 
 Without Trails, use it with `@blazetrails/mail`:
 
@@ -96,6 +101,7 @@ LetterOpenerWeb.configure((config) => {
 - The two gems are one package. `letter_opener_web` is the
   `@blazetrails/letter-opener/letter-opener-web` entry.
 - The npm package `open` stands in for the `launchy` gem. Of launchy's options,
-  only the dry run is supported.
+  only the dry run is supported. Browsers that run in a terminal, such as `links`
+  and `lynx`, are not supported, even in `$BROWSER`: `open` gives them no terminal.
 - Mail is kept in `tmp/letter-opener`, not `tmp/letter_opener`.
 - `Letter`'s readers and `Message`'s renderers return promises.
