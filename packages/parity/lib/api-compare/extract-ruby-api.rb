@@ -1605,6 +1605,12 @@ class ApiExtractor
       return
     end
 
+    if node[1].is_a?(Array) && node[1][0] == :call && ident_name(node[1][3]) == "send" &&
+       singleton_class_receiver?(node[1][1]) && extract_symbol_args_from_paren(node[2])[0] == "alias_method"
+      process_alias_method(node[2], sent_to_singleton: true)
+      return
+    end
+
     # Handle things like: private(def ...) or public(:method_name)
     if node[1].is_a?(Array) && node[1][0] == :fcall
       cmd_name = ident_name(node[1][1])
@@ -2010,9 +2016,10 @@ class ApiExtractor
     end
   end
 
-  def process_alias_method(args)
+  def process_alias_method(args, sent_to_singleton: false)
     # alias_method :new_name, :old_name — record as a method
     names = extract_symbol_args(args)
+    names.shift if sent_to_singleton
     return if names.length < 1
 
     fqn = current_fqn
@@ -2036,7 +2043,7 @@ class ApiExtractor
     # `class << self` aliases a CLASS method (e.g. ActiveSupport::JSON's
     # singleton `alias_method :dump, :encode`), so both the alias and its
     # resolve target live in classMethods.
-    bucket = @in_sclass ? :classMethods : :instanceMethods
+    bucket = @in_sclass || sent_to_singleton ? :classMethods : :instanceMethods
     target[bucket] << entry
     maybe_update_module_file(fqn, target)
   end

@@ -77,3 +77,55 @@ describe("spec helpers", () => {
     expect(await captureOutput(() => silence(() => stdout.write("hi")))).toBe("");
   });
 });
+
+describe("Typecast", () => {
+  it("reads feature names that are Object.prototype members as data", () => {
+    const source = JSON.parse('{"constructor":{"boolean":true},"__proto__":{"actors":["a"]}}');
+    const result = Flipper.Typecast.featuresHash(source);
+    expect(Object.entries(result)).toEqual([
+      ["constructor", { boolean: "true" }],
+      ["__proto__", { actors: new Set(["a"]) }],
+    ]);
+  });
+
+  it("round trips non-ASCII text and bytes that are not UTF-8 through gzip", () => {
+    const { Typecast } = Flipper;
+    for (const source of ["café 日本", Uint8Array.of(97, 255)])
+      expect(Typecast.fromGzip(Typecast.toGzip(source))).toEqual(source);
+  });
+
+  it("converts a Hash to a set of pairs and bytes to an Integer, and raises without empty?", () => {
+    const { Typecast } = Flipper;
+    expect(Typecast.toSet({ a: 1 })).toEqual(new Set([["a", 1]]));
+    expect(Typecast.toSet(new Map([["a", 1]]))).toEqual(new Set([["a", 1]]));
+    const one = Uint8Array.of(0x31);
+    expect([Typecast.toNumber(one), Typecast.toBoolean(one)]).toEqual([1, true]);
+    const subject = (value: unknown) => () => Typecast.toSet(value as never);
+    expect(subject(1)).toThrow("undefined method 'empty?' for an instance of Integer");
+    expect(subject(true)).toThrow("undefined method 'empty?' for true");
+    expect(subject(Typecast.toFloat(1))).toThrow("'empty?' for an instance of Float");
+  });
+});
+
+describe("Registry", () => {
+  it("does not find Object.prototype members, and names a registered key when it raises", () => {
+    const registry = new Flipper.Registry();
+    expect(registry.get("constructor")).toBeNull();
+    expect(registry.isKey("constructor")).toBe(false);
+    expect(registry.add("constructor", 1)).toBe(1);
+    expect(() => registry.add("constructor", 2)).toThrow("constructor is already registered");
+  });
+});
+
+describe("SyncVersion", () => {
+  it("keeps a colon in the scope, and hashes and inspects by scope and number", () => {
+    const version = Flipper.SyncVersion.parse("https://a.test:42")!;
+    expect([version.scope, version.number]).toEqual(["https://a.test", 42]);
+    expect(version.hash()).toBe(new Flipper.SyncVersion("https://a.test", 42).hash());
+    expect(version.eql(new Flipper.SyncVersion("https://b.test", 42))).toBe(false);
+    expect(Flipper.SyncVersion.parse(Uint8Array.of(0x61, 0x3a, 0x31))).toEqualRuby(
+      new Flipper.SyncVersion("a", 1n),
+    );
+    expect(version.inspect()).toBe("#<Flipper::SyncVersion https://a.test:42>");
+  });
+});

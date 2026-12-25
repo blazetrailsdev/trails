@@ -1112,10 +1112,15 @@
     "residue": { "time.ts::EoTime": "EtOrbi::EoTime" }
   },
   "flipper": {
-    "rows": 10,
+    "rows": 18,
     "excluded": [],
     "unwalked": [],
-    "residue": { "instrumenters/memory.ts::Event": "Flipper::Instrumenters::Memory::Event" }
+    "residue": {
+      "instrumenters/memory.ts::Event": "Flipper::Instrumenters::Memory::Event",
+      "registry.ts::DuplicateKey": "Flipper::Registry::DuplicateKey",
+      "registry.ts::Error": "Flipper::Registry::Error",
+      "registry.ts::KeyNotFound": "Flipper::Registry::KeyNotFound"
+    }
   },
   "fugit": { "rows": 13, "excluded": [], "unwalked": [], "residue": {} },
   "geared-pagination": {

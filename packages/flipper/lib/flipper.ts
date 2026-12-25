@@ -12,6 +12,11 @@ import {
 import { Memory } from "./instrumenters/memory.js";
 import { Noop } from "./instrumenters/noop.js";
 import { METADATA } from "./metadata.js";
+import { Registry } from "./registry.js";
+import { Gzip } from "./serializers/gzip.js";
+import { Json } from "./serializers/json.js";
+import { SyncVersion } from "./sync-version.js";
+import { Typecast } from "./typecast.js";
 import {
   isDeprecatedRubyVersion,
   NEXT_REQUIRED_RAILS_VERSION,
@@ -52,6 +57,12 @@ export class Flipper {
 
   /** @noRailsEquivalent PERMANENT */
   static readonly Instrumenters = { Memory, Noop };
+  /** @noRailsEquivalent PERMANENT */
+  static readonly Serializers = { Gzip, Json };
+
+  static readonly Registry: typeof Registry = Registry;
+  static readonly SyncVersion: typeof SyncVersion = SyncVersion;
+  static readonly Typecast: typeof Typecast = Typecast;
 
   static isDeprecatedRubyVersion = isDeprecatedRubyVersion;
 }

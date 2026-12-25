@@ -44,6 +44,7 @@ export const RECEIVER_AS_FIRST_ARG = new Set([
   // `chomp(str)` / `forceEncoding(str, enc)`.
   "chomp",
   "force_encoding",
+  "scrub",
   "round",
   // Ruby core `Float#finite?` (`vendor/ruby/v3.3.11/numeric.c:2022`), exported
   // by ruby-compat as `isFinite(num)`.
