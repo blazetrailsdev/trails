@@ -317,6 +317,84 @@ export async function dependencyKey(rootDir: string): Promise<string> {
   return hashParts([hash ?? "no-lockfile"]);
 }
 
+/**
+ * The lockfile for an extraction that knows which files it loaded, split so that
+ * an edit to one package's dependencies leaves the others' entries standing.
+ */
+export interface LockfileKeys {
+  /** Everything in the lockfile but `importers`, and what pnpm hoisted. */
+  shared: string;
+  /**
+   * The `importers` entries of the packages `files` (repo-relative) sit in, and
+   * of the root, whose `node_modules` every resolution can fall back to.
+   */
+  importersKey(files: Iterable<string>): string;
+}
+
+/**
+ * {@link dependencyKey} split into {@link LockfileKeys}. An importer entry says
+ * what the imports of that package's own files resolve to. It reaches past them
+ * in one way: which version of a package pnpm hoists for undeclared imports
+ * depends on every importer, so the hoisted links are part of `shared`.
+ */
+export async function lockfileKeys(rootDir: string): Promise<LockfileKeys> {
+  let text: string;
+  try {
+    text = await fs.readFile(path.join(rootDir, "pnpm-lock.yaml"), "utf-8");
+  } catch {
+    text = "no-lockfile";
+  }
+  const shared: string[] = [];
+  const importers = new Map<string, string[]>();
+  let inImporters = false;
+  let entry: string[] | undefined;
+  for (const line of text.split("\n")) {
+    if (/^\S/.test(line)) {
+      inImporters = line === "importers:";
+      entry = undefined;
+    } else if (inImporters && /^ {2}\S/.test(line)) {
+      const name = /^ {2}(['"]?)(.+?)\1:(?: \{\})?$/.exec(line)?.[2];
+      if (name === undefined) {
+        entry = undefined;
+      } else {
+        entry = importers.get(name) ?? [];
+        importers.set(name, entry);
+      }
+    }
+    (entry ?? shared).push(line);
+  }
+  return {
+    shared: hashParts([...shared, ...(await hoistedLinks(rootDir))]),
+    importersKey(files) {
+      const reached = new Set(["."]);
+      for (const file of files) {
+        for (let dir = path.posix.dirname(file); dir !== "."; dir = path.posix.dirname(dir))
+          reached.add(dir);
+      }
+      return hashParts([...importers].filter(([dir]) => reached.has(dir)).flat(2));
+    },
+  };
+}
+
+/** Each third-party package linked in pnpm's hoisted `node_modules`, with its target. */
+async function hoistedLinks(rootDir: string): Promise<string[]> {
+  const store = path.join(rootDir, "node_modules", ".pnpm");
+  const linksIn = async (dir: string): Promise<string[]> => {
+    const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+    const links = await Promise.all(
+      entries.map(async (entry) => {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) return entry.name.startsWith("@") ? linksIn(full) : [];
+        if (!entry.isSymbolicLink()) return [];
+        const target = path.relative(store, path.resolve(dir, await fs.readlink(full)));
+        return target.startsWith("..") ? [] : [`${path.relative(store, full)}\t${target}`];
+      }),
+    );
+    return links.flat();
+  };
+  return (await linksIn(path.join(store, "node_modules"))).sort();
+}
+
 async function declarationsUnder(dir: string): Promise<string[]> {
   let entries;
   try {
@@ -339,7 +417,7 @@ async function declarationsUnder(dir: string): Promise<string[]> {
  * worth validating: real paths (pnpm resolves `@blazetrails/<dep>` through a
  * `node_modules` symlink into `packages/<dep>/dist`, and the symlinked spelling
  * would be an unstable key), inside `rootDir`, and outside `node_modules` —
- * third-party declarations are covered instead by `dependencyKey`. `exclude`
+ * third-party declarations are covered instead by the lockfile. `exclude`
  * drops paths already covered by the caller's own fingerprint, so the recorded
  * set is the CROSS-package remainder.
  */

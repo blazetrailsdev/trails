@@ -93,8 +93,9 @@ import {
   hashReadSet,
   readSetMatches,
   resolutionShape,
-  dependencyKey,
+  lockfileKeys,
   hashParts,
+  type LockfileKeys,
   type ReadSet,
   type ResolutionShape,
 } from "@blazetrails/parity/shared-cache";
@@ -221,12 +222,14 @@ interface CacheEntry {
   /** What the imports of the package and of `inputs` resolved to. */
   resolved?: string;
   shape?: ReadSet;
+  /** {@link LockfileKeys.importersKey} of the package and of every file outside it. */
+  importers?: string;
   package: PackageInfo;
 }
 
 /** What a {@link CacheEntry} records of the files outside the package. */
 export type EntryInputs = Required<
-  Pick<CacheEntry, "inputs" | "loaded" | "ambience" | "resolved" | "shape">
+  Pick<CacheEntry, "inputs" | "loaded" | "ambience" | "resolved" | "shape" | "importers">
 >;
 
 /** The inputs of one extraction of the package in `packages/<dirName>`; `ownRel` is left out. */
@@ -236,6 +239,7 @@ export async function entryInputs(
   dirName: string,
   ownRel: ReadonlySet<string>,
   shape: ResolutionShape,
+  lockfile: LockfileKeys,
   hashes: DeclarationHashes,
 ): Promise<EntryInputs> {
   const asked = new Set(output.consulted);
@@ -265,6 +269,7 @@ export async function entryInputs(
         .flat(),
     ),
     shape: shape.shapeFor(dirName, { ...inputs, ...loaded }),
+    importers: lockfile.importersKey([...ownRel, ...Object.keys(inputs), ...Object.keys(loaded)]),
   };
 }
 
@@ -284,25 +289,36 @@ export async function currentInputs(
   dirName: string,
   ownRel: ReadonlySet<string>,
   shape: ResolutionShape,
+  lockfile: LockfileKeys,
   hashes: DeclarationHashes,
   load: () => Promise<LoadedProgram>,
 ): Promise<EntryInputs | null> {
-  const { inputs, loaded, ambience, resolved } = entry;
+  const { inputs, loaded, ambience, resolved, importers } = entry;
   if (
     inputs === undefined ||
     loaded === undefined ||
     ambience === undefined ||
     resolved === undefined ||
     entry.shape === undefined ||
+    importers !==
+      lockfile.importersKey([...ownRel, ...Object.keys(inputs), ...Object.keys(loaded)]) ||
     !(await readSetMatches(inputs, rootDir, hashes.content))
   )
     return null;
   if (shape.shapeMatches(entry.shape) && (await loadedSetMatches(loaded, rootDir, hashes)))
-    return { inputs, loaded, ambience, resolved, shape: entry.shape };
+    return { inputs, loaded, ambience, resolved, shape: entry.shape, importers };
   const now = await load();
   if (now.ambience !== ambience) return null;
   const consulted = Object.keys(inputs).map((rel) => path.join(rootDir, rel));
-  const current = await entryInputs({ ...now, consulted }, rootDir, dirName, ownRel, shape, hashes);
+  const current = await entryInputs(
+    { ...now, consulted },
+    rootDir,
+    dirName,
+    ownRel,
+    shape,
+    lockfile,
+    hashes,
+  );
   return current.resolved === resolved ? current : null;
 }
 
@@ -702,10 +718,10 @@ export async function main(
   const inputHashes = declarationHashes();
   const shape = await resolutionShape(path.join(ROOT_DIR, "packages"));
   // Neither of those can see `node_modules`, which is most of what the compiler
-  // reads; the lockfile stands in for all of it — coarse (any bump invalidates
-  // every package) but ~2 ms a run against ~23 ms for the precise alternative,
-  // and third-party declarations only move on an install. See dependencyKey.
-  const depKey = await dependencyKey(ROOT_DIR);
+  // reads; the lockfile stands in for all of it. A bump invalidates every
+  // package, and an edit to one package's dependencies only those whose program
+  // reaches that package. See lockfileKeys.
+  const lockfile = await lockfileKeys(ROOT_DIR);
 
   // Pass 1: serve every cache hit and record the metadata needed to extract the
   // misses below. `ownRel` is the package's own fingerprint inputs (already
@@ -735,13 +751,16 @@ export async function main(
     // Anchor relative paths at the package root so tsconfig.json
     // doesn't show up as `../tsconfig.json` (which it would if we
     // anchored at the src dir).
-    const fingerprint = hashParts([packageFingerprint(fingerprintInputs, pkgRoot), depKey]);
+    const fingerprint = hashParts([
+      packageFingerprint(fingerprintInputs, pkgRoot),
+      lockfile.shared,
+    ]);
     const ownRel = new Set(
       fingerprintInputs.map((file) => path.relative(ROOT_DIR, file).replace(/\\/g, "/")),
     );
     const cachePath = path.join(CACHE_DIR, `${pkg}.json`);
     const currentFor = (cached: CacheEntry) =>
-      currentInputs(cached, ROOT_DIR, dirName, ownRel, shape, inputHashes, () => {
+      currentInputs(cached, ROOT_DIR, dirName, ownRel, shape, lockfile, inputHashes, () => {
         programs++;
         return loader.load({ package: pkg, srcDir: pkgDir });
       });
@@ -767,7 +786,7 @@ export async function main(
     let sharedKey: string | null = null;
     if (sharedDir) {
       const ownContent = await contentFingerprint(fingerprintInputs, pkgRoot);
-      const contentKey = `${SCHEMA_VERSION}-${hashParts([ownContent, depKey])}`;
+      const contentKey = `${SCHEMA_VERSION}-${hashParts([ownContent, lockfile.shared])}`;
       const body = await readSharedFor(sharedDir, `ts-${pkg}`, contentKey, ROOT_DIR);
       const cached = body === null ? null : parseEntry(body);
       const current = cached === null ? null : await currentFor(cached);
@@ -809,7 +828,15 @@ export async function main(
     const tasks = pending.map((p) => async () => {
       const output = await extractInWorker(p.pkg, p.srcDir);
       const data = output.package;
-      const recorded = await entryInputs(output, ROOT_DIR, p.dirName, p.ownRel, shape, inputHashes);
+      const recorded = await entryInputs(
+        output,
+        ROOT_DIR,
+        p.dirName,
+        p.ownRel,
+        shape,
+        lockfile,
+        inputHashes,
+      );
       const entry: CacheEntry = {
         schemaVersion: SCHEMA_VERSION,
         fingerprint: p.fingerprint,
