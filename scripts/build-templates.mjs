@@ -83,19 +83,37 @@ export const IO = {
   },
   "devise build:templates": {
     inputs: ["app/views", "lib/generators", "lib/config/locales/en.ts", ...VIEWS],
-    outputs: ["dist/.trails", "dist/app/views", "dist/generators", "dist/config/locales/en.ts"],
+    outputs: [
+      "dist/.trails",
+      ".trails",
+      "dist/app/views",
+      "dist/generators",
+      "dist/config/locales/en.ts",
+    ],
   },
   "devise-i18n build:templates": {
     inputs: ["app/views", "lib/rails/locales", ...VIEWS],
-    outputs: ["dist/.trails", "dist/app/views", "dist/rails/locales"],
+    outputs: ["dist/.trails", ".trails", "dist/app/views", "dist/rails/locales"],
   },
   "devise-invitable build:templates": {
     inputs: ["app/views", "lib/generators", "lib/config/locales", ...VIEWS],
-    outputs: ["dist/.trails", "dist/app/views", "dist/generators", "dist/config/locales"],
+    outputs: [
+      "dist/.trails",
+      ".trails",
+      "dist/app/views",
+      "dist/generators",
+      "dist/config/locales",
+    ],
   },
   "devise-security build:templates": {
     inputs: ["app/views", "lib/generators", "lib/config/locales", ...VIEWS],
-    outputs: ["dist/.trails", "dist/app/views", "dist/generators", "dist/config/locales"],
+    outputs: [
+      "dist/.trails",
+      ".trails",
+      "dist/app/views",
+      "dist/generators",
+      "dist/config/locales",
+    ],
   },
   "paper-trail build:templates": {
     inputs: ["lib/generators", ...VIEWS],

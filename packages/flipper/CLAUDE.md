@@ -1,0 +1,37 @@
+# flipper — Claude guide
+
+Rules that bind only inside `packages/flipper`. The repo-wide rules, the fidelity
+standard and the pre-PR checklist are in the root [CLAUDE.md](../../CLAUDE.md).
+The scope below is the Non-goals section of RFC `0407-flipper-gem-port`.
+
+## The root entry loads no optional peer
+
+Upstream publishes 12 gems from one `lib/flipper`, so that an app installs only
+the client libraries it needs. Here they are one package: it requires
+`ruby-compat`, `date` and `rack`, and every other `@blazetrails` package is an
+optional peer. A file that imports an optional peer is reached by its own
+subpath (`@blazetrails/flipper/adapters/active-record`), never from
+`lib/flipper.ts`. `test/optional-peers.trails.test.ts` checks this.
+
+## Checking a flag is async (`Instrumenters`)
+
+Every method that reads or writes an adapter returns a promise, and an
+instrumenter wraps those calls. So `Memory#instrument` and `Noop.instrument` are
+async: `Memory` awaits its block inside the `rescue` and `ensure`, and records the
+event when the block settles.
+
+## The Mongo, Moneta, Sequel and Rollout adapters are not ported
+
+trails has no port of their client libraries. `adapters/mongo.rb`,
+`adapters/moneta.rb`, `adapters/sequel.rb`, `adapters/rollout.rb`,
+`model/sequel.rb`, the `sequel_migration.rb` template and the entry files
+`flipper-mongo.rb` and `flipper-sequel.rb` are unported, with permanent
+`unportedFiles` rows for the ones `parity:api` reads and for their tests. An app
+can still write its own adapter.
+
+## Gem packaging and Rack 2 are not ported
+
+`gemspec_spec.rb`, `cloud_gemspec_spec.rb` and `readme_spec.rb` check Ruby
+packaging: the gemspecs and the gem's README. `api/rack_2_compatibility_test.rb`
+runs the API under Rack 2, and trails ships rack 3. All four have permanent
+`unportedFiles` rows.

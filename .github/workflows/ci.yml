@@ -1022,6 +1022,7 @@ jobs:
           packages/pundit
           packages/rotp
           packages/sanitize
+          packages/flipper
           packages/useragent
           packages/image-processing
           packages/listen
@@ -1404,6 +1405,7 @@ jobs:
           packages/pundit
           packages/rotp
           packages/sanitize
+          packages/flipper
           packages/useragent
           packages/image-processing
           packages/listen

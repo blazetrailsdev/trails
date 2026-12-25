@@ -37,6 +37,7 @@ const PLUGINS = [
     name: "devise",
     adds: "Accounts: sign-up, sign-in, confirmation, password reset, locking and timeouts.",
     page: "Classic account",
+    path: "/classic-account",
   },
   {
     name: "omniauth",

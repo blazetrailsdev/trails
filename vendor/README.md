@@ -325,9 +325,6 @@ here. The generators sit outside it, in `lib/generators`, and come in through
 `extraLibPaths`. The suites are RSpec under `spec` and Minitest under `test`
 and `test_rails`.
 
-`compareApi` and `compareTests` are off until RFC 0407's
-`flipper-package-setup` story creates `packages/flipper`.
-
 ## Scoping a Rails bump (dry run)
 
 Scope any bump, Rails or a gem, with the dry run (RFC 0191 § 7):

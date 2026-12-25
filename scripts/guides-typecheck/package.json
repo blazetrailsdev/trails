@@ -50,6 +50,7 @@
     "@blazetrails/pundit": "workspace:*",
     "@blazetrails/rotp": "workspace:*",
     "@blazetrails/sanitize": "workspace:*",
+    "@blazetrails/flipper": "workspace:*",
     "@blazetrails/responders": "workspace:*",
     "@blazetrails/rackup": "workspace:*",
     "@blazetrails/rake": "workspace:*",

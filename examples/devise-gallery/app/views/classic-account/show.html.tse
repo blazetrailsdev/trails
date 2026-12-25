@@ -1,0 +1,34 @@
+<% contentFor("title", "Classic account"); %>
+
+<% contentFor("adds", async () => { %>
+  <p>
+    <code>devise</code> gives a model accounts, one module at a time. This account has three:
+    <code>databaseAuthenticatable</code> signs in with a password, <code>registerable</code>
+    adds sign-up, and <code>validatable</code> checks the email and password.
+  </p>
+  <p>Confirmation, password reset, locking and timeouts are still to come.</p>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <ol>
+    <li>Sign up with any email and a password of six characters or more.</li>
+    <li>You are signed in, and the top of every page says so.</li>
+    <li>Sign out there, then sign in again.</li>
+  </ol>
+  <% if ((await signedInAccounts()).some(({ scope }) => scope === "user")) { %>
+    <p><%= linkTo("Edit or delete this account", editUserRegistrationPath()) %></p>
+  <% } else { %>
+    <p>
+      <%= linkTo("Sign up", newUserRegistrationPath()) %> or
+      <%= linkTo("sign in", newUserSessionPath()) %>.
+    </p>
+  <% } %>
+<% }); %>
+
+<% contentFor("files", async () => { %>
+  <ul>
+    <li><%= linkToSource("app/models/user.ts") %></li>
+    <li><%= linkToSource("config/initializers/devise.ts") %></li>
+    <li><%= linkToSource("config/routes.ts") %></li>
+  </ul>
+<% }); %>
