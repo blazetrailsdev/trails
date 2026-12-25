@@ -21,6 +21,8 @@ describe("LetterOpenerTest", () => {
     const t = new ApplicationIntegrationTest("letter-opener");
     await t.post("/demo/message");
     expect(t.response.location).toBe("http://www.example.com/letter-opener");
+    await t.followRedirectBang();
+    expect(t.response.body).toContain("Message sent. Look for a new browser tab.");
 
     const message = await lastMessage();
     expect(message.subject).toBe("Hello from the Devise gallery");

@@ -10,9 +10,7 @@
   --alert: light-dark(#a12c22, #f3a69e);
 }
 
-*,
-*::before,
-*::after {
+* {
   box-sizing: border-box;
 }
 
@@ -48,7 +46,6 @@ h1 {
   margin: 2rem 0 0.75rem;
   font-size: clamp(1.75rem, 6vw, 2.25rem);
   line-height: 1.15;
-  text-wrap: balance;
 }
 
 h2 {
@@ -67,20 +64,11 @@ a {
   color: var(--accent);
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 code {
   padding: 0.1em 0.3em;
   border-radius: 0.25rem;
   background: var(--panel);
   font-size: 0.9em;
-}
-
-.lead {
-  font-size: 1.125rem;
 }
 
 .plugins {

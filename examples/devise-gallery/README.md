@@ -28,6 +28,9 @@ Each message is also kept in `tmp/letter-opener`. On a machine with no browser,
 such as a container, read it there: the app carries on without opening a tab.
 `bin/trails tmp:letter-opener` removes the messages.
 
+In production, set `SECRET_KEY_BASE`: the app has no credentials file, and does not boot
+without it.
+
 ## What is where
 
 | Path                                        | What it holds                                                          |

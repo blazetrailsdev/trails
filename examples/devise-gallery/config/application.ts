@@ -27,6 +27,7 @@ export class Application extends Trails.Application {
     Trails.Application.register(this, import.meta.dirname);
 
     this.config.loadDefaults(8.1);
+    this.config.autoloadLib({ ignore: ["assets", "tasks"] });
 
     this.config.filterParameters.push(
       "passw",
@@ -42,6 +43,7 @@ export class Application extends Trails.Application {
       "cvv",
       "cvc",
     );
+    this.config.generators().systemTests = null;
   }
 }
 

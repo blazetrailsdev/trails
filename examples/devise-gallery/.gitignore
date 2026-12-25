@@ -1,5 +1,7 @@
 node_modules/
-*.db
+
+# Ignore all environment files.
+/.env*
 
 # Ignore storage (uploaded files in development and any SQLite databases).
 /storage/*
