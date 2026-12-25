@@ -53,8 +53,8 @@ printers.
 
 - `profile=process_time`, `wall_time` and `allocations` are the modes, as in
   ruby-prof 2. Any other mode writes a message to `rack.errors`.
-- Call counts are exact. Times are sampled every 0.1 ms, so a short function can
-  show zero. `allocations` samples every byte and is slow.
+- Call counts are exact. Times are sampled every 0.1 ms, and a call too short to be
+  sampled counts as 1 µs. `allocations` samples every byte and is slow.
 - V8 measures the whole process. Requests served at the same moment appear in
   each other's profile, and only one profile runs at a time per middleware.
 - Anyone who can add `?profile=` to a URL can start a profile. Do not put this

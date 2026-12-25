@@ -202,7 +202,7 @@ interface VariableFork {
 let _variableForks: AsyncContext<VariableFork> | null = null;
 let _variableForksAdapter: AsyncContextAdapter | null = null;
 
-function variableForks(): AsyncContext<VariableFork> {
+function _variableForkSlot(): AsyncContext<VariableFork> {
   const adapter = getAsyncContext();
   if (!_variableForks || _variableForksAdapter !== adapter) {
     _variableForksAdapter = adapter;
@@ -211,8 +211,8 @@ function variableForks(): AsyncContext<VariableFork> {
   return _variableForks;
 }
 
-function variableFork(thread: Thread, key: string): VariableFork | null {
-  for (let fork = variableForks().getStore() ?? null; fork; fork = fork.parent) {
+function _variableFork(thread: Thread, key: string): VariableFork | null {
+  for (let fork = _variableForkSlot().getStore() ?? null; fork; fork = fork.parent) {
     if (fork.thread === thread && fork.key === key) return fork;
   }
   return null;
@@ -835,7 +835,7 @@ export class Thread<R = unknown> {
    */
   threadVariableGet(key: string): unknown {
     key = stringToSym(key);
-    const fork = variableFork(this, key);
+    const fork = _variableFork(this, key);
     if (fork !== null) return fork.value ?? null;
     return _variables.get(this)?.get(key) ?? null;
   }
@@ -845,7 +845,7 @@ export class Thread<R = unknown> {
    */
   threadVariableSet(key: string, val: unknown): unknown {
     key = stringToSym(key);
-    const fork = variableFork(this, key);
+    const fork = _variableFork(this, key);
     if (fork !== null) return (fork.value = val);
     let locals = _variables.get(this);
     if (!locals) _variables.set(this, (locals = new Map()));
@@ -857,8 +857,8 @@ export class Thread<R = unknown> {
   static forkVariable<T>(key: string, block: () => T): T {
     const thread = Thread.current();
     const value = thread.threadVariableGet(key);
-    const parent = variableForks().getStore() ?? null;
-    return variableForks().run({ thread, key: stringToSym(key), value, parent }, block);
+    const parent = _variableForkSlot().getStore() ?? null;
+    return _variableForkSlot().run({ thread, key: stringToSym(key), value, parent }, block);
   }
 
   /**

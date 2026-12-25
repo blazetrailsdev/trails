@@ -13,6 +13,8 @@ export const PROCESS_TIME = 1;
 /** @noRailsEquivalent PERMANENT */
 export const ALLOCATIONS = 2;
 
+const SAMPLING_INTERVAL = 100;
+
 interface CallFrame {
   functionName: string;
   scriptId: string;
@@ -289,7 +291,7 @@ export class Profile {
 }
 
 async function _startTime(session: Session): Promise<() => Promise<Frame>> {
-  await session.post("Profiler.setSamplingInterval", { interval: 100 });
+  await session.post("Profiler.setSamplingInterval", { interval: SAMPLING_INTERVAL });
   await session.post("Profiler.start");
   return async () => {
     const { profile } = await session.post("Profiler.stop");
@@ -383,6 +385,16 @@ function _buildThread(frame: Frame, scripts: Map<string, Script>, measureMode: n
     for (const { method } of functions) {
       methods.push(method);
       if (method.callTrees.trees.length === 0) root.child(method);
+    }
+  }
+
+  if (measureMode !== ALLOCATIONS) {
+    for (const { called, callTrees } of methods) {
+      for (const callTree of callTrees.trees) {
+        if (callTree.children.length === 0 && callTree.selfTime + callTree.waitTime === 0) {
+          callTree.selfTime = Math.min(called, SAMPLING_INTERVAL) / 1e6;
+        }
+      }
     }
   }
 

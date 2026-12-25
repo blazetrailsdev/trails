@@ -396,7 +396,6 @@ const alias = {
   "@blazetrails/rack-attack/": path.resolve(__dirname, "packages/rack-attack/lib") + "/",
   "@blazetrails/rack-attack": path.resolve(__dirname, "packages/rack-attack/lib/index.ts"),
   "@blazetrails/rack-contrib/": path.resolve(__dirname, "packages/rack-contrib/lib") + "/",
-  "@blazetrails/rack-contrib": path.resolve(__dirname, "packages/rack-contrib/lib/contrib.ts"),
   "@blazetrails/rack-timeout/": path.resolve(__dirname, "packages/rack-timeout/lib") + "/",
   "@blazetrails/rack-cors/": path.resolve(__dirname, "packages/rack-cors/lib") + "/",
   "@blazetrails/rack-cors": path.resolve(__dirname, "packages/rack-cors/lib/index.ts"),
@@ -755,6 +754,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/hashie$/,
     replacement: path.resolve(__dirname, "packages/hashie/lib/hashie.ts"),
+  },
+  {
+    find: /^@blazetrails\/rack-contrib$/,
+    replacement: path.resolve(__dirname, "packages/rack-contrib/lib/contrib.ts"),
   },
   {
     find: /^@blazetrails\/rack-timeout$/,

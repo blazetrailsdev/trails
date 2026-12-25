@@ -10,7 +10,7 @@ import {
 import { sortBy } from "@blazetrails/ruby-compat/enumerable";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { toF } from "@blazetrails/ruby-compat/numeric";
-import { rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { rbProcCall, toS } from "@blazetrails/ruby-compat/object";
 import { casecmp } from "@blazetrails/ruby-compat/string/case-mapping";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { Thread } from "@blazetrails/ruby-compat/thread";
@@ -25,7 +25,6 @@ export class Locale {
     this._app = app;
   }
 
-  /** @inventedArm fork — PERMANENT */
   async call(env: RackEnv): Promise<RackResponse> {
     return Thread.forkVariable(":i18n_config", async () => {
       I18n.setConfig(rbObjDup(I18n.config()));
@@ -98,12 +97,12 @@ export class Locale {
 
   /** @internal */
   protected isMatch(s1: unknown, s2: unknown): boolean {
-    return casecmp(rbObjAsString(s1), rbObjAsString(s2)) === 0;
+    return casecmp(toS(s1), toS(s2)) === 0;
   }
 
   /** @internal */
   protected isVariantMatch(s1: unknown, s2: string | null): boolean {
-    return casecmp(rbObjAsString(s1), s2!.slice(0, 2)) === 0;
+    return casecmp(toS(s1), toS(s2!.slice(0, 2))) === 0;
   }
 }
 
