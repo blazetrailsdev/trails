@@ -222,6 +222,13 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   server, or with an `ssl_context`, raises `NotImplementedError`.
 - Tombstones (`delete` with `invalidate`) have no emulation: the binary
   protocol cannot express meta's `I` flag.
+- `Rack::Session::Dalli`
+  (`vendor/dalli/v5.5.0/lib/rack/session/dalli.rb`) reads memcached when the
+  app first touches the session. A memjs read is async, and rack-session's
+  `SessionHash` reads synchronously, so `sessionClass` returns
+  `AsyncSessionHash`: `SecureSessionHash` with each reader and writer
+  awaiting the load first. An app writes `await session.get("counter")`, as it
+  does on ActionDispatch's session.
 - An assertion that only the meta wire can satisfy (a request line, a meta
   flag, a pipeline's state) is a `PERMANENT-SKIP` that cites this section. A
   behavior memjs can produce is ported, not skipped.

@@ -27,7 +27,6 @@ const sessionOf = (env: RackEnv) => env["rack.session"] as SecureSessionHash;
 
 class SessionOptionsWithoutSlice {
   constructor(private options: Record<string, unknown>) {}
-
   get(key: string): unknown {
     return this.options[key];
   }
@@ -163,8 +162,7 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
   });
 
   it("generates sids without an existing Dalli::Client", () => {
-    const rsd = build(incrementor);
-    expect(rsd.generateSid()).toBeTruthy();
+    expect(build(incrementor).generateSid()).toBeTruthy();
   });
 
   it("upgrades to a connection pool", async () => {
@@ -172,9 +170,7 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
     await import("@blazetrails/connection-pool");
     const rsd = build(incrementor, opts);
     expect((rsd.data as Exclude<typeof rsd.data, Client>).available()).toBe(10);
-    await rsd.data.with((mc) => {
-      expect(mc["_options"].namespace).toBe(opts.namespace);
-    });
+    expect((await rsd.data.with((mc) => mc["_options"])).namespace).toBe(opts.namespace);
   });
 
   it("loads and works without the connection_pool gem when pooling is not used", async () => {
@@ -184,12 +180,9 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
       TopLevel.ConnectionPool = ConnectionPool;
     });
     vi.spyOn(Warning, "warn").mockReturnValue(undefined);
-    const [out, err] = await noPoolScript().then(
-      (ok) => [ok, null],
-      (e: unknown) => [null, e],
-    );
-    expect(err === null).toBeTruthy();
-    expect(out).toBe("ok\n");
+    const [run] = await Promise.allSettled([noPoolScript()]);
+    expect(run.status === "fulfilled").toBeTruthy();
+    expect((run as PromiseFulfilledResult<string>).value).toBe("ok\n");
   });
 
   it("does not pass pool options to Dalli::Client or modify the options hash", async () => {
@@ -197,12 +190,10 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
     await import("@blazetrails/connection-pool");
     const rsd = build(incrementor, opts);
     expect((rsd.data as Exclude<typeof rsd.data, Client>).available()).toBe(2);
-    await rsd.data.with((mc) => {
-      const clientOptions = mc["_options"];
-      expect("poolSize" in clientOptions).toBeFalsy();
-      expect("poolTimeout" in clientOptions).toBeFalsy();
-      expect(clientOptions.namespace).toBe("test:rack:session");
-    });
+    const clientOptions = await rsd.data.with((mc) => mc["_options"]);
+    expect("poolSize" in clientOptions).toBeFalsy();
+    expect("poolTimeout" in clientOptions).toBeFalsy();
+    expect(clientOptions.namespace).toBe("test:rack:session");
     expect(opts).toEqual({ namespace: "test:rack:session", poolSize: 2, poolTimeout: 3 });
   });
 
@@ -386,12 +377,11 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
     const res0 = await req("/");
     const ses0 = JSON.parse(res0.body);
     expect(ses0).not.toBeNull();
-    let h = { a: "b", c: { d: "e" }, f: { g: { h: "i" } }, test: true };
-    expect(rbInspect(ses0)).toBe(rbInspect(h));
+    const hash = (h: string) => rbInspect({ a: "b", c: { d: "e" }, f: { g: { h } }, test: true });
+    expect(rbInspect(ses0)).toBe(hash("i"));
     const ses1 = JSON.parse((await req("/", setCookie(res0))).body);
     expect(ses1).not.toBeNull();
-    h = { a: "b", c: { d: "e" }, f: { g: { h: "j" } }, test: true };
-    expect(rbInspect(ses1)).toBe(rbInspect(h));
+    expect(rbInspect(ses1)).toBe(hash("j"));
     expect(ses1).not.toEqual(ses0);
   });
 

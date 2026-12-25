@@ -65,12 +65,8 @@ class AsyncSessionHash extends SecureSessionHash {
       this.setId(id);
       this.data = this.stringifyKeys(session);
       this.loaded = true;
-    })();
-    try {
-      await this.loading;
-    } finally {
-      this.loading = null;
-    }
+    })().finally(() => (this.loading = null));
+    await this.loading;
   }
 }
 
