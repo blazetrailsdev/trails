@@ -30,7 +30,6 @@ class SessionOptionsWithoutSlice {
 describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
   const server = MEMCACHE_SERVERS.split(",")[0];
   const sessionKey = RackSessionDalli.DEFAULT_OPTIONS["key"] as string;
-  const sessionMatch = new RegExp(`${sessionKey}=([0-9a-fA-F]+);`);
   const opened: RackSessionDalli[] = [];
   const build = (app: RackApp, options: Record<string, unknown> = {}) => {
     const rsd = new RackSessionDalli(app, options);
@@ -45,7 +44,7 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
   const counter = (n: number) => rbInspect({ counter: n });
   const lint = (app: RackApp) => new Lint(app) as unknown as RackApp & { call: RackApp };
   const setCookie = (res: MockResponse) => res.headers["set-cookie"] as string;
-  const sidMatch = (cookie: string) => cookie.match(sessionMatch)!;
+  const sidMatch = (cookie: string) => cookie.match(`${sessionKey}=([0-9a-fA-F]+);`)!;
   const useLogger = () => {
     const log = new StringIO();
     vi.spyOn(Dalli, "logger").mockReturnValue(new Logger(log));

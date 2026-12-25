@@ -1,10 +1,9 @@
-import type { RackEnv } from "@blazetrails/rack";
 import type { SecureSessionHash } from "@blazetrails/rack-session";
 import { expect, it, vi } from "vitest";
 import type { Client } from "../lib/client.js";
 import { Dalli } from "../lib/rack/session/dalli.js";
 
-const saved = async (env: RackEnv, act: (session: SecureSessionHash) => unknown) => {
+const saved = async (env: object, act: (session: SecureSessionHash) => unknown) => {
   const rsd = new Dalli(async (appEnv) => {
     await act(appEnv["rack.session"] as SecureSessionHash);
     return [200, {}, []];

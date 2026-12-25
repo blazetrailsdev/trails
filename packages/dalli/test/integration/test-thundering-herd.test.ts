@@ -118,11 +118,9 @@ describe("thundering herd protection", () => {
         await dc.flush();
         await dc.set("survivor", "value");
         const connMgr = dc["ring"]().servers[0]["_connectionManager"];
-        const reply = dc.getWithMetadata("vivify_key", { vivifyTtl: "abc" });
-        await expect(reply).rejects.toThrow(ArgumentError);
-        expect(await reply.catch((e) => e.message)).toBe(
-          'vivify_ttl must be an Integer, got "abc"',
-        );
+        const got = dc.getWithMetadata("vivify_key", { vivifyTtl: "abc" });
+        await expect(got).rejects.toThrow(ArgumentError);
+        expect(await got.catch((e) => e.message)).toBe('vivify_ttl must be an Integer, got "abc"');
         expect(connMgr.isConnected()).toBeTruthy();
         expect(await dc.get("survivor")).toBe("value");
       });
@@ -132,11 +130,9 @@ describe("thundering herd protection", () => {
         await dc.flush();
         await dc.set("survivor", "value");
         const connMgr = dc["ring"]().servers[0]["_connectionManager"];
-        const reply = dc.getWithMetadata("survivor", { recacheTtl: "abc" });
-        await expect(reply).rejects.toThrow(ArgumentError);
-        expect(await reply.catch((e) => e.message)).toBe(
-          'recache_ttl must be an Integer, got "abc"',
-        );
+        const got = dc.getWithMetadata("survivor", { recacheTtl: "abc" });
+        await expect(got).rejects.toThrow(ArgumentError);
+        expect(await got.catch((e) => e.message)).toBe('recache_ttl must be an Integer, got "abc"');
         expect(connMgr.isConnected()).toBeTruthy();
         expect(await dc.get("survivor")).toBe("value");
       });
