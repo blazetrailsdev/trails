@@ -42,6 +42,7 @@ jobs:
       - run: pnpm vendor:fetch
       - run: git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
       - name: Compare each unit's scoped verdicts with the whole run's
+        timeout-minutes: 100
         env:
           UNITS: ${{ inputs.units }}
           PARITY_GATE_JOBS: "4"

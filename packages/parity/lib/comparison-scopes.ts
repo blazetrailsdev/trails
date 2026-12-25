@@ -7,7 +7,9 @@
  * process, then that many units run at once with one gate each. The gates the
  * scoped stack leaves out by design (`GATES`) are named and not compared. A row
  * of the whole run belongs to the unit it names, or whose files it names; one
- * that names none is compared with every scoped run.
+ * that names none is compared with every scoped run, when every unit has one.
+ * A gate that one run skipped, since a gate before it failed, is named and not
+ * compared: the gate that failed is.
  *
  * {@link KNOWN} lists the disagreements a story covers, keyed by
  * `<unit>/<gate>`. `parity marks` refuses an added row, and a row that no
@@ -48,10 +50,9 @@ export interface Disagreement {
   row: string;
 }
 
-/** What `parity comparison` left: each failed gate's rows, and the gates that ran and did not. */
+/** What `parity comparison` left: each failed gate's rows, and the gates an earlier failure skipped. */
 export interface Verdicts {
   rows: Map<string, Set<string>>;
-  ran: Set<string>;
   skipped: Set<string>;
 }
 
@@ -75,7 +76,7 @@ export async function verdictsIn(dir: string, unit: string | null): Promise<Verd
     const log = await readFile(path.join(dir, LOG), "utf8");
     if (unit === null) throw new Error(`no gate of the whole comparison ran:\n${log.trim()}`);
     const rows = new Map([["comparison", new Set(["no gate ran", ...failingRows(log)])]]);
-    return { rows, ran: new Set(), skipped: new Set() };
+    return { rows, skipped: new Set() };
   }
   const { failures, passed } = gateFailures(gatesDir(dir), unit, true);
   const same = (row: string): string =>
@@ -88,7 +89,7 @@ export async function verdictsIn(dir: string, unit: string | null): Promise<Verd
   );
   const ran = new Set([...passed, ...failures.map((f) => idOf(f.gate))]);
   const ids = (JSON.parse(spec) as { id: string }[]).map((g) => g.id);
-  return { rows, ran, skipped: new Set(ids.filter((id) => !ran.has(id))) };
+  return { rows, skipped: new Set(ids.filter((id) => !ran.has(id))) };
 }
 
 const FOLLOWED = GATES.filter((g) => g.in !== "whole" && g.repoWide === undefined);
@@ -123,9 +124,10 @@ export async function unitsOf(row: string): Promise<string[]> {
 }
 
 /**
- * Each finding one side has and the other lacks, and in `uncompared` the whole
- * run's failing rows no scoped run is meant to have: those of a gate only the
- * whole stack has, and of a package `scopable` does not hold.
+ * Each finding one side has and the other lacks, and in `uncompared` what has
+ * no verdict to compare: a gate one run skipped, and the whole run's failing
+ * rows of a gate only the whole stack has, of a package `scopable` does not
+ * hold, or of no unit it can tell while some units have no scoped run.
  */
 export async function disagreements(
   whole: Verdicts,
@@ -134,31 +136,33 @@ export async function disagreements(
 ): Promise<{ found: Disagreement[]; uncompared: string[] }> {
   const found: Disagreement[] = [];
   const uncompared: string[] = [];
+  const skips = (run: string, gates: readonly string[]): void => {
+    if (gates.length > 0)
+      uncompared.push(`${gates.join(", ")}: skipped by the ${run} run, a gate before it failed`);
+  };
+  skips(WHOLE, [...whole.skipped].filter(isScoped));
   for (const [unit, own] of scoped) {
-    for (const gate of own.skipped)
-      if (!whole.skipped.has(gate))
-        found.push({ unit, gate, side: "whole", row: "ran; the scoped gate did not" });
+    skips(
+      unit,
+      [...own.skipped].filter((gate) => !whole.skipped.has(gate)),
+    );
     for (const [gate, rows] of own.rows)
       for (const row of rows)
         if (!whole.skipped.has(idOf(gate)) && whole.rows.get(gate)?.has(row) !== true)
           found.push({ unit, gate, side: "scoped", row });
   }
-  for (const gate of whole.skipped) {
-    for (const [unit, own] of scoped)
-      if (own.ran.has(gate))
-        found.push({ unit, gate, side: "scoped", row: "ran; the whole gate did not" });
-  }
+  const everyUnit = [...scopable].every((unit) => scoped.has(unit));
   for (const [gate, rows] of whole.rows) {
     for (const row of rows) {
       const owners = await unitsOf(row);
-      if (!isScoped(gate) || (owners.length > 0 && !owners.some((unit) => scopable.has(unit)))) {
-        uncompared.push(`${gate}: ${row}`);
-        continue;
-      }
-      const asked = owners.length > 0 ? owners.filter((u) => scoped.has(u)) : [...scoped.keys()];
+      const owned = owners.length > 0;
+      const asked = owned ? owners.filter((unit) => scoped.has(unit)) : [...scoped.keys()];
+      if (asked.some((unit) => scoped.get(unit)!.rows.get(gate)?.has(row))) continue;
+      const judgeable = owned ? owners.some((unit) => scopable.has(unit)) : everyUnit;
       const ran = asked.filter((unit) => !scoped.get(unit)!.skipped.has(idOf(gate)));
-      if (ran.length > 0 && !ran.some((unit) => scoped.get(unit)!.rows.get(gate)?.has(row)))
-        found.push({ unit: owners.length > 0 ? ran[0] : ANY_UNIT, gate, side: "whole", row });
+      if (!isScoped(gate) || !judgeable) uncompared.push(`${gate}: ${row}`);
+      else if (ran.length > 0)
+        found.push({ unit: owned ? ran[0] : ANY_UNIT, gate, side: "whole", row });
     }
   }
   return { found, uncompared };
@@ -246,13 +250,13 @@ export async function main(argv: string[]): Promise<number> {
   const everyUnit = units.length === enrolled.length;
   const judged = new Set([...units, ...(everyUnit ? [ANY_UNIT] : [])]);
   const { unknown, stale } = judge(found, known, judged);
-  for (const row of uncompared) console.log(`not compared, only the whole run judges it: ${row}`);
+  for (const row of uncompared) console.log(`not compared: ${row}`);
   for (const { unit, gate, side, row } of unknown)
     console.error(`${unit}/${gate}: ${side} only: ${row}`);
   for (const row of stale) console.error(`${KNOWN}: no longer disagrees, delete it: ${row}`);
   console.log(
     `parity comparison:scopes: ${units.length} unit(s), ${unknown.length} disagreement(s), ` +
-      `${found.length - unknown.length} known, ${stale.length} stale`,
+      `${found.length - unknown.length} known, ${stale.length} stale, ${uncompared.length} not compared`,
   );
   return unknown.length + stale.length > 0 ? 1 : 0;
 }

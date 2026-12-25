@@ -55,12 +55,18 @@ describe("disagreements", () => {
     ]);
   });
 
-  it("reports a whole row that names no unit when no scoped run has it", async () => {
+  it("reports a whole row that names no unit only when every unit ran and none has it", async () => {
     const whole = { "body-pins": "  ~ stale" };
-    expect((await compared(whole, { mail: { "body-pins": "  ~ stale" } })).found).toEqual([]);
-    expect((await compared(whole, { mail: { "body-pins": "" } })).found).toEqual([
+    const passed = { "body-pins": "" };
+    expect(await compared(whole, { mail: whole })).toEqual({ found: [], uncompared: [] });
+    expect((await compared(whole, { mail: passed, date: whole })).found).toEqual([]);
+    expect((await compared(whole, { mail: passed, date: passed })).found).toEqual([
       { unit: "any-unit", gate: "body-pins", side: "whole", row: "~ stale" },
     ]);
+    expect(await compared(whole, { mail: passed })).toEqual({
+      found: [],
+      uncompared: ["body-pins: ~ stale"],
+    });
   });
 
   it("reports nothing for a unit nobody asked for", async () => {
@@ -74,27 +80,28 @@ describe("disagreements", () => {
     expect(found).toEqual([]);
   });
 
-  it("reports a gate one run skipped and the other ran, and a failure with no output", async () => {
-    const skipped = { params: { skipped: "compare" } };
-    expect((await compared({ params: "" }, { mail: skipped })).found).toHaveLength(1);
-    expect((await compared(skipped, { mail: { params: "" } })).found).toHaveLength(1);
-    expect((await compared(skipped, { mail: skipped })).found).toEqual([]);
+  it("reports a failure with no output", async () => {
     expect((await compared({ params: "" }, { mail: { params: "\n" } })).found).toEqual([
       { unit: "mail", gate: "params", side: "scoped", row: "no output" },
     ]);
   });
 
-  it("reports a post-compare script that failed where the whole run skipped them", async () => {
-    const log = `--- x.ts ---\n  - mail y.rb\nx.ts: FAILED${FAILED}\n`;
-    const whole = { "post-compare": { skipped: "compare" } };
-    expect((await compared(whole, { mail: { "post-compare": log } })).found).toEqual([
-      {
-        unit: "mail",
-        gate: "post-compare",
-        side: "scoped",
-        row: "ran; the whole gate did not",
-      },
-    ]);
+  it("compares the gate that failed, and names once what it skipped", async () => {
+    const row = "  - mail x.rb";
+    const skipped = { params: { skipped: "compare" }, blocks: { skipped: "compare" } };
+    const passed = { compare: "", params: "", blocks: "" };
+    const mail = { compare: row, ...skipped };
+    const whole = { compare: row, ...skipped };
+    expect(
+      await compared(whole, { mail, date: { ...passed, params: "  + date total: 1" } }),
+    ).toEqual({
+      found: [],
+      uncompared: ["params, blocks: skipped by the whole run, a gate before it failed"],
+    });
+    expect(await compared(passed, { mail, date: passed })).toEqual({
+      found: [{ unit: "mail", gate: "compare", side: "scoped", row: row.trim() }],
+      uncompared: ["params, blocks: skipped by the mail run, a gate before it failed"],
+    });
   });
 
   it("names, and does not compare, what no scoped run judges", async () => {
