@@ -79,6 +79,7 @@
     "scripts/mixin-declaration-drift.test.ts",
     "scripts/mysql-grant-namespaces.test.ts",
     "scripts/non-transactional-row-writes.test.ts",
+    "scripts/package-size/measure.test.ts",
     "scripts/package-size/optional-peers-dts.test.ts",
     "scripts/package-size/side-effects.test.ts",
     "scripts/rack-activesupport-free.test.ts",

@@ -25,6 +25,12 @@
     "documents every listed package",
     "lists beneath a package only what that package depends on"
   ],
+  "packages/website/scripts/package-projects.test.ts": [
+    "are all in the Pages workflow's paths",
+    "include what the build runs or reads outside those projects",
+    "include the example apps the site bundles",
+    "are compiled from the package projects only"
+  ],
   "scripts/ci-suite-coverage.test.ts": [
     "covers each scripts/eslint/vendor test file with a ci.yml vitest filter",
     "covers each package test suite with a ci.yml vitest filter",

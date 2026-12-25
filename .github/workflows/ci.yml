@@ -901,6 +901,7 @@ jobs:
           scripts/release-recheck.test.ts
           scripts/release-trust.test.ts
           scripts/release-hooks.test.ts
+          scripts/package-size/measure.test.ts
           scripts/package-size/side-effects.test.ts
           scripts/package-size/optional-peers-dts.test.ts
           scripts/require-canonical-rebuild-directives.test.ts
@@ -920,9 +921,9 @@ jobs:
         run: |
           suites=$(jq -r '.tree[]' scripts/ci/repo-checks-suites.json)
           pnpm vitest run $suites
-      - name: API reference lists every published package
+      - name: API reference lists every published package, and Pages runs for every file it compiles
         if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.build
-        run: pnpm --filter @blazetrails/website exec vitest run scripts/api-frameworks.test.ts
+        run: pnpm --filter @blazetrails/website exec vitest run scripts/api-frameworks.test.ts scripts/package-projects.test.ts
       - if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.narrow
         run: >
           pnpm vitest run
@@ -2233,7 +2234,7 @@ jobs:
           - 3306:3306
         options: >-
           --mount type=tmpfs,destination=/var/lib/mysql
-          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-cmd "mariadb --protocol=tcp -h 127.0.0.1 -u root -e 'SELECT 1'"
           --health-interval 2s
           --health-timeout 5s
           --health-retries 10
@@ -2360,7 +2361,7 @@ jobs:
           - /tmp/mysqld:/run/mysqld
         options: >-
           --mount type=tmpfs,destination=/var/lib/mysql
-          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-cmd "mariadb --protocol=tcp -h 127.0.0.1 -u root -e 'SELECT 1'"
           --health-interval 2s
           --health-timeout 5s
           --health-retries 10
@@ -2461,7 +2462,7 @@ jobs:
           - 3306:3306
         options: >-
           --mount type=tmpfs,destination=/var/lib/mysql
-          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-cmd "mariadb --protocol=tcp -h 127.0.0.1 -u root -e 'SELECT 1'"
           --health-interval 2s
           --health-timeout 5s
           --health-retries 10

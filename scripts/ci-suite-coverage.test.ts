@@ -63,6 +63,7 @@ const KNOWN_UNRUN: Record<string, string> = {};
 const GATE_INPUTS: Record<string, string[]> = {
   UNIT_TESTS_RE: [
     ".github/dependabot.yml",
+    ".github/workflows/pages.yml",
     ".github/workflows/upstream-drift.yml",
     "vendor/sources.ts",
     "packages/parity/lib/vendor-fetch.ts",

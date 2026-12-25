@@ -5,9 +5,12 @@
  * For each audited package it measures `npm pack --dry-run --json`'s tarball
  * `size`, `unpackedSize` and `entryCount`; for activerecord it also bundles
  * `import { Base } from "@blazetrails/activerecord"` with esbuild
- * (`--bundle --minify`, so a driver that becomes statically reachable again
- * fails the build with `Could not resolve "pg"`) and records the minified and
- * gzipped bytes.
+ * (`--bundle --minify --splitting`) and records the minified and gzipped bytes,
+ * summed over the output chunks that load with the entry: those it statically
+ * reaches, and those a top-level `await import()` in one of their modules names.
+ * A chunk only an `import()` inside a function reaches is loaded on demand, so it
+ * does not count. A database driver among the chunks that load fails the build,
+ * whatever its size.
  *
  * Each number is compared against `baseline.json`. The gate is only-shrink
  * within `TOLERANCE`: a number above `baseline * (1 + TOLERANCE)` fails. Growth
@@ -21,7 +24,8 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
+import { build, type Metafile } from "esbuild";
+import ts from "typescript-5";
 import { AUDITED_PACKAGES, REPO_ROOT } from "./side-effects.js";
 
 const BASELINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "baseline.json");
@@ -47,29 +51,84 @@ async function packMetrics(pkg: string): Promise<Metrics> {
   return { tarball: info.size, unpacked: info.unpackedSize, entries: info.entryCount };
 }
 
-export async function bundleBase(minify = true): Promise<{ code: Uint8Array; metafile: object }> {
+const DRIVERS = /(?:^|\/)node_modules\/(pg|mysql2|better-sqlite3|libsql)\//;
+
+function topLevelImports(source: string): string[] {
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node)) return;
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      ts.isStringLiteralLike(node.arguments[0])
+    ) {
+      found.push(node.arguments[0].text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile("module.js", source, ts.ScriptTarget.Latest));
+  return found;
+}
+
+async function loadedChunks({ inputs, outputs }: Metafile): Promise<Set<string>> {
+  const files = Object.keys(outputs);
+  const loaded = new Set(files.filter((file) => outputs[file].entryPoint === "<stdin>"));
+  if (loaded.size !== 1) throw new Error(`expected one stdin entry chunk, found ${loaded.size}`);
+  for (const file of loaded) {
+    for (const { path: chunk, kind, external } of outputs[file].imports) {
+      if (kind !== "dynamic-import" && !external) loaded.add(chunk);
+    }
+    for (const input of Object.keys(outputs[file].inputs)) {
+      const driver = DRIVERS.exec(input);
+      if (driver) throw new Error(`Base loads the "${driver[1]}" driver (${input})`);
+      const dynamic = (inputs[input]?.imports ?? []).filter(
+        (i) => i.kind === "dynamic-import" && !i.external,
+      );
+      if (dynamic.length === 0) continue;
+      const eager = topLevelImports(await readFile(path.join(REPO_ROOT, input), "utf8"));
+      for (const { path: target, original } of dynamic) {
+        if (!eager.includes(original!)) continue;
+        const chunk = files.find((name) => outputs[name].entryPoint === target);
+        if (!chunk) throw new Error(`no output chunk for ${target}, imported by ${input}`);
+        loaded.add(chunk);
+      }
+    }
+  }
+  return loaded;
+}
+
+/** The minified output chunks that load with a module of `contents` in `resolveDir`. */
+export async function bundleLoaded(contents: string, resolveDir: string): Promise<Uint8Array[]> {
   const result = await build({
-    stdin: {
-      contents: 'import { Base } from "@blazetrails/activerecord";\nconsole.log(Base);\n',
-      resolveDir: path.join(REPO_ROOT, "packages", "activerecord"),
-      loader: "js",
-    },
+    stdin: { contents, resolveDir, loader: "js" },
+    absWorkingDir: REPO_ROOT,
+    outdir: "out",
     bundle: true,
-    minify,
+    minify: true,
+    splitting: true,
     platform: "node",
     format: "esm",
     write: false,
     metafile: true,
     logLevel: "silent",
   });
-  return { code: result.outputFiles[0].contents, metafile: result.metafile };
+  const loaded = await loadedChunks(result.metafile);
+  return result.outputFiles
+    .filter((file) => loaded.has(path.relative(REPO_ROOT, file.path).replaceAll("\\", "/")))
+    .map((file) => file.contents);
 }
 
 async function measureAll(): Promise<Record<string, Metrics>> {
   const measured: Record<string, Metrics> = {};
   for (const pkg of AUDITED_PACKAGES) measured[pkg] = await packMetrics(pkg);
-  const { code } = await bundleBase();
-  measured["bundle:Base"] = { minified: code.byteLength, gzip: gzipSync(code).byteLength };
+  const chunks = await bundleLoaded(
+    'import { Base } from "@blazetrails/activerecord";\nconsole.log(Base);\n',
+    path.join(REPO_ROOT, "packages", "activerecord"),
+  );
+  measured["bundle:Base"] = {
+    minified: chunks.reduce((sum, code) => sum + code.byteLength, 0),
+    gzip: chunks.reduce((sum, code) => sum + gzipSync(code).byteLength, 0),
+  };
   return measured;
 }
 

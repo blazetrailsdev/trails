@@ -10,6 +10,7 @@
     { "path": "../ruby-compat" },
     { "path": "../activesupport" },
     { "path": "../actionview" },
+    { "path": "../actionview/tsconfig.test-case.json" },
     { "path": "../actionpack" },
     { "path": "../trailties" }
   ]

@@ -123,12 +123,12 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 5049559,
-      "reason": "33KB of drift already on main (5016986 at 944b94a280); the 45 libxml2 functions nokogiri's ported C calls add 32KB, 24KB of it libxml2raw.mjs (trails#11702)"
+      "value": 2877099,
+      "reason": "measured as the chunks that load with the entry under --splitting; modules loaded on demand by import() (libxml2, nokogiri, rack, msgpack) no longer count"
     },
     "gzip": {
-      "value": 1448520,
-      "reason": "14KB of drift already on main (1448185 at 93c69418c5, from 1434243 at b5c27058be); the migration forwarders and arity checks strong_migrations needs add 224 bytes (trails#11811) and Warning.warn adds 111 (trails#11822)"
+      "value": 795875,
+      "reason": "measured as the chunks that load with the entry under --splitting; modules loaded on demand by import() (libxml2, nokogiri, rack, msgpack) no longer count"
     }
   }
 }

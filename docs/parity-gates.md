@@ -479,7 +479,11 @@ CI's Build & Type Check job runs these on the build, so run `pnpm build` first.
 - `pnpm tsx scripts/package-size/measure.ts` fails when a package's tarball, unpacked
   size or file count, or the bundle of `Base`, is more than 1% above its row in
   `scripts/package-size/baseline.json`. Shrink it, or raise that one row by hand with a
-  `reason`; `--tighten` only lowers rows.
+  `reason`; `--tighten` only lowers rows. The bundle of `Base` is built with
+  `--splitting`, and its rows count the chunks that load with its entry, by a static import
+  or a top-level `await import()`. A module only an `import()` inside a function reaches is
+  free until something imports it statically. A database driver that loads with `Base` fails
+  whatever its size.
 - `pnpm tsx scripts/package-size/bundle-smoke.ts` fails when an app bundled with
   `--minify` no longer runs, as when a `sideEffects` array drops a module it needs.
 - `pnpm tsx scripts/boot-graph/measure.mts` fails when the example app loads more
