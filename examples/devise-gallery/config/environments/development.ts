@@ -8,10 +8,8 @@ Trails.application.configure(function () {
   this.config.actionController.performCaching = false;
   this.config.cacheStore = ":memory_store";
 
-  // Open each message in the browser instead of sending it. Messages are kept in tmp/letter-opener.
   this.config.actionMailer.deliveryMethod = "letterOpener";
 
-  // Don't care if the mailer can't send, or if there is no browser to open.
   this.config.actionMailer.raiseDeliveryErrors = false;
   this.config.actionMailer.performCaching = false;
   this.config.actionMailer.defaultUrlOptions = { host: "localhost", port: 3000 };

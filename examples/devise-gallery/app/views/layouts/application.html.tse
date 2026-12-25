@@ -21,7 +21,7 @@
       <% if (f.get("notice") != null) { %><p class="flash" role="status"><%= f.get("notice") %></p><% } %>
       <% if (f.get("alert") != null) { %><p class="flash alert" role="alert"><%= f.get("alert") %></p><% } %>
 
-      <%= contentFor("content") ?? yield %>
+      <%= (await isContentFor("content")) ? yield("content") : yield %>
     </main>
   </body>
 </html>

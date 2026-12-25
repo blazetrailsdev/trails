@@ -9,7 +9,6 @@ Trails.application.configure(function () {
   this.config.considerAllRequestsLocal = false;
   this.config.actionController.performCaching = true;
 
-  // The files in public/ have no digest in their names, so cache them for an hour only.
   this.config.publicFileServer.headers = { "cache-control": "public, max-age=3600" };
   this.config.assumeSsl = true;
   this.config.forceSsl = true;
