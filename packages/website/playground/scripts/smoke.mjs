@@ -1309,10 +1309,9 @@ export const SmokeMail = {
       console.log("Action Mailer boots in the tab and renders a message its test method delivers");
 
       const turboFrame = () =>
-        frame.locator("body").evaluate(async () => {
-          const response = await fetch(globalThis.location.href, {
-            headers: { "Turbo-Frame": "x" },
-          });
+        // From the host page: the preview navigates once more after a restart.
+        page.locator("#preview").evaluate(async (preview) => {
+          const response = await fetch(preview.src, { headers: { "Turbo-Frame": "x" } });
           return response.text();
         });
       await see("h1", "Your new trails app");
