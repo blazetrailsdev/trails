@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "fs/promises";
 import * as os from "os";
 import * as path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { disagreements, judge, unitsOf, verdictsIn } from "../lib/comparison-scopes.js";
+import { checkKnown, disagreements, judge, unitsOf, verdictsIn } from "../lib/comparison-scopes.js";
 
 type Gates = Record<string, string | { skipped: string }>;
 
@@ -154,8 +154,8 @@ describe("unitsOf", () => {
 
 describe("judge", () => {
   const found = [{ unit: "mail", gate: "params", side: "scoped", row: "+ r" }] as const;
-  const known = (row: string, receipt = "CONVERGEABLE some-story") => ({
-    "mail/params": [{ side: "scoped", row, receipt }],
+  const known = (row: string) => ({
+    "mail/params": [{ side: "scoped", row, receipt: "CONVERGEABLE some-story" }],
   });
 
   it("passes a disagreement that is listed with its story", () => {
@@ -190,10 +190,16 @@ describe("judge", () => {
     const run = await disagreements(await ran("whole", { params: "" }), crashed, SCOPABLE);
     expect(judge(run.found, listed, new Set(["mail"]), run.skipped).stale).toEqual([]);
   });
+});
 
-  it("refuses a row with no story", () => {
-    expect(() => judge(found, known("+ r", "later"), new Set(["mail"]), new Set())).toThrow(
-      "CONVERGEABLE",
-    );
+describe("checkKnown", () => {
+  const rows = (receipt: string) => [{ side: "scoped", row: "+ r", receipt }];
+  const listed = rows("CONVERGEABLE some-story");
+
+  it("refuses a key whose unit no run compares, and a row with no story", () => {
+    const known = { "mail/params": listed, "any-unit/body-pins": listed };
+    expect(() => checkKnown(known, ["mail"])).not.toThrow();
+    expect(() => checkKnown({ "mial/params": listed }, ["mail"])).toThrow("no compared unit mial");
+    expect(() => checkKnown({ "mail/params": rows("later") }, ["mail"])).toThrow("CONVERGEABLE");
   });
 });

@@ -172,6 +172,20 @@ export async function disagreements(
   return { found, uncompared, skipped };
 }
 
+/** Refuses a listed key of no unit in `enrolled`, which no run would judge, and a row with no story. */
+export function checkKnown(
+  known: Readonly<Record<string, readonly Known[]>>,
+  enrolled: readonly string[],
+): void {
+  for (const [at, rows] of Object.entries(known)) {
+    if (![...enrolled, ANY_UNIT].includes(at.split("/")[0]))
+      throw new Error(`${KNOWN}: ${at}: no compared unit ${at.split("/")[0]}`);
+    for (const { receipt } of rows)
+      if (!/^CONVERGEABLE [a-z0-9]+(-[a-z0-9]+)+$/.test(receipt))
+        throw new Error(`${KNOWN}: ${at}: "receipt" is CONVERGEABLE <story-id>, got "${receipt}"`);
+  }
+}
+
 /**
  * `found` without the rows `known` lists, and the listed rows of the units
  * `judged` that no longer disagree. A row of a gate in `skipped` has no verdict.
@@ -189,9 +203,7 @@ export function judge(
   for (const [at, rows] of Object.entries(known)) {
     const [unit, gate] = at.split("/");
     const compared = judged.has(unit) && !skipped.has(`${unit}/${gate}`);
-    for (const { side, row, receipt } of rows) {
-      if (!/^CONVERGEABLE [a-z0-9]+(-[a-z0-9]+)+$/.test(receipt))
-        throw new Error(`${KNOWN}: ${at}: "receipt" is CONVERGEABLE <story-id>, got "${receipt}"`);
+    for (const { side, row } of rows) {
       listed.add(key(at, side, row));
       if (compared && !now.has(key(at, side, row))) stale.push(`${at}: ${side} only: ${row}`);
     }
@@ -228,6 +240,7 @@ export async function main(argv: string[]): Promise<number> {
   const units = argv.length > 0 ? [...new Set(argv)] : enrolled;
   const listed = await readFile(path.join(ROOT_DIR, KNOWN), "utf8").catch(() => "{}");
   const known = JSON.parse(listed) as Record<string, Known[]>;
+  checkKnown(known, enrolled);
   const jobs = Math.max(1, Number(process.env.PARITY_GATE_JOBS) || availableParallelism() - 1);
   await runFetch({ offline: true, sources: SOURCES, vendorDir: VENDOR_DIR });
   await ensureMeasurableBuild(process.env);
