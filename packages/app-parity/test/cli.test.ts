@@ -95,6 +95,20 @@ describe("trails-parity", () => {
     await expect(main(await app(), ["--level"])).rejects.toThrow("unknown level ; known: schema");
   });
 
+  it.runIf(hasRuby)("fails when two levels claim a file that has no items", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "app-parity-"));
+    try {
+      await mkdir(path.join(dir, "app/models"), { recursive: true });
+      await writeFile(path.join(dir, "app/models/empty.rb"), "class Empty\nend\n");
+      const levels = resolveLevels({ other: { paths: ["app/models/*.rb"] } });
+      await expect(main({ ...(await app()), rubyRoot: dir, levels }, [])).rejects.toThrow(
+        "app/models/empty.rb is claimed by two levels",
+      );
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+
   it.runIf(hasRuby)("fails below a minimum", async () => {
     captured();
     const error = vi.spyOn(console, "error").mockImplementation(() => {});

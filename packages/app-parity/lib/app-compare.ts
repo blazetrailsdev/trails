@@ -1,7 +1,7 @@
 import * as ts from "typescript-5";
 import { SURFACES, type Surface } from "./config.js";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
-import { LEVELS, type Level } from "./levels.js";
+import { LEVELS, levelOf, type Level } from "./levels.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
 import {
@@ -341,6 +341,7 @@ export async function main(app: App, args: string[]): Promise<number> {
     throw new ParityError(`the Rails app ${app.rubyRoot} is not a directory`);
   }
   const rubyFiles = await extractRuby(app.rubyRoot);
+  for (const rubyFile of Object.keys(rubyFiles)) levelOf(rubyFile, levels);
   const report = buildReport(name, levels, surfaces, await compareApp(app, rubyFiles));
   if (only !== undefined) {
     const level = report.levels[only];
