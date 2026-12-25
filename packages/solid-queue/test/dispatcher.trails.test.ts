@@ -1,5 +1,6 @@
 import { rbFSleep as sleep } from "@blazetrails/ruby-compat";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Event } from "@blazetrails/ruby-compat/concurrent/event";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import "./support/dummy-application.js";
 import "./test-helper.js";
 import {
@@ -7,7 +8,7 @@ import {
   setPermanentConnectionCheckout,
 } from "@blazetrails/activerecord/active-record";
 import { seconds } from "@blazetrails/activesupport";
-import { Dispatcher, Job, Process, SolidQueueAdapter, Worker } from "../lib/index.js";
+import { Dispatcher, Job, Process, Semaphore, SolidQueueAdapter, Worker } from "../lib/index.js";
 import { ApplicationJob } from "./support/application-job.js";
 import { AddToBufferJob, JobBuffer } from "./support/add-to-buffer-job.js";
 import { loadAppSchema } from "./support/queue-schema.js";
@@ -47,5 +48,33 @@ describe("SolidQueue::Dispatcher (trails)", () => {
       await worker.stop();
       await dispatcher.stop();
     }
+  });
+
+  it("a maintenance run that outlives stop holds no connection when the test ends", async () => {
+    const pool = Semaphore.connectionPool();
+    const unpin = pool.unpinConnectionBang.bind(pool);
+    const unpinned = new Event();
+    const leased = new Event();
+    const running = new Event();
+    vi.spyOn(Semaphore, "expired").mockReturnValueOnce({
+      inBatches: async () => {
+        running.set();
+        await unpinned.wait(0.5);
+        await Semaphore.leaseConnection();
+        leased.set();
+        await sleep(0.2);
+      },
+    } as unknown as ReturnType<typeof Semaphore.expired>);
+    vi.spyOn(pool, "unpinConnectionBang").mockImplementationOnce(async () => {
+      const clean = await unpin();
+      unpinned.set();
+      await leased.wait();
+      return clean;
+    });
+
+    const dispatcher = new Dispatcher({ pollingInterval: 0.05, batchSize: 10 });
+    await dispatcher.start();
+    await running.wait();
+    await dispatcher.stop();
   });
 });

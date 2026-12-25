@@ -13,7 +13,7 @@ import { SolidQueue } from "../lib/solid-queue.js";
 import { SolidQueueAdapter } from "../lib/active-job/queue-adapters/solid-queue-adapter.js";
 import { ExpectedTestError } from "./support/expected-test-error.js";
 import { JobBuffer } from "./support/add-to-buffer-job.js";
-import { silentOnThreadErrorFor } from "./support/jobs-test-helper.js";
+import { silentOnThreadErrorFor, waitForTimerTasksToFinish } from "./support/jobs-test-helper.js";
 
 type SolidQueueTestCase = TestCase & {
   constructor: { useTransactionalTests: boolean };
@@ -43,6 +43,8 @@ TestCase.setup(async function (this: SolidQueueTestCase) {
 });
 
 TestCase.teardown(async function (this: SolidQueueTestCase) {
+  await waitForTimerTasksToFinish();
+
   SolidQueue.onThreadError = this._onThreadError;
   JobBuffer.clear();
 
