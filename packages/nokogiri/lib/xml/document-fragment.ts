@@ -38,10 +38,10 @@ export class DocumentFragment extends Node {
       document,
     );
     (this.document as Document).decorate(this);
-    if (tags == null) return;
     if (context !== null && !(context instanceof Node)) {
       ({ context = null, options = options } = context);
     }
+    if (tags == null) return;
 
     if (typeof options === "number") options = new ParseOptions(options);
     this.parseOptions = options;
