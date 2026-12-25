@@ -41,7 +41,7 @@ function write(root: string, rel: string, body: string): void {
   fs.writeFileSync(abs, body);
 }
 
-describe("buildViews", { timeout: 30_000 }, () => {
+describe("buildViews", () => {
   it("reports a file with no registered handler as skipped", async () => {
     const cwd = mkScratch();
     write(cwd, "app/views/users/show.html.tse", "show");
@@ -680,7 +680,7 @@ describe("buildViews", { timeout: 30_000 }, () => {
   });
 });
 
-describe("runCli", { timeout: 30_000 }, () => {
+describe("runCli", () => {
   it("dispatches `build` to buildViews with --cwd", async () => {
     const cwd = mkScratch();
     write(cwd, "app/views/home.html.tse", "x");
@@ -1437,7 +1437,7 @@ describe("runCli", { timeout: 30_000 }, () => {
   });
 });
 
-describe("buildViews render typing", { timeout: 30_000 }, () => {
+describe("buildViews render typing", () => {
   it("checks a template's render({ partial, locals }) against the partial's strict locals", async () => {
     const cwd = fs.mkdtempSync(path.join(__dirname, ".scratch-render-"));
     try {

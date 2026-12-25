@@ -100,7 +100,7 @@ function shimDiagnostics(cwd: string): ts.Diagnostic[] {
   return ts.getPreEmitDiagnostics(program).filter((d) => d.file?.fileName.startsWith(dir));
 }
 
-describe("buildViews jbuilder", { timeout: 30_000 }, () => {
+describe("buildViews jbuilder", () => {
   beforeAll(async () => {
     const jbuilder = path.resolve(import.meta.dirname, "../../jbuilder/lib/jbuilder-template.ts");
     const { JbuilderHandler } = (await import(pathToFileURL(jbuilder).href)) as {

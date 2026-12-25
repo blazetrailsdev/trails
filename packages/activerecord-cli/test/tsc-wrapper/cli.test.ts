@@ -88,46 +88,38 @@ describe("trails-tsc CLI — Phase 1b.1", () => {
     120_000,
   );
 
-  itIfCliBin(
-    "CLI binary exits 0 on clean fixture",
-    async () => {
-      const { execFileSync } = await import("node:child_process");
-      const result = execFileSync(
-        "node",
-        [CLI_BIN_PATH, "-p", path.join(FIXTURES_DIR, "tsconfig.json"), "--noEmit"],
-        {
-          encoding: "utf8",
-          stdio: ["pipe", "pipe", "pipe"],
-        },
-      );
-      expect(result).toBe("");
-    },
-    30_000,
-  );
+  itIfCliBin("CLI binary exits 0 on clean fixture", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const result = execFileSync(
+      "node",
+      [CLI_BIN_PATH, "-p", path.join(FIXTURES_DIR, "tsconfig.json"), "--noEmit"],
+      {
+        encoding: "utf8",
+        stdio: ["pipe", "pipe", "pipe"],
+      },
+    );
+    expect(result).toBe("");
+  });
 
-  itIfCliBin(
-    "CLI binary exits non-zero on a fixture with a type error",
-    async () => {
-      const { execFileSync } = await import("node:child_process");
-      let status: number | undefined;
-      let stderr = "";
-      try {
-        execFileSync(
-          "node",
-          [CLI_BIN_PATH, "-p", path.join(FIXTURES_DIR, "tsconfig-with-error.json"), "--noEmit"],
-          { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] },
-        );
-        status = 0;
-      } catch (err) {
-        const e = err as { status?: number; stderr?: string };
-        status = e.status;
-        stderr = e.stderr ?? "";
-      }
-      expect(status).not.toBe(0);
-      expect(stderr).toContain("error TS");
-    },
-    30_000,
-  );
+  itIfCliBin("CLI binary exits non-zero on a fixture with a type error", async () => {
+    const { execFileSync } = await import("node:child_process");
+    let status: number | undefined;
+    let stderr = "";
+    try {
+      execFileSync(
+        "node",
+        [CLI_BIN_PATH, "-p", path.join(FIXTURES_DIR, "tsconfig-with-error.json"), "--noEmit"],
+        { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] },
+      );
+      status = 0;
+    } catch (err) {
+      const e = err as { status?: number; stderr?: string };
+      status = e.status;
+      stderr = e.stderr ?? "";
+    }
+    expect(status).not.toBe(0);
+    expect(stderr).toContain("error TS");
+  });
 });
 
 describe("trails-tsc diagnostic remap — Phase 1b.2", () => {
@@ -333,7 +325,6 @@ describe("trails-tsc .tse views", () => {
       expect(stderr).toContain("app/views/posts/_post.html.tse(2,22): error TS2345");
       expect(stderr).toContain("in <%= readingTime(post.title) %>");
     },
-    30_000,
   );
 });
 
@@ -401,7 +392,7 @@ describe("trails-tsc .jbuilder views", () => {
       Template.unregisterTemplateHandler("jbuilder");
       fs.rmSync(root, { recursive: true, force: true });
     }
-  }, 30_000);
+  });
 });
 
 describe("trails-tsc transitive extends — Phase 1b.3", () => {
@@ -569,25 +560,21 @@ describe("trails-tsc --build composite projects — Phase 1b.5", () => {
     });
   });
 
-  itIfCliBin(
-    "CLI binary --build exits 0 on the composite fixture",
-    async () => {
-      const { execFileSync } = await import("node:child_process");
-      withTempComposite((dir) => {
-        const result = execFileSync(
-          "node",
-          [CLI_BIN_PATH, "--build", path.join(dir, "tsconfig.json")],
-          {
-            encoding: "utf8",
-            stdio: ["pipe", "pipe", "pipe"],
-          },
-        );
-        expect(result).toBe("");
-        expect(fs.existsSync(path.join(dir, "app", "dist", "post.d.ts"))).toBe(true);
-      });
-    },
-    30_000,
-  );
+  itIfCliBin("CLI binary --build exits 0 on the composite fixture", async () => {
+    const { execFileSync } = await import("node:child_process");
+    withTempComposite((dir) => {
+      const result = execFileSync(
+        "node",
+        [CLI_BIN_PATH, "--build", path.join(dir, "tsconfig.json")],
+        {
+          encoding: "utf8",
+          stdio: ["pipe", "pipe", "pipe"],
+        },
+      );
+      expect(result).toBe("");
+      expect(fs.existsSync(path.join(dir, "app", "dist", "post.d.ts"))).toBe(true);
+    });
+  });
 
   it("re-build after editing a model reflects the new declares in dependents", () => {
     withTempComposite((dir) => {
@@ -618,7 +605,7 @@ describe("trails-tsc --build composite projects — Phase 1b.5", () => {
       const authorDts = fs.readFileSync(path.join(dir, "models", "dist", "author.d.ts"), "utf8");
       expect(authorDts).toContain("bio");
     });
-  }, 30_000);
+  });
 });
 
 describe("trails-tsc — schemaColumnsByTable (Phase R.3)", () => {
@@ -994,6 +981,5 @@ describe("trails-tsc --print-virtualized and the constant table", () => {
         fs.rmSync(root, { recursive: true, force: true });
       }
     },
-    30_000,
   );
 });

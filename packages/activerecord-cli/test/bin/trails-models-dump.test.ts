@@ -96,7 +96,7 @@ beforeAll(() => {
   }
 }, 180_000);
 
-describe("ar models:dump", { timeout: 30_000 }, () => {
+describe("ar models:dump", () => {
   let tmp: string;
   let outPath: string;
 

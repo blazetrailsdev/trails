@@ -96,7 +96,8 @@
     "scripts/test-deps/pg-schema-statements-entry-import-tdz.test.ts",
     "scripts/test-deps/relation-entry-import-tdz.test.ts",
     "scripts/test-deps/yaml-absent-install-smoke.test.ts",
-    "scripts/test-deps/yaml-optional-dependency.test.ts"
+    "scripts/test-deps/yaml-optional-dependency.test.ts",
+    "scripts/vitest-package-root-alias.test.ts"
   ],
   "tool": [
     "eslint/async-querying-empty.test.mjs",

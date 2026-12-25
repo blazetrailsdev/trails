@@ -18,7 +18,7 @@ function shim(cwd: string, rel: string): string {
   return fs.readFileSync(path.join(cwd, ".trails/views", `${rel}.ts`), "utf8");
 }
 
-describe("buildViews view scope", { timeout: 30_000 }, () => {
+describe("buildViews view scope", () => {
   it("types a namespaced controller and helper by the name its file exports", async () => {
     const cwd = mkScratch();
     write(cwd, "app/controllers/admin/posts-controller.ts", "export class PostsController {}");
