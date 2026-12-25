@@ -1,0 +1,91 @@
+export interface PluginAttributes {
+  /** The package's name under `@blazetrails/`. */
+  name: string;
+  /** One line on what the package adds, shown on the index. */
+  adds: string;
+  /** The title of the gallery page that covers it. Several packages can share one. */
+  page: string;
+  /** Where that page is. A plugin with no path is still to come. */
+  path?: string;
+}
+
+/** The plugins the gallery covers. A plugin's story adds its `path` along with its page. */
+export class Plugin {
+  readonly name: string;
+  readonly adds: string;
+  readonly page: string;
+  readonly path: string | null;
+
+  constructor({ name, adds, page, path }: PluginAttributes) {
+    this.name = name;
+    this.adds = adds;
+    this.page = page;
+    this.path = path ?? null;
+  }
+
+  isReady(): boolean {
+    return this.path != null;
+  }
+
+  static all(): Plugin[] {
+    return PLUGINS;
+  }
+}
+
+const PLUGINS = [
+  {
+    name: "devise",
+    adds: "Accounts: sign-up, sign-in, confirmation, password reset, locking and timeouts.",
+    page: "Classic account",
+  },
+  {
+    name: "omniauth",
+    adds: "Signing in through another service.",
+    page: "Sign in with Developer",
+  },
+  {
+    name: "omniauth-rails-csrf-protection",
+    adds: "A CSRF check on the request that starts an OmniAuth sign-in.",
+    page: "Sign in with Developer",
+  },
+  {
+    name: "devise-passwordless",
+    adds: "Signing in with an emailed link instead of a password.",
+    page: "Magic link",
+  },
+  {
+    name: "devise-invitable",
+    adds: "Inviting someone by email, who then chooses a password.",
+    page: "Invitations",
+  },
+  {
+    name: "devise-security",
+    adds: "Password expiry and history, one session at a time, and security questions.",
+    page: "Strict account",
+  },
+  {
+    name: "rails-email-validator",
+    adds: "The email format check that devise-security uses.",
+    page: "Strict account",
+  },
+  {
+    name: "devise-i18n",
+    adds: "Devise's pages, notices and emails in other languages.",
+    page: "Language switcher",
+  },
+  {
+    name: "omniauth-oauth2",
+    adds: "A base for writing a strategy for any OAuth 2 provider.",
+    page: "OAuth 2 setup",
+  },
+  {
+    name: "omniauth-openid",
+    adds: "Signing in with an OpenID provider.",
+    page: "OpenID setup",
+  },
+  {
+    name: "devise-two-factor",
+    adds: "A second step at sign-in: a code from an authenticator app.",
+    page: "Two-factor account",
+  },
+].map((attributes: PluginAttributes) => new Plugin(attributes));

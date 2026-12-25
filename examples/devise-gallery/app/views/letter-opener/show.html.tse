@@ -1,0 +1,37 @@
+<% contentFor("title", "How mail opens"); %>
+
+<% contentFor("adds", async () => { %>
+  <p>
+    <code>letter-opener</code> opens each message in a new browser tab instead of sending it.
+    The gallery uses it in development, so no mail server is needed.
+  </p>
+<% }); %>
+
+<% if (Trails!.env.isProduction()) { %>
+  <% contentFor("flow", async () => { %>
+    <p>Production sends its mail, so run the gallery in development to try this page.</p>
+  <% }); %>
+<% } else { %>
+  <% contentFor("flow", async () => { %>
+    <ol>
+      <li>Send yourself a message with the button below.</li>
+      <li>Read it in the tab that opens.</li>
+      <li>Follow its link back to the gallery.</li>
+    </ol>
+    <p>
+      No new tab? The message is still written to <code>tmp/letter-opener</code> in the app's folder.
+    </p>
+  <% }); %>
+
+  <% contentFor("demo", async () => { %>
+    <%= buttonTo("Send me a message", demoMessagePath()) %>
+  <% }); %>
+<% } %>
+
+<% contentFor("files", async () => { %>
+  <ul>
+    <li><%= linkToSource("config/environments/development.ts") %></li>
+    <li><%= linkToSource("app/mailers/demo-mailer.ts") %></li>
+    <li><%= linkToSource("app/controllers/demo/messages-controller.ts") %></li>
+  </ul>
+<% }); %>

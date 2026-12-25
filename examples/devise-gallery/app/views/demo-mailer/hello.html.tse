@@ -1,0 +1,2 @@
+<p>Hello! In production this message would have gone to an inbox.</p>
+<p><%= linkTo("Back to the gallery", rootUrl()) %></p>

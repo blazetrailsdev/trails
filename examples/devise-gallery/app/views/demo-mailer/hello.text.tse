@@ -1,0 +1,3 @@
+Hello! In production this message would have gone to an inbox.
+
+Back to the gallery: <%= rootUrl() %>

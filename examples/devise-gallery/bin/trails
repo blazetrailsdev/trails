@@ -1,0 +1,13 @@
+#!/usr/bin/env node
+import { access } from "node:fs/promises";
+import { join } from "node:path";
+import { setAppPath } from "@blazetrails/trailties/app-path";
+
+const APP_PATH = join(import.meta.dirname, "../config/application");
+const ext = await access(`${APP_PATH}.ts`).then(
+  () => ".ts",
+  () => ".js",
+);
+setAppPath(`${APP_PATH}${ext}`);
+await import(join(import.meta.dirname, `../config/boot${ext}`));
+await import("@blazetrails/trailties/commands");
