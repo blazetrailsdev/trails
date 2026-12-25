@@ -13,6 +13,7 @@ import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { RedisClient } from "@blazetrails/redis-client";
 import { Client } from "../client.js";
+import type { Key } from "../commands.js";
 import { BaseConnectionError, CommandError, SubscriptionError } from "../errors.js";
 import { KeyspaceNotifications, ParseError } from "../keyspace-notifications.js";
 import type { Redis } from "../redis.js";
@@ -295,51 +296,111 @@ export class Manager {
 
   /** @inventedArm rbGetKwargs — PERMANENT */
   subscribeKeyspace(
-    key = "*",
-    { db = 0, ...rest }: { db?: Db } = {},
+    key: Key | { db?: Db } | Handler = "*",
+    options: { db?: Db } | Handler = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    if (typeof options === "function") {
+      handler = options;
+      options = {};
+    }
+    if (typeof key === "function") {
+      handler = key;
+      key = "*";
+    } else if (typeof key === "object" && !(key instanceof Uint8Array)) {
+      options = key;
+      key = "*";
+    }
+    const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
     return this.subscribe(Channels.keyspace(key, { db }), { handler });
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
   subscribeKeyevent(
-    event = "*",
-    { db = 0, ...rest }: { db?: Db } = {},
+    event: Key | { db?: Db } | Handler = "*",
+    options: { db?: Db } | Handler = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    if (typeof options === "function") {
+      handler = options;
+      options = {};
+    }
+    if (typeof event === "function") {
+      handler = event;
+      event = "*";
+    } else if (typeof event === "object" && !(event instanceof Uint8Array)) {
+      options = event;
+      event = "*";
+    }
+    const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
     return this.subscribe(Channels.keyevent(event, { db }), { handler });
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
   subscribeSubkeyspace(
-    key = "*",
-    { db = 0, ...rest }: { db?: Db } = {},
+    key: Key | { db?: Db } | Handler = "*",
+    options: { db?: Db } | Handler = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    if (typeof options === "function") {
+      handler = options;
+      options = {};
+    }
+    if (typeof key === "function") {
+      handler = key;
+      key = "*";
+    } else if (typeof key === "object" && !(key instanceof Uint8Array)) {
+      options = key;
+      key = "*";
+    }
+    const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
     return this.subscribe(Channels.subkeyspace(key, { db }), { handler });
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
   subscribeSubkeyevent(
-    event = "*",
-    { db = 0, ...rest }: { db?: Db } = {},
+    event: Key | { db?: Db } | Handler = "*",
+    options: { db?: Db } | Handler = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    if (typeof options === "function") {
+      handler = options;
+      options = {};
+    }
+    if (typeof event === "function") {
+      handler = event;
+      event = "*";
+    } else if (typeof event === "object" && !(event instanceof Uint8Array)) {
+      options = event;
+      event = "*";
+    }
+    const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
     return this.subscribe(Channels.subkeyevent(event, { db }), { handler });
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
   subscribeSubkeyspaceitem(
-    key: string,
-    subkey = "*",
-    { db = 0, ...rest }: { db?: Db } = {},
+    key: Key,
+    subkey: Key | { db?: Db } | Handler = "*",
+    options: { db?: Db } | Handler = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    if (typeof options === "function") {
+      handler = options;
+      options = {};
+    }
+    if (typeof subkey === "function") {
+      handler = subkey;
+      subkey = "*";
+    } else if (typeof subkey === "object" && !(subkey instanceof Uint8Array)) {
+      options = subkey;
+      subkey = "*";
+    }
+    const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
     return this.subscribe(Channels.subkeyspaceitem(Channels.globEscape(key), subkey, { db }), {
       handler,
@@ -348,11 +409,30 @@ export class Manager {
 
   /** @inventedArm rbGetKwargs — PERMANENT */
   subscribeSubkeyspaceevent(
-    event = "*",
-    key = "*",
-    { db = 0, ...rest }: { db?: Db } = {},
+    event: Key | { db?: Db } | Handler = "*",
+    key: Key | { db?: Db } | Handler = "*",
+    options: { db?: Db } | Handler = {},
     handler: Handler | null = null,
   ): Promise<void> {
+    if (typeof options === "function") {
+      handler = options;
+      options = {};
+    }
+    if (typeof key === "function") {
+      handler = key;
+      key = "*";
+    } else if (typeof key === "object" && !(key instanceof Uint8Array)) {
+      options = key;
+      key = "*";
+    }
+    if (typeof event === "function") {
+      handler = event;
+      event = "*";
+    } else if (typeof event === "object" && !(event instanceof Uint8Array)) {
+      options = event;
+      event = "*";
+    }
+    const { db = 0, ...rest } = options;
     rbGetKwargs(rest, []);
     return this.subscribe(Channels.subkeyspaceevent(event, key, { db }), { handler });
   }

@@ -356,6 +356,90 @@ describe("command modules", () => {
     );
   });
 
+  it.each([
+    ["subscribeKeyspace", "__keyspace@"],
+    ["subscribeKeyevent", "__keyevent@"],
+    ["subscribeSubkeyspace", "__subkeyspace@"],
+    ["subscribeSubkeyevent", "__subkeyevent@"],
+  ] as const)("Manager#%s binds after a skipped positional", async (name, prefix) => {
+    const manager = new Manager({ redis: new Redis({ port: 1 }) });
+    const subscribe = vi.spyOn(manager, "subscribe").mockResolvedValue();
+    const handler = () => {};
+    await manager[name]();
+    await manager[name](handler);
+    await manager[name]({ db: 3 });
+    await manager[name]({ db: 3 }, handler);
+    await manager[name]("k");
+    await manager[name]("k", handler);
+    await manager[name]("k", { db: 3 });
+    await manager[name]("k", { db: 3 }, handler);
+    await manager[name](undefined, undefined, handler);
+    await manager[name](new TextEncoder().encode("k"), handler);
+    expect(subscribe.mock.calls).toEqual([
+      [`${prefix}0__:*`, { handler: null }],
+      [`${prefix}0__:*`, { handler }],
+      [`${prefix}3__:*`, { handler: null }],
+      [`${prefix}3__:*`, { handler }],
+      [`${prefix}0__:k`, { handler: null }],
+      [`${prefix}0__:k`, { handler }],
+      [`${prefix}3__:k`, { handler: null }],
+      [`${prefix}3__:k`, { handler }],
+      [`${prefix}0__:*`, { handler }],
+      [`${prefix}0__:k`, { handler }],
+    ]);
+    expect(() => manager[name](bogus, handler)).toThrow(
+      new ArgumentError("unknown keyword: :bogus"),
+    );
+  });
+
+  it("Manager#subscribeSubkeyspaceitem binds after a skipped positional", async () => {
+    const manager = new Manager({ redis: new Redis({ port: 1 }) });
+    const subscribe = vi.spyOn(manager, "subscribe").mockResolvedValue();
+    const handler = () => {};
+    await manager.subscribeSubkeyspaceitem("k", handler);
+    await manager.subscribeSubkeyspaceitem("k", { db: 3 });
+    await manager.subscribeSubkeyspaceitem("k", { db: 3 }, handler);
+    await manager.subscribeSubkeyspaceitem("k", "s", handler);
+    await manager.subscribeSubkeyspaceitem("k", "s", { db: 3 }, handler);
+    expect(subscribe.mock.calls).toEqual([
+      ["__subkeyspaceitem@0__:k\n*", { handler }],
+      ["__subkeyspaceitem@3__:k\n*", { handler: null }],
+      ["__subkeyspaceitem@3__:k\n*", { handler }],
+      ["__subkeyspaceitem@0__:k\ns", { handler }],
+      ["__subkeyspaceitem@3__:k\ns", { handler }],
+    ]);
+    expect(() => manager.subscribeSubkeyspaceitem("k", bogus, handler)).toThrow(
+      new ArgumentError("unknown keyword: :bogus"),
+    );
+  });
+
+  it("Manager#subscribeSubkeyspaceevent binds after a skipped positional", async () => {
+    const manager = new Manager({ redis: new Redis({ port: 1 }) });
+    const subscribe = vi.spyOn(manager, "subscribe").mockResolvedValue();
+    const handler = () => {};
+    await manager.subscribeSubkeyspaceevent(handler);
+    await manager.subscribeSubkeyspaceevent({ db: 3 });
+    await manager.subscribeSubkeyspaceevent({ db: 3 }, handler);
+    await manager.subscribeSubkeyspaceevent("e", handler);
+    await manager.subscribeSubkeyspaceevent("e", { db: 3 });
+    await manager.subscribeSubkeyspaceevent("e", { db: 3 }, handler);
+    await manager.subscribeSubkeyspaceevent("e", "k", handler);
+    await manager.subscribeSubkeyspaceevent("e", "k", { db: 3 }, handler);
+    expect(subscribe.mock.calls).toEqual([
+      ["__subkeyspaceevent@0__:*|*", { handler }],
+      ["__subkeyspaceevent@3__:*|*", { handler: null }],
+      ["__subkeyspaceevent@3__:*|*", { handler }],
+      ["__subkeyspaceevent@0__:e|*", { handler }],
+      ["__subkeyspaceevent@3__:e|*", { handler: null }],
+      ["__subkeyspaceevent@3__:e|*", { handler }],
+      ["__subkeyspaceevent@0__:e|k", { handler }],
+      ["__subkeyspaceevent@3__:e|k", { handler }],
+    ]);
+    expect(() => manager.subscribeSubkeyspaceevent(bogus, handler)).toThrow(
+      new ArgumentError("unknown keyword: :bogus"),
+    );
+  });
+
   it.each(["zinterstore", "zunionstore", "zdiffstore"] as const)(
     "Distributed#%s takes splat keys or one array and forwards its options",
     async (name) => {
