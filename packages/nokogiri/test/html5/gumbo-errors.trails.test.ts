@@ -413,6 +413,11 @@ describe("gumbo tree-construction errors", () => {
       "1:18: Missing end tag name. | 2:3: Missing end tag name. | 2:11: End tag 'td' @ html, body.",
     ],
     ["div", "<![CDATA[z]]>", "1:1: CDATA section outside foreign (SVG or MathML) content."],
+    [
+      "div",
+      "<p aa=1 aa=2><p b b\n>",
+      "1:9: Tag contains multiple attributes with the same name. | 1:19: Tag contains multiple attributes with the same name.",
+    ],
     ["div", "a<\u0001", "1:3: control U+0001. | 1:3: tag name U+0001. | 1:3: control U+0001."],
     [
       "table",

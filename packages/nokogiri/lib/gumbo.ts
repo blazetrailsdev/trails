@@ -789,6 +789,8 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       originalText = input.slice(offset, err.startOffset);
     } else if (err.code === "cdata-in-html-content") {
       offset = input.lastIndexOf("<", err.startOffset);
+    } else if (err.code === "duplicate-attribute") {
+      offset -= this.tokenizer["currentAttr"].name.length;
     }
     let column = 1;
     const lineStart = Math.max(
