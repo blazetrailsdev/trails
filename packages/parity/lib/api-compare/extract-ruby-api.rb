@@ -1592,6 +1592,7 @@ class ApiExtractor
        record_boot_mixin(node[1][1], ident_name(node[1][3]), node[2])
       return
     end
+    return if node[1].is_a?(Array) && node[1][0] == :call && process_const_include(node[1], node[2])
 
     # `base.class_attribute(:foo, …)` inside `def self.extended(base)` /
     # `def self.included(base)` (activerecord/lib/active_record/enum.rb:166-168)
@@ -1797,6 +1798,22 @@ class ApiExtractor
     names.each { |mod_name| target[:includes] << mod_name }
     (@include_groups[[fqn, :includes]] ||= []) << names if names.any?
     record_include_order(target, names)
+  end
+
+  # `ReadOnlyError.include(HasCommand)` in the body that defines `ReadOnlyError`
+  # (vendor/redis-client/v0.32.0/lib/redis_client.rb:223-229).
+  def process_const_include(call, args)
+    return false unless ident_name(call[3]) == "include" && @in_on_load.zero?
+    return false unless call[1].is_a?(Array) && call[1][0] == :var_ref && call[1][1][0] == :@const
+    fqn = [current_fqn, call[1][1][1]].compact.reject(&:empty?).join("::")
+    target = @classes[fqn] || @modules[fqn]
+    names = extract_const_args_from_paren(args, keep_absolute: true)
+    return false unless target && names.any?
+
+    target[:includes].concat(names)
+    (@include_groups[[fqn, :includes]] ||= []) << names
+    (target[:mixinOrder] ||= []) << { kind: "include", names: names }
+    true
   end
 
   # An `include` inside a Concern's `included do` block runs on the including
