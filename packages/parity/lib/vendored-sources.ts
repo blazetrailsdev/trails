@@ -18,6 +18,11 @@ export interface GitOrigin {
 export interface PackageEntry {
   /** Logical package key; surfaces in api-compare's PACKAGES when compareApi !== false. */
   name: string;
+  /**
+   * The gem this entry is released as, where it is not the source's name
+   * (`ruby-jwt` → `jwt`). Read only by `scripts/gem-registry.mjs`.
+   */
+  gem?: string;
   /** Path relative to the source's vendored root. */
   libPath: string;
   /**

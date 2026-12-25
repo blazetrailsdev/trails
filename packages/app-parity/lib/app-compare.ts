@@ -1,6 +1,7 @@
 import * as ts from "typescript-5";
 import { SURFACES, type Surface } from "./config.js";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
+import { compareGems, reportGems } from "./deps.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
 import { File, Open3 } from "./sibling.js";
@@ -30,9 +31,17 @@ export interface RubyMethod {
   line: number;
 }
 
-interface RubyFile {
+export interface RubyMacro {
+  macro: string;
+  name: string;
+  options: Record<string, unknown>;
+  line: number;
+}
+
+export interface RubyFile {
   methods: RubyMethod[];
   tests: RubyTest[];
+  models?: Record<string, RubyMacro[]>;
 }
 
 export interface FileResult {
@@ -293,15 +302,15 @@ function surfacesFor(app: App, args: string[]): readonly Surface[] {
   return named.length === 0 ? app.surfaces : SURFACES.filter((s) => named.includes(s));
 }
 
-function floorsFor(
-  surfaces: readonly Surface[],
-  args: string[],
-): Record<Surface, number | undefined> {
+function floorsFor(surfaces: readonly Surface[], args: string[]): Partial<Record<Surface, number>> {
   const unknown = args.find((a) => a.startsWith("-") && !OPTIONS.includes(a));
   if (unknown !== undefined) {
     throw new ParityError(`unknown option ${unknown}; known: ${OPTIONS.join(", ")}`);
   }
-  const floors = { api: flagValue(args, "--min-api"), tests: flagValue(args, "--min-tests") };
+  const floors: Partial<Record<Surface, number>> = {
+    api: flagValue(args, "--min-api"),
+    tests: flagValue(args, "--min-tests"),
+  };
   for (const surface of SURFACES) {
     if (floors[surface] === undefined) continue;
     if (!surfaces.includes(surface)) {
@@ -324,11 +333,15 @@ export async function main(app: App, args: string[]): Promise<number> {
   const kinds = (["api", "test"] as const).filter((kind) =>
     surfaces.includes(kind === "api" ? "api" : "tests"),
   );
-  const results = (await compareApp(app, await extractRuby(app.rubyRoot))).filter((r) =>
-    kinds.includes(r.kind),
-  );
+  const results =
+    kinds.length === 0
+      ? []
+      : (await compareApp(app, await extractRuby(app.rubyRoot))).filter((r) =>
+          kinds.includes(r.kind),
+        );
+  const gems = surfaces.includes("deps") ? await compareGems(app.rubyRoot) : null;
   if (args.includes("--json")) {
-    console.log(JSON.stringify(results, null, 2));
+    console.log(JSON.stringify([...results, ...(gems ?? [])], null, 2));
     return 0;
   }
   let status = 0;
@@ -361,5 +374,6 @@ export async function main(app: App, args: string[]): Promise<number> {
       status = 1;
     }
   }
+  if (gems) reportGems(name, gems, args.includes("--missing"));
   return status;
 }

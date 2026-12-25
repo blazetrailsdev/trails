@@ -1,0 +1,43 @@
+{
+  "benchmark": { "use": "@blazetrails/ruby-compat", "reason": "Ruby standard library" },
+  "bootsnap": { "reason": "caches Ruby compilation" },
+  "brakeman": { "reason": "development tooling for Ruby source" },
+  "bundler-audit": { "use": "pnpm audit", "reason": "dependency audit" },
+  "byebug": { "use": "node inspect", "reason": "debugger" },
+  "capybara": { "use": "playwright", "reason": "browser driver for system tests" },
+  "debug": { "use": "node inspect", "reason": "debugger" },
+  "dotenv-rails": {
+    "use": "@blazetrails/dotenv",
+    "reason": "the dotenv port holds its Rails half"
+  },
+  "faker": { "use": "@faker-js/faker", "reason": "test and seed data" },
+  "front_matter_parser": { "use": "gray-matter", "reason": "npm equivalent" },
+  "importmap-rails": { "use": "@blazetrails/vite-trails", "reason": "Vite serves JavaScript" },
+  "jsbundling-rails": { "use": "@blazetrails/vite-trails", "reason": "Vite bundles JavaScript" },
+  "kredis": {
+    "use": "@blazetrails/redis",
+    "reason": "typed wrappers over Redis commands; call the client"
+  },
+  "minitest": { "use": "vitest", "reason": "test framework" },
+  "mocha": { "use": "vitest", "reason": "test doubles" },
+  "ostruct": { "reason": "Ruby standard library; a JS object is open already" },
+  "propshaft": { "use": "@blazetrails/vite-trails", "reason": "Vite serves assets" },
+  "pry": { "use": "node inspect", "reason": "debugger" },
+  "puma": { "use": "@blazetrails/rackup", "reason": "web server" },
+  "redcarpet": { "use": "marked", "reason": "npm equivalent" },
+  "resque": { "use": "@blazetrails/solid-queue", "reason": "Active Job backend" },
+  "resque-pool": { "use": "@blazetrails/solid-queue", "reason": "Active Job backend workers" },
+  "rouge": { "use": "highlight.js", "reason": "npm equivalent" },
+  "rubocop": { "use": "eslint", "reason": "linter for Ruby source" },
+  "rubocop-rails-omakase": { "use": "eslint", "reason": "linter for Ruby source" },
+  "selenium-webdriver": { "use": "playwright", "reason": "browser driver for system tests" },
+  "sentry-rails": { "use": "@sentry/node", "reason": "Sentry's own SDK for Node" },
+  "sentry-ruby": { "use": "@sentry/node", "reason": "Sentry's own SDK for Node" },
+  "simplecov": { "use": "@vitest/coverage-v8", "reason": "test coverage" },
+  "sprockets": { "use": "@blazetrails/vite-trails", "reason": "Vite serves assets" },
+  "sprockets-rails": { "use": "@blazetrails/vite-trails", "reason": "Vite serves assets" },
+  "thruster": { "reason": "HTTP proxy that runs in front of any server" },
+  "tzinfo-data": { "use": "@blazetrails/tzinfo", "reason": "time zone data for Windows" },
+  "web-console": { "reason": "development tooling for Ruby processes" },
+  "webmock": { "use": "msw", "reason": "HTTP stubs for tests" }
+}

@@ -1,6 +1,6 @@
-export type Surface = "api" | "tests";
+export type Surface = "api" | "tests" | "deps";
 
-export const SURFACES: readonly Surface[] = ["api", "tests"];
+export const SURFACES: readonly Surface[] = ["api", "tests", "deps"];
 
 export interface AppParityConfig {
   name?: string;

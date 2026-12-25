@@ -28,11 +28,11 @@ describe("trails-parity", () => {
       name: "port",
       rubyRoot: path.join(PORT, "../rails"),
       tsRoot: PORT,
-      surfaces: ["api", "tests"],
+      surfaces: ["api", "tests", "deps"],
     });
   });
 
-  it.runIf(hasRuby)("reports both surfaces", async () => {
+  it.runIf(hasRuby)("reports every surface", async () => {
     const lines = captured();
     expect(await main(await app(), ["--missing"])).toBe(0);
     expect(lines).toEqual([
@@ -42,6 +42,14 @@ describe("trails-parity", () => {
       "port test: 2/3 (66.7%), 1/1 files ported, 1 of the rest skipped",
       "  test/models/book_test.rb → test/models/book.test.ts: 2/3",
       "      - has a cover (test/models/book_test.rb:5) [skipped]",
+      "port deps: 5/8 gems covered (2 ported, 1 framework, 2 not needed, 3 unported), 2 blocker(s), 1 drifted",
+      "  blocker: billing 0.1.0 is not ported",
+      "  blocker: widget 0.2.0 is not ported",
+      "  unported: widget-core 0.1.0",
+      expect.stringMatching(
+        /^ {2}drift: nokogiri 1\.18\.2, ported from .* as @blazetrails\/nokogiri$/,
+      ),
+      "  not needed: puma 7.2.2, web server (@blazetrails/rackup)",
     ]);
   });
 
