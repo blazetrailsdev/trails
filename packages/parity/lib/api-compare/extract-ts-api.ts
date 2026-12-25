@@ -717,9 +717,9 @@ export async function main(
   const inputHashes = declarationHashes();
   const shape = await resolutionShape(path.join(ROOT_DIR, "packages"));
   // Neither of those can see `node_modules`, which is most of what the compiler
-  // reads; the lockfile stands in for all of it. A bump invalidates every
-  // package, and an edit to one package's dependencies only those whose program
-  // reaches that package. See lockfileKeys.
+  // reads; the lockfile stands in for all of it. A change to its `packages:` or
+  // `snapshots:`, or to what pnpm hoists, invalidates every package; one to an
+  // `importers` entry only the packages whose program reaches it. See lockfileKeys.
   const lockfile = await lockfileKeys(ROOT_DIR);
 
   // Pass 1: serve every cache hit and record the metadata needed to extract the
@@ -750,10 +750,7 @@ export async function main(
     // Anchor relative paths at the package root so tsconfig.json
     // doesn't show up as `../tsconfig.json` (which it would if we
     // anchored at the src dir).
-    const fingerprint = hashParts([
-      packageFingerprint(fingerprintInputs, pkgRoot),
-      lockfile.shared,
-    ]);
+    const fingerprint = lockfile.entryKey(packageFingerprint(fingerprintInputs, pkgRoot));
     const ownRel = new Set(
       fingerprintInputs.map((file) => path.relative(ROOT_DIR, file).replace(/\\/g, "/")),
     );
@@ -785,7 +782,7 @@ export async function main(
     let sharedKey: string | null = null;
     if (sharedDir) {
       const ownContent = await contentFingerprint(fingerprintInputs, pkgRoot);
-      const contentKey = `${SCHEMA_VERSION}-${hashParts([ownContent, lockfile.shared])}`;
+      const contentKey = `${SCHEMA_VERSION}-${lockfile.entryKey(ownContent)}`;
       const body = await readSharedFor(sharedDir, `ts-${pkg}`, contentKey, ROOT_DIR);
       const cached = body === null ? null : parseEntry(body);
       const current = cached === null ? null : await currentFor(cached);

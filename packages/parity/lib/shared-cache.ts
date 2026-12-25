@@ -322,8 +322,11 @@ export async function dependencyKey(rootDir: string): Promise<string> {
  * an edit to one package's dependencies leaves the others' entries standing.
  */
 export interface LockfileKeys {
-  /** Everything in the lockfile but `importers`, and what pnpm hoisted. */
-  shared: string;
+  /**
+   * The key of a package's cache entry, given the fingerprint of its own files:
+   * with it, everything in the lockfile but `importers`, and what pnpm hoisted.
+   */
+  entryKey(ownFingerprint: string): string;
   /**
    * The `importers` entries of the packages `files` (repo-relative) sit in, and
    * of the root, whose `node_modules` every resolution can fall back to.
@@ -335,7 +338,7 @@ export interface LockfileKeys {
  * {@link dependencyKey} split into {@link LockfileKeys}. An importer entry says
  * what the imports of that package's own files resolve to. It reaches past them
  * in one way: which version of a package pnpm hoists for undeclared imports
- * depends on every importer, so the hoisted links are part of `shared`.
+ * depends on every importer, so the hoisted links are part of `entryKey`.
  */
 export async function lockfileKeys(rootDir: string): Promise<LockfileKeys> {
   let text: string;
@@ -363,8 +366,9 @@ export async function lockfileKeys(rootDir: string): Promise<LockfileKeys> {
     }
     (entry ?? shared).push(line);
   }
+  const sharedKey = hashParts([...shared, ...(await hoistedLinks(rootDir))]);
   return {
-    shared: hashParts([...shared, ...(await hoistedLinks(rootDir))]),
+    entryKey: (ownFingerprint) => hashParts([ownFingerprint, sharedKey]),
     importersKey(files) {
       const reached = new Set(["."]);
       for (const file of files) {

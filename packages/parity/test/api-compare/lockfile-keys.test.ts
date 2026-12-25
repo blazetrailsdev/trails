@@ -129,7 +129,7 @@ describe("a cached extraction and the lockfile", () => {
       PACKAGES.map(async (pkg) => {
         const output = extract(pkg);
         const recorded = await entryInputs(output, root, pkg, own(pkg), shape, lockfile, hashes);
-        return { pkg, shared: lockfile.shared, extracted: output.package, recorded };
+        return { pkg, key: lockfile.entryKey(pkg), extracted: output.package, recorded };
       }),
     );
   }
@@ -144,8 +144,8 @@ describe("a cached extraction and the lockfile", () => {
         return loadedProgram(packageProgram(pkg, srcDir(pkg), options).program, root);
       });
     const names: string[] = [];
-    for (const { pkg, shared, extracted, recorded } of entries) {
-      if (shared !== lockfile.shared || (await current(pkg, recorded)) === null) continue;
+    for (const { pkg, key, extracted, recorded } of entries) {
+      if (key !== lockfile.entryKey(pkg) || (await current(pkg, recorded)) === null) continue;
       expect(extract(pkg).package).toEqual(extracted);
       names.push(pkg);
     }
