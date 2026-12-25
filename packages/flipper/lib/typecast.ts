@@ -94,9 +94,10 @@ export class Typecast {
   }
 
   static toUtf8(value: string | Uint8Array): string {
-    if (typeof value === "string") return value;
-    if (rbObjEncoding(value) === Encoding.UTF_8 || isAsciiOnly(value)) return strNew(value);
-    if (rbObjEncoding(value) === Encoding.BINARY) return strNew(value);
+    if (rbObjEncoding(value) === Encoding.UTF_8 || isAsciiOnly(value)) {
+      return typeof value === "string" ? value : strNew(value);
+    }
+    if (rbObjEncoding(value) === Encoding.BINARY) return strNew(value as Uint8Array);
 
     try {
       return encode(value, Encoding.UTF_8, {
@@ -106,7 +107,8 @@ export class Typecast {
       }) as string;
     } catch (e) {
       if (!(e instanceof ConverterNotFoundError)) throw e;
-      return isValidEncoding(value, Encoding.UTF_8) ? strNew(value) : "";
+      const utf8 = strNew(value as Uint8Array);
+      return isValidEncoding(value, Encoding.UTF_8) ? utf8 : "";
     }
   }
 
@@ -115,8 +117,9 @@ export class Typecast {
   ): Record<string, Record<string, unknown>> {
     const normalizedSource: Record<string, Record<string, unknown>> = {};
     for (const [featureKey, gates] of Object.entries(source ?? {})) {
-      const normalizedGates =
-        hashAref(normalizedSource, featureKey) ?? hashAset(normalizedSource, featureKey, {});
+      if (hashAref(normalizedSource, featureKey) == null) {
+        hashAset(normalizedSource, featureKey, {});
+      }
       for (const [gateKey, value] of Object.entries(gates)) {
         let normalizedValue: unknown;
         if (Array.isArray(value) || value instanceof Set) {
@@ -126,7 +129,7 @@ export class Typecast {
         } else {
           normalizedValue = value != null && value !== false ? rbObjAsString(value) : value;
         }
-        hashAset(normalizedGates as Record<string, unknown>, gateKey, normalizedValue);
+        hashAset(normalizedSource[featureKey], gateKey, normalizedValue);
       }
     }
     return normalizedSource;

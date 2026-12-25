@@ -44,8 +44,6 @@ export const RECEIVER_AS_FIRST_ARG = new Set([
   // `chomp(str)` / `forceEncoding(str, enc)`.
   "chomp",
   "force_encoding",
-  // Ruby core `String#scrub` (`vendor/ruby/v3.3.11/string.c:11354`), exported by
-  // ruby-compat as `scrub(str, repl)`.
   "scrub",
   "round",
   // Ruby core `Float#finite?` (`vendor/ruby/v3.3.11/numeric.c:2022`), exported

@@ -1605,7 +1605,6 @@ class ApiExtractor
       return
     end
 
-    # `singleton_class.send(:alias_method, :new, :old)` (flipper/typecast.rb:59).
     if node[1].is_a?(Array) && node[1][0] == :call && ident_name(node[1][3]) == "send" &&
        singleton_class_receiver?(node[1][1]) && extract_symbol_args_from_paren(node[2])[0] == "alias_method"
       process_alias_method(node[2], sent_to_singleton: true)
