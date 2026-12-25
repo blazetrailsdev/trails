@@ -1,3 +1,9 @@
+import { readdirSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { apiPackageDirs } from "../src/lib/api-frameworks.ts";
+
+const CHAT_PACKAGES = "examples/chat/packages";
+
 /**
  * The TypeScript projects the site build compiles, one per package the API
  * reference documents and one per package of the chat app the playground
@@ -7,13 +13,6 @@
  * `packages/parity`, whose reference TypeDoc reads from its source.
  * `package-projects.test.ts` holds the two together.
  */
-
-import { readdirSync } from "node:fs";
-import { pathToFileURL } from "node:url";
-import { apiPackageDirs } from "../src/lib/api-frameworks.ts";
-
-const CHAT_PACKAGES = "examples/chat/packages";
-
 export const packageProjects = () => [
   ...apiPackageDirs()
     .filter((dir) => dir !== "parity")

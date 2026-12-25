@@ -10,7 +10,6 @@ import { packageProjects } from "./package-projects.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const read = (file: string) => fs.readFileSync(path.join(ROOT, file), "utf8");
 
-/** The `paths` filter of `pages.yml`: the last pattern that matches a file decides. */
 const triggersPages = (() => {
   const { on } = parse(read(".github/workflows/pages.yml")) as {
     on: { push: { paths: string[] } };
@@ -25,7 +24,6 @@ const triggersPages = (() => {
   return (file: string) => patterns.findLast(({ regexp }) => regexp.test(file))?.includes ?? false;
 })();
 
-/** Every file `tsc --build` reads from this repository for `projects`: sources and tsconfigs. */
 function compiledFiles(projects: string[]): string[] {
   const files = new Set<string>();
   const visit = (project: string) => {

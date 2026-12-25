@@ -53,7 +53,6 @@ async function packMetrics(pkg: string): Promise<Metrics> {
 
 const DRIVERS = /(?:^|\/)node_modules\/(pg|mysql2|better-sqlite3)\//;
 
-/** The specifiers a module `import()`s as it evaluates, outside every function. */
 function topLevelImports(source: string): string[] {
   const found: string[] = [];
   const visit = (node: ts.Node): void => {
@@ -71,7 +70,6 @@ function topLevelImports(source: string): string[] {
   return found;
 }
 
-/** The output chunks that load with the entry read from stdin. */
 async function loadedChunks({ inputs, outputs }: Metafile): Promise<Set<string>> {
   const files = Object.keys(outputs);
   const loaded = new Set(files.filter((file) => outputs[file].entryPoint === "<stdin>"));
