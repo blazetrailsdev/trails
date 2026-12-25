@@ -15,18 +15,6 @@ const metaGet = async (dc: Client, key: string, options: object = {}) => {
   return (await server.request("metaGet", key, options)) as CacheResultHash;
 };
 
-const rejectsTtl = async (key: string, options: Record<string, unknown>, name: string) => {
-  const dc = singleServerClient();
-  await dc.flush();
-  await dc.set("survivor", "value");
-  const connMgr = dc["ring"]().servers[0]["_connectionManager"];
-  const reply = dc.getWithMetadata(key, options);
-  await expect(reply).rejects.toThrow(ArgumentError);
-  expect(await reply.catch((e: Error) => e.message)).toBe(`${name} must be an Integer, got "abc"`);
-  expect(connMgr.isConnected()).toBeTruthy();
-  expect(await dc.get("survivor")).toBe("value");
-};
-
 describe("thundering herd protection", () => {
   describe("using the meta protocol", () => {
     describe("get_with_recache", () => {
@@ -126,18 +114,39 @@ describe("thundering herd protection", () => {
       });
 
       it("raises ArgumentError for a non-Integer vivify_ttl without closing the connection", async () => {
-        await rejectsTtl("vivify_key", { vivifyTtl: "abc" }, "vivify_ttl");
+        const dc = singleServerClient();
+        await dc.flush();
+        await dc.set("survivor", "value");
+        const connMgr = dc["ring"]().servers[0]["_connectionManager"];
+        const reply = dc.getWithMetadata("vivify_key", { vivifyTtl: "abc" });
+        await expect(reply).rejects.toThrow(ArgumentError);
+        expect(await reply.catch((e) => e.message)).toBe(
+          'vivify_ttl must be an Integer, got "abc"',
+        );
+        expect(connMgr.isConnected()).toBeTruthy();
+        expect(await dc.get("survivor")).toBe("value");
       });
 
       it("raises ArgumentError for a non-Integer recache_ttl without closing the connection", async () => {
-        await rejectsTtl("survivor", { recacheTtl: "abc" }, "recache_ttl");
+        const dc = singleServerClient();
+        await dc.flush();
+        await dc.set("survivor", "value");
+        const connMgr = dc["ring"]().servers[0]["_connectionManager"];
+        const reply = dc.getWithMetadata("survivor", { recacheTtl: "abc" });
+        await expect(reply).rejects.toThrow(ArgumentError);
+        expect(await reply.catch((e) => e.message)).toBe(
+          'recache_ttl must be an Integer, got "abc"',
+        );
+        expect(connMgr.isConnected()).toBeTruthy();
+        expect(await dc.get("survivor")).toBe("value");
       });
 
       it("supports recache_ttl option for early recache", () =>
         flushed(async (dc) => {
           await dc.set("recache_key", "recache_value", 5);
-          const result = await dc.getWithMetadata("recache_key", { recacheTtl: 10 });
-          expect(result.value).toBe("recache_value");
+          expect((await dc.getWithMetadata("recache_key", { recacheTtl: 10 })).value).toBe(
+            "recache_value",
+          );
         }));
 
       // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — `hit_before` is the meta `h` flag.

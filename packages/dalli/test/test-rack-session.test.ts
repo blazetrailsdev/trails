@@ -105,17 +105,6 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
     if (env["PATH_INFO"] === "/slow") await fiberYield();
     return new Response(session.inspect()).toA();
   });
-  const logoutExpiresSlow = async (app: { call: RackApp }) => {
-    const loginCookie = setCookie(await request(app)("/login"));
-    const resumeSlow = await slowRequest(app, loginCookie);
-    await request(app)("/logout", loginCookie);
-    const slowResponse = await resumeSlow();
-    expect(slowResponse.status).toBe(401);
-    const cookie = setCookie(slowResponse);
-    expect(cookie).toContain("domain=example.com");
-    expect(cookie).toContain("path=/app");
-    expect(cookie).toContain("max-age=0");
-  };
   beforeEach(() => {
     RackSessionDalli.DEFAULT_DALLI_OPTIONS.memcacheServer = server;
     build(incrementor);
@@ -390,7 +379,15 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
   it("returns a valid 401 that expires the cookie on the configured path and domain", async () => {
     const rsd = build(userIdSession, { path: "/app", domain: "example.com" });
     const app = lint((env) => rsd.call(env));
-    await logoutExpiresSlow(app);
+    const loginCookie = setCookie(await request(app)("/login"));
+    const resumeSlow = await slowRequest(app, loginCookie);
+    await request(app)("/logout", loginCookie);
+    const slowResponse = await resumeSlow();
+    expect(slowResponse.status).toBe(401);
+    const cookie = setCookie(slowResponse);
+    expect(cookie).toContain("domain=example.com");
+    expect(cookie).toContain("path=/app");
+    expect(cookie).toContain("max-age=0");
   });
 
   it("expires the cookie when the session options are not a Hash", async () => {
@@ -405,6 +402,15 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
       }
       return new Response(session.inspect()).toA();
     };
-    await logoutExpiresSlow(build(app, { path: "/app", domain: "example.com" }));
+    const rsd = build(app, { path: "/app", domain: "example.com" });
+    const loginCookie = setCookie(await request(rsd)("/login"));
+    const resumeSlow = await slowRequest(rsd, loginCookie);
+    await request(rsd)("/logout", loginCookie);
+    const slowResponse = await resumeSlow();
+    expect(slowResponse.status).toBe(401);
+    const cookie = setCookie(slowResponse);
+    expect(cookie).toContain("domain=example.com");
+    expect(cookie).toContain("path=/app");
+    expect(cookie).toContain("max-age=0");
   });
 });
