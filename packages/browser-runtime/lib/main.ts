@@ -3,6 +3,7 @@ import { Buffer } from "buffer";
 import { TAB_PORT_HEADER, refuseUpgrade, seatPort } from "./websocket-driver.ts";
 import { installRegExpModifiers } from "./regexp-modifiers.ts";
 
+document.documentElement.dataset.started = "";
 if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
 if (!("Buffer" in globalThis)) Object.assign(globalThis, { Buffer });
 installRegExpModifiers();

@@ -131,6 +131,7 @@ function stored<T>(key: string, fallback: T): T {
   }
 }
 
+document.documentElement.dataset.started = "";
 const tabId = crypto.randomUUID().slice(0, 8);
 /** A read-only mirror of the app's files: the runtime is the image's only writer. */
 let files: Record<string, string> = {};
@@ -1278,7 +1279,7 @@ addEventListener("message", (event: MessageEvent) => {
           "warn",
           `The browser dropped a module request. Starting the app again (attempt ${bootAttempt} of ${BOOT_ATTEMPTS}).`,
         );
-        retryTimer = setTimeout(restart, 1000);
+        retryTimer = setTimeout(restart, 1000, true);
         break;
       }
       bootAttempt = 1;
@@ -1319,11 +1320,10 @@ function restartByHand(): void {
   if (checker) checkInput = null;
   restart();
 }
-function restart(): void {
+function restart(retrying = false): void {
   clearTimeout(restartTimer);
   clearTimeout(retryTimer);
-  const retrying = retryTimer !== undefined;
-  retryTimer = undefined;
+  if (!retrying) bootAttempt = 1;
   if (bootQueued) return;
   bootQueued = true;
   const start = (): void => {
