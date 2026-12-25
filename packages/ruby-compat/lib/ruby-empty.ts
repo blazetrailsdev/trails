@@ -31,7 +31,7 @@ import { rbObjClassname } from "./object.js";
 export function isEmpty(value: readonly unknown[] | string | object): boolean {
   if (typeof value === "string" || Array.isArray(value)) return value.length === 0;
   if (value instanceof Set || value instanceof Map) return value.size === 0;
-  if (["number", "bigint", "boolean"].includes(typeof value)) {
+  if (["number", "bigint", "boolean"].includes(typeof value) || value instanceof Number) {
     const recv = typeof value === "boolean" ? value : `an instance of ${rbObjClassname(value)}`;
     throw new NoMethodError(`undefined method 'empty?' for ${recv}`);
   }

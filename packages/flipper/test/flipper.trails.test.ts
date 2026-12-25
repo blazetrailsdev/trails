@@ -100,10 +100,10 @@ describe("Typecast", () => {
     expect(Typecast.toSet({ a: 1 })).toEqual(new Set([["a", 1]]));
     expect(Typecast.toSet(new Map([["a", 1]]))).toEqual(new Set([["a", 1]]));
     expect(Typecast.toNumber(Uint8Array.of(0x31))).toBe(1);
-    expect(() => Typecast.toSet(1 as never)).toThrow(
-      "undefined method 'empty?' for an instance of Integer",
-    );
-    expect(() => Typecast.toSet(true as never)).toThrow("undefined method 'empty?' for true");
+    const subject = (value: unknown) => () => Typecast.toSet(value as never);
+    expect(subject(1)).toThrow("undefined method 'empty?' for an instance of Integer");
+    expect(subject(true)).toThrow("undefined method 'empty?' for true");
+    expect(subject(Typecast.toFloat(1))).toThrow("'empty?' for an instance of Float");
   });
 });
 
