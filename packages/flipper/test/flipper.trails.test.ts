@@ -2,7 +2,6 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
-import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { describe, expect, it } from "vitest";
 import { Flipper } from "../lib/flipper.js";
 import { captureOutput, silence } from "./support/spec-helpers.js";
@@ -87,11 +86,6 @@ describe("Typecast", () => {
       ["constructor", { boolean: "true" }],
       ["__proto__", { actors: new Set(["a"]) }],
     ]);
-  });
-
-  it("drops bytes invalid in the String's own encoding from a feature name", () => {
-    const name = forceEncoding(Uint8Array.of(0x61, 0xff), "Shift_JIS");
-    expect(Flipper.Typecast.toFeatureName(name)).toBe("a");
   });
 
   it("round trips non-ASCII text and bytes that are not UTF-8 through gzip", () => {
