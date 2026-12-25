@@ -83,11 +83,8 @@ describe("seatEngines", () => {
     expect(locales.length).toBeGreaterThan(20);
     const loadAll = () => Promise.all(locales.map((file) => compiledFileEvaluation(file)!()));
     await loadAll();
-    expect(load.mock.calls.map(([url]) => path.basename(url)).sort()).toEqual([
-      "en.js",
-      "fr.js",
-      "ua.js",
-    ]);
+    const fetched = load.mock.calls.map(([url]) => path.basename(url)).sort();
+    expect(fetched).toEqual(["en.js", "fr.js", "ua.js"]);
     available = null;
     load.mockClear();
     await loadAll();

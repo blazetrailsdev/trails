@@ -1,5 +1,6 @@
 import { glob, readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
+import { starterOf } from "@blazetrails/browser-runtime/app-image.ts";
 import { importSpecifiers, packageShim, transpile } from "@blazetrails/browser-runtime/modules.ts";
 import { PACKAGE_NAMES } from "@blazetrails/browser-runtime/package-names.ts";
 import { leftOut } from "@blazetrails/browser-runtime/vite";
@@ -27,6 +28,15 @@ describe("PACKAGE_NAMES", () => {
           missing.add(name);
     }
     expect([...missing]).toEqual([]);
+  });
+});
+
+describe("starterOf", () => {
+  it("reads the starter an app was made from, not its name", () => {
+    const app = { id: "a1", name: "blog", starter: "chat", forked_from: null, created_at: 0 };
+    expect(starterOf("a1", [app], ["blog", "chat"])).toBe("chat");
+    expect(starterOf("a1", [{ ...app, starter: "gone" }], ["blog", "chat"])).toBe("blog");
+    expect(starterOf("chat", [], ["blog", "chat"])).toBe("chat");
   });
 });
 

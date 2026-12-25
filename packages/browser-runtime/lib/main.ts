@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { Buffer } from "buffer";
 import { TAB_PORT_HEADER, refuseUpgrade, seatPort } from "./websocket-driver.ts";
+import type { App } from "./sqlite-worker.ts";
 import { installRegExpModifiers } from "./regexp-modifiers.ts";
 
 if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
@@ -220,7 +221,10 @@ if (storage === "memory" && files.legacy?.files) {
   }
 }
 const { default: starters } = await load(import("virtual:trails-starters"));
-const starterName = await load(image.starterOf(imageDb, Object.keys(starters)));
+const askApps =
+  "apps" in sqlite ? sqlite.apps : storage === "memory" ? null : appsClient(files.starters);
+const apps = askApps ? ((await load(askApps({ op: "apps" }))) as App[]) : [];
+const starterName = image.starterOf(files.app, apps, Object.keys(starters));
 const starterFiles = await load(starters[starterName]());
 const opened = (await load(
   imageDb.getFirstAsync("SELECT value FROM trails_meta WHERE key = 'open'"),
@@ -334,8 +338,6 @@ function serially<T>(fn: () => Promise<T>, keep = true): Promise<T> {
   return run;
 }
 
-let appsOnly: ((request: import("./sqlite-worker.ts").Request) => Promise<unknown>) | null = null;
-
 type HostRequest =
   | { type: "host:eval"; id: number; code: string }
   | { type: "host:tables"; id: number }
@@ -363,11 +365,9 @@ addEventListener("message", (event: MessageEvent) => {
     turnsBefore.then(apply).then(() => reply({ files: appFiles() }), fail);
   } else if (request.type === "host:apps") {
     const list = request.request ?? { op: "apps" };
-    if (!("apps" in sqlite) && storage !== "memory") appsOnly ??= appsClient(files.starters);
-    const ask = "apps" in sqlite ? sqlite.apps : appsOnly;
-    if (ask)
+    if (askApps)
       (list.op === "apps" ? writing : turnsBefore.then(() => writing))
-        .then(() => ask(list))
+        .then(() => askApps(list))
         .then((value) => reply({ value }), fail);
     else if (list.op === "apps") {
       const ids = new Set([...Object.keys(files.starters), files.app]);

@@ -1,4 +1,5 @@
 import type { VirtualFs } from "./vfs.ts";
+import type { App } from "./sqlite-worker.ts";
 
 export const APPLICATION_ID = 0x54524c53;
 export const USER_VERSION = 1;
@@ -28,11 +29,9 @@ export function starterUrl(
   return Object.hasOwn(starters, app) ? new URL(`images/${app}.sqlite`, base).href : null;
 }
 
-export async function starterOf(db: Database, starters: string[]): Promise<string> {
-  const row = (await db.getFirstAsync("SELECT value FROM trails_meta WHERE key = 'name'")) as {
-    value: string;
-  } | null;
-  return row !== null && starters.includes(row.value) ? row.value : starters[0];
+export function starterOf(app: string, apps: App[], starters: string[]): string {
+  const starter = apps.find(({ id }) => id === app)?.starter ?? app;
+  return starters.includes(starter) ? starter : starters[0];
 }
 
 export async function fetchImage(starter: string | null): Promise<Uint8Array | null> {

@@ -1260,21 +1260,13 @@ try {
             }),
           files,
         );
-        const before = await session();
+        const started = await runs.count();
         await page.locator("#run").click();
-        await page.waitForFunction(
-          (b) =>
-            new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get(
-              "session",
-            ) !== b,
-          before,
-          { timeout: 120_000 },
-        );
+        await runs.nth(started).waitFor({ state: "attached", timeout: 120_000 });
         await page.locator("#status", { hasText: expected }).waitFor({ timeout: 120_000 });
       };
-      const appFile = (path) =>
-        readFile(new URL(`../templates/new/${path}`, import.meta.url), "utf8");
-      const application = await appFile("config/application.ts");
+      const template = new URL("../templates/new/config/application.ts", import.meta.url);
+      const application = await readFile(template, "utf8");
       await writeAndRestart(
         {
           "/config/application.ts": `import "@blazetrails/turbo/engine";\nimport "@blazetrails/trailties/trailties/action-mailer";\n${application.replace(
@@ -2015,6 +2007,15 @@ export const SmokeMail = {
   await chat.locator("#composer, [data-controller~=composer]").first().waitFor({ timeout: 60_000 });
   console.log("Reset files keeps chat booting with its built assets");
   await reloadRoutes();
+  if (stored === "opfs") {
+    await menu("#duplicate-app");
+    await page.locator('#app-dialog input[value="all"]').check();
+    await page.locator("#app-dialog input[name=name]").fill("Chat fork");
+    await Promise.all([page.waitForEvent("load"), page.locator("#app-dialog-ok").click()]);
+    await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
+    await chat.locator("#composer, [data-controller~=composer]").first().waitFor();
+    console.log("a fork of chat boots with chat's packages and engines");
+  }
   if (lateDependencies.length) {
     throw new Error(
       `Vite bundled dependencies after the pages opened; add them to optimizeDeps.include:\n${lateDependencies.join("\n")}`,
