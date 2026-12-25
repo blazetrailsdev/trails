@@ -98,7 +98,6 @@ import {
   thisTypedFunctionsByPackage,
 } from "./report-call-args.js";
 
-/** What a new finding is told to do; `parity explain` prints it too. */
 export const FIX =
   "A ported TS call site passes a different argument list than Rails' — a different " +
   "count, order, literal value or kwarg key. Pass what Rails passes, or — if the " +

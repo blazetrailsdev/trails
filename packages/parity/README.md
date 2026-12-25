@@ -88,7 +88,9 @@ pin its `typescript` peer to 6 as `standalone.pnpmfile.cjs` does.
 ```
 
 `parity explain <gate> <package> <ts file> <name>` says where a finding is in Ruby
-and here, whether a mark or baseline row already holds it, and how to fix it.
+and here, whether a mark or baseline row already holds it, and how to fix it. The
+gates are `calls`, `calls:args`, `calls:ruby-compat`, `params`, `blocks`,
+`arms:throws`, `predicates` and `extra`.
 `parity explain <name>` finds a method or test in the vendored gem.
 
 ### What it holds

@@ -34,7 +34,6 @@ import {
   type AmbiguousParentCounts as PackageCounts,
 } from "./lint-ambiguous-parents.js";
 
-/** What a new finding is told to do; `parity explain` prints it too. */
 export const FIX =
   "Answer the Ruby predicate with an `isX` member returning the value Rails does\n" +
   "rather than raising the mark.\n";

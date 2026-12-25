@@ -84,7 +84,6 @@ import {
   writeInternalMarks,
 } from "./extra-surface-mark.js";
 
-/** What a new finding is told to do; `parity explain` prints it too. */
 export const FIX =
   "Extra surface is public TS with no Ruby counterpart. Delete it, fold it into\n" +
   "the ported method, or — only for a genuine TypeScript shortcoming — tag it\n" +

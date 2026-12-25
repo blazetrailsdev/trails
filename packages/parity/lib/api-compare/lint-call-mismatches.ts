@@ -236,7 +236,6 @@ export const MARK_LABEL = registerLabel("call-mismatches-unreviewed");
 
 export { DEFAULT_REASON } from "./missing-rails-call-tags.js";
 
-/** What a new finding is told to do; `parity explain` prints it too. */
 export const FIX =
   "A ported TS body omits a call Rails makes (population). Implement the " +
   "call, or — if it is satisfied by a different path — add it (with a " +

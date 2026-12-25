@@ -45,7 +45,6 @@ import {
   type MeasuredRow,
 } from "./param-name-mark.js";
 
-/** What a new finding is told to do; `parity explain` prints it too. */
 export const FIX =
   "A parameter keeps the Rails identifier, camelCased (CLAUDE.md, " +
   "docs/ruby-ts-conventions.md).\nRename it rather than raising the mark:\n" +

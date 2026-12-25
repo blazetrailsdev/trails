@@ -7,7 +7,7 @@
  */
 import * as fs from "fs/promises";
 import * as path from "path";
-import { spawnSync } from "child_process";
+import { spawnSync, type SpawnSyncOptions } from "child_process";
 
 import { configOutputDir } from "./config.js";
 import { commandsOf } from "./comparison.js";
@@ -335,23 +335,18 @@ function render(results: FindResult[]): string {
 /** Builds each manifest that is missing, or with `refresh` both, by the comparison's own extractors. */
 async function ensureManifests(root: string, refresh: boolean): Promise<void> {
   delete process.env.PARITY_OUTPUT_DIR;
+  if (refresh) process.env.API_COMPARE_FORCE = "1";
   for (const [what, file, script] of [
     ["test", TEST_MANIFEST, "test-compare/extract-ruby-tests.rb"],
     ["api", API_MANIFEST, "api-compare/extract-ruby-api.rb"],
   ]) {
-    if (!refresh && (await mtimeMs(root, file)) !== null) continue;
+    if (refresh) await fs.rm(path.join(root, file), { force: true });
+    else if ((await mtimeMs(root, file)) !== null) continue;
     console.error(`==> rails:find: building ${what} manifest (one-time)…`);
-    for (const { cmd, args, env } of commandsOf(
-      { id: what, after: [], runs: [script] },
-      null,
-      [],
-    )) {
-      const stdio = ["ignore", process.stderr, process.stderr] as const;
-      const result = spawnSync(cmd, args, {
-        cwd: root,
-        env: { ...process.env, ...env },
-        stdio: [...stdio],
-      });
+    for (const command of commandsOf({ id: what, after: [], runs: [script] }, null, [])) {
+      const env = { ...process.env, ...command.env };
+      const options: SpawnSyncOptions = { cwd: root, env, stdio: ["ignore", 2, 2] };
+      const result = spawnSync(command.cmd, command.args, options);
       if (result.status !== 0) throw result.error ?? new Error(`${script} failed`);
     }
   }

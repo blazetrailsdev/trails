@@ -11,9 +11,10 @@ import {
   findMethods,
   findTests,
   grepVendor,
-  lookup,
   railsFind,
+  type FindOutput,
 } from "../lib/rails-find.js";
+import { main as explain } from "../lib/explain.js";
 
 const TEST_MANIFEST_FIXTURE = {
   packages: {
@@ -181,22 +182,36 @@ describe("grepVendor + railsFind fallback", () => {
     expect(withAll.results).toHaveLength(2);
   });
 
-  it("answers every query above with the same locations as --json", async () => {
-    await writeManifests(root, TEST_MANIFEST_FIXTURE, API_MANIFEST_FIXTURE);
-    for (const query of [
-      "primary key",
-      "test_has_primary_key",
-      "save",
-      "find_by",
-      "VERSION",
-      "unique_marker_token",
+  it("parity explain --json answers every query above with its location", async () => {
+    const api = structuredClone(API_MANIFEST_FIXTURE);
+    const { instanceMethods } = api.packages.activerecord.classes["ActiveRecord::Base"];
+    instanceMethods.push({ name: "primary_key", file: "core.rb", line: 5 });
+    const tests = structuredClone(TEST_MANIFEST_FIXTURE);
+    const description = "doesn't raise when a != b";
+    const raises = { path: `T > ${description}`, description, file: "t.rb", line: 7 };
+    tests.packages.activerecord.files.push({ file: "t.rb", testCases: [raises] });
+    await writeManifests(root, tests, api);
+    const schema = "test/cases/active_record_schema_test.rb:25";
+    const lib = "lib/active_record";
+    for (const [query, ...expected] of [
+      ["primary key", schema],
+      ["test_has_primary_key", schema],
+      ["test_doesn't_raise_when_a_!=_b", "test/cases/t.rb:7"],
+      ["save", `${lib}/persistence.rb:60`],
+      ["find_by", `${lib}/querying.rb:80`],
+      ["VERSION", `${lib}/version.rb:0`],
+      ["unique_marker_token", `${lib}/sample.rb:2`],
+      ["primary_key", `${lib}/core.rb:5`],
+      ["primary_key --all", schema, `${lib}/core.rb:5`],
     ]) {
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
-      expect(await lookup([query, "--json"], { command: "", usage: "" }, root)).toBe(0);
-      const printed = JSON.parse(log.mock.calls[0][0] as string);
+      expect(await explain([...query.split(" "), "--json"], root)).toBe(0);
+      const { results } = JSON.parse(log.mock.calls[0][0] as string) as FindOutput;
       log.mockRestore();
-      expect(printed, query).toEqual(await railsFind(root, query));
-      expect(printed.results.length, query).toBeGreaterThan(0);
+      const found = results.map((r) => `${r.file}:${r.line}`);
+      expect(found, query).toEqual(
+        expected.map((at) => `vendor/rails/v8.1.4.1/activerecord/${at}`),
+      );
     }
   });
 });

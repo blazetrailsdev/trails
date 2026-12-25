@@ -55,7 +55,6 @@ import {
   staleArtifactMessage,
 } from "./gate-regen.js";
 
-/** What a new finding is told to do; `parity explain` prints it too. */
 export const FIX =
   "A ported TS body hand-rolls a Ruby primitive `@blazetrails/ruby-compat` already " +
   "exports. Import the export, or write the native form a row names — or, if the " +

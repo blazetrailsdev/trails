@@ -327,11 +327,13 @@ const SOURCE = /([^\s("'`:]+\.(?:ts|mts|mjs|rb|json|md|yml))(?::(\d+))?(.*)/;
 /**
  * Where a failing row points: the line it gives, else the line of its file that
  * declares a name, in Ruby or as ported, the row goes on to. A ratchet row's file is relative to its
- * package; a Ruby one stands for the TypeScript file that ports it.
+ * package; a Ruby one stands for the TypeScript file that ports it. A row naming
+ * nothing the file declares is at line `undeclared`.
  */
 export async function locate(
   row: string,
   pkg: string | null,
+  undeclared = 1,
 ): Promise<{ file: string; line: number } | null> {
   const [, named, line, rest] = SOURCE.exec(row) ?? [];
   if (named === undefined) return null;
@@ -345,7 +347,7 @@ export async function locate(
     .flatMap((name) => dirs.map((dir) => path.resolve(ROOT_DIR, dir, name)))
     .find((f) => f.startsWith(ROOT_DIR + path.sep) && existsSync(f));
   if (file === undefined) return null;
-  const at = { file: path.relative(ROOT_DIR, file), line: Number(line ?? 1) };
+  const at = { file: path.relative(ROOT_DIR, file), line: Number(line ?? undeclared) };
   if (line !== undefined) return at;
   const lines = (await readFile(file, "utf8")).split("\n");
   for (const [name] of rest.matchAll(/[A-Za-z_$][\w$]*[?!]?/g)) {

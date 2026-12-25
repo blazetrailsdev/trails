@@ -40,7 +40,6 @@ import {
   type MeasuredRow,
 } from "./param-name-mark.js";
 
-/** What a new finding is told to do; `parity explain` prints it too. */
 export const FIX = `Rails' method takes a block the port does not. ${BLOCK_IDIOM}\n`;
 
 export const description = "gate the block-parameter ratchet (--tighten narrows the marks)";

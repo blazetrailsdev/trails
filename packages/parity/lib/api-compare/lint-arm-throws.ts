@@ -51,7 +51,6 @@ import {
   writeMarks,
 } from "./arm-throw-mark.js";
 
-/** What a new finding is told to do; `parity explain` prints it too. */
 export const FIX =
   "A Rails body that raises and a port that does not is a real divergence 9 times\n" +
   "in 10 (RFC 0113's stratified noise floor). Raise the same error class, with the\n" +

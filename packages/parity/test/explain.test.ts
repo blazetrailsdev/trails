@@ -2,9 +2,9 @@ import { mkdtemp, rm, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import * as path from "path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { explainFinding, gateName, markState, renderState } from "../lib/explain.js";
+import { explainFinding, gateName, main, markState, renderState } from "../lib/explain.js";
 import {
   BASELINE_DIRS,
   FIX as CALLS_FIX,
@@ -40,14 +40,9 @@ describe("parity explain <gate> <package> <ts file> <name>", () => {
   afterEach(() => rm(dir, { recursive: true, force: true }));
 
   it("prints both locations, a new state and the gate's fix for a finding past its mark", async () => {
-    const row = {
-      package: "connection-pool",
-      rubyFile: "connection_pool.rb",
-      tsFile: "connection-pool.ts",
-      rubyName: "with",
-      tsName: "with",
-    };
-    await artifact("block-param-mismatches.json", { mismatches: [row] });
+    const row = { rubyFile: "connection_pool.rb", rubyName: "with", tsName: "with" };
+    const mismatches = [{ package: "connection-pool", ...row }];
+    await artifact("block-param-mismatches.json", { mismatches });
     const words = ["parity:api:blocks", "connection-pool", "lib/connection-pool.ts", "with"];
     const [finding, ...rest] = await explainFinding(words, dir);
     expect(rest).toEqual([]);
@@ -73,6 +68,43 @@ describe("parity explain <gate> <package> <ts file> <name>", () => {
     expect(found[0].fix).toBe(CALLS_FIX.trim());
   });
 
+  it("reads the class or mixed-in module of the finding, under app/ too, and only it", async () => {
+    const owner = (name: string, file: string, line: number, includes: string[] = []) => ({
+      ...{ file, includes, instanceMethods: [{ name, file, line }], classMethods: [] },
+    });
+    const redis = {
+      classes: { "Redis::Distributed": owner("multi", "distributed.rb", 1499) },
+      modules: {
+        "Redis::Commands": owner("x", "commands.rb", 1, ["T"]),
+        "Redis::Commands::T": owner("multi", "t.rb", 23),
+      },
+    };
+    const classes = { Entry: owner("size", "entry.rb", 7), Other: owner("size", "entry.rb", 9) };
+    const packages = { redis, "solid-cache": { classes, modules: {} } };
+    await artifact("rails-api.json", { packages });
+    const row = {
+      package: "redis",
+      rubyFile: "commands.rb",
+      rubyName: "multi",
+      tsFile: "redis.ts",
+    };
+    const size = { rubyName: "size", tsName: "size", rubyFile: "entry.rb", rubyModule: "Entry" };
+    const mismatches = [row, { package: "solid-cache", ...size }];
+    await artifact("block-param-mismatches.json", { mismatches });
+    const [mixed] = await explainFinding(["blocks", "redis", "redis.ts", "multi"], dir);
+    expect(mixed.ruby).toEqual([expect.stringMatching(/\/t\.rb:23$/)]);
+    const [found] = await explainFinding(["blocks", "solid-cache", "entry.ts", "size"], dir);
+    expect(found.ruby).toEqual([expect.stringMatching(/app\/models\/solid_cache\/entry\.rb:7$/)]);
+    expect(found.ts).toBe("packages/solid-cache/lib/entry.ts");
+  });
+
+  it("refuses a gate it does not cover instead of searching for the words", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await main(["parents", "activerecord", "base.ts", "save"])).toBe(2);
+    expect(error.mock.calls.join()).toContain("calls | calls:args | calls:ruby-compat");
+    error.mockRestore();
+  });
+
   it("holds a counted row while its count is within the mark", () => {
     const within = markState("block-param", "connection-pool", 2, 2);
     expect(renderState(within)).toBe(
@@ -84,9 +116,8 @@ describe("parity explain <gate> <package> <ts file> <name>", () => {
   });
 
   it("takes a gate by any of its command names", () => {
-    expect(["parity:api:calls:args", "calls:args"].map(gateName)).toEqual(
-      Array(2).fill("calls:args"),
-    );
+    expect(gateName("parity:api:calls:args")).toBe("calls:args");
+    expect(gateName("calls:args")).toBe("calls:args");
     expect(gateName("parity:api:extra:gate")).toBe("extra");
   });
 });
