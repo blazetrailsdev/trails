@@ -234,7 +234,7 @@ export const nokogiri: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          "xml/test_document_fragment.rb:333 `refute_valgrind_errors` counts one assertion for a C-heap check under valgrind (test/helper.rb:281-295); valgrind cannot run on the wasm heap",
+          "xml/test_document_fragment.rb:355 `refute_valgrind_errors` counts one assertion for a C-heap check under valgrind (test/helper.rb:281-295); valgrind cannot run on the wasm heap",
       },
     ],
   "nokogiri:xml/test_xinclude.rb › xinclude processing › a wrapped <xi:include> element › in the  namespace › survives processing":
