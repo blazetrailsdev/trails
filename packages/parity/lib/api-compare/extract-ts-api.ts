@@ -222,7 +222,6 @@ interface CacheEntry {
   /** What the imports of the package and of `inputs` resolved to. */
   resolved?: string;
   shape?: ReadSet;
-  /** {@link LockfileKeys.importersKey} of the package and of every file outside it. */
   importers?: string;
   package: PackageInfo;
 }

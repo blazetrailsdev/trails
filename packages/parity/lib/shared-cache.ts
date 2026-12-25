@@ -376,7 +376,6 @@ export async function lockfileKeys(rootDir: string): Promise<LockfileKeys> {
   };
 }
 
-/** Each third-party package linked in pnpm's hoisted `node_modules`, with its target. */
 async function hoistedLinks(rootDir: string): Promise<string[]> {
   const store = path.join(rootDir, "node_modules", ".pnpm");
   const linksIn = async (dir: string): Promise<string[]> => {
