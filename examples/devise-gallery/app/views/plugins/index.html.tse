@@ -1,0 +1,23 @@
+<h1>Devise gallery</h1>
+<p class="lead">
+  The Devise plugins ported to trails, together in one app. Each page explains what a plugin
+  adds and lets you go through the whole flow.
+</p>
+<p>
+  Most flows send an email. It opens in a new browser tab, so you can follow its link:
+  <%= linkTo("see how mail opens", letterOpenerPath()) %>.
+</p>
+
+<% if (ready.length > 0) { %>
+  <h2>Ready to try</h2>
+  <ul class="plugins">
+    <%= await render({ partial: "plugins/plugin", collection: ready, as: "plugin" }) %>
+  </ul>
+<% } %>
+
+<% if (toCome.length > 0) { %>
+  <h2>Still to come</h2>
+  <ul class="plugins">
+    <%= await render({ partial: "plugins/plugin", collection: toCome, as: "plugin" }) %>
+  </ul>
+<% } %>

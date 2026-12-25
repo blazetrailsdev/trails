@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title><%= contentFor("title") ?? "Devise gallery" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <%= csrfMetaTags() %>
+    <%= cspMetaTag() %>
+    <%= yield("head") %>
+    <%= faviconLinkTag("/icon.svg", { type: "image/svg+xml" }) %>
+    <%= stylesheetLinkTag("/gallery.css") %>
+  </head>
+
+  <body>
+    <header class="site">
+      <%= linkTo("Devise gallery", rootPath()) %>
+    </header>
+
+    <main>
+      <% const f = await flash; %>
+      <% if (f.get("notice") != null) { %><p class="flash" role="status"><%= f.get("notice") %></p><% } %>
+      <% if (f.get("alert") != null) { %><p class="flash alert" role="alert"><%= f.get("alert") %></p><% } %>
+
+      <%= contentFor("content") ?? yield %>
+    </main>
+  </body>
+</html>

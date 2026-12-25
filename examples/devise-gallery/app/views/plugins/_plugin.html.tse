@@ -1,0 +1,12 @@
+<li>
+  <h3><%= plugin.name %></h3>
+  <p><%= plugin.adds %></p>
+  <p class="page">
+    Page:
+    <% if (plugin.path != null) { %>
+      <%= linkTo(plugin.page, plugin.path) %>
+    <% } else { %>
+      <%= plugin.page %>
+    <% } %>
+  </p>
+</li>

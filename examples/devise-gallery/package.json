@@ -1,0 +1,43 @@
+{
+  "name": "@blazetrails/example-devise-gallery",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "One page per ported Devise plugin, each with its whole flow to try",
+  "exports": {
+    "./*.tse": {
+      "types": "./.trails/views/*.tse.d.ts",
+      "default": "./.trails/views/*.tse.js"
+    }
+  },
+  "scripts": {
+    "build": "trails build",
+    "typecheck": "trails build",
+    "test": "vitest run",
+    "trails": "trails",
+    "dev": "trails server"
+  },
+  "dependencies": {
+    "@blazetrails/actionmailer": "workspace:*",
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/letter-opener": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/rackup": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/sqlite3": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "better-sqlite3": "^13.0.3"
+  },
+  "devDependencies": {
+    "@blazetrails/activerecord-cli": "workspace:*",
+    "@blazetrails/nokogiri": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@types/node": "^26.6.12",
+    "vite": "^8.0.0",
+    "vitest": "^5.0.0"
+  }
+}

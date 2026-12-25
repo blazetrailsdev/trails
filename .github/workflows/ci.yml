@@ -254,6 +254,9 @@ jobs:
       - name: Examples type check
         if: ${{ !cancelled() && steps.build.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples }}
         run: pnpm examples:typecheck
+      - name: Devise gallery tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples }}
+        run: pnpm --filter @blazetrails/example-devise-gallery test
       - name: Cancel the rest of the run
         if: ${{ failure() && steps.build.outcome == 'failure' && github.event_name == 'pull_request' }}
         continue-on-error: true
