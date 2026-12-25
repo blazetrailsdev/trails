@@ -63,10 +63,7 @@ export class ValueSanitizer {
     return this._thingFilter.isFiltered(key) || this._thingFilter.isFiltered(underscored);
   }
 
-  /**
-   * @internal
-   * @missingRailsArgs scrub — PERMANENT
-   */
+  /** @internal */
   private sanitizeString(message: string): string {
     let sanitized = scrub(message);
     sanitized = sanitized.replace(

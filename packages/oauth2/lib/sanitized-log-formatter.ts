@@ -78,10 +78,7 @@ export class SanitizedLogFormatter extends Formatter {
     }
   }
 
-  /**
-   * @internal
-   * @missingRailsArgs scrub — PERMANENT
-   */
+  /** @internal */
   private redactCodeInString(body: string): string {
     return scrub(body)
       .replace(/\bcode=[^&\s"']+/g, () => `code=${this._label}`)
@@ -117,10 +114,7 @@ export class SanitizedLogFormatter extends Formatter {
     }
   }
 
-  /**
-   * @internal
-   * @missingRailsArgs scrub — PERMANENT
-   */
+  /** @internal */
   private isAuthorizationCodeRequest(env: Env): boolean {
     const url = env.url;
     if (url != null) {
