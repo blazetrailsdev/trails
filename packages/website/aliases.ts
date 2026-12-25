@@ -82,6 +82,7 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/pundit", "../pundit/lib/pundit.ts"],
   ["@blazetrails/rotp", "../rotp/lib/rotp.ts"],
   ["@blazetrails/flipper", "../flipper/lib/flipper.ts"],
+  ["@blazetrails/state-machines", "../state-machines/lib/state-machines.ts"],
   ["@blazetrails/sanitize", "../sanitize/lib/sanitize.ts"],
   ["@blazetrails/useragent", "../useragent/lib/user-agent.ts"],
   ["@blazetrails/chunky-png", "../chunky-png/lib/chunky-png.ts"],

@@ -275,6 +275,13 @@ rotp is no dependency of Rails; `packages/rotp` ports it whole, command line
 tool included, and RFC 0419 (`devise-two-factor-gem-port`) is its pin's
 authority. It is pinned at **`v6.4.0`**, the newest release.
 
+## `vendor/state-machines/` — the state_machines anchor
+
+RFC 0432 (`state-machines-gem-port`) ports the state_machines family, and is its pins'
+authority. `packages/state-machines` is the core gem, **`v0.306.0`**, which has no runtime
+dependency. The other gems of the family are vendored with the packages that port them.
+`ruby-graphviz` is GPL-2.0 and is never vendored.
+
 ## `vendor/strong-migrations/` — the strong_migrations anchor
 
 RFC 0420 ports `strong_migrations` (**3.0.0**) to `packages/strong-migrations`. Its one

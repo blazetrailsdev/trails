@@ -126,6 +126,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   pundit: { root: "Pundit", siblings: true },
   rotp: { root: "ROTP", siblings: true },
   flipper: { root: "Flipper", siblings: true },
+  "state-machines": { root: "StateMachines", siblings: true },
   sanitize: { root: "Sanitize", siblings: true },
   responders: { root: "Responders", siblings: true },
   devise: { root: "Devise", collapse: ["generators/devise"], siblings: true },

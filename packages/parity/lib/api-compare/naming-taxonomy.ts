@@ -259,6 +259,7 @@ export const CITED_NO_JS_PAIRS: ReadonlyMap<string, ReadonlySet<string>> = new M
       "trailties generators/tse/mailer/mailer-generator.ts",
     ]),
   ],
+  ["send/methodConflictMessage", new Set(["state-machines state.ts"])],
   ["server/jsModName", new Set(["trailties commands/server.ts"])],
   ["name/symbolToS", new Set(["arel select-manager.ts"])],
 ]);

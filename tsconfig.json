@@ -109,6 +109,8 @@
     { "path": "packages/rotp/tsconfig.test.json" },
     { "path": "packages/flipper" },
     { "path": "packages/flipper/tsconfig.test.json" },
+    { "path": "packages/state-machines" },
+    { "path": "packages/state-machines/tsconfig.test.json" },
     { "path": "packages/sanitize" },
     { "path": "packages/sanitize/tsconfig.test.json" },
     { "path": "packages/responders" },

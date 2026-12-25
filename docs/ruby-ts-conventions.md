@@ -297,6 +297,8 @@ a genuine gap:
   - `initialize`, `include?` (only in: `descendants_tracker.rb`)
 - ActiveSupport::Duration#+@ (`def +@; self; end`, duration.rb:326) is Ruby's unary-plus operator returning self. TS has no syntax that dispatches to a named method for `+duration` — the unary `+` coerces through `valueOf()` to a number — so a ported `identity()` method would be inert dead code no caller can reach (unlike `-@` → `negate`, which is called from `minus()` via `other.negate()`). Date::Infinity#+@ (`def +@() self.class.new(+d) end`, date's lib/date.rb:33) is the same operator in the same situation, and nothing in date.rb calls it by name. Scoped to duration.rb and date.rb so it can't silence a genuine `+@` gap elsewhere.
   - `+@` (only in: `duration.rb`, `date.rb`)
+- PERMANENT: it checks a string of Ruby source before `eval` — packages/state-machines/CLAUDE.md § "Ruby-source strings are not evaluated".
+  - `validate_eval_string` (only in: `eval_helpers.rb`)
 - PERMANENT: trailties CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)": `github` writes a Gemfile `github` source block, and `append_file_with_newline` appends a Gemfile line for `gem` / `gem_group` / `github` (generators/actions.rb:125-140, :511-515); `gem` writes the `package.json` entry instead, so neither has a mapped artifact.
   - `github`, `append_file_with_newline` (only in: `generators/actions.rb`, `generators/base.rb`)
 - PERMANENT: Ruby-engine facts with no Node analogue. `jruby?` (generators/app_base.rb:747-749) is `defined?(JRUBY_VERSION)`, and `version_manager_ruby_version` (:751-761) fills only `ruby-version.tt` from rbenv, rvm and `RUBY_ENGINE`; a trails app runs on Node and writes no `.ruby-version`.
@@ -321,6 +323,8 @@ a genuine gap:
   - `run_in_isolation` (only in: `isolation.rb`; ported in TS as `runInIsolation`)
 - `Loader.for_gem`, `for_gem_extension` and `Registry.loader_for_gem` are not ported: trails has no Ruby packaging concept, and `Registry.loaderForPackage` reads a `package.json` (RFC 0213 § "Non-goals", owner decision on trails#9619). PERMANENT.
   - `for_gem`, `for_gem_extension`, `loader_for_gem`, `gem_loaders_by_root_file` (only in: `loader.rb`, `registry.rb`)
+- PERMANENT: it defines an `initialize` that wraps `super`, and a module method cannot run around a JS constructor. The class calls `initializeStateMachines()` in its constructor, as the gem's `initialize: false` classes do.
+  - `define_state_initializer` (only in: `machine.rb`, `machine/helper_generators.rb`)
 - PERMANENT: needs an extension outside the `Mash` closure (packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported").
   - `load`, `with_accessors!` (only in: `mash.rb`)
 - PERMANENT: defined only below Active Record 5.1 (`unless` gem_version guard); trails ports Rails 8, and the port defines them behind the same guard, under the attribute-method spelling the callers dispatch.

@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "outDir": "dist",
+    "rootDir": "lib"
+  },
+  "include": ["lib"],
+  "references": [
+    {
+      "path": "../did-you-mean"
+    },
+    {
+      "path": "../ruby-compat"
+    }
+  ]
+}

@@ -169,6 +169,7 @@ export function rbSeatSuper(
   entry.seats = (entry.seats ?? 0) + 1;
 }
 
+const EXTENDED_KEYS = Symbol.for("@blazetrails/ruby-compat:extendedKeys");
 const INCLUDED_KEYS = Symbol.for("@blazetrails/ruby-compat:includedKeys");
 
 const DISPLACED_INCLUDED = Symbol.for("@blazetrails/ruby-compat:displacedIncluded");
@@ -353,7 +354,27 @@ export function rbModDefineMethod(
       Object.defineProperty(displaced, mid, previous!);
       included!.delete(mid);
     }
-    const above = displaced !== undefined && Object.hasOwn(displaced, mid) ? displaced : null;
+    let above = displaced !== undefined && Object.hasOwn(displaced, mid) ? displaced : null;
+    const extended = Object.hasOwn(table, EXTENDED_KEYS)
+      ? (table as Record<symbol, Set<string>>)[EXTENDED_KEYS]
+      : undefined;
+    if (extended?.has(mid) && previous !== undefined) {
+      above = Object.defineProperty({}, mid, previous);
+      extended.delete(mid);
+      extended.delete(`${mid}=`);
+    }
+    for (const half of ["value", "get", "set"] as const) {
+      const replaced = previous?.[half] as unknown;
+      const fn = descriptor[half] as unknown;
+      if (typeof replaced !== "function" || typeof fn !== "function" || replaced === fn) continue;
+      if (writeThroughCopies.has(replaced)) continue;
+      const { slot } = superSlotFor(replaced as (...args: never[]) => unknown, mid);
+      const seated = Object.getOwnPropertyDescriptor(table, slot)?.value as unknown;
+      if (typeof seated !== "function" || !writeThroughCopies.has(seated)) continue;
+      const entry = superSlotFor(fn as (...args: never[]) => unknown, mid);
+      descriptors[entry.slot] = { value: seated, configurable: true };
+      entry.seats = (entry.seats ?? 0) + 1;
+    }
     rbSeatSuper(above ?? (Object.getPrototypeOf(table) as object), mid, method, descriptors);
   }
   Object.defineProperties(table, descriptors);
@@ -363,6 +384,64 @@ export function rbModDefineMethod(
   _writeThroughIncluders(mod, mid, descriptor, previous);
   rbClearMethodCache();
   return mid;
+}
+
+/**
+ * Seats on `proto`, in `descriptors`, the module method `method` below
+ * `proto`'s own `mid`, in the ancestry order Ruby's `super` walks
+ * (`vm_search_super_method`, `vendor/ruby/v3.3.11/vm_insnhelper.c:4680`): the
+ * later a reopenable module was included, the nearer it is, and the method
+ * above `proto` comes last. Each method below the own one reads its own `super`
+ * from its {@link displacedSlotFor} slot.
+ *
+ * @internal
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function _seatBelowOwn(
+  proto: object,
+  mid: string,
+  half: "value" | "get" | "set",
+  own: (...args: never[]) => unknown,
+  mod: object,
+  method: (...args: never[]) => unknown,
+  previous: unknown,
+  descriptors: PropertyDescriptorMap,
+): void {
+  const entry = superSlotFor(own, mid);
+  const seated = (slot: symbol): unknown => Object.getOwnPropertyDescriptor(proto, slot)?.value;
+  let above: unknown;
+  for (
+    let link = Object.getPrototypeOf(proto) as object | null;
+    link && above === undefined;
+    link = Object.getPrototypeOf(link) as object | null
+  ) {
+    const found = Object.getOwnPropertyDescriptor(link, mid)?.[half] as unknown;
+    if (!isAbsentHalf(found)) above = found;
+  }
+
+  const order = includeOrder.get(proto);
+  const position = (fn: object): number => order?.get(writeThroughCopies.get(fn)!) ?? 0;
+  const links: ((...args: never[]) => unknown)[] = [];
+  let next = seated(entry.slot);
+  while (typeof next === "function" && next !== above && writeThroughCopies.has(next)) {
+    if (links.includes(next as never)) break;
+    links.push(next as (...args: never[]) => unknown);
+    next = seated(displacedSlotFor(next as (...args: never[]) => unknown, mid)!);
+  }
+  if (next !== undefined && next !== above && next !== previous && links.length === 0) return;
+
+  if (seated(entry.slot) === undefined) entry.seats = (entry.seats ?? 0) + 1;
+  writeThroughCopies.set(method, mod);
+  const chain = links.filter((link) => link !== previous && link !== method);
+  const at = chain.findIndex((link) => position(link) < position(method));
+  chain.splice(at === -1 ? chain.length : at, 0, method);
+  let slot = entry.slot;
+  for (const link of chain) {
+    descriptors[slot] = { value: link, configurable: true };
+    slot = displacedSlotFor(link, mid)!;
+  }
+  if (typeof above === "function") descriptors[slot] = { value: above, configurable: true };
 }
 
 /**
@@ -485,11 +564,16 @@ export function _writeThroughIncluders(
         const ownHalf = own[half] as unknown;
         const fn = descriptor[half] as unknown;
         if (typeof ownHalf !== "function" || typeof fn !== "function" || ownHalf === fn) continue;
-        const entry = superSlotFor(ownHalf as (...args: never[]) => unknown, mid);
-        const seated = Object.getOwnPropertyDescriptor(proto, entry.slot)?.value as unknown;
-        if (seated !== undefined && seated !== previous?.[half]) continue;
-        below[entry.slot] = { value: fn, configurable: true };
-        if (seated === undefined) entry.seats = (entry.seats ?? 0) + 1;
+        _seatBelowOwn(
+          proto,
+          mid,
+          half,
+          ownHalf as (...args: never[]) => unknown,
+          mod,
+          fn as (...args: never[]) => unknown,
+          previous?.[half],
+          below,
+        );
       }
       Object.defineProperties(proto, below);
       continue;
@@ -538,7 +622,25 @@ export function _writeThroughIncluders(
           entry.seats = (entry.seats ?? 0) + 1;
         }
       } else {
-        rbSeatSuper(above, mid, fn, seats, half);
+        const replaced =
+          typeof displaced === "function" && displaced === previous?.[half]
+            ? (Object.getOwnPropertyDescriptor(
+                proto,
+                superSlotFor(displaced as (...args: never[]) => unknown, mid).slot,
+              )?.value as unknown)
+            : undefined;
+        if (
+          typeof fn === "function" &&
+          fn !== displaced &&
+          typeof replaced === "function" &&
+          writeThroughCopies.has(replaced)
+        ) {
+          const entry = superSlotFor(fn as (...args: never[]) => unknown, mid);
+          seats[entry.slot] = { value: replaced, configurable: true };
+          entry.seats = (entry.seats ?? 0) + 1;
+        } else {
+          rbSeatSuper(above, mid, fn, seats, half);
+        }
       }
     }
     Object.defineProperties(proto, seats);
