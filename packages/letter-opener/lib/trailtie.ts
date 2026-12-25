@@ -9,14 +9,18 @@ export class Trailtie extends BaseTrailtie {
   static {
     BaseTrailtie.register(this);
 
-    this.initializer("letter_opener.add_delivery_method", () => {
-      onLoad(
-        "action_mailer",
-        function (this: { addDeliveryMethod(symbol: string, klass: unknown): void }) {
-          this.addDeliveryMethod("letter_opener", DeliveryMethod);
-        },
-      );
-    });
+    this.initializer(
+      "letter_opener.add_delivery_method",
+      { before: "action_mailer.set_configs" },
+      () => {
+        onLoad(
+          "action_mailer",
+          function (this: { addDeliveryMethod(symbol: string, klass: unknown): void }) {
+            this.addDeliveryMethod("letterOpener", DeliveryMethod);
+          },
+        );
+      },
+    );
 
     this.rakeTasks(async () => {
       await rbFLoad(

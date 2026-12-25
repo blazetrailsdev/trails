@@ -8,25 +8,28 @@ the mail an app has sent. It is the port of the Ruby
 ## Install
 
 ```sh
-pnpm add -D @blazetrails/letter-opener
+pnpm add @blazetrails/letter-opener
 ```
+
+It has to be in `dependencies`: `Bundler.require` in `config/application.ts` does
+not load `devDependencies`.
 
 ## Open each mail in the browser
 
-Import the trailtie from `config/application.ts`, and set the delivery method in
-`config/environments/development.ts`:
+Set the delivery method in `config/environments/development.ts`. An app that
+calls `Bundler.require` needs no other setup:
 
 ```ts
-import "@blazetrails/letter-opener/trailtie";
-```
-
-```ts
-config.actionMailer.deliveryMethod = "letter_opener";
+config.actionMailer.deliveryMethod = "letterOpener";
 config.actionMailer.performDeliveries = true;
 ```
 
 Each mail is written to `tmp/letter-opener` and opened with
 [`open`](https://github.com/sindresorhus/open).
+
+## Configuration
+
+Set the defaults in an initializer, such as `config/initializers/letter-opener.ts`:
 
 ```ts
 import { LetterOpener } from "@blazetrails/letter-opener";
@@ -44,8 +47,19 @@ LetterOpener.configure((config) => {
 | `messageTemplate` | `"default"` shows the headers; `"light"` shows only the body   |
 | `fileUriScheme`   | A prefix for the path that is opened. The default is no prefix |
 
-`trails tmp:letter-opener` removes the written mail, and `trails tmp:clear` runs
-it too. Set `LAUNCHY_DRY_RUN=true` to print the command and open nothing.
+`config.actionMailer.letterOpenerSettings` takes the same options and wins over
+these defaults:
+
+```ts
+config.actionMailer.letterOpenerSettings = { messageTemplate: "light" };
+```
+
+`bin/trails tmp:letter-opener` removes the mail in `tmp/letter-opener`, and
+`bin/trails tmp:clear` runs it too.
+
+## Without a browser
+
+Set `LAUNCHY_DRY_RUN=true` to print the command and open nothing, as in tests.
 
 On Linux, the command in `$BROWSER` opens the mail. Without it, the desktop's own
 opener, `xdg-open` or a well-known browser on `PATH` does. On WSL, set `$BROWSER`,
@@ -53,10 +67,12 @@ for example to `wslview`.
 
 When none of these is found, as in a container, the mail is still written. The
 delivery then raises `Launchy.CommandNotFoundError`, whose message has the path of
-the file. Use `letter_opener_web` there, or set `LAUNCHY_DRY_RUN=true` and
+the file. Use `letterOpenerWeb` there, or set `LAUNCHY_DRY_RUN=true` and
 `BROWSER=/dev/null`.
 
-Without Trails, use it with `@blazetrails/mail`:
+## Without Trails
+
+Use it with `@blazetrails/mail`:
 
 ```ts
 import { DeliveryMethod } from "@blazetrails/letter-opener";
@@ -78,12 +94,12 @@ import { Engine } from "@blazetrails/letter-opener/letter-opener-web";
 if (Trails.env.isDevelopment()) this.mount(Engine, undefined, { at: "/letter_opener" });
 ```
 
-Then visit `/letter_opener`. The page works with the `letter_opener` delivery
+Then visit `/letter_opener`. The page works with the `letterOpener` delivery
 method. To browse mail without opening each one, as in a container, use
-`letter_opener_web`:
+`letterOpenerWeb`:
 
 ```ts
-config.actionMailer.deliveryMethod = "letter_opener_web";
+config.actionMailer.deliveryMethod = "letterOpenerWeb";
 ```
 
 Its mail is read from `LetterOpenerWeb.config().lettersLocation`:
@@ -100,6 +116,10 @@ LetterOpenerWeb.configure((config) => {
 
 - The two gems are one package. `letter_opener_web` is the
   `@blazetrails/letter-opener/letter-opener-web` entry.
+- The delivery methods are `letterOpener` and `letterOpenerWeb`, not
+  `letter_opener` and `letter_opener_web`.
+- `config.actionMailer.letterOpenerSettings` works. In Rails, setting
+  `config.action_mailer.letter_opener_settings` raises a `NoMethodError`.
 - The npm package `open` stands in for the `launchy` gem. Of launchy's options,
   only the dry run is supported. Browsers that run in a terminal, such as `links`
   and `lynx`, are not supported, even in `$BROWSER`: `open` gives them no terminal.

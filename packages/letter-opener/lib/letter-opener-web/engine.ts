@@ -23,7 +23,7 @@ export class Engine extends TrailsEngine {
         function (this: {
           addDeliveryMethod(symbol: string, klass: unknown, defaultOptions: object): void;
         }) {
-          this.addDeliveryMethod("letter_opener_web", DeliveryMethod, {
+          this.addDeliveryMethod("letterOpenerWeb", DeliveryMethod, {
             location: LetterOpenerWeb.config().lettersLocation,
           });
         },

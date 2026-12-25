@@ -52,8 +52,8 @@ describe("Engine", () => {
   });
 
   it("registers both delivery methods with Action Mailer", () => {
-    expect(ActionMailerBase.deliveryMethods.letter_opener).toBe(LetterOpenerDeliveryMethod);
-    expect(ActionMailerBase.deliveryMethods.letter_opener_web).toBe(DeliveryMethod);
+    expect(ActionMailerBase.deliveryMethods.letterOpener).toBe(LetterOpenerDeliveryMethod);
+    expect(ActionMailerBase.deliveryMethods.letterOpenerWeb).toBe(DeliveryMethod);
     expect(
       String(
         (ActionMailerBase as unknown as Record<string, { location: unknown }>)
