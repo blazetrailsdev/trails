@@ -283,13 +283,13 @@ describe("Monitor owners across async flows", () => {
     expect(order).toEqual(["a", "a", "b", "b"]);
   });
 
-  it("keeps a synchronize held through an enter and exit, and raises once over-exited", () => {
+  it("keeps a synchronize held through an enter and exit, and raises once over-exited", async () => {
     const monitor = new Monitor();
-    monitor.synchronize(() => {
-      void monitor.enter();
+    await monitor.synchronize(async () => {
+      await monitor.enter();
       monitor.exit();
       expect(monitor.isMonOwned()).toBe(true);
     });
-    expect(() => monitor.synchronize(() => monitor.exit())).toThrow(ThreadError);
+    await expect(monitor.synchronize(async () => monitor.exit())).rejects.toThrow(ThreadError);
   });
 });
