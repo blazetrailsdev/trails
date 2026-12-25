@@ -80,6 +80,8 @@ const TEMPLATE_OWNERS = [
   [`${TRAILTIES}/trails`, "."],
   ["@blazetrails/actionpack", "action-dispatch/middleware"],
 ];
+/** @noRailsEquivalent PERMANENT */
+const MANIFEST = /^(?:@[^/]+\/)?[^./@][^/]*\/package\.json$/;
 const VIPS_FILE = "vips-node.mjs";
 const VIEWS = "/app/views/";
 const UNWATCHED = ["log", "tmp", "storage", ".trails"];
@@ -138,6 +140,19 @@ function nodesOf(node: unknown, nodes: Node[] = []): Node[] {
 function literal(node: unknown): string | undefined {
   const { type, value } = (node ?? {}) as Partial<Node>;
   return type === "Literal" && typeof value === "string" ? value : undefined;
+}
+
+/** @noRailsEquivalent PERMANENT */
+function requireResolved(node: Node): string | undefined {
+  const { object, property } = (node.callee ?? {}) as Partial<Node>;
+  if ((property as Node | undefined)?.name !== "resolve") return undefined;
+  const { type, callee, arguments: args } = object as Node;
+  if (type !== "CallExpression" || (callee as Node).name !== "createRequire") return undefined;
+  const { object: meta, property: name } = ((args as Node[])[0] ?? {}) as Partial<Node>;
+  if ((meta as Node | undefined)?.type !== "MetaProperty" || (name as Node).name !== "url")
+    return undefined;
+  const [id, ...rest] = node.arguments as Node[];
+  return rest.length === 0 ? literal(id) : undefined;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -258,7 +273,8 @@ async function rewritePackageModule(
     if (value !== undefined) constants.set((id as Node).name, value);
   }
   let prelude = "";
-  for (const { type, start, end, object, property, source } of nodes) {
+  for (const node of nodes) {
+    const { type, start, end, object, property, source } = node;
     if (type === "ImportExpression") {
       const value = literal(source) ?? constants.get((source as Node).name);
       if (value === undefined) continue;
@@ -279,6 +295,14 @@ async function rewritePackageModule(
       context.warn(`${message}: the bundle leaves out import("${value}") of ${file}`);
       const error = `Object.assign(new Error(${JSON.stringify(message)}), { code: "ERR_MODULE_NOT_FOUND" })`;
       edits.push([start, end, `Promise.reject(${error})`]);
+    } else if (type === "CallExpression") {
+      const value = requireResolved(node);
+      if (value === undefined || !MANIFEST.test(value)) continue;
+      const manifest = await resolveBundled(context, value, file, isWorker).catch(() => undefined);
+      if (manifest === undefined || !getPath().isAbsolute!(manifest)) continue;
+      prelude = `import { packageDirname } from "${RUNTIME}";`;
+      const dir = getPath().dirname(manifest);
+      edits.push([start, end, `(${await packageDirnameCall(root, dir, dir)} + "/package.json")`]);
     } else if (
       owner !== undefined &&
       type === "MemberExpression" &&
@@ -644,7 +668,11 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         if (TZINFO.test(file)) {
           return { code: `${code}\nimport "./tzinfo-data/load-path.js";`, map: null };
         }
-        if (!isOneBundle || !/\bimport(?:\.meta\.(?:dir|file)name|\s*\()/.test(code)) return null;
+        if (
+          !isOneBundle ||
+          !/\bimport(?:\.meta\.(?:dir|file)name|\s*\()|\bcreateRequire\b/.test(code)
+        )
+          return null;
         return rewritePackageModule(this, root, code, file, isWorker);
       }
       const path = file.slice(root.length);

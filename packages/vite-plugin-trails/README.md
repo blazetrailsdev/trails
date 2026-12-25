@@ -29,6 +29,12 @@ list is the one of the environment the build runs in. An application that sets
 `config.i18n.availableLocales` per environment needs a build in that environment
 (`TRAILS_ENV=production vite build`).
 
+They have no `node_modules` either. Where a bundled package finds another with
+`createRequire(import.meta.url).resolve("<package>/package.json")`, as
+`Pagy.Calendar.localizeWithTrailsI18nGem` finds `@blazetrails/trails-i18n`, the
+build answers with the path that package has in the bundle. A package that is not
+installed at build time is still not found.
+
 The package also exports `DevServer`, the Rackup handler named `vite`. Its
 `/runtime` entry holds the fetch-to-Rack bridge the one-bundle targets use, and
 imports no `vite`.
