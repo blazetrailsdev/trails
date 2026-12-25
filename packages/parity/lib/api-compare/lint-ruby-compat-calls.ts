@@ -55,6 +55,13 @@ import {
   staleArtifactMessage,
 } from "./gate-regen.js";
 
+export const FIX =
+  "A ported TS body hand-rolls a Ruby primitive `@blazetrails/ruby-compat` already " +
+  "exports. Import the export, or write the native form a row names — or, if the " +
+  "deviation is justified, add the row " +
+  '(with a one-line reason, `kind: "rubyCompat"`) to its per-source baseline file ' +
+  `under\n  ${BASELINE_LABEL}/  (<package>/<tsFile .ts→.json>).\n`;
+
 export const description = "gate the Ruby-core to ruby-compat call ratchet";
 
 const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-mismatches.json");
@@ -150,13 +157,7 @@ export async function gate(scope: string | null = null): Promise<number> {
 
   if (added.length > 0) {
     console.error(`\nruby-compat call ratchet: ${added.length} NEW unconverged row(s).`);
-    console.error(
-      "A ported TS body hand-rolls a Ruby primitive `@blazetrails/ruby-compat` already " +
-        "exports. Import the export, or write the native form a row names — or, if the " +
-        "deviation is justified, add the row " +
-        '(with a one-line reason, `kind: "rubyCompat"`) to its per-source baseline file ' +
-        `under\n  ${BASELINE_LABEL}/  (<package>/<tsFile .ts→.json>).\n`,
-    );
+    console.error(FIX);
     for (const k of added) console.error(`  + ${renderKey(k)}`);
   }
 

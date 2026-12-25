@@ -3127,6 +3127,7 @@ interface ArityMismatch {
 // differing POSITION. Never affects the parity %.
 interface ParamNameMismatch {
   rubyFile: string;
+  rubyModule: string;
   tsFile: string;
   rubyName: string;
   tsName: string;
@@ -3214,6 +3215,7 @@ interface CallMismatch {
  */
 interface CallArgMismatch {
   rubyFile: string;
+  rubyModule: string;
   tsFile: string;
   rubyName: string;
   tsName: string;
@@ -6482,6 +6484,7 @@ function compareUnder(
           for (const r of receipts) nameTagsUsed.get(tagKey)!.add(r);
           callArgMismatches.push({
             rubyFile,
+            rubyModule,
             tsFile,
             rubyName,
             tsName,
@@ -6644,6 +6647,7 @@ function compareUnder(
             for (const row of verdict.rows) {
               paramNameMismatches.push({
                 rubyFile,
+                rubyModule,
                 tsFile,
                 rubyName,
                 tsName,

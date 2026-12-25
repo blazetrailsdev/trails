@@ -40,6 +40,8 @@ import {
   type MeasuredRow,
 } from "./param-name-mark.js";
 
+export const FIX = `Rails' method takes a block the port does not. ${BLOCK_IDIOM}\n`;
+
 export const description = "gate the block-parameter ratchet (--tighten narrows the marks)";
 
 /** The gate key of each package's `block-param-mark.json`. */
@@ -101,7 +103,7 @@ export async function main(argv: string[]): Promise<number> {
 
   if (grew.length > 0) {
     console.error(`\nblock-param gate: ${grew.length} dimension(s) GREW past the committed mark.`);
-    console.error(`Rails' method takes a block the port does not. ${BLOCK_IDIOM}\n`);
+    console.error(FIX);
     for (const v of grew) {
       console.error(`  + ${v.package}  ${v.dimension}: mark ${v.mark} → current ${v.current}`);
       for (const row of counted) {

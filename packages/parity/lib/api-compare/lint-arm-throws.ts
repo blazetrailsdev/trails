@@ -51,6 +51,12 @@ import {
   writeMarks,
 } from "./arm-throw-mark.js";
 
+export const FIX =
+  "A Rails body that raises and a port that does not is a real divergence 9 times\n" +
+  "in 10 (RFC 0113's stratified noise floor). Raise the same error class, with the\n" +
+  "same message, at the same site — never raise the mark:\n" +
+  "  pnpm tsx packages/parity/lib/api-compare/report-arms.ts --report --direction=missing --token=throw\n";
+
 export const description = "gate the missing-throw arm ratchet (--tighten narrows the marks)";
 
 const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-skeletons.json");
@@ -150,12 +156,7 @@ export async function main(argv: string[]): Promise<number> {
 
   if (grew.length > 0) {
     console.error(`\narm-throw gate: ${grew.length} dimension(s) GREW past the committed mark.`);
-    console.error(
-      "A Rails body that raises and a port that does not is a real divergence 9 times\n" +
-        "in 10 (RFC 0113's stratified noise floor). Raise the same error class, with the\n" +
-        "same message, at the same site — never raise the mark:\n" +
-        "  pnpm tsx packages/parity/lib/api-compare/report-arms.ts --report --direction=missing --token=throw\n",
-    );
+    console.error(FIX);
     for (const v of grew) {
       console.error(`  + ${v.package}  ${v.dimension}: mark ${v.mark} → current ${v.current}`);
     }

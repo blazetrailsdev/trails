@@ -1,25 +1,29 @@
 /**
- * Core lookup for `pnpm rails:find` — map a trails test name or method/constant
- * to a vendored Rails `file:line`, so fidelity work needn't hand-grep
- * `vendor/rails/`. Reuses the manifests the existing pipelines emit
- * (test-compare's `rails-tests.json`, api-compare's `rails-api.json`) and falls
- * back to a scoped grep of `vendor/rails/v8.1.4.1/activerecord/` when neither hits.
- *
- * Constraints (mirrors packages/parity/lib/api-compare/shared-cache.ts): async fs only, no
- * `node:` specifiers, no `process` — pure I/O over the root bin.ts supplies, so
- * it resolves against ANY worktree and stays unit-testable.
+ * `rails:find`, and `parity explain` given a name: map a trails test name or a
+ * method or constant to its vendored Ruby `file:line`, so fidelity work needn't
+ * hand-grep `vendor/`. Reads the manifests the comparers emit (`rails-tests.json`,
+ * `rails-api.json`), built on the first run, and falls back to a scoped grep of
+ * the vendored source when neither hits.
  */
 import * as fs from "fs/promises";
 import * as path from "path";
+import { spawnSync, type SpawnSyncOptions } from "child_process";
 
-import type { ApiManifest } from "@blazetrails/parity/types";
+import { configOutputDir } from "./config.js";
+import { commandsOf } from "./comparison.js";
+import { ROOT_DIR, parityConfig } from "./root.js";
+import type { ApiManifest } from "./types.js";
 import {
+  SOURCES,
   libPathsManifest,
   resolveSourcePath,
   testPathsManifest,
   VENDOR_DIR,
-} from "@blazetrails/parity/vendored";
-import type { TestCaseInfo, TestManifest } from "../../packages/parity/lib/test-compare/types.js";
+} from "./vendored.js";
+import type { TestCaseInfo, TestManifest } from "./test-compare/types.js";
+
+export const description =
+  "find a test, method or constant in the vendored Ruby (--all, --refresh)";
 
 /** Where each result came from — printed so the caller knows how it matched. */
 export type FindMode = "test" | "method" | "constant" | "grep";
@@ -50,8 +54,10 @@ export const TEST_BASE: Record<string, string> = repoRelativeManifest(testPathsM
 
 export const LIB_BASE: Record<string, string> = repoRelativeManifest(libPathsManifest());
 
-export const TEST_MANIFEST = "packages/parity/lib/test-compare/output/rails-tests.json";
-export const API_MANIFEST = "packages/parity/lib/api-compare/output/rails-api.json";
+const manifest = (tool: "api-compare" | "test-compare", name: string): string =>
+  toPosix(path.relative(ROOT_DIR, path.join(configOutputDir(parityConfig, ROOT_DIR, tool), name)));
+export const TEST_MANIFEST = manifest("test-compare", "rails-tests.json");
+export const API_MANIFEST = manifest("api-compare", "rails-api.json");
 
 // Bumped by `pnpm vendor:fetch` whenever the pinned Rails/gem versions change;
 // a manifest older than it was built against a prior vendor tree and may be
@@ -59,15 +65,17 @@ export const API_MANIFEST = "packages/parity/lib/api-compare/output/rails-api.js
 // is the coarse, always-present signal — cf. api-compare's ts-cache drift.)
 export const LOCKFILE = "vendor/sources.lock.json";
 
-/** Grep fallback is scoped here — the fidelity work that drives this is AR. */
-export const GREP_SCOPE = repoRelative(resolveSourcePath("rails", "activerecord"));
+/** Grep fallback is scoped here: in trails, to the AR most fidelity work reads. */
+export const GREP_SCOPE = SOURCES.some((source) => source.name === "rails")
+  ? repoRelative(resolveSourcePath("rails", "activerecord"))
+  : "vendor";
 const MAX_GREP_RESULTS = 40;
 
 function toPosix(p: string): string {
   return p.split(path.sep).join("/");
 }
 
-async function mtimeMs(root: string, rel: string): Promise<number | null> {
+export async function mtimeMs(root: string, rel: string): Promise<number | null> {
   try {
     return (await fs.stat(path.join(root, rel))).mtimeMs;
   } catch {
@@ -245,7 +253,7 @@ export interface FindOutput {
   /**
    * Manifest paths that predate `vendor/sources.lock.json` — i.e. built against
    * an older vendor tree, so their `file:line` may be stale. Empty when fresh
-   * or when the manifest fell back to grep. Rebuild via `run.sh --refresh`.
+   * or when the manifest fell back to grep. Rebuild via `--refresh`.
    */
   stale: string[];
 }
@@ -302,4 +310,90 @@ export async function railsFind(
 
   const modes = [...new Set(results.map((r) => r.mode))];
   return { results, modes, exactOnly, suppressed: total - results.length, stale };
+}
+
+const MODE_HEADINGS: Record<FindMode, string> = {
+  test: "test-index (rails-tests.json)",
+  method: "api-index (rails-api.json)",
+  constant: "api-index (rails-api.json)",
+  grep: `grep fallback (${GREP_SCOPE})`,
+};
+
+function render(results: FindResult[]): string {
+  const out: string[] = [];
+  for (const mode of new Set(results.map((r) => r.mode))) {
+    const list = results.filter((r) => r.mode === mode);
+    out.push(`\n# ${MODE_HEADINGS[mode]} — ${list.length} match(es)`);
+    for (const r of list) {
+      const loc = r.line > 0 ? `${r.file}:${r.line}` : r.file;
+      out.push(`  ${loc}\t${r.label}`);
+    }
+  }
+  return out.join("\n");
+}
+
+/** Builds each manifest that is missing, or with `refresh` both, by the comparison's own extractors. */
+async function ensureManifests(root: string, refresh: boolean): Promise<void> {
+  delete process.env.PARITY_OUTPUT_DIR;
+  if (refresh) process.env.API_COMPARE_FORCE = "1";
+  for (const [what, file, script] of [
+    ["test", TEST_MANIFEST, "test-compare/extract-ruby-tests.rb"],
+    ["api", API_MANIFEST, "api-compare/extract-ruby-api.rb"],
+  ]) {
+    if (refresh) await fs.rm(path.join(root, file), { force: true });
+    else if ((await mtimeMs(root, file)) !== null) continue;
+    console.error(`==> rails:find: building ${what} manifest (one-time)…`);
+    for (const command of commandsOf({ id: what, after: [], runs: [script] }, null, [])) {
+      const env = { ...process.env, ...command.env };
+      const options: SpawnSyncOptions = { cwd: root, env, stdio: ["ignore", 2, 2] };
+      const result = spawnSync(command.cmd, command.args, options);
+      if (result.status !== 0) throw result.error ?? new Error(`${script} failed`);
+    }
+  }
+}
+
+/** One lookup from the command line, as `command`; `--json` prints the {@link FindOutput}. */
+export async function lookup(
+  argv: string[],
+  { command, usage }: { command: string; usage: string },
+  root: string = ROOT_DIR,
+): Promise<number> {
+  const query = argv
+    .filter((a) => !["--all", "--refresh", "--json"].includes(a))
+    .join(" ")
+    .trim();
+  if (!query) {
+    console.error(`usage: ${command} ${usage}`);
+    return 2;
+  }
+  if (root === ROOT_DIR) await ensureManifests(root, argv.includes("--refresh"));
+  const found = await railsFind(root, query, { all: argv.includes("--all") });
+  const { results, exactOnly, suppressed, stale } = found;
+  if (argv.includes("--json")) {
+    console.log(JSON.stringify(found, null, 2));
+    return results.length === 0 ? 1 : 0;
+  }
+  if (results.length === 0) {
+    console.error(`no matches for "${query}" (index or grep)`);
+    return 1;
+  }
+  console.log(render(results));
+  if (suppressed > 0) {
+    const why = exactOnly ? "substring/capped" : "capped";
+    console.log(`\n… ${suppressed} more (${why}) — re-run with --all to see them`);
+  }
+  if (stale.length > 0) {
+    console.error(
+      `\n! stale index (older than vendor lockfile): ${stale.join(", ")}\n` +
+        `  file:line may be outdated — rebuild with '${command} --refresh <query>'`,
+    );
+  }
+  return 0;
+}
+
+export async function main(argv: string[]): Promise<number> {
+  return lookup(argv, {
+    command: "pnpm rails:find",
+    usage: "[--all] [--refresh] <test-name | method | constant | token>",
+  });
 }
