@@ -13,16 +13,17 @@ type Host = ViewHost & {
 };
 
 export const ApplicationHelper = {
-  /** `String#all_emoji?` (lib/rails_ext/string.rb), a core extension a template reaches through its helpers, by operator ruling (2026-11-29). @noRailsEquivalent PERMANENT */
+  // Four core extensions a template reaches through its helpers, by operator ruling (2026-11-29).
+  /** @noRailsEquivalent PERMANENT */
   isAllEmoji,
 
-  /** `Object#present?`, a core extension a template reaches through its helpers, by operator ruling (2026-11-29). @noRailsEquivalent PERMANENT */
+  /** @noRailsEquivalent PERMANENT */
   isPresent,
 
-  /** `Object#presence`, a core extension a template reaches through its helpers, by operator ruling (2026-11-29). @noRailsEquivalent PERMANENT */
+  /** @noRailsEquivalent PERMANENT */
   presence,
 
-  /** `String#capitalize`, a core extension a template reaches through its helpers, by operator ruling (2026-11-29). @noRailsEquivalent PERMANENT */
+  /** @noRailsEquivalent PERMANENT */
   capitalize,
 
   pageTitleTag(this: Host): SafeBuffer {

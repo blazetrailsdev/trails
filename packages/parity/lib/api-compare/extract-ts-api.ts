@@ -412,6 +412,12 @@ const TAGS_ALLOWED_AFTER_NO_RAILS_EQUIVALENT = new Set([
   "perf",
 ]);
 
+/**
+ * ruby-compat's 1,300 receipts that name their MRI source are read as the bare
+ * token until `ruby-compat-receipts-are-bare-permanent` rewrites them.
+ */
+const NAMES_ITS_MRI_SOURCE = /\/packages\/ruby-compat\//;
+
 if (!isMainThread && parentPort) {
   const port = parentPort;
   if (workerData === LOADING_WORKER) {
@@ -4100,13 +4106,6 @@ function unresolvedSectionMessage(node: ts.Node, visibility: string): string {
     `top-level function: ${sf.fileName}:${line}`
   );
 }
-
-/**
- * ruby-compat's receipts name their MRI source after `PERMANENT`, 1,300 of them,
- * so there, and where another package re-exports the member, the receipt is read
- * as the bare token. `ruby-compat-receipts-are-bare-permanent` deletes this.
- */
-const NAMES_ITS_MRI_SOURCE = /\/packages\/ruby-compat\//;
 
 export function noRailsEquivalentReason(node: ts.Node): string | undefined {
   for (const tag of ts.getJSDocTags(node)) {

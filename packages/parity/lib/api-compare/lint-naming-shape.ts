@@ -281,11 +281,8 @@ export async function gate(
     for (const c of changes) {
       if (c.base === null) continue;
       const text = await git(["show", `${ref}:${srcRepo}/${c.base}`]);
-      // The base's call receipts are not this gate's to judge, and the extractor throws on a malformed one.
-      overrides.set(
-        path.join(srcDir, c.base),
-        text.replace(/@missingRails(?=Call|Args)/g, "@base"),
-      );
+      // The extractor throws on a malformed call receipt, which the base may hold.
+      overrides.set(path.join(srcDir, c.base), text.replaceAll("@missingRails", "@base"));
     }
     const headRows = debtRows(pkg, label(pkg, rails));
     const baseRows = debtRows(pkg, label(pkg, rails, overrides));
