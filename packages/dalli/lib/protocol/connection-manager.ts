@@ -2,6 +2,7 @@ import type { Socket } from "node:net";
 import memjs from "memjs";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { Process } from "@blazetrails/ruby-compat/process";
 import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { Dalli, DeadlineExceededError, NetworkError, RetryableNetworkError } from "../dalli.js";
@@ -57,6 +58,8 @@ export class ConnectionManager {
 
   static readonly MAX_LINE_BYTES = 8 * 1024;
 
+  static readonly IDLE_CHECK_MS = 1000;
+
   static readonly WRITE_BUFFER_FLUSH_BYTES = 64 * 1024;
 
   hostname: string;
@@ -70,7 +73,7 @@ export class ConnectionManager {
   /** @internal */
   private _quietResponsesPending = false;
   /** @internal */
-  private _unansweredBytes = 0;
+  private _lastUsedAt = 0;
   /** @internal */
   private _failCount = 0;
   /** @internal */
@@ -116,6 +119,7 @@ export class ConnectionManager {
 
     try {
       this.sock = await this.memcachedSocket();
+      this._lastUsedAt = Process.clockGettime(Process.CLOCK_MONOTONIC, ":millisecond") as number;
       this._requestInProgress = false;
       this._quietResponsesPending = false;
     } catch (e) {
@@ -162,9 +166,12 @@ export class ConnectionManager {
 
   confirmReadyBang(): void {
     if (this.isRequestInProgress()) this.close();
-    if (this.sock === null || this._quietResponsesPending || this._unansweredBytes > 0) return;
+    if (this.sock === null || this._quietResponsesPending) return;
 
-    this.closeIfClosedByPeerBang();
+    const now = Process.clockGettime(Process.CLOCK_MONOTONIC, ":millisecond") as number;
+    const idle = now - this._lastUsedAt;
+    this._lastUsedAt = now;
+    if (idle >= ConnectionManager.IDLE_CHECK_MS) this.closeIfClosedByPeerBang();
   }
 
   closeIfClosedByPeerBang(): void {
@@ -177,7 +184,6 @@ export class ConnectionManager {
   close(): void {
     if (!this.sock) return;
 
-    this._unansweredBytes = 0;
     try {
       this.closeSocket();
     } catch {
@@ -267,7 +273,6 @@ export class ConnectionManager {
     this._requestSent = false;
     if (this._requestTimeout !== null) this.restoreTimeout();
     this._failCount = 0;
-    this._unansweredBytes = 0;
   }
 
   finishUnansweredRequestBang(): void {
@@ -293,7 +298,6 @@ export class ConnectionManager {
     }
     if (handler === null) {
       if (this._requestInProgress) this._requestSent = true;
-      this._unansweredBytes += request.length;
       const socket = sockets.get(sock)!;
       if (socket.writableCorked === 0) {
         socket.cork();

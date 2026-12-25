@@ -1131,31 +1131,40 @@ export class Client {
         await this.ring().lock(async () => {
           const callerKeys = this._keyManager.callerKeysByWireKey(keys.flat(Infinity));
           const grouped = await grouping.groupsForKeys([...callerKeys.keys()], "get");
-          const replies = new Queue<[string, [unknown, number | bigint], () => void]>();
+          const replies = new Queue<() => Promise<void> | void>();
           const [stopped, locks] = [new AbortController(), [] as (<T>(block: () => T) => T)[]];
           let unmarshalError: UnmarshalError | null = null;
           const push = (key: string, value: unknown, cas: number | bigint, yielded: () => void) =>
-            replies.push([key, [value, cas], yielded]);
+            replies.push(async () => {
+              const k = this._keyManager.callerKey(callerKeys, key);
+              if (k !== undefined) {
+                await locks.reduce(
+                  (run, lock) => () => lock(run),
+                  () => block(k, [value, cas]),
+                )();
+              }
+              yielded();
+            });
+          const drain = (drained: () => void) => replies.push(drained);
           const requests = [...grouped].map(async ([server, wireKeys]) => {
             try {
               const { signal } = stopped;
-              await server!.request("pipelinedGet", wireKeys, reqOptions, push, signal, locks);
+              await server!.request(
+                "pipelinedGet",
+                wireKeys,
+                reqOptions,
+                push,
+                signal,
+                locks,
+                drain,
+              );
             } catch (e) {
               if (!(e instanceof UnmarshalError)) throw e;
               unmarshalError ??= e;
             }
           });
           const yields = (async () => {
-            for (let reply; (reply = await replies.pop()) !== null;) {
-              const k = this._keyManager.callerKey(callerKeys, reply[0]);
-              if (k !== undefined) {
-                await locks.reduce(
-                  (run, lock) => () => lock(run),
-                  () => block(k, reply[1]),
-                )();
-              }
-              reply[2]();
-            }
+            for (let reply; (reply = await replies.pop()) !== null;) await reply();
           })();
           try {
             await Promise.all([yields, Promise.all(requests).then(() => replies.close())]);

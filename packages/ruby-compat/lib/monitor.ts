@@ -30,7 +30,23 @@ interface MonData {
 }
 
 const MON_DATA = new WeakMap<object, MonData>();
-const FLOW_OWNER = "__monitor_flow_owner__";
+
+interface Flow {
+  fiber: Fiber;
+  owner: symbol;
+}
+
+let _flows: AsyncContext<Flow> | null = null;
+let _flowsAdapter: AsyncContextAdapter | null = null;
+
+function _flowSlot(): AsyncContext<Flow> {
+  const adapter = getAsyncContext();
+  if (!_flows || _flowsAdapter !== adapter) {
+    _flowsAdapter = adapter;
+    _flows = adapter.create<Flow>();
+  }
+  return _flows;
+}
 
 function monData(self: object): MonData {
   let data = MON_DATA.get(self);
@@ -49,8 +65,13 @@ function monData(self: object): MonData {
 function currentOwner(data: MonData): Owner {
   const store = data.storage!.getStore();
   const thread = Thread.current();
-  if (data.entries.some((entry) => entry.owner === store && entry.thread === thread)) return store!;
-  return (thread.get(FLOW_OWNER) as symbol | null) ?? Fiber.current();
+  const isHeldBy = (owner: Owner | undefined) =>
+    data.entries.some((entry) => entry.owner === owner && entry.thread === thread);
+  if (isHeldBy(store)) return store!;
+  const fiber = Fiber.current();
+  const flow = _flowSlot().getStore();
+  if (flow?.fiber !== fiber || (!isHeldBy(flow.owner) && isHeldBy(fiber))) return fiber;
+  return flow.owner;
 }
 
 function topOwner(data: MonData): Owner | null {
@@ -178,11 +199,9 @@ export function exit(this: object): void {
  * @noRailsEquivalent PERMANENT
  */
 export function forkOwner<T>(block: () => T): T {
-  return Thread.forkLocal(FLOW_OWNER, () => {
-    const thread = Thread.current();
-    if (thread.get(FLOW_OWNER) === null) thread.set(FLOW_OWNER, Symbol("monitor"));
-    return block();
-  });
+  const fiber = Fiber.current();
+  if (_flowSlot().getStore()?.fiber === fiber) return block();
+  return _flowSlot().run({ fiber, owner: Symbol("monitor") }, block);
 }
 
 /**

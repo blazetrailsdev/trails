@@ -283,6 +283,20 @@ describe("Monitor owners across async flows", () => {
     expect(order).toEqual(["a", "a", "b", "b"]);
   });
 
+  it("re-enters in a forkOwner block what its fiber entered outside", async () => {
+    const monitor = new Monitor();
+    await monitor.enter();
+    const keys = Thread.current().keys();
+    await forkOwner(async () => {
+      expect(monitor.isMonOwned()).toBe(true);
+      expect(monitor.tryEnter()).toBe(true);
+      expect(Thread.current().keys()).toEqual(keys);
+      monitor.exit();
+    });
+    monitor.exit();
+    expect(monitor.isMonOwned()).toBe(false);
+  });
+
   it("keeps a synchronize held through an enter and exit, and raises once over-exited", async () => {
     const monitor = new Monitor();
     await monitor.synchronize(async () => {

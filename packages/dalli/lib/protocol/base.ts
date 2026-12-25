@@ -913,6 +913,7 @@ export class Base {
     block: (key: string, value: unknown, cas: number | bigint, yielded: () => void) => unknown,
     stopped?: AbortSignal,
     locks?: (<T>(block: () => T) => T)[],
+    drain?: (drained: () => void) => unknown,
   ): Promise<void> {
     const { _lock } = this as { _lock?: Monitor };
     if (_lock) locks?.push(bindOwner.call(_lock));
@@ -939,10 +940,10 @@ export class Base {
         },
         () => this.raisePipelineClosed(),
       );
-      if (stopped) {
+      if (drain) {
         await new Promise<void>((resolve) => {
-          stopped.addEventListener("abort", () => resolve());
-          block("", null, 0, resolve);
+          stopped?.addEventListener("abort", () => resolve());
+          drain(resolve);
         });
         yielded();
       }

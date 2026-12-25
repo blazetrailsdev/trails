@@ -31,7 +31,7 @@ describe("Dalli::Protocol::Base", () => {
     const dc = new Client([address], { socketFailureDelay: 0 });
 
     expect(await dc.get("a")).toBeNull();
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await sleep(1_050);
 
     await expect(dc.get("a")).rejects.toThrow(NetworkError);
     expect(stats.connections).toBe(3);
@@ -48,7 +48,7 @@ describe("Dalli::Protocol::Base", () => {
     const dc = new Client([address], { socketFailureDelay: 0, socketMaxFailures: 1 });
 
     expect(await dc.get("a")).toBeNull();
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await sleep(1_050);
 
     expect(await dc.get("a")).toBeNull();
     expect(await dc.get("b")).toBeNull();
