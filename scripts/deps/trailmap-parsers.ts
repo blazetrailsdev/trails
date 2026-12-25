@@ -11,16 +11,14 @@ export interface ParserDrift {
   moved: string[] | Error;
 }
 
-type ReadMain = (url: string) => Promise<string | null>;
-
-const readMain: ReadMain = async (url) => {
+const readMain = async (url: string): Promise<string | null> => {
   const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.text();
 };
 
-export async function parserDrift(read: ReadMain = readMain): Promise<ParserDrift> {
+export async function parserDrift(read = readMain): Promise<ParserDrift> {
   const text = (file: string) => getFs().readFile(`${ROOT}/${COPY}/${file}`, "utf-8");
   const { repository, directory, commit, sha256 } = JSON.parse(await text("source.json"));
   const main = `https://raw.githubusercontent.com/${repository}/main/${directory}`;

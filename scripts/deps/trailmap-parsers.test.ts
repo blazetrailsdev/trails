@@ -8,11 +8,8 @@ const copied = (url: string) =>
   getFs().readFile(`${ROOT}/${COPY}/${url.split("/").at(-1)}`, "utf-8");
 
 describe("parserDrift", () => {
-  it("reports nothing while trailmap's main holds the copied files", async () => {
-    expect((await parserDrift(copied)).moved).toEqual([]);
-  });
-
   it("names a file that changed on main or is gone from it, or why main could not be read", async () => {
+    expect((await parserDrift(copied)).moved).toEqual([]);
     const drift = await parserDrift(async (url) => {
       if (url.endsWith("/parse-api-compare.ts")) return `${await copied(url)}// changed\n`;
       return url.endsWith("/extract-step-logs.ts") ? null : copied(url);
