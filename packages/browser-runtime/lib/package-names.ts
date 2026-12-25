@@ -57,7 +57,6 @@ export const CHAT_PACKAGE_NAMES = [
   "@blazetrails/arel",
   "@blazetrails/autolink",
   "@blazetrails/bcrypt",
-  "@blazetrails/crass",
   "@blazetrails/date",
   "@blazetrails/geared-pagination",
   "@blazetrails/geared-pagination/engine",
