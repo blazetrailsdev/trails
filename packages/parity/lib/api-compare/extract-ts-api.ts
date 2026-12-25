@@ -349,7 +349,6 @@ interface WorkerOutput {
   inputs: string[];
   /** The subset of `inputs` the checker resolved a module specifier to. */
   consulted: string[];
-  /** The subset of `inputs` in {@link augmentationTargets}. */
   augmented: string[];
   ambience: string;
   /** {@link programResolutions} of the program. */

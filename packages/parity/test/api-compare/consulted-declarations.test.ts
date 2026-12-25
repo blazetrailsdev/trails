@@ -9,7 +9,6 @@ import {
   ambientKey,
   declarationHashes,
   loadingCache,
-  mergeKey,
 } from "../../lib/api-compare/consulted-declarations.js";
 import {
   currentInputs,
@@ -392,6 +391,11 @@ describe("ambientKey", () => {
     expect(key("export declare const a: number;")).toBe(key("export declare const a: string;"));
   });
 
+  it("ignores what a module exports", () => {
+    const before = "export declare const a: number;";
+    expect(key(before)).toBe(key(`${before}\nexport declare const b: number;`));
+  });
+
   it("covers the whole text of a script", () => {
     expect(key("declare const a: number;")).not.toBe(key("declare const a: string;"));
   });
@@ -414,21 +418,6 @@ describe("ambientKey", () => {
     expect(key('export declare const a: import("./a.js").A;')).not.toBe(
       key('export declare const a: import("./b.js").A;'),
     );
-  });
-});
-
-describe("mergeKey", () => {
-  const key = (text: string) => mergeKey("/x.d.ts", text);
-
-  it("covers what a module exports, which ambientKey does not", () => {
-    const before = "export declare const a: number;";
-    const after = `${before}\nexport declare const b: number;`;
-    expect(key(before)).not.toBe(key(after));
-    expect(ambientKey("/x.d.ts", before)).toBe(ambientKey("/x.d.ts", after));
-  });
-
-  it("ignores the types of a module's own declarations", () => {
-    expect(key("export declare const a: number;")).toBe(key("export declare const a: string;"));
   });
 });
 

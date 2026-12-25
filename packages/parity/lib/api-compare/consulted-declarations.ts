@@ -8,7 +8,7 @@
  * at load time: it adds to the global scope or augments another module; its own
  * references bring other files into the program; or a module augmentation names
  * it, and what it exports decides which symbol the block merges into.
- * {@link ambientKey} is a hash of the first two and {@link mergeKey} of the
+ * {@link ambientKey} is a hash of the first two and `mergeKey` of the
  * third, so a cache entry can keep a content hash for the consulted files and
  * these weaker keys for the rest. Where one changed, {@link programAmbience} of
  * the program as it loads now decides.
@@ -373,8 +373,7 @@ export function ambientKey(fileName: string, text: string): string {
   ]);
 }
 
-/** What a block that augments the module `text` holds, or a star export of it, merges with. */
-export function mergeKey(fileName: string, text: string): string {
+function mergeKey(fileName: string, text: string): string {
   return mergeSurface(ts.createSourceFile(fileName, text, ts.ScriptTarget.ESNext)).key;
 }
 
