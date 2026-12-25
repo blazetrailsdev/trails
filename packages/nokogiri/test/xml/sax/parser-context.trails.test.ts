@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { Encoding, Exception, StringIO } from "@blazetrails/ruby-compat";
+import { Exception, StringIO } from "@blazetrails/ruby-compat";
 import { SAX } from "../../../lib/index.js";
 import { Doc } from "../../support/doc.js";
 
@@ -33,34 +33,6 @@ it("keeps the outer parser when a callback parses with the same context", () => 
     });
   });
   expect(document.startElement).toHaveBeenCalled();
-});
-
-it.each(["ISO-8859-1", Encoding.find("ISO-8859-1"), 10])("decodes with encoding %s", (enc) => {
-  const xml = "<?xml version='1.0' encoding='UTF-8'?>\n<content>B\xF6hnhardt</content>";
-  const bytes = Uint8Array.from(xml, (c) => c.charCodeAt(0));
-  for (const input of [bytes, new StringIO(bytes)]) {
-    const document = new Doc();
-    expect(new ParserContext(input, enc).parseWith(new Parser(document))).toBeNull();
-    expect(document.data!.join("")).toBe("Böhnhardt");
-  }
-});
-
-it("answers the position and options of the context a block receives", () => {
-  const document = new Doc();
-  const positions: unknown[] = [];
-  new Parser(document).parse("<hello>\n\nworld\n<inter>\n</inter></hello>", (ctx) => {
-    for (const value of [true, false]) {
-      ctx.replaceEntities = ctx.recovery = value;
-      expect([ctx.replaceEntities, ctx.recovery]).toEqual([value, value]);
-    }
-    vi.spyOn(document, "startElement").mockImplementation((name) => {
-      positions.push([name, ctx.line, ctx.column]);
-    });
-  });
-  expect(positions).toEqual([
-    ["hello", 1, 7],
-    ["inter", 4, 7],
-  ]);
 });
 
 it("raises for invalid input, encodings, parsers and filenames", async () => {

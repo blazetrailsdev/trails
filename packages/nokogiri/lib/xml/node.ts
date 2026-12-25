@@ -60,6 +60,7 @@ export interface Node {
   search(...args: unknown[]): NodeSet;
   xpath(...args: unknown[]): NodeSet;
   atXpath(...args: unknown[]): Node | null;
+  greaterThan(selector: string): NodeSet;
   relatedClass(className: string): unknown;
 }
 

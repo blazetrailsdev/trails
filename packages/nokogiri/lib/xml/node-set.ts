@@ -14,6 +14,7 @@ import type { SearchableHost } from "./searchable.js";
 export class NodeSet implements Iterable<Node> {
   declare atCss: (...args: unknown[]) => Node | null;
   declare findAll: (block?: (node: Node) => unknown) => Node[];
+  declare greaterThan: (selector: string) => NodeSet;
   declare isInclude: (obj: unknown) => boolean;
   declare search: (...args: unknown[]) => NodeSet;
   declare set: NodeSet["attr"];
