@@ -2108,6 +2108,30 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "flipper",
+    origin: {
+      type: "git",
+      url: "https://github.com/flippercloud/flipper.git",
+      ref: "v1.5.1",
+    },
+    packages: [
+      {
+        name: "flipper",
+        libPath: "lib/flipper",
+        libEntryFile: "lib/flipper.rb",
+        extraLibPaths: ["lib/./generators"],
+        testPath: "spec",
+        extraTestPaths: ["test", "test_rails"],
+        compareApi: false,
+        apiExcludedReason:
+          "extract-ts-api.ts refuses a package with no dist; RFC 0407's flipper-package-setup story creates packages/flipper and enrolls it.",
+        compareTests: false,
+        testsExcludedReason:
+          "no packages/flipper exists yet; RFC 0407's flipper-package-setup story enrolls it.",
+      },
+    ],
+  },
+  {
     name: "lexxy",
     origin: {
       type: "git",
