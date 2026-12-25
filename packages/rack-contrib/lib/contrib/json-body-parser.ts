@@ -27,7 +27,6 @@ type Input = { read(): string | Uint8Array | null; rewind?(): unknown };
 export class ParserError extends StandardError {}
 
 export class JSONBodyParser {
-  static readonly ParserError = ParserError;
   static readonly CONTENT_TYPE_MATCHERS: ReadonlyMap<unknown, Matcher> = new Map<unknown, Matcher>([
     [rbCString, (option: string, header: Header) => MediaType.type(header) === option],
     [
@@ -88,6 +87,8 @@ export class JSONBodyParser {
     }
     return (await rbProcCall(this._app, env)) as RackResponse;
   }
+
+  static readonly ParserError = ParserError;
 
   /** @internal */
   protected async updateFormHashWithJsonBody(env: RackEnv): Promise<void> {
