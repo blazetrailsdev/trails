@@ -73,6 +73,13 @@ export function atXpath(this: SearchableHost, ...args: unknown[]): Node | null {
   return this.xpath(...args).first();
 }
 
+export function greaterThan(this: SearchableHost, selector: string): NodeSet {
+  const ns =
+    (this.document as { root?: { namespaces?: Record<string, string> } | null }).root?.namespaces ??
+    {};
+  return this.xpath(xpathFor(selector, { prefix: "./", ns })[0]);
+}
+
 /** @internal */
 export function extractParams(
   this: SearchableHost,

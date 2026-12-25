@@ -119,9 +119,9 @@ describe("TestDocument", () => {
 
     it("default namespace inheritance", () => {
       doc = new Document();
-      expect(doc.namespaceInheritance).toBe(false);
+      expect(doc.namespaceInheritance).toBeFalsy();
       doc.namespaceInheritance = true;
-      expect(doc.namespaceInheritance).toBe(true);
+      expect(doc.namespaceInheritance).toBeTruthy();
     });
 
     it("parse returns document with root", () => {

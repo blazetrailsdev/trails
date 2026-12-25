@@ -16,17 +16,18 @@ export class DocumentFragment extends Node {
 
   static parse(
     tags: string | null,
-    options: ParseOptions | number = ParseOptions.DEFAULT_XML,
+    options: ParseOptions | number | { options?: ParseOptions | number } = ParseOptions.DEFAULT_XML,
     block?: (options: ParseOptions) => void,
   ): DocumentFragment {
-    return new this(new Document(), tags, null, options, block);
+    if (typeof options === "number" || options instanceof ParseOptions) options = { options };
+    return new this(new Document(), tags, options, undefined, block);
   }
 
   /** @missingRailsCall namespace_declarations — PERMANENT */
   constructor(
     document: Document | Node,
     tags: string | null = null,
-    context: Node | null = null,
+    context: Node | null | { context?: Node | null; options?: ParseOptions | number } = null,
     options: ParseOptions | number = ParseOptions.DEFAULT_XML,
     block?: (options: ParseOptions) => void,
   ) {
@@ -37,6 +38,9 @@ export class DocumentFragment extends Node {
       document,
     );
     (this.document as Document).decorate(this);
+    if (context !== null && !(context instanceof Node)) {
+      ({ context = null, options = options } = context);
+    }
     if (tags == null) return;
 
     if (typeof options === "number") options = new ParseOptions(options);

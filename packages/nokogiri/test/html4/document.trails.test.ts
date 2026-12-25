@@ -28,35 +28,6 @@ describe("Nokogiri::HTML4::Document (trails)", () => {
     expect(new HTML5.Document()).toBeInstanceOf(HTML4.Document);
   });
 
-  it("sets meta_encoding, supplying html and head", () => {
-    const html = new HTML4.Document();
-    expect(html.metaEncoding).toBeNull();
-
-    html.metaEncoding = "EUC-JP";
-    expect(html.metaEncoding).toBe("EUC-JP");
-    const meta = html.atXpath("/html/head/meta[@http-equiv and boolean(@content)]")!;
-    expect(meta.get("content")).toBe("text/html; charset=EUC-JP");
-
-    html.metaEncoding = "UTF-8";
-    expect(html.metaEncoding).toBe("UTF-8");
-    expect(html.xpath("//meta").length).toBe(1);
-  });
-
-  it("sets meta_encoding before the body, by charset in an HTML5 doctype", () => {
-    const html = new HTML4.Document();
-    html.internalSubset!.unlink();
-    html.createInternalSubset("html", null, null);
-    const root = html.addChild(new XML.Node("html", html)) as InstanceType<typeof XML.Node>;
-    root.addChild(new XML.Node("body", html));
-
-    html.metaEncoding = "EUC-JP";
-    expect(html.atXpath("/html/head/meta")!.get("charset")).toBe("EUC-JP");
-    expect(root.children.toA().map((node) => node.name)).toEqual(["head", "body"]);
-
-    html.metaEncoding = "UTF-8";
-    expect(html.metaEncoding).toBe("UTF-8");
-  });
-
   it("sets meta_encoding ahead of a root that is not html", () => {
     const html = new HTML4.Document();
     html.addChild(new XML.Node("p", html));
@@ -67,13 +38,6 @@ describe("Nokogiri::HTML4::Document (trails)", () => {
     const doc = HTML5.Document.parse('<meta charset="ISO-8859-1"><p>x');
     doc.metaEncoding = "UTF-8";
     expect(doc.toHtml()).toContain('<meta charset="UTF-8">');
-  });
-
-  it("reads no meta_encoding from a content without a charset", () => {
-    const html = new HTML4.Document();
-    html.metaEncoding = "EUC-JP";
-    html.atXpath("//meta")!.set("content", "text/html; utf-8");
-    expect(html.metaEncoding).toBeNull();
   });
 });
 

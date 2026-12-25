@@ -18,6 +18,7 @@ import { Document as SaxDocument } from "./xml/sax/document.js";
 import { Parser as SaxParser } from "./xml/sax/parser.js";
 import { ParserContext as SaxParserContext } from "./xml/sax/parser-context.js";
 import { PushParser as SaxPushParser } from "./xml/sax/push-parser.js";
+export * as Searchable from "./xml/searchable.js";
 import "./xml/xpath-context.js";
 
 export { XML } from "./xml.js";

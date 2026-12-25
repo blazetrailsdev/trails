@@ -34,7 +34,7 @@ export default {
     {
       testFile: "xml/test_document.rb",
       reason: NOT_CALLED,
-      tests: ["default namespace inheritance", "create comment", "create comment with block", "validate", "validate no internal subset", "write xml to with indent"],
+      tests: ["validate", "validate no internal subset"],
     },
     {
       testFile: "xml/test_document.rb",
@@ -130,14 +130,12 @@ export default {
     { testFile: "/xml/node/test_save_options.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/node/test_subclass.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/sax/test_document_error.rb", package: "nokogiri", reason: NOT_YET_PORTED },
-    { testFile: "/xml/sax/test_parser_context.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/sax/test_parser_text.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_attr.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_builder.rb", package: "nokogiri", reason: NOT_CALLED },
     { testFile: "/xml/test_cdata.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_comment.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_document_encoding.rb", package: "nokogiri", reason: NOT_YET_PORTED },
-    { testFile: "/xml/test_document_fragment.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_dtd.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_dtd_encoding.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_element_content.rb", package: "nokogiri", reason: NOT_CALLED },
