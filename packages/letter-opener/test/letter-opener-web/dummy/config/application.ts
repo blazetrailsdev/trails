@@ -12,6 +12,7 @@ export class Application extends TrailsApplication {
     this.config.actionDispatch.showExceptions = "none";
     this.config.actionController.allowForgeryProtection = false;
     this.config.actionMailer.deliveryMethod = "test";
+    this.config.actionMailer.letterOpenerSettings = { messageTemplate: "light" };
   }
 }
 
