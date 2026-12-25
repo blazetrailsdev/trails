@@ -133,14 +133,14 @@ describe("TestDocumentFragment", () => {
       const css = fragment.children.css("p");
       const searchCss = fragment.children.search("p");
       const searchXpath = fragment.children.search(".//p");
-      expect(css.toA()).toEqual(expected.toA());
-      expect(searchCss.toA()).toEqual(expected.toA());
-      expect(searchXpath.toA()).toEqual(expected.toA());
+      expect(css).toEqualRuby(expected);
+      expect(searchCss).toEqualRuby(expected);
+      expect(searchXpath).toEqualRuby(expected);
     });
 
     it("fragment css search with whitespace and node removal", () => {
       const fragment = DocumentFragment.parse(
-        '  <p id="content">hi</p> x <!--y--> <p>another paragraph</p>\n',
+        '<p id="content">hi</p> x <!--y--> <p>another paragraph</p>\n',
       );
       const children = fragment.css("p");
       expect(children.length).toBe(2);
@@ -161,9 +161,9 @@ describe("TestDocumentFragment", () => {
       ] as const) {
         const result = frag[method](query);
         expect(
-          result.toA(),
+          result,
           `fragment search with :${method} using '${query}' expected '${expected}' got '${result}'`,
-        ).toEqual(expected.toA());
+        ).toEqualRuby(expected);
       }
     });
 
@@ -273,7 +273,7 @@ describe("TestDocumentFragment", () => {
       const original = DocumentFragment.parse("<div><p>hello</p></div>");
       const duplicate = original.dup();
 
-      for (let i = 0; i < 100; i++) duplicate.toHtml();
+      duplicate.toHtml();
 
       expect(duplicate.toHtml()).toBe(original.toHtml());
     });

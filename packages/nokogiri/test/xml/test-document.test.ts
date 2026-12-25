@@ -385,7 +385,7 @@ describe("Nokogiri::XML::Document < Node (trails)", () => {
     const doc = Sub.readMemory("<root/>", null, null, 0) as Sub;
     expect(doc).toBeInstanceOf(Sub);
     expect(doc.seen).toEqual([]);
-    expect(doc.namespaceInheritance).toBeFalsy();
+    expect(doc.namespaceInheritance).toBe(false);
     doc.dispose();
   });
 });

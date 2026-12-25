@@ -1,5 +1,6 @@
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { include } from "@blazetrails/ruby-compat/include";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 
