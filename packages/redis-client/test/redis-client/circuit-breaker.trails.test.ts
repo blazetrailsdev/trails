@@ -4,6 +4,7 @@ import {
   CommandError,
   RedisClient,
 } from "@blazetrails/redis-client";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { afterEach, describe, expect, it } from "vitest";
 
 const { now } = RedisClient;
@@ -59,5 +60,20 @@ describe("CircuitBreaker on a stubbed clock", () => {
     const breaker = build();
     for (let i = 0; i < 5; i++) await fail(breaker, new CommandError("ERR"));
     expect(await pass(breaker)).toBe("result");
+  });
+});
+
+describe("CircuitBreaker keywords", () => {
+  it("raises on an unknown keyword", () => {
+    const options = { errorThreshold: 1, errorTimeout: 1, sucessThreshold: 2 };
+    const build = () => new CircuitBreaker(options);
+    expect(build).toThrow(ArgumentError);
+    expect(build).toThrow("unknown keyword: :sucessThreshold");
+  });
+
+  it("raises on missing keywords", () => {
+    const build = () => new CircuitBreaker({} as never);
+    expect(build).toThrow(ArgumentError);
+    expect(build).toThrow("missing keywords: :errorThreshold, :errorTimeout");
   });
 });

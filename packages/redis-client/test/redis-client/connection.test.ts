@@ -58,17 +58,17 @@ function ConnectionTests(t: ClientTest<RedisClient>): void {
 
   it("connected?", async () => {
     const client = newClient();
-    expect(client.isConnected()).toBeFalsy();
+    expect(await client.isConnected()).toBeFalsy();
 
     await client.call("PING");
-    expect(t.redis.isConnected()).toBeTruthy();
+    expect(await t.redis.isConnected()).toBeTruthy();
 
     t.redis.close();
-    expect(t.redis.isConnected()).toBeFalsy();
+    expect(await t.redis.isConnected()).toBeFalsy();
 
     await t.redis.call("PING");
     t.redis._rawConnection!.close();
-    expect(t.redis.isConnected()).toBeFalsy();
+    expect(await t.redis.isConnected()).toBeFalsy();
   });
 
   it("connect failure", async () => {
@@ -322,7 +322,7 @@ function ConnectionTests(t: ClientTest<RedisClient>): void {
         expect(await t.redis.call("GET", "foo")).toBe(value);
         await expect(t.redis.call("GET", "foo")).rejects.toThrow(ConnectionError);
       });
-    expect(t.redis.isConnected()).toBeFalsy();
+    expect(await t.redis.isConnected()).toBeFalsy();
     expect(await t.redis.call("GET", "foo")).toBe(value);
   });
 
@@ -637,7 +637,7 @@ describe("RedisClient", () => {
       const client = newClient({ port });
       await client.call("PING");
       const error = await assertRaises([ReadOnlyError], {}, () => client.call("SET", "foo", "bar"));
-      expect(client.isConnected()).toBeFalsy();
+      expect(await client.isConnected()).toBeFalsy();
       expect(error.message).toMatch(new RegExp(` \\(rediss?://127.0.0.1:${port}\\)$`));
     });
 
@@ -651,7 +651,7 @@ describe("RedisClient", () => {
       const client = newClient({ port: tcpServer.port });
       await client.call("PING");
       await expect(client.call("SET", "foo", "bar")).rejects.toThrow(MasterDownError);
-      expect(client.isConnected()).toBeFalsy();
+      expect(await client.isConnected()).toBeFalsy();
     });
   });
 

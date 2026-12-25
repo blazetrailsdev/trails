@@ -105,8 +105,8 @@ export class Redis {
     return await this.synchronize((client) => client.disableReconnection(block));
   }
 
-  isConnected(): boolean {
-    return this._client.isConnected() || this._subscriptionClient != null;
+  async isConnected(): Promise<boolean> {
+    return (await this._client.isConnected()) || this._subscriptionClient != null;
   }
 
   close(): void {

@@ -63,7 +63,7 @@ export class HashRing<N extends HashRingNode = HashRingNode> {
 
       ids.add(id);
 
-      for (let i = 0; i < this._replicas; i++) {
+      for (let i = 0; i < replicas; i++) {
         this._ring.set(this.serverHashFor(`${id}:${i}`), node);
       }
     }

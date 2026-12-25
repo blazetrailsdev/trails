@@ -41,6 +41,39 @@ describe.runIf(process.env.REDIS_URL)("SentinelConfig", () => {
     });
   });
 
+  it("resolves again to revalidate a connection after a reset", async () => {
+    let address: string[] = [];
+    const resolutions: string[] = [];
+    const sentinel = (command: string) => {
+      if (command === "sentinels") return [];
+      resolutions.push(command);
+      return address;
+    };
+    await RedisMock.start(
+      { sentinel, role: () => ["master"] },
+      { concurrent: true },
+      async (port) => {
+        address = ["127.0.0.1", String(port)];
+        const config = new SentinelConfig({
+          name: "master1",
+          protocol: PROTOCOL,
+          sentinels: [{ host: "127.0.0.1", port }],
+        });
+        const client = config.newClient();
+        await client.callV(["ping"]);
+        expect(resolutions).toHaveLength(1);
+
+        await config.reset();
+        expect(await client.isConnected()).toBe(true);
+        expect(resolutions).toHaveLength(2);
+
+        address = ["127.0.0.1", "1"];
+        await config.reset();
+        expect(await client.isConnected()).toBe(false);
+      },
+    );
+  });
+
   it("raises KeyError for a sentinel without an address", async () => {
     await withSentinel([{ port: "26381" }], async (config) => {
       await expect(config.resolve()).rejects.toThrow(KeyError);

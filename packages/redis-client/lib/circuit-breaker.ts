@@ -1,6 +1,8 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -74,12 +76,27 @@ export class CircuitBreaker {
   /** @internal */
   private _lock: Mutex;
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   * @inventedArm rbGetKwargs — PERMANENT
+   */
   constructor({
     errorThreshold,
     errorTimeout,
     errorThresholdTimeout = errorTimeout,
     successThreshold = 0,
+    ...rest
   }: CircuitBreakerOptions) {
+    const missing = Object.entries({ errorThreshold, errorTimeout })
+      .filter(([, value]) => value === undefined)
+      .map(([key]) => `:${key}`);
+    if (missing.length > 0) {
+      throw new ArgumentError(
+        `missing keyword${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}`,
+      );
+    }
+    rbGetKwargs(rest, []);
     this.errorThreshold = kernelInteger(errorThreshold) as number;
     this.errorThresholdTimeout = kernelFloat(errorThresholdTimeout);
     this.errorTimeout = kernelFloat(errorTimeout);

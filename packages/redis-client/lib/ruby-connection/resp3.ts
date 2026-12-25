@@ -49,6 +49,7 @@ function _append(buffer: CommandBuffer, string: string | Uint8Array): void {
 /**
  * @internal
  * @noRailsEquivalent PERMANENT
+ * @perf 3x — PERMANENT
  */
 function _isThenable<T>(value: T | Promise<T>): value is Promise<T> {
   return value instanceof Promise;

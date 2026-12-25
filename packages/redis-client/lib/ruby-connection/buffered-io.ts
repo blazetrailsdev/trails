@@ -1,5 +1,6 @@
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { Errno } from "@blazetrails/ruby-compat/errno";
+import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -169,7 +170,9 @@ export class BufferedIO {
         if (!(await this._io.toIo().waitReadable(readTimeout === false ? null : readTimeout))) {
           this.checkDeadlineBang(deadline);
           if (readTimeout === this.readTimeout) {
-            throw new ReadTimeoutError(`Waited ${readTimeout} seconds`);
+            throw new ReadTimeoutError(
+              `Waited ${rbInspect(rbDbl2num(readTimeout as number))} seconds`,
+            );
           }
         }
       } else if (bytesWritten === "wait_writable") {
@@ -177,7 +180,9 @@ export class BufferedIO {
         if (!(await this._io.toIo().waitWritable(writeTimeout === false ? null : writeTimeout))) {
           this.checkDeadlineBang(deadline);
           if (writeTimeout === this.writeTimeout) {
-            throw new WriteTimeoutError(`Waited ${writeTimeout} seconds`);
+            throw new WriteTimeoutError(
+              `Waited ${rbInspect(rbDbl2num(writeTimeout as number))} seconds`,
+            );
           }
         }
       } else if (bytesWritten === null) {
@@ -258,50 +263,62 @@ export class BufferedIO {
     const start = this._offset - this._bytesize;
     let emptyBuffer = start >= 0;
 
-    for (;;) {
-      const bytes = this._io.readNonblock(Math.max(remaining, this._chunkSize), null, {
-        exception: false,
-      });
+    const read = (): "wait_readable" | "wait_writable" | null => {
+      for (;;) {
+        const bytes = this._io.readNonblock(Math.max(remaining, this._chunkSize), null, {
+          exception: false,
+        });
 
-      if (bytes === "wait_readable") {
-        return (async () => {
+        if (bytes === "wait_readable" || bytes === "wait_writable") {
+          return bytes;
+        } else if (bytes === null) {
+          throw new EOFError();
+        } else {
+          if (emptyBuffer) {
+            this._offset = start;
+            emptyBuffer = false;
+            this._buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
+            this._bytesize = bytes.length;
+          } else {
+            this._append(bytes, strict ? remaining : bytes.length);
+          }
+          remaining -= bytes.length;
+          if (!strict || remaining <= 0) {
+            return null;
+          }
+        }
+      }
+    };
+
+    let bytes = read();
+    if (bytes === null) return;
+
+    return (async () => {
+      while (bytes !== null) {
+        if (bytes === "wait_readable") {
           const readTimeout = this.clamp(this.readTimeout, deadline);
           if (!(await this._io.toIo().waitReadable(readTimeout === false ? null : readTimeout))) {
             this.checkDeadlineBang(deadline);
             if (!this._blockingReads && readTimeout === this.readTimeout) {
-              throw new ReadTimeoutError(`Waited ${readTimeout} seconds`);
+              throw new ReadTimeoutError(
+                `Waited ${rbInspect(rbDbl2num(readTimeout as number))} seconds`,
+              );
             }
           }
-          await this.fillBuffer(strict, remaining, deadline);
-        })();
-      } else if (bytes === "wait_writable") {
-        return (async () => {
+        } else {
           const writeTimeout = this.clamp(this.writeTimeout, deadline);
           if (!(await this._io.toIo().waitWritable(writeTimeout === false ? null : writeTimeout))) {
             this.checkDeadlineBang(deadline);
             if (writeTimeout === this.writeTimeout) {
-              throw new WriteTimeoutError(`Waited ${writeTimeout} seconds`);
+              throw new WriteTimeoutError(
+                `Waited ${rbInspect(rbDbl2num(writeTimeout as number))} seconds`,
+              );
             }
           }
-          await this.fillBuffer(strict, remaining, deadline);
-        })();
-      } else if (bytes === null) {
-        throw new EOFError();
-      } else {
-        if (emptyBuffer) {
-          this._offset = start;
-          emptyBuffer = false;
-          this._buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
-          this._bytesize = bytes.length;
-        } else {
-          this._append(bytes, strict ? remaining : bytes.length);
         }
-        remaining -= bytes.length;
-        if (!strict || remaining <= 0) {
-          return;
-        }
+        bytes = read();
       }
-    }
+    })();
   }
 
   /** @internal */

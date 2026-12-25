@@ -45,7 +45,7 @@ describe.runIf(process.env.REDIS_URL)("TestConnectionHandling", () => {
   it("quit", async () => {
     await r().quit();
 
-    expect(!r()._client.isConnected()).toBeTruthy();
+    expect(!(await r()._client.isConnected())).toBeTruthy();
   });
 
   it("close", async () => {
@@ -71,7 +71,7 @@ describe.runIf(process.env.REDIS_URL)("TestConnectionHandling", () => {
 
       expect(quit).toBe(1);
 
-      expect(!redis.isConnected()).toBeTruthy();
+      expect(!(await redis.isConnected())).toBeTruthy();
     });
   });
 
@@ -98,7 +98,7 @@ describe.runIf(process.env.REDIS_URL)("TestConnectionHandling", () => {
 
       expect(quit).toBe(1);
 
-      expect(!redis.isConnected()).toBeTruthy();
+      expect(!(await redis.isConnected())).toBeTruthy();
     });
   });
 

@@ -424,8 +424,8 @@
   ],
   "devDependencies": {
     "@blazetrails/actionpack": "workspace:*",
-    "@blazetrails/actionview": "workspace:*",
     "@blazetrails/activejob": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
     "@blazetrails/msgpack": "workspace:*",
     "@blazetrails/mysql2": "workspace:*",
     "@blazetrails/pg": "workspace:*",

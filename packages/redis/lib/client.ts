@@ -200,7 +200,7 @@ export class Client extends RedisClient {
   }
 
   override async multi(
-    kwargs: { watch?: unknown[] | null } | ((transaction: Multi) => unknown),
+    kwargs: { watch?: unknown } | ((transaction: Multi) => unknown),
     block?: (transaction: Multi) => unknown,
   ): Promise<unknown[] | null> {
     try {

@@ -274,8 +274,8 @@ export class SentinelConfig {
     });
   }
 
-  get serverKey(): readonly unknown[] {
-    return this._config!.serverKey;
+  get serverKey(): Promise<readonly unknown[]> {
+    return this.config().then((config) => config.serverKey);
   }
 
   get host(): string | null {

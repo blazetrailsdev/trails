@@ -191,11 +191,11 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
   it("redis connected?", async () => {
     const freshClient = t._newClient();
     opened.push(freshClient);
-    expect(!freshClient.isConnected()).toBeTruthy();
+    expect(!(await freshClient.isConnected())).toBeTruthy();
     await freshClient.ping();
-    expect(freshClient.isConnected()).toBeTruthy();
+    expect(await freshClient.isConnected()).toBeTruthy();
     await freshClient.quit();
-    expect(!freshClient.isConnected()).toBeTruthy();
+    expect(!(await freshClient.isConnected())).toBeTruthy();
   });
 
   it("timeout", () => {
@@ -402,7 +402,7 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
     await closeOnPing([0, 1], {}, async (redis) => {
       await expect(redis.ping()).rejects.toThrow(ConnectionError);
 
-      expect(!redis._client.isConnected()).toBeTruthy();
+      expect(!(await redis._client.isConnected())).toBeTruthy();
     });
   });
 
@@ -416,7 +416,7 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
     await closeOnPing([0, 1, 2], { reconnectAttempts: 2 }, async (redis) => {
       await expect(redis.ping()).rejects.toThrow(ConnectionError);
 
-      expect(!redis._client.isConnected()).toBeTruthy();
+      expect(!(await redis._client.isConnected())).toBeTruthy();
     });
   });
 
@@ -562,7 +562,7 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
 
       await expect(redis.set("foo", "bar")).rejects.toThrow(ReadOnlyError);
 
-      expect(redis.isConnected()).toBeFalsy();
+      expect(await redis.isConnected()).toBeFalsy();
     });
   });
 });

@@ -160,7 +160,7 @@ export class Pooled {
 
   /** @noRailsEquivalent PERMANENT */
   multi(
-    kwargs: { watch?: unknown[] | null } | ((transaction: Multi) => unknown),
+    kwargs: { watch?: unknown } | ((transaction: Multi) => unknown),
     block?: (transaction: Multi) => unknown,
   ): Promise<unknown[] | null> {
     return this.with((r) => r.multi(kwargs, block));

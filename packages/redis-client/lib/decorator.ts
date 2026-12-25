@@ -103,7 +103,7 @@ export class Client {
   }
 
   multi(
-    kwargs: { watch?: unknown[] | null } | ((transaction: Pipeline) => unknown),
+    kwargs: { watch?: unknown } | ((transaction: Pipeline) => unknown),
     block?: (transaction: Pipeline) => unknown,
   ): Promise<unknown[] | null> {
     if (typeof kwargs === "function") {

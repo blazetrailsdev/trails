@@ -1090,7 +1090,9 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
    *
    * @noRailsEquivalent PERMANENT
    */
-  async connectNonblock(_opts: { exception: false }): Promise<this | "wait_readable"> {
+  async connectNonblock(_opts: {
+    exception: false;
+  }): Promise<this | "wait_readable" | "wait_writable"> {
     if (this._handshake === null) {
       const setup = await this.context._setup();
       const verifyPeerCb = await this.context._verifyPeerCb(this, setup.ca);

@@ -130,7 +130,7 @@ describe("RedisClientTest", () => {
     const client = newClient({ driver: fakeRedis71Driver, driverInfo: "test_v1.0" });
 
     expect(await client.call("PING")).toBe("PONG");
-    expect(client.isConnected()).toBeTruthy();
+    expect(await client.isConnected()).toBeTruthy();
   });
 
   const looping = (i: number): Thread<Promise<void>> =>

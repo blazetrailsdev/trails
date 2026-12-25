@@ -7,7 +7,10 @@ import {
   rbClassNewInstance,
 } from "@blazetrails/ruby-compat/include";
 import { IOError } from "@blazetrails/ruby-compat/io-error";
+import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
+import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Socket, SocketError, UNIXSocket } from "@blazetrails/ruby-compat/socket";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import type { Command } from "./command-builder.js";
@@ -189,7 +192,7 @@ export class RubyConnection {
     let socket: Socket | UNIXSocket | SSLSocket | null = null;
     let connected = false;
     try {
-      this._serverKey = this._config.serverKey;
+      this._serverKey = await this._config.serverKey;
       if (this._config.path != null) {
         socket = await UNIXSocket.new(this._config.path);
       } else {
@@ -204,7 +207,7 @@ export class RubyConnection {
         } catch (timeoutError) {
           if (timeoutError instanceof Errno.ETIMEDOUT) {
             if (deadline !== null) this.checkDeadlineBang(deadline);
-            timeoutError.message = `${timeoutError.message}: ${connectTimeout}s`;
+            timeoutError.message = `${timeoutError.message}: ${rbObjAsString(rbDbl2num(connectTimeout as number))}s`;
           }
           throw timeoutError;
         }
@@ -215,6 +218,7 @@ export class RubyConnection {
 
       if (this._config.ssl) {
         socket = new OpenSSL.SSL.SSLSocket(socket, this._config.sslContext() as SSLContext);
+        await this._config.serverKey;
         socket.hostname = this._config.host;
         for (;;) {
           const status = await socket.connectNonblock({ exception: false });
@@ -223,8 +227,15 @@ export class RubyConnection {
             if (!(await socket.toIo().waitReadable(timeout === false ? null : timeout))) {
               this.sslConnectTimedOutBang(deadline);
             }
-          } else {
+          } else if (status === "wait_writable") {
+            const timeout = this.deadlineTimeout(this._connectTimeout, deadline);
+            if (!(await socket.toIo().waitWritable(timeout === false ? null : timeout))) {
+              this.sslConnectTimedOutBang(deadline);
+            }
+          } else if (status === socket) {
             break;
+          } else {
+            throw new RuntimeError(`Unexpected \`connect_nonblock\` return: ${rbInspect(status)}`);
           }
         }
       }

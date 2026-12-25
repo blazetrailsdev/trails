@@ -51,7 +51,7 @@ export interface RawConnection {
   retryAttempt: number | null;
   set readTimeout(timeout: Timeout);
   set writeTimeout(timeout: Timeout);
-  revalidate(): boolean;
+  revalidate(): Promise<boolean>;
   reconnect(deadline?: number | null): Promise<unknown>;
   close(): unknown;
   write(command: Command, deadline?: number | null): Promise<unknown>;
@@ -982,78 +982,77 @@ export class RedisClient {
     }
   }
 
-  scan(...argv: [...args: unknown[], block: Block<string>]): Promise<null>;
-  scan(...argv: unknown[]): Enumerator<string, Promise<null>>;
-  scan(...argv: unknown[]): Promise<null> | Enumerator<string, Promise<null>> {
-    const args = [...argv];
+  scan(...args: [...args: unknown[], block: Block<string>]): Promise<null>;
+  scan(...args: unknown[]): Enumerator<string, Promise<null>>;
+  scan(...args: unknown[]): Promise<null> | Enumerator<string, Promise<null>> {
     const [kwargs, block] = _scanArgs(args);
     if (!block) {
-      return toEnum<string>(this, "scan", ...argv) as Enumerator<string, Promise<null>>;
+      return toEnum<string>(this, "scan", ...args, kwargs) as Enumerator<string, Promise<null>>;
     }
 
-    const command = this._commandBuilder.generate(["SCAN", 0, ...args], kwargs);
-    return this.scanList(1, command, block);
+    args = this._commandBuilder.generate(["SCAN", 0, ...args], kwargs);
+    return this.scanList(1, args, block);
   }
 
-  sscan(key: unknown, ...argv: [...args: unknown[], block: Block<string>]): Promise<null>;
-  sscan(key: unknown, ...argv: unknown[]): Enumerator<string, Promise<null>>;
-  sscan(key: unknown, ...argv: unknown[]): Promise<null> | Enumerator<string, Promise<null>> {
-    const args = [...argv];
+  sscan(key: unknown, ...args: [...args: unknown[], block: Block<string>]): Promise<null>;
+  sscan(key: unknown, ...args: unknown[]): Enumerator<string, Promise<null>>;
+  sscan(key: unknown, ...args: unknown[]): Promise<null> | Enumerator<string, Promise<null>> {
     const [kwargs, block] = _scanArgs(args);
     if (!block) {
-      return toEnum<string>(this, "sscan", key, ...argv) as Enumerator<string, Promise<null>>;
+      return toEnum<string>(this, "sscan", key, ...args, kwargs) as Enumerator<
+        string,
+        Promise<null>
+      >;
     }
 
-    const command = this._commandBuilder.generate(["SSCAN", key, 0, ...args], kwargs);
-    return this.scanList(2, command, block);
+    args = this._commandBuilder.generate(["SSCAN", key, 0, ...args], kwargs);
+    return this.scanList(2, args, block);
   }
 
   hscan(
     key: unknown,
-    ...argv: [...args: unknown[], block: (field: string, value: string) => unknown]
+    ...args: [...args: unknown[], block: (field: string, value: string) => unknown]
   ): Promise<null>;
-  hscan(key: unknown, ...argv: unknown[]): Enumerator<[string, string], Promise<null>>;
+  hscan(key: unknown, ...args: unknown[]): Enumerator<[string, string], Promise<null>>;
   hscan(
     key: unknown,
-    ...argv: unknown[]
+    ...args: unknown[]
   ): Promise<null> | Enumerator<[string, string], Promise<null>> {
-    const args = [...argv];
     const [kwargs, block] = _scanArgs(args);
     if (!block) {
-      return toEnum<[string, string]>(this, "hscan", key, ...argv) as Enumerator<
+      return toEnum<[string, string]>(this, "hscan", key, ...args, kwargs) as Enumerator<
         [string, string],
         Promise<null>
       >;
     }
 
-    const command = this._commandBuilder.generate(["HSCAN", key, 0, ...args], kwargs);
-    return this.scanPairs(2, command, block);
+    args = this._commandBuilder.generate(["HSCAN", key, 0, ...args], kwargs);
+    return this.scanPairs(2, args, block);
   }
 
   zscan(
     key: unknown,
-    ...argv: [...args: unknown[], block: (member: string, score: string) => unknown]
+    ...args: [...args: unknown[], block: (member: string, score: string) => unknown]
   ): Promise<null>;
-  zscan(key: unknown, ...argv: unknown[]): Enumerator<[string, string], Promise<null>>;
+  zscan(key: unknown, ...args: unknown[]): Enumerator<[string, string], Promise<null>>;
   zscan(
     key: unknown,
-    ...argv: unknown[]
+    ...args: unknown[]
   ): Promise<null> | Enumerator<[string, string], Promise<null>> {
-    const args = [...argv];
     const [kwargs, block] = _scanArgs(args);
     if (!block) {
-      return toEnum<[string, string]>(this, "zscan", key, ...argv) as Enumerator<
+      return toEnum<[string, string]>(this, "zscan", key, ...args, kwargs) as Enumerator<
         [string, string],
         Promise<null>
       >;
     }
 
-    const command = this._commandBuilder.generate(["ZSCAN", key, 0, ...args], kwargs);
-    return this.scanPairs(2, command, block);
+    args = this._commandBuilder.generate(["ZSCAN", key, 0, ...args], kwargs);
+    return this.scanPairs(2, args, block);
   }
 
-  isConnected(): boolean | null {
-    return this._rawConnection?.revalidate() ?? null;
+  async isConnected(): Promise<boolean | null> {
+    return (await this._rawConnection?.revalidate()) ?? null;
   }
 
   close(): this {
@@ -1097,7 +1096,7 @@ export class RedisClient {
   }
 
   async multi(
-    kwargs: { watch?: unknown[] | null } | ((transaction: Multi) => unknown),
+    kwargs: { watch?: unknown } | ((transaction: Multi) => unknown),
     block?: (transaction: Multi) => unknown,
   ): Promise<unknown[] | null> {
     if (typeof kwargs === "function") {
@@ -1108,19 +1107,23 @@ export class RedisClient {
     let transaction: Multi | null = null;
 
     let results: unknown[] | null;
-    if (watch) {
+    if (watch != null && watch !== false) {
       results = await this.ensureConnected({ retryable: false }, async (connection) => {
-        await this.call("WATCH", ...watch);
+        await this.call("WATCH", ...[watch].flat());
         try {
-          transaction = await this.buildTransaction(block!);
-          const commands = transaction._commands();
-          return (
-            await this._middlewares.callPipelined(commands, this.config, () =>
-              connection.callPipelined(commands, null, this._deadline),
-            )
-          ).at(-1) as unknown[] | null;
+          if ((transaction = await this.buildTransaction(block!))) {
+            const commands = transaction._commands();
+            return (
+              await this._middlewares.callPipelined(commands, this.config, () =>
+                connection.callPipelined(commands, null, this._deadline),
+              )
+            ).at(-1) as unknown[] | null;
+          } else {
+            await this.call("UNWATCH");
+            return [];
+          }
         } catch (error) {
-          if (this.isConnected()) await this.call("UNWATCH");
+          if ((await this.isConnected()) && watch) await this.call("UNWATCH");
           throw error;
         }
       });
@@ -1160,10 +1163,10 @@ export class RedisClient {
   }
 
   /** @internal */
-  private async scanList(cursorIndex: number, command: Command, block: Block): Promise<null> {
+  private async scanList(cursorIndex: number, command: unknown[], block: Block): Promise<null> {
     let cursor: string | number = 0;
     while (cursor !== "0") {
-      command[cursorIndex] = String(cursor);
+      command[cursorIndex] = cursor;
       let elements: unknown[];
       [cursor, elements] = (await this.call(...command)) as [string, unknown[]];
       for (const element of elements) await block(element);
@@ -1174,12 +1177,12 @@ export class RedisClient {
   /** @internal */
   private async scanPairs(
     cursorIndex: number,
-    command: Command,
+    command: unknown[],
     block: (...pair: [unknown, unknown]) => unknown,
   ): Promise<null> {
     let cursor: string | number = 0;
     while (cursor !== "0") {
-      command[cursorIndex] = String(cursor);
+      command[cursorIndex] = cursor;
       let elements: unknown[];
       [cursor, elements] = (await this.call(...command)) as [string, unknown[]];
 
@@ -1270,10 +1273,7 @@ export class RedisClient {
 
   /** @internal */
   private async rawConnection(): Promise<RawConnection> {
-    if (this._rawConnection !== null && this.config.isSentinel() && !this.config.isResolved()) {
-      await this.config.resolve();
-    }
-    if (this._rawConnection === null || !this._rawConnection.revalidate()) {
+    if (this._rawConnection === null || !(await this._rawConnection.revalidate())) {
       await this.connect();
     }
 
@@ -1329,7 +1329,7 @@ export class RedisClient {
 
       if (this.config.isSentinel()) await this.config.resolve(this._deadline);
 
-      if (this._rawConnection?.revalidate()) {
+      if (await this._rawConnection?.revalidate()) {
         await this._middlewares.connect(this.config, () =>
           this._rawConnection!.reconnect(this._deadline),
         );
@@ -1344,7 +1344,7 @@ export class RedisClient {
         );
       }
       this._lastUsedAt = RedisClient.now();
-      this._rawConnection.retryAttempt = this._retryAttempt;
+      this._rawConnection!.retryAttempt = this._retryAttempt;
 
       const prelude = [...this.config.connectionPrelude()] as Command[];
 

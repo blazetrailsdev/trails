@@ -1,5 +1,6 @@
 import { sum } from "@blazetrails/ruby-compat/enumerable";
 import { Process } from "@blazetrails/ruby-compat/process";
+import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import type { Command } from "./command-builder.js";
 import {
@@ -59,8 +60,8 @@ export const ConnectionMixin = {
     return null;
   },
 
-  revalidate(this: ConnectionMixinHost): boolean {
-    if (this._pendingReads > 0 || !_isSameKey(this._serverKey, this._config.serverKey)) {
+  async revalidate(this: ConnectionMixinHost): Promise<boolean> {
+    if (this._pendingReads > 0 || !_isSameKey(this._serverKey, await this._config.serverKey)) {
       this.close();
       return false;
     } else {
@@ -163,7 +164,7 @@ export const ConnectionMixin = {
 
     if (timeout === false || timeout === 0 || timeout > remaining) {
       const error = DeadlineExceededError.withConfig(
-        `Deadline exceeded: blocking timeout of ${rbInspect(timeout)} doesn't fit in the ${Number(remaining.toFixed(3))}s left`,
+        `Deadline exceeded: blocking timeout of ${rbInspect(timeout)} doesn't fit in the ${rbInspect(rbDbl2num(Number(remaining.toFixed(3))))}s left`,
         this.config,
       );
       error._setRetryAttempt(this._retryAttempt);

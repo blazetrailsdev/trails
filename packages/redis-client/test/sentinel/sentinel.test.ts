@@ -249,11 +249,11 @@ function sentinelTests(protocol: 2 | 3) {
       stubSentinelClient(sentinelClientMock);
       const client = newClient();
       expect(await client.call("PING")).toBe("PONG");
-      const initialServerKey = config.serverKey;
+      const initialServerKey = await config.serverKey;
 
       await Toxiproxy.get(REDIS.name).down(async () => {
         expect(await client.call("PING")).toBe("PONG");
-        expect(config.serverKey).not.toEqual(initialServerKey);
+        expect(await config.serverKey).not.toEqual(initialServerKey);
       });
     } finally {
       expect(await replica.call("REPLICAOF", REDIS.host, REDIS.port)).toBe("OK");
