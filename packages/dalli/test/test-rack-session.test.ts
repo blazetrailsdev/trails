@@ -1,13 +1,9 @@
 import { Lint, MockRequest, Response, Utils } from "@blazetrails/rack";
 import type { MockResponse, RackApp, RackEnv } from "@blazetrails/rack";
 import { SessionId, type SecureSessionHash } from "@blazetrails/rack-session";
-import { Warning } from "@blazetrails/ruby-compat/kernel-warn";
-import { Logger } from "@blazetrails/ruby-compat/logger";
-import { LoadError } from "@blazetrails/ruby-compat/load-error";
+import { Logger, LoadError, RuntimeError, StringIO, Warning } from "@blazetrails/ruby-compat";
 import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
 import { stderr, stdout } from "@blazetrails/ruby-compat/process-adapter";
-import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { rbFSleep } from "@blazetrails/ruby-compat/thread";
 import { setVerbose, verbose } from "@blazetrails/ruby-compat/verbose";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -23,9 +19,6 @@ class SessionOptionsWithoutSlice {
   constructor(private options: Record<string, unknown>) {}
   get(key: string): unknown {
     return this.options[key];
-  }
-  toHash(): Record<string, unknown> {
-    return { ...this.options };
   }
 }
 
@@ -108,7 +101,7 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
     if (env["PATH_INFO"] === "/slow") await fiberYield();
     return new Response(session.inspect()).toA();
   });
-  const assertLogoutExpiresSlow = async (app: { call: RackApp }) => {
+  const logoutExpiresSlow = async (app: { call: RackApp }) => {
     const loginCookie = setCookie(await request(app)("/login"));
     const resumeSlow = await slowRequest(app, loginCookie);
     await request(app)("/logout", loginCookie);
@@ -396,7 +389,7 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
   it("returns a valid 401 that expires the cookie on the configured path and domain", async () => {
     const rsd = build(userIdSession, { path: "/app", domain: "example.com" });
     const app = lint((env) => rsd.call(env));
-    await assertLogoutExpiresSlow(app);
+    await logoutExpiresSlow(app);
   });
 
   it("expires the cookie when the session options are not a Hash", async () => {
@@ -412,6 +405,6 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
       return new Response(session.inspect()).toA();
     };
     const rsd = build(app, { path: "/app", domain: "example.com" });
-    await assertLogoutExpiresSlow(rsd);
+    await logoutExpiresSlow(rsd);
   });
 });

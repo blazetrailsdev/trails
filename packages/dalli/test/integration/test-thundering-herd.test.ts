@@ -15,7 +15,7 @@ const metaGet = async (dc: Client, key: string, options: object = {}) => {
   return (await server.request("metaGet", key, options)) as CacheResultHash;
 };
 
-const assertTtlRejected = async (key: string, options: Record<string, unknown>, name: string) => {
+const rejectsTtl = async (key: string, options: Record<string, unknown>, name: string) => {
   const dc = singleServerClient();
   await dc.flush();
   await dc.set("survivor", "value");
@@ -69,16 +69,23 @@ describe("thundering herd protection", () => {
       it.skip("marks item as stale instead of deleting", () => {});
     });
 
-    // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — `RequestFormatter` is in `protocol/request_formatter.rb`, which builds meta request lines.
-    describe.skip("request formatter", () => {
-      it("formats meta_get with N flag", () => {});
-      it("formats meta_get with R flag", () => {});
-      it("formats meta_get with both N and R flags", () => {});
-      it("formats meta_delete with I (stale) flag", () => {});
-      it("formats meta_get with h (hit status) flag", () => {});
-      it("formats meta_get with l (last access) flag", () => {});
-      it("formats meta_get with u (skip LRU bump) flag", () => {});
-      it("formats meta_get with all metadata flags combined", () => {});
+    describe("request formatter", () => {
+      // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — `RequestFormatter` is in `protocol/request_formatter.rb`, which builds meta request lines.
+      it.skip("formats meta_get with N flag", () => {});
+      // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — `RequestFormatter` is in `protocol/request_formatter.rb`, which builds meta request lines.
+      it.skip("formats meta_get with R flag", () => {});
+      // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — `RequestFormatter` is in `protocol/request_formatter.rb`, which builds meta request lines.
+      it.skip("formats meta_get with both N and R flags", () => {});
+      // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — `RequestFormatter` is in `protocol/request_formatter.rb`, which builds meta request lines.
+      it.skip("formats meta_delete with I (stale) flag", () => {});
+      // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — `RequestFormatter` is in `protocol/request_formatter.rb`, which builds meta request lines.
+      it.skip("formats meta_get with h (hit status) flag", () => {});
+      // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — `RequestFormatter` is in `protocol/request_formatter.rb`, which builds meta request lines.
+      it.skip("formats meta_get with l (last access) flag", () => {});
+      // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — `RequestFormatter` is in `protocol/request_formatter.rb`, which builds meta request lines.
+      it.skip("formats meta_get with u (skip LRU bump) flag", () => {});
+      // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — `RequestFormatter` is in `protocol/request_formatter.rb`, which builds meta request lines.
+      it.skip("formats meta_get with all metadata flags combined", () => {});
     });
 
     describe("get_with_metadata", () => {
@@ -121,11 +128,11 @@ describe("thundering herd protection", () => {
       });
 
       it("raises ArgumentError for a non-Integer vivify_ttl without closing the connection", async () => {
-        await assertTtlRejected("vivify_key", { vivifyTtl: "abc" }, "vivify_ttl");
+        await rejectsTtl("vivify_key", { vivifyTtl: "abc" }, "vivify_ttl");
       });
 
       it("raises ArgumentError for a non-Integer recache_ttl without closing the connection", async () => {
-        await assertTtlRejected("survivor", { recacheTtl: "abc" }, "recache_ttl");
+        await rejectsTtl("survivor", { recacheTtl: "abc" }, "recache_ttl");
       });
 
       it("supports recache_ttl option for early recache", () =>
