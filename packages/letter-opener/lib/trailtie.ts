@@ -1,4 +1,3 @@
-import "./constants.trailtie.generated.js";
 import { onLoad } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
