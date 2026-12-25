@@ -747,17 +747,18 @@ try {
         }
       }
     };
-    const forms = await frame
+    const newPost = await frame
       .locator('a[href$="/posts/new"]')
       .first()
-      .evaluate(async (link) => {
-        const statuses = [];
-        for (let request = 0; request < 12; request++) {
-          statuses.push((await fetch(link.href)).status);
-          await new Promise((resolve) => setTimeout(resolve, 250));
-        }
-        return statuses;
-      });
+      .evaluate((link) => link.href);
+    const forms = await page.evaluate(async (url) => {
+      const statuses = [];
+      for (let request = 0; request < 12; request++) {
+        statuses.push((await fetch(url)).status);
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+      return statuses;
+    }, newPost);
     if (forms.some((status) => status !== 200))
       throw new Error(`the new post form answered ${forms.join(", ")} across a reload`);
     await reloadsTo(/_post\.html\.tse \[1 times\]/);
