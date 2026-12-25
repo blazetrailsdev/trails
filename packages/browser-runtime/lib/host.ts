@@ -98,6 +98,9 @@ export function installHost(
     connect: async ({ host, port }) => {
       throw noNetwork(`a connection to ${host}:${port}`);
     },
+    connectSocket: async ({ host, port, path }) => {
+      throw noNetwork(`a connection to ${path ?? `${host}:${port}`}`);
+    },
     getaddress: async (host) => {
       throw noNetwork(`resolving ${host}`);
     },

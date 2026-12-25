@@ -59,6 +59,7 @@
     "@blazetrails/vitest-matchers": "workspace:*",
     "@testing-library/dom": "10.4.2",
     "@types/jsdom": "28.0.1",
+    "@types/node": "26.6.12",
     "jsdom": "29.1.1"
   },
   "engines": {

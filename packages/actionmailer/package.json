@@ -50,7 +50,8 @@
   },
   "devDependencies": {
     "@blazetrails/globalid": "workspace:*",
-    "@blazetrails/vitest-matchers": "workspace:*"
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
   },
   "mirrors": [
     {

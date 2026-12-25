@@ -11,7 +11,8 @@ import { rbInspect, rbModName, rbObjClass } from "@blazetrails/ruby-compat/objec
 import { Process } from "@blazetrails/ruby-compat/process";
 import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Thread } from "@blazetrails/ruby-compat/thread";
-import { Client, RedisClientConnectionError, RedisClientError } from "../client.js";
+import { RedisClient } from "@blazetrails/redis-client";
+import { Client } from "../client.js";
 import { BaseConnectionError, CommandError, SubscriptionError } from "../errors.js";
 import { KeyspaceNotifications, ParseError } from "../keyspace-notifications.js";
 import type { Redis } from "../redis.js";
@@ -951,7 +952,7 @@ export class Manager {
       if (
         error instanceof SubscriptionError ||
         error instanceof BaseConnectionError ||
-        error instanceof RedisClientConnectionError
+        error instanceof RedisClient.ConnectionError
       ) {
         return false;
       }
@@ -1050,7 +1051,7 @@ export class Manager {
 
   /** @internal */
   translateError(error: unknown): unknown {
-    if (!(error instanceof RedisClientError)) return error;
+    if (!(error instanceof RedisClient.Error)) return error;
 
     try {
       Client.translateErrorBang(error);

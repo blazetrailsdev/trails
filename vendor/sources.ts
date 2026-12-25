@@ -269,6 +269,23 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "redis-client",
+    origin: {
+      type: "git",
+      url: "https://github.com/redis-rb/redis-client.git",
+      // RFC 0408 (redis-client-gem-port).
+      ref: "v0.32.0",
+    },
+    packages: [
+      {
+        name: "redis-client",
+        libPath: "lib/redis_client",
+        libEntryFile: "lib/redis_client.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
     name: "dalli",
     origin: {
       type: "git",

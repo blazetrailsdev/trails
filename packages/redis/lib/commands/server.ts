@@ -1,12 +1,12 @@
 import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
-import type { Client } from "../client.js";
+import type { RedisClient } from "@blazetrails/redis-client";
 import type { CommandHost } from "../commands.js";
 import { ConnectionError } from "../errors.js";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 
 type ServerHost = CommandHost & {
-  synchronize<T>(block: (client: Client) => T | Promise<T>): Promise<T>;
+  synchronize<T>(block: (client: RedisClient) => T | Promise<T>): Promise<T>;
 };
 
 export const Server = {

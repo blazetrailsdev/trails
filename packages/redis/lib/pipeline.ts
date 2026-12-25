@@ -1,12 +1,14 @@
+import type { Block as ReplyBlock, Multi, Pipeline, RedisClient } from "@blazetrails/redis-client";
 import { include, rbMakeException, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbCBasicObject, rbInspect } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import type { Block, Client, Pipeline } from "./client.js";
 import { Commands, type AllCommands } from "./commands.js";
 import { BaseError } from "./errors.js";
 import { _setMultiConnection } from "./multi-connection-slot.js";
+
+type Block = ReplyBlock | null | undefined;
 
 /** @noRailsEquivalent PERMANENT */
 export type Futurized<M> = {
@@ -21,21 +23,21 @@ export interface PipelinedConnection extends Omit<Futurized<AllCommands>, "multi
 export class PipelinedConnection {
   db: number | null = null;
   /** @internal */
-  protected _pipeline: Pipeline;
+  protected _pipeline: Multi;
   /** @internal */
-  protected _client: Client | Pipeline;
+  protected _client: RedisClient | Multi;
   /** @internal */
   protected _futures: Future[];
   /** @internal */
   protected _exception: boolean;
 
   constructor(
-    pipeline: Pipeline,
+    pipeline: Multi,
     futures: Future[] = [],
     {
       client = pipeline,
       exception = true,
-    }: { client?: Client | Pipeline; exception?: boolean } = {},
+    }: { client?: RedisClient | Multi; exception?: boolean } = {},
   ) {
     this._pipeline = pipeline;
     this._client = client;
@@ -79,7 +81,7 @@ export class PipelinedConnection {
   /** @internal */
   sendBlockingCommand(command: unknown[], timeout: number | null, block?: Block): Future {
     const future = new Future(command, block, this._exception);
-    this._pipeline.blockingCallV(timeout, command, (result) => future._set(result));
+    (this._pipeline as Pipeline).blockingCallV(timeout, command, (result) => future._set(result));
     this._futures.push(future);
     return future;
   }

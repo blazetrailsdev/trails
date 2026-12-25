@@ -2,18 +2,22 @@ import { createServer } from "node:net";
 import {
   CannotConnectError,
   CommandError,
+  Client as RedisRbClient,
   ConnectionError,
+  LibIdentity,
   ProtocolError,
   ReadOnlyError,
   Redis,
   TimeoutError,
   type RedisOptions,
+  VERSION,
 } from "@blazetrails/redis";
 import type { Subscription } from "@blazetrails/redis/subscribe.js";
-import { Client as RedisClient, Config } from "@blazetrails/redis/client.js";
+import { Config, RedisClient, SentinelConfig, type ConfigOptions } from "@blazetrails/redis-client";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Client, OPTIONS, TIMEOUT } from "../helper.js";
+import { Client, OPTIONS, PORT, TIMEOUT } from "../helper.js";
 import { RedisMock, type Reply, type Session } from "../support/redis-mock.js";
 
 const PAYLOAD_SIZE = 128 * 1024;
@@ -43,7 +47,7 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
     await RedisMock.start(withoutHello, {}, async (port) => {
       const redis = build({ port, protocol: 3 });
       expect(await redis.ping()).toBe("PONG");
-      expect(redis._client.protocol).toBe(2);
+      expect((redis._client as RedisRbClient).protocol).toBe(2);
     });
   });
 
@@ -73,7 +77,7 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
       const redis = build({ port, protocol: 3 });
       const result = await redis.pipelined((pipeline) => pipeline.ping());
       expect(result).toEqual(["PONG"]);
-      expect(redis._client.protocol).toBe(2);
+      expect((redis._client as RedisRbClient).protocol).toBe(2);
     });
   });
 
@@ -81,9 +85,9 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
     await RedisMock.start(withoutHello, {}, async (port) => {
       const redis = build({ port, protocol: 3, inheritSocket: true });
       expect(await redis.ping()).toBe("PONG");
-      expect(redis._client.protocol).toBe(2);
+      expect((redis._client as RedisRbClient).protocol).toBe(2);
       expect(
-        redis._client["_inheritSocket"],
+        (redis._client as RedisRbClient)["_inheritSocket"],
         "inherit_socket should be re-applied after the RESP3->RESP2 fallback rebuilds @client",
       ).toBeTruthy();
     });
@@ -128,20 +132,15 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
       });
       await redis.subscribe("chan", subscriber);
       expect(messages).toEqual(["hi"]);
-      expect(redis._client.protocol).toBe(2);
+      expect((redis._client as RedisRbClient).protocol).toBe(2);
     });
   });
 
   it("send blocking command translates redis client errors", async () => {
-    class PlainClient extends RedisClient {
-      override blockingCallV(timeout: number | null, command: unknown[]): Promise<unknown> {
-        return this["ensureConnected"](() => this["send"](command, timeout! * 1000));
-      }
-    }
     const commands = { blpop: () => "-ERR something went wrong" };
     await RedisMock.start(commands, {}, async (port) => {
       const redis = build({ port, protocol: 3 });
-      redis._client = new PlainClient(new Config({ port, protocol: 2 }));
+      redis._client = new RedisClient(new Config({ port, protocol: 2 }));
       await expect(redis.blpop("key", { timeout: 1 })).rejects.toThrow(CommandError);
     });
   });
@@ -151,7 +150,7 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
       const redis = build({ port, protocol: 3 });
       const result = await redis.withoutReconnect(() => redis.ping());
       expect(result).toBe("PONG");
-      expect(redis._client.protocol).toBe(2);
+      expect((redis._client as RedisRbClient).protocol).toBe(2);
     });
   });
 
@@ -163,7 +162,7 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
     await RedisMock.start(commands, {}, async (port) => {
       const redis = build({ port, protocol: 3 });
       expect(await redis.ping()).toBe("PONG");
-      expect(redis._client.protocol).toBe(3);
+      expect((redis._client as RedisRbClient).protocol).toBe(3);
     });
   });
 
@@ -192,15 +191,161 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
   it("redis connected?", async () => {
     const freshClient = t._newClient();
     opened.push(freshClient);
-    expect(!freshClient.isConnected()).toBeTruthy();
+    expect(!(await freshClient.isConnected())).toBeTruthy();
     await freshClient.ping();
-    expect(freshClient.isConnected()).toBeTruthy();
+    expect(await freshClient.isConnected()).toBeTruthy();
     await freshClient.quit();
-    expect(!freshClient.isConnected()).toBeTruthy();
+    expect(!(await freshClient.isConnected())).toBeTruthy();
   });
 
   it("timeout", () => {
     build({ ...OPTIONS, timeout: 0 });
+  });
+
+  const clientInfoFields = async (client: Redis): Promise<Record<string, string>> =>
+    Object.fromEntries(
+      ((await client.client("info")) as string)
+        .trim()
+        .split(" ")
+        .map((field) => /^([^=]*)=(.*)$/s.exec(field)!.slice(1)),
+    );
+
+  const preludeSetinfo = (config: Config | SentinelConfig, attribute: string): string | null =>
+    [...config.connectionPrelude()]
+      .reverse()
+      .find((c) => c[1] === "SETINFO" && c[2] === attribute)?.[3] ?? null;
+
+  it("lib name set via client setinfo", () =>
+    t.targetVersion("7.2.0", async () => {
+      const freshClient = t._newClient();
+      opened.push(freshClient);
+      await freshClient.ping();
+      const fields = await clientInfoFields(freshClient);
+
+      expect(fields["lib-name"]).toBe("redis-rb");
+      expect(fields["lib-ver"]).toBe(VERSION);
+    }));
+
+  it("lib name includes downstream driver info", () =>
+    t.targetVersion("7.2.0", async () => {
+      const freshClient = t._newClient({ driverInfo: "my-gem-1.0" });
+      opened.push(freshClient);
+      await freshClient.ping();
+      const fields = await clientInfoFields(freshClient);
+
+      expect(fields["lib-name"]).toBe("redis-rb(my-gem-1.0)");
+      expect(fields["lib-ver"]).toBe(VERSION);
+    }));
+
+  it("lib name reported for every driver info shape", () => {
+    const shapes: [string | string[] | null, string][] = [
+      [null, "redis-rb"],
+      ["", "redis-rb"],
+      [[], "redis-rb"],
+      ["my-gem_v1.0.0", "redis-rb(my-gem_v1.0.0)"],
+      [["my-gem_v1.0.0", "other_v2.0"], "redis-rb(my-gem_v1.0.0;other_v2.0)"],
+      ["my-gem-1.0", "redis-rb(my-gem-1.0)"],
+      ["my gem 1.0", "redis-rb(my_gem_1.0)"],
+      ["sneaky)lib(1.0", "redis-rb(sneaky_lib_1.0)"],
+      [["my gem", "v 1.0"], "redis-rb(my_gem;v_1.0)"],
+      ["\t \n", "redis-rb"],
+      ["_x_", "redis-rb(_x_)"],
+      ["(x)", "redis-rb(x)"],
+      ["bad\xFFgem_v1.0", "redis-rb(bad_gem_v1.0)"],
+      ["bad\uDCFFgem_v1.0", "redis-rb(bad_gem_v1.0)"],
+    ];
+    for (const [driverInfo, expected] of shapes) {
+      const config = RedisRbClient.config(driverInfo === null ? {} : { driverInfo });
+      const note = `for driver_info: ${JSON.stringify(driverInfo)}`;
+
+      expect(preludeSetinfo(config, "LIB-NAME"), note).toBe(expected);
+      expect(preludeSetinfo(config, "LIB-NAME"), note).toMatch(/^[!-~]+$/);
+      expect(preludeSetinfo(config, "LIB-VER"), note).toBe(VERSION);
+    }
+  });
+
+  it("lib name rejected by the server is tolerated", async () => {
+    const commands = {
+      hello: () => "-ERR unknown command 'HELLO'",
+      client: () => "-ERR Unknown subcommand or wrong number of arguments for 'SETINFO'",
+      ping: () => "+PONG",
+    };
+    await RedisMock.start(commands, {}, async (port) => {
+      const redis = build({ port, driverInfo: "my-gem_v1.0.0", reconnectAttempts: 0 });
+
+      expect(await redis.ping()).toBe("PONG");
+    });
+  });
+
+  it("lib name rejects invalid driver info types", () => {
+    const driverInfo = 1 as unknown as ConfigOptions["driverInfo"];
+    expect(() => RedisRbClient.config({ driverInfo }).connectionPrelude()).toThrow(ArgumentError);
+  });
+
+  it("lib name marker follows the official suffix convention", () => {
+    const marker = LibIdentity.driverInfo();
+    const match = /^(?<customName>[ -~]+)[ -~]v(?<customVersion>[\d.]+)$/.exec(marker as string);
+
+    expect(
+      match,
+      `${JSON.stringify(marker)} does not follow the <name>_v<version> suffix convention`,
+    ).not.toBeNull();
+    expect(match!.groups!.customName).toBe("redis-rb");
+    expect(match!.groups!.customVersion).toBe(VERSION);
+  });
+
+  it("lib name can be disabled with driver info false", () => {
+    const config = RedisRbClient.config({ protocol: 2, driverInfo: false });
+
+    expect(config.connectionPrelude()).toHaveLength(0);
+
+    const resp3 = RedisRbClient.config({ driverInfo: false });
+
+    expect(resp3.connectionPrelude()).toEqual([["HELLO", "3"]]);
+  });
+
+  it("lib name reported for sentinel clients", () => {
+    expect(SentinelConfig.prototype instanceof Config).toBeFalsy();
+
+    const sentinels = [{ host: "127.0.0.1", port: 26_379 }];
+    const config = RedisRbClient.sentinel({ name: "mymaster", sentinels });
+
+    expect(preludeSetinfo(config, "LIB-NAME")).toBe("redis-rb");
+    expect(preludeSetinfo(config, "LIB-VER")).toBe(VERSION);
+
+    const downstream = RedisRbClient.sentinel({
+      name: "mymaster",
+      sentinels,
+      driverInfo: "my-gem-1.0",
+    });
+
+    expect(preludeSetinfo(downstream, "LIB-NAME")).toBe("redis-rb(my-gem-1.0)");
+
+    config.sentinels.forEach((sentinelConfig) => {
+      expect(preludeSetinfo(sentinelConfig, "LIB-NAME")).toBe("redis-rb");
+    });
+  });
+
+  it("lib name does not affect plain redis client configs", () => {
+    const plain = RedisClient.config({ port: PORT });
+    expect(
+      plain.connectionPrelude().some((c) => c[0] === "CLIENT" && c[1] === "SETINFO"),
+      "a plain redis-client config must not issue CLIENT SETINFO",
+    ).toBeFalsy();
+
+    const infos = {
+      "other-gem-1.0": "redis-client(other-gem-1.0)",
+      "redis-rb-extras-1.0": "redis-client(redis-rb-extras-1.0)",
+      "redis-rb_viewer-1.0": "redis-client(redis-rb_viewer-1.0)",
+      [`redis-rb_v${VERSION}-fork`]: `redis-client(redis-rb_v${VERSION}-fork)`,
+    };
+    for (const [driverInfo, expected] of Object.entries(infos)) {
+      const config = RedisClient.config({ port: PORT, driverInfo });
+      const note = `for driver_info: ${driverInfo}`;
+
+      expect(preludeSetinfo(config, "LIB-NAME"), note).toBe(expected);
+      expect(preludeSetinfo(config, "LIB-VER"), note).toBe(RedisClient.VERSION);
+    }
   });
 
   it("time", async () => {
@@ -257,7 +402,7 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
     await closeOnPing([0, 1], {}, async (redis) => {
       await expect(redis.ping()).rejects.toThrow(ConnectionError);
 
-      expect(!redis._client.isConnected()).toBeTruthy();
+      expect(!(await redis._client.isConnected())).toBeTruthy();
     });
   });
 
@@ -271,7 +416,7 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
     await closeOnPing([0, 1, 2], { reconnectAttempts: 2 }, async (redis) => {
       await expect(redis.ping()).rejects.toThrow(ConnectionError);
 
-      expect(!redis._client.isConnected()).toBeTruthy();
+      expect(!(await redis._client.isConnected())).toBeTruthy();
     });
   });
 
@@ -417,7 +562,7 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
 
       await expect(redis.set("foo", "bar")).rejects.toThrow(ReadOnlyError);
 
-      expect(redis.isConnected()).toBeFalsy();
+      expect(await redis.isConnected()).toBeFalsy();
     });
   });
 });

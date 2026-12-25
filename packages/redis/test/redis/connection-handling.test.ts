@@ -10,8 +10,7 @@ describe.runIf(process.env.REDIS_URL)("TestConnectionHandling", () => {
   beforeEach((context) => t.setup(context));
   afterEach(() => t.teardown());
 
-  // BLOCKED: port-redis-client-and-rebase-redis-on-it
-  it.skip("id", async () => {
+  it("id", async () => {
     let name: unknown[] | null = null;
     const commands = {
       client: (subcommand: string, ...args: unknown[]) => {
@@ -46,7 +45,7 @@ describe.runIf(process.env.REDIS_URL)("TestConnectionHandling", () => {
   it("quit", async () => {
     await r().quit();
 
-    expect(!r()._client.isConnected()).toBeTruthy();
+    expect(!(await r()._client.isConnected())).toBeTruthy();
   });
 
   it("close", async () => {
@@ -72,7 +71,7 @@ describe.runIf(process.env.REDIS_URL)("TestConnectionHandling", () => {
 
       expect(quit).toBe(1);
 
-      expect(!redis.isConnected()).toBeTruthy();
+      expect(!(await redis.isConnected())).toBeTruthy();
     });
   });
 
@@ -99,7 +98,7 @@ describe.runIf(process.env.REDIS_URL)("TestConnectionHandling", () => {
 
       expect(quit).toBe(1);
 
-      expect(!redis.isConnected()).toBeTruthy();
+      expect(!(await redis.isConnected())).toBeTruthy();
     });
   });
 

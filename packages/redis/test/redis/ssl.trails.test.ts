@@ -3,8 +3,6 @@ import { createConnection, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CannotConnectError, Redis, type RedisOptions } from "@blazetrails/redis";
-import { Config, SentinelConfig } from "@blazetrails/redis/client.js";
-import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import tls from "node:tls";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -37,6 +35,27 @@ describe.runIf(process.env.REDIS_URL)("ssl_params", () => {
     expect(await ping({ host, sslParams: { caFile, verifyHostname: false } })).toBe("PONG");
   });
 
+  it("names the reason a handshake failed", async () => {
+    const failed = /certificate verify failed.* \(rediss:\/\/127\.0\.0\.1:\d+\)$/;
+    await expect(ping({ sslParams: { caFile } }, "untrusted")).rejects.toThrow(failed);
+    const mismatch = /hostname mismatch.* \(rediss:\/\/localhost:\d+\)$/;
+    await expect(ping({ host: "localhost", sslParams: { caFile } })).rejects.toThrow(mismatch);
+  });
+
+  it("applies the store's time", async () => {
+    const certStore = new OpenSSL.X509.Store();
+    await certStore.addFile(caFile);
+    certStore.time = new Date(0);
+    await expect(ping({ sslParams: { certStore } })).rejects.toThrow(CannotConnectError);
+  });
+
+  it("lets verify_callback accept an untrusted chain", async () => {
+    const seen: boolean[] = [];
+    const verifyCallback = (ok: boolean) => seen.push(ok) > 0;
+    expect(await ping({ sslParams: { caFile, verifyCallback } }, "untrusted")).toBe("PONG");
+    expect(seen).toContain(false);
+  });
+
   it("accepts an untrusted certificate under VERIFY_NONE", async () => {
     const sslParams = { verifyMode: OpenSSL.SSL.VERIFY_NONE };
     expect(await ping({ sslParams }, "untrusted")).toBe("PONG");
@@ -54,31 +73,49 @@ describe.runIf(process.env.REDIS_URL)("ssl_params", () => {
     expect(await ping({ sslParams: { caFile, cert: der, key } })).toBe("PONG");
   });
 
-  it("trusts exactly what cert_store holds", async () => {
-    const certStore = new OpenSSL.X509.Store();
-    const connect = vi.spyOn(tls, "connect");
-    onTestFinished(() => connect.mockRestore());
-    await expect(ping({ sslParams: { certStore } })).rejects.toThrow(CannotConnectError);
-    expect(connect.mock.calls.at(-1)![0]).toMatchObject({ ca: [] });
-    await certStore.addFile(caFile);
-    expect(await ping({ sslParams: { certStore } })).toBe("PONG");
-    certStore.setDefaultPaths();
-    expect(await ping({ sslParams: { certStore } })).toBe("PONG");
-    const ca = expect.arrayContaining([...tls.rootCertificates]);
-    expect(connect.mock.calls.at(-1)![0]).toMatchObject({ ca });
-  });
-
-  it("trusts the host's extra CA certificates by default", async () => {
-    const extra = readFileSync(caFile, "utf8");
-    const roots = vi.spyOn(tls, "getCACertificates").mockReturnValue([extra]);
-    onTestFinished(() => roots.mockRestore());
-    expect(await ping({})).toBe("PONG");
-  });
-
-  it("raises for a verification setting the handshake cannot apply", async () => {
-    for (const sslParams of [{ verifyDepth: 0 }, { verifyCallback: () => 0 }, { caPath: "/" }]) {
-      await expect(ping({ sslParams })).rejects.toThrow(NotImplementedError);
+  const withDefaultCas = async (cas: string[], block: () => Promise<unknown>) => {
+    const defaults = tls.getCACertificates("default");
+    tls.setDefaultCACertificates(cas);
+    try {
+      await block();
+    } finally {
+      tls.setDefaultCACertificates(defaults);
     }
+  };
+
+  it("trusts exactly what cert_store holds", () =>
+    withDefaultCas([readFileSync(caFile, "utf8")], async () => {
+      const certStore = new OpenSSL.X509.Store();
+      await expect(ping({ sslParams: { certStore } })).rejects.toThrow(CannotConnectError);
+      certStore.setDefaultPaths();
+      expect(await ping({ sslParams: { certStore } })).toBe("PONG");
+      const fileStore = new OpenSSL.X509.Store();
+      await fileStore.addFile(caFile);
+      expect(await ping({ sslParams: { certStore: fileStore } })).toBe("PONG");
+    }));
+
+  it("trusts the host's default CA certificates by default", async () => {
+    await withDefaultCas([readFileSync(caFile, "utf8")], async () => {
+      expect(await ping({})).toBe("PONG");
+    });
+    await withDefaultCas([], () => expect(ping({})).rejects.toThrow(CannotConnectError));
+  });
+
+  it("reads the hashed certificates of ca_path", async () => {
+    const caPath = mkdtempSync(join(tmpdir(), "redis-ssl-"));
+    onTestFinished(() => rmSync(caPath, { recursive: true }));
+    writeFileSync(join(caPath, "ca.crt"), readFileSync(caFile));
+    await expect(ping({ sslParams: { caPath } })).rejects.toThrow(CannotConnectError);
+    writeFileSync(join(caPath, "0123abcd.0"), readFileSync(caFile));
+    expect(await ping({ sslParams: { caPath } })).toBe("PONG");
+  });
+
+  it("applies verify_depth and verify_callback", async () => {
+    expect(await ping({ sslParams: { caFile, verifyDepth: 0 } })).toBe("PONG");
+    const verifyCallback = () => 0;
+    await expect(ping({ sslParams: { caFile, verifyCallback } })).rejects.toThrow(
+      CannotConnectError,
+    );
   });
 
   it("speaks TLS to the sentinel and to the master it names", async () => {
@@ -132,30 +169,5 @@ describe.runIf(process.env.REDIS_URL)("ssl_params", () => {
     expect(await relayed("trusted")).toBe("PONG");
     expect(connect.mock.calls.at(-1)![0]).not.toHaveProperty("servername");
     await expect(relayed("untrusted")).rejects.toThrow(CannotConnectError);
-    expect(new Config({ path: "/redis.sock" })).toMatchObject({ host: null, port: null });
-  });
-
-  it("defaults a sentinel config to two reconnect attempts", () => {
-    const sentinel = { sentinels: [], name: "master1" };
-    expect(new SentinelConfig(sentinel).reconnectAttempts).toEqual([0, 0]);
-    expect(new SentinelConfig({ ...sentinel, reconnectAttempts: null }).reconnectAttempts).toEqual([
-      0, 0,
-    ]);
-    expect(new SentinelConfig({ ...sentinel, reconnectAttempts: 0 }).reconnectAttempts).toEqual([]);
-    expect(new Config({}).reconnectAttempts).toBe(false);
-  });
-
-  it("takes ssl from the url scheme only without an ssl option or sentinels", () => {
-    expect(new Config({ url: "redis://127.0.0.1", ssl: true }).ssl).toBe(true);
-    expect(new SentinelConfig({ url: "rediss://master1", sentinels: [] }).ssl).toBe(false);
-  });
-
-  it("validates the sentinel name and role", () => {
-    expect(() => new SentinelConfig({ sentinels: [] })).toThrow(
-      "RedisClient::SentinelConfig requires either a name or an url with a host",
-    );
-    expect(() => new SentinelConfig({ sentinels: [], name: "master1", role: "primary" })).toThrow(
-      /Expected role to be either :master or :replica/,
-    );
   });
 });

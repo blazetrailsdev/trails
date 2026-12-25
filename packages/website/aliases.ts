@@ -98,6 +98,7 @@ export const packageEntries: Array<[string, string]> = [
     "../../examples/chat/packages/platform-agent/lib/platform-agent.ts",
   ],
   ["@blazetrails/chronic", "../chronic/lib/chronic.ts"],
+  ["@blazetrails/redis-client", "../redis-client/lib/index.ts"],
   ["@blazetrails/dalli", "../dalli/lib/index.ts"],
   ["@blazetrails/tzinfo", "../tzinfo/lib/index.ts"],
   ["@blazetrails/et-orbi", "../et-orbi/lib/et-orbi.ts"],

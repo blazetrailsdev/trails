@@ -335,21 +335,27 @@ a genuine gap:
   - `initialize` (only in: `parser/argument.rb`, `parser/option.rb`; ported in TS as `initialize`)
 - `PG.library_version` is `PQlibVersion()` and node-pg links no libpq (packages/pg/CLAUDE.md, "The pg port carries only what trails calls"). PERMANENT.
   - `library_version` (only in: `pg.rb`, `../pg.rb`)
+- PERMANENT: `Process.respond_to?(:fork)` is false in Node (docs/porting/runtime-facts.md), so `PIDCache` ports the arm for a Ruby without fork (pid_cache.rb:5-7), and these belong to the arm that watches `Process._fork` (pid_cache.rb:8-26).
+  - `update!`, `_fork` (only in: `pid_cache.rb`)
 - PERMANENT: Interruptible's self-pipe (processes/interruptible.rb:5-8,17,34-38) wakes a sleeping process through `IO.pipe`; a Node process has one thread, so `interrupt` / `interruptible_sleep` wake through a ruby-compat `Queue`.
   - `self_pipe`, `create_self_pipe` (only in: `processes/interruptible.rb`)
 - PERMANENT: docs/porting/out-of-scope.md § "dalli's wire layer is memjs".
   - `flushed_write`, `sock`, `pipeline_response_setup`, `pipeline_next_responses`, `pipeline_abort`, `pipeline_timed_out!`, `pipeline_complete?`, `held_replies?`, `verify_pipelined_state`, `pipelined_get`, `pipelined_get_interleaved`, `drain_pipeline_responses`, `response_buffer`, `expect_reply_keys`, `unexpected_reply_key?`, `reply_key_form`, `abandon_pipeline`, `finish_pipeline`, `reconnect_on_pipeline_complete!`, `raise_pipeline_closed`, `clear_pipeline`, `tombstone_kwargs` (only in: `protocol/base.rb`)
+- `alias_method :then, :with` (redis_client.rb:335, pooled.rb:53) lets a client or a pool stand in for a `ConnectionPool`. JavaScript calls an object's `then` when a promise resolves with it, so `await client` and an async function that returns a client would call `with` and hang. Call `with`. PERMANENT.
+  - `then` (only in: `redis_client.rb`, `pooled.rb`)
 - `ActiveRecord::Relation#then` (relation.rb:1157-1165) chains a block onto the relation's `@future_result`, else falls to `Kernel#then`. A trails relation is evaluated by an async query, so `Relation.prototype` carries the `then` / `catch` / `finally` that `await rel` calls, installed by `applyThenable` and declared on the class without a body (packages/activerecord/CLAUDE.md § "`Relation` is evaluated by an async query"). Scoped to relation.rb so `FutureResult#then` and any other definition stay scored.
   - `then` (only in: `relation.rb`)
 - `GeneratedRelationMethods#generate_method` (relation/delegation.rb:66-85) `module_eval`s a delegator per scope onto a module every Relation subclass includes. trails generates none: a delegated class method answers through the Relation Proxy's miss path (RFC 0266, question 2, option C, docs/porting/modules.md "Many includers: no list"). PERMANENT.
   - `generate_method` (only in: `relation/delegation.rb`)
 - not called by activerecord or actioncable (packages/pg/CLAUDE.md, "The pg port carries only what trails calls"). PERMANENT.
   - `field_names_as`, `autoclear?`, `binary_tuples`, `check`, `check_result`, `cleared?`, `cmd_status`, `cmdtuples`, `column_values`, `each_row`, `error_message`, `fformat`, `field_name_type`, `field_name_type=`, `field_values`, `fname`, `fnumber`, `freeze`, `fsize`, `getisnull`, `getlength`, `nfields`, `nparams`, `num_fields`, `num_tuples`, `oid_value`, `paramtype`, `res_status`, `result_error_message`, `result_status`, `result_verbose_error_message`, `stream_each`, `stream_each_row`, `stream_each_tuple`, `tuple`, `tuple_values`, `verbose_error_message` (only in: `result.rb`)
+- PERMANENT: a Ruby Symbol is a JS string, so `RESP3::DUMP_TYPES` dumps `:GET` with `dumpString`, and `dump_symbol` (resp3.rb:124-132) has no value to answer for.
+  - `dump_symbol` (only in: `ruby_connection/resp3.rb`)
 - tasks RFC 0204-actionmailer-and-mail-port, Transport edges: the socket is nodemailer's `SMTPConnection`, so Net::SMTP's socket setup members are not ported. PERMANENT.
   - `tcp_socket`, `ssl_socket`, `new_internet_message_io` (only in: `smtp.rb`, `authenticator.rb`, `auth_plain.rb`, `auth_login.rb`, `auth_cram_md5.rb`, `auth_xoauth2.rb`)
 - PERMANENT: `ParserExtractor` ports its `if defined?(Prism)` arm (source_annotation_extractor.rb:25-33) over the TypeScript scanner; `Parser < Ripper` with `comments` / `on_comment` (:35-47) is the fallback for a Ruby without Prism and has no JS counterpart.
   - `comments`, `on_comment` (only in: `source_annotation_extractor.rb`)
-- redis.rb:212-252 switches on the redis-rb version. trails ports the redis-rb 5 arm (`extract_subscribed_client(conn)` answers `conn`), which matches ioredis: it subscribes on the connection itself and has no inner raw client to write to. The redis-rb 4 arm's `SubscribedClient#send_command` writes to `conn._client`, so it has no counterpart.
+- redis.rb:212-252 switches on the redis-rb version. trails ports the redis-rb 5 arm (`extract_subscribed_client(conn)` answers `conn`), as `packages/redis` ports redis-rb 6: it subscribes on the connection itself and has no inner raw client to write to. The redis-rb 4 arm's `SubscribedClient#send_command` writes to `conn._client`, so it has no counterpart.
   - `send_command` (only in: `subscription_adapter/redis.rb`)
 - `Template#offset` and `#locals_code` (template.rb:541-576) build the `module_eval` line offset and the Ruby locals binding of `compiled_source`, which `virtualizeTse` writes as TypeScript at build time; `#find_node_by_id` (template.rb:405-415) walks the Prism tree `spot` parses, and `spot` is line-based (packages/actionview/CLAUDE.md § "Templates are precompiled"). PERMANENT.
   - `offset`, `locals_code`, `find_node_by_id` (only in: `template.rb`)

@@ -2,13 +2,17 @@ import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
 import { describe, expect, it } from "vitest";
+import { parityConfig } from "../../lib/root.js";
 import { RUBY_FILE_TS_OVERRIDES, rubyFileToTs } from "../../lib/conventions.js";
 import {
   type BodyHashRecord,
   type BodyPin,
   loadManifestAt,
+  loadManifestSync,
   manifestFile,
+  manifestFiles,
   recordTsFiles,
+  saveManifest,
 } from "../../lib/api-compare/body-pins.js";
 import {
   type LedgerRow,
@@ -800,8 +804,10 @@ describe("loadManifestAt", () => {
     };
     const git = async (args: string[]): Promise<string | null> => {
       if (args[0] === "ls-tree") {
-        expect(args).toEqual(["ls-tree", "-r", "--name-only", "rev", "--", "packages/", "parity/"]);
-        return "packages/b/parity/body-pins.json\npackages/b/src/x.json\npackages/a/parity/body-pins.json\n";
+        const paths = ["packages/actionpack/parity/body-pins.json"];
+        expect(args.slice(0, 5)).toEqual(["ls-tree", "-r", "--name-only", "rev", "--"]);
+        expect(args.slice(5)).toEqual(expect.arrayContaining(paths));
+        return "packages/b/parity/body-pins.json\npackages/a/parity/body-pins.json\n";
       }
       const blob = blobs[args[1]];
       return blob ? JSON.stringify(blob) : null;
@@ -815,6 +821,31 @@ describe("loadManifestAt", () => {
 });
 
 describe("manifestFile", () => {
+  it("shards the pins into the package's registerDir and reads them back", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "body-pins-"));
+    try {
+      const pkg = { name: "gem", tsRoot: "lib", rubyNamespaces: ["gem"], registerDir: "registers" };
+      const config = { ...parityConfig, packages: [pkg] } as unknown as typeof parityConfig;
+      const pins = [{ package: "gem", rubyFile: "gem.rb", rubyName: "x", digest: "d" }];
+      await saveManifest(pins, root, config);
+      expect(await fs.readdir(root)).toEqual(["registers"]);
+      expect(manifestFile("gem", root, config)).toBe(path.join(root, "registers/body-pins.json"));
+      expect(loadManifestSync(root, config)).toEqual(pins);
+      const git = async (args: string[]) =>
+        args[0] === "ls-tree" ? args.slice(5).join("\n") : JSON.stringify(pins);
+      expect(await loadManifestAt(git, "rev", config)).toEqual(pins);
+    } finally {
+      await fs.rm(root, { recursive: true });
+    }
+  });
+
+  it("keeps every committed pin in the shard that holds it", async () => {
+    for (const file of manifestFiles()) {
+      const pins = JSON.parse(await fs.readFile(file, "utf-8")) as BodyPin[];
+      expect(new Set(pins.map((pin) => manifestFile(pin.package)))).toEqual(new Set([file]));
+    }
+  });
+
   it("shards a namespace into the trails package that ports it", () => {
     expect(manifestFile("actiondispatch")).toMatch(
       /packages\/actionpack\/parity\/body-pins\.json$/,

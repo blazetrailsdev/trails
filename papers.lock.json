@@ -1046,11 +1046,21 @@
     "@blazetrails/redis": {
       "license": "MIT AND BSD-2-Clause",
       "dependencies": [
-        "@blazetrails/ruby-compat",
-        "ioredis@6.2.0"
+        "@blazetrails/redis-client",
+        "@blazetrails/ruby-compat"
       ],
       "upstreams": [
         "redis@v6.1.1"
+      ]
+    },
+    "@blazetrails/redis-client": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/connection-pool",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "redis-client@v0.32.0"
       ]
     },
     "@blazetrails/responders": {
@@ -1430,10 +1440,6 @@
         "zeitwerk@v2.8.1"
       ]
     },
-    "@ioredis/commands@2.4.0": {
-      "license": "MIT",
-      "dependencies": []
-    },
     "@isaacs/nonrecursive-glob-match@1.1.0": {
       "license": "BlueOak-1.0.0",
       "dependencies": []
@@ -1754,10 +1760,6 @@
       "license": "MIT",
       "dependencies": []
     },
-    "denque@2.1.0": {
-      "license": "Apache-2.0",
-      "dependencies": []
-    },
     "detect-libc@2.1.2": {
       "license": "Apache-2.0",
       "dependencies": []
@@ -1939,16 +1941,6 @@
     "inherits@2.0.4": {
       "license": "ISC",
       "dependencies": []
-    },
-    "ioredis@6.2.0": {
-      "license": "MIT",
-      "dependencies": [
-        "@ioredis/commands@2.4.0",
-        "debug@4.4.3",
-        "denque@2.1.0",
-        "redis-errors@1.2.0",
-        "standard-as-callback@2.1.0"
-      ]
     },
     "is-docker@3.0.0": {
       "license": "MIT",
@@ -2148,10 +2140,6 @@
         "side-channel@1.1.1"
       ]
     },
-    "redis-errors@1.2.0": {
-      "license": "MIT",
-      "dependencies": []
-    },
     "require-from-string@2.0.2": {
       "license": "MIT",
       "dependencies": []
@@ -2217,10 +2205,6 @@
     },
     "sprintf-js@1.0.3": {
       "license": "BSD-3-Clause",
-      "dependencies": []
-    },
-    "standard-as-callback@2.1.0": {
-      "license": "MIT",
       "dependencies": []
     },
     "tinyglobby@0.2.17": {

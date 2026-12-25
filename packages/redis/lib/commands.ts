@@ -3,7 +3,7 @@ import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
-import type { Block } from "./client.js";
+import type { Block } from "@blazetrails/redis-client";
 import { Arrays } from "./commands/arrays.js";
 import { Bitmaps } from "./commands/bitmaps.js";
 import { Bless } from "./commands/bless.js";
@@ -24,11 +24,11 @@ import { Transactions } from "./commands/transactions.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface CommandHost {
-  sendCommand<T = unknown>(command: unknown[], block?: Block): Promise<T>;
+  sendCommand<T = unknown>(command: unknown[], block?: Block | null): Promise<T>;
   sendBlockingCommand<T = unknown>(
     command: unknown[],
     timeout: number | null,
-    block?: Block,
+    block?: Block | null,
   ): Promise<T>;
 }
 

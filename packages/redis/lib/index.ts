@@ -1,5 +1,5 @@
 export { Redis, Deprecated, type RedisOptions } from "./redis.js";
-export { Client, Config, RedisClientConnectionError, RedisClientError } from "./client.js";
+export { Client } from "./client.js";
 export { Commands } from "./commands.js";
 export { Distributed, CannotDistribute } from "./distributed.js";
 export {
@@ -28,6 +28,7 @@ export {
   PipelinedConnection,
 } from "./pipeline.js";
 export { SubscribedClient, Subscription } from "./subscribe.js";
+export { LibIdentity } from "./lib-identity.js";
 export { VERSION } from "./version.js";
 export * as XXH3 from "./xxh3.js";
 

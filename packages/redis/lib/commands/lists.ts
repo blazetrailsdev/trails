@@ -4,7 +4,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { rbModName, rbObjClass, toS } from "@blazetrails/ruby-compat/object";
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
-import type { Block } from "../client.js";
+import type { Block } from "@blazetrails/redis-client";
 import type { CommandHost, Key } from "../commands.js";
 
 type PopOptions = { modifier?: string; count?: number | null };
@@ -223,7 +223,7 @@ export const Lists = {
   },
 
   /** @internal */
-  _bpop(this: CommandHost, cmd: string, args: unknown[], blk?: Block): Promise<unknown> {
+  _bpop(this: CommandHost, cmd: string, args: unknown[], blk?: Block | null): Promise<unknown> {
     let timeout: unknown = null;
     const last = args.at(-1);
     if (rbObjIsKindOf(last, Hash)) {
@@ -277,6 +277,6 @@ export const Lists = {
       throw new ArgumentError("where_destination must be 'LEFT' or 'RIGHT'");
     }
 
-    return [whereSource as Where, whereDestination as Where];
+    return [whereSource, whereDestination];
   },
 };

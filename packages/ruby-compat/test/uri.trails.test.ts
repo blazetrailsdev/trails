@@ -292,3 +292,25 @@ describe("URI::RFC2396_Parser#make_regexp", () => {
     expect(re.exec("http://a.example ftp://b.example")?.[0]).toBe("ftp://b.example");
   });
 });
+
+describe("URI::Generic#password=", () => {
+  it("replaces the password of a URI that has a user, an empty one included", () => {
+    const uri = URI.parse("redsi://:s3cret@redis:6379/0");
+    uri.password = "REDACTED";
+    expect(String(uri)).toBe("redsi://:REDACTED@redis:6379/0");
+    const http = URI.parse("http://a:b@h/");
+    http.password = "c";
+    expect(http.userinfo).toBe("a:c");
+  });
+
+  it("raises without a user, for a bad component, and on an opaque URI", () => {
+    const assign = (uri: string, password: string) => () => {
+      URI.parse(uri).password = password;
+    };
+    expect(assign("redis://h", "x")).toThrow(InvalidURIError);
+    expect(assign("redis://h", "x")).toThrow("password component depends user component");
+    expect(assign("redis://u@h", "a@b")).toThrow(InvalidComponentError);
+    expect(assign("redis://u@h", "a@b")).toThrow("bad password component");
+    expect(assign("mailto:a@b", "x")).toThrow("can not set password with opaque");
+  });
+});

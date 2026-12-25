@@ -46,8 +46,7 @@ function nodeBuiltinStubs(): Plugin {
   };
 }
 
-const SERVER_ONLY =
-  /\/node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?(?:websocket-driver|ioredis|pg)\//;
+const SERVER_ONLY = /\/node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?(?:websocket-driver|pg)\//;
 const NO_SERVER_ADAPTER = "\0tab-action-cable-server-adapter";
 
 function tabActionCable(): Plugin {

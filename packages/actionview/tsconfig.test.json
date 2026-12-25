@@ -1,6 +1,7 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
+    "types": ["node"],
     "outDir": "dist-test",
     "paths": {
       "@blazetrails/actionpack": ["../actionpack/lib/index.ts"],

@@ -391,6 +391,8 @@ const alias = {
   "@blazetrails/dalli": path.resolve(__dirname, "packages/dalli/lib/index.ts"),
   "@blazetrails/rack-cache/": path.resolve(__dirname, "packages/rack-cache/lib") + "/",
   "@blazetrails/rack-cache": path.resolve(__dirname, "packages/rack-cache/lib/index.ts"),
+  "@blazetrails/redis-client/": path.resolve(__dirname, "packages/redis-client/lib") + "/",
+  "@blazetrails/redis-client": path.resolve(__dirname, "packages/redis-client/lib/index.ts"),
   "@blazetrails/redis/": path.resolve(__dirname, "packages/redis/lib") + "/",
   "@blazetrails/redis": path.resolve(__dirname, "packages/redis/lib/index.ts"),
   "@blazetrails/rack-attack/": path.resolve(__dirname, "packages/rack-attack/lib") + "/",
@@ -967,6 +969,13 @@ const RUBY_COMPAT_IN_OTHER = ["include", "logger.trails"];
 // `Symbol.hasInstance` on `rbCNumeric` (packages/activesupport/lib/duration.ts:836).
 // Importing it would make tzinfo depend on activesupport, which already depends on
 // tzinfo (packages/activesupport/package.json, tsconfig.json references).
+/** The redis-client suites that need the servers `packages/redis-client/docker-compose.yml` starts. */
+const REDIS_CLIENT_SERVER_TESTS = [
+  "packages/redis-client/test/redis-client.test.ts",
+  "packages/redis-client/test/sentinel/**",
+  "packages/redis-client/test/redis-client/{blocking-call.trails,circuit-breaker,connection,decorator,decorator.trails,middlewares,multi.trails,pooled,ractor,subscriptions}.test.ts",
+];
+
 const RUNTIME_PACKAGES = [
   "addressable",
   "autolink",
@@ -1017,6 +1026,7 @@ const RUNTIME_PACKAGES = [
   "rails-email-validator",
   "rake",
   "redis",
+  "redis-client",
   "responders",
   "rqrcode",
   "rqrcode-core",
@@ -1440,6 +1450,7 @@ export default defineConfig({
             "packages/pundit/test/generators*.test.ts",
             "packages/pundit/test/app/**",
             ...(process.env.REDIS_URL ? [] : ["packages/redis/test/**"]),
+            ...(process.env.REDIS_CLIENT_SERVERS ? [] : REDIS_CLIENT_SERVER_TESTS),
             ...(process.env.MEMCACHE_SERVERS ? [] : ["packages/dalli/test/integration/**"]),
             ...RUBY_COMPAT_IN_OTHER.map((name) => `packages/ruby-compat/test/${name}.test.ts`),
           ],

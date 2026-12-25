@@ -48,7 +48,8 @@
     "@blazetrails/activemodel": "workspace:*",
     "@blazetrails/omniauth": "workspace:*",
     "@blazetrails/rack": "workspace:*",
-    "@blazetrails/trails-tsc": "workspace:*"
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@types/node": "26.6.12"
   },
   "engines": {
     "node": ">=26"

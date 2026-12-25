@@ -5,7 +5,7 @@ import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { rbModName, rbObjClass, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
-import type { Block } from "../client.js";
+import type { Block } from "@blazetrails/redis-client";
 import type { CommandHost, Key } from "../commands.js";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 

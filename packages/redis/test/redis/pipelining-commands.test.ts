@@ -1,10 +1,5 @@
-import {
-  CommandError,
-  Future,
-  FutureNotReady,
-  PipelinedConnection,
-  RedisClientError,
-} from "@blazetrails/redis";
+import { CommandError, Future, FutureNotReady, PipelinedConnection } from "@blazetrails/redis";
+import { RedisClient } from "@blazetrails/redis-client";
 import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
@@ -32,16 +27,7 @@ type MethodMissing = Record<
   (...args: unknown[]) => Future
 >;
 
-const redisClientError = (klass: string) =>
-  class {
-    static [Symbol.hasInstance](error: unknown): boolean {
-      return error instanceof RedisClientError && error.klass === klass;
-    }
-  };
-const RedisClient = {
-  CommandError: redisClientError("RedisClient::CommandError"),
-  WrongTypeError: redisClientError("RedisClient::WrongTypeError"),
-};
+type CommandErrorReply = InstanceType<typeof RedisClient.CommandError>;
 
 describe.runIf(process.env.REDIS_URL)("TestPipeliningCommands", () => {
   const t = new Client();
@@ -154,7 +140,7 @@ describe.runIf(process.env.REDIS_URL)("TestPipeliningCommands", () => {
       third = p.isSadd("foo", 1);
     });
 
-    expect((first.value as RedisClientError).klass).toBe("RedisClient::CommandError");
+    expect((first.value as Error).constructor).toEqual(RedisClient.CommandError);
     expect(second.value).toBe(true);
     expect(third.value).toBe(false);
   });
@@ -185,12 +171,12 @@ describe.runIf(process.env.REDIS_URL)("TestPipeliningCommands", () => {
     });
 
     expect(result[0] instanceof RedisClient.CommandError).toBeTruthy();
-    expect((result[0] as RedisClientError).command).toEqual(["doesnt_exist"]);
+    expect((result[0] as CommandErrorReply).command).toEqual(["doesnt_exist"]);
 
     expect(result[1]).toBe("OK");
 
     expect(result[2] instanceof RedisClient.CommandError).toBeTruthy();
-    expect((result[2] as RedisClientError).command).toEqual(["doesnt_exist_again"]);
+    expect((result[2] as CommandErrorReply).command).toEqual(["doesnt_exist_again"]);
 
     expect(result[3]).toBe("OK");
 
