@@ -2,26 +2,55 @@ import { rbModUndefMethod } from "@blazetrails/ruby-compat/object";
 import { casecmp } from "@blazetrails/ruby-compat/string/case-mapping";
 import { Nokogiri, XML } from "../namespaces.js";
 import type { AttributeDecl } from "./attribute-decl.js";
+import type { ElementDecl } from "./element-decl.js";
+import type { EntityDecl } from "./entity-decl.js";
 import { Node, nokoXmlNodeWrap } from "./node.js";
 
 /** @internal */
 function elementCopier(
   cNode: number,
-  [rbHash, rbDocument]: [Record<string, AttributeDecl>, unknown],
+  [rbHash, rbDocument]: [Record<string, unknown>, unknown],
   cName: string,
 ): void {
   const rbNode = nokoXmlNodeWrap(null, cNode, rbDocument);
 
-  rbHash[cName] = rbNode as AttributeDecl;
+  rbHash[cName] = rbNode;
 }
 
 export class DTD extends Node {
+  /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". */
+  override get elements(): Record<string, ElementDecl> | null {
+    const libxml = Nokogiri.LibXml2!;
+    const dtd = this.pointerId;
+
+    if (!libxml.XmlDtdStruct.elements(dtd)) return null;
+
+    const hash: Record<string, ElementDecl> = Object.create(null);
+
+    libxml.xmlHashScan(libxml.XmlDtdStruct.elements(dtd), elementCopier, [hash, this.document]);
+
+    return hash;
+  }
+
+  get entities(): Record<string, EntityDecl> | null {
+    const libxml = Nokogiri.LibXml2!;
+    const dtd = this.pointerId;
+
+    if (!libxml.XmlDtdStruct.entities(dtd)) return null;
+
+    const hash: Record<string, EntityDecl> = Object.create(null);
+
+    libxml.xmlHashScan(libxml.XmlDtdStruct.entities(dtd), elementCopier, [hash, this.document]);
+
+    return hash;
+  }
+
   /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". */
   override get attributes(): Record<string, AttributeDecl> {
     const libxml = Nokogiri.LibXml2!;
     const dtd = this.pointerId;
 
-    const hash: Record<string, AttributeDecl> = {};
+    const hash: Record<string, AttributeDecl> = Object.create(null);
 
     if (!libxml.XmlDtdStruct.attributes(dtd)) return hash;
 

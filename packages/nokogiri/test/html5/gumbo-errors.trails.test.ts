@@ -11,6 +11,18 @@ const firstInFragment = (html: string, context: string) =>
     (e) => String(e).split("\n")[0],
   );
 
+const BRIEF = [
+  [" ERROR:", ""],
+  [" isn't allowed here. Currently open tags:", " @"],
+  ["Premature end of file. Currently open tags:", "EOF @"],
+  ["Input contains prohibited control code point", "control"],
+  ["Input contains noncharacter", "noncharacter"],
+  ["Character tokens aren't legal here", "characters"],
+  ["Invalid first code point of tag name", "tag name"],
+  ["Expected a doctype token", "doctype"],
+] as const;
+const brief = (error: string) => BRIEF.reduce((e, [from, to]) => e.replace(from, to), error);
+
 describe("gumbo caret diagnostics", () => {
   it("matches nokogiri's messages, columns and carets", () => {
     expect(errors("<!DOCTYPE html><!-->")).toEqual([
@@ -318,6 +330,138 @@ describe("gumbo tree-construction errors", () => {
       "1:18: ERROR: Character tokens aren't legal here",
       "1:24: ERROR: End tag 'b' isn't allowed here. Currently open tags: html, tbody.",
       "1:24: ERROR: End tag 'b' isn't allowed here. Currently open tags: html, tbody.",
+    ]);
+  });
+
+  it.each([
+    [
+      "tr",
+      "<table><caption><table>",
+      "1:1: Start tag 'table' @ html. | 1:8: Start tag 'caption' @ html. | 1:17: Start tag 'table' @ html.",
+    ],
+    ["caption", "</caption>", "1:1: End tag 'caption' @ html."],
+    ["caption", "</table>", "1:1: End tag 'table' @ html."],
+    ["tr", "<caption>", "1:1: Start tag 'caption' @ html."],
+    ["tr", "<col>", "1:1: Start tag 'col' @ html."],
+    ["tr", "<tbody>", "1:1: Start tag 'tbody' @ html."],
+    [
+      "tbody",
+      "<table><td></table><tr></tr></tbody>",
+      "1:1: Start tag 'table' @ html. | 1:8: Start tag 'td' @ html. | 1:12: End tag 'table' @ html, tr, td. | 1:29: End tag 'tbody' @ html.",
+    ],
+    ["tr", "</table>", "1:1: End tag 'table' @ html."],
+    ["td", "</td><td>", "1:1: End tag 'td' @ html. | 1:6: Start tag 'td' @ html."],
+    ["td", "</tr>", "1:1: End tag 'tr' @ html."],
+    [
+      "tbody",
+      "<b><table> x<td>",
+      "1:1: Start tag 'b' @ html. | 1:4: Start tag 'table' @ html, b. | 1:11: characters | 1:12: characters | 1:13: Start tag 'td' @ html, b.",
+    ],
+    [
+      null,
+      "<!DOCTYPE html><table><tr></thead>",
+      "1:27: End tag 'thead' @ html, body, table, tbody, tr. | 1:35: EOF @ html, body, table, tbody, tr.",
+    ],
+    [
+      null,
+      "<!DOCTYPE html><table><tr><td></th></thead>",
+      "1:31: End tag 'th' @ html, body, table, tbody, tr, td. | 1:36: End tag 'thead' @ html, body, table, tbody, tr, td. | 1:44: EOF @ html, body, table, tbody, tr, td.",
+    ],
+  ])(
+    "records a token whose table element is not in table scope: %s %j",
+    (context, html, expected) => {
+      const actual = context === null ? first(html) : firstInFragment(html, context);
+      expect(actual.map(brief).join(" | ")).toBe(expected);
+    },
+  );
+
+  it.each([
+    [
+      null,
+      "<!DOCTYPE html><template><tr></table>",
+      "1:30: End tag 'table' @ html, head, template. | 1:38: EOF @ html, head, template.",
+    ],
+    [
+      "svg",
+      "<table><table>",
+      "1:1: Start tag 'table' @ html. | 1:8: Start tag 'table' @ html, table. | 1:8: Start tag 'table' @ html. | 1:15: EOF @ html, table.",
+    ],
+    [
+      "div",
+      "<template><td><template><th>",
+      "1:29: EOF @ html, template, td, template, th. | 1:29: EOF @ html, template, td.",
+    ],
+    ["svg", "<input></svg>", "1:8: End tag 'svg' @ html, input. | 1:14: EOF @ html, input."],
+    [
+      "table",
+      " <p> \n ",
+      "1:1: characters | 1:2: Start tag 'p' @ html. | 1:5: characters | 1:6: characters | 2:1: characters",
+    ],
+  ])(
+    "records the second error of a token reprocessed in another mode: %s %j",
+    (context, html, expected) => {
+      const actual = context === null ? first(html) : firstInFragment(html, context);
+      expect(actual.map(brief).join(" | ")).toBe(expected);
+    },
+  );
+
+  it.each([
+    [null, "<!DOCTYPE html></></td>", "1:18: Missing end tag name. | 1:16: End tag 'td' @ ."],
+    [
+      null,
+      "<!DOCTYPE html></>\n</><p></p></td>",
+      "1:18: Missing end tag name. | 2:3: Missing end tag name. | 2:11: End tag 'td' @ html, body.",
+    ],
+    ["div", "<![CDATA[z]]>", "1:1: CDATA section outside foreign (SVG or MathML) content."],
+    [
+      "div",
+      "<p aa=1 aa=2><p b b\n>",
+      "1:9: Tag contains multiple attributes with the same name. | 1:19: Tag contains multiple attributes with the same name.",
+    ],
+    ["div", "a<\u0001", "1:3: control U+0001. | 1:3: tag name U+0001. | 1:3: control U+0001."],
+    [
+      "table",
+      "a<\u0001",
+      "1:1: characters | 1:3: control U+0001. | 1:3: tag name U+0001. | 1:3: control U+0001. | 1:2: characters | 1:3: characters",
+    ],
+    [null, "a\u{1FFFE}", "1:2: noncharacter U+1FFFE. | 1:1: doctype"],
+    [
+      "table",
+      "\u{1F600}\u{1FFFE}b",
+      "1:2: noncharacter U+1FFFE. | 1:1: characters | 1:2: characters | 1:3: characters",
+    ],
+    [
+      "table",
+      "<svg>\u0000<![CDATA[\u0001]]>",
+      "1:1: Start tag 'svg' @ html. | 1:6: Input contains unexpected U+0000. | 1:6: Null bytes are not allowed in HTML5 | 1:16: control U+0001. | 1:20: EOF @ html, svg.",
+    ],
+  ])("reports every token at the lexer's start: %s %j", (context, html, expected) => {
+    const actual = context === null ? first(html) : firstInFragment(html, context);
+    expect(actual.map(brief).join(" | ")).toBe(expected);
+  });
+
+  it("builds the same tree whether or not errors are recorded", () => {
+    const tree = (html: string, maxErrors: number) =>
+      HTML5.parse(html, null, null, { maxErrors }).at("body")!.innerHtml();
+    for (const maxErrors of [0, 10]) {
+      expect(tree("<!DOCTYPE html><table><tr></thead><td>x", maxErrors)).toBe(
+        "<table><tbody><tr><td>x</td></tr></tbody></table>",
+      );
+    }
+  });
+
+  it("prints the tag stack past the depth at which parse5 indexes it", () => {
+    const html = "<div>".repeat(70) + "<a><b><table><a></b></table></a></td>";
+    const divs = "div, ".repeat(70);
+    expect(firstInFragment(html, "div")).toEqual([
+      `1:364: ERROR: Start tag 'a' isn't allowed here. Currently open tags: html, ${divs}a, b, table.`,
+      `1:364: ERROR: Start tag 'a' isn't allowed here. Currently open tags: html, ${divs}a, b, table.`,
+      `1:364: ERROR: Start tag 'a' isn't allowed here. Currently open tags: html, ${divs}a, b, table.`,
+      `1:367: ERROR: End tag 'b' isn't allowed here. Currently open tags: html, ${divs}b, table, a.`,
+      `1:367: ERROR: End tag 'b' isn't allowed here. Currently open tags: html, ${divs}b, table, a.`,
+      `1:379: ERROR: End tag 'a' isn't allowed here. Currently open tags: html, ${divs}b.`,
+      `1:383: ERROR: End tag 'td' isn't allowed here. Currently open tags: html, ${divs}b.`,
+      `1:388: ERROR: Premature end of file. Currently open tags: html, ${divs}b.`,
     ]);
   });
 });

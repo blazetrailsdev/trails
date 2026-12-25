@@ -1,3 +1,4 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { include } from "@blazetrails/ruby-compat/include";
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
@@ -26,12 +27,17 @@ export class NodeSet implements Iterable<Node> {
 
   private readonly _list: Node[] = [];
 
+  /** @perf 1200x — PERMANENT */
+  private readonly _pointers = new Set<number>();
+
   constructor(
-    readonly document: unknown,
+    public document: unknown,
     list: Node[] = [],
+    block?: (nodeSet: NodeSet) => void,
   ) {
     (document as Document).decorate(this);
-    for (const x of list) this._list.push(x);
+    for (const x of list) this.push(x);
+    if (block) block(this);
   }
 
   first(): Node | null;
@@ -240,7 +246,7 @@ export class NodeSet implements Iterable<Node> {
       );
       if (!skip) list.push(n2);
     }
-    return new NodeSet(this.document, list);
+    return nokoXmlNodeSetWrap(list, this.document);
   }
 
   deconstruct(): Node[] {
@@ -248,18 +254,33 @@ export class NodeSet implements Iterable<Node> {
   }
 
   push(node: Node): this {
-    if (
-      !this._list.some((n1) =>
-        n1 instanceof Namespace && node instanceof Namespace
-          ? n1._node.owner === node._node.owner && n1.prefix === node.prefix
-          : n1.pointerId === node.pointerId,
+    checkNodeSetNodeType(node);
+
+    if (node instanceof Namespace) {
+      if (
+        !this._list.some(
+          (n1) =>
+            n1 instanceof Namespace &&
+            n1._node.owner === node._node.owner &&
+            n1.prefix === node.prefix,
+        )
       )
-    )
+        this._list.push(node);
+      return this;
+    }
+
+    const cNode = node.pointerId;
+    if (!this._pointers.has(cNode)) {
+      this._pointers.add(cNode);
       this._list.push(node);
+    }
     return this;
   }
 
   delete(node: Node): Node | null {
+    checkNodeSetNodeType(node);
+
+    if (!(node instanceof Namespace) && !this._pointers.has(node.pointerId)) return null;
     const i = this._list.findIndex((n1) =>
       n1 instanceof Namespace && node instanceof Namespace
         ? n1._node.owner === node._node.owner && n1.prefix === node.prefix
@@ -267,6 +288,7 @@ export class NodeSet implements Iterable<Node> {
     );
     if (i === -1) return null;
     this._list.splice(i, 1);
+    if (!(node instanceof Namespace)) this._pointers.delete(node.pointerId);
     return node;
   }
 
@@ -295,6 +317,27 @@ export class NodeSet implements Iterable<Node> {
   toA(): Node[] {
     return [...this._list];
   }
+}
+
+/** @internal */
+function checkNodeSetNodeType(node: unknown): void {
+  if (!(node instanceof XML.Node || node instanceof Namespace)) {
+    throw new ArgumentError("node must be a Nokogiri::XML::Node or Nokogiri::XML::Namespace");
+  }
+}
+
+/** @internal */
+export function nokoXmlNodeSetWrap(cNodeSet: Node[], document: unknown): NodeSet {
+  const rbNodeSet = Object.assign(Object.create(NodeSet.prototype) as NodeSet, {
+    _list: cNodeSet,
+    _pointers: new Set(
+      cNodeSet.filter((node) => !(node instanceof Namespace)).map((node) => node.pointerId),
+    ),
+    document,
+  });
+  if (document != null) (document as Document).decorate(rbNodeSet);
+
+  return rbNodeSet;
 }
 
 NodeSet.prototype.set = NodeSet.prototype.attr;

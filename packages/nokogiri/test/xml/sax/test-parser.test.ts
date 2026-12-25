@@ -703,16 +703,14 @@ describe("TestCase", () => {
           await Tempfile.create(undefined, undefined, async (io) => {
             io.write("local-contents");
             io.close();
-            const { XmlBufferInputProvider, xmlRegisterInputProvider } = Nokogiri.LibXml2!;
-            const contents = await File.binreadAsync(io.path()!);
-            const provider = new XmlBufferInputProvider({ [io.path()!]: contents });
-            xmlRegisterInputProvider(provider);
             const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE doc [
   <!ENTITY local SYSTEM "${io.path()}">
 ]>
 <doc><foo>&local;</foo><foo>&local;</foo></doc>\n`;
-            parser.parse(xml, (pc) => (pc.replaceEntities = true));
-            provider.removeBuffer(io.path()!);
+            await Nokogiri.LibXml2!.preloadInputFile(
+              () => parser.parse(xml, (pc) => (pc.replaceEntities = true)),
+              io.path()!,
+            );
           });
 
           expect(parser.document.errors).toHaveLength(0);

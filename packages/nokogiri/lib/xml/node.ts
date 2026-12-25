@@ -15,6 +15,7 @@ import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { include, type Included, rbObjClone, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import {
+  rbBuiltinClassName,
   rbModName,
   rbObjClass,
   rbObjClassname,
@@ -31,7 +32,7 @@ import type { Document } from "./document.js";
 import type { DocumentFragment } from "./document-fragment.js";
 import type { ParseOptions } from "./parse-options.js";
 import { Namespace } from "./namespace.js";
-import { NodeSet } from "./node-set.js";
+import { nokoXmlNodeSetWrap, NodeSet } from "./node-set.js";
 import { Node as PPNode } from "./pp/node.js";
 import { SaveOptions } from "./node/save-options.js";
 import * as Searchable from "./searchable.js";
@@ -670,7 +671,7 @@ export class Node {
       result.push(nokoXmlNodeWrap(null, child, this.document));
       child = libxml.XmlTreeCommonStruct.next(child);
     }
-    return new NodeSet(this.document, result as Html5Node[]);
+    return nokoXmlNodeSetWrap(result as Html5Node[], this.document);
   }
 
   dup(level = 1, newParentDoc: unknown = this.document): this {
@@ -710,9 +711,9 @@ export class Node {
   }
 
   get elementChildren(): NodeSet {
-    return new NodeSet(
-      this.document,
+    return nokoXmlNodeSetWrap(
       this.children.toA().filter((child) => child.isElement()),
+      this.document,
     );
   }
 
@@ -1441,6 +1442,11 @@ export function nokoXmlDocumentPinNamespace(ns: number, rbDocument: unknown): vo
 
 /** @internal */
 export function nokoXmlDocumentUnwrap(rbDocument: Document): object {
+  if (!(rbDocument instanceof XML.Document)) {
+    const type =
+      (rbDocument as unknown) instanceof Node ? "xmlNode" : rbBuiltinClassName(rbDocument);
+    throw new TypeError(`wrong argument type ${type} (expected xmlDoc)`);
+  }
   const cDocument = (rbDocument as unknown as { _doc?: object | null })._doc;
   if (cDocument == null) {
     throw new RuntimeError(
@@ -1451,7 +1457,7 @@ export function nokoXmlDocumentUnwrap(rbDocument: Document): object {
 }
 
 /** @internal */
-export const nodeCaches = new WeakMap<object, Map<number | object, Node>>();
+export const nodeCaches = new WeakMap<object, Map<number | object, Node | Namespace>>();
 
 /** @internal */
 export function nokoXmlNodeWrap(
@@ -1470,7 +1476,7 @@ export function nokoXmlNodeWrap(
   const nodeHasADocument = rbDocument !== null;
 
   const rbNode = nodeHasADocument ? nodeCaches.get(rbDocument as object)?.get(cNode) : undefined;
-  if (rbNode !== undefined) return rbNode;
+  if (rbNode !== undefined) return rbNode as Node;
 
   if (rbClass == null) {
     switch (type) {
@@ -1534,8 +1540,15 @@ export function nokoXmlNodeWrap(
 
 /** @internal */
 export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Namespace {
+  const nodeHasADocument = cDocument != null;
+
+  let rbNamespace = nodeHasADocument
+    ? (nodeCaches.get(cDocument as object)?.get(cNamespace) as Namespace | undefined)
+    : undefined;
+  if (rbNamespace !== undefined) return rbNamespace;
+
   const libxml = Nokogiri.LibXml2!;
-  return new Namespace(
+  rbNamespace = new Namespace(
     {
       prefix: libxml.XmlNsStruct.prefix(cNamespace) || null,
       href: libxml.XmlNsStruct.href(cNamespace),
@@ -1543,6 +1556,13 @@ export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Na
     },
     cDocument,
   );
+  if (nodeHasADocument) {
+    let rbNodeCache = nodeCaches.get(cDocument as object);
+    if (rbNodeCache === undefined) nodeCaches.set(cDocument as object, (rbNodeCache = new Map()));
+    rbNodeCache.set(cNamespace, rbNamespace);
+  }
+
+  return rbNamespace;
 }
 
 include(Node, PPNode);

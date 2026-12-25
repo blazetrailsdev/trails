@@ -99,8 +99,10 @@ export class ParserContext {
     }
 
     const libxml = Nokogiri.LibXml2!;
-    await libxml.preloadInputFile(stringValueCStr(rbPath));
-    const cContext = libxml.xmlCreateFileParserCtxt(stringValueCStr(rbPath));
+    const cContext = await libxml.preloadInputFile(
+      () => libxml.xmlCreateFileParserCtxt(stringValueCStr(rbPath)),
+      stringValueCStr(rbPath),
+    );
     if (!cContext) throw new RuntimeError("failed to create xml sax parser context");
 
     nokoXmlSaxParserContextSetEncoding(cContext, rbEncoding);
