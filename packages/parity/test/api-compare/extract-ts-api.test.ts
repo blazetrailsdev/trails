@@ -3880,6 +3880,12 @@ describe("extractFromProgram — include() detection", () => {
     });
     const methods = info.classes["one.ts:One"].instanceMethods.map((m) => m.name);
     expect(methods.sort()).toEqual(["attachment", "methodMissing", "respondToMissing"]);
+    const params = (name: string) =>
+      info.classes["one.ts:One"].instanceMethods
+        .find((m) => m.name === name)
+        ?.params.map((p) => `${p.name}: ${p.kind}`);
+    expect(params("methodMissing")).toEqual(["method: required", "args: rest"]);
+    expect(params("respondToMissing")).toEqual(["name: required", "includePrivate: optional"]);
   });
 
   it("does not record a SCREAMING_SNAKE method-table constant as a module", () => {

@@ -1,12 +1,33 @@
 import path from "path-browserify";
 import ts from "typescript-5";
-import packageUrls from "virtual:trails-package-urls";
 
-export const PACKAGES: Readonly<Record<string, string>> = packageUrls;
+export function packageShim(
+  packages: Readonly<Record<string, string>>,
+  name: string,
+): string | null {
+  return Object.hasOwn(packages, name) ? `export * from ${JSON.stringify(packages[name])};` : null;
+}
 
-export function packageShim(name: string): string | null {
-  const url = PACKAGES[name];
-  return url === undefined ? null : `export * from ${JSON.stringify(url)};`;
+export function importSpecifiers(source: string): { spec: string; start: number; end: number }[] {
+  const file = ts.createSourceFile("module.js", source, ts.ScriptTarget.ESNext);
+  const found: { spec: string; start: number; end: number }[] = [];
+  const visit = (node: ts.Node): void => {
+    const specifier =
+      ts.isImportDeclaration(node) || ts.isExportDeclaration(node)
+        ? node.moduleSpecifier
+        : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
+          ? node.arguments[0]
+          : undefined;
+    if (specifier && ts.isStringLiteralLike(specifier))
+      found.push({
+        spec: specifier.text,
+        start: specifier.getStart(file) + 1,
+        end: specifier.end - 1,
+      });
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found.sort((a, b) => b.start - a.start);
 }
 
 export function transpile(
@@ -15,6 +36,7 @@ export function transpile(
   pkgBase: string,
   generationOf: ((path: string) => number | undefined) | null = null,
   resolveFile: (path: string) => string | null = () => null,
+  reloadedPackage: (name: string) => string | null = () => null,
 ): string {
   const { outputText } = ts.transpileModule(source, {
     fileName,
@@ -26,10 +48,8 @@ export function transpile(
       inlineSources: true,
     },
   });
-  const { importedFiles } = ts.preProcessFile(outputText, true, false);
   let out = outputText;
-  for (const { fileName: spec, pos } of importedFiles.toSorted((a, b) => b.pos - a.pos)) {
-    const start = pos + 1;
+  for (const { spec, start, end } of importSpecifiers(outputText)) {
     if (spec.startsWith(".") || spec.startsWith("/")) {
       const [bare, query = ""] = spec.split("?", 2);
       const raw = path.resolve(path.dirname(fileName), bare);
@@ -40,10 +60,11 @@ export function transpile(
       if (generation !== undefined) params.set("zeitwerk", String(generation));
       if (target === bare && generation === undefined) continue;
       const search = params.size ? `?${params}` : "";
-      out = `${out.slice(0, start)}${target}${search}${out.slice(start + spec.length)}`;
+      out = `${out.slice(0, start)}${target}${search}${out.slice(end)}`;
       continue;
     }
-    out = `${out.slice(0, start)}${pkgBase}${encodeURIComponent(spec)}${out.slice(start + spec.length)}`;
+    const target = reloadedPackage(spec) ?? `${pkgBase}${encodeURIComponent(spec)}`;
+    out = `${out.slice(0, start)}${target}${out.slice(end)}`;
   }
   return out;
 }

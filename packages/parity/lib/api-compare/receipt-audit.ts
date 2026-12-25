@@ -41,6 +41,7 @@ import {
 } from "./extra-surface.js";
 import { classifyReason } from "./missing-rails-call-tags.js";
 import { loadLedgerScope, renderSkipped, skipLedgered } from "./bump-ledger.js";
+import { unreadableArtifactsMessage } from "./gate-regen.js";
 
 export const description = "audit the receipts no gate examines (--gate fails on findings)";
 
@@ -232,13 +233,31 @@ async function readJson<T>(file: string): Promise<T | null> {
   }
 }
 
+const CALL_ARTIFACTS = ["call-mismatches.json", "call-arg-mismatches.json"];
+
 export async function main(argv: readonly string[]): Promise<void> {
   const pkgAt = argv.indexOf("--package");
   const filterPkg = pkgAt === -1 ? null : (argv[pkgAt + 1] ?? null);
   const gate = argv.includes("--gate");
+  const inputs = ["rails-api.json", "ts-api.json", ...CALL_ARTIFACTS];
+  const unreadable = gate
+    ? await unreadableArtifactsMessage(
+        "receipt-audit",
+        inputs.map((f) => path.join(OUTPUT_DIR, f)),
+        process.env,
+      )
+    : null;
+  if (unreadable !== null) {
+    console.error(unreadable);
+    process.exitCode = 1;
+    return;
+  }
   const ruby = await readJson<ApiManifest>("rails-api.json");
   const ts = await readJson<ApiManifest>("ts-api.json");
-  if (ruby === null || ts === null) {
+  const callArtifacts = await Promise.all(
+    CALL_ARTIFACTS.map((file) => readJson<CallTagArtifact>(file)),
+  );
+  if (ruby === null || ts === null || (gate && callArtifacts.includes(null))) {
     console.error("Missing manifests. Run `pnpm parity:api --calls` first.");
     if (gate) process.exitCode = 1;
     return;
@@ -246,13 +265,8 @@ export async function main(argv: readonly string[]): Promise<void> {
   const coveringNothing = receiptsCoveringNothing(ruby, ts, filterPkg);
   const unverifiable = unverifiableReceipts(ts, await readSources(ts, filterPkg));
   const ledger = await loadLedgerScope();
-  const [callTags, argTags] = await Promise.all(
-    ["call-mismatches.json", "call-arg-mismatches.json"].map(async (file) =>
-      skipLedgered(
-        callTagsSuppressingNothing((await readJson<CallTagArtifact>(file)) ?? {}, filterPkg),
-        ledger.tsName,
-      ),
-    ),
+  const [callTags, argTags] = callArtifacts.map((artifact) =>
+    skipLedgered(callTagsSuppressingNothing(artifact ?? {}, filterPkg), ledger.tsName),
   );
   const [calls, args] = [callTags.counted, argTags.counted];
   console.log(renderSkipped("receipt-audit", callTags.skipped.length + argTags.skipped.length));

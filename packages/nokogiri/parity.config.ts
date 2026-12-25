@@ -53,7 +53,6 @@ export default {
     },
     { testFile: "/html4/test_builder.rb", package: "nokogiri", reason: NOT_CALLED },
     { testFile: "/html4/test_comments.rb", package: "nokogiri", reason: NOT_YET_PORTED },
-    { testFile: "/html4/test_document.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/html4/test_named_characters.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/html4/test_node.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/html4/test_node_encoding.rb", package: "nokogiri", reason: NOT_YET_PORTED },

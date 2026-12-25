@@ -2175,4 +2175,20 @@ export const SOURCES: readonly UpstreamSource[] = [
       },
     ],
   },
+  {
+    name: "sanitize",
+    origin: {
+      type: "git",
+      url: "https://github.com/rgrove/sanitize.git",
+      ref: "v7.0.4",
+    },
+    packages: [
+      {
+        name: "sanitize",
+        libPath: "lib/sanitize",
+        libEntryFile: "lib/sanitize.rb",
+        testPath: "test",
+      },
+    ],
+  },
 ];

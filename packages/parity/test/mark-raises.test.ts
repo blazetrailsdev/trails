@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { counters, isReceipted, main, raises } from "../lib/mark-raises.js";
 
 const SURFACE = "packages/a/parity/extra-surface-mark.json";
+const PREDICATES = "packages/a/parity/predicate-kind-mark.json";
+const THROWS = "packages/a/parity/arm-throw-mark.json";
 const UNREVIEWED = "packages/a/parity/call-mismatches-unreviewed/a/x/y.json";
 
 describe("counters", () => {
@@ -26,6 +28,54 @@ describe("raises", () => {
     expect(raises(SURFACE, base, { a: { novel: 2, total: 5 }, added: 9 })).toEqual([
       { register: SURFACE, key: "a.novel", base: 1, current: 2 },
     ]);
+  });
+});
+
+describe("raises, for a key the base lacks", () => {
+  it("flags a row where the gate holds a package with none at 0", () => {
+    const raise = { register: PREDICATES, key: "b", base: 0, current: 5 };
+    expect(raises(PREDICATES, { a: 1 }, { a: 1, b: 5, c: 0 })).toEqual([raise]);
+    expect(raises(PREDICATES, { gone: 9 }, { b: 5 })).toEqual([raise]);
+    expect(raises(PREDICATES, {}, { b: 5 })).toEqual([raise]);
+    expect(raises(UNREVIEWED, {}, { max: 1 })).toEqual([
+      { register: UNREVIEWED, key: "max", base: 0, current: 1 },
+    ]);
+  });
+
+  const base = { a: { total: 5, byFile: { "x.rb": 3, "y.rb": 2 } } };
+  const added = (key: string, current: number) => ({ register: THROWS, key, base: 0, current });
+
+  it("flags a file's row in a package the register holds, unless the file moved", () => {
+    const stays = { "x.rb": 3, "y.rb": 2 };
+    expect(raises(THROWS, base, { a: { total: 5, byFile: { ...stays, "z.rb": 1 } } })).toEqual([
+      added("a.byFile.z.rb", 1),
+    ]);
+    expect(raises(THROWS, base, { a: { total: 5, byFile: { "new.rb": 3, "y.rb": 2 } } })).toEqual(
+      [],
+    );
+    expect(raises(THROWS, base, { a: { total: 5, byFile: { "x.rb": 3, "new.rb": 1 } } })).toEqual(
+      [],
+    );
+    expect(raises(THROWS, base, { a: { total: 5, byFile: { "x.rb": 3, "new.rb": 3 } } })).toEqual([
+      added("a.byFile.new.rb", 3),
+    ]);
+  });
+
+  it("lets a file that left stand for one new file alone, of its own package", () => {
+    const split = { a: { total: 5, byFile: { "y.rb": 2, "p.rb": 2, "q.rb": 1 } } };
+    expect(raises(THROWS, base, split)).toEqual([added("a.byFile.q.rb", 1)]);
+    const two = { ...base, b: { total: 1, byFile: {} } };
+    const crossed = {
+      a: { total: 2, byFile: { "y.rb": 2 } },
+      b: { total: 1, byFile: { "x.rb": 1 } },
+    };
+    expect(raises(THROWS, two, crossed)).toEqual([added("b.byFile.x.rb", 1)]);
+  });
+
+  it("passes a package enrolled where the gate demands its row", () => {
+    const enrolled = { ...base, b: { total: 4, byFile: { "z.rb": 4 } } };
+    expect(raises(THROWS, base, enrolled)).toEqual([]);
+    expect(raises(SURFACE, {}, { b: { novel: 1, total: 9 } })).toEqual([]);
   });
 });
 
@@ -92,12 +142,20 @@ describe("main", () => {
     await expect(gate()).rejects.toThrow(`${UNREVIEWED} max: 2 → 3`);
   });
 
+  it("reads a register file the base lacks from 0, and takes a receipt for it", async () => {
+    await write(PREDICATES, { actioncontroller: 5 });
+    await commit("hand edit");
+    await expect(gate()).rejects.toThrow(`${PREDICATES} actioncontroller: 0 → 5`);
+    await commit(`enroll\n\nRaises-mark: ${PREDICATES} actioncontroller 5 first measured`);
+    await expect(gate()).resolves.toContain(`receipted: ${PREDICATES} actioncontroller: 0 → 5`);
+  });
+
   it("passes a lowered counter, a new key or register, and a removed one", async () => {
     await write(SURFACE, { a: { novel: 0, total: 6 }, c: { novel: 7 } });
     await write("packages/c/parity/arm-throw-mark.json", { c: { total: 5 } });
     await rm(path.join(root, UNREVIEWED));
     await commit("tighten");
-    await expect(gate()).resolves.toContain("mark gate: OK (1 register(s) changed");
+    await expect(gate()).resolves.toContain("mark gate: OK (2 register(s) changed");
   });
 
   it("reads no fixture's mark", async () => {

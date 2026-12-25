@@ -140,9 +140,24 @@ importers:
 
   examples/browser-sqlite:
     dependencies:
+      '@blazetrails/actioncable':
+        specifier: workspace:*
+        version: link:../../packages/actioncable
+      '@blazetrails/actionmailer':
+        specifier: workspace:*
+        version: link:../../packages/actionmailer
       '@blazetrails/actionpack':
         specifier: workspace:*
         version: link:../../packages/actionpack
+      '@blazetrails/actionview':
+        specifier: workspace:*
+        version: link:../../packages/actionview
+      '@blazetrails/activejob':
+        specifier: workspace:*
+        version: link:../../packages/activejob
+      '@blazetrails/activemodel':
+        specifier: workspace:*
+        version: link:../../packages/activemodel
       '@blazetrails/activerecord':
         specifier: workspace:*
         version: link:../../packages/activerecord
@@ -155,9 +170,15 @@ importers:
       '@blazetrails/date':
         specifier: workspace:*
         version: link:../../packages/date
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../../packages/ruby-compat
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../../packages/trailties
+      '@blazetrails/turbo':
+        specifier: workspace:*
+        version: link:../../packages/turbo
     devDependencies:
       '@blazetrails/activerecord-cli':
         specifier: workspace:*
@@ -2750,6 +2771,9 @@ importers:
       '@blazetrails/rack':
         specifier: workspace:*
         version: link:../rack
+      '@blazetrails/trails-i18n':
+        specifier: workspace:*
+        version: link:../trails-i18n
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../trailties
@@ -3314,6 +3338,16 @@ importers:
       yaml:
         specifier: ^2.8.3
         version: 2.9.1
+
+  packages/sanitize:
+    dependencies:
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
 
   packages/solid-cable:
     dependencies:
@@ -4044,12 +4078,21 @@ importers:
 
   packages/website:
     dependencies:
+      '@blazetrails/actioncable':
+        specifier: workspace:*
+        version: link:../actioncable
+      '@blazetrails/actionmailer':
+        specifier: workspace:*
+        version: link:../actionmailer
       '@blazetrails/actionpack':
         specifier: workspace:*
         version: link:../actionpack
       '@blazetrails/actionview':
         specifier: workspace:*
         version: link:../actionview
+      '@blazetrails/activejob':
+        specifier: workspace:*
+        version: link:../activejob
       '@blazetrails/activemodel':
         specifier: workspace:*
         version: link:../activemodel
@@ -4083,6 +4126,9 @@ importers:
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../trailties
+      '@blazetrails/turbo':
+        specifier: workspace:*
+        version: link:../turbo
       '@fontsource-variable/fira-code':
         specifier: 5.3.1
         version: 5.3.1
@@ -4427,6 +4473,9 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../../packages/ruby-compat
+      '@blazetrails/sanitize':
+        specifier: workspace:*
+        version: link:../../packages/sanitize
       '@blazetrails/solid-cable':
         specifier: workspace:*
         version: link:../../packages/solid-cable

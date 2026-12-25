@@ -1403,7 +1403,7 @@ function resolveEvalCallbackCalls(tsCalls: readonly string[], drop: boolean): st
 export interface TsPortedWithArgsMaps {
   /**
    * Every signature seen for a TS name, from THIS package only — no dep
-   * packages. Arity's pool is global (see `tsParamsByName` in main); this gate's
+   * packages. Arity's pool is package-wide (see `tsParamsByName` in main); this gate's
    * must not be widened back to match it.
    */
   paramsByNameInPkg: Map<string, ParamInfo[][]>;
@@ -4939,14 +4939,14 @@ function compareUnder(
     const tsMethodsByFile = new Map<string, Set<string>>();
 
     // Param side-map for the advisory arity check (tsMethodsByFile carries only
-    // names): every signature seen for a TS name, GLOBAL across this package and
-    // its deps (populated below) by design. The
+    // names): every signature this package has for a TS name, by design. The
     // mixin convention (docs/porting/modules.md `static x = x`) puts a method's real signature
     // in its source file while the aggregator class Ruby maps to holds only a
     // 0-arg re-export binding (`_writeAttribute: ReadonlyAttributes._write…`);
     // pooling all signatures and matching ANY (see matchArityAgainst) finds the
     // true arity and keeps those bindings/overloads from false-positiving.
     const tsParamsByName = new Map<string, ParamInfo[][]>();
+    const tsInheritedDepParams = new Map<string, Map<string, ParamInfo[][]>>();
     const tsBlockSigsByFileName = new Map<string, Map<string, ParamInfo[][]>>();
     const tsBlockSigsByFileOwnerName = new Map<string, Map<string, ParamInfo[][]>>();
     // The package-only signature populations the calls-parity ported-with-args
@@ -5020,8 +5020,7 @@ function compareUnder(
     const tsBodiedOwnersByFileName = new Map<string, Map<string, Set<string>>>();
     const tsAliasNamesByFileName = new Map<string, Set<string>>();
     const tsAdmitsBooleanByFileName = new Map<string, Map<string, (boolean | undefined)[]>>();
-    // Same call-sets unioned by NAME across this package and its deps (the same
-    // scope tsParamsByName uses). Consulted ONLY by the delegation-transparency
+    // Same call-sets unioned by NAME across this package and its deps. Consulted ONLY by the delegation-transparency
     // gate (see effectiveTsCalls), never as the primary population — the
     // per-file scoping above is what keeps same-named methods on unrelated
     // classes from cross-satisfying.
@@ -5134,10 +5133,12 @@ function compareUnder(
           tsWriterOwnersByFileName.set(file, writerOwners);
         }
       }
-      const sigs = tsParamsByName.get(m.name) ?? [];
-      sigs.push(arityParams(m));
-      tsParamsByName.set(m.name, sigs);
-      if (scope === "package") recordTsPortedWithArgs(portedWithArgsMaps, m, file, owner);
+      if (scope === "package") {
+        const sigs = tsParamsByName.get(m.name) ?? [];
+        sigs.push(arityParams(m));
+        tsParamsByName.set(m.name, sigs);
+        recordTsPortedWithArgs(portedWithArgsMaps, m, file, owner);
+      }
       if (scope === "dep" && !isTestHelperFile(file)) {
         tsParamsByNameInDeps.set(m.name, [
           ...(tsParamsByNameInDeps.get(m.name) ?? []),
@@ -5324,10 +5325,6 @@ function compareUnder(
       }
     }
 
-    // Also pool signatures from dep packages: the inherited-method walk below
-    // adds dep-parent method NAMES to tsMethodsByFile (so a Ruby method can
-    // match an inherited dep method), and without the signature here its arity
-    // would be silently skipped. Matching is unchanged; only the pool grows.
     for (const depKey of depKeysOf(pkg)) {
       const depPkg = depPackageOf(ts, depKey);
       if (!depPkg) continue;
@@ -5372,31 +5369,40 @@ function compareUnder(
           (c) => entityPackages.get(c),
         );
 
-      const inheritedCache = new Map<string, Set<string>>();
-      const getInherited = (entity: ClassInfo, visited: Set<string>): Set<string> => {
+      const inheritedCache = new Map<string, Map<string, ParamInfo[][]>>();
+      const getInherited = (
+        entity: ClassInfo,
+        visited: Set<string>,
+      ): Map<string, ParamInfo[][]> => {
         const key = entityKey(entity);
         const cached = inheritedCache.get(key);
         if (cached) return cached;
-        if (visited.has(key)) return new Set();
+        if (visited.has(key)) return new Map();
         visited.add(key);
 
-        const methods = new Set<string>();
+        const methods = new Map<string, ParamInfo[][]>();
+        const foreign = foreignEntities.has(entity);
         for (const m of [...entity.instanceMethods, ...entity.classMethods]) {
-          if (tsShouldInclude(m)) methods.add(m.name);
+          if (!tsShouldInclude(m)) continue;
+          methods.set(m.name, [
+            ...(methods.get(m.name) ?? []),
+            ...(foreign ? [arityParams(m)] : []),
+          ]);
         }
+        const inherit = (parent: ClassInfo): void => {
+          for (const [name, sigs] of getInherited(parent, visited)) {
+            methods.set(name, [...(methods.get(name) ?? []), ...sigs]);
+          }
+        };
 
         if (entity.superclass) {
           const parent = resolveParent(entity.superclass, entity.file || "", entity.superclassFile);
-          if (parent) {
-            for (const m of getInherited(parent, visited)) methods.add(m);
-          }
+          if (parent) inherit(parent);
         }
 
         for (const ext of entity.extends || []) {
           const parent = resolveParent(ext, entity.file || "", entity.extendsFiles?.[ext]);
-          if (parent) {
-            for (const m of getInherited(parent, visited)) methods.add(m);
-          }
+          if (parent) inherit(parent);
         }
 
         inheritedCache.set(key, methods);
@@ -5407,10 +5413,13 @@ function compareUnder(
         if (!entity.file || isFixture(entity)) continue;
         const allMethods = getInherited(entity, new Set());
         const fileMethods = tsMethodsByFile.get(entity.file) || new Set();
-        for (const m of allMethods) {
-          fileMethods.add(m);
+        const inherited = tsInheritedDepParams.get(entity.file) ?? new Map<string, ParamInfo[][]>();
+        for (const [name, sigs] of allMethods) {
+          fileMethods.add(name);
+          inherited.set(name, [...(inherited.get(name) ?? []), ...sigs]);
         }
         tsMethodsByFile.set(entity.file, fileMethods);
+        tsInheritedDepParams.set(entity.file, inherited);
       }
 
       ambiguousParentCount = ambiguousParents.size;
@@ -6553,7 +6562,10 @@ function compareUnder(
             ? (ownerSigs ?? [])
             : (tsParamsByFileNameInPkg.get(tsFile)?.get(tsName) ?? [])
           ).filter((sig) => !tsWriterSigs.has(sig)),
-          tsParamsByName.get(tsName) ?? [],
+          [
+            ...(tsParamsByName.get(tsName) ?? []),
+            ...(tsInheritedDepParams.get(tsFile)?.get(tsName) ?? []),
+          ],
           /(^|\/)core_ext\//.test(rubyFile),
         );
         if (candidates.length === 0) return;
@@ -6668,6 +6680,8 @@ function compareUnder(
         }
         if (candidates.every((c) => shouldSkipArity(rubyParams, c))) return;
         const verdict = matchArityAgainst(rubyParams, candidates);
+        const runsHook = COPY_HOOKS.get(rubyName)?.includes(tsName) === true;
+        if (runsHook && !verdict.matched && verdict.tsRange.max === 0) return;
         arityCompared++;
         if (verdict.matched) return;
         arityMismatches.push({

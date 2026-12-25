@@ -53,6 +53,7 @@
   "rotp",
   "rqrcode",
   "rqrcode-core",
+  "sanitize",
   "solid-cable",
   "solid-cache",
   "solid-queue",

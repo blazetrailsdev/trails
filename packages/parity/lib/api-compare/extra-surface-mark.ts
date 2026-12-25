@@ -213,6 +213,7 @@ export const ROWLESS_PACKAGES = trailsOnly([
   "responders",
   "pundit",
   "rotp",
+  "sanitize",
   "devise",
   "devise-i18n",
   "trails-i18n",

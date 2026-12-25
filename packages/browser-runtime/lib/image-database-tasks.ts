@@ -3,6 +3,11 @@ import { SQLiteDatabaseTasks } from "@blazetrails/activerecord/tasks/sqlite-data
 import { IMAGE_TABLES } from "./app-image.ts";
 
 export class ImageDatabaseTasks extends SQLiteDatabaseTasks {
+  override async create(): ReturnType<SQLiteDatabaseTasks["create"]> {
+    await this.establishConnection();
+    return this.connection();
+  }
+
   override async drop(): Promise<void> {
     const connection = await Base.connectionPool().leaseConnection();
     const views = (await connection.views()).filter((view) => !IMAGE_TABLES.includes(view));

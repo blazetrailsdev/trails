@@ -1,0 +1,55 @@
+{
+  "name": "@blazetrails/sanitize",
+  "version": "0.1.0-alpha0.18",
+  "description": "Allowlist-based HTML and CSS sanitizer for Trails, mirroring the sanitize gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/sanitize"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/sanitize#readme",
+  "type": "module",
+  "main": "dist/sanitize.js",
+  "types": "dist/sanitize.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/sanitize.d.ts",
+      "default": "./dist/sanitize.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "sanitize",
+      "ref": "v7.0.4",
+      "sha": "7ad92b24bef767f68be5b1b064a78064b8533318"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

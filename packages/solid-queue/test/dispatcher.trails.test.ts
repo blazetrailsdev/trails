@@ -1,6 +1,6 @@
-import { rbFSleep as sleep } from "@blazetrails/ruby-compat";
-import { Event } from "@blazetrails/ruby-compat/concurrent/event";
-import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { TopLevel, constSet, rbFSleep as sleep } from "@blazetrails/ruby-compat";
+import { specType } from "@blazetrails/activesupport/testing/autorun";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import "./support/dummy-application.js";
 import "./test-helper.js";
 import {
@@ -8,10 +8,24 @@ import {
   setPermanentConnectionCheckout,
 } from "@blazetrails/activerecord/active-record";
 import { seconds } from "@blazetrails/activesupport";
-import { Dispatcher, Job, Process, Semaphore, SolidQueueAdapter, Worker } from "../lib/index.js";
+import {
+  BlockedExecution,
+  Dispatcher,
+  Job,
+  Process,
+  SolidQueueAdapter,
+  Worker,
+} from "../lib/index.js";
 import { ApplicationJob } from "./support/application-job.js";
 import { AddToBufferJob, JobBuffer } from "./support/add-to-buffer-job.js";
 import { loadAppSchema } from "./support/queue-schema.js";
+
+class DispatcherTeardownTest extends specType("DispatcherTeardownTest") {
+  static {
+    (this as unknown as { useTransactionalTests: boolean }).useTransactionalTests = false;
+  }
+}
+constSet(TopLevel, "DispatcherTeardownTest", DispatcherTeardownTest);
 
 describe("SolidQueue::Dispatcher (trails)", () => {
   let oldPermanentConnectionCheckout: ReturnType<typeof permanentConnectionCheckout>;
@@ -49,36 +63,31 @@ describe("SolidQueue::Dispatcher (trails)", () => {
       await dispatcher.stop();
     }
   });
+});
 
-  it("a maintenance run that outlives stop holds no connection when the test ends", async () => {
-    const pool = Semaphore.connectionPool();
-    const unpin = pool.unpinConnectionBang.bind(pool);
-    const unpinned = new Event();
-    const leased = new Event();
-    const running = new Event();
-    onTestFinished(() => {
-      vi.restoreAllMocks();
-      expect([unpinned.isSet(), leased.isSet()]).toEqual([true, true]);
-    });
-    vi.spyOn(Semaphore, "expired").mockReturnValueOnce({
-      inBatches: async () => {
-        running.set();
-        await unpinned.wait(0.5);
-        await Semaphore.leaseConnection();
-        leased.set();
-        await sleep(0.2);
-      },
-    } as unknown as ReturnType<typeof Semaphore.expired>);
-    vi.spyOn(pool, "unpinConnectionBang").mockImplementationOnce(async () => {
-      const clean = await unpin();
-      unpinned.set();
-      await leased.wait();
-      return clean;
-    });
+describe("DispatcherTeardownTest", () => {
+  beforeAll(loadAppSchema);
 
+  it("teardown waits for a maintenance run still in flight when the dispatcher stops", async () => {
+    let unblocking!: () => void;
+    const started = new Promise<void>((resolve) => (unblocking = resolve));
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const unblock = vi.spyOn(BlockedExecution, "unblock").mockImplementation(async () => {
+      await BlockedExecution.withConnection(async () => {
+        unblocking();
+        await released;
+      });
+    });
     const dispatcher = new Dispatcher({ pollingInterval: 0.05, batchSize: 10 });
-    await dispatcher.start();
-    await running.wait();
-    await dispatcher.stop();
+    try {
+      await dispatcher.start();
+      await started;
+      expect(unblock).toHaveBeenCalled();
+    } finally {
+      await dispatcher.stop();
+      setTimeout(release, 300);
+      unblock.mockRestore();
+    }
   });
 });

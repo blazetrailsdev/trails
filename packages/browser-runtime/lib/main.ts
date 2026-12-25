@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { Buffer } from "buffer";
 import { TAB_PORT_HEADER, refuseUpgrade, seatPort } from "./websocket-driver.ts";
+import type { App } from "./sqlite-worker.ts";
 import { installRegExpModifiers } from "./regexp-modifiers.ts";
 
 document.documentElement.dataset.started = "";
@@ -175,7 +176,13 @@ const { sqlite, storage } = await load(
 );
 post({ type: "storage", storage });
 if (files.legacy && storage === "opfs") post({ type: "legacy-moved" });
-(globalThis as { __expoSqlite?: unknown }).__expoSqlite = sqlite;
+(globalThis as { __expoSqlite?: unknown }).__expoSqlite = {
+  ...sqlite,
+  async openDatabaseAsync(name: string) {
+    vfs.write(name, "", false);
+    return sqlite.openDatabaseAsync(name);
+  },
+};
 const imageDb = await sqlite.openDatabaseAsync("browser.db");
 if (starter === null && !files.legacy && storage === "memory") {
   await load(Promise.reject(new Error(`there is no app named ${files.app}`)));
@@ -225,6 +232,15 @@ if (storage === "memory" && files.legacy?.files) {
     if (!vfs.get(path) || vfs.readText(path) !== text) vfs.write(path, text);
   }
 }
+const { default: starters } = await load(import("virtual:trails-starters"));
+const askApps =
+  "apps" in sqlite ? sqlite.apps : storage === "memory" ? null : appsClient(files.starters);
+const apps = await Promise.resolve(askApps?.({ op: "apps" }) ?? []).catch((e: unknown) => {
+  console.warn("This tab could not read the list of apps:", e);
+  return [];
+});
+const starterName = image.starterOf(files.app, apps as App[], Object.keys(starters));
+const starterFiles = await load(starters[starterName]());
 const opened = (await load(
   imageDb.getFirstAsync("SELECT value FROM trails_meta WHERE key = 'open'"),
 )) as { value: string } | null;
@@ -256,9 +272,7 @@ host.installHost(
 (await load(import("./crypto.ts"))).installCrypto();
 
 status("Loading trails…");
-const { PACKAGES, consoleLine, packageShim, syntaxErrors, transpile } = await load(
-  import("./modules.ts"),
-);
+const { consoleLine, packageShim, syntaxErrors, transpile } = await load(import("./modules.ts"));
 await load(import("@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js"));
 const { installTemplateCompiler } = await load(import("./template-compiler.ts"));
 const { templateProblems } = await load(import("./template-problems.ts"));
@@ -290,40 +304,18 @@ vfs.write(
   (await load(import("../../vite-assets/default.vite.json?raw"))).default,
   false,
 );
-const engineHelpers = import.meta.glob("../../{turbo,actiontext}/lib/app/helpers/**/*-helper.ts", {
-  query: "?raw",
-  import: "default",
-  eager: true,
+let Trails: unknown = null;
+const { engineModule, enginePath, seatEngines } = await load(import("./engines.ts"));
+seatEngines(vfs, starterFiles, () => {
+  const application = (Trails as typeof import("@blazetrails/trailties").Trails | null)
+    ?.application;
+  return application?.config.i18n.availableLocales;
 });
-for (const p of Object.keys(engineHelpers)) {
-  const pkg = p.split("/")[2];
-  const relative = p.slice(p.indexOf("/app/helpers/")).replace(/\.ts$/, ".js");
-  vfs.write(`${FRAMEWORK_ROOT}/${pkg}/dist${relative}`, "", false);
-}
-const engineViews = import.meta.glob("../../{turbo,actiontext}/app/views/**/*.tse", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
-for (const [p, source] of Object.entries(engineViews)) {
-  vfs.write(`${FRAMEWORK_ROOT}/${p.slice("../../".length)}`, source as string, false);
-}
-const { registerCompiledFiles } = await load(import("@blazetrails/ruby-compat/load"));
-for (const pkg of ["activestorage", "turbo"]) {
-  const engineRoutes = PACKAGES[`@blazetrails/${pkg}/config/routes`];
-  if (engineRoutes === undefined) continue;
-  vfs.write(
-    `${FRAMEWORK_ROOT}/${pkg}/dist/config/routes.js`,
-    `const url = new URL(${JSON.stringify(engineRoutes)}, location.href);
-url.searchParams.set("load", new URL(import.meta.url).searchParams.toString());
-await import(url.href);
-`,
-    false,
-  );
-  registerCompiledFiles(`${FRAMEWORK_ROOT}/${pkg}/dist`, {
-    "config/routes.js": () => import(engineRoutes),
-  });
-}
+const reloadedPackage = (name: string) => {
+  const path = enginePath(starterFiles, starterFiles.packages[name]);
+  const generation = path === null ? undefined : host.generationOf?.(path);
+  return generation === undefined ? null : `${moduleBase}${path!.slice(1)}?zeitwerk=${generation}`;
+};
 const { rackEnv, rackResult } = await load(import("./rack-bridge.ts"));
 const { generate, generatorModule, generators } = await load(import("./generate.ts"));
 
@@ -361,8 +353,6 @@ function serially<T>(fn: () => Promise<T>, keep = true): Promise<T> {
   return run;
 }
 
-let appsOnly: ((request: import("./sqlite-worker.ts").Request) => Promise<unknown>) | null = null;
-
 type HostRequest =
   | { type: "host:eval"; id: number; code: string }
   | { type: "host:tables"; id: number }
@@ -390,11 +380,9 @@ addEventListener("message", (event: MessageEvent) => {
     turnsBefore.then(apply).then(() => reply({ files: appFiles() }), fail);
   } else if (request.type === "host:apps") {
     const list = request.request ?? { op: "apps" };
-    if (!("apps" in sqlite) && storage !== "memory") appsOnly ??= appsClient(files.starters);
-    const ask = "apps" in sqlite ? sqlite.apps : appsOnly;
-    if (ask)
+    if (askApps)
       (list.op === "apps" ? writing : turnsBefore.then(() => writing))
-        .then(() => ask(list))
+        .then(() => askApps(list))
         .then((value) => reply({ value }), fail);
     else if (list.op === "apps") {
       const ids = new Set([...Object.keys(files.starters), files.app]);
@@ -437,10 +425,9 @@ addEventListener("message", (event: MessageEvent) => {
   }
 });
 
-let Trails: unknown = null;
 let Base: unknown = null;
 let DatabaseTasks: unknown = null;
-post({ type: "files", files: appFiles(), open: opened?.value ?? null });
+post({ type: "files", files: appFiles(), open: opened?.value ?? null, starter: starterName });
 
 const NULL_BODY = new Set([101, 204, 205, 304]);
 
@@ -568,7 +555,15 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
     try {
       const js =
         (await generatorModule(path)) ??
-        transpile(vfs.readText(path), path, pkgBase, host.generationOf, (p) => moduleFile(vfs, p));
+        (await engineModule(starterFiles, path, moduleBase, url.search, host.generationOf)) ??
+        transpile(
+          vfs.readText(path),
+          path,
+          pkgBase,
+          host.generationOf,
+          (p) => moduleFile(vfs, p),
+          reloadedPackage,
+        );
       respond(port, 200, [["content-type", "text/javascript; charset=utf-8"]], js);
     } catch (e) {
       refusedModule = true;
@@ -577,12 +572,15 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
     return;
   }
   if (url.pathname.startsWith(pkgBase)) {
-    const shim = packageShim(decodeURIComponent(url.pathname.slice(pkgBase.length)));
+    const shim = packageShim(
+      starterFiles.packages,
+      decodeURIComponent(url.pathname.slice(pkgBase.length)),
+    );
     if (shim == null) {
       refusedModule = true;
       const name = decodeURIComponent(url.pathname.slice(pkgBase.length));
       console.error(
-        `Cannot import "${name}": the browser runtime bundles only ${Object.keys(PACKAGES).join(", ")}`,
+        `Cannot import "${name}": the browser runtime bundles only ${Object.keys(starterFiles.packages).join(", ")}`,
       );
       respond(port, 404, [["content-type", "text/plain"]], `unknown package ${name}`);
       return;

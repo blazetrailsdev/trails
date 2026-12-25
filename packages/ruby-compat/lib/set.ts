@@ -102,6 +102,15 @@ export class Set<T> extends JsSet<T> {
   }
 
   /**
+   * `Set#freeze` (`vendor/ruby/v3.3.11/lib/set.rb:295`).
+   * @noRailsEquivalent PERMANENT
+   */
+  freeze(): this {
+    this._hash.freeze();
+    return Object.freeze(this);
+  }
+
+  /**
    * `Set#size` (`vendor/ruby/v3.3.11/lib/set.rb:301`).
    * @noRailsEquivalent PERMANENT
    */
@@ -282,9 +291,9 @@ export class Set<T> extends JsSet<T> {
    * @noRailsEquivalent PERMANENT
    */
   override delete(o: T): boolean {
-    if (!this.has(o)) return false;
+    const included = this.has(o);
     this._hash.delete(o);
-    return true;
+    return included;
   }
 
   /**

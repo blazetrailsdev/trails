@@ -165,7 +165,9 @@ export function threadsSuper(params: ParamInfo[]): boolean {
  * re-export binding (`_writeAttribute: ReadonlyAttributes._write…`) or no
  * declaration, so an unrelated same-named method elsewhere cannot credit a
  * wrong port (`Errors#initializeDup(other)` crediting
- * `Dirty#initializeDup(super_, other)`, trails#8408).
+ * `Dirty#initializeDup(super_, other)`, trails#8408). It holds no dependency's
+ * signature but those the file inherits: a reader ported as a property
+ * (`ConnectionPool#size`) is not compared through ruby-compat's `size(value)`.
  */
 export function arityCandidates(
   fileSigs: readonly ParamInfo[][],

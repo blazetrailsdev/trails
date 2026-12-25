@@ -1,27 +1,29 @@
-export const PACKAGE_NAMES = [
+const EXAMPLE_PACKAGES = [
   "@blazetrails/actioncable",
   "@blazetrails/actioncable/engine",
+  "@blazetrails/actionmailer",
   "@blazetrails/actionpack",
   "@blazetrails/activejob",
   "@blazetrails/actionview",
   "@blazetrails/activemodel",
   "@blazetrails/activerecord",
   "@blazetrails/activesupport",
+  "@blazetrails/activesupport/message-verifier",
   "@blazetrails/ruby-compat",
+  "@blazetrails/ruby-compat/include",
+  "@blazetrails/ruby-compat/object",
   "@blazetrails/trailties",
   "@blazetrails/trailties/trails",
   "@blazetrails/trailties/trailties/active-record",
   "@blazetrails/trailties/trailties/action-controller",
   "@blazetrails/trailties/trailties/action-view",
+  "@blazetrails/trailties/trailties/action-mailer",
   "@blazetrails/trailties/trailties/active-job",
   "@blazetrails/turbo",
-  "@blazetrails/turbo/config/routes",
   "@blazetrails/turbo/engine",
-  "@blazetrails/browser-runtime/preview-cable.ts",
-  "@blazetrails/browser-runtime/preview-socket.ts",
 ] as const;
 
-export const CHAT_PACKAGE_NAMES = [
+const CHAT_PACKAGES = [
   "@blazetrails/actioncable",
   "@blazetrails/actioncable/channel/base",
   "@blazetrails/actioncable/connection/base",
@@ -43,7 +45,6 @@ export const CHAT_PACKAGE_NAMES = [
   "@blazetrails/activerecord",
   "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js",
   "@blazetrails/activestorage",
-  "@blazetrails/activestorage/config/routes",
   "@blazetrails/activestorage/engine",
   "@blazetrails/activestorage/errors",
   "@blazetrails/activestorage/previewer/video-previewer",
@@ -73,6 +74,7 @@ export const CHAT_PACKAGE_NAMES = [
   "@blazetrails/ruby-compat",
   "@blazetrails/ruby-compat/base64",
   "@blazetrails/ruby-compat/hash",
+  "@blazetrails/ruby-compat/include",
   "@blazetrails/ruby-compat/io",
   "@blazetrails/ruby-compat/ipaddr",
   "@blazetrails/ruby-compat/logger/formatter",
@@ -101,6 +103,7 @@ export const CHAT_PACKAGE_NAMES = [
   "@blazetrails/trailties/trailties/action-view",
   "@blazetrails/trailties/trailties/active-job",
   "@blazetrails/trailties/trailties/active-record",
+  "@blazetrails/turbo",
   "@blazetrails/turbo/app/channels/turbo/streams/broadcasts.js",
   "@blazetrails/turbo/app/channels/turbo/streams-channel.js",
   "@blazetrails/turbo/app/channels/turbo/streams/stream-name.js",
@@ -111,6 +114,18 @@ export const CHAT_PACKAGE_NAMES = [
   "@blazetrails/vite-assets",
   "@blazetrails/vite-trails",
   "@blazetrails/web-push",
+] as const;
+
+export const PACKAGE_NAMES: Readonly<Record<string, readonly string[]>> = {
+  blog: EXAMPLE_PACKAGES,
+  bookshelf: EXAMPLE_PACKAGES,
+  new: EXAMPLE_PACKAGES,
+  chat: CHAT_PACKAGES,
+};
+
+export const PREVIEW_MODULES = [
+  "@blazetrails/browser-runtime/preview-cable.ts",
+  "@blazetrails/browser-runtime/preview-socket.ts",
 ] as const;
 
 export const FRAMEWORK_ROOT = "/node_modules/@blazetrails";

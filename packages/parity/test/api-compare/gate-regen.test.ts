@@ -126,7 +126,12 @@ describe("unreadableArtifactMessage", () => {
     await fs.utimes(rails, later, later);
     expect(await refusal(artifact)).toContain("REFUSING to gate");
 
+    const extracted = path.join(dir, "ts-api.json");
+    await fs.writeFile(extracted, "{}");
+    expect(await refusal(extracted)).toBeNull();
+
     await header("0000000000000000");
+    expect(await refusal(rails)).toContain("REFUSING to gate");
     await fs.writeFile(artifact, "{}");
     expect(await refusal(artifact)).toContain("REFUSING to gate");
   });

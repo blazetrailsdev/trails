@@ -354,8 +354,12 @@ unchanged (`packageKeys`, `packages/parity/lib/promise-count.ts`). CI's shards a
 Each ratchet gate asks whether its measurement is at or under the committed mark,
 so none of them sees the mark itself go up. `pnpm parity:marks` compares every
 register in `REGISTERS` (`packages/parity/lib/mark-raises.ts`) with its copy at the
-merge-base with `origin/main`, and fails when a counter rose. A lowered counter, a
-new key and a removed key pass. CI runs it in Preflight.
+merge-base with `origin/main`, and fails when a counter rose. A lowered counter and a
+removed key pass. A new key is a raise from 0 where the gate reads an absent key as 0:
+the registers in `ZERO_WITHOUT_A_ROW`, a `call-mismatches-unreviewed` shard, and a
+`byFile` row of a package the register already holds. A `byFile` row that takes the count
+of one that left is a moved file and passes, and so does a new key of a register whose
+gate demands a row for each package. CI runs it in Preflight.
 
 Where the old value was never a measurement, a commit on the branch receipts the
 raise, one line each, with the exact new value:
@@ -374,7 +378,11 @@ sources, and a `rails-api.json` whose `inputsHash` is not that of this checkout'
 lockfile, configs and extractor. The `arms:throws`, `params`, `blocks`,
 `predicates`, `parents` and `exports` gates refuse an artifact that is
 missing, older than the sources or derived from another `rails-api.json`, and print
-the command that rewrites it. `API_COMPARE_ALLOW_STALE_BUILD=1` measures anyway.
+the command that rewrites it. So do `parity:api:inlined`, `parity:api:returns --gate`,
+`parity:api:receipts --gate`, `parity:api:pins`, `parity:api:pins:ledger` and
+`parity:api:deps:lint`, for each artifact they read. `parity:api:inlined:fix` leaves the
+manifests describing the sources it rewrote, so `parity:api:inlined` runs right after it.
+`API_COMPARE_ALLOW_STALE_BUILD=1` measures anyway.
 
 ## Hot-path code (`@perf`)
 

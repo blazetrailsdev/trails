@@ -1,5 +1,6 @@
 import { onLoad } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
+import "@blazetrails/trailties/trails";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import "../letter-opener.js";
 import "../trailtie.js";
@@ -23,7 +24,7 @@ export class Engine extends TrailsEngine {
         function (this: {
           addDeliveryMethod(symbol: string, klass: unknown, defaultOptions: object): void;
         }) {
-          this.addDeliveryMethod("letter_opener_web", DeliveryMethod, {
+          this.addDeliveryMethod("letterOpenerWeb", DeliveryMethod, {
             location: LetterOpenerWeb.config().lettersLocation,
           });
         },

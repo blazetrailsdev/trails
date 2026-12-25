@@ -160,6 +160,7 @@ let problems: Problem[] = [];
 let typeWarnings: Problem[] = [];
 let checker: Worker | null = null;
 let typeChecking = false;
+let runtimeStarter = "blog";
 let helperNames: string[] = [];
 let bootedSession = 0;
 let checkTimer: ReturnType<typeof setTimeout> | undefined;
@@ -195,7 +196,7 @@ function checkTypes(attempt = 1): void {
       if (!wide.matches) return checkTypes();
       checker = startChecker(attempt);
       checkInput = { files: { ...files }, helperNames };
-      checker.postMessage({ checker: typeCheckUrl, ...checkInput });
+      checker.postMessage({ checker: typeCheckUrl, starter: runtimeStarter, ...checkInput });
     },
     300 * 4 ** (attempt - 1),
   );
@@ -347,7 +348,7 @@ let booted = false;
 function precache(except: string[]): void {
   const unlisted = Object.entries(EXAMPLES)
     .filter(([id, e]) => (e.starter === false || e.precache === false) && id !== example)
-    .flatMap(([id]) => [`images/${id}.sqlite`, `assets/starter-${id}-`]);
+    .flatMap(([id]) => [`images/${id}.sqlite`, `assets/starter-${id}-`, `assets/editor-${id}-`]);
   precacheExcept = [...except, ...unlisted];
   if (booted) flushPrecache();
 }
@@ -1155,6 +1156,7 @@ addEventListener("message", (event: MessageEvent) => {
     dropped?: boolean;
     files?: Record<string, string>;
     open?: string | null;
+    starter?: string;
   };
   switch (data.type) {
     case "runtime:waiting": {
@@ -1229,6 +1231,7 @@ addEventListener("message", (event: MessageEvent) => {
     case "files":
       listening = true;
       mirrored = true;
+      runtimeStarter = data.starter!;
       mirror(data.files!);
       if (typeChecking) checkTypes();
       {

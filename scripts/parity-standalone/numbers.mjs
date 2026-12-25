@@ -12,15 +12,7 @@ const NOT_NUMBERS = new Set([
   "ar-closure.json",
 ]);
 
-const ARITY_POOL = {
-  story: "arity-pool-compares-a-getter-with-a-dependency-homonym",
-  values: "trails 33, standalone 30",
-};
-
-const KNOWN = {
-  "api-compare/api-comparison.json.results.0.arity.compared": ARITY_POOL,
-  "api-compare/arity-mismatches.json.compared": ARITY_POOL,
-};
+const KNOWN = {};
 
 const read = async (file) =>
   JSON.parse((await readFile(file, "utf8")).replaceAll(`packages/${pkg}/`, ""), (key, value) =>

@@ -1,6 +1,7 @@
 declare module "virtual:trails-declarations" {
   const files: Record<string, string>;
   export default files;
+  export const starters: Record<string, () => Promise<{ default: Record<string, string> }>>;
 }
 
 declare module "virtual:trails-type-check-url" {

@@ -86,6 +86,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   await fs.rm(root.dir, { recursive: true, force: true });
 });
 
@@ -279,6 +280,7 @@ describe("receipt-audit main", () => {
   ] as const) {
     it(`gates a STALE tag on ${tsName} with exit ${code ?? 0}`, async () => {
       const { main } = await import("../../lib/api-compare/receipt-audit.js");
+      vi.stubEnv("API_COMPARE_ALLOW_STALE_BUILD", "1");
       await output("rails-api.json", { packages: {} });
       await output("ts-api.json", { packages: {} });
       await output("call-mismatches.json", {

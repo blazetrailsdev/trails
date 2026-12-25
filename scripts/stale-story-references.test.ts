@@ -13,6 +13,7 @@ import {
   describeStale,
   extractFileReceipts,
   extractMarkdownStoryReferences,
+  extractReasonReceipts,
   extractReceipts,
   extractStoryReferences,
   loadStories,
@@ -125,6 +126,47 @@ describe("stale story references", () => {
   it("reads a bare CONVERGEABLE comment as a receipt, and prose about one as none", () => {
     const source = "// CONVERGEABLE typo\n// CONVERGEABLE receipts name a story\n";
     expect(extractReceipts(source, "x.ts").map((ref) => ref.slug)).toEqual(["typo"]);
+  });
+
+  it("resolves a receipt in a reason string of a register", () => {
+    const rows = [
+      { call: "a", reason: "it is async (CONVERGEABLE converge-connection-pool-lifecycle-async)." },
+      { call: "b", reason: 'says \\"no\\"; CONVERGEABLE conection-pool-typo' },
+      { call: "c", reason: "drops it. CONVERGEABLE cache-entry-remaining-methods" },
+      { call: "d", reason: "a CONVERGEABLE receipt names a story. PERMANENT" },
+    ];
+    const file = "packages/a/parity/call-mismatches-exclude/a/b.json";
+    const receipts = extractFileReceipts(JSON.stringify(rows, null, 2), file);
+    expect(receipts.map((ref) => [ref.line, ref.slug])).toEqual([
+      [4, "converge-connection-pool-lifecycle-async"],
+      [8, "conection-pool-typo"],
+      [12, "cache-entry-remaining-methods"],
+    ]);
+    const wrong = [
+      ...unresolvedReceipts(receipts, STORIES),
+      ...staleStoryReferences(receipts, STORIES),
+    ];
+    expect(wrong.map((ref) => describeStale(ref, STORIES))).toEqual([
+      `${file}:8 cites conection-pool-typo, which names no story`,
+      `${file}:12 cites cache-entry-remaining-methods, which is closed`,
+    ]);
+  });
+
+  it("reads a reason joined from several strings, and only a register's", () => {
+    const source =
+      "// it doesn't\nexport default [{\n  reason:\n    `one` +\n" +
+      '    "cannot glob one. CONVERGEABLE " +\n    "join-a.",\n}];\n';
+    expect(extractReasonReceipts(source, "x.ts")).toEqual([
+      { file: "x.ts", line: 6, slug: "join-a", text: "CONVERGEABLE join-a" },
+    ]);
+    for (const [file, found] of [
+      ["parity/unscoped.ts", 1],
+      ["examples/a/packages/b/parity.config.ts", 1],
+      ["packages/a/parity/assertion-receipts.ts", 1],
+      ["packages/parity/lib/test-compare/gate.ts", 0],
+      ["packages/parity/test/fixtures/one-gem/parity.config.ts", 0],
+    ] as const)
+      expect(extractFileReceipts(source, file), file).toHaveLength(found);
   });
 
   it("flags a receipt whose landed story has a short id", () => {
@@ -268,6 +310,8 @@ describe("stale story references", () => {
   it("no receipt in the tree names a story that has landed or does not exist", async () => {
     if (scanFailure) throw scanFailure;
     expect(treeReceipts.length).toBeGreaterThan(0);
+    for (const register of ["parity.config.ts", "parity/assertion-receipts.ts", ".json"])
+      expect(treeReceipts.map((ref) => ref.file)).toContainEqual(expect.stringContaining(register));
     const wrong = [
       ...unresolvedReceipts(treeReceipts, treeStories),
       ...staleStoryReferences(treeReceipts, treeStories),
@@ -389,6 +433,20 @@ describe("citations the base already holds", () => {
     expect(added.map((ref) => ref.file)).toHaveLength(1);
     await rm(path.join(root, "examples/b/new.ts"));
     expect(addedReferences(await scanReceipts(root), old)).toEqual([]);
+  });
+
+  it("excuses a reason receipt the base holds in a JSON register", async () => {
+    const dir = "packages/a/parity/call-mismatches-exclude/a";
+    await mkdir(path.join(root, dir), { recursive: true });
+    const row = (call: string) => JSON.stringify([{ call, reason: "CONVERGEABLE join-a" }]);
+    await write(`${dir}/old.json`, row("x"));
+    await git("add", ".");
+    await git("commit", "-q", "-m", "register");
+    const base = await git("rev-parse", "HEAD");
+    const old = await baseReferences(root, base, new Set(["join-a"]), extractFileReceipts);
+    expect(addedReferences(await scanReceipts(root), old)).toEqual([]);
+    await write(`${dir}/new.json`, row("y"));
+    expect(addedReferences(await scanReceipts(root), old)).toHaveLength(1);
   });
 
   it("does not excuse a new promise for an old one deleted elsewhere", async () => {

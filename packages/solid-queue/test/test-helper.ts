@@ -8,12 +8,11 @@ import { ClaimedExecution } from "../lib/claimed-execution.js";
 import { FailedExecution } from "../lib/failed-execution.js";
 import { JobResult } from "./support/job-result.js";
 import { TestCase } from "@blazetrails/activesupport/test-case";
-import { File, globalIoExecutor } from "@blazetrails/ruby-compat";
+import { File, RuntimeError, globalIoExecutor } from "@blazetrails/ruby-compat";
 import { SolidQueue } from "../lib/solid-queue.js";
 import { SolidQueueAdapter } from "../lib/active-job/queue-adapters/solid-queue-adapter.js";
 import { ExpectedTestError } from "./support/expected-test-error.js";
 import { JobBuffer } from "./support/add-to-buffer-job.js";
-import { waitWhileWithTimeout } from "./support/processes-test-helper.js";
 import { silentOnThreadErrorFor } from "./support/jobs-test-helper.js";
 
 type SolidQueueTestCase = TestCase & {
@@ -33,6 +32,16 @@ export async function destroyRecords() {
   await JobResult.deleteAll();
 }
 
+async function waitForExecutor(executor: ReturnType<typeof globalIoExecutor>) {
+  let timeout = 2;
+  while (executor.completedTaskCount !== executor.scheduledTaskCount) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    timeout -= 0.1;
+    if (!(timeout > 0))
+      throw new RuntimeError("Executor could not complete all tasks in 2 seconds");
+  }
+}
+
 TestCase.setup(async function (this: SolidQueueTestCase) {
   this._onThreadError = SolidQueue.onThreadError;
   SolidQueue.onThreadError = silentOnThreadErrorFor(ExpectedTestError, this._onThreadError);
@@ -44,20 +53,18 @@ TestCase.setup(async function (this: SolidQueueTestCase) {
 });
 
 TestCase.teardown(async function (this: SolidQueueTestCase) {
-  const timerExecutor = globalIoExecutor();
-  await waitWhileWithTimeout(
-    5,
-    async () => timerExecutor.completedTaskCount !== timerExecutor.scheduledTaskCount,
-  );
+  try {
+    await waitForExecutor(globalIoExecutor());
+  } finally {
+    SolidQueue.onThreadError = this._onThreadError;
+    JobBuffer.clear();
 
-  SolidQueue.onThreadError = this._onThreadError;
-  JobBuffer.clear();
+    if (SolidQueue.supervisorPidfile && (await File.isExistAsync(SolidQueue.supervisorPidfile))) {
+      await File.deleteAsync(SolidQueue.supervisorPidfile);
+    }
 
-  if (SolidQueue.supervisorPidfile && (await File.isExistAsync(SolidQueue.supervisorPidfile))) {
-    await File.deleteAsync(SolidQueue.supervisorPidfile);
-  }
-
-  if (!this.constructor.useTransactionalTests) {
-    await destroyRecords();
+    if (!this.constructor.useTransactionalTests) {
+      await destroyRecords();
+    }
   }
 });

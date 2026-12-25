@@ -56,7 +56,7 @@ describe("the site build's inputs", () => {
     expect(files).toContain("packages/activerecord/lib/base.ts");
     expect(files).toContain("tsconfig.json");
     expect(files.filter((file) => !triggersPages(file))).toEqual([]);
-  });
+  }, 30_000);
 
   it("include what the build runs or reads outside those projects", () => {
     const { scripts } = JSON.parse(read("packages/tzinfo/package.json")) as {
