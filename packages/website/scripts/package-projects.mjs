@@ -10,7 +10,7 @@ const CHAT_PACKAGES = "examples/chat/packages";
  * bundles: `tsc --build $(node scripts/package-projects.mjs)`. The
  * root `tsconfig.json` also holds every package's tests and `scripts/`, which
  * the site does not read and `pages.yml`'s `paths` do not list. So does
- * `packages/parity`, whose reference TypeDoc reads from its source.
+ * the project of `packages/parity`, which is left out: TypeDoc reads its `lib`.
  * `package-projects.test.ts` holds the two together.
  */
 export const packageProjects = () => [

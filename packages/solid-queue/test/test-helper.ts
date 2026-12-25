@@ -8,12 +8,13 @@ import { ClaimedExecution } from "../lib/claimed-execution.js";
 import { FailedExecution } from "../lib/failed-execution.js";
 import { JobResult } from "./support/job-result.js";
 import { TestCase } from "@blazetrails/activesupport/test-case";
-import { File } from "@blazetrails/ruby-compat";
+import { File, globalIoExecutor } from "@blazetrails/ruby-compat";
 import { SolidQueue } from "../lib/solid-queue.js";
 import { SolidQueueAdapter } from "../lib/active-job/queue-adapters/solid-queue-adapter.js";
 import { ExpectedTestError } from "./support/expected-test-error.js";
 import { JobBuffer } from "./support/add-to-buffer-job.js";
-import { silentOnThreadErrorFor, waitForTimerTasksToFinish } from "./support/jobs-test-helper.js";
+import { waitWhileWithTimeout } from "./support/processes-test-helper.js";
+import { silentOnThreadErrorFor } from "./support/jobs-test-helper.js";
 
 type SolidQueueTestCase = TestCase & {
   constructor: { useTransactionalTests: boolean };
@@ -43,7 +44,11 @@ TestCase.setup(async function (this: SolidQueueTestCase) {
 });
 
 TestCase.teardown(async function (this: SolidQueueTestCase) {
-  await waitForTimerTasksToFinish();
+  const timerExecutor = globalIoExecutor();
+  await waitWhileWithTimeout(
+    5,
+    async () => timerExecutor.completedTaskCount !== timerExecutor.scheduledTaskCount,
+  );
 
   SolidQueue.onThreadError = this._onThreadError;
   JobBuffer.clear();

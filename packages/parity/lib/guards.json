@@ -27,6 +27,7 @@
   ],
   "packages/website/scripts/package-projects.test.ts": [
     "are all in the Pages workflow's paths",
+    "include what the build runs or reads outside those projects",
     "include the example apps the site bundles",
     "are compiled from the package projects only"
   ],

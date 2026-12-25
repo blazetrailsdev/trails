@@ -1,10 +1,6 @@
 import { expect } from "vitest";
 import type { Base as ActiveJobBase } from "@blazetrails/activejob";
-import {
-  Process as RbProcess,
-  globalIoExecutor,
-  rbFSleep as sleep,
-} from "@blazetrails/ruby-compat";
+
 import { skipActiveRecordQueryCache, waitWhileWithTimeout } from "./processes-test-helper.js";
 import { ClaimedExecution } from "../../lib/claimed-execution.js";
 import { Job } from "../../lib/job.js";
@@ -76,15 +72,4 @@ export async function waitForBatchesToFinishFor(timeout = 1) {
     timeout,
     async () => await skipActiveRecordQueryCache(() => Batch.where({ finished_at: null }).isAny()),
   );
-}
-
-export async function waitForTimerTasksToFinish({ timeout = 5 } = {}) {
-  const executor = globalIoExecutor();
-  const deadline = RbProcess.clockGettime(RbProcess.CLOCK_MONOTONIC) + timeout;
-  while (
-    executor.completedTaskCount !== executor.scheduledTaskCount &&
-    RbProcess.clockGettime(RbProcess.CLOCK_MONOTONIC) < deadline
-  ) {
-    await sleep(0.01);
-  }
 }

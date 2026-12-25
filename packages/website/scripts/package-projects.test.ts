@@ -58,6 +58,26 @@ describe("the site build's inputs", () => {
     expect(files.filter((file) => !triggersPages(file))).toEqual([]);
   });
 
+  it("include what the build runs or reads outside those projects", () => {
+    const { scripts } = JSON.parse(read("packages/tzinfo/package.json")) as {
+      scripts: Record<string, string>;
+    };
+    const generators = scripts["build:data"].match(/\bscripts\/[\w-]+\.ts/g) ?? [];
+    expect(generators).not.toEqual([]);
+    const inputs = [
+      ...generators,
+      "vendor/sources.ts",
+      "packages/parity/lib/vendor-fetch.ts",
+      "packages/parity/lib/package-summary.ts",
+      "packages/parity/typedoc.json",
+      "packages/browser-runtime/vite.ts",
+      "packages/libxml2-wasm/wasm/libxml2raw.mjs",
+      "pnpm-lock.yaml",
+    ];
+    expect(inputs.filter((file) => !fs.existsSync(path.join(ROOT, file)))).toEqual([]);
+    expect(inputs.filter((file) => !triggersPages(file))).toEqual([]);
+  });
+
   it("include the example apps the site bundles", () => {
     const examples = [
       "packages/website/playground/src/host/templates.ts",

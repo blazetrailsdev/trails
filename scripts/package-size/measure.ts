@@ -51,7 +51,7 @@ async function packMetrics(pkg: string): Promise<Metrics> {
   return { tarball: info.size, unpacked: info.unpackedSize, entries: info.entryCount };
 }
 
-const DRIVERS = /(?:^|\/)node_modules\/(pg|mysql2|better-sqlite3)\//;
+const DRIVERS = /(?:^|\/)node_modules\/(pg|mysql2|better-sqlite3|libsql)\//;
 
 function topLevelImports(source: string): string[] {
   const found: string[] = [];
@@ -89,20 +89,18 @@ async function loadedChunks({ inputs, outputs }: Metafile): Promise<Set<string>>
       for (const { path: target, original } of dynamic) {
         if (!eager.includes(original!)) continue;
         const chunk = files.find((name) => outputs[name].entryPoint === target);
-        if (chunk) loaded.add(chunk);
+        if (!chunk) throw new Error(`no output chunk for ${target}, imported by ${input}`);
+        loaded.add(chunk);
       }
     }
   }
   return loaded;
 }
 
-async function bundleBase(): Promise<Uint8Array[]> {
+/** The minified output chunks that load with a module of `contents` in `resolveDir`. */
+export async function bundleLoaded(contents: string, resolveDir: string): Promise<Uint8Array[]> {
   const result = await build({
-    stdin: {
-      contents: 'import { Base } from "@blazetrails/activerecord";\nconsole.log(Base);\n',
-      resolveDir: path.join(REPO_ROOT, "packages", "activerecord"),
-      loader: "js",
-    },
+    stdin: { contents, resolveDir, loader: "js" },
     absWorkingDir: REPO_ROOT,
     outdir: "out",
     bundle: true,
@@ -123,7 +121,10 @@ async function bundleBase(): Promise<Uint8Array[]> {
 async function measureAll(): Promise<Record<string, Metrics>> {
   const measured: Record<string, Metrics> = {};
   for (const pkg of AUDITED_PACKAGES) measured[pkg] = await packMetrics(pkg);
-  const chunks = await bundleBase();
+  const chunks = await bundleLoaded(
+    'import { Base } from "@blazetrails/activerecord";\nconsole.log(Base);\n',
+    path.join(REPO_ROOT, "packages", "activerecord"),
+  );
   measured["bundle:Base"] = {
     minified: chunks.reduce((sum, code) => sum + code.byteLength, 0),
     gzip: chunks.reduce((sum, code) => sum + gzipSync(code).byteLength, 0),

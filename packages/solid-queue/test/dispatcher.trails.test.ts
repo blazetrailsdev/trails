@@ -1,6 +1,6 @@
 import { rbFSleep as sleep } from "@blazetrails/ruby-compat";
 import { Event } from "@blazetrails/ruby-compat/concurrent/event";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import "./support/dummy-application.js";
 import "./test-helper.js";
 import {
@@ -56,6 +56,10 @@ describe("SolidQueue::Dispatcher (trails)", () => {
     const unpinned = new Event();
     const leased = new Event();
     const running = new Event();
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+      expect([unpinned.isSet(), leased.isSet()]).toEqual([true, true]);
+    });
     vi.spyOn(Semaphore, "expired").mockReturnValueOnce({
       inBatches: async () => {
         running.set();

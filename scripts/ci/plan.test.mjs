@@ -855,6 +855,12 @@ describe("example and website gates on a pull request", () => {
     expect(out.website_affected).toBe("false");
   });
 
+  it("pages.yml runs the repo checks that hold its paths to the site build", () => {
+    const changes = at([".github/workflows/pages.yml"]);
+    const lane = plan({ event: "pull_request", draft: true, changes }).lanes["repo-checks"];
+    expect([lane.run, lane.steps.build]).toEqual([true, true]);
+  });
+
   it("their own paths fire them", () => {
     expect(at(["examples/chat/app/x.ts"]).examples_affected).toBe("true");
     expect(at(["packages/website/docs/x.ts"]).website_affected).toBe("true");
