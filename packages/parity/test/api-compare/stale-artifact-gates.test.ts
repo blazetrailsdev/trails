@@ -106,7 +106,7 @@ describe("a gate that regenerates nothing", { timeout: 60_000 }, () => {
   for (const [gate, { file, argv, inputs, command }] of Object.entries(GATES)) {
     it(`${gate} refuses a missing or a stale input`, async () => {
       for (const input of inputs) {
-        for (const other of [...inputs].sort((a) => (a === "rails-api.json" ? -1 : 1)))
+        for (const other of new Set(["rails-api.json", "ts-api.json", ...inputs]))
           await write(other);
         await fs.rm(output(input));
         expect(await run(file, argv), input).toBe(1);
@@ -135,8 +135,8 @@ describe("a gate that regenerates nothing", { timeout: 60_000 }, () => {
     const { file, argv, inputs } = GATES["receipt-audit"];
     await write("rails-api.json");
     for (const input of inputs.slice(1)) {
-      for (const other of inputs.slice(1)) await write(other);
-      await fs.writeFile(output(input), "{");
+      for (const other of inputs.slice(1))
+        await (other === input ? fs.writeFile(output(other), "{") : write(other));
       expect(await run(file, argv), input).toBe(1);
       expect(errors.join("\n")).toContain("Missing manifests");
     }

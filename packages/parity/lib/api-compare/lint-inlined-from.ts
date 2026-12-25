@@ -472,7 +472,7 @@ async function recordFixes(
   );
   await fs.writeFile(manifestPath, fixed);
   const now = new Date();
-  await fs.utimes(pairsPath, now, now);
+  for (const file of [manifestPath, pairsPath]) await fs.utimes(file, now, now);
 }
 
 export async function main(argv: string[], manifests?: Manifests): Promise<number> {

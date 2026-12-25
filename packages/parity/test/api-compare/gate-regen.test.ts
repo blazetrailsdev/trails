@@ -3,11 +3,7 @@ import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
 import { createHash } from "crypto";
-import {
-  rubyApiInputs,
-  sourceDigest,
-  sourceDigestPath,
-} from "../../lib/api-compare/build-freshness.js";
+import { rubyApiInputs, sourceDigest } from "../../lib/api-compare/build-freshness.js";
 import {
   NO_REGEN_FLAG,
   REGEN_SKIP_ENV,
@@ -104,13 +100,12 @@ describe("artifactIsStale beside the ts-api.json it was derived from", () => {
     await fs.writeFile(path.join(srcDir, "message.ts"), "export class Message {}\n");
     const roots = [{ dir: "letter-opener", srcDir, distDir: dir, configPath: dir }];
     const manifest = path.join(dir, "ts-api.json");
-    await fs.writeFile(sourceDigestPath(manifest), `${await sourceDigest(roots)}\n`);
+    await fs.writeFile(`${manifest}.sources`, await sourceDigest(roots));
     await fs.writeFile(manifest, "{}");
     const artifact = path.join(dir, "call-mismatches.json");
     await fs.writeFile(artifact, "{}");
     const longAgo = new Date(Date.now() - 86_400_000);
-    await fs.utimes(manifest, longAgo, longAgo);
-    await fs.utimes(artifact, longAgo, longAgo);
+    for (const file of [manifest, artifact]) await fs.utimes(file, longAgo, longAgo);
     return { srcDir, manifest, artifact, stale: () => artifactIsStale(artifact, roots) };
   };
 
