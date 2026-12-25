@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbAryBsearchIndex } from "@blazetrails/ruby-compat/array";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import type { Client } from "../lib/client.js";
 import { RingError } from "../lib/dalli.js";
@@ -24,8 +25,8 @@ function countingRing({ alive = true } = {}): [Ring, Map<Base, number>] {
 
 function searchedServer(ring: Ring, hash: number): Base {
   const continuum = ring.continuum as Entry[];
-  const idx = continuum.findIndex((entry) => entry.value > hash);
-  return continuum.at((idx === -1 ? continuum.length : idx) - 1)!.server;
+  const idx = rbAryBsearchIndex(continuum, (entry) => entry.value > hash);
+  return continuum.at((idx ?? continuum.length) - 1)!.server;
 }
 
 function serverForHashKey(ring: Ring, hash: number): Base {

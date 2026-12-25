@@ -133,3 +133,26 @@ describe("Fiber storage", () => {
     }).resume();
   });
 });
+
+describe("Thread.forkLocal", () => {
+  it("forkLocal gives an async block its own copy of one fiber-local, unseen by a fiber it starts", async () => {
+    const thread = Thread.current();
+    thread.set("local", "outer");
+    const flows = ["a", "b"].map((name) =>
+      Thread.forkLocal(":local", async () => {
+        expect(thread.get("local")).toBe("outer");
+        thread.set("local", name);
+        await Promise.resolve();
+        expect(await new Thread(() => thread.get("local")).value()).toBe("outer");
+        expect(new Fiber(() => thread.get("local")).resume()).toBe("outer");
+        const seen = thread.get(":local");
+        thread.set("local", null);
+        expect(thread.keys()).not.toContain("local");
+        return seen;
+      }),
+    );
+    expect(await Promise.all(flows)).toEqual(["a", "b"]);
+    expect(thread.get("local")).toBe("outer");
+    thread.set("local", null);
+  });
+});

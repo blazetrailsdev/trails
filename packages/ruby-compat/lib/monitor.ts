@@ -1,3 +1,4 @@
+import { rbEnsure } from "./ensure.js";
 import { constSet } from "./include.js";
 import { TopLevel } from "./object.js";
 import { Fiber } from "./fiber.js";
@@ -31,6 +32,24 @@ interface MonData {
 
 const MON_DATA = new WeakMap<object, MonData>();
 
+interface Flow {
+  fiber: Fiber;
+  owner: symbol;
+  settled: boolean;
+}
+
+let _flows: AsyncContext<Flow> | null = null;
+let _flowsAdapter: AsyncContextAdapter | null = null;
+
+function _flowSlot(): AsyncContext<Flow> {
+  const adapter = getAsyncContext();
+  if (!_flows || _flowsAdapter !== adapter) {
+    _flowsAdapter = adapter;
+    _flows = adapter.create<Flow>();
+  }
+  return _flows;
+}
+
 function monData(self: object): MonData {
   let data = MON_DATA.get(self);
   if (!data) {
@@ -48,8 +67,13 @@ function monData(self: object): MonData {
 function currentOwner(data: MonData): Owner {
   const store = data.storage!.getStore();
   const thread = Thread.current();
-  if (data.entries.some((entry) => entry.owner === store && entry.thread === thread)) return store!;
-  return Fiber.current();
+  const isHeldBy = (owner: Owner | undefined) =>
+    data.entries.some((entry) => entry.owner === owner && entry.thread === thread);
+  if (isHeldBy(store)) return store!;
+  const fiber = Fiber.current();
+  const flow = _flowSlot().getStore();
+  if (flow?.fiber !== fiber || (!isHeldBy(flow.owner) && isHeldBy(fiber))) return fiber;
+  return flow.owner;
 }
 
 function topOwner(data: MonData): Owner | null {
@@ -84,6 +108,13 @@ function acquire(
   });
   const adapter = getAsyncContext();
   return Promise.resolve(adapter.blocking ? adapter.blocking(granted) : granted);
+}
+
+function _monLeave(data: MonData, owner: Owner): void {
+  const entry = data.entries.find((entry) => entry.owner === owner);
+  if (!entry) throw new ThreadError("current fiber not owner");
+  entry.count -= 1;
+  if (entry.count === 0) release(data, owner);
 }
 
 function release(data: MonData, owner: Owner): MonEntry {
@@ -160,11 +191,40 @@ export function tryEnter(this: object): boolean {
  */
 export function exit(this: object): void {
   const data = monData(this);
+  _monLeave(data, currentOwner(data));
+}
+
+/**
+ * `mc_owner_p` (`vendor/ruby/v3.3.11/ext/monitor/monitor.c:53`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function forkOwner<T>(block: () => T): T {
+  const fiber = Fiber.current();
+  const outer = _flowSlot().getStore();
+  if (outer?.fiber === fiber && !outer.settled) return block();
+  const flow = { fiber, owner: Symbol("monitor"), settled: false };
+  return rbEnsure(
+    () => _flowSlot().run(flow, block),
+    () => (flow.settled = true),
+  );
+}
+
+/**
+ * Answers a function that runs a block as the monitor's present holder, for as
+ * long as it holds. In MRI a block yielded to under the monitor runs on the
+ * thread that owns it, so `monitor_enter` re-enters
+ * (`vendor/ruby/v3.3.11/ext/monitor/monitor.c:76`); a JS block may instead run
+ * on a sibling async flow, which owns nothing.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function bindOwner(this: object): <T>(block: () => T) => T {
+  const data = monData(this);
   const owner = currentOwner(data);
-  const entry = data.entries.find((entry) => entry.owner === owner);
-  if (!entry) throw new ThreadError("current fiber not owner");
-  entry.count -= 1;
-  if (entry.count === 0) release(data, owner);
+  return (block) => (typeof owner === "symbol" ? data.storage!.run(owner, block) : block());
 }
 
 /**
@@ -196,22 +256,22 @@ function _monRunHeld<T>(data: MonData, owner: symbol, block: () => T | Promise<T
   try {
     result = data.storage!.run(owner, () => block());
   } catch (error) {
-    release(data, owner);
+    _monLeave(data, owner);
     throw error;
   }
   if (typeof (result as PromiseLike<T> | null)?.then === "function") {
     return Promise.resolve(result).then(
       (value) => {
-        release(data, owner);
+        _monLeave(data, owner);
         return value;
       },
       (error: unknown) => {
-        release(data, owner);
+        _monLeave(data, owner);
         throw error;
       },
     );
   }
-  release(data, owner);
+  _monLeave(data, owner);
   return result;
 }
 

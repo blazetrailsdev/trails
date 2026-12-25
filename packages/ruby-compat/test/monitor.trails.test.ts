@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Monitor, newCond } from "../lib/monitor.js";
+import { bindOwner, forkOwner, Monitor, newCond } from "../lib/monitor.js";
+import { ThreadError } from "../lib/thread-error.js";
 import { Thread } from "../lib/thread.js";
 
 describe("Monitor#mon_owned?", () => {
@@ -246,5 +247,70 @@ describe("Monitor#synchronize", () => {
     expect(await first).toBe("done");
     await second;
     expect(events).toEqual(["second"]);
+  });
+});
+
+describe("Monitor owners across async flows", () => {
+  it("runs a sibling flow's block as the holder through bindOwner", async () => {
+    const monitor = new Monitor();
+    let asHolder!: <T>(block: () => T) => T;
+    let release = () => {};
+    const held = monitor.synchronize(() => {
+      asHolder = bindOwner.call(monitor);
+      return new Promise<void>((resolve) => (release = resolve));
+    });
+    expect(monitor.isMonOwned()).toBe(false);
+    expect(await asHolder(() => monitor.synchronize(() => "re-entered"))).toBe("re-entered");
+    release();
+    await held;
+    expect(asHolder(() => monitor.isMonOwned())).toBe(false);
+  });
+
+  it("holds sibling flows out of what a forkOwner block entered", async () => {
+    const monitor = new Monitor();
+    const order: string[] = [];
+    const flow = (name: string) =>
+      forkOwner(async () => {
+        await monitor.enter();
+        await forkOwner(() => monitor.enter());
+        order.push(name);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        order.push(name);
+        monitor.exit();
+        monitor.exit();
+      });
+    await Promise.all([flow("a"), flow("b")]);
+    const left = await forkOwner(async () =>
+      ["c", "d"].map(async (name) => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await flow(name);
+      }),
+    );
+    await Promise.all(left);
+    expect(order).toEqual(["a", "a", "b", "b", "c", "c", "d", "d"]);
+  });
+
+  it("re-enters in a forkOwner block what its fiber entered outside", async () => {
+    const monitor = new Monitor();
+    await monitor.enter();
+    const keys = Thread.current().keys();
+    await forkOwner(async () => {
+      expect(monitor.isMonOwned()).toBe(true);
+      expect(monitor.tryEnter()).toBe(true);
+      expect(Thread.current().keys()).toEqual(keys);
+      monitor.exit();
+    });
+    monitor.exit();
+    expect(monitor.isMonOwned()).toBe(false);
+  });
+
+  it("keeps a synchronize held through an enter and exit, and raises once over-exited", async () => {
+    const monitor = new Monitor();
+    await monitor.synchronize(async () => {
+      await monitor.enter();
+      monitor.exit();
+      expect(monitor.isMonOwned()).toBe(true);
+    });
+    await expect(monitor.synchronize(async () => monitor.exit())).rejects.toThrow(ThreadError);
   });
 });

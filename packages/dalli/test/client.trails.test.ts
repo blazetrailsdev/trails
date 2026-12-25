@@ -7,7 +7,16 @@ import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { Client } from "../lib/client.js";
-import { Dalli, DalliError, DeadlineExceededError, MarshalError, RingError } from "../lib/dalli.js";
+import {
+  Dalli,
+  DalliError,
+  DeadlineExceededError,
+  MarshalError,
+  NetworkError,
+  RingError,
+} from "../lib/dalli.js";
+import type { Base } from "../lib/protocol/base.js";
+import type { ConnectionManager } from "../lib/protocol/connection-manager.js";
 import { StringMarshaller } from "../lib/protocol/string-marshaller.js";
 import { ValueMarshaller } from "../lib/protocol/value-marshaller.js";
 import { KeyManager } from "../lib/key-manager.js";
@@ -101,13 +110,13 @@ describe("Dalli::Client#get_multi with a block", () => {
   beforeEach(() => {
     span = { attributes: {}, finished: false };
     Instrumentation.setTracer({
-      async inSpan(_name: string, _options: object, block: (span: unknown) => unknown) {
-        const result = await block({
-          addAttributes: (attrs: object) => Object.assign(span.attributes, attrs),
-        });
-        span.finished = true;
-        return result;
-      },
+      startActiveSpan: (_name: string, _options: object, block: (span: unknown) => unknown) =>
+        block({
+          setAttributes: (attrs: object) => Object.assign(span.attributes, attrs),
+          recordException: () => {},
+          setStatus: () => {},
+          end: () => (span.finished = true),
+        }),
     } as never);
   });
 
@@ -305,6 +314,45 @@ describe("Dalli::Client across two servers", () => {
     const { addresses } = await twoServers((socket) => socket.destroy());
     const client = new Client(addresses, { socketFailureDelay: 0 });
     await expect(client.setMulti({ a: 1, b: 2, c: 3 })).rejects.toThrow(DalliError);
+  });
+
+  it("writes to every server first, then counts a failure only for the first one read", async () => {
+    let written = 0;
+    const { addresses } = await twoServers((socket, { opcode }) => {
+      if (opcode === OP.NOOP) socket.destroy();
+      else written += 1;
+    });
+    const keys = Array.from({ length: 20 }, (_, i) => `k${i}`);
+    for (const call of [
+      (dc: Client) => dc.setMulti(Object.fromEntries(keys.map((k) => [k, "v"]))),
+      (dc: Client) => dc.deleteMulti(keys),
+    ]) {
+      const dc = new Client(addresses, { socketMaxFailures: 1, failover: false });
+      onTestFinished(() => dc.close());
+      written = 0;
+      await expect(call(dc)).rejects.toThrow(NetworkError);
+      await vi.waitFor(() => expect(written).toBe(20));
+      const managers = dc["ring"]().servers.map((s: Base) => s["_connectionManager"]);
+      expect(managers.filter((m: ConnectionManager) => m["_downAt"] !== null)).toHaveLength(1);
+      expect(managers.map((m: ConnectionManager) => m["_failCount"])).toEqual([0, 0]);
+    }
+  });
+
+  it("writes again what a server had not answered when its connection dropped", async () => {
+    const dropped = new Set<string>();
+    const stored = new Set<string>();
+    const { addresses } = await twoServers((socket, request) => {
+      if (request.opcode === OP.NOOP) socket.write(buildReply(request));
+      else if (dropped.size === 0) {
+        dropped.add(request.key);
+        socket.destroy();
+      } else stored.add(request.key);
+    });
+    const dc = new Client(addresses, { socketFailureDelay: 0 });
+    onTestFinished(() => dc.close());
+    const keys = Array.from({ length: 20 }, (_, i) => `k${i}`);
+    await dc.setMulti(Object.fromEntries(keys.map((k) => [k, "v"])));
+    expect(stored).toEqual(new Set(keys));
   });
 
   it("raises RingError for keys with no server available", async () => {

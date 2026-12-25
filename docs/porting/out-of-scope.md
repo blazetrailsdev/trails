@@ -212,11 +212,6 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
 - A negative TTL is sent as a Unix time long past, because the binary protocol's
   expiry is unsigned and memcached would keep the item. The item expires at once,
   as upstream.
-- `get_multi` with a block reads replies while the block runs, where Ruby reads
-  between yields. A request to the same server from inside the block waits for
-  those replies and then succeeds, where `raise_pipeline_closed` fires upstream.
-  With `threadsafe: false` the request closes the connection and raises, as
-  upstream does.
 - memjs opens plain TCP sockets only. `socket.rb`'s `Dalli::Socket::UNIX` and
   `Dalli::Socket::SSLSocket` have no counterpart, so connecting to a Unix-socket
   server, or with an `ssl_context`, raises `NotImplementedError`.

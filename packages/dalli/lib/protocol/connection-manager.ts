@@ -1,8 +1,8 @@
 import type { Socket } from "node:net";
 import memjs from "memjs";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
-import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { Process } from "@blazetrails/ruby-compat/process";
 import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { Dalli, DeadlineExceededError, NetworkError, RetryableNetworkError } from "../dalli.js";
@@ -58,6 +58,10 @@ export class ConnectionManager {
 
   static readonly MAX_LINE_BYTES = 8 * 1024;
 
+  static readonly IDLE_CHECK_MS = 1000;
+
+  static readonly WRITE_BUFFER_FLUSH_BYTES = 64 * 1024;
+
   hostname: string;
   port: number | null;
   socketType: SocketType;
@@ -68,6 +72,8 @@ export class ConnectionManager {
   private _requestInProgress = false;
   /** @internal */
   private _quietResponsesPending = false;
+  /** @internal */
+  private _lastUsedAt = 0;
   /** @internal */
   private _failCount = 0;
   /** @internal */
@@ -113,6 +119,7 @@ export class ConnectionManager {
 
     try {
       this.sock = await this.memcachedSocket();
+      this._lastUsedAt = Process.clockGettime(Process.CLOCK_MONOTONIC, ":millisecond") as number;
       this._requestInProgress = false;
       this._quietResponsesPending = false;
     } catch (e) {
@@ -161,7 +168,10 @@ export class ConnectionManager {
     if (this.isRequestInProgress()) this.close();
     if (this.sock === null || this._quietResponsesPending) return;
 
-    this.closeIfClosedByPeerBang();
+    const now = Process.clockGettime(Process.CLOCK_MONOTONIC, ":millisecond") as number;
+    const idle = now - this._lastUsedAt;
+    this._lastUsedAt = now;
+    if (idle >= ConnectionManager.IDLE_CHECK_MS) this.closeIfClosedByPeerBang();
   }
 
   closeIfClosedByPeerBang(): void {
@@ -225,15 +235,14 @@ export class ConnectionManager {
   checkDeadlineBang(): void {
     if (this._deadlineKey === undefined) return;
 
-    const deadlines = Fiber.get<Map<Fiber, Deadline>>(this._deadlineKey);
-    this._deadline = deadlines?.get(Fiber.current()) ?? null;
+    this._deadline = Thread.current().get(this._deadlineKey) as Deadline | null;
     this._deadline?.clamp(Infinity);
   }
 
   async withinConnectDeadline(block: () => Promise<void>): Promise<void> {
     const deadline =
       this._deadlineKey !== undefined &&
-      Fiber.get<Map<Fiber, Deadline>>(this._deadlineKey)?.get(Fiber.current());
+      (Thread.current().get(this._deadlineKey) as Deadline | null);
     if (!deadline) return await block();
 
     const timeout = (this.options.connectTimeout ?? this.socketTimeout ?? Infinity) as number;
@@ -289,7 +298,13 @@ export class ConnectionManager {
     }
     if (handler === null) {
       if (this._requestInProgress) this._requestSent = true;
-      sockets.get(sock)!.write(request);
+      const socket = sockets.get(sock)!;
+      if (socket.writableCorked === 0) {
+        socket.cork();
+        setImmediate(() => socket.uncork());
+      }
+      socket.write(request);
+      if (socket.writableLength >= ConnectionManager.WRITE_BUFFER_FLUSH_BYTES) socket.uncork();
       return;
     }
     try {

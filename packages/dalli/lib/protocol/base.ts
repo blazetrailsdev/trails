@@ -23,6 +23,7 @@ import { ServerConfigParser } from "./server-config-parser.js";
 import { StringMarshaller } from "./string-marshaller.js";
 import { Digest } from "@blazetrails/ruby-compat/digest";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
+import { bindOwner, type Monitor } from "@blazetrails/ruby-compat/monitor";
 import { isPlainHash, rbInspect, rtest } from "@blazetrails/ruby-compat/object";
 import { ServersArgNormalizer } from "../servers-arg-normalizer.js";
 import { TtlSanitizer } from "./ttl-sanitizer.js";
@@ -832,8 +833,8 @@ export class Base {
     value: unknown,
     ttl: unknown,
     options: RequestOptions,
-  ): Promise<[Buffer, number]> {
-    return this.storageFrame(SETQ, key, value, ttl, null, options);
+  ): Promise<void> {
+    await this.write(this.storageFrame(SETQ, key, value, ttl, null, options), null);
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -861,20 +862,29 @@ export class Base {
   async pipelinedDelete(
     key: string,
     _reqOptions: RequestOptions = null,
-  ): Promise<[Buffer, number]> {
-    return frame(DELETEQ, key, "", "");
+  ): Promise<{ answered: boolean }> {
+    const [request, seq] = frame(DELETEQ, key, "", "");
+    const sent = { answered: false };
+    this._connectionManager.sock!.onResponse(
+      seq,
+      Object.assign(() => (sent.answered = true), { quiet: true }),
+    );
+    await this.write([request, seq], null);
+    return sent;
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async finishPipelinedDelete(sent: [Buffer, number][]): Promise<number> {
-    let nonDeletions = 0;
-    await this.noop(sent, () => (nonDeletions += 1));
-    return sent.length - nonDeletions;
+  async finishPipelinedDelete(sent: { answered: boolean }[]): Promise<number> {
+    await this.noop();
+    return sent.length - sent.filter(({ answered }) => answered).length;
   }
 
   /** @noRailsEquivalent PERMANENT */
   async deleteMultiReq(keys: string[], _reqOptions: RequestOptions = null): Promise<number> {
-    return await this.finishPipelinedDelete(keys.map((key) => frame(DELETEQ, key, "", "")));
+    let nonDeletions = 0;
+    const requests = keys.map((key) => frame(DELETEQ, key, "", ""));
+    await this.noop(requests, () => (nonDeletions += 1));
+    return keys.length - nonDeletions;
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -887,16 +897,12 @@ export class Base {
     const quiet = Object.assign((r: MemjsResponse) => onReply(r), { quiet: true });
     for (const [, seq] of requests) sock.onResponse(seq, quiet);
     const [noop, noopSeq] = frame(NOOP, "", "", "");
-    try {
-      const buffer = Buffer.concat([...requests.map(([request]) => request), noop]);
-      const handler = Object.assign(() => {}, { onClosed });
-      await this.write([buffer, noopSeq], handler);
-      this._connectionManager.clearQuietResponsesPendingBang();
-    } finally {
-      for (const [, seq] of requests) {
-        delete sock.responseCallbacks[seq];
-        delete sock.errorCallbacks[seq];
-      }
+    const buffer = Buffer.concat([...requests.map(([request]) => request), noop]);
+    const handler = Object.assign(() => {}, { onClosed });
+    await this.write([buffer, noopSeq], handler);
+    this._connectionManager.clearQuietResponsesPendingBang();
+    for (const seq of Object.keys(sock.responseCallbacks)) {
+      if (Number(seq) < noopSeq) delete sock.responseCallbacks[Number(seq)];
     }
   }
 
@@ -904,10 +910,18 @@ export class Base {
   async pipelinedGet(
     keys: string[],
     options: RequestOptions,
-    block: (key: string, value: unknown, cas: number | bigint) => unknown,
+    block: (key: string, value: unknown, cas: number | bigint, yielded: () => void) => unknown,
     stopped?: AbortSignal,
+    locks?: (<T>(block: () => T) => T)[],
+    drain?: (drained: () => void) => unknown,
   ): Promise<void> {
+    const { _lock } = this as { _lock?: Monitor };
+    if (_lock) locks?.push(bindOwner.call(_lock));
     if (stopped?.aborted) this.raisePipelineClosed();
+    const { sock } = this._connectionManager;
+    const yielded = () => {
+      if (this._connectionManager.sock !== sock) this.raisePipelineClosed();
+    };
     const abort = () => this._connectionManager.close();
     stopped?.addEventListener("abort", abort);
     let error: unknown = null;
@@ -918,13 +932,21 @@ export class Base {
         (response) => {
           if (response.header.status !== SUCCESS) return;
           try {
-            block(response.key.toString(), this.retrieve(response, raw), casOf(response));
+            const value = this.retrieve(response, raw);
+            block(response.key.toString(), value, casOf(response), yielded);
           } catch (e) {
             error ??= e;
           }
         },
         () => this.raisePipelineClosed(),
       );
+      if (drain) {
+        await new Promise<void>((resolve) => {
+          stopped?.addEventListener("abort", () => resolve());
+          drain(resolve);
+        });
+        yielded();
+      }
     } finally {
       stopped?.removeEventListener("abort", abort);
     }

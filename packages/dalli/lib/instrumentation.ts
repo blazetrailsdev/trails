@@ -1,23 +1,56 @@
+import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { classModule } from "@blazetrails/ruby-compat/include";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { TopLevel, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { Dalli } from "./dalli.js";
 import { VERSION } from "./version.js";
 
 interface Span {
   setAttribute(key: string, value: unknown): unknown;
-  addAttributes(attrs: { [key: string]: unknown }): unknown;
+  setAttributes(attrs: { [key: string]: unknown }): unknown;
+  recordException(exception: Error): void;
+  setStatus(status: { code: number; message?: string }): unknown;
+  end(): void;
 }
 
 interface Tracer {
-  inSpan<T>(
+  startActiveSpan<T>(
     name: string,
-    options: { attributes: { [key: string]: unknown }; kind: string },
+    options: { attributes: { [key: string]: unknown }; kind: number },
     block: (span: Span) => T,
   ): T;
 }
 
 interface OpenTelemetryApi {
-  tracerProvider(): { tracer(name: string, version: string): Tracer };
+  trace: { getTracer(name: string, version: string): Tracer };
+}
+
+const CLIENT = 2;
+const ERROR = 2;
+
+function _inSpan<T>(
+  tracer: Tracer,
+  name: string,
+  attributes: { [key: string]: unknown },
+  block: (span: Span) => T,
+): T {
+  return tracer.startActiveSpan(name, { attributes, kind: CLIENT }, (span) => {
+    const fail = (e: unknown): never => {
+      span.recordException(e as Error);
+      span.setStatus({ code: ERROR, message: `Unhandled exception of type: ${rbObjClassname(e)}` });
+      throw e;
+    };
+    return rbEnsure(
+      () => {
+        try {
+          const result = block(span);
+          return result instanceof Promise ? (result.catch(fail) as T) : result;
+        } catch (e) {
+          return fail(e);
+        }
+      },
+      () => span.end(),
+    );
+  });
 }
 
 export class Instrumentation {
@@ -36,7 +69,7 @@ export class Instrumentation {
 
     const openTelemetry = (TopLevel as { OpenTelemetry?: OpenTelemetryApi }).OpenTelemetry;
     return (this._tracer =
-      openTelemetry !== undefined ? openTelemetry.tracerProvider().tracer("dalli", VERSION) : null);
+      openTelemetry !== undefined ? openTelemetry.trace.getTracer("dalli", VERSION) : null);
   }
 
   static setTracer(tracer: Tracer | null): void {
@@ -54,11 +87,8 @@ export class Instrumentation {
   static trace<T>(name: string, attributes: { [key: string]: unknown } = {}, block: () => T): T {
     if (!this.isEnabled()) return block();
 
-    return this.tracer()!.inSpan(
-      name,
-      { attributes: { ...this.DEFAULT_ATTRIBUTES, ...attributes }, kind: "client" },
-      (_span) => block(),
-    );
+    const attrs = { ...this.DEFAULT_ATTRIBUTES, ...attributes };
+    return _inSpan(this.tracer()!, name, attrs, (_span) => block());
   }
 
   static traceWithResult<T>(
@@ -68,11 +98,8 @@ export class Instrumentation {
   ): T {
     if (!this.isEnabled()) return block(null);
 
-    return this.tracer()!.inSpan(
-      name,
-      { attributes: { ...this.DEFAULT_ATTRIBUTES, ...attributes }, kind: "client" },
-      block,
-    );
+    const attrs = { ...this.DEFAULT_ATTRIBUTES, ...attributes };
+    return _inSpan(this.tracer()!, name, attrs, block);
   }
 }
 

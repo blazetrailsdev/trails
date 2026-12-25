@@ -1,7 +1,7 @@
 import { excBacktraceLocations, type Location } from "./backtrace-location.js";
 import { rbClassPath } from "./classpath.js";
 import { Exception } from "./exception.js";
-import { rbFiberInheritStorage } from "./fiber.js";
+import { Fiber, rbFiberInheritStorage } from "./fiber.js";
 import { excFuncallException } from "./exception.js";
 import { Process } from "./process.js";
 import { ThreadError } from "./thread-error.js";
@@ -194,6 +194,7 @@ const _variables = new WeakMap<object, Map<string, unknown>>();
 
 interface VariableFork {
   thread: Thread;
+  fiber: Fiber | null;
   key: string;
   value: unknown;
   parent: VariableFork | null;
@@ -213,7 +214,15 @@ function _variableForkSlot(): AsyncContext<VariableFork> {
 
 function _variableFork(thread: Thread, key: string): VariableFork | null {
   for (let fork = _variableForkSlot().getStore() ?? null; fork; fork = fork.parent) {
-    if (fork.thread === thread && fork.key === key) return fork;
+    if (fork.fiber === null && fork.thread === thread && fork.key === key) return fork;
+  }
+  return null;
+}
+
+function _localFork(thread: Thread, key: string): VariableFork | null {
+  for (let fork = _variableForkSlot().getStore() ?? null; fork; fork = fork.parent) {
+    if (fork.key !== key || fork.fiber === null || fork.thread !== thread) continue;
+    if (fork.fiber === Fiber.current()) return fork;
   }
   return null;
 }
@@ -811,6 +820,8 @@ export class Thread<R = unknown> {
    */
   get(key: string): unknown {
     const id = isSymbol(key) ? symbolToS(key) : key;
+    const fork = _localFork(this, id);
+    if (fork !== null) return fork.value ?? null;
     return _locals.get(this)?.get(id) ?? null;
   }
 
@@ -819,6 +830,8 @@ export class Thread<R = unknown> {
    */
   set(key: string, value: unknown): unknown {
     const id = isSymbol(key) ? symbolToS(key) : key;
+    const fork = _localFork(this, id);
+    if (fork !== null) return (fork.value = value ?? null);
     let locals = _locals.get(this);
     if (value == null) {
       if (!locals) return null;
@@ -858,14 +871,35 @@ export class Thread<R = unknown> {
     const thread = Thread.current();
     const value = thread.threadVariableGet(key);
     const parent = _variableForkSlot().getStore() ?? null;
-    return _variableForkSlot().run({ thread, key: stringToSym(key), value, parent }, block);
+    return _variableForkSlot().run(
+      { thread, fiber: null, key: stringToSym(key), value, parent },
+      block,
+    );
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  static forkLocal<T>(key: string, block: () => T): T {
+    const thread = Thread.current();
+    const id = isSymbol(key) ? symbolToS(key) : key;
+    const value = thread.get(id);
+    const parent = _variableForkSlot().getStore() ?? null;
+    return _variableForkSlot().run(
+      { thread, fiber: Fiber.current(), key: id, value, parent },
+      block,
+    );
   }
 
   /**
    * @noRailsEquivalent PERMANENT — Ruby core `Thread#keys` (`vendor/ruby/v3.3.11/thread.c:3810`).
    */
   keys(): string[] {
-    return [...(_locals.get(this)?.keys() ?? [])];
+    const keys = new Set(_locals.get(this)?.keys());
+    for (let fork = _variableForkSlot().getStore() ?? null; fork; fork = fork.parent) {
+      if (fork.fiber === null) continue;
+      if (this.get(fork.key) === null) keys.delete(fork.key);
+      else keys.add(fork.key);
+    }
+    return [...keys];
   }
 
   /**

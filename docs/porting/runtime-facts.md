@@ -146,6 +146,13 @@ used outside a booted application awaits that load before its first
 `Mail::Multibyte` call, as its test setup file does; unawaited, `load` raises
 Rails' `IOError` "Couldn't load the Unicode tables for UTF8Handler".
 
+An application's `require "opentelemetry-sdk"`, which defines the constant
+`Dalli::Instrumentation.tracer` tests for
+(`vendor/dalli/v5.5.0/lib/dalli/instrumentation.rb`), has the same shape:
+`Dalli.loadPath["@opentelemetry/api"]` seats `OpenTelemetry`. As in Ruby the
+application runs it, in an initializer before its first request to memcached,
+and a missing package raises there. Unawaited, dalli does not trace.
+
 A parse with `DTDLOAD` needs the same step. libxml2 opens the external DTD
 with a synchronous `fopen` from inside the parse (`xmlFileOpenSafe`, libxml2
 2.15.1 `xmlIO.c:902-930`), and nokogiri then reads it off the document

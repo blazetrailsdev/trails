@@ -1,4 +1,5 @@
 import { Digest } from "@blazetrails/ruby-compat/digest";
+import { forkOwner } from "@blazetrails/ruby-compat/monitor";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { Dalli, NetworkError, RingError } from "./dalli.js";
 import { Base } from "./protocol/base.js";
@@ -100,13 +101,16 @@ export class Ring {
     return grouped;
   }
 
+  /** @inventedArm forkOwner — PERMANENT */
   async lock<T>(block: () => T | Promise<T>): Promise<T> {
-    for (const s of this.servers) await s.lockBang();
-    try {
-      return await block();
-    } finally {
-      for (const s of this.servers) s.unlockBang();
-    }
+    return await forkOwner(async () => {
+      for (const s of this.servers) await s.lockBang();
+      try {
+        return await block();
+      } finally {
+        for (const s of this.servers) s.unlockBang();
+      }
+    });
   }
 
   async pipelineConsumeAndIgnoreResponses(): Promise<void> {

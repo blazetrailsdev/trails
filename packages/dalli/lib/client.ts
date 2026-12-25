@@ -318,21 +318,20 @@ export class Client {
     return await this.quiet(block);
   }
 
-  /** @inventedArm fork — PERMANENT */
+  /** @inventedArm forkLocal — PERMANENT */
   async withDeadline<T>(seconds: unknown, block: (client: this) => T | Promise<T>): Promise<T> {
     if (seconds === Infinity) return await block(this);
 
     const deadline = new Deadline(seconds);
-    return await Fiber.fork(this._deadlineKey, async () => {
-      const outer = Fiber.get<Map<Fiber, Deadline>>(this._deadlineKey);
-      const expiresAt = outer?.get(Fiber.current())?.expiresAt;
-      if (expiresAt === undefined || deadline.expiresAt < expiresAt) {
-        Fiber.set(this._deadlineKey, new Map([[Fiber.current(), deadline]]));
+    return await Thread.forkLocal(this._deadlineKey, async () => {
+      const outer = Thread.current().get(this._deadlineKey) as Deadline | null;
+      if (outer === null || deadline.expiresAt < outer.expiresAt) {
+        Thread.current().set(this._deadlineKey, deadline);
       }
       try {
         return await block(this);
       } finally {
-        Fiber.set(this._deadlineKey, outer);
+        Thread.current().set(this._deadlineKey, outer);
       }
     });
   }
@@ -600,13 +599,13 @@ export class Client {
 
   /** @internal */
   recordHitMissMetrics(
-    span: { addAttributes(attrs: { [key: string]: unknown }): unknown } | null,
+    span: { setAttributes(attrs: { [key: string]: unknown }): unknown } | null,
     keyCount: number,
     hitCount: number,
   ): void {
     if (!span) return;
 
-    span.addAttributes({
+    span.setAttributes({
       "db.memcached.hit_count": hitCount,
       "db.memcached.miss_count": keyCount - hitCount,
     });
@@ -1129,38 +1128,55 @@ export class Client {
     const grouping = this.keyGrouping();
     for (;;) {
       try {
-        const callerKeys = this._keyManager.callerKeysByWireKey(keys.flat(Infinity));
-        const grouped = await grouping.groupsForKeys([...callerKeys.keys()], "get");
-        const replies = new Queue<[string, [unknown, number | bigint]]>();
-        const stopped = new AbortController();
-        let unmarshalError: UnmarshalError | null = null;
-        const push = (key: string, value: unknown, cas: number | bigint) =>
-          replies.push([key, [value, cas]]);
-        const requests = [...grouped].map(async ([server, wireKeys]) => {
+        await this.ring().lock(async () => {
+          const callerKeys = this._keyManager.callerKeysByWireKey(keys.flat(Infinity));
+          const grouped = await grouping.groupsForKeys([...callerKeys.keys()], "get");
+          const replies = new Queue<() => Promise<void> | void>();
+          const [stopped, locks] = [new AbortController(), [] as (<T>(block: () => T) => T)[]];
+          let unmarshalError: UnmarshalError | null = null;
+          const push = (key: string, value: unknown, cas: number | bigint, yielded: () => void) =>
+            replies.push(async () => {
+              const k = this._keyManager.callerKey(callerKeys, key);
+              if (k !== undefined) {
+                await locks.reduce(
+                  (run, lock) => () => lock(run),
+                  () => block(k, [value, cas]),
+                )();
+              }
+              yielded();
+            });
+          const drain = (drained: () => void) => replies.push(drained);
+          const requests = [...grouped].map(async ([server, wireKeys]) => {
+            try {
+              const { signal } = stopped;
+              await server!.request(
+                "pipelinedGet",
+                wireKeys,
+                reqOptions,
+                push,
+                signal,
+                locks,
+                drain,
+              );
+            } catch (e) {
+              if (!(e instanceof UnmarshalError)) throw e;
+              unmarshalError ??= e;
+            }
+          });
+          const yields = (async () => {
+            for (let reply; (reply = await replies.pop()) !== null;) await reply();
+          })();
           try {
-            await server!.request("pipelinedGet", wireKeys, reqOptions, push, stopped.signal);
-          } catch (e) {
-            if (!(e instanceof UnmarshalError)) throw e;
-            unmarshalError ??= e;
+            await Promise.all([yields, Promise.all(requests).then(() => replies.close())]);
+          } finally {
+            stopped.abort();
+            replies.clear();
+            replies.close();
+            await Promise.allSettled(requests);
+            if (Thread.current().isAlive()) await yields;
           }
+          if (unmarshalError !== null) throw unmarshalError;
         });
-        const yields = (async () => {
-          for (let reply; (reply = await replies.pop()) !== null;) {
-            const k = this._keyManager.callerKey(callerKeys, reply[0]);
-            if (k === undefined) continue;
-            await block(k, reply[1]);
-          }
-        })();
-        try {
-          await Promise.all([yields, Promise.all(requests).then(() => replies.close())]);
-        } finally {
-          stopped.abort();
-          replies.clear();
-          replies.close();
-          await Promise.allSettled(requests);
-          if (Thread.current().isAlive()) await yields;
-        }
-        if (unmarshalError !== null) throw unmarshalError;
         return null;
       } catch (e) {
         if (!(e instanceof RetryableNetworkError)) throw e;
@@ -1235,40 +1251,39 @@ export class Client {
     for (;;) {
       try {
         let valueError: DalliError | null = null;
-        const pairs = new Map(
-          Object.entries(hash).map(([k, v]) => [this._keyManager.validateKey(toS(k)), v]),
-        );
-        const groups = await grouping.groupsForKeys([...pairs.keys()], "set");
-        const requests = [...groups].map(async ([server, keysForServer]) => {
-          const sets: unknown[] = [];
-          for (const key of keysForServer) {
-            try {
-              sets.push(
-                await server!.request("pipelinedSet", key, pairs.get(key), ttl, reqOptions),
-              );
-            } catch (e) {
-              if (e instanceof NetworkError || e instanceof DeadlineExceededError) throw e;
-              if (e instanceof MarshalError || e instanceof ValueOverMaxSize) {
-                valueError ??= e;
-              } else if (e instanceof DalliError) {
-                Dalli.logger().debug(rbInspect(e));
-                Dalli.logger().debug(`unable to set key ${key} for server ${server!.name}`);
-              } else {
-                throw e;
+        await this.ring().lock(async () => {
+          const pairs = new Map(
+            Object.entries(hash).map(([k, v]) => [this._keyManager.validateKey(toS(k)), v]),
+          );
+          const groups = await grouping.groupsForKeys([...pairs.keys()], "set");
+          for (const [server, keysForServer] of groups) {
+            for (const key of keysForServer) {
+              try {
+                await server!.request("pipelinedSet", key, pairs.get(key), ttl, reqOptions);
+              } catch (e) {
+                if (e instanceof NetworkError || e instanceof DeadlineExceededError) throw e;
+                if (e instanceof MarshalError || e instanceof ValueOverMaxSize) {
+                  valueError ??= e;
+                } else if (e instanceof DalliError) {
+                  Dalli.logger().debug(rbInspect(e));
+                  Dalli.logger().debug(`unable to set key ${key} for server ${server!.name}`);
+                } else {
+                  throw e;
+                }
               }
             }
           }
-          try {
-            await server!.request("noop", sets);
-          } catch (e) {
-            if (e instanceof NetworkError || e instanceof DeadlineExceededError) throw e;
-            if (!(e instanceof DalliError)) throw e;
-            Dalli.logger().debug(rbInspect(e));
-            Dalli.logger().debug(`unable to complete pipelined set on server ${server!.name}`);
+          for (const server of groups.keys()) {
+            try {
+              await server!.request("noop");
+            } catch (e) {
+              if (e instanceof NetworkError || e instanceof DeadlineExceededError) throw e;
+              if (!(e instanceof DalliError)) throw e;
+              Dalli.logger().debug(rbInspect(e));
+              Dalli.logger().debug(`unable to complete pipelined set on server ${server!.name}`);
+            }
           }
         });
-        await Promise.allSettled(requests);
-        await Promise.all(requests);
         grouping.raiseForUnroutedBang("written");
         if (valueError !== null) throw valueError;
         return;
@@ -1289,32 +1304,37 @@ export class Client {
     const grouping = this.keyGrouping();
     for (;;) {
       try {
-        const validatedKeys = keys.map((k) => this._keyManager.validateKey(toS(k)));
-        const groups = await grouping.groupsForKeys(validatedKeys, "delete");
-        const requests = [...groups].map(async ([server, keysForServer]) => {
-          const deletes: unknown[] = [];
-          for (const key of keysForServer) {
+        const deleted = await this.ring().lock(async () => {
+          const validatedKeys = keys.map((k) => this._keyManager.validateKey(toS(k)));
+          const groups = await grouping.groupsForKeys(validatedKeys, "delete");
+          const sent = new Map<Base, unknown[]>();
+          for (const [server, keysForServer] of groups) {
+            const deletes: unknown[] = [];
+            sent.set(server!, deletes);
+            for (const key of keysForServer) {
+              try {
+                deletes.push(await server!.request("pipelinedDelete", key, reqOptions));
+              } catch (e) {
+                if (e instanceof NetworkError || e instanceof DeadlineExceededError) throw e;
+                if (!(e instanceof DalliError)) throw e;
+                Dalli.logger().debug(rbInspect(e));
+                Dalli.logger().debug(`unable to delete key ${key} for server ${server!.name}`);
+              }
+            }
+          }
+          let sum = 0;
+          for (const [server, deletes] of sent) {
             try {
-              deletes.push(await server!.request("pipelinedDelete", key, reqOptions));
+              sum += (await server.request("finishPipelinedDelete", deletes)) as number;
             } catch (e) {
               if (e instanceof NetworkError || e instanceof DeadlineExceededError) throw e;
               if (!(e instanceof DalliError)) throw e;
               Dalli.logger().debug(rbInspect(e));
-              Dalli.logger().debug(`unable to delete key ${key} for server ${server!.name}`);
+              Dalli.logger().debug(`unable to complete pipelined delete on server ${server.name}`);
             }
           }
-          try {
-            return (await server!.request("finishPipelinedDelete", deletes)) as number;
-          } catch (e) {
-            if (e instanceof NetworkError || e instanceof DeadlineExceededError) throw e;
-            if (!(e instanceof DalliError)) throw e;
-            Dalli.logger().debug(rbInspect(e));
-            Dalli.logger().debug(`unable to complete pipelined delete on server ${server!.name}`);
-            return 0;
-          }
+          return sum;
         });
-        await Promise.allSettled(requests);
-        const deleted = (await Promise.all(requests)).reduce((sum, count) => sum + count, 0);
         grouping.raiseForUnroutedBang("deleted");
         return deleted;
       } catch (e) {

@@ -53,7 +53,7 @@ export class ValueSerializer {
         return this.serializer().load(value);
       } catch (error) {
         if (!(error instanceof Error)) throw error;
-        throw new UnmarshalError("Unable to unmarshal value");
+        throw new UnmarshalError("Unable to unmarshal value", { cause: error });
       }
     } else if ((bitflags & Flags.UTF8) !== 0) {
       return decoder.decode(value);
@@ -74,6 +74,7 @@ export class ValueSerializer {
       if (e instanceof Timeout.Error) throw e;
       if (!(e instanceof Error)) throw e;
       const exc = new MarshalError(e.message);
+      exc.cause = e;
       exc.stack = e.stack;
       throw exc;
     }

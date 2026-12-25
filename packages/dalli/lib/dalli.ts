@@ -1,3 +1,4 @@
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { Logger } from "@blazetrails/ruby-compat/logger";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -65,7 +66,14 @@ type DalliLogger = Pick<Logger, "debug" | "info" | "warn" | "error">;
 
 let _logger: DalliLogger | null = null;
 
+const loadPath: Record<string, () => Promise<unknown>> = {
+  "@opentelemetry/api": async () =>
+    constSet(TopLevel, "OpenTelemetry", await import("@opentelemetry/api")),
+};
+
 export const Dalli = {
+  /** @noRailsEquivalent PERMANENT */
+  loadPath,
   DalliError,
   NetworkError,
   RingError,
