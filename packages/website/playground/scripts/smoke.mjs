@@ -1157,7 +1157,7 @@ try {
     if (server && !dist) {
       const dropped = page.locator("#console .warn", { hasText: "The browser dropped a module" });
       for (const [module, start] of [
-        [/\/lib\/crypto\.ts/, "#confirm-dialog-ok"],
+        [/\/default\.vite\.json/, "#confirm-dialog-ok"],
         [/\/src\/runtime\.ts/, "#run"],
       ]) {
         const before = await dropped.count();

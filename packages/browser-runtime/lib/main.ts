@@ -265,7 +265,7 @@ installTemplateCompiler();
 const { ActionDispatch } = await load(import("@blazetrails/actionpack"));
 const { rbFRequire } = await load(import("@blazetrails/ruby-compat/load"));
 /** @inventedArm rbFRequire — PERMANENT */
-await rbFRequire(ActionDispatch.loadPath, "action_dispatch/middleware/debug_view");
+await load(rbFRequire(ActionDispatch.loadPath, "action_dispatch/middleware/debug_view"));
 const { DebugView } = ActionDispatch;
 const rescues = import.meta.glob(
   "../../actionpack/lib/action-dispatch/middleware/templates/**/*.tse",
@@ -286,7 +286,7 @@ for (const [p, source] of Object.entries(info)) {
 }
 vfs.write(
   `${FRAMEWORK_ROOT}/vite-assets/default.vite.json`,
-  (await import("../../vite-assets/default.vite.json?raw")).default,
+  (await load(import("../../vite-assets/default.vite.json?raw"))).default,
   false,
 );
 const engineHelpers = import.meta.glob("../../{turbo,actiontext}/lib/app/helpers/**/*-helper.ts", {
