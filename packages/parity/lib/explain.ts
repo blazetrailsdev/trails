@@ -111,6 +111,7 @@ interface FindingGate {
 interface ArtifactRow extends Pick<Row, "rubyModule" | "tsDeclFile"> {
   package: string;
   tsClass?: string;
+  call?: string;
   rubyFile: string;
   rubyName: string;
   tsName: string;
@@ -178,8 +179,9 @@ async function baselined(
   return rows
     .filter((row) => row.package === site.pkg && row.tsFile === site.tsFile)
     .map((row) => {
-      const ports = ported.filter((m) => m.rubyName === row.rubyName);
-      const owners = ports.map((m) => m.tsClass ?? "");
+      const { rubyName, call } = row;
+      const ports = ported.filter((m) => m.rubyName === rubyName && (m.call ?? call) === call);
+      const owners = ports.map((m) => m.tsClass ?? m.rubyModule ?? "");
       const reason = reasons.get(shardKeyOf({ ...row, kind }));
       const state: State = ledger.ts(row)
         ? { in: "ledger" }

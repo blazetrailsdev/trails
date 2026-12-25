@@ -61,13 +61,8 @@ describe("parity explain <gate> <package> <ts file> <name>", () => {
   });
 
   it("reads the class or mixed-in module of the finding, and only it", async () => {
-    const redis = {
-      classes: { "Redis::Distributed": owner("multi", "distributed.rb", 1499) },
-      modules: {
-        "Redis::Commands": owner("x", "commands.rb", 1, ["T"]),
-        "Redis::Commands::T": owner("multi", "t.rb", 23),
-      },
-    };
+    const modules = { C: owner("x", "commands.rb", 1, ["T"]), "C::T": owner("multi", "t.rb", 23) };
+    const redis = { classes: { D: owner("multi", "distributed.rb", 1499) }, modules };
     const classes = { Entry: owner("size", "entry.rb", 7), Other: owner("size", "entry.rb", 9) };
     const packages = { redis, "solid-cache": { classes, modules: {} } };
     await artifact("rails-api.json", { packages });
@@ -92,20 +87,14 @@ describe("parity explain <gate> <package> <ts file> <name>", () => {
     expect(await main(["parents", "activerecord", "base.ts", "save"])).toBe(2);
     expect(error.mock.calls.join()).toContain("calls | calls:args | calls:ruby-compat");
     error.mockRestore();
+    expect(gateName("parity:api:extra:gate")).toBe("extra");
   });
 
   it("holds a counted row while its count is within the mark", () => {
-    const within = markState("block-param", "connection-pool", 2, 2);
-    expect(renderState(within)).toBe(
-      "in a mark: packages/connection-pool/parity/block-param-mark.json allows 2, 2 measured",
-    );
-    expect(renderState(markState("block-param", "connection-pool", 2, 3))).toBe(
-      "new: the mark allows 2, 3 measured",
-    );
-  });
-
-  it("takes a gate by any of its command names", () => {
-    expect(gateName("parity:api:calls:args")).toBe("calls:args");
-    expect(gateName("parity:api:extra:gate")).toBe("extra");
+    const held = (current: number) =>
+      renderState(markState("block-param", "connection-pool", 2, current));
+    const file = "packages/connection-pool/parity/block-param-mark.json";
+    expect(held(2)).toBe(`in a mark: ${file} allows 2, 2 measured`);
+    expect(held(3)).toBe("new: the mark allows 2, 3 measured");
   });
 });

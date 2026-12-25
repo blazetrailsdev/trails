@@ -215,12 +215,17 @@ describe("annotations", () => {
     ]);
   });
 
-  it("reads only the body of the class a finding is on", async () => {
-    const file = "packages/activerecord/lib/migration.ts";
+  it.each([
+    ["activerecord", "migration.ts", "constructor", "class Migrator {"],
+    ["devise", "models/lockable.ts", "sendUnlockInstructions", "class Lockable {"],
+    ["devise", "models/lockable.ts", "sendUnlockInstructions", "const ClassMethods = {"],
+  ])("reads the body a finding is on first: %s %s %s in %s", async (pkg, ts, name, opens) => {
+    const file = `packages/${pkg}/lib/${ts}`;
     const lines = (await readFile(path.join(ROOT_DIR, file), "utf8")).split("\n");
-    const line = lines.indexOf("  constructor(", lines.indexOf("export class Migrator {")) + 1;
-    const at = await locate("migration.ts constructor", "activerecord", 0, "Migrator");
-    expect(at).toEqual({ file, line });
+    const from = lines.indexOf(`export ${opens}`);
+    const line = lines.findIndex((l, i) => i > from && l.includes(` ${name}(`));
+    const at = await locate(`${ts} ${name}`, pkg, 0, opens.split(" ")[1]);
+    expect(at).toEqual({ file, line: line + 1 });
   });
 
   it("points a row that names no file at the package's config", async () => {
