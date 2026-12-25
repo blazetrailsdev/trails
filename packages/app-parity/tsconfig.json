@@ -7,9 +7,9 @@
     "emitDeclarationOnly": true,
     "outDir": "dist",
     "types": ["node"],
-    "rootDir": "."
+    "rootDir": "lib"
   },
-  "include": ["lib/**/*.ts", "test/**/*.ts"],
+  "include": ["lib/**/*.ts"],
   "references": [
     {
       "path": "../ruby-compat"

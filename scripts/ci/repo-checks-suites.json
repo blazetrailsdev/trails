@@ -225,6 +225,7 @@
     "packages/parity/test/api-compare/ts-file-walk.test.ts",
     "packages/parity/test/api-compare/unreviewed-ratchet.test.ts",
     "packages/parity/test/api-compare/version-diff.test.ts",
+    "packages/parity/test/app-compare.test.ts",
     "packages/parity/test/bump-dry-run/candidate-arms.test.ts",
     "packages/parity/test/bump-dry-run/ledger.test.ts",
     "packages/parity/test/bump-dry-run/steps.test.ts",

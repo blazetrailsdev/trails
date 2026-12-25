@@ -13,6 +13,8 @@ interface RubyTest {
   interpolated?: boolean;
 }
 
+const OPTIONS = ["--json", "--missing", "--min-api", "--min-tests"];
+
 const TEST_CALL = /^\s*(it|test)(\.\w+)*(\([^)]*\))?\(/;
 
 export function interpolationPattern(name: string): RegExp {
@@ -176,7 +178,15 @@ export async function compareApp(
       if (tsFile) {
         const source = await File.readAsync(File.join(app.tsRoot, tsFile));
         const lines = source.split("\n");
-        for (const tc of extractTestsFromSource(source, tsFile).testCases) {
+        const { testCases } = extractTestsFromSource(
+          source,
+          tsFile,
+          undefined,
+          undefined,
+          undefined,
+          () => {},
+        );
+        for (const tc of testCases) {
           if (!TEST_CALL.test(lines[tc.line - 1] ?? "")) continue;
           (tc.pending ? pending : titles).add(normalize(tc.description));
         }
@@ -264,8 +274,8 @@ function pct(matched: number, total: number): number {
 function flagValue(args: string[], flag: string): number | undefined {
   const i = args.indexOf(flag);
   if (i === -1) return undefined;
-  const value = Number(args[i + 1]);
-  if (args[i + 1] === undefined || Number.isNaN(value)) {
+  const value = Number(args[i + 1]?.trim() || NaN);
+  if (Number.isNaN(value)) {
     throw new ParityError(`${flag} needs a numeric percentage`);
   }
   return value;
@@ -283,9 +293,31 @@ function surfacesFor(app: App, args: string[]): readonly Surface[] {
   return named.length === 0 ? app.surfaces : SURFACES.filter((s) => named.includes(s));
 }
 
+function floorsFor(
+  surfaces: readonly Surface[],
+  args: string[],
+): Record<Surface, number | undefined> {
+  const unknown = args.find((a) => a.startsWith("-") && !OPTIONS.includes(a));
+  if (unknown !== undefined) {
+    throw new ParityError(`unknown option ${unknown}; known: ${OPTIONS.join(", ")}`);
+  }
+  const floors = { api: flagValue(args, "--min-api"), tests: flagValue(args, "--min-tests") };
+  for (const surface of SURFACES) {
+    if (floors[surface] === undefined) continue;
+    if (!surfaces.includes(surface)) {
+      throw new ParityError(`--min-${surface} is given, but the ${surface} surface is not run`);
+    }
+    if (args.includes("--json")) {
+      throw new ParityError(`--json checks no minimum; run --min-${surface} without it`);
+    }
+  }
+  return floors;
+}
+
 export async function main(app: App, args: string[]): Promise<number> {
   const { name } = app;
   const surfaces = surfacesFor(app, args);
+  const floors = floorsFor(surfaces, args);
   if (!(await File.isDirectoryAsync(app.rubyRoot))) {
     throw new ParityError(`the Rails app ${app.rubyRoot} is not a directory`);
   }
@@ -323,7 +355,7 @@ export async function main(app: App, args: string[]): Promise<number> {
       console.log(`  ${r.tsFile}: ${r.extra.length} test(s) with no Rails counterpart`);
       if (args.includes("--missing")) for (const e of r.extra) console.log(`      + ${e}`);
     }
-    const min = flagValue(args, kind === "api" ? "--min-api" : "--min-tests");
+    const min = floors[kind === "api" ? "api" : "tests"];
     if (min !== undefined && share < min) {
       console.error(`${name} ${kind} parity ${share.toFixed(1)}% is below --min ${min}%`);
       status = 1;

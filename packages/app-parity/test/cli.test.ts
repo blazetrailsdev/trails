@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { extractRuby, main } from "../lib/app-compare.js";
+import { compareApp, extractRuby, main } from "../lib/app-compare.js";
 import { findConfigFile, loadApp, resolveApp } from "../lib/load-config.js";
 
 const PORT = path.join(import.meta.dirname, "fixtures/port");
@@ -62,6 +62,29 @@ describe("trails-parity", () => {
     expect(await main(await app(), ["--min-api", "75"])).toBe(0);
   });
 
+  it("fails on a floor it would not check", async () => {
+    const run = async (...args: string[]) => main(await app(), args);
+    await expect(run("api", "--min-tests", "100")).rejects.toThrow("the tests surface is not run");
+    await expect(run("--min-api=101")).rejects.toThrow("unknown option --min-api=101");
+    await expect(run("--min-api", "")).rejects.toThrow("--min-api needs a numeric percentage");
+    await expect(run("--json", "--min-api", "1")).rejects.toThrow("--json checks no minimum");
+  });
+
+  it("reads a test file with a gate wrapper of the app's own", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "app-parity-"));
+    try {
+      await mkdir(path.join(dir, "test"));
+      await writeFile(
+        path.join(dir, "test/a.test.ts"),
+        'describeIfRedis("A", () => {\n  it("works", () => {});\n});\n',
+      );
+      const ruby = { "test/a_test.rb": { methods: [], tests: [{ name: "works", line: 1 }] } };
+      expect(await compareApp({ tsRoot: dir }, ruby)).toMatchObject([{ total: 1, matched: 1 }]);
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+
   it("fails with one line when Ruby or the Rails app is missing", async () => {
     await expect(extractRuby(PORT, "no-such-ruby")).rejects.toThrow(/^ruby >= 3\.3 is needed.*$/);
     await expect(main({ ...(await app()), rubyRoot: "/no/such/app" }, [])).rejects.toThrow(
@@ -78,6 +101,9 @@ describe("trails-parity", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "app-parity-"));
     try {
       await expect(findConfigFile(dir)).rejects.toThrow("no parity.config.ts found");
+      const file = path.join(dir, "parity.config.ts");
+      await writeFile(file, 'throw new Error("no\\n  such app");\n');
+      await expect(loadApp(file)).rejects.toThrow(`cannot load ${file}: no such app`);
     } finally {
       await rm(dir, { recursive: true });
     }

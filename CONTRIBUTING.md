@@ -522,7 +522,8 @@ The exact Ruby→TypeScript naming rules `parity:api` matches on — predicate/b
 setter forms, token renames, file-path aliases, and the skip list with reasons —
 are catalogued in [docs/ruby-ts-conventions.md](docs/ruby-ts-conventions.md).
 That file is **generated** from `explainConventions()` in
-`packages/parity/lib/conventions.ts`, over the tables in `parity/conventions.ts`
+`packages/parity/lib/conventions.ts`, over the renames and spelling rules in
+`packages/app-parity/lib/conventions.ts` and the tables in `parity/conventions.ts`
 that `parity.config.ts` loads (regenerate with `pnpm parity:api:conventions`);
 CI runs `tsx packages/parity/lib/conventions-doc.ts --check` and fails if it
 drifts, so it is always current — never hand-edit it, change the rule or the

@@ -548,7 +548,7 @@ Ruled by the operator on 2026-11-19.
 
 - **"Gemfile" is spelled "package".** trails code never says "gemfile". A port
   of `GemfileEntry` and its builders keeps the rest of each Rails name, with
-  the token translated through `packages/parity/lib/conventions.ts`:
+  the token translated through `parity/conventions.ts`:
   `TS_CLASS_RENAMES` makes `GemfileEntry` `PackageEntry`, and `PHRASE_RENAMES`
   makes `gemfile_entry` `package_entry` and `gemfile_entries` `package_entries`.
   So `gemfile_entries` is `packageEntries`, `rails_gemfile_entry` is

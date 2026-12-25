@@ -18,6 +18,7 @@ import {
   mergeGate,
 } from "./gates.js";
 import type { TestFileInfo, TestGate } from "./types.js";
+import { getPath } from "../sibling.js";
 
 const GATING_MODIFIERS = new Set(["skipIf", "runIf"]);
 
@@ -678,6 +679,8 @@ function calleeRootName(expression: ts.Expression): string | null {
  * (`describeIfPg`/`describeIfSupports`) push a gate onto a stack folded into
  * every contained test; inline `it.skipIf`/`runIf` add a per-test gate.
  * `pending` (it.skip/todo) stays a separate TODO signal, never a gate.
+ * `checkWrapper` sees every callee: the default rejects an unregistered
+ * `describeIf*` / `itIf*`, which only this repository's own suites must register.
  */
 export function extractTestsFromSource(
   content: string,
@@ -685,6 +688,7 @@ export function extractTestsFromSource(
   libTests: HelperMap = new Map(),
   requiredTests: HelperMap = new Map(),
   readModule: (relPath: string) => string | null = () => null,
+  checkWrapper: (name: string, file: string) => void = assertRegisteredGateWrapper,
 ): TestFileInfo {
   const fileSourceFile = ts.createSourceFile(relativePath, content, ts.ScriptTarget.ESNext, true);
   let sourceFile = fileSourceFile;
@@ -871,7 +875,7 @@ export function extractTestsFromSource(
     if (ts.isCallExpression(node)) {
       const expression = node.expression;
       const root = calleeRootName(expression);
-      if (root) assertRegisteredGateWrapper(root, relativePath);
+      if (root) checkWrapper(root, relativePath);
       if (ts.isIdentifier(expression)) {
         const funcName = expression.text;
         if (registrars.has(funcName)) {
@@ -1690,15 +1694,6 @@ function continueGuards(statement: ts.Statement): ts.Expression[] {
  * Every `const NAME = <expr>` in the file, keyed by name. A name declared more
  * than once is dropped rather than guessed at.
  */
-function joinRelative(from: string, spec: string): string {
-  const parts = from.split(/[\\/]/).slice(0, -1);
-  for (const part of spec.split("/")) {
-    if (part === ".." && parts.length > 0 && parts.at(-1) !== "..") parts.pop();
-    else if (part !== ".") parts.push(part);
-  }
-  return parts.join("/");
-}
-
 /**
  * Same-file `const` initializers, plus the named imports a relative import
  * pulls from a sibling module, so a loop over an imported constant table
@@ -1715,7 +1710,7 @@ function collectConstDeclarations(
     const spec = stmt.moduleSpecifier.text;
     const bindings = stmt.importClause?.namedBindings;
     if (!spec.startsWith(".") || !bindings || !ts.isNamedImports(bindings)) continue;
-    const target = joinRelative(relativePath, spec.replace(/\.js$/, ".ts"));
+    const target = getPath().join(getPath().dirname(relativePath), spec.replace(/\.js$/, ".ts"));
     const content = readModule(target);
     if (content === null) continue;
     const imported = collectConstDeclarations(
@@ -1754,7 +1749,7 @@ function getArgTemplateSkeleton(node: ts.CallExpression, index: number): string 
 }
 
 export function pkgFromPath(relPath: string): string {
-  const parts = relPath.split(/[\\/]/);
+  const parts = relPath.split(getPath().sep);
   // packages/arel/lib/... -> arel
   if (parts[0] === "packages" && parts[1]) {
     if (parts[1] === "actionpack" && parts[3]) {

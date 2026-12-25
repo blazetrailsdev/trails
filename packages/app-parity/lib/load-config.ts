@@ -43,6 +43,9 @@ export function resolveApp(config: unknown, file: string): App {
 }
 
 export async function loadApp(file: string): Promise<App> {
-  const mod = (await import(getPath().pathToFileURL!(file).href)) as { default?: unknown };
+  const mod = (await import(getPath().pathToFileURL!(file).href).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new ParityError(`cannot load ${file}: ${message.trim().replace(/\s*\n\s*/g, " ")}`);
+  })) as { default?: unknown };
   return resolveApp(mod.default, file);
 }
