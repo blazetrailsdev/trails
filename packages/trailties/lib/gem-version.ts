@@ -7,7 +7,7 @@ export function gemVersion(): InstanceType<typeof Gem.Version> {
 const MAJOR = 0;
 const MINOR = 1;
 const TINY = 0;
-const PRE: string | null = "alpha0.18";
+const PRE: string | null = "alpha0.19";
 
 export const VERSION = {
   MAJOR,

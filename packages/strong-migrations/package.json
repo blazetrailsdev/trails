@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/strong-migrations",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "Catch unsafe migrations in development, mirroring the strong_migrations gem",
   "license": "MIT",
   "repository": {

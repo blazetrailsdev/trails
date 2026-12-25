@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/sanitize",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "Allowlist-based HTML and CSS sanitizer for Trails, mirroring the sanitize gem",
   "license": "MIT",
   "repository": {

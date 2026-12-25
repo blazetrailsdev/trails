@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/lograge",
-  "version": "0.1.0-alpha0.18",
+  "version": "0.1.0-alpha0.19",
   "description": "Tames Trails' multi-line logging into a single line per request, mirroring the lograge gem",
   "license": "MIT AND Apache-2.0",
   "repository": {
