@@ -2017,6 +2017,7 @@
       "qrcode/qr-util.ts::QRUtil": "RQRCodeCore::QRUtil"
     }
   },
+  "sanitize": { "rows": 1, "excluded": ["sanitize.ts::Sanitize"], "unwalked": [], "residue": {} },
   "solid-cable": {
     "rows": 6,
     "excluded": ["action-cable/subscription-adapter/solid-cable.ts::Listener"],

@@ -90,6 +90,7 @@ export const MISSING_TAG_PACKAGES = enrolledHere([
   "responders",
   "pundit",
   "rotp",
+  "sanitize",
   "devise",
   "devise-i18n",
   "trails-i18n",

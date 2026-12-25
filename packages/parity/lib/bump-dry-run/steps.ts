@@ -194,6 +194,11 @@ export const NOT_EXERCISED: {
     reason: "reads the vendored rails-i18n tree, not the Rails ref",
   },
   {
+    name: "sanitize relaxed config generator freshness check",
+    covers: ["scripts/generate-sanitize-relaxed.test.ts"],
+    reason: "reads the vendored sanitize tree, not the Rails ref",
+  },
+  {
     name: "unicode-normalize tables generator freshness check",
     covers: ["scripts/generate-unicode-normalize-tables.test.ts"],
     reason: "reads the vendored Ruby tree, not the Rails ref",

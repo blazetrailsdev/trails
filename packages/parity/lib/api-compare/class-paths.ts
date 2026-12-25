@@ -241,6 +241,7 @@ const SEATED_PACKAGES = new Set([
   "responders",
   "pundit",
   "rotp",
+  "sanitize",
   "web-push",
   "zeitwerk",
 ]);

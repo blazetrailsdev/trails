@@ -376,6 +376,10 @@
       "ref": "v2.9.2",
       "sha": "13a88ad6442133a613d2b7d6601991a84b34630d"
     },
+    "sanitize": {
+      "ref": "v7.0.4",
+      "sha": "7ad92b24bef767f68be5b1b064a78064b8533318"
+    },
     "snaky_hash": {
       "ref": "v2.0.9",
       "sha": "a63534472d3766540546f8fab6a36cc392ecddb2"
