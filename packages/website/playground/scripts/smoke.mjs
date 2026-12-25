@@ -747,10 +747,7 @@ try {
         }
       }
     };
-    const newPost = await frame
-      .locator('a[href$="/posts/new"]')
-      .first()
-      .evaluate((link) => link.href);
+    const newPost = await frame.locator('a[href$="/posts/new"]').first().getAttribute("href");
     const forms = await page.evaluate(async (url) => {
       const statuses = [];
       for (let request = 0; request < 12; request++) {
