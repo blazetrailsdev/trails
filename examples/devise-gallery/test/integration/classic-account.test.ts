@@ -1,3 +1,4 @@
+import { I18n } from "@blazetrails/activesupport";
 import { Devise } from "@blazetrails/devise";
 import type {} from "@blazetrails/devise-passwordless";
 import "@blazetrails/devise-security/hooks/paranoid-verification";
@@ -45,7 +46,12 @@ describe("ClassicAccountTest", () => {
       ]),
     );
     expect(Devise.mailer).toBe(Devise.Passwordless.Mailer);
+    expect(Devise.passwordlessTokenizer).toBe("SignedGlobalIDTokenizer");
     expect(Devise.signOutAllScopes).toBe(false);
+    expect(I18n.t("devise.failure.magic_link_invalid")).toBe("Invalid or expired login link.");
+    expect(I18n.t("devise.failure.invalid", { authentication_keys: "email" })).toBe(
+      "Invalid email or password.",
+    );
   });
 
   it("signs up, signs out and signs in", async () => {

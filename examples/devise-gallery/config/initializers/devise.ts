@@ -9,4 +9,5 @@ Devise.setup((config) => {
   config.signOutAllScopes = false;
   config.responder.errorStatus = ":unprocessable_content";
   config.responder.redirectStatus = ":see_other";
+  config.passwordlessTokenizer = "SignedGlobalIDTokenizer";
 });

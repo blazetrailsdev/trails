@@ -47,9 +47,11 @@ holds only the settings that differ from the defaults, so it is much shorter tha
 | `signOutAllScopes`         | Signing out of one account type leaves the others signed in                                |
 | `responder.errorStatus`    | A form with errors answers 422, not 200                                                    |
 | `responder.redirectStatus` | A redirect after a `PUT` or `DELETE` answers 303, so that it is followed with a `GET`      |
+| `passwordlessTokenizer`    | devise-passwordless warns when this is unset, and falls back to its older tokenizer        |
 
 `devise-security:install` adds an initializer and 17 locale files. The app has neither: it changes none of those settings yet, and the
-package loads its own locales.
+package loads its own locales. devise-passwordless ships no locale, so its strings are in
+`config/locales/devise-passwordless.en.ts`, as its generator writes them.
 
 devise-security sends an account with an expired password, or with a code to enter, to a
 page of its own, from every page of an app. `ApplicationController` turns that off, so
