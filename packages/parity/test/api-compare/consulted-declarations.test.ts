@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { Worker } from "node:worker_threads";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { resolutionShape } from "@blazetrails/parity/shared-cache";
+import { lockfileKeys, resolutionShape } from "@blazetrails/parity/shared-cache";
 import {
   ambientKey,
   declarationHashes,
@@ -82,19 +82,31 @@ describe("a cached extraction and its sibling declarations", () => {
   async function cache() {
     const output = extract();
     const shape = await resolutionShape(path.join(root, "packages"));
-    const recorded = await entryInputs(output, root, "app", OWN, shape, declarationHashes());
+    const lockfile = await lockfileKeys(root);
+    const hashes = declarationHashes();
+    const recorded = await entryInputs(output, root, "app", OWN, shape, lockfile, hashes);
     return { package: output.package, ...recorded };
   }
 
   let loads = 0;
   async function current(entry: EntryInputs): Promise<EntryInputs | null> {
     const shape = await resolutionShape(path.join(root, "packages"));
+    const lockfile = await lockfileKeys(root);
     loads = 0;
-    return currentInputs(entry, root, "app", OWN, shape, declarationHashes(), async () => {
-      loads++;
-      const options = { config: config(), loading: loadingCache() };
-      return loadedProgram(packageProgram("app", srcDir(), options).program, root);
-    });
+    return currentInputs(
+      entry,
+      root,
+      "app",
+      OWN,
+      shape,
+      lockfile,
+      declarationHashes(),
+      async () => {
+        loads++;
+        const options = { config: config(), loading: loadingCache() };
+        return loadedProgram(packageProgram("app", srcDir(), options).program, root);
+      },
+    );
   }
   const served = async (entry: EntryInputs) => (await current(entry)) !== null;
 
