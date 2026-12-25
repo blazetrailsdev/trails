@@ -14,7 +14,6 @@ const PASSWORD = "analytical";
 describe("ClassicAccountTest", () => {
   let t: ApplicationIntegrationTest;
 
-  /** What the header says of each signed-in account. */
   const accounts = () =>
     [...Nokogiri.HTML5.parse(t.response.body).css(".site .account span")].map((node) =>
       node.text().trim(),

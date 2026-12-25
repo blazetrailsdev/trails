@@ -37,8 +37,18 @@ signing out of one leaves the others signed in.
 
 All of them are in `package.json`, and load together. `config/initializers/devise.ts`
 holds only the settings that differ from the defaults, so it is much shorter than the one
-`bin/trails generate devise:install` writes. `devise-security:install` adds an initializer
-and 17 locale files. The app has neither: it changes none of those settings yet, and the
+`bin/trails generate devise:install` writes:
+
+| Setting                    | Why the app changes it                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------ |
+| `mailerSender`             | Devise has no default sender, and its messages need one                                    |
+| `mailer`                   | Devise's own mailer cannot send magic links; this one extends it, so it sends the rest too |
+| `stretches`                | Tests hash many passwords, and need no strong hash; elsewhere it is the default            |
+| `signOutAllScopes`         | Signing out of one account type leaves the others signed in                                |
+| `responder.errorStatus`    | A form with errors answers 422, not 200                                                    |
+| `responder.redirectStatus` | A redirect after a `PUT` or `DELETE` answers 303, so that it is followed with a `GET`      |
+
+`devise-security:install` adds an initializer and 17 locale files. The app has neither: it changes none of those settings yet, and the
 package loads its own locales.
 
 devise-security sends an account with an expired password, or with a code to enter, to a
@@ -64,7 +74,7 @@ without it.
 | ------------------------------------------- | ---------------------------------------------------------------------- |
 | `app/models/plugin.ts`                      | The list of plugins on the index                                       |
 | `app/views/layouts/plugin.html.tse`         | The layout every plugin page shares                                    |
-| `config/initializers/devise.ts`             | The Devise settings the app changes, each with its reason              |
+| `config/initializers/devise.ts`             | The Devise settings the app changes                                    |
 | `app/controllers/demo/`                     | The demo buttons' actions, kept apart from the code worth copying      |
 | `app/helpers/application-helper.ts`         | `linkToSource`, and `signedInAccounts` for the top of every page       |
 | `public/gallery.css`                        | The styles, served as they are, with no asset build                    |

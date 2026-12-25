@@ -7,10 +7,8 @@ export interface SignedInAccount {
   scope: string;
   email: string;
   signOutPath: string;
-  signOutVia: string;
 }
 
-/** What Devise adds to a view that `signedInAccounts` uses. */
 interface DeviseHelpers {
   destroySessionPath(scope: string): string;
   isSignedIn(scope: string): Promise<boolean>;
@@ -26,15 +24,10 @@ export const ApplicationHelper = {
   /** Who is signed in, for each account type that has someone. */
   async signedInAccounts(this: DeviseHelpers): Promise<SignedInAccount[]> {
     const accounts: SignedInAccount[] = [];
-    for (const [scope, mapping] of Object.entries(Devise.mappings)) {
+    for (const scope of Object.keys(Devise.mappings)) {
       if (!(await this.isSignedIn(scope))) continue;
       const { email } = (await this.warden.user(scope)) as { email: string };
-      accounts.push({
-        scope,
-        email,
-        signOutPath: this.destroySessionPath(scope),
-        signOutVia: String(mapping.signOutVia),
-      });
+      accounts.push({ scope, email, signOutPath: this.destroySessionPath(scope) });
     }
     return accounts;
   },

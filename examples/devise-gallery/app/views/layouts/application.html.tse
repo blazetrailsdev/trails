@@ -14,10 +14,10 @@
   <body>
     <header class="site">
       <%= linkTo("Devise gallery", rootPath()) %>
-      <% for (const { scope, email, signOutPath, signOutVia } of await signedInAccounts()) { %>
+      <% for (const { scope, email, signOutPath } of await signedInAccounts()) { %>
         <div class="account">
           <span><%= scope %>: <%= email %></span>
-          <%= buttonTo("Sign out", signOutPath, { method: signOutVia, "aria-label": `Sign out ${email}` }) %>
+          <%= buttonTo("Sign out", signOutPath, { method: "delete", "aria-label": `Sign out ${email}` }) %>
         </div>
       <% } %>
     </header>
