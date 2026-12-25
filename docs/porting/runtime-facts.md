@@ -149,8 +149,12 @@ Rails' `IOError` "Couldn't load the Unicode tables for UTF8Handler".
 A parse with `DTDLOAD` needs the same step. libxml2 opens the external DTD
 with a synchronous `fopen` from inside the parse (`xmlFileOpenSafe`, libxml2
 2.15.1 `xmlIO.c:902-930`), and nokogiri then reads it off the document
-(`vendor/nokogiri/v1.19.7/ext/nokogiri/xml_node.c:918-934`). The caller awaits
-`Nokogiri.LibXml2.preloadInputFile(filename)` first, with the system id
-resolved against the document's URL; the parse stays synchronous. The bytes
-serve one open and are then dropped, so each parse reads the file again, as in
-C. Unawaited, the DTD is missing, as an unreadable file is in Ruby.
+(`vendor/nokogiri/v1.19.7/ext/nokogiri/xml_node.c:918-934`). The caller runs
+the parse inside `await Nokogiri.LibXml2.preloadInputFile(parse, ...filenames)`,
+which reads each file (the system id resolved against the document's URL), then
+calls `parse` synchronously and returns its result. A local external entity of
+a SAX parse with `replaceEntities` takes the same step. The bytes serve every
+open `parse` makes and are dropped when it returns or raises, whether or not
+libxml2 opened them, so no other parse can read them and each parse reads the
+file again, as in C. Outside it, the DTD or entity is missing, as an unreadable
+file is in Ruby.

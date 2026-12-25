@@ -382,3 +382,16 @@ it("append returns self, to support chaining", () => {
   expect((root.append("<a/>") as Node).append("<b/>")).toBe(root);
   expect(root.children.toA().map((node) => node.name)).toEqual(["a", "b"]);
 });
+
+it("a namespace pointer has one wrapper", () => {
+  const doc = Document.parse('<r xmlns:a="u"><a:b/><a:b/></r>');
+  const root = doc.root!;
+  const [first, second] = root.elements.toA();
+  const namespace = first.namespace;
+  expect(first.namespace).toBe(namespace);
+  expect(second.namespace).toBe(namespace);
+  expect(root.namespaceDefinitions[0]).toBe(namespace);
+  expect(second.namespaceScopes[0]).toBe(namespace);
+  root.namespace = namespace;
+  expect(root.namespace).toBe(namespace);
+});

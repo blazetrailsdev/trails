@@ -25,3 +25,8 @@ describe("Nokogiri::XML::DTD#html5_dtd? (trails)", () => {
     ).toBe(false);
   });
 });
+
+it("entities and elements are nil when the DTD declares none", () => {
+  const dtd = Document.parse("<!DOCTYPE r><r/>").internalSubset!;
+  expect([dtd.entities, dtd.elements]).toEqual([null, null]);
+});

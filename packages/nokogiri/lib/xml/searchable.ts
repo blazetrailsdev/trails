@@ -167,10 +167,11 @@ export function xpathInternal(
 
   if (paths.length === 1) return this.xpathImpl(node, paths[0], handler, ns, binds);
 
-  return paths.reduce(
-    (combined, path) => combined.plus(this.xpathImpl(node, path, handler, ns, binds)),
-    new XML.NodeSet(document),
-  );
+  return new XML.NodeSet(document, [], (combined) => {
+    for (const path of paths) {
+      this.xpathImpl(node, path, handler, ns, binds).each((set) => combined.push(set));
+    }
+  });
 }
 
 /** @internal */

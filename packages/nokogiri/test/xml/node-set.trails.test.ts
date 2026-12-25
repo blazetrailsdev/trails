@@ -10,3 +10,20 @@ it("compares node sets that hold namespaces", () => {
   expect(set.equals(doc.xpath("//namespace::*"))).toBe(false);
   expect(set.equals(set.toA())).toBe(false);
 });
+
+it("initialize pushes each node once, yields itself, and document is writable", () => {
+  const doc = XML.Document.parse("<a><b/></a>");
+  const root = doc.xpath("/a").first()!;
+  expect(new XML.NodeSet(doc, [root, root]).length).toBe(1);
+  let yielded: unknown;
+  const set = new XML.NodeSet(doc, [root], (s) => (yielded = s.push(root.children.first()!)));
+  expect(yielded).toBe(set);
+  expect(set.length).toBe(2);
+  expect(doc.xpath("//b", "//a", "//b").map((node) => node.name)).toEqual(["b", "a"]);
+  const other = XML.Document.parse("<c/>");
+  set.document = other;
+  expect(set.document).toBe(other);
+  expect(() => set.push(1 as never)).toThrow(
+    "node must be a Nokogiri::XML::Node or Nokogiri::XML::Namespace",
+  );
+});

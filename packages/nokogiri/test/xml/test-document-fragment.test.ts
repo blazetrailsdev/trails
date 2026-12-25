@@ -238,10 +238,9 @@ describe("TestDocumentFragment", () => {
       expect(fragment.children, fragment.children.constructor.name).toRespondTo("awesomeBang");
     });
 
-    // BLOCKED: nokogiri-xml-comment-and-cdata-native-new
-    it.skip("add node to doc fragment segfault", () => {
+    it("add node to doc fragment segfault", () => {
       const frag = new DocumentFragment(xml, "<p>hello world</p>");
-      expect(() => new Comment(frag as never, "moo")).not.toThrow();
+      expect(() => new Comment(frag, "moo")).not.toThrow();
     });
 
     it("issue 1077 parsing of frozen strings", () => {

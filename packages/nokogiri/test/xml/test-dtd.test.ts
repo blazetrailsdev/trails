@@ -106,4 +106,17 @@ describe("TestDTD", () => {
     });
     expect(hash).toEqual(dtd.attributes);
   });
+
+  it("entities", () => {
+    const entities = dtd.entities!;
+    expect(entities).toBeTruthy();
+    expect(Object.keys(entities).sort()).toEqual(["ent1", "ent2", "ent3", "ent4", "ent5"]);
+  });
+
+  it("elements", () => {
+    const elements = dtd.elements!;
+    expect(elements).toBeTruthy();
+    expect(Object.keys(elements)).toEqual(["br"]);
+    expect(elements["br"].name).toBe("br");
+  });
 });

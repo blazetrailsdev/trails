@@ -283,20 +283,49 @@ function xmlHashScan<T>(
   }
 }
 
+const XML_IO_EISDIR = 1517;
+const EISDIR = new Uint8Array();
+const directories = new Set<string>();
+const directoryFds = new Set<number>();
+
 const inputProvider = new (class extends libxml2.XmlBufferInputProvider {
   override open(filename: string): number | undefined {
     const fd = super.open(filename);
-    this.removeBuffer(filename);
+    if (fd !== undefined && directories.has(filename)) directoryFds.add(fd);
     return fd;
+  }
+
+  override read(fd: number, buffer: Uint8Array): number {
+    return directoryFds.has(fd) ? -XML_IO_EISDIR : super.read(fd, buffer);
+  }
+
+  override close(fd: number): boolean {
+    directoryFds.delete(fd);
+    return super.close(fd);
   }
 })({});
 libxml2.xmlRegisterInputProvider(inputProvider);
 
-async function preloadInputFile(filename: string): Promise<void> {
+async function preloadInputFile<T>(parse: () => T, ...filenames: string[]): Promise<T> {
+  const buffers: [string, Uint8Array][] = [];
+  for (const filename of filenames) {
+    try {
+      buffers.push([filename, await File.binreadAsync(filename)]);
+    } catch {
+      if (await File.isDirectoryAsync(filename)) buffers.push([filename, EISDIR]);
+    }
+  }
+  for (const [filename, buffer] of buffers) {
+    if (buffer === EISDIR) directories.add(filename);
+    inputProvider.addBuffer(filename, buffer);
+  }
   try {
-    inputProvider.addBuffer(filename, await File.binreadAsync(filename));
-  } catch {
-    if (await File.isDirectoryAsync(filename)) inputProvider.addBuffer(filename, new Uint8Array());
+    return parse();
+  } finally {
+    for (const [filename] of buffers) {
+      directories.delete(filename);
+      inputProvider.removeBuffer(filename);
+    }
   }
 }
 
@@ -383,7 +412,9 @@ const XmlEntityStruct = {
 };
 
 const XmlDtdStruct = {
+  elements: (ptr: number): number => getValue(ptr + 40, "*"),
   attributes: (ptr: number): number => getValue(ptr + 44, "*"),
+  entities: (ptr: number): number => getValue(ptr + 48, "*"),
   ExternalID: (ptr: number): number => getValue(ptr + 52, "*"),
   SystemID: (ptr: number): number => getValue(ptr + 56, "*"),
 };

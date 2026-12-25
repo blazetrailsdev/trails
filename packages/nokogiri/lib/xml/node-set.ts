@@ -1,3 +1,4 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { include } from "@blazetrails/ruby-compat/include";
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
@@ -27,11 +28,13 @@ export class NodeSet implements Iterable<Node> {
   private readonly _list: Node[] = [];
 
   constructor(
-    readonly document: unknown,
+    public document: unknown,
     list: Node[] = [],
+    block?: (nodeSet: NodeSet) => void,
   ) {
     (document as Document).decorate(this);
-    for (const x of list) this._list.push(x);
+    for (const x of list) this.push(x);
+    if (block) block(this);
   }
 
   first(): Node | null;
@@ -240,7 +243,7 @@ export class NodeSet implements Iterable<Node> {
       );
       if (!skip) list.push(n2);
     }
-    return new NodeSet(this.document, list);
+    return nokoXmlNodeSetWrap(list, this.document);
   }
 
   deconstruct(): Node[] {
@@ -248,6 +251,8 @@ export class NodeSet implements Iterable<Node> {
   }
 
   push(node: Node): this {
+    checkNodeSetNodeType(node);
+
     if (
       !this._list.some((n1) =>
         n1 instanceof Namespace && node instanceof Namespace
@@ -260,6 +265,8 @@ export class NodeSet implements Iterable<Node> {
   }
 
   delete(node: Node): Node | null {
+    checkNodeSetNodeType(node);
+
     const i = this._list.findIndex((n1) =>
       n1 instanceof Namespace && node instanceof Namespace
         ? n1._node.owner === node._node.owner && n1.prefix === node.prefix
@@ -295,6 +302,24 @@ export class NodeSet implements Iterable<Node> {
   toA(): Node[] {
     return [...this._list];
   }
+}
+
+/** @internal */
+function checkNodeSetNodeType(node: unknown): void {
+  if (!(node instanceof XML.Node || node instanceof Namespace)) {
+    throw new ArgumentError("node must be a Nokogiri::XML::Node or Nokogiri::XML::Namespace");
+  }
+}
+
+/** @internal */
+export function nokoXmlNodeSetWrap(cNodeSet: Node[], document: unknown): NodeSet {
+  const rbNodeSet = Object.assign(Object.create(NodeSet.prototype) as NodeSet, {
+    _list: cNodeSet,
+    document,
+  });
+  if (document != null) (document as Document).decorate(rbNodeSet);
+
+  return rbNodeSet;
 }
 
 NodeSet.prototype.set = NodeSet.prototype.attr;

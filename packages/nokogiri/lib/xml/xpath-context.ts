@@ -13,7 +13,7 @@ import type { Node } from "../html5/node.js";
 import { XML, Nokogiri } from "../namespaces.js";
 import { Attr } from "./attr.js";
 import { nokoXmlNodeWrap } from "./node.js";
-import { NodeSet } from "./node-set.js";
+import { nokoXmlNodeSetWrap, NodeSet } from "./node-set.js";
 import { Namespace } from "./namespace.js";
 import {
   evaluate,
@@ -127,6 +127,9 @@ const PARSE5_TREE: Tree<Parse5XPathNode> = {
     if (isParse5Attr(node) || node instanceof NamespaceNode) return node.owner;
     return (node as { parentNode?: Parse5Node | null }).parentNode ?? null;
   },
+  contextParent(node) {
+    return PARSE5_TREE.parent(node);
+  },
   root(node) {
     let n = node;
     for (let p = PARSE5_TREE.parent(n); p !== null; p = PARSE5_TREE.parent(n)) n = p;
@@ -232,7 +235,14 @@ const LIBXML_TREE: Tree<LibXmlXPathNode> = {
     if (parent && libxml.XmlTreeCommonStruct.type(parent) === XML.Node.DOCUMENT_FRAG_NODE) {
       return libxml.createNode(parent);
     }
-    return node.parent ?? libXmlRoot(node.doc);
+    return node.parent ?? (parent ? libXmlRoot(node.doc) : null);
+  },
+  contextParent(node) {
+    const parent = LIBXML_TREE.parent(node);
+    if (parent !== null || node instanceof LibXmlRoot || node instanceof NamespaceNode) {
+      return parent;
+    }
+    return isLibXmlFragment(node) ? null : libXmlRoot(node.doc);
   },
   root(node) {
     if (node instanceof LibXmlRoot) return node;
@@ -478,9 +488,9 @@ export class XPathContext {
 
   private xpath2ruby(value: Value<XPathNode>): NodeSet | string | number | boolean {
     if (Array.isArray(value)) {
-      return new NodeSet(
-        this._document,
+      return nokoXmlNodeSetWrap(
         value.map((n) => this.wrap(n)),
+        this._document,
       );
     }
     return value;

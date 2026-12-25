@@ -19,6 +19,28 @@ function names(set: NodeSet): string[] {
 }
 
 describe("XPathContext", () => {
+  it("answers the document as the parent of an unlinked node only from that node", () => {
+    const doc = XmlDocument.parse("<r><a k='1'><b/></a><z/></r>");
+    const [a, b] = [doc.at("a")!, doc.at("b")!];
+    a.unlink();
+    const paths = {
+      "ancestor::node()": [["document"], ["a"]],
+      "ancestor-or-self::node()": [["a"], ["a", "b"]],
+      "..": [["document"], ["a"]],
+      "../..": [[], ["document"]],
+      "../../..": [[], []],
+      "following::node()": [[], []],
+      "following-sibling::node()": [[], []],
+      "preceding::node()": [[], []],
+    };
+    for (const [path, expected] of Object.entries(paths)) {
+      expect(
+        [a, b].map((node) => node.xpath(path).map((n) => n.name)),
+        path,
+      ).toEqual(expected);
+    }
+  });
+
   it("evaluates location paths over an HTML5 tree in document order", () => {
     const doc = Document.parse(html, null, null, {});
     const context = new XPathContext(doc);
