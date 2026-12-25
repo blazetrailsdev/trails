@@ -43,7 +43,7 @@ statuses: match | inspect | wire | both (inspect and/or wire-JSON differ) | erro
   error_message | ts_raised | rb_raised | int_float (TS integer where Ruby has an equal
   Float) | encoding (same text, but one side is an ASCII-8BIT String / Uint8Array) | lossy_input (mismatch on an input holding an integral Float, a Symbol or a Hash with an
   integer-like key, which JS reads as an Integer, a String or a reordered object) | symbol (same value, but a String starting with ":" inspects
-  as the Symbol ruby-compat reads it as) | permanent (a mismatch a spec's \`permanent\` receipt matches)
+  as the Symbol ruby-compat reads it as, or Ruby's empty Symbol is the String ":") | permanent (a mismatch a spec's \`permanent\` receipt matches)
   \`run\` exits 1 on any status but match, lossy_input, int_float, encoding, symbol and permanent.
   --db PATH            SQLite file (default ${DEFAULT_DB}, or $COMPAT_FUZZ_DB)`;
 
@@ -188,6 +188,10 @@ function asStrings(inspect: string): string {
     );
 }
 
+function emptySymbolsAsStrings(inspect: string): string {
+  return inspect.replace(/("(?:[^"\\]|\\.)*")|(?<=^|[[\s{(,>]):""/g, (_m, str) => str ?? '":"');
+}
+
 function asUnicodeEscapes(inspect: string): string {
   return inspect.replace(/(?<!\\)((?:\\\\)*)\\x([0-7][0-9A-F])/g, "$1\\u00$2");
 }
@@ -212,8 +216,14 @@ function classifyOutcome(ts: Outcome, rb: Outcome): string {
       return "symbol";
     }
     if (w && !i && asUnicodeEscapes(ts.inspect) === asUnicodeEscapes(rb.inspect)) return "encoding";
-    if (w && !i && asUnicodeEscapes(asStrings(ts.inspect)) === asUnicodeEscapes(rb.inspect))
-      return "symbol";
+    if (w && !i) {
+      const rbInspect = asUnicodeEscapes(emptySymbolsAsStrings(rb.inspect));
+      if (
+        asUnicodeEscapes(ts.inspect) === rbInspect ||
+        asUnicodeEscapes(asStrings(ts.inspect)) === rbInspect
+      )
+        return "symbol";
+    }
     return i && w ? "match" : i ? "wire" : w ? "inspect" : "both";
   }
   if (!ts.ok && !rb.ok) {

@@ -90,7 +90,7 @@ the seeded random samples, deduplicated. Pass `edges: false` to turn them off.
 | `encoding`              | same text, but one side is a binary (ASCII-8BIT) String or a `Uint8Array`                                  |
 | `int_float`             | TS returned an integer where Ruby returned an equal Float, alone or as an Array element                    |
 | `lossy_input`           | mismatch on an input JS cannot hold faithfully (integral Float, a Symbol, a Hash with an integer-like key) |
-| `symbol`                | same value, but a String starting with `:` inspects as a Symbol                                            |
+| `symbol`                | same value, but a String starting with `:` inspects as a Symbol, or the empty Symbol as `":"`              |
 | `permanent`             | mismatch a spec's `permanent` receipt matches                                                              |
 
 The last two come from JS having one number type and no Symbol type. They are
