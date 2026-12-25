@@ -946,6 +946,7 @@
       "trailtie.ts::Trailtie": "Trails::Controller::Testing::Trailtie"
     }
   },
+  "crass": { "rows": 4, "excluded": [], "unwalked": [], "residue": {} },
   "dalli": {
     "rows": 35,
     "excluded": [],
@@ -1153,7 +1154,7 @@
     }
   },
   "html-sanitizer": {
-    "rows": 47,
+    "rows": 43,
     "excluded": [],
     "unwalked": [],
     "residue": {

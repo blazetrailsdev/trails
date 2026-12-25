@@ -641,6 +641,7 @@ const alias = {
   "@blazetrails/fugit": path.resolve(__dirname, "packages/fugit/lib/fugit.ts"),
   "@blazetrails/libxml-ruby": path.resolve(__dirname, "packages/libxml-ruby/lib/libxml-ruby.ts"),
   "@blazetrails/nokogiri": path.resolve(__dirname, "packages/nokogiri/lib/index.ts"),
+  "@blazetrails/crass": path.resolve(__dirname, "packages/crass/lib/crass.ts"),
   "@blazetrails/html-sanitizer": path.resolve(__dirname, "packages/html-sanitizer/lib/index.ts"),
 };
 
@@ -964,6 +965,7 @@ const RUNTIME_PACKAGES = [
   "chronic",
   "chunky-png",
   "controller-testing",
+  "crass",
   "dalli",
   "date",
   "did-you-mean",

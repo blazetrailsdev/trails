@@ -236,6 +236,8 @@
     { "path": "packages/net-smtp/tsconfig.test.json" },
     { "path": "packages/rake" },
     { "path": "packages/rake/tsconfig.test.json" },
+    { "path": "packages/crass" },
+    { "path": "packages/crass/tsconfig.test.json" },
     { "path": "packages/html-sanitizer" },
     { "path": "packages/html-sanitizer/tsconfig.test.json" },
     { "path": "packages/libxml-ruby" },

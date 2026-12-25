@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { Crass } from "../../lib/crass.js";
-import type { Node } from "../../lib/crass/tokenizer.js";
+import { Crass } from "../lib/crass.js";
+import type { Node } from "../lib/tokenizer.js";
 
 function findNode(tree: Node[], type: string): Node | null {
   for (const node of tree) {

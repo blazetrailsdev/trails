@@ -35,3 +35,6 @@ export class TokenScanner {
     this.pos = 0;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => TokenScanner, null, "Crass::TokenScanner"]]);

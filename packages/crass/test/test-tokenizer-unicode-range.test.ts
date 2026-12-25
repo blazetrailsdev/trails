@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { Crass } from "../../lib/crass.js";
-import { Tokenizer as CT, type Node } from "../../lib/crass/tokenizer.js";
+import { Crass } from "../lib/crass.js";
+import { Tokenizer as CT, type Node } from "../lib/tokenizer.js";
 
 const nodes = (tokens: Node[]) => tokens.map((token) => token.node);
 

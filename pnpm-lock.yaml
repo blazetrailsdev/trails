@@ -1643,6 +1643,16 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
 
+  packages/crass:
+    dependencies:
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/dalli:
     dependencies:
       '@blazetrails/ruby-compat':
@@ -2133,6 +2143,9 @@ importers:
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
+      '@blazetrails/crass':
+        specifier: workspace:*
+        version: link:../crass
       '@blazetrails/nokogiri':
         specifier: workspace:*
         version: link:../nokogiri
@@ -4238,6 +4251,9 @@ importers:
       '@blazetrails/controller-testing':
         specifier: workspace:*
         version: link:../../packages/controller-testing
+      '@blazetrails/crass':
+        specifier: workspace:*
+        version: link:../../packages/crass
       '@blazetrails/dalli':
         specifier: workspace:*
         version: link:../../packages/dalli

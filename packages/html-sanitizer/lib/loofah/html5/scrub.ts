@@ -1,8 +1,7 @@
 import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { VersionInfo, type Html5Document, type Html5Node } from "@blazetrails/nokogiri";
 
-import { Crass } from "../../crass.js";
-import type { Node as CrassNode } from "../../crass/tokenizer.js";
+import { Crass, type Node as CrassNode } from "@blazetrails/crass";
 import { LibxmlWorkarounds } from "./libxml2-workarounds.js";
 import { SafeList } from "./safelist.js";
 

@@ -1,7 +1,7 @@
 import { describe } from "vitest";
 
-import { Parser as CP } from "../../lib/crass/parser.js";
-import type { TokenizerOptions } from "../../lib/crass/tokenizer.js";
+import { Parser as CP } from "../lib/parser.js";
+import type { TokenizerOptions } from "../lib/tokenizer.js";
 import { behavesLikeParsingAListOfRules } from "./shared/parse-rules.js";
 
 describe("Crass::Parser", () => {

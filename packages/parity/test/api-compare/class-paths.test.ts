@@ -399,7 +399,7 @@ describe("neededUnits", () => {
       "activerecord",
       "activerecord-test-support",
     ]);
-    expect([...neededUnits("loofah")].sort()).toEqual(["crass", "loofah", "rails-html-sanitizer"]);
+    expect([...neededUnits("loofah")].sort()).toEqual(["loofah", "rails-html-sanitizer"]);
     expect(neededUnits("thor")).toEqual(["thor"]);
     expect(neededUnits("ruby-compat")).toEqual(["racc"]);
     expect(neededUnits("turbo")).toEqual(["turbo-rails"]);

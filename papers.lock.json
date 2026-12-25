@@ -319,6 +319,15 @@
         "rails-controller-testing@v1.0.5"
       ]
     },
+    "@blazetrails/crass": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "crass@v1.0.10"
+      ]
+    },
     "@blazetrails/dalli": {
       "license": "MIT",
       "dependencies": [
@@ -523,13 +532,13 @@
       "license": "MIT",
       "dependencies": [
         "@blazetrails/activesupport",
+        "@blazetrails/crass",
         "@blazetrails/nokogiri",
         "@blazetrails/ruby-compat"
       ],
       "upstreams": [
         "rails-html-sanitizer@v1.7.2",
-        "loofah@v2.25.3",
-        "crass@v1.0.10"
+        "loofah@v2.25.3"
       ]
     },
     "@blazetrails/i18n": {

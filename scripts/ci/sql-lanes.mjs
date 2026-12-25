@@ -55,6 +55,7 @@ export const FOUNDATION = [
   "msgpack",
   "tzinfo",
   "nokogiri",
+  "crass",
   "html-sanitizer",
 ];
 

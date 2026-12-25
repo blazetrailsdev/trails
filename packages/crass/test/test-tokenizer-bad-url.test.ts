@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { rbInspect } from "@blazetrails/ruby-compat";
-import { Crass } from "../../lib/crass.js";
-import { Tokenizer } from "../../lib/crass/tokenizer.js";
+import { Crass } from "../lib/crass.js";
+import { Tokenizer } from "../lib/tokenizer.js";
 
 const bs = "\\";
 

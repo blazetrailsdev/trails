@@ -82,6 +82,7 @@ export const MISSING_TAG_PACKAGES = enrolledHere([
   "oauth2",
   "snaky-hash",
   "auth-sanitizer",
+  "crass",
   "lograge",
   "lines",
   "logstash-event",

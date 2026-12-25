@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { Dir, getFs } from "@blazetrails/ruby-compat";
-import { Crass } from "../../lib/crass.js";
-import { Parser as CP } from "../../lib/crass/parser.js";
-import { Tokenizer as CT } from "../../lib/crass/tokenizer.js";
+import { Crass } from "../lib/crass.js";
+import { Parser as CP } from "../lib/parser.js";
+import { Tokenizer as CT } from "../lib/tokenizer.js";
 
 const filepaths = await Dir.globAsync("vendor/crass/v1.0.10/test/support/serialization/*.css");
 if (filepaths.length === 0) throw new Error("run `pnpm vendor:fetch --source crass`");

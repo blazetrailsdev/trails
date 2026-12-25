@@ -580,3 +580,6 @@ export class Tokenizer {
     return text[0] === "\\" && text[1] !== "\n";
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Tokenizer, null, "Crass::Tokenizer"]]);

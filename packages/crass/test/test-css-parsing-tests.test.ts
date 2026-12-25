@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { getFs, rbInspect } from "@blazetrails/ruby-compat";
-import { Parser } from "../../lib/crass/parser.js";
-import type { Node } from "../../lib/crass/tokenizer.js";
+import { Parser } from "../lib/parser.js";
+import type { Node } from "../lib/tokenizer.js";
 
 const PUNCTUATION: Record<string, string> = {
   cdc: "-->",

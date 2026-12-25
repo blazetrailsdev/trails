@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { Parser } from "../../lib/crass/parser.js";
-import { Tokenizer } from "../../lib/crass/tokenizer.js";
+import { Parser } from "../lib/parser.js";
+import { Tokenizer } from "../lib/tokenizer.js";
 
 describe("Crass::Tokenizer", () => {
   it("marks a \\ that starts no valid escape as an error delim, as tokenizer.rb does", () => {

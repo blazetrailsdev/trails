@@ -32,7 +32,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "activemodel" },
       { dir: "activesupport", includes: ["i18n", "tzinfo", "connection-pool"] },
       { dir: "actionpack", includes: ["useragent"] },
-      { dir: "actionview", includes: ["builder", "html-sanitizer"] },
+      { dir: "actionview", includes: ["builder", "crass", "html-sanitizer"] },
       { dir: "actionmailer" },
       { dir: "actionmailbox" },
       { dir: "actiontext" },

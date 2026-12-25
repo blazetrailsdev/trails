@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { Crass } from "../../../lib/crass.js";
-import { Tokenizer as CT, type Node, type TokenizerOptions } from "../../../lib/crass/tokenizer.js";
+import { Crass } from "../../lib/crass.js";
+import { Tokenizer as CT, type Node, type TokenizerOptions } from "../../lib/tokenizer.js";
 
 const atRule = (pos: number, prelude: Node[], tokens: Node[], block?: Node[]) => ({
   node: "at_rule",

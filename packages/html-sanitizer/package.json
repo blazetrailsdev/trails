@@ -27,6 +27,7 @@
   ],
   "dependencies": {
     "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/crass": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*"
   },
@@ -37,11 +38,6 @@
     "node": ">=26"
   },
   "mirrors": [
-    {
-      "source": "crass",
-      "ref": "v1.0.10",
-      "sha": "9734c116017532ec9466d772ee86984a9c42c10f"
-    },
     {
       "source": "loofah",
       "ref": "v2.25.3",
