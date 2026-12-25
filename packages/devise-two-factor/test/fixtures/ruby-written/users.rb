@@ -1,7 +1,3 @@
-# Writes users.json with the Ruby gems, or reads rows that trails wrote:
-#   ruby packages/devise-two-factor/test/fixtures/ruby-written/users.rb
-#   ruby packages/devise-two-factor/test/fixtures/ruby-written/users.rb read rows.json
-# The keys are throwaway ones, the same as in test/trails-app/config/application.ts.
 vendor = File.expand_path("../../../../../vendor", __dir__)
 %w[activesupport activemodel activerecord railties actionpack actionview].each { |lib| $:.unshift "#{vendor}/rails/v8.1.4.1/#{lib}/lib" }
 %w[devise/v5.0.4 warden/v1.2.9 orm_adapter/v0.5.0 responders/v3.2.1 rotp/v6.4.0 devise-two-factor/v6.4.1].each { |lib| $:.unshift "#{vendor}/#{lib}/lib" }

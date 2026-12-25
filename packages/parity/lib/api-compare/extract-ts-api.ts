@@ -6277,10 +6277,6 @@ function isClassModule(node: ts.ClassDeclaration | ts.ClassExpression): boolean 
   );
 }
 
-/**
- * A getter that replaces its host record's generated reader and reads the same
- * column through `get("<its own name>")`, so its name is the column's.
- */
 function overridesColumnReader(member: ts.GetAccessorDeclaration, name: string): boolean {
   const reads = (node: ts.Node): boolean =>
     (ts.isCallExpression(node) &&

@@ -78,12 +78,17 @@ export class DeviseTwoFactorGenerator extends NamedBase {
 
     const indentDepth = classPath.length;
 
-    const lines = ["static {", '  this.devise("twoFactorAuthenticatable");', "}\n"];
+    let content = ["static {", '  this.devise("twoFactorAuthenticatable");'];
 
-    if (this.isNeedsAttrAccessible()) lines.splice(2, 0, '  this.attrAccessible("otpAttempt");');
-    const content = lines.map((line) => "  ".repeat(indentDepth) + line).join("\n") + "\n";
+    if (this.isNeedsAttrAccessible()) content.push('  this.attrAccessible("otpAttempt");');
+    content.push("}\n");
+    content = content.map((line) => "  ".repeat(indentDepth) + line);
 
-    await (this as unknown as ThorFileHost).injectIntoClass(modelPath, classPath.at(-1), content);
+    await (this as unknown as ThorFileHost).injectIntoClass(
+      modelPath,
+      classPath.at(-1),
+      content.join("\n") + "\n",
+    );
 
     await (this as unknown as ThorFileHost).gsubFile(
       modelPath,
