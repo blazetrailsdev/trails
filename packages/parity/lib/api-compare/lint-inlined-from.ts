@@ -493,11 +493,6 @@ export function fixCitations(text: string, findings: readonly InlinedFromFinding
   );
 }
 
-/**
- * Leaves `ts-api.json` and the pairs at `pairsPath` as an extraction of the
- * sources `--fix` has just rewritten would: a citation is all that moved, so
- * the next gate reads them instead of refusing them as older than the sources.
- */
 async function recordFixes(
   ts: ApiManifest,
   findings: readonly InlinedFromFinding[],

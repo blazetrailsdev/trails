@@ -28,7 +28,6 @@ function entity(name: string, file: string, methods: Record<string, ParamInfo[]>
   return { name, file, includes: [], extends: [], instanceMethods, classMethods: [], ...more };
 }
 
-/** The arity report of `Pool`, whose dependency ruby-compat declares `size`, `reap` and `Base`. */
 function arity(
   ruby: Record<string, ParamInfo[]>,
   ts: Record<string, ParamInfo[]>,

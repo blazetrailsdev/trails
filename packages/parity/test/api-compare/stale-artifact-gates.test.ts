@@ -71,7 +71,6 @@ async function write(name: string, value: unknown = EMPTY): Promise<void> {
   await fs.writeFile(output(name), JSON.stringify({ inputsHash, ...(value as object) }));
 }
 
-/** Runs `gate` and gives its verdict: a `process.exit` is its code, and a crash is no refusal. */
 async function run(file: string, argv: string[] = []): Promise<unknown> {
   errors.length = 0;
   const { main } = await import(`../../lib/api-compare/${file}.ts`);
@@ -140,12 +139,12 @@ describe("a gate that regenerates nothing", { timeout: 60_000 }, () => {
       module: "ActiveRecord::Core",
       hook: "initialize",
       source: "rails",
-      version: "v1",
+      version: "v8.1.4.1",
       file,
       firstLine: 1,
       lastLine: 2,
     };
-    const cited = `@inlinedFrom ActiveRecord::Core#initialize rails/v1/${file}`;
+    const cited = `@inlinedFrom ActiveRecord::Core#initialize rails/v8.1.4.1/${file}`;
     await fs.writeFile(source(), `/** ${cited}:1-2 */\n`);
     await write("rails-api.json", {
       packages: {
@@ -157,7 +156,9 @@ describe("a gate that regenerates nothing", { timeout: 60_000 }, () => {
             "ActiveRecord::Core": {
               ...entity,
               file: "core.rb",
-              instanceMethods: [{ ...body, vendorFile: `rails/v1/${file}`, line: 3, endLine: 9 }],
+              instanceMethods: [
+                { ...body, vendorFile: `rails/v8.1.4.1/${file}`, line: 3, endLine: 9 },
+              ],
             },
           },
         },

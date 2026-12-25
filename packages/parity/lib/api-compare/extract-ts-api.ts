@@ -4570,7 +4570,6 @@ interface ClassAttributeCall {
   instanceReader: boolean;
   instanceWriter: boolean;
   instancePredicate: boolean;
-  /** The params of a name the macro defines as a method, not an attribute. */
   params?: Readonly<Record<string, ParamInfo[]>>;
   line: number;
 }

@@ -121,11 +121,6 @@ export async function artifactPredatesRails(artifactPath: string): Promise<boole
   return railsManifestIsStale(railsPath);
 }
 
-/**
- * Whether `artifactPath`, which exists, describes other inputs than this checkout's.
- * Each manifest has one side's inputs only, and is extracted beside the other,
- * so which of the two is the newer says nothing.
- */
 async function describesAnotherTree(artifactPath: string): Promise<boolean> {
   const name = path.basename(artifactPath);
   if (name === "rails-api.json") return railsManifestIsStale(artifactPath);

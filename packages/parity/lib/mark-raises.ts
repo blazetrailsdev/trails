@@ -8,7 +8,7 @@
  * fails when a counter rose. It reads git alone and no measurement.
  *
  * A removed register or key is not a raise. A new one is, from 0, where the gate
- * reads an absent key as 0: a package's row in {@link ZERO_WITHOUT_A_ROW}, and a
+ * reads an absent key as 0: a package's row in `ZERO_WITHOUT_A_ROW`, and a
  * `byFile` row of a package the register already holds. A moved file is no
  * raise: its new row takes the count of an old one that left. Elsewhere a gate
  * demands the row, so a new one enrolls a package.
@@ -41,7 +41,6 @@ export const REGISTERS: readonly string[] = [
   ":(glob)packages/parity/eslint/*-mark.json",
 ];
 
-/** The registers whose gate holds a package, rule or file with no row at 0. */
 const ZERO_WITHOUT_A_ROW: ReadonlySet<string> = new Set([
   "ambiguous-parent-mark.json",
   "predicate-kind-mark.json",
@@ -70,7 +69,6 @@ export function counters(value: unknown, key = ""): Map<string, number> {
   );
 }
 
-/** Whether the gate of `register` read `key` as 0 while the base, `before`, lacked it. */
 function readAsZero(register: string, key: string, before: ReadonlyMap<string, number>): boolean {
   const [pkg, file] = key.split(".byFile.");
   if (file !== undefined) return before.has(`${pkg}.total`);
@@ -78,13 +76,11 @@ function readAsZero(register: string, key: string, before: ReadonlyMap<string, n
   return ZERO_WITHOUT_A_ROW.has(path.basename(register));
 }
 
-/** The register's rows for files, by the package that holds them; null for a counter of no file. */
 function fileGroup(register: string, key: string): string | null {
   if (key.includes(".byFile.")) return key.split(".byFile.")[0];
   return path.basename(register) === "rails-test-name-parity-mark.json" ? "" : null;
 }
 
-/** The `added` rows left once each has taken the count of an old file's row that left. */
 function withoutMoves(added: Raise[], left: ReadonlyMap<string, number>): Raise[] {
   const gone = [...left];
   return added

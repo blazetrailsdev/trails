@@ -4946,7 +4946,6 @@ function compareUnder(
     // pooling all signatures and matching ANY (see matchArityAgainst) finds the
     // true arity and keeps those bindings/overloads from false-positiving.
     const tsParamsByName = new Map<string, ParamInfo[][]>();
-    // (file → name → signatures) of the dependency methods a file's entities inherit.
     const tsInheritedDepParams = new Map<string, Map<string, ParamInfo[][]>>();
     const tsBlockSigsByFileName = new Map<string, Map<string, ParamInfo[][]>>();
     const tsBlockSigsByFileOwnerName = new Map<string, Map<string, ParamInfo[][]>>();
@@ -5326,8 +5325,6 @@ function compareUnder(
       }
     }
 
-    // Record the dep packages' members too, for the call gates. Arity does not pool
-    // them: a dependency's homonym says nothing about this package's member.
     for (const depKey of depKeysOf(pkg)) {
       const depPkg = depPackageOf(ts, depKey);
       if (!depPkg) continue;
@@ -5383,7 +5380,6 @@ function compareUnder(
         if (visited.has(key)) return new Map();
         visited.add(key);
 
-        // name → the signatures a dependency's entity gives it.
         const methods = new Map<string, ParamInfo[][]>();
         const foreign = foreignEntities.has(entity);
         for (const m of [...entity.instanceMethods, ...entity.classMethods]) {
@@ -6553,7 +6549,6 @@ function compareUnder(
         // Ruby writers (`foo=`) map to a TS setter/assignable property; the name
         // match already confirms it exists and arity isn't meaningful here.
         if (rubyName.endsWith("=")) return;
-        // The own copy method that runs a copy hook takes no original.
         if (COPY_HOOKS.get(rubyName)?.includes(tsName) === true) return;
         const rubyParams = rubyParamsByName.get(rubyName);
         if (!rubyParams) return;

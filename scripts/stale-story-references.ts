@@ -29,7 +29,6 @@ const RECEIPT =
   /^(?:\/\*+|\*|\/\/)\s*(?:@[A-Za-z]+\b.*?\bCONVERGEABLE ([a-z0-9][a-z0-9-]*)|CONVERGEABLE ([a-z0-9][a-z0-9-]*)$)/;
 
 const LITERAL = String.raw`"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\`(?:[^\`\\]|\\.)*\``;
-/** A string literal, or several joined by `+`. */
 const LITERALS = new RegExp(`(?:${LITERAL})(?:\\s*\\+\\s*(?:${LITERAL}))*`, "g");
 const LITERAL_JOIN = /["'`]\s*\+\s*["'`]/g;
 const REASON_RECEIPT = /\bCONVERGEABLE ([a-z0-9]+(?:-[a-z0-9]+)+)/g;
@@ -60,7 +59,6 @@ const SKIP_FILES = new Set([
 const RECEIPT_ROOTS = [...SOURCE_ROOTS, "examples"];
 const RECEIPT_FIXTURES = /^packages\/parity\/(?:test|eslint)\//;
 
-/** The files whose `reason` strings receipt a deviation. */
 const REASON_FILES =
   /(?:^|\/)(?:parity\.config\.ts|parity\/(?:assertion-receipts\.ts|unscoped\.ts|call-mismatches-exclude\/.+\.json))$/;
 
