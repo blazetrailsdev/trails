@@ -7,12 +7,11 @@ describe("Nokogiri::XML::SAX::PushParser", () => {
   let parser: InstanceType<typeof SAX.PushParser> & { document: Doc };
 
   let e: InstanceType<typeof XML.SyntaxError>;
-  const reraise = (block: () => unknown) => () => {
+  const reraise = (parse: () => unknown) => () => {
     try {
-      block();
+      parse();
     } catch (error) {
-      e = error as typeof e;
-      throw error;
+      throw (e = error as typeof e);
     }
   };
 

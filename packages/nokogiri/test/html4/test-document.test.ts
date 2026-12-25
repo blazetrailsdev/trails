@@ -658,20 +658,13 @@ describe("TestDocument", () => {
 
     describe(".parse", () => {
       const htmlStrict = new XML.ParseOptions(XML.ParseOptions.DEFAULT_HTML).norecover();
-      const assertStrictRaises = (block: () => unknown) => {
-        let exception!: InstanceType<typeof XML.SyntaxError>;
-        expect(() => {
-          try {
-            block();
-          } catch (e) {
-            exception = e as typeof exception;
-            throw e;
-          }
-        }).toThrow(Nokogiri.SyntaxError);
-        expect(exception.toString()).toMatch(
-          /Parser without recover option encountered error or warning/,
-        );
-        expect(exception.path).toBeNull();
+      let exception!: InstanceType<typeof XML.SyntaxError>;
+      const reraise = (parse: () => unknown) => () => {
+        try {
+          parse();
+        } catch (e) {
+          throw (exception = e as typeof exception);
+        }
       };
 
       it("sets the test up correctly", () => {
@@ -700,11 +693,23 @@ describe("TestDocument", () => {
 
         describe("strict parsing", () => {
           it("raises exception on parse error", () => {
-            assertStrictRaises(() => HTML4.parse(input, null, null, htmlStrict));
+            expect(reraise(() => HTML4.parse(input, null, null, htmlStrict))).toThrow(
+              Nokogiri.SyntaxError,
+            );
+            expect(exception.toString()).toMatch(
+              /Parser without recover option encountered error or warning/,
+            );
+            expect(exception.path).toBeNull();
           });
 
           it("raises exception on parse error using kwarg", () => {
-            assertStrictRaises(() => HTML4.parse(input, { options: htmlStrict }));
+            expect(reraise(() => HTML4.parse(input, { options: htmlStrict }))).toThrow(
+              Nokogiri.SyntaxError,
+            );
+            expect(exception.toString()).toMatch(
+              /Parser without recover option encountered error or warning/,
+            );
+            expect(exception.path).toBeNull();
           });
         });
 
@@ -721,13 +726,23 @@ describe("TestDocument", () => {
 
         describe("strict parsing", () => {
           it("raises exception on parse error", () => {
-            assertStrictRaises(() => HTML4.parse(input(), null, "UTF-8", htmlStrict));
+            expect(reraise(() => HTML4.parse(input(), null, "UTF-8", htmlStrict))).toThrow(
+              Nokogiri.SyntaxError,
+            );
+            expect(exception.toString()).toMatch(
+              /Parser without recover option encountered error or warning/,
+            );
+            expect(exception.path).toBeNull();
           });
 
           it("raises exception on parse error using kwargs", () => {
-            assertStrictRaises(() =>
-              HTML4.parse(input(), { encoding: "UTF-8", options: htmlStrict }),
+            expect(
+              reraise(() => HTML4.parse(input(), { encoding: "UTF-8", options: htmlStrict })),
+            ).toThrow(Nokogiri.SyntaxError);
+            expect(exception.toString()).toMatch(
+              /Parser without recover option encountered error or warning/,
             );
+            expect(exception.path).toBeNull();
           });
         });
 
