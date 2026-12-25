@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { defineParityConfig } from "../lib/config.js";
-import { LEVELS, levelOf, resolveLevels, type LevelsConfig } from "../lib/levels.js";
+import {
+  LEVELS,
+  SURFACE_LEVELS,
+  levelOf,
+  resolveLevels,
+  type LevelsConfig,
+} from "../lib/levels.js";
 import { resolveApp } from "../lib/load-config.js";
 import { buildReport } from "../lib/report.js";
 
@@ -87,6 +93,11 @@ describe("levels", () => {
       "the tests level has a floor, but is disabled (0263 surfaces)",
     );
     expect(() => resolveLevels({}, ["tests"], { api: 90 })).toThrow("surfaces leaves api out");
+    const disabled = { reason: "later" };
+    const off = Object.fromEntries(SURFACE_LEVELS.api.map((l) => [l, { disabled }]));
+    expect(() => resolveLevels(off, undefined, { api: 90 })).toThrow(
+      "every level of the api surface is disabled",
+    );
   });
 
   it("rejects an unknown level or key, and an exclusion with no reason", () => {

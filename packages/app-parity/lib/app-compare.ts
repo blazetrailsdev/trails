@@ -1,7 +1,7 @@
 import * as ts from "typescript-5";
 import { SURFACES, type Surface } from "./config.js";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
-import { LEVELS, levelOf, type Level } from "./levels.js";
+import { LEVELS, isSurfaceDisabled, levelOf, type Level, type ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
 import {
@@ -306,6 +306,7 @@ function levelFor(args: string[]): Level | undefined {
 
 function floorsFor(
   surfaces: readonly Surface[],
+  levels: ResolvedLevels,
   args: string[],
 ): Record<Surface, number | undefined> {
   const unknown = args.find((a) => a.startsWith("-") && !OPTIONS.includes(a));
@@ -315,7 +316,7 @@ function floorsFor(
   const floors = { api: flagValue(args, "--min-api"), tests: flagValue(args, "--min-tests") };
   for (const surface of SURFACES) {
     if (floors[surface] === undefined) continue;
-    if (!surfaces.includes(surface)) {
+    if (!surfaces.includes(surface) || isSurfaceDisabled(surface, levels)) {
       throw new ParityError(`--min-${surface} is given, but the ${surface} surface is not run`);
     }
     for (const flag of ["--json", "--level"]) {
@@ -342,7 +343,7 @@ export async function main(app: App, args: string[]): Promise<number> {
   const { name, levels } = app;
   const surfaces = surfacesFor(args);
   const only = levelFor(args);
-  const floors = floorsFor(surfaces, args);
+  const floors = floorsFor(surfaces, levels, args);
   if (!(await File.isDirectoryAsync(app.rubyRoot))) {
     throw new ParityError(`the Rails app ${app.rubyRoot} is not a directory`);
   }

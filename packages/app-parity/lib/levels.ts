@@ -141,6 +141,10 @@ function checkLevel(at: string, level: Level, config: LevelsConfig[Level]): void
   if (disabled !== undefined) checkReason(`${at}.disabled`, disabled, []);
 }
 
+export function isSurfaceDisabled(surface: SurfaceAlias, levels: ResolvedLevels): boolean {
+  return SURFACE_LEVELS[surface].every((level) => levels[level].disabled !== undefined);
+}
+
 export function resolveLevels(
   levels: LevelsConfig = {},
   surfaces?: readonly SurfaceAlias[],
@@ -183,7 +187,11 @@ export function resolveLevels(
       },
     ];
   });
-  return Object.fromEntries(resolved) as ResolvedLevels;
+  const result = Object.fromEntries(resolved) as ResolvedLevels;
+  if (floors.api !== undefined && isSurfaceDisabled("api", result)) {
+    throw new ParityError("floors.api is given, but every level of the api surface is disabled");
+  }
+  return result;
 }
 
 export function isPathMatch(glob: string, file: string): boolean {

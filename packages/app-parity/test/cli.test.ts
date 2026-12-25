@@ -191,6 +191,10 @@ describe("trails-parity", () => {
   it("fails on a floor it would not check", async () => {
     const run = async (...args: string[]) => main(await app(), args);
     await expect(run("api", "--min-tests", "100")).rejects.toThrow("the tests surface is not run");
+    const levels = resolveLevels({}, ["api"]);
+    await expect(main({ ...(await app()), levels }, ["--min-tests", "90"])).rejects.toThrow(
+      "the tests surface is not run",
+    );
     await expect(run("--min-api=101")).rejects.toThrow("unknown option --min-api=101");
     await expect(run("--min-api", "")).rejects.toThrow("--min-api needs a numeric percentage");
     await expect(run("--json", "--min-api", "1")).rejects.toThrow("--json checks no minimum");
