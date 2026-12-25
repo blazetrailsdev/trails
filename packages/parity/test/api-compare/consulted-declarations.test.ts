@@ -140,9 +140,19 @@ describe("a cached extraction and its sibling declarations", () => {
       dep("bystander"),
       `${FILES["packages/dep/dist/bystander.d.ts"]}\nexport declare const late: 1;`,
     );
-    await current(entry);
+    expect(await current(entry)).toBeNull();
     expect(loads).toBe(1);
   });
+
+  it.each(["export * as late from", "export type * as late from"])(
+    "extracts again when a declaration nothing reads gains %s a file that declares a global",
+    async (clause) => {
+      write(dep("global"), "declare global { interface Array<T> { extra(): T; } }\nexport {};");
+      const entry = await cache();
+      write(dep("unused"), `${FILES["packages/dep/dist/unused.d.ts"]}\n${clause} "./global.js";`);
+      expect(await served(entry)).toBe(false);
+    },
+  );
 
   it.each([
     ["declares a global", "declare global { interface Array<T> { extra(): T; } }"],
@@ -395,6 +405,15 @@ describe("ambientKey", () => {
     const before = "export declare const a: number;";
     expect(key(before)).toBe(key(`${before}\nexport declare const b: number;`));
   });
+
+  it.each(["export * as ns from", "export type * as ns from", "export * from", "import"])(
+    "covers the specifier and resolution mode of %s",
+    (clause) => {
+      const before = key(`${clause} "./a.js";`);
+      expect(key(`${clause} "./b.js";`)).not.toBe(before);
+      expect(key(`${clause} "./a.js" with { "resolution-mode": "require" };`)).not.toBe(before);
+    },
+  );
 
   it("covers the whole text of a script", () => {
     expect(key("declare const a: number;")).not.toBe(key("declare const a: string;"));

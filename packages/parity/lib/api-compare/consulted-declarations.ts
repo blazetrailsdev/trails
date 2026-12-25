@@ -369,6 +369,12 @@ export function ambientKey(fileName: string, text: string): string {
     names(reached.typeReferenceDirectives),
     names(reached.libReferenceDirectives),
     names(reached.importedFiles),
+    JSON.stringify(
+      sourceFile.statements
+        .filter((node) => ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+        .filter((node) => node.moduleSpecifier !== undefined)
+        .map((node) => text.slice(node.moduleSpecifier!.pos, node.end)),
+    ),
     ...augmentations(sourceFile).map((block) => text.slice(block.pos, block.end)),
   ]);
 }
