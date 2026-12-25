@@ -7,8 +7,8 @@
  * not reach, through the BUILT `dist/` import graph (static and dynamic
  * imports, across `@blazetrails/*` packages), a module that is:
  *
- * - the target of a testing export (a key with a `test` / `testing` / `tests`
- *   segment: `./testing/assertions`, `./log-subscriber/test-helper`);
+ * - the target of a testing export (a key with a `test` / `testing` / `tests` /
+ *   `spec` segment: `./testing/assertions`, `./log-subscriber/test-helper`);
  * - under a `testing/`, `test-helpers/` or `test/` directory, or a `.test.js`;
  * - or one that imports `vitest`, `@blazetrails/vitest-matchers` or
  *   `@blazetrails/controller-testing` (packages that are test-only as a whole,
@@ -77,7 +77,7 @@ export function isTestingExport(key: string): boolean {
   if (SERVER_EXPORTS.has(key.replace(/\.js$/, ""))) return false;
   return key
     .split(/[/.*-]/)
-    .some((token) => ["test", "testing", "tests", "vitest"].includes(token));
+    .some((token) => ["test", "testing", "tests", "spec", "vitest"].includes(token));
 }
 
 /** True for a built module path that is testing code by where it lives. */
