@@ -67,16 +67,19 @@ describe("DeliveryMethod", () => {
 
   describe("integration", () => {
     const original = ENV.LAUNCHY_DRY_RUN ?? null;
+    const originalBrowser = ENV.BROWSER ?? null;
 
     beforeEach(() => {
       open.mockRestore();
       open = vi.spyOn(Launchy, "open");
       setEnv("LAUNCHY_DRY_RUN", "true");
+      setEnv("BROWSER", "/dev/null");
     });
 
     afterEach(() => {
       expect(open).toHaveBeenCalledOnce();
       setEnv("LAUNCHY_DRY_RUN", original);
+      setEnv("BROWSER", originalBrowser);
     });
 
     describe("normal location path", () => {

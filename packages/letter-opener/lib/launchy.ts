@@ -1,4 +1,4 @@
-import open from "open";
+import open, { openApp } from "open";
 import { File } from "@blazetrails/ruby-compat/file";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
@@ -21,11 +21,7 @@ const FALLBACK_BROWSERS = [
   "mozilla",
   "netscape",
   "galeon",
-  "links",
-  "lynx",
 ];
-
-const WSL_BROWSER = "powershell.exe";
 
 /** @noRailsEquivalent PERMANENT */
 export const Launchy = {
@@ -42,35 +38,51 @@ export const Launchy = {
   ): Promise<void> {
     try {
       const uri = uriS.startsWith("file://") ? uriS.replaceAll(" ", "%20") : uriS;
+      let argv = ["open", uri];
+      const nix = NIX.test(RbConfig.CONFIG["host_os"]);
+      if (nix) {
+        const findExecutable = async (bin: string) => {
+          for (const path of ENV.PATH?.split(File.PATH_SEPARATOR) ?? []) {
+            if (await File.isExecutableAsync(File.join(path, bin))) return true;
+          }
+          return false;
+        };
+        const browserEnv = (ENV.BROWSER ?? "")
+          .split(File.PATH_SEPARATOR)
+          .filter((b) => b.trim() !== "");
+        const appList: string[] = [];
+        if (browserEnv.length === 0) {
+          const xfce = /xfce/i.test(ENV.XDG_CURRENT_DESKTOP ?? ENV.DESKTOP_SESSION ?? "");
+          let browser = "xdg-open";
+          if (ENV.KDE_FULL_SESSION != null && (await findExecutable("kde-open"))) {
+            browser = "kde-open";
+          } else if (ENV.GNOME_DESKTOP_SESSION_ID != null && (await findExecutable("gnome-open"))) {
+            browser = "gnome-open";
+          } else if (xfce) {
+            browser = "exo-open --launch WebBrowser";
+          }
+          for (const b of [browser, ...FALLBACK_BROWSERS]) {
+            if (await findExecutable(b.split(" ")[0])) appList.push(b);
+          }
+        }
+        const cmd = [...browserEnv, ...appList][0];
+        if (cmd == null) {
+          throw new CommandNotFoundError(
+            `Unable to find a browser command. No command found to run with args '${uriS}'.`,
+          );
+        }
+        argv = Shellwords.shellwords(cmd).map((arg) => arg.replaceAll("%s", () => uri));
+        if (!cmd.includes("%s")) argv.push(uri);
+      }
+
       const dryRun = [options.dryRun, ENV.LAUNCHY_DRY_RUN];
       if (dryRun.some((arg) => arg === true || arg === "true")) {
-        $stdout.write(`open ${uri}\n`);
+        $stdout.write(`${argv.join(" ")}\n`);
         return;
       }
 
-      if (NIX.test(RbConfig.CONFIG["host_os"])) {
-        const browserEnv = (ENV.BROWSER ?? "")
-          .split(File.PATH_SEPARATOR)
-          .filter((b) => b.trim() !== "")
-          .map((b) => Shellwords.shellwords(b)[0]);
-        const appList: string[] = [];
-        if (ENV.KDE_FULL_SESSION != null) appList.push("kde-open");
-        if (ENV.GNOME_DESKTOP_SESSION_ID != null) appList.push("gnome-open");
-        if (/xfce/i.test(ENV.XDG_CURRENT_DESKTOP ?? ENV.DESKTOP_SESSION ?? "")) {
-          appList.push("exo-open");
-        }
-        appList.push("xdg-open", ...FALLBACK_BROWSERS, WSL_BROWSER);
-        const possibilities = browserEnv.length > 0 ? browserEnv : appList;
-        const paths = ENV.PATH?.split(File.PATH_SEPARATOR) ?? [];
-        const files = possibilities.flatMap((bin) =>
-          bin.includes("/") ? [bin] : paths.map((path) => File.join(path, bin)),
-        );
-        const executable = await Promise.all(files.map((file) => File.isExecutableAsync(file)));
-        if (!executable.includes(true)) {
-          throw new CommandNotFoundError(`No command found to run with args '${uriS}'.`);
-        }
-      }
-      await open(uri);
+      if (nix) await openApp(argv[0], { arguments: argv.slice(1) });
+      else await open(uri);
     } catch (e) {
       let error = e;
       if ((e as { code?: string }).code === "ENOENT") {
