@@ -146,8 +146,11 @@ function literal(node: unknown): string | undefined {
 function requireResolved(node: Node): string | undefined {
   const { object, property } = (node.callee ?? {}) as Partial<Node>;
   if ((property as Node | undefined)?.name !== "resolve") return undefined;
-  const { type, callee } = object as Node;
+  const { type, callee, arguments: args } = object as Node;
   if (type !== "CallExpression" || (callee as Node).name !== "createRequire") return undefined;
+  const { object: meta, property: name } = ((args as Node[])[0] ?? {}) as Partial<Node>;
+  if ((meta as Node | undefined)?.type !== "MetaProperty" || (name as Node).name !== "url")
+    return undefined;
   return literal((node.arguments as Node[])[0]);
 }
 
@@ -294,8 +297,8 @@ async function rewritePackageModule(
     } else if (type === "CallExpression") {
       const value = requireResolved(node);
       if (value === undefined || !MANIFEST.test(value)) continue;
-      const manifest = await resolveBundled(context, value, file, isWorker);
-      if (manifest === undefined) continue;
+      const manifest = await resolveBundled(context, value, file, isWorker).catch(() => undefined);
+      if (manifest === undefined || !getPath().isAbsolute!(manifest)) continue;
       prelude = `import { packageDirname } from "${RUNTIME}";`;
       const dir = getPath().dirname(manifest);
       edits.push([start, end, `(${await packageDirnameCall(root, dir, dir)} + "/package.json")`]);

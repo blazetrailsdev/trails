@@ -285,9 +285,21 @@ await Pagy.Calendar.localizeWithTrailsI18nGem("fr");
       );
       await writeFile(
         join(guest, "index.js"),
-        `import { Dir, TopLevel } from "@blazetrails/ruby-compat";
+        `import { createRequire } from "node:module";
+import { Dir, TopLevel } from "@blazetrails/ruby-compat";
 import { Engine } from "@blazetrails/trailties/engine";
 import { Trailtie } from "@blazetrails/trailties/trailtie";
+globalThis.guestLookups = [];
+try {
+  globalThis.guestLookups.push(createRequire(import.meta.url).resolve("sealed/package.json"));
+} catch {
+  globalThis.guestLookups.push("sealed");
+}
+try {
+  globalThis.guestLookups.push(createRequire(import.meta.filename).resolve("guest/package.json"));
+} catch {
+  globalThis.guestLookups.push("elsewhere");
+}
 export class Guest extends Engine {
   static {
     Engine.register(this, import.meta.dirname);
@@ -302,6 +314,13 @@ export class GuestTrailtie extends Trailtie {
   }
 }
 `,
+      );
+      const sealed = join(root, "node_modules/sealed");
+      await mkdir(sealed);
+      await writeFile(join(sealed, "index.js"), "export {};\n");
+      await writeFile(
+        join(sealed, "package.json"),
+        '{ "name": "sealed", "type": "module", "exports": { ".": "./index.js" } }',
       );
       await mkdir(join(guest, "translations"));
       await writeFile(
@@ -382,7 +401,7 @@ export default {
       const transformer = new ActiveStorage.Transformers.Vips({ resizeToLimit: [100, 100] });
       return transformer.transform(file, { format: "png" }, async (output) => new Response(await File.binreadAsync(output.path())));
     }
-    if (pathname === "/guest") return new Response(String(globalThis.guestInitializer));
+    if (pathname === "/guest") return new Response([globalThis.guestInitializer, ...globalThis.guestLookups].join());
     if (pathname === "/stored") {
       const { ActiveStorage } = TopLevel;
       await ActiveStorage.Blob.service.upload("storedkey", new StringIO("stored on disk"));
@@ -453,7 +472,7 @@ if (${target === "cloudflare-worker"}) {
   });
 }
 const { default: { fetch } } = await import(${JSON.stringify(join(bare, output))});
-for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized"], ["/locales", "hello from the guest,hello from the host,bonjour"], ["/trailtie-locales", "depuis le trailtie,doit être rempli(e),1 день,2 дня,5 дней,Votre compte a bien été confirmé."], ["/available", "${target !== "cloudflare-worker"},true"], ["/calendar", "fév."], ["/zone", "Europe/London"], ["/no-zone", "TZInfo::InvalidTimezoneIdentifier"], ["/unmatched", "id='route_table'"], ["/railties", ""]]) {
+for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized,sealed,elsewhere"], ["/locales", "hello from the guest,hello from the host,bonjour"], ["/trailtie-locales", "depuis le trailtie,doit être rempli(e),1 день,2 дня,5 дней,Votre compte a bien été confirmé."], ["/available", "${target !== "cloudflare-worker"},true"], ["/calendar", "fév."], ["/zone", "Europe/London"], ["/no-zone", "TZInfo::InvalidTimezoneIdentifier"], ["/unmatched", "id='route_table'"], ["/railties", ""]]) {
   const response = await fetch(new Request("http://localhost" + path));
   const text = await response.text();
   console.log("served", response.status, text.includes(body));
