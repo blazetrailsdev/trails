@@ -10,8 +10,8 @@ export interface MemCacheStoreSessionOptions extends CacheStoreSessionOptions {
  * `ActionDispatch::Session::MemCacheStore`
  * (`actionpack/lib/action_dispatch/middleware/session/mem_cache_store.rb:23-26`)
  * descends from `Rack::Session::Dalli`, a class of the dalli gem, which trails
- * does not vendor, and includes `Compatibility`, `StaleSessionCheck` and
- * `SessionObject` into that ancestry. With no Dalli seat, `CacheStore` stands
+ * ports as `@blazetrails/dalli`, and includes `Compatibility`, `StaleSessionCheck` and
+ * `SessionObject`. Until `memcachestore-descends-from-rack-session-dalli`, `CacheStore` stands
  * in as the superclass. `CacheStore` already has the three modules through
  * `AbstractSecureStore` (`abstract_store.rb:97-100`), so Ruby's
  * `include_modules_at` would skip all three (`vendor/ruby/v3.3.11/class.c:1281,1291,1296`),

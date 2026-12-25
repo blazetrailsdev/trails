@@ -177,7 +177,7 @@ export class SessionHash implements PersistedSession {
   }
 
   store(key: unknown, value: unknown): void {
-    this.set(key, value);
+    return this.set(key, value);
   }
 
   clear(): Record<string, unknown> {
@@ -270,11 +270,11 @@ export class SessionHash implements PersistedSession {
   }
 
   /** @internal */
-  loadBang(): void {
+  loadBang(): unknown {
     const [id, session] = this._store!.loadSession(this.req!) as [unknown, Record<string, unknown>];
     this.setId(id);
     this.data = this.stringifyKeys(session);
-    this.loaded = true;
+    return (this.loaded = true);
   }
 
   /** @internal */
@@ -314,7 +314,7 @@ export interface PersistedSession {
   options(): Record<string, unknown>;
   isLoaded(): boolean;
   isEmpty(): boolean | Promise<boolean>;
-  loadBang(): void | Promise<void>;
+  loadBang(): unknown;
   toHash(): Record<string, unknown> | Promise<Record<string, unknown>>;
   mergeBang(other: unknown): unknown;
 }
@@ -427,13 +427,12 @@ export class Persisted {
   }
 
   /** @internal */
-  prepareSession(req: PersistedRequest): unknown {
+  async prepareSession(req: PersistedRequest): Promise<void> {
     const sessionWas = req.getHeader(RACK_SESSION);
     const session = new (this.sessionClass())(this, req);
     req.setHeader(RACK_SESSION, session);
     req.setHeader(RACK_SESSION_OPTIONS, { ...this.defaultOptions });
-    if (isTruthy(sessionWas)) return session.mergeBang(sessionWas);
-    return null;
+    if (isTruthy(sessionWas)) await session.mergeBang((await sessionWas.toHash?.()) ?? sessionWas);
   }
 
   /**

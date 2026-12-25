@@ -475,10 +475,11 @@ describe("inlinedFromFindings", () => {
   });
 });
 
-describe("inlinedFromFindings on a Ruby superclass from an unvendored gem", () => {
+describe("inlinedFromFindings on a Ruby superclass from another gem", () => {
   const AD = `${RAILS}/actionpack/lib/action_dispatch`;
   const store = {
     packages: {
+      dalli: { classes: { "Rack::Session::Dalli": entity("session/dalli.rb") }, modules: {} },
       actiondispatch: {
         classes: {
           "ActionDispatch::Session::AbstractSecureStore": entity(

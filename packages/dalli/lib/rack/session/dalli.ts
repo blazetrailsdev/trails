@@ -1,20 +1,14 @@
 import "../../constants.dalli.generated.js";
 import type { ConnectionPool } from "@blazetrails/connection-pool";
-import {
-  RACK_SESSION_OPTIONS,
-  Utils,
-  type RackApp,
-  type RackEnv,
-  type RackResponse,
-} from "@blazetrails/rack";
+import { RACK_SESSION_OPTIONS, Utils } from "@blazetrails/rack";
+import type { RackApp, RackEnv, RackResponse } from "@blazetrails/rack";
 import {
   DEFAULT_OPTIONS,
   PersistedSecure,
   SecureSessionHash,
   SessionId,
-  type PersistedRequest,
-  type SessionClass,
 } from "@blazetrails/rack-session";
+import type { PersistedRequest, PersistedSession, SessionClass } from "@blazetrails/rack-session";
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
@@ -48,23 +42,24 @@ class AsyncSessionHash extends SecureSessionHash {
     for (const name of [...readers, ...writers]) {
       const method = Reflect.get(this.prototype, name) as (...args: unknown[]) => unknown;
       const load = async function (this: AsyncSessionHash, ...args: unknown[]) {
-        if (!this.isLoaded() && (writers.includes(name) || this.isExists())) await this.load();
+        if (!this.isLoaded() && (writers.includes(name) || this.isExists())) await this.loadBang();
+        if (["update", "replace"].includes(name)) {
+          args[0] = (await (args[0] as PersistedSession).toHash?.()) ?? args[0];
+        }
         return await method.apply(this, args);
       };
       Reflect.set(this.prototype, name, load);
     }
-    Object.assign(this.prototype, { loadBang: this.prototype.load });
   }
 
   /** @internal */
-  private async load(): Promise<void> {
-    this.loading ??= (async () => {
+  override async loadBang(): Promise<void> {
+    await (this.loading ??= (async () => {
       const [id, session] = await this["_store"]!.loadSession(this["req"]!);
       this.setId(id);
       this.data = this.stringifyKeys(session);
       this.loaded = true;
-    })().finally(() => (this.loading = null));
-    await this.loading;
+    })().finally(() => (this.loading = null)));
   }
 }
 

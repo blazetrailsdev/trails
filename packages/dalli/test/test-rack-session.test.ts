@@ -1,12 +1,5 @@
-import {
-  Lint,
-  MockRequest,
-  Response,
-  Utils,
-  type MockResponse,
-  type RackApp,
-  type RackEnv,
-} from "@blazetrails/rack";
+import { Lint, MockRequest, Response, Utils } from "@blazetrails/rack";
+import type { MockResponse, RackApp, RackEnv } from "@blazetrails/rack";
 import { SessionId, type SecureSessionHash } from "@blazetrails/rack-session";
 import { Warning } from "@blazetrails/ruby-compat/kernel-warn";
 import { Logger } from "@blazetrails/ruby-compat/logger";
@@ -16,6 +9,7 @@ import { stderr, stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { rbFSleep } from "@blazetrails/ruby-compat/thread";
+import { setVerbose, verbose } from "@blazetrails/ruby-compat/verbose";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { Client } from "../lib/client.js";
 import { Dalli, NetworkError, RingError } from "../lib/dalli.js";
@@ -30,7 +24,6 @@ class SessionOptionsWithoutSlice {
   get(key: string): unknown {
     return this.options[key];
   }
-
   toHash(): Record<string, unknown> {
     return { ...this.options };
   }
@@ -89,40 +82,43 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
   };
   let fiberYield: () => Promise<void>;
   const slowRequest = async (app: { call: RackApp }, cookie: string) => {
+    let yielded!: () => void;
     let resume!: () => void;
-    let response!: Promise<MockResponse>;
+    const slow = new Promise<void>((resolve) => (yielded = resolve));
     const resumed = new Promise<void>((resolve) => (resume = resolve));
-    await new Promise<void>((resolve, reject) => {
-      fiberYield = () => {
-        resolve();
-        return resumed;
-      };
-      response = request(app)("/slow", cookie);
-      response.catch(reject);
-    });
+    fiberYield = () => {
+      yielded();
+      return resumed;
+    };
+    const response = request(app)("/slow", cookie);
+    await Promise.race([slow, response]);
     return () => {
       resume();
       return response;
     };
   };
-  const userIdProc: RackApp = async (env) => {
+  const userIdSession = lint(async (env) => {
     const session = sessionOf(env);
-    switch (env["PATH_INFO"]) {
-      case "/login":
-        await session.set("user_id", 1);
-        break;
-      case "/logout":
-        if ((await session.get("user_id")) == null) throw new RuntimeError("User not logged in");
-        await session.delete("user_id");
-        session.options()["renew"] = true;
-        break;
-      case "/slow":
-        await fiberYield();
-        break;
+    if (env["PATH_INFO"] === "/login") await session.set("user_id", 1);
+    if (env["PATH_INFO"] === "/logout") {
+      if ((await session.get("user_id")) == null) throw new RuntimeError("User not logged in");
+      await session.delete("user_id");
+      session.options()["renew"] = true;
     }
+    if (env["PATH_INFO"] === "/slow") await fiberYield();
     return new Response(session.inspect()).toA();
+  });
+  const assertLogoutExpiresSlow = async (app: { call: RackApp }) => {
+    const loginCookie = setCookie(await request(app)("/login"));
+    const resumeSlow = await slowRequest(app, loginCookie);
+    await request(app)("/logout", loginCookie);
+    const slowResponse = await resumeSlow();
+    expect(slowResponse.status).toBe(401);
+    const cookie = setCookie(slowResponse);
+    expect(cookie).toContain("domain=example.com");
+    expect(cookie).toContain("path=/app");
+    expect(cookie).toContain("max-age=0");
   };
-  const userIdSession = lint(userIdProc);
   beforeEach(() => {
     RackSessionDalli.DEFAULT_DALLI_OPTIONS.memcacheServer = server;
     build(incrementor);
@@ -156,9 +152,7 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
 
   it("rejects a :cache option", () => {
     const cache = singleServerClient({ namespace: "test:rack:session" });
-    expect(() => new RackSessionDalli(incrementor, { cache, namespace: "foobar" })).toThrow(
-      RuntimeError,
-    );
+    expect(() => build(incrementor, { cache, namespace: "foobar" })).toThrow(RuntimeError);
   });
 
   it("generates sids without an existing Dalli::Client", () => {
@@ -176,9 +170,7 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
   it("loads and works without the connection_pool gem when pooling is not used", async () => {
     const { ConnectionPool } = TopLevel;
     delete TopLevel.ConnectionPool;
-    onTestFinished(() => {
-      TopLevel.ConnectionPool = ConnectionPool;
-    });
+    onTestFinished(() => void Object.assign(TopLevel, { ConnectionPool }));
     vi.spyOn(Warning, "warn").mockReturnValue(undefined);
     const [run] = await Promise.allSettled([noPoolScript()]);
     expect(run.status === "fulfilled").toBeTruthy();
@@ -201,9 +193,10 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
     const rsd = build(incrementor);
     const sid = new SessionId("abc123");
     const log = useLogger();
+    onTestFinished(setVerbose.bind(null, verbose()));
+    setVerbose(false);
     vi.spyOn(rsd.data as Client, "delete").mockRejectedValue(new NetworkError("boom"));
-    const result = await rsd.deleteSession(null, sid, { drop: true });
-    expect(result).toBeNull();
+    expect(await rsd.deleteSession(null, sid, { drop: true })).toBeNull();
     expect(log.string()).toMatch(
       /WARN.*Rack::Session::Dalli failed to delete a session.*Dalli::NetworkError: boom/,
     );
@@ -319,13 +312,12 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
     const [req, dreq] = requests("drop");
     const res1 = await req("/");
     const cookie = setCookie(res1);
-    const session = sidMatch(cookie)[0];
     expect(res1.body).toBe(counter(1));
     const res2 = await dreq("/", cookie);
     expect(setCookie(res2) ?? null).toBeNull();
     expect(res2.body).toBe(counter(2));
     const res3 = await req("/", cookie);
-    expect(sidMatch(setCookie(res3))[0]).not.toBe(session);
+    expect(sidMatch(setCookie(res3))[0]).not.toBe(sidMatch(cookie)[0]);
     expect(res3.body).toBe(counter(1));
   });
 
@@ -333,11 +325,10 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
     const [req, rreq] = requests("renew");
     const res1 = await req("/");
     const cookie = setCookie(res1);
-    const session = sidMatch(cookie)[0];
     expect(res1.body).toBe(counter(1));
     const res2 = await rreq("/", cookie);
     const newCookie = setCookie(res2);
-    expect(sidMatch(newCookie)[0]).not.toBe(session);
+    expect(sidMatch(newCookie)[0]).not.toBe(sidMatch(cookie)[0]);
     expect(res2.body).toBe(counter(2));
     expect((await req("/", newCookie)).body).toBe(counter(3));
     expect((await req("/", cookie)).body).toBe(counter(1));
@@ -405,36 +396,22 @@ describe.skipIf(!isMemcachedConfigured)("Rack::Session::Dalli", () => {
   it("returns a valid 401 that expires the cookie on the configured path and domain", async () => {
     const rsd = build(userIdSession, { path: "/app", domain: "example.com" });
     const app = lint((env) => rsd.call(env));
-    const loginCookie = setCookie(await request(app)("/login"));
-    const resumeSlow = await slowRequest(app, loginCookie);
-    await request(app)("/logout", loginCookie);
-    const slowResponse = await resumeSlow();
-    expect(slowResponse.status).toBe(401);
-    const cookie = setCookie(slowResponse);
-    expect(cookie).toContain("domain=example.com");
-    expect(cookie).toContain("path=/app");
-    expect(cookie).toContain("max-age=0");
+    await assertLogoutExpiresSlow(app);
   });
 
   it("expires the cookie when the session options are not a Hash", async () => {
     const app: RackApp = async (env) => {
+      const session = sessionOf(env);
+      if (env["PATH_INFO"] === "/login") await session.set("user_id", 1);
+      if (env["PATH_INFO"] === "/logout") session.options()["renew"] = true;
       if (env["PATH_INFO"] === "/slow") {
-        await sessionOf(env).get("user_id");
-        env["rack.session.options"] = new SessionOptionsWithoutSlice(
-          env["rack.session.options"] as Record<string, unknown>,
-        );
+        await session.get("user_id");
+        env["rack.session.options"] = new SessionOptionsWithoutSlice(session.options());
+        await fiberYield();
       }
-      return userIdProc(env);
+      return new Response(session.inspect()).toA();
     };
     const rsd = build(app, { path: "/app", domain: "example.com" });
-    const loginCookie = setCookie(await request(rsd)("/login"));
-    const resumeSlow = await slowRequest(rsd, loginCookie);
-    await request(rsd)("/logout", loginCookie);
-    const slowResponse = await resumeSlow();
-    expect(slowResponse.status).toBe(401);
-    const cookie = setCookie(slowResponse);
-    expect(cookie).toContain("domain=example.com");
-    expect(cookie).toContain("path=/app");
-    expect(cookie).toContain("max-age=0");
+    await assertLogoutExpiresSlow(rsd);
   });
 });
