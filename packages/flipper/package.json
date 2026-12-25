@@ -1,0 +1,97 @@
+{
+  "name": "@blazetrails/flipper",
+  "version": "0.1.0-alpha0.18",
+  "description": "Feature flags for Trails, mirroring the flipper gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/flipper"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/flipper#readme",
+  "type": "module",
+  "main": "dist/flipper.js",
+  "types": "dist/flipper.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/flipper.d.ts",
+      "default": "./dist/flipper.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "peerDependencies": {
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/dalli": "workspace:*",
+    "@blazetrails/rack-protection": "workspace:*",
+    "@blazetrails/redis": "workspace:*",
+    "@blazetrails/sanitize": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/activerecord": {
+      "optional": true
+    },
+    "@blazetrails/activesupport": {
+      "optional": true
+    },
+    "@blazetrails/dalli": {
+      "optional": true
+    },
+    "@blazetrails/rack-protection": {
+      "optional": true
+    },
+    "@blazetrails/redis": {
+      "optional": true
+    },
+    "@blazetrails/sanitize": {
+      "optional": true
+    },
+    "@blazetrails/trailties": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/dalli": "workspace:*",
+    "@blazetrails/rack-protection": "workspace:*",
+    "@blazetrails/redis": "workspace:*",
+    "@blazetrails/sanitize": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "flipper",
+      "ref": "v1.5.1",
+      "sha": "a744e49a889f569baf8245b33712f308ad623225"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

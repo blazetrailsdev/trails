@@ -2190,6 +2190,46 @@ importers:
         specifier: 26.6.12
         version: 26.6.12
 
+  packages/flipper:
+    dependencies:
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../date
+      '@blazetrails/rack':
+        specifier: workspace:*
+        version: link:../rack
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/activerecord':
+        specifier: workspace:*
+        version: link:../activerecord
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/dalli':
+        specifier: workspace:*
+        version: link:../dalli
+      '@blazetrails/rack-protection':
+        specifier: workspace:*
+        version: link:../rack-protection
+      '@blazetrails/redis':
+        specifier: workspace:*
+        version: link:../redis
+      '@blazetrails/sanitize':
+        specifier: workspace:*
+        version: link:../sanitize
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+
   packages/fugit:
     dependencies:
       '@blazetrails/date':
@@ -4523,6 +4563,9 @@ importers:
       '@blazetrails/et-orbi':
         specifier: workspace:*
         version: link:../../packages/et-orbi
+      '@blazetrails/flipper':
+        specifier: workspace:*
+        version: link:../../packages/flipper
       '@blazetrails/fugit':
         specifier: workspace:*
         version: link:../../packages/fugit

@@ -55,6 +55,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "oauth2" },
       { dir: "pundit" },
       { dir: "sanitize" },
+      { dir: "flipper" },
       { dir: "dotenv" },
       { dir: "lograge" },
       { dir: "letter-opener" },
