@@ -15,7 +15,6 @@ beforeEach(async () => {
 });
 afterEach(() => rm(root, { recursive: true, force: true }));
 
-/** Writes what `parity comparison` leaves of `gates`: one failed with its log, or passed on "". */
 async function ran(name: string, gates: Gates): Promise<ReturnType<typeof verdictsIn>> {
   const dir = path.join(root, name, "comparison/gates");
   await mkdir(dir, { recursive: true });
@@ -85,6 +84,19 @@ describe("disagreements", () => {
     ]);
   });
 
+  it("reports a post-compare script that failed where the whole run skipped them", async () => {
+    const log = `--- x.ts ---\n  - mail y.rb\nx.ts: FAILED${FAILED}\n`;
+    const whole = { "post-compare": { skipped: "compare" } };
+    expect((await compared(whole, { mail: { "post-compare": log } })).found).toEqual([
+      {
+        unit: "mail",
+        gate: "post-compare",
+        side: "scoped",
+        row: "ran; the whole gate did not",
+      },
+    ]);
+  });
+
   it("names, and does not compare, what no scoped run judges", async () => {
     const script = "lint-naming-shape.ts";
     const whole = {
@@ -106,9 +118,19 @@ describe("disagreements", () => {
 });
 
 describe("verdictsIn", () => {
-  it("refuses a run that ended before any gate, with its log", async () => {
+  it("fails a scoped run that ended before any gate, and refuses such a whole one", async () => {
     await writeFile(path.join(root, "comparison.log"), "no current build\n");
-    await expect(verdictsIn(root, "mail")).rejects.toThrow("no current build");
+    const mail = await verdictsIn(root, "mail");
+    const { found } = await disagreements(
+      await ran("whole", { params: "" }),
+      new Map([["mail", mail]]),
+      SCOPABLE,
+    );
+    expect(found.map((d) => `${d.unit}/${d.gate}: ${d.row}`)).toEqual([
+      "mail/comparison: no gate ran",
+      "mail/comparison: no current build",
+    ]);
+    await expect(verdictsIn(root, null)).rejects.toThrow("no current build");
   });
 });
 

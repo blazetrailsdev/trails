@@ -1,7 +1,3 @@
-# Daily: `parity comparison --package <unit>` gives each unit the verdict the
-# whole `parity comparison` gives it (RFC 0423). It prints each finding only one
-# of the two has. A known one is listed, with its story, in
-# parity/scoped-verdicts-mark.json.
 name: Scoped verdicts
 
 on:

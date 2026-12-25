@@ -14,11 +14,10 @@
  * longer disagrees fails here.
  */
 import { spawn } from "child_process";
-import { existsSync } from "fs";
 import { mkdir, open, readFile, rm } from "fs/promises";
 import { availableParallelism } from "os";
 import * as path from "path";
-import { gateFailures } from "./changed-summary.js";
+import { failingRows, gateFailures } from "./changed-summary.js";
 import { GATES, locate } from "./comparison.js";
 import {
   configOutputDir,
@@ -49,10 +48,10 @@ export interface Disagreement {
   row: string;
 }
 
-/** What `parity comparison` left: each failed gate's rows, and the gates that did not run. */
+/** What `parity comparison` left: each failed gate's rows, and the gates that ran and did not. */
 export interface Verdicts {
   rows: Map<string, Set<string>>;
-  passed: Set<string>;
+  ran: Set<string>;
   skipped: Set<string>;
 }
 
@@ -65,12 +64,18 @@ export interface Known {
 const gatesDir = (dir: string): string => path.join(dir, "comparison/gates");
 const idOf = (gate: string): string => gate.split("/")[0];
 
-/** The verdicts of the run that wrote `dir`, whose own paths read the same for every run. */
+/**
+ * The verdicts of the run that wrote `dir`, whose own paths read the same for
+ * every run. A scoped run that ended before any gate failed the gate
+ * `comparison`; there is nothing to compare with a whole one that did.
+ */
 export async function verdictsIn(dir: string, unit: string | null): Promise<Verdicts> {
-  const spec = path.join(gatesDir(dir), "spec.json");
-  if (!existsSync(spec)) {
+  const spec = await readFile(path.join(gatesDir(dir), "spec.json"), "utf8").catch(() => null);
+  if (spec === null) {
     const log = await readFile(path.join(dir, LOG), "utf8");
-    throw new Error(`no gate of the ${unit ?? WHOLE} comparison ran:\n${log.trim()}`);
+    if (unit === null) throw new Error(`no gate of the whole comparison ran:\n${log.trim()}`);
+    const rows = new Map([["comparison", new Set(["no gate ran", ...failingRows(log)])]]);
+    return { rows, ran: new Set(), skipped: new Set() };
   }
   const { failures, passed } = gateFailures(gatesDir(dir), unit, true);
   const same = (row: string): string =>
@@ -81,9 +86,9 @@ export async function verdictsIn(dir: string, unit: string | null): Promise<Verd
   const rows = new Map(
     failures.map((f) => [f.gate, new Set(f.rows.length > 0 ? f.rows.map(same) : ["no output"])]),
   );
-  const ended = new Set([...passed, ...failures.map((f) => idOf(f.gate))]);
-  const ids = (JSON.parse(await readFile(spec, "utf8")) as { id: string }[]).map((g) => g.id);
-  return { rows, passed: new Set(passed), skipped: new Set(ids.filter((id) => !ended.has(id))) };
+  const ran = new Set([...passed, ...failures.map((f) => idOf(f.gate))]);
+  const ids = (JSON.parse(spec) as { id: string }[]).map((g) => g.id);
+  return { rows, ran, skipped: new Set(ids.filter((id) => !ran.has(id))) };
 }
 
 const FOLLOWED = GATES.filter((g) => g.in !== "whole" && g.repoWide === undefined);
@@ -91,7 +96,6 @@ const FOLLOWED_SCRIPTS = FOLLOWED.find((g) => g.id === "post-compare" && g.in ==
   .runs[0].split(" ")
   .filter((word) => word.endsWith(".ts"));
 
-/** Whether the scoped stack has `gate`, a gate or a `post-compare/<script>`. */
 function isScoped(gate: string): boolean {
   const [id, script] = gate.split("/");
   return (
@@ -140,9 +144,9 @@ export async function disagreements(
           found.push({ unit, gate, side: "scoped", row });
   }
   for (const gate of whole.skipped) {
-    const ran = [...scoped].filter(([, own]) => own.passed.has(gate) || own.rows.has(gate));
-    for (const [unit] of ran)
-      found.push({ unit, gate, side: "scoped", row: "ran; the whole gate did not" });
+    for (const [unit, own] of scoped)
+      if (own.ran.has(gate))
+        found.push({ unit, gate, side: "scoped", row: "ran; the whole gate did not" });
   }
   for (const [gate, rows] of whole.rows) {
     for (const row of rows) {
@@ -186,7 +190,6 @@ export function judge(
   return { unknown, stale };
 }
 
-/** Runs `parity comparison` into `dir`, `gates` gates at once. */
 async function compare(dir: string, unit: string | null, gates: number): Promise<void> {
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
@@ -213,10 +216,8 @@ export async function main(argv: string[]): Promise<number> {
   if (wrong.length > 0)
     throw new Error(`parity comparison:scopes: no compared unit ${wrong.join(", ")}`);
   const units = argv.length > 0 ? [...new Set(argv)] : enrolled;
-  const file = path.join(ROOT_DIR, KNOWN);
-  const known = existsSync(file)
-    ? (JSON.parse(await readFile(file, "utf8")) as Record<string, Known[]>)
-    : {};
+  const listed = await readFile(path.join(ROOT_DIR, KNOWN), "utf8").catch(() => "{}");
+  const known = JSON.parse(listed) as Record<string, Known[]>;
   const jobs = Math.max(1, Number(process.env.PARITY_GATE_JOBS) || availableParallelism() - 1);
   await runFetch({ offline: true, sources: SOURCES, vendorDir: VENDOR_DIR });
   await ensureMeasurableBuild(process.env);
