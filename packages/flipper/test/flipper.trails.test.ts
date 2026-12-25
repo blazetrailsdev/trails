@@ -2,6 +2,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { describe, expect, it } from "vitest";
 import { Flipper } from "../lib/flipper.js";
 import { captureOutput, silence } from "./support/spec-helpers.js";
@@ -75,5 +76,46 @@ describe("spec helpers", () => {
   it("capture and silence output", async () => {
     expect(await captureOutput(() => stdout.write("hi"))).toBe("hi");
     expect(await captureOutput(() => silence(() => stdout.write("hi")))).toBe("");
+  });
+});
+
+describe("Typecast", () => {
+  it("reads feature names that are Object.prototype members as data", () => {
+    const source = JSON.parse('{"constructor":{"boolean":true},"__proto__":{"actors":["a"]}}');
+    const result = Flipper.Typecast.featuresHash(source);
+    expect(Object.entries(result)).toEqual([
+      ["constructor", { boolean: "true" }],
+      ["__proto__", { actors: new Set(["a"]) }],
+    ]);
+  });
+
+  it("drops bytes invalid in the String's own encoding from a feature name", () => {
+    const name = forceEncoding(Uint8Array.of(0x61, 0xff), "Shift_JIS");
+    expect(Flipper.Typecast.toFeatureName(name)).toBe("a");
+  });
+
+  it("round trips non-ASCII text through gzip", () => {
+    const { Typecast } = Flipper;
+    expect(Typecast.fromGzip(Typecast.toGzip("café 日本"))).toBe("café 日本");
+  });
+});
+
+describe("Registry", () => {
+  it("does not find Object.prototype members, and names a registered key when it raises", () => {
+    const registry = new Flipper.Registry();
+    expect(registry.get("constructor")).toBeNull();
+    expect(registry.isKey("constructor")).toBe(false);
+    expect(registry.add("constructor", 1)).toBe(1);
+    expect(() => registry.add("constructor", 2)).toThrow("constructor is already registered");
+  });
+});
+
+describe("SyncVersion", () => {
+  it("keeps a colon in the scope, and hashes and inspects by scope and number", () => {
+    const version = Flipper.SyncVersion.parse("https://a.test:42")!;
+    expect([version.scope, version.number]).toEqual(["https://a.test", 42]);
+    expect(version.hash()).toBe(new Flipper.SyncVersion("https://a.test", 42).hash());
+    expect(version.eql(new Flipper.SyncVersion("https://b.test", 42))).toBe(false);
+    expect(version.inspect()).toBe("#<Flipper::SyncVersion https://a.test:42>");
   });
 });

@@ -41,7 +41,8 @@ function dump(b: number[]): string {
  * given (`transcode.c:2772-2783`) and returned as it is otherwise; ASCII-8BIT
  * and ISO-8859-1 hold no invalid byte, so their scrub is the receiver. The
  * converters here are the ones between UTF-8, US-ASCII, ASCII-8BIT and
- * ISO-8859-1, from any encoding `TextDecoder` has a label for, UTF-16 by its BOM, or UTF-32, to
+ * ISO-8859-1, from any encoding `TextDecoder` has a label for except Windows-1258, which
+ * `vendor/ruby/v3.3.11/enc/trans/single_byte.trans:45-52` has no table for, UTF-16 by its BOM, or UTF-32, to
  * those through UTF-8, and from UTF-8 to UTF-16, UTF-16BE, UTF-16LE, ISO-2022-JP and Big5; `replace` is the `:replace` option; any other pair raises `Encoding::ConverterNotFoundError`, as
  * `rb_econv_open_exc` (`transcode.c:2097`) does for a pair MRI has no
  * transcoder for.
@@ -76,6 +77,7 @@ export function encode(
     return str;
   }
   const unicode = (enc: Encoding): boolean => enc === Encoding.UTF_8;
+  const invalidRep = opts.replace ?? "\ufffd";
   const decodeLegacy = (str: Uint8Array): string | null => {
     if (senc.name === "UTF-32BE" || senc.name === "UTF-32LE") {
       const view = new DataView(str.buffer, str.byteOffset, str.byteLength);
@@ -85,7 +87,7 @@ export function encode(
         if (c <= 0x10ffff && !(c >= 0xd800 && c <= 0xdfff)) {
           text += String.fromCodePoint(c);
         } else if (invalidReplace) {
-          text += "\ufffd";
+          text += invalidRep;
         } else {
           throw invalidByteSequence(Array.from(str), i, 4, senc, denc);
         }
@@ -99,16 +101,17 @@ export function encode(
         const bom = str.length > 1 ? (str[0] << 8) | str[1] : 0;
         if (bom === 0xfeff) decoderLabel = "utf-16be";
         else if (bom === 0xfffe) decoderLabel = "utf-16le";
-        else if (invalidReplace) text += "\ufffd";
+        else if (invalidReplace) text += invalidRep;
         else throw invalidByteSequence(Array.from(str), 0, Math.min(2, str.length), senc, denc);
         str = str.subarray(2);
       }
       if (decoderLabel === null) return text;
     }
-    if (decoderLabel === null) return null;
+    if (decoderLabel === null || senc.name === "Windows-1258") return null;
     try {
       const decoder = new TextDecoder(decoderLabel, { fatal: !invalidReplace, ignoreBOM: true });
-      return text + decoder.decode(str);
+      const decoded = decoder.decode(str);
+      return text + (invalidReplace ? decoded.replaceAll("\ufffd", () => invalidRep) : decoded);
     } catch {
       throw invalidByteSequence(Array.from(str), 0, 1, senc, denc);
     }
@@ -221,7 +224,9 @@ export function encode(
 
   const direct = unicode(senc) || unicode(denc);
   const steps = `in conversion from ${senc} to UTF-8 to ${denc}`;
-  const rep = opts.replace?.codePointAt(0) ?? (unicode(denc) ? 0xfffd : 0x3f);
+  const rep = Array.from(opts.replace ?? (unicode(denc) ? "\ufffd" : "?"), (c) =>
+    c.codePointAt(0)!,
+  );
   const max = unicode(denc) ? 0x10ffff : SINGLE_BYTE[denc.name];
   const b = typeof str === "string" ? bytes(str) : Array.from(str);
   const dest: number[] = [];
@@ -234,7 +239,7 @@ export function encode(
       len = sequenceLength(b, i);
       if (len < 0) {
         if (!invalidReplace) throw invalidByteSequence(b, i, -len, senc, denc);
-        dest.push(rep);
+        dest.push(...rep);
         i -= len;
         continue;
       }
@@ -251,7 +256,7 @@ export function encode(
       } else if (!invalidReplace) {
         throw invalidByteSequence(b, i, 1, senc, denc);
       }
-      dest.push(rep);
+      dest.push(...rep);
       i += 1;
       continue;
     }
@@ -271,9 +276,10 @@ export function encode(
           direct ? `${u} from ${senc} to ${denc}` : `${u} to ${denc} ${steps}`,
         );
       }
-      c = rep;
+      dest.push(...rep);
+    } else {
+      dest.push(c);
     }
-    dest.push(c);
     i += len;
   }
 

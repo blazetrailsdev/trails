@@ -78,6 +78,19 @@ describe("String#encode", () => {
     );
     expect(() => encode("é", "EUC-TW")).toThrow(ConverterNotFoundError);
     expect(() => encode("é", "EUC-TW")).toThrow("code converter not found (UTF-8 to EUC-TW)");
+    expect(() => encode(forceEncoding(binary(0xe9), "Windows-1258"), "UTF-8")).toThrow(
+      "code converter not found (Windows-1258 to UTF-8)",
+    );
+  });
+
+  it("puts the whole of replace in place of what it cannot convert, an empty one included", () => {
+    const replace = (str: string | Uint8Array, encoding: string, replace: string) =>
+      encode(str, encoding, { invalid: ":replace", undef: ":replace", replace });
+    expect(replace(forceEncoding(binary(0x61, 0xff), "US-ASCII"), "UTF-8", "")).toBe("a");
+    expect(replace(binary(0x61, 0xff), "UTF-8", "xy")).toBe("axy");
+    expect(replace(forceEncoding(binary(0x61, 0xff), "Shift_JIS"), "UTF-8", "")).toBe("a");
+    expect(replace(forceEncoding(binary(0x61, 0xff), "Shift_JIS"), "UTF-8", "xy")).toBe("axy");
+    expect(replace("aé\udcff", "US-ASCII", "xy")).toBe("axyxy");
   });
 });
 
