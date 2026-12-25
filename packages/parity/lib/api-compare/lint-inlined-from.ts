@@ -37,7 +37,15 @@ import { fileURLToPath } from "url";
 import type { ApiManifest, ClassInfo, InlinedFrom, MethodInfo } from "@blazetrails/parity/types";
 import { rubyFileToTs } from "@blazetrails/parity/conventions";
 import { resolveModuleName } from "./compare.js";
-import { OUTPUT_DIR, ROOT_DIR, enrolledHere, packageSrcDir } from "./config.js";
+import {
+  OUTPUT_DIR,
+  ROOT_DIR,
+  apiComparePackageRoots,
+  enrolledHere,
+  packageSrcDir,
+} from "./config.js";
+import { sourceDigest, sourceDigestPath } from "./build-freshness.js";
+import { unreadableArtifactsMessage } from "./gate-regen.js";
 import {
   INLINED_FROM_PAIRS_FILE,
   inheritedModules,
@@ -45,7 +53,7 @@ import {
   shortName,
   type InlinedFromPair,
 } from "./inlined-bodies.js";
-import { TAG } from "./inlined-from-tags.js";
+import { TAG, inlinedFromIn } from "./inlined-from-tags.js";
 
 export const description =
   "gate @inlinedFrom tags for staleness both ways (--fix rewrites citations)";
@@ -387,7 +395,7 @@ export function inlinedFromFindings(
           report(hook, "names no Ruby body: the manifest has no such `def`");
           return undefined;
         }
-        const cited = `${tag.source}/${tag.version}/${tag.file}:${tag.firstLine}-${tag.lastLine}`;
+        const cited = citation(tag);
         const actual = `${body.vendorFile}:${body.line}-${body.endLine}`;
         if (body.vendorFile === undefined) {
           report(hook, "cannot be checked: its Ruby file was read from outside vendor/");
@@ -472,6 +480,9 @@ export function inlinedFromFindings(
   return findings;
 }
 
+const citation = (tag: InlinedFrom): string =>
+  `${tag.source}/${tag.version}/${tag.file}:${tag.firstLine}-${tag.lastLine}`;
+
 /** `text` with each stale citation among `findings` replaced by the manifest's. */
 export function fixCitations(text: string, findings: readonly InlinedFromFinding[]): string {
   return findings.reduce(
@@ -483,25 +494,53 @@ export function fixCitations(text: string, findings: readonly InlinedFromFinding
   );
 }
 
+async function recordFixes(
+  ts: ApiManifest,
+  findings: readonly InlinedFromFinding[],
+  pairsPath: string,
+): Promise<void> {
+  const fixes = new Map(
+    findings.flatMap(({ hook, fix }) => (fix ? [[`${hook} ${fix.cited}`, fix.actual]] : [])),
+  );
+  const refreshed = (tag: InlinedFrom): InlinedFrom => {
+    const hook = `${tag.module}#${tag.hook}`;
+    const actual = fixes.get(`${hook} ${citation(tag)}`);
+    return actual === undefined ? tag : { ...tag, ...inlinedFromIn(`${TAG} ${hook} ${actual}`)[0] };
+  };
+  const fixed = JSON.stringify(
+    ts,
+    (key, value: unknown) =>
+      key === "inlinedFrom" ? (value as InlinedFrom[]).map(refreshed) : value,
+    2,
+  );
+  const manifestPath = path.join(OUTPUT_DIR, "ts-api.json");
+  await fs.writeFile(
+    sourceDigestPath(manifestPath),
+    `${await sourceDigest(apiComparePackageRoots())}\n`,
+  );
+  await fs.writeFile(manifestPath, fixed);
+  const now = new Date();
+  await fs.utimes(pairsPath, now, now);
+}
+
 export async function main(argv: string[], manifests?: Manifests): Promise<number> {
   const fix = argv.includes("--fix");
   const read = async (name: string) =>
     JSON.parse(await fs.readFile(path.join(OUTPUT_DIR, name), "utf-8")) as ApiManifest;
   const pairsPath = path.join(OUTPUT_DIR, INLINED_FROM_PAIRS_FILE);
-  const pairs = await fs
-    .readFile(pairsPath, "utf-8")
-    .then((text) => JSON.parse(text) as InlinedFromPair[])
-    .catch((error: unknown) => {
-      throw new Error(
-        `${TAG} gate cannot read ${pairsPath}: run \`pnpm parity:api --calls\` first (${String(error)})`,
-      );
-    });
-  let findings = inlinedFromFindings(
-    manifests?.ruby ?? (await read("rails-api.json")),
-    manifests?.ts ?? (await read("ts-api.json")),
-    MISSING_TAG_PACKAGES,
-    pairs,
+  const unreadable = await unreadableArtifactsMessage(
+    "inlined-from gate",
+    [pairsPath, ...["ts-api.json", "rails-api.json"].map((f) => path.join(OUTPUT_DIR, f))],
+    process.env,
   );
+  if (unreadable !== null) {
+    console.error(unreadable);
+    return 1;
+  }
+  const pairs = JSON.parse(await fs.readFile(pairsPath, "utf-8")) as InlinedFromPair[];
+  const ruby = manifests?.ruby ?? (await read("rails-api.json"));
+  const ts = manifests?.ts ?? (await read("ts-api.json"));
+  let findings = inlinedFromFindings(ruby, ts, MISSING_TAG_PACKAGES, pairs);
   if (fix) {
     const files = new Set(findings.filter((f) => f.fix).map((f) => `${f.package}\0${f.tsFile}`));
     for (const key of files) {
@@ -511,6 +550,8 @@ export async function main(argv: string[], manifests?: Manifests): Promise<numbe
       await fs.writeFile(file, fixCitations(await fs.readFile(file, "utf-8"), here));
       console.log(`rewrote ${path.relative(ROOT_DIR, file)}`);
     }
+    const current = process.env.API_COMPARE_ALLOW_STALE_BUILD !== "1";
+    if (files.size > 0 && current) await recordFixes(ts, findings, pairsPath);
     findings = findings.filter((f) => f.fix === undefined);
   }
   for (const f of findings) {

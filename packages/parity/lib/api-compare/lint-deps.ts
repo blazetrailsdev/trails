@@ -19,6 +19,7 @@ import type { ApiManifest, ClassInfo } from "@blazetrails/parity/types";
 import { OUTPUT_DIR, PACKAGE_DIR_OVERRIDES, packageDirPath, packageSrcDir } from "./config.js";
 import { rubyFileToTs, rubyMethodToTs } from "@blazetrails/parity/conventions";
 import { isNotImplementedStub } from "./extract-ts-api.js";
+import { unreadableArtifactMessage } from "./gate-regen.js";
 
 export const description = "lint cross-package imports against the Rails gem dependency graph";
 
@@ -918,12 +919,18 @@ function printReport(results: LintResult[], showUnmatched: boolean) {
 // Main
 // ---------------------------------------------------------------------------
 
-export function main(argv: string[] = []): void {
+export async function main(argv: string[] = []): Promise<void> {
   const { filterPkg, filterDep, showUnmatched } = parseArgs(argv);
 
   const rubyPath = path.join(OUTPUT_DIR, "rails-api.json");
-  if (!fs.existsSync(rubyPath)) {
-    console.error("Missing rails-api.json -- run extract-ruby-api.rb first");
+  const unreadable = await unreadableArtifactMessage(
+    "dependency lint",
+    rubyPath,
+    process.env,
+    "pnpm parity:api:deps",
+  );
+  if (unreadable !== null) {
+    console.error(unreadable);
     process.exit(1);
   }
   const ruby: ApiManifest = JSON.parse(fs.readFileSync(rubyPath, "utf-8"));
@@ -1013,5 +1020,5 @@ if (
   process.argv[1] &&
   resolveReal(fileURLToPath(import.meta.url)) === resolveReal(process.argv[1])
 ) {
-  main(process.argv.slice(2));
+  await main(process.argv.slice(2));
 }

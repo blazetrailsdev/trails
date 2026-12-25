@@ -53,6 +53,7 @@ import { MANIFEST_ROOT, OUTPUT_DIR, ROOT_DIR, SCRIPT_DIR } from "./config.js";
 import { section, tally } from "./lint-call-mismatches.js";
 import { exceedances, staleMarks, tightened } from "./lint-ambiguous-parents.js";
 import { scopeOf, scopedMarks } from "./scope.js";
+import { unreadableArtifactsMessage } from "./gate-regen.js";
 import type { SkeletonArtifact, SkeletonRow } from "./report-arms.js";
 import type { MethodInfo } from "@blazetrails/parity/types";
 
@@ -331,6 +332,13 @@ export async function main(argv: string[], manifests?: Manifests): Promise<numbe
   const files = ["call-skeletons.json", "ts-api.json", "rails-api.json"].map((f) =>
     path.join(OUTPUT_DIR, f),
   );
+  const unreadable = argv.includes("--gate")
+    ? await unreadableArtifactsMessage("returns-block gate", files, process.env)
+    : null;
+  if (unreadable !== null) {
+    console.error(unreadable);
+    return 1;
+  }
   const [artifact, tsApi, rubyApi] = await Promise.all([
     readJson<SkeletonArtifact>(files[0]),
     manifests?.ts ?? readJson<ApiManifest>(files[1]),

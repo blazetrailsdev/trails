@@ -1947,7 +1947,9 @@ export function extractFromProgram(
             const method: MethodInfo = {
               name: generatedName,
               visibility: "public",
-              params: writer ? [{ name: "value", kind: "required" }] : [],
+              params: writer
+                ? [{ name: "value", kind: "required" }]
+                : (attr.params?.[generatedName] ?? []),
               isStatic,
               line: attr.line,
               file: relPath,
@@ -4568,6 +4570,7 @@ interface ClassAttributeCall {
   instanceReader: boolean;
   instanceWriter: boolean;
   instancePredicate: boolean;
+  params?: Readonly<Record<string, ParamInfo[]>>;
   line: number;
 }
 
@@ -4969,6 +4972,16 @@ function readDelegateMissingToCall(
   return {
     receiver: importedName(recv, sourceFile),
     names: ["respondToMissing", "methodMissing"],
+    params: {
+      respondToMissing: [
+        { name: "name", kind: "required" },
+        { name: "includePrivate", kind: "optional", default: "false" },
+      ],
+      methodMissing: [
+        { name: "method", kind: "required" },
+        { name: "args", kind: "rest" },
+      ],
+    },
     reader: false,
     writer: false,
     instanceReader: true,

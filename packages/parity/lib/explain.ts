@@ -4,15 +4,13 @@
  * comparison wrote and runs no gate. Given any other words it answers what `rails:find` does.
  */
 import * as fs from "fs/promises";
-import { existsSync } from "fs";
 import * as path from "path";
 import { ROOT_DIR, parityConfig } from "./root.js";
 import { outputDir } from "./output-dir.js";
 import { rubyFileToTs, rubyMethodToTsIgnoringSkip } from "./conventions.js";
 import { locate, scopedOutputDir } from "./comparison.js";
-import { lookup, mtimeMs } from "./rails-find.js";
+import { lookup, mtimeMs, rubyPath } from "./rails-find.js";
 import type { ApiManifest } from "./types.js";
-import { libEntryFilesManifest, libExtraPathsManifest, libPathsManifest } from "./vendored.js";
 import {
   GATED_PACKAGES as ARM_PACKAGES,
   MARK_GATE as ARM_MARK,
@@ -336,14 +334,6 @@ export const FINDING_GATES: Readonly<Record<string, FindingGate>> = {
 export const gateName = (name: string): string =>
   name.replace(/^(?:parity:)?(?:api:)?/, "").replace(/^extra:gate$/, "extra");
 
-/** Where `file` of `pkg` is: under its lib directory, another it adds, or a file named by itself. */
-export function rubyPath(pkg: string, file: string, exists = existsSync): string {
-  const own = path.join(libPathsManifest()[pkg], file);
-  const extra = [libEntryFilesManifest()[pkg] ?? "", ...(libExtraPathsManifest()[pkg] ?? [])];
-  const paths = [own, ...extra.map((p) => (p.endsWith(`/${file}`) ? p : path.join(p, file)))];
-  return path.relative(ROOT_DIR, paths.find((p) => exists(p)) ?? own);
-}
-
 /** The method in the row's own file, of its class where that has one, else in a module the file mixes in. */
 async function rubyLocations(site: Site, { rubyName, rubyFile, ...row }: Row): Promise<string[]> {
   const pkg = row.rubyPackage ?? site.pkg;
@@ -357,9 +347,7 @@ async function rubyLocations(site: Site, { rubyName, rubyFile, ...row }: Row): P
   const hosts = mixinHosts(manifest);
   const mixed = methods.filter((m) => hosts.get(`${pkg} ${m.file}`)?.has(rubyFile ?? ""));
   const found = [owned, inFile, mixed].find((list) => list.length > 0) ?? [];
-  const files = found.map((m) =>
-    m.vendorFile ? `vendor/${m.vendorFile}` : rubyPath(pkg, m.file!),
-  );
+  const files = found.map((m) => rubyPath(pkg, { ...m, file: m.file! }));
   return [...new Set(files.map((at, i) => `${at}:${found[i].line}`))];
 }
 

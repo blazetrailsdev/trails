@@ -8,6 +8,7 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import { spawnSync, type SpawnSyncOptions } from "child_process";
+import { existsSync, readFileSync } from "fs";
 
 import { configOutputDir } from "./config.js";
 import { commandsOf } from "./comparison.js";
@@ -15,6 +16,8 @@ import { ROOT_DIR, parityConfig } from "./root.js";
 import type { ApiManifest } from "./types.js";
 import {
   SOURCES,
+  libEntryFilesManifest,
+  libExtraPathsManifest,
   libPathsManifest,
   resolveSourcePath,
   testPathsManifest,
@@ -39,9 +42,9 @@ export interface FindResult {
   exact: boolean;
 }
 
-// Per-package base dir (relative to the worktree root) for vendored test cases
-// and lib source. Mirrors `vendor/sources.ts` (`vendor:fetch --print-{test,lib}
-// -paths`); relative so joining with the CURRENT root resolves in any worktree.
+// Per-package base dir (relative to the worktree root) for vendored test cases.
+// Mirrors `vendor/sources.ts` (`vendor:fetch --print-test-paths`); relative so
+// joining with the CURRENT root resolves in any worktree.
 function repoRelative(abs: string): string {
   return toPosix(path.relative(path.dirname(VENDOR_DIR), abs));
 }
@@ -52,7 +55,42 @@ function repoRelativeManifest(manifest: Record<string, string>): Record<string, 
 
 export const TEST_BASE: Record<string, string> = repoRelativeManifest(testPathsManifest());
 
-export const LIB_BASE: Record<string, string> = repoRelativeManifest(libPathsManifest());
+const LIB_PATHS = libPathsManifest();
+const LIB_ENTRY_FILES = libEntryFilesManifest();
+const LIB_EXTRA_PATHS = libExtraPathsManifest();
+
+/** What the Ruby manifest records of a method, or with no `line` of a constant. */
+export interface RubyEntry {
+  name: string;
+  file: string;
+  line?: number;
+  /** The file relative to `vendor/`, where the extractor recorded it. */
+  vendorFile?: string;
+}
+
+function declares(file: string, { name, line }: RubyEntry): boolean {
+  const lines = readFileSync(file, "utf-8").split("\n");
+  if (line === undefined) return lines.some((l) => l.trimStart().startsWith(`${name} =`));
+  return lines[line - 1]?.includes(name) ?? false;
+}
+
+/**
+ * Where the file of `entry` is: under the lib directory of `pkg`, another the
+ * package adds, or its entry file. Two of them can share a name, as globalid's
+ * `global_id.rb` and `global_id/global_id.rb` do, and the one that declares
+ * `entry` is then the one meant.
+ */
+export function rubyPath(pkg: string, entry: RubyEntry, exists = existsSync): string {
+  if (entry.vendorFile !== undefined) return `vendor/${entry.vendorFile}`;
+  const { file } = entry;
+  const own = path.join(LIB_PATHS[pkg], file);
+  const others = [LIB_ENTRY_FILES[pkg] ?? "", ...(LIB_EXTRA_PATHS[pkg] ?? [])];
+  const found = [own, ...others.map((p) => (p.endsWith(`/${file}`) ? p : path.join(p, file)))]
+    .map((p) => path.normalize(p))
+    .filter((p) => exists(p));
+  const meant = found.length > 1 ? found.find((p) => declares(p, entry)) : undefined;
+  return repoRelative(meant ?? found[0] ?? own);
+}
 
 const manifest = (tool: "api-compare" | "test-compare", name: string): string =>
   toPosix(path.relative(ROOT_DIR, path.join(configOutputDir(parityConfig, ROOT_DIR, tool), name)));
@@ -144,21 +182,20 @@ function sortResults(results: FindResult[]): FindResult[] {
 
 // ── Method / constant lookup (reuses api-compare's rails-api.json) ──
 
-type Method = { name: string; file?: string; line?: number };
+type Method = Partial<RubyEntry> & { name: string };
 
 export function findMethods(manifest: ApiManifest, query: string): FindResult[] {
   const needle = query.toLowerCase();
   const results: FindResult[] = [];
   for (const [pkg, info] of Object.entries(manifest.packages)) {
-    const base = LIB_BASE[pkg];
-    if (!base) continue;
+    if (!Object.hasOwn(LIB_PATHS, pkg)) continue;
     const pushMethod = (owner: string, m: Method, isStatic: boolean) => {
       if (!m.file) return;
       const name = m.name.toLowerCase();
       if (name !== needle && !name.includes(needle)) return;
       results.push({
         mode: "method",
-        file: toPosix(path.join(base, m.file)),
+        file: rubyPath(pkg, { ...m, file: m.file }),
         line: m.line ?? 0,
         label: `${owner}${isStatic ? "." : "#"}${m.name}`,
         exact: name === needle,
@@ -176,7 +213,7 @@ export function findMethods(manifest: ApiManifest, query: string): FindResult[] 
         if (name !== needle && !name.includes(needle)) continue;
         results.push({
           mode: "constant",
-          file: toPosix(path.join(base, file)),
+          file: rubyPath(pkg, { name: cname, file }),
           line: 0,
           label: cname,
           exact: name === needle,
