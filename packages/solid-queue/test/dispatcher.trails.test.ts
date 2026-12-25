@@ -71,10 +71,12 @@ describe("DispatcherTeardownTest", () => {
   it("teardown waits for a maintenance run still in flight when the dispatcher stops", async () => {
     let unblocking!: () => void;
     const started = new Promise<void>((resolve) => (unblocking = resolve));
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
     const unblock = vi.spyOn(BlockedExecution, "unblock").mockImplementation(async () => {
       await BlockedExecution.withConnection(async () => {
         unblocking();
-        await sleep(0.3);
+        await released;
       });
     });
     const dispatcher = new Dispatcher({ pollingInterval: 0.05, batchSize: 10 });
@@ -83,6 +85,7 @@ describe("DispatcherTeardownTest", () => {
       await started;
     } finally {
       await dispatcher.stop();
+      setTimeout(release, 300);
       unblock.mockRestore();
     }
   });

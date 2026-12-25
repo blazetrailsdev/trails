@@ -53,15 +53,18 @@ TestCase.setup(async function (this: SolidQueueTestCase) {
 });
 
 TestCase.teardown(async function (this: SolidQueueTestCase) {
-  SolidQueue.onThreadError = this._onThreadError;
-  JobBuffer.clear();
-  await waitForExecutor(globalIoExecutor());
+  try {
+    await waitForExecutor(globalIoExecutor());
+  } finally {
+    SolidQueue.onThreadError = this._onThreadError;
+    JobBuffer.clear();
 
-  if (SolidQueue.supervisorPidfile && (await File.isExistAsync(SolidQueue.supervisorPidfile))) {
-    await File.deleteAsync(SolidQueue.supervisorPidfile);
-  }
+    if (SolidQueue.supervisorPidfile && (await File.isExistAsync(SolidQueue.supervisorPidfile))) {
+      await File.deleteAsync(SolidQueue.supervisorPidfile);
+    }
 
-  if (!this.constructor.useTransactionalTests) {
-    await destroyRecords();
+    if (!this.constructor.useTransactionalTests) {
+      await destroyRecords();
+    }
   }
 });
