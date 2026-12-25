@@ -460,6 +460,12 @@ earlier failure skipped is only counted. The full output is in
 `rails-comparison` job or to `scripts/ci/scoped-comparison.sh` is added there too, or
 named with its reason in `packages/parity/test/comparison.test.ts`.
 
+The daily `Scoped verdicts` workflow runs `pnpm parity:comparison:scopes`, which fails
+on a finding that a unit's scoped run has and the whole run lacks, or the reverse.
+A disagreement is fixed in the gate. Until then its story is listed in
+`parity/scoped-verdicts-mark.json`, whose rows only shrink: an added one needs a
+[`Raises-mark:` receipt](#a-committed-mark-pnpm-paritymarks).
+
 Off CI, `parity:api`, every gate that regenerates its manifests through it,
 `parity:api:naming-shape` when it has a changed file to label or runs with `--list`, and `parity:changed`
 when it has a unit to run, run the type build (`pnpm typecheck`) first when a `dist` is
