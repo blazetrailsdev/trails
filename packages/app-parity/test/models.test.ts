@@ -78,11 +78,15 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
         has_many **OPTIONS
         enum **OPTIONS
         has_secure_password validations: false
+        store_accessor :settings, :a, *KEYS
+        validates :title, inclusion: { in: ["a", *OTHERS] }
       `),
     ).toEqual([
       ["has_many", NON_LITERAL, { "**": NON_LITERAL }],
       ["enum", NON_LITERAL, { values: NON_LITERAL }],
       ["has_secure_password", "password", { validations: false }],
+      ["store_accessor", "settings", { keys: NON_LITERAL }],
+      ["validates", "title", { inclusion: { in: NON_LITERAL } }],
     ]);
   });
 
@@ -324,7 +328,10 @@ describe("the model macros of a port", () => {
   it("folds the casing of code, but not of port keys or data", () => {
     const compare = (macro: string, name: string, options: object, port: string) => {
       const row = { macro, name, options: { ...options }, line: 1 };
-      const found = tsMacros(`class Post { static { this.${port}; } }`, "post.ts");
+      const found = tsMacros(
+        `class Post { static { ${port.startsWith("delegate") ? "" : "this."}${port}; } }`,
+        "post.ts",
+      );
       const [{ status, detail, presenceOnly }] = compareMacros({ Post: [row] }, found).items;
       return detail ?? presenceOnly ?? status;
     };
@@ -355,7 +362,7 @@ describe("the model macros of a port", () => {
         { inclusion: { in: ["in_progress"] } },
         `validates("x", { inclusion: { in: ["inProgress"] } })`,
       ),
-    ).toBe('inclusion.in: ["in_progress"] → ["inProgress"]');
+    ).toBe('inclusion.in[0]: "in_progress" → "inProgress"');
     expect(
       compare(
         "validates",
@@ -383,7 +390,29 @@ describe("the model macros of a port", () => {
         { a: [{ b: NON_LITERAL }] },
         `validates("x", { a: [{ b: () => 1 }] })`,
       ),
-    ).toEqual(["a"]);
+    ).toEqual(["a[0].b"]);
+    const guards = { if: ["draft?", NON_LITERAL] };
+    expect(
+      compare("validate", "x", guards, `validate(":x", { if: [":isDraft", () => 1] })`),
+    ).toEqual(["if[1]"]);
+    expect(compare("validate", "x", guards, `validate(":x", { if: [":isOther", () => 1] })`)).toBe(
+      'if[0]: "draft?" → ":isOther"',
+    );
+    expect(compare("validate", "x", guards, `validate(":x", { if: [() => 1] })`)).toBe(
+      'if: ["draft?",…] → […]',
+    );
+    expect(compare("validate", "x", guards, `validate(":x", { if: [...GUARDS] })`)).toEqual(["if"]);
+    const prefix = { to: "author", prefix: "book_author" };
+    const delegate = `delegate.call(this, "x", { to: "author", prefix: "bookAuthor" })`;
+    expect(compare("delegate", "x", prefix, delegate)).toBe("matched");
+    expect(
+      compare("enum", "x", { prefix: "in_x", values: [] }, `enum("x", [], { prefix: "inX" })`),
+    ).toBe('prefix: "in_x" → "inX"');
+    const named = `validates("firstName", {})`;
+    expect(compare("validates", "first_name", {}, named)).toBe("missing");
+    expect(compare("validates", "first_name", {}, `${named}; this.hasOne("firstName")`)).toBe(
+      "matched",
+    );
   });
 
   it("reports missing, extra and mismatched macros, and what it compared by presence", () => {

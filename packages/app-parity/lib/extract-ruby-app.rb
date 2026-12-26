@@ -70,7 +70,7 @@ class MacroCall
     case @macro
     when *ASSOCIATIONS then rest.empty? ? {} : { "scope" => literal(rest.first) }
     when :enum then rest.empty? ? {} : { "values" => literal(rest.first) }
-    when :store_accessor then { "keys" => rest.flat_map { |node| literal(node) } }
+    when :store_accessor then { "keys" => literals(rest.flat_map { |node| node.is_a?(Prism::ArrayNode) ? node.elements : [node] }) }
     when :serialize then rest.empty? ? {} : { "class_name_or_coder" => literal(rest.first) }
     else {}
     end
@@ -105,6 +105,8 @@ class MacroCall
     end
   end
 
+  def literals(nodes) = nodes.grep(Prism::SplatNode).any? ? NON_LITERAL : nodes.map { |node| literal(node) }
+
   def literal(node)
     case node
     when Prism::SymbolNode, Prism::StringNode then node.unescaped
@@ -112,7 +114,7 @@ class MacroCall
     when Prism::TrueNode then true
     when Prism::FalseNode then false
     when Prism::NilNode then nil
-    when Prism::ArrayNode then node.elements.map { |element| literal(element) }
+    when Prism::ArrayNode then literals(node.elements)
     when Prism::HashNode then pairs(node)
     else NON_LITERAL
     end

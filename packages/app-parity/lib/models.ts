@@ -35,6 +35,8 @@ const ATTRIBUTES = [
   "serialize",
 ];
 
+const ASSOCIATED = [...ASSOCIATIONS, "hasOneAttached", "hasManyAttached", "hasRichText"];
+
 const SEVERAL = /^(delegate|include|validates?|validates[A-Z]\w*|(before|after|around)[A-Z]\w*)$/;
 
 const COLUMN_NAMED = ["enum", "hasSecurePassword", "store", "storeAccessor", "serialize"];
@@ -88,9 +90,13 @@ function literal(expression: ts.Expression): unknown {
   if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
   if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
   if (isNullish(node)) return node.kind === ts.SyntaxKind.NullKeyword ? null : undefined;
-  if (ts.isArrayLiteralExpression(node)) return node.elements.map(literal);
+  if (ts.isArrayLiteralExpression(node)) return literals(node.elements);
   if (ts.isObjectLiteralExpression(node)) return pairs(node);
   return NON_LITERAL;
+}
+
+function literals(nodes: readonly ts.Expression[]): unknown {
+  return nodes.some(ts.isSpreadElement) ? NON_LITERAL : nodes.map(literal);
 }
 
 function pairs(object: ts.ObjectLiteralExpression): Options {
@@ -163,7 +169,9 @@ function singleRow(
     return withOptions({ values: read, ...deepMerge(inherited, optionsOf(options)) });
   }
   if (macro === "storeAccessor") {
-    const keys = positional.flatMap(literal);
+    const keys = literals(
+      positional.flatMap((arg) => (ts.isArrayLiteralExpression(arg) ? [...arg.elements] : [arg])),
+    );
     return withOptions({ keys, ...deepMerge(inherited, optionsOf(written)) });
   }
   if (macro === "serialize") {
@@ -285,12 +293,6 @@ export function tsMacros(source: string, file: string): TsMacro[] {
   return found;
 }
 
-function isUnread(value: unknown): boolean {
-  const isHeld = (held: unknown): boolean =>
-    isOptions(held) ? Object.values(held).some(isHeld) : isUnread(held);
-  return value === NON_LITERAL || (Array.isArray(value) && value.some(isHeld));
-}
-
 function camelizeKeys(options: Options): Options {
   return Object.fromEntries(
     Object.entries(options).map(([key, value]) => [
@@ -302,7 +304,8 @@ function camelizeKeys(options: Options): Options {
 
 function labelled({ macro, options }: Pick<TsMacro, "macro" | "options">): Options {
   const { values } = options;
-  if (macro !== "enum" || !Array.isArray(values) || isUnread(values)) return options;
+  if (macro !== "enum" || !Array.isArray(values)) return options;
+  if (values.includes(NON_LITERAL)) return { ...options, values: NON_LITERAL };
   return { ...options, values: Object.fromEntries(values.map((label, i) => [String(label), i])) };
 }
 
@@ -316,50 +319,41 @@ function isSameSpelling(ruby: string, port: string): boolean {
   return isSameName(ruby, port) || isSameName(ruby, snakeToCamel(port));
 }
 
-function isSameValue(ruby: unknown, port: unknown, isCode: boolean): boolean {
-  if (typeof ruby === "string" && typeof port === "string") {
-    return ruby === port || ((isCode || port.startsWith(":")) && isSameSpelling(ruby, port));
-  }
-  if (Array.isArray(ruby) && Array.isArray(port)) {
-    const isSame = (value: unknown, i: number) => isSameValue(value, port[i], isCode);
-    return ruby.length === port.length && ruby.every(isSame);
-  }
-  if (isOptions(ruby) && isOptions(port)) {
-    const { mismatched, presenceOnly } = compareOptions(ruby, port);
-    return mismatched.length === 0 && presenceOnly.length === 0;
-  }
-  return ruby === port;
-}
-
-function compareOptions(ruby: Options, port: Options, at = "") {
+function compareOptions(macro: string, ruby: Options, port: Options) {
   const mismatched: string[] = [];
   const presenceOnly: string[] = [];
-  for (const key of new Set([...Object.keys(ruby), ...Object.keys(port)])) {
-    const [mine, theirs] = [ruby, port].map((o) => (Object.hasOwn(o, key) ? o[key] : undefined));
-    const path = `${at}${key}`;
+  const codeKeys = macro === "delegate" ? [...CODE_KEYS, "prefix"] : CODE_KEYS;
+  const compare = (mine: unknown, theirs: unknown, path: string, isCode: boolean): void => {
     if (mine !== undefined && theirs !== undefined) {
-      if (isUnread(mine) || isUnread(theirs)) {
-        presenceOnly.push(path);
-        continue;
+      if (mine === NON_LITERAL || theirs === NON_LITERAL) return void presenceOnly.push(path);
+      if (isOptions(mine) && isOptions(theirs)) return compareKeys(mine, theirs, path);
+      if (Array.isArray(mine) && Array.isArray(theirs) && mine.length === theirs.length) {
+        return mine.forEach((value, i) => compare(value, theirs[i], `${path}[${i}]`, isCode));
       }
-      if (isOptions(mine) && isOptions(theirs)) {
-        const nested = compareOptions(mine, theirs, `${path}.`);
-        mismatched.push(...nested.mismatched);
-        presenceOnly.push(...nested.presenceOnly);
-        continue;
+      if (mine === theirs) return;
+      if (typeof mine === "string" && typeof theirs === "string") {
+        if ((isCode || theirs.startsWith(":")) && isSameSpelling(mine, theirs)) return;
       }
-      if (isSameValue(mine, theirs, CODE_KEYS.includes(key) && at !== "values.")) continue;
     }
     const [from, to] = [mine, theirs].map((v) => print(v).replaceAll(`"${NON_LITERAL}"`, "…"));
     mismatched.push(`${path}: ${from} → ${to}`);
-  }
+  };
+  const compareKeys = (mine: Options, theirs: Options, at: string): void => {
+    for (const key of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
+      const [a, b] = [mine, theirs].map((o) => (Object.hasOwn(o, key) ? o[key] : undefined));
+      const isCode = codeKeys.includes(key) && at !== "values";
+      compare(a, b, at === "" ? key : `${at}.${key}`, isCode);
+    }
+  };
+  compareKeys(ruby, port, "");
   return { mismatched, presenceOnly };
 }
 
-function isSameMacro(ruby: RubyMacro, port: TsMacro): boolean {
+function isSameMacro(ruby: RubyMacro, port: TsMacro, associations: readonly string[]): boolean {
   if (snakeToCamel(ruby.macro) !== port.macro) return false;
   if (ruby.name === NON_LITERAL || port.name === NON_LITERAL) return ruby.name === port.name;
-  if (COLUMN_NAMED.includes(port.macro)) return ruby.name === port.name;
+  const isAttribute = /^validates(?!With$)/.test(port.macro) && !associations.includes(port.name);
+  if (isAttribute || COLUMN_NAMED.includes(port.macro)) return ruby.name === port.name;
   if (isSameSpelling(ruby.name, port.name)) return true;
   return ruby.name.split("::").at(-1) === port.name.split(".").at(-1);
 }
@@ -388,14 +382,17 @@ export function compareMacros(
   );
   const rubyOwners = [...new Set(rows.map((row) => row.owner))];
   const owners = pairOwners(rubyOwners, [...new Set(port.map((p) => p.owner))]);
+  const associations = port.filter((p) => ASSOCIATED.includes(p.macro));
   const left = new Set(port);
   const claimed = new Map<(typeof rows)[number], ReturnType<typeof compareOptions>>();
   for (const isExact of [true, false]) {
     for (const row of rows.filter((r) => !claimed.has(r))) {
       const options = camelized(row.macro);
       for (const ported of left) {
-        if (ported.owner !== owners.get(row.owner) || !isSameMacro(row.macro, ported)) continue;
-        const compared = compareOptions(options, labelled(ported));
+        if (ported.owner !== owners.get(row.owner)) continue;
+        const own = associations.filter((a) => a.owner === ported.owner).map((a) => a.name);
+        if (!isSameMacro(row.macro, ported, own)) continue;
+        const compared = compareOptions(ported.macro, options, labelled(ported));
         if (isExact && compared.mismatched.length > 0) continue;
         claimed.set(row, compared);
         left.delete(ported);
