@@ -33,17 +33,17 @@ const config = () => readFile(path.join(port, "parity.config.ts"), "utf8");
 
 describe("trails-parity init", () => {
   it("writes the surfaces the Rails app has", async () => {
-    await railsApp("app/", "lib/", "test/", "db/schema.rb", "Gemfile.lock");
+    await railsApp("app/models/", "lib/", "test/", "db/schema.rb", "Gemfile.lock");
     expect(await init(port, ["--rails", "../rails"])).toBe(0);
     expect(await config()).toBe(`import { defineParityConfig } from "@blazetrails/app-parity";
 
 export default defineParityConfig({
   rails: { root: "../rails" },
   port: { root: "." },
-  surfaces: ["api", "tests", "schema", "deps"],
+  surfaces: ["api", "models", "tests", "schema", "deps"],
 });
 `);
-    expect(lines).toEqual([expect.stringMatching(/^wrote .*: api, tests, schema, deps$/)]);
+    expect(lines).toEqual([expect.stringMatching(/^wrote .*: api, models, tests, schema, deps$/)]);
   });
 
   it("turns tests off for spec/ and schema off for structure.sql", async () => {

@@ -21,7 +21,7 @@ export const FILTER_MACROS: readonly string[] = ["", "prepend_", "append_", "ski
 const CONDITIONS = ["only", "except", "if", "unless"];
 const PARAMS_READERS = ["require", "fetch", "get", "dig", "expect"];
 
-function unwrap(node: ts.Expression): ts.Expression {
+export function unwrap(node: ts.Expression): ts.Expression {
   const isWrapper = ts.isParenthesizedExpression(node) || ts.isSatisfiesExpression(node);
   if (isWrapper || ts.isAssertionExpression(node)) return unwrap(node.expression);
   if (ts.isAwaitExpression(node) || ts.isNonNullExpression(node)) return unwrap(node.expression);
@@ -37,7 +37,7 @@ function literals(node: ts.Expression): string[] | null {
   return names.every((n) => n !== null) ? names : null;
 }
 
-function propertyName(property: ts.ObjectLiteralElementLike): string | null {
+export function propertyName(property: { readonly name?: ts.PropertyName }): string | null {
   const { name } = property;
   return name && (ts.isIdentifier(name) || ts.isStringLiteral(name)) ? name.text : null;
 }
@@ -152,7 +152,7 @@ export function filterName({ macro, name, conditions }: Filter): string {
   return [`${macro} ${name}`.trim(), ...options].join(", ");
 }
 
-function isSameName(ruby: string, port: string): boolean {
+export function isSameName(ruby: string, port: string): boolean {
   const [name, ported] = [ruby, port].map((n) => n.replace(/^:/, ""));
   return name === ported || (rubyMethodToTsIgnoringSkip(name) ?? []).includes(ported);
 }

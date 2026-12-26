@@ -13,7 +13,7 @@ class MacroCall
   NON_LITERAL = "<non-literal>"
   CALLBACK = /\A(before|after|around)_\w+\z/
   VALIDATION = /\Avalidates?\z|\Avalidates_\w+\z/
-  ASSOCIATIONS = %i[has_many has_one belongs_to has_and_belongs_to_many].freeze
+  ASSOCIATIONS = %i[has_many has_one belongs_to has_and_belongs_to_many delegated_type].freeze
   ATTRIBUTES = %i[
     scope enum has_secure_password has_one_attached has_many_attached
     has_rich_text store store_accessor serialize
@@ -25,11 +25,12 @@ class MacroCall
 
   def self.several?(name) = %i[delegate include].include?(name) || name.match?(CALLBACK) || name.match?(VALIDATION)
 
-  def initialize(node)
+  def initialize(node, inherited = {})
     @macro = node.name
     @line = node.location.start_line
     *positional, last = node.arguments&.arguments
-    if last.is_a?(Prism::KeywordHashNode) || (last.is_a?(Prism::HashNode) && @macro != :enum)
+    @inherited = positional.empty? && last.is_a?(Prism::LambdaNode) ? {} : inherited
+    if last.is_a?(Prism::KeywordHashNode) || (last.is_a?(Prism::HashNode) && (@macro != :enum || @inherited.any?))
       @options = last
     elsif last
       positional << last
@@ -44,7 +45,17 @@ class MacroCall
     [row(names.first, positional_options.merge(options))]
   end
 
+  def merged_options
+    read = pairs(@options)
+    read["**"] = NON_LITERAL if @macro == :with_options && @positional.any?
+    deep_merge(@inherited, read)
+  end
+
   private
+
+  def deep_merge(hash, other)
+    hash.merge(other) { |_, a, b| a.is_a?(Hash) && b.is_a?(Hash) ? deep_merge(a, b) : b }
+  end
 
   def row(name, options) = { macro: @macro, name:, options:, line: @line }
 
@@ -59,19 +70,19 @@ class MacroCall
     case @macro
     when *ASSOCIATIONS then rest.empty? ? {} : { "scope" => literal(rest.first) }
     when :enum then rest.empty? ? {} : { "values" => literal(rest.first) }
-    when :store_accessor then { "keys" => rest.flat_map { |node| literal(node) } }
+    when :store_accessor then { "keys" => literals(rest.flat_map { |node| node.is_a?(Prism::ArrayNode) ? node.elements : [node] }) }
     when :serialize then rest.empty? ? {} : { "class_name_or_coder" => literal(rest.first) }
     else {}
     end
   end
 
   def options
-    read = pairs(@options)
+    read = merged_options
     @macro == :enum && @positional.one? ? { "values" => read } : read
   end
 
   def old_enum_rows
-    settings, enums = pairs(@options).partition { |key, _| key.start_with?("_") }.map(&:to_h)
+    settings, enums = merged_options.partition { |key, _| key.start_with?("_") }.map(&:to_h)
     enums.map { |name, values| row(name == "**" ? NON_LITERAL : name, { "values" => values }.merge(settings.transform_keys { |key| key.delete_prefix("_") })) }
   end
 
@@ -94,6 +105,8 @@ class MacroCall
     end
   end
 
+  def literals(nodes) = nodes.grep(Prism::SplatNode).any? ? NON_LITERAL : nodes.map { |node| literal(node) }
+
   def literal(node)
     case node
     when Prism::SymbolNode, Prism::StringNode then node.unescaped
@@ -101,7 +114,7 @@ class MacroCall
     when Prism::TrueNode then true
     when Prism::FalseNode then false
     when Prism::NilNode then nil
-    when Prism::ArrayNode then node.elements.map { |element| literal(element) }
+    when Prism::ArrayNode then literals(node.elements)
     when Prism::HashNode then pairs(node)
     else NON_LITERAL
     end
@@ -120,6 +133,7 @@ class AppVisitor < Prism::Visitor
     @model_file = file.start_with?("app/models/")
     @declaring = false
     @models = {}
+    @option_mergers = { "self" => {} }
     @macros = macros
     @owners = []
     @singleton = 0
@@ -159,10 +173,13 @@ class AppVisitor < Prism::Visitor
     args = node.arguments&.arguments || []
     @filters.concat(filters_of(node, args)) if @macros.include?(node.name)
     @permits.concat(permits_of(node, args)) if %i[permit expect].include?(node.name)
-    on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-    if on_self && @declaring && @singleton.zero? && MacroCall.match?(node.name)
-      @models[@owners.join("::")].concat(MacroCall.new(node).rows)
+    inherited = @option_mergers[node.receiver&.slice || "self"] if @declaring && @singleton.zero?
+    if inherited && MacroCall.match?(node.name)
+      @models[@owners.join("::")].concat(MacroCall.new(node, inherited).rows)
       return without_macros { visit_listed_call(node, args) { super } }
+    end
+    if inherited && node.name == :with_options && node.block.is_a?(Prism::BlockNode)
+      return with_options(node.block, MacroCall.new(node, inherited).merged_options) { super }
     end
     visit_listed_call(node, args) { super }
   end
@@ -198,6 +215,20 @@ class AppVisitor < Prism::Visitor
       end
     end
     yield
+  end
+
+  def with_options(block, options)
+    saved = @option_mergers
+    names =
+      case parameters = block.parameters
+      when nil then ["self"]
+      when Prism::BlockParametersNode then [parameters.parameters&.requireds&.first&.slice]
+      else %w[_1 it]
+      end
+    @option_mergers = saved.merge(names.to_h { |name| [name, options] })
+    yield
+  ensure
+    @option_mergers = saved
   end
 
   def without_macros

@@ -7,6 +7,7 @@ import { compareGems, reportGems } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
 import { LEVELS, isSurfaceDisabled, levelOf, type Level, type ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
+import { compareModels } from "./models.js";
 import { ParityError } from "./parity-error.js";
 import {
   buildReport,
@@ -67,7 +68,15 @@ export interface RubyFile {
 type TsTests = Record<"titles" | "pending", string[]>;
 type TsPort = TsFilters & { members: TsMember[] };
 export type Kind =
-  "action" | "filter" | "permitted key" | "method" | "template" | "partial" | "layout" | "helper";
+  | "action"
+  | "filter"
+  | "permitted key"
+  | "method"
+  | "macro"
+  | "template"
+  | "partial"
+  | "layout"
+  | "helper";
 
 export interface ItemResult {
   name: string;
@@ -76,6 +85,7 @@ export interface ItemResult {
   kind?: Kind;
   blocked?: string;
   detail?: string;
+  presenceOnly?: string[];
   interpolated?: boolean;
 }
 
@@ -358,7 +368,10 @@ function surfacesFor(app: App, args: string[]): readonly Surface[] {
     }
   }
   if (named.length > 0) return SURFACES.filter((s) => named.includes(s));
-  return app.surfaces?.includes("deps") ? SURFACES : DEFAULT_SURFACES;
+  return SURFACES.filter((s) => {
+    if (DEFAULT_SURFACES.some((d) => d === s)) return true;
+    return app.surfaces ? app.surfaces.includes(s) : s === "models";
+  });
 }
 
 function levelFor(args: string[]): Level | undefined {
@@ -426,6 +439,7 @@ export async function main(app: App, args: string[]): Promise<number> {
     const rubyFiles = await extractRuby(app, cache);
     for (const rubyFile of Object.keys(rubyFiles)) levelOf(rubyFile, levels);
     results.push(...(await compareApp(app, rubyFiles, cache)), ...(await compareTemplates(app)));
+    if (surfaces.includes("models")) results.push(...(await compareModels(app, rubyFiles, cache)));
     if (surfaces.includes("schema")) results.push(...(await compareSchema(app, rubyFiles, cache)));
     await cache.save();
   }

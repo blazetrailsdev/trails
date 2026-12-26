@@ -147,8 +147,10 @@ export function levelLine(name: string, level: Level, report: LevelReport): stri
     return `${name} ${level}: disabled (${report.disabled}), ${report.excluded} excluded`;
   }
   if (report.unsupported !== undefined) return `${name} ${level}: ${report.unsupported}`;
-  const files = report.files.filter((f) => f.total > 0);
-  const ported = files.filter((f) => f.tsFile !== null).length;
+  const files = new Map(
+    report.files.filter((f) => f.total > 0).map((f) => [f.rubyFile, f.tsFile !== null]),
+  );
+  const ported = [...files.values()].filter(Boolean).length;
   const skipped = report.items.filter(
     (i) => i.status === "skipped" && i.excluded === undefined,
   ).length;
@@ -157,7 +159,7 @@ export function levelLine(name: string, level: Level, report: LevelReport): stri
   ).length;
   return [
     `${name} ${level}: ${report.matched}/${report.total} (${formatPct(report.score)})`,
-    `${ported}/${files.length} files ported`,
+    `${ported}/${files.size} files ported`,
     ...(skipped > 0 ? [`${skipped} of the rest skipped`] : []),
     ...(blocked > 0 ? [`${blocked} of the rest blocked`] : []),
     `${report.excluded} excluded`,
@@ -202,21 +204,24 @@ export function drilldown(report: LevelReport, isIncompleteOnly: boolean): strin
 function fileLines(report: LevelReport, files: FileReport[], isIncompleteOnly: boolean): string[] {
   return files.flatMap((file) => {
     const { surface, rubyFile, tsFile, matched, total, excluded, extra } = file;
-    const items = report.items.filter((i) => i.rubyFile === rubyFile);
-    const open = items.filter((i) => i.excluded !== undefined || i.status !== "matched");
+    const items = report.items.filter((i) => i.rubyFile === rubyFile && i.surface === surface);
+    const isOpen = (i: ReportItem) => i.excluded !== undefined || i.status !== "matched";
+    const open = items.filter((i) => isOpen(i) || (i.presenceOnly && !isIncompleteOnly));
     if (isIncompleteOnly && open.length === 0 && extra.length === 0) return [];
+    const unit = surface === "models" ? " macros" : "";
     const note = excluded > 0 ? `, ${excluded} excluded` : "";
     return [
-      `  ${rubyFile} → ${tsFile ?? "(no TS file)"}: ${matched}/${total}${kindCounts(items)}${note}`,
+      `  ${rubyFile} → ${tsFile ?? "(no TS file)"}: ${matched}/${total}${unit}${kindCounts(items)}${note}`,
       ...open.map((i) => {
         const notes = [
           ...(i.interpolated ? [" [interpolated]"] : []),
           ...(i.detail === undefined ? [] : [` [${i.detail}]`]),
+          ...(i.presenceOnly ? [` [by presence only: ${i.presenceOnly.join(", ")}]`] : []),
           ...(i.status === "skipped" ? [" [skipped]"] : []),
           ...(i.blocked ? [` [blocked: trails has no ${i.blocked}]`] : []),
           ...(i.excluded !== undefined ? [` [excluded: ${i.excluded}]`] : []),
         ];
-        return `      - ${i.name} (${rubyFile}:${i.line})${notes.join("")}`;
+        return `      ${isOpen(i) ? "-" : "~"} ${i.name} (${rubyFile}:${i.line})${notes.join("")}`;
       }),
       ...(extra.length > 0
         ? [

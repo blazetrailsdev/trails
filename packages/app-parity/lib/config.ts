@@ -1,8 +1,8 @@
 import type { FloorsConfig, LevelsConfig, SurfaceAlias } from "./levels.js";
 
-export type Surface = "api" | "tests" | "schema" | "deps";
+export type Surface = "api" | "tests" | "models" | "schema" | "deps";
 
-export const SURFACES: readonly Surface[] = ["api", "tests", "schema", "deps"];
+export const SURFACES: readonly Surface[] = ["api", "tests", "models", "schema", "deps"];
 
 export const DEFAULT_SURFACES = ["api", "tests", "schema"] as const;
 

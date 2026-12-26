@@ -75,7 +75,7 @@ function comparable(options: Options): Options {
   );
 }
 
-const UNINFLECTED: Inflector = { singularize: (word) => word, pluralize: (word) => word };
+export const UNINFLECTED: Inflector = { singularize: (word) => word, pluralize: (word) => word };
 
 const INFLECTED = ["createJoinTable", "references", "belongsTo", "addForeignKey", "foreignKey"];
 
@@ -170,8 +170,9 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector): Sch
   const addTableStatement = (table: string, line: number, statement: SchemaStatement): void => {
     const [args, options] = splitOptions(statement.args);
     const names = args.filter((a) => typeof a === "string");
-    const isRead = args.length > 0 && args.every(isLiteral);
     const call = statement.call === null ? null : snakeToCamel(statement.call);
+    const isRead =
+      args.length > 0 && (call === "index" ? args.every(isLiteral) : names.length === args.length);
     switch (isRead || call === "timestamps" ? call : null) {
       case "index":
         return addIndex(table, line, args[0], options);
@@ -276,7 +277,7 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector): Sch
   return items;
 }
 
-function print(value: unknown): string {
+export function print(value: unknown): string {
   if (value === undefined) return "none";
   return JSON.stringify(value, (_, v: unknown) =>
     isOptions(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v,
