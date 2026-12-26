@@ -94,6 +94,7 @@ export declare const xmlDocCopyNode: (
   doc: XmlDocPtr,
   extended: number,
 ) => XmlNodePtr;
+export declare const xmlEncodeEntitiesReentrant: (doc: XmlDocPtr, input: Pointer) => Pointer;
 export declare const xmlEncodeSpecialChars: (doc: XmlDocPtr, input: Pointer) => Pointer;
 export declare const xmlFreeNs: (cur: XmlNsPtr) => void;
 export declare const xmlFreePropList: (cur: XmlAttrPtr) => void;

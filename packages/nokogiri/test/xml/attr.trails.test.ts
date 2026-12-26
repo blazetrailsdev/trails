@@ -1,0 +1,58 @@
+import "../support/setup-extension.js";
+import { describe, expect, it } from "vitest";
+
+import { HTML4, HTML5, XML } from "../../lib/index.js";
+
+describe("Nokogiri::XML::Attr#value=", () => {
+  const attribute = (html: string, name: string) =>
+    HTML4.Document.parse(html)
+      .atCss("div")!
+      .attributeNodes.find((attr) => attr.name === name)!;
+
+  it("keeps an ampersand that starts no entity", () => {
+    const foo = attribute("<html><body><div foo='asdf'>", "foo");
+    foo.value = "Y&ent1;&b=2";
+
+    expect(foo.value).toBe("Y&ent1;&b=2");
+    expect(foo.toHtml().trim()).toBe('foo="Y&amp;ent1;&amp;b=2"');
+  });
+
+  it("does not decode an entity in the assigned string", () => {
+    const foo = attribute("<html><body><div foo='asdf'>", "foo");
+    foo.value = "a&amp;b";
+
+    expect(foo.value).toBe("a&amp;b");
+  });
+
+  it("serializes a blank string and nil differently", () => {
+    const foo = attribute("<html><body><div foo='asdf'>", "foo");
+    foo.value = "";
+
+    expect(foo.value).toBe("");
+    expect(foo.toHtml().trim()).toBe('foo=""');
+
+    foo.value = null;
+
+    expect(foo.value).toBe("");
+    expect(foo.toHtml().trim()).toBe("foo");
+  });
+
+  it("reads nil back as a blank string in an HTML5 document", () => {
+    const div = HTML5.DocumentFragment.parse("<div foo='asdf'></div>").atCss("div")!;
+    const foo = div.attributeNodes[0];
+    foo.value = null;
+
+    expect(foo.value).toBe("");
+    expect(div.toHtml()).toBe('<div foo=""></div>');
+  });
+
+  it("does not free wrapped children", () => {
+    const attr = XML.Document.parse("<root foo='bar'/>").root!.attributeNodes[0];
+    const child = attr.children.first()!;
+    attr.value = "new value";
+
+    expect(attr.value).toBe("new value");
+    expect(child.parent).toBeNull();
+    expect(child.toString()).toBe("bar");
+  });
+});

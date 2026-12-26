@@ -1167,7 +1167,7 @@
     }
   },
   "html-sanitizer": {
-    "rows": 43,
+    "rows": 45,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -1178,6 +1178,8 @@
       "loofah/helpers.ts::ClassMethods": "Loofah::Helpers::ActionView::ClassMethods",
       "loofah/helpers.ts::FullSanitizer": "Loofah::Helpers::ActionView::FullSanitizer",
       "loofah/helpers.ts::SafeListSanitizer": "Loofah::Helpers::ActionView::SafeListSanitizer",
+      "loofah/html4/document-fragment.ts::DocumentFragment": "Loofah::HTML4::DocumentFragment",
+      "loofah/html4/document.ts::Document": "Loofah::HTML4::Document",
       "loofah/html5/document-fragment.ts::DocumentFragment": "Loofah::HTML5::DocumentFragment",
       "loofah/html5/document.ts::Document": "Loofah::HTML5::Document",
       "loofah/html5/libxml2-workarounds.ts::LibxmlWorkarounds": "Loofah::LibxmlWorkarounds",

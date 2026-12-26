@@ -52,12 +52,6 @@ const XML_ERR_OK = 0;
 const XML_ERR_INTERNAL_ERROR = 1;
 const XML_ERR_NO_MEMORY = 2;
 
-export interface AttrNode {
-  nodeName: string;
-  value: string;
-  remove(): AttrNode;
-}
-
 export interface Node {
   css(...args: unknown[]): NodeSet;
   atCss(...args: unknown[]): Node | null;
@@ -776,7 +770,7 @@ export class Node {
     return this.values().includes(value);
   }
 
-  get attributeNodes(): AttrNode[] {
+  get attributeNodes(): Attr[] {
     if (isParse5Node(this._node)) return Parse5.attributeNodes.call(this);
     if (!(this._node instanceof Nokogiri.LibXml2!.XmlElement)) return [];
     return this._node.attrs.map(

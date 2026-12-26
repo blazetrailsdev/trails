@@ -1,11 +1,4 @@
-import {
-  XML,
-  type Html5Document,
-  type Html5DocumentFragment,
-  type Html5Node,
-  type NodeSet,
-  type Node,
-} from "@blazetrails/nokogiri";
+import { XML, type Document, type Html5Node, type NodeSet, type Node } from "@blazetrails/nokogiri";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { extend, included, rbCallSuper, type Included } from "@blazetrails/ruby-compat/include";
 import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
@@ -120,15 +113,21 @@ export const HtmlDocumentBehavior = {
     extend(base, HtmlDocumentBehavior.ClassMethods);
   },
 
-  serializeRoot(this: Html5Document): Html5Node | null {
+  serializeRoot(this: Document): Html5Node | null {
     return this.atXpath("/html/body") as Html5Node | null;
   },
 };
 
+type DocumentFragment = InstanceType<typeof XML.DocumentFragment>;
+
+type HtmlDocumentKlass =
+  | NonNullable<typeof TopLevel.Loofah>["HTML5"]["Document"]
+  | NonNullable<typeof TopLevel.Loofah>["HTML4"]["Document"];
+
 interface HtmlFragmentClass {
-  new (doc: Html5Document, tags: unknown): Html5DocumentFragment;
-  _documentKlass?: typeof Html5Document;
-  documentKlass(): typeof Html5Document;
+  new (doc: never, tags: never): DocumentFragment;
+  _documentKlass?: HtmlDocumentKlass;
+  documentKlass(): HtmlDocumentKlass;
 }
 
 export const HtmlFragmentBehavior = {
@@ -137,23 +136,24 @@ export const HtmlFragmentBehavior = {
       this: HtmlFragmentClass,
       tags: unknown,
       encoding: string | null = null,
-    ): Html5DocumentFragment {
+    ): DocumentFragment {
       const doc = new (this.documentKlass())();
 
       encoding ??=
         typeof tags === "string" || tags instanceof Uint8Array ? rbObjEncoding(tags).name : "UTF-8";
       doc.encoding = encoding;
 
-      return new this(doc, tags);
+      return new this(doc as never, tags as never);
     },
 
-    /** @missingRailsCall == — CONVERGEABLE loofah-html4-document-and-fragment */
-    documentKlass(this: HtmlFragmentClass): typeof Html5Document {
+    documentKlass(this: HtmlFragmentClass): HtmlDocumentKlass {
       if (Object.hasOwn(this, "_documentKlass")) return this._documentKlass!;
 
       const loofah = TopLevel.Loofah!;
       if (loofah.isHtml5Support() && (this as unknown) === loofah.HTML5.DocumentFragment) {
         return (this._documentKlass = loofah.HTML5.Document);
+      } else if ((this as unknown) === loofah.HTML4.DocumentFragment) {
+        return (this._documentKlass = loofah.HTML4.Document);
       } else {
         throw new ArgumentError(`unexpected class: ${rbInspect(this)}`);
       }
@@ -164,15 +164,15 @@ export const HtmlFragmentBehavior = {
     extend(base, HtmlFragmentBehavior.ClassMethods);
   },
 
-  toString(this: Html5DocumentFragment & { serializeRoot(): Node }): string {
+  toString(this: DocumentFragment & { serializeRoot(): Node }): string {
     return this.serializeRoot().children.toString();
   },
 
-  serialize(this: Html5DocumentFragment): string {
+  serialize(this: DocumentFragment): string {
     return this.toString();
   },
 
-  serializeRoot(this: Html5DocumentFragment): Node {
+  serializeRoot(this: DocumentFragment): Node {
     return this.atXpath("./body") ?? this;
   },
 };

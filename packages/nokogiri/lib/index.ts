@@ -29,7 +29,6 @@ export const SAX = {
   PushParser: SaxPushParser,
 };
 export type { Node, Document };
-export type { AttrNode } from "./xml/node.js";
 export type { SyntaxError };
 export type { Readable } from "./readable.js";
 import type { Document as Html5Document } from "./html5/document.js";
