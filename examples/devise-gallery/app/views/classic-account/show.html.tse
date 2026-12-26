@@ -1,33 +1,95 @@
 <% contentFor("title", "Classic account"); %>
 
 <% contentFor("adds", async () => { %>
-  <p>
-    <code>devise</code> gives a model accounts, one module at a time. This account has three:
-    <code>databaseAuthenticatable</code> signs in with a password, <code>registerable</code>
-    adds sign-up, and <code>validatable</code> checks the email and password.
-  </p>
-  <p>Confirmation, password reset, locking and timeouts are still to come.</p>
+  <p><code>devise</code> gives a model accounts, one module at a time. This account has nine:</p>
+  <ul>
+    <li><code>databaseAuthenticatable</code> signs in with an email and a password.</li>
+    <li><code>registerable</code> adds sign-up, and pages to edit or delete the account.</li>
+    <li><code>validatable</code> checks the email and the password.</li>
+    <li><code>confirmable</code> asks a new account, or a new email, to follow an emailed link.</li>
+    <li><code>recoverable</code> emails a link that resets a forgotten password.</li>
+    <li><code>rememberable</code> keeps you signed in with a cookie.</li>
+    <li>
+      <code>lockable</code> locks the account after <%= User.maximumAttempts %> wrong passwords.
+    </li>
+    <li>
+      <code>timeoutable</code> signs you out after <%= User.timeoutIn.inspect() %>
+      without a click.
+    </li>
+    <li><code>trackable</code> counts sign-ins, and records when and from where.</li>
+  </ul>
 <% }); %>
 
 <% contentFor("flow", async () => { %>
-  <ol>
-    <li>Sign up with any email and a password of six characters or more.</li>
-    <li>You are signed in, and the top of every page says so.</li>
-    <li>Sign out there, then sign in again.</li>
-  </ol>
-  <% if ((await signedInAccounts()).some(({ scope }) => scope === "user")) { %>
+  <% if (account != null) { %>
     <p><%= linkTo("Edit or delete this account", editUserRegistrationPath()) %></p>
+    <ul>
+      <li>Change the email: the old address is told, and the new one gets a link to confirm.</li>
+      <li>Change the password: a message says that it changed.</li>
+      <li>Sign out at the top of the page to try a forgotten password, or a lock.</li>
+    </ul>
+
+    <h3>What trackable recorded</h3>
+    <table class="tracked">
+      <% for (const [column, value] of [
+           ["sign_in_count", account.sign_in_count],
+           ["current_sign_in_at", account.current_sign_in_at],
+           ["current_sign_in_ip", account.current_sign_in_ip],
+           ["last_sign_in_at", account.last_sign_in_at],
+           ["last_sign_in_ip", account.last_sign_in_ip],
+         ]) { %>
+        <tr><th scope="row"><%= column %></th><td><%= value %></td></tr>
+      <% } %>
+    </table>
   <% } else { %>
-    <p>
-      <%= linkTo("Sign up", newUserRegistrationPath()) %> or
-      <%= linkTo("sign in", newUserSessionPath()) %>.
-    </p>
+    <ol>
+      <li>
+        <%= linkTo("Sign up", newUserRegistrationPath()) %> with any email and a password of
+        <%= User.passwordLength.begin %> characters or more.
+      </li>
+      <li>Follow the link in the message that opens, which confirms the account.</li>
+      <li><%= linkTo("Sign in", newUserSessionPath()) %>, which brings you back here.</li>
+    </ol>
+    <p>Once you have an account, try these while signed out:</p>
+    <ul>
+      <li>
+        <%= linkTo("Forget your password", newUserPasswordPath()) %>, and set a new one from the message.
+      </li>
+      <li>
+        Sign in with a wrong password <%= User.maximumAttempts %> times. That locks the account, and
+        the message has a link that unlocks it.
+      </li>
+    </ul>
   <% } %>
 <% }); %>
+
+<% if (!Trails!.env.isProduction()) { %>
+  <% contentFor("demo", async () => { %>
+    <% if (account != null) { %>
+      <%= buttonTo("Pretend I was idle", demoIdleSessionPath()) %>
+      <p>
+        Your next click then finds that the session timed out. A session that “Remember me”
+        keeps does not time out, so sign in without it to see this.
+      </p>
+    <% } else if (lockedOut != null) { %>
+      <%= buttonTo("Let the lock run out", demoExpiredLockPath()) %>
+      <p>
+        A lock ends by itself after <%= User.unlockIn.inspect() %>. This ends the
+        one on <%= lockedOut.email %> now, so you can sign in without the emailed link.
+      </p>
+    <% } else { %>
+      <p>
+        Sign in, and a button here pretends you were idle. Lock your account, and one lets the
+        lock run out.
+      </p>
+    <% } %>
+  <% }); %>
+<% } %>
 
 <% contentFor("files", async () => { %>
   <ul>
     <li><%= linkToSource("app/models/user.ts") %></li>
+    <li><%= linkToSource("db/migrate/20261225000003_add_devise_modules_to_users.ts") %></li>
     <li><%= linkToSource("config/initializers/devise.ts") %></li>
     <li><%= linkToSource("config/routes.ts") %></li>
   </ul>

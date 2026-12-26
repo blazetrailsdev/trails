@@ -633,6 +633,9 @@ importers:
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../../packages/trailties
+      '@blazetrails/warden':
+        specifier: workspace:*
+        version: link:../../packages/warden
       better-sqlite3:
         specifier: ^13.0.3
         version: 13.2.0

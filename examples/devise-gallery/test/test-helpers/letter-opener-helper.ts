@@ -23,16 +23,24 @@ export async function clearMessages(): Promise<void> {
 
 /** Reads the last message letter_opener wrote. */
 export async function lastMessage(): Promise<OpenedMessage> {
-  const messages = (await File.isDirectoryAsync(location()))
-    ? await Dir.childrenAsync(location())
-    : [];
-  const last = messages.sort((a, b) => writtenAt(a) - writtenAt(b)).at(-1);
+  const last = (await allMessages()).at(-1);
   if (last == null) throw new Error(`letter_opener has written no message to ${location()}`);
+  return last;
+}
 
-  const rich = File.join(location(), last, "rich.html");
+/** Reads every message letter_opener wrote, oldest first. */
+export async function allMessages(): Promise<OpenedMessage[]> {
+  if (!(await File.isDirectoryAsync(location()))) return [];
+  const directories = await Dir.childrenAsync(location());
+  directories.sort((a, b) => writtenAt(a) - writtenAt(b));
+  return await Promise.all(directories.map(readMessage));
+}
+
+async function readMessage(directory: string): Promise<OpenedMessage> {
+  const rich = File.join(location(), directory, "rich.html");
   const isRich = await File.isExistAsync(rich);
   const page = Nokogiri.HTML5.parse(
-    await File.readAsync(isRich ? rich : File.join(location(), last, "plain.html")),
+    await File.readAsync(isRich ? rich : File.join(location(), directory, "plain.html")),
   );
   const body = isRich
     ? Nokogiri.HTML5.parse(page.atCss("iframe")!.get("srcdoc"))

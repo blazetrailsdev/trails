@@ -1,0 +1,9 @@
+<% contentFor("title", "You now look idle"); %>
+
+<h1>You now look idle</h1>
+<p>
+  As far as Devise can tell, your last click was
+  <%= User.timeoutIn.inspect() %> ago. Your next click ends the session.
+</p>
+<p>If you ticked “Remember me” when you signed in, it does not: you stay signed in.</p>
+<p><%= linkTo("Back to the classic account", userRootPath()) %></p>
