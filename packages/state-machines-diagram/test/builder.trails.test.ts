@@ -7,6 +7,7 @@ import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import type { Machine } from "@blazetrails/state-machines";
 import { Builder, Labels } from "@blazetrails/state-machines-diagram";
 import { Phoenix } from "./models/phoenix.js";
+import { Regiment } from "./models/regiment.js";
 
 const flame = (): Machine => (Phoenix as any).stateMachines.get("flame");
 
@@ -43,6 +44,23 @@ describe("StateMachines::Diagram::Builder", () => {
       initial: false,
       final: false,
     });
+  });
+
+  it("labels a function callback and a function guard", async () => {
+    const machine: Machine = (Regiment as any).stateMachines.get("formation");
+    const builder = new Builder(machine);
+    await builder.buildEvent(machine.events.get("form_wedge")!);
+    expect(builder.transitionMetadata!.map((it) => [it.from, it.to, it.conditions.if])).toEqual([
+      ["column", "wedge", ["lambda"]],
+      ["line", "wedge", ["lambda"]],
+    ]);
+
+    await builder.buildEvent(machine.events.get("form_square")!);
+    expect(builder.transitionMetadata!.map((it) => [it.from, it.callbacks.after])).toEqual([
+      ["column", ["lambda"]],
+      ["line", ["lambda"]],
+      ["wedge", ["lambda"]],
+    ]);
   });
 
   it("keeps overlapping builds apart", async () => {
