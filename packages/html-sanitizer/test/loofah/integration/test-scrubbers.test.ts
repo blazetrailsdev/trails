@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { rbModName } from "@blazetrails/ruby-compat/object";
 
 import { Loofah } from "../../../lib/loofah.js";
 import { LOOFAH_HTML_DOCUMENT_CLASSES, LOOFAH_HTML_DOCUMENT_FRAGMENT_CLASSES } from "../helper.js";
@@ -244,7 +245,9 @@ describe("IntegrationTestScrubbers", () => {
     });
   });
 
-  for (const klass of LOOFAH_HTML_DOCUMENT_CLASSES) {
+  describe.each(
+    LOOFAH_HTML_DOCUMENT_CLASSES.map((klass) => ({ context: rbModName(klass), klass })),
+  )("$context", ({ klass }) => {
     const isHtml5 = () => (klass as unknown) === Loofah.HTML5.Document;
 
     const scrubbed = (fragment: string, method: string) => {
@@ -476,9 +479,11 @@ describe("IntegrationTestScrubbers", () => {
         });
       });
     });
-  }
+  });
 
-  for (const klass of LOOFAH_HTML_DOCUMENT_FRAGMENT_CLASSES) {
+  describe.each(
+    LOOFAH_HTML_DOCUMENT_FRAGMENT_CLASSES.map((klass) => ({ context: rbModName(klass), klass })),
+  )("$context", ({ klass }) => {
     const scrubbed = (fragment: string, method: string) => {
       const doc = klass.parse(`<div>${fragment}</div>`);
       const result = doc.scrubBang(method);
@@ -659,5 +664,5 @@ describe("IntegrationTestScrubbers", () => {
         });
       });
     });
-  }
+  });
 });

@@ -1,4 +1,5 @@
 import "../../../nokogiri/test/support/setup-extension.js";
+import "../../lib/constants.generated.js";
 import { Loofah } from "../../lib/loofah.js";
 
 export const LOOFAH_HTML_DOCUMENT_CLASSES = Loofah.isHtml5Support()

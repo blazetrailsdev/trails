@@ -125,7 +125,7 @@ type HtmlDocumentKlass =
   | NonNullable<typeof TopLevel.Loofah>["HTML4"]["Document"];
 
 interface HtmlFragmentClass {
-  new (doc: never, tags: unknown): DocumentFragment;
+  new (doc: never, tags: never): DocumentFragment;
   _documentKlass?: HtmlDocumentKlass;
   documentKlass(): HtmlDocumentKlass;
 }
@@ -143,7 +143,7 @@ export const HtmlFragmentBehavior = {
         typeof tags === "string" || tags instanceof Uint8Array ? rbObjEncoding(tags).name : "UTF-8";
       doc.encoding = encoding;
 
-      return new this(doc as never, tags);
+      return new this(doc as never, tags as never);
     },
 
     documentKlass(this: HtmlFragmentClass): HtmlDocumentKlass {

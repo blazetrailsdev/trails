@@ -77,3 +77,29 @@ describe("Loofah::HTML5 (trails)", () => {
     expect(doc.serializeRoot()!.name).toBe("body");
   });
 });
+
+describe("Loofah::HTML4 (trails)", () => {
+  test("html4_fragment returns a Loofah::HTML4::DocumentFragment on a Loofah::HTML4::Document", () => {
+    const fragment = Loofah.html4Fragment("<div>a</div>");
+
+    expect(fragment).toBeInstanceOf(Loofah.HTML4.DocumentFragment);
+    expect(fragment.document).toBeInstanceOf(Loofah.HTML4.Document);
+    expect(Loofah.HTML4.DocumentFragment.documentKlass()).toBe(Loofah.HTML4.Document);
+  });
+
+  test("html4_document removes comments before the html element", () => {
+    const doc = Loofah.html4Document("<!-- c --><html><body><p>a</p></body></html>");
+
+    expect(doc).toBeInstanceOf(Loofah.HTML4.Document);
+    expect(doc.toString()).not.toContain("<!-- c -->");
+    expect(doc.text()).toBe("a");
+  });
+
+  test("the unversioned shortcuts are the HTML4 ones", () => {
+    expect(Loofah.HTML).toBe(Loofah.HTML4);
+    expect(Loofah.document).toBe(Loofah.html4Document);
+    expect(Loofah.fragment).toBe(Loofah.html4Fragment);
+    expect(Loofah.scrubDocument).toBe(Loofah.scrubHtml4Document);
+    expect(Loofah.scrubFragment).toBe(Loofah.scrubHtml4Fragment);
+  });
+});
