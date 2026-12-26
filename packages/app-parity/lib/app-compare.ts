@@ -367,9 +367,8 @@ export async function main(app: App, args: string[]): Promise<number> {
     if (!level) throw new ParityError(`the ${only} level is not in the surfaces run`);
     report.levels = { [only]: level };
   }
-  if (surfaces.includes("deps") && report.levels.gems) {
-    report.deps = await compareGems(app.rubyRoot);
-  }
+  const isDepsRun = surfaces.includes("deps") && report.levels.gems !== undefined;
+  if (isDepsRun) report.deps = await compareGems(app.rubyRoot);
   if (args.includes("--json")) {
     console.log(JSON.stringify(report, null, 2));
     return 0;

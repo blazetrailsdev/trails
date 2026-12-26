@@ -47,8 +47,7 @@ function serialize(registry) {
 export async function gemRegistry() {
   const registry = {};
   const add = (gem, manifest, source, ref) => {
-    const short = path.basename(manifest.dir);
-    if (registry[gem] !== undefined && short !== gem) return;
+    if (registry[gem] !== undefined && path.basename(manifest.dir) !== gem) return;
     registry[gem] = {
       package: manifest.name,
       version: versionOf(ref, gem),
