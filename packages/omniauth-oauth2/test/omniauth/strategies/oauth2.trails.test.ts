@@ -1,6 +1,4 @@
 import { createHash } from "node:crypto";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { OmniAuth, Strategies } from "@blazetrails/omniauth";
 import { Builder, type RackApp } from "@blazetrails/rack";
 import { Cookie } from "@blazetrails/rack-session";
@@ -9,6 +7,7 @@ import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { OAuth2 } from "../../../lib/omniauth-oauth2.js";
 import "../../helper.js";
+import { useProvider } from "../../support/provider.js";
 
 class Example extends OAuth2 {
   private _rawInfo?: Record<string, unknown>;
@@ -35,60 +34,41 @@ Example.extra(async function () {
 class Child extends Example {}
 
 describe("OmniAuth::Strategies::OAuth2", () => {
-  let server: Server;
-  let site: string;
   let tokenType: string;
   let challenge: string;
-  let grants: Record<string, string>[];
   let validationPhase: unknown;
 
-  beforeEach(async () => {
+  const provider = useProvider({
+    token: ({ form }) => {
+      const sent = createHash("sha256").update(form.code_verifier).digest("base64url");
+      if (sent !== challenge) return { status: 400, body: { error: "invalid_grant" } };
+      return {
+        contentType: tokenType,
+        body:
+          tokenType === "application/json"
+            ? { access_token: "tok", token_type: "bearer" }
+            : "access_token=tok&token_type=bearer",
+      };
+    },
+    userInfo: { "/me": { body: { id: "42", name: "Ada" } } },
+  });
+  const grants = () => provider.requestsTo("/oauth/token").map((request) => request.form);
+
+  beforeEach(() => {
     challenge = "";
-    grants = [];
-    server = createServer((req, res) => {
-      let body = "";
-      req.on("data", (chunk) => (body += String(chunk)));
-      req.on("end", () => {
-        if (req.url === "/oauth/token") {
-          const grant = Object.fromEntries(new URLSearchParams(body));
-          grants.push(grant);
-          const sent = createHash("sha256").update(grant.code_verifier).digest("base64url");
-          if (sent !== challenge) {
-            res.writeHead(400, { "Content-Type": "application/json" });
-            res.end('{"error":"invalid_grant"}');
-            return;
-          }
-          res.writeHead(200, { "Content-Type": tokenType });
-          res.end(
-            tokenType === "application/json"
-              ? '{"access_token":"tok","token_type":"bearer"}'
-              : "access_token=tok&token_type=bearer",
-          );
-        } else if (req.headers.authorization === "Bearer tok") {
-          res.writeHead(200, { "Content-Type": "application/json" });
-          res.end('{"id":"42","name":"Ada"}');
-        } else {
-          res.writeHead(401).end();
-        }
-      });
-    });
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    site = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     validationPhase = OmniAuth.config().requestValidationPhase();
     OmniAuth.config().setRequestValidationPhase(null);
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     OmniAuth.config().setRequestValidationPhase(validationPhase as never);
-    server.closeAllConnections();
-    await new Promise((resolve) => server.close(resolve));
   });
 
   const mount = () =>
     new Session(
       new Builder(null, {}, (b) => {
         b.use(Cookie, { secret: SecureRandom.hex(64) });
-        b.use(Example, "abc", "def", { pkce: true, clientOptions: { site } });
+        b.use(Example, "abc", "def", { pkce: true, clientOptions: { site: provider.site } });
         b.run((async (env: Record<string, unknown>) => [
           200,
           {},
@@ -120,7 +100,7 @@ describe("OmniAuth::Strategies::OAuth2", () => {
         credentials: { token: "tok", expires: false },
         extra: { rawInfo: { id: "42" } },
       });
-      expect(grants).toEqual([
+      expect(grants()).toEqual([
         {
           grant_type: "authorization_code",
           code: "the-code",
@@ -147,7 +127,7 @@ describe("OmniAuth::Strategies::OAuth2", () => {
       await session.get("/auth/example/callback", { code: "the-code", state });
       expect(session.lastRequest().env["omniauth.error"]).toBeUndefined();
     }
-    expect(grants.map((grant) => grant.redirect_uri)).toEqual([
+    expect(grants().map((grant) => grant.redirect_uri)).toEqual([
       "http://example.org/auth/example/callback?tab=1",
       "http://example.org/auth/example/callback?tab=2",
     ]);
@@ -160,14 +140,13 @@ describe("OmniAuth::Strategies::OAuth2", () => {
     await start(session);
     await session.get("/auth/example/callback", { code: "the-code", state });
     expect(session.lastRequest().env["omniauth.error.type"]).toBe("csrf-detected");
-    expect(grants).toEqual([]);
+    expect(provider.requests).toEqual([]);
   });
 
   it("times out when the provider cannot be reached", async () => {
     const session = mount();
     const state = await start(session);
-    server.closeAllConnections();
-    await new Promise((resolve) => server.close(resolve));
+    await provider.close();
     await session.get("/auth/example/callback", { code: "the-code", state });
     expect(session.lastRequest().env["omniauth.error.type"]).toBe("timeout");
   });

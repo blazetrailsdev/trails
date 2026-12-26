@@ -2060,6 +2060,127 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "omniauth-google-oauth2",
+    origin: {
+      type: "git",
+      url: "https://github.com/zquestz/omniauth-google-oauth2.git",
+      ref: "v1.2.3",
+    },
+    packages: [
+      {
+        name: "omniauth-google-oauth2",
+        libPath: "lib/omniauth",
+        testPath: "spec",
+        compareApi: false,
+        apiExcludedReason:
+          "packages/omniauth-google-oauth2 does not exist yet; omniauth-google-oauth2-strategy (RFC 0451) creates it.",
+        compareTests: false,
+        testsExcludedReason:
+          "packages/omniauth-google-oauth2 does not exist yet; omniauth-google-oauth2-strategy (RFC 0451) creates it.",
+      },
+    ],
+  },
+  {
+    name: "omniauth-facebook",
+    origin: {
+      type: "git",
+      url: "https://github.com/simi/omniauth-facebook.git",
+      ref: "v11.0.0",
+    },
+    packages: [
+      {
+        name: "omniauth-facebook",
+        libPath: "lib/omniauth",
+        testPath: "test",
+        compareApi: false,
+        apiExcludedReason:
+          "packages/omniauth-facebook does not exist yet; omniauth-facebook-signed-request (RFC 0448) creates it.",
+        compareTests: false,
+        testsExcludedReason:
+          "packages/omniauth-facebook does not exist yet; omniauth-facebook-signed-request (RFC 0448) creates it.",
+      },
+    ],
+  },
+  {
+    name: "omniauth-github",
+    origin: {
+      type: "git",
+      url: "https://github.com/omniauth/omniauth-github.git",
+      ref: "v2.0.1",
+    },
+    packages: [
+      {
+        name: "omniauth-github",
+        libPath: "lib/omniauth",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "omniauth-auth0",
+    origin: {
+      type: "git",
+      url: "https://github.com/auth0/omniauth-auth0.git",
+      ref: "v3.2.0",
+    },
+    packages: [
+      {
+        name: "omniauth-auth0",
+        libPath: "lib/omniauth",
+        testPath: "spec",
+        compareApi: false,
+        apiExcludedReason:
+          "packages/omniauth-auth0 does not exist yet; omniauth-auth0-package-setup (RFC 0446) creates it.",
+        compareTests: false,
+        testsExcludedReason:
+          "packages/omniauth-auth0 does not exist yet; omniauth-auth0-package-setup (RFC 0446) creates it.",
+      },
+    ],
+  },
+  {
+    name: "omniauth-gitlab",
+    origin: {
+      type: "git",
+      url: "https://github.com/linchus/omniauth-gitlab.git",
+      ref: "v4.2.0",
+    },
+    packages: [
+      {
+        name: "omniauth-gitlab",
+        libPath: "lib/omniauth",
+        testPath: "spec",
+        compareApi: false,
+        apiExcludedReason:
+          "packages/omniauth-gitlab does not exist yet; omniauth-gitlab-strategy (RFC 0450) creates it.",
+        compareTests: false,
+        testsExcludedReason:
+          "packages/omniauth-gitlab does not exist yet; omniauth-gitlab-strategy (RFC 0450) creates it.",
+      },
+    ],
+  },
+  {
+    name: "omniauth-entra-id",
+    origin: {
+      type: "git",
+      url: "https://github.com/pond/omniauth-entra-id.git",
+      // omniauth-entra-id 3.1.1 was published without a tag; this is the merge that released it.
+      ref: "ba24e3d40f489a6eee158d91d604949d7e9e3847",
+    },
+    packages: [
+      {
+        name: "omniauth-entra-id",
+        libPath: "lib/omniauth",
+        testPath: "spec",
+        compareApi: false,
+        apiExcludedReason:
+          "packages/omniauth-entra-id does not exist yet; omniauth-entra-id-strategy (RFC 0447) creates it.",
+        compareTests: false,
+        testsExcludedReason:
+          "packages/omniauth-entra-id does not exist yet; omniauth-entra-id-strategy (RFC 0447) creates it.",
+      },
+    ],
+  },
+  {
     name: "paper-trail",
     origin: {
       type: "git",

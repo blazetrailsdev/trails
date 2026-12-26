@@ -244,6 +244,30 @@
       "ref": "v2.4.2",
       "sha": "2045f32693592360488c833b1505658dceddcd03"
     },
+    "omniauth-auth0": {
+      "ref": "v3.2.0",
+      "sha": "79af6b2608f6e3cf4912e3c74b2cd6149541aee8"
+    },
+    "omniauth-entra-id": {
+      "ref": "ba24e3d40f489a6eee158d91d604949d7e9e3847",
+      "sha": "ba24e3d40f489a6eee158d91d604949d7e9e3847"
+    },
+    "omniauth-facebook": {
+      "ref": "v11.0.0",
+      "sha": "f9559a59d4de771d031e285e491d08a31ed33f07"
+    },
+    "omniauth-github": {
+      "ref": "v2.0.1",
+      "sha": "0ac46b59ccdabd4cbe5be4a665df269355081915"
+    },
+    "omniauth-gitlab": {
+      "ref": "v4.2.0",
+      "sha": "413c9f5109379479d3fd781e21641cfe50223954"
+    },
+    "omniauth-google-oauth2": {
+      "ref": "v1.2.3",
+      "sha": "c2fa91f53806725f3afd459b6e58e3020f1e3a0a"
+    },
     "omniauth-oauth2": {
       "ref": "v1.10.2",
       "sha": "408d08b8cd0b8bd6fcbc058bda3e317252f14341"

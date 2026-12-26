@@ -54,6 +54,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "omniauth-rails-csrf-protection" },
       { dir: "omniauth-openid" },
       { dir: "omniauth-oauth2" },
+      { dir: "omniauth-github" },
       { dir: "oauth2" },
       { dir: "pundit" },
       { dir: "sanitize" },
