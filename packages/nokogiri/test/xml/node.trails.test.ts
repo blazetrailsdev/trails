@@ -397,13 +397,3 @@ it("a namespace pointer has one wrapper", () => {
   const { nsPtr } = namespace!._node as { nsPtr: number };
   expect(nokoXmlNamespaceWrap(nsPtr, null).href).toBe("u");
 });
-
-it("swaps a node and declares namespaces", () => {
-  const doc = Document.parse("<r><a/></r>");
-  const a = doc.atXpath("//a")!;
-  a.defaultNamespace = "u";
-  expect(a.addNamespace("p", "v")!.href).toBe("v");
-  expect(doc.root!.toXml({ saveWith: 0 })).toBe('<r><a xmlns="u" xmlns:p="v"/></r>');
-  expect(a.swap("<b/>")).toBe(a);
-  expect(doc.root!.toXml({ saveWith: 0 })).toBe("<r><b/></r>");
-});

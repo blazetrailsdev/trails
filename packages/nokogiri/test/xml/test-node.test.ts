@@ -164,5 +164,47 @@ describe("TestNode", () => {
       const b = doc.at("b");
       expect(nodes.first()!.compareTo(b)).toBeNull();
     });
+
+    it("add namespace", () => {
+      const node = xml().at("address")!;
+      node.addNamespace("foo", "http://tenderlovemaking.com");
+      expect(node.namespaces["xmlns:foo"]).toBe("http://tenderlovemaking.com");
+    });
+
+    it("add namespace twice", () => {
+      const node = xml().at("address")!;
+      const ns = node.addNamespace("foo", "http://tenderlovemaking.com");
+      const ns2 = node.addNamespace("foo", "http://tenderlovemaking.com");
+      expect(ns2).toEqual(ns);
+    });
+
+    it("add default namespace", () => {
+      const node = xml().at("address")!;
+      node.addNamespace(null, "http://tenderlovemaking.com");
+      expect(node.namespaces["xmlns"]).toBe("http://tenderlovemaking.com");
+    });
+
+    it("add default namespace twice", () => {
+      const node = xml().at("address")!;
+      const ns = node.addNamespace(null, "http://tenderlovemaking.com");
+      const ns2 = node.addNamespace(null, "http://tenderlovemaking.com");
+      expect(ns2).toBe(ns);
+    });
+
+    it("add multiple namespaces", () => {
+      const node = xml().at("address")!;
+
+      node.addNamespace(null, "http://tenderlovemaking.com");
+      expect(node.namespaces["xmlns"]).toBe("http://tenderlovemaking.com");
+
+      node.addNamespace("foo", "http://tenderlovemaking.com");
+      expect(node.namespaces["xmlns:foo"]).toBe("http://tenderlovemaking.com");
+    });
+
+    it("default namespace=", () => {
+      const node = xml().at("address")!;
+      node.defaultNamespace = "http://tenderlovemaking.com";
+      expect(node.namespaces["xmlns"]).toBe("http://tenderlovemaking.com");
+    });
   });
 });
