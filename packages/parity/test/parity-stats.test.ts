@@ -154,14 +154,14 @@ describe("parity-stats.v1.schema.json", () => {
     };
     const rails = gatesOf([run])["parity:test"].packages.activerecord;
     const paths = [
-      "version sha coverage gates coverage/scope coverage/packages coverage/excluded",
-      "coverage/gates coverage/gates/parity:api:calls/enrollmentHash gates/parity:api",
+      "version sha coverage gates coverage/scope coverage/packages coverage/excluded coverage/gates",
+      "coverage/gates/parity:api:calls/packages coverage/gates/parity:api:calls/enrollment",
+      "coverage/gates/parity:api:calls/enrollmentHash gates/parity:api",
       "gates/parity:api:calls/total/mismatched gates/parity:api:pins:ledger/rows/0/kind",
       ...Object.keys(rails).map((key) => `gates/parity:test/packages/activerecord/${key}`),
     ].flatMap((line) => line.split(" ").map((at) => at.split("/")));
     for (const gates of [["coverage", "gates"], ["gates"]]) {
-      const added = broken([...gates, "misnamed"], (g, key) => (g[key] = g["parity:test"]));
-      expect(added, `${gates} grown`).toBe(false);
+      expect(broken([...gates, "misnamed"], (g, key) => (g[key] = g["parity:test"]))).toBe(false);
     }
     for (const at of paths) {
       const removed = broken(at, (parent, key) => delete parent[key]);
