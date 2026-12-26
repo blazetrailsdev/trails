@@ -1,0 +1,215 @@
+import { ParityError } from "./parity-error.js";
+import { File } from "./sibling.js";
+
+type NoKeys = Record<never, never>;
+
+export interface LevelRegistry {
+  schema: NoKeys;
+  models: NoKeys;
+  controllers: NoKeys;
+  routes: NoKeys;
+  views: NoKeys;
+  jobs: NoKeys;
+  gems: NoKeys;
+  config: NoKeys;
+  tests: NoKeys;
+  other: NoKeys;
+}
+
+export type Level = keyof LevelRegistry;
+
+type LevelTable = {
+  readonly [L in Level]: {
+    readonly paths: readonly string[];
+    readonly keys: readonly (keyof LevelRegistry[L])[];
+  };
+};
+
+export const LEVEL_TABLE: LevelTable = {
+  schema: { paths: ["db/*schema.rb", "db/*structure.sql", "db/*migrate/**"], keys: [] },
+  models: { paths: ["app/models/**"], keys: [] },
+  controllers: { paths: ["app/controllers/**"], keys: [] },
+  routes: { paths: ["config/routes.rb", "config/routes/**"], keys: [] },
+  views: { paths: ["app/views/**", "app/helpers/**"], keys: [] },
+  jobs: { paths: ["app/jobs/**", "app/mailers/**", "app/channels/**"], keys: [] },
+  gems: { paths: ["Gemfile.lock"], keys: [] },
+  config: {
+    paths: ["config/application.rb", "config/environments/**", "config/initializers/**"],
+    keys: [],
+  },
+  tests: { paths: ["test/**", "spec/**"], keys: [] },
+  other: { paths: [], keys: [] },
+};
+
+export const LEVELS = Object.keys(LEVEL_TABLE) as readonly Level[];
+
+export interface Disabled {
+  reason: string;
+}
+
+export interface Exclusion {
+  path: string;
+  item?: string;
+  reason: string;
+}
+
+export interface LevelConfiguration {
+  paths?: readonly string[];
+  floor?: number;
+}
+
+export interface LevelExclusions {
+  exclude?: readonly Exclusion[];
+  disabled?: Disabled;
+}
+
+export type LevelsConfig = {
+  [L in Level]?: LevelConfiguration & LevelRegistry[L] & LevelExclusions;
+};
+
+export const SURFACE_LEVELS = {
+  api: ["models", "controllers", "routes", "views", "jobs", "config", "other"],
+  tests: ["tests"],
+  models: ["models"],
+  schema: ["schema"],
+  deps: ["gems"],
+} as const satisfies Record<string, readonly Level[]>;
+
+export type SurfaceAlias = keyof typeof SURFACE_LEVELS;
+
+export type FloorsConfig = { [S in SurfaceAlias]?: number };
+
+export interface ResolvedLevel {
+  paths: readonly string[];
+  floor?: number;
+  exclude: readonly Exclusion[];
+  disabled?: Disabled;
+}
+
+export type ResolvedLevels = Record<Level, ResolvedLevel>;
+
+const LEVEL_KEYS = ["paths", "floor", "exclude", "disabled"];
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function checkKeys(at: string, what: string, value: unknown, known: readonly string[]): void {
+  if (!isObject(value)) throw new ParityError(`${at} must be an object`);
+  const unknown = Object.keys(value).filter((k) => !known.includes(k));
+  if (unknown.length > 0) {
+    throw new ParityError(
+      `${at}: unknown ${what} ${unknown.join(", ")}; known: ${known.join(", ")}`,
+    );
+  }
+}
+
+function checkReason(at: string, value: unknown, keys: readonly string[]): void {
+  checkKeys(at, "key", value, [...keys, "reason"]);
+  const { reason } = value as { reason?: unknown };
+  if (typeof reason !== "string" || reason.trim() === "") {
+    throw new ParityError(`${at} needs a non-empty reason`);
+  }
+}
+
+function checkFloor(at: string, floor: unknown): void {
+  if (floor === undefined) return;
+  if (typeof floor !== "number" || !(floor >= 0 && floor <= 100)) {
+    throw new ParityError(`${at} must be a percentage from 0 to 100`);
+  }
+}
+
+function checkLevel(at: string, level: Level, config: LevelsConfig[Level]): void {
+  checkKeys(at, "key", config, [...LEVEL_KEYS, ...LEVEL_TABLE[level].keys]);
+  const { paths, floor, exclude, disabled } = config as Record<string, unknown>;
+  if (paths !== undefined && !(Array.isArray(paths) && paths.every((p) => typeof p === "string"))) {
+    throw new ParityError(`${at}.paths must be an array of globs`);
+  }
+  checkFloor(`${at}.floor`, floor);
+  if (exclude !== undefined && !Array.isArray(exclude)) {
+    throw new ParityError(`${at}.exclude must be an array`);
+  }
+  for (const [i, exclusion] of ((exclude ?? []) as Partial<Exclusion>[]).entries()) {
+    checkReason(`${at}.exclude[${i}]`, exclusion, ["path", "item"]);
+    if (typeof exclusion.path !== "string") {
+      throw new ParityError(`${at}.exclude[${i}] needs a path`);
+    }
+    if (exclusion.item !== undefined && typeof exclusion.item !== "string") {
+      throw new ParityError(`${at}.exclude[${i}].item must be a string`);
+    }
+  }
+  if (disabled !== undefined) checkReason(`${at}.disabled`, disabled, []);
+}
+
+export function isSurfaceDisabled(surface: SurfaceAlias, levels: ResolvedLevels): boolean {
+  return SURFACE_LEVELS[surface].every((level) => levels[level].disabled !== undefined);
+}
+
+export function resolveLevels(
+  levels: LevelsConfig = {},
+  surfaces?: readonly SurfaceAlias[],
+  floors: FloorsConfig = {},
+): ResolvedLevels {
+  const aliases = Object.keys(SURFACE_LEVELS) as SurfaceAlias[];
+  checkKeys("levels", "level", levels, LEVELS);
+  checkKeys("floors", "surface", floors, aliases);
+  for (const surface of aliases) checkFloor(`floors.${surface}`, floors[surface]);
+  const unknown = (surfaces ?? []).filter((s) => !aliases.includes(s));
+  if (unknown.length > 0) {
+    throw new ParityError(`unknown surface ${unknown.join(", ")}; known: ${aliases.join(", ")}`);
+  }
+  if (floors.api !== undefined && surfaces && !surfaces.includes("api")) {
+    throw new ParityError("floors.api is given, but surfaces leaves api out");
+  }
+  const enabled = new Set<Level>(surfaces ? surfaces.flatMap((s) => SURFACE_LEVELS[s]) : LEVELS);
+  const levelFloors: Partial<Record<Level, number>> = {
+    tests: floors.tests,
+    models: floors.models,
+    schema: floors.schema,
+    gems: floors.deps,
+  };
+  const resolved = LEVELS.map((level): [Level, ResolvedLevel] => {
+    const config = levels[level] ?? {};
+    checkLevel(`levels.${level}`, level, config);
+    const disabled =
+      config.disabled ?? (enabled.has(level) ? undefined : { reason: "0263 surfaces" });
+    const floor = config.floor ?? levelFloors[level];
+    if (disabled && floor !== undefined) {
+      throw new ParityError(`the ${level} level has a floor, but is disabled (${disabled.reason})`);
+    }
+    return [
+      level,
+      {
+        paths: config.paths ?? LEVEL_TABLE[level].paths,
+        floor,
+        exclude: config.exclude ?? [],
+        disabled,
+      },
+    ];
+  });
+  const result = Object.fromEntries(resolved) as ResolvedLevels;
+  if (floors.api !== undefined && isSurfaceDisabled("api", result)) {
+    throw new ParityError("floors.api is given, but every level of the api surface is disabled");
+  }
+  return result;
+}
+
+export function isPathMatch(glob: string, file: string): boolean {
+  return File.fnmatch(
+    glob.replace(/(^|\/)\*\*$/, "$1**/*"),
+    file,
+    File.FNM_PATHNAME | File.FNM_EXTGLOB | File.FNM_DOTMATCH,
+  );
+}
+
+export function levelOf(file: string, levels: ResolvedLevels): Level {
+  const claims = LEVELS.flatMap((level) => {
+    const glob = levels[level].paths.find((p) => isPathMatch(p, file));
+    return glob === undefined ? [] : [{ level, glob }];
+  });
+  if (claims.length > 1) {
+    const named = claims.map((c) => `${c.level} ("${c.glob}")`).join(" and ");
+    throw new ParityError(`${file} is claimed by two levels: ${named}`);
+  }
+  return claims[0]?.level ?? "other";
+}

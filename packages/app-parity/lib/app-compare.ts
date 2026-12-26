@@ -1,8 +1,18 @@
 import * as ts from "typescript-5";
 import { SURFACES, type Surface } from "./config.js";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
+import { LEVELS, isSurfaceDisabled, levelOf, type Level, type ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
+import {
+  buildReport,
+  drilldown,
+  formatPct,
+  levelLine,
+  overallLine,
+  unusedLines,
+  type LevelReport,
+} from "./report.js";
 import { File, Open3 } from "./sibling.js";
 import { extractTestsFromSource } from "./test-compare/extract-ts-core.js";
 import { normalize } from "./test-compare/normalize.js";
@@ -13,7 +23,8 @@ interface RubyTest {
   interpolated?: boolean;
 }
 
-const OPTIONS = ["--json", "--missing", "--min-api", "--min-tests"];
+const VALUE_OPTIONS = ["--level", "--min-api", "--min-tests"];
+const OPTIONS = ["--json", "--missing", ...VALUE_OPTIONS];
 
 const TEST_CALL = /^\s*(it|test)(\.\w+)*(\([^)]*\))?\(/;
 
@@ -35,14 +46,18 @@ interface RubyFile {
   tests: RubyTest[];
 }
 
+export interface ItemResult {
+  name: string;
+  line: number;
+  status: "matched" | "missing" | "skipped";
+  interpolated?: boolean;
+}
+
 export interface FileResult {
   rubyFile: string;
   tsFile: string | null;
-  kind: "api" | "test";
-  total: number;
-  matched: number;
-  missing: string[];
-  skipped: string[];
+  surface: Surface;
+  items: ItemResult[];
   extra: string[];
 }
 
@@ -195,13 +210,10 @@ export async function compareApp(
         t.interpolated
           ? [...set].some((title) => interpolationPattern(t.name).test(title))
           : set.has(normalize(t.name));
-      const isMatched = (t: RubyTest): boolean => isIn(t, titles);
-      const missing = info.tests
-        .filter((t) => !isMatched(t))
-        .map((t) => `${t.name} (${rubyFile}:${t.line})${t.interpolated ? " [interpolated]" : ""}`);
-      const skipped = info.tests
-        .filter((t) => !isMatched(t) && isIn(t, pending))
-        .map((t) => `${t.name} (${rubyFile}:${t.line})`);
+      const statusOf = (t: RubyTest): ItemResult["status"] => {
+        if (isIn(t, titles)) return "matched";
+        return isIn(t, pending) ? "skipped" : "missing";
+      };
       const rubyNames = new Set(info.tests.map((t) => normalize(t.name)));
       const patterns = info.tests
         .filter((t) => t.interpolated)
@@ -212,11 +224,8 @@ export async function compareApp(
       results.push({
         rubyFile,
         tsFile,
-        kind: "test",
-        total: info.tests.length,
-        matched: info.tests.length - missing.length,
-        missing,
-        skipped,
+        surface: "tests",
+        items: info.tests.map((t) => ({ ...t, status: statusOf(t) })),
         extra,
       });
       continue;
@@ -226,17 +235,15 @@ export async function compareApp(
     const tsFile = rubyFileToTs(rubyFile);
     const source = await readIfExists(File.join(app.tsRoot, tsFile));
     const members = source ? tsDeclaredMembers(source, tsFile) : [];
-    const missing = methods
-      .filter((m) => !isPorted(m, members))
-      .map((m) => `${m.owner}${m.singleton ? "." : "#"}${m.name} (${rubyFile}:${m.line})`);
     results.push({
       rubyFile,
       tsFile: source ? tsFile : null,
-      kind: "api",
-      total: methods.length,
-      matched: methods.length - missing.length,
-      missing,
-      skipped: [],
+      surface: "api",
+      items: methods.map((m) => ({
+        name: `${m.owner}${m.singleton ? "." : "#"}${m.name}`,
+        line: m.line,
+        status: isPorted(m, members) ? "matched" : "missing",
+      })),
       extra: [],
     });
   }
@@ -267,10 +274,6 @@ export async function extractRuby(
   return JSON.parse(String(out)) as Record<string, RubyFile>;
 }
 
-function pct(matched: number, total: number): number {
-  return total === 0 ? 100 : (matched / total) * 100;
-}
-
 function flagValue(args: string[], flag: string): number | undefined {
   const i = args.indexOf(flag);
   if (i === -1) return undefined;
@@ -281,20 +284,29 @@ function flagValue(args: string[], flag: string): number | undefined {
   return value;
 }
 
-function surfacesFor(app: App, args: string[]): readonly Surface[] {
-  const named = args.filter(
-    (a, i) => !a.startsWith("-") && !["--min-api", "--min-tests"].includes(args[i - 1]),
-  );
+function surfacesFor(args: string[]): readonly Surface[] {
+  const named = args.filter((a, i) => !a.startsWith("-") && !VALUE_OPTIONS.includes(args[i - 1]));
   for (const name of named) {
     if (!SURFACES.some((s) => s === name)) {
       throw new ParityError(`unknown surface ${name}; known: ${SURFACES.join(", ")}`);
     }
   }
-  return named.length === 0 ? app.surfaces : SURFACES.filter((s) => named.includes(s));
+  return named.length === 0 ? SURFACES : SURFACES.filter((s) => named.includes(s));
+}
+
+function levelFor(args: string[]): Level | undefined {
+  const i = args.indexOf("--level");
+  if (i === -1) return undefined;
+  const level = LEVELS.find((l) => l === args[i + 1]);
+  if (level === undefined) {
+    throw new ParityError(`unknown level ${args[i + 1] ?? ""}; known: ${LEVELS.join(", ")}`);
+  }
+  return level;
 }
 
 function floorsFor(
   surfaces: readonly Surface[],
+  levels: ResolvedLevels,
   args: string[],
 ): Record<Surface, number | undefined> {
   const unknown = args.find((a) => a.startsWith("-") && !OPTIONS.includes(a));
@@ -304,62 +316,72 @@ function floorsFor(
   const floors = { api: flagValue(args, "--min-api"), tests: flagValue(args, "--min-tests") };
   for (const surface of SURFACES) {
     if (floors[surface] === undefined) continue;
-    if (!surfaces.includes(surface)) {
+    if (!surfaces.includes(surface) || isSurfaceDisabled(surface, levels)) {
       throw new ParityError(`--min-${surface} is given, but the ${surface} surface is not run`);
     }
-    if (args.includes("--json")) {
-      throw new ParityError(`--json checks no minimum; run --min-${surface} without it`);
+    for (const flag of ["--json", "--level"]) {
+      if (args.includes(flag)) {
+        throw new ParityError(`${flag} checks no minimum; run --min-${surface} without it`);
+      }
     }
   }
   return floors;
 }
 
+function isAboveFloor(label: string, score: number | null, floor: number | undefined): boolean {
+  if (floor === undefined) return true;
+  if (score === null) {
+    console.error(`${label} has nothing to count, so its floor of ${floor}% is not checked`);
+    return true;
+  }
+  if (score >= floor) return true;
+  console.error(`${label} parity ${formatPct(score)} is below the floor of ${floor}%`);
+  return false;
+}
+
 export async function main(app: App, args: string[]): Promise<number> {
-  const { name } = app;
-  const surfaces = surfacesFor(app, args);
-  const floors = floorsFor(surfaces, args);
+  const { name, levels } = app;
+  const surfaces = surfacesFor(args);
+  const only = levelFor(args);
+  const floors = floorsFor(surfaces, levels, args);
   if (!(await File.isDirectoryAsync(app.rubyRoot))) {
     throw new ParityError(`the Rails app ${app.rubyRoot} is not a directory`);
   }
-  const kinds = (["api", "test"] as const).filter((kind) =>
-    surfaces.includes(kind === "api" ? "api" : "tests"),
-  );
-  const results = (await compareApp(app, await extractRuby(app.rubyRoot))).filter((r) =>
-    kinds.includes(r.kind),
-  );
+  const rubyFiles = await extractRuby(app.rubyRoot);
+  for (const rubyFile of Object.keys(rubyFiles)) levelOf(rubyFile, levels);
+  const report = buildReport(name, levels, surfaces, await compareApp(app, rubyFiles));
+  if (only !== undefined) {
+    const level = report.levels[only];
+    if (!level) throw new ParityError(`the ${only} level is not in the surfaces run`);
+    report.levels = { [only]: level };
+  }
   if (args.includes("--json")) {
-    console.log(JSON.stringify(results, null, 2));
+    console.log(JSON.stringify(report, null, 2));
     return 0;
   }
-  let status = 0;
-  for (const kind of kinds) {
-    const rows = results.filter((r) => r.kind === kind);
-    const total = rows.reduce((s, r) => s + r.total, 0);
-    const matched = rows.reduce((s, r) => s + r.matched, 0);
-    const files = rows.filter((r) => r.tsFile).length;
-    const skipped = rows.reduce((s, r) => s + r.skipped.length, 0);
-    const share = pct(matched, total);
-    console.log(
-      `${name} ${kind}: ${matched}/${total} (${share.toFixed(1)}%), ${files}/${rows.length} files ported${kind === "test" ? `, ${skipped} of the rest skipped` : ""}`,
-    );
-    for (const r of rows.filter((r) => r.matched < r.total)) {
-      console.log(`  ${r.rubyFile} → ${r.tsFile ?? "(no TS file)"}: ${r.matched}/${r.total}`);
-      if (args.includes("--missing")) {
-        for (const m of r.missing) {
-          const isSkipped = r.skipped.some((k) => m.startsWith(k));
-          console.log(`      - ${m}${isSkipped ? " [skipped]" : ""}`);
-        }
-      }
-    }
-    for (const r of rows.filter((r) => r.extra.length > 0)) {
-      console.log(`  ${r.tsFile}: ${r.extra.length} test(s) with no Rails counterpart`);
-      if (args.includes("--missing")) for (const e of r.extra) console.log(`      + ${e}`);
-    }
-    const min = floors[kind === "api" ? "api" : "tests"];
-    if (min !== undefined && share < min) {
-      console.error(`${name} ${kind} parity ${share.toFixed(1)}% is below --min ${min}%`);
-      status = 1;
+  const entries = Object.entries(report.levels) as [Level, LevelReport][];
+  for (const [level, result] of entries) {
+    console.log(levelLine(name, level, result));
+    for (const line of unusedLines(result)) console.log(line);
+    if (only !== undefined || args.includes("--missing")) {
+      for (const line of drilldown(result, only === undefined)) console.log(line);
     }
   }
-  return status;
+  if (only === undefined) console.log(overallLine(report));
+  const checks = entries.map(([level, { score }]) =>
+    isAboveFloor(
+      `${name} ${level}`,
+      score,
+      level === "tests" && floors.tests !== undefined ? undefined : levels[level].floor,
+    ),
+  );
+  if (only === undefined) {
+    for (const surface of surfaces) {
+      const floor = floors[surface] ?? (surface === "api" ? app.apiFloor : undefined);
+      checks.push(
+        isAboveFloor(`${name} ${surface}`, report.surfaces[surface]?.score ?? null, floor),
+      );
+    }
+  }
+  return checks.every(Boolean) ? 0 : 1;
 }
