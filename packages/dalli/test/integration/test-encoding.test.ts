@@ -107,6 +107,23 @@ describe("Encoding", () => {
       });
     });
 
+    it("writes binary values with a non-ASCII routing token", async () => {
+      await withOneAndTwoServers({}, async (dc) => {
+        const raw = { raw: true, pToken: "é" };
+        const binary = new Uint8Array([0xff]);
+
+        expect(await dc.set("raw", binary, 0, raw)).toBeTruthy();
+        expect(await dc.set("marshal", { a: binary }, 0, { pToken: "é" })).toBeTruthy();
+        expect(await dc.append("raw", new Uint8Array([0xfe]), { pToken: "é" })).toBeTruthy();
+        await dc.setMulti({ m1: binary, m2: "café" }, 0, raw);
+
+        expect(await dc.get("raw", { raw: true })).toEqual(new Uint8Array([0xff, 0xfe]));
+        expect(await dc.get("marshal")).toEqual({ a: binary });
+        expect(await dc.get("m1", { raw: true })).toEqual(binary);
+        expect(await dc.get("m2", { raw: true })).toEqual(new TextEncoder().encode("café"));
+      });
+    });
+
     it("set_multi stores UTF-8, binary and UTF-16 values together", async () => {
       await withOneAndTwoServers({}, async (dc) => {
         const values = {

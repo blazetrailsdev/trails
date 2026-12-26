@@ -25,7 +25,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { bindOwner, type Monitor } from "@blazetrails/ruby-compat/monitor";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { isPlainHash, rbInspect, rtest } from "@blazetrails/ruby-compat/object";
+import { isPlainHash, rbInspect, rbObjClassname, rtest } from "@blazetrails/ruby-compat/object";
 import { ServersArgNormalizer } from "../servers-arg-normalizer.js";
 import { TtlSanitizer } from "./ttl-sanitizer.js";
 import { ValueMarshaller } from "./value-marshaller.js";
@@ -72,6 +72,20 @@ const ITEM_NOT_STORED = 0x05;
 
 const VIVIFIED = 0x40000000;
 
+// eslint-disable-next-line no-control-regex
+const ROUTING_TOKEN_FORBIDDEN = /[\x00-\x20\x7F]/;
+
+/** @noRailsEquivalent PERMANENT */
+function validateRoutingToken(name: string, value: unknown): void {
+  if (value == null || value === "") return;
+  if (typeof value !== "string") {
+    throw new ArgumentError(`${name} must be a String, got ${rbObjClassname(value)}`);
+  }
+  if (!ROUTING_TOKEN_FORBIDDEN.test(value)) return;
+
+  throw new ArgumentError(`${name} must not contain whitespace or control characters`);
+}
+
 /** @noRailsEquivalent PERMANENT */
 function frame(
   opcode: number,
@@ -80,13 +94,21 @@ function frame(
   value: Bytes | string,
   cas: number | bigint | null = null,
   ttl: number | null = null,
-  tombstone: { stale?: true; ttl?: number; dropValue?: true } = {},
+  flags: {
+    stale?: true;
+    ttl?: number;
+    dropValue?: true;
+    pToken?: unknown;
+    lToken?: unknown;
+  } = {},
 ): [Buffer, number] {
-  if (tombstone.ttl != null && !tombstone.stale) {
+  if (flags.ttl != null && !flags.stale) {
     throw new ArgumentError("ttl requires stale: true");
   }
-  if (tombstone.stale || tombstone.dropValue) {
-    const option = tombstone.stale ? "invalidate" : "drop_value";
+  validateRoutingToken("p_token", flags.pToken);
+  validateRoutingToken("l_token", flags.lToken);
+  if (flags.stale || flags.dropValue) {
+    const option = flags.stale ? "invalidate" : "drop_value";
     throw new NotImplementedError(`${option} needs memcached's meta protocol`);
   }
   if (ttl !== null) {
@@ -425,6 +447,18 @@ export class Base {
   }
 
   /** @internal */
+  private routingTokenKwargs(opts: RequestOptions): { pToken?: unknown; lToken?: unknown } {
+    if (!this.isRoutingTokens(opts)) return {};
+
+    return { pToken: opts!.pToken, lToken: opts!.lToken };
+  }
+
+  /** @internal */
+  private isRoutingTokens(opts: RequestOptions): boolean {
+    return isPlainHash(opts) && (rtest(opts.pToken) || rtest(opts.lToken));
+  }
+
+  /** @internal */
   private tombstoneKwargs(opts: RequestOptions): {
     stale?: true;
     ttl?: number;
@@ -523,7 +557,8 @@ export class Base {
 
   /** @noRailsEquivalent PERMANENT */
   async get(key: string, options: RequestOptions = null): Promise<unknown> {
-    const response = await this.perform(key, frame(GET, key, "", ""));
+    const request = frame(GET, key, "", "", null, null, this.routingTokenKwargs(options));
+    const response = await this.perform(key, request);
     switch (response.header.status) {
       case SUCCESS:
         return this.retrieve(response, this.isRawRequest(options));
@@ -536,7 +571,9 @@ export class Base {
 
   /** @noRailsEquivalent PERMANENT */
   async gat(key: string, ttl: unknown, options: RequestOptions = null): Promise<unknown> {
-    const request = frame(GAT, key, Buffer.alloc(4), "", null, TtlSanitizer.sanitize(ttl));
+    ttl = TtlSanitizer.sanitize(ttl);
+    const kwargs = this.routingTokenKwargs(options);
+    const request = frame(GAT, key, Buffer.alloc(4), "", null, ttl as number, kwargs);
     const response = await this.perform(key, request);
     switch (response.header.status) {
       case SUCCESS:
@@ -559,7 +596,8 @@ export class Base {
 
   /** @noRailsEquivalent PERMANENT */
   async cas(key: string, options: RequestOptions = null): Promise<[unknown, number | bigint]> {
-    const response = await this.perform(key, frame(GET, key, "", ""));
+    const request = frame(GET, key, "", "", null, null, this.routingTokenKwargs(options));
+    const response = await this.perform(key, request);
     if (response.header.status === KEY_NOT_FOUND) return [null, 0];
     if (response.header.status !== SUCCESS) this.raiseUnexpected(response);
 
@@ -569,17 +607,18 @@ export class Base {
   /** @noRailsEquivalent PERMANENT */
   async metaGet(key: string, options: { [key: string]: unknown } = {}): Promise<CacheResultHash> {
     const vivify = rtest(options.vivifyTtl);
-    let response = await this.perform(key, frame(GET, key, "", ""));
+    const kwargs = this.routingTokenKwargs(options);
+    let response = await this.perform(key, frame(GET, key, "", "", null, null, kwargs));
     let wonRecache = false;
     while (vivify && !wonRecache && response.header.status === KEY_NOT_FOUND) {
       const extras = Buffer.alloc(8);
       extras.writeUInt32BE(VIVIFIED, 0);
       const ttl = TtlSanitizer.sanitize(options.vivifyTtl);
-      response = await this.perform(key, frame(ADD, key, extras, "", null, ttl));
+      response = await this.perform(key, frame(ADD, key, extras, "", null, ttl, kwargs));
       wonRecache = response.header.status === SUCCESS;
       if (wonRecache) response = { ...response, extras };
       else if (response.header.status === KEY_EXISTS) {
-        response = await this.perform(key, frame(GET, key, "", ""));
+        response = await this.perform(key, frame(GET, key, "", "", null, null, kwargs));
       }
     }
     const miss = response.header.status === KEY_NOT_FOUND;
@@ -651,7 +690,8 @@ export class Base {
     const [value, bitflags] = this._valueMarshaller.store(key, rawValue, options);
     const extras = Buffer.alloc(8);
     extras.writeUInt32BE(bitflags, 0);
-    return frame(opcode, key, extras, value, cas, ttl == null ? 0 : TtlSanitizer.sanitize(ttl));
+    const expiration = ttl == null ? 0 : TtlSanitizer.sanitize(ttl);
+    return frame(opcode, key, extras, value, cas, expiration, this.routingTokenKwargs(options));
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -701,9 +741,10 @@ export class Base {
     mode: number,
     key: string,
     value: string | Bytes,
-    _options: RequestOptions = null,
+    options: RequestOptions = null,
   ): Promise<boolean | null> {
-    const response = await this.performUnlessQuiet(key, frame(mode, key, "", value));
+    const request = frame(mode, key, "", value, null, null, this.routingTokenKwargs(options));
+    const response = await this.performUnlessQuiet(key, request);
     if (response === null) return null;
     switch (response.header.status) {
       case SUCCESS:
@@ -722,7 +763,10 @@ export class Base {
     cas: number | bigint | null,
     options: RequestOptions = null,
   ): Promise<boolean | null> {
-    const request = frame(DELETE, key, "", "", cas, null, this.tombstoneKwargs(options));
+    const request = frame(DELETE, key, "", "", cas, null, {
+      ...this.tombstoneKwargs(options),
+      ...this.routingTokenKwargs(options),
+    });
     const response = await this.performUnlessQuiet(key, request);
     if (response === null) return null;
     switch (response.header.status) {
@@ -765,17 +809,24 @@ export class Base {
     delta: number | bigint,
     ttl: unknown,
     initial: number | bigint | null,
-    _options: RequestOptions = null,
+    options: RequestOptions = null,
   ): Promise<number | bigint | null> {
     const extras = Buffer.alloc(20);
     extras.writeBigUInt64BE(BigInt(delta), 0);
     extras.writeBigUInt64BE(BigInt(initial ?? 0), 8);
     if (initial == null) extras.writeUInt32BE(0xffffffff, 16);
     const expiration = initial == null ? null : TtlSanitizer.sanitize(ttl);
-    const response = await this.performUnlessQuiet(
+    const opcode = incr ? INCREMENT : DECREMENT;
+    const request = frame(
+      opcode,
       key,
-      frame(incr ? INCREMENT : DECREMENT, key, extras, "", null, expiration),
+      extras,
+      "",
+      null,
+      expiration,
+      this.routingTokenKwargs(options),
     );
+    const response = await this.performUnlessQuiet(key, request);
     if (response === null) return null;
     switch (response.header.status) {
       case SUCCESS:
@@ -888,7 +939,10 @@ export class Base {
     key: string,
     reqOptions: RequestOptions = null,
   ): Promise<{ answered: boolean }> {
-    const kwargs = this.tombstoneKwargs(reqOptions);
+    const kwargs = {
+      ...this.tombstoneKwargs(reqOptions),
+      ...this.routingTokenKwargs(reqOptions),
+    };
     const [request, seq] = frame(DELETEQ, key, "", "", null, null, kwargs);
     const sent = { answered: false };
     this._connectionManager.sock!.onResponse(
@@ -907,7 +961,10 @@ export class Base {
 
   /** @noRailsEquivalent PERMANENT */
   async deleteMultiReq(keys: string[], reqOptions: RequestOptions = null): Promise<number> {
-    const kwargs = this.tombstoneKwargs(reqOptions);
+    const kwargs = {
+      ...this.tombstoneKwargs(reqOptions),
+      ...this.routingTokenKwargs(reqOptions),
+    };
     if (kwargs.ttl != null && !kwargs.stale) {
       throw new ArgumentError("tombstone_ttl requires invalidate: true");
     }
@@ -956,9 +1013,10 @@ export class Base {
     stopped?.addEventListener("abort", abort);
     let error: unknown = null;
     const raw = this.isRawRequest(options);
+    const kwargs = this.routingTokenKwargs(options);
     try {
       await this.noop(
-        keys.map((key) => frame(GETKQ, key, "", "")),
+        keys.map((key) => frame(GETKQ, key, "", "", null, null, kwargs)),
         (response) => {
           if (response.header.status !== SUCCESS) return;
           try {
@@ -970,6 +1028,7 @@ export class Base {
         },
         () => this.raisePipelineClosed(),
       );
+      this._connectionManager.restoreTimeout();
       if (drain) {
         await new Promise<void>((resolve) => {
           stopped?.addEventListener("abort", () => resolve());

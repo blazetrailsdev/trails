@@ -200,6 +200,10 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
     read. Upstream applies the namespace a second time
     (`vendor/dalli/v5.5.0/lib/dalli/client.rb:1115`), so it never reads the
     value back. The difference is permanent (operator ruling, 2026-12-23).
+- `p_token` and `l_token` are never sent. Upstream writes them as the meta `P`
+  and `L` flags, for a proxy in front of memcached to route on, and the binary
+  protocol has no field for them. Every method accepts them, and rejects a bad
+  one with the upstream `ArgumentError`, but a proxy cannot see them.
 - A negative TTL is sent as a Unix time long past, because the binary protocol's
   expiry is unsigned and memcached would keep the item. The item expires at once,
   as upstream.

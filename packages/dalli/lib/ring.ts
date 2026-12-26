@@ -6,7 +6,7 @@ import { Base } from "./protocol/base.js";
 import { extend } from "@blazetrails/ruby-compat/include";
 import { Threadsafe } from "./options.js";
 
-class Entry {
+export class Entry {
   readonly value: number;
   readonly server: Base;
 
