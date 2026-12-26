@@ -1,6 +1,15 @@
 import * as ts from "typescript-5";
 import { SURFACES, type Surface } from "./config.js";
+import {
+  filterName,
+  isPermitted,
+  matchFilters,
+  tsFilters,
+  type Filter,
+  type TsFilters,
+} from "./controllers.js";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
+import { ExtractCache, filterMacros } from "./extract-cache.js";
 import { LEVELS, isSurfaceDisabled, levelOf, type Level, type ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
@@ -13,9 +22,10 @@ import {
   unusedLines,
   type LevelReport,
 } from "./report.js";
-import { File, Open3 } from "./sibling.js";
+import { Dir, File, Open3 } from "./sibling.js";
 import { extractTestsFromSource } from "./test-compare/extract-ts-core.js";
 import { normalize } from "./test-compare/normalize.js";
+import { compareTemplates } from "./views.js";
 
 interface RubyTest {
   name: string;
@@ -38,18 +48,32 @@ export interface RubyMethod {
   name: string;
   singleton: boolean;
   scope?: boolean;
+  action?: boolean;
   line: number;
 }
 
 interface RubyFile {
   methods: RubyMethod[];
   tests: RubyTest[];
+  filters?: (Filter & { line: number })[];
+  permits?: { name: string; line: number }[];
 }
+
+type TsTests = Record<"titles" | "pending", string[]>;
+
+interface TsPort extends TsFilters {
+  members: TsMember[];
+}
+
+export type Kind =
+  "action" | "filter" | "permitted key" | "method" | "template" | "partial" | "layout" | "helper";
 
 export interface ItemResult {
   name: string;
   line: number;
-  status: "matched" | "missing" | "skipped";
+  status: "matched" | "missing" | "skipped" | "blocked";
+  kind?: Kind;
+  gem?: string;
   interpolated?: boolean;
 }
 
@@ -169,13 +193,54 @@ function candidatesFor(m: RubyMethod): string[] {
   return rubyMethodToTs(m.name) ?? [];
 }
 
-async function readIfExists(file: string): Promise<string | null> {
-  return (await File.isExistAsync(file)) ? File.readAsync(file) : null;
+function tsTests(source: string, tsFile: string): TsTests {
+  const titles = new Set<string>();
+  const pending = new Set<string>();
+  const lines = source.split("\n");
+  const { testCases } = extractTestsFromSource(
+    source,
+    tsFile,
+    undefined,
+    undefined,
+    undefined,
+    () => {},
+  );
+  for (const tc of testCases) {
+    if (!TEST_CALL.test(lines[tc.line - 1] ?? "")) continue;
+    (tc.pending ? pending : titles).add(normalize(tc.description));
+  }
+  return { titles: [...titles], pending: [...pending] };
+}
+
+function controllerItems(info: RubyFile, port: TsFilters): ItemResult[] {
+  const { filters = [], permits = [] } = info;
+  const matched = matchFilters(filters, port.filters);
+  return [
+    ...filters.map((filter, i): ItemResult => ({
+      name: filterName(filter),
+      line: filter.line,
+      kind: "filter",
+      status: matched[i] ? "matched" : "missing",
+    })),
+    ...permits.map(({ name, line }): ItemResult => ({
+      name: `permit ${name}`,
+      line,
+      kind: "permitted key",
+      status: isPermitted(name, port.permits) ? "matched" : "missing",
+    })),
+  ];
+}
+
+function kindOf(level: Level, m: RubyMethod): { kind?: Kind } {
+  if (level === "views") return { kind: "helper" };
+  if (level === "controllers") return { kind: m.action ? "action" : "method" };
+  return {};
 }
 
 export async function compareApp(
-  app: Pick<App, "tsRoot">,
+  { tsRoot, levels }: Pick<App, "tsRoot" | "levels">,
   rubyFiles: Record<string, RubyFile>,
+  cache: ExtractCache = new ExtractCache(),
 ): Promise<FileResult[]> {
   const results: FileResult[] = [];
   for (const [rubyFile, info] of Object.entries(rubyFiles)) {
@@ -183,29 +248,19 @@ export async function compareApp(
       if (info.tests.length === 0) continue;
       let tsFile: string | null = null;
       for (const f of rubyTestFileToTs(rubyFile)) {
-        if (await File.isExistAsync(File.join(app.tsRoot, f))) {
+        if (await File.isExistAsync(File.join(tsRoot, f))) {
           tsFile = f;
           break;
         }
       }
-      const titles = new Set<string>();
-      const pending = new Set<string>();
+      let port: TsTests = { titles: [], pending: [] };
       if (tsFile) {
-        const source = await File.readAsync(File.join(app.tsRoot, tsFile));
-        const lines = source.split("\n");
-        const { testCases } = extractTestsFromSource(
-          source,
-          tsFile,
-          undefined,
-          undefined,
-          undefined,
-          () => {},
-        );
-        for (const tc of testCases) {
-          if (!TEST_CALL.test(lines[tc.line - 1] ?? "")) continue;
-          (tc.pending ? pending : titles).add(normalize(tc.description));
-        }
+        const file = tsFile;
+        const source = await File.readAsync(File.join(tsRoot, file));
+        port = await cache.fetchTs(file, source, () => tsTests(source, file));
       }
+      const titles = new Set(port.titles);
+      const pending = new Set(port.pending);
       const isIn = (t: RubyTest, set: Set<string>): boolean =>
         t.interpolated
           ? [...set].some((title) => interpolationPattern(t.name).test(title))
@@ -231,19 +286,30 @@ export async function compareApp(
       continue;
     }
     const methods = info.methods.filter((m) => candidatesFor(m).length > 0);
-    if (methods.length === 0) continue;
+    const level = levelOf(rubyFile, levels);
     const tsFile = rubyFileToTs(rubyFile);
-    const source = await readIfExists(File.join(app.tsRoot, tsFile));
-    const members = source ? tsDeclaredMembers(source, tsFile) : [];
+    const isFound = await File.isExistAsync(File.join(tsRoot, tsFile));
+    let port: TsPort = { members: [], filters: [], permits: [] };
+    if (isFound) {
+      const source = await File.readAsync(File.join(tsRoot, tsFile));
+      port = await cache.fetchTs(tsFile, source, () => ({
+        members: tsDeclaredMembers(source, tsFile),
+        ...tsFilters(source, tsFile, filterMacros(levels)),
+      }));
+    }
+    const items = methods.map((m): ItemResult => ({
+      name: `${m.owner}${m.singleton ? "." : "#"}${m.name}`,
+      line: m.line,
+      ...kindOf(level, m),
+      status: isPorted(m, port.members) ? "matched" : "missing",
+    }));
+    if (level === "controllers") items.push(...controllerItems(info, port));
+    if (items.length === 0) continue;
     results.push({
       rubyFile,
-      tsFile: source ? tsFile : null,
+      tsFile: isFound ? tsFile : null,
       surface: "api",
-      items: methods.map((m) => ({
-        name: `${m.owner}${m.singleton ? "." : "#"}${m.name}`,
-        line: m.line,
-        status: isPorted(m, members) ? "matched" : "missing",
-      })),
+      items,
       extra: [],
     });
   }
@@ -257,8 +323,21 @@ const LOAD_EXTRACTOR = [
 ].join("; ");
 
 export async function extractRuby(
-  rubyRoot: string,
+  { rubyRoot, levels }: Pick<App, "rubyRoot" | "levels">,
+  cache: ExtractCache = new ExtractCache(),
   ruby = "ruby",
+): Promise<Record<string, RubyFile>> {
+  const files = (await Dir.globAsync("{app,lib,test}/**/*.rb", 0, { base: rubyRoot })).sort();
+  const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
+  return cache.fetch("ruby", Object.fromEntries(files.map((f, i) => [f, sources[i]])), (missed) =>
+    parseRuby(missed, filterMacros(levels), ruby),
+  );
+}
+
+async function parseRuby(
+  sources: Record<string, string>,
+  macros: readonly string[],
+  ruby: string,
 ): Promise<Record<string, RubyFile>> {
   const extractor = File.join(import.meta.dirname, "extract-ruby-app.rb");
   const [out, err, status] = await Open3.capture3(
@@ -266,7 +345,8 @@ export async function extractRuby(
     "-e",
     LOAD_EXTRACTOR,
     extractor,
-    rubyRoot,
+    ...macros,
+    { stdinData: JSON.stringify(sources) },
   ).catch((error: Error) => {
     throw new ParityError(`ruby >= 3.3 is needed to read the Rails app: ${error.message}`);
   });
@@ -347,9 +427,12 @@ export async function main(app: App, args: string[]): Promise<number> {
   if (!(await File.isDirectoryAsync(app.rubyRoot))) {
     throw new ParityError(`the Rails app ${app.rubyRoot} is not a directory`);
   }
-  const rubyFiles = await extractRuby(app.rubyRoot);
+  const cache = await ExtractCache.open(app);
+  const rubyFiles = await extractRuby(app, cache);
   for (const rubyFile of Object.keys(rubyFiles)) levelOf(rubyFile, levels);
-  const report = buildReport(name, levels, surfaces, await compareApp(app, rubyFiles));
+  const results = [...(await compareApp(app, rubyFiles, cache)), ...(await compareTemplates(app))];
+  await cache.save();
+  const report = buildReport(name, levels, surfaces, results);
   if (only !== undefined) {
     const level = report.levels[only];
     if (!level) throw new ParityError(`the ${only} level is not in the surfaces run`);

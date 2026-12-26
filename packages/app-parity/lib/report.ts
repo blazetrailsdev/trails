@@ -1,4 +1,4 @@
-import type { FileResult, ItemResult } from "./app-compare.js";
+import type { FileResult, ItemResult, Kind } from "./app-compare.js";
 import type { Surface } from "./config.js";
 import {
   LEVELS,
@@ -37,6 +37,13 @@ export interface LevelReport extends Totals {
   files: FileReport[];
   items: ReportItem[];
 }
+
+const HEADINGS: { [K in Kind]?: string } = {
+  template: "templates",
+  partial: "partials",
+  layout: "layouts",
+  helper: "helpers",
+};
 
 export interface Report {
   schemaVersion: 1;
@@ -138,13 +145,14 @@ export function levelLine(name: string, level: Level, report: LevelReport): stri
   }
   const files = report.files.filter((f) => f.total > 0);
   const ported = files.filter((f) => f.tsFile !== null).length;
-  const skipped = report.items.filter(
-    (i) => i.status === "skipped" && i.excluded === undefined,
-  ).length;
+  const count = (status: ItemResult["status"]): number =>
+    report.items.filter((i) => i.status === status && i.excluded === undefined).length;
+  const [skipped, blocked] = [count("skipped"), count("blocked")];
   return [
     `${name} ${level}: ${report.matched}/${report.total} (${formatPct(report.score)})`,
     `${ported}/${files.length} files ported`,
     ...(skipped > 0 ? [`${skipped} of the rest skipped`] : []),
+    ...(blocked > 0 ? [`${blocked} of the rest blocked`] : []),
     `${report.excluded} excluded`,
   ].join(", ");
 }
@@ -161,20 +169,46 @@ export function overallLine({ name, overall }: Report): string {
   return `${name} overall: ${matched}/${total} (${formatPct(score)}), ${excluded} excluded, strict ${formatPct(strict)}`;
 }
 
+function kindCounts(items: readonly ReportItem[]): string {
+  const counts = [...new Set(items.map((i) => i.kind))].map((kind) => {
+    const { matched, total } = totalsOf(items.filter((i) => i.kind === kind));
+    return `${kind}s ${matched}/${total}`;
+  });
+  return counts.length > 1 ? ` (${counts.join(", ")})` : "";
+}
+
 export function drilldown(report: LevelReport, isIncompleteOnly: boolean): string[] {
-  return report.files.flatMap((file) => {
+  const headed = report.items.filter((i) => i.kind !== undefined && i.kind in HEADINGS);
+  const files = (kind?: Kind): FileReport[] =>
+    report.files.filter((f) => headed.find((i) => i.rubyFile === f.rubyFile)?.kind === kind);
+  return [
+    ...fileLines(report, files(), isIncompleteOnly),
+    ...(Object.keys(HEADINGS) as Kind[]).flatMap((kind) => {
+      const lines = fileLines(report, files(kind), isIncompleteOnly);
+      const { matched, total } = totalsOf(headed.filter((i) => i.kind === kind));
+      return lines.length === 0 ? [] : [`  ${HEADINGS[kind]}: ${matched}/${total}`, ...lines];
+    }),
+  ];
+}
+
+function fileLines(
+  report: LevelReport,
+  files: readonly FileReport[],
+  isIncompleteOnly: boolean,
+): string[] {
+  return files.flatMap((file) => {
     const { rubyFile, tsFile, matched, total, excluded, extra } = file;
-    const open = report.items.filter(
-      (i) => i.rubyFile === rubyFile && (i.excluded !== undefined || i.status !== "matched"),
-    );
+    const items = report.items.filter((i) => i.rubyFile === rubyFile);
+    const open = items.filter((i) => i.excluded !== undefined || i.status !== "matched");
     if (isIncompleteOnly && open.length === 0 && extra.length === 0) return [];
     const note = excluded > 0 ? `, ${excluded} excluded` : "";
     return [
-      `  ${rubyFile} → ${tsFile ?? "(no TS file)"}: ${matched}/${total}${note}`,
+      `  ${rubyFile} → ${tsFile ?? "(no TS file)"}: ${matched}/${total}${kindCounts(items)}${note}`,
       ...open.map((i) => {
         const notes = [
           ...(i.interpolated ? [" [interpolated]"] : []),
           ...(i.status === "skipped" ? [" [skipped]"] : []),
+          ...(i.status === "blocked" ? [` [blocked: trails has no port of the ${i.gem} gem]`] : []),
           ...(i.excluded !== undefined ? [` [excluded: ${i.excluded}]`] : []),
         ];
         return `      - ${i.name} (${rubyFile}:${i.line})${notes.join("")}`;

@@ -20,7 +20,7 @@ export const { File } = (await rubyCompat(
   "file",
 )) as typeof import("../../ruby-compat/lib/file.js");
 
-export const { getPath } = (await rubyCompat(
+export const { getFs, getPath } = (await rubyCompat(
   "fs-adapter",
 )) as typeof import("../../ruby-compat/lib/fs-adapter.js");
 
@@ -31,5 +31,9 @@ export const { Open3 } = (await rubyCompat(
 export const { rbArgv, setExitCode, stderr } = (await rubyCompat(
   "process-adapter",
 )) as typeof import("../../ruby-compat/lib/process-adapter.js");
+
+export const { Digest } = (await rubyCompat(
+  "digest",
+)) as typeof import("../../ruby-compat/lib/digest.js");
 
 export const { Dir } = (await rubyCompat("dir")) as typeof import("../../ruby-compat/lib/dir.js");

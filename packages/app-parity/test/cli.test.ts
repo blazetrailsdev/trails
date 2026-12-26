@@ -5,9 +5,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { compareApp, extractRuby, main } from "../lib/app-compare.js";
-import { resolveLevels } from "../lib/levels.js";
-import { findConfigFile, loadApp, resolveApp } from "../lib/load-config.js";
-import { buildReport, type Report } from "../lib/report.js";
+import { ExtractCache, cacheFile } from "../lib/extract-cache.js";
+import { resolveLevels, type LevelsConfig } from "../lib/levels.js";
+import { findConfigFile, loadApp, resolveApp, type App } from "../lib/load-config.js";
+import { buildReport, type LevelReport, type Report } from "../lib/report.js";
 
 const PORT = path.join(import.meta.dirname, "fixtures/port");
 const app = () => loadApp(path.join(PORT, "parity.config.ts"));
@@ -23,6 +24,28 @@ function captured(): string[] {
   const lines: string[] = [];
   vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
   return lines;
+}
+
+async function write(dir: string, files: Record<string, string>): Promise<void> {
+  for (const [file, source] of Object.entries(files)) {
+    await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
+    await writeFile(path.join(dir, file), source);
+  }
+}
+
+async function withApp(
+  files: Record<string, string>,
+  config: LevelsConfig,
+  body: (app: App, dir: string) => Promise<void>,
+): Promise<void> {
+  const dir = await mkdtemp(path.join(tmpdir(), "app-parity-"));
+  const levels = resolveLevels(config);
+  try {
+    await write(dir, files);
+    await body({ name: "app", rubyRoot: `${dir}/rails`, tsRoot: `${dir}/port`, levels }, dir);
+  } finally {
+    await rm(dir, { recursive: true });
+  }
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -170,7 +193,7 @@ describe("trails-parity", () => {
   it.runIf(hasRuby && existsSync(WRITEBOOK.rubyRoot))(
     "puts every item of writebook in one level",
     async () => {
-      const results = await compareApp(WRITEBOOK, await extractRuby(WRITEBOOK.rubyRoot));
+      const results = await compareApp(WRITEBOOK, await extractRuby(WRITEBOOK));
       const { levels, overall } = buildReport(
         WRITEBOOK.name,
         WRITEBOOK.levels,
@@ -187,6 +210,177 @@ describe("trails-parity", () => {
       expect(overall.total).toBe(extracted.length);
     },
   );
+
+  it.runIf(hasRuby)("counts actions, filters and permitted keys of a controller", async () => {
+    const files = {
+      "rails/app/controllers/books_controller.rb": `class BooksController < ApplicationController
+  before_action :set_book, :check!, only: %i[ show bulk_edit ]
+  before_action :set_user, except: :index, if: :signed_in?
+  skip_before_action :verify, if: -> { api? }
+  around_action { |_, action| action.call }
+  after_action AuditLog
+  rate_limit to: 10, only: :create
+  def index; end
+  def show; end
+  def helper; end
+  private :helper
+  private def secret; end
+  def bulk_edit; end
+  private
+    def book_params = params.require(:book).permit(:title, :sub_title, tags: [], meta: {}, author: [:name])
+    def page_params = params.expect(page: [:body, notes: [[:text]]])
+    def set_book; end
+end
+`,
+      "port/app/controllers/books-controller.ts": `export class BooksController extends ApplicationController {
+  static {
+    this.beforeAction(":setBook", ":checkBang", { only: ["bulkEdit", "show"] });
+    this.beforeAction(":setUser", { except: ["index", "show"], if: ":isSignedIn" });
+    this.skipBeforeAction(":verify", { if: () => this.isApi() });
+    this.aroundAction(async (_, action) => action());
+    this.afterAction(AuditLog);
+    this.rateLimit({ to: 10, only: "create" });
+  }
+  index() {}
+  helper() {}
+  bulkEdit() {}
+  private bookParams() {
+    return (this.params.require("book") as Parameters).permit("title", { tags: [], meta: {}, author: ["name"] });
+  }
+  private pageParams() { return this.params.expect({ page: ["body", { notes: [["text"]] }] }); }
+}
+`,
+    };
+    await withApp(files, { controllers: { filters: ["rate_limit"] } }, async (app) => {
+      const [{ items }] = await compareApp(app, await extractRuby(app));
+      const found = Object.fromEntries(items.map((i) => [`${i.kind} ${i.name}`, i.status]));
+      expect(found).toEqual({
+        "action BooksController#index": "matched",
+        "action BooksController#show": "missing",
+        "action BooksController#bulk_edit": "matched",
+        "method BooksController#helper": "matched",
+        "method BooksController#secret": "missing",
+        "method BooksController#book_params": "matched",
+        "method BooksController#page_params": "matched",
+        "method BooksController#set_book": "missing",
+        "filter before_action :set_book, only: [show, bulk_edit]": "matched",
+        "filter before_action :check!, only: [show, bulk_edit]": "matched",
+        "filter before_action :set_user, except: [index], if: [signed_in?]": "missing",
+        "filter skip_before_action :verify, if: …": "matched",
+        "filter around_action { }": "matched",
+        "filter after_action AuditLog": "matched",
+        "filter rate_limit, only: [create]": "matched",
+        "permitted key permit book[title]": "matched",
+        "permitted key permit book[sub_title]": "missing",
+        "permitted key permit book[tags][]": "matched",
+        "permitted key permit book[meta]{}": "matched",
+        "permitted key permit book[author][name]": "matched",
+        "permitted key permit page[body]": "matched",
+        "permitted key permit page[notes][][text]": "matched",
+      });
+      const [bare] = await compareApp(app, await extractRuby({ ...app, levels: resolveLevels() }));
+      expect(bare.items).toHaveLength(items.length - 1);
+    });
+  });
+
+  it.runIf(hasRuby)(
+    "lists templates, partials, layouts and helpers of the views level",
+    async () => {
+      const lines = captured();
+      const files = {
+        "rails/app/views/user_books/show_all.html.erb": "",
+        "rails/app/views/user_books/index.json.jbuilder": "",
+        "rails/app/views/user_books/feed.atom.builder": "",
+        "rails/app/views/user_books/old.html.haml": "",
+        "rails/app/views/user_books/logo.svg": "",
+        "rails/app/views/user_books/_side_bar.turbo_stream.erb": "",
+        "rails/app/views/layouts/application.html.erb": "",
+        "rails/app/helpers/books_helper.rb": "module BooksHelper\n  def cover; end\nend\n",
+        "port/app/views/user-books/show-all.html.tse": "",
+        "port/app/views/user-books/index.json.ts": "",
+        "port/app/views/user-books/_side-bar.turbo_stream.tse": "",
+        "port/app/helpers/books-helper.ts": "export const BooksHelper = { cover() {} };",
+      };
+      await withApp(files, {}, async (app) => {
+        await main(app, ["--level", "views"]);
+        expect(lines.splice(0)).toEqual([
+          "app views: 4/7 (57.1%), 4/7 files ported, 1 of the rest blocked, 0 excluded",
+          "  templates: 2/4",
+          "  app/views/user_books/feed.atom.builder → (no TS file): 0/1",
+          "      - feed.atom.builder (app/views/user_books/feed.atom.builder:1)",
+          "  app/views/user_books/index.json.jbuilder → app/views/user-books/index.json.ts: 1/1",
+          "  app/views/user_books/old.html.haml → (no TS file): 0/1",
+          "      - old.html.haml (app/views/user_books/old.html.haml:1) [blocked: trails has no port of the haml gem]",
+          "  app/views/user_books/show_all.html.erb → app/views/user-books/show-all.html.tse: 1/1",
+          "  partials: 1/1",
+          "  app/views/user_books/_side_bar.turbo_stream.erb → app/views/user-books/_side-bar.turbo_stream.tse: 1/1",
+          "  layouts: 0/1",
+          "  app/views/layouts/application.html.erb → (no TS file): 0/1",
+          "      - application.html.erb (app/views/layouts/application.html.erb:1)",
+          "  helpers: 1/1",
+          "  app/helpers/books_helper.rb → app/helpers/books-helper.ts: 1/1",
+        ]);
+        const levels = resolveLevels({ views: { extensions: { haml: "tse", erb: "vue" } } });
+        await main({ ...app, levels }, ["--level", "views", "--json"]);
+        const { views } = (JSON.parse(lines[0]) as { levels: { views: LevelReport } }).levels;
+        const missing = views.items.filter((i) => i.status !== "matched");
+        expect(missing.map((i) => `${i.name} ${i.status}`)).toEqual([
+          "application.html.erb missing",
+          "_side_bar.turbo_stream.erb missing",
+          "feed.atom.builder missing",
+          "old.html.haml missing",
+          "show_all.html.erb missing",
+        ]);
+      });
+    },
+  );
+
+  it.runIf(hasRuby)("parses again only the files that changed", async () => {
+    const files = {
+      "rails/app/models/a.rb": "class A\n  def a; end\nend\n",
+      "rails/app/models/b.rb": "class B\n  def b; end\nend\n",
+      "rails/test/models/a_test.rb": 'test "é" do end\n',
+      "port/app/models/a.ts": "export class A { a() {} }",
+      "port/app/models/b.ts": "export class B { b() {} }",
+      "port/test/models/a.test.ts": 'it("é", () => {});\n',
+    };
+    await withApp(files, {}, async (app, dir) => {
+      const run = async (levels = app.levels): Promise<string[]> => {
+        const cache = await ExtractCache.open({ ...app, levels });
+        const results = await compareApp(app, await extractRuby(app, cache), cache);
+        await cache.save();
+        expect(results.flatMap((r) => r.items).map((i) => i.status)).toEqual(
+          Array(3).fill("matched"),
+        );
+        return cache.parsed;
+      };
+      expect(await run()).toHaveLength(6);
+      expect(existsSync(path.join(dir, "port/tmp/cache/app-parity.json"))).toBe(true);
+      expect(await run()).toEqual([]);
+      const cache = await ExtractCache.open(app);
+      expect(Object.keys(await extractRuby(app, cache, "no-such-ruby"))).toHaveLength(3);
+      await write(dir, { "rails/app/models/a.rb": "class A\n  # A\n  def a; end\nend\n" });
+      expect(await run()).toEqual(["app/models/a.rb"]);
+      await write(dir, { "port/app/models/b.ts": "export class B { c() {} b() {} }" });
+      expect(await run()).toEqual(["app/models/b.ts"]);
+      expect(await run(resolveLevels({ controllers: { filters: ["audit"] } }))).toHaveLength(6);
+      await write(dir, { "port/tmp/cache/app-parity.json": "{" });
+      expect(await run()).toHaveLength(6);
+    });
+  });
+
+  it("keeps the cache in the git common dir, which worktrees share", async () => {
+    const files = {
+      "repo/.git/worktrees/w/commondir": "../..\n",
+      "w/.git": "gitdir: ../repo/.git/worktrees/w\n",
+    };
+    await withApp(files, {}, async (_, dir) => {
+      const file = await cacheFile(path.join(dir, "repo/app"));
+      expect(path.dirname(file)).toBe(path.join(dir, "repo/.git/parity-cache/app"));
+      expect(await cacheFile(path.join(dir, "w/app"))).toBe(file);
+      expect(await cacheFile(path.join(dir, "w/other"))).not.toBe(file);
+    });
+  });
 
   it("fails on a floor it would not check", async () => {
     const run = async (...args: string[]) => main(await app(), args);
@@ -212,7 +406,7 @@ describe("trails-parity", () => {
         'describeIfRedis("A", () => {\n  it("works", () => {});\n});\n',
       );
       const ruby = { "test/a_test.rb": { methods: [], tests: [{ name: "works", line: 1 }] } };
-      expect(await compareApp({ tsRoot: dir }, ruby)).toMatchObject([
+      expect(await compareApp({ tsRoot: dir, levels: resolveLevels() }, ruby)).toMatchObject([
         { surface: "tests", items: [{ name: "works", status: "matched" }] },
       ]);
     } finally {
@@ -221,7 +415,9 @@ describe("trails-parity", () => {
   });
 
   it("fails with one line when Ruby or the Rails app is missing", async () => {
-    await expect(extractRuby(PORT, "no-such-ruby")).rejects.toThrow(/^ruby >= 3\.3 is needed.*$/);
+    await expect(extractRuby(await app(), undefined, "no-such-ruby")).rejects.toThrow(
+      /^ruby >= 3\.3 is needed.*$/,
+    );
     await expect(main({ ...(await app()), rubyRoot: "/no/such/app" }, [])).rejects.toThrow(
       "the Rails app /no/such/app is not a directory",
     );
