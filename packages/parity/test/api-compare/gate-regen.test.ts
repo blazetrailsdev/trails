@@ -3,7 +3,7 @@ import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
 import { createHash } from "crypto";
-import { rubyApiInputs } from "../../lib/api-compare/build-freshness.js";
+import { rubyApiInputs, sourceDigest } from "../../lib/api-compare/build-freshness.js";
 import {
   NO_REGEN_FLAG,
   REGEN_SKIP_ENV,
@@ -89,6 +89,51 @@ describe("artifactIsStale", () => {
   it("is false when the artifact does not exist — the caller has a better error", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "gate-regen-"));
     expect(await artifactIsStale(path.join(dir, "absent.json"))).toBe(false);
+  });
+});
+
+describe("artifactIsStale beside the ts-api.json it was derived from", () => {
+  const derived = async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "gate-regen-"));
+    const srcDir = path.join(dir, "letter-opener/lib");
+    await fs.mkdir(path.join(srcDir, "templates"), { recursive: true });
+    await fs.writeFile(path.join(srcDir, "message.ts"), "export class Message {}\n");
+    const roots = [{ dir: "letter-opener", srcDir, distDir: dir, configPath: dir }];
+    const manifest = path.join(dir, "ts-api.json");
+    await fs.writeFile(`${manifest}.sources`, await sourceDigest(roots));
+    await fs.writeFile(manifest, "{}");
+    const artifact = path.join(dir, "call-mismatches.json");
+    await fs.writeFile(artifact, "{}");
+    const longAgo = new Date(Date.now() - 86_400_000);
+    for (const file of [manifest, artifact]) await fs.utimes(file, longAgo, longAgo);
+    return { srcDir, manifest, artifact, stale: () => artifactIsStale(artifact, roots) };
+  };
+
+  it("is false after a file that is no compared source is written into a source directory", async () => {
+    const { srcDir, stale } = await derived();
+    await fs.writeFile(path.join(srcDir, "templates/default.html.tse.js"), "export {};\n");
+    await fs.writeFile(path.join(srcDir, "notes.md"), "notes\n");
+    expect(await stale()).toBe(false);
+  });
+
+  for (const [change, apply] of Object.entries({
+    edited: (dir: string) => fs.writeFile(path.join(dir, "message.ts"), "export class Mail {}\n"),
+    added: (dir: string) => fs.writeFile(path.join(dir, "added.ts"), "export {};\n"),
+    renamed: (dir: string) => fs.rename(path.join(dir, "message.ts"), path.join(dir, "mail.ts")),
+    deleted: (dir: string) => fs.rm(path.join(dir, "message.ts")),
+  }))
+    it(`is true once a compared source is ${change}`, async () => {
+      const { srcDir, stale } = await derived();
+      expect(await stale()).toBe(false);
+      await apply(srcDir);
+      expect(await stale()).toBe(true);
+    });
+
+  it("is true for an artifact derived from an earlier ts-api.json than the one beside it", async () => {
+    const { manifest, stale } = await derived();
+    const now = new Date();
+    await fs.utimes(manifest, now, now);
+    expect(await stale()).toBe(true);
   });
 });
 

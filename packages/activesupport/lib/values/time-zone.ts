@@ -333,29 +333,8 @@ export class TimeZone {
   }
 
   /**
-   * `at(*args)` (time_zone.rb:378-380): `Time.at(*args).utc.in_time_zone(self)`.
-   *
-   *   Time.zone.at(946684800.0)           # => Fri, 31 Dec 1999 14:00:00 HST -10:00
-   *   Time.at(946684800, 123456.789).nsec # => 123456789
-   *
-   * `getutc` is Ruby's `Time#utc` on an immutable receiver (trails' `::Time`
-   * has no in-place conversion), and `toTime().toInstant()` is the instant a
-   * `TimeWithZone` holds where Ruby's `in_time_zone` takes the `::Time` itself.
-   *
-   * @missingRailsCall in_time_zone — PERMANENT: `Time.at(*args).utc.in_time_zone(self)`
-   *   (time_zone.rb:379-381) round-trips through the `Time` core-ext to land in
-   *   `self`; trails builds the `TimeWithZone` directly from the epoch instant,
-   *   and `in_time_zone`'s own `TimeZone` arm is that same constructor call
-   *   (core-ext/date-and-time/zones.ts `timeWithZone`). Routing through it would
-   *   close a `values/time-zone` -> `zones` -> `values/time-zone` module cycle
-   *   (zones.ts:17 imports `TimeZone` from this file, and `timeWithZone` is not
-   *   exported), which ESM cannot express — for no behavioural difference.
-   * @missingRailsCall utc — PERMANENT. `Time.at(*args).utc` (time_zone.rb:379-381). trails'
-   *   `at` reaches the same instant through `Time#getutc` (packages/date
-   *   time.ts:783) — ruby/time's own `utc`/`getutc` pair — because the ported
-   *   `Time` is immutable and carries no in-place `utc`. Pre-existing: surfaced
-   *   only once `DateTime#utc` (date_time/calculations.rb:184) was ported and
-   *   `utc` entered the population.
+   * @missingRailsCall in_time_zone — PERMANENT
+   * @missingRailsCall utc — PERMANENT
    */
   at(
     seconds: number | bigint | Rational,

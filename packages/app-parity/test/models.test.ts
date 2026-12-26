@@ -16,10 +16,8 @@ async function macros(source: string): Promise<unknown[]> {
   const dir = await mkdtemp(path.join(tmpdir(), "app-parity-models-"));
   try {
     await mkdir(path.join(dir, "app/models"), { recursive: true });
-    await writeFile(
-      path.join(dir, "app/models/post.rb"),
-      `class Post < ApplicationRecord\n${source}\nend\n`,
-    );
+    const post = `class Post < ApplicationRecord\n${source}\nend\n`;
+    await writeFile(path.join(dir, "app/models/post.rb"), post);
     const { models } = (await extractRuby(dir))["app/models/post.rb"];
     return models!.Post.map(({ macro, name, options }) => [macro, name, options]);
   } finally {

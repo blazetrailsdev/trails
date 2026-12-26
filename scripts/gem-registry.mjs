@@ -7,10 +7,7 @@ import { SOURCES } from "../vendor/sources.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REGISTRY = "packages/app-parity/lib/gem-registry.json";
-
 const RAILS = "rails";
-const META_PACKAGE = "packages/trails";
-
 const INTERPRETER = "ruby";
 
 function gemOf(source, pkg) {
@@ -25,10 +22,8 @@ function versionOf(ref, gem) {
 
 async function manifests() {
   const found = [];
-  const examples = (await readdir(path.join(ROOT, "examples"))).map(
-    (e) => `examples/${e}/packages`,
-  );
-  for (const parent of ["packages", ...examples.sort()]) {
+  const examples = (await readdir(path.join(ROOT, "examples"))).sort();
+  for (const parent of ["packages", ...examples.map((e) => `examples/${e}/packages`)]) {
     for (const name of (await readdir(path.join(ROOT, parent)).catch(() => [])).sort()) {
       const dir = `${parent}/${name}`;
       const text = await readFile(path.join(ROOT, dir, "package.json"), "utf8").catch(() => null);
@@ -63,7 +58,7 @@ export async function gemRegistry() {
   };
   for (const manifest of await manifests()) {
     const short = path.basename(manifest.dir);
-    if (manifest.dir === META_PACKAGE) {
+    if (manifest.dir === "packages/trails") {
       add(RAILS, manifest, RAILS, SOURCES.find((s) => s.name === RAILS).origin.ref);
     }
     for (const { source: name, ref } of manifest.mirrors ?? []) {

@@ -31,7 +31,6 @@ export interface GemRegistry {
 }
 
 export interface GemResult {
-  kind: "dep";
   gem: string;
   version: string | null;
   direct: boolean;
@@ -97,7 +96,6 @@ export function classifyGems(lockfile: Lockfile, { ported, notNeeded }: GemRegis
   const classify = (gem: string): GemResult => {
     const version = gems.get(gem)?.version ?? null;
     const row = {
-      kind: "dep" as const,
       gem,
       version,
       direct: direct.has(gem),

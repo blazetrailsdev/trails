@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCallSummariesFromLogs } from "../../lib/sync-stats/parse-call-summaries.js";
+import { parseCallSummariesFromLogs } from "../../lib/sync-stats/trailmap/parse-call-summaries.js";
 
 // The tail of a `compare.ts --calls` run: the grand-total block, where both
 // advisory summaries are printed once for the whole repo.

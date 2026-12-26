@@ -87,19 +87,9 @@ describe("deps", () => {
   it.runIf(existsSync(CAMPFIRE))("covers Campfire's lockfile", async () => {
     const rows = await compareGems(CAMPFIRE);
     const status = Object.fromEntries(rows.map((r) => [r.gem, r.status]));
-    for (const gem of [
-      "addressable",
-      "geared_pagination",
-      "jwt",
-      "web-push",
-      "rails_autolink",
-      "useragent",
-      "platform_agent",
-      "surfguard",
-      "lexxy",
-      "rqrcode",
-      "jbuilder",
-    ]) {
+    const ported =
+      "addressable geared_pagination jwt web-push rails_autolink useragent platform_agent surfguard lexxy rqrcode jbuilder";
+    for (const gem of ported.split(" ")) {
       expect([gem, status[gem]]).toEqual([gem, "ported"]);
     }
     expect(rows.filter((r) => r.status === "unported").map((r) => r.gem)).toEqual(["kredis"]);

@@ -9,9 +9,7 @@ const block = (body: string): string => `/**\n * ${body}\n */`;
 
 describe("suppressedArgCallsIn", () => {
   it("returns the tagged calls", () => {
-    expect(
-      suppressedArgCallsIn(block(`${TAG} new — PERMANENT: a JS Map takes no capacity.`)),
-    ).toEqual(["new"]);
+    expect(suppressedArgCallsIn(block(`${TAG} new — PERMANENT`))).toEqual(["new"]);
   });
 
   it("returns nothing for an untagged comment", () => {
@@ -36,18 +34,22 @@ describe("suppressedArgCallsIn", () => {
     );
   });
 
-  it("accepts a CONVERGEABLE claim", () => {
-    expect(
-      suppressedArgCallsIn(block(`${TAG} where — CONVERGEABLE: pending the scope port.`)),
-    ).toEqual(["where"]);
+  it("accepts a CONVERGEABLE claim that names its story", () => {
+    expect(suppressedArgCallsIn(block(`${TAG} where — CONVERGEABLE port-scope`))).toEqual([
+      "where",
+    ]);
+  });
+
+  it("rejects a claim followed by prose", () => {
+    expect(() => suppressedArgCallsIn(block(`${TAG} new — PERMANENT: no capacity.`))).toThrow(
+      /is malformed.*PERMANENT is followed by prose/,
+    );
   });
 });
 
 describe("suppressedArgReasonsIn", () => {
   it("maps each suppressed call to the reason that justified it", () => {
-    expect(
-      suppressedArgReasonsIn(block(`${TAG} new — PERMANENT: a JS Map takes no capacity.`)),
-    ).toEqual({ new: "PERMANENT: a JS Map takes no capacity." });
+    expect(suppressedArgReasonsIn(block(`${TAG} new — PERMANENT`))).toEqual({ new: "PERMANENT" });
   });
 
   it("returns nothing for an untagged comment", () => {

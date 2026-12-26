@@ -145,11 +145,10 @@ class AppVisitor < Prism::Visitor
   end
 
   def visit_call_node(node)
-    if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-      if @declaring && @singleton.zero? && MacroCall.match?(node.name)
-        @models[@owners.join("::")].concat(MacroCall.new(node).rows)
-        return without_macros { visit_listed_call(node) { super } }
-      end
+    on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+    if on_self && @declaring && @singleton.zero? && MacroCall.match?(node.name)
+      @models[@owners.join("::")].concat(MacroCall.new(node).rows)
+      return without_macros { visit_listed_call(node) { super } }
     end
     visit_listed_call(node) { super }
   end

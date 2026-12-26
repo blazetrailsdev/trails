@@ -21,6 +21,7 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { ROOT_DIR, ROOT_PACKAGE_DIRS, ROOT_PACKAGE_NAME } from "./config.js";
 import { TAG, parseJsdoc } from "./build.js";
+import { RECEIPT_SHAPES } from "./missing-rails-call-tags.js";
 import { COMMITTED_TS_FILES, walkPackageTsFiles, walkTsFiles } from "./ts-file-walk.js";
 
 export const description = "enforce the @missingRailsCall empty-reason contract";
@@ -75,6 +76,24 @@ export function lintBareConvergeable(fileName: string, text: string): string[] {
   return errors;
 }
 
+/** The `@noRailsEquivalent` tags of a source file that claim neither `PERMANENT` nor `CONVERGEABLE`. */
+export function lintClaimless(fileName: string, text: string): string[] {
+  const claimless =
+    /^\s*(?:\/\*\*|\*) {0,2}@noRailsEquivalent\b(?!\s+(?:PERMANENT|CONVERGEABLE)\b)/;
+  return text.split("\n").flatMap((line, i) => {
+    if (!claimless.test(line)) return [];
+    return [`@noRailsEquivalent states no claim: ${fileName}:${i + 1}. ${RECEIPT_SHAPES}.`];
+  });
+}
+
+const RUBY_COMPAT_PROSE_RECEIPTS = 1348;
+
+/** How many `@noRailsEquivalent PERMANENT` receipts of `text` have prose after the token. */
+export function proseReceipts(text: string): number {
+  const prose = /@noRailsEquivalent PERMANENT\b(?![\s.]*(?:\*\/|\n[\s*]*(?:@|\n|\*\/)))/g;
+  return [...text.matchAll(prose)].length;
+}
+
 /** Run `parseJsdoc`'s empty-reason check over one file's JSDoc blocks, and
  *  return the resulting error messages. Each block is parsed independently so
  *  one bare tag doesn't hide the rest of the file. */
@@ -99,15 +118,24 @@ export async function main(_argv: string[] = []): Promise<number> {
   // Sequential: the tree is ~3k files, and fanning every read out at once
   // risks EMFILE for no measurable win (the whole pass is ~1s).
   const errors: string[] = [];
+  let prose = 0;
   for (const abs of files) {
     const rel = path.relative(ROOT_DIR, abs);
     const text = await fs.readFile(abs, "utf-8");
     errors.push(...lintFileText(rel, text), ...lintBareConvergeable(rel, text));
+    if (/^(?:packages\/[^/]+\/)?lib\//.test(rel)) errors.push(...lintClaimless(rel, text));
+    if (rel.startsWith("packages/ruby-compat/lib/")) prose += proseReceipts(text);
+  }
+  if (ROOT_PACKAGE_NAME === undefined && prose !== RUBY_COMPAT_PROSE_RECEIPTS) {
+    errors.push(
+      `ruby-compat has ${prose} PERMANENT receipts with prose, not ${RUBY_COMPAT_PROSE_RECEIPTS}: ` +
+        "make a new one bare, or lower RUBY_COMPAT_PROSE_RECEIPTS to the count.",
+    );
   }
   if (errors.length > 0) {
     for (const error of errors) console.error(`parity:api:reasons: ${error}`);
     console.error(
-      `parity:api:reasons: ${errors.length} tag(s) without a reason — see the empty-reason ` +
+      `parity:api:reasons: ${errors.length} receipt error(s) — see the empty-reason ` +
         "contract in the tasks repo's archive/trails-docs/infrastructure/api-build-stub-generation-plan.md.",
     );
     return 1;

@@ -8,6 +8,7 @@ import {
   dimensionOf,
   gate,
   parseNameStatus,
+  receiptsUnjudged,
   rises,
   type Row,
 } from "../../lib/api-compare/lint-naming-shape.js";
@@ -138,4 +139,11 @@ describe("gate", () => {
     expect(await run("M\tdocs/parity-gates.md\n", ensureBuild)).toContain("OK (0 changed file(s)");
     expect(ensureBuild).not.toHaveBeenCalled();
   });
+});
+
+it("receiptsUnjudged keeps the base's receipts, without their prose", () => {
+  const base = "/**\n * @noRailsEquivalent PERMANENT — a\n *   b\n * @internal\n */";
+  expect(receiptsUnjudged(base)).toMatch(
+    /^\/\*\*\n \* @noRailsEquivalent PERMANENT \n \* @internal/,
+  );
 });

@@ -9,7 +9,7 @@
  *
  * RFC 0121 settles it: `@internal` keeps its TypeDoc meaning, and where the
  * member has no Rails-private counterpart it must ALSO carry
- * `@noRailsEquivalent <reason>`. That tag wins in the extractor
+ * `@noRailsEquivalent <receipt>`. That tag wins in the extractor
  * (`internalJsDocTagApplies`), so the member re-enters the measured surface and
  * is scored `Allowed` — PERMANENT or CONVERGEABLE — instead of vanishing.
  *

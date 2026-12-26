@@ -1,10 +1,5 @@
-import {
-  DEFAULT_SURFACES,
-  SURFACES,
-  isAppParityConfig,
-  type AppParityConfig,
-  type Surface,
-} from "./config.js";
+import { isAppParityConfig, type AppParityConfig } from "./config.js";
+import { resolveLevels, type ResolvedLevels, type SurfaceAlias } from "./levels.js";
 import { ParityError } from "./parity-error.js";
 import { File, getPath } from "./sibling.js";
 
@@ -12,7 +7,9 @@ export interface App {
   name: string;
   rubyRoot: string;
   tsRoot: string;
-  surfaces: readonly Surface[];
+  levels: ResolvedLevels;
+  surfaces?: readonly SurfaceAlias[];
+  apiFloor?: number;
 }
 
 export async function findConfigFile(cwd: string): Promise<string> {
@@ -31,12 +28,13 @@ export function resolveApp(config: unknown, file: string): App {
       `${file} must export defineParityConfig({ rails: { root }, port: { root } })`,
     );
   }
-  const { name, rails, port, surfaces = DEFAULT_SURFACES }: AppParityConfig = config;
-  const unknown = surfaces.filter((s) => !SURFACES.includes(s));
-  if (unknown.length > 0) {
-    throw new ParityError(
-      `${file}: unknown surface ${unknown.join(", ")}; known: ${SURFACES.join(", ")}`,
-    );
+  const { name, rails, port, levels, surfaces, floors }: AppParityConfig = config;
+  let resolved: ResolvedLevels;
+  try {
+    resolved = resolveLevels(levels, surfaces, floors);
+  } catch (error) {
+    if (error instanceof ParityError) throw new ParityError(`${file}: ${error.message}`);
+    throw error;
   }
   const dir = File.dirname(file);
   const tsRoot = File.expandPath(port.root, dir);
@@ -44,7 +42,9 @@ export function resolveApp(config: unknown, file: string): App {
     name: name ?? File.basename(tsRoot),
     rubyRoot: File.expandPath(rails.root, dir),
     tsRoot,
+    levels: resolved,
     surfaces,
+    apiFloor: floors?.api,
   };
 }
 

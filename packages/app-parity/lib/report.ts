@@ -1,0 +1,191 @@
+import type { FileResult, ItemResult } from "./app-compare.js";
+import { DEFAULT_SURFACES, type Surface } from "./config.js";
+import type { GemResult } from "./deps.js";
+import {
+  LEVELS,
+  SURFACE_LEVELS,
+  isPathMatch,
+  levelOf,
+  type Exclusion,
+  type Level,
+  type ResolvedLevels,
+} from "./levels.js";
+
+export interface ReportItem extends ItemResult {
+  level: Level;
+  surface: Surface;
+  rubyFile: string;
+  excluded?: string;
+}
+
+export interface Totals {
+  matched: number;
+  total: number;
+  excluded: number;
+  score: number | null;
+  strict: number | null;
+}
+
+export interface FileReport extends Totals {
+  rubyFile: string;
+  tsFile: string | null;
+  extra: string[];
+}
+
+export interface LevelReport extends Totals {
+  disabled?: string;
+  unused: Exclusion[];
+  files: FileReport[];
+  items: ReportItem[];
+}
+
+export interface Report {
+  schemaVersion: 1;
+  name: string;
+  surfaces: { [S in Surface]?: Totals };
+  levels: { [L in Level]?: LevelReport };
+  overall: Totals;
+  deps?: GemResult[];
+}
+
+function pct(matched: number, total: number): number | null {
+  return total === 0 ? null : (matched / total) * 100;
+}
+
+function totalsOf(items: readonly ReportItem[]): Totals {
+  const counted = items.filter((i) => i.excluded === undefined);
+  const matched = counted.filter((i) => i.status === "matched").length;
+  return {
+    matched,
+    total: counted.length,
+    excluded: items.length - counted.length,
+    score: pct(matched, counted.length),
+    strict: pct(matched, items.length),
+  };
+}
+
+function isExcludedBy(exclusion: Exclusion, rubyFile: string, item: ItemResult): boolean {
+  const { path, item: name } = exclusion;
+  return (name === undefined || name === item.name) && isPathMatch(path, rubyFile);
+}
+
+export function buildReport(
+  name: string,
+  levels: ResolvedLevels,
+  surfaces: readonly Surface[],
+  results: readonly FileResult[],
+): Report {
+  const files = results
+    .filter((r) => surfaces.includes(r.surface))
+    .map((result) => {
+      const { rubyFile, surface } = result;
+      const level = levelOf(rubyFile, levels);
+      const { disabled, exclude } = levels[level];
+      const items = result.items.map((item): ReportItem => {
+        const reason =
+          disabled?.reason ?? exclude.find((e) => isExcludedBy(e, rubyFile, item))?.reason;
+        return {
+          level,
+          surface,
+          rubyFile,
+          ...item,
+          ...(reason === undefined ? {} : { excluded: reason }),
+        };
+      });
+      return { ...result, level, items };
+    });
+  const items = files.flatMap((f) => f.items);
+  const report: Report = {
+    schemaVersion: 1,
+    name,
+    surfaces: {},
+    levels: {},
+    overall: totalsOf(items),
+  };
+  for (const surface of surfaces) {
+    report.surfaces[surface] = totalsOf(items.filter((i) => i.surface === surface));
+  }
+  const isPartial = !DEFAULT_SURFACES.every((s) => surfaces.includes(s));
+  const covered = new Set<Level>(surfaces.flatMap((s) => SURFACE_LEVELS[s]));
+  for (const level of LEVELS) {
+    const levelFiles = files.filter((f) => f.level === level);
+    if (isPartial && !covered.has(level) && levelFiles.length === 0) continue;
+    const levelItems = levelFiles.flatMap((f) => f.items);
+    const { disabled, exclude } = levels[level];
+    const own = results.filter((r) => levelOf(r.rubyFile, levels) === level);
+    report.levels[level] = {
+      ...(disabled ? { disabled: disabled.reason } : {}),
+      ...totalsOf(levelItems),
+      unused: exclude.filter(
+        (e) => !own.some((r) => r.items.some((item) => isExcludedBy(e, r.rubyFile, item))),
+      ),
+      files: levelFiles.map(({ rubyFile, tsFile, extra, items: fileItems }) => ({
+        rubyFile,
+        tsFile,
+        ...totalsOf(fileItems),
+        extra,
+      })),
+      items: levelItems,
+    };
+  }
+  return report;
+}
+
+export function formatPct(share: number | null): string {
+  return share === null ? "n/a" : `${share.toFixed(1)}%`;
+}
+
+export function levelLine(name: string, level: Level, report: LevelReport): string {
+  if (report.disabled !== undefined) {
+    return `${name} ${level}: disabled (${report.disabled}), ${report.excluded} excluded`;
+  }
+  const files = report.files.filter((f) => f.total > 0);
+  const ported = files.filter((f) => f.tsFile !== null).length;
+  const skipped = report.items.filter(
+    (i) => i.status === "skipped" && i.excluded === undefined,
+  ).length;
+  return [
+    `${name} ${level}: ${report.matched}/${report.total} (${formatPct(report.score)})`,
+    `${ported}/${files.length} files ported`,
+    ...(skipped > 0 ? [`${skipped} of the rest skipped`] : []),
+    `${report.excluded} excluded`,
+  ].join(", ");
+}
+
+export function unusedLines(report: LevelReport): string[] {
+  return report.unused.map(({ path, item }) => {
+    const named = item === undefined ? path : `${path} ${item}`;
+    return `  exclusion ${named} matches no item of this level`;
+  });
+}
+
+export function overallLine({ name, overall }: Report): string {
+  const { matched, total, excluded, score, strict } = overall;
+  return `${name} overall: ${matched}/${total} (${formatPct(score)}), ${excluded} excluded, strict ${formatPct(strict)}`;
+}
+
+export function drilldown(report: LevelReport, isIncompleteOnly: boolean): string[] {
+  return report.files.flatMap((file) => {
+    const { rubyFile, tsFile, matched, total, excluded, extra } = file;
+    const open = report.items.filter(
+      (i) => i.rubyFile === rubyFile && (i.excluded !== undefined || i.status !== "matched"),
+    );
+    if (isIncompleteOnly && open.length === 0 && extra.length === 0) return [];
+    const note = excluded > 0 ? `, ${excluded} excluded` : "";
+    return [
+      `  ${rubyFile} → ${tsFile ?? "(no TS file)"}: ${matched}/${total}${note}`,
+      ...open.map((i) => {
+        const notes = [
+          ...(i.interpolated ? [" [interpolated]"] : []),
+          ...(i.status === "skipped" ? [" [skipped]"] : []),
+          ...(i.excluded !== undefined ? [` [excluded: ${i.excluded}]`] : []),
+        ];
+        return `      - ${i.name} (${rubyFile}:${i.line})${notes.join("")}`;
+      }),
+      ...(extra.length > 0
+        ? [`  ${tsFile}: ${extra.length} test(s) with no Rails counterpart`]
+        : []),
+      ...extra.map((e) => `      + ${e}`),
+    ];
+  });
+}

@@ -10,13 +10,30 @@ spend a cycle on.
 
 ## Size
 
-`git diff --shortstat origin/main...HEAD -- ':!**/pnpm-lock.yaml' ':!**/__snapshots__/**' ':!**/*.md' ':!packages/trails-i18n/lib/rails/**' ':!packages/devise-i18n/lib/rails/**'`
-— compare against the LOC ceiling in your prompt's "Hard rules" block (see
+```bash
+git diff --shortstat origin/main...HEAD -- \
+  ':(exclude,glob)**/pnpm-lock.yaml' \
+  ':(exclude,glob)**/Gemfile.lock' \
+  ':(exclude,glob)**/*.lock.json' \
+  ':(exclude,glob)**/__snapshots__/**' \
+  ':(exclude,glob)**/*.md' \
+  ':(exclude,glob)packages/trails-i18n/lib/rails/locale/**' \
+  ':(exclude,glob)packages/trails-i18n/lib/rails/pluralization/**' \
+  ':(exclude,glob)packages/trails-i18n/lib/rails/ordinals/[!fg]*' \
+  ':(exclude,glob)packages/trails-i18n/lib/rails/ordinals/f[!r]*' \
+  ':(exclude,glob)packages/trails-i18n/lib/rails/transliteration/[!ru]*' \
+  ':(exclude,glob)packages/trails-i18n/lib/rails/transliteration/r[!u]*' \
+  ':(exclude,glob)packages/devise-i18n/lib/rails/**'
+```
+
+The `glob` magic is what lets `**/` match a file at the repository root.
+Compare against the LOC ceiling in your prompt's "Hard rules" block (see
 Workflow). The locale modules under `packages/trails-i18n/lib/rails/` and
 `packages/devise-i18n/lib/rails/` are generated, and
 `scripts/generate-trails-i18n-locales.test.ts` and
 `scripts/generate-devise-i18n-locales.test.ts` check them in CI. The seven files
-in trails-i18n that are ported by hand still count: the five
+in trails-i18n that are ported by hand still count, which is why the `ordinals`
+and `transliteration` patterns are split by first letters: the five
 `ordinals/{fr,fr-CA,fr-CH,fr-FR,gd}.ts` and `transliteration/{ru,uk}.ts`.
 
 ## A ported method body
@@ -89,9 +106,17 @@ no row, reds the same gate. Everywhere else they remain report-only via
 passes; baselining is the fallback and costs a one-line `reason` on the
 baseline row. A single argument-shape deviation can instead carry a
 `@missingRailsArgs <ruby_call> — PERMANENT|CONVERGEABLE <story-id>` JSDoc tag
-at the call site — the call-ARGUMENT twin of `@missingRailsCall`. Its tag
-must open with `PERMANENT` or `CONVERGEABLE`; a tag claiming neither is an
-error, and a bare `CONVERGEABLE` with no story id is only half a receipt.
+at the call site — the call-ARGUMENT twin of `@missingRailsCall`.
+
+**A receipt has two shapes and no prose**: `PERMANENT` alone, or
+`CONVERGEABLE` and one story id. A tag that claims neither, a `CONVERGEABLE`
+that names no story, and either token followed by more text are errors that name
+the `file:line`: the extraction (`pnpm parity:api`) throws on them, except that
+`pnpm parity:api:reasons` names a `@noRailsEquivalent` that claims neither, which
+`pnpm parity:api:extra:gate` fails on too.
+ruby-compat's receipts that name their MRI source after `PERMANENT` are read as the
+bare token until `ruby-compat-receipts-are-bare-permanent` rewrites them;
+`pnpm parity:api:reasons` holds their number, which only shrinks.
 
 **An arm or call your body ADDS to Rails'** — a branch Rails' method does
 not take, or a call it does not make — is invisible to both call gates, which
@@ -204,7 +229,8 @@ is no reseed.
 lists every public TS method, getter, class, and top-level function in a
 Rails-matched file with no Ruby counterpart. Anything you added and can't
 trace to a Ruby method is invented surface: delete it, fold it into the
-ported method, or tag it `@noRailsEquivalent <reason>`. Do **not** reach for
+ported method, or tag it
+`@noRailsEquivalent PERMANENT|CONVERGEABLE <story-id>`. Do **not** reach for
 a baseline allowlist to defer it. The tag is a receipt, not absolution — it
 says "known extra surface, not yet removed", and someone will come back for
 it.
@@ -375,11 +401,11 @@ PR and is void once that merges.
 
 ## A measurement that predates the tree
 
-`parity:api:extra` and `parity:api:extra:gate` refuse a `ts-api.json` older than the
-sources, and a `rails-api.json` whose `inputsHash` is not that of this checkout's
+`parity:api:extra` and `parity:api:extra:gate` refuse a `ts-api.json` extracted from other
+sources than the tree's, by the digest recorded beside it, and a `rails-api.json` whose `inputsHash` is not that of this checkout's
 lockfile, configs and extractor. The `arms:throws`, `params`, `blocks`,
 `predicates`, `parents` and `exports` gates refuse an artifact that is
-missing, older than the sources or derived from another `rails-api.json`, and print
+missing, or derived from another `ts-api.json` or `rails-api.json` than this tree's, and print
 the command that rewrites it. So do `parity:api:inlined`, `parity:api:returns --gate`,
 `parity:api:receipts --gate`, `parity:api:pins`, `parity:api:pins:ledger` and
 `parity:api:deps:lint`, for each artifact they read. `parity:api:inlined:fix` leaves the

@@ -4,9 +4,11 @@ import * as path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   lintBareConvergeable,
+  lintClaimless,
   lintFileText,
   listSourceFiles,
   main,
+  proseReceipts,
 } from "../../lib/api-compare/lint-missing-rails-call-reasons.js";
 
 describe("lintBareConvergeable", () => {
@@ -41,6 +43,23 @@ describe("lintBareConvergeable", () => {
 
   it("ignores comments with no receipt tag", () => {
     expect(lintBareConvergeable("a.ts", "/** CONVERGEABLE */")).toEqual([]);
+  });
+});
+
+it("lintClaimless names the line of every tag that claims neither shape", () => {
+  const tag = (reason: string) => `/** @noRailsEquivalent ${reason} */ go() {}\n`;
+  expect(lintClaimless("a.ts", tag("a seam") + tag("PERMANENT") + tag("a seam"))).toEqual([
+    expect.stringContaining("a.ts:1. A receipt is `PERMANENT` alone"),
+    expect.stringContaining("a.ts:3."),
+  ]);
+});
+
+describe("proseReceipts", () => {
+  it("counts the PERMANENT receipts with text after the token", () => {
+    const tag = "@noRailsEquivalent PERMANENT";
+    for (const bare of [`/** ${tag} */`, `/** ${tag}. */`, `/**\n * ${tag}\n * @internal\n */`])
+      expect(proseReceipts(bare)).toBe(0);
+    expect(proseReceipts(`/** ${tag} — Ruby core */\n/**\n * ${tag}\n *   (io.c:1)\n */`)).toBe(2);
   });
 });
 

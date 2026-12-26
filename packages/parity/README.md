@@ -208,9 +208,9 @@ has are left out elsewhere.
 verdict the whole run gives it. It runs the whole stack once, then the scoped one for
 each unit named (every unit by default), and exits 1 on a failing row only one of the
 two has. `PARITY_GATE_JOBS` also bounds how many units run at once.
-Run it on a tree that holds `origin/main` and that nothing else writes to: a gate of the
-whole run refuses an artifact older than its sources, or a package `origin/main` has and
-the tree lacks.
+Run it on a tree that holds `origin/main` and whose sources nothing edits meanwhile: a gate
+of the whole run refuses an artifact of other sources than the tree's, or a package
+`origin/main` has and the tree lacks.
 `parity/scoped-verdicts-mark.json` lists the disagreements that have a story, as the
 output prints them, and a listed row that no longer disagrees fails:
 

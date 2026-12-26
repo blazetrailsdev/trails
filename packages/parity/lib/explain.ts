@@ -19,6 +19,7 @@ import {
 import { registerDirOfKey, readPackageMarks } from "./api-compare/baseline-json.js";
 import { loadLedgerScope, mixinHosts, withoutRemoved } from "./api-compare/bump-ledger.js";
 import {
+  callOf,
   flattenArtifact,
   rowsOfKind,
   shardKeyOf,
@@ -80,10 +81,9 @@ interface Row {
   tsDeclFile?: string;
   rubyFile?: string;
   rubyModule?: string;
+  tsClass?: string;
   /** The package that defines it, where that is not the finding's own. */
   rubyPackage?: string;
-  /** The classes the artifact names, of the several its file may define the method in: else `rubyModule`. */
-  owners?: string[];
   detail: string;
   state: State;
   /** Where this row's fix is not its gate's. */
@@ -106,10 +106,8 @@ interface FindingGate {
   rows: (site: Site) => Promise<Row[]>;
 }
 
-interface ArtifactRow extends Pick<Row, "rubyModule" | "tsDeclFile"> {
+interface ArtifactRow extends Pick<Row, "rubyModule" | "tsClass" | "tsDeclFile"> {
   package: string;
-  tsClass?: string;
-  call?: string;
   rubyFile: string;
   rubyName: string;
   tsName: string;
@@ -162,32 +160,51 @@ const signature = (
   },
 });
 
+interface CallPair extends ArtifactRow {
+  missing?: string[];
+  call?: string;
+  class?: string;
+  rubyArgs?: string[];
+  tsArgs?: string[];
+}
+
+function finds(pair: CallPair, row: CallMismatchKey): boolean {
+  if (pair.rubyName !== row.rubyName) return false;
+  if (pair.missing !== undefined) return pair.missing.some((m) => callOf(m) === row.call);
+  return pair.call === row.call && pair.rubyArgs?.join() === row.rubyArgs?.join();
+}
+
 /** A gate whose baseline holds one reasoned row per finding. */
 async function baselined(
   site: Site,
   kind: RowKind,
   rows: CallMismatchKey[],
   { mismatches }: { mismatches: readonly { rubyName: string }[] },
-  detail: (row: CallMismatchKey) => string,
+  detail: (row: CallMismatchKey, pair?: CallPair) => string,
 ): Promise<Row[]> {
   const ledger = await loadLedgerScope();
   const held = rowsOfKind(await loadSplitBaseline(BASELINE_DIRS), kind);
   const reasons = new Map(held.map((e) => [shardKeyOf(e), e.reason]));
-  const ported = (mismatches as ArtifactRow[]).filter((m) => samePort(site, m));
-  return rows
-    .filter((row) => row.package === site.pkg && row.tsFile === site.tsFile)
-    .map((row) => {
-      const { rubyName, call } = row;
-      const ports = ported.filter((m) => m.rubyName === rubyName && (m.call ?? call) === call);
-      const owners = ports.map((m) => m.tsClass ?? m.rubyModule ?? "");
-      const reason = reasons.get(shardKeyOf({ ...row, kind }));
-      const state: State = ledger.ts(row)
-        ? { in: "ledger" }
-        : reason === undefined
-          ? { in: "new" }
-          : { in: "baseline", reason };
-      return { ...ports[0], owners, detail: detail(row), state };
-    });
+  const ported = (mismatches as CallPair[]).filter(
+    (m) => samePort(site, m) && (m.class ?? "shape") === "shape",
+  );
+  const own = rows.filter((row) => row.package === site.pkg && row.tsFile === site.tsFile);
+  const findings = new Map(own.map((row) => [shardKeyOf({ ...row, kind }), row]));
+  return [...findings].flatMap(([key, row]) => {
+    const reason = reasons.get(key);
+    const state: State = ledger.ts(row)
+      ? { in: "ledger" }
+      : reason === undefined
+        ? { in: "new" }
+        : { in: "baseline", reason };
+    const pairs = new Map(
+      ported
+        .filter((m) => finds(m, row))
+        .map((m) => [[m.rubyFile, m.rubyModule, m.tsClass, m.tsName].join(), m]),
+    );
+    if (pairs.size === 0) return [{ rubyName: row.rubyName, detail: detail(row), state }];
+    return [...pairs.values()].map((pair) => ({ ...pair, detail: detail(row, pair), state }));
+  });
 }
 
 type ParamRow = ArtifactRow & { tsFile: string; rubyParam: string; tsParam: string };
@@ -210,11 +227,8 @@ export const FINDING_GATES: Readonly<Record<string, FindingGate>> = {
     artifact: "call-arg-mismatches.json",
     rows: async (site) => {
       const artifact = await site.artifact<CallArgArtifact>("call-arg-mismatches.json");
-      const passed = new Map(
-        artifact.mismatches.map((m) => [shardKeyOf({ ...m, kind: "args" }), m.tsArgs.join()]),
-      );
-      const detail = (row: CallMismatchKey) =>
-        `passes ${row.call} (${passed.get(shardKeyOf(row))}), not (${row.rubyArgs})`;
+      const detail = (row: CallMismatchKey, pair?: CallPair) =>
+        `passes ${row.call} (${pair?.tsArgs}), not (${row.rubyArgs})`;
       const shape = await baselined(site, "args", gatedRows(artifact), artifact, detail);
       const naming = artifact.mismatches.filter(
         (m) => m.class === "naming" && m.package === site.pkg && m.tsFile === site.tsFile,
@@ -273,7 +287,8 @@ export const FINDING_GATES: Readonly<Record<string, FindingGate>> = {
       const { skeletons } = await site.artifact<SkeletonArtifact>("call-skeletons.json");
       const rows = skeletons
         .flatMap((s) => compareArms(s) ?? [])
-        .filter((r) => r.missing.includes(GATED_TOKEN));
+        .filter((r) => r.missing.includes(GATED_TOKEN))
+        .map((r) => ({ ...r, rubyModule: r.rubyOwner, tsClass: r.tsOwner }));
       return fileMarked(site, ARM_MARK, rows, () => "does not raise where Rails does", "tsFile");
     },
   },
@@ -343,7 +358,8 @@ async function rubyLocations(site: Site, { rubyName, rubyFile, ...row }: Row): P
     .flatMap(([fqn, o]) => [...o.instanceMethods, ...o.classMethods].map((m) => ({ ...m, fqn })))
     .filter((m) => m.name === rubyName && m.file !== undefined);
   const inFile = methods.filter((m) => m.file === rubyFile);
-  const owned = inFile.filter((m) => row.owners?.some((o) => `::${m.fqn}`.endsWith(`::${o}`)));
+  const owner = row.rubyModule ?? row.tsClass ?? "";
+  const owned = inFile.filter((m) => `::${m.fqn}`.endsWith(`::${owner}`));
   const hosts = mixinHosts(manifest);
   const mixed = methods.filter((m) => hosts.get(`${pkg} ${m.file}`)?.has(rubyFile ?? ""));
   const found = [owned, inFile, mixed].find((list) => list.length > 0) ?? [];
@@ -363,11 +379,10 @@ export async function explainFinding([gate, pkg, file, name]: readonly string[],
   const ported = (row: Row) => rubyMethodToTsIgnoringSkip(row.rubyName ?? "") ?? [];
   return Promise.all(
     (await rows(site))
-      .map((row) => ({ owners: [row.rubyModule ?? ""], ...row }))
       .filter((row) => [row.rubyName, row.tsName, ...ported(row)].includes(name))
       .map(async (row) => {
         const tsName = row.tsName ?? name;
-        const owner = row.owners[0].split("::").at(-1);
+        const owner = row.tsClass ?? row.rubyModule?.split("::").at(-1);
         const at = await locate(`${row.tsDeclFile ?? site.tsFile} ${tsName}`, pkg, 0, owner);
         return {
           gate: gateName(gate),

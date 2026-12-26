@@ -1,14 +1,18 @@
+import type { FloorsConfig, LevelsConfig, SurfaceAlias } from "./levels.js";
+
 export type Surface = "api" | "tests" | "deps";
 
 export const SURFACES: readonly Surface[] = ["api", "tests", "deps"];
 
-export const DEFAULT_SURFACES: readonly Surface[] = ["api", "tests"];
+export const DEFAULT_SURFACES = ["api", "tests"] as const;
 
 export interface AppParityConfig {
   name?: string;
   rails: { root: string };
   port: { root: string };
-  surfaces?: readonly Surface[];
+  levels?: LevelsConfig;
+  surfaces?: readonly SurfaceAlias[];
+  floors?: FloorsConfig;
 }
 
 export function defineParityConfig(config: AppParityConfig): AppParityConfig {

@@ -227,7 +227,7 @@ export function justifies(reason: string): boolean {
 
 /** The Ruby call names one JSDoc comment JUSTIFIES as deliberately not made,
  *  sorted and deduplicated. Throws on a bare or whitespace-only tag (the
- *  empty-reason contract) and on a reason making no permanence claim — the same
+ *  empty-reason contract) and on a reason in neither shape of a receipt — the
  *  discipline `@missingRailsArgs` (RFC 0099) and `@noRailsEquivalent` (RFC 0080)
  *  carry, so the report can tell permanent debt from burndown work rather than
  *  filing every receipt as `unclassified`. It skips a tag still carrying
@@ -237,19 +237,8 @@ export function justifies(reason: string): boolean {
  *  mint a suppression for a call nobody tagged. */
 export function suppressedCallsIn(comment: string, origin?: JsdocOrigin): string[] {
   const { entries } = parseJsdoc(comment, origin);
-  for (const entry of entries) {
-    // A seeded reason stands in for a justification rather than making one, so
-    // it is already unjustified below; asking it for a permanence claim would
-    // only turn a known-unreviewed tag into a hard error.
-    if (!justifies(entry.reason)) continue;
-    if (classifyReason(entry.reason) !== "unclassified") continue;
-    throw new Error(
-      `${TAG} needs a permanence claim${origin ? ` in ${origin.fileName}` : ""} — open the ` +
-        `reason for \`${entry.call}\` with PERMANENT (a language- or runtime-level fact no ` +
-        `port can remove) or CONVERGEABLE (work not done yet; name its story).`,
-    );
-  }
   const justified = entries.filter((e) => justifies(e.reason));
+  requireReceiptShape(TAG, justified, origin);
   return [...new Set(justified.map((e) => e.call))].sort();
 }
 
@@ -308,6 +297,44 @@ export function classifyReason(reason: string): Permanence {
   const first = /^\s*([A-Z]+)\b/.exec(reason);
   if (!first) return "unclassified";
   return PERMANENCE_TOKENS[first[1]] ?? "unclassified";
+}
+
+/**
+ * What `reason` breaks of the two shapes a receipt has, or `null`: `PERMANENT`
+ * with nothing after it, or `CONVERGEABLE` and one story id. Punctuation after
+ * either is tolerated. Whether the story exists is
+ * `scripts/stale-story-references.ts`'s check, which needs a tasks checkout.
+ */
+export function receiptDefect(reason: string): string | null {
+  const claim = classifyReason(reason);
+  if (claim === "unclassified") return "it states neither PERMANENT nor CONVERGEABLE";
+  const tail = reason.trim().replace(/^[A-Z]+/, "");
+  const empty = !/[\p{L}\p{N}]/u.test(tail);
+  if (claim === "permanent") return empty ? null : "PERMANENT is followed by prose";
+  if (empty) return "CONVERGEABLE names no story";
+  return /^\s+[a-z0-9]+(?:-[a-z0-9]+)*[\s.]*$/.test(tail)
+    ? null
+    : "CONVERGEABLE is followed by more than one story id";
+}
+
+export const RECEIPT_SHAPES =
+  "A receipt is `PERMANENT` alone (a language- or runtime-level fact no port can remove) " +
+  "or `CONVERGEABLE <story-id>` (work not done yet), with no prose";
+
+/** Throws on the first of `entries` whose reason is not a receipt, naming its `file:line`. */
+export function requireReceiptShape(
+  tag: string,
+  entries: readonly TagEntry[],
+  origin?: JsdocOrigin,
+): void {
+  for (const { call, reason, line } of entries) {
+    const defect = receiptDefect(reason);
+    if (defect === null) continue;
+    const problem =
+      classifyReason(reason) === "unclassified" ? "needs a permanence claim" : "is malformed";
+    const at = origin ? ` ${origin.fileName}:${line ?? origin.startLine}` : "";
+    throw new Error(`${tag} ${problem}:${at} — for \`${call}\`, ${defect}. ${RECEIPT_SHAPES}.`);
+  }
 }
 
 /**

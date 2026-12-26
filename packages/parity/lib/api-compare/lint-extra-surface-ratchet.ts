@@ -7,7 +7,7 @@
  *     extra-surface-mark.json. The fix is to
  *     remove the invented surface (delete it, fold it into the ported method,
  *     or — for a genuine TypeScript shortcoming — tag it `@noRailsEquivalent
- *     <reason>`), never to raise the mark;
+ *     PERMANENT`), never to raise the mark;
  *   - UNMEASURED — a gated package the run never reported, which would
  *     otherwise disarm the gate silently;
  *   - UNRECEIPTED — a tagged-only package measured with any novel surface at
@@ -87,7 +87,7 @@ import {
 export const FIX =
   "Extra surface is public TS with no Ruby counterpart. Delete it, fold it into\n" +
   "the ported method, or — only for a genuine TypeScript shortcoming — tag it\n" +
-  "`@noRailsEquivalent <PERMANENT|CONVERGEABLE> <reason>`. Do NOT raise the mark.\n" +
+  "`@noRailsEquivalent PERMANENT` or `CONVERGEABLE <story-id>`. Do NOT raise the mark.\n" +
   "`noCounterpartFiles` grew: a new TS file maps onto no Rails file — move its\n" +
   "members to the file mirroring their `.rb`. `allowed` grew: a new receipt —\n" +
   "delete the name rather than tag it.\n" +
