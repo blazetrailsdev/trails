@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +10,6 @@ import { resolveLevels, type LevelsConfig, type ResolvedLevels } from "../lib/le
 import { compareSchema } from "../lib/schema.js";
 import { findConfigFile, loadApp, resolveApp, type App } from "../lib/load-config.js";
 import { buildReport, type LevelReport, type Report } from "../lib/report.js";
-import { raiseFloors, type Floors } from "../lib/write-floors.js";
 
 const PORT = path.join(import.meta.dirname, "fixtures/port");
 const app = () => loadApp(path.join(PORT, "parity.config.ts"));
@@ -61,7 +60,6 @@ describe("trails-parity", () => {
       rubyRoot: path.join(PORT, "../rails"),
       tsRoot: PORT,
       levels: resolveLevels(),
-      configFile: file,
     });
   });
 
@@ -258,43 +256,11 @@ describe("trails-parity", () => {
       expect(error).toHaveBeenLastCalledWith("app gems parity 50.0% is below the floor of 60%");
       expect(await main(floored, ["--surface", "deps", "--min-deps", "50"])).toBe(0);
       await expect(main(app, ["--min-deps", "50"])).rejects.toThrow("the deps surface is not run");
+      await rm(path.join(app.rubyRoot, "Gemfile.lock"));
+      const surfaces = ["models", "deps"] as const;
+      expect(await main({ ...app, surfaces }, ["--level", "models"])).toBe(0);
       await expect(main(app, ["--surface"])).rejects.toThrow("unknown surface ; known: api");
     });
-  });
-
-  it.runIf(hasRuby)("raises the floors of the config and never lowers them", async () => {
-    const lines = captured();
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const config = (floors: string) =>
-      `export default {\n  rails: { root: "rails" },${floors}\n};\n`;
-    await withApp({ ...POST, "parity.config.ts": config("") }, {}, async (app, dir) => {
-      const configFile = path.join(dir, "parity.config.ts");
-      const run = async (floors: Floors, ...args: string[]) =>
-        main({ ...app, configFile, floors }, ["--write-floors", ...args]);
-      expect(await run({})).toBe(0);
-      expect(lines.at(-1)).toBe("raised floors: api 100%, models 50%");
-      const written = config("\n  floors: { api: 100, models: 50 },");
-      expect(await readFile(configFile, "utf8")).toBe(written);
-      expect(await run({ api: 100, models: 50 })).toBe(0);
-      expect(lines.at(-1)).toBe("no floor to raise");
-      await writeFile(configFile, config("\n  floors: { api: 70, models: 60 },"));
-      expect(await run({ api: 70, models: 60 })).toBe(1);
-      expect(await readFile(configFile, "utf8")).toBe(written.replace("50", "60"));
-      await expect(run({}, "--json")).rejects.toThrow("run --write-floors without --json");
-    });
-  });
-
-  it("edits the floors of a config as it is written", () => {
-    const raise = (source: string) => raiseFloors(source, "p.ts", { api: 92.19, tests: 80 }).source;
-    expect(raise("export default { floors: { api: 90 /* a */, } } satisfies C;")).toBe(
-      "export default { floors: { api: 92.1, tests: 80 /* a */, } } satisfies C;",
-    );
-    expect(raise("export default defineParityConfig({ floors: {} });")).toBe(
-      "export default defineParityConfig({ floors: { api: 92.1, tests: 80 } });",
-    );
-    expect(() => raise("export default load();")).toThrow("needs the config as a literal object");
-    expect(() => raise("export default { floors: FLOORS };")).toThrow("needs floors as a literal");
-    expect(() => raise("export default { floors: { api: F } };")).toThrow("floors.api as a number");
   });
 
   it.runIf(hasRuby)("does not check a floor with nothing to count", async () => {

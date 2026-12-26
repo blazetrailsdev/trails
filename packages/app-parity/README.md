@@ -88,12 +88,9 @@ macros only, and `levels.models.floor` counts methods too.
 ## Floors
 
 `floors` holds the lowest share each surface may have. A run exits 1 when one is
-lower, and `--min-<surface> <pct>` overrides it for that run. `--write-floors`
-raises the `floors` in `parity.config.ts` to the current shares, rounded down to
-one decimal. It never lowers one, and it needs the config to be a literal object.
+lower, and `--min-<surface> <pct>` overrides it for that run.
 
 ```sh
-pnpm trails-parity --write-floors
 pnpm trails-parity --surface models --min-models 80
 ```
 
@@ -108,14 +105,15 @@ pnpm trails-parity scaffold
 
 - Each class or module of `app/` and `lib/` with no trails file gets one. A model's
   macros are written out. Each method throws `NotImplementedError("<ruby file>:<line>")`,
-  as does each block, lambda or constant a macro is given.
+  as does each lambda, condition or constant a macro is given.
 - `db/schema.ts` is written from `db/schema.rb`.
 - Each Minitest file becomes a file of `it.todo` titles, which the report counts as
   skipped.
 
 An option such as `types: Leafable::TYPES` throws as soon as its model is loaded, so
-port those first. A superclass or included module that is neither in the app nor known
-to trails is declared as `any` under a `TODO` comment. Constants, `attr_*`, controller
+port those first. So does a superclass or included module that is neither in the app nor
+known to trails: it is declared as `any` under a `TODO` comment. The block of an
+association or attachment is left empty under one. Constants, `attr_*`, controller
 filters, templates and macros that the report does not count are not written. Files
 that `exclude` or `disabled` names are left out.
 

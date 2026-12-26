@@ -22,15 +22,12 @@ import {
   surfaceLines,
   unusedLines,
   type LevelReport,
-  type Report,
-  type Totals,
 } from "./report.js";
 import { compareSchema, type RubySchema } from "./schema.js";
 import { Dir, File, Open3 } from "./sibling.js";
 import { extractTestsFromSource } from "./test-compare/extract-ts-core.js";
 import { normalize } from "./test-compare/normalize.js";
 import { compareTemplates } from "./views.js";
-import { raiseFloors, type Floors } from "./write-floors.js";
 
 interface RubyTest {
   name: string;
@@ -39,7 +36,9 @@ interface RubyTest {
 }
 
 const VALUE_OPTIONS = ["--level", "--surface", ...SURFACES.map((s) => `--min-${s}`)];
-const OPTIONS = ["--json", "--missing", "--readiness", "--write-floors", ...VALUE_OPTIONS];
+const OPTIONS = ["--json", "--missing", "--readiness", ...VALUE_OPTIONS];
+
+type Floors = { [S in Surface]?: number };
 
 const TEST_CALL = /^\s*(it|test)(\.\w+)*(\([^)]*\))?\(/;
 
@@ -48,10 +47,12 @@ export function interpolationPattern(name: string): RegExp {
   return new RegExp(`^${parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+")}$`);
 }
 
-export type RubyOwner = Record<"class" | "concern" | "abstract", boolean> & {
+export interface RubyOwner {
+  class: boolean;
+  abstract: "primary" | boolean;
   superclass: string | null;
   line: number;
-};
+}
 
 export interface RubyMethod {
   owner: string;
@@ -60,6 +61,7 @@ export interface RubyMethod {
   scope?: boolean;
   action?: boolean;
   line: number;
+  class_method?: boolean;
 }
 
 export interface RubyMacro {
@@ -175,7 +177,7 @@ export function tsDeclaredMembers(source: string, fileName: string): TsMember[] 
           members.push({ owner: null, side: "any", name: owner });
           continue;
         }
-        const side = owner === "ClassMethods" ? "static" : "instance";
+        const side = owner.endsWith("ClassMethods") ? "static" : "instance";
         for (const prop of moduleObjects(decl.initializer).flatMap((o) => o.properties)) {
           const name = nameOf(prop.name);
           if (!name) continue;
@@ -431,9 +433,6 @@ function floorsFor(surfaces: readonly Surface[], levels: ResolvedLevels, args: s
   if (unknown !== undefined) {
     throw new ParityError(`unknown option ${unknown}; known: ${OPTIONS.join(", ")}`);
   }
-  if (args.includes("--write-floors") && (args.includes("--json") || args.includes("--level"))) {
-    throw new ParityError("run --write-floors without --json and --level");
-  }
   const floors: Floors = {};
   for (const surface of SURFACES) {
     floors[surface] = flagValue(args, `--min-${surface}`);
@@ -461,20 +460,6 @@ function isAboveFloor(label: string, score: number | null, floor: number | undef
   return false;
 }
 
-async function writeFloors(app: App, report: Report): Promise<void> {
-  const { configFile, levels, surfaces } = app;
-  if (configFile === undefined) throw new ParityError("--write-floors needs a parity.config.ts");
-  const scores: Floors = {};
-  for (const [surface, { score }] of Object.entries(report.surfaces) as [Surface, Totals][]) {
-    if (score === null || isSurfaceDisabled(surface, levels)) continue;
-    if (surfaces === undefined || surfaces.includes(surface)) scores[surface] = score;
-  }
-  const { source, raised } = raiseFloors(await File.readAsync(configFile), configFile, scores);
-  const written = Object.entries(raised).map(([surface, floor]) => `${surface} ${floor}%`);
-  if (written.length > 0) await File.writeAsync(configFile, source);
-  console.log(written.length > 0 ? `raised floors: ${written.join(", ")}` : "no floor to raise");
-}
-
 export async function main(app: App, args: string[]): Promise<number> {
   const { name, levels } = app;
   const surfaces = surfacesFor(app, args);
@@ -500,7 +485,8 @@ export async function main(app: App, args: string[]): Promise<number> {
     if (isReadinessRun) readiness = await compareReadiness(app, cache);
     await cache.save();
   }
-  const isDepsRun = surfaces.includes("deps") && !isSurfaceDisabled("deps", levels);
+  const isGemsRun = surfaces.includes("deps") && (only === undefined || only === "gems");
+  const isDepsRun = isGemsRun && !isSurfaceDisabled("deps", levels);
   const gems = isDepsRun ? await compareGems(app.rubyRoot) : undefined;
   if (gems) results.push(gemItems(gems));
   const report = buildReport(name, levels, surfaces, results);
@@ -511,7 +497,7 @@ export async function main(app: App, args: string[]): Promise<number> {
     if (readiness) readiness.levels = { [only]: readiness.levels[only] };
   }
   if (readiness) report.readiness = readiness;
-  if (gems && report.levels.gems) report.deps = gems;
+  if (gems) report.deps = gems;
   if (args.includes("--json")) {
     console.log(JSON.stringify(report, null, 2));
     return 0;
@@ -547,6 +533,5 @@ export async function main(app: App, args: string[]): Promise<number> {
       );
     }
   }
-  if (args.includes("--write-floors")) await writeFloors(app, report);
   return checks.every(Boolean) ? 0 : 1;
 }

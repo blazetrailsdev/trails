@@ -41,7 +41,7 @@ const COLUMN_NAMED = /^(enum|store|store_accessor|serialize|has_secure_password|
 const ASSOCIATION = /^(has_(many|one|and_belongs_to_many)|belongs_to|delegated_type)$/;
 
 const RESERVED =
-  /^(break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|export|extends|false|finally|for|function|if|import|in|instanceof|new|null|return|super|switch|this|throw|true|try|typeof|var|void|while|with)$/;
+  /^(break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|export|extends|false|finally|for|function|if|implements|import|in|instanceof|interface|let|new|null|package|private|protected|public|return|static|super|switch|this|throw|true|try|typeof|var|void|while|with|yield|await|arguments|eval)$/;
 
 const shortName = (constant: string): string => constant.split("::").at(-1)!;
 
@@ -61,24 +61,36 @@ function ownersOf({ owners = {}, methods, models = {} }: RubyFile): [string, Rub
   });
 }
 
-function homesOf(rubyFiles: Record<string, RubyFile>): Map<string, string> {
-  const homes = new Map<string, string>();
+function exportNames(info: RubyFile): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const [owner] of ownersOf(info)) {
+    const isTaken = [...names.values()].includes(shortName(owner));
+    names.set(owner, isTaken ? owner.replaceAll("::", "") : shortName(owner));
+  }
+  return names;
+}
+
+type Home = { file: string; name: string };
+
+function homesOf(rubyFiles: Record<string, RubyFile>): Map<string, Home> {
+  const homes = new Map<string, Home>();
   for (const [file, info] of Object.entries(rubyFiles)) {
-    for (const [name] of ownersOf(info)) {
-      const path = `/${name.replaceAll("::", "/").toLowerCase()}.rb`;
-      if (!homes.has(name) || file.replaceAll("_", "").endsWith(path)) homes.set(name, file);
+    for (const [owner, name] of exportNames(info)) {
+      const path = `/${owner.replaceAll("::", "/").toLowerCase()}.rb`;
+      const isOwn = file.replaceAll("_", "").endsWith(path);
+      if (!homes.has(owner) || isOwn) homes.set(owner, { file, name });
     }
   }
   return homes;
 }
 
-function homeOf(constant: string, from: string, homes: Map<string, string>): string | undefined {
+function homeOf(constant: string, from: string, homes: Map<string, Home>) {
   const nesting = constant.startsWith("::") ? [] : from.split("::");
   return [...nesting.map((_, i) => nesting.slice(0, nesting.length - i)), []]
     .map((scope) => [...scope, constant.replace(/^::/, "")].join("::"))
     .filter((name) => name !== from)
-    .map((name) => homes.get(name))
-    .find((file) => file !== undefined);
+    .flatMap((owner) => ({ owner, ...homes.get(owner) }))
+    .find(({ file }) => file !== undefined);
 }
 
 class ScaffoldedFile {
@@ -86,20 +98,25 @@ class ScaffoldedFile {
   readonly #sources = new Map<string, string>();
   readonly #unknown: string[] = [];
   readonly #own: Set<string>;
+  readonly #names: Map<string, string>;
+  readonly #waiting: Map<string, RubyOwner>;
+  readonly #blocks: string[] = [];
+  readonly #functions = new Set<string>();
 
   constructor(
     private readonly rubyFile: string,
     private readonly info: RubyFile,
-    private readonly homes: Map<string, string>,
+    private readonly homes: Map<string, Home>,
   ) {
-    this.#own = new Set(ownersOf(info).map(([owner]) => shortName(owner)));
+    this.#waiting = new Map(ownersOf(info));
+    this.#names = exportNames(info);
+    const functions = info.methods.filter((m) => m.singleton || m.owner === "");
+    this.#own = new Set([...this.#names.values(), ...functions.map((m) => methodName(m.name))]);
   }
 
   render(): string {
-    const blocks = ownersOf(this.info).map(([name, owner]) =>
-      owner.class ? this.classFor(name, owner) : this.moduleFor(name, owner),
-    );
-    const loose = this.functions(this.methodsOf("", false));
+    for (const [name] of this.#names) this.emit(name);
+    this.#blocks.push(...this.functions(this.methodsOf("", false)));
     const imports = [...this.#imports]
       .sort(([a], [b]) => Number(a.startsWith(".")) - Number(b.startsWith(".")) || (a < b ? -1 : 1))
       .flatMap(([module, names]) => {
@@ -111,7 +128,13 @@ class ScaffoldedFile {
           ...(names.size === 0 ? ["type {}"] : spaces).map((n) => `import ${n} from "${module}";`),
         ];
       });
-    return `${[imports.join("\n"), ...this.#unknown, ...blocks, ...loose].filter(Boolean).join("\n\n")}\n`;
+    return `${[imports.join("\n"), ...this.#unknown, ...this.#blocks].filter(Boolean).join("\n\n")}\n`;
+  }
+
+  private emit(name: string): void {
+    const owner = this.#waiting.get(name);
+    if (!this.#waiting.delete(name)) return;
+    this.#blocks.push(owner!.class ? this.classFor(name, owner!) : this.moduleFor(name));
   }
 
   private use(name: string, module: string): string {
@@ -130,12 +153,15 @@ class ScaffoldedFile {
   }
 
   private constant(constant: string, owner: string, line: number): string {
-    const file = homeOf(constant, owner, this.homes);
-    if (file === this.rubyFile) return shortName(constant);
-    if (file) {
+    const home = homeOf(constant, owner, this.homes);
+    if (home?.file === this.rubyFile) {
+      this.emit(home.owner);
+      return home.name!;
+    }
+    if (home) {
       const from = `/${File.dirname(rubyFileToTs(this.rubyFile))}`;
-      const path = getPath().relative!(from, `/${rubyFileToTs(file)}`);
-      return this.use(shortName(constant), path.startsWith(".") ? path : `./${path}`);
+      const path = getPath().relative!(from, `/${rubyFileToTs(home.file!)}`);
+      return this.use(home.name!, path.startsWith(".") ? path : `./${path}`);
     }
     const external = constant.replace(/^::/, "");
     if (Object.hasOwn(EXTERNAL, external)) return this.use(...EXTERNAL[external]);
@@ -226,9 +252,10 @@ class ScaffoldedFile {
     const block = this.callable(line);
     if (macro === "scope") return call([name, block]);
     if (macro === "validates_each") return call([`[${name}]`, block, ...tail]);
-    if (isAttached && row.block) return call([name, tail[0] ?? "{}", block]);
+    const body = `() => { /* TODO ${this.rubyFile}:${line} */ }`;
+    if (isAttached && row.block) return call([name, tail[0] ?? "{}", body]);
     if (ASSOCIATION.test(macro) && row.block) {
-      return call([name, isScoped ? block : "null", tail[0] ?? "{}", block]);
+      return call([name, isScoped ? block : "null", tail[0] ?? "{}", body]);
     }
     const positional = [values, coder, ...[keys].flat()]
       .filter((v) => v !== undefined)
@@ -271,6 +298,9 @@ class ScaffoldedFile {
 
   private functions(methods: readonly RubyMethod[]): string[] {
     return this.named(methods, RESERVED).map(([name, { line }]) => {
+      const todo = `// TODO ${this.rubyFile}:${line}: ${name} is already exported`;
+      if (this.#functions.has(name)) return todo;
+      this.#functions.add(name);
       return `export function ${name}(..._args: unknown[]): never {\n  ${this.raise(line)}\n}`;
     });
   }
@@ -287,10 +317,11 @@ class ScaffoldedFile {
         ? ` extends ${this.constant(superclass, name, line)}`
         : ` /* TODO < ${superclass.replaceAll("*/", "* /")} */`;
     }
-    const macros = this.macros(name, "this", superclass !== null);
+    const macros = this.macros(name, "this", parent.startsWith(" extends"));
     if (abstract) {
-      const isPrimary = shortName(name) === "ApplicationRecord";
-      macros.unshift(isPrimary ? "this.primaryAbstractClass();" : "this.abstractClass = true;");
+      macros.unshift(
+        abstract === "primary" ? "this.primaryAbstractClass();" : "this.abstractClass = true;",
+      );
     }
     const body = macros.map((m) => `\n    ${m}`).join("");
     const members = [
@@ -298,15 +329,19 @@ class ScaffoldedFile {
       ...this.members(this.methodsOf(name, true), "static ", ""),
       ...this.members(this.methodsOf(name, false), "", "", parent.startsWith(" extends")),
     ];
-    return `export class ${shortName(name)}${parent} ${braced(members)}`;
+    return `export class ${this.#names.get(name)}${parent} ${braced(members)}`;
   }
 
-  private moduleFor(name: string, { concern }: RubyOwner): string {
+  private moduleFor(name: string): string {
     const singletons = this.methodsOf(name, true);
-    const isExtended = concern && this.named(singletons).length > 0;
+    const extended = singletons.filter((m) => m.class_method);
+    const isExtended = this.named(extended).length > 0;
+    const taken = this.#own.has("ClassMethods");
+    const statics = `${taken ? this.#names.get(name) : ""}ClassMethods`;
+    if (isExtended) this.#own.add(statics);
     const macros = this.macros(name, "base", true);
     if (isExtended) {
-      macros.unshift(`${this.use("extend", "@blazetrails/activesupport")}(base, ClassMethods);`);
+      macros.unshift(`${this.use("extend", "@blazetrails/activesupport")}(base, ${statics});`);
     }
     const members = this.members(this.methodsOf(name, false), "", ",");
     if (macros.length > 0) {
@@ -315,11 +350,11 @@ class ScaffoldedFile {
       members.unshift(`  [${hook}](base: typeof ${this.typeOfBase()}): void {${body}\n  },`);
     }
     const define = this.use("defineModule", "@blazetrails/activesupport");
-    const statics = () =>
-      `export const ClassMethods = ${braced(this.members(singletons, "", ","))};`;
+    const methods = braced(this.members(extended, "", ","));
     return [
-      ...(isExtended ? [statics()] : concern ? [] : this.functions(singletons)),
-      `export const ${shortName(name)} = ${define}(${braced(members)});`,
+      ...(isExtended ? [`export const ${statics} = ${methods};`] : []),
+      ...this.functions(singletons.filter((m) => !m.class_method)),
+      `export const ${this.#names.get(name)} = ${define}(${braced(members)});`,
     ].join("\n\n");
   }
 }

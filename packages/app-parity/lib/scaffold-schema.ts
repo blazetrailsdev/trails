@@ -26,7 +26,7 @@ function isWritable(value: unknown): boolean {
 function render(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(render).join(", ")}]`;
   if (!isOptions(value)) return JSON.stringify(value);
-  if (Object.hasOwn(value, "$code")) return String(value.$code);
+  if (Object.hasOwn(value, "$code")) return `${value.$code}n`;
   if (Object.hasOwn(value, "$lambda")) return `() => ${render(value.$lambda)}`;
   const entries = Object.entries(value).map(([key, v]) => `${keyOf(key)}: ${render(v)}`);
   return entries.length === 0 ? "{}" : `{ ${entries.join(", ")} }`;

@@ -10,7 +10,6 @@ export interface App {
   levels: ResolvedLevels;
   surfaces?: readonly SurfaceAlias[];
   floors?: AppParityConfig["floors"];
-  configFile?: string;
   manifest?: string;
 }
 
@@ -50,7 +49,6 @@ export function resolveApp(config: unknown, file: string): App {
     levels: resolved,
     surfaces,
     floors,
-    configFile: file,
     manifest: readiness && File.expandPath(readiness.manifest, dir),
   };
 }

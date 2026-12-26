@@ -216,10 +216,12 @@ class AppVisitor < Prism::Visitor
         end
       when :class_methods
         @singleton += 1
+        seen = @methods.size
         begin
           return yield
         ensure
           @singleton -= 1
+          @methods.drop(seen).each { |method| method[:class_method] = true }
         end
       end
     end
@@ -250,7 +252,7 @@ class AppVisitor < Prism::Visitor
 
   def with_owner(node, in_class, superclass = nil)
     @owners.push(node.constant_path.slice)
-    @owned[@owners.join("::")] ||= { class: in_class, superclass:, concern: false, abstract: false, line: node.location.start_line }
+    @owned[@owners.join("::")] ||= { class: in_class, superclass:, abstract: false, line: node.location.start_line }
     saved = [@singleton, @in_class, @declaring]
     @singleton = 0
     @in_class = in_class
@@ -264,8 +266,8 @@ class AppVisitor < Prism::Visitor
 
   def mark_owner(node, args)
     owned = @owned[@owners.join("::")]
-    owned[:concern] = true if node.name == :extend && args.any? { |arg| arg.slice.end_with?("ActiveSupport::Concern") }
-    owned[:abstract] = true if %i[primary_abstract_class abstract_class=].include?(node.name)
+    owned[:abstract] = "primary" if node.name == :primary_abstract_class
+    owned[:abstract] ||= node.name == :abstract_class= && args.first.is_a?(Prism::TrueNode)
   end
 
   def with_visibility(visibility)

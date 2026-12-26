@@ -13,6 +13,7 @@ const ROOT = path.join(import.meta.dirname, "../../..");
 const WRITEBOOK = path.join(ROOT, "vendor/writebook/v1.2.9");
 
 const PROBE = 'require "prism"; exit((RUBY_VERSION.split(".").map(&:to_i) <=> [3, 3]) >= 0)';
+const isBuilt = existsSync(path.join(ROOT, "packages/actionmailer/dist/index.d.ts"));
 const hasRuby = spawnSync("ruby", ["-e", PROBE]).status === 0;
 
 const TSCONFIG = `{
@@ -60,15 +61,11 @@ function open(result: Report, surface: string): string[] {
   return items.filter((i) => i.surface === surface && i.status !== "matched").map((i) => i.name);
 }
 
-async function typecheck(): Promise<string> {
-  if (!existsSync(path.join(ROOT, "packages/actionmailer/dist/index.d.ts"))) return "";
+async function link(): Promise<string> {
   await mkdir(path.join(dir, "port/node_modules"));
   await symlink(path.join(ROOT, "packages"), path.join(dir, "port/node_modules/@blazetrails"));
   await write({ "port/package.json": '{ "type": "module" }', "port/tsconfig.json": TSCONFIG });
-  return spawnSync("pnpm", ["exec", "tsc", "-p", path.join(dir, "port")], {
-    cwd: ROOT,
-    encoding: "utf8",
-  }).stdout;
+  return path.join(dir, "port");
 }
 
 const RAILS = {
@@ -139,24 +136,56 @@ end
     "module ApplicationCable; class Channel < ActionCable::Channel::Base; end; end",
   "rails/lib/scrubber.rb": "class Scrubber < Loofah::Scrubber; def scrub(n) = n; end",
   "rails/test/models/order_test.rb": "class OrderTest; def test_sends_it; end; end",
+  "rails/app/models/admin/application_record.rb":
+    "class Admin::ApplicationRecord < ActiveRecord::Base; self.abstract_class = true; end",
+  "rails/app/models/entry.rb":
+    "class Entry < Struct.new(:a); include ActiveModel::Model; validates :a, presence: true; end",
+  "rails/app/models/shelf.rb": `class Shelf < ApplicationRecord
+  include Searchable, Sortable
+  has_many(:slots) { def free = 1 }
+  module Searchable
+    extend ActiveSupport::Concern
+    class_methods { def search = 1 }
+    def self.build = 1
+    def self.package = 1
+  end
+  module Sortable
+    extend ActiveSupport::Concern
+    class_methods { def sort = 1 }
+    def self.build = 1
+    class Error < StandardError; end
+  end
+  class Error < StandardError; end
+end
+`,
   "rails/lib/loose.rb": "def helper_method(a, b = 1) = a\n",
 };
 
+const BOOT = `import { Base, Reflection } from "@blazetrails/activerecord";
+import { include, prepend } from "@blazetrails/activesupport";
+import { rbObjSingletonClass } from "@blazetrails/ruby-compat";
+import { Model } from "@blazetrails/activestorage/attached/model.js";
+import { ActiveRecordExtensions, ReflectionExtension } from "@blazetrails/activestorage/reflection.js";
+include(Base, Model);
+include(Base, ActiveRecordExtensions);
+prepend(rbObjSingletonClass(Reflection), ReflectionExtension);
+`;
+
 describe.runIf(hasRuby)("trails-parity scaffold", () => {
-  it("writes what the report lists as missing, and it typechecks", async () => {
+  it("writes what the report lists as missing", async () => {
     await write(RAILS);
     const app = await appFor();
     expect(await scaffold(app, [])).toBe(0);
-    expect(lines.at(-1)).toBe("port: 15 file(s) scaffolded");
+    expect(lines.at(-1)).toBe("port: 18 file(s) scaffolded");
     const result = await report(app);
     expect(open(result, "api")).toEqual(["before_action :set_order"]);
     expect([...open(result, "models"), ...open(result, "schema")]).toEqual([]);
     expect(await read("app/models/order.ts")).toContain('{ open: "open", closed: "closed" }');
+    expect(await read("db/schema.ts")).toContain("default: 9223372036854775807n");
     expect(result.levels.tests!.items.map((i) => i.status)).toEqual(["skipped"]);
     expect(await read("app/models/order/totals.ts")).toContain(
       '  setTotal(..._args: unknown[]): never {\n    throw new NotImplementedError("app/models/order/totals.rb:9");\n  },',
     );
-    expect(await typecheck()).toBe("");
   });
 
   it("keeps the files that exist and fills in the rest", async () => {
@@ -197,6 +226,22 @@ end`;
     await scaffold(app, []);
     const { surfaces } = await report(app);
     expect(surfaces).toMatchObject({ models: { score: 100 }, schema: { score: 100 } });
-    expect(await typecheck()).toBe("");
+  });
+
+  it.skipIf(!isBuilt || !existsSync(WRITEBOOK)).each([
+    { root: "rails", loaded: ["admin/application-record", "entry", "shelf"] },
+    { root: WRITEBOOK, loaded: ["access", "book", "picture"] },
+  ])("writes files of $root that typecheck and models that load", async ({ root, loaded }) => {
+    await write(RAILS);
+    await scaffold(await appFor(root), []);
+    const cwd = await link();
+    const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
+    expect(tsc).toMatchObject({ status: 0, stdout: "" });
+    const imports = loaded.map((file) => `await import("./app/models/${file}.ts");`).join("");
+    const node = spawnSync("node", ["--input-type=module", "-e", BOOT + imports], {
+      cwd,
+      encoding: "utf8",
+    });
+    expect(node).toMatchObject({ status: 0, stderr: "" });
   });
 });
