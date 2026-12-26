@@ -40,6 +40,64 @@ class IdleIO {
   }
 }
 
+class ReplyIO extends IdleIO {
+  constructor(private readonly chunks: Buffer[]) {
+    super(0);
+  }
+
+  override readNonblock(): Uint8Array {
+    return this.chunks.shift()!;
+  }
+}
+
+describe("BufferedIO reading large replies", () => {
+  it("reads each large reply into the buffer of the one before it", async () => {
+    const replies = ["a", "b"].map((char) => char.repeat(100_000));
+    const small = "c".repeat(10);
+    const chunks = [...replies, small, replies[0]].flatMap((reply) => {
+      const bytes = Buffer.from(`${reply}\r\n`);
+      return [bytes.subarray(0, 4096), bytes.subarray(4096)].filter((chunk) => chunk.length > 0);
+    });
+    const io = new RubyConnection.BufferedIO(new ReplyIO(chunks), {
+      readTimeout: 1,
+      writeTimeout: 1,
+    });
+    const allocUnsafe = vi.spyOn(Buffer, "allocUnsafe");
+    try {
+      expect(await io.readChomp(100_000)).toBe(replies[0]);
+      expect(await io.readChomp(100_000)).toBe(replies[1]);
+      expect(allocUnsafe).toHaveBeenCalledTimes(1);
+      expect(await io.readChomp(10)).toBe(small);
+      expect(await io.readChomp(100_000)).toBe(replies[0]);
+      expect(allocUnsafe).toHaveBeenCalledTimes(2);
+    } finally {
+      allocUnsafe.mockRestore();
+    }
+  });
+
+  it("drops the buffer of a large reply once smaller ones follow", async () => {
+    const replies = [100_000, 8_000, 8_000, 10].map((size) => "a".repeat(size));
+    const chunks = replies.flatMap((reply) => {
+      const bytes = Buffer.from(`${reply}\r\n`);
+      return [bytes.subarray(0, 4096), bytes.subarray(4096)].filter((chunk) => chunk.length > 0);
+    });
+    const io = new RubyConnection.BufferedIO(new ReplyIO(chunks), {
+      readTimeout: 1,
+      writeTimeout: 1,
+    });
+    const held = () => (io as unknown as { _grown: Buffer | null })._grown?.length ?? 0;
+    const sizes = [];
+    for (const reply of replies) {
+      expect(await io.readChomp(reply.length)).toBe(reply);
+      sizes.push(held());
+    }
+    expect(sizes[0]).toBeGreaterThanOrEqual(100_000);
+    expect(sizes[1]).toBeLessThan(20_000);
+    expect(sizes[2]).toBeLessThan(20_000);
+    expect(sizes[3]).toBe(0);
+  });
+});
+
 describe("BufferedIO on an idle socket", () => {
   it("loops in one fill_buffer call while a blocking read outlasts its read timeout", async () => {
     const io = new RubyConnection.BufferedIO(new IdleIO(50), { readTimeout: 1, writeTimeout: 1 });

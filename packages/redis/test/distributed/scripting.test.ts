@@ -33,8 +33,8 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedScripting", () => {
     await r().function("load", FUNCTIONS_LIB);
   };
 
-  const build = (...args: ConstructorParameters<typeof RedisDistributed>) => {
-    const redis = new RedisDistributed(...args);
+  const build = async (...args: Parameters<typeof RedisDistributed.new>) => {
+    const redis = await RedisDistributed.new(...args);
     opened.push(redis);
     return redis;
   };
@@ -137,7 +137,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedScripting", () => {
   it("function runs once per physical server", async () => {
     await t.targetVersion("7.0.0", async () => {
       const nodeUrls = [`redis://127.0.0.1:${PORT}/14`, `redis://127.0.0.1:${PORT}/15`];
-      const redis = build(nodeUrls, { timeout: TIMEOUT, protocol: PROTOCOL });
+      const redis = await build(nodeUrls, { timeout: TIMEOUT, protocol: PROTOCOL });
 
       await redis.function("flush");
       expect(await redis.function("load", FUNCTIONS_LIB)).toEqual(["mylib"]);
@@ -164,7 +164,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedScripting", () => {
             { name: "shard-a", sentinels: [{ host: "127.0.0.1", port: sentinelA }], db: 14 },
             { name: "shard-b", sentinels: [{ host: "127.0.0.1", port: sentinelB }], db: 15 },
           ];
-          const redis = build(nodes, { timeout: TIMEOUT, protocol: PROTOCOL });
+          const redis = await build(nodes, { timeout: TIMEOUT, protocol: PROTOCOL });
 
           await redis.function("flush");
           expect(await redis.function("load", FUNCTIONS_LIB)).toEqual(["mylib"]);
@@ -191,7 +191,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedScripting", () => {
     await RedisMock.start({ function: idle }, {}, async (idlePort) => {
       await RedisMock.start({ function: busy }, {}, async (busyPort) => {
         const nodeUrls = [`redis://127.0.0.1:${idlePort}`, `redis://127.0.0.1:${busyPort}`];
-        const redis = build(nodeUrls, { timeout: TIMEOUT, protocol: PROTOCOL });
+        const redis = await build(nodeUrls, { timeout: TIMEOUT, protocol: PROTOCOL });
 
         expect(await redis.function("kill")).toBe("OK");
       });
