@@ -18,6 +18,7 @@ on:
       - "tsconfig.json"
       - "examples/browser-sqlite/**"
       - "examples/chat/**"
+      - "examples/devise-gallery/**"
       - "examples/homepage/**"
       - "README.md"
       - "scripts/quickstart/**"

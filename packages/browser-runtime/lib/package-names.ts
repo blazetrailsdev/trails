@@ -116,11 +116,51 @@ const CHAT_PACKAGES = [
   "@blazetrails/web-push",
 ] as const;
 
+const DEVISE_PACKAGES = [
+  "@blazetrails/actionmailer",
+  "@blazetrails/actionpack",
+  "@blazetrails/actionview",
+  "@blazetrails/activemodel",
+  "@blazetrails/activerecord",
+  "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js",
+  "@blazetrails/activesupport",
+  "@blazetrails/activesupport/message-verifier",
+  "@blazetrails/date",
+  "@blazetrails/devise",
+  "@blazetrails/devise/orm/active-record",
+  "@blazetrails/devise-i18n",
+  "@blazetrails/devise-invitable",
+  "@blazetrails/devise-passwordless",
+  "@blazetrails/devise-security",
+  "@blazetrails/letter-opener",
+  "@blazetrails/omniauth",
+  "@blazetrails/omniauth-rails-csrf-protection",
+  "@blazetrails/rack",
+  "@blazetrails/rails-email-validator",
+  "@blazetrails/ruby-compat",
+  "@blazetrails/ruby-compat/bundler",
+  "@blazetrails/ruby-compat/file",
+  "@blazetrails/ruby-compat/include",
+  "@blazetrails/ruby-compat/io",
+  "@blazetrails/ruby-compat/object",
+  "@blazetrails/ruby-compat/process-adapter",
+  "@blazetrails/ruby-compat/variable",
+  "@blazetrails/trailties",
+  "@blazetrails/trailties/test-unit/trailtie",
+  "@blazetrails/trailties/trails",
+  "@blazetrails/trailties/trailties/action-controller",
+  "@blazetrails/trailties/trailties/action-mailer",
+  "@blazetrails/trailties/trailties/action-view",
+  "@blazetrails/trailties/trailties/active-model",
+  "@blazetrails/trailties/trailties/active-record",
+] as const;
+
 export const PACKAGE_NAMES: Readonly<Record<string, readonly string[]>> = {
   blog: EXAMPLE_PACKAGES,
   bookshelf: EXAMPLE_PACKAGES,
   new: EXAMPLE_PACKAGES,
   chat: CHAT_PACKAGES,
+  devise: DEVISE_PACKAGES,
 };
 
 export const PREVIEW_MODULES = [
@@ -131,3 +171,5 @@ export const PREVIEW_MODULES = [
 export const FRAMEWORK_ROOT = "/node_modules/@blazetrails";
 
 export const SEAT_FRAMEWORK_DIR = "__trailsSeatFrameworkDir";
+
+export const SEAT_FRAMEWORK_FILE = "__trailsSeatFrameworkFile";

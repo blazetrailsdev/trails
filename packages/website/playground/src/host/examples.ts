@@ -58,4 +58,13 @@ export const EXAMPLES: Record<
       (name): [string, string] => [`${name}@example.com`, "secret123456"],
     ),
   },
+  devise: {
+    title: "Devise gallery",
+    blurb: "A page for each Devise plugin, with its whole flow to try.",
+    open: "/app/controllers/classic-account-controller.ts",
+    path: "/",
+    listed: false,
+    starter: false,
+    precache: false,
+  },
 };
