@@ -29,8 +29,8 @@ export const ClassMethods = {
     );
   },
 
-  maxPages(this: ConfigurationHost, val: number | null | "none" = "none"): number | null {
-    if (val === "none") {
+  maxPages(this: ConfigurationHost, val: number | null | ":none" = ":none"): number | null {
+    if (val === ":none") {
       return (
         (Object.hasOwn(this, "_maxPages") ? this._maxPages : null) ?? Kaminari.config().maxPages
       );

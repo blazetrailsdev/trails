@@ -24,6 +24,35 @@ describe("PaginatableWithoutCount", () => {
     expect(users.limitValue).toBe(10);
   });
 
+  it("keeps its limit and page while it loads", async () => {
+    const users = User.page(2).per(10).withoutCount();
+    const [nextPage, prevPage] = await Promise.all([users.nextPage(), users.prevPage()]);
+    expect([nextPage, prevPage]).toEqual([3, 1]);
+  });
+
+  it("does not hand its load to a relation spawned meanwhile", async () => {
+    const users = User.page(1).per(10).withoutCount();
+    const loading = users.load();
+    await Promise.resolve();
+    const spawned = users.order("id");
+    expect(spawned.limitValue).toBe(10);
+    expect((await spawned.records()).length).toBe(10);
+    await loading;
+    expect((await users.records()).length).toBe(10);
+  });
+
+  it("loads again after a query that failed", async () => {
+    const users = User.where("no_such_column = 1").page(1).withoutCount();
+    await expect(users.isOutOfRange()).rejects.toThrow();
+    await expect(users.isOutOfRange()).rejects.toThrow();
+    expect(users.limitValue).toBe(25);
+  });
+
+  it("reads a request string that starts with a colon as Ruby's to_i does", () => {
+    expect(User.page(":5").currentPage()).toBe(1);
+    expect(User.page(1).per(":5").limitValue).toBe(25);
+  });
+
   it("raises from totalCount", async () => {
     await expect(async () => User.page(1).withoutCount().totalPages()).rejects.toThrow(
       RuntimeError,

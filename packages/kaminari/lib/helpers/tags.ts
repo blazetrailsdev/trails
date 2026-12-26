@@ -238,9 +238,10 @@ export class Tag {
 
   /** @internal */
   partialPath(): string {
-    return dasherize(
-      `${this._viewsPrefix ?? ""}/kaminari/${this._theme ?? ""}/${underscore(demodulize(rbModName(this.constructor)!))}`,
-    ).replaceAll("//", "/");
+    return `${this._viewsPrefix ?? ""}/kaminari/${this._theme ?? ""}/${dasherize(underscore(demodulize(rbModName(this.constructor)!)))}`.replaceAll(
+      "//",
+      "/",
+    );
   }
 }
 

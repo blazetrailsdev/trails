@@ -20,101 +20,6 @@ import { NamedBase } from "@blazetrails/trailties/generators";
 type NetworkError = abstract new (...args: never[]) => Error;
 type Blob = { path: string; sha: string; type: string };
 
-const NETWORK_ERRORS: readonly NetworkError[] = Object.freeze([
-  SocketError,
-  SystemCallError,
-  Timeout.Error,
-  OpenSSL.SSL.SSLError,
-  OpenURI.HTTPError,
-]);
-
-export const GitHubApiHelper = {
-  NETWORK_ERRORS,
-
-  async getFilesInMaster(): Promise<[path: string, sha: string][]> {
-    const masterTreeSha = await URI.open(
-      "https://api.github.com/repos/amatsuda/kaminari_themes/git/refs/heads/master",
-      block(
-        (json: StringIO) =>
-          (ActiveSupportJSON.decode(String(json.read())) as { object: { sha: string } }).object.sha,
-      ),
-    );
-    return (
-      URI.parse(
-        `https://api.github.com/repos/amatsuda/kaminari_themes/git/trees/${masterTreeSha}?recursive=1`,
-      ) as HTTP
-    ).open(
-      block((json: StringIO) => {
-        const blobs = (
-          ActiveSupportJSON.decode(String(json.read())) as { tree: Blob[] }
-        ).tree.filter((i) => i.type === "blob");
-        return blobs.map((blob) => [blob.path, blob.sha]);
-      }),
-    ) as Promise<[string, string][]>;
-  },
-
-  getContentFor(path: string): Promise<string> {
-    return (
-      URI.parse(`https://api.github.com/repos/amatsuda/kaminari_themes/contents/${path}`) as HTTP
-    ).open(
-      block((json: StringIO) =>
-        new TextDecoder().decode(
-          Base64.decode64(
-            (ActiveSupportJSON.decode(String(json.read())) as { content: string }).content,
-          ),
-        ),
-      ),
-    ) as Promise<string>;
-  },
-};
-
-export class Template extends Struct.new("name", "sha") {
-  declare name: string;
-  declare sha: string;
-
-  isDescription(): boolean {
-    return this.name === "DESCRIPTION";
-  }
-
-  isView(): number | null {
-    return /^app\/views\//.exec(this.name)?.index ?? null;
-  }
-
-  engine(): string {
-    return File.extname(this.name).replace(/^\./, "");
-  }
-}
-
-export class Theme {
-  name: string;
-  private _templates: Template[];
-
-  constructor(name: string, templates: [string, string][]) {
-    this.name = name;
-    this._templates = templates.map(
-      ([fn, sha]) => new Template(fn.startsWith(`${name}/`) ? fn.slice(name.length + 1) : fn, sha),
-    );
-  }
-
-  async description(): Promise<string> {
-    try {
-      const file = this._templates.find((t) => t.isDescription());
-      if (!file) return `${" ".repeat(12)}${this.name}`;
-      return chomp(await GitHubApiHelper.getContentFor(`${this.name}/${file.name}`)).replace(
-        /^/gm,
-        " ".repeat(12),
-      );
-    } catch (e) {
-      if (!GitHubApiHelper.NETWORK_ERRORS.some((klass) => e instanceof klass)) throw e;
-      return `${" ".repeat(12)}${this.name}`;
-    }
-  }
-
-  templatesFor(templateEngine: string): Template[] {
-    return this._templates.filter((t) => t.engine() === templateEngine);
-  }
-}
-
 export class ViewsGenerator extends NamedBase {
   static {
     Object.defineProperty(this, "name", { value: "Kaminari::Generators::ViewsGenerator" });
@@ -247,3 +152,98 @@ ${descriptions.join("\n")}`;
 }
 
 await ViewsGenerator.desc("");
+
+export class Template extends Struct.new("name", "sha") {
+  declare name: string;
+  declare sha: string;
+
+  isDescription(): boolean {
+    return this.name === "DESCRIPTION";
+  }
+
+  isView(): number | null {
+    return /^app\/views\//.exec(this.name)?.index ?? null;
+  }
+
+  engine(): string {
+    return File.extname(this.name).replace(/^\./, "");
+  }
+}
+
+export class Theme {
+  name: string;
+  private _templates: Template[];
+
+  constructor(name: string, templates: [string, string][]) {
+    this.name = name;
+    this._templates = templates.map(
+      ([fn, sha]) => new Template(fn.startsWith(`${name}/`) ? fn.slice(name.length + 1) : fn, sha),
+    );
+  }
+
+  async description(): Promise<string> {
+    try {
+      const file = this._templates.find((t) => t.isDescription());
+      if (!file) return `${" ".repeat(12)}${this.name}`;
+      return chomp(await GitHubApiHelper.getContentFor(`${this.name}/${file.name}`)).replace(
+        /^/gm,
+        " ".repeat(12),
+      );
+    } catch (e) {
+      if (!GitHubApiHelper.NETWORK_ERRORS.some((klass) => e instanceof klass)) throw e;
+      return `${" ".repeat(12)}${this.name}`;
+    }
+  }
+
+  templatesFor(templateEngine: string): Template[] {
+    return this._templates.filter((t) => t.engine() === templateEngine);
+  }
+}
+
+const NETWORK_ERRORS: readonly NetworkError[] = Object.freeze([
+  SocketError,
+  SystemCallError,
+  Timeout.Error,
+  OpenSSL.SSL.SSLError,
+  OpenURI.HTTPError,
+]);
+
+export const GitHubApiHelper = {
+  NETWORK_ERRORS,
+
+  async getFilesInMaster(): Promise<[path: string, sha: string][]> {
+    const masterTreeSha = await URI.open(
+      "https://api.github.com/repos/amatsuda/kaminari_themes/git/refs/heads/master",
+      block(
+        (json: StringIO) =>
+          (ActiveSupportJSON.decode(String(json.read())) as { object: { sha: string } }).object.sha,
+      ),
+    );
+    return (
+      URI.parse(
+        `https://api.github.com/repos/amatsuda/kaminari_themes/git/trees/${masterTreeSha}?recursive=1`,
+      ) as HTTP
+    ).open(
+      block((json: StringIO) => {
+        const blobs = (
+          ActiveSupportJSON.decode(String(json.read())) as { tree: Blob[] }
+        ).tree.filter((i) => i.type === "blob");
+        return blobs.map((blob) => [blob.path, blob.sha]);
+      }),
+    ) as Promise<[string, string][]>;
+  },
+
+  getContentFor(path: string): Promise<string> {
+    return (
+      URI.parse(`https://api.github.com/repos/amatsuda/kaminari_themes/contents/${path}`) as HTTP
+    ).open(
+      block((json: StringIO) =>
+        new TextDecoder().decode(
+          Base64.decode64(
+            (ActiveSupportJSON.decode(String(json.read())) as { content: string }).content,
+          ),
+        ),
+      ),
+    ) as Promise<string>;
+  },
+};

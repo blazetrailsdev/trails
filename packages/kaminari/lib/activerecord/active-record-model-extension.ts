@@ -38,12 +38,7 @@ extend(ActiveRecordModelExtension, Concern);
     isPaginated,
 
     [Kaminari.config().pageMethodName](this: Model, num: unknown = null): Relation<Base> {
-      num =
-        typeof num === "string"
-          ? rbStrToI(num)
-          : num == null || typeof num === "number" || rbObjRespondTo(num, "toI")
-            ? toI(num)
-            : 1;
+      num = typeof num === "string" ? rbStrToI(num) : rbObjRespondTo(num, "toI") ? toI(num) : 1;
       const maxPerPage = this.maxPerPage();
       const perPage =
         maxPerPage != null && this.defaultPerPage() > maxPerPage
@@ -67,7 +62,7 @@ declare module "@blazetrails/activerecord/base.js" {
     function defaultPerPage(): number;
     function maxPaginatesPer(val: number | null): void;
     function maxPerPage(): number | null;
-    function maxPages(val?: number | null | "none"): number | null;
+    function maxPages(val?: number | null | ":none"): number | null;
     function maxPagesPer(val: number | null): number | null;
   }
 }

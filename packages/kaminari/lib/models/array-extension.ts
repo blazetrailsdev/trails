@@ -34,7 +34,7 @@ export interface PaginatableArray<T = unknown> extends PageScope {
   paginatesPer(val: number | null): void;
   defaultPerPage(): number;
   maxPerPage(): number | null;
-  maxPages(val?: number | null | "none"): number | null;
+  maxPages(val?: number | null | ":none"): number | null;
   /** @noRailsEquivalent PERMANENT */
   page(num?: unknown): PaginatableArray<T>;
 }
@@ -101,12 +101,7 @@ export class PaginatableArray<T = unknown> extends Array<T> {
   static {
     Object.defineProperty(this.prototype, Kaminari.config().pageMethodName, {
       value(this: PaginatableArray, num: unknown = 1): PaginatableArray {
-        num =
-          typeof num === "string"
-            ? rbStrToI(num)
-            : num == null || typeof num === "number" || rbObjRespondTo(num, "toI")
-              ? toI(num)
-              : 1;
+        num = typeof num === "string" ? rbStrToI(num) : rbObjRespondTo(num, "toI") ? toI(num) : 1;
         const page = Number(num) - 1;
         return this.offset(this.limitValue * (page < 0 ? 0 : page));
       },

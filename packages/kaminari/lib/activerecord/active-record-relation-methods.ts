@@ -8,7 +8,7 @@ import {
 } from "@blazetrails/activesupport";
 import { Nodes } from "@blazetrails/arel";
 import { Hash } from "@blazetrails/ruby-compat/hash";
-import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { rbCallSuper, rbObjClone } from "@blazetrails/ruby-compat/include";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rbModName, rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -72,7 +72,7 @@ export const ActiveRecordRelationMethods = {
     } else {
       this._totalCount = count as number;
     }
-    return this._totalCount!;
+    return this._totalCount;
   },
 
   withoutCount(this: RelationHost): unknown {
@@ -102,9 +102,14 @@ export const ActiveRecordRelationMethods = {
   },
 };
 
-interface WithoutCountHost extends Omit<RelationHost, "_arel" | "_values" | "buildCastValue"> {
+interface WithoutCountHost extends Omit<
+  RelationHost,
+  "_arel" | "_values" | "_loadResult" | "_loadToken" | "loadRecords" | "buildCastValue"
+> {
   _hasNext?: boolean;
-  _loadingWithoutCount?: Promise<unknown> | null;
+  _loadResult: Promise<Base[]> | null;
+  _loadToken: number;
+  loadRecords(records: Base[]): void;
   _values: { limit?: number };
   _arel?: { limit: unknown } | null;
   buildCastValue(name: string, value: unknown): unknown;
@@ -134,25 +139,34 @@ export const LimitValueSetter = {
 
 export const PaginatableWithoutCount = {
   async load(this: WithoutCountHost, block?: (record: Base) => void): Promise<unknown> {
+    if (this._loadResult) await this._loadResult;
     if (this.isLoaded || this.limitValue == null) {
       return rbCallSuper(this, PaginatableWithoutCount.load, block);
     } else {
-      await (this._loadingWithoutCount ??= (async () => {
-        try {
-          LimitValueSetter.setLimitValue.call(this, this.limitValue! + 1);
-          await rbCallSuper(this, PaginatableWithoutCount.load, block);
-          LimitValueSetter.setLimitValue.call(this, this.limitValue! - 1);
+      const token = this._loadToken;
+      const relation = rbObjClone(this);
+      LimitValueSetter.setLimitValue.call(relation, relation.limitValue! + 1);
+      const loadResult = (async () => {
+        await rbCallSuper(relation, PaginatableWithoutCount.load, block);
+        return relation._records;
+      })();
+      this._loadResult = loadResult;
+      let records: Base[];
+      try {
+        records = await loadResult;
+      } finally {
+        if (this._loadResult === loadResult) this._loadResult = null;
+      }
 
-          if (this._records.length > 0) {
-            const frozen = Object.isFrozen(this._records);
-            if (frozen) this._records = [...this._records];
-            this._hasNext = this._records.splice(this.limitValue!, 1).length > 0;
-            if (frozen) Object.freeze(this._records);
-          }
-        } finally {
-          this._loadingWithoutCount = null;
+      if (token === this._loadToken) {
+        this.loadRecords(records);
+        if (this._records.length > 0) {
+          const frozen = Object.isFrozen(this._records);
+          if (frozen) this._records = [...this._records];
+          this._hasNext = this._records.splice(this.limitValue, 1).length > 0;
+          if (frozen) Object.freeze(this._records);
         }
-      })());
+      }
 
       return stripThenable(this);
     }

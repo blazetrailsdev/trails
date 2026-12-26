@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { OpenSSL } from "../lib/openssl.js";
 import { OpenURI } from "../lib/open-uri.js";
 import { URI } from "../lib/uri/common.js";
 import { HTTP } from "../lib/uri/http.js";
@@ -49,6 +50,14 @@ describe("OpenURI::OpenRead#open", () => {
     await expect(uri.open()).rejects.toThrow(SocketError);
     fail("ECONNREFUSED");
     await expect(uri.open()).rejects.toThrow(SystemCallError);
+    for (const code of ["ENETUNREACH", "EHOSTUNREACH", "ECONNRESET", "EPIPE"]) {
+      fail(code);
+      await expect(uri.open()).rejects.toThrow(SystemCallError);
+    }
+    for (const code of ["CERT_HAS_EXPIRED", "ERR_TLS_CERT_ALTNAME_INVALID"]) {
+      fail(code);
+      await expect(uri.open()).rejects.toThrow(OpenSSL.SSL.SSLError);
+    }
     fail("UND_ERR_CONNECT_TIMEOUT");
     await expect(uri.open()).rejects.toThrow(Timeout.Error);
   });

@@ -58,6 +58,26 @@ describe("overriding kaminari from the app", () => {
     expect(String(await tc.view().paginate(users, { params }))).toContain(">Weiter</a>");
   });
 
+  it("looks up a theme and a views prefix as they are spelled", async () => {
+    const dir = Dir.mktmpdir();
+    try {
+      FileUtils.mkdirP(File.join(dir, "my_admin/kaminari/my_theme"));
+      File.write(File.join(dir, "my_admin/kaminari/my_theme/_paginator.html.tse"), "mine");
+      tc.controller.prependViewPath(dir);
+
+      const options = { viewsPrefix: "my_admin", theme: "my_theme", params };
+      expect(String(await tc.view().paginate(User.page(1), options))).toBe("mine");
+    } finally {
+      FileUtils.rmRf(dir);
+    }
+  });
+
+  it("takes a block in place of the options", async () => {
+    const [first, last] = [User.page(1), User.page(2)];
+    expect(await tc.view().linkToPreviousPage(first, "Previous", () => "start")).toBe("start");
+    expect(await tc.view().linkToNextPage(last, "More", () => "end")).toBe("end");
+  });
+
   it("restores the view's output buffer after a render that raises", async () => {
     const view = tc.view();
     const outputBuffer = view.outputBuffer;

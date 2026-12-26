@@ -118,9 +118,11 @@ export async function linkToPreviousPage(
   this: ViewHost,
   scope: Scope,
   name: unknown,
-  { ...options }: TagOptions = {},
+  options: TagOptions | LinkBlock = {},
   block?: LinkBlock,
 ): Promise<unknown> {
+  if (typeof options === "function") [options, block] = [{}, options];
+  options = { ...options };
   const prevPage = await this.pathToPrevPage(scope, options);
 
   for (const key of ["params", "paramName", "format"]) delete options[key];
@@ -159,9 +161,11 @@ export const HelperMethods = {
     this: ViewHost,
     scope: Scope,
     name: unknown,
-    { ...options }: TagOptions = {},
+    options: TagOptions | LinkBlock = {},
     block?: LinkBlock,
   ): Promise<unknown> {
+    if (typeof options === "function") [options, block] = [{}, options];
+    options = { ...options };
     const nextPage = await this.pathToNextPage(scope, options);
 
     for (const key of ["params", "paramName", "format"]) delete options[key];
