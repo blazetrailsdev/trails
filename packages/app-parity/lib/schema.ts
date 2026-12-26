@@ -5,10 +5,11 @@ import type {
 import type { FileResult, ItemResult, RubyFile } from "./app-compare.js";
 import { snakeToCamel } from "./conventions.js";
 import { ExtractCache } from "./extract-cache.js";
-import { isSurfaceDisabled } from "./levels.js";
+import { globOf, isSurfaceDisabled } from "./levels.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
-import { File, loadActiveSupport, loadSchemaTsParser, schemaTsParserSource } from "./sibling.js";
+import { File, globFiles, loadActiveSupport } from "./sibling.js";
+import { loadSchemaTsParser, schemaTsParserSource } from "./sibling.js";
 
 export type RubySchema = SchemaDefinition;
 
@@ -329,24 +330,65 @@ async function lockedRailsVersion(rubyRoot: string): Promise<string | null> {
   return /^ {4}activerecord \((\d+\.\d+)/m.exec(await File.readAsync(lock))?.[1] ?? null;
 }
 
-export async function compareSchema(
-  app: Pick<App, "rubyRoot" | "tsRoot" | "levels">,
-  rubyFiles: Record<string, RubyFile>,
-  cache: ExtractCache = new ExtractCache(),
-): Promise<FileResult[]> {
-  const rubyFile = "db/schema.rb";
-  const tsFile = "db/schema.ts";
+type SchemaApp = Pick<App, "rubyRoot" | "tsRoot" | "levels">;
+
+const MIGRATION = /^(\d+)_(?:[_a-z0-9]*\.?[_a-z0-9]*\.rb|[-_a-z0-9]*\.?[-_a-z0-9]*\.ts)$/;
+
+function pairedDatabase({ levels }: SchemaApp, name: string): string {
+  const { databases = {} } = levels.schema;
+  const stem = Object.hasOwn(databases, name) ? databases[name] : name;
+  return stem === "schema" ? "primary" : stem.replace(/_schema$/, "");
+}
+
+function schemaTsFile(app: SchemaApp, rubyFile: string): string {
+  const name = /^(?:(.+)_)?(?:schema\.rb|structure\.sql)$/.exec(File.basename(rubyFile))?.[1];
+  const database = pairedDatabase(app, name ?? "primary");
+  const file = database === "primary" ? "schema.ts" : `${database}_schema.ts`;
+  return File.join(File.dirname(rubyFile), file);
+}
+
+function migrationKey(file: string, databaseOf: (name: string) => string): string | undefined {
+  const version = MIGRATION.exec(File.basename(file))?.[1].replace(/^0+(?=\d)/, "");
+  const [, parent, name] = /^(?:(.*)\/)?(?:([^/]+)[-_])?migrate\//.exec(file) ?? ([] as string[]);
+  if (version === undefined || parent === undefined) return undefined;
+  const database = name === undefined ? "" : databaseOf(name).replace(/[-_]/g, "").toLowerCase();
+  return [parent, database, version].join("\0");
+}
+
+async function compareMigrations(app: SchemaApp, files: readonly string[]) {
+  const keyed = files.flatMap((rubyFile) => {
+    const key = migrationKey(rubyFile, (name) => pairedDatabase(app, name));
+    return key === undefined ? [] : [{ rubyFile, key }];
+  });
+  const parents = new Set(["db", ...keyed.map(({ key }) => key.split("\0")[0])]);
+  const found = await Promise.all(
+    [...parents].map((parent) => globFiles(app.tsRoot, `${parent}/*migrate/**/*.ts`)),
+  );
+  const port = new Map(
+    found.flat().flatMap((file): [string, string][] => {
+      const key = migrationKey(file, (name) => name);
+      return key === undefined ? [] : [[key, file]];
+    }),
+  );
+  const results = keyed.map(({ rubyFile, key }): FileResult => {
+    const tsFile = port.get(key) ?? null;
+    port.delete(key);
+    const status = tsFile === null ? "missing" : "matched";
+    const item: ItemResult = { name: File.basename(rubyFile), line: 1, kind: "migration", status };
+    return { rubyFile, tsFile, surface: "schema", items: [item], extra: [] };
+  });
+  return { results, extra: [...port.values()] };
+}
+
+async function compareDump(
+  app: SchemaApp,
+  rubyFile: string,
+  schema: RubySchema,
+  cache: ExtractCache,
+): Promise<FileResult> {
+  const tsFile = schemaTsFile(app, rubyFile);
   const surface = "schema";
-  if (!Object.hasOwn(rubyFiles, rubyFile)) {
-    const structure = "db/structure.sql";
-    if (!(await File.isFileAsync(File.join(app.rubyRoot, structure)))) return [];
-    const unsupported = "schema surface unsupported (structure.sql)";
-    return [{ rubyFile: structure, tsFile: null, surface, items: [], extra: [], unsupported }];
-  }
-  const { schema } = rubyFiles[rubyFile];
   const isDisabled = isSurfaceDisabled(surface, app.levels);
-  if (!schema && isDisabled) return [];
-  if (!schema) throw new ParityError(`${rubyFile} has no ActiveRecord::Schema.define block`);
   const schemaVersion = schema.schemaVersion ?? (await lockedRailsVersion(app.rubyRoot));
   const file = File.join(app.tsRoot, tsFile);
   let port: SchemaDefinition | null = null;
@@ -370,5 +412,48 @@ export async function compareSchema(
     schemaItems({ ...schema, schemaVersion }, inflector),
     port ? schemaItems(port, inflector) : [],
   );
-  return [{ rubyFile, tsFile: port && tsFile, surface, ...compared }];
+  return { rubyFile, tsFile: port && tsFile, surface, ...compared };
+}
+
+export async function compareSchema(
+  app: SchemaApp,
+  rubyFiles: Record<string, RubyFile>,
+  cache: ExtractCache = new ExtractCache(),
+): Promise<FileResult[]> {
+  const surface = "schema";
+  const isDisabled = isSurfaceDisabled(surface, app.levels);
+  const results: FileResult[] = [];
+  for (const [rubyFile, { schema }] of Object.entries(rubyFiles)) {
+    if (schema === undefined) continue;
+    if (schema !== null) {
+      results.push(await compareDump(app, rubyFile, schema, cache));
+    } else if (!isDisabled) {
+      if (File.basename(rubyFile) === "schema.rb") {
+        throw new ParityError(`${rubyFile} has no ActiveRecord::Schema.define block`);
+      }
+      const item: ItemResult = { name: "ActiveRecord::Schema.define", line: 1, status: "missing" };
+      results.push({ rubyFile, tsFile: null, surface, items: [item], extra: [] });
+    }
+  }
+  const { paths, migrations = true } = app.levels.schema;
+  const globs = [...new Set(["db/structure.sql", ...paths])];
+  const found = await Promise.all(globs.map((glob) => globFiles(app.rubyRoot, globOf(glob))));
+  const files = [...new Set(found.flat())].sort();
+  for (const rubyFile of files.filter((f) => /structure\.sql$/.test(f))) {
+    if (Object.hasOwn(rubyFiles, rubyFile.replace(/structure\.sql$/, "schema.rb"))) continue;
+    const unsupported = `schema surface unsupported (${File.basename(rubyFile)})`;
+    results.push({ rubyFile, tsFile: null, surface, items: [], extra: [], unsupported });
+  }
+  const compared = migrations ? await compareMigrations(app, files) : { results: [], extra: [] };
+  if (!isDisabled) {
+    const paired = results.map(({ rubyFile }) => schemaTsFile(app, rubyFile));
+    const schemas = await globFiles(app.tsRoot, "db/*schema.ts");
+    const extra = [...schemas.filter((f) => !paired.includes(f)), ...compared.extra];
+    const listed = results.find(({ tsFile }) => tsFile !== null) ?? results[0];
+    if (listed) listed.extra.push(...extra);
+    else if (extra.length > 0) {
+      results.push({ rubyFile: "db/schema.rb", tsFile: null, surface, items: [], extra });
+    }
+  }
+  return [...results, ...compared.results];
 }

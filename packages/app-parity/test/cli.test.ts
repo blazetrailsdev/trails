@@ -138,10 +138,10 @@ describe("trails-parity", () => {
       await withApp(files, {}, async (app) => {
         await main(app, ["--level", "models"]);
         expect(lines.splice(0)).toEqual([
-          "app models: 1/2 (50.0%), 1/1 files ported, 0 excluded",
-          "  app/models/post.rb → app/models/post.ts: 1/2 macros",
+          "app models: 2/3 (66.7%), 1/1 files ported, 0 excluded",
+          "  app/models/post.rb → app/models/post.ts: 2/3 (macros 2/2, options 0/1)",
           "      ~ Post has_many likes (app/models/post.rb:2) [by presence only: if]",
-          '      - Post has_one cover (app/models/post.rb:3) [dependent: "destroy" → none]',
+          '      - Post has_one cover dependent (app/models/post.rb:3) ["destroy" → none]',
           "  app/models/post.ts: 1 item(s) with no Rails counterpart",
           "      + Post scope a",
         ]);
@@ -152,6 +152,214 @@ describe("trails-parity", () => {
       });
     },
   );
+
+  it.runIf(hasRuby)(
+    "counts the macros levels.models.macros names, by the keys it lists",
+    async () => {
+      const lines = captured();
+      const files = {
+        "rails/app/models/item.rb":
+          "class Item\n  acts_as_list scope: :shelf_id, add_new_at: :top, column: 1\n  acts_as_taggable_on :skill_tags, :tools\n  acts_as_paranoid\nend\n",
+        "port/app/models/item.ts":
+          'class Item { static { this.actsAsList({ scope: ":shelfId", addNewAt: "bottom", column: 2 }); this.actsAsTaggableOn("skillTags"); } }',
+      };
+      const macros = {
+        acts_as_list: ["scope", "add_new_at"],
+        acts_as_taggable_on: [],
+        acts_as_paranoid: [],
+      };
+      await withApp(files, { models: { macros } }, async (app) => {
+        await main(app, ["--level", "models"]);
+        expect(lines.slice(1)).toEqual([
+          "  app/models/item.rb → app/models/item.ts: 2/5 (macros 2/4, options 0/1)",
+          '      - Item acts_as_list addNewAt (app/models/item.rb:2) ["top" → "bottom"]',
+          "      - Item acts_as_taggable_on tools (app/models/item.rb:3)",
+          "      - Item acts_as_paranoid (app/models/item.rb:4)",
+        ]);
+        const [bare] = Object.values(await extractRuby({ ...app, levels: resolveLevels() }));
+        expect(bare.models).toEqual({ Item: [] });
+      });
+    },
+  );
+
+  it.runIf(hasRuby)("reads the files a level's configured paths name", async () => {
+    const lines = captured();
+    const files = {
+      "rails/packs/shop/app/models/cart.rb":
+        "class Cart\n  has_many :items\n  def total; end\nend\n",
+      "port/packs/shop/app/models/cart.ts":
+        'export class Cart { static { this.hasMany("items"); } total() {} }',
+      "rails/packs/shop/spec/cart_test.rb":
+        'class CartTest\n  test "adds" do\n  end\n  def test_removes; end\nend\n',
+      "port/packs/shop/spec/cart.test.ts": 'it("adds", () => {});',
+      "rails/engines/a/lib/a.rb": "class A\n  def a; end\nend\n",
+      "rails/db/seeds.rb": "def seed; end\n",
+      "rails/lib/b.rb": "class B\n  def b; end\nend\n",
+    };
+    const config: LevelsConfig = {
+      models: { paths: ["app/models/**", "packs/*/app/models/**"] },
+      tests: { paths: ["packs/*/spec/**"] },
+    };
+    await withApp(files, config, async (app) => {
+      expect(Object.keys(await extractRuby({ ...app, levels: resolveLevels() }))).toEqual([
+        "lib/b.rb",
+      ]);
+      await main(app, []);
+      expect(lines.filter((l) => !l.includes(" 0/0 "))).toEqual([
+        "app surfaces:",
+        "  api: 1/2 (50.0%), 0 excluded",
+        "  tests: 1/2 (50.0%), 0 excluded",
+        "  models: 1/1 (100.0%), 0 excluded",
+        "app models: 2/2 (100.0%), 1/1 files ported, 0 excluded",
+        "  path app/models/** matches no file of the Rails app",
+        "app tests: 1/2 (50.0%), 1/1 files ported, 0 excluded",
+        "app other: 0/1 (0.0%), 0/1 files ported, 0 excluded",
+        "app overall: 3/5 (60.0%), 0 excluded, strict 60.0%",
+      ]);
+    });
+  });
+
+  it.runIf(hasRuby)("compares the settings and initializers of config/", async () => {
+    const lines = captured();
+    const entities = {
+      "Rails::Application::Configuration": {
+        ...{ includes: [], extends: [], class: {}, included: {} },
+        instance: { "force_ssl=": ["c.rb:7", "unported"], "time_zone=": ["c.rb:8", "ported"] },
+      },
+    };
+    const files = {
+      "rails.json": JSON.stringify({ version: "v1", entities }),
+      "rails/config/application.rb": `module Shop
+  class Application < Rails::Application
+    config.load_defaults 8.1
+    config.time_zone = "UTC"
+    config.force_ssl = true
+    config.active_job.queue_adapter = :solid_queue
+    config.cache_store = :redis_cache_store, { url: ENV["URL"] }
+    config.autoload_paths << "x"
+    config.host_authorization = { exclude: ->(request) { true } }
+    config.assets.version = "1.0"
+    self.config.eager_load = true
+    config.action_dispatch.default_headers["X-Frame-Options"] = "DENY"
+    def x = config.ignored = 1
+  end
+end
+`,
+      "port/config/application.ts": `export class Application extends Trails.Application { static {
+  this.config.activeJob.queueAdapter = "async";
+  this.config.cacheStore = [":redis_cache_store", { url: process.env.URL }];
+  this.config.autoloadPaths.push("x");
+  this.config.hostAuthorization = { exclude: () => true };
+  this.config.encoding = "utf-8";
+  this.config.eagerLoad = true;
+  this.config.actionDispatch.defaultHeaders["X-Frame-Options"] = "DENY";
+} call() { this.config.timeZone = "UTC"; } }`,
+      "rails/config/initializers/mail_setup.rb": `config = Rails.application.config
+config.log_tags = [ :request_id ]
+config.log_level ||= :info
+Devise.setup { |config| config.mailer_sender = "a" }
+Rails.application.configure { |app| app.config.hosts = nil }
+config.x.limits["a"] ||= 1
+`,
+      "port/config/initializers/mail-setup.ts": `const config = Trails.application.config as unknown as { logTags: string[] };
+config.logTags = [":requestId"];
+config.setLogLevel(level);
+Devise.setup((config) => { config.mailerSender = "a"; });
+Trails.application.configure((app) => { app.config.hosts = null; });
+config.x.limits["a"] ??= 1;`,
+      "rails/config/initializers/assets.rb": "# none\n",
+      "rails/config/puma.rb": "config.port = 1\n",
+    };
+    const reason = "Vite serves the assets";
+    const exclude = [
+      { setting: "assets.version", reason },
+      { setting: "nothing", reason },
+    ];
+    await withApp(files, { config: { exclude } }, async (app, dir) => {
+      await main({ ...app, manifest: `${dir}/rails.json` }, ["--level", "config"]);
+      expect(lines).toEqual([
+        "app config: 10/14 (71.4%), 2/3 files ported, 1 of the rest blocked, 1 excluded",
+        "  exclusion nothing matches no item of this level",
+        "  config/application.rb → config/application.ts: 5/8, 1 excluded",
+        '      - config.time_zone = "UTC" (config/application.rb:4)',
+        "      - config.force_ssl = true (config/application.rb:5) [blocked: trails has no port of Rails::Application::Configuration#force_ssl= (c.rb:7)]",
+        '      - config.active_job.queue_adapter = "solid_queue" (config/application.rb:6) [value: "solid_queue" → "async"]',
+        '      ~ config.cache_store = ["redis_cache_store",{"url":…}] (config/application.rb:7) [by presence only: value[1].url]',
+        "      ~ config.autoload_paths = … (config/application.rb:8) [by presence only: value]",
+        '      ~ config.host_authorization = {"exclude":…} (config/application.rb:9) [by presence only: value.exclude]',
+        `      - config.assets.version = "1.0" (config/application.rb:10) [excluded: ${reason}]`,
+        "      ~ config.action_dispatch.default_headers = … (config/application.rb:12) [by presence only: value]",
+        "  config/application.ts: 1 item(s) with no Rails counterpart",
+        '      + config.encoding = "utf-8"',
+        "  config/initializers/assets.rb → (no TS file): 0/1",
+        "      - assets.rb (config/initializers/assets.rb:1)",
+        "  config/initializers/mail_setup.rb → config/initializers/mail-setup.ts: 5/5 (initializers 1/1, settings 4/4)",
+        "      ~ config.log_level = … (config/initializers/mail_setup.rb:3) [by presence only: value]",
+        "      ~ config.x.limits = … (config/initializers/mail_setup.rb:6) [by presence only: value]",
+      ]);
+    });
+  });
+
+  it.runIf(hasRuby)("compares each database's schema and migrations", async () => {
+    const lines = captured();
+    const rails = "ActiveRecord::Schema[8.1].define(version: 1) do\nend\n";
+    const port = 'export default Schema("8.1").define({ version: 1 }, async (s) => {});\n';
+    const files = {
+      "rails/db/schema.rb": rails,
+      "rails/db/stats_schema.rb": rails,
+      "rails/db/hub_schema.rb": rails,
+      "rails/db/json_schema.rb": "JSON\n",
+      "port/db/schema.ts": port,
+      "port/db/statsSync_schema.ts": port,
+      "port/db/cache_schema.ts": port,
+      "rails/db/migrate/20240101000000_create_books.rb": "",
+      "rails/db/migrate/20240102000000_add_pages_schema.rb": "",
+      "rails/db/stats_migrate/001_create_runs.solid_stats.rb": "",
+      "port/db/migrate/20240101000000_create_books.ts": "",
+      "port/db/migrate/20240103000000_create_covers.ts": "",
+      "port/db/stats-sync-migrate/1_create_runs.solid-stats.ts": "",
+    };
+    const databases = { primary: "schema", stats: "statsSync" };
+    await withApp(files, { schema: { databases } }, async (app) => {
+      await main(app, ["--level", "schema"]);
+      expect(lines.splice(0)).toEqual([
+        "app schema: 4/7 (57.1%), 4/7 files ported, 0 excluded",
+        "  db/hub_schema.rb → (no TS file): 0/1",
+        "      - version (db/hub_schema.rb:1)",
+        "  db/json_schema.rb → (no TS file): 0/1",
+        "      - ActiveRecord::Schema.define (db/json_schema.rb:1)",
+        "  db/schema.rb → db/schema.ts: 1/1",
+        "  db/schema.ts: 2 item(s) with no Rails counterpart",
+        "      + db/cache_schema.ts",
+        "      + db/migrate/20240103000000_create_covers.ts",
+        "  db/stats_schema.rb → db/statsSync_schema.ts: 1/1",
+        "  migrations: 2/3",
+        "  db/migrate/20240101000000_create_books.rb → db/migrate/20240101000000_create_books.ts: 1/1",
+        "  db/migrate/20240102000000_add_pages_schema.rb → (no TS file): 0/1",
+        "      - 20240102000000_add_pages_schema.rb (db/migrate/20240102000000_add_pages_schema.rb:1)",
+        "  db/stats_migrate/001_create_runs.solid_stats.rb → db/stats-sync-migrate/1_create_runs.solid-stats.ts: 1/1",
+      ]);
+      const levels = resolveLevels({ schema: { databases, migrations: false } });
+      await main({ ...app, levels }, ["--level", "schema"]);
+      expect(lines.splice(0)[0]).toBe("app schema: 2/4 (50.0%), 2/4 files ported, 0 excluded");
+      const paths = ["db/*schema.rb", "db/*migrate/**"];
+      const primary = resolveLevels({ schema: { databases: { primary: "main" }, paths } });
+      const read = Object.keys(await extractRuby({ ...app, levels: primary }));
+      expect(read.filter((f) => f.includes("migrate/"))).toEqual([]);
+      await main({ ...app, levels: primary }, ["--level", "schema"]);
+      expect(lines).toContain("  db/schema.rb → (no TS file): 0/1");
+      expect(lines).toContain("  migrations: 1/3");
+      expect(lines).toContain("      + db/migrate/20240103000000_create_covers.ts");
+    });
+  });
+
+  it("lists the port's migrations when the Rails app has no schema", async () => {
+    const files = { "port/db/migrate/1_create_books.ts": "", "port/db/schema.ts": "" };
+    await withApp(files, {}, async (app) => {
+      const extra = ["db/schema.ts", "db/migrate/1_create_books.ts"];
+      expect(await compareSchema(app, {})).toMatchObject([{ rubyFile: "db/schema.rb", extra }]);
+    });
+  });
 
   it.runIf(hasRuby)("folds a validated name unless it is a column of db/schema.rb", async () => {
     const lines = captured();
@@ -626,7 +834,9 @@ end`,
   it.runIf(hasRuby && existsSync(WRITEBOOK.rubyRoot))(
     "finds no difference between writebook's schemas",
     async () => {
-      const [result] = await compareSchema(WRITEBOOK, await extractRuby(WRITEBOOK));
+      const [result, ...migrations] = await compareSchema(WRITEBOOK, await extractRuby(WRITEBOOK));
+      expect(migrations).toHaveLength(7);
+      expect(migrations.every((m) => m.tsFile !== null)).toBe(true);
       expect(result).toMatchObject({ rubyFile: "db/schema.rb", tsFile: "db/schema.ts" });
       expect(result.items.length).toBeGreaterThan(100);
       expect(result.items.filter((i) => i.status !== "matched")).toEqual([]);
@@ -646,6 +856,14 @@ end`,
         "  schema: 0/0 (n/a), 0 excluded",
         "port schema: schema surface unsupported (structure.sql)",
         "port overall: 0/0 (n/a), 0 excluded, strict n/a",
+      ]);
+      await write(dir, { "db/migrate/1_create_books.rb": "" });
+      await main({ ...(await app()), rubyRoot: dir }, ["schema", "--level", "schema"]);
+      expect(lines.slice(4)).toEqual([
+        "port schema: 0/1 (0.0%), 0/1 files ported, 0 excluded, schema surface unsupported (structure.sql)",
+        "  migrations: 0/1",
+        "  db/migrate/1_create_books.rb → (no TS file): 0/1",
+        "      - 1_create_books.rb (db/migrate/1_create_books.rb:1)",
       ]);
     } finally {
       await rm(dir, { recursive: true });

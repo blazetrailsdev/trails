@@ -12,6 +12,8 @@ type Fn = ts.ArrowFunction | ts.FunctionExpression;
 
 type Receivers = ReadonlyMap<string, Options>;
 
+type AppMacros = NonNullable<App["levels"]["models"]["macros"]>;
+
 export interface TsMacro {
   owner: string;
   macro: string;
@@ -69,7 +71,7 @@ function deepMerge(hash: Options, other: Options): Options {
   return merged;
 }
 
-function literal(expression: ts.Expression): unknown {
+export function literal(expression: ts.Expression): unknown {
   const node = unwrap(expression);
   if (ts.isStringLiteralLike(node)) return node.text;
   if (ts.isNumericLiteral(node)) return Number(node.text);
@@ -118,6 +120,10 @@ function nameOf(node: ts.Expression): string {
   return /^[A-Z]/.test(name) ? name : NON_LITERAL;
 }
 
+function isBuiltIn(macro: string): boolean {
+  return SEVERAL.test(macro) || [...ASSOCIATIONS, ...ATTRIBUTES].includes(macro);
+}
+
 function severalRows(
   macro: string,
   args: readonly ts.Expression[],
@@ -131,7 +137,8 @@ function severalRows(
   );
   let named = flat.filter((arg) => !ts.isObjectLiteralExpression(arg) && !isNullish(arg));
   if (/^validates/.test(macro)) named = named.filter((arg) => !isFunction(arg));
-  const names = named.length === 0 ? [NON_LITERAL] : named.map(nameOf);
+  const unnamed = isBuiltIn(macro) ? NON_LITERAL : "";
+  const names = named.length === 0 ? [unnamed] : named.map(nameOf);
   return names.map((name) => ({ macro, name, options }));
 }
 
@@ -201,7 +208,8 @@ function includedHook(node: ts.Node): (ts.SignatureDeclarationBase & { body?: ts
   return node.initializer && isFunction(node.initializer) ? node.initializer : null;
 }
 
-export function tsMacros(source: string, file: string): TsMacro[] {
+export function tsMacros(source: string, file: string, appMacros: AppMacros = {}): TsMacro[] {
+  const own = Object.keys(appMacros).map((macro) => snakeToCamel(macro));
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.ESNext, false);
   const found: TsMacro[] = [];
 
@@ -234,10 +242,9 @@ export function tsMacros(source: string, file: string): TsMacro[] {
     if (ts.isPropertyAccessExpression(callee)) {
       const macro = callee.name.text;
       const inherited = receivers.get(receiverName(unwrap(callee.expression)));
-      if (inherited && SEVERAL.test(macro)) return add(severalRows(macro, args, inherited));
-      if (inherited && [...ASSOCIATIONS, ...ATTRIBUTES].includes(macro)) {
-        return add([singleRow(macro, args, inherited)]);
-      }
+      const isSeveral = SEVERAL.test(macro) || (own.includes(macro) && !isBuiltIn(macro));
+      if (inherited && isSeveral) return add(severalRows(macro, args, inherited));
+      if (inherited && isBuiltIn(macro)) return add([singleRow(macro, args, inherited)]);
       if (macro === "call" && receiverName(callee.expression) === "delegate" && target) {
         const isPrototype =
           ts.isPropertyAccessExpression(target) && target.name.text === "prototype";
@@ -282,7 +289,7 @@ export function tsMacros(source: string, file: string): TsMacro[] {
   return found;
 }
 
-function camelizeKeys(options: Options): Options {
+export function camelizeKeys(options: Options): Options {
   return Object.fromEntries(
     Object.entries(options).map(([key, value]) => [
       snakeToCamel(key),
@@ -298,11 +305,14 @@ function labelled({ macro, options }: Pick<TsMacro, "macro" | "options">): Optio
   return { ...options, values: Object.fromEntries(values.map((label, i) => [String(label), i])) };
 }
 
-function camelized(macro: RubyMacro): Options {
-  const untagged = JSON.parse(JSON.stringify(macro.options), (_, value) =>
+export function untagged<T>(tagged: T): T {
+  return JSON.parse(JSON.stringify(tagged), (_, value) =>
     typeof value === "string" ? value.replace(LAMBDA, NON_LITERAL).replace(/^:(?=\w)/, "") : value,
-  ) as Options;
-  const options = labelled({ macro: macro.macro, options: untagged });
+  ) as T;
+}
+
+function camelized(macro: RubyMacro): Options {
+  const options = labelled({ macro: macro.macro, options: untagged(macro.options) });
   const isEnum = macro.macro === "enum" && isOptions(options.values);
   return { ...camelizeKeys(options), ...(isEnum ? { values: options.values } : {}) };
 }
@@ -311,8 +321,12 @@ function isSameSpelling(ruby: string, port: string): boolean {
   return isSameName(ruby, port) || isSameName(ruby, snakeToCamel(port));
 }
 
-function compareOptions(macro: string, ruby: Options, port: Options) {
-  const mismatched: string[] = [];
+export function printed(value: unknown): string {
+  return print(value).replaceAll(`"${NON_LITERAL}"`, "…");
+}
+
+export function compareOptions(macro: string, ruby: Options, port: Options) {
+  const mismatched: { key: string; detail: string }[] = [];
   const presenceOnly: string[] = [];
   const codeKeys = macro === "delegate" ? [...CODE_KEYS, "prefix"] : CODE_KEYS;
   const compare = (mine: unknown, theirs: unknown, path: string, isCode: boolean): void => {
@@ -327,8 +341,7 @@ function compareOptions(macro: string, ruby: Options, port: Options) {
         if ((isCode || theirs.startsWith(":")) && isSameSpelling(mine, theirs)) return;
       }
     }
-    const [from, to] = [mine, theirs].map((v) => print(v).replaceAll(`"${NON_LITERAL}"`, "…"));
-    mismatched.push(`${path}: ${from} → ${to}`);
+    mismatched.push({ key: path, detail: `${printed(mine)} → ${printed(theirs)}` });
   };
   const compareKeys = (mine: Options, theirs: Options, at: string): void => {
     for (const key of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
@@ -365,10 +378,19 @@ function pairOwners(ruby: readonly string[], port: readonly string[]): Map<strin
   return paired;
 }
 
+function comparedKeys(options: Options, keys: readonly string[] | undefined): Options {
+  if (keys === undefined) return options;
+  const named = keys.map((key) => snakeToCamel(key));
+  return Object.fromEntries(
+    Object.entries(options).filter(([key]) => key === "**" || named.includes(key)),
+  );
+}
+
 export function compareMacros(
   models: Readonly<Record<string, readonly RubyMacro[]>>,
   port: readonly TsMacro[],
   columns: ReadonlySet<string> = new Set(),
+  appMacros: AppMacros = {},
 ): Pick<FileResult, "items" | "extra"> {
   const rows = Object.entries(models).flatMap(([owner, macros]) =>
     macros.map((macro) => ({ owner, macro })),
@@ -379,11 +401,17 @@ export function compareMacros(
   const claimed = new Map<(typeof rows)[number], ReturnType<typeof compareOptions>>();
   for (const isExact of [true, false]) {
     for (const row of rows.filter((r) => !claimed.has(r))) {
-      const options = camelized(row.macro);
+      const { macro } = row.macro;
+      const keys = Object.hasOwn(appMacros, macro) ? appMacros[macro] : undefined;
+      const options = comparedKeys(camelized(row.macro), keys);
       for (const ported of left) {
         if (ported.owner !== owners.get(row.owner)) continue;
         if (!isSameMacro(row.macro, ported, columns)) continue;
-        const compared = compareOptions(ported.macro, options, labelled(ported));
+        const compared = compareOptions(
+          ported.macro,
+          options,
+          comparedKeys(labelled(ported), keys),
+        );
         if (isExact && compared.mismatched.length > 0) continue;
         claimed.set(row, compared);
         left.delete(ported);
@@ -391,38 +419,44 @@ export function compareMacros(
       }
     }
   }
-  const items = rows.map((row): ItemResult => {
+  const items = rows.flatMap((row): ItemResult[] => {
     const item = {
       name: labelOf(row.owner, row.macro),
       line: row.macro.line,
       kind: "macro",
     } as const;
     const compared = claimed.get(row);
-    if (!compared) return { ...item, status: "missing" };
+    if (!compared) return [{ ...item, status: "missing" }];
     const presenceOnly = [
       ...(row.macro.name === NON_LITERAL ? ["name"] : []),
       ...compared.presenceOnly,
     ];
-    const isMatched = compared.mismatched.length === 0;
-    return {
-      ...item,
-      status: isMatched ? "matched" : "mismatched",
-      ...(isMatched ? {} : { detail: compared.mismatched.join("; ") }),
-      ...(presenceOnly.length > 0 ? { presenceOnly } : {}),
-    };
+    return [
+      { ...item, status: "matched", ...(presenceOnly.length > 0 ? { presenceOnly } : {}) },
+      ...compared.mismatched.map(({ key, detail }): ItemResult => {
+        return {
+          ...item,
+          name: `${item.name} ${key}`,
+          kind: "option",
+          status: "mismatched",
+          detail,
+        };
+      }),
+    ];
   });
   return { items, extra: [...left].map((ported) => labelOf(ported.owner, ported)) };
 }
 
 export async function compareModels(
-  app: Pick<App, "tsRoot">,
+  app: Pick<App, "tsRoot"> & Partial<Pick<App, "levels">>,
   rubyFiles: Record<string, RubyFile>,
   cache: ExtractCache = new ExtractCache(),
 ): Promise<FileResult[]> {
   const results: FileResult[] = [];
-  const schema = rubyFiles["db/schema.rb"]?.schema;
+  const { macros } = app.levels?.models ?? {};
   const columns = new Set(
-    (schema ? schemaItems(schema, UNINFLECTED) : [])
+    Object.values(rubyFiles)
+      .flatMap(({ schema }) => (schema ? schemaItems(schema, UNINFLECTED) : []))
       .filter(({ options }) => "type" in options)
       .map(({ name }) => name.split(".").at(-1)!),
   );
@@ -435,11 +469,11 @@ export async function compareModels(
     if (isPorted) {
       const source = await File.readAsync(file);
       const read = { [tsFile]: source };
-      port = (await cache.fetch("models", read, () => ({ [tsFile]: tsMacros(source, tsFile) })))[
-        tsFile
-      ];
+      port = (
+        await cache.fetch("models", read, () => ({ [tsFile]: tsMacros(source, tsFile, macros) }))
+      )[tsFile];
     }
-    const compared = compareMacros(models, port, columns);
+    const compared = compareMacros(models, port, columns, macros);
     if (compared.items.length === 0 && compared.extra.length === 0) continue;
     results.push({ rubyFile, tsFile: isPorted ? tsFile : null, surface: "models", ...compared });
   }

@@ -1,11 +1,12 @@
 # frozen_string_literal: true
 
 # Lists, per Ruby file of a Rails application, the methods, scopes and filters
-# it defines, the params it permits and the tests it declares, under app/models
-# the macros each class or module body calls, and the calls db/schema.rb makes.
-# Read by app-compare.ts and scaffold.ts.
+# it defines, the params it permits and the tests it declares, for a model the
+# macros each class or module body calls, for a config file the settings it
+# assigns, and the calls a schema.rb makes. Read by app-compare.ts
+# and scaffold.ts.
 #
-# Usage: ruby extract-ruby-app.rb <filter-macro>... < {"<path>":"<source>"}
+# Usage: ruby extract-ruby-app.rb '{"filters":[],"models":[]}' < {"<path>":["<level>","<source>"]}
 require "json"
 require "prism"
 
@@ -21,10 +22,10 @@ class MacroCall
     has_rich_text store store_accessor serialize
   ].freeze
 
-  def self.match?(name)
-    ASSOCIATIONS.include?(name) || ATTRIBUTES.include?(name) || several?(name)
-  end
+  singleton_class.attr_accessor :app_macros
 
+  def self.single?(name) = ASSOCIATIONS.include?(name) || ATTRIBUTES.include?(name)
+  def self.match?(name) = single?(name) || several?(name) || app_macros.include?(name)
   def self.several?(name) = %i[delegate include].include?(name) || name.match?(CALLBACK) || name.match?(VALIDATION)
 
   def initialize(node, inherited = {})
@@ -43,7 +44,7 @@ class MacroCall
 
   def rows
     return old_enum_rows if @macro == :enum && @positional.empty?
-    return names.map { |name| row(name, options) } if self.class.several?(@macro)
+    return names.map { |name| row(name, options) } unless self.class.single?(@macro)
 
     [row(names.first, positional_options.merge(options))]
   end
@@ -54,6 +55,8 @@ class MacroCall
     deep_merge(@inherited, read)
   end
 
+  def value = literal(@options || @positional.last)
+
   private
 
   def deep_merge(hash, other)
@@ -63,9 +66,11 @@ class MacroCall
   def row(name, options) = { macro: @macro, name:, options:, line: @line, **@block }
 
   def names
-    return @positional.map { |node| name_of(node) } if @positional.any?
+    nodes = @positional.flat_map { |node| node.is_a?(Prism::ArrayNode) ? node.elements : [node] }
+    return nodes.map { |node| name_of(node) } if nodes.any?
+    return [@macro == :has_secure_password ? "password" : NON_LITERAL] if self.class.single?(@macro) || self.class.several?(@macro)
 
-    [@macro == :has_secure_password ? "password" : NON_LITERAL]
+    [""]
   end
 
   def positional_options
@@ -140,10 +145,11 @@ class AppVisitor < Prism::Visitor
 
   def extracted = { methods: @methods, tests: @tests, filters: @filters, permits: @permits, models: @models, owners: @owned }
 
-  def initialize(file, macros)
+  def initialize(level, macros)
     super()
-    @test_file = file.start_with?("test/")
-    @model_file = file.start_with?("app/models/")
+    @level = level
+    @test_file = level == "tests"
+    @model_file = level == "models"
     @declaring = false
     @models = {}
     @option_mergers = { "self" => {} }
@@ -219,7 +225,7 @@ class AppVisitor < Prism::Visitor
           @tests << { name: first.slice[1...-1], line: node.location.start_line, interpolated: true }
         end
       when :scope
-        if first.is_a?(Prism::SymbolNode)
+        if first.is_a?(Prism::SymbolNode) && @level != "routes"
           @methods << { owner: @owners.join("::"), name: first.unescaped, singleton: true, scope: true, line: node.location.start_line }
         end
       when :class_methods
@@ -400,7 +406,7 @@ class AppVisitor < Prism::Visitor
   end
 end
 
-# Reads db/schema.rb as the calls its `define` block makes, arguments as
+# Reads a schema.rb as the calls its `define` block makes, arguments as
 # literals, in the shape parseSchemaDefinition gives db/schema.ts.
 class SchemaVisitor < Prism::Visitor
   def extracted = { methods: [], tests: [], models: {}, schema: @schema }
@@ -456,8 +462,80 @@ class SchemaVisitor < Prism::Visitor
   end
 end
 
-files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, source|
-  visitor = file == "db/schema.rb" ? SchemaVisitor.new : AppVisitor.new(file, ARGV.map(&:to_sym))
+class ConfigVisitor < Prism::Visitor
+  APPENDS = %i[<< push concat unshift prepend].freeze
+  APPLICATION = /\A(::)?Rails\.application\z|(\A|::)Application\z|\A(self|app)\z/
+
+  def extracted = { methods: [], tests: [], settings: @settings }
+
+  def initialize
+    super
+    @settings = []
+    @paths = {}
+  end
+
+  def visit_def_node(_node) = nil
+
+  def visit_block_node(node)
+    saved = @paths
+    @paths = saved.except(*node.locals)
+    super
+  ensure
+    @paths = saved
+  end
+
+  def visit_local_variable_write_node(node)
+    @paths[node.name] = path_of(node.value)
+    super
+  end
+
+  def visit_call_node(node)
+    if node.name.match?(/\A\w+=\z/)
+      add(node, [node.receiver, node.name.to_s.delete_suffix("=")], MacroCall.new(node).value)
+    elsif APPENDS.include?(node.name) || node.name == :[]=
+      add(node, [node.receiver])
+    end
+    super
+  end
+
+  %i[operator or and].each do |kind|
+    define_method(:"visit_call_#{kind}_write_node") do |node|
+      add(node, [node.receiver, node.read_name.to_s])
+      visit_child_nodes(node)
+    end
+    define_method(:"visit_index_#{kind}_write_node") do |node|
+      add(node, [node.receiver])
+      visit_child_nodes(node)
+    end
+  end
+
+  private
+
+  def add(node, (receiver, *name), value = MacroCall::NON_LITERAL)
+    path = path_of(receiver)
+    @settings << { name: [*path, *name].join("."), value:, line: node.location.start_line } if path && (path + name).any?
+  end
+
+  def path_of(node)
+    return @paths[node.name] if node.is_a?(Prism::LocalVariableReadNode)
+    return if !node.is_a?(Prism::CallNode) || node.arguments || node.block
+    return [] if node.name == :config && (node.receiver.nil? || node.receiver.slice.match?(APPLICATION))
+    return [] if node.name == :configuration && node.receiver&.slice == "Rails"
+
+    path = path_of(node.receiver)
+    path && [*path, node.name.to_s]
+  end
+end
+
+macros = JSON.parse(ARGV.fetch(0)).transform_values { |names| names.map(&:to_sym) }
+MacroCall.app_macros = macros["models"]
+files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, (level, source)|
+  visitor =
+    case level
+    when "schema" then SchemaVisitor.new
+    when "config" then ConfigVisitor.new
+    else AppVisitor.new(level, macros["filters"])
+    end
   Prism.parse(source).value.accept(visitor)
   [file, visitor.extracted]
 end
