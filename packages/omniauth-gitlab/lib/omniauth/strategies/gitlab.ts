@@ -30,12 +30,11 @@ GitLab.uid(async function () {
 });
 
 GitLab.info(async function () {
-  const rawInfo = await this.rawInfo();
   return {
-    name: hashAref(rawInfo, "name"),
-    username: hashAref(rawInfo, "username"),
-    email: hashAref(rawInfo, "email"),
-    image: hashAref(rawInfo, "avatar_url"),
+    name: hashAref(await this.rawInfo(), "name"),
+    username: hashAref(await this.rawInfo(), "username"),
+    email: hashAref(await this.rawInfo(), "email"),
+    image: hashAref(await this.rawInfo(), "avatar_url"),
   };
 });
 

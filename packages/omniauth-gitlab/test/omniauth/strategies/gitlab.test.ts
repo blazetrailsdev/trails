@@ -62,7 +62,7 @@ describe("OmniAuth::Strategies::GitLab", () => {
 
   describe("#raw_info", () => {
     it("sent request to current user endpoint", async () => {
-      const parsedResponse = {};
+      const parsedResponse = { id: 42 };
       accessToken.get.mockResolvedValue({ parsed: () => parsedResponse });
       expect(await subject.rawInfo()).toEqual(parsedResponse);
       expect(accessToken.get).toHaveBeenCalledWith("api/v4/user");

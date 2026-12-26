@@ -926,8 +926,6 @@ class TestExtractor
     }, body_node)
   end
 
-  # rspec-its' `its(:site) { is_expected.to eq "x" }` is a `describe "site"`
-  # holding one description-less example (`RSpec::Its#its`).
   def process_its(node, outer_node)
     attribute = extract_symbol_args(node[2]).first || extract_string_from_arg_paren(node[2])
     return unless attribute
