@@ -338,7 +338,7 @@ export class MachineMethods {
   }
 
   isIntegerTypeRegistered(this: MachineSelf): boolean {
-    return this._integerTypeRegistered === true;
+    return this._integerTypeRegistered === true && this.isIntegerColumn();
   }
 
   afterTransition(this: MachineSelf, ...args: CallbackArgument[]): Callback {

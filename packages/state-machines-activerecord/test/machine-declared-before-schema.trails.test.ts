@@ -48,6 +48,14 @@ describe("a machine declared before the schema loads", () => {
     expect(warnings()).toEqual(1);
   });
 
+  it.each([
+    ["string", false],
+    ["integer", true],
+  ])("knows whether a %s column has the integer type", async (type, registered) => {
+    const klass: any = await declare(type, null);
+    expect(klass.stateMachine("state").isIntegerTypeRegistered()).toBe(registered);
+  });
+
   it("says nothing about the same default", async () => {
     await declare("string", "parked");
     expect(warnings()).toEqual(0);
