@@ -1,4 +1,5 @@
 import { fetchImage } from "./app-image.ts";
+import { FAILED_IMPORT } from "./failed-import.ts";
 import type { Legacy, Params, Request, Shape } from "./sqlite-worker.ts";
 
 export type Storage = "opfs" | "holder" | "starter" | "memory";
@@ -141,7 +142,9 @@ export async function openSqlite(
   }
   if (!owner) return fallback();
   for (let attempt = 1; ; attempt++) {
-    const worker = new Worker(new URL("./sqlite-worker.ts", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./sqlite-worker-entry.ts", import.meta.url), {
+      type: "module",
+    });
     const ask = connect(worker);
     try {
       await ask({ op: "open", app, starter, starters, legacy });
@@ -149,7 +152,9 @@ export async function openSqlite(
       worker.terminate();
       if (e instanceof Error && /^(there is no app named|could not fetch) /.test(e.message))
         throw e;
-      if (e instanceof Error && e.message === WORKER_NOT_LOADED && attempt < WORKER_ATTEMPTS) {
+      const dropped =
+        e instanceof Error && (e.message === WORKER_NOT_LOADED || FAILED_IMPORT.test(e.message));
+      if (dropped && attempt < WORKER_ATTEMPTS) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
         continue;
       }
@@ -162,7 +167,9 @@ export async function openSqlite(
 }
 
 export function appsClient(starters: Record<string, string>) {
-  const worker = new Worker(new URL("./sqlite-worker.ts", import.meta.url), { type: "module" });
+  const worker = new Worker(new URL("./sqlite-worker-entry.ts", import.meta.url), {
+    type: "module",
+  });
   addEventListener("pagehide", () => worker.terminate());
   const ask = connect(worker);
   return (request: Request) =>

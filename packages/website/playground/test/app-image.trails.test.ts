@@ -124,6 +124,29 @@ describe("fetchImage", () => {
     expect((await opened).storage).toBe("opfs");
     expect(started).toBe(3);
   });
+
+  it("starts the SQLite worker again when the browser drops a module it imports", async () => {
+    let started = 0;
+    class DroppedImportWorker {
+      onmessage: ((event: { data: unknown }) => void) | null = null;
+      terminate = vi.fn();
+      attempt = ++started;
+      postMessage({ id }: { id: number }) {
+        const error =
+          this.attempt < 3
+            ? "error loading dynamically imported module: http://localhost/lib/sqlite-worker.ts"
+            : undefined;
+        queueMicrotask(() => this.onmessage!({ data: { id, error } }));
+      }
+    }
+    vi.stubGlobal("Worker", DroppedImportWorker);
+    vi.stubGlobal("navigator", { storage: { getDirectory: async () => ({}) } });
+    vi.stubGlobal("addEventListener", vi.fn());
+    const opened = openSqlite("blog", url, true, null, { blog: "Blog" });
+    await vi.runAllTimersAsync();
+    expect((await opened).storage).toBe("opfs");
+    expect(started).toBe(3);
+  });
 });
 
 describe("app image", () => {
