@@ -153,6 +153,8 @@ export interface PackageSummary {
     uncalledPorts: number;
     /** dead-port-mark.json: the same, not exported either. */
     unwiredPorts: number;
+    /** dead-port-mark.json: class members Ruby makes private that nothing reads. */
+    unreadPrivates: number;
     /** dead-port-mark.json: Ruby methods a class and an ancestor of it spell two ways. */
     dualSpellings: number;
   };
@@ -688,6 +690,7 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
           .reduce((n, [, c]) => n + c, 0),
         uncalledPorts: deadPorts("uncalled"),
         unwiredPorts: deadPorts("unwired"),
+        unreadPrivates: deadPorts("unreadPrivate"),
         dualSpellings: deadPorts("dualSpelling"),
       },
       params:

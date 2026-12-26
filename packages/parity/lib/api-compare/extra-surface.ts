@@ -979,17 +979,12 @@ export interface TaggedSummary {
   /**
    * Permanence claims across the WRITTEN tags (`total`). An inherited entry
    * repeats its interface declaration's reason, so counting it would multiply
-   * one claim by the interface's member count. A non-zero `unclassified` fails
-   * the run — the whole population is classified, so the gate is a hard 0, not
-   * a ratchet that would re-admit the debt it exists to stop.
+   * one claim by the interface's member count. The extraction throws on a tag
+   * that states neither.
    */
   classification: {
     permanent: number;
     convergeable: number;
-    /** Tags stating no claim. Listed too, since acting on them needs the names. */
-    unclassified: number;
-    unclassifiedByPackage: Record<string, number>;
-    unclassifiedEntries: TaggedEntry[];
   };
 }
 
@@ -3168,35 +3163,12 @@ function padNumCell(n: number, colored: string, width: number): string {
   return " ".repeat(gap) + colored;
 }
 
-/**
- * Prints the permanence split and names the unclassified tags. Non-zero
- * unclassified fails the run (see `gateUnclassified`); this block is the
- * detail listing that says which tags to open. See `classifyReason`.
- */
-export function printClassificationBlock(
-  tagged: TaggedSummary,
-  p: Palette,
-  maxDetail: number,
-): void {
+/** Prints the permanence split of the written tags. See `classifyReason`. */
+export function printClassificationBlock(tagged: TaggedSummary, p: Palette): void {
   const c = tagged.classification;
   console.log(
-    `${p.dim}  permanence claims: ${c.permanent} PERMANENT, ${c.convergeable} CONVERGEABLE, ` +
-      `${c.unclassified} unclassified.${p.reset}`,
+    `${p.dim}  permanence claims: ${c.permanent} PERMANENT, ${c.convergeable} CONVERGEABLE.${p.reset}`,
   );
-  if (c.unclassified === 0) return;
-  const byPkg = Object.entries(c.unclassifiedByPackage)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([pkg, n]) => `${pkg} ${n}`)
-    .join(", ");
-  console.log(
-    `${p.dim}  Unclassified by package: ${byPkg}. Open each reason with PERMANENT ` +
-      `(a language- or runtime-level fact no port can remove) or CONVERGEABLE ` +
-      `(unfinished porting, a fixable collision, a comparator gap — name the story).${p.reset}`,
-  );
-  const shown = maxDetail > 0 ? c.unclassifiedEntries.slice(0, maxDetail) : c.unclassifiedEntries;
-  for (const e of shown) console.log(`${p.dim}    ${e.package}  ${e.tsFile}  ${e.name}${p.reset}`);
-  const elided = c.unclassifiedEntries.length - shown.length;
-  if (elided > 0) console.log(`${p.dim}    … +${elided} more${p.reset}`);
 }
 
 function printHumanReport(report: Report, topN: number, maxDetail: number, verbose: boolean): void {
@@ -3244,7 +3216,7 @@ function printHumanReport(report: Report, topN: number, maxDetail: number, verbo
         : "") +
       ` — allowed extras are subtracted from the counts above.${p.reset}`,
   );
-  printClassificationBlock(report.tagged, p, maxDetail);
+  printClassificationBlock(report.tagged, p);
 
   const inlined = report.packages.flatMap((pkg) =>
     pkg.inlinedFrom.map((f) => ({ package: pkg.package, ...f })),
@@ -3429,16 +3401,8 @@ export function buildReport(
   const inheritedMatched = [...matchedTagKeys].filter((k) => inheritedKeys.has(k)).length;
 
   const written = tagged.filter((e) => !e.inherited);
-  const claims: Record<Permanence, number> = { permanent: 0, convergeable: 0, unclassified: 0 };
-  const unclassifiedEntries: TaggedEntry[] = [];
-  const unclassifiedByPackage: Record<string, number> = {};
-  for (const e of written) {
-    const claim = classifyReason(e.reason);
-    claims[claim]++;
-    if (claim !== "unclassified") continue;
-    unclassifiedEntries.push(e);
-    unclassifiedByPackage[e.package] = (unclassifiedByPackage[e.package] ?? 0) + 1;
-  }
+  const claiming = (claim: Permanence): number =>
+    written.filter((e) => classifyReason(e.reason) === claim).length;
 
   const taggedSummary: TaggedSummary = {
     total: written.length,
@@ -3452,11 +3416,8 @@ export function buildReport(
         (matchedTagKeys.has(allowKeyOf(e)) || redundantTagKeys.has(allowKeyOf(e))),
     ),
     classification: {
-      permanent: claims.permanent,
-      convergeable: claims.convergeable,
-      unclassified: claims.unclassified,
-      unclassifiedByPackage,
-      unclassifiedEntries,
+      permanent: claiming("permanent"),
+      convergeable: claiming("convergeable"),
     },
   };
   return {
@@ -3563,39 +3524,16 @@ export function gateRedundant(tagged: TaggedSummary): string | null {
 }
 
 /**
- * The permanence gate: every written `@noRailsEquivalent` reason must open with
- * PERMANENT or CONVERGEABLE. Hard 0 rather than a ratchet on the count — the
- * population was brought to 0 by RFC 0080, and a ratchet re-admits exactly the
- * unclassified debt the gate exists to stop. Returns the failure message, or
- * `null` when the run passes.
- */
-export function gateUnclassified(tagged: TaggedSummary): string | null {
-  const { unclassified, unclassifiedEntries } = tagged.classification;
-  if (unclassified === 0) return null;
-  return (
-    `\nextra-surface: ${unclassified} @noRailsEquivalent tag(s) state no permanence ` +
-    "claim. Open each reason with PERMANENT (a language- or runtime-level fact no " +
-    "port can remove) or CONVERGEABLE (unfinished porting, a fixable collision, a " +
-    "comparator gap — name the story):\n" +
-    unclassifiedEntries.map((e) => `  - ${e.package}  ${e.tsFile}  ${e.name}`).join("\n") +
-    "\n"
-  );
-}
-
-/**
  * Every failure of `report`'s `@noRailsEquivalent` tags. All of them are
- * collected before exiting: a tree that is both stale and unclassified should
- * report both in one run, not one CI round trip each.
+ * collected before exiting, so one run reports every kind.
  *
  * Stale tags can't be judged when `excludeGlobs` hides whole TS files: a hidden
  * file drops out of the extras too, so a tag that still flags there reads as
- * stale. Classification is per-tag, and an exclusion can only hide a tag, never
- * invent one, so that gate stays armed either way.
+ * stale.
  */
 export function tagFailures(report: Report, excludeGlobs: readonly string[] = []): string[] {
   return [
     ...(excludeGlobs.length === 0 ? [gateStale(report.tagged), gateRedundant(report.tagged)] : []),
-    gateUnclassified(report.tagged),
     gateFileTagRejections(report.fileTagRejections),
   ].filter((message) => message !== null);
 }

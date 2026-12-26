@@ -304,7 +304,7 @@ export class Parameters<T extends object = Record<string, unknown>> {
 
   get<K extends string>(key: ParamKey<T, K>): ParamRead<T, K>;
   get(key: string): unknown {
-    return this._convertHashesToParameters(key, this.parameters.get(key));
+    return this.convertHashesToParameters(key, this.parameters.get(key));
   }
 
   set(key: string, value: unknown): void {
@@ -493,7 +493,7 @@ export class Parameters<T extends object = Record<string, unknown>> {
   eachPair(block?: (pair: [string, unknown]) => void): this | Enumerator<[string, unknown]> {
     if (!block) return toEnum(this, "eachPair");
     eachPair(this.parameters, (key, value) => {
-      block([key, this._convertHashesToParameters(key, value)]);
+      block([key, this.convertHashesToParameters(key, value)]);
     });
 
     return this;
@@ -506,7 +506,7 @@ export class Parameters<T extends object = Record<string, unknown>> {
   eachValue(block?: (value: unknown) => void): this | Enumerator<unknown> {
     if (!block) return toEnum(this, "eachValue");
     eachPair(this.parameters, (key, value) => {
-      block(this._convertHashesToParameters(key, value));
+      block(this.convertHashesToParameters(key, value));
     });
 
     return this;
@@ -540,7 +540,7 @@ export class Parameters<T extends object = Record<string, unknown>> {
   }
 
   dig(...keys: (string | number)[]): unknown {
-    this._convertHashesToParameters(keys[0] as string, this.parameters.get(keys[0] as string));
+    this.convertHashesToParameters(keys[0] as string, this.parameters.get(keys[0] as string));
     return this.parameters.dig(...(keys as [string, ...(string | number)[]]));
   }
 
@@ -550,7 +550,7 @@ export class Parameters<T extends object = Record<string, unknown>> {
 
   toH(block?: (key: string, value: unknown) => [string, unknown]): HashWithIndifferentAccess {
     if (this.isPermitted()) {
-      return this._convertParametersToHashes(
+      return this.convertParametersToHashes(
         this.parameters,
         "toH",
         block,
@@ -569,7 +569,7 @@ export class Parameters<T extends object = Record<string, unknown>> {
   }
 
   toUnsafeH(): HashWithIndifferentAccess {
-    return this._convertParametersToHashes(
+    return this.convertParametersToHashes(
       this.parameters,
       "toUnsafeH",
     ) as HashWithIndifferentAccess;
@@ -662,16 +662,17 @@ export class Parameters<T extends object = Record<string, unknown>> {
     return value == null ? null : (rbFSend(value, "split", delimiter, -1) as string[]);
   }
 
-  private _convertParametersToHashes(
+  /** @internal */
+  private convertParametersToHashes(
     value: unknown,
     using: "toH" | "toUnsafeH",
     block?: (key: string, value: unknown) => [string, unknown],
   ): unknown {
     if (Array.isArray(value)) {
-      return value.map((v) => this._convertParametersToHashes(v, using));
+      return value.map((v) => this.convertParametersToHashes(v, using));
     } else if (value instanceof Hash) {
       const transformed = transformValues(value as Hash<string, unknown>, (v) =>
-        this._convertParametersToHashes(v, using),
+        this.convertParametersToHashes(v, using),
       );
       return withIndifferentAccess(block ? transformed.toH(block) : transformed);
     } else if (value instanceof Parameters) {
@@ -681,7 +682,8 @@ export class Parameters<T extends object = Record<string, unknown>> {
     }
   }
 
-  private _convertHashesToParameters(key: string, value: unknown): unknown {
+  /** @internal */
+  private convertHashesToParameters(key: string, value: unknown): unknown {
     const converted = this.convertValueToParameters(value);
     if (converted !== value) {
       this.parameters.set(key, converted);
@@ -738,16 +740,6 @@ export class Parameters<T extends object = Record<string, unknown>> {
     const newInstance = new (this.constructor as typeof Parameters)(hash, this.loggingContext);
     newInstance.permitted = this._permitted;
     return newInstance;
-  }
-
-  /** @internal */
-  convertParametersToHashes(value: unknown, using: "toH" | "toUnsafeH"): unknown {
-    return this._convertParametersToHashes(value, using);
-  }
-
-  /** @internal */
-  convertHashesToParameters(key: string, value: unknown): unknown {
-    return this._convertHashesToParameters(key, value);
   }
 
   /** @internal */

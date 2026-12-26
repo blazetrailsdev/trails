@@ -1,5 +1,6 @@
 {
   "activemodel": {
-    "dualSpelling": 1
+    "dualSpelling": 1,
+    "unreadPrivate": 1
   }
 }

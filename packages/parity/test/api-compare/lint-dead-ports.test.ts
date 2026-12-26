@@ -4,7 +4,9 @@ import {
   countsOf,
   dualSpellings,
   factsOf,
+  memberReach,
   rubyNamesByTsFile,
+  unreadPrivates,
   unreferenced,
   unrelatedSpellings,
   type Users,
@@ -205,5 +207,68 @@ describe("parity:api:dead, dual spellings", () => {
       "index_name_exists?: activerecord/other.ts:3 Other#isIndexNameExists, " +
         "activerecord/pg.ts:2 Pg#indexNameExists",
     ]);
+  });
+});
+
+describe("parity:api:dead, private methods", () => {
+  const FILE = "pool.ts";
+  /** The members of `Pool` found dead when `source` is its file and `template` a template. */
+  const unread = (source: string, template = "", extra: Record<string, string> = {}) => {
+    const members = ["leaseConnection", "constructor", "size"].map((name) =>
+      fixtureMethod({ name, line: 1 }),
+    );
+    const info = pkgOf({
+      "pool.ts:Pool": fixtureClass({ name: "Pool", file: FILE, instanceMethods: members }),
+    });
+    const ruby = (name: string, hidden = true) => ({ name, hidden, core: false });
+    const names = new Map([
+      ["leaseConnection", ruby("lease_connection")],
+      ["constructor", ruby("initialize")],
+      ["size", ruby("size", false)],
+    ]);
+    const facts = new Map(
+      Object.entries({ [FILE]: source, ...extra }).map(([at, text]) => [at, factsOf(text, at)]),
+    );
+    const reached = memberReach(facts.values(), [template]);
+    const found = unreadPrivates(
+      info,
+      "activerecord",
+      () => names,
+      (at) => facts.get(at),
+      reached,
+    );
+    return found.map((f) => `${f.shape} ${f.sites[0]}`);
+  };
+  const POOL = "export class Pool { constructor() {} leaseConnection() {} size() {} }";
+  const DEAD = ["unreadPrivate activerecord/pool.ts:1 Pool#leaseConnection"];
+
+  it("reports a private method nothing reads, and neither a public one nor a constructor", () => {
+    expect(unread(POOL)).toEqual(DEAD);
+  });
+
+  it("counts neither recursion, an assignment nor a type as a read", () => {
+    const own = `class Pool { leaseConnection() { return super.leaseConnection(); } }
+      Pool.prototype.leaseConnection = f;
+      type Lease = Pool["leaseConnection"];`;
+    expect(unread(own)).toEqual(DEAD);
+  });
+
+  it("passes one reached only through a string name, a template or a generator's template", () => {
+    for (const use of [
+      'rbFSend(pool, "leaseConnection");',
+      'beforeSave(":lease_connection");',
+      "const name = `lease${kind}`;\npool[name]();",
+      "const { leaseConnection: lease } = pool;",
+      "namespace Pool { export function f() { leaseConnection(); } }",
+      "class Other { #leaseConnection() {} f() { this.#leaseConnection(); } }",
+    ])
+      expect(unread(`${POOL}\n${use}`), use).toEqual([]);
+    expect(unread(POOL, "<%= this.leaseConnection() %>")).toEqual([]);
+    expect(unread(POOL, "leaseConnection")).toEqual(DEAD);
+  });
+
+  it("passes one reached only from a subclass", () => {
+    const sub = "class NullPool extends Pool { checkout() { return this.leaseConnection(); } }";
+    expect(unread(POOL, "", { "null-pool.ts": sub })).toEqual([]);
   });
 });
