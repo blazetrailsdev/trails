@@ -32,6 +32,18 @@
     "tsx": "^4.23.16",
     "typescript-5": "npm:typescript@5.9.3"
   },
+  "peerDependencies": {
+    "@blazetrails/activerecord-cli": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/activerecord-cli": {
+      "optional": true
+    },
+    "@blazetrails/activesupport": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@types/node": "26.6.12"
   },

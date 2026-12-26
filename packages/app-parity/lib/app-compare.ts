@@ -13,6 +13,7 @@ import {
   unusedLines,
   type LevelReport,
 } from "./report.js";
+import { compareSchema, type RubySchema } from "./schema.js";
 import { File, Open3 } from "./sibling.js";
 import { extractTestsFromSource } from "./test-compare/extract-ts-core.js";
 import { normalize } from "./test-compare/normalize.js";
@@ -23,7 +24,7 @@ interface RubyTest {
   interpolated?: boolean;
 }
 
-const VALUE_OPTIONS = ["--level", "--min-api", "--min-tests"];
+const VALUE_OPTIONS = ["--level", "--min-api", "--min-tests", "--min-schema"];
 const OPTIONS = ["--json", "--missing", ...VALUE_OPTIONS];
 
 const TEST_CALL = /^\s*(it|test)(\.\w+)*(\([^)]*\))?\(/;
@@ -41,15 +42,17 @@ export interface RubyMethod {
   line: number;
 }
 
-interface RubyFile {
+export interface RubyFile {
   methods: RubyMethod[];
   tests: RubyTest[];
+  schema?: RubySchema | null;
 }
 
 export interface ItemResult {
   name: string;
   line: number;
-  status: "matched" | "missing" | "skipped";
+  status: "matched" | "missing" | "mismatched" | "skipped";
+  detail?: string;
   interpolated?: boolean;
 }
 
@@ -59,6 +62,7 @@ export interface FileResult {
   surface: Surface;
   items: ItemResult[];
   extra: string[];
+  unsupported?: string;
 }
 
 export function rubyTestFileToTs(rubyFile: string): string[] {
@@ -313,7 +317,11 @@ function floorsFor(
   if (unknown !== undefined) {
     throw new ParityError(`unknown option ${unknown}; known: ${OPTIONS.join(", ")}`);
   }
-  const floors = { api: flagValue(args, "--min-api"), tests: flagValue(args, "--min-tests") };
+  const floors = {
+    api: flagValue(args, "--min-api"),
+    tests: flagValue(args, "--min-tests"),
+    schema: flagValue(args, "--min-schema"),
+  };
   for (const surface of SURFACES) {
     if (floors[surface] === undefined) continue;
     if (!surfaces.includes(surface) || isSurfaceDisabled(surface, levels)) {
@@ -349,7 +357,9 @@ export async function main(app: App, args: string[]): Promise<number> {
   }
   const rubyFiles = await extractRuby(app.rubyRoot);
   for (const rubyFile of Object.keys(rubyFiles)) levelOf(rubyFile, levels);
-  const report = buildReport(name, levels, surfaces, await compareApp(app, rubyFiles));
+  const results = await compareApp(app, rubyFiles);
+  if (surfaces.includes("schema")) results.push(...(await compareSchema(app, rubyFiles)));
+  const report = buildReport(name, levels, surfaces, results);
   if (only !== undefined) {
     const level = report.levels[only];
     if (!level) throw new ParityError(`the ${only} level is not in the surfaces run`);
@@ -372,7 +382,9 @@ export async function main(app: App, args: string[]): Promise<number> {
     isAboveFloor(
       `${name} ${level}`,
       score,
-      level === "tests" && floors.tests !== undefined ? undefined : levels[level].floor,
+      (level === "tests" || level === "schema") && floors[level] !== undefined
+        ? undefined
+        : levels[level].floor,
     ),
   );
   if (only === undefined) {

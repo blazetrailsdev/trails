@@ -204,3 +204,94 @@ export function parseSchemaTs(source: string, filePath: string): SchemaColumnsBy
   visitNode(sourceFile, result);
   return result;
 }
+
+export interface SchemaStatement {
+  call: string | null;
+  args: unknown[];
+  line?: number;
+  body?: SchemaStatement[];
+}
+
+export interface SchemaDefinition {
+  schemaVersion: string | null;
+  info: unknown;
+  statements: SchemaStatement[];
+}
+
+function literalValue(node: ts.Expression, sourceFile: ts.SourceFile): unknown {
+  const string = strLiteral(node);
+  if (string !== undefined) return string;
+  if (ts.isNumericLiteral(node)) return Number(node.text.replaceAll("_", ""));
+  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken) {
+    const operand = literalValue(node.operand, sourceFile);
+    if (typeof operand === "number") return -operand;
+  }
+  if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
+  if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
+  if (node.kind === ts.SyntaxKind.NullKeyword) return null;
+  if (ts.isArrayLiteralExpression(node)) {
+    return node.elements.map((el) => literalValue(el, sourceFile));
+  }
+  if (ts.isArrowFunction(node) && !ts.isBlock(node.body)) {
+    return { $lambda: literalValue(node.body, sourceFile) };
+  }
+  if (ts.isObjectLiteralExpression(node)) {
+    return Object.fromEntries(
+      node.properties.map((prop) => {
+        if (!ts.isPropertyAssignment(prop)) return ["$code", prop.getText(sourceFile)];
+        const name = ts.isIdentifier(prop.name) ? prop.name.text : strLiteral(prop.name);
+        return [name ?? prop.name.getText(sourceFile), literalValue(prop.initializer, sourceFile)];
+      }),
+    );
+  }
+  return { $code: node.getText(sourceFile) };
+}
+
+function parseStatement(stmt: ts.Statement, sourceFile: ts.SourceFile): SchemaStatement {
+  let call = ts.isExpressionStatement(stmt) ? stmt.expression : undefined;
+  if (call?.kind === ts.SyntaxKind.AwaitExpression) call = (call as ts.AwaitExpression).expression;
+  if (
+    !call ||
+    !ts.isCallExpression(call) ||
+    !ts.isPropertyAccessExpression(call.expression) ||
+    !ts.isIdentifier(call.expression.expression)
+  ) {
+    return { call: null, args: [stmt.getText(sourceFile)] };
+  }
+  const args = [...call.arguments];
+  const block = args.at(-1);
+  const body =
+    block && ts.isArrowFunction(block) && ts.isBlock(block.body) ? block.body : undefined;
+  if (body) args.pop();
+  return {
+    call: call.expression.name.text,
+    args: args.map((arg) => literalValue(arg, sourceFile)),
+    ...(body ? { body: body.statements.map((s) => parseStatement(s, sourceFile)) } : {}),
+  };
+}
+
+export function parseSchemaDefinition(source: string, filePath: string): SchemaDefinition | null {
+  using retained = ts.tsParser().createSourceFile(filePath, source);
+  const { sourceFile } = retained;
+  const find = (node: ts.Node): SchemaDefinition | undefined => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === "define"
+    ) {
+      const block = node.arguments.at(-1);
+      if (block && ts.isArrowFunction(block) && ts.isBlock(block.body)) {
+        const receiver = node.expression.expression;
+        const version = ts.isCallExpression(receiver) ? receiver.arguments[0] : undefined;
+        const [info] = node.arguments;
+        return {
+          schemaVersion: version ? String(literalValue(version, sourceFile)) : null,
+          info: info && info !== block ? literalValue(info, sourceFile) : {},
+          statements: block.body.statements.map((s) => parseStatement(s, sourceFile)),
+        };
+      }
+    }
+    return node.forEachChild(find);
+  };
+  return find(sourceFile) ?? null;
+}

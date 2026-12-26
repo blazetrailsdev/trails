@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { compareApp, extractRuby, main } from "../lib/app-compare.js";
 import { resolveLevels } from "../lib/levels.js";
+import { compareSchema } from "../lib/schema.js";
 import { findConfigFile, loadApp, resolveApp } from "../lib/load-config.js";
 import { buildReport, type Report } from "../lib/report.js";
 
@@ -187,6 +188,33 @@ describe("trails-parity", () => {
       expect(overall.total).toBe(extracted.length);
     },
   );
+
+  it.runIf(hasRuby && existsSync(WRITEBOOK.rubyRoot))(
+    "finds no difference between writebook's schemas",
+    async () => {
+      const [result] = await compareSchema(WRITEBOOK, await extractRuby(WRITEBOOK.rubyRoot));
+      expect(result).toMatchObject({ rubyFile: "db/schema.rb", tsFile: "db/schema.ts" });
+      expect(result.items.length).toBeGreaterThan(100);
+      expect(result.items.filter((i) => i.status !== "matched")).toEqual([]);
+      expect(result.extra).toEqual([]);
+    },
+  );
+
+  it.runIf(hasRuby)("names structure.sql as unsupported", async () => {
+    const lines = captured();
+    const dir = await mkdtemp(path.join(tmpdir(), "app-parity-"));
+    try {
+      await mkdir(path.join(dir, "db"));
+      await writeFile(path.join(dir, "db/structure.sql"), "CREATE TABLE books (id bigint);\n");
+      expect(await main({ ...(await app()), rubyRoot: dir }, ["schema", "--missing"])).toBe(0);
+      expect(lines).toEqual([
+        "port schema: schema surface unsupported (structure.sql)",
+        "port overall: 0/0 (n/a), 0 excluded, strict n/a",
+      ]);
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
 
   it("fails on a floor it would not check", async () => {
     const run = async (...args: string[]) => main(await app(), args);
