@@ -288,7 +288,7 @@ describe("Dalli::Protocol::Base", () => {
 
       expect(yielded.sort()).toEqual([...keys].sort());
       for (const key of keys) expect(await dc.get(key)).toBeNull();
-      expect(socks(dc)).toEqual(before);
+      for (const [i, sock] of socks(dc).entries()) expect(sock).toBe(before[i]);
     }
   });
 
