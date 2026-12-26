@@ -47,7 +47,7 @@ export const Method = {
         : [collection, (options = { ...Pagy.OPTIONS, ...options })];
 
     if (options.jsonapi != null && options.jsonapi !== false) options.rootKey = Pagy.JSONAPI_KEY;
-    options.request ??= this.request;
+    if (options.request == null || options.request === false) options.request = this.request;
     options.request = new Request(options);
 
     return await (paginators[paginator].paginate as Paginate)(...args);

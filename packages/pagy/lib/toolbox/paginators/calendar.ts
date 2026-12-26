@@ -31,7 +31,7 @@ export const CalendarPaginator = {
       throw new ArgumentError(`keys must be in ${rbInspect(allowedOptions.map((o) => `:${o}`))}`);
     }
 
-    config.offset ??= {};
+    if (config.offset == null || (config.offset as unknown) === false) config.offset = {};
 
     let calendar: Calendar | null = null;
     if (config.disabled == null || config.disabled === false) {
