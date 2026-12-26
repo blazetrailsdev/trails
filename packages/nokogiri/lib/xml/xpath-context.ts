@@ -477,9 +477,7 @@ export class XPathContext {
       PARSE5_TREE.parent(n) ??
       (PARSE5_TREE.kind(n) === "root" || isParse5Attr(n) ? null : document);
     const tree = { ...PARSE5_TREE, root: () => document, contextParent };
-    if (!(node instanceof Attr) || host instanceof Parse5AttrNode) {
-      return [tree, host as Parse5XPathNode];
-    }
+    if (!(node instanceof Attr)) return [tree, host as Parse5XPathNode];
     const owner = node._parent as Parse5Element | null;
     const attr =
       owner && PARSE5_TREE.attributes(owner).find((a) => (a as Parse5AttrNode).attr === host);
@@ -499,7 +497,7 @@ export class XPathContext {
       return nokoXmlNodeWrap(null, libXmlPtr(node), this._document) as unknown as Node;
     }
     if (node instanceof Parse5AttrNode) {
-      return new Attr(node, this._document) as unknown as Node;
+      return new Attr(node.attr, this._document, node.owner) as unknown as Node;
     }
     if (this._tree.kind(node) === "root") return this._document as Node;
     return nokoXmlNodeWrap(null, node, this._document) as Node;

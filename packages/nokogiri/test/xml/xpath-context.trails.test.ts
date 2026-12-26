@@ -280,6 +280,16 @@ describe("XPathContext", () => {
     doc.dispose();
   });
 
+  it("answers an attribute that remove detaches from its element", () => {
+    for (const doc of [XmlDocument.parse('<a k="v"/>'), Document.parse('<a k="v">')]) {
+      const attr = doc.xpath("//a/@k").first()!;
+      attr.remove();
+      expect(doc.at("a")!.attribute("k")).toBeNull();
+      expect([...(attr.xpath("..") as NodeSet)]).toEqual([]);
+      expect(attr.xpath("string(.)")).toBe("v");
+    }
+  });
+
   it("answers attribute nodes as Attr", () => {
     const doc = Document.parse(html, null, null, {});
     const attrs = new XPathContext(doc).evaluate("//li/@class") as NodeSet;
