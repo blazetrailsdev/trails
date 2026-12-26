@@ -446,7 +446,7 @@ export class OptionParser {
   static InvalidArgument = InvalidArgument;
   /** @noRailsEquivalent PERMANENT */
   static Switch = Switch;
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/optparse.rb:1395`. */
+  /** @noRailsEquivalent PERMANENT */
   static SPLAT_PROC: SwitchConv = (...a) => (a.length <= 1 ? (a[0] ?? null) : a);
 
   private _programName: string | null = null;
