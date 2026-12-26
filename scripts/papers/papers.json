@@ -20,6 +20,7 @@
     "ruby-prof": ["rack-contrib"],
     "i18n-spec": ["vitest-matchers"],
     "iso": ["vitest-matchers"],
+    "state-machines-rspec": ["vitest-matchers"],
     "libyaml": ["ruby-compat"],
     "net-protocol": ["net-smtp"],
     "tzinfo-data": ["tzinfo"]

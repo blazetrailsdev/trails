@@ -5,7 +5,6 @@ import { constDefined, constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Trails } from "@blazetrails/trailties";
-import type {} from "@blazetrails/letter-opener";
 
 import "@blazetrails/trailties/trails";
 import "@blazetrails/trailties/trailties/active-model";
@@ -14,6 +13,15 @@ import "@blazetrails/trailties/trailties/action-controller";
 import "@blazetrails/trailties/trailties/action-mailer";
 import "@blazetrails/trailties/trailties/action-view";
 import "@blazetrails/trailties/test-unit/trailtie";
+import "@blazetrails/devise";
+import "@blazetrails/devise-i18n";
+import "@blazetrails/devise-invitable";
+import "@blazetrails/devise-passwordless";
+import "@blazetrails/devise-security";
+import "@blazetrails/letter-opener";
+import "@blazetrails/omniauth";
+import "@blazetrails/omniauth-rails-csrf-protection";
+import "@blazetrails/rails-email-validator";
 
 await Bundler.require(...Trails.groups());
 
@@ -27,6 +35,7 @@ export class Application extends Trails.Application {
     Trails.Application.register(this, import.meta.dirname);
 
     this.config.loadDefaults(8.1);
+    this.config.i18n.availableLocales = ["en", "es", "fr", "de", "ja"];
     this.config.autoloadLib({ ignore: ["assets", "tasks"] });
 
     this.config.filterParameters.push(

@@ -34,7 +34,7 @@ describe("transition requirements", () => {
 
 describe("a false guard", () => {
   it.each(["if", "unless"])("%s: false is no guard", async (key) => {
-    const branch: any = new Branch({}, { [key]: false } as never);
+    const branch: any = new Branch({}, { [key]: false });
     expect(await branch.matches({})).toBe(true);
   });
 });

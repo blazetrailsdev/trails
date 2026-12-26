@@ -17,7 +17,7 @@ type Database = {
   execAsync(sql: string): Promise<void>;
 };
 
-const decoder = new TextDecoder("utf-8", { fatal: true });
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const encoder = new TextEncoder();
 const quoted = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
 
@@ -115,7 +115,7 @@ export async function readImage(db: Database, vfs: VirtualFs): Promise<void> {
   }
 }
 
-function text(bytes: Uint8Array): string | Uint8Array {
+export function text(bytes: Uint8Array): string | Uint8Array {
   try {
     return decoder.decode(bytes);
   } catch {

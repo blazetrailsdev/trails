@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, it } from "vitest";
 import { Base, VERSION } from "@blazetrails/activerecord";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -9,6 +9,7 @@ import "@blazetrails/trailties/generators";
 import "@blazetrails/trailties/trailties/active-record";
 import { TestCase } from "@blazetrails/trailties/generators/test-case";
 import { InstallGenerator } from "../../../lib/generators/paper-trail/install/install-generator.js";
+import buildTemplates from "../../support/build-templates.js";
 
 class InstallGeneratorApp extends Application {}
 class InstallGeneratorTest extends TestCase {}
@@ -23,6 +24,8 @@ const isMysql = async () =>
   InstallGenerator.MYSQL_ADAPTERS.includes(rbModName((await Base.connection)!.constructor)!);
 
 describe("PaperTrail::InstallGenerator", () => {
+  beforeAll(() => buildTemplates());
+
   beforeEach(async (context) => {
     t = context.testCase as TestCase;
     Trails.application = InstallGeneratorApp.instance();

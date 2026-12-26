@@ -5,6 +5,7 @@ import "../../../src/lib/brand.css";
 import type { Editor } from "./editor.ts";
 import { EXAMPLES } from "./examples.ts";
 import { installGenerate } from "./generate.ts";
+import { openMail } from "./mail.ts";
 import { loadDatabase, saveDatabase } from "./storage.ts";
 import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
@@ -131,6 +132,13 @@ function stored<T>(key: string, fallback: T): T {
   }
 }
 
+function storeTmp(): void {
+  const kept = Object.entries(tmp).filter(
+    ([path, data]) => typeof data === "string" && !path.startsWith("/tmp/letter-opener/"),
+  );
+  store(TMP_KEY, JSON.stringify(Object.fromEntries(kept)));
+}
+
 document.documentElement.dataset.started = "";
 const tabId = crypto.randomUUID().slice(0, 8);
 /** A read-only mirror of the app's files: the runtime is the image's only writer. */
@@ -150,7 +158,7 @@ let resetDb = false;
 let memoryDb: Uint8Array | null = null;
 let saving: Promise<void> = Promise.resolve();
 let savePending = false;
-let tmp: Record<string, string> = {};
+let tmp: Record<string, string | Uint8Array> = {};
 let cookies: Record<string, string> = {};
 let current = "";
 let openRoute: string | null = null;
@@ -1144,6 +1152,9 @@ addEventListener("message", (event: MessageEvent) => {
   const data = event.data as {
     type: string;
     helperNames?: string[];
+    data?: string | Uint8Array | null;
+    subject?: string;
+    shared?: boolean;
     id?: number;
     level?: string;
     text?: string;
@@ -1225,8 +1236,16 @@ addEventListener("message", (event: MessageEvent) => {
       }
       break;
     case "tmp":
-      tmp = { ...tmp, [data.path!]: data.text! };
-      store(TMP_KEY, JSON.stringify(tmp));
+      if (data.data == null) delete tmp[data.path!];
+      else tmp[data.path!] = data.data;
+      if (!data.path!.startsWith("/tmp/letter-opener/")) storeTmp();
+      break;
+    case "open":
+      openMail($("mail"), {
+        url: `${previewPath}${data.path!.split("/").map(encodeURIComponent).join("/")}`,
+        subject: data.subject!,
+        shared: data.shared!,
+      });
       break;
     case "files":
       listening = true;

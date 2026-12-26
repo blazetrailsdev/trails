@@ -43,7 +43,7 @@ holds only the settings that differ from the defaults, so it is much shorter tha
 | -------------------------- | ------------------------------------------------------------------------------------------ |
 | `mailerSender`             | Devise has no default sender, and its messages need one                                    |
 | `mailer`                   | Devise's own mailer cannot send magic links; this one extends it, so it sends the rest too |
-| `stretches`                | Tests hash many passwords, and need no strong hash; elsewhere it is the default            |
+| `stretches`                | Tests and the playground hash cheaply: a browser tab does it in JavaScript                 |
 | `signOutAllScopes`         | Signing out of one account type leaves the others signed in                                |
 | `responder.errorStatus`    | A form with errors answers 422, not 200                                                    |
 | `responder.redirectStatus` | A redirect after a `PUT` or `DELETE` answers 303, so that it is followed with a `GET`      |

@@ -648,6 +648,7 @@ const TRAILTIES_SUITES = [
   "solid-cable",
   "solid-cache",
   "solid-queue",
+  "state-machines-audit-trail",
   "strong-migrations",
   "turbo",
 ]

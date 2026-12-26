@@ -97,6 +97,8 @@ export class Machine {
   /** @internal */
   _actionHookDefined: boolean;
   /** @internal */
+  _isInitializeState: boolean | null;
+  /** @internal */
   declare _helperModules: Record<HelperScope, HelperModule>;
   private _integration: IntegrationModule | null;
   /** @internal */
@@ -156,6 +158,7 @@ export class Machine {
     this._messages = options.messages ?? {};
     this.action = options.action ?? null;
     this.useTransactions = options.useTransactions ?? null;
+    this._isInitializeState = options.initialize ?? null;
     this._actionHookDefined = false;
     const integrationOptions = this._integration?.integrationOptions() ?? [];
     this.integrationOptions = Object.freeze(

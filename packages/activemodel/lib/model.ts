@@ -7,11 +7,13 @@ import {
   included,
   runLoadHooks,
   ToJsonWithActiveSupportEncoder,
+  transformKeys,
   type Included,
   type Extended,
 } from "@blazetrails/activesupport";
 import type { Hash } from "@blazetrails/ruby-compat/hash";
 import { isModuleIncluded, methodCacheSerial, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Translation } from "./translation.js";
 import { ModelName } from "./naming.js";
 import { defineModelCallbacks as defineModelCallbacksImpl } from "./callbacks.js";
@@ -148,8 +150,23 @@ export class Model {
    */
   constructor(attributes: Record<string, unknown> | Map<string, unknown> | null = {}) {
     const klass = new.target;
+    const stateInitializer = TopLevel.StateMachines?.Integrations?.ActiveModel?.StateInitializer;
     if (_includesAttributes(klass)) {
       Reflect.set(this, "_attributes", klass._defaultAttributes().deepDup());
+    }
+
+    if (stateInitializer !== undefined && isModuleIncluded(klass, stateInitializer)) {
+      const { attributeAliases, stateMachines } = klass as typeof Model & {
+        attributeAliases?: Record<string, string>;
+        stateMachines: StateMachineCollection;
+      };
+      const attrs = transformKeys(this.sanitizeForMassAssignment(attributes ?? {}), (key) =>
+        attributeAliases !== undefined && Object.hasOwn(attributeAliases, key)
+          ? attributeAliases[key]
+          : key,
+      );
+      stateMachines.initializeStates(this, {}, attrs, () => this.assignAttributes(attrs));
+      return;
     }
 
     if (attributes != null) this.assignAttributes(attributes);
@@ -170,3 +187,22 @@ include(Model, ToJsonWithActiveSupportEncoder);
 include(Model, Access);
 
 runLoadHooks("active_model", Model);
+
+export interface StateMachineIntegrations {
+  ActiveModel?: { StateInitializer: object };
+}
+
+interface StateMachineCollection {
+  initializeStates(
+    object: object,
+    options: object,
+    attributes: Record<string, unknown> | Map<string, unknown>,
+    block?: (() => unknown) | null,
+  ): unknown;
+}
+
+declare module "@blazetrails/ruby-compat/object" {
+  interface TopLevelConstants {
+    StateMachines?: { Integrations?: StateMachineIntegrations };
+  }
+}

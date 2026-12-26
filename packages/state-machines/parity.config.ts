@@ -27,12 +27,6 @@ export default {
         rubyFiles: ["eval_helpers.rb"],
         packages: ["state-machines"],
       },
-      {
-        reason: "PERMANENT: it defines an `initialize` that wraps `super`, and a module method cannot run around a JS constructor. The class calls `initializeStateMachines()` in its constructor, as the gem's `initialize: false` classes do.",
-        names: ["define_state_initializer"],
-        rubyFiles: ["machine.rb", "machine/helper_generators.rb"],
-        packages: ["state-machines"],
-      },
     ],
   },
 } satisfies PackageParityConfig;

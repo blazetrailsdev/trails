@@ -286,7 +286,10 @@ and the `kaminari` umbrella), and the one package is all of them. Their tests ar
 
 RFC 0432 (`state-machines-gem-port`) ports the state_machines family, and is its pins'
 authority. `packages/state-machines` is the core gem, **`v0.306.0`**, which has no runtime
-dependency. The other gems of the family are vendored with the packages that port them.
+dependency. `state-machines-activemodel` (**`v0.300.0`**), `state-machines-activerecord`
+(**`v0.305.0`**) and `state-machines-audit-trail` (**`v4.1.0`**) are ported by the packages of the
+same names, and `state-machines-rspec` (**`v0.6.0`**) by `packages/vitest-matchers`. The other gems
+of the family are vendored with the packages that port them.
 `ruby-graphviz` is GPL-2.0 and is never vendored.
 
 ## `vendor/strong-migrations/` — the strong_migrations anchor

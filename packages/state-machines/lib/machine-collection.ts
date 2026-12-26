@@ -1,4 +1,4 @@
-import { Hash } from "@blazetrails/ruby-compat/hash";
+import { Hash, keys } from "@blazetrails/ruby-compat/hash";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { InvalidEvent } from "./error.js";
 import type { Event } from "./event.js";
@@ -22,7 +22,7 @@ export class MachineCollection extends Hash<string, Machine> {
   initializeStates<T = null>(
     object: object,
     options: InitializeStatesOptions = {},
-    attributes: Record<string, unknown> = {},
+    attributes: Record<string, unknown> | Map<string, unknown> = {},
     block: (() => T) | null = null,
   ): T | null {
     OptionsValidator.assertValidKeysBang(options, "static", "dynamic", "to");
@@ -33,7 +33,7 @@ export class MachineCollection extends Hash<string, Machine> {
     if (options.static) {
       for (const machine of this.values()) {
         if (machine.isDynamicInitialState()) continue;
-        const force = options.static === "force" || !Object.hasOwn(attributes, machine.attribute());
+        const force = options.static === "force" || !keys(attributes).includes(machine.attribute());
         machine.initializeState(object, { force, to: options.to });
       }
     }

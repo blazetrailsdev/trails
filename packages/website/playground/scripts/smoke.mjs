@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { createLogger, createServer, preview } from "vite";
+import { smokeDevise } from "./smoke-devise.mjs";
 
 let server;
 let url = process.argv[2];
@@ -1524,7 +1525,7 @@ export const SmokeMail = {
             (f) =>
               f.startsWith("assets/") &&
               !f.startsWith("assets/editor") &&
-              !f.startsWith("assets/starter-chat-"),
+              !/^assets\/starter-(chat|devise)-/.test(f),
           );
           return keys.filter((k) => k.includes("/assets/")).length >= assets.length ? keys : null;
         });
@@ -1533,10 +1534,10 @@ export const SmokeMail = {
       if (!keys) throw new Error("a phone did not precache the app within 120s");
       const editorFiles = keys.filter((k) => k.includes("/assets/editor"));
       if (editorFiles.length) throw new Error(`a phone precached Monaco: ${editorFiles[0]}`);
-      const chatFiles = keys.filter((k) =>
-        /\/assets\/starter-chat-|\/images\/chat\.sqlite/.test(k),
+      const lazyFiles = keys.filter((k) =>
+        /\/assets\/starter-(chat|devise)-|\/images\/(chat|devise)\.sqlite/.test(k),
       );
-      if (chatFiles.length) throw new Error(`the blog precached chat: ${chatFiles[0]}`);
+      if (lazyFiles.length) throw new Error(`the blog precached another app: ${lazyFiles[0]}`);
       const checkerFiles = keys.filter((k) => k.includes("declarations"));
       if (checkerFiles.length) {
         throw new Error(`a phone precached the type checker: ${checkerFiles[0]}`);
@@ -1618,6 +1619,21 @@ export const SmokeMail = {
       await bare.close();
     }
     console.log("a browser without working service workers is told so");
+  }
+  if (engine === "chromium") {
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await smokeDevise({
+      browser,
+      context,
+      page,
+      url,
+      running,
+      consoleMessages,
+      shares: signaling !== null,
+      shot,
+    });
+    await page.setViewportSize(viewport);
   }
   const chatUrl = `${url.split("#")[0]}#app=chat`;
   await page.goto("about:blank");
