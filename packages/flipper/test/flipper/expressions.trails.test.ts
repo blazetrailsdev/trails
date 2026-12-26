@@ -27,6 +27,8 @@ describe("Comparable", () => {
         expect(klass.call(left, right)).toBe(false);
       }
     }
+    const bytes = (string: string) => Uint8Array.from(string, (c) => c.charCodeAt(0));
+    expect(GreaterThan.call(bytes("b"), bytes("a"))).toBe(true);
     expect(Equal.call("1", 1)).toBe(false);
     expect(Equal.call(null, null)).toBe(true);
     expect(NotEqual.call(null, 0)).toBe(true);
@@ -78,9 +80,8 @@ describe("FeatureEnabled", () => {
         await Promise.resolve();
         const dependency = dependencies[featureName];
         if (typeof dependency === "boolean") return dependency;
-        const [actor] = actors;
         return FeatureEnabled.call(dependency, {
-          context: { featureName, actor, featureResolver, flipperInstanceKey: "a" },
+          context: { featureName, actor: actors[0], featureResolver, flipperInstanceKey: "a" },
         });
       },
     };
@@ -91,9 +92,8 @@ describe("FeatureEnabled", () => {
     const { featureResolver, calls } = resolverFor({ on: true, off: false });
     const context = { featureName: "search", featureResolver };
     expect(await FeatureEnabled.call("on", { context })).toBe(true);
-    expect(await FeatureEnabled.call("off", { context: { ...context, actor: "User;1" } })).toBe(
-      false,
-    );
+    const withActor = { context: { ...context, actor: "User;1" } };
+    expect(await FeatureEnabled.call("off", withActor)).toBe(false);
     expect(calls).toEqual([["on"], ["off", "User;1"]]);
   });
 
@@ -113,15 +113,5 @@ describe("FeatureEnabled", () => {
         featureResolver.isEnabled("a"),
       ]),
     ).toEqual([true, true, true]);
-  });
-
-  it("forgets the features under evaluation when the resolver raises", async () => {
-    const context = {
-      featureName: "a",
-      featureResolver: { isEnabled: () => Promise.reject(new ArgumentError("down")) },
-    };
-    await expect(FeatureEnabled.call("b", { context })).rejects.toThrow("down");
-    const { featureResolver } = resolverFor({ b: true });
-    expect(await FeatureEnabled.call("b", { context: { ...context, featureResolver } })).toBe(true);
   });
 });

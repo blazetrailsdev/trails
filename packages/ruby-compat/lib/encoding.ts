@@ -247,6 +247,15 @@ export class Encoding {
   }
 
   /**
+   * `rb_enc_to_index` (`vendor/ruby/v3.3.11/encoding.c:191`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  toIndex(): number {
+    return ROWS.findIndex(([name]) => name === this.name);
+  }
+
+  /**
    * @noRailsEquivalent PERMANENT — Ruby core `Encoding#inspect`
    * (`vendor/ruby/v3.3.11/encoding.c:1094` `enc_inspect`).
    */

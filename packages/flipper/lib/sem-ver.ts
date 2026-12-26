@@ -58,13 +58,7 @@ export class SemVer {
     patch,
     prerelease,
     build,
-  }: {
-    major: number | bigint;
-    minor: number | bigint;
-    patch: number | bigint;
-    prerelease: readonly (string | number | bigint)[];
-    build: readonly string[];
-  }) {
+  }: Pick<SemVer, "major" | "minor" | "patch" | "prerelease" | "build">) {
     this.major = major;
     this.minor = minor;
     this.patch = patch;

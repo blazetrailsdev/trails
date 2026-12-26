@@ -286,12 +286,7 @@ describe("Encoding.find", () => {
 describe("Encoding#ascii_compatible?", () => {
   it("is false for a dummy encoding and one wider than a byte", () => {
     const compatible = (name: string) => Encoding.find(name)!.isAsciiCompatible();
-    expect(["UTF-8", "ASCII-8BIT", "Shift_JIS"].map(compatible)).toEqual([true, true, true]);
-    expect(["UTF-16LE", "UTF-32BE", "UTF-16", "UTF-7"].map(compatible)).toEqual([
-      false,
-      false,
-      false,
-      false,
-    ]);
+    expect(["UTF-8", "ASCII-8BIT", "Shift_JIS"].every(compatible)).toBe(true);
+    expect(["UTF-16LE", "UTF-32BE", "UTF-16", "UTF-7"].some(compatible)).toBe(false);
   });
 });

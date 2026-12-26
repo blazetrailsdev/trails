@@ -1815,7 +1815,7 @@ function isNumeric(value: unknown): value is number | bigint {
 }
 
 function isComparable(recv: unknown): boolean {
-  if (typeof recv === "string") return true;
+  if (typeof recv === "string" || recv instanceof Uint8Array) return true;
   if (typeof recv !== "object" || recv === null) return false;
   if (
     recv instanceof Date ||
