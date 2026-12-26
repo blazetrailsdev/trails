@@ -3,9 +3,9 @@
  * figures the stats sync keeps and what the run that measured them covered.
  * `parity-stats.v1.schema.json` pins the shape.
  *
- * It reads what the comparison left, so it runs after it. With `--scoped` it reads
- * the output directory of each `parity comparison --package <unit>`, and leaves the
- * bump ledger out, whose gate runs on the whole repository only.
+ * It reads what the comparison left, so it runs after it. With `--scoped <unit> ...` it
+ * reads the outputs of `parity comparison --package <unit>` for each, fails when one has none,
+ * and leaves the bump ledger out, whose gate runs on the whole repository only.
  *
  * `coverage.packages` and `coverage.excluded` name workspace packages by directory
  * (`actionpack`); a gate names the units it compares (`actiondispatch`).
@@ -24,10 +24,11 @@ import { configOutputDir, packageDir, type ParityPackage } from "./config.js";
 import { outputDir } from "./output-dir.js";
 import { ROOT_DIR, parityConfig } from "./root.js";
 import type { ContractValues } from "./sync-stats/contract-values.js";
+import type { ConventionPackageResult } from "./test-compare/compare.js";
 import { SOURCES, testPathsManifest } from "./vendored.js";
 
 export const description =
-  "write parity-stats.v1.json, the figures the stats sync keeps and their coverage (--scoped)";
+  "write parity-stats.v1.json, the figures the stats sync keeps and their coverage (--scoped <unit> ...)";
 
 export const OUTPUT_PATH = path.join(
   configOutputDir(parityConfig, ROOT_DIR, "comparison"),
@@ -82,22 +83,7 @@ export interface Outputs {
   };
   calls: Calls;
   callArgs: Calls;
-  tests: {
-    scopedTo?: string | null;
-    results: {
-      package: string;
-      totalRubyTests: number;
-      totalMatched: number;
-      totalMatchedSkipped: number;
-      totalMatchedPermanent: number;
-      percent: number;
-      tsMapped: number;
-      rubyFiles: number;
-      totalMisplaced: number;
-      totalAssertionMismatch: number;
-      totalKindMismatch: number;
-    }[];
-  } | null;
+  tests: { scopedTo?: string | null; results: ConventionPackageResult[] } | null;
 }
 
 function callTotal(calls: readonly Calls[]): Values<"calls"> {
@@ -250,12 +236,12 @@ async function readOutputs(api: string, test: string, unit: string | null): Prom
   return outputs;
 }
 
-async function readRuns(scoped: boolean): Promise<Outputs[]> {
-  if (!scoped)
+/** The outputs of each of `units`, or of the whole run for null. A missing one rejects. */
+export async function readRuns(units: readonly string[] | null): Promise<Outputs[]> {
+  if (units === null)
     return [await readOutputs(outputDir("api-compare"), outputDir("test-compare"), null)];
-  const ran = await fs.readdir(path.dirname(scopedOutputDir("unit"))).catch((): string[] => []);
   return Promise.all(
-    PACKAGES.filter((unit) => ran.includes(unit)).map((unit) => {
+    units.map((unit) => {
       const dir = scopedOutputDir(unit);
       return readOutputs(path.join(dir, "api-compare"), path.join(dir, "test-compare"), unit);
     }),
@@ -266,7 +252,7 @@ export async function main(argv: readonly string[] = []): Promise<string> {
   const scoped = argv.includes("--scoped");
   const names = SOURCES.map((source) => source.name);
   const gates = gatesOf(
-    await readRuns(scoped),
+    await readRuns(scoped ? argv.filter((arg) => !arg.startsWith("--")) : null),
     scoped ? undefined : ledgerStats(names, await loadLedgers()),
   );
   const { stdout } = await promisify(execFile)("git", ["rev-parse", "HEAD"], { cwd: ROOT_DIR });

@@ -205,7 +205,7 @@ has are left out elsewhere.
   `--allow-scoped` is given.
 
 `parity stats` writes `parity-stats.v1.json` beside `package-summary.json` from the output files
-of a whole run, or of every `--package` run with `--scoped`. It holds the per-package API,
+of a whole run, or of the `--package` runs of the units named after `--scoped`, failing on one with no outputs. It holds the per-package API,
 private-method and test rows, the two call totals, the bump-ledger rows, and in `coverage` which
 packages and gates the run covered and why each other package is excluded.
 `lib/parity-stats.v1.schema.json` pins its shape: a changed or removed field needs a new version.

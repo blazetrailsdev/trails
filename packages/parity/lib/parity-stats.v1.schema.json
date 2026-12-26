@@ -4,62 +4,6 @@
   "title": "parity-stats.v1.json",
   "description": "What the stats sync reads of one comparison (RFC 0423 § \"What parity-stats.v1.json holds\"). Mirrors `ParityStats` in parity-stats.ts.",
   "definitions": {
-    "api": {
-      "type": "object",
-      "required": ["matched", "total", "percent", "misplaced", "missing"],
-      "properties": {
-        "matched": { "type": "integer" },
-        "total": { "type": "integer" },
-        "percent": { "type": "number" },
-        "misplaced": { "type": "integer" },
-        "missing": { "type": "integer" }
-      }
-    },
-    "test": {
-      "type": "object",
-      "required": [
-        "matched",
-        "total",
-        "percent",
-        "skipped",
-        "filesMapped",
-        "filesTotal",
-        "misplaced",
-        "assertionCountMismatch",
-        "assertionKindMismatch"
-      ],
-      "properties": {
-        "matched": { "type": "integer" },
-        "total": { "type": "integer" },
-        "percent": { "type": "number" },
-        "skipped": { "type": "integer" },
-        "filesMapped": { "type": "integer" },
-        "filesTotal": { "type": "integer" },
-        "misplaced": { "type": "integer" },
-        "assertionCountMismatch": { "type": "integer" },
-        "assertionKindMismatch": { "type": "integer" }
-      }
-    },
-    "callTotal": {
-      "type": ["object", "null"],
-      "required": ["matched", "total", "percent", "mismatched"],
-      "properties": {
-        "matched": { "type": "integer" },
-        "total": { "type": "integer" },
-        "percent": { "type": "number" },
-        "mismatched": { "type": "integer" }
-      }
-    },
-    "ledgerRow": {
-      "type": "object",
-      "required": ["source", "package", "kind", "rows"],
-      "properties": {
-        "source": { "type": "string" },
-        "package": { "type": "string" },
-        "kind": { "type": "string" },
-        "rows": { "type": "integer" }
-      }
-    },
     "gateCoverage": {
       "type": "object",
       "required": ["packages", "enrollment", "enrollmentHash"],
@@ -73,13 +17,37 @@
       "type": "object",
       "required": ["packages"],
       "properties": {
-        "packages": { "type": "object", "additionalProperties": { "$ref": "#/definitions/api" } }
+        "packages": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["matched", "total", "percent", "misplaced", "missing"],
+            "properties": {
+              "matched": { "type": "integer" },
+              "total": { "type": "integer" },
+              "percent": { "type": "number" },
+              "misplaced": { "type": "integer" },
+              "missing": { "type": "integer" }
+            }
+          }
+        }
       }
     },
     "callGate": {
       "type": "object",
       "required": ["total"],
-      "properties": { "total": { "$ref": "#/definitions/callTotal" } }
+      "properties": {
+        "total": {
+          "type": ["object", "null"],
+          "required": ["matched", "total", "percent", "mismatched"],
+          "properties": {
+            "matched": { "type": "integer" },
+            "total": { "type": "integer" },
+            "percent": { "type": "number" },
+            "mismatched": { "type": "integer" }
+          }
+        }
+      }
     }
   },
   "type": "object",
@@ -113,7 +81,15 @@
             "parity:api:calls:args",
             "parity:test"
           ],
-          "additionalProperties": { "$ref": "#/definitions/gateCoverage" }
+          "additionalProperties": false,
+          "properties": {
+            "parity:api": { "$ref": "#/definitions/gateCoverage" },
+            "parity:api:privates": { "$ref": "#/definitions/gateCoverage" },
+            "parity:api:calls": { "$ref": "#/definitions/gateCoverage" },
+            "parity:api:calls:args": { "$ref": "#/definitions/gateCoverage" },
+            "parity:test": { "$ref": "#/definitions/gateCoverage" },
+            "parity:api:pins:ledger": { "$ref": "#/definitions/gateCoverage" }
+          }
         }
       }
     },
@@ -137,7 +113,31 @@
           "properties": {
             "packages": {
               "type": "object",
-              "additionalProperties": { "$ref": "#/definitions/test" }
+              "additionalProperties": {
+                "type": "object",
+                "required": [
+                  "matched",
+                  "total",
+                  "percent",
+                  "skipped",
+                  "filesMapped",
+                  "filesTotal",
+                  "misplaced",
+                  "assertionCountMismatch",
+                  "assertionKindMismatch"
+                ],
+                "properties": {
+                  "matched": { "type": "integer" },
+                  "total": { "type": "integer" },
+                  "percent": { "type": "number" },
+                  "skipped": { "type": "integer" },
+                  "filesMapped": { "type": "integer" },
+                  "filesTotal": { "type": "integer" },
+                  "misplaced": { "type": "integer" },
+                  "assertionCountMismatch": { "type": "integer" },
+                  "assertionKindMismatch": { "type": "integer" }
+                }
+              }
             }
           }
         },
@@ -145,7 +145,19 @@
           "type": "object",
           "required": ["rows"],
           "properties": {
-            "rows": { "type": "array", "items": { "$ref": "#/definitions/ledgerRow" } }
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["source", "package", "kind", "rows"],
+                "properties": {
+                  "source": { "type": "string" },
+                  "package": { "type": "string" },
+                  "kind": { "type": "string" },
+                  "rows": { "type": "integer" }
+                }
+              }
+            }
           }
         }
       },

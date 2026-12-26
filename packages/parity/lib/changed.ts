@@ -277,8 +277,8 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
 }
 
 /**
- * How many lists of `schedule.units` share the cores, and which steps print once their list has
- * ended. The count gates run one at a time beside the rest, so they take no share: a lone unit
+ * How many lists of `schedule.units` share the cores, and which steps do not print as they
+ * run. The count gates run one at a time beside the rest, so they take no share: a lone unit
  * keeps every core and prints as it runs.
  */
 export function sharing(
@@ -677,9 +677,10 @@ export async function main(argv: string[]): Promise<number> {
       return sh(step, env, output, held.has(step) ? () => {} : emit);
     },
     (unit) => {
-      for (const step of unit) if (held.has(step)) emit(outputOf(step));
+      if (atOnce > 1) for (const step of unit) emit(outputOf(step));
     },
   );
+  if (atOnce === 1) for (const step of held) emit(outputOf(step));
   for (const step of failedSteps) {
     if (step.unit !== undefined) unitFailed.add(step.unit);
     else unowned.push(step.label);

@@ -8,6 +8,7 @@ import {
   coverageOf,
   gatesOf,
   ledgerStats,
+  readRuns,
   workspacePackages,
   type Outputs,
   type ParityStats,
@@ -70,6 +71,8 @@ describe("the gates of parity-stats.v1.json", () => {
     expect(two["parity:api:calls"].total!.total).toBe(2 * one["parity:api:calls"].total!.total);
     expect(two["parity:api:calls"].total!.percent).toBe(one["parity:api:calls"].total!.percent);
     expect(one).not.toHaveProperty("parity:api:pins:ledger");
+    await expect(readRuns(["never-compared"])).rejects.toThrow("never-compared");
+    expect(await readRuns([])).toEqual([]);
   });
 });
 
@@ -132,10 +135,8 @@ describe("parity-stats.v1.schema.json", () => {
     const run = await outputsOf(MAIN[0]);
     const workspace = await workspacePackages();
     const stats = (scope: "full" | "scoped"): ParityStats => {
-      const gates = gatesOf(
-        [run],
-        scope === "full" ? ledgerStats(["rails"], new Map()) : undefined,
-      );
+      const ledger = scope === "full" ? ledgerStats(["rails"], new Map()) : undefined;
+      const gates = gatesOf([run], ledger);
       const coverage = coverageOf(gates, scope, workspace);
       return { version: 1, sha: "a".repeat(40), coverage, gates };
     };
@@ -153,16 +154,15 @@ describe("parity-stats.v1.schema.json", () => {
     };
     const rails = gatesOf([run])["parity:test"].packages.activerecord;
     const paths = [
-      ...["version", "sha", "coverage", "gates"].map((key) => [key]),
-      ...["scope", "packages", "excluded", "gates"].map((key) => ["coverage", key]),
-      ...["packages", "enrollment", "enrollmentHash"].map((key) => [
-        ...["coverage", "gates", "parity:api:calls", key],
-      ]),
-      ["gates", "parity:api"],
-      ["gates", "parity:api:calls", "total", "mismatched"],
-      ["gates", "parity:api:pins:ledger", "rows", "0", "kind"],
-      ...Object.keys(rails).map((key) => ["gates", "parity:test", "packages", "activerecord", key]),
-    ];
+      "version sha coverage gates coverage/scope coverage/packages coverage/excluded",
+      "coverage/gates coverage/gates/parity:api:calls/enrollmentHash gates/parity:api",
+      "gates/parity:api:calls/total/mismatched gates/parity:api:pins:ledger/rows/0/kind",
+      ...Object.keys(rails).map((key) => `gates/parity:test/packages/activerecord/${key}`),
+    ].flatMap((line) => line.split(" ").map((at) => at.split("/")));
+    for (const gates of [["coverage", "gates"], ["gates"]]) {
+      const added = broken([...gates, "misnamed"], (g, key) => (g[key] = g["parity:test"]));
+      expect(added, `${gates} grown`).toBe(false);
+    }
     for (const at of paths) {
       const removed = broken(at, (parent, key) => delete parent[key]);
       const retyped = broken(at, (parent, key) => (parent[key] = { a: 1 }));
