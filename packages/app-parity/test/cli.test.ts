@@ -229,7 +229,7 @@ describe("trails-parity", () => {
   private def secret; end
   def bulk_edit; end
   private
-    def book_params = params.require(:book).permit(:title, :sub_title, tags: [], meta: {}, author: [:name])
+    def book_params = params.require(:book).permit(:title, :sub_title, tags: [], meta: {}, author: [:name], links: LINKS)
     def page_params = params.expect(page: [:body, notes: [[:text]]])
     def shelf = params.require(:shelf).permit(*KEYS) + params.permit(*KEYS)
     def again = params.require(:book).permit(:title)
@@ -251,7 +251,7 @@ end
   helper() {}
   bulkEdit() {}
   private bookParams() {
-    return (this.params.require("book") as Parameters).permit("title", { tags: [], meta: {}, author: ["name"] });
+    return (this.params.require("book") as Parameters).permit("title", { tags: [], meta: {}, author: ["name"], links });
   }
   shelf() { return [this.params.require("shelf").permit(...KEYS), this.params.permit("name"), book.permit(...KEYS)]; }
   private pageParams() { return this.params.expect({ page: ["body", { notes: [["text"]] }] }); }
@@ -273,7 +273,7 @@ end
         "permitted key permit *",
         "permitted key permit book[title]",
       ]);
-      expect(named("matched")).toHaveLength(20);
+      expect(named("matched")).toHaveLength(21);
       const [bare] = await compareApp(app, await extractRuby({ ...app, levels: resolveLevels() }));
       expect(bare.items).toHaveLength(items.length - 1);
     });

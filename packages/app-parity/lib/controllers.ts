@@ -108,8 +108,9 @@ function permitted(path: string, filters: readonly ts.Expression[]): string[] {
     if (!ts.isObjectLiteralExpression(filter)) return [nest(path, "*")];
     return filter.properties.flatMap((property) => {
       const key = propertyName(property);
-      if (key === null || !ts.isPropertyAssignment(property)) return [nest(path, key ?? "*")];
-      return permittedValue(nest(path, key), unwrap(property.initializer));
+      const at = key === null ? path : nest(path, key);
+      if (key === null || !ts.isPropertyAssignment(property)) return [nest(at, "*")];
+      return permittedValue(at, unwrap(property.initializer));
     });
   });
 }

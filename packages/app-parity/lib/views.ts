@@ -5,7 +5,6 @@ import type { App } from "./load-config.js";
 import { Dir, File } from "./sibling.js";
 
 const HANDLERS = ["builder", "html", "jbuilder", "raw", "ruby"];
-
 const FORMATS =
   /^(x?html|text|txt|js|css|ics|csv|vcf|vtt|md|markdown|png|jpe?g|gif|bmp|tiff?|svg|webp|pdf|xml|rss|atom|ya?ml|json|mpe?g|mp[34]|ogg|m4a|webm|otf|ttf|woff2?|zip|gz|)$/;
 
