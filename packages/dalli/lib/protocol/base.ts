@@ -76,17 +76,6 @@ const VIVIFIED = 0x40000000;
 const ROUTING_TOKEN_FORBIDDEN = /[\x00-\x20\x7F]/;
 
 /** @noRailsEquivalent PERMANENT */
-function validateRoutingToken(name: string, value: unknown): void {
-  if (value == null || value === "") return;
-  if (typeof value !== "string") {
-    throw new ArgumentError(`${name} must be a String, got ${rbObjClassname(value)}`);
-  }
-  if (!ROUTING_TOKEN_FORBIDDEN.test(value)) return;
-
-  throw new ArgumentError(`${name} must not contain whitespace or control characters`);
-}
-
-/** @noRailsEquivalent PERMANENT */
 function frame(
   opcode: number,
   key: string,
@@ -105,8 +94,15 @@ function frame(
   if (flags.ttl != null && !flags.stale) {
     throw new ArgumentError("ttl requires stale: true");
   }
-  validateRoutingToken("p_token", flags.pToken);
-  validateRoutingToken("l_token", flags.lToken);
+  for (const [name, value] of Object.entries({ p_token: flags.pToken, l_token: flags.lToken })) {
+    if (value == null || value === "") continue;
+    if (typeof value !== "string") {
+      throw new ArgumentError(`${name} must be a String, got ${rbObjClassname(value)}`);
+    }
+    if (ROUTING_TOKEN_FORBIDDEN.test(value)) {
+      throw new ArgumentError(`${name} must not contain whitespace or control characters`);
+    }
+  }
   if (flags.stale || flags.dropValue) {
     const option = flags.stale ? "invalidate" : "drop_value";
     throw new NotImplementedError(`${option} needs memcached's meta protocol`);
