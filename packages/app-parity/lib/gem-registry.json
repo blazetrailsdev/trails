@@ -47,6 +47,7 @@
   "devise-security": { "package": "@blazetrails/devise-security", "version": "0.18.0" },
   "devise-two-factor": { "package": "@blazetrails/devise-two-factor", "version": "6.4.1" },
   "devise_invitable": { "package": "@blazetrails/devise-invitable", "version": "3.1.0" },
+  "diagram": { "package": "@blazetrails/state-machines-diagram", "version": "0.4.0" },
   "did_you_mean": { "package": "@blazetrails/did-you-mean", "version": "1.6.3" },
   "dotenv": { "package": "@blazetrails/dotenv", "version": "3.2.0" },
   "erubi": { "package": "@blazetrails/tse-compiler", "version": "1.13.1" },
@@ -143,6 +144,10 @@
   "state_machines-audit_trail": {
     "package": "@blazetrails/state-machines-audit-trail",
     "version": "4.1.0"
+  },
+  "state_machines-diagram": {
+    "package": "@blazetrails/state-machines-diagram",
+    "version": "0.4.0"
   },
   "stimulus-rails": { "package": "@blazetrails/stimulus", "version": "1.3.4" },
   "strong_migrations": { "package": "@blazetrails/strong-migrations", "version": "3.0.0" },

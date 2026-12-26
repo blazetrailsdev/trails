@@ -295,6 +295,10 @@ a genuine gap:
   - `search_for_file` (only in: `dependencies.rb`)
 - PERMANENT: the non-MRI `WeakSet` arm (`RUBY_ENGINE != "ruby"`, descendants_tracker.rb:27-53); trails ports the MRI arm, a `WeakSet < ObjectSpace::WeakMap`.
   - `initialize`, `include?` (only in: `descendants_tracker.rb`)
+- PERMANENT: it reads a condition that is a string of Ruby source — packages/state-machines/CLAUDE.md § "Ruby-source strings are not evaluated".
+  - `constant`, `evaluated` (only in: `diagram/conditions.rb`)
+- PERMANENT: it reads a condition that is a string of Ruby source — packages/state-machines/CLAUDE.md § "Ruby-source strings are not evaluated".
+  - `never?` (only in: `diagram/introspection.rb`)
 - ActiveSupport::Duration#+@ (`def +@; self; end`, duration.rb:326) is Ruby's unary-plus operator returning self. TS has no syntax that dispatches to a named method for `+duration` — the unary `+` coerces through `valueOf()` to a number — so a ported `identity()` method would be inert dead code no caller can reach (unlike `-@` → `negate`, which is called from `minus()` via `other.negate()`). Date::Infinity#+@ (`def +@() self.class.new(+d) end`, date's lib/date.rb:33) is the same operator in the same situation, and nothing in date.rb calls it by name. Scoped to duration.rb and date.rb so it can't silence a genuine `+@` gap elsewhere.
   - `+@` (only in: `duration.rb`, `date.rb`)
 - PERMANENT: it checks a string of Ruby source before `eval` — packages/state-machines/CLAUDE.md § "Ruby-source strings are not evaluated".

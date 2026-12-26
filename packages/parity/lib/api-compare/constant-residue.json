@@ -2199,6 +2199,18 @@
       "audit-trail/owner.ts::Record": "StateMachines::AuditTrail::Owner::Record"
     }
   },
+  "state-machines-diagram": {
+    "rows": 9,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "diagrams/base.ts::Base": "Diagrams::Base",
+      "diagrams/check.ts::Check": "Diagrams::Check",
+      "diagrams/element.ts::ClassMethods": "Diagrams::Element::ClassMethods",
+      "diagrams/element.ts::Element": "Diagrams::Element",
+      "diagrams/state-diagram.ts::StateDiagram": "Diagrams::StateDiagram"
+    }
+  },
   "stimulus": {
     "rows": 1,
     "excluded": ["generators/stimulus/stimulus-generator.ts::StimulusGenerator"],

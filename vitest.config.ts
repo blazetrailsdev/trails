@@ -439,6 +439,8 @@ const alias = {
     path.resolve(__dirname, "packages/state-machines-activerecord/lib") + "/",
   "@blazetrails/state-machines-audit-trail/":
     path.resolve(__dirname, "packages/state-machines-audit-trail/lib") + "/",
+  "@blazetrails/state-machines-diagram/":
+    path.resolve(__dirname, "packages/state-machines-diagram/lib") + "/",
   "@blazetrails/sanitize/": path.resolve(__dirname, "packages/sanitize/lib") + "/",
   "@blazetrails/responders/": path.resolve(__dirname, "packages/responders/lib") + "/",
   "@blazetrails/responders": path.resolve(__dirname, "packages/responders/lib/index.ts"),
@@ -944,6 +946,13 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/state-machines-audit-trail/lib/audit-trail.ts"),
   },
   {
+    find: /^@blazetrails\/state-machines-diagram$/,
+    replacement: path.resolve(
+      __dirname,
+      "packages/state-machines-diagram/lib/state-machines-diagram.ts",
+    ),
+  },
+  {
     find: /^@blazetrails\/sanitize$/,
     replacement: path.resolve(__dirname, "packages/sanitize/lib/sanitize.ts"),
   },
@@ -1063,6 +1072,7 @@ const RUNTIME_PACKAGES = [
   "rotp",
   "state-machines",
   "state-machines-activemodel",
+  "state-machines-diagram",
   "rack",
   "rack-attack",
   "rack-cache",

@@ -34,6 +34,16 @@ describe("rbGetKwargs", () => {
       new ArgumentError("unknown keywords: :nested, :other"),
     );
   });
+
+  it("raises ArgumentError naming the missing required keywords before any unknown one", () => {
+    expect(() => rbGetKwargs({ id: null }, ["id", "label"], 1)).not.toThrow();
+    expect(() => rbGetKwargs({ id: undefined, other: 1 }, ["id", "label"], 1)).toThrow(
+      new ArgumentError("missing keyword: :id"),
+    );
+    expect(() => rbGetKwargs({}, ["from", "to"], 2)).toThrow(
+      new ArgumentError("missing keywords: :from, :to"),
+    );
+  });
 });
 
 describe("rbScanArgs", () => {

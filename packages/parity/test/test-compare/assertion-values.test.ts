@@ -109,6 +109,14 @@ describe("assertionValueMismatch", () => {
     ).toEqual([{ kind: "equal", rails: ["s:myTemplate"], trails: ["s:other-template"] }]);
   });
 
+  it("folds a predicate name onto the Rails name it translates, and nothing else", () => {
+    const mismatch = (rails: string, trails: string) =>
+      assertionValueMismatch(["assert_equal"], [rails], ["toBe"], [trails], false);
+    expect(mismatch("s:chant (if ritual?)", "s:chant (if isRitual)")).toBeNull();
+    expect(mismatch("s:chant (if ritual?)", "s:chant (if isWet)")).not.toBeNull();
+    expect(mismatch("s:chant (if ritual)", "s:chant (if isRitual)")).not.toBeNull();
+  });
+
   it("folds a kebab path segment inside a URL onto its snake_case Rails spelling", () => {
     expect(
       assertionValueMismatch(

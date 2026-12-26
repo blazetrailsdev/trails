@@ -16,7 +16,7 @@ function gemOf(source, pkg) {
 
 function versionOf(ref, gem) {
   if (/^[0-9a-f]{40}$/.test(ref)) return null;
-  const [, prefix, version] = /^(?:(.+)[@-]|v?)(\d+(?:\.\d+)*)$/.exec(ref) ?? [];
+  const [, prefix, version] = /^(?:(.+?)(?:[@-]|\/v)|v?)(\d+(?:\.\d+)*)$/.exec(ref) ?? [];
   return version === undefined || (prefix !== undefined && prefix !== gem) ? null : version;
 }
 
