@@ -1,4 +1,4 @@
-import { rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rbClassNewInstance, rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbBlockGivenP, Hash } from "@blazetrails/ruby-compat/hash";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbFSend, rbObjAsString } from "@blazetrails/ruby-compat/object";
@@ -63,20 +63,26 @@ export class Distributed {
   /** @internal */
   private _himportFieldsets: Map<string, unknown[]>;
 
-  /**
-   * @inventedArm if — PERMANENT
-   * @inventedArm throw — PERMANENT
-   */
-  constructor(nodeConfigs: (string | RedisOptions)[], options: DistributedOptions = {}) {
+  static new<T extends Distributed>(
+    this: { prototype: T },
+    nodeConfigs: (string | RedisOptions)[],
+    options: DistributedOptions = {},
+  ): T | Promise<T> {
+    const distributed = rbClassNewInstance(this, nodeConfigs, options);
+    const each = (index: number): T | Promise<T> => {
+      if (index === nodeConfigs.length) return distributed;
+      const added = distributed.addNode(nodeConfigs[index]);
+      return added ? added.then(() => each(index + 1)) : each(index + 1);
+    };
+    return each(0);
+  }
+
+  protected constructor(nodeConfigs: (string | RedisOptions)[], options: DistributedOptions = {}) {
     this._tag = options.tag ?? /^\{(.+?)\}/;
     this.ring = options.ring ?? new HashRing<Redis>();
     this._nodeConfigs = nodeConfigs.map((nodeConfig) => rbObjDup(nodeConfig));
     this._defaultOptions = { ...options };
     this._himportFieldsets = new Map();
-    nodeConfigs.forEach((nodeConfig) => {
-      if (this.addNode(nodeConfig) instanceof Promise)
-        throw new RuntimeError("Redis::Distributed#add_node replayed a fieldset asynchronously");
-    });
     this._subscribedNode = null;
     this._watchKey = null;
   }
@@ -101,9 +107,12 @@ export class Distributed {
     delete (options as DistributedOptions).ring;
     const node = new Redis(options);
     const fieldsets = this._himportFieldsets;
-    if (fieldsets.size === 0) return this.ring.addNode(node);
+    const { config } = node._client;
+    if (fieldsets.size === 0 && (config.id != null || config.isResolved()))
+      return this.ring.addNode(node);
     return (async () => {
       for (const [name, fields] of fieldsets) await node.himportPrepare(name, fields);
+      while (config.id == null && !config.isResolved()) await config.serverKey;
       this.ring.addNode(node);
     })();
   }
@@ -1491,8 +1500,10 @@ export class Distributed {
   }
 
   async function(subcommand: string, ...args: unknown[]): Promise<unknown> {
-    for (const { _client } of this.nodes) {
-      if (_client.config.isSentinel()) await _client.config.resolve();
+    for (;;) {
+      const unresolved = this.nodes.find((node) => !node._client.config.isResolved());
+      if (unresolved === undefined) break;
+      await unresolved._client.config.serverKey;
     }
     const functionNodes = uniq(this.nodes, (node) => {
       const config = node._client.config;
@@ -1564,8 +1575,8 @@ export class Distributed {
     return `#<Redis client v${VERSION} for ${this.nodes.map((node) => node.id).join(", ")}>`;
   }
 
-  dup(): Distributed {
-    return new (this.constructor as typeof Distributed)(this._nodeConfigs, this._defaultOptions);
+  dup(): Distributed | Promise<Distributed> {
+    return (this.constructor as typeof Distributed).new(this._nodeConfigs, this._defaultOptions);
   }
 
   /** @internal */

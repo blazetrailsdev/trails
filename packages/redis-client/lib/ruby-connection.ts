@@ -192,7 +192,9 @@ export class RubyConnection {
     let socket: Socket | UNIXSocket | SSLSocket | null = null;
     let connected = false;
     try {
-      this._serverKey = await this._config.serverKey;
+      do {
+        this._serverKey = await this._config.serverKey;
+      } while (!this._config.isResolved());
       if (this._config.path != null) {
         socket = await UNIXSocket.new(this._config.path);
       } else {
@@ -218,7 +220,7 @@ export class RubyConnection {
 
       if (this._config.ssl) {
         socket = new OpenSSL.SSL.SSLSocket(socket, this._config.sslContext() as SSLContext);
-        await this._config.serverKey;
+        while (!this._config.isResolved()) await this._config.serverKey;
         socket.hostname = this._config.host;
         for (;;) {
           const status = await socket.connectNonblock({ exception: false });

@@ -1400,6 +1400,7 @@ export class RedisClient {
         this._rawConnection?.close();
 
         if (error.command?.[0] === "HELLO" && /ERR unknown command/.test(error.message)) {
+          while (!this.config.isResolved()) await this.config.serverKey;
           throw new UnsupportedServer(
             `redis-client requires Redis 6+ with HELLO command available (${this.config.serverUrl})`,
             { cause: error },

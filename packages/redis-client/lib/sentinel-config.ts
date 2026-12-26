@@ -279,11 +279,11 @@ export class SentinelConfig {
   }
 
   get host(): string | null {
-    return this._config !== null ? this._config.host : this.name;
+    return this._config!.host;
   }
 
   get port(): number | null {
-    return this._config !== null ? this._config.port : Config.DEFAULT_PORT;
+    return this._config!.port;
   }
 
   get path(): null {

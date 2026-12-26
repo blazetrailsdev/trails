@@ -2,7 +2,6 @@ import "../constants.redis-cache-store.generated.js";
 import { ConnectionPool, type Wrapper } from "@blazetrails/connection-pool";
 import * as RedisGem from "@blazetrails/redis";
 import { Distributed, PipelinedConnection, Redis, type RedisOptions } from "@blazetrails/redis";
-import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbCmpint } from "@blazetrails/ruby-compat/comparable";
 import { Gem } from "@blazetrails/ruby-compat/gem";
@@ -23,6 +22,11 @@ import { Store, UNIVERSAL_OPTIONS, inspectOptions, type StoreOptions } from "./s
 
 type RedisClient =
   Redis | Distributed | ConnectionPool<Redis | Distributed> | Wrapper<Redis | Distributed>;
+
+type BuildRedisOptions = {
+  redis?: RedisClient | (() => Redis | Distributed) | null;
+  url?: string | string[] | null;
+} & Omit<RedisOptions, "url">;
 
 type ErrorHandler = (args: { method: string; returning: unknown; exception: unknown }) => void;
 
@@ -73,14 +77,10 @@ export class RedisCacheStore extends Store implements CacheStore {
     prepend(this, LocalCache);
   }
 
-  static buildRedis({
-    redis = null,
-    url = null,
-    ...redisOptions
-  }: {
-    redis?: RedisClient | (() => Redis | Distributed) | null;
-    url?: string | string[] | null;
-  } & Omit<RedisOptions, "url"> = {}): RedisClient {
+  static buildRedis(options?: BuildRedisOptions & { sentinels?: undefined }): RedisClient;
+  static buildRedis(options: BuildRedisOptions): RedisClient | Promise<Distributed>;
+  static buildRedis({ redis = null, url = null, ...redisOptions }: BuildRedisOptions = {}):
+    RedisClient | Promise<Distributed> {
     const urls = url == null ? [] : Array.isArray(url) ? url : [url];
 
     if (typeof redis === "function") {
@@ -96,21 +96,21 @@ export class RedisCacheStore extends Store implements CacheStore {
     }
   }
 
-  /**
-   * @internal
-   * @inventedArm if — PERMANENT
-   * @inventedArm throw — PERMANENT
-   */
+  /** @internal */
   private static buildRedisDistributedClient({
     urls,
     ...redisOptions
-  }: { urls: string[] } & RedisOptions): Distributed {
-    const dist = new Distributed([], { ...DEFAULT_REDIS_OPTIONS, ...redisOptions });
-    for (const u of urls) {
-      if (dist.addNode({ url: u }) instanceof Promise)
-        throw new RuntimeError("Redis::Distributed#add_node replayed a fieldset asynchronously");
-    }
-    return dist;
+  }: { urls: string[] } & RedisOptions): Distributed | Promise<Distributed> {
+    const dist = Distributed.new([], {
+      ...DEFAULT_REDIS_OPTIONS,
+      ...redisOptions,
+    }) as Distributed;
+    const each = (index: number): Distributed | Promise<Distributed> => {
+      if (index === urls.length) return dist;
+      const added = dist.addNode({ url: urls[index] });
+      return added ? added.then(() => each(index + 1)) : each(index + 1);
+    };
+    return each(0);
   }
 
   /** @internal */
@@ -155,7 +155,12 @@ export class RedisCacheStore extends Store implements CacheStore {
             Redis | Distributed,
       );
     } else {
-      this.redis = (this.constructor as typeof RedisCacheStore).buildRedis(redisOptions);
+      const { redis = null, url, sentinels } = redisOptions as BuildRedisOptions;
+      if (redis === null && Array.isArray(url) && url.length > 1 && sentinels !== undefined)
+        throw new ArgumentError("Redis::Distributed over sentinels requires a connection pool");
+      this.redis = (this.constructor as typeof RedisCacheStore).buildRedis(
+        redisOptions as BuildRedisOptions & { sentinels?: undefined },
+      );
     }
     this._errorHandler = errorHandler;
   }
