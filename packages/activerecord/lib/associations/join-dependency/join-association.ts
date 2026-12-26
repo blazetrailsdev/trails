@@ -50,10 +50,6 @@ export class JoinAssociation extends JoinPart {
     );
   }
 
-  match(other: JoinPart): boolean {
-    return this.isMatch(other);
-  }
-
   joinConstraints(
     foreignTable: Table | Nodes.TableAlias,
     foreignKlass: typeof Base,

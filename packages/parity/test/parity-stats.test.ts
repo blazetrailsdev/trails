@@ -30,8 +30,12 @@ const LACKS_AN_OUTPUT: Record<string, string> = {
   "test-compare-entry-69171163021": "call-mismatches.json call-arg-mismatches.json",
 };
 
-const outputsOf = async (name: string): Promise<Outputs> =>
-  JSON.parse(await fs.readFile(path.join(FIXTURES, `outputs/${name}.json`), "utf-8")) as Outputs;
+/** The fixtures name `misplacedFiles` only where it is not 0. */
+const outputsOf = async (name: string): Promise<Outputs> => {
+  const run = JSON.parse(await fs.readFile(path.join(FIXTURES, `outputs/${name}.json`), "utf-8"));
+  for (const row of run.api.results) row.misplacedFiles ??= 0;
+  return run as Outputs;
+};
 
 describe("the gates of parity-stats.v1.json", () => {
   it.each(MAIN)("equal what the sync parses out of the log of %s", async (name) => {
@@ -78,7 +82,7 @@ describe("the gates of parity-stats.v1.json", () => {
 
 describe("the coverage of parity-stats.v1.json", () => {
   const scopedTo = (...units: string[]) => {
-    const row = { matched: 1, totalMethods: 1, percent: 100 };
+    const row = { matched: 1, totalMethods: 1, percent: 100, misplacedFiles: 0 };
     const calls = { compared: 0, mismatched: 0 };
     const api = { results: units.map((name) => ({ package: name, ...row })) };
     return gatesOf([{ api, calls, callArgs: calls, tests: null }]);

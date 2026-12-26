@@ -120,6 +120,8 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
     module: "api-compare/lint-ambiguous-parents.ts",
     args: ["--tighten"],
   },
+  "parity:api:dead": { module: "api-compare/lint-dead-ports.ts" },
+  "parity:api:dead:tighten": { module: "api-compare/lint-dead-ports.ts", args: ["--tighten"] },
   "parity:lint:counts": { module: "eslint-count.ts", heap: LINT_HEAP },
   "parity:lint:counts:ci": {
     module: "eslint-count.ts",

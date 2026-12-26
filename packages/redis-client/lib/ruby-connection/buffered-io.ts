@@ -36,6 +36,7 @@ export interface BufferedIOSource {
 
 const EOL = "\r\n";
 const EOL_SIZE = 2;
+const TRAILING_HEADER = /(?:^|\n)[$=!*~%>|][1-9]\d*\r\n$/;
 
 export class BufferedIO {
   static readonly EOL = EOL;
@@ -280,8 +281,16 @@ export class BufferedIO {
           if (emptyBuffer) {
             this._offset = start;
             emptyBuffer = false;
-            if (this._buffer !== this._grown || bytes.length < this._chunkSize) this._grown = null;
-            this._buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
+            const chunk = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
+            if (
+              this._grown !== null &&
+              !(strict && chunk.length < remaining) &&
+              chunk.length < this._chunkSize &&
+              _isWhole(chunk)
+            ) {
+              this._grown = null;
+            }
+            this._buffer = chunk;
             this._bytesize = bytes.length;
           } else {
             this._append(bytes, strict ? remaining : bytes.length);
@@ -376,6 +385,18 @@ export class BufferedIO {
 function _decode(buffer: Buffer, start: number, end: number): string {
   const str = buffer.toString("utf8", start, end);
   return str.includes("\ufffd") ? strNew(buffer.subarray(start, end)) : str;
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ * @perf 9% — PERMANENT
+ */
+function _isWhole(chunk: Buffer): boolean {
+  return (
+    chunk.toString("latin1", chunk.length - EOL_SIZE) === EOL &&
+    !TRAILING_HEADER.test(chunk.toString("latin1", chunk.length - 24))
+  );
 }
 
 /**

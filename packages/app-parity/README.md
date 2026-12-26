@@ -26,7 +26,7 @@ import { defineParityConfig } from "@blazetrails/app-parity";
 export default defineParityConfig({
   rails: { root: "../my-rails-app" },
   port: { root: "." },
-  surfaces: ["api", "tests", "deps"],
+  surfaces: ["api", "models", "tests", "deps"],
   levels: {
     models: {
       floor: 80,
@@ -61,9 +61,9 @@ Every item is counted in one level, by the path of its Rails file:
 | `tests`       | `test/**`, `spec/**`                                             |
 | `other`       | what no other level claims                                       |
 
-Only `db/schema.rb` and the `.rb` files under `app/`, `lib/` and `test/` are read
-so far, so the `routes`, `gems` and `config` levels have no items yet and print
-`n/a`. The `deps` surface reads `Gemfile.lock` and prints its summary in place of the
+Only `db/schema.rb`, the `.rb` files under `app/`, `lib/` and `test/`, and the files
+the `views` level names are read so far, so the `routes`, `gems` and `config`
+levels have no items yet and print `n/a`. The `deps` surface reads `Gemfile.lock` and prints its summary in place of the
 `gems` line. It runs only when you name it or the config's `surfaces` lists it,
 and never while the `gems` level is disabled. No share, floor or exclusion
 counts its gems yet.
@@ -83,17 +83,86 @@ missing. An `exclude` entry that matches no item of its level is listed.
 accepted as aliases: a level that `surfaces` leaves out is `disabled`, and a
 floor sets its level's `floor` (`api` sets the floor of the whole surface).
 
+## Controllers
+
+Besides its methods, each controller and concern lists these items. The public
+instance methods of a controller class are its actions.
+
+| Item                                              | Matched by                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------- |
+| `before_action :set_book, only: [show]`           | the same macro, callback, `only`, `except`, `if` and `unless` |
+| `permit book[title]`, `permit book[author][name]` | that key in a `permit` or `expect` on the same `params` key   |
+
+The `after_action`, `around_action`, `skip_*`, `prepend_*` and `append_*` macros
+count too. `levels.controllers.filters` adds the app's own, by their Ruby names:
+`filters: ["rate_limit"]`. A block or lambda is printed as `{ }` as a callback and
+as `…` as a condition; its body is not compared. A list that is not written out
+(`before_action(*CALLBACKS)`, `only: ACTIONS`, `permit(*KEYS)`) matches only
+another such list in the same place. A key that two methods permit has to be
+permitted twice.
+
+## Models
+
+The `models` surface compares the macros each class or module under `app/models/`
+calls in its body or its `included` hook: associations (`delegated_type` too),
+validations, callbacks, `scope`, `enum`, `delegate`, `include`, attachments,
+`has_rich_text`, `has_secure_password`, `store`, `store_accessor` and `serialize`.
+The port's are read from `static { }` blocks, static initializers and
+`[included](base)` hooks. Options an enclosing `with_options` / `withOptions` adds
+are merged in. No model is imported or run.
+
+A macro with other options is listed with them, such as `Book has_many leaves [dependent:
+"destroy" → none]`, and counts as not ported. Rails option keys, and the values that name a
+method or an association, are compared by their trails spelling (`if: :trashed?` is `if:
+":isTrashed"`). Column names, `enum` labels and other data have to be the same string. A
+validated name counts as a column when any table of `db/schema.rb` has it; other validated
+names, such as a virtual attribute's, may have their trails spelling, as may all of them in
+an app with no `db/schema.rb`.
+A value that is not written out (a lambda, a constant), or a callback given as a block,
+is only checked to be there: `--level models` marks such an item `~` and names what was
+`by presence only`. A macro the Rails file does not call is listed with `+` and not
+counted.
+
+The surface runs unless the config has a `surfaces` list without `models`. A
+`scope` is an item of both `api` and `models`.
+
+## Views
+
+Each file the level's `paths` name, other than a `.rb` one, is one template,
+matched by its kebab-case path: `user_books/_side_bar.html.erb` is
+`user-books/_side-bar.html.tse` or `.ts`. A `.builder`, `.jbuilder`, `.ruby`,
+`.html`, `.raw` or static file (`service_worker.js`) may keep its extension.
+`--level views` lists templates, partials, layouts and helpers under their own
+headings.
+
+A template with no trails renderer, such as `.haml` or `.slim`, is `blocked` and
+names the gem it needs, unless its `.tse` or `.ts` file exists.
+`levels.views.extensions` maps an extension to the one the port uses:
+`extensions: { haml: "tse" }` counts those files as missing instead.
+
+## Cache
+
+What is read from each Ruby and TypeScript file is kept, keyed by the file's
+content and the versions of this tool, Ruby and Prism, so a run parses only the
+files that changed. Entries no run has used for 14 days are dropped. The cache is
+one file per app, in `parity-cache/app/` in the git directory (which worktrees
+share), or `tmp/cache/app-parity.json` in the trails app where there is no git
+directory. It is safe to delete.
+
+## Items
+
 Items are found the same way in every level:
 
 | Surface  | Rails side                                     | trails side                                     |
 | -------- | ---------------------------------------------- | ----------------------------------------------- |
 | `api`    | each `def` and `scope` under `app/` and `lib/` | the member of that name in the file it ports to |
+| `models` | each macro an `app/models/` class body calls   | the same call in the class it ports to          |
 | `tests`  | each `test "…"` and `def test_*` under `test/` | the `it` / `test` title in the file it ports to |
 | `schema` | each statement and column of `db/schema.rb`    | the same one in `db/schema.ts`                  |
 | `deps`   | each gem in `Gemfile.lock`                     | the `@blazetrails/*` package that ports it      |
 
 Methods a macro generates (`attr_*`, `delegate`, associations, `enum`) are not
-counted on either side. `--min-api <pct>`, `--min-tests <pct>` and
+counted by `api` on either side. `--min-api <pct>`, `--min-tests <pct>` and
 `--min-schema <pct>` exit 1 below that share.
 
 The `schema` surface compares two dumps, not two databases: `db/schema.rb` and the

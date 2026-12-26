@@ -3,6 +3,7 @@ import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-er
 import { extend } from "@blazetrails/ruby-compat/include";
 import { HTML, HTML4, HTML5, type VendorMethods as VendorMethodsShape } from "./namespaces.js";
 import { Loofah } from "./loofah.js";
+import type { DocumentFragment as Html4DocumentFragment } from "./loofah/html4/document-fragment.js";
 import type { DocumentFragment as Html5DocumentFragment } from "./loofah/html5/document-fragment.js";
 import { Scrub } from "./loofah/html5/scrub.js";
 import type { Scrubber } from "./loofah/scrubber.js";
@@ -38,7 +39,7 @@ export class Sanitizer {
   }
 
   /** @internal */
-  protected removeXpaths<T extends Nokogiri.Node | Html5DocumentFragment>(
+  protected removeXpaths<T extends Nokogiri.Node | Html4DocumentFragment | Html5DocumentFragment>(
     node: T,
     xpaths: unknown,
   ): T {
@@ -48,7 +49,7 @@ export class Sanitizer {
 
   /** @internal */
   protected properlyEncode(
-    fragment: Html5DocumentFragment,
+    fragment: Html4DocumentFragment | Html5DocumentFragment,
     options: { encoding?: string | null },
   ): string {
     return fragment.isXml() ? fragment.toXml(options) : fragment.toHtml(options);
@@ -94,16 +95,16 @@ export class HTML4FullSanitizer extends Sanitizer {
   }
 
   /** @internal */
-  protected parseFragment(html: string): Html5DocumentFragment {
+  protected parseFragment(html: string): Html4DocumentFragment {
     return Loofah.html4Fragment(html);
   }
 
-  scrub(fragment: Html5DocumentFragment, _options: SanitizeOptions = {}): Html5DocumentFragment {
+  scrub(fragment: Html4DocumentFragment, _options: SanitizeOptions = {}): Html4DocumentFragment {
     return fragment.scrubBang(new TextOnlyScrubber());
   }
 
   /** @internal */
-  protected serialize(fragment: Html5DocumentFragment): string {
+  protected serialize(fragment: Html4DocumentFragment): string {
     return this.properlyEncode(fragment, { encoding: "UTF-8" });
   }
 }
@@ -127,16 +128,16 @@ export class HTML4LinkSanitizer extends Sanitizer {
   }
 
   /** @internal */
-  protected parseFragment(html: string): Html5DocumentFragment {
+  protected parseFragment(html: string): Html4DocumentFragment {
     return Loofah.html4Fragment(html);
   }
 
-  scrub(fragment: Html5DocumentFragment, _options: SanitizeOptions = {}): Html5DocumentFragment {
+  scrub(fragment: Html4DocumentFragment, _options: SanitizeOptions = {}): Html4DocumentFragment {
     return fragment.scrubBang(this.linkScrubber);
   }
 
   /** @internal */
-  protected serialize(fragment: Html5DocumentFragment): string {
+  protected serialize(fragment: Html4DocumentFragment): string {
     return this.properlyEncode(fragment, { encoding: "UTF-8" });
   }
 }
@@ -165,11 +166,11 @@ export class HTML4SafeListSanitizer extends Sanitizer {
   }
 
   /** @internal */
-  protected parseFragment(html: string): Html5DocumentFragment {
+  protected parseFragment(html: string): Html4DocumentFragment {
     return Loofah.html4Fragment(html);
   }
 
-  scrub(fragment: Html5DocumentFragment, options: SanitizeOptions = {}): Html5DocumentFragment {
+  scrub(fragment: Html4DocumentFragment, options: SanitizeOptions = {}): Html4DocumentFragment {
     const scrubber = options.scrubber;
     if (scrubber) {
       return fragment.scrubBang(scrubber);
@@ -188,7 +189,7 @@ export class HTML4SafeListSanitizer extends Sanitizer {
   }
 
   /** @internal */
-  protected serialize(fragment: Html5DocumentFragment): string {
+  protected serialize(fragment: Html4DocumentFragment): string {
     return this.properlyEncode(fragment, { encoding: "UTF-8" });
   }
 

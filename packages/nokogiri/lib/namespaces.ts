@@ -69,6 +69,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlCreateIntSubset"
     | "xmlCreateMemoryParserCtxt"
     | "xmlCreatePushParserCtxt"
+    | "xmlEncodeEntitiesReentrant"
     | "xmlEncodeSpecialChars"
     | "xmlGetNoNsProp"
     | "xmlGetNsProp"
@@ -143,6 +144,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
       externalId: string | null,
       systemId: string | null,
     ): number;
+    xmlEncodeEntitiesReentrant(doc: number, input: string): string;
     xmlEncodeSpecialChars(doc: number, input: string): string;
     xmlGetNoNsProp(node: number, name: string): string | null;
     xmlGetNsProp(node: number, name: string, nameSpace: string): string | null;

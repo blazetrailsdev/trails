@@ -6,9 +6,9 @@ type NoKeys = Record<never, never>;
 export interface LevelRegistry {
   schema: NoKeys;
   models: NoKeys;
-  controllers: NoKeys;
+  controllers: { filters?: readonly string[] };
   routes: NoKeys;
-  views: NoKeys;
+  views: { extensions?: Readonly<Record<string, string>> };
   jobs: NoKeys;
   gems: NoKeys;
   config: NoKeys;
@@ -28,9 +28,9 @@ type LevelTable = {
 export const LEVEL_TABLE: LevelTable = {
   schema: { paths: ["db/*schema.rb", "db/*structure.sql", "db/*migrate/**"], keys: [] },
   models: { paths: ["app/models/**"], keys: [] },
-  controllers: { paths: ["app/controllers/**"], keys: [] },
+  controllers: { paths: ["app/controllers/**"], keys: ["filters"] },
   routes: { paths: ["config/routes.rb", "config/routes/**"], keys: [] },
-  views: { paths: ["app/views/**", "app/helpers/**"], keys: [] },
+  views: { paths: ["app/views/**", "app/helpers/**"], keys: ["extensions"] },
   jobs: { paths: ["app/jobs/**", "app/mailers/**", "app/channels/**"], keys: [] },
   gems: { paths: ["Gemfile.lock"], keys: [] },
   config: {
@@ -86,13 +86,15 @@ export interface ResolvedLevel {
   disabled?: Disabled;
 }
 
-export type ResolvedLevels = Record<Level, ResolvedLevel>;
+export type ResolvedLevels = { [L in Level]: ResolvedLevel & LevelRegistry[L] };
 
 const LEVEL_KEYS = ["paths", "floor", "exclude", "disabled"];
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+
+const isWord = (value: unknown): boolean => typeof value === "string" && /^\w+$/.test(value);
 
 function checkKeys(at: string, what: string, value: unknown, known: readonly string[]): void {
   if (!isObject(value)) throw new ParityError(`${at} must be an object`);
@@ -122,6 +124,13 @@ function checkFloor(at: string, floor: unknown): void {
 function checkLevel(at: string, level: Level, config: LevelsConfig[Level]): void {
   checkKeys(at, "key", config, [...LEVEL_KEYS, ...LEVEL_TABLE[level].keys]);
   const { paths, floor, exclude, disabled } = config as Record<string, unknown>;
+  const { filters = [], extensions = {} } = config as Record<string, unknown>;
+  if (!(Array.isArray(filters) && filters.every(isWord))) {
+    throw new ParityError(`${at}.filters must be an array of macro names`);
+  }
+  if (!(isObject(extensions) && Object.entries(extensions).flat().every(isWord))) {
+    throw new ParityError(`${at}.extensions must map one extension to another, without dots`);
+  }
   if (paths !== undefined && !(Array.isArray(paths) && paths.every((p) => typeof p === "string"))) {
     throw new ParityError(`${at}.paths must be an array of globs`);
   }
@@ -180,6 +189,7 @@ export function resolveLevels(
     return [
       level,
       {
+        ...config,
         paths: config.paths ?? LEVEL_TABLE[level].paths,
         floor,
         exclude: config.exclude ?? [],
@@ -194,12 +204,12 @@ export function resolveLevels(
   return result;
 }
 
+export function globOf(path: string): string {
+  return path.replace(/(^|\/)\*\*$/, "$1**/*");
+}
+
 export function isPathMatch(glob: string, file: string): boolean {
-  return File.fnmatch(
-    glob.replace(/(^|\/)\*\*$/, "$1**/*"),
-    file,
-    File.FNM_PATHNAME | File.FNM_EXTGLOB | File.FNM_DOTMATCH,
-  );
+  return File.fnmatch(globOf(glob), file, File.FNM_PATHNAME | File.FNM_EXTGLOB | File.FNM_DOTMATCH);
 }
 
 export function levelOf(file: string, levels: ResolvedLevels): Level {

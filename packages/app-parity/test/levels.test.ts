@@ -116,6 +116,10 @@ describe("levels", () => {
       // @ts-expect-error -- bare string
       [{ models: { disabled: "later" } }, "levels.models.disabled must be an object"],
       [{ models: { disabled: { reason: " " } } }, "levels.models.disabled needs a non-empty"],
+      [{ controllers: { filters: ["a b"] } }, "levels.controllers.filters must be an array"],
+      [{ views: { extensions: { ".erb": "tse" } } }, "levels.views.extensions must map"],
+      // @ts-expect-error -- another level's key
+      [{ models: { filters: [] } }, "levels.models: unknown key filters"],
       [{ models: { floor: NaN } }, "levels.models.floor must be a percentage"],
     ];
     for (const [levels, message] of invalid) {

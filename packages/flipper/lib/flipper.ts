@@ -1,5 +1,6 @@
 import { classModule, constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { Actor } from "./actor.js";
 import {
   DuplicateGroup,
   Error,
@@ -24,6 +25,8 @@ import { Number } from "./expressions/number.js";
 import { Property } from "./expressions/property.js";
 import { SemVer } from "./expressions/sem-ver.js";
 import { String } from "./expressions/string.js";
+import { Groups } from "./groups.js";
+import { Identifier } from "./identifier.js";
 import { Memory } from "./instrumenters/memory.js";
 import { Noop } from "./instrumenters/noop.js";
 import { METADATA } from "./metadata.js";
@@ -32,7 +35,14 @@ import { SemVer as FlipperSemVer } from "./sem-ver.js";
 import { Gzip } from "./serializers/gzip.js";
 import { Json } from "./serializers/json.js";
 import { SyncVersion } from "./sync-version.js";
+import { Type } from "./type.js";
 import { Typecast } from "./typecast.js";
+import { Actor as ActorType } from "./types/actor.js";
+import { Boolean as BooleanType } from "./types/boolean.js";
+import { Group } from "./types/group.js";
+import { PercentageOfActors } from "./types/percentage-of-actors.js";
+import { PercentageOfTime } from "./types/percentage-of-time.js";
+import { Percentage } from "./types/percentage.js";
 import {
   isDeprecatedRubyVersion,
   NEXT_REQUIRED_RAILS_VERSION,
@@ -94,9 +104,23 @@ export class Flipper {
   /** @noRailsEquivalent PERMANENT */
   static readonly Serializers = { Gzip, Json };
 
+  /** @noRailsEquivalent PERMANENT */
+  static readonly Types = {
+    Actor: ActorType,
+    Boolean: BooleanType,
+    Group,
+    Percentage,
+    PercentageOfActors,
+    PercentageOfTime,
+  };
+
+  static readonly Actor: typeof Actor = Actor;
+  static readonly Groups: typeof Groups = Groups;
+  static readonly Identifier: typeof Identifier = Identifier;
   static readonly Registry: typeof Registry = Registry;
   static readonly SemVer: typeof FlipperSemVer = FlipperSemVer;
   static readonly SyncVersion: typeof SyncVersion = SyncVersion;
+  static readonly Type: typeof Type = Type;
   static readonly Typecast: typeof Typecast = Typecast;
 
   static isDeprecatedRubyVersion = isDeprecatedRubyVersion;

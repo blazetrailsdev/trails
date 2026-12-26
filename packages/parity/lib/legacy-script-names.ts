@@ -77,13 +77,14 @@ export const SKIPPED_DIRS: readonly string[] = [
   "tasks",
 ];
 
-/** `vendor/rails` is upstream Ruby; the rest of `vendor/` (README.md,
+/** `vendor/rails` is upstream Ruby, `trailmap` a pinned copy; the rest of `vendor/` (README.md,
  *  sources.ts) IS in scope — excluding `vendor/` wholesale is the miss the #6305
  *  review caught. The `output/` dirs are gitignored compare artifacts —
  *  generated, gigantic, and rewritten by the CI steps that run before this
  *  gate. */
 export const SKIPPED_PATHS: readonly string[] = [
   path.join("vendor", "rails"),
+  path.join("packages", "parity", "lib", "sync-stats", "trailmap"),
   path.join("packages", "parity", "lib", "output"),
   path.join("packages", "parity", "lib", "api-compare", "output"),
   path.join("packages", "parity", "lib", "test-compare", "output"),

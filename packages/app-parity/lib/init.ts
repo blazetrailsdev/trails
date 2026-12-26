@@ -15,6 +15,7 @@ export async function detectLayout(rubyRoot: string): Promise<AppLayout> {
   const surfaces: SurfaceAlias[] = [];
   const notes: string[] = [];
   if ((await isDir("app")) || (await isDir("lib"))) surfaces.push("api");
+  if (await isDir("app/models")) surfaces.push("models");
   if (await isDir("spec")) {
     notes.push(
       'spec/ found: the tests surface reads only Minitest, so it is off (RFC 0263, open question 2, "RSpec support")',

@@ -1,11 +1,11 @@
 {
   "repository": "blazetrailsdev/trailmap",
   "directory": "lib/stats-sync",
-  "commit": "38e0047a5608603d8a30c88beff9c72a69369811",
+  "commit": "bdbc967fdf8eab5ceb6704b1deea31e516d41e9c",
   "sha256": {
-    "classify-compare-step.ts": "e1c85c738e9a4e7c1ae77e9d5dab6856da342bc006cf3d6e9f8719cb5169812b",
+    "classify-compare-step.ts": "fb15e8f0f6f075a011c6965d4c41a088823fe555c805f3f368560bdf5e93aca0",
     "extract-step-logs.ts": "99840182c65f31cdb262a73b7f3117285fad60f74e986dd00f676cb2a644b061",
-    "parse-api-compare.ts": "5cc4722edfdf29e705f5bf1fcf9be99f694ecf176e39b2ef2d5fa4b6dcf7e564",
+    "parse-api-compare.ts": "e4c2a3d5ca8cbc99ad82b751a779ca5980248cf9e66645b8f60815ce4e44ccbd",
     "parse-call-summaries.ts": "13c7ecd394e19878d0365dc38d63fab59acba4fc6c3f9e091053af1b1a1e88a4",
     "parse-test-compare.ts": "d9cdf0e6b77dec48a31edbb2ebfccc6fa3f1e9c958a0b59ff366fdc26ee86941"
   }

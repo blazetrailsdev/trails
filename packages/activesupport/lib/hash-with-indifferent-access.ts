@@ -129,7 +129,7 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     return super.has(this.convertKey(key));
   }
 
-  include(key: string): boolean {
+  override isInclude(key: string): boolean {
     return this.isKey(key);
   }
 
@@ -137,7 +137,7 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     return this.isKey(key);
   }
 
-  member(key: string): boolean {
+  override isMember(key: string): boolean {
     return this.isKey(key);
   }
 

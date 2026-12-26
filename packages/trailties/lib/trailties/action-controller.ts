@@ -11,6 +11,7 @@ import {
   type CacheStore,
   type Logger,
 } from "@blazetrails/activesupport";
+import { lookupStore } from "@blazetrails/activesupport/cache";
 import { ActionController, AbstractController } from "@blazetrails/actionpack";
 import type { TestCase } from "@blazetrails/actionpack/testing";
 import { except } from "@blazetrails/ruby-compat/hash";
@@ -123,6 +124,7 @@ export class Trailtie extends BaseTrailtie {
 
       options.logger = Object.hasOwn(options, "logger") ? options.logger : TopLevel.Trails!.logger;
       options.cacheStore ??= TopLevel.Trails!.cache;
+      if (options.cacheStore != null) options.cacheStore = await lookupStore(options.cacheStore);
 
       options.javascriptsDir ??= paths.get("public/javascripts")!.first();
       options.stylesheetsDir ??= paths.get("public/stylesheets")!.first();

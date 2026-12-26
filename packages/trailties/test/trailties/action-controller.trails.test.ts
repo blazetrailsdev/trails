@@ -1,6 +1,12 @@
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { Deprecators, resetLoadHooks, runLoadHooks } from "@blazetrails/activesupport";
+import {
+  ActiveSupport,
+  Deprecators,
+  MemoryStore,
+  resetLoadHooks,
+  runLoadHooks,
+} from "@blazetrails/activesupport";
 import { ActionController, Request, Response, RouteSet } from "@blazetrails/actionpack";
 import { TestSession } from "@blazetrails/actionpack/testing";
 import { runTrailtieInitializers } from "../support/trailtie-initializers.js";
@@ -58,6 +64,33 @@ describe("ActionController::Railtie action_controller.set_configs", () => {
     await runTrailtieInitializers(Trailtie, app);
     runLoadHooks("action_controller", UnwrappedController);
     expect(UnwrappedController._wrapperOptions.format).toEqual([]);
+  });
+
+  it("set_configs waits for a cache store whose build is async", async () => {
+    class SlowStore extends MemoryStore {
+      protected constructor() {
+        super();
+      }
+
+      static async new(): Promise<SlowStore> {
+        return new SlowStore();
+      }
+    }
+    const cache = ActiveSupport.Cache as Record<string, unknown>;
+    cache.SlowStore = SlowStore;
+    try {
+      (Trailtie.config.get("actionController") as ActionControllerConfig).cacheStore = [
+        ":slow_store",
+      ];
+      class SlowStoreController extends ActionController.Base {}
+      await runTrailtieInitializers(Trailtie, app);
+      runLoadHooks("action_controller", SlowStoreController);
+      expect((SlowStoreController as unknown as { cacheStore: unknown }).cacheStore).toBeInstanceOf(
+        SlowStore,
+      );
+    } finally {
+      delete cache.SlowStore;
+    }
   });
 
   it("set_configs seeds the public asset dirs, asset host and relative url root from the app", async () => {

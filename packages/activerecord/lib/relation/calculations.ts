@@ -917,7 +917,7 @@ export async function executeGroupedCalculation(
   let associated = false;
   if (groupFields.length === 1 && typeof groupFields[0] === "string") {
     association = this.model._reflectOnAssociation?.(groupFields[0]) ?? null;
-    associated = association != null && association.belongsTo?.() === true;
+    associated = association != null && association.isBelongsTo();
     if (associated) groupFields = kernelArray(association.foreignKey());
   }
   const relation = this.except("group").distinctBang(false) as CalculationRelation;

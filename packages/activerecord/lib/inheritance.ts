@@ -16,6 +16,7 @@ import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbClassSuperclass, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { demodulize } from "@blazetrails/activesupport";
 import { applicationRecordClass, setApplicationRecordClass } from "./active-record.js";
+import { discriminateClassForRecord as persistenceDiscriminateClassForRecord } from "./persistence.js";
 import { reloadSchemaFromCache as modelSchemaReloadSchemaFromCache } from "./model-schema.js";
 
 export interface Inheritance {
@@ -309,7 +310,7 @@ export function discriminateClassForRecord(
   if (this.usingSingleTableInheritance(record)) {
     return this.findStiClass(hashAref(record, this.inheritanceColumn) as string);
   } else {
-    return this;
+    return persistenceDiscriminateClassForRecord.call(this, record);
   }
 }
 

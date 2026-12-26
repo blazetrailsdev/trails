@@ -2405,19 +2405,6 @@ for (const name of ["updateAll", "deleteAll"] as const) {
 
 applyThenable(Relation.prototype);
 
-/** @internal */
-async function computeCacheKey(
-  rel: Relation<Base>,
-  timestampColumn = "updated_at",
-): Promise<string> {
-  return rel.computeCacheKey(timestampColumn);
-}
-
-/** @internal */
-async function computeCacheVersion(rel: Relation<Base>, timestampColumn: string): Promise<string> {
-  return rel.computeCacheVersion(timestampColumn);
-}
-
 const _enumIterator = Relation.prototype[Symbol.iterator];
 Reflect.deleteProperty(Relation.prototype, Symbol.iterator);
 Object.setPrototypeOf(

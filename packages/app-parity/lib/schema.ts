@@ -4,10 +4,11 @@ import type {
 } from "../../activerecord-cli/lib/tsc-wrapper/schema-ts-parser.js";
 import type { FileResult, ItemResult, RubyFile } from "./app-compare.js";
 import { snakeToCamel } from "./conventions.js";
+import { ExtractCache } from "./extract-cache.js";
 import { isSurfaceDisabled } from "./levels.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
-import { File, loadActiveSupport, loadSchemaTsParser } from "./sibling.js";
+import { File, loadActiveSupport, loadSchemaTsParser, schemaTsParserSource } from "./sibling.js";
 
 export type RubySchema = SchemaDefinition;
 
@@ -74,7 +75,7 @@ function comparable(options: Options): Options {
   );
 }
 
-const UNINFLECTED: Inflector = { singularize: (word) => word, pluralize: (word) => word };
+export const UNINFLECTED: Inflector = { singularize: (word) => word, pluralize: (word) => word };
 
 const INFLECTED = ["createJoinTable", "references", "belongsTo", "addForeignKey", "foreignKey"];
 
@@ -169,8 +170,9 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector): Sch
   const addTableStatement = (table: string, line: number, statement: SchemaStatement): void => {
     const [args, options] = splitOptions(statement.args);
     const names = args.filter((a) => typeof a === "string");
-    const isRead = args.length > 0 && args.every(isLiteral);
     const call = statement.call === null ? null : snakeToCamel(statement.call);
+    const isRead =
+      args.length > 0 && (call === "index" ? args.every(isLiteral) : names.length === args.length);
     switch (isRead || call === "timestamps" ? call : null) {
       case "index":
         return addIndex(table, line, args[0], options);
@@ -275,7 +277,7 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector): Sch
   return items;
 }
 
-function print(value: unknown): string {
+export function print(value: unknown): string {
   if (value === undefined) return "none";
   return JSON.stringify(value, (_, v: unknown) =>
     isOptions(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v,
@@ -330,6 +332,7 @@ async function lockedRailsVersion(rubyRoot: string): Promise<string | null> {
 export async function compareSchema(
   app: Pick<App, "rubyRoot" | "tsRoot" | "levels">,
   rubyFiles: Record<string, RubyFile>,
+  cache: ExtractCache = new ExtractCache(),
 ): Promise<FileResult[]> {
   const rubyFile = "db/schema.rb";
   const tsFile = "db/schema.ts";
@@ -349,7 +352,11 @@ export async function compareSchema(
   let port: SchemaDefinition | null = null;
   if (!isDisabled && (await File.isFileAsync(file))) {
     const parser = await load(loadSchemaTsParser(), "@blazetrails/activerecord-cli");
-    port = parser.parseSchemaDefinition(await File.readAsync(file), file);
+    const sources = { [tsFile]: await File.readAsync(file) };
+    const parsed = await cache.fetch(await schemaTsParserSource(), sources, () => ({
+      [tsFile]: parser.parseSchemaDefinition(sources[tsFile], file),
+    }));
+    port = parsed[tsFile];
     if (!port) throw new ParityError(`${tsFile} has no Schema.define block`);
   }
   const inflector =

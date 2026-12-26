@@ -183,6 +183,7 @@
     "packages/parity/test/api-compare/jsdoc-tag-line.test.ts",
     "packages/parity/test/api-compare/ledgered-manifest.test.ts",
     "packages/parity/test/api-compare/lint-call-args.test.ts",
+    "packages/parity/test/api-compare/lint-dead-ports.test.ts",
     "packages/parity/test/api-compare/lint-deps.test.ts",
     "packages/parity/test/api-compare/lint-inlined-from.test.ts",
     "packages/parity/test/api-compare/lint-naming-shape.test.ts",

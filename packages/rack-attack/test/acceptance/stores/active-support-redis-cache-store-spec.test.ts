@@ -10,7 +10,7 @@ const REDIS_URL = process.env.REDIS_URL;
 
 describe.runIf(REDIS_URL)("ActiveSupport::Cache::RedisCacheStore as a cache backend", () => {
   beforeEach(async () => {
-    await (await Attack.cache()).setStore(new RedisCacheStore({ url: REDIS_URL }));
+    await (await Attack.cache()).setStore(RedisCacheStore.new({ url: REDIS_URL }));
   });
 
   afterEach(async () => {

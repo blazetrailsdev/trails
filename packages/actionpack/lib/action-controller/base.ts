@@ -151,6 +151,7 @@ import { Caching, type instrumentPayload, type instrumentName } from "./caching.
 import {
   type cache,
   type CachingClassMethods,
+  type CachingHost,
   type LookupStoreArgument,
   type viewCacheDependencies,
   type viewCacheDependency,
@@ -323,6 +324,7 @@ export interface Base
     Included<typeof HttpAuthentication.Basic.ControllerMethods>,
     Included<typeof HttpAuthentication.Digest.ControllerMethods>,
     Included<typeof HttpAuthentication.Token.ControllerMethods>,
+    Pick<CachingHost, "setCacheStore">,
     RequestForgeryProtectionPrivate {
   render<P extends string = string, J = unknown, const I = unknown>(
     ...args: RenderArgs<P, J, I>

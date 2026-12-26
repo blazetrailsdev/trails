@@ -4,11 +4,14 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { extractRuby } from "../lib/app-compare.js";
+import { extractRuby, type RubyMacro } from "../lib/app-compare.js";
+import { resolveLevels } from "../lib/levels.js";
+import { compareMacros, compareModels, tsMacros } from "../lib/models.js";
 
 const WRITEBOOK = path.join(import.meta.dirname, "../../../vendor/writebook/v1.2.9");
 const NON_LITERAL = "<non-literal>";
 
+const PORT = path.join(import.meta.dirname, "../../../examples/electron-writebook");
 const PROBE = 'require "prism"; exit((RUBY_VERSION.split(".").map(&:to_i) <=> [3, 3]) >= 0)';
 const hasRuby = spawnSync("ruby", ["-e", PROBE]).status === 0;
 
@@ -18,7 +21,8 @@ async function macros(source: string): Promise<unknown[]> {
     await mkdir(path.join(dir, "app/models"), { recursive: true });
     const post = `class Post < ApplicationRecord\n${source}\nend\n`;
     await writeFile(path.join(dir, "app/models/post.rb"), post);
-    const { models } = (await extractRuby(dir))["app/models/post.rb"];
+    const files = await extractRuby({ rubyRoot: dir, levels: resolveLevels() });
+    const { models } = files["app/models/post.rb"];
     return models!.Post.map(({ macro, name, options }) => [macro, name, options]);
   } finally {
     await rm(dir, { recursive: true });
@@ -73,11 +77,15 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
         has_many **OPTIONS
         enum **OPTIONS
         has_secure_password validations: false
+        store_accessor :settings, :a, *KEYS
+        validates :title, inclusion: { in: ["a", *OTHERS] }
       `),
     ).toEqual([
       ["has_many", NON_LITERAL, { "**": NON_LITERAL }],
       ["enum", NON_LITERAL, { values: NON_LITERAL }],
       ["has_secure_password", "password", { validations: false }],
+      ["store_accessor", "settings", { keys: NON_LITERAL }],
+      ["validates", "title", { inclusion: { in: NON_LITERAL } }],
     ]);
   });
 
@@ -94,6 +102,57 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
       ["enum", "level", { values: { low: 0, high: 1 }, prefix: true }],
       ["enum", "kind", { values: { page: 0, section: 1 } }],
       ["enum", "state", { values: { on: 1 }, suffix: true }],
+    ]);
+  });
+
+  it("reads delegated_type with its types and options", async () => {
+    expect(
+      await macros(`
+        delegated_type :entryable, types: %w[ Message Comment ], dependent: :destroy
+        delegated_type :leafable, types: Leafable::TYPES
+      `),
+    ).toEqual([
+      ["delegated_type", "entryable", { types: ["Message", "Comment"], dependent: "destroy" }],
+      ["delegated_type", "leafable", { types: NON_LITERAL }],
+    ]);
+  });
+
+  it("merges the options of with_options, the call's own winning", async () => {
+    expect(
+      await macros(`
+        with_options dependent: :destroy, length: { minimum: 5, maximum: 9 } do |o|
+          o.has_many :comments
+          o.has_many :likes, dependent: :nullify
+          o.validates :title, length: { minimum: 2 }
+          o.with_options(touch: true) { |inner| inner.has_one :cover; o.has_one :icon }
+          has_many :plain
+          other.has_many :skipped
+        end
+        with_options if: :draft? do
+          validates :slug, presence: true
+          self.validate :check
+          with_options(on: :create) { enum :kind, { page: 0 } }
+          validate -> { true }
+        end
+        with_options(OPTIONS) { _1.belongs_to :author }
+        o.has_many :outside
+      `),
+    ).toEqual([
+      ["has_many", "comments", { dependent: "destroy", length: { minimum: 5, maximum: 9 } }],
+      ["has_many", "likes", { dependent: "nullify", length: { minimum: 5, maximum: 9 } }],
+      ["validates", "title", { dependent: "destroy", length: { minimum: 2, maximum: 9 } }],
+      [
+        "has_one",
+        "cover",
+        { dependent: "destroy", length: { minimum: 5, maximum: 9 }, touch: true },
+      ],
+      ["has_one", "icon", { dependent: "destroy", length: { minimum: 5, maximum: 9 } }],
+      ["has_many", "plain", {}],
+      ["validates", "slug", { if: "draft?", presence: true }],
+      ["validate", "check", { if: "draft?" }],
+      ["enum", "kind", { values: { if: "draft?", on: "create", page: 0 } }],
+      ["validate", NON_LITERAL, {}],
+      ["belongs_to", "author", { "**": NON_LITERAL }],
     ]);
   });
 
@@ -117,7 +176,7 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
   });
 
   it.runIf(existsSync(WRITEBOOK))("reads writebook's models", async () => {
-    const files = await extractRuby(WRITEBOOK);
+    const files = await extractRuby({ rubyRoot: WRITEBOOK, levels: resolveLevels() });
     const row = (line: number, macro: string, name: string, options = {}) => ({
       macro,
       name,
@@ -135,6 +194,15 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
         row(10, "enum", "theme", { values: NON_LITERAL, suffix: true, default: "blue" }),
       ],
     });
+    const delegated = ["leaf", "edit"].flatMap((name) =>
+      Object.values(files[`app/models/${name}.rb`].models!)
+        .flat()
+        .filter(({ macro }) => macro === "delegated_type"),
+    );
+    expect(delegated).toEqual([
+      row(5, "delegated_type", "leafable", { types: NON_LITERAL, dependent: "destroy" }),
+      row(3, "delegated_type", "leafable", { types: NON_LITERAL }),
+    ]);
     expect(files["app/models/user/role.rb"].models).toEqual({
       "User::Role": [
         row(5, "enum", "role", { values: ["member", "administrator"], default: "member" }),
@@ -146,6 +214,259 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
     ]);
     const all = Object.entries(files).filter(([, { models }]) => Object.keys(models!).length > 0);
     expect(all.every(([file]) => file.startsWith("app/models/"))).toBe(true);
-    expect(all.flatMap(([, { models }]) => Object.values(models!).flat())).toHaveLength(61);
+    expect(all.flatMap(([, { models }]) => Object.values(models!).flat())).toHaveLength(63);
+  });
+});
+
+const read = (source: string) =>
+  tsMacros(source, "post.ts").map(({ macro, name, options }) => [macro, name, options]);
+
+describe("the model macros of a port", () => {
+  it("reads each macro's name and options", () => {
+    expect(
+      read(`export class Post extends ApplicationRecord {
+        static {
+          include(this, Searchable, Post.Taggable);
+          this.hasMany("comments", (q) => q.order("id"), { dependent: "destroy", className: "Note" });
+          this.hasMany("likes", null, { ...OPTIONS }, (ext) => {});
+          this.hasOneAttached("cover", undefined, (a) => a.variant("x", {}));
+          this.delegatedType("leafable", { types: TYPES, optional: undefined });
+          this.enum("status", ["draft", "live"] as const, { default: "draft" });
+          this.enum("level", { low: -1, high: 1 });
+          this.validates("title", "body", { presence: true, length: { in: RANGE, minimum: 3 } });
+          this.validatesWith(SlugValidator, { fields: ["slug"] });
+          this.beforeSave(":generateSlug", { if: ":isDraft" });
+          this.beforeCreate(function () { this.hasMany("never"); });
+          this.storeAccessor("settings", "theme", "font", { prefix: "ui" });
+          this.serialize("data", { coder: JSON });
+          this.hasSecurePassword(undefined, { validations: false });
+          this.hasSecurePassword();
+          this.hasSecureToken();
+          delegate.call(this.prototype, "host", "port", { to: "request" });
+          this.scope("fresh", function () { return this.scope("never"); });
+        }
+      }`),
+    ).toEqual([
+      ["include", "Searchable", {}],
+      ["include", "Post.Taggable", {}],
+      ["hasMany", "comments", { scope: NON_LITERAL, dependent: "destroy", className: "Note" }],
+      ["hasMany", "likes", { "**": NON_LITERAL }],
+      ["hasOneAttached", "cover", {}],
+      ["delegatedType", "leafable", { types: NON_LITERAL }],
+      ["enum", "status", { values: ["draft", "live"], default: "draft" }],
+      ["enum", "level", { values: { low: -1, high: 1 } }],
+      ["validates", "title", { presence: true, length: { in: NON_LITERAL, minimum: 3 } }],
+      ["validates", "body", { presence: true, length: { in: NON_LITERAL, minimum: 3 } }],
+      ["validatesWith", "SlugValidator", { fields: ["slug"] }],
+      ["beforeSave", "generateSlug", { if: ":isDraft" }],
+      ["beforeCreate", NON_LITERAL, {}],
+      ["storeAccessor", "settings", { keys: ["theme", "font"], prefix: "ui" }],
+      ["serialize", "data", { coder: NON_LITERAL }],
+      ["hasSecurePassword", "password", { validations: false }],
+      ["hasSecurePassword", "password", {}],
+      ["delegate", "host", { to: "request" }],
+      ["delegate", "port", { to: "request" }],
+      ["scope", "fresh", {}],
+    ]);
+  });
+
+  it("reads static blocks, static initializers, included hooks and withOptions", () => {
+    const found = tsMacros(
+      `export const Sluggable = defineModule({
+         [included](base: typeof Base): void { base.beforeSave(":generateSlug"); other.hasMany("no"); },
+         save() { this.hasMany("no"); },
+       });
+       export class Post extends ApplicationRecord {
+         static comments = this.hasMany("comments");
+         static Draft = class extends Post { static { this.belongsTo("editor"); } };
+         static build() { this.hasMany("no"); }
+         static {
+           withOptions(this, { dependent: "destroy" }, (o) => {
+             o.hasMany("likes");
+             o.hasMany("edits", { dependent: "nullify" });
+             this.hasMany("plain");
+           });
+           withOptions(this, { on: "create" }, function () { this.validate(":check"); });
+         }
+       }
+       include(Post, Sluggable);`,
+      "post.ts",
+    );
+    expect(found.map(({ owner, macro, name, options }) => [owner, macro, name, options])).toEqual([
+      ["Sluggable", "beforeSave", "generateSlug", {}],
+      ["Post", "hasMany", "comments", {}],
+      ["Draft", "belongsTo", "editor", {}],
+      ["Post", "hasMany", "likes", { dependent: "destroy" }],
+      ["Post", "hasMany", "edits", { dependent: "nullify" }],
+      ["Post", "hasMany", "plain", {}],
+      ["Post", "validate", "check", { on: "create" }],
+      ["Post", "include", "Sluggable", {}],
+    ]);
+  });
+
+  it("reads a class's static included hook and an array of names", () => {
+    const found = tsMacros(
+      `export class Sluggable {
+         static [included](base: Host): void { base.beforeSave(":x"); }
+         included(base) { base.hasMany("no"); }
+       }
+       export class Taggable { static [included] = (base) => { base.hasMany("tags"); }; }
+       export class Post { static {
+         this.validatesEach(["a", "b"], (r, name, value) => {}, { allowBlank: true });
+       } }`,
+      "post.ts",
+    );
+    expect(found.map(({ owner, macro, name, options }) => [owner, macro, name, options])).toEqual([
+      ["Sluggable", "beforeSave", "x", {}],
+      ["Taggable", "hasMany", "tags", {}],
+      ["Post", "validatesEach", "a", { allowBlank: true }],
+      ["Post", "validatesEach", "b", { allowBlank: true }],
+    ]);
+  });
+
+  it("folds the casing of code, but not of port keys or data", () => {
+    const compare = (macro: string, name: string, options: object, port: string) => {
+      const row = { macro, name, options: { ...options }, line: 1 };
+      const found = tsMacros(
+        `class Post { static { ${port.startsWith("delegate") ? "" : "this."}${port}; } }`,
+        "post.ts",
+      );
+      const [{ status, detail, presenceOnly }] = compareMacros({ Post: [row] }, found).items;
+      return detail ?? presenceOnly ?? status;
+    };
+    const through = { through: "blog_posts", dependent: "delete_all" };
+    expect(
+      compare(
+        "has_many",
+        "tag_links",
+        through,
+        `hasMany("tagLinks", { through: "blogPosts", dependent: "deleteAll" })`,
+      ),
+    ).toBe("matched");
+    expect(
+      compare("has_many", "x", { inverse_of: "post" }, `hasMany("x", { inverse_of: "post" })`),
+    ).toBe('inverseOf: "post" → none; inverse_of: none → "post"');
+    expect(
+      compare(
+        "has_many",
+        "x",
+        { foreign_key: "user_id" },
+        `hasMany("x", { foreignKey: "userId" })`,
+      ),
+    ).toBe('foreignKey: "user_id" → "userId"');
+    expect(
+      compare(
+        "validates",
+        "x",
+        { inclusion: { in: ["in_progress"] } },
+        `validates("x", { inclusion: { in: ["inProgress"] } })`,
+      ),
+    ).toBe('inclusion.in[0]: "in_progress" → "inProgress"');
+    expect(
+      compare(
+        "validates",
+        "x",
+        { comparison: { less_than: "ends_on" } },
+        `validates("x", { comparison: { lessThan: ":endsOn" } })`,
+      ),
+    ).toBe("matched");
+    expect(
+      compare("enum", "status", { values: ["in_progress"] }, `enum("status", ["inProgress"])`),
+    ).toBe("values.in_progress: 0 → none; values.inProgress: none → 0");
+    expect(
+      compare(
+        "enum",
+        "last_read",
+        { values: ["in_progress"] },
+        `enum("last_read", { in_progress: 0 })`,
+      ),
+    ).toBe("matched");
+    expect(compare("enum", "last_read", { values: [] }, `enum("lastRead", [])`)).toBe("missing");
+    expect(
+      compare(
+        "validates",
+        "x",
+        { a: [{ b: NON_LITERAL }] },
+        `validates("x", { a: [{ b: () => 1 }] })`,
+      ),
+    ).toEqual(["a[0].b"]);
+    const guards = { if: ["draft?", NON_LITERAL] };
+    expect(
+      compare("validate", "x", guards, `validate(":x", { if: [":isDraft", () => 1] })`),
+    ).toEqual(["if[1]"]);
+    expect(compare("validate", "x", guards, `validate(":x", { if: [":isOther", () => 1] })`)).toBe(
+      'if[0]: "draft?" → ":isOther"',
+    );
+    expect(compare("validate", "x", guards, `validate(":x", { if: [() => 1] })`)).toBe(
+      'if: ["draft?",…] → […]',
+    );
+    expect(compare("validate", "x", guards, `validate(":x", { if: [...GUARDS] })`)).toEqual(["if"]);
+    const prefix = { to: "author", prefix: "book_author" };
+    const delegate = `delegate.call(this, "x", { to: "author", prefix: "bookAuthor" })`;
+    expect(compare("delegate", "x", prefix, delegate)).toBe("matched");
+    expect(
+      compare("enum", "x", { prefix: "in_x", values: [] }, `enum("x", [], { prefix: "inX" })`),
+    ).toBe('prefix: "in_x" → "inX"');
+  });
+
+  it("reports missing, extra and mismatched macros, and what it compared by presence", () => {
+    const row = (macro: string, name: string, options = {}): RubyMacro => ({
+      macro,
+      name,
+      options,
+      line: 1,
+    });
+    const port = tsMacros(
+      `export class Post { static {
+         this.hasMany("bookPages", { inverseOf: "blogPost" });
+         this.hasMany("leaves");
+         this.enum("status", { draft: 0, live: 1 }, { default: "draft" });
+         this.afterUpdate(":recordTrash", { if: ":isWasTrashed", unless: () => true });
+         this.validates("title", { length: { minimum: 3, in: [1, 5] } });
+         this.beforeCreate(() => {});
+         this.afterSave(":signOut", { if: ":isSavedChangeToPassword_digest" });
+         this.belongsTo("author");
+       } }`,
+      "post.ts",
+    );
+    const { items, extra } = compareMacros(
+      {
+        "Blog::Post": [
+          row("has_many", "book_pages", { inverse_of: "blog_post" }),
+          row("has_many", "leaves", { dependent: "destroy" }),
+          row("enum", "status", { values: ["draft", "live"], default: "draft" }),
+          row("after_update", "record_trash", { if: "was_trashed?", unless: NON_LITERAL }),
+          row("validates", "title", { length: { minimum: 2, in: NON_LITERAL } }),
+          row("before_create", NON_LITERAL),
+          row("after_save", "sign_out", { if: "saved_change_to_password_digest?" }),
+          row("belongs_to", "editor"),
+        ],
+      },
+      port,
+    );
+    expect(
+      items.map(({ name, status, detail, presenceOnly }) => [name, status, detail, presenceOnly]),
+    ).toEqual([
+      ["Blog::Post has_many book_pages", "matched", undefined, undefined],
+      ["Blog::Post has_many leaves", "mismatched", 'dependent: "destroy" → none', undefined],
+      ["Blog::Post enum status", "matched", undefined, undefined],
+      ["Blog::Post after_update record_trash", "matched", undefined, ["unless"]],
+      ["Blog::Post validates title", "mismatched", "length.minimum: 2 → 3", ["length.in"]],
+      ["Blog::Post before_create { }", "matched", undefined, ["name"]],
+      ["Blog::Post after_save sign_out", "matched", undefined, undefined],
+      ["Blog::Post belongs_to editor", "missing", undefined, undefined],
+    ]);
+    expect(extra).toEqual(["Post belongsTo author"]);
+  });
+
+  it.runIf(hasRuby && existsSync(WRITEBOOK))("finds writebook's unported macros", async () => {
+    const rubyFiles = await extractRuby({ rubyRoot: WRITEBOOK, levels: resolveLevels() });
+    const results = await compareModels({ tsRoot: PORT }, rubyFiles);
+    const open = results.flatMap((r) => r.items).filter((i) => i.status !== "matched");
+    expect(open.map((i) => i.name)).toEqual([
+      "Leaf delegate searchable_content",
+      "Leafable delegate title",
+    ]);
+    expect(results.flatMap((r) => r.extra)).toEqual([]);
   });
 });

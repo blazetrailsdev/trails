@@ -1382,11 +1382,6 @@ export function removeConnectionFromThreadCache(
 }
 
 /** @internal */
-function release(pool: Pool, conn: DatabaseAdapter, ownerThread?: Thread | Fiber | null): void {
-  removeConnectionFromThreadCache(pool, conn, ownerThread);
-}
-
-/** @internal */
 async function tryToCheckoutNewConnection(
   this: Pool,
   block?: () => boolean,

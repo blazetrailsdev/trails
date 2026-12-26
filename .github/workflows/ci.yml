@@ -2692,6 +2692,7 @@ jobs:
           schema: pnpm exec tsx scripts/schema-compare/compare.ts
           missing-call-reasons: pnpm exec tsx packages/parity/lib/api-compare/lint-missing-rails-call-reasons.ts
           conventions-doc: pnpm exec tsx packages/parity/lib/conventions-doc.ts --check
+          dead-ports after ruby-api,ts-api: pnpm exec tsx packages/parity/lib/api-compare/lint-dead-ports.ts
           class-paths after ruby-api,ts-api: pnpm exec tsx packages/parity/lib/api-compare/class-paths.ts --check
           SPEC
       - name: Extract Ruby API
@@ -2796,6 +2797,8 @@ jobs:
         # the edge's declaring file in extract-ts-api.ts, never to raise the
         # mark. Converged one? `pnpm parity:api:parents:tighten`; no reseed.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-ambiguous-parents.ts
+      - name: Dead-port ratchet
+        run: node scripts/ci/bg-gates.mjs wait dead-ports
       - name: Ratchet baseline reseed drift
         # RFC 0083. The ratchet above only READS the committed baseline, so a
         # change that converges or seeds rows passes it and still leaves the

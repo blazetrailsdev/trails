@@ -85,7 +85,7 @@ describe("LookupTest", () => {
 
 describe("InitializationTest", () => {
   const build = (options: StoreOptions = {}): RedisCacheStore => {
-    const cache = new RedisCacheStore({ pool: false, ...options });
+    const cache = RedisCacheStore.new({ pool: false, ...options });
     sockets.push(cache);
     return cache;
   };
@@ -611,7 +611,7 @@ function emulatingUnavailability(
       );
     }
     try {
-      const cache = new RedisCacheStore({
+      const cache = RedisCacheStore.new({
         namespace: namespace(),
         url: REDIS_URL,
         pool: false,
@@ -725,7 +725,7 @@ describe.skipIf(!REDIS_UP)("ClearTest", () => {
   });
 
   it("clear all cache key with Redis::Distributed", async () => {
-    const cache = new RedisCacheStore({
+    const cache = RedisCacheStore.new({
       url: REDIS_URLS,
       timeout: 0.1,
       namespace: t.namespace(),

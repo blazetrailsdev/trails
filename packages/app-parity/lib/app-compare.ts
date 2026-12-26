@@ -1,9 +1,13 @@
 import * as ts from "typescript-5";
 import { DEFAULT_SURFACES, SURFACES, type Surface } from "./config.js";
+import { filterName, matchFilters, matchPermits, tsFilters } from "./controllers.js";
+import type { Filter, TsFilters } from "./controllers.js";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { compareGems, reportGems } from "./deps.js";
+import { ExtractCache, filterMacros } from "./extract-cache.js";
 import { LEVELS, isSurfaceDisabled, levelOf, type Level, type ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
+import { compareModels } from "./models.js";
 import { ParityError } from "./parity-error.js";
 import {
   buildReport,
@@ -15,9 +19,10 @@ import {
   type LevelReport,
 } from "./report.js";
 import { compareSchema, type RubySchema } from "./schema.js";
-import { File, Open3 } from "./sibling.js";
+import { Dir, File, Open3 } from "./sibling.js";
 import { extractTestsFromSource } from "./test-compare/extract-ts-core.js";
 import { normalize } from "./test-compare/normalize.js";
+import { compareTemplates } from "./views.js";
 
 interface RubyTest {
   name: string;
@@ -40,6 +45,7 @@ export interface RubyMethod {
   name: string;
   singleton: boolean;
   scope?: boolean;
+  action?: boolean;
   line: number;
 }
 
@@ -53,15 +59,33 @@ export interface RubyMacro {
 export interface RubyFile {
   methods: RubyMethod[];
   tests: RubyTest[];
+  filters?: (Filter & { line: number })[];
+  permits?: { name: string; line: number }[];
   schema?: RubySchema | null;
   models?: Record<string, RubyMacro[]>;
 }
 
+type TsTests = Record<"titles" | "pending", string[]>;
+type TsPort = TsFilters & { members: TsMember[] };
+export type Kind =
+  | "action"
+  | "filter"
+  | "permitted key"
+  | "method"
+  | "macro"
+  | "template"
+  | "partial"
+  | "layout"
+  | "helper";
+
 export interface ItemResult {
   name: string;
   line: number;
-  status: "matched" | "missing" | "mismatched" | "skipped";
+  status: "matched" | "missing" | "mismatched" | "skipped" | "blocked";
+  kind?: Kind;
+  blocked?: string;
   detail?: string;
+  presenceOnly?: string[];
   interpolated?: boolean;
 }
 
@@ -186,9 +210,41 @@ async function readIfExists(file: string): Promise<string | null> {
   return (await File.isExistAsync(file)) ? File.readAsync(file) : null;
 }
 
+function tsTests(source: string, file: string): TsTests {
+  const titles = new Set<string>();
+  const pending = new Set<string>();
+  const lines = source.split("\n");
+  const found = extractTestsFromSource(source, file, undefined, undefined, undefined, () => {});
+  for (const tc of found.testCases) {
+    if (!TEST_CALL.test(lines[tc.line - 1] ?? "")) continue;
+    (tc.pending ? pending : titles).add(normalize(tc.description));
+  }
+  return { titles: [...titles], pending: [...pending] };
+}
+
+function controllerItems(info: RubyFile, port: TsFilters): ItemResult[] {
+  const { filters = [], permits = [] } = info;
+  const matched = matchFilters(filters, port.filters);
+  const permitted = matchPermits(permits, port.permits);
+  const item = (name: string, line: number, kind: Kind, isMatched: boolean): ItemResult => {
+    return { name, line, kind, status: isMatched ? "matched" : "missing" };
+  };
+  return [
+    ...filters.map((f, i) => item(filterName(f), f.line, "filter", matched[i])),
+    ...permits.map((p, i) => item(`permit ${p.name}`, p.line, "permitted key", permitted[i])),
+  ];
+}
+
+function kindOf(level: Level, m: RubyMethod): { kind?: Kind } {
+  if (level === "views") return { kind: "helper" };
+  if (level === "controllers") return { kind: m.action ? "action" : "method" };
+  return {};
+}
+
 export async function compareApp(
-  app: Pick<App, "tsRoot">,
+  app: Pick<App, "tsRoot" | "levels">,
   rubyFiles: Record<string, RubyFile>,
+  cache: ExtractCache = new ExtractCache(),
 ): Promise<FileResult[]> {
   const results: FileResult[] = [];
   for (const [rubyFile, info] of Object.entries(rubyFiles)) {
@@ -201,24 +257,14 @@ export async function compareApp(
           break;
         }
       }
-      const titles = new Set<string>();
-      const pending = new Set<string>();
+      let port: TsTests = { titles: [], pending: [] };
       if (tsFile) {
-        const source = await File.readAsync(File.join(app.tsRoot, tsFile));
-        const lines = source.split("\n");
-        const { testCases } = extractTestsFromSource(
-          source,
-          tsFile,
-          undefined,
-          undefined,
-          undefined,
-          () => {},
-        );
-        for (const tc of testCases) {
-          if (!TEST_CALL.test(lines[tc.line - 1] ?? "")) continue;
-          (tc.pending ? pending : titles).add(normalize(tc.description));
-        }
+        const file = tsFile;
+        const source = await File.readAsync(File.join(app.tsRoot, file));
+        port = await cache.fetchTs(file, source, () => tsTests(source, file));
       }
+      const titles = new Set(port.titles);
+      const pending = new Set(port.pending);
       const isIn = (t: RubyTest, set: Set<string>): boolean =>
         t.interpolated
           ? [...set].some((title) => interpolationPattern(t.name).test(title))
@@ -243,48 +289,65 @@ export async function compareApp(
       });
       continue;
     }
+    if (info.schema !== undefined) continue;
     const methods = info.methods.filter((m) => candidatesFor(m).length > 0);
-    if (methods.length === 0) continue;
+    const level = levelOf(rubyFile, app.levels);
     const tsFile = rubyFileToTs(rubyFile);
     const source = await readIfExists(File.join(app.tsRoot, tsFile));
-    const members = source ? tsDeclaredMembers(source, tsFile) : [];
+    let port: TsPort = { members: [], filters: [], permits: [] };
+    if (source !== null) {
+      port = await cache.fetchTs(tsFile, source, () => ({
+        members: tsDeclaredMembers(source, tsFile),
+        ...tsFilters(source, tsFile, filterMacros(app.levels)),
+      }));
+    }
+    const items = methods.map((m): ItemResult => ({
+      name: `${m.owner}${m.singleton ? "." : "#"}${m.name}`,
+      line: m.line,
+      ...kindOf(level, m),
+      status: isPorted(m, port.members) ? "matched" : "missing",
+    }));
+    if (level === "controllers") items.push(...controllerItems(info, port));
+    if (items.length === 0) continue;
     results.push({
       rubyFile,
-      tsFile: source ? tsFile : null,
+      tsFile: source === null ? null : tsFile,
       surface: "api",
-      items: methods.map((m) => ({
-        name: `${m.owner}${m.singleton ? "." : "#"}${m.name}`,
-        line: m.line,
-        status: isPorted(m, members) ? "matched" : "missing",
-      })),
+      items,
       extra: [],
     });
   }
   return results;
 }
 
-const LOAD_EXTRACTOR = [
+const RUBY_CHECK = [
   'abort "ruby >= 3.3 is needed, this is #{RUBY_VERSION}" if (RUBY_VERSION.split(".").map(&:to_i) <=> [3, 3]) < 0',
   'begin; require "prism"; rescue LoadError; abort "the prism gem is needed: gem install prism"; end',
-  "load ARGV.shift",
 ].join("; ");
 
 export async function extractRuby(
-  rubyRoot: string,
+  { rubyRoot, levels }: Pick<App, "rubyRoot" | "levels">,
+  cache: ExtractCache = new ExtractCache(),
   ruby = "ruby",
 ): Promise<Record<string, RubyFile>> {
-  const extractor = File.join(import.meta.dirname, "extract-ruby-app.rb");
-  const [out, err, status] = await Open3.capture3(
-    ruby,
-    "-e",
-    LOAD_EXTRACTOR,
-    extractor,
-    rubyRoot,
-  ).catch((error: Error) => {
+  const files = (
+    await Dir.globAsync("{{app,lib,test}/**/*,db/schema}.rb", 0, { base: rubyRoot })
+  ).sort();
+  const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
+  const args = [File.join(import.meta.dirname, "extract-ruby-app.rb"), ...filterMacros(levels)];
+  const parse = async (missed: Record<string, string>): Promise<Record<string, RubyFile>> =>
+    JSON.parse(await runRuby(ruby, "load ARGV.shift", args, JSON.stringify(missed)));
+  return cache.fetch("ruby", Object.fromEntries(files.map((f, i) => [f, sources[i]])), parse);
+}
+
+async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {
+  const [out, err, status] = await Open3.capture3(ruby, "-e", `${RUBY_CHECK}; ${script}`, ...args, {
+    stdinData,
+  }).catch((error: Error) => {
     throw new ParityError(`ruby >= 3.3 is needed to read the Rails app: ${error.message}`);
   });
   if (!status.isSuccess()) throw new ParityError(err.trim());
-  return JSON.parse(String(out)) as Record<string, RubyFile>;
+  return String(out);
 }
 
 function flagValue(args: string[], flag: string): number | undefined {
@@ -305,7 +368,10 @@ function surfacesFor(app: App, args: string[]): readonly Surface[] {
     }
   }
   if (named.length > 0) return SURFACES.filter((s) => named.includes(s));
-  return app.surfaces?.includes("deps") ? SURFACES : DEFAULT_SURFACES;
+  return SURFACES.filter((s) => {
+    if (DEFAULT_SURFACES.some((d) => d === s)) return true;
+    return app.surfaces ? app.surfaces.includes(s) : s === "models";
+  });
 }
 
 function levelFor(args: string[]): Level | undefined {
@@ -366,10 +432,17 @@ export async function main(app: App, args: string[]): Promise<number> {
     throw new ParityError(`the Rails app ${app.rubyRoot} is not a directory`);
   }
   const isRubyRead = surfaces.some((s) => s !== "deps");
-  const rubyFiles = isRubyRead ? await extractRuby(app.rubyRoot) : {};
-  for (const rubyFile of Object.keys(rubyFiles)) levelOf(rubyFile, levels);
-  const results = await compareApp(app, rubyFiles);
-  if (surfaces.includes("schema")) results.push(...(await compareSchema(app, rubyFiles)));
+  const results: FileResult[] = [];
+  if (isRubyRead) {
+    const versions = await runRuby("ruby", "print RUBY_DESCRIPTION, Prism::VERSION", []);
+    const cache = await ExtractCache.open(app, versions);
+    const rubyFiles = await extractRuby(app, cache);
+    for (const rubyFile of Object.keys(rubyFiles)) levelOf(rubyFile, levels);
+    results.push(...(await compareApp(app, rubyFiles, cache)), ...(await compareTemplates(app)));
+    if (surfaces.includes("models")) results.push(...(await compareModels(app, rubyFiles, cache)));
+    if (surfaces.includes("schema")) results.push(...(await compareSchema(app, rubyFiles, cache)));
+    await cache.save();
+  }
   const report = buildReport(name, levels, surfaces, results);
   if (only !== undefined) {
     const level = report.levels[only];
