@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Client } from "../../lib/client.js";
 import { RetryableNetworkError } from "../../lib/dalli.js";
 import type { Base } from "../../lib/protocol/base.js";
-import { MEMCACHE_SERVERS, bytes, memcachedPersistent } from "../helper.js";
+import { MEMCACHE_SERVER, bytes, memcachedPersistent } from "../helper.js";
 
 describe("Retrying a request with a namespace", () => {
   describe("using the meta protocol", () => {
@@ -30,7 +30,7 @@ describe("Retrying a request with a namespace", () => {
       }
     }
 
-    const namespacedClient = () => new Client(MEMCACHE_SERVERS, { namespace: "app" });
+    const namespacedClient = () => new Client(MEMCACHE_SERVER, { namespace: "app" });
 
     it("reads the same key on the retry of a single-key read", async () => {
       await memcachedPersistent({}, async (plain) => {

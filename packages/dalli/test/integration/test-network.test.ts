@@ -19,7 +19,7 @@ import {
 } from "../../lib/dalli.js";
 import { ConnectionManager } from "../../lib/protocol/connection-manager.js";
 import {
-  MEMCACHE_SERVERS,
+  MEMCACHE_SERVER,
   assertError,
   bytes,
   isOpAddsetSucceeds,
@@ -93,7 +93,7 @@ class ReplyLosingProxy {
       client.destroy();
       return;
     }
-    const [host, port] = MEMCACHE_SERVERS.split(",")[0].split(":");
+    const [host, port] = MEMCACHE_SERVER.split(":");
     const upstream = connect(Number(port), host);
     const close = () => [client, upstream].forEach((sock) => sock.destroy());
     this._sockets.push(client, upstream);

@@ -1,8 +1,20 @@
 import type {} from "@blazetrails/vitest-matchers";
+import { once } from "node:events";
+import type { Socket } from "node:net";
+import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import type { Client, ClientOptions } from "../../lib/client.js";
-import { bytes, memcachedPersistent } from "../helper.js";
+import { DalliError } from "../../lib/dalli.js";
+import { bytes, memcachedPersistent, withClosedClient } from "../helper.js";
+import {
+  OP,
+  gets,
+  memcachedMock,
+  miss,
+  versionReply,
+  type MockRequest,
+} from "../utils/memcached-mock.js";
 
 const INTERLEAVE_THRESHOLD = 10_000;
 const LARGE_VALUE_BYTES = 64 * 1024;
@@ -132,9 +144,41 @@ describe("requests larger than the socket buffer", () => {
   it.skip("works over TLS with a small send buffer", () => {});
 
   describe("from a server that sends but never reads the request", () => {
+    const neverReadingServer = (chunk: Buffer, pause: number | null) => async (sock: Socket) => {
+      const request = await gets(sock);
+      sock.pause();
+      sock.write(versionReply(request));
+      const closed = new Promise((resolve) => sock.once("close", resolve));
+      while (!sock.destroyed) {
+        if (!sock.write(chunk)) await Promise.race([once(sock, "drain"), closed]);
+        if (pause !== null) await sleep(pause * 1000);
+      }
+    };
+
+    async function assertFailsEarly(
+      chunk: Buffer,
+      { pause = null, socketTimeout = 5, limit = 4 }: Partial<Record<string, number | null>>,
+      call: (dc: Client) => Promise<unknown>,
+    ): Promise<void> {
+      await memcachedMock(neverReadingServer(chunk, pause), async (port) => {
+        const options = { socketTimeout, socketMaxFailures: 1 };
+        await withClosedClient(`127.0.0.1:${port}`, options, async (dc) => {
+          const started = performance.now();
+
+          await expect(call(dc)).rejects.toThrow(DalliError);
+          expect(performance.now() - started).toBeLessThan(limit! * 1000);
+        });
+      });
+    }
+
+    const unasked = miss({ opcode: OP.GETKQ, opaque: 0xffffffff } as MockRequest);
+
     for (const pause of [0.01, null]) {
-      // BLOCKED: dalli-request-timeout-fires-while-server-sends
-      it.skip(`fails after socket_timeout without sending, as a blocking write does (pause ${rbInspect(pause)})`, () => {});
+      it(`fails after socket_timeout without sending, as a blocking write does (pause ${rbInspect(pause)})`, async () => {
+        await assertFailsEarly(unasked, { pause, socketTimeout: 0.5, limit: 5 }, (dc) =>
+          dc.getMulti(Object.keys(keysAndValues(5_000, 1))),
+        );
+      });
     }
 
     // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — `HeldReplies` checks reply lines; memjs does its own framing.

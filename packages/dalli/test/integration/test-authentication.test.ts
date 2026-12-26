@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Dalli } from "../../lib/dalli.js";
-import { MEMCACHE_SERVERS, withClosedClient } from "../helper.js";
+import { MEMCACHE_SERVER, withClosedClient } from "../helper.js";
 
-const server = MEMCACHE_SERVERS.split(",")[0];
+const server = MEMCACHE_SERVER;
 
 async function withLoggedMessages(block: (messages: string[]) => Promise<void>): Promise<void> {
   const loggedMessages: string[] = [];

@@ -13,6 +13,7 @@ import {
   ValueOverMaxSize,
   Dalli,
 } from "../dalli.js";
+import { Flags } from "../flags.js";
 import {
   ConnectionManager,
   nextOpaque,
@@ -21,9 +22,9 @@ import {
 } from "./connection-manager.js";
 import { ServerConfigParser } from "./server-config-parser.js";
 import { StringMarshaller } from "./string-marshaller.js";
-import { Digest } from "@blazetrails/ruby-compat/digest";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { bindOwner, type Monitor } from "@blazetrails/ruby-compat/monitor";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { isPlainHash, rbInspect, rtest } from "@blazetrails/ruby-compat/object";
 import { ServersArgNormalizer } from "../servers-arg-normalizer.js";
 import { TtlSanitizer } from "./ttl-sanitizer.js";
@@ -69,6 +70,8 @@ const KEY_EXISTS = 0x02;
 const VALUE_TOO_LARGE = 0x03;
 const ITEM_NOT_STORED = 0x05;
 
+const VIVIFIED = 0x40000000;
+
 /** @noRailsEquivalent PERMANENT */
 function frame(
   opcode: number,
@@ -77,7 +80,12 @@ function frame(
   value: Bytes | string,
   cas: number | bigint | null = null,
   ttl: number | null = null,
+  { stale, dropValue }: { stale?: true; dropValue?: true } = {},
 ): [Buffer, number] {
+  if (stale || dropValue) {
+    const option = stale ? "invalidate" : "drop_value";
+    throw new NotImplementedError(`${option} needs memcached's meta protocol`);
+  }
   if (ttl !== null) {
     const expiration = ttl < 0 ? TtlSanitizer.MAX_ACCEPTABLE_EXPIRATION_INTERVAL + 1 : ttl;
     (extras as Buffer).writeInt32BE(expiration, extras.length - 4);
@@ -413,6 +421,21 @@ export class Base {
   }
 
   /** @internal */
+  private tombstoneKwargs(opts: RequestOptions): {
+    stale?: true;
+    ttl?: number;
+    dropValue?: true;
+  } {
+    if (!isPlainHash(opts)) return {};
+
+    const kwargs: ReturnType<Base["tombstoneKwargs"]> = {};
+    if (rtest(opts.invalidate)) kwargs.stale = true;
+    if (rtest(opts.tombstoneTtl)) kwargs.ttl = TtlSanitizer.sanitize(opts.tombstoneTtl);
+    if (rtest(opts.dropValue)) kwargs.dropValue = true;
+    return kwargs;
+  }
+
+  /** @internal */
   private async connect(): Promise<void> {
     await this._connectionManager.withinConnectDeadline(async () => {
       await this._connectionManager.establishConnection();
@@ -538,45 +561,41 @@ export class Base {
     return [this.retrieve(response, this.isRawRequest(options)), casOf(response)];
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  lockKey(key: string): string {
-    const digestClass = (this.options.digestClass ?? Digest.MD5) as typeof Digest.MD5;
-    return `dalli:lock:${digestClass.hexdigest(key)}`;
-  }
-
   /** @noRailsEquivalent PERMANENT */
   async metaGet(key: string, options: { [key: string]: unknown } = {}): Promise<CacheResultHash> {
+    const vivify = rtest(options.vivifyTtl);
     let response = await this.perform(key, frame(GET, key, "", ""));
-    let miss = response.header.status === KEY_NOT_FOUND;
-    const vivify = miss && rtest(options.vivifyTtl);
     let wonRecache = false;
-    if (vivify) {
-      const lockKey = this.lockKey(key);
-      wonRecache = (await this.add(lockKey, "", options.vivifyTtl, { raw: true })) !== false;
-      if (wonRecache) {
+    while (vivify && !wonRecache && response.header.status === KEY_NOT_FOUND) {
+      const extras = Buffer.alloc(8);
+      extras.writeUInt32BE(VIVIFIED | Flags.UTF8, 0);
+      const ttl = TtlSanitizer.sanitize(options.vivifyTtl);
+      response = await this.perform(key, frame(ADD, key, extras, "", null, ttl));
+      wonRecache = response.header.status === SUCCESS;
+      if (wonRecache) response = { ...response, extras };
+      else if (response.header.status === KEY_EXISTS) {
         response = await this.perform(key, frame(GET, key, "", ""));
-        miss = response.header.status === KEY_NOT_FOUND;
-        if (!miss) await this.delete(lockKey, 0);
       }
     }
+    const miss = response.header.status === KEY_NOT_FOUND;
     if (!miss && response.header.status !== SUCCESS) this.raiseUnexpected(response);
 
+    const { extras, val } = response;
+    const stub =
+      val.length === 0 && extras.length >= 4 && (extras.readUInt32BE(0) & VIVIFIED) !== 0;
     const result: CacheResultHash = {
       value: null,
       cas: miss ? 0 : casOf(response),
-      wonRecache: wonRecache && miss,
+      wonRecache,
       stale: false,
-      lostRecache: vivify && !wonRecache,
+      lostRecache: stub && !wonRecache,
       miss,
     };
     if (rtest(options.returnHitStatus)) result.hitBefore = null;
     if (rtest(options.returnLastAccess)) result.lastAccess = null;
     if (rtest(options.returnTtlRemaining)) result.ttlRemaining = null;
     if (!miss) result.value = this.retrieve(response, this.isRawRequest(options));
-    else if (!vivify && this.isCacheNils(options)) result.value = NOT_FOUND;
+    else if (this.isCacheNils(options)) result.value = NOT_FOUND;
     return result;
   }
 
@@ -696,9 +715,10 @@ export class Base {
   async delete(
     key: string,
     cas: number | bigint | null,
-    _options: RequestOptions = null,
+    options: RequestOptions = null,
   ): Promise<boolean | null> {
-    const response = await this.performUnlessQuiet(key, frame(DELETE, key, "", "", cas));
+    const request = frame(DELETE, key, "", "", cas, null, this.tombstoneKwargs(options));
+    const response = await this.performUnlessQuiet(key, request);
     if (response === null) return null;
     switch (response.header.status) {
       case SUCCESS:
@@ -861,9 +881,10 @@ export class Base {
   /** @noRailsEquivalent PERMANENT */
   async pipelinedDelete(
     key: string,
-    _reqOptions: RequestOptions = null,
+    reqOptions: RequestOptions = null,
   ): Promise<{ answered: boolean }> {
-    const [request, seq] = frame(DELETEQ, key, "", "");
+    const kwargs = this.tombstoneKwargs(reqOptions);
+    const [request, seq] = frame(DELETEQ, key, "", "", null, null, kwargs);
     const sent = { answered: false };
     this._connectionManager.sock!.onResponse(
       seq,
@@ -880,9 +901,10 @@ export class Base {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async deleteMultiReq(keys: string[], _reqOptions: RequestOptions = null): Promise<number> {
+  async deleteMultiReq(keys: string[], reqOptions: RequestOptions = null): Promise<number> {
     let nonDeletions = 0;
-    const requests = keys.map((key) => frame(DELETEQ, key, "", ""));
+    const kwargs = this.tombstoneKwargs(reqOptions);
+    const requests = keys.map((key) => frame(DELETEQ, key, "", "", null, null, kwargs));
     await this.noop(requests, () => (nonDeletions += 1));
     return keys.length - nonDeletions;
   }

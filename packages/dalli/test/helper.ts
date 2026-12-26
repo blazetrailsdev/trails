@@ -7,7 +7,9 @@ import type { Base } from "../lib/protocol/base.js";
 
 Dalli.setLogger({ debug() {}, info() {}, warn() {}, error() {} } as never);
 
-export const MEMCACHE_SERVERS = process.env.MEMCACHE_SERVERS ?? "127.0.0.1:11211";
+export const [MEMCACHE_SERVER, SECOND_MEMCACHE_SERVER] = (
+  process.env.MEMCACHE_SERVERS ?? "127.0.0.1:11211"
+).split(",") as [string, string?];
 
 export const isMemcachedConfigured = process.env.MEMCACHE_SERVERS != null;
 
@@ -29,7 +31,7 @@ export async function memcachedPersistent(
   clientOptions: ClientOptions,
   block: (dc: Client) => Promise<void>,
 ): Promise<void> {
-  const dc = new Client(MEMCACHE_SERVERS, clientOptions);
+  const dc = new Client(MEMCACHE_SERVER, clientOptions);
   try {
     await block(dc);
   } finally {
@@ -38,13 +40,13 @@ export async function memcachedPersistent(
 }
 
 export function singleServerClient(clientOptions: ClientOptions = {}): Client {
-  const client = new Client(MEMCACHE_SERVERS.split(",")[0], clientOptions);
+  const client = new Client(MEMCACHE_SERVER, clientOptions);
   onTestFinished(() => client.close());
   return client;
 }
 
 export function twoServerClient(clientOptions: ClientOptions = {}): Client {
-  const server = MEMCACHE_SERVERS.split(",")[0];
+  const server = MEMCACHE_SERVER;
   const port = server.slice(server.lastIndexOf(":") + 1);
   const client = new Client(`localhost:${port},127.0.0.1:${port}`, clientOptions);
   onTestFinished(() => client.close());
@@ -134,8 +136,7 @@ export async function withOneAndTwoServers(
   options: ClientOptions,
   block: (dc: Client) => Promise<void>,
 ): Promise<void> {
-  const server = MEMCACHE_SERVERS.split(",")[0];
-  const port = server.slice(server.lastIndexOf(":") + 1);
-  await withClosedClient(server, options, block);
-  await withClosedClient(`localhost:${port},127.0.0.1:${port}`, options, block);
+  expect(SECOND_MEMCACHE_SERVER, "MEMCACHE_SERVERS must name two memcacheds").toBeDefined();
+  await withClosedClient(MEMCACHE_SERVER, options, block);
+  await withClosedClient(`${MEMCACHE_SERVER},${SECOND_MEMCACHE_SERVER}`, options, block);
 }

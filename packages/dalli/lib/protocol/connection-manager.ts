@@ -23,6 +23,7 @@ export type ResponseHandler = ((response: MemjsResponse) => void) & {
 
 export interface MemjsServer {
   responseCallbacks: Record<number, unknown>;
+  respond(response: MemjsResponse): void;
   errorCallbacks: Record<number, unknown>;
   onResponse(seq: number, func: ResponseHandler): void;
   onError(seq: number, func: (error: Error) => void): void;
@@ -85,6 +86,8 @@ export class ConnectionManager {
   /** @internal */
   private _requestTimer: ReturnType<typeof setTimeout> | undefined;
   /** @internal */
+  private _replyTimer: ReturnType<typeof setTimeout> | undefined;
+  /** @internal */
   private _connecting: MemjsServer | null = null;
   /** @internal */
   private _downAt: number | null = null;
@@ -119,7 +122,7 @@ export class ConnectionManager {
 
     try {
       this.sock = await this.memcachedSocket();
-      this._lastUsedAt = Process.clockGettime(Process.CLOCK_MONOTONIC, ":millisecond") as number;
+      this._lastUsedAt = Process.clockGettime(Process.CLOCK_MONOTONIC, ":millisecond");
       this._requestInProgress = false;
       this._quietResponsesPending = false;
     } catch (e) {
@@ -168,7 +171,7 @@ export class ConnectionManager {
     if (this.isRequestInProgress()) this.close();
     if (this.sock === null || this._quietResponsesPending) return;
 
-    const now = Process.clockGettime(Process.CLOCK_MONOTONIC, ":millisecond") as number;
+    const now = Process.clockGettime(Process.CLOCK_MONOTONIC, ":millisecond");
     const idle = now - this._lastUsedAt;
     this._lastUsedAt = now;
     if (idle >= ConnectionManager.IDLE_CHECK_MS) this.closeIfClosedByPeerBang();
@@ -307,6 +310,11 @@ export class ConnectionManager {
       if (socket.writableLength >= ConnectionManager.WRITE_BUFFER_FLUSH_BYTES) socket.uncork();
       return;
     }
+    const timeout = Math.min((this.socketTimeout ?? Infinity) * 1000, 2 ** 31 - 1);
+    const timer = setTimeout(() => {
+      sock.error(new Timeout.Error(`IO timeout waiting for ${this.name}`));
+    }, timeout);
+    this._replyTimer = timer;
     try {
       const failure = await Thread.blockingRegion<{ raised: unknown } | null>((wake) => {
         sock.onResponse(
@@ -325,7 +333,16 @@ export class ConnectionManager {
         );
         sock.onError(opaque, (error) => wake({ raised: new SocketError(error) }));
         if (this._requestInProgress) this._requestSent = true;
-        sock.write(request);
+        const send = (from: number) => {
+          const to = from + ConnectionManager.WRITE_BUFFER_FLUSH_BYTES;
+          if (to >= request.length) return sock.write(request.subarray(from));
+          sockets.get(sock)!.write(request.subarray(from, to), (error) => {
+            if (error || this._replyTimer !== timer) return;
+            timer.refresh();
+            send(to);
+          });
+        };
+        send(0);
         return () => {};
       });
       if (failure) throw failure.raised;
@@ -334,6 +351,9 @@ export class ConnectionManager {
       const e = error.cause as Error;
       if (this.sock !== sock) handler.onClosed?.();
       await this.errorOnRequestBang(e);
+    } finally {
+      clearTimeout(timer);
+      if (this._replyTimer === timer) this._replyTimer = undefined;
     }
   }
 
@@ -382,6 +402,11 @@ export class ConnectionManager {
       keepAlive: this.options.keepalive,
     }) as MemjsServer;
     this._connecting = server;
+    const respond = server.respond.bind(server);
+    server.respond = (response) => {
+      if (response.header.opaque in server.responseCallbacks) this._replyTimer?.refresh();
+      respond(response);
+    };
     const opaque = nextOpaque();
     return new Promise((resolve, reject) => {
       server.onError(opaque, reject);

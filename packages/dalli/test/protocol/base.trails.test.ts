@@ -6,7 +6,14 @@ import { Client } from "../../lib/client.js";
 import type { Base } from "../../lib/protocol/base.js";
 import { NetworkError, ValueOverMaxSize } from "../../lib/dalli.js";
 import "../helper.js";
-import { OP, buildReply, fakeMemcached, miss, rawHit } from "../utils/memcached-mock.js";
+import {
+  OP,
+  buildReply,
+  fakeMemcached,
+  miss,
+  rawHit,
+  type MockRequest,
+} from "../utils/memcached-mock.js";
 
 describe("Dalli::Protocol::Base", () => {
   it("fails a request whose connection the server closes, rather than waiting on it", async () => {
@@ -80,6 +87,48 @@ describe("Dalli::Protocol::Base", () => {
     expect(results.map((r) => r.status)).toEqual(["rejected", "rejected"]);
     expect(stats.opcodes.filter((op) => op === OP.INCREMENT)).toHaveLength(1);
     await dc.close();
+  });
+
+  it("fails within socket_timeout of its last reply, whatever else the server sends", async () => {
+    const noise = [
+      Buffer.alloc(24, "x"),
+      miss({ opcode: OP.GET, opaque: 0xffffffff } as MockRequest),
+    ];
+    for (const chunk of noise) {
+      const { address } = await fakeMemcached((socket) => {
+        const sending = setInterval(() => socket.write(chunk), 10);
+        socket.on("close", () => clearInterval(sending));
+      });
+      const dc = new Client([address], { socketTimeout: 0.3, socketMaxFailures: 1 });
+      onTestFinished(() => dc.close());
+      const started = performance.now();
+
+      await expect(dc.get("a")).rejects.toThrow(NetworkError);
+      expect(performance.now() - started).toBeLessThan(2_000);
+    }
+  });
+
+  it("keeps a request that takes longer than socket_timeout to send", async () => {
+    const { address } = await fakeMemcached((socket, request) => {
+      if (request.opcode === OP.SET) return socket.write(buildReply(request));
+      if (request.opcode === OP.NOOP) socket.write(buildReply(request));
+    });
+    const dc = new Client([address], { socketTimeout: 0.3, socketMaxFailures: 1, raw: true });
+    onTestFinished(() => dc.close());
+    await dc.set("a", "1");
+    const { sock } = dc["ring"]().servers[0]["_connectionManager"];
+    const { _socket: socket } = sock as unknown as { _socket: Socket };
+    const write = socket._write.bind(socket);
+    socket._writev = undefined;
+    socket._write = (chunk, encoding, callback) =>
+      void setTimeout(() => write(chunk, encoding, callback), 50);
+
+    const value = "x".repeat(100_000);
+    const pairs = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`k${i}`, value]));
+    const started = performance.now();
+    await dc.setMulti(pairs);
+
+    expect(performance.now() - started).toBeGreaterThan(300);
   });
 
   it("opens one connection for concurrent first requests", async () => {
