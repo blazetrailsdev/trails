@@ -142,6 +142,9 @@ describe("OptionParser#make_switch with a Regexp", () => {
     expect(() => o.on("-xV", rbCInteger, rbCFloat)).toThrow("argument type given twice: Float");
     expect(() => o.on(rbCInteger, "-xV")).toThrow("argument type given twice: NilClass");
     expect(() => o.on("d", /\d/)).toThrow("no switch given");
+    expect(() => o.on("-xV", "--ex [V]")).toThrow(
+      " [V]: incompatible argument styles\n  OptionParser::Switch::RequiredArgument, OptionParser::Switch::PlacedArgument",
+    );
   });
 
   it("lists a description with no switch", () => {

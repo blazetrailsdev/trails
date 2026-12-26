@@ -18,6 +18,8 @@ type ErrorBlock = (exc: ParseError) => void;
 type Into = { into?: Record<string, unknown> | null };
 type SwitchConv = (...m: (string | null | undefined)[]) => unknown;
 type SwitchType = abstract new (...args: never[]) => unknown;
+type SwitchStyle = (new (...args: ConstructorParameters<typeof Switch>) => Switch) &
+  Pick<typeof Switch, "guess" | "incompatibleArgumentStyles" | "pattern">;
 type SwitchOpt = string | RegExp | SwitchType | SwitchBlock;
 
 /** `OptionParser::ParseError`, `vendor/ruby/v3.3.11/lib/optparse.rb:2122`. */
@@ -80,6 +82,31 @@ abstract class Switch {
   static RequiredArgument: typeof RequiredArgument;
   static OptionalArgument: typeof OptionalArgument;
   static PlacedArgument: typeof PlacedArgument;
+
+  /** `Switch.guess`, `vendor/ruby/v3.3.11/lib/optparse.rb:519-532`. */
+  static guess(this: SwitchStyle, arg: string): SwitchStyle {
+    const t =
+      arg === ""
+        ? this
+        : /^=?\[/.test(arg)
+          ? Switch.OptionalArgument
+          : /^\s+\[/.test(arg)
+            ? Switch.PlacedArgument
+            : Switch.RequiredArgument;
+    if (!(this === t || t.prototype instanceof this)) this.incompatibleArgumentStyles(arg, t);
+    return t;
+  }
+
+  /** `Switch.incompatible_argument_styles`, `vendor/ruby/v3.3.11/lib/optparse.rb:534-537`. */
+  static incompatibleArgumentStyles(arg: string, t: SwitchStyle): void {
+    const style = "OptionParser::Switch::";
+    throw new ArgumentError(
+      `${arg}: incompatible argument styles\n  ${style}${this.name}, ${style}${t.name}`,
+    );
+  }
+
+  /** `Switch.pattern`, `vendor/ruby/v3.3.11/lib/optparse.rb:539-541`. */
+  static pattern: SwitchType = rbCNilClass;
 
   constructor(
     readonly pattern: RegExp | null = null,
@@ -190,6 +217,9 @@ abstract class Switch {
 
 /** `Switch::NoArgument`, `vendor/ruby/v3.3.11/lib/optparse.rb:703`. */
 class NoArgument extends Switch {
+  static override incompatibleArgumentStyles(): void {}
+  static override pattern: SwitchType = Object;
+
   parse(
     arg: string | null,
     _argv: string[],
@@ -537,15 +567,8 @@ export class OptionParser {
     let klass: SwitchType | null = null;
     let [pattern, defaultPattern]: (RegExp | null)[] = [null, null];
     let conv: SwitchConv | null = null;
-    type Style = new (...args: ConstructorParameters<typeof Switch>) => Switch;
-    let style: Style | null = null;
-    let defaultStyle: Style = NoArgument;
-    const guess = (a: string): Style => {
-      arg = a;
-      if (/^=?\[/.test(a)) return OptionalArgument;
-      else if (/^\s+\[/.test(a)) return PlacedArgument;
-      else return RequiredArgument;
-    };
+    let style: SwitchStyle | null = null;
+    let defaultStyle: SwitchStyle = Switch.NoArgument;
     for (const o of opts) {
       const atype = typeof o === "function" ? this.search("atype", o as SwitchType) : null;
       if (atype) {
@@ -565,7 +588,7 @@ export class OptionParser {
         const [, q, a] = m;
         if (a != null) {
           const o = this._notwice(rbCNilClass, klass, "type");
-          defaultStyle = guess(a);
+          defaultStyle = defaultStyle.guess((arg = a));
           if (!defaultPattern) [defaultPattern, conv] = this.search("atype", o)!;
         }
         ldesc.push(`--${q}`);
@@ -574,18 +597,18 @@ export class OptionParser {
         const [, q, a] = m;
         if (a != null) {
           const o = this._notwice(rbCNilClass, klass, "type");
-          defaultStyle = guess(a);
+          defaultStyle = defaultStyle.guess((arg = a));
           if (!defaultPattern) [defaultPattern, conv] = this.search("atype", o)!;
         }
         sdesc.push(`-${q}`);
         short.push(q);
       } else if (o.startsWith("=")) {
-        style = this._notwice(guess(o), style, "style");
+        style = this._notwice(defaultStyle.guess((arg = o)), style, "style");
         if (!defaultPattern) [defaultPattern, conv] = this.search("atype", Object)!;
       } else if (o !== "") desc.push(o);
     }
 
-    if (!defaultPattern) [defaultPattern, conv] = this.search("atype", Object)!;
+    if (!defaultPattern) [defaultPattern, conv] = this.search("atype", defaultStyle.pattern)!;
     let s: Switch | string[];
     if (!(short.length === 0 && long.length === 0)) {
       s = new (style ?? defaultStyle)(
