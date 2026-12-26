@@ -33,16 +33,26 @@ export function coreHashMergeKwd<H extends object, K extends object>(hash: H, kw
 
 /**
  * `rb_get_kwargs` (`vendor/ruby/v3.3.11/class.c:2413`) for a header with no
- * `**rest`: every key of `keywordHash` that `table` does not declare raises
- * `unknown_keyword_error` (`class.c:2373`), whose message is
- * `rb_keyword_error_new`'s (`class.c:2346`). An `undefined`-valued key is an
- * absent keyword. The `required` / `optional` counts, the `values` out-array
- * and the found-keyword return value are not ported.
+ * `**rest`: the first `required` names of `table` must be keys of
+ * `keywordHash`, else `rb_keyword_error` raises (`class.c:2443`), and every key
+ * `table` does not declare raises `unknown_keyword_error` (`class.c:2373`). Both
+ * messages are `rb_keyword_error_new`'s (`class.c:2346`). An `undefined`-valued
+ * key is an absent keyword. The `optional` count, the `values` out-array and the
+ * found-keyword return value are not ported.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `rb_get_kwargs` (`vendor/ruby/v3.3.11/class.c:2413`).
  */
-export function rbGetKwargs(keywordHash: object, table: readonly string[]): void {
+export function rbGetKwargs(keywordHash: object, table: readonly string[], required = 0): void {
+  const missing = table
+    .slice(0, required)
+    .filter((key) => (keywordHash as Record<string, unknown>)[key] === undefined)
+    .map((key) => `:${key}`);
+  if (missing.length > 0) {
+    throw new ArgumentError(
+      `missing keyword${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}`,
+    );
+  }
   const keys = Object.entries(keywordHash)
     .filter(([key, value]) => value !== undefined && !table.includes(key))
     .map(([key]) => `:${key}`);

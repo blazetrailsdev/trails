@@ -1,5 +1,6 @@
 import type {} from "@blazetrails/vitest-matchers";
 import { describe, expect, it } from "vitest";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { CacheResult } from "../../lib/cache-result.js";
 import { memcachedPersistent } from "../helper.js";
 
@@ -61,6 +62,24 @@ describe("CacheResult adapter methods", () => {
       it("returns an empty hash for no keys", async () => {
         await memcachedPersistent({}, async (dc) => {
           expect(await dc.getMultiWithMetadataResult([])).toBeEmpty();
+        });
+      });
+
+      it("forwards req_options to #get_multi_with_metadata", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+          await dc.set("a", "va");
+
+          const results = await dc.getMultiWithMetadataResult("a", {
+            reqOptions: { pToken: "pod1" },
+          });
+
+          expect([...results.keys()]).toEqual(["a"]);
+          expect(results.get("a")!.value).toBe("va");
+
+          await expect(
+            dc.getMultiWithMetadataResult("a", { reqOptions: { pToken: "pod1\r\nflush_all" } }),
+          ).rejects.toThrow(ArgumentError);
         });
       });
     });

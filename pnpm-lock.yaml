@@ -4041,6 +4041,22 @@ importers:
         specifier: 26.6.12
         version: 26.6.12
 
+  packages/state-machines-diagram:
+    dependencies:
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      '@blazetrails/state-machines':
+        specifier: workspace:*
+        version: link:../state-machines
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+
   packages/stimulus:
     dependencies:
       '@blazetrails/activesupport':
@@ -5071,6 +5087,9 @@ importers:
       '@blazetrails/state-machines-audit-trail':
         specifier: workspace:*
         version: link:../../packages/state-machines-audit-trail
+      '@blazetrails/state-machines-diagram':
+        specifier: workspace:*
+        version: link:../../packages/state-machines-diagram
       '@blazetrails/stimulus':
         specifier: workspace:*
         version: link:../../packages/stimulus

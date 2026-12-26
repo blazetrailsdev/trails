@@ -322,6 +322,7 @@ describe("vendor/sources.ts", () => {
       "state-machines-activemodel",
       "state-machines-activerecord",
       "state-machines-audit-trail",
+      "state-machines-diagram",
       "pundit",
       "rotp",
       "devise-two-factor",
@@ -418,6 +419,7 @@ describe("vendor/sources.ts", () => {
     expect(versionDir("v3_3_11")).toBe("v3.3.11");
     expect(versionDir("vite_ruby@3.11.1")).toBe("v3.11.1");
     expect(versionDir("vite_rails@3.11.1")).toBe("v3.11.1");
+    expect(versionDir("state_machines-diagram/v0.4.0")).toBe("v0.4.0");
     expect(versionDir("v2.0.23")).toBe("v2.0.23");
   });
 

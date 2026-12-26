@@ -106,6 +106,21 @@ describe.each([
   });
 });
 
+describe("TestOptionParser::WithPattern", () => {
+  it("pattern", async () => {
+    let [pat, num]: unknown[] = [null, null];
+    opt.on("--pattern=VAL", /(\w+)(?:\s*:\s*(\w+))?/, (v) => {
+      const [x, y, z] = v as unknown[];
+      pat = [x, y, z];
+    });
+    opt.on("-T NUM", /^[1-4]$/, (n) => (num = n));
+    await opt.parseBang(w("--pattern=key:val"));
+    expect(pat).toEqual(w("key:val key val"));
+    await opt.parseBang(w("-T 4"));
+    expect(num).toBe("4");
+  });
+});
+
 describe("TestOptionParserOptArg", () => {
   beforeEach(() =>
     define(["-x[VAL]"], ["--option[=VAL]"], ["--with_underscore[=VAL]"], ["--with-hyphen[=VAL]"]),
@@ -141,8 +156,11 @@ describe("TestOptionParserOptArg", () => {
 });
 
 describe("TestOptionParserPlaceArg", () => {
+  let topt: unknown;
   beforeEach(() => {
     define(["-x [VAL]"], ["--option [VAL]"], ["--with_underscore=VAL"], ["--with-hyphen=VAL"]);
+    opt.on("-T [level]", /^[0-4]$/m, rbCInteger, (x) => (topt = x));
+    topt = null;
     opt.on("-n", () => {});
   });
 
@@ -175,6 +193,13 @@ describe("TestOptionParserPlaceArg", () => {
     await parses("--with-underscore=foo2", "", "foo2");
     await parses("--with-hyphen=foo3", "", "foo3");
     await parses("--with_hyphen=foo4", "", "foo4");
+  });
+
+  it("conv", async () => {
+    expect(await opt.parseBang(w("-T te.rb"))).toEqual(w("te.rb"));
+    expect(topt).toBeNull();
+    expect(await opt.parseBang(w("-T1 te.rb"))).toEqual(w("te.rb"));
+    expect(topt).toBe(1);
   });
 });
 

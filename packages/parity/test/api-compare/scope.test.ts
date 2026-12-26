@@ -6,6 +6,8 @@ import { GATE_ENFORCED_PACKAGES } from "../../lib/test-compare/compare.js";
 import { RULES as DEP_RULES } from "../../lib/api-compare/lint-deps.js";
 import { GATED_PACKAGES as PARAM_NAME_GATED } from "../../lib/api-compare/param-name-mark.js";
 import { commandsOf, selectGates } from "../../lib/comparison.js";
+import { packageDir } from "../../lib/config.js";
+import { parityConfig } from "../../lib/root.js";
 import { inScope, scopeMismatch, scopeOf, scopedMarks } from "../../lib/api-compare/scope.js";
 
 describe("scopeOf", () => {
@@ -72,8 +74,11 @@ describe("the gates a scoped parity comparison skips", () => {
       .trim()
       .split(" ");
     for (const pkg of ["thor", "actioncable"]) expect(full).not.toContain(pkg);
+    const dirs = new Map(
+      parityConfig.packages.map((unit) => [unit.name, path.basename(packageDir(unit))]),
+    );
     for (const pkg of [...GATE_ENFORCED_PACKAGES, ...DEP_RULES.map((rule) => rule.package)]) {
-      expect(full).toContain(pkg);
+      expect(full.some((dir) => dir === pkg || dir === dirs.get(pkg))).toBe(true);
     }
     expect(PARAM_NAME_GATED).not.toContain("thor");
   });

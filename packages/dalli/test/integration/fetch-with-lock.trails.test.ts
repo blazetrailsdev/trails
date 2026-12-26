@@ -2,7 +2,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import type { Client } from "../../lib/client.js";
 import { NOT_FOUND } from "../../lib/dalli.js";
-import { bytes, singleServerClient, twoServerClient } from "../helper.js";
+import { bytes, singleServerClient, twoServerClient, withClosedClient } from "../helper.js";
+import { OP, buildReply, fakeMemcached, miss } from "../utils/memcached-mock.js";
 
 const options = { ttl: 300, lockTtl: 30 };
 const raises = () => Promise.reject(new Error("from the block"));
@@ -29,6 +30,20 @@ describe("Dalli::Client#fetch_with_lock over an add-based vivify stub", () => {
     expect(await clients[1].fetchWithLock("k", options, () => "again")).toBe("generated");
     await clients[0].delete("k");
     expect(await clients[1].fetchWithLock("k", options, () => "again")).toBe("again");
+  });
+
+  it("takes the stub for lock_ttl, not for a vivify_ttl in req_options", async () => {
+    const ttls: number[] = [];
+    const { address } = await fakeMemcached((socket, request) => {
+      if (request.opcode === OP.ADD) ttls.push(request.extras.readUInt32BE(4));
+      socket.write(request.opcode === OP.GET ? miss(request) : buildReply(request));
+    });
+    const reqOptions = { vivifyTtl: 99_999, pToken: "podA" };
+    await withClosedClient(address, {}, async (dc) => {
+      await dc.fetchWithLock("k", { lockTtl: 30, reqOptions }, () => "x");
+    });
+
+    expect(ttls).toEqual([30]);
   });
 
   it("keeps the stub until lock_ttl when the block raises", async () => {

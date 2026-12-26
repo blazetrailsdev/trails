@@ -369,12 +369,29 @@ export function assertionValueMismatch(
     if (!r || !t || r.total !== t.total) continue;
     // Some expected argument was a non-literal on either side — can't compare.
     if (r.captured.length < r.total || t.captured.length < t.total) continue;
-    const tCaptured = foldKebabValues(r, t);
+    const tCaptured = foldPredicateValues(r, foldKebabValues(r, t));
     const mismatch =
       r.loose.size > 0 ? looseMismatch(r, tCaptured) : exactMismatch(r.captured, tCaptured);
     if (mismatch) deltas.push({ kind, ...mismatch });
   }
   return deltas.length > 0 ? deltas : null;
+}
+
+const PREDICATE_NAME_RE = /\bis([A-Z])(\w*)/g;
+
+/**
+ * Folds a trails token onto the Rails one it translates when they differ only by a
+ * predicate's name: `s:chant (if isRitual)` against `s:chant (if ritual?)`.
+ */
+function foldPredicateValues(r: SideKind, tokens: string[]): string[] {
+  return tokens.map((token) => {
+    if (!token.startsWith("s:") || r.captured.includes(token)) return token;
+    const folded = token.replace(
+      PREDICATE_NAME_RE,
+      (_m, first: string, rest: string) => `${first.toLowerCase()}${rest}?`,
+    );
+    return r.captured.includes(folded) ? folded : token;
+  });
 }
 
 const KEBAB_VALUE_RE = /^s:.*[a-z0-9]-[a-z0-9]/;

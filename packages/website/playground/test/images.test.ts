@@ -45,6 +45,7 @@ describe("starterImages", () => {
                 guest_sign_ins: JSON.stringify(EXAMPLES.chat.guestSignIns),
               }
             : {}),
+          ...(name === "devise" ? { newest: "admins.created_at" } : {}),
         });
         const versions = (await db.execute("SELECT version FROM schema_migrations")) as unknown[][];
         if (name !== "new") expect(versions.length).toBeGreaterThan(1);

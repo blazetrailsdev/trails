@@ -1024,6 +1024,7 @@ jobs:
           packages/rotp
           packages/state-machines
           packages/state-machines-activemodel
+          packages/state-machines-diagram
           packages/sanitize
           packages/flipper
           packages/useragent
@@ -1411,6 +1412,7 @@ jobs:
           packages/rotp
           packages/state-machines
           packages/state-machines-activemodel
+          packages/state-machines-diagram
           packages/sanitize
           packages/flipper
           packages/useragent

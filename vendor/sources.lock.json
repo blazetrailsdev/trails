@@ -72,6 +72,10 @@
       "ref": "v3.1.0",
       "sha": "63ae24b411b514ee34ae1fe21ec283cd840386ec"
     },
+    "diagram": {
+      "ref": "diagram/v0.4.0",
+      "sha": "a3997f1d6fcfcb0c9adccdc49556b8f1a2bd12ee"
+    },
     "did_you_mean": {
       "ref": "v1.6.3",
       "sha": "f7703add765054b6e63ef581818a0c307fdd4abf"
@@ -443,6 +447,10 @@
     "state-machines-audit-trail": {
       "ref": "v4.1.0",
       "sha": "1edf1faa17859cfcd014150d82f39265fe515d25"
+    },
+    "state-machines-diagram": {
+      "ref": "state_machines-diagram/v0.4.0",
+      "sha": "3569b1fceff183d802233222efb3d6ba9dee615f"
     },
     "state-machines-rspec": {
       "ref": "v0.6.0",

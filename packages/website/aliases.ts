@@ -94,6 +94,10 @@ export const packageEntries: Array<[string, string]> = [
     "../state-machines-activerecord/lib/state-machines-activerecord.ts",
   ],
   ["@blazetrails/state-machines-audit-trail", "../state-machines-audit-trail/lib/audit-trail.ts"],
+  [
+    "@blazetrails/state-machines-diagram",
+    "../state-machines-diagram/lib/state-machines-diagram.ts",
+  ],
   ["@blazetrails/sanitize", "../sanitize/lib/sanitize.ts"],
   ["@blazetrails/useragent", "../useragent/lib/user-agent.ts"],
   ["@blazetrails/chunky-png", "../chunky-png/lib/chunky-png.ts"],

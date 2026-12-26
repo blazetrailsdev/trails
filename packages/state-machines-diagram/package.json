@@ -1,0 +1,62 @@
+{
+  "name": "@blazetrails/state-machines-diagram",
+  "version": "0.1.0-alpha0.19",
+  "description": "State diagrams of state machines as data, mirroring the state_machines-diagram gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/state-machines-diagram"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/state-machines-diagram#readme",
+  "type": "module",
+  "main": "dist/state-machines-diagram.js",
+  "types": "dist/state-machines-diagram.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/state-machines-diagram.d.ts",
+      "default": "./dist/state-machines-diagram.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/state-machines": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "diagram",
+      "ref": "diagram/v0.4.0",
+      "sha": "a3997f1d6fcfcb0c9adccdc49556b8f1a2bd12ee"
+    },
+    {
+      "source": "state-machines-diagram",
+      "ref": "state_machines-diagram/v0.4.0",
+      "sha": "3569b1fceff183d802233222efb3d6ba9dee615f"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

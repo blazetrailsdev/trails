@@ -52,6 +52,7 @@ defineConstants([
   [() => m20, "ValueSerializer", "Dalli::Protocol::ValueSerializer"],
   [() => m3, "RetryableNetworkError", "Dalli::RetryableNetworkError"],
   [() => m21, "Ring", "Dalli::Ring"],
+  [() => m21, "Entry", "Dalli::Ring::Entry"],
   [() => m3, "RingError", "Dalli::RingError"],
   [() => m3, "ServerError", "Dalli::ServerError"],
   [() => m22, "ServersArgNormalizer", "Dalli::ServersArgNormalizer"],

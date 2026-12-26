@@ -1685,6 +1685,7 @@ export default defineConfig(
       "packages/state-machines-activemodel/**/*.{ts,tsx,mts,cts}",
       "packages/state-machines-activerecord/**/*.{ts,tsx,mts,cts}",
       "packages/state-machines-audit-trail/**/*.{ts,tsx,mts,cts}",
+      "packages/state-machines-diagram/**/*.{ts,tsx,mts,cts}",
       "packages/sanitize/**/*.{ts,tsx,mts,cts}",
       "packages/rack/**/*.{ts,tsx,mts,cts}",
       "packages/rack-attack/**/*.{ts,tsx,mts,cts}",

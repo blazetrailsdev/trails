@@ -1300,6 +1300,17 @@
         "state-machines-audit-trail@v4.1.0"
       ]
     },
+    "@blazetrails/state-machines-diagram": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat",
+        "@blazetrails/state-machines"
+      ],
+      "upstreams": [
+        "state-machines-diagram@v0.4.0",
+        "diagram@v0.4.0"
+      ]
+    },
     "@blazetrails/stimulus": {
       "license": "MIT",
       "dependencies": [

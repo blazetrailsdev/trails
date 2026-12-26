@@ -2320,6 +2320,38 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "state-machines-diagram",
+    origin: {
+      type: "git",
+      url: "https://github.com/state-machines/state_machines-diagram.git",
+      ref: "state_machines-diagram/v0.4.0",
+    },
+    packages: [
+      {
+        name: "state-machines-diagram",
+        gem: "state_machines-diagram",
+        libPath: "lib/state_machines",
+        libEntryFile: "lib/state_machines-diagram.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "diagram",
+    origin: {
+      type: "git",
+      url: "https://github.com/seuros/diagram-ruby.git",
+      ref: "diagram/v0.4.0",
+    },
+    packages: [
+      {
+        name: "diagram",
+        libPath: "lib/diagrams",
+        testPath: "test/diagrams",
+      },
+    ],
+  },
+  {
     name: "state-machines-rspec",
     origin: {
       type: "git",

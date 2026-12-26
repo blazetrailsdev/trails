@@ -2,11 +2,12 @@ import { once } from "node:events";
 import { type AddressInfo, Socket, createServer } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { Client } from "../../lib/client.js";
 import type { Base } from "../../lib/protocol/base.js";
-import { NetworkError, ValueOverMaxSize } from "../../lib/dalli.js";
-import "../helper.js";
+import { DeadlineExceededError, NetworkError, ValueOverMaxSize } from "../../lib/dalli.js";
+import { socks } from "../helper.js";
 import {
   OP,
   buildReply,
@@ -269,6 +270,60 @@ describe("Dalli::Protocol::Base", () => {
     finish();
     expect(await multi).toBeNull();
     expect(await outside).toEqual(["read", null]);
+  });
+
+  it("does not count a get_multi block that outlasts the deadline as a wait for replies", async () => {
+    for (const servers of [(await twoServers()).slice(0, 1), await twoServers()]) {
+      const dc = new Client(servers, { socketMaxFailures: 1 });
+      onTestFinished(() => dc.close());
+      await dc.getMulti(keys);
+      const before = socks(dc);
+      const yielded: string[] = [];
+
+      await dc.withDeadline(0.1, () =>
+        dc.getMulti(keys, async (k: string) => {
+          if (yielded.push(k) === 1) await sleep(200);
+        }),
+      );
+
+      expect(yielded.sort()).toEqual([...keys].sort());
+      for (const key of keys) expect(await dc.get(key)).toBeNull();
+      for (const [i, sock] of socks(dc).entries()) expect(sock).toBe(before[i]);
+    }
+  });
+
+  it("raises once the deadline passes with a get_multi's replies still to come", async () => {
+    const dc = new Client(await twoServers(true), { socketTimeout: 5, socketMaxFailures: 1 });
+    onTestFinished(() => dc.close());
+    const started = performance.now();
+    const multi = dc.withDeadline(0.2, () => dc.getMulti(keys, () => {}));
+
+    await expect(multi).rejects.toThrow(DeadlineExceededError);
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+
+  it("refuses a bad routing token it is handed directly", async () => {
+    const dc = new Client((await twoServers()).slice(0, 1));
+    onTestFinished(() => dc.close());
+    const [server] = dc["ring"]().servers;
+    for (const [opkey, ...args] of [
+      ["get", "k"],
+      ["gat", "k", 60],
+      ["cas", "k"],
+      ["metaGet", "k"],
+      ["set", "k", "v", 0, 0],
+      ["append", "k", "v"],
+      ["delete", "k", 0],
+      ["incr", "k", 1, 0, null],
+      ["readMultiReq", ["k"]],
+      ["deleteMultiReq", ["k"]],
+      ["pipelinedDelete", "k"],
+    ] as [string, ...unknown[]][]) {
+      const message = "l_token must not contain whitespace or control characters";
+      await expect(server.request(opkey, ...args, { lToken: "a b" }), opkey).rejects.toThrow(
+        new ArgumentError(message),
+      );
+    }
   });
 
   it("sends the requests of a set_multi together, flushing at 64 KiB", async () => {

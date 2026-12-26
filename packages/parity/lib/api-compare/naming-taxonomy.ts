@@ -245,6 +245,9 @@ export const IVAR_METHOD_COLLISION_RUBY_REFS = new Set(["value_for_database", "v
  *                         generators: a view file is kebab-case (CLAUDE.md, "Casing is translated")
  *   - `server/jsModName` — `server.to_s.demodulize`, commands/server/server_command.rb
  *   - `name/symbolToS`  — `column.name` on a Symbol, arel/select_manager.rb:82
+ *   - `reject/{if,unless}Conditions` — `if_conditions(branch).reject { Conditions.constant(it) == true }`,
+ *                         diagram/introspection.rb:71-72: it drops Ruby-source strings that are a
+ *                         literal, and a condition string is never Ruby source here
  */
 export const CITED_NO_JS_PAIRS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["count/length", new Set(["solid-cache store/entries.ts"])],
@@ -262,6 +265,8 @@ export const CITED_NO_JS_PAIRS: ReadonlyMap<string, ReadonlySet<string>> = new M
   ["send/methodConflictMessage", new Set(["state-machines state.ts"])],
   ["server/jsModName", new Set(["trailties commands/server.ts"])],
   ["name/symbolToS", new Set(["arel select-manager.ts"])],
+  ["reject/ifConditions", new Set(["state-machines-diagram diagram/introspection.ts"])],
+  ["reject/unlessConditions", new Set(["state-machines-diagram diagram/introspection.ts"])],
 ]);
 
 /**

@@ -3,8 +3,9 @@ import { TestCase as ControllerTestCase } from "@blazetrails/actionpack/testing"
 import { assertQueriesCount } from "@blazetrails/activerecord/testing/query-assertions";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { Keyset, Offset, Pagy } from "../lib/index.js";
-import { Event, ids, Pet, rows, useModels } from "./helpers/models.js";
+import type { Keyset, Offset, Options, Pagy } from "../lib/index.js";
+import { assertOutput } from "./helpers/io.js";
+import { Event, ids, Pet, rows, useModels, useTestCase } from "./helpers/models.js";
 import { StubPagy } from "./helpers/stub.js";
 import { Calendar as CalendarApp, MockApp } from "./mocks/app.js";
 
@@ -160,5 +161,34 @@ describe("Pagy options ||= over a stored false", () => {
     pagy.pageLabel(1, { format: "" });
 
     expect(formats).toEqual(["%Y", ""]);
+  });
+});
+
+describe("Pagy::Deprecated.client_max_limit ||= over a stored false", () => {
+  it.each([
+    [{ clientLimit: false, clientMaxLimit: 50 }, 50],
+    [{ clientLimit: false, maxLimit: 40, clientMaxLimit: 50 }, 40],
+    [{ maxLimit: false, clientMaxLimit: 50 }, 50],
+    [{ clientLimit: 0, clientMaxLimit: 50 }, 0],
+    [{ maxLimit: 0, clientMaxLimit: 50 }, 0],
+  ])("%j stores a clientLimit of %j", async (stored, clientLimit) => {
+    const { Pagy: PagyClass } = await import("../lib/index.js");
+    const options = { ...stored } as Options;
+    await assertOutput(null, /use :clientLimit instead/, () => {
+      PagyClass.Deprecated!.clientMaxLimit(options);
+    });
+
+    expect(options).toEqual({ clientLimit });
+  });
+});
+
+describe("Pagy#nav_aria_label_attribute ||= over a stored false", () => {
+  useTestCase();
+
+  it("replaces false with the I18n default and keeps an empty string", () => {
+    const pagy = new StubPagy({ last: 5 });
+
+    expect(pagy.navAriaLabelAttribute({ ariaLabel: false as never })).toBe('aria-label="Pages"');
+    expect(pagy.navAriaLabelAttribute({ ariaLabel: "" })).toBe('aria-label=""');
   });
 });

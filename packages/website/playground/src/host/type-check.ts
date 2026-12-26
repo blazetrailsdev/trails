@@ -229,7 +229,7 @@ function virtualizeModels(files: Record<string, string>, out: Record<string, str
 function virtualize(files: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [path, text] of Object.entries(files)) {
-    if (path.endsWith(".ts")) out[path] = text;
+    if (path.endsWith(".ts") || path === "/package.json") out[path] = text;
     if (!path.endsWith(".tse")) continue;
     let view = views.get(`${path}.ts`);
     const scope = viewScope(files, path);
