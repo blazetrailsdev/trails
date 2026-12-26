@@ -117,7 +117,8 @@ class SchemaVisitor < Prism::Visitor
   def literal(node)
     case node
     when Prism::StringNode, Prism::SymbolNode then node.unescaped
-    when Prism::IntegerNode, Prism::FloatNode then node.value
+    when Prism::IntegerNode then node.value.abs < 2**53 ? node.value : { "$code" => node.value.to_s }
+    when Prism::FloatNode then node.value
     when Prism::TrueNode then true
     when Prism::FalseNode then false
     when Prism::NilNode then nil

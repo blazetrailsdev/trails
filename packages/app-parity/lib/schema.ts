@@ -49,7 +49,8 @@ function optionsOf(value: unknown): Options {
 
 function splitOptions(args: readonly unknown[]): [unknown[], Options] {
   const last = args.at(-1);
-  return isOptions(last) ? [args.slice(0, -1), camelizeKeys(last)] : [[...args], {}];
+  const isCode = isOptions(last) && Object.keys(last).join() === "$code";
+  return isOptions(last) && !isCode ? [args.slice(0, -1), camelizeKeys(last)] : [[...args], {}];
 }
 
 function comparable(options: Options): Options {
@@ -86,9 +87,10 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector | nul
 
   const addForeignKey = (table: string, line: number, toTable: string, options: Options): void => {
     const { name: _name, column, primaryKey, ...rest } = options;
-    const default_ = inflector && `${inflector.singularize(toTable.split(".").at(-1)!)}_id`;
+    const prefix = inflector?.singularize(toTable);
+    const defaults = [Array.isArray(primaryKey) ? primaryKey : "id"].flat();
     add(`${table} foreign key → ${toTable}`, line, {
-      column: column ?? default_,
+      column: [column ?? (prefix && defaults.map((key) => `${prefix}_${key}`)) ?? []].flat(),
       primaryKey: primaryKey ?? "id",
       ...rest,
     });
@@ -101,11 +103,16 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector | nul
     type: string,
     options: Options,
   ): void => {
-    const { index, primaryKey: _primaryKey, ...rest } = options;
+    const { index, ...rest } = options;
     if (type === "datetime" && rest.precision === undefined && hasDatetimePrecision) {
       rest.precision = 6;
     }
-    add(`${table}.${column}`, line, { type: TYPE_ALIASES[type] ?? type, null: true, ...rest });
+    add(`${table}.${column}`, line, {
+      type: TYPE_ALIASES[type] ?? type,
+      null: true,
+      ...rest,
+      ...(rest.primaryKey ? { null: false } : {}),
+    });
     if (index) addIndex(table, line, column, optionsOf(index));
   };
 
@@ -114,7 +121,10 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector | nul
     const columns = [`${name}_id`];
     if (polymorphic) {
       columns.unshift(`${name}_type`);
-      const typeOptions = { null: rest.null ?? true, ...optionsOf(polymorphic) };
+      const typeOptions = {
+        ...optionsOf(polymorphic),
+        ...("null" in rest ? { null: rest.null } : {}),
+      };
       addColumn(table, line, `${name}_type`, "string", typeOptions);
     }
     addColumn(table, line, `${name}_id`, String(type), rest);
@@ -165,8 +175,8 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector | nul
         return addColumn(table, line, names[0], names[1], options);
       case "primaryKey":
         return addColumn(table, line, String(args[0]), String(args[1] ?? "primary_key"), {
-          null: false,
           ...options,
+          primaryKey: true,
         });
       case null:
       case "checkConstraint":
@@ -182,17 +192,18 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector | nul
   };
 
   const addTable = (table: string, line: number, options: Options, body: SchemaStatement[]) => {
-    const { id = true, primaryKey, default: default_, limit, ...rest } = options;
+    const { id = true, primaryKey, default: default_, limit, precision, ...rest } = options;
     const isComposite = Array.isArray(primaryKey);
-    add(table, line, { ...rest, ...(isComposite ? { primaryKey } : {}) });
+    add(table, line, { ...rest, ...(isComposite && id !== false ? { primaryKey } : {}) });
     if (id !== false && !isComposite) {
       const { type = id, ...idOptions } = optionsOf(id);
       const idType = typeof type === "string" ? type : "primary_key";
       addColumn(table, line, String(primaryKey ?? "id"), idType, {
-        null: false,
         default: default_,
         limit,
+        precision,
         ...idOptions,
+        primaryKey: true,
       });
     }
     for (const statement of body) addTableStatement(table, statement.line ?? line, statement);
@@ -202,17 +213,22 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector | nul
   for (const statement of schema.statements) {
     const { line = 1, body = [] } = statement;
     const [args, options] = splitOptions(statement.args);
-    const names = args.map(String);
-    switch (statement.call === null ? null : snakeToCamel(statement.call)) {
+    const names = args.filter((a) => typeof a === "string");
+    const isNamed = typeof args[0] === "string";
+    switch (statement.call === null || !isNamed ? null : snakeToCamel(statement.call)) {
       case "createTable":
         addTable(names[0], line, options, body);
         break;
       case "createJoinTable": {
+        if (names.length !== 2) {
+          addOther(null, line, statement);
+          break;
+        }
         const { tableName, columnOptions, ...rest } = options;
-        const joined = names.slice(0, 2).sort().join("\0");
+        const joined = [...names].sort().join("\0");
         const table = tableName ?? joined.replace(/^(.*[._])(.+)\0\1(.+)/, "$1$2_$3");
         addTable(String(table).replace("\0", "_"), line, { ...rest, id: false }, [
-          ...names.slice(0, 2).map((name) => ({
+          ...names.map((name) => ({
             call: "references",
             args: [
               inflector!.singularize(name),
@@ -227,6 +243,10 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector | nul
         addIndex(names[0], line, args[1], options);
         break;
       case "addForeignKey":
+        if (names.length !== 2) {
+          addOther(null, line, statement);
+          break;
+        }
         addForeignKey(names[0], line, names[1], options);
         break;
       case "enableExtension":

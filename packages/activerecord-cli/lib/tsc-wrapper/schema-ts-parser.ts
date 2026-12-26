@@ -221,7 +221,11 @@ export interface SchemaDefinition {
 function literalValue(node: ts.Expression, sourceFile: ts.SourceFile): unknown {
   const string = strLiteral(node);
   if (string !== undefined) return string;
-  if (ts.isNumericLiteral(node)) return Number(node.text.replaceAll("_", ""));
+  if (ts.isNumericLiteral(node)) {
+    const digits = node.getText(sourceFile).replaceAll("_", "");
+    const number = Number(digits);
+    return Number.isInteger(number) && !Number.isSafeInteger(number) ? { $code: digits } : number;
+  }
   if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken) {
     const operand = literalValue(node.operand, sourceFile);
     if (typeof operand === "number") return -operand;
