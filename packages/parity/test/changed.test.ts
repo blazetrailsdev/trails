@@ -15,6 +15,7 @@ import {
   poolSize,
   rerunCommand,
   runSchedule,
+  sharing,
   steps,
   unitInputs,
   unitOutputDir,
@@ -192,6 +193,23 @@ describe("steps", () => {
     const step = steps(p, false).last.find((s) => s.label === "rails-private runtime artifact")!;
     expect(step.after).toBe("whole Ruby manifest");
     expect(rerunCommand(step)).toBe("pnpm exec parity api:privates:runtime");
+  });
+
+  it("runs the count gates when only a file outside every unit changed", () => {
+    const outside = plan(["parity/promise-count-mark.json"], new Set(["thor"]));
+    expect(labels(steps(outside, false))).toEqual(COUNTS);
+  });
+
+  it("gives the count gates no share of the cores, and streams a lone unit", () => {
+    const one = steps(plan(["packages/thor/lib/c.ts"], new Set(["thor"])), false);
+    const held = (at: ReturnType<typeof sharing>) => [...at.held].map((s) => s.label);
+    expect(sharing(one, 4)).toMatchObject({ lists: 1, atOnce: 1 });
+    expect(held(sharing(one, 4))).toEqual(COUNTS);
+    const three = sharing(steps(p, false), 2);
+    expect(three).toMatchObject({ lists: 3, atOnce: 2 });
+    expect(held(three)).toEqual(["activemodel", "ruby-compat", "thor", ...COUNTS]);
+    const none = steps(plan([], new Set()), false);
+    expect(sharing(none, 4)).toEqual({ lists: 0, atOnce: 0, held: new Set() });
   });
 
   it("runs the count gates and the naming-shape gate for a package that is not enrolled", () => {

@@ -21,13 +21,13 @@ import { CONTRACT_FIXTURES } from "./sync-stats/fixtures/logs/index.js";
 const FIXTURES = path.join(import.meta.dirname, "sync-stats/fixtures");
 const MAIN = ["main-141628128390", "main-141621823083"];
 
-/** The fixtures whose commits' comparison wrote none of the files the artifact is built from. */
-const BEFORE_THE_OUTPUT_FILES = [
-  "api-classes-modules-68428209182",
-  "api-earliest-66977852504",
-  "wide-calls-84317713050",
-  "test-compare-entry-69171163021",
-];
+/** The fixtures no artifact can be built for, and the files of {@link Outputs} their commits never wrote. */
+const LACKS_AN_OUTPUT: Record<string, string> = {
+  "api-classes-modules-68428209182": "call-mismatches.json call-arg-mismatches.json",
+  "api-earliest-66977852504": "api-comparison.json call-mismatches.json call-arg-mismatches.json",
+  "wide-calls-84317713050": "call-arg-mismatches.json",
+  "test-compare-entry-69171163021": "call-mismatches.json call-arg-mismatches.json",
+};
 
 const outputsOf = async (name: string): Promise<Outputs> =>
   JSON.parse(await fs.readFile(path.join(FIXTURES, `outputs/${name}.json`), "utf-8")) as Outputs;
@@ -48,8 +48,8 @@ describe("the gates of parity-stats.v1.json", () => {
     }).toEqual(values);
   });
 
-  it("cover every contract fixture whose commit wrote the output files", () => {
-    expect([...MAIN, ...BEFORE_THE_OUTPUT_FILES].sort()).toEqual(
+  it("cover every contract fixture whose commit wrote every output file", () => {
+    expect([...MAIN, ...Object.keys(LACKS_AN_OUTPUT)].sort()).toEqual(
       Object.keys(CONTRACT_FIXTURES).sort(),
     );
   });
@@ -164,14 +164,9 @@ describe("parity-stats.v1.schema.json", () => {
       ...Object.keys(rails).map((key) => ["gates", "parity:test", "packages", "activerecord", key]),
     ];
     for (const at of paths) {
-      expect(
-        broken(at, (parent, key) => delete parent[key]),
-        `${at} removed`,
-      ).toBe(false);
-      expect(
-        broken(at, (parent, key) => (parent[key] = { a: 1 })),
-        `${at} retyped`,
-      ).toBe(false);
+      const removed = broken(at, (parent, key) => delete parent[key]);
+      const retyped = broken(at, (parent, key) => (parent[key] = { a: 1 }));
+      expect({ removed, retyped }, String(at)).toEqual({ removed: false, retyped: false });
     }
   });
 });

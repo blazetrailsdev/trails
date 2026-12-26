@@ -68,6 +68,18 @@
         "enrollment": { "enum": ["compareApi", "compareTests", "sources"] },
         "enrollmentHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
       }
+    },
+    "apiGate": {
+      "type": "object",
+      "required": ["packages"],
+      "properties": {
+        "packages": { "type": "object", "additionalProperties": { "$ref": "#/definitions/api" } }
+      }
+    },
+    "callGate": {
+      "type": "object",
+      "required": ["total"],
+      "properties": { "total": { "$ref": "#/definitions/callTotal" } }
     }
   },
   "type": "object",
@@ -101,15 +113,7 @@
             "parity:api:calls:args",
             "parity:test"
           ],
-          "properties": {
-            "parity:api": { "$ref": "#/definitions/gateCoverage" },
-            "parity:api:privates": { "$ref": "#/definitions/gateCoverage" },
-            "parity:api:calls": { "$ref": "#/definitions/gateCoverage" },
-            "parity:api:calls:args": { "$ref": "#/definitions/gateCoverage" },
-            "parity:test": { "$ref": "#/definitions/gateCoverage" },
-            "parity:api:pins:ledger": { "$ref": "#/definitions/gateCoverage" }
-          },
-          "additionalProperties": false
+          "additionalProperties": { "$ref": "#/definitions/gateCoverage" }
         }
       }
     },
@@ -123,36 +127,10 @@
         "parity:test"
       ],
       "properties": {
-        "parity:api": {
-          "type": "object",
-          "required": ["packages"],
-          "properties": {
-            "packages": {
-              "type": "object",
-              "additionalProperties": { "$ref": "#/definitions/api" }
-            }
-          }
-        },
-        "parity:api:privates": {
-          "type": "object",
-          "required": ["packages"],
-          "properties": {
-            "packages": {
-              "type": "object",
-              "additionalProperties": { "$ref": "#/definitions/api" }
-            }
-          }
-        },
-        "parity:api:calls": {
-          "type": "object",
-          "required": ["total"],
-          "properties": { "total": { "$ref": "#/definitions/callTotal" } }
-        },
-        "parity:api:calls:args": {
-          "type": "object",
-          "required": ["total"],
-          "properties": { "total": { "$ref": "#/definitions/callTotal" } }
-        },
+        "parity:api": { "$ref": "#/definitions/apiGate" },
+        "parity:api:privates": { "$ref": "#/definitions/apiGate" },
+        "parity:api:calls": { "$ref": "#/definitions/callGate" },
+        "parity:api:calls:args": { "$ref": "#/definitions/callGate" },
         "parity:test": {
           "type": "object",
           "required": ["packages"],

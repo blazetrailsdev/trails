@@ -470,8 +470,9 @@ The receipt audit and the naming-shape gate run with it, and so does
 `pnpm parity:api:privates:runtime`, which fails when the committed
 `packages/activesupport/test/support/rails-private-methods.generated.ts` is not
 what `pnpm rails-privates:manifest` writes. So do the four count gates of CI's Preflight job,
-which compare the whole tree with the merge base: `parity:api:sends` (`rbSend`/`rbFSend` calls),
-`parity:types:casts`, `parity:marks` and `parity:import-cycles`. The other Preflight checks are
+also when only a file outside the packages changed. `parity:api:sends` (literal-name `rbFSend` calls),
+`parity:types:casts` and `parity:marks` compare the whole tree with the merge base, and
+`parity:import-cycles` holds it to `parity/import-cycles-mark.json`. The other Preflight checks are
 not run: `pnpm guards` covers the hand-kept lists, and the pre-push hook the typecheck. The pre-push hook
 stops a push that changes a compared package's `lib` or `test` until this has
 passed every unit of that package on that content, and a push whose tree

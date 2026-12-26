@@ -151,7 +151,8 @@ describe("changesBetween", () => {
     const changes = changesBetween(base, now, repo);
     expect([...changes.inert].sort()).toEqual([AS, "packages/thor/CLAUDE.md", FILE]);
     const p = plan(changes.files, enrolled, changes.inert);
-    expect(p).toEqual({ run: ["thor"], skipped: [], shared: [], inert: ["activesupport"] });
+    const inert = ["activesupport"];
+    expect(p).toEqual({ run: ["thor"], skipped: [], shared: [], inert, live: true });
   });
 
   it("runs only the reasons and legacy gates when every change is inert", () => {

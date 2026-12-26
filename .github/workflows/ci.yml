@@ -2994,6 +2994,7 @@ jobs:
           cp packages/parity/lib/test-compare/output/convention-comparison.json "$dir/packages/parity/lib/test-compare/output/"
           cp packages/parity/lib/output/package-summary.json "$dir/packages/parity/lib/output/"
       - name: Parity stats
+        if: ${{ !cancelled() }}
         run: |
           pnpm parity:stats
           mkdir -p "$RUNNER_TEMP/parity-outputs/packages/parity/lib/output"
@@ -3082,8 +3083,10 @@ jobs:
           done
           exit "$status"
       - name: Parity stats
+        if: ${{ !cancelled() }}
         run: pnpm parity:stats --scoped
       - name: Upload parity stats
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: parity-stats-scoped-${{ github.sha }}
