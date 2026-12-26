@@ -148,6 +148,22 @@ describe("trails-parity", () => {
     },
   );
 
+  it.runIf(hasRuby)("folds a validated name unless it is a column of db/schema.rb", async () => {
+    const lines = captured();
+    const files = {
+      "rails/db/schema.rb":
+        'ActiveRecord::Schema[8.1].define do\n  create_table "posts" do |t|\n    t.string "first_name"\n  end\nend\n',
+      "rails/app/models/post.rb": "class Post\n  validates :first_name, :terms_of_service\nend\n",
+      "port/app/models/post.ts":
+        'class Post { static { this.validates("firstName", "termsOfService"); } }\n',
+    };
+    await withApp(files, {}, (app) => main(app, ["models", "--missing"]).then(() => {}));
+    expect(lines.filter((l) => /^ {6}/.test(l))).toEqual([
+      "      - Post validates first_name (app/models/post.rb:2)",
+      "      + Post validates firstName",
+    ]);
+  });
+
   it("reports the gems when deps is named", async () => {
     const lines = captured();
     await main(await app(), ["deps", "--missing"]);

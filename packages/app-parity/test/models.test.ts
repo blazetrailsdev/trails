@@ -12,7 +12,6 @@ const WRITEBOOK = path.join(import.meta.dirname, "../../../vendor/writebook/v1.2
 const NON_LITERAL = "<non-literal>";
 
 const PORT = path.join(import.meta.dirname, "../../../examples/electron-writebook");
-
 const PROBE = 'require "prism"; exit((RUBY_VERSION.split(".").map(&:to_i) <=> [3, 3]) >= 0)';
 const hasRuby = spawnSync("ruby", ["-e", PROBE]).status === 0;
 
@@ -408,11 +407,6 @@ describe("the model macros of a port", () => {
     expect(
       compare("enum", "x", { prefix: "in_x", values: [] }, `enum("x", [], { prefix: "inX" })`),
     ).toBe('prefix: "in_x" → "inX"');
-    const named = `validates("firstName", {})`;
-    expect(compare("validates", "first_name", {}, named)).toBe("missing");
-    expect(compare("validates", "first_name", {}, `${named}; this.hasOne("firstName")`)).toBe(
-      "matched",
-    );
   });
 
   it("reports missing, extra and mismatched macros, and what it compared by presence", () => {

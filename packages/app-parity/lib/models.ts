@@ -4,7 +4,7 @@ import { isSameName, propertyName, unwrap } from "./controllers.js";
 import { rubyFileToTs, snakeToCamel } from "./conventions.js";
 import { ExtractCache } from "./extract-cache.js";
 import type { App } from "./load-config.js";
-import { print } from "./schema.js";
+import { UNINFLECTED, print, schemaItems } from "./schema.js";
 import { File } from "./sibling.js";
 
 type Options = Record<string, unknown>;
@@ -35,12 +35,9 @@ const ATTRIBUTES = [
   "serialize",
 ];
 
-const ASSOCIATED = [...ASSOCIATIONS, "hasOneAttached", "hasManyAttached", "hasRichText"];
-
 const SEVERAL = /^(delegate|include|validates?|validates[A-Z]\w*|(before|after|around)[A-Z]\w*)$/;
 
 const COLUMN_NAMED = ["enum", "hasSecurePassword", "store", "storeAccessor", "serialize"];
-
 const CODE_KEYS = [
   "afterAdd",
   "afterRemove",
@@ -214,7 +211,6 @@ function includedHook(node: ts.Node): (ts.SignatureDeclarationBase & { body?: ts
 export function tsMacros(source: string, file: string): TsMacro[] {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.ESNext, false);
   const found: TsMacro[] = [];
-  const nothing: Receivers = new Map();
 
   const visitHook = (node: ts.Node, owner: string): boolean => {
     const hook = includedHook(node);
@@ -289,7 +285,7 @@ export function tsMacros(source: string, file: string): TsMacro[] {
     const name = isModule && ts.isIdentifier(node.name) ? node.name.text : owner;
     ts.forEachChild(node, (child) => visit(child, name, receivers));
   };
-  visit(sf, "", nothing);
+  visit(sf, "", new Map());
   return found;
 }
 
@@ -349,10 +345,10 @@ function compareOptions(macro: string, ruby: Options, port: Options) {
   return { mismatched, presenceOnly };
 }
 
-function isSameMacro(ruby: RubyMacro, port: TsMacro, associations: readonly string[]): boolean {
+function isSameMacro(ruby: RubyMacro, port: TsMacro, columns: ReadonlySet<string>): boolean {
   if (snakeToCamel(ruby.macro) !== port.macro) return false;
   if (ruby.name === NON_LITERAL || port.name === NON_LITERAL) return ruby.name === port.name;
-  const isAttribute = /^validates(?!With$)/.test(port.macro) && !associations.includes(port.name);
+  const isAttribute = /^validates(?!With$)/.test(port.macro) && columns.has(ruby.name);
   if (isAttribute || COLUMN_NAMED.includes(port.macro)) return ruby.name === port.name;
   if (isSameSpelling(ruby.name, port.name)) return true;
   return ruby.name.split("::").at(-1) === port.name.split(".").at(-1);
@@ -376,13 +372,13 @@ function pairOwners(ruby: readonly string[], port: readonly string[]): Map<strin
 export function compareMacros(
   models: Readonly<Record<string, readonly RubyMacro[]>>,
   port: readonly TsMacro[],
+  columns: ReadonlySet<string> = new Set(),
 ): Pick<FileResult, "items" | "extra"> {
   const rows = Object.entries(models).flatMap(([owner, macros]) =>
     macros.map((macro) => ({ owner, macro })),
   );
   const rubyOwners = [...new Set(rows.map((row) => row.owner))];
   const owners = pairOwners(rubyOwners, [...new Set(port.map((p) => p.owner))]);
-  const associations = port.filter((p) => ASSOCIATED.includes(p.macro));
   const left = new Set(port);
   const claimed = new Map<(typeof rows)[number], ReturnType<typeof compareOptions>>();
   for (const isExact of [true, false]) {
@@ -390,8 +386,7 @@ export function compareMacros(
       const options = camelized(row.macro);
       for (const ported of left) {
         if (ported.owner !== owners.get(row.owner)) continue;
-        const own = associations.filter((a) => a.owner === ported.owner).map((a) => a.name);
-        if (!isSameMacro(row.macro, ported, own)) continue;
+        if (!isSameMacro(row.macro, ported, columns)) continue;
         const compared = compareOptions(ported.macro, options, labelled(ported));
         if (isExact && compared.mismatched.length > 0) continue;
         claimed.set(row, compared);
@@ -429,6 +424,10 @@ export async function compareModels(
   cache: ExtractCache = new ExtractCache(),
 ): Promise<FileResult[]> {
   const results: FileResult[] = [];
+  const schema = rubyFiles["db/schema.rb"]?.schema;
+  const columns = new Set(
+    schema ? schemaItems(schema, UNINFLECTED).map(({ name }) => name.split(".").at(-1)!) : [],
+  );
   for (const [rubyFile, { models = {} }] of Object.entries(rubyFiles)) {
     if (Object.keys(models).length === 0) continue;
     const tsFile = rubyFileToTs(rubyFile);
@@ -442,7 +441,7 @@ export async function compareModels(
         tsFile
       ];
     }
-    const compared = compareMacros(models, port);
+    const compared = compareMacros(models, port, columns);
     if (compared.items.length === 0 && compared.extra.length === 0) continue;
     results.push({ rubyFile, tsFile: isPorted ? tsFile : null, surface: "models", ...compared });
   }

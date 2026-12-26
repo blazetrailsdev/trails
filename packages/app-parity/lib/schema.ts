@@ -75,7 +75,7 @@ function comparable(options: Options): Options {
   );
 }
 
-const UNINFLECTED: Inflector = { singularize: (word) => word, pluralize: (word) => word };
+export const UNINFLECTED: Inflector = { singularize: (word) => word, pluralize: (word) => word };
 
 const INFLECTED = ["createJoinTable", "references", "belongsTo", "addForeignKey", "foreignKey"];
 
