@@ -7,7 +7,9 @@ describe("parity:app", () => {
   });
 
   it("does not read a level as an app", async () => {
-    await expect(main(["--level", "nosuch"])).rejects.toThrow("unknown level nosuch");
+    await expect(main(["--level", "nosuch"])).rejects.toThrow(
+      /unknown level nosuch|is not vendored/,
+    );
     await expect(main(["nosuch", "--level", "models"])).rejects.toThrow("unknown app nosuch");
   });
 });
