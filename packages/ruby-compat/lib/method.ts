@@ -138,7 +138,7 @@ interface Script {
   map: SourceMap | null;
 }
 
-const locations = new WeakMap<object, [string, number]>();
+const locations = new WeakMap<object, [string, number] | null>();
 
 let ownDirectory: string | undefined;
 
@@ -233,18 +233,21 @@ export function iseqLocation(iseq: object): [string, number] | null {
     scripts.set(position.scriptId, script);
   }
   const script = scripts.get(position.scriptId);
-  if (!script) return null;
+  let location: [string, number] | null = null;
+  if (script) {
+    location = [script.file, position.lineNumber + 1];
+    const entry = script.map?.findEntry(position.lineNumber, position.columnNumber);
+    if (entry && "originalSource" in entry) {
+      const source = entry.originalSource.replace(/^file:\/\//, "");
+      location = [resolve(dirname(script.file), source), entry.originalLine + 1];
+    }
+    if (iseq === iseqLocation) return location;
 
-  let location: [string, number] = [script.file, position.lineNumber + 1];
-  const entry = script.map?.findEntry(position.lineNumber, position.columnNumber);
-  if (entry && "originalSource" in entry) {
-    const source = entry.originalSource.replace(/^file:\/\//, "");
-    location = [resolve(dirname(script.file), source), entry.originalLine + 1];
+    ownDirectory ??= iseqLocation(iseqLocation)?.[0].replace(/[^/\\]*$/, "");
+    if (ownDirectory && location[0].startsWith(ownDirectory)) location = null;
   }
-  if (iseq === iseqLocation) return location;
-
-  ownDirectory ??= iseqLocation(iseqLocation)?.[0].replace(/[^/\\]*$/, "");
-  return ownDirectory && location[0].startsWith(ownDirectory) ? null : location;
+  locations.set(iseq, location);
+  return location;
 }
 
 /**
