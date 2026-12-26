@@ -358,11 +358,17 @@ class List {
   search<Id extends "atype" | "short" | "long">(
     id: Id,
     key: Parameters<List[Id]["get"]>[0],
-    block?: (val: NonNullable<ReturnType<List[Id]["get"]>>) => void,
-  ): ReturnType<List[Id]["get"]> {
-    const val = (this[id] as Map<unknown, unknown>).get(key) as ReturnType<List[Id]["get"]>;
-    if (block && val != null) block(val);
-    return val;
+  ): NonNullable<ReturnType<List[Id]["get"]>> | null;
+  search<Id extends "atype" | "short" | "long", T>(
+    id: Id,
+    key: Parameters<List[Id]["get"]>[0],
+    block: (val: NonNullable<ReturnType<List[Id]["get"]>>) => T,
+  ): T | null;
+  search(id: "atype" | "short" | "long", key: unknown, block?: (val: never) => unknown): unknown {
+    const list = this[id] as Map<unknown, unknown>;
+    if (!list.has(key)) return null;
+    const val = list.get(key) as never;
+    return block ? block(val) : val;
   }
 
   /** `List#complete`, `vendor/ruby/v3.3.11/lib/optparse.rb:923-925`. */
@@ -464,8 +470,6 @@ export class OptionParser {
   static InvalidArgument = InvalidArgument;
   /** @noRailsEquivalent PERMANENT */
   static Switch = Switch;
-  /** @noRailsEquivalent PERMANENT */
-  static SPLAT_PROC: SwitchConv = (...a) => (a.length <= 1 ? (a[0] ?? null) : a);
 
   private _programName: string | null = null;
   private _banner: string | null;
@@ -566,13 +570,16 @@ export class OptionParser {
     return this;
   }
 
-  /** `OptionParser#notwice`, `vendor/ruby/v3.3.11/lib/optparse.rb:1386-1392`. */
-  private _notwice<T>(obj: T, prv: unknown, msg: string): T {
+  /** @noRailsEquivalent PERMANENT */
+  notwice<T>(obj: T, prv: unknown, msg: string): T {
     if (!(prv == null || rbEqual(prv, obj))) {
       throw new ArgumentError(`argument ${msg} given twice: ${rbObjAsString(obj)}`);
     }
     return obj;
   }
+
+  /** @noRailsEquivalent PERMANENT */
+  static SPLAT_PROC: SwitchConv = (...a) => (a.length <= 1 ? (a[0] ?? null) : a);
 
   /** `OptionParser#make_switch`, `vendor/ruby/v3.3.11/lib/optparse.rb:1402-1533`. */
   private _makeSwitch(
@@ -590,22 +597,22 @@ export class OptionParser {
     for (const o of opts) {
       const atype = typeof o === "function" ? this.search("atype", o as SwitchType) : null;
       if (atype) {
-        klass = this._notwice(o as SwitchType, klass, "type");
+        klass = this.notwice(o as SwitchType, klass, "type");
         [defaultPattern, conv] = atype;
         continue;
       }
       if (o instanceof RegExp) {
-        pattern = this._notwice(o, pattern, "pattern");
+        pattern = this.notwice(o, pattern, "pattern");
         conv = OptionParser.SPLAT_PROC;
         continue;
       }
       let m: RegExpMatchArray | null;
       if (typeof o === "function") {
-        block = this._notwice(o as SwitchBlock, block, "block");
+        block = this.notwice(o as SwitchBlock, block, "block");
       } else if ((m = o.match(/^--([^[\]=\s]*)(.+)?/))) {
         const [, q, a] = m;
         if (a != null) {
-          const o = this._notwice(rbCNilClass, klass, "type");
+          const o = this.notwice(rbCNilClass, klass, "type");
           defaultStyle = defaultStyle.guess((arg = a));
           if (!defaultPattern) [defaultPattern, conv] = this.search("atype", o)!;
         }
@@ -614,14 +621,14 @@ export class OptionParser {
       } else if ((m = o.match(/^-(.)(.+)?/))) {
         const [, q, a] = m;
         if (a != null) {
-          const o = this._notwice(rbCNilClass, klass, "type");
+          const o = this.notwice(rbCNilClass, klass, "type");
           defaultStyle = defaultStyle.guess((arg = a));
           if (!defaultPattern) [defaultPattern, conv] = this.search("atype", o)!;
         }
         sdesc.push(`-${q}`);
         short.push(q);
       } else if (o.startsWith("=")) {
-        style = this._notwice(defaultStyle.guess((arg = o)), style, "style");
+        style = this.notwice(defaultStyle.guess((arg = o)), style, "style");
         if (!defaultPattern) [defaultPattern, conv] = this.search("atype", Object)!;
       } else if (o !== "") desc.push(o);
     }
