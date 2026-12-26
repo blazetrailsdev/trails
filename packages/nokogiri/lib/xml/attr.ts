@@ -61,7 +61,6 @@ export class Attr extends Node {
     return this.content;
   }
 
-  /** @inventedArm isParse5Node — CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
   set value(content: string | null) {
     if (isParse5Node(this._node)) {
       this._node.value = content as string;
