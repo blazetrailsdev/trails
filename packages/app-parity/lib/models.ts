@@ -305,11 +305,14 @@ function labelled({ macro, options }: Pick<TsMacro, "macro" | "options">): Optio
   return { ...options, values: Object.fromEntries(values.map((label, i) => [String(label), i])) };
 }
 
-function camelized(macro: RubyMacro): Options {
-  const untagged = JSON.parse(JSON.stringify(macro.options), (_, value) =>
+export function untagged<T>(tagged: T): T {
+  return JSON.parse(JSON.stringify(tagged), (_, value) =>
     typeof value === "string" ? value.replace(LAMBDA, NON_LITERAL).replace(/^:(?=\w)/, "") : value,
-  ) as Options;
-  const options = labelled({ macro: macro.macro, options: untagged });
+  ) as T;
+}
+
+function camelized(macro: RubyMacro): Options {
+  const options = labelled({ macro: macro.macro, options: untagged(macro.options) });
   const isEnum = macro.macro === "enum" && isOptions(options.values);
   return { ...camelizeKeys(options), ...(isEnum ? { values: options.values } : {}) };
 }

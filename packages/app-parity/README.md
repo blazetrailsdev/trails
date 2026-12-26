@@ -111,7 +111,7 @@ pnpm trails-parity scaffold
 - Each class or module of `app/` and `lib/` with no trails file gets one. A model's
   macros are written out. Each method throws `NotImplementedError("<ruby file>:<line>")`,
   as does each lambda, condition or constant a macro is given.
-- `db/schema.ts` is written from `db/schema.rb`.
+- `db/schema.ts` is written from `db/schema.rb`; migrations and `config/` are not written.
 - Each Minitest file becomes a file of `it.todo` titles, which the report counts as
   skipped.
 

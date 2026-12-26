@@ -4,7 +4,7 @@ import { unwrap } from "./controllers.js";
 import { rubyFileToTs, snakeToCamel } from "./conventions.js";
 import { ExtractCache } from "./extract-cache.js";
 import type { App } from "./load-config.js";
-import { NON_LITERAL, camelizeKeys, compareOptions, literal, printed } from "./models.js";
+import { NON_LITERAL, camelizeKeys, compareOptions, literal, printed, untagged } from "./models.js";
 import { Resolver, type RailsManifest } from "./readiness.js";
 import { File } from "./sibling.js";
 
@@ -155,7 +155,7 @@ export async function compareSettings(
       port = (await cache.fetch("settings", read, parse))[tsFile];
     }
     const unportedOf = resolver && ((setting: string) => unportedMethod(resolver, setting));
-    const { items, extra } = compareSettingLists(settings, port, unportedOf);
+    const { items, extra } = compareSettingLists(untagged(settings), port, unportedOf);
     if (/(^|\/)config\/initializers\//.test(rubyFile)) {
       const status = isPorted ? "matched" : "missing";
       items.unshift({ name: File.basename(rubyFile), line: 1, kind: "initializer", status });

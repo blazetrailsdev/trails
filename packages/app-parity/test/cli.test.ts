@@ -206,6 +206,10 @@ describe("trails-parity", () => {
       ]);
       await main(app, []);
       expect(lines.filter((l) => !l.includes(" 0/0 "))).toEqual([
+        "app surfaces:",
+        "  api: 1/2 (50.0%), 0 excluded",
+        "  tests: 1/2 (50.0%), 0 excluded",
+        "  models: 1/1 (100.0%), 0 excluded",
         "app models: 2/2 (100.0%), 1/1 files ported, 0 excluded",
         "  path app/models/** matches no file of the Rails app",
         "app tests: 1/2 (50.0%), 1/1 files ported, 0 excluded",
@@ -233,6 +237,7 @@ describe("trails-parity", () => {
     config.active_job.queue_adapter = :solid_queue
     config.cache_store = :redis_cache_store, { url: ENV["URL"] }
     config.autoload_paths << "x"
+    config.host_authorization = { exclude: ->(request) { true } }
     config.assets.version = "1.0"
     self.config.eager_load = true
     config.action_dispatch.default_headers["X-Frame-Options"] = "DENY"
@@ -244,6 +249,7 @@ end
   this.config.activeJob.queueAdapter = "async";
   this.config.cacheStore = [":redis_cache_store", { url: process.env.URL }];
   this.config.autoloadPaths.push("x");
+  this.config.hostAuthorization = { exclude: () => true };
   this.config.encoding = "utf-8";
   this.config.eagerLoad = true;
   this.config.actionDispatch.defaultHeaders["X-Frame-Options"] = "DENY";
@@ -272,16 +278,17 @@ config.x.limits["a"] ??= 1;`,
     await withApp(files, { config: { exclude } }, async (app, dir) => {
       await main({ ...app, manifest: `${dir}/rails.json` }, ["--level", "config"]);
       expect(lines).toEqual([
-        "app config: 9/13 (69.2%), 2/3 files ported, 1 of the rest blocked, 1 excluded",
+        "app config: 10/14 (71.4%), 2/3 files ported, 1 of the rest blocked, 1 excluded",
         "  exclusion nothing matches no item of this level",
-        "  config/application.rb → config/application.ts: 4/7, 1 excluded",
+        "  config/application.rb → config/application.ts: 5/8, 1 excluded",
         '      - config.time_zone = "UTC" (config/application.rb:4)',
         "      - config.force_ssl = true (config/application.rb:5) [blocked: trails has no port of Rails::Application::Configuration#force_ssl= (c.rb:7)]",
         '      - config.active_job.queue_adapter = "solid_queue" (config/application.rb:6) [value: "solid_queue" → "async"]',
         '      ~ config.cache_store = ["redis_cache_store",{"url":…}] (config/application.rb:7) [by presence only: value[1].url]',
         "      ~ config.autoload_paths = … (config/application.rb:8) [by presence only: value]",
-        `      - config.assets.version = "1.0" (config/application.rb:9) [excluded: ${reason}]`,
-        "      ~ config.action_dispatch.default_headers = … (config/application.rb:11) [by presence only: value]",
+        '      ~ config.host_authorization = {"exclude":…} (config/application.rb:9) [by presence only: value.exclude]',
+        `      - config.assets.version = "1.0" (config/application.rb:10) [excluded: ${reason}]`,
+        "      ~ config.action_dispatch.default_headers = … (config/application.rb:12) [by presence only: value]",
         "  config/application.ts: 1 item(s) with no Rails counterpart",
         '      + config.encoding = "utf-8"',
         "  config/initializers/assets.rb → (no TS file): 0/1",
@@ -852,7 +859,7 @@ end`,
       ]);
       await write(dir, { "db/migrate/1_create_books.rb": "" });
       await main({ ...(await app()), rubyRoot: dir }, ["schema", "--level", "schema"]);
-      expect(lines.slice(2)).toEqual([
+      expect(lines.slice(4)).toEqual([
         "port schema: 0/1 (0.0%), 0/1 files ported, 0 excluded, schema surface unsupported (structure.sql)",
         "  migrations: 0/1",
         "  db/migrate/1_create_books.rb → (no TS file): 0/1",

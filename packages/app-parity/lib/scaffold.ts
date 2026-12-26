@@ -9,7 +9,7 @@ import {
 } from "./app-compare.js";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { parseLockfile } from "./deps.js";
-import { disabledFor, isPathMatch, levelOf, type ResolvedLevels } from "./levels.js";
+import { disabledFor, isPathMatch, levelOf, roleOf, type ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
 import { CODE_KEYS, LAMBDA, NON_LITERAL } from "./models.js";
 import { ParityError } from "./parity-error.js";
@@ -369,7 +369,9 @@ function testFile({ owners = {}, tests }: RubyFile): string {
 function isLeftOut(rubyFile: string, levels: ResolvedLevels): boolean {
   const level = levelOf(rubyFile, levels);
   if (disabledFor(rubyFile, level, levels)) return true;
-  return levels[level].exclude.some((e) => e.item === undefined && isPathMatch(e.path, rubyFile));
+  return levels[level].exclude.some(
+    (e) => e.path !== undefined && e.item === undefined && isPathMatch(e.path, rubyFile),
+  );
 }
 
 async function scaffoldFiles({ rubyRoot, tsRoot, levels }: App): Promise<Record<string, string>> {
@@ -379,8 +381,9 @@ async function scaffoldFiles({ rubyRoot, tsRoot, levels }: App): Promise<Record<
   const planned: string[] = [];
   const code: Record<string, RubyFile> = {};
   for (const [rubyFile, info] of Object.entries(rubyFiles)) {
-    if (rubyFile === "db/schema.rb") continue;
-    const isTest = rubyFile.startsWith("test/");
+    const role = roleOf(rubyFile, levels);
+    if (role === "schema" || role === "config") continue;
+    const isTest = role === "tests";
     const targets = isTest ? rubyTestFileToTs(rubyFile) : [rubyFileToTs(rubyFile)];
     const isPorted = (await Promise.all(targets.map(isPresent))).some(Boolean);
     if (!isPorted && isLeftOut(rubyFile, levels)) continue;
