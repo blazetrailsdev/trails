@@ -171,12 +171,12 @@ export function cmp(a: unknown, b: unknown): number | null {
     if (Number.isNaN(b)) return null;
     return a < b ? -1 : a > b ? 1 : 0;
   }
-  if (typeof a === "string") {
+  if (typeof a === "string" || a instanceof Uint8Array) {
     /* `rb_str_cmp_m` (`vendor/ruby/v3.3.11/string.c:3803`): `rb_check_string_type`
        converts an operand answering `to_str`, and anything else goes to
        `rb_invcmp` (`compar.c:43`), the negated reverse `<=>`. */
     const s =
-      typeof b === "string"
+      typeof b === "string" || b instanceof Uint8Array
         ? b
         : rbObjRespondTo(b, "toStr")
           ? (b as { toStr(): string }).toStr()

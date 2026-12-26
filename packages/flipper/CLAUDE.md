@@ -20,6 +20,14 @@ instrumenter wraps those calls. So `Memory#instrument` and `Noop.instrument` are
 async: `Memory` awaits its block inside the `rescue` and `ensure`, and records the
 event when the block settles.
 
+## Features under evaluation follow the async call chain (`FeatureEnabled`)
+
+Upstream keeps the set that breaks a cycle of `FeatureEnabled` expressions on
+`Thread.current`. One trails `Thread` can have several checks in flight, and
+they would see each other's entries. So each call runs in `Thread.forkLocal` and
+sets a copy of its caller's set there, the rule in
+[docs/porting/promises.md](../../docs/porting/promises.md#a-thread-local-block-stack-forks-per-async-block-isolatedexecutionstatefork).
+
 ## The Mongo, Moneta, Sequel and Rollout adapters are not ported
 
 trails has no port of their client libraries. `adapters/mongo.rb`,
