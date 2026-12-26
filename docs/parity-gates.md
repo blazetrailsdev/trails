@@ -235,7 +235,8 @@ names as a value, where Ruby makes the method private or the function takes
 or module member that Ruby makes private and whose name nothing reads off any
 receiver, spells in a string, builds in a template literal or a `+`, or writes in
 a `.tt` or `.tse` tag; an assignment reaches a `set` accessor, and a bare name in
-its own file reaches a module's member. A name built any other way is not seen. The gate has no types, so a read off an unrelated receiver counts as
+its own file reaches a module's member. A name built any other way is not
+seen, nor one whose literal parts total under three characters (`` `is${name}` ``). The gate has no types, so a read off an unrelated receiver counts as
 a caller. `dualSpelling` is a class
 that spells a Ruby method one way (`indexNameExists`) under an ancestor that
 spells it another (`isIndexNameExists`), so it overrides nothing, or a class

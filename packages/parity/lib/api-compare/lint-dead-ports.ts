@@ -156,9 +156,11 @@ function memberReads(sf: ts.SourceFile) {
     else if (ts.isTemplateExpression(node))
       compute([node.head.text, ...node.templateSpans.map((span) => span.literal.text)]);
     else if (isPlus(node) && !isPlus(node.parent)) compute(terms(node));
-    const named =
-      ts.isClassElement(node) || ts.isObjectLiteralElement(node) || ts.isFunctionDeclaration(node);
-    const name = named && node.name ? textOf(node.name) : member;
+    const value =
+      ts.isPropertyAssignment(node) || ts.isPropertyDeclaration(node) ? node.initializer : node;
+    const isBody = value !== undefined && ts.isFunctionLike(value);
+    const own = isBody ? (node as ts.NamedDeclaration).name : undefined;
+    const name = own ? textOf(own) : member;
     ts.forEachChild(node, (child) => visit(child, name));
   };
   visit(sf, undefined);

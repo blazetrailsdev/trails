@@ -282,6 +282,16 @@ describe("parity:api:dead, private methods", () => {
     expect(unread(recursion, "", {}, "modules")).toEqual(DEAD);
   });
 
+  it("counts a read under an object key or a field of its own name", () => {
+    for (const use of [
+      "toJSON() { return { leaseConnection: this.leaseConnection() }; }",
+      "leaseConnection = this.leaseConnection();",
+    ])
+      expect(unread(`class Pool { ${use} }`), use).toEqual([]);
+    const arrow = "const pool = { leaseConnection: () => this.leaseConnection() };";
+    expect(unread(arrow)).toEqual(DEAD);
+  });
+
   it("counts an assignment as a read of a setter", () => {
     const set = "class Pool { set leaseConnection(v) {} init() { this.leaseConnection = 1; } }";
     expect(unread(set)).toEqual([]);
