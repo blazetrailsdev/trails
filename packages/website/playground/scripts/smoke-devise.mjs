@@ -223,6 +223,21 @@ export async function smokeDevise({
   }, path);
   if (code !== 404) throw new Error(`a share guest read a message: ${code}`);
   console.log("once a share guest uses the app, a request's or a job's message opens no tab");
+  await page.locator("#run").click();
+  await page.locator("#status", { hasText: "Running" }).waitFor({ state: "detached" });
+  await running(page);
+  await app.locator(".demo button").waitFor();
+  await view.locator("body").evaluate(() => {
+    const root = /^.*?\/preview\/[^/]+/.exec(globalThis.location.pathname)[0];
+    const socket = new globalThis.WebSocket(
+      `${globalThis.location.origin.replace(/^http/, "ws")}${root}/cable`,
+    );
+    return new Promise((resolve) => (socket.onclose = resolve));
+  });
+  await sendDemo();
+  await notices.filter({ hasText: "Hello from the Devise gallery" }).nth(3).waitFor();
+  if (context.pages().length !== pages) throw new Error("a guest's socket left the app unshared");
+  console.log("a share guest who only opens a socket counts as using the app");
   await guests.close();
   await page.locator("#share-app").click();
   await page.locator("#share-dialog button[value=end]").click();
