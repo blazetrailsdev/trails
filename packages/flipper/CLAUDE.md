@@ -28,6 +28,14 @@ they would see each other's entries. So each call runs in `Thread.forkLocal` and
 sets a copy of its caller's set there, the rule in
 [docs/porting/promises.md](../../docs/porting/promises.md#a-thread-local-block-stack-forks-per-async-block-isolatedexecutionstatefork).
 
+## `method_missing` definers in this package
+
+`Types::Actor` answers `respond_to?` itself and forwards a missed name to the
+wrapped actor only when that actor answers it. A name `Kernel` defines
+(`KERNEL_METHODS`, `then` among them) is never forwarded, so awaiting a wrapped
+actor does not call the actor's `then`. An actor may answer `flipperId` as a
+reader (`Flipper::Actor`) or a method (`Identifier`); `Types::Actor` takes both.
+
 ## The Mongo, Moneta, Sequel and Rollout adapters are not ported
 
 trails has no port of their client libraries. `adapters/mongo.rb`,
