@@ -74,6 +74,7 @@ export function tsSettings(source: string, file: string): TsSetting[] {
 
 function unportedMethod(resolver: Resolver, setting: string): string | undefined {
   const path = setting.split(".");
+  if (path.length > 2) return undefined;
   const module = path[0].replace(/(?:^|_)([a-z])/g, (_, c: string) => c.toUpperCase());
   const owners = [
     { name: "Rails::Application::Configuration", side: "instance" },
@@ -81,7 +82,6 @@ function unportedMethod(resolver: Resolver, setting: string): string | undefined
     { name: `${module}::Base`, side: "class" },
   ] as const;
   for (const owner of path.length === 1 ? owners.slice(0, 1) : owners.slice(1)) {
-    if (path.length > 2) return undefined;
     const found = resolver.find(owner, `${path.at(-1)}=`);
     if (found?.method) {
       const [at, status] = found.method;

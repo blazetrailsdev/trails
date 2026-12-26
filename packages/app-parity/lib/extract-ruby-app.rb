@@ -462,7 +462,6 @@ class SchemaVisitor < Prism::Visitor
   end
 end
 
-# Lists what a file assigns to the application's `config`, by the setting's path.
 class ConfigVisitor < Prism::Visitor
   APPENDS = %i[<< push concat unshift prepend].freeze
   APPLICATION = /\A(::)?Rails\.application\z|(\A|::)Application\z/
