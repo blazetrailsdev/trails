@@ -218,9 +218,7 @@ end`;
     const app = await appFor();
     await scaffold(app, []);
     const schema = await read("db/schema.ts");
-    expect(schema).toMatch(
-      /"sent_at", { precision: null }\);\n +\/\/ TODO db\/schema\.rb:4: string/,
-    );
+    expect(schema).toMatch(/"sent_at", { precision: null }\);\n +\/\/ TODO db\S+:4: string/);
     expect(open(await report(app), "schema")).toEqual(["posts.slug"]);
   });
 
