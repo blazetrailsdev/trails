@@ -20,6 +20,7 @@ export const STEPS = [
   ["devise-security", "build:templates"],
   ["paper-trail", "build:templates"],
   ["strong-migrations", "build:templates"],
+  ["kaminari", "build:templates"],
   ["actiontext", "build:templates"],
   ["actionmailbox", "build:templates"],
   ["turbo", "build:templates"],
@@ -122,6 +123,10 @@ export const IO = {
   "strong-migrations build:templates": {
     inputs: ["lib/generators", ...VIEWS],
     outputs: ["dist/generators"],
+  },
+  "kaminari build:templates": {
+    inputs: ["app/views", "lib/generators", ...VIEWS],
+    outputs: [".trails", "dist/generators"],
   },
   "actiontext build:templates": {
     inputs: ["app/views", "lib/generators", "lib/trails/generators", ...VIEWS],

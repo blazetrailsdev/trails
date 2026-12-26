@@ -3,6 +3,9 @@ import { OpenURI } from "../lib/open-uri.js";
 import { URI } from "../lib/uri/common.js";
 import { HTTP } from "../lib/uri/http.js";
 import { block } from "../lib/hash.js";
+import { SystemCallError } from "../lib/errno.js";
+import { SocketError } from "../lib/socket.js";
+import { Timeout } from "../lib/timeout.js";
 
 function respond(status: number, body: string, headers: Record<string, string> = {}) {
   return new Response(status >= 300 && status < 400 ? null : body, { status, headers });
@@ -30,6 +33,24 @@ describe("OpenURI::OpenRead#open", () => {
       headers: { Foo: "Bar" },
       redirect: "manual",
     });
+  });
+
+  it("raises Net::HTTP's connection errors for a failed fetch", async () => {
+    const fail = (code: string) =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => {
+          const cause = Object.assign(new Error(code), { code });
+          throw new TypeError("fetch failed", { cause });
+        }),
+      );
+    const uri = URI.parse("http://example.com/a.txt") as HTTP;
+    fail("ENOTFOUND");
+    await expect(uri.open()).rejects.toThrow(SocketError);
+    fail("ECONNREFUSED");
+    await expect(uri.open()).rejects.toThrow(SystemCallError);
+    fail("UND_ERR_CONNECT_TIMEOUT");
+    await expect(uri.open()).rejects.toThrow(Timeout.Error);
   });
 
   it("follows a redirect and records the base URI", async () => {

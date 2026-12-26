@@ -1,0 +1,12 @@
+<%# Link to the "Previous" page
+  - available local variables
+    url:           url to the previous page
+    currentPage:   a page object for the currently displayed page
+    totalPages:    total number of pages
+    perPage:       number of items to fetch per page
+    remote:        data-remote
+    data:          data-* attributes
+-%>
+<span class="prev">
+  <%= linkToUnless(currentPage.isFirst(), raw(t("views.pagination.previous")), url, { rel: "prev", remote, data }) %>
+</span>

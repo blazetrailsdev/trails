@@ -172,6 +172,11 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
     collapse: ["generators/strong-migrations"],
     siblings: true,
   },
+  kaminari: {
+    root: "Kaminari",
+    collapse: ["generators/kaminari", "models", "activerecord", "actionview"],
+    siblings: true,
+  },
   warden: { root: "Warden", siblings: true },
   zeitwerk: { root: "Zeitwerk", siblings: true },
 };

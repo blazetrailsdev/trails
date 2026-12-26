@@ -66,7 +66,7 @@ export class Group {
 
   static async help(this: GroupClass, shell: Basic): Promise<void> {
     shell.say("Usage:");
-    shell.say(`  ${this.banner()}\n`);
+    shell.say(`  ${await this.banner()}\n`);
     shell.say();
     await this.classOptionsHelp(shell);
     const desc = await this.desc();
@@ -235,7 +235,7 @@ export class Group {
 
   static async printableCommands(this: GroupClass, ..._: unknown[]): Promise<string[][]> {
     const item: string[] = [];
-    item.push(this.banner());
+    item.push(await this.banner());
     const desc = await this.desc();
     item.push(rtest(desc) ? `# ${desc.replace(/\s+/g, " ")}` : "");
     return [item];
@@ -292,7 +292,7 @@ export class Group {
   }
 
   /** @internal */
-  static banner(this: GroupClass): string {
+  static banner(this: GroupClass): string | Promise<string> {
     return `${this.basename() ?? ""} ${this.selfCommand().formattedUsage(this, false)}`;
   }
 

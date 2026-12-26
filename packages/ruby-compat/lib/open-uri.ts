@@ -376,7 +376,20 @@ export const OpenURI = {
       const [user, pass] = options[":http_basic_authentication"] as [string, string];
       header["Authorization"] = `Basic ${btoa(`${user}:${pass}`)}`;
     }
-    const resp = await fetch(target.toString(), { headers: header, redirect: "manual" });
+    let resp: Response;
+    try {
+      resp = await fetch(target.toString(), { headers: header, redirect: "manual" });
+    } catch (error) {
+      // `Net::HTTP#connect` (`vendor/ruby/v3.3.11/lib/net/http.rb:1590-1606`) raises these.
+      const cause = (error as { cause?: unknown } | null)?.cause;
+      if (!(cause instanceof Error)) throw error;
+      if (/^UND_ERR_\w+_TIMEOUT$/.test(String((cause as { code?: unknown }).code))) {
+        const { Timeout } = await import("./timeout.js");
+        throw new Timeout.Error("execution expired");
+      }
+      const { _rsockSysFail } = await import("./socket.js");
+      throw _rsockSysFail(cause, target.host ?? "", target.port ?? "");
+    }
     const contentLengthProc = options[":content_length_proc"] as
       ((length: number | null) => unknown) | undefined;
     if (contentLengthProc != null && resp.ok) {
