@@ -229,6 +229,7 @@ describe("trails-parity", () => {
   private
     def book_params = params.require(:book).permit(:title, :sub_title, tags: [], meta: {}, author: [:name])
     def page_params = params.expect(page: [:body, notes: [[:text]]])
+    def shelf = params.require(:shelf).permit(*KEYS) + params.require(:user).permit(:name)
     def set_book; end
 end
 `,
@@ -247,6 +248,7 @@ end
   private bookParams() {
     return (this.params.require("book") as Parameters).permit("title", { tags: [], meta: {}, author: ["name"] });
   }
+  shelf() { return [this.params.require("shelf").permit("a"), user.permit("name")]; }
   private pageParams() { return this.params.expect({ page: ["body", { notes: [["text"]] }] }); }
 }
 `,
@@ -262,6 +264,7 @@ end
         "method BooksController#secret": "missing",
         "method BooksController#book_params": "matched",
         "method BooksController#page_params": "matched",
+        "method BooksController#shelf": "matched",
         "method BooksController#set_book": "missing",
         "filter before_action :set_book, only: [show, bulk_edit]": "matched",
         "filter before_action :check!, only: [show, bulk_edit]": "matched",
@@ -275,6 +278,8 @@ end
         "permitted key permit book[tags][]": "matched",
         "permitted key permit book[meta]{}": "matched",
         "permitted key permit book[author][name]": "matched",
+        "permitted key permit shelf[*]": "matched",
+        "permitted key permit user[name]": "matched",
         "permitted key permit page[body]": "matched",
         "permitted key permit page[notes][][text]": "matched",
       });

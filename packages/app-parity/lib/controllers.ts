@@ -1,5 +1,6 @@
 import * as ts from "typescript-5";
 import { rubyMethodToTsIgnoringSkip, snakeToCamel } from "./conventions.js";
+import { File } from "./sibling.js";
 
 export type Conditions = Record<string, string[] | null>;
 
@@ -199,13 +200,11 @@ export function matchFilters(ruby: readonly Filter[], port: readonly Filter[]): 
   });
 }
 
-function isSameKey(ruby: string, port: string): boolean {
-  const [a, b] = [ruby, port].map((key) => snakeToCamel(key));
-  const isUnder = (any: string, key: string): boolean =>
-    any.startsWith("*[") && key.endsWith(any.slice(1));
-  return a === b || isUnder(a, b) || isUnder(b, a);
+function isKeyMatch(pattern: string, key: string): boolean {
+  return File.fnmatch(pattern.replace(/[[\]{}]/g, "\\$&"), key);
 }
 
-export function isPermitted(key: string, permits: readonly string[]): boolean {
-  return permits.some((permit) => isSameKey(key, permit));
+export function isSameKey(ruby: string, port: string): boolean {
+  const [a, b] = [ruby, port].map((key) => snakeToCamel(key));
+  return a === b || isKeyMatch(a, b) || isKeyMatch(b, a);
 }

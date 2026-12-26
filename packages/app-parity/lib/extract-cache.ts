@@ -3,8 +3,6 @@ import { FILTER_MACROS } from "./controllers.js";
 import type { App } from "./load-config.js";
 import { Digest, Dir, File, getFs, getPath } from "./sibling.js";
 
-type Side = "ruby" | "ts";
-
 type Entry = [digest: string, extracted: unknown];
 
 export function filterMacros(levels: App["levels"]): string[] {
@@ -63,7 +61,7 @@ export class ExtractCache {
   }
 
   async fetch<T>(
-    side: Side,
+    side: "ruby" | "ts",
     sources: Readonly<Record<string, string>>,
     parse: (missed: Record<string, string>) => Promise<Record<string, T>> | Record<string, T>,
   ): Promise<Record<string, T>> {

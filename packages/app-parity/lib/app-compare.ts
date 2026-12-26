@@ -2,7 +2,7 @@ import * as ts from "typescript-5";
 import { SURFACES, type Surface } from "./config.js";
 import {
   filterName,
-  isPermitted,
+  isSameKey,
   matchFilters,
   tsFilters,
   type Filter,
@@ -61,9 +61,7 @@ interface RubyFile {
 
 type TsTests = Record<"titles" | "pending", string[]>;
 
-interface TsPort extends TsFilters {
-  members: TsMember[];
-}
+type TsPort = TsFilters & { members: TsMember[] };
 
 export type Kind =
   "action" | "filter" | "permitted key" | "method" | "template" | "partial" | "layout" | "helper";
@@ -226,7 +224,7 @@ function controllerItems(info: RubyFile, port: TsFilters): ItemResult[] {
       name: `permit ${name}`,
       line,
       kind: "permitted key",
-      status: isPermitted(name, port.permits) ? "matched" : "missing",
+      status: port.permits.some((p) => isSameKey(name, p)) ? "matched" : "missing",
     })),
   ];
 }

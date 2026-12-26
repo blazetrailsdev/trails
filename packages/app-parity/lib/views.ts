@@ -11,8 +11,6 @@ const TEMPLATE_EXTENSIONS: Readonly<Record<string, readonly string[]>> = {
 
 export const UNRENDERED_GEMS: Readonly<Record<string, string>> = {
   haml: "haml",
-  liquid: "liquid",
-  mjml: "mjml-rails",
   rabl: "rabl",
   slim: "slim",
 };
