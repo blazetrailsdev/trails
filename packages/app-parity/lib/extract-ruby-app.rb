@@ -25,8 +25,6 @@ class MacroCall
 
   def self.several?(name) = %i[delegate include].include?(name) || name.match?(CALLBACK) || name.match?(VALIDATION)
 
-  # The options the call passes, over the ones an enclosing with_options merges
-  # into it as ActiveSupport::OptionMerger does.
   def initialize(node, inherited = {})
     @macro = node.name
     @line = node.location.start_line
