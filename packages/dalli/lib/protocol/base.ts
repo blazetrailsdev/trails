@@ -94,13 +94,15 @@ function frame(
   if (flags.ttl != null && !flags.stale) {
     throw new ArgumentError("ttl requires stale: true");
   }
-  for (const [name, value] of Object.entries({ p_token: flags.pToken, l_token: flags.lToken })) {
-    if (value == null || value === "") continue;
-    if (typeof value !== "string") {
-      throw new ArgumentError(`${name} must be a String, got ${rbObjClassname(value)}`);
-    }
-    if (ROUTING_TOKEN_FORBIDDEN.test(value)) {
-      throw new ArgumentError(`${name} must not contain whitespace or control characters`);
+  if (flags.pToken != null || flags.lToken != null) {
+    for (const [name, value] of Object.entries({ p_token: flags.pToken, l_token: flags.lToken })) {
+      if (value == null || value === "") continue;
+      if (typeof value !== "string") {
+        throw new ArgumentError(`${name} must be a String, got ${rbObjClassname(value)}`);
+      }
+      if (ROUTING_TOKEN_FORBIDDEN.test(value)) {
+        throw new ArgumentError(`${name} must not contain whitespace or control characters`);
+      }
     }
   }
   if (flags.stale || flags.dropValue) {
@@ -1024,7 +1026,7 @@ export class Base {
         },
         () => this.raisePipelineClosed(),
       );
-      this._connectionManager["restoreTimeout"]();
+      if (this._connectionManager.sock === sock) this._connectionManager.restoreTimeout();
       if (drain) {
         await new Promise<void>((resolve) => {
           stopped?.addEventListener("abort", () => resolve());
