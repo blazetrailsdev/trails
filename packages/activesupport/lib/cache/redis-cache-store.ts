@@ -6,7 +6,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbCmpint } from "@blazetrails/ruby-compat/comparable";
 import { Gem } from "@blazetrails/ruby-compat/gem";
 import { Hash } from "@blazetrails/ruby-compat/hash";
-import { prepend, type Included } from "@blazetrails/ruby-compat/include";
+import { prepend, rbClassNewInstance, type Included } from "@blazetrails/ruby-compat/include";
 import { rbInspect, rbModName, rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { ActiveSupport } from "../namespaces.js";
@@ -27,6 +27,8 @@ type BuildRedisOptions = {
   redis?: RedisClient | (() => Redis | Distributed) | null;
   url?: string | string[] | null;
 } & Omit<RedisOptions, "url">;
+
+type RedisCacheStoreOptions = { errorHandler?: ErrorHandler | null } & StoreOptions;
 
 type ErrorHandler = (args: { method: string; returning: unknown; exception: unknown }) => void;
 
@@ -124,18 +126,46 @@ export class RedisCacheStore extends Store implements CacheStore {
 
   declare protected normalizeKey: (key: unknown, options?: StoreOptions) => Promise<string>;
 
-  readonly redis: RedisClient;
+  /** @internal */
+  private _redis!: RedisClient;
+  /** @internal */
+  private _redisOptions: BuildRedisOptions | null = null;
   private _errorHandler: ErrorHandler | null;
   private _supportsExpireNx?: boolean;
 
-  /**
-   * @inventedArm if — PERMANENT
-   * @inventedArm throw — PERMANENT
-   */
-  constructor({
+  get redis(): RedisClient {
+    return this._redis;
+  }
+
+  static new<T extends RedisCacheStore>(
+    this: { prototype: T },
+    options?: RedisCacheStoreOptions & { sentinels?: undefined },
+  ): T;
+  static new<T extends RedisCacheStore>(
+    this: { prototype: T },
+    options: RedisCacheStoreOptions,
+  ): T | Promise<T>;
+  static new(options: RedisCacheStoreOptions = {}): RedisCacheStore | Promise<RedisCacheStore> {
+    const store = rbClassNewInstance(this, options);
+    if (store._redisOptions !== null) {
+      const redis = this.buildRedis(store._redisOptions);
+      store._redisOptions = null;
+      if (redis instanceof Promise) {
+        return redis.then((dist) => {
+          store._redis = dist;
+          return store;
+        });
+      }
+      store._redis = redis;
+    }
+    return store;
+  }
+
+  /** @inventedArm if — PERMANENT */
+  protected constructor({
     errorHandler = DEFAULT_ERROR_HANDLER,
     ...redisOptions
-  }: { errorHandler?: ErrorHandler | null } & StoreOptions = {}) {
+  }: RedisCacheStoreOptions = {}) {
     const universalOptions: StoreOptions = {};
     for (const key of UNIVERSAL_OPTIONS) {
       if (Object.hasOwn(redisOptions, key)) {
@@ -156,19 +186,14 @@ export class RedisCacheStore extends Store implements CacheStore {
       !alreadyPool &&
       (poolOptions = (this.constructor as typeof RedisCacheStore).retrievePoolOptions(redisOptions))
     ) {
-      this.redis = new ConnectionPool<Redis | Distributed>(
+      this._redis = new ConnectionPool<Redis | Distributed>(
         poolOptions,
         () =>
           (this.constructor as typeof RedisCacheStore).buildRedis(redisOptions) as
             Redis | Distributed,
       );
     } else {
-      const { redis = null, url, sentinels } = redisOptions as BuildRedisOptions;
-      if (redis === null && Array.isArray(url) && url.length > 1 && sentinels !== undefined)
-        throw new ArgumentError("Redis::Distributed over sentinels requires a connection pool");
-      this.redis = (this.constructor as typeof RedisCacheStore).buildRedis(
-        redisOptions as BuildRedisOptions & { sentinels?: undefined },
-      );
+      this._redisOptions = redisOptions as BuildRedisOptions;
     }
     this._errorHandler = errorHandler;
   }

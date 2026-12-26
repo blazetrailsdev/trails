@@ -34,7 +34,7 @@ describe("when Redis is offline", () => {
 
   beforeEach(async () => {
     cache = await Cache.new();
-    store = new RedisCacheStore({ host: "127.0.0.1", port: 3333 });
+    store = RedisCacheStore.new({ host: "127.0.0.1", port: 3333 });
     await cache.setStore(store);
   });
 

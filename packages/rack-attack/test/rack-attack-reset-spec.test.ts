@@ -34,7 +34,7 @@ describe("Rack::Attack.reset!", () => {
   it.skip("should delete rack attack keys", () => {});
 
   it.runIf(REDIS_URL)("should delete rack attack keys", async () => {
-    const redisCacheStore = new RedisCacheStore({ url: REDIS_URL });
+    const redisCacheStore = RedisCacheStore.new({ url: REDIS_URL });
     const prefix = (await Attack.cache()).prefix;
     await redisCacheStore.write("key", "value");
     await redisCacheStore.write(`${prefix}::key`, "value");
@@ -47,7 +47,7 @@ describe("Rack::Attack.reset!", () => {
 
   describe("with a namespaced cache", () => {
     it.runIf(REDIS_URL)("should delete rack attack keys", async () => {
-      const redisCacheStore = new RedisCacheStore({ url: REDIS_URL, namespace: "ns" });
+      const redisCacheStore = RedisCacheStore.new({ url: REDIS_URL, namespace: "ns" });
       const prefix = (await Attack.cache()).prefix;
       await redisCacheStore.write("key", "value");
       await redisCacheStore.write(`${prefix}::key`, "value");

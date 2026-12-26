@@ -7,8 +7,8 @@ import { useSolidCache } from "./support/test-helper.js";
 describe("RailsCacheTest", () => {
   useSolidCache();
 
-  beforeAll(() => {
-    TopLevel.Trails!.cache = lookupStore(":solid_cache_store");
+  beforeAll(async () => {
+    TopLevel.Trails!.cache = await lookupStore(":solid_cache_store");
   });
 
   it("reads cache yml config", () => {

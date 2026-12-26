@@ -75,6 +75,57 @@ describe("BufferedIO reading large replies", () => {
     }
   });
 
+  it.each([
+    ["a segment of the body", 1_448],
+    ["its header alone", "$100000\r\n".length],
+  ])("reuses the buffer when the first chunk of a large reply is %s", async (_, split) => {
+    const replies = ["a", "b"].map((char) => char.repeat(100_000));
+    const chunks = replies.flatMap((reply) => {
+      const bytes = Buffer.from(`$100000\r\n${reply}\r\n`);
+      return [bytes.subarray(0, split), bytes.subarray(split, 50_000), bytes.subarray(50_000)];
+    });
+    chunks.push(Buffer.from("+OK\r\n"));
+    const io = new RubyConnection.BufferedIO(new ReplyIO(chunks), {
+      readTimeout: 1,
+      writeTimeout: 1,
+    });
+    const allocUnsafe = vi.spyOn(Buffer, "allocUnsafe");
+    try {
+      for (const reply of replies) {
+        expect(await io.getbyte()).toBe("$".charCodeAt(0));
+        expect(await io.readChomp(Number(await io.getsInteger()))).toBe(reply);
+      }
+      expect(allocUnsafe).toHaveBeenCalledTimes(1);
+      expect(await io.getsChomp()).toBe("+OK");
+      expect((io as unknown as { _grown: Buffer | null })._grown).toBeNull();
+    } finally {
+      allocUnsafe.mockRestore();
+    }
+  });
+
+  it.each([
+    ["whole", ["$2\r\nhi\r\n"]],
+    ["in two chunks", ["$2\r\n", "hi\r\n"]],
+    ["cut inside its body", ["$2\r\nh", "i\r\n"]],
+  ])("drops the buffer of a large reply once a small one arrives %s", async (_, small) => {
+    const large = Buffer.from(`$100000\r\n${"a".repeat(100_000)}\r\n`);
+    const chunks = [large.subarray(0, 4096), large.subarray(4096)];
+    chunks.push(...small.map((chunk) => Buffer.from(chunk)));
+    const io = new RubyConnection.BufferedIO(new ReplyIO(chunks), {
+      readTimeout: 1,
+      writeTimeout: 1,
+    });
+    const held = () => (io as unknown as { _grown: Buffer | null })._grown?.length ?? 0;
+    const read = async () => {
+      await io.getbyte();
+      return await io.readChomp(Number(await io.getsInteger()));
+    };
+    expect((await read()).length).toBe(100_000);
+    expect(held()).toBeGreaterThanOrEqual(100_000);
+    expect(await read()).toBe("hi");
+    expect(held()).toBeLessThan(100);
+  });
+
   it("drops the buffer of a large reply once smaller ones follow", async () => {
     const replies = [100_000, 8_000, 8_000, 10].map((size) => "a".repeat(size));
     const chunks = replies.flatMap((reply) => {

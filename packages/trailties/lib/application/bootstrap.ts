@@ -140,7 +140,7 @@ Bootstrap.initializer<BootstrapHost>("initialize_cache", { group: "all" }, async
     ) {
       await TopLevel.ActiveSupport!.loadPath["active_support/message_pack"]();
     }
-    TopLevel.Trails!.cache = lookupStore(this.config.cacheStore);
+    TopLevel.Trails!.cache = await lookupStore(this.config.cacheStore);
 
     if (rbObjRespondTo(TopLevel.Trails!.cache, "middleware")) {
       this.config.middleware!.insertBefore(

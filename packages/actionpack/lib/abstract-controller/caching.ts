@@ -2,6 +2,8 @@
 
 import { expandCacheKey, lookupStore } from "@blazetrails/activesupport/cache";
 import { Autoload, classAttribute, Concern, extend, include } from "@blazetrails/activesupport";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Fragments } from "./caching/fragments.js";
 import type { CacheOptions, CacheStore, Configuration, Extended } from "@blazetrails/activesupport";
 
@@ -35,7 +37,14 @@ export const ConfigMethods = {
   },
 
   set cacheStore(store: LookupStoreArgument) {
-    this.config().cacheStore = lookupStore(store);
+    const cacheStore = lookupStore(store);
+    if (cacheStore instanceof Promise) {
+      new Thread(() => cacheStore);
+      throw new RuntimeError(
+        "cacheStore= cannot wait for a store whose build is async; assign `await lookupStore(store)`",
+      );
+    }
+    this.config().cacheStore = cacheStore;
   },
 
   /** @internal */
