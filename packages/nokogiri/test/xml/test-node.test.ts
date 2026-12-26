@@ -81,6 +81,9 @@ describe("TestNode", () => {
       expect(nodeset.first()!.document).toBeExactInstanceOf(HTML4.Document);
     });
 
+    // PERMANENT-SKIP: upstream (vendor/nokogiri/v1.19.7/test/xml/test_node.rb:150), "libxml2 2.14.0 no longer raises this error"
+    it.skip("node context parsing of malformed html fragment without recover is not corrected", () => {});
+
     it("node context parsing of malformed xml fragment uses the right class to recover", () => {
       const doc = Document.parse("<root><body><div></div></body></root>");
       const contextNode = doc.atCss("div")!;
