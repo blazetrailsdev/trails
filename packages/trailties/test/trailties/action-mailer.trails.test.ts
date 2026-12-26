@@ -1,5 +1,17 @@
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { describe, it, expect } from "vitest";
 import { ActionMailer } from "@blazetrails/actionmailer";
+import { RouteSet } from "@blazetrails/actionpack";
+import {
+  ActiveSupport,
+  Deprecators,
+  MemoryStore,
+  resetLoadHooks,
+  runLoadHooks,
+  TopLevel,
+} from "@blazetrails/activesupport";
+import { Configuration } from "../../lib/application/configuration.js";
+import { runTrailtieInitializers } from "../support/trailtie-initializers.js";
 import { Trailtie as BaseTrailtie } from "../../lib/trailtie.js";
 import { Trailtie } from "../../lib/trailties/action-mailer.js";
 
@@ -26,5 +38,46 @@ describe("ActionMailer::Railtie class body", () => {
       "action_mailer.compile_config_methods",
       "action_mailer.base",
     ]);
+  });
+});
+
+describe("ActionMailer::Railtie action_mailer.set_configs", () => {
+  it("waits for a cache store whose build is async", async () => {
+    class SlowStore extends MemoryStore {
+      protected constructor() {
+        super();
+      }
+
+      static async new(): Promise<SlowStore> {
+        return new SlowStore();
+      }
+    }
+    const cache = ActiveSupport.Cache as Record<string, unknown>;
+    const options = Trailtie.config.actionMailer;
+    const saved = options.toH();
+    const root = TopLevel.Trails!.root;
+    const routes = new RouteSet();
+    cache.SlowStore = SlowStore;
+    resetLoadHooks();
+    try {
+      TopLevel.Trails!.root = () => new Pathname("/app");
+      options.cacheStore = [":slow_store"];
+      class SlowStoreMailer extends ActionMailer.Base {}
+      await runTrailtieInitializers(Trailtie, {
+        deprecators: new Deprecators(),
+        routes: () => routes,
+        config: new Configuration(new Pathname("/app")),
+      });
+      runLoadHooks("action_mailer", SlowStoreMailer);
+      expect((SlowStoreMailer as unknown as { cacheStore: unknown }).cacheStore).toBeInstanceOf(
+        SlowStore,
+      );
+    } finally {
+      delete cache.SlowStore;
+      TopLevel.Trails!.root = root;
+      options.clear();
+      options.update(saved);
+      resetLoadHooks();
+    }
   });
 });

@@ -2,6 +2,7 @@ import "../constants.trailties-action-mailer.generated.js";
 import { Trails } from "../trails.js";
 import "./active-job.js";
 import { constantize, include, onLoad, OrderedOptions, TopLevel } from "@blazetrails/activesupport";
+import { lookupStore } from "@blazetrails/activesupport/cache";
 import { AbstractController, ActionDispatch } from "@blazetrails/actionpack";
 import type { Base } from "@blazetrails/actionmailer";
 import { ActionMailer } from "@blazetrails/actionmailer/namespaces";
@@ -75,6 +76,7 @@ export class Trailtie extends BaseTrailtie {
         options.showPreviews = TopLevel.Trails!.env.isDevelopment();
       }
       options.cacheStore ??= TopLevel.Trails!.cache;
+      if (options.cacheStore != null) options.cacheStore = await lookupStore(options.cacheStore);
       options.previewPaths = [
         ...new Set([...options.previewPaths, `${TopLevel.Trails!.root()}/test/mailers/previews`]),
       ];

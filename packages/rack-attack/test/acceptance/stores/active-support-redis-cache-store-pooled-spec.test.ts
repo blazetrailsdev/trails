@@ -12,7 +12,7 @@ describe.runIf(REDIS_URL)(
   "ActiveSupport::Cache::RedisCacheStore (pooled) as a cache backend",
   () => {
     beforeEach(async () => {
-      await (await Attack.cache()).setStore(new RedisCacheStore({ url: REDIS_URL, pool: true }));
+      await (await Attack.cache()).setStore(RedisCacheStore.new({ url: REDIS_URL, pool: true }));
     });
 
     afterEach(async () => {

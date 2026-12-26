@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { MemoryStore, Notifications } from "@blazetrails/activesupport";
+import { ActiveSupport, MemoryStore, Notifications } from "@blazetrails/activesupport";
 
 import { Base as ActionViewBase, type CacheHelperHost } from "@blazetrails/actionview";
 
@@ -58,6 +58,34 @@ describe("AbstractController::Caching included into ActionController::Base", () 
     expect((new ExtendedController() as unknown as { cacheStore: unknown }).cacheStore).toBe(
       cls.cacheStore,
     );
+  });
+
+  it("refuses a cache store whose build it would have to wait for", async () => {
+    class SlowStore extends MemoryStore {
+      protected constructor() {
+        super();
+      }
+
+      static async new(): Promise<SlowStore> {
+        return new SlowStore();
+      }
+    }
+    const cache = ActiveSupport.Cache as Record<string, unknown>;
+    cache.SlowStore = SlowStore;
+    try {
+      class AwaitedController extends Base {}
+      const controller = new AwaitedController() as unknown as {
+        cacheStore: unknown;
+        setCacheStore(store: unknown): Promise<void>;
+      };
+      expect(() => (controller.cacheStore = ":slow_store")).toThrow(
+        "cacheStore= cannot wait for a store whose build is async",
+      );
+      await controller.setCacheStore(":slow_store");
+      expect(controller.cacheStore).toBeInstanceOf(SlowStore);
+    } finally {
+      delete cache.SlowStore;
+    }
   });
 
   it("instruments read_fragment / write_fragment when a template caches", async () => {

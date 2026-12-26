@@ -19,15 +19,26 @@ export type { CacheLogger, StoreOptions } from "./cache/store.js";
 export { DeserializationError } from "./cache/deserialization-error.js";
 export { Entry } from "./cache/entry.js";
 
-export function lookupStore(store?: unknown, ...parameters: unknown[]): CacheStore {
+type StoreClass =
+  | (new (...args: any[]) => CacheStore)
+  | { new: (...args: any[]) => CacheStore | Promise<CacheStore> };
+
+export function lookupStore(store?: CacheStore | null): CacheStore;
+export function lookupStore(
+  store?: unknown,
+  ...parameters: unknown[]
+): CacheStore | Promise<CacheStore>;
+/** @inventedArm if — PERMANENT */
+export function lookupStore(
+  store?: unknown,
+  ...parameters: unknown[]
+): CacheStore | Promise<CacheStore> {
   if (typeof store === "string" && store.startsWith(":")) {
     const extracted = extractOptionsBang(parameters);
     const options = extracted instanceof OrderedOptions ? extracted.toH() : extracted;
-    const rest = parameters;
-    return new (retrieveStoreClass(store))(
-      ...rest,
-      ...(Object.keys(options).length === 0 ? [] : [options]),
-    );
+    const klass = retrieveStoreClass(store);
+    const args = [...parameters, ...(Object.keys(options).length === 0 ? [] : [options])];
+    return "new" in klass ? klass.new(...args) : new klass(...args);
   }
   if (Array.isArray(store)) {
     return lookupStore(...(store as unknown[]));
@@ -73,16 +84,14 @@ function retrieveCacheKey(key: unknown): string {
 }
 
 /** @internal */
-function retrieveStoreClass(store: string): new (...args: any[]) => CacheStore {
+function retrieveStoreClass(store: string): StoreClass {
   if (!Object.hasOwn(ActiveSupport.Cache, camelize(store.slice(1)))) {
     const e = new LoadError(`cannot load such file -- active_support/cache/${store.slice(1)}`);
     throw new RuntimeError(
       `Could not find cache store adapter for ${store.slice(1)} (${e.message})`,
     );
   }
-  return constGet(ActiveSupport.Cache, camelize(store.slice(1))) as new (
-    ...args: any[]
-  ) => CacheStore;
+  return constGet(ActiveSupport.Cache, camelize(store.slice(1))) as StoreClass;
 }
 
 Object.assign(ActiveSupport.Cache, {
