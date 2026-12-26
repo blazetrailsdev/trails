@@ -1,5 +1,5 @@
 import { ActionDispatch, type Request } from "@blazetrails/actionpack";
-import { isBlank, isPresent } from "@blazetrails/activesupport";
+import { compactBlank, isBlank } from "@blazetrails/activesupport";
 import { Response, type RackApp, type RackEnv, type RackResponse } from "@blazetrails/rack";
 import { hashAref, hashAset, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { constDefined } from "@blazetrails/ruby-compat/include";
@@ -46,7 +46,7 @@ export class InertiaRailsRequest {
       hashAset(
         headers,
         "vary",
-        [hashAref(headers, "vary"), "Precognition"].filter(isPresent).join(", "),
+        compactBlank([hashAref(headers, "vary"), "Precognition"]).join(", "),
       );
     }
 

@@ -61,8 +61,8 @@ describe("Inertia configuration", () => {
     });
 
     describe("with environment variables", () => {
-      it("always prioritizes initialized variables", () => {
-        withEnv(
+      it("always prioritizes initialized variables", async () => {
+        await withEnv(
           {
             INERTIA_SSR_ENABLED: "true",
             INERTIA_SSR_URL: "http://env-ssr-url:1234",
@@ -82,8 +82,8 @@ describe("Inertia configuration", () => {
         );
       });
 
-      it("respects environment variables when merging defaults", () => {
-        withEnv({ INERTIA_SSR_ENABLED: "true" }, () => {
+      it("respects environment variables when merging defaults", async () => {
+        await withEnv({ INERTIA_SSR_ENABLED: "true" }, () => {
           const config = Configuration.default();
           config.deepMergeSharedData = true;
           const controllerConfig = new Configuration({ ssrUrl: "http://ssr-url:1234" });
@@ -102,8 +102,8 @@ describe("Inertia configuration", () => {
         }).toThrow(/Invalid xsrf_cookie_refresh/);
       });
 
-      it("raises for invalid INERTIA_XSRF_COOKIE_REFRESH env values when read", () => {
-        withEnv({ INERTIA_XSRF_COOKIE_REFRESH: "garbage" }, () => {
+      it("raises for invalid INERTIA_XSRF_COOKIE_REFRESH env values when read", async () => {
+        await withEnv({ INERTIA_XSRF_COOKIE_REFRESH: "garbage" }, () => {
           const config = Configuration.default();
           return expect(() => {
             // eslint-disable-next-line @typescript-eslint/no-unused-expressions

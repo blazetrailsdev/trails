@@ -5,8 +5,8 @@ import { withEnv } from "../../support/helper-module.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 
 describe("InertiaRails::Devtools::Config", () => {
-  it("reads its scalar settings from the environment", () => {
-    withEnv(
+  it("reads its scalar settings from the environment", async () => {
+    await withEnv(
       {
         INERTIA_DEVTOOLS_ENABLED: "true",
         INERTIA_DEVTOOLS_LIMIT: "5",
@@ -21,19 +21,22 @@ describe("InertiaRails::Devtools::Config", () => {
     );
   });
 
-  it("refuses a retention setting that is not a number", () => {
-    withEnv({ INERTIA_DEVTOOLS_TTL: "abc" }, () =>
+  it("refuses a retention setting that is not a number", async () => {
+    await withEnv({ INERTIA_DEVTOOLS_TTL: "abc" }, () =>
       expect(() => {
         new Devtools.Config();
       }).toThrow(ArgumentError),
     );
   });
 
-  it("takes callables and lists only from code", () => {
-    withEnv({ INERTIA_DEVTOOLS_AUTHORIZE: "true", INERTIA_DEVTOOLS_EXCEPT: "admin/*" }, () => {
-      const config = new Devtools.Config();
-      expect(config.authorize).toBeNull();
-      return expect(config.except).toEqual([]);
-    });
+  it("takes callables and lists only from code", async () => {
+    await withEnv(
+      { INERTIA_DEVTOOLS_AUTHORIZE: "true", INERTIA_DEVTOOLS_EXCEPT: "admin/*" },
+      () => {
+        const config = new Devtools.Config();
+        expect(config.authorize).toBeNull();
+        return expect(config.except).toEqual([]);
+      },
+    );
   });
 });

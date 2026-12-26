@@ -1,3 +1,4 @@
+import "../constants.scaffold-template-base.generated.js";
 import {
   dasherize,
   include,

@@ -1,3 +1,4 @@
+import "../../../constants.inertia-tw-templates-scaffold-scaffold-generator.generated.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { ScaffoldTemplateBase } from "../../scaffold-template-base.js";
 

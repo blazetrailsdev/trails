@@ -1,3 +1,4 @@
+import "../../../constants.inertia-install-install-generator.generated.js";
 import { include, moduleParentName, titleize, type Included } from "@blazetrails/activesupport";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";

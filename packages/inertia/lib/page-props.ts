@@ -10,8 +10,7 @@ import type { OptionalProp } from "./optional-prop.js";
 import type { ScrollProp } from "./scroll-prop.js";
 
 /** @noRailsEquivalent PERMANENT */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface InertiaPages {}
+export interface InertiaPages {} // eslint-disable-line @typescript-eslint/no-empty-object-type
 
 /** @noRailsEquivalent PERMANENT */
 export type Deferred<T> = T | undefined;

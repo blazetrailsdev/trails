@@ -47,10 +47,14 @@ type Base = InstanceType<typeof ActionController.Base>;
 
 export interface ControllerHost extends Omit<Base, "constructor"> {
   constructor: ControllerClassHost;
+  /** @internal */
   _inertiaShared?: Shared[];
+  /** @internal */
   _inertiaInstanceProps?: boolean;
+  /** @internal */
   _inertiaSkipProps?: string[];
-  _inertiaMetaTags?: MetaTagBuilder;
+  /** @internal */
+  _inertiaMeta?: MetaTagBuilder;
   forgeryProtectionVerificationStrategy?: unknown;
 }
 
@@ -173,7 +177,7 @@ export const Controller = {
   },
 
   inertiaMeta(this: ControllerInstance): MetaTagBuilder {
-    return (this._inertiaMetaTags ??= new MetaTagBuilder());
+    return (this._inertiaMeta ??= new MetaTagBuilder());
   },
 
   /** @internal */

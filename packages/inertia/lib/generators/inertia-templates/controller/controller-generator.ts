@@ -1,3 +1,4 @@
+import "../../../constants.inertia-templates-controller-controller-generator.generated.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { ControllerTemplateBase } from "../../controller-template-base.js";
 

@@ -1,3 +1,4 @@
+import "../constants.controller-template-base.generated.js";
 import { dasherize, include, underscore, type Included } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { File } from "@blazetrails/ruby-compat/file";

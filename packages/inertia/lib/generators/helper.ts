@@ -1,3 +1,4 @@
+import "../constants.helper.generated.js";
 import { camelize } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { TopLevel } from "@blazetrails/ruby-compat/object";

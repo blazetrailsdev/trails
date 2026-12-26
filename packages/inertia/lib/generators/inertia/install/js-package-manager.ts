@@ -1,3 +1,4 @@
+import "../../../constants.inertia-install-js-package-manager.generated.js";
 import { isPresent } from "@blazetrails/activesupport";
 import type { InstallGenerator } from "./install-generator.js";
 

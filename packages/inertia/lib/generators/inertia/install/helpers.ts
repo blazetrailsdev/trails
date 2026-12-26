@@ -1,3 +1,4 @@
+import "../../../constants.inertia-install-helpers.generated.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { constDefined, defineModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";

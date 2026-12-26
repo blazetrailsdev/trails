@@ -1,3 +1,4 @@
+import "../../../constants.inertia-scaffold-controller-scaffold-controller-generator.generated.js";
 import {
   dasherize,
   include,

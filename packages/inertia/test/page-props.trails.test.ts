@@ -30,13 +30,13 @@ type Render = ApplicationController["render"];
 const users: User[] = [];
 const feed: string[] = [];
 const stats = { total: 1 };
-const typeOnly = (_block: (render: Render) => void) => undefined;
+const typeOnly = (_block: (render: Render) => Promise<void>) => undefined;
 
 describe("InertiaPages", () => {
   it("accepts a registered page's props as values, blocks and prop objects", () => {
-    typeOnly((render) => {
-      void render({ inertia: "PageProps/Index", props: { users, feed, stats } });
-      void render({
+    typeOnly(async (render) => {
+      await render({ inertia: "PageProps/Index", props: { users, feed, stats } });
+      await render({
         inertia: "PageProps/Index",
         props: {
           users: () => users,
@@ -49,20 +49,20 @@ describe("InertiaPages", () => {
   });
 
   it("rejects a missing or mistyped prop", () => {
-    typeOnly((render) => {
+    typeOnly(async (render) => {
       // @ts-expect-error `users` is missing
-      void render({ inertia: "PageProps/Index", props: { feed, stats } });
+      await render({ inertia: "PageProps/Index", props: { feed, stats } });
       // @ts-expect-error `props` is missing
-      void render({ inertia: "PageProps/Index" });
+      await render({ inertia: "PageProps/Index" });
       // @ts-expect-error `users` is not a list of users
-      void render({ inertia: "PageProps/Index", props: { users: "none", feed, stats } });
+      await render({ inertia: "PageProps/Index", props: { users: "none", feed, stats } });
       // @ts-expect-error the block answers the wrong type
-      void render({
+      await render({
         inertia: "PageProps/Index",
         props: { users: () => [1], feed, stats },
       });
       // @ts-expect-error a deferred prop has the wrong type
-      void render({
+      await render({
         inertia: "PageProps/Index",
         props: { users, feed, stats: InertiaRails.defer(() => ({ total: "1" })) },
       });
@@ -70,12 +70,12 @@ describe("InertiaPages", () => {
   });
 
   it("leaves an unregistered page untyped", () => {
-    typeOnly((render) => {
-      void render({ inertia: "PageProps/Other", props: { anything: 1 } });
-      void render({ inertia: "PageProps/Other" });
-      void render({ inertia: { users: 1 } });
-      void render({ inertia: true });
-      void render({ json: { id: 1 } });
+    typeOnly(async (render) => {
+      await render({ inertia: "PageProps/Other", props: { anything: 1 } });
+      await render({ inertia: "PageProps/Other" });
+      await render({ inertia: { users: 1 } });
+      await render({ inertia: true });
+      await render({ json: { id: 1 } });
     });
   });
 

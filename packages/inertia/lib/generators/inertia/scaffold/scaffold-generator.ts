@@ -1,3 +1,4 @@
+import "../../../constants.inertia-scaffold-scaffold-generator.generated.js";
 import { ResourceGenerator } from "@blazetrails/trailties/generators";
 
 export class ScaffoldGenerator extends ResourceGenerator {

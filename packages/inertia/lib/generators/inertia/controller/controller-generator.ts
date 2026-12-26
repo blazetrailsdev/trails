@@ -1,3 +1,4 @@
+import "../../../constants.inertia-controller-controller-generator.generated.js";
 import { include, type Included } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { ControllerGenerator as TrailsControllerGenerator } from "@blazetrails/trailties/generators";

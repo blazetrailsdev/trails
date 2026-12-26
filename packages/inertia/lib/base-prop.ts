@@ -8,6 +8,10 @@ export type PropBlock<T = unknown> = (this: any, controller: any) => T | Promise
 export type PropOptions = Record<string, unknown>;
 
 export class BaseProp<T = unknown> {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   declare readonly _type: T;
   /** @internal */
   protected _block: PropBlock<T> | null;
