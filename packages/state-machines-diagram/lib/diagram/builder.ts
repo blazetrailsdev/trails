@@ -163,7 +163,7 @@ export class Builder {
 
   /** @internal */
   private addState(state: State): void {
-    const id = Builder.stateId(state.name);
+    const id = (this.constructor as typeof Builder).stateId(state.name);
     const label = this.labelOf(state, Labels.stateText(state.name));
     this.diagram!.addState({ id, label: this.diagramText(label) });
 
@@ -187,8 +187,8 @@ export class Builder {
     const label = this.labelOf(event, event.name);
 
     const transition = this.diagram!.addTransition({
-      sourceStateId: Builder.stateId(from),
-      targetStateId: Builder.stateId(to),
+      sourceStateId: (this.constructor as typeof Builder).stateId(from),
+      targetStateId: (this.constructor as typeof Builder).stateId(to),
       label: this.diagramText(label),
       guard: this.diagramText(Labels.guardExpression(conditions)),
       action: this.diagramText(Labels.actionList(sequence)),

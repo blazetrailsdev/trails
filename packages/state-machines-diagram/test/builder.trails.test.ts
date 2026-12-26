@@ -55,6 +55,7 @@ describe("StateMachines::Diagram::Labels", () => {
       "lambda",
     ]);
     expect(() => Labels.conditionTokens([0])).toThrow(ArgumentError);
+    expect(() => Labels.conditionTokens([{}])).toThrow("is not a condition the core can evaluate");
     expect(Labels.conditionTokens(false)).toEqual([]);
   });
 
