@@ -1028,7 +1028,7 @@ export class Base {
         },
         () => this.raisePipelineClosed(),
       );
-      this._connectionManager.restoreTimeout();
+      this._connectionManager["restoreTimeout"]();
       if (drain) {
         await new Promise<void>((resolve) => {
           stopped?.addEventListener("abort", () => resolve());

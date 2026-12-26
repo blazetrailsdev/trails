@@ -47,7 +47,7 @@ describe("routing tokens (p_token / l_token) passthrough", () => {
         const [value, cas] = await dc.getCas("rtk", ROUTING_OPTS);
 
         expect(value).toBe("val");
-        expect(cas).toBeGreaterThan(0);
+        expect(cas > 0).toBeTruthy();
       });
     });
 

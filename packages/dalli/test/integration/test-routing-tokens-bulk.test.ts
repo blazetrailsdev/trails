@@ -75,7 +75,7 @@ describe("routing tokens (p_token / l_token) passthrough -- bulk operations", ()
         const result = await dc.getMultiCas(["a"], { reqOptions: BULK_ROUTING_OPTS });
 
         expect(result!.get("a")![0]).toBe("va");
-        expect(result!.get("a")![1]).toBeGreaterThan(0);
+        expect(result!.get("a")![1] > 0).toBeTruthy();
       });
     });
 
