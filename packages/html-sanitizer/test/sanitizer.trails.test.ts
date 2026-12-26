@@ -19,8 +19,8 @@ describe("HTML4FullSanitizer", () => {
     expect(fullSanitize(undefined)).toBeNull();
   });
 
-  test("keeps script contents as text", () => {
-    expect(fullSanitize("hi <script>alert(1)</script> bye")).toBe("hi alert(1) bye");
+  test("drops script contents, which libxml2 parses as CDATA", () => {
+    expect(fullSanitize("hi <script>alert(1)</script> bye")).toBe("hi  bye");
   });
 });
 

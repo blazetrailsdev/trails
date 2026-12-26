@@ -8,6 +8,8 @@ import {
   TextBehavior,
 } from "./loofah/concerns.js";
 import { Elements } from "./loofah/elements.js";
+import { Document as Html4Document } from "./loofah/html4/document.js";
+import { DocumentFragment as Html4DocumentFragment } from "./loofah/html4/document-fragment.js";
 import { Document as Html5Document } from "./loofah/html5/document.js";
 import { DocumentFragment as Html5DocumentFragment } from "./loofah/html5/document-fragment.js";
 import { LibxmlWorkarounds } from "./loofah/html5/libxml2-workarounds.js";
@@ -24,6 +26,8 @@ interface LoofahModule {
   Scrubber: typeof Scrubber;
   ScrubberNotFound: typeof ScrubberNotFound;
   Elements: typeof Elements;
+  HTML4: { Document: typeof Html4Document; DocumentFragment: typeof Html4DocumentFragment };
+  HTML: LoofahModule["HTML4"];
   HTML5: {
     SafeList: typeof SafeList;
     Scrub: typeof Scrub;
@@ -37,16 +41,43 @@ interface LoofahModule {
   HtmlDocumentBehavior: typeof HtmlDocumentBehavior;
   HtmlFragmentBehavior: typeof HtmlFragmentBehavior;
   Scrubbers: typeof Scrubbers;
-  html4Fragment(string: string): Html5DocumentFragment;
+  html4Document(...args: Parameters<typeof Html4Document.parse>): Html4Document;
+  html4Fragment(...args: Parameters<typeof Html4DocumentFragment.parse>): Html4DocumentFragment;
+  scrubHtml4Document(stringOrIo: string, method: unknown): Html4Document;
+  scrubHtml4Fragment(stringOrIo: string, method: unknown): Html4DocumentFragment;
   html5Document(...args: Parameters<typeof Html5Document.parse>): Html5Document;
   html5Fragment(...args: Parameters<typeof Html5DocumentFragment.parse>): Html5DocumentFragment;
   scrubHtml5Document(stringOrIo: string, method: unknown): Html5Document;
   scrubHtml5Fragment(stringOrIo: string, method: unknown): Html5DocumentFragment;
+  document: LoofahModule["html4Document"];
+  fragment: LoofahModule["html4Fragment"];
+  scrubDocument: LoofahModule["scrubHtml4Document"];
+  scrubFragment: LoofahModule["scrubHtml4Fragment"];
   xmlFragment(tags: string | null): XmlDocumentFragment;
   scrubXmlFragment(stringOrIo: string, method: unknown): XmlDocumentFragment;
   removeExtraneousWhitespace(string: string): string;
   XML: { Document: typeof XmlDocument; DocumentFragment: typeof XmlDocumentFragment };
   Helpers?: typeof Helpers;
+}
+
+const HTML4 = { Document: Html4Document, DocumentFragment: Html4DocumentFragment };
+
+function html4Document(...args: Parameters<typeof Html4Document.parse>): Html4Document {
+  return Loofah.HTML4.Document.parse(...args);
+}
+
+function html4Fragment(
+  ...args: Parameters<typeof Html4DocumentFragment.parse>
+): Html4DocumentFragment {
+  return Loofah.HTML4.DocumentFragment.parse(...args);
+}
+
+function scrubHtml4Document(stringOrIo: string, method: unknown): Html4Document {
+  return Loofah.HTML4.Document.parse(stringOrIo).scrubBang(method);
+}
+
+function scrubHtml4Fragment(stringOrIo: string, method: unknown): Html4DocumentFragment {
+  return Loofah.HTML4.DocumentFragment.parse(stringOrIo).scrubBang(method);
 }
 
 export const Loofah: LoofahModule = {
@@ -57,6 +88,8 @@ export const Loofah: LoofahModule = {
   Scrubber,
   ScrubberNotFound,
   Elements,
+  HTML4,
+  HTML: HTML4,
   HTML5: { SafeList, Scrub, Document: Html5Document, DocumentFragment: Html5DocumentFragment },
   LibxmlWorkarounds,
   MetaHelpers,
@@ -67,10 +100,10 @@ export const Loofah: LoofahModule = {
   Scrubbers,
   XML: { Document: XmlDocument, DocumentFragment: XmlDocumentFragment },
 
-  /** @missingRailsCall parse — CONVERGEABLE html-sanitizer-parser-concerns */
-  html4Fragment(string: string): Html5DocumentFragment {
-    return Loofah.HTML5.DocumentFragment.parse(string);
-  },
+  html4Document,
+  html4Fragment,
+  scrubHtml4Document,
+  scrubHtml4Fragment,
 
   html5Document(...args: Parameters<typeof Html5Document.parse>): Html5Document {
     return Loofah.HTML5.Document.parse(...args);
@@ -87,6 +120,11 @@ export const Loofah: LoofahModule = {
   scrubHtml5Fragment(stringOrIo: string, method: unknown): Html5DocumentFragment {
     return Loofah.HTML5.DocumentFragment.parse(stringOrIo).scrubBang(method);
   },
+
+  document: html4Document,
+  fragment: html4Fragment,
+  scrubDocument: scrubHtml4Document,
+  scrubFragment: scrubHtml4Fragment,
 
   xmlFragment(tags: string | null): XmlDocumentFragment {
     return XmlDocumentFragment.parse(tags);

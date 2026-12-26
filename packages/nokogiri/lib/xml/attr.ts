@@ -1,8 +1,8 @@
-import { parse5PointerId } from "./node/parse5.js";
-import { XML } from "../namespaces.js";
+import { isParse5Node, parse5PointerId } from "./node/parse5.js";
+import { Nokogiri, XML } from "../namespaces.js";
 import { Namespace } from "./namespace.js";
 import type { Document } from "./document.js";
-import { Node } from "./node.js";
+import { Node, nodeCaches, nokoXmlDocumentPinNode } from "./node.js";
 
 interface AttrStruct {
   readonly name: string;
@@ -53,7 +53,7 @@ export class Attr extends Node {
     return this._node.value;
   }
 
-  set content(value: string) {
+  set content(value: string | null) {
     this.value = value;
   }
 
@@ -61,8 +61,37 @@ export class Attr extends Node {
     return this.content;
   }
 
-  set value(value: string) {
-    this._node.value = value;
+  set value(content: string | null) {
+    if (isParse5Node(this._node)) {
+      this._node.value = content as string;
+      return;
+    }
+    const libxml = Nokogiri.LibXml2!;
+    const attr = this.pointerId;
+
+    let cur = libxml.XmlTreeCommonStruct.children(attr);
+    while (cur) {
+      const next = libxml.XmlTreeCommonStruct.next(cur);
+      if (nodeCaches.get(this.document as object)?.has(cur)) {
+        libxml.xmlUnlinkNode(cur);
+        nokoXmlDocumentPinNode(cur, this.document);
+      }
+      cur = next;
+    }
+
+    if (content == null) {
+      libxml.xmlNodeSetContent(attr, "");
+    } else {
+      const value = this.encodeSpecialChars(content);
+
+      if (value.length === 0) {
+        libxml.xmlNodeSetContent(attr, "");
+
+        libxml.xmlAddChild(attr, libxml.xmlNewDocText(libxml.XmlTreeCommonStruct.doc(attr), value));
+      } else {
+        libxml.xmlNodeSetContent(attr, value);
+      }
+    }
   }
 
   /**

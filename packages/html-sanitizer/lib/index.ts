@@ -32,6 +32,8 @@ export {
   Whitewash,
 } from "./loofah/scrubbers.js";
 export { ClassMethods, FullSanitizer, Helpers, SafeListSanitizer } from "./loofah/helpers.js";
+export { Document as Html4Document } from "./loofah/html4/document.js";
+export { DocumentFragment as Html4DocumentFragment } from "./loofah/html4/document-fragment.js";
 export { Document as Html5Document } from "./loofah/html5/document.js";
 export { DocumentFragment as Html5DocumentFragment } from "./loofah/html5/document-fragment.js";
 export { Document } from "./loofah/xml/document.js";

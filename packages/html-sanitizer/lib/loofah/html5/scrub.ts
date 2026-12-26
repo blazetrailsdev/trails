@@ -1,11 +1,11 @@
 import { CGI } from "@blazetrails/ruby-compat/cgi";
-import { VersionInfo, type Html5Document, type Html5Node } from "@blazetrails/nokogiri";
+import { VersionInfo, type Document, type Node } from "@blazetrails/nokogiri";
 
 import { Crass, type Node as CrassNode } from "@blazetrails/crass";
 import { LibxmlWorkarounds } from "./libxml2-workarounds.js";
 import { SafeList } from "./safelist.js";
 
-type Attr = Html5Node["attributeNodes"][number];
+type Attr = Node["attributeNodes"][number];
 
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTERS = /[`\u0000-\u0020\u007f\u0080-\u0101]/g;
@@ -55,7 +55,7 @@ export const Scrub = {
     return SafeList.ALLOWED_ELEMENTS_WITH_LIBXML2.has(elementName);
   },
 
-  scrubAttributes(node: Html5Node): void {
+  scrubAttributes(node: Node): void {
     for (const attrNode of node.attributeNodes) {
       const attrName = this.prefixedAttributeName(attrNode);
 
@@ -91,7 +91,7 @@ export const Scrub = {
   },
 
   scrubAttributeValue(
-    node: Html5Node,
+    node: Node,
     attrNode: Attr,
     attrName: string = Scrub.prefixedAttributeName(attrNode),
   ): boolean {
@@ -104,7 +104,7 @@ export const Scrub = {
     }
 
     if (
-      SafeList.SVG_ALLOW_LOCAL_HREF.has(node.name) &&
+      SafeList.SVG_ALLOW_LOCAL_HREF.has(node.name!) &&
       SafeList.SVG_HREF_ATTRIBUTES.has(attrName) &&
       /^[^\S\n]*[^#\s]/m.test(attrNode.value)
     ) {
@@ -114,7 +114,7 @@ export const Scrub = {
     return false;
   },
 
-  scrubCssAttribute(node: Html5Node): void {
+  scrubCssAttribute(node: Node): void {
     const style = node.attributes["style"];
     if (style) style.value = this.scrubCss(style.value);
   },
@@ -276,7 +276,7 @@ export const Scrub = {
     }
   },
 
-  forceCorrectAttributeEscapingBang(node: Html5Node): void {
+  forceCorrectAttributeEscapingBang(node: Node): void {
     if (!VersionInfo.instance().isLibxml2()) return;
 
     for (const attrNode of node.attributeNodes) {
@@ -292,16 +292,16 @@ export const Scrub = {
     }
   },
 
-  isCdataNeedsEscaping(node: Html5Node): boolean {
+  isCdataNeedsEscaping(node: Node): boolean {
     return node.isCdata();
   },
 
-  cdataEscape(node: Html5Node): Html5Node {
+  cdataEscape(node: Node): Node {
     const escapedText = this.escapeTags(node.text());
     if (node.isCdata()) {
-      return (node.document as Html5Document).createCdata(escapedText) as Html5Node;
+      return (node.document as Document).createCdata(escapedText) as Node;
     } else {
-      return (node.document as Html5Document).createTextNode(escapedText) as Html5Node;
+      return (node.document as Document).createTextNode(escapedText) as Node;
     }
   },
 
