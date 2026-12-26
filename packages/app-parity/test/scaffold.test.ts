@@ -161,12 +161,12 @@ end
   "rails/lib/loose.rb": "def helper_method(a, b = 1) = a\n",
 };
 
-const BOOT = `import { Base, Reflection } from "@blazetrails/activerecord";
-import { include, prepend } from "@blazetrails/activesupport";
-import { rbObjSingletonClass } from "@blazetrails/ruby-compat";
-import { Model } from "@blazetrails/activestorage/attached/model.js";
-import { ActiveRecordExtensions, ReflectionExtension } from "@blazetrails/activestorage/reflection.js";
-include(Base, Model);
+const BOOT = `const load = (name) => import("@blazetrails/" + name);
+const { Base, Reflection } = await load("activerecord");
+const { include, prepend } = await load("activesupport");
+const { rbObjSingletonClass } = await load("ruby-compat");
+const { ActiveRecordExtensions, ReflectionExtension } = await load("activestorage/reflection.js");
+include(Base, (await load("activestorage/attached/model.js")).Model);
 include(Base, ActiveRecordExtensions);
 prepend(rbObjSingletonClass(Reflection), ReflectionExtension);
 `;
