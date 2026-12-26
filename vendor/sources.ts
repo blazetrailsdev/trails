@@ -1746,6 +1746,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [
       {
         name: "kaminari",
+        gem: "kaminari",
         libPath: "kaminari-core/lib/kaminari",
         libEntryFile: "lib/kaminari.rb",
         extraLibPaths: [
@@ -2252,6 +2253,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [
       {
         name: "state-machines-activemodel",
+        gem: "state_machines-activemodel",
         libPath: "lib/state_machines",
         libEntryFile: "lib/state_machines-activemodel.rb",
         testPath: "test",
@@ -2268,6 +2270,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [
       {
         name: "state-machines-activerecord",
+        gem: "state_machines-activerecord",
         libPath: "lib/state_machines",
         libEntryFile: "lib/state_machines-activerecord.rb",
         testPath: "test",
@@ -2284,6 +2287,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [
       {
         name: "state-machines-audit-trail",
+        gem: "state_machines-audit_trail",
         libPath: "lib/state_machines",
         libEntryFile: "lib/state_machines-audit_trail.rb",
         testPath: "test/lib/state_machines",
