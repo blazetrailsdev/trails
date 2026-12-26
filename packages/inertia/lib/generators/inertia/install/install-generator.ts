@@ -124,7 +124,6 @@ export class InstallGenerator extends Base {
   /** @internal */
   private _framework?: string;
 
-  /** @missingRailsCall install_vite? — PERMANENT */
   async install(): Promise<void> {
     this.say("Installing Inertia's Trails adapter");
 
