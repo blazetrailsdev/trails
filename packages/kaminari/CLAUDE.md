@@ -16,8 +16,8 @@ A method that may query is a promise: `totalCount`, `totalPages`, `isLastPage`,
 `padding`, `maxPaginatesPer`, `withoutCount`, `currentPage`, `currentPerPage`,
 `isFirstPage` and `isPaginated` read only the relation and stay synchronous.
 
-`PaginatableWithoutCount` changes the relation's limit while its query is in flight, so
-overlapping reads share one load.
+`PaginatableWithoutCount.load` puts the raised limit on a clone, because other code can read
+the relation while its query is in flight.
 
 ## `ActiveRecordModelExtension` is seated on first use
 
