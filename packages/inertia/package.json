@@ -1,0 +1,130 @@
+{
+  "name": "@blazetrails/inertia",
+  "version": "0.1.0-alpha0.19",
+  "description": "Server-driven React, Vue and Svelte pages for Trails, mirroring the inertia_rails gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/inertia"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/inertia#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing/vitest": {
+      "types": "./dist/rspec.d.ts",
+      "default": "./dist/rspec.js"
+    },
+    "./testing/minitest": {
+      "types": "./dist/minitest.d.ts",
+      "default": "./dist/minitest.js"
+    },
+    "./rspec": null,
+    "./rspec.js": null,
+    "./rspec/deprecated": null,
+    "./rspec/deprecated.js": null,
+    "./minitest": null,
+    "./minitest.js": null,
+    "./constants.rspec.generated": null,
+    "./constants.rspec.generated.js": null,
+    "./constants.minitest.generated": null,
+    "./constants.minitest.generated.js": null,
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    ".trails",
+    "app",
+    "templates",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc && pnpm build:templates",
+    "build:templates": "rm -rf dist/.trails .trails && trails-tsc-views build --views app/views --in-place && node -e \"require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\\\.ts$/.test(source) })\" && trails-tsc-views build-templates dist/generators"
+  },
+  "dependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/rackup": "workspace:*",
+    "@blazetrails/rake": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/thor": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/actioncable": "workspace:*",
+    "@blazetrails/activejob": "workspace:*",
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/controller-testing": "workspace:*",
+    "@blazetrails/globalid": "workspace:*",
+    "@blazetrails/kaminari": "workspace:*",
+    "@blazetrails/pagy": "workspace:*",
+    "@blazetrails/rack-test": "workspace:*",
+    "@blazetrails/responders": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/vite-assets": "workspace:*",
+    "@blazetrails/vite-trails": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12",
+    "typescript": "7.1.1-rc",
+    "vitest": "^5.0.0"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "inertia_rails",
+      "ref": "v3.24.0",
+      "sha": "5102d8dba738493c51575162666288e6b38057aa"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@blazetrails/actioncable": "workspace:*",
+    "@blazetrails/activejob": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/vite-assets": "workspace:*",
+    "vitest": "^5.0.0",
+    "typescript": "7.1.1-rc"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/actioncable": {
+      "optional": true
+    },
+    "@blazetrails/activejob": {
+      "optional": true
+    },
+    "@blazetrails/activerecord": {
+      "optional": true
+    },
+    "@blazetrails/vite-assets": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    },
+    "typescript": {
+      "optional": true
+    }
+  }
+}

@@ -109,12 +109,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1207734,
-      "reason": "UNIXSocket, Socket.tcp, setsockopt and the SSLContext verify callback, depth and store settings that redis-client needs (RFC 0408)"
+      "value": 1219901,
+      "reason": "Mostly drift already on main; Method#source_location and Proc#source_location, Net::HTTP.start, Process.detach and Errno::EADDRNOTAVAIL add about 4.5KB of JavaScript (trails#11896)"
     },
     "unpacked": {
-      "value": 5932251,
-      "reason": "UNIXSocket, Socket.tcp, setsockopt and the SSLContext verify callback, depth and store settings that redis-client needs (RFC 0408)"
+      "value": 5992630,
+      "reason": "Mostly drift already on main; Method#source_location and Proc#source_location, Net::HTTP.start, Process.detach and Errno::EADDRNOTAVAIL add about 4.5KB of JavaScript (trails#11896)"
     },
     "entries": {
       "value": 699,

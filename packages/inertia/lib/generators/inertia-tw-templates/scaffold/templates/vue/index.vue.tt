@@ -1,0 +1,44 @@
+<template>
+  <Head title="<%= ActiveSupport.Inflector.pluralize(this.humanName()) %>" />
+
+  <div class="mx-auto md:w-2/3 w-full px-8 pt-8">
+    <p
+      v-if="page.flash.notice"
+      class="py-2 px-3 bg-green-50 mb-5 text-green-500 font-medium rounded-lg inline-block"
+    >
+      {{ page.flash.notice }}
+    </p>
+
+    <div class="flex justify-between items-center">
+      <h1 class="font-bold text-4xl"><%= ActiveSupport.Inflector.pluralize(this.humanName()) %></h1>
+      <Link
+        href="<%= this.jsNewResourcePath() %>"
+        class="rounded-lg py-3 px-5 bg-blue-600 text-white block font-medium"
+      >
+        New <%= this.humanName().toLowerCase() %>
+      </Link>
+    </div>
+
+    <div class="min-w-full">
+      <template v-for="<%= this.singularTableName() %> in <%= this.pluralTableName() %>" :key="<%= this.singularTableName() %>.id">
+        <<%= this.inertiaComponentName() %> :<%= this.singularTableName() %>="<%= this.singularTableName() %>" />
+        <p>
+          <Link
+            :href="`<%= this.jsResourcePath() %>`"
+            class="ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium"
+          >
+            Show this <%= this.humanName().toLowerCase() %>
+          </Link>
+        </p>
+      </template>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { Head, Link, usePage } from '@inertiajs/vue3'
+import <%= this.inertiaComponentName() %> from './<%= ActiveSupport.Inflector.dasherize(this.singularName()) %>.vue'
+
+defineProps(['<%= this.pluralTableName() %>'])
+const page = usePage()
+</script>

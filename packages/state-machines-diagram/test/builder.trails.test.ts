@@ -79,8 +79,9 @@ describe("StateMachines::Diagram::Labels", () => {
     const located = () => true;
     iseqLocationSetup(located, "/app/models/phoenix.ts", 12);
 
-    expect(Labels.conditionTokens([located, () => true])).toEqual([
+    expect(Labels.conditionTokens([located, () => true, Array.isArray])).toEqual([
       "lambda@phoenix.ts:12",
+      expect.stringMatching(/^lambda@builder\.trails\.test\.ts:\d+$/),
       "lambda",
     ]);
     expect(() => Labels.conditionTokens([0])).toThrow(ArgumentError);

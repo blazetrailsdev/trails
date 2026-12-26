@@ -450,11 +450,13 @@ export type {
 } from "./process-adapter.js";
 export {
   Method,
+  iseqLocation,
   iseqLocationSetup,
   rbCheckArity,
   rbIseqParameters,
   rbObjMethod,
   rbObjMethods,
+  rbProcLocation,
 } from "./method.js";
 export { rbRegInitStr, rbRegMatchP, rbRegSUnion, rbRegToS, regexpEscape } from "./regexp.js";
 export { Pathname } from "./pathname.js";

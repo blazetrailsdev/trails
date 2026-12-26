@@ -1,0 +1,26 @@
+export default function <%= this.inertiaComponentName() %>({ <%= this.singularTableName() %> }) {
+  return (
+    <div>
+<% for (const attribute of this.attributes.filter((attribute) => !attribute.passwordDigest())) { -%>
+      <p>
+        <strong><%= attribute.humanName() %>:</strong>
+<% if (attribute.attachment()) { -%>
+        {<%= this.singularTableName() %>.<%= attribute.columnName() %> && (
+          <a href={<%= this.singularTableName() %>.<%= attribute.columnName() %>.url}>{<%= this.singularTableName() %>.<%= attribute.columnName() %>.filename}</a>
+        )}
+      </p>
+<% } else if (attribute.attachments()) { -%>
+      </p>
+      {<%= this.singularTableName() %>.<%= attribute.columnName() %>.map((file, i) => (
+        <div key={i}>
+          <a href={file.url}>{file.filename}</a>
+        </div>
+      ))}
+<% } else { -%>
+        {<%= this.singularTableName() %>.<%= attribute.columnName() %>?.toString()}
+      </p>
+<% } -%>
+<% } -%>
+    </div>
+  )
+}

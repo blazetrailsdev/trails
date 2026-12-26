@@ -1,0 +1,28 @@
+import { Head, Link } from '@inertiajs/react'
+import Form from './form'
+
+export default function New({ <%= this.singularTableName() %> }) {
+  return (
+    <>
+      <Head title="New <%= this.humanName().toLowerCase() %>" />
+
+      <div className="mx-auto md:w-2/3 w-full px-8 pt-8">
+        <h1 className="font-bold text-4xl">New <%= this.humanName().toLowerCase() %></h1>
+
+        <Form
+          <%= this.singularTableName() %>={<%= this.singularTableName() %>}
+          method="post"
+          action="<%= this.jsResourcesPath() %>"
+          submitText="Create <%= this.humanName() %>"
+        />
+
+        <Link
+          href="<%= this.jsResourcesPath() %>"
+          className="ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium"
+        >
+          Back to <%= ActiveSupport.Inflector.pluralize(this.humanName()).toLowerCase() %>
+        </Link>
+      </div>
+    </>
+  )
+}

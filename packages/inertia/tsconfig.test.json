@@ -1,0 +1,38 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist-test",
+    "rootDir": "."
+  },
+  "include": ["test"],
+  "exclude": ["test/fixtures"],
+  "references": [
+    {
+      "path": "./tsconfig.json"
+    },
+    {
+      "path": "../vitest-matchers"
+    },
+    {
+      "path": "../rack-test"
+    },
+    {
+      "path": "../controller-testing"
+    },
+    {
+      "path": "../activemodel"
+    },
+    {
+      "path": "../responders"
+    },
+    {
+      "path": "../kaminari"
+    },
+    {
+      "path": "../pagy"
+    },
+    {
+      "path": "../vite-trails"
+    }
+  ]
+}

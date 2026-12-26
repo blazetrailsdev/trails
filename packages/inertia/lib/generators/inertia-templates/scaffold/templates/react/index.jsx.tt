@@ -1,0 +1,28 @@
+import { Head, Link, usePage } from '@inertiajs/react'
+import <%= this.inertiaComponentName() %> from './<%= ActiveSupport.Inflector.dasherize(this.singularName()) %>'
+
+export default function Index({ <%= this.pluralTableName() %> }) {
+  const { flash } = usePage()
+
+  return (
+    <>
+      <Head title="<%= ActiveSupport.Inflector.pluralize(this.humanName()) %>" />
+
+      {flash.notice && <p style={{ color: 'green' }}>{flash.notice}</p>}
+
+      <h1><%= ActiveSupport.Inflector.pluralize(this.humanName()) %></h1>
+      <div>
+        {<%= this.pluralTableName() %>.map((<%= this.singularTableName() %>) => (
+          <div key={<%= this.singularTableName() %>.id}>
+            <<%= this.inertiaComponentName() %> <%= this.singularTableName() %>={<%= this.singularTableName() %>} />
+            <p>
+              <Link href={`<%= this.jsResourcePath() %>`}>Show this <%= this.humanName().toLowerCase() %></Link>
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <Link href="<%= this.jsNewResourcePath() %>">New <%= this.humanName().toLowerCase() %></Link>
+    </>
+  )
+}

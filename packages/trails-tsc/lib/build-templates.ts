@@ -88,7 +88,7 @@ function compileTemplate(source: string, base: string): string {
         module: ts.ModuleKind.ESNext,
         sourceMap: true,
       },
-      fileName: `${base}.ts`,
+      fileName: `${base.replaceAll(".", "-")}.ts`,
       transformers: { before: [tseLookupTransformer] },
     },
   );

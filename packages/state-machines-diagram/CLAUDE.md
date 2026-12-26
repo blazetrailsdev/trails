@@ -25,8 +25,9 @@ method here, so `constant`, `evaluated` and `never?` are not ported.
 
 ## A function's label
 
-The gem labels a Proc `lambda@file.rb:12`. JS does not say where a function was defined, so the
-label is `lambda` unless `iseqLocationSetup` recorded the place.
+The gem labels a Proc `lambda@file.rb:12`. `Method#sourceLocation` reads the place
+through `node:inspector`, so the label is `lambda` for a native function and on a platform without
+the inspector, unless `iseqLocationSetup` recorded the place.
 
 ## A diagram type registers itself in `collection`
 

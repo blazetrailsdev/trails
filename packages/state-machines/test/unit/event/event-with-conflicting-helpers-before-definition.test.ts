@@ -5,6 +5,7 @@ import { newClass } from "../../support/new-class.js";
 import { Machine } from "@blazetrails/state-machines/machine";
 import { Event } from "@blazetrails/state-machines/event";
 import { rbModToS } from "@blazetrails/ruby-compat/object";
+import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 
 describe("EventWithConflictingHelpersBeforeDefinitionTest", () => {
   let superclass: any;
@@ -62,7 +63,8 @@ describe("EventWithConflictingHelpersBeforeDefinitionTest", () => {
   it("should output warning", () => {
     const expected: any = ["canIgnite", "igniteTransition", "ignite", "igniteBang"]
       .map((method: any) => {
-        return `Instance method "${method}" is already defined in ${rbModToS(superclass)}, use generic helper instead or set StateMachines::Machine.ignore_method_conflicts = true. Defining :state state machine on ${rbModToS(klass)}.\n`;
+        const location = rbObjMethod(superclass.prototype, method).sourceLocation()!.join(":");
+        return `Instance method "${method}" is already defined in ${rbModToS(superclass)} at ${location}, use generic helper instead or set StateMachines::Machine.ignore_method_conflicts = true. Defining :state state machine on ${rbModToS(klass)}.\n`;
       })
       .join("");
     expect(stderr.string()).toEqualRuby(expected);

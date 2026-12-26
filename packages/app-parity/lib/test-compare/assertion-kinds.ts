@@ -238,6 +238,7 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   should_accept: "equal",
   should_not_accept: "equal",
   expect_to_redirect_to: "redirectedTo",
+  expect_to_have_http_status: "equal",
   expect_to_have_sent_email: "equal",
   expect_not_to_have_sent_email: "equal",
   expect_to_be_nil: "nil",
@@ -282,6 +283,8 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   expect_to_be_kind_of: "kindOf",
   expect_to_respond_to: "respondTo",
   expect_to_have_key: "hasKey",
+  expect_to_exist: "truthy",
+  expect_not_to_exist: "falsy",
   expect_not_to_have_key: "notHasKey",
   expect_not_to_respond_to: "notRespondTo",
 };
@@ -339,6 +342,7 @@ const TRAILS_MAP: Record<string, CanonicalKind> = {
   toInclude: "includes",
   toBeASubsetOf: "includes",
   toBeParseable: "truthy",
+  toBeInertiaResponse: "truthy",
   toBeNamedLikeTopLevelNamespace: "truthy",
   toHaveLength: "length",
   toBeGreaterThan: "operator",
@@ -389,10 +393,14 @@ const AREL_HELPER_ALIAS: Record<string, string> = {
  * (`activesupport/lib/active_support/testing/method_call_assertions.rb:33-35`),
  * which only records a `Minitest::Mock#expect`; the `assert_mock` beside it is
  * the assertion, and the Ruby side does not count the setup call either.
+ *
+ * `expectInertia` is inertia_rails' `expect_inertia` (`inertia_rails/rspec.rb`),
+ * which the Ruby side does not count: its receiver is not `expect`.
  */
 export const NON_ASSERTION_TRAILS_HELPERS = new Set([
   "mustBeLike",
   "expectCalledWith",
+  "expectInertia",
   "expectInvalidHost",
   "expectNoRefusal",
   "expectParallelRefused",

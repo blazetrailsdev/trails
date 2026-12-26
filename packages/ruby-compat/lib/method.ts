@@ -4,6 +4,7 @@ import { isSymbol, symbolToS } from "./symbol.js";
 import { TypeError } from "./type-error.js";
 import { FL_SINGLETON, rbCClass, rbInspect, rbObjClass, rbObjClassname } from "./object.js";
 import { methodOwner } from "./include.js";
+import { syncBuiltinLoader } from "./fs-adapter.js";
 
 /**
  * Ruby core `Method` (`vendor/ruby/v3.3.11/proc.c:1657` `mnew_missing` builds the
@@ -91,16 +92,173 @@ export class Method {
 
   /**
    * `Method#source_location` (`vendor/ruby/v3.3.11/proc.c:3015` `rb_method_location`):
-   * `[path, first_lineno]`, or `nil` for a body no {@link iseqLocationSetup} located.
+   * `[path, first_lineno]`, or `nil` for a native body. See {@link iseqLocation}.
    *
    * @noRailsEquivalent PERMANENT
    */
   sourceLocation(): [string, number] | null {
-    return locations.get(this.#func) ?? null;
+    return iseqLocation(this.#func);
   }
 }
 
-const locations = new WeakMap<object, [string, number]>();
+interface InspectorSession {
+  connect(): void;
+  disconnect(): void;
+  on(
+    event: "Debugger.scriptParsed",
+    listener: (message: {
+      params: { scriptId: string; url: string; sourceMapURL?: string };
+    }) => void,
+  ): void;
+  post(method: "Debugger.enable"): void;
+  post(
+    method: "Runtime.evaluate",
+    params: { expression: string },
+    callback: (error: unknown, result: { result: { objectId: string } }) => void,
+  ): void;
+  post(
+    method: "Runtime.getProperties",
+    params: { objectId: string },
+    callback: (
+      error: unknown,
+      result: { internalProperties?: { name: string; value?: { value?: unknown } }[] },
+    ) => void,
+  ): void;
+}
+
+interface SourceMap {
+  findEntry(
+    line: number,
+    column: number,
+  ): object | { originalSource: string; originalLine: number };
+}
+
+interface Script {
+  file: string;
+  map: SourceMap | null;
+}
+
+const locations = new WeakMap<object, [string, number] | null>();
+
+let ownDirectory: string | undefined;
+
+/** @perf 100x — PERMANENT */
+const scripts = new Map<string, Script | null>();
+
+/**
+ * `iseq_location` (`vendor/ruby/v3.3.11/proc.c:1355`): the path and first line
+ * {@link iseqLocationSetup} gave the body, else the ones the engine compiled it
+ * from, read back through its source map. `nil` for a native function, for one
+ * of ruby-compat's own (MRI's are C functions, which have no location), and on a
+ * platform with no `node:inspector`.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function iseqLocation(iseq: object): [string, number] | null {
+  const known = locations.get(iseq);
+  if (known !== undefined) return known;
+
+  const builtin = syncBuiltinLoader();
+  const inspector = builtin?.("node:inspector") as
+    { Session: new () => InspectorSession } | undefined;
+  if (!builtin || !inspector) return null;
+
+  const holder = globalThis as unknown as Record<string, unknown>;
+  let position: { scriptId: string; lineNumber: number; columnNumber: number } | undefined;
+  let parsed: { url: string; sourceMapURL?: string } | undefined;
+  let session: InspectorSession;
+  try {
+    session = new inspector.Session();
+    session.connect();
+  } catch {
+    return null;
+  }
+  try {
+    holder.__rubyCompatIseq = iseq;
+    session.post(
+      "Runtime.evaluate",
+      { expression: "globalThis.__rubyCompatIseq" },
+      (_error, { result }) => {
+        session.post(
+          "Runtime.getProperties",
+          { objectId: result.objectId },
+          (_error, { internalProperties }) => {
+            position = internalProperties?.find(({ name }) => name === "[[FunctionLocation]]")
+              ?.value?.value as typeof position;
+          },
+        );
+      },
+    );
+    if (position && !scripts.has(position.scriptId)) {
+      const { scriptId } = position;
+      session.on("Debugger.scriptParsed", ({ params }) => {
+        if (params.scriptId === scriptId) parsed = params;
+      });
+      session.post("Debugger.enable");
+    }
+  } finally {
+    delete holder.__rubyCompatIseq;
+    session.disconnect();
+  }
+
+  if (!position) return null;
+  const { dirname, resolve } = builtin("node:path") as {
+    dirname(path: string): string;
+    resolve(...paths: string[]): string;
+  };
+  if (!scripts.has(position.scriptId)) {
+    let script: Script | null = null;
+    if (parsed?.url) {
+      const { fileURLToPath } = builtin("node:url") as { fileURLToPath(url: string): string };
+      const { existsSync, readFileSync } = builtin("node:fs") as {
+        existsSync(path: string): boolean;
+        readFileSync(path: string, encoding: "utf8"): string;
+      };
+      const { SourceMap } = builtin("node:module") as {
+        SourceMap: new (payload: unknown) => SourceMap;
+      };
+
+      const file = parsed.url.startsWith("file://") ? fileURLToPath(parsed.url) : parsed.url;
+      let map: string | undefined;
+      const inline = /^data:[^,]*;base64,(.*)$/s.exec(parsed.sourceMapURL ?? "");
+      if (inline) {
+        map = new TextDecoder().decode(Uint8Array.from(atob(inline[1]), (c) => c.charCodeAt(0)));
+      } else if (parsed.sourceMapURL) {
+        const path = resolve(dirname(file), decodeURIComponent(parsed.sourceMapURL));
+        if (existsSync(path)) map = readFileSync(path, "utf8");
+      }
+      script = { file, map: map === undefined ? null : new SourceMap(JSON.parse(map)) };
+    }
+    scripts.set(position.scriptId, script);
+  }
+  const script = scripts.get(position.scriptId);
+  let location: [string, number] | null = null;
+  if (script) {
+    location = [script.file, position.lineNumber + 1];
+    const entry = script.map?.findEntry(position.lineNumber, position.columnNumber);
+    if (entry && "originalSource" in entry) {
+      const source = entry.originalSource.replace(/^file:\/\//, "");
+      location = [resolve(dirname(script.file), source), entry.originalLine + 1];
+    }
+    if (iseq === iseqLocation) return location;
+
+    ownDirectory ??= iseqLocation(iseqLocation)?.[0].replace(/[^/\\]*$/, "");
+    if (ownDirectory && location[0].startsWith(ownDirectory)) location = null;
+  }
+  locations.set(iseq, location);
+  return location;
+}
+
+/**
+ * `Proc#source_location` (`vendor/ruby/v3.3.11/proc.c:1382` `rb_proc_location`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbProcLocation(self: (...args: never[]) => unknown): [string, number] | null {
+  return iseqLocation(self);
+}
 
 /**
  * `iseq_location_setup` (`vendor/ruby/v3.3.11/iseq.c:550`): the `path` and

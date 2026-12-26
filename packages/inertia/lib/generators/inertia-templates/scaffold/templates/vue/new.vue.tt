@@ -1,0 +1,26 @@
+<template>
+  <Head title="New <%= this.humanName().toLowerCase() %>" />
+
+  <h1>New <%= this.humanName().toLowerCase() %></h1>
+
+  <Form
+    :<%= this.singularTableName() %>="<%= this.singularTableName() %>"
+    submitText="Create <%= this.humanName() %>"
+    action="<%= this.jsResourcesPath() %>"
+    method="post"
+  />
+
+  <br />
+
+  <div>
+    <Link href="<%= this.jsResourcesPath() %>">Back to <%= ActiveSupport.Inflector.pluralize(this.humanName()).toLowerCase() %></Link>
+  </div>
+</template>
+
+<script setup>
+import { Head, Link } from '@inertiajs/vue3'
+
+import Form from './form.vue'
+
+const { <%= this.singularTableName() %> } = defineProps(['<%= this.singularTableName() %>'])
+</script>

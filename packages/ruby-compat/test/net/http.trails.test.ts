@@ -103,6 +103,24 @@ describe("Net::HTTP", () => {
     expect(segments).toEqual(["posted"]);
   });
 
+  it("start opens the connection, sets its options and answers the block's value", async () => {
+    const port = await listen(createServer((_req, res) => res.end("hello")));
+    let inside: InstanceType<typeof Net.HTTP> | undefined;
+    const body = await Net.HTTP.start(
+      "127.0.0.1",
+      port,
+      { openTimeout: 3, readTimeout: 4 },
+      async (http) => {
+        inside = http;
+        expect(http.isStarted()).toBe(true);
+        return new TextDecoder().decode((await http.get("/")).body as Uint8Array);
+      },
+    );
+    expect(body).toBe("hello");
+    expect([inside!.openTimeout, inside!.readTimeout]).toEqual([3, 4]);
+    expect(inside!.isStarted()).toBe(false);
+  });
+
   it("reads past a 1xx response to the final one", async () => {
     const port = await listen(
       createServer((_req, res) => {
@@ -149,8 +167,9 @@ describe("Net::HTTP", () => {
     expect(new Net.HTTP.Post("/").isConnectionClose()).toBe(false);
   });
 
-  it("raises Errno::ETIMEDOUT and Errno::ECONNABORTED with their strerror", () => {
+  it("raises Errno::ETIMEDOUT, Errno::EADDRNOTAVAIL and Errno::ECONNABORTED with their strerror", () => {
     expect(new Errno.ETIMEDOUT("x").message).toBe("Connection timed out - x");
+    expect(new Errno.EADDRNOTAVAIL().message).toBe("Cannot assign requested address");
     expect(new Errno.ECONNABORTED().message).toBe("Software caused connection abort");
     expect(Object.assign(new Error(), { code: "ETIMEDOUT" })).toBeInstanceOf(Errno.ETIMEDOUT);
   });

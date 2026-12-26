@@ -1,0 +1,2 @@
+#!/usr/bin/env node
+import "@blazetrails/vite-assets/exe/vite.js";

@@ -548,6 +548,8 @@ export interface ClassInfo {
    * `attr_internal`. Absent when there are none.
    */
   classIvars?: string[];
+  /** Ruby-side only: the names `private_constant` was given. Absent when there are none. */
+  privateConstants?: string[];
   /** `@ivar` / `@@cvar` names, without sigils, a module's own body assigns on the module. */
   moduleIvars?: string[];
   extends: string[];

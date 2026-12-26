@@ -585,6 +585,24 @@
         "image_processing@v1.14.0"
       ]
     },
+    "@blazetrails/inertia": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionpack",
+        "@blazetrails/actionview",
+        "@blazetrails/activesupport",
+        "@blazetrails/date",
+        "@blazetrails/rack",
+        "@blazetrails/rackup",
+        "@blazetrails/rake",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/thor",
+        "@blazetrails/trailties"
+      ],
+      "upstreams": [
+        "inertia_rails@v3.24.0"
+      ]
+    },
     "@blazetrails/jbuilder": {
       "license": "MIT",
       "dependencies": [

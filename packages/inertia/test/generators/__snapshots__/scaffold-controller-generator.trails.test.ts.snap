@@ -1,0 +1,271 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Inertia generators > generates a scaffold controller for 0 attributes 1`] = `
+"import { BlogPost } from "../../models/admin/blog-post.ts";
+import { ApplicationController } from "../application-controller.ts";
+
+export class BlogPostsController extends ApplicationController {
+  static {
+    this.beforeAction(":_setAdminBlogPost", { only: ["show", "edit", "update", "destroy"] });
+    this.wrapParameters("admin_blog_post");
+  }
+
+  declare adminBlogPosts: BlogPost[];
+
+  declare adminBlogPost: BlogPost;
+
+  // GET /admin/blog_posts
+  async index(): Promise<void> {
+    this.adminBlogPosts = await BlogPost.all();
+    await this.render({
+      inertia: {
+        admin_blog_posts: this.adminBlogPosts.map((adminBlogPost) => this._serializeAdminBlogPost(adminBlogPost)),
+      },
+    });
+  }
+
+  // GET /admin/blog_posts/1
+  async show(): Promise<void> {
+    await this.render({ inertia: { admin_blog_post: this._serializeAdminBlogPost(this.adminBlogPost) } });
+  }
+
+  // GET /admin/blog_posts/new
+  async new(): Promise<void> {
+    this.adminBlogPost = new BlogPost();
+    await this.render({ inertia: { admin_blog_post: this._serializeAdminBlogPost(this.adminBlogPost) } });
+  }
+
+  // GET /admin/blog_posts/1/edit
+  async edit(): Promise<void> {
+    await this.render({ inertia: { admin_blog_post: this._serializeAdminBlogPost(this.adminBlogPost) } });
+  }
+
+  // POST /admin/blog_posts
+  async create(): Promise<void> {
+    this.adminBlogPost = new BlogPost(this._adminBlogPostParams());
+
+    if (await this.adminBlogPost.save()) {
+      await this.redirectTo(this.adminBlogPost, { notice: "Blog post was successfully created." });
+    } else {
+      await this.redirectTo(this.newAdminBlogPostUrl(), { inertia: { errors: this.adminBlogPost.errors } });
+    }
+  }
+
+  // PATCH/PUT /admin/blog_posts/1
+  async update(): Promise<void> {
+    if (await this.adminBlogPost.update(this._adminBlogPostParams())) {
+      await this.redirectTo(this.adminBlogPost, { notice: "Blog post was successfully updated." });
+    } else {
+      await this.redirectTo(this.editAdminBlogPostUrl(this.adminBlogPost), { inertia: { errors: this.adminBlogPost.errors } });
+    }
+  }
+
+  // DELETE /admin/blog_posts/1
+  async destroy(): Promise<void> {
+    await this.adminBlogPost.destroyBang();
+    await this.redirectTo(this.adminBlogPostsUrl(), { notice: "Blog post was successfully destroyed." });
+  }
+
+  // Use callbacks to share common setup or constraints between actions.
+  private async _setAdminBlogPost(): Promise<void> {
+    this.adminBlogPost = await BlogPost.find(this.params.expect("id"));
+  }
+
+  // Only allow a list of trusted parameters through.
+  private _adminBlogPostParams() {
+    return this.params.fetch("admin_blog_post", {});
+  }
+
+  private _serializeAdminBlogPost(adminBlogPost: BlogPost) {
+    return adminBlogPost.asJson({
+      only: ["id"],
+    });
+  }
+}
+"
+`;
+
+exports[`Inertia generators > generates a scaffold controller for 1 attributes 1`] = `
+"import { BlogPost } from "../../models/admin/blog-post.ts";
+import { ApplicationController } from "../application-controller.ts";
+
+export class BlogPostsController extends ApplicationController {
+  static {
+    this.beforeAction(":_setAdminBlogPost", { only: ["show", "edit", "update", "destroy"] });
+    this.wrapParameters("admin_blog_post");
+  }
+
+  declare adminBlogPosts: BlogPost[];
+
+  declare adminBlogPost: BlogPost;
+
+  // GET /admin/blog_posts
+  async index(): Promise<void> {
+    this.adminBlogPosts = await BlogPost.all();
+    await this.render({
+      inertia: {
+        admin_blog_posts: this.adminBlogPosts.map((adminBlogPost) => this._serializeAdminBlogPost(adminBlogPost)),
+      },
+    });
+  }
+
+  // GET /admin/blog_posts/1
+  async show(): Promise<void> {
+    await this.render({ inertia: { admin_blog_post: this._serializeAdminBlogPost(this.adminBlogPost) } });
+  }
+
+  // GET /admin/blog_posts/new
+  async new(): Promise<void> {
+    this.adminBlogPost = new BlogPost();
+    await this.render({ inertia: { admin_blog_post: this._serializeAdminBlogPost(this.adminBlogPost) } });
+  }
+
+  // GET /admin/blog_posts/1/edit
+  async edit(): Promise<void> {
+    await this.render({ inertia: { admin_blog_post: this._serializeAdminBlogPost(this.adminBlogPost) } });
+  }
+
+  // POST /admin/blog_posts
+  async create(): Promise<void> {
+    this.adminBlogPost = new BlogPost(this._adminBlogPostParams());
+
+    if (await this.adminBlogPost.save()) {
+      await this.redirectTo(this.adminBlogPost, { notice: "Blog post was successfully created." });
+    } else {
+      await this.redirectTo(this.newAdminBlogPostUrl(), { inertia: { errors: this.adminBlogPost.errors } });
+    }
+  }
+
+  // PATCH/PUT /admin/blog_posts/1
+  async update(): Promise<void> {
+    if (await this.adminBlogPost.update(this._adminBlogPostParams())) {
+      await this.redirectTo(this.adminBlogPost, { notice: "Blog post was successfully updated." });
+    } else {
+      await this.redirectTo(this.editAdminBlogPostUrl(this.adminBlogPost), { inertia: { errors: this.adminBlogPost.errors } });
+    }
+  }
+
+  // DELETE /admin/blog_posts/1
+  async destroy(): Promise<void> {
+    await this.adminBlogPost.destroyBang();
+    await this.redirectTo(this.adminBlogPostsUrl(), { notice: "Blog post was successfully destroyed." });
+  }
+
+  // Use callbacks to share common setup or constraints between actions.
+  private async _setAdminBlogPost(): Promise<void> {
+    this.adminBlogPost = await BlogPost.find(this.params.expect("id"));
+  }
+
+  // Only allow a list of trusted parameters through.
+  private _adminBlogPostParams() {
+    return this.params.expect({ admin_blog_post: ["title"] });
+  }
+
+  private _serializeAdminBlogPost(adminBlogPost: BlogPost) {
+    return adminBlogPost.asJson({
+      only: ["id", "title"],
+    });
+  }
+}
+"
+`;
+
+exports[`Inertia generators > generates a scaffold controller for 7 attributes 1`] = `
+"import { BlogPost } from "../../models/admin/blog-post.ts";
+import { ApplicationController } from "../application-controller.ts";
+
+export class BlogPostsController extends ApplicationController {
+  static {
+    this.beforeAction(":_setAdminBlogPost", { only: ["show", "edit", "update", "destroy"] });
+    this.wrapParameters("admin_blog_post");
+  }
+
+  declare adminBlogPosts: BlogPost[];
+
+  declare adminBlogPost: BlogPost;
+
+  // GET /admin/blog_posts
+  async index(): Promise<void> {
+    this.adminBlogPosts = await BlogPost.all();
+    await this.render({
+      inertia: {
+        admin_blog_posts: await Promise.all(
+          this.adminBlogPosts.map((adminBlogPost) => this._serializeAdminBlogPost(adminBlogPost)),
+        ),
+      },
+    });
+  }
+
+  // GET /admin/blog_posts/1
+  async show(): Promise<void> {
+    await this.render({ inertia: { admin_blog_post: await this._serializeAdminBlogPost(this.adminBlogPost) } });
+  }
+
+  // GET /admin/blog_posts/new
+  async new(): Promise<void> {
+    this.adminBlogPost = new BlogPost();
+    await this.render({ inertia: { admin_blog_post: await this._serializeAdminBlogPost(this.adminBlogPost) } });
+  }
+
+  // GET /admin/blog_posts/1/edit
+  async edit(): Promise<void> {
+    await this.render({ inertia: { admin_blog_post: await this._serializeAdminBlogPost(this.adminBlogPost) } });
+  }
+
+  // POST /admin/blog_posts
+  async create(): Promise<void> {
+    this.adminBlogPost = new BlogPost(this._adminBlogPostParams());
+
+    if (await this.adminBlogPost.save()) {
+      await this.redirectTo(this.adminBlogPost, { notice: "Blog post was successfully created." });
+    } else {
+      await this.redirectTo(this.newAdminBlogPostUrl(), { inertia: { errors: this.adminBlogPost.errors } });
+    }
+  }
+
+  // PATCH/PUT /admin/blog_posts/1
+  async update(): Promise<void> {
+    if (await this.adminBlogPost.update(this._adminBlogPostParams())) {
+      await this.redirectTo(this.adminBlogPost, { notice: "Blog post was successfully updated." });
+    } else {
+      await this.redirectTo(this.editAdminBlogPostUrl(this.adminBlogPost), { inertia: { errors: this.adminBlogPost.errors } });
+    }
+  }
+
+  // DELETE /admin/blog_posts/1
+  async destroy(): Promise<void> {
+    await this.adminBlogPost.destroyBang();
+    await this.redirectTo(this.adminBlogPostsUrl(), { notice: "Blog post was successfully destroyed." });
+  }
+
+  // Use callbacks to share common setup or constraints between actions.
+  private async _setAdminBlogPost(): Promise<void> {
+    this.adminBlogPost = await BlogPost.find(this.params.expect("id"));
+  }
+
+  // Only allow a list of trusted parameters through.
+  private _adminBlogPostParams() {
+    return this.params.expect({ admin_blog_post: ["title", "body", "views", "published", "password", "passwordConfirmation", "cover", { photos: [] }] });
+  }
+
+  private async _serializeAdminBlogPost(adminBlogPost: BlogPost) {
+    const hash = adminBlogPost.asJson({
+      only: ["id", "title", "body", "views", "published"],
+    });
+    await (await adminBlogPost.cover.attachment)?.blob;
+    if (adminBlogPost.cover.isAttached()) {
+      hash["cover"] = {
+        filename: String(adminBlogPost.cover.filename),
+        url: this.urlFor(adminBlogPost.cover),
+      };
+    }
+    await adminBlogPost.photos.load();
+    hash["photos"] = (await adminBlogPost.photos.attachments).map((file) => ({
+      filename: String(file.filename),
+      url: this.urlFor(file),
+    }));
+    return hash;
+  }
+}
+"
+`;

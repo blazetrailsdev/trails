@@ -1,0 +1,38 @@
+<template>
+  <Head :title="`<%= this.humanName() %> #${<%= this.singularTableName() %>.id}`" />
+
+  <p v-if="page.flash.notice" class="notice">{{ page.flash.notice }}</p>
+
+  <h1><%= this.humanName() %> #{{ <%= this.singularTableName() %>.id }}</h1>
+
+  <<%= this.inertiaComponentName() %> :<%= this.singularTableName() %>="<%= this.singularTableName() %>" />
+
+  <div>
+    <Link :href="`<%= this.jsEditResourcePath() %>`">Edit this <%= this.humanName().toLowerCase() %></Link> |
+    <Link href="<%= this.jsResourcesPath() %>">Back to <%= ActiveSupport.Inflector.pluralize(this.humanName()).toLowerCase() %></Link>
+
+    <br />
+
+    <Link
+      :href="`<%= this.jsResourcePath() %>`"
+      as="button"
+      method="delete"
+    >
+      Destroy this <%= this.humanName().toLowerCase() %>
+    </Link>
+  </div>
+</template>
+
+<script setup>
+import { Head, Link, usePage } from '@inertiajs/vue3'
+import <%= this.inertiaComponentName() %> from './<%= ActiveSupport.Inflector.dasherize(this.singularName()) %>.vue'
+
+defineProps(['<%= this.singularTableName() %>'])
+const page = usePage()
+</script>
+
+<style scoped>
+.notice {
+  color: green;
+}
+</style>

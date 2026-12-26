@@ -101,6 +101,15 @@ describe("Process", () => {
     expect(Process.lastStatus!.exitstatus()).toBe(3);
   });
 
+  it("detach answers a thread whose value is the child's status, or nil once it is reaped", async () => {
+    const waiter = Process.detach(await rbFSpawn({}, "exit 3"));
+    expect((await waiter.value())!.exitstatus()).toBe(3);
+
+    const pid = await rbFSpawn({}, "exit 0");
+    await Process.wait(pid);
+    expect(await Process.detach(pid).value()).toBeNull();
+  });
+
   it("spawn with pgroup: true lets kill signal the child's process group", async () => {
     const pid = await rbFSpawn({}, "sleep", "30", { pgroup: true });
     expect(Process.kill("-TERM", pid)).toBe(1);

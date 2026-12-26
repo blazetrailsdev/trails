@@ -1,0 +1,111 @@
+<template>
+  <Form
+    class="contents"
+    :transform="data => ({ <%= this.singularTableName() %>: data })"
+    v-slot="{ processing, errors }"
+    v-bind="$attrs"
+  >
+<% for (const attribute of this.attributes) { -%>
+<% if (attribute.passwordDigest()) { -%>
+    <div class="my-5">
+      <label for="password">Password</label>
+      <input
+        type="password"
+        name="password"
+        id="password"
+        class="block shadow rounded-md border border-gray-400 outline-none px-3 py-2 mt-2 w-full"
+      />
+      <div
+        v-if="errors.password"
+        class="text-red-500 px-3 py-2 font-medium"
+      >
+        {{ errors.password.join(', ') }}
+      </div>
+    </div>
+
+    <div class="my-5">
+      <label for="passwordConfirmation">Password confirmation</label>
+      <input
+        type="password"
+        name="passwordConfirmation"
+        id="passwordConfirmation"
+        class="block shadow rounded-md border border-gray-400 outline-none px-3 py-2 mt-2 w-full"
+      />
+      <div
+        v-if="errors.passwordConfirmation"
+        class="text-red-500 px-3 py-2 font-medium"
+      >
+        {{ errors.passwordConfirmation.join(', ') }}
+      </div>
+    </div>
+<% } else { -%>
+    <div class="my-5">
+      <label for="<%= attribute.singularName() %>"><%= attribute.humanName() %></label>
+<% if (this.inputType(attribute) === "text_area") { -%>
+      <textarea
+        name="<%= attribute.singularName() %>"
+        id="<%= attribute.singularName() %>"
+        :value="<%= this.singularTableName() %>.<%= attribute.columnName() %>"
+        rows="4"
+        class="block shadow rounded-md border border-gray-400 outline-none px-3 py-2 mt-2 w-full"
+      />
+<% } else if (attribute.attachment()) { -%>
+      <input
+        type="file"
+        name="<%= attribute.singularName() %>"
+        id="<%= attribute.singularName() %>"
+        class="block shadow rounded-md border border-gray-400 outline-none px-3 py-2 mt-2 w-full"
+      />
+<% } else if (attribute.attachments()) { -%>
+      <input
+        type="file"
+        multiple
+        name="<%= attribute.singularName() %>[]"
+        id="<%= attribute.singularName() %>"
+        class="block shadow rounded-md border border-gray-400 outline-none px-3 py-2 mt-2 w-full"
+      />
+<% } else if (this.inputType(attribute) === "checkbox") { -%>
+      <input
+        type="<%= this.inputType(attribute) %>"
+        name="<%= attribute.singularName() %>"
+        id="<%= attribute.singularName() %>"
+        :checked="<%= this.singularTableName() %>.<%= attribute.columnName() %>"
+        class="block mt-2 h-5 w-5"
+      />
+<% } else { -%>
+      <input
+        type="<%= this.inputType(attribute) %>"
+        name="<%= attribute.singularName() %>"
+        id="<%= attribute.singularName() %>"
+        :value="<%= this.singularTableName() %>.<%= attribute.columnName() %>"
+        class="block shadow rounded-md border border-gray-400 outline-none px-3 py-2 mt-2 w-full"
+      />
+<% } -%>
+      <div v-if="errors.<%= attribute.columnName() %>" class="text-red-500 px-3 py-2 font-medium">
+        {{ errors.<%= attribute.columnName() %>.join(', ') }}
+      </div>
+    </div>
+<% } -%>
+
+<% } -%>
+    <div class="inline">
+      <button
+        type="submit"
+        :disabled="processing"
+        class="rounded-lg py-3 px-5 bg-blue-600 text-white inline-block font-medium cursor-pointer"
+      >
+        {{ submitText }}
+      </button>
+    </div>
+  </Form>
+</template>
+
+<script setup lang="ts">
+import { Form } from '@inertiajs/vue3'
+import { <%= this.inertiaModelType() %> } from './types'
+
+const { <%= this.singularTableName() %>, submitText } = defineProps<{
+  <%= this.singularTableName() %>: <%= this.inertiaModelType() %>
+  submitText: string
+}>()
+</script>

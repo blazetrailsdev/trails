@@ -179,6 +179,8 @@
     { "path": "packages/addressable" },
     { "path": "packages/pagy" },
     { "path": "packages/pagy/tsconfig.test.json" },
+    { "path": "packages/inertia" },
+    { "path": "packages/inertia/tsconfig.test.json" },
     { "path": "packages/kaminari" },
     { "path": "packages/kaminari/tsconfig.test.json" },
     { "path": "packages/orm-adapter" },
