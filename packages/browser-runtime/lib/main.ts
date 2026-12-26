@@ -50,7 +50,7 @@ addEventListener("message", (event: MessageEvent) => {
 type HostMessage = {
   type: "host:image";
   app: string;
-  tmp?: Record<string, string>;
+  tmp?: Record<string, string | Uint8Array>;
   starters: Record<string, string>;
   legacy?: import("./sqlite-worker.ts").Legacy;
   db?: Uint8Array | null;
@@ -210,8 +210,10 @@ vfs.onWrite = (path) => {
       .then(() => image.writeBack(imageDb, vfs, path))
       .catch((e: unknown) => console.error(`Could not save ${path} to the app image:`, e));
   }
-  if (path.startsWith("/tmp/") && vfs.get(path)?.kind === "file") {
-    post({ type: "tmp", path, text: vfs.readText(path) });
+  if (path.startsWith("/tmp/") && vfs.get(path)?.kind !== "dir") {
+    const entry = vfs.get(path);
+    const data = entry?.kind === "file" ? entry.data : null;
+    post({ type: "tmp", path, data: data instanceof Uint8Array ? image.text(data) : data });
   }
   if (!path.startsWith("/log/") || !path.endsWith(".log")) return;
   const text = vfs.get(path) ? vfs.readText(path) : "";
@@ -220,7 +222,7 @@ vfs.onWrite = (path) => {
   const added = text.slice(from).replace(/\n$/, "");
   if (added) post({ type: "console", level: "log", text: added });
 };
-for (const [path, text] of Object.entries(files.tmp ?? {})) vfs.write(path, text, false);
+for (const [path, data] of Object.entries(files.tmp ?? {})) vfs.write(path, data, false);
 if (storage === "memory" && files.legacy?.files) {
   for (const path of [...appPaths]) {
     const entry = vfs.get(path);
@@ -252,7 +254,9 @@ function appFiles(): Record<string, string> {
   }
   return mirror;
 }
-const { FRAMEWORK_ROOT, SEAT_FRAMEWORK_DIR } = await load(import("./package-names.ts"));
+const { FRAMEWORK_ROOT, SEAT_FRAMEWORK_DIR, SEAT_FRAMEWORK_FILE } = await load(
+  import("./package-names.ts"),
+);
 Object.assign(globalThis, {
   [SEAT_FRAMEWORK_DIR]: (dirname: string) => {
     const pkg = dirname.slice(FRAMEWORK_ROOT.length + 1).split("/")[0];
@@ -260,6 +264,7 @@ Object.assign(globalThis, {
     vfs.mkdirp(dirname);
     return dirname;
   },
+  [SEAT_FRAMEWORK_FILE]: (path: string, data: string) => vfs.write(path, data, false),
 });
 const host = await load(import("./host.ts"));
 host.installHost(
@@ -330,6 +335,14 @@ const GUEST_SIGN_IN_TRIES = 3;
 
 const { getAsyncContext } = await load(import("@blazetrails/ruby-compat/async-context-adapter"));
 const asyncContext = getAsyncContext();
+const { MESSAGES, messageFile, messageResponse } = await load(import("./messages.ts"));
+const { onOpen } = await load(import("./shims/open.ts"));
+onOpen((path) => {
+  const file = messageFile(vfs, path);
+  if (file === null) throw new Error(`a playground tab opens only files under ${MESSAGES}`);
+  const { title } = new DOMParser().parseFromString(vfs.readText(file), "text/html");
+  post({ type: "open", path: file, subject: title, shared: guestJars.size > 0 });
+});
 let serialize: Promise<unknown> = Promise.resolve();
 function serially<T>(fn: () => Promise<T>, keep = true): Promise<T> {
   const task = async () => {
@@ -585,6 +598,18 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
       return;
     }
     respond(port, 200, [["content-type", "text/javascript; charset=utf-8"]], shim);
+    return;
+  }
+  if (
+    !request.guest &&
+    /^(GET|HEAD)$/.test(request.method) &&
+    url.pathname.startsWith(`${previewPath}${MESSAGES}`)
+  ) {
+    const { status, contentType, body } = messageResponse(
+      vfs,
+      url.pathname.slice(previewPath.length),
+    );
+    respond(port, status, [["content-type", contentType]], body);
     return;
   }
   if (!app) {

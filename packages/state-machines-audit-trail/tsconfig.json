@@ -1,0 +1,32 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "outDir": "dist",
+    "rootDir": "lib"
+  },
+  "include": ["lib"],
+  "references": [
+    {
+      "path": "../activemodel"
+    },
+    {
+      "path": "../activerecord"
+    },
+    {
+      "path": "../activesupport"
+    },
+    {
+      "path": "../ruby-compat"
+    },
+    {
+      "path": "../state-machines"
+    },
+    {
+      "path": "../state-machines-activerecord"
+    },
+    {
+      "path": "../trailties"
+    }
+  ]
+}

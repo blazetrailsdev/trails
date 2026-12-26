@@ -1,6 +1,7 @@
 import { describe, it, expect, expectTypeOf } from "vitest";
 import { asyncContextAdapterConfig } from "../lib/async-context-adapter.js";
 import { NameError } from "../lib/name-error.js";
+import { NoMethodError } from "../lib/no-method-error.js";
 import { constGet, rbModRemoveConst } from "../lib/variable.js";
 import { Hash } from "../lib/hash.js";
 import {
@@ -941,6 +942,38 @@ describe("publicInstanceMethods", () => {
 });
 
 describe("rbCallSuper", () => {
+  it("runs every module method when an earlier included module defines it last", () => {
+    class Host {}
+    const mods = ["a", "b", "c", "d"].map(() => ({ [reopenable]: true }));
+    for (const mod of mods) include(Host, mod);
+    const define = (at: number, name: string): void => {
+      const chain = function (this: object): string[] {
+        return [name, ...(rbCallSuper(this, chain) as string[])];
+      };
+      rbModDefineMethod(mods[at], "chain", chain);
+    };
+    define(1, "b");
+    define(2, "c");
+    define(3, "d");
+    rbModDefineMethod(mods[0], "chain", () => ["a"]);
+    expect((new Host() as unknown as { chain(): string[] }).chain()).toEqual(["d", "c", "b", "a"]);
+  });
+
+  it("reaches a superclass method defined after the module was included", () => {
+    class Base {}
+    class Sub extends Base {}
+    const Mod = {
+      status(this: object): string {
+        return `mod+${rbCallSuper(this, Mod.status) as string}`;
+      },
+    };
+    include(Sub, Mod);
+    const record = new Sub() as Sub & typeof Mod;
+    expect(() => record.status()).toThrow(NoMethodError);
+    rbModDefineMethod(Base, "status", () => "base");
+    expect(record.status()).toBe("mod+base");
+  });
+
   it("does not cycle when a module is included into a subclass and then into its parent below a prepend", () => {
     class Base {
       setup(): string[] {

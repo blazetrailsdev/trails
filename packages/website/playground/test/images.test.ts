@@ -14,6 +14,7 @@ describe("starterImages", () => {
       "images/bookshelf.sqlite",
       "images/new.sqlite",
       "images/chat.sqlite",
+      "images/devise.sqlite",
     ]);
     const fs = getFs();
     const dir = await fs.mkdtemp!(`${Dir.tmpdir()}/trails-image-test-`);
@@ -23,6 +24,7 @@ describe("starterImages", () => {
         ["bookshelf", "app/models/book.ts"],
         ["new", "config/routes.ts"],
         ["chat", "app/controllers/messages-controller.ts"],
+        ["devise", "app/controllers/classic-account-controller.ts"],
       ]) {
         const path = `${dir}/${name}.sqlite`;
         await fs.writeFile!(path, images[`images/${name}.sqlite`]);
@@ -79,6 +81,10 @@ describe("starterImages", () => {
           }
           expect(stored).toHaveLength(blobs);
           expect(await db.execute("SELECT COUNT(*) FROM messages")).not.toEqual([[0]]);
+        }
+        if (name === "devise") {
+          expect(names).toContain("config/environments/playground.ts");
+          expect(names).toContain("public/gallery.css");
         }
         const [[schema]] = (await db.execute(
           "SELECT data FROM sqlar WHERE name = 'db/schema.ts'",

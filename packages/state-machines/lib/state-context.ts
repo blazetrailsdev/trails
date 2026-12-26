@@ -1,4 +1,4 @@
-import { except } from "@blazetrails/ruby-compat/hash";
+import { block as rbBlock, except, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { isPlainHash, rbFSend, rbModDefineMethod, rtest } from "@blazetrails/ruby-compat/object";
@@ -87,7 +87,12 @@ export class StateContext {
   }
 
   methodMissing(method: string, ...args: unknown[] | [...unknown[], HelperMethod]): unknown {
-    const block = typeof args.at(-1) === "function" ? [args.pop()] : [];
+    const last = args.at(-1);
+    const block =
+      typeof last === "function"
+        ? [rbBlockGivenP(last) ? last : rbBlock(last as HelperMethod)]
+        : [];
+    if (block.length > 0) args.pop();
     if (!isPlainHash(args.at(-1))) args.push({});
     const options = args.at(-1) as Record<string, unknown>;
     const { if: ifCondition, unless: unlessCondition } = options;

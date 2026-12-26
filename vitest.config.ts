@@ -294,6 +294,11 @@ const alias = {
     __dirname,
     "packages/activerecord/lib/trailties",
   ),
+  "@blazetrails/activerecord/enum.js": path.resolve(__dirname, "packages/activerecord/lib/enum.ts"),
+  "@blazetrails/activerecord/model-schema.js": path.resolve(
+    __dirname,
+    "packages/activerecord/lib/model-schema.ts",
+  ),
   "@blazetrails/activerecord/fixtures.js": path.resolve(
     __dirname,
     "packages/activerecord/lib/fixtures.ts",
@@ -428,6 +433,12 @@ const alias = {
   "@blazetrails/rotp/": path.resolve(__dirname, "packages/rotp/lib") + "/",
   "@blazetrails/flipper/": path.resolve(__dirname, "packages/flipper/lib") + "/",
   "@blazetrails/state-machines/": path.resolve(__dirname, "packages/state-machines/lib") + "/",
+  "@blazetrails/state-machines-activemodel/":
+    path.resolve(__dirname, "packages/state-machines-activemodel/lib") + "/",
+  "@blazetrails/state-machines-activerecord/":
+    path.resolve(__dirname, "packages/state-machines-activerecord/lib") + "/",
+  "@blazetrails/state-machines-audit-trail/":
+    path.resolve(__dirname, "packages/state-machines-audit-trail/lib") + "/",
   "@blazetrails/sanitize/": path.resolve(__dirname, "packages/sanitize/lib") + "/",
   "@blazetrails/responders/": path.resolve(__dirname, "packages/responders/lib") + "/",
   "@blazetrails/responders": path.resolve(__dirname, "packages/responders/lib/index.ts"),
@@ -543,6 +554,10 @@ const alias = {
   "@blazetrails/vitest-matchers/i18n-spec": path.resolve(
     __dirname,
     "packages/vitest-matchers/lib/i18n-spec/index.ts",
+  ),
+  "@blazetrails/vitest-matchers/state-machines-rspec": path.resolve(
+    __dirname,
+    "packages/vitest-matchers/lib/state-machines-rspec/index.ts",
   ),
   "@blazetrails/vitest-matchers/setup": path.resolve(
     __dirname,
@@ -911,6 +926,24 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/state-machines/lib/state-machines.ts"),
   },
   {
+    find: /^@blazetrails\/state-machines-activemodel$/,
+    replacement: path.resolve(
+      __dirname,
+      "packages/state-machines-activemodel/lib/state-machines-activemodel.ts",
+    ),
+  },
+  {
+    find: /^@blazetrails\/state-machines-activerecord$/,
+    replacement: path.resolve(
+      __dirname,
+      "packages/state-machines-activerecord/lib/state-machines-activerecord.ts",
+    ),
+  },
+  {
+    find: /^@blazetrails\/state-machines-audit-trail$/,
+    replacement: path.resolve(__dirname, "packages/state-machines-audit-trail/lib/audit-trail.ts"),
+  },
+  {
     find: /^@blazetrails\/sanitize$/,
     replacement: path.resolve(__dirname, "packages/sanitize/lib/sanitize.ts"),
   },
@@ -1029,6 +1062,7 @@ const RUNTIME_PACKAGES = [
   "pundit",
   "rotp",
   "state-machines",
+  "state-machines-activemodel",
   "rack",
   "rack-attack",
   "rack-cache",
@@ -1149,6 +1183,8 @@ export default defineConfig({
                   "packages/devise-security/test/**/*.test.ts",
                   "packages/devise-two-factor/test/**/*.test.ts",
                   "packages/paper-trail/test/**/*.test.ts",
+                  "packages/state-machines-activerecord/test/**/*.test.ts",
+                  "packages/state-machines-audit-trail/test/**/*.test.ts",
                   "packages/strong-migrations/test/**/*.test.ts",
                   "packages/activestorage/test/**/*.test.ts",
                   "packages/actionmailbox/test/**/*.test.ts",
@@ -1171,6 +1207,7 @@ export default defineConfig({
             "packages/devise-invitable/test/generators.test.ts",
             "packages/devise-passwordless/test/generators/**",
             "packages/devise-security/test/test-install-generator.test.ts",
+            "packages/state-machines-audit-trail/test/audit-trail-generator.test.ts",
             "packages/strong-migrations/test/generators/**/*.test.ts",
             "packages/kaminari/test/generators/**/*.test.ts",
             "packages/devise-two-factor/test/generators/**",
@@ -1291,6 +1328,8 @@ export default defineConfig({
             "packages/devise-security/**",
             "packages/devise-two-factor/**",
             "packages/paper-trail/**",
+            "packages/state-machines-activerecord/**",
+            "packages/state-machines-audit-trail/**",
             "packages/strong-migrations/**",
             "packages/activestorage/**",
             "packages/actionmailbox/**",
@@ -1400,6 +1439,7 @@ export default defineConfig({
             "packages/devise-invitable/test/generators.test.ts",
             "packages/devise-passwordless/test/generators/**/*.test.ts",
             "packages/devise-security/test/test-install-generator.test.ts",
+            "packages/state-machines-audit-trail/test/audit-trail-generator.test.ts",
             "packages/strong-migrations/test/generators/**/*.test.ts",
             "packages/kaminari/test/generators/**/*.test.ts",
             "packages/devise-two-factor/test/generators/**/*.test.ts",
