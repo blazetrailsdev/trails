@@ -12,6 +12,8 @@ export async function smokeDevise({
   context,
   page,
   url,
+  engine,
+  dist,
   running,
   typeChecked,
   consoleMessages,
@@ -49,7 +51,7 @@ export async function smokeDevise({
   };
   const mail = page.locator("#mail");
   const notices = mail.locator("li span");
-  const signUp = async (account) => {
+  const signUp = async (account, warm = false) => {
     await visit("/users/sign-up");
     await submitUser({ ...account, passwordConfirmation: account.password });
     await flash("A message with a confirmation link has been sent");
@@ -57,7 +59,8 @@ export async function smokeDevise({
       .locator("body")
       .evaluate(() => globalThis.performance.getEntriesByType("navigation")[0].responseEnd);
     console.log(`the gallery answers a sign-up in ${Math.round(ms)}ms`);
-    return ms;
+    if ((dist || warm) && ms >= SIGN_UP_MS)
+      throw new Error(`a sign-up took ${ms}ms, not under ${SIGN_UP_MS}`);
   };
   const confirmAndSignIn = async (message, account) => {
     await message.waitForURL(LETTER);
@@ -95,8 +98,7 @@ export async function smokeDevise({
   console.log("with new tabs blocked, a sign-up is confirmed and signed in from the notice");
 
   const account = { email: "ada@example.com", password: "analytical" };
-  const [confirmation, ms] = await Promise.all([context.waitForEvent("page"), signUp(account)]);
-  if (ms >= SIGN_UP_MS) throw new Error(`a sign-up took ${ms}ms, not under ${SIGN_UP_MS}`);
+  const [confirmation] = await Promise.all([context.waitForEvent("page"), signUp(account, true)]);
   if (await notices.count()) throw new Error("a sign-up whose message opened shows a notice");
   await confirmation.waitForURL(LETTER);
   await confirmation.frameLocator("iframe").locator("a").waitFor();
@@ -167,7 +169,12 @@ export async function smokeDevise({
     .filter(
       (line) =>
         line.startsWith("[error]") &&
-        !/\/sw\.js: \[JavaScript Error: "Failed to load ‘’/.test(line),
+        !(
+          engine === "firefox" &&
+          /\/sw\.js: \[JavaScript Error: "Failed to load ‘’\. A ServiceWorker intercepted/.test(
+            line,
+          )
+        ),
     );
   if (errors.length) throw new Error(`the gallery logged errors:\n${errors.join("\n")}`);
   console.log("the gallery logs no error");
@@ -254,10 +261,10 @@ export async function smokeDevise({
   const attachment = JSON.stringify(await status(note, href));
   if (attachment !== JSON.stringify([200, "image/png", PNG]))
     throw new Error(`after a restart, the attachment is ${attachment}`);
-  const path = new URL(note.url()).pathname.replace(/^.*(?=\/tmp\/)/, "");
   const stored = await page.evaluate(() => JSON.stringify(globalThis.localStorage));
-  if (stored.includes(path)) throw new Error("localStorage holds a message");
+  if (stored.includes("tmp/letter-opener/")) throw new Error("localStorage holds a message");
   console.log("a message and its attachment still open after Restart");
+  const path = new URL(note.url()).pathname.replace(/^.*(?=\/tmp\/)/, "");
   await note.close();
 
   if (!shares) return;
