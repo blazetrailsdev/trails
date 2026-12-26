@@ -13,6 +13,7 @@
       "@blazetrails/useragent": ["../../useragent/lib/user-agent.ts"],
       "@blazetrails/useragent/*": ["../../useragent/lib/*"],
       "@blazetrails/rack": ["../../rack/lib/index.ts"],
+      "@blazetrails/activemodel/model.js": ["../../activemodel/lib/model.ts"],
       "@blazetrails/activemodel": ["../../activemodel/lib/index.ts"],
       "@blazetrails/arel": ["../../arel/lib/index.ts"],
       "@blazetrails/activesupport": ["../../activesupport/lib/index.ts"],
