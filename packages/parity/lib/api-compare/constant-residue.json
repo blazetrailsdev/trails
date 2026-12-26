@@ -2155,7 +2155,10 @@
   "state-machines-activemodel": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
   "state-machines-activerecord": {
     "rows": 11,
-    "excluded": ["integrations/active-record.ts::StateInitializer"],
+    "excluded": [
+      "integrations/active-record.ts::SchemaDefaults",
+      "integrations/active-record.ts::StateInitializer"
+    ],
     "unwalked": [],
     "residue": {
       "integrations/active-record.ts::MachineMethods": "StateMachines::Integrations::ActiveRecord::MachineMethods",

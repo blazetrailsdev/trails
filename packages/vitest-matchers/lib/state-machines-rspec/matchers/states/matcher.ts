@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rtest } from "@blazetrails/ruby-compat/object";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { StateMachinesIntrospector } from "../../state-machines-introspector.js";
 import { extractOptionsBang, symInspect } from "../options.js";
@@ -45,7 +46,7 @@ export class Matcher {
   }
 
   private raiseIfMultipleValues(): void {
-    if (this.states.length > 1 && this.stateValue() !== null) {
+    if (this.states.length > 1 && rtest(this.stateValue())) {
       throw new ArgumentError("cannot make value assertions on multiple states at once");
     }
   }

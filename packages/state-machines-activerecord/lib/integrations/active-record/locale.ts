@@ -6,9 +6,9 @@ export const en = {
     errors: {
       messages: {
         invalid: (): string => Machine.defaultMessages.invalid,
-        invalid_event: (): string => format(Machine.defaultMessages.invalidEvent, "%{state}"),
+        invalid_event: (): string => format(Machine.defaultMessages.invalidEvent, "%<state>s"),
         invalid_transition: (): string =>
-          format(Machine.defaultMessages.invalidTransition, "%{event}"),
+          format(Machine.defaultMessages.invalidTransition, "%<event>s"),
       },
     },
   },

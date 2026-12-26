@@ -36,14 +36,15 @@ export class HandleTransitionFromMatcher {
       this.fromState = fromState;
       this.enterFromState();
       if (!(await this.isValidTransition())) return false;
+      if (this.failureMessage !== null) break;
     }
     return this.failureMessage === null;
   }
 
   description(): string {
-    let message = `transition state to :${this.options.toState} from `;
+    let message = `transition state to :${this.options.toState ?? ""} from `;
     message += this.fromStates.map((state) => `:${state ?? ""}`).join(", ");
-    message += ` on event :${this.options.onEvent}`;
+    message += ` on event :${this.options.onEvent ?? ""}`;
     if (this.stateMachineScope !== null) message += ` on ${symInspect(this.stateMachineScope)}`;
     return message;
   }

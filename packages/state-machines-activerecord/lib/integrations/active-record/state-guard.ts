@@ -122,20 +122,14 @@ export class RecordMethods {
 }
 
 export class WriterGuard {
-  readonly #targets = new Set<string>();
-  readonly #writers = new Set<string>();
+  declare readonly targets: Set<string>;
+  declare readonly writers: Set<string>;
 
   constructor() {
     Object.defineProperty(this, reopenable, { value: true });
     markModuleObject(this);
-  }
-
-  get targets(): Set<string> {
-    return this.#targets;
-  }
-
-  get writers(): Set<string> {
-    return this.#writers;
+    Object.defineProperty(this, "targets", { value: new Set<string>() });
+    Object.defineProperty(this, "writers", { value: new Set<string>() });
   }
 
   guard(name: string): void {

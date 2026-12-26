@@ -160,11 +160,11 @@ export class Model {
         attributeAliases?: Record<string, string>;
         stateMachines: StateMachineCollection;
       };
-      const attrs = transformKeys(attributes ?? {}, (key) =>
+      const attrs = transformKeys(this.sanitizeForMassAssignment(attributes ?? {}), (key) =>
         attributeAliases !== undefined && Object.hasOwn(attributeAliases, key)
           ? attributeAliases[key]
           : key,
-      ) as Record<string, unknown>;
+      );
       stateMachines.initializeStates(this, {}, attrs, () => this.assignAttributes(attrs));
       return;
     }
@@ -196,7 +196,7 @@ interface StateMachineCollection {
   initializeStates(
     object: object,
     options: object,
-    attributes: Record<string, unknown>,
+    attributes: Record<string, unknown> | Map<string, unknown>,
     block?: (() => unknown) | null,
   ): unknown;
 }

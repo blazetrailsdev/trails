@@ -295,6 +295,10 @@ const alias = {
     "packages/activerecord/lib/trailties",
   ),
   "@blazetrails/activerecord/enum.js": path.resolve(__dirname, "packages/activerecord/lib/enum.ts"),
+  "@blazetrails/activerecord/model-schema.js": path.resolve(
+    __dirname,
+    "packages/activerecord/lib/model-schema.ts",
+  ),
   "@blazetrails/activerecord/fixtures.js": path.resolve(
     __dirname,
     "packages/activerecord/lib/fixtures.ts",

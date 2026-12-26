@@ -1,12 +1,13 @@
 import { Base as ActiveRecordBase, RecordInvalid, Rollback } from "@blazetrails/activerecord";
 import type { ValueType } from "@blazetrails/activemodel";
 import { EnumMethods } from "@blazetrails/activerecord/enum.js";
+import { isSchemaLoaded } from "@blazetrails/activerecord/model-schema.js";
 import { ActiveSupport, assertValidKeys, isPresent } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { partition } from "@blazetrails/ruby-compat/enumerable";
 import { File } from "@blazetrails/ruby-compat/file";
-import { except, fetch, hashAref, slice } from "@blazetrails/ruby-compat/hash";
+import { except, fetch, hashAref, keys, slice } from "@blazetrails/ruby-compat/hash";
 import {
   classModule,
   constSet,
@@ -26,6 +27,7 @@ import {
   rbModName,
   rbObjAsString,
   rbObjRespondTo,
+  rbSingletonClass,
 } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -93,6 +95,19 @@ export const RefusalReset = {
     const result = await rbCallSuper(this, RefusalReset.reload, ...args);
     Event.clearRefusals(this);
     return result;
+  },
+};
+
+/** @noRailsEquivalent PERMANENT */
+export const SchemaDefaults = {
+  /** @noRailsEquivalent PERMANENT */
+  loadSchemaBang(this: RecordClass): void {
+    rbCallSuper(this, SchemaDefaults.loadSchemaBang);
+    if (!isSchemaLoaded.call(this)) return;
+
+    for (const machine of this.stateMachines.values()) {
+      (machine as MachineSelf).recheckConflictingAttributeDefault();
+    }
   },
 };
 
@@ -170,6 +185,7 @@ export class MachineMethods {
     rbCallSuper(this, ownerClassAccessor.set!, klass);
     if (!isModuleIncluded(klass, RefusalReset)) include(klass, RefusalReset);
     if (!isModuleIncluded(klass, ForceState)) include(klass, ForceState);
+    if (!isModuleIncluded(rbSingletonClass(klass), SchemaDefaults)) extend(klass, SchemaDefaults);
     if (machine.isDirectAssignmentDenied()) StateGuard.install(klass, machine.attribute());
     if (machine.isIntegerTypeRegistered()) machine.registerIntegerType();
   }
@@ -642,7 +658,7 @@ export class MachineMethods {
     extend(this.ownerClass, {
       [methodName]: scopeLambda,
       [negated](this: RecordClass): unknown {
-        return scopeLambda.call(this, false);
+        return (this as unknown as Record<string, (value: boolean) => unknown>)[methodName](false);
       },
     });
   }
@@ -676,6 +692,8 @@ export class ActiveRecord {
 
   /** @noRailsEquivalent PERMANENT */
   static readonly StateInitializer = StateInitializer;
+  /** @noRailsEquivalent PERMANENT */
+  static readonly SchemaDefaults = SchemaDefaults;
 
   static readonly DIRECT_ASSIGNMENT_MODES = Object.freeze(["allow", "deny"] as const);
   static readonly ENUM_DEFAULTS = ENUM_DEFAULTS;
@@ -703,11 +721,14 @@ export class ActiveRecord {
     for (const machine of [...static_, ...dynamic]) machine.initializeState(record);
   }
 
-  static initializeNewRecordStates(record: Record_, attributes: Record<string, unknown>): void {
+  static initializeNewRecordStates(
+    record: Record_,
+    attributes: Record<string, unknown> | Map<string, unknown>,
+  ): void {
     const machines = (record.constructor as RecordClass).stateMachines;
     machines.initializeStates(record, { dynamic: false }, attributes);
 
-    const given = Object.keys(attributes);
+    const given = keys(attributes);
     for (const machine of machines.values()) {
       if (!machine.isDynamicInitialState()) continue;
 

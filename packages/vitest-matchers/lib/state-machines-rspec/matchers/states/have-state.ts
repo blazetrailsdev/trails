@@ -1,4 +1,4 @@
-import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjAsString, rtest } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { symInspect } from "../options.js";
 import { Matcher } from "./matcher.js";
@@ -12,7 +12,7 @@ export class HaveStateMatcher extends Matcher {
 
   override description(): string {
     let message = super.description();
-    if (this.stateValue() !== null) message += ` == ${rbInspect(this.stateValue())}`;
+    if (rtest(this.stateValue())) message += ` == ${rbInspect(this.stateValue())}`;
     const stateMachineScope = this.stateMachineScope();
     if (stateMachineScope !== null) message += ` on ${symInspect(stateMachineScope)}`;
     return `have ${message}`;
@@ -31,7 +31,7 @@ export class HaveStateMatcher extends Matcher {
   private isIncorrectValue(): boolean {
     const [name] = this.states;
     if (
-      this.stateValue() !== null &&
+      rtest(this.stateValue()) &&
       !rbEqual(this.introspector.state(name)!.value(), this.stateValue())
     ) {
       this.failureMessage = `Expected ${name} to have value ${rbObjAsString(this.stateValue())}`;

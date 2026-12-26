@@ -5,6 +5,7 @@ import {
   fetch,
   hasKey,
   hashAref,
+  update as rbHashUpdate,
 } from "@blazetrails/ruby-compat/hash";
 import { isModuleIncluded, shadowsIncluded } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
@@ -875,6 +876,7 @@ export class Base extends Model {
   static scopeRegistry = _scopeRegistry;
 
   static isScopeAttributes = _isScopeAttributes;
+  static scopeAttributes = scopeAttributes;
 
   declare static find: {
     <T extends typeof Base>(
@@ -1276,7 +1278,10 @@ export class Base extends Model {
         const given = transformKeys(assigned, (key) =>
           Object.hasOwn(attributeAliases, key) ? attributeAliases[key] : key,
         );
-        const scopedAttributes = { ...given, ...scopeAttributes.call(klass) };
+        const scopedAttributes = rbHashUpdate(
+          given as Map<string, unknown>,
+          klass.scopeAttributes(),
+        );
         stateMachines.initializeNewRecordStates(this, scopedAttributes);
         stateMachines.StateGuard.finishConstruction(this);
         return block?.(this);
@@ -2339,7 +2344,10 @@ declare module "@blazetrails/activemodel/model.js" {
         beginConstruction(record: Base): void;
         finishConstruction(record: Base): void;
       };
-      initializeNewRecordStates(record: Base, attributes: Record<string, unknown>): void;
+      initializeNewRecordStates(
+        record: Base,
+        attributes: Record<string, unknown> | Map<string, unknown>,
+      ): void;
     };
   }
 }
