@@ -3891,6 +3891,9 @@ importers:
         specifier: workspace:*
         version: link:../state-machines-activerecord
     devDependencies:
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../trailties

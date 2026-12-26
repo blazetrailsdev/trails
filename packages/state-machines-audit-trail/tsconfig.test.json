@@ -11,6 +11,9 @@
       "path": "./tsconfig.json"
     },
     {
+      "path": "../trails-tsc"
+    },
+    {
       "path": "../vitest-matchers"
     },
     {
