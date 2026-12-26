@@ -18,7 +18,7 @@ describe("the class-paths and constant-seat caches and the lockfile", () => {
     vi.stubEnv("API_COMPARE_FORCE", "");
     vi.doMock("fs/promises", async (importOriginal) => {
       const actual = await importOriginal<typeof fs>();
-      const readFile = (file: string, options?: BufferEncoding) =>
+      const readFile = (file: string, options: BufferEncoding | null = null) =>
         file === LOCKFILE
           ? Promise.resolve(options ? lockfile : Buffer.from(lockfile))
           : actual.readFile(file, options);
