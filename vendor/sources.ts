@@ -1746,6 +1746,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [
       {
         name: "kaminari",
+        gem: "kaminari",
         libPath: "kaminari-core/lib/kaminari",
         libEntryFile: "lib/kaminari.rb",
         extraLibPaths: [
