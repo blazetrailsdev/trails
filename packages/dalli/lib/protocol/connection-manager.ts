@@ -484,7 +484,7 @@ export class ConnectionManager {
   }
 
   /** @internal */
-  private restoreTimeout(): void {
+  restoreTimeout(): void {
     clearTimeout(this._requestTimer);
     this._requestTimeout = null;
   }
