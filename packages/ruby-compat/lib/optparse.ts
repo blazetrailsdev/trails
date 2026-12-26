@@ -1,6 +1,7 @@
 import { ArgumentError } from "./argument-error.js";
 import { File } from "./file.js";
 import { STDOUT } from "./io.js";
+import { kernelCatch } from "./kernel-catch.js";
 import { kernelFloat } from "./kernel-float.js";
 import { kernelInteger } from "./kernel-integer.js";
 import { rbCNilClass, rbObjAsString } from "./object.js";
@@ -12,7 +13,7 @@ import { rbEqual } from "./rb-equal.js";
 import { RuntimeError } from "./runtime-error.js";
 import { Shellwords } from "./shellwords.js";
 
-type SwitchBlock = (value: unknown) => unknown;
+type SwitchBlock = (...values: unknown[]) => unknown;
 type SummarizeArgs = [Set<string>, Set<string>, number, number, string];
 type ErrorBlock = (exc: ParseError) => void;
 type Into = { into?: Record<string, unknown> | null };
@@ -124,7 +125,9 @@ abstract class Switch {
     error: (exc: ParseError) => void,
   ): [string | null, (string | null | undefined)[]] {
     if (!this.pattern) return [null, [arg]];
+    this.pattern.lastIndex = 0;
     const m = this.pattern.exec(arg);
+    this.pattern.lastIndex = 0;
     if (!m) {
       error(new InvalidArgument(arg));
       return [arg, []];
@@ -217,9 +220,6 @@ abstract class Switch {
 
 /** `Switch::NoArgument`, `vendor/ruby/v3.3.11/lib/optparse.rb:703`. */
 class NoArgument extends Switch {
-  static override incompatibleArgumentStyles(): void {}
-  static override pattern: SwitchType = Object;
-
   parse(
     arg: string | null,
     _argv: string[],
@@ -228,6 +228,9 @@ class NoArgument extends Switch {
     if (arg != null) error(new NeedlessArgument(arg));
     return this.convArg(arg);
   }
+
+  static override incompatibleArgumentStyles(): void {}
+  static override pattern: SwitchType = Object;
 }
 
 /** `Switch::RequiredArgument`, `vendor/ruby/v3.3.11/lib/optparse.rb:728`. */
@@ -282,9 +285,16 @@ const Completion = {
  * `AmbiguousOption` where Ruby throws `:ambiguous` to `OptionParser#complete`.
  */
 class OptionMap extends Map<string | RegExp | null, Switch> {
-  /** `Completion.candidate`, `vendor/ruby/v3.3.11/lib/optparse.rb:445-460`. */
-  private candidate(key: string, icase: boolean): [string, Switch][] {
-    const pat = Completion.regexp(key, icase);
+  override set(key: string | RegExp | null, value: Switch): this {
+    if (key instanceof RegExp) {
+      for (const k of this.keys()) if (rbEqual(k, key)) key = k;
+    }
+    return super.set(key, value);
+  }
+
+  /** `Completion#candidate`, `vendor/ruby/v3.3.11/lib/optparse.rb:445-464`. */
+  candidate(key: string, icase = false, pat: RegExp | null = null): [string, Switch][] {
+    pat ??= Completion.regexp(key, icase);
     const candidates: [string, Switch][] = [];
     for (const [k, v] of this) {
       if (k instanceof RegExp) {
@@ -348,13 +358,21 @@ class List {
   search<Id extends "atype" | "short" | "long">(
     id: Id,
     key: Parameters<List[Id]["get"]>[0],
+    block?: (val: NonNullable<ReturnType<List[Id]["get"]>>) => void,
   ): ReturnType<List[Id]["get"]> {
-    return (this[id] as Map<unknown, unknown>).get(key) as ReturnType<List[Id]["get"]>;
+    const val = (this[id] as Map<unknown, unknown>).get(key) as ReturnType<List[Id]["get"]>;
+    if (block && val != null) block(val);
+    return val;
   }
 
   /** `List#complete`, `vendor/ruby/v3.3.11/lib/optparse.rb:923-925`. */
   complete(id: "short" | "long", opt: string, icase = false): [string, Switch] | undefined {
     return this[id].complete(opt, icase);
+  }
+
+  /** `List#each_option`, `vendor/ruby/v3.3.11/lib/optparse.rb:934-936`. */
+  eachOption(block: (opt: Switch | string | string[]) => void): void {
+    this.list.forEach((opt) => block(opt));
   }
 
   /** `List#summarize`, `vendor/ruby/v3.3.11/lib/optparse.rb:943-959`. */
@@ -729,22 +747,26 @@ export class OptionParser {
             throw e;
           }
         } else {
-          for (const el of [...this._stack].reverse()) {
-            for (const sw of el.list) {
-              if (sw instanceof Switch && sw.isMatchNonswitch(arg)) await sw.block!(arg);
+          const nonswitch = arg;
+          await kernelCatch("prune", async () => {
+            const opts: (Switch | string | string[])[] = [];
+            this.visit("eachOption", (sw0) => opts.push(sw0));
+            for (const sw of opts) {
+              if (sw instanceof Switch && sw.isMatchNonswitch(nonswitch)) {
+                await sw.block!(nonswitch);
+              }
             }
-          }
-          await nonopt(arg);
+            await nonopt(nonswitch);
+          });
         }
       }
     } catch (e) {
       if (!(e instanceof Terminate)) throw e;
       if (e.arg != null) argv.unshift(e.arg);
     }
-    for (const el of [...this._stack].reverse()) {
-      const sw = el.search("short", null);
-      if (sw && !sw.pattern) await sw.block!(...(argv as [string]));
-    }
+    const sws: Switch[] = [];
+    this.visit("search", "short", null, (sw) => sws.push(sw));
+    for (const sw of sws) if (!sw.pattern) await sw.block!(...argv);
     return argv;
   }
 
@@ -807,11 +829,18 @@ export class OptionParser {
    * @inventedArm return — PERMANENT
    * @noRailsEquivalent PERMANENT
    */
-  visit(id: "addBanner", to: string): string {
+  visit(id: "addBanner", to: string): string;
+  /** @noRailsEquivalent PERMANENT */
+  visit(id: "eachOption", block: (opt: Switch | string | string[]) => void): void;
+  /** @noRailsEquivalent PERMANENT */
+  visit(id: "search", typ: "short" | "long", opt: string | null, block: (sw: Switch) => void): void;
+  /** @noRailsEquivalent PERMANENT */
+  visit(id: "addBanner" | "eachOption" | "search", ...args: unknown[]): unknown {
     for (const el of [...this._stack].reverse()) {
-      to = el[id](to);
+      const to = (el[id] as (...args: unknown[]) => unknown).apply(el, args);
+      if (id === "addBanner") args = [to];
     }
-    return to;
+    return args[0];
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/optparse.rb:1337-1342`. */

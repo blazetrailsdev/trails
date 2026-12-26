@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { kernelThrow } from "../lib/kernel-catch.js";
 import { rbCFloat, rbCInteger, rbCNumeric } from "../lib/numeric-class.js";
 import { OptionParser } from "../lib/optparse.js";
 import { ARGV } from "../lib/process-adapter.js";
@@ -145,6 +146,28 @@ describe("OptionParser#make_switch with a Regexp", () => {
     expect(() => o.on("-xV", "--ex [V]")).toThrow(
       " [V]: incompatible argument styles\n  OptionParser::Switch::RequiredArgument, OptionParser::Switch::PlacedArgument",
     );
+  });
+
+  it("replaces a switch defined by an equal pattern", async () => {
+    const got: string[] = [];
+    const o = new OptionParser().on(/x/, () => got.push("a")).on(/x/, () => got.push("b"));
+    await o.parse(["x"]);
+    expect(got).toEqual(["b"]);
+  });
+
+  it("matches a global or sticky pattern afresh on each parse", async () => {
+    for (const pattern of [/a+/g, /a+/y]) {
+      const got: unknown[] = [];
+      const o = new OptionParser().on("-xV", pattern, (v) => got.push(v));
+      await o.parse(["-xaa"]);
+      await o.parse(["-xaa"]);
+      expect(got).toEqual(["aa", "aa"]);
+    }
+  });
+
+  it("drops a non-option argument whose block throws :prune", async () => {
+    const o = new OptionParser().on(/x/, () => kernelThrow("prune"));
+    expect(await o.parse(["a", "x", "b"])).toEqual(["a", "b"]);
   });
 
   it("lists a description with no switch", () => {
