@@ -89,14 +89,15 @@ class MacroCall
     enums.map { |name, values| row(name == "**" ? NON_LITERAL : name, { "values" => values }.merge(settings.transform_keys { |key| key.delete_prefix("_") })) }
   end
 
-  def pairs(hash)
+  def pairs(hash, resolves = @macro == :with_options || VALIDATION.match?(@macro))
     (hash&.elements || []).to_h do |element|
       next ["**", NON_LITERAL] unless element.is_a?(Prism::AssocNode)
 
       key = element.key
       name = text?(key) ? key.unescaped : key.slice
-      is_symbol = (@macro == :with_options || VALIDATION.match?(@macro)) && RESOLVED.match?(name) && element.value.is_a?(Prism::SymbolNode)
-      [name, is_symbol ? ":#{element.value.unescaped}" : literal(element.value)]
+      is_symbol = resolves && RESOLVED.match?(name) && element.value.is_a?(Prism::SymbolNode)
+      value = name == "validate" && element.value.is_a?(Prism::HashNode) ? pairs(element.value, true) : literal(element.value)
+      [name, is_symbol ? ":#{value}" : value]
     end
   end
 

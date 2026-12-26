@@ -3,8 +3,6 @@ import { snakeToCamel } from "./conventions.js";
 import type { Lockfile } from "./deps.js";
 import { CURRENT_VERSION, camelizeKeys, isOptions, type RubySchema } from "./schema.js";
 
-const PACKAGE = "@blazetrails/activerecord";
-
 const ADAPTERS: readonly (readonly [gem: string, name: string, path: string])[] = [
   ["pg", "PostgreSQLAdapter", "postgresql-adapter"],
   ["mysql2", "Mysql2Adapter", "mysql2-adapter"],
@@ -62,14 +60,14 @@ export function renderSchema(schema: RubySchema, gems: Lockfile["gems"]) {
     return [`${open}${[...written, "(t) => {"].join(", ")}`, ...inner, `${indent}});`];
   };
   const [, adapter, path] = ADAPTERS.find(([gem]) => gems.has(gem)) ?? [];
-  const type = `import type { ${adapter} } from "${PACKAGE}/connection-adapters/${path}.js";`;
+  const type = `import type { ${adapter} } from "@blazetrails/activerecord/connection-adapters/${path}.js";`;
   const stamp = String((schema.info as { version?: unknown }).version ?? "");
   const digits = stamp.replace(/^(\d{4})(\d\d)(\d\d)(\d{6})$/, "$1_$2_$3_$4");
   const info = digits === "" ? "" : `{ version: ${digits} }, `;
   return [
     "// Written from db/schema.rb by `trails-parity scaffold`. `ar db:schema:dump` replaces it.",
     "",
-    `import { Schema } from "${PACKAGE}";`,
+    `import { Schema } from "@blazetrails/activerecord";`,
     ...(adapter ? [type] : []),
     "",
     `await Schema.get(${CURRENT_VERSION}).define${adapter ? `<${adapter}>` : ""}(${info}async (ctx) => {`,

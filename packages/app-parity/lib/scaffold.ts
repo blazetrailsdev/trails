@@ -337,8 +337,7 @@ class ScaffoldedFile {
     const singletons = this.methodsOf(name, true);
     const extended = singletons.filter((m) => m.class_method);
     const isExtended = this.named(extended).length > 0;
-    const taken = this.#own.has("ClassMethods");
-    const statics = `${taken ? this.#names.get(name) : ""}ClassMethods`;
+    const statics = `${this.#own.has("ClassMethods") ? this.#names.get(name) : ""}ClassMethods`;
     if (isExtended) this.#own.add(statics);
     const macros = this.macros(name, "base", true);
     if (isExtended) {

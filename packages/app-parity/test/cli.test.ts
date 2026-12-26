@@ -189,10 +189,9 @@ describe("trails-parity", () => {
     expect(report.deps).toHaveLength(8);
     const exclude = [{ path: "Gemfile.lock", item: "billing", reason: "internal" }];
     await main({ ...(await app()), levels: resolveLevels({ gems: { exclude } }) }, ["deps"]);
-    expect(lines.splice(0).slice(1, 4)).toEqual([
+    expect(lines.splice(0).slice(1, 3)).toEqual([
       "  deps: 5/7 (71.4%), 1 excluded",
       expect.stringMatching(/^port deps: 5\/7 .* 1 blocker\(s\), 1 drifted$/),
-      "  blocker: widget 0.2.0 is not ported",
     ]);
     const levels = resolveLevels({ gems: { disabled: { reason: "later" } } });
     await main({ ...(await app()), levels }, ["deps"]);

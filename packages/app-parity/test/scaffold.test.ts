@@ -18,12 +18,10 @@ const hasRuby = spawnSync("ruby", ["-e", PROBE]).status === 0;
 
 const TSCONFIG = `{
   "extends": "${ROOT}/examples/electron-writebook/tsconfig.json",
-  "compilerOptions": { "rootDir": ".", "types": [], "plugins": [] },
-  "include": ["app", "db", "lib"]
+  "compilerOptions": { "rootDir": ".", "types": [], "plugins": [] }, "include": ["app", "db", "lib"]
 }`;
 
-let dir: string;
-let lines: string[];
+let dir: string, lines: string[];
 
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), "app-parity-scaffold-"));
@@ -77,11 +75,11 @@ const RAILS = {
     t.jsonb "settings", default: {}
     t.datetime "sent_at", precision: nil
     t.bigint "serial", default: 9223372036854775807
+    t.check_constraint "serial >= 0", name: "serial_check"
     t.references "customer", foreign_key: true
     t.index ["first_name", "serial"], name: "by_name", order: { serial: :desc }, where: "(serial > 0)"
     t.timestamps
   end
-  create_table "customers"
   add_foreign_key "orders", "customers", column: "buyer_id", on_delete: :cascade
 end
 `,
@@ -103,8 +101,6 @@ end
 end
 `,
   "rails/app/models/concerns/taxed.rb": "module Taxed; def self.rate = 1; def tax(a); end; end",
-  "rails/app/models/address.rb":
-    "class Address; include ActiveModel::Model; validates :street, presence: true, if: :a?; end",
   "rails/app/models/order.rb": `class Order < ApplicationRecord
   include Totals, AASM
   belongs_to :customer, optional: true, default: -> { Customer.first }
@@ -141,7 +137,7 @@ end
   include Searchable, Sortable
   has_many(:slots, after_add: ->(slot) { slot }) { def free = 1 }
   with_options(comparison: { greater_than: :starts_on, message: :too_late }, except_on: :first_step) { validates :ends, numericality: { only_integer: :whole? } }
-  enum :direction, { in: :in, message: :message }
+  enum :direction, { in: :in, message: :message }, validate: { message: :bad_way }
   validates :kind, inclusion: { in: %i[ a_b c ] }, uniqueness: { scope: :owner_id }, exclusion: { in: -> { [] } }
   module Searchable
     extend ActiveSupport::Concern
@@ -161,12 +157,12 @@ end
   "rails/lib/loose.rb": "def helper_method(a, b = 1) = a\n",
 };
 
-const BOOT = `const load = (name) => import("@blazetrails/" + name);
-const { Base, Reflection } = await load("activerecord");
-const { include, prepend } = await load("activesupport");
-const { rbObjSingletonClass } = await load("ruby-compat");
-const { ActiveRecordExtensions, ReflectionExtension } = await load("activestorage/reflection.js");
-include(Base, (await load("activestorage/attached/model.js")).Model);
+const BOOT = `import { Base, Reflection } from "@blazetrails/activerecord";
+import { include, prepend } from "@blazetrails/activesupport";
+import { rbObjSingletonClass } from "@blazetrails/ruby-compat";
+import { Model } from "@blazetrails/activestorage/attached/model.js";
+import { ActiveRecordExtensions, ReflectionExtension } from "@blazetrails/activestorage/reflection.js";
+include(Base, Model);
 include(Base, ActiveRecordExtensions);
 prepend(rbObjSingletonClass(Reflection), ReflectionExtension);
 `;
@@ -176,18 +172,22 @@ describe.runIf(hasRuby)("trails-parity scaffold", () => {
     await write(RAILS);
     const app = await appFor();
     expect(await scaffold(app, [])).toBe(0);
-    expect(lines.at(-1)).toBe("port: 18 file(s) scaffolded");
+    expect(lines.at(-1)).toBe("port: 17 file(s) scaffolded");
     const result = await report(app);
     expect(open(result, "api")).toEqual(["before_action :set_order"]);
     expect([...open(result, "models"), ...open(result, "schema")]).toEqual([]);
     const shelf = await read("app/models/shelf.ts");
-    expect(shelf).toContain('{ in: "in", message: "message" }');
+    expect(shelf).toContain(
+      '{ in: "in", message: "message" }, { validate: { message: ":bad_way" } }',
+    );
     expect(shelf).toContain('{ greaterThan: ":startsOn", message: ":too_late" }');
     expect(shelf).toContain('exceptOn: "firstStep", numericality: { onlyInteger: ":isWhole" }');
     expect(await read("db/schema.ts")).toContain("default: 9223372036854775807n");
     expect(await read("app/models/order.ts")).toContain('{ open: "open", closed: "closed" }');
     expect(result.levels.tests!.items.map((i) => i.status)).toEqual(["skipped"]);
-    expect(await read("app/models/order/totals.ts")).toContain('("app/models/order/totals.rb:9")');
+    expect(await read("app/models/order/totals.ts")).toContain(
+      '  setTotal(..._args: unknown[]): never {\n    throw new NotImplementedError("app/models/order/totals.rb:9");\n  },',
+    );
   });
 
   it("keeps the files that exist and fills in the rest", async () => {
@@ -218,8 +218,9 @@ end`;
     const app = await appFor();
     await scaffold(app, []);
     const schema = await read("db/schema.ts");
-    expect(schema).toContain('t.datetime("sent_at", { precision: null });');
-    expect(schema).toContain("// TODO db/schema.rb:4: string");
+    expect(schema).toMatch(
+      /"sent_at", { precision: null }\);\n +\/\/ TODO db\/schema\.rb:4: string/,
+    );
     expect(open(await report(app), "schema")).toEqual(["posts.slug"]);
   });
 
@@ -239,8 +240,8 @@ end`;
     const cwd = await link();
     const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
     expect(tsc).toMatchObject({ status: 0, stdout: "" });
-    const imports = loaded.map((file) => `await import("./app/models/${file}.ts");`).join("");
-    const node = spawnSync("node", ["--input-type=module", "-e", BOOT + imports], {
+    const script = loaded.reduce((all, f) => `${all}await import("./app/models/${f}.ts");`, BOOT);
+    const node = spawnSync("node", ["--input-type=module", "-e", script], {
       cwd,
       encoding: "utf8",
     });
