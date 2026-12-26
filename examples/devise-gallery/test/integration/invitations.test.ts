@@ -38,7 +38,6 @@ describe("InvitationsTest", () => {
   const invite = (email = EMAIL) =>
     t.post("/teammates/invitation", { params: { teammate: { email } } });
 
-  /** The page's rows, newest first: who was invited, and the invitation's status. */
   const listed = async () => {
     await t.get("/invitations");
     expect(t.response.status).toBe(200);
