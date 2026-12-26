@@ -1,8 +1,11 @@
 import { ActionController } from "@blazetrails/actionpack";
+import type { Teammate } from "../models/teammate.ts";
 import { User } from "../models/user.ts";
 
 export class ApplicationController extends ActionController.Base {
+  declare authenticateTeammateBang: () => Promise<void>;
   declare authenticateUserBang: () => Promise<void>;
+  declare currentTeammate: () => Promise<Teammate | null>;
   declare currentUser: () => Promise<User | null>;
   declare userSession: () => Promise<Record<string, unknown>>;
 

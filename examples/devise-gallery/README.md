@@ -4,8 +4,8 @@ One app with a page for each ported Devise plugin. A page explains what its
 plugin adds and lets you go through the whole flow.
 
 The index lists every plugin the gallery will cover and says which are still to
-come. So far there are two pages: the classic account, with nine of Devise's modules, and
-one on how mail opens.
+come. So far there are three pages: the classic account, with nine of Devise's modules,
+invitations, and one on how mail opens.
 
 It also runs in the [playground](https://blazetrails.dev/playground/#app=devise), with nothing to
 install.
@@ -16,7 +16,7 @@ Build the workspace once from the repo root (`pnpm install && pnpm build`). Then
 from this directory:
 
 ```sh
-bin/trails db:migrate
+bin/trails db:prepare   # creates the database, and seeds the first teammate
 bin/trails server   # or `pnpm dev`; serves on :3000
 pnpm test           # vitest: HTTP integration tests
 pnpm build          # bin/trails build: compile the views and type-check the app
@@ -33,7 +33,7 @@ One model cannot hold every module, so each page gets its own model and its own 
 | `Teammate` | Invitations     | Has no sign-up: an account starts with an invitation                                   |
 | `Admin`    | Strict account  | `secureValidatable`, from devise-security, takes the place of Devise's `validatable`   |
 
-Only `User` is here so far. The top of every page shows who is signed in to each, and
+`User` and `Teammate` are here so far. The top of every page shows who is signed in to each, and
 signing out of one leaves the others signed in.
 
 ## The classic account
@@ -57,6 +57,29 @@ A session kept by "Remember me" does not time out.
 `config/initializers/demo.ts` notes, in the session, the account that your own wrong
 password has just locked, and when. The button ends that lock and no other.
 
+## Invitations
+
+`Teammate` has no sign-up. `db/seeds.ts` creates the first one, and the page shows its email
+and password. It invites the rest: the message opens, and its link leads to a page that sets
+a password, or declines. The page lists each invitation sent as pending, accepted or expired.
+
+- **One browser, one teammate.** Following a link while the person who invited is signed in
+  leads back to the page, which says to sign out first. The words are in
+  `config/locales/teammates.en.ts`: Devise looks for a message under the account type first.
+- **Declining.** The gem has a route for it but no link, so
+  `app/views/teammates/invitations/edit.html.tse` adds one below the gem's own form.
+- **Resending.** The gem would keep the earlier link working beside the new one.
+  `InvitationsController#resend` withdraws the first, so a person has one invitation. It
+  uses one of the three that each teammate can send, as any invitation does.
+
+| Button             | What it changes                                          | What Devise does next           |
+| ------------------ | -------------------------------------------------------- | ------------------------------- |
+| Age the invitation | The invitation's dates, to `inviteFor` ago               | Refuses the link                |
+| Reset this account | The seeded teammate's password, and its invitations left | Allows a sign-in, and an invite |
+
+"Reset this account" works while signed out. Production has neither the button nor the
+seeded teammate, since its password is on the page: create the first one in the console.
+
 ## How the plugins are set up
 
 All of them are in `package.json`, and load together. `config/initializers/devise.ts`
@@ -71,6 +94,11 @@ holds only the settings that differ from the defaults, so it is much shorter tha
 | `sendEmailChangedNotification`   | The old address hears of a new one, which `reconfirmable`, on by default, asks to confirm  |
 | `sendPasswordChangeNotification` | A changed password sends a message                                                         |
 | `maximumAttempts`                | Five wrong passwords lock an account; the default, 20, takes long to try                   |
+| `inviteFor`                      | An invitation's link lasts two weeks; by default it never expires                          |
+| `invitationLimit`                | Each teammate can send three invitations; by default there is no limit                     |
+| `validateOnInvite`               | An address that is not one is refused instead of mailed                                    |
+| `resendInvitation`               | Inviting an invited address again is refused, since the page has its own resend            |
+| `createResourceOnInvitation`     | Saves the teammate with the invitation, so that the page can list who was invited          |
 | `signOutAllScopes`               | Signing out of one account type leaves the others signed in                                |
 | `responder.errorStatus`          | A form with errors answers 422, not 200                                                    |
 | `responder.redirectStatus`       | A redirect after a `PUT` or `DELETE` answers 303, so that it is followed with a `GET`      |
@@ -105,6 +133,7 @@ without it.
 | `app/views/layouts/plugin.html.tse`         | The layout every plugin page shares                                    |
 | `config/initializers/devise.ts`             | The Devise settings the app changes                                    |
 | `app/controllers/demo/`                     | The demo buttons' actions, kept apart from the code worth copying      |
+| `app/models/seeded-teammate.ts`             | The first teammate's login, which the seeds and a demo button restore  |
 | `config/initializers/demo.ts`               | Remembers the account you just locked, for a demo button               |
 | `app/helpers/application-helper.ts`         | `linkToSource`, and `signedInAccounts` for the top of every page       |
 | `public/gallery.css`                        | The styles, served as they are, with no asset build                    |

@@ -130,6 +130,8 @@ const DEVISE_PACKAGES = [
   "@blazetrails/devise/orm/active-record",
   "@blazetrails/devise-i18n",
   "@blazetrails/devise-invitable",
+  "@blazetrails/devise-invitable/app/controllers/devise/invitations-controller.js",
+  "@blazetrails/devise-invitable/invitation.js",
   "@blazetrails/devise-passwordless",
   "@blazetrails/devise-security",
   "@blazetrails/letter-opener",

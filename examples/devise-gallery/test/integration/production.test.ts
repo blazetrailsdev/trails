@@ -17,7 +17,7 @@ describe("ProductionTest", () => {
     const [test, production] = await Promise.all([routes("test"), routes("production")]);
 
     const demo = test.split("\n").filter((line) => line.includes("/demo/"));
-    expect(demo).toHaveLength(3);
+    expect(demo).toHaveLength(5);
     for (const line of demo) expect(line).toMatch(/ POST +\/demo\//);
 
     expect(production).toContain("/users/sign-in");

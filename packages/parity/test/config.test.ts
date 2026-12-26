@@ -203,7 +203,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
   ],
   testGates: [
     GATE_ENFORCED_PACKAGES,
-    "activerecord diagram inertia kaminari redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail",
+    "activerecord diagram inertia kaminari redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram",
   ],
   armThrow: [
     ARM_THROW,

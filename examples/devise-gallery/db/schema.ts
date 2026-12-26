@@ -1,7 +1,7 @@
 import { Schema } from "@blazetrails/activerecord";
 import type { SQLite3Adapter } from "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
 
-await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_25_000003 }, async (ctx) => {
+await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_26_000001 }, async (ctx) => {
   await ctx.createTable("devise_invitations", { force: "cascade" }, (t) => {
     t.string("invitation_token");
     t.datetime("invitation_created_at");
@@ -29,6 +29,22 @@ await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_25_000003 }, asy
     });
     t.index(["invited_by_type", "invited_by_id"], {
       name: "index_devise_invitations_on_invited_by",
+    });
+  });
+
+  await ctx.createTable("teammates", { force: "cascade" }, (t) => {
+    t.string("email", { default: "", null: false });
+    t.string("encrypted_password", { default: "", null: false });
+    t.string("reset_password_token");
+    t.datetime("reset_password_sent_at");
+    t.datetime("remember_created_at");
+    t.integer("invitation_limit");
+    t.datetime("created_at", { null: false });
+    t.datetime("updated_at", { null: false });
+    t.index(["email"], { name: "index_teammates_on_email", unique: true });
+    t.index(["reset_password_token"], {
+      name: "index_teammates_on_reset_password_token",
+      unique: true,
     });
   });
 
