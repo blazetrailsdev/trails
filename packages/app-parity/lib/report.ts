@@ -83,9 +83,8 @@ function isExcludedBy(exclusion: Exclusion, rubyFile: string, item: ItemResult):
 
 function sublevelTotals(items: readonly ReportItem[], jobs: ResolvedLevels["jobs"]) {
   const totals = SUBLEVELS.map((sublevel) => {
-    const reason = jobs[sublevel]?.disabled?.reason;
     const own = totalsOf(items.filter((i) => i.sublevel === sublevel));
-    return [sublevel, { ...(reason === undefined ? {} : { disabled: reason }), ...own }];
+    return [sublevel, { disabled: jobs[sublevel]?.disabled?.reason, ...own }];
   });
   return Object.fromEntries(totals) as NonNullable<LevelReport["sublevels"]>;
 }

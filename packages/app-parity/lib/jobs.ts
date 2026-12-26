@@ -1,4 +1,4 @@
-import type { FileResult, ItemResult } from "./app-compare.js";
+import type { FileResult, ItemResult, Kind } from "./app-compare.js";
 import { FILTER_MACROS, filterName, matchFilters, type Filter } from "./controllers.js";
 import { sublevelOf, type Sublevel } from "./levels.js";
 
@@ -14,19 +14,16 @@ export const JOB_MACROS: Readonly<Record<Sublevel, readonly string[]>> = {
   channels: ["periodically", ...callbacks("before after on", "subscribe unsubscribe")],
 };
 
-export type JobKind = "action" | "method" | "declaration" | "default" | "stream";
-
 export function jobItems(
   rubyFile: string,
   filters: readonly (Filter & { line: number })[],
   port: readonly Filter[],
 ): ItemResult[] {
   const sublevel = sublevelOf("jobs", rubyFile)!;
-  const kindOf = ({ macro, value }: Filter): JobKind | undefined => {
-    if (value === undefined)
-      return JOB_MACROS[sublevel].includes(macro) ? "declaration" : undefined;
+  const kindOf = ({ macro, value }: Filter): Kind | undefined => {
     if (macro === "default") return sublevel === "mailers" ? "default" : undefined;
-    return sublevel === "channels" ? "stream" : undefined;
+    if (value !== undefined) return sublevel === "channels" ? "stream" : undefined;
+    return JOB_MACROS[sublevel].includes(macro) ? "declaration" : undefined;
   };
   const own = filters.filter((f) => kindOf(f) !== undefined);
   const matched = matchFilters(own, port);
@@ -38,10 +35,9 @@ export function jobItems(
   }));
 }
 
-export function jobKind(rubyFile: string, owner: string, name: string, isAction = false): JobKind {
+export function jobKind(rubyFile: string, owner: string, name: string, isAction = false): Kind {
   const sublevel = sublevelOf("jobs", rubyFile);
-  const isSubscription = name === "subscribed" || name === "unsubscribed";
-  if (!isAction || sublevel === "jobs" || isSubscription) return "method";
+  if (!isAction || sublevel === "jobs" || /^(un)?subscribed$/.test(name)) return "method";
   return /(^|::)Connection$/.test(owner) ? "method" : "action";
 }
 

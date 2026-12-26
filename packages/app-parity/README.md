@@ -171,7 +171,7 @@ many calls reach Rails, and each unported API with its Rails `file:line`, the nu
 of calls and where they are. With `--level` or `--missing` it also lists:
 
 - `skipped`: the method has no counterpart under its Rails name, because TypeScript
-  spells it another way (`params[:id]`, `included do`).
+  spells it another way (`included do`, `test "saves" do`).
 - `unresolved`: the receiver is not known, such as a local variable, an association or
   a constant of a gem.
 - `undefined`: the receiver is known, but the app, Rails and Ruby define no such method

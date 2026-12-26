@@ -419,10 +419,8 @@ end
   def perform(user) = user.sync
 end`,
       "port/app/jobs/sync-job.ts": `export class SyncJob { static {
-  this.queueAs("low");
-  this.retryOn(OpenTimeout, { wait: seconds(5), attempts: 4 });
-  this.discardOn(DeserializationError);
-  this.beforePerform(":checkBang");
+  this.queueAs("low"); this.retryOn(OpenTimeout, { wait: seconds(5), attempts: 4 });
+  this.discardOn(DeserializationError); this.beforePerform(":checkBang");
 } async perform(user: User) {} }`,
       "rails/app/mailers/post_mailer.rb": `class PostMailer < ApplicationMailer
   default from: "a@b.com", reply_to: -> { reply }
@@ -430,8 +428,7 @@ end`,
   def published = mail(to: "x")
 end`,
       "port/app/mailers/post-mailer.ts": `export class PostMailer { static {
-  this.default({ from: "c@b.com", replyTo: () => this.reply() });
-  this.layout("mailer");
+  this.default({ from: "c@b.com", replyTo: () => this.reply() }); this.layout("mailer");
 } async published() {} }`,
       "rails/app/views/post_mailer/published.html.erb": "",
       "rails/app/views/post_mailer/published.text.erb": "",
@@ -472,10 +469,18 @@ end`,
       ...{ includes: [], extends: [], class: {}, instance, ...more },
     });
     const entities = {
-      "ActiveRecord::Base": entity({}, { extends: ["Querying"], includes: ["Callbacks"] }),
-      "ActiveRecord::Querying": entity({ where: ["q.rb:1", "ported"] }),
+      "ActiveRecord::Base": entity({}, { extends: ["Querying"], includes: ["Callbacks", "Tidy"] }),
+      "ActiveRecord::ClassMethods": entity({ hide: ["t.rb:1", "unported"] }),
+      "ActiveRecord::Tidy": entity({}),
+      "ActiveRecord::Querying": entity({
+        where: ["q.rb:1", "ported"],
+        unscoped: ["d.rb:1", "ported"],
+      }),
       "ActiveRecord::QueryMethods": entity({ where: ["m.rb:1", "ported"] }),
-      "ActiveRecord::Relation": entity({ load_async: ["r.rb:9", "unported"] }),
+      "ActiveRecord::Relation": entity({
+        find_or_initialize_by: ["r.rb:2", "ported"],
+        load_async: ["r.rb:9", "unported"],
+      }),
       "ActiveRecord::Callbacks::ClassMethods": entity({ after_save: ["c.rb:3", "unported"] }),
       "ActiveRecord::Callbacks": entity({}),
       "ActionView::Base": entity({ link_to: ["u.rb:5", "unported"] }),
@@ -487,26 +492,31 @@ end`,
   include Hideable
   scope :recent, -> { where(a: 1) }
   def go = self.class.recent.load_async && @x.hide.present && title && puts
+  def set = Post.hide ||= Post.unscoped.find_or_initialize_by(a: 1).each_tag(&:nme)
 end
 module Hideable
   included { after_save :go }
 end`,
-      "rails/app/views/posts/show.html.erb": "<p>\n<%= link_to Post.where(a: 1).load_async do %>",
+      "rails/app/views/posts/show.html.erb":
+        "<p>\n<% # to %><%= link_to Post.where(a: 1).load_async do %>",
     };
     await withApp(files, {}, async (app, dir) => {
       await expect(main(app, ["--readiness"])).rejects.toThrow("no Rails manifest");
-      const ready = { ...app, manifest: `${dir}/rails.json` };
-      await main(ready, ["--readiness", "--missing"]);
-      expect(lines.slice(lines.indexOf("app readiness, against Rails v1:") + 1)).toEqual([
-        "  models: 4 calls to Rails, 2 to 2 unported APIs, 1 to names trails does not mirror, 1 on an unresolved receiver, 2 to an unknown method",
+      await main({ ...app, manifest: `${dir}/rails.json` }, ["--readiness", "--missing"]);
+      expect(lines.at(-1)!.split("\n").slice(1)).toEqual([
+        "  models: 6 calls to Rails, 2 to 2 unported APIs, 1 to names trails does not mirror, 2 on an unresolved receiver, 5 to an unknown method",
         "      - ActiveRecord::Relation#load_async (r.rb:9): 1",
         "          app/models/post.rb:4",
         "      - ActiveRecord::Callbacks::ClassMethods#after_save (c.rb:3): 1",
-        "          app/models/post.rb:7",
+        "          app/models/post.rb:8",
         "      ? skipped Object#present: 1 (o.rb:1)",
         "      ? unresolved @x.hide: 1 (app/models/post.rb:4)",
+        "      ? unresolved each_tag { it }.nme: 1 (app/models/post.rb:5)",
         "      ? undefined Post.scope: 1 (app/models/post.rb:3)",
         "      ? undefined Post.title: 1 (app/models/post.rb:4)",
+        "      ? undefined Post.unscoped.find_or_initialize_by.each_tag: 1 (app/models/post.rb:5)",
+        "      ? undefined Post.hide: 1 (app/models/post.rb:5)",
+        "      ? undefined Post.hide=: 1 (app/models/post.rb:5)",
         "  views: 3 calls to Rails, 2 to 2 unported APIs, 0 to names trails does not mirror, 0 on an unresolved receiver, 0 to an unknown method",
         "      - ActiveRecord::Relation#load_async (r.rb:9): 1",
         "          app/views/posts/show.html.erb:2",
@@ -647,6 +657,8 @@ end`,
     );
     const config = { rails: { root: "." }, port: { root: "." }, surfaces: ["views"] };
     expect(() => resolveApp(config, "/a/parity.config.ts")).toThrow("unknown surface views");
+    const unset = { ...config, surfaces: undefined, readiness: {} };
+    expect(() => resolveApp(unset, "/a/p.ts")).toThrow("readiness needs a manifest path");
     const dir = await mkdtemp(path.join(tmpdir(), "app-parity-"));
     try {
       await expect(findConfigFile(dir)).rejects.toThrow("no parity.config.ts found");

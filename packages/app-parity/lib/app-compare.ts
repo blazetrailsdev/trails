@@ -5,7 +5,7 @@ import type { Filter, TsFilters } from "./controllers.js";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { compareGems, reportGems } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
-import { jobItems, jobKind, linkMailerViews, type JobKind } from "./jobs.js";
+import { jobItems, jobKind, linkMailerViews } from "./jobs.js";
 import { LEVELS, isSurfaceDisabled, levelOf, type Level, type ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
 import { compareModels } from "./models.js";
@@ -72,7 +72,18 @@ export interface RubyFile {
 type TsTests = Record<"titles" | "pending", string[]>;
 type TsPort = TsFilters & { members: TsMember[] };
 export type Kind =
-  JobKind | "filter" | "permitted key" | "macro" | "template" | "partial" | "layout" | "helper";
+  | "action"
+  | "filter"
+  | "permitted key"
+  | "method"
+  | "macro"
+  | "declaration"
+  | "default"
+  | "stream"
+  | "template"
+  | "partial"
+  | "layout"
+  | "helper";
 
 export interface ItemResult {
   name: string;
@@ -450,9 +461,7 @@ export async function main(app: App, args: string[]): Promise<number> {
   }
   const isRubyRead = surfaces.some((s) => s !== "deps");
   const isReadinessRun = args.includes("--readiness");
-  if (isReadinessRun && !isRubyRead) {
-    throw new ParityError("--readiness reads the app's Ruby, which the deps surface does not");
-  }
+  if (isReadinessRun && !isRubyRead) throw new ParityError("--readiness reads more than deps");
   let readiness: Readiness | undefined;
   const results: FileResult[] = [];
   if (isRubyRead) {
@@ -494,9 +503,7 @@ export async function main(app: App, args: string[]): Promise<number> {
     }
   }
   if (only === undefined && isRubyRead) console.log(overallLine(report));
-  for (const line of readiness ? readinessLines(name, readiness, isDetailed) : []) {
-    console.log(line);
-  }
+  if (readiness) console.log(readinessLines(name, readiness, isDetailed).join("\n"));
   const checks = entries.map(([level, { score }]) =>
     isAboveFloor(
       `${name} ${level}`,

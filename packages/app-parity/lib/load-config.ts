@@ -30,6 +30,9 @@ export function resolveApp(config: unknown, file: string): App {
     );
   }
   const { name, rails, port, levels, surfaces, floors, readiness }: AppParityConfig = config;
+  if (readiness !== undefined && typeof readiness?.manifest !== "string") {
+    throw new ParityError(`${file}: readiness needs a manifest path`);
+  }
   let resolved: ResolvedLevels;
   try {
     resolved = resolveLevels(levels, surfaces, floors);

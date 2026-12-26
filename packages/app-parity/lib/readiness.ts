@@ -1,8 +1,7 @@
 import { LEVELS, disabledFor, isPathMatch, levelOf, type Level } from "./levels.js";
 import type { App } from "./load-config.js";
 
-export type RailsStatus = "ported" | "unported" | "skipped";
-export type RailsMethod = [at: string, status: RailsStatus];
+export type RailsMethod = [at: string, status: "ported" | "unported" | "skipped"];
 
 export interface RailsEntity {
   superclass?: string;
@@ -10,7 +9,7 @@ export interface RailsEntity {
   extends: string[];
   instance: Record<string, RailsMethod>;
   class: Record<string, RailsMethod>;
-  included?: Record<string, RailsMethod>;
+  included: Record<string, RailsMethod>;
 }
 
 export interface RailsManifest {
@@ -18,17 +17,10 @@ export interface RailsManifest {
   entities: Record<string, RailsEntity>;
 }
 
-interface AppEntity {
-  module: boolean;
-  superclass: string | null;
-  includes: string[];
-  extends: string[];
-  instance: string[];
-  class: string[];
-  scopes: string[];
-}
+type AppLists = "includes" | "extends" | "instance" | "class" | "scopes";
+type AppEntity = { module: boolean; superclass: string | null } & Record<AppLists, string[]>;
 
-type Receiver = { const: string } | { call: number } | { literal: string } | { code: string };
+type Receiver = { const: string } | { call: number } | { code: string; literal?: true };
 
 interface Call {
   name: string;
@@ -54,11 +46,11 @@ export interface Use {
 
 const KINDS = ["unported", "skipped", "unresolved", "undefined"] as const;
 
-export type LevelReadiness = { calls: number } & { [K in (typeof KINDS)[number]]: Use[] };
+export type LevelUses = { calls: number } & { [K in (typeof KINDS)[number]]: Use[] };
 
 export interface Readiness {
   rails: string;
-  levels: { [L in Level]?: LevelReadiness };
+  levels: { [L in Level]?: LevelUses };
 }
 
 type Side = "instance" | "class";
@@ -66,25 +58,23 @@ type Type = { name: string; side: Side; model?: string };
 type Found = { api?: string; method?: RailsMethod; isScope?: boolean };
 
 const RELATION = "ActiveRecord::Relation";
-const PARAMETERS = "ActionController::Parameters";
 const VIEW = "ActionView::Base";
 
 const RETURNS: Readonly<Record<string, string>> = {
-  params: PARAMETERS,
+  params: "ActionController::Parameters",
   request: "ActionDispatch::Request",
   response: "ActionDispatch::Response",
   cookies: "ActionDispatch::Cookies::CookieJar",
   flash: "ActionDispatch::Flash::FlashHash",
   session: "ActionDispatch::Request::Session",
-};
-const RAILS_RETURNS: Readonly<Record<string, string>> = {
   "Rails.application": "Rails::Application",
   "Rails::Application#config": "Rails::Application::Configuration",
   "Rails::Engine#routes": "ActionDispatch::Routing::RouteSet",
   "ActiveModel::Validations#errors": "ActiveModel::Errors",
 };
-const PARAMETERS_RETURNS = /^(require|permit!?|expect|slice|except)$/;
-const RECORD_RETURNS = /^(new|build|find|find_by|first|last|take|sole|(find_or_)?create(_by)?)!?$/;
+const RECORD_RETURNS =
+  /^(new|build|create(_or_find_by)?|sole|find(_sole)?(_by)?|(find|first)_or_(create|initialize)(_by)?|take|first|second|third|fourth|fifth|forty_two|(third_to_|second_to_)?last)!?$/;
+const RELATION_RETURNS = /^(all|unscoped|load|load_async|reload)$/;
 
 const HOSTS: readonly (readonly [glob: string, ...hosts: string[]])[] = [
   ["app/controllers/**", "ApplicationController", "ActionController::Base"],
@@ -148,7 +138,7 @@ export class Resolver {
     const includes = [...(app?.includes ?? []), ...(rails?.includes ?? [])].reverse();
     const extended = [...(app?.extends ?? []), ...(rails?.extends ?? [])].reverse();
     if (side === "instance") extended.length = 0;
-    if (side === "mixin") extended.unshift("ClassMethods");
+    if (side === "mixin") extended.unshift(`::${fqn}::ClassMethods`);
     for (const [i, mixin] of [...extended, ...includes].entries()) {
       const as = side === "instance" || i < extended.length ? "instance" : "mixin";
       const module = mixin === "self" ? fqn : this.constant(mixin, fqn);
@@ -163,9 +153,9 @@ export class Resolver {
 
   find({ name: fqn, side, model }: Type, name: string): Found | null {
     const extended = /^(.+)::ClassMethods$/.exec(fqn)?.[1];
-    const parent = /^(Integer|Float)$/.test(fqn) ? "Numeric" : "Enumerable";
-    const isLiteral = /^(Integer|Float|Array|Hash|Range)$/.test(fqn);
-    const roots = side === "class" ? ["Class", "Module"] : isLiteral ? [parent] : [];
+    const literal = /^(?:(Integer|Float)|Array|Hash|Range)$/.exec(fqn);
+    const parents = literal ? [literal[1] ? "Numeric" : "Enumerable"] : [];
+    const roots = side === "class" ? ["Class", "Module"] : parents;
     const isModule = own(this.#app, fqn)?.module === true;
     for (const type of [fqn, ...(isModule ? this.#hosts(this.#files[fqn]) : [])]) {
       const found = this.#lookup(type, side, name);
@@ -205,13 +195,12 @@ export class Resolver {
     if (name === "class") return { name: type.name, side: "class" };
     const model = type.name === RELATION ? type.model : type.name;
     if (found?.isScope) return { name: RELATION, side: "instance", model };
-    if (type.name === PARAMETERS && PARAMETERS_RETURNS.test(name)) return type;
-    const api = found?.api ?? "";
-    const returns = own(RAILS_RETURNS, api);
-    if (returns) return { name: returns, side: "instance" };
-    if (/^Action(Controller|View)::/.test(api) && own(RETURNS, name)) {
-      return { name: RETURNS[name], side: "instance" };
+    if (type.name === RETURNS.params && /^(require|permit!?|expect|slice|except)$/.test(name)) {
+      return type;
     }
+    const api = found?.api ?? "";
+    const returns = own(RETURNS, /^Action(Controller|View)::/.test(api) ? name : api);
+    if (returns) return { name: returns, side: "instance" };
     const isQuerying =
       type.name === RELATION || (type.side === "class" && /^ActiveRecord::/.test(api));
     if (isQuerying && model !== undefined && RECORD_RETURNS.test(name)) {
@@ -219,20 +208,15 @@ export class Resolver {
     }
     if (type.side === "class" && name === "new") return { name: type.name, side: "instance" };
     const isQuery =
-      own(this.rails["ActiveRecord::QueryMethods"]?.instance, name) ??
+      RELATION_RETURNS.test(name) ||
+      own(this.rails["ActiveRecord::QueryMethods"]?.instance, name) ||
       own(this.rails["ActiveRecord::SpawnMethods"]?.instance, name);
     return isQuerying && isQuery ? { name: RELATION, side: "instance", model } : null;
   }
 }
 
-function readLevel(files: [string, CallFile][], resolver: Resolver): LevelReadiness {
-  const uses: LevelReadiness = {
-    calls: 0,
-    unported: [],
-    skipped: [],
-    unresolved: [],
-    undefined: [],
-  };
+function readLevel(files: [string, CallFile][], resolver: Resolver): LevelUses {
+  const uses = { calls: 0, unported: [], skipped: [], unresolved: [], undefined: [] } as LevelUses;
   const record = (kind: (typeof KINDS)[number], name: string, site: string, at?: string): void => {
     let use = uses[kind].find((u) => u.name === name);
     if (use === undefined) uses[kind].push((use = { name, at, count: 0, sites: [] }));
@@ -257,11 +241,9 @@ function readLevel(files: [string, CallFile][], resolver: Resolver): LevelReadin
       } else if ("call" in receiver) {
         type = types[receiver.call];
         label = labels[receiver.call];
-      } else if ("literal" in receiver) {
-        label = receiver.literal;
-        type = { name: receiver.literal, side: "instance" };
       } else {
         label = receiver.code;
+        if (receiver.literal) type = { name: label, side: "instance" };
       }
       if (receiver) found = resolver.find(type ?? { name: "Object", side: "instance" }, name);
       types.push(resolver.returned(type, name, found));

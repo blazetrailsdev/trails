@@ -40,12 +40,30 @@ class CallVisitor < Prism::Visitor
     visit(node.receiver)
     visit(node.arguments)
     with_side(block_side(node)) { visit(node.block) }
-    receiver = receiver(node.receiver)
     @indexes[node] = @calls.size
-    @calls << { name: node.name, line: node.message_loc&.start_line || node.location.start_line, owner: @owners.last || "", side: self_side, receiver:, core: core?(node.name, receiver), list: Array.method_defined?(node.name) }
+    record(node, node.name)
+    return unless node.block.is_a?(Prism::BlockArgumentNode) && node.block.expression.is_a?(Prism::SymbolNode)
+
+    record(node.block, node.block.expression.unescaped, { code: "#{node.name} { it }" })
   end
 
+  %w[call_and call_or call_operator index_and index_or index_operator].each do |kind|
+    define_method(:"visit_#{kind}_write_node") do |node|
+      visit_child_nodes(node)
+      names = kind.start_with?("call") ? [node.read_name, node.write_name] : %i[[] []=]
+      names.each { |name| record(node, name) }
+    end
+  end
+
+  def visit_call_target_node(node) = visit_child_nodes(node).then { record(node, node.name) }
+  def visit_index_target_node(node) = visit_child_nodes(node).then { record(node, :[]=) }
+
   private
+
+  def record(node, name, receiver = receiver_of(node.receiver))
+    line = (node.respond_to?(:message_loc) && node.message_loc || node.location).start_line
+    @calls << { name:, line:, owner: @owners.last || "", side: self_side, receiver:, core: core?(name, receiver), list: Array.method_defined?(name) }
+  end
 
   def entity = @entities[@owners.last]
   def on_self?(node) = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
@@ -71,22 +89,22 @@ class CallVisitor < Prism::Visitor
     end
   end
 
-  def receiver(node)
+  def receiver_of(node)
     case node
     when nil, Prism::SelfNode then nil
     when Prism::ConstantReadNode, Prism::ConstantPathNode then { const: node.slice }
     when Prism::CallNode then { call: @indexes[node] }
     when Prism::ParenthesesNode
       body = node.body.is_a?(Prism::StatementsNode) ? node.body.body : []
-      body.one? ? receiver(body.first) : { code: "(…)" }
+      body.one? ? receiver_of(body.first) : { code: "(…)" }
     else
       literal = node.class.name[LITERAL, 1]
-      literal ? { literal: } : { code: node.slice.lines.first.strip[0, 40] }
+      literal ? { code: literal, literal: true } : { code: node.slice.lines.first.strip[0, 40] }
     end
   end
 
   def core?(name, receiver)
-    owner = Object.const_get(receiver[:literal]) if receiver&.key?(:literal)
+    owner = Object.const_get(receiver[:code]) if receiver&.key?(:literal)
     const = receiver && receiver[:const]
     return true if (owner || Object).method_defined?(name)
     return (Object.const_defined?(const) ? Object.const_get(const).respond_to?(name) : Class.method_defined?(name)) if const
@@ -117,6 +135,7 @@ end
 def ruby_of(template)
   template.split(/(<%%|<%.*?%>)/m).map do |part|
     code = part[/\A<%(?![%#])[=-]?(.*?)-?%>\z/m, 1]
+    Prism.parse_comments(code).reverse_each { |c| code[c.location.start_character_offset...c.location.end_character_offset] = "" } if code
     code ? "#{code};" : "\n" * part.count("\n")
   end.join
 end

@@ -44,7 +44,7 @@ function scalar(node: ts.Expression): string | null {
   return node.kind === ts.SyntaxKind.NullKeyword ? "nil" : literal(node);
 }
 
-function scalars(node: ts.Expression): string[] | null {
+function literals(node: ts.Expression): string[] | null {
   const names = ts.isArrayLiteralExpression(node) ? node.elements.map(scalar) : [scalar(node)];
   return names.every((n) => n !== null) ? names : null;
 }
@@ -61,7 +61,7 @@ function conditionsOf(options: ts.ObjectLiteralExpression): Conditions {
     const key = propertyName(property);
     if (key === null || !CONDITIONS.test(key)) continue;
     const isWritten = ts.isPropertyAssignment(property);
-    conditions[key] = isWritten ? scalars(unwrap(property.initializer)) : null;
+    conditions[key] = isWritten ? literals(unwrap(property.initializer)) : null;
   }
   return conditions;
 }
