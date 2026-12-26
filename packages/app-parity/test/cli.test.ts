@@ -69,7 +69,7 @@ describe("trails-parity", () => {
     const empty = (level: string) => `port ${level}: 0/0 (n/a), 0/0 files ported, 0 excluded`;
     expect(lines).toEqual([
       empty("schema"),
-      "port models: 3/4 (75.0%), 1/1 files ported, 0 excluded",
+      "port models: 4/5 (80.0%), 1/1 files ported, 0 excluded",
       "  app/models/book.rb → app/models/book.ts: 3/4",
       "      - Book#cover_url (app/models/book.rb:10)",
       ...["controllers", "routes", "views", "jobs", "gems", "config"].map(empty),
@@ -77,7 +77,7 @@ describe("trails-parity", () => {
       "  test/models/book_test.rb → test/models/book.test.ts: 2/3",
       "      - has a cover (test/models/book_test.rb:5) [skipped]",
       empty("other"),
-      "port overall: 5/7 (71.4%), 0 excluded, strict 71.4%",
+      "port overall: 6/8 (75.0%), 0 excluded, strict 75.0%",
     ]);
   });
 
@@ -87,22 +87,23 @@ describe("trails-parity", () => {
     const levels = resolveLevels({ models: { exclude }, tests: { disabled: { reason: "later" } } });
     await main({ ...(await app()), levels }, ["--level", "models"]);
     expect(lines.splice(0)).toEqual([
-      "port models: 3/3 (100.0%), 1/1 files ported, 1 excluded",
+      "port models: 4/4 (100.0%), 1/1 files ported, 1 excluded",
       "  app/models/book.rb → app/models/book.ts: 3/3, 1 excluded",
       "      - Book#cover_url (app/models/book.rb:10) [excluded: no covers]",
+      "  app/models/book.rb → app/models/book.ts: 1/1 macros",
     ]);
     await main({ ...(await app()), levels }, []);
     expect(lines).toContain("port tests: disabled (later), 3 excluded");
-    expect(lines.splice(0).at(-1)).toBe("port overall: 3/3 (100.0%), 4 excluded, strict 42.9%");
+    expect(lines.splice(0).at(-1)).toBe("port overall: 4/4 (100.0%), 4 excluded, strict 50.0%");
     await main({ ...(await app()), levels }, ["--json"]);
     expect(JSON.parse(lines[0])).toMatchObject({
       schemaVersion: 1,
       name: "port",
       levels: {
-        models: { matched: 3, total: 3, excluded: 1, score: 100, strict: 75 },
+        models: { matched: 4, total: 4, excluded: 1, score: 100, strict: 80 },
         tests: { disabled: "later", matched: 0, total: 0, excluded: 3, score: null, strict: 0 },
       },
-      overall: { matched: 3, total: 3, excluded: 4, score: 100, strict: (3 / 7) * 100 },
+      overall: { matched: 4, total: 4, excluded: 4, score: 100, strict: 50 },
     });
   });
 
@@ -115,9 +116,37 @@ describe("trails-parity", () => {
     await expect(main(await app(), ["tests", "--level", "models"])).rejects.toThrow(
       "the models level is not in the surfaces run",
     );
-    await expect(main(await app(), ["models"])).rejects.toThrow("unknown surface models");
+    await expect(main(await app(), ["routes"])).rejects.toThrow("unknown surface routes");
     await expect(main(await app(), ["--level"])).rejects.toThrow("unknown level ; known: schema");
   });
+
+  it.runIf(hasRuby)(
+    "compares the macros of app/models unless surfaces leaves models out",
+    async () => {
+      const lines = captured();
+      const files = {
+        "rails/app/models/post.rb":
+          "class Post < ApplicationRecord\n  has_many :likes, if: -> { x }\n  has_one :cover, dependent: :destroy\nend\n",
+        "port/app/models/post.ts":
+          'export class Post { static { this.hasMany("likes", { if: () => 1 }); this.hasOne("cover"); this.scope("a", f); } }\n',
+      };
+      await withApp(files, {}, async (app) => {
+        await main(app, ["--level", "models"]);
+        expect(lines.splice(0)).toEqual([
+          "app models: 1/2 (50.0%), 1/1 files ported, 0 excluded",
+          "  app/models/post.rb → app/models/post.ts: 1/2 macros",
+          "      ~ Post has_many likes (app/models/post.rb:2) [by presence only: if]",
+          '      - Post has_one cover (app/models/post.rb:3) [dependent: "destroy" → none]',
+          "  app/models/post.ts: 1 item(s) with no Rails counterpart",
+          "      + Post scope a",
+        ]);
+        await main(app, ["models", "--missing"]);
+        expect(lines.splice(0).join("\n")).not.toContain("~");
+        await main({ ...app, surfaces: ["api", "tests"] }, []);
+        expect(lines).toContain("app models: 0/0 (n/a), 0/0 files ported, 0 excluded");
+      });
+    },
+  );
 
   it("reports the gems when deps is named", async () => {
     const lines = captured();
@@ -170,9 +199,9 @@ describe("trails-parity", () => {
     expect(await main(await app(), ["--min-api", "75"])).toBe(0);
     const run = async (floor: number) =>
       main({ ...(await app()), levels: resolveLevels({ models: { floor } }) }, []);
-    expect(await run(76)).toBe(1);
-    expect(error).toHaveBeenCalledWith("port models parity 75.0% is below the floor of 76%");
-    expect(await run(75)).toBe(0);
+    expect(await run(81)).toBe(1);
+    expect(error).toHaveBeenCalledWith("port models parity 80.0% is below the floor of 81%");
+    expect(await run(80)).toBe(0);
     expect(await main({ ...(await app()), apiFloor: 80 }, [])).toBe(1);
   });
 
@@ -721,6 +750,26 @@ describe.runIf(hasRuby)("compareSchema", () => {
   it("lists a statement it cannot read", async () => {
     const result = await compare(`if ENV["X"]\n  enable_extension "x"\nend`, "");
     expect(open(result)).toEqual(['unread: if ENV["X"] enable_extension "x" end: missing']);
+  });
+
+  it("lists a column call whose arguments are arrays", async () => {
+    const rails = `create_table "a", id: false do |t|
+         t.string ["x", "y"]
+         t.string []
+         t.references ["o"]
+         t.primary_key ["p"]
+         t.foreign_key ["f"]
+         t.index ["x", "y"]
+       end`;
+    const result = await compare(rails, `await ctx.createTable("a", { id: false }, (t) => {});`);
+    expect(open(result)).toEqual([
+      'a string ["x","y"]: missing',
+      "a string []: missing",
+      'a references ["o"]: missing',
+      'a primaryKey ["p"]: missing',
+      'a foreignKey ["f"]: missing',
+      "a index (x, y): missing",
+    ]);
   });
 
   it("compares the code of a column list or name it cannot read", async () => {
