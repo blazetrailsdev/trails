@@ -1,5 +1,5 @@
 /* eslint-disable prefer-rest-params */
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { describe, expect, it, vi } from "vitest";
 import { Flipper } from "../../lib/flipper.js";
 
@@ -94,10 +94,19 @@ describe("Groups", () => {
 
     const subject = () => host.register("admins");
     expect(subject).toThrow(Flipper.DuplicateGroup);
-    expect(subject).toThrow('Group "admins" has already been registered');
+    expect(subject).toThrow("Group :admins has already been registered");
 
     host.unregisterGroups();
     expect(host.groups()).toEqual(new Set());
+  });
+});
+
+describe("Type", () => {
+  it("has a reader for its value and no writer", () => {
+    const boolean = new Types.Boolean();
+    expect(() => Object.assign(boolean, { value: false })).toThrow(TypeError);
+    expect(rbObjRespondTo(boolean, "value=")).toBe(false);
+    expect(boolean.value).toBe(true);
   });
 });
 

@@ -7,7 +7,12 @@ export class Type<V = unknown> {
     return new this(valueOrInstance as never);
   }
 
-  value!: V;
+  /** @internal */
+  protected _value!: V;
+
+  get value(): V {
+    return this._value;
+  }
 
   eql(other: unknown): boolean {
     return rbObjClass(this) === rbObjClass(other) && rbEqual(this.value, (other as Type).value);

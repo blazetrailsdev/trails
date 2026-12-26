@@ -14,7 +14,7 @@ export class Percentage extends Type<number | bigint> {
       );
     }
 
-    this.value = value as number | bigint;
+    this._value = value as number | bigint;
   }
 }
 

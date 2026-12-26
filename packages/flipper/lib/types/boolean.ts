@@ -4,7 +4,7 @@ import { Typecast } from "../typecast.js";
 export class Boolean extends Type<boolean> {
   constructor(value: unknown = null) {
     super();
-    this.value = value == null ? true : Typecast.toBoolean(value);
+    this._value = value == null ? true : Typecast.toBoolean(value);
   }
 }
 

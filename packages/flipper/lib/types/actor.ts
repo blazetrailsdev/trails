@@ -33,7 +33,7 @@ export class Actor extends Type<string> {
 
     this.actor = actor;
     const { flipperId } = actor as { flipperId: unknown };
-    this.value = rbObjAsString(
+    this._value = rbObjAsString(
       typeof flipperId === "function" ? (flipperId.call(actor) as unknown) : flipperId,
     );
   }

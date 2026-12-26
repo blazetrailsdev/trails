@@ -29,7 +29,7 @@ export class Group extends Type<string> {
   constructor(name: string, block?: GroupBlock) {
     super();
     this.name = name;
-    this.value = this.name;
+    this._value = this.name;
 
     if (block) {
       this._block = block;

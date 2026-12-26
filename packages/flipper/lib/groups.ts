@@ -19,7 +19,7 @@ export const Groups = {
       return group;
     } catch (e) {
       if (!(e instanceof Registry.DuplicateKey)) throw e;
-      throw new DuplicateGroup(`Group ${rbInspect(name)} has already been registered`);
+      throw new DuplicateGroup(`Group ${rbInspect(`:${name}`)} has already been registered`);
     }
   },
 
