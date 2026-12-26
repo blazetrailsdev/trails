@@ -154,6 +154,7 @@ end
   class Error < StandardError; end
 end
 `,
+  "rails/config/application.rb": "class Application < Rails::Application; end",
   "rails/lib/loose.rb": "def helper_method(a, b = 1) = a\n",
 };
 
@@ -225,8 +226,10 @@ end`;
   it.runIf(existsSync(WRITEBOOK))("starts writebook at 100% of its models and schema", async () => {
     const app = await appFor(WRITEBOOK);
     await scaffold(app, []);
-    const { surfaces } = await report(app);
-    expect(surfaces).toMatchObject({ models: { score: 100 }, schema: { score: 100 } });
+    const result = await report(app);
+    expect(result.surfaces).toMatchObject({ models: { score: 100 } });
+    const missing = result.levels.schema!.items.filter((i) => i.status !== "matched");
+    expect(missing.map((i) => i.kind)).toEqual(Array(7).fill("migration"));
   });
 
   it.skipIf(!isBuilt || !existsSync(WRITEBOOK)).each([

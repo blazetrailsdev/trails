@@ -119,6 +119,15 @@ describe("levels", () => {
       [{ models: { disabled: { reason: " " } } }, "levels.models.disabled needs a non-empty"],
       [{ controllers: { filters: ["a b"] } }, "levels.controllers.filters must be an array"],
       [{ views: { extensions: { ".erb": "tse" } } }, "levels.views.extensions must map"],
+      [{ models: { macros: { "acts as": [] } } }, "levels.models.macros must map"],
+      [{ schema: { databases: { a: "b.ts" } } }, "levels.schema.databases must map"],
+      // @ts-expect-error -- not a boolean
+      [{ schema: { migrations: "no" } }, "levels.schema.migrations must be a boolean"],
+      // @ts-expect-error -- not a string
+      [{ config: { exclude: [{ setting: 5, reason: "x" }] } }, "levels.config.exclude[0].setting"],
+      [{ config: { exclude: [{ setting: "a", reason: "" }] } }, "levels.config.exclude[0] needs"],
+      // @ts-expect-error -- the config level's key
+      [{ models: { exclude: [{ setting: "a", reason: "x" }] } }, "levels.models.exclude[0]: un"],
       // @ts-expect-error -- another level's key
       [{ models: { filters: [] } }, "levels.models: unknown key filters"],
       [{ models: { floor: NaN } }, "levels.models.floor must be a percentage"],

@@ -273,7 +273,7 @@ export function readReadiness(
     const own = Object.entries(files).filter(([file]) => {
       if (levelOf(file, levels) !== level) return false;
       const { exclude } = levels[level];
-      if (exclude.some((e) => e.item === undefined && isPathMatch(e.path, file))) return false;
+      if (exclude.some((e) => e.path && !e.item && isPathMatch(e.path, file))) return false;
       return disabledFor(file, level, levels) === undefined;
     });
     if (own.length > 0) readiness.levels[level] = readLevel(own, resolver);

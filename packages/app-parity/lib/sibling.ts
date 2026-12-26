@@ -38,6 +38,12 @@ export const { Digest } = (await rubyCompat(
 
 export const { Dir } = (await rubyCompat("dir")) as typeof import("../../ruby-compat/lib/dir.js");
 
+export async function globFiles(base: string, glob: string): Promise<string[]> {
+  const found = await Dir.globAsync(glob, 0, { base });
+  const isFile = await Promise.all(found.map((f) => File.isFileAsync(File.join(base, f))));
+  return found.filter((_, i) => isFile[i]).sort();
+}
+
 export const loadSchemaTsParser = () =>
   sibling(
     "activerecord-cli/lib/tsc-wrapper/schema-ts-parser.ts",
