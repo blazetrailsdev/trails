@@ -51,7 +51,6 @@ describe("ClassicAccountTest", () => {
       (node) => node.get("value") ?? node.text().trim(),
     );
 
-  /** Checks the last message, then follows its only link. */
   const followMessage = async (subject: string) => {
     const message = await lastMessage();
     expect(message.subject).toBe(subject);
@@ -235,6 +234,22 @@ describe("ClassicAccountTest", () => {
     await t.post("/demo/expired-lock");
     expect(await flash("alert")).toBe("You have not locked an account in this browser.");
     expect((await user.reload()).locked_at).toEqual(lockedAt);
+  });
+
+  it("signs out a visitor whose account another visitor locks", async () => {
+    await createUser();
+    await signIn();
+    const visitor = t;
+
+    t = new ApplicationIntegrationTest("another-visitor");
+    await lockAccount();
+
+    t = visitor;
+    await t.get("/classic-account");
+    expect(t.response.status).toBe(302);
+    expect(await flash("alert")).toBe("Your account is locked.");
+    await t.get("/classic-account");
+    expect(submits()).toEqual([]);
   });
 
   it("times out on the click after pretending to be idle", async () => {
