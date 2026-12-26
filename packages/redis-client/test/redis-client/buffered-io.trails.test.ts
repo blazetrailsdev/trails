@@ -74,6 +74,28 @@ describe("BufferedIO reading large replies", () => {
       allocUnsafe.mockRestore();
     }
   });
+
+  it("drops the buffer of a large reply once smaller ones follow", async () => {
+    const replies = [100_000, 8_000, 8_000, 10].map((size) => "a".repeat(size));
+    const chunks = replies.flatMap((reply) => {
+      const bytes = Buffer.from(`${reply}\r\n`);
+      return [bytes.subarray(0, 4096), bytes.subarray(4096)].filter((chunk) => chunk.length > 0);
+    });
+    const io = new RubyConnection.BufferedIO(new ReplyIO(chunks), {
+      readTimeout: 1,
+      writeTimeout: 1,
+    });
+    const held = () => (io as unknown as { _grown: Buffer | null })._grown?.length ?? 0;
+    const sizes = [];
+    for (const reply of replies) {
+      expect(await io.readChomp(reply.length)).toBe(reply);
+      sizes.push(held());
+    }
+    expect(sizes[0]).toBeGreaterThanOrEqual(100_000);
+    expect(sizes[1]).toBeLessThan(20_000);
+    expect(sizes[2]).toBeLessThan(20_000);
+    expect(sizes[3]).toBe(0);
+  });
 });
 
 describe("BufferedIO on an idle socket", () => {

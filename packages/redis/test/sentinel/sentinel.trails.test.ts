@@ -1,5 +1,5 @@
-import { Distributed } from "@blazetrails/redis";
-import { SentinelConfig } from "@blazetrails/redis-client";
+import { CannotConnectError, Distributed, Redis } from "@blazetrails/redis";
+import { RedisClient, SentinelConfig } from "@blazetrails/redis-client";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { describe, expect, it, vi } from "vitest";
 import { PROTOCOL } from "../helper.js";
@@ -40,8 +40,7 @@ describe.runIf(process.env.REDIS_URL)("SentinelConfig", () => {
       await config.resolve();
       expect([config.isResolved(), config.host, config.port]).toEqual([true, "10.0.0.1", 7000]);
       await config.reset();
-      expect(config.isResolved()).toBe(false);
-      expect(() => config.host).toThrow(globalThis.TypeError);
+      expect([config.isResolved(), config.host, config.port]).toEqual([false, "10.0.0.1", 7000]);
     });
   });
 
@@ -59,6 +58,31 @@ describe.runIf(process.env.REDIS_URL)("SentinelConfig", () => {
       ]);
       expect(distributed.ring.sortedKeys).toEqual(resolved.ring.sortedKeys);
     });
+  });
+
+  it("inspects a client whose command failed after it had resolved", async () => {
+    const sentinel = (command: string) =>
+      command === "sentinels" ? [] : ["127.0.0.1", String(masterPort)];
+    const masterPort = (await RedisMock.start({}, {}, (port) => port)) as number;
+    await RedisMock.start({ sentinel }, { concurrent: true }, async (port) => {
+      const options = { protocol: PROTOCOL, sentinels: [{ host: "127.0.0.1", port }] };
+      const redis = new Redis({ ...options, url: "redis://master1", reconnectAttempts: 0 });
+      await expect(redis.ping()).rejects.toThrow(CannotConnectError);
+      expect(redis._client.config.isResolved()).toBe(false);
+      expect(redis.inspect()).toContain(`redis://127.0.0.1:${masterPort}`);
+      expect(redis.connection.port).toBe(masterPort);
+      redis.close();
+    });
+  });
+
+  it("hashes the resolved master of each RedisClient.ring node", async () => {
+    const commands = await withSentinel([], async (config) => {
+      const ring = await RedisClient.ring(config.newClient());
+      const resolved = await RedisClient.ring(new RedisClient({ host: "10.0.0.1", port: 7000 }));
+      const sortedKeys = (r: object) => (r as { _sortedKeys: number[] })._sortedKeys;
+      expect(sortedKeys(ring)).toEqual(sortedKeys(resolved));
+    });
+    expect(commands).toEqual(["get-master-addr-by-name", "sentinels"]);
   });
 
   it("adds a node with an id of its own without resolving it", async () => {

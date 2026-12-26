@@ -22,6 +22,7 @@ let REDIS_UP: boolean;
 
 const stores: RedisCacheStore[] = [];
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const store of stores.splice(0)) {
     if (store.redis instanceof Redis) store.redis.close();
   }
@@ -47,7 +48,6 @@ describe("RedisCacheStore over several sentinel URLs", () => {
     const pool = new RedisCacheStore(options).redis as ConnectionPool<Redis | Distributed>;
     const ids = await pool.with((redis) => (redis as Distributed).nodes.map((node) => node.id));
     expect(ids).toEqual(["redis://10.0.0.1:7000", "redis://10.0.0.1:7000"]);
-    vi.restoreAllMocks();
   });
 
   it("refuses to build them without a pool", () => {

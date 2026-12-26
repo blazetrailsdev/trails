@@ -102,6 +102,8 @@ export class SentinelConfig {
   /** @internal */
   private _config: Config | null;
   /** @internal */
+  private _resolvedConfig: Config | null = null;
+  /** @internal */
   private _clientConfig: ConfigOptions;
   /** @internal */
   private _sentinelClientConfig: ConfigOptions;
@@ -279,11 +281,11 @@ export class SentinelConfig {
   }
 
   get host(): string | null {
-    return this._config!.host;
+    return this._resolvedConfig!.host;
   }
 
   get port(): number | null {
-    return this._config!.port;
+    return this._resolvedConfig!.port;
   }
 
   get path(): null {
@@ -346,7 +348,7 @@ export class SentinelConfig {
   private async config(deadline: number | null = null): Promise<Config> {
     return await this._mutex.synchronize(
       async () =>
-        (this._config ??=
+        (this._config ??= this._resolvedConfig =
           this._role === "master"
             ? await this.resolveMaster(deadline)
             : await this.resolveReplica(deadline)),

@@ -702,9 +702,11 @@ export class RedisClient {
     return new RedisClient.SentinelConfig({ clientImplementation: this, ...kwargs });
   }
 
-  static ring<N extends HashRingNode>(...clients: (N | N[] | HashRingOptions)[]): HashRing<N> {
+  static ring<N extends HashRingNode>(
+    ...clients: (N | N[] | HashRingOptions)[]
+  ): HashRing<N> | Promise<HashRing<N>> {
     const [nodes, options] = rbScanArgs<HashRingOptions>(clients);
-    return new RedisClient.HashRing((nodes as (N | N[])[]).flat() as N[], options);
+    return RedisClient.HashRing.new((nodes as (N | N[])[]).flat() as N[], options);
   }
 
   static register(middleware: object): void {
