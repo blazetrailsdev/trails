@@ -20,15 +20,34 @@ rest_b=(
   packages/rack-protection packages/solid-queue packages/turbo packages/tzinfo
   packages/vite-trails packages/vite-plugin-trails
 )
+rest_c=(
+  packages/activestorage packages/activesupport packages/arel packages/devise
+  packages/devise-i18n packages/devise-invitable packages/devise-passwordless
+  packages/devise-security packages/flipper packages/geared-pagination packages/jbuilder
+  packages/lexxy packages/orm-adapter packages/pagy packages/paper-trail packages/pundit
+  packages/responders packages/solid-cable packages/strong-migrations packages/thor
+  packages/trails-i18n packages/warden
+)
+rest_d=(
+  packages/addressable packages/autolink packages/browser-runtime packages/chunky-png
+  packages/crass packages/dalli packages/dotenv packages/globalid packages/hashie
+  packages/html-sanitizer packages/jwt packages/libxml2-wasm packages/mail packages/marcel
+  packages/mini-mime packages/msgpack packages/net-smtp packages/nokogiri packages/oauth2
+  packages/omniauth packages/omniauth-oauth2 packages/omniauth-openid packages/rackup
+  packages/rotp packages/rqrcode packages/rqrcode-core packages/sanitize
+  packages/state-machines packages/useragent packages/web-push packages/zeitwerk
+)
 
 case "$shard" in
   activerecord) printf '%s\n' "${activerecord[@]}" ;;
   rails-and-scripts) printf '%s\n' "${rails_and_scripts[@]}" ;;
   rest-a) printf '%s\n' "${rest_a[@]}" ;;
   rest-b) printf '%s\n' "${rest_b[@]}" ;;
+  rest-c) printf '%s\n' "${rest_c[@]}" ;;
+  rest-d) printf '%s\n' "${rest_d[@]}" ;;
   rest)
     echo .
-    for path in "${activerecord[@]}" "${rails_and_scripts[@]}" "${rest_a[@]}" "${rest_b[@]}"; do
+    for path in "${activerecord[@]}" "${rails_and_scripts[@]}" "${rest_a[@]}" "${rest_b[@]}" "${rest_c[@]}" "${rest_d[@]}"; do
       printf '%s\n' --ignore-pattern "$path/**"
     done
     ;;

@@ -571,7 +571,7 @@ function gateRegex(name: string): RegExp {
  *  whole-suite glob.
  *
  *  the lint lane's matrix (LANES.lint)
- *  Only `rest` lints a changed-files list, so the four path shards are in the
+ *  Only `rest` lints a changed-files list, so the six path shards are in the
  *  matrix only under the `__ALL__` fallback. Each one used to bill a minute
  *  on every PR to check out nothing.
  *
@@ -1597,6 +1597,7 @@ describe("CI runs every tooling test suite", () => {
       "packages/activerecord/test/support/stubbed-ddl-methods.ts",
       // packages/parity/eslint/expected-fixtures.mjs reads the Rails-declared fixture sets.
       "vendor/rails/v8.1.4.1/activerecord/test/cases/base_test.rb",
+      "scripts/ci/lint-shard-paths.sh",
     ]) {
       expect(lintAll.test(input), `${input} must force a full lint`).toBe(true);
     }
