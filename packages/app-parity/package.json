@@ -27,6 +27,9 @@
     "lib",
     "NOTICE"
   ],
+  "scripts": {
+    "build": "node ../../scripts/gem-registry.mjs"
+  },
   "dependencies": {
     "@blazetrails/ruby-compat": "workspace:*",
     "tsx": "^4.23.16",

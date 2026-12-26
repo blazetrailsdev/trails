@@ -1,5 +1,6 @@
 import type { FileResult, ItemResult } from "./app-compare.js";
-import type { Surface } from "./config.js";
+import { DEFAULT_SURFACES, type Surface } from "./config.js";
+import type { GemResult } from "./deps.js";
 import {
   LEVELS,
   SURFACE_LEVELS,
@@ -44,6 +45,7 @@ export interface Report {
   surfaces: { [S in Surface]?: Totals };
   levels: { [L in Level]?: LevelReport };
   overall: Totals;
+  deps?: GemResult[];
 }
 
 function pct(matched: number, total: number): number | null {
@@ -103,10 +105,11 @@ export function buildReport(
   for (const surface of surfaces) {
     report.surfaces[surface] = totalsOf(items.filter((i) => i.surface === surface));
   }
+  const isPartial = !DEFAULT_SURFACES.every((s) => surfaces.includes(s));
   const covered = new Set<Level>(surfaces.flatMap((s) => SURFACE_LEVELS[s]));
   for (const level of LEVELS) {
     const levelFiles = files.filter((f) => f.level === level);
-    if (surfaces.length === 1 && !covered.has(level) && levelFiles.length === 0) continue;
+    if (isPartial && !covered.has(level) && levelFiles.length === 0) continue;
     const levelItems = levelFiles.flatMap((f) => f.items);
     const { disabled, exclude } = levels[level];
     const own = results.filter((r) => levelOf(r.rubyFile, levels) === level);

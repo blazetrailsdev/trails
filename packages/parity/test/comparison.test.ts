@@ -37,7 +37,7 @@ const NOT_IN_COMMAND: Record<string, string> = {
       .concat("build-rails-test-names-manifest", "fixtures-compare/compare")
       .map((name) => `pnpm scripts/${name}.ts`),
     "pnpm scripts/fixtures-compare/compare.ts activerecord",
-    "pnpm vitest scripts/schema-compare scripts/deps/coupled-trix-pin.test.ts packages/parity/test/vendor-lock-citations.test.ts packages/parity/test/unported-live-test.test.ts packages/app-parity/test/cli.test.ts",
+    "pnpm vitest scripts/schema-compare scripts/deps/coupled-trix-pin.test.ts packages/parity/test/vendor-lock-citations.test.ts packages/parity/test/unported-live-test.test.ts packages/app-parity/test",
   ),
   ...because(
     "lints, or feeds a lint, with a manifest one of trails' scripts/ writes",
