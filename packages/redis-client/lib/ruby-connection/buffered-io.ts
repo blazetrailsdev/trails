@@ -389,6 +389,7 @@ function _decode(buffer: Buffer, start: number, end: number): string {
 /**
  * @internal
  * @noRailsEquivalent PERMANENT
+ * @perf 9% — PERMANENT
  */
 function _isWhole(chunk: Buffer): boolean {
   return (

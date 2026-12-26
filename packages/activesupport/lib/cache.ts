@@ -32,8 +32,8 @@ export function lookupStore(
     const extracted = extractOptionsBang(parameters);
     const options = extracted instanceof OrderedOptions ? extracted.toH() : extracted;
     const klass = retrieveStoreClass(store);
-    if (Object.keys(options).length !== 0) parameters.push(options);
-    return "new" in klass ? klass.new(...parameters) : new klass(...parameters);
+    const args = [...parameters, ...(Object.keys(options).length === 0 ? [] : [options])];
+    return "new" in klass ? klass.new(...args) : new klass(...args);
   }
   if (Array.isArray(store)) {
     return lookupStore(...(store as unknown[]));
