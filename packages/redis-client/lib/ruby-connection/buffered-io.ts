@@ -36,7 +36,7 @@ export interface BufferedIOSource {
 
 const EOL = "\r\n";
 const EOL_SIZE = 2;
-const BULK_HEADER = /^\$\d+\r\n$/;
+const TRAILING_HEADER = /(?:^|\n)[$=!*~%>|][1-9]\d*\r\n$/;
 
 export class BufferedIO {
   static readonly EOL = EOL;
@@ -285,7 +285,8 @@ export class BufferedIO {
             if (
               this._grown !== null &&
               !(strict && chunk.length < remaining) &&
-              (this._buffer !== this._grown || (chunk.length < this._chunkSize && _isWhole(chunk)))
+              chunk.length < this._chunkSize &&
+              _isWhole(chunk)
             ) {
               this._grown = null;
             }
@@ -394,7 +395,7 @@ function _decode(buffer: Buffer, start: number, end: number): string {
 function _isWhole(chunk: Buffer): boolean {
   return (
     chunk.toString("latin1", chunk.length - EOL_SIZE) === EOL &&
-    !BULK_HEADER.test(chunk.toString("latin1", 0, 24))
+    !TRAILING_HEADER.test(chunk.toString("latin1", chunk.length - 24))
   );
 }
 

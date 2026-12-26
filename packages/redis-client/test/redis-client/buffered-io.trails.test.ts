@@ -1,5 +1,6 @@
 import { ReadTimeoutError, RubyConnection } from "@blazetrails/redis-client";
 import { describe, expect, it, vi } from "vitest";
+import { RESP3 } from "../../lib/ruby-connection/resp3.js";
 
 class IdleIO {
   waits = 0;
@@ -124,6 +125,35 @@ describe("BufferedIO reading large replies", () => {
     expect(held()).toBeGreaterThanOrEqual(100_000);
     expect(await read()).toBe("hi");
     expect(held()).toBeLessThan(100);
+  });
+
+  const body = (char: string) => [char.repeat(50_000), `${char.repeat(50_000)}\r\n`];
+
+  it.each([
+    [
+      "its header and that of a large element",
+      ["*2\r\n$100000\r\n", ...body("b"), "$100000\r\n"],
+      "b".repeat(100_000),
+    ],
+    [
+      "its header alone",
+      ["*2\r\n", "$100000\r\n", ...body("b"), "$100000\r\n"],
+      "b".repeat(100_000),
+    ],
+    ["a small element and the header of a large one", ["*2\r\n$2\r\nhi\r\n$100000\r\n"], "hi"],
+  ])("reuses the buffer when the first chunk of an array is %s", async (_, head, first) => {
+    const large = "a".repeat(100_000);
+    const chunks = ["$100000\r\n", ...body("a"), ...head, ...body("a")];
+    const io = new RubyConnection.BufferedIO(new ReplyIO(chunks.map((c) => Buffer.from(c))), {
+      readTimeout: 1,
+      writeTimeout: 1,
+    });
+    const held = () => (io as unknown as { _grown: Buffer | null })._grown;
+    expect(await RESP3.load(io)).toBe(large);
+    const grown = held();
+    expect(grown).not.toBeNull();
+    expect(await RESP3.load(io)).toEqual([first, large]);
+    expect(held()).toBe(grown);
   });
 
   it("drops the buffer of a large reply once smaller ones follow", async () => {

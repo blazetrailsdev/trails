@@ -129,7 +129,7 @@ export class RedisCacheStore extends Store implements CacheStore {
   /** @internal */
   private _redis!: RedisClient;
   /** @internal */
-  private _redisOptions: BuildRedisOptions | null = null;
+  private _sentinelOptions: BuildRedisOptions | null = null;
   private _errorHandler: ErrorHandler | null;
   private _supportsExpireNx?: boolean;
 
@@ -147,18 +147,13 @@ export class RedisCacheStore extends Store implements CacheStore {
   ): T | Promise<T>;
   static new(options: RedisCacheStoreOptions = {}): RedisCacheStore | Promise<RedisCacheStore> {
     const store = rbClassNewInstance(this, options);
-    if (store._redisOptions !== null) {
-      const redis = this.buildRedis(store._redisOptions);
-      store._redisOptions = null;
-      if (redis instanceof Promise) {
-        return redis.then((dist) => {
-          store._redis = dist;
-          return store;
-        });
-      }
+    const redisOptions = store._sentinelOptions;
+    if (redisOptions === null) return store;
+    store._sentinelOptions = null;
+    return Promise.resolve(this.buildRedis(redisOptions)).then((redis) => {
       store._redis = redis;
-    }
-    return store;
+      return store;
+    });
   }
 
   /** @inventedArm if — PERMANENT */
@@ -193,7 +188,14 @@ export class RedisCacheStore extends Store implements CacheStore {
             Redis | Distributed,
       );
     } else {
-      this._redisOptions = redisOptions as BuildRedisOptions;
+      const { redis = null, url, sentinels } = redisOptions as BuildRedisOptions;
+      if (redis === null && Array.isArray(url) && url.length > 1 && sentinels !== undefined) {
+        this._sentinelOptions = redisOptions as BuildRedisOptions;
+      } else {
+        this._redis = (this.constructor as typeof RedisCacheStore).buildRedis(
+          redisOptions as BuildRedisOptions & { sentinels?: undefined },
+        );
+      }
     }
     this._errorHandler = errorHandler;
   }

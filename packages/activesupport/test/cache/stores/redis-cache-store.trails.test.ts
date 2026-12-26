@@ -64,6 +64,18 @@ describe("RedisCacheStore over several sentinel URLs", () => {
     ]);
   });
 
+  it("assigns redis in the constructor when no sentinel has to be queried", () => {
+    class SeeingStore extends RedisCacheStore {
+      readonly seen: unknown;
+
+      protected constructor(options: { pool: false }) {
+        super(options);
+        this.seen = this.redis;
+      }
+    }
+    expect(SeeingStore.new({ pool: false }).seen).toBeInstanceOf(Redis);
+  });
+
   it("rejects when the sentinels cannot be reached", async () => {
     await expect(
       RedisCacheStore.new({ ...options, pool: false, reconnectAttempts: 0 }),
