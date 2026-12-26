@@ -347,13 +347,14 @@ class ScaffoldedFile {
     const members = this.members(this.methodsOf(name, false), "", ",");
     if (macros.length > 0) {
       const hook = this.use("included", "@blazetrails/activesupport");
-      const body = macros.map((m) => `\n    ${m}`).join("");
-      members.unshift(`  [${hook}](base: typeof ${this.typeOfBase()}): void {${body}\n  },`);
+      const body = `{\n    ${macros.join("\n    ")}\n  }`;
+      members.unshift(`  [${hook}](base: typeof ${this.typeOfBase()}): void ${body},`);
     }
     const define = this.use("defineModule", "@blazetrails/activesupport");
-    const methods = braced(this.members(extended, "", ","));
     return [
-      ...(isExtended ? [`export const ${statics} = ${methods};`] : []),
+      ...(isExtended
+        ? [`export const ${statics} = ${braced(this.members(extended, "", ","))};`]
+        : []),
       ...this.functions(singletons.filter((m) => !m.class_method)),
       `export const ${this.#names.get(name)} = ${define}(${braced(members)});`,
     ].join("\n\n");

@@ -14,7 +14,7 @@ class MacroCall
   LAMBDA = "<lambda>"
   CALLBACK = /\A(before|after|around)_\w+\z/
   VALIDATION = /\Avalidates?\z|\Avalidates_\w+\z/
-  RESOLVED = /\A(in|within|with|without|minimum|maximum|is|(greater|less)_than(_or_equal_to)?|equal_to|other_than|message|too_short|too_long|wrong_length)\z/
+  RESOLVED = /\A(in|within|with|without|minimum|maximum|is|(greater|less)_than(_or_equal_to)?|equal_to|other_than|only_integer|message|too_short|too_long|wrong_length)\z/
   ASSOCIATIONS = %i[has_many has_one belongs_to has_and_belongs_to_many delegated_type].freeze
   ATTRIBUTES = %i[
     scope enum has_secure_password has_one_attached has_many_attached
@@ -95,7 +95,7 @@ class MacroCall
 
       key = element.key
       name = text?(key) ? key.unescaped : key.slice
-      is_symbol = RESOLVED.match?(name) && element.value.is_a?(Prism::SymbolNode)
+      is_symbol = (@macro == :with_options || VALIDATION.match?(@macro)) && RESOLVED.match?(name) && element.value.is_a?(Prism::SymbolNode)
       [name, is_symbol ? ":#{element.value.unescaped}" : literal(element.value)]
     end
   end

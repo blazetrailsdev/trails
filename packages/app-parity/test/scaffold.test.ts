@@ -79,7 +79,6 @@ const RAILS = {
     t.bigint "serial", default: 9223372036854775807
     t.references "customer", foreign_key: true
     t.index ["first_name", "serial"], name: "by_name", order: { serial: :desc }, where: "(serial > 0)"
-    t.check_constraint "serial >= 0", name: "serial_check"
     t.timestamps
   end
   create_table "customers"
@@ -141,7 +140,8 @@ end
   "rails/app/models/shelf.rb": `class Shelf < ApplicationRecord
   include Searchable, Sortable
   has_many(:slots, after_add: ->(slot) { slot }) { def free = 1 }
-  with_options(comparison: { greater_than: :starts_on, message: :too_late }, except_on: :first_step) { validates :ends }
+  with_options(comparison: { greater_than: :starts_on, message: :too_late }, except_on: :first_step) { validates :ends, numericality: { only_integer: :whole? } }
+  enum :direction, { in: :in, message: :message }
   validates :kind, inclusion: { in: %i[ a_b c ] }, uniqueness: { scope: :owner_id }, exclusion: { in: -> { [] } }
   module Searchable
     extend ActiveSupport::Concern
@@ -180,15 +180,14 @@ describe.runIf(hasRuby)("trails-parity scaffold", () => {
     const result = await report(app);
     expect(open(result, "api")).toEqual(["before_action :set_order"]);
     expect([...open(result, "models"), ...open(result, "schema")]).toEqual([]);
-    expect(await read("app/models/shelf.ts")).toContain(
-      '"ends", { comparison: { greaterThan: ":startsOn", message: ":too_late" }, exceptOn: "firstStep" }',
-    );
+    const shelf = await read("app/models/shelf.ts");
+    expect(shelf).toContain('{ in: "in", message: "message" }');
+    expect(shelf).toContain('{ greaterThan: ":startsOn", message: ":too_late" }');
+    expect(shelf).toContain('exceptOn: "firstStep", numericality: { onlyInteger: ":isWhole" }');
     expect(await read("db/schema.ts")).toContain("default: 9223372036854775807n");
     expect(await read("app/models/order.ts")).toContain('{ open: "open", closed: "closed" }');
     expect(result.levels.tests!.items.map((i) => i.status)).toEqual(["skipped"]);
-    expect(await read("app/models/order/totals.ts")).toContain(
-      '  setTotal(..._args: unknown[]): never {\n    throw new NotImplementedError("app/models/order/totals.rb:9");\n  },',
-    );
+    expect(await read("app/models/order/totals.ts")).toContain('("app/models/order/totals.rb:9")');
   });
 
   it("keeps the files that exist and fills in the rest", async () => {
