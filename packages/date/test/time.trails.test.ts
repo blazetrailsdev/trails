@@ -34,6 +34,16 @@ describe("Time#utc?, #getutc and #getlocal on an Instant and a JS Date", () => {
   });
 });
 
+describe("Time as an operator receiver", () => {
+  it("binds the Comparable operators on a Time", () => {
+    const time = Time.at(1);
+    expect(rbObjRespondTo(time, ">")).toBe(true);
+    expect(rbFSend(time, ">", Time.at(0))).toBe(true);
+    expect(rbFSend(time, "<=", Time.at(0))).toBe(false);
+    expect(() => rbFSend(time, ">", 0)).toThrow(ArgumentError);
+  });
+});
+
 describe('Time.now after ENV["TZ"] is assigned', () => {
   it("reads the new zone with no reset of its own", () => {
     const oldTz = env.TZ;

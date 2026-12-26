@@ -752,7 +752,8 @@ function temporalMethod(obj: unknown, mid: string): ((...args: unknown[]) => unk
  * `isFinite` are bound for a JS number and bigint, which spell Float
  * (`numeric.c:6376-6377`) and Integer (`numeric.rb:39-48`). `toYaml` is bound for
  * every receiver: Psych defines `to_yaml` on `Object` (`ext/psych/lib/psych/core_ext.rb:12-14`),
- * and trails ports it as the free `toYaml` in `psych/core-ext.ts`. A Temporal seat answers for the methods
+ * and trails ports it as the free `toYaml` in `psych/core-ext.ts`. An operator is
+ * bound by its Ruby name (`">"`) for the receivers {@link rbFSend} answers it for. A Temporal seat answers for the methods
  * {@link TEMPORAL_METHOD_TABLE} binds on it.
  *
  * A class receiver (a non-writable `prototype`, which a plain function, the
@@ -790,7 +791,7 @@ export function basicObjRespondTo(obj: unknown, mid: string): boolean {
     return true;
   }
   const bound = _methodBound(obj, mid);
-  if (bound) return true;
+  if (bound || (bound === null && operatorBoundp(obj, mid))) return true;
   const respondToMissing = _chainEntry(obj, "respondToMissing");
   if (typeof respondToMissing !== "function") return false;
   const ret = (respondToMissing as (mid: string) => unknown).call(obj, mid);
@@ -1816,9 +1817,22 @@ function isNumeric(value: unknown): value is number | bigint {
 function isComparable(recv: unknown): boolean {
   if (typeof recv === "string") return true;
   if (typeof recv !== "object" || recv === null) return false;
-  if (recv instanceof Date || recv instanceof Number || temporalTag(recv) !== null) return true;
+  if (
+    recv instanceof Date ||
+    recv instanceof Number ||
+    recv instanceof rbCTime ||
+    temporalTag(recv) !== null
+  ) {
+    return true;
+  }
   const { compareTo, cmp } = recv as { compareTo?: unknown; cmp?: unknown };
   return typeof compareTo === "function" || typeof cmp === "function";
+}
+
+function operatorBoundp(recv: unknown, mid: string): boolean {
+  if (mid === "==" || mid === "!=") return true;
+  if (mid === "+") return isNumeric(recv) || typeof recv === "string" || Array.isArray(recv);
+  return RELOPS.has(mid) && (isNumeric(recv) || isComparable(recv));
 }
 
 /**

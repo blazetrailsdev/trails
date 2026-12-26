@@ -63,6 +63,7 @@ export const OPERATOR_SPELLING_BY_FQN: Record<string, Record<string, string[]>> 
   // ruby-jwt jwk/set.rb:73-75 `alias | union`, `alias + union`, `alias << add`.
   "JWT::JWK::Set": { "==": ["equals"], "|": ["union"], "+": ["plus"], "<<": ["append"] },
   "TZInfo::Timezone": { "<=>": ["compareTo"], "=~": ["matchOperator"] },
+  "Flipper::SemVer": { "<=>": ["compareTo"] },
   UserAgent: { "<=>": ["compareTo"] },
   "UserAgent::Browsers::Base": { "<=>": ["compareTo"] },
   "UserAgent::Version": { "==": ["equals"], "<=>": ["compareTo"] },

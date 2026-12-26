@@ -1112,7 +1112,7 @@
     "residue": { "time.ts::EoTime": "EtOrbi::EoTime" }
   },
   "flipper": {
-    "rows": 18,
+    "rows": 34,
     "excluded": [],
     "unwalked": [],
     "residue": {
