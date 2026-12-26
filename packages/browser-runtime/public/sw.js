@@ -164,7 +164,8 @@ function serve(event) {
     return;
   }
   if (url.pathname === runtimePage) {
-    event.respondWith(isolated(cacheName ? offline(event.request, url) : fetch(event.request)));
+    const answer = cacheName ? offline(event.request, url) : fetch(event.request);
+    event.respondWith(isolated(answer.then(whole).catch(() => dropped(url))));
     return;
   }
   const tab = tabUnder(previewRoot, url) ?? tabUnder(moduleRoot, url);
@@ -197,6 +198,17 @@ function page(status, text) {
     status,
     headers: { "content-type": "text/html; charset=utf-8" },
   });
+}
+
+async function whole(response) {
+  await response.clone().arrayBuffer();
+  return response;
+}
+
+function dropped(url) {
+  const message = { type: "boot-failed", text: `${url.href} did not load`, dropped: true };
+  const json = JSON.stringify(message).replaceAll("<", "\\u003c");
+  return page(503, `<script>parent.postMessage(${json}, location.origin)</script>`);
 }
 
 async function forward(request, url, tab) {
