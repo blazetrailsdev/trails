@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { ActiveSupport, MemoryStore, Notifications } from "@blazetrails/activesupport";
-import { lookupStore } from "@blazetrails/activesupport/cache";
 
 import { Base as ActionViewBase, type CacheHelperHost } from "@blazetrails/actionview";
 
@@ -75,11 +74,14 @@ describe("AbstractController::Caching included into ActionController::Base", () 
     cache.SlowStore = SlowStore;
     try {
       class AwaitedController extends Base {}
-      const controller = new AwaitedController() as unknown as { cacheStore: unknown };
+      const controller = new AwaitedController() as unknown as {
+        cacheStore: unknown;
+        setCacheStore(store: unknown): Promise<void>;
+      };
       expect(() => (controller.cacheStore = ":slow_store")).toThrow(
         "cacheStore= cannot wait for a store whose build is async",
       );
-      controller.cacheStore = await lookupStore(":slow_store");
+      await controller.setCacheStore(":slow_store");
       expect(controller.cacheStore).toBeInstanceOf(SlowStore);
     } finally {
       delete cache.SlowStore;

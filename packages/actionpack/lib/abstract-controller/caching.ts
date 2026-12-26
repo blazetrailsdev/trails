@@ -15,6 +15,7 @@ export type LookupStoreArgument =
 export interface CachingClassMethods {
   get cacheStore(): CacheStore | null;
   set cacheStore(store: LookupStoreArgument);
+  setCacheStore(store: LookupStoreArgument): Promise<void>;
   performCaching?: boolean;
   defaultStaticExtension?: string;
   enableFragmentCacheLogging?: boolean;
@@ -25,6 +26,7 @@ export interface CachingHost {
   constructor: CachingClassMethods;
   get cacheStore(): CacheStore | null;
   set cacheStore(store: LookupStoreArgument);
+  setCacheStore(store: LookupStoreArgument): Promise<void>;
   performCaching?: boolean;
   isCacheConfigured(): CacheStore | boolean | null | undefined;
 }
@@ -41,10 +43,14 @@ export const ConfigMethods = {
     if (cacheStore instanceof Promise) {
       new Thread(() => cacheStore);
       throw new RuntimeError(
-        "cacheStore= cannot wait for a store whose build is async; assign `await lookupStore(store)`",
+        "cacheStore= cannot wait for a store whose build is async; `await setCacheStore(store)` instead",
       );
     }
     this.config().cacheStore = cacheStore;
+  },
+
+  async setCacheStore(store: LookupStoreArgument): Promise<void> {
+    this.config().cacheStore = await lookupStore(store);
   },
 
   /** @internal */

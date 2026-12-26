@@ -23,6 +23,11 @@ type StoreClass =
   | (new (...args: any[]) => CacheStore)
   | { new: (...args: any[]) => CacheStore | Promise<CacheStore> };
 
+export function lookupStore(store?: CacheStore | null): CacheStore;
+export function lookupStore(
+  store?: unknown,
+  ...parameters: unknown[]
+): CacheStore | Promise<CacheStore>;
 /** @inventedArm if — PERMANENT */
 export function lookupStore(
   store?: unknown,
