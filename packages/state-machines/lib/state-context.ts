@@ -88,11 +88,11 @@ export class StateContext {
 
   methodMissing(method: string, ...args: unknown[] | [...unknown[], HelperMethod]): unknown {
     const last = args.at(-1);
-    const block = rbBlockGivenP(last)
-      ? [args.pop()]
-      : typeof last === "function"
-        ? [rbBlock(args.pop() as HelperMethod)]
+    const block =
+      typeof last === "function"
+        ? [rbBlockGivenP(last) ? last : rbBlock(last as HelperMethod)]
         : [];
+    if (block.length > 0) args.pop();
     if (!isPlainHash(args.at(-1))) args.push({});
     const options = args.at(-1) as Record<string, unknown>;
     const { if: ifCondition, unless: unlessCondition } = options;

@@ -143,10 +143,10 @@ export class Journal {
     const old = rbObjIvarGet(from, IVAR) as Journal | null;
     if (old === null) return;
 
+    const saving = Save.owed(record);
     const transactionOpen = await record.constructor.withConnection((connection) =>
       connection.isTransactionOpen(),
     );
-    const saving = Save.owed(record);
     const [running, staying] = partition(
       old.entries,
       (entry) =>

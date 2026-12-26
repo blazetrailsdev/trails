@@ -1,6 +1,7 @@
 import type { Base } from "@blazetrails/activerecord";
 import { markModuleObject } from "@blazetrails/ruby-compat/classpath";
 import { groupBy } from "@blazetrails/ruby-compat/enumerable";
+import { fetch } from "@blazetrails/ruby-compat/hash";
 import {
   classModule,
   include,
@@ -32,21 +33,16 @@ interface Inheritable {
   [inherited](subclass: object): void;
 }
 
-function classOf(record: Base): RecordClass {
-  return record.constructor as RecordClass;
-}
-
-function resolveAlias(klass: RecordClass, name: string): string {
-  const { attributeAliases } = klass;
-  return Object.hasOwn(attributeAliases, name) ? attributeAliases[name] : name;
-}
-
 export class RecordMethods {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 
   writeAttribute(this: Base, attrName: string, value: unknown): unknown {
-    StateGuard.checkWriteBang(this, resolveAlias(classOf(this), attrName), value);
+    StateGuard.checkWriteBang(
+      this,
+      fetch((this.constructor as RecordClass).attributeAliases, attrName, attrName),
+      value,
+    );
     return rbCallSuper(this, RecordMethods.prototype.writeAttribute, attrName, value);
   }
 
@@ -152,7 +148,11 @@ export class WriterGuard {
         return;
       }
 
-      StateGuard.checkWriteBang(this, resolveAlias(classOf(this), name), value);
+      StateGuard.checkWriteBang(
+        this,
+        fetch((this.constructor as RecordClass).attributeAliases, name, name),
+        value,
+      );
       rbCallSuper(this, writer, value);
     };
     const reader = function (this: Base): unknown {
@@ -173,7 +173,7 @@ export const AliasGuard = {
   aliasAttribute(this: RecordClass, newName: string, oldName: string): void {
     rbCallSuper(this, AliasGuard.aliasAttribute, newName, oldName);
     const guard = StateGuard.writerGuard(this);
-    const target = resolveAlias(this, oldName);
+    const target = fetch(this.attributeAliases, oldName, oldName);
     if (!guard?.targets.has(target)) return;
 
     for (const model of [this, ...this.descendants]) {
@@ -199,7 +199,7 @@ export const StateGuard = {
 
   install(klass: RecordClass, attribute: string): void {
     if (!isModuleIncluded(klass, RecordMethods)) include(klass, RecordMethods);
-    if (!this.writerGuard(klass)) {
+    if (!isModuleIncluded(rbSingletonClass(klass), AliasGuard)) {
       const displaced = (klass as unknown as Partial<Inheritable>)[inherited];
       prepend(rbSingletonClass(klass), AliasGuard);
       Object.defineProperty(klass, inherited, {
@@ -212,7 +212,7 @@ export const StateGuard = {
     }
 
     const name = attribute;
-    const target = resolveAlias(klass, name);
+    const target = fetch(klass.attributeAliases, name, name);
     for (const model of [klass, ...klass.descendants] as RecordClass[]) {
       const guard = this.ownWriterGuard(model);
       guard.targets.add(target);
@@ -280,8 +280,9 @@ export const StateGuard = {
     rbObjIvarSet(record, this.CONSTRUCTION_WRITES, null);
     if (writes === null || writes.size === 0) return;
 
-    const machines = groupBy([...classOf(record).stateMachines.values()], (machine) =>
-      this.guardedName(machine),
+    const machines = groupBy(
+      [...(record.constructor as RecordClass).stateMachines.values()],
+      (machine) => this.guardedName(machine),
     );
     for (const name of writes) {
       const siblings = machines.get(name);
@@ -341,7 +342,11 @@ export const StateGuard = {
   },
 
   guardedName(machine: Machine): string {
-    return resolveAlias(machine.ownerClass as RecordClass, machine.attribute());
+    return fetch(
+      (machine.ownerClass as RecordClass).attributeAliases,
+      machine.attribute(),
+      machine.attribute(),
+    );
   },
 
   /** @internal */
@@ -352,7 +357,7 @@ export const StateGuard = {
     const authorized = rbObjIvarGet(record, this.AUTHORIZED_STATES) as Map<string, unknown> | null;
     const seen = new Set<string>();
 
-    for (const machine of classOf(record).stateMachines.values() as Iterable<
+    for (const machine of (record.constructor as RecordClass).stateMachines.values() as Iterable<
       Machine & {
         isDirectAssignmentDenied(): boolean;
         isTransientAttribute(klass: object): boolean;
@@ -376,7 +381,7 @@ export const StateGuard = {
 
   /** @internal */
   machineFor(record: Base, name: string): Machine | null {
-    for (const machine of classOf(record).stateMachines.values() as Iterable<
+    for (const machine of (record.constructor as RecordClass).stateMachines.values() as Iterable<
       Machine & { isDirectAssignmentDenied(): boolean }
     >) {
       if (machine.isDirectAssignmentDenied() && this.guardedName(machine) === name) return machine;
@@ -386,7 +391,7 @@ export const StateGuard = {
 
   /** @internal */
   queuedWork(record: Base): [Machine, string] | null {
-    for (const machine of classOf(record).stateMachines.values()) {
+    for (const machine of (record.constructor as RecordClass).stateMachines.values()) {
       if (machine.action === null) continue;
 
       let event = machine.read(record, "event") as string | null;
@@ -416,7 +421,7 @@ export const StateGuard = {
   canonical(record: Base, machine: Machine, value: unknown): unknown {
     const name = this.guardedName(machine);
     if (record._hasAttribute(name)) {
-      return classOf(record).typeForAttribute(name).cast(value) ?? null;
+      return (record.constructor as RecordClass).typeForAttribute(name).cast(value) ?? null;
     } else {
       return value ?? null;
     }

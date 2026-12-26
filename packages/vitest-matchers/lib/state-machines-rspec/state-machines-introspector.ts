@@ -29,20 +29,12 @@ export class StateMachinesIntrospector {
     this.stateMachineName = stateMachineName;
   }
 
-  get subjectClass(): string {
-    return rbModToS(this.subject.constructor as new () => object);
-  }
-
   stateMachineAttribute(): string {
     return this.stateMachine().attribute();
   }
 
   currentStateValue(): unknown {
     return this.subject[this.stateMachineAttribute()];
-  }
-
-  enterState(state: IntrospectedState): void {
-    this.subject[this.stateMachineAttribute()] = state.value();
   }
 
   allStates(): (string | null)[] {
@@ -92,7 +84,7 @@ export class StateMachinesIntrospector {
     const machine = klass.stateMachines.get(this.stateMachineName);
     if (machine == null) {
       throw new StateMachinesIntrospectorError(
-        `${this.subjectClass} does not have a state machine defined on ${this.stateMachineName}`,
+        `${rbModToS(this.subject.constructor as new () => object)} does not have a state machine defined on ${this.stateMachineName}`,
       );
     }
     return machine;

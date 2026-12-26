@@ -1,9 +1,10 @@
+import { rbModToS } from "@blazetrails/ruby-compat/object";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import {
   StateMachinesIntrospector,
   StateMachinesIntrospectorError,
 } from "../../state-machines-introspector.js";
-import { extractOptions, symInspect } from "../options.js";
+import { extractOptionsBang, symInspect } from "../options.js";
 
 export interface EventMatcherOptions {
   when?: string;
@@ -13,15 +14,18 @@ export interface EventMatcherOptions {
 export class Matcher {
   failureMessage: string | null = null;
   protected readonly events: string[];
+  protected subject!: Record<string, unknown>;
   protected introspector!: StateMachinesIntrospector;
   private readonly options: EventMatcherOptions;
 
-  constructor(events: readonly (string | EventMatcherOptions)[]) {
-    [this.events, this.options] = extractOptions(events);
+  constructor(events: (string | EventMatcherOptions)[]) {
+    this.options = extractOptionsBang(events);
+    this.events = events as string[];
   }
 
   async matches(subject: object): Promise<boolean> {
-    this.introspector = new StateMachinesIntrospector(subject, this.stateMachineScope);
+    this.subject = subject as Record<string, unknown>;
+    this.introspector = new StateMachinesIntrospector(subject, this.stateMachineScope());
     this.enterWhenState();
     if (this.isUndefinedEvents()) return false;
     if (!(await this.matchesEvents(this.events))) return false;
@@ -36,26 +40,28 @@ export class Matcher {
 
   description(): string {
     let message = this.events.map((event) => symInspect(event)).join(", ");
-    if (this.stateName !== null) message += ` when ${symInspect(this.stateName)}`;
+    const stateName = this.stateName();
+    if (stateName !== null) message += ` when ${symInspect(stateName)}`;
     return message;
   }
 
-  protected get stateMachineScope(): string | null {
+  protected stateMachineScope(): string | null {
     return this.options.on ?? null;
   }
 
   private enterWhenState(): void {
-    if (this.stateName === null) return;
-    const whenState = this.introspector.state(this.stateName);
+    const stateName = this.stateName();
+    if (stateName === null) return;
+    const whenState = this.introspector.state(stateName);
     if (whenState === undefined) {
       throw new StateMachinesIntrospectorError(
-        `${this.introspector.subjectClass} does not define state: ${this.stateName}`,
+        `${rbModToS(this.subject.constructor as new () => object)} does not define state: ${stateName}`,
       );
     }
-    this.introspector.enterState(whenState);
+    this.subject[this.introspector.stateMachineAttribute()] = whenState.value();
   }
 
-  private get stateName(): string | null {
+  private stateName(): string | null {
     return this.options.when ?? null;
   }
 

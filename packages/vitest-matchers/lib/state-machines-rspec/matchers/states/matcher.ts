@@ -1,7 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { StateMachinesIntrospector } from "../../state-machines-introspector.js";
-import { extractOptions, symInspect } from "../options.js";
+import { extractOptionsBang, symInspect } from "../options.js";
 
 export interface StateMatcherOptions {
   value?: unknown;
@@ -14,8 +14,9 @@ export class Matcher {
   protected introspector!: StateMachinesIntrospector;
   private readonly options: StateMatcherOptions;
 
-  constructor(states: readonly (string | StateMatcherOptions)[]) {
-    [this.states, this.options] = extractOptions(states);
+  constructor(states: (string | StateMatcherOptions)[]) {
+    this.options = extractOptionsBang(states);
+    this.states = states as string[];
   }
 
   description(): string {
@@ -24,7 +25,7 @@ export class Matcher {
 
   matches(subject: object): boolean {
     this.raiseIfMultipleValues();
-    this.introspector = new StateMachinesIntrospector(subject, this.stateMachineScope);
+    this.introspector = new StateMachinesIntrospector(subject, this.stateMachineScope());
     if (!this.matchesStates(this.states)) return false;
     return this.failureMessage === null;
   }
@@ -35,16 +36,16 @@ export class Matcher {
     );
   }
 
-  protected get stateMachineScope(): string | null {
+  protected stateMachineScope(): string | null {
     return this.options.on ?? null;
   }
 
-  protected get stateValue(): unknown {
+  protected stateValue(): unknown {
     return this.options.value ?? null;
   }
 
   private raiseIfMultipleValues(): void {
-    if (this.states.length > 1 && this.stateValue !== null) {
+    if (this.states.length > 1 && this.stateValue() !== null) {
       throw new ArgumentError("cannot make value assertions on multiple states at once");
     }
   }

@@ -8,7 +8,8 @@ export class RejectStateMatcher extends Matcher {
 
   override description(): string {
     let message = super.description();
-    if (this.stateMachineScope !== null) message += ` on ${symInspect(this.stateMachineScope)}`;
+    const stateMachineScope = this.stateMachineScope();
+    if (stateMachineScope !== null) message += ` on ${symInspect(stateMachineScope)}`;
     return `not have ${message}`;
   }
 

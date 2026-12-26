@@ -51,8 +51,6 @@ export const RECEIVER_AS_FIRST_ARG = new Set([
   "finite?",
   "tr",
   "each_with_index",
-  // Ruby core `Array#reject!` (`vendor/ruby/v3.3.11/array.c:4274`), exported by
-  // ruby-compat as `rejectBang(ary, block)`.
   "reject!",
 
   // ActiveSupport inflections — String core-exts, exported by

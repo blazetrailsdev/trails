@@ -6,14 +6,15 @@ import { Matcher } from "./matcher.js";
 export class HaveStateMatcher extends Matcher {
   override matchesStates(_states: readonly string[]): boolean {
     if (this.isUndefinedStates()) return false;
-    this.checkValue();
+    if (this.isIncorrectValue()) return false;
     return this.failureMessage === null;
   }
 
   override description(): string {
     let message = super.description();
-    if (this.stateValue !== null) message += ` == ${rbInspect(this.stateValue)}`;
-    if (this.stateMachineScope !== null) message += ` on ${symInspect(this.stateMachineScope)}`;
+    if (this.stateValue() !== null) message += ` == ${rbInspect(this.stateValue())}`;
+    const stateMachineScope = this.stateMachineScope();
+    if (stateMachineScope !== null) message += ` on ${symInspect(stateMachineScope)}`;
     return `have ${message}`;
   }
 
@@ -27,13 +28,15 @@ export class HaveStateMatcher extends Matcher {
     return undefinedStates.length > 0;
   }
 
-  private checkValue(): void {
+  private isIncorrectValue(): boolean {
     const [name] = this.states;
     if (
-      this.stateValue !== null &&
-      !rbEqual(this.introspector.state(name)!.value(), this.stateValue)
+      this.stateValue() !== null &&
+      !rbEqual(this.introspector.state(name)!.value(), this.stateValue())
     ) {
-      this.failureMessage = `Expected ${name} to have value ${rbObjAsString(this.stateValue)}`;
+      this.failureMessage = `Expected ${name} to have value ${rbObjAsString(this.stateValue())}`;
     }
+
+    return false;
   }
 }

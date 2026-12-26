@@ -4,8 +4,9 @@ import { EnumMethods } from "@blazetrails/activerecord/enum.js";
 import { ActiveSupport, assertValidKeys, isPresent } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Exception } from "@blazetrails/ruby-compat/exception";
+import { partition } from "@blazetrails/ruby-compat/enumerable";
 import { File } from "@blazetrails/ruby-compat/file";
-import { except, hashAref, slice } from "@blazetrails/ruby-compat/hash";
+import { except, fetch, hashAref, slice } from "@blazetrails/ruby-compat/hash";
 import {
   classModule,
   constSet,
@@ -23,6 +24,7 @@ import {
   rbInspect,
   rbModDefineMethod,
   rbModName,
+  rbObjAsString,
   rbObjRespondTo,
 } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -73,15 +75,6 @@ export interface EnumIntegration extends EnumOptions {
 type EnumMethodType = "predicate" | "bang" | "scope";
 
 type MachineSelf = Machine & MachineMethods;
-
-function classOf(record: object): RecordClass {
-  return record.constructor as RecordClass;
-}
-
-function resolveAlias(klass: RecordClass, name: string): string {
-  const { attributeAliases } = klass;
-  return Object.hasOwn(attributeAliases, name) ? attributeAliases[name] : name;
-}
 
 /** @noRailsEquivalent PERMANENT */
 function includeAttributeQuery(klass: RecordClass, attribute: string): void {
@@ -275,7 +268,10 @@ export class MachineMethods {
     klass: RecordClass = this.ownerClass as RecordClass,
   ): boolean {
     if (!isSchemaReadable(klass)) return false;
-    return !Object.hasOwn(klass.columnsHash(), resolveAlias(klass, this.attribute()));
+    return !Object.hasOwn(
+      klass.columnsHash(),
+      fetch(klass.attributeAliases, this.attribute(), this.attribute()),
+    );
   }
 
   isExplicitInitialState(this: MachineSelf): boolean {
@@ -343,10 +339,9 @@ export class MachineMethods {
     if (!flag) return superCallback(options, ...(block === null ? [] : [block]));
 
     const methodOptions = {
-      ...slice(parsed, "do", "bindToObject"),
       ...(parsed instanceof Map
         ? Object.fromEntries(slice(parsed as Map<string, unknown>, "do", "bindToObject"))
-        : {}),
+        : slice(parsed, "do", "bindToObject")),
       terminator: this.callbackTerminator(),
     };
     const branchOptions = except(options, "do", "bindToObject", "terminator") as CallbackOptions;
@@ -357,20 +352,17 @@ export class MachineMethods {
       branchOptions,
       { bindToObject: false },
       async (object: object, transition: Transition) => {
-        await classOf(object)
-          .currentTransaction()
-          .afterCommit(async () => {
-            try {
-              await kernelCatch(":halt", () => deferred.call(object, {}, [transition]));
-            } catch (e) {
-              if (throwDataP(e) || (e instanceof Exception && !(e instanceof StandardError)))
-                throw e;
-              ActiveSupport.errorReporter.report(e as Error, {
-                handled: false,
-                source: "state_machines-activerecord",
-              });
-            }
-          });
+        await (object.constructor as RecordClass).currentTransaction().afterCommit(async () => {
+          try {
+            await kernelCatch(":halt", () => deferred.call(object, {}, [transition]));
+          } catch (e) {
+            if (throwDataP(e) || (e instanceof Exception && !(e instanceof StandardError))) throw e;
+            ActiveSupport.errorReporter.report(e as Error, {
+              handled: false,
+              source: "state_machines-activerecord",
+            });
+          }
+        });
       },
     );
   }
@@ -412,7 +404,7 @@ export class MachineMethods {
     }
 
     const name = this.ownerClass.typeForAttribute(this.attribute()).deserialize(raw);
-    const matched = states.find((s) => s.name !== null && s.name === String(name));
+    const matched = states.find((s) => s.name !== null && s.name === rbObjAsString(name));
     return matched ? matched.value() : raw;
   }
 
@@ -618,7 +610,7 @@ export class MachineMethods {
   defineStatePredicateMethod(this: MachineSelf, stateName: string, methodName: string): void {
     const machineAttribute = this.attribute();
     rbModDefineMethod(this.ownerClass, methodName, function (this: object) {
-      const machine = classOf(this).stateMachine(machineAttribute);
+      const machine = (this.constructor as RecordClass).stateMachine(machineAttribute);
       return machine.states.matches(this, stateName);
     });
   }
@@ -702,18 +694,16 @@ export class ActiveRecord {
     return [ActiveRecordBase];
   }
 
-  /** @missingRailsName class — PERMANENT */
   static initializeTransientStates(record: Record_): void {
-    const machines = [...classOf(record).stateMachines.values()].filter((machine) =>
-      (machine as MachineSelf).isTransientAttribute(record.constructor as RecordClass),
+    const machines = [...(record.constructor as RecordClass).stateMachines.values()].filter(
+      (machine) => (machine as MachineSelf).isTransientAttribute(record.constructor as RecordClass),
     );
-    const static_ = machines.filter((machine) => !machine.isDynamicInitialState());
-    const dynamic = machines.filter((machine) => machine.isDynamicInitialState());
+    const [static_, dynamic] = partition(machines, (machine) => !machine.isDynamicInitialState());
     for (const machine of [...static_, ...dynamic]) machine.initializeState(record);
   }
 
   static initializeNewRecordStates(record: Record_, attributes: Record<string, unknown>): void {
-    const machines = classOf(record).stateMachines;
+    const machines = (record.constructor as RecordClass).stateMachines;
     machines.initializeStates(record, { dynamic: false }, attributes);
 
     const given = Object.keys(attributes);
@@ -738,7 +728,7 @@ export class ActiveRecord {
     const klass = this.ownerClass;
     if (!isSchemaReadable(klass)) return null;
 
-    const name = resolveAlias(klass, this.attribute());
+    const name = fetch(klass.attributeAliases, this.attribute(), this.attribute());
     const type = klass.typeForAttribute(name);
     if (type instanceof Integer) {
       return klass._defaultAttributes().getAttribute(name).withType(type.rawType).value();
@@ -769,7 +759,7 @@ export class ActiveRecord {
     if (this.actionHook() === "save") {
       const { name } = this;
       const machineFor = (object: object): Machine & ActiveRecord =>
-        classOf(object).stateMachine(name) as Machine & ActiveRecord;
+        (object.constructor as RecordClass).stateMachine(name) as Machine & ActiveRecord;
 
       const save = async function (this: Record_, ...args: unknown[]): Promise<unknown> {
         return machineFor(this).aroundSave(this, () => rbCallSuper(this, save, ...args));
@@ -784,7 +774,7 @@ export class ActiveRecord {
       const changedForAutosave = function (this: Record_): unknown {
         return (
           rbCallSuper(this, changedForAutosave) ||
-          [...classOf(this).stateMachines.values()].some(
+          [...(this.constructor as RecordClass).stateMachines.values()].some(
             (machine) => machine.action === "save" && machine.read(this, "event") !== null,
           )
         );
@@ -801,7 +791,10 @@ export class ActiveRecord {
   /** @internal */
   async aroundSave(this: MachineSelf, object: Record_, block: () => unknown): Promise<unknown> {
     StateGuard.verifyBeforeTransitionsBang(object);
-    const transitions = await classOf(object).stateMachines.transitions(object, this.action!);
+    const transitions = await (object.constructor as RecordClass).stateMachines.transitions(
+      object,
+      this.action!,
+    );
     return transitions.perform(block);
   }
 
@@ -832,7 +825,7 @@ export class ActiveRecord {
   /** @internal */
   async transaction(object: object, block: () => unknown): Promise<unknown> {
     let result: unknown = null;
-    await classOf(object).transaction(async () => {
+    await (object.constructor as RecordClass).transaction(async () => {
       result = await block();
       if (result == null || result === false) throw new Rollback();
     });

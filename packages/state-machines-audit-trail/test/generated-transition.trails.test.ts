@@ -49,16 +49,15 @@ describe("the generated transition model", () => {
   afterAll(async () => {
     Migration.verbose = verbose;
     const connection = await Base.leaseConnection();
-    for (const table of ["gate_state_transitions", "gates"]) {
-      await connection.dropTable(table, { ifExists: true });
-    }
-    for (const name of ["Gate", "GateStateTransition"]) rbModRemoveConst(TopLevel, name);
+    await connection.dropTable("parrot_color_transitions", { ifExists: true });
+    await connection.execute("DELETE FROM parrots");
+    for (const name of ["Parrot", "ParrotColorTransition"]) rbModRemoveConst(TopLevel, name);
     rmSync(root, { recursive: true, force: true });
   });
 
   it("records transitions with no edits", async (context) => {
     writeFileSync(join(root, "tsconfig.json"), "{}");
-    await (context.testCase as TestCase).runGenerator(["Gate"]);
+    await (context.testCase as TestCase).runGenerator(["Parrot", "color"]);
     writeFileSync(
       join(root, "app/models/application-record.ts"),
       `import { Base } from "@blazetrails/activerecord";
@@ -69,36 +68,33 @@ export class ApplicationRecord extends Base {
 }
 `,
     );
-    const connection = await Base.leaseConnection();
-    await connection.createTable("gates", { force: true }, (t) => {
-      t.string("state");
-    });
+
     for (const proxy of await new MigrationContext(join(root, "db/migrate")).migrations) {
       await proxy.migrate("up");
     }
-    const { GateStateTransition } = (await import(
-      join(root, "app/models/gate-state-transition.ts")
-    )) as { GateStateTransition: typeof Base };
-    constSet(TopLevel, "GateStateTransition", GateStateTransition);
+    const { ParrotColorTransition } = (await import(
+      join(root, "app/models/parrot-color-transition.ts")
+    )) as { ParrotColorTransition: typeof Base };
+    constSet(TopLevel, "ParrotColorTransition", ParrotColorTransition);
 
-    class Gate extends Base {
-      declare open: () => Promise<unknown>;
+    class Parrot extends Base {
+      declare paint: () => Promise<unknown>;
 
       static {
-        constSet(TopLevel, "Gate", this);
-        extend(this, MacroMethods).stateMachine("state", { initial: "closed" }, (machine) => {
+        constSet(TopLevel, "Parrot", this);
+        extend(this, MacroMethods).stateMachine("color", { initial: "green" }, (machine) => {
           machine.auditTrail();
-          machine.event("open", (event) => event.transition({ closed: "opened" }));
+          machine.event("paint", (event) => event.transition({ green: "blue" }));
         });
       }
     }
-    const gate = await Gate.createBang();
-    expect(await gate.open()).toBeTruthy();
+    const target = await Parrot.createBang();
+    expect(await target.paint()).toBeTruthy();
 
-    const rows = await GateStateTransition.order("id").pluck("gate_id", "event", "from", "to");
+    const rows = await ParrotColorTransition.order("id").pluck("parrot_id", "event", "from", "to");
     expect(rows).toEqual([
-      [gate.id, null, null, "closed"],
-      [gate.id, "open", "closed", "opened"],
+      [target.id, null, null, "green"],
+      [target.id, "paint", "green", "blue"],
     ]);
   });
 });
