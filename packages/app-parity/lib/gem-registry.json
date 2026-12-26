@@ -60,7 +60,7 @@
   "image_processing": { "package": "@blazetrails/image-processing", "version": "1.14.0" },
   "jbuilder": { "package": "@blazetrails/jbuilder", "version": "2.15.0" },
   "jwt": { "package": "@blazetrails/jwt", "version": "3.3.1" },
-  "kaminari-core": { "package": "@blazetrails/kaminari", "version": "1.3.3" },
+  "kaminari": { "package": "@blazetrails/kaminari", "version": "1.3.3" },
   "letter_opener": { "package": "@blazetrails/letter-opener", "version": "1.10.0" },
   "letter_opener_web": { "package": "@blazetrails/letter-opener", "version": "3.0.0" },
   "lexxy": { "package": "@blazetrails/lexxy", "version": "0.9.24" },
@@ -132,6 +132,18 @@
   "solid_queue": { "package": "@blazetrails/solid-queue", "version": "1.7.2" },
   "sqlite3": { "package": "@blazetrails/sqlite3", "version": "2.9.4" },
   "state_machines": { "package": "@blazetrails/state-machines", "version": "0.306.0" },
+  "state_machines-activemodel": {
+    "package": "@blazetrails/state-machines-activemodel",
+    "version": "0.300.0"
+  },
+  "state_machines-activerecord": {
+    "package": "@blazetrails/state-machines-activerecord",
+    "version": "0.305.0"
+  },
+  "state_machines-audit_trail": {
+    "package": "@blazetrails/state-machines-audit-trail",
+    "version": "4.1.0"
+  },
   "stimulus-rails": { "package": "@blazetrails/stimulus", "version": "1.3.4" },
   "strong_migrations": { "package": "@blazetrails/strong-migrations", "version": "3.0.0" },
   "surfguard": {

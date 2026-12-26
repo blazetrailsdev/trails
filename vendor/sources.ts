@@ -1746,6 +1746,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [
       {
         name: "kaminari",
+        gem: "kaminari",
         libPath: "kaminari-core/lib/kaminari",
         libEntryFile: "lib/kaminari.rb",
         extraLibPaths: [
@@ -2241,6 +2242,66 @@ export const SOURCES: readonly UpstreamSource[] = [
         testPath: "test",
       },
     ],
+  },
+  {
+    name: "state-machines-activemodel",
+    origin: {
+      type: "git",
+      url: "https://github.com/state-machines/state_machines-activemodel.git",
+      ref: "v0.300.0",
+    },
+    packages: [
+      {
+        name: "state-machines-activemodel",
+        gem: "state_machines-activemodel",
+        libPath: "lib/state_machines",
+        libEntryFile: "lib/state_machines-activemodel.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "state-machines-activerecord",
+    origin: {
+      type: "git",
+      url: "https://github.com/state-machines/state_machines-activerecord.git",
+      ref: "v0.305.0",
+    },
+    packages: [
+      {
+        name: "state-machines-activerecord",
+        gem: "state_machines-activerecord",
+        libPath: "lib/state_machines",
+        libEntryFile: "lib/state_machines-activerecord.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "state-machines-audit-trail",
+    origin: {
+      type: "git",
+      url: "https://github.com/state-machines/state_machines-audit_trail.git",
+      ref: "v4.1.0",
+    },
+    packages: [
+      {
+        name: "state-machines-audit-trail",
+        gem: "state_machines-audit_trail",
+        libPath: "lib/state_machines",
+        libEntryFile: "lib/state_machines-audit_trail.rb",
+        testPath: "test/lib/state_machines",
+      },
+    ],
+  },
+  {
+    name: "state-machines-rspec",
+    origin: {
+      type: "git",
+      url: "https://github.com/state-machines/state_machines-rspec.git",
+      ref: "v0.6.0",
+    },
+    packages: [],
   },
   {
     name: "lexxy",

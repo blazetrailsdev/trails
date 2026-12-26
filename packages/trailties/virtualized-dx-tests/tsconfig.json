@@ -7,6 +7,7 @@
       "@blazetrails/activerecord/fixtures.js": ["../../activerecord/lib/fixtures.ts"],
       "@blazetrails/activerecord": ["../../activerecord/lib/index.ts"],
       "@blazetrails/activemodel": ["../../activemodel/lib/index.ts"],
+      "@blazetrails/activemodel/model.js": ["../../activemodel/lib/model.ts"],
       "@blazetrails/arel": ["../../arel/lib/index.ts"],
       "@blazetrails/activesupport": ["../../activesupport/lib/index.ts"],
       "@blazetrails/i18n": ["../../i18n/lib/index.ts"],

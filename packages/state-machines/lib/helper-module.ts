@@ -1,4 +1,4 @@
-import { extend, reopenable } from "@blazetrails/ruby-compat/include";
+import { _superDefinedLater, extend, reopenable } from "@blazetrails/ruby-compat/include";
 import { displacedSlotFor } from "@blazetrails/ruby-compat/method-cache";
 import {
   isAbsentHalf,
@@ -45,7 +45,8 @@ export function isSuperDefined(receiver: object, method: HelperMethod, name: str
   const displaced = displacedSlotFor(method);
   return (
     superSlotFor(method, name).slot in receiver ||
-    (displaced !== undefined && displaced in receiver)
+    (displaced !== undefined && displaced in receiver) ||
+    _superDefinedLater(receiver, method) !== undefined
   );
 }
 

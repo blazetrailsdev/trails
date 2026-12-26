@@ -323,8 +323,6 @@ a genuine gap:
   - `run_in_isolation` (only in: `isolation.rb`; ported in TS as `runInIsolation`)
 - `Loader.for_gem`, `for_gem_extension` and `Registry.loader_for_gem` are not ported: trails has no Ruby packaging concept, and `Registry.loaderForPackage` reads a `package.json` (RFC 0213 § "Non-goals", owner decision on trails#9619). PERMANENT.
   - `for_gem`, `for_gem_extension`, `loader_for_gem`, `gem_loaders_by_root_file` (only in: `loader.rb`, `registry.rb`)
-- PERMANENT: it defines an `initialize` that wraps `super`, and a module method cannot run around a JS constructor. The class calls `initializeStateMachines()` in its constructor, as the gem's `initialize: false` classes do.
-  - `define_state_initializer` (only in: `machine.rb`, `machine/helper_generators.rb`)
 - PERMANENT: needs an extension outside the `Mash` closure (packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported").
   - `load`, `with_accessors!` (only in: `mash.rb`)
 - PERMANENT: defined only below Active Record 5.1 (`unless` gem_version guard); trails ports Rails 8, and the port defines them behind the same guard, under the attribute-method spelling the callers dispatch.

@@ -14,7 +14,7 @@ import {
   hashAset,
   transformValues,
 } from "@blazetrails/ruby-compat/hash";
-import { rbObjClone, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { Kernel, rbObjClone, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbDeclareIvar } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { ValueType } from "./type/value.js";
@@ -107,10 +107,12 @@ export class AttributeSet {
 
   initializeDup(_: AttributeSet): void {
     this._attributes = rbObjDup(this._attributes);
+    Kernel.initializeDup.call(this, _);
   }
 
   initializeClone(_: AttributeSet): void {
     this._attributes = rbObjClone(this._attributes);
+    Kernel.initializeClone.call(this, _);
   }
 
   reset(key: string): void {

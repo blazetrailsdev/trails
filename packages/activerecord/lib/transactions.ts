@@ -18,6 +18,7 @@ import {
   type FilterListEntry,
 } from "@blazetrails/activesupport";
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import type { TouchArgs } from "./timestamp.js";
@@ -216,6 +217,7 @@ export function setCallback<T extends typeof Model>(
   name: string,
   ...filterList: FilterListEntry<any>[]
 ): ReturnType<(typeof Model)["setCallback"]> {
+  const block = rbBlockGivenP(filterList[filterList.length - 1]) ? [filterList.pop()] : [];
   const extracted = extractOptionsBang(filterList);
   const rest = filterList;
   const options = { ...extracted } as Record<string, unknown>;
@@ -236,7 +238,7 @@ export function setCallback<T extends typeof Model>(
       name: string,
       ...args: unknown[]
     ) => ReturnType<(typeof Model)["setCallback"]>
-  ).call(this, name, ...rest, options);
+  ).call(this, name, ...rest, options, ...block);
 }
 
 export async function beforeCommittedBang(this: Base): Promise<void> {
@@ -272,7 +274,7 @@ export async function rolledbackBang(
       await this._runRollbackCallbacks();
     }
   } finally {
-    restoreTransactionRecordState.call(this, forceRestoreState);
+    this.restoreTransactionRecordState(forceRestoreState);
     clearTransactionRecordState.call(this);
     if (forceRestoreState) {
       this._startTransactionState = null;

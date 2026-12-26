@@ -333,7 +333,7 @@ export function hash(this: Base): number {
 }
 
 export function freeze<T extends FrozenRecord>(this: T): T {
-  this._attributes = this._attributes.deepDup().freeze();
+  this._attributes = rbObjClone(this._attributes).freeze();
   return this;
 }
 

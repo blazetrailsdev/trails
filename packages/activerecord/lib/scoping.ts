@@ -112,7 +112,7 @@ export function populateWithCurrentScopeAttributes(this: ScopingHost): void {
   const klass = this.constructor;
   if (!klass.isScopeAttributes()) return;
 
-  let attributes = scopeAttributes.call(klass);
+  let attributes = klass.scopeAttributes();
   if (!isSchemaLoaded.call(klass)) {
     attributes = Object.fromEntries(
       Object.entries(attributes).filter(([name]) => klass.hasAttribute(name)),

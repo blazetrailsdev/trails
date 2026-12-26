@@ -1507,6 +1507,7 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
     entry = nextEntry;
     next = Reflect.get(seat, slot, receiver) as unknown;
   }
+  if (next === undefined) next = _superDefinedLater(receiver, method);
   if (next === undefined) {
     const name = (entry ?? superSlots.get(method))?.key ?? method.name.replace(/^[gs]et /, "");
     if (Object.hasOwn(Kernel, name)) next = Reflect.get(Kernel, name);
@@ -1546,6 +1547,36 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
     },
     () => (next as (...a: unknown[]) => unknown).apply(receiver, args),
   );
+}
+
+/**
+ * The method above `method` in `receiver`'s ancestry that was defined after
+ * `method` was seated, so no slot names it: `super` looks its target up when
+ * it runs (`vm_search_super_method`,
+ * `vendor/ruby/v3.3.11/vm_insnhelper.c:4680`).
+ *
+ * @internal
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function _superDefinedLater(receiver: object, method: AnyFunction): AnyFunction | undefined {
+  const own = (table: object, mid: string): unknown =>
+    Object.getOwnPropertyDescriptor(table, mid)?.value;
+  let mid: string | undefined;
+  for (
+    let table: object | null = receiver;
+    table;
+    table = Object.getPrototypeOf(table) as object | null
+  ) {
+    if (mid === undefined) {
+      const holder = table;
+      mid = Object.getOwnPropertyNames(holder).find((name) => own(holder, name) === method);
+      continue;
+    }
+    const above = own(table, mid);
+    if (typeof above === "function" && above !== method) return above as AnyFunction;
+  }
+  return undefined;
 }
 
 /**

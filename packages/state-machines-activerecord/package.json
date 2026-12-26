@@ -1,0 +1,62 @@
+{
+  "name": "@blazetrails/state-machines-activerecord",
+  "version": "0.1.0-alpha0.19",
+  "description": "State machines for Active Record models, mirroring the state_machines-activerecord gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/state-machines-activerecord"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/state-machines-activerecord#readme",
+  "type": "module",
+  "main": "dist/state-machines-activerecord.js",
+  "types": "dist/state-machines-activerecord.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/state-machines-activerecord.d.ts",
+      "default": "./dist/state-machines-activerecord.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/i18n": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/state-machines": "workspace:*",
+    "@blazetrails/state-machines-activemodel": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "state-machines-activerecord",
+      "ref": "v0.305.0",
+      "sha": "b29dc5d2b8a4822b32bc6ee009ed7ef7f578195d"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

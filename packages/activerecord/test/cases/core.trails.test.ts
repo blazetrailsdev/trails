@@ -19,6 +19,19 @@ import { _allocation, equals as coreEquals, hash as coreHash } from "../../lib/c
 import { hasQueryConstraints, queryConstraints } from "../../lib/persistence.js";
 import { DestroyAssociationAsyncJob } from "../../lib/destroy-association-async-job.js";
 
+describe("freeze", () => {
+  fixtures(["topics"]);
+
+  it("clones the attribute set, keeping the attributes it has read", () => {
+    const topic = new Topic({ title: "before" });
+    const title = topic._attributes.getAttribute("title");
+
+    topic.freeze();
+
+    expect(topic._attributes.getAttribute("title")).toBe(title);
+  });
+});
+
 describe("present? / blank?", () => {
   fixtures(["topics"]);
 
