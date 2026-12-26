@@ -13,7 +13,9 @@ export const APP_CONFIGS: Readonly<Record<string, string>> = {
 };
 
 export async function main(args: string[]): Promise<number> {
-  const named = args.filter((arg) => !arg.startsWith("-") && !/^\d/.test(arg));
+  const named = args.filter(
+    (arg, i) => !arg.startsWith("-") && !/^\d/.test(arg) && args[i - 1] !== "--level",
+  );
   const name = named.find((arg) => !SURFACES.some((s) => s === arg)) ?? "writebook";
   if (!Object.hasOwn(APP_CONFIGS, name)) {
     throw new Error(`unknown app ${name}; known: ${Object.keys(APP_CONFIGS).join(", ")}`);
