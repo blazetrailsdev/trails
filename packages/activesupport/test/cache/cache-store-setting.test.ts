@@ -38,9 +38,7 @@ describe("CacheStoreSettingTest", () => {
   });
 
   it("file store requires a path", () => {
-    expect(() => {
-      lookupStore(":file_store");
-    }).toThrow(ArgumentError);
+    expect(() => lookupStore(":file_store")).toThrow(ArgumentError);
   });
 
   it("mem cache fragment cache store", () => {
@@ -51,9 +49,7 @@ describe("CacheStoreSettingTest", () => {
 
   it("mem cache fragment cache store with not dalli client", () => {
     const memcache = {};
-    expect(() => {
-      lookupStore(":mem_cache_store", memcache, { pool: false });
-    }).toThrow(ArgumentError);
+    expect(() => lookupStore(":mem_cache_store", memcache, { pool: false })).toThrow(ArgumentError);
     expect(Client).not.toHaveBeenCalled();
   });
 
