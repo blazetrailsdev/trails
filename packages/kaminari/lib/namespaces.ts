@@ -7,9 +7,17 @@ import type { PaginatableArray, PaginateArrayOptions } from "./models/array-exte
 export interface KaminariNamespace {
   name: string;
   VERSION: string;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _config?: Config;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _deprecator?: Deprecation;
-  configure(block: (config: Config) => void): void;
+  configure<T>(block: (config: Config) => T): T;
   config(): Config;
   deprecator(): Deprecation;
   paginateArray<T>(array: T[], options?: PaginateArrayOptions): PaginatableArray<T>;

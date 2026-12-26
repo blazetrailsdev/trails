@@ -128,6 +128,7 @@ export class ViewsGenerator extends NamedBase {
     this.methodAdded("copyOrFetch");
   }
 
+  /** @internal */
   declare static _themes?: Theme[] | null;
   private _templateEngine?: string;
 

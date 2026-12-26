@@ -12,6 +12,7 @@ describe("NavigationTest", () => {
     await t.get(path);
     page = new JSDOM(t.response.body).window.document.body;
   };
+  const hasContent = (element: Element, text: string) => element.textContent.includes(text);
   const within = (selector: string) => page.querySelector(`nav.pagination ${selector}`)!;
   const clickLink = (selector: string, text: string) => {
     const link = [...within(selector).querySelectorAll("a")].find((a) => a.textContent === text)!;
@@ -32,32 +33,32 @@ describe("NavigationTest", () => {
   it("navigating by pagination links", async () => {
     await visit("/users");
 
-    expect(page.textContent).not.toContain("previous page");
-    expect(page.textContent).toContain("next page");
+    expect(!hasContent(page, "previous page")).toBeTruthy();
+    expect(hasContent(page, "next page")).toBeTruthy();
 
-    expect(within("span.page.current").textContent).toContain("1");
+    expect(hasContent(within("span.page.current"), "1")).toBeTruthy();
     await clickLink("span.next", "Next ›");
 
-    expect(page.textContent).toContain("previous page");
-    expect(page.textContent).toContain("next page");
+    expect(hasContent(page, "previous page")).toBeTruthy();
+    expect(hasContent(page, "next page")).toBeTruthy();
 
-    expect(within("span.page.current").textContent).toContain("2");
+    expect(hasContent(within("span.page.current"), "2")).toBeTruthy();
     await clickLink("span.last", "Last »");
 
-    expect(page.textContent).toContain("previous page");
-    expect(page.textContent).not.toContain("next page");
+    expect(hasContent(page, "previous page")).toBeTruthy();
+    expect(!hasContent(page, "next page")).toBeTruthy();
 
-    expect(within("span.page.current").textContent).toContain("4");
+    expect(hasContent(within("span.page.current"), "4")).toBeTruthy();
     await clickLink("span.prev", "‹ Prev");
 
-    expect(page.textContent).toContain("previous page");
-    expect(page.textContent).toContain("next page");
+    expect(hasContent(page, "previous page")).toBeTruthy();
+    expect(hasContent(page, "next page")).toBeTruthy();
 
-    expect(within("span.page.current").textContent).toContain("3");
+    expect(hasContent(within("span.page.current"), "3")).toBeTruthy();
     await clickLink("span.first", "« First");
 
-    expect(within("span.page.current").textContent).toContain("1");
+    expect(hasContent(within("span.page.current"), "1")).toBeTruthy();
 
-    expect(page.querySelector("div.info")!.textContent).toContain("Displaying users 1");
+    expect(hasContent(page.querySelector("div.info")!, "Displaying users 1")).toBeTruthy();
   });
 });

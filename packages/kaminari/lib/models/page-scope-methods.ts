@@ -24,8 +24,20 @@ export interface PageScope {
 }
 
 export interface PageScopeHost extends PageScope {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _per?: number | null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _maxPerPage?: number | null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _padding?: number | null;
   limitValue: number;
   offsetValue: number;

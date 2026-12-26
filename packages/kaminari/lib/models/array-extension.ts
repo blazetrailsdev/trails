@@ -24,7 +24,12 @@ export interface PaginateArrayOptions {
 export interface PaginatableArray<T = unknown> extends PageScope {
   limitValue: number;
   offsetValue: number;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _per?: number | null;
+  /** @internal */
   _maxPerPage?: number | null;
   paginatesPer(val: number | null): void;
   defaultPerPage(): number;

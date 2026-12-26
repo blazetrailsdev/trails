@@ -120,6 +120,7 @@ const RAILS_MAP: Record<string, CanonicalKind> = {
   assert_not_error: "nothingRaised",
   assert_include: "includes",
   assert_false: "equal",
+  assert_true: "equal",
   refute_raises: "nothingRaised",
   assert_same: "same",
   assert_not_same: "notSame",

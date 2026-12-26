@@ -99,7 +99,7 @@ describe("PaginableWithoutCountTest", () => {
     const users = User.page(1).withoutCount();
     users.arel();
 
-    expect(await users.isLastPage()).toBeFalsy();
+    expect(await users.isLastPage()).toBe(false);
   });
 
   it("regression: call last page first", async () => {
@@ -108,6 +108,6 @@ describe("PaginableWithoutCountTest", () => {
     await users.isLastPage();
     users.arel();
 
-    expect(await users.isLastPage()).toBeFalsy();
+    expect(await users.isLastPage()).toBe(false);
   });
 });

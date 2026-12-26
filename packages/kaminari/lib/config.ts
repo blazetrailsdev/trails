@@ -1,7 +1,7 @@
 import { Kaminari } from "./namespaces.js";
 
-export function configure(block: (config: Config) => void): void {
-  block(config());
+export function configure<T>(block: (config: Config) => T): T {
+  return block(config());
 }
 
 export function config(): Config {

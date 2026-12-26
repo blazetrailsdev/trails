@@ -20,7 +20,7 @@ describe("RenderingWithFormatOptionTest", () => {
     await t.get("/users/index_text.text");
 
     expect(t.response.status).toBe(200);
-    expect(t.response.body).toContain("partial1");
-    expect(t.response.body).toContain("partial2");
+    expect(t.response.body.includes("partial1")).toBeTruthy();
+    expect(t.response.body.includes("partial2")).toBeTruthy();
   });
 });
