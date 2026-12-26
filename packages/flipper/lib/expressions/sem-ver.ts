@@ -7,7 +7,7 @@ export class SemVer {
     if (value instanceof FlipperSemVer) {
       return value;
     } else if (rbIntegerTypeP(value) || typeof value === "string" || value instanceof Uint8Array) {
-      return FlipperSemVer.parse(value instanceof Uint8Array ? value : rbObjAsString(value));
+      return FlipperSemVer.parse(rbObjAsString(value));
     }
     return null;
   }

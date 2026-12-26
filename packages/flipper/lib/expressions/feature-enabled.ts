@@ -40,10 +40,10 @@ export class FeatureEnabled {
     { context }: { context: FeatureEnabledContext },
   ): Promise<boolean> {
     const evaluating = new Set<unknown>(_context().getStore()?.[this.EVALUATING_KEY]);
-    const name = rbObjAsString(featureName);
+    featureName = rbObjAsString(featureName);
     const currentFeature = rbObjAsString(context.featureName);
     const instanceKey = context.flipperInstanceKey;
-    const featureIdentity = rtest(instanceKey) ? [instanceKey, name] : name;
+    const featureIdentity = rtest(instanceKey) ? [instanceKey, featureName] : featureName;
     const currentIdentity = rtest(instanceKey) ? [instanceKey, currentFeature] : currentFeature;
 
     const addedCurrent = !evaluating.has(currentIdentity);
@@ -58,7 +58,9 @@ export class FeatureEnabled {
         ? context.featureResolver!
         : (TopLevel.Flipper as unknown as FeatureResolver);
       return await _context().run({ [this.EVALUATING_KEY]: evaluating }, () =>
-        rtest(actor) ? featureResolver.isEnabled(name, actor) : featureResolver.isEnabled(name),
+        rtest(actor)
+          ? featureResolver.isEnabled(featureName as string, actor)
+          : featureResolver.isEnabled(featureName as string),
       );
     } finally {
       evaluating.delete(featureIdentity);

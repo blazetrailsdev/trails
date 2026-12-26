@@ -22,26 +22,27 @@ export class SemVer {
   static readonly EMPTY: readonly never[] = Object.freeze([]);
 
   static parse(string: unknown): SemVer | null {
-    if (!(typeof string === "string" || string instanceof Uint8Array)) return null;
-    if (string instanceof Uint8Array) {
-      const encoding = rbObjEncoding(string);
-      if (!isValidEncoding(string, encoding) || !encoding.isAsciiCompatible()) return null;
+    if (!(
+      (typeof string === "string" || string instanceof Uint8Array) &&
+      isValidEncoding(string, rbObjEncoding(string)) &&
+      rbObjEncoding(string).isAsciiCompatible()
+    )) {
+      return null;
     }
 
     const match = this.PATTERN.exec(stringValue(string));
     if (!match) return null;
 
-    const groups = match.groups as Record<string, string | undefined>;
-    const prerelease = groups.prerelease
-      ?.split(".")
+    const prerelease = match
+      .groups!.prerelease?.split(".")
       .map((identifier) => (/^\d+$/.test(identifier) ? toI(identifier) : identifier));
 
     return new this({
-      major: toI(groups.major),
-      minor: toI(groups.minor),
-      patch: toI(groups.patch),
+      major: toI(match.groups!.major),
+      minor: toI(match.groups!.minor),
+      patch: toI(match.groups!.patch),
       prerelease: prerelease ?? this.EMPTY,
-      build: groups.build?.split(".") ?? this.EMPTY,
+      build: match.groups!.build?.split(".") ?? this.EMPTY,
     });
   }
 
