@@ -362,6 +362,7 @@ describe("package-summary", () => {
       sends: 1,
       uncalledPorts: 2,
       unwiredPorts: 0,
+      unreadPrivates: 0,
       dualSpellings: 1,
     });
   });

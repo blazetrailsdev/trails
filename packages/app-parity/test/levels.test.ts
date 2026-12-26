@@ -83,9 +83,9 @@ describe("levels", () => {
     expect(levels.tests.floor).toBe(90);
     expect(resolveLevels({}, ["deps"], { deps: 50 }).gems).toMatchObject({ floor: 50 });
     expect(resolveLevels({ tests: { floor: 95 } }, undefined, { tests: 90 }).tests.floor).toBe(95);
-    expect(resolveApp({ ...roots, floors: { api: 92.1 } }, "/a/parity.config.ts").apiFloor).toBe(
-      92.1,
-    );
+    expect(resolveLevels({ tests: { floor: 90 } }, undefined, { tests: 95 }).tests.floor).toBe(95);
+    const floors = { api: 92.1 };
+    expect(resolveApp({ ...roots, floors }, "/a/parity.config.ts")).toMatchObject({ floors });
   });
 
   it("rejects a floor on a level that is not counted", () => {
@@ -93,6 +93,7 @@ describe("levels", () => {
       "the tests level has a floor, but is disabled (0263 surfaces)",
     );
     expect(() => resolveLevels({}, ["tests"], { api: 90 })).toThrow("surfaces leaves api out");
+    expect(() => resolveLevels({}, ["api"], { models: 90 })).toThrow("surfaces leaves models out");
     const disabled = { reason: "later" };
     const off = Object.fromEntries(SURFACE_LEVELS.api.map((l) => [l, { disabled }]));
     expect(() => resolveLevels(off, undefined, { api: 90 })).toThrow(

@@ -208,7 +208,8 @@ describe("steps", () => {
     const three = sharing(steps(p, false), 2);
     expect(three).toMatchObject({ lists: 3, atOnce: 2 });
     expect(held(three)).toEqual(["activemodel", "ruby-compat", "thor", ...COUNTS]);
-    expect(sharing({ first: [], units: [], last: [] }, 4).atOnce).toBe(0);
+    const none = steps(plan([], new Set()), false);
+    expect(sharing(none, 4)).toEqual({ lists: 0, atOnce: 0, held: new Set() });
   });
 
   it("runs the count gates and the naming-shape gate for a package that is not enrolled", () => {

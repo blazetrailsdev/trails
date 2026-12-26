@@ -4,7 +4,6 @@ import * as path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   lintBareConvergeable,
-  lintClaimless,
   lintFileText,
   listSourceFiles,
   main,
@@ -44,14 +43,6 @@ describe("lintBareConvergeable", () => {
   it("ignores comments with no receipt tag", () => {
     expect(lintBareConvergeable("a.ts", "/** CONVERGEABLE */")).toEqual([]);
   });
-});
-
-it("lintClaimless names the line of every tag that claims neither shape", () => {
-  const tag = (reason: string) => `/** @noRailsEquivalent ${reason} */ go() {}\n`;
-  expect(lintClaimless("a.ts", tag("a seam") + tag("PERMANENT") + tag("a seam"))).toEqual([
-    expect.stringContaining("a.ts:1. A receipt is `PERMANENT` alone"),
-    expect.stringContaining("a.ts:3."),
-  ]);
 });
 
 describe("proseReceipts", () => {

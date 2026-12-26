@@ -9,7 +9,7 @@ export class ParityCommand extends Base {
   static {
     const klass = this as unknown as ThorClass;
     klass.desc(
-      "parity [init] [api] [tests] [deps]",
+      "parity [init] [scaffold] [api] [tests] [models] [schema] [deps]",
       "Compare this port with the Rails application its parity.config.ts names",
     );
     klass.methodAdded("perform");

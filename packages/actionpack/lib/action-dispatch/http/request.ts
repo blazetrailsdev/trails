@@ -21,7 +21,6 @@ import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { MissingController } from "../action-dispatch.js";
 import type { RackBody, RackEnv, RackResponse } from "@blazetrails/rack";
 import {
-  parseNestedQuery,
   RACK_SESSION,
   RACK_SESSION_OPTIONS,
   Request as RackRequest,
@@ -367,14 +366,8 @@ export class Request {
   }
 
   /** @internal */
-  private _fallbackRequestParameters(): Record<string, unknown> {
-    const input = forceEncoding(this.rawPost, Encoding.UTF_8) as string;
-    if (!input) return {};
-    const ct = ((this.env["CONTENT_TYPE"] as string) || "").toLowerCase();
-    if (ct.includes("application/x-www-form-urlencoded")) {
-      return parseNestedQuery(input);
-    }
-    return {};
+  private fallbackRequestParameters(): Record<string, unknown> {
+    return this.rackRequest.POST;
   }
 
   get serverSoftware(): string | null {
@@ -543,11 +536,6 @@ export class Request {
     return fn();
   }
 
-  /** @internal */
-  protected fallbackRequestParameters(): Record<string, unknown> {
-    return this._fallbackRequestParameters();
-  }
-
   async resetSession(): Promise<void> {
     await this.session.destroy();
     await this.resetCsrfToken();
@@ -630,7 +618,7 @@ export class Request {
           if ((paramList = this.requestParametersList()) != null) {
             return ParamBuilder.fromPairs(paramList, { encodingTemplate: encodingTemplate });
           } else {
-            return this._fallbackRequestParameters();
+            return this.fallbackRequestParameters();
           }
         });
 

@@ -49,6 +49,8 @@
     }
   },
   "devDependencies": {
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activestorage": "workspace:*",
     "@types/node": "26.6.12"
   },
   "engines": {

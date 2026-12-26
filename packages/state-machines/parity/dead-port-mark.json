@@ -1,5 +1,6 @@
 {
   "state-machines": {
-    "uncalled": 2
+    "uncalled": 2,
+    "unreadPrivate": 1
   }
 }

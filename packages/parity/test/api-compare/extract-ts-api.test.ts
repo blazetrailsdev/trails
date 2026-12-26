@@ -5494,6 +5494,15 @@ describe("mid-line tag mentions in reason prose", () => {
     );
   });
 
+  it("throws with file:line when a tag claims neither PERMANENT nor CONVERGEABLE", () => {
+    for (const reason of ["a trails-only seam", "PERMANENTLY divergent", "permanent"])
+      expect(() =>
+        extractFromFiles("/p", {
+          "s.ts": `\n/** @noRailsEquivalent ${reason} */\nexport class S {}\n`,
+        }),
+      ).toThrow("/p/s.ts:2 — it states neither PERMANENT nor CONVERGEABLE");
+  });
+
   it("rejects a malformed receipt on every tagged declaration, a namesake's included", () => {
     const bad = "\n/** @noRailsEquivalent PERMANENT: prose */\n";
     const good = "\n/** @noRailsEquivalent PERMANENT */\n";
@@ -5579,7 +5588,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
         /**
          * Registry hook — public by design; an internal tag would be a lie.
          *
-         * @noRailsEquivalent trails-only model registry seam
+         * @noRailsEquivalent PERMANENT
          */
         registerModel(): void {}
 
@@ -5587,7 +5596,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
       }
     `);
     const registerModel = info.instanceMethods.find((m) => m.name === "registerModel")!;
-    expect(registerModel.noRailsEquivalent).toBe("trails-only model registry seam");
+    expect(registerModel.noRailsEquivalent).toBe("PERMANENT");
     expect(registerModel.internal).toBeUndefined();
     expect(info.instanceMethods.find((m) => m.name === "save")!.noRailsEquivalent).toBeUndefined();
   });
@@ -5595,34 +5604,32 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
   it("records the reason on a tagged getter and a tagged static method", () => {
     const info = extractFromSource(`
       class Foo {
-        /** @noRailsEquivalent JS thenable protocol */
+        /** @noRailsEquivalent PERMANENT */
         get pending(): boolean { return true; }
 
-        /** @noRailsEquivalent TS-only ergonomic finder */
+        /** @noRailsEquivalent PERMANENT */
         static findGlobalId(): void {}
       }
     `);
     expect(info.instanceMethods.find((m) => m.name === "pending")!.noRailsEquivalent).toBe(
-      "JS thenable protocol",
+      "PERMANENT",
     );
     expect(info.classMethods.find((m) => m.name === "findGlobalId")!.noRailsEquivalent).toBe(
-      "TS-only ergonomic finder",
+      "PERMANENT",
     );
   });
 
   it("records the reason on a tagged top-level exported function", () => {
     const info = extractFromFiles("/p", {
       "associations.ts": `
-        /** @noRailsEquivalent public registration surface, no Rails counterpart */
+        /** @noRailsEquivalent PERMANENT */
         export function registerModel(): void {}
 
         export function hasMany(): void {}
       `,
     });
     const fns = fileFunctionsOf(info, "associations.ts");
-    expect(fns.find((f) => f.name === "registerModel")!.noRailsEquivalent).toBe(
-      "public registration surface, no Rails counterpart",
-    );
+    expect(fns.find((f) => f.name === "registerModel")!.noRailsEquivalent).toBe("PERMANENT");
     expect(fns.find((f) => f.name === "hasMany")!.noRailsEquivalent).toBeUndefined();
   });
 
@@ -5646,16 +5653,14 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
   it("drops the reason on a renamed export of a tagged declaration", () => {
     const info = extractFromFiles("/p", {
       "routes-helpers.ts": `
-        /** @noRailsEquivalent \`with\` is an ES strict-mode reserved word */
+        /** @noRailsEquivalent PERMANENT */
         export function withRoutesHelpers(): void {}
 
         export { withRoutesHelpers as with };
       `,
     });
     const fns = fileFunctionsOf(info, "routes-helpers.ts");
-    expect(fns.find((f) => f.name === "withRoutesHelpers")!.noRailsEquivalent).toBe(
-      "`with` is an ES strict-mode reserved word",
-    );
+    expect(fns.find((f) => f.name === "withRoutesHelpers")!.noRailsEquivalent).toBe("PERMANENT");
     expect(fns.find((f) => f.name === "with")!.noRailsEquivalent).toBeUndefined();
   });
 
@@ -5689,33 +5694,29 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
   it("reads a renamed export's own reason instead of the declaration's", () => {
     const info = extractFromFiles("/p", {
       "registry.ts": `
-        /** @noRailsEquivalent declared spelling, no Rails counterpart */
+        /** @noRailsEquivalent PERMANENT */
         export function registerModelClass(): void {}
 
-        /** @noRailsEquivalent alias is trails-only sugar */
+        /** @noRailsEquivalent CONVERGEABLE drop-the-alias */
         export { registerModelClass as registerModel };
       `,
     });
     const fns = fileFunctionsOf(info, "registry.ts");
-    expect(fns.find((f) => f.name === "registerModelClass")!.noRailsEquivalent).toBe(
-      "declared spelling, no Rails counterpart",
-    );
+    expect(fns.find((f) => f.name === "registerModelClass")!.noRailsEquivalent).toBe("PERMANENT");
     expect(fns.find((f) => f.name === "registerModel")!.noRailsEquivalent).toBe(
-      "alias is trails-only sugar",
+      "CONVERGEABLE drop-the-alias",
     );
   });
 
   it("records the reason on a tagged object-literal module member", () => {
     const methods = objectLiteralMethods(`
       export const QueryMethods = {
-        /** @noRailsEquivalent async iteration protocol, JS-only */
+        /** @noRailsEquivalent PERMANENT */
         eachAsync() {},
         where() {},
       };
     `);
-    expect(methods.find((m) => m.name === "eachAsync")!.noRailsEquivalent).toBe(
-      "async iteration protocol, JS-only",
-    );
+    expect(methods.find((m) => m.name === "eachAsync")!.noRailsEquivalent).toBe("PERMANENT");
     expect(methods.find((m) => m.name === "where")!.noRailsEquivalent).toBeUndefined();
   });
 
@@ -5723,15 +5724,14 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
     const info = extractFromSource(`
       class Foo {
         /**
-         * @noRailsEquivalent Rails reaches this through the connection
-         *   adapter; trails exposes it directly because the pool is async.
+         * @noRailsEquivalent CONVERGEABLE
+         *   reach-the-pool-through-the-adapter
          */
         withConnection(): void {}
       }
     `);
     expect(info.instanceMethods.find((m) => m.name === "withConnection")!.noRailsEquivalent).toBe(
-      "Rails reaches this through the connection adapter; trails exposes it " +
-        "directly because the pool is async.",
+      "CONVERGEABLE reach-the-pool-through-the-adapter",
     );
   });
 
@@ -5740,7 +5740,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
       "attributes.ts": `
         export function Attributes(Base: new () => object) {
           class M extends Base {
-            /** @noRailsEquivalent async attribute hydration, JS-only */
+            /** @noRailsEquivalent PERMANENT */
             loadAttributes(): void {}
           }
           return M;
@@ -5749,7 +5749,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
     });
     const mixin = info.modules["attributes.ts:Attributes__mixin"];
     expect(mixin.instanceMethods.find((m) => m.name === "loadAttributes")!.noRailsEquivalent).toBe(
-      "async attribute hydration, JS-only",
+      "PERMANENT",
     );
   });
 
@@ -5757,7 +5757,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
     const info = extractFromFiles("/p", {
       "base.ts": `
         export class Base {
-          /** @noRailsEquivalent JS-only lifecycle hook */
+          /** @noRailsEquivalent PERMANENT */
           dispose(): void {}
         }
       `,
@@ -5778,7 +5778,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
     expect(
       info.classes["base.ts:Base"].instanceMethods.find((m) => m.name === "dispose")!
         .noRailsEquivalent,
-    ).toBe("JS-only lifecycle hook");
+    ).toBe("PERMANENT");
   });
 
   it("records the reason on a synthesized __mixin constructor", () => {
@@ -5786,7 +5786,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
       "attributes.ts": `
         export function Attributes(Base: new () => object) {
           class M extends Base {
-            /** @noRailsEquivalent JS constructors take no Ruby-style block */
+            /** @noRailsEquivalent PERMANENT */
             constructor() { super(); }
           }
           return M;
@@ -5796,7 +5796,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
     const ctor = info.modules["attributes.ts:Attributes__mixin"].instanceMethods.find(
       (m) => m.name === "constructor",
     )!;
-    expect(ctor.noRailsEquivalent).toBe("JS constructors take no Ruby-style block");
+    expect(ctor.noRailsEquivalent).toBe("PERMANENT");
     expect(ctor.line).toBe(5);
     expect(ctor.declaredIn).toBeUndefined();
   });
@@ -5805,7 +5805,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
     const info = extractFromFiles("/p", {
       "base.ts": `
         export class Base {
-          /** @noRailsEquivalent JS-only wiring */
+          /** @noRailsEquivalent PERMANENT */
           constructor() {}
         }
       `,
@@ -6081,10 +6081,10 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
     const info = extractFromFiles("/p", {
       "locator.ts": `
         export namespace Locator {
-          /** @noRailsEquivalent trails-side model-facing finder */
+          /** @noRailsEquivalent PERMANENT */
           export function findGlobalId(): void {}
 
-          /** @noRailsEquivalent JS-only signed-id ergonomic */
+          /** @noRailsEquivalent PERMANENT */
           export const findSignedGlobalId = (): void => {};
 
           export function locate(): void {}
@@ -6094,8 +6094,8 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
     const ns = info.modules["locator.ts:Locator"];
     const reasonOf = (name: string) =>
       ns.instanceMethods.find((m) => m.name === name)!.noRailsEquivalent;
-    expect(reasonOf("findGlobalId")).toBe("trails-side model-facing finder");
-    expect(reasonOf("findSignedGlobalId")).toBe("JS-only signed-id ergonomic");
+    expect(reasonOf("findGlobalId")).toBe("PERMANENT");
+    expect(reasonOf("findSignedGlobalId")).toBe("PERMANENT");
     expect(reasonOf("locate")).toBeUndefined();
   });
 
@@ -6103,7 +6103,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
     const info = extractFromFiles("/p", {
       "quoting.ts": `
         export interface Quoting {
-          /** @noRailsEquivalent async quoting seam, no Rails counterpart */
+          /** @noRailsEquivalent PERMANENT */
           quoteAsync(value: unknown): Promise<string>;
 
           quote(value: unknown): string;
@@ -6112,7 +6112,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
     });
     const iface = info.classes["quoting.ts:Quoting"] ?? info.modules["quoting.ts:Quoting"];
     expect(iface.instanceMethods.find((m) => m.name === "quoteAsync")!.noRailsEquivalent).toBe(
-      "async quoting seam, no Rails counterpart",
+      "PERMANENT",
     );
     expect(
       iface.instanceMethods.find((m) => m.name === "quote")!.noRailsEquivalent,
@@ -6154,7 +6154,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
           primaryKey?: string | string[];
           locate: (id: unknown) => Promise<unknown>;
           resolve: Resolver;
-          /** @noRailsEquivalent trails-only finder seam */
+          /** @noRailsEquivalent PERMANENT */
           findGlobalId: (id: string) => Promise<unknown>;
           find(id: unknown): Promise<unknown>;
         }
@@ -6173,7 +6173,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
     expect(iface.instanceMethods.find((m) => m.name === "resolve")!.params).toHaveLength(2);
     expect(iface.instanceMethods.find((m) => m.name === "name")!.params).toEqual([]);
     expect(iface.instanceMethods.find((m) => m.name === "findGlobalId")!.noRailsEquivalent).toBe(
-      "trails-only finder seam",
+      "PERMANENT",
     );
     expect(iface.interfaceMembers).toContain("name");
   });
@@ -6182,7 +6182,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
     const info = extractFromFiles("/p", {
       "relation-base.ts": `
         export interface RelationBase {
-          /** @noRailsEquivalent JS thenable protocol on Relation */
+          /** @noRailsEquivalent PERMANENT */
           then(onFulfilled: () => void): void;
 
           where(): void;
@@ -6197,7 +6197,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
       info.classes["relation-base.ts:RelationBase"] ??
       info.modules["relation-base.ts:RelationBase"];
     expect(base.instanceMethods.find((m) => m.name === "then")!.noRailsEquivalent).toBe(
-      "JS thenable protocol on Relation",
+      "PERMANENT",
     );
     const rel = info.classes["relation.ts:Relation"] ?? info.modules["relation.ts:Relation"];
     const then = rel.instanceMethods.find((m) => m.name === "then")!;
@@ -6211,36 +6211,30 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
   it("records the reason on a tagged class declaration", () => {
     const info = extractFromFiles("/p", {
       "connection-pool.ts": `
-        /** @noRailsEquivalent Rails nests this class inside NullPool; TS cannot */
+        /** @noRailsEquivalent PERMANENT */
         export class NullConfig {}
 
         export class NullPool {}
       `,
     });
-    expect(info.classes["connection-pool.ts:NullConfig"].noRailsEquivalent).toBe(
-      "Rails nests this class inside NullPool; TS cannot",
-    );
+    expect(info.classes["connection-pool.ts:NullConfig"].noRailsEquivalent).toBe("PERMANENT");
     expect(info.classes["connection-pool.ts:NullPool"].noRailsEquivalent).toBeUndefined();
   });
 
   it("records the reason on a tagged interface and namespace declaration", () => {
     const info = extractFromFiles("/p", {
       "seams.ts": `
-        /** @noRailsEquivalent structural seam, no Rails counterpart */
+        /** @noRailsEquivalent PERMANENT */
         export interface Quoting {}
 
-        /** @noRailsEquivalent trails-only locator namespace */
+        /** @noRailsEquivalent PERMANENT */
         export namespace Locator {}
 
         export interface Plain {}
       `,
     });
-    expect(info.modules["seams.ts:Quoting"].noRailsEquivalent).toBe(
-      "structural seam, no Rails counterpart",
-    );
-    expect(info.modules["seams.ts:Locator"].noRailsEquivalent).toBe(
-      "trails-only locator namespace",
-    );
+    expect(info.modules["seams.ts:Quoting"].noRailsEquivalent).toBe("PERMANENT");
+    expect(info.modules["seams.ts:Locator"].noRailsEquivalent).toBe("PERMANENT");
     expect(info.modules["seams.ts:Plain"].noRailsEquivalent).toBeUndefined();
     // extra-surface.ts spreads a declaration tag onto members for interfaces
     // only, so the kind has to survive into the manifest.
@@ -6255,15 +6249,13 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
           quote(value: unknown): string;
         }
 
-        /** @noRailsEquivalent structural seam, no Rails counterpart */
+        /** @noRailsEquivalent PERMANENT */
         export interface Quoting {
           quoteAsync(value: unknown): Promise<string>;
         }
       `,
     });
-    expect(info.modules["seams.ts:Quoting"].noRailsEquivalent).toBe(
-      "structural seam, no Rails counterpart",
-    );
+    expect(info.modules["seams.ts:Quoting"].noRailsEquivalent).toBe("PERMANENT");
   });
 
   it("throws when a class declaration's tag carries no reason", () => {
@@ -6338,7 +6330,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
       extractFromSource(`
         class Foo {
           /**
-           * @noRailsEquivalent wiring seam; @internal is the wrong tool here
+           * @noRailsEquivalent PERMANENT; @internal is the wrong tool here
            * because the method is real Rails-facing surface.
            */
           initializeAssociations(): void {}
@@ -6366,7 +6358,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
       extractFromSource(`
         class Foo {
           /**
-           * @noRailsEquivalent wiring seam; the method is real Rails-facing
+           * @noRailsEquivalent PERMANENT; the method is real Rails-facing
            * @internal is the wrong tool here because callers depend on it.
            */
           initializeAssociations(): void {}
@@ -6381,7 +6373,7 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
         "seams.ts": `
           export interface Quoting {
             /**
-             * @noRailsEquivalent wiring seam; the member is real Rails-facing
+             * @noRailsEquivalent PERMANENT; the member is real Rails-facing
              * @internal is the wrong tool here because callers depend on it.
              */
             quoteBound(): string;
@@ -6409,28 +6401,28 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
         /**
          * @internal
          *
-         * @noRailsEquivalent test-harness ledger with no Rails counterpart
+         * @noRailsEquivalent PERMANENT
          */
         recordTouchedTables(): void {}
       }
     `);
     expect(
       foo.instanceMethods.find((m) => m.name === "recordTouchedTables")!.noRailsEquivalent,
-    ).toBe("test-harness ledger with no Rails counterpart");
+    ).toBe("PERMANENT");
   });
 
   it("accepts a following tag that starts its own line", () => {
     const foo = extractFromSource(`
       class Foo {
         /**
-         * @noRailsEquivalent wiring seam with no Rails counterpart
+         * @noRailsEquivalent PERMANENT
          * @param name the model name
          */
         registerModel(name: string): void {}
       }
     `);
     expect(foo.instanceMethods.find((m) => m.name === "registerModel")!.noRailsEquivalent).toBe(
-      "wiring seam with no Rails counterpart",
+      "PERMANENT",
     );
   });
 });
@@ -6516,13 +6508,13 @@ describe("sub-package de-overlap", () => {
 const EMIT_SITE_FIXTURE: Record<string, string> = {
   "mixin-base.ts": `
     export class MixinBase {
-      /** @noRailsEquivalent mixin foreign member */
+      /** @noRailsEquivalent PERMANENT */
       foreign(): void {}
     }
   `,
   "iface-base.ts": `
     export interface IfaceBase {
-      /** @noRailsEquivalent interface extends-resolved member */
+      /** @noRailsEquivalent PERMANENT */
       inherited(): void;
     }
   `,
@@ -6531,71 +6523,71 @@ const EMIT_SITE_FIXTURE: Record<string, string> = {
     import type { IfaceBase } from "./iface-base.js";
 
     export class Widget {
-      /** @noRailsEquivalent class constructor */
+      /** @noRailsEquivalent PERMANENT */
       constructor() {}
 
-      /** @noRailsEquivalent class method */
+      /** @noRailsEquivalent PERMANENT */
       render(): void {}
 
-      /** @noRailsEquivalent class getter */
+      /** @noRailsEquivalent PERMANENT */
       get sizeRead(): number { return 1; }
 
-      /** @noRailsEquivalent class setter */
+      /** @noRailsEquivalent PERMANENT */
       set sizeWrite(value: number) {}
 
-      /** @noRailsEquivalent class property */
+      /** @noRailsEquivalent PERMANENT */
       label: string = "";
 
-      /** @noRailsEquivalent class static method */
+      /** @noRailsEquivalent PERMANENT */
       static build(): void {}
     }
 
-    /** @noRailsEquivalent top-level exported function */
+    /** @noRailsEquivalent PERMANENT */
     export function topLevel(): void {}
 
-    /** @noRailsEquivalent export-list alias target */
+    /** @noRailsEquivalent PERMANENT */
     export function renameSource(): void {}
     export { renameSource as renamedExport };
 
-    /** @noRailsEquivalent export-list alias own reason */
+    /** @noRailsEquivalent PERMANENT */
     export { renameSource as taggedAlias };
 
-    /** @noRailsEquivalent object-literal shorthand target */
+    /** @noRailsEquivalent PERMANENT */
     function shorthandRef(): void {}
 
     function aliasTarget(): void {}
 
     const NS = {
-      /** @noRailsEquivalent object-literal alias target */
+      /** @noRailsEquivalent PERMANENT */
       target: aliasTarget,
     };
 
     export const Registry = {
-      /** @noRailsEquivalent object-literal inline method */
+      /** @noRailsEquivalent PERMANENT */
       inline(): void {},
       shorthandRef,
       aliasRef: NS.target,
     };
 
     export namespace Locator {
-      /** @noRailsEquivalent namespace function */
+      /** @noRailsEquivalent PERMANENT */
       export function findIt(): void {}
 
-      /** @noRailsEquivalent namespace const */
+      /** @noRailsEquivalent PERMANENT */
       export const findConst = (): void => {};
     }
 
     export interface Quoting extends IfaceBase {
-      /** @noRailsEquivalent interface method signature */
+      /** @noRailsEquivalent PERMANENT */
       quoteAsync(value: unknown): Promise<string>;
     }
 
     export function Attributes(Base: typeof MixinBase) {
       class M extends Base {
-        /** @noRailsEquivalent mixin constructor */
+        /** @noRailsEquivalent PERMANENT */
         constructor(...args: any[]) { super(...args); }
 
-        /** @noRailsEquivalent mixin own member */
+        /** @noRailsEquivalent PERMANENT */
         ownMember(): void {}
       }
       return M;
@@ -6790,7 +6782,7 @@ describe("extractFromProgram — the bodies of a namespace's members", () => {
 
 describe("extractFromProgram — interface merged with a namespace of the same name", () => {
   const IFACE = `
-    /** @noRailsEquivalent duck-typed collaborator shape */
+    /** @noRailsEquivalent PERMANENT */
     export interface Locator {
       locate(gid: unknown): unknown;
     }
@@ -6810,7 +6802,7 @@ describe("extractFromProgram — interface merged with a namespace of the same n
     const merged = entry(`${IFACE}\n${NAMESPACE}`);
 
     expect(merged.isInterface).toBe(true);
-    expect(merged.noRailsEquivalent).toBe("duck-typed collaborator shape");
+    expect(merged.noRailsEquivalent).toBe("PERMANENT");
     expect(merged.instanceMethods.map((m) => m.name).sort()).toEqual(["locate", "use"]);
     expect(merged.interfaceMembers).toEqual(["locate"]);
   });
@@ -6819,7 +6811,7 @@ describe("extractFromProgram — interface merged with a namespace of the same n
     const merged = entry(`${NAMESPACE}\n${IFACE}`);
 
     expect(merged.isInterface).toBe(true);
-    expect(merged.noRailsEquivalent).toBe("duck-typed collaborator shape");
+    expect(merged.noRailsEquivalent).toBe("PERMANENT");
     expect(merged.instanceMethods.map((m) => m.name).sort()).toEqual(["locate", "use"]);
     expect(merged.interfaceMembers).toEqual(["locate"]);
   });

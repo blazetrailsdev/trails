@@ -114,7 +114,6 @@ import {
   TAG as MISSING_RAILS_CALL_TAG,
   suppressedCallReasonsIn,
   RECEIPT_SHAPES,
-  classifyReason,
   receiptDefect,
   suppressedCallsIn,
 } from "./missing-rails-call-tags.js";
@@ -4143,10 +4142,9 @@ export function noRailsEquivalentReason(node: ts.Node): string | undefined {
     const receipt = NAMES_ITS_MRI_SOURCE.test(sf.fileName)
       ? reason.replace(/^PERMANENT\b.*/, "PERMANENT")
       : reason;
-    const defect =
-      classifyReason(receipt) === "unclassified"
-        ? null
-        : receiptDefect(receipt.replace(/\bMOVED-BY-SHORT-NAME:\s*[\w$]+(?:,\s*[\w$]+)*/, ""));
+    const defect = receiptDefect(
+      receipt.replace(/\bMOVED-BY-SHORT-NAME:\s*[\w$]+(?:,\s*[\w$]+)*/, ""),
+    );
     if (defect !== null) {
       throw new Error(
         `@noRailsEquivalent is malformed: ${sf.fileName}:${line} — ${defect}. ${RECEIPT_SHAPES}.`,

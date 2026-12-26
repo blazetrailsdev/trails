@@ -179,13 +179,14 @@ export function resolveLevels(
   if (unknown.length > 0) {
     throw new ParityError(`unknown surface ${unknown.join(", ")}; known: ${aliases.join(", ")}`);
   }
-  if (floors.api !== undefined && surfaces && !surfaces.includes("api")) {
-    throw new ParityError("floors.api is given, but surfaces leaves api out");
+  for (const surface of ["api", "models"] as const) {
+    if (floors[surface] !== undefined && surfaces && !surfaces.includes(surface)) {
+      throw new ParityError(`floors.${surface} is given, but surfaces leaves ${surface} out`);
+    }
   }
   const enabled = new Set<Level>(surfaces ? surfaces.flatMap((s) => SURFACE_LEVELS[s]) : LEVELS);
   const levelFloors: Partial<Record<Level, number>> = {
     tests: floors.tests,
-    models: floors.models,
     schema: floors.schema,
     gems: floors.deps,
   };
@@ -194,7 +195,8 @@ export function resolveLevels(
     checkLevel(`levels.${level}`, level, config);
     const disabled =
       config.disabled ?? (enabled.has(level) ? undefined : { reason: "0263 surfaces" });
-    const floor = config.floor ?? levelFloors[level];
+    const given = [config.floor, levelFloors[level]].filter((f) => f !== undefined);
+    const floor = given.length > 0 ? Math.max(...given) : undefined;
     if (disabled && floor !== undefined) {
       throw new ParityError(`the ${level} level has a floor, but is disabled (${disabled.reason})`);
     }
@@ -210,8 +212,10 @@ export function resolveLevels(
     ];
   });
   const result = Object.fromEntries(resolved) as ResolvedLevels;
-  if (floors.api !== undefined && isSurfaceDisabled("api", result)) {
-    throw new ParityError("floors.api is given, but every level of the api surface is disabled");
+  for (const surface of ["api", "models"] as const) {
+    if (floors[surface] === undefined || !isSurfaceDisabled(surface, result)) continue;
+    const levelsOf = `every level of the ${surface} surface`;
+    throw new ParityError(`floors.${surface} is given, but ${levelsOf} is disabled`);
   }
   return result;
 }
