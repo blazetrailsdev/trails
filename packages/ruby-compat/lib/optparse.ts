@@ -3,10 +3,12 @@ import { File } from "./file.js";
 import { STDOUT } from "./io.js";
 import { kernelFloat } from "./kernel-float.js";
 import { kernelInteger } from "./kernel-integer.js";
+import { rbCNilClass, rbObjAsString } from "./object.js";
 import { rbCFloat, rbCInteger, rbCNumeric } from "./numeric-class.js";
 import { abort, ARGV, env, exit, rbProgname } from "./process-adapter.js";
 import { toF } from "./numeric.js";
 import { rational } from "./rational.js";
+import { rbEqual } from "./rb-equal.js";
 import { RuntimeError } from "./runtime-error.js";
 import { Shellwords } from "./shellwords.js";
 
@@ -16,6 +18,7 @@ type ErrorBlock = (exc: ParseError) => void;
 type Into = { into?: Record<string, unknown> | null };
 type SwitchConv = (...m: (string | null | undefined)[]) => unknown;
 type SwitchType = abstract new (...args: never[]) => unknown;
+type SwitchOpt = string | RegExp | SwitchType | SwitchBlock;
 
 /** `OptionParser::ParseError`, `vendor/ruby/v3.3.11/lib/optparse.rb:2122`. */
 class ParseError extends RuntimeError {
@@ -101,9 +104,9 @@ abstract class Switch {
     }
     const s = m[0];
     if (!arg.startsWith(s)) throw new InvalidArgument(arg);
-    if (s.length === arg.length) return [null, [...m]];
+    if (s.length === arg.length) return [null, Array.from(m, (v) => v ?? null)];
     error(new InvalidArgument(arg));
-    return [arg.slice(s.length), [...m]];
+    return [arg.slice(s.length), Array.from(m, (v) => v ?? null)];
   }
 
   /** `Switch#conv_arg`, `vendor/ruby/v3.3.11/lib/optparse.rb:581-588`. */
@@ -167,6 +170,12 @@ abstract class Switch {
     return to;
   }
 
+  /** `Switch#match_nonswitch?`, `vendor/ruby/v3.3.11/lib/optparse.rb:648-650`. */
+  isMatchNonswitch(str: string): boolean {
+    if (this.short || this.long) return false;
+    return this.pattern != null && str.search(this.pattern) !== -1;
+  }
+
   /** `Switch#switch_name`, `vendor/ruby/v3.3.11/lib/optparse.rb:655-657`. */
   switchName(): string {
     return (this.long?.[0] ?? this.short![0]).replace(/^-+(?:\[no-\])?/, "");
@@ -187,8 +196,7 @@ class NoArgument extends Switch {
     error: (exc: ParseError) => void,
   ): [string | null, unknown] {
     if (arg != null) error(new NeedlessArgument(arg));
-    if (this.conv) return this.convArg(arg);
-    return [arg, true];
+    return this.convArg(arg);
   }
 }
 
@@ -243,12 +251,21 @@ const Completion = {
  * with `Completion#complete` (`:467-490`). An ambiguous key throws
  * `AmbiguousOption` where Ruby throws `:ambiguous` to `OptionParser#complete`.
  */
-class OptionMap extends Map<string, Switch> {
-  complete(key: string, icase = false): [string, Switch] | undefined {
+class OptionMap extends Map<string | RegExp | null, Switch> {
+  /** `Completion.candidate`, `vendor/ruby/v3.3.11/lib/optparse.rb:445-460`. */
+  private candidate(key: string, icase: boolean): [string, Switch][] {
     const pat = Completion.regexp(key, icase);
-    const candidates = [...this]
-      .filter(([k]) => pat.test(k))
-      .sort((a, b) => a[0].length - b[0].length);
+    const candidates: [string, Switch][] = [];
+    for (const [k, v] of this) {
+      if (k instanceof RegExp) {
+        if (key.search(k) !== -1) candidates.push(["", v]);
+      } else if (k != null && pat.test(k)) candidates.push([k, v]);
+    }
+    return candidates;
+  }
+
+  complete(key: string, icase = false): [string, Switch] | undefined {
+    const candidates = this.candidate(key, icase).sort((a, b) => a[0].length - b[0].length);
     if (candidates.length === 0) return undefined;
     let [cn, sw] = candidates.shift()!;
     for (const [kn, v] of candidates) {
@@ -270,7 +287,7 @@ class List {
   atype = new Map<SwitchType, [RegExp | null, SwitchConv | null]>();
   short = new OptionMap();
   long = new OptionMap();
-  list: (Switch | string)[] = [];
+  list: (Switch | string | string[])[] = [];
 
   /** `List#accept`, `vendor/ruby/v3.3.11/lib/optparse.rb:837-848`. */
   accept(t: SwitchType, pat: RegExp | null, block: SwitchConv | null): void {
@@ -278,21 +295,21 @@ class List {
   }
 
   /** `List#update`, `vendor/ruby/v3.3.11/lib/optparse.rb:865-871`. */
-  private update(sw: Switch, sopts: string[], lopts: string[]): void {
-    for (const o of sopts) this.short.set(o, sw);
-    for (const o of lopts) this.long.set(o, sw);
+  private update(sw: Switch | string[], sopts: (string | RegExp | null)[], lopts: string[]): void {
+    for (const o of sopts) this.short.set(o, sw as Switch);
+    for (const o of lopts) this.long.set(o, sw as Switch);
     const used = new Set([...this.short.values(), ...this.long.values()]);
     this.list = this.list.filter((o) => !(o instanceof Switch) || used.has(o));
   }
 
   /** `List#prepend`, `vendor/ruby/v3.3.11/lib/optparse.rb:885-888`. */
-  prepend(sw: Switch, sopts: string[], lopts: string[]): void {
+  prepend(sw: Switch | string[], sopts: (string | RegExp | null)[], lopts: string[]): void {
     this.update(sw, sopts, lopts);
     this.list.unshift(sw);
   }
 
   /** `List#append`, `vendor/ruby/v3.3.11/lib/optparse.rb:901-904`. */
-  append(sw: Switch, sopts: string[], lopts: string[]): void {
+  append(sw: Switch | string[], sopts: (string | RegExp | null)[], lopts: string[]): void {
     this.update(sw, sopts, lopts);
     this.list.push(sw);
   }
@@ -318,7 +335,8 @@ class List {
         const s: string[] = [];
         opt.summarize(...args, (l) => s.push(l));
         sum.push(...s.reverse());
-      } else if (opt === "") sum.push("");
+      } else if (opt.length === 0) sum.push("");
+      else if (Array.isArray(opt)) sum.push(...[...opt].reverse());
       else sum.push(...opt.match(/[^\n]*\n|[^\n]+$/g)!.reverse());
     }
     for (const l of sum.reverse()) block(l);
@@ -357,6 +375,10 @@ const octal = `0(?:[0-7]+(?:_[0-7]+)*|${binary}|${hex})?`;
 const float = `(?:${decimal}(?=(.)?)(?:\\.(?:${decimal})?)?|\\.${decimal})(?:E[-+]?${decimal})?`;
 const real = `[-+]?(?:${octal}|${float})`;
 
+/** `accept(Object)`, `vendor/ruby/v3.3.11/lib/optparse.rb:1970`. */
+DefaultList.accept(Object, /[^]*/, (s) => s ?? true);
+/** `accept(NilClass)`, `vendor/ruby/v3.3.11/lib/optparse.rb:1972`. */
+DefaultList.accept(rbCNilClass, /[^]*/, (s) => s ?? null);
 /** `accept(Integer)`, `vendor/ruby/v3.3.11/lib/optparse.rb:1990-1996`. */
 DefaultList.accept(rbCInteger, new RegExp(`^[-+]?(?:${octal}|${decimal})$`, "i"), (s) => {
   if (s == null) return null;
@@ -394,6 +416,8 @@ export class OptionParser {
   static InvalidArgument = InvalidArgument;
   /** @noRailsEquivalent PERMANENT */
   static Switch = Switch;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/optparse.rb:1395`. */
+  static SPLAT_PROC: SwitchConv = (...a) => (a.length <= 1 ? (a[0] ?? null) : a);
 
   private _programName: string | null = null;
   private _banner: string | null;
@@ -483,54 +507,104 @@ export class OptionParser {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  on(...opts: (string | SwitchType | SwitchBlock)[]): this {
+  on(...opts: SwitchOpt[]): this {
     this.top.append(...this._makeSwitch(opts));
     return this;
   }
 
   /** @noRailsEquivalent PERMANENT — `on_tail`, `vendor/ruby/v3.3.11/lib/optparse.rb:1597`. */
-  onTail(...opts: (string | SwitchType | SwitchBlock)[]): this {
+  onTail(...opts: SwitchOpt[]): this {
     this.base.append(...this._makeSwitch(opts));
     return this;
   }
 
+  /** `OptionParser#notwice`, `vendor/ruby/v3.3.11/lib/optparse.rb:1386-1392`. */
+  private _notwice<T>(obj: T, prv: unknown, msg: string): T {
+    if (!(prv == null || rbEqual(prv, obj))) {
+      throw new ArgumentError(`argument ${msg} given twice: ${rbObjAsString(obj)}`);
+    }
+    return obj;
+  }
+
+  /** `OptionParser#make_switch`, `vendor/ruby/v3.3.11/lib/optparse.rb:1402-1533`. */
   private _makeSwitch(
-    opts: (string | SwitchType | SwitchBlock)[],
-  ): [sw: Switch, short: string[], long: string[]] {
-    const [short, long]: string[][] = [[], []];
-    const [ldesc, sdesc, desc]: string[][] = [[], [], []];
+    opts: SwitchOpt[],
+  ): [sw: Switch | string[], short: (string | RegExp | null)[], long: string[]] {
+    const short: (string | RegExp | null)[] = [];
+    const [long, ldesc, sdesc, desc]: string[][] = [[], [], [], []];
     let block: SwitchBlock | null = null;
     let arg: string | null = null;
-    let [pattern, conv]: [RegExp | null, SwitchConv | null] = [null, null];
-    let style: new (...args: ConstructorParameters<typeof Switch>) => Switch = NoArgument;
-    const guess = (a: string | undefined): void => {
-      if (a == null) return;
+    let klass: SwitchType | null = null;
+    let [pattern, defaultPattern]: (RegExp | null)[] = [null, null];
+    let conv: SwitchConv | null = null;
+    type Style = new (...args: ConstructorParameters<typeof Switch>) => Switch;
+    let style: Style | null = null;
+    let defaultStyle: Style = NoArgument;
+    const guess = (a: string): Style => {
       arg = a;
-      if (/^=?\[/.test(a)) style = OptionalArgument;
-      else if (/^\s+\[/.test(a)) style = PlacedArgument;
-      else style = RequiredArgument;
+      if (/^=?\[/.test(a)) return OptionalArgument;
+      else if (/^\s+\[/.test(a)) return PlacedArgument;
+      else return RequiredArgument;
     };
     for (const o of opts) {
+      const atype = typeof o === "function" ? this.search("atype", o as SwitchType) : null;
+      if (atype) {
+        klass = this._notwice(o as SwitchType, klass, "type");
+        [defaultPattern, conv] = atype;
+        continue;
+      }
+      if (o instanceof RegExp) {
+        pattern = this._notwice(o, pattern, "pattern");
+        conv = OptionParser.SPLAT_PROC;
+        continue;
+      }
       let m: RegExpMatchArray | null;
       if (typeof o === "function") {
-        const atype = this.search("atype", o as SwitchType);
-        if (atype) [pattern, conv] = atype;
-        else block = o as SwitchBlock;
+        block = this._notwice(o as SwitchBlock, block, "block");
       } else if ((m = o.match(/^--([^[\]=\s]*)(.+)?/))) {
-        guess(m[2]);
-        ldesc.push(`--${m[1]}`);
-        long.push(m[1].toLowerCase().replace(/_/g, "-"));
+        const [, q, a] = m;
+        if (a != null) {
+          const o = this._notwice(rbCNilClass, klass, "type");
+          defaultStyle = guess(a);
+          if (!defaultPattern) [defaultPattern, conv] = this.search("atype", o)!;
+        }
+        ldesc.push(`--${q}`);
+        long.push(q.toLowerCase().replace(/_/g, "-"));
       } else if ((m = o.match(/^-(.)(.+)?/))) {
-        guess(m[2]);
-        sdesc.push(`-${m[1]}`);
-        short.push(m[1]);
+        const [, q, a] = m;
+        if (a != null) {
+          const o = this._notwice(rbCNilClass, klass, "type");
+          defaultStyle = guess(a);
+          if (!defaultPattern) [defaultPattern, conv] = this.search("atype", o)!;
+        }
+        sdesc.push(`-${q}`);
+        short.push(q);
+      } else if (o.startsWith("=")) {
+        style = this._notwice(guess(o), style, "style");
+        if (!defaultPattern) [defaultPattern, conv] = this.search("atype", Object)!;
       } else if (o !== "") desc.push(o);
     }
-    const named = short.length > 0 || long.length > 0;
-    const sw = named
-      ? new style(pattern, conv, sdesc, ldesc, arg, desc, block)
-      : new style(pattern, conv, null, null, arg, desc, block);
-    return [sw, short, long];
+
+    if (!defaultPattern) [defaultPattern, conv] = this.search("atype", Object)!;
+    let s: Switch | string[];
+    if (!(short.length === 0 && long.length === 0)) {
+      s = new (style ?? defaultStyle)(
+        pattern ?? defaultPattern,
+        conv,
+        sdesc,
+        ldesc,
+        arg,
+        desc,
+        block,
+      );
+    } else if (!block) {
+      if (style || pattern) throw new ArgumentError("no switch given");
+      s = desc;
+    } else {
+      short.push(pattern);
+      s = new (style ?? defaultStyle)(pattern, conv, null, null, arg, desc, block);
+    }
+    return [s, short, long];
   }
 
   /** @noRailsEquivalent PERMANENT — `OptionParser#search`, `vendor/ruby/v3.3.11/lib/optparse.rb:1841-1847`. */
@@ -631,11 +705,22 @@ export class OptionParser {
             if (e instanceof ParseError) throw e.setOption(arg, arg.length > 2);
             throw e;
           }
-        } else await nonopt(arg);
+        } else {
+          for (const el of [...this._stack].reverse()) {
+            for (const sw of el.list) {
+              if (sw instanceof Switch && sw.isMatchNonswitch(arg)) await sw.block!(arg);
+            }
+          }
+          await nonopt(arg);
+        }
       }
     } catch (e) {
       if (!(e instanceof Terminate)) throw e;
       if (e.arg != null) argv.unshift(e.arg);
+    }
+    for (const el of [...this._stack].reverse()) {
+      const sw = el.search("short", null);
+      if (sw && !sw.pattern) await sw.block!(...(argv as [string]));
     }
     return argv;
   }
