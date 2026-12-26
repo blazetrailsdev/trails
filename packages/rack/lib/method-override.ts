@@ -22,7 +22,7 @@ export class MethodOverride {
   }
 
   /** @internal */
-  allowedMethods(): string[] {
+  private allowedMethods(): string[] {
     return ALLOWED_METHODS;
   }
 

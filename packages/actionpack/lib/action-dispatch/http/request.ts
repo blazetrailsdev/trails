@@ -21,7 +21,6 @@ import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { MissingController } from "../action-dispatch.js";
 import type { RackBody, RackEnv, RackResponse } from "@blazetrails/rack";
 import {
-  parseNestedQuery,
   RACK_SESSION,
   RACK_SESSION_OPTIONS,
   Request as RackRequest,
@@ -368,13 +367,7 @@ export class Request {
 
   /** @internal */
   private fallbackRequestParameters(): Record<string, unknown> {
-    const input = forceEncoding(this.rawPost, Encoding.UTF_8) as string;
-    if (!input) return {};
-    const ct = ((this.env["CONTENT_TYPE"] as string) || "").toLowerCase();
-    if (ct.includes("application/x-www-form-urlencoded")) {
-      return parseNestedQuery(input);
-    }
-    return {};
+    return this.rackRequest.POST;
   }
 
   get serverSoftware(): string | null {

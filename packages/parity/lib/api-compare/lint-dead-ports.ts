@@ -9,15 +9,15 @@
  *   - `unwired`: the same, not exported either (`validateIndexLengthBang`, trails#6315).
  *   - `unreadPrivate`: a class or module member under the name of a method Ruby makes
  *     private that no package's source reads as a property off any receiver, spells
- *     in a string or builds in a template, no `.tt` or `.tse` names, and its own file
- *     does not call bare.
+ *     in a string, builds in a template or a `+`, or assigns where it is a setter, and
+ *     that no `.tt` or `.tse` names, nor its own file bare where it is a module's.
  *   - `dualSpelling`: a class spells a Ruby method unlike itself or an ancestor
  *     (`indexNameExists` under `isIndexNameExists`, trails#5752).
  *
  * A reference is a use as a value: no import, re-export, `typeof` type or recursion.
  * Counts are held to each package's dead-port-mark.json, only-shrink: `--tighten`
  * writes it DOWN. `--report` prints each finding, and as advisory each exported
- * function an app may call that nothing here names, and each method unrelated
+ * function without `this` an app may call that nothing here names, and each method unrelated
  * classes spell two ways.
  */
 import { readFile } from "fs/promises";
@@ -115,16 +115,29 @@ function isLocal(id: ts.Identifier): boolean {
 
 /**
  * How `sf` reaches a member: `reads`, the names it reads off a receiver, a member's
- * read of itself off `this` or `super` aside; `strings`, its string literals, a
- * Symbol's colon dropped; `called`, what it calls bare; and `computed`, a pattern per
- * template that spells a name.
+ * read of itself off `this` or `super` aside; `writes`, those it only assigns;
+ * `strings`, its string literals, a Symbol's colon dropped; `bare`, what it names with
+ * no receiver, a function's own body aside; `computed`, a pattern per template or `+`
+ * that spells a name; and `setters`, the `set` accessors it declares.
  */
 function memberReads(sf: ts.SourceFile) {
-  const [reads, strings, called] = [new Set<string>(), new Set<string>(), new Set<string>()];
+  const [reads, writes, strings] = [new Set<string>(), new Set<string>(), new Set<string>()];
+  const [bare, setters] = [new Set<string>(), new Set<string>()];
   const computed: string[] = [];
   const textOf = (name: ts.Node): string => (ts.isIdentifier(name) ? name.text : name.getText(sf));
+  const compute = (texts: readonly string[]): void => {
+    const pattern = texts.map((text) => text.replace(/[^\w$]/g, "\\$&")).join(".*");
+    if (/^[\w$]{3,}$/.test(texts.join(""))) computed.push(`^${pattern}$`);
+  };
+  const isPlus = (node: ts.Node): node is ts.BinaryExpression =>
+    ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken;
+  const terms = (node: ts.Expression): string[] =>
+    isPlus(node)
+      ? [...terms(node.left), ...terms(node.right)]
+      : [ts.isStringLiteralLike(node) ? node.text : ""];
   const visit = (node: ts.Node, member: string | undefined): void => {
     if (ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node)) return;
+    if (ts.isSetAccessorDeclaration(node)) setters.add(textOf(node.name));
     if (ts.isPropertyAccessExpression(node)) {
       const own = [ts.SyntaxKind.ThisKeyword, ts.SyntaxKind.SuperKeyword];
       const recursion = node.name.text === member && own.includes(node.expression.kind);
@@ -133,63 +146,66 @@ function memberReads(sf: ts.SourceFile) {
         ts.isBinaryExpression(parent) &&
         parent.left === node &&
         parent.operatorToken.kind === ts.SyntaxKind.EqualsToken;
-      if (!recursion && !written) reads.add(node.name.text.replace(/^#/, ""));
-    } else if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-      if (node.expression.text !== member) called.add(node.expression.text);
+      if (!recursion) (written ? writes : reads).add(node.name.text.replace(/^#/, ""));
+    } else if (ts.isIdentifier(node)) {
+      const declares = (node.parent as { name?: ts.Node }).name === node;
+      if (!declares && node.text !== member) bare.add(node.text);
     } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
       reads.add(textOf(node.propertyName ?? node.name));
     } else if (ts.isStringLiteralLike(node)) strings.add(node.text.replace(/^:/, ""));
-    else if (ts.isTemplateExpression(node)) {
-      const texts = [node.head.text, ...node.templateSpans.map((span) => span.literal.text)];
-      const pattern = texts.map((text) => text.replace(/[^\w$]/g, "\\$&")).join(".*");
-      if (/^[\w$]{3,}$/.test(texts.join(""))) computed.push(`^${pattern}$`);
-    }
-    const named = ts.isClassElement(node) || ts.isObjectLiteralElement(node);
+    else if (ts.isTemplateExpression(node))
+      compute([node.head.text, ...node.templateSpans.map((span) => span.literal.text)]);
+    else if (isPlus(node) && !isPlus(node.parent)) compute(terms(node));
+    const named =
+      ts.isClassElement(node) || ts.isObjectLiteralElement(node) || ts.isFunctionDeclaration(node);
     const name = named && node.name ? textOf(node.name) : member;
     ts.forEachChild(node, (child) => visit(child, name));
   };
   visit(sf, undefined);
-  return { reads, strings, called, computed };
+  return { reads, writes, strings, bare, computed, setters };
 }
 
 export type FileFacts = ReturnType<typeof factsOf>;
 
-/** Whether a file of `facts`, or an embedded tag of `templates`, reaches a member of either name. */
-export function memberReach(
-  facts: Iterable<FileFacts>,
-  templates: readonly string[] = [],
-): (name: string, ruby: string) => boolean {
+/** Whether anything reaches a member of either name, or assigns it where it is a setter. */
+export type Reach = (name: string, ruby: string, isSetter: boolean) => boolean;
+
+/** What the files of `facts` and the embedded tags of `templates` reach. */
+export function memberReach(facts: Iterable<FileFacts>, templates: readonly string[] = []): Reach {
   const all = [...facts];
   const strings = new Set(all.flatMap((file) => [...file.strings]));
   const names = new Set([...strings, ...all.flatMap((file) => [...file.reads])]);
   for (const text of templates)
     for (const [tag] of text.matchAll(/<%[^]*?%>/g))
       for (const [name] of tag.matchAll(/[A-Za-z_$][\w$]*/g)) names.add(name);
+  const writes = new Set(all.flatMap((file) => [...file.writes]));
   const patterns = new Set(all.flatMap((file) => file.computed));
   const computed = [...patterns].map((pattern) => new RegExp(pattern));
-  return (name, ruby) =>
-    names.has(name) || strings.has(ruby) || computed.some((pattern) => pattern.test(name));
+  return (name, ruby, isSetter) =>
+    names.has(name) ||
+    strings.has(ruby) ||
+    (isSetter && writes.has(name)) ||
+    computed.some((pattern) => pattern.test(name));
 }
 
 /**
  * The members of `info` in `pkg` under a name Ruby makes private that nothing reaches,
- * one its own file declares as a function or calls bare aside.
+ * one its own file declares as a function aside, or a module's that its file names bare.
  */
 export function unreadPrivates(
   info: PackageInfo,
   pkg: string,
   namesOf: (file: string) => ReadonlyMap<string, RubyName> | undefined,
   factsOfFile: (file: string) => FileFacts | undefined,
-  reached: (name: string, ruby: string) => boolean,
+  reached: Reach,
 ): Finding[] {
-  return [...Object.entries(info.classes), ...Object.entries(info.modules)].flatMap(
-    ([key, owner]) => {
+  return [info.classes, info.modules].flatMap((owners) =>
+    Object.entries(owners).flatMap(([key, owner]) => {
       if (owner.reExportedFrom || owner.isInterface) return [];
       const names = namesOf(owner.file ?? "");
       const own = factsOfFile(owner.file ?? "");
       const bare = new Set([
-        ...(own?.values ?? []),
-        ...(own?.called ?? []),
+        ...(owners === info.modules ? (own?.bare ?? []) : []),
         ...(own?.functions ?? []).map((f) => f.name),
       ]);
       const seats = [
@@ -200,12 +216,13 @@ export function unreadPrivates(
         members.flatMap((m): Finding[] => {
           const ruby = names?.get(m.name);
           if (!ruby?.hidden || m.name === "constructor" || bare.has(m.name)) return [];
-          if (m.bodyless || m.declaredIn !== undefined || reached(m.name, ruby.name)) return [];
+          if (m.bodyless || m.declaredIn !== undefined) return [];
+          if (reached(m.name, ruby.name, own?.setters.has(m.name) ?? false)) return [];
           const at = site(seat)({ key: `${pkg}:${key}`, name: m.name, line: m.line });
           return [{ package: pkg, shape: "unreadPrivate", rubyName: ruby.name, sites: [at] }];
         }),
       );
-    },
+    }),
   );
 }
 
@@ -500,7 +517,7 @@ export async function deadPorts(
         return !fn.exported || method.hidden || (fn.takesThis && !method.core);
       };
       const ported = (facts.get(file)?.functions ?? []).filter(
-        (fn) => names.has(fn.name) && (advisory || isGated(fn)),
+        (fn) => names.has(fn.name) && (isGated(fn) || (advisory && !fn.takesThis)),
       );
       for (const fn of unreferenced(file, ported, facts, users))
         out.push({

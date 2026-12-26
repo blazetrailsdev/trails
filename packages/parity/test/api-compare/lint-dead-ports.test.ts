@@ -213,13 +213,17 @@ describe("parity:api:dead, dual spellings", () => {
 describe("parity:api:dead, private methods", () => {
   const FILE = "pool.ts";
   /** The members of `Pool` found dead when `source` is its file and `template` a template. */
-  const unread = (source: string, template = "", extra: Record<string, string> = {}) => {
+  const unread = (
+    source: string,
+    template = "",
+    extra: Record<string, string> = {},
+    kind = "classes",
+  ) => {
     const members = ["leaseConnection", "constructor", "size"].map((name) =>
       fixtureMethod({ name, line: 1 }),
     );
-    const info = pkgOf({
-      "pool.ts:Pool": fixtureClass({ name: "Pool", file: FILE, instanceMethods: members }),
-    });
+    const pool = fixtureClass({ name: "Pool", file: FILE, instanceMethods: members });
+    const info = { ...pkgOf({}), [kind]: { "pool.ts:Pool": pool } };
     const ruby = (name: string, hidden = true) => ({ name, hidden, core: false });
     const names = new Map([
       ["leaseConnection", ruby("lease_connection")],
@@ -257,14 +261,31 @@ describe("parity:api:dead, private methods", () => {
     for (const use of [
       'rbFSend(pool, "leaseConnection");',
       'beforeSave(":lease_connection");',
+      'rbFSend(pool, "lease" + kind);',
       "const name = `lease${kind}`;\npool[name]();",
       "const { leaseConnection: lease } = pool;",
-      "namespace Pool { export function f() { leaseConnection(); } }",
       "class Other { #leaseConnection() {} f() { this.#leaseConnection(); } }",
     ])
       expect(unread(`${POOL}\n${use}`), use).toEqual([]);
     expect(unread(POOL, "<%= this.leaseConnection() %>")).toEqual([]);
     expect(unread(POOL, "leaseConnection")).toEqual(DEAD);
+  });
+
+  it("counts a bare name as a read of a module's member only", () => {
+    for (const use of [
+      "leaseConnection(); [leaseConnection];",
+      "(leaseConnection: F) => leaseConnection();",
+    ])
+      expect(unread(`import { leaseConnection } from "./x"; ${POOL} ${use}`), use).toEqual(DEAD);
+    expect(unread(`${POOL} [leaseConnection];`, "", {}, "modules")).toEqual([]);
+    const recursion = `${POOL} namespace Pool { function leaseConnection() { leaseConnection(); } }`;
+    expect(unread(recursion, "", {}, "modules")).toEqual(DEAD);
+  });
+
+  it("counts an assignment as a read of a setter", () => {
+    const set = "class Pool { set leaseConnection(v) {} init() { this.leaseConnection = 1; } }";
+    expect(unread(set)).toEqual([]);
+    expect(unread("class Pool { set leaseConnection(v) {} }")).toEqual(DEAD);
   });
 
   it("passes one reached only from a subclass", () => {

@@ -233,8 +233,9 @@ module-level function under a Rails name that nothing in any package's source
 names as a value, where Ruby makes the method private or the function takes
 `this`. `unwired` is one that is not exported either. `unreadPrivate` is a class
 or module member that Ruby makes private and whose name nothing reads off any
-receiver, spells in a string, builds in a template or writes in a `.tt` or
-`.tse` tag. The gate has no types, so a read off an unrelated receiver counts as
+receiver, spells in a string, builds in a template literal or a `+`, or writes in
+a `.tt` or `.tse` tag; an assignment reaches a `set` accessor, and a bare name in
+its own file reaches a module's member. A name built any other way is not seen. The gate has no types, so a read off an unrelated receiver counts as
 a caller. `dualSpelling` is a class
 that spells a Ruby method one way (`indexNameExists`) under an ancestor that
 spells it another (`isIndexNameExists`), so it overrides nothing, or a class
@@ -243,7 +244,7 @@ a caller. Only-shrink: wire the body to its class, or delete it once you have
 checked it for a rule the live path lost; never raise the mark. Converged one?
 `pnpm parity:api:dead:tighten`; there is no reseed. `--report` prints every
 finding, and two advisory lists: the methods unrelated classes spell two ways,
-and the public exported functions nothing here names, which an app may call.
+and the public exported functions without `this` that nothing here names, which an app may call.
 
 ## A public name
 
