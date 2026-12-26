@@ -1,3 +1,4 @@
+import { weeks } from "@blazetrails/activesupport";
 import { Devise } from "@blazetrails/devise";
 import { Trails } from "@blazetrails/trailties";
 import "@blazetrails/devise/orm/active-record";
@@ -9,6 +10,11 @@ Devise.setup((config) => {
   config.sendEmailChangedNotification = true;
   config.sendPasswordChangeNotification = true;
   config.maximumAttempts = 5;
+  config.inviteFor = weeks(2);
+  config.invitationLimit = 3;
+  config.validateOnInvite = true;
+  config.resendInvitation = false;
+  config.createResourceOnInvitation = true;
   config.signOutAllScopes = false;
   config.responder.errorStatus = ":unprocessable_content";
   config.responder.redirectStatus = ":see_other";

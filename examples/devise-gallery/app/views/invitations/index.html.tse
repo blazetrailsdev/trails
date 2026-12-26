@@ -1,0 +1,88 @@
+<% contentFor("title", "Invitations"); %>
+
+<% contentFor("adds", async () => { %>
+  <p>
+    <code>devise-invitable</code> lets one account invite another by email. The invited person
+    follows a link, chooses a password and is signed in.
+  </p>
+  <ul>
+    <li>A teammate has no sign-up page, so an invitation is the only way in.</li>
+    <li>A link works for <%= Teammate.inviteFor.inspect() %>.</li>
+    <li>Each teammate can send <%= Teammate.invitationLimit %> invitations. A resend uses one.</li>
+  </ul>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <% if (teammate != null) { %>
+    <p>
+      Invitations left: <strong class="remaining"><%= teammate.invitationLimit %></strong>.
+      <%= linkTo("Invite someone", newTeammateInvitationPath()) %>
+    </p>
+    <ol>
+      <li>Invite any email address. The message opens.</li>
+      <li>
+        Sign out at the top of the page before you follow its link: the person you invited shares
+        this browser with you, and only one teammate can be signed in to it.
+      </li>
+      <li>Choose a password to accept, or decline.</li>
+    </ol>
+
+    <h3>Sent invitations</h3>
+    <% if (invitations.length > 0) { %>
+      <table class="tracked invitations">
+        <% for (const invitation of invitations) { %>
+          <tr>
+            <th scope="row"><%= await inviteeEmail(invitation) %></th>
+            <td><%= invitationStatus(invitation) %></td>
+            <td>
+              <% if (invitation.isPending()) { %>
+                <%= buttonTo("Resend", resendInvitationPath(invitation)) %>
+              <% } %>
+            </td>
+          </tr>
+        <% } %>
+      </table>
+      <p>A resend replaces the earlier link. A declined invitation leaves the list.</p>
+    <% } else { %>
+      <p>None yet.</p>
+    <% } %>
+  <% } else { %>
+    <% if (Trails!.env.isProduction()) { %>
+      <p>Production starts with no teammate. Create the first one in the console.</p>
+    <% } else { %>
+      <p>The first teammate comes with the app, and invites the rest:</p>
+      <table class="tracked seeded">
+        <tr><th scope="row">Email</th><td><%= SeededTeammate.EMAIL %></td></tr>
+        <tr><th scope="row">Password</th><td><%= SeededTeammate.PASSWORD %></td></tr>
+      </table>
+    <% } %>
+    <p><%= linkTo("Sign in", newTeammateSessionPath()) %> to invite someone.</p>
+  <% } %>
+<% }); %>
+
+<% if (!Trails!.env.isProduction()) { %>
+  <% contentFor("demo", async () => { %>
+    <% for (const invitation of invitations) { %>
+      <% if (invitationStatus(invitation) === "pending") { %>
+        <%= buttonTo(`Age the invitation to ${await inviteeEmail(invitation)}`, demoAgedInvitationPath({ id: invitation.id })) %>
+      <% } %>
+    <% } %>
+    <%= buttonTo("Reset this account", demoSeededTeammatePath()) %>
+    <p>
+      Aging an invitation dates it <%= Teammate.inviteFor.inspect() %> ago, so its link is
+      refused. The reset gives <%= SeededTeammate.EMAIL %> its first password and all its
+      invitations again.
+    </p>
+  <% }); %>
+<% } %>
+
+<% contentFor("files", async () => { %>
+  <ul>
+    <li><%= linkToSource("app/models/teammate.ts") %></li>
+    <li><%= linkToSource("app/controllers/invitations-controller.ts") %></li>
+    <li><%= linkToSource("app/views/teammates/invitations/edit.html.tse") %></li>
+    <li><%= linkToSource("config/initializers/devise.ts") %></li>
+    <li><%= linkToSource("config/locales/teammates.en.ts") %></li>
+    <li><%= linkToSource("db/seeds.ts") %></li>
+  </ul>
+<% }); %>

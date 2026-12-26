@@ -58,6 +58,7 @@ const PLUGINS = [
     name: "devise-invitable",
     adds: "Inviting someone by email, who then chooses a password.",
     page: "Invitations",
+    path: "/invitations",
   },
   {
     name: "devise-security",
