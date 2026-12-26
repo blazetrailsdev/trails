@@ -1,9 +1,13 @@
 import * as path from "path";
-import { access } from "fs/promises";
+import { access, readFile, writeFile } from "fs/promises";
 import { main as compare } from "@blazetrails/app-parity/app-compare";
 import { SURFACES } from "@blazetrails/app-parity/config";
 import { loadApp } from "@blazetrails/app-parity/load-config";
-import { ROOT_DIR } from "./root.js";
+import { OUTPUT_DIR } from "./api-compare/config.js";
+import { buildRailsManifest, type Comparison } from "./api-compare/readiness-manifest.js";
+import { libPathsFromConfig } from "./config.js";
+import { ROOT_DIR, parityConfig } from "./root.js";
+import type { ApiManifest } from "./types.js";
 
 export const description = "API and test parity for a ported Rails application";
 
@@ -11,6 +15,20 @@ export const description = "API and test parity for a ported Rails application";
 export const APP_CONFIGS: Readonly<Record<string, string>> = {
   writebook: "examples/electron-writebook/parity.config.ts",
 };
+
+async function writeRailsManifest(): Promise<string> {
+  const read = async (name: string): Promise<unknown> =>
+    JSON.parse(await readFile(path.join(OUTPUT_DIR, name), "utf-8").catch(() => "null"));
+  const ruby = (await read("rails-api.json")) as ApiManifest | null;
+  const comparison = (await read("api-comparison.json")) as Comparison | null;
+  if (ruby === null || comparison === null || comparison.scopedTo !== null) {
+    throw new Error("--readiness needs the outputs of a whole pnpm parity:api run");
+  }
+  const libPaths = libPathsFromConfig(parityConfig, ROOT_DIR);
+  const file = path.join(OUTPUT_DIR, "rails-readiness.json");
+  await writeFile(file, JSON.stringify(buildRailsManifest(ruby, comparison, libPaths, ROOT_DIR)));
+  return file;
+}
 
 export async function main(args: string[]): Promise<number> {
   const named = args.filter(
@@ -27,5 +45,6 @@ export async function main(args: string[]): Promise<number> {
       `${path.relative(ROOT_DIR, app.rubyRoot)} is not vendored; run pnpm vendor:fetch`,
     );
   });
+  if (rest.includes("--readiness")) app.manifest ??= await writeRailsManifest();
   return compare(app, rest);
 }

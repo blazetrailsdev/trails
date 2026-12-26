@@ -1,5 +1,6 @@
 import * as ts from "typescript-5";
 import { FILTER_MACROS } from "./controllers.js";
+import { JOB_MACROS } from "./jobs.js";
 import type { App } from "./load-config.js";
 import { Digest, Dir, File, getFs, getPath } from "./sibling.js";
 
@@ -8,7 +9,8 @@ type Entries = Record<string, [day: number, extracted: unknown]>;
 const KEPT_DAYS = 14;
 
 export function filterMacros(levels: App["levels"]): string[] {
-  return [...new Set([...FILTER_MACROS, ...(levels.controllers.filters ?? [])])];
+  const jobs = Object.values(JOB_MACROS).flat();
+  return [...new Set([...FILTER_MACROS, ...(levels.controllers.filters ?? []), ...jobs])];
 }
 
 async function gitCommonDir(dir: string): Promise<string | null> {

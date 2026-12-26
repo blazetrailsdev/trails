@@ -1884,6 +1884,7 @@ const DETAIL_PACKAGES = new Set([
 // ---------------------------------------------------------------------------
 
 interface MethodResult {
+  level?: OwnerSeat;
   rubyName: string;
   tsName: string;
   rubyModule: string;
@@ -6963,7 +6964,7 @@ function compareUnder(
           )
             continue;
           fileMissing++;
-          missingMethods.push({ rubyName, tsName: tsCandidates[0], rubyModule });
+          missingMethods.push({ level, rubyName, tsName: tsCandidates[0], rubyModule });
           continue;
         }
 
@@ -7118,6 +7119,7 @@ function compareUnder(
 
         fileMissing++;
         const missed = {
+          level,
           rubyName,
           tsName: declOnlyTsName ?? directMatch ?? tsCandidates[0],
           rubyModule,
