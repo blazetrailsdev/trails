@@ -1,13 +1,14 @@
 /**
  * The playground's starters: the title it shows, what it holds, the file it
  * opens first, and the page it previews first. The New app dialog lists them
- * in this order, except one marked `starter: false`. An unlisted example opens
- * only by deep link (`#app=<id>`). One marked `precache: false` is fetched only
- * when it is opened. `newest` names the column whose newest value every seeded
- * timestamp is shifted to the current time by, and `signIn` the email address
- * and password the preview signs in with, when the app is first opened and
- * after Reset database. Each new Share app guest signs in with the next of
- * `guestSignIns`. `isolate` marks one that needs `SharedArrayBuffer`.
+ * in this order. The app list shows one marked `listed: false` only while it is
+ * open. One marked `precache: false` is fetched only when it is opened. `newest`
+ * names the column whose newest value every seeded timestamp is shifted to the
+ * current time by; nothing is shifted while its table is missing or empty.
+ * `signIn` is the email address and password the preview signs in with, when the
+ * app is first opened and after Reset database. Each new Share app guest signs
+ * in with the next of `guestSignIns`. `isolate` marks one that needs
+ * `SharedArrayBuffer`.
  */
 export const EXAMPLES: Record<
   string,
@@ -17,7 +18,6 @@ export const EXAMPLES: Record<
     open: string;
     path: string;
     listed?: false;
-    starter?: false;
     precache?: false;
     isolate?: true;
     newest?: string;
@@ -60,11 +60,11 @@ export const EXAMPLES: Record<
   },
   devise: {
     title: "Devise gallery",
-    blurb: "A page for each Devise plugin, with its whole flow to try.",
+    blurb:
+      "An account with nine Devise modules: sign up, reset a password, lock it and unlock it. Each email opens in a new tab. Pages for more plugins are to come.",
     open: "/app/controllers/classic-account-controller.ts",
     path: "/",
-    listed: false,
-    starter: false,
     precache: false,
+    newest: "admins.created_at",
   },
 };

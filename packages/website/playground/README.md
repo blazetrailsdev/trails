@@ -70,15 +70,12 @@ The bar under the header shows whether the app is running and restarts it.
 
 ![The app menu](docs/screenshots/app-menu-light.png)
 
-Three example apps ship, each with its own saved files and database: `examples/chat` is Chat, a group chat app (a port of Campfire), `templates/bookshelf/` is Bookshelf, a book-review app over a catalogue of public domain
+Four example apps ship, each with its own saved files and database: `examples/chat` is Chat, a group chat app (a port of Campfire), `examples/devise-gallery` is the Devise gallery, accounts built with Devise and the gems around it, `templates/bookshelf/` is Bookshelf, a book-review app over a catalogue of public domain
 books (each linking to its Project Gutenberg page), and `examples/browser-sqlite` is a small blog, laid out the way `trails generate scaffold` lays one out
 and styled with the trails website's brand (orange and mango, Bricolage Grotesque, Instrument
 Sans and Fira Code), light or dark by the browser's color scheme. The layout loads its fonts from Google Fonts on purpose: it is ordinary app code that renders the same
 under Node, and the editor's bundled fonts are not assets the app serves. Offline, the preview falls
 back to system fonts. It runs unchanged under Node.
-
-The Devise gallery (`examples/devise-gallery`) opens only at `#app=devise` for now. The New app
-dialog does not list it.
 
 **Generate** in the file tree opens a dialog listing every generator `bin/trails generate`
 offers, enumerated from trailties with each one's description; choosing one shows its Thor
@@ -142,7 +139,24 @@ Chat exercises:
   SQLite's FTS5, and is fetched only when it is opened; `pnpm playground:smoke` fails if opening
   it transfers more than 15 MB
 
-It boots through `Trails.initializeBang()`, autoloads through Zeitwerk, migrates through
+The Devise gallery exercises:
+
+- **Engines**: Devise, OmniAuth, devise-invitable, devise-passwordless, devise-security and
+  devise-i18n load together, with their controllers, views, mailers and locales
+- **Accounts**: sign-up, confirmation, sign-in, password reset, locking and timeouts, on
+  [one page](../../../examples/devise-gallery/README.md#the-classic-account) so far. The index says
+  which plugins' pages are still to come
+- **Mail**: each message opens in a new browser tab, and its link carries on in that tab with the same
+  session. The app is configured as it is on Node
+- **Size**: it is fetched only when it is opened; `pnpm playground:smoke` fails if opening it
+  transfers more than 4 MB that the blog does not load, not counting the type declarations and other
+  files only the editor uses
+
+| The index                                                                | A message, in its own tab                                            |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| ![The Devise gallery's index](docs/screenshots/devise-preview-light.png) | ![A confirmation message](docs/screenshots/devise-message-light.png) |
+
+Each app boots through `Trails.initializeBang()`, autoloads through Zeitwerk, migrates through
 `MigrationContext`, and answers requests through `Trails.application.call`, as it would under
 Node. `pnpm playground:smoke` walks the whole thing; `SCREENSHOTS=<dir> pnpm playground:smoke` (and `COLOR_SCHEME=dark` for the dark set)
 saves the images here.

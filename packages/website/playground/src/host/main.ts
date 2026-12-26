@@ -355,7 +355,7 @@ let precacheExcept: string[] | null = null;
 let booted = false;
 function precache(except: string[]): void {
   const unlisted = Object.entries(EXAMPLES)
-    .filter(([id, e]) => (e.starter === false || e.precache === false) && id !== example)
+    .filter(([id, e]) => e.precache === false && id !== example)
     .flatMap(([id]) => [`images/${id}.sqlite`, `assets/starter-${id}-`, `assets/editor-${id}-`]);
   precacheExcept = [...except, ...unlisted];
   if (booted) flushPrecache();
@@ -1254,7 +1254,7 @@ addEventListener("message", (event: MessageEvent) => {
       mirror(data.files!);
       if (typeChecking) checkTypes();
       {
-        const wanted = current || data.open || "";
+        const wanted = current || (data.open ?? "").replace(/^\/?/, "/");
         open(wanted in files ? wanted : Object.keys(files).sort()[0]);
         const line = Number(linked.get("line"));
         if (line && current === linked.get("file")) openAt(current, line);
@@ -1462,24 +1462,22 @@ appForm.addEventListener("keydown", (e) => {
 });
 const starterChoices = $<HTMLFieldSetElement>("starter-choices");
 starterChoices.append(
-  ...Object.entries(EXAMPLES)
-    .filter(([, e]) => e.starter !== false)
-    .map(([id, e], i) => {
-      const choice = document.createElement("label");
-      choice.className = "choice";
-      const radio = Object.assign(document.createElement("input"), {
-        type: "radio",
-        name: "starter",
-        value: id,
-        defaultChecked: i === 0,
-      });
-      const title = document.createElement("strong");
-      title.textContent = e.title;
-      const blurb = document.createElement("small");
-      blurb.textContent = e.blurb;
-      choice.append(radio, title, blurb);
-      return choice;
-    }),
+  ...Object.entries(EXAMPLES).map(([id, e], i) => {
+    const choice = document.createElement("label");
+    choice.className = "choice";
+    const radio = Object.assign(document.createElement("input"), {
+      type: "radio",
+      name: "starter",
+      value: id,
+      defaultChecked: i === 0,
+    });
+    const title = document.createElement("strong");
+    title.textContent = e.title;
+    const blurb = document.createElement("small");
+    blurb.textContent = e.blurb;
+    choice.append(radio, title, blurb);
+    return choice;
+  }),
 );
 
 const confirmDialog = $<HTMLDialogElement>("confirm-dialog");
