@@ -432,6 +432,14 @@
       "ref": "v0.305.0",
       "sha": "b29dc5d2b8a4822b32bc6ee009ed7ef7f578195d"
     },
+    "state-machines-audit-trail": {
+      "ref": "v4.1.0",
+      "sha": "1edf1faa17859cfcd014150d82f39265fe515d25"
+    },
+    "state-machines-rspec": {
+      "ref": "v0.6.0",
+      "sha": "52b924974eeee64f3cac4587e48338f0d21b8020"
+    },
     "stimulus-rails": {
       "ref": "v1.3.4",
       "sha": "8e34f2e4dd7716224317b635db1e5d9ed58324b1"

@@ -129,6 +129,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   "state-machines": { root: "StateMachines", siblings: true },
   "state-machines-activemodel": { root: "StateMachines", siblings: true },
   "state-machines-activerecord": { root: "StateMachines", siblings: true },
+  "state-machines-audit-trail": { root: "StateMachines", siblings: true },
   sanitize: { root: "Sanitize", siblings: true },
   responders: { root: "Responders", siblings: true },
   devise: { root: "Devise", collapse: ["generators/devise"], siblings: true },

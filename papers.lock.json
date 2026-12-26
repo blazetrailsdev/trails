@@ -1254,6 +1254,20 @@
         "state-machines-activerecord@v0.305.0"
       ]
     },
+    "@blazetrails/state-machines-audit-trail": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activemodel",
+        "@blazetrails/activerecord",
+        "@blazetrails/activesupport",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/state-machines",
+        "@blazetrails/state-machines-activerecord"
+      ],
+      "upstreams": [
+        "state-machines-audit-trail@v4.1.0"
+      ]
+    },
     "@blazetrails/stimulus": {
       "license": "MIT",
       "dependencies": [
@@ -1470,7 +1484,8 @@
       ],
       "upstreams": [
         "i18n-spec@v0.6.0",
-        "iso@v0.4.0"
+        "iso@v0.4.0",
+        "state-machines-rspec@v0.6.0"
       ]
     },
     "@blazetrails/warden": {

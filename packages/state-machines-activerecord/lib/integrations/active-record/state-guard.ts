@@ -20,6 +20,7 @@ import {
   rbSingletonClass,
 } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { Set } from "@blazetrails/ruby-compat/set";
 import { isSuperDefined } from "@blazetrails/state-machines/helper-module";
 import type { Machine } from "@blazetrails/state-machines/machine";
 import type { MachineClass } from "@blazetrails/state-machines/namespaces";

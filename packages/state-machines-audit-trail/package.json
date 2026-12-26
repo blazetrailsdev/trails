@@ -1,0 +1,70 @@
+{
+  "name": "@blazetrails/state-machines-audit-trail",
+  "version": "0.1.0-alpha0.19",
+  "description": "An audit trail of state machine transitions for Active Record models, mirroring the state_machines-audit_trail gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/state-machines-audit-trail"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/state-machines-audit-trail#readme",
+  "type": "module",
+  "main": "dist/audit-trail.js",
+  "types": "dist/audit-trail.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/audit-trail.d.ts",
+      "default": "./dist/audit-trail.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/state-machines": "workspace:*",
+    "@blazetrails/state-machines-activerecord": "workspace:*"
+  },
+  "peerDependencies": {
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/trailties": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "state-machines-audit-trail",
+      "ref": "v4.1.0",
+      "sha": "1edf1faa17859cfcd014150d82f39265fe515d25"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

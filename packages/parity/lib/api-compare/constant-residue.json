@@ -2168,6 +2168,17 @@
       "integrations/active-record/type/integer.ts::Integer": "StateMachines::Type::Integer"
     }
   },
+  "state-machines-audit-trail": {
+    "rows": 12,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "audit-trail/backend/active-record.ts::RecordNotAudited": "StateMachines::AuditTrail::RecordNotAudited",
+      "audit-trail/journal.ts::CopyGuard": "StateMachines::AuditTrail::Journal::CopyGuard",
+      "audit-trail/journal.ts::Entry": "StateMachines::AuditTrail::Journal::Entry",
+      "audit-trail/owner.ts::Record": "StateMachines::AuditTrail::Owner::Record"
+    }
+  },
   "stimulus": {
     "rows": 1,
     "excluded": ["generators/stimulus/stimulus-generator.ts::StimulusGenerator"],

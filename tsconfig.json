@@ -115,6 +115,8 @@
     { "path": "packages/state-machines-activemodel/tsconfig.test.json" },
     { "path": "packages/state-machines-activerecord" },
     { "path": "packages/state-machines-activerecord/tsconfig.test.json" },
+    { "path": "packages/state-machines-audit-trail" },
+    { "path": "packages/state-machines-audit-trail/tsconfig.test.json" },
     { "path": "packages/sanitize" },
     { "path": "packages/sanitize/tsconfig.test.json" },
     { "path": "packages/responders" },

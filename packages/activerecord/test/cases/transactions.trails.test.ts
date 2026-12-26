@@ -8,7 +8,7 @@ import {
   NullLock,
   ThreadMonitor,
 } from "@blazetrails/activesupport";
-import { Base } from "../../lib/index.js";
+import { Base, Rollback } from "../../lib/index.js";
 import { NullTransaction } from "../../lib/connection-adapters/abstract/transaction.js";
 import { NullPool } from "../../lib/connection-adapters/abstract/connection-pool.js";
 import { fixtures } from "../support/use-fixtures.js";
@@ -305,6 +305,44 @@ describe("rememberTransactionRecordState / restoreTransactionRecordState (Story 
         title: ["original", "changed-during-tx"],
       }),
     );
+  });
+});
+
+describe("record state methods are dispatched on the record", () => {
+  fixtures({}, { useTransactionalTests: false });
+
+  it("runs an override of each one, whose super answers", async () => {
+    const { Topic } = await makeSQLiteTopic();
+    const calls: string[] = [];
+    class Overriding extends Topic {
+      override restoreTransactionRecordState(forceRestoreState?: boolean): void {
+        super.restoreTransactionRecordState(forceRestoreState);
+        calls.push(`restoreTransactionRecordState ${this.isNewRecord()}`);
+      }
+
+      override async createOrUpdate(touch?: boolean): Promise<boolean> {
+        const result = await super.createOrUpdate(touch);
+        calls.push(`createOrUpdate ${result}`);
+        return result;
+      }
+
+      override forgetAttributeAssignments(): void {
+        super.forgetAttributeAssignments();
+        calls.push("forgetAttributeAssignments");
+      }
+    }
+
+    const topic = new Overriding({ title: "before" });
+    await Overriding.transaction(async () => {
+      await topic.save();
+      throw new Rollback();
+    });
+
+    expect(calls).toEqual([
+      "forgetAttributeAssignments",
+      "createOrUpdate true",
+      "restoreTransactionRecordState true",
+    ]);
   });
 });
 

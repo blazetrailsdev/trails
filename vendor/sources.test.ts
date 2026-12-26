@@ -319,6 +319,7 @@ describe("vendor/sources.ts", () => {
       "state-machines",
       "state-machines-activemodel",
       "state-machines-activerecord",
+      "state-machines-audit-trail",
       "pundit",
       "rotp",
       "devise-two-factor",

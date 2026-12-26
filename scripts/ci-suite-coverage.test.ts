@@ -645,6 +645,7 @@ const TRAILTIES_SUITES = [
   "pagy",
   "paper-trail",
   "state-machines-activerecord",
+  "state-machines-audit-trail",
   "solid-cable",
   "solid-cache",
   "solid-queue",

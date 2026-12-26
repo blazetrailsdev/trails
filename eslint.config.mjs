@@ -1324,7 +1324,10 @@ export default defineConfig(
 
   // ── state-machines ──
   {
-    files: ["packages/state-machines{,-activemodel,-activerecord}/test/**/*.ts"],
+    files: [
+      "packages/state-machines{,-activemodel,-activerecord,-audit-trail}/test/**/*.ts",
+      "packages/vitest-matchers/test/state-machines-rspec/**/*.ts",
+    ],
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
     },
@@ -1678,6 +1681,7 @@ export default defineConfig(
       "packages/state-machines/**/*.{ts,tsx,mts,cts}",
       "packages/state-machines-activemodel/**/*.{ts,tsx,mts,cts}",
       "packages/state-machines-activerecord/**/*.{ts,tsx,mts,cts}",
+      "packages/state-machines-audit-trail/**/*.{ts,tsx,mts,cts}",
       "packages/sanitize/**/*.{ts,tsx,mts,cts}",
       "packages/rack/**/*.{ts,tsx,mts,cts}",
       "packages/rack-attack/**/*.{ts,tsx,mts,cts}",

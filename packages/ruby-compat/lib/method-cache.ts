@@ -392,7 +392,8 @@ export function rbModDefineMethod(
  * (`vm_search_super_method`, `vendor/ruby/v3.3.11/vm_insnhelper.c:4680`): the
  * later a reopenable module was included, the nearer it is, and the method
  * above `proto` comes last. Each method below the own one reads its own `super`
- * from its {@link displacedSlotFor} slot.
+ * from its {@link superSlotFor} slot where `proto` holds one, as a method that
+ * was itself the own one keeps it, else from its {@link displacedSlotFor} slot.
  *
  * @internal
  * @nativeForm none
@@ -410,6 +411,10 @@ export function _seatBelowOwn(
 ): void {
   const entry = superSlotFor(own, mid);
   const seated = (slot: symbol): unknown => Object.getOwnPropertyDescriptor(proto, slot)?.value;
+  const slotBelow = (link: (...args: never[]) => unknown): symbol => {
+    const slot = superSlots.get(link)?.slot;
+    return slot !== undefined && seated(slot) !== undefined ? slot : displacedSlotFor(link, mid)!;
+  };
   let above: unknown;
   for (
     let link = Object.getPrototypeOf(proto) as object | null;
@@ -427,7 +432,7 @@ export function _seatBelowOwn(
   while (typeof next === "function" && next !== above && writeThroughCopies.has(next)) {
     if (links.includes(next as never)) break;
     links.push(next as (...args: never[]) => unknown);
-    next = seated(displacedSlotFor(next as (...args: never[]) => unknown, mid)!);
+    next = seated(slotBelow(next as (...args: never[]) => unknown));
   }
   if (next !== undefined && next !== above && next !== previous && links.length === 0) return;
 
@@ -439,7 +444,7 @@ export function _seatBelowOwn(
   let slot = entry.slot;
   for (const link of chain) {
     descriptors[slot] = { value: link, configurable: true };
-    slot = displacedSlotFor(link, mid)!;
+    slot = slotBelow(link);
   }
   if (typeof above === "function") descriptors[slot] = { value: above, configurable: true };
 }

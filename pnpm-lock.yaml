@@ -3870,6 +3870,37 @@ importers:
         specifier: 26.6.12
         version: 26.6.12
 
+  packages/state-machines-audit-trail:
+    dependencies:
+      '@blazetrails/activemodel':
+        specifier: workspace:*
+        version: link:../activemodel
+      '@blazetrails/activerecord':
+        specifier: workspace:*
+        version: link:../activerecord
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      '@blazetrails/state-machines':
+        specifier: workspace:*
+        version: link:../state-machines
+      '@blazetrails/state-machines-activerecord':
+        specifier: workspace:*
+        version: link:../state-machines-activerecord
+    devDependencies:
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+
   packages/stimulus:
     dependencies:
       '@blazetrails/activesupport':
@@ -4422,6 +4453,9 @@ importers:
         specifier: ^5.0.0
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1(@noble/hashes@2.5.1))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.6.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
     devDependencies:
+      '@blazetrails/state-machines':
+        specifier: workspace:*
+        version: link:../state-machines
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -4891,6 +4925,9 @@ importers:
       '@blazetrails/state-machines-activerecord':
         specifier: workspace:*
         version: link:../../packages/state-machines-activerecord
+      '@blazetrails/state-machines-audit-trail':
+        specifier: workspace:*
+        version: link:../../packages/state-machines-audit-trail
       '@blazetrails/stimulus':
         specifier: workspace:*
         version: link:../../packages/stimulus

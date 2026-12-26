@@ -64,6 +64,7 @@
   "state-machines",
   "state-machines-activemodel",
   "state-machines-activerecord",
+  "state-machines-audit-trail",
   "stimulus",
   "strong-migrations",
   "thor",

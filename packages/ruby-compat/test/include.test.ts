@@ -942,6 +942,25 @@ describe("publicInstanceMethods", () => {
 });
 
 describe("rbCallSuper", () => {
+  it("runs every module method when an earlier included module defines it last", () => {
+    class Host {}
+    const mods = ["a", "b", "c", "d"].map(
+      () => ({ [reopenable]: true }) as Record<string, unknown>,
+    );
+    for (const mod of mods) include(Host, mod);
+    const define = (at: number, name: string): void => {
+      const chain = function (this: object): string[] {
+        return [name, ...(rbCallSuper(this, chain) as string[])];
+      };
+      rbModDefineMethod(mods[at], "chain", chain);
+    };
+    define(1, "b");
+    define(2, "c");
+    define(3, "d");
+    rbModDefineMethod(mods[0], "chain", () => ["a"]);
+    expect((new Host() as unknown as { chain(): string[] }).chain()).toEqual(["d", "c", "b", "a"]);
+  });
+
   it("reaches a superclass method defined after the module was included", () => {
     class Base {}
     class Sub extends Base {}

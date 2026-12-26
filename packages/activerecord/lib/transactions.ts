@@ -274,7 +274,7 @@ export async function rolledbackBang(
       await this._runRollbackCallbacks();
     }
   } finally {
-    restoreTransactionRecordState.call(this, forceRestoreState);
+    this.restoreTransactionRecordState(forceRestoreState);
     clearTransactionRecordState.call(this);
     if (forceRestoreState) {
       this._startTransactionState = null;

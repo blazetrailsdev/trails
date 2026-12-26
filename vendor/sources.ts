@@ -2239,6 +2239,31 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "state-machines-audit-trail",
+    origin: {
+      type: "git",
+      url: "https://github.com/state-machines/state_machines-audit_trail.git",
+      ref: "v4.1.0",
+    },
+    packages: [
+      {
+        name: "state-machines-audit-trail",
+        libPath: "lib/state_machines",
+        libEntryFile: "lib/state_machines-audit_trail.rb",
+        testPath: "test/lib/state_machines",
+      },
+    ],
+  },
+  {
+    name: "state-machines-rspec",
+    origin: {
+      type: "git",
+      url: "https://github.com/state-machines/state_machines-rspec.git",
+      ref: "v0.6.0",
+    },
+    packages: [],
+  },
+  {
     name: "lexxy",
     origin: {
       type: "git",

@@ -1908,6 +1908,8 @@ export interface Base
   ): Promise<boolean | undefined>;
   /** @internal */
   createOrUpdate(touch?: boolean, block?: (record: any) => void): Promise<boolean>;
+  /** @internal */
+  restoreTransactionRecordState(forceRestoreState?: boolean): void;
   saveBang(
     options?: { validate?: boolean; touch?: boolean },
     block?: (record: this) => void,

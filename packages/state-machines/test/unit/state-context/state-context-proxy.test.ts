@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { block as rbBlock } from "@blazetrails/ruby-compat/hash";
 import "../../test-helper.js";
 import { Validateable } from "./validateable.js";
 import { newClass } from "../../support/new-class.js";
@@ -24,7 +25,7 @@ describe("StateContextProxyTest", () => {
 
   it("should pass block through to class", () => {
     const options: any = {};
-    const proxyBlock: any = () => {};
+    const proxyBlock: any = rbBlock(() => {});
     const validation: any = stateContext.validate("name", options, proxyBlock);
     expect(validation).toEqualRuby(["name", options, proxyBlock]);
   });
