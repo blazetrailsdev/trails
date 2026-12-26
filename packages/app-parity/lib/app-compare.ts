@@ -6,7 +6,8 @@ import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { compareGems, gemItems, reportGems, type GemResult } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
 import { jobItems, jobKind, linkMailerViews } from "./jobs.js";
-import { LEVELS, isSurfaceDisabled, levelOf, type Level, type ResolvedLevels } from "./levels.js";
+import { LEVELS, configuredGlobs, globOf, isSurfaceDisabled, levelOf, roleOf } from "./levels.js";
+import type { Level, ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
 import { compareModels } from "./models.js";
 import { ParityError } from "./parity-error.js";
@@ -24,7 +25,8 @@ import {
   type LevelReport,
 } from "./report.js";
 import { compareSchema, type RubySchema } from "./schema.js";
-import { Dir, File, Open3 } from "./sibling.js";
+import { compareSettings, type RubySetting } from "./settings.js";
+import { Dir, File, Open3, globFiles } from "./sibling.js";
 import { extractTestsFromSource } from "./test-compare/extract-ts-core.js";
 import { normalize } from "./test-compare/normalize.js";
 import { compareTemplates } from "./views.js";
@@ -80,6 +82,7 @@ export interface RubyFile {
   schema?: RubySchema | null;
   models?: Record<string, RubyMacro[]>;
   owners?: Record<string, RubyOwner>;
+  settings?: RubySetting[];
 }
 
 type TsTests = Record<"titles" | "pending", string[]>;
@@ -90,6 +93,10 @@ export type Kind =
   | "permitted key"
   | "method"
   | "macro"
+  | "option"
+  | "setting"
+  | "initializer"
+  | "migration"
   | "declaration"
   | "default"
   | "stream"
@@ -106,6 +113,7 @@ export interface ItemResult {
   blocked?: string;
   detail?: string;
   presenceOnly?: string[];
+  setting?: string;
   views?: FileResult[];
   interpolated?: boolean;
 }
@@ -272,7 +280,7 @@ export async function compareApp(
 ): Promise<FileResult[]> {
   const results: FileResult[] = [];
   for (const [rubyFile, info] of Object.entries(rubyFiles)) {
-    if (rubyFile.startsWith("test/")) {
+    if (roleOf(rubyFile, app.levels) === "tests") {
       if (info.tests.length === 0) continue;
       let tsFile: string | null = null;
       for (const f of rubyTestFileToTs(rubyFile)) {
@@ -313,7 +321,7 @@ export async function compareApp(
       });
       continue;
     }
-    if (info.schema !== undefined) continue;
+    if (info.schema !== undefined || info.settings !== undefined) continue;
     const methods = info.methods.filter((m) => candidatesFor(m).length > 0);
     const level = levelOf(rubyFile, app.levels);
     const tsFile = rubyFileToTs(rubyFile);
@@ -350,26 +358,40 @@ const RUBY_CHECK = [
   'begin; require "prism"; rescue LoadError; abort "the prism gem is needed: gem install prism"; end',
 ].join("; ");
 
+const RUBY_GLOB =
+  "{{app,lib,test}/**/*,db/*schema,config/{application,{environments,initializers}/**/*}}.rb";
+
 export async function extractRuby(
   { rubyRoot, levels }: Pick<App, "rubyRoot" | "levels">,
   cache: ExtractCache = new ExtractCache(),
   ruby = "ruby",
 ): Promise<Record<string, RubyFile>> {
-  const files = (
-    await Dir.globAsync("{{app,lib,test}/**/*,db/schema}.rb", 0, { base: rubyRoot })
-  ).sort();
+  const globs = [RUBY_GLOB, ...configuredGlobs(levels).map(({ glob }) => globOf(glob))];
+  const found = await Promise.all(globs.map((glob) => globFiles(rubyRoot, glob)));
+  const files = [...new Set(found.flat())]
+    .filter((f) => (roleOf(f, levels) === "schema" ? /schema\.rb$/ : /\.rb$/).test(f))
+    .sort();
   const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
-  const args = [File.join(import.meta.dirname, "extract-ruby-app.rb"), ...filterMacros(levels)];
-  const parse = async (missed: Record<string, string>): Promise<Record<string, RubyFile>> =>
-    JSON.parse(await runRuby(ruby, "load ARGV.shift", args, JSON.stringify(missed)));
+  const macros = { filters: filterMacros(levels), models: Object.keys(levels.models.macros ?? {}) };
+  const args = [File.join(import.meta.dirname, "extract-ruby-app.rb"), JSON.stringify(macros)];
+  const parse = async (missed: Record<string, string>): Promise<Record<string, RubyFile>> => {
+    const read = Object.entries(missed).map(([f, source]) => [f, [roleOf(f, levels), source]]);
+    const stdin = JSON.stringify(Object.fromEntries(read));
+    return JSON.parse(await runRuby(ruby, "load ARGV.shift", args, stdin));
+  };
   return cache.fetch("ruby", Object.fromEntries(files.map((f, i) => [f, sources[i]])), parse);
 }
 
-async function compareReadiness(app: App, cache: ExtractCache): Promise<Readiness> {
-  const { manifest, rubyRoot, levels } = app;
-  if (manifest === undefined || !(await File.isFileAsync(manifest))) {
-    throw new ParityError(`no Rails manifest at ${manifest ?? "the unset readiness.manifest"}`);
-  }
+async function readManifest({ manifest }: App): Promise<RailsManifest | undefined> {
+  if (manifest === undefined || !(await File.isFileAsync(manifest))) return undefined;
+  return JSON.parse(await File.readAsync(manifest)) as RailsManifest;
+}
+
+async function compareReadiness(
+  { rubyRoot, levels }: App,
+  rails: RailsManifest,
+  cache: ExtractCache,
+): Promise<Readiness> {
   const glob = "{app/**/*.{rb,erb,jbuilder,builder,ruby},{lib,test,config}/**/*.rb}";
   const files = (await Dir.globAsync(glob, 0, { base: rubyRoot })).sort();
   const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
@@ -378,7 +400,7 @@ async function compareReadiness(app: App, cache: ExtractCache): Promise<Readines
     JSON.parse(await runRuby("ruby", "load ARGV.shift", [script], JSON.stringify(missed)));
   const byFile = Object.fromEntries(files.map((f, i) => [f, sources[i]]));
   const calls = await cache.fetch("calls", byFile, parse);
-  return readReadiness(levels, JSON.parse(await File.readAsync(manifest)) as RailsManifest, calls);
+  return readReadiness(levels, rails, calls);
 }
 
 async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {
@@ -474,15 +496,20 @@ export async function main(app: App, args: string[]): Promise<number> {
   let readiness: Readiness | undefined;
   const results: FileResult[] = [];
   if (isRubyRead) {
+    const rails = await readManifest(app);
+    if (isReadinessRun && !rails) {
+      const file = app.manifest ?? "the unset readiness.manifest";
+      throw new ParityError(`no Rails manifest at ${file}`);
+    }
     const versions = await runRuby("ruby", "print RUBY_DESCRIPTION, Prism::VERSION", []);
     const cache = await ExtractCache.open(app, versions);
     const rubyFiles = await extractRuby(app, cache);
-    for (const rubyFile of Object.keys(rubyFiles)) levelOf(rubyFile, levels);
     results.push(...(await compareApp(app, rubyFiles, cache)), ...(await compareTemplates(app)));
     linkMailerViews(results);
+    results.push(...(await compareSettings(app, rubyFiles, cache, rails?.entities)));
     if (surfaces.includes("models")) results.push(...(await compareModels(app, rubyFiles, cache)));
     if (surfaces.includes("schema")) results.push(...(await compareSchema(app, rubyFiles, cache)));
-    if (isReadinessRun) readiness = await compareReadiness(app, cache);
+    if (isReadinessRun) readiness = await compareReadiness(app, rails!, cache);
     await cache.save();
   }
   const isGemsRun = surfaces.includes("deps") && (only === undefined || only === "gems");
@@ -490,6 +517,10 @@ export async function main(app: App, args: string[]): Promise<number> {
   const gems = isDepsRun ? await compareGems(app.rubyRoot) : undefined;
   if (gems) results.push(gemItems(gems));
   const report = buildReport(name, levels, surfaces, results);
+  for (const { level, glob } of configuredGlobs(levels)) {
+    const isMatched = (await globFiles(app.rubyRoot, globOf(glob))).length > 0;
+    if (!isMatched) report.levels[level]?.unmatched.push(glob);
+  }
   if (only !== undefined) {
     const level = report.levels[only];
     if (!level) throw new ParityError(`the ${only} level is not in the surfaces run`);

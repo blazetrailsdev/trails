@@ -212,7 +212,9 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
       row(7, "has_many", "edits", { dependent: "destroy" }),
       row(9, "after_update", "record_moved_to_trash", { if: "was_trashed?" }),
     ]);
-    const all = Object.entries(files).filter(([, { models }]) => Object.keys(models!).length > 0);
+    const all = Object.entries(files).filter(
+      ([, { models }]) => Object.keys(models ?? {}).length > 0,
+    );
     expect(all.every(([file]) => file.startsWith("app/models/"))).toBe(true);
     expect(all.flatMap(([, { models }]) => Object.values(models!).flat())).toHaveLength(63);
   });
@@ -331,8 +333,9 @@ describe("the model macros of a port", () => {
         `class Post { static { ${port.startsWith("delegate") ? "" : "this."}${port}; } }`,
         "post.ts",
       );
-      const [{ status, detail, presenceOnly }] = compareMacros({ Post: [row] }, found).items;
-      return detail ?? presenceOnly ?? status;
+      const [item, ...keys] = compareMacros({ Post: [row] }, found).items;
+      const open = keys.map((k) => `${k.name.slice(item.name.length + 1)}: ${k.detail}`);
+      return open.join("; ") || (item.presenceOnly ?? item.status);
     };
     const through = { through: "blog_posts", dependent: "delete_all" };
     expect(
@@ -448,10 +451,12 @@ describe("the model macros of a port", () => {
       items.map(({ name, status, detail, presenceOnly }) => [name, status, detail, presenceOnly]),
     ).toEqual([
       ["Blog::Post has_many book_pages", "matched", undefined, undefined],
-      ["Blog::Post has_many leaves", "mismatched", 'dependent: "destroy" → none', undefined],
+      ["Blog::Post has_many leaves", "matched", undefined, undefined],
+      ["Blog::Post has_many leaves dependent", "mismatched", '"destroy" → none', undefined],
       ["Blog::Post enum status", "matched", undefined, undefined],
       ["Blog::Post after_update record_trash", "matched", undefined, ["unless"]],
-      ["Blog::Post validates title", "mismatched", "length.minimum: 2 → 3", ["length.in"]],
+      ["Blog::Post validates title", "matched", undefined, ["length.in"]],
+      ["Blog::Post validates title length.minimum", "mismatched", "2 → 3", undefined],
       ["Blog::Post before_create { }", "matched", undefined, ["name"]],
       ["Blog::Post after_save sign_out", "matched", undefined, undefined],
       ["Blog::Post belongs_to editor", "missing", undefined, undefined],

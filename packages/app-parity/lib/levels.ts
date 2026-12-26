@@ -8,8 +8,8 @@ export const SUBLEVELS = ["jobs", "mailers", "channels"] as const;
 export type Sublevel = (typeof SUBLEVELS)[number];
 
 export interface LevelRegistry {
-  schema: NoKeys;
-  models: NoKeys;
+  schema: { databases?: Readonly<Record<string, string>>; migrations?: boolean };
+  models: { macros?: Readonly<Record<string, readonly string[]>> };
   controllers: { filters?: readonly string[] };
   routes: NoKeys;
   views: { extensions?: Readonly<Record<string, string>> };
@@ -30,8 +30,11 @@ type LevelTable = {
 };
 
 export const LEVEL_TABLE: LevelTable = {
-  schema: { paths: ["db/*schema.rb", "db/*structure.sql", "db/*migrate/**"], keys: [] },
-  models: { paths: ["app/models/**"], keys: [] },
+  schema: {
+    paths: ["db/*schema.rb", "db/*structure.sql", "db/*migrate/**"],
+    keys: ["databases", "migrations"],
+  },
+  models: { paths: ["app/models/**"], keys: ["macros"] },
   controllers: { paths: ["app/controllers/**"], keys: ["filters"] },
   routes: { paths: ["config/routes.rb", "config/routes/**"], keys: [] },
   views: { paths: ["app/views/**", "app/helpers/**"], keys: ["extensions"] },
@@ -54,21 +57,33 @@ export interface Disabled {
 export interface Exclusion {
   path: string;
   item?: string;
+  setting?: undefined;
   reason: string;
 }
+
+export interface SettingExclusion {
+  setting: string;
+  path?: undefined;
+  item?: undefined;
+  reason: string;
+}
+
+export type AnyExclusion = Exclusion | SettingExclusion;
 
 export interface LevelConfiguration {
   paths?: readonly string[];
   floor?: number;
 }
 
-export interface LevelExclusions {
-  exclude?: readonly Exclusion[];
+export interface LevelExclusions<E> {
+  exclude?: readonly E[];
   disabled?: Disabled;
 }
 
 export type LevelsConfig = {
-  [L in Level]?: LevelConfiguration & LevelRegistry[L] & LevelExclusions;
+  [L in Level]?: LevelConfiguration &
+    LevelRegistry[L] &
+    LevelExclusions<L extends "config" ? AnyExclusion : Exclusion>;
 };
 
 export const SURFACE_LEVELS = {
@@ -86,7 +101,7 @@ export type FloorsConfig = { [S in SurfaceAlias]?: number };
 export interface ResolvedLevel {
   paths: readonly string[];
   floor?: number;
-  exclude: readonly Exclusion[];
+  exclude: readonly AnyExclusion[];
   disabled?: Disabled;
 }
 
@@ -129,6 +144,15 @@ function checkLevel(at: string, level: Level, config: LevelsConfig[Level]): void
   checkKeys(at, "key", config, [...LEVEL_KEYS, ...LEVEL_TABLE[level].keys]);
   const { paths, floor, exclude, disabled } = config as Record<string, unknown>;
   const { filters = [], extensions = {} } = config as Record<string, unknown>;
+  const { databases = {}, migrations = true, macros = {} } = config as Record<string, unknown>;
+  if (!(isObject(databases) && Object.entries(databases).flat().every(isWord))) {
+    throw new ParityError(`${at}.databases must map a database to its schema file stem`);
+  }
+  if (typeof migrations !== "boolean") throw new ParityError(`${at}.migrations must be a boolean`);
+  const isKeyList = (keys: unknown): boolean => Array.isArray(keys) && keys.every(isWord);
+  if (!(isObject(macros) && Object.entries(macros).every(([m, k]) => isWord(m) && isKeyList(k)))) {
+    throw new ParityError(`${at}.macros must map a macro name to an array of option keys`);
+  }
   if (!(Array.isArray(filters) && filters.every(isWord))) {
     throw new ParityError(`${at}.filters must be an array of macro names`);
   }
@@ -143,6 +167,12 @@ function checkLevel(at: string, level: Level, config: LevelsConfig[Level]): void
     throw new ParityError(`${at}.exclude must be an array`);
   }
   for (const [i, exclusion] of ((exclude ?? []) as Partial<Exclusion>[]).entries()) {
+    const { setting } = (exclusion ?? {}) as { setting?: unknown };
+    if (level === "config" && setting !== undefined) {
+      checkReason(`${at}.exclude[${i}]`, exclusion, ["setting"]);
+      if (typeof setting === "string") continue;
+      throw new ParityError(`${at}.exclude[${i}].setting must be a string`);
+    }
     checkReason(`${at}.exclude[${i}]`, exclusion, ["path", "item"]);
     if (typeof exclusion.path !== "string") {
       throw new ParityError(`${at}.exclude[${i}] needs a path`);
@@ -240,9 +270,21 @@ export function levelOf(file: string, levels: ResolvedLevels): Level {
   return claims[0]?.level ?? "other";
 }
 
+const DEFAULT_LEVELS = resolveLevels();
+
+export function roleOf(file: string, levels: ResolvedLevels): Level {
+  const level = levelOf(file, levels);
+  return level === "other" ? levelOf(file, DEFAULT_LEVELS) : level;
+}
+
+export function configuredGlobs(levels: ResolvedLevels): { level: Level; glob: string }[] {
+  const configured = LEVELS.filter((level) => levels[level].paths !== LEVEL_TABLE[level].paths);
+  return configured.flatMap((level) => levels[level].paths.map((glob) => ({ level, glob })));
+}
+
 export function sublevelOf(level: Level, file: string): Sublevel | undefined {
   if (level !== "jobs") return undefined;
-  return SUBLEVELS.find((sublevel) => isPathMatch(`app/${sublevel}/**`, file)) ?? "jobs";
+  return SUBLEVELS.find((sublevel) => isPathMatch(`**/app/${sublevel}/**`, file)) ?? "jobs";
 }
 
 export function disabledFor(file: string, level: Level, levels: ResolvedLevels) {

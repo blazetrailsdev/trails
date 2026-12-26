@@ -62,14 +62,19 @@ Every item is counted in one level, by the path of its Rails file:
 | `tests`       | `test/**`, `spec/**`                                             |
 | `other`       | what no other level claims                                       |
 
-Only `db/schema.rb`, the `.rb` files under `app/`, `lib/` and `test/`, and the files
-the `views` level names are read so far, so the `routes`, `gems` and `config`
-levels have no items yet and print `n/a`. The `deps` surface reads `Gemfile.lock` and prints its summary in place of the
+What is read without any `paths`: `db/*schema.rb`, the names of the migrations, the
+`.rb` files under `app/`, `lib/`, `test/`, `config/environments/` and
+`config/initializers/`, `config/application.rb`, and the files the `views` level names.
+A level's `paths` adds the `.rb` files its globs match anywhere else in the Rails app.
+The `routes` and `gems` levels have no items yet and print `n/a`. The `deps` surface reads `Gemfile.lock` and prints its summary in place of the
 `gems` line. It runs only when you name it or the config's `surfaces` lists it,
 and never while the `gems` level is disabled. Each gem is an item, matched unless
 it is `unported`; to exclude one, use `{ path: "Gemfile.lock", item: "<gem>", reason }`.
 
-A level's `paths` replaces its globs; two levels that claim one file are an
+A level's `paths` replaces its globs, so list the default ones too if you want to keep
+them: `models: { paths: ["app/models/**", "packs/*/app/models/**"] }`. A file is read as
+its level says: one that `tests.paths` names is compared as tests wherever it is. A glob
+that matches no file is listed under its level. Two levels that claim one file are an
 error. `floor` makes a run without `--json` exit 1 when the level's share is
 lower, unless the level has nothing to count, which the run says instead.
 The overall share weighs each level by its item count.
@@ -145,13 +150,22 @@ The port's are read from `static { }` blocks, static initializers and
 `[included](base)` hooks. Options an enclosing `with_options` / `withOptions` adds
 are merged in. No model is imported or run.
 
-A macro with other options is listed with them, such as `Book has_many leaves [dependent:
-"destroy" → none]`, and counts as not ported. Rails option keys, and the values that name a
+The macro is one item. Each option that differs is one more, named by its trails key, such
+as `Book has_many leaves dependent ["destroy" → none]`, and counts as not ported. Rails
+option keys, and the values that name a
 method or an association, are compared by their trails spelling (`if: :trashed?` is `if:
 ":isTrashed"`). Column names, `enum` labels and other data have to be the same string. A
-validated name counts as a column when any table of `db/schema.rb` has it; other validated
+validated name counts as a column when any table of a `schema.rb` has it; other validated
 names, such as a virtual attribute's, may have their trails spelling, as may all of them in
-an app with no `db/schema.rb`.
+an app with no `schema.rb`.
+
+`levels.models.macros` adds the macros of a gem or of the app, by their Ruby names, each
+with the option keys to compare; other keys are ignored:
+
+```ts
+levels: { models: { macros: { acts_as_list: ["scope", "column"], acts_as_paranoid: [] } } },
+```
+
 A value that is not written out (a lambda, a constant), or a callback given as a block,
 is only checked to be there: `--level models` marks such an item `~` and names what was
 `by presence only`. A macro the Rails file does not call is listed with `+` and not
@@ -195,6 +209,33 @@ renders, which the `views` level counts. `levels.jobs.mailers` (or `jobs`, or
 levels: { jobs: { mailers: { disabled: { reason: "mail is sent by another service" } } } },
 ```
 
+## Config
+
+The `config` level lists two kinds of items:
+
+- Each setting that `config/application.rb`, an environment or an initializer assigns on
+  the application's `config`, matched to the same setting, in camelCase, in the TypeScript
+  file of that path. `=` compares literal values. `+=`, `||=`, `<<` and `push`, and values
+  that are not literals, are only checked `by presence`.
+- Each file in `config/initializers/`, matched by its file name.
+
+A call such as `config.load_defaults 8.1`, the body of a method and the `config` of another
+library (`Devise.setup do |config|`) are not read.
+
+With the manifest `--readiness` uses, a setting that trails has not ported is `blocked` and
+names the Rails method, apart from one the port has not set. The manifest knows
+`Rails::Application::Configuration` and the class writers of each framework and its `Base`
+(`config.active_record.x`); any other setting that is absent is only missing.
+
+`levels.config.exclude` also takes `{ setting, reason }`, for a setting that means nothing
+in the port. It excludes that setting in every file:
+
+```ts
+levels: {
+  config: { exclude: [{ setting: "assets.version", reason: "Vite fingerprints the assets" }] },
+},
+```
+
 ## Readiness
 
 `--readiness` reads the calls in the app's Ruby (`app/`, `lib/`, `config/`, `test/`,
@@ -235,19 +276,27 @@ Items are found the same way in every level:
 | `api`    | each `def` and `scope` under `app/` and `lib/` | the member of that name in the file it ports to |
 | `models` | each macro an `app/models/` class body calls   | the same call in the class it ports to          |
 | `tests`  | each `test "…"` and `def test_*` under `test/` | the `it` / `test` title in the file it ports to |
-| `schema` | each statement and column of `db/schema.rb`    | the same one in `db/schema.ts`                  |
+| `schema` | each statement and column of a `schema.rb`     | the same one in its `schema.ts`                 |
+|          | each migration                                 | the migration of that version                   |
 | `deps`   | each gem in `Gemfile.lock`                     | the `@blazetrails/*` package that ports it      |
 
 Methods a macro generates (`attr_*`, `delegate`, associations, `enum`) are not
 counted by `api` on either side.
 
 The `schema` surface compares two dumps, not two databases: `db/schema.rb` and the
-`db/schema.ts` that `ar db:schema:dump` writes. Its items are the schema version
+`db/schema.ts` that `ar db:schema:dump` writes. Each other database of the app
+(`db/queue_schema.rb`) is compared with its own dump (`db/queue_schema.ts`).
+`levels.schema.databases` maps a Rails database name to the port's where they differ:
+`databases: { stats: "statsSync" }` reads `db/statsSync_schema.ts` for
+`db/stats_schema.rb`. Each migration is an item too, matched by its version within its
+database's directory (`db/migrate/`, `db/queue_migrate/` or `db/queue-migrate/`);
+`levels.schema.migrations: false` leaves migrations out. Dumps and migrations that only the
+port has are listed with `+`. Of a dump, its items are the schema version
 and each table, column, index, foreign key, extension and other statement. One
 that both sides have with different options is listed with them, such as
 `users.role [null: false → true]`, and counts as not ported. Order, comments and
 the names of indexes and constraints are not compared. An app that keeps
-`db/structure.sql` instead gets one line saying the surface is unsupported.
+`db/structure.sql` instead is told that the dump is unsupported; its migrations count.
 An unversioned `ActiveRecord::Schema.define` is read as the Rails version in
 `Gemfile.lock` reads it. Reading `db/schema.ts` needs
 `@blazetrails/activerecord-cli` in the port, and a schema with foreign keys,

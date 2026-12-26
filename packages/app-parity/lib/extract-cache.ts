@@ -1,6 +1,7 @@
 import * as ts from "typescript-5";
 import { FILTER_MACROS } from "./controllers.js";
 import { JOB_MACROS } from "./jobs.js";
+import { LEVELS } from "./levels.js";
 import type { App } from "./load-config.js";
 import { Digest, Dir, File, getFs, getPath } from "./sibling.js";
 
@@ -63,7 +64,9 @@ export class ExtractCache {
   ) {}
 
   static async open(app: Pick<App, "tsRoot" | "levels">, ruby = ""): Promise<ExtractCache> {
-    const version = await extractorVersion(ruby, filterMacros(app.levels));
+    const { levels } = app;
+    const paths = LEVELS.map((level) => levels[level].paths);
+    const version = await extractorVersion(ruby, filterMacros(levels), levels.models.macros, paths);
     const file = await cacheFile(app.tsRoot);
     return new ExtractCache(file, version, await readEntries(file));
   }
