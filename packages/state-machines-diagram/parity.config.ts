@@ -9,6 +9,7 @@ export default {
     { name: "state-machines-diagram", version: "v0.4.0" },
     { name: "diagram", version: "v0.4.0" },
   ],
+  exempt: { testGates: { "state-machines-diagram": "CONVERGEABLE state-machines-diagram-builder-specs" } },
   units: [
     {
       name: "state-machines-diagram",

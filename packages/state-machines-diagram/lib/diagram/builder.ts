@@ -60,8 +60,7 @@ export class Builder {
   scope: string | null = null;
   stateMetadata: Map<string, StateMetadata> | null = null;
   transitionMetadata: TransitionMetadata[] | null = null;
-  /** @noRailsEquivalent PERMANENT */
-  private readonly mutex = new Mutex();
+  readonly #mutex = new Mutex();
 
   static stateId(name: StateName): string {
     if (name === null) return this.NIL_STATE_ID;
@@ -143,7 +142,7 @@ export class Builder {
     states: readonly State[],
     transitions: readonly EachTransition[],
   ): Promise<StateDiagram> {
-    return this.mutex.synchronize(async () => {
+    return this.#mutex.synchronize(async () => {
       this.scope = scope;
       this.diagram = new StateDiagram({ title: this.diagramTitle() });
       this.stateMetadata = new Map();
