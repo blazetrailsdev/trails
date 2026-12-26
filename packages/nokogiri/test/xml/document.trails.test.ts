@@ -5,20 +5,16 @@ import { Document } from "../../lib/xml/document.js";
 describe("Nokogiri::XML::Document (trails)", () => {
   it("dispose frees an unlinked node once, with the document", () => {
     const libxml = Nokogiri.LibXml2!;
-    const xmlAddChild = vi.spyOn(libxml, "xmlAddChild");
-    const xmlUnlinkNode = vi.spyOn(libxml, "xmlUnlinkNode");
-    try {
-      const doc = Document.parse("<root><a/><b/></root>");
-      const [ptr, a] = [doc.pointerId, doc.atXpath("/root/a")!];
-      const aPtr = a.pointerId;
-      a.unlink();
-      doc.dispose();
-      doc.dispose();
-      expect(xmlUnlinkNode).toHaveBeenCalledTimes(1);
-      expect(xmlAddChild.mock.calls).toEqual([[ptr, aPtr]]);
-    } finally {
-      vi.restoreAllMocks();
-    }
+    using xmlAddChild = vi.spyOn(libxml, "xmlAddChild");
+    using xmlUnlinkNode = vi.spyOn(libxml, "xmlUnlinkNode");
+    const doc = Document.parse("<root><a/><b/></root>");
+    const a = doc.atXpath("/root/a")!;
+    const freed = [[doc.pointerId, a.pointerId]];
+    a.unlink();
+    doc.dispose();
+    doc.dispose();
+    expect(xmlUnlinkNode).toHaveBeenCalledTimes(1);
+    expect(xmlAddChild.mock.calls).toEqual(freed);
   });
 
   it("dispose returns the memory of unlinked nodes to the heap", () => {

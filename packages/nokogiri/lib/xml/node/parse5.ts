@@ -396,6 +396,11 @@ export function nextSibling(this: XmlNode): Html5Node | null {
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function child(this: XmlNode): XmlNode | null {
+  return this.children.first() ?? null;
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function parent(this: XmlNode): Html5Node | null {
   const parent = _p5(this).parentNode;
   return parent ? (nokoXmlNodeWrap(null, parent, this.document) as Html5Node) : null;

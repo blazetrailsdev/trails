@@ -317,7 +317,7 @@ export class Node {
   }
 
   get child(): Node | null {
-    if (isParse5Node(this._node)) return this.children.first() ?? null;
+    if (isParse5Node(this._node)) return Parse5.child.call(this);
     const child = Nokogiri.LibXml2!.XmlTreeCommonStruct.children(this.pointerId);
     if (!child) return null;
 
@@ -873,7 +873,7 @@ export class Node {
       if (nodeSet.isEmpty()) {
         const fragment = (
           document.relatedClass("DocumentFragment") as typeof DocumentFragment
-        ).parse(contents as string);
+        ).parse(contents);
         nodeSet = fragment.children;
       }
     }

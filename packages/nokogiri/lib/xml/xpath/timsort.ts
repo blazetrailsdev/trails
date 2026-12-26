@@ -1,4 +1,4 @@
-type SortCmp<T> = (x: T, y: T) => number;
+type Cmp<T> = (x: T, y: T) => number;
 
 interface TimSortRun {
   start: number;
@@ -19,7 +19,7 @@ function binaryInsertionFind<T>(
   first: number,
   x: T,
   size: number,
-  sortCmp: SortCmp<T>,
+  sortCmp: Cmp<T>,
 ): number {
   let l = 0;
   let r = size - 1;
@@ -48,7 +48,7 @@ function binaryInsertionSortStart<T>(
   first: number,
   start: number,
   size: number,
-  sortCmp: SortCmp<T>,
+  sortCmp: Cmp<T>,
 ): void {
   for (let i = start; i < size; i++) {
     if (sortCmp(dst[first + i - 1], dst[first + i]) <= 0) continue;
@@ -66,7 +66,7 @@ function reverseElements<T>(dst: T[], start: number, end: number): void {
   }
 }
 
-function countRun<T>(dst: T[], start: number, size: number, sortCmp: SortCmp<T>): number {
+function countRun<T>(dst: T[], start: number, size: number, sortCmp: Cmp<T>): number {
   if (size - start === 1) return 1;
 
   if (start >= size - 2) {
@@ -95,12 +95,7 @@ function checkInvariant(stack: TimSortRun[]): boolean {
   return !(a <= b + c || b <= c);
 }
 
-function timSortMerge<T>(
-  dst: T[],
-  stack: TimSortRun[],
-  stackCurr: number,
-  sortCmp: SortCmp<T>,
-): void {
+function timSortMerge<T>(dst: T[], stack: TimSortRun[], stackCurr: number, sortCmp: Cmp<T>): void {
   const a = stack[stackCurr - 2].length;
   const b = stack[stackCurr - 1].length;
   const curr = stack[stackCurr - 2].start;
@@ -124,12 +119,7 @@ function timSortMerge<T>(
   stack.splice(stackCurr - 1, 1);
 }
 
-function timSortCollapse<T>(
-  dst: T[],
-  stack: TimSortRun[],
-  size: number,
-  sortCmp: SortCmp<T>,
-): void {
+function timSortCollapse<T>(dst: T[], stack: TimSortRun[], size: number, sortCmp: Cmp<T>): void {
   while (stack.length > 1) {
     if (stack.length === 2) {
       const [a, b] = stack;
@@ -151,7 +141,7 @@ function timSortCollapse<T>(
 }
 
 /** @noRailsEquivalent PERMANENT */
-export function timSort<T>(dst: T[], sortCmp: SortCmp<T>): T[] {
+export function timSort<T>(dst: T[], sortCmp: Cmp<T>): T[] {
   const size = dst.length;
   if (size <= 1) return dst;
 

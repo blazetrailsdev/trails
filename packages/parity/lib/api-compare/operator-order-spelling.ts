@@ -110,7 +110,12 @@ export const OPERATOR_SPELLING_BY_FQN: Record<string, Record<string, string[]>> 
   // metal/strong-parameters.ts `Parameters#get`, and :803 `def []=(key, value)` → `set`.
   "ActionController::Parameters": { "[]": ["get"], "[]=": ["set"] },
   "Nokogiri::XML::Document": { "<<": ["append"] },
-  "Nokogiri::XML::Node": { "[]": ["get"], "<<": ["append"], "==": ["equals"] },
+  "Nokogiri::XML::Node": {
+    "[]": ["get"],
+    "<<": ["append"],
+    "==": ["equals"],
+    "<=>": ["compareTo"],
+  },
   "Nokogiri::XML::Searchable": { ">": ["greaterThan"] },
   "ActionDispatch::Journey::Path::Pattern::MatchData": { "[]": ["at"] },
   "ActionDispatch::Journey::GTG::TransitionTable": { "[]=": ["set"] },

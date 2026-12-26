@@ -7,6 +7,12 @@ const { Document, DocumentFragment, ParseOptions, Text } = XML;
 
 const XML_FILE = "vendor/nokogiri/v1.19.7/test/files/staff.xml";
 
+const pattern = (nodeset: InstanceType<typeof XML.NodeSet>) =>
+  nodeset.deconstruct().map(({ name, attributeNodes }) => ({ name, attributes: attributeNodes }));
+const malformedDiv = [
+  { name: "div", attributes: ["<", "div"].map((name) => ({ name, value: "" })) },
+];
+
 describe("TestNode", () => {
   describe("Nokogiri::XML::Node", () => {
     const xml = () => Document.parse(File.read(XML_FILE), XML_FILE);
@@ -57,19 +63,7 @@ describe("TestNode", () => {
       const nodeset = contextNode.parse("<div </div>");
 
       expect(doc.errors).toBeEmpty();
-      expect(
-        nodeset
-          .deconstruct()
-          .map(({ name, attributeNodes }) => ({ name, attributes: attributeNodes })),
-      ).toMatchObject([
-        {
-          name: "div",
-          attributes: [
-            { name: "<", value: "" },
-            { name: "div", value: "" },
-          ],
-        },
-      ]);
+      expect(pattern(nodeset)).toMatchObject(malformedDiv);
 
       expect(nodeset.document).toBeExactInstanceOf(HTML4.Document);
       expect(nodeset.first()!.document).toBeExactInstanceOf(HTML4.Document);
@@ -81,19 +75,7 @@ describe("TestNode", () => {
       const nodeset = contextNode.parse("<div </div>", null, (options) => options.recover());
 
       expect(doc.errors).toBeEmpty();
-      expect(
-        nodeset
-          .deconstruct()
-          .map(({ name, attributeNodes }) => ({ name, attributes: attributeNodes })),
-      ).toMatchObject([
-        {
-          name: "div",
-          attributes: [
-            { name: "<", value: "" },
-            { name: "div", value: "" },
-          ],
-        },
-      ]);
+      expect(pattern(nodeset)).toMatchObject(malformedDiv);
 
       expect(nodeset.document).toBeExactInstanceOf(HTML4.Document);
       expect(nodeset.first()!.document).toBeExactInstanceOf(HTML4.Document);

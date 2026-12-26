@@ -1,3 +1,4 @@
+import { b } from "@blazetrails/ruby-compat/string/b";
 import { defaultTreeAdapter } from "parse5";
 
 import { XML, Nokogiri } from "../namespaces.js";
@@ -15,7 +16,7 @@ export class DocumentFragment extends Node {
   parseOptions: ParseOptions | undefined;
 
   static parse(
-    tags: string | null,
+    tags: string | Uint8Array | null,
     options: ParseOptions | number | { options?: ParseOptions | number } = ParseOptions.DEFAULT_XML,
     block?: (options: ParseOptions) => void,
   ): DocumentFragment {
@@ -29,7 +30,7 @@ export class DocumentFragment extends Node {
    */
   constructor(
     document: Document | Node,
-    tags: string | null = null,
+    tags: string | Uint8Array | null = null,
     context: Node | null | { context?: Node | null; options?: ParseOptions | number } = null,
     options: ParseOptions | number = ParseOptions.DEFAULT_XML,
     block?: (options: ParseOptions) => void,
@@ -54,7 +55,11 @@ export class DocumentFragment extends Node {
     if (context !== null) {
       children = context.parse(tags, options);
     } else {
-      const wrapperDoc = Document.parse(`<root>${tags}</root>`, null, null, options);
+      const root =
+        tags instanceof Uint8Array
+          ? Uint8Array.from([...b("<root>"), ...tags, ...b("</root>")])
+          : `<root>${tags}</root>`;
+      const wrapperDoc = Document.parse(root, null, null, options);
       this.errors = wrapperDoc.errors;
       children = wrapperDoc.xpath("/root/node()");
     }
