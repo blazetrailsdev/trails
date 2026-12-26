@@ -1,4 +1,5 @@
 import { get, lastResponse } from "./spec-helper.js";
+import { withinSamePeriod } from "./support/freeze-time-helper.js";
 import { Fanout, MemoryStore, Notifications, Subscriber } from "@blazetrails/activesupport";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -27,7 +28,9 @@ describe("Rack::Attack.instrument", () => {
       Notifications.notifier = new Fanout();
       try {
         CustomSubscriber.attachTo("rack_attack");
-        for (let i = 0; i < 2; i++) await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+        await withinSamePeriod(async () => {
+          for (let i = 0; i < 2; i++) await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+        });
       } finally {
         Notifications.notifier = notifier;
       }
