@@ -1,11 +1,11 @@
-import { SURFACES } from "./config.js";
+import type { SurfaceAlias } from "./levels.js";
 import { ParityError } from "./parity-error.js";
 import { File } from "./sibling.js";
 
 const USAGE = "usage: trails-parity init --rails <path> [--force]";
 
 export interface AppLayout {
-  surfaces: string[];
+  surfaces: SurfaceAlias[];
   notes: string[];
 }
 
@@ -13,7 +13,7 @@ export async function detectLayout(rubyRoot: string): Promise<AppLayout> {
   const isDir = (name: string): Promise<boolean> =>
     File.isDirectoryAsync(File.join(rubyRoot, name));
   const isFile = (name: string): Promise<boolean> => File.isFileAsync(File.join(rubyRoot, name));
-  const surfaces: string[] = [];
+  const surfaces: SurfaceAlias[] = [];
   const notes: string[] = [];
   if ((await isDir("app")) || (await isDir("lib"))) surfaces.push("api");
   if (await isDir("spec")) {
@@ -33,7 +33,7 @@ export async function detectLayout(rubyRoot: string): Promise<AppLayout> {
   } else {
     notes.push("no Gemfile.lock found: the deps surface is off");
   }
-  return { surfaces: surfaces.filter((name) => SURFACES.some((s) => s === name)), notes };
+  return { surfaces, notes };
 }
 
 export function renderConfig(railsRoot: string, surfaces: readonly string[]): string {

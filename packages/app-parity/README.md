@@ -65,7 +65,7 @@ Only `.rb` files under `app/`, `lib/` and `test/` are read so far, so the
 `schema`, `routes`, `gems` and `config` levels have no items yet and print `n/a`.
 The `deps` surface reads `Gemfile.lock` and prints its summary in place of the
 `gems` line. It runs only when you name it or the config's `surfaces` lists it,
-and no share, floor or exclusion counts its gems yet.
+never while the `gems` level is disabled, and no share, floor or exclusion counts its gems yet.
 
 A level's `paths` replaces its globs; two levels that claim one file are an
 error. `floor` makes a run without `--json` exit 1 when the level's share is

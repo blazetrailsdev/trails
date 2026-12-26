@@ -40,10 +40,12 @@ describe("trails-parity init", () => {
 export default defineParityConfig({
   rails: { root: "../rails" },
   port: { root: "." },
-  surfaces: ["api", "tests", "deps"],
+  surfaces: ["api", "tests", "schema", "deps"],
 });
 `);
-    expect(lines).toEqual([`wrote ${path.join(port, "parity.config.ts")}: api, tests, deps`]);
+    expect(lines).toEqual([
+      `wrote ${path.join(port, "parity.config.ts")}: api, tests, schema, deps`,
+    ]);
   });
 
   it("turns tests off for spec/ and schema off for structure.sql", async () => {

@@ -112,6 +112,9 @@ describe("trails-parity", () => {
     const report = JSON.parse(lines.splice(0)[0]) as Report;
     expect(Object.keys(report.levels)).toEqual(["gems"]);
     expect(report.deps).toHaveLength(8);
+    const levels = resolveLevels({ gems: { disabled: { reason: "later" } } });
+    await main({ ...(await app()), levels }, ["deps"]);
+    expect(lines).toEqual(["port gems: disabled (later), 0 excluded"]);
   });
 
   it.runIf(hasRuby)("reports the gems by default only when the config lists deps", async () => {

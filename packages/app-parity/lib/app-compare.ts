@@ -301,8 +301,7 @@ function surfacesFor(app: App, args: string[]): readonly Surface[] {
     }
   }
   if (named.length > 0) return SURFACES.filter((s) => named.includes(s));
-  const isDepsOn = app.surfaces?.includes("deps") && !isSurfaceDisabled("deps", app.levels);
-  return isDepsOn ? SURFACES : DEFAULT_SURFACES;
+  return app.surfaces?.includes("deps") ? SURFACES : DEFAULT_SURFACES;
 }
 
 function levelFor(args: string[]): Level | undefined {
@@ -367,8 +366,10 @@ export async function main(app: App, args: string[]): Promise<number> {
     if (!level) throw new ParityError(`the ${only} level is not in the surfaces run`);
     report.levels = { [only]: level };
   }
-  const isDepsRun = surfaces.includes("deps") && report.levels.gems !== undefined;
-  if (isDepsRun) report.deps = await compareGems(app.rubyRoot);
+  const { gems } = report.levels;
+  if (surfaces.includes("deps") && gems && gems.disabled === undefined) {
+    report.deps = await compareGems(app.rubyRoot);
+  }
   if (args.includes("--json")) {
     console.log(JSON.stringify(report, null, 2));
     return 0;
