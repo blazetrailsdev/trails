@@ -17,7 +17,7 @@ const NOT_IN_COMMAND: Record<string, string> = {
     "sets the job up or hands its files on, and checks nothing",
     ...["pnpm install", "pnpm build", "pnpm vendor:fetch", "ruby 'print RUBY_DESCRIPTION'"],
     ...["Ruby extraction inputs", "Fetch origin/main and the merge base"],
-    ...["Prune parity shared cache", "Stage parity outputs"],
+    ...["Prune parity shared cache", "Stage parity outputs", "Parity stats", "parity-stats.ts"],
   ),
   ...because(
     "regenerates a file of a trails package from its vendored Ruby",
@@ -50,11 +50,6 @@ const NOT_IN_COMMAND: Record<string, string> = {
     ...["ESLint exclude baselines up to date", "Rails-private runtime artifact up to date"],
   ),
 };
-
-const NOT_IN_SCRIPT = because(
-  "ci.yml runs it for the two packages it audits, never scoped",
-  "api-compare/receipt-audit.ts --gate",
-);
 
 const IGNORED_FLAG = /^--(?:package(?:=.*)?|no-regen|report=.*)$/;
 
@@ -91,8 +86,8 @@ function invocations(name: string, text: string): string[] {
   return parity.split(/&&|\|\|?|;|\n/).flatMap((segment) => segmentKeys(name, segment));
 }
 
-function commandKeys(stack: "whole" | "scoped"): Set<string> {
-  const runs = GATES.filter((g) => g.in === undefined || g.in === stack)
+function commandKeys(): Set<string> {
+  const runs = GATES.filter((g) => g.in !== "scoped")
     .flatMap((g) => g.runs)
     .map((run) => run.replace(/ [[<]\S+/g, ""));
   const spelled = (run: string) =>
@@ -114,23 +109,9 @@ describe("the gates of parity comparison", () => {
       for (const task of [{ id: name, command: shell }, ...parseSpec(spec)])
         for (const key of invocations(task.id, task.command)) ci.add(key);
     }
-    const command = commandKeys("whole");
+    const command = commandKeys();
     expect(minus(ci, command)).toEqual(Object.keys(NOT_IN_COMMAND).sort());
     expect(minus(command, ci)).toEqual([]);
-  });
-
-  it("are scoped-comparison.sh's when scoped, but for the ones listed with a reason", async () => {
-    const text = await readFile(path.join(ROOT_DIR, "scripts/ci/scoped-comparison.sh"), "utf8");
-    const specs = [...text.matchAll(/<<SPEC\n([\s\S]*?)\nSPEC/g)].map(([, spec]) => spec);
-    expect(specs).toHaveLength(2);
-    const script = new Set(
-      specs
-        .flatMap((spec) => parseSpec(spec.replace(/\$(api|test)s?\//g, `${LIB}$1-compare/`)))
-        .flatMap((task) => invocations(task.id, task.command)),
-    );
-    const command = commandKeys("scoped");
-    expect(minus(script, command)).toEqual([]);
-    expect(minus(command, script)).toEqual(Object.keys(NOT_IN_SCRIPT));
   });
 
   it("are read out of every command a step chains, not the first alone", () => {

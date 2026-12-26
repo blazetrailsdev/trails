@@ -46,6 +46,7 @@
     "packages/parity/test/one-gem.test.ts",
     "packages/parity/test/output-dir.test.ts",
     "packages/parity/test/package-summary.test.ts",
+    "packages/parity/test/parity-stats.test.ts",
     "packages/parity/test/pipeline/query/node/ar_dump.test.ts",
     "packages/parity/test/pipeline/query/node/dump.test.ts",
     "packages/parity/test/promise-count.test.ts",

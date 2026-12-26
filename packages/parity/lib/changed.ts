@@ -12,6 +12,7 @@
  * change to a shared package is compared against its callers in every
  * package; the scoped gate stack still runs only for the changed packages.
  * With `ruby-compat` changed it adds the other CI checks such a change can red in any package.
+ * The count gates CI's Preflight job runs ({@link COUNT_GATES}) run in turn beside the units.
  * The gates that read the whole repo run first, and the ones that need a whole
  * Ruby manifest last: naming-shape, and the committed copy of the Rails-private
  * names (`rails-private-methods.generated.ts`). CI's full job stays the backstop.
@@ -155,6 +156,14 @@ const UNSCOPED_GATES: Readonly<Record<string, string>> = {
   ...(isTrails(ROOT_DIR) ? { legacy: "legacy-names" } : {}),
 };
 
+/** The gates CI runs outside the comparison job that compare the tree with the merge base. */
+const COUNT_GATES: readonly string[] = [
+  "parity:api:sends",
+  ...(isTrails(ROOT_DIR) ? ["parity:types:casts"] : []),
+  "parity:marks",
+  "parity:import-cycles",
+];
+
 export interface Step {
   label: string;
   unit?: string;
@@ -168,7 +177,7 @@ export interface Step {
 export interface Schedule {
   /** The steps that run in turn before any unit. */
   first: Step[];
-  /** Each unit's own steps, in order, then the `ruby-compat` checks. The lists run in the pool. */
+  /** Each unit's own steps, in order, then the count gates and the `ruby-compat` checks. The lists run in the pool. */
   units: Step[][];
   /** The steps that run in turn once every unit has ended. */
   last: Step[];
@@ -221,8 +230,8 @@ function rubyCompatChecks(): Step[][] {
 
 /**
  * The gates that read the whole repo whatever the package run once, before the
- * units. A failure of one counts against the first unit that runs, so the
- * pre-push hook stops on it.
+ * units, and the count gates once beside them. A failure of one counts against
+ * the first unit that runs, so the pre-push hook stops on it.
  */
 export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Set()): Schedule {
   const out: Schedule = { first: [], units: [], last: [] };
@@ -245,6 +254,9 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
         env: { PARITY_OUTPUT_DIR: unitOutputDir(pkg) },
       },
     ]);
+  }
+  if (p.run.length + p.skipped.length + p.inert.length > 0) {
+    out.units.push(COUNT_GATES.map((gate) => ({ ...parity(gate, gate), unit: run[0] })));
   }
   if (rubyCompat) out.units.push(...rubyCompatChecks());
   if (p.run.length + p.skipped.length > 0) {

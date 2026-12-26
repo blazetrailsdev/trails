@@ -239,6 +239,11 @@ export const NOT_EXERCISED: {
     reason: "report only, gates nothing",
   },
   {
+    name: "Parity stats",
+    covers: ["pnpm parity:stats"],
+    reason: "report only, gates nothing",
+  },
+  {
     name: "Ratchet baseline reseed drift",
     covers: ["pnpm parity:api:calls:reseed"],
     reason: "writes the call baseline; follows the call-mismatches ratchet",

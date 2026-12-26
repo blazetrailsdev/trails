@@ -1,6 +1,12 @@
 {
+  "packages/parity/eslint/no-bare-ruby-compat-import.test.mjs": [
+    "holds the eight packages already at zero, sorted"
+  ],
   "packages/parity/test/api-compare/arm-throw-mark.test.ts": ["holds every gated package"],
   "packages/parity/test/api-compare/param-name-mark.test.ts": ["holds every gated package"],
+  "packages/parity/test/api-compare/scope.test.ts": [
+    "judge populations every scoped package is outside of"
+  ],
   "packages/parity/test/bump-dry-run/steps.test.ts": [
     "accounts for every script ci.yml's rails-comparison job names",
     "names no step both run and not exercised"
@@ -8,7 +14,8 @@
   "packages/parity/test/config.test.ts": [
     "gives every compared source package a TS root",
     "marks ruby-compat as its one TS-only package",
-    "agrees with the root sources"
+    "agrees with the root sources",
+    "holds exactly these units: the set only grows"
   ],
   "packages/parity/test/package-summary.test.ts": [
     "names a counterpart for every package but the trails-only ones",

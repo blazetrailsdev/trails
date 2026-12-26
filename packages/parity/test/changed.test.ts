@@ -31,6 +31,7 @@ import {
 
 const flat = (s: Schedule): Step[] => [...s.first, ...s.units.flat(), ...s.last];
 const LAST = ["whole Ruby manifest", "naming-shape", "rails-private runtime artifact"];
+const COUNTS = ["parity:api:sends", "parity:types:casts", "parity:marks", "parity:import-cycles"];
 const labels = (s: Schedule): string[] => flat(s).map((step) => step.label);
 
 describe("changedPackages", () => {
@@ -138,12 +139,13 @@ describe("steps", () => {
       ["activemodel"],
       ["ruby-compat"],
       ["thor"],
+      COUNTS,
     ]);
     expect(labels(steps(p, false))[0]).toBe("reasons");
   });
 
   it("adds the CI checks a ruby-compat change can red under --full, and only then", () => {
-    const units = [["activemodel"], ["ruby-compat"], ["thor"]];
+    const units = [["activemodel"], ["ruby-compat"], ["thor"], COUNTS];
     const schedule = steps(p, true);
     expect(schedule.first.slice(0, 2).map(rerunCommand)).toEqual([
       "pnpm build",
@@ -163,14 +165,27 @@ describe("steps", () => {
     const other = plan(["packages/activesupport/lib/a.ts"], new Set(["activesupport"]));
     expect(labels(steps(other, true))).not.toContain("build");
     const alone = plan(["packages/ruby-compat/lib/b.ts"], new Set(["ruby-compat"]));
-    expect(steps(alone, true, new Set(["ruby-compat"])).units).toHaveLength(added.length);
+    expect(steps(alone, true, new Set(["ruby-compat"])).units).toHaveLength(added.length + 1);
   });
 
   it("gives each unit its own output directory, and leaves the repo-wide gates out of it", () => {
-    for (const step of steps(p, false).units.flat()) {
+    const own = steps(p, false).units.slice(0, -1).flat();
+    for (const step of own) {
       expect(step.env?.PARITY_OUTPUT_DIR).toBe(unitOutputDir(step.unit!));
+      expect(step.args).toContain("--no-repo-wide");
     }
-    expect(steps(p, false).units.every(([s]) => s.args.includes("--no-repo-wide"))).toBe(true);
+  });
+
+  it("runs the count gates of CI's Preflight job, a failure named and held against a unit", () => {
+    const counts = steps(p, false).units.at(-1)!;
+    expect(counts.map(rerunCommand)).toEqual(COUNTS.map((gate) => `pnpm exec parity ${gate}`));
+    expect(new Set(counts.map((s) => s.unit))).toEqual(new Set(["activemodel"]));
+    const output = "send-count gate: 1 file(s) GREW\n  thor/lib/a.ts: 0 → 1\n";
+    const [{ unit, failures }] = failuresOf([counts[0]], () => output);
+    expect(unit).toBe("repo-wide");
+    expect(failures.map((f) => [f.gate, f.rerun])).toEqual([
+      ["parity:api:sends", "pnpm exec parity parity:api:sends"],
+    ]);
   });
 
   it("checks the committed Rails-private names against the whole Ruby manifest", () => {
@@ -179,9 +194,9 @@ describe("steps", () => {
     expect(rerunCommand(step)).toBe("pnpm exec parity api:privates:runtime");
   });
 
-  it("runs the naming-shape gate for a package that is not enrolled", () => {
+  it("runs the count gates and the naming-shape gate for a package that is not enrolled", () => {
     const p = plan(["packages/website/lib/a.ts"], new Set(["thor"]));
-    expect(labels(steps(p, false))).toEqual(LAST);
+    expect(labels(steps(p, false))).toEqual([...COUNTS, ...LAST]);
   });
 });
 
@@ -274,14 +289,14 @@ describe("per-unit results", () => {
 
   it("reruns only the unit whose inputs changed, the repo-wide gates counting against it", () => {
     const schedule = steps(thor, false, new Set(["rake"]));
-    expect(labels(schedule)).toEqual(["reasons", "legacy", "thor", ...LAST]);
+    expect(labels(schedule)).toEqual(["reasons", "legacy", "thor", ...COUNTS, ...LAST]);
     expect(schedule.first.map((s) => s.unit)).toEqual(["thor", "thor"]);
   });
 
   it("runs the reasons and legacy gates when every unit is skipped", () => {
     const schedule = steps(thor, false, new Set(["rake", "thor"]));
     expect(schedule.first.map((s) => s.unit)).toEqual([undefined, undefined]);
-    expect(labels(schedule)).toEqual(["reasons", "legacy", ...LAST]);
+    expect(labels(schedule)).toEqual(["reasons", "legacy", ...COUNTS, ...LAST]);
   });
 
   it("reads the unit's own folder, its mixin closure and the shared inputs", () => {

@@ -2993,6 +2993,11 @@ jobs:
           mkdir -p "$dir/packages/parity/lib/test-compare/output" "$dir/packages/parity/lib/output"
           cp packages/parity/lib/test-compare/output/convention-comparison.json "$dir/packages/parity/lib/test-compare/output/"
           cp packages/parity/lib/output/package-summary.json "$dir/packages/parity/lib/output/"
+      - name: Parity stats
+        run: |
+          pnpm parity:stats
+          mkdir -p "$RUNNER_TEMP/parity-outputs/packages/parity/lib/output"
+          cp packages/parity/lib/output/parity-stats.v1.json "$RUNNER_TEMP/parity-outputs/packages/parity/lib/output/"
       - name: Upload parity outputs
         if: ${{ !cancelled() && github.event_name == 'push' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -3073,9 +3078,17 @@ jobs:
           " $SCOPED_PACKAGES)
           status=0
           for unit in $units; do
-            bash scripts/ci/scoped-comparison.sh "$unit" || status=1
+            pnpm exec parity comparison --package "$unit" || status=1
           done
           exit "$status"
+      - name: Parity stats
+        run: pnpm parity:stats --scoped
+      - name: Upload parity stats
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: parity-stats-scoped-${{ github.sha }}
+          path: packages/parity/lib/output/parity-stats.v1.json
+          retention-days: 90
       - name: Unported register names no ported test
         if: ${{ !cancelled() }}
         run: pnpm vitest run packages/parity/test/unported-live-test.test.ts

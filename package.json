@@ -87,6 +87,7 @@
     "parity:bump:stories": "parity bump:stories",
     "parity:app": "parity app",
     "parity:packages": "parity packages",
+    "parity:stats": "parity stats",
     "parity:api:naming-shape": "parity api:naming-shape",
     "parity:api:sends": "parity api:sends",
     "parity:marks": "parity marks",
