@@ -1,19 +1,24 @@
 #!/usr/bin/env -S pnpm exec tsx
 /**
- * The dead-port ratchet (RFC 0423): a ported body no caller reaches, in three shapes:
+ * The dead-port ratchet (RFC 0423): a ported body no caller reaches, in four shapes:
  *
  *   - `uncalled`: an exported function under a Rails name of the file's Ruby
  *     counterpart that nothing in any package's source names, tests aside
  *     (`connectionLease(pool)`, trails#5343). Only one Ruby makes private, or one
  *     that takes `this` and reopens no core class: an app calls any other.
  *   - `unwired`: the same, not exported either (`validateIndexLengthBang`, trails#6315).
+ *   - `unreadPrivate`: a class or module member under the name of a method Ruby makes
+ *     private that no package's source reads as a property off any receiver, spells
+ *     in a string, builds in a template or a `+`, or assigns where it is a setter, and
+ *     that no `.tt` or `.tse` names, nor its own file bare where it is a module's.
  *   - `dualSpelling`: a class spells a Ruby method unlike itself or an ancestor
  *     (`indexNameExists` under `isIndexNameExists`, trails#5752).
  *
  * A reference is a use as a value: no import, re-export, `typeof` type or recursion.
  * Counts are held to each package's dead-port-mark.json, only-shrink: `--tighten`
- * writes it DOWN. `--report` prints each finding, and each method unrelated classes
- * spell two ways (advisory).
+ * writes it DOWN. `--report` prints each finding, and as advisory each exported
+ * function without `this` an app may call that nothing here names, and each method unrelated
+ * classes spell two ways.
  */
 import { readFile } from "fs/promises";
 import * as path from "path";
@@ -24,7 +29,7 @@ import { PKG_DECL_PREFIX } from "@blazetrails/parity/types";
 import { rubyFileToTs, rubyMethodToTsIgnoringSkip } from "../conventions.js";
 import { parityConfig } from "../root.js";
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
-import { OUTPUT_DIR, PACKAGE_TREES, ROOT_DIR, packageSrcDir } from "./config.js";
+import { OUTPUT_DIR, PACKAGE_TREES, ROOT_DIR, packageRootDir, packageSrcDir } from "./config.js";
 import { unreadableArtifactMessage } from "./gate-regen.js";
 import { exceedances, staleMarks, tightened } from "./lint-ambiguous-parents.js";
 import { loadManifests } from "./manifests.js";
@@ -35,13 +40,13 @@ export const description = "gate the dead-port ratchet: ported bodies no caller 
 
 export const MARK_GATE = "dead-port";
 
-export const SHAPES = ["uncalled", "unwired", "dualSpelling"] as const;
+export const SHAPES = ["uncalled", "unwired", "unreadPrivate", "dualSpelling"] as const;
 export type Shape = (typeof SHAPES)[number];
 export type Counts = Record<Shape, number>;
 
 export interface Finding {
   package: string;
-  shape: Shape;
+  shape: Shape | "advisory";
   rubyName: string;
   sites: string[];
 }
@@ -108,7 +113,120 @@ function isLocal(id: ts.Identifier): boolean {
   return false;
 }
 
+/**
+ * How `sf` reaches a member: `reads`, the names it reads off a receiver, a member's
+ * read of itself off `this` or `super` aside; `writes`, those it only assigns;
+ * `strings`, its string literals, a Symbol's colon dropped; `bare`, what it names with
+ * no receiver, a function's own body aside; `computed`, a pattern per template or `+`
+ * that spells a name; and `setters`, the `set` accessors it declares.
+ */
+function memberReads(sf: ts.SourceFile) {
+  const [reads, writes, strings] = [new Set<string>(), new Set<string>(), new Set<string>()];
+  const [bare, setters] = [new Set<string>(), new Set<string>()];
+  const computed: string[] = [];
+  const textOf = (name: ts.Node): string => (ts.isIdentifier(name) ? name.text : name.getText(sf));
+  const compute = (texts: readonly string[]): void => {
+    const pattern = texts.map((text) => text.replace(/[^\w$]/g, "\\$&")).join(".*");
+    if (/^[\w$]{3,}$/.test(texts.join(""))) computed.push(`^${pattern}$`);
+  };
+  const isPlus = (node: ts.Node): node is ts.BinaryExpression =>
+    ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken;
+  const terms = (node: ts.Expression): string[] =>
+    isPlus(node)
+      ? [...terms(node.left), ...terms(node.right)]
+      : [ts.isStringLiteralLike(node) ? node.text : ""];
+  const visit = (node: ts.Node, member: string | undefined): void => {
+    if (ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node)) return;
+    if (ts.isSetAccessorDeclaration(node)) setters.add(textOf(node.name));
+    if (ts.isPropertyAccessExpression(node)) {
+      const own = [ts.SyntaxKind.ThisKeyword, ts.SyntaxKind.SuperKeyword];
+      const recursion = node.name.text === member && own.includes(node.expression.kind);
+      const { parent } = node;
+      const written =
+        ts.isBinaryExpression(parent) &&
+        parent.left === node &&
+        parent.operatorToken.kind === ts.SyntaxKind.EqualsToken;
+      if (!recursion) (written ? writes : reads).add(node.name.text.replace(/^#/, ""));
+    } else if (ts.isIdentifier(node)) {
+      const declares = (node.parent as { name?: ts.Node }).name === node;
+      if (!declares && node.text !== member) bare.add(node.text);
+    } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
+      reads.add(textOf(node.propertyName ?? node.name));
+    } else if (ts.isStringLiteralLike(node)) strings.add(node.text.replace(/^:/, ""));
+    else if (ts.isTemplateExpression(node))
+      compute([node.head.text, ...node.templateSpans.map((span) => span.literal.text)]);
+    else if (isPlus(node) && !isPlus(node.parent)) compute(terms(node));
+    const value =
+      ts.isPropertyAssignment(node) || ts.isPropertyDeclaration(node) ? node.initializer : node;
+    const isBody = value !== undefined && ts.isFunctionLike(value);
+    const own = isBody ? (node as ts.NamedDeclaration).name : undefined;
+    const name = own ? textOf(own) : member;
+    ts.forEachChild(node, (child) => visit(child, name));
+  };
+  visit(sf, undefined);
+  return { reads, writes, strings, bare, computed, setters };
+}
+
 export type FileFacts = ReturnType<typeof factsOf>;
+
+/** Whether anything reaches a member of either name, or assigns it where it is a setter. */
+export type Reach = (name: string, ruby: string, isSetter: boolean) => boolean;
+
+/** What the files of `facts` and the embedded tags of `templates` reach. */
+export function memberReach(facts: Iterable<FileFacts>, templates: readonly string[] = []): Reach {
+  const all = [...facts];
+  const strings = new Set(all.flatMap((file) => [...file.strings]));
+  const names = new Set([...strings, ...all.flatMap((file) => [...file.reads])]);
+  for (const text of templates)
+    for (const [tag] of text.matchAll(/<%[^]*?%>/g))
+      for (const [name] of tag.matchAll(/[A-Za-z_$][\w$]*/g)) names.add(name);
+  const writes = new Set(all.flatMap((file) => [...file.writes]));
+  const patterns = new Set(all.flatMap((file) => file.computed));
+  const computed = [...patterns].map((pattern) => new RegExp(pattern));
+  return (name, ruby, isSetter) =>
+    names.has(name) ||
+    strings.has(ruby) ||
+    (isSetter && writes.has(name)) ||
+    computed.some((pattern) => pattern.test(name));
+}
+
+/**
+ * The members of `info` in `pkg` under a name Ruby makes private that nothing reaches,
+ * one its own file declares as a function aside, or a module's that its file names bare.
+ */
+export function unreadPrivates(
+  info: PackageInfo,
+  pkg: string,
+  namesOf: (file: string) => ReadonlyMap<string, RubyName> | undefined,
+  factsOfFile: (file: string) => FileFacts | undefined,
+  reached: Reach,
+): Finding[] {
+  return [info.classes, info.modules].flatMap((owners) =>
+    Object.entries(owners).flatMap(([key, owner]) => {
+      if (owner.reExportedFrom || owner.isInterface) return [];
+      const names = namesOf(owner.file ?? "");
+      const own = factsOfFile(owner.file ?? "");
+      const bare = new Set([
+        ...(owners === info.modules ? (own?.bare ?? []) : []),
+        ...(own?.functions ?? []).map((f) => f.name),
+      ]);
+      const seats = [
+        ["#", owner.instanceMethods],
+        [".", owner.classMethods],
+      ] as const;
+      return seats.flatMap(([seat, members]) =>
+        members.flatMap((m): Finding[] => {
+          const ruby = names?.get(m.name);
+          if (!ruby?.hidden || m.name === "constructor" || bare.has(m.name)) return [];
+          if (m.bodyless || m.declaredIn !== undefined) return [];
+          if (reached(m.name, ruby.name, own?.setters.has(m.name) ?? false)) return [];
+          const at = site(seat)({ key: `${pkg}:${key}`, name: m.name, line: m.line });
+          return [{ package: pkg, shape: "unreadPrivate", rubyName: ruby.name, sites: [at] }];
+        }),
+      );
+    }),
+  );
+}
 
 export function factsOf(source: string, fileName = "x.ts") {
   const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
@@ -122,6 +240,7 @@ export function factsOf(source: string, fileName = "x.ts") {
     values: new Set<string>(),
     members: new Set<string>(),
     roots: new Set<string>(),
+    ...memberReads(sf),
   };
   const exportedLater = new Set<string>();
   const add = (name: ts.Identifier, node: ts.Statement, fn: ts.FunctionLikeDeclaration) =>
@@ -356,12 +475,18 @@ const SOURCES = {
   includeFile: COMPARED_TS_FILES.includeFile,
 };
 
-/** The findings of `packages`, over the source of every package. */
+/** The findings of `packages`, over the source of every package, the advisory ones on request. */
 export async function deadPorts(
   packages: readonly string[],
   { ts, ruby }: { ts: ApiManifest; ruby: ApiManifest },
+  advisory = false,
 ): Promise<Finding[]> {
-  const trees = PACKAGE_TREES.map((tree) => walkTsFiles(path.join(ROOT_DIR, tree), SOURCES));
+  const roots = PACKAGE_TREES.map((tree) => path.join(ROOT_DIR, tree));
+  const outside = Object.keys(ts.packages).map(packageRootDir);
+  roots.push(...outside.filter((dir) => !roots.some((root) => dir.startsWith(root + path.sep))));
+  roots.push(...Object.keys(ts.packages).map((pkg) => path.join(packageSrcDir(pkg), "test")));
+  const all = [...new Set(roots)];
+  const trees = all.map((root) => walkTsFiles(root, SOURCES));
   const facts = new Map<string, FileFacts>();
   const users: Users = new Map();
   for (const file of (await Promise.all(trees)).flat()) {
@@ -380,24 +505,33 @@ export async function deadPorts(
         entry(rubyNames, `${pkg}:${rubyFileToTs(file ?? "", pkg)}`, () => new Set()).add("key");
   }
   const out: Finding[] = [];
+  const embedded = { ...SOURCES, includeFile: (name: string) => /\.(?:tt|tse)$/.test(name) };
+  const templateFiles = (await Promise.all(all.map((root) => walkTsFiles(root, embedded)))).flat();
+  const templates = await Promise.all(templateFiles.map((file) => readFile(file, "utf8")));
+  const reached = memberReach(facts.values(), templates);
   for (const pkg of packages) {
     if (!ruby.packages[pkg] || !ts.packages[pkg]) continue;
     for (const [key, names] of named) {
       if (!key.startsWith(`${pkg}:`)) continue;
       const file = path.join(packageSrcDir(pkg), key.slice(pkg.length + 1));
-      const ported = (facts.get(file)?.functions ?? []).filter((fn) => {
-        const method = names.get(fn.name);
-        if (method === undefined) return false;
+      const isGated = (fn: PortedFunction): boolean => {
+        const method = names.get(fn.name)!;
         return !fn.exported || method.hidden || (fn.takesThis && !method.core);
-      });
+      };
+      const ported = (facts.get(file)?.functions ?? []).filter(
+        (fn) => names.has(fn.name) && (isGated(fn) || (advisory && !fn.takesThis)),
+      );
       for (const fn of unreferenced(file, ported, facts, users))
         out.push({
           package: pkg,
-          shape: fn.exported ? "uncalled" : "unwired",
+          shape: !isGated(fn) ? "advisory" : fn.exported ? "uncalled" : "unwired",
           rubyName: names.get(fn.name)!.name,
           sites: [`${path.relative(ROOT_DIR, file)}:${fn.line} ${fn.name}`],
         });
     }
+    const namesOf = (file: string) => named.get(`${pkg}:${file}`);
+    const factsOfFile = (file: string) => facts.get(path.join(packageSrcDir(pkg), file));
+    out.push(...unreadPrivates(ts.packages[pkg], pkg, namesOf, factsOfFile, reached));
     out.push(...dualSpellings(ts.packages, pkg, rubyNames));
   }
   return out;
@@ -406,6 +540,7 @@ export async function deadPorts(
 export function countsOf(findings: readonly Finding[]): Record<string, Partial<Counts>> {
   const out: Record<string, Partial<Counts>> = {};
   for (const { package: pkg, shape } of findings) {
+    if (shape === "advisory") continue;
     const counts = (out[pkg] ??= {});
     counts[shape] = (counts[shape] ?? 0) + 1;
   }
@@ -430,15 +565,15 @@ export async function main(argv: string[]): Promise<number> {
   }
   const manifests = await loadManifests();
   const packages = scope === null ? Object.keys(manifests.ts.packages) : [scope];
-  const findings = await deadPorts(packages, manifests);
-  const rowsOf = (pkg: string, shape: Shape) =>
+  const findings = await deadPorts(packages, manifests, argv.includes("--report"));
+  const rowsOf = (pkg: string, shape: Finding["shape"]) =>
     findings
       .filter((f) => f.package === pkg && f.shape === shape)
       .map((f) => `      ${f.sites.join(" <> ")} (${f.rubyName})`);
   const current = countsOf(findings);
   if (argv.includes("--report")) {
     for (const pkg of packages) {
-      for (const shape of SHAPES)
+      for (const shape of [...SHAPES, "advisory"] as const)
         for (const row of rowsOf(pkg, shape)) console.log(`${pkg} ${shape}\n${row}`);
       const ruby = manifests.ruby.packages[pkg];
       const names = ruby ? rubyMethods(ruby, pkg).map((m) => m.name) : [];

@@ -111,9 +111,7 @@ at the call site — the call-ARGUMENT twin of `@missingRailsCall`.
 **A receipt has two shapes and no prose**: `PERMANENT` alone, or
 `CONVERGEABLE` and one story id. A tag that claims neither, a `CONVERGEABLE`
 that names no story, and either token followed by more text are errors that name
-the `file:line`: the extraction (`pnpm parity:api`) throws on them, except that
-`pnpm parity:api:reasons` names a `@noRailsEquivalent` that claims neither, which
-`pnpm parity:api:extra:gate` fails on too.
+the `file:line`: the extraction (`pnpm parity:api`) throws on all of them.
 ruby-compat's receipts that name their MRI source after `PERMANENT` are read as the
 bare token until `ruby-compat-receipts-are-bare-permanent` rewrites them;
 `pnpm parity:api:reasons` holds their number, which only shrinks.
@@ -233,14 +231,21 @@ counts, per package, the ported bodies no caller reaches, against
 `packages/<pkg>/parity/dead-port-mark.json`. `uncalled` is an exported
 module-level function under a Rails name that nothing in any package's source
 names as a value, where Ruby makes the method private or the function takes
-`this`. `unwired` is one that is not exported either. `dualSpelling` is a class
+`this`. `unwired` is one that is not exported either. `unreadPrivate` is a class
+or module member that Ruby makes private and whose name nothing reads off any
+receiver, spells in a string, builds in a template literal or a `+`, or writes in
+a `.tt` or `.tse` tag; an assignment reaches a `set` accessor, and a bare name in
+its own file reaches a module's member. A name built any other way is not
+seen, nor one whose literal parts total under three characters (`` `is${name}` ``). The gate has no types, so a read off an unrelated receiver counts as
+a caller. `dualSpelling` is a class
 that spells a Ruby method one way (`indexNameExists`) under an ancestor that
 spells it another (`isIndexNameExists`), so it overrides nothing, or a class
 with two methods for one predicate. A test is not
 a caller. Only-shrink: wire the body to its class, or delete it once you have
 checked it for a rule the live path lost; never raise the mark. Converged one?
 `pnpm parity:api:dead:tighten`; there is no reseed. `--report` prints every
-finding, and the methods unrelated classes spell two ways, which is advisory.
+finding, and two advisory lists: the methods unrelated classes spell two ways,
+and the public exported functions without `this` that nothing here names, which an app may call.
 
 ## A public name
 

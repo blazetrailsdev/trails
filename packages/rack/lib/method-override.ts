@@ -22,12 +22,12 @@ export class MethodOverride {
   }
 
   /** @internal */
-  allowedMethods(): string[] {
+  private allowedMethods(): string[] {
     return ALLOWED_METHODS;
   }
 
   async call(env: Record<string, any>): Promise<[number, RackHeaders, any]> {
-    if (ALLOWED_METHODS.includes(env[REQUEST_METHOD])) {
+    if (this.allowedMethods().includes(env[REQUEST_METHOD])) {
       const method = this.methodOverride(env);
       if (HTTP_METHODS.includes(method!)) {
         env[RACK_METHODOVERRIDE_ORIGINAL_METHOD] = env[REQUEST_METHOD];

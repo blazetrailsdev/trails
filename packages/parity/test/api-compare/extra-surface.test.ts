@@ -12,7 +12,6 @@ import {
   collectTaggedEntries,
   classifyReason,
   printClassificationBlock,
-  gateUnclassified,
   gateStale,
   gateFileTagRejections,
   concernHookNames,
@@ -2971,7 +2970,7 @@ describe("buildReport — interface declaration names", () => {
   it("keeps a tag on an exempt-by-kind interface matching, so the tag is not stale", () => {
     const ts = tsWith([{ name: "ConnectionHost", isInterface: true, members: ["tsOnlyHelper"] }]);
     ts.packages.activemodel.modules["foo.ts:ConnectionHost:0"].noRailsEquivalent =
-      "PERMANENT duck-typed collaborator shape";
+      "PERMANENT PERMANENT";
     const report = run(ruby, ts);
     expect(report.tagged.stale).toEqual([]);
     expect(report.tagged.matched).toBe(1);
@@ -3356,7 +3355,7 @@ describe("buildReport — @noRailsEquivalent tags", () => {
     });
 
   it("counts a tagged extra as allowlisted instead of novel", () => {
-    const report = run(makeManifests("public registry seam, no Rails counterpart"));
+    const report = run(makeManifests("PERMANENT"));
     const pkg = report.packages[0];
     expect(pkg.totalNovel).toBe(0);
     expect(pkg.totalAllowlisted).toBe(1);
@@ -3369,18 +3368,8 @@ describe("buildReport — @noRailsEquivalent tags", () => {
       redundant: [],
       scored: expect.any(Array),
       classification: {
-        permanent: 0,
+        permanent: 1,
         convergeable: 0,
-        unclassified: 1,
-        unclassifiedByPackage: { activemodel: 1 },
-        unclassifiedEntries: [
-          {
-            package: "activemodel",
-            tsFile: "foo.ts",
-            name: "tsOnlyHelper",
-            reason: "public registry seam, no Rails counterpart",
-          },
-        ],
       },
     });
     expect(report).not.toHaveProperty("allowlist");
@@ -3482,7 +3471,7 @@ describe("buildReport — @noRailsEquivalent tags", () => {
       instanceMethods: [method("bar"), method("tsOnlyHelper")],
       classMethods: [],
       isInterface: true,
-      noRailsEquivalent: "duck-typed collaborator shape",
+      noRailsEquivalent: "PERMANENT",
     };
     const report = run(m);
     expect(report.packages[0].totalNovel).toBe(0);
@@ -3500,18 +3489,8 @@ describe("buildReport — @noRailsEquivalent tags", () => {
       // classified — the claim is counted once, where it is written (on the
       // declaration name).
       classification: {
-        permanent: 0,
+        permanent: 1,
         convergeable: 0,
-        unclassified: 1,
-        unclassifiedByPackage: { activemodel: 1 },
-        unclassifiedEntries: [
-          {
-            package: "activemodel",
-            tsFile: "foo.ts",
-            name: "Shape",
-            reason: "duck-typed collaborator shape",
-          },
-        ],
       },
     });
   });
@@ -3527,7 +3506,7 @@ describe("buildReport — @noRailsEquivalent tags", () => {
       classMethods: [],
       isInterface: true,
       interfaceMembers: ["tsOnlyHelper"],
-      noRailsEquivalent: "duck-typed collaborator shape",
+      noRailsEquivalent: "PERMANENT",
     };
     const report = run(m);
     // `tsOnlyHelper` (inherited) and the declaration name `Shape` (written);
@@ -3729,7 +3708,7 @@ describe("collectTaggedEntries", () => {
               instanceMethods: [method("find"), { ...method("where"), noRailsEquivalent: "own" }],
               classMethods: [],
               isInterface: true,
-              noRailsEquivalent: "duck-typed collaborator shape",
+              noRailsEquivalent: "PERMANENT",
             },
           },
         },
@@ -3742,13 +3721,13 @@ describe("collectTaggedEntries", () => {
         package: "globalid",
         tsFile: "locator.ts",
         name: "LocatorModel",
-        reason: "duck-typed collaborator shape",
+        reason: "PERMANENT",
       },
       {
         package: "globalid",
         tsFile: "locator.ts",
         name: "find",
-        reason: "duck-typed collaborator shape",
+        reason: "PERMANENT",
         inherited: true,
       },
     ]);
@@ -3812,7 +3791,7 @@ describe("@noRailsEquivalent — extractor to report", () => {
         export class Associations {
           hasMany(): void {}
 
-          /** @noRailsEquivalent public model registry, no Rails counterpart */
+          /** @noRailsEquivalent PERMANENT */
           registerModel(): void {}
         }
       `,
@@ -3862,7 +3841,7 @@ describe("@noRailsEquivalent — extractor to report", () => {
     // class's own — and the declaration is the only place to justify it.
     const tsPkg = extract({
       "connection-pool.ts": `
-        /** @noRailsEquivalent Rails nests this class inside NullPool; TS cannot */
+        /** @noRailsEquivalent PERMANENT */
         export class NullConfig {}
 
         export class NullPool {
@@ -3969,15 +3948,10 @@ describe("@noRailsEquivalent — extractor to report", () => {
   });
 
   it("fails a file-level reason that states no permanence claim", () => {
-    const report = reportFor(railsWithout(), {
-      "connection-adapters/libsql-replica-adapter.ts": DRIVER_ADAPTER.replace(
-        "PERMANENT.",
-        "Ruby binds one driver.",
-      ),
-    });
-    expect(report.tagged.classification.unclassified).toBe(1);
-    expect(gateUnclassified(report.tagged)).toContain(
-      "connection-adapters/libsql-replica-adapter.ts",
+    const file = "connection-adapters/libsql-replica-adapter.ts";
+    const source = DRIVER_ADAPTER.replace("PERMANENT.", "Ruby binds one driver.");
+    expect(() => reportFor(railsWithout(), { [file]: source })).toThrow(
+      `${file}:3 — it states neither PERMANENT nor CONVERGEABLE`,
     );
   });
 
@@ -4356,143 +4330,31 @@ describe("buildReport — permanence classification", () => {
     expect(c).toEqual({
       permanent: 1,
       convergeable: 0,
-      unclassified: 0,
-      unclassifiedByPackage: {},
-      unclassifiedEntries: [],
     });
   });
 
-  it("counts a CONVERGEABLE tag apart from an unclassified one", () => {
-    expect(run("CONVERGEABLE — story registered").tagged.classification.convergeable).toBe(1);
-    expect(run("Rails has no such accessor").tagged.classification.unclassified).toBe(1);
-  });
-
-  it("keeps an unclassified tag allowed and non-stale — it fails on its own gate", () => {
-    const report = run("Rails has no such accessor");
-    expect(report.tagged.stale).toEqual([]);
-    expect(report.packages[0].totalAllowlisted).toBe(1);
-    expect(report.packages[0].totalNovel).toBe(0);
-  });
-
-  it("breaks unclassified tags down by package", () => {
-    expect(run("Rails has no such accessor").tagged.classification.unclassifiedByPackage).toEqual({
-      activemodel: 1,
+  it("counts a CONVERGEABLE tag apart from a PERMANENT one", () => {
+    expect(run("CONVERGEABLE story-registered").tagged.classification).toEqual({
+      permanent: 0,
+      convergeable: 1,
     });
   });
 });
 
 describe("printClassificationBlock", () => {
-  const plain = { red: "", yellow: "", dim: "", bold: "", reset: "" };
-  const entry = (pkg: string, name: string): TaggedEntry => ({
-    package: pkg,
-    tsFile: `${name}.ts`,
-    name,
-    reason: "no claim",
-  });
-
-  const capture = (tagged: TaggedSummary, maxDetail = 40): string => {
-    const lines: string[] = [];
-    const spy = vi
-      .spyOn(console, "log")
-      .mockImplementation((line: string) => void lines.push(line));
-    printClassificationBlock(tagged, plain, maxDetail);
-    spy.mockRestore();
-    return lines.join("\n");
-  };
-
-  const summary = (unclassifiedEntries: TaggedEntry[]): TaggedSummary => {
-    const unclassifiedByPackage: Record<string, number> = {};
-    for (const e of unclassifiedEntries) {
-      unclassifiedByPackage[e.package] = (unclassifiedByPackage[e.package] ?? 0) + 1;
-    }
-    return {
-      total: unclassifiedEntries.length + 3,
-      matched: unclassifiedEntries.length + 3,
-      inheritedMatched: 0,
-      stale: [],
-      redundant: [],
-      scored: [],
-      classification: {
-        permanent: 2,
-        convergeable: 1,
-        unclassified: unclassifiedEntries.length,
-        unclassifiedByPackage,
-        unclassifiedEntries,
-      },
-    };
-  };
-
   it("prints only the split when every tag states a claim", () => {
-    const out = capture(summary([]));
-    expect(out).toContain("2 PERMANENT, 1 CONVERGEABLE, 0 unclassified");
-    expect(out).not.toContain("Unclassified by package");
-  });
-
-  it("breaks the unclassified tags down by package, most first, and names them", () => {
-    const out = capture(
-      summary([entry("activerecord", "aa"), entry("activerecord", "bb"), entry("arel", "cc")]),
+    const spy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const classification = { permanent: 2, convergeable: 1 };
+    printClassificationBlock(
+      {
+        ...{ total: 3, matched: 3, inheritedMatched: 0, stale: [], redundant: [], scored: [] },
+        classification,
+      },
+      { red: "", yellow: "", dim: "", bold: "", reset: "" },
     );
-    expect(out).toContain("Unclassified by package: activerecord 2, arel 1");
-    expect(out).toContain("activerecord  aa.ts  aa");
-    expect(out).toContain("arel  cc.ts  cc");
-  });
-
-  it("elides names past --max-detail", () => {
-    const out = capture(summary([entry("arel", "aa"), entry("arel", "bb")]), 1);
-    expect(out).toContain("arel  aa.ts  aa");
-    expect(out).not.toContain("bb.ts");
-    expect(out).toContain("… +1 more");
-  });
-});
-
-describe("gateUnclassified", () => {
-  const entry = (pkg: string, name: string): TaggedEntry => ({
-    package: pkg,
-    tsFile: `${name}.ts`,
-    name,
-    reason: "no claim",
-  });
-
-  const summary = (
-    unclassifiedEntries: TaggedEntry[],
-    stale: TaggedEntry[] = [],
-  ): TaggedSummary => ({
-    total: unclassifiedEntries.length + 3,
-    matched: unclassifiedEntries.length + 3,
-    inheritedMatched: 0,
-    stale,
-    redundant: [],
-    scored: [],
-    classification: {
-      permanent: 2,
-      convergeable: 1,
-      unclassified: unclassifiedEntries.length,
-      unclassifiedByPackage: {},
-      unclassifiedEntries,
-    },
-  });
-
-  it("passes when every tag states a claim", () => {
-    expect(gateUnclassified(summary([]))).toBeNull();
-  });
-
-  it("fails and names every unclassified tag — no ratchet, the gate is a hard 0", () => {
-    const message = gateUnclassified(summary([entry("activerecord", "aa"), entry("arel", "bb")]));
-    expect(message).toContain("2 @noRailsEquivalent tag(s) state no permanence claim");
-    expect(message).toContain("activerecord  aa.ts  aa");
-    expect(message).toContain("arel  bb.ts  bb");
-  });
-
-  it("names both tokens so the message says how to fix the tag", () => {
-    const message = gateUnclassified(summary([entry("arel", "aa")]));
-    expect(message).toContain("PERMANENT");
-    expect(message).toContain("CONVERGEABLE");
-  });
-
-  it("is independent of the stale gate — a tree failing both reports both", () => {
-    const tagged = summary([entry("arel", "aa")], [entry("activerecord", "bb")]);
-    expect(gateUnclassified(tagged)).toContain("arel  aa.ts  aa");
-    expect(gateStale(tagged)).toContain("activerecord  bb.ts  bb");
+    const printed = spy.mock.calls.flat().join("\n");
+    spy.mockRestore();
+    expect(printed).toContain("2 PERMANENT, 1 CONVERGEABLE");
   });
 });
 
@@ -4514,9 +4376,6 @@ describe("gateStale", () => {
     classification: {
       permanent: 3,
       convergeable: 0,
-      unclassified: 0,
-      unclassifiedByPackage: {},
-      unclassifiedEntries: [],
     },
   });
 
