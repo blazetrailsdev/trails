@@ -1,6 +1,5 @@
 import * as ts from "typescript-5";
 import { rubyMethodToTsIgnoringSkip, snakeToCamel } from "./conventions.js";
-import { File } from "./sibling.js";
 
 export type Conditions = Record<string, string[] | null>;
 
@@ -19,21 +18,15 @@ export const FILTER_MACROS: readonly string[] = ["", "prepend_", "append_", "ski
   (prefix) => ["before", "after", "around"].map((kind) => `${prefix}${kind}_action`),
 );
 
-const INLINE = "{ }";
 const CONDITIONS = ["only", "except", "if", "unless"];
 const PARAMS_READERS = ["require", "fetch", "get", "dig", "expect"];
 
 function unwrap(node: ts.Expression): ts.Expression {
-  if (
-    ts.isParenthesizedExpression(node) ||
-    ts.isAsExpression(node) ||
-    ts.isNonNullExpression(node) ||
-    ts.isSatisfiesExpression(node) ||
-    ts.isAwaitExpression(node)
-  ) {
-    return unwrap(node.expression);
-  }
-  return node;
+  const isWrapper = ts.isParenthesizedExpression(node) || ts.isAwaitExpression(node);
+  if (isWrapper || ts.isAssertionExpression(node)) return unwrap(node.expression);
+  return ts.isNonNullExpression(node) || ts.isSatisfiesExpression(node)
+    ? unwrap(node.expression)
+    : node;
 }
 
 function literal(node: ts.Expression | undefined): string | null {
@@ -77,7 +70,7 @@ function filtersOf(macro: string, call: ts.CallExpression, sf: ts.SourceFile): F
       if (/^[A-Z]/.test(constant)) names.push(constant);
       else conditions["**"] = null;
     } else {
-      names.push(INLINE);
+      names.push(ts.isSpreadElement(arg) ? "*" : "{ }");
     }
   }
   return (names.length === 0 ? [""] : names).map((name) => ({ macro, name, conditions }));
@@ -180,31 +173,30 @@ function isSameConditions(ruby: Conditions, port: Conditions): boolean {
   if (keys.sort().join() !== Object.keys(port).sort().join()) return false;
   return keys.every((key) => {
     const [names, ported] = [ruby[key], port[key]];
-    if (names === null || ported === null) return true;
+    if (names === null || ported === null) return names === ported;
     if (names.length !== ported.length) return false;
     return names.every((n) => ported.some((p) => isSameName(n, p)));
   });
 }
 
-export function matchFilters(ruby: readonly Filter[], port: readonly Filter[]): boolean[] {
+function matchEach<R, P>(ruby: readonly R[], port: readonly P[], isSame: (r: R, p: P) => boolean) {
   const left = [...port];
-  return ruby.map((filter) => {
-    const i = left.findIndex(
-      (ported) =>
-        ported.macro === snakeToCamel(filter.macro) &&
-        isSameCallback(filter.name, ported.name) &&
-        isSameConditions(filter.conditions, ported.conditions),
-    );
-    if (i !== -1) left.splice(i, 1);
-    return i !== -1;
+  return ruby.map((item) => {
+    const i = left.findIndex((ported) => isSame(item, ported));
+    return i !== -1 && left.splice(i, 1).length > 0;
   });
 }
 
-function isKeyMatch(pattern: string, key: string): boolean {
-  return File.fnmatch(pattern.replace(/[[\]{}]/g, "\\$&"), key);
+function isSameFilter(ruby: Filter, port: Filter): boolean {
+  if (snakeToCamel(ruby.macro) !== port.macro || !isSameCallback(ruby.name, port.name))
+    return false;
+  return isSameConditions(ruby.conditions, port.conditions);
 }
 
-export function isSameKey(ruby: string, port: string): boolean {
-  const [a, b] = [ruby, port].map((key) => snakeToCamel(key));
-  return a === b || isKeyMatch(a, b) || isKeyMatch(b, a);
+export function matchFilters(ruby: readonly Filter[], port: readonly Filter[]): boolean[] {
+  return matchEach(ruby, port, isSameFilter);
+}
+
+export function matchPermits(ruby: readonly { name: string }[], port: readonly string[]) {
+  return matchEach(ruby, port, (r, p) => snakeToCamel(r.name) === snakeToCamel(p));
 }

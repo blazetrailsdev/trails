@@ -53,8 +53,9 @@ Every item is counted in one level, by the path of its Rails file:
 | `tests`       | `test/**`, `spec/**`                                             |
 | `other`       | what no other level claims                                       |
 
-Only `.rb` files under `app/`, `lib/` and `test/`, and the templates under
-`app/views/`, are read so far, so the `schema`, `routes`, `gems` and `config` levels have no items yet and print `n/a`.
+Only `.rb` files under `app/`, `lib/` and `test/`, and the files the `views`
+level names, are read so far, so the `schema`, `routes`, `gems` and `config`
+levels have no items yet and print `n/a`.
 
 A level's `paths` replaces its globs; two levels that claim one file are an
 error. `floor` makes a run without `--json` exit 1 when the level's share is
@@ -85,28 +86,32 @@ The `after_action`, `around_action`, `skip_*`, `prepend_*` and `append_*` macros
 count too. `levels.controllers.filters` adds the app's own, by their Ruby names:
 `filters: ["rate_limit"]`. A block or lambda is printed as `{ }` as a callback and
 as `…` as a condition; its body is not compared. A list that is not written out
-(`permit(*KEYS)`, `only: ACTIONS`) matches any list in the same place.
+(`before_action(*CALLBACKS)`, `only: ACTIONS`, `permit(*KEYS)`) matches only
+another such list in the same place. A key that two methods permit has to be
+permitted twice.
 
 ## Views
 
-Each `.erb`, `.builder` and `.jbuilder` template under `app/views/` is one item,
+Each file the level's `paths` name, other than a `.rb` one, is one template,
 matched by its kebab-case path: `user_books/_side_bar.html.erb` is
-`user-books/_side-bar.html.tse` or `.ts`. A `.builder` or `.jbuilder` file may
-also keep its extension. `--level views` lists templates, partials, layouts and
-helpers under their own headings.
+`user-books/_side-bar.html.tse` or `.ts`. A `.builder`, `.jbuilder`, `.ruby`,
+`.html`, `.raw` or static file (`service_worker.js`) may keep its extension.
+`--level views` lists templates, partials, layouts and helpers under their own
+headings.
 
-A template that needs a gem trails has not ported, such as `.haml` or `.slim`, is
-`blocked` and names the gem, unless its `.tse` or `.ts` file exists.
+A template with no trails renderer, such as `.haml` or `.slim`, is `blocked` and
+names the gem it needs, unless its `.tse` or `.ts` file exists.
 `levels.views.extensions` maps an extension to the one the port uses:
 `extensions: { haml: "tse" }` counts those files as missing instead.
 
 ## Cache
 
 What is read from each Ruby and TypeScript file is kept, keyed by the file's
-content and the version of this tool, so a run parses only the files that
-changed. The cache is one file per app, in `parity-cache/app/` in the git
-directory (which worktrees share), or `tmp/cache/app-parity.json` in the trails
-app where there is no git directory. It is safe to delete.
+content and the versions of this tool, Ruby and Prism, so a run parses only the
+files that changed. Entries no run has used for 14 days are dropped. The cache is
+one file per app, in `parity-cache/app/` in the git directory (which worktrees
+share), or `tmp/cache/app-parity.json` in the trails app where there is no git
+directory. It is safe to delete.
 
 ## Methods and tests
 

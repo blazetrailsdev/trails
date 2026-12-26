@@ -94,9 +94,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const isMacro = (value: unknown): boolean => typeof value === "string" && /^[a-z_]\w*$/.test(value);
-
-const isExtension = (value: unknown): boolean => typeof value === "string" && /^\w+$/.test(value);
+const isWord = (value: unknown): boolean => typeof value === "string" && /^\w+$/.test(value);
 
 function checkKeys(at: string, what: string, value: unknown, known: readonly string[]): void {
   if (!isObject(value)) throw new ParityError(`${at} must be an object`);
@@ -125,17 +123,12 @@ function checkFloor(at: string, floor: unknown): void {
 
 function checkLevel(at: string, level: Level, config: LevelsConfig[Level]): void {
   checkKeys(at, "key", config, [...LEVEL_KEYS, ...LEVEL_TABLE[level].keys]);
-  const { paths, floor, exclude, disabled, filters, extensions } = config as Record<
-    string,
-    unknown
-  >;
-  if (filters !== undefined && !(Array.isArray(filters) && filters.every(isMacro))) {
+  const { paths, floor, exclude, disabled } = config as Record<string, unknown>;
+  const { filters = [], extensions = {} } = config as Record<string, unknown>;
+  if (!(Array.isArray(filters) && filters.every(isWord))) {
     throw new ParityError(`${at}.filters must be an array of macro names`);
   }
-  if (
-    extensions !== undefined &&
-    !(isObject(extensions) && Object.entries(extensions).flat().every(isExtension))
-  ) {
+  if (!(isObject(extensions) && Object.entries(extensions).flat().every(isWord))) {
     throw new ParityError(`${at}.extensions must map one extension to another, without dots`);
   }
   if (paths !== undefined && !(Array.isArray(paths) && paths.every((p) => typeof p === "string"))) {
@@ -211,12 +204,12 @@ export function resolveLevels(
   return result;
 }
 
+export function globOf(path: string): string {
+  return path.replace(/(^|\/)\*\*$/, "$1**/*");
+}
+
 export function isPathMatch(glob: string, file: string): boolean {
-  return File.fnmatch(
-    glob.replace(/(^|\/)\*\*$/, "$1**/*"),
-    file,
-    File.FNM_PATHNAME | File.FNM_EXTGLOB | File.FNM_DOTMATCH,
-  );
+  return File.fnmatch(globOf(glob), file, File.FNM_PATHNAME | File.FNM_EXTGLOB | File.FNM_DOTMATCH);
 }
 
 export function levelOf(file: string, levels: ResolvedLevels): Level {

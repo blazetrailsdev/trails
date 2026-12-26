@@ -219,6 +219,8 @@ describe("trails-parity", () => {
   skip_before_action :verify, if: -> { api? }
   around_action { |_, action| action.call }
   after_action AuditLog
+  before_action(*CALLBACKS)
+  before_action :audit, only: ACTIONS
   rate_limit to: 10, only: :create
   def index; end
   def show; end
@@ -229,7 +231,8 @@ describe("trails-parity", () => {
   private
     def book_params = params.require(:book).permit(:title, :sub_title, tags: [], meta: {}, author: [:name])
     def page_params = params.expect(page: [:body, notes: [[:text]]])
-    def shelf = params.require(:shelf).permit(*KEYS) + params.require(:user).permit(:name)
+    def shelf = params.require(:shelf).permit(*KEYS) + params.permit(*KEYS)
+    def again = params.require(:book).permit(:title)
     def set_book; end
 end
 `,
@@ -240,6 +243,8 @@ end
     this.skipBeforeAction(":verify", { if: () => this.isApi() });
     this.aroundAction(async (_, action) => action());
     this.afterAction(AuditLog);
+    this.beforeAction(...CALLBACKS);
+    this.beforeAction(":audit", { only: ["show"] });
     this.rateLimit({ to: 10, only: "create" });
   }
   index() {}
@@ -248,41 +253,27 @@ end
   private bookParams() {
     return (this.params.require("book") as Parameters).permit("title", { tags: [], meta: {}, author: ["name"] });
   }
-  shelf() { return [this.params.require("shelf").permit("a"), user.permit("name")]; }
+  shelf() { return [this.params.require("shelf").permit(...KEYS), this.params.permit("name"), book.permit(...KEYS)]; }
   private pageParams() { return this.params.expect({ page: ["body", { notes: [["text"]] }] }); }
 }
 `,
     };
     await withApp(files, { controllers: { filters: ["rate_limit"] } }, async (app) => {
       const [{ items }] = await compareApp(app, await extractRuby(app));
-      const found = Object.fromEntries(items.map((i) => [`${i.kind} ${i.name}`, i.status]));
-      expect(found).toEqual({
-        "action BooksController#index": "matched",
-        "action BooksController#show": "missing",
-        "action BooksController#bulk_edit": "matched",
-        "method BooksController#helper": "matched",
-        "method BooksController#secret": "missing",
-        "method BooksController#book_params": "matched",
-        "method BooksController#page_params": "matched",
-        "method BooksController#shelf": "matched",
-        "method BooksController#set_book": "missing",
-        "filter before_action :set_book, only: [show, bulk_edit]": "matched",
-        "filter before_action :check!, only: [show, bulk_edit]": "matched",
-        "filter before_action :set_user, except: [index], if: [signed_in?]": "missing",
-        "filter skip_before_action :verify, if: …": "matched",
-        "filter around_action { }": "matched",
-        "filter after_action AuditLog": "matched",
-        "filter rate_limit, only: [create]": "matched",
-        "permitted key permit book[title]": "matched",
-        "permitted key permit book[sub_title]": "missing",
-        "permitted key permit book[tags][]": "matched",
-        "permitted key permit book[meta]{}": "matched",
-        "permitted key permit book[author][name]": "matched",
-        "permitted key permit shelf[*]": "matched",
-        "permitted key permit user[name]": "matched",
-        "permitted key permit page[body]": "matched",
-        "permitted key permit page[notes][][text]": "matched",
-      });
+      const named = (status: string): string[] =>
+        items.filter((i) => i.status === status).map((i) => `${i.kind} ${i.name}`);
+      expect(named("missing")).toEqual([
+        "action BooksController#show",
+        "method BooksController#secret",
+        "method BooksController#again",
+        "method BooksController#set_book",
+        "filter before_action :set_user, except: [index], if: [signed_in?]",
+        "filter before_action :audit, only: …",
+        "permitted key permit book[sub_title]",
+        "permitted key permit *",
+        "permitted key permit book[title]",
+      ]);
+      expect(named("matched")).toHaveLength(20);
       const [bare] = await compareApp(app, await extractRuby({ ...app, levels: resolveLevels() }));
       expect(bare.items).toHaveLength(items.length - 1);
     });
@@ -291,13 +282,18 @@ end
   it.runIf(hasRuby)(
     "lists templates, partials, layouts and helpers of the views level",
     async () => {
+      const paths = ["app/views/**", "app/helpers/**", "app/components/**"];
       const lines = captured();
       const files = {
         "rails/app/views/user_books/show_all.html.erb": "",
         "rails/app/views/user_books/index.json.jbuilder": "",
         "rails/app/views/user_books/feed.atom.builder": "",
         "rails/app/views/user_books/old.html.haml": "",
-        "rails/app/views/user_books/logo.svg": "",
+        "rails/app/views/user_books/main_logo.svg": "",
+        "rails/app/views/user_books/doc.pdf.xyz": "",
+        "rails/app/components/nav_bar.html.erb": "",
+        "port/app/components/nav-bar.html.tse": "",
+        "port/app/views/user-books/main-logo.svg": "",
         "rails/app/views/user_books/_side_bar.turbo_stream.erb": "",
         "rails/app/views/layouts/application.html.erb": "",
         "rails/app/helpers/books_helper.rb": "module BooksHelper\n  def cover; end\nend\n",
@@ -306,14 +302,18 @@ end
         "port/app/views/user-books/_side-bar.turbo_stream.tse": "",
         "port/app/helpers/books-helper.ts": "export const BooksHelper = { cover() {} };",
       };
-      await withApp(files, {}, async (app) => {
+      await withApp(files, { views: { paths } }, async (app) => {
         await main(app, ["--level", "views"]);
         expect(lines.splice(0)).toEqual([
-          "app views: 4/7 (57.1%), 4/7 files ported, 1 of the rest blocked, 0 excluded",
-          "  templates: 2/4",
+          "app views: 6/10 (60.0%), 6/10 files ported, 2 of the rest blocked, 0 excluded",
+          "  templates: 4/7",
+          "  app/components/nav_bar.html.erb → app/components/nav-bar.html.tse: 1/1",
+          "  app/views/user_books/doc.pdf.xyz → (no TS file): 0/1",
+          "      - doc.pdf.xyz (app/views/user_books/doc.pdf.xyz:1) [blocked: trails has no renderer for it]",
           "  app/views/user_books/feed.atom.builder → (no TS file): 0/1",
           "      - feed.atom.builder (app/views/user_books/feed.atom.builder:1)",
           "  app/views/user_books/index.json.jbuilder → app/views/user-books/index.json.ts: 1/1",
+          "  app/views/user_books/main_logo.svg → app/views/user-books/main-logo.svg: 1/1",
           "  app/views/user_books/old.html.haml → (no TS file): 0/1",
           "      - old.html.haml (app/views/user_books/old.html.haml:1) [blocked: trails has no port of the haml gem]",
           "  app/views/user_books/show_all.html.erb → app/views/user-books/show-all.html.tse: 1/1",
@@ -328,14 +328,10 @@ end
         const levels = resolveLevels({ views: { extensions: { haml: "tse", erb: "vue" } } });
         await main({ ...app, levels }, ["--level", "views", "--json"]);
         const { views } = (JSON.parse(lines[0]) as { levels: { views: LevelReport } }).levels;
-        const missing = views.items.filter((i) => i.status !== "matched");
-        expect(missing.map((i) => `${i.name} ${i.status}`)).toEqual([
-          "application.html.erb missing",
-          "_side_bar.turbo_stream.erb missing",
-          "feed.atom.builder missing",
-          "old.html.haml missing",
-          "show_all.html.erb missing",
+        expect(views.items.filter((i) => i.status === "blocked").map((i) => i.name)).toEqual([
+          "doc.pdf.xyz",
         ]);
+        expect(views).toMatchObject({ matched: 3, total: 9 });
       });
     },
   );
@@ -369,6 +365,11 @@ end
       await write(dir, { "port/app/models/b.ts": "export class B { c() {} b() {} }" });
       expect(await run()).toEqual(["app/models/b.ts"]);
       expect(await run(resolveLevels({ controllers: { filters: ["audit"] } }))).toHaveLength(6);
+      const upgraded = await ExtractCache.open(app, "ruby 9");
+      expect(await extractRuby(app, upgraded)).toBeDefined();
+      expect(upgraded.parsed).toHaveLength(3);
+      await write(dir, { "rails/app/models/a.rb": files["rails/app/models/a.rb"] });
+      expect(await run()).toEqual([]);
       await write(dir, { "port/tmp/cache/app-parity.json": "{" });
       expect(await run()).toHaveLength(6);
     });

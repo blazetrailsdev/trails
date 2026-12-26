@@ -3,7 +3,9 @@ import { FILTER_MACROS } from "./controllers.js";
 import type { App } from "./load-config.js";
 import { Digest, Dir, File, getFs, getPath } from "./sibling.js";
 
-type Entry = [digest: string, extracted: unknown];
+type Entries = Record<string, [day: number, extracted: unknown]>;
+
+const KEPT_DAYS = 14;
 
 export function filterMacros(levels: App["levels"]): string[] {
   return [...new Set([...FILTER_MACROS, ...(levels.controllers.filters ?? [])])];
@@ -32,32 +34,36 @@ export async function cacheFile(tsRoot: string): Promise<string> {
   }
 }
 
-async function extractorVersion(macros: readonly string[]): Promise<string> {
+async function extractorVersion(...versions: unknown[]): Promise<string> {
   const { dirname } = import.meta;
   const files = (await Dir.globAsync("**/*.{ts,rb}", 0, { base: dirname })).sort();
   const sources = await Promise.all(files.map((f) => File.readAsync(File.join(dirname, f))));
-  return Digest.SHA1.hexdigest(JSON.stringify([ts.version, macros, files, sources]));
+  return Digest.SHA1.hexdigest(JSON.stringify([ts.version, versions, files, sources]));
+}
+
+async function readEntries(file: string): Promise<Entries> {
+  try {
+    return (JSON.parse(await File.readAsync(file)) as Entries | null) ?? {};
+  } catch {
+    return {};
+  }
 }
 
 export class ExtractCache {
   readonly parsed: string[] = [];
-  readonly #used: Record<string, Entry> = {};
+  readonly #used: Entries = {};
 
   constructor(
     private readonly file: string | null = null,
     private readonly version = "",
-    private readonly saved: Record<string, Entry> = {},
+    private readonly saved: Entries = {},
+    private readonly today = Math.floor(Date.now() / 86_400_000),
   ) {}
 
-  static async open(app: Pick<App, "tsRoot" | "levels">): Promise<ExtractCache> {
-    const version = await extractorVersion(filterMacros(app.levels));
+  static async open(app: Pick<App, "tsRoot" | "levels">, ruby = ""): Promise<ExtractCache> {
+    const version = await extractorVersion(ruby, filterMacros(app.levels));
     const file = await cacheFile(app.tsRoot);
-    try {
-      const saved = JSON.parse(await File.readAsync(file)) as Record<string, Entry> | null;
-      return new ExtractCache(file, version, saved ?? {});
-    } catch {
-      return new ExtractCache(file, version);
-    }
+    return new ExtractCache(file, version, await readEntries(file));
   }
 
   async fetch<T>(
@@ -65,26 +71,19 @@ export class ExtractCache {
     sources: Readonly<Record<string, string>>,
     parse: (missed: Record<string, string>) => Promise<Record<string, T>> | Record<string, T>,
   ): Promise<Record<string, T>> {
+    const found: Record<string, T> = {};
     const missed: Record<string, string> = {};
+    const keyOf = (file: string): string =>
+      Digest.SHA1.hexdigest([this.version, side, file, sources[file]].join("\0"));
     for (const [file, source] of Object.entries(sources)) {
-      const digest = Digest.SHA1.hexdigest(`${this.version}\0${source}`);
-      const key = `${side}:${file}`;
-      this.#used[key] = [digest, null];
-      if (Object.hasOwn(this.saved, key) && this.saved[key][0] === digest) {
-        this.#used[key] = this.saved[key];
-      } else {
-        missed[file] = source;
-      }
+      const key = keyOf(file);
+      if (Object.hasOwn(this.saved, key)) found[file] = this.saved[key][1] as T;
+      else missed[file] = source;
     }
-    if (Object.keys(missed).length > 0) {
-      for (const [file, extracted] of Object.entries(await parse(missed))) {
-        this.parsed.push(file);
-        this.#used[`${side}:${file}`][1] = extracted;
-      }
-    }
-    return Object.fromEntries(
-      Object.keys(sources).map((file) => [file, this.#used[`${side}:${file}`][1] as T]),
-    );
+    if (Object.keys(missed).length > 0) Object.assign(found, await parse(missed));
+    this.parsed.push(...Object.keys(missed));
+    for (const file of Object.keys(sources)) this.#used[keyOf(file)] = [this.today, found[file]];
+    return found;
   }
 
   async fetchTs<T>(file: string, source: string, parse: () => T): Promise<T> {
@@ -93,12 +92,15 @@ export class ExtractCache {
 
   async save(): Promise<void> {
     if (this.file === null) return;
-    const isSame = Object.keys(this.saved).length === Object.keys(this.#used).length;
-    if (isSame && this.parsed.length === 0) return;
+    if (Object.keys(this.#used).every((key) => this.saved[key]?.[0] === this.today)) return;
+    const others = Object.entries(await readEntries(this.file)).filter(
+      ([, [day]]) => day > this.today - KEPT_DAYS,
+    );
     const partial = `${this.file}.${crypto.randomUUID()}.tmp`;
     try {
       await getFs().mkdir?.(getPath().dirname(this.file), { recursive: true });
-      await File.writeAsync(partial, JSON.stringify(this.#used));
+      const entries: Entries = { ...Object.fromEntries(others), ...this.#used };
+      await File.writeAsync(partial, JSON.stringify(entries));
       await File.renameAsync(partial, this.file);
     } catch {
       await File.deleteAsync(partial).catch(() => {});

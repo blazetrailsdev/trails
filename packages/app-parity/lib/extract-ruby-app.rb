@@ -144,6 +144,7 @@ class AppVisitor < Prism::Visitor
     case arg
     when Prism::SymbolNode, Prism::StringNode then ":#{arg.unescaped}"
     when Prism::ConstantReadNode, Prism::ConstantPathNode then arg.slice
+    when Prism::SplatNode then "*"
     else "{ }"
     end
   end

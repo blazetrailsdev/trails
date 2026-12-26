@@ -2,8 +2,8 @@ import * as ts from "typescript-5";
 import { SURFACES, type Surface } from "./config.js";
 import {
   filterName,
-  isSameKey,
   matchFilters,
+  matchPermits,
   tsFilters,
   type Filter,
   type TsFilters,
@@ -71,7 +71,7 @@ export interface ItemResult {
   line: number;
   status: "matched" | "missing" | "skipped" | "blocked";
   kind?: Kind;
-  gem?: string;
+  blocked?: string;
   interpolated?: boolean;
 }
 
@@ -213,6 +213,7 @@ function tsTests(source: string, tsFile: string): TsTests {
 function controllerItems(info: RubyFile, port: TsFilters): ItemResult[] {
   const { filters = [], permits = [] } = info;
   const matched = matchFilters(filters, port.filters);
+  const permitted = matchPermits(permits, port.permits);
   return [
     ...filters.map((filter, i): ItemResult => ({
       name: filterName(filter),
@@ -220,11 +221,11 @@ function controllerItems(info: RubyFile, port: TsFilters): ItemResult[] {
       kind: "filter",
       status: matched[i] ? "matched" : "missing",
     })),
-    ...permits.map(({ name, line }): ItemResult => ({
+    ...permits.map(({ name, line }, i): ItemResult => ({
       name: `permit ${name}`,
       line,
       kind: "permitted key",
-      status: port.permits.some((p) => isSameKey(name, p)) ? "matched" : "missing",
+      status: permitted[i] ? "matched" : "missing",
     })),
   ];
 }
@@ -314,10 +315,9 @@ export async function compareApp(
   return results;
 }
 
-const LOAD_EXTRACTOR = [
+const RUBY_CHECK = [
   'abort "ruby >= 3.3 is needed, this is #{RUBY_VERSION}" if (RUBY_VERSION.split(".").map(&:to_i) <=> [3, 3]) < 0',
   'begin; require "prism"; rescue LoadError; abort "the prism gem is needed: gem install prism"; end',
-  "load ARGV.shift",
 ].join("; ");
 
 export async function extractRuby(
@@ -327,29 +327,20 @@ export async function extractRuby(
 ): Promise<Record<string, RubyFile>> {
   const files = (await Dir.globAsync("{app,lib,test}/**/*.rb", 0, { base: rubyRoot })).sort();
   const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
-  return cache.fetch("ruby", Object.fromEntries(files.map((f, i) => [f, sources[i]])), (missed) =>
-    parseRuby(missed, filterMacros(levels), ruby),
-  );
+  const args = [File.join(import.meta.dirname, "extract-ruby-app.rb"), ...filterMacros(levels)];
+  const parse = async (missed: Record<string, string>): Promise<Record<string, RubyFile>> =>
+    JSON.parse(await runRuby(ruby, "load ARGV.shift", args, JSON.stringify(missed)));
+  return cache.fetch("ruby", Object.fromEntries(files.map((f, i) => [f, sources[i]])), parse);
 }
 
-async function parseRuby(
-  sources: Record<string, string>,
-  macros: readonly string[],
-  ruby: string,
-): Promise<Record<string, RubyFile>> {
-  const extractor = File.join(import.meta.dirname, "extract-ruby-app.rb");
-  const [out, err, status] = await Open3.capture3(
-    ruby,
-    "-e",
-    LOAD_EXTRACTOR,
-    extractor,
-    ...macros,
-    { stdinData: JSON.stringify(sources) },
-  ).catch((error: Error) => {
+async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {
+  const [out, err, status] = await Open3.capture3(ruby, "-e", `${RUBY_CHECK}; ${script}`, ...args, {
+    stdinData,
+  }).catch((error: Error) => {
     throw new ParityError(`ruby >= 3.3 is needed to read the Rails app: ${error.message}`);
   });
   if (!status.isSuccess()) throw new ParityError(err.trim());
-  return JSON.parse(String(out)) as Record<string, RubyFile>;
+  return String(out);
 }
 
 function flagValue(args: string[], flag: string): number | undefined {
@@ -425,7 +416,8 @@ export async function main(app: App, args: string[]): Promise<number> {
   if (!(await File.isDirectoryAsync(app.rubyRoot))) {
     throw new ParityError(`the Rails app ${app.rubyRoot} is not a directory`);
   }
-  const cache = await ExtractCache.open(app);
+  const versions = await runRuby("ruby", "print RUBY_DESCRIPTION, Prism::VERSION", []);
+  const cache = await ExtractCache.open(app, versions);
   const rubyFiles = await extractRuby(app, cache);
   for (const rubyFile of Object.keys(rubyFiles)) levelOf(rubyFile, levels);
   const results = [...(await compareApp(app, rubyFiles, cache)), ...(await compareTemplates(app))];

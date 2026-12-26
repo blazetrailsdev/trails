@@ -1,32 +1,33 @@
 import type { FileResult, ItemResult, Kind } from "./app-compare.js";
 import { rubyFileToTs } from "./conventions.js";
+import { globOf } from "./levels.js";
 import type { App } from "./load-config.js";
 import { Dir, File } from "./sibling.js";
 
-const TEMPLATE_EXTENSIONS: Readonly<Record<string, readonly string[]>> = {
-  erb: ["tse", "ts"],
-  builder: ["builder", "tse", "ts"],
-  jbuilder: ["jbuilder", "tse", "ts"],
-};
+const HANDLERS = ["builder", "html", "jbuilder", "raw", "ruby"];
 
-export const UNRENDERED_GEMS: Readonly<Record<string, string>> = {
+const FORMATS =
+  /^(x?html|text|txt|js|css|ics|csv|vcf|vtt|md|markdown|png|jpe?g|gif|bmp|tiff?|svg|webp|pdf|xml|rss|atom|ya?ml|json|mpe?g|mp[34]|ogg|m4a|webm|otf|ttf|woff2?|zip|gz|)$/;
+
+const GEMS: Readonly<Record<string, string>> = {
+  arb: "arbre",
   haml: "haml",
+  jb: "jb",
+  liquid: "liquid",
+  prawn: "prawn-rails",
   rabl: "rabl",
   slim: "slim",
 };
 
-export function templateToTs(
-  template: string,
-  extensions: Readonly<Record<string, string>> = {},
-): string[] {
-  const [, prefix, name, formats] = /^(_?)([^.+]*)(.*)\.[^.]*$/.exec(File.basename(template))!;
+function templateToTs(template: string, extensions: Readonly<Record<string, string>>): string[] {
   const ext = File.extname(template).slice(1);
+  const [, prefix, name, formats] = /^(_?)([^.+]*)(.*)$/.exec(File.basename(template, `.${ext}`))!;
   const path = rubyFileToTs(File.join(File.dirname(template), `${name}.rb`));
   const stem = File.join(File.dirname(path), `${prefix}${File.basename(path, ".ts")}${formats}`);
-  const ported = Object.hasOwn(extensions, ext)
-    ? [extensions[ext], "ts"]
-    : (TEMPLATE_EXTENSIONS[ext] ?? ["tse", "ts"]);
-  return ported.map((e) => `${stem}.${e}`);
+  if (Object.hasOwn(extensions, ext)) return [`${stem}.${extensions[ext]}`, `${stem}.ts`];
+  const kept = ext === "" ? stem : `${stem}.${ext}`;
+  if (FORMATS.test(ext)) return [kept, `${kept}.tse`, `${kept}.ts`];
+  return [...(HANDLERS.includes(ext) ? [kept] : []), `${stem}.tse`, `${stem}.ts`];
 }
 
 function kindOf(template: string): Kind {
@@ -34,18 +35,16 @@ function kindOf(template: string): Kind {
   return template.startsWith("app/views/layouts/") ? "layout" : "template";
 }
 
-export async function compareTemplates({
-  rubyRoot,
-  tsRoot,
-  levels,
-}: Pick<App, "rubyRoot" | "tsRoot" | "levels">): Promise<FileResult[]> {
+export async function compareTemplates(app: Omit<App, "name">): Promise<FileResult[]> {
+  const { rubyRoot, tsRoot, levels } = app;
   const { extensions = {} } = levels.views;
-  const known = [TEMPLATE_EXTENSIONS, UNRENDERED_GEMS, extensions];
-  const files = await Dir.globAsync("app/views/**/*", 0, { base: rubyRoot });
+  const found = await Promise.all(
+    levels.views.paths.map((glob) => Dir.globAsync(globOf(glob), 0, { base: rubyRoot })),
+  );
   const results: FileResult[] = [];
-  for (const rubyFile of files.sort()) {
+  for (const rubyFile of [...new Set(found.flat())].sort()) {
     const ext = File.extname(rubyFile).slice(1);
-    if (!known.some((table) => Object.hasOwn(table, ext))) continue;
+    if (ext === "rb" || !(await File.isFileAsync(File.join(rubyRoot, rubyFile)))) continue;
     let tsFile: string | null = null;
     for (const file of templateToTs(rubyFile, extensions)) {
       if (await File.isExistAsync(File.join(tsRoot, file))) {
@@ -59,9 +58,10 @@ export async function compareTemplates({
       kind: kindOf(rubyFile),
       status: tsFile === null ? "missing" : "matched",
     };
-    if (tsFile === null && Object.hasOwn(UNRENDERED_GEMS, ext) && !Object.hasOwn(extensions, ext)) {
+    const isRendered = ["erb", ...HANDLERS, ...Object.keys(extensions)].includes(ext);
+    if (tsFile === null && !isRendered && !FORMATS.test(ext)) {
       item.status = "blocked";
-      item.gem = UNRENDERED_GEMS[ext];
+      item.blocked = GEMS[ext] ? `port of the ${GEMS[ext]} gem` : "renderer for it";
     }
     results.push({ rubyFile, tsFile, surface: "api", items: [item], extra: [] });
   }
