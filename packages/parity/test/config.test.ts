@@ -199,11 +199,11 @@ describe("package sources and marks", () => {
 const HELD: Record<string, [Iterable<string>, string]> = {
   inlinedFromBucket: [
     INLINED_FROM_PACKAGES,
-    "arel csshttprequest flipper rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail",
+    "arel csshttprequest flipper kaminari rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail",
   ],
   testGates: [
     GATE_ENFORCED_PACKAGES,
-    "activerecord redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail",
+    "activerecord kaminari redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail",
   ],
   armThrow: [
     ARM_THROW,
@@ -211,7 +211,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      actionview activemodel activerecord activerecord-test-support activesupport arel
      auth-sanitizer bcrypt connection-pool controller-testing crass csshttprequest dalli
      devise devise-i18n devise-invitable devise-passwordless devise-security devise-two-factor
-     did-you-mean flipper globalid hashie i18n letter-opener letter-opener-web lines lograge
+     did-you-mean flipper globalid hashie i18n kaminari letter-opener letter-opener-web lines lograge
      logstash-event mysql2 oauth2 omniauth omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pg pundit rack rack-attack rack-contrib
      rack-openid rack-session rack-test rack-timeout rails-email-validator redis redis-client responders
@@ -222,7 +222,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
     PARAM_NAMES,
     `abstractcontroller actioncable actioncontroller actiondispatch actionview activemodel
      activerecord activesupport arel bcrypt builder chronic connection-pool csshttprequest
-     did-you-mean et-orbi flipper fugit globalid listen marcel mini-magick raabro rack rack-contrib
+     did-you-mean et-orbi flipper fugit globalid kaminari listen marcel mini-magick raabro rack rack-contrib
      rails-dom-testing redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail trailties useragent zeitwerk`,
   ],
   extraSurface: [
@@ -231,7 +231,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      actionview activemodel activerecord arel auth-sanitizer autolink bcrypt builder chronic
      connection-pool controller-testing crass csshttprequest dalli devise devise-i18n
      devise-invitable devise-passwordless devise-security devise-two-factor did-you-mean
-     et-orbi flipper fugit globalid hashie i18n letter-opener letter-opener-web lines listen lograge
+     et-orbi flipper fugit globalid hashie i18n kaminari letter-opener letter-opener-web lines listen lograge
      logstash-event marcel mini-magick oauth2 omniauth omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pg pundit raabro rack rack-attack rack-cache
      rack-contrib rack-openid rack-session rack-test rack-timeout rackup rails-dom-testing
@@ -243,7 +243,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
     `actioncable actioncontroller actiondispatch actionview activejob activerecord
      activesupport auth-sanitizer connection-pool controller-testing crass csshttprequest
      dalli devise devise-i18n devise-invitable devise-passwordless devise-security
-     devise-two-factor flipper hashie i18n letter-opener letter-opener-web lines lograge
+     devise-two-factor flipper hashie i18n kaminari letter-opener letter-opener-web lines lograge
      logstash-event oauth2 omniauth omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pundit rack rack-attack rack-contrib
      rack-openid rack-test rack-timeout rails-email-validator redis redis-client responders rotp sanitize

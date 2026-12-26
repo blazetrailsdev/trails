@@ -1,10 +1,11 @@
+import type { Socket } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConnectionManager, type Client, type MemjsServer } from "@blazetrails/dalli";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { getEnv } from "../../../lib/environment.js";
 import { MemCacheStore } from "../../../lib/cache/mem-cache-store.js";
 
-type Server = MemjsServer & { error(err: Error): void };
+type Server = MemjsServer & { _socket: Socket };
 type Ring = { servers: { isAlive(): Promise<boolean> }[] };
 
 const MEMCACHE_SERVERS = getEnv("MEMCACHE_SERVERS") ?? "localhost:11211";
@@ -17,16 +18,15 @@ function ring(cache: MemCacheStore): Ring {
   return (client(cache) as unknown as { ring(): Ring }).ring();
 }
 
-function onEachSocket(write: (this: Server, original: Server["write"], request: Buffer) => void) {
+function onEachSocket(write: (this: Server, original: () => boolean) => boolean) {
   const open = ConnectionManager.prototype.memcachedSocket;
   vi.spyOn(ConnectionManager.prototype, "memcachedSocket").mockImplementation(async function (
     this: ConnectionManager,
   ) {
     const sock = (await open.call(this)) as Server;
-    const original = sock.write.bind(sock);
-    sock.write = function (this: Server, request: Buffer) {
-      write.call(this, original, request);
-    };
+    const socket = sock._socket;
+    const original = socket.write.bind(socket) as (...args: unknown[]) => boolean;
+    socket.write = (...args: unknown[]) => write.call(sock, () => original(...args));
     return sock;
   });
 }
@@ -46,13 +46,13 @@ describe("MemCacheStore read_multi", () => {
     await client(cache).close();
 
     let dropped = false;
-    onEachSocket(function (original, request) {
+    onEachSocket(function (original) {
       if (!dropped) {
         dropped = true;
         this.error(new Error("ECONNRESET"));
-        return;
+        return false;
       }
-      original(request);
+      return original();
     });
 
     expect(await cache.readMulti("a", "b")).toEqual(
@@ -77,6 +77,7 @@ describe("MemCacheStore read_multi", () => {
     onEachSocket(function () {
       writes++;
       this.error(new Error("ECONNRESET"));
+      return false;
     });
 
     expect(await cache.readMulti("a", "b")).toEqual(new Map());

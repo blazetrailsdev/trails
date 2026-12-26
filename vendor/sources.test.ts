@@ -296,6 +296,7 @@ describe("vendor/sources.ts", () => {
       "responders",
       "geared-pagination",
       "pagy",
+      "kaminari",
       "orm-adapter",
       "devise",
       "devise-i18n",

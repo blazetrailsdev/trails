@@ -1,0 +1,12 @@
+<%# Link to the "Next" page
+  - available local variables
+    url:           url to the next page
+    currentPage:   a page object for the currently displayed page
+    totalPages:    total number of pages
+    perPage:       number of items to fetch per page
+    remote:        data-remote
+    data:          data-* attributes
+-%>
+<span class="next">
+  <%= linkToUnless(currentPage.isLast(), raw(t("views.pagination.next")), url, { rel: "next", remote, data }) %>
+</span>

@@ -1,4 +1,5 @@
 import { fetchImage } from "./app-image.ts";
+import { FAILED_IMPORT } from "./failed-import.ts";
 import type { Legacy, Params, Request, Shape } from "./sqlite-worker.ts";
 
 export type Storage = "opfs" | "holder" | "starter" | "memory";
@@ -25,17 +26,35 @@ function connect(worker: Worker) {
       reject(Object.assign(new Error(message), { code: "ERR_INTERNAL_SQLITE_ERROR" }));
     }
   };
-  worker.onerror = (event) => {
-    event.preventDefault();
-    for (const [, reject] of answers.values())
-      reject(new Error(event.message || WORKER_NOT_LOADED));
+  const refuse = (message: string) => {
+    for (const [, reject] of answers.values()) reject(new Error(message));
     answers.clear();
   };
-  return <T>(request: Request, transfer: Transferable[] = []): Promise<T> =>
+  worker.onerror = (event) => {
+    event.preventDefault();
+    refuse(event.message || WORKER_NOT_LOADED);
+  };
+  const ask = <T>(request: Request, transfer: Transferable[] = []): Promise<T> =>
     new Promise((resolve, reject) => {
       answers.set(++asked, [resolve as (value: unknown) => void, reject]);
       worker.postMessage({ id: asked, request }, transfer);
     });
+  const stop = () => {
+    worker.terminate();
+    refuse(WORKER_NOT_LOADED);
+  };
+  return { worker, ask, stop };
+}
+
+function startWorker() {
+  const worker = new Worker(new URL("./sqlite-worker-entry.ts", import.meta.url), {
+    type: "module",
+  });
+  return connect(worker);
+}
+
+function isDropped(e: unknown): boolean {
+  return e instanceof Error && (e.message === WORKER_NOT_LOADED || FAILED_IMPORT.test(e.message));
 }
 
 function result(found: Result) {
@@ -55,7 +74,7 @@ function result(found: Result) {
   };
 }
 
-function workerShim(ask: ReturnType<typeof connect>) {
+function workerShim(ask: ReturnType<typeof connect>["ask"]) {
   const run = async (sql: string, params: Params | undefined, shape: Shape) =>
     result(await ask<Result>({ op: "run", sql, params, shape }));
   const database = {
@@ -141,18 +160,18 @@ export async function openSqlite(
   }
   if (!owner) return fallback();
   for (let attempt = 1; ; attempt++) {
-    const worker = new Worker(new URL("./sqlite-worker.ts", import.meta.url), { type: "module" });
-    const ask = connect(worker);
+    const { worker, ask } = startWorker();
     try {
       await ask({ op: "open", app, starter, starters, legacy });
     } catch (e) {
       worker.terminate();
       if (e instanceof Error && /^(there is no app named|could not fetch) /.test(e.message))
         throw e;
-      if (e instanceof Error && e.message === WORKER_NOT_LOADED && attempt < WORKER_ATTEMPTS) {
+      if (isDropped(e) && attempt < WORKER_ATTEMPTS) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
         continue;
       }
+      if (e instanceof Error && FAILED_IMPORT.test(e.message)) throw e;
       console.warn("This tab could not open its saved database, and runs on a copy of it:", e);
       return fallback();
     }
@@ -162,9 +181,20 @@ export async function openSqlite(
 }
 
 export function appsClient(starters: Record<string, string>) {
-  const worker = new Worker(new URL("./sqlite-worker.ts", import.meta.url), { type: "module" });
-  addEventListener("pagehide", () => worker.terminate());
-  const ask = connect(worker);
-  return (request: Request) =>
-    ask<unknown>(request.op === "apps" ? { ...request, starters } : request);
+  let running: ReturnType<typeof startWorker> | null = null;
+  addEventListener("pagehide", () => running?.worker.terminate());
+  return async (request: Request) => {
+    for (let attempt = 1; ; attempt++) {
+      const used = (running ??= startWorker());
+      try {
+        return await used.ask<unknown>(request.op === "apps" ? { ...request, starters } : request);
+      } catch (e) {
+        if (!isDropped(e)) throw e;
+        used.stop();
+        if (running === used) running = null;
+        if (attempt === WORKER_ATTEMPTS) throw e;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+    }
+  };
 }

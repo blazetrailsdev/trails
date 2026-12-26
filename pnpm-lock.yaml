@@ -2471,6 +2471,49 @@ importers:
         specifier: 26.6.12
         version: 26.6.12
 
+  packages/kaminari:
+    dependencies:
+      '@blazetrails/actionview':
+        specifier: workspace:*
+        version: link:../actionview
+      '@blazetrails/activerecord':
+        specifier: workspace:*
+        version: link:../activerecord
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/arel':
+        specifier: workspace:*
+        version: link:../arel
+      '@blazetrails/rack':
+        specifier: workspace:*
+        version: link:../rack
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
+    devDependencies:
+      '@blazetrails/actionpack':
+        specifier: workspace:*
+        version: link:../actionpack
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+      '@types/jsdom':
+        specifier: 28.0.1
+        version: 28.0.1
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      jsdom:
+        specifier: 29.1.1
+        version: 29.1.1(@noble/hashes@2.5.1)
+
   packages/letter-opener:
     dependencies:
       '@blazetrails/activesupport':
@@ -3137,13 +3180,13 @@ importers:
       typescript-6:
         specifier: npm:typescript@6.0.3
         version: typescript@6.0.3
-      yaml:
-        specifier: ^2.8.3
-        version: 2.9.1
     devDependencies:
       eslint:
         specifier: ^10.17.0
         version: 10.17.0(jiti@2.6.1)(supports-color@10.2.2)
+      yaml:
+        specifier: ^2.8.3
+        version: 2.9.1
     optionalDependencies:
       better-sqlite3:
         specifier: ^13.0.3
@@ -4766,6 +4809,9 @@ importers:
       '@blazetrails/jwt':
         specifier: workspace:*
         version: link:../../packages/jwt
+      '@blazetrails/kaminari':
+        specifier: workspace:*
+        version: link:../../packages/kaminari
       '@blazetrails/letter-opener':
         specifier: workspace:*
         version: link:../../packages/letter-opener
@@ -12070,7 +12116,6 @@ snapshots:
   '@exodus/bytes@1.15.0(@noble/hashes@2.5.1)':
     optionalDependencies:
       '@noble/hashes': 2.5.1
-    optional: true
 
   '@expo/cli@58.1.21(@expo/dom-webview@58.0.2)(expo-constants@58.0.16(expo@58.0.26)(react-native@0.88.2(@babel/core@7.29.0(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(supports-color@8.1.1))(expo-font@58.0.12(expo@58.0.26)(react-native@0.88.2(@babel/core@7.29.0(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1))(expo@58.0.26)(react-native@0.88.2(@babel/core@7.29.0(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)(supports-color@8.1.1)(typescript@7.1.1-rc(patch_hash=b0cc6a53462839f5c736431a258a457856e53bab9673c27767d9ab62eda7da47))':
     dependencies:
@@ -14688,7 +14733,6 @@ snapshots:
       whatwg-url: 16.0.1(@noble/hashes@2.5.1)
     transitivePeerDependencies:
       - '@noble/hashes'
-    optional: true
 
   debug@2.6.9(supports-color@8.1.1):
     dependencies:
@@ -15644,7 +15688,6 @@ snapshots:
       '@exodus/bytes': 1.15.0(@noble/hashes@2.5.1)
     transitivePeerDependencies:
       - '@noble/hashes'
-    optional: true
 
   html-void-elements@3.0.0: {}
 
@@ -15864,7 +15907,6 @@ snapshots:
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - '@noble/hashes'
-    optional: true
 
   jsesc@3.1.0: {}
 
@@ -17864,7 +17906,6 @@ snapshots:
       webidl-conversions: 8.0.1
     transitivePeerDependencies:
       - '@noble/hashes'
-    optional: true
 
   whatwg-url@5.0.0:
     dependencies:

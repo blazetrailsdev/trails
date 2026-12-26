@@ -1676,6 +1676,7 @@ export default defineConfig(
       "packages/mysql2/**/*.{ts,tsx,mts,cts}",
       "packages/nokogiri/**/*.{ts,tsx,mts,cts}",
       "packages/pagy/**/*.{ts,tsx,mts,cts}",
+      "packages/kaminari/**/*.{ts,tsx,mts,cts}",
       "packages/pundit/**/*.{ts,tsx,mts,cts}",
       "packages/rotp/**/*.{ts,tsx,mts,cts}",
       "packages/state-machines/**/*.{ts,tsx,mts,cts}",

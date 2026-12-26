@@ -280,8 +280,8 @@ describe("command modules", () => {
     expect(Commands).not.toHaveProperty("unknownCommand");
   });
 
-  it("raises CannotDistribute for keys on different nodes", () => {
-    const r = new Distributed(["redis://127.0.0.1:1/0", "redis://127.0.0.1:2/0"]);
+  it("raises CannotDistribute for keys on different nodes", async () => {
+    const r = await Distributed.new(["redis://127.0.0.1:1/0", "redis://127.0.0.1:2/0"]);
     for (const block of [
       () => r.zmpop("a", "b"),
       () => r.zintercard("a", "b", { limit: 1 }),
@@ -454,7 +454,7 @@ describe("command modules", () => {
   it.each(["zinterstore", "zunionstore", "zdiffstore"] as const)(
     "Distributed#%s takes splat keys or one array and forwards its options",
     async (name) => {
-      const r = new Distributed(["redis://127.0.0.1:1/0"]);
+      const r = await Distributed.new(["redis://127.0.0.1:1/0"]);
       const store = vi.spyOn(r.nodes[0], name).mockResolvedValue(1);
       const options = { weights: [2, 1] };
       expect(await r[name]("{t}d", "{t}a", "{t}b", options)).toBe(1);
@@ -474,7 +474,7 @@ describe("command modules", () => {
     ["zintercard", (r) => r.zintercard("a", "b", bogus)],
     ["zmpop", (r) => r.zmpop("a", "b", bogus)],
   ])("Distributed#%s raises on an unknown keyword", async (_name, block) => {
-    const r = new Distributed(["redis://127.0.0.1:1/0", "redis://127.0.0.1:2/0"]);
+    const r = await Distributed.new(["redis://127.0.0.1:1/0", "redis://127.0.0.1:2/0"]);
     await expect(async () => block(r)).rejects.toThrow(
       new ArgumentError("unknown keyword: :bogus"),
     );
@@ -484,8 +484,8 @@ describe("command modules", () => {
     ["hsetex", (r) => r.hsetex("k", "a", 1, bogus)],
     ["bitcount", (r) => r.bitcount("k", 0, -1, bogus)],
     ["arinfo", (r) => r.arinfo("k", bogus)],
-  ])("Distributed#%s binds its keywords before it picks a node", (_name, block) => {
-    const r = new Distributed(["redis://127.0.0.1:1/0"]);
+  ])("Distributed#%s binds its keywords before it picks a node", async (_name, block) => {
+    const r = await Distributed.new(["redis://127.0.0.1:1/0"]);
     const nodeFor = vi.spyOn(r, "nodeFor");
     expect(() => block(r)).toThrow(new ArgumentError("unknown keyword: :bogus"));
     expect(nodeFor).not.toHaveBeenCalled();

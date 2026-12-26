@@ -1,6 +1,7 @@
 import * as ts from "typescript-5";
-import { SURFACES, type Surface } from "./config.js";
+import { DEFAULT_SURFACES, SURFACES, type Surface } from "./config.js";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
+import { compareGems, reportGems } from "./deps.js";
 import { LEVELS, isSurfaceDisabled, levelOf, type Level, type ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
@@ -41,9 +42,17 @@ export interface RubyMethod {
   line: number;
 }
 
-interface RubyFile {
+export interface RubyMacro {
+  macro: string;
+  name: string;
+  options: Record<string, unknown>;
+  line: number;
+}
+
+export interface RubyFile {
   methods: RubyMethod[];
   tests: RubyTest[];
+  models?: Record<string, RubyMacro[]>;
 }
 
 export interface ItemResult {
@@ -284,14 +293,15 @@ function flagValue(args: string[], flag: string): number | undefined {
   return value;
 }
 
-function surfacesFor(args: string[]): readonly Surface[] {
+function surfacesFor(app: App, args: string[]): readonly Surface[] {
   const named = args.filter((a, i) => !a.startsWith("-") && !VALUE_OPTIONS.includes(args[i - 1]));
   for (const name of named) {
     if (!SURFACES.some((s) => s === name)) {
       throw new ParityError(`unknown surface ${name}; known: ${SURFACES.join(", ")}`);
     }
   }
-  return named.length === 0 ? SURFACES : SURFACES.filter((s) => named.includes(s));
+  if (named.length > 0) return SURFACES.filter((s) => named.includes(s));
+  return app.surfaces?.includes("deps") ? SURFACES : DEFAULT_SURFACES;
 }
 
 function levelFor(args: string[]): Level | undefined {
@@ -308,13 +318,13 @@ function floorsFor(
   surfaces: readonly Surface[],
   levels: ResolvedLevels,
   args: string[],
-): Record<Surface, number | undefined> {
+): Partial<Record<Surface, number>> {
   const unknown = args.find((a) => a.startsWith("-") && !OPTIONS.includes(a));
   if (unknown !== undefined) {
     throw new ParityError(`unknown option ${unknown}; known: ${OPTIONS.join(", ")}`);
   }
   const floors = { api: flagValue(args, "--min-api"), tests: flagValue(args, "--min-tests") };
-  for (const surface of SURFACES) {
+  for (const surface of DEFAULT_SURFACES) {
     if (floors[surface] === undefined) continue;
     if (!surfaces.includes(surface) || isSurfaceDisabled(surface, levels)) {
       throw new ParityError(`--min-${surface} is given, but the ${surface} surface is not run`);
@@ -341,13 +351,14 @@ function isAboveFloor(label: string, score: number | null, floor: number | undef
 
 export async function main(app: App, args: string[]): Promise<number> {
   const { name, levels } = app;
-  const surfaces = surfacesFor(args);
+  const surfaces = surfacesFor(app, args);
   const only = levelFor(args);
   const floors = floorsFor(surfaces, levels, args);
   if (!(await File.isDirectoryAsync(app.rubyRoot))) {
     throw new ParityError(`the Rails app ${app.rubyRoot} is not a directory`);
   }
-  const rubyFiles = await extractRuby(app.rubyRoot);
+  const isRubyRead = surfaces.some((s) => s !== "deps");
+  const rubyFiles = isRubyRead ? await extractRuby(app.rubyRoot) : {};
   for (const rubyFile of Object.keys(rubyFiles)) levelOf(rubyFile, levels);
   const report = buildReport(name, levels, surfaces, await compareApp(app, rubyFiles));
   if (only !== undefined) {
@@ -355,19 +366,24 @@ export async function main(app: App, args: string[]): Promise<number> {
     if (!level) throw new ParityError(`the ${only} level is not in the surfaces run`);
     report.levels = { [only]: level };
   }
+  const { gems } = report.levels;
+  const isDepsRun = surfaces.includes("deps") && gems && gems.disabled === undefined;
+  if (isDepsRun) report.deps = await compareGems(app.rubyRoot);
   if (args.includes("--json")) {
     console.log(JSON.stringify(report, null, 2));
     return 0;
   }
   const entries = Object.entries(report.levels) as [Level, LevelReport][];
   for (const [level, result] of entries) {
-    console.log(levelLine(name, level, result));
+    const isDetailed = only !== undefined || args.includes("--missing");
+    if (level === "gems" && report.deps) reportGems(name, report.deps, isDetailed);
+    else console.log(levelLine(name, level, result));
     for (const line of unusedLines(result)) console.log(line);
-    if (only !== undefined || args.includes("--missing")) {
+    if (isDetailed) {
       for (const line of drilldown(result, only === undefined)) console.log(line);
     }
   }
-  if (only === undefined) console.log(overallLine(report));
+  if (only === undefined && isRubyRead) console.log(overallLine(report));
   const checks = entries.map(([level, { score }]) =>
     isAboveFloor(
       `${name} ${level}`,

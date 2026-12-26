@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { GATE_ENFORCED_PACKAGES } from "../../lib/test-compare/compare.js";
 import { RULES as DEP_RULES } from "../../lib/api-compare/lint-deps.js";
 import { GATED_PACKAGES as PARAM_NAME_GATED } from "../../lib/api-compare/param-name-mark.js";
+import { commandsOf, selectGates } from "../../lib/comparison.js";
 import { inScope, scopeMismatch, scopeOf, scopedMarks } from "../../lib/api-compare/scope.js";
 
 describe("scopeOf", () => {
@@ -58,7 +59,7 @@ describe("scopedMarks", () => {
   });
 });
 
-describe("the gates scripts/ci/scoped-comparison.sh skips", () => {
+describe("the gates a scoped parity comparison skips", () => {
   it("judge populations every scoped package is outside of", () => {
     const full = execFileSync(
       "bash",
@@ -77,26 +78,21 @@ describe("the gates scripts/ci/scoped-comparison.sh skips", () => {
     expect(PARAM_NAME_GATED).not.toContain("thor");
   });
 
-  it("runs the param-name gate for actioncable, which it gates", async () => {
+  const commandsFor = (id: string, pkg: string): string[] =>
+    selectGates({ pkg, trails: true })
+      .filter((gate) => gate.id === id)
+      .flatMap((gate) => commandsOf(gate, pkg, []))
+      .map(({ args }) => args.join(" "));
+
+  it("runs the param-name gate for actioncable, which it gates", () => {
     expect(PARAM_NAME_GATED).toContain("actioncable");
-    const driver = await readFile(
-      path.join(__dirname, "../../../../scripts/ci/scoped-comparison.sh"),
-      "utf8",
-    );
-    expect(driver).toContain("lint-param-names.ts --package $pkg");
+    const [command] = commandsFor("params", "actioncable");
+    expect(command).toMatch(/lint-param-names\.ts --package actioncable$/);
   });
 
-  it("passes a package rails-private-jsdoc.config.mjs does not lint", async () => {
-    const driver = await readFile(
-      path.join(__dirname, "../../../../scripts/ci/scoped-comparison.sh"),
-      "utf8",
-    );
-    expect(driver).toMatch(
-      /rails-private after privates-manifest: pnpm exec eslint [^\n]*--no-error-on-unmatched-pattern/,
-    );
-    expect(driver).toMatch(
-      /if \[ ! -d "\$src" \]; then\n\s*echo "::error::\$src does not exist"\n\s*exit 1/,
-    );
+  it("passes a package rails-private-jsdoc.config.mjs does not lint", () => {
+    const [command] = commandsFor("rails-private", "thor");
+    expect(command).toMatch(/--no-error-on-unmatched-pattern .* packages\/thor\/lib$/);
   });
 
   it("passes a package the extra-surface ratchet does not gate", async () => {

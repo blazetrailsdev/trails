@@ -1,5 +1,5 @@
 import { isAppParityConfig, type AppParityConfig } from "./config.js";
-import { resolveLevels, type ResolvedLevels } from "./levels.js";
+import { resolveLevels, type ResolvedLevels, type SurfaceAlias } from "./levels.js";
 import { ParityError } from "./parity-error.js";
 import { File, getPath } from "./sibling.js";
 
@@ -8,6 +8,7 @@ export interface App {
   rubyRoot: string;
   tsRoot: string;
   levels: ResolvedLevels;
+  surfaces?: readonly SurfaceAlias[];
   apiFloor?: number;
 }
 
@@ -42,6 +43,7 @@ export function resolveApp(config: unknown, file: string): App {
     rubyRoot: File.expandPath(rails.root, dir),
     tsRoot,
     levels: resolved,
+    surfaces,
     apiFloor: floors?.api,
   };
 }

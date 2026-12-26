@@ -618,6 +618,7 @@ const alias = {
   "@blazetrails/rails-email-validator/":
     path.resolve(__dirname, "packages/rails-email-validator/lib") + "/",
   "@blazetrails/pagy/": path.resolve(__dirname, "packages/pagy/lib") + "/",
+  "@blazetrails/kaminari/": path.resolve(__dirname, "packages/kaminari/lib") + "/",
   "@blazetrails/geared-pagination/":
     path.resolve(__dirname, "packages/geared-pagination/lib") + "/",
   "@blazetrails/chunky-png/": path.resolve(__dirname, "packages/chunky-png/lib") + "/",
@@ -867,6 +868,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/pagy$/,
     replacement: path.resolve(__dirname, "packages/pagy/lib/index.ts"),
+  },
+  {
+    find: /^@blazetrails\/kaminari$/,
+    replacement: path.resolve(__dirname, "packages/kaminari/lib/index.ts"),
   },
   {
     find: /^@blazetrails\/geared-pagination$/,
@@ -1169,6 +1174,7 @@ export default defineConfig({
                   "packages/solid-cache/test/**/*.test.ts",
                   "packages/geared-pagination/test/**/*.test.ts",
                   "packages/pagy/test/**/*.test.ts",
+                  "packages/kaminari/test/**/*.test.ts",
                   "packages/lexxy/test/**/*.test.ts",
                   "packages/orm-adapter/test/**/*.test.ts",
                   "packages/devise/test/**/*.test.ts",
@@ -1203,6 +1209,7 @@ export default defineConfig({
             "packages/devise-security/test/test-install-generator.test.ts",
             "packages/state-machines-audit-trail/test/audit-trail-generator.test.ts",
             "packages/strong-migrations/test/generators/**/*.test.ts",
+            "packages/kaminari/test/generators/**/*.test.ts",
             "packages/devise-two-factor/test/generators/**",
             "packages/responders/test/generators/**",
           ],
@@ -1311,6 +1318,7 @@ export default defineConfig({
             "packages/solid-cache/**",
             "packages/geared-pagination/**",
             "packages/pagy/**",
+            "packages/kaminari/**",
             "packages/lexxy/**",
             "packages/orm-adapter/**",
             "packages/devise/**",
@@ -1433,6 +1441,7 @@ export default defineConfig({
             "packages/devise-security/test/test-install-generator.test.ts",
             "packages/state-machines-audit-trail/test/audit-trail-generator.test.ts",
             "packages/strong-migrations/test/generators/**/*.test.ts",
+            "packages/kaminari/test/generators/**/*.test.ts",
             "packages/devise-two-factor/test/generators/**/*.test.ts",
             "packages/responders/test/generators/**/*.test.ts",
             "packages/pundit/test/generators*.test.ts",

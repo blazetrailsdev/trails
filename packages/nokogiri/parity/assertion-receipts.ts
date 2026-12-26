@@ -1,5 +1,20 @@
 import type { AssertionReceipt } from "../../parity/lib/test-compare/assertion-receipts.js";
 
+const malformedHtmlFragment = (pattern: number, below214: number): AssertionReceipt[] => [
+  {
+    kind: "assert_pattern",
+    value: null,
+    as: "assert_match",
+    reason: `xml/test_node.rb:${pattern} \`assert_pattern { x => pattern }\` is Ruby rightward pattern matching, which has no JS syntax; the port matches the same pattern with \`toMatchObject\``,
+  },
+  ...["n:1", "n:1", "s:<div></div>"].map((value, i) => ({
+    kind: "assert_equal",
+    value,
+    as: null,
+    reason: `xml/test_node.rb:${below214 + i} is the libxml2 < 2.14.0 arm; trails' libxml2-wasm is >= 2.14.0`,
+  })),
+];
+
 export const nokogiri: Record<string, AssertionReceipt[]> = {
   "nokogiri:html4/sax/test_parser.rb › TestCase › Nokogiri::HTML4::SAX::Parser › encoding › overrides the UTF-8 document's encoding when set via initializer":
     [
@@ -237,6 +252,19 @@ export const nokogiri: Record<string, AssertionReceipt[]> = {
           "xml/test_document_fragment.rb:355 `refute_valgrind_errors` counts one assertion for a C-heap check under valgrind (test/helper.rb:281-295); valgrind cannot run on the wasm heap",
       },
     ],
+  "nokogiri:xml/test_node.rb › TestNode › Nokogiri::XML::Node › document compare": [
+    {
+      kind: "assert",
+      value: null,
+      as: null,
+      reason:
+        "xml/test_node.rb:497 `assert(result == 1 || result == -1)` is the `libxml2_using_system?` arm; trails packages its own libxml2, the other arm",
+    },
+  ],
+  "nokogiri:xml/test_node.rb › TestNode › Nokogiri::XML::Node › node context parsing of malformed html fragment":
+    malformedHtmlFragment(113, 119),
+  "nokogiri:xml/test_node.rb › TestNode › Nokogiri::XML::Node › node context parsing of malformed html fragment with recover is corrected":
+    malformedHtmlFragment(135, 141),
   "nokogiri:xml/test_xinclude.rb › xinclude processing › a wrapped <xi:include> element › in the  namespace › survives processing":
     [
       {

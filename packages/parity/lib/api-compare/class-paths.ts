@@ -64,8 +64,8 @@ import { libEntryFilesManifest } from "../vendored.js";
 import { outputDir } from "../output-dir.js";
 import {
   contentFingerprint,
-  dependencyKey,
   hashParts,
+  lockfileKeys,
   readShared,
   sharedCacheDir,
   workspaceClosures,
@@ -108,10 +108,12 @@ function distKey(dir: string): Promise<string> {
 const nodeCache = (async () => {
   const dir = await sharedCacheDir(ROOT_DIR, process.env.PARITY_CACHE_DIR);
   if (dir === null || process.env.API_COMPARE_FORCE === "1") return null;
+  const lockfile = await lockfileKeys(ROOT_DIR);
   return {
     dir: path.join(dir, "class-paths"),
     closureOf: await workspaceClosures(path.join(ROOT_DIR, "packages")),
-    base: hashParts([process.version, await dependencyKey(ROOT_DIR)]),
+    base: lockfile.entryKey(process.version),
+    importersKey: lockfile.importersKey,
   };
 })();
 
@@ -121,7 +123,13 @@ async function nodeRunKey(args: string[], cwd: string): Promise<string | null> {
   if (cache === null || rel === "" || rel.startsWith("..") || rel.includes(path.sep)) return null;
   const closure = cache.closureOf(rel);
   const keys = await Promise.all(closure.map(distKey));
-  return hashParts([cache.base, rel, ...args, ...closure.map((dir, i) => `${dir}\t${keys[i]}`)]);
+  return hashParts([
+    cache.base,
+    cache.importersKey(closure.map((dir) => `packages/${dir}/package.json`)),
+    rel,
+    ...args,
+    ...closure.map((dir, i) => `${dir}\t${keys[i]}`),
+  ]);
 }
 
 interface NodeResult {
@@ -335,6 +343,7 @@ const LAZY_DIRS: Record<string, string[]> = {
   "devise-passwordless": ["generators/"],
   "devise-security": ["generators/", "models/active-record/"],
   "devise-two-factor": ["generators/", "spec-helpers.ts", "spec-helpers/"],
+  kaminari: ["engine.ts", "generators/", "trailtie.ts"],
   "letter-opener": ["trailtie.ts"],
   "paper-trail": [
     "frameworks/trails/",

@@ -10,8 +10,7 @@
   "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/parity#readme",
   "type": "module",
   "bin": {
-    "parity": "./bin/parity.js",
-    "parity-next": "./bin/parity-next.js"
+    "parity": "./bin/parity.js"
   },
   "exports": {
     "./config": "./lib/config.ts",
@@ -55,8 +54,7 @@
     "tsx": "^4.23.16",
     "typescript": "7.1.1-rc",
     "typescript-5": "npm:typescript@5.9.3",
-    "typescript-6": "npm:typescript@6.0.3",
-    "yaml": "^2.8.3"
+    "typescript-6": "npm:typescript@6.0.3"
   },
   "optionalDependencies": {
     "better-sqlite3": "^13.0.3"
@@ -65,7 +63,8 @@
     "eslint": "^10.17.0"
   },
   "devDependencies": {
-    "eslint": "^10.17.0"
+    "eslint": "^10.17.0",
+    "yaml": "^2.8.3"
   },
   "engines": {
     "node": ">=26"

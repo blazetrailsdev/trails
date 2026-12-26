@@ -19,12 +19,6 @@ type Node = InstanceType<typeof XML.Node>;
 type Html4Document = InstanceType<typeof HTML4.Document>;
 type ParseOptions = InstanceType<typeof XML.ParseOptions>;
 
-const compare = (node: Node, other: Node) => {
-  const nodes = (node.document as Node).xpath("//node()").toA();
-  const [i, j] = [node, other].map((n) => nodes.findIndex((x) => x.equals(n)));
-  return Math.sign(i - j);
-};
-
 const assertIndent = (amount: number, doc: Node) => {
   const nodes: Node[] = [];
   doc.traverse((node) => {
@@ -189,7 +183,7 @@ describe("TestDocument", () => {
       let title = doc.at("/html/head/title");
       expect(title).not.toBeNull();
       expect(title!.text()).toBe("new");
-      expect(compare(doc.at("meta[@http-equiv]")!, title!)).toBe(-1);
+      expect(doc.at("meta[@http-equiv]")!.compareTo(title!)).toBe(-1);
 
       doc = Nokogiri.HTML4("<html>\n  <body>\n    foo\n  </body>\n</html>\n");
       doc.title = "new";
@@ -197,21 +191,21 @@ describe("TestDocument", () => {
       title = doc.at("/html//title");
       expect(title).not.toBeNull();
       expect(title!.text()).toBe("new");
-      expect(compare(title!, doc.at("body")!)).toBe(-1);
+      expect(title!.compareTo(doc.at("body")!)).toBe(-1);
 
       doc = Nokogiri.HTML4(
         '<html>\n  <meta charset="UTF-8">\n  <body>\n    foo\n  </body>\n</html>\n',
       );
       doc.title = "new";
       expect(doc.title).toBe("new");
-      expect(compare(doc.at("meta[@charset]")!, doc.at("title")!)).toBe(-1);
-      expect(compare(doc.at("title")!, doc.at("body")!)).toBe(-1);
+      expect(doc.at("meta[@charset]")!.compareTo(doc.at("title")!)).toBe(-1);
+      expect(doc.at("title")!.compareTo(doc.at("body")!)).toBe(-1);
 
       doc = Nokogiri.HTML4("<!DOCTYPE html><p>hello");
       doc.title = "new";
       expect(doc.title).toBe("new");
       expect(doc.children.first()).toBeExactInstanceOf(XML.DTD);
-      expect(compare(doc.at("title")!, doc.at("p")!)).toBe(-1);
+      expect(doc.at("title")!.compareTo(doc.at("p")!)).toBe(-1);
 
       doc = Nokogiri.HTML4("");
       doc.title = "new";
@@ -471,12 +465,11 @@ describe("TestDocument", () => {
       expect(dup.document).toEqualRuby(found.document);
     });
 
-    // BLOCKED: nokogiri-xml-node-parse-in-context
-    it.skip("node ownership after dup", () => {
+    it("node ownership after dup", () => {
       const html = "<html><head></head><body><div>replace me</div></body></html>";
       const doc = HTML4.Document.parse(html);
       const dup = doc.dup();
-      const div = dup.atCss("div") as Node & { parse(input: string): unknown };
+      const div = dup.atCss("div")!;
       expect(div.document).toBe(dup);
 
       div.parse("<div>replaced</div>");

@@ -129,8 +129,7 @@ export function isValidEncoding(
 export function isAsciiOnly(string: string | Uint8Array): boolean {
   // eslint-disable-next-line no-control-regex -- `rb_str_is_ascii_only_p` (string.c:11019)
   if (typeof string === "string") return /^[\x00-\x7f]*$/.test(string);
-  const enc = rbObjEncoding(string);
-  if (enc.isDummy() || /^UTF-(16|32)[BL]E$/.test(enc.name)) return false;
+  if (!rbObjEncoding(string).isAsciiCompatible()) return false;
   return string.every((byte) => byte < 0x80);
 }
 

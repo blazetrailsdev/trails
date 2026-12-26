@@ -4,6 +4,8 @@ import { conversionMismatch, rbBuiltinClassName } from "../object.js";
 import { Range } from "../range.js";
 import { RangeError as RbRangeError } from "../range-error.js";
 import { TypeError } from "../type-error.js";
+import { bytes } from "./bytes.js";
+import { isAsciiOnly, rbObjEncoding } from "./force-encoding.js";
 
 /**
  * A `STRING_METHOD_TABLE` entry's receiver. A JS string is immutable, so a
@@ -323,20 +325,30 @@ export function rbRangeBegLen(range: Range, len: number, err: number): [number, 
   return null;
 }
 
+/** `rb_str_comparable` (`vendor/ruby/v3.3.11/string.c:3671`). */
+function _rbStrComparable(str1: string | Uint8Array, str2: string | Uint8Array): boolean {
+  if (str1.length === 0 || str2.length === 0) return true;
+  const enc1 = rbObjEncoding(str1);
+  const enc2 = rbObjEncoding(str2);
+  if (enc1 === enc2) return true;
+  if (isAsciiOnly(str1) && enc2.isAsciiCompatible()) return true;
+  return isAsciiOnly(str2) && enc1.isAsciiCompatible();
+}
+
 /**
- * `rb_str_cmp` (`vendor/ruby/v3.3.11/string.c:3696`): byte order, then length. UTF-8
- * byte order is code point order.
+ * `rb_str_cmp` (`vendor/ruby/v3.3.11/string.c:3696`): byte order, then length, then
+ * encoding index where the two are not comparable.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function rbStrCmp(str1: string, str2: string): number {
-  const a = [...str1];
-  const b = [...str2];
+export function rbStrCmp(str1: string | Uint8Array, str2: string | Uint8Array): number {
+  const a = typeof str1 === "string" ? bytes(str1) : str1;
+  const b = typeof str2 === "string" ? bytes(str2) : str2;
   for (let i = 0; i < a.length && i < b.length; i++) {
-    const c1 = a[i].codePointAt(0)!;
-    const c2 = b[i].codePointAt(0)!;
-    if (c1 !== c2) return c1 < c2 ? -1 : 1;
+    if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
   }
-  return a.length === b.length ? 0 : a.length < b.length ? -1 : 1;
+  if (a.length !== b.length) return a.length < b.length ? -1 : 1;
+  if (_rbStrComparable(str1, str2)) return 0;
+  return rbObjEncoding(str1).toIndex() > rbObjEncoding(str2).toIndex() ? 1 : -1;
 }

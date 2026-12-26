@@ -23,6 +23,9 @@ export type ResponseHandler = ((response: MemjsResponse) => void) & {
 
 export interface MemjsServer {
   responseCallbacks: Record<number, unknown>;
+  responseBuffer: Buffer;
+  respond(response: MemjsResponse): void;
+  responseHandler(data: Buffer): void;
   errorCallbacks: Record<number, unknown>;
   onResponse(seq: number, func: ResponseHandler): void;
   onError(seq: number, func: (error: Error) => void): void;
@@ -84,6 +87,8 @@ export class ConnectionManager {
   private _requestTimeout: number | null = null;
   /** @internal */
   private _requestTimer: ReturnType<typeof setTimeout> | undefined;
+  /** @internal */
+  private _replyTimer: ReturnType<typeof setTimeout> | undefined;
   /** @internal */
   private _connecting: MemjsServer | null = null;
   /** @internal */
@@ -307,17 +312,28 @@ export class ConnectionManager {
       if (socket.writableLength >= ConnectionManager.WRITE_BUFFER_FLUSH_BYTES) socket.uncork();
       return;
     }
+    const timeout = Math.min((this.socketTimeout ?? Infinity) * 1000, 2 ** 31 - 1);
+    const timer = setTimeout(() => {
+      sock.error(new Timeout.Error(`IO timeout reading from ${this.name}`));
+    }, timeout);
+    this._replyTimer = timer;
     try {
       const failure = await Thread.blockingRegion<{ raised: unknown } | null>((wake) => {
+        let sent = false;
+        let reply: { raised: unknown } | null | undefined;
+        const replied = (result: { raised: unknown } | null) => {
+          reply = result;
+          if (sent) wake(reply);
+        };
         sock.onResponse(
           opaque,
           Object.assign(
             (response: MemjsResponse) => {
               try {
                 handler(response);
-                if (!handler.quiet || response.header.totalBodyLength === 0) wake(null);
+                if (!handler.quiet || response.header.totalBodyLength === 0) replied(null);
               } catch (e) {
-                wake({ raised: e });
+                replied({ raised: e });
               }
             },
             { quiet: handler.quiet },
@@ -325,7 +341,21 @@ export class ConnectionManager {
         );
         sock.onError(opaque, (error) => wake({ raised: new SocketError(error) }));
         if (this._requestInProgress) this._requestSent = true;
-        sock.write(request);
+        const send = (from: number) => {
+          const to = from + ConnectionManager.WRITE_BUFFER_FLUSH_BYTES;
+          if (to >= request.length) {
+            sent = true;
+            sockets.get(sock)!.write(request.subarray(from));
+            if (reply !== undefined) wake(reply);
+            return;
+          }
+          sockets.get(sock)!.write(request.subarray(from, to), (error) => {
+            if (error) return wake({ raised: new SocketError(error) });
+            timer.refresh();
+            send(to);
+          });
+        };
+        send(0);
         return () => {};
       });
       if (failure) throw failure.raised;
@@ -334,6 +364,9 @@ export class ConnectionManager {
       const e = error.cause as Error;
       if (this.sock !== sock) handler.onClosed?.();
       await this.errorOnRequestBang(e);
+    } finally {
+      clearTimeout(timer);
+      if (this._replyTimer === timer) this._replyTimer = undefined;
     }
   }
 
@@ -382,6 +415,19 @@ export class ConnectionManager {
       keepAlive: this.options.keepalive,
     }) as MemjsServer;
     this._connecting = server;
+    const respond = server.respond.bind(server);
+    server.respond = (response) => {
+      if (response.header.opaque in server.responseCallbacks) this._replyTimer?.refresh();
+      respond(response);
+    };
+    const responseHandler = server.responseHandler.bind(server);
+    server.responseHandler = (data) => {
+      responseHandler(data);
+      const { responseBuffer: partial, responseCallbacks } = server;
+      if (partial.length >= 24 && partial.readUInt32BE(12) in responseCallbacks) {
+        this._replyTimer?.refresh();
+      }
+    };
     const opaque = nextOpaque();
     return new Promise((resolve, reject) => {
       server.onError(opaque, reject);
