@@ -7,14 +7,14 @@ const APPLICATION_ID = 0x54524c53;
 const USER_VERSION = 1;
 const IMAGE_TABLES = ["sqlar", "trails_meta"];
 
-/**
- * `playground` boots the starter in its `playground` environment and keeps its
- * own `db/schema.ts`. `assets` runs its Vite build first, and `storage` packs
- * the files its seed stores under `storage/files`.
- */
 type Flags = { playground?: true; assets?: true; storage?: true };
 
-/** Each starter's root, the entries its image holds, and how its image is built. */
+/**
+ * Each starter's root, the entries its image holds, and how its image is built.
+ * `playground` boots it in its `playground` environment and keeps its own
+ * `db/schema.ts`. `assets` runs its Vite build first, and `storage` packs the
+ * files its seed stores under `storage/files`.
+ */
 export const STARTERS: Record<string, [string, string[], Flags?]> = {
   blog: [
     new URL("../../../../examples/browser-sqlite/", import.meta.url).pathname,

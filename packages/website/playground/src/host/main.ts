@@ -132,10 +132,6 @@ function stored<T>(key: string, fallback: T): T {
   }
 }
 
-/**
- * Keeps the app's text files under `tmp/` across a reload. A message is kept
- * for a restart only: its links name this tab, and a reload gives the tab a new name.
- */
 function storeTmp(): void {
   const kept = Object.entries(tmp).filter(
     ([path, data]) => typeof data === "string" && !path.startsWith("/tmp/letter-opener/"),
