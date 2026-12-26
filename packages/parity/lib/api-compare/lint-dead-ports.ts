@@ -1,7 +1,6 @@
 #!/usr/bin/env -S pnpm exec tsx
 /**
- * The dead-port ratchet (RFC 0423): a ported body no caller reaches, which every
- * other gate scores as ported. Three shapes, each a count per package:
+ * The dead-port ratchet (RFC 0423): a ported body no caller reaches, in three shapes:
  *
  *   - `uncalled`: an exported function under a Rails name of the file's Ruby
  *     counterpart that nothing in any package's source names, tests aside
@@ -11,13 +10,10 @@
  *   - `dualSpelling`: a class spells a Ruby method unlike itself or an ancestor
  *     (`indexNameExists` under `isIndexNameExists`, trails#5752).
  *
- * A reference is a use as a value: a call, an assignment onto a class, an entry
- * of a module object, or a namespace import used whole. An import, a re-export,
- * a `typeof` type and the function's own recursion are none.
- *
- * The counts are held to each package's dead-port-mark.json, only-shrink:
- * `--tighten` writes it DOWN, and a shape with no mark is held to zero. `--report`
- * prints each finding, and each method unrelated classes spell two ways (advisory).
+ * A reference is a use as a value: no import, re-export, `typeof` type or recursion.
+ * Counts are held to each package's dead-port-mark.json, only-shrink: `--tighten`
+ * writes it DOWN. `--report` prints each finding, and each method unrelated classes
+ * spell two ways (advisory).
  */
 import { readFile, readdir } from "fs/promises";
 import * as path from "path";
@@ -36,7 +32,6 @@ import { scopeOf, scopedMarks } from "./scope.js";
 
 export const description = "gate the dead-port ratchet: ported bodies no caller reaches";
 
-/** The gate key of each package's `dead-port-mark.json`. */
 export const MARK_GATE = "dead-port";
 
 export const SHAPES = ["uncalled", "unwired", "dualSpelling"] as const;
@@ -47,7 +42,6 @@ export interface Finding {
   package: string;
   shape: Shape;
   rubyName: string;
-  /** Each definition, as `file:line name`. */
   sites: string[];
 }
 
@@ -59,7 +53,6 @@ export interface RubyName {
   core: boolean;
 }
 
-/** `map`'s value at `key`, seated from `make` on a miss. */
 const entry = <V>(map: Map<string, V>, key: string, make: () => V): V =>
   map.get(key) ?? map.set(key, make()).get(key)!;
 
@@ -103,18 +96,15 @@ export interface PortedFunction {
   name: string;
   line: number;
   exported: boolean;
-  /** It declares a `this` parameter, as a mixin's function does. */
   takesThis: boolean;
 }
 
 interface Import {
   specifier: string;
-  /** The name imported, `*` for a namespace. */
   imported: string;
   local: string;
 }
 
-/** What one source file declares, imports and names as a value. */
 export interface FileFacts {
   functions: PortedFunction[];
   imports: Import[];
@@ -122,9 +112,7 @@ export interface FileFacts {
   reExports: Import[];
   /** Names used as values, outside a same-named function's own body. */
   values: Set<string>;
-  /** `ns.member` reads, as `ns.member`. */
   members: Set<string>;
-  /** The names those reads start from. */
   roots: Set<string>;
 }
 
@@ -148,6 +136,9 @@ export function factsOf(source: string, fileName = "x.ts"): FileFacts {
         (p) => p.name.getText(sf) === "this",
       ),
     });
+  const useOf = (specifier: string, e: ts.ImportOrExportSpecifier): Import => {
+    return { specifier, imported: (e.propertyName ?? e.name).text, local: e.name.text };
+  };
   const bodies: string[] = [];
   const isFunction = (node?: ts.Node) =>
     node !== undefined && (ts.isArrowFunction(node) || ts.isFunctionExpression(node));
@@ -179,14 +170,9 @@ export function factsOf(source: string, fileName = "x.ts"): FileFacts {
         ? named.text
         : null;
     if (own !== null) bodies.push(own);
+    const isName = named && ts.isIdentifier(named) && !ts.isShorthandPropertyAssignment(node);
     ts.forEachChild(node, (child) => {
-      if (
-        child === named &&
-        !ts.isComputedPropertyName(child) &&
-        !ts.isShorthandPropertyAssignment(node)
-      )
-        return ts.isIdentifier(child) ? undefined : visit(child);
-      visit(child);
+      if (child !== named || !isName) visit(child);
     });
     if (own !== null) bodies.pop();
   };
@@ -199,19 +185,13 @@ export function factsOf(source: string, fileName = "x.ts"): FileFacts {
         facts.imports.push({ specifier, imported: "*", local: bindings.name.text });
       else
         for (const e of bindings?.elements ?? [])
-          if (!e.isTypeOnly)
-            facts.imports.push({
-              specifier,
-              imported: (e.propertyName ?? e.name).text,
-              local: e.name.text,
-            });
+          if (!e.isTypeOnly) facts.imports.push(useOf(specifier, e));
     } else if (ts.isExportDeclaration(node) && !node.isTypeOnly) {
       const specifier = node.moduleSpecifier && (node.moduleSpecifier as ts.StringLiteral).text;
       if (node.exportClause && ts.isNamedExports(node.exportClause)) {
         for (const e of node.exportClause.elements) {
-          const imported = (e.propertyName ?? e.name).text;
-          if (specifier) facts.reExports.push({ specifier, imported, local: e.name.text });
-          else exportedLater.add(imported);
+          if (specifier) facts.reExports.push(useOf(specifier, e));
+          else exportedLater.add((e.propertyName ?? e.name).text);
         }
       } else if (specifier && !node.exportClause)
         facts.reExports.push({ specifier, imported: "*", local: "*" });
@@ -234,9 +214,8 @@ export function factsOf(source: string, fileName = "x.ts"): FileFacts {
 export type Users = Map<string, { file: string; use: Import }[]>;
 
 /**
- * The functions of `ported` nothing names as a value. `facts` holds every source
- * file by absolute path. An import from a file that declares no such function is
- * taken as one of the declaring file's, through a barrel or a package entry.
+ * The functions of `ported` nothing names as a value. An import from a file that
+ * declares no such function is taken as `file`'s, through a barrel or package entry.
  */
 export function unreferenced(
   file: string,
@@ -457,7 +436,6 @@ export async function deadPorts(
   return out;
 }
 
-/** Each package's count per shape, a shape it has none of left out. */
 export function countsOf(findings: readonly Finding[]): Record<string, Partial<Counts>> {
   const out: Record<string, Partial<Counts>> = {};
   for (const { package: pkg, shape } of findings) {
@@ -495,10 +473,8 @@ export async function main(argv: string[]): Promise<number> {
     for (const pkg of packages) {
       for (const shape of SHAPES)
         for (const row of rowsOf(pkg, shape)) console.log(`${pkg} ${shape}\n${row}`);
-      const { classes = {}, modules = {} } = manifests.ruby.packages[pkg] ?? {};
-      const names = [...Object.values(classes), ...Object.values(modules)].flatMap((o) =>
-        o.instanceMethods.map((m) => m.name),
-      );
+      const ruby = manifests.ruby.packages[pkg];
+      const names = ruby ? rubyMethods(ruby, pkg).map((m) => m.name) : [];
       for (const row of unrelatedSpellings(manifests.ts.packages[pkg], new Set(names), pkg))
         console.log(`${pkg} advisory\n      ${row}`);
     }

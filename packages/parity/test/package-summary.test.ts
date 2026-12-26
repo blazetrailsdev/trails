@@ -117,13 +117,9 @@ beforeEach(async () => {
       "activerecord-test-support": { novel: 1, total: 1 },
     }),
   );
-  await write(
-    "packages/activerecord/parity/dead-port-mark.json",
-    JSON.stringify({
-      activerecord: { uncalled: 1, dualSpelling: 1 },
-      "activerecord-test-support": { uncalled: 1 },
-    }),
-  );
+  const dead = { uncalled: 1, dualSpelling: 1 };
+  const deadMark = { activerecord: dead, "activerecord-test-support": { uncalled: 1 } };
+  await write("packages/activerecord/parity/dead-port-mark.json", JSON.stringify(deadMark));
   await write(
     "packages/parity/lib/api-compare/output/api-comparison.json",
     JSON.stringify({

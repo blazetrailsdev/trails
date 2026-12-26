@@ -110,11 +110,8 @@ describe("parity:api:dead, functions", () => {
       }),
     });
     const names = rubyNamesByTsFile(ruby, "activerecord").get("pool.ts")!;
-    expect(names.get("connectionLease")).toEqual({
-      name: "connection_lease",
-      hidden: true,
-      core: false,
-    });
+    const lease = { name: "connection_lease", hidden: true, core: false };
+    expect(names.get("connectionLease")).toEqual(lease);
     expect(names.get("size")).toEqual({ name: "size", hidden: false, core: false });
   });
 });
@@ -123,35 +120,25 @@ const pkgOf = (classes: Record<string, ClassInfo>): PackageInfo => ({ classes, m
 
 describe("parity:api:dead, dual spellings", () => {
   const method = (name: string, line: number): MethodInfo => fixtureMethod({ name, line });
+  const at = (file: string, name: string, instanceMethods: MethodInfo[], over = {}) => ({
+    [`${file}:${name}`]: fixtureClass({ name, file, instanceMethods, ...over }),
+  });
   const packages = (mine: string, ...base: string[]) => ({
     activerecord: pkgOf({
-      "base.ts:Base": fixtureClass({
-        name: "Base",
-        file: "base.ts",
-        instanceMethods: base.map((n) => method(n, 1)),
-      }),
-      "pg.ts:Pg": fixtureClass({
-        name: "Pg",
-        file: "pg.ts",
-        superclass: "Base",
-        superclassFile: "base.ts",
-        instanceMethods: [method(mine, 2)],
-      }),
-      "other.ts:Other": fixtureClass({
-        name: "Other",
-        file: "other.ts",
-        instanceMethods: [method("isIndexNameExists", 3)],
-      }),
+      ...at(
+        "base.ts",
+        "Base",
+        base.map((n) => method(n, 1)),
+      ),
+      ...at("pg.ts", "Pg", [method(mine, 2)], { superclass: "Base", superclassFile: "base.ts" }),
+      ...at("other.ts", "Other", [method("isIndexNameExists", 3)]),
     }),
   });
   const ruby = (...names: string[]) => new Map([["activerecord:base.ts", new Set(names)]]);
 
   it("reports indexNameExists under a base isIndexNameExists, with each file:line", () => {
-    const found = dualSpellings(
-      packages("indexNameExists", "isIndexNameExists"),
-      "activerecord",
-      ruby("index_name_exists?"),
-    );
+    const pair = packages("indexNameExists", "isIndexNameExists");
+    const found = dualSpellings(pair, "activerecord", ruby("index_name_exists?"));
     expect(found).toEqual([
       {
         package: "activerecord",
@@ -188,9 +175,8 @@ describe("parity:api:dead, dual spellings", () => {
 
   it("names two spellings on unrelated classes as advisory", () => {
     const { activerecord } = packages("indexNameExists");
-    expect(
-      unrelatedSpellings(activerecord, new Set(["index_name_exists?"]), "activerecord"),
-    ).toEqual([
+    const names = new Set(["index_name_exists?"]);
+    expect(unrelatedSpellings(activerecord, names, "activerecord")).toEqual([
       "index_name_exists?: activerecord/other.ts:3 Other#isIndexNameExists, " +
         "activerecord/pg.ts:2 Pg#indexNameExists",
     ]);
