@@ -1,7 +1,39 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { Nokogiri } from "../../lib/namespaces.js";
 import { Document } from "../../lib/xml/document.js";
 
 describe("Nokogiri::XML::Document (trails)", () => {
+  it("dispose frees an unlinked node once, with the document", () => {
+    const libxml = Nokogiri.LibXml2!;
+    const xmlAddChild = vi.spyOn(libxml, "xmlAddChild");
+    const xmlUnlinkNode = vi.spyOn(libxml, "xmlUnlinkNode");
+    try {
+      const doc = Document.parse("<root><a/><b/></root>");
+      const [ptr, a] = [doc.pointerId, doc.atXpath("/root/a")!];
+      const aPtr = a.pointerId;
+      a.unlink();
+      doc.dispose();
+      doc.dispose();
+      expect(xmlUnlinkNode).toHaveBeenCalledTimes(1);
+      expect(xmlAddChild.mock.calls).toEqual([[ptr, aPtr]]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("dispose returns the memory of unlinked nodes to the heap", () => {
+    const text = "x".repeat(1_000_000);
+    const churn = () => {
+      const doc = Document.parse(`<root><a>${text}</a></root>`);
+      doc.atXpath("/root/a")!.unlink();
+      doc.dispose();
+    };
+    churn();
+    const { length } = Nokogiri.LibXml2!.heapU8();
+    for (let i = 0; i < 50; i++) churn();
+    expect(Nokogiri.LibXml2!.heapU8().length).toBe(length);
+  });
+
   it("records a non-fatal libxml2 warning in errors at its own level", () => {
     const doc = Document.parse('<a xmlns="rel"/>');
 

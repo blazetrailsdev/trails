@@ -67,6 +67,16 @@ export function c14nExecute(): never {
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function parseInNodeContext(): never {
+  throw new NotImplementedError("xmlParseInNodeContext");
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function cmpNodes(): never {
+  throw new NotImplementedError("xmlXPathCmpNodes");
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function xincludeProcessTreeFlags(): never {
   throw new NotImplementedError("xmlXIncludeProcessTreeFlags");
 }

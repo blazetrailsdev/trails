@@ -1,4 +1,5 @@
 import { SyntaxError } from "./syntax-error.js";
+import { timSort } from "./timsort.js";
 
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 
@@ -531,6 +532,7 @@ interface SubtreeIndex<N> {
 class Evaluator<N> {
   private orderIndex: Map<unknown, number> | null = null;
   private readonly treeStarts: number[] = [];
+  private detached: boolean | null = null;
   /** @perf 10x — PERMANENT */
   private readonly stepIndexes = new Map<Step, Map<unknown, SubtreeIndex<N>>>();
   /** @perf 3x — PERMANENT */
@@ -688,20 +690,32 @@ class Evaluator<N> {
     return result;
   }
 
-  sorted(nodes: N[]): N[] {
-    if (nodes.length < 2) return nodes;
+  private unique(nodes: N[]): N[] {
     const seen = new Set<unknown>();
-    const unique = nodes.filter((n) => {
+    return nodes.filter((n) => {
       const key = this.tree.key(n);
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     });
-    return unique.sort((a, b) => this.cmpNodes(this.order(a), this.order(b)));
+  }
+
+  sorted(nodes: N[]): N[] {
+    if (nodes.length < 2) return nodes;
+    const unique = this.unique(nodes);
+    const orders = unique.map((node) => this.order(node));
+    if (
+      this.treeStarts.some(
+        (start) => orders.some((o) => o < start) && orders.some((o) => o >= start),
+      )
+    ) {
+      return timSort(unique, (a, b) => this.cmpNodes(this.order(a), this.order(b)));
+    }
+    return unique.sort((a, b) => this.order(a) - this.order(b));
   }
 
   private cmpNodes(order1: number, order2: number): number {
-    if (this.treeStarts.some((start) => order1 < start !== order2 < start)) return 0;
+    if (this.treeStarts.some((start) => order1 < start !== order2 < start)) return -2;
     return order1 - order2;
   }
 
@@ -775,6 +789,9 @@ class Evaluator<N> {
     position: number,
     size: number,
   ): Value<N> {
+    if (ast.op === "|" && this.isDetached()) {
+      return this.sorted(this.union(ast, node, position, size));
+    }
     const left = this.evaluate(ast.left, node, position, size);
     const right = this.evaluate(ast.right, node, position, size);
     switch (ast.op) {
@@ -794,6 +811,29 @@ class Evaluator<N> {
       default:
         return this.compare(ast.op, left, right);
     }
+  }
+
+  /** @perf 1.5x — PERMANENT */
+  private isDetached(): boolean {
+    if (this.detached === null) {
+      let top = this.ctx.node;
+      for (let p = this.tree.parent(top); p !== null; p = this.tree.parent(top)) top = p;
+      this.detached = this.tree.key(top) !== this.tree.key(this.tree.root(top));
+    }
+    return this.detached;
+  }
+
+  private union(ast: Ast, node: N, position: number, size: number): N[] {
+    if (ast.type === "binary" && ast.op === "|") {
+      const left = this.union(ast.left, node, position, size);
+      return this.unique([...left, ...this.union(ast.right, node, position, size)]);
+    }
+    const value =
+      ast.type === "path"
+        ? this.path(ast, node, position, size, false)
+        : this.evaluate(ast, node, position, size);
+    if (!Array.isArray(value)) invalid();
+    return value;
   }
 
   private compare(op: string, left: Value<N>, right: Value<N>): boolean {
@@ -841,6 +881,7 @@ class Evaluator<N> {
     node: N,
     position: number,
     size: number,
+    sort = true,
   ): Value<N> {
     let set: N[];
     if (ast.filter !== null) {
@@ -853,12 +894,23 @@ class Evaluator<N> {
     for (const step of ast.steps) {
       const next: N[] = [];
       for (const n of set) {
+        if (!sort && step.nodeLocal === true && step.predicates.length > 0) {
+          for (const parent of [n, ...this.descendants(n)]) {
+            for (const c of this.childrenOf(parent)) {
+              if (this.matches(step, c) && step.predicates.every((p) => this.test(p, c, 1, 1))) {
+                next.push(c);
+              }
+            }
+          }
+          continue;
+        }
         const indexed = step.nodeLocal === true ? this.nodeLocalDescendants(step, n) : null;
         let selected = indexed ?? this.axis(step.axis, n).filter((c) => this.matches(step, c));
         if (indexed === null) for (const p of step.predicates) selected = this.filter(selected, p);
         for (const c of selected) next.push(c);
       }
-      set = set.length === 1 && DOCUMENT_ORDER_AXES.has(step.axis) ? next : this.sorted(next);
+      if (!sort) set = this.unique(next);
+      else set = set.length === 1 && DOCUMENT_ORDER_AXES.has(step.axis) ? next : this.sorted(next);
     }
     return set;
   }

@@ -33,6 +33,14 @@ describe("Nokogiri::XML::DocumentFragment (trails)", () => {
     expect(names(fragment, ". | /*")).toEqual(["#document-fragment", "root"]);
   });
 
+  it("orders a union of two trees as libxml2's timsort does", () => {
+    const doc = Document.parse(`<root k="1"><z/>t<z k="2">u<q/></z></root>`);
+    const fragment = doc.fragment(`<b/>x<a k="3"><b>y</b><c/></a>`);
+    const names = (path: string) => fragment.xpath(path).map((n) => n.name);
+    expect(names("/* | ./a/preceding::node()")).toEqual(["b", "root", "text"]);
+    expect(names("//@k | . | /root/z")).toEqual(["k", "k", "#document-fragment", "z", "z"]);
+  });
+
   it("an empty fragment has no children", () => {
     expect(new DocumentFragment(Document.parse("<root/>")).children).toHaveLength(0);
   });

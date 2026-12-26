@@ -10,7 +10,6 @@ const { Comment, Document, DocumentFragment, Node, NodeSet, ParseOptions } = XML
 type XmlDocument = InstanceType<typeof Document>;
 type XmlNode = InstanceType<typeof Node>;
 type Options = InstanceType<typeof ParseOptions>;
-type Unported = XmlNode & { child: XmlNode; parse(input: string): InstanceType<typeof NodeSet> };
 
 const refuteValgrindErrors = <T>(block: () => T): T => block();
 
@@ -35,26 +34,24 @@ describe("TestDocumentFragment", () => {
       expect(doc.children.at(0)!.content).toBe("bar");
     });
 
-    // BLOCKED: nokogiri-xml-node-parse-in-context
-    it.skip("fragment is relative", () => {
+    it("fragment is relative", () => {
       const doc = Nokogiri.XML('<root><a xmlns="blah" /></root>');
-      const ctx = (doc.root as Unported).child;
-      const fragment = new DocumentFragment(doc, "<hello />", ctx) as unknown as Unported;
-      const hello = fragment.child;
+      const ctx = doc.root!.child!;
+      const fragment = new DocumentFragment(doc, "<hello />", ctx);
+      const hello = fragment.child!;
 
       expect(hello.name).toBe("hello");
-      expect(hello.namespace).toEqualRuby((doc.root as Unported).child.namespace);
+      expect(hello.namespace).toEqualRuby(doc.root!.child!.namespace);
     });
 
-    // BLOCKED: nokogiri-xml-node-parse-in-context
-    it.skip("node fragment is relative", () => {
+    it("node fragment is relative", () => {
       const doc = Nokogiri.XML('<root><a xmlns="blah" /></root>');
-      expect((doc.root as Unported).child).toBeTruthy();
-      const fragment = (doc.root as Unported).child.fragment("<hello />") as unknown as Unported;
-      const hello = fragment.child;
+      expect(doc.root!.child).toBeTruthy();
+      const fragment = doc.root!.child!.fragment("<hello />");
+      const hello = fragment.child!;
 
       expect(hello.name).toBe("hello");
-      expect(hello.namespace).toEqualRuby((doc.root as Unported).child.namespace);
+      expect(hello.namespace).toEqualRuby(doc.root!.child!.namespace);
     });
 
     it("new", () => {
@@ -199,8 +196,7 @@ describe("TestDocumentFragment", () => {
       expect(frag.namespace).toBeNull();
     });
 
-    // BLOCKED: nokogiri-xml-node-parse-in-context
-    it.skip("fragment namespace resolves against document root", () => {
+    it("fragment namespace resolves against document root", () => {
       const doc = Nokogiri.XML(
         '<root xmlns:foo="http://flavorjon.es/" xmlns:bar="http://google.com/">\n  <foo:existing></foo:existing>\n</root>\n',
       );
@@ -289,22 +285,20 @@ describe("TestDocumentFragment", () => {
       expect(duplicate.atCss("b")).not.toBeNull();
     });
 
-    // BLOCKED: nokogiri-xml-node-parse-in-context
-    it.skip("in context fragment parsing recovery", () => {
+    it("in context fragment parsing recovery", () => {
       const contextXml = "<root xmlns:n='https://example.com/foo'></root>";
       const contextDoc = Document.parse(contextXml);
       const invalidXmlFragment = "<n:a><b></n:a>";
-      const fragment = (contextDoc.root as Unported).parse(invalidXmlFragment);
+      const fragment = contextDoc.root!.parse(invalidXmlFragment);
 
       expect(fragment.first()!.name).toBe("a");
       expect(fragment.first()!.namespace!.prefix).toBe("n");
       expect(fragment.first()!.namespace!.href).toBe("https://example.com/foo");
     });
 
-    // BLOCKED: nokogiri-xml-node-parse-in-context
-    it.skip("for libxml in context fragment parsing bug workaround", () => {
+    it("for libxml in context fragment parsing bug workaround", () => {
       const fragment = XML.fragment("<div></div>");
-      const parent = fragment.children.first() as unknown as Unported;
+      const parent = fragment.children.first()!;
       const child = parent.parse("<h1></h1>").first()!;
       parent.addChild(child);
     });
@@ -456,15 +450,13 @@ describe("TestDocumentFragment", () => {
             contextNode = document.atCss("context");
           });
 
-          // BLOCKED: nokogiri-xml-node-parse-in-context
-          it.skip("has sane defaults", () => {
+          it("has sane defaults", () => {
             const frag = new DocumentFragment(document, input, contextNode);
             expect(frag.toHtml()).toBe("<a>foo</a>");
             expect(frag.errors).not.toHaveLength(0);
           });
 
-          // BLOCKED: nokogiri-xml-node-parse-in-context
-          it.skip("accepts options", () => {
+          it("accepts options", () => {
             const frag = new DocumentFragment(document, input, contextNode, xmlDefault);
             expect(frag.toHtml()).toBe("<a>foo</a>");
             expect(frag.errors).not.toHaveLength(0);
