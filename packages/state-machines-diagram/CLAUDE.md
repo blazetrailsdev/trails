@@ -9,7 +9,7 @@ Rules that bind only inside `packages/state-machines-diagram`. The core's rules 
 The package ports two gems, in part. From `state_machines-diagram` (`lib/diagram/`) it has the
 builder, introspection, labels and conditions. The text renderer, the JSON and YAML documents, the
 machine schema and its callback plan are left out. From `diagram` (`lib/diagrams/`) it has the state
-diagram and the four files it stands on. The other seven diagram types are left out, so
+diagram and the five files it stands on. The other seven diagram types are left out, so
 `Base.fromH` knows only `state_diagram`.
 
 ## Building a diagram is async
