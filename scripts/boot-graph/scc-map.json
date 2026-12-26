@@ -822,6 +822,10 @@
       "module": "ruby-empty.js",
       "scc": null
     },
+    "iseqLocation": {
+      "module": "method.js",
+      "scc": null
+    },
     "iseqLocationSetup": {
       "module": "method.js",
       "scc": null
@@ -1841,6 +1845,10 @@
     "rbProcCall": {
       "module": "object.js",
       "scc": 0
+    },
+    "rbProcLocation": {
+      "module": "method.js",
+      "scc": null
     },
     "rbProgname": {
       "module": "process-adapter.js",
