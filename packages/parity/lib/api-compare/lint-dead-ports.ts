@@ -152,7 +152,9 @@ export function factsOf(source: string, fileName = "x.ts") {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
     const named = (node as { name?: ts.Node }).name;
     const isName = named && ts.isIdentifier(named) && !ts.isShorthandPropertyAssignment(node);
+    const key = ts.isBindingElement(node) ? node.propertyName : undefined;
     ts.forEachChild(node, (child) => {
+      if (child === key && ts.isIdentifier(child)) return;
       if (child !== named || !isName) visit(child);
     });
   };

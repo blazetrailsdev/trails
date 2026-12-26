@@ -108,6 +108,7 @@ describe("parity:api:dead, functions", () => {
   it("does not take a parameter or a local of the same name as a call", () => {
     const own = `function release() {}
       class Pool { lease() { const release = true; return release; } }
+      const { release: held } = new Pool();
       const leave = (release: { hold(): void }) => release.hold();`;
     expect(dead("/lib/a.ts", { "/lib/a.ts": own })).toEqual(["unwired release", "unwired leave"]);
   });
