@@ -78,7 +78,7 @@ export async function engineModule(
     const imported = enginePath(starter, target);
     const chunk = imported !== null && pathname(target) === chunkOf(starter, imported);
     if (chunk && imported === path) {
-      source = `${source.slice(0, start)}${moduleBase}${path.slice(1)}${search}&chunk${source.slice(end)}`;
+      source = `${source.slice(0, start)}${moduleBase}${path.slice(1)}${search || "?"}&chunk${source.slice(end)}`;
       continue;
     }
     const generation = imported === null ? undefined : generationOf?.(imported);

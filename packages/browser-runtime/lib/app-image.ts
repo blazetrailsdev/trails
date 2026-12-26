@@ -115,7 +115,7 @@ export async function readImage(db: Database, vfs: VirtualFs): Promise<void> {
   }
 }
 
-function text(bytes: Uint8Array): string | Uint8Array {
+export function text(bytes: Uint8Array): string | Uint8Array {
   try {
     return decoder.decode(bytes);
   } catch {

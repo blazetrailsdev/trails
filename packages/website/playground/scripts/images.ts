@@ -8,11 +8,14 @@ const USER_VERSION = 1;
 const IMAGE_TABLES = ["sqlar", "trails_meta"];
 
 /**
- * Each starter's root and the entries its image holds. One marked `true`
- * boots in its `playground` environment, keeps its own `db/schema.ts`, and
- * packs the files its seed stores under `storage/`.
+ * `playground` boots the starter in its `playground` environment and keeps its
+ * own `db/schema.ts`. `assets` runs its Vite build first, and `storage` packs
+ * the files its seed stores under `storage/files`.
  */
-export const STARTERS: Record<string, [string, string[], true?]> = {
+type Flags = { playground?: true; assets?: true; storage?: true };
+
+/** Each starter's root, the entries its image holds, and how its image is built. */
+export const STARTERS: Record<string, [string, string[], Flags?]> = {
   blog: [
     new URL("../../../../examples/browser-sqlite/", import.meta.url).pathname,
     ["app", "config", "db", "config.ts", "tsconfig.json"],
@@ -38,7 +41,12 @@ export const STARTERS: Record<string, [string, string[], true?]> = {
       "tsconfig.json",
       "package.json",
     ],
-    true,
+    { playground: true, assets: true, storage: true },
+  ],
+  devise: [
+    new URL("../../../../examples/devise-gallery/", import.meta.url).pathname,
+    ["app", "config", "db", "public", "config.ts", "tsconfig.json", "package.json"],
+    { playground: true },
   ],
 };
 
@@ -88,9 +96,9 @@ async function appFiles(root: string, entries: string[]): Promise<Record<string,
 
 async function starterImage(name: string, version: string): Promise<Uint8Array> {
   const fs = getFs();
-  const [root, entries, playground] = STARTERS[name];
+  const [root, entries, { playground, assets, storage } = {}] = STARTERS[name];
   const open = EXAMPLES[name].open.slice(1);
-  if (playground) await starterAssets();
+  if (assets) await starterAssets();
   const dir = await fs.mkdtemp!(`${Dir.tmpdir()}/trails-image-`);
   const app = await fs.mkdtemp!(`${root}.trails-image-`);
   const database = `${dir}/${name}.sqlite`;
@@ -109,7 +117,7 @@ async function starterImage(name: string, version: string): Promise<Uint8Array> 
       },
       `node ${shell(script)} ${shell(`${app}/`)}`,
     );
-    if (playground) Object.assign(files, await appFiles(`${app}/`, ["storage/files"]));
+    if (storage) Object.assign(files, await appFiles(`${app}/`, ["storage/files"]));
 
     await Base.establishConnection({ adapter: "sqlite3", database });
     const pool = Base.connectionPool();

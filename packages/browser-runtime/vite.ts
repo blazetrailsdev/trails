@@ -9,6 +9,7 @@ import {
   PACKAGE_NAMES,
   PREVIEW_MODULES,
   SEAT_FRAMEWORK_DIR,
+  SEAT_FRAMEWORK_FILE,
 } from "./lib/package-names.ts";
 
 const resolve = (p: string) => fileURLToPath(new URL(p, import.meta.url));
@@ -123,6 +124,7 @@ export type StarterApp = { root: string; lazy?: boolean };
 const ENGINE_FILES = [
   "dist/{app,config,rails}/**/*.js",
   "dist/**/locales/**/*.js",
+  "dist/templates/*.tse{,.js}",
   "app/views/**/*.tse",
 ];
 
@@ -322,6 +324,26 @@ export function importMetaPaths(): Plugin {
   };
 }
 
+const MIME_DATABASES = ["ext_mime.db", "content_type_mime.db"];
+
+function tabMiniMime(): Plugin {
+  const dist = `${FRAMEWORK_ROOT}/mini-mime/dist`;
+  return {
+    name: "tab-mini-mime",
+    transform(code, id) {
+      if (!/\/packages\/mini-mime\/dist\/mini-mime\.js(\?|$)/.test(id)) return null;
+      if (!code.includes("import.meta.url")) this.error(`${id} no longer reads import.meta.url`);
+      const seats = MIME_DATABASES.map(
+        (name, i) =>
+          `import __mime${i} from "./db/${name}?raw";` +
+          `${SEAT_FRAMEWORK_FILE}(${JSON.stringify(`${dist}/db/${name}`)}, __mime${i});`,
+      );
+      const url = JSON.stringify(`file://${dist}/mini-mime.js`);
+      return { code: seats.join("") + code.replaceAll("import.meta.url", url), map: null };
+    },
+  };
+}
+
 function offlinePrecache(unshared: Set<string>): Plugin {
   let outDir = "";
   return {
@@ -398,6 +420,7 @@ export function runtimeConfig(from: string, starters: Record<string, StarterApp>
       trailsStarters(starters, unshared, seated),
       runtimeAssets(),
       importMetaPaths(),
+      tabMiniMime(),
       offlinePrecache(unshared),
     ],
     worker: { format: "es", rolldownOptions: { output: { keepNames: true } } },
@@ -408,6 +431,7 @@ export function runtimeConfig(from: string, starters: Record<string, StarterApp>
           find: /^nodemailer\/lib\/smtp-connection\/index\.js$/,
           replacement: resolve("lib/shims/smtp-connection.ts"),
         },
+        { find: /^open$/, replacement: resolve("lib/shims/open.ts") },
       ],
     },
     build: {

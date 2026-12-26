@@ -23,6 +23,9 @@ Around that loop the page has:
 - **One app per tab**: each tab runs its own runtime, and a preview keeps working after the
   browser stops the service worker
 - **A phone** shows the running app alone; the editor needs a wider screen
+- **Mail**: a message that `@blazetrails/letter-opener` opens gets its own browser tab, served from
+  the app's `tmp/letter-opener`. One the browser blocks, or one a share guest's request sent, is
+  listed in a notice with an Open button. Messages last until the page is reloaded
 
 ```bash
 # from packages/website
@@ -134,6 +137,9 @@ Chat exercises:
   every seeded timestamp by one amount so the newest message is from now. Chat needs OPFS for
   SQLite's FTS5, and is fetched only when it is opened; `pnpm playground:smoke` fails if opening
   it transfers more than 15 MB
+
+The Devise gallery (`examples/devise-gallery`) opens only at `#app=devise` for now. The New app
+dialog does not list it.
 
 It boots through `Trails.initializeBang()`, autoloads through Zeitwerk, migrates through
 `MigrationContext`, and answers requests through `Trails.application.call`, as it would under

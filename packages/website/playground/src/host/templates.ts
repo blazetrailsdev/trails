@@ -2,6 +2,7 @@ const BLOG = "../../../../../examples/browser-sqlite/";
 const BOOKSHELF = "../../templates/bookshelf/";
 const NEW = "../../templates/new/";
 const CHAT = "../../../../../examples/chat/";
+const DEVISE = "../../../../../examples/devise-gallery/";
 
 const EXAMPLES: Record<string, [string, Record<string, () => Promise<string>>]> = {
   blog: [
@@ -28,6 +29,16 @@ const EXAMPLES: Record<string, [string, Record<string, () => Promise<string>>]> 
         "../../../../../examples/chat/{app,config,db,lib,public}/**/*.{ts,tse,yml,json,jbuilder,css,js,svg,html,txt,map}",
         "!../../../../../examples/chat/public/vite-playground/**",
         "../../../../../examples/chat/{config.ts,tsconfig.json,package.json}",
+      ],
+      { query: "?raw", import: "default" },
+    ),
+  ],
+  devise: [
+    DEVISE,
+    import.meta.glob<string>(
+      [
+        "../../../../../examples/devise-gallery/{app,config,db,public}/**/*",
+        "../../../../../examples/devise-gallery/{config.ts,tsconfig.json,package.json}",
       ],
       { query: "?raw", import: "default" },
     ),

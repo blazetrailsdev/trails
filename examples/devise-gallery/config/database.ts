@@ -11,6 +11,7 @@ export default {
     maxConnections: Number(env.TRAILS_MAX_THREADS ?? 5),
     database: "storage/test.sqlite3",
   },
+  playground: { adapter: "expo-sqlite", database: "browser.db" },
   production: {
     adapter: "sqlite3",
     maxConnections: Number(env.TRAILS_MAX_THREADS ?? 5),

@@ -1,0 +1,215 @@
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00];
+const LETTER = /\/preview\/[^/]+\/tmp\/letter-opener\/\d+_\d+_[0-9a-f]{7}\/rich\.html$/;
+
+/**
+ * Boots the Devise gallery and signs up, then checks how the playground opens
+ * the messages its `/letter-opener` page sends, which needs no account.
+ */
+export async function smokeDevise({
+  browser,
+  context,
+  page,
+  url,
+  running,
+  consoleMessages,
+  shares,
+  shot,
+}) {
+  await page.goto("about:blank");
+  const logged = consoleMessages.length;
+  const openedAt = Date.now();
+  await page.goto(`${url.split("#")[0]}#app=devise`, { waitUntil: "commit" });
+  await running(page);
+  const app = page.frameLocator("#preview");
+  await app.locator("h1", { hasText: "Devise gallery" }).waitFor();
+  console.log(`the Devise gallery boots, in ${Date.now() - openedAt}ms`);
+
+  const visit = async (path) => {
+    await page.locator("#url").fill(path);
+    await page.locator("#url").press("Enter");
+  };
+  const flash = (text) => app.locator(".flash", { hasText: text }).waitFor();
+  const submitUser = async (fields) => {
+    for (const [name, value] of Object.entries(fields)) {
+      await app.locator(`form#new_user input[name='user[${name}]']`).fill(value);
+    }
+    await app.locator("form#new_user input[type=submit]").click();
+  };
+  const account = { email: "ada@example.com", password: "analytical" };
+  await visit("/users/sign-up");
+  await submitUser({ ...account, passwordConfirmation: account.password });
+  await flash("You have signed up successfully");
+  await app.locator(".account", { hasText: account.email }).waitFor();
+  await app.locator(".account button").click();
+  await flash("Signed out successfully");
+  await visit("/users/sign-in");
+  await submitUser(account);
+  await flash("Signed in successfully");
+  console.log("the gallery signs up, signs out and signs in");
+
+  const evaluate = async (code) => {
+    const results = page.locator("#console .result, #console .input ~ .error");
+    const count = await results.count();
+    await page.locator("#repl-input").fill(code);
+    await page.locator("#repl-input").press("Enter");
+    const result = results.nth(count);
+    await result.waitFor();
+    const text = await result.getAttribute("data-text");
+    if ((await result.getAttribute("data-level")) === "error") throw new Error(`${code}: ${text}`);
+    return JSON.parse(text);
+  };
+  const rt = await page.evaluate(() => {
+    const { searchParams } = new URL(document.querySelector("#runtime-holder iframe").src);
+    const base = new URL(".", globalThis.location.href).pathname;
+    return `${base}rt/${searchParams.get("tab")}/${searchParams.get("session")}/pkg/`;
+  });
+  const imported = (name) => `(await import("${rt}${encodeURIComponent(`@blazetrails/${name}`)}"))`;
+  const engines = await evaluate(
+    `(async () => {
+      const { I18n } = ${imported("activesupport")};
+      const { constGet } = ${imported("ruby-compat/variable")};
+      const { TopLevel } = ${imported("ruby-compat/object")};
+      const missing = [];
+      for (const [key, locale] of [
+        ["devise.failure.invalid", "en"],
+        ["devise.sessions.new.sign_in", "fr"],
+        ["devise.invitations.send_instructions", "de"],
+        ["devise.password_expired.updated", "ja"],
+        ["devise.failure.magic_link_invalid", "en"],
+      ]) if (I18n.t(key, { locale, default: "" }) === "") missing.push(locale + "." + key);
+      for (const name of [
+        "SessionsController",
+        "InvitationsController",
+        "PasswordExpiredController",
+        "MagicLinksController",
+        "Mailer",
+        "Passwordless::Mailer",
+      ]) {
+        let found = constGet(TopLevel, "Devise");
+        for (const part of name.split("::")) found = await constGet(found, part);
+        if (typeof found !== "function") missing.push(name);
+      }
+      return missing;
+    })()`,
+  );
+  if (engines.length) throw new Error(`the gallery is missing ${engines.join(", ")}`);
+  console.log("each Devise engine's locales translate, and its controllers and mailers autoload");
+
+  const errors = consoleMessages.slice(logged).filter((line) => line.startsWith("[error]"));
+  if (errors.length) throw new Error(`the gallery logged errors:\n${errors.join("\n")}`);
+  console.log("the gallery logs no error");
+
+  const mail = page.locator("#mail");
+  const notices = mail.locator("li span");
+  const sendDemo = async (view = app) => {
+    await view.locator(".demo button").click();
+    await view.locator(".flash", { hasText: "Message sent" }).waitFor();
+  };
+  await visit("/letter-opener");
+  const [letter] = await Promise.all([context.waitForEvent("page"), sendDemo()]);
+  await letter.waitForURL(LETTER);
+  const status = (target, path) =>
+    target.evaluate(async (path) => {
+      const response = await fetch(new URL(path, globalThis.location.href));
+      const bytes = [...new Uint8Array(await response.arrayBuffer())];
+      return [response.status, response.headers.get("content-type"), bytes];
+    }, path);
+  if ((await letter.title()) !== "Hello from the Devise gallery")
+    throw new Error(`the message's tab is titled ${await letter.title()}`);
+  if (await notices.count()) throw new Error("a message whose tab opened shows a notice");
+  console.log("a message opens in a new tab, and shows no notice");
+
+  const [, type] = await status(letter, "rich.html");
+  if (type !== "text/html; charset=utf-8") throw new Error(`a message is served as ${type}`);
+  for (const path of ["..%2F..%2F..%2Fconfig%2Fdatabase.ts", "%2Fconfig%2Fdatabase.ts", "../"]) {
+    const [code] = await status(letter, path);
+    if (code !== 404) throw new Error(`the preview answered ${code} for ${path}`);
+  }
+  await letter.locator("a", { hasText: "View plain text version" }).click();
+  await letter.waitForURL(/\/plain\.html$/);
+  await letter.locator("#message_body a").click();
+  await letter.locator(".account", { hasText: account.email }).waitFor();
+  console.log("a message links to its text version, and its link opens signed in, in the same tab");
+  await letter.close();
+
+  await page.evaluate(() => {
+    globalThis.smokeOpen = globalThis.open;
+    globalThis.open = () => null;
+  });
+  await evaluate(
+    `(async () => {
+      const { Base } = ${imported("actionmailer")};
+      class SmokeMailer extends Base {
+        async note(subject) {
+          this.attachments().set("pixel.png", new Uint8Array(${JSON.stringify(PNG)}));
+          await this.mail({ from: "a@example.com", to: "b@example.com", subject, body: "Hello" });
+        }
+      }
+      for (const subject of ["First <b>note</b>", "Second note"])
+        await SmokeMailer.note(subject).deliverNow();
+      return true;
+    })()`,
+  );
+  const listed = ["Email sent: First <b>note</b>", "Email sent: Second note"];
+  await notices.nth(1).waitFor();
+  if (JSON.stringify(await notices.allTextContents()) !== JSON.stringify(listed))
+    throw new Error(`the notice lists ${await notices.allTextContents()}`);
+  if ((await mail.getAttribute("role")) !== "status")
+    throw new Error("the notice is not announced");
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const box = await mail.boundingBox();
+  if (!box || box.x < 0 || box.y < 0 || box.x + box.width > 390 || box.y + box.height > 844)
+    throw new Error(`the notice does not fit a phone: ${JSON.stringify(box)}`);
+  await shot("mail-notice");
+  await page.setViewportSize(viewport);
+  console.log("blocked messages are listed in one notice, which fits a phone");
+
+  await page.evaluate(() => (globalThis.open = globalThis.smokeOpen));
+  const [note] = await Promise.all([
+    context.waitForEvent("page"),
+    mail.locator("li", { hasText: "Second note" }).getByRole("button", { name: "Open" }).click(),
+  ]);
+  await note.locator("a", { hasText: "pixel.png" }).waitFor();
+  await mail.getByRole("button", { name: "Dismiss" }).click();
+  if (await mail.locator("*").count()) throw new Error("the notice was not dismissed");
+  console.log("the notice opens a message, and can be dismissed");
+
+  await page.locator("#run").click();
+  await page.locator("#status", { hasText: "Running" }).waitFor({ state: "detached" });
+  await running(page);
+  await note.reload();
+  const href = await note.locator("a", { hasText: "pixel.png" }).getAttribute("href");
+  const attachment = JSON.stringify(await status(note, href));
+  if (attachment !== JSON.stringify([200, "image/png", PNG]))
+    throw new Error(`after a restart, the attachment is ${attachment}`);
+  const stored = await page.evaluate(() => JSON.stringify(globalThis.localStorage));
+  if (stored.includes("letter-opener/")) throw new Error("localStorage holds a message");
+  console.log("a message and its attachment still open after Restart");
+  const path = new URL(note.url()).pathname.replace(/^.*(?=\/tmp\/)/, "");
+  await note.close();
+
+  if (!shares) return;
+  await page.locator("#share-app").click();
+  await page.waitForFunction(() => document.querySelector("#share-link").value !== "");
+  const link = await page.locator("#share-link").inputValue();
+  await page.locator("#share-dialog button[value=close]").click();
+  const guests = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  const guest = await guests.newPage();
+  await guest.goto(link);
+  const view = guest.frameLocator("#share-view");
+  await view.locator("a", { hasText: "see how mail opens" }).click();
+  const pages = context.pages().length;
+  await sendDemo(view);
+  await notices.filter({ hasText: "Hello from the Devise gallery" }).waitFor();
+  if (context.pages().length !== pages) throw new Error("a share guest opened a tab for the host");
+  const code = await view.locator("body").evaluate(async (_, path) => {
+    const root = /^.*?\/preview\/[^/]+/.exec(globalThis.location.pathname)[0];
+    return (await fetch(`${root}${path}`)).status;
+  }, path);
+  if (code !== 404) throw new Error(`a share guest read a message: ${code}`);
+  console.log("a share guest's message shows the host a notice, and opens no tab");
+  await guests.close();
+  await page.locator("#share-app").click();
+  await page.locator("#share-dialog button[value=end]").click();
+}
