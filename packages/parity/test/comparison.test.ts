@@ -5,8 +5,8 @@ import { COMMANDS } from "../lib/commands.js";
 import { annotations, commandsOf, locate, schedule, selectGates } from "../lib/comparison.js";
 import { GATES, gate, type GateStatus } from "../lib/comparison.js";
 import { GATES as POST_COMPARE_GATES } from "../lib/api-compare/post-compare-gates.js";
-import { parseSpec, workflowSteps } from "../lib/engine/bench/stack.js";
 import { ROOT_DIR } from "../lib/root.js";
+import { parseSpec, workflowSteps } from "./gate-stack.js";
 
 const LIB = "packages/parity/lib/";
 const because = (reason: string, ...names: string[]) =>
@@ -104,6 +104,16 @@ function commandKeys(stack: "whole" | "scoped"): Set<string> {
 
 const minus = (a: Iterable<string>, b: ReadonlySet<string>): string[] =>
   [...a].filter((key) => !b.has(key)).sort();
+
+describe("parseSpec", () => {
+  it("reads bg-gates.mjs spec lines", () => {
+    expect(parseSpec("# note\n\na: pnpm x\nb after a,c: cd d && ruby e.rb\n")).toEqual([
+      { id: "a", after: [], command: "pnpm x" },
+      { id: "b", after: ["a", "c"], command: "cd d && ruby e.rb" },
+    ]);
+    expect(() => parseSpec("not a spec line")).toThrow(/unparseable/);
+  });
+});
 
 describe("the gates of parity comparison", () => {
   it("are the rails-comparison job's, but for the ones listed with a reason", async () => {
