@@ -1,7 +1,7 @@
 import "../support/setup-extension.js";
 import { describe, expect, it } from "vitest";
 
-import { HTML4, XML } from "../../lib/index.js";
+import { HTML4, HTML5, XML } from "../../lib/index.js";
 
 describe("Nokogiri::XML::Attr#value=", () => {
   const attribute = (html: string, name: string) =>
@@ -35,6 +35,15 @@ describe("Nokogiri::XML::Attr#value=", () => {
 
     expect(foo.value).toBe("");
     expect(foo.toHtml().trim()).toBe("foo");
+  });
+
+  it("reads nil back as a blank string in an HTML5 document", () => {
+    const div = HTML5.DocumentFragment.parse("<div foo='asdf'></div>").atCss("div")!;
+    const foo = div.attributeNodes[0];
+    foo.value = null;
+
+    expect(foo.value).toBe("");
+    expect(div.toHtml()).toBe('<div foo=""></div>');
   });
 
   it("does not free wrapped children", () => {

@@ -180,6 +180,12 @@ function xmlCreateIntSubset(
   );
 }
 
+function xmlEncodeEntitiesReentrant(doc: number, input: string): string {
+  return takeCString(
+    withCStrings((cInput) => cFunctions.xmlEncodeEntitiesReentrant(doc, cInput), input),
+  )!;
+}
+
 function xmlEncodeSpecialChars(doc: number, input: string): string {
   return takeCString(
     withCStrings((cInput) => cFunctions.xmlEncodeSpecialChars(doc, cInput), input),
@@ -473,6 +479,7 @@ Nokogiri.LibXml2 = {
   xmlCreateIntSubset,
   xmlCreateMemoryParserCtxt,
   xmlCreatePushParserCtxt,
+  xmlEncodeEntitiesReentrant,
   xmlEncodeSpecialChars,
   xmlGetNoNsProp,
   xmlGetNsProp,

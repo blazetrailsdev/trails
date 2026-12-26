@@ -1,10 +1,11 @@
 import { XML } from "@blazetrails/nokogiri";
-import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { include } from "@blazetrails/ruby-compat/include";
 
 import { ScrubBehavior } from "../concerns.js";
 
 export class Document extends XML.Document {
-  declare scrubBang: Included<typeof ScrubBehavior.Node>["scrubBang"];
+  declare scrubBang: (scrubber: unknown) => this;
+  declare static parse: (...args: Parameters<typeof XML.Document.parse>) => Document;
 
   /** @inlinedFrom Loofah::DocumentDecorator#initialize loofah/v2.25.3/lib/loofah/concerns.rb:126-130 */
   constructor(version: string | null = null, ..._rest: unknown[]) {

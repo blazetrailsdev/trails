@@ -53,8 +53,10 @@ interface LoofahModule {
   fragment: LoofahModule["html4Fragment"];
   scrubDocument: LoofahModule["scrubHtml4Document"];
   scrubFragment: LoofahModule["scrubHtml4Fragment"];
+  xmlDocument(...args: Parameters<typeof XmlDocument.parse>): XmlDocument;
   xmlFragment(tags: string | null): XmlDocumentFragment;
   scrubXmlFragment(stringOrIo: string, method: unknown): XmlDocumentFragment;
+  scrubXmlDocument(stringOrIo: string, method: unknown): XmlDocument;
   removeExtraneousWhitespace(string: string): string;
   XML: { Document: typeof XmlDocument; DocumentFragment: typeof XmlDocumentFragment };
   Helpers?: typeof Helpers;
@@ -126,12 +128,20 @@ export const Loofah: LoofahModule = {
   scrubDocument: scrubHtml4Document,
   scrubFragment: scrubHtml4Fragment,
 
+  xmlDocument(...args: Parameters<typeof XmlDocument.parse>): XmlDocument {
+    return Loofah.XML.Document.parse(...args);
+  },
+
   xmlFragment(tags: string | null): XmlDocumentFragment {
     return XmlDocumentFragment.parse(tags);
   },
 
   scrubXmlFragment(stringOrIo: string, method: unknown): XmlDocumentFragment {
     return Loofah.xmlFragment(stringOrIo).scrubBang(method);
+  },
+
+  scrubXmlDocument(stringOrIo: string, method: unknown): XmlDocument {
+    return Loofah.xmlDocument(stringOrIo).scrubBang(method);
   },
 
   removeExtraneousWhitespace(string: string): string {

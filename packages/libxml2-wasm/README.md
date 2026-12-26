@@ -28,6 +28,7 @@ call and upstream does not export:
 - `xmlCtxtGetOptions`
 - `xmlCtxtSetOptions`
 - `xmlDocCopyNode`
+- `xmlEncodeEntitiesReentrant`
 - `xmlEncodeSpecialChars`
 - `xmlFreeNs`
 - `xmlFreePropList`

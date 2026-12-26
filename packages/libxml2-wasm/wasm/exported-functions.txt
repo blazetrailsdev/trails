@@ -37,6 +37,7 @@ _xmlCtxtValidateDtd
 _xmlDocCopyNode
 _xmlDocGetRootElement
 _xmlDocSetRootElement
+_xmlEncodeEntitiesReentrant
 _xmlEncodeSpecialChars
 _xmlFreeDoc
 _xmlFreeDtd

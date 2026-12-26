@@ -1,3 +1,4 @@
+import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { isParse5Node, parse5PointerId } from "./node/parse5.js";
 import { Nokogiri, XML } from "../namespaces.js";
 import { Namespace } from "./namespace.js";
@@ -63,7 +64,7 @@ export class Attr extends Node {
 
   set value(content: string | null) {
     if (isParse5Node(this._node)) {
-      this._node.value = content as string;
+      this._node.value = content ?? "";
       return;
     }
     const libxml = Nokogiri.LibXml2!;
@@ -82,7 +83,10 @@ export class Attr extends Node {
     if (content == null) {
       libxml.xmlNodeSetContent(attr, "");
     } else {
-      const value = this.encodeSpecialChars(content);
+      const value = libxml.xmlEncodeEntitiesReentrant(
+        libxml.XmlTreeCommonStruct.doc(attr),
+        stringValueCStr(content),
+      );
 
       if (value.length === 0) {
         libxml.xmlNodeSetContent(attr, "");

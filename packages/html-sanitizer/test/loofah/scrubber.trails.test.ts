@@ -103,3 +103,17 @@ describe("Loofah::HTML4 (trails)", () => {
     expect(Loofah.scrubFragment).toBe(Loofah.scrubHtml4Fragment);
   });
 });
+
+describe("Loofah::XML (trails)", () => {
+  test("scrub_xml_document scrubs a Loofah::XML::Document", () => {
+    const doc = Loofah.scrubXmlDocument(
+      "<root><b>a</b><c>d</c></root>",
+      new Loofah.Scrubber((node) => {
+        if (node.name === "b") node.remove();
+      }),
+    );
+
+    expect(doc).toBeInstanceOf(Loofah.XML.Document);
+    expect(doc.root!.toString()).toBe("<root>\n  <c>d</c>\n</root>");
+  });
+});
