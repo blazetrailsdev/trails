@@ -570,8 +570,8 @@ export class OptionParser {
     return this;
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  notwice<T>(obj: T, prv: unknown, msg: string): T {
+  /** `OptionParser#notwice`, `vendor/ruby/v3.3.11/lib/optparse.rb:1386-1393`. */
+  private notwice<T>(obj: T, prv: unknown, msg: string): T {
     if (!(prv == null || rbEqual(prv, obj))) {
       throw new ArgumentError(`argument ${msg} given twice: ${rbObjAsString(obj)}`);
     }
