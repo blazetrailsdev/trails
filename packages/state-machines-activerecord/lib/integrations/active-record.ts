@@ -105,8 +105,9 @@ export const SchemaDefaults = {
     rbCallSuper(this, SchemaDefaults.loadSchemaBang);
     if (!isSchemaLoaded.call(this)) return;
 
-    for (const machine of this.stateMachines.values()) {
-      (machine as MachineSelf).recheckConflictingAttributeDefault();
+    for (const machine of this.stateMachines.values() as Iterable<MachineSelf>) {
+      if (!machine.isIntegerColumn()) machine._integerTypeRegistered = false;
+      machine.recheckConflictingAttributeDefault();
     }
   },
 };
@@ -338,7 +339,7 @@ export class MachineMethods {
   }
 
   isIntegerTypeRegistered(this: MachineSelf): boolean {
-    return this._integerTypeRegistered === true && this.isIntegerColumn();
+    return this._integerTypeRegistered === true;
   }
 
   afterTransition(this: MachineSelf, ...args: CallbackArgument[]): Callback {
@@ -543,7 +544,7 @@ export class MachineMethods {
     this.ownerClass.decorateAttributes(
       [this.attribute()],
       (_name: string, currentType: ValueType | null) => {
-        if (currentType?.type() !== "integer") return null;
+        if (!this.isIntegerTypeRegistered() || currentType?.type() !== "integer") return null;
         const rawType = currentType instanceof Integer ? currentType.rawType : currentType;
         return new Integer(states, { rawType });
       },

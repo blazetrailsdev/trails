@@ -16,7 +16,8 @@ import this package: it finds it at `TopLevel.StateMachines`.
 `columnsHash()` is empty until the first query loads the schema, where Ruby would query at the
 `state_machine` line. So an integer column is found by the `decorateAttributes` block, which
 runs once the types are known, and the schema default is read when a record is built. `SchemaDefaults`
-overrides `loadSchemaBang`, as encryption does, to repeat the "different default" check then.
+overrides `loadSchemaBang`, as encryption does, to repeat the "different default" check then,
+and to drop the integer type from a column that turns out not to be one.
 
 ## An enum predicate is found by what it reads
 
