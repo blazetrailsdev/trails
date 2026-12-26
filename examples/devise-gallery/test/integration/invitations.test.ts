@@ -2,7 +2,7 @@ import { I18n } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { Invitation } from "@blazetrails/devise-invitable/invitation.js";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApplicationIntegrationTest } from "../test-helper.ts";
 import { allMessages, clearMessages, lastMessage } from "../test-helpers/letter-opener-helper.ts";
 
@@ -178,6 +178,30 @@ describe("InvitationsTest", () => {
     expect(accounts()).toEqual([`teammate: ${EMAIL}`]);
   });
 
+  it("keeps the earlier invitation when a resend is refused", async () => {
+    await signIn();
+    await invite();
+    const link = await invitationLink();
+    await t.get("/invitations");
+
+    const refused = new Teammate({ email: EMAIL });
+    refused.errors.add("email", ":invalid");
+    const inviteBang = vi.spyOn(Teammate, "inviteBang").mockResolvedValue(refused);
+    try {
+      await resend();
+    } finally {
+      inviteBang.mockRestore();
+    }
+    expect(await flash("alert")).toBe("Email is invalid");
+    expect(await flash("notice")).toBeUndefined();
+    expect(await listed()).toEqual([[EMAIL, "pending"]]);
+    expect(await remaining()).toBe(Teammate.invitationLimit - 1);
+    await signOut();
+
+    await t.get(link);
+    expect(t.response.status).toBe(200);
+  });
+
   it("refuses an invitation past the limit, and a resend", async () => {
     await signIn();
     for (let i = 0; i < Teammate.invitationLimit; i++) await invite(`guest-${i}@example.com`);
@@ -246,7 +270,7 @@ describe("InvitationsTest", () => {
     expect(t.response.location).toBe("http://www.example.com/invitations");
     await t.followRedirectBang();
     expect(texts(".flash.alert")[0]).toMatch(
-      /already signed in as a teammate.*sign out.*follow its link again/,
+      /already signed in as a teammate.*If you followed the link in an invitation, sign out/,
     );
     expect(accounts()).toEqual([`teammate: ${SeededTeammate.EMAIL}`]);
 

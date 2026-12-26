@@ -1,3 +1,4 @@
+import { Rollback } from "@blazetrails/activerecord";
 import { I18n } from "@blazetrails/activesupport";
 import type { Invitation } from "@blazetrails/devise-invitable/invitation.js";
 import { ApplicationController } from "./application-controller.ts";
@@ -36,10 +37,20 @@ export class InvitationsController extends ApplicationController {
 
     const invitation = await teammate.sentInvitations.pending().find(this.params.get("id"));
     const invitee = (await invitation.invitable) as unknown as Teammate;
+    let alert = "";
     await Teammate.transaction(async () => {
       await invitee.revokeInvitationBang();
-      await Teammate.inviteBang({ email: invitee.email }, teammate);
+      const invited = await Teammate.inviteBang({ email: invitee.email }, teammate);
+      if (!invited.errors.isEmpty()) {
+        alert = invited.errors.fullMessages.join(", ");
+        throw new Rollback();
+      }
     });
+    if (alert !== "") {
+      await this.redirectTo(this.teammateRootPath(), { alert });
+      return;
+    }
+
     await this.redirectTo(this.teammateRootPath(), {
       notice: I18n.t("devise.invitations.send_instructions", { email: invitee.email }) as string,
     });
