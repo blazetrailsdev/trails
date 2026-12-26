@@ -10,15 +10,15 @@ it("joins each Rails method with its line and whether it is ported", () => {
   const ruby = { packages: { lib, gem: lib } } as unknown as Pick<ApiManifest, "packages">;
   const files = [{ rubyFile: "x.rb", missingMethods: [{ rubyName: "b", rubyModule: "M::X" }] }];
   const results = ["lib", "gem"].map((name) => ({ package: name, excludedFiles: ["y.rb"], files }));
-  const paths = { lib: "/r/vendor/rails/v8/lib", gem: "/r/vendor/gem/v1/lib" };
-  const { version, entities } = buildRailsManifest(ruby, { results }, paths, "/r");
+  const paths = { lib: "/r/src/v8/lib", gem: "/r/gem/v1/lib" };
+  const { version, entities } = buildRailsManifest(ruby, { results }, paths, "/r", "src/");
   expect([version, entities["M::X"].instance, entities["M::X"].class]).toEqual([
     "v8",
     {
-      a: ["vendor/rails/v8/lib/x.rb:1", "ported"],
-      b: ["vendor/rails/v8/lib/x.rb:2", "unported"],
-      c: ["vendor/rails/v8/lib/y.rb:3", "unported"],
+      a: ["src/v8/lib/x.rb:1", "ported"],
+      b: ["src/v8/lib/x.rb:2", "unported"],
+      c: ["src/v8/lib/y.rb:3", "unported"],
     },
-    { "==": ["vendor/rails/v8/lib/x.rb:4", "skipped"] },
+    { "==": ["src/v8/lib/x.rb:4", "skipped"] },
   ]);
 });

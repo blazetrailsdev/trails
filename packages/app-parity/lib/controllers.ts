@@ -19,7 +19,7 @@ export const FILTER_MACROS: readonly string[] = ["", "prepend_", "append_", "ski
   (prefix) => ["before", "after", "around"].map((kind) => `${prefix}${kind}_action`),
 );
 
-const CONDITIONS = "only except if unless wait attempts queue priority jitter report every";
+const CONDITIONS = /^(only|except|if|unless|wait|attempts|queue|priority|jitter|report|every)$/;
 const STREAMS = ["streamFrom", "streamFor", "streamOrRejectFor"];
 const PARAMS_READERS = ["require", "fetch", "get", "dig", "expect"];
 
@@ -59,7 +59,7 @@ function conditionsOf(options: ts.ObjectLiteralExpression): Conditions {
   for (const property of options.properties) {
     if (ts.isSpreadAssignment(property)) conditions["**"] = null;
     const key = propertyName(property);
-    if (key === null || !CONDITIONS.split(" ").includes(key)) continue;
+    if (key === null || !CONDITIONS.test(key)) continue;
     const isWritten = ts.isPropertyAssignment(property);
     conditions[key] = isWritten ? scalars(unwrap(property.initializer)) : null;
   }

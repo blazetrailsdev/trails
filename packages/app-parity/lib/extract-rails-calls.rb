@@ -1,8 +1,5 @@
 # frozen_string_literal: true
 
-# Lists, per Ruby file or template of a Rails application, the classes and modules
-# it opens and every call it makes, with what is known of the call's receiver.
-# Read by readiness.ts.
 require "json"
 require "prism"
 

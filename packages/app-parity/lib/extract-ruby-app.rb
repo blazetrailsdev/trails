@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 # Lists, per Ruby file of a Rails application, the methods, scopes and filters
-# it defines, the mailer defaults and channel streams it declares, the params it
-# permits and the tests it declares, under app/models
+# it defines, the params it permits and the tests it declares, under app/models
 # the macros each class or module body calls, and the calls db/schema.rb makes.
 # Read by app-compare.ts.
 #

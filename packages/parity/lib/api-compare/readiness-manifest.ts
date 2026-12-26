@@ -12,7 +12,6 @@ export interface Comparison {
   }[];
 }
 
-/** What Rails' engines and the app's route set mix in at boot, which no `include` in a class body shows. */
 const BOOT_INCLUDES: Readonly<Record<string, readonly string[]>> = {
   "ActiveRecord::Base": ["ActiveStorage::Attached::Model", "ActionText::Attribute"],
   "ActionView::Base": ["ActionDispatch::Routing::UrlFor", "ActionText::ContentHelper"],
@@ -23,7 +22,11 @@ const BOOT_INCLUDES: Readonly<Record<string, readonly string[]>> = {
 
 /**
  * Rails' methods, each with its `file:line` and whether trails has ported it. `skipped` is a
- * name the comparison skips. A package outside `source` is another gem's.
+ * name the comparison skips. A package outside `source` is another gem's. `BOOT_INCLUDES` is what
+ * a class body does not show: vendor/rails/v8.1.4.1/activestorage/lib/active_storage/engine.rb:176,
+ * vendor/rails/v8.1.4.1/actiontext/lib/action_text/engine.rb:31 and :63,
+ * vendor/rails/v8.1.4.1/actionpack/lib/abstract_controller/railties/routes_helpers.rb:18 and
+ * vendor/rails/v8.1.4.1/actionpack/lib/action_dispatch/testing/integration.rb:443.
  */
 export function buildRailsManifest(
   ruby: Pick<ApiManifest, "packages">,
