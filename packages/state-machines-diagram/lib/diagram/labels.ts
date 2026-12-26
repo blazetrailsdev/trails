@@ -2,12 +2,14 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Method } from "@blazetrails/ruby-compat/method";
 import { rbInspect, rtest } from "@blazetrails/ruby-compat/object";
+import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
 import type { StateGuard } from "@blazetrails/state-machines/branch";
 import type { Callable } from "@blazetrails/state-machines/eval-helpers";
 import type { StateName } from "@blazetrails/state-machines/namespaces";
 import type { CallbackStep, ConditionTokens, LabeledCallback } from "./introspection.js";
 
 const COMPOUND = /[\s&|]|^!/;
+const CALLABLE = [String, Function, Method];
 
 export const Labels = {
   stateText(name: StateName): string {
@@ -25,7 +27,7 @@ export const Labels = {
     if (!rtest(condition)) return [];
 
     return (Array.isArray(condition) ? (condition as unknown[]) : [condition]).map((item) => {
-      if (!(typeof item === "string" || typeof item === "function" || item instanceof Method)) {
+      if (!CALLABLE.some((it) => rbEqq(it, item))) {
         throw new ArgumentError(
           `${rbInspect(item)} is not a condition the core can evaluate ` +
             "(a Symbol, String, Proc or Method)",

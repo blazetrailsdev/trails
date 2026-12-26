@@ -1,5 +1,3 @@
 import type {} from "@blazetrails/vitest-matchers";
-import { Machine } from "@blazetrails/state-machines/machine";
+import "./ignore-method-conflicts.js";
 import "./models/phoenix.js";
-
-Machine.ignoreMethodConflicts = true;

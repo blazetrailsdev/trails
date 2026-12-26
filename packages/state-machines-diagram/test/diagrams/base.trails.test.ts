@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { rbPathToClass } from "@blazetrails/ruby-compat/variable";
 import { rbEql } from "@blazetrails/ruby-compat/rb-equal";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { StateDiagram } from "@blazetrails/state-machines-diagram";
@@ -45,6 +46,12 @@ describe("Diagrams::Base", () => {
     );
     assertError(TypeError, /states must be an Array, got Hash/, () =>
       Base.fromH({ ...hash, data: { states: {} } }),
+    );
+    assertError(ArgumentError, /missing keyword: :id$/, () =>
+      Base.fromH({ ...hash, data: { states: [{}] } }),
+    );
+    assertError(ArgumentError, /missing keywords: :sourceStateId, :targetStateId/, () =>
+      new StateDiagram().addTransition({} as never),
     );
     expect(Base.fromH({ ...hash, version: null }).version).toBeNull();
     expect(Base.fromH(new Map(Object.entries(hash))).equals(door())).toBe(true);
@@ -96,6 +103,12 @@ describe("Diagrams::Base", () => {
     const diagram = door();
     expect(Object.isFrozen(diagram.states)).toBe(true);
     expect(Object.isFrozen(diagram.states[0])).toBe(true);
+  });
+});
+
+describe("Diagrams::Elements", () => {
+  it("seats its elements under their Ruby names", () => {
+    expect(rbPathToClass("Diagrams::Elements::State")).toBe(State);
   });
 });
 

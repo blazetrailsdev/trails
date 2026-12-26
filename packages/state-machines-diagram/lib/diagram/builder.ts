@@ -1,5 +1,7 @@
 import { unpack1 } from "@blazetrails/ruby-compat/array";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { Mutex } from "@blazetrails/ruby-compat/mutex";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbModName, rtest } from "@blazetrails/ruby-compat/object";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import type { Branch } from "@blazetrails/state-machines/branch";
@@ -58,6 +60,8 @@ export class Builder {
   scope: string | null = null;
   stateMetadata: Map<string, StateMetadata> | null = null;
   transitionMetadata: TransitionMetadata[] | null = null;
+  /** @noRailsEquivalent PERMANENT */
+  private readonly mutex = new Mutex();
 
   static stateId(name: StateName): string {
     if (name === null) return this.NIL_STATE_ID;
@@ -103,6 +107,7 @@ export class Builder {
   async buildBranch(branch: Branch, event: Event): Promise<StateDiagram> {
     const transitions = this.eachTransition().filter(([, , , other]) => other === branch);
     const position = event.branches.indexOf(branch);
+    if (position === -1) throw new NoMethodError("undefined method '+' for nil");
     return this.fill(
       `Event: ${event.name}, branch ${position + 1}`,
       this.statesIn(transitions),
@@ -138,15 +143,17 @@ export class Builder {
     states: readonly State[],
     transitions: readonly EachTransition[],
   ): Promise<StateDiagram> {
-    this.scope = scope;
-    this.diagram = new StateDiagram({ title: this.diagramTitle() });
-    this.stateMetadata = new Map();
-    this.transitionMetadata = [];
-    for (const it of states) this.addState(it);
-    for (const [from, to, event, branch] of transitions) {
-      await this.addTransition(from, to, event, branch);
-    }
-    return this.diagram;
+    return this.mutex.synchronize(async () => {
+      this.scope = scope;
+      this.diagram = new StateDiagram({ title: this.diagramTitle() });
+      this.stateMetadata = new Map();
+      this.transitionMetadata = [];
+      for (const it of states) this.addState(it);
+      for (const [from, to, event, branch] of transitions) {
+        await this.addTransition(from, to, event, branch);
+      }
+      return this.diagram;
+    });
   }
 
   /** @internal */
@@ -214,7 +221,7 @@ export class Builder {
   private labelOf(node: State | Event, name: string): string {
     let humanName: string | null = null;
     if (rtest(this.options.humanNames)) humanName = node.humanName(this.machine.ownerClass);
-    return humanName === null ? name : humanName;
+    return humanName == null ? name : humanName;
   }
 }
 include(Builder, Introspection);

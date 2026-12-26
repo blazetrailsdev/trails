@@ -3,7 +3,7 @@ import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { Data } from "@blazetrails/ruby-compat/struct";
 import { Check } from "../check.js";
 import { Element, type ClassMethods } from "../element.js";
-import { Elements } from "../../namespaces.js";
+import { Diagrams } from "../../namespaces.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface StateMembers {
@@ -22,7 +22,7 @@ export class State extends Data.define("id", "label") {
   declare readonly label: string | null;
 
   constructor(members: StateMembers) {
-    rbGetKwargs(members, ["id", "label"]);
+    rbGetKwargs(members, ["id", "label"], 1);
     const { id, label = null } = members;
     super({ id: Check.string(id, "id"), label: Check.optionalString(label, "label") });
   }
@@ -32,4 +32,4 @@ export class State extends Data.define("id", "label") {
   }
 }
 include(State, Element);
-constSet(Elements, "State", State);
+constSet(Diagrams.Elements, "State", State);

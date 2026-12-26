@@ -2200,7 +2200,7 @@
   },
   "state-machines-diagram": {
     "rows": 9,
-    "excluded": ["namespaces.ts::Elements"],
+    "excluded": [],
     "unwalked": [],
     "residue": {
       "diagrams/base.ts::Base": "Diagrams::Base",

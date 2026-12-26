@@ -3,6 +3,7 @@ import "./test-helper.js";
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { iseqLocationSetup } from "@blazetrails/ruby-compat/method";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import type { Machine } from "@blazetrails/state-machines";
 import { Builder, Labels } from "@blazetrails/state-machines-diagram";
 import { Phoenix } from "./models/phoenix.js";
@@ -42,6 +43,34 @@ describe("StateMachines::Diagram::Builder", () => {
       initial: false,
       final: false,
     });
+  });
+
+  it("keeps overlapping builds apart", async () => {
+    const machine = flame();
+    const builder = new Builder(machine);
+    const [whole, event] = await Promise.all([
+      builder.build(),
+      builder.buildEvent(machine.events.get("burn_out")!),
+    ]);
+
+    expect(whole.toH()).toEqual((await new Builder(machine).build()).toH());
+    expect(event.transitions.length).toBe(1);
+    expect(builder.diagram).toBe(event);
+    expect(builder.transitionMetadata!.map((it) => it.event)).toEqual(["burn_out"]);
+  });
+
+  it("shows the name where a human name is nil or undefined", async () => {
+    const node = { humanName: () => undefined };
+    const builder = new Builder(flame(), { humanNames: true });
+    expect((builder as any).labelOf(node, "ash")).toBe("ash");
+  });
+
+  it("refuses a branch the event does not have", async () => {
+    const machine = flame();
+    const [branch] = machine.events.get("ignite")!.branches;
+    await expect(
+      new Builder(machine).buildBranch(branch, machine.events.get("burn_out")!),
+    ).rejects.toThrow(NoMethodError);
   });
 });
 

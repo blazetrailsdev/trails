@@ -15,7 +15,8 @@ diagram and the four files it stands on. The other seven diagram types are left 
 ## Building a diagram is async
 
 `Builder#build` lists the callbacks that match a transition. It asks `Branch#matches`, which is async
-in the core. No guard is evaluated.
+in the core. No guard is evaluated. A mutex keeps overlapping builds on one builder apart, so each fills
+its own diagram as the synchronous Ruby build does.
 
 ## A condition is never a constant
 

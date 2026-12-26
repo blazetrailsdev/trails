@@ -3,7 +3,7 @@ import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { Data } from "@blazetrails/ruby-compat/struct";
 import { Check } from "../check.js";
 import { Element, type ClassMethods } from "../element.js";
-import { Elements } from "../../namespaces.js";
+import { Diagrams } from "../../namespaces.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface TransitionMembers {
@@ -34,7 +34,7 @@ export class Transition extends Data.define(
   declare readonly action: string | null;
 
   constructor(members: TransitionMembers) {
-    rbGetKwargs(members, ["sourceStateId", "targetStateId", "label", "guard", "action"]);
+    rbGetKwargs(members, ["sourceStateId", "targetStateId", "label", "guard", "action"], 2);
     const { sourceStateId, targetStateId, label = null, guard = null, action = null } = members;
     super({
       sourceStateId: Check.string(sourceStateId, "sourceStateId"),
@@ -46,4 +46,4 @@ export class Transition extends Data.define(
   }
 }
 include(Transition, Element);
-constSet(Elements, "Transition", Transition);
+constSet(Diagrams.Elements, "Transition", Transition);

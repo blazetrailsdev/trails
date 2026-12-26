@@ -10,8 +10,6 @@ export interface ElementClass<T> {
   fromH(hash: unknown): T;
 }
 
-const EXACT_INTEGER = 2 ** 53;
-
 export const Check = {
   string(value: unknown, name: string): string {
     if (typeof value !== "string") {
@@ -47,6 +45,8 @@ export const Check = {
     throw new ArgumentError(`${name} must be one of ${allowed.join(", ")}, got ${symbol}`);
   },
 
+  EXACT_INTEGER: 2 ** 53,
+
   nonNegative(value: unknown, name: string): number | bigint {
     if (typeof value !== "number" && typeof value !== "bigint") {
       throw new TypeError(`${name} must be an Integer or Float, got ${rbObjClassname(value)}`);
@@ -54,7 +54,7 @@ export const Check = {
     if (!((typeof value === "bigint" || Number.isFinite(value)) && value >= 0)) {
       throw new RangeError(`${name} must be finite and >= 0, got ${value}`);
     }
-    if ((typeof value === "bigint" || Number.isInteger(value)) && value > EXACT_INTEGER) {
+    if ((typeof value === "bigint" || Number.isInteger(value)) && value > Check.EXACT_INTEGER) {
       throw new RangeError(
         `${name} must be at most 2**53 to stay exact in a JSON number, got ${value}`,
       );
@@ -67,7 +67,7 @@ export const Check = {
     if (!(typeof value === "bigint" || (typeof value === "number" && Number.isInteger(value)))) {
       throw new TypeError(`${name} must be an Integer, got ${rbObjClassname(value)}`);
     }
-    if (!(value >= 0 && value <= EXACT_INTEGER)) {
+    if (!(value >= 0 && value <= Check.EXACT_INTEGER)) {
       throw new RangeError(`${name} must be between 0 and 2**53, got ${value}`);
     }
 
