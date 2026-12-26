@@ -1,7 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Digest } from "@blazetrails/ruby-compat/digest";
 import { tally } from "@blazetrails/ruby-compat/enumerable";
-import { except } from "@blazetrails/ruby-compat/hash";
+import { block, except, fetch } from "@blazetrails/ruby-compat/hash";
 import { JSON } from "@blazetrails/ruby-compat/json";
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
@@ -21,6 +21,7 @@ import { Check } from "./check.js";
 export interface DiagramElement {
   key(): string | null;
   isKeyed(): boolean;
+  eql(other: unknown): boolean;
   toH(): Record<string, unknown>;
 }
 
@@ -68,19 +69,28 @@ export class Base {
 
   static fromH<T extends Base>(this: new (options?: DiagramOptions) => T, hash: unknown): T {
     const self = this as unknown as typeof Base;
-    const given = Check.symbolize(Check.record(hash, "diagram")) as Record<string, unknown>;
-    const klass = self.diagramClass(given.type);
-    if (klass !== self) return klass.fromH(given) as T;
+    hash = Check.symbolize(Check.record(hash, "diagram"));
+    const { type, checksum } = hash as Partial<DiagramHash>;
+    const klass = self.diagramClass(type);
+    if (klass !== self) return klass.fromH(hash) as T;
 
-    if (!Object.hasOwn(given, "data")) throw new ArgumentError("diagram hash has no :data");
-    const data = Check.record(given.data, "data");
+    const data = Check.record(
+      fetch(
+        hash as Record<string, unknown>,
+        "data",
+        block(() => {
+          throw new ArgumentError("diagram hash has no :data");
+        }),
+      ),
+      "data",
+    );
     const diagram = self.restore(data, {
-      version: (Object.hasOwn(given, "version") ? given.version : 1) as DiagramHash["version"],
+      version: fetch<DiagramHash["version"]>(hash as Record<string, unknown>, "version", 1),
     });
-    if (given.checksum == null || given.checksum === diagram.checksum()) return diagram as T;
+    if (checksum == null || checksum === diagram.checksum()) return diagram as T;
 
     throw new ArgumentError(
-      `checksum mismatch: expected ${String(given.checksum)}, content has ${diagram.checksum()}`,
+      `checksum mismatch: expected ${checksum}, content has ${diagram.checksum()}`,
     );
   }
 
@@ -227,9 +237,11 @@ export class Base {
   }
 
   /** @internal */
-  protected replace<T extends DiagramElement>(name: string, old: DiagramElement, neu: T): T {
-    this._elements[name] = Object.freeze(this._elements[name].map((it) => (it === old ? neu : it)));
-    return neu;
+  protected replace<T extends DiagramElement>(name: string, old: DiagramElement, new_: T): T {
+    this._elements[name] = Object.freeze(
+      this._elements[name].map((it) => (it === old ? new_ : it)),
+    );
+    return new_;
   }
 
   /** @internal */
@@ -261,10 +273,9 @@ export class Base {
   ): Required<CollectionDiff> {
     const mineByKey = new Map(mine.map((it) => [it.key(), it]));
     const theirsByKey = new Map(theirs.map((it) => [it.key(), it]));
-    const modified = [...mineByKey].flatMap(([key, old]) => {
-      const neu = theirsByKey.get(key);
-      return neu !== undefined && !rbEql(neu, old) ? [{ old, new: neu }] : [];
-    });
+    const modified = [...mineByKey]
+      .filter(([key, old]) => theirsByKey.has(key) && !theirsByKey.get(key)!.eql(old))
+      .map(([key, old]) => ({ old, new: theirsByKey.get(key)! }));
     return {
       added: [...except(theirsByKey, ...mineByKey.keys()).values()],
       removed: [...except(mineByKey, ...theirsByKey.keys()).values()],

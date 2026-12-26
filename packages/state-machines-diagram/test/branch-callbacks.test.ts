@@ -78,7 +78,7 @@ describe("BranchCallbacksTest", () => {
       steps
         .filter((it) => ["gatherHeat", "shield", "roar"].includes(it.label))
         .some((it) => Introspection.isConditional(it.conditions)),
-    ).toBe(false);
+    ).toBeFalsy();
     expect(asLog(steps, { ritual: false })).toEqual(
       await fired("ember", "ignite", { ritual: false }),
     );

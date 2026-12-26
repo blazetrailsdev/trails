@@ -1,8 +1,9 @@
-import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { constSet, include, type Extended, type Included } from "@blazetrails/ruby-compat/include";
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { Data } from "@blazetrails/ruby-compat/struct";
 import { Check } from "../check.js";
-import { Element } from "../element.js";
+import { Element, type ClassMethods } from "../element.js";
+import { Elements } from "../../namespaces.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface TransitionMembers {
@@ -23,7 +24,8 @@ export class Transition extends Data.define(
   "guard",
   "action",
 ) {
-  declare static fromH: (hash: unknown) => Transition;
+  /** @noRailsEquivalent PERMANENT */
+  declare static fromH: Extended<typeof ClassMethods>["fromH"];
 
   declare readonly sourceStateId: string;
   declare readonly targetStateId: string;
@@ -44,3 +46,4 @@ export class Transition extends Data.define(
   }
 }
 include(Transition, Element);
+constSet(Elements, "Transition", Transition);

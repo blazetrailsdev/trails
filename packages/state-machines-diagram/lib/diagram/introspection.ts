@@ -84,6 +84,7 @@ export const Introspection = {
     return requirement.to.filter([...new Set([from, ...stateNames])])[0] ?? null;
   },
 
+  /** @missingRailsName reject — PERMANENT */
   guardConditions(branch: Branch): ConditionTokens {
     return {
       if: Labels.conditionTokens(Introspection.ifConditions(branch)),

@@ -7,7 +7,9 @@ import { Transition, type TransitionMembers } from "./elements/transition.js";
 export class StateDiagram extends Base {
   static readonly TERMINAL = "*";
 
+  /** @noRailsEquivalent PERMANENT */
   declare readonly states: readonly State[];
+  /** @noRailsEquivalent PERMANENT */
   declare readonly transitions: readonly Transition[];
 
   static {
@@ -15,8 +17,8 @@ export class StateDiagram extends Base {
     this.collection("transitions", { add: "addTransition" });
   }
 
-  addState(members: StateMembers): State {
-    const state = new State(members);
+  addState(options: StateMembers): State {
+    const state = new State(options);
     if (state.id === StateDiagram.TERMINAL) {
       throw new ArgumentError(
         `${rbInspect(StateDiagram.TERMINAL)} is the terminal pseudo-state, not a state id`,
@@ -26,8 +28,8 @@ export class StateDiagram extends Base {
     return this.append("states", state);
   }
 
-  addTransition(members: TransitionMembers): Transition {
-    const transition = new Transition(members);
+  addTransition(options: TransitionMembers): Transition {
+    const transition = new Transition(options);
     for (const id of [transition.sourceStateId, transition.targetStateId]) {
       if (id !== StateDiagram.TERMINAL) this.findBang("states", id, "state");
     }

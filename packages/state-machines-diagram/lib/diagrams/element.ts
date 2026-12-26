@@ -1,12 +1,12 @@
 import { extend, included, rbCallSuper, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
-import { rbModToS, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { rbModName, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Check } from "./check.js";
 
 export const ClassMethods = {
   fromH<T>(this: new (members: never) => T, hash: unknown): T {
-    return new this(Check.symbolize(Check.record(hash, rbModToS(this))) as never);
+    return new this(Check.symbolize(Check.record(hash, rbModName(this)!)) as never);
   },
 };
 

@@ -212,10 +212,9 @@ export class Builder {
 
   /** @internal */
   private labelOf(node: State | Event, name: string): string {
-    const humanName: string | null = rtest(this.options.humanNames)
-      ? node.humanName(this.machine.ownerClass)
-      : null;
-    return humanName ?? name;
+    let humanName: string | null = null;
+    if (rtest(this.options.humanNames)) humanName = node.humanName(this.machine.ownerClass);
+    return humanName === null ? name : humanName;
   }
 }
 include(Builder, Introspection);

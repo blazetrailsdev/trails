@@ -46,14 +46,14 @@
   },
   "mirrors": [
     {
-      "source": "state-machines-diagram",
-      "ref": "state_machines-diagram/v0.4.0",
-      "sha": "3569b1fceff183d802233222efb3d6ba9dee615f"
-    },
-    {
       "source": "diagram",
       "ref": "diagram/v0.4.0",
       "sha": "a3997f1d6fcfcb0c9adccdc49556b8f1a2bd12ee"
+    },
+    {
+      "source": "state-machines-diagram",
+      "ref": "state_machines-diagram/v0.4.0",
+      "sha": "3569b1fceff183d802233222efb3d6ba9dee615f"
     }
   ],
   "publishConfig": {

@@ -1,8 +1,9 @@
-import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { constSet, include, type Extended, type Included } from "@blazetrails/ruby-compat/include";
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { Data } from "@blazetrails/ruby-compat/struct";
 import { Check } from "../check.js";
-import { Element } from "../element.js";
+import { Element, type ClassMethods } from "../element.js";
+import { Elements } from "../../namespaces.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface StateMembers {
@@ -14,7 +15,8 @@ export interface StateMembers {
 export interface State extends Omit<Included<typeof Element>, "key" | "toH"> {}
 
 export class State extends Data.define("id", "label") {
-  declare static fromH: (hash: unknown) => State;
+  /** @noRailsEquivalent PERMANENT */
+  declare static fromH: Extended<typeof ClassMethods>["fromH"];
 
   declare readonly id: string;
   declare readonly label: string | null;
@@ -30,3 +32,4 @@ export class State extends Data.define("id", "label") {
   }
 }
 include(State, Element);
+constSet(Elements, "State", State);

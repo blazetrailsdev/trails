@@ -107,7 +107,7 @@ describe("Diagrams::Check", () => {
       State,
     );
     expect(first).toBeInstanceOf(State);
-    expect(second.label).toBe("B");
+    expect((second as State).label).toBe("B");
     assertError(
       TypeError,
       /states must contain Diagrams::Elements::State or Hash, got String/,

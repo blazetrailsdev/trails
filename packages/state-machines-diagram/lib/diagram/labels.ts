@@ -90,7 +90,8 @@ export const Labels = {
     const [file, line] = method.sourceLocation() ?? [null, null];
     if (file !== null) return `lambda@${File.basename(file)}:${line}`;
 
-    return "lambda";
+    const symbol = /\(&(:\S+)\)/.exec(rbInspect(callable))?.[1];
+    return symbol === undefined ? "lambda" : `&${symbol}`;
   },
 };
 

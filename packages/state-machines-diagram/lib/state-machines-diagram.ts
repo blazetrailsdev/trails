@@ -1,4 +1,4 @@
-import "@blazetrails/state-machines";
+import "./namespaces.js";
 
 export { Builder } from "./diagram/builder.js";
 export type { BuilderOptions, StateMetadata, TransitionMetadata } from "./diagram/builder.js";

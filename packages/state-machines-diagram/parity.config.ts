@@ -34,7 +34,7 @@ export default {
     { package: "state-machines-diagram", pattern: "diagram/document.rb", reason: RENDERERS },
     { package: "state-machines-diagram", pattern: "diagram/schema_builder.rb", testFile: "/schema_builder_test.rb", reason: RENDERERS },
     { package: "state-machines-diagram", pattern: "diagram/callback_plan.rb", reason: RENDERERS },
-    { testFile: "/branch_callbacks_test.rb", tests: ["the text renderer shows them"], reason: RENDERERS },
+    { testFile: "branch_callbacks_test.rb", tests: ["the text renderer shows them"], reason: RENDERERS },
     ...[
       "class_diagram.rb",
       "er_diagram.rb",
