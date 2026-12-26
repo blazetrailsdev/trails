@@ -225,7 +225,7 @@ export class Tag {
       pageParams = this._params.deepMerge(pageParams);
 
       if (!Kaminari.config().paramsOnFirstPage && Number(toI(page)) <= 1) {
-        const names = this._paramName.match(/[\p{L}\p{N}_.]+/gu)!;
+        const names = this._paramName.match(/[\w.]+/g)!;
         names
           .slice(0, -1)
           .reduce((h, k) => h.get(k) as Params, pageParams)

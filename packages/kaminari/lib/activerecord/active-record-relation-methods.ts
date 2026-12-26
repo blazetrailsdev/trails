@@ -65,7 +65,14 @@ export const ActiveRecordRelationMethods = {
       return (this._totalCount = await this.countGroups(c));
 
     const count: unknown = await c.count(columnName as never);
-    return (this._totalCount = count instanceof Hash ? count.size : (count as number));
+    if (count instanceof Hash) {
+      this._totalCount = count.size;
+    } else if (rbObjRespondTo(count, "count")) {
+      this._totalCount = (await (count as AnyRelation).count(columnName as never)) as number;
+    } else {
+      this._totalCount = count as number;
+    }
+    return this._totalCount!;
   },
 
   withoutCount(this: RelationHost): unknown {
@@ -133,11 +140,8 @@ export const PaginatableWithoutCount = {
       await (this._loadingWithoutCount ??= (async () => {
         try {
           LimitValueSetter.setLimitValue.call(this, this.limitValue! + 1);
-          try {
-            await rbCallSuper(this, PaginatableWithoutCount.load, block);
-          } finally {
-            LimitValueSetter.setLimitValue.call(this, this.limitValue! - 1);
-          }
+          await rbCallSuper(this, PaginatableWithoutCount.load, block);
+          LimitValueSetter.setLimitValue.call(this, this.limitValue! - 1);
 
           if (this._records.length > 0) {
             const frozen = Object.isFrozen(this._records);
