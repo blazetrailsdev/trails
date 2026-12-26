@@ -2148,7 +2148,8 @@ describe("CI runs every tooling test suite", () => {
     async () => {
       const runGate = await gateRunner();
       const trailties =
-        "packages/actionmailer packages/controller-testing packages/devise-i18n packages/dotenv " +
+        "packages/actionmailer packages/app-parity packages/controller-testing packages/devise-i18n " +
+        "packages/dotenv " +
         "packages/flipper " +
         "packages/jbuilder packages/letter-opener packages/lograge packages/omniauth packages/omniauth-oauth2 " +
         "packages/omniauth-openid packages/omniauth-rails-csrf-protection packages/pundit " +
