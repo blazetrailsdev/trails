@@ -49,4 +49,5 @@ diagram again. Its keys are camelCase, so the Ruby gem does not read it.
 ## Differences from the gem
 
 - The text, JSON, YAML and machine-schema renderers are not ported, nor are the other diagram types.
-- A guard or callback written as a function is labelled `lambda`, without its file and line.
+- A guard or callback written as a function is labelled with its file and line, as in the gem, only
+  where Node's inspector can be read. Elsewhere, as in a browser, the label is `lambda`.
