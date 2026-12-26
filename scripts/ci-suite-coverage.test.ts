@@ -595,7 +595,7 @@ function gateRegex(name: string): RegExp {
  *    install and generated-app smoke pack their whole closure, so they are
  *    not narrowed.
  *  - comparison_scope lists the packages rails-comparison-scoped compares
- *    with scripts/ci/scoped-comparison.sh, each gate scoped (`--package`,
+ *    with `parity comparison`, each gate scoped (`--package`,
  *    packages/parity/lib/api-compare/scope.ts) unless it reads no artifact;
  *    rails-comparison runs when it is empty. It is empty when the diff holds
  *    a COMPARISON_FULL_PKGS package (one other packages call into, or one
@@ -655,7 +655,7 @@ const TRAILTIES_SUITES = [
   .join(" ");
 
 /**
- * The whole-surface comparison scripts scripts/ci/scoped-comparison.sh does not
+ * The whole-surface comparison scripts `parity comparison --package` does not
  * run, each with why a diff confined to a scoped package (any package outside
  * COMPARISON_FULL_PKGS in scripts/ci/pr-scope.sh) cannot move its answer. The population
  * premises are asserted by packages/parity/test/api-compare/scope.test.ts: param-name-mark's
@@ -670,7 +670,6 @@ const SCOPED_COMPARISON_SKIPS: Record<string, string> = {
   "packages/parity/lib/api-compare/lint-deps.ts": "no dependency rule names a scoped package",
   "packages/parity/lib/api-compare/lint-bump-ledger.ts":
     "reads the ledger against the whole surface and the PR's git history",
-  "packages/parity/lib/api-compare/receipt-audit.ts": "runs for --package activerecord only",
   "packages/parity/lib/api-compare/build-rails-file-structure-manifest.ts":
     "method order: arel and activemodel only",
   "scripts/build-rails-test-names-manifest.ts": "test names: no scoped package path is enrolled",
@@ -2275,7 +2274,8 @@ describe("CI runs every tooling test suite", () => {
       "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
     );
     expect(steps.map((step) => step.run)).toContain("pnpm vendor:fetch");
-    expect(steps.some((step) => step.run?.includes('scoped-comparison.sh "$unit"'))).toBe(true);
+    const compare = 'pnpm exec parity comparison --package "$unit"';
+    expect(steps.some((step) => step.run?.includes(compare))).toBe(true);
   });
 
   it("keeps the whole-surface comparison and its artifact on every push to main", async () => {
@@ -2600,7 +2600,7 @@ describe("CI runs every tooling test suite", () => {
     expect(scoped).toContain(
       "import { plan, scopedPlanFiles } from './packages/parity/lib/changed.ts';",
     );
-    expect(scoped).toContain('bash scripts/ci/scoped-comparison.sh "$unit"');
+    expect(scoped).toContain('pnpm exec parity comparison --package "$unit"');
     expect(full.filter((d) => !dirs.includes(d))).toEqual([]);
   });
 
@@ -2614,11 +2614,12 @@ describe("CI runs every tooling test suite", () => {
     );
     const { GATES } = await import("../packages/parity/lib/api-compare/post-compare-gates.js");
     for (const [name] of GATES) scripts.add(`packages/parity/lib/api-compare/${name}`);
-    const driver = (await readFile(path.join(REPO_ROOT, "scripts/ci/scoped-comparison.sh"), "utf8"))
-      .replaceAll("$api/", "packages/parity/lib/api-compare/")
-      .replaceAll("$tests/", "packages/parity/lib/test-compare/");
+    const { GATES: STACK } = await import("../packages/parity/lib/comparison.js");
+    const driver = STACK.filter((gate) => gate.in !== "whole")
+      .flatMap((gate) => gate.runs.map((command) => command.split(" ")))
+      .flatMap(([file, ...args]) => [file, ...args.map((arg) => `api-compare/${arg}`)]);
 
-    const run = [...scripts].filter((script) => driver.includes(script));
+    const run = [...scripts].filter((s) => driver.includes(s.replace("packages/parity/lib/", "")));
     const skipped = Object.keys(SCOPED_COMPARISON_SKIPS);
 
     expect(scripts.size).toBeGreaterThan(30);
