@@ -252,6 +252,24 @@ describe("ClassicAccountTest", () => {
     expect(submits()).toEqual([]);
   });
 
+  it("leaves a later lock alone, once the visitor's own lock has ended", async () => {
+    const user = await createUser();
+    const visitor = t;
+    await lockAccount();
+    await followMessage("Unlock instructions");
+
+    t = new ApplicationIntegrationTest("another-visitor");
+    await lockAccount();
+    const lockedAt = (await user.reload()).locked_at;
+
+    t = visitor;
+    await t.get("/classic-account");
+    expect(submits()).toEqual([]);
+    await t.post("/demo/expired-lock");
+    expect(await flash("alert")).toBe("You have not locked an account in this browser.");
+    expect((await user.reload()).locked_at).toEqual(lockedAt);
+  });
+
   it("times out on the click after pretending to be idle", async () => {
     await createUser();
     await signIn();
@@ -267,6 +285,19 @@ describe("ClassicAccountTest", () => {
     await t.followRedirectBang();
     expect(t.response.body).toContain("Your session expired. Please sign in again to continue.");
     expect(accounts()).toEqual([]);
+  });
+
+  it("times out on a page that only its layout asks who is signed in", async () => {
+    await createUser();
+    for (const path of ["/", "/letter-opener"]) {
+      await signIn();
+      await t.post("/demo/idle-session");
+      await t.get(path);
+      expect(t.response.location).toBe(`http://www.example.com${path}`);
+      await t.followRedirectBang();
+      expect(t.response.body).toContain("Your session expired. Please sign in again to continue.");
+      expect(accounts()).toEqual([]);
+    }
   });
 
   it("does not time out a remembered session, as the page says", async () => {

@@ -18,9 +18,11 @@ export class ApplicationController extends ActionController.Base {
     return true;
   }
 
-  /** The account this visitor has just locked, while it is still locked. Never set in production. */
+  /** The account this visitor locked, while that same lock holds. Never set in production. */
   protected async lockedOutUser(): Promise<User | null> {
-    const user = await User.findBy({ id: await this.session.get("locked_out_user_id") });
+    const lock = (await this.session.get("locked_out_user")) as Record<string, unknown> | null;
+    if (lock == null) return null;
+    const user = await User.findBy({ id: lock.id, locked_at: lock.locked_at });
     return user?.isAccessLocked() ? user : null;
   }
 }

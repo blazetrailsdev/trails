@@ -1,3 +1,4 @@
+import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
 import { I18n, Notifications, type SafeBuffer } from "@blazetrails/activesupport";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
@@ -28,6 +29,7 @@ export class Body {
     try {
       await this.start(block);
     } catch (exception) {
+      if (throwDataP(exception)) throw exception;
       this.logError(exception as Error);
       block(Base.streamingCompletionOnException);
     }

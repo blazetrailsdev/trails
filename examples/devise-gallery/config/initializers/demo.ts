@@ -17,6 +17,9 @@ if (!Trails.env.isProduction()) {
     const klass = Devise.mappings.user.to as unknown as typeof User;
     const user = await klass.findForDatabaseAuthentication(authenticationHash);
     if (user?.failed_attempts !== klass.maximumAttempts) return;
-    await warden.request.session.set("locked_out_user_id", user.id);
+    await warden.request.session.set("locked_out_user", {
+      id: user.id,
+      locked_at: user.locked_at!.iso8601(6),
+    });
   });
 }

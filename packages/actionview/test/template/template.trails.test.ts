@@ -1,6 +1,8 @@
 import { Encoding, getFs, getOsAsync, getPath } from "@blazetrails/ruby-compat";
+import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { afterEach, describe, expect, it } from "vitest";
 import { Base } from "../../lib/base.js";
+import { Body } from "../../lib/renderer/streaming-template-renderer.js";
 import { Template } from "../../lib/template.js";
 import { TSE } from "../../lib/template/handlers/tse.js";
 import { File as SourcesFile } from "../../lib/template/sources/file.js";
@@ -65,5 +67,27 @@ describe("Template#encode!", () => {
   it("raises WrongEncodingError for bytes invalid in the magic-comment encoding", async () => {
     const template = newTemplate(await binarySource("# encoding: UTF-8\nhello \xFCmlat"));
     await expect(render(template)).rejects.toThrow(/Your template was not saved as valid UTF-8/);
+  });
+});
+
+describe("a throw while rendering", () => {
+  it("passes through Template#render to its catch", async () => {
+    const template = new Template("<% halt() %>", "halting template", new TSE(), {
+      virtualPath: null,
+      format: "html",
+      locals: ["halt"],
+    });
+    const view = new (Base.withEmptyTemplateCache())(null, {}, null);
+    const halt = () => kernelThrow("halt", "thrown");
+    expect(await kernelCatch("halt", () => template.render(view, { halt }))).toBe("thrown");
+  });
+
+  it("passes through StreamingTemplateRenderer::Body#each to its catch", async () => {
+    const chunks: string[] = [];
+    const body = new Body(async () => kernelThrow("halt", "thrown"));
+    expect(await kernelCatch("halt", () => body.each((chunk) => chunks.push(chunk)))).toBe(
+      "thrown",
+    );
+    expect(chunks).toEqual([]);
   });
 });

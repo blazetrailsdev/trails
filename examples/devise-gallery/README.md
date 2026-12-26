@@ -52,7 +52,7 @@ A session kept by "Remember me" does not time out.
 
 "Let the lock run out" works while signed out, so it must know which account is yours.
 `config/initializers/demo.ts` notes, in the session, the account that your own wrong
-password has just locked. The button changes that account and no other.
+password has just locked, and when. The button ends that lock and no other.
 
 ## How the plugins are set up
 
