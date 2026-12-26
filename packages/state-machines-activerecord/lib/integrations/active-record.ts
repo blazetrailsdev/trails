@@ -694,6 +694,7 @@ export class ActiveRecord {
     return [ActiveRecordBase];
   }
 
+  /** @missingRailsName class — PERMANENT */
   static initializeTransientStates(record: Record_): void {
     const machines = [...(record.constructor as RecordClass).stateMachines.values()].filter(
       (machine) => (machine as MachineSelf).isTransientAttribute(record.constructor as RecordClass),

@@ -28,3 +28,8 @@ module itself is prepended. A record whose class and superclass both install it 
 `@blazetrails/trailties` is an optional peer, so the package root cannot import it. An app that
 wants `trails g state-machines:audit-trail` imports
 `@blazetrails/state-machines-audit-trail/audit-trail/trailtie`. `paper-trail` is the precedent.
+
+## A journal belongs to its own attribute set
+
+`Journal.attribute_set` unwraps `ActiveModel::ReindexedAttributeSet`, which Rails 8.1 does not
+have. `Journal.attributeSet` returns its argument until trails ports the class.

@@ -342,11 +342,8 @@ export const StateGuard = {
   },
 
   guardedName(machine: Machine): string {
-    return fetch(
-      (machine.ownerClass as RecordClass).attributeAliases,
-      machine.attribute(),
-      machine.attribute(),
-    );
+    const name = machine.attribute();
+    return fetch((machine.ownerClass as RecordClass).attributeAliases, name, name);
   },
 
   /** @internal */
