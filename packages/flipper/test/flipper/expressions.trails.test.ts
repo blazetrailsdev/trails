@@ -50,6 +50,23 @@ describe("Comparable", () => {
   });
 });
 
+describe("arity", () => {
+  it("raises ArgumentError for a wrong number of arguments", async () => {
+    const { Boolean, FeatureEnabled, Number, Property, SemVer, String } = Expressions;
+    for (const klass of [Boolean, Number, SemVer, String]) {
+      for (const args of [[], ["1", "2"]]) {
+        expect(() => Reflect.apply(klass.call, klass, args)).toThrow(ArgumentError);
+      }
+    }
+    for (const args of [[{ context: {} }], ["a", null, { context: {} }]]) {
+      expect(() => Reflect.apply(Property.call, Property, args)).toThrow(ArgumentError);
+      await expect(Reflect.apply(FeatureEnabled.call, FeatureEnabled, args)).rejects.toThrow(
+        ArgumentError,
+      );
+    }
+  });
+});
+
 describe("FeatureEnabled", () => {
   const { FeatureEnabled } = Expressions;
 

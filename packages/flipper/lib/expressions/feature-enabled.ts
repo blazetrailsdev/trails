@@ -5,6 +5,7 @@ import {
 } from "@blazetrails/ruby-compat/async-context-adapter";
 import { rbObjAsString, rtest, TopLevel } from "@blazetrails/ruby-compat/object";
 import { Set } from "@blazetrails/ruby-compat/set";
+import { checkArity } from "@blazetrails/ruby-compat/string/support";
 
 type Evaluating = Record<string, Set<unknown>>;
 
@@ -37,8 +38,10 @@ export class FeatureEnabled {
 
   static async call(
     featureName: unknown,
-    { context }: { context: FeatureEnabledContext },
+    options: { context: FeatureEnabledContext },
   ): Promise<boolean> {
+    checkArity(arguments.length - 1, 1, 1);
+    const { context } = options;
     const evaluating = new Set<unknown>(_context().getStore()?.[this.EVALUATING_KEY]);
     featureName = rbObjAsString(featureName);
     const currentFeature = rbObjAsString(context.featureName);
