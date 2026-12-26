@@ -14,7 +14,9 @@ import { Save } from "./save.js";
 export const IVAR = "@state_machines_audit_trail";
 
 export class InitialTransition {
+  /** @noRailsEquivalent PERMANENT */
   readonly namespace: string | null;
+  /** @noRailsEquivalent PERMANENT */
   readonly to: unknown;
 
   constructor({ namespace, to }: { namespace: string | null; to: unknown }) {
@@ -91,6 +93,7 @@ export class Journal {
 
   private _entries: Entry[] = [];
 
+  /** @missingRailsName instanceVariableGet — PERMANENT */
   static of(record: object): Journal {
     return this.forAttributes((record as Base)._attributes);
   }

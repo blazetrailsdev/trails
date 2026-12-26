@@ -48,7 +48,6 @@ export const Owner = {
   HOOKED,
   Record,
 
-  /** @missingRailsCall dup — PERMANENT */
   install(ownerClass: typeof Base): void {
     if (rbObjIvarGet(ownerClass, HOOKED)) return;
 

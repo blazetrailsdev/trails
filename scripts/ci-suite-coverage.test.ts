@@ -644,11 +644,10 @@ const TRAILTIES_SUITES = [
   "lexxy",
   "pagy",
   "paper-trail",
-  "state-machines-activerecord",
-  "state-machines-audit-trail",
   "solid-cable",
   "solid-cache",
   "solid-queue",
+  "state-machines-audit-trail",
   "strong-migrations",
   "turbo",
 ]

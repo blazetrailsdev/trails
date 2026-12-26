@@ -27,8 +27,8 @@ export class Save {
 
   /** @inventedArm fork — PERMANENT */
   static async around<R>(record: object, block: () => R | Promise<R>): Promise<R> {
-    const save = new this();
-    this.stack(record).push(save);
+    this.stack(record).push(new this());
+    const save = this.stack(record).at(-1)!;
     try {
       return await Fiber.fork(IVAR, () => {
         Fiber.set(IVAR, new Map(Fiber.get<Frames>(IVAR) ?? []).set(record, save));

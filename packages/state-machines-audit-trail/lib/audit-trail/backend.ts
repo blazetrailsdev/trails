@@ -20,7 +20,6 @@ export interface BackendOptions {
 export type Fields = Record<string, unknown>;
 
 export class Backend {
-  /** @noRailsEquivalent PERMANENT */
   declare static ActiveRecord: typeof ActiveRecord;
 
   transitionClass: typeof Base | string;

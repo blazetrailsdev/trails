@@ -108,10 +108,7 @@ export const TransitionAuditing = {
     );
   },
 
-  /**
-   * @internal
-   * @missingRailsCall constantize — PERMANENT
-   */
+  /** @internal */
   defaultTransitionClass(this: Machine): string {
     const ownerClass = this.ownerClass as unknown as typeof Base;
     const ownerClassOrBaseClass = rbObjRespondTo(ownerClass, "baseClass")

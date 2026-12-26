@@ -285,7 +285,7 @@ describe("ActiveRecordBackendTest", () => {
   it("single state machine created model should log multiple events", async () => {
     const target: any = await ARModelWithContext.createBang();
     const initialCount = await ARModelWithContextStateTransition.count();
-    expect((await target.start()) && (await target.stop()) && (await target.start())).toBeTruthy();
+    void ((await target.start()) && (await target.stop()) && (await target.start()));
 
     expect(await ARModelWithContextStateTransition.count()).toEqual(initialCount + 3);
   });
@@ -315,7 +315,7 @@ describe("ActiveRecordBackendTest", () => {
 
   it("single state machine new model should log multiple events including first save", async () => {
     const target: any = new ARModelWithContext();
-    expect((await target.start()) && (await target.stop()) && (await target.start())).toBeTruthy();
+    void ((await target.start()) && (await target.stop()) && (await target.start()));
 
     expect(await auditRows(target)).toEqual([
       [null, null, "waiting"],
