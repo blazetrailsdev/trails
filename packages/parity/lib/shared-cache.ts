@@ -300,7 +300,8 @@ function transitiveDeps(graph: Map<string, string[]>, dir: string): string[] {
 export interface LockfileKeys {
   /**
    * The key of a cache entry, given the fingerprint of its other inputs (for an
-   * extraction, the package's own files): with it, everything in the lockfile but `importers`, and what pnpm hoisted.
+   * extraction, the package's own files): with it, everything in the lockfile
+   * but `importers`, and what pnpm hoisted.
    */
   entryKey(ownFingerprint: string): string;
   /**

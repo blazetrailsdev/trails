@@ -354,7 +354,7 @@ const seatCache = (async () => {
     dir: path.join(dir, "constant-seats"),
     key: hashParts([
       lockfile.entryKey(await contentFingerprint(code, ROOT_DIR)),
-      lockfile.importersKey(code.map((file) => path.relative(ROOT_DIR, file))),
+      lockfile.importersKey(code.map((file) => path.relative(ROOT_DIR, file).replace(/\\/g, "/"))),
     ]),
   };
 })();
