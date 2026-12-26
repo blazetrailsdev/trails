@@ -1,25 +1,21 @@
-import { HTTP } from "@blazetrails/ruby-compat/net/http";
-import { Errno } from "@blazetrails/ruby-compat/errno";
-import { describe, expect, it, vi } from "vitest";
-import { withInertiaConfig } from "../support/helper-module.js";
-import { integrationSession } from "../test-helper.js";
+import { describe, expect, it } from "vitest";
+import { Configuration } from "../../lib/configuration.js";
+import { SSRRenderer } from "../../lib/ssr-renderer.js";
+import { SSRError } from "../../lib/errors.js";
+import "../test-helper.js";
 
-describe("inertia ssr with an async on_ssr_error callback", () => {
-  let finished = false;
-  withInertiaConfig({
-    ssrEnabled: true,
-    onSsrError: async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      finished = true;
-    },
-  });
-
-  it("finishes the callback before the response", async () => {
-    const t = integrationSession();
-    vi.spyOn(HTTP, "start").mockImplementation(() => {
-      throw new Errno.ECONNREFUSED();
+describe("InertiaRails::SSRRenderer", () => {
+  it("waits for an async on_ssr_error callback, and raises what it rejects with", async () => {
+    const failure = new Error("reporting failed");
+    const configuration = new Configuration({
+      onSsrError: async () => {
+        throw failure;
+      },
     });
-    await t.get(t.propsPath());
-    expect(finished).toBe(true);
+    const renderer = new SSRRenderer(configuration, { page: {} } as never);
+
+    await expect((async () => renderer["handleError"](new SSRError("refused")))()).rejects.toBe(
+      failure,
+    );
   });
 });
