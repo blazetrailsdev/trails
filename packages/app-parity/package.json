@@ -18,6 +18,7 @@
     "./conventions": "./lib/conventions.ts",
     "./load-config": "./lib/load-config.ts",
     "./config": "./lib/config.ts",
+    "./readiness": "./lib/readiness.ts",
     "./ruby-conventions": "./lib/ruby-conventions.ts",
     "./sibling": "./lib/sibling.ts",
     "./test-compare/*": "./lib/test-compare/*.ts"

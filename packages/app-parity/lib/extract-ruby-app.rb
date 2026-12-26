@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # Lists, per Ruby file of a Rails application, the methods, scopes and filters
-# it defines, the params it permits and the tests it declares, under app/models
+# it defines, the mailer defaults and channel streams it declares, the params it
+# permits and the tests it declares, under app/models
 # the macros each class or module body calls, and the calls db/schema.rb makes.
 # Read by app-compare.ts.
 #
@@ -122,7 +123,8 @@ class MacroCall
 end
 
 class AppVisitor < Prism::Visitor
-  CONDITIONS = %w[only except if unless].freeze
+  CONDITIONS = %w[only except if unless wait attempts queue priority jitter report every].freeze
+  STREAMS = %i[stream_from stream_for stream_or_reject_for].freeze
   PARAMS_READERS = %i[require fetch dig [] expect].freeze
 
   def extracted = { methods: @methods, tests: @tests, filters: @filters, permits: @permits, models: @models }
@@ -172,6 +174,8 @@ class AppVisitor < Prism::Visitor
   def visit_call_node(node)
     args = node.arguments&.arguments || []
     @filters.concat(filters_of(node, args)) if @macros.include?(node.name)
+    @filters.concat(defaults_of(node, args)) if node.name == :default
+    @filters << valued(node, "", text(args.first)) if STREAMS.include?(node.name) && args.any?
     @permits.concat(permits_of(node, args)) if %i[permit expect].include?(node.name)
     inherited = @option_mergers[node.receiver&.slice || "self"] if @declaring && @singleton.zero?
     if inherited && MacroCall.match?(node.name)
@@ -278,6 +282,35 @@ class AppVisitor < Prism::Visitor
     names unless names.include?(nil)
   end
 
+  def scalar(node)
+    case node
+    when Prism::IntegerNode, Prism::FloatNode then (node.value == node.value.to_i ? node.value.to_i : node.value).to_s
+    when Prism::TrueNode, Prism::FalseNode, Prism::NilNode then node.slice
+    else literal(node)
+    end
+  end
+
+  def scalars(node)
+    names = node.is_a?(Prism::ArrayNode) ? node.elements.map { |e| scalar(e) } : [scalar(node)]
+    names unless names.include?(nil)
+  end
+
+  def text(node)
+    return node.parts.map { |part| part.is_a?(Prism::StringNode) ? part.unescaped : "…" }.join if node.is_a?(Prism::InterpolatedStringNode)
+
+    scalar(node) || "…"
+  end
+
+  def valued(node, name, value) = { macro: node.name.to_s, name:, value:, conditions: {}, line: node.location.start_line }
+
+  def defaults_of(node, args)
+    pairs = args.grep(Prism::KeywordHashNode) + args.grep(Prism::HashNode)
+    pairs.flat_map(&:elements).map do |pair|
+      key = literal(pair.key) if pair.is_a?(Prism::AssocNode)
+      key ? valued(node, key, text(pair.value)) : valued(node, "**", "…")
+    end
+  end
+
   def filters_of(node, args)
     options, callbacks = args.partition { |arg| arg.is_a?(Prism::KeywordHashNode) || arg.is_a?(Prism::HashNode) }
     names = callbacks.map { |arg| callback(arg) }
@@ -287,7 +320,7 @@ class AppVisitor < Prism::Visitor
       if pair.is_a?(Prism::AssocSplatNode)
         all["**"] = nil
       elsif CONDITIONS.include?(key = literal(pair.key))
-        all[key] = literals(pair.value)
+        all[key] = scalars(pair.value)
       end
     end
     names.map { |name| { macro: node.name.to_s, name:, conditions:, line: node.location.start_line } }
@@ -299,7 +332,7 @@ class AppVisitor < Prism::Visitor
     when Prism::SymbolNode, Prism::StringNode then ":#{arg.unescaped}"
     when Prism::ConstantReadNode, Prism::ConstantPathNode then arg.slice
     when Prism::SplatNode then "*"
-    else "{ }"
+    else scalar(arg) || "{ }"
     end
   end
 

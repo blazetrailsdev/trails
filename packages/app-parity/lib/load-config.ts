@@ -10,6 +10,7 @@ export interface App {
   levels: ResolvedLevels;
   surfaces?: readonly SurfaceAlias[];
   apiFloor?: number;
+  manifest?: string;
 }
 
 export async function findConfigFile(cwd: string): Promise<string> {
@@ -28,7 +29,7 @@ export function resolveApp(config: unknown, file: string): App {
       `${file} must export defineParityConfig({ rails: { root }, port: { root } })`,
     );
   }
-  const { name, rails, port, levels, surfaces, floors }: AppParityConfig = config;
+  const { name, rails, port, levels, surfaces, floors, readiness }: AppParityConfig = config;
   let resolved: ResolvedLevels;
   try {
     resolved = resolveLevels(levels, surfaces, floors);
@@ -45,6 +46,7 @@ export function resolveApp(config: unknown, file: string): App {
     levels: resolved,
     surfaces,
     apiFloor: floors?.api,
+    manifest: readiness && File.expandPath(readiness.manifest, dir),
   };
 }
 

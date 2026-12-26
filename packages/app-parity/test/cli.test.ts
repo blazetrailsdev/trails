@@ -408,6 +408,114 @@ end
     });
   });
 
+  it.runIf(hasRuby)("counts the declarations of jobs, mailers and channels", async () => {
+    const lines = captured();
+    const files = {
+      "rails/app/jobs/sync_job.rb": `class SyncJob < ApplicationJob
+  queue_as :low
+  retry_on Net::OpenTimeout, wait: 5.seconds, attempts: 3
+  discard_on ActiveJob::DeserializationError
+  before_perform :check!
+  def perform(user) = user.sync
+end`,
+      "port/app/jobs/sync-job.ts": `export class SyncJob { static {
+  this.queueAs("low");
+  this.retryOn(OpenTimeout, { wait: seconds(5), attempts: 4 });
+  this.discardOn(DeserializationError);
+  this.beforePerform(":checkBang");
+} async perform(user: User) {} }`,
+      "rails/app/mailers/post_mailer.rb": `class PostMailer < ApplicationMailer
+  default from: "a@b.com", reply_to: -> { reply }
+  layout "mailer"
+  def published = mail(to: "x")
+end`,
+      "port/app/mailers/post-mailer.ts": `export class PostMailer { static {
+  this.default({ from: "c@b.com", replyTo: () => this.reply() });
+  this.layout("mailer");
+} async published() {} }`,
+      "rails/app/views/post_mailer/published.html.erb": "",
+      "rails/app/views/post_mailer/published.text.erb": "",
+      "port/app/views/post-mailer/published.html.tse": "",
+      "rails/app/channels/room_channel.rb": `class RoomChannel < ApplicationCable::Channel
+  def subscribed = stream_from("room_#{params[:id]}_all")
+  def speak(data) = stream_for(@room) || stream_from("other")
+end`,
+      "port/app/channels/room-channel.ts":
+        "export class RoomChannel { subscribed() { this.streamFrom(`room_${id}_all`); } speak() { this.streamFor(room); } }",
+    };
+    await withApp(files, {}, async (app) => {
+      await main(app, ["--level", "jobs"]);
+      expect(lines.splice(0)).toEqual([
+        "app jobs: 11/14 (78.6%), 3/3 files ported, 0 excluded",
+        "  jobs: 4/5 (80.0%), 0 excluded",
+        "  mailers: 3/4 (75.0%), 0 excluded",
+        "  channels: 4/5 (80.0%), 0 excluded",
+        "  app/channels/room_channel.rb → app/channels/room-channel.ts: 4/5 (methods 1/1, actions 1/1, streams 2/3)",
+        '      - stream_from "other" (app/channels/room_channel.rb:3)',
+        "  app/jobs/sync_job.rb → app/jobs/sync-job.ts: 4/5 (methods 1/1, declarations 3/4)",
+        "      - retry_on Net::OpenTimeout, wait: …, attempts: [3] (app/jobs/sync_job.rb:3)",
+        "  app/mailers/post_mailer.rb → app/mailers/post-mailer.ts: 3/4 (actions 1/1, defaults 1/2, declarations 1/1)",
+        '      - default from: "a@b.com" (app/mailers/post_mailer.rb:2)',
+        "      PostMailer#published renders app/views/post_mailer/published.html.erb → app/views/post-mailer/published.html.tse",
+        "      PostMailer#published renders app/views/post_mailer/published.text.erb → missing",
+      ]);
+      const levels = resolveLevels({ jobs: { mailers: { disabled: { reason: "no mail" } } } });
+      await main({ ...app, levels }, ["--level", "jobs"]);
+      expect(lines[0]).toBe("app jobs: 8/10 (80.0%), 2/2 files ported, 4 excluded");
+      expect(lines[2]).toBe("  mailers: disabled (no mail), 4 excluded");
+    });
+  });
+
+  it.runIf(hasRuby)("lists the unported Rails APIs an app calls", async () => {
+    const lines = captured();
+    const entity = (instance: object, more = {}) => ({
+      ...{ includes: [], extends: [], class: {}, instance, ...more },
+    });
+    const entities = {
+      "ActiveRecord::Base": entity({}, { extends: ["Querying"], includes: ["Callbacks"] }),
+      "ActiveRecord::Querying": entity({ where: ["q.rb:1", "ported"] }),
+      "ActiveRecord::QueryMethods": entity({ where: ["m.rb:1", "ported"] }),
+      "ActiveRecord::Relation": entity({ load_async: ["r.rb:9", "unported"] }),
+      "ActiveRecord::Callbacks::ClassMethods": entity({ after_save: ["c.rb:3", "unported"] }),
+      "ActiveRecord::Callbacks": entity({}),
+      "ActionView::Base": entity({ link_to: ["u.rb:5", "unported"] }),
+      Object: entity({ present: ["o.rb:1", "skipped"] }),
+    };
+    const files = {
+      "rails.json": JSON.stringify({ version: "v1", entities }),
+      "rails/app/models/post.rb": `class Post < ActiveRecord::Base
+  include Hideable
+  scope :recent, -> { where(a: 1) }
+  def go = self.class.recent.load_async && @x.hide.present && title && puts
+end
+module Hideable
+  included { after_save :go }
+end`,
+      "rails/app/views/posts/show.html.erb": "<p>\n<%= link_to Post.where(a: 1).load_async do %>",
+    };
+    await withApp(files, {}, async (app, dir) => {
+      await expect(main(app, ["--readiness"])).rejects.toThrow("no Rails manifest");
+      const ready = { ...app, manifest: `${dir}/rails.json` };
+      await main(ready, ["--readiness", "--missing"]);
+      expect(lines.slice(lines.indexOf("app readiness, against Rails v1:") + 1)).toEqual([
+        "  models: 4 calls to Rails, 2 to 2 unported APIs, 1 to names trails does not mirror, 1 on an unresolved receiver, 2 to an unknown method",
+        "      - ActiveRecord::Relation#load_async (r.rb:9): 1",
+        "          app/models/post.rb:4",
+        "      - ActiveRecord::Callbacks::ClassMethods#after_save (c.rb:3): 1",
+        "          app/models/post.rb:7",
+        "      ? skipped Object#present: 1 (o.rb:1)",
+        "      ? unresolved @x.hide: 1 (app/models/post.rb:4)",
+        "      ? undefined Post.scope: 1 (app/models/post.rb:3)",
+        "      ? undefined Post.title: 1 (app/models/post.rb:4)",
+        "  views: 3 calls to Rails, 2 to 2 unported APIs, 0 to names trails does not mirror, 0 on an unresolved receiver, 0 to an unknown method",
+        "      - ActiveRecord::Relation#load_async (r.rb:9): 1",
+        "          app/views/posts/show.html.erb:2",
+        "      - ActionView::Base#link_to (u.rb:5): 1",
+        "          app/views/posts/show.html.erb:2",
+      ]);
+    });
+  });
+
   it.runIf(hasRuby)("parses again only the files that changed", async () => {
     const files = {
       "rails/app/models/a.rb": "class A\n  def a; end\nend\n",

@@ -1,20 +1,24 @@
 import * as ts from "typescript-5";
 import { DEFAULT_SURFACES, SURFACES, type Surface } from "./config.js";
-import { filterName, matchFilters, matchPermits, tsFilters } from "./controllers.js";
+import { FILTER_MACROS, filterName, matchFilters, matchPermits, tsFilters } from "./controllers.js";
 import type { Filter, TsFilters } from "./controllers.js";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { compareGems, reportGems } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
+import { jobItems, jobKind, linkMailerViews, type JobKind } from "./jobs.js";
 import { LEVELS, isSurfaceDisabled, levelOf, type Level, type ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
 import { compareModels } from "./models.js";
 import { ParityError } from "./parity-error.js";
+import { readReadiness, readinessLines } from "./readiness.js";
+import type { CallFile, RailsManifest, Readiness } from "./readiness.js";
 import {
   buildReport,
   drilldown,
   formatPct,
   levelLine,
   overallLine,
+  sublevelLines,
   unusedLines,
   type LevelReport,
 } from "./report.js";
@@ -31,7 +35,7 @@ interface RubyTest {
 }
 
 const VALUE_OPTIONS = ["--level", "--min-api", "--min-tests", "--min-schema"];
-const OPTIONS = ["--json", "--missing", ...VALUE_OPTIONS];
+const OPTIONS = ["--json", "--missing", "--readiness", ...VALUE_OPTIONS];
 
 const TEST_CALL = /^\s*(it|test)(\.\w+)*(\([^)]*\))?\(/;
 
@@ -68,15 +72,7 @@ export interface RubyFile {
 type TsTests = Record<"titles" | "pending", string[]>;
 type TsPort = TsFilters & { members: TsMember[] };
 export type Kind =
-  | "action"
-  | "filter"
-  | "permitted key"
-  | "method"
-  | "macro"
-  | "template"
-  | "partial"
-  | "layout"
-  | "helper";
+  JobKind | "filter" | "permitted key" | "macro" | "template" | "partial" | "layout" | "helper";
 
 export interface ItemResult {
   name: string;
@@ -86,6 +82,7 @@ export interface ItemResult {
   blocked?: string;
   detail?: string;
   presenceOnly?: string[];
+  views?: FileResult[];
   interpolated?: boolean;
 }
 
@@ -222,8 +219,10 @@ function tsTests(source: string, file: string): TsTests {
   return { titles: [...titles], pending: [...pending] };
 }
 
-function controllerItems(info: RubyFile, port: TsFilters): ItemResult[] {
-  const { filters = [], permits = [] } = info;
+function controllerItems(info: RubyFile, port: TsFilters, levels: ResolvedLevels): ItemResult[] {
+  const { permits = [] } = info;
+  const macros = [...FILTER_MACROS, ...(levels.controllers.filters ?? [])];
+  const filters = (info.filters ?? []).filter((f) => macros.includes(f.macro));
   const matched = matchFilters(filters, port.filters);
   const permitted = matchPermits(permits, port.permits);
   const item = (name: string, line: number, kind: Kind, isMatched: boolean): ItemResult => {
@@ -235,7 +234,8 @@ function controllerItems(info: RubyFile, port: TsFilters): ItemResult[] {
   ];
 }
 
-function kindOf(level: Level, m: RubyMethod): { kind?: Kind } {
+function kindOf(level: Level, m: RubyMethod, rubyFile: string): { kind?: Kind } {
+  if (level === "jobs") return { kind: jobKind(rubyFile, m.owner, m.name, m.action) };
   if (level === "views") return { kind: "helper" };
   if (level === "controllers") return { kind: m.action ? "action" : "method" };
   return {};
@@ -304,10 +304,11 @@ export async function compareApp(
     const items = methods.map((m): ItemResult => ({
       name: `${m.owner}${m.singleton ? "." : "#"}${m.name}`,
       line: m.line,
-      ...kindOf(level, m),
+      ...kindOf(level, m, rubyFile),
       status: isPorted(m, port.members) ? "matched" : "missing",
     }));
-    if (level === "controllers") items.push(...controllerItems(info, port));
+    if (level === "controllers") items.push(...controllerItems(info, port, app.levels));
+    if (level === "jobs") items.push(...jobItems(rubyFile, info.filters ?? [], port.filters));
     if (items.length === 0) continue;
     results.push({
       rubyFile,
@@ -338,6 +339,22 @@ export async function extractRuby(
   const parse = async (missed: Record<string, string>): Promise<Record<string, RubyFile>> =>
     JSON.parse(await runRuby(ruby, "load ARGV.shift", args, JSON.stringify(missed)));
   return cache.fetch("ruby", Object.fromEntries(files.map((f, i) => [f, sources[i]])), parse);
+}
+
+async function compareReadiness(app: App, cache: ExtractCache): Promise<Readiness> {
+  const { manifest, rubyRoot, levels } = app;
+  if (manifest === undefined || !(await File.isFileAsync(manifest))) {
+    throw new ParityError(`no Rails manifest at ${manifest ?? "the unset readiness.manifest"}`);
+  }
+  const glob = "{app/**/*.{rb,erb,jbuilder,builder,ruby},{lib,test,config}/**/*.rb}";
+  const files = (await Dir.globAsync(glob, 0, { base: rubyRoot })).sort();
+  const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
+  const script = File.join(import.meta.dirname, "extract-rails-calls.rb");
+  const parse = async (missed: Record<string, string>): Promise<Record<string, CallFile>> =>
+    JSON.parse(await runRuby("ruby", "load ARGV.shift", [script], JSON.stringify(missed)));
+  const byFile = Object.fromEntries(files.map((f, i) => [f, sources[i]]));
+  const calls = await cache.fetch("calls", byFile, parse);
+  return readReadiness(levels, JSON.parse(await File.readAsync(manifest)) as RailsManifest, calls);
 }
 
 async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {
@@ -432,6 +449,11 @@ export async function main(app: App, args: string[]): Promise<number> {
     throw new ParityError(`the Rails app ${app.rubyRoot} is not a directory`);
   }
   const isRubyRead = surfaces.some((s) => s !== "deps");
+  const isReadinessRun = args.includes("--readiness");
+  if (isReadinessRun && !isRubyRead) {
+    throw new ParityError("--readiness reads the app's Ruby, which the deps surface does not");
+  }
+  let readiness: Readiness | undefined;
   const results: FileResult[] = [];
   if (isRubyRead) {
     const versions = await runRuby("ruby", "print RUBY_DESCRIPTION, Prism::VERSION", []);
@@ -439,8 +461,10 @@ export async function main(app: App, args: string[]): Promise<number> {
     const rubyFiles = await extractRuby(app, cache);
     for (const rubyFile of Object.keys(rubyFiles)) levelOf(rubyFile, levels);
     results.push(...(await compareApp(app, rubyFiles, cache)), ...(await compareTemplates(app)));
+    linkMailerViews(results);
     if (surfaces.includes("models")) results.push(...(await compareModels(app, rubyFiles, cache)));
     if (surfaces.includes("schema")) results.push(...(await compareSchema(app, rubyFiles, cache)));
+    if (isReadinessRun) readiness = await compareReadiness(app, cache);
     await cache.save();
   }
   const report = buildReport(name, levels, surfaces, results);
@@ -448,7 +472,9 @@ export async function main(app: App, args: string[]): Promise<number> {
     const level = report.levels[only];
     if (!level) throw new ParityError(`the ${only} level is not in the surfaces run`);
     report.levels = { [only]: level };
+    if (readiness) readiness.levels = { [only]: readiness.levels[only] };
   }
+  if (readiness) report.readiness = readiness;
   const { gems } = report.levels;
   const isDepsRun = surfaces.includes("deps") && gems && gems.disabled === undefined;
   if (isDepsRun) report.deps = await compareGems(app.rubyRoot);
@@ -457,16 +483,20 @@ export async function main(app: App, args: string[]): Promise<number> {
     return 0;
   }
   const entries = Object.entries(report.levels) as [Level, LevelReport][];
+  const isDetailed = only !== undefined || args.includes("--missing");
   for (const [level, result] of entries) {
-    const isDetailed = only !== undefined || args.includes("--missing");
     if (level === "gems" && report.deps) reportGems(name, report.deps, isDetailed);
     else console.log(levelLine(name, level, result));
+    for (const line of sublevelLines(result)) console.log(line);
     for (const line of unusedLines(result)) console.log(line);
     if (isDetailed) {
       for (const line of drilldown(result, only === undefined)) console.log(line);
     }
   }
   if (only === undefined && isRubyRead) console.log(overallLine(report));
+  for (const line of readiness ? readinessLines(name, readiness, isDetailed) : []) {
+    console.log(line);
+  }
   const checks = entries.map(([level, { score }]) =>
     isAboveFloor(
       `${name} ${level}`,
