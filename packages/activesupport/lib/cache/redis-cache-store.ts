@@ -96,7 +96,11 @@ export class RedisCacheStore extends Store implements CacheStore {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   */
   private static buildRedisDistributedClient({
     urls,
     ...redisOptions
@@ -124,6 +128,10 @@ export class RedisCacheStore extends Store implements CacheStore {
   private _errorHandler: ErrorHandler | null;
   private _supportsExpireNx?: boolean;
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   */
   constructor({
     errorHandler = DEFAULT_ERROR_HANDLER,
     ...redisOptions

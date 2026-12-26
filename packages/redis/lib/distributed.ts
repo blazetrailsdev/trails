@@ -77,6 +77,10 @@ export class Distributed {
     return each(0);
   }
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   */
   protected constructor(nodeConfigs: (string | RedisOptions)[], options: DistributedOptions = {}) {
     this._tag = options.tag ?? /^\{(.+?)\}/;
     this.ring = options.ring ?? new HashRing<Redis>();
@@ -99,7 +103,10 @@ export class Distributed {
     return this.ring.nodes;
   }
 
-  /** @inventedArm if — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm loop — PERMANENT
+   */
   addNode(options: string | RedisOptions): void | Promise<void> {
     if (typeof options === "string") options = { url: options };
     options = { ...this._defaultOptions, ...options } as DistributedOptions;

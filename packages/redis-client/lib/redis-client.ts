@@ -1325,7 +1325,10 @@ export class RedisClient {
     return pause == null || pause === false || RedisClient.now() + pause < this._deadline;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm loop — PERMANENT
+   */
   private async connect(): Promise<void> {
     try {
       this._pid = RedisClient.PIDCache.pid;

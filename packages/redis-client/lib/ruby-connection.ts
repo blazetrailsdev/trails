@@ -187,6 +187,8 @@ export class RubyConnection {
   /**
    * @internal
    * @missingRailsArgs new — PERMANENT
+   * @inventedArm loop — PERMANENT
+   * @inventedArm loop — PERMANENT
    */
   async connect(deadline: number | null = null): Promise<true> {
     let socket: Socket | UNIXSocket | SSLSocket | null = null;

@@ -259,6 +259,7 @@ export class BufferedIO {
   /**
    * @internal
    * @missingRailsArgs read_nonblock — PERMANENT
+   * @inventedArm if — PERMANENT
    */
   private fillBuffer(strict: boolean, size: number, deadline: number | null): void | Promise<void> {
     let remaining = size;
