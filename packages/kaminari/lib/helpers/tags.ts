@@ -9,7 +9,7 @@ import {
 } from "@blazetrails/activesupport";
 import { Utils } from "@blazetrails/rack";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
-import { block, fetch } from "@blazetrails/ruby-compat/hash";
+import { block, fetch, hashAref } from "@blazetrails/ruby-compat/hash";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rbModName, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -121,7 +121,7 @@ export class Tag {
   toString(locals: Locals = {}): Promise<string | SafeBuffer | null> | string {
     let formats: string[] = rbObjRespondTo(this._template, "formats")
       ? this._template.formats
-      : rbFArray(this._template.params.format);
+      : rbFArray(hashAref(this._template.params, "format"));
     if (
       this._partialCache &&
       formats.includes(":html") &&
