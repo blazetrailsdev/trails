@@ -141,7 +141,10 @@ const PARSE5_TREE: Tree<Parse5XPathNode> = {
   attributes(node) {
     if (isParse5Attr(node) || node instanceof NamespaceNode || !("tagName" in node)) return [];
     let attrs = parse5Attrs.get(node);
-    if (attrs === undefined || attrs.length !== node.attrs.length) {
+    if (
+      attrs?.length !== node.attrs.length ||
+      attrs.some(({ attr }, i) => attr !== node.attrs[i])
+    ) {
       attrs = node.attrs.map((attr) => new Parse5AttrNode(node, attr));
       parse5Attrs.set(node, attrs);
     }
