@@ -37,6 +37,7 @@ export const CODE_KEYS = [
   "beforeAdd",
   "beforeRemove",
   "dependent",
+  "exceptOn",
   "if",
   "inverseOf",
   "on",

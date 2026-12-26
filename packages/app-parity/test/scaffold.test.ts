@@ -117,14 +117,13 @@ end
   store_accessor :settings, :ui_theme, :font, prefix: :ui
   enum :state, %w[ open closed ].index_by(&:itself), prefix: true
   validates :first_name, :terms_of_service, presence: true, length: { minimum: 3, too_short: "no" }, on: :create
-  validates :state, inclusion: { in: TYPES }, allow_nil: true
   validates_uniqueness_of :first_name, scope: :state
   validate :total_is_positive, unless: -> { total.nil? }
   before_save :set_total!, if: [ :total?, :open? ]
   after_commit(on: :create) { deliver }
   delegate :name, :email?, to: :customer, prefix: :buyer, allow_nil: true
+  scope :sent, -> { where.not(sent_at: nil) }
   def initialize(attributes = {}); super; end
-  def self.import!(rows) = rows
 end
 `,
   "rails/app/controllers/orders_controller.rb":
@@ -142,7 +141,8 @@ end
   "rails/app/models/shelf.rb": `class Shelf < ApplicationRecord
   include Searchable, Sortable
   has_many(:slots, after_add: ->(slot) { slot }) { def free = 1 }
-  validates :ends, comparison: { greater_than: :starts_on, message: :too_late }, inclusion: { in: %i[ a_b c ] }, uniqueness: { scope: :owner_id }, exclusion: { in: -> { [] } }
+  with_options(comparison: { greater_than: :starts_on, message: :too_late }, except_on: :first_step) { validates :ends }
+  validates :kind, inclusion: { in: %i[ a_b c ] }, uniqueness: { scope: :owner_id }, exclusion: { in: -> { [] } }
   module Searchable
     extend ActiveSupport::Concern
     class_methods { def search = 1 }
@@ -181,9 +181,10 @@ describe.runIf(hasRuby)("trails-parity scaffold", () => {
     expect(open(result, "api")).toEqual(["before_action :set_order"]);
     expect([...open(result, "models"), ...open(result, "schema")]).toEqual([]);
     expect(await read("app/models/shelf.ts")).toContain(
-      '{ comparison: { greaterThan: ":startsOn", message: ":tooLate" }, inclusion: { in: ["a_b", "c"] }, uniqueness: { scope: "owner_id" }, exclusion: { in: (): never =>',
+      '"ends", { comparison: { greaterThan: ":startsOn", message: ":too_late" }, exceptOn: "firstStep" }',
     );
     expect(await read("db/schema.ts")).toContain("default: 9223372036854775807n");
+    expect(await read("app/models/order.ts")).toContain('{ open: "open", closed: "closed" }');
     expect(result.levels.tests!.items.map((i) => i.status)).toEqual(["skipped"]);
     expect(await read("app/models/order/totals.ts")).toContain(
       '  setTotal(..._args: unknown[]): never {\n    throw new NotImplementedError("app/models/order/totals.rb:9");\n  },',

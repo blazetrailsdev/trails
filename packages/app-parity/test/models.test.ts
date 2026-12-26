@@ -55,7 +55,7 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
       ["validates", "title", { presence: true, length: { in: NON_LITERAL, minimum: 3 } }],
       ["validates", "body", { presence: true, length: { in: NON_LITERAL, minimum: 3 } }],
       ["validates_presence_of", "slug", {}],
-      ["validates_with", "SlugValidator", { fields: [":slug", ":title"], "**": NON_LITERAL }],
+      ["validates_with", "SlugValidator", { fields: ["slug", "title"], "**": NON_LITERAL }],
       ["validate", NON_LITERAL, {}],
       ["delegate", "host", { to: "request", prefix: true, allow_nil: null }],
       ["delegate", "port", { to: "request", prefix: true, allow_nil: null }],

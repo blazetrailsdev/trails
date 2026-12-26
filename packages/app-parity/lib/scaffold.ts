@@ -193,16 +193,14 @@ class ScaffoldedFile {
     }
     if (value === LAMBDA) return this.callable(line);
     if (Array.isArray(value)) {
-      const itemKey = codeKeys.includes(key) ? key : "";
-      return `[${value.map((v) => this.value(v, itemKey, line, codeKeys)).join(", ")}]`;
+      return `[${value.map((v) => this.value(v, key, line, codeKeys)).join(", ")}]`;
     }
     if (isOptions(value)) return this.object(value, line, key === "values" ? null : codeKeys);
     if (typeof value !== "string") return JSON.stringify(value);
-    const name = value.replace(/^:(?=\w)/, "");
-    const isCode = codeKeys.includes(key);
-    const isCalled = name !== value && !isCode && key !== "" && key !== "scope";
-    if (isCalled || key === "if" || key === "unless") return JSON.stringify(`:${methodName(name)}`);
-    return JSON.stringify(isCode ? snakeToCamel(name) : name);
+    if (/^(message|too(Short|Long)|wrongLength)$/.test(key)) return JSON.stringify(value);
+    const isMethod = /^:\w/.test(value) || key === "if" || key === "unless";
+    if (isMethod) return JSON.stringify(`:${methodName(value.replace(/^:/, ""))}`);
+    return JSON.stringify(codeKeys.includes(key) ? snakeToCamel(value) : value);
   }
 
   private object(
