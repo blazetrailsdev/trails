@@ -369,7 +369,9 @@ export async function extractRuby(
   const globs = [RUBY_GLOB, ...configuredGlobs(levels).map(({ glob }) => globOf(glob))];
   const found = await Promise.all(globs.map((glob) => globFiles(rubyRoot, glob)));
   const files = [...new Set(found.flat())]
-    .filter((f) => (roleOf(f, levels) === "schema" ? /schema\.rb$/ : /\.rb$/).test(f))
+    .filter((f) =>
+      (roleOf(f, levels) === "schema" ? /^(?!.*migrate\/).*schema\.rb$/ : /\.rb$/).test(f),
+    )
     .sort();
   const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
   const macros = { filters: filterMacros(levels), models: Object.keys(levels.models.macros ?? {}) };

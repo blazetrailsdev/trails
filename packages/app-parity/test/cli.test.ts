@@ -306,7 +306,7 @@ config.x.limits["a"] ??= 1;`,
       "port/db/statsSync_schema.ts": port,
       "port/db/cache_schema.ts": port,
       "rails/db/migrate/20240101000000_create_books.rb": "",
-      "rails/db/migrate/20240102000000_create_pages.rb": "",
+      "rails/db/migrate/20240102000000_add_pages_schema.rb": "",
       "rails/db/stats_migrate/001_create_runs.solid_stats.rb": "",
       "port/db/migrate/20240101000000_create_books.ts": "",
       "port/db/migrate/20240103000000_create_covers.ts": "",
@@ -328,14 +328,17 @@ config.x.limits["a"] ??= 1;`,
         "  db/stats_schema.rb → db/statsSync_schema.ts: 1/1",
         "  migrations: 2/3",
         "  db/migrate/20240101000000_create_books.rb → db/migrate/20240101000000_create_books.ts: 1/1",
-        "  db/migrate/20240102000000_create_pages.rb → (no TS file): 0/1",
-        "      - 20240102000000_create_pages.rb (db/migrate/20240102000000_create_pages.rb:1)",
+        "  db/migrate/20240102000000_add_pages_schema.rb → (no TS file): 0/1",
+        "      - 20240102000000_add_pages_schema.rb (db/migrate/20240102000000_add_pages_schema.rb:1)",
         "  db/stats_migrate/001_create_runs.solid_stats.rb → db/stats-sync-migrate/1_create_runs.solid-stats.ts: 1/1",
       ]);
       const levels = resolveLevels({ schema: { databases, migrations: false } });
       await main({ ...app, levels }, ["--level", "schema"]);
       expect(lines.splice(0)[0]).toBe("app schema: 2/4 (50.0%), 2/4 files ported, 0 excluded");
-      const primary = resolveLevels({ schema: { databases: { primary: "main" } } });
+      const paths = ["db/*schema.rb", "db/*migrate/**"];
+      const primary = resolveLevels({ schema: { databases: { primary: "main" }, paths } });
+      const read = Object.keys(await extractRuby({ ...app, levels: primary }));
+      expect(read.filter((f) => f.includes("migrate/"))).toEqual([]);
       await main({ ...app, levels: primary }, ["--level", "schema"]);
       expect(lines).toContain("  db/schema.rb → (no TS file): 0/1");
       expect(lines).toContain("  migrations: 1/3");
