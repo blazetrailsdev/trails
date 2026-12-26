@@ -62,21 +62,18 @@ export class DocumentFragment extends XmlDocumentFragment {
 
     if (context) {
       const preexistingErrors = rbObjDup((document as XmlDocument).errors);
-      /** @missingRailsCall parse — CONVERGEABLE nokogiri-xml-node-parse-in-context */
-      const fragment = HTML4.DocumentFragment.parse(
+      const nodeSet = context.parse(
         input instanceof Uint8Array
           ? Uint8Array.from([...b("<div>"), ...input, ...b("</div>")])
           : `<div>${input}</div>`,
-        (document as XmlDocument).encoding ?? "ISO-8859-1",
         options,
       );
-      const nodeSet = fragment.children;
       if (!nodeSet.isEmpty()) {
         (nodeSet.first() as Node).children.each((child) => {
           child.parent = this;
         });
       }
-      this.errors = [...(document as XmlDocument).errors, ...fragment.errors].filter(
+      this.errors = (document as XmlDocument).errors.filter(
         (error) => !preexistingErrors.includes(error),
       );
     } else {

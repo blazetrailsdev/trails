@@ -33,6 +33,31 @@ describe("Nokogiri::XML::DocumentFragment (trails)", () => {
     expect(names(fragment, ". | /*")).toEqual(["#document-fragment", "root"]);
   });
 
+  it("orders a union of two trees as libxml2's timsort does", () => {
+    const doc = Document.parse(`<root k="1"><z/>t<z k="2">u<q/></z></root>`);
+    const fragment = doc.fragment(`<b/>x<a k="3"><b>y</b><c/></a>`);
+    const names = (path: string) => fragment.xpath(path).map((n) => n.name);
+    expect(names("/* | ./a/preceding::node()")).toEqual(["b", "root", "text"]);
+    expect(names("//@k | . | /root/z")).toEqual(["k", "k", "#document-fragment", "z", "z"]);
+  });
+
+  it("merges the runs of a union of 160 nodes as libxml2's timsort does", () => {
+    const seq = Array.from({ length: 80 }, (_, i) => i + 1);
+    const doc = Document.parse(`<root>${seq.map((i) => `<z>z${i}</z>`).join("")}</root>`);
+    const fragment = doc.fragment(seq.map((i) => `<a><b>b${i}</b></a>`).join(""));
+    const third = (rest: number) => `./a[position() mod 3 = ${rest}]/b`;
+    const union = `${third(0)} | ${third(1)} | ./a/b | /root/z[position() mod 2 = 0] | /root/z`;
+    expect(fragment.xpath(union).map((n) => n.content)).toEqual(
+      ["b", "z"].flatMap((name) => seq.map((i) => `${name}${i}`)),
+    );
+  });
+
+  it("Node#parse recovers from bytes that yield no nodes", () => {
+    const root = Document.parse("<root/>").root!;
+    expect(root.parse(new TextEncoder().encode("</foo>"))).toHaveLength(0);
+    expect(DocumentFragment.parse(new TextEncoder().encode("<b>é</b>")).text()).toBe("é");
+  });
+
   it("an empty fragment has no children", () => {
     expect(new DocumentFragment(Document.parse("<root/>")).children).toHaveLength(0);
   });

@@ -1,3 +1,4 @@
+import type { Builder as Html4Builder } from "./html4/builder.js";
 import type { Document as Html4Document } from "./html4/document.js";
 import type { DocumentFragment as Html4DocumentFragment } from "./html4/document-fragment.js";
 import type { ElementDescription as Html4ElementDescription } from "./html4/element-description.js";
@@ -21,6 +22,7 @@ export function fragment(
 }
 
 declare namespace HTML4 {
+  let Builder: typeof Html4Builder;
   let Document: typeof Html4Document;
   let DocumentFragment: typeof Html4DocumentFragment;
   let ElementDescription: typeof Html4ElementDescription;

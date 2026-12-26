@@ -71,6 +71,7 @@ call and upstream does not export:
 - `xmlTextMerge`
 - `xmlXIncludeProcessTreeFlags`
 - `xmlXIncludeSetFlags`
+- `xmlXPathCmpNodes`
 - `malloc`, `getValue`, `setValue`, `UTF8ToString`, `heapU8`
 
 Those packages depend on it under the name `libxml2-wasm`, so
