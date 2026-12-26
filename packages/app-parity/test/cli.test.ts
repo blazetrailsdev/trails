@@ -499,6 +499,9 @@ describe.runIf(hasRuby)("compareSchema", () => {
     expect(open(none)).toEqual(missing);
     const levels = resolveLevels({ schema: { disabled: { reason: "later" } } });
     expect(open(await compare(rails, "", { ts: "nothing(() => {", levels }))).toEqual(missing);
+    const joined = await compare("create_join_table :books, :people", "", { levels });
+    expect(joined.items).toHaveLength(4);
+    expect(await compare("", "", { ruby: "foo do", levels })).toBeUndefined();
   });
 
   it("fails on a file with no define block", async () => {

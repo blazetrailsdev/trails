@@ -70,6 +70,8 @@ function comparable(options: Options): Options {
   );
 }
 
+const UNINFLECTED: Inflector = { singularize: (word) => word, pluralize: (word) => word };
+
 const INFLECTED = ["createJoinTable", "references", "belongsTo", "addForeignKey", "foreignKey"];
 
 export function isInflected(statements: readonly SchemaStatement[]): boolean {
@@ -79,7 +81,7 @@ export function isInflected(statements: readonly SchemaStatement[]): boolean {
   );
 }
 
-export function schemaItems(schema: SchemaDefinition, inflector: Inflector | null): SchemaItem[] {
+export function schemaItems(schema: SchemaDefinition, inflector: Inflector): SchemaItem[] {
   const items: SchemaItem[] = [];
   const hasDatetimePrecision = parseFloat(schema.schemaVersion ?? CURRENT_VERSION) >= 7;
 
@@ -94,10 +96,10 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector | nul
 
   const addForeignKey = (table: string, line: number, toTable: string, options: Options): void => {
     const { name: _name, column, primaryKey, ...rest } = options;
-    const prefix = inflector?.singularize(toTable);
+    const prefix = inflector.singularize(toTable);
     const defaults = [Array.isArray(primaryKey) ? primaryKey : "id"].flat();
     add(`${table} foreign key → ${toTable}`, line, {
-      column: [column ?? (prefix && defaults.map((key) => `${prefix}_${key}`)) ?? []].flat(),
+      column: [column ?? defaults.map((key) => `${prefix}_${key}`)].flat(),
       primaryKey: primaryKey ?? "id",
       ...rest,
     });
@@ -139,7 +141,7 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector | nul
     if (index) addIndex(table, line, columns, optionsOf(index));
     if (foreignKey) {
       const { toTable, ...keyOptions } = optionsOf(foreignKey);
-      addForeignKey(table, line, String(toTable ?? inflector!.pluralize(name)), {
+      addForeignKey(table, line, String(toTable ?? inflector.pluralize(name)), {
         ...keyOptions,
         column: `${name}_id`,
       });
@@ -239,7 +241,7 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector | nul
           ...names.map((name) => ({
             call: "references",
             args: [
-              inflector!.singularize(name),
+              inflector.singularize(name),
               { null: false, index: false, ...optionsOf(columnOptions) },
             ],
           })),
@@ -333,19 +335,21 @@ export async function compareSchema(
     return [{ rubyFile: structure, tsFile: null, surface, items: [], extra: [], unsupported }];
   }
   const { schema } = rubyFiles[rubyFile];
+  const isDisabled = isSurfaceDisabled(surface, app.levels);
+  if (!schema && isDisabled) return [];
   if (!schema) throw new ParityError(`${rubyFile} has no ActiveRecord::Schema.define block`);
   const schemaVersion = schema.schemaVersion ?? (await lockedRailsVersion(app.rubyRoot));
   const file = File.join(app.tsRoot, tsFile);
   let port: SchemaDefinition | null = null;
-  if (!isSurfaceDisabled(surface, app.levels) && (await File.isFileAsync(file))) {
+  if (!isDisabled && (await File.isFileAsync(file))) {
     const parser = await load(loadSchemaTsParser(), "@blazetrails/activerecord-cli");
     port = parser.parseSchemaDefinition(await File.readAsync(file), file);
     if (!port) throw new ParityError(`${tsFile} has no Schema.define block`);
   }
   const inflector =
-    isInflected(schema.statements) || isInflected(port?.statements ?? [])
+    !isDisabled && (isInflected(schema.statements) || isInflected(port?.statements ?? []))
       ? await load(loadActiveSupport(), "@blazetrails/activesupport")
-      : null;
+      : UNINFLECTED;
   const compared = compareItems(
     schemaItems({ ...schema, schemaVersion }, inflector),
     port ? schemaItems(port, inflector) : [],
