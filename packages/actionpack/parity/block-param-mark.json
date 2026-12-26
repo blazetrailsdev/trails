@@ -6,9 +6,9 @@
     }
   },
   "actioncontroller": {
-    "total": 2,
+    "total": 1,
     "byFile": {
-      "metal/strong_parameters.rb": 2
+      "metal/strong_parameters.rb": 1
     }
   },
   "actiondispatch": {
