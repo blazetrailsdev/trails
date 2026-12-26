@@ -154,20 +154,12 @@ export abstract class AbstractReflection {
     return false;
   }
 
-  belongsTo(): boolean {
-    return false;
-  }
-
   isBelongsTo(): boolean {
-    return this.belongsTo();
-  }
-
-  hasOne(): boolean {
     return false;
   }
 
   isHasOne(): boolean {
-    return this.hasOne();
+    return false;
   }
 
   isCollection(): boolean {
@@ -257,7 +249,7 @@ export abstract class AbstractReflection {
       const counterCache = this._concrete().options.counterCache as
         { column: string | null } | undefined;
 
-      if (this.belongsTo()) {
+      if (this.isBelongsTo()) {
         if (counterCache) {
           return (
             counterCache.column ??
@@ -570,7 +562,7 @@ export class AssociationReflection extends MacroReflection {
   private deriveForeignKey({
     inferFromInverseOf = true,
   }: { inferFromInverseOf?: boolean } = {}): string {
-    if (this.belongsTo()) return `${underscore(this.nameString)}_id`;
+    if (this.isBelongsTo()) return `${underscore(this.nameString)}_id`;
     if (this.options.as) return `${underscore(this.options.as as string)}_id`;
     if (this.options.inverseOf && inferFromInverseOf) {
       return this.inverseOf()!.foreignKey({ inferFromInverseOf: false }) as string;
@@ -621,7 +613,7 @@ export class AssociationReflection extends MacroReflection {
 
   get foreignType(): string | null {
     if (!this.options.polymorphic && !this.options.as) return null;
-    if (this.belongsTo())
+    if (this.isBelongsTo())
       return (
         (this.options.foreignType as string | undefined) ?? `${underscore(this.nameString)}_type`
       );
@@ -814,11 +806,11 @@ export class AssociationReflection extends MacroReflection {
       (this.klass.isCompositePrimaryKey() || this.activeRecord.isCompositePrimaryKey())
     ) {
       const fk = this.foreignKey();
-      if (this.hasOne() || this.isCollection()) {
+      if (this.isHasOne() || this.isCollection()) {
         if (arrayLen(this.activeRecordPrimaryKey) !== arrayLen(fk)) {
           throw new CompositePrimaryKeyMismatchError(this);
         }
-      } else if (this.belongsTo()) {
+      } else if (this.isBelongsTo()) {
         if (arrayLen(this.associationPrimaryKey()) !== arrayLen(fk)) {
           throw new CompositePrimaryKeyMismatchError(this);
         }
@@ -983,7 +975,7 @@ export class HasOneReflection extends AssociationReflection {
     return "hasOne";
   }
 
-  hasOne(): boolean {
+  isHasOne(): boolean {
     return true;
   }
 
@@ -999,7 +991,7 @@ export class BelongsToReflection extends AssociationReflection {
     return "belongsTo";
   }
 
-  belongsTo(): boolean {
+  isBelongsTo(): boolean {
     return true;
   }
 
@@ -1178,12 +1170,12 @@ export class ThroughReflection extends AbstractReflection {
     return this._delegate.isPolymorphic();
   }
 
-  belongsTo(): boolean {
-    return this._delegate.belongsTo();
+  isBelongsTo(): boolean {
+    return this._delegate.isBelongsTo();
   }
 
-  hasOne(): boolean {
-    return this._delegate.hasOne();
+  isHasOne(): boolean {
+    return this._delegate.isHasOne();
   }
 
   isValidate(): boolean {
@@ -1357,7 +1349,7 @@ export class ThroughReflection extends AbstractReflection {
     }
 
     if (this.throughReflection.isPolymorphic()) {
-      if (this.hasOne()) {
+      if (this.isHasOne()) {
         throw new HasOneAssociationPolymorphicThroughError(this.activeRecord.name, this.name);
       } else {
         throw new HasManyThroughAssociationPolymorphicThroughError(
@@ -1387,7 +1379,7 @@ export class ThroughReflection extends AbstractReflection {
       );
     }
 
-    if (this.hasOne() && this.throughReflection.isCollection()) {
+    if (this.isHasOne() && this.throughReflection.isCollection()) {
       throw new HasOneThroughCantAssociateThroughCollection(
         this.activeRecord.name,
         this.name,

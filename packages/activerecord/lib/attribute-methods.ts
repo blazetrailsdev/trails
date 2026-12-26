@@ -485,10 +485,6 @@ export function _hasAttribute(this: InstanceMethodHost, attrName: string): boole
   return this._attributes?.isKey(attrName) ?? false;
 }
 
-function attributeMethod(this: InstanceMethodHost, attrName: string): boolean {
-  return this._attributes != null && (this._attributes.isKey(attrName) ?? false);
-}
-
 /** @internal */
 export function attributesWithValues(
   this: InstanceMethodHost,

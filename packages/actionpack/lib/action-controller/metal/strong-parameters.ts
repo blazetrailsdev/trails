@@ -318,7 +318,7 @@ export class Parameters<T extends object = Record<string, unknown>> {
   declare isValue: Parameters["hasValue"];
 
   include(key: string): boolean {
-    return this.parameters.include(key);
+    return this.parameters.isInclude(key);
   }
 
   declare hasKey: Parameters["include"];
@@ -326,7 +326,7 @@ export class Parameters<T extends object = Record<string, unknown>> {
   declare member: Parameters["include"];
 
   exclude(key: string): boolean {
-    return !this.parameters.include(key);
+    return !this.parameters.isInclude(key);
   }
 
   get keys(): string[] {

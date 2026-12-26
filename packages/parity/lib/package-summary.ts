@@ -46,6 +46,8 @@ import {
 } from "./api-compare/config.js";
 import { packageRegisterDirs, readPackageMarks } from "./api-compare/baseline-json.js";
 import { GATED_PACKAGES as EXTRA_SURFACE_GATED } from "./api-compare/extra-surface-mark.js";
+import { MARK_GATE as DEAD_PORT } from "./api-compare/lint-dead-ports.js";
+import type { Counts as DeadPortCounts } from "./api-compare/lint-dead-ports.js";
 import { GATED_PACKAGES as PARAM_NAME_GATED } from "./api-compare/param-name-mark.js";
 import { rowsOfKind } from "./api-compare/call-mismatch-baseline.js";
 import type { RowKind } from "./api-compare/call-mismatch-baseline.js";
@@ -147,6 +149,12 @@ export interface PackageSummary {
     extraSurfaceNovel: number | null;
     extraSurfaceTotal: number | null;
     sends: number;
+    /** dead-port-mark.json: exported ported functions nothing names. */
+    uncalledPorts: number;
+    /** dead-port-mark.json: the same, not exported either. */
+    unwiredPorts: number;
+    /** dead-port-mark.json: Ruby methods a class and an ancestor of it spell two ways. */
+    dualSpellings: number;
   };
   params: Ratio | null;
   predicates: Ratio | null;
@@ -588,6 +596,7 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
     parityConfig,
     root,
   );
+  const deadMark = await readPackageMarks<Partial<DeadPortCounts>>(DEAD_PORT, parityConfig, root);
   const comparison = await readJson<ApiComparison>(
     path.join(outputDir("api-compare", root), "api-comparison.json"),
   );
@@ -640,6 +649,8 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
     const units = parityConfig.packages.map((unit) => unit.name).filter(keys);
     const ownRows = baseline.filter((r) => keys(r.package));
     const extra = Object.entries(extraMark).filter(([k]) => keys(k));
+    const deadPorts = (shape: keyof DeadPortCounts) =>
+      Object.entries(deadMark).reduce((n, [k, m]) => n + (keys(k) ? (m[shape] ?? 0) : 0), 0);
     const results = comparison?.results.filter((r) => keys(r.package)) ?? [];
     const measured = results.length > 0;
     const paramTotal = results.reduce((n, r) => n + (r.paramNames?.compared ?? 0), 0);
@@ -675,6 +686,9 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
         sends: Object.entries(sendCounts)
           .filter(([f]) => single || f.split("/")[0] === name)
           .reduce((n, [, c]) => n + c, 0),
+        uncalledPorts: deadPorts("uncalled"),
+        unwiredPorts: deadPorts("unwired"),
+        dualSpellings: deadPorts("dualSpelling"),
       },
       params:
         measured && paramArtifact !== null

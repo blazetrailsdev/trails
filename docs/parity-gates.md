@@ -223,6 +223,24 @@ before trails#10792 is the shape. Only-shrink: the fix is the export,
 never the mark. Converged one? `pnpm parity:api:exports --tighten`; there
 is no reseed.
 
+**Does anything reach it?**
+
+```bash
+pnpm parity:api:dead   # the dead-port ratchet (RFC 0423)
+```
+
+counts, per package, the ported bodies no caller reaches, against
+`packages/<pkg>/parity/dead-port-mark.json`. `uncalled` is an exported
+module-level function under a Rails name that nothing in any package's source
+names as a value, where Ruby makes the method private or the function takes
+`this`. `unwired` is one that is not exported either. `dualSpelling` is a class
+that spells a Ruby method one way (`indexNameExists`) under an ancestor that
+spells it another (`isIndexNameExists`), so it overrides nothing. A test is not
+a caller. Only-shrink: wire the body to its class, or delete it once you have
+checked it for a rule the live path lost; never raise the mark. Converged one?
+`pnpm parity:api:dead:tighten`; there is no reseed. `--report` prints every
+finding, and the methods unrelated classes spell two ways, which is advisory.
+
 ## A public name
 
 **Did you add any public TS name?** `pnpm parity:api:extra --package <pkg>` — it

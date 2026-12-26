@@ -547,9 +547,9 @@ describe("HashWithIndifferentAccessTest", () => {
       fetch: ["fetch", 1],
       valuesAt: ["valuesAt", [1]],
       hasKey: ["hasKey", true],
-      include: ["include", true],
+      include: ["isInclude", true],
       key: ["isKey", true],
-      member: ["member", true],
+      member: ["isMember", true],
     };
 
     for (const [name, hash] of Object.entries(hashes)) {

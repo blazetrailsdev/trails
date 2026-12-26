@@ -43,7 +43,6 @@ import {
   polymorphicName as inheritancePolymorphicName,
   computeType as inheritanceComputeType,
   isFinderNeedsTypeCondition,
-  typeCondition,
   primaryAbstractClass,
   stiClassFor,
   polymorphicClassFor,
@@ -244,7 +243,6 @@ import {
 } from "./transactions.js";
 
 import {
-  isIgnoreDefaultScope,
   defaultScope as _defaultScope,
   isScopeAttributes as _isScopeAttributes,
   unscoped as _unscoped,
@@ -847,16 +845,7 @@ export class Base extends Model {
   declare static unscoped: typeof _unscoped;
 
   /** @internal */
-  static relation(): any {
-    const relation = Relation.create(this);
-
-    if (isFinderNeedsTypeCondition(this) && !isIgnoreDefaultScope.call(this)) {
-      if (this.inheritanceColumn === null) return relation;
-      return relation.whereBang(typeCondition(this));
-    } else {
-      return relation;
-    }
-  }
+  static relation = _Core.relation;
 
   declare static scope: typeof NamedScoping.scope;
   declare static scopeForAssociation: typeof NamedScoping.scopeForAssociation;

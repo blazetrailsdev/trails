@@ -62,7 +62,7 @@ export class IndifferentHash<V = unknown> extends Hash<string, V> {
     return this.isKey(key);
   }
 
-  isHasKey(key: string): boolean {
+  override hasKey(key: string): boolean {
     return this.isKey(key);
   }
 

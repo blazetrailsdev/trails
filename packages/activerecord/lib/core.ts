@@ -180,6 +180,8 @@ export const Core = {
 import { ActiveRecord } from "./namespaces.js";
 import type { Base } from "./base.js";
 import type { Relation } from "./relation.js";
+import { isFinderNeedsTypeCondition, typeCondition } from "./inheritance.js";
+import { isIgnoreDefaultScope } from "./scoping/default.js";
 import {
   actionOnStrictLoadingViolation,
   applicationRecordClass,
@@ -869,8 +871,15 @@ export function allAttributesForInspect(this: Base): string[] {
 }
 
 /** @internal */
-function relation(this: typeof Base): any {
-  return this.all();
+export function relation(this: typeof Base): any {
+  const relation = ActiveRecord.Relation.create(this);
+
+  if (isFinderNeedsTypeCondition(this) && !isIgnoreDefaultScope.call(this)) {
+    if (this.inheritanceColumn === null) return relation;
+    return relation.whereBang(typeCondition(this));
+  } else {
+    return relation;
+  }
 }
 
 export function find(this: typeof Base, block: (record: any) => unknown): Promise<any>;
@@ -926,7 +935,7 @@ export async function findBy(this: CoreHost, ...args: any[]): Promise<any> {
 
     if (!reflection) {
       if (respondsToId(value)) value = (value as any).id;
-    } else if (reflection.belongsTo() && !reflection.isPolymorphic()) {
+    } else if (reflection.isBelongsTo() && !reflection.isPolymorphic()) {
       key = reflection.joinForeignKey;
       const pkey = reflection.joinPrimaryKey();
 

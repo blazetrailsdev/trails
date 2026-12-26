@@ -1624,10 +1624,6 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     this.pool.checkin(this);
   }
 
-  isDefaultIndexType(_index: unknown): boolean {
-    return true;
-  }
-
   defaultIndexType(index: IndexDefinition): boolean {
     return index.using == null;
   }

@@ -116,7 +116,7 @@ export class ForcedMutationTracker extends AttributeMutationTracker {
   }
 
   changeToAttribute(attrName: string): [unknown, unknown] | null {
-    if (this.finalizedChanges?.include(attrName)) {
+    if (this.finalizedChanges?.isInclude(attrName)) {
       return [...this.finalizedChanges.get(attrName)!];
     }
     return super.changeToAttribute(attrName);

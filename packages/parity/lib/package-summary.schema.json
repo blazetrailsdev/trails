@@ -192,6 +192,15 @@
             },
             "sends": {
               "type": "integer"
+            },
+            "uncalledPorts": {
+              "type": "integer"
+            },
+            "unwiredPorts": {
+              "type": "integer"
+            },
+            "dualSpellings": {
+              "type": "integer"
             }
           }
         },

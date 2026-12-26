@@ -5,7 +5,6 @@ import {
   ActiveRecordError,
   ConnectionFailed,
   PreparedStatementCacheExpired,
-  NotImplementedError,
   TransactionIsolationError,
 } from "../../errors.js";
 import {
@@ -999,12 +998,4 @@ export class TransactionManager {
     if (!(error instanceof PreparedStatementCacheExpired)) return;
     return this._connection.clearCacheBang?.();
   }
-}
-
-/** @internal */
-function appendCallbacks(callbacks: any): never {
-  // @nie disposition=port-real rails=activerecord/lib/active_record/connection_adapters/abstract/transaction.rb:331 cluster=transactions
-  throw new NotImplementedError(
-    "ActiveRecord::ConnectionAdapters::Transaction#append_callbacks is not implemented",
-  );
 }

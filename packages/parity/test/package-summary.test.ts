@@ -91,7 +91,7 @@ const TEST = [
 ].join("\n");
 
 beforeEach(async () => {
-  marks[AR_REGISTER_DIR] = [...arMarks, "extra-surface"];
+  marks[AR_REGISTER_DIR] = [...arMarks, "extra-surface", "dead-port"];
   root = await fs.mkdtemp(path.join(os.tmpdir(), "package-summary-"));
   await write("CLAUDE.md", ROOT_CLAUDE);
   await write("packages/activerecord/package.json", JSON.stringify({ description: "ORM layer" }));
@@ -115,6 +115,13 @@ beforeEach(async () => {
     JSON.stringify({
       activerecord: { novel: 2, total: 5 },
       "activerecord-test-support": { novel: 1, total: 1 },
+    }),
+  );
+  await write(
+    "packages/activerecord/parity/dead-port-mark.json",
+    JSON.stringify({
+      activerecord: { uncalled: 1, dualSpelling: 1 },
+      "activerecord-test-support": { uncalled: 1 },
     }),
   );
   await write(
@@ -357,6 +364,9 @@ describe("package-summary", () => {
       extraSurfaceNovel: 3,
       extraSurfaceTotal: 6,
       sends: 1,
+      uncalledPorts: 2,
+      unwiredPorts: 0,
+      dualSpellings: 1,
     });
   });
 
