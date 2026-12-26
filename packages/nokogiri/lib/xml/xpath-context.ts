@@ -239,7 +239,12 @@ const LIBXML_TREE: Tree<LibXmlXPathNode> = {
   },
   contextParent(node) {
     const parent = LIBXML_TREE.parent(node);
-    if (parent !== null || node instanceof LibXmlRoot || node instanceof NamespaceNode) {
+    if (
+      parent !== null ||
+      node instanceof LibXmlRoot ||
+      node instanceof NamespaceNode ||
+      node instanceof Nokogiri.LibXml2!.XmlAttribute
+    ) {
       return parent;
     }
     return isLibXmlFragment(node) ? null : libXmlRoot(node.doc);
@@ -461,13 +466,19 @@ export class XPathContext {
   }
 
   private static unwrap(node: ContextHost): [Tree<XPathNode>, XPathNode] {
+    const libxml = Nokogiri.LibXml2!;
     const host = node._node;
-    if (host instanceof Nokogiri.LibXml2!.XmlTreeNode) return [LIBXML_TREE, host];
-    if (host instanceof Nokogiri.LibXml2!.XmlNode) return [LIBXML_TREE, libXmlRoot(host.doc)];
+    if (host instanceof libxml.XmlTreeNode || host instanceof libxml.XmlAttribute) {
+      return [LIBXML_TREE, host];
+    }
+    if (host instanceof libxml.XmlNode) return [LIBXML_TREE, libXmlRoot(host.doc)];
     const document = (node.document as { _node: Parse5Node })._node;
     const contextParent = (n: Parse5XPathNode) =>
       PARSE5_TREE.parent(n) ?? (PARSE5_TREE.kind(n) === "root" ? null : document);
-    return [{ ...PARSE5_TREE, contextParent }, host as Parse5Node];
+    const owner = node instanceof Attr ? (node._parent as Parse5Element | null) : null;
+    const attr =
+      owner && PARSE5_TREE.attributes(owner).find((a) => (a as Parse5AttrNode).attr === host);
+    return [{ ...PARSE5_TREE, contextParent }, attr ?? (host as Parse5XPathNode)];
   }
 
   private static arityError(): never {

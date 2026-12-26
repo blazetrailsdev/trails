@@ -32,14 +32,7 @@ import { SyntaxError as XPathSyntaxError } from "../../lib/xml/xpath/syntax-erro
 import { NodeSet } from "../../lib/xml/node-set.js";
 import { XPathContext } from "../../lib/xml/xpath-context.js";
 import { EntityReference } from "../../lib/xml/entity-reference.js";
-import type { DTD } from "../../lib/xml/dtd.js";
 import { HTML5 } from "../../lib/html5.js";
-
-interface PendingDocument extends Document {
-  createInternalSubset(name: string, externalId: string | null, systemId: string | null): DTD;
-  createExternalSubset(name: string, externalId: string | null, systemId: string | null): DTD;
-}
-const pending = (doc: unknown) => doc as PendingDocument;
 
 describe("TestDocument", () => {
   describe("Nokogiri::XML::Document", () => {
@@ -1244,14 +1237,12 @@ describe("TestDocument", () => {
     });
 
     it("create internal subset on existing subset", () => {
-      expect(pending(xml()).internalSubset).not.toBeNull();
-      expect(() => pending(xml()).createInternalSubset("staff", null, "staff.dtd")).toThrow(
-        RuntimeError,
-      );
+      expect(xml().internalSubset).not.toBeNull();
+      expect(() => xml().createInternalSubset("staff", null, "staff.dtd")).toThrow(RuntimeError);
     });
 
     it("create internal subset", () => {
-      const xml = pending(Document.parse("<root />"));
+      const xml = Document.parse("<root />");
       expect(xml.internalSubset).toBeNull();
 
       xml.createInternalSubset("name", null, "staff.dtd");
@@ -1261,9 +1252,9 @@ describe("TestDocument", () => {
       expect(ss.systemId).toBe("staff.dtd");
     });
 
-    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+    // BLOCKED: nokogiri-gumbo-builds-libxml-tree
     it.skip("replacing internal subset", () => {
-      const document = pending(HTML5.Document.parse("<!DOCTYPE foo><html><div>hello</div></html>"));
+      const document = HTML5.Document.parse("<!DOCTYPE foo><html><div>hello</div></html>");
 
       expect(document.internalSubset!.name).toBe("foo");
 
@@ -1285,21 +1276,22 @@ describe("TestDocument", () => {
       expect(doc.externalSubset).toBeTruthy();
     });
 
-    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
-    it.skip("create external subset fails with existing subset", () => {
-      expect(pending(xml()).externalSubset).toBeNull();
-      const doc = pending(
-        Document.parse(STAFF, XML_FILE, undefined, undefined, (config) => config.dtdload()),
+    it("create external subset fails with existing subset", async () => {
+      expect(xml().externalSubset).toBeNull();
+      const file = "vendor/nokogiri/v1.19.7/test/files/staff.xml";
+      const doc = await Nokogiri.LibXml2!.preloadInputFile(
+        () =>
+          Document.parse(File.read(file), file, undefined, undefined, (config) => config.dtdload()),
+        "vendor/nokogiri/v1.19.7/test/files/staff.dtd",
       );
       expect(doc.externalSubset).toBeTruthy();
 
       expect(() => doc.createExternalSubset("staff", null, "staff.dtd")).toThrow(RuntimeError);
     });
 
-    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
-    it.skip("create external subset", () => {
-      const doc = pending(xml());
-      const dtd = doc.createExternalSubset("staff", null, "staff.dtd");
+    it("create external subset", () => {
+      const doc = xml();
+      const dtd = doc.createExternalSubset("staff", null, "staff.dtd")!;
       expect(dtd.externalId).toBeNull();
       expect(dtd.systemId).toBe("staff.dtd");
       expect(dtd.name).toBe("staff");
@@ -1320,7 +1312,7 @@ describe("TestDocument", () => {
 
       it(`node ownership after document ${method}`, () => {
         const html = "<html><head></head><body><div>replace me</div></body></html>";
-        const doc = pending(Document.parse(html));
+        const doc = Document.parse(html);
         const copy = doc[method]();
         expect(copy.atCss("div")!.document).toBe(copy);
 

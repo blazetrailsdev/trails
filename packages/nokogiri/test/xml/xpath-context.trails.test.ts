@@ -42,6 +42,50 @@ describe("XPathContext", () => {
     }
   });
 
+  it("evaluates from an attribute with the attribute as the context node", () => {
+    const xml = XmlDocument.parse(`<r><a k="v"/></r>`);
+    const html5 = Document.parse(`<a k="v">x</a>`);
+    for (const [doc, ancestors] of [
+      [xml, ["document", "r", "a"]],
+      [html5, ["document", "html", "body", "a"]],
+    ] as const) {
+      const attr = doc.at("a")!.attribute("k")!;
+      const paths = {
+        ".": ["k"],
+        "..": ["a"],
+        "ancestor::node()": ancestors,
+        "ancestor-or-self::node()": [...ancestors, "k"],
+        "./node()": [],
+        "following::node()": [],
+        "//a": ["a"],
+        "/": ["document"],
+      };
+      const set = new XPathContext(doc);
+      set.node = attr;
+      for (const [path, expected] of Object.entries(paths)) {
+        const results = [
+          attr.xpath(path),
+          new XPathContext(attr).evaluate(path),
+          set.evaluate(path),
+        ];
+        for (const result of results) {
+          expect(
+            (result as NodeSet).map((n) => n.name),
+            path,
+          ).toEqual(expected);
+        }
+      }
+      expect(attr.xpath("string(.)")).toBe("v");
+      expect(attr.xpath("count(. | ../@k)")).toBe(1);
+      expect(
+        attr
+          .remove()
+          .xpath("..")
+          .map((n) => n.name),
+      ).toEqual([]);
+    }
+  });
+
   it("evaluates location paths over an HTML5 tree in document order", () => {
     const doc = Document.parse(html, null, null, {});
     const context = new XPathContext(doc);

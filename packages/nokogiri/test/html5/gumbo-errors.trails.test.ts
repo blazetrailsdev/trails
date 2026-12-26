@@ -440,6 +440,64 @@ describe("gumbo tree-construction errors", () => {
     expect(actual.map(brief).join(" | ")).toBe(expected);
   });
 
+  it.each([
+    ["table", "<td>\u0001", "1:5: control U+0001. | 1:1: Start tag 'td' @ html, tbody."],
+    [null, "</p>\uFFFE", "1:5: noncharacter U+FFFE. | 1:1: doctype | 1:1: End tag 'p' @ ."],
+    [
+      null,
+      "<style>\uFFFE",
+      "1:8: noncharacter U+FFFE. | 1:1: doctype | 1:9: EOF @ html, head, style.",
+    ],
+    [
+      "div",
+      "<!DOCTYPE html>\uFFFE",
+      "1:16: noncharacter U+FFFE. | 1:1: This is not a legal doctype",
+    ],
+    [
+      "div",
+      "<![CDATA[\uFFFE",
+      "1:10: noncharacter U+FFFE. | 1:1: CDATA section outside foreign (SVG or MathML) content.",
+    ],
+    [
+      "div",
+      "&#1;\u0001",
+      "1:5: control U+0001. | 1:1: Numeric character reference '&#1;' references prohibited control code point U+0001.",
+    ],
+    ["div", "&\u0001", "1:2: control U+0001. | 1:2: control U+0001."],
+    [
+      null,
+      " &#1;",
+      "1:2: Numeric character reference '&#1;' references prohibited control code point U+0001. | 1:2: doctype",
+    ],
+    [
+      "div",
+      "&#1;\r\n",
+      "1:1: Numeric character reference '&#1;\r' references prohibited control code point U+0001.",
+    ],
+    ["div", "<\r\n", "1:2: tag name U+000A."],
+    [
+      null,
+      "&&#1</p/>",
+      "1:1: doctype | 1:2: Missing semicolon after character reference '&#1'. | 1:2: Numeric character reference '&#1' references prohibited control code point U+0001. | 1:5: End tag ends with '/>', use '>'. | 1:5: End tag 'p' @ html, body.",
+    ],
+    [
+      "div",
+      "</a&<b a=1 a=2>",
+      "1:12: Tag contains multiple attributes with the same name. | 1:1: End tag contains attributes. | 1:1: End tag 'a&<b' @ html.",
+    ],
+    [
+      "div",
+      "&#1&",
+      "1:1: Missing semicolon after character reference '&#1'. | 1:1: Numeric character reference '&#1' references prohibited control code point U+0001.",
+    ],
+  ])(
+    "records an error when the lexer reads one code point ahead: %s %j",
+    (context, html, expected) => {
+      const actual = context === null ? first(html) : firstInFragment(html, context);
+      expect(actual.map(brief).join(" | ")).toBe(expected);
+    },
+  );
+
   it("builds the same tree whether or not errors are recorded", () => {
     const tree = (html: string, maxErrors: number) =>
       HTML5.parse(html, null, null, { maxErrors }).at("body")!.innerHtml();

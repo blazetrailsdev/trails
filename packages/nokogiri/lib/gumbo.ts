@@ -132,6 +132,7 @@ const InsertionMode = {
 
 const TokenizerState = {
   COMMENT_START: 42,
+  CHARACTER_REFERENCE: 71,
   DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED: 58,
   DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED: 64,
 } as const;
@@ -152,7 +153,8 @@ type GumboError = {
 };
 
 function handleTokenizerError(error: GumboError, input: string): string {
-  const codepoint = input.codePointAt(error.offset) ?? 0;
+  const next = input.codePointAt(error.offset) ?? 0;
+  const codepoint = next === 0x0d ? 0x0a : next;
   const originalText = error.originalText;
   const digits = /^&#([xX]?)([0-9a-fA-F]*)/.exec(originalText);
   const reference = digits ? parseInt(digits[2] || "0", digits[1] ? 16 : 10) : 0;
@@ -454,6 +456,8 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   private tokenStart = 0;
   private cdataStart = -1;
   private linePosition: [offset: number, line: number] = [0, 1];
+  private lexed = 1;
+  private readingReference = false;
   private inputStreamError: ParserError | null = null;
   private tokenizerErrors: [ParserError, Token.CharacterToken, number][] = [];
 
@@ -659,20 +663,46 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   }
 
   addTokenizerError(err: ParserError): void {
-    if (/-in-input-stream$/.test(err.code)) this.inputStreamError = err;
+    const inputStream = /-in-input-stream$/.test(err.code);
+    const reference = /^(?!unknown-named).*character-reference/.test(err.code);
+    if (inputStream) this.inputStreamError = err;
+    if (err.code === "cdata-in-html-content") this.readChar();
+    if (reference) {
+      this.readingReference = true;
+      this.readChar(err.startOffset);
+      this.readingReference = false;
+    }
+    Object.assign(err, { state: (this.tokenizer as unknown as { state: number }).state });
+    if (err.code === "duplicate-attribute") {
+      err.startOffset -= this.tokenizer["currentAttr"].name.length;
+    } else if (err.code.startsWith("end-tag-with-")) {
+      err.startOffset = this.lexStart;
+    }
     const pending = this.tokenizer["currentCharacterToken"];
-    if (pending === null) this.addError(err, null);
-    else {
+    if (pending === null) {
+      this.flushTokenizerErrors(null, 0);
+      this.addError(err, null);
+    } else {
       const offsets = this.charOffsets.get(pending)!;
       const nextLexed = err.startOffset === this.lexStart && this.lexStart !== this.cdataStart;
-      const index = /^(?!unknown-named).*character-reference/.test(err.code)
-        ? Number(pending === this.entity[0] && this.entity[1])
-        : offsets.length - Number(/-in-input-stream$/.test(err.code) && nextLexed);
+      const index =
+        reference || this.readingReference
+          ? Number(pending === this.entity[0] && this.entity[1])
+          : offsets.length - (inputStream && nextLexed ? this.lexed : 0);
       this.tokenizerErrors.push([err, pending, index]);
     }
   }
 
-  private flushTokenizerErrors(token: Token.Token, index: number): void {
+  private readChar(offset = this.tokenizer.preprocessor.offset + 1): void {
+    const preprocessor = this.tokenizer.preprocessor;
+    const { pos } = preprocessor;
+    preprocessor.pos += offset - 1 - preprocessor.offset;
+    preprocessor.advance();
+    preprocessor.retreat(1);
+    preprocessor.pos = pos;
+  }
+
+  private flushTokenizerErrors(token: Token.Token | null, index: number): void {
     const queue = this.tokenizerErrors;
     while (queue.length > 0 && (queue[0][1] !== token || queue[0][2] <= index)) {
       this.addError(queue.shift()![0], null);
@@ -685,6 +715,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       this.tokenStart = this.lexStart;
       if (token.type !== Token.TokenType.EOF) {
         this.lexStart = this.tokenizer.preprocessor.offset + 1;
+        if (this.maxErrors !== 0) this.readChar();
       }
     }
     this.token = token;
@@ -714,6 +745,9 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   private watchCharacterTokens(): void {
     const tokenizer = this.tokenizer as unknown as {
       _startCharacterReference(): void;
+      _stateCharacterReference(): void;
+      _isCharacterReferenceInAttribute(): boolean;
+      entityStartPos: number;
       _extendRun(cp: number): void;
       _extendRunWith(text: string, cpOffset: number): void;
       _emitChars(ch: string, cpOffset?: number): void;
@@ -746,13 +780,26 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     tokenizer._startCharacterReference = () => {
       const pending = this.tokenizer["currentCharacterToken"];
       this.entity = [pending, pending === null ? 0 : this.charOffsets.get(pending)!.length];
+      this.lexed = 0;
       startCharacterReference.call(tokenizer);
+    };
+    const stateCharacterReference = tokenizer._stateCharacterReference;
+    tokenizer._stateCharacterReference = () => {
+      stateCharacterReference.call(tokenizer);
+      const preprocessor = this.tokenizer.preprocessor as unknown as {
+        pos: number;
+        lastErrOffset: number;
+      };
+      const failed = preprocessor.pos === tokenizer.entityStartPos;
+      if (failed && !tokenizer._isCharacterReferenceInAttribute()) preprocessor.lastErrOffset = -1;
     };
     const append = (ch: string): void => {
       const token = this.tokenizer["currentCharacterToken"];
       if (token === null || this.tokenizer["currentToken"] !== null) return;
       let offsets = this.charOffsets.get(token);
       if (offsets === undefined) this.charOffsets.set(token, (offsets = []));
+      const { state } = this.tokenizer as unknown as { state: number };
+      this.lexed = state === TokenizerState.CHARACTER_REFERENCE ? this.lexed + 1 : 1;
       for (const _ of ch) offsets.push(this.lexStart++);
       const offset = this.tokenizer.preprocessor.offset;
       if (reconsumed) this.lexStart = offset;
@@ -783,19 +830,18 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     let offset = err.startOffset;
     let originalText = "";
     if (err.code.includes("character-reference")) {
-      offset = input.lastIndexOf("&", err.startOffset);
-      originalText = input.slice(offset, err.startOffset);
+      offset = input.lastIndexOf("&", err.startOffset - 1);
+      const end = err.startOffset + Number(input.startsWith("\r\n", err.startOffset));
+      originalText = input.slice(offset, end);
     } else if (err.code === "cdata-in-html-content") {
       offset = input.lastIndexOf("<", err.startOffset);
-    } else if (err.code === "duplicate-attribute") {
-      offset -= this.tokenizer["currentAttr"].name.length;
     }
     let column = 1;
-    const lineStart = Math.max(
-      input.lastIndexOf("\n", offset - 1),
-      input.lastIndexOf("\r", offset - 1),
-    );
-    for (const ch of input.slice(lineStart + 1, offset)) {
+    let lineStart = offset;
+    while (lineStart > 0 && input[lineStart - 1] !== "\n" && input[lineStart - 1] !== "\r") {
+      lineStart--;
+    }
+    for (const ch of input.slice(lineStart, offset)) {
       if (ch === "\t") column = (Math.trunc(column / 8) + 1) * 8;
       else column++;
     }
@@ -803,7 +849,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       code: tokenizerError ? err.code : "generic-parser",
       offset,
       originalText,
-      state: (this.tokenizer as unknown as { state: number }).state,
+      state: (err as ParserError & { state: number }).state,
       line: this.lineAt(offset),
       column,
       parser: tokenizerError
@@ -831,7 +877,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
 
   override _err(token: Token.Token, code: ErrorCodes): void {
     if (this.maxErrors === 0) return;
-    const startOffset = "chars" in token ? token.location!.startOffset : this.tokenStart;
+    const startOffset = "chars" in token ? this.charOffsets.get(token)![0] : this.tokenStart;
     this.addError({ code, startOffset } as ParserError, token);
   }
 

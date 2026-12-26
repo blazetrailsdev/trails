@@ -48,7 +48,13 @@ export const CSS = { name: "Nokogiri::CSS" } as {
 };
 
 export type LibXml2 = typeof import("libxml2-wasm") & {
-  XmlDocument: { getInstance(ptr: number): import("libxml2-wasm").XmlDocument };
+  XmlDocument: {
+    getInstance(ptr: number): import("libxml2-wasm").XmlDocument;
+    getDisposableInternal(): {
+      free: (ptr: number) => void;
+      finalization: FinalizationRegistry<number>;
+    };
+  };
 } & Omit<
     typeof import("libxml2-wasm/lib/libxml2.mjs"),
     | "XmlDocStruct"
@@ -77,6 +83,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlHashScan"
     | "xmlNewDoc"
     | "xmlNewDocPI"
+    | "xmlNewDtd"
     | "xmlNodeSetName"
     | "xmlReadIO"
     | "xmlSplitQName2"
@@ -154,6 +161,12 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     xmlStrdup(cur: string): number;
     xmlNewDoc(version: string): number;
     xmlNewDocPI(doc: number, name: string, content: string): number;
+    xmlNewDtd(
+      doc: number,
+      name: string | null,
+      externalId: string | null,
+      systemId: string | null,
+    ): number;
     xmlAddDocEntity(
       doc: number,
       name: string | null,
@@ -170,6 +183,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
       encoding: string | null,
       options: number,
     ): number;
+    localInputFiles(prepare: () => Promise<() => unknown>): Promise<string[]>;
     preloadInputFile<T>(parse: () => T, ...filenames: string[]): Promise<T>;
     xmlHashScan<T>(
       hash: number,

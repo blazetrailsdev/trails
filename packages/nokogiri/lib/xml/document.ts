@@ -123,7 +123,7 @@ export class Document extends Node {
     }
     if (typeof cDocument === "number") {
       super(Nokogiri.LibXml2!.createNode(cDocument));
-      this._doc = Nokogiri.LibXml2!.XmlDocument.getInstance(cDocument);
+      this._doc = documentInstance(cDocument);
     } else {
       super(cDocument);
       this._doc = cDocument;
@@ -468,7 +468,7 @@ export class Document extends Node {
     if (typeof cSelf === "number") {
       Nokogiri.LibXml2!.setValue(cSelf + 4, rbOther.type, "i32");
       Object.assign(this, { _node: Nokogiri.LibXml2!.createNode(cSelf) });
-      this._doc = Nokogiri.LibXml2!.XmlDocument.getInstance(cSelf);
+      this._doc = documentInstance(cSelf);
     } else {
       Object.assign(this, { _node: cSelf });
       this._doc = cSelf;
@@ -612,12 +612,6 @@ export class Document extends Node {
   }
 
   dispose(): void {
-    if (this._doc !== null) {
-      const doc = this.pointerId;
-      const nodeHash = unlinkedNodes.get(this);
-      nodeHash?.forEach((node) => deallocNodeI2(node, node, doc));
-      unlinkedNodes.delete(this);
-    }
     if (!isParse5Node(this._node)) (this._doc as LibXmlDocument | null)?.dispose();
     this._doc = null;
     nodeCaches.delete(this);
@@ -631,11 +625,14 @@ export class Document extends Node {
 
 rbModUndefMethod(
   Document,
+  "swap",
   "parent",
   "namespace",
+  "defaultNamespace=",
   "addNamespaceDefinition",
   "attributes",
   "namespaceDefinitions",
+  "addNamespace",
 );
 
 include(Document, Searchable);
@@ -696,6 +693,30 @@ function deallocNodeI2(key: number, node: number, doc: number): void {
         libxml.xmlAddChild(doc, node);
       }
   }
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function documentInstance(cDocument: number): LibXmlDocument {
+  const { XmlDocument } = Nokogiri.LibXml2!;
+  const internal = XmlDocument.getDisposableInternal();
+  if (internal.free !== dealloc) {
+    internal.free = dealloc;
+    internal.finalization = new FinalizationRegistry(dealloc);
+  }
+  return XmlDocument.getInstance(cDocument);
+}
+
+/** @internal */
+function dealloc(doc: number): void {
+  const nodeHash = unlinkedNodes.get(doc);
+
+  nodeHash?.forEach((node) => deallocNodeI2(node, node, doc));
+  unlinkedNodes.delete(doc);
+
+  Nokogiri.LibXml2!.xmlFreeDoc(doc);
 }
 
 /**

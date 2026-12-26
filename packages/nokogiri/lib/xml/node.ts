@@ -302,6 +302,11 @@ export class Node {
     return nodeOrTags;
   }
 
+  swap(nodeOrTags: Node | NodeSet | DocumentFragment | string): this {
+    this.replace(nodeOrTags);
+    return this;
+  }
+
   get nextSibling(): Node | null {
     if (isParse5Node(this._node)) return Parse5.nextSibling.call(this);
     const sibling = Nokogiri.LibXml2!.XmlTreeCommonStruct.next(this.pointerId);
@@ -347,6 +352,10 @@ export class Node {
 
   set parent(parentNode: Node | DocumentFragment) {
     parentNode.addChild(this);
+  }
+
+  set defaultNamespace(url: string) {
+    this.addNamespaceDefinition(null, url);
   }
 
   get namespace(): Namespace | null {
@@ -459,6 +468,10 @@ export class Node {
     return nokoXmlNamespaceWrap(cNamespace, this.document);
   }
 
+  addNamespace(prefix: string | null, href: string): Namespace | null {
+    return this.addNamespaceDefinition(prefix, href);
+  }
+
   ancestors(selector: string | null = null): NodeSet {
     if (!rbObjRespondTo(this, "parent")) return new NodeSet(this.document);
     if (!this.parent) return new NodeSet(this.document);
@@ -561,6 +574,32 @@ export class Node {
     }
 
     const dtd = libxml.xmlCreateIntSubset(
+      doc,
+      name == null ? null : stringValueCStr(name),
+      externalId == null ? null : stringValueCStr(externalId),
+      systemId == null ? null : stringValueCStr(systemId),
+    );
+
+    if (!dtd) return null;
+
+    return nokoXmlNodeWrap(null, dtd, this.document) as unknown as DTD;
+  }
+
+  createExternalSubset(
+    name: string | null,
+    externalId: string | null,
+    systemId: string | null,
+  ): DTD | null {
+    if (isParse5Node(this._node)) return Parse5.newDtd();
+    const libxml = Nokogiri.LibXml2!;
+
+    const doc = libxml.XmlTreeCommonStruct.doc(this.pointerId);
+
+    if (libxml.XmlDocStruct.extSubset(doc)) {
+      throw new RuntimeError("Document already has an external subset");
+    }
+
+    const dtd = libxml.xmlNewDtd(
       doc,
       name == null ? null : stringValueCStr(name),
       externalId == null ? null : stringValueCStr(externalId),
@@ -1547,12 +1586,13 @@ function reparentNodeWith(
 }
 
 /** @internal */
-export const unlinkedNodes = new WeakMap<object, Set<number>>();
+export const unlinkedNodes = new Map<number, Set<number>>();
 
 /** @internal */
 export function nokoXmlDocumentPinNode(node: number, rbDocument: unknown): void {
-  let tuple = unlinkedNodes.get(rbDocument as object);
-  if (tuple === undefined) unlinkedNodes.set(rbDocument as object, (tuple = new Set()));
+  const doc = (rbDocument as Document).pointerId;
+  let tuple = unlinkedNodes.get(doc);
+  if (tuple === undefined) unlinkedNodes.set(doc, (tuple = new Set()));
   tuple.add(node);
 }
 

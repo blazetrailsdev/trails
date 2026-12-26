@@ -102,6 +102,11 @@ export function createIntSubset(): never {
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function newDtd(): never {
+  throw new NotImplementedError("xmlNewDtd");
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function getDocEncoding(doc: object): string | null {
   return (doc as { encoding?: string }).encoding ?? null;
 }

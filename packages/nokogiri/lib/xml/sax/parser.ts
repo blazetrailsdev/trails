@@ -119,12 +119,19 @@ export class Parser {
     if (!(await File.isExistAsync(filename))) throw new Errno.ENOENT();
     if (await File.isDirectoryAsync(filename)) throw new Errno.EISDIR();
 
-    const ctx = await (this.relatedClass("ParserContext") as typeof ParserContext).file(
-      filename,
-      encoding,
-    );
+    const klass = this.relatedClass("ParserContext") as typeof ParserContext;
+    const ctx = await klass.file(filename, encoding);
     if (block) block(ctx);
-    return ctx.parseWith(this);
+    if (!ctx.replaceEntities) return ctx.parseWith(this);
+
+    const libxml = Nokogiri.LibXml2!;
+    const entities = await libxml.localInputFiles(async () => {
+      const probe = await klass.file(filename, encoding);
+      probe.replaceEntities = true;
+      probe.recovery = ctx.recovery;
+      return () => probe.parseWith(new Parser());
+    });
+    return libxml.preloadInputFile(() => ctx.parseWith(this), ...entities);
   }
 
   /** @internal */
