@@ -129,14 +129,14 @@ describe("fetchImage", () => {
     const workers: { terminate: ReturnType<typeof vi.fn> }[] = [];
     class DroppedImportWorker {
       onmessage: ((event: { data: unknown }) => void) | null = null;
-      terminate = vi.fn();
+      terminate = vi.fn(() => (this.onmessage = null));
       attempt = workers.push(this);
       postMessage({ id }: { id: number }) {
         const error =
           this.attempt <= drops
             ? "error loading dynamically imported module: http://localhost/lib/sqlite-worker.ts"
             : undefined;
-        queueMicrotask(() => this.onmessage!({ data: { id, error } }));
+        setTimeout(() => this.onmessage?.({ data: { id, error } }));
       }
     }
     vi.stubGlobal("Worker", DroppedImportWorker);

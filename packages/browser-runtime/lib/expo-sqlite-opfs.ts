@@ -26,24 +26,31 @@ function connect(worker: Worker) {
       reject(Object.assign(new Error(message), { code: "ERR_INTERNAL_SQLITE_ERROR" }));
     }
   };
-  worker.onerror = (event) => {
-    event.preventDefault();
-    for (const [, reject] of answers.values())
-      reject(new Error(event.message || WORKER_NOT_LOADED));
+  const refuse = (message: string) => {
+    for (const [, reject] of answers.values()) reject(new Error(message));
     answers.clear();
   };
-  return <T>(request: Request, transfer: Transferable[] = []): Promise<T> =>
+  worker.onerror = (event) => {
+    event.preventDefault();
+    refuse(event.message || WORKER_NOT_LOADED);
+  };
+  const ask = <T>(request: Request, transfer: Transferable[] = []): Promise<T> =>
     new Promise((resolve, reject) => {
       answers.set(++asked, [resolve as (value: unknown) => void, reject]);
       worker.postMessage({ id: asked, request }, transfer);
     });
+  const stop = () => {
+    worker.terminate();
+    refuse(WORKER_NOT_LOADED);
+  };
+  return { worker, ask, stop };
 }
 
 function startWorker() {
   const worker = new Worker(new URL("./sqlite-worker-entry.ts", import.meta.url), {
     type: "module",
   });
-  return { worker, ask: connect(worker) };
+  return connect(worker);
 }
 
 function isDropped(e: unknown): boolean {
@@ -67,7 +74,7 @@ function result(found: Result) {
   };
 }
 
-function workerShim(ask: ReturnType<typeof connect>) {
+function workerShim(ask: ReturnType<typeof connect>["ask"]) {
   const run = async (sql: string, params: Params | undefined, shape: Shape) =>
     result(await ask<Result>({ op: "run", sql, params, shape }));
   const database = {
@@ -183,7 +190,7 @@ export function appsClient(starters: Record<string, string>) {
         return await used.ask<unknown>(request.op === "apps" ? { ...request, starters } : request);
       } catch (e) {
         if (!isDropped(e)) throw e;
-        used.worker.terminate();
+        used.stop();
         if (running === used) running = null;
         if (attempt === WORKER_ATTEMPTS) throw e;
         await new Promise((resolve) => setTimeout(resolve, 1000));
