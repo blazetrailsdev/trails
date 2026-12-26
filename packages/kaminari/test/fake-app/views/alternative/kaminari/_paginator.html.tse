@@ -1,0 +1,3 @@
+<%= await paginator.render(async () => { -%>
+  <%= await paginator.firstPageTag().toString() %>
+<% }) -%>

@@ -17,7 +17,6 @@ export default {
   },
   unportedFiles: [
     { pattern: "/encoding_handler.rb", package: "nokogiri", reason: NOT_CALLED },
-    { pattern: "/html4/builder.rb", package: "nokogiri", reason: NOT_CALLED },
     { pattern: "/html4/entity_lookup.rb", package: "nokogiri", reason: NOT_CALLED },
     { pattern: "/xml/element_content.rb", package: "nokogiri", reason: NOT_CALLED },
     { pattern: "/xml/notation.rb", package: "nokogiri", reason: NOT_CALLED },
@@ -112,7 +111,6 @@ export default {
       package: "nokogiri",
       reason: NOT_YET_PORTED,
     },
-    { testFile: "/test_class_resolver.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/test_compaction.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/test_encoding_handler.rb", package: "nokogiri", reason: NOT_CALLED },
     { testFile: "/test_gem_platform.rb", package: "nokogiri", reason: NOT_YET_PORTED },
@@ -142,7 +140,6 @@ export default {
     { testFile: "/xml/test_element_decl.rb", package: "nokogiri", reason: NOT_CALLED },
     { testFile: "/xml/test_entity_reference.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_namespace.rb", package: "nokogiri", reason: NOT_YET_PORTED },
-    { testFile: "/xml/test_node.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_node_attributes.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_node_encoding.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_node_inheritance.rb", package: "nokogiri", reason: NOT_YET_PORTED },

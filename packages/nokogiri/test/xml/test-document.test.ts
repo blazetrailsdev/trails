@@ -1318,14 +1318,13 @@ describe("TestDocument", () => {
         expect(copy.xpath("//employee")).not.toBeEmpty();
       });
 
-      // BLOCKED: nokogiri-xml-node-parse-in-context
-      it.skip(`node ownership after document ${method}`, () => {
+      it(`node ownership after document ${method}`, () => {
         const html = "<html><head></head><body><div>replace me</div></body></html>";
         const doc = pending(Document.parse(html));
         const copy = doc[method]();
         expect(copy.atCss("div")!.document).toBe(copy);
 
-        (copy.atCss("div") as Node & { parse(tags: string): unknown }).parse("<div>replaced</div>");
+        copy.atCss("div")!.parse("<div>replaced</div>");
       });
 
       it(`document ${method} shallow copy`, () => {

@@ -17,6 +17,7 @@ export const SUITES = [
   "solid-cache",
   "geared-pagination",
   "pagy",
+  "kaminari",
   "orm-adapter",
   "devise",
   "devise-invitable",

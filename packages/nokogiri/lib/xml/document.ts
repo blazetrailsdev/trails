@@ -139,7 +139,7 @@ export class Document extends Node {
   }
 
   static parse(
-    stringOrIo: string | Readable | Pathname | null,
+    stringOrIo: string | Uint8Array | Readable | Pathname | null,
     url:
       | string
       | null
@@ -187,11 +187,11 @@ export class Document extends Node {
   }
 
   /** @internal */
-  private static isEmptyDoc(stringOrIo: string | Readable | Pathname | null): boolean {
+  private static isEmptyDoc(stringOrIo: string | Uint8Array | Readable | Pathname | null): boolean {
     return (
       stringOrIo == null ||
-      (typeof stringOrIo === "string"
-        ? stringOrIo === ""
+      (typeof stringOrIo === "string" || stringOrIo instanceof Uint8Array
+        ? stringOrIo.length === 0
         : stringOrIo.isEmpty !== undefined && stringOrIo.isEmpty()) ||
       (typeof stringOrIo === "object" &&
         "isEof" in stringOrIo &&

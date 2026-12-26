@@ -12,6 +12,7 @@
  * change to a shared package is compared against its callers in every
  * package; the scoped gate stack still runs only for the changed packages.
  * With `ruby-compat` changed it adds the other CI checks such a change can red in any package.
+ * The count gates CI's Preflight job runs ({@link COUNT_GATES}) run in turn beside the units.
  * The gates that read the whole repo run first, and the ones that need a whole
  * Ruby manifest last: naming-shape, and the committed copy of the Rails-private
  * names (`rails-private-methods.generated.ts`). CI's full job stays the backstop.
@@ -75,6 +76,8 @@ export interface Plan {
   shared: string[];
   /** The units, enrolled or not, that only an inert file changed. */
   inert: string[];
+  /** Whether a file that is not inert changed, in a unit or outside every one. */
+  live: boolean;
 }
 
 const LOCK_FILES = ["pnpm-lock.yaml", "package-lock.json", "yarn.lock"];
@@ -141,12 +144,14 @@ export function plan(
   enrolled: Set<string>,
   inert: ReadonlySet<string> = new Set(),
 ): Plan {
-  const pkgs = changedPackages(files.filter((f) => !inert.has(f)));
+  const seen = files.filter((f) => !inert.has(f));
+  const pkgs = changedPackages(seen);
   return {
     run: pkgs.filter((p) => enrolled.has(p)),
     skipped: pkgs.filter((p) => !enrolled.has(p)),
     shared: pkgs.filter((p) => SHARED_PACKAGES.includes(p)),
     inert: changedPackages(files).filter((p) => !pkgs.includes(p)),
+    live: seen.length > 0,
   };
 }
 
@@ -154,6 +159,14 @@ const UNSCOPED_GATES: Readonly<Record<string, string>> = {
   reasons: "parity:api:reasons",
   ...(isTrails(ROOT_DIR) ? { legacy: "legacy-names" } : {}),
 };
+
+/** The count gates CI runs in its Preflight job, each over the whole tree. */
+const COUNT_GATES: readonly string[] = [
+  "parity:api:sends",
+  ...(isTrails(ROOT_DIR) ? ["parity:types:casts"] : []),
+  "parity:marks",
+  "parity:import-cycles",
+];
 
 export interface Step {
   label: string;
@@ -168,7 +181,7 @@ export interface Step {
 export interface Schedule {
   /** The steps that run in turn before any unit. */
   first: Step[];
-  /** Each unit's own steps, in order, then the `ruby-compat` checks. The lists run in the pool. */
+  /** Each unit's own steps, in order, then the count gates and the `ruby-compat` checks. The lists run in the pool. */
   units: Step[][];
   /** The steps that run in turn once every unit has ended. */
   last: Step[];
@@ -221,8 +234,8 @@ function rubyCompatChecks(): Step[][] {
 
 /**
  * The gates that read the whole repo whatever the package run once, before the
- * units. A failure of one counts against the first unit that runs, so the
- * pre-push hook stops on it.
+ * units, and the count gates once beside them. A failure of one counts against
+ * the first unit that runs, so the pre-push hook stops on it.
  */
 export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Set()): Schedule {
   const out: Schedule = { first: [], units: [], last: [] };
@@ -246,6 +259,8 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
       },
     ]);
   }
+  const count = (g: string) => ({ ...parity(g, g.slice("parity:".length)), unit: run[0] });
+  if (p.live) out.units.push(COUNT_GATES.map(count));
   if (rubyCompat) out.units.push(...rubyCompatChecks());
   if (p.run.length + p.skipped.length > 0) {
     out.last.push(parity("whole Ruby manifest", "api:ruby-extract"), {
@@ -260,6 +275,22 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
     }
   }
   return out;
+}
+
+/**
+ * How many lists of `schedule.units` share the cores, and which steps do not print as they
+ * run. The count gates run one at a time beside the rest, so they take no share: a lone unit
+ * keeps every core and prints as it runs.
+ */
+export function sharing(
+  schedule: Schedule,
+  jobs: number,
+): { lists: number; atOnce: number; held: ReadonlySet<Step> } {
+  const counts = schedule.units.filter(([step]) => COUNT_GATES.includes(step.label));
+  const others = schedule.units.filter((list) => !counts.includes(list));
+  const atOnce = Math.min(jobs, others.length);
+  const held = atOnce > 1 ? schedule.units : atOnce === 1 ? counts : [];
+  return { lists: others.length, atOnce, held: new Set(held.flat()) };
 }
 
 /** How many units run at once: `--jobs=<n>`, else `PARITY_CHANGED_JOBS`, else a quarter of `cores`. */
@@ -549,8 +580,8 @@ export async function main(argv: string[]): Promise<number> {
   const enrolled = enrolledPackages();
   const seen = plan(files, enrolled, inert);
   const p = force ? { ...plan(files, enrolled), shared: seen.shared } : seen;
-  if (p.run.length + p.skipped.length + p.inert.length === 0 && !full) {
-    console.log("parity:changed: no package changed against origin/main; nothing to compare");
+  if (!p.live && p.inert.length === 0 && !full) {
+    console.log("parity:changed: nothing a gate reads changed against origin/main");
     return 0;
   }
   for (const pkg of p.skipped) {
@@ -622,10 +653,10 @@ export async function main(argv: string[]): Promise<number> {
     inputs.set(unit, objectsAt(tree, unitInputs(unit, closure)));
   });
   const schedule = steps(p, full, skip);
-  const atOnce = Math.min(jobs, schedule.units.length);
+  const { lists, atOnce, held } = sharing(schedule, jobs);
   if (atOnce > 1) {
     emit(
-      `parity:changed: ${schedule.units.length} units and checks, ${atOnce} at a time, each printed as it ends\n`,
+      `parity:changed: ${lists} units and checks, ${atOnce} at a time, each printed as it ends\n`,
     );
   }
   const unitEnv = {
@@ -643,13 +674,14 @@ export async function main(argv: string[]): Promise<number> {
     (step) => {
       const output: Buffer[] = [];
       outputs.set(step, output);
-      const held = pooled.has(step) && atOnce > 1;
-      return sh(step, pooled.has(step) ? unitEnv : process.env, output, held ? () => {} : emit);
+      const env = pooled.has(step) ? unitEnv : process.env;
+      return sh(step, env, output, held.has(step) ? () => {} : emit);
     },
     (unit) => {
       if (atOnce > 1) for (const step of unit) emit(outputOf(step));
     },
   );
+  if (atOnce === 1) for (const step of held) emit(outputOf(step));
   for (const step of failedSteps) {
     if (step.unit !== undefined) unitFailed.add(step.unit);
     else unowned.push(step.label);

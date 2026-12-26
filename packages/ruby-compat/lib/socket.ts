@@ -664,8 +664,12 @@ export class UNIXSocket extends BasicSocket {
  * `rsock_syserr_fail_host_port` (`vendor/ruby/v3.3.11/ext/socket/socket.c:24-36`)
  * and `rsock_raise_resolution_error` (`ext/socket/raddrinfo.c`), the Ruby
  * error `TCPSocket.open` raises for the host's own.
+ *
+ * @internal
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
-function _rsockSysFail(e: unknown, host: string, port: number | bigint | string): Error {
+export function _rsockSysFail(e: unknown, host: string, port: number | bigint | string): Error {
   if (!(e instanceof Error)) throw e;
   const code = (e as { code?: unknown }).code;
   if (code === "ECONNREFUSED") {

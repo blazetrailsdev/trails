@@ -159,6 +159,7 @@ export declare const xmlStrdup: (cur: Pointer) => Pointer;
 export declare const xmlSwitchEncodingName: (ctxt: XmlParserCtxtPtr, encoding: Pointer) => number;
 export declare const xmlXIncludeProcessTreeFlags: (tree: XmlNodePtr, flags: number) => number;
 export declare const xmlXIncludeSetFlags: (ctxt: Pointer, flags: number) => number;
+export declare const xmlXPathCmpNodes: (node1: XmlNodePtr, node2: XmlNodePtr) => number;
 export declare const xmlSAX2EntityDecl: (
   ctx: Pointer,
   name: Pointer,

@@ -23,8 +23,8 @@ import { isExportedAsCallableClass } from "./callable-class.js";
 import { DIR_TO_PACKAGES, ROOT_DIR, packageDirPath } from "./config.js";
 import {
   contentFingerprint,
-  dependencyKey,
   hashParts,
+  lockfileKeys,
   readShared,
   sharedCacheDir,
   writeShared,
@@ -170,6 +170,11 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   "strong-migrations": {
     root: "StrongMigrations",
     collapse: ["generators/strong-migrations"],
+    siblings: true,
+  },
+  kaminari: {
+    root: "Kaminari",
+    collapse: ["generators/kaminari", "models", "activerecord", "actionview"],
     siblings: true,
   },
   warden: { root: "Warden", siblings: true },
@@ -349,9 +354,13 @@ const seatCache = (async () => {
   const code = ["constant-table.ts", "callable-class.ts"].map((f) =>
     path.join(import.meta.dirname, f),
   );
+  const lockfile = await lockfileKeys(ROOT_DIR);
   return {
     dir: path.join(dir, "constant-seats"),
-    key: hashParts([await contentFingerprint(code, ROOT_DIR), await dependencyKey(ROOT_DIR)]),
+    key: hashParts([
+      lockfile.entryKey(await contentFingerprint(code, ROOT_DIR)),
+      lockfile.importersKey(code.map((file) => path.relative(ROOT_DIR, file).replace(/\\/g, "/"))),
+    ]),
   };
 })();
 

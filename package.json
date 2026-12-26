@@ -5,7 +5,7 @@
   "license": "SEE LICENSE IN LICENSES.md",
   "packageManager": "pnpm@12.3.4",
   "scripts": {
-    "build": "node scripts/tzinfo-data.mjs && pnpm -C packages/libxml2-wasm build && tsc --build && node scripts/build-templates.mjs",
+    "build": "node scripts/tzinfo-data.mjs && pnpm -C packages/libxml2-wasm build && tsc --build && node scripts/build-templates.mjs && pnpm -C packages/app-parity build",
     "compat:fuzz": "tsx packages/ruby-compat/fuzz/cli.ts",
     "mail:parsers": "pnpm tsx scripts/mail-parsers/generate.ts",
     "tasks": "scripts/tasks/tasks.sh",
@@ -87,6 +87,7 @@
     "parity:bump:stories": "parity bump:stories",
     "parity:app": "parity app",
     "parity:packages": "parity packages",
+    "parity:stats": "parity stats",
     "parity:api:naming-shape": "parity api:naming-shape",
     "parity:api:sends": "parity api:sends",
     "parity:marks": "parity marks",

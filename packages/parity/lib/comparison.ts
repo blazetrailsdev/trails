@@ -3,7 +3,7 @@
  * repository or, with `--package <name>`, scoped to one.
  *
  * {@link GATES} is the stack. `test/comparison.test.ts` holds it to trails'
- * `rails-comparison` job and `scripts/ci/scoped-comparison.sh`. The options are in
+ * `rails-comparison` job; `rails-comparison-scoped` runs this command. The options are in
  * README § "The whole stack in one command"; `--no-repo-wide` leaves out a scoped
  * stack's gates that read the whole repository.
  */

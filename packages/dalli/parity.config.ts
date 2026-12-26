@@ -48,7 +48,6 @@ export default {
           "reconnect_on_pipeline_complete!",
           "raise_pipeline_closed",
           "clear_pipeline",
-          "tombstone_kwargs",
         ],
         rubyFiles: ["protocol/base.rb"],
         packages: ["dalli"],

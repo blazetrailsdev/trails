@@ -1,8 +1,7 @@
 /**
  * Every value the live stats sync, trailmap's, extracts from one `Rails API/Test Comparison` job
  * log, read by trailmap's own step reader and parsers. The committed
- * `*.expected.ts` beside each fixture is a {@link ContractValues}, so the
- * equivalence harness can import the expectation as data.
+ * `*.expected.ts` beside each fixture is a {@link ContractValues}.
  */
 import type { BumpLedgerStat } from "./parse-bump-history.js";
 import { type ApiComparePackageStats, parseJobLog } from "./parse-job-log.js";

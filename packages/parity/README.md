@@ -204,6 +204,12 @@ has are left out elsewhere.
   `not-run`. `parity packages` refuses the outputs of a `--package` run unless
   `--allow-scoped` is given.
 
+`parity stats` writes `parity-stats.v1.json` beside `package-summary.json` from the output files
+of a whole run, or of the `--package` runs of the units named after `--scoped`, failing on one with no outputs. It holds the per-package API,
+private-method and test rows, the two call totals, the bump-ledger rows, and in `coverage` which
+packages and gates the run covered and why each other package is excluded.
+`lib/parity-stats.v1.schema.json` pins its shape: a changed or removed field needs a new version.
+
 `parity comparison:scopes [<unit> ...]` checks that a scoped run gives a unit the
 verdict the whole run gives it. It runs the whole stack once, then the scoped one for
 each unit named (every unit by default), and exits 1 on a failing row only one of the

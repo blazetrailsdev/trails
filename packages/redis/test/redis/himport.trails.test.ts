@@ -44,7 +44,7 @@ describe("himport fieldset registry", () => {
   it("replays fieldsets to a new node in insertion order", async () => {
     const { calls, handler } = himport();
     await RedisMock.start({ himport: handler }, { concurrent: true }, async (port) => {
-      const redis = new Distributed([`redis://127.0.0.1:${port}/0`]);
+      const redis = await Distributed.new([`redis://127.0.0.1:${port}/0`]);
       for (const name of ["b", "1", "__proto__"]) await redis.himportPrepare(name, "f");
       calls.length = 0;
       await redis.addNode(`redis://127.0.0.1:${port}/1`);

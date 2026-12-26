@@ -4,8 +4,8 @@ import { Distributed as Helper, NODES, PORT } from "../helper.js";
 
 describe.runIf(process.env.REDIS_URL)("TestDistributedKeyTags", () => {
   const opened: Distributed[] = [];
-  const build = (...args: ConstructorParameters<typeof Distributed>) => {
-    const redis = new Distributed(...args);
+  const build = async (...args: Parameters<typeof Distributed.new>) => {
+    const redis = await Distributed.new(...args);
     opened.push(redis);
     return redis;
   };
@@ -14,17 +14,17 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedKeyTags", () => {
     for (const redis of opened.splice(0)) await redis.close();
   });
 
-  it("hashes consistently", () => {
-    const r1 = build([`redis://127.0.0.1:${PORT}/15`, ...NODES]);
-    const r2 = build([`redis://127.0.0.1:${PORT}/15`, ...NODES]);
-    const r3 = build([`redis://127.0.0.1:${PORT}/15`, ...NODES]);
+  it("hashes consistently", async () => {
+    const r1 = await build([`redis://127.0.0.1:${PORT}/15`, ...NODES]);
+    const r2 = await build([`redis://127.0.0.1:${PORT}/15`, ...NODES]);
+    const r3 = await build([`redis://127.0.0.1:${PORT}/15`, ...NODES]);
 
     expect(r2.nodeFor("foo").id).toBe(r1.nodeFor("foo").id);
     expect(r3.nodeFor("foo").id).toBe(r1.nodeFor("foo").id);
   });
 
   it("allows clustering of keys", async () => {
-    const r = build([...NODES]);
+    const r = await build([...NODES]);
     await r.addNode(`redis://127.0.0.1:${PORT}/14`);
     await r.flushdb();
 
@@ -54,7 +54,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedKeyTags", () => {
   });
 
   it("allows passing a custom tag extractor", async () => {
-    const r = build([...NODES], { tag: /^(.+?):/ });
+    const r = await build([...NODES], { tag: /^(.+?):/ });
     await r.addNode(`redis://127.0.0.1:${PORT}/14`);
     await r.flushdb();
 

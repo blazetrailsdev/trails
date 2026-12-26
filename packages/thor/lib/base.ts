@@ -128,7 +128,7 @@ export interface BaseClass {
   _noCommandsContext?: NestedContext;
   /** @internal */
   _namespace?: string;
-  banner(command: Command): string;
+  banner(command: Command): string | Promise<string>;
   attrReader(...names: string[]): void;
   attrWriter(...names: string[]): void;
   attrAccessor(...names: string[]): void;
@@ -506,7 +506,7 @@ export const ClassMethods = {
     let msg = `ERROR: "${this.basename() ?? ""} ${name}" was called with `;
     if (args.length === 0) msg += "no arguments";
     if (!(args.length === 0)) msg += "arguments " + rbInspect(args);
-    msg += `\nUsage: "${stringSplit(this.banner(command), "\n").join('"\n       "')}"`;
+    msg += `\nUsage: "${stringSplit(this.banner(command) as string, "\n").join('"\n       "')}"`;
     throw new InvocationError(msg);
   },
 

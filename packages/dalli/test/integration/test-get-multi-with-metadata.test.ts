@@ -57,6 +57,9 @@ describe("get_multi_with_metadata", () => {
       });
     });
 
+    // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — a tombstone is the meta `I` flag.
+    it.skip("reports a tombstoned item as stale rather than missing", () => {});
+
     it("yields key and metadata when given a block, returning nil", async () => {
       await memcachedPersistent({}, async (dc) => {
         await dc.flush();

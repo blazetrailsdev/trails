@@ -1,0 +1,13 @@
+<%# Link showing page number
+  - available local variables
+    page:          a page object for "this" page
+    url:           url to this page
+    currentPage:   a page object for the currently displayed page
+    totalPages:    total number of pages
+    perPage:       number of items to fetch per page
+    remote:        data-remote
+    data:          data-* attributes
+-%>
+<span class="page<%= page.isCurrent() ? " current" : null %>">
+  <%= linkToUnless(page.isCurrent(), page, url, { remote, data, rel: page.rel() }) %>
+</span>

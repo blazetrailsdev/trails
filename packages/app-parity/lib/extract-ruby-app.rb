@@ -1,22 +1,124 @@
 # frozen_string_literal: true
 
 # Lists, per Ruby file of a Rails application, the methods, scopes and filters
-# it defines, the params it permits and the tests it declares. Read by
-# app-compare.ts.
+# it defines, the params it permits and the tests it declares, and under
+# app/models the macros each class or module body calls. Read by app-compare.ts.
 #
 # Usage: ruby extract-ruby-app.rb <filter-macro>... < {"<path>":"<source>"}
 require "json"
 require "prism"
 
+class MacroCall
+  NON_LITERAL = "<non-literal>"
+  CALLBACK = /\A(before|after|around)_\w+\z/
+  VALIDATION = /\Avalidates?\z|\Avalidates_\w+\z/
+  ASSOCIATIONS = %i[has_many has_one belongs_to has_and_belongs_to_many].freeze
+  ATTRIBUTES = %i[
+    scope enum has_secure_password has_one_attached has_many_attached
+    has_rich_text store store_accessor serialize
+  ].freeze
+
+  def self.match?(name)
+    ASSOCIATIONS.include?(name) || ATTRIBUTES.include?(name) || several?(name)
+  end
+
+  def self.several?(name) = %i[delegate include].include?(name) || name.match?(CALLBACK) || name.match?(VALIDATION)
+
+  def initialize(node)
+    @macro = node.name
+    @line = node.location.start_line
+    *positional, last = node.arguments&.arguments
+    if last.is_a?(Prism::KeywordHashNode) || (last.is_a?(Prism::HashNode) && @macro != :enum)
+      @options = last
+    elsif last
+      positional << last
+    end
+    @positional = positional
+  end
+
+  def rows
+    return old_enum_rows if @macro == :enum && @positional.empty?
+    return names.map { |name| row(name, options) } if self.class.several?(@macro)
+
+    [row(names.first, positional_options.merge(options))]
+  end
+
+  private
+
+  def row(name, options) = { macro: @macro, name:, options:, line: @line }
+
+  def names
+    return @positional.map { |node| name_of(node) } if @positional.any?
+
+    [@macro == :has_secure_password ? "password" : NON_LITERAL]
+  end
+
+  def positional_options
+    rest = @positional.drop(1)
+    case @macro
+    when *ASSOCIATIONS then rest.empty? ? {} : { "scope" => literal(rest.first) }
+    when :enum then rest.empty? ? {} : { "values" => literal(rest.first) }
+    when :store_accessor then { "keys" => rest.flat_map { |node| literal(node) } }
+    when :serialize then rest.empty? ? {} : { "class_name_or_coder" => literal(rest.first) }
+    else {}
+    end
+  end
+
+  def options
+    read = pairs(@options)
+    @macro == :enum && @positional.one? ? { "values" => read } : read
+  end
+
+  def old_enum_rows
+    settings, enums = pairs(@options).partition { |key, _| key.start_with?("_") }.map(&:to_h)
+    enums.map { |name, values| row(name == "**" ? NON_LITERAL : name, { "values" => values }.merge(settings.transform_keys { |key| key.delete_prefix("_") })) }
+  end
+
+  def pairs(hash)
+    (hash&.elements || []).to_h do |element|
+      next ["**", NON_LITERAL] unless element.is_a?(Prism::AssocNode)
+
+      key = element.key
+      [text?(key) ? key.unescaped : key.slice, literal(element.value)]
+    end
+  end
+
+  def text?(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+
+  def name_of(node)
+    case node
+    when Prism::SymbolNode, Prism::StringNode then node.unescaped
+    when Prism::ConstantReadNode, Prism::ConstantPathNode then node.slice
+    else NON_LITERAL
+    end
+  end
+
+  def literal(node)
+    case node
+    when Prism::SymbolNode, Prism::StringNode then node.unescaped
+    when Prism::IntegerNode, Prism::FloatNode then node.value
+    when Prism::TrueNode then true
+    when Prism::FalseNode then false
+    when Prism::NilNode then nil
+    when Prism::ArrayNode then node.elements.map { |element| literal(element) }
+    when Prism::HashNode then pairs(node)
+    else NON_LITERAL
+    end
+  end
+end
+
 class AppVisitor < Prism::Visitor
   CONDITIONS = %w[only except if unless].freeze
   PARAMS_READERS = %i[require fetch dig [] expect].freeze
 
-  attr_reader :methods, :tests, :filters, :permits
+  attr_reader :methods, :tests, :filters, :permits, :models
 
-  def initialize(test_file, macros)
+  def initialize(file, macros)
     super()
-    @test_file = test_file
+    @test_file = file.start_with?("test/")
+    @model_file = file.start_with?("app/models/")
+    @declaring = false
+    @models = {}
     @macros = macros
     @owners = []
     @singleton = 0
@@ -39,6 +141,8 @@ class AppVisitor < Prism::Visitor
     @singleton -= 1
   end
 
+  def visit_lambda_node(node) = without_macros { super }
+
   def visit_def_node(node)
     singleton = !node.receiver.nil? || @singleton.positive?
     if @test_file && !singleton && node.name.to_s.start_with?("test_")
@@ -47,18 +151,29 @@ class AppVisitor < Prism::Visitor
       action = @in_class && !singleton && @visibility == :public && node.name != :initialize
       @methods << { owner: @owners.join("::"), name: node.name.to_s, singleton:, action:, line: node.location.start_line }
     end
-    super
+    without_macros { super }
   end
 
   def visit_call_node(node)
     args = node.arguments&.arguments || []
     @filters.concat(filters_of(node, args)) if @macros.include?(node.name)
     @permits.concat(permits_of(node, args)) if %i[permit expect].include?(node.name)
+    on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+    if on_self && @declaring && @singleton.zero? && MacroCall.match?(node.name)
+      @models[@owners.join("::")].concat(MacroCall.new(node).rows)
+      return without_macros { visit_listed_call(node, args) { super } }
+    end
+    visit_listed_call(node, args) { super }
+  end
+
+  private
+
+  def visit_listed_call(node, args)
     if node.receiver.nil?
       first = args.first
       case node.name
       when :public, :protected, :private
-        return with_visibility(node.name) { super } if first.is_a?(Prism::DefNode)
+        return with_visibility(node.name) { yield } if first.is_a?(Prism::DefNode)
 
         args.empty? ? @visibility = node.name : set_visibility(node.name, args)
       when :test
@@ -75,25 +190,33 @@ class AppVisitor < Prism::Visitor
       when :class_methods
         @singleton += 1
         begin
-          return super
+          return yield
         ensure
           @singleton -= 1
         end
       end
     end
-    super
+    yield
   end
 
-  private
+  def without_macros
+    saved = @declaring
+    @declaring = false
+    yield
+  ensure
+    @declaring = saved
+  end
 
   def with_owner(name, in_class)
     @owners.push(name)
-    saved = [@singleton, @in_class]
+    saved = [@singleton, @in_class, @declaring]
     @singleton = 0
     @in_class = in_class
+    @declaring = @model_file
+    @models[@owners.join("::")] ||= [] if @model_file
     with_visibility(:public) { yield }
   ensure
-    @singleton, @in_class = saved
+    @singleton, @in_class, @declaring = saved
     @owners.pop
   end
 
@@ -193,8 +316,8 @@ end
 
 macros = ARGV.map(&:to_sym)
 files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, source|
-  visitor = AppVisitor.new(file.start_with?("test/"), macros)
+  visitor = AppVisitor.new(file, macros)
   Prism.parse(source).value.accept(visitor)
-  [file, { methods: visitor.methods, tests: visitor.tests, filters: visitor.filters, permits: visitor.permits }]
+  [file, { methods: visitor.methods, tests: visitor.tests, filters: visitor.filters, permits: visitor.permits, models: visitor.models }]
 end
 puts JSON.generate(files)

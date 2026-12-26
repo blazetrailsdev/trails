@@ -22,11 +22,10 @@ const CONDITIONS = ["only", "except", "if", "unless"];
 const PARAMS_READERS = ["require", "fetch", "get", "dig", "expect"];
 
 function unwrap(node: ts.Expression): ts.Expression {
-  const isWrapper = ts.isParenthesizedExpression(node) || ts.isAwaitExpression(node);
+  const isWrapper = ts.isParenthesizedExpression(node) || ts.isSatisfiesExpression(node);
   if (isWrapper || ts.isAssertionExpression(node)) return unwrap(node.expression);
-  return ts.isNonNullExpression(node) || ts.isSatisfiesExpression(node)
-    ? unwrap(node.expression)
-    : node;
+  if (ts.isAwaitExpression(node) || ts.isNonNullExpression(node)) return unwrap(node.expression);
+  return node;
 }
 
 function literal(node: ts.Expression | undefined): string | null {
@@ -49,9 +48,8 @@ function conditionsOf(options: ts.ObjectLiteralExpression): Conditions {
     if (ts.isSpreadAssignment(property)) conditions["**"] = null;
     const key = propertyName(property);
     if (key === null || !CONDITIONS.includes(key)) continue;
-    conditions[key] = ts.isPropertyAssignment(property)
-      ? literals(unwrap(property.initializer))
-      : null;
+    const isWritten = ts.isPropertyAssignment(property);
+    conditions[key] = isWritten ? literals(unwrap(property.initializer)) : null;
   }
   return conditions;
 }
@@ -123,12 +121,8 @@ function permittedValue(path: string, value: ts.Expression): string[] {
   return permitted(path, [value]);
 }
 
-export function tsFilters(
-  source: string,
-  fileName: string,
-  macros: readonly string[] = FILTER_MACROS,
-): TsFilters {
-  const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.ESNext, false);
+export function tsFilters(source: string, file: string, macros = FILTER_MACROS): TsFilters {
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.ESNext, false);
   const found: TsFilters = { filters: [], permits: [] };
   const names = new Set(macros.map((macro) => snakeToCamel(macro)));
   const visit = (node: ts.Node): void => {
@@ -189,9 +183,8 @@ function matchEach<R, P>(ruby: readonly R[], port: readonly P[], isSame: (r: R, 
 }
 
 function isSameFilter(ruby: Filter, port: Filter): boolean {
-  if (snakeToCamel(ruby.macro) !== port.macro || !isSameCallback(ruby.name, port.name))
-    return false;
-  return isSameConditions(ruby.conditions, port.conditions);
+  const isSame = snakeToCamel(ruby.macro) === port.macro && isSameCallback(ruby.name, port.name);
+  return isSame && isSameConditions(ruby.conditions, port.conditions);
 }
 
 export function matchFilters(ruby: readonly Filter[], port: readonly Filter[]): boolean[] {

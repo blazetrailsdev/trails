@@ -118,6 +118,35 @@ describe("trails-parity", () => {
     await expect(main(await app(), ["--level"])).rejects.toThrow("unknown level ; known: schema");
   });
 
+  it("reports the gems when deps is named", async () => {
+    const lines = captured();
+    await main(await app(), ["deps", "--missing"]);
+    expect(lines.splice(0)).toEqual([
+      "port deps: 5/8 gems covered (2 ported, 1 framework, 2 not needed, 3 unported), 2 blocker(s), 1 drifted",
+      "  blocker: billing 0.1.0 is not ported",
+      "  blocker: widget 0.2.0 is not ported",
+      "  unported: widget-core 0.1.0",
+      expect.stringMatching(/^ {2}drift: nokogiri 1\.18\.2, .* as @blazetrails\/nokogiri$/),
+      "  not needed: puma 7.2.2, web server (@blazetrails/rackup)",
+    ]);
+    await main(await app(), ["deps", "--json"]);
+    const report = JSON.parse(lines.splice(0)[0]) as Report;
+    expect(Object.keys(report.levels)).toEqual(["gems"]);
+    expect(report.deps).toHaveLength(8);
+    const levels = resolveLevels({ gems: { disabled: { reason: "later" } } });
+    await main({ ...(await app()), levels }, ["deps"]);
+    expect(lines).toEqual(["port gems: disabled (later), 0 excluded"]);
+  });
+
+  it.runIf(hasRuby)("reports the gems by default only when the config lists deps", async () => {
+    const lines = captured();
+    const surfaces = ["api", "tests", "deps"] as const;
+    await main({ ...(await app()), surfaces }, []);
+    expect(lines.splice(0)).toContainEqual(expect.stringContaining("port deps: 5/8"));
+    await main({ ...(await app()), surfaces }, ["--level", "models"]);
+    expect(lines.filter((l) => l.startsWith("port "))).toHaveLength(1);
+  });
+
   it.runIf(hasRuby)("fails when two levels claim a file that has no items", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "app-parity-"));
     try {
@@ -279,62 +308,58 @@ end
     });
   });
 
-  it.runIf(hasRuby)(
-    "lists templates, partials, layouts and helpers of the views level",
-    async () => {
-      const paths = ["app/views/**", "app/helpers/**", "app/components/**"];
-      const lines = captured();
-      const files = {
-        "rails/app/views/user_books/show_all.html.erb": "",
-        "rails/app/views/user_books/index.json.jbuilder": "",
-        "rails/app/views/user_books/feed.atom.builder": "",
-        "rails/app/views/user_books/old.html.haml": "",
-        "rails/app/views/user_books/main_logo.svg": "",
-        "rails/app/views/user_books/doc.pdf.xyz": "",
-        "rails/app/components/nav_bar.html.erb": "",
-        "port/app/components/nav-bar.html.tse": "",
-        "port/app/views/user-books/main-logo.svg": "",
-        "rails/app/views/user_books/_side_bar.turbo_stream.erb": "",
-        "rails/app/views/layouts/application.html.erb": "",
-        "rails/app/helpers/books_helper.rb": "module BooksHelper\n  def cover; end\nend\n",
-        "port/app/views/user-books/show-all.html.tse": "",
-        "port/app/views/user-books/index.json.ts": "",
-        "port/app/views/user-books/_side-bar.turbo_stream.tse": "",
-        "port/app/helpers/books-helper.ts": "export const BooksHelper = { cover() {} };",
-      };
-      await withApp(files, { views: { paths } }, async (app) => {
-        await main(app, ["--level", "views"]);
-        expect(lines.splice(0)).toEqual([
-          "app views: 6/10 (60.0%), 6/10 files ported, 2 of the rest blocked, 0 excluded",
-          "  templates: 4/7",
-          "  app/components/nav_bar.html.erb → app/components/nav-bar.html.tse: 1/1",
-          "  app/views/user_books/doc.pdf.xyz → (no TS file): 0/1",
-          "      - doc.pdf.xyz (app/views/user_books/doc.pdf.xyz:1) [blocked: trails has no renderer for it]",
-          "  app/views/user_books/feed.atom.builder → (no TS file): 0/1",
-          "      - feed.atom.builder (app/views/user_books/feed.atom.builder:1)",
-          "  app/views/user_books/index.json.jbuilder → app/views/user-books/index.json.ts: 1/1",
-          "  app/views/user_books/main_logo.svg → app/views/user-books/main-logo.svg: 1/1",
-          "  app/views/user_books/old.html.haml → (no TS file): 0/1",
-          "      - old.html.haml (app/views/user_books/old.html.haml:1) [blocked: trails has no port of the haml gem]",
-          "  app/views/user_books/show_all.html.erb → app/views/user-books/show-all.html.tse: 1/1",
-          "  partials: 1/1",
-          "  app/views/user_books/_side_bar.turbo_stream.erb → app/views/user-books/_side-bar.turbo_stream.tse: 1/1",
-          "  layouts: 0/1",
-          "  app/views/layouts/application.html.erb → (no TS file): 0/1",
-          "      - application.html.erb (app/views/layouts/application.html.erb:1)",
-          "  helpers: 1/1",
-          "  app/helpers/books_helper.rb → app/helpers/books-helper.ts: 1/1",
-        ]);
-        const levels = resolveLevels({ views: { extensions: { haml: "tse", erb: "vue" } } });
-        await main({ ...app, levels }, ["--level", "views", "--json"]);
-        const { views } = (JSON.parse(lines[0]) as { levels: { views: LevelReport } }).levels;
-        expect(views.items.filter((i) => i.status === "blocked").map((i) => i.name)).toEqual([
-          "doc.pdf.xyz",
-        ]);
-        expect(views).toMatchObject({ matched: 3, total: 9 });
-      });
-    },
-  );
+  it.runIf(hasRuby)("lists templates, partials, layouts and helpers", async () => {
+    const paths = ["app/views/**", "app/helpers/**", "app/components/**"];
+    const lines = captured();
+    const files = {
+      "rails/app/views/user_books/show_all.html.erb": "",
+      "rails/app/views/user_books/index.json.jbuilder": "",
+      "rails/app/views/user_books/feed.atom.builder": "",
+      "rails/app/views/user_books/old.html.haml": "",
+      "rails/app/views/user_books/main_logo.svg": "",
+      "rails/app/views/user_books/doc.pdf.xyz": "",
+      "rails/app/components/nav_bar.html.erb": "",
+      "port/app/components/nav-bar.html.tse": "",
+      "port/app/views/user-books/main-logo.svg": "",
+      "rails/app/views/user_books/_side_bar.turbo_stream.erb": "",
+      "rails/app/views/layouts/application.html.erb": "",
+      "rails/app/helpers/books_helper.rb": "module BooksHelper\n  def cover; end\nend\n",
+      "port/app/views/user-books/show-all.html.tse": "",
+      "port/app/views/user-books/index.json.ts": "",
+      "port/app/views/user-books/_side-bar.turbo_stream.tse": "",
+      "port/app/helpers/books-helper.ts": "export const BooksHelper = { cover() {} };",
+    };
+    await withApp(files, { views: { paths } }, async (app) => {
+      await main(app, ["--level", "views"]);
+      expect(lines.splice(0)).toEqual([
+        "app views: 6/10 (60.0%), 6/10 files ported, 2 of the rest blocked, 0 excluded",
+        "  templates: 4/7",
+        "  app/components/nav_bar.html.erb → app/components/nav-bar.html.tse: 1/1",
+        "  app/views/user_books/doc.pdf.xyz → (no TS file): 0/1",
+        "      - doc.pdf.xyz (app/views/user_books/doc.pdf.xyz:1) [blocked: trails has no renderer for it]",
+        "  app/views/user_books/feed.atom.builder → (no TS file): 0/1",
+        "      - feed.atom.builder (app/views/user_books/feed.atom.builder:1)",
+        "  app/views/user_books/index.json.jbuilder → app/views/user-books/index.json.ts: 1/1",
+        "  app/views/user_books/main_logo.svg → app/views/user-books/main-logo.svg: 1/1",
+        "  app/views/user_books/old.html.haml → (no TS file): 0/1",
+        "      - old.html.haml (app/views/user_books/old.html.haml:1) [blocked: trails has no port of the haml gem]",
+        "  app/views/user_books/show_all.html.erb → app/views/user-books/show-all.html.tse: 1/1",
+        "  partials: 1/1",
+        "  app/views/user_books/_side_bar.turbo_stream.erb → app/views/user-books/_side-bar.turbo_stream.tse: 1/1",
+        "  layouts: 0/1",
+        "  app/views/layouts/application.html.erb → (no TS file): 0/1",
+        "      - application.html.erb (app/views/layouts/application.html.erb:1)",
+        "  helpers: 1/1",
+        "  app/helpers/books_helper.rb → app/helpers/books-helper.ts: 1/1",
+      ]);
+      const levels = resolveLevels({ views: { extensions: { haml: "tse", erb: "vue" } } });
+      await main({ ...app, levels }, ["--level", "views", "--json"]);
+      const { views } = (JSON.parse(lines[0]) as { levels: { views: LevelReport } }).levels;
+      const blocked = views.items.filter((i) => i.status === "blocked");
+      expect(blocked.map((i) => i.name)).toEqual(["doc.pdf.xyz"]);
+      expect(views).toMatchObject({ matched: 3, total: 9 });
+    });
+  });
 
   it.runIf(hasRuby)("parses again only the files that changed", async () => {
     const files = {
@@ -350,9 +375,8 @@ end
         const cache = await ExtractCache.open({ ...app, levels });
         const results = await compareApp(app, await extractRuby(app, cache), cache);
         await cache.save();
-        expect(results.flatMap((r) => r.items).map((i) => i.status)).toEqual(
-          Array(3).fill("matched"),
-        );
+        const statuses = results.flatMap((r) => r.items).map((i) => i.status);
+        expect(statuses).toEqual(["matched", "matched", "matched"]);
         return cache.parsed;
       };
       expect(await run()).toHaveLength(6);
@@ -421,9 +445,8 @@ end
   });
 
   it("fails with one line when Ruby or the Rails app is missing", async () => {
-    await expect(extractRuby(await app(), undefined, "no-such-ruby")).rejects.toThrow(
-      /^ruby >= 3\.3 is needed.*$/,
-    );
+    const unread = extractRuby(await app(), undefined, "no-such-ruby");
+    await expect(unread).rejects.toThrow(/^ruby >= 3\.3 is needed.*$/);
     await expect(main({ ...(await app()), rubyRoot: "/no/such/app" }, [])).rejects.toThrow(
       "the Rails app /no/such/app is not a directory",
     );
