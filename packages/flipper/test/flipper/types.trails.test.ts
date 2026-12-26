@@ -71,6 +71,19 @@ describe("Types::Group", () => {
     expect(calls).toEqual([["actor"], ["actor", "context"], ["actor", "context"]]);
   });
 
+  it("counts a block's parameters as a proc's arity does, so a default is not required", () => {
+    const calls: unknown[][] = [];
+    const second = new Types.Group("second", function (_actor, _context = null) {
+      calls.push([...arguments]);
+    });
+    const first = new Types.Group("first", function (_actor = null) {
+      calls.push([...arguments]);
+    });
+    const splat = new Types.Group("splat", (...args) => calls.push(args));
+    for (const group of [second, first, splat]) group.isMatch("actor", "context");
+    expect(calls).toEqual([["actor"], ["actor", "context"], ["actor"]]);
+  });
+
   it("matches nothing without a block, and wraps through a resolver", () => {
     const group = new Types.Group("admins");
     expect(group.isMatch("actor", "context")).toBe(false);
@@ -85,7 +98,8 @@ describe("Groups", () => {
       ...Flipper.Groups,
       groupsRegistry: new Flipper.Registry<InstanceType<typeof Types.Group>>(),
     };
-    const admins = host.register("admins", (_actor) => true);
+    const admins = host.register("admins", (actor) => actor.isAdmin());
+    expect(admins.isMatch({ isAdmin: () => true }, "context")).toBe(true);
     expect(host.group("admins")).toBe(admins);
     expect(host.groups()).toEqual(new Set([admins]));
     expect(host.groupNames()).toEqual(new Set(["admins"]));

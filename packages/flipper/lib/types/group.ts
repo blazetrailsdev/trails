@@ -1,4 +1,4 @@
-import { rbIseqParameters, rbProcArity } from "@blazetrails/ruby-compat/method";
+import { rbIseqMinMaxArity, rbIseqParameters } from "@blazetrails/ruby-compat/method";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Type } from "../type.js";
@@ -7,7 +7,8 @@ interface GroupResolver {
   group(name: string): Group;
 }
 
-type GroupBlock = (actor: never, context: never) => unknown;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type GroupBlock = (actor: any, context: any) => unknown;
 
 export class Group extends Type<string> {
   static override wrap<T>(
@@ -44,7 +45,7 @@ export class Group extends Type<string> {
     if (this._singleArgument) {
       return (this._block as (actor: unknown) => unknown)(actor);
     } else {
-      return this._block(actor as never, context as never);
+      return this._block(actor, context);
     }
   }
 
@@ -54,7 +55,8 @@ export class Group extends Type<string> {
   isCallWithNoContext(block: GroupBlock): boolean {
     if (rbEqual(rbIseqParameters(block), Group.NO_PARAMS_IN_RUBY_3)) return true;
 
-    return Math.abs(rbProcArity(block)) === 1;
+    const [min, max] = rbIseqMinMaxArity(block);
+    return Math.abs(max === Infinity ? -min - 1 : min) === 1;
   }
 }
 

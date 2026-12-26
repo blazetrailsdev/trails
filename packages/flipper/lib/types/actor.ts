@@ -2,6 +2,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { KERNEL_METHODS } from "@blazetrails/ruby-compat/method-missing-proxy";
 import {
   basicObjRespondTo,
+  rbCheckFuncall,
   rbFSend,
   rbInspect,
   rbObjAsString,
@@ -22,7 +23,6 @@ export class Actor extends Type<string> {
 
   readonly actor: unknown;
 
-  /** @inventedArm if — PERMANENT */
   constructor(actor: unknown) {
     super();
     if (actor == null) throw new ArgumentError("actor cannot be nil");
@@ -32,10 +32,7 @@ export class Actor extends Type<string> {
     }
 
     this.actor = actor;
-    const { flipperId } = actor as { flipperId: unknown };
-    this._value = rbObjAsString(
-      typeof flipperId === "function" ? (flipperId.call(actor) as unknown) : flipperId,
-    );
+    this._value = rbObjAsString(rbCheckFuncall(actor, "flipperId"));
   }
 
   isRespondTo(...args: [name: string, includeAll?: boolean]): boolean {

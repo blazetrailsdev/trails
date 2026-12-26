@@ -8,11 +8,7 @@ interface GroupsHost {
 }
 
 export const Groups = {
-  register(
-    this: GroupsHost,
-    name: string,
-    block?: (actor: never, context: never) => unknown,
-  ): Group {
+  register(this: GroupsHost, name: string, block?: ConstructorParameters<typeof Group>[1]): Group {
     try {
       const group = new Group(name, block);
       this.groupsRegistry.add(group.name, group);
