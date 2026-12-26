@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MacroMethods } from "@blazetrails/state-machines";
+import { MacroMethods } from "../../../../state-machines/lib/state-machines.js";
 import { extend } from "@blazetrails/ruby-compat/include";
 import {
   HandleTransitionFromMatcher,

@@ -4456,9 +4456,6 @@ importers:
         specifier: ^5.0.0
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1(@noble/hashes@2.5.1))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.6.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
     devDependencies:
-      '@blazetrails/state-machines':
-        specifier: workspace:*
-        version: link:../state-machines
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12

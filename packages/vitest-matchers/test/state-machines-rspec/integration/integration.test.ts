@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { InvalidContext } from "@blazetrails/state-machines/error";
+import { InvalidContext } from "../../../../state-machines/lib/error.js";
 import "../../../lib/state-machines-rspec/index.js";
 import { Vehicle } from "./models/vehicle.js";
 

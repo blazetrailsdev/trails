@@ -1,5 +1,5 @@
 import { extend } from "@blazetrails/ruby-compat/include";
-import { MacroMethods } from "@blazetrails/state-machines";
+import { MacroMethods } from "../../../../state-machines/lib/state-machines.js";
 
 export function newClass(): any {
   return class {

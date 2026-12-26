@@ -44,7 +44,6 @@
     "@blazetrails/ruby-compat": "workspace:*"
   },
   "devDependencies": {
-    "@blazetrails/state-machines": "workspace:*",
     "@types/node": "26.6.12"
   },
   "engines": {

@@ -22,7 +22,7 @@ describe("a collection that is left early", () => {
     const machine = (ARModel as any).stateMachine("state");
     const transition = new Transition(target, machine, "start", "waiting", "started");
     const collection = new TransitionCollection([transition], { useTransactions: false });
-    return { forget, result: () => collection.perform(block as never) };
+    return { forget, result: () => collection.perform(block) };
   }
 
   it("forgets its transitions on an error", async () => {
