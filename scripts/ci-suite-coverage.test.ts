@@ -1597,7 +1597,6 @@ describe("CI runs every tooling test suite", () => {
       "packages/activerecord/test/support/stubbed-ddl-methods.ts",
       // packages/parity/eslint/expected-fixtures.mjs reads the Rails-declared fixture sets.
       "vendor/rails/v8.1.4.1/activerecord/test/cases/base_test.rb",
-      // Which paths each lint shard holds: a split that runs out of heap must fail on its own PR.
       "scripts/ci/lint-shard-paths.sh",
     ]) {
       expect(lintAll.test(input), `${input} must force a full lint`).toBe(true);
