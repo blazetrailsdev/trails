@@ -64,6 +64,7 @@ export interface Node {
 }
 
 export class Node {
+  declare addNamespace: Node["addNamespaceDefinition"];
   static readonly ELEMENT_NODE = 1;
   static readonly ATTRIBUTE_NODE = 2;
   static readonly TEXT_NODE = 3;
@@ -123,7 +124,7 @@ export class Node {
           0,
           stringValueCStr(name),
         );
-        nokoXmlDocumentPinNode(cNode, rbDocumentNode.document);
+        nokoXmlDocumentPinNode(cNode);
       }
 
       const rbNode = nokoXmlNodeWrap(
@@ -468,10 +469,6 @@ export class Node {
     return nokoXmlNamespaceWrap(cNamespace, this.document);
   }
 
-  addNamespace(prefix: string | null, href: string): Namespace | null {
-    return this.addNamespaceDefinition(prefix, href);
-  }
-
   ancestors(selector: string | null = null): NodeSet {
     if (!rbObjRespondTo(this, "parent")) return new NodeSet(this.document);
     if (!this.parent) return new NodeSet(this.document);
@@ -752,7 +749,7 @@ export class Node {
       _node: typeof cSelf === "number" ? Nokogiri.LibXml2!.createNode(cSelf) : cSelf,
       document: rbNewParentDoc,
     });
-    if (typeof cSelf === "number") nokoXmlDocumentPinNode(cSelf, rbNewParentDoc);
+    if (typeof cSelf === "number") nokoXmlDocumentPinNode(cSelf);
 
     let rbNodeCache = nodeCaches.get(rbNewParentDoc);
     if (rbNodeCache === undefined) nodeCaches.set(rbNewParentDoc, (rbNodeCache = new Map()));
@@ -791,7 +788,7 @@ export class Node {
     }
     const node = this.pointerId;
     Nokogiri.LibXml2!.xmlUnlinkNode(node);
-    nokoXmlDocumentPinNode(node, this.document);
+    nokoXmlDocumentPinNode(node);
     return this;
   }
 
@@ -1156,7 +1153,7 @@ export class Node {
   protected replaceNode(node: Node): void {
     if (isParse5Node(this._node)) return Parse5.replaceNode.call(this, node);
     reparentNodeWith(this, node, xmlReplaceNodeWrapper);
-    nokoXmlDocumentPinNode(this.pointerId, this.document);
+    nokoXmlDocumentPinNode(this.pointerId);
   }
 
   /** @internal */
@@ -1223,7 +1220,7 @@ export class Node {
       const tmp = XmlTreeCommonStruct.next(list);
       XmlTreeCommonStruct.setNext(list, 0);
       set.push(nokoXmlNodeWrap(null, list, doc));
-      nokoXmlDocumentPinNode(list, doc);
+      nokoXmlDocumentPinNode(list);
       list = tmp;
     }
 
@@ -1263,7 +1260,7 @@ export class Node {
     }
 
     libxml.xmlReplaceNode(cNode, cCopy);
-    nokoXmlDocumentPinNode(cNode, this.document);
+    nokoXmlDocumentPinNode(cNode);
 
     nokoXmlNodeProcessXincludeSubtree(cCopy, flags);
 
@@ -1355,7 +1352,7 @@ function relinkNamespace(reparented: number, rbDocument: unknown): void {
         } else {
           XmlNodeStruct.setNsDef(reparented, XmlNsStruct.next(curr));
         }
-        nokoXmlDocumentPinNamespace(curr, rbDocument);
+        nokoXmlDocumentPinNamespace(curr, doc);
       } else {
         prev = curr;
       }
@@ -1535,7 +1532,7 @@ function reparentNodeWith(
     const originalNs = XmlNodeStruct.namespace(reparentee);
     if (originalNs && !XmlNsStruct.prefix(originalNs)) originalNsPrefixIsDefault = true;
 
-    nokoXmlDocumentPinNode(reparentee, reparenteeObj.document);
+    nokoXmlDocumentPinNode(reparentee);
 
     if (!(reparentee = libxml.xmlDocCopyNode(reparentee, doc(pivot), 1))) {
       throw new RuntimeError("Could not reparent node (xmlDocCopyNode)");
@@ -1562,7 +1559,7 @@ function reparentNodeWith(
     const newNextText = libxml.xmlDocCopyNode(nextText, doc(pivot), 1);
 
     libxml.xmlUnlinkNode(nextText);
-    nokoXmlDocumentPinNode(nextText, pivotObj.document);
+    nokoXmlDocumentPinNode(nextText);
 
     libxml.xmlAddNextSibling(pivot, newNextText);
   }
@@ -1589,16 +1586,18 @@ function reparentNodeWith(
 export const unlinkedNodes = new Map<number, Set<number>>();
 
 /** @internal */
-export function nokoXmlDocumentPinNode(node: number, rbDocument: unknown): void {
-  const doc = (rbDocument as Document).pointerId;
+export function nokoXmlDocumentPinNode(node: number): void {
+  const doc = Nokogiri.LibXml2!.XmlTreeCommonStruct.doc(node);
   let tuple = unlinkedNodes.get(doc);
   if (tuple === undefined) unlinkedNodes.set(doc, (tuple = new Set()));
   tuple.add(node);
 }
 
 /** @internal */
-export function nokoXmlDocumentPinNamespace(ns: number, rbDocument: unknown): void {
-  nokoXmlDocumentPinNode(ns, rbDocument);
+export function nokoXmlDocumentPinNamespace(ns: number, doc: number): void {
+  let tuple = unlinkedNodes.get(doc);
+  if (tuple === undefined) unlinkedNodes.set(doc, (tuple = new Set()));
+  tuple.add(ns);
 }
 
 /** @internal */
@@ -1725,6 +1724,8 @@ export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Na
 
   return rbNamespace;
 }
+
+Node.prototype.addNamespace = Node.prototype.addNamespaceDefinition;
 
 include(Node, PPNode);
 include(Node, Searchable);

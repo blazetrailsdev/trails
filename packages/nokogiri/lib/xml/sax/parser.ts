@@ -43,6 +43,23 @@ export interface Parser {
   relatedClass(className: string): unknown;
 }
 
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+async function entityFiles(
+  ctx: ParserContext,
+  file: () => Promise<ParserContext>,
+): Promise<string[]> {
+  if (!ctx.replaceEntities) return [];
+  return Nokogiri.LibXml2!.localInputFiles(async () => {
+    const probe = await file();
+    probe.replaceEntities = true;
+    probe.recovery = ctx.recovery;
+    return () => probe.parseWith(new Parser());
+  });
+}
+
 export class Parser {
   static readonly Attribute = class Attribute extends Struct.new(
     "localname",
@@ -122,16 +139,8 @@ export class Parser {
     const klass = this.relatedClass("ParserContext") as typeof ParserContext;
     const ctx = await klass.file(filename, encoding);
     if (block) block(ctx);
-    if (!ctx.replaceEntities) return ctx.parseWith(this);
-
-    const libxml = Nokogiri.LibXml2!;
-    const entities = await libxml.localInputFiles(async () => {
-      const probe = await klass.file(filename, encoding);
-      probe.replaceEntities = true;
-      probe.recovery = ctx.recovery;
-      return () => probe.parseWith(new Parser());
-    });
-    return libxml.preloadInputFile(() => ctx.parseWith(this), ...entities);
+    const entities = await entityFiles(ctx, () => klass.file(filename, encoding));
+    return Nokogiri.LibXml2!.preloadInputFile(() => ctx.parseWith(this), ...entities);
   }
 
   /** @internal */

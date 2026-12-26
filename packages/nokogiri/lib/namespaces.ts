@@ -286,6 +286,8 @@ export const Nokogiri = { name: "Nokogiri", loadPath, parse, XML, HTML4, HTML5, 
   loadPath: Record<string, () => Promise<unknown>>;
   /** @noRailsEquivalent PERMANENT */
   LibXml2?: LibXml2;
+  /** @noRailsEquivalent PERMANENT */
+  dealloc?: (doc: number) => void;
   XML: typeof XML;
   HTML4: typeof HTML4;
   HTML5: typeof HTML5;

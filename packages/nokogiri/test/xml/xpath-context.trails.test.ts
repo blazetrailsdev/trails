@@ -86,6 +86,20 @@ describe("XPathContext", () => {
     }
   });
 
+  it("evaluates from a removed attribute with the attribute as the context node", () => {
+    for (const doc of [XmlDocument.parse('<r><a k="v"/></r>'), Document.parse('<a k="v">')]) {
+      const attr = doc.at("a")!.attribute("k")!;
+      attr.remove();
+      const xpath = (path: string) => [...(attr.xpath(path) as NodeSet)].map((n) => n.name);
+      expect(xpath(".")).toEqual(["k"]);
+      expect(xpath("..")).toEqual([]);
+      expect(xpath("ancestor::node()")).toEqual([]);
+      expect(xpath("/")).toEqual(["document"]);
+      expect(attr.xpath("string(.)")).toBe("v");
+      expect(attr.xpath("name(.)")).toBe("k");
+    }
+  });
+
   it("evaluates location paths over an HTML5 tree in document order", () => {
     const doc = Document.parse(html, null, null, {});
     const context = new XPathContext(doc);

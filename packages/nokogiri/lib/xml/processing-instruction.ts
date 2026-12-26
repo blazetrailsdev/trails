@@ -22,7 +22,7 @@ export class ProcessingInstruction extends Node {
       stringValueCStr(content),
     );
 
-    nokoXmlDocumentPinNode(node, document);
+    nokoXmlDocumentPinNode(node);
 
     super(libxml.createNode(node), document);
     document.decorate(this);

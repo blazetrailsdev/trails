@@ -3,6 +3,7 @@ import { runInNewContext } from "node:vm";
 import { describe, it, expect, vi } from "vitest";
 import { Nokogiri } from "../../lib/namespaces.js";
 import { Document } from "../../lib/xml/document.js";
+import { unlinkedNodes } from "../../lib/xml/node.js";
 
 describe("Nokogiri::XML::Document (trails)", () => {
   it("dispose frees an unlinked node once, with the document", () => {
@@ -46,6 +47,23 @@ describe("Nokogiri::XML::Document (trails)", () => {
     expect(xmlFreeDoc.mock.calls.slice(1).sort(byDocument)).toEqual(
       collected.map(([doc]) => [doc]),
     );
+  });
+
+  it("pins a node to its libxml2 document", () => {
+    const doc = Document.parse("<root><a/></root>");
+    const other = Document.parse("<other/>");
+    const a = doc.atXpath("/root/a")!;
+    Object.assign(a, { document: other });
+    a.unlink();
+    expect(unlinkedNodes.get(doc.pointerId)).toEqual(new Set([a.pointerId]));
+    expect(unlinkedNodes.has(other.pointerId)).toBe(false);
+  });
+
+  it("frees a document through libxml2-wasm, disposing its DTD wrapper", () => {
+    const xdoc = Nokogiri.LibXml2!.XmlDocument.fromString("<!DOCTYPE a [<!ELEMENT a ANY>]><a/>");
+    const dtd = xdoc.dtd! as unknown as { _ptr: number };
+    xdoc.dispose();
+    expect(dtd._ptr).toBe(0);
   });
 
   it("dispose returns the memory of unlinked nodes to the heap", () => {

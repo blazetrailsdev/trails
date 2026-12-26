@@ -520,6 +520,13 @@ const XmlErrorStruct: Record<string, (ptr: number) => number> = {
   node: (ptr) => getValue(ptr + 48, "*"),
 };
 
+const documents = (
+  libxml2.XmlDocument as unknown as LibXml2["XmlDocument"]
+).getDisposableInternal();
+const { free: xmlFreeDoc } = documents;
+documents.free = (doc) => (Nokogiri.dealloc ?? xmlFreeDoc)(doc);
+documents.finalization = new FinalizationRegistry(documents.free);
+
 Nokogiri.LibXml2 = {
   ...libxml2,
   ...cFunctions,
@@ -557,6 +564,7 @@ Nokogiri.LibXml2 = {
   xmlGetNoNsProp,
   xmlGetNsProp,
   xmlGetProp,
+  xmlFreeDoc,
   xmlHashScan,
   xmlNewDoc,
   xmlNewDocPI,

@@ -63,7 +63,7 @@ function namespaceNodes<E>(
 
 class Parse5AttrNode {
   constructor(
-    readonly owner: Parse5Element,
+    readonly owner: Parse5Element | null,
     readonly attr: Parse5Attr,
   ) {}
 
@@ -474,11 +474,16 @@ export class XPathContext {
     if (host instanceof libxml.XmlNode) return [LIBXML_TREE, libXmlRoot(host.doc)];
     const document = (node.document as { _node: Parse5Node })._node;
     const contextParent = (n: Parse5XPathNode) =>
-      PARSE5_TREE.parent(n) ?? (PARSE5_TREE.kind(n) === "root" ? null : document);
-    const owner = node instanceof Attr ? (node._parent as Parse5Element | null) : null;
+      PARSE5_TREE.parent(n) ??
+      (PARSE5_TREE.kind(n) === "root" || isParse5Attr(n) ? null : document);
+    const tree = { ...PARSE5_TREE, root: () => document, contextParent };
+    if (!(node instanceof Attr) || host instanceof Parse5AttrNode) {
+      return [tree, host as Parse5XPathNode];
+    }
+    const owner = node._parent as Parse5Element | null;
     const attr =
       owner && PARSE5_TREE.attributes(owner).find((a) => (a as Parse5AttrNode).attr === host);
-    return [{ ...PARSE5_TREE, contextParent }, attr ?? (host as Parse5XPathNode)];
+    return [tree, attr ?? new Parse5AttrNode(null, host as Parse5Attr)];
   }
 
   private static arityError(): never {

@@ -155,7 +155,7 @@ function nativeNew(rbDoc: Document | Node): Node["_node"] {
   const libxml = Nokogiri.LibXml2!;
   const cDoc = libxml.XmlTreeCommonStruct.doc(rbDoc.pointerId);
   const cNode = libxml.xmlNewDocFragment(cDoc);
-  nokoXmlDocumentPinNode(cNode, rbDoc.document);
+  nokoXmlDocumentPinNode(cNode);
   return libxml.createNode(cNode);
 }
 
