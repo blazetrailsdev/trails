@@ -451,6 +451,9 @@ class TestExtractor
           # Pass inner for desc extraction, outer node includes block for assertions
           process_it_paren(inner, node)
           return
+        when "its"
+          process_its(inner, node)
+          return
         when "test"
           process_test_macro_paren(inner, node)
           return
@@ -921,6 +924,17 @@ class TestExtractor
       assertionKinds: assertion_kinds,
       assertionValues: assertion_values,
     }, body_node)
+  end
+
+  # rspec-its' `its(:site) { is_expected.to eq "x" }` is a `describe "site"`
+  # holding one description-less example (`RSpec::Its#its`).
+  def process_its(node, outer_node)
+    attribute = extract_symbol_args(node[2]).first || extract_string_from_arg_paren(node[2])
+    return unless attribute
+
+    @describe_stack.push(attribute)
+    process_it_paren([node[0], node[1], nil], outer_node)
+    @describe_stack.pop
   end
 
   # A description-less RSpec example (`it { is_expected.to eq "x" }`,

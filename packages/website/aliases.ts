@@ -80,6 +80,7 @@ export const packageEntries: Array<[string, string]> = [
     "../omniauth-rails-csrf-protection/lib/trails-csrf-protection.ts",
   ],
   ["@blazetrails/omniauth-openid", "../omniauth-openid/lib/omniauth-openid.ts"],
+  ["@blazetrails/omniauth-gitlab", "../omniauth-gitlab/lib/omniauth-gitlab.ts"],
   ["@blazetrails/omniauth-oauth2", "../omniauth-oauth2/lib/omniauth-oauth2.ts"],
   ["@blazetrails/omniauth-github", "../omniauth-github/lib/omniauth-github.ts"],
   ["@blazetrails/pundit", "../pundit/lib/pundit.ts"],

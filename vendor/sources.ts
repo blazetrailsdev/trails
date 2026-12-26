@@ -2151,12 +2151,6 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "omniauth-gitlab",
         libPath: "lib/omniauth",
         testPath: "spec",
-        compareApi: false,
-        apiExcludedReason:
-          "packages/omniauth-gitlab does not exist yet; omniauth-gitlab-strategy (RFC 0450) creates it.",
-        compareTests: false,
-        testsExcludedReason:
-          "packages/omniauth-gitlab does not exist yet; omniauth-gitlab-strategy (RFC 0450) creates it.",
       },
     ],
   },

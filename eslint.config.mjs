@@ -1662,6 +1662,7 @@ export default defineConfig(
       "packages/paper-trail/**/*.{ts,tsx,mts,cts}",
       "packages/strong-migrations/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-openid/**/*.{ts,tsx,mts,cts}",
+      "packages/omniauth-gitlab/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-oauth2/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-github/**/*.{ts,tsx,mts,cts}",
       "packages/oauth2/**/*.{ts,tsx,mts,cts}",

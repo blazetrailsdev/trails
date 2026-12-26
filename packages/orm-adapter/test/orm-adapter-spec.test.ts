@@ -16,8 +16,10 @@ describe("OrmAdapter", () => {
       if (index !== -1) adapters.splice(index, 1);
     });
 
-    it("adapters", () => {
-      expect(OrmAdapter.adapters()).toContain(adapter);
+    describe("adapters", () => {
+      it("is expected to include(adapter)", () => {
+        expect(OrmAdapter.adapters()).toContain(adapter);
+      });
     });
   });
 });
