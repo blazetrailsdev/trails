@@ -326,7 +326,7 @@ export function rbRangeBegLen(range: Range, len: number, err: number): [number, 
 }
 
 /** `rb_str_comparable` (`vendor/ruby/v3.3.11/string.c:3671`). */
-function rbStrComparable(str1: string | Uint8Array, str2: string | Uint8Array): boolean {
+function _rbStrComparable(str1: string | Uint8Array, str2: string | Uint8Array): boolean {
   if (str1.length === 0 || str2.length === 0) return true;
   const enc1 = rbObjEncoding(str1);
   const enc2 = rbObjEncoding(str2);
@@ -349,6 +349,6 @@ export function rbStrCmp(str1: string | Uint8Array, str2: string | Uint8Array): 
     if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
   }
   if (a.length !== b.length) return a.length < b.length ? -1 : 1;
-  if (rbStrComparable(str1, str2)) return 0;
+  if (_rbStrComparable(str1, str2)) return 0;
   return rbObjEncoding(str1).toIndex() > rbObjEncoding(str2).toIndex() ? 1 : -1;
 }
