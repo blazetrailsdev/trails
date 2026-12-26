@@ -1,14 +1,19 @@
 import type { FileResult, ItemResult, Kind } from "./app-compare.js";
 import { DEFAULT_SURFACES, type Surface } from "./config.js";
 import type { GemResult } from "./deps.js";
+import type { Readiness } from "./readiness.js";
 import {
   LEVELS,
+  SUBLEVELS,
   SURFACE_LEVELS,
+  disabledFor,
   isPathMatch,
   levelOf,
+  sublevelOf,
   type Exclusion,
   type Level,
   type ResolvedLevels,
+  type Sublevel,
 } from "./levels.js";
 
 export interface ReportItem extends ItemResult {
@@ -16,6 +21,7 @@ export interface ReportItem extends ItemResult {
   surface: Surface;
   rubyFile: string;
   excluded?: string;
+  sublevel?: Sublevel;
 }
 
 export interface Totals {
@@ -37,6 +43,7 @@ export interface LevelReport extends Totals {
   disabled?: string;
   unsupported?: string;
   unused: Exclusion[];
+  sublevels?: { [S in Sublevel]: Totals & { disabled?: string } };
   files: FileReport[];
   items: ReportItem[];
 }
@@ -50,6 +57,7 @@ export interface Report {
   levels: { [L in Level]?: LevelReport };
   overall: Totals;
   deps?: GemResult[];
+  readiness?: Readiness;
 }
 
 function pct(matched: number, total: number): number | null {
@@ -73,6 +81,14 @@ function isExcludedBy(exclusion: Exclusion, rubyFile: string, item: ItemResult):
   return (name === undefined || name === item.name) && isPathMatch(path, rubyFile);
 }
 
+function sublevelTotals(items: readonly ReportItem[], jobs: ResolvedLevels["jobs"]) {
+  const totals = SUBLEVELS.map((sublevel) => {
+    const own = totalsOf(items.filter((i) => i.sublevel === sublevel));
+    return [sublevel, { disabled: jobs[sublevel]?.disabled?.reason, ...own }];
+  });
+  return Object.fromEntries(totals) as NonNullable<LevelReport["sublevels"]>;
+}
+
 export function buildReport(
   name: string,
   levels: ResolvedLevels,
@@ -84,7 +100,9 @@ export function buildReport(
     .map((result) => {
       const { rubyFile, surface } = result;
       const level = levelOf(rubyFile, levels);
-      const { disabled, exclude } = levels[level];
+      const { exclude } = levels[level];
+      const disabled = disabledFor(rubyFile, level, levels);
+      const sublevel = sublevelOf(level, rubyFile);
       const items = result.items.map((item): ReportItem => {
         const reason =
           disabled?.reason ?? exclude.find((e) => isExcludedBy(e, rubyFile, item))?.reason;
@@ -93,6 +111,7 @@ export function buildReport(
           surface,
           rubyFile,
           ...item,
+          ...(sublevel === undefined ? {} : { sublevel }),
           ...(reason === undefined ? {} : { excluded: reason }),
         };
       });
@@ -134,6 +153,9 @@ export function buildReport(
       })),
       items: levelItems,
     };
+    if (level === "jobs" && levelItems.length > 0) {
+      report.levels.jobs!.sublevels = sublevelTotals(levelItems, levels.jobs);
+    }
   }
   return report;
 }
@@ -164,6 +186,15 @@ export function levelLine(name: string, level: Level, report: LevelReport): stri
     ...(blocked > 0 ? [`${blocked} of the rest blocked`] : []),
     `${report.excluded} excluded`,
   ].join(", ");
+}
+
+export function sublevelLines({ sublevels, disabled }: LevelReport): string[] {
+  if (sublevels === undefined || disabled !== undefined) return [];
+  return SUBLEVELS.map((sublevel) => {
+    const { matched, total, score, excluded, disabled: reason } = sublevels[sublevel];
+    if (reason !== undefined) return `  ${sublevel}: disabled (${reason}), ${excluded} excluded`;
+    return `  ${sublevel}: ${matched}/${total} (${formatPct(score)}), ${excluded} excluded`;
+  });
 }
 
 export function unusedLines(report: LevelReport): string[] {
@@ -207,7 +238,14 @@ function fileLines(report: LevelReport, files: FileReport[], isIncompleteOnly: b
     const items = report.items.filter((i) => i.rubyFile === rubyFile && i.surface === surface);
     const isOpen = (i: ReportItem) => i.excluded !== undefined || i.status !== "matched";
     const open = items.filter((i) => isOpen(i) || (i.presenceOnly && !isIncompleteOnly));
-    if (isIncompleteOnly && open.length === 0 && extra.length === 0) return [];
+    const views = items.flatMap((i) => {
+      const listed = (i.views ?? []).filter((v) => !isIncompleteOnly || v.tsFile === null);
+      return listed.map(
+        (v) => `      ${i.name} renders ${v.rubyFile} → ${v.tsFile ?? v.items[0].status}`,
+      );
+    });
+    const isComplete = open.length === 0 && extra.length === 0 && views.length === 0;
+    if (isIncompleteOnly && isComplete) return [];
     const unit = surface === "models" ? " macros" : "";
     const note = excluded > 0 ? `, ${excluded} excluded` : "";
     return [
@@ -223,6 +261,7 @@ function fileLines(report: LevelReport, files: FileReport[], isIncompleteOnly: b
         ];
         return `      ${isOpen(i) ? "-" : "~"} ${i.name} (${rubyFile}:${i.line})${notes.join("")}`;
       }),
+      ...views,
       ...(extra.length > 0
         ? [
             `  ${tsFile}: ${extra.length} ${surface === "tests" ? "test(s)" : "item(s)"} with no Rails counterpart`,

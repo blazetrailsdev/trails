@@ -13,6 +13,7 @@ export interface AppParityConfig {
   levels?: LevelsConfig;
   surfaces?: readonly SurfaceAlias[];
   floors?: FloorsConfig;
+  readiness?: { manifest: string };
 }
 
 export function defineParityConfig(config: AppParityConfig): AppParityConfig {

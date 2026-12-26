@@ -43,6 +43,7 @@ export default defineParityConfig({
 pnpm trails-parity                 # one line per level, and the overall share
 pnpm trails-parity --level models  # one level's files and items
 pnpm trails-parity api --missing   # one surface, listing what is missing
+pnpm trails-parity --readiness     # also, the Rails APIs the app calls that trails lacks
 pnpm trails parity --json          # the same tool, as a trails command
 ```
 
@@ -139,6 +140,49 @@ A template with no trails renderer, such as `.haml` or `.slim`, is `blocked` and
 names the gem it needs, unless its `.tse` or `.ts` file exists.
 `levels.views.extensions` maps an extension to the one the port uses:
 `extensions: { haml: "tse" }` counts those files as missing instead.
+
+## Jobs, mailers and channels
+
+The `jobs` level prints one share, then a line each for jobs, mailers and channels.
+Besides their methods, it lists these items:
+
+| Sub-level  | Items                                                                                                                                        |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jobs`     | `queue_as`, `queue_with_priority`, `retry_on`, `discard_on`, `after_discard` and the `enqueue` and `perform` callbacks                       |
+| `mailers`  | each option of `default`, `layout`, and the `*_action` and `*_deliver` callbacks                                                             |
+| `channels` | `stream_from`, `stream_for`, `stream_or_reject_for`, `periodically` and the `subscribe` and `unsubscribe` callbacks, `on_subscribe` included |
+
+A value that is not a literal prints as `…` and matches only another such value;
+the interpolations of `stream_from "user_#{id}"` do the same. The public methods of
+mailers and channels are actions, and each mailer action is listed with the views it
+renders, which the `views` level counts. `levels.jobs.mailers` (or `jobs`, or
+`channels`) takes `disabled: { reason }`, which excludes that sub-level's items:
+
+```ts
+levels: { jobs: { mailers: { disabled: { reason: "mail is sent by another service" } } } },
+```
+
+## Readiness
+
+`--readiness` reads the calls in the app's Ruby (`app/`, `lib/`, `config/`, `test/`,
+and `.erb`, `.jbuilder` and `.builder` templates) and resolves them against a manifest
+of Rails' methods. It changes no share and no exit code. For each level it prints how
+many calls reach Rails, and each unported API with its Rails `file:line`, the number
+of calls and where they are. With `--level` or `--missing` it also lists:
+
+- `skipped`: the method has no counterpart under its Rails name, because TypeScript
+  spells it another way (`included do`, `test "saves" do`).
+- `unresolved`: the receiver is not known, such as a local variable, an association or
+  a constant of a gem.
+- `undefined`: the receiver is known, but the app, Rails and Ruby define no such method
+  on it. It is usually a database column, a route helper or a method a gem adds.
+
+A receiver is known when it is `self`, a constant, a literal, or a chain from one that
+returns a relation, a record or a request object. An excluded file or level is not read.
+
+The manifest is a file that `readiness: { manifest: "path.json" }` in the config names.
+It is not in the published package yet. In the trails repository,
+`pnpm parity:app --readiness` writes it from the outputs of `pnpm parity:api`.
 
 ## Cache
 
