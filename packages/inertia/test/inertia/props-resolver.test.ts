@@ -1,3 +1,4 @@
+import type { Json } from "../test-helper.js";
 import { describe, expect, it, vi } from "vitest";
 import { InertiaRails, PropEvaluator, PropsResolver, ScrollProp } from "../../lib/index.js";
 import "../test-helper.js";
@@ -8,13 +9,13 @@ import { Trails } from "@blazetrails/trailties";
 describe("InertiaRails::PropsResolver", () => {
   const evaluator = new PropEvaluator({} as never);
 
-  async function resolve(props: any, { visit = {} }: any = {}) {
+  async function resolve(props: Record<string, unknown>, { visit = {} }: { visit?: object } = {}) {
     const resolver = new PropsResolver(props, { evaluator: evaluator, visit });
     const [resolvedProps, metadata] = await resolver.resolve();
-    return { props: resolvedProps, ...metadata } as any;
+    return { props: resolvedProps, ...metadata } as unknown as Json;
   }
 
-  async function resolvePartial(props: any, ...only: any[]) {
+  async function resolvePartial(props: Record<string, unknown>, ...only: unknown[]) {
     const visitOpts = extractOptionsBang(only);
     return resolve(props, { visit: { component: true, only: only.flat(), ...visitOpts } });
   }
@@ -55,7 +56,7 @@ describe("InertiaRails::PropsResolver", () => {
     });
 
     it("serializes a Hash or an Array with `to_inertia` that a closure returns", async () => {
-      const user = new (class extends Map<any, any> {
+      const user = new (class extends Map<string, unknown> {
         toInertia() {
           return { name: "Jonathan" };
         }
@@ -445,20 +446,16 @@ describe("InertiaRails::PropsResolver", () => {
     });
 
     it("projects collection serializers inside otherwise plain arrays and beside lazy values", async () => {
-      const row = new (
-        class extends Map {
-          toInertia() {
-            return { label: "visible" };
-          }
-        } as any
-      )([["internal", 1]]);
-      const list = new (
-        class extends Array<any> {
-          toInertia() {
-            return ["visible"];
-          }
-        } as any
-      )("internal");
+      const row = new (class extends Map<string, unknown> {
+        toInertia() {
+          return { label: "visible" };
+        }
+      })([["internal", 1]]);
+      const list = new (class extends Array<unknown> {
+        toInertia() {
+          return ["visible"];
+        }
+      })("internal" as never);
       expect(
         (await resolve({ rows: [row], lists: [[list]], mixed: [row, list, () => 1] })).props,
       ).toEqual({
@@ -469,13 +466,11 @@ describe("InertiaRails::PropsResolver", () => {
     });
 
     it("leaves a nil slot without calling a collection serializer at an excluded index", async () => {
-      const row = new (
-        class extends Map<any, any> {
-          toInertia() {
-            throw new RuntimeError("called");
-          }
-        } as any
-      )([["internal", 1]]);
+      const row = new (class extends Map<string, unknown> {
+        toInertia() {
+          throw new RuntimeError("called");
+        }
+      })([["internal", 1]]);
       expect((await resolvePartial({ rows: [row, { id: 2 }] }, "rows.1")).props).toEqual({
         rows: [null, { id: 2 }],
       });
@@ -751,7 +746,7 @@ describe("InertiaRails::PropsResolver", () => {
 
     it("records a rescued prop by its own name after the walk went into it", async () => {
       const unserializable = {
-        asJson(): any {
+        asJson(): unknown {
           throw new RuntimeError("boom");
         },
       };
@@ -788,7 +783,7 @@ describe("InertiaRails::PropsResolver", () => {
 
     it("rescues errors raised while serializing the prop value", async () => {
       const unserializable = new (class {
-        asJson(..._args: any[]) {
+        asJson(..._args: unknown[]) {
           throw new RuntimeError("boom while serializing");
         }
       })();
@@ -802,7 +797,7 @@ describe("InertiaRails::PropsResolver", () => {
 
     it("reports the rescued error via the Rails error reporter", async () => {
       const error = new RuntimeError("boom");
-      vi.spyOn(Trails.error as any, "report").mockReturnValue(null);
+      vi.spyOn(Trails.error, "report").mockReturnValue(null);
       await resolvePartial(
         {
           permissions: InertiaRails.defer({ rescue: true }, () => {
@@ -1061,7 +1056,7 @@ describe("InertiaRails::PropsResolver", () => {
       const scrollEvaluator = new PropEvaluator(scrollController as never);
       const resolver = new PropsResolver(props, { evaluator: scrollEvaluator });
       const [resolvedProps, metadata] = await resolver.resolve();
-      const page = { props: resolvedProps, ...metadata } as any;
+      const page = { props: resolvedProps, ...metadata } as unknown as Json;
       expect(page.props.feed.posts).toEqual([{ id: 1 }]);
       expect(page.scrollProps).toEqual({
         "feed.posts": {
@@ -1095,7 +1090,7 @@ describe("InertiaRails::PropsResolver", () => {
         visit: { component: true, only: ["feed.posts"], reset: ["feed.posts"] },
       });
       const [resolvedProps, metadata] = await resolver.resolve();
-      const page = { props: resolvedProps, ...metadata } as any;
+      const page = { props: resolvedProps, ...metadata } as unknown as Json;
       expect(page.scrollProps["feed.posts"].reset).toBe(true);
     });
 
@@ -1119,7 +1114,7 @@ describe("InertiaRails::PropsResolver", () => {
       const scrollEvaluator = new PropEvaluator(scrollController as never);
       const resolver = new PropsResolver(props, { evaluator: scrollEvaluator });
       const [resolvedProps, metadata] = await resolver.resolve();
-      const page = { props: resolvedProps, ...metadata } as any;
+      const page = { props: resolvedProps, ...metadata } as unknown as Json;
       expect(page.props).not.toHaveKey("feed");
       expect(page.deferredProps).toEqual({ default: ["feed.posts"] });
     });
@@ -1145,7 +1140,7 @@ describe("InertiaRails::PropsResolver", () => {
         visit: { component: true, only: ["feed.posts"] },
       });
       const [resolvedProps, metadata] = await resolver.resolve();
-      const page = { props: resolvedProps, ...metadata } as any;
+      const page = { props: resolvedProps, ...metadata } as unknown as Json;
       expect(page.props.feed.posts).toEqual([{ id: 1 }]);
       expect(page.scrollProps).toEqual({
         "feed.posts": {
@@ -1162,11 +1157,16 @@ describe("InertiaRails::PropsResolver", () => {
   describe("plain values answering prop predicates", () => {
     it("sends them as given rather than as prop types", async () => {
       const record = class {
-        declare id: any;
-        declare deferred: any;
-        declare once: any;
-        declare rescue: any;
-        constructor(id: any = null, deferred: any = null, once: any = null, rescue: any = null) {
+        declare id: unknown;
+        declare deferred: unknown;
+        declare once: unknown;
+        declare rescue: unknown;
+        constructor(
+          id: unknown = null,
+          deferred: unknown = null,
+          once: unknown = null,
+          rescue: unknown = null,
+        ) {
           this.id = id;
           this.deferred = deferred;
           this.once = once;
@@ -1206,10 +1206,10 @@ describe("InertiaRails::PropsResolver", () => {
 
     it("sends them as given while DevTools records the props", async () => {
       const record = class {
-        declare id: any;
-        declare deferred: any;
-        declare once: any;
-        constructor(id: any = null, deferred: any = null, once: any = null) {
+        declare id: unknown;
+        declare deferred: unknown;
+        declare once: unknown;
+        constructor(id: unknown = null, deferred: unknown = null, once: unknown = null) {
           this.id = id;
           this.deferred = deferred;
           this.once = once;
@@ -1243,7 +1243,7 @@ describe("InertiaRails::PropsResolver", () => {
   describe("to_inertia protocol", () => {
     it("resolves object responding to to_inertia", async () => {
       const serializer = {
-        toInertia(): any {
+        toInertia(): unknown {
           return { name: "Jonathan", email: "jon@example.com" };
         },
       };
@@ -1254,7 +1254,7 @@ describe("InertiaRails::PropsResolver", () => {
 
     it("resolves nested object responding to to_inertia", async () => {
       const serializer = {
-        toInertia(): any {
+        toInertia(): unknown {
           return { name: "Jonathan" };
         },
       };
@@ -1265,7 +1265,7 @@ describe("InertiaRails::PropsResolver", () => {
 
     it("does not call to_inertia on objects a partial reload skips", async () => {
       const serializer = {
-        toInertia(): any {
+        toInertia(): unknown {
           throw new RuntimeError("called");
         },
       };
@@ -1276,7 +1276,7 @@ describe("InertiaRails::PropsResolver", () => {
 
     it("resolves to_inertia object with prop types inside", async () => {
       const serializer = {
-        toInertia(): any {
+        toInertia(): unknown {
           return { user: "Jonathan", permissions: InertiaRails.optional(() => ["admin"]) };
         },
       };
@@ -1288,7 +1288,7 @@ describe("InertiaRails::PropsResolver", () => {
 
     it("resolves to_inertia object with prop types on partial request", async () => {
       const serializer = {
-        toInertia(): any {
+        toInertia(): unknown {
           return { user: "Jonathan", permissions: InertiaRails.optional(() => ["manage-users"]) };
         },
       };
@@ -1325,7 +1325,7 @@ describe("InertiaRails::PropsResolver", () => {
 
       it("preserves direct serializer results returned from a prop type outside partial selection", async () => {
         const user = {
-          toInertia(): any {
+          toInertia(): unknown {
             return { name: "Jonathan", count: () => 2 };
           },
         };
@@ -1401,7 +1401,7 @@ describe("InertiaRails::PropsResolver", () => {
 
       it("resolves closures inside one returned from a closure", async () => {
         const lazy = {
-          toInertia(): any {
+          toInertia(): unknown {
             return { user: "Jonathan", count: () => 2 };
           },
         };
@@ -1412,7 +1412,7 @@ describe("InertiaRails::PropsResolver", () => {
 
       it("rescues an error raised by one a deferred prop returned", async () => {
         const broken = {
-          toInertia(): any {
+          toInertia(): unknown {
             throw new RuntimeError("boom");
           },
         };
@@ -1675,7 +1675,7 @@ describe("InertiaRails::PropsResolver", () => {
 
       it("gives the same props in the same key order as when it comes after", async () => {
         const serializer = {
-          toInertia(): any {
+          toInertia(): unknown {
             return { id: 3 };
           },
         };

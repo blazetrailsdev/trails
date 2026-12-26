@@ -8,7 +8,7 @@ describe("InertiaRails::LazyProp", () => {
   itBehavesLikeBaseProp(LazyProp);
   it("is deprecated", () => {
     const deprecator = { warn: vi.fn() };
-    vi.spyOn(InertiaRails as any, "deprecator").mockReturnValue(deprecator);
+    vi.spyOn(InertiaRails, "deprecator").mockReturnValue(deprecator as never);
     new LazyProp("value");
     expect(deprecator.warn).toHaveBeenCalledWith(
       "`lazy` is deprecated and will be removed in InertiaRails 4.0, use `optional` instead.",

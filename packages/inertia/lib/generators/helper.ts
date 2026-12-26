@@ -14,9 +14,9 @@ type HelperHost = NamedBase & {
   inertiaComponentName(): string;
 };
 
-const DEFAULT_PACKAGE_PATH = (): Pathname => TopLevel.Trails!.root()!.join("package.json");
+export const DEFAULT_PACKAGE_PATH = (): Pathname => TopLevel.Trails!.root()!.join("package.json");
 
-function guessTheDefaultFramework(
+export function guessTheDefaultFramework(
   packageJsonPath: Pathname = DEFAULT_PACKAGE_PATH(),
 ): "react" | "svelte" | "vue" {
   const packageJson = JSON.parse(File.read(String(packageJsonPath))) as {
@@ -36,11 +36,11 @@ function guessTheDefaultFramework(
   }
 }
 
-function usesTypescript(): boolean {
+export function usesTypescript(): boolean {
   return File.isExist(String(TopLevel.Trails!.root()!.join("tsconfig.json")));
 }
 
-function guessInertiaTemplate(
+export function guessInertiaTemplate(
   packageJsonPath: Pathname = DEFAULT_PACKAGE_PATH(),
 ): "inertia_templates" | "inertia_tw_templates" {
   if (!File.isExist(String(packageJsonPath))) return "inertia_templates";

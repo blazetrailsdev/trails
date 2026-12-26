@@ -1,3 +1,4 @@
+import type { Json } from "../test-helper.js";
 import { describe, expect, it, vi } from "vitest";
 import { InertiaRails, SSRError } from "../../lib/index.js";
 import { stubSsrSuccess } from "../support/ssr.js";
@@ -9,8 +10,10 @@ import { HTTP } from "@blazetrails/ruby-compat/net/http";
 
 describe("inertia instrumentation", () => {
   async function collectEvents(name: string, block: () => unknown) {
-    const events: any[] = [];
-    const subscription = Notifications.subscribe(name, (event) => events.push(event));
+    const events: Json[] = [];
+    const subscription = Notifications.subscribe(name, (event) =>
+      events.push(event as unknown as Json),
+    );
     try {
       await block();
       return events;
@@ -130,19 +133,19 @@ describe("inertia instrumentation", () => {
     describe("with a failing ssr call", () => {
       it("records the exception on the event and falls back to CSR", async () => {
         const t = integrationSession();
-        vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+        vi.spyOn(HTTP, "start").mockImplementation(() => {
           throw new Errno.ECONNREFUSED();
         });
-        let ssrEvents: any = null;
+        let ssrEvents: Json[] | null = null;
         const renderEvents = await collectEvents("render.inertia_rails", async () => {
           ssrEvents = await collectEvents(
             "ssr.inertia_rails",
             async () => await t.get(t.propsPath()),
           );
         });
-        expect(ssrEvents.length).toBe(1);
-        expect(ssrEvents[0].payload.exception_object).toBeInstanceOf(SSRError);
-        expect(ssrEvents[0].payload.exception_object.cause).toBeInstanceOf(Errno.ECONNREFUSED);
+        expect(ssrEvents!.length).toBe(1);
+        expect(ssrEvents![0].payload.exception_object).toBeInstanceOf(SSRError);
+        expect(ssrEvents![0].payload.exception_object.cause).toBeInstanceOf(Errno.ECONNREFUSED);
         expect(renderEvents[0].payload).toInclude({ ssr: false });
       });
     });

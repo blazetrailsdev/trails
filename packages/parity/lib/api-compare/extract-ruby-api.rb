@@ -1348,7 +1348,7 @@ class ApiExtractor
       # stay tagged public, causing them to be misclassified.
       if args.nil? || (args.is_a?(Array) && args[0] == :args_new)
         @visibility_stack[-1] = cmd_name.to_sym
-      elsif args.is_a?(Array) && args.flatten.include?(:def)
+      elsif args.is_a?(Array) && args.flatten.intersect?([:def, "attr_reader", "attr_writer", "attr_accessor"])
         prev_vis = @visibility_stack[-1]
         @visibility_stack[-1] = cmd_name.to_sym
         walk(args)

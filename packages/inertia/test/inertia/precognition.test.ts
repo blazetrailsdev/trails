@@ -15,7 +15,7 @@ function stubActiveRecordBase() {
 describe("Precognition", () => {
   const precognitionHeaders = { Precognition: "true" };
 
-  function validateOnlyHeaders(...fields: any[]) {
+  function validateOnlyHeaders(...fields: string[]) {
     return { ...precognitionHeaders, "Precognition-Validate-Only": fields.join(", ") };
   }
 

@@ -4,6 +4,7 @@ import { isSymbol, symbolToS } from "./symbol.js";
 import { TypeError } from "./type-error.js";
 import { FL_SINGLETON, rbCClass, rbInspect, rbObjClass, rbObjClassname } from "./object.js";
 import { methodOwner } from "./include.js";
+import { syncBuiltinLoader } from "./fs-adapter.js";
 
 /**
  * Ruby core `Method` (`vendor/ruby/v3.3.11/proc.c:1657` `mnew_missing` builds the
@@ -91,16 +92,153 @@ export class Method {
 
   /**
    * `Method#source_location` (`vendor/ruby/v3.3.11/proc.c:3015` `rb_method_location`):
-   * `[path, first_lineno]`, or `nil` for a body no {@link iseqLocationSetup} located.
+   * `[path, first_lineno]`, or `nil` for a native body. See {@link iseqLocation}.
    *
    * @noRailsEquivalent PERMANENT
    */
   sourceLocation(): [string, number] | null {
-    return locations.get(this.#func) ?? null;
+    return iseqLocation(this.#func);
   }
 }
 
-const locations = new WeakMap<object, [string, number]>();
+interface InspectorSession {
+  connect(): void;
+  disconnect(): void;
+  on(
+    event: "Debugger.scriptParsed",
+    listener: (message: {
+      params: { scriptId: string; url: string; sourceMapURL?: string };
+    }) => void,
+  ): void;
+  post(method: "Debugger.enable"): void;
+  post(
+    method: "Runtime.evaluate",
+    params: { expression: string },
+    callback: (error: unknown, result: { result: { objectId: string } }) => void,
+  ): void;
+  post(
+    method: "Runtime.getProperties",
+    params: { objectId: string },
+    callback: (
+      error: unknown,
+      result: { internalProperties?: { name: string; value?: { value?: unknown } }[] },
+    ) => void,
+  ): void;
+}
+
+const locations = new WeakMap<object, [string, number] | null>();
+
+/**
+ * `iseq_location` (`vendor/ruby/v3.3.11/proc.c:1355`): the path and first line
+ * {@link iseqLocationSetup} gave the body, else the ones the engine compiled it
+ * from, read back through its source map. `nil` for a native function, for one
+ * of ruby-compat's own (MRI's are C functions, which have no location), and on a
+ * platform with no `node:inspector`.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function iseqLocation(iseq: object): [string, number] | null {
+  const known = locations.get(iseq);
+  if (known !== undefined) return known;
+
+  let location: [string, number] | null = null;
+  const builtin = syncBuiltinLoader();
+  const inspector = builtin?.("node:inspector") as
+    { Session: new () => InspectorSession } | undefined;
+  if (builtin && inspector) {
+    const scripts = new Map<string, { url: string; sourceMapURL?: string }>();
+    const holder = globalThis as unknown as Record<string, unknown>;
+    let position: { scriptId: string; lineNumber: number; columnNumber: number } | undefined;
+
+    let session: InspectorSession;
+    try {
+      session = new inspector.Session();
+      session.connect();
+    } catch {
+      return null;
+    }
+    try {
+      holder.__rubyCompatIseq = iseq;
+      session.on("Debugger.scriptParsed", ({ params }) => scripts.set(params.scriptId, params));
+      session.post("Debugger.enable");
+      session.post(
+        "Runtime.evaluate",
+        { expression: "globalThis.__rubyCompatIseq" },
+        (_error, { result }) => {
+          session.post(
+            "Runtime.getProperties",
+            { objectId: result.objectId },
+            (_error, { internalProperties }) => {
+              position = internalProperties?.find(({ name }) => name === "[[FunctionLocation]]")
+                ?.value?.value as typeof position;
+            },
+          );
+        },
+      );
+    } finally {
+      delete holder.__rubyCompatIseq;
+      session.disconnect();
+    }
+
+    const script = position && scripts.get(position.scriptId);
+    if (position && script?.url) {
+      const { fileURLToPath } = builtin("node:url") as { fileURLToPath(url: string): string };
+      const { dirname, resolve } = builtin("node:path") as {
+        dirname(path: string): string;
+        resolve(...paths: string[]): string;
+      };
+      const { existsSync, readFileSync } = builtin("node:fs") as {
+        existsSync(path: string): boolean;
+        readFileSync(path: string, encoding: "utf8"): string;
+      };
+      const { SourceMap } = builtin("node:module") as {
+        SourceMap: new (payload: unknown) => {
+          findEntry(
+            line: number,
+            column: number,
+          ): object | { originalSource: string; originalLine: number };
+        };
+      };
+
+      const file = script.url.startsWith("file://") ? fileURLToPath(script.url) : script.url;
+      location = [file, position.lineNumber + 1];
+
+      const inline = /^data:[^,]*;base64,(.*)$/s.exec(script.sourceMapURL ?? "");
+      let map: string | undefined;
+      if (inline) {
+        map = new TextDecoder().decode(Uint8Array.from(atob(inline[1]), (c) => c.charCodeAt(0)));
+      } else if (script.sourceMapURL) {
+        const path = resolve(dirname(file), decodeURIComponent(script.sourceMapURL));
+        if (existsSync(path)) map = readFileSync(path, "utf8");
+      }
+      if (map !== undefined) {
+        const entry = new SourceMap(JSON.parse(map)).findEntry(
+          position.lineNumber,
+          position.columnNumber,
+        );
+        if ("originalSource" in entry) {
+          const source = entry.originalSource.replace(/^file:\/\//, "");
+          location = [resolve(dirname(file), source), entry.originalLine + 1];
+        }
+      }
+      if (/\/ruby-compat\/(?:lib|dist)\//.test(location[0])) location = null;
+    }
+  }
+
+  locations.set(iseq, location);
+  return location;
+}
+
+/**
+ * `Proc#source_location` (`vendor/ruby/v3.3.11/proc.c:1382` `rb_proc_location`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbProcLocation(self: (...args: never[]) => unknown): [string, number] | null {
+  return iseqLocation(self);
+}
 
 /**
  * `iseq_location_setup` (`vendor/ruby/v3.3.11/iseq.c:550`): the `path` and

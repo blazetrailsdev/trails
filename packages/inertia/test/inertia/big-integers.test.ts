@@ -25,19 +25,19 @@ describe("InertiaRails::BigIntegers", () => {
   it("looks inside objects, including objects a custom as_json returns", () => {
     const big = 900719925474099988n;
     const author = new (class {
-      declare id: any;
-      constructor(id: any = null) {
+      declare id: unknown;
+      constructor(id: unknown = null) {
         this.id = id;
       }
     })(big);
     class Post {
-      declare id: any;
-      declare author: any;
-      constructor(id: any = null, author: any = null) {
+      declare id: unknown;
+      declare author: unknown;
+      constructor(id: unknown = null, author: unknown = null) {
         this.id = id;
         this.author = author;
       }
-      asJson(..._args: any[]) {
+      asJson(..._args: unknown[]) {
         return { id: this.id, author: this.author };
       }
     }

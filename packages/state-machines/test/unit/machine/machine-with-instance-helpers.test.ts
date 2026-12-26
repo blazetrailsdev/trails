@@ -5,6 +5,7 @@ import { Machine } from "@blazetrails/state-machines/machine";
 import { rbModDefineMethod, rbModToS } from "@blazetrails/ruby-compat/object";
 import { captureStderr, restoreStderr } from "../../support/stderr.js";
 import { classModule, include } from "@blazetrails/ruby-compat/include";
+import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 
 describe("MachineWithInstanceHelpersTest", () => {
   let klass: any;
@@ -55,8 +56,9 @@ describe("MachineWithInstanceHelpersTest", () => {
       const klass: any = newClass(superclass);
       const machine: any = new Machine(klass);
       machine.defineHelper("instance", "park", () => {});
+      const location = rbObjMethod(superclass.prototype, "park").sourceLocation()!.join(":");
       expect(stderr.string()).toEqual(
-        `Instance method "park" is already defined in ${rbModToS(superclass)}, use generic helper instead or set StateMachines::Machine.ignore_method_conflicts = true. Defining :state state machine on ${rbModToS(klass)}.\n`,
+        `Instance method "park" is already defined in ${rbModToS(superclass)} at ${location}, use generic helper instead or set StateMachines::Machine.ignore_method_conflicts = true. Defining :state state machine on ${rbModToS(klass)}.\n`,
       );
     } finally {
       restoreStderr();
@@ -79,8 +81,9 @@ describe("MachineWithInstanceHelpersTest", () => {
       const klass: any = newClass(superclass2);
       const machine: any = new Machine(klass);
       machine.defineHelper("instance", "park", () => {});
+      const location = rbObjMethod(superclass1.prototype, "park").sourceLocation()!.join(":");
       expect(stderr.string()).toEqual(
-        `Instance method "park" is already defined in ${rbModToS(superclass1)}, use generic helper instead or set StateMachines::Machine.ignore_method_conflicts = true. Defining :state state machine on ${rbModToS(klass)}.\n`,
+        `Instance method "park" is already defined in ${rbModToS(superclass1)} at ${location}, use generic helper instead or set StateMachines::Machine.ignore_method_conflicts = true. Defining :state state machine on ${rbModToS(klass)}.\n`,
       );
     } finally {
       restoreStderr();
@@ -105,8 +108,9 @@ describe("MachineWithInstanceHelpersTest", () => {
       };
       const machine: any = new Machine(klass);
       machine.defineHelper("instance", "park", () => {});
+      const location = rbObjMethod(mod.prototype, "park").sourceLocation()!.join(":");
       expect(stderr.string()).toEqual(
-        `Instance method "park" is already defined in ${rbModToS(mod)}, use generic helper instead or set StateMachines::Machine.ignore_method_conflicts = true. Defining :state state machine on ${rbModToS(klass)}.\n`,
+        `Instance method "park" is already defined in ${rbModToS(mod)} at ${location}, use generic helper instead or set StateMachines::Machine.ignore_method_conflicts = true. Defining :state state machine on ${rbModToS(klass)}.\n`,
       );
     } finally {
       restoreStderr();

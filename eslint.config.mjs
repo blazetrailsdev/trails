@@ -1334,14 +1334,6 @@ export default defineConfig(
     },
   },
 
-  // ── inertia ──
-  {
-    files: ["packages/inertia/test/**/*.ts"],
-    rules: {
-      "@typescript-eslint/no-explicit-any": "off",
-    },
-  },
-
   // ── rack ──
   {
     files: ["packages/rack/{lib,test}/**/*.ts"],

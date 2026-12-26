@@ -6,6 +6,7 @@ import { Exception } from "@blazetrails/ruby-compat/exception";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { b } from "@blazetrails/ruby-compat/string/b";
 import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { forceEncoding, isValidEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import type { Controller } from "../base-prop.js";
@@ -32,7 +33,6 @@ export class BodyCapture {
     "xml",
     "javascript",
   ]);
-  /** @internal */
   static readonly EMPTY: Body = Object.freeze({ status: "empty" });
 
   /** @internal */
@@ -91,7 +91,7 @@ export class BodyCapture {
 
   /** @internal */
   private rawRequestBody(): Body {
-    return this.jsonBody(forceEncoding(this._request.rawPost, Encoding.UTF_8), (decoded) =>
+    return this.jsonBody(b(this._request.rawPost ?? ""), (decoded) =>
       Redaction.redactWithLogFilters(decoded),
     );
   }

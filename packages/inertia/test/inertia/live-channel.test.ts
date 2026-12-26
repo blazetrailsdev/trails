@@ -18,14 +18,14 @@ describe("InertiaRails::LiveChannel", () => {
 
   async function subscribe(stream: string) {
     const connection = { identifiers: [] };
-    const channel = new (channelClass as any)(
-      connection,
+    const channel = new channelClass(
+      connection as never,
       "id",
       new HashWithIndifferentAccess({ stream }),
     );
-    vi.spyOn(channel, "streamFrom").mockReturnValue(null);
-    vi.spyOn(channel, "reject").mockReturnValue(null);
-    await channel.subscribed();
+    vi.spyOn(channel, "streamFrom").mockResolvedValue(undefined);
+    vi.spyOn(channel, "reject").mockReturnValue(true);
+    await channel["subscribed"]();
     return channel;
   }
 
@@ -33,13 +33,13 @@ describe("InertiaRails::LiveChannel", () => {
     const channel = await subscribe(LiveStream.signed("inertia:feed"));
 
     expect(channel.streamFrom).toHaveBeenCalledWith("inertia:feed");
-    expect(channel.reject).not.toHaveBeenCalled();
+    expect(channel["reject"]).not.toHaveBeenCalled();
   });
 
   it("rejects a stream it did not sign", async () => {
     const channel = await subscribe("inertia:feed");
 
-    expect(channel.reject).toHaveBeenCalled();
+    expect(channel["reject"]).toHaveBeenCalled();
     expect(channel.streamFrom).not.toHaveBeenCalled();
   });
 });

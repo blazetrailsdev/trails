@@ -1,6 +1,7 @@
 import { InertiaRails } from "@blazetrails/inertia";
 import { ViteAssets } from "@blazetrails/vite-assets";
 
+await ViteAssets.prewarmConfig();
 const digest = await ViteAssets.digest();
 
 InertiaRails.configure((config) => {

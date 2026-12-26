@@ -258,7 +258,9 @@ export class PropsResolver {
       case "array":
         return this.resolveArray(value as unknown[]);
       default:
-        return isThenable(value) ? this.resolveValue(await value) : value;
+        return typeof (value as { then?: unknown } | null | undefined)?.then === "function"
+          ? this.resolveValue(await value)
+          : value;
     }
   }
 
@@ -394,7 +396,11 @@ export class PropsResolver {
         if (v !== null && !PLAIN_CLASSES.has(typeof v) && this.isNeedsTransform(v)) return true;
       }
     } else {
-      return value instanceof BaseProp || rbObjIsProc(value) || isThenable(value);
+      return (
+        value instanceof BaseProp ||
+        rbObjIsProc(value) ||
+        typeof (value as { then?: unknown } | null | undefined)?.then === "function"
+      );
     }
     return false;
   }
@@ -497,12 +503,3 @@ export class PropsResolver {
   }
 }
 InertiaRails.PropsResolver = PropsResolver;
-
-/** @noRailsEquivalent PERMANENT */
-function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (
-    (typeof value === "object" || typeof value === "function") &&
-    value !== null &&
-    typeof (value as { then?: unknown }).then === "function"
-  );
-}

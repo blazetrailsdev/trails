@@ -7,7 +7,7 @@ describe("conditional GET variant split", () => {
   beforeEach(() => {
     t = integrationSession();
   });
-  async function getEtag(path: any, headers: any = {}) {
+  async function getEtag(path: string, headers: Record<string, unknown> = {}) {
     await t.get(path, { headers: headers });
     return t.response.headers.get("ETag");
   }

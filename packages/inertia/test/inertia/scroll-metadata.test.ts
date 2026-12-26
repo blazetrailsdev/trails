@@ -281,10 +281,10 @@ describe("InertiaRails::ScrollMetadata", () => {
 
   describe("adapter precedence", () => {
     it("tries adapters in registration order", async () => {
-      vi.spyOn(ScrollMetadata.KaminariAdapter.prototype as any, "isMatch").mockReturnValue(true);
-      vi.spyOn(ScrollMetadata.PagyAdapter.prototype as any, "isMatch").mockReturnValue(true);
-      vi.spyOn(ScrollMetadata.HashAdapter.prototype as any, "isMatch").mockReturnValue(true);
-      vi.spyOn(ScrollMetadata.KaminariAdapter.prototype as any, "call").mockReturnValue({
+      vi.spyOn(ScrollMetadata.KaminariAdapter.prototype, "isMatch").mockReturnValue(true);
+      vi.spyOn(ScrollMetadata.PagyAdapter.prototype, "isMatch").mockReturnValue(true);
+      vi.spyOn(ScrollMetadata.HashAdapter.prototype, "isMatch").mockReturnValue(true);
+      vi.spyOn(ScrollMetadata.KaminariAdapter.prototype, "call").mockResolvedValue({
         pageName: "kaminari",
         previousPage: null,
         nextPage: null,

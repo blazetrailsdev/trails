@@ -1,15 +1,16 @@
+import type { Json } from "../../test-helper.js";
 import { describe, expect, it } from "vitest";
 import "../../test-helper.js";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { InertiaRails, PropEvaluator, PropsResolver } from "../../../lib/index.js";
 
 describe("InertiaRails::PropsResolver::DottedKeys", () => {
-  function expand(props: Record<string, unknown>): any {
-    return new PropsResolver.DottedKeys(props).expand();
+  function expand(props: Record<string, unknown>): Json {
+    return new PropsResolver.DottedKeys(props).expand() as unknown as Json;
   }
 
-  async function evaluate(value: any, controller: any = {}) {
-    return await new PropEvaluator(controller).call(value);
+  async function evaluate(value: unknown, controller: object = {}) {
+    return await new PropEvaluator(controller as never).call(value);
   }
 
   describe("props without dotted keys", () => {

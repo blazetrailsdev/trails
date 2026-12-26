@@ -1,3 +1,5 @@
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+
 export interface InertiaRequest {
   isInertia(): boolean;
   isInertiaPartial(): boolean;
@@ -24,11 +26,8 @@ export const InertiaRequest = {
   },
 
   inertiaPrecognitiveValidateOnly(this: InertiaRequestHost): string[] | null {
-    return (
-      (this.headers.get("Precognition-Validate-Only") as string | null | undefined)
-        ?.split(",")
-        .map((key) => key.trim()) ?? null
-    );
+    const keys = this.headers.get("Precognition-Validate-Only") as string | null | undefined;
+    return keys == null ? null : stringSplit(keys, ",").map((key) => key.trim());
   },
 };
 

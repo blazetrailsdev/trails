@@ -1,3 +1,6 @@
+import type { Source } from "../../lib/devtools/source-locator.js";
+import type { RackResponse } from "@blazetrails/rack";
+import type { Json } from "../test-helper.js";
 import { utimesSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Config } from "../../lib/devtools/config.js";
@@ -29,19 +32,17 @@ import { Trails } from "@blazetrails/trailties";
 describe("InertiaRails DevTools", () => {
   const devtools = () => InertiaRails.configuration().devtools;
 
-  async function entries(): Promise<any[]> {
-    return Devtools.store().list();
+  async function entries(): Promise<Json[]> {
+    return Devtools.store().list() as unknown as Json[];
   }
 
-  async function entry(): Promise<any> {
-    return Devtools.store().read((await entries())[0].id);
+  async function entry(): Promise<Json> {
+    return Devtools.store().read(String((await entries())[0].id)) as unknown as Json;
   }
 
   function inDevelopment() {
     devtools().authorize = null;
-    return vi
-      .spyOn(Trails as any, "env", "get")
-      .mockReturnValue(new EnvironmentInquirer("development"));
+    return vi.spyOn(Trails, "env", "get").mockReturnValue(new EnvironmentInquirer("development"));
   }
 
   describe("when disabled", () => {
@@ -119,11 +120,17 @@ describe("InertiaRails DevTools", () => {
         inDevelopment();
         const locations = ["/next#section", "/callback#access_token=fragment-secret&state=public"];
         for (const header of ["location", "x-inertia-location"]) {
-          const app = (_env: unknown): any => [302, { [header]: locations }, []];
+          const app = async (_env: unknown): Promise<RackResponse> => [
+            302,
+            { [header]: locations },
+            [],
+          ];
           const [, headers] = (await new Devtools.Middleware(app).call(
             MockRequest.envFor("/old"),
-          )) as any;
-          const entry: any = await Devtools.store().read(headers["x-inertia-devtools-id"]);
+          )) as never as [number, Record<string, string>];
+          const entry = (await Devtools.store().read(
+            headers["x-inertia-devtools-id"],
+          )) as unknown as Json;
           expect(headers[header]).toEqual(locations);
           expect(entry.http.responseHeaders[header]).toBe("/next#section, /callback#[REDACTED]");
           expect(entry.__meta.redirectLocation).toBe("/next#section, /callback#[REDACTED]");
@@ -222,7 +229,7 @@ describe("InertiaRails DevTools", () => {
       const recorded: Record<string, string> = {};
       for (const [type, headers] of Object.entries(requests)) {
         await t.get(t.devtoolsPropsPath(), { headers });
-        recorded[type] = (await entries())[0].requestType;
+        recorded[type] = String((await entries())[0].requestType);
       }
       await t.get(t.devtoolsPlainPath());
       expect(recorded).toEqual(
@@ -398,7 +405,7 @@ describe("InertiaRails DevTools", () => {
         const t = integrationSession();
 
         await t.get(t.sharePath());
-        const source = (await entry()).props.position.shareSource;
+        const source = (await entry()).props.position.shareSource as unknown as Source;
         expect(source.file).toEndWith("inertia-share-test-controller.ts");
         expect(File.readlines(source.file)[source.line - 1]).toContain("position:");
       });
@@ -439,7 +446,7 @@ describe("InertiaRails DevTools", () => {
       it("links to the render call when a serializer fails to say where its props are", async () => {
         const t = integrationSession();
 
-        vi.spyOn(Devtools as any, "report").mockReturnValue(null);
+        vi.spyOn(Devtools, "report").mockImplementation(() => {});
         await t.get(t.brokenSerializerPropsPath(), { headers: { "X-Inertia": true } });
         const recorded = await entry();
         expect(parsedBody(t).props).toInclude({ count: 1 });
@@ -451,7 +458,7 @@ describe("InertiaRails DevTools", () => {
         const t = integrationSession();
 
         await t.get(t.devtoolsImplicitPath(), { headers: { "X-Inertia": true } });
-        const source = (await entry()).renderSource;
+        const source = (await entry()).renderSource as unknown as Source;
         expect(source.file).toEndWith("inertia-devtools-implicit-controller.ts");
         const viteWrapperLines = 1;
         const definition = "show(";
@@ -469,7 +476,7 @@ describe("InertiaRails DevTools", () => {
           });
           return await entry();
         })();
-        const source = recorded.props.name.renderSource;
+        const source = recorded.props.name.renderSource as unknown as Source;
         expect(source.file).toEndWith("inertia-devtools-test-controller.ts");
         expect(File.readlines(source.file)[source.line - 1]).toContain("name:");
       });
@@ -537,7 +544,7 @@ describe("InertiaRails DevTools", () => {
         const t = integrationSession();
 
         await t.get(t.inertiaRoutePath(), { headers: { "X-Inertia": true } });
-        const source = (await entry()).renderSource;
+        const source = (await entry()).renderSource as unknown as Source;
         expect(source.file.replace(/\?\d+$/, "")).toEndWith("config/routes.ts");
         const definition = "this.inertia({ inertia_route:";
         expect(File.readlines(source.file.replace(/\?\d+$/, ""))[source.line - 1]).toContain(
@@ -573,7 +580,7 @@ describe("InertiaRails DevTools", () => {
       it("records a cached prop as its redacted data on a cache miss and on a cache hit", async () => {
         const t = integrationSession();
 
-        vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(new MemoryStore());
+        vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(new MemoryStore());
         {
           for (let i = 0; i < 2; i++) {
             await t.get(t.devtoolsCachedPath());
@@ -781,7 +788,7 @@ describe("InertiaRails DevTools", () => {
       it("drops the entry, not the response, when a body holds a number JSON cannot write", async () => {
         const t = integrationSession();
 
-        vi.spyOn(Devtools as any, "report").mockReturnValue(null);
+        vi.spyOn(Devtools, "report").mockImplementation(() => {});
         await t.post(t.devtoolsCreatePath(), {
           params: '{"amount":1e400}',
           headers: { "X-Inertia": true, CONTENT_TYPE: "application/json" },
@@ -805,11 +812,17 @@ describe("InertiaRails DevTools", () => {
 
       it("records a redirect whose location is not valid UTF-8", async () => {
         inDevelopment();
-        const app = (_env: unknown): any => [302, { location: "/next\xFF" }, []];
+        const app = async (_env: unknown): Promise<RackResponse> => [
+          302,
+          { location: "/next\xFF" },
+          [],
+        ];
         const [, headers] = (await new Devtools.Middleware(app).call(
           MockRequest.envFor("/old"),
-        )) as any;
-        const recorded: any = await Devtools.store().read(headers["x-inertia-devtools-id"]);
+        )) as never as [number, Record<string, string>];
+        const recorded = (await Devtools.store().read(
+          headers["x-inertia-devtools-id"],
+        )) as unknown as Json;
         expect(recorded.__meta.redirectLocation).toBe("/next�");
       });
 
@@ -839,7 +852,7 @@ describe("InertiaRails DevTools", () => {
         const t = integrationSession();
 
         devtools().authorize = () => false;
-        vi.spyOn(Devtools.SourceLocator as any, "keySources");
+        vi.spyOn(Devtools.SourceLocator, "keySources");
         await t.get(t.sharePath());
         expect(Devtools.SourceLocator.keySources).not.toHaveBeenCalled();
       });
@@ -860,7 +873,7 @@ describe("InertiaRails DevTools", () => {
       it("records nothing when it raises, and keeps the response", async () => {
         const t = integrationSession();
 
-        vi.spyOn(Devtools as any, "report").mockReturnValue(null);
+        vi.spyOn(Devtools, "report").mockImplementation(() => {});
         devtools().authorize = () => {
           throw new RuntimeError("gate");
         };
@@ -924,12 +937,12 @@ describe("InertiaRails DevTools", () => {
         await t.get(t.devtoolsPropsPath());
         await t.get(t.devtoolsPlainPath());
         await t.get("/_inertia/devtools/entries");
-        const listed = parsedBody(t);
+        const listed = parsedBody<Json[]>(t);
         expect(listed.length).toBe(2);
         expect(listed[0].requestType).toBe("http");
-        expect(listed.map((item: any) => item.id)).toEqual(
+        expect(listed.map((item) => item.id)).toEqual(
           listed
-            .map((item: any) => item.id)
+            .map((item) => item.id)
             .sort()
             .reverse(),
         );
@@ -945,7 +958,7 @@ describe("InertiaRails DevTools", () => {
           [{ exclude: "http" }, ["initial"]],
         ] as const) {
           await t.get("/_inertia/devtools/entries", { params });
-          expect(parsedBody(t).map((item: any) => item.requestType)).toEqual(types);
+          expect(parsedBody<Json[]>(t).map((item) => item.requestType)).toEqual(types);
         }
       });
 
@@ -1013,10 +1026,10 @@ describe("InertiaRails DevTools", () => {
       it("keeps its routes out of the app route listing", async () => {
         const t = integrationSession();
         await t.get(t.devtoolsPropsPath());
-        const routes = [...Trails.application!.routes().routes()].filter((route: any) =>
+        const routes = [...Trails.application!.routes().routes()].filter((route) =>
           String(route.path.spec).startsWith("/_inertia"),
         );
-        expect(routes.map((route: any) => route.internal)).toEqual([true, true]);
+        expect(routes.map((route) => route.internal)).toEqual([true, true]);
       });
 
       it("serves an app without session middleware", async () => {
@@ -1126,7 +1139,7 @@ describe("InertiaRails DevTools", () => {
           const id = t.response.headers.get("x-inertia-devtools-id");
           expect(t.response.status).toBe(500);
           expect(id).toMatch(Devtools.EntryStore.ID_FORMAT);
-          const { __meta: meta, http } = (await Devtools.store().read(id!)) as any;
+          const { __meta: meta, http } = (await Devtools.store().read(id!)) as unknown as Json;
           expect({ ...meta, ...http }).toInclude({
             status: 500,
             requestType: "http",
@@ -1140,9 +1153,16 @@ describe("InertiaRails DevTools", () => {
 
     it("emits an empty route object when no Rails route handled the response", async () => {
       inDevelopment();
-      const app = (_env: unknown): any => [401, { "content-type": "text/plain" }, ["blocked"]];
+      const app = async (_env: unknown): Promise<RackResponse> => [
+        401,
+        { "content-type": "text/plain" },
+        ["blocked"],
+      ];
       const env = MockRequest.envFor("/blocked");
-      const [, headers] = (await new Devtools.Middleware(app).call(env)) as any;
+      const [, headers] = (await new Devtools.Middleware(app).call(env)) as never as [
+        number,
+        Record<string, string>,
+      ];
       const id = headers["x-inertia-devtools-id"];
       expect((await Devtools.store().read(id))!.route).toEqual({
         name: null,
@@ -1153,22 +1173,29 @@ describe("InertiaRails DevTools", () => {
 
     it("records a path that only starts like the read API", async () => {
       inDevelopment();
-      const app = (_env: unknown): any => [404, { "content-type": "text/plain" }, ["missing"]];
+      const app = async (_env: unknown): Promise<RackResponse> => [
+        404,
+        { "content-type": "text/plain" },
+        ["missing"],
+      ];
       const env = MockRequest.envFor("/_inertia/devtoolsx");
-      const [, headers] = (await new Devtools.Middleware(app).call(env)) as any;
+      const [, headers] = (await new Devtools.Middleware(app).call(env)) as never as [
+        number,
+        Record<string, string>,
+      ];
       expect(headers).toHaveKey("x-inertia-devtools-id");
     });
 
     it("skips a response whose headers a Rack app froze", async () => {
       inDevelopment();
-      const app = (_env: unknown): any => [
+      const app = async (_env: unknown): Promise<RackResponse> => [
         200,
         Object.freeze({ "content-type": "text/plain" }),
         ["ok"],
       ];
       const [, headers] = (await new Devtools.Middleware(app).call(
         MockRequest.envFor("/frozen"),
-      )) as any;
+      )) as never as [number, Record<string, string>];
       expect(headers).not.toHaveKey("x-inertia-devtools-id");
       expect(await entries()).toBeEmpty();
     });
@@ -1176,7 +1203,7 @@ describe("InertiaRails DevTools", () => {
     it("never breaks the response when recording fails", async () => {
       const t = integrationSession();
 
-      vi.spyOn(Devtools.EntryBuilder.prototype as any, "build").mockImplementation(() => {
+      vi.spyOn(Devtools.EntryBuilder.prototype, "build").mockImplementation(() => {
         throw new RuntimeError("boom");
       });
       await t.get(t.devtoolsPropsPath());

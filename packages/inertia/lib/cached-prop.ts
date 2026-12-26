@@ -1,6 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
-import { prepend, type Included } from "@blazetrails/ruby-compat/include";
+import { include, prepend, type Included } from "@blazetrails/ruby-compat/include";
 import { BaseProp, type PropBlock, type PropOptions } from "./base-prop.js";
 import { LiveStream } from "./live-stream.js";
 import { PropCacheable, type CacheableState } from "./prop-cacheable.js";
@@ -16,7 +16,7 @@ export interface CachedProp<T = unknown>
 
 export class CachedProp<T = unknown> extends BaseProp<T> {
   static {
-    prepend(this, PropCacheable);
+    include(this, PropCacheable);
     prepend(this, PropLiveable);
   }
 

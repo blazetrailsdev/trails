@@ -16,13 +16,17 @@ afterEach(() => {
 
 export const app = Trails.application!;
 
+export interface Json {
+  [key: string]: Json;
+}
+
 export type Session = IntegrationTest &
   UrlHelpers & {
     setupSubscriptions(): void;
     teardownSubscriptions(): void;
     refuteTemplate(options: string): void;
-    inertia(): any;
-    expectInertia(): Assertion<void, any>;
+    inertia(): Json;
+    expectInertia(): Assertion<void, unknown>;
     inertiaReloadOnly(...props: string[]): Promise<unknown>;
     inertiaReloadExcept(...props: string[]): Promise<unknown>;
     inertiaLoadDeferredProps(group?: string): Promise<unknown>;
@@ -44,6 +48,6 @@ export function integrationSession(): Session {
   return t;
 }
 
-export function parsedBody(t: IntegrationTest): any {
-  return JSON.parse(t.response.body);
+export function parsedBody<T = Json>(t: IntegrationTest): T {
+  return JSON.parse(t.response.body) as T;
 }

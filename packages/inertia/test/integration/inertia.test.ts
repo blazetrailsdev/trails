@@ -1,3 +1,4 @@
+import type { Json } from "../test-helper.js";
 import { DEFAULT_BEHAVIORS, isPresent } from "@blazetrails/activesupport";
 import { IntegrationTest } from "@blazetrails/actionpack/testing";
 import { Trails } from "@blazetrails/trailties";
@@ -13,7 +14,7 @@ await import("../../lib/minitest.js");
 
 class InertiaMinitestTest extends IntegrationTest {}
 interface InertiaMinitestTest extends UrlHelpers, InertiaAssertions {
-  inertia(): any;
+  inertia(): Json;
   inertiaReloadOnly(...props: string[]): Promise<unknown>;
   inertiaReloadExcept(...props: string[]): Promise<unknown>;
   inertiaLoadDeferredProps(group?: string): Promise<unknown>;
@@ -238,7 +239,9 @@ describe("InertiaMinitestTest", () => {
 
   it("assert_inertia_scroll_props checks a single metadata field via block form", async () => {
     await t.get(t.scrollTestPath());
-    t.assertInertiaScrollProps((scrollProps: any) => scrollProps.users.nextPage === 2);
+    t.assertInertiaScrollProps(
+      (scrollProps: { users?: { nextPage?: unknown } }) => scrollProps.users?.nextPage === 2,
+    );
   });
 
   it("assert_inertia_scroll_props_equal works with exact match", async () => {
@@ -255,7 +258,7 @@ describe("InertiaMinitestTest", () => {
 
   it("inertia.scroll_props returns scroll props directly", async () => {
     await t.get(t.scrollTestPath());
-    expect(t.inertia().scrollProps.users.currentPage).toBe(1);
+    expect(t.inertia().scrollProps.users?.currentPage).toBe(1);
   });
 
   it("assert_inertia_once_props works with partial match", async () => {
@@ -280,7 +283,9 @@ describe("InertiaMinitestTest", () => {
 
   it("assert_inertia_live_props works with a block", async () => {
     await t.get(t.livePropsPath());
-    t.assertInertiaLiveProps((liveProps: any) => liveProps.visitors.throttle === 4000);
+    t.assertInertiaLiveProps(
+      (liveProps: { visitors?: { throttle?: unknown } }) => liveProps.visitors?.throttle === 4000,
+    );
   });
 
   it("assert_no_inertia_live_prop works for a regular prop", async () => {
@@ -290,7 +295,7 @@ describe("InertiaMinitestTest", () => {
 
   it("inertia.live_props returns live props directly", async () => {
     await t.get(t.livePropsPath());
-    expect(t.inertia().liveProps.visitors.throttle).toBe(4000);
+    expect(t.inertia().liveProps.visitors?.throttle).toBe(4000);
   });
 
   it("inertia_reload_only reloads only specified props", async () => {
@@ -390,39 +395,41 @@ describe("InertiaMinitestTest", () => {
 
   it("assert_inertia_props works with block", async () => {
     await t.get(t.propsPath());
-    t.assertInertiaProps((props: any) => props.name === "Brandon" && props.sport === "hockey");
+    t.assertInertiaProps(
+      (props: Record<string, unknown>) => props.name === "Brandon" && props.sport === "hockey",
+    );
   });
 
   it("assert_inertia_props block fails when block returns false", async () => {
     await t.get(t.propsPath());
-    expect(() => t.assertInertiaProps((props: any) => props.name === "Wrong")).toThrow(
-      /props block validation failed/,
-    );
+    expect(() =>
+      t.assertInertiaProps((props: Record<string, unknown>) => props.name === "Wrong"),
+    ).toThrow(/props block validation failed/);
   });
 
   it("refute_inertia_props works with block", async () => {
     await t.get(t.propsPath());
-    t.refuteInertiaProps((props: any) => props.name === "NotBrandon");
+    t.refuteInertiaProps((props: Record<string, unknown>) => props.name === "NotBrandon");
   });
 
   it("assert_inertia_view_data works with block", async () => {
     await t.get(t.viewDataPath());
-    t.assertInertiaViewData((viewData: any) => viewData.name === "Brian");
+    t.assertInertiaViewData((viewData: Record<string, unknown>) => viewData.name === "Brian");
   });
 
   it("refute_inertia_view_data works with block", async () => {
     await t.get(t.viewDataPath());
-    t.refuteInertiaViewData((viewData: any) => viewData.name === "NotBrian");
+    t.refuteInertiaViewData((viewData: Record<string, unknown>) => viewData.name === "NotBrian");
   });
 
   it("assert_inertia_flash works with block", async () => {
     await t.get(t.renderWithInertiaFlashMethodPath());
-    t.assertInertiaFlash((flash: any) => flash.success === "Item saved!");
+    t.assertInertiaFlash((flash: Record<string, unknown>) => flash.success === "Item saved!");
   });
 
   it("refute_inertia_flash works with block", async () => {
     await t.get(t.renderWithInertiaFlashMethodPath());
-    t.refuteInertiaFlash((flash: any) => isPresent(flash.nonexistent));
+    t.refuteInertiaFlash((flash: Record<string, unknown>) => isPresent(flash.nonexistent));
   });
 
   it("assert_no_inertia_props (plural, deprecated) still works but emits deprecation warning", async () => {

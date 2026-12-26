@@ -10,7 +10,7 @@ describe("InertiaRails::CachedProp", () => {
   describe("InertiaRails.cache(key) { block }", () => {
     it("caches the block result and returns RawJson", async () => {
       const cacheStore = new MemoryStore();
-      vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+      vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
       let callCount = 0;
       const prop = InertiaRails.cache("stats", () => {
         callCount += 1;
@@ -31,7 +31,7 @@ describe("InertiaRails::CachedProp", () => {
   describe("InertiaRails.cache(key) { serializer }", () => {
     it("caches what the serializer returns, not its instance variables", async () => {
       const cacheStore = new MemoryStore();
-      vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+      vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
       const user = new (class {
         secret = "hunter2";
         toInertia() {
@@ -55,7 +55,7 @@ describe("InertiaRails::CachedProp", () => {
 
     it("evaluates closures and prop types the serializer returns, since the value is replayed to every visit", async () => {
       const cacheStore = new MemoryStore();
-      vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+      vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
       const course = {
         toInertia() {
           return { title: () => "Ruby", students: InertiaRails.optional(() => 12) };
@@ -70,7 +70,7 @@ describe("InertiaRails::CachedProp", () => {
 
     it("ignores entries cached before serializers were resolved", async () => {
       const cacheStore = new MemoryStore();
-      vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+      vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
       await cacheStore.write("inertia_rails/user", '{"secret":"hunter2"}');
       const controller = mimicController();
       const result = await InertiaRails.cache("user", () => ({ name: "Jonathan" })).call(
@@ -83,7 +83,7 @@ describe("InertiaRails::CachedProp", () => {
   describe("InertiaRails.cache(key, expires_in: ...) { block }", () => {
     it("accepts positional key with keyword options", async () => {
       const cacheStore = new MemoryStore();
-      vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+      vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
       const prop = InertiaRails.cache("stats", { expiresIn: seconds(1) }, () => "value");
       const controller = mimicController();
       await prop.call(controller);
@@ -94,7 +94,7 @@ describe("InertiaRails::CachedProp", () => {
   describe("InertiaRails.cache(ar_object) { block }", () => {
     it("derives key from cache_key_with_version", async () => {
       const cacheStore = new MemoryStore();
-      vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+      vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
       const arObject = { cacheKeyWithVersion: () => "posts/1-20260410" };
       const prop = InertiaRails.cache(arObject, () => ({ title: "Hello" }));
       const controller = mimicController();
@@ -108,7 +108,7 @@ describe("InertiaRails::CachedProp", () => {
   describe("InertiaRails.cache(ar_object, expires_in: ...) { block }", () => {
     it("accepts AR object with keyword options", async () => {
       const cacheStore = new MemoryStore();
-      vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+      vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
       const arObject = { cacheKeyWithVersion: () => "posts/1-20260410" };
       const prop = InertiaRails.cache(arObject, { expiresIn: seconds(1) }, () => "value");
       const controller = mimicController();

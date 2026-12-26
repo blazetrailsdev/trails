@@ -52,7 +52,7 @@ export class SSRRenderer {
       }
     } catch (e) {
       if (!(e instanceof SSRError)) throw e;
-      return this.handleError(e);
+      return await this.handleError(e);
     }
   }
 
@@ -110,11 +110,11 @@ export class SSRRenderer {
   }
 
   /** @internal */
-  private handleError(error: SSRError): null {
+  private async handleError(error: SSRError): Promise<null> {
     Trails.logger!.error(`[inertia-rails] SSR render failed: ${error.message}`);
 
     if (this._configuration.onSsrError) {
-      this._configuration.onSsrError(error, this._page as unknown as Record<string, unknown>);
+      await this._configuration.onSsrError(error, this._page as unknown as Record<string, unknown>);
     } else if (!rtest(this._configuration.ssrRaiseOnError)) {
       this.reportError(error);
     }

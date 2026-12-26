@@ -5,6 +5,7 @@ import { Exception } from "@blazetrails/ruby-compat/exception";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { URI } from "@blazetrails/ruby-compat/uri";
 import { Trails } from "@blazetrails/trailties";
 import { InertiaRails } from "../namespaces.js";
@@ -52,9 +53,9 @@ export function redactHeaders(headers: Record<string, unknown>): Record<string, 
 
 export function redactUrl(url: string): string {
   try {
-    let [base, fragment] = splitOnce(url, "#");
-    const parts = splitOnce(base, "?");
-    const path = parts[0];
+    let [base, fragment] = stringSplit(url, "#", 2);
+    const parts = stringSplit(base, "?", 2);
+    const path = parts[0] ?? "";
     let query = parts[1];
     if ((query ?? "") === "" && (fragment ?? "") === "") return url;
 
@@ -71,15 +72,9 @@ export function redactUrl(url: string): string {
   }
 }
 
-/** @noRailsEquivalent PERMANENT */
-function splitOnce(string: string, separator: string): [string, string | undefined] {
-  const index = string.indexOf(separator);
-  return index === -1 ? [string, undefined] : [string.slice(0, index), string.slice(index + 1)];
-}
-
 /** @internal */
 export function isSensitivePair(pair: string, filter: ParameterFilter): boolean {
-  const [key, value] = splitOnce(pair, "=");
+  const [key, value] = stringSplit(pair, "=", 2);
   return value != null && isSensitiveQueryKey(URI.decodeWwwFormComponent(key), filter);
 }
 

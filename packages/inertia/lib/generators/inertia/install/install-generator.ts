@@ -124,10 +124,16 @@ export class InstallGenerator extends Base {
   /** @internal */
   private _framework?: string;
 
+  /** @missingRailsCall install_vite? — PERMANENT */
   async install(): Promise<void> {
     this.say("Installing Inertia's Trails adapter");
 
     if (!(await this.isRubyViteInstalled())) this.installVite();
+    await this.gsubFile(
+      this.viteConfigPath()!,
+      /plugins: \[([^\n]+)\](?=,?$)/m,
+      "plugins: [\n    \\1,\n  ]",
+    );
 
     if (await this.isTypescript()) await this.installTypescript();
 
@@ -319,11 +325,8 @@ export class InstallGenerator extends Base {
     });
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  private async undeclaredTypescript(packages: string[]): Promise<string[]> {
+  /** @noRailsEquivalent PERMANENT */
+  async undeclaredTypescript(packages: string[]): Promise<string[]> {
     const { dependencies, devDependencies } = JSON.parse(
       File.read(this.filePath("package.json")),
     ) as { dependencies?: object; devDependencies?: object };
@@ -331,11 +334,8 @@ export class InstallGenerator extends Base {
     return packages.filter((name) => !/^typescript(@|$)/.test(name));
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  private async excludePagesFromServer(): Promise<void> {
+  /** @noRailsEquivalent PERMANENT */
+  async excludePagesFromServer(): Promise<void> {
     const path = this.filePath("tsconfig.json");
     const source = await File.readAsync(path);
     if (source.includes(`"${this.jsDestinationPath()}"`)) return;
@@ -463,7 +463,9 @@ export class InstallGenerator extends Base {
   /** @internal */
   private async isGemInstalled(name: string): Promise<boolean> {
     const regex = new RegExp(`"(?:@rails/)?${name}"\\s*:`);
-    return regex.test(File.read(this.filePath("package.json")));
+    return (
+      (await this.isFile("package.json")) && regex.test(File.read(this.filePath("package.json")))
+    );
   }
 
   /** @internal */

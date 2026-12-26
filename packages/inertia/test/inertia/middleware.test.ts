@@ -1,3 +1,4 @@
+import type { RackResponse } from "@blazetrails/rack";
 import { describe, expect, it } from "vitest";
 import { Middleware } from "../../lib/index.js";
 import { integrationSession, parsedBody } from "../test-helper.js";
@@ -452,7 +453,7 @@ describe("InertiaRails::Middleware", () => {
         "content-length": "42",
         "set-cookie": "key=value",
       };
-      const app = (_env: unknown): any => [302, headers, body];
+      const app = async (_env: unknown): Promise<RackResponse> => [302, headers, body as never];
       const session = new (class {
         isLoaded() {
           return false;

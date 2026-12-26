@@ -1,3 +1,4 @@
+import { runInThisContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "../lib/argument-error.js";
 import {
@@ -15,6 +16,7 @@ import {
   rbObjMethod,
   rbObjMethods,
   rbProcArity,
+  rbProcLocation,
 } from "../lib/method.js";
 import { extend, rbObjClone, rbObjIsKindOf } from "../lib/include.js";
 import { NameError } from "../lib/name-error.js";
@@ -154,8 +156,9 @@ describe("rbCheckArity", () => {
 describe("Method#source_location", () => {
   class Located {
     here(): void {}
-    native(): void {}
+    declare native: typeof Array.prototype.map;
   }
+  Located.prototype.native = Array.prototype.map;
   iseqLocationSetup(Located.prototype.here, "located.ts", 12);
 
   it("answers the path and first line the body was set up with", () => {
@@ -164,6 +167,28 @@ describe("Method#source_location", () => {
 
   it("answers nil for a body with no location", () => {
     expect(rbObjMethod(new Located(), "native").sourceLocation()).toBeNull();
+  });
+
+  it("answers the path and first line the engine compiled the body from", () => {
+    const body = runInThisContext("\n\n(function () {})", { filename: "/app/compiled.js" });
+    expect(rbProcLocation(body)).toEqual(["/app/compiled.js", 3]);
+  });
+
+  it("reads the path and first line back through the source map", () => {
+    const map = btoa(JSON.stringify({ version: 3, sources: ["../lib/a.ts"], mappings: "AAIA" }));
+    const body = runInThisContext(
+      `(function () {})\n//# sourceMappingURL=data:application/json;base64,${map}`,
+      { filename: "/app/dist/a.js" },
+    );
+    expect(rbProcLocation(body)).toEqual(["/app/lib/a.ts", 5]);
+  });
+
+  it("answers nil for one of ruby-compat's own methods", () => {
+    expect(rbObjMethod(new Method(null, "x", () => 1), "arity").sourceLocation()).toBeNull();
+  });
+
+  it("answers a Proc's path and first line", () => {
+    expect(rbProcLocation(() => 1)![0]).toMatch(/method\.trails\.test\.ts$/);
   });
 });
 

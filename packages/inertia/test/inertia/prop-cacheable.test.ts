@@ -9,7 +9,7 @@ describe("InertiaRails::PropCacheable", () => {
   describe("#cached?", () => {
     it("defaults to false", () => {
       const cacheStore = new MemoryStore();
-      vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+      vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
       const propClass = DeferProp;
       const prop = new propClass(() => "value");
       expect(prop.isCached()).toBe(false);
@@ -17,7 +17,7 @@ describe("InertiaRails::PropCacheable", () => {
 
     it("returns true when cache is set with a string key", () => {
       const cacheStore = new MemoryStore();
-      vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+      vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
       const propClass = DeferProp;
       const prop = new propClass({ cache: "my_key" }, () => "value");
       expect(prop.isCached()).toBe(true);
@@ -25,7 +25,7 @@ describe("InertiaRails::PropCacheable", () => {
 
     it("returns true when cache is set with a hash key", () => {
       const cacheStore = new MemoryStore();
-      vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+      vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
       const propClass = DeferProp;
       const prop = new propClass({ cache: { key: "my_key", expiresIn: 5 } }, () => "value");
       expect(prop.isCached()).toBe(true);
@@ -33,7 +33,7 @@ describe("InertiaRails::PropCacheable", () => {
 
     it("raises ArgumentError when cache is a hash without :key", () => {
       const cacheStore = new MemoryStore();
-      vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+      vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
       const propClass = DeferProp;
       expect(() => {
         new propClass({ cache: { expiresIn: 5 } }, () => "value");
@@ -45,7 +45,7 @@ describe("InertiaRails::PropCacheable", () => {
     describe("without cache", () => {
       it("evaluates the block normally", async () => {
         const cacheStore = new MemoryStore();
-        vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+        vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
         const propClass = DeferProp;
         const prop = new propClass(() => "computed");
         const controller = mimicController();
@@ -56,7 +56,7 @@ describe("InertiaRails::PropCacheable", () => {
     describe("with cache: string key", () => {
       it("evaluates block on cache miss, caches, and returns RawJson", async () => {
         const cacheStore = new MemoryStore();
-        vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+        vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
         let callCount = 0;
         const propClass = DeferProp;
         const prop = new propClass({ cache: "test_key" }, () => {
@@ -75,7 +75,7 @@ describe("InertiaRails::PropCacheable", () => {
 
       it("returns RawJson on cache hit without evaluating block", async () => {
         const cacheStore = new MemoryStore();
-        vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+        vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
         await cacheStore.write("inertia_rails/@2/test_key", '{"items":[1,2,3]}');
         let callCount = 0;
         const propClass = DeferProp;
@@ -94,7 +94,7 @@ describe("InertiaRails::PropCacheable", () => {
     describe("with cache: array key", () => {
       it("derives cache key from array", async () => {
         const cacheStore = new MemoryStore();
-        vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+        vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
         const propClass = DeferProp;
         const prop = new propClass({ cache: ["stats", "user_1"] }, () => ({ count: 42 }));
         const controller = mimicController();
@@ -108,7 +108,7 @@ describe("InertiaRails::PropCacheable", () => {
     describe("with cache: hash (extended format)", () => {
       it("extracts key and passes options to cache store", async () => {
         const cacheStore = new MemoryStore();
-        vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+        vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
         const propClass = DeferProp;
         const prop = new propClass(
           { cache: { key: "test_key", expiresIn: seconds(1) } },
@@ -125,7 +125,7 @@ describe("InertiaRails::PropCacheable", () => {
     describe("with cache: AR-like object", () => {
       it("derives key from cache_key_with_version", async () => {
         const cacheStore = new MemoryStore();
-        vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+        vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
         const arObject = new (class {
           cacheKeyWithVersion() {
             return "users/1-20260410";
@@ -144,7 +144,7 @@ describe("InertiaRails::PropCacheable", () => {
     describe("cache does not interfere with other prop options", () => {
       it("preserves group option on DeferProp", () => {
         const cacheStore = new MemoryStore();
-        vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+        vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
         const propClass = DeferProp;
         const prop = new propClass({ cache: "key", group: "sidebar" }, () => "value");
         expect(prop.group).toBe("sidebar");
@@ -153,7 +153,7 @@ describe("InertiaRails::PropCacheable", () => {
 
       it("preserves once option on DeferProp", () => {
         const cacheStore = new MemoryStore();
-        vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+        vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
         const propClass = DeferProp;
         const prop = new propClass({ cache: "key", once: true }, () => "value");
         expect(prop.isOnce()).toBe(true);

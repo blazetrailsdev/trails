@@ -50,7 +50,7 @@ describe("InertiaRails::OnceProp", () => {
     describe("without expires_in", () => {
       it("is expected to be_nil", () => {
         const freezeTime = Time.current();
-        vi.spyOn(Time as any, "current").mockReturnValue(freezeTime);
+        vi.spyOn(Time, "current").mockReturnValue(freezeTime);
         const prop = new OnceProp(() => "value");
         expect(prop.expiresAt()).toBeNull();
       });
@@ -59,7 +59,7 @@ describe("InertiaRails::OnceProp", () => {
     describe("with Numeric (seconds)", () => {
       it("returns expiration timestamp in milliseconds", () => {
         const freezeTime = Time.current();
-        vi.spyOn(Time as any, "current").mockReturnValue(freezeTime);
+        vi.spyOn(Time, "current").mockReturnValue(freezeTime);
         const expected = Math.trunc((freezeTime.toF() + 3600) * 1000);
         const prop = new OnceProp({ expiresIn: 3600 }, () => "value");
         expect(prop.expiresAt()).toEqual(expected);
@@ -69,7 +69,7 @@ describe("InertiaRails::OnceProp", () => {
     describe("with ActiveSupport::Duration", () => {
       it("returns expiration timestamp in milliseconds", () => {
         const freezeTime = Time.current();
-        vi.spyOn(Time as any, "current").mockReturnValue(freezeTime);
+        vi.spyOn(Time, "current").mockReturnValue(freezeTime);
         const expected = Math.trunc(freezeTime.plus(hours(1)).toF() * 1000);
         const prop = new OnceProp({ expiresIn: hours(1) }, () => "value");
         expect(prop.expiresAt()).toEqual(expected);

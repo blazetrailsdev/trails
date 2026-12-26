@@ -1,3 +1,4 @@
+import type { Json } from "../test-helper.js";
 import { describe, expect, it, vi } from "vitest";
 import "../test-helper.js";
 import { InertiaRails, LiveStream, PropEvaluator, PropsResolver } from "../../lib/index.js";
@@ -9,13 +10,13 @@ describe("Live props", () => {
   async function resolve(
     props: Record<string, unknown>,
     { visit = {} }: { visit?: Record<string, unknown> } = {},
-  ): Promise<any> {
+  ): Promise<Json> {
     const evaluator = new PropEvaluator({} as never);
     const [resolvedProps, metadata] = await new PropsResolver(props, {
       evaluator,
       visit,
     }).resolve();
-    return { props: resolvedProps, ...metadata };
+    return { props: resolvedProps, ...metadata } as unknown as Json;
   }
 
   function resolvePartial(props: Record<string, unknown>, ...only: string[]) {
@@ -38,8 +39,8 @@ describe("Live props", () => {
 
     it("accepts `live:` on a cached prop, keeping it out of the cache options", async () => {
       const store = new MemoryStore();
-      vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(store);
-      vi.spyOn(store as any, "fetch");
+      vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(store);
+      vi.spyOn(store, "fetch");
       const page = await resolve({
         stats: InertiaRails.cache("stats", { live: "stats", throttle: 500 }, () => 1),
       });

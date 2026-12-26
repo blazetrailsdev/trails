@@ -3555,6 +3555,22 @@ describe(
       expect(m["Shapes"].map((x) => x.params.length)).toEqual([0, 0, 1, 1]);
     });
 
+    it("records a command-form `protected attr_accessor` as protected methods", () => {
+      const m = metaMethods(`
+      class C
+        protected attr_accessor :controller
+        protected attr_reader :options
+        def shown; end
+      end
+    `);
+      expect(m["C"].map((x) => [x.name, x.visibility])).toEqual([
+        ["controller", "protected"],
+        ["controller=", "protected"],
+        ["options", "protected"],
+        ["shown", "public"],
+      ]);
+    });
+
     it("records a command-form `private def` as a private method", () => {
       const m = metaMethods(`
       module Assertions

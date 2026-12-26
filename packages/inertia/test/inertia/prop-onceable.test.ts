@@ -78,7 +78,7 @@ describe("InertiaRails::PropOnceable", () => {
     describe("#expires_at", () => {
       it("returns nil without expires_in", () => {
         const freezeTime = Time.current();
-        vi.spyOn(Time as any, "current").mockReturnValue(freezeTime);
+        vi.spyOn(Time, "current").mockReturnValue(freezeTime);
         const propClass = DeferProp;
         const prop = new propClass({ once: true }, () => "value");
         expect(prop.expiresAt()).toBeNull();
@@ -86,7 +86,7 @@ describe("InertiaRails::PropOnceable", () => {
 
       it("returns expiration timestamp in milliseconds with expires_in", () => {
         const freezeTime = Time.current();
-        vi.spyOn(Time as any, "current").mockReturnValue(freezeTime);
+        vi.spyOn(Time, "current").mockReturnValue(freezeTime);
         const propClass = DeferProp;
         const prop = new propClass({ once: true, expiresIn: 3600 }, () => "value");
         const expected = Math.trunc((freezeTime.toF() + 3600) * 1000);

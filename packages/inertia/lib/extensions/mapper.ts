@@ -1,3 +1,4 @@
+import { ActionDispatch } from "@blazetrails/actionpack";
 import { isBlank } from "@blazetrails/activesupport";
 import type { RackApp, RackEnv } from "@blazetrails/rack";
 import { rbAutoloadLoad } from "@blazetrails/ruby-compat/variable";
@@ -6,9 +7,10 @@ import { InertiaRails } from "../namespaces.js";
 type RouteOptions = Record<string, unknown>;
 type Route = [path: string, component: string];
 
+/** @noRailsEquivalent PERMANENT */
 const ROUTE_OPTIONS = [
+  ...ActionDispatch.Routing.RouteSet.RESERVED_OPTIONS,
   "action",
-  "anchor",
   "as",
   "concerns",
   "constraints",
@@ -66,7 +68,9 @@ export function extractRoutes(this: MapperHost, args: string[], options: RouteOp
   const route = Object.keys(options)[0];
   const routes: Route[] = [[route, options[route] as string]];
   delete options[route];
-  for (const extra of Object.keys(options).filter((key) => !ROUTE_OPTIONS.includes(key))) {
+  for (const extra of Object.keys(options).filter(
+    (key) => typeof options[key] === "string" && !ROUTE_OPTIONS.includes(key),
+  )) {
     routes.push([extra, options[extra] as string]);
     delete options[extra];
   }

@@ -149,8 +149,8 @@ describe("rendering inertia views", () => {
     });
 
     describe("inertia route defaults", () => {
-      function routeDefaults(name: any) {
-        return [...Trails.application!.routes().routes()].find((route: any) => route.name === name)!
+      function routeDefaults(name: string) {
+        return [...Trails.application!.routes().routes()].find((route) => route.name === name)!
           .defaults;
       }
 
@@ -351,7 +351,7 @@ describe("rendering inertia views", () => {
     describe("when the app escapes JSON responses", () => {
       it("is expected to include escaped_name", async () => {
         vi.spyOn(
-          InertiaRenderTestController as any,
+          InertiaRenderTestController as unknown as { isEscapeJsonResponses: boolean },
           "isEscapeJsonResponses",
           "get",
         ).mockReturnValue(true);
@@ -364,7 +364,7 @@ describe("rendering inertia views", () => {
     describe("when the app does not escape JSON responses", () => {
       it("is expected to include '<b>Fish & Chips</b>'", async () => {
         vi.spyOn(
-          InertiaRenderTestController as any,
+          InertiaRenderTestController as unknown as { isEscapeJsonResponses: boolean },
           "isEscapeJsonResponses",
           "get",
         ).mockReturnValue(false);
@@ -374,7 +374,7 @@ describe("rendering inertia views", () => {
 
       it("is expected not to include escaped_name", async () => {
         vi.spyOn(
-          InertiaRenderTestController as any,
+          InertiaRenderTestController as unknown as { isEscapeJsonResponses: boolean },
           "isEscapeJsonResponses",
           "get",
         ).mockReturnValue(false);
@@ -1320,7 +1320,7 @@ describe("rendering inertia views", () => {
     describe("InertiaRails.cache in props", () => {
       it("includes cached prop value in response", async () => {
         const cacheStore = new MemoryStore();
-        vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+        vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
         const headers = { "X-Inertia": true };
         await t.get(t.cachedPropsPath(), { headers: headers });
         expect(parsedBody(t).props).toEqual({ name: "Brian", stats: { count: 42 } });
@@ -1328,7 +1328,7 @@ describe("rendering inertia views", () => {
 
       it("writes to cache store", async () => {
         const cacheStore = new MemoryStore();
-        vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+        vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
         const headers = { "X-Inertia": true };
         await t.get(t.cachedPropsPath(), { headers: headers });
         expect(await cacheStore.read("inertia_rails/@2/stats_key")).toEqual(
@@ -1338,7 +1338,7 @@ describe("rendering inertia views", () => {
 
       it("returns RawJson on second request", async () => {
         const cacheStore = new MemoryStore();
-        vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+        vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
         const headers = { "X-Inertia": true };
         await t.get(t.cachedPropsPath(), { headers: headers });
         await t.get(t.cachedPropsPath(), { headers: headers });
@@ -1347,10 +1347,10 @@ describe("rendering inertia views", () => {
 
       it("embeds the cached JSON without parsing it again on a cache hit", async () => {
         const cacheStore = new MemoryStore();
-        vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+        vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
         const headers = { "X-Inertia": true };
         await t.get(t.cachedPropsPath(), { headers: headers });
-        vi.spyOn(JSON as any, "parse");
+        vi.spyOn(JSON, "parse");
         await t.get(t.cachedPropsPath(), { headers: headers });
         expect(parsedBody(t).props.stats).toEqual({ count: 42 });
         expect(JSON.parse).not.toHaveBeenCalledWith(ActiveSupportJSON.encode({ count: 42 }));
@@ -1361,7 +1361,7 @@ describe("rendering inertia views", () => {
       describe("on first load", () => {
         it("excludes deferred prop from props", async () => {
           const cacheStore = new MemoryStore();
-          vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+          vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
           const headers = { "X-Inertia": true };
           await t.get(t.cachedDeferredPropsPath(), { headers: headers });
           expect(parsedBody(t).props).toEqual({ name: "Brian" });
@@ -1369,7 +1369,7 @@ describe("rendering inertia views", () => {
 
         it("includes deferredProps metadata", async () => {
           const cacheStore = new MemoryStore();
-          vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+          vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
           const headers = { "X-Inertia": true };
           await t.get(t.cachedDeferredPropsPath(), { headers: headers });
           expect(parsedBody(t).deferredProps).toEqual({ feed: ["feed"] });
@@ -1377,7 +1377,7 @@ describe("rendering inertia views", () => {
 
         it("does not write to cache on first load", async () => {
           const cacheStore = new MemoryStore();
-          vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+          vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
           const headers = { "X-Inertia": true };
           await t.get(t.cachedDeferredPropsPath(), { headers: headers });
           expect(await cacheStore.read("inertia_rails/@2/feed_key")).toBeNull();
@@ -1387,7 +1387,7 @@ describe("rendering inertia views", () => {
       describe("on partial reload (cache miss)", () => {
         it("evaluates block and returns fresh data", async () => {
           const cacheStore = new MemoryStore();
-          vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+          vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
           const headers = {
             "X-Inertia": true,
             "X-Inertia-Partial-Data": "feed",
@@ -1399,7 +1399,7 @@ describe("rendering inertia views", () => {
 
         it("writes result to cache", async () => {
           const cacheStore = new MemoryStore();
-          vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+          vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
           const headers = {
             "X-Inertia": true,
             "X-Inertia-Partial-Data": "feed",
@@ -1415,7 +1415,7 @@ describe("rendering inertia views", () => {
       describe("on partial reload (cache hit)", () => {
         it("returns cached data without evaluating block", async () => {
           const cacheStore = new MemoryStore();
-          vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+          vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
           await cacheStore.write("inertia_rails/@2/feed_key", '["cached_item"]');
           const headers = {
             "X-Inertia": true,
@@ -1432,7 +1432,7 @@ describe("rendering inertia views", () => {
       describe("on first load", () => {
         it("excludes optional prop from props", async () => {
           const cacheStore = new MemoryStore();
-          vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+          vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
           const headers = { "X-Inertia": true };
           await t.get(t.optionalCachedPropsPath(), { headers: headers });
           expect(parsedBody(t).props).toEqual({ regular: "regular prop" });
@@ -1440,7 +1440,7 @@ describe("rendering inertia views", () => {
 
         it("does not write to cache on first load", async () => {
           const cacheStore = new MemoryStore();
-          vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+          vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
           const headers = { "X-Inertia": true };
           await t.get(t.optionalCachedPropsPath(), { headers: headers });
           expect(await cacheStore.read("inertia_rails/@2/categories_key")).toBeNull();
@@ -1450,7 +1450,7 @@ describe("rendering inertia views", () => {
       describe("on partial reload (cache miss)", () => {
         it("evaluates block and returns data", async () => {
           const cacheStore = new MemoryStore();
-          vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+          vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
           const headers = {
             "X-Inertia": true,
             "X-Inertia-Partial-Data": "categories",
@@ -1462,7 +1462,7 @@ describe("rendering inertia views", () => {
 
         it("writes result to cache", async () => {
           const cacheStore = new MemoryStore();
-          vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+          vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
           const headers = {
             "X-Inertia": true,
             "X-Inertia-Partial-Data": "categories",
@@ -1478,7 +1478,7 @@ describe("rendering inertia views", () => {
       describe("on partial reload (cache hit)", () => {
         it("returns cached data without evaluating block", async () => {
           const cacheStore = new MemoryStore();
-          vi.spyOn(InertiaRails as any, "cacheStore").mockReturnValue(cacheStore);
+          vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(cacheStore);
           await cacheStore.write("inertia_rails/@2/categories_key", '["cached_cat"]');
           const headers = {
             "X-Inertia": true,

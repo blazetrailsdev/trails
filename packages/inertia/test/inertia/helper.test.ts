@@ -1,3 +1,4 @@
+import type { BaseHelpers } from "@blazetrails/actionpack";
 import { TestController } from "@blazetrails/actionview/test-case";
 import { Encoding } from "@blazetrails/activesupport/json/encoding";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -6,12 +7,14 @@ import "../test-helper.js";
 import { withInertiaConfig } from "../support/helper-module.js";
 import { htmlSafe, isHtmlSafe } from "@blazetrails/activesupport";
 
+const EMPTY_PAGE = { component: "Test", url: "/", version: null };
+
 describe("InertiaRails::Helper", () => {
   let controller: TestController;
-  let helper: any;
+  let helper: BaseHelpers & { tag(): { title(content: string): unknown } };
   beforeEach(async () => {
     controller = await TestController.new();
-    helper = controller.viewContext();
+    helper = controller.viewContext() as unknown as typeof helper;
   });
 
   describe("#inertia_rendering?", () => {
@@ -23,7 +26,7 @@ describe("InertiaRails::Helper", () => {
 
     describe("when rendering through Inertia", () => {
       it("returns true", async () => {
-        (controller as any)._inertiaRendering = true;
+        controller._inertiaRendering = true;
         expect(helper.isInertiaRendering()).toBe(true);
       });
     });
@@ -36,20 +39,20 @@ describe("InertiaRails::Helper", () => {
     });
 
     it("renders the SSR head instead of the block", async () => {
-      (controller as any)._inertiaSsrHead = htmlSafe("<title inertia>SSR</title>");
+      controller._inertiaSsrHead = htmlSafe("<title inertia>SSR</title>");
       const fallback = () => helper.tag().title("Fallback");
       expect(String(await helper.inertiaSsrHead(fallback))).toBe("<title inertia>SSR</title>");
     });
 
     it("skips the block when the SSR head is empty", async () => {
-      (controller as any)._inertiaSsrHead = htmlSafe("");
+      controller._inertiaSsrHead = htmlSafe("");
       const fallback = () => helper.tag().title("Fallback");
       expect(String(await helper.inertiaSsrHead(fallback))).toBe("");
     });
   });
 
   describe("#inertia_root", () => {
-    function stubContentSecurityPolicyNonce(value: any) {
+    function stubContentSecurityPolicyNonce(value: string | null) {
       Object.defineProperty(helper, "contentSecurityPolicyNonce", { value: () => value });
     }
 
@@ -123,30 +126,30 @@ describe("InertiaRails::Helper", () => {
     describe("when the response was server-side rendered", () => {
       describe("with a non-empty SSR head", () => {
         it("renders nothing, because the tags are delivered through inertia_ssr_head", async () => {
-          (controller as any)._inertiaPage = {
+          controller._inertiaPage = {
+            ...EMPTY_PAGE,
             props: {
               _inertia_meta: [
                 new MetaTag({ name: "description", content: "Inertia rules", headKey: "my_key" }),
               ],
             },
           };
-          (controller as any)._inertiaSsrHead = htmlSafe(
-            '<title inertia="title">SSR Title</title>',
-          );
+          controller._inertiaSsrHead = htmlSafe('<title inertia="title">SSR Title</title>');
           expect(String(helper.inertiaMetaTags())).toBe("");
         });
       });
 
       describe("with an empty SSR head", () => {
         it("renders nothing, because SSR is the authority for head content", async () => {
-          (controller as any)._inertiaPage = {
+          controller._inertiaPage = {
+            ...EMPTY_PAGE,
             props: {
               _inertia_meta: [
                 new MetaTag({ name: "description", content: "Inertia rules", headKey: "my_key" }),
               ],
             },
           };
-          (controller as any)._inertiaSsrHead = htmlSafe("");
+          controller._inertiaSsrHead = htmlSafe("");
           expect(String(helper.inertiaMetaTags())).toBe("");
         });
       });
@@ -154,7 +157,8 @@ describe("InertiaRails::Helper", () => {
 
     describe("basic rendering", () => {
       it("generates a meta tag", async () => {
-        (controller as any)._inertiaPage = {
+        controller._inertiaPage = {
+          ...EMPTY_PAGE,
           props: {
             _inertia_meta: [
               new MetaTag({ name: "description", content: "Inertia rules", headKey: "my_key" }),
@@ -169,7 +173,8 @@ describe("InertiaRails::Helper", () => {
       describe("with use_data_inertia_head_attribute: true", () => {
         withInertiaConfig({ useDataInertiaHeadAttribute: true });
         it("generates a meta tag with data-inertia attribute", async () => {
-          (controller as any)._inertiaPage = {
+          controller._inertiaPage = {
+            ...EMPTY_PAGE,
             props: {
               _inertia_meta: [
                 new MetaTag({ name: "description", content: "Inertia rules", headKey: "my_key" }),
@@ -186,7 +191,8 @@ describe("InertiaRails::Helper", () => {
     describe("with server_head serialization (HTML strings in the head prop)", () => {
       withInertiaConfig({ serverHead: true });
       it("renders the strings as-is", async () => {
-        (controller as any)._inertiaPage = {
+        controller._inertiaPage = {
+          ...EMPTY_PAGE,
           props: {
             head: [
               htmlSafe('<meta name="description" content="Inertia rules" data-inertia="my_key">'),
@@ -200,7 +206,8 @@ describe("InertiaRails::Helper", () => {
       });
 
       it("returns html_safe output", async () => {
-        (controller as any)._inertiaPage = {
+        controller._inertiaPage = {
+          ...EMPTY_PAGE,
           props: {
             head: [
               htmlSafe('<meta name="description" content="Inertia rules" data-inertia="my_key">'),
@@ -214,7 +221,8 @@ describe("InertiaRails::Helper", () => {
       describe("with a custom prop name", () => {
         withInertiaConfig({ serverHead: "custom_meta" });
         it("reads the configured prop", async () => {
-          (controller as any)._inertiaPage = {
+          controller._inertiaPage = {
+            ...EMPTY_PAGE,
             props: {
               head: [
                 htmlSafe('<meta name="description" content="Inertia rules" data-inertia="my_key">'),
@@ -222,7 +230,8 @@ describe("InertiaRails::Helper", () => {
               ],
             },
           };
-          (controller as any)._inertiaPage = {
+          controller._inertiaPage = {
+            ...EMPTY_PAGE,
             props: { custom_meta: [htmlSafe('<title data-inertia="title">Custom</title>')] },
           };
           expect(String(helper.inertiaMetaTags())).toBe(
@@ -234,7 +243,8 @@ describe("InertiaRails::Helper", () => {
 
     describe("with plain strings in the structured prop", () => {
       it("escapes them", async () => {
-        (controller as any)._inertiaPage = {
+        controller._inertiaPage = {
+          ...EMPTY_PAGE,
           props: { _inertia_meta: ['<script>alert("XSS")</script>'] },
         };
         expect(String(helper.inertiaMetaTags())).toBe(
@@ -245,7 +255,8 @@ describe("InertiaRails::Helper", () => {
 
     describe("with multiple meta tags", () => {
       it("generates multiple meta tags", async () => {
-        (controller as any)._inertiaPage = {
+        controller._inertiaPage = {
+          ...EMPTY_PAGE,
           props: {
             _inertia_meta: [
               new MetaTag({
@@ -277,7 +288,8 @@ describe("InertiaRails::Helper", () => {
       describe("with use_data_inertia_head_attribute: true", () => {
         withInertiaConfig({ useDataInertiaHeadAttribute: true });
         it("generates multiple meta tags with data-inertia attribute", async () => {
-          (controller as any)._inertiaPage = {
+          controller._inertiaPage = {
+            ...EMPTY_PAGE,
             props: {
               _inertia_meta: [
                 new MetaTag({
@@ -319,7 +331,8 @@ describe("InertiaRails::Helper", () => {
 
       describe("with meta tags but no server-side title", () => {
         it("appends the default title after the meta tags", async () => {
-          (controller as any)._inertiaPage = {
+          controller._inertiaPage = {
+            ...EMPTY_PAGE,
             props: {
               _inertia_meta: [
                 new MetaTag({ name: "description", content: "Inertia rules", headKey: "my_key" }),
@@ -334,7 +347,8 @@ describe("InertiaRails::Helper", () => {
 
       describe("with a server-side title", () => {
         it("does not add the default title", async () => {
-          (controller as any)._inertiaPage = {
+          controller._inertiaPage = {
+            ...EMPTY_PAGE,
             props: { _inertia_meta: [new MetaTag({ title: "Events" })] },
           };
           expect(String(helper.inertiaMetaTags({ defaultTitle: "My App" }))).toBe(
@@ -345,7 +359,7 @@ describe("InertiaRails::Helper", () => {
 
       describe("with an SSR head without a title", () => {
         it("renders only the default title", async () => {
-          (controller as any)._inertiaSsrHead = htmlSafe('<meta name="description" inertia>');
+          controller._inertiaSsrHead = htmlSafe('<meta name="description" inertia>');
           expect(String(helper.inertiaMetaTags({ defaultTitle: "My App" }))).toBe(
             "<title>My App</title>",
           );
@@ -354,9 +368,7 @@ describe("InertiaRails::Helper", () => {
 
       describe("with an SSR head with a title", () => {
         it("does not add the default title", async () => {
-          (controller as any)._inertiaSsrHead = htmlSafe(
-            '<title inertia="title">SSR Title</title>',
-          );
+          controller._inertiaSsrHead = htmlSafe('<title inertia="title">SSR Title</title>');
           expect(String(helper.inertiaMetaTags({ defaultTitle: "My App" }))).toBe("");
         });
       });

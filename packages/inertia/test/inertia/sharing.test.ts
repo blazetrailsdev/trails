@@ -66,13 +66,13 @@ describe("using inertia share when rendering views", () => {
     it("is expected to eq props.merge({ errors: errors })", async () => {
       const t = integrationSession();
       const errors = "rearview mirror is present";
-      vi.spyOn(ActionDispatch.Request.prototype as any, "session", "get").mockReturnValue({
-        get: (key: string) => (key === "inertia_errors" ? errors : null),
-        delete: () => null,
-        isKey: () => false,
+      vi.spyOn(ActionDispatch.Request.prototype, "session", "get").mockReturnValue({
+        get: async (key: unknown) => (key === "inertia_errors" ? errors : null),
+        delete: async () => null,
+        isKey: async () => false,
         isLoaded: () => false,
         isEnabled: () => true,
-      });
+      } as never);
       await t.get(t.sharePath(), { headers: { "X-Inertia": true } });
       const props = {
         name: "Brandon",

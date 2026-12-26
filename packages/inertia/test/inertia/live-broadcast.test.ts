@@ -17,7 +17,7 @@ describe("Live prop broadcasts", () => {
 
   beforeEach(() => {
     server = { broadcast: vi.fn(() => null) };
-    vi.spyOn(ActionCable as any, "server").mockReturnValue(server);
+    vi.spyOn(ActionCable, "server").mockReturnValue(server);
   });
 
   function envelope(fields: Record<string, unknown> = {}) {
@@ -120,11 +120,12 @@ describe("Live prop broadcasts", () => {
     });
 
     it("runs pushed values through the prop transformer, like a page", async () => {
-      vi.spyOn(InertiaRails.configuration() as any, "propTransformer", "get").mockReturnValue(
-        ({ props }: any) =>
+      const configuration: { propTransformer: unknown } = InertiaRails.configuration();
+      vi.spyOn(configuration, "propTransformer", "get").mockReturnValue(
+        ({ props }: { props: Record<string, unknown> }) =>
           deepTransformKeys((({ secret: _, ...rest }) => rest)(props), (key) =>
             camelize(key, "lower"),
-          ) as never,
+          ),
       );
 
       await InertiaRails.broadcast("feed", {
@@ -161,7 +162,7 @@ describe("Live prop broadcasts", () => {
       await expect(
         InertiaRails.broadcast("feed", { props: { stats: { count: () => 1 } } }),
       ).rejects.toThrow(refusal(/not prop types or closures/));
-      await expect(InertiaRails.broadcast("feed", { props: [1] as any })).rejects.toThrow(
+      await expect(InertiaRails.broadcast("feed", { props: [1] as never })).rejects.toThrow(
         refusal(/hash/),
       );
     });
@@ -194,19 +195,21 @@ describe("Live prop broadcasts", () => {
     let adapter: unknown;
     let logger: unknown;
     beforeEach(() => {
-      const base = ActiveJobBase as any;
+      const base = ActiveJobBase;
       adapter = base.queueAdapter;
       logger = base.logger;
       base.queueAdapter = "test";
       base.logger = new Logger(null);
     });
     afterEach(() => {
-      const base = ActiveJobBase as any;
+      const base = ActiveJobBase;
       base.queueAdapter = adapter;
-      base.logger = logger;
+      base.logger = logger as Logger;
     });
 
-    const enqueued = () => (ActiveJobBase as any).queueAdapter.enqueuedJobs as any[];
+    const enqueued = () =>
+      (ActiveJobBase.queueAdapter as { enqueuedJobs: { job: unknown; args: unknown }[] })
+        .enqueuedJobs;
 
     it("enqueues stream names, not records, so destroyed records still broadcast", async () => {
       await withRequest({ "X-Socket-Id": "tab-1" }, async () => {
@@ -230,8 +233,19 @@ describe("Live prop broadcasts", () => {
   });
 
   describe("model macros", () => {
-    let model: any;
-    let instance: any;
+    interface Exhibited {
+      exhibit(): unknown;
+    }
+    interface ExhibitClass {
+      new (): Exhibited;
+      callbacks: Record<string, ((this: unknown) => unknown)[]>;
+      inertiaBroadcasts(): void;
+      suppressingInertiaBroadcasts(block: () => unknown): Promise<unknown>;
+      inertiaBroadcastsTo(target: string | ((record: Exhibited) => unknown)): void;
+    }
+
+    let model: ExhibitClass;
+    let instance: Exhibited;
     let broadcastLater: Mock;
 
     beforeEach(() => {
@@ -249,7 +263,7 @@ describe("Live prop broadcasts", () => {
               "afterDestroyCommit",
               "afterCommit",
             ]) {
-              (this as any)[name] = (callback: () => unknown) =>
+              (this as unknown as Record<string, unknown>)[name] = (callback: () => unknown) =>
                 (this.callbacks[name] ??= []).push(callback);
             }
             include(this, LiveBroadcastable);
@@ -258,7 +272,7 @@ describe("Live prop broadcasts", () => {
             return "parent";
           }
         },
-      );
+      ) as unknown as ExhibitClass;
       instance = new model();
       broadcastLater = vi.spyOn(LiveBroadcast, "broadcastLater").mockResolvedValue(null);
     });
@@ -284,7 +298,7 @@ describe("Live prop broadcasts", () => {
 
     it("inertia_broadcasts_to: a method name or a lambda", async () => {
       model.inertiaBroadcastsTo("exhibit");
-      model.inertiaBroadcastsTo((record: any) => [record.exhibit(), "guestbook"]);
+      model.inertiaBroadcastsTo((record: Exhibited) => [record.exhibit(), "guestbook"]);
 
       await run("afterCommit");
 
@@ -295,7 +309,7 @@ describe("Live prop broadcasts", () => {
     it("skips a missing target from either a method or a callable", async () => {
       vi.spyOn(instance, "exhibit").mockReturnValue(null);
       model.inertiaBroadcastsTo("exhibit");
-      model.inertiaBroadcastsTo((record: any) => record.exhibit());
+      model.inertiaBroadcastsTo((record: Exhibited) => record.exhibit());
 
       await run("afterCommit");
 

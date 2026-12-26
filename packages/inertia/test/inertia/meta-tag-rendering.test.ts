@@ -1,3 +1,4 @@
+import type { Json } from "../test-helper.js";
 import { describe, expect, it, vi } from "vitest";
 import { stubSsrSuccess } from "../support/ssr.js";
 import { integrationSession, parsedBody } from "../test-helper.js";
@@ -91,9 +92,9 @@ describe("rendering inertia meta tags", () => {
 
       const headers = { "X-Inertia": true, "X-Inertia-Partial-Component": "TestComponent" };
       await t.get(t.autoDedupMetaPath(), { headers: headers });
-      const metaWithoutHeadKeys = parsedBody(t).props._inertia_meta.map(
-        ({ headKey: _, ...tag }: any) => tag,
-      );
+      const metaWithoutHeadKeys = parsedBody<{ props: { _inertia_meta: Json[] } }>(
+        t,
+      ).props._inertia_meta.map(({ headKey: _, ...tag }) => tag);
       expect(metaWithoutHeadKeys).toContainExactly(
         { tagName: "meta", name: "description", content: "Overridden description" },
         {
@@ -111,9 +112,9 @@ describe("rendering inertia meta tags", () => {
 
       const headers = { "X-Inertia": true, "X-Inertia-Partial-Component": "TestComponent" };
       await t.get(t.allowedDuplicatesMetaPath(), { headers: headers });
-      const metaWithoutHeadKeys = parsedBody(t).props._inertia_meta.map(
-        ({ headKey: _, ...tag }: any) => tag,
-      );
+      const metaWithoutHeadKeys = parsedBody<{ props: { _inertia_meta: Json[] } }>(
+        t,
+      ).props._inertia_meta.map(({ headKey: _, ...tag }) => tag);
       expect(metaWithoutHeadKeys).toContainExactly(
         { tagName: "meta", property: "article:author", content: "Cassian Andor" },
         { tagName: "meta", property: "article:author", content: "Tony Gilroy" },
@@ -244,7 +245,7 @@ describe("rendering inertia meta tags", () => {
       it("renders only inertia_meta_tags when SSR falls back", async () => {
         const t = integrationSession();
 
-        vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+        vi.spyOn(HTTP, "start").mockImplementation(() => {
           throw new Errno.ECONNREFUSED();
         });
         await t.get(t.serverHeadSsrMetaPath());

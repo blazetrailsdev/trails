@@ -2,7 +2,8 @@ import { callerLocations, indexWith } from "@blazetrails/activesupport";
 import type { CallerLocation } from "@blazetrails/activesupport/deprecation";
 import { SystemCallError } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
-import { syncBuiltinLoader } from "@blazetrails/ruby-compat/fs-adapter";
+import { rbObjMethod, rbProcLocation } from "@blazetrails/ruby-compat/method";
+import { rbModMethodDefined } from "@blazetrails/ruby-compat/object";
 import { Trails } from "@blazetrails/trailties";
 import type { CallExpression, Node, SourceFile } from "typescript/ast";
 import type { Controller } from "../base-prop.js";
@@ -27,20 +28,27 @@ export function callerSource(locations: CallerLocation[] = callerLocations(1, 30
 
 export function renderSource(locations: CallerLocation[], controller: Controller): Source | null {
   const dispatch = locations.findIndex((location) =>
-    DISPATCH_METHODS.includes(baseLabel(location)),
+    DISPATCH_METHODS.includes(
+      (location.label ?? "")
+        .replace(/ \[as .*\]$/, "")
+        .split(/[.#]/)
+        .at(-1)!,
+    ),
   );
   const beforeDispatch = dispatch === -1 ? locations : locations.slice(0, dispatch);
   return callerSource(beforeDispatch) ?? RouteLocator.actionSource(controller.request, controller);
 }
 
-/** @missingRailsArgs source_location — PERMANENT */
-export function methodSource(owner: object, methodName: string): Source | null {
-  const method = (owner as { prototype: Record<string, unknown> }).prototype[methodName];
-  return typeof method === "function" ? sourceLocation(method) : null;
+export function methodSource(owner: { prototype: object }, methodName: string): Source | null {
+  if (!rbModMethodDefined(owner, methodName)) return null;
+
+  const [file, line] = rbObjMethod(owner.prototype, methodName).sourceLocation() ?? [];
+  return file != null ? { file, line: line! } : null;
 }
 
 export function blockSource(block: (...args: never[]) => unknown): Source | null {
-  return sourceLocation(block);
+  const [file, line] = rbProcLocation(block) ?? [];
+  return file != null ? { file, line: line! } : null;
 }
 
 export async function keySources(source: Source, keys: string[]): Promise<Record<string, Source>> {
@@ -68,6 +76,7 @@ export function isAppFrame(location: CallerLocation): boolean {
   return path != null && path.startsWith(`${Trails.root()}/`) && !path.includes("/node_modules/");
 }
 
+/** @perf 100x — PERMANENT */
 const linesOf = new Map<string, { text: string; lines: KeyLines }>();
 
 /**
@@ -122,9 +131,11 @@ export function collectKeyLines(call: CallExpression, root: SourceFile): KeyLine
   const queue: [Node, string[]][] = childNodes(call).map((node) => [node, []]);
   for (let entry = queue.shift(); entry; entry = queue.shift()) {
     const [node, path] = entry;
-    const key = assocKey(node);
-    if (key != null) {
-      const keyed = [...path, key];
+    if (
+      (parser!.isPropertyAssignment(node) || parser!.isShorthandPropertyAssignment(node)) &&
+      (parser!.isIdentifier(node.name) || parser!.isStringLiteral(node.name))
+    ) {
+      const keyed = [...path, node.name.text];
       keyed.forEach((_, start) => (lines[keyed.slice(start).join(".")] ??= startLine(node, root)));
       if (parser!.isPropertyAssignment(node)) queue.push([node.initializer, keyed]);
     } else {
@@ -135,17 +146,7 @@ export function collectKeyLines(call: CallExpression, root: SourceFile): KeyLine
 }
 
 /** @noRailsEquivalent PERMANENT */
-function assocKey(node: Node): string | null {
-  if (!(parser!.isPropertyAssignment(node) || parser!.isShorthandPropertyAssignment(node))) {
-    return null;
-  }
-  return parser!.isIdentifier(node.name) || parser!.isStringLiteral(node.name)
-    ? node.name.text
-    : null;
-}
-
-/** @noRailsEquivalent PERMANENT */
-function childNodes(node: Node): Node[] {
+export function childNodes(node: Node): Node[] {
   const nodes: Node[] = [];
   node.forEachChild((child) => {
     nodes.push(child);
@@ -155,96 +156,8 @@ function childNodes(node: Node): Node[] {
 }
 
 /** @noRailsEquivalent PERMANENT */
-function startLine(node: Node, root: SourceFile): number {
+export function startLine(node: Node, root: SourceFile): number {
   return root.text.slice(0, node.getStart(root)).split("\n").length;
-}
-
-/** @noRailsEquivalent PERMANENT */
-function baseLabel(location: CallerLocation): string {
-  return (location.label ?? "")
-    .replace(/ \[as .*\]$/, "")
-    .split(/[.#]/)
-    .at(-1)!;
-}
-
-interface Location {
-  scriptId: string;
-  lineNumber: number;
-  columnNumber: number;
-}
-
-const sources = new WeakMap<object, Source | null>();
-
-/** @noRailsEquivalent PERMANENT */
-function sourceLocation(iseq: object): Source | null {
-  let source = sources.get(iseq);
-  if (source === undefined) sources.set(iseq, (source = locate(iseq)));
-  return source;
-}
-
-/** @noRailsEquivalent PERMANENT */
-function locate(iseq: object): Source | null {
-  const builtin = syncBuiltinLoader();
-  if (!builtin) return null;
-
-  const { Session } = builtin("node:inspector") as typeof import("node:inspector");
-  const { SourceMap } = builtin("node:module") as typeof import("node:module");
-  const scripts = new Map<string, { url: string; sourceMapURL?: string }>();
-  const holder = globalThis as unknown as Record<string, unknown>;
-  const name = "__inertiaDevtoolsIseq";
-  let location: Location | undefined;
-
-  const session = new Session();
-  session.connect();
-  try {
-    holder[name] = iseq;
-    session.on("Debugger.scriptParsed", ({ params }) => scripts.set(params.scriptId, params));
-    session.post("Debugger.enable");
-    session.post("Runtime.evaluate", { expression: `globalThis.${name}` }, (_error, evaluated) => {
-      session.post(
-        "Runtime.getProperties",
-        { objectId: evaluated.result.objectId! },
-        (_error, { internalProperties }) => {
-          location = internalProperties?.find(({ name }) => name === "[[FunctionLocation]]")?.value
-            ?.value as Location | undefined;
-        },
-      );
-    });
-  } finally {
-    delete holder[name];
-    session.disconnect();
-  }
-
-  const script = location && scripts.get(location.scriptId);
-  if (!location || !script?.url) return null;
-
-  const file = /^file:\/\//.test(script.url)
-    ? decodeURIComponent(new URL(script.url).pathname)
-    : script.url;
-  const line = location.lineNumber + 1;
-  if (!script.sourceMapURL) return { file, line };
-
-  const map = sourceMap(script.sourceMapURL, file);
-  if (map == null) return { file, line };
-  const entry = new SourceMap(map).findEntry(location.lineNumber, location.columnNumber);
-  if (!("originalSource" in entry)) return { file, line };
-  return {
-    file: File.expandPath(entry.originalSource.replace(/^file:\/\//, ""), File.dirname(file)),
-    line: entry.originalLine + 1,
-  };
-}
-
-/** @noRailsEquivalent PERMANENT */
-function sourceMap(url: string, file: string): import("node:module").SourceMapPayload | null {
-  const inline = /^data:[^,]*;base64,(.*)$/s.exec(url);
-  if (inline) {
-    return JSON.parse(
-      new TextDecoder().decode(Uint8Array.from(atob(inline[1]), (c) => c.charCodeAt(0))),
-    );
-  }
-
-  const path = File.expandPath(decodeURIComponent(url), File.dirname(file));
-  return File.isFile(path) ? JSON.parse(File.read(path)) : null;
 }
 
 export const SourceLocator = {

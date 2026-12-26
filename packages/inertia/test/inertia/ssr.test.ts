@@ -46,7 +46,7 @@ describe("inertia ssr", () => {
       pageJson,
       { "Content-Type": "application/json" },
     ];
-    return vi.spyOn(HTTP as any, "start").mockImplementation((async (
+    return vi.spyOn(HTTP, "start").mockImplementation((async (
       hostname: string,
       port: number,
       _options: unknown,
@@ -106,7 +106,7 @@ describe("inertia ssr", () => {
     describe("the ssr server fails with a connection error", () => {
       it("falls back to client-side rendering", async () => {
         const t = integrationSession();
-        vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+        vi.spyOn(HTTP, "start").mockImplementation(() => {
           throw new Errno.ECONNREFUSED();
         });
         await t.get(t.propsPath());
@@ -117,10 +117,10 @@ describe("inertia ssr", () => {
 
       it("logs the error", async () => {
         const t = integrationSession();
-        vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+        vi.spyOn(HTTP, "start").mockImplementation(() => {
           throw new Errno.ECONNREFUSED();
         });
-        vi.spyOn(Trails.logger! as any, "error").mockReturnValue(null);
+        vi.spyOn(Trails.logger!, "error").mockReturnValue(true);
         await t.get(t.propsPath());
         expect(Trails.logger!.error).toHaveBeenCalledWith(
           expect.stringMatching(/\[inertia-rails\] SSR render failed: .*refused/i),
@@ -129,12 +129,12 @@ describe("inertia ssr", () => {
 
       it("wraps the error as SSRError with connection type", async () => {
         const t = integrationSession();
-        vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+        vi.spyOn(HTTP, "start").mockImplementation(() => {
           throw new Errno.ECONNREFUSED();
         });
-        const ssrErrors: any[] = [];
-        vi.spyOn(Configuration.prototype as any, "onSsrError", "get").mockReturnValue(
-          (error: any, _page: any) => ssrErrors.push(error),
+        const ssrErrors: SSRError[] = [];
+        vi.spyOn(Configuration.prototype, "onSsrError", "get").mockReturnValue(
+          (error: SSRError, _page: unknown) => ssrErrors.push(error),
         );
         await t.get(t.propsPath());
         expect(ssrErrors[0]).toBeInstanceOf(SSRError);
@@ -143,12 +143,12 @@ describe("inertia ssr", () => {
 
       it("exposes the original exception as cause", async () => {
         const t = integrationSession();
-        vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+        vi.spyOn(HTTP, "start").mockImplementation(() => {
           throw new Errno.ECONNREFUSED();
         });
-        const ssrErrors: any[] = [];
-        vi.spyOn(Configuration.prototype as any, "onSsrError", "get").mockReturnValue(
-          (error: any, _page: any) => ssrErrors.push(error),
+        const ssrErrors: SSRError[] = [];
+        vi.spyOn(Configuration.prototype, "onSsrError", "get").mockReturnValue(
+          (error: SSRError, _page: unknown) => ssrErrors.push(error),
         );
         await t.get(t.propsPath());
         expect(ssrErrors[0].cause).toBeInstanceOf(Errno.ECONNREFUSED);
@@ -186,7 +186,7 @@ describe("inertia ssr", () => {
             browserApi: "window",
           },
         });
-        vi.spyOn(Trails.logger! as any, "error").mockReturnValue(null);
+        vi.spyOn(Trails.logger!, "error").mockReturnValue(true);
         await t.get(t.propsPath());
         expect(Trails.logger!.error).toHaveBeenCalledWith(
           "[inertia-rails] SSR render failed: window is not defined",
@@ -205,9 +205,9 @@ describe("inertia ssr", () => {
             browserApi: "window",
           },
         });
-        const ssrErrors: any[] = [];
-        vi.spyOn(Configuration.prototype as any, "onSsrError", "get").mockReturnValue(
-          (error: any, _page: any) => ssrErrors.push(error),
+        const ssrErrors: SSRError[] = [];
+        vi.spyOn(Configuration.prototype, "onSsrError", "get").mockReturnValue(
+          (error: SSRError, _page: unknown) => ssrErrors.push(error),
         );
         await t.get(t.propsPath());
         const error = ssrErrors[0];
@@ -244,12 +244,12 @@ describe("inertia ssr", () => {
     });
 
     describe("with on_ssr_error callback", () => {
-      const ssrErrors: any[] = [];
+      const ssrErrors: [SSRError, Record<string, unknown>][] = [];
       withInertiaConfig({ onSsrError: (error, page) => ssrErrors.push([error, page]) });
       it("calls the callback with the error and page data", async () => {
         const t = integrationSession();
         ssrErrors.length = 0;
-        vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+        vi.spyOn(HTTP, "start").mockImplementation(() => {
           throw new Errno.ECONNREFUSED();
         });
         await t.get(t.propsPath());
@@ -265,10 +265,10 @@ describe("inertia ssr", () => {
       describe("without an on_ssr_error callback", () => {
         it("reports the error as handled", async () => {
           const t = integrationSession();
-          vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+          vi.spyOn(HTTP, "start").mockImplementation(() => {
             throw new Errno.ECONNREFUSED();
           });
-          vi.spyOn(Trails.error as any, "report").mockReturnValue(null);
+          vi.spyOn(Trails.error, "report").mockReturnValue(null);
           await t.get(t.propsPath());
           expect(Trails.error.report).toHaveBeenCalledWith(
             expect.any(SSRError),
@@ -281,10 +281,10 @@ describe("inertia ssr", () => {
 
         it("tags the report with the inertia_rails source", async () => {
           const t = integrationSession();
-          vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+          vi.spyOn(HTTP, "start").mockImplementation(() => {
             throw new Errno.ECONNREFUSED();
           });
-          vi.spyOn(Trails.error as any, "report").mockReturnValue(null);
+          vi.spyOn(Trails.error, "report").mockReturnValue(null);
           await t.get(t.propsPath());
           expect(Trails.error.report).toHaveBeenCalledWith(
             expect.anything(),
@@ -294,7 +294,7 @@ describe("inertia ssr", () => {
 
         it("still falls back to client-side rendering", async () => {
           const t = integrationSession();
-          vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+          vi.spyOn(HTTP, "start").mockImplementation(() => {
             throw new Errno.ECONNREFUSED();
           });
           await t.get(t.propsPath());
@@ -323,7 +323,7 @@ describe("inertia ssr", () => {
               sourceLocation: "app/Pages/Home.jsx:5",
             },
           });
-          vi.spyOn(Trails.error as any, "report").mockReturnValue(null);
+          vi.spyOn(Trails.error, "report").mockReturnValue(null);
           await t.get(t.propsPath());
           expect(Trails.error.report).toHaveBeenCalledWith(
             expect.any(SSRError),
@@ -342,15 +342,15 @@ describe("inertia ssr", () => {
       });
 
       describe("with an on_ssr_error callback defined", () => {
-        const reported: any[] = [];
+        const reported: [SSRError, Record<string, unknown>][] = [];
         withInertiaConfig({ onSsrError: (error, page) => reported.push([error, page]) });
         it("does not report, leaving reporting to the callback", async () => {
           const t = integrationSession();
           reported.length = 0;
-          vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+          vi.spyOn(HTTP, "start").mockImplementation(() => {
             throw new Errno.ECONNREFUSED();
           });
-          vi.spyOn(Trails.error as any, "report");
+          vi.spyOn(Trails.error, "report");
           await t.get(t.propsPath());
           expect(Trails.error.report).not.toHaveBeenCalledWith(
             expect.anything(),
@@ -361,7 +361,7 @@ describe("inertia ssr", () => {
         it("still calls the callback", async () => {
           const t = integrationSession();
           reported.length = 0;
-          vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+          vi.spyOn(HTTP, "start").mockImplementation(() => {
             throw new Errno.ECONNREFUSED();
           });
           await t.get(t.propsPath());
@@ -371,10 +371,10 @@ describe("inertia ssr", () => {
         it("still logs the failure", async () => {
           const t = integrationSession();
           reported.length = 0;
-          vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+          vi.spyOn(HTTP, "start").mockImplementation(() => {
             throw new Errno.ECONNREFUSED();
           });
-          vi.spyOn(Trails.logger! as any, "error").mockReturnValue(null);
+          vi.spyOn(Trails.logger!, "error").mockReturnValue(true);
           await t.get(t.propsPath());
           expect(Trails.logger!.error).toHaveBeenCalledWith(
             expect.stringMatching(/\[inertia-rails\] SSR render failed/),
@@ -386,10 +386,10 @@ describe("inertia ssr", () => {
         withInertiaConfig({ ssrRaiseOnError: true });
         it("does not report, leaving the raised error to the middleware", async () => {
           const t = integrationSession();
-          vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+          vi.spyOn(HTTP, "start").mockImplementation(() => {
             throw new Errno.ECONNREFUSED();
           });
-          vi.spyOn(Trails.error as any, "report");
+          vi.spyOn(Trails.error, "report");
           await expect(async () => {
             await t.get(t.propsPath());
           }).rejects.toThrow(SSRError);
@@ -435,7 +435,8 @@ describe("inertia ssr", () => {
           });
           try {
             await t.get(t.propsPath());
-          } catch (e: any) {
+          } catch (error) {
+            const e = error as SSRError;
             // eslint-disable-next-line vitest/no-conditional-expect
             expect(e.type).toBe("browser-api");
             // eslint-disable-next-line vitest/no-conditional-expect
@@ -449,7 +450,7 @@ describe("inertia ssr", () => {
       describe("when ssr server has a connection error", () => {
         it("raises SSRError with connection type", async () => {
           const t = integrationSession();
-          vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+          vi.spyOn(HTTP, "start").mockImplementation(() => {
             throw new Errno.ECONNREFUSED();
           });
           const request = t.get(t.propsPath());
@@ -460,7 +461,7 @@ describe("inertia ssr", () => {
 
         it("exposes the original exception as cause", async () => {
           const t = integrationSession();
-          vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+          vi.spyOn(HTTP, "start").mockImplementation(() => {
             throw new Errno.ECONNREFUSED();
           });
           const request = t.get(t.propsPath());
@@ -517,7 +518,7 @@ describe("inertia ssr", () => {
       it("does not make an HTTP request to the SSR server", async () => {
         const t = integrationSession();
 
-        vi.spyOn(HTTP as any, "start").mockReturnValue(null);
+        vi.spyOn(HTTP, "start").mockResolvedValue(null);
         await t.get(t.propsPath());
         expect(HTTP.start).not.toHaveBeenCalled();
       });
@@ -788,7 +789,7 @@ describe("inertia ssr", () => {
         const t = integrationSession();
         const memoryStore = new MemoryStore();
         vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(memoryStore);
-        vi.spyOn(memoryStore as any, "fetch");
+        vi.spyOn(memoryStore, "fetch");
         const ssrBody = { body: "<div>Cached SSR</div>", head: ["<title>Cached</title>"] };
         stubSsrSuccess(ssrBody);
         await t.get(t.propsPath());
@@ -802,7 +803,7 @@ describe("inertia ssr", () => {
         const t = integrationSession();
         const memoryStore = new MemoryStore();
         vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(memoryStore);
-        vi.spyOn(memoryStore as any, "fetch");
+        vi.spyOn(memoryStore, "fetch");
         const ssrBody = { body: "<div>Cached SSR</div>", head: ["<title>Cached</title>"] };
         stubSsrSuccess(ssrBody);
         await t.get(t.propsPath());
@@ -820,7 +821,7 @@ describe("inertia ssr", () => {
         const t = integrationSession();
         const memoryStore = new MemoryStore();
         vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(memoryStore);
-        vi.spyOn(memoryStore as any, "fetch");
+        vi.spyOn(memoryStore, "fetch");
         stubSsrResponse({
           url: "http://localhost:13714/render",
           body: { body: "<div>Cached SSR</div>", head: ["<title>Cached</title>"] },
@@ -840,7 +841,7 @@ describe("inertia ssr", () => {
         const t = integrationSession();
         const memoryStore = new MemoryStore();
         vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(memoryStore);
-        vi.spyOn(memoryStore as any, "fetch");
+        vi.spyOn(memoryStore, "fetch");
         stubSsrSuccess({
           body: "<div>No Cache SSR</div>",
           head: ["<title>No Cache</title>"],
@@ -857,7 +858,7 @@ describe("inertia ssr", () => {
         const t = integrationSession();
         const memoryStore = new MemoryStore();
         vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(memoryStore);
-        vi.spyOn(memoryStore as any, "fetch");
+        vi.spyOn(memoryStore, "fetch");
         stubSsrResponse({
           url: "http://localhost:13714/render",
           body: { body: "<div>Lambda SSR</div>", head: ["<title>Lambda</title>"] },
@@ -878,7 +879,7 @@ describe("inertia ssr", () => {
         const t = integrationSession();
         const memoryStore = new MemoryStore();
         vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(memoryStore);
-        vi.spyOn(memoryStore as any, "fetch");
+        vi.spyOn(memoryStore, "fetch");
         stubSsrResponse({
           url: "http://localhost:13714/render",
           body: { body: "<div>Uncached</div>", head: ["<title>Uncached</title>"] },
@@ -895,7 +896,7 @@ describe("inertia ssr", () => {
         const t = integrationSession();
         const memoryStore = new MemoryStore();
         vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(memoryStore);
-        vi.spyOn(memoryStore as any, "fetch");
+        vi.spyOn(memoryStore, "fetch");
         stubViteAssets(true);
         stubSsrResponse({
           url: "http://localhost:5173/__inertia_ssr",
@@ -913,8 +914,8 @@ describe("inertia ssr", () => {
         const t = integrationSession();
         const memoryStore = new MemoryStore();
         vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(memoryStore);
-        vi.spyOn(memoryStore as any, "fetch");
-        vi.spyOn(HTTP as any, "start").mockImplementation(() => {
+        vi.spyOn(memoryStore, "fetch");
+        vi.spyOn(HTTP, "start").mockImplementation(() => {
           throw new Errno.ECONNREFUSED();
         });
         await t.get(t.propsPath());
@@ -931,7 +932,7 @@ describe("inertia ssr", () => {
         const t = integrationSession();
         const memoryStore = new MemoryStore();
         vi.spyOn(InertiaRails, "cacheStore").mockReturnValue(memoryStore);
-        vi.spyOn(memoryStore as any, "fetch");
+        vi.spyOn(memoryStore, "fetch");
         stubSsrResponse({
           url: "http://localhost:13714/render",
           body: { body: "<div>Cached SSR</div>", head: ["<title>Cached</title>"] },
