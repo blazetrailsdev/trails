@@ -66,5 +66,7 @@ describe("text", () => {
   it("leaves an attachment's bytes as they are", () => {
     expect(text(PNG)).toBe(PNG);
     expect(text(new TextEncoder().encode("é"))).toBe("é");
+    const csv = new Uint8Array([0xef, 0xbb, 0xbf, 0x61, 0x2c, 0x62]);
+    expect(new TextEncoder().encode(text(csv) as string)).toEqual(csv);
   });
 });

@@ -17,7 +17,7 @@ type Database = {
   execAsync(sql: string): Promise<void>;
 };
 
-const decoder = new TextDecoder("utf-8", { fatal: true });
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const encoder = new TextEncoder();
 const quoted = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
 

@@ -1,12 +1,13 @@
-export type Mail = { url: string; subject: string; guest: boolean };
+export type Mail = { url: string; subject: string; shared: boolean };
 
 /**
- * Opens a message the app sent in a new tab. One the browser blocks, or one a
- * share guest's request sent, is listed in the notice instead. `noopener` would
+ * Opens a message the app sent in a new tab. One the browser blocks is listed in
+ * the notice instead, and so is every one of a `shared` app, which a guest has
+ * used: a job or a socket does not tell whose request sent it. `noopener` would
  * make `window.open` answer `null` for a tab that did open.
  */
-export function openMail(notice: HTMLElement, { url, subject, guest }: Mail): void {
-  if (!guest && window.open(url, "_blank") !== null) return;
+export function openMail(notice: HTMLElement, { url, subject, shared }: Mail): void {
+  if (!shared && window.open(url, "_blank") !== null) return;
   if (!notice.childElementCount) {
     const dismiss = document.createElement("button");
     dismiss.textContent = "Dismiss";

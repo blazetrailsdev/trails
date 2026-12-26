@@ -336,14 +336,13 @@ const GUEST_SIGN_IN_TRIES = 3;
 
 const { getAsyncContext } = await load(import("@blazetrails/ruby-compat/async-context-adapter"));
 const asyncContext = getAsyncContext();
-const servedGuest = asyncContext.create<string>();
 const { MESSAGES, messageFile, messageResponse } = await load(import("./messages.ts"));
 const { onOpen } = await load(import("./shims/open.ts"));
 onOpen((path) => {
   const file = messageFile(vfs, path);
   if (file === null) throw new Error(`a playground tab opens only files under ${MESSAGES}`);
   const { title } = new DOMParser().parseFromString(vfs.readText(file), "text/html");
-  post({ type: "open", path: file, subject: title, guest: servedGuest.getStore() !== undefined });
+  post({ type: "open", path: file, subject: title, shared: guestJars.size > 0 });
 });
 let serialize: Promise<unknown> = Promise.resolve();
 function serially<T>(fn: () => Promise<T>, keep = true): Promise<T> {
@@ -621,7 +620,7 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
     respond(port, 503, [["content-type", "text/html; charset=utf-8"]], text);
     return;
   }
-  const serve = async () => {
+  await serially(async () => {
     const started = performance.now();
     const logRequest = (status: number) =>
       post({
@@ -687,8 +686,7 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
       );
       logRequest(500);
     }
-  };
-  await serially(() => (request.guest ? servedGuest.run(request.guest, serve) : serve()));
+  });
 }
 
 const CABLE_SCRIPT = `<script type="module" src="${pkgBase}${encodeURIComponent("@blazetrails/browser-runtime/preview-cable.ts")}"></script>`;

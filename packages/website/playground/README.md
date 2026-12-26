@@ -24,8 +24,9 @@ Around that loop the page has:
   browser stops the service worker
 - **A phone** shows the running app alone; the editor needs a wider screen
 - **Mail**: a message that `@blazetrails/letter-opener` opens gets its own browser tab, served from
-  the app's `tmp/letter-opener`. One the browser blocks, or one a share guest's request sent, is
-  listed in a notice with an Open button. Messages last until the page is reloaded
+  the app's `tmp/letter-opener`. One the browser blocks is listed in a notice with
+  an Open button, as is every one once a share guest has used the app. Messages last until the
+  page is reloaded
 
 ```bash
 # from packages/website
@@ -75,6 +76,9 @@ and styled with the trails website's brand (orange and mango, Bricolage Grotesqu
 Sans and Fira Code), light or dark by the browser's color scheme. The layout loads its fonts from Google Fonts on purpose: it is ordinary app code that renders the same
 under Node, and the editor's bundled fonts are not assets the app serves. Offline, the preview falls
 back to system fonts. It runs unchanged under Node.
+
+The Devise gallery (`examples/devise-gallery`) opens only at `#app=devise` for now. The New app
+dialog does not list it.
 
 **Generate** in the file tree opens a dialog listing every generator `bin/trails generate`
 offers, enumerated from trailties with each one's description; choosing one shows its Thor
@@ -137,9 +141,6 @@ Chat exercises:
   every seeded timestamp by one amount so the newest message is from now. Chat needs OPFS for
   SQLite's FTS5, and is fetched only when it is opened; `pnpm playground:smoke` fails if opening
   it transfers more than 15 MB
-
-The Devise gallery (`examples/devise-gallery`) opens only at `#app=devise` for now. The New app
-dialog does not list it.
 
 It boots through `Trails.initializeBang()`, autoloads through Zeitwerk, migrates through
 `MigrationContext`, and answers requests through `Trails.application.call`, as it would under

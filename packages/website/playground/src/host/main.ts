@@ -1154,7 +1154,7 @@ addEventListener("message", (event: MessageEvent) => {
     helperNames?: string[];
     data?: string | Uint8Array | null;
     subject?: string;
-    guest?: boolean;
+    shared?: boolean;
     id?: number;
     level?: string;
     text?: string;
@@ -1244,7 +1244,7 @@ addEventListener("message", (event: MessageEvent) => {
       openMail($("mail"), {
         url: `${previewPath}${data.path!.split("/").map(encodeURIComponent).join("/")}`,
         subject: data.subject!,
-        guest: data.guest!,
+        shared: data.shared!,
       });
       break;
     case "files":

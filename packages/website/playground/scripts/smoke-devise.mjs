@@ -58,11 +58,13 @@ export async function smokeDevise({
     if ((await result.getAttribute("data-level")) === "error") throw new Error(`${code}: ${text}`);
     return JSON.parse(text);
   };
-  const rt = await page.evaluate(() => {
-    const { searchParams } = new URL(document.querySelector("#runtime-holder iframe").src);
-    const base = new URL(".", globalThis.location.href).pathname;
-    return `${base}rt/${searchParams.get("tab")}/${searchParams.get("session")}/pkg/`;
-  });
+  const pkgBase = () =>
+    page.evaluate(() => {
+      const { searchParams } = new URL(document.querySelector("#runtime-holder iframe").src);
+      const base = new URL(".", globalThis.location.href).pathname;
+      return `${base}rt/${searchParams.get("tab")}/${searchParams.get("session")}/pkg/`;
+    });
+  let rt = await pkgBase();
   const imported = (name) => `(await import("${rt}${encodeURIComponent(`@blazetrails/${name}`)}"))`;
   const engines = await evaluate(
     `(async () => {
@@ -201,14 +203,26 @@ export async function smokeDevise({
   await view.locator("a", { hasText: "see how mail opens" }).click();
   const pages = context.pages().length;
   await sendDemo(view);
+  rt = await pkgBase();
   await notices.filter({ hasText: "Hello from the Devise gallery" }).waitFor();
+  await evaluate(
+    `(async () => {
+      const { constGet } = ${imported("ruby-compat/variable")};
+      const { TopLevel } = ${imported("ruby-compat/object")};
+      await (await constGet(TopLevel, "DemoMailer")).hello().deliverLater();
+      return true;
+    })()`,
+  );
+  await notices.filter({ hasText: "Hello from the Devise gallery" }).nth(1).waitFor();
+  await sendDemo();
+  await notices.filter({ hasText: "Hello from the Devise gallery" }).nth(2).waitFor();
   if (context.pages().length !== pages) throw new Error("a share guest opened a tab for the host");
   const code = await view.locator("body").evaluate(async (_, path) => {
     const root = /^.*?\/preview\/[^/]+/.exec(globalThis.location.pathname)[0];
     return (await fetch(`${root}${path}`)).status;
   }, path);
   if (code !== 404) throw new Error(`a share guest read a message: ${code}`);
-  console.log("a share guest's message shows the host a notice, and opens no tab");
+  console.log("once a share guest uses the app, a request's or a job's message opens no tab");
   await guests.close();
   await page.locator("#share-app").click();
   await page.locator("#share-dialog button[value=end]").click();
