@@ -3,7 +3,7 @@ import { DEFAULT_SURFACES, SURFACES, type Surface } from "./config.js";
 import { FILTER_MACROS, filterName, matchFilters, matchPermits, tsFilters } from "./controllers.js";
 import type { Filter, TsFilters } from "./controllers.js";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
-import { compareGems, reportGems } from "./deps.js";
+import { compareGems, gemItems, reportGems, type GemResult } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
 import { jobItems, jobKind, linkMailerViews } from "./jobs.js";
 import { LEVELS, isSurfaceDisabled, levelOf, type Level, type ResolvedLevels } from "./levels.js";
@@ -19,14 +19,18 @@ import {
   levelLine,
   overallLine,
   sublevelLines,
+  surfaceLines,
   unusedLines,
   type LevelReport,
+  type Report,
+  type Totals,
 } from "./report.js";
 import { compareSchema, type RubySchema } from "./schema.js";
 import { Dir, File, Open3 } from "./sibling.js";
 import { extractTestsFromSource } from "./test-compare/extract-ts-core.js";
 import { normalize } from "./test-compare/normalize.js";
 import { compareTemplates } from "./views.js";
+import { raiseFloors, type Floors } from "./write-floors.js";
 
 interface RubyTest {
   name: string;
@@ -34,8 +38,8 @@ interface RubyTest {
   interpolated?: boolean;
 }
 
-const VALUE_OPTIONS = ["--level", "--min-api", "--min-tests", "--min-schema"];
-const OPTIONS = ["--json", "--missing", "--readiness", ...VALUE_OPTIONS];
+const VALUE_OPTIONS = ["--level", "--surface", ...SURFACES.map((s) => `--min-${s}`)];
+const OPTIONS = ["--json", "--missing", "--readiness", "--write-floors", ...VALUE_OPTIONS];
 
 const TEST_CALL = /^\s*(it|test)(\.\w+)*(\([^)]*\))?\(/;
 
@@ -43,6 +47,11 @@ export function interpolationPattern(name: string): RegExp {
   const parts = normalize(name).split(/#\{[^}]*\}/);
   return new RegExp(`^${parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+")}$`);
 }
+
+export type RubyOwner = Record<"class" | "concern" | "abstract", boolean> & {
+  superclass: string | null;
+  line: number;
+};
 
 export interface RubyMethod {
   owner: string;
@@ -58,6 +67,7 @@ export interface RubyMacro {
   name: string;
   options: Record<string, unknown>;
   line: number;
+  block?: boolean;
 }
 
 export interface RubyFile {
@@ -67,6 +77,7 @@ export interface RubyFile {
   permits?: { name: string; line: number }[];
   schema?: RubySchema | null;
   models?: Record<string, RubyMacro[]>;
+  owners?: Record<string, RubyOwner>;
 }
 
 type TsTests = Record<"titles" | "pending", string[]>;
@@ -209,7 +220,7 @@ export function isPorted(m: RubyMethod, members: readonly TsMember[]): boolean {
   );
 }
 
-function candidatesFor(m: RubyMethod): string[] {
+export function candidatesFor(m: RubyMethod): string[] {
   if (m.scope) return [snakeToCamel(m.name)];
   return rubyMethodToTs(m.name) ?? [];
 }
@@ -389,7 +400,10 @@ function flagValue(args: string[], flag: string): number | undefined {
 }
 
 function surfacesFor(app: App, args: string[]): readonly Surface[] {
-  const named = args.filter((a, i) => !a.startsWith("-") && !VALUE_OPTIONS.includes(args[i - 1]));
+  const named = args.flatMap((a, i) => {
+    if (a === "--surface") return [args[i + 1] ?? ""];
+    return a.startsWith("-") || VALUE_OPTIONS.includes(args[i - 1]) ? [] : [a];
+  });
   for (const name of named) {
     if (!SURFACES.some((s) => s === name)) {
       throw new ParityError(`unknown surface ${name}; known: ${SURFACES.join(", ")}`);
@@ -412,21 +426,17 @@ function levelFor(args: string[]): Level | undefined {
   return level;
 }
 
-function floorsFor(
-  surfaces: readonly Surface[],
-  levels: ResolvedLevels,
-  args: string[],
-): Partial<Record<Surface, number>> {
+function floorsFor(surfaces: readonly Surface[], levels: ResolvedLevels, args: string[]): Floors {
   const unknown = args.find((a) => a.startsWith("-") && !OPTIONS.includes(a));
   if (unknown !== undefined) {
     throw new ParityError(`unknown option ${unknown}; known: ${OPTIONS.join(", ")}`);
   }
-  const floors = {
-    api: flagValue(args, "--min-api"),
-    tests: flagValue(args, "--min-tests"),
-    schema: flagValue(args, "--min-schema"),
-  };
-  for (const surface of DEFAULT_SURFACES) {
+  if (args.includes("--write-floors") && (args.includes("--json") || args.includes("--level"))) {
+    throw new ParityError("run --write-floors without --json and --level");
+  }
+  const floors: Floors = {};
+  for (const surface of SURFACES) {
+    floors[surface] = flagValue(args, `--min-${surface}`);
     if (floors[surface] === undefined) continue;
     if (!surfaces.includes(surface) || isSurfaceDisabled(surface, levels)) {
       throw new ParityError(`--min-${surface} is given, but the ${surface} surface is not run`);
@@ -449,6 +459,20 @@ function isAboveFloor(label: string, score: number | null, floor: number | undef
   if (score >= floor) return true;
   console.error(`${label} parity ${formatPct(score)} is below the floor of ${floor}%`);
   return false;
+}
+
+async function writeFloors(app: App, report: Report): Promise<void> {
+  const { configFile, levels, surfaces } = app;
+  if (configFile === undefined) throw new ParityError("--write-floors needs a parity.config.ts");
+  const scores: Floors = {};
+  for (const [surface, { score }] of Object.entries(report.surfaces) as [Surface, Totals][]) {
+    if (score === null || isSurfaceDisabled(surface, levels)) continue;
+    if (surfaces === undefined || surfaces.includes(surface)) scores[surface] = score;
+  }
+  const { source, raised } = raiseFloors(await File.readAsync(configFile), configFile, scores);
+  const written = Object.entries(raised).map(([surface, floor]) => `${surface} ${floor}%`);
+  if (written.length > 0) await File.writeAsync(configFile, source);
+  console.log(written.length > 0 ? `raised floors: ${written.join(", ")}` : "no floor to raise");
 }
 
 export async function main(app: App, args: string[]): Promise<number> {
@@ -476,6 +500,9 @@ export async function main(app: App, args: string[]): Promise<number> {
     if (isReadinessRun) readiness = await compareReadiness(app, cache);
     await cache.save();
   }
+  const isDepsRun = surfaces.includes("deps") && !isSurfaceDisabled("deps", levels);
+  const gems = isDepsRun ? await compareGems(app.rubyRoot) : undefined;
+  if (gems) results.push(gemItems(gems));
   const report = buildReport(name, levels, surfaces, results);
   if (only !== undefined) {
     const level = report.levels[only];
@@ -484,42 +511,42 @@ export async function main(app: App, args: string[]): Promise<number> {
     if (readiness) readiness.levels = { [only]: readiness.levels[only] };
   }
   if (readiness) report.readiness = readiness;
-  const { gems } = report.levels;
-  const isDepsRun = surfaces.includes("deps") && gems && gems.disabled === undefined;
-  if (isDepsRun) report.deps = await compareGems(app.rubyRoot);
+  if (gems && report.levels.gems) report.deps = gems;
   if (args.includes("--json")) {
     console.log(JSON.stringify(report, null, 2));
     return 0;
   }
   const entries = Object.entries(report.levels) as [Level, LevelReport][];
   const isDetailed = only !== undefined || args.includes("--missing");
+  if (only === undefined) for (const line of surfaceLines(report, levels)) console.log(line);
   for (const [level, result] of entries) {
-    if (level === "gems" && report.deps) reportGems(name, report.deps, isDetailed);
-    else console.log(levelLine(name, level, result));
+    if (level === "gems" && report.deps) {
+      const isCounted = ({ gem }: GemResult) =>
+        result.items.some((i) => i.name === gem && i.excluded === undefined);
+      reportGems(name, report.deps.filter(isCounted), isDetailed);
+    } else console.log(levelLine(name, level, result));
     for (const line of sublevelLines(result)) console.log(line);
     for (const line of unusedLines(result)) console.log(line);
-    if (isDetailed) {
+    if (isDetailed && level !== "gems") {
       for (const line of drilldown(result, only === undefined)) console.log(line);
     }
   }
   if (only === undefined && isRubyRead) console.log(overallLine(report));
   if (readiness) console.log(readinessLines(name, readiness, isDetailed).join("\n"));
-  const checks = entries.map(([level, { score }]) =>
-    isAboveFloor(
-      `${name} ${level}`,
-      score,
-      (level === "tests" || level === "schema") && floors[level] !== undefined
-        ? undefined
-        : levels[level].floor,
-    ),
-  );
+  const checks = entries.map(([level, { score }]) => {
+    const surface = level === "gems" ? "deps" : SURFACES.find((s) => s === level);
+    const isOverridden = surface && surface !== "models" && floors[surface] !== undefined;
+    return isAboveFloor(`${name} ${level}`, score, isOverridden ? undefined : levels[level].floor);
+  });
   if (only === undefined) {
     for (const surface of surfaces) {
-      const floor = floors[surface] ?? (surface === "api" ? app.apiFloor : undefined);
+      const isOwn = surface === "api" || surface === "models";
+      const floor = floors[surface] ?? (isOwn ? app.floors?.[surface] : undefined);
       checks.push(
         isAboveFloor(`${name} ${surface}`, report.surfaces[surface]?.score ?? null, floor),
       );
     }
   }
+  if (args.includes("--write-floors")) await writeFloors(app, report);
   return checks.every(Boolean) ? 0 : 1;
 }

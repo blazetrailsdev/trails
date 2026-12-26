@@ -1,0 +1,202 @@
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { main } from "../lib/app-compare.js";
+import { resolveApp, type App } from "../lib/load-config.js";
+import type { Report } from "../lib/report.js";
+import { scaffold } from "../lib/scaffold.js";
+
+const ROOT = path.join(import.meta.dirname, "../../..");
+const WRITEBOOK = path.join(ROOT, "vendor/writebook/v1.2.9");
+
+const PROBE = 'require "prism"; exit((RUBY_VERSION.split(".").map(&:to_i) <=> [3, 3]) >= 0)';
+const hasRuby = spawnSync("ruby", ["-e", PROBE]).status === 0;
+
+const TSCONFIG = `{
+  "extends": "${ROOT}/examples/electron-writebook/tsconfig.json",
+  "compilerOptions": { "rootDir": ".", "types": [], "plugins": [] },
+  "include": ["app", "db", "lib"]
+}`;
+
+let dir: string;
+let lines: string[];
+
+beforeEach(async () => {
+  dir = await mkdtemp(path.join(tmpdir(), "app-parity-scaffold-"));
+  lines = [];
+  vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
+});
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await rm(dir, { recursive: true });
+});
+
+async function write(files: Record<string, string>): Promise<void> {
+  for (const [file, source] of Object.entries(files)) {
+    await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
+    await writeFile(path.join(dir, file), source);
+  }
+}
+
+async function appFor(root = "rails", config = {}): Promise<App> {
+  await mkdir(path.join(dir, "port"), { recursive: true });
+  const roots = { rails: { root: path.resolve(dir, root) }, port: { root: "port" } };
+  return resolveApp({ ...roots, ...config }, path.join(dir, "parity.config.ts"));
+}
+
+const read = (file: string) => readFile(path.join(dir, "port", file), "utf8");
+
+async function report(app: App): Promise<Report> {
+  await main(app, ["--json"]);
+  return JSON.parse(lines.at(-1)!) as Report;
+}
+
+function open(result: Report, surface: string): string[] {
+  const items = Object.values(result.levels).flatMap((level) => level.items);
+  return items.filter((i) => i.surface === surface && i.status !== "matched").map((i) => i.name);
+}
+
+async function typecheck(): Promise<string> {
+  if (!existsSync(path.join(ROOT, "packages/actionmailer/dist/index.d.ts"))) return "";
+  await mkdir(path.join(dir, "port/node_modules"));
+  await symlink(path.join(ROOT, "packages"), path.join(dir, "port/node_modules/@blazetrails"));
+  await write({ "port/package.json": '{ "type": "module" }', "port/tsconfig.json": TSCONFIG });
+  return spawnSync("pnpm", ["exec", "tsc", "-p", path.join(dir, "port")], {
+    cwd: ROOT,
+    encoding: "utf8",
+  }).stdout;
+}
+
+const RAILS = {
+  "rails/Gemfile.lock": "GEM\n  specs:\n    activerecord (8.0.1)\n    pg (1.5.9)\n",
+  "rails/db/schema.rb": `ActiveRecord::Schema[8.0].define(version: 2026_01_02_030405) do
+  enable_extension "pg_catalog.plpgsql"
+  create_table "orders", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "first_name", limit: 40, default: "", null: false
+    t.jsonb "settings", default: {}
+    t.datetime "sent_at", precision: nil
+    t.bigint "serial", default: 9223372036854775807
+    t.references "customer", foreign_key: true
+    t.index ["first_name", "serial"], name: "by_name", order: { serial: :desc }, where: "(serial > 0)"
+    t.check_constraint "serial >= 0", name: "serial_check"
+    t.timestamps
+  end
+  create_table "customers"
+  add_foreign_key "orders", "customers", column: "buyer_id", on_delete: :cascade
+end
+`,
+  "rails/app/models/application_record.rb":
+    "class ApplicationRecord < ActiveRecord::Base; primary_abstract_class; end",
+  "rails/app/models/customer.rb": "class Customer < ApplicationRecord; end",
+  "rails/app/models/order/notifier.rb":
+    "class Order::Notifier < Struct.new(:order); class Failed < StandardError; end; def call; end; end",
+  "rails/app/models/order/totals.rb": `module Order::Totals
+  extend ActiveSupport::Concern
+  include Taxed
+  included do
+    validates_each(:total) { |r, a, v| r.errors.add(a) }
+  end
+  class_methods { def sum_of(orders, with: 1) = 1 }
+  def total? = true
+  def total=(value); end
+  def total; end
+end
+`,
+  "rails/app/models/concerns/taxed.rb": "module Taxed; def self.rate = 1; def tax(a); end; end",
+  "rails/app/models/address.rb":
+    "class Address; include ActiveModel::Model; validates :street, presence: true, if: :a?; end",
+  "rails/app/models/order.rb": `class Order < ApplicationRecord
+  include Totals, AASM
+  belongs_to :customer, optional: true, default: -> { Customer.first }
+  has_many(:line_items, -> { order(:id) }, dependent: :delete_all, inverse_of: :order) { }
+  has_many :gift_cards, through: :line_items, class_name: "Gift::Card", **OPTIONS
+  has_one_attached(:invoice) { |a| a.variant :small }
+  has_rich_text :notes
+  serialize :settings, coder: JSON
+  store_accessor :settings, :ui_theme, :font, prefix: :ui
+  enum :state, [ :open, :closed ], prefix: true
+  validates :first_name, :terms_of_service, presence: true, length: { minimum: 3, too_short: "no" }, on: :create
+  validates :state, inclusion: { in: TYPES }, allow_nil: true
+  validates_uniqueness_of :first_name, scope: :state
+  validate :total_is_positive, unless: -> { total.nil? }
+  before_save :set_total!, if: [ :total?, :open? ]
+  after_commit(on: :create) { deliver }
+  delegate :name, :email?, to: :customer, prefix: :buyer, allow_nil: true
+  scope :sent, -> { where.not(sent_at: nil) }
+  def initialize(attributes = {}); super; end
+  def self.import!(rows) = rows
+  def to_s = "order"
+end
+`,
+  "rails/app/controllers/orders_controller.rb":
+    "class OrdersController < ActionController::Base; before_action :set_order; def index; end; end",
+  "rails/app/jobs/send_job.rb": "class SendJob < ActiveJob::Base; def perform(order) = order; end",
+  "rails/app/mailers/order_mailer.rb": "class OrderMailer < ActionMailer::Base; def sent; end; end",
+  "rails/app/channels/application_cable/channel.rb":
+    "module ApplicationCable; class Channel < ActionCable::Channel::Base; end; end",
+  "rails/lib/scrubber.rb": "class Scrubber < Loofah::Scrubber; def scrub(n) = n; end",
+  "rails/test/models/order_test.rb": "class OrderTest; def test_sends_it; end; end",
+  "rails/lib/loose.rb": "def helper_method(a, b = 1) = a\n",
+};
+
+describe.runIf(hasRuby)("trails-parity scaffold", () => {
+  it("writes what the report lists as missing, and it typechecks", async () => {
+    await write(RAILS);
+    const app = await appFor();
+    expect(await scaffold(app, [])).toBe(0);
+    expect(lines.at(-1)).toBe("port: 15 file(s) scaffolded");
+    const result = await report(app);
+    expect(open(result, "api")).toEqual(["before_action :set_order"]);
+    expect([...open(result, "models"), ...open(result, "schema")]).toEqual([]);
+    expect(result.levels.tests!.items.map((i) => i.status)).toEqual(["skipped"]);
+    expect(await read("app/models/order/totals.ts")).toContain(
+      '  setTotal(..._args: unknown[]): never {\n    throw new NotImplementedError("app/models/order/totals.rb:9");\n  },',
+    );
+    expect(await typecheck()).toBe("");
+  });
+
+  it("keeps the files that exist and fills in the rest", async () => {
+    await write({ ...RAILS, "port/app/models/customer.ts": "export class Customer {}\n" });
+    const disabled = { reason: "gone" };
+    const exclude = [{ path: "app/controllers/**", reason: "gone" }];
+    const levels = { controllers: { exclude }, jobs: { disabled }, tests: { disabled } };
+    const app = await appFor("rails", { levels });
+    await scaffold(app, []);
+    expect(await read("app/models/customer.ts")).toBe("export class Customer {}\n");
+    expect(await readdir(path.join(dir, "port/app"))).toEqual(["models"]);
+    expect(await readdir(path.join(dir, "port"))).toEqual(["app", "db", "lib"]);
+    await rm(path.join(dir, "port/app/models/order.ts"));
+    await scaffold(app, []);
+    expect(lines.slice(-2)).toEqual(["wrote app/models/order.ts", "port: 1 file(s) scaffolded"]);
+    await expect(scaffold(app, ["--force"])).rejects.toThrow("unknown argument --force");
+  });
+
+  it("writes an older schema as the current version reads it", async () => {
+    const schemaRb = `ActiveRecord::Schema.define(version: 2019_01_02_030405) do
+  create_table "posts", force: :cascade do |t|
+    t.datetime "sent_at"
+    t.string "slug", default: SLUG
+  end
+end`;
+    const lock = "GEM\n  specs:\n    activerecord (6.1.0)\n";
+    await write({ "rails/db/schema.rb": schemaRb, "rails/Gemfile.lock": lock });
+    const app = await appFor();
+    await scaffold(app, []);
+    const schema = await read("db/schema.ts");
+    expect(schema).toContain('t.datetime("sent_at", { precision: null });');
+    expect(schema).toContain("// TODO db/schema.rb:4: string");
+    expect(open(await report(app), "schema")).toEqual(["posts.slug"]);
+  });
+
+  it.runIf(existsSync(WRITEBOOK))("starts writebook at 100% of its models and schema", async () => {
+    const app = await appFor(WRITEBOOK);
+    await scaffold(app, []);
+    const { surfaces } = await report(app);
+    expect(surfaces).toMatchObject({ models: { score: 100 }, schema: { score: 100 } });
+    expect(await typecheck()).toBe("");
+  });
+});

@@ -9,7 +9,8 @@ export interface App {
   tsRoot: string;
   levels: ResolvedLevels;
   surfaces?: readonly SurfaceAlias[];
-  apiFloor?: number;
+  floors?: AppParityConfig["floors"];
+  configFile?: string;
   manifest?: string;
 }
 
@@ -48,7 +49,8 @@ export function resolveApp(config: unknown, file: string): App {
     tsRoot,
     levels: resolved,
     surfaces,
-    apiFloor: floors?.api,
+    floors,
+    configFile: file,
     manifest: readiness && File.expandPath(readiness.manifest, dir),
   };
 }

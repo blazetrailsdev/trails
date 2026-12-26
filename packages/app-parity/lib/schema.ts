@@ -33,15 +33,15 @@ const MEANINGFUL_FALSE = ["default", "null", "validate", "enabled"];
 
 const DEFAULTS: Options = { validate: true, enabled: true, using: "btree" };
 
-const CURRENT_VERSION = "8";
+export const CURRENT_VERSION = "8";
 
 const IGNORED = ["comment", "force", "ifNotExists"];
 
-function isOptions(value: unknown): value is Options {
+export function isOptions(value: unknown): value is Options {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function camelizeKeys(options: Options): Options {
+export function camelizeKeys(options: Options): Options {
   return Object.fromEntries(
     Object.entries(options).map(([key, value]) => {
       const name = snakeToCamel(key);
@@ -323,7 +323,7 @@ async function load<T>(module: Promise<T>, name: string): Promise<T> {
   });
 }
 
-async function lockedRailsVersion(rubyRoot: string): Promise<string | null> {
+export async function lockedRailsVersion(rubyRoot: string): Promise<string | null> {
   const lock = File.join(rubyRoot, "Gemfile.lock");
   if (!(await File.isFileAsync(lock))) return null;
   return /^ {4}activerecord \((\d+\.\d+)/m.exec(await File.readAsync(lock))?.[1] ?? null;

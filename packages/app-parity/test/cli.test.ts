@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +10,7 @@ import { resolveLevels, type LevelsConfig, type ResolvedLevels } from "../lib/le
 import { compareSchema } from "../lib/schema.js";
 import { findConfigFile, loadApp, resolveApp, type App } from "../lib/load-config.js";
 import { buildReport, type LevelReport, type Report } from "../lib/report.js";
+import { raiseFloors, type Floors } from "../lib/write-floors.js";
 
 const PORT = path.join(import.meta.dirname, "fixtures/port");
 const app = () => loadApp(path.join(PORT, "parity.config.ts"));
@@ -60,6 +61,7 @@ describe("trails-parity", () => {
       rubyRoot: path.join(PORT, "../rails"),
       tsRoot: PORT,
       levels: resolveLevels(),
+      configFile: file,
     });
   });
 
@@ -68,6 +70,11 @@ describe("trails-parity", () => {
     expect(await main(await app(), ["--missing"])).toBe(0);
     const empty = (level: string) => `port ${level}: 0/0 (n/a), 0/0 files ported, 0 excluded`;
     expect(lines).toEqual([
+      "port surfaces:",
+      "  api: 3/4 (75.0%), 0 excluded",
+      "  tests: 2/3 (66.7%), 0 excluded",
+      "  models: 1/1 (100.0%), 0 excluded",
+      "  schema: 0/0 (n/a), 0 excluded",
       empty("schema"),
       "port models: 4/5 (80.0%), 1/1 files ported, 0 excluded",
       "  app/models/book.rb → app/models/book.ts: 3/4",
@@ -169,6 +176,8 @@ describe("trails-parity", () => {
     const lines = captured();
     await main(await app(), ["deps", "--missing"]);
     expect(lines.splice(0)).toEqual([
+      "port surfaces:",
+      "  deps: 5/8 (62.5%), 0 excluded",
       "port deps: 5/8 gems covered (2 ported, 1 framework, 2 not needed, 3 unported), 2 blocker(s), 1 drifted",
       "  blocker: billing 0.1.0 is not ported",
       "  blocker: widget 0.2.0 is not ported",
@@ -180,9 +189,16 @@ describe("trails-parity", () => {
     const report = JSON.parse(lines.splice(0)[0]) as Report;
     expect(Object.keys(report.levels)).toEqual(["gems"]);
     expect(report.deps).toHaveLength(8);
+    const exclude = [{ path: "Gemfile.lock", item: "billing", reason: "internal" }];
+    await main({ ...(await app()), levels: resolveLevels({ gems: { exclude } }) }, ["deps"]);
+    expect(lines.splice(0).slice(1, 4)).toEqual([
+      "  deps: 5/7 (71.4%), 1 excluded",
+      expect.stringMatching(/^port deps: 5\/7 .* 1 blocker\(s\), 1 drifted$/),
+      "  blocker: widget 0.2.0 is not ported",
+    ]);
     const levels = resolveLevels({ gems: { disabled: { reason: "later" } } });
     await main({ ...(await app()), levels }, ["deps"]);
-    expect(lines).toEqual(["port gems: disabled (later), 0 excluded"]);
+    expect(lines).toEqual(["port surfaces:", "port gems: disabled (later), 0 excluded"]);
   });
 
   it.runIf(hasRuby)("reports the gems by default only when the config lists deps", async () => {
@@ -219,7 +235,67 @@ describe("trails-parity", () => {
     expect(await run(81)).toBe(1);
     expect(error).toHaveBeenCalledWith("port models parity 80.0% is below the floor of 81%");
     expect(await run(80)).toBe(0);
-    expect(await main({ ...(await app()), apiFloor: 80 }, [])).toBe(1);
+    expect(await main({ ...(await app()), floors: { api: 80 } }, [])).toBe(1);
+  });
+
+  const POST = {
+    "rails/app/models/post.rb": "class Post\n  has_one :a\n  has_one :b\n  def c; end\nend\n",
+    "rails/Gemfile.lock":
+      "GEM\n  specs:\n    nope (1.0)\n    rails (8.0.1)\n\nDEPENDENCIES\n  nope\n",
+    "port/app/models/post.ts": 'class Post { static { this.hasOne("a"); } c() {} }\n',
+  };
+
+  it.runIf(hasRuby)("checks a minimum and a floor of every surface", async () => {
+    captured();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    await withApp(POST, {}, async (app) => {
+      const levels = resolveLevels({}, undefined, { deps: 60 });
+      const floored = { ...app, levels, floors: { models: 60 } };
+      expect(await main(app, ["--surface", "models", "--min-models", "51"])).toBe(1);
+      expect(error).toHaveBeenLastCalledWith("app models parity 50.0% is below the floor of 51%");
+      expect(await main(floored, ["models"])).toBe(1);
+      expect(await main(floored, ["models", "--min-models", "50"])).toBe(0);
+      expect(await main(floored, ["--surface", "deps"])).toBe(1);
+      expect(error).toHaveBeenLastCalledWith("app gems parity 50.0% is below the floor of 60%");
+      expect(await main(floored, ["--surface", "deps", "--min-deps", "50"])).toBe(0);
+      await expect(main(app, ["--min-deps", "50"])).rejects.toThrow("the deps surface is not run");
+      await expect(main(app, ["--surface"])).rejects.toThrow("unknown surface ; known: api");
+    });
+  });
+
+  it.runIf(hasRuby)("raises the floors of the config and never lowers them", async () => {
+    const lines = captured();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const config = (floors: string) =>
+      `export default {\n  rails: { root: "rails" },${floors}\n};\n`;
+    await withApp({ ...POST, "parity.config.ts": config("") }, {}, async (app, dir) => {
+      const configFile = path.join(dir, "parity.config.ts");
+      const run = async (floors: Floors, ...args: string[]) =>
+        main({ ...app, configFile, floors }, ["--write-floors", ...args]);
+      expect(await run({})).toBe(0);
+      expect(lines.at(-1)).toBe("raised floors: api 100%, models 50%");
+      const written = config("\n  floors: { api: 100, models: 50 },");
+      expect(await readFile(configFile, "utf8")).toBe(written);
+      expect(await run({ api: 100, models: 50 })).toBe(0);
+      expect(lines.at(-1)).toBe("no floor to raise");
+      await writeFile(configFile, config("\n  floors: { api: 70, models: 60 },"));
+      expect(await run({ api: 70, models: 60 })).toBe(1);
+      expect(await readFile(configFile, "utf8")).toBe(written.replace("50", "60"));
+      await expect(run({}, "--json")).rejects.toThrow("run --write-floors without --json");
+    });
+  });
+
+  it("edits the floors of a config as it is written", () => {
+    const raise = (source: string) => raiseFloors(source, "p.ts", { api: 92.19, tests: 80 }).source;
+    expect(raise("export default { floors: { api: 90 /* a */, } } satisfies C;")).toBe(
+      "export default { floors: { api: 92.1, tests: 80 /* a */, } } satisfies C;",
+    );
+    expect(raise("export default defineParityConfig({ floors: {} });")).toBe(
+      "export default defineParityConfig({ floors: { api: 92.1, tests: 80 } });",
+    );
+    expect(() => raise("export default load();")).toThrow("needs the config as a literal object");
+    expect(() => raise("export default { floors: FLOORS };")).toThrow("needs floors as a literal");
+    expect(() => raise("export default { floors: { api: F } };")).toThrow("floors.api as a number");
   });
 
   it.runIf(hasRuby)("does not check a floor with nothing to count", async () => {
@@ -603,6 +679,8 @@ end`,
       await writeFile(path.join(dir, "db/structure.sql"), "CREATE TABLE books (id bigint);\n");
       expect(await main({ ...(await app()), rubyRoot: dir }, ["schema", "--missing"])).toBe(0);
       expect(lines).toEqual([
+        "port surfaces:",
+        "  schema: 0/0 (n/a), 0 excluded",
         "port schema: schema surface unsupported (structure.sql)",
         "port overall: 0/0 (n/a), 0 excluded, strict n/a",
       ]);

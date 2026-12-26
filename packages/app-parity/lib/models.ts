@@ -19,7 +19,7 @@ export interface TsMacro {
   options: Options;
 }
 
-const NON_LITERAL = "<non-literal>";
+export const NON_LITERAL = "<non-literal>";
 
 const ASSOCIATIONS = ["hasMany", "hasOne", "belongsTo", "hasAndBelongsToMany", "delegatedType"];
 
@@ -28,7 +28,7 @@ const ATTRIBUTES = ["scope", "hasOneAttached", "hasManyAttached", "hasRichText",
 
 const SEVERAL = /^(delegate|include|validates?|validates[A-Z]\w*|(before|after|around)[A-Z]\w*)$/;
 
-const CODE_KEYS = [
+export const CODE_KEYS = [
   "afterAdd",
   "afterRemove",
   "as",

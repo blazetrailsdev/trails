@@ -3,7 +3,7 @@
 # Lists, per Ruby file of a Rails application, the methods, scopes and filters
 # it defines, the params it permits and the tests it declares, under app/models
 # the macros each class or module body calls, and the calls db/schema.rb makes.
-# Read by app-compare.ts.
+# Read by app-compare.ts and scaffold.ts.
 #
 # Usage: ruby extract-ruby-app.rb <filter-macro>... < {"<path>":"<source>"}
 require "json"
@@ -28,6 +28,7 @@ class MacroCall
   def initialize(node, inherited = {})
     @macro = node.name
     @line = node.location.start_line
+    @block = node.block.is_a?(Prism::BlockNode) ? { block: true } : {}
     *positional, last = node.arguments&.arguments
     @inherited = positional.empty? && last.is_a?(Prism::LambdaNode) ? {} : inherited
     if last.is_a?(Prism::KeywordHashNode) || (last.is_a?(Prism::HashNode) && (@macro != :enum || @inherited.any?))
@@ -57,7 +58,7 @@ class MacroCall
     hash.merge(other) { |_, a, b| a.is_a?(Hash) && b.is_a?(Hash) ? deep_merge(a, b) : b }
   end
 
-  def row(name, options) = { macro: @macro, name:, options:, line: @line }
+  def row(name, options) = { macro: @macro, name:, options:, line: @line, **@block }
 
   def names
     return @positional.map { |node| name_of(node) } if @positional.any?
@@ -126,7 +127,7 @@ class AppVisitor < Prism::Visitor
   STREAMS = %i[stream_from stream_for stream_or_reject_for].freeze
   PARAMS_READERS = %i[require fetch dig [] expect].freeze
 
-  def extracted = { methods: @methods, tests: @tests, filters: @filters, permits: @permits, models: @models }
+  def extracted = { methods: @methods, tests: @tests, filters: @filters, permits: @permits, models: @models, owners: @owned }
 
   def initialize(file, macros)
     super()
@@ -137,6 +138,7 @@ class AppVisitor < Prism::Visitor
     @option_mergers = { "self" => {} }
     @macros = macros
     @owners = []
+    @owned = {}
     @singleton = 0
     @in_class = false
     @visibility = :public
@@ -146,8 +148,8 @@ class AppVisitor < Prism::Visitor
     @permits = []
   end
 
-  def visit_class_node(node) = with_owner(node.constant_path.slice, true) { super }
-  def visit_module_node(node) = with_owner(node.constant_path.slice, false) { super }
+  def visit_class_node(node) = with_owner(node, true, node.superclass&.slice) { super }
+  def visit_module_node(node) = with_owner(node, false) { super }
   def visit_block_node(node) = with_visibility(@visibility) { super }
 
   def visit_singleton_class_node(node)
@@ -172,6 +174,7 @@ class AppVisitor < Prism::Visitor
 
   def visit_call_node(node)
     args = node.arguments&.arguments || []
+    mark_owner(node, args) if @owners.any? && @singleton.zero?
     @filters.concat(filters_of(node, args)) if @macros.include?(node.name)
     @filters.concat(defaults_of(node, args)) if node.name == :default
     @filters << valued(node, "", text(args.first)) if STREAMS.include?(node.name) && args.any?
@@ -242,8 +245,9 @@ class AppVisitor < Prism::Visitor
     @declaring = saved
   end
 
-  def with_owner(name, in_class)
-    @owners.push(name)
+  def with_owner(node, in_class, superclass = nil)
+    @owners.push(node.constant_path.slice)
+    @owned[@owners.join("::")] ||= { class: in_class, superclass:, concern: false, abstract: false, line: node.location.start_line }
     saved = [@singleton, @in_class, @declaring]
     @singleton = 0
     @in_class = in_class
@@ -253,6 +257,12 @@ class AppVisitor < Prism::Visitor
   ensure
     @singleton, @in_class, @declaring = saved
     @owners.pop
+  end
+
+  def mark_owner(node, args)
+    owned = @owned[@owners.join("::")]
+    owned[:concern] = true if node.name == :extend && args.any? { |arg| arg.slice.end_with?("ActiveSupport::Concern") }
+    owned[:abstract] = true if %i[primary_abstract_class abstract_class=].include?(node.name)
   end
 
   def with_visibility(visibility)
