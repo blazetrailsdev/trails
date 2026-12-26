@@ -207,7 +207,7 @@ describe("BuilderTest", () => {
     expect(
       builder.transitionMetadata!.map((data) => data.label).filter((it) => it.trim() === ""),
     ).toEqual([" ", ""]);
-    expect(diagram.transitions.every((transition) => transition.label?.trim() !== "")).toBeTruthy();
+    expect(!diagram.transitions.some((transition) => transition.label?.trim() === "")).toBeTruthy();
   });
 
   it("state guards keep their group and kind", async () => {
