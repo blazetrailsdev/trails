@@ -1,5 +1,5 @@
 import type {} from "@blazetrails/vitest-matchers";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Claims } from "../lib/claims.js";
 import {
   ExpiredSignature,
@@ -100,6 +100,14 @@ describe("JWT::Claims", () => {
       });
 
       describe("when payload has everything that is expected of it", () => {
+        beforeEach(() => {
+          vi.useFakeTimers({ toFake: ["Date"] });
+        });
+
+        afterEach(() => {
+          vi.useRealTimers();
+        });
+
         it("does not raise", () => {
           const payload = { iss: "www.host.com", aud: "audience", exp: now() - 10, pay: "load" };
           expect(() =>
