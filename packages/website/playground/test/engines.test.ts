@@ -15,6 +15,7 @@ const PACKAGES = [
   "devise-invitable",
   "devise-security",
   "devise-passwordless",
+  "letter-opener",
   "activestorage",
   "turbo",
 ];
@@ -46,6 +47,8 @@ describe("seatEngines", () => {
     "devise-security/dist/config/locales/ja.js",
     "devise-passwordless/dist/app/controllers/devise/magic-links-controller.js",
     "devise-passwordless/dist/app/mailers/devise/passwordless/mailer.js",
+    "letter-opener/dist/templates/default.html.tse.js",
+    "letter-opener/dist/templates/default.html.tse",
     "activestorage/dist/app/models/active-storage/blob.js",
     "activestorage/dist/config/routes.js",
     "turbo/dist/config/routes.js",
@@ -139,6 +142,13 @@ describe("engineModule", () => {
     const [facade] = await serve("/gem/base.js", 'export{t as Base}from"./base-chunk-3.js"');
     expect(facade).toBe('export{t as Base}from"/rt/vfs/gem/base.js?zeitwerk=2&chunk"');
     const [, url] = await serve("/gem/base.js", "", "?zeitwerk=2&chunk");
+    expect(url).toBe("http://localhost/assets/base-chunk-3.js");
+  });
+
+  it("reads the chunk of a built engine file first imported with no query", async () => {
+    const [facade] = await serve("/gem/base.js", 'export{t as Base}from"./base-chunk-3.js"', "");
+    expect(facade).toBe('export{t as Base}from"/rt/vfs/gem/base.js?&chunk"');
+    const [, url] = await serve("/gem/base.js", "", "?&chunk");
     expect(url).toBe("http://localhost/assets/base-chunk-3.js");
   });
 

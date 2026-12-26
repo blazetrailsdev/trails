@@ -766,6 +766,40 @@ body.resizing {
 #generator-list .group button[aria-expanded="true"]::before {
   content: "▾ ";
 }
+#mail {
+  position: fixed;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 10;
+  max-width: min(26rem, calc(100vw - 1.5rem));
+}
+#mail:not(:empty) {
+  padding: 0.75rem;
+  text-align: right;
+  background: var(--raised);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
+}
+#mail > ul {
+  max-height: 40vh;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+#mail li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.25rem 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#mail li button {
+  flex: none;
+}
 @media (max-width: 860px) {
   #phone-note {
     display: block;

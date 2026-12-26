@@ -60,6 +60,7 @@ const STARTER_SOURCES: [string, string][] = [
   ["/playground/templates/new/", "new"],
   ["/examples/chat/", "chat"],
   ["/wasm-vips/lib/", "chat"],
+  ["/examples/devise-gallery/", "devise"],
 ];
 
 function editorOnlyFileName(chunk: { moduleIds: string[] }): string {
