@@ -425,8 +425,65 @@ describe.runIf(hasRuby)("compareSchema", () => {
          t.datetime("x");
          t.datetime("y");
        });`;
+    const differs = ["a.y: precision: none → 6"];
+    expect(open(await compare(rails, port, { ruby: RUBY.replace("8.0", "6.1") }))).toEqual(differs);
     const ruby = RUBY.replace("[8.0]", "");
-    expect(open(await compare(rails, port, { ruby }))).toEqual(["a.y: precision: none → 6"]);
+    expect(open(await compare(rails, port, { ruby }))).toEqual([]);
+    const lock = (version: string) =>
+      writeFile(
+        path.join(dir, "rails/Gemfile.lock"),
+        `GEM\n  specs:\n    activerecord (${version})\n`,
+      );
+    await lock("6.1.7");
+    expect(open(await compare(rails, port, { ruby }))).toEqual(differs);
+    await lock("8.1.4");
+    expect(open(await compare(rails, port, { ruby }))).toEqual([]);
+  });
+
+  it("keeps an option whose false or nil means something", async () => {
+    const result = await compare(
+      `create_table "a", id: :integer, default: nil do |t|
+         t.integer "b_id"
+         t.index ["b_id"], name: "i", enabled: false
+         t.check_constraint "b_id > 0", validate: false
+       end
+       add_foreign_key "a", "b", validate: false`,
+      `await ctx.createTable("a", { id: "integer" }, (t) => {
+         t.integer("b_id");
+         t.index(["b_id"], { name: "i" });
+         t.checkConstraint("b_id > 0");
+       });
+       await ctx.addForeignKey("a", "b");`,
+    );
+    expect(open(result)).toEqual([
+      "a.id: default: null → none",
+      "a index (b_id): enabled: false → none",
+      "a checkConstraint b_id > 0: validate: false → none",
+      "a foreign key → b: validate: false → none",
+    ]);
+    const same = await compare(
+      `create_table "a", id: :integer, default: nil`,
+      `await ctx.createTable("a", { id: "integer", default: null }, (t) => {});`,
+    );
+    expect(open(same)).toEqual([]);
+  });
+
+  it("matches the dumper's spelling of a type and a foreign key's default column", async () => {
+    const result = await compare(
+      `create_table "a" do |t|
+         t.bit_varying "x"
+         t.column "y", "bit_varying"
+         t.column "z", "enum('a_b')"
+       end
+       add_foreign_key "a", "books", column: "book_id"`,
+      `await ctx.createTable("a", {}, (t) => {
+         t.bitVarying("x");
+         t.bitVarying("y");
+         t.column("z", "enum('aB')");
+       });
+       await ctx.addForeignKey("a", "books");`,
+    );
+    expect(open(result)).toEqual([`a.z: type: "enum('a_b')" → "enum('aB')"`]);
   });
 
   it("lists a statement it cannot read", async () => {

@@ -92,9 +92,10 @@ that both sides have with different options is listed with them, such as
 `users.role [null: false → true]`, and counts as not ported. Order, comments and
 the names of indexes and constraints are not compared. An app that keeps
 `db/structure.sql` instead gets one line saying the surface is unsupported.
-Reading `db/schema.ts` needs `@blazetrails/activerecord-cli` in the port, and a
-schema that uses `create_join_table` or `t.references` needs
-`@blazetrails/activesupport`.
+An unversioned `ActiveRecord::Schema.define` is read as the Rails version in
+`Gemfile.lock` reads it. Reading `db/schema.ts` needs
+`@blazetrails/activerecord-cli` in the port, and a schema with foreign keys,
+`create_join_table` or `t.references` needs `@blazetrails/activesupport`.
 
 The package also holds the Ruby to TypeScript naming rules and the test-title
 extractor that `@blazetrails/parity` uses. It ships its TypeScript source, which

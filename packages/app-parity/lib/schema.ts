@@ -28,6 +28,12 @@ const TYPE_ALIASES: Record<string, string> = { blob: "binary", numeric: "decimal
 
 const VERBATIM = ["length", "order", "opclass", "default"];
 
+const MEANINGFUL_FALSE = ["default", "null", "validate", "enabled"];
+
+const DEFAULTS: Options = { validate: true, enabled: true, using: "btree" };
+
+const CURRENT_VERSION = "8";
+
 const IGNORED = ["comment", "force", "ifNotExists"];
 
 function isOptions(value: unknown): value is Options {
@@ -56,14 +62,15 @@ function splitOptions(args: readonly unknown[]): [unknown[], Options] {
 function comparable(options: Options): Options {
   return Object.fromEntries(
     Object.entries(options).filter(([key, value]) => {
-      if (value == null || IGNORED.includes(key)) return false;
-      if (value === false) return key === "default" || key === "null";
-      return !(key === "validate" && value === true) && !(key === "using" && value === "btree");
+      if (value === undefined || IGNORED.includes(key)) return false;
+      if (value === null) return key === "default" && options.primaryKey === true;
+      if (value === false) return MEANINGFUL_FALSE.includes(key);
+      return DEFAULTS[key] !== value;
     }),
   );
 }
 
-const INFLECTED = ["createJoinTable", "references", "belongsTo"];
+const INFLECTED = ["createJoinTable", "references", "belongsTo", "addForeignKey", "foreignKey"];
 
 export function isInflected(statements: readonly SchemaStatement[]): boolean {
   return statements.some(
@@ -74,7 +81,7 @@ export function isInflected(statements: readonly SchemaStatement[]): boolean {
 
 export function schemaItems(schema: SchemaDefinition, inflector: Inflector | null): SchemaItem[] {
   const items: SchemaItem[] = [];
-  const hasDatetimePrecision = parseFloat(schema.schemaVersion ?? "0") >= 7;
+  const hasDatetimePrecision = parseFloat(schema.schemaVersion ?? CURRENT_VERSION) >= 7;
 
   const add = (name: string, line: number, options: Options): void => {
     items.push({ name, line, options: comparable(options) });
@@ -104,11 +111,12 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector | nul
     options: Options,
   ): void => {
     const { index, ...rest } = options;
+    const typeName = /^\w+$/.test(type) ? snakeToCamel(type) : type;
     if (type === "datetime" && rest.precision === undefined && hasDatetimePrecision) {
       rest.precision = 6;
     }
     add(`${table}.${column}`, line, {
-      type: TYPE_ALIASES[type] ?? type,
+      type: TYPE_ALIASES[typeName] ?? typeName,
       null: true,
       ...rest,
       ...(rest.primaryKey ? { null: false } : {}),
@@ -305,6 +313,12 @@ async function load<T>(module: Promise<T>, name: string): Promise<T> {
   });
 }
 
+async function lockedRailsVersion(rubyRoot: string): Promise<string | null> {
+  const lock = File.join(rubyRoot, "Gemfile.lock");
+  if (!(await File.isFileAsync(lock))) return null;
+  return /^ {4}activerecord \((\d+\.\d+)/m.exec(await File.readAsync(lock))?.[1] ?? null;
+}
+
 export async function compareSchema(
   app: Pick<App, "rubyRoot" | "tsRoot" | "levels">,
   rubyFiles: Record<string, RubyFile>,
@@ -320,6 +334,7 @@ export async function compareSchema(
   }
   const { schema } = rubyFiles[rubyFile];
   if (!schema) throw new ParityError(`${rubyFile} has no ActiveRecord::Schema.define block`);
+  const schemaVersion = schema.schemaVersion ?? (await lockedRailsVersion(app.rubyRoot));
   const file = File.join(app.tsRoot, tsFile);
   let port: SchemaDefinition | null = null;
   if (!isSurfaceDisabled(surface, app.levels) && (await File.isFileAsync(file))) {
@@ -332,8 +347,8 @@ export async function compareSchema(
       ? await load(loadActiveSupport(), "@blazetrails/activesupport")
       : null;
   const compared = compareItems(
-    schemaItems(schema, inflector),
-    port ? schemaItems({ ...port, schemaVersion: port.schemaVersion ?? "8" }, inflector) : [],
+    schemaItems({ ...schema, schemaVersion }, inflector),
+    port ? schemaItems(port, inflector) : [],
   );
   return [{ rubyFile, tsFile: port && tsFile, surface, ...compared }];
 }
