@@ -875,7 +875,6 @@ export function relation(this: typeof Base): any {
   const relation = ActiveRecord.Relation.create(this);
 
   if (isFinderNeedsTypeCondition(this) && !isIgnoreDefaultScope.call(this)) {
-    if (this.inheritanceColumn === null) return relation;
     return relation.whereBang(typeCondition(this));
   } else {
     return relation;

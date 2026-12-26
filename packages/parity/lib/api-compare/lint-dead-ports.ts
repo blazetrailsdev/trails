@@ -298,7 +298,7 @@ const site =
  * spelling an ancestor defines too overrides that one, whatever else the ancestor has
  * (`Hash#key` beside `Hash#isKey`). In one class a field or getter beside a predicate
  * is Ruby's `@loaded` beside `loaded?`, and a method taking other arguments is
- * another method (`Logger#debug(message)` beside `debug?`).
+ * another method (`Logger#debug(message)` beside `debug?`), as is core's `Hash#key`.
  */
 export function dualSpellings(
   packages: Readonly<Record<string, PackageInfo>>,
@@ -348,7 +348,7 @@ export function dualSpellings(
             });
     }
     const ruby = new Set(files.flatMap((f) => [...(rubyNames.get(f) ?? [])]));
-    const claimed = new Map([["key", new Set(["key"])]]); // `Hash#key(value)`, beside `key?`
+    const claimed = new Map([["key", new Set(["key"])]]);
     for (const name of ruby) {
       const spelling = first(name);
       if (spelling !== undefined) entry(claimed, spelling, () => new Set()).add(name);
@@ -478,6 +478,7 @@ const ofShape = (counts: Record<string, Partial<Counts>>, shape: Shape): Record<
     Object.entries(counts).flatMap(([pkg, c]) => (c[shape] === undefined ? [] : [[pkg, c[shape]]])),
   );
 
+/** Runs the gate. A scoped manifest lacks ancestors in other packages, so a mark is stale only whole. */
 export async function main(argv: string[]): Promise<number> {
   const scope = scopeOf(argv);
   for (const name of ["ts-api.json", "rails-api.json"]) {
@@ -522,7 +523,6 @@ export async function main(argv: string[]): Promise<number> {
       );
       for (const row of rowsOf(g.package, shape)) console.error(row);
     }
-    // A scoped manifest holds no other package, so an ancestor there is not measured.
     if (scope === null && !argv.includes("--tighten"))
       for (const v of staleMarks(held, now)) {
         failed = true;
