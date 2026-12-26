@@ -1,6 +1,7 @@
 import { isModuleObject } from "@blazetrails/ruby-compat/classpath";
 import { IntegrationError, IntegrationNotFound } from "./error.js";
 import type { IntegrationModule } from "./integrations/base.js";
+import { StateMachines } from "./namespaces.js";
 
 let _integrations: IntegrationModule[] = [];
 
@@ -51,6 +52,7 @@ export const Integrations = {
     if (!_integrations.includes(integration)) _integrations.unshift(integration);
   },
 };
+StateMachines.Integrations = Integrations;
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => Integrations, null, "StateMachines::Integrations"]]);

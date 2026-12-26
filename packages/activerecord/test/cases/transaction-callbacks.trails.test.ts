@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { block } from "@blazetrails/ruby-compat/hash";
 import { Base } from "../../lib/index.js";
 import { fixtures } from "../support/use-fixtures.js";
 
@@ -90,5 +91,26 @@ describe("hasTransactionalCallbacks regression", () => {
     Widget.beforeCommit(() => {});
     const w = new Widget({});
     expect(w.hasTransactionalCallbacks()).toBe(true);
+  });
+});
+
+describe("setCallback with a block and options", () => {
+  it("keeps the options as options when a validate block follows them", async () => {
+    class Topic extends Base {
+      declare title: string;
+
+      static {
+        this.attribute("title", "string");
+        this.validate(
+          { if: (record) => (record as unknown as Topic).title === "checked" },
+          block((record: Topic) => {
+            record.errors.add("title", "invalid");
+          }),
+        );
+      }
+    }
+
+    expect(await new Topic({ title: "skipped" }).isValid()).toBe(true);
+    expect(await new Topic({ title: "checked" }).isValid()).toBe(false);
   });
 });

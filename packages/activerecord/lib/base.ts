@@ -138,6 +138,7 @@ import {
   benchmark as benchmarkable,
   type Logger,
   runLoadHooks,
+  transformKeys,
   type HashWithIndifferentAccess,
 } from "@blazetrails/activesupport";
 import {
@@ -221,6 +222,7 @@ import "./associations/join-dependency.js";
 import type { WhereChain } from "./relation/query-methods.js";
 import {
   ScopeRegistry,
+  scopeAttributes,
   scopeRegistry as _scopeRegistry,
   setCurrentScope as _setCurrentScope,
   globalCurrentScope as _globalCurrentScope,
@@ -1256,6 +1258,29 @@ export class Base extends Model {
     ) {
       ivars._skipEmailChangedNotification = false;
       ivars._skipPasswordChangeNotification = false;
+    }
+    const stateMachines = TopLevel.StateMachines?.Integrations?.ActiveRecord;
+    if (
+      !allocating &&
+      stateMachines !== undefined &&
+      isModuleIncluded(new.target, stateMachines.StateInitializer)
+    ) {
+      const klass = new.target;
+      const block = initBlock;
+      stateMachines.StateGuard.beginConstruction(this);
+      initBlock = () => {
+        const { attributeAliases } = klass;
+        const assigned = this.sanitizeForMassAssignment(
+          (attributes ?? {}) as Record<string, unknown>,
+        );
+        const given = transformKeys(assigned, (key) =>
+          Object.hasOwn(attributeAliases, key) ? attributeAliases[key] : key,
+        );
+        const scopedAttributes = { ...given, ...scopeAttributes.call(klass) };
+        stateMachines.initializeNewRecordStates(this, scopedAttributes);
+        stateMachines.StateGuard.finishConstruction(this);
+        return block?.(this);
+      };
     }
 
     if (!allocating) {
@@ -2301,5 +2326,18 @@ Table.engine = {
 declare module "@blazetrails/ruby-compat/object" {
   interface TopLevelConstants {
     Devise?: { Models: { Confirmable?: object; DatabaseAuthenticatable?: object } };
+  }
+}
+
+declare module "@blazetrails/activemodel/model.js" {
+  interface StateMachineIntegrations {
+    ActiveRecord?: {
+      StateInitializer: object;
+      StateGuard: {
+        beginConstruction(record: Base): void;
+        finishConstruction(record: Base): void;
+      };
+      initializeNewRecordStates(record: Base, attributes: Record<string, unknown>): void;
+    };
   }
 }

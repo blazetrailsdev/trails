@@ -2,6 +2,7 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { GuardConditions } from "./branch.js";
 import type { Callable } from "./eval-helpers.js";
+import type { Integrations } from "./integrations.js";
 import type { Machine } from "./machine.js";
 import type { MachineCollection } from "./machine-collection.js";
 import type { Matcher } from "./matcher.js";
@@ -67,6 +68,7 @@ export interface StateMachinesNamespace {
   readonly name: string;
   VERSION: string;
   Machine: typeof Machine;
+  Integrations: typeof Integrations;
 }
 
 export const StateMachines = { name: "StateMachines" } as StateMachinesNamespace;

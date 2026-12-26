@@ -24,6 +24,7 @@ export const SUITES = [
   "devise-security",
   "devise-two-factor",
   "paper-trail",
+  "state-machines-activerecord",
   "strong-migrations",
   "activestorage",
   "actionmailbox",

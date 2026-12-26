@@ -317,6 +317,8 @@ describe("vendor/sources.ts", () => {
       "dotenv",
       "flipper",
       "state-machines",
+      "state-machines-activemodel",
+      "state-machines-activerecord",
       "pundit",
       "rotp",
       "devise-two-factor",

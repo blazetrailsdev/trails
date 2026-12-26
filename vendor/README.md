@@ -279,7 +279,9 @@ authority. It is pinned at **`v6.4.0`**, the newest release.
 
 RFC 0432 (`state-machines-gem-port`) ports the state_machines family, and is its pins'
 authority. `packages/state-machines` is the core gem, **`v0.306.0`**, which has no runtime
-dependency. The other gems of the family are vendored with the packages that port them.
+dependency. `state-machines-activemodel` (**`v0.300.0`**) and `state-machines-activerecord`
+(**`v0.305.0`**) are ported by the packages of the same names. The other gems of the family are
+vendored with the packages that port them.
 `ruby-graphviz` is GPL-2.0 and is never vendored.
 
 ## `vendor/strong-migrations/` — the strong_migrations anchor

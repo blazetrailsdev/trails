@@ -1,6 +1,7 @@
 import { describe, it, expect, expectTypeOf } from "vitest";
 import { asyncContextAdapterConfig } from "../lib/async-context-adapter.js";
 import { NameError } from "../lib/name-error.js";
+import { NoMethodError } from "../lib/no-method-error.js";
 import { constGet, rbModRemoveConst } from "../lib/variable.js";
 import { Hash } from "../lib/hash.js";
 import {
@@ -941,6 +942,21 @@ describe("publicInstanceMethods", () => {
 });
 
 describe("rbCallSuper", () => {
+  it("reaches a superclass method defined after the module was included", () => {
+    class Base {}
+    class Sub extends Base {}
+    const Mod = {
+      status(this: object): string {
+        return `mod+${rbCallSuper(this, Mod.status) as string}`;
+      },
+    };
+    include(Sub, Mod);
+    const record = new Sub() as Sub & typeof Mod;
+    expect(() => record.status()).toThrow(NoMethodError);
+    rbModDefineMethod(Base, "status", () => "base");
+    expect(record.status()).toBe("mod+base");
+  });
+
   it("does not cycle when a module is included into a subclass and then into its parent below a prepend", () => {
     class Base {
       setup(): string[] {

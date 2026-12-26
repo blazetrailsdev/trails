@@ -62,6 +62,8 @@
   "solid-cache",
   "solid-queue",
   "state-machines",
+  "state-machines-activemodel",
+  "state-machines-activerecord",
   "stimulus",
   "strong-migrations",
   "thor",

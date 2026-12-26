@@ -55,6 +55,8 @@ export const Configuration = {
     if (!isModuleIncluded(klass, InstanceMethods)) {
       extend(klass, ClassMethods);
       include(klass, InstanceMethods);
+
+      if (machine._isInitializeState) machine.defineStateInitializer();
     }
 
     klass.stateMachines.set(machine.name, machine);

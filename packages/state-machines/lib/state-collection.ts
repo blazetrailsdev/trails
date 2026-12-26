@@ -15,6 +15,9 @@ export class StateCollection extends NodeCollection<State, (state: StateContext)
   }
 
   matches(object: object, name: StateName): boolean {
+    if (name === undefined) {
+      throw new ArgumentError("wrong number of arguments (given 1, expected 2)");
+    }
     return this.fetch(name).matches(this.machine.read(object, "state"));
   }
 

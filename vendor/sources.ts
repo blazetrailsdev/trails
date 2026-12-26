@@ -2207,6 +2207,38 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "state-machines-activemodel",
+    origin: {
+      type: "git",
+      url: "https://github.com/state-machines/state_machines-activemodel.git",
+      ref: "v0.300.0",
+    },
+    packages: [
+      {
+        name: "state-machines-activemodel",
+        libPath: "lib/state_machines",
+        libEntryFile: "lib/state_machines-activemodel.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "state-machines-activerecord",
+    origin: {
+      type: "git",
+      url: "https://github.com/state-machines/state_machines-activerecord.git",
+      ref: "v0.305.0",
+    },
+    packages: [
+      {
+        name: "state-machines-activerecord",
+        libPath: "lib/state_machines",
+        libEntryFile: "lib/state_machines-activerecord.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
     name: "lexxy",
     origin: {
       type: "git",
