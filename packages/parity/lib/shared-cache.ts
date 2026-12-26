@@ -294,32 +294,8 @@ function transitiveDeps(graph: Map<string, string[]>, dir: string): string[] {
 }
 
 /**
- * Hash of the workspace's THIRD-PARTY declaration state: the content of
- * `pnpm-lock.yaml`.
- *
- * Neither of the other two keys can see `node_modules`: `normalizeReadSet`
- * drops every path under it and `resolutionShape` only walks
- * `packages/*\/dist`. Yet most of what the compiler reads is third-party — on
- * actionview, 197 of 241 resolved files (`@types/node`, `typescript`'s
- * `lib.*.d.ts`, `undici-types`, `@types/pg`) — so a dependency bump changes the
- * extracted surface with every cache entry still valid.
- *
- * Keeping those paths in the read-set would be precise but costs ~23 ms per
- * warm run (228 unique third-party files hashed, memoised across the 13
- * packages) plus a `realpath` and a cache-entry line for each of ~200 paths per
- * package; the lockfile is one 400 KB read, ~2 ms per run, once. Third-party
- * declarations only move on an install, and an install rewrites the lockfile,
- * so the coarse key catches every real case at a tenth of the cost. Returns a
- * sentinel when there is no lockfile so a lockfile-less tree still keys stably.
- */
-export async function dependencyKey(rootDir: string): Promise<string> {
-  const hash = await fileHash(path.join(rootDir, "pnpm-lock.yaml"));
-  return hashParts([hash ?? "no-lockfile"]);
-}
-
-/**
- * The lockfile for an extraction that knows which files it loaded, split so that
- * an edit to one package's dependencies leaves the others' entries standing.
+ * The lockfile for a cached result that knows which files produced it, split so
+ * that an edit to one package's dependencies leaves the others' entries standing.
  */
 export interface LockfileKeys {
   /**
@@ -335,8 +311,14 @@ export interface LockfileKeys {
 }
 
 /**
- * {@link dependencyKey} split into {@link LockfileKeys}. An importer entry says
- * what the imports of that package's own files resolve to. It reaches past them
+ * The workspace's THIRD-PARTY state, read from `pnpm-lock.yaml` and split into
+ * {@link LockfileKeys}. No other key sees `node_modules`: `normalizeReadSet`
+ * drops every path under it and `resolutionShape` only walks `packages/*\/dist`.
+ * Third-party files only move on an install, and an install rewrites the
+ * lockfile, so one read of it stands for hashing each of them. A tree with no
+ * lockfile still keys stably.
+ *
+ * An importer entry says what the imports of that package's own files resolve to. It reaches past them
  * in one way: which version of a package pnpm hoists for undeclared imports
  * depends on every importer, so the hoisted links are part of `entryKey`.
  */

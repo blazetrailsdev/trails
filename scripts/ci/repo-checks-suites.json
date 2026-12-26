@@ -26,6 +26,7 @@
     "packages/parity/test/api-compare/lint-detached-jsdoc-tags.test.ts",
     "packages/parity/test/api-compare/lint-extra-surface-ratchet.test.ts",
     "packages/parity/test/api-compare/lint-missing-rails-call-reasons.test.ts",
+    "packages/parity/test/api-compare/lockfile-caches.test.ts",
     "packages/parity/test/api-compare/param-name-mark.test.ts",
     "packages/parity/test/api-compare/post-compare-gates.test.ts",
     "packages/parity/test/api-compare/scope.test.ts",
