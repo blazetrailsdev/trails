@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { extractRuby } from "../lib/app-compare.js";
+import { resolveLevels } from "../lib/levels.js";
 
 const WRITEBOOK = path.join(import.meta.dirname, "../../../vendor/writebook/v1.2.9");
 const NON_LITERAL = "<non-literal>";
@@ -18,7 +19,8 @@ async function macros(source: string): Promise<unknown[]> {
     await mkdir(path.join(dir, "app/models"), { recursive: true });
     const post = `class Post < ApplicationRecord\n${source}\nend\n`;
     await writeFile(path.join(dir, "app/models/post.rb"), post);
-    const { models } = (await extractRuby(dir))["app/models/post.rb"];
+    const files = await extractRuby({ rubyRoot: dir, levels: resolveLevels() });
+    const { models } = files["app/models/post.rb"];
     return models!.Post.map(({ macro, name, options }) => [macro, name, options]);
   } finally {
     await rm(dir, { recursive: true });
@@ -117,7 +119,7 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
   });
 
   it.runIf(existsSync(WRITEBOOK))("reads writebook's models", async () => {
-    const files = await extractRuby(WRITEBOOK);
+    const files = await extractRuby({ rubyRoot: WRITEBOOK, levels: resolveLevels() });
     const row = (line: number, macro: string, name: string, options = {}) => ({
       macro,
       name,

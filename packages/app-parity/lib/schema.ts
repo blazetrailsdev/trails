@@ -4,10 +4,11 @@ import type {
 } from "../../activerecord-cli/lib/tsc-wrapper/schema-ts-parser.js";
 import type { FileResult, ItemResult, RubyFile } from "./app-compare.js";
 import { snakeToCamel } from "./conventions.js";
+import { ExtractCache } from "./extract-cache.js";
 import { isSurfaceDisabled } from "./levels.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
-import { File, loadActiveSupport, loadSchemaTsParser } from "./sibling.js";
+import { File, loadActiveSupport, loadSchemaTsParser, schemaTsParserSource } from "./sibling.js";
 
 export type RubySchema = SchemaDefinition;
 
@@ -330,6 +331,7 @@ async function lockedRailsVersion(rubyRoot: string): Promise<string | null> {
 export async function compareSchema(
   app: Pick<App, "rubyRoot" | "tsRoot" | "levels">,
   rubyFiles: Record<string, RubyFile>,
+  cache: ExtractCache = new ExtractCache(),
 ): Promise<FileResult[]> {
   const rubyFile = "db/schema.rb";
   const tsFile = "db/schema.ts";
@@ -349,7 +351,11 @@ export async function compareSchema(
   let port: SchemaDefinition | null = null;
   if (!isDisabled && (await File.isFileAsync(file))) {
     const parser = await load(loadSchemaTsParser(), "@blazetrails/activerecord-cli");
-    port = parser.parseSchemaDefinition(await File.readAsync(file), file);
+    const sources = { [tsFile]: await File.readAsync(file) };
+    const parsed = await cache.fetch(await schemaTsParserSource(), sources, () => ({
+      [tsFile]: parser.parseSchemaDefinition(sources[tsFile], file),
+    }));
+    port = parsed[tsFile];
     if (!port) throw new ParityError(`${tsFile} has no Schema.define block`);
   }
   const inflector =

@@ -61,9 +61,9 @@ Every item is counted in one level, by the path of its Rails file:
 | `tests`       | `test/**`, `spec/**`                                             |
 | `other`       | what no other level claims                                       |
 
-Only `db/schema.rb` and the `.rb` files under `app/`, `lib/` and `test/` are read
-so far, so the `routes`, `gems` and `config` levels have no items yet and print
-`n/a`. The `deps` surface reads `Gemfile.lock` and prints its summary in place of the
+Only `db/schema.rb`, the `.rb` files under `app/`, `lib/` and `test/`, and the files
+the `views` level names are read so far, so the `routes`, `gems` and `config`
+levels have no items yet and print `n/a`. The `deps` surface reads `Gemfile.lock` and prints its summary in place of the
 `gems` line. It runs only when you name it or the config's `surfaces` lists it,
 and never while the `gems` level is disabled. No share, floor or exclusion
 counts its gems yet.
@@ -82,6 +82,49 @@ missing. An `exclude` entry that matches no item of its level is listed.
 `surfaces` and `floors`, keyed `api`, `tests`, `models`, `schema` and `deps`, are
 accepted as aliases: a level that `surfaces` leaves out is `disabled`, and a
 floor sets its level's `floor` (`api` sets the floor of the whole surface).
+
+## Controllers
+
+Besides its methods, each controller and concern lists these items. The public
+instance methods of a controller class are its actions.
+
+| Item                                              | Matched by                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------- |
+| `before_action :set_book, only: [show]`           | the same macro, callback, `only`, `except`, `if` and `unless` |
+| `permit book[title]`, `permit book[author][name]` | that key in a `permit` or `expect` on the same `params` key   |
+
+The `after_action`, `around_action`, `skip_*`, `prepend_*` and `append_*` macros
+count too. `levels.controllers.filters` adds the app's own, by their Ruby names:
+`filters: ["rate_limit"]`. A block or lambda is printed as `{ }` as a callback and
+as `…` as a condition; its body is not compared. A list that is not written out
+(`before_action(*CALLBACKS)`, `only: ACTIONS`, `permit(*KEYS)`) matches only
+another such list in the same place. A key that two methods permit has to be
+permitted twice.
+
+## Views
+
+Each file the level's `paths` name, other than a `.rb` one, is one template,
+matched by its kebab-case path: `user_books/_side_bar.html.erb` is
+`user-books/_side-bar.html.tse` or `.ts`. A `.builder`, `.jbuilder`, `.ruby`,
+`.html`, `.raw` or static file (`service_worker.js`) may keep its extension.
+`--level views` lists templates, partials, layouts and helpers under their own
+headings.
+
+A template with no trails renderer, such as `.haml` or `.slim`, is `blocked` and
+names the gem it needs, unless its `.tse` or `.ts` file exists.
+`levels.views.extensions` maps an extension to the one the port uses:
+`extensions: { haml: "tse" }` counts those files as missing instead.
+
+## Cache
+
+What is read from each Ruby and TypeScript file is kept, keyed by the file's
+content and the versions of this tool, Ruby and Prism, so a run parses only the
+files that changed. Entries no run has used for 14 days are dropped. The cache is
+one file per app, in `parity-cache/app/` in the git directory (which worktrees
+share), or `tmp/cache/app-parity.json` in the trails app where there is no git
+directory. It is safe to delete.
+
+## Items
 
 Items are found the same way in every level:
 

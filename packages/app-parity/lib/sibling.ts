@@ -20,7 +20,7 @@ export const { File } = (await rubyCompat(
   "file",
 )) as typeof import("../../ruby-compat/lib/file.js");
 
-export const { getPath } = (await rubyCompat(
+export const { getFs, getPath } = (await rubyCompat(
   "fs-adapter",
 )) as typeof import("../../ruby-compat/lib/fs-adapter.js");
 
@@ -32,6 +32,10 @@ export const { rbArgv, setExitCode, stderr } = (await rubyCompat(
   "process-adapter",
 )) as typeof import("../../ruby-compat/lib/process-adapter.js");
 
+export const { Digest } = (await rubyCompat(
+  "digest",
+)) as typeof import("../../ruby-compat/lib/digest.js");
+
 export const { Dir } = (await rubyCompat("dir")) as typeof import("../../ruby-compat/lib/dir.js");
 
 export const loadSchemaTsParser = () =>
@@ -39,6 +43,14 @@ export const loadSchemaTsParser = () =>
     "activerecord-cli/lib/tsc-wrapper/schema-ts-parser.ts",
     "@blazetrails/activerecord-cli/schema-ts-parser",
   ) as Promise<typeof import("../../activerecord-cli/lib/tsc-wrapper/schema-ts-parser.js")>;
+
+export async function schemaTsParserSource(): Promise<string> {
+  const source = "../../activerecord-cli/lib/tsc-wrapper/schema-ts-parser.ts";
+  const file = decodeURIComponent(new URL(source, import.meta.url).pathname);
+  if (await File.isFileAsync(file)) return File.readAsync(file);
+  const published = import.meta.resolve("@blazetrails/activerecord-cli/schema-ts-parser");
+  return File.readAsync(decodeURIComponent(new URL(published).pathname));
+}
 
 export const loadActiveSupport = () =>
   sibling("activesupport/lib/index.ts", "@blazetrails/activesupport") as Promise<
