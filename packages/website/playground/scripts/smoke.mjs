@@ -180,6 +180,7 @@ const transfers = [];
 const unreadTransfers = [];
 const requestedUrls = new Set();
 const galleryUrls = new Set();
+let blogUrls = null;
 let openingGallery = false;
 const transferredBody = async (r, response) => {
   const read = await response.body().catch((e) => e);
@@ -239,7 +240,7 @@ context.on("requestfinished", (r) =>
   transfers.push(countTransfer(r).catch((e) => unreadTransfers.push(`${r.url()}: ${e.message}`))),
 );
 context.on("request", (r) => {
-  if (openingGallery && !requestedUrls.has(r.url()) && !/\/editor-|declarations/.test(r.url()))
+  if (openingGallery && !blogUrls.has(r.url()) && !/\/editor-|declarations/.test(r.url()))
     galleryUrls.add(r.url());
   requestedUrls.add(r.url());
   if (r.serviceWorker()) return;
@@ -454,6 +455,8 @@ try {
     await answered(code, result);
   }
   console.log("the console answers a block's last expression and keeps its declarations");
+  await typeChecked();
+  blogUrls = new Set(requestedUrls);
   behaviour: {
     if (bootOnly) break behaviour;
 
@@ -1670,7 +1673,7 @@ export const SmokeMail = {
     colorScheme,
     opened: () => {
       openingGallery = false;
-      return checkTransfer("devise", 0.1 * MB, 2 * MB, "what the other apps do not load");
+      return checkTransfer("devise", 0.1 * MB, 4 * MB, "what the blog does not load");
     },
   });
   await page.setViewportSize(viewport);

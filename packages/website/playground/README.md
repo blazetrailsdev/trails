@@ -149,7 +149,7 @@ The Devise gallery exercises:
 - **Mail**: each message opens in a new browser tab, and its link carries on in that tab with the same
   session. The app is configured as it is on Node
 - **Size**: it is fetched only when it is opened; `pnpm playground:smoke` fails if opening it
-  transfers more than 2 MB that the other apps do not load
+  transfers more than 4 MB that the blog does not load
 
 | The index                                                                | A message, in its own tab                                            |
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
