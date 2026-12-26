@@ -144,7 +144,8 @@ The Devise gallery exercises:
 - **Engines**: Devise, OmniAuth, devise-invitable, devise-passwordless, devise-security and
   devise-i18n load together, with their controllers, views, mailers and locales
 - **Accounts**: sign-up, confirmation, sign-in, password reset, locking and timeouts, on
-  [one page](../../../examples/devise-gallery/README.md#the-classic-account) so far. The index says
+  [one page](../../../examples/devise-gallery/README.md#the-classic-account), and
+  [invitations](../../../examples/devise-gallery/README.md#invitations) on another. The index says
   which plugins' pages are still to come
 - **Mail**: each message opens in a new browser tab, and its link carries on in that tab with the same
   session. The app is configured as it is on Node
