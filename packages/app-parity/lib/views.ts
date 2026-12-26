@@ -34,8 +34,7 @@ function kindOf(template: string): Kind {
   return template.startsWith("app/views/layouts/") ? "layout" : "template";
 }
 
-export async function compareTemplates(app: Omit<App, "name">): Promise<FileResult[]> {
-  const { rubyRoot, tsRoot, levels } = app;
+export async function compareTemplates({ rubyRoot, tsRoot, levels }: App): Promise<FileResult[]> {
   const { extensions = {} } = levels.views;
   const found = await Promise.all(
     levels.views.paths.map((glob) => Dir.globAsync(globOf(glob), 0, { base: rubyRoot })),

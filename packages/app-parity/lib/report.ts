@@ -27,6 +27,7 @@ export interface Totals {
 }
 
 export interface FileReport extends Totals {
+  surface: Surface;
   rubyFile: string;
   tsFile: string | null;
   extra: string[];
@@ -34,6 +35,7 @@ export interface FileReport extends Totals {
 
 export interface LevelReport extends Totals {
   disabled?: string;
+  unsupported?: string;
   unused: Exclusion[];
   files: FileReport[];
   items: ReportItem[];
@@ -114,14 +116,17 @@ export function buildReport(
     if (isPartial && !covered.has(level) && levelFiles.length === 0) continue;
     const levelItems = levelFiles.flatMap((f) => f.items);
     const { disabled, exclude } = levels[level];
+    const unsupported = levelFiles.find((f) => f.unsupported !== undefined)?.unsupported;
     const own = results.filter((r) => levelOf(r.rubyFile, levels) === level);
     report.levels[level] = {
       ...(disabled ? { disabled: disabled.reason } : {}),
+      ...(unsupported === undefined ? {} : { unsupported }),
       ...totalsOf(levelItems),
       unused: exclude.filter(
         (e) => !own.some((r) => r.items.some((item) => isExcludedBy(e, r.rubyFile, item))),
       ),
-      files: levelFiles.map(({ rubyFile, tsFile, extra, items: fileItems }) => ({
+      files: levelFiles.map(({ surface, rubyFile, tsFile, extra, items: fileItems }) => ({
+        surface,
         rubyFile,
         tsFile,
         ...totalsOf(fileItems),
@@ -141,6 +146,7 @@ export function levelLine(name: string, level: Level, report: LevelReport): stri
   if (report.disabled !== undefined) {
     return `${name} ${level}: disabled (${report.disabled}), ${report.excluded} excluded`;
   }
+  if (report.unsupported !== undefined) return `${name} ${level}: ${report.unsupported}`;
   const files = report.files.filter((f) => f.total > 0);
   const ported = files.filter((f) => f.tsFile !== null).length;
   const count = (status: ItemResult["status"]): number =>
@@ -176,6 +182,7 @@ function kindCounts(items: readonly ReportItem[]): string {
 }
 
 export function drilldown(report: LevelReport, isIncompleteOnly: boolean): string[] {
+  if (report.unsupported !== undefined) return [];
   const headingOf = (rubyFile: string): Kind | undefined => {
     const kind = report.items.find((i) => i.rubyFile === rubyFile)?.kind;
     return HEADED.includes(kind) ? kind : undefined;
@@ -191,7 +198,7 @@ export function drilldown(report: LevelReport, isIncompleteOnly: boolean): strin
 
 function fileLines(report: LevelReport, files: FileReport[], isOpenOnly: boolean): string[] {
   return files.flatMap((file) => {
-    const { rubyFile, tsFile, matched, total, excluded, extra } = file;
+    const { surface, rubyFile, tsFile, matched, total, excluded, extra } = file;
     const items = report.items.filter((i) => i.rubyFile === rubyFile);
     const open = items.filter((i) => i.excluded !== undefined || i.status !== "matched");
     if (isOpenOnly && open.length === 0 && extra.length === 0) return [];
@@ -201,6 +208,7 @@ function fileLines(report: LevelReport, files: FileReport[], isOpenOnly: boolean
       ...open.map((i) => {
         const notes = [
           ...(i.interpolated ? [" [interpolated]"] : []),
+          ...(i.detail === undefined ? [] : [` [${i.detail}]`]),
           ...(i.status === "skipped" ? [" [skipped]"] : []),
           ...(i.blocked ? [` [blocked: trails has no ${i.blocked}]`] : []),
           ...(i.excluded !== undefined ? [` [excluded: ${i.excluded}]`] : []),
@@ -208,7 +216,9 @@ function fileLines(report: LevelReport, files: FileReport[], isOpenOnly: boolean
         return `      - ${i.name} (${rubyFile}:${i.line})${notes.join("")}`;
       }),
       ...(extra.length > 0
-        ? [`  ${tsFile}: ${extra.length} test(s) with no Rails counterpart`]
+        ? [
+            `  ${tsFile}: ${extra.length} ${surface === "tests" ? "test(s)" : "item(s)"} with no Rails counterpart`,
+          ]
         : []),
       ...extra.map((e) => `      + ${e}`),
     ];

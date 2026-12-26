@@ -12,6 +12,12 @@
   "include": ["lib/**/*.ts"],
   "references": [
     {
+      "path": "../activerecord-cli"
+    },
+    {
+      "path": "../activesupport"
+    },
+    {
       "path": "../ruby-compat"
     }
   ]

@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 # Lists, per Ruby file of a Rails application, the methods, scopes and filters
-# it defines, the params it permits and the tests it declares, and under
-# app/models the macros each class or module body calls. Read by app-compare.ts.
+# it defines, the params it permits and the tests it declares, under app/models
+# the macros each class or module body calls, and the calls db/schema.rb makes.
+# Read by app-compare.ts.
 #
 # Usage: ruby extract-ruby-app.rb <filter-macro>... < {"<path>":"<source>"}
 require "json"
@@ -111,7 +112,7 @@ class AppVisitor < Prism::Visitor
   CONDITIONS = %w[only except if unless].freeze
   PARAMS_READERS = %i[require fetch dig [] expect].freeze
 
-  attr_reader :methods, :tests, :filters, :permits, :models
+  def extracted = { methods: @methods, tests: @tests, filters: @filters, permits: @permits, models: @models }
 
   def initialize(file, macros)
     super()
@@ -314,10 +315,65 @@ class AppVisitor < Prism::Visitor
   end
 end
 
-macros = ARGV.map(&:to_sym)
+# Reads db/schema.rb as the calls its `define` block makes, arguments as
+# literals, in the shape parseSchemaDefinition gives db/schema.ts.
+class SchemaVisitor < Prism::Visitor
+  def extracted = { methods: [], tests: [], models: {}, schema: @schema }
+
+  def visit_call_node(node)
+    return super unless @schema.nil? && node.name == :define && node.block.is_a?(Prism::BlockNode)
+
+    receiver = node.receiver
+    version = receiver.arguments&.arguments&.first if receiver.is_a?(Prism::CallNode) && receiver.name == :[]
+    info = node.arguments&.arguments&.first
+    @schema = { schemaVersion: version&.slice, info: info ? literal(info) : {}, statements: statements(node.block) }
+  end
+
+  private
+
+  def statements(block)
+    param = block.parameters&.parameters&.requireds&.first&.name if block.parameters.is_a?(Prism::BlockParametersNode)
+    (block.body&.body || []).map { |node| statement(node, param) }
+  end
+
+  def statement(node, param)
+    line = node.location.start_line
+    on_param = node.is_a?(Prism::CallNode) && node.receiver.is_a?(Prism::LocalVariableReadNode) && node.receiver.name == param
+    unless node.is_a?(Prism::CallNode) && (param ? on_param : node.receiver.nil?)
+      return { call: nil, args: [node.slice], line: }
+    end
+
+    args = (node.arguments&.arguments || []).map { |arg| literal(arg) }
+    call = { call: node.name.to_s, args:, line: }
+    call[:body] = statements(node.block) if node.block.is_a?(Prism::BlockNode)
+    call
+  end
+
+  def literal(node)
+    case node
+    when Prism::StringNode, Prism::SymbolNode then node.unescaped
+    when Prism::IntegerNode then node.value.abs < 2**53 ? node.value : { "$code" => node.value.to_s }
+    when Prism::FloatNode then node.value
+    when Prism::TrueNode then true
+    when Prism::FalseNode then false
+    when Prism::NilNode then nil
+    when Prism::ArrayNode then node.elements.map { |element| literal(element) }
+    when Prism::HashNode, Prism::KeywordHashNode
+      node.elements.to_h do |element|
+        key = literal(element.key) if element.is_a?(Prism::AssocNode)
+        key.is_a?(String) ? [key, literal(element.value)] : ["$code", element.slice]
+      end
+    when Prism::LambdaNode
+      body = node.body&.body || []
+      body.one? ? { "$lambda" => literal(body.first) } : { "$code" => node.slice }
+    else { "$code" => node.slice }
+    end
+  end
+end
+
 files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, source|
-  visitor = AppVisitor.new(file, macros)
+  visitor = file == "db/schema.rb" ? SchemaVisitor.new : AppVisitor.new(file, ARGV.map(&:to_sym))
   Prism.parse(source).value.accept(visitor)
-  [file, { methods: visitor.methods, tests: visitor.tests, filters: visitor.filters, permits: visitor.permits, models: visitor.models }]
+  [file, visitor.extracted]
 end
 puts JSON.generate(files)

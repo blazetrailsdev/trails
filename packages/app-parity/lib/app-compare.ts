@@ -17,6 +17,7 @@ import {
   unusedLines,
   type LevelReport,
 } from "./report.js";
+import { compareSchema, type RubySchema } from "./schema.js";
 import { Dir, File, Open3 } from "./sibling.js";
 import { extractTestsFromSource } from "./test-compare/extract-ts-core.js";
 import { normalize } from "./test-compare/normalize.js";
@@ -28,7 +29,7 @@ interface RubyTest {
   interpolated?: boolean;
 }
 
-const VALUE_OPTIONS = ["--level", "--min-api", "--min-tests"];
+const VALUE_OPTIONS = ["--level", "--min-api", "--min-tests", "--min-schema"];
 const OPTIONS = ["--json", "--missing", ...VALUE_OPTIONS];
 
 const TEST_CALL = /^\s*(it|test)(\.\w+)*(\([^)]*\))?\(/;
@@ -59,6 +60,7 @@ export interface RubyFile {
   tests: RubyTest[];
   filters?: (Filter & { line: number })[];
   permits?: { name: string; line: number }[];
+  schema?: RubySchema | null;
   models?: Record<string, RubyMacro[]>;
 }
 
@@ -71,9 +73,10 @@ export type Kind =
 export interface ItemResult {
   name: string;
   line: number;
-  status: "matched" | "missing" | "skipped" | "blocked";
+  status: "matched" | "missing" | "mismatched" | "skipped" | "blocked";
   kind?: Kind;
   blocked?: string;
+  detail?: string;
   interpolated?: boolean;
 }
 
@@ -83,6 +86,7 @@ export interface FileResult {
   surface: Surface;
   items: ItemResult[];
   extra: string[];
+  unsupported?: string;
 }
 
 export function rubyTestFileToTs(rubyFile: string): string[] {
@@ -216,19 +220,12 @@ function controllerItems(info: RubyFile, port: TsFilters): ItemResult[] {
   const { filters = [], permits = [] } = info;
   const matched = matchFilters(filters, port.filters);
   const permitted = matchPermits(permits, port.permits);
+  const item = (name: string, line: number, kind: Kind, isMatched: boolean): ItemResult => {
+    return { name, line, kind, status: isMatched ? "matched" : "missing" };
+  };
   return [
-    ...filters.map((filter, i): ItemResult => ({
-      name: filterName(filter),
-      line: filter.line,
-      kind: "filter",
-      status: matched[i] ? "matched" : "missing",
-    })),
-    ...permits.map(({ name, line }, i): ItemResult => ({
-      name: `permit ${name}`,
-      line,
-      kind: "permitted key",
-      status: permitted[i] ? "matched" : "missing",
-    })),
+    ...filters.map((f, i) => item(filterName(f), f.line, "filter", matched[i])),
+    ...permits.map((p, i) => item(`permit ${p.name}`, p.line, "permitted key", permitted[i])),
   ];
 }
 
@@ -327,7 +324,9 @@ export async function extractRuby(
   cache: ExtractCache = new ExtractCache(),
   ruby = "ruby",
 ): Promise<Record<string, RubyFile>> {
-  const files = (await Dir.globAsync("{app,lib,test}/**/*.rb", 0, { base: rubyRoot })).sort();
+  const files = (
+    await Dir.globAsync("{{app,lib,test}/**/*,db/schema}.rb", 0, { base: rubyRoot })
+  ).sort();
   const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
   const args = [File.join(import.meta.dirname, "extract-ruby-app.rb"), ...filterMacros(levels)];
   const parse = async (missed: Record<string, string>): Promise<Record<string, RubyFile>> =>
@@ -385,7 +384,11 @@ function floorsFor(
   if (unknown !== undefined) {
     throw new ParityError(`unknown option ${unknown}; known: ${OPTIONS.join(", ")}`);
   }
-  const floors = { api: flagValue(args, "--min-api"), tests: flagValue(args, "--min-tests") };
+  const floors = {
+    api: flagValue(args, "--min-api"),
+    tests: flagValue(args, "--min-tests"),
+    schema: flagValue(args, "--min-schema"),
+  };
   for (const surface of DEFAULT_SURFACES) {
     if (floors[surface] === undefined) continue;
     if (!surfaces.includes(surface) || isSurfaceDisabled(surface, levels)) {
@@ -427,6 +430,7 @@ export async function main(app: App, args: string[]): Promise<number> {
     const rubyFiles = await extractRuby(app, cache);
     for (const rubyFile of Object.keys(rubyFiles)) levelOf(rubyFile, levels);
     results.push(...(await compareApp(app, rubyFiles, cache)), ...(await compareTemplates(app)));
+    if (surfaces.includes("schema")) results.push(...(await compareSchema(app, rubyFiles)));
     await cache.save();
   }
   const report = buildReport(name, levels, surfaces, results);
@@ -457,7 +461,9 @@ export async function main(app: App, args: string[]): Promise<number> {
     isAboveFloor(
       `${name} ${level}`,
       score,
-      level === "tests" && floors.tests !== undefined ? undefined : levels[level].floor,
+      (level === "tests" || level === "schema") && floors[level] !== undefined
+        ? undefined
+        : levels[level].floor,
     ),
   );
   if (only === undefined) {

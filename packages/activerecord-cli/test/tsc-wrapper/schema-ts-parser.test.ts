@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseSchemaTs } from "../../lib/tsc-wrapper/schema-ts-parser.js";
+import { parseSchemaDefinition, parseSchemaTs } from "../../lib/tsc-wrapper/schema-ts-parser.js";
 
 const FILE = "db/schema.ts";
 
@@ -266,5 +266,46 @@ describe("parseSchemaTs", () => {
     expect(result["users"]["email"]).toEqual({ type: "string", null: false });
     expect(result["posts"]["user_id"]).toEqual({ type: "integer", null: true });
     expect(result["posts"]["content"]).toEqual({ type: "text", null: true });
+  });
+});
+
+describe("parseSchemaDefinition", () => {
+  it("reads each statement of the define block with literal arguments", () => {
+    const source = `
+      import { Schema } from "@blazetrails/activerecord";
+      await Schema.get(8).define<SQLite3Adapter>({ version: 2026_10_31_120000 }, async (ctx) => {
+        await ctx.createTable("users", { id: false }, (t) => {
+          t.integer("role", { default: -1, null: false });
+          t.datetime("at", { default: () => "now()", precision: null });
+          t.index(["role"], { name: "i", order: { role: "desc" }, unique: true });
+        });
+        await ctx.addForeignKey("users", "books", { column: COLUMN });
+        if (debug) return;
+      });
+    `;
+    expect(parseSchemaDefinition(source, FILE)).toEqual({
+      schemaVersion: "8",
+      info: { version: 20261031120000 },
+      statements: [
+        {
+          call: "createTable",
+          args: ["users", { id: false }],
+          body: [
+            { call: "integer", args: ["role", { default: -1, null: false }] },
+            { call: "datetime", args: ["at", { default: { $lambda: "now()" }, precision: null }] },
+            {
+              call: "index",
+              args: [["role"], { name: "i", order: { role: "desc" }, unique: true }],
+            },
+          ],
+        },
+        { call: "addForeignKey", args: ["users", "books", { column: { $code: "COLUMN" } }] },
+        { call: null, args: ["if (debug) return;"] },
+      ],
+    });
+  });
+
+  it("is null for a file with no define block", () => {
+    expect(parseSchemaDefinition("export const x = 1;", FILE)).toBeNull();
   });
 });

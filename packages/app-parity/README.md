@@ -61,10 +61,9 @@ Every item is counted in one level, by the path of its Rails file:
 | `tests`       | `test/**`, `spec/**`                                             |
 | `other`       | what no other level claims                                       |
 
-Only `.rb` files under `app/`, `lib/` and `test/`, and the files the `views`
-level names, are read so far, so the `schema`, `routes`, `gems` and `config`
-levels have no items yet and print `n/a`.
-The `deps` surface reads `Gemfile.lock` and prints its summary in place of the
+Only `db/schema.rb`, the `.rb` files under `app/`, `lib/` and `test/`, and the files
+the `views` level names are read so far, so the `routes`, `gems` and `config`
+levels have no items yet and print `n/a`. The `deps` surface reads `Gemfile.lock` and prints its summary in place of the
 `gems` line. It runs only when you name it or the config's `surfaces` lists it,
 and never while the `gems` level is disabled. No share, floor or exclusion
 counts its gems yet.
@@ -72,8 +71,8 @@ counts its gems yet.
 A level's `paths` replaces its globs; two levels that claim one file are an
 error. `floor` makes a run without `--json` exit 1 when the level's share is
 lower, unless the level has nothing to count, which the run says instead.
-`--min-api` and `--min-tests` override `floors.api` and the `tests` floor. The
-overall share weighs each level by its item count.
+`--min-api`, `--min-tests` and `--min-schema` override `floors.api` and the `tests`
+and `schema` floors. The overall share weighs each level by its item count.
 
 `exclude` (`{ path, item?, reason }`, with `item` as `--level` prints it, such as
 `Book#cover_url`) and `disabled` (`{ reason }`) take items out of the count.
@@ -120,24 +119,38 @@ names the gem it needs, unless its `.tse` or `.ts` file exists.
 
 What is read from each Ruby and TypeScript file is kept, keyed by the file's
 content and the versions of this tool, Ruby and Prism, so a run parses only the
-files that changed. Entries no run has used for 14 days are dropped. The cache is
-one file per app, in `parity-cache/app/` in the git directory (which worktrees
-share), or `tmp/cache/app-parity.json` in the trails app where there is no git
-directory. It is safe to delete.
+files that changed, and `db/schema.ts`, which the `schema` surface reads on every
+run. Entries no run has used for 14 days are dropped. The cache is one file per
+app, in `parity-cache/app/` in the git directory (which worktrees share), or
+`tmp/cache/app-parity.json` in the trails app where there is no git directory. It
+is safe to delete.
 
-## Methods and tests
+## Items
 
-Methods and tests are found the same way in every level:
+Items are found the same way in every level:
 
-| Surface | Rails side                                     | trails side                                     |
-| ------- | ---------------------------------------------- | ----------------------------------------------- |
-| `api`   | each `def` and `scope` under `app/` and `lib/` | the member of that name in the file it ports to |
-| `tests` | each `test "…"` and `def test_*` under `test/` | the `it` / `test` title in the file it ports to |
-| `deps`  | each gem in `Gemfile.lock`                     | the `@blazetrails/*` package that ports it      |
+| Surface  | Rails side                                     | trails side                                     |
+| -------- | ---------------------------------------------- | ----------------------------------------------- |
+| `api`    | each `def` and `scope` under `app/` and `lib/` | the member of that name in the file it ports to |
+| `tests`  | each `test "…"` and `def test_*` under `test/` | the `it` / `test` title in the file it ports to |
+| `schema` | each statement and column of `db/schema.rb`    | the same one in `db/schema.ts`                  |
+| `deps`   | each gem in `Gemfile.lock`                     | the `@blazetrails/*` package that ports it      |
 
 Methods a macro generates (`attr_*`, `delegate`, associations, `enum`) are not
-counted on either side. `--min-api <pct>` and `--min-tests <pct>` exit 1 below
-that share.
+counted on either side. `--min-api <pct>`, `--min-tests <pct>` and
+`--min-schema <pct>` exit 1 below that share.
+
+The `schema` surface compares two dumps, not two databases: `db/schema.rb` and the
+`db/schema.ts` that `ar db:schema:dump` writes. Its items are the schema version
+and each table, column, index, foreign key, extension and other statement. One
+that both sides have with different options is listed with them, such as
+`users.role [null: false → true]`, and counts as not ported. Order, comments and
+the names of indexes and constraints are not compared. An app that keeps
+`db/structure.sql` instead gets one line saying the surface is unsupported.
+An unversioned `ActiveRecord::Schema.define` is read as the Rails version in
+`Gemfile.lock` reads it. Reading `db/schema.ts` needs
+`@blazetrails/activerecord-cli` in the port, and a schema with foreign keys,
+`create_join_table` or `t.references` needs `@blazetrails/activesupport`.
 
 `deps` puts each gem in one of four groups:
 

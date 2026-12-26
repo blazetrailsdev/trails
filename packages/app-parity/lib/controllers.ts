@@ -146,10 +146,9 @@ export function tsFilters(source: string, file: string, macros = FILTER_MACROS):
 }
 
 export function filterName({ macro, name, conditions }: Filter): string {
-  const options = Object.entries(conditions).map(([key, names]) => {
-    if (key === "**") return "**";
-    return `${key}: ${names === null ? "…" : `[${names.join(", ")}]`}`;
-  });
+  const options = Object.entries(conditions).map(([key, names]) =>
+    key === "**" ? key : `${key}: ${names === null ? "…" : `[${names.join(", ")}]`}`,
+  );
   return [`${macro} ${name}`.trim(), ...options].join(", ");
 }
 
@@ -182,13 +181,11 @@ function matchEach<R, P>(ruby: readonly R[], port: readonly P[], isSame: (r: R, 
   });
 }
 
-function isSameFilter(ruby: Filter, port: Filter): boolean {
-  const isSame = snakeToCamel(ruby.macro) === port.macro && isSameCallback(ruby.name, port.name);
-  return isSame && isSameConditions(ruby.conditions, port.conditions);
-}
-
 export function matchFilters(ruby: readonly Filter[], port: readonly Filter[]): boolean[] {
-  return matchEach(ruby, port, isSameFilter);
+  return matchEach(ruby, port, (r, p) => {
+    const isSame = snakeToCamel(r.macro) === p.macro && isSameCallback(r.name, p.name);
+    return isSame && isSameConditions(r.conditions, p.conditions);
+  });
 }
 
 export function matchPermits(ruby: readonly { name: string }[], port: readonly string[]) {

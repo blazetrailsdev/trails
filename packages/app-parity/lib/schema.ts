@@ -1,0 +1,367 @@
+import type {
+  SchemaDefinition,
+  SchemaStatement,
+} from "../../activerecord-cli/lib/tsc-wrapper/schema-ts-parser.js";
+import type { FileResult, ItemResult, RubyFile } from "./app-compare.js";
+import { snakeToCamel } from "./conventions.js";
+import { isSurfaceDisabled } from "./levels.js";
+import type { App } from "./load-config.js";
+import { ParityError } from "./parity-error.js";
+import { File, loadActiveSupport, loadSchemaTsParser } from "./sibling.js";
+
+export type RubySchema = SchemaDefinition;
+
+type Options = Record<string, unknown>;
+
+export interface Inflector {
+  singularize(word: string): string;
+  pluralize(word: string): string;
+}
+
+export interface SchemaItem {
+  name: string;
+  line: number;
+  options: Options;
+}
+
+const TYPE_ALIASES: Record<string, string> = { blob: "binary", numeric: "decimal" };
+
+const VERBATIM = ["length", "order", "opclass", "default"];
+
+const MEANINGFUL_FALSE = ["default", "null", "validate", "enabled"];
+
+const DEFAULTS: Options = { validate: true, enabled: true, using: "btree" };
+
+const CURRENT_VERSION = "8";
+
+const IGNORED = ["comment", "force", "ifNotExists"];
+
+function isOptions(value: unknown): value is Options {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function camelizeKeys(options: Options): Options {
+  return Object.fromEntries(
+    Object.entries(options).map(([key, value]) => {
+      const name = snakeToCamel(key);
+      return [name, isOptions(value) && !VERBATIM.includes(name) ? camelizeKeys(value) : value];
+    }),
+  );
+}
+
+function optionsOf(value: unknown): Options {
+  return isOptions(value) ? value : {};
+}
+
+function splitOptions(args: readonly unknown[]): [unknown[], Options] {
+  const last = args.at(-1);
+  const isCode = isOptions(last) && Object.keys(last).join() === "$code";
+  return isOptions(last) && !isCode ? [args.slice(0, -1), camelizeKeys(last)] : [[...args], {}];
+}
+
+function isLiteral(value: unknown): boolean {
+  return [value].flat().every((v) => typeof v === "string");
+}
+
+function comparable(options: Options): Options {
+  return Object.fromEntries(
+    Object.entries(options).filter(([key, value]) => {
+      if (value === undefined || IGNORED.includes(key)) return false;
+      if (value === null) return key === "default" && options.primaryKey === true;
+      if (value === false) return MEANINGFUL_FALSE.includes(key);
+      return DEFAULTS[key] !== value;
+    }),
+  );
+}
+
+const UNINFLECTED: Inflector = { singularize: (word) => word, pluralize: (word) => word };
+
+const INFLECTED = ["createJoinTable", "references", "belongsTo", "addForeignKey", "foreignKey"];
+
+export function isInflected(statements: readonly SchemaStatement[]): boolean {
+  return statements.some(
+    ({ call, body = [] }) =>
+      (call !== null && INFLECTED.includes(snakeToCamel(call))) || isInflected(body),
+  );
+}
+
+export function schemaItems(schema: SchemaDefinition, inflector: Inflector): SchemaItem[] {
+  const items: SchemaItem[] = [];
+  const hasDatetimePrecision = parseFloat(schema.schemaVersion ?? CURRENT_VERSION) >= 7;
+
+  const add = (name: string, line: number, options: Options): void => {
+    items.push({ name, line, options: comparable(options) });
+  };
+
+  const addIndex = (table: string, line: number, columns: unknown, options: Options): void => {
+    const { name: _name, ...rest } = options;
+    add(`${table} index (${[columns].flat().join(", ")})`, line, rest);
+  };
+
+  const addForeignKey = (table: string, line: number, toTable: string, options: Options): void => {
+    const { name: _name, column, primaryKey, ...rest } = options;
+    const prefix = inflector.singularize(toTable);
+    const defaults = [Array.isArray(primaryKey) ? primaryKey : "id"].flat();
+    add(`${table} foreign key → ${toTable}`, line, {
+      column: [column ?? defaults.map((key) => `${prefix}_${key}`)].flat(),
+      primaryKey: primaryKey ?? "id",
+      ...rest,
+    });
+  };
+
+  const addColumn = (
+    table: string,
+    line: number,
+    column: string,
+    type: string,
+    options: Options,
+  ): void => {
+    const { index, ...rest } = options;
+    const typeName = /^\w+$/.test(type) ? snakeToCamel(type) : type;
+    if (type === "datetime" && rest.precision === undefined && hasDatetimePrecision) {
+      rest.precision = 6;
+    }
+    add(`${table}.${column}`, line, {
+      type: TYPE_ALIASES[typeName] ?? typeName,
+      null: true,
+      ...rest,
+      ...(rest.primaryKey ? { null: false } : {}),
+    });
+    if (index) addIndex(table, line, column, optionsOf(index));
+  };
+
+  const addReference = (table: string, line: number, name: string, options: Options): void => {
+    const { polymorphic, index = true, foreignKey, type = "bigint", ...rest } = options;
+    const columns = [`${name}_id`];
+    if (polymorphic) {
+      columns.unshift(`${name}_type`);
+      const typeOptions = {
+        ...optionsOf(polymorphic),
+        ...("null" in rest ? { null: rest.null } : {}),
+      };
+      addColumn(table, line, `${name}_type`, "string", typeOptions);
+    }
+    addColumn(table, line, `${name}_id`, String(type), rest);
+    if (index) addIndex(table, line, columns, optionsOf(index));
+    if (foreignKey) {
+      const { toTable, ...keyOptions } = optionsOf(foreignKey);
+      addForeignKey(table, line, String(toTable ?? inflector.pluralize(name)), {
+        ...keyOptions,
+        column: `${name}_id`,
+      });
+    }
+  };
+
+  const addOther = (table: string | null, line: number, statement: SchemaStatement): void => {
+    const prefix = table === null ? "" : `${table} `;
+    if (statement.call === null) {
+      add(`${prefix}unread: ${String(statement.args[0]).replace(/\s+/g, " ")}`, line, {});
+      return;
+    }
+    const [[subject, ...rest], { name: _name, ...options }] = splitOptions(statement.args);
+    const label = typeof subject === "string" ? subject : JSON.stringify(subject ?? null);
+    add(`${prefix}${snakeToCamel(statement.call)} ${label}`, line, {
+      ...options,
+      ...(rest.length > 0 ? { arguments: rest } : {}),
+    });
+  };
+
+  const addTableStatement = (table: string, line: number, statement: SchemaStatement): void => {
+    const [args, options] = splitOptions(statement.args);
+    const names = args.filter((a) => typeof a === "string");
+    const isRead = args.length > 0 && args.every(isLiteral);
+    const call = statement.call === null ? null : snakeToCamel(statement.call);
+    switch (isRead || call === "timestamps" ? call : null) {
+      case "index":
+        return addIndex(table, line, args[0], options);
+      case "foreignKey":
+        return addForeignKey(table, line, String(args[0]), options);
+      case "timestamps":
+        for (const column of ["created_at", "updated_at"]) {
+          addColumn(table, line, column, "datetime", { null: false, ...options });
+        }
+        return;
+      case "references":
+      case "belongsTo":
+        for (const name of names) addReference(table, line, name, options);
+        return;
+      case "column":
+        if (names.length !== 2) return addOther(table, line, statement);
+        return addColumn(table, line, names[0], names[1], options);
+      case "primaryKey":
+        return addColumn(table, line, String(args[0]), String(args[1] ?? "primary_key"), {
+          ...options,
+          primaryKey: true,
+        });
+      case null:
+      case "checkConstraint":
+      case "exclusionConstraint":
+      case "uniqueConstraint":
+        return addOther(table, line, statement);
+      default:
+        for (const name of names) addColumn(table, line, name, statement.call!, options);
+    }
+  };
+
+  const addTable = (table: string, line: number, options: Options, body: SchemaStatement[]) => {
+    const { id = true, primaryKey, default: default_, limit, precision, ...rest } = options;
+    const isComposite = Array.isArray(primaryKey);
+    add(table, line, { ...rest, ...(isComposite && id !== false ? { primaryKey } : {}) });
+    if (id !== false && !isComposite) {
+      const { type = id, ...idOptions } = optionsOf(id);
+      const idType = typeof type === "string" ? type : "primary_key";
+      addColumn(table, line, String(primaryKey ?? "id"), idType, {
+        default: default_,
+        limit,
+        precision,
+        ...idOptions,
+        primaryKey: true,
+      });
+    }
+    for (const statement of body) addTableStatement(table, statement.line ?? line, statement);
+  };
+
+  add("version", 1, { version: optionsOf(schema.info).version });
+  for (const statement of schema.statements) {
+    const { line = 1, body = [] } = statement;
+    const [args, options] = splitOptions(statement.args);
+    const names = args.filter((a) => typeof a === "string");
+    const isNamed = typeof args[0] === "string";
+    switch (statement.call === null || !isNamed ? null : snakeToCamel(statement.call)) {
+      case "createTable":
+        addTable(names[0], line, options, body);
+        break;
+      case "createJoinTable": {
+        if (names.length !== 2) {
+          addOther(null, line, statement);
+          break;
+        }
+        const { tableName, columnOptions, ...rest } = options;
+        const joined = [...names].sort().join("\0");
+        const table = tableName ?? joined.replace(/^(.*[._])(.+)\0\1(.+)/, "$1$2_$3");
+        addTable(String(table).replace("\0", "_"), line, { ...rest, id: false }, [
+          ...names.map((name) => ({
+            call: "references",
+            args: [
+              inflector.singularize(name),
+              { null: false, index: false, ...optionsOf(columnOptions) },
+            ],
+          })),
+          ...body,
+        ]);
+        break;
+      }
+      case "addIndex":
+        if (args.length !== 2 || !isLiteral(args[1])) {
+          addOther(null, line, statement);
+          break;
+        }
+        addIndex(names[0], line, args[1], options);
+        break;
+      case "addForeignKey":
+        if (names.length !== 2) {
+          addOther(null, line, statement);
+          break;
+        }
+        addForeignKey(names[0], line, names[1], options);
+        break;
+      case "enableExtension":
+        add(`extension ${names[0].replace(/^pg_catalog\./, "")}`, line, {});
+        break;
+      default:
+        addOther(null, line, statement);
+    }
+  }
+  return items;
+}
+
+function print(value: unknown): string {
+  if (value === undefined) return "none";
+  return JSON.stringify(value, (_, v: unknown) =>
+    isOptions(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v,
+  );
+}
+
+function mismatches(rails: Options, port: Options): string[] {
+  return [...new Set([...Object.keys(rails), ...Object.keys(port)])]
+    .filter((key) => print(rails[key]) !== print(port[key]))
+    .map((key) => `${key}: ${print(rails[key])} → ${print(port[key])}`);
+}
+
+export function compareItems(
+  rails: readonly SchemaItem[],
+  port: readonly SchemaItem[],
+): Pick<FileResult, "items" | "extra"> {
+  const unclaimed = new Set(port);
+  const claim = (item: SchemaItem, isExact: boolean): SchemaItem | undefined => {
+    const found = [...unclaimed].find(
+      (p) => p.name === item.name && (!isExact || mismatches(item.options, p.options).length === 0),
+    );
+    if (found) unclaimed.delete(found);
+    return found;
+  };
+  const exact = new Set(rails.filter((item) => claim(item, true)));
+  const items = rails.map((item): ItemResult => {
+    const { name, line } = item;
+    if (exact.has(item)) return { name, line, status: "matched" };
+    const other = claim(item, false);
+    if (!other) return { name, line, status: "missing" };
+    const detail = mismatches(item.options, other.options).join("; ");
+    return { name, line, status: "mismatched", detail };
+  });
+  return { items, extra: [...unclaimed].map((p) => p.name) };
+}
+
+async function load<T>(module: Promise<T>, name: string): Promise<T> {
+  return module.catch((error: unknown) => {
+    const isMissing =
+      error instanceof Error && error.message.startsWith(`Cannot find package '${name}'`);
+    if (!isMissing) throw error;
+    throw new ParityError(`the schema surface needs ${name} in the port's devDependencies`);
+  });
+}
+
+async function lockedRailsVersion(rubyRoot: string): Promise<string | null> {
+  const lock = File.join(rubyRoot, "Gemfile.lock");
+  if (!(await File.isFileAsync(lock))) return null;
+  return /^ {4}activerecord \((\d+\.\d+)/m.exec(await File.readAsync(lock))?.[1] ?? null;
+}
+
+export async function compareSchema(
+  app: Pick<App, "rubyRoot" | "tsRoot" | "levels">,
+  rubyFiles: Record<string, RubyFile>,
+): Promise<FileResult[]> {
+  const rubyFile = "db/schema.rb";
+  const tsFile = "db/schema.ts";
+  const surface = "schema";
+  if (!Object.hasOwn(rubyFiles, rubyFile)) {
+    const structure = "db/structure.sql";
+    if (!(await File.isFileAsync(File.join(app.rubyRoot, structure)))) return [];
+    const unsupported = "schema surface unsupported (structure.sql)";
+    return [{ rubyFile: structure, tsFile: null, surface, items: [], extra: [], unsupported }];
+  }
+  const { schema } = rubyFiles[rubyFile];
+  const isDisabled = isSurfaceDisabled(surface, app.levels);
+  if (!schema && isDisabled) return [];
+  if (!schema) throw new ParityError(`${rubyFile} has no ActiveRecord::Schema.define block`);
+  const schemaVersion = schema.schemaVersion ?? (await lockedRailsVersion(app.rubyRoot));
+  const file = File.join(app.tsRoot, tsFile);
+  let port: SchemaDefinition | null = null;
+  if (!isDisabled && (await File.isFileAsync(file))) {
+    const parser = await load(loadSchemaTsParser(), "@blazetrails/activerecord-cli");
+    port = parser.parseSchemaDefinition(await File.readAsync(file), file);
+    if (!port) throw new ParityError(`${tsFile} has no Schema.define block`);
+  }
+  const inflector =
+    isInflected(schema.statements) || isInflected(port?.statements ?? [])
+      ? await load(loadActiveSupport(), "@blazetrails/activesupport").catch((error: unknown) => {
+          if (isDisabled) return UNINFLECTED;
+          throw error;
+        })
+      : UNINFLECTED;
+  const compared = compareItems(
+    schemaItems({ ...schema, schemaVersion }, inflector),
+    port ? schemaItems(port, inflector) : [],
+  );
+  return [{ rubyFile, tsFile: port && tsFile, surface, ...compared }];
+}

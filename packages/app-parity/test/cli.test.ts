@@ -3,10 +3,11 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { compareApp, extractRuby, main } from "../lib/app-compare.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { compareApp, extractRuby, main, type FileResult } from "../lib/app-compare.js";
 import { ExtractCache, cacheFile } from "../lib/extract-cache.js";
-import { resolveLevels, type LevelsConfig } from "../lib/levels.js";
+import { resolveLevels, type LevelsConfig, type ResolvedLevels } from "../lib/levels.js";
+import { compareSchema } from "../lib/schema.js";
 import { findConfigFile, loadApp, resolveApp, type App } from "../lib/load-config.js";
 import { buildReport, type LevelReport, type Report } from "../lib/report.js";
 
@@ -412,6 +413,33 @@ end
     });
   });
 
+  it.runIf(hasRuby && existsSync(WRITEBOOK.rubyRoot))(
+    "finds no difference between writebook's schemas",
+    async () => {
+      const [result] = await compareSchema(WRITEBOOK, await extractRuby(WRITEBOOK));
+      expect(result).toMatchObject({ rubyFile: "db/schema.rb", tsFile: "db/schema.ts" });
+      expect(result.items.length).toBeGreaterThan(100);
+      expect(result.items.filter((i) => i.status !== "matched")).toEqual([]);
+      expect(result.extra).toEqual([]);
+    },
+  );
+
+  it.runIf(hasRuby)("names structure.sql as unsupported", async () => {
+    const lines = captured();
+    const dir = await mkdtemp(path.join(tmpdir(), "app-parity-"));
+    try {
+      await mkdir(path.join(dir, "db"));
+      await writeFile(path.join(dir, "db/structure.sql"), "CREATE TABLE books (id bigint);\n");
+      expect(await main({ ...(await app()), rubyRoot: dir }, ["schema", "--missing"])).toBe(0);
+      expect(lines).toEqual([
+        "port schema: schema surface unsupported (structure.sql)",
+        "port overall: 0/0 (n/a), 0 excluded, strict n/a",
+      ]);
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+
   it("fails on a floor it would not check", async () => {
     const run = async (...args: string[]) => main(await app(), args);
     await expect(run("api", "--min-tests", "100")).rejects.toThrow("the tests surface is not run");
@@ -467,5 +495,295 @@ end
     } finally {
       await rm(dir, { recursive: true });
     }
+  });
+});
+
+describe.runIf(hasRuby)("compareSchema", () => {
+  let dir: string;
+  const RUBY = "ActiveRecord::Schema[8.0].define(version: 2026_01_02_030405) do";
+  const TS = "await Schema.get(8).define({ version: 2026_01_02_030405 }, async (ctx) => {";
+
+  async function compare(
+    rails: string,
+    port: string | null,
+    { ruby = RUBY, ts = TS, levels = resolveLevels() as ResolvedLevels } = {},
+  ): Promise<FileResult> {
+    await writeFile(path.join(dir, "rails/db/schema.rb"), `${ruby}\n${rails}\nend\n`);
+    if (port !== null)
+      await writeFile(path.join(dir, "port/db/schema.ts"), `${ts}\n${port}\n});\n`);
+    const app = { rubyRoot: path.join(dir, "rails"), tsRoot: path.join(dir, "port"), levels };
+    const [result] = await compareSchema(app, await extractRuby(app));
+    return result;
+  }
+
+  const open = (result: FileResult) =>
+    result.items
+      .filter((i) => i.status !== "matched")
+      .map((i) => `${i.name}: ${i.detail ?? i.status}`);
+
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "app-parity-schema-"));
+    await mkdir(path.join(dir, "rails/db"), { recursive: true });
+    await mkdir(path.join(dir, "port/db"), { recursive: true });
+  });
+  afterEach(() => rm(dir, { recursive: true }));
+
+  it("does not report a difference in order, comments or names", async () => {
+    const result = await compare(
+      `enable_extension "plpgsql"
+       create_table "books", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade, comment: "x" do |t|
+         t.string "title", limit: 80, null: false
+         t.decimal "price", precision: 10, scale: 2, default: "0.0"
+         t.enum "status", enum_type: "book_status"
+         t.index ["title"], name: "a", unique: true, where: "(price > 0)"
+         t.index ["title"], name: "b"
+         t.check_constraint "price > 0", name: "c"
+       end
+       create_table "edits", primary_key: ["a", "b"], force: :cascade do |t|
+         t.integer "a"
+         t.integer "b"
+       end
+       add_foreign_key "books", "edits", on_delete: :cascade`,
+      `await ctx.enableExtension("pg_catalog.plpgsql");
+       await ctx.createTable("edits", { primaryKey: ["a", "b"], force: "cascade" }, (t) => {
+         t.integer("b");
+         t.integer("a");
+       });
+       await ctx.createTable("books", { id: "uuid", default: () => "gen_random_uuid()" }, (t) => {
+         t.enum("status", { enumType: "book_status" });
+         t.decimal("price", { precision: 10, scale: 2, default: "0.0" });
+         t.string("title", { limit: 80, null: false });
+         t.index(["title"], { name: "y" });
+         t.index(["title"], { name: "z", unique: true, where: "(price > 0)" });
+         t.checkConstraint("price > 0", { name: "d" });
+       });
+       await ctx.addForeignKey("books", "edits", { onDelete: "cascade", name: "fk" });`,
+    );
+    expect(open(result)).toEqual([]);
+    expect(result.extra).toEqual([]);
+    expect(result.items).toHaveLength(14);
+  });
+
+  it("reports each difference with both values", async () => {
+    const result = await compare(
+      `enable_extension "citext"
+       create_table "books", force: :cascade do |t|
+         t.string "title", limit: 80, null: false
+         t.integer "pages", default: 0
+         t.boolean "hidden", default: false
+         t.datetime "read_at", precision: 3
+         t.string "isbn"
+         t.index ["title"], name: "a", unique: true
+       end
+       create_table "edits", force: :cascade do |t|
+         t.text "body"
+       end
+       add_foreign_key "books", "edits", on_delete: :cascade`,
+      `await ctx.createTable("books", { force: "cascade" }, (t) => {
+         t.text("title", { limit: 90 });
+         t.integer("pages", { default: 1 });
+         t.boolean("hidden");
+         t.datetime("read_at");
+         t.string("subtitle");
+         t.index(["title"], { name: "a", where: "x" });
+       });
+       await ctx.createTable("pages", { force: "cascade" }, (t) => {});
+       await ctx.addForeignKey("books", "edits");`,
+      { ts: TS.replace("030405", "030406") },
+    );
+    expect(open(result)).toEqual([
+      "version: version: 20260102030405 → 20260102030406",
+      "extension citext: missing",
+      'books.title: type: "string" → "text"; null: false → true; limit: 80 → 90',
+      "books.pages: default: 0 → 1",
+      "books.hidden: default: false → none",
+      "books.read_at: precision: 3 → 6",
+      "books.isbn: missing",
+      'books index (title): unique: true → none; where: none → "x"',
+      "edits: missing",
+      "edits.id: missing",
+      "edits.body: missing",
+      'books foreign key → edits: onDelete: "cascade" → none',
+    ]);
+    expect(result.extra).toEqual(["books.subtitle", "pages", "pages.id"]);
+    expect(result.items.find((i) => i.name === "edits.body")?.line).toBe(12);
+  });
+
+  it("expands join tables, references and timestamps to what a dump writes", async () => {
+    const result = await compare(
+      `create_join_table :books, :people
+       create_table :edits do |t|
+         t.references :person, null: false, foreign_key: true
+         t.belongs_to :leafable, polymorphic: true
+         t.string :a, :b
+         t.timestamps
+       end
+       add_index :edits, :a, unique: true`,
+      `await ctx.createTable("books_people", { id: false }, (t) => {
+         t.bigint("book_id", { null: false });
+         t.bigint("person_id", { null: false });
+       });
+       await ctx.createTable("edits", {}, (t) => {
+         t.bigint("person_id", { null: false });
+         t.string("leafable_type");
+         t.bigint("leafable_id");
+         t.string("a");
+         t.string("b");
+         t.datetime("created_at", { null: false });
+         t.datetime("updated_at", { null: false });
+         t.index(["person_id"], { name: "x" });
+         t.index(["leafable_type", "leafable_id"], { name: "y" });
+         t.index(["a"], { name: "z", unique: true });
+       });
+       await ctx.addForeignKey("edits", "people");`,
+    );
+    expect(open(result)).toEqual([]);
+    expect(result.extra).toEqual([]);
+  });
+
+  it("reads a datetime of a schema older than 7.0 as having no precision", async () => {
+    const rails = `create_table "a" do |t|
+         t.datetime "x", precision: 6
+         t.datetime "y"
+       end`;
+    const port = `await ctx.createTable("a", {}, (t) => {
+         t.datetime("x");
+         t.datetime("y");
+       });`;
+    const differs = ["a.y: precision: none → 6"];
+    expect(open(await compare(rails, port, { ruby: RUBY.replace("8.0", "6.1") }))).toEqual(differs);
+    const ruby = RUBY.replace("[8.0]", "");
+    expect(open(await compare(rails, port, { ruby }))).toEqual([]);
+    const lock = (version: string) =>
+      writeFile(
+        path.join(dir, "rails/Gemfile.lock"),
+        `GEM\n  specs:\n    activerecord (${version})\n`,
+      );
+    await lock("6.1.7");
+    expect(open(await compare(rails, port, { ruby }))).toEqual(differs);
+    await lock("8.1.4");
+    expect(open(await compare(rails, port, { ruby }))).toEqual([]);
+  });
+
+  it("keeps an option whose false or nil means something", async () => {
+    const result = await compare(
+      `create_table "a", id: :integer, default: nil do |t|
+         t.integer "b_id"
+         t.index ["b_id"], name: "i", enabled: false
+         t.check_constraint "b_id > 0", validate: false
+       end
+       add_foreign_key "a", "b", validate: false`,
+      `await ctx.createTable("a", { id: "integer" }, (t) => {
+         t.integer("b_id");
+         t.index(["b_id"], { name: "i" });
+         t.checkConstraint("b_id > 0");
+       });
+       await ctx.addForeignKey("a", "b");`,
+    );
+    expect(open(result)).toEqual([
+      "a.id: default: null → none",
+      "a index (b_id): enabled: false → none",
+      "a checkConstraint b_id > 0: validate: false → none",
+      "a foreign key → b: validate: false → none",
+    ]);
+    const same = await compare(
+      `create_table "a", id: :integer, default: nil`,
+      `await ctx.createTable("a", { id: "integer", default: null }, (t) => {});`,
+    );
+    expect(open(same)).toEqual([]);
+  });
+
+  it("matches the dumper's spelling of a type and a foreign key's default column", async () => {
+    const result = await compare(
+      `create_table "a" do |t|
+         t.bit_varying "x"
+         t.column "y", "bit_varying"
+         t.column "z", "enum('a_b')"
+       end
+       add_foreign_key "a", "books", column: "book_id"`,
+      `await ctx.createTable("a", {}, (t) => {
+         t.bitVarying("x");
+         t.bitVarying("y");
+         t.column("z", "enum('aB')");
+       });
+       await ctx.addForeignKey("a", "books");`,
+    );
+    expect(open(result)).toEqual([`a.z: type: "enum('a_b')" → "enum('aB')"`]);
+  });
+
+  it("lists a statement it cannot read", async () => {
+    const result = await compare(`if ENV["X"]\n  enable_extension "x"\nend`, "");
+    expect(open(result)).toEqual(['unread: if ENV["X"] enable_extension "x" end: missing']);
+  });
+
+  it("compares the code of a column list or name it cannot read", async () => {
+    const rails = `create_table "a", id: false do |t|
+         t.index COLUMNS
+         t.foreign_key TABLE
+         t.references NAME
+       end
+       add_index "a", COLUMNS`;
+    const port = `await ctx.createTable("a", { id: false }, (t) => {
+         t.index(OTHER);
+       });`;
+    expect(open(await compare(rails, port))).toEqual([
+      'a index {"$code":"COLUMNS"}: missing',
+      'a foreignKey {"$code":"TABLE"}: missing',
+      'a references {"$code":"NAME"}: missing',
+      "addIndex a: missing",
+    ]);
+  });
+
+  it("does not read the port when the level is disabled or it has no schema", async () => {
+    const rails = `create_table "a", force: :cascade`;
+    const missing = ["version: missing", "a: missing", "a.id: missing"];
+    const none = await compare(rails, null);
+    expect(none.tsFile).toBeNull();
+    expect(open(none)).toEqual(missing);
+    const levels = resolveLevels({ schema: { disabled: { reason: "later" } } });
+    expect(open(await compare(rails, "", { ts: "nothing(() => {", levels }))).toEqual(missing);
+    const joined = await compare("create_join_table :books, :people", "", { levels });
+    expect(joined.items.map((i) => i.name)).toEqual([
+      "version",
+      "books_people",
+      "books_people.book_id",
+      "books_people.person_id",
+    ]);
+    expect(await compare("", "", { ruby: "foo do", levels })).toBeUndefined();
+  });
+
+  it("fails on a file with no define block", async () => {
+    await expect(compare("", "", { ts: "nothing(() => {" })).rejects.toThrow(
+      "db/schema.ts has no Schema.define block",
+    );
+    await expect(compare("", "", { ruby: "foo do" })).rejects.toThrow(
+      "db/schema.rb has no ActiveRecord::Schema.define block",
+    );
+  });
+
+  it("applies the defaults Rails gives keys and references", async () => {
+    const result = await compare(
+      `create_table "a", id: false, primary_key: ["x", "y"] do |t|
+         t.primary_key "id"
+         t.references "owner", null: false, polymorphic: { null: true, limit: 9 }
+         t.bigint "n", default: 9223372036854775807
+       end
+       create_table "b", primary_key: "code", id: :string, limit: 5
+       add_foreign_key "a", "books", primary_key: ["x", "y"]
+       create_table NAME`,
+      `await ctx.createTable("a", {}, (t) => {
+         t.string("owner_type", { null: false, limit: 9 });
+         t.bigint("owner_id", { null: false });
+         t.bigint("n", { default: 9223372036854775806 });
+         t.index(["owner_type", "owner_id"], { name: "i" });
+       });
+       await ctx.createTable("b", { primaryKey: "code", id: { type: "string", limit: 5 } }, (t) => {});
+       await ctx.addForeignKey("a", "books", { primaryKey: ["x", "y"], column: ["book_x", "book_y"] });`,
+    );
+    expect(open(result)).toEqual([
+      'a.n: default: {"$code":"9223372036854775807"} → {"$code":"9223372036854775806"}',
+      'createTable {"$code":"NAME"}: missing',
+    ]);
+    expect(result.extra).toEqual([]);
   });
 });

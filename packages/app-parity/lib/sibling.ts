@@ -37,3 +37,14 @@ export const { Digest } = (await rubyCompat(
 )) as typeof import("../../ruby-compat/lib/digest.js");
 
 export const { Dir } = (await rubyCompat("dir")) as typeof import("../../ruby-compat/lib/dir.js");
+
+export const loadSchemaTsParser = () =>
+  sibling(
+    "activerecord-cli/lib/tsc-wrapper/schema-ts-parser.ts",
+    "@blazetrails/activerecord-cli/schema-ts-parser",
+  ) as Promise<typeof import("../../activerecord-cli/lib/tsc-wrapper/schema-ts-parser.js")>;
+
+export const loadActiveSupport = () =>
+  sibling("activesupport/lib/index.ts", "@blazetrails/activesupport") as Promise<
+    typeof import("../../activesupport/lib/index.js")
+  >;
