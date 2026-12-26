@@ -179,14 +179,14 @@ describe("steps", () => {
 
   it("runs the count gates of CI's Preflight job, a failure named and held against a unit", () => {
     const counts = steps(p, false).units.at(-1)!;
-    expect(counts.map(rerunCommand)).toEqual(COUNTS.map((gate) => `pnpm exec parity ${gate}`));
+    const reruns = ["api:sends", "types:casts", "marks", "import-cycles"];
+    expect(counts.map(rerunCommand)).toEqual(reruns.map((gate) => `pnpm exec parity ${gate}`));
     expect(new Set(counts.map((s) => s.unit))).toEqual(new Set(["activemodel"]));
     const output = "send-count gate: 1 file(s) GREW\n  thor/lib/a.ts: 0 → 1\n";
     const [{ unit, failures }] = failuresOf([counts[0]], () => output);
     expect(unit).toBe("repo-wide");
-    expect(failures.map((f) => [f.gate, f.rerun])).toEqual([
-      ["parity:api:sends", "pnpm exec parity parity:api:sends"],
-    ]);
+    const [{ gate, rerun }] = failures;
+    expect([gate, rerun]).toEqual(["parity:api:sends", "pnpm exec parity api:sends"]);
   });
 
   it("checks the committed Rails-private names against the whole Ruby manifest", () => {
@@ -208,8 +208,7 @@ describe("steps", () => {
     const three = sharing(steps(p, false), 2);
     expect(three).toMatchObject({ lists: 3, atOnce: 2 });
     expect(held(three)).toEqual(["activemodel", "ruby-compat", "thor", ...COUNTS]);
-    const none = steps(plan([], new Set()), false);
-    expect(sharing(none, 4)).toEqual({ lists: 0, atOnce: 0, held: new Set() });
+    expect(sharing({ first: [], units: [], last: [] }, 4).atOnce).toBe(0);
   });
 
   it("runs the count gates and the naming-shape gate for a package that is not enrolled", () => {

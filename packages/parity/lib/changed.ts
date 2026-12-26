@@ -259,7 +259,8 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
       },
     ]);
   }
-  if (p.live) out.units.push(COUNT_GATES.map((g) => ({ ...parity(g, g), unit: run[0] })));
+  const count = (g: string) => ({ ...parity(g, g.slice("parity:".length)), unit: run[0] });
+  if (p.live) out.units.push(COUNT_GATES.map(count));
   if (rubyCompat) out.units.push(...rubyCompatChecks());
   if (p.run.length + p.skipped.length > 0) {
     out.last.push(parity("whole Ruby manifest", "api:ruby-extract"), {
