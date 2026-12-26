@@ -3,32 +3,21 @@
  * The dead-port ratchet (RFC 0423): a ported body no caller reaches, which every
  * other gate scores as ported. Three shapes, each a count per package:
  *
- *   - `uncalled`: an exported module-level function under a Rails name of the
- *     file's Ruby counterpart that nothing in any package's source names, tests
- *     aside: `connectionLease(pool)` beside nine `this._connectionLease()` calls
- *     (trails#5343). Only one Ruby makes private, or one that takes `this` and
- *     reopens no core class: an app calls any other, and the exports gate holds
- *     that it can.
- *   - `unwired`: the same function, not exported either, as sqlite3's
- *     `validateIndexLengthBang` before trails#6315: the abstract body runs.
- *   - `dualSpelling`: a class and another class or module it inherits from define one Ruby method under
- *     two of the spellings `rubyMethodToTs` accepts (`indexNameExists` under
- *     `isIndexNameExists`, trails#5752), so neither overrides the other.
+ *   - `uncalled`: an exported function under a Rails name of the file's Ruby
+ *     counterpart that nothing in any package's source names, tests aside
+ *     (`connectionLease(pool)`, trails#5343). Only one Ruby makes private, or one
+ *     that takes `this` and reopens no core class: an app calls any other.
+ *   - `unwired`: the same, not exported either (`validateIndexLengthBang`, trails#6315).
+ *   - `dualSpelling`: a class spells a Ruby method unlike itself or an ancestor
+ *     (`indexNameExists` under `isIndexNameExists`, trails#5752).
  *
  * A reference is a use as a value: a call, an assignment onto a class, an entry
  * of a module object, or a namespace import used whole. An import, a re-export,
  * a `typeof` type and the function's own recursion are none.
  *
  * The counts are held to each package's dead-port-mark.json, only-shrink:
- * `--tighten` writes it DOWN, and a shape with no mark is held to zero.
- *
- *   pnpm parity:api:dead                    # gate
- *   pnpm parity:api:dead --report           # every finding, and each method that unrelated classes
- *                                           # spell two ways, which is advisory
- *   pnpm parity:api:dead:tighten            # narrow marks
- *   pnpm parity:api:dead --package <pkg>    # one package
- *
- * Run `pnpm parity:api` first so output/ts-api.json and rails-api.json are fresh.
+ * `--tighten` writes it DOWN, and a shape with no mark is held to zero. `--report`
+ * prints each finding, and each method unrelated classes spell two ways (advisory).
  */
 import { readFile, readdir } from "fs/promises";
 import * as path from "path";
@@ -70,6 +59,10 @@ export interface RubyName {
   core: boolean;
 }
 
+/** `map`'s value at `key`, seated from `make` on a miss. */
+const entry = <V>(map: Map<string, V>, key: string, make: () => V): V =>
+  map.get(key) ?? map.set(key, make()).get(key)!;
+
 /** The core classes a gem reopens with functions of `this`, which no class seats: an app calls them. */
 const CORE_CLASSES: ReadonlySet<string> = new Set([
   ...["BasicObject", "Object", "Kernel", "Module", "Class", "Method", "UnboundMethod", "Proc"],
@@ -101,7 +94,7 @@ export function rubyNamesByTsFile(
 ): Map<string, Map<string, RubyName>> {
   const out = new Map<string, Map<string, RubyName>>();
   for (const { file, name, isPublic, core } of rubyMethods(ruby, pkg)) {
-    const names = out.get(file) ?? out.set(file, new Map()).get(file)!;
+    const names = entry(out, file, () => new Map());
     for (const spelling of rubyMethodToTsIgnoringSkip(name) ?? []) {
       const held = names.get(spelling);
       const hidden = !isPublic && held?.hidden !== false;
@@ -140,8 +133,6 @@ export interface FileFacts {
   /** The names those reads start from. */
   roots: Set<string>;
 }
-
-const isTypeOnly = (node: { isTypeOnly?: boolean }): boolean => node.isTypeOnly === true;
 
 export function factsOf(source: string, fileName = "x.ts"): FileFacts {
   const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
@@ -207,7 +198,7 @@ export function factsOf(source: string, fileName = "x.ts"): FileFacts {
   };
 
   for (const node of sf.statements) {
-    if (ts.isImportDeclaration(node) && node.importClause && !isTypeOnly(node.importClause)) {
+    if (ts.isImportDeclaration(node) && node.importClause && !node.importClause.isTypeOnly) {
       const specifier = (node.moduleSpecifier as ts.StringLiteral).text;
       const bindings = node.importClause.namedBindings;
       if (bindings && ts.isNamespaceImport(bindings))
@@ -290,22 +281,24 @@ function reExports(barrel: FileFacts | undefined, at: string, file: string): boo
   );
 }
 
-type Member = { key: string; name: string; line: number | undefined };
+type Member = { key: string; name: string; line: number | undefined; arity: number | null };
 
 /** `file:line Class#name` of a member of the class keyed `<package>:<file>:<Class>`. */
 const site =
   (seat: string) =>
-  ({ key, name, line }: Member): string => {
+  ({ key, name, line }: Omit<Member, "arity">): string => {
     const [pkg, ...rest] = key.split(":");
     return `${pkg}/${rest.slice(0, -1).join(":")}:${line ?? "?"} ${rest.at(-1)}${seat}${name}`;
   };
 
 /**
- * Each pair of classes that define one Ruby method under two spellings. A
+ * Each Ruby method a class spells unlike itself or an ancestor. A
  * spelling another Ruby method of the pair's files has first claim to (`empty`
  * beside `empty?`) is that method's port, not a second spelling. A class whose
  * spelling an ancestor defines too overrides that one, whatever else the ancestor has
- * (`Hash#key` beside `Hash#isKey`).
+ * (`Hash#key` beside `Hash#isKey`). In one class a field or getter beside a predicate
+ * is Ruby's `@loaded` beside `loaded?`, and a method taking other arguments is
+ * another method (`Logger#debug(message)` beside `debug?`).
  */
 export function dualSpellings(
   packages: Readonly<Record<string, PackageInfo>>,
@@ -347,14 +340,18 @@ export function dualSpellings(
       ] as const)
         for (const m of members)
           if (m.declaredIn === undefined && m.bodyless !== true)
-            defined[seat].push({ key: `${at}:${k}`, name: m.name, line: m.line });
+            defined[seat].push({
+              key: `${at}:${k}`,
+              name: m.name,
+              line: m.line,
+              arity: m.admitsBoolean === undefined ? m.params.length : null,
+            });
     }
     const ruby = new Set(files.flatMap((f) => [...(rubyNames.get(f) ?? [])]));
-    const claimed = new Map<string, Set<string>>();
+    const claimed = new Map([["key", new Set(["key"])]]); // `Hash#key(value)`, beside `key?`
     for (const name of ruby) {
       const spelling = first(name);
-      if (spelling !== undefined)
-        (claimed.get(spelling) ?? claimed.set(spelling, new Set()).get(spelling)!).add(name);
+      if (spelling !== undefined) entry(claimed, spelling, () => new Set()).add(name);
     }
     for (const [seat, members] of Object.entries(defined))
       for (const rubyName of ruby) {
@@ -368,9 +365,17 @@ export function dualSpellings(
         );
         const mine = hits.filter((m) => m.key === `${pkg}:${key}`);
         const inherited = hits.filter((m) => m.key !== `${pkg}:${key}`);
-        const overrides = mine.some((m) => inherited.some((o) => o.name === m.name));
-        if (mine.length === 0 || inherited.length === 0 || overrides) continue;
-        const sites = [...mine, inherited[0]].map(site(seat));
+        const [added] = mine.filter((m) => !inherited.some((o) => o.name === m.name));
+        const twin = mine.find(
+          (m) =>
+            m.name !== added?.name &&
+            rubyName.endsWith("?") &&
+            m.arity !== null &&
+            m.arity === added?.arity,
+        );
+        const other = twin ?? (mine.every((m) => m === added) ? inherited[0] : undefined);
+        if (added === undefined || other === undefined) continue;
+        const sites = [added, other].map(site(seat));
         out.push({ package: pkg, shape: "dualSpelling", rubyName, sites });
       }
   }
@@ -386,11 +391,9 @@ export function unrelatedSpellings(
   const sites = new Map<string, string[]>();
   for (const [key, info] of Object.entries(ts.classes)) {
     if (info.reExportedFrom || info.isInterface) continue;
-    for (const m of info.instanceMethods)
-      if (m.declaredIn === undefined && m.bodyless !== true) {
-        const at = site("#")({ key: `${pkg}:${key}`, name: m.name, line: m.line });
-        (sites.get(m.name) ?? sites.set(m.name, []).get(m.name)!).push(at);
-      }
+    for (const { name, line, declaredIn, bodyless } of info.instanceMethods)
+      if (declaredIn === undefined && bodyless !== true)
+        entry(sites, name, () => []).push(site("#")({ key: `${pkg}:${key}`, name, line }));
   }
   return [...ruby].flatMap((name) => {
     const used = (rubyMethodToTsIgnoringSkip(name) ?? []).filter(
@@ -422,27 +425,19 @@ export async function deadPorts(
   { ts, ruby }: { ts: ApiManifest; ruby: ApiManifest },
 ): Promise<Finding[]> {
   const trees = PACKAGE_TREES.map((tree) => sourceFiles(path.join(ROOT_DIR, tree)));
-  const files = (await Promise.all(trees)).flat();
   const facts = new Map<string, FileFacts>();
   const users: Users = new Map();
-  for (const file of files) {
+  for (const file of (await Promise.all(trees)).flat()) {
     const read = factsOf(await readFile(file, "utf8"), file);
     facts.set(file, read);
-    for (const use of read.imports)
-      (users.get(use.imported) ?? users.set(use.imported, []).get(use.imported)!).push({
-        file,
-        use,
-      });
+    for (const use of read.imports) entry(users, use.imported, () => []).push({ file, use });
   }
   const named = new Map<string, Map<string, RubyName>>();
   const rubyNames = new Map<string, Set<string>>();
   for (const [pkg, info] of Object.entries(ruby.packages)) {
     for (const [file, names] of rubyNamesByTsFile(info, pkg)) named.set(`${pkg}:${file}`, names);
     for (const { file, name } of rubyMethods(info, pkg))
-      (
-        rubyNames.get(`${pkg}:${file}`) ??
-        rubyNames.set(`${pkg}:${file}`, new Set()).get(`${pkg}:${file}`)!
-      ).add(name);
+      entry(rubyNames, `${pkg}:${file}`, () => new Set()).add(name);
   }
   const out: Finding[] = [];
   for (const pkg of packages) {

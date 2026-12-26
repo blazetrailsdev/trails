@@ -235,7 +235,8 @@ module-level function under a Rails name that nothing in any package's source
 names as a value, where Ruby makes the method private or the function takes
 `this`. `unwired` is one that is not exported either. `dualSpelling` is a class
 that spells a Ruby method one way (`indexNameExists`) under an ancestor that
-spells it another (`isIndexNameExists`), so it overrides nothing. A test is not
+spells it another (`isIndexNameExists`), so it overrides nothing, or a class
+with two methods for one predicate. A test is not
 a caller. Only-shrink: wire the body to its class, or delete it once you have
 checked it for a rule the live path lost; never raise the mark. Converged one?
 `pnpm parity:api:dead:tighten`; there is no reseed. `--report` prints every

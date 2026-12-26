@@ -171,7 +171,19 @@ describe("parity:api:dead, dual spellings", () => {
       dualSpellings(packages(mine, ...base), "activerecord", ruby(...names));
     expect(of(["index_name_exists?"], "isIndexNameExists", "isIndexNameExists")).toEqual([]);
     expect(of(["key", "key?"], "key", "isKey")).toEqual([]);
-    expect(of(["key?"], "isKey", "isKey", "key")).toEqual([]);
+    expect(of(["key?"], "key", "isKey")).toEqual([]);
+    const pairs = of(["empty?"], "isEmpty", "isEmpty", "empty").map((f) => f.sites[0]);
+    expect(pairs).toEqual(["activerecord/base.ts:1 Base#isEmpty"]);
+  });
+
+  it("reports a class that defines both spellings itself", () => {
+    const both = packages("isBelongsTo");
+    both.activerecord.classes["pg.ts:Pg"].instanceMethods.push(method("belongsTo", 5));
+    const [found] = dualSpellings(both, "activerecord", ruby("belongs_to?"));
+    expect(found.sites).toEqual([
+      "activerecord/pg.ts:2 Pg#isBelongsTo",
+      "activerecord/pg.ts:5 Pg#belongsTo",
+    ]);
   });
 
   it("names two spellings on unrelated classes as advisory", () => {

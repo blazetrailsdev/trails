@@ -353,16 +353,14 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
     return !(this._rawConnection == null || this._rawConnection.isClosed());
   }
 
-  isActive(): boolean | undefined {
-    if (this.isConnected()) {
-      this.verifiedBang();
-      return true;
-    }
-    return undefined;
-  }
-
   override async active(): Promise<boolean> {
-    return this.lock.synchronize(async () => this.isActive() ?? false);
+    return this.lock.synchronize(async () => {
+      if (this.isConnected()) {
+        this.verifiedBang();
+        return true;
+      }
+      return false;
+    });
   }
 
   declare resetBang: AbstractAdapter["reconnectBang"];

@@ -326,11 +326,6 @@ export class Engine extends Trailtie {
     for (const ext of this.paths().get("lib/tasks")!.existent().sort()) await rbFLoad(ext);
   }
 
-  /** @internal */
-  private async hasMigrations(): Promise<boolean> {
-    return this.paths().get("db/migrate")!.existent().length > 0;
-  }
-
   async loadServer(app: unknown = this): Promise<this> {
     await this.runServerBlocks(app);
     return this;
@@ -582,7 +577,7 @@ Engine.initializer("engines_blank_point", function () {});
 
 Engine.rakeTasks(async function (this: Trailtie) {
   if (this instanceof TopLevel.Trails!.Application) return;
-  if (!(await (this as Engine)["hasMigrations"]())) return;
+  if (!(await (this as Engine)["isHasMigrations"]())) return;
 
   DSL.namespace(this.railtieName, () => {
     DSL.namespace("install", () => {
