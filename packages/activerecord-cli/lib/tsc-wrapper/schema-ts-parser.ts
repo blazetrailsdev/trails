@@ -248,7 +248,7 @@ function literalValue(node: ts.Expression, sourceFile: ts.SourceFile): unknown {
       }),
     );
   }
-  return { $code: node.getText(sourceFile) };
+  return { $code: node.getText(sourceFile).replace(/^(-?\d+)n$/, "$1") };
 }
 
 function parseStatement(stmt: ts.Statement, sourceFile: ts.SourceFile): SchemaStatement {

@@ -1,5 +1,5 @@
 import type { FileResult, ItemResult, Kind } from "./app-compare.js";
-import { DEFAULT_SURFACES, type Surface } from "./config.js";
+import { DEFAULT_SURFACES, SURFACES, type Surface } from "./config.js";
 import type { GemResult } from "./deps.js";
 import type { Readiness } from "./readiness.js";
 import {
@@ -8,6 +8,7 @@ import {
   SURFACE_LEVELS,
   disabledFor,
   isPathMatch,
+  isSurfaceDisabled,
   levelOf,
   sublevelOf,
   type Exclusion,
@@ -202,6 +203,16 @@ export function unusedLines(report: LevelReport): string[] {
     const named = item === undefined ? path : `${path} ${item}`;
     return `  exclusion ${named} matches no item of this level`;
   });
+}
+
+export function surfaceLines(report: Report, levels: ResolvedLevels): string[] {
+  const lines = SURFACES.flatMap((surface) => {
+    const totals = report.surfaces[surface];
+    if (totals === undefined || isSurfaceDisabled(surface, levels)) return [];
+    const { matched, total, score, excluded } = totals;
+    return [`  ${surface}: ${matched}/${total} (${formatPct(score)}), ${excluded} excluded`];
+  });
+  return [`${report.name} surfaces:`, ...lines];
 }
 
 export function overallLine({ name, overall }: Report): string {

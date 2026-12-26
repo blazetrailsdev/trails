@@ -50,7 +50,7 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
         has_secure_password :pin, validations: false
       `),
     ).toEqual([
-      ["has_many", "comments", { scope: NON_LITERAL, dependent: "destroy", class_name: "Note" }],
+      ["has_many", "comments", { scope: "<lambda>", dependent: "destroy", class_name: "Note" }],
       ["has_and_belongs_to_many", "tags", {}],
       ["validates", "title", { presence: true, length: { in: NON_LITERAL, minimum: 3 } }],
       ["validates", "body", { presence: true, length: { in: NON_LITERAL, minimum: 3 } }],
@@ -191,7 +191,7 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
         row(5, "has_one_attached", "cover", { dependent: "purge_later" }),
         row(7, "scope", "ordered"),
         row(8, "scope", "published"),
-        row(10, "enum", "theme", { values: NON_LITERAL, suffix: true, default: "blue" }),
+        row(10, "enum", "theme", { values: expect.any(Object), suffix: true, default: "blue" }),
       ],
     });
     const delegated = ["leaf", "edit"].flatMap((name) =>

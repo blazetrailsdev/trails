@@ -1,3 +1,4 @@
+import type { FileResult } from "./app-compare.js";
 import { ParityError } from "./parity-error.js";
 import { File } from "./sibling.js";
 
@@ -145,6 +146,20 @@ export async function compareGems(rubyRoot: string): Promise<GemResult[]> {
     throw new ParityError(`the deps surface needs ${file}, which does not exist`);
   }
   return classifyGems(parseLockfile(await File.readAsync(file)), await loadGemRegistry());
+}
+
+export function gemItems(gems: readonly GemResult[]): FileResult {
+  return {
+    rubyFile: "Gemfile.lock",
+    tsFile: null,
+    surface: "deps",
+    items: gems.map(({ gem, status }) => ({
+      name: gem,
+      line: 1,
+      status: status === "unported" ? "missing" : "matched",
+    })),
+    extra: [],
+  };
 }
 
 export function reportGems(name: string, gems: readonly GemResult[], isDetailed: boolean): void {
