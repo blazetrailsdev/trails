@@ -14,6 +14,7 @@ spend a cycle on.
 git diff --shortstat origin/main...HEAD -- \
   ':(exclude,glob)**/pnpm-lock.yaml' \
   ':(exclude,glob)**/Gemfile.lock' \
+  ':(exclude,glob)**/*.lock.json' \
   ':(exclude,glob)**/__snapshots__/**' \
   ':(exclude,glob)**/*.md' \
   ':(exclude,glob)packages/trails-i18n/lib/rails/locale/**' \
