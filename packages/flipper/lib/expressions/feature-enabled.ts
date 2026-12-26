@@ -1,3 +1,4 @@
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbObjAsString, rtest, TopLevel } from "@blazetrails/ruby-compat/object";
 import { Set } from "@blazetrails/ruby-compat/set";
 import { checkArity } from "@blazetrails/ruby-compat/string/support";
@@ -25,8 +26,8 @@ export class FeatureEnabled {
     checkArity(arguments.length - 1, 1, 1);
     const { context } = options;
     return await Thread.forkLocal(this.EVALUATING_KEY, async () => {
-      const evaluating = new Set<unknown>(
-        Thread.current().get(this.EVALUATING_KEY) as Set<unknown> | null,
+      const evaluating = rbObjDup(
+        (Thread.current().get(this.EVALUATING_KEY) as Set<unknown> | null) ?? new Set<unknown>(),
       );
       Thread.current().set(this.EVALUATING_KEY, evaluating);
       featureName = rbObjAsString(featureName);
