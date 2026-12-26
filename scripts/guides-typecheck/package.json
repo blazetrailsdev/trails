@@ -103,6 +103,7 @@
     "@blazetrails/lexxy": "workspace:*",
     "@blazetrails/geared-pagination": "workspace:*",
     "@blazetrails/pagy": "workspace:*",
+    "@blazetrails/inertia": "workspace:*",
     "@blazetrails/kaminari": "workspace:*",
     "@blazetrails/addressable": "workspace:*",
     "@blazetrails/orm-adapter": "workspace:*",

@@ -1,0 +1,30 @@
+<template>
+  <Head title="New <%= this.humanName().toLowerCase() %>" />
+
+  <div class="mx-auto md:w-2/3 w-full px-8 pt-8">
+    <h1 class="font-bold text-4xl">New <%= this.humanName().toLowerCase() %></h1>
+
+    <Form
+      :<%= this.singularTableName() %>="<%= this.singularTableName() %>"
+      submitText="Create <%= this.humanName() %>"
+      action="<%= this.jsResourcesPath() %>"
+      method="post"
+    />
+
+    <Link
+      href="<%= this.jsResourcesPath() %>"
+      class="ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium"
+    >
+      Back to <%= ActiveSupport.Inflector.pluralize(this.humanName()).toLowerCase() %>
+    </Link>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { Head, Link } from '@inertiajs/vue3'
+
+import Form from './form.vue'
+import type { <%= this.inertiaModelType() %> } from './types'
+
+const { <%= this.singularTableName() %> } = defineProps<{ <%= this.singularTableName() %>: <%= this.inertiaModelType() %> }>()
+</script>

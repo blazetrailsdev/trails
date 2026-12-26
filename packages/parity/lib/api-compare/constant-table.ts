@@ -180,6 +180,20 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
     collapse: ["generators/kaminari", "models", "activerecord", "actionview"],
     siblings: true,
   },
+  inertia: {
+    root: "InertiaRails",
+    collapse: [
+      "app",
+      "app/channels",
+      "app/channels/inertia-rails",
+      "app/controllers",
+      "app/controllers/inertia-rails",
+      "app/jobs",
+      "app/jobs/inertia-rails",
+      "extensions",
+    ],
+    siblings: true,
+  },
   warden: { root: "Warden", siblings: true },
   zeitwerk: { root: "Zeitwerk", siblings: true },
 };

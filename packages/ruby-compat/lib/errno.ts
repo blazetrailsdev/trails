@@ -453,6 +453,32 @@ class ECONNABORTED extends SystemCallError {
 }
 
 /**
+ * `Errno::EADDRNOTAVAIL`, defined by `set_syserr` (`vendor/ruby/v3.3.11/error.c:2700-2737`)
+ * as {@link ENOTTY} is: the host's own error carrying `code: "EADDRNOTAVAIL"` is this
+ * class to `rescue Errno::EADDRNOTAVAIL`.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+class EADDRNOTAVAIL extends SystemCallError {
+  static readonly Errno = 99;
+  readonly code = "EADDRNOTAVAIL";
+
+  constructor(mesg?: string) {
+    super(
+      mesg == null
+        ? "Cannot assign requested address"
+        : `Cannot assign requested address - ${mesg}`,
+    );
+    this.name = "Errno::EADDRNOTAVAIL";
+    this.errno = EADDRNOTAVAIL.Errno;
+  }
+
+  static [Symbol.hasInstance](error: unknown): boolean {
+    return (error as { code?: unknown } | null | undefined)?.code === "EADDRNOTAVAIL";
+  }
+}
+
+/**
  * `Errno::ETIMEDOUT`, defined by `set_syserr` (`vendor/ruby/v3.3.11/error.c:2700-2737`)
  * as {@link ENOTTY} is: the host's own error carrying `code: "ETIMEDOUT"` is this
  * class to `rescue Errno::ETIMEDOUT`.
@@ -736,6 +762,7 @@ export const Errno = {
   EPIPE,
   ESPIPE,
   ESRCH,
+  EADDRNOTAVAIL,
   ETIMEDOUT,
   ETXTBSY,
 };

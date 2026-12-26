@@ -1,0 +1,42 @@
+<script>
+  import { Link, page } from '@inertiajs/svelte'
+  import <%= this.inertiaComponentName() %> from './<%= ActiveSupport.Inflector.dasherize(this.singularName()) %>.svelte'
+
+  let { <%= this.pluralTableName() %> } = $props()
+</script>
+
+<svelte:head>
+  <title><%= ActiveSupport.Inflector.pluralize(this.humanName()) %></title>
+</svelte:head>
+
+<div class="mx-auto md:w-2/3 w-full px-8 pt-8">
+  {#if page.flash.notice}
+    <p class="py-2 px-3 bg-green-50 mb-5 text-green-500 font-medium rounded-lg inline-block">
+      {page.flash.notice}
+    </p>
+  {/if}
+
+  <div class="flex justify-between items-center">
+    <h1 class="font-bold text-4xl"><%= ActiveSupport.Inflector.pluralize(this.humanName()) %></h1>
+    <Link
+      href="<%= this.jsNewResourcePath() %>"
+      class="rounded-lg py-3 px-5 bg-blue-600 text-white block font-medium"
+    >
+      New <%= this.humanName().toLowerCase() %>
+    </Link>
+  </div>
+
+  <div class="min-w-full">
+    {#each <%= this.pluralTableName() %> as <%= this.singularTableName() %> (<%= this.singularTableName() %>.id)}
+      <<%= this.inertiaComponentName() %> {<%= this.singularTableName() %>} />
+      <p>
+        <Link
+          href={`<%= this.jsResourcePath() %>`}
+          class="ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium"
+        >
+          Show this <%= this.humanName().toLowerCase() %>
+        </Link>
+      </p>
+    {/each}
+  </div>
+</div>

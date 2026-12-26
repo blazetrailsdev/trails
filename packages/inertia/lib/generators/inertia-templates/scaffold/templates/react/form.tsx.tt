@@ -1,0 +1,109 @@
+import { type FormComponentProps } from '@inertiajs/core'
+import { Form as InertiaForm } from '@inertiajs/react'
+
+import type { <%= this.inertiaModelType() %>, <%= this.inertiaModelFormType() %> } from './types'
+
+type FormProps = FormComponentProps<<%= this.inertiaModelFormType() %>> & {
+  <%= this.singularTableName() %>: <%= this.inertiaModelType() %>
+  submitText: string
+}
+
+export default function Form({ <%= this.singularTableName() %>, submitText, ...formProps }: FormProps) {
+  return (
+    <InertiaForm<<%= this.inertiaModelFormType() %>>
+      transform={data => ({ <%= this.singularTableName() %>: data })}
+      {...formProps}
+    >
+      {({ errors, processing }) => (
+        <>
+<% for (const attribute of this.attributes) { -%>
+<% if (attribute.passwordDigest()) { -%>
+          <div>
+            <label style={{ display: 'block' }} htmlFor="password">
+              Password
+            </label>
+            <input
+              type="password"
+              name="password"
+              id="password"
+            />
+            {errors.password && (
+              <div style={{ color: 'red' }}>{errors.password.join(', ')}</div>
+            )}
+          </div>
+
+          <div>
+            <label style={{ display: 'block' }} htmlFor="passwordConfirmation">
+              Password confirmation
+            </label>
+            <input
+              type="password"
+              name="passwordConfirmation"
+              id="passwordConfirmation"
+            />
+            {errors.passwordConfirmation && (
+              <div style={{ color: 'red' }}>{errors.passwordConfirmation.join(', ')}</div>
+            )}
+          </div>
+<% } else { -%>
+          <div>
+            <label style={{ display: 'block' }} htmlFor="<%= attribute.singularName() %>">
+              <%= attribute.humanName() %>
+            </label>
+<% if (this.inputType(attribute) === "text_area") { -%>
+            <textarea
+              name="<%= attribute.singularName() %>"
+              id="<%= attribute.singularName() %>"
+              defaultValue={<%= this.singularTableName() %>.<%= attribute.columnName() %>}
+            />
+<% } else if (attribute.attachment()) { -%>
+            <input
+              type="file"
+              name="<%= attribute.singularName() %>"
+              id="<%= attribute.singularName() %>"
+            />
+<% } else if (attribute.attachments()) { -%>
+            <input
+              type="file"
+              multiple
+              name="<%= attribute.singularName() %>[]"
+              id="<%= attribute.singularName() %>"
+            />
+<% } else if (this.inputType(attribute) === "checkbox") { -%>
+            <input
+              type="<%= this.inputType(attribute) %>"
+              name="<%= attribute.singularName() %>"
+              id="<%= attribute.singularName() %>"
+              defaultChecked={<%= this.singularTableName() %>.<%= attribute.columnName() %>}
+            />
+<% } else if (this.inputType(attribute) === "number") { -%>
+            <input
+              type="<%= this.inputType(attribute) %>"
+              name="<%= attribute.singularName() %>"
+              id="<%= attribute.singularName() %>"
+              defaultValue={<%= this.singularTableName() %>.<%= attribute.columnName() %>}
+            />
+<% } else { -%>
+            <input
+              type="<%= this.inputType(attribute) %>"
+              name="<%= attribute.singularName() %>"
+              id="<%= attribute.singularName() %>"
+              defaultValue={<%= this.singularTableName() %>.<%= attribute.columnName() %>}
+            />
+<% } -%>
+            {errors.<%= attribute.columnName() %> && (
+              <div style={{ color: 'red' }}>{errors.<%= attribute.columnName() %>.join(', ')}</div>
+            )}
+          </div>
+<% } -%>
+<% } -%>
+          <div>
+            <button type="submit" disabled={processing}>
+              {submitText}
+            </button>
+          </div>
+        </>
+      )}
+    </InertiaForm>
+  )
+}

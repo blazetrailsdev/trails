@@ -1228,6 +1228,52 @@
       "processor.ts::Processor": "ImageProcessing::Processor"
     }
   },
+  "inertia": {
+    "rows": 97,
+    "excluded": ["puma/plugin/inertia-ssr.ts::InertiaSsrPlugin"],
+    "unwalked": [
+      "generators/helper.ts::Helper",
+      "rspec.ts::RSpec",
+      "ssr.ts::SSR",
+      "testing.ts::Testing"
+    ],
+    "residue": {
+      "app/channels/inertia-rails/live-channel.ts::LiveChannel": "InertiaRails::LiveChannel",
+      "app/controllers/inertia-rails/devtools/entries-controller.ts::EntriesController": "InertiaRails::Devtools::EntriesController",
+      "app/controllers/inertia-rails/static-controller.ts::StaticController": "InertiaRails::StaticController",
+      "app/jobs/inertia-rails/live-broadcast-job.ts::LiveBroadcastJob": "InertiaRails::LiveBroadcastJob",
+      "controller.ts::ClassMethods": "InertiaRails::Controller::ClassMethods",
+      "flash-extension.ts::InertiaFlashScope": "InertiaRails::FlashExtension::InertiaFlashScope",
+      "generators/inertia-templates/controller/controller-generator.ts::ControllerGenerator": "InertiaTemplates::Generators::ControllerGenerator",
+      "generators/inertia-templates/scaffold/scaffold-generator.ts::ScaffoldGenerator": "InertiaTemplates::Generators::ScaffoldGenerator",
+      "generators/inertia-tw-templates/controller/controller-generator.ts::ControllerGenerator": "InertiaTwTemplates::Generators::ControllerGenerator",
+      "generators/inertia-tw-templates/scaffold/scaffold-generator.ts::ScaffoldGenerator": "InertiaTwTemplates::Generators::ScaffoldGenerator",
+      "generators/inertia/controller/controller-generator.ts::ControllerGenerator": "Inertia::Generators::ControllerGenerator",
+      "generators/inertia/install/helpers.ts::Helpers": "Inertia::Generators::Helpers",
+      "generators/inertia/install/install-generator.ts::InstallGenerator": "Inertia::Generators::InstallGenerator",
+      "generators/inertia/install/js-package-manager.ts::JSPackageManager": "Inertia::Generators::JSPackageManager",
+      "generators/inertia/scaffold-controller/scaffold-controller-generator.ts::ScaffoldControllerGenerator": "Inertia::Generators::ScaffoldControllerGenerator",
+      "generators/inertia/scaffold/scaffold-generator.ts::ScaffoldGenerator": "Inertia::Generators::ScaffoldGenerator",
+      "live-broadcastable.ts::ClassMethods": "InertiaRails::LiveBroadcastable::ClassMethods",
+      "middleware.ts::InertiaRailsRequest": "InertiaRails::Middleware::InertiaRailsRequest",
+      "minitest.ts::AssertionFactory": "InertiaRails::Minitest::AssertionFactory",
+      "minitest.ts::Helpers": "InertiaRails::Minitest::Helpers",
+      "props-resolver/dotted-keys.ts::Key": "InertiaRails::PropsResolver::DottedKeys::Key",
+      "props-resolver/dotted-keys.ts::Wrapper": "InertiaRails::PropsResolver::DottedKeys::Wrapper",
+      "rspec.ts::Helpers": "InertiaRails::RSpec::Helpers",
+      "rspec.ts::MatcherFactory": "InertiaRails::RSpec::MatcherFactory",
+      "scroll-metadata.ts::HashAdapter": "InertiaRails::ScrollMetadata::HashAdapter",
+      "scroll-metadata.ts::KaminariAdapter": "InertiaRails::ScrollMetadata::KaminariAdapter",
+      "scroll-metadata.ts::MissingMetadataAdapterError": "InertiaRails::ScrollMetadata::MissingMetadataAdapterError",
+      "scroll-metadata.ts::PagyAdapter": "InertiaRails::ScrollMetadata::PagyAdapter",
+      "scroll-metadata.ts::Props": "InertiaRails::ScrollMetadata::Props",
+      "testing.ts::Assertions": "InertiaRails::Testing::Assertions",
+      "testing.ts::Helpers": "InertiaRails::Testing::Helpers",
+      "testing.ts::PropsResolverOptionalInTests": "InertiaRails::Testing::PropsResolverOptionalInTests",
+      "testing.ts::RendererTestingPatch": "InertiaRails::Testing::RendererTestingPatch",
+      "testing.ts::TestResponse": "InertiaRails::Testing::TestResponse"
+    }
+  },
   "jbuilder": {
     "rows": 5,
     "excluded": ["jbuilder.ts::Jbuilder"],

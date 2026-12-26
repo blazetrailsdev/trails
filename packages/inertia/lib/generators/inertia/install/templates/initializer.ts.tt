@@ -1,0 +1,14 @@
+import { InertiaRails } from "@blazetrails/inertia";
+import { ViteAssets } from "@blazetrails/vite-assets";
+
+const digest = await ViteAssets.digest();
+
+InertiaRails.configure((config) => {
+  config.version = digest;
+  config.encryptHistory = true;
+  config.alwaysIncludeErrorsHash = true;
+  config.useScriptElementForInitialPage = true;
+  config.useDataInertiaHeadAttribute = true;
+  config.serverHead = true;
+  config.convertFragmentRedirects = true;
+});

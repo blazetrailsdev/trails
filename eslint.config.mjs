@@ -168,6 +168,7 @@ export default defineConfig(
       "packages/solid-queue/lib/generators/solid-queue/update/templates/**",
       "packages/solid-cable/lib/generators/solid-cable/update/templates/**",
       "packages/devise-passwordless/test/generators/templates/**",
+      "packages/inertia/test/fixtures/**",
       // The Journey visualizer's shipped assets: fsm.js and fsm.css are
       // byte-for-byte copies of
       // vendor/rails/v8.1.4.1/actionpack/lib/action_dispatch/journey/visualizer/, and
@@ -1333,6 +1334,14 @@ export default defineConfig(
     },
   },
 
+  // ── inertia ──
+  {
+    files: ["packages/inertia/test/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
+
   // ── rack ──
   {
     files: ["packages/rack/{lib,test}/**/*.ts"],
@@ -1676,6 +1685,7 @@ export default defineConfig(
       "packages/mysql2/**/*.{ts,tsx,mts,cts}",
       "packages/nokogiri/**/*.{ts,tsx,mts,cts}",
       "packages/pagy/**/*.{ts,tsx,mts,cts}",
+      "packages/inertia/**/*.{ts,tsx,mts,cts}",
       "packages/kaminari/**/*.{ts,tsx,mts,cts}",
       "packages/pundit/**/*.{ts,tsx,mts,cts}",
       "packages/rotp/**/*.{ts,tsx,mts,cts}",

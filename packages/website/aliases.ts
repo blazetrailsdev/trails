@@ -55,6 +55,7 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/surfguard", "../../examples/chat/packages/surfguard/lib/surfguard.ts"],
   ["@blazetrails/geared-pagination", "../geared-pagination/lib/index.ts"],
   ["@blazetrails/pagy", "../pagy/lib/index.ts"],
+  ["@blazetrails/inertia", "../inertia/lib/index.ts"],
   ["@blazetrails/kaminari", "../kaminari/lib/index.ts"],
   ["@blazetrails/orm-adapter", "../orm-adapter/lib/index.ts"],
   ["@blazetrails/devise", "../devise/lib/index.ts"],

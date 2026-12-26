@@ -1,0 +1,35 @@
+<script>
+  import { Link, page } from '@inertiajs/svelte'
+  import <%= this.inertiaComponentName() %> from './<%= ActiveSupport.Inflector.dasherize(this.singularName()) %>.svelte'
+
+  let { <%= this.singularTableName() %> } = $props()
+</script>
+
+<svelte:head>
+  <title><%= this.humanName() %> #{<%= this.singularTableName() %>.id}</title>
+</svelte:head>
+
+{#if page.flash.notice}
+  <p class="notice">{page.flash.notice}</p>
+{/if}
+
+<h1><%= this.humanName() %> #{<%= this.singularTableName() %>.id}</h1>
+
+<<%= this.inertiaComponentName() %> {<%= this.singularTableName() %>} />
+
+<div>
+  <Link href={`<%= this.jsEditResourcePath() %>`}>Edit this <%= this.humanName().toLowerCase() %></Link> |
+  <Link href="<%= this.jsResourcesPath() %>">Back to <%= ActiveSupport.Inflector.pluralize(this.humanName()).toLowerCase() %></Link>
+
+  <br />
+
+  <Link href={`<%= this.jsResourcePath() %>`} method="delete">
+    Destroy this <%= this.humanName().toLowerCase() %>
+  </Link>
+</div>
+
+<style>
+  .notice {
+    color: green;
+  }
+</style>

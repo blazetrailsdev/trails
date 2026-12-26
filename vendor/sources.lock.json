@@ -120,6 +120,10 @@
       "ref": "v1.14.0",
       "sha": "8185ea61518d8cf477594505cd4b5ab478b28aea"
     },
+    "inertia_rails": {
+      "ref": "v3.24.0",
+      "sha": "5102d8dba738493c51575162666288e6b38057aa"
+    },
     "iso": {
       "ref": "v0.4.0",
       "sha": "8e7c979bf5d9ab231356322ee5d6bec88950255e"

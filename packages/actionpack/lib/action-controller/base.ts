@@ -254,28 +254,36 @@ export interface RenderOptions<J = unknown> {
   stream?: boolean;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface RenderExtensions<I> {}
+
+type RenderExtension<I> = [keyof RenderExtensions<I>] extends [never]
+  ? unknown
+  : RenderExtensions<I>[keyof RenderExtensions<I>];
+
 export type RenderJson<J> = J extends { records(): Promise<(infer M)[]> }
   ? RenderJson<M>[]
   : J extends { serializableHash(...args: never[]): infer H }
     ? Awaited<H>
     : J;
 
-type RenderOptionsFor<P extends string, J> = Omit<RenderOptions, "partial" | "locals" | "json"> & {
-  json?: J;
-  partial?: P | true | object;
-} & (P extends keyof TemplateRegistry
+type RenderOptionsFor<P extends string, J, I> = RenderExtension<I> &
+  Omit<RenderOptions, "partial" | "locals" | "json"> & {
+    json?: J;
+    partial?: P | true | object;
+  } & (P extends keyof TemplateRegistry
     ? // eslint-disable-next-line @typescript-eslint/no-empty-object-type
       {} extends TemplateLocals<TemplateRegistry[P]>
       ? { locals?: TemplateLocals<TemplateRegistry[P]> }
       : { locals: TemplateLocals<TemplateRegistry[P]> }
     : { locals?: Record<string, unknown> | StrongParameters });
 
-type RenderArgs<P extends string, J = unknown> =
+type RenderArgs<P extends string, J = unknown, I = unknown> =
   | []
-  | [RenderOptionsFor<P, J> | StrongParameters]
+  | [RenderOptionsFor<P, J, I> | StrongParameters]
   | [
       string | ToModel | { toPartialPath(): string } | NonNullable<RenderOptions["renderable"]>,
-      RenderOptionsFor<P, J>?,
+      RenderOptionsFor<P, J, I>?,
     ];
 
 export const PROTECTED_IVARS: readonly string[] = [
@@ -316,9 +324,11 @@ export interface Base
     Included<typeof HttpAuthentication.Digest.ControllerMethods>,
     Included<typeof HttpAuthentication.Token.ControllerMethods>,
     RequestForgeryProtectionPrivate {
-  render<P extends string = string, J = unknown>(...args: RenderArgs<P, J>): void | Promise<void>;
-  renderToString<P extends string = string, J = unknown>(
-    ...args: RenderArgs<P, J>
+  render<P extends string = string, J = unknown, const I = unknown>(
+    ...args: RenderArgs<P, J, I>
+  ): void | Promise<void>;
+  renderToString<P extends string = string, J = unknown, const I = unknown>(
+    ...args: RenderArgs<P, J, I>
   ): string | Promise<string>;
   /** @internal */
   renderToBody(options?: Record<string, unknown>): unknown;
@@ -519,7 +529,7 @@ export class Base extends Metal {
     this._urlOptions = null;
     this._markedForSameOriginVerification = null;
     this.viewRuntime = null;
-    if (isModuleIncluded(new.target, TopLevel.ActiveRecord?.Railties.ControllerRuntime as never)) {
+    if (isModuleIncluded(new.target, TopLevel.ActiveRecord?.Railties.ControllerRuntime)) {
       (this as this & { dbRuntime: number | null }).dbRuntime = null;
     }
   }

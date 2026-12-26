@@ -1,0 +1,28 @@
+<template>
+  <div>
+<% for (const attribute of this.attributes.filter((attribute) => !attribute.passwordDigest())) { -%>
+    <p class="my-5">
+      <strong class="block font-medium mb-1"><%= attribute.humanName() %>:</strong>
+<% if (attribute.attachment()) { -%>
+      <a v-if="<%= this.singularTableName() %>.<%= attribute.columnName() %>" :href="<%= this.singularTableName() %>.<%= attribute.columnName() %>.url">
+        {{ <%= this.singularTableName() %>.<%= attribute.columnName() %>.filename }}
+      </a>
+    </p>
+<% } else if (attribute.attachments()) { -%>
+    </p>
+    <div v-for="file in <%= this.singularTableName() %>.<%= attribute.columnName() %>">
+      <a :href="file.url">{{ file.filename }}</a>
+    </div>
+<% } else { -%>
+      {{ <%= this.singularTableName() %>.<%= attribute.columnName() %> }}
+    </p>
+<% } -%>
+<% } -%>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { <%= this.inertiaModelType() %> } from './types'
+
+const { <%= this.singularTableName() %> } = defineProps<{ <%= this.singularTableName() %>: <%= this.inertiaModelType() %> }>()
+</script>

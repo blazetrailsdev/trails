@@ -1,0 +1,5 @@
+<%= inertiaSsrHead() %>
+<%= inertiaPage() ? tag().meta({ name: "inertia-component", content: inertiaPage().component }) : null %>
+<%= yield %>
+<%- const { page: _page, inertiaSsrHead: _head, ...rest } = localAssigns; -%>
+<%= raw(JSON.stringify(rest)) %>

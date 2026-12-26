@@ -80,6 +80,7 @@ export interface RsaKeyPair {
   privateKeyPem: string;
 }
 
+/** @noRailsEquivalent PERMANENT */
 export interface HashAdapter {
   update(data: string | Uint8Array): HashAdapter;
   digest(): Bytes;

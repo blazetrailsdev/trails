@@ -1,0 +1,132 @@
+<% const namespaceDirs = this.isNamespaced() ? this.namespaceDirs() : []; -%>
+<% const modelClassName = this.className().split("::").pop(); -%>
+<% const singular = ActiveSupport.Inflector.camelize(this.singularTableName(), false); -%>
+<% const plural = ActiveSupport.Inflector.camelize(this.pluralTableName(), false); -%>
+<% const Singular = ActiveSupport.Inflector.camelize(singular); -%>
+<% const attachments = this.attributes.filter((attribute) => attribute.attachment()); -%>
+<% const manyAttachments = this.attributes.filter((attribute) => attribute.attachments()); -%>
+<% const isAsync = attachments.length > 0 || manyAttachments.length > 0; -%>
+<% const serialize = `${isAsync ? "await " : ""}this._serialize${Singular}(this.${singular})`; -%>
+<% const params = `this._${singular}Params()`; -%>
+<% const ts = this.isTypeScript(); -%>
+<% const sig = ts ? ": Promise<void>" : ""; -%>
+<% const priv = ts ? "private " : ""; -%>
+<% const root = "../".repeat(this.controllerClassPath().length) || "./"; -%>
+import { <%= modelClassName %> } from "<%= "../".repeat(namespaceDirs.length + this.controllerClassPath().length + 1) %>models/<%= [...namespaceDirs, ...this.classPath(), ActiveSupport.Inflector.dasherize(this.fileName)].join("/") %><%= this.ext() %>";
+import { <%= this.parentController() %> } from "<%= root %><%= ActiveSupport.Inflector.dasherize(ActiveSupport.Inflector.underscore(this.parentController())) %><%= this.ext() %>";
+
+export class <%= this.controllerClassName().split("::").pop() %>Controller extends <%= this.parentController() %> {
+  static {
+    this.beforeAction(":_set<%= Singular %>", { only: ["show", "edit", "update", "destroy"] });
+<% if (this.regularClassPath().length > 0) { -%>
+    this.wrapParameters("<%= this.singularTableName() %>");
+<% } -%>
+  }
+<% if (ts) { -%>
+
+  declare <%= plural %>: <%= modelClassName %>[];
+
+  declare <%= singular %>: <%= modelClassName %>;
+<% } -%>
+
+  // GET <%= this.routeUrl() %>
+  async index()<%= sig %> {
+    this.<%= plural %> = await <%= this.ormClass().all(modelClassName) %>;
+    await this.render({
+      inertia: {
+<% if (isAsync) { -%>
+        <%= this.pluralTableName() %>: await Promise.all(
+          this.<%= plural %>.map((<%= singular %>) => this._serialize<%= Singular %>(<%= singular %>)),
+        ),
+<% } else { -%>
+        <%= this.pluralTableName() %>: this.<%= plural %>.map((<%= singular %>) => this._serialize<%= Singular %>(<%= singular %>)),
+<% } -%>
+      },
+    });
+  }
+
+  // GET <%= this.routeUrl() %>/1
+  async show()<%= sig %> {
+    await this.render({ inertia: { <%= this.singularTableName() %>: <%= serialize %> } });
+  }
+
+  // GET <%= this.routeUrl() %>/new
+  async new()<%= sig %> {
+    this.<%= singular %> = <%= this.ormClass().build(modelClassName) %>;
+    await this.render({ inertia: { <%= this.singularTableName() %>: <%= serialize %> } });
+  }
+
+  // GET <%= this.routeUrl() %>/1/edit
+  async edit()<%= sig %> {
+    await this.render({ inertia: { <%= this.singularTableName() %>: <%= serialize %> } });
+  }
+
+  // POST <%= this.routeUrl() %>
+  async create()<%= sig %> {
+    this.<%= singular %> = <%= this.ormClass().build(modelClassName, params) %>;
+
+    if (await this.<%= this.ormInstance(singular).save() %>) {
+      await this.redirectTo(<%= this.redirectResourceName() %>, { notice: "<%= this.humanName() %> was successfully created." });
+    } else {
+      await this.redirectTo(this.<%= this.newHelper() %>(), { inertia: { errors: this.<%= singular %>.errors } });
+    }
+  }
+
+  // PATCH/PUT <%= this.routeUrl() %>/1
+  async update()<%= sig %> {
+    if (await this.<%= this.ormInstance(singular).update(params) %>) {
+      await this.redirectTo(<%= this.redirectResourceName() %>, { notice: "<%= this.humanName() %> was successfully updated." });
+    } else {
+      await this.redirectTo(this.<%= this.editHelper() %>, { inertia: { errors: this.<%= singular %>.errors } });
+    }
+  }
+
+  // DELETE <%= this.routeUrl() %>/1
+  async destroy()<%= sig %> {
+    await this.<%= this.ormInstance(singular).destroy() %>;
+    await this.redirectTo(this.<%= this.indexHelper() %>Url(), { notice: "<%= this.humanName() %> was successfully destroyed." });
+  }
+
+  // Use callbacks to share common setup or constraints between actions.
+  <%= priv %>async _set<%= Singular %>()<%= sig %> {
+    this.<%= singular %> = await <%= this.ormClass().find(modelClassName, 'this.params.expect("id")') %>;
+  }
+
+  // Only allow a list of trusted parameters through.
+  <%= priv %>_<%= singular %>Params() {
+<% if (this.attributesNames().length === 0) { -%>
+    return this.params.fetch("<%= this.singularTableName() %>", {});
+<% } else { -%>
+    return this.params.expect({ <%= this.singularTableName() %>: [<%= this.permittedParams() %>] });
+<% } -%>
+  }
+
+  <%= priv %><%= isAsync ? "async " : "" %>_serialize<%= Singular %>(<%= singular %><%= ts ? `: ${modelClassName}` : "" %>) {
+<% if (!isAsync) { -%>
+    return <%= singular %>.asJson({
+      only: [<%= this.attributesToSerialize().map((attribute) => `"${attribute}"`).join(", ") %>],
+    });
+<% } else { -%>
+    const hash = <%= singular %>.asJson({
+      only: [<%= this.attributesToSerialize().map((attribute) => `"${attribute}"`).join(", ") %>],
+    });
+<% for (const attribute of attachments) { -%>
+    await (await <%= singular %>.<%= attribute.columnName() %>.attachment)?.blob;
+    if (<%= singular %>.<%= attribute.columnName() %>.isAttached()) {
+      hash["<%= attribute.columnName() %>"] = {
+        filename: String(<%= singular %>.<%= attribute.columnName() %>.filename),
+        url: this.urlFor(<%= singular %>.<%= attribute.columnName() %>),
+      };
+    }
+<% } -%>
+<% for (const attribute of manyAttachments) { -%>
+    await <%= singular %>.<%= attribute.columnName() %>.load();
+    hash["<%= attribute.columnName() %>"] = (await <%= singular %>.<%= attribute.columnName() %>.attachments).map((file) => ({
+      filename: String(file.filename),
+      url: this.urlFor(file),
+    }));
+<% } -%>
+    return hash;
+<% } -%>
+  }
+}

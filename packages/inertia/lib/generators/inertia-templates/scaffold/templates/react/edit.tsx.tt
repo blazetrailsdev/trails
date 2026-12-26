@@ -1,0 +1,33 @@
+import { Head, Link } from '@inertiajs/react'
+
+import Form from './form'
+import type { <%= this.inertiaModelType() %> } from './types'
+
+interface EditProps {
+  <%= this.singularTableName() %>: <%= this.inertiaModelType() %>
+}
+
+export default function Edit({ <%= this.singularTableName() %> }: EditProps) {
+  return (
+    <>
+      <Head title="Editing <%= this.humanName().toLowerCase() %>" />
+
+      <h1>Editing <%= this.humanName().toLowerCase() %></h1>
+
+      <Form
+        <%= this.singularTableName() %>={<%= this.singularTableName() %>}
+        action={`<%= this.jsResourcePath() %>`}
+        method="patch"
+        submitText="Update <%= this.humanName() %>"
+      />
+
+      <br />
+
+      <div>
+        <Link href={`<%= this.jsResourcePath() %>`}>Show this <%= this.humanName().toLowerCase() %></Link>
+        {' | '}
+        <Link href="<%= this.jsResourcesPath() %>">Back to <%= ActiveSupport.Inflector.pluralize(this.humanName()).toLowerCase() %></Link>
+      </div>
+    </>
+  )
+}

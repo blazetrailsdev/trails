@@ -1,0 +1,122 @@
+import { type FormComponentProps } from '@inertiajs/core'
+import { Form as InertiaForm } from '@inertiajs/react'
+
+import type { <%= this.inertiaModelType() %>, <%= this.inertiaModelFormType() %> } from './types'
+
+type FormProps = FormComponentProps<<%= this.inertiaModelFormType() %>> & {
+  <%= this.singularTableName() %>: <%= this.inertiaModelType() %>
+  submitText: string
+}
+
+export default function Form({ <%= this.singularTableName() %>, submitText, ...formProps }: FormProps) {
+  return (
+    <InertiaForm<<%= this.inertiaModelFormType() %>>
+      transform={data => ({ <%= this.singularTableName() %>: data })}
+      className="contents"
+      {...formProps}
+    >
+      {({ errors, processing }) => (
+        <>
+<% for (const attribute of this.attributes) { -%>
+          <div className="my-5">
+<% if (attribute.passwordDigest()) { -%>
+            <label htmlFor="password">Password</label>
+            <input
+              type="password"
+              name="password"
+              id="password"
+              className="block shadow rounded-md border border-gray-400 outline-none px-3 py-2 mt-2 w-full"
+            />
+            {errors.password && (
+              <div className="text-red-500 px-3 py-2 font-medium">
+                {errors.password.join(', ')}
+              </div>
+            )}
+          </div>
+
+          <div className="my-5">
+            <label htmlFor="passwordConfirmation">Password confirmation</label>
+            <input
+              type="password"
+              name="passwordConfirmation"
+              id="passwordConfirmation"
+              className="block shadow rounded-md border border-gray-400 outline-none px-3 py-2 mt-2 w-full"
+            />
+            {errors.passwordConfirmation && (
+              <div className="text-red-500 px-3 py-2 font-medium">
+                {errors.passwordConfirmation.join(', ')}
+              </div>
+            )}
+<% } else { -%>
+            <label htmlFor="<%= attribute.singularName() %>"><%= attribute.humanName() %></label>
+<% if (this.inputType(attribute) === "text_area") { -%>
+            <textarea
+              name="<%= attribute.singularName() %>"
+              id="<%= attribute.singularName() %>"
+              defaultValue={<%= this.singularTableName() %>.<%= attribute.columnName() %>}
+              rows={4}
+              className="block shadow rounded-md border border-gray-400 outline-none px-3 py-2 mt-2 w-full"
+            />
+<% } else if (attribute.attachment()) { -%>
+            <input
+              type="file"
+              name="<%= attribute.singularName() %>"
+              id="<%= attribute.singularName() %>"
+              className="block shadow rounded-md border border-gray-400 outline-none px-3 py-2 mt-2 w-full"
+            />
+<% } else if (attribute.attachments()) { -%>
+            <input
+              type="file"
+              multiple
+              name="<%= attribute.singularName() %>[]"
+              id="<%= attribute.singularName() %>"
+              className="block shadow rounded-md border border-gray-400 outline-none px-3 py-2 mt-2 w-full"
+            />
+<% } else if (this.inputType(attribute) === "checkbox") { -%>
+            <input
+              type="<%= this.inputType(attribute) %>"
+              name="<%= attribute.singularName() %>"
+              id="<%= attribute.singularName() %>"
+              defaultChecked={<%= this.singularTableName() %>.<%= attribute.columnName() %>}
+              className="block mt-2 h-5 w-5"
+            />
+<% } else if (this.inputType(attribute) === "number") { -%>
+            <input
+              type="<%= this.inputType(attribute) %>"
+              name="<%= attribute.singularName() %>"
+              id="<%= attribute.singularName() %>"
+              defaultValue={<%= this.singularTableName() %>.<%= attribute.columnName() %>}
+              className="block shadow rounded-md border border-gray-400 outline-none px-3 py-2 mt-2 w-full"
+            />
+<% } else { -%>
+            <input
+              type="<%= this.inputType(attribute) %>"
+              name="<%= attribute.singularName() %>"
+              id="<%= attribute.singularName() %>"
+              defaultValue={<%= this.singularTableName() %>.<%= attribute.columnName() %>}
+              className="block shadow rounded-md border border-gray-400 outline-none px-3 py-2 mt-2 w-full"
+            />
+<% } -%>
+            {errors.<%= attribute.columnName() %> && (
+              <div className="text-red-500 px-3 py-2 font-medium">
+                {errors.<%= attribute.columnName() %>.join(', ')}
+              </div>
+            )}
+<% } -%>
+          </div>
+
+<% } -%>
+          <div className="inline">
+            <button
+              type="submit"
+              disabled={processing}
+              className="rounded-lg py-3 px-5 bg-blue-600 text-white inline-block font-medium cursor-pointer"
+            >
+              {submitText}
+            </button>
+          </div>
+        </>
+      )}
+    </InertiaForm>
+  )
+}

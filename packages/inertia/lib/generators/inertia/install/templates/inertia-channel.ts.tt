@@ -1,0 +1,17 @@
+import { LiveChannel } from "@blazetrails/inertia/app/channels/inertia-rails/live-channel";
+import { include } from "@blazetrails/activesupport";
+import { Channel } from "./application-cable/channel<%= this.ext() %>";
+
+// Streams live props to the browser. Inertia's Action Cable transport subscribes here by default.
+// see https://inertia-rails.dev/guide/live-props
+export class InertiaChannel extends Channel {
+  static {
+    include(this, LiveChannel);
+  }
+
+  // Add authorization on top of the signed stream names:
+  //
+  //   async subscribed() {
+  //     return this.currentUser ? super.subscribed() : this.reject();
+  //   }
+}

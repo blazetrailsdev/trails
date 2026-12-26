@@ -1028,6 +1028,7 @@ jobs:
           packages/flipper
           packages/useragent
           packages/image-processing
+          packages/inertia
           packages/listen
           packages/mini-magick
           packages/mini-mime
@@ -1414,6 +1415,7 @@ jobs:
           packages/flipper
           packages/useragent
           packages/image-processing
+          packages/inertia
           packages/listen
           packages/mini-magick
           packages/mini-mime
