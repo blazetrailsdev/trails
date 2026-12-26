@@ -49,7 +49,6 @@ export interface Finding {
 export interface RubyName {
   name: string;
   hidden: boolean;
-  /** Every definition reopens a core class. */
   core: boolean;
 }
 
@@ -64,7 +63,6 @@ const CORE_CLASSES: ReadonlySet<string> = new Set([
   ...["Time", "Date", "DateTime", "IO", "File", "Pathname", "Exception", "Thread"],
 ]);
 
-/** Every method of `ruby`, with the TS file its Ruby file is ported to. */
 function rubyMethods(ruby: PackageInfo, pkg: string) {
   const owners = [...Object.entries(ruby.classes), ...Object.entries(ruby.modules)];
   return owners.flatMap(([fqn, owner]) =>
@@ -210,7 +208,6 @@ export function factsOf(source: string, fileName = "x.ts"): FileFacts {
   return facts;
 }
 
-/** Each name imported, `*` for a namespace, to the files that import it. */
 export type Users = Map<string, { file: string; use: Import }[]>;
 
 /**
