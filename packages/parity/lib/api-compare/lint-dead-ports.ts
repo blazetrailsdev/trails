@@ -72,10 +72,7 @@ const CORE_CLASSES: ReadonlySet<string> = new Set([
 ]);
 
 /** Every method of `ruby`, with the TS file its Ruby file is ported to. */
-function rubyMethods(
-  ruby: PackageInfo,
-  pkg: string,
-): { file: string; name: string; isPublic: boolean; core: boolean }[] {
+function rubyMethods(ruby: PackageInfo, pkg: string) {
   const owners = [...Object.entries(ruby.classes), ...Object.entries(ruby.modules)];
   return owners.flatMap(([fqn, owner]) =>
     [...owner.instanceMethods, ...owner.classMethods].map((m) => ({
@@ -88,10 +85,7 @@ function rubyMethods(
 }
 
 /** TS spelling → the Ruby method of the file's counterpart it ports, per TS file. */
-export function rubyNamesByTsFile(
-  ruby: PackageInfo,
-  pkg: string,
-): Map<string, Map<string, RubyName>> {
+export function rubyNamesByTsFile(ruby: PackageInfo, pkg: string) {
   const out = new Map<string, Map<string, RubyName>>();
   for (const { file, name, isPublic, core } of rubyMethods(ruby, pkg)) {
     const names = entry(out, file, () => new Map());
@@ -155,7 +149,7 @@ export function factsOf(source: string, fileName = "x.ts"): FileFacts {
       ),
     });
   const bodies: string[] = [];
-  const isFunction = (node: ts.Node | undefined): boolean =>
+  const isFunction = (node?: ts.Node) =>
     node !== undefined && (ts.isArrowFunction(node) || ts.isFunctionExpression(node));
 
   const visit = (node: ts.Node): void => {

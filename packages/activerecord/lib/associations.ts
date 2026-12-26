@@ -76,7 +76,7 @@ export interface ReflectionLike {
   activeRecordPrimaryKey?: string | string[];
   isThroughReflection?: () => boolean;
   isNested?: () => boolean;
-  sourceReflection?: { belongsTo?: () => boolean; isPolymorphic?: () => boolean } | null;
+  sourceReflection?: { isBelongsTo?: () => boolean; isPolymorphic?: () => boolean } | null;
 }
 
 export class Associations {
