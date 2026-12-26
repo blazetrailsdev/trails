@@ -97,4 +97,4 @@ it("lists the users", async () => {
 ```
 
 `session` is an `ActionDispatch.IntegrationTest`. A test class that prefers assertions
-includes `Helpers` from `@blazetrails/inertia/minitest`.
+includes `Helpers` from `@blazetrails/inertia/testing/minitest`.
