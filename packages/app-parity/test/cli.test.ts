@@ -257,8 +257,7 @@ describe("trails-parity", () => {
       expect(await main(floored, ["--surface", "deps", "--min-deps", "50"])).toBe(0);
       await expect(main(app, ["--min-deps", "50"])).rejects.toThrow("the deps surface is not run");
       await rm(path.join(app.rubyRoot, "Gemfile.lock"));
-      const surfaces = ["models", "deps"] as const;
-      expect(await main({ ...app, surfaces }, ["--level", "models"])).toBe(0);
+      expect(await main({ ...app, surfaces: ["models", "deps"] }, ["--level", "models"])).toBe(0);
       await expect(main(app, ["--surface"])).rejects.toThrow("unknown surface ; known: api");
     });
   });

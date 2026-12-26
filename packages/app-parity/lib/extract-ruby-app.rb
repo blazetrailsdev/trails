@@ -11,6 +11,7 @@ require "prism"
 
 class MacroCall
   NON_LITERAL = "<non-literal>"
+  LAMBDA = "<lambda>"
   CALLBACK = /\A(before|after|around)_\w+\z/
   VALIDATION = /\Avalidates?\z|\Avalidates_\w+\z/
   ASSOCIATIONS = %i[has_many has_one belongs_to has_and_belongs_to_many delegated_type].freeze
@@ -110,17 +111,21 @@ class MacroCall
 
   def literal(node)
     case node
-    when Prism::SymbolNode, Prism::StringNode then node.unescaped
+    when Prism::SymbolNode then @macro.match?(VALIDATION) ? ":#{node.unescaped}" : node.unescaped
+    when Prism::StringNode then node.unescaped
+    when Prism::LambdaNode then LAMBDA
     when Prism::IntegerNode, Prism::FloatNode then node.value
     when Prism::TrueNode then true
     when Prism::FalseNode then false
     when Prism::NilNode then nil
     when Prism::ArrayNode then literals(node.elements)
     when Prism::HashNode then pairs(node)
-    when Prism::CallNode then node.name == :index_by && node.block&.slice == "&:itself" ? indexed(literal(node.receiver)) : NON_LITERAL
+    when Prism::CallNode then node.name == :index_by && node.block&.slice == "&:itself" ? indexed(literal(node.receiver)) : callable(node)
     else NON_LITERAL
     end
   end
+
+  def callable(node) = node.block.is_a?(Prism::BlockNode) && node.slice.match?(/\A(lambda|proc|Proc\.new)\b/) ? LAMBDA : NON_LITERAL
 
   def indexed(labels) = labels.is_a?(Array) && labels.none?(NON_LITERAL) ? labels.to_h { |label| [label.to_s, label] } : NON_LITERAL
 end

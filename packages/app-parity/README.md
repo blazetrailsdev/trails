@@ -111,7 +111,7 @@ pnpm trails-parity scaffold
   skipped.
 
 An option such as `types: Leafable::TYPES` throws as soon as its model is loaded, so
-port those first. So does a superclass or included module that is neither in the app nor
+port those first. So does a regexp or a range, and a superclass or included module that is neither in the app nor
 known to trails: it is declared as `any` under a `TODO` comment. The block of an
 association or attachment is left empty under one. Constants, `attr_*`, controller
 filters, templates and macros that the report does not count are not written. Files

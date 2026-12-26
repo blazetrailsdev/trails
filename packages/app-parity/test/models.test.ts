@@ -50,12 +50,12 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
         has_secure_password :pin, validations: false
       `),
     ).toEqual([
-      ["has_many", "comments", { scope: NON_LITERAL, dependent: "destroy", class_name: "Note" }],
+      ["has_many", "comments", { scope: "<lambda>", dependent: "destroy", class_name: "Note" }],
       ["has_and_belongs_to_many", "tags", {}],
       ["validates", "title", { presence: true, length: { in: NON_LITERAL, minimum: 3 } }],
       ["validates", "body", { presence: true, length: { in: NON_LITERAL, minimum: 3 } }],
       ["validates_presence_of", "slug", {}],
-      ["validates_with", "SlugValidator", { fields: ["slug", "title"], "**": NON_LITERAL }],
+      ["validates_with", "SlugValidator", { fields: [":slug", ":title"], "**": NON_LITERAL }],
       ["validate", NON_LITERAL, {}],
       ["delegate", "host", { to: "request", prefix: true, allow_nil: null }],
       ["delegate", "port", { to: "request", prefix: true, allow_nil: null }],

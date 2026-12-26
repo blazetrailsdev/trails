@@ -11,7 +11,7 @@ import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { parseLockfile } from "./deps.js";
 import { disabledFor, isPathMatch, levelOf, type ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
-import { CODE_KEYS, NON_LITERAL } from "./models.js";
+import { CODE_KEYS, LAMBDA, NON_LITERAL } from "./models.js";
 import { ParityError } from "./parity-error.js";
 import { keyOf, renderSchema } from "./scaffold-schema.js";
 import { isOptions } from "./schema.js";
@@ -191,15 +191,18 @@ class ScaffoldedFile {
         ? this.callable(line)
         : `(${this.callable(line)})()`;
     }
+    if (value === LAMBDA) return this.callable(line);
     if (Array.isArray(value)) {
-      return `[${value.map((v) => this.value(v, key, line, codeKeys)).join(", ")}]`;
+      const itemKey = codeKeys.includes(key) ? key : "";
+      return `[${value.map((v) => this.value(v, itemKey, line, codeKeys)).join(", ")}]`;
     }
     if (isOptions(value)) return this.object(value, line, key === "values" ? null : codeKeys);
-    if (typeof value === "string" && codeKeys.includes(key)) {
-      const isMethod = key === "if" || key === "unless";
-      return JSON.stringify(isMethod ? `:${methodName(value)}` : snakeToCamel(value));
-    }
-    return JSON.stringify(value);
+    if (typeof value !== "string") return JSON.stringify(value);
+    const name = value.replace(/^:(?=\w)/, "");
+    const isCode = codeKeys.includes(key);
+    const isCalled = name !== value && !isCode && key !== "" && key !== "scope";
+    if (isCalled || key === "if" || key === "unless") return JSON.stringify(`:${methodName(name)}`);
+    return JSON.stringify(isCode ? snakeToCamel(name) : name);
   }
 
   private object(

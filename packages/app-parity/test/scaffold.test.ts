@@ -123,7 +123,6 @@ end
   before_save :set_total!, if: [ :total?, :open? ]
   after_commit(on: :create) { deliver }
   delegate :name, :email?, to: :customer, prefix: :buyer, allow_nil: true
-  scope :sent, -> { where.not(sent_at: nil) }
   def initialize(attributes = {}); super; end
   def self.import!(rows) = rows
 end
@@ -142,7 +141,8 @@ end
     "class Entry < Struct.new(:a); include ActiveModel::Model; validates :a, presence: true; end",
   "rails/app/models/shelf.rb": `class Shelf < ApplicationRecord
   include Searchable, Sortable
-  has_many(:slots) { def free = 1 }
+  has_many(:slots, after_add: ->(slot) { slot }) { def free = 1 }
+  validates :ends, comparison: { greater_than: :starts_on, message: :too_late }, inclusion: { in: %i[ a_b c ] }, uniqueness: { scope: :owner_id }, exclusion: { in: -> { [] } }
   module Searchable
     extend ActiveSupport::Concern
     class_methods { def search = 1 }
@@ -180,7 +180,9 @@ describe.runIf(hasRuby)("trails-parity scaffold", () => {
     const result = await report(app);
     expect(open(result, "api")).toEqual(["before_action :set_order"]);
     expect([...open(result, "models"), ...open(result, "schema")]).toEqual([]);
-    expect(await read("app/models/order.ts")).toContain('{ open: "open", closed: "closed" }');
+    expect(await read("app/models/shelf.ts")).toContain(
+      '{ comparison: { greaterThan: ":startsOn", message: ":tooLate" }, inclusion: { in: ["a_b", "c"] }, uniqueness: { scope: "owner_id" }, exclusion: { in: (): never =>',
+    );
     expect(await read("db/schema.ts")).toContain("default: 9223372036854775807n");
     expect(result.levels.tests!.items.map((i) => i.status)).toEqual(["skipped"]);
     expect(await read("app/models/order/totals.ts")).toContain(

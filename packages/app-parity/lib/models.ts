@@ -21,6 +21,8 @@ export interface TsMacro {
 
 export const NON_LITERAL = "<non-literal>";
 
+export const LAMBDA = "<lambda>";
+
 const ASSOCIATIONS = ["hasMany", "hasOne", "belongsTo", "hasAndBelongsToMany", "delegatedType"];
 
 const COLUMN_NAMED = ["enum", "hasSecurePassword", "store", "storeAccessor", "serialize"];
@@ -296,7 +298,10 @@ function labelled({ macro, options }: Pick<TsMacro, "macro" | "options">): Optio
 }
 
 function camelized(macro: RubyMacro): Options {
-  const options = labelled(macro);
+  const untagged = JSON.parse(JSON.stringify(macro.options), (_, value) =>
+    typeof value === "string" ? value.replace(LAMBDA, NON_LITERAL).replace(/^:(?=\w)/, "") : value,
+  ) as Options;
+  const options = labelled({ macro: macro.macro, options: untagged });
   const isEnum = macro.macro === "enum" && isOptions(options.values);
   return { ...camelizeKeys(options), ...(isEnum ? { values: options.values } : {}) };
 }
