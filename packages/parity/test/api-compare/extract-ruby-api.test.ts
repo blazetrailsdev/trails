@@ -3571,6 +3571,50 @@ describe(
       ]);
     });
 
+    it("records a `Puma::Plugin.create` block as the class named after its file", () => {
+      const m = metaMethods(`
+      Puma::Plugin.create do
+        def start(launcher); end
+
+        private
+
+        def run_ssr_loop; end
+      end
+    `);
+      expect(m["MetaPlugin"].map((x) => [x.name, x.visibility])).toEqual([
+        ["start", "public"],
+        ["run_ssr_loop", "private"],
+      ]);
+    });
+
+    it("records the names `private_constant` is given", () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "private-constant-rb-"));
+      try {
+        fs.writeFileSync(
+          path.join(dir, "collector.rb"),
+          `
+          class Collector
+            ROWS = [].freeze
+            MISSING = Object.new.freeze
+            private_constant :MISSING
+          end
+        `,
+        );
+        const driver = `
+          require_relative ${JSON.stringify(RUBY_SCRIPT)}
+          require "json"
+          ex = ApiExtractor.new
+          ex.process_file(File.join(${JSON.stringify(dir)}, "collector.rb"), ${JSON.stringify(dir)})
+          puts JSON.generate(normalize_class_info(ex.classes["Collector"])[:privateConstants])
+        `;
+        expect(JSON.parse(execFileSync("ruby", ["-e", driver], { encoding: "utf-8" }))).toEqual([
+          "MISSING",
+        ]);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
     it("records a command-form `private def` as a private method", () => {
       const m = metaMethods(`
       module Assertions

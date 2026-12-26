@@ -725,6 +725,8 @@ class ApiExtractor
     when :method_add_arg
       maybe_record_hash_const_update(node)
       process_method_add_arg(node)
+    when ->(type) { type == :method_add_block && puma_plugin_create?(node[1]) }
+      process_puma_plugin(node)
     when :method_add_block
       # `CONST.each do |x| … class_eval "def #{x}…" end` enumerable codegen
       # (e.g. relation/query_methods.rb's VALUE_METHODS loop). Falls through to
@@ -975,6 +977,26 @@ class ApiExtractor
     return nil unless call.is_a?(Array) &&
                       (call[0] == :method_add_arg || call[0] == :command_call)
     const_name(call[1]) == "Struct" ? call : nil
+  end
+
+  # `Puma::Plugin.create do … end` registers `Class.new(self, &block)` under the
+  # file's basename (puma/plugin.rb), so the block is the body of a class the
+  # port names after that file: `inertia_ssr.rb` is `InertiaSsrPlugin`.
+  def puma_plugin_create?(call)
+    call.is_a?(Array) && call[0] == :call && const_name(call[1]) == "Puma::Plugin" &&
+      ident_name(call[3]) == "create"
+  end
+
+  def process_puma_plugin(node)
+    name = "#{File.basename(@current_file, ".rb").split("_").map(&:capitalize).join}Plugin"
+    @namespace_stack.push(name)
+    @visibility_stack.push(:public)
+    fqn = current_fqn
+    @classes[fqn] ||= new_class_info(name, fqn)
+    @classes[fqn][:superclass] = "Puma::Plugin"
+    walk_body(node[2][2])
+    @visibility_stack.pop
+    @namespace_stack.pop
   end
 
   def class_new_call(rhs)
@@ -1357,6 +1379,9 @@ class ApiExtractor
         names = extract_symbol_args(args)
         apply_visibility_to_named(names, cmd_name.to_sym) unless names.empty?
       end
+    when "private_constant"
+      target = @classes[current_fqn] || @modules[current_fqn]
+      (target[:privateConstants] ||= []).concat(extract_symbol_args(args)) if target
     when "include"
       @in_sclass ? process_extend(args) : process_include(args)
     when "prepend"
@@ -6441,6 +6466,7 @@ def normalize_class_info(info)
     out[:bootMixins] = info[:bootMixins] if info[:bootMixins]&.any?
     out[:ivars] = info[:ivars].to_a.sort if info[:ivars]&.any?
     out[:classIvars] = info[:classIvars].to_a.sort if info[:classIvars]&.any?
+    out[:privateConstants] = info[:privateConstants].sort if info[:privateConstants]
     out[:moduleIvars] = info[:moduleIvars].to_a.sort if info[:moduleIvars]&.any?
   end
 end

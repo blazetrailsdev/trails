@@ -128,11 +128,6 @@ export class InstallGenerator extends Base {
     this.say("Installing Inertia's Trails adapter");
 
     if (!(await this.isRubyViteInstalled())) this.installVite();
-    await this.gsubFile(
-      this.viteConfigPath()!,
-      /plugins: \[([^\n]+)\](?=,?$)/m,
-      "plugins: [\n    \\1,\n  ]",
-    );
 
     if (await this.isTypescript()) await this.installTypescript();
 

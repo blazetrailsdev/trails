@@ -39,6 +39,7 @@ export class Collector {
     "js",
     "ts",
   ]);
+  /** @internal */
   static readonly MISSING = Object.freeze({});
 
   readonly component: string;

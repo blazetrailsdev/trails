@@ -41,24 +41,6 @@ describe("Inertia::Generators::InstallGenerator", () => {
     );
   });
 
-  it("adds its plugins to the one-line list `trails new` writes", async () => {
-    FileUtils.cpR(Dir.glob(`${FIXTURES}/dummy/*`), destinationRoot);
-    FileUtils.cpR(Dir.glob(`${FIXTURES}/with-vite/*`), destinationRoot);
-    const config = File.join(destinationRoot, "vite.config.ts");
-    File.write(
-      config,
-      "export default defineConfig({\n  plugins: [RubyPlugin(), trailsPlugin({ server: true })],\n  build: { targets: [] },\n});\n",
-    );
-    await capture("stdout", () =>
-      InstallGenerator.start(["--framework=react", "--no-interactive", "--tailwind", "-q"], {
-        destinationRoot,
-      }),
-    );
-    expect(File.read(config)).toContain(
-      "  plugins: [\n    tailwindcss(),\n    RubyPlugin(), trailsPlugin({ server: true }),\n    inertia(),\n    react(),\n  ],\n",
-    );
-  });
-
   it("loads the Vite configuration before the initializer reads its digest", async () => {
     FileUtils.cpR(Dir.glob(`${FIXTURES}/dummy/*`), destinationRoot);
     FileUtils.cpR(Dir.glob(`${FIXTURES}/with-vite/*`), destinationRoot);

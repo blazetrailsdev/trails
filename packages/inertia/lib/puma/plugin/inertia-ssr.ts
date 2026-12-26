@@ -24,7 +24,6 @@ const BOOT_TIMEOUT = 30;
 const STOP_GRACE = 5;
 const REAPED = ":reaped";
 
-/** @noRailsEquivalent PERMANENT */
 export class InertiaSsrPlugin extends Plugin {
   /** @internal */
   private _logWriter!: LogWriter;
@@ -37,7 +36,6 @@ export class InertiaSsrPlugin extends Plugin {
   /** @internal */
   private _waiter?: Thread<Promise<Status | null>>;
 
-  /** @noRailsEquivalent PERMANENT */
   override start(launcher: Launcher): void {
     this._logWriter = launcher.logWriter;
     this._running = true;
@@ -55,8 +53,8 @@ export class InertiaSsrPlugin extends Plugin {
     events.beforeRestart(() => this.stopSsr());
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  async runSsrLoop(): Promise<void> {
+  /** @internal */
+  private async runSsrLoop(): Promise<void> {
     if (await this.isViteDevServerRunning()) return;
 
     const bundle = await this.resolveBundle();
@@ -111,8 +109,8 @@ export class InertiaSsrPlugin extends Plugin {
     }
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  async stopSsr(): Promise<void> {
+  /** @internal */
+  private async stopSsr(): Promise<void> {
     try {
       this._running = false;
       if (!(this._pid != null && this._waiter?.isAlive())) return;
@@ -126,8 +124,8 @@ export class InertiaSsrPlugin extends Plugin {
     }
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  async requestShutdown(): Promise<void> {
+  /** @internal */
+  private async requestShutdown(): Promise<void> {
     try {
       const uri = URI.parse(this.resolveBaseUrl());
       await HTTP.start(
@@ -142,8 +140,8 @@ export class InertiaSsrPlugin extends Plugin {
     }
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  async waitForBoot(
+  /** @internal */
+  private async waitForBoot(
     uri: ReturnType<typeof URI.parse>,
   ): Promise<["stopping" | "exited" | "ready" | "timeout", Status | typeof REAPED | null]> {
     for (let i = 0; i < BOOT_TIMEOUT; i++) {
@@ -173,41 +171,41 @@ export class InertiaSsrPlugin extends Plugin {
     return ["timeout", null];
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  async waitForExit(seconds: number | null = null): Promise<Status | typeof REAPED | null> {
+  /** @internal */
+  private async waitForExit(seconds: number | null = null): Promise<Status | typeof REAPED | null> {
     if ((await this._waiter!.join(seconds)) == null) return null;
 
     return this.exitStatus();
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  async forceKill(): Promise<Status | typeof REAPED> {
+  /** @internal */
+  private async forceKill(): Promise<Status | typeof REAPED> {
     Process.kill("KILL", this._pid!);
     await this._waiter!.join();
     return this.exitStatus();
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  async exitStatus(): Promise<Status | typeof REAPED> {
+  /** @internal */
+  private async exitStatus(): Promise<Status | typeof REAPED> {
     return (await this._waiter!.value()) ?? REAPED;
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  describe(status: Status | typeof REAPED): number | string {
+  /** @internal */
+  private describe(status: Status | typeof REAPED): number | string {
     if (status === REAPED) return "unknown";
 
     return status.exitstatus() ?? `signal ${status.termsig()}`;
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  async resolveRuntime(): Promise<string> {
+  /** @internal */
+  private async resolveRuntime(): Promise<string> {
     return (
       (InertiaRails.configuration().ssrRuntime as string | null) ?? (await this.detectRuntime())
     );
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  async detectRuntime(): Promise<string> {
+  /** @internal */
+  private async detectRuntime(): Promise<string> {
     const root =
       (constDefined(TopLevel, "Trails") ? TopLevel.Trails!.root() : null) ??
       new Pathname(Dir.pwd());
@@ -223,8 +221,8 @@ export class InertiaSsrPlugin extends Plugin {
     }
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  async resolveBundle(): Promise<string | null> {
+  /** @internal */
+  private async resolveBundle(): Promise<string | null> {
     const config = InertiaRails.configuration();
 
     if (config.ssrBundle) {
@@ -250,8 +248,8 @@ export class InertiaSsrPlugin extends Plugin {
     return null;
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  resolveBaseUrl(): string {
+  /** @internal */
+  private resolveBaseUrl(): string {
     const url = InertiaRails.configuration().ssrUrl as string | null;
     if (url != null) {
       return url.replace(/\/(render|__inertia_ssr)$/, "");
@@ -260,13 +258,13 @@ export class InertiaSsrPlugin extends Plugin {
     }
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  isViteDevServerRunning(): Promise<boolean> {
+  /** @internal */
+  private isViteDevServerRunning(): Promise<boolean> {
     return SSR.isViteDevServerRunning();
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  log(message: string): void {
+  /** @internal */
+  private log(message: string): void {
     this._logWriter.log(message);
   }
 }

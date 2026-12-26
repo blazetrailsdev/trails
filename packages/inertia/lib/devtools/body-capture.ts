@@ -33,6 +33,7 @@ export class BodyCapture {
     "xml",
     "javascript",
   ]);
+  /** @internal */
   static readonly EMPTY: Body = Object.freeze({ status: "empty" });
 
   /** @internal */

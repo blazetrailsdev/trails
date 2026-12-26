@@ -126,7 +126,24 @@ interface InspectorSession {
   ): void;
 }
 
-const locations = new WeakMap<object, [string, number] | null>();
+interface SourceMap {
+  findEntry(
+    line: number,
+    column: number,
+  ): object | { originalSource: string; originalLine: number };
+}
+
+interface Script {
+  file: string;
+  map: SourceMap | null;
+}
+
+const locations = new WeakMap<object, [string, number]>();
+
+let ownDirectory: string | undefined;
+
+/** @perf 100x — PERMANENT */
+const scripts = new Map<string, Script | null>();
 
 /**
  * `iseq_location` (`vendor/ruby/v3.3.11/proc.c:1355`): the path and first line
@@ -142,92 +159,92 @@ export function iseqLocation(iseq: object): [string, number] | null {
   const known = locations.get(iseq);
   if (known !== undefined) return known;
 
-  let location: [string, number] | null = null;
   const builtin = syncBuiltinLoader();
   const inspector = builtin?.("node:inspector") as
     { Session: new () => InspectorSession } | undefined;
-  if (builtin && inspector) {
-    const scripts = new Map<string, { url: string; sourceMapURL?: string }>();
-    const holder = globalThis as unknown as Record<string, unknown>;
-    let position: { scriptId: string; lineNumber: number; columnNumber: number } | undefined;
+  if (!builtin || !inspector) return null;
 
-    let session: InspectorSession;
-    try {
-      session = new inspector.Session();
-      session.connect();
-    } catch {
-      return null;
-    }
-    try {
-      holder.__rubyCompatIseq = iseq;
-      session.on("Debugger.scriptParsed", ({ params }) => scripts.set(params.scriptId, params));
+  const holder = globalThis as unknown as Record<string, unknown>;
+  let position: { scriptId: string; lineNumber: number; columnNumber: number } | undefined;
+  let parsed: { url: string; sourceMapURL?: string } | undefined;
+  let session: InspectorSession;
+  try {
+    session = new inspector.Session();
+    session.connect();
+  } catch {
+    return null;
+  }
+  try {
+    holder.__rubyCompatIseq = iseq;
+    session.post(
+      "Runtime.evaluate",
+      { expression: "globalThis.__rubyCompatIseq" },
+      (_error, { result }) => {
+        session.post(
+          "Runtime.getProperties",
+          { objectId: result.objectId },
+          (_error, { internalProperties }) => {
+            position = internalProperties?.find(({ name }) => name === "[[FunctionLocation]]")
+              ?.value?.value as typeof position;
+          },
+        );
+      },
+    );
+    if (position && !scripts.has(position.scriptId)) {
+      const { scriptId } = position;
+      session.on("Debugger.scriptParsed", ({ params }) => {
+        if (params.scriptId === scriptId) parsed = params;
+      });
       session.post("Debugger.enable");
-      session.post(
-        "Runtime.evaluate",
-        { expression: "globalThis.__rubyCompatIseq" },
-        (_error, { result }) => {
-          session.post(
-            "Runtime.getProperties",
-            { objectId: result.objectId },
-            (_error, { internalProperties }) => {
-              position = internalProperties?.find(({ name }) => name === "[[FunctionLocation]]")
-                ?.value?.value as typeof position;
-            },
-          );
-        },
-      );
-    } finally {
-      delete holder.__rubyCompatIseq;
-      session.disconnect();
     }
+  } finally {
+    delete holder.__rubyCompatIseq;
+    session.disconnect();
+  }
 
-    const script = position && scripts.get(position.scriptId);
-    if (position && script?.url) {
+  if (!position) return null;
+  const { dirname, resolve } = builtin("node:path") as {
+    dirname(path: string): string;
+    resolve(...paths: string[]): string;
+  };
+  if (!scripts.has(position.scriptId)) {
+    let script: Script | null = null;
+    if (parsed?.url) {
       const { fileURLToPath } = builtin("node:url") as { fileURLToPath(url: string): string };
-      const { dirname, resolve } = builtin("node:path") as {
-        dirname(path: string): string;
-        resolve(...paths: string[]): string;
-      };
       const { existsSync, readFileSync } = builtin("node:fs") as {
         existsSync(path: string): boolean;
         readFileSync(path: string, encoding: "utf8"): string;
       };
       const { SourceMap } = builtin("node:module") as {
-        SourceMap: new (payload: unknown) => {
-          findEntry(
-            line: number,
-            column: number,
-          ): object | { originalSource: string; originalLine: number };
-        };
+        SourceMap: new (payload: unknown) => SourceMap;
       };
 
-      const file = script.url.startsWith("file://") ? fileURLToPath(script.url) : script.url;
-      location = [file, position.lineNumber + 1];
-
-      const inline = /^data:[^,]*;base64,(.*)$/s.exec(script.sourceMapURL ?? "");
+      const file = parsed.url.startsWith("file://") ? fileURLToPath(parsed.url) : parsed.url;
       let map: string | undefined;
+      const inline = /^data:[^,]*;base64,(.*)$/s.exec(parsed.sourceMapURL ?? "");
       if (inline) {
         map = new TextDecoder().decode(Uint8Array.from(atob(inline[1]), (c) => c.charCodeAt(0)));
-      } else if (script.sourceMapURL) {
-        const path = resolve(dirname(file), decodeURIComponent(script.sourceMapURL));
+      } else if (parsed.sourceMapURL) {
+        const path = resolve(dirname(file), decodeURIComponent(parsed.sourceMapURL));
         if (existsSync(path)) map = readFileSync(path, "utf8");
       }
-      if (map !== undefined) {
-        const entry = new SourceMap(JSON.parse(map)).findEntry(
-          position.lineNumber,
-          position.columnNumber,
-        );
-        if ("originalSource" in entry) {
-          const source = entry.originalSource.replace(/^file:\/\//, "");
-          location = [resolve(dirname(file), source), entry.originalLine + 1];
-        }
-      }
-      if (/\/ruby-compat\/(?:lib|dist)\//.test(location[0])) location = null;
+      script = { file, map: map === undefined ? null : new SourceMap(JSON.parse(map)) };
     }
+    scripts.set(position.scriptId, script);
   }
+  const script = scripts.get(position.scriptId);
+  if (!script) return null;
 
-  locations.set(iseq, location);
-  return location;
+  let location: [string, number] = [script.file, position.lineNumber + 1];
+  const entry = script.map?.findEntry(position.lineNumber, position.columnNumber);
+  if (entry && "originalSource" in entry) {
+    const source = entry.originalSource.replace(/^file:\/\//, "");
+    location = [resolve(dirname(script.file), source), entry.originalLine + 1];
+  }
+  if (iseq === iseqLocation) return location;
+
+  ownDirectory ??= iseqLocation(iseqLocation)?.[0].replace(/[^/\\]*$/, "");
+  return ownDirectory && location[0].startsWith(ownDirectory) ? null : location;
 }
 
 /**

@@ -2058,6 +2058,25 @@ export function isPrivateOwnerCredited(
   );
 }
 
+/**
+ * Adds each `private_constant` of `entities` to the Rails-private names, as a
+ * static of the class that declares it (any owner, for a module's).
+ */
+export function addPrivateConstants(
+  entities: RubyEntity[],
+  railsPrivate: Set<string>,
+  railsPrivateKeyed: Set<string>,
+): void {
+  for (const { fqn, info, isClass, nameOnly } of entities) {
+    if (nameOnly) continue;
+    const owner = isClass ? fqn.split("::").pop()! : "*";
+    for (const c of (info.privateConstants ?? []).flatMap((n) => rubyConstantCandidates(n) ?? [])) {
+      railsPrivate.add(c);
+      railsPrivateKeyed.add(privateOwnerKey(owner, true, c));
+    }
+  }
+}
+
 export function privateOwnerKey(owner: string, isStatic: boolean, name: string): string {
   if (owner === "*") return `*\u0000${name}`;
   return `${owner}\u0000${isStatic ? "static" : "instance"}\u0000${name}`;
@@ -2853,6 +2872,8 @@ function buildPackageReport(
               keyed,
             );
       const railsPrivate = railsNames("private", railsPrivateKeyed);
+      if (privatesFile !== undefined)
+        addPrivateConstants(rubyFiles.get(privatesFile) ?? [], railsPrivate, railsPrivateKeyed);
       const railsBlocksKeyed = new Set<string>();
       const railsBlocks = railsNames("block", railsBlocksKeyed);
       const internalNames: string[] = [];

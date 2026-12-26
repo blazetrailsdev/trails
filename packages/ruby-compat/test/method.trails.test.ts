@@ -187,6 +187,22 @@ describe("Method#source_location", () => {
     expect(rbObjMethod(new Method(null, "x", () => 1), "arity").sourceLocation()).toBeNull();
   });
 
+  it("answers the location of a body in another directory named ruby-compat/lib", () => {
+    const body = runInThisContext("(function () {})", { filename: "/app/ruby-compat/lib/a.js" });
+    expect(rbProcLocation(body)).toEqual(["/app/ruby-compat/lib/a.js", 1]);
+  });
+
+  it("reads each closure of one script at its own line", () => {
+    const make = runInThisContext("(function (a) {\n  return a ? () => 1 :\n    () => 2;\n})", {
+      filename: "/app/closures.js",
+    });
+    expect([make(true), make(false), make(true)].map((body) => rbProcLocation(body))).toEqual([
+      ["/app/closures.js", 2],
+      ["/app/closures.js", 3],
+      ["/app/closures.js", 2],
+    ]);
+  });
+
   it("answers a Proc's path and first line", () => {
     expect(rbProcLocation(() => 1)![0]).toMatch(/method\.trails\.test\.ts$/);
   });

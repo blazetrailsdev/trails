@@ -7,6 +7,7 @@ import {
   buildReport,
   parseArgs,
   collectTsFileNames,
+  addPrivateConstants,
   countTsInternalNames,
   collectAllowedNames,
   collectTaggedEntries,
@@ -5438,6 +5439,35 @@ describe("countTsInternalNames — Rails-backed privates", () => {
         new Set(["lookup"]),
       ),
     ).toBe(1);
+  });
+
+  it("does not count an @internal static its class declares with private_constant", () => {
+    const statics = (name: string): ClassInfo =>
+      ({
+        name,
+        file: "collector.ts",
+        instanceMethods: [],
+        classMethods: [
+          { name: "MISSING", visibility: "public", internal: true, isStatic: true, params: [] },
+        ],
+      }) as unknown as ClassInfo;
+    const names = new Set<string>();
+    const keyed = new Set<string>();
+    addPrivateConstants(
+      [
+        {
+          fqn: "Devtools::Collector",
+          info: { privateConstants: ["MISSING"] } as unknown as ClassInfo,
+          isClass: true,
+        },
+      ],
+      names,
+      keyed,
+    );
+    const count = (c: ClassInfo): number =>
+      countTsInternalNames("collector.ts", [c], [], undefined, [], names, [], keyed);
+    expect(count(statics("Collector"))).toBe(0);
+    expect(names).toEqual(new Set(["MISSING"]));
   });
 
   it("counts an @internal member with no Rails-private counterpart", () => {
