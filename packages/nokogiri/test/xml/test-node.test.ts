@@ -51,6 +51,54 @@ describe("TestNode", () => {
       expect(options!.toI()).toBe(ParseOptions.DEFAULT_XML);
     });
 
+    it("node context parsing of malformed html fragment", () => {
+      const doc = HTML4.parse("<html><body><div></div></body></html>");
+      const contextNode = doc.atCss("div")!;
+      const nodeset = contextNode.parse("<div </div>");
+
+      expect(doc.errors).toBeEmpty();
+      expect(
+        nodeset
+          .deconstruct()
+          .map(({ name, attributeNodes }) => ({ name, attributes: attributeNodes })),
+      ).toMatchObject([
+        {
+          name: "div",
+          attributes: [
+            { name: "<", value: "" },
+            { name: "div", value: "" },
+          ],
+        },
+      ]);
+
+      expect(nodeset.document).toBeExactInstanceOf(HTML4.Document);
+      expect(nodeset.first()!.document).toBeExactInstanceOf(HTML4.Document);
+    });
+
+    it("node context parsing of malformed html fragment with recover is corrected", () => {
+      const doc = HTML4.parse("<html><body><div></div></body></html>");
+      const contextNode = doc.atCss("div")!;
+      const nodeset = contextNode.parse("<div </div>", null, (options) => options.recover());
+
+      expect(doc.errors).toBeEmpty();
+      expect(
+        nodeset
+          .deconstruct()
+          .map(({ name, attributeNodes }) => ({ name, attributes: attributeNodes })),
+      ).toMatchObject([
+        {
+          name: "div",
+          attributes: [
+            { name: "<", value: "" },
+            { name: "div", value: "" },
+          ],
+        },
+      ]);
+
+      expect(nodeset.document).toBeExactInstanceOf(HTML4.Document);
+      expect(nodeset.first()!.document).toBeExactInstanceOf(HTML4.Document);
+    });
+
     it("node context parsing of malformed xml fragment uses the right class to recover", () => {
       const doc = Document.parse("<root><body><div></div></body></root>");
       const contextNode = doc.atCss("div")!;
