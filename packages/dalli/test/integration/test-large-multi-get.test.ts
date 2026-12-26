@@ -1,7 +1,6 @@
 import type {} from "@blazetrails/vitest-matchers";
-import { once } from "node:events";
 import type { Socket } from "node:net";
-import { setTimeout as sleep } from "node:timers/promises";
+import { setImmediate, setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import type { Client, ClientOptions } from "../../lib/client.js";
@@ -148,10 +147,9 @@ describe("requests larger than the socket buffer", () => {
       const request = await gets(sock);
       sock.pause();
       sock.write(versionReply(request));
-      const closed = new Promise((resolve) => sock.once("close", resolve));
       while (!sock.destroyed) {
-        if (!sock.write(chunk)) await Promise.race([once(sock, "drain"), closed]);
-        if (pause !== null) await sleep(pause * 1000);
+        sock.write(chunk);
+        await (pause === null ? setImmediate() : sleep(pause * 1000));
       }
     };
 

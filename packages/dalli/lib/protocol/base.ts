@@ -13,7 +13,6 @@ import {
   ValueOverMaxSize,
   Dalli,
 } from "../dalli.js";
-import { Flags } from "../flags.js";
 import {
   ConnectionManager,
   nextOpaque,
@@ -22,6 +21,7 @@ import {
 } from "./connection-manager.js";
 import { ServerConfigParser } from "./server-config-parser.js";
 import { StringMarshaller } from "./string-marshaller.js";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { bindOwner, type Monitor } from "@blazetrails/ruby-compat/monitor";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
@@ -80,10 +80,13 @@ function frame(
   value: Bytes | string,
   cas: number | bigint | null = null,
   ttl: number | null = null,
-  { stale, dropValue }: { stale?: true; dropValue?: true } = {},
+  tombstone: { stale?: true; ttl?: number; dropValue?: true } = {},
 ): [Buffer, number] {
-  if (stale || dropValue) {
-    const option = stale ? "invalidate" : "drop_value";
+  if (tombstone.ttl != null && !tombstone.stale) {
+    throw new ArgumentError("ttl requires stale: true");
+  }
+  if (tombstone.stale || tombstone.dropValue) {
+    const option = tombstone.stale ? "invalidate" : "drop_value";
     throw new NotImplementedError(`${option} needs memcached's meta protocol`);
   }
   if (ttl !== null) {
@@ -268,7 +271,8 @@ export class Base {
       if (
         e instanceof MarshalError ||
         e instanceof UnmarshalError ||
-        e instanceof ValueOverMaxSize
+        e instanceof ValueOverMaxSize ||
+        e instanceof NotImplementedError
       ) {
         if (e instanceof MarshalError) this.logMarshalErr(args[0], e);
         this._connectionManager.abortRequestBang();
@@ -513,6 +517,7 @@ export class Base {
    */
   private retrieve(response: MemjsResponse, raw: boolean): unknown {
     const bitflags = raw ? 0 : response.extras.length >= 4 ? response.extras.readUInt32BE(0) : 0;
+    if ((bitflags & VIVIFIED) !== 0 && response.val.length === 0) return "";
     return this._valueMarshaller.retrieve(bytes(response.val), bitflags);
   }
 
@@ -568,7 +573,7 @@ export class Base {
     let wonRecache = false;
     while (vivify && !wonRecache && response.header.status === KEY_NOT_FOUND) {
       const extras = Buffer.alloc(8);
-      extras.writeUInt32BE(VIVIFIED | Flags.UTF8, 0);
+      extras.writeUInt32BE(VIVIFIED, 0);
       const ttl = TtlSanitizer.sanitize(options.vivifyTtl);
       response = await this.perform(key, frame(ADD, key, extras, "", null, ttl));
       wonRecache = response.header.status === SUCCESS;
@@ -902,8 +907,11 @@ export class Base {
 
   /** @noRailsEquivalent PERMANENT */
   async deleteMultiReq(keys: string[], reqOptions: RequestOptions = null): Promise<number> {
-    let nonDeletions = 0;
     const kwargs = this.tombstoneKwargs(reqOptions);
+    if (kwargs.ttl != null && !kwargs.stale) {
+      throw new ArgumentError("tombstone_ttl requires invalidate: true");
+    }
+    let nonDeletions = 0;
     const requests = keys.map((key) => frame(DELETEQ, key, "", "", null, null, kwargs));
     await this.noop(requests, () => (nonDeletions += 1));
     return keys.length - nonDeletions;

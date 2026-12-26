@@ -320,10 +320,12 @@ describe("Network", () => {
 
       it("opens a standard TCP connection when ssl_context is not configured", async () => {
         await memcachedPersistent({}, async (dc) => {
-          await dc.set("abc", 123);
+          await dc["ring"]().servers[0].request("version");
           const sock = socketOf(dc);
 
           expect(sock).toBeInstanceOf(Socket);
+
+          await dc.set("abc", 123);
 
           expect(await dc.get("abc")).toBe(123);
         });

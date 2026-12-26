@@ -1,4 +1,5 @@
-import { Socket } from "node:net";
+import { once } from "node:events";
+import { type AddressInfo, Socket, createServer } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
@@ -11,7 +12,9 @@ import {
   buildReply,
   fakeMemcached,
   miss,
+  parseRequest,
   rawHit,
+  versionReply,
   type MockRequest,
 } from "../utils/memcached-mock.js";
 
@@ -106,6 +109,41 @@ describe("Dalli::Protocol::Base", () => {
       await expect(dc.get("a")).rejects.toThrow(NetworkError);
       expect(performance.now() - started).toBeLessThan(2_000);
     }
+  });
+
+  it("sends the whole of a request the server refuses from its header", async () => {
+    let received = 0;
+    let socket: Socket;
+    const server = createServer((sock) => {
+      let version = false;
+      sock.on("data", (data: Buffer) => {
+        if (!version) {
+          version = true;
+          sock.write(versionReply(parseRequest(data)![0]));
+          socket = sock;
+          return;
+        }
+        if (received === 0) {
+          sock.write(
+            buildReply({ opcode: OP.SET, opaque: data.readUInt32BE(12) }, 0x03, "Too large."),
+          );
+        }
+        received += data.length;
+        sock.pause();
+        setTimeout(() => sock.resume(), 1);
+      });
+    });
+    await once(server.listen(0, "127.0.0.1"), "listening");
+    onTestFinished(() => void (socket.destroy(), server.close()));
+    const { port } = server.address() as AddressInfo;
+    const options = { raw: true, valueMaxBytes: 32 * 1024 * 1024 };
+    const dc = new Client(`127.0.0.1:${port}`, options);
+    onTestFinished(() => dc.close());
+
+    const value = "x".repeat(16 * 1024 * 1024);
+    await expect(dc.set("k", value)).rejects.toThrow(ValueOverMaxSize);
+    await vi.waitFor(() => expect(received).toBe(24 + 8 + 1 + value.length), 8_000);
+    expect(dc["ring"]().servers[0].isConnected()).toBe(true);
   });
 
   it("keeps a server that takes longer than socket_timeout to send one reply", async () => {

@@ -319,15 +319,21 @@ export class ConnectionManager {
     this._replyTimer = timer;
     try {
       const failure = await Thread.blockingRegion<{ raised: unknown } | null>((wake) => {
+        let sent = false;
+        let reply: { raised: unknown } | null | undefined;
+        const replied = (result: { raised: unknown } | null) => {
+          reply = result;
+          if (sent) wake(reply);
+        };
         sock.onResponse(
           opaque,
           Object.assign(
             (response: MemjsResponse) => {
               try {
                 handler(response);
-                if (!handler.quiet || response.header.totalBodyLength === 0) wake(null);
+                if (!handler.quiet || response.header.totalBodyLength === 0) replied(null);
               } catch (e) {
-                wake({ raised: e });
+                replied({ raised: e });
               }
             },
             { quiet: handler.quiet },
@@ -337,9 +343,14 @@ export class ConnectionManager {
         if (this._requestInProgress) this._requestSent = true;
         const send = (from: number) => {
           const to = from + ConnectionManager.WRITE_BUFFER_FLUSH_BYTES;
-          if (to >= request.length) return sock.write(request.subarray(from));
+          if (to >= request.length) {
+            sent = true;
+            sockets.get(sock)!.write(request.subarray(from));
+            if (reply !== undefined) wake(reply);
+            return;
+          }
           sockets.get(sock)!.write(request.subarray(from, to), (error) => {
-            if (error || this._replyTimer !== timer) return;
+            if (error) return wake({ raised: new SocketError(error) });
             timer.refresh();
             send(to);
           });

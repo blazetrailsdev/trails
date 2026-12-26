@@ -11,6 +11,9 @@ export const [MEMCACHE_SERVER, SECOND_MEMCACHE_SERVER] = (
   process.env.MEMCACHE_SERVERS ?? "127.0.0.1:11211"
 ).split(",") as [string, string?];
 
+const port = MEMCACHE_SERVER.slice(MEMCACHE_SERVER.lastIndexOf(":") + 1);
+const sameServerTwice = `localhost:${port},127.0.0.1:${port}`;
+
 export const isMemcachedConfigured = process.env.MEMCACHE_SERVERS != null;
 
 const decoder = new TextDecoder();
@@ -31,7 +34,7 @@ export async function memcachedPersistent(
   clientOptions: ClientOptions,
   block: (dc: Client) => Promise<void>,
 ): Promise<void> {
-  const dc = new Client(MEMCACHE_SERVER, clientOptions);
+  const dc = new Client(sameServerTwice, clientOptions);
   try {
     await block(dc);
   } finally {
@@ -46,9 +49,7 @@ export function singleServerClient(clientOptions: ClientOptions = {}): Client {
 }
 
 export function twoServerClient(clientOptions: ClientOptions = {}): Client {
-  const server = MEMCACHE_SERVER;
-  const port = server.slice(server.lastIndexOf(":") + 1);
-  const client = new Client(`localhost:${port},127.0.0.1:${port}`, clientOptions);
+  const client = new Client(sameServerTwice, clientOptions);
   onTestFinished(() => client.close());
   return client;
 }
