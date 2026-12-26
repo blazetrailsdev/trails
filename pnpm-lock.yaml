@@ -1576,6 +1576,12 @@ importers:
 
   packages/app-parity:
     dependencies:
+      '@blazetrails/activerecord-cli':
+        specifier: workspace:*
+        version: link:../activerecord-cli
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
