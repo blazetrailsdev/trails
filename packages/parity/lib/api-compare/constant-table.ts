@@ -350,8 +350,6 @@ const seatCache = (async () => {
     path.join(import.meta.dirname, f),
   );
   const lockfile = await lockfileKeys(ROOT_DIR);
-  // The seats are a parse by this package's `typescript-5`, so of the importers
-  // only its own entry, and the root's, can change them.
   return {
     dir: path.join(dir, "constant-seats"),
     key: hashParts([

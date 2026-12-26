@@ -299,8 +299,8 @@ function transitiveDeps(graph: Map<string, string[]>, dir: string): string[] {
  */
 export interface LockfileKeys {
   /**
-   * The key of a package's cache entry, given the fingerprint of its own files:
-   * with it, everything in the lockfile but `importers`, and what pnpm hoisted.
+   * The key of a cache entry, given the fingerprint of its other inputs (for an
+   * extraction, the package's own files): with it, everything in the lockfile but `importers`, and what pnpm hoisted.
    */
   entryKey(ownFingerprint: string): string;
   /**
@@ -318,9 +318,10 @@ export interface LockfileKeys {
  * lockfile, so one read of it stands for hashing each of them. A tree with no
  * lockfile still keys stably.
  *
- * An importer entry says what the imports of that package's own files resolve to. It reaches past them
- * in one way: which version of a package pnpm hoists for undeclared imports
- * depends on every importer, so the hoisted links are part of `entryKey`.
+ * An importer entry says what the imports of that package's own files resolve
+ * to. It reaches past them in one way: which version of a package pnpm hoists
+ * for undeclared imports depends on every importer, so the hoisted links are
+ * part of `entryKey`.
  */
 export async function lockfileKeys(rootDir: string): Promise<LockfileKeys> {
   let text: string;
