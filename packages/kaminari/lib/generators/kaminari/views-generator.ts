@@ -75,10 +75,10 @@ ${descriptions.join("\n")}`;
       if (this.fileName === "default") return await this.copyDefaultViews();
 
       const themes = await (this.constructor as typeof ViewsGenerator).themes();
-      const theme = themes.find((t) => t.name === this.fileName);
+      let theme: Theme | undefined;
       if (themes.length === 0) {
         this.say("could not fetch the themes from GitHub. Please try again later.");
-      } else if (theme) {
+      } else if ((theme = themes.find((t) => t.name === this.fileName))) {
         if ((await this.downloadTemplates(theme)).length === 0) {
           this.say(
             `template_engine: ${this.templateEngine()} is not available for theme: ${this.fileName}`,
