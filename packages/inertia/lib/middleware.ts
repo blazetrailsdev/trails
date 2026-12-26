@@ -107,8 +107,7 @@ export class InertiaRailsRequest {
 
   /** @internal */
   private conflictResponseBang(header: string, headers: Headers, body: Body): RackResponse {
-    hashAset(headers, header, hashAref(headers, "location"));
-    hashDelete(headers, "location");
+    hashAset(headers, header, hashDelete(headers, "location"));
     hashDelete(headers, "content-type");
     hashDelete(headers, "content-length");
     if (rbObjRespondTo(body, "close")) (body as unknown as { close(): void }).close();

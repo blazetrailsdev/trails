@@ -56,7 +56,7 @@ export class Recorder {
     this._shareSources = {};
     this._propSources = {};
     this._shareDeclarations = new Map();
-    this._basePath = presence(((env["SCRIPT_NAME"] as string) ?? "").replace(/\/$/, "")) ?? null;
+    this._basePath = presence((env["SCRIPT_NAME"] as string).replace(/\/$/, "")) ?? null;
   }
 
   async record(block: () => Promise<RackResponse>): Promise<RackResponse> {

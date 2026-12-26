@@ -79,7 +79,7 @@ export class SSRRenderer {
           if (!(e instanceof SyntaxError)) throw e;
           body = {};
         }
-        body["error"] ??= `SSR server returned ${response.code}`;
+        if (!rtest(body["error"])) body["error"] = `SSR server returned ${response.code}`;
         throw SSRError.fromResponse(body);
       }
 

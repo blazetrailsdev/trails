@@ -2863,7 +2863,6 @@ class TestExtractor
       (@rspec_expects ||= {}.compare_by_identity)[expect_node] = true
       results << kind
       expected = positional_args(matcher_args)&.first
-      # `have_http_status(:ok)` names the status the port writes as `200`.
       expected = nil if results.last.end_with?("have_http_status") && expected&.first == :symbol_literal
       values << literal_token(expected)
     end

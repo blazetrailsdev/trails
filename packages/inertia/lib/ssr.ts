@@ -3,6 +3,7 @@ import { constGet } from "@blazetrails/ruby-compat/variable";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { Trails } from "@blazetrails/trailties";
 
 export async function viteDevServerUrl(): Promise<string | null> {
   try {
@@ -16,7 +17,11 @@ export async function viteDevServerUrl(): Promise<string | null> {
         return `${config.protocol()}://${config.hostWithPort()}`;
       }
     }
-    return null;
+
+    const path = Trails.root()!.join("tmp/rails-vite.json");
+    return (await path.isExist())
+      ? ((JSON.parse(await path.read()) as { url?: string }).url ?? null)
+      : null;
   } catch (error) {
     if (error instanceof Exception && !(error instanceof StandardError)) throw error;
     return null;

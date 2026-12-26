@@ -269,7 +269,9 @@ export class Configuration {
   }
 
   get cacheStore(): CacheStore {
-    return (this._options.cacheStore ?? Trails.cache) as CacheStore;
+    return (
+      rtest(this._options.cacheStore) ? this._options.cacheStore : Trails.cache
+    ) as CacheStore;
   }
 
   set cacheStore(value: Evaluated<CacheStore>) {

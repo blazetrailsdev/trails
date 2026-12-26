@@ -1,11 +1,14 @@
 import { inspect, isDeepStrictEqual } from "node:util";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Configuration, InertiaRails, SSRError } from "../../lib/index.js";
 import { integrationSession } from "../test-helper.js";
 import { withInertiaConfig, varyHeaderWithoutTrailsAdditions } from "../support/helper-module.js";
 import { ActiveSupportJSON, MemoryStore } from "@blazetrails/activesupport";
 import { Errno } from "@blazetrails/ruby-compat/errno";
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { HTTP } from "@blazetrails/ruby-compat/net/http";
 import { Trails } from "@blazetrails/trailties";
 import { ssrResponse, stubSsrHttp, stubSsrSuccess } from "../support/ssr.js";
@@ -626,19 +629,64 @@ describe("inertia ssr", () => {
   });
 
   describe("rails-vite.json metadata file exists", () => {
+    withInertiaConfig({ ssrEnabled: true, version: "1.0" });
+    let metaPath: Pathname;
+
+    beforeEach(() => {
+      const root = new Pathname(Dir.mktmpdir());
+      vi.spyOn(Trails, "root").mockReturnValue(root);
+      metaPath = root.join("tmp/rails-vite.json");
+      FileUtils.mkdirP(String(metaPath.dirname()));
+    });
+    afterEach(() => FileUtils.rmRf(String(metaPath.dirname().dirname())));
+
     describe("with dev server URL", () => {
-      // PERMANENT-SKIP: rails_vite has no port; the dev server is asked through vite-assets
-      it.skip("routes SSR requests to dev server from metadata", () => {});
+      beforeEach(() => {
+        File.write(
+          String(metaPath),
+          JSON.stringify({ url: "http://localhost:5173", sourceDir: "app/javascript" }),
+        );
+      });
+
+      it("routes SSR requests to dev server from metadata", async () => {
+        const t = integrationSession();
+        stubSsrResponse({
+          url: "http://localhost:5173/__inertia_ssr",
+          body: { body: "<div>Meta SSR</div>", head: ["<title>Meta</title>"] },
+        });
+        await t.get(t.propsPath());
+        expect(t.response.body).toContain("<title>Meta</title>");
+        expect(t.response.body).toContain("<div>Meta SSR</div>");
+      });
 
       describe("with nonexistent ssr_bundle", () => {
-        // PERMANENT-SKIP: rails_vite has no port; the dev server is asked through vite-assets
-        it.skip("skips bundle detection", () => {});
+        withInertiaConfig({ ssrBundle: "/nonexistent/ssr.js" });
+        it("skips bundle detection", async () => {
+          const t = integrationSession();
+          stubSsrResponse({
+            url: "http://localhost:5173/__inertia_ssr",
+            body: { body: "<div>Meta SSR</div>", head: ["<title>Meta</title>"] },
+          });
+          await t.get(t.propsPath());
+          expect(t.response.body).toContain("<div>Meta SSR</div>");
+        });
       });
     });
 
     describe("with invalid JSON", () => {
-      // PERMANENT-SKIP: rails_vite has no port; the dev server is asked through vite-assets
-      it.skip("uses the production SSR URL", () => {});
+      beforeEach(() => {
+        File.write(String(metaPath), "not json");
+      });
+
+      it("uses the production SSR URL", async () => {
+        const t = integrationSession();
+        stubSsrResponse({
+          url: "http://localhost:13714/render",
+          body: { body: "<div>Prod SSR</div>", head: ["<title>Prod</title>"] },
+        });
+        await t.get(t.propsPath());
+        expect(t.response.body).toContain("<div>Prod SSR</div>");
+      });
     });
   });
 

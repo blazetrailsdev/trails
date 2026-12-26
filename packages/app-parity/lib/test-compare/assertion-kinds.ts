@@ -238,7 +238,6 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   should_accept: "equal",
   should_not_accept: "equal",
   expect_to_redirect_to: "redirectedTo",
-  // rspec-rails' `have_http_status(200)` compares the response's status to its argument.
   expect_to_have_http_status: "equal",
   expect_to_have_sent_email: "equal",
   expect_not_to_have_sent_email: "equal",

@@ -182,10 +182,10 @@ export class Renderer {
     if (recorder && (await recorder.isAuthorized())) renderer._recorder = recorder;
     renderer._clearHistory = Object.hasOwn(options, "clearHistory")
       ? options.clearHistory
-      : (await controller.session.get("inertia_clear_history")) || false;
+      : ((await controller.session.get("inertia_clear_history")) ?? false);
     renderer._preserveFragment = Object.hasOwn(options, "preserveFragment")
       ? options.preserveFragment
-      : (await controller.session.get("inertia_preserve_fragment")) || false;
+      : ((await controller.session.get("inertia_preserve_fragment")) ?? false);
 
     const deepMerge = Object.hasOwn(options, "deepMerge")
       ? options.deepMerge
