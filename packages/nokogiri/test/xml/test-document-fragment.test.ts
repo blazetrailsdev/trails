@@ -297,10 +297,12 @@ describe("TestDocumentFragment", () => {
     });
 
     it("for libxml in context fragment parsing bug workaround", () => {
-      const fragment = XML.fragment("<div></div>");
-      const parent = fragment.children.first()!;
-      const child = parent.parse("<h1></h1>").first()!;
-      parent.addChild(child);
+      refuteValgrindErrors(() => {
+        const fragment = XML.fragment("<div></div>");
+        const parent = fragment.children.first()!;
+        const child = parent.parse("<h1></h1>").first()!;
+        parent.addChild(child);
+      });
     });
 
     it("for libxml in context memory badness when encountering encoding errors", () => {
