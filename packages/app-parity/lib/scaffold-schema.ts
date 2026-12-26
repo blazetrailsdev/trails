@@ -1,5 +1,6 @@
 import type { SchemaStatement } from "../../activerecord-cli/lib/tsc-wrapper/schema-ts-parser.js";
 import { snakeToCamel } from "./conventions.js";
+import type { Lockfile } from "./deps.js";
 import { CURRENT_VERSION, camelizeKeys, isOptions, type RubySchema } from "./schema.js";
 
 const PACKAGE = "@blazetrails/activerecord";
@@ -39,7 +40,8 @@ function withPrecision(call: string, args: unknown[]): unknown[] {
   return [...args.slice(0, -1), { precision: null, ...last }];
 }
 
-export function renderSchema(schema: RubySchema, rails: string | null, gems: Map<string, unknown>) {
+export function renderSchema(schema: RubySchema, gems: Lockfile["gems"]) {
+  const rails = schema.schemaVersion ?? gems.get("activerecord")?.version;
   const isPrecise = parseFloat(rails ?? CURRENT_VERSION) >= 7;
   const statement = (
     { call, args, line, body }: SchemaStatement,

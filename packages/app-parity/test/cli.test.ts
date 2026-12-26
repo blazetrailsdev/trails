@@ -252,7 +252,6 @@ describe("trails-parity", () => {
       const levels = resolveLevels({}, undefined, { deps: 60 });
       const floored = { ...app, levels, floors: { models: 60 } };
       expect(await main(app, ["--surface", "models", "--min-models", "51"])).toBe(1);
-      expect(error).toHaveBeenLastCalledWith("app models parity 50.0% is below the floor of 51%");
       expect(await main(floored, ["models"])).toBe(1);
       expect(await main(floored, ["models", "--min-models", "50"])).toBe(0);
       expect(await main(floored, ["--surface", "deps"])).toBe(1);

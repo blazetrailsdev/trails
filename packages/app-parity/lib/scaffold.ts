@@ -14,13 +14,11 @@ import type { App } from "./load-config.js";
 import { CODE_KEYS, NON_LITERAL } from "./models.js";
 import { ParityError } from "./parity-error.js";
 import { keyOf, renderSchema } from "./scaffold-schema.js";
-import { isOptions, lockedRailsVersion } from "./schema.js";
+import { isOptions } from "./schema.js";
 import { File, getFs, getPath } from "./sibling.js";
 
-const BASE = ["Base", "@blazetrails/activerecord"] as const;
-
 const EXTERNAL: Readonly<Record<string, readonly [name: string, module: string]>> = {
-  "ActiveRecord::Base": BASE,
+  "ActiveRecord::Base": ["Base", "@blazetrails/activerecord"],
   "ActiveSupport::CurrentAttributes": ["CurrentAttributes", "@blazetrails/activesupport"],
   "ActiveModel::Model": ["Model", "@blazetrails/activemodel"],
   "ActionController::Base": ["ActionController.Base", "@blazetrails/actionpack"],
@@ -246,7 +244,7 @@ class ScaffoldedFile {
   }
 
   private typeOfBase(): string {
-    return this.use("type Base", BASE[1]).slice("type ".length);
+    return this.use("type Base", "@blazetrails/activerecord").slice("type ".length);
   }
 
   private named(methods: readonly RubyMethod[], reserved = /^$/): [string, RubyMethod][] {
@@ -363,8 +361,7 @@ async function scaffoldFiles({ rubyRoot, tsRoot, levels }: App): Promise<Record<
   if (schema && !isLeftOut("db/schema.rb", levels) && !(await isPresent("db/schema.ts"))) {
     const lock = File.join(rubyRoot, "Gemfile.lock");
     const text = (await File.isFileAsync(lock)) ? await File.readAsync(lock) : "";
-    const version = schema.schemaVersion ?? (await lockedRailsVersion(rubyRoot));
-    files["db/schema.ts"] = renderSchema(schema, version, parseLockfile(text).gems);
+    files["db/schema.ts"] = renderSchema(schema, parseLockfile(text).gems);
   }
   return files;
 }

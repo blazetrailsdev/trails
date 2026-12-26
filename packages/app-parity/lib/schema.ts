@@ -323,7 +323,7 @@ async function load<T>(module: Promise<T>, name: string): Promise<T> {
   });
 }
 
-export async function lockedRailsVersion(rubyRoot: string): Promise<string | null> {
+async function lockedRailsVersion(rubyRoot: string): Promise<string | null> {
   const lock = File.join(rubyRoot, "Gemfile.lock");
   if (!(await File.isFileAsync(lock))) return null;
   return /^ {4}activerecord \((\d+\.\d+)/m.exec(await File.readAsync(lock))?.[1] ?? null;

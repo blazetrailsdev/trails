@@ -117,9 +117,12 @@ class MacroCall
     when Prism::NilNode then nil
     when Prism::ArrayNode then literals(node.elements)
     when Prism::HashNode then pairs(node)
+    when Prism::CallNode then node.name == :index_by && node.block&.slice == "&:itself" ? indexed(literal(node.receiver)) : NON_LITERAL
     else NON_LITERAL
     end
   end
+
+  def indexed(labels) = labels.is_a?(Array) && labels.none?(NON_LITERAL) ? labels.to_h { |label| [label.to_s, label] } : NON_LITERAL
 end
 
 class AppVisitor < Prism::Visitor

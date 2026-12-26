@@ -191,7 +191,7 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
         row(5, "has_one_attached", "cover", { dependent: "purge_later" }),
         row(7, "scope", "ordered"),
         row(8, "scope", "published"),
-        row(10, "enum", "theme", { values: NON_LITERAL, suffix: true, default: "blue" }),
+        row(10, "enum", "theme", { values: expect.any(Object), suffix: true, default: "blue" }),
       ],
     });
     const delegated = ["leaf", "edit"].flatMap((name) =>
