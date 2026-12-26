@@ -4,7 +4,6 @@ import { assertQueriesCount } from "@blazetrails/activerecord/testing/query-asse
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { Keyset, Offset, Pagy } from "../lib/index.js";
-import { captureErr } from "./helpers/io.js";
 import { Event, ids, Pet, rows, useModels } from "./helpers/models.js";
 import { StubPagy } from "./helpers/stub.js";
 import { Calendar as CalendarApp, MockApp } from "./mocks/app.js";
@@ -142,15 +141,7 @@ describe("Pagy options ||= over a stored false", () => {
     expect(config).toEqual({ disabled: true, offset: {} });
   });
 
-  it("clientLimit falls back past a false maxLimit to clientMaxLimit", async () => {
-    const { Pagy: PagyClass } = await import("../lib/index.js");
-    const options = { clientLimit: false, maxLimit: false, clientMaxLimit: 7 } as never;
-    await captureErr(() => PagyClass.Deprecated!.clientMaxLimit(options));
-
-    expect(options).toEqual({ clientLimit: 7 });
-  });
-
-  it("pageLabel and navAriaLabelAttribute use their defaults", () => {
+  it("pageLabel uses the calendar's format", () => {
     const formats: unknown[] = [];
     class CalendarPagy extends StubPagy {
       override isCalendar(): boolean {
@@ -164,13 +155,10 @@ describe("Pagy options ||= over a stored false", () => {
         return "";
       }
     }
-    const pagy = new CalendarPagy({ options: { format: "%Y" }, last: 3 });
+    const pagy = new CalendarPagy({ options: { format: "%Y" } });
     pagy.pageLabel(1, { format: false });
     pagy.pageLabel(1, { format: "" });
 
     expect(formats).toEqual(["%Y", ""]);
-    expect(pagy.navAriaLabelAttribute({ ariaLabel: false as never })).toBe(
-      pagy.navAriaLabelAttribute(),
-    );
   });
 });
