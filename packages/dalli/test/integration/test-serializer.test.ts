@@ -3,7 +3,7 @@ import { JSON } from "@blazetrails/ruby-compat/json";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { Client } from "../../lib/client.js";
 import { MarshalError } from "../../lib/dalli.js";
-import { MEMCACHE_SERVERS, bytes, memcachedPersistent } from "../helper.js";
+import { MEMCACHE_SERVER, bytes, memcachedPersistent } from "../helper.js";
 
 describe("Serializer configuration", () => {
   describe("using the meta protocol", () => {
@@ -133,7 +133,7 @@ describe("Serializer configuration", () => {
     });
 
     it("supports no serialization", async () => {
-      const memcache = new Client(MEMCACHE_SERVERS, { raw: true });
+      const memcache = new Client(MEMCACHE_SERVER, { raw: true });
       try {
         await expect(memcache.set("1", 2)).rejects.toThrow(MarshalError);
         const error = (await memcache.set("1", 2).catch((e: unknown) => e)) as Error;
