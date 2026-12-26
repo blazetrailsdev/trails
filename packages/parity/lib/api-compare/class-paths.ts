@@ -335,6 +335,7 @@ const LAZY_DIRS: Record<string, string[]> = {
   "devise-passwordless": ["generators/"],
   "devise-security": ["generators/", "models/active-record/"],
   "devise-two-factor": ["generators/", "spec-helpers.ts", "spec-helpers/"],
+  kaminari: ["engine.ts", "generators/", "trailtie.ts"],
   "letter-opener": ["trailtie.ts"],
   "paper-trail": [
     "frameworks/trails/",

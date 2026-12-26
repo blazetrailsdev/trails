@@ -1736,6 +1736,29 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "kaminari",
+    origin: {
+      type: "git",
+      url: "https://github.com/kaminari/kaminari.git",
+      // RFC 0283 (pagy-kaminari-port) is this pin's authority; no Gemfile.lock resolves kaminari.
+      ref: "v1.3.3",
+    },
+    packages: [
+      {
+        name: "kaminari",
+        libPath: "kaminari-core/lib/kaminari",
+        libEntryFile: "lib/kaminari.rb",
+        extraLibPaths: [
+          "kaminari-activerecord/lib/kaminari",
+          "kaminari-actionview/lib/kaminari",
+          "lib/kaminari",
+          "kaminari-core/lib/./generators",
+        ],
+        testPath: "kaminari-core/test",
+      },
+    ],
+  },
+  {
     name: "orm_adapter",
     origin: {
       type: "git",

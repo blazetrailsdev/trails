@@ -1319,6 +1319,19 @@
       "x5c-key-finder.ts::X5cKeyFinder": "JWT::X5cKeyFinder"
     }
   },
+  "kaminari": {
+    "rows": 35,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "actionview/action-view-extension.ts::LogSubscriberSilencer": "Kaminari::ActionViewExtension::LogSubscriberSilencer",
+      "activerecord/active-record-extension.ts::ClassMethods": "Kaminari::ActiveRecordExtension::ClassMethods",
+      "activerecord/active-record-relation-methods.ts::LimitValueSetter": "Kaminari::PaginatableWithoutCount::LimitValueSetter",
+      "core/version.ts::Core": "Kaminari::Core",
+      "helpers/paginator.ts::PageProxy": "Kaminari::Helpers::Paginator::PageProxy",
+      "models/configuration-methods.ts::ClassMethods": "Kaminari::ConfigurationMethods::ClassMethods"
+    }
+  },
   "letter-opener": {
     "rows": 9,
     "excluded": ["launchy.ts::Launchy"],

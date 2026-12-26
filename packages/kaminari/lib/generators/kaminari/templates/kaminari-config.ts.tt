@@ -1,0 +1,14 @@
+import { Kaminari } from "@blazetrails/kaminari";
+
+Kaminari.configure((config) => {
+  // config.defaultPerPage = 25;
+  // config.maxPerPage = null;
+  // config.window = 4;
+  // config.outerWindow = 0;
+  // config.left = 0;
+  // config.right = 0;
+  // config.pageMethodName = "page";
+  // config.paramName = "page";
+  // config.maxPages = null;
+  // config.paramsOnFirstPage = false;
+});

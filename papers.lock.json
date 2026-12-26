@@ -607,6 +607,21 @@
         "ruby-jwt@v3.3.1"
       ]
     },
+    "@blazetrails/kaminari": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionview",
+        "@blazetrails/activerecord",
+        "@blazetrails/activesupport",
+        "@blazetrails/arel",
+        "@blazetrails/rack",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/trailties"
+      ],
+      "upstreams": [
+        "kaminari@v1.3.3"
+      ]
+    },
     "@blazetrails/letter-opener": {
       "license": "MIT AND ISC",
       "dependencies": [

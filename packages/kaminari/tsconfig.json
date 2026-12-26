@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "composite": true,
+    "outDir": "dist",
+    "rootDir": "lib"
+  },
+  "include": ["lib"],
+  "references": [
+    { "path": "../ruby-compat" },
+    { "path": "../activesupport" },
+    { "path": "../arel" },
+    { "path": "../activerecord" },
+    { "path": "../rack" },
+    { "path": "../actionview" },
+    { "path": "../trailties" }
+  ]
+}

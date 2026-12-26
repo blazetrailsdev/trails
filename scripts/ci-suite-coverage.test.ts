@@ -641,6 +641,7 @@ const TRAILTIES_SUITES = [
   "devise-security",
   "devise-two-factor",
   "geared-pagination",
+  "kaminari",
   "lexxy",
   "pagy",
   "paper-trail",
