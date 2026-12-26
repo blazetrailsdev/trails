@@ -97,6 +97,21 @@ describe("parity:api:dead, functions", () => {
     ]);
   });
 
+  it("takes a package import as a call only in the package it names", () => {
+    const at = "/packages/arel/lib/a.ts";
+    const from = (pkg: string) => `import { quote } from "@blazetrails/${pkg}/a";\nquote();`;
+    const run = (pkg: string) =>
+      dead(at, { [at]: "export function quote() {}", "/packages/x/lib/b.ts": from(pkg) });
+    expect([run("arel"), run("mail")]).toEqual([[], ["uncalled quote"]]);
+  });
+
+  it("does not take a parameter or a local of the same name as a call", () => {
+    const own = `function release() {}
+      class Pool { lease() { const release = true; return release; } }
+      const leave = (release: { hold(): void }) => release.hold();`;
+    expect(dead("/lib/a.ts", { "/lib/a.ts": own })).toEqual(["unwired release", "unwired leave"]);
+  });
+
   it("knows a name Ruby makes private, unless another definition of it is public", () => {
     const at = { visibility: "private", file: "pool.rb" } as const;
     const ruby = pkgOf({
@@ -158,7 +173,7 @@ describe("parity:api:dead, dual spellings", () => {
       dualSpellings(packages(mine, ...base), "activerecord", ruby(...names));
     expect(of(["index_name_exists?"], "isIndexNameExists", "isIndexNameExists")).toEqual([]);
     expect(of(["key", "key?"], "key", "isKey")).toEqual([]);
-    expect(of(["key?"], "key", "isKey")).toEqual([]);
+    expect(of(["key?"], "key", "isKey")).toHaveLength(1);
     const pairs = of(["empty?"], "isEmpty", "isEmpty", "empty").map((f) => f.sites[0]);
     expect(pairs).toEqual(["activerecord/base.ts:1 Base#isEmpty"]);
   });
@@ -171,6 +186,15 @@ describe("parity:api:dead, dual spellings", () => {
       "activerecord/pg.ts:2 Pg#isBelongsTo",
       "activerecord/pg.ts:5 Pg#belongsTo",
     ]);
+  });
+
+  it("reports a spelling the class includes from a module in another file", () => {
+    const included = packages("isValid", "isIndexNameExists");
+    const statements = { ...method("indexNameExists", 7), declaredIn: "pg/statements.ts" };
+    included.activerecord.classes["pg.ts:Pg"].instanceMethods.push(statements);
+    const names = new Map([["activerecord:pg/statements.ts", new Set(["index_name_exists?"])]]);
+    const [found] = dualSpellings(included, "activerecord", names);
+    expect(found.sites[0]).toBe("activerecord/pg/statements.ts:7 Pg#indexNameExists");
   });
 
   it("names two spellings on unrelated classes as advisory", () => {

@@ -15,7 +15,7 @@
  * writes it DOWN. `--report` prints each finding, and each method unrelated classes
  * spell two ways (advisory).
  */
-import { readFile, readdir } from "fs/promises";
+import { readFile } from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import ts from "typescript-5";
@@ -29,6 +29,7 @@ import { unreadableArtifactMessage } from "./gate-regen.js";
 import { exceedances, staleMarks, tightened } from "./lint-ambiguous-parents.js";
 import { loadManifests } from "./manifests.js";
 import { scopeOf, scopedMarks } from "./scope.js";
+import { COMPARED_TS_FILES, walkTsFiles } from "./ts-file-walk.js";
 
 export const description = "gate the dead-port ratchet: ported bodies no caller reaches";
 
@@ -90,67 +91,59 @@ export function rubyNamesByTsFile(ruby: PackageInfo, pkg: string) {
   return out;
 }
 
-export interface PortedFunction {
-  name: string;
-  line: number;
-  exported: boolean;
-  takesThis: boolean;
+export type PortedFunction = { name: string; line: number; exported: boolean; takesThis: boolean };
+
+type Import = Record<"specifier" | "imported" | "local", string>;
+
+type Scope = ts.Node & { locals?: ReadonlyMap<string, unknown> };
+const { bindSourceFile } = ts as unknown as { bindSourceFile(sf: ts.SourceFile, o: object): void };
+
+/** Whether `id` names a parameter or local of an enclosing scope, or the function it is in. */
+function isLocal(id: ts.Identifier): boolean {
+  for (let at: Scope = id.parent; !ts.isSourceFile(at); at = at.parent) {
+    if (at.locals?.has(id.text)) return true;
+    if (!ts.isFunctionDeclaration(at) && !ts.isVariableDeclaration(at)) continue;
+    if (at.name?.getText() === id.text) return true;
+  }
+  return false;
 }
 
-interface Import {
-  specifier: string;
-  imported: string;
-  local: string;
-}
+export type FileFacts = ReturnType<typeof factsOf>;
 
-export interface FileFacts {
-  functions: PortedFunction[];
-  imports: Import[];
-  /** `export { a as b } from "x"` and `export * from "x"` (`*`). */
-  reExports: Import[];
-  /** Names used as values, outside a same-named function's own body. */
-  values: Set<string>;
-  members: Set<string>;
-  roots: Set<string>;
-}
-
-export function factsOf(source: string, fileName = "x.ts"): FileFacts {
+export function factsOf(source: string, fileName = "x.ts") {
   const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
-  const facts: FileFacts = {
-    functions: [],
-    imports: [],
-    reExports: [],
-    values: new Set(),
-    members: new Set(),
-    roots: new Set(),
+  bindSourceFile(sf, {});
+  const facts = {
+    functions: [] as PortedFunction[],
+    imports: [] as Import[],
+    /** The specifier of each `export … from`. */
+    reExports: [] as string[],
+    /** Names used as values, outside a same-named function's own body. */
+    values: new Set<string>(),
+    members: new Set<string>(),
+    roots: new Set<string>(),
   };
   const exportedLater = new Set<string>();
-  const add = (name: ts.Identifier, node: ts.Statement, fn: ts.Node) =>
+  const add = (name: ts.Identifier, node: ts.Statement, fn: ts.FunctionLikeDeclaration) =>
     facts.functions.push({
       name: name.text,
       line: sf.getLineAndCharacterOfPosition(name.getStart(sf)).line + 1,
       exported: (ts.getCombinedModifierFlags(node as never) & ts.ModifierFlags.Export) !== 0,
-      takesThis: (fn as ts.FunctionLikeDeclaration).parameters.some(
-        (p) => p.name.getText(sf) === "this",
-      ),
+      takesThis: fn.parameters.some((p) => p.name.getText(sf) === "this"),
     });
-  const useOf = (specifier: string, e: ts.ImportOrExportSpecifier): Import => {
-    return { specifier, imported: (e.propertyName ?? e.name).text, local: e.name.text };
-  };
-  const bodies: string[] = [];
-  const isFunction = (node?: ts.Node) =>
+  const isFunction = (node?: ts.Node): node is ts.ArrowFunction | ts.FunctionExpression =>
     node !== undefined && (ts.isArrowFunction(node) || ts.isFunctionExpression(node));
 
   const visit = (node: ts.Node): void => {
     if (ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node)) return;
     if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) return;
     if (ts.isIdentifier(node)) {
-      if (!bodies.includes(node.text)) facts.values.add(node.text);
+      if (!isLocal(node)) facts.values.add(node.text);
       return;
     }
     if (ts.isPropertyAccessExpression(node)) {
       if (ts.isIdentifier(node.expression)) {
-        if (bodies.includes(node.expression.text)) return;
+        if (isLocal(node.expression)) return;
         facts.roots.add(node.expression.text);
         facts.members.add(`${node.expression.text}.${node.name.text}`);
       } else visit(node.expression);
@@ -158,21 +151,10 @@ export function factsOf(source: string, fileName = "x.ts"): FileFacts {
     }
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
     const named = (node as { name?: ts.Node }).name;
-    const topLevel = node.parent === sf;
-    const variable =
-      ts.isVariableDeclaration(node) &&
-      node.parent.parent.parent === sf &&
-      isFunction(node.initializer);
-    const own =
-      ((ts.isFunctionDeclaration(node) && topLevel) || variable) && named && ts.isIdentifier(named)
-        ? named.text
-        : null;
-    if (own !== null) bodies.push(own);
     const isName = named && ts.isIdentifier(named) && !ts.isShorthandPropertyAssignment(node);
     ts.forEachChild(node, (child) => {
       if (child !== named || !isName) visit(child);
     });
-    if (own !== null) bodies.pop();
   };
 
   for (const node of sf.statements) {
@@ -183,25 +165,23 @@ export function factsOf(source: string, fileName = "x.ts"): FileFacts {
         facts.imports.push({ specifier, imported: "*", local: bindings.name.text });
       else
         for (const e of bindings?.elements ?? [])
-          if (!e.isTypeOnly) facts.imports.push(useOf(specifier, e));
+          if (!e.isTypeOnly) {
+            const imported = (e.propertyName ?? e.name).text;
+            facts.imports.push({ specifier, imported, local: e.name.text });
+          }
     } else if (ts.isExportDeclaration(node) && !node.isTypeOnly) {
-      const specifier = node.moduleSpecifier && (node.moduleSpecifier as ts.StringLiteral).text;
-      if (node.exportClause && ts.isNamedExports(node.exportClause)) {
-        for (const e of node.exportClause.elements) {
-          if (specifier) facts.reExports.push(useOf(specifier, e));
-          else exportedLater.add((e.propertyName ?? e.name).text);
-        }
-      } else if (specifier && !node.exportClause)
-        facts.reExports.push({ specifier, imported: "*", local: "*" });
-      else if (specifier && node.exportClause) {
-        const local = (node.exportClause as ts.NamespaceExport).name.text;
-        facts.imports.push({ specifier, imported: "*", local });
-        facts.values.add(local);
-      }
+      const specifier = (node.moduleSpecifier as ts.StringLiteral | undefined)?.text;
+      const clause = node.exportClause;
+      if (specifier !== undefined) facts.reExports.push(specifier);
+      if (specifier !== undefined && clause && ts.isNamespaceExport(clause)) {
+        facts.imports.push({ specifier, imported: "*", local: clause.name.text });
+        facts.values.add(clause.name.text);
+      } else if (specifier === undefined && clause && ts.isNamedExports(clause))
+        for (const e of clause.elements) exportedLater.add((e.propertyName ?? e.name).text);
     } else if (ts.isFunctionDeclaration(node) && node.name && node.body) add(node.name, node, node);
     else if (ts.isVariableStatement(node))
       for (const d of node.declarationList.declarations)
-        if (ts.isIdentifier(d.name) && isFunction(d.initializer)) add(d.name, node, d.initializer!);
+        if (ts.isIdentifier(d.name) && isFunction(d.initializer)) add(d.name, node, d.initializer);
   }
   sf.statements.forEach(visit);
   for (const fn of facts.functions) fn.exported ||= exportedLater.has(fn.name);
@@ -220,13 +200,15 @@ export function unreferenced(
   facts: ReadonlyMap<string, FileFacts>,
   users: Users,
 ): PortedFunction[] {
-  const declares = (at: string, name: string) =>
-    facts.get(at)?.functions.some((fn) => fn.name === name) === true;
   const from = (user: string, specifier: string, name: string): boolean => {
-    if (!specifier.startsWith(".")) return specifier.startsWith("@blazetrails/");
+    if (!specifier.startsWith(".")) {
+      const [scope, dir] = specifier.split("/");
+      return scope === "@blazetrails" && file.includes(`/packages/${dir}/`);
+    }
     const base = path.resolve(path.dirname(user), specifier).replace(/\.(?:m?js|ts)$/, "");
     const target = [`${base}.ts`, `${base}/index.ts`].find((f) => facts.has(f));
-    return target === file || (target !== undefined && !declares(target, name));
+    if (target === undefined || target === file) return target === file;
+    return !facts.get(target)!.functions.some((fn) => fn.name === name);
   };
   return ported.filter((fn) => {
     const own = facts.get(file)!;
@@ -247,18 +229,19 @@ export function unreferenced(
 
 function reExports(barrel: FileFacts | undefined, at: string, file: string): boolean {
   return (barrel?.reExports ?? []).some(
-    (r) => path.resolve(path.dirname(at), r.specifier).replace(/\.m?js$/, ".ts") === file,
+    (r) => path.resolve(path.dirname(at), r).replace(/\.m?js$/, ".ts") === file,
   );
 }
 
-type Member = { key: string; name: string; line: number | undefined; arity: number | null };
+/** `from`: the file of the module it is included from. */
+type Member = { key: string; name: string; line?: number; from?: string; arity: number | null };
 
 /** `file:line Class#name` of a member of the class keyed `<package>:<file>:<Class>`. */
 const site =
   (seat: string) =>
-  ({ key, name, line }: Omit<Member, "arity">): string => {
+  ({ key, name, line, from }: Omit<Member, "arity">): string => {
     const [pkg, ...rest] = key.split(":");
-    return `${pkg}/${rest.slice(0, -1).join(":")}:${line ?? "?"} ${rest.at(-1)}${seat}${name}`;
+    return `${pkg}/${from ?? rest.slice(0, -1).join(":")}:${line ?? "?"} ${rest.at(-1)}${seat}${name}`;
   };
 
 /**
@@ -268,14 +251,13 @@ const site =
  * spelling an ancestor defines too overrides that one, whatever else the ancestor has
  * (`Hash#key` beside `Hash#isKey`). In one class a field or getter beside a predicate
  * is Ruby's `@loaded` beside `loaded?`, and a method taking other arguments is
- * another method (`Logger#debug(message)` beside `debug?`), as is core's `Hash#key`.
+ * another method (`Logger#debug(message)` beside `debug?`).
  */
 export function dualSpellings(
   packages: Readonly<Record<string, PackageInfo>>,
   pkg: string,
   rubyNames: ReadonlyMap<string, ReadonlySet<string>>,
 ): Finding[] {
-  const own = packages[pkg];
   const entity = (at: string, key: string): ClassInfo | undefined =>
     packages[at]?.classes[key] ?? packages[at]?.modules[key];
   const parentsOf = (at: string, info: ClassInfo): [string, string][] => {
@@ -291,34 +273,33 @@ export function dualSpellings(
     ];
   };
   const out: Finding[] = [];
-  for (const [key, info] of Object.entries(own.classes)) {
+  for (const [key, info] of Object.entries(packages[pkg].classes)) {
     if (info.reExportedFrom || info.isInterface) continue;
     const queue: [string, string][] = [[pkg, key]];
     const seen = new Set<string>();
     const defined: Record<string, Member[]> = { "#": [], ".": [] };
-    const files: string[] = [];
+    const files = new Set<string>();
     while (queue.length > 0) {
       const [at, k] = queue.shift()!;
       const ancestor = entity(at, k);
       if (ancestor === undefined || seen.has(`${at}:${k}`)) continue;
       seen.add(`${at}:${k}`);
-      files.push(`${at}:${ancestor.file}`);
+      files.add(`${at}:${ancestor.file}`);
       queue.push(...parentsOf(at, ancestor));
       for (const [seat, members] of [
         ["#", ancestor.instanceMethods],
         [".", ancestor.classMethods],
       ] as const)
         for (const m of members)
-          if (m.declaredIn === undefined && m.bodyless !== true)
-            defined[seat].push({
-              key: `${at}:${k}`,
-              name: m.name,
-              line: m.line,
-              arity: m.admitsBoolean === undefined ? m.params.length : null,
-            });
+          if (m.bodyless !== true) {
+            const arity = m.admitsBoolean === undefined ? m.params.length : null;
+            const { name, line, declaredIn: from } = m;
+            defined[seat].push({ key: `${at}:${k}`, name, line, from, arity });
+            if (from !== undefined) files.add(`${at}:${from}`);
+          }
     }
-    const ruby = new Set(files.flatMap((f) => [...(rubyNames.get(f) ?? [])]));
-    const claimed = new Map([["key", new Set(["key"])]]);
+    const ruby = new Set([...files].flatMap((f) => [...(rubyNames.get(f) ?? [])]));
+    const claimed = new Map<string, Set<string>>();
     for (const name of ruby) {
       const spelling = first(name);
       if (spelling !== undefined) entry(claimed, spelling, () => new Set()).add(name);
@@ -336,15 +317,11 @@ export function dualSpellings(
         const mine = hits.filter((m) => m.key === `${pkg}:${key}`);
         const inherited = hits.filter((m) => m.key !== `${pkg}:${key}`);
         const [added] = mine.filter((m) => !inherited.some((o) => o.name === m.name));
-        const twin = mine.find(
-          (m) =>
-            m.name !== added?.name &&
-            rubyName.endsWith("?") &&
-            m.arity !== null &&
-            m.arity === added?.arity,
-        );
-        const other = twin ?? (mine.every((m) => m === added) ? inherited[0] : undefined);
-        if (added === undefined || other === undefined) continue;
+        if (added === undefined) continue;
+        const twin = mine.find((m) => m.name !== added.name && m.arity === added.arity);
+        const isTwin = rubyName.endsWith("?") && added.arity !== null;
+        const other = (isTwin && twin) || (mine.length === 1 ? inherited[0] : undefined);
+        if (other === undefined) continue;
         const sites = [added, other].map(site(seat));
         out.push({ package: pkg, shape: "dualSpelling", rubyName, sites });
       }
@@ -353,11 +330,7 @@ export function dualSpellings(
 }
 
 /** Each Ruby method of `pkg` that classes with no inheritance between them spell two ways. */
-export function unrelatedSpellings(
-  ts: PackageInfo,
-  ruby: ReadonlySet<string>,
-  pkg: string,
-): string[] {
+export function unrelatedSpellings(ts: PackageInfo, ruby: ReadonlySet<string>, pkg: string) {
   const sites = new Map<string, string[]>();
   for (const [key, info] of Object.entries(ts.classes)) {
     if (info.reExportedFrom || info.isInterface) continue;
@@ -376,25 +349,17 @@ export function unrelatedSpellings(
 
 const first = (name: string): string | undefined => rubyMethodToTsIgnoringSkip(name)?.[0];
 
-const SKIPPED_DIRS = new Set(["node_modules", "dist", "test", "dx-tests", "virtualized-dx-tests"]);
-
-/** Every source file under the package trees, tests and declaration files aside. */
-async function sourceFiles(dir: string): Promise<string[]> {
-  const out: string[] = [];
-  for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
-    const at = path.join(dir, e.name);
-    if (e.isDirectory() && !SKIPPED_DIRS.has(e.name)) out.push(...(await sourceFiles(at)));
-    else if (e.isFile() && /(?<!\.d|\.test)\.ts$/.test(e.name)) out.push(at);
-  }
-  return out;
-}
+const SOURCES = {
+  skipDirs: new Set(["node_modules", "dist", "test", "dx-tests", "virtualized-dx-tests"]),
+  includeFile: COMPARED_TS_FILES.includeFile,
+};
 
 /** The findings of `packages`, over the source of every package. */
 export async function deadPorts(
   packages: readonly string[],
   { ts, ruby }: { ts: ApiManifest; ruby: ApiManifest },
 ): Promise<Finding[]> {
-  const trees = PACKAGE_TREES.map((tree) => sourceFiles(path.join(ROOT_DIR, tree)));
+  const trees = PACKAGE_TREES.map((tree) => walkTsFiles(path.join(ROOT_DIR, tree), SOURCES));
   const facts = new Map<string, FileFacts>();
   const users: Users = new Map();
   for (const file of (await Promise.all(trees)).flat()) {
@@ -408,6 +373,9 @@ export async function deadPorts(
     for (const [file, names] of rubyNamesByTsFile(info, pkg)) named.set(`${pkg}:${file}`, names);
     for (const { file, name } of rubyMethods(info, pkg))
       entry(rubyNames, `${pkg}:${file}`, () => new Set()).add(name);
+    for (const { superclass, file } of Object.values(info.classes))
+      if (superclass === "Hash")
+        entry(rubyNames, `${pkg}:${rubyFileToTs(file ?? "", pkg)}`, () => new Set()).add("key");
   }
   const out: Finding[] = [];
   for (const pkg of packages) {
@@ -481,23 +449,21 @@ export async function main(argv: string[]): Promise<number> {
   const marks = scopedMarks(committed, scope);
   const next: Record<string, Partial<Counts>> = {};
   let failed = false;
+  const fail = (message: string) => {
+    failed = true;
+    console.error(`dead-port gate: ${message}`);
+  };
   for (const shape of SHAPES) {
     const [held, now] = [ofShape(marks, shape), ofShape(current, shape)];
     for (const g of exceedances(held, now)) {
-      failed = true;
-      console.error(
-        `dead-port gate: ${g.package} ${shape} GREW: mark ${g.mark} → current ${g.current}`,
-      );
+      fail(`${g.package} ${shape} GREW: mark ${g.mark} → current ${g.current}`);
       for (const row of rowsOf(g.package, shape)) console.error(row);
     }
     if (scope === null && !argv.includes("--tighten"))
-      for (const v of staleMarks(held, now)) {
-        failed = true;
-        console.error(
-          `dead-port gate: ${v.package} ${shape} mark ${v.mark} is above the current ${v.current}; ` +
-            "narrow it with `pnpm parity:api:dead:tighten`",
+      for (const v of staleMarks(held, now))
+        fail(
+          `${v.package} ${shape} mark ${v.mark} is above ${v.current}; run parity:api:dead:tighten`,
         );
-      }
     for (const [pkg, n] of Object.entries(tightened(held, now))) (next[pkg] ??= {})[shape] = n;
   }
   if (failed) {
