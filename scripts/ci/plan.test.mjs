@@ -427,7 +427,7 @@ describe("plan: ci-plan-rack-lanes", () => {
 });
 
 describe("plan: ci-plan-lint-shards", () => {
-  it("lints the changed files on one shard, and every path on five", () => {
+  it("lints the changed files on one shard, and every path on seven", () => {
     const lint = (lintFiles, input = READY_PR) =>
       plan({ ...input, changes: { ...ALL_ON, lint_files: lintFiles } }).lanes.lint;
     expect(lint("a.ts")).toEqual({ run: true, matrix: { shard: ["rest"] } });
@@ -436,6 +436,8 @@ describe("plan: ci-plan-lint-shards", () => {
       "rails-and-scripts",
       "rest-a",
       "rest-b",
+      "rest-c",
+      "rest-d",
       "rest",
     ]);
     expect(matrixFor("lint", ALL_ON)).toEqual(UNDEFERRED);
