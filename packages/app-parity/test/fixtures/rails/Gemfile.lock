@@ -1,0 +1,42 @@
+GIT
+  remote: https://github.com/example/widget.git
+  revision: 59e278c01a537755f22791429051891949231ead
+  specs:
+    widget (0.2.0)
+      widget-core (>= 0.1)
+
+PATH
+  remote: engines/billing
+  specs:
+    billing (0.1.0)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+    nio4r (2.7.5)
+    nokogiri (1.18.2-arm64-darwin)
+      racc (~> 1.4)
+    nokogiri (1.18.2-x86_64-linux-gnu)
+      racc (~> 1.4)
+    puma (7.2.2)
+      nio4r (~> 2.0)
+    racc (1.8.1)
+    rails (8.1.2)
+    widget-core (0.1.0)
+
+PLATFORMS
+  arm64-darwin
+  x86_64-linux
+
+DEPENDENCIES
+  billing!
+  nokogiri (~> 1.18)
+  puma (~> 7.2, >= 7.2.2)
+  rails
+  widget!
+
+CHECKSUMS
+  puma (7.2.2) sha256=0
+
+BUNDLED WITH
+  4.0.13

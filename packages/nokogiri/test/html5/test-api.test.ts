@@ -317,12 +317,12 @@ describe("TestHtml5API", () => {
     expect(el.parent!.parent!.name).toEqual("select");
   });
 
-  // BLOCKED: nokogiri-xml-node-parse-in-context
+  // BLOCKED: nokogiri-gumbo-builds-libxml-tree
   it.skip("parse in context of foreign namespace", () => {
     const doc = Document.parse("<html><body><math>");
     const math = doc.atCss("math")!;
 
-    const nodes = (math as unknown as { parse(s: string): NodeSet }).parse("mrow");
+    const nodes = math.parse("mrow");
 
     expect(nodes).toBeInstanceOf(NodeSet);
     expect(nodes.length).toEqual(1);

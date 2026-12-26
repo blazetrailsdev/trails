@@ -1,0 +1,7 @@
+<div class="bootstrap-paginator">
+<%= await paginator.render(async () => { -%>
+<%    await paginator.eachPage(async (page) => { %>
+<%=     await paginator.pageTag(page).toString() -%>
+<%    }) %>
+<%  }) %>
+</div>

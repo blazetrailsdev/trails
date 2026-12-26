@@ -170,8 +170,8 @@ export const NOT_EXERCISED: {
   },
   {
     name: "App parity command line",
-    covers: ["packages/app-parity/test/cli.test.ts"],
-    reason: "reads its own fixture app, not the Rails ref",
+    covers: ["packages/app-parity/test"],
+    reason: "reads its fixtures and the vendored example apps, not the Rails ref",
   },
   {
     name: "lexxy trix pin",
@@ -236,6 +236,11 @@ export const NOT_EXERCISED: {
   {
     name: "Package summary",
     covers: ["pnpm parity:packages"],
+    reason: "report only, gates nothing",
+  },
+  {
+    name: "Parity stats",
+    covers: ["pnpm parity:stats"],
     reason: "report only, gates nothing",
   },
   {

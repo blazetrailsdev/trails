@@ -1,8 +1,10 @@
 import type { FloorsConfig, LevelsConfig, SurfaceAlias } from "./levels.js";
 
-export type Surface = "api" | "tests" | "schema";
+export type Surface = "api" | "tests" | "schema" | "deps";
 
-export const SURFACES: readonly Surface[] = ["api", "tests", "schema"];
+export const SURFACES: readonly Surface[] = ["api", "tests", "schema", "deps"];
+
+export const DEFAULT_SURFACES = ["api", "tests", "schema"] as const;
 
 export interface AppParityConfig {
   name?: string;

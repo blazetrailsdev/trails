@@ -1,0 +1,8 @@
+<%# Non-link tag that stands for skipped pages...
+  - available local variables
+    currentPage:   a page object for the currently displayed page
+    totalPages:    total number of pages
+    perPage:       number of items to fetch per page
+    remote:        data-remote
+-%>
+<span class="page gap"><%= raw(t("views.pagination.truncate")) %></span>

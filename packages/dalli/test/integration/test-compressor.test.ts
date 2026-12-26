@@ -3,7 +3,7 @@ import { Client } from "../../lib/client.js";
 import { Compressor, GzipCompressor } from "../../lib/compressor.js";
 import { UnmarshalError } from "../../lib/dalli.js";
 import {
-  MEMCACHE_SERVERS,
+  MEMCACHE_SERVER,
   isOpAddsetSucceeds,
   memcachedPersistent,
   singleServerClient,
@@ -56,7 +56,7 @@ describe("Compressor", () => {
     describe("GzipCompressor", () => {
       it("compress and uncompress data using Zlib::GzipWriter/Reader", async () => {
         await memcachedPersistent({}, async (_dc) => {
-          const memcache = new Client(MEMCACHE_SERVERS, {
+          const memcache = new Client(MEMCACHE_SERVER, {
             compress: true,
             compressor: GzipCompressor,
           });

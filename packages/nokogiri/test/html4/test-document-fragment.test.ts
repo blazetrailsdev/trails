@@ -36,9 +36,8 @@ describe("TestDocumentFragment", () => {
       expect(doc.toString()).toMatch(/3:30/);
     });
 
-    // BLOCKED: nokogiri-xml-node-parse-in-context
-    it.skip("parse in context", () => {
-      const root = parseHtml().root as unknown as { parse(input: string): object };
+    it("parse in context", () => {
+      const root = parseHtml().root!;
       expect(String(root.parse("<br />"))).toBe("<br>");
     });
 

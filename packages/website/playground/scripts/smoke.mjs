@@ -24,13 +24,17 @@ if (signaling) {
 const port = Number(process.env.PORT ?? 4179);
 let virtualizerFailures = 0;
 let droppedModule = null;
+let droppedRequests = 0;
 const lateDependencies = [];
 let virtualizerHeld = null;
 const failModules = {
   name: "smoke-fail-modules",
   configureServer: ({ middlewares }) => {
     middlewares.use(async (request, response, next) => {
-      if (droppedModule?.test(request.url)) return request.socket.destroy();
+      if (droppedModule?.test(request.url)) {
+        droppedRequests++;
+        return request.socket.destroy();
+      }
       if (!virtualizerFailures || !/\/model-types\/virtualizer\.ts/.test(request.url))
         return next();
       virtualizerFailures--;
@@ -1171,11 +1175,12 @@ try {
 
     await menu("#reset-db");
     if (server && !dist) {
-      const dropped = page.locator("#console .warn", { hasText: "The browser dropped a module" });
+      const dropped = page.locator("#console .warn", { hasText: "The browser dropped a request" });
       for (const [module, start] of [
         [/\/lib\/vfs\.ts/, "#confirm-dialog-ok"],
         [/\/default\.vite\.json/, "#run"],
         [/\/src\/runtime\.ts/, "#run"],
+        [/\/runtime\.html/, "#run"],
       ]) {
         const before = await dropped.count();
         droppedModule = module;
@@ -1184,7 +1189,23 @@ try {
         droppedModule = null;
         await running(page);
       }
-      console.log("a boot whose module requests are dropped starts again by itself");
+      console.log("a boot whose requests are dropped starts again by itself");
+      const storage = () => page.evaluate(() => document.body.dataset.storage);
+      if ((await storage()) === "opfs") {
+        droppedRequests = 0;
+        droppedModule = /\/sqlite3\.wasm\?import/;
+        await page.locator("#run").click();
+        for (let wait = 0; !droppedRequests; wait++) {
+          if (wait === 600) throw new Error("the SQLite worker requested no wasm URL to drop");
+          await page.waitForTimeout(100);
+        }
+        await page.waitForTimeout(500);
+        droppedModule = null;
+        await running(page);
+        if ((await storage()) !== "opfs")
+          throw new Error("a dropped SQLite worker import left the app on a copy of its database");
+        console.log("a SQLite worker whose import is dropped starts again by itself");
+      }
       droppedModule = /\/src\/host\/main\.ts/;
       await page.reload();
       await page.waitForFunction(() =>

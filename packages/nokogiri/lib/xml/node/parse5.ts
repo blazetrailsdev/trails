@@ -67,6 +67,16 @@ export function c14nExecute(): never {
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function parseInNodeContext(): never {
+  throw new NotImplementedError("xmlParseInNodeContext");
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function cmpNodes(): never {
+  throw new NotImplementedError("xmlXPathCmpNodes");
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function xincludeProcessTreeFlags(): never {
   throw new NotImplementedError("xmlXIncludeProcessTreeFlags");
 }
@@ -383,6 +393,11 @@ export function nextSibling(this: XmlNode): Html5Node | null {
   const node = _p5(this);
   const sibling = node.parentNode ? _nextSibling(node) : null;
   return sibling ? (nokoXmlNodeWrap(null, sibling, this.document) as Html5Node) : null;
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function child(this: XmlNode): XmlNode | null {
+  return this.children.first() ?? null;
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */

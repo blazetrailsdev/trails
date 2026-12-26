@@ -1,4 +1,5 @@
-import { Socket } from "node:net";
+import { once } from "node:events";
+import { type AddressInfo, Socket, createServer } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
@@ -6,7 +7,16 @@ import { Client } from "../../lib/client.js";
 import type { Base } from "../../lib/protocol/base.js";
 import { NetworkError, ValueOverMaxSize } from "../../lib/dalli.js";
 import "../helper.js";
-import { OP, buildReply, fakeMemcached, miss, rawHit } from "../utils/memcached-mock.js";
+import {
+  OP,
+  buildReply,
+  fakeMemcached,
+  miss,
+  parseRequest,
+  rawHit,
+  versionReply,
+  type MockRequest,
+} from "../utils/memcached-mock.js";
 
 describe("Dalli::Protocol::Base", () => {
   it("fails a request whose connection the server closes, rather than waiting on it", async () => {
@@ -80,6 +90,97 @@ describe("Dalli::Protocol::Base", () => {
     expect(results.map((r) => r.status)).toEqual(["rejected", "rejected"]);
     expect(stats.opcodes.filter((op) => op === OP.INCREMENT)).toHaveLength(1);
     await dc.close();
+  });
+
+  it("fails within socket_timeout of its last reply, whatever else the server sends", async () => {
+    const noise = [
+      Buffer.alloc(24, "x"),
+      miss({ opcode: OP.GET, opaque: 0xffffffff } as MockRequest),
+    ];
+    for (const chunk of noise) {
+      const { address } = await fakeMemcached((socket) => {
+        const sending = setInterval(() => socket.write(chunk), 10);
+        socket.on("close", () => clearInterval(sending));
+      });
+      const dc = new Client([address], { socketTimeout: 0.3, socketMaxFailures: 1 });
+      onTestFinished(() => dc.close());
+      const started = performance.now();
+
+      await expect(dc.get("a")).rejects.toThrow(NetworkError);
+      expect(performance.now() - started).toBeLessThan(2_000);
+    }
+  });
+
+  it("sends the whole of a request the server refuses from its header", async () => {
+    let received = 0;
+    let socket: Socket;
+    const server = createServer((sock) => {
+      let version = false;
+      sock.on("data", (data: Buffer) => {
+        if (!version) {
+          version = true;
+          sock.write(versionReply(parseRequest(data)![0]));
+          socket = sock;
+          return;
+        }
+        if (received === 0) {
+          sock.write(
+            buildReply({ opcode: OP.SET, opaque: data.readUInt32BE(12) }, 0x03, "Too large."),
+          );
+        }
+        received += data.length;
+        sock.pause();
+        setTimeout(() => sock.resume(), 1);
+      });
+    });
+    await once(server.listen(0, "127.0.0.1"), "listening");
+    onTestFinished(() => void (socket.destroy(), server.close()));
+    const { port } = server.address() as AddressInfo;
+    const options = { raw: true, valueMaxBytes: 32 * 1024 * 1024 };
+    const dc = new Client(`127.0.0.1:${port}`, options);
+    onTestFinished(() => dc.close());
+
+    const value = "x".repeat(16 * 1024 * 1024);
+    await expect(dc.set("k", value)).rejects.toThrow(ValueOverMaxSize);
+    await vi.waitFor(() => expect(received).toBe(24 + 8 + 1 + value.length), 8_000);
+    expect(dc["ring"]().servers[0].isConnected()).toBe(true);
+  });
+
+  it("keeps a server that takes longer than socket_timeout to send one reply", async () => {
+    const { address } = await fakeMemcached((socket, request) => {
+      const reply = rawHit(request, "v".repeat(100));
+      for (let i = 0; i < 4; i++) {
+        const part = reply.subarray(i * 32, i === 3 ? undefined : (i + 1) * 32);
+        setTimeout(() => socket.write(part), 150 * i);
+      }
+    });
+    const dc = new Client([address], { socketTimeout: 0.3, socketMaxFailures: 1 });
+    onTestFinished(() => dc.close());
+
+    expect(await dc.get("a", { raw: true })).toHaveLength(100);
+  });
+
+  it("keeps a request that takes longer than socket_timeout to send", async () => {
+    const { address } = await fakeMemcached((socket, request) => {
+      if (request.opcode === OP.SET) return socket.write(buildReply(request));
+      if (request.opcode === OP.NOOP) socket.write(buildReply(request));
+    });
+    const dc = new Client([address], { socketTimeout: 0.3, socketMaxFailures: 1, raw: true });
+    onTestFinished(() => dc.close());
+    await dc.set("a", "1");
+    const { sock } = dc["ring"]().servers[0]["_connectionManager"];
+    const { _socket: socket } = sock as unknown as { _socket: Socket };
+    const write = socket._write.bind(socket);
+    socket._writev = undefined;
+    socket._write = (chunk, encoding, callback) =>
+      void setTimeout(() => write(chunk, encoding, callback), 50);
+
+    const value = "x".repeat(100_000);
+    const pairs = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`k${i}`, value]));
+    const started = performance.now();
+    await dc.setMulti(pairs);
+
+    expect(performance.now() - started).toBeGreaterThan(300);
   });
 
   it("opens one connection for concurrent first requests", async () => {

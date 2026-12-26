@@ -883,7 +883,7 @@ export interface ArClosureResult {
   outOfClosure: ClosureSideResult;
 }
 
-interface ConventionPackageResult {
+export interface ConventionPackageResult {
   package: string;
   rubyFiles: number;
   tsMapped: number;

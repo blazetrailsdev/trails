@@ -132,6 +132,10 @@
       "ref": "v3.0.1",
       "sha": "c557a62719948aa96a0b94746d24e3bb0adc3f02"
     },
+    "kaminari": {
+      "ref": "v1.3.3",
+      "sha": "e3d7834dbafef40ad48935e0623aec2ca93eb7d8"
+    },
     "launchy": {
       "ref": "v3.1.1",
       "sha": "531d9d53fec158ada706db7eee635d5fa23237f9"

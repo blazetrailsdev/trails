@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { Base } from "@blazetrails/activerecord";
+import { ActiveRecord, Base } from "@blazetrails/activerecord";
+import { DatabaseTasks } from "@blazetrails/activerecord/tasks/database-tasks.js";
 import { Reloader, TopLevel } from "@blazetrails/activesupport";
 import { Devise } from "@blazetrails/devise";
 import { constDefined, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
@@ -28,6 +29,14 @@ for (const flag of FLAGS) Devise[flag] = true;
 const loadedBeforeBoot = constDefined(TopLevel, "ApplicationRecord");
 const passwordsControllerBeforeBoot = Devise.PasswordsController;
 await Trails.application!.initializeBang();
+DatabaseTasks.root = Trails.root()!.toString();
+await DatabaseTasks.create(
+  Base.configurations().configsFor({
+    envName: String(ActiveRecord.ConnectionHandling.DEFAULT_ENV()),
+    name: "primary",
+  })!,
+);
+await Base.establishConnection();
 
 interface Callback {
   kind: string;

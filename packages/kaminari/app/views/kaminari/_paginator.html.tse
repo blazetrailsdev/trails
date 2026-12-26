@@ -1,0 +1,26 @@
+<%# The container tag
+  - available local variables
+    currentPage:   a page object for the currently displayed page
+    totalPages:    total number of pages
+    perPage:       number of items to fetch per page
+    remote:        data-remote
+    data:          data-* attributes
+    paginator:     the paginator that renders the pagination tags inside
+-%>
+<%= await paginator.render(async () => { -%>
+  <nav class="pagination" role="navigation" aria-label="pager">
+    <%= currentPage.isFirst() ? null : await paginator.firstPageTag().toString() %>
+    <%= currentPage.isFirst() ? null : await paginator.prevPageTag().toString() %>
+    <% await paginator.eachPage(async (page) => { -%>
+      <% if (page.isDisplayTag()) { -%>
+        <%= await paginator.pageTag(page).toString() %>
+      <% } else if (!page.wasTruncated()) { -%>
+        <%= await paginator.gapTag().toString() %>
+      <% } -%>
+    <% }) -%>
+    <% if (!currentPage.isOutOfRange()) { %>
+      <%= currentPage.isLast() ? null : await paginator.nextPageTag().toString() %>
+      <%= currentPage.isLast() ? null : await paginator.lastPageTag().toString() %>
+    <% } %>
+  </nav>
+<% }) -%>

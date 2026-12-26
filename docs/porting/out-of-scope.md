@@ -181,30 +181,21 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   | `get_multi`, `get_multi_cas`, `set_multi`, `delete_multi`               | keys grouped per server through `Ring`, with the operations issued together                              |
   | `quiet`, `multi`                                                        | the binary quiet opcodes; a `noop` at the end of the block reads and discards the error replies          |
   | `drain_deferred_responses`                                              | reads the replies `quiet` left pending under the `defer_drain` option                                    |
-  | `fetch_with_lock`                                                       | a lock key taken with `add`, on the server that holds the key                                            |
+  | `fetch_with_lock`                                                       | a stub taken with `add` under the key itself                                                             |
   | `get_with_metadata`, `get_multi_with_metadata` and their `_result` pair | the value and cas; `hit_before`, `last_access` and `ttl_remaining` are `null`, as only meta reports them |
   | `with_deadline`                                                         | a timer per request, set to the time the deadline has left, fails the memjs socket when it fires         |
 
 - `fetch_with_lock`, and `vivify_ttl` on `get_with_metadata`, read the key and,
-  on a miss, `add` a lock key (`Base#lockKey`) that lives for `lock_ttl` or
-  `vivify_ttl`. The client whose `add` succeeds reads the key again and, if it
-  is still missing, has won. `fetch_with_lock` deletes the lock key once it has
-  stored the value, and ignores a network error from that delete, as the lock
-  key expires by itself. Six differences from upstream follow:
+  on a miss, `add` an empty stub under it that lives for `lock_ttl` or
+  `vivify_ttl`. The client whose `add` succeeds has won; one whose `add` fails
+  reads the key again. A reserved bitflag marks the stub, as only meta reports
+  that a win was already sent. As upstream, every reader sees the stub as `""`
+  with `miss: false`, and a `set`, `delete` or `delete_multi` of the key ends the
+  race. Three differences from upstream follow:
   - `recache_threshold` and `recache_ttl` are validated but have no effect: the
     binary protocol does not report an item's remaining TTL, so a value is
     regenerated on expiry, not before it.
   - No client is served a stale value: an expired or deleted item is gone.
-  - No stub is stored under the key, so a client that wins or loses the race
-    reads `nil` with `miss: true`, where upstream reads the stub's `""` with
-    `miss: false`.
-  - A `get_with_metadata` caller that wins the race cannot release the lock
-    key, which lives for its `vivify_ttl` even after the caller stores a value.
-  - `delete` and `delete_multi` do not release the race. Upstream they remove
-    the stub with the key, so the next caller wins at once. Here, after a block
-    that raises or a `get_with_metadata` win, callers read `nil` until the lock
-    key's TTL passes, and one with a TTL of 0 stays until a `flush`. Releasing
-    it would add a second request to every `delete`.
   - Under a `namespace`, `fetch_with_lock` stores the value under the key it
     read. Upstream applies the namespace a second time
     (`vendor/dalli/v5.5.0/lib/dalli/client.rb:1115`), so it never reads the
@@ -216,7 +207,13 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   `Dalli::Socket::SSLSocket` have no counterpart, so connecting to a Unix-socket
   server, or with an `ssl_context`, raises `NotImplementedError`.
 - Tombstones (`delete` with `invalidate`) have no emulation: the binary
-  protocol cannot express meta's `I` flag.
+  protocol cannot express meta's `I` flag, nor the `x` flag of `drop_value`,
+  which empties an item and keeps its TTL. The options are validated as
+  upstream. A valid `invalidate` or `drop_value` raises `NotImplementedError`,
+  so that neither silently becomes a plain delete.
+- A request fails once `socket_timeout` passes with no part of a reply to it
+  received and none of it sent. memjs drops a reply whose opaque it does not know,
+  so such bytes do not extend the wait.
 - `Rack::Session::Dalli`
   (`vendor/dalli/v5.5.0/lib/rack/session/dalli.rb`) reads memcached when the
   app first touches the session. A memjs read is async, and rack-session's

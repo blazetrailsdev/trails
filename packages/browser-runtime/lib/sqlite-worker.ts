@@ -439,7 +439,7 @@ async function perform(request: Request): Promise<unknown> {
   }
 }
 
-addEventListener("message", (event: MessageEvent<{ id: number; request: Request }>) => {
+export function receive(event: MessageEvent<{ id: number; request: Request }>): void {
   const { id, request } = event.data;
   const run = queue.then(() => perform(request));
   queue = run.then(answer, () => answer());
@@ -452,4 +452,4 @@ addEventListener("message", (event: MessageEvent<{ id: number; request: Request 
         code: (e as { resultCode?: number } | null)?.resultCode,
       }),
   );
-});
+}

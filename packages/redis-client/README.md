@@ -35,7 +35,7 @@ There is no `then` alias of `with`, because `await` would call it.
 times are in seconds.
 
 `RedisClient.sentinel({ name, sentinels, role })` finds the master or a replica through
-Redis Sentinel. `RedisClient.ring(...nodes)` spreads keys over several servers.
+Redis Sentinel. `await RedisClient.ring(...nodes)` spreads keys over several servers.
 
 ## Commands
 

@@ -25,6 +25,7 @@
   "image-processing",
   "jbuilder",
   "jwt",
+  "kaminari",
   "letter-opener",
   "libxml-ruby",
   "listen",

@@ -236,6 +236,26 @@ export class Encoding {
   }
 
   /**
+   * `Encoding#ascii_compatible?` (`vendor/ruby/v3.3.11/encoding.c:629`
+   * `enc_ascii_compatible_p`): false for a dummy encoding, and for one whose
+   * characters are wider than a byte.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  isAsciiCompatible(): boolean {
+    return !this.isDummy() && !/^UTF-(16|32)[BL]E$/.test(this.name);
+  }
+
+  /**
+   * `rb_enc_to_index` (`vendor/ruby/v3.3.11/encoding.c:191`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  toIndex(): number {
+    return ROWS.findIndex(([name]) => name === this.name);
+  }
+
+  /**
    * @noRailsEquivalent PERMANENT — Ruby core `Encoding#inspect`
    * (`vendor/ruby/v3.3.11/encoding.c:1094` `enc_inspect`).
    */

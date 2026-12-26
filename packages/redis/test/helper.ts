@@ -75,7 +75,7 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
 
   async setup(context: { skip: (note?: string) => never }): Promise<void> {
     this.skip = context.skip;
-    this.redis = await this.init(this._newClient());
+    this.redis = await this.init(await this._newClient());
   }
 
   async teardown(): Promise<void> {
@@ -111,7 +111,7 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
     const opts = options;
     return RedisMock.start(commands, opts, async (port) => {
       const { concurrent: _, ...rest } = opts;
-      const redis = this._newClient({ ...rest, port });
+      const redis = await this._newClient({ ...rest, port });
       try {
         return await block!(redis);
       } finally {
@@ -132,7 +132,7 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
     const opts = options;
     return RedisMock.startWithHandler(handler, opts, async (port) => {
       const { concurrent: _, ...rest } = opts;
-      const redis = this._newClient({ ...rest, port });
+      const redis = await this._newClient({ ...rest, port });
       try {
         return await block!(redis);
       } finally {
@@ -186,7 +186,7 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
   }
 
   async withAcl(block: (username: string, password: string) => unknown): Promise<void> {
-    const admin = this._newClient() as unknown as Redis & {
+    const admin = (await this._newClient()) as unknown as Redis & {
       acl(...args: unknown[]): Promise<unknown>;
     };
     try {
@@ -213,7 +213,7 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
   async withDefaultUserPassword(
     block: (username: string, password: string) => unknown,
   ): Promise<void> {
-    const admin = this._newClient() as unknown as Redis & {
+    const admin = (await this._newClient()) as unknown as Redis & {
       acl(...args: unknown[]): Promise<unknown>;
     };
     try {
@@ -225,7 +225,7 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
     }
   }
 
-  abstract _newClient(options?: RedisOptions): R;
+  abstract _newClient(options?: RedisOptions): R | Promise<R>;
 }
 
 export class Client extends Generic<Redis> {
@@ -311,8 +311,8 @@ export class Distributed extends Generic<RedisDistributed> {
     return { timeout: OPTIONS.timeout, ...options };
   }
 
-  _newClient(options: RedisOptions = {}): RedisDistributed {
-    return new RedisDistributed([...Distributed.NODES], {
+  _newClient(options: RedisOptions = {}): RedisDistributed | Promise<RedisDistributed> {
+    return RedisDistributed.new([...Distributed.NODES], {
       ...this._formatOptions(options),
       protocol: PROTOCOL,
     });
@@ -322,8 +322,8 @@ export class Distributed extends Generic<RedisDistributed> {
 export class DistributedModules extends Distributed {
   static override NODES = Object.freeze([`redis://127.0.0.1:${MODULES_PORT}/${DB}`]);
 
-  override _newClient(options: RedisOptions = {}): RedisDistributed {
-    return new RedisDistributed([...DistributedModules.NODES], {
+  override _newClient(options: RedisOptions = {}): RedisDistributed | Promise<RedisDistributed> {
+    return RedisDistributed.new([...DistributedModules.NODES], {
       ...this._formatOptions(options),
       protocol: PROTOCOL,
     });
