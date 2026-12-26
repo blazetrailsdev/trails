@@ -37,6 +37,24 @@ const ATTRIBUTES = [
 
 const SEVERAL = /^(delegate|include|validates?|validates[A-Z]\w*|(before|after|around)[A-Z]\w*)$/;
 
+const COLUMN_NAMED = ["enum", "hasSecurePassword", "store", "storeAccessor", "serialize"];
+
+const CODE_KEYS = [
+  "afterAdd",
+  "afterRemove",
+  "as",
+  "beforeAdd",
+  "beforeRemove",
+  "dependent",
+  "if",
+  "inverseOf",
+  "on",
+  "source",
+  "through",
+  "to",
+  "unless",
+];
+
 function isOptions(value: unknown): value is Options {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -112,7 +130,10 @@ function severalRows(
   const isLoneBlock = args.length === 1 && isFunction(args[0]);
   const given = args.find(ts.isObjectLiteralExpression);
   const options = isLoneBlock ? {} : deepMerge(inherited, optionsOf(given));
-  let named = args.filter((arg) => !ts.isObjectLiteralExpression(arg) && !isNullish(arg));
+  const flat = args.flatMap((arg) =>
+    ts.isArrayLiteralExpression(arg) ? arg.elements.map(unwrap) : [arg],
+  );
+  let named = flat.filter((arg) => !ts.isObjectLiteralExpression(arg) && !isNullish(arg));
   if (/^validates/.test(macro)) named = named.filter((arg) => !isFunction(arg));
   const names = named.length === 0 ? [NON_LITERAL] : named.map(nameOf);
   return names.map((name) => ({ macro, name, options }));
@@ -173,12 +194,13 @@ function isStatic(member: ts.ClassElement): boolean {
 }
 
 function includedHook(node: ts.Node): (ts.SignatureDeclarationBase & { body?: ts.Node }) | null {
-  if (!ts.isMethodDeclaration(node) && !ts.isPropertyAssignment(node)) return null;
+  const isProperty = ts.isPropertyAssignment(node) || ts.isPropertyDeclaration(node);
+  if (!ts.isMethodDeclaration(node) && !isProperty) return null;
   const { name } = node;
   const key = ts.isComputedPropertyName(name) ? name.expression : name;
   if (!ts.isIdentifier(key) || key.text !== "included") return null;
   if (ts.isMethodDeclaration(node)) return node;
-  return isFunction(node.initializer) ? node.initializer : null;
+  return node.initializer && isFunction(node.initializer) ? node.initializer : null;
 }
 
 export function tsMacros(source: string, file: string): TsMacro[] {
@@ -186,10 +208,18 @@ export function tsMacros(source: string, file: string): TsMacro[] {
   const found: TsMacro[] = [];
   const nothing: Receivers = new Map();
 
+  const visitHook = (node: ts.Node, owner: string): boolean => {
+    const hook = includedHook(node);
+    const name = hook && parameterName(hook);
+    if (hook?.body && name) visit(hook.body, owner, new Map([[name, {}]]));
+    return hook !== null;
+  };
+
   const visitClass = (node: ts.ClassLikeDeclaration, owner: string): void => {
     const receivers = new Map([["this", {}]]);
     for (const member of node.members) {
       if (ts.isClassStaticBlockDeclaration(member)) visit(member.body, owner, receivers);
+      if (isStatic(member) && visitHook(member, owner)) continue;
       if (!ts.isPropertyDeclaration(member) || !member.initializer || !isStatic(member)) continue;
       const isNested = ts.isClassExpression(member.initializer);
       const name = isNested ? (propertyName(member) ?? owner) : owner;
@@ -246,13 +276,7 @@ export function tsMacros(source: string, file: string): TsMacro[] {
   const visit = (node: ts.Node, owner: string, receivers: Receivers): void => {
     if (ts.isClassLike(node)) return visitClass(node, node.name?.text ?? owner);
     if (ts.isCallExpression(node)) return visitCall(node, owner, receivers);
-    const hook = includedHook(node);
-    if (hook) {
-      const name = parameterName(hook);
-      if (name !== null && hook.body) visit(hook.body, owner, new Map([[name, {}]]));
-      return;
-    }
-    if (ts.isFunctionLike(node)) return;
+    if (visitHook(node, owner) || ts.isFunctionLike(node)) return;
     const isModule = ts.isVariableDeclaration(node) && receivers.size === 0;
     const name = isModule && ts.isIdentifier(node.name) ? node.name.text : owner;
     ts.forEachChild(node, (child) => visit(child, name, receivers));
@@ -262,7 +286,9 @@ export function tsMacros(source: string, file: string): TsMacro[] {
 }
 
 function isUnread(value: unknown): boolean {
-  return value === NON_LITERAL || (Array.isArray(value) && value.some(isUnread));
+  const isHeld = (held: unknown): boolean =>
+    isOptions(held) ? Object.values(held).some(isHeld) : isUnread(held);
+  return value === NON_LITERAL || (Array.isArray(value) && value.some(isHeld));
 }
 
 function camelizeKeys(options: Options): Options {
@@ -274,22 +300,29 @@ function camelizeKeys(options: Options): Options {
   );
 }
 
-function comparable({ macro, options }: Pick<TsMacro, "macro" | "options">): Options {
+function labelled({ macro, options }: Pick<TsMacro, "macro" | "options">): Options {
   const { values } = options;
-  const isList = macro === "enum" && Array.isArray(values) && !isUnread(values);
-  if (!isList) return camelizeKeys(options);
-  const mapping = Object.fromEntries(values.map((label, i) => [String(label), i]));
-  return camelizeKeys({ ...options, values: mapping });
+  if (macro !== "enum" || !Array.isArray(values) || isUnread(values)) return options;
+  return { ...options, values: Object.fromEntries(values.map((label, i) => [String(label), i])) };
+}
+
+function camelized(macro: RubyMacro): Options {
+  const options = labelled(macro);
+  const isEnum = macro.macro === "enum" && isOptions(options.values);
+  return { ...camelizeKeys(options), ...(isEnum ? { values: options.values } : {}) };
 }
 
 function isSameSpelling(ruby: string, port: string): boolean {
   return isSameName(ruby, port) || isSameName(ruby, snakeToCamel(port));
 }
 
-function isSameValue(ruby: unknown, port: unknown): boolean {
-  if (typeof ruby === "string" && typeof port === "string") return isSameSpelling(ruby, port);
+function isSameValue(ruby: unknown, port: unknown, isCode: boolean): boolean {
+  if (typeof ruby === "string" && typeof port === "string") {
+    return ruby === port || ((isCode || port.startsWith(":")) && isSameSpelling(ruby, port));
+  }
   if (Array.isArray(ruby) && Array.isArray(port)) {
-    return ruby.length === port.length && ruby.every((value, i) => isSameValue(value, port[i]));
+    const isSame = (value: unknown, i: number) => isSameValue(value, port[i], isCode);
+    return ruby.length === port.length && ruby.every(isSame);
   }
   if (isOptions(ruby) && isOptions(port)) {
     const { mismatched, presenceOnly } = compareOptions(ruby, port);
@@ -315,7 +348,7 @@ function compareOptions(ruby: Options, port: Options, at = "") {
         presenceOnly.push(...nested.presenceOnly);
         continue;
       }
-      if (isSameValue(mine, theirs)) continue;
+      if (isSameValue(mine, theirs, CODE_KEYS.includes(key) && at !== "values.")) continue;
     }
     const [from, to] = [mine, theirs].map((v) => print(v).replaceAll(`"${NON_LITERAL}"`, "…"));
     mismatched.push(`${path}: ${from} → ${to}`);
@@ -326,6 +359,7 @@ function compareOptions(ruby: Options, port: Options, at = "") {
 function isSameMacro(ruby: RubyMacro, port: TsMacro): boolean {
   if (snakeToCamel(ruby.macro) !== port.macro) return false;
   if (ruby.name === NON_LITERAL || port.name === NON_LITERAL) return ruby.name === port.name;
+  if (COLUMN_NAMED.includes(port.macro)) return ruby.name === port.name;
   if (isSameSpelling(ruby.name, port.name)) return true;
   return ruby.name.split("::").at(-1) === port.name.split(".").at(-1);
 }
@@ -358,10 +392,10 @@ export function compareMacros(
   const claimed = new Map<(typeof rows)[number], ReturnType<typeof compareOptions>>();
   for (const isExact of [true, false]) {
     for (const row of rows.filter((r) => !claimed.has(r))) {
-      const options = comparable(row.macro);
+      const options = camelized(row.macro);
       for (const ported of left) {
         if (ported.owner !== owners.get(row.owner) || !isSameMacro(row.macro, ported)) continue;
-        const compared = compareOptions(options, comparable(ported));
+        const compared = compareOptions(options, labelled(ported));
         if (isExact && compared.mismatched.length > 0) continue;
         claimed.set(row, compared);
         left.delete(ported);

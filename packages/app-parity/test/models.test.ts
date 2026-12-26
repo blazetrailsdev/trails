@@ -301,6 +301,91 @@ describe("the model macros of a port", () => {
     ]);
   });
 
+  it("reads a class's static included hook and an array of names", () => {
+    const found = tsMacros(
+      `export class Sluggable {
+         static [included](base: Host): void { base.beforeSave(":x"); }
+         included(base) { base.hasMany("no"); }
+       }
+       export class Taggable { static [included] = (base) => { base.hasMany("tags"); }; }
+       export class Post { static {
+         this.validatesEach(["a", "b"], (r, name, value) => {}, { allowBlank: true });
+       } }`,
+      "post.ts",
+    );
+    expect(found.map(({ owner, macro, name, options }) => [owner, macro, name, options])).toEqual([
+      ["Sluggable", "beforeSave", "x", {}],
+      ["Taggable", "hasMany", "tags", {}],
+      ["Post", "validatesEach", "a", { allowBlank: true }],
+      ["Post", "validatesEach", "b", { allowBlank: true }],
+    ]);
+  });
+
+  it("folds the casing of code, but not of port keys or data", () => {
+    const compare = (macro: string, name: string, options: object, port: string) => {
+      const row = { macro, name, options: { ...options }, line: 1 };
+      const found = tsMacros(`class Post { static { this.${port}; } }`, "post.ts");
+      const [{ status, detail, presenceOnly }] = compareMacros({ Post: [row] }, found).items;
+      return detail ?? presenceOnly ?? status;
+    };
+    const through = { through: "blog_posts", dependent: "delete_all" };
+    expect(
+      compare(
+        "has_many",
+        "tag_links",
+        through,
+        `hasMany("tagLinks", { through: "blogPosts", dependent: "deleteAll" })`,
+      ),
+    ).toBe("matched");
+    expect(
+      compare("has_many", "x", { inverse_of: "post" }, `hasMany("x", { inverse_of: "post" })`),
+    ).toBe('inverseOf: "post" → none; inverse_of: none → "post"');
+    expect(
+      compare(
+        "has_many",
+        "x",
+        { foreign_key: "user_id" },
+        `hasMany("x", { foreignKey: "userId" })`,
+      ),
+    ).toBe('foreignKey: "user_id" → "userId"');
+    expect(
+      compare(
+        "validates",
+        "x",
+        { inclusion: { in: ["in_progress"] } },
+        `validates("x", { inclusion: { in: ["inProgress"] } })`,
+      ),
+    ).toBe('inclusion.in: ["in_progress"] → ["inProgress"]');
+    expect(
+      compare(
+        "validates",
+        "x",
+        { comparison: { less_than: "ends_on" } },
+        `validates("x", { comparison: { lessThan: ":endsOn" } })`,
+      ),
+    ).toBe("matched");
+    expect(
+      compare("enum", "status", { values: ["in_progress"] }, `enum("status", ["inProgress"])`),
+    ).toBe("values.in_progress: 0 → none; values.inProgress: none → 0");
+    expect(
+      compare(
+        "enum",
+        "last_read",
+        { values: ["in_progress"] },
+        `enum("last_read", { in_progress: 0 })`,
+      ),
+    ).toBe("matched");
+    expect(compare("enum", "last_read", { values: [] }, `enum("lastRead", [])`)).toBe("missing");
+    expect(
+      compare(
+        "validates",
+        "x",
+        { a: [{ b: NON_LITERAL }] },
+        `validates("x", { a: [{ b: () => 1 }] })`,
+      ),
+    ).toEqual(["a"]);
+  });
+
   it("reports missing, extra and mismatched macros, and what it compared by presence", () => {
     const row = (macro: string, name: string, options = {}): RubyMacro => ({
       macro,
