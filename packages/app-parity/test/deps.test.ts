@@ -1,0 +1,107 @@
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { classifyGems, compareGems, loadGemRegistry, parseLockfile } from "../lib/deps.js";
+
+const ROOT = path.join(import.meta.dirname, "../../..");
+const RAILS = path.join(import.meta.dirname, "fixtures/rails");
+const CAMPFIRE = path.join(ROOT, "vendor/campfire/v1.5.13");
+const WRITEBOOK = path.join(ROOT, "vendor/writebook/v1.2.9");
+
+describe("deps", () => {
+  it("reads GIT, PATH and GEM specs once per gem, and the direct dependencies", async () => {
+    const { gems, direct } = parseLockfile(
+      await readFile(path.join(RAILS, "Gemfile.lock"), "utf8"),
+    );
+    expect([...direct]).toEqual(["billing", "nokogiri", "puma", "rails", "widget"]);
+    expect(Object.fromEntries(gems)).toMatchObject({
+      billing: { version: "0.1.0", requires: [] },
+      nokogiri: { version: "1.18.2", requires: ["racc"] },
+      widget: { version: "0.2.0", requires: ["widget-core"] },
+    });
+    expect(gems.size).toBe(8);
+  });
+
+  it("classifies every gem, the direct ones first", async () => {
+    const rows = await compareGems(RAILS);
+    expect(rows.map((r) => [r.gem, r.direct, r.status])).toEqual([
+      ["billing", true, "unported"],
+      ["nokogiri", true, "ported"],
+      ["puma", true, "not-needed"],
+      ["rails", true, "framework"],
+      ["widget", true, "unported"],
+      ["nio4r", false, "not-needed"],
+      ["racc", false, "ported"],
+      ["widget-core", false, "unported"],
+    ]);
+  });
+
+  it("reports drift on a major or minor difference only", () => {
+    const drift = (locked: string, version: string | null) =>
+      classifyGems(parseLockfile(`GEM\n  specs:\n    a (${locked})\n\nDEPENDENCIES\n  a\n`), {
+        ported: { a: { package: "@blazetrails/a", version } },
+        notNeeded: {},
+      })[0].drift;
+    expect(drift("1.2.3", "1.2.9")).toBe(false);
+    expect(drift("1.3.0", "1.2.9")).toBe(true);
+    expect(drift("2.2.3", "1.2.3")).toBe(true);
+    expect(drift("1.2.3", null)).toBe(false);
+  });
+
+  it("keeps a direct dependency the lockfile resolved no spec for", () => {
+    const lockfile = parseLockfile("DEPENDENCIES\n  toString\n");
+    expect(classifyGems(lockfile, { ported: {}, notNeeded: {} })).toMatchObject([
+      { gem: "toString", version: null, direct: true, status: "unported" },
+    ]);
+  });
+
+  it("fails without a Gemfile.lock", async () => {
+    await expect(compareGems(import.meta.dirname)).rejects.toThrow("the deps surface needs");
+  });
+
+  it("has no blocker for any gem `rails new` can add but trilogy", async () => {
+    const gems =
+      "bcrypt bootsnap brakeman bundler-audit capybara cssbundling-rails dartsass-rails debug image_processing importmap-rails jbuilder jsbundling-rails kamal mysql2 pg propshaft puma rack-cors rails redis rubocop-rails-omakase selenium-webdriver solid_cable solid_cache solid_queue sqlite3 stimulus-rails tailwindcss-rails thruster turbo-rails tzinfo-data web-console".split(
+        " ",
+      );
+    const rows = classifyGems({ gems: new Map(), direct: new Set(gems) }, await loadGemRegistry());
+    expect(rows.filter((r) => r.status === "unported")).toEqual([]);
+  });
+
+  it("has a current gem registry", () => {
+    execFileSync("node", [path.join(ROOT, "scripts/gem-registry.mjs"), "--check"]);
+  });
+
+  it("names a gem once, and only packages that exist", async () => {
+    const { ported, notNeeded } = await loadGemRegistry();
+    expect(Object.keys(notNeeded).filter((gem) => Object.hasOwn(ported, gem))).toEqual([]);
+    const packages = (await readdir(path.join(ROOT, "packages"))).map((p) => `@blazetrails/${p}`);
+    const used = Object.values(notNeeded).flatMap(({ use }) =>
+      use?.startsWith("@blazetrails/") ? [use] : [],
+    );
+    expect(used.filter((name) => !packages.includes(name))).toEqual([]);
+  });
+
+  it.runIf(existsSync(CAMPFIRE))("covers Campfire's lockfile", async () => {
+    const rows = await compareGems(CAMPFIRE);
+    const status = Object.fromEntries(rows.map((r) => [r.gem, r.status]));
+    const ported =
+      "addressable geared_pagination jwt web-push rails_autolink useragent platform_agent surfguard lexxy rqrcode jbuilder";
+    for (const gem of ported.split(" ")) {
+      expect([gem, status[gem]]).toEqual([gem, "ported"]);
+    }
+    expect(rows.filter((r) => r.status === "unported").map((r) => r.gem)).toEqual(["kredis"]);
+    expect(rows.filter((r) => r.unpublished).map((r) => r.gem)).toEqual([
+      "platform_agent",
+      "surfguard",
+    ]);
+  });
+
+  it.runIf(existsSync(WRITEBOOK))("covers Writebook's lockfile", async () => {
+    const rows = await compareGems(WRITEBOOK);
+    expect(rows.filter((r) => r.direct && r.status === "unported")).toEqual([]);
+    expect(rows.find((r) => r.gem === "rails")).toMatchObject({ status: "framework", drift: true });
+  });
+});

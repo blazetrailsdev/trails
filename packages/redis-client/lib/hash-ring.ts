@@ -1,6 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { unpack1 } from "@blazetrails/ruby-compat/array";
 import { Digest } from "@blazetrails/ruby-compat/digest";
+import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { RedisClient } from "./redis-client.js";
@@ -8,7 +9,11 @@ import { RedisClient } from "./redis-client.js";
 /** @noRailsEquivalent PERMANENT */
 export interface HashRingNode {
   readonly id: string | null;
-  readonly config: { readonly serverUrl: string };
+  readonly config: {
+    readonly serverUrl: string;
+    readonly serverKey: unknown;
+    isResolved(): boolean;
+  };
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -46,7 +51,19 @@ export class HashRing<N extends HashRingNode = HashRingNode> {
   /** @internal */
   private _sortedKeys: number[];
 
-  constructor(
+  static new<N extends HashRingNode>(
+    nodes: N[] = [],
+    options: HashRingOptions = {},
+  ): HashRing<N> | Promise<HashRing<N>> {
+    const unresolved = nodes.find((node) => node.id == null && !node.config.isResolved());
+    if (unresolved === undefined) {
+      return rbClassNewInstance(this as unknown as { prototype: HashRing<N> }, nodes, options);
+    }
+    return Promise.resolve(unresolved.config.serverKey).then(() => this.new(nodes, options));
+  }
+
+  /** @inventedArm if — PERMANENT */
+  protected constructor(
     nodes: N[] = [],
     { replicas = HashRing.POINTS_PER_SERVER, digest = new.target.digest }: HashRingOptions = {},
   ) {

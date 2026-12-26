@@ -754,6 +754,20 @@ describe("rbFSend", () => {
     expect(rbFSend(1, ":!=", 1)).toBe(false);
   });
 
+  it("answers respond_to? for an operator on the receivers it is sent to", () => {
+    for (const recv of [1, 1n, 1.5, "a", Uint8Array.of(97), new Date(0), new Rational(1, 2)]) {
+      for (const op of [">", ">=", "<", "<=", "==", "!="]) {
+        expect(rbObjRespondTo(recv, op)).toBe(true);
+      }
+    }
+    for (const recv of [null, true, [1], { a: 1 }, new Req()]) {
+      expect(rbObjRespondTo(recv, ">")).toBe(false);
+      expect(rbObjRespondTo(recv, "==")).toBe(true);
+    }
+    expect(rbObjRespondTo([1], "+")).toBe(true);
+    expect(rbObjRespondTo(null, "+")).toBe(false);
+  });
+
   it("raises ArgumentError for an ordering operator <=> cannot place", () => {
     expect(() => rbFSend(1, ">", "a")).toThrow(ArgumentError);
     expect(() => rbFSend(1, ">", "a")).toThrow("comparison of Integer with String failed");

@@ -702,9 +702,11 @@ export class RedisClient {
     return new RedisClient.SentinelConfig({ clientImplementation: this, ...kwargs });
   }
 
-  static ring<N extends HashRingNode>(...clients: (N | N[] | HashRingOptions)[]): HashRing<N> {
+  static ring<N extends HashRingNode>(
+    ...clients: (N | N[] | HashRingOptions)[]
+  ): HashRing<N> | Promise<HashRing<N>> {
     const [nodes, options] = rbScanArgs<HashRingOptions>(clients);
-    return new RedisClient.HashRing((nodes as (N | N[])[]).flat() as N[], options);
+    return RedisClient.HashRing.new((nodes as (N | N[])[]).flat() as N[], options);
   }
 
   static register(middleware: object): void {
@@ -1325,7 +1327,10 @@ export class RedisClient {
     return pause == null || pause === false || RedisClient.now() + pause < this._deadline;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm loop — PERMANENT
+   */
   private async connect(): Promise<void> {
     try {
       this._pid = RedisClient.PIDCache.pid;
@@ -1400,6 +1405,7 @@ export class RedisClient {
         this._rawConnection?.close();
 
         if (error.command?.[0] === "HELLO" && /ERR unknown command/.test(error.message)) {
+          while (!this.config.isResolved()) await this.config.serverKey;
           throw new UnsupportedServer(
             `redis-client requires Redis 6+ with HELLO command available (${this.config.serverUrl})`,
             { cause: error },

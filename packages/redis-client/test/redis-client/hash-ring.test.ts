@@ -12,13 +12,13 @@ describe("RedisClient", () => {
     const newClient = (overrides: ConfigOptions): Pooled =>
       RedisClient.config({ ...tcpConfig(), ...overrides }).newPool();
 
-    beforeEach(() => {
+    beforeEach(async () => {
       nodes = [
         newClient({ db: 1, id: "cache-1" }),
         newClient({ db: 2, id: "cache-2" }),
         newClient({ db: 3, id: "cache-3" }),
       ];
-      ring = RedisClient.ring(nodes);
+      ring = await RedisClient.ring(nodes);
     });
 
     it("node for", () => {
@@ -29,8 +29,8 @@ describe("RedisClient", () => {
       expect(nodes[0].nodeFor("baz")).toBe(nodes[0]);
     });
 
-    it("custom digest", () => {
-      ring = RedisClient.ring(nodes, { digest: Digest.SHA1 });
+    it("custom digest", async () => {
+      ring = await RedisClient.ring(nodes, { digest: Digest.SHA1 });
 
       expect(ring.nodeFor("foo")).toBe(nodes[0]);
       expect(ring.nodeFor("bar")).toBe(nodes[2]);

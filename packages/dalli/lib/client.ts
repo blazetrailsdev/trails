@@ -965,9 +965,6 @@ export class Client {
     const callerKey = this._keyManager.keyWithoutNamespace(key);
     const newVal = await block();
     await this.set(callerKey, newVal, this.ttlOrDefault(ttl), reqOptions);
-    await server.request("delete", server.lockKey(key), 0).catch((e: unknown) => {
-      if (!(e instanceof NetworkError)) throw e;
-    });
     return newVal;
   }
 

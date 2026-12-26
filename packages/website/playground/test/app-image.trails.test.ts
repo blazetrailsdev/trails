@@ -18,7 +18,7 @@ import {
   freshen,
   writeBack,
 } from "@blazetrails/browser-runtime/app-image.ts";
-import { openSqlite } from "@blazetrails/browser-runtime/expo-sqlite-opfs.ts";
+import { appsClient, openSqlite } from "@blazetrails/browser-runtime/expo-sqlite-opfs.ts";
 import { ImageDatabaseTasks } from "@blazetrails/browser-runtime/image-database-tasks.ts";
 import { VirtualFs } from "@blazetrails/browser-runtime/vfs.ts";
 
@@ -123,6 +123,55 @@ describe("fetchImage", () => {
     await vi.runAllTimersAsync();
     expect((await opened).storage).toBe("opfs");
     expect(started).toBe(3);
+  });
+
+  function stubDroppedImports(drops: number) {
+    const workers: { terminate: ReturnType<typeof vi.fn> }[] = [];
+    class DroppedImportWorker {
+      onmessage: ((event: { data: unknown }) => void) | null = null;
+      terminate = vi.fn(() => (this.onmessage = null));
+      attempt = workers.push(this);
+      postMessage({ id }: { id: number }) {
+        const error =
+          this.attempt <= drops
+            ? "error loading dynamically imported module: http://localhost/lib/sqlite-worker.ts"
+            : undefined;
+        setTimeout(() => this.onmessage?.({ data: { id, error } }));
+      }
+    }
+    vi.stubGlobal("Worker", DroppedImportWorker);
+    vi.stubGlobal("navigator", { storage: { getDirectory: async () => ({}) } });
+    vi.stubGlobal("addEventListener", vi.fn());
+    return workers;
+  }
+
+  it("starts the SQLite worker again when the browser drops a module it imports", async () => {
+    const workers = stubDroppedImports(2);
+    const opened = openSqlite("blog", url, true, null, { blog: "Blog" });
+    await vi.runAllTimersAsync();
+    expect((await opened).storage).toBe("opfs");
+    expect(workers.length).toBe(3);
+  });
+
+  it("stops openSqlite when the browser keeps dropping a module the worker imports", async () => {
+    const workers = stubDroppedImports(3);
+    const opened = expect(openSqlite("blog", url, true, null, { blog: "Blog" })).rejects.toThrow(
+      "error loading dynamically imported module",
+    );
+    await vi.runAllTimersAsync();
+    await opened;
+    expect(workers.length).toBe(3);
+  });
+
+  it("starts the apps worker again, once for all the requests that the drop failed", async () => {
+    const workers = stubDroppedImports(1);
+    const ask = appsClient({ blog: "Blog" });
+    const asked = Promise.all([ask({ op: "apps" }), ask({ op: "remove", id: "blog" })]);
+    await vi.runAllTimersAsync();
+    await asked;
+    expect(workers.length).toBe(2);
+    expect(workers[0].terminate).toHaveBeenCalled();
+    expect(workers[1].terminate).not.toHaveBeenCalled();
   });
 });
 

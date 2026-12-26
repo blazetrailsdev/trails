@@ -253,7 +253,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedTransactions", () => {
     errorClass: new (message: string) => Error,
     { nested = false } = {},
   ): Promise<void> {
-    const redis = new RedisDistributed(
+    const redis = await RedisDistributed.new(
       [`redis://127.0.0.1:${PORT}/14`, ...NODES],
       t._formatOptions({ protocol: PROTOCOL }),
     );

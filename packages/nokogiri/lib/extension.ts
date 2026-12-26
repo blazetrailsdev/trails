@@ -111,6 +111,23 @@ function xmlParseCharEncoding(name: string): number {
   return withCStrings(cFunctions.xmlParseCharEncoding, name);
 }
 
+function xmlParseInNodeContext(
+  node: number,
+  data: string | Uint8Array,
+  options: number,
+): [error: number, list: number] {
+  const lst = allocCStringArray([]);
+  try {
+    const error = withBuffer(
+      (cData, datalen) => cFunctions.xmlParseInNodeContext(node, cData, datalen, options, lst),
+      data,
+    );
+    return [error, getValue(lst, "*")];
+  } finally {
+    free(lst);
+  }
+}
+
 function xmlSwitchEncodingName(ctxt: number, encoding: string): number {
   return withCStrings((cEncoding) => cFunctions.xmlSwitchEncodingName(ctxt, cEncoding), encoding);
 }
@@ -353,6 +370,8 @@ const HtmlElemDescStruct: LibXml2["HtmlElemDescStruct"] = {
 
 const XmlTreeCommonStruct = {
   ...cFunctions.XmlTreeCommonStruct,
+  setChildren: (ptr: number, children: number): void => setValue(ptr + 12, children, "*"),
+  setParent: (ptr: number, parent: number): void => setValue(ptr + 20, parent, "*"),
   setNext: (ptr: number, next: number): void => setValue(ptr + 24, next, "*"),
   setPrev: (ptr: number, prev: number): void => setValue(ptr + 28, prev, "*"),
 };
@@ -490,6 +509,7 @@ Nokogiri.LibXml2 = {
   xmlNodeSetName,
   xmlParseCharEncoding,
   xmlParseChunk,
+  xmlParseInNodeContext,
   xmlReadIO,
   xmlSplitQName2,
   xmlStrdup,

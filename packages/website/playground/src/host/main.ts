@@ -1280,7 +1280,7 @@ addEventListener("message", (event: MessageEvent) => {
         bootAttempt++;
         log(
           "warn",
-          `The browser dropped a module request. Starting the app again (attempt ${bootAttempt} of ${BOOT_ATTEMPTS}).`,
+          `The browser dropped a request. Starting the app again (attempt ${bootAttempt} of ${BOOT_ATTEMPTS}).`,
         );
         retryTimer = setTimeout(restart, 1000, true);
         break;

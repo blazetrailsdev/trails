@@ -415,7 +415,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
   }
 
   /** @internal */
-  protected static banner(): string {
+  protected static banner(): string | Promise<string> {
     const namespace = this.namespace().replace(/^trails:/, "");
     const usage = this.arguments()
       .map((argument) => argument.usage())

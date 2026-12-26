@@ -275,6 +275,13 @@ rotp is no dependency of Rails; `packages/rotp` ports it whole, command line
 tool included, and RFC 0419 (`devise-two-factor-gem-port`) is its pin's
 authority. It is pinned at **`v6.4.0`**, the newest release.
 
+## `vendor/kaminari/` — the Kaminari anchor
+
+RFC 0283 (`pagy-kaminari-port`) ports Kaminari **1.3.3** to `packages/kaminari`. The
+repository holds four gems (`kaminari-core`, `kaminari-activerecord`, `kaminari-actionview`
+and the `kaminari` umbrella), and the one package is all of them. Their tests are in
+`kaminari-core/test`.
+
 ## `vendor/state-machines/` — the state_machines anchor
 
 RFC 0432 (`state-machines-gem-port`) ports the state_machines family, and is its pins'

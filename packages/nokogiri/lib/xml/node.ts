@@ -45,8 +45,12 @@ import {
 import { ClassResolver } from "../class-resolver.js";
 import * as Parse5 from "./node/parse5.js";
 import { isParse5Node } from "./node/parse5.js";
-import { nokoIoWrite } from "../readable.js";
+import { nokoIoWrite, type Readable } from "../readable.js";
 import { usesLibxml } from "../version/info.js";
+
+const XML_ERR_OK = 0;
+const XML_ERR_INTERNAL_ERROR = 1;
+const XML_ERR_NO_MEMORY = 2;
 
 export interface Node {
   css(...args: unknown[]): NodeSet;
@@ -164,6 +168,13 @@ export class Node {
     if (other == null) return false;
     if (!(typeof other === "object" && "pointerId" in other)) return false;
     return this.pointerId === (other as Node).pointerId;
+  }
+
+  compareTo(other: unknown): number | null {
+    if (!(other instanceof Node)) return null;
+    if (!(this.document as Document).equals(other.document)) return null;
+
+    return this.compare(other);
   }
 
   decorateBang(): void {
@@ -297,6 +308,14 @@ export class Node {
     if (!sibling) return null;
 
     return nokoXmlNodeWrap(null, sibling, this.document);
+  }
+
+  get child(): Node | null {
+    if (isParse5Node(this._node)) return Parse5.child.call(this);
+    const child = Nokogiri.LibXml2!.XmlTreeCommonStruct.children(this.pointerId);
+    if (!child) return null;
+
+    return nokoXmlNodeWrap(null, child, this.document);
   }
 
   get next(): Node | null {
@@ -819,6 +838,43 @@ export class Node {
     )(this.document as Document, tags, this);
   }
 
+  parse(
+    stringOrIo: string | Uint8Array | Readable,
+    options: ParseOptions | number | null = null,
+    block?: (options: ParseOptions) => void,
+  ): NodeSet {
+    const document = this.document as Document;
+    if (!this.isElement() && !this.isDocument() && (!this.parent || this.parent.isFragment())) {
+      return document.parse(stringOrIo, options);
+    }
+
+    options ??= document.isHtml() ? XML.ParseOptions.DEFAULT_HTML : XML.ParseOptions.DEFAULT_XML;
+    if (typeof options === "number") options = new XML.ParseOptions(options);
+    if (block !== undefined) block(options);
+
+    const contents = (
+      rbObjRespondTo(stringOrIo, "read") ? (stringOrIo as Readable).read() : stringOrIo
+    ) as string | Uint8Array;
+
+    if (contents.length === 0) return new NodeSet(document);
+
+    const errorCount = document.errors.length;
+    let nodeSet = this.inContext(contents, options.toI());
+
+    if (document.errors.length > errorCount) {
+      if (!options.isRecover()) throw document.errors[errorCount];
+
+      if (nodeSet.isEmpty()) {
+        const fragment = (
+          document.relatedClass("DocumentFragment") as typeof DocumentFragment
+        ).parse(contents);
+        nodeSet = fragment.children;
+      }
+    }
+
+    return nodeSet;
+  }
+
   toString(): string {
     return (this.document as Node).isXml() ? this.toXml() : this.toHtml();
   }
@@ -1062,6 +1118,77 @@ export class Node {
     if (isParse5Node(this._node)) return Parse5.replaceNode.call(this, node);
     reparentNodeWith(this, node, xmlReplaceNodeWrapper);
     nokoXmlDocumentPinNode(this.pointerId, this.document);
+  }
+
+  /** @internal */
+  private compare(other: Node): number {
+    if (isParse5Node(this._node)) return Parse5.cmpNodes();
+    return Nokogiri.LibXml2!.xmlXPathCmpNodes(other.pointerId, this.pointerId);
+  }
+
+  /** @internal */
+  private inContext(str: string | Uint8Array, options: number): NodeSet {
+    if (isParse5Node(this._node)) return Parse5.parseInNodeContext();
+    const libxml = Nokogiri.LibXml2!;
+    const { XmlTreeCommonStruct } = libxml;
+    const node = this.pointerId;
+    const cDoc = XmlTreeCommonStruct.doc(node);
+
+    const doc = this.document as Document;
+    const err = doc.errors;
+    const docIsEmpty = !XmlTreeCommonStruct.children(cDoc);
+    const nodeChildren = XmlTreeCommonStruct.children(node);
+    const docChildren = XmlTreeCommonStruct.children(cDoc);
+
+    const handlerState = { userData: 0, handler: 0 };
+    nokoStructuredErrorFuncSaveAndSet(handlerState, err, nokoErrorArrayPusher);
+
+    const [error, lst] = libxml.xmlParseInNodeContext(node, str, options);
+
+    if (error !== XML_ERR_OK) {
+      XmlTreeCommonStruct.setChildren(cDoc, docChildren);
+      XmlTreeCommonStruct.setChildren(node, nodeChildren);
+    }
+
+    let childIter = XmlTreeCommonStruct.children(cDoc);
+    while (childIter) {
+      XmlTreeCommonStruct.setParent(childIter, cDoc);
+      childIter = XmlTreeCommonStruct.next(childIter);
+    }
+
+    nokoStructuredErrorFuncRestore(handlerState);
+
+    if (error !== XML_ERR_OK && docIsEmpty && XmlTreeCommonStruct.children(cDoc)) {
+      childIter = node;
+      while (XmlTreeCommonStruct.parent(childIter)) {
+        childIter = XmlTreeCommonStruct.parent(childIter);
+      }
+
+      if (XmlTreeCommonStruct.type(childIter) === Node.DOCUMENT_FRAG_NODE) {
+        XmlTreeCommonStruct.setChildren(cDoc, 0);
+      }
+    }
+
+    switch (error) {
+      case XML_ERR_INTERNAL_ERROR:
+      case XML_ERR_NO_MEMORY:
+        throw new RuntimeError(`error parsing fragment (${error})`);
+      default:
+        break;
+    }
+
+    const set: Node[] = [];
+
+    let list = lst;
+    while (list) {
+      const tmp = XmlTreeCommonStruct.next(list);
+      XmlTreeCommonStruct.setNext(list, 0);
+      set.push(nokoXmlNodeWrap(null, list, doc));
+      nokoXmlDocumentPinNode(list, doc);
+      list = tmp;
+    }
+
+    return nokoXmlNodeSetWrap(set as Html5Node[], doc);
   }
 
   /** @internal */

@@ -95,6 +95,35 @@ describe("trails-parity", () => {
     await expect(main(await app(), ["--level"])).rejects.toThrow("unknown level ; known: schema");
   });
 
+  it("reports the gems when deps is named", async () => {
+    const lines = captured();
+    await main(await app(), ["deps", "--missing"]);
+    expect(lines.splice(0)).toEqual([
+      "port deps: 5/8 gems covered (2 ported, 1 framework, 2 not needed, 3 unported), 2 blocker(s), 1 drifted",
+      "  blocker: billing 0.1.0 is not ported",
+      "  blocker: widget 0.2.0 is not ported",
+      "  unported: widget-core 0.1.0",
+      expect.stringMatching(/^ {2}drift: nokogiri 1\.18\.2, .* as @blazetrails\/nokogiri$/),
+      "  not needed: puma 7.2.2, web server (@blazetrails/rackup)",
+    ]);
+    await main(await app(), ["deps", "--json"]);
+    const report = JSON.parse(lines.splice(0)[0]) as Report;
+    expect(Object.keys(report.levels)).toEqual(["gems"]);
+    expect(report.deps).toHaveLength(8);
+    const levels = resolveLevels({ gems: { disabled: { reason: "later" } } });
+    await main({ ...(await app()), levels }, ["deps"]);
+    expect(lines).toEqual(["port gems: disabled (later), 0 excluded"]);
+  });
+
+  it.runIf(hasRuby)("reports the gems by default only when the config lists deps", async () => {
+    const lines = captured();
+    const surfaces = ["api", "tests", "deps"] as const;
+    await main({ ...(await app()), surfaces }, []);
+    expect(lines.splice(0)).toContainEqual(expect.stringContaining("port deps: 5/8"));
+    await main({ ...(await app()), surfaces }, ["--level", "models"]);
+    expect(lines.filter((l) => l.startsWith("port "))).toHaveLength(1);
+  });
+
   it.runIf(hasRuby)("fails when two levels claim a file that has no items", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "app-parity-"));
     try {

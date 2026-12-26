@@ -1,0 +1,70 @@
+{
+  "name": "@blazetrails/kaminari",
+  "version": "0.1.0-alpha0.19",
+  "description": "Scope and engine based pagination for Trails, mirroring the kaminari gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/kaminari"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/kaminari#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    ".trails",
+    "app",
+    "config",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc && pnpm build:templates",
+    "build:templates": "rm -rf dist/.trails .trails && trails-tsc-views build --views app/views --in-place && node -e \"require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\\\.ts$/.test(source) })\" && trails-tsc-views build-templates dist/generators"
+  },
+  "dependencies": {
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/arel": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/jsdom": "28.0.1",
+    "@types/node": "26.6.12",
+    "jsdom": "29.1.1"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "kaminari",
+      "ref": "v1.3.3",
+      "sha": "e3d7834dbafef40ad48935e0623aec2ca93eb7d8"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

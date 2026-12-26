@@ -17,13 +17,10 @@ describe("Nokogiri::ClassResolver", () => {
   });
 
   describe("Nokogiri::XML::Builder", () => {
-    // BLOCKED: nokogiri-html4-html5-builder
-    it.skip("finds the right things", () => {
+    it("finds the right things", () => {
       expect(new XML.Builder().relatedClass("Document")).toBe(XML.Document);
       expect(new HTML4.Builder().relatedClass("Document")).toBe(HTML4.Document);
-      expect(new (HTML5 as unknown as Namespace).Builder().relatedClass("Document")).toBe(
-        HTML5.Document,
-      );
+      expect(new HTML5.Builder().relatedClass("Document")).toBe(HTML5.Document);
     });
   });
 

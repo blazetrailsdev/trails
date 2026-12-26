@@ -34,6 +34,9 @@ describe("CacheResult adapter methods", () => {
 
       // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — only the meta `h`, `l` and `t` flags report these values.
       it.skip("passes through return_hit_status/return_last_access/return_ttl_remaining", () => {});
+
+      // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — a tombstone is the meta `I` flag.
+      it.skip("reports a tombstoned item as stale rather than missing", () => {});
     });
 
     describe("#get_multi_with_metadata_result", () => {
@@ -51,6 +54,9 @@ describe("CacheResult adapter methods", () => {
           expect(results.has("absent")).toBeFalsy();
         });
       });
+
+      // PERMANENT-SKIP: docs/porting/out-of-scope.md, "dalli's wire layer is memjs" — a tombstone is the meta `I` flag.
+      it.skip("reports a tombstoned item as stale rather than missing", () => {});
 
       it("returns an empty hash for no keys", async () => {
         await memcachedPersistent({}, async (dc) => {

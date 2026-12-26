@@ -1,0 +1,167 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://blazetrails.dev/schemas/parity-stats.v1.json",
+  "title": "parity-stats.v1.json",
+  "description": "What the stats sync reads of one comparison (RFC 0423 § \"What parity-stats.v1.json holds\"). Mirrors `ParityStats` in parity-stats.ts.",
+  "definitions": {
+    "gateCoverage": {
+      "type": "object",
+      "required": ["packages", "enrollment", "enrollmentHash"],
+      "properties": {
+        "packages": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+        "enrollment": { "enum": ["compareApi", "compareTests", "sources"] },
+        "enrollmentHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "apiGate": {
+      "type": "object",
+      "required": ["packages"],
+      "properties": {
+        "packages": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["matched", "total", "percent", "misplaced", "missing"],
+            "properties": {
+              "matched": { "type": "integer" },
+              "total": { "type": "integer" },
+              "percent": { "type": "number" },
+              "misplaced": { "type": "integer" },
+              "missing": { "type": "integer" }
+            }
+          }
+        }
+      }
+    },
+    "callGate": {
+      "type": "object",
+      "required": ["total"],
+      "properties": {
+        "total": {
+          "type": ["object", "null"],
+          "required": ["matched", "total", "percent", "mismatched"],
+          "properties": {
+            "matched": { "type": "integer" },
+            "total": { "type": "integer" },
+            "percent": { "type": "number" },
+            "mismatched": { "type": "integer" }
+          }
+        }
+      }
+    }
+  },
+  "type": "object",
+  "required": ["version", "sha", "coverage", "gates"],
+  "properties": {
+    "version": { "const": 1 },
+    "sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "coverage": {
+      "type": "object",
+      "required": ["scope", "packages", "excluded", "gates"],
+      "properties": {
+        "scope": { "enum": ["full", "scoped", "changed"] },
+        "packages": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["package", "reason"],
+            "properties": {
+              "package": { "type": "string" },
+              "reason": { "enum": ["not-enrolled", "out-of-scope", "ts-only", "exempt"] }
+            }
+          }
+        },
+        "gates": {
+          "type": "object",
+          "required": [
+            "parity:api",
+            "parity:api:privates",
+            "parity:api:calls",
+            "parity:api:calls:args",
+            "parity:test"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "parity:api": { "$ref": "#/definitions/gateCoverage" },
+            "parity:api:privates": { "$ref": "#/definitions/gateCoverage" },
+            "parity:api:calls": { "$ref": "#/definitions/gateCoverage" },
+            "parity:api:calls:args": { "$ref": "#/definitions/gateCoverage" },
+            "parity:test": { "$ref": "#/definitions/gateCoverage" },
+            "parity:api:pins:ledger": { "$ref": "#/definitions/gateCoverage" }
+          }
+        }
+      }
+    },
+    "gates": {
+      "type": "object",
+      "required": [
+        "parity:api",
+        "parity:api:privates",
+        "parity:api:calls",
+        "parity:api:calls:args",
+        "parity:test"
+      ],
+      "properties": {
+        "parity:api": { "$ref": "#/definitions/apiGate" },
+        "parity:api:privates": { "$ref": "#/definitions/apiGate" },
+        "parity:api:calls": { "$ref": "#/definitions/callGate" },
+        "parity:api:calls:args": { "$ref": "#/definitions/callGate" },
+        "parity:test": {
+          "type": "object",
+          "required": ["packages"],
+          "properties": {
+            "packages": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "required": [
+                  "matched",
+                  "total",
+                  "percent",
+                  "skipped",
+                  "filesMapped",
+                  "filesTotal",
+                  "misplaced",
+                  "assertionCountMismatch",
+                  "assertionKindMismatch"
+                ],
+                "properties": {
+                  "matched": { "type": "integer" },
+                  "total": { "type": "integer" },
+                  "percent": { "type": "number" },
+                  "skipped": { "type": "integer" },
+                  "filesMapped": { "type": "integer" },
+                  "filesTotal": { "type": "integer" },
+                  "misplaced": { "type": "integer" },
+                  "assertionCountMismatch": { "type": "integer" },
+                  "assertionKindMismatch": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "parity:api:pins:ledger": {
+          "type": "object",
+          "required": ["rows"],
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["source", "package", "kind", "rows"],
+                "properties": {
+                  "source": { "type": "string" },
+                  "package": { "type": "string" },
+                  "kind": { "type": "string" },
+                  "rows": { "type": "integer" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

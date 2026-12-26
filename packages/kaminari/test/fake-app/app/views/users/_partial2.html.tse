@@ -1,0 +1,1 @@
+<% throw new Error("_partial2.html.tse rendered!") %>

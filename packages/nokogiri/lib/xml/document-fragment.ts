@@ -1,3 +1,4 @@
+import { b } from "@blazetrails/ruby-compat/string/b";
 import { defaultTreeAdapter } from "parse5";
 
 import { XML, Nokogiri } from "../namespaces.js";
@@ -15,7 +16,7 @@ export class DocumentFragment extends Node {
   parseOptions: ParseOptions | undefined;
 
   static parse(
-    tags: string | null,
+    tags: string | Uint8Array | null,
     options: ParseOptions | number | { options?: ParseOptions | number } = ParseOptions.DEFAULT_XML,
     block?: (options: ParseOptions) => void,
   ): DocumentFragment {
@@ -23,10 +24,13 @@ export class DocumentFragment extends Node {
     return new this(new Document(), tags, options, undefined, block);
   }
 
-  /** @missingRailsCall namespace_declarations — PERMANENT */
+  /**
+   * @missingRailsCall namespace_declarations — PERMANENT
+   * @missingRailsCall children — PERMANENT
+   */
   constructor(
     document: Document | Node,
-    tags: string | null = null,
+    tags: string | Uint8Array | null = null,
     context: Node | null | { context?: Node | null; options?: ParseOptions | number } = null,
     options: ParseOptions | number = ParseOptions.DEFAULT_XML,
     block?: (options: ParseOptions) => void,
@@ -49,10 +53,13 @@ export class DocumentFragment extends Node {
 
     let children;
     if (context !== null) {
-      /** @missingRailsCall parse — CONVERGEABLE nokogiri-xml-node-parse-in-context */
-      children = XML.DocumentFragment.parse(tags, options).children;
+      children = context.parse(tags, options);
     } else {
-      const wrapperDoc = Document.parse(`<root>${tags}</root>`, null, null, options);
+      const root =
+        tags instanceof Uint8Array
+          ? Uint8Array.from([...b("<root>"), ...tags, ...b("</root>")])
+          : `<root>${tags}</root>`;
+      const wrapperDoc = Document.parse(root, null, null, options);
       this.errors = wrapperDoc.errors;
       children = wrapperDoc.xpath("/root/node()");
     }

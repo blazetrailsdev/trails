@@ -2,6 +2,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import { Buffer } from "buffer";
 import { TAB_PORT_HEADER, refuseUpgrade, seatPort } from "./websocket-driver.ts";
 import type { App } from "./sqlite-worker.ts";
+import { FAILED_IMPORT } from "./failed-import.ts";
 import { installRegExpModifiers } from "./regexp-modifiers.ts";
 
 document.documentElement.dataset.started = "";
@@ -136,8 +137,6 @@ const files = await new Promise<HostMessage>((resolve) => {
   post({ type: "runtime:waiting", isolated: crossOriginIsolated });
 });
 
-const FAILED_IMPORT =
-  /^(Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed)/;
 let refusedModule = false;
 
 function bootFailed(e: unknown): void {

@@ -11,8 +11,8 @@ import { RedisMock } from "../support/redis-mock.js";
 
 describe.runIf(process.env.REDIS_URL)("Distributed dispatch", () => {
   const opened: Distributed[] = [];
-  const build = () => {
-    const redis = new Distributed([...NODES, `redis://127.0.0.1:${PORT}/14`]);
+  const build = async () => {
+    const redis = await Distributed.new([...NODES, `redis://127.0.0.1:${PORT}/14`]);
     opened.push(redis);
     return redis;
   };
@@ -23,7 +23,7 @@ describe.runIf(process.env.REDIS_URL)("Distributed dispatch", () => {
   });
 
   it("fans himport_prepare, himport_discard and himport_discard_all out to each node", async () => {
-    const r = build();
+    const r = await build();
     const outcomes = [];
     for (const call of [
       () => r.himportPrepare("fs", ["f1"]),
@@ -41,7 +41,7 @@ describe.runIf(process.env.REDIS_URL)("Distributed dispatch", () => {
   });
 
   it("names FCALL_RO when it cannot distribute", async () => {
-    const r = build();
+    const r = await build();
     const keys = r.nodes.map((node) =>
       Array.from({ length: 101 }, (_, i) => `fcall:${i}`).find((k) => r.nodeFor(k).id === node.id)!,
     );
@@ -51,7 +51,7 @@ describe.runIf(process.env.REDIS_URL)("Distributed dispatch", () => {
   });
 
   it("replays registered fieldsets on a node before add_node puts it on the ring", async () => {
-    const r = build();
+    const r = await build();
     const prepared: [number, string, unknown[]][] = [];
     vi.spyOn(Redis.prototype, "himportPrepare").mockImplementation(async function (
       this: Redis,
@@ -83,7 +83,7 @@ describe.runIf(process.env.REDIS_URL)("Distributed dispatch", () => {
     };
     await shard("a", (a) =>
       shard("b", async (b) => {
-        const r = new Distributed([a, b]);
+        const r = await Distributed.new([a, b]);
         opened.push(r);
         expect(await r.function("flush")).toEqual(["OK", "OK"]);
       }),

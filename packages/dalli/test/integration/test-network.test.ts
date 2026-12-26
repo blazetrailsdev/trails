@@ -19,7 +19,7 @@ import {
 } from "../../lib/dalli.js";
 import { ConnectionManager } from "../../lib/protocol/connection-manager.js";
 import {
-  MEMCACHE_SERVERS,
+  MEMCACHE_SERVER,
   assertError,
   bytes,
   isOpAddsetSucceeds,
@@ -93,7 +93,7 @@ class ReplyLosingProxy {
       client.destroy();
       return;
     }
-    const [host, port] = MEMCACHE_SERVERS.split(",")[0].split(":");
+    const [host, port] = MEMCACHE_SERVER.split(":");
     const upstream = connect(Number(port), host);
     const close = () => [client, upstream].forEach((sock) => sock.destroy());
     this._sockets.push(client, upstream);
@@ -320,10 +320,12 @@ describe("Network", () => {
 
       it("opens a standard TCP connection when ssl_context is not configured", async () => {
         await memcachedPersistent({}, async (dc) => {
-          await dc.set("abc", 123);
+          await dc["ring"]().servers[0].request("version");
           const sock = socketOf(dc);
 
           expect(sock).toBeInstanceOf(Socket);
+
+          await dc.set("abc", 123);
 
           expect(await dc.get("abc")).toBe(123);
         });

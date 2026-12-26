@@ -139,6 +139,7 @@ _xmlXIncludeProcessNode
 _xmlXIncludeProcessTreeFlags
 _xmlXIncludeSetErrorHandler
 _xmlXIncludeSetFlags
+_xmlXPathCmpNodes
 _xmlXPathCompiledEval
 _xmlXPathCtxtCompile
 _xmlXPathFreeCompExpr

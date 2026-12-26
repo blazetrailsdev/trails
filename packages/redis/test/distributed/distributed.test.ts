@@ -10,7 +10,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributed", () => {
   afterEach(() => t.teardown());
 
   it("handle multiple servers", async () => {
-    const r = new RedisDistributed([`redis://127.0.0.1:${PORT}/15`, ...NODES]);
+    const r = await RedisDistributed.new([`redis://127.0.0.1:${PORT}/15`, ...NODES]);
     try {
       for (let idx = 0; idx < 100; idx++) {
         await r.set(String(idx), `foo${idx}`);
@@ -28,7 +28,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributed", () => {
   });
 
   it("add nodes", async () => {
-    const r = new RedisDistributed([...NODES], { timeout: 10 });
+    const r = await RedisDistributed.new([...NODES], { timeout: 10 });
     try {
       expect(r.nodes[0]._client.host).toBe("127.0.0.1");
       expect(r.nodes[0]._client.port).toBe(PORT);

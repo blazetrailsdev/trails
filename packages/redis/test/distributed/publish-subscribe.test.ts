@@ -69,7 +69,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedPublishSubscribe", () => {
 
     await active;
 
-    const publisher = new RedisDistributed([...NODES]);
+    const publisher = await RedisDistributed.new([...NODES]);
     await publisher.publish("foo", "s1");
     await publisher.close();
 

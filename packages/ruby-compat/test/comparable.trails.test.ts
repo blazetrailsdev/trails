@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import "../lib/include.js";
+import { forceEncoding } from "../lib/string/force-encoding.js";
 import { Range } from "../lib/range.js";
 import { Complex } from "../lib/complex.js";
 import { Rational } from "../lib/rational.js";
@@ -17,6 +18,15 @@ import {
 } from "../lib/comparable.js";
 
 describe("<=>", () => {
+  it("orders a binary String by its bytes, its length, then its encoding", () => {
+    const [a, ab, e] = [[97], [97, 98], [0xc3, 0xa9]].map((bytes) => Uint8Array.from(bytes));
+    const latin = forceEncoding(Uint8Array.from(e), "ISO-8859-1");
+    expect([a, "a", "b", ab, 1].map((other) => cmp(a, other))).toEqual([0, 0, -1, -1, null]);
+    expect([cmp("b", a), cmp("é", e), cmp(e, "é")]).toEqual([1, 1, -1]);
+    expect([cmp(latin, "é"), cmp(latin, e)]).toEqual([1, 1]);
+    expect(cmp(1, a)).toBeNull();
+  });
+
   it("orders the Ruby types that define an ordering", () => {
     expect(cmp(1, 2)).toBe(-1);
     expect(cmp(2, 1)).toBe(1);

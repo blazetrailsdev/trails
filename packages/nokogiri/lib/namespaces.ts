@@ -83,6 +83,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlStrdup"
     | "xmlParseCharEncoding"
     | "xmlParseChunk"
+    | "xmlParseInNodeContext"
     | "xmlSwitchEncodingName"
   > & {
     htmlCreateFileParserCtxt(filename: string, encoding: string | null): number;
@@ -115,6 +116,11 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     xmlCreatePushParserCtxt(sax: number, userData: number, filename: string | null): number;
     xmlParseCharEncoding(name: string): number;
     xmlParseChunk(ctxt: number, chunk: string | Uint8Array, terminate: number): number;
+    xmlParseInNodeContext(
+      node: number,
+      data: string | Uint8Array,
+      options: number,
+    ): [error: number, list: number];
     xmlSwitchEncodingName(ctxt: number, encoding: string): number;
     HtmlElemDescStruct: Record<
       | "name"
@@ -171,6 +177,8 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
       data: T,
     ): void;
     XmlTreeCommonStruct: typeof import("libxml2-wasm/lib/libxml2.mjs").XmlTreeCommonStruct & {
+      setChildren(ptr: number, children: number): void;
+      setParent(ptr: number, parent: number): void;
       setNext(ptr: number, next: number): void;
       setPrev(ptr: number, prev: number): void;
     };

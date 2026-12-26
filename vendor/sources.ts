@@ -530,6 +530,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [
       {
         name: "bcrypt",
+        gem: "bcrypt",
         libPath: "lib/bcrypt",
         testPath: "spec/bcrypt",
       },
@@ -1622,6 +1623,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [
       {
         name: "jwt",
+        gem: "jwt",
         libPath: "lib/jwt",
         libEntryFile: "lib/jwt.rb",
         testPath: "spec/jwt",
@@ -1725,10 +1727,34 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [
       {
         name: "pagy",
+        gem: "pagy",
         libPath: "gem/lib/pagy",
         libEntryFile: "gem/lib/pagy.rb",
         testPath: "test/unit",
         extraTestPaths: ["test/api"],
+      },
+    ],
+  },
+  {
+    name: "kaminari",
+    origin: {
+      type: "git",
+      url: "https://github.com/kaminari/kaminari.git",
+      // RFC 0283 (pagy-kaminari-port) is this pin's authority; no Gemfile.lock resolves kaminari.
+      ref: "v1.3.3",
+    },
+    packages: [
+      {
+        name: "kaminari",
+        libPath: "kaminari-core/lib/kaminari",
+        libEntryFile: "lib/kaminari.rb",
+        extraLibPaths: [
+          "kaminari-activerecord/lib/kaminari",
+          "kaminari-actionview/lib/kaminari",
+          "lib/kaminari",
+          "kaminari-core/lib/./generators",
+        ],
+        testPath: "kaminari-core/test",
       },
     ],
   },
@@ -2017,6 +2043,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [
       {
         name: "paper-trail",
+        gem: "paper_trail",
         libPath: "lib/paper_trail",
         libEntryFile: "lib/paper_trail.rb",
         extraLibPaths: ["lib/./generators"],
@@ -2034,6 +2061,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [
       {
         name: "strong-migrations",
+        gem: "strong_migrations",
         libPath: "lib/strong_migrations",
         libEntryFile: "lib/strong_migrations.rb",
         extraLibPaths: ["lib/./generators"],
@@ -2052,7 +2080,13 @@ export const SOURCES: readonly UpstreamSource[] = [
     name: "lines-ruby",
     origin: { type: "git", url: "https://github.com/zimbatm/lines-ruby.git", ref: "v0.9.1" },
     packages: [
-      { name: "lines", libPath: "lib/lines", libEntryFile: "lib/lines.rb", testPath: "spec" },
+      {
+        name: "lines",
+        gem: "lines",
+        libPath: "lib/lines",
+        libEntryFile: "lib/lines.rb",
+        testPath: "spec",
+      },
     ],
   },
   {
@@ -2061,6 +2095,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [
       {
         name: "logstash-event",
+        gem: "logstash-event",
         libPath: "lib/logstash/certs",
         extraLibPaths: [
           "lib/logstash/./event.rb",
@@ -2200,6 +2235,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [
       {
         name: "state-machines",
+        gem: "state_machines",
         libPath: "lib/state_machines",
         libEntryFile: "lib/state_machines.rb",
         testPath: "test",
