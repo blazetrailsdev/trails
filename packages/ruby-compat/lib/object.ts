@@ -791,7 +791,7 @@ export function basicObjRespondTo(obj: unknown, mid: string): boolean {
     return true;
   }
   const bound = _methodBound(obj, mid);
-  if (bound || (bound === null && operatorBoundp(obj, mid))) return true;
+  if (bound || (bound === null && _operatorBound(obj, mid))) return true;
   const respondToMissing = _chainEntry(obj, "respondToMissing");
   if (typeof respondToMissing !== "function") return false;
   const ret = (respondToMissing as (mid: string) => unknown).call(obj, mid);
@@ -1829,7 +1829,7 @@ function isComparable(recv: unknown): boolean {
   return typeof compareTo === "function" || typeof cmp === "function";
 }
 
-function operatorBoundp(recv: unknown, mid: string): boolean {
+function _operatorBound(recv: unknown, mid: string): boolean {
   if (mid === "==" || mid === "!=") return true;
   if (mid === "+") return isNumeric(recv) || typeof recv === "string" || Array.isArray(recv);
   return RELOPS.has(mid) && (isNumeric(recv) || isComparable(recv));

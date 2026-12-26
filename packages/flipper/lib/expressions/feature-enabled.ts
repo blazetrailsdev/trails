@@ -12,7 +12,7 @@ let _adapter: AsyncContextAdapter | null = null;
 let _current: AsyncContext<Evaluating> | null = null;
 
 /** @noRailsEquivalent PERMANENT */
-function current(): AsyncContext<Evaluating> {
+function _context(): AsyncContext<Evaluating> {
   const adapter = getAsyncContext();
   if (!_current || _adapter !== adapter) {
     _adapter = adapter;
@@ -39,7 +39,7 @@ export class FeatureEnabled {
     featureName: unknown,
     { context }: { context: FeatureEnabledContext },
   ): Promise<boolean> {
-    const evaluating = new Set<unknown>(current().getStore()?.[this.EVALUATING_KEY]);
+    const evaluating = new Set<unknown>(_context().getStore()?.[this.EVALUATING_KEY]);
     const name = rbObjAsString(featureName);
     const currentFeature = rbObjAsString(context.featureName);
     const instanceKey = context.flipperInstanceKey;
@@ -57,7 +57,7 @@ export class FeatureEnabled {
       const featureResolver = Object.hasOwn(context, "featureResolver")
         ? context.featureResolver!
         : (TopLevel.Flipper as unknown as FeatureResolver);
-      return await current().run({ [this.EVALUATING_KEY]: evaluating }, () =>
+      return await _context().run({ [this.EVALUATING_KEY]: evaluating }, () =>
         rtest(actor) ? featureResolver.isEnabled(name, actor) : featureResolver.isEnabled(name),
       );
     } finally {
