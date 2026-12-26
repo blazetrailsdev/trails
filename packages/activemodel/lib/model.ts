@@ -156,7 +156,7 @@ export class Model {
     }
 
     if (stateInitializer !== undefined && isModuleIncluded(klass, stateInitializer)) {
-      const { attributeAliases, stateMachines } = klass as unknown as {
+      const { attributeAliases, stateMachines } = klass as typeof Model & {
         attributeAliases?: Record<string, string>;
         stateMachines: StateMachineCollection;
       };

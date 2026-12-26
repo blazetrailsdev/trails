@@ -544,7 +544,7 @@ export class MachineMethods {
     this.ownerClass.decorateAttributes(
       [this.attribute()],
       (_name: string, currentType: ValueType | null) => {
-        if (!this.isIntegerTypeRegistered() || currentType?.type() !== "integer") return null;
+        if (currentType?.type() !== "integer") return null;
         const rawType = currentType instanceof Integer ? currentType.rawType : currentType;
         return new Integer(states, { rawType });
       },

@@ -944,9 +944,7 @@ describe("publicInstanceMethods", () => {
 describe("rbCallSuper", () => {
   it("runs every module method when an earlier included module defines it last", () => {
     class Host {}
-    const mods = ["a", "b", "c", "d"].map(
-      () => ({ [reopenable]: true }) as Record<string, unknown>,
-    );
+    const mods = ["a", "b", "c", "d"].map(() => ({ [reopenable]: true }));
     for (const mod of mods) include(Host, mod);
     const define = (at: number, name: string): void => {
       const chain = function (this: object): string[] {
