@@ -53,6 +53,7 @@ export const STEPS: Step[] = [
   ["Exports ratchet", "packages/parity/lib/api-compare/lint-unexported.ts"],
   ["Inlined-from staleness gate", "packages/parity/lib/api-compare/lint-inlined-from.ts"],
   ["Class-path table gate", "packages/parity/lib/api-compare/class-paths.ts --check"],
+  ["Dead-port ratchet", "packages/parity/lib/api-compare/lint-dead-ports.ts"],
   ["Ambiguous-parent ratchet", "packages/parity/lib/api-compare/lint-ambiguous-parents.ts"],
   [
     "Deprecation manifest up to date",

@@ -537,9 +537,9 @@ describe("SQLite adapter driver binding", () => {
     await adapter.disconnectBang();
   });
 
-  it("isOpen and raw degrade gracefully before a deferred async-only open", () => {
+  it("isOpen and raw degrade gracefully before a deferred async-only open", async () => {
     const adapter = new SQLite3Adapter({ database: ":memory:", engine: asyncOnlyDriver });
-    expect(adapter.isActive()).toBeFalsy();
+    expect(await adapter.active()).toBeFalsy();
   });
 });
 

@@ -236,14 +236,14 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterPerformQueryTest
     for (let i = 0; i < 100; i++) await Promise.resolve();
 
     const disconnecting = closing.disconnectBang();
-    expect(closing.isActive()).toBe(true);
+    expect(closing.isConnected()).toBe(true);
 
     release();
     await held;
     await expect(queued).resolves.toBe(1);
     await disconnecting;
 
-    expect(closing.isActive()).toBeFalsy();
+    expect(closing.isConnected()).toBeFalsy();
   });
 
   it("reports itself inactive once the disconnect a caller awaited has returned", async () => {
@@ -266,7 +266,7 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterPerformQueryTest
     const answered = closing.active();
 
     expect(await answered).toBe(false);
-    expect(closing.isActive()).toBeFalsy();
+    expect(closing.isConnected()).toBeFalsy();
   });
 
   it("returns the rowid of each of two RETURNING inserts issued together", async () => {

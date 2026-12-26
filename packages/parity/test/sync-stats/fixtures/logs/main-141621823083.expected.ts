@@ -290,7 +290,7 @@ export default {
       matched: 340,
       total: 447,
       percent: 76.1,
-      misplaced: 0,
+      misplaced: 1,
       missing: 107,
     },
     "libxml-ruby": {
@@ -430,7 +430,7 @@ export default {
       matched: 223,
       total: 223,
       percent: 100,
-      misplaced: 0,
+      misplaced: 6,
       missing: 0,
     },
     "stimulus-rails": {
@@ -754,7 +754,7 @@ export default {
       matched: 340,
       total: 447,
       percent: 76.1,
-      misplaced: 0,
+      misplaced: 1,
       missing: 107,
     },
     "libxml-ruby": {
@@ -894,7 +894,7 @@ export default {
       matched: 223,
       total: 223,
       percent: 100,
-      misplaced: 0,
+      misplaced: 6,
       missing: 0,
     },
     "stimulus-rails": {

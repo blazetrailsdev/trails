@@ -288,7 +288,7 @@ export interface CompositePrimaryKeyMismatchReflection {
   activeRecord?: unknown;
   name?: string;
   foreignKey?: () => string | string[];
-  hasOne?: () => boolean;
+  isHasOne?: () => boolean;
   isCollection?: () => boolean;
   activeRecordPrimaryKey?: string | string[];
   associationPrimaryKey?: () => string | string[];
@@ -302,7 +302,7 @@ function formatKey(key: string | string[]): string {
 function reflectionPrimaryKey(
   reflection: CompositePrimaryKeyMismatchReflection,
 ): string | string[] | undefined {
-  if (reflection.hasOne?.() || reflection.isCollection?.()) {
+  if (reflection.isHasOne?.() || reflection.isCollection?.()) {
     return reflection.activeRecordPrimaryKey;
   }
   return reflection.associationPrimaryKey?.();

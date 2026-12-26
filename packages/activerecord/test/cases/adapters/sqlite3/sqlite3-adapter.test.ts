@@ -170,14 +170,14 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
   it("connect with url", async () => {
     const a = new SQLite3Adapter({ database: ":memory:" });
     await a.connectBang();
-    expect(a.isActive()).toBeTruthy();
+    expect(await a.active()).toBeTruthy();
     await a.disconnectBang();
   });
 
   it("connect memory with url", async () => {
     const a = new SQLite3Adapter({ database: ":memory:" });
     await a.connectBang();
-    expect(a.isActive()).toBeTruthy();
+    expect(await a.active()).toBeTruthy();
     await a.disconnectBang();
   });
 

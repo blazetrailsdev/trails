@@ -606,7 +606,7 @@ describe("numeric type.isChanged integration via dirty tracking", () => {
     m.changesApplied();
     m._writeAttribute("ratio", NaN);
     expect(m.changed).not.toContain("ratio");
-    expect(m.changes.include("ratio")).toBe(false);
+    expect(m.changes.isInclude("ratio")).toBe(false);
   });
 
   it("integer same-cast-value write via boolean raw is still dirty — number_to_non_number? path at model level", () => {

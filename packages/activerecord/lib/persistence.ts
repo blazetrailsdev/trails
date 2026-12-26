@@ -1143,8 +1143,11 @@ function _virtualAttributeMethods(
 }
 
 /** @internal */
-function discriminateClassForRecord<T>(klass: T, _record: Record<string, unknown> | IndexedRow): T {
-  return klass;
+export function discriminateClassForRecord(
+  this: typeof Base,
+  _record: Record<string, unknown> | IndexedRow,
+): typeof Base {
+  return this;
 }
 
 /** @internal */

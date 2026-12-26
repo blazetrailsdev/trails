@@ -929,10 +929,6 @@ WHERE fk.referenced_column_name IS NOT NULL
     );
   }
 
-  isDefaultIndexType(index: { using?: string | null }): boolean {
-    return index.using == null || index.using.toUpperCase() === "BTREE";
-  }
-
   override defaultIndexType(index: IndexDefinition): boolean {
     return index.using === "btree" || super.defaultIndexType(index);
   }

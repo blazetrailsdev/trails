@@ -69,6 +69,8 @@
     "parity:api:params": "parity api:params",
     "parity:api:parents": "parity api:parents",
     "parity:api:parents:tighten": "parity api:parents:tighten",
+    "parity:api:dead": "parity api:dead",
+    "parity:api:dead:tighten": "parity api:dead:tighten",
     "parity:lint:counts": "parity lint:counts",
     "parity:lint:counts:ci": "parity lint:counts:ci",
     "parity:api:predicates": "parity api:predicates",

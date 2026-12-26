@@ -75,11 +75,13 @@ interface Calls {
   mismatched: number;
 }
 
+type ApiCount = "matched" | "totalMethods" | "percent" | "misplacedFiles";
+
 /** The output files one comparison wrote. `tests` is null for a unit with no Ruby tests. */
 export interface Outputs {
   api: {
     scopedTo?: string | null;
-    results: { package: string; matched: number; totalMethods: number; percent: number }[];
+    results: (Record<ApiCount, number> & { package: string })[];
   };
   calls: Calls;
   callArgs: Calls;
@@ -116,10 +118,12 @@ export function gatesOf(runs: readonly Outputs[], ledger?: Values<"ledger">): Ga
   const api = Object.fromEntries(
     runs
       .flatMap((run) => run.api.results)
-      .map(({ package: name, matched, totalMethods: total, percent }) => [
-        name,
-        { matched, total, percent, misplaced: 0, missing: total - matched },
-      ]),
+      .map(
+        ({ package: name, matched, totalMethods: total, percent, misplacedFiles: misplaced }) => [
+          name,
+          { matched, total, percent, misplaced, missing: total - matched },
+        ],
+      ),
   );
   const tests = Object.fromEntries(
     runs

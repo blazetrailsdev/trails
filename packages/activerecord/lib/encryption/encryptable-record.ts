@@ -284,7 +284,7 @@ export function preserveOriginalEncrypted(this: typeof Base, name: string): void
 export function cantModifyEncryptedAttributesWhenFrozen(this: Base): void {
   const klass = this.constructor;
   for (const attribute of klass.encryptedAttributes!) {
-    if (this.changedAttributes.include(attribute)) {
+    if (this.changedAttributes.isInclude(attribute)) {
       this.errors.add(attribute, "can't be modified because it is encrypted");
     }
   }

@@ -299,11 +299,6 @@ function unionNodes(
 }
 
 /** @internal */
-function predicates(wc: WhereClause): (Nodes.Node | Nodes.SqlLiteral | string)[] {
-  return wc.predicates;
-}
-
-/** @internal */
 function extractAttribute(node: Nodes.Node | Nodes.SqlLiteral | string): Arel.Attribute | null {
   let attrNode: Arel.Attribute | null = null;
 

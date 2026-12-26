@@ -245,16 +245,6 @@ function updateCounterIfSuccess<T>(
   return savedSuccessfully;
 }
 
-/** @internal */
-function difference(_assoc: HasManyAssociation, a: Base[], b: Base[]): Base[] {
-  return a.filter((r) => !b.includes(r));
-}
-
-/** @internal */
-function intersection(_assoc: HasManyAssociation, a: Base[], b: Base[]): Base[] {
-  return a.filter((r) => b.includes(r));
-}
-
 Object.assign(HasManyAssociation.prototype, {
   updateCounterInMemory,
   updateCounterIfSuccess,

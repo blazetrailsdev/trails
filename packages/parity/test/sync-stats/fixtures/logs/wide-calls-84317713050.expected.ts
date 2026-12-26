@@ -31,7 +31,7 @@ export default {
       matched: 678,
       total: 2327,
       percent: 29.1,
-      misplaced: 0,
+      misplaced: 4,
       missing: 1649,
     },
     actiondispatch: {
@@ -66,7 +66,7 @@ export default {
       matched: 283,
       total: 2807,
       percent: 10.1,
-      misplaced: 0,
+      misplaced: 2,
       missing: 2524,
     },
     trailties: {
@@ -124,7 +124,7 @@ export default {
       matched: 678,
       total: 2327,
       percent: 29.1,
-      misplaced: 0,
+      misplaced: 4,
       missing: 1649,
     },
     actiondispatch: {
@@ -159,7 +159,7 @@ export default {
       matched: 283,
       total: 2807,
       percent: 10.1,
-      misplaced: 0,
+      misplaced: 2,
       missing: 2524,
     },
     trailties: {
