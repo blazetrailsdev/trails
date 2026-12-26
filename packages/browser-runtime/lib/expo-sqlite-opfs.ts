@@ -39,6 +39,17 @@ function connect(worker: Worker) {
     });
 }
 
+function startWorker() {
+  const worker = new Worker(new URL("./sqlite-worker-entry.ts", import.meta.url), {
+    type: "module",
+  });
+  return { worker, ask: connect(worker) };
+}
+
+function isDropped(e: unknown): boolean {
+  return e instanceof Error && (e.message === WORKER_NOT_LOADED || FAILED_IMPORT.test(e.message));
+}
+
 function result(found: Result) {
   const { rows, changes, lastInsertRowId } = found;
   return {
@@ -142,22 +153,18 @@ export async function openSqlite(
   }
   if (!owner) return fallback();
   for (let attempt = 1; ; attempt++) {
-    const worker = new Worker(new URL("./sqlite-worker-entry.ts", import.meta.url), {
-      type: "module",
-    });
-    const ask = connect(worker);
+    const { worker, ask } = startWorker();
     try {
       await ask({ op: "open", app, starter, starters, legacy });
     } catch (e) {
       worker.terminate();
       if (e instanceof Error && /^(there is no app named|could not fetch) /.test(e.message))
         throw e;
-      const dropped =
-        e instanceof Error && (e.message === WORKER_NOT_LOADED || FAILED_IMPORT.test(e.message));
-      if (dropped && attempt < WORKER_ATTEMPTS) {
+      if (isDropped(e) && attempt < WORKER_ATTEMPTS) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
         continue;
       }
+      if (e instanceof Error && FAILED_IMPORT.test(e.message)) throw e;
       console.warn("This tab could not open its saved database, and runs on a copy of it:", e);
       return fallback();
     }
@@ -167,11 +174,20 @@ export async function openSqlite(
 }
 
 export function appsClient(starters: Record<string, string>) {
-  const worker = new Worker(new URL("./sqlite-worker-entry.ts", import.meta.url), {
-    type: "module",
-  });
-  addEventListener("pagehide", () => worker.terminate());
-  const ask = connect(worker);
-  return (request: Request) =>
-    ask<unknown>(request.op === "apps" ? { ...request, starters } : request);
+  let running: ReturnType<typeof startWorker> | null = null;
+  addEventListener("pagehide", () => running?.worker.terminate());
+  return async (request: Request) => {
+    for (let attempt = 1; ; attempt++) {
+      const used = (running ??= startWorker());
+      try {
+        return await used.ask<unknown>(request.op === "apps" ? { ...request, starters } : request);
+      } catch (e) {
+        if (!isDropped(e)) throw e;
+        used.worker.terminate();
+        if (running === used) running = null;
+        if (attempt === WORKER_ATTEMPTS) throw e;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+    }
+  };
 }

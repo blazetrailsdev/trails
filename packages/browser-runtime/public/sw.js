@@ -165,7 +165,7 @@ function serve(event) {
   }
   if (url.pathname === runtimePage) {
     const answer = cacheName ? offline(event.request, url) : fetch(event.request);
-    event.respondWith(isolated(answer.catch(() => dropped(url))));
+    event.respondWith(isolated(answer.then(whole).catch(() => dropped(url))));
     return;
   }
   const tab = tabUnder(previewRoot, url) ?? tabUnder(moduleRoot, url);
@@ -198,6 +198,11 @@ function page(status, text) {
     status,
     headers: { "content-type": "text/html; charset=utf-8" },
   });
+}
+
+async function whole(response) {
+  await response.clone().arrayBuffer();
+  return response;
 }
 
 function dropped(url) {

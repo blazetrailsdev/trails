@@ -1190,20 +1190,22 @@ try {
         await running(page);
       }
       console.log("a boot whose requests are dropped starts again by itself");
-      droppedRequests = 0;
-      droppedModule = /\/sqlite3\.wasm\?import/;
-      const storage = await page.evaluate(() => document.body.dataset.storage);
-      await page.locator("#run").click();
-      for (let wait = 0; storage === "opfs" && !droppedRequests; wait++) {
-        if (wait === 600) throw new Error("the SQLite worker requested no wasm URL to drop");
-        await page.waitForTimeout(100);
+      const storage = () => page.evaluate(() => document.body.dataset.storage);
+      if ((await storage()) === "opfs") {
+        droppedRequests = 0;
+        droppedModule = /\/sqlite3\.wasm\?import/;
+        await page.locator("#run").click();
+        for (let wait = 0; !droppedRequests; wait++) {
+          if (wait === 600) throw new Error("the SQLite worker requested no wasm URL to drop");
+          await page.waitForTimeout(100);
+        }
+        await page.waitForTimeout(500);
+        droppedModule = null;
+        await running(page);
+        if ((await storage()) !== "opfs")
+          throw new Error("a dropped SQLite worker import left the app on a copy of its database");
+        console.log("a SQLite worker whose import is dropped starts again by itself");
       }
-      await page.waitForTimeout(500);
-      droppedModule = null;
-      await running(page);
-      if ((await page.evaluate(() => document.body.dataset.storage)) !== storage)
-        throw new Error("a dropped SQLite worker import left the app on a copy of its database");
-      console.log("a SQLite worker whose import is dropped starts again by itself");
       droppedModule = /\/src\/host\/main\.ts/;
       await page.reload();
       await page.waitForFunction(() =>
