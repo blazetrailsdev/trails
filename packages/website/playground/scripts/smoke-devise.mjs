@@ -37,15 +37,28 @@ export async function smokeDevise({
   };
   const account = { email: "ada@example.com", password: "analytical" };
   await visit("/users/sign-up");
-  await submitUser({ ...account, passwordConfirmation: account.password });
-  await flash("You have signed up successfully");
-  await app.locator(".account", { hasText: account.email }).waitFor();
+  const [confirmation] = await Promise.all([
+    context.waitForEvent("page"),
+    submitUser({ ...account, passwordConfirmation: account.password }),
+  ]);
+  await flash("A message with a confirmation link has been sent");
+  await confirmation.waitForURL(LETTER);
+  await confirmation.frameLocator("iframe").locator("a", { hasText: "Confirm my account" }).click();
+  await confirmation
+    .locator(".flash", { hasText: "Your email address has been successfully confirmed" })
+    .waitFor();
+  await confirmation.close();
+  const signIn = async () => {
+    await visit("/users/sign-in");
+    await submitUser(account);
+    await flash("Signed in successfully");
+    await app.locator(".account", { hasText: account.email }).waitFor();
+  };
+  await signIn();
   await app.locator(".account button").click();
   await flash("Signed out successfully");
-  await visit("/users/sign-in");
-  await submitUser(account);
-  await flash("Signed in successfully");
-  console.log("the gallery signs up, signs out and signs in");
+  await signIn();
+  console.log("the gallery signs up, confirms from the message, signs in and signs out");
 
   const evaluate = async (code) => {
     const results = page.locator("#console .result, #console .input ~ .error");
