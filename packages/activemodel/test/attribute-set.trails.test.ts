@@ -8,6 +8,7 @@ import { IntegerType } from "../lib/type/integer.js";
 import { StringType } from "../lib/type/string.js";
 import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
 import { Hash, block, hashAref } from "@blazetrails/ruby-compat/hash";
+import { rbObjClone, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 
@@ -267,6 +268,23 @@ describe("AttributeSet over a LazyAttributeHash store", () => {
 
     expect(dup.getAttribute("foo")).toBe(attributes.getAttribute("foo"));
     expect(dup.getAttribute("bar")).not.toBe(attributes.getAttribute("bar"));
+  });
+
+  it("dup and clone copy the attributes, then run initialize_copy", () => {
+    const copied: unknown[] = [];
+    class Copied extends AttributeSet {
+      initializeCopy(source: AttributeSet): void {
+        copied.push(source);
+      }
+    }
+    const attributes = new Copied({ foo: Attribute.fromDatabase("foo", "1", new IntegerType()) });
+
+    for (const copy of [rbObjDup(attributes), rbObjClone(attributes)]) {
+      copy.writeFromUser("foo", 2);
+      expect(copy.fetchValue("foo")).toBe(2);
+      expect(attributes.fetchValue("foo")).toBe(1);
+    }
+    expect(copied).toEqual([attributes, attributes]);
   });
 
   it("deep_dup dups a Proc default of an immutable type", () => {

@@ -1,5 +1,6 @@
 import * as I18nModule from "@blazetrails/i18n";
 import { File } from "@blazetrails/ruby-compat/file";
+import { runLoadHooks } from "./lazy-load-hooks.js";
 import { en } from "./locale/en.js";
 import { TopLevel } from "./namespaces.js";
 
@@ -13,5 +14,7 @@ I18n.registerLocaleModule(enPath, { en });
 I18n.loadPath().push(enPath);
 
 TopLevel.I18n = I18n;
+
+runLoadHooks("i18n", Object);
 
 export { I18n };

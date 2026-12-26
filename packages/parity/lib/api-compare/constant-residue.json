@@ -2166,6 +2166,36 @@
     "unwalked": ["stdio-renderer.ts::STDIORenderer"],
     "residue": { "transition-claim.ts::Owner": "StateMachines::TransitionClaim::Owner" }
   },
+  "state-machines-activemodel": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
+  "state-machines-activerecord": {
+    "rows": 11,
+    "excluded": [
+      "integrations/active-record.ts::SchemaDefaults",
+      "integrations/active-record.ts::StateInitializer"
+    ],
+    "unwalked": [],
+    "residue": {
+      "integrations/active-record.ts::MachineMethods": "StateMachines::Integrations::ActiveRecord::MachineMethods",
+      "integrations/active-record.ts::RefusalReset": "StateMachines::Integrations::ActiveRecord::RefusalReset",
+      "integrations/active-record/errors.ts::DirectStateAssignment": "StateMachines::DirectStateAssignment",
+      "integrations/active-record/errors.ts::PendingStateEvent": "StateMachines::PendingStateEvent",
+      "integrations/active-record/state-guard.ts::AliasGuard": "StateMachines::Integrations::ActiveRecord::StateGuard::AliasGuard",
+      "integrations/active-record/state-guard.ts::RecordMethods": "StateMachines::Integrations::ActiveRecord::StateGuard::RecordMethods",
+      "integrations/active-record/state-guard.ts::WriterGuard": "StateMachines::Integrations::ActiveRecord::StateGuard::WriterGuard",
+      "integrations/active-record/type/integer.ts::Integer": "StateMachines::Type::Integer"
+    }
+  },
+  "state-machines-audit-trail": {
+    "rows": 12,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "audit-trail/backend/active-record.ts::RecordNotAudited": "StateMachines::AuditTrail::RecordNotAudited",
+      "audit-trail/journal.ts::CopyGuard": "StateMachines::AuditTrail::Journal::CopyGuard",
+      "audit-trail/journal.ts::Entry": "StateMachines::AuditTrail::Journal::Entry",
+      "audit-trail/owner.ts::Record": "StateMachines::AuditTrail::Owner::Record"
+    }
+  },
   "stimulus": {
     "rows": 1,
     "excluded": ["generators/stimulus/stimulus-generator.ts::StimulusGenerator"],

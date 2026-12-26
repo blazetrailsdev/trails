@@ -6,5 +6,5 @@
     "rootDir": "."
   },
   "include": ["test"],
-  "references": [{ "path": "./tsconfig.json" }]
+  "references": [{ "path": "./tsconfig.json" }, { "path": "../state-machines" }]
 }

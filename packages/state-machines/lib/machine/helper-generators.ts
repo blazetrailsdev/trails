@@ -23,6 +23,12 @@ export const HelperGenerators = {
     this.defineNameHelpers();
   },
 
+  /**
+   * @internal
+   * @missingRailsCall define_helper — PERMANENT
+   */
+  defineStateInitializer(this: Machine): void {},
+
   /** @internal */
   defineStateAccessor(this: Machine): void {
     const attribute = this.attribute();
@@ -60,6 +66,7 @@ export const HelperGenerators = {
           .states.matches(this, ...(args as [StateName]));
       }
     };
+    Object.defineProperty(predicate, "name", { value: method });
     this._helperModules.instance.defineMethod(method, predicate);
   },
 

@@ -23,6 +23,10 @@
     "./i18n-spec": {
       "types": "./dist/i18n-spec/index.d.ts",
       "default": "./dist/i18n-spec/index.js"
+    },
+    "./state-machines-rspec": {
+      "types": "./dist/state-machines-rspec/index.d.ts",
+      "default": "./dist/state-machines-rspec/index.js"
     }
   },
   "files": [
