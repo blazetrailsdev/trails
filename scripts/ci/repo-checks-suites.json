@@ -207,6 +207,7 @@
     "packages/parity/test/api-compare/privates-surface.test.ts",
     "packages/parity/test/api-compare/rails-file-structure-collisions.test.ts",
     "packages/parity/test/api-compare/rails-file-structure-mixins.test.ts",
+    "packages/parity/test/api-compare/readiness-manifest.test.ts",
     "packages/parity/test/api-compare/receipt-audit.test.ts",
     "packages/parity/test/api-compare/register-dir-for.test.ts",
     "packages/parity/test/api-compare/report-arms.test.ts",

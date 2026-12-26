@@ -118,7 +118,7 @@ The comparison tools live in four directories, two here and two still under
 The naming rules `conventions.ts` applies and the test extractor
 (`extract-ts-core.ts`, `gates.ts`, `assertion-kinds.ts`, `types.ts`) live in
 `packages/app-parity/lib/`, the comparer users install for their own apps;
-`parity:app <name>` runs it on an app under `examples/`.
+`parity:app <name>` runs it on an app under `examples/`. With `--readiness`, after a whole `pnpm parity:api` run, it also lists the unported Rails APIs the app calls.
 
 `packages/parity/lib/` itself holds what all four share — `conventions.ts` (the
 Ruby→TS name and path translation table, and the source `docs/ruby-ts-conventions.md`

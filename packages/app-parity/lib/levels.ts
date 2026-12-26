@@ -3,13 +3,17 @@ import { File } from "./sibling.js";
 
 type NoKeys = Record<never, never>;
 
+export const SUBLEVELS = ["jobs", "mailers", "channels"] as const;
+
+export type Sublevel = (typeof SUBLEVELS)[number];
+
 export interface LevelRegistry {
   schema: NoKeys;
   models: NoKeys;
   controllers: { filters?: readonly string[] };
   routes: NoKeys;
   views: { extensions?: Readonly<Record<string, string>> };
-  jobs: NoKeys;
+  jobs: { readonly [S in Sublevel]?: { disabled?: Disabled } };
   gems: NoKeys;
   config: NoKeys;
   tests: NoKeys;
@@ -31,7 +35,7 @@ export const LEVEL_TABLE: LevelTable = {
   controllers: { paths: ["app/controllers/**"], keys: ["filters"] },
   routes: { paths: ["config/routes.rb", "config/routes/**"], keys: [] },
   views: { paths: ["app/views/**", "app/helpers/**"], keys: ["extensions"] },
-  jobs: { paths: ["app/jobs/**", "app/mailers/**", "app/channels/**"], keys: [] },
+  jobs: { paths: ["app/jobs/**", "app/mailers/**", "app/channels/**"], keys: SUBLEVELS },
   gems: { paths: ["Gemfile.lock"], keys: [] },
   config: {
     paths: ["config/application.rb", "config/environments/**", "config/initializers/**"],
@@ -148,6 +152,14 @@ function checkLevel(at: string, level: Level, config: LevelsConfig[Level]): void
     }
   }
   if (disabled !== undefined) checkReason(`${at}.disabled`, disabled, []);
+  if (level !== "jobs") return;
+  for (const sublevel of SUBLEVELS) {
+    const { [sublevel]: settings } = config as Record<string, { disabled?: unknown } | undefined>;
+    if (settings === undefined) continue;
+    const name = `${at}.${sublevel}`;
+    checkKeys(name, "key", settings, ["disabled"]);
+    if (settings.disabled !== undefined) checkReason(`${name}.disabled`, settings.disabled, []);
+  }
 }
 
 export function isSurfaceDisabled(surface: SurfaceAlias, levels: ResolvedLevels): boolean {
@@ -222,4 +234,14 @@ export function levelOf(file: string, levels: ResolvedLevels): Level {
     throw new ParityError(`${file} is claimed by two levels: ${named}`);
   }
   return claims[0]?.level ?? "other";
+}
+
+export function sublevelOf(level: Level, file: string): Sublevel | undefined {
+  if (level !== "jobs") return undefined;
+  return SUBLEVELS.find((sublevel) => isPathMatch(`app/${sublevel}/**`, file)) ?? "jobs";
+}
+
+export function disabledFor(file: string, level: Level, levels: ResolvedLevels) {
+  const sublevel = sublevelOf(level, file);
+  return levels[level].disabled ?? (sublevel && levels.jobs[sublevel]?.disabled);
 }

@@ -6,6 +6,7 @@ export type Conditions = Record<string, string[] | null>;
 export interface Filter {
   macro: string;
   name: string;
+  value?: string;
   conditions: Conditions;
 }
 
@@ -18,7 +19,8 @@ export const FILTER_MACROS: readonly string[] = ["", "prepend_", "append_", "ski
   (prefix) => ["before", "after", "around"].map((kind) => `${prefix}${kind}_action`),
 );
 
-const CONDITIONS = ["only", "except", "if", "unless"];
+const CONDITIONS = /^(only|except|if|unless|wait|attempts|queue|priority|jitter|report|every)$/;
+const STREAMS = ["streamFrom", "streamFor", "streamOrRejectFor"];
 const PARAMS_READERS = ["require", "fetch", "get", "dig", "expect"];
 
 export function unwrap(node: ts.Expression): ts.Expression {
@@ -32,8 +34,18 @@ function literal(node: ts.Expression | undefined): string | null {
   return node && ts.isStringLiteralLike(node) ? node.text : null;
 }
 
+function scalar(node: ts.Expression): string | null {
+  if (ts.isNumericLiteral(node)) return node.text;
+  if (ts.isPrefixUnaryExpression(node) && ts.isNumericLiteral(node.operand)) {
+    return node.operator === ts.SyntaxKind.MinusToken ? `-${node.operand.text}` : null;
+  }
+  if (node.kind === ts.SyntaxKind.TrueKeyword) return "true";
+  if (node.kind === ts.SyntaxKind.FalseKeyword) return "false";
+  return node.kind === ts.SyntaxKind.NullKeyword ? "nil" : literal(node);
+}
+
 function literals(node: ts.Expression): string[] | null {
-  const names = ts.isArrayLiteralExpression(node) ? node.elements.map(literal) : [literal(node)];
+  const names = ts.isArrayLiteralExpression(node) ? node.elements.map(scalar) : [scalar(node)];
   return names.every((n) => n !== null) ? names : null;
 }
 
@@ -47,7 +59,7 @@ function conditionsOf(options: ts.ObjectLiteralExpression): Conditions {
   for (const property of options.properties) {
     if (ts.isSpreadAssignment(property)) conditions["**"] = null;
     const key = propertyName(property);
-    if (key === null || !CONDITIONS.includes(key)) continue;
+    if (key === null || !CONDITIONS.test(key)) continue;
     const isWritten = ts.isPropertyAssignment(property);
     conditions[key] = isWritten ? literals(unwrap(property.initializer)) : null;
   }
@@ -68,10 +80,32 @@ function filtersOf(macro: string, call: ts.CallExpression, sf: ts.SourceFile): F
       if (/^[A-Z]/.test(constant)) names.push(constant);
       else conditions["**"] = null;
     } else {
-      names.push(ts.isSpreadElement(arg) ? "*" : "{ }");
+      names.push(ts.isSpreadElement(arg) ? "*" : (scalar(arg) ?? "{ }"));
     }
   }
   return (names.length === 0 ? [""] : names).map((name) => ({ macro, name, conditions }));
+}
+
+function text(expression: ts.Expression): string {
+  const node = unwrap(expression);
+  if (!ts.isTemplateExpression(node)) return scalar(node) ?? "…";
+  return node.head.text + node.templateSpans.map((span) => `…${span.literal.text}`).join("");
+}
+
+function valuesOf(macro: string, call: ts.CallExpression): Filter[] {
+  const args = call.arguments.map(unwrap);
+  if (macro !== "default") {
+    return args.slice(0, 1).map((arg) => ({ macro, name: "", value: text(arg), conditions: {} }));
+  }
+  const properties = args
+    .filter(ts.isObjectLiteralExpression)
+    .flatMap((arg) => [...arg.properties]);
+  return properties.map((property) => ({
+    macro,
+    name: propertyName(property) ?? "**",
+    value: ts.isPropertyAssignment(property) ? text(property.initializer) : "…",
+    conditions: {},
+  }));
 }
 
 function nest(path: string, name: string): string {
@@ -129,6 +163,9 @@ export function tsFilters(source: string, file: string, macros = FILTER_MACROS):
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const { name, expression: receiver } = node.expression;
       if (names.has(name.text)) found.filters.push(...filtersOf(name.text, node, sf));
+      if (name.text === "default" || STREAMS.includes(name.text)) {
+        found.filters.push(...valuesOf(name.text, node));
+      }
       if (name.text === "permit" || name.text === "expect") {
         const path = paramsPath(receiver);
         const filters = node.arguments
@@ -145,7 +182,11 @@ export function tsFilters(source: string, file: string, macros = FILTER_MACROS):
   return found;
 }
 
-export function filterName({ macro, name, conditions }: Filter): string {
+export function filterName({ macro, name, value, conditions }: Filter): string {
+  if (value !== undefined) {
+    const key = name === "" ? "" : `${name}: `;
+    return `${macro} ${key}${value === "…" ? value : JSON.stringify(value)}`;
+  }
   const options = Object.entries(conditions).map(([key, names]) =>
     key === "**" ? key : `${key}: ${names === null ? "…" : `[${names.join(", ")}]`}`,
   );
@@ -182,8 +223,9 @@ function matchEach<R, P>(ruby: readonly R[], port: readonly P[], isSame: (r: R, 
 
 export function matchFilters(ruby: readonly Filter[], port: readonly Filter[]): boolean[] {
   return matchEach(ruby, port, (r, p) => {
-    const isSame = snakeToCamel(r.macro) === p.macro && isSameCallback(r.name, p.name);
-    return isSame && isSameConditions(r.conditions, p.conditions);
+    if (snakeToCamel(r.macro) !== p.macro || r.value !== p.value) return false;
+    if (r.value !== undefined) return snakeToCamel(r.name) === snakeToCamel(p.name);
+    return isSameCallback(r.name, p.name) && isSameConditions(r.conditions, p.conditions);
   });
 }
 
