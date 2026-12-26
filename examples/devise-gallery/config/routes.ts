@@ -11,6 +11,8 @@ Trails.application.routes().draw(function () {
   if (!Trails.env.isProduction()) {
     this.namespace("demo", function () {
       this.resource("message", { only: ["create"] });
+      this.resource("idle_session", { path: "idle-session", only: ["create"] });
+      this.resource("expired_lock", { path: "expired-lock", only: ["create"] });
     });
   }
 

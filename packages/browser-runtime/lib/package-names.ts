@@ -153,6 +153,7 @@ const DEVISE_PACKAGES = [
   "@blazetrails/trailties/trailties/action-view",
   "@blazetrails/trailties/trailties/active-model",
   "@blazetrails/trailties/trailties/active-record",
+  "@blazetrails/warden",
 ] as const;
 
 export const PACKAGE_NAMES: Readonly<Record<string, readonly string[]>> = {

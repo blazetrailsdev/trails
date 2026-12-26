@@ -1,7 +1,7 @@
 import { Schema } from "@blazetrails/activerecord";
 import type { SQLite3Adapter } from "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
 
-await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_25_000002 }, async (ctx) => {
+await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_25_000003 }, async (ctx) => {
   await ctx.createTable("devise_invitations", { force: "cascade" }, (t) => {
     t.string("invitation_token");
     t.datetime("invitation_created_at");
@@ -37,6 +37,27 @@ await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_25_000002 }, asy
     t.string("encrypted_password", { default: "", null: false });
     t.datetime("created_at", { null: false });
     t.datetime("updated_at", { null: false });
+    t.string("reset_password_token");
+    t.datetime("reset_password_sent_at");
+    t.datetime("remember_created_at");
+    t.integer("sign_in_count", { default: 0, null: false });
+    t.datetime("current_sign_in_at");
+    t.datetime("last_sign_in_at");
+    t.string("current_sign_in_ip");
+    t.string("last_sign_in_ip");
+    t.string("confirmation_token");
+    t.datetime("confirmed_at");
+    t.datetime("confirmation_sent_at");
+    t.string("unconfirmed_email");
+    t.integer("failed_attempts", { default: 0, null: false });
+    t.string("unlock_token");
+    t.datetime("locked_at");
+    t.index(["confirmation_token"], { name: "index_users_on_confirmation_token", unique: true });
     t.index(["email"], { name: "index_users_on_email", unique: true });
+    t.index(["reset_password_token"], {
+      name: "index_users_on_reset_password_token",
+      unique: true,
+    });
+    t.index(["unlock_token"], { name: "index_users_on_unlock_token", unique: true });
   });
 });

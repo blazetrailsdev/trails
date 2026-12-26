@@ -11,6 +11,7 @@ import { forceEncoding, isValidEncoding } from "@blazetrails/ruby-compat/string/
 import { isCompiledFile, loadedFileExports } from "@blazetrails/ruby-compat/load";
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { extend } from "@blazetrails/ruby-compat/include";
+import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbInspect, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -346,6 +347,7 @@ export class Template {
         }
       });
     } catch (e) {
+      if (throwDataP(e)) throw e;
       if (e instanceof Exception && !(e instanceof StandardError)) throw e;
       return this.handleRenderError(view, e);
     }
