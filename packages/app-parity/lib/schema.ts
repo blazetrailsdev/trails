@@ -59,6 +59,10 @@ function splitOptions(args: readonly unknown[]): [unknown[], Options] {
   return isOptions(last) && !isCode ? [args.slice(0, -1), camelizeKeys(last)] : [[...args], {}];
 }
 
+function isLiteral(value: unknown): boolean {
+  return [value].flat().every((v) => typeof v === "string");
+}
+
 function comparable(options: Options): Options {
   return Object.fromEntries(
     Object.entries(options).filter(([key, value]) => {
@@ -165,8 +169,9 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector): Sch
   const addTableStatement = (table: string, line: number, statement: SchemaStatement): void => {
     const [args, options] = splitOptions(statement.args);
     const names = args.filter((a) => typeof a === "string");
+    const isRead = args.length > 0 && args.every(isLiteral);
     const call = statement.call === null ? null : snakeToCamel(statement.call);
-    switch (call) {
+    switch (isRead || call === "timestamps" ? call : null) {
       case "index":
         return addIndex(table, line, args[0], options);
       case "foreignKey":
@@ -194,9 +199,6 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector): Sch
       case "uniqueConstraint":
         return addOther(table, line, statement);
       default:
-        if (names.length === 0 || names.length !== args.length) {
-          return addOther(table, line, statement);
-        }
         for (const name of names) addColumn(table, line, name, statement.call!, options);
     }
   };
@@ -250,6 +252,10 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector): Sch
         break;
       }
       case "addIndex":
+        if (args.length !== 2 || !isLiteral(args[1])) {
+          addOther(null, line, statement);
+          break;
+        }
         addIndex(names[0], line, args[1], options);
         break;
       case "addForeignKey":
@@ -347,8 +353,11 @@ export async function compareSchema(
     if (!port) throw new ParityError(`${tsFile} has no Schema.define block`);
   }
   const inflector =
-    !isDisabled && (isInflected(schema.statements) || isInflected(port?.statements ?? []))
-      ? await load(loadActiveSupport(), "@blazetrails/activesupport")
+    isInflected(schema.statements) || isInflected(port?.statements ?? [])
+      ? await load(loadActiveSupport(), "@blazetrails/activesupport").catch((error: unknown) => {
+          if (isDisabled) return UNINFLECTED;
+          throw error;
+        })
       : UNINFLECTED;
   const compared = compareItems(
     schemaItems({ ...schema, schemaVersion }, inflector),

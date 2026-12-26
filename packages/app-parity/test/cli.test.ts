@@ -491,6 +491,24 @@ describe.runIf(hasRuby)("compareSchema", () => {
     expect(open(result)).toEqual(['unread: if ENV["X"] enable_extension "x" end: missing']);
   });
 
+  it("compares the code of a column list or name it cannot read", async () => {
+    const rails = `create_table "a", id: false do |t|
+         t.index COLUMNS
+         t.foreign_key TABLE
+         t.references NAME
+       end
+       add_index "a", COLUMNS`;
+    const port = `await ctx.createTable("a", { id: false }, (t) => {
+         t.index(OTHER);
+       });`;
+    expect(open(await compare(rails, port))).toEqual([
+      'a index {"$code":"COLUMNS"}: missing',
+      'a foreignKey {"$code":"TABLE"}: missing',
+      'a references {"$code":"NAME"}: missing',
+      "addIndex a: missing",
+    ]);
+  });
+
   it("does not read the port when the level is disabled or it has no schema", async () => {
     const rails = `create_table "a", force: :cascade`;
     const missing = ["version: missing", "a: missing", "a.id: missing"];
@@ -500,7 +518,12 @@ describe.runIf(hasRuby)("compareSchema", () => {
     const levels = resolveLevels({ schema: { disabled: { reason: "later" } } });
     expect(open(await compare(rails, "", { ts: "nothing(() => {", levels }))).toEqual(missing);
     const joined = await compare("create_join_table :books, :people", "", { levels });
-    expect(joined.items).toHaveLength(4);
+    expect(joined.items.map((i) => i.name)).toEqual([
+      "version",
+      "books_people",
+      "books_people.book_id",
+      "books_people.person_id",
+    ]);
     expect(await compare("", "", { ruby: "foo do", levels })).toBeUndefined();
   });
 
