@@ -211,9 +211,9 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   which empties an item and keeps its TTL. The options are validated as
   upstream. A valid `invalidate` or `drop_value` raises `NotImplementedError`,
   so that neither silently becomes a plain delete.
-- A request fails once `socket_timeout` passes with no reply to it and none of
-  it sent. Bytes that complete no reply do not extend the wait, where upstream's
-  read timeout restarts on any byte.
+- A request fails once `socket_timeout` passes with no part of a reply to it
+  received and none of it sent. memjs drops a reply whose opaque it does not know,
+  so such bytes do not extend the wait.
 - `Rack::Session::Dalli`
   (`vendor/dalli/v5.5.0/lib/rack/session/dalli.rb`) reads memcached when the
   app first touches the session. A memjs read is async, and rack-session's

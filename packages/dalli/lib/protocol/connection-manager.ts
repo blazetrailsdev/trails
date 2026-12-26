@@ -23,7 +23,9 @@ export type ResponseHandler = ((response: MemjsResponse) => void) & {
 
 export interface MemjsServer {
   responseCallbacks: Record<number, unknown>;
+  responseBuffer: Buffer;
   respond(response: MemjsResponse): void;
+  responseHandler(data: Buffer): void;
   errorCallbacks: Record<number, unknown>;
   onResponse(seq: number, func: ResponseHandler): void;
   onError(seq: number, func: (error: Error) => void): void;
@@ -122,7 +124,7 @@ export class ConnectionManager {
 
     try {
       this.sock = await this.memcachedSocket();
-      this._lastUsedAt = Process.clockGettime(Process.CLOCK_MONOTONIC, ":millisecond");
+      this._lastUsedAt = Process.clockGettime(Process.CLOCK_MONOTONIC, ":millisecond") as number;
       this._requestInProgress = false;
       this._quietResponsesPending = false;
     } catch (e) {
@@ -171,7 +173,7 @@ export class ConnectionManager {
     if (this.isRequestInProgress()) this.close();
     if (this.sock === null || this._quietResponsesPending) return;
 
-    const now = Process.clockGettime(Process.CLOCK_MONOTONIC, ":millisecond");
+    const now = Process.clockGettime(Process.CLOCK_MONOTONIC, ":millisecond") as number;
     const idle = now - this._lastUsedAt;
     this._lastUsedAt = now;
     if (idle >= ConnectionManager.IDLE_CHECK_MS) this.closeIfClosedByPeerBang();
@@ -312,7 +314,7 @@ export class ConnectionManager {
     }
     const timeout = Math.min((this.socketTimeout ?? Infinity) * 1000, 2 ** 31 - 1);
     const timer = setTimeout(() => {
-      sock.error(new Timeout.Error(`IO timeout waiting for ${this.name}`));
+      sock.error(new Timeout.Error(`IO timeout reading from ${this.name}`));
     }, timeout);
     this._replyTimer = timer;
     try {
@@ -406,6 +408,14 @@ export class ConnectionManager {
     server.respond = (response) => {
       if (response.header.opaque in server.responseCallbacks) this._replyTimer?.refresh();
       respond(response);
+    };
+    const responseHandler = server.responseHandler.bind(server);
+    server.responseHandler = (data) => {
+      responseHandler(data);
+      const { responseBuffer: partial, responseCallbacks } = server;
+      if (partial.length >= 24 && partial.readUInt32BE(12) in responseCallbacks) {
+        this._replyTimer?.refresh();
+      }
     };
     const opaque = nextOpaque();
     return new Promise((resolve, reject) => {

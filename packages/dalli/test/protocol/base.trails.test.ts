@@ -108,6 +108,20 @@ describe("Dalli::Protocol::Base", () => {
     }
   });
 
+  it("keeps a server that takes longer than socket_timeout to send one reply", async () => {
+    const { address } = await fakeMemcached((socket, request) => {
+      const reply = rawHit(request, "v".repeat(100));
+      for (let i = 0; i < 4; i++) {
+        const part = reply.subarray(i * 32, i === 3 ? undefined : (i + 1) * 32);
+        setTimeout(() => socket.write(part), 150 * i);
+      }
+    });
+    const dc = new Client([address], { socketTimeout: 0.3, socketMaxFailures: 1 });
+    onTestFinished(() => dc.close());
+
+    expect(await dc.get("a", { raw: true })).toHaveLength(100);
+  });
+
   it("keeps a request that takes longer than socket_timeout to send", async () => {
     const { address } = await fakeMemcached((socket, request) => {
       if (request.opcode === OP.SET) return socket.write(buildReply(request));
