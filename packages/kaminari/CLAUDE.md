@@ -22,7 +22,8 @@ overlapping reads share one load.
 ## `ActiveRecordModelExtension` is seated on first use
 
 `ActiveRecordExtension`'s `inherited` hook has no JS trigger
-(docs/porting/class-model.md, "`inherited` is deferred"). The first read of a missing
+(docs/porting/class-model.md, "`inherited` is deferred to
+own-property memo guards"). The first read of a missing
 static on a model runs it for the direct subclass of `Base`, so `pageMethodName` is read
 then. `Base` itself never answers `page`.
 
