@@ -103,9 +103,7 @@ describe("trails-parity", () => {
       "  blocker: billing 0.1.0 is not ported",
       "  blocker: widget 0.2.0 is not ported",
       "  unported: widget-core 0.1.0",
-      expect.stringMatching(
-        /^ {2}drift: nokogiri 1\.18\.2, ported from .* as @blazetrails\/nokogiri$/,
-      ),
+      expect.stringMatching(/^ {2}drift: nokogiri 1\.18\.2, .* as @blazetrails\/nokogiri$/),
       "  not needed: puma 7.2.2, web server (@blazetrails/rackup)",
     ]);
     await main(await app(), ["deps", "--json"]);

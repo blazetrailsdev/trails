@@ -10,9 +10,8 @@ export interface AppLayout {
 }
 
 export async function detectLayout(rubyRoot: string): Promise<AppLayout> {
-  const isDir = (name: string): Promise<boolean> =>
-    File.isDirectoryAsync(File.join(rubyRoot, name));
-  const isFile = (name: string): Promise<boolean> => File.isFileAsync(File.join(rubyRoot, name));
+  const isDir = (name: string) => File.isDirectoryAsync(File.join(rubyRoot, name));
+  const isFile = (name: string) => File.isFileAsync(File.join(rubyRoot, name));
   const surfaces: SurfaceAlias[] = [];
   const notes: string[] = [];
   if ((await isDir("app")) || (await isDir("lib"))) surfaces.push("api");

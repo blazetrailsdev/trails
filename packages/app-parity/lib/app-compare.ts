@@ -367,9 +367,8 @@ export async function main(app: App, args: string[]): Promise<number> {
     report.levels = { [only]: level };
   }
   const { gems } = report.levels;
-  if (surfaces.includes("deps") && gems && gems.disabled === undefined) {
-    report.deps = await compareGems(app.rubyRoot);
-  }
+  const isDepsRun = surfaces.includes("deps") && gems && gems.disabled === undefined;
+  if (isDepsRun) report.deps = await compareGems(app.rubyRoot);
   if (args.includes("--json")) {
     console.log(JSON.stringify(report, null, 2));
     return 0;
