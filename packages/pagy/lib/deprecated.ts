@@ -14,7 +14,12 @@ interface DeprecatedHost {
 }
 
 function clientMaxLimit(options: Options): void {
-  options.clientLimit ??= (options.maxLimit ?? options.clientMaxLimit ?? null) as number | null;
+  if (options.clientLimit == null || (options.clientLimit as unknown) === false)
+    options.clientLimit = (
+      options.maxLimit != null && options.maxLimit !== false
+        ? options.maxLimit
+        : (options.clientMaxLimit ?? null)
+    ) as number | null;
   for (const key of ["maxLimit", "clientMaxLimit"]) {
     const deleted = options[key];
     delete options[key];
