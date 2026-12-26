@@ -170,11 +170,17 @@ page.on("worker", (worker) => {
 const mailerRequests = [];
 const infoRequests = [];
 const starterRequests = [];
-const chatDeclarationRequests = [];
-let chatBytes = 0;
-const chatRequests = new Map();
-const chatTransfers = [];
+const declarationRequests = [];
+const GALLERY =
+  /\/starter-devise-|\/images\/devise\.sqlite|\/examples\/devise-gallery\/|\/packages\/(devise|omniauth|letter-opener|warden|rails-email-validator)[\w-]*\//;
+const CHAT = /\/starter-chat-|\/images\/chat\.sqlite|\/vite-playground\//;
+const MB = 1024 * 1024;
+const transferred = { chat: new Map(), devise: new Map() };
+const transfers = [];
 const unreadTransfers = [];
+const requestedUrls = new Set();
+const galleryUrls = new Set();
+let openingGallery = false;
 const transferredBody = async (r, response) => {
   const read = await response.body().catch((e) => e);
   const failed = read instanceof Error;
@@ -193,7 +199,8 @@ const transferredBody = async (r, response) => {
   }
 };
 const countTransfer = async (r) => {
-  if (!/\/starter-chat-|\/images\/chat\.sqlite|\/vite-playground\//.test(r.url())) return;
+  const starter = CHAT.test(r.url()) ? "chat" : galleryUrls.has(r.url()) ? "devise" : null;
+  if (!starter) return;
   const response = await r.response().catch(() => null);
   if (!response || response.fromServiceWorker()) return;
   const encoded = (await response.allHeaders())["content-encoding"];
@@ -206,26 +213,46 @@ const countTransfer = async (r) => {
     bytes = gzipSync(body).length;
   }
   const url = r.url().replace(/[?#].*/, "");
-  const [counted = 0, count = 0] = chatRequests.get(url) ?? [];
-  chatBytes += Math.max(counted, bytes) - counted;
-  chatRequests.set(url, [Math.max(counted, bytes), count + 1]);
+  const [counted = 0, count = 0] = transferred[starter].get(url) ?? [];
+  transferred[starter].set(url, [Math.max(counted, bytes), count + 1]);
+};
+const checkTransfer = async (starter, least, budget, what) => {
+  await bounded(Promise.all(transfers), `reading ${starter}'s transfers`, 60_000);
+  if (engine !== "chromium" && (engine !== "webkit" || dist)) return;
+  if (unreadTransfers.length) {
+    throw new Error(
+      `opening ${starter}'s transfer was not measured:\n${unreadTransfers.join("\n")}`,
+    );
+  }
+  const requests = [...transferred[starter]].sort((a, b) => b[1][0] - a[1][0]);
+  const total = requests.reduce((sum, [, [bytes]]) => sum + bytes, 0);
+  for (const [url, [bytes, count]] of requests.slice(0, 15)) {
+    console.log(`  ${(bytes / 1024).toFixed(0)} KB in ${count} request(s): ${url}`);
+  }
+  if (total < least)
+    throw new Error(`opening ${starter} counted only ${total} bytes; it was not measured`);
+  if (total > budget)
+    throw new Error(`opening ${starter} transferred ${total} bytes, over ${budget}`);
+  console.log(`opening ${starter} transferred ${(total / MB).toFixed(1)} MB of ${what}`);
 };
 context.on("requestfinished", (r) =>
-  chatTransfers.push(
-    countTransfer(r).catch((e) => unreadTransfers.push(`${r.url()}: ${e.message}`)),
-  ),
+  transfers.push(countTransfer(r).catch((e) => unreadTransfers.push(`${r.url()}: ${e.message}`))),
 );
 context.on("request", (r) => {
+  if (openingGallery && !requestedUrls.has(r.url()) && !/\/editor-|declarations/.test(r.url()))
+    galleryUrls.add(r.url());
+  requestedUrls.add(r.url());
   if (r.serviceWorker()) return;
   if (
     /\/templates\/(bookshelf|new)\/|\/starter-(bookshelf|new|chat)-|\/examples\/chat\//.test(
       r.url(),
-    )
+    ) ||
+    GALLERY.test(r.url())
   )
     starterRequests.push(r.url());
   if (/mailers-controller|\/actionmailer\//.test(r.url())) mailerRequests.push(r.url());
-  if (/\/editor-chat-|trails-declarations\/chat/.test(r.url()))
-    chatDeclarationRequests.push(r.url());
+  if (/\/editor-(chat|devise)-|trails-declarations\/(chat|devise)/.test(r.url()))
+    declarationRequests.push(r.url());
   if (/info-controller/.test(r.url())) infoRequests.push(r.url());
 });
 if (process.env.VERBOSE)
@@ -1133,8 +1160,8 @@ try {
 
     if (starterRequests.length)
       throw new Error(`the blog loaded another starter's sources: ${starterRequests[0]}`);
-    if (chatDeclarationRequests.length)
-      throw new Error(`the blog loaded chat's declarations: ${chatDeclarationRequests[0]}`);
+    if (declarationRequests.length)
+      throw new Error(`the blog loaded another starter's declarations: ${declarationRequests[0]}`);
     console.log("the blog loads no other starter's sources or declarations");
     await chooseApp("bookshelf");
     await page.waitForURL(/./);
@@ -1231,6 +1258,12 @@ try {
     const opfs = (await page.evaluate(() => document.body.dataset.storage)) === "opfs";
     if (opfs) {
       await menu("#new-app");
+      const gallery = page.locator("#app-dialog .choice", { hasText: "Devise gallery" });
+      if ((await gallery.locator("input").getAttribute("value")) !== "devise")
+        throw new Error("the New app dialog does not offer the Devise gallery");
+      const early = [...requestedUrls].find((url) => GALLERY.test(url));
+      if (early) throw new Error(`the gallery was fetched before it was opened: ${early}`);
+      console.log("the New app dialog offers the Devise gallery, and has fetched none of it");
       await reloading(() => appDialog("Smoke app", "blog", { enter: true }));
       await running(page);
       await see("h1", "Posts");
@@ -1620,21 +1653,27 @@ export const SmokeMail = {
     }
     console.log("a browser without working service workers is told so");
   }
-  if (engine === "chromium") {
-    const viewport = page.viewportSize();
-    await page.setViewportSize({ width: 1600, height: 900 });
-    await smokeDevise({
-      browser,
-      context,
-      page,
-      url,
-      running,
-      consoleMessages,
-      shares: signaling !== null,
-      shot,
-    });
-    await page.setViewportSize(viewport);
-  }
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 1600, height: 900 });
+  openingGallery = true;
+  await smokeDevise({
+    browser,
+    context,
+    page,
+    url,
+    running,
+    typeChecked,
+    consoleMessages,
+    shares: engine === "chromium" && signaling !== null,
+    shot,
+    shots,
+    colorScheme,
+    opened: () => {
+      openingGallery = false;
+      return checkTransfer("devise", 0.1 * MB, 2 * MB, "what the other apps do not load");
+    },
+  });
+  await page.setViewportSize(viewport);
   const chatUrl = `${url.split("#")[0]}#app=chat`;
   await page.goto("about:blank");
   const openedAt = Date.now();
@@ -1722,27 +1761,7 @@ export const SmokeMail = {
     await page.locator("#console").innerText(),
   );
   if (unrendered) throw new Error(`a seeded message of chat did not render: ${unrendered[0]}`);
-  const CHAT_BUDGET = 15 * 1024 * 1024;
-  const measured = engine === "chromium" || (engine === "webkit" && !dist);
-  await bounded(Promise.all(chatTransfers), "reading chat's transfers", 60_000);
-  if (measured && unreadTransfers.length) {
-    throw new Error(`opening chat's transfer was not measured:\n${unreadTransfers.join("\n")}`);
-  }
-  if (measured && chatBytes < 1024 * 1024) {
-    throw new Error(`opening chat counted only ${chatBytes} bytes; the transfer was not measured`);
-  }
-  for (const [url, [bytes, count]] of [...chatRequests]
-    .sort((a, b) => b[1][0] - a[1][0])
-    .slice(0, 15)) {
-    console.log(`  ${(bytes / 1024).toFixed(0)} KB in ${count} request(s): ${url}`);
-  }
-  if (measured && chatBytes > CHAT_BUDGET) {
-    throw new Error(`opening chat transferred ${chatBytes} bytes, over ${CHAT_BUDGET}`);
-  }
-  if (measured)
-    console.log(
-      `opening chat transferred ${(chatBytes / 1024 / 1024).toFixed(1)} MB of its chunks, assets and image`,
-    );
+  await checkTransfer("chat", MB, 15 * MB, "its chunks, assets and image");
 
   const assets = await chat.locator("body").evaluate(async () => {
     const deadline = Date.now() + 30_000;

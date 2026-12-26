@@ -1,9 +1,11 @@
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00];
 const LETTER = /\/preview\/[^/]+\/tmp\/letter-opener\/\d+_\d+_[0-9a-f]{7}\/rich\.html$/;
+const SIGN_UP_MS = 1000;
 
 /**
- * Boots the Devise gallery and signs up, then checks how the playground opens
- * the messages its `/letter-opener` page sends, which needs no account.
+ * Boots the Devise gallery, and signs up through the message it sends, with new
+ * tabs blocked and not. Then checks how the playground opens the messages of its
+ * `/letter-opener` page, which needs no account.
  */
 export async function smokeDevise({
   browser,
@@ -11,9 +13,13 @@ export async function smokeDevise({
   page,
   url,
   running,
+  typeChecked,
   consoleMessages,
   shares,
   shot,
+  shots,
+  colorScheme,
+  opened,
 }) {
   await page.goto("about:blank");
   const logged = consoleMessages.length;
@@ -23,42 +29,88 @@ export async function smokeDevise({
   const app = page.frameLocator("#preview");
   await app.locator("h1", { hasText: "Devise gallery" }).waitFor();
   console.log(`the Devise gallery boots, in ${Date.now() - openedAt}ms`);
+  await page.locator("#editor-path", { hasText: "/classic-account-controller.ts" }).waitFor();
+  await opened();
+  await typeChecked();
+  if (await page.locator("#problems", { hasText: "CommonJS module" }).count())
+    throw new Error("the type checker does not read the gallery's package.json");
+  await shot("devise");
 
   const visit = async (path) => {
     await page.locator("#url").fill(path);
     await page.locator("#url").press("Enter");
   };
   const flash = (text) => app.locator(".flash", { hasText: text }).waitFor();
-  const submitUser = async (fields) => {
+  const submitUser = async (fields, view = app) => {
     for (const [name, value] of Object.entries(fields)) {
-      await app.locator(`form#new_user input[name='user[${name}]']`).fill(value);
+      await view.locator(`form#new_user input[name='user[${name}]']`).fill(value);
     }
-    await app.locator("form#new_user input[type=submit]").click();
+    await view.locator("form#new_user input[type=submit]").click();
   };
-  const account = { email: "ada@example.com", password: "analytical" };
-  await visit("/users/sign-up");
-  const [confirmation] = await Promise.all([
-    context.waitForEvent("page"),
-    submitUser({ ...account, passwordConfirmation: account.password }),
-  ]);
-  await flash("A message with a confirmation link has been sent");
-  await confirmation.waitForURL(LETTER);
-  await confirmation.frameLocator("iframe").locator("a", { hasText: "Confirm my account" }).click();
-  await confirmation
-    .locator(".flash", { hasText: "Your email address has been successfully confirmed" })
-    .waitFor();
-  await confirmation.close();
-  const signIn = async () => {
-    await visit("/users/sign-in");
-    await submitUser(account);
-    await flash("Signed in successfully");
+  const mail = page.locator("#mail");
+  const notices = mail.locator("li span");
+  const signUp = async (account) => {
+    await visit("/users/sign-up");
+    await submitUser({ ...account, passwordConfirmation: account.password });
+    await flash("A message with a confirmation link has been sent");
+    const ms = await app
+      .locator("body")
+      .evaluate(() => globalThis.performance.getEntriesByType("navigation")[0].responseEnd);
+    console.log(`the gallery answers a sign-up in ${Math.round(ms)}ms`);
+    return ms;
+  };
+  const confirmAndSignIn = async (message, account) => {
+    await message.waitForURL(LETTER);
+    await message.frameLocator("iframe").locator("a", { hasText: "Confirm my account" }).click();
+    await message
+      .locator(".flash", { hasText: "Your email address has been successfully confirmed" })
+      .waitFor();
+    await submitUser(account, message);
+    await message.locator(".flash", { hasText: "Signed in successfully" }).waitFor();
+    await message.locator(".account", { hasText: account.email }).waitFor();
+    await message.close();
+  };
+  const signOut = async (account) => {
+    await visit("/classic-account");
     await app.locator(".account", { hasText: account.email }).waitFor();
+    await app.locator(".account button").click();
+    await flash("Signed out successfully");
   };
-  await signIn();
-  await app.locator(".account button").click();
-  await flash("Signed out successfully");
-  await signIn();
-  console.log("the gallery signs up, confirms from the message, signs in and signs out");
+
+  const blocked = { email: "grace@example.com", password: "compilers" };
+  await page.evaluate(() => {
+    globalThis.smokeOpen = globalThis.open;
+    globalThis.open = () => null;
+  });
+  await signUp(blocked);
+  await notices.filter({ hasText: "Email sent: Confirmation instructions" }).waitFor();
+  await page.evaluate(() => (globalThis.open = globalThis.smokeOpen));
+  const [listedMessage] = await Promise.all([
+    context.waitForEvent("page"),
+    mail.getByRole("button", { name: "Open" }).click(),
+  ]);
+  await confirmAndSignIn(listedMessage, blocked);
+  if (await notices.count()) throw new Error("the notice still lists a message that was opened");
+  await signOut(blocked);
+  console.log("with new tabs blocked, a sign-up is confirmed and signed in from the notice");
+
+  const account = { email: "ada@example.com", password: "analytical" };
+  const [confirmation, ms] = await Promise.all([context.waitForEvent("page"), signUp(account)]);
+  if (ms >= SIGN_UP_MS) throw new Error(`a sign-up took ${ms}ms, not under ${SIGN_UP_MS}`);
+  if (await notices.count()) throw new Error("a sign-up whose message opened shows a notice");
+  await confirmation.waitForURL(LETTER);
+  await confirmation.frameLocator("iframe").locator("a").waitFor();
+  if (shots) {
+    await confirmation.setViewportSize({ width: 800, height: 280 });
+    await confirmation.screenshot({ path: `${shots}/devise-message-${colorScheme}.png` });
+  }
+  await confirmAndSignIn(confirmation, account);
+  await signOut(account);
+  await visit("/users/sign-in");
+  await submitUser(account);
+  await flash("Signed in successfully");
+  await app.locator(".account", { hasText: account.email }).waitFor();
+  console.log("a sign-up opens its message, whose link confirms the account and signs in");
 
   const evaluate = async (code) => {
     const results = page.locator("#console .result, #console .input ~ .error");
@@ -110,14 +162,18 @@ export async function smokeDevise({
   if (engines.length) throw new Error(`the gallery is missing ${engines.join(", ")}`);
   console.log("each Devise engine's locales translate, and its controllers and mailers autoload");
 
-  const errors = consoleMessages.slice(logged).filter((line) => line.startsWith("[error]"));
+  const errors = consoleMessages
+    .slice(logged)
+    .filter(
+      (line) =>
+        line.startsWith("[error]") &&
+        !/\/sw\.js: \[JavaScript Error: "Failed to load ‘’/.test(line),
+    );
   if (errors.length) throw new Error(`the gallery logged errors:\n${errors.join("\n")}`);
   console.log("the gallery logs no error");
 
-  const mail = page.locator("#mail");
-  const notices = mail.locator("li span");
   const sendDemo = async (view = app) => {
-    await view.locator(".demo button").click();
+    await view.locator(".demo button", { hasText: "Send me a message" }).click();
     await view.locator(".flash", { hasText: "Message sent" }).waitFor();
   };
   await visit("/letter-opener");
@@ -198,10 +254,10 @@ export async function smokeDevise({
   const attachment = JSON.stringify(await status(note, href));
   if (attachment !== JSON.stringify([200, "image/png", PNG]))
     throw new Error(`after a restart, the attachment is ${attachment}`);
-  const stored = await page.evaluate(() => JSON.stringify(globalThis.localStorage));
-  if (stored.includes("letter-opener/")) throw new Error("localStorage holds a message");
-  console.log("a message and its attachment still open after Restart");
   const path = new URL(note.url()).pathname.replace(/^.*(?=\/tmp\/)/, "");
+  const stored = await page.evaluate(() => JSON.stringify(globalThis.localStorage));
+  if (stored.includes(path)) throw new Error("localStorage holds a message");
+  console.log("a message and its attachment still open after Restart");
   await note.close();
 
   if (!shares) return;

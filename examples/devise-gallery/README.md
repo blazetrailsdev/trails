@@ -7,6 +7,9 @@ The index lists every plugin the gallery will cover and says which are still to
 come. So far there are two pages: the classic account, with nine of Devise's modules, and
 one on how mail opens.
 
+It also runs in the [playground](https://blazetrails.dev/playground/#app=devise), with nothing to
+install.
+
 ## Run it
 
 Build the workspace once from the repo root (`pnpm install && pnpm build`). Then,
