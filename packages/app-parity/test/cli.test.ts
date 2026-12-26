@@ -152,10 +152,11 @@ describe("trails-parity", () => {
     const lines = captured();
     const files = {
       "rails/db/schema.rb":
-        'ActiveRecord::Schema[8.1].define do\n  create_table "posts" do |t|\n    t.string "first_name"\n  end\nend\n',
-      "rails/app/models/post.rb": "class Post\n  validates :first_name, :terms_of_service\nend\n",
+        'ActiveRecord::Schema[8.1].define do\n  create_table "posts" do |t|\n    t.string "first_name"\n  end\n  create_table "line_items"\n  create_table "public.tax_rates"\nend\n',
+      "rails/app/models/post.rb":
+        "class Post\n  validates :first_name, :terms_of_service, :line_items, :tax_rates\nend\n",
       "port/app/models/post.ts":
-        'class Post { static { this.validates("firstName", "termsOfService"); } }\n',
+        'class Post { static { this.validates("firstName", "termsOfService", "lineItems", "taxRates"); } }\n',
     };
     await withApp(files, {}, (app) => main(app, ["models", "--missing"]).then(() => {}));
     expect(lines.filter((l) => /^ {6}/.test(l))).toEqual([

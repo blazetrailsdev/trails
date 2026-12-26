@@ -111,13 +111,13 @@ The port's are read from `static { }` blocks, static initializers and
 `[included](base)` hooks. Options an enclosing `with_options` / `withOptions` adds
 are merged in. No model is imported or run.
 
-A macro with other options is listed with them, such as `Book has_many leaves
-[dependent: "destroy" → none]`, and counts as not ported. Rails option keys, and the
-values that name a method or an association, are compared by their trails spelling (`if:
-:trashed?` is `if: ":isTrashed"`). Column names, `enum` labels and other data have to be
-the same string. A validated name counts as a column when any table of `db/schema.rb`
-has it; other validated names, such as a virtual attribute's, may have their trails
-spelling.
+A macro with other options is listed with them, such as `Book has_many leaves [dependent:
+"destroy" → none]`, and counts as not ported. Rails option keys, and the values that name a
+method or an association, are compared by their trails spelling (`if: :trashed?` is `if:
+":isTrashed"`). Column names, `enum` labels and other data have to be the same string. A
+validated name counts as a column when any table of `db/schema.rb` has it; other validated
+names, such as a virtual attribute's, may have their trails spelling, as may all of them in
+an app with no `db/schema.rb`.
 A value that is not written out (a lambda, a constant), or a callback given as a block,
 is only checked to be there: `--level models` marks such an item `~` and names what was
 `by presence only`. A macro the Rails file does not call is listed with `+` and not

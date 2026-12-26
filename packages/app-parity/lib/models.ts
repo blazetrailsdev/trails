@@ -23,21 +23,11 @@ const NON_LITERAL = "<non-literal>";
 
 const ASSOCIATIONS = ["hasMany", "hasOne", "belongsTo", "hasAndBelongsToMany", "delegatedType"];
 
-const ATTRIBUTES = [
-  "scope",
-  "enum",
-  "hasSecurePassword",
-  "hasOneAttached",
-  "hasManyAttached",
-  "hasRichText",
-  "store",
-  "storeAccessor",
-  "serialize",
-];
+const COLUMN_NAMED = ["enum", "hasSecurePassword", "store", "storeAccessor", "serialize"];
+const ATTRIBUTES = ["scope", "hasOneAttached", "hasManyAttached", "hasRichText", ...COLUMN_NAMED];
 
 const SEVERAL = /^(delegate|include|validates?|validates[A-Z]\w*|(before|after|around)[A-Z]\w*)$/;
 
-const COLUMN_NAMED = ["enum", "hasSecurePassword", "store", "storeAccessor", "serialize"];
 const CODE_KEYS = [
   "afterAdd",
   "afterRemove",
@@ -426,7 +416,9 @@ export async function compareModels(
   const results: FileResult[] = [];
   const schema = rubyFiles["db/schema.rb"]?.schema;
   const columns = new Set(
-    schema ? schemaItems(schema, UNINFLECTED).map(({ name }) => name.split(".").at(-1)!) : [],
+    (schema ? schemaItems(schema, UNINFLECTED) : [])
+      .filter(({ options }) => "type" in options)
+      .map(({ name }) => name.split(".").at(-1)!),
   );
   for (const [rubyFile, { models = {} }] of Object.entries(rubyFiles)) {
     if (Object.keys(models).length === 0) continue;
