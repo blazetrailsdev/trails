@@ -116,7 +116,8 @@ function isLocal(id: ts.Identifier): boolean {
 /**
  * How `sf` reaches a member: `reads`, the names it reads off a receiver, a member's
  * read of itself off `this` or `super` aside; `strings`, its string literals, a
- * Symbol's colon dropped; `called`, what it calls bare; and `computed`, a pattern per template that spells a name.
+ * Symbol's colon dropped; `called`, what it calls bare; and `computed`, a pattern per
+ * template that spells a name.
  */
 function memberReads(sf: ts.SourceFile) {
   const [reads, strings, called] = [new Set<string>(), new Set<string>(), new Set<string>()];
@@ -159,18 +160,21 @@ export function memberReach(
   templates: readonly string[] = [],
 ): (name: string, ruby: string) => boolean {
   const all = [...facts];
-  const names = new Set(all.flatMap(({ reads, strings }) => [...reads, ...strings]));
+  const strings = new Set(all.flatMap((file) => [...file.strings]));
+  const names = new Set([...strings, ...all.flatMap((file) => [...file.reads])]);
   for (const text of templates)
     for (const [tag] of text.matchAll(/<%[^]*?%>/g))
       for (const [name] of tag.matchAll(/[A-Za-z_$][\w$]*/g)) names.add(name);
-  const strings = new Set(all.flatMap((file) => [...file.strings]));
   const patterns = new Set(all.flatMap((file) => file.computed));
   const computed = [...patterns].map((pattern) => new RegExp(pattern));
   return (name, ruby) =>
     names.has(name) || strings.has(ruby) || computed.some((pattern) => pattern.test(name));
 }
 
-/** The members of `info` in `pkg` under a name Ruby makes private that nothing reaches, a function of its file aside. */
+/**
+ * The members of `info` in `pkg` under a name Ruby makes private that nothing reaches,
+ * one its own file declares as a function or calls bare aside.
+ */
 export function unreadPrivates(
   info: PackageInfo,
   pkg: string,

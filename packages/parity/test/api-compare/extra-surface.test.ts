@@ -4342,7 +4342,7 @@ describe("buildReport — permanence classification", () => {
 });
 
 describe("printClassificationBlock", () => {
-  it("prints the split", () => {
+  it("prints only the split when every tag states a claim", () => {
     const spy = vi.spyOn(console, "log").mockImplementation(() => {});
     const classification = { permanent: 2, convergeable: 1 };
     printClassificationBlock(
