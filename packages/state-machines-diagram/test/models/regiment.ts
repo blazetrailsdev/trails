@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { extend } from "@blazetrails/ruby-compat/include";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { MacroMethods } from "@blazetrails/state-machines";
 
 export class Regiment {
@@ -225,7 +226,9 @@ export class Regiment {
   }
 
   isSafeToForage() {
-    return !this.isSurrounded() && this.enemyActivityLevel < 3;
+    if (this.isSurrounded()) return false;
+    if (this.enemyActivityLevel === null) throw new NoMethodError("undefined method '<' for nil");
+    return this.enemyActivityLevel < 3;
   }
 
   isDesperateDefense() {

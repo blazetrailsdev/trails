@@ -18,7 +18,7 @@ export async function performedPairs(klass: any, machineName = "state"): Promise
       object[attribute] = state;
       if (!rtest(await object[camelized(event.name)]())) continue;
 
-      pairs.push([state, object[attribute]]);
+      pairs.push([state, object[attribute] ?? ""]);
     }
   }
   return uniq(pairs).sort();
