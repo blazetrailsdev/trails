@@ -29,7 +29,8 @@ export function tsSettings(source: string, file: string): TsSetting[] {
     if (ts.isIdentifier(node)) return paths.get(node.text) ?? null;
     if (!ts.isPropertyAccessExpression(node)) return null;
     const { name, expression: receiver } = node;
-    if (name.text === "config" && /(^this|[aA]pplication)$/.test(receiver.getText(sf))) return [];
+    if (name.text === "config" && /(^this|^app|[aA]pplication)$/.test(receiver.getText(sf)))
+      return [];
     const path = pathOf(receiver);
     return path && [...path, name.text];
   };
@@ -46,9 +47,12 @@ export function tsSettings(source: string, file: string): TsSetting[] {
     if (ts.isBinaryExpression(node)) {
       const { kind } = node.operatorToken;
       const { EqualsToken, FirstAssignment, LastAssignment } = ts.SyntaxKind;
-      if (kind === EqualsToken) add(pathOf(node.left), literal(node.right));
+      const { left } = node;
+      if (ts.isElementAccessExpression(left) && kind === EqualsToken) {
+        add(pathOf(left.expression), NON_LITERAL);
+      } else if (kind === EqualsToken) add(pathOf(left), literal(node.right));
       else if (kind >= FirstAssignment && kind <= LastAssignment) {
-        add(pathOf(node.left), NON_LITERAL);
+        add(pathOf(left), NON_LITERAL);
       }
     }
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {

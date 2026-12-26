@@ -215,12 +215,13 @@ The `config` level lists two kinds of items:
 
 - Each setting that `config/application.rb`, an environment or an initializer assigns on
   the application's `config`, matched to the same setting, in camelCase, in the TypeScript
-  file of that path. `=` compares literal values. `+=`, `||=`, `<<` and `push`, and values
+  file of that path. `=` compares literal values. `+=`, `||=`, `<<`, `push` and `headers["X"] =`, and values
   that are not literals, are only checked `by presence`.
 - Each file in `config/initializers/`, matched by its file name.
 
 A call such as `config.load_defaults 8.1`, the body of a method and the `config` of another
-library (`Devise.setup do |config|`) are not read.
+library (`Devise.setup do |config|`) are not read. A block parameter that holds the
+application is read only when it is named `app`.
 
 With the manifest `--readiness` uses, a setting that trails has not ported is `blocked` and
 names the Rails method, apart from one the port has not set. The manifest knows

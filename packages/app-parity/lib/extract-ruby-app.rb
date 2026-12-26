@@ -464,7 +464,7 @@ end
 
 class ConfigVisitor < Prism::Visitor
   APPENDS = %i[<< push concat unshift prepend].freeze
-  APPLICATION = /\A(::)?Rails\.application\z|(\A|::)Application\z/
+  APPLICATION = /\A(::)?Rails\.application\z|(\A|::)Application\z|\A(self|app)\z/
 
   def extracted = { methods: [], tests: [], settings: @settings }
 
@@ -492,7 +492,7 @@ class ConfigVisitor < Prism::Visitor
   def visit_call_node(node)
     if node.name.match?(/\A\w+=\z/)
       add(node, [node.receiver, node.name.to_s.delete_suffix("=")], MacroCall.new(node).value)
-    elsif APPENDS.include?(node.name)
+    elsif APPENDS.include?(node.name) || node.name == :[]=
       add(node, [node.receiver])
     end
     super

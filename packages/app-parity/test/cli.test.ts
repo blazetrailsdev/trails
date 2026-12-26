@@ -234,6 +234,8 @@ describe("trails-parity", () => {
     config.cache_store = :redis_cache_store, { url: ENV["URL"] }
     config.autoload_paths << "x"
     config.assets.version = "1.0"
+    self.config.eager_load = true
+    config.action_dispatch.default_headers["X-Frame-Options"] = "DENY"
     def x = config.ignored = 1
   end
 end
@@ -243,16 +245,20 @@ end
   this.config.cacheStore = [":redis_cache_store", { url: process.env.URL }];
   this.config.autoloadPaths.push("x");
   this.config.encoding = "utf-8";
+  this.config.eagerLoad = true;
+  this.config.actionDispatch.defaultHeaders["X-Frame-Options"] = "DENY";
 } call() { this.config.timeZone = "UTC"; } }`,
       "rails/config/initializers/mail_setup.rb": `config = Rails.application.config
 config.log_tags = [ :request_id ]
 config.log_level ||= :info
 Devise.setup { |config| config.mailer_sender = "a" }
+Rails.application.configure { |app| app.config.hosts = nil }
 `,
       "port/config/initializers/mail-setup.ts": `const config = Trails.application.config as unknown as { logTags: string[] };
 config.logTags = [":requestId"];
 config.setLogLevel(level);
-Devise.setup((config) => { config.mailerSender = "a"; });`,
+Devise.setup((config) => { config.mailerSender = "a"; });
+Trails.application.configure((app) => { app.config.hosts = null; });`,
       "rails/config/initializers/assets.rb": "# none\n",
       "rails/config/puma.rb": "config.port = 1\n",
     };
@@ -264,20 +270,21 @@ Devise.setup((config) => { config.mailerSender = "a"; });`,
     await withApp(files, { config: { exclude } }, async (app, dir) => {
       await main({ ...app, manifest: `${dir}/rails.json` }, ["--level", "config"]);
       expect(lines).toEqual([
-        "app config: 5/9 (55.6%), 2/3 files ported, 1 of the rest blocked, 1 excluded",
+        "app config: 8/12 (66.7%), 2/3 files ported, 1 of the rest blocked, 1 excluded",
         "  exclusion nothing matches no item of this level",
-        "  config/application.rb → config/application.ts: 2/5, 1 excluded",
+        "  config/application.rb → config/application.ts: 4/7, 1 excluded",
         '      - config.time_zone = "UTC" (config/application.rb:4)',
         "      - config.force_ssl = true (config/application.rb:5) [blocked: trails has no port of Rails::Application::Configuration#force_ssl= (c.rb:7)]",
         '      - config.active_job.queue_adapter = "solid_queue" (config/application.rb:6) [value: "solid_queue" → "async"]',
         '      ~ config.cache_store = ["redis_cache_store",{"url":…}] (config/application.rb:7) [by presence only: value[1].url]',
         "      ~ config.autoload_paths = … (config/application.rb:8) [by presence only: value]",
         `      - config.assets.version = "1.0" (config/application.rb:9) [excluded: ${reason}]`,
+        "      ~ config.action_dispatch.default_headers = … (config/application.rb:11) [by presence only: value]",
         "  config/application.ts: 1 item(s) with no Rails counterpart",
         '      + config.encoding = "utf-8"',
         "  config/initializers/assets.rb → (no TS file): 0/1",
         "      - assets.rb (config/initializers/assets.rb:1)",
-        "  config/initializers/mail_setup.rb → config/initializers/mail-setup.ts: 3/3 (initializers 1/1, settings 2/2)",
+        "  config/initializers/mail_setup.rb → config/initializers/mail-setup.ts: 4/4 (initializers 1/1, settings 3/3)",
         "      ~ config.log_level = … (config/initializers/mail_setup.rb:3) [by presence only: value]",
       ]);
     });
@@ -300,7 +307,7 @@ Devise.setup((config) => { config.mailerSender = "a"; });`,
       "rails/db/stats_migrate/001_create_runs.solid_stats.rb": "",
       "port/db/migrate/20240101000000_create_books.ts": "",
       "port/db/migrate/20240103000000_create_covers.ts": "",
-      "port/db/stats-sync-migrate/1_create_runs.ts": "",
+      "port/db/stats-sync-migrate/1_create_runs.solid-stats.ts": "",
     };
     const databases = { primary: "schema", stats: "statsSync" };
     await withApp(files, { schema: { databases } }, async (app) => {
@@ -320,12 +327,16 @@ Devise.setup((config) => { config.mailerSender = "a"; });`,
         "  db/migrate/20240101000000_create_books.rb → db/migrate/20240101000000_create_books.ts: 1/1",
         "  db/migrate/20240102000000_create_pages.rb → (no TS file): 0/1",
         "      - 20240102000000_create_pages.rb (db/migrate/20240102000000_create_pages.rb:1)",
-        "  db/stats_migrate/001_create_runs.solid_stats.rb → db/stats-sync-migrate/1_create_runs.ts: 1/1",
+        "  db/stats_migrate/001_create_runs.solid_stats.rb → db/stats-sync-migrate/1_create_runs.solid-stats.ts: 1/1",
       ]);
       const levels = resolveLevels({ schema: { databases, migrations: false } });
       await main({ ...app, levels }, ["--level", "schema"]);
-      expect(lines[0]).toBe("app schema: 2/4 (50.0%), 2/4 files ported, 0 excluded");
-      expect(lines.join("\n")).not.toContain("migrate");
+      expect(lines.splice(0)[0]).toBe("app schema: 2/4 (50.0%), 2/4 files ported, 0 excluded");
+      const primary = resolveLevels({ schema: { databases: { primary: "main" } } });
+      await main({ ...app, levels: primary }, ["--level", "schema"]);
+      expect(lines).toContain("  db/schema.rb → (no TS file): 0/1");
+      expect(lines).toContain("  migrations: 1/3");
+      expect(lines).toContain("      + db/migrate/20240103000000_create_covers.ts");
     });
   });
 
