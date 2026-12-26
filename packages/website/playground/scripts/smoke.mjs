@@ -1675,7 +1675,12 @@ export const SmokeMail = {
     colorScheme,
     opened: () => {
       openingGallery = false;
-      return checkTransfer("devise", 0.1 * MB, 4 * MB, "what the blog does not load");
+      return checkTransfer(
+        "devise",
+        0.1 * MB,
+        4 * MB,
+        "what the blog does not load, editor files aside",
+      );
     },
   });
   await page.setViewportSize(viewport);
