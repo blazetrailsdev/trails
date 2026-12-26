@@ -47,13 +47,10 @@ export function tsSettings(source: string, file: string): TsSetting[] {
     if (ts.isBinaryExpression(node)) {
       const { kind } = node.operatorToken;
       const { EqualsToken, FirstAssignment, LastAssignment } = ts.SyntaxKind;
-      const { left } = node;
-      if (ts.isElementAccessExpression(left) && kind === EqualsToken) {
-        add(pathOf(left.expression), NON_LITERAL);
-      } else if (kind === EqualsToken) add(pathOf(left), literal(node.right));
-      else if (kind >= FirstAssignment && kind <= LastAssignment) {
-        add(pathOf(left), NON_LITERAL);
-      }
+      const isKeyed = ts.isElementAccessExpression(node.left);
+      const path = pathOf(isKeyed ? node.left.expression : node.left);
+      if (kind === EqualsToken && !isKeyed) add(path, literal(node.right));
+      else if (kind >= FirstAssignment && kind <= LastAssignment) add(path, NON_LITERAL);
     }
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const { name, expression: receiver } = node.expression;

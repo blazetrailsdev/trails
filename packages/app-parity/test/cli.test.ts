@@ -253,12 +253,14 @@ config.log_tags = [ :request_id ]
 config.log_level ||= :info
 Devise.setup { |config| config.mailer_sender = "a" }
 Rails.application.configure { |app| app.config.hosts = nil }
+config.x.limits["a"] ||= 1
 `,
       "port/config/initializers/mail-setup.ts": `const config = Trails.application.config as unknown as { logTags: string[] };
 config.logTags = [":requestId"];
 config.setLogLevel(level);
 Devise.setup((config) => { config.mailerSender = "a"; });
-Trails.application.configure((app) => { app.config.hosts = null; });`,
+Trails.application.configure((app) => { app.config.hosts = null; });
+config.x.limits["a"] ??= 1;`,
       "rails/config/initializers/assets.rb": "# none\n",
       "rails/config/puma.rb": "config.port = 1\n",
     };
@@ -270,7 +272,7 @@ Trails.application.configure((app) => { app.config.hosts = null; });`,
     await withApp(files, { config: { exclude } }, async (app, dir) => {
       await main({ ...app, manifest: `${dir}/rails.json` }, ["--level", "config"]);
       expect(lines).toEqual([
-        "app config: 8/12 (66.7%), 2/3 files ported, 1 of the rest blocked, 1 excluded",
+        "app config: 9/13 (69.2%), 2/3 files ported, 1 of the rest blocked, 1 excluded",
         "  exclusion nothing matches no item of this level",
         "  config/application.rb → config/application.ts: 4/7, 1 excluded",
         '      - config.time_zone = "UTC" (config/application.rb:4)',
@@ -284,8 +286,9 @@ Trails.application.configure((app) => { app.config.hosts = null; });`,
         '      + config.encoding = "utf-8"',
         "  config/initializers/assets.rb → (no TS file): 0/1",
         "      - assets.rb (config/initializers/assets.rb:1)",
-        "  config/initializers/mail_setup.rb → config/initializers/mail-setup.ts: 4/4 (initializers 1/1, settings 3/3)",
+        "  config/initializers/mail_setup.rb → config/initializers/mail-setup.ts: 5/5 (initializers 1/1, settings 4/4)",
         "      ~ config.log_level = … (config/initializers/mail_setup.rb:3) [by presence only: value]",
+        "      ~ config.x.limits = … (config/initializers/mail_setup.rb:6) [by presence only: value]",
       ]);
     });
   });
@@ -337,6 +340,14 @@ Trails.application.configure((app) => { app.config.hosts = null; });`,
       expect(lines).toContain("  db/schema.rb → (no TS file): 0/1");
       expect(lines).toContain("  migrations: 1/3");
       expect(lines).toContain("      + db/migrate/20240103000000_create_covers.ts");
+    });
+  });
+
+  it("lists the port's migrations when the Rails app has no schema", async () => {
+    const files = { "port/db/migrate/1_create_books.ts": "", "port/db/schema.ts": "" };
+    await withApp(files, {}, async (app) => {
+      const extra = ["db/schema.ts", "db/migrate/1_create_books.ts"];
+      expect(await compareSchema(app, {})).toMatchObject([{ rubyFile: "db/schema.rb", extra }]);
     });
   });
 

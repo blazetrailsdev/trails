@@ -503,6 +503,10 @@ class ConfigVisitor < Prism::Visitor
       add(node, [node.receiver, node.read_name.to_s])
       visit_child_nodes(node)
     end
+    define_method(:"visit_index_#{kind}_write_node") do |node|
+      add(node, [node.receiver])
+      visit_child_nodes(node)
+    end
   end
 
   private
