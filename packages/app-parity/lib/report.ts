@@ -149,9 +149,12 @@ export function levelLine(name: string, level: Level, report: LevelReport): stri
   if (report.unsupported !== undefined) return `${name} ${level}: ${report.unsupported}`;
   const files = report.files.filter((f) => f.total > 0);
   const ported = files.filter((f) => f.tsFile !== null).length;
-  const count = (status: ItemResult["status"]): number =>
-    report.items.filter((i) => i.status === status && i.excluded === undefined).length;
-  const [skipped, blocked] = [count("skipped"), count("blocked")];
+  const skipped = report.items.filter(
+    (i) => i.status === "skipped" && i.excluded === undefined,
+  ).length;
+  const blocked = report.items.filter(
+    (i) => i.status === "blocked" && i.excluded === undefined,
+  ).length;
   return [
     `${name} ${level}: ${report.matched}/${report.total} (${formatPct(report.score)})`,
     `${ported}/${files.length} files ported`,
@@ -196,12 +199,12 @@ export function drilldown(report: LevelReport, isIncompleteOnly: boolean): strin
   });
 }
 
-function fileLines(report: LevelReport, files: FileReport[], isOpenOnly: boolean): string[] {
+function fileLines(report: LevelReport, files: FileReport[], isIncompleteOnly: boolean): string[] {
   return files.flatMap((file) => {
     const { surface, rubyFile, tsFile, matched, total, excluded, extra } = file;
     const items = report.items.filter((i) => i.rubyFile === rubyFile);
     const open = items.filter((i) => i.excluded !== undefined || i.status !== "matched");
-    if (isOpenOnly && open.length === 0 && extra.length === 0) return [];
+    if (isIncompleteOnly && open.length === 0 && extra.length === 0) return [];
     const note = excluded > 0 ? `, ${excluded} excluded` : "";
     return [
       `  ${rubyFile} → ${tsFile ?? "(no TS file)"}: ${matched}/${total}${kindCounts(items)}${note}`,

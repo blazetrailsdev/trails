@@ -67,7 +67,7 @@ export class ExtractCache {
   }
 
   async fetch<T>(
-    side: "ruby" | "ts",
+    side: string,
     sources: Readonly<Record<string, string>>,
     parse: (missed: Record<string, string>) => Promise<Record<string, T>> | Record<string, T>,
   ): Promise<Record<string, T>> {

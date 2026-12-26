@@ -66,7 +66,6 @@ export interface RubyFile {
 
 type TsTests = Record<"titles" | "pending", string[]>;
 type TsPort = TsFilters & { members: TsMember[] };
-
 export type Kind =
   "action" | "filter" | "permitted key" | "method" | "template" | "partial" | "layout" | "helper";
 
@@ -197,19 +196,16 @@ function candidatesFor(m: RubyMethod): string[] {
   return rubyMethodToTs(m.name) ?? [];
 }
 
-function tsTests(source: string, tsFile: string): TsTests {
+async function readIfExists(file: string): Promise<string | null> {
+  return (await File.isExistAsync(file)) ? File.readAsync(file) : null;
+}
+
+function tsTests(source: string, file: string): TsTests {
   const titles = new Set<string>();
   const pending = new Set<string>();
   const lines = source.split("\n");
-  const { testCases } = extractTestsFromSource(
-    source,
-    tsFile,
-    undefined,
-    undefined,
-    undefined,
-    () => {},
-  );
-  for (const tc of testCases) {
+  const found = extractTestsFromSource(source, file, undefined, undefined, undefined, () => {});
+  for (const tc of found.testCases) {
     if (!TEST_CALL.test(lines[tc.line - 1] ?? "")) continue;
     (tc.pending ? pending : titles).add(normalize(tc.description));
   }
@@ -236,7 +232,7 @@ function kindOf(level: Level, m: RubyMethod): { kind?: Kind } {
 }
 
 export async function compareApp(
-  { tsRoot, levels }: Pick<App, "tsRoot" | "levels">,
+  app: Pick<App, "tsRoot" | "levels">,
   rubyFiles: Record<string, RubyFile>,
   cache: ExtractCache = new ExtractCache(),
 ): Promise<FileResult[]> {
@@ -246,7 +242,7 @@ export async function compareApp(
       if (info.tests.length === 0) continue;
       let tsFile: string | null = null;
       for (const f of rubyTestFileToTs(rubyFile)) {
-        if (await File.isExistAsync(File.join(tsRoot, f))) {
+        if (await File.isExistAsync(File.join(app.tsRoot, f))) {
           tsFile = f;
           break;
         }
@@ -254,7 +250,7 @@ export async function compareApp(
       let port: TsTests = { titles: [], pending: [] };
       if (tsFile) {
         const file = tsFile;
-        const source = await File.readAsync(File.join(tsRoot, file));
+        const source = await File.readAsync(File.join(app.tsRoot, file));
         port = await cache.fetchTs(file, source, () => tsTests(source, file));
       }
       const titles = new Set(port.titles);
@@ -283,16 +279,16 @@ export async function compareApp(
       });
       continue;
     }
+    if (info.schema !== undefined) continue;
     const methods = info.methods.filter((m) => candidatesFor(m).length > 0);
-    const level = levelOf(rubyFile, levels);
+    const level = levelOf(rubyFile, app.levels);
     const tsFile = rubyFileToTs(rubyFile);
-    const isFound = await File.isExistAsync(File.join(tsRoot, tsFile));
+    const source = await readIfExists(File.join(app.tsRoot, tsFile));
     let port: TsPort = { members: [], filters: [], permits: [] };
-    if (isFound) {
-      const source = await File.readAsync(File.join(tsRoot, tsFile));
+    if (source !== null) {
       port = await cache.fetchTs(tsFile, source, () => ({
         members: tsDeclaredMembers(source, tsFile),
-        ...tsFilters(source, tsFile, filterMacros(levels)),
+        ...tsFilters(source, tsFile, filterMacros(app.levels)),
       }));
     }
     const items = methods.map((m): ItemResult => ({
@@ -305,7 +301,7 @@ export async function compareApp(
     if (items.length === 0) continue;
     results.push({
       rubyFile,
-      tsFile: isFound ? tsFile : null,
+      tsFile: source === null ? null : tsFile,
       surface: "api",
       items,
       extra: [],
@@ -430,7 +426,7 @@ export async function main(app: App, args: string[]): Promise<number> {
     const rubyFiles = await extractRuby(app, cache);
     for (const rubyFile of Object.keys(rubyFiles)) levelOf(rubyFile, levels);
     results.push(...(await compareApp(app, rubyFiles, cache)), ...(await compareTemplates(app)));
-    if (surfaces.includes("schema")) results.push(...(await compareSchema(app, rubyFiles)));
+    if (surfaces.includes("schema")) results.push(...(await compareSchema(app, rubyFiles, cache)));
     await cache.save();
   }
   const report = buildReport(name, levels, surfaces, results);

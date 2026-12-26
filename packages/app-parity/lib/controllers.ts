@@ -166,10 +166,9 @@ function isSameConditions(ruby: Conditions, port: Conditions): boolean {
   const keys = Object.keys(ruby);
   if (keys.sort().join() !== Object.keys(port).sort().join()) return false;
   return keys.every((key) => {
-    const [names, ported] = [ruby[key], port[key]];
-    if (names === null || ported === null) return names === ported;
-    if (names.length !== ported.length) return false;
-    return names.every((n) => ported.some((p) => isSameName(n, p)));
+    const [names, found] = [ruby[key], port[key]];
+    if (names === null || found === null) return names === found;
+    return names.length === found.length && names.every((n) => found.some((p) => isSameName(n, p)));
   });
 }
 

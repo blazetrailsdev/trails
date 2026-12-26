@@ -231,9 +231,8 @@ class AppVisitor < Prism::Visitor
 
   def set_visibility(visibility, args)
     names = args.flat_map { |arg| literals(arg) || [] }
-    owner = @owners.join("::")
     @methods.each do |m|
-      next if m[:singleton] || m[:owner] != owner || !names.include?(m[:name])
+      next if m[:singleton] || m[:owner] != @owners.join("::") || !names.include?(m[:name])
 
       m[:action] = @in_class && visibility == :public
     end

@@ -119,11 +119,10 @@ names the gem it needs, unless its `.tse` or `.ts` file exists.
 
 What is read from each Ruby and TypeScript file is kept, keyed by the file's
 content and the versions of this tool, Ruby and Prism, so a run parses only the
-files that changed, and `db/schema.ts`, which the `schema` surface reads on every
-run. Entries no run has used for 14 days are dropped. The cache is one file per
-app, in `parity-cache/app/` in the git directory (which worktrees share), or
-`tmp/cache/app-parity.json` in the trails app where there is no git directory. It
-is safe to delete.
+files that changed. Entries no run has used for 14 days are dropped. The cache is
+one file per app, in `parity-cache/app/` in the git directory (which worktrees
+share), or `tmp/cache/app-parity.json` in the trails app where there is no git
+directory. It is safe to delete.
 
 ## Items
 

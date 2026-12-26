@@ -8,15 +8,8 @@ const HANDLERS = ["builder", "html", "jbuilder", "raw", "ruby"];
 const FORMATS =
   /^(x?html|text|txt|js|css|ics|csv|vcf|vtt|md|markdown|png|jpe?g|gif|bmp|tiff?|svg|webp|pdf|xml|rss|atom|ya?ml|json|mpe?g|mp[34]|ogg|m4a|webm|otf|ttf|woff2?|zip|gz|)$/;
 
-const GEMS: Readonly<Record<string, string>> = {
-  arb: "arbre",
-  haml: "haml",
-  jb: "jb",
-  liquid: "liquid",
-  prawn: "prawn-rails",
-  rabl: "rabl",
-  slim: "slim",
-};
+const GEM_HANDLERS = ["arb", "haml", "jb", "liquid", "prawn", "rabl", "slim"];
+const GEM_NAMES: Readonly<Record<string, string>> = { arb: "arbre", prawn: "prawn-rails" };
 
 function templateToTs(template: string, extensions: Readonly<Record<string, string>>): string[] {
   const ext = File.extname(template).slice(1);
@@ -59,7 +52,8 @@ export async function compareTemplates({ rubyRoot, tsRoot, levels }: App): Promi
     const isRendered = ["erb", ...HANDLERS, ...Object.keys(extensions)].includes(ext);
     if (tsFile === null && !isRendered && !FORMATS.test(ext)) {
       item.status = "blocked";
-      item.blocked = GEMS[ext] ? `port of the ${GEMS[ext]} gem` : "renderer for it";
+      const isGem = GEM_HANDLERS.includes(ext);
+      item.blocked = isGem ? `port of the ${GEM_NAMES[ext] ?? ext} gem` : "renderer for it";
     }
     results.push({ rubyFile, tsFile, surface: "api", items: [item], extra: [] });
   }

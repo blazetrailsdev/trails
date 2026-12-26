@@ -367,6 +367,9 @@ end
       "rails/app/models/a.rb": "class A\n  def a; end\nend\n",
       "rails/app/models/b.rb": "class B\n  def b; end\nend\n",
       "rails/test/models/a_test.rb": 'test "é" do end\n',
+      "rails/db/schema.rb": "ActiveRecord::Schema[8.1].define(version: 1) do\nend\n",
+      "port/db/schema.ts":
+        'export default Schema("8.1").define({ version: 1 }, async (s) => {});\n',
       "port/app/models/a.ts": "export class A { a() {} }",
       "port/app/models/b.ts": "export class B { b() {} }",
       "port/test/models/a.test.ts": 'it("é", () => {});\n',
@@ -374,29 +377,33 @@ end
     await withApp(files, {}, async (app, dir) => {
       const run = async (levels = app.levels): Promise<string[]> => {
         const cache = await ExtractCache.open({ ...app, levels });
-        const results = await compareApp(app, await extractRuby(app, cache), cache);
+        const ruby = await extractRuby(app, cache);
+        const results = await compareApp(app, ruby, cache);
+        results.push(...(await compareSchema(app, ruby, cache)));
         await cache.save();
         const statuses = results.flatMap((r) => r.items).map((i) => i.status);
-        expect(statuses).toEqual(["matched", "matched", "matched"]);
+        expect(statuses).toEqual(["matched", "matched", "matched", "matched"]);
         return cache.parsed;
       };
-      expect(await run()).toHaveLength(6);
+      expect(await run()).toHaveLength(8);
       expect(existsSync(path.join(dir, "port/tmp/cache/app-parity.json"))).toBe(true);
       expect(await run()).toEqual([]);
       const cache = await ExtractCache.open(app);
-      expect(Object.keys(await extractRuby(app, cache, "no-such-ruby"))).toHaveLength(3);
+      expect(Object.keys(await extractRuby(app, cache, "no-such-ruby"))).toHaveLength(4);
       await write(dir, { "rails/app/models/a.rb": "class A\n  # A\n  def a; end\nend\n" });
       expect(await run()).toEqual(["app/models/a.rb"]);
       await write(dir, { "port/app/models/b.ts": "export class B { c() {} b() {} }" });
       expect(await run()).toEqual(["app/models/b.ts"]);
-      expect(await run(resolveLevels({ controllers: { filters: ["audit"] } }))).toHaveLength(6);
+      await write(dir, { "port/db/schema.ts": `\n${files["port/db/schema.ts"]}` });
+      expect(await run()).toEqual(["db/schema.ts"]);
+      expect(await run(resolveLevels({ controllers: { filters: ["audit"] } }))).toHaveLength(8);
       const upgraded = await ExtractCache.open(app, "ruby 9");
       expect(await extractRuby(app, upgraded)).toBeDefined();
-      expect(upgraded.parsed).toHaveLength(3);
+      expect(upgraded.parsed).toHaveLength(4);
       await write(dir, { "rails/app/models/a.rb": files["rails/app/models/a.rb"] });
       expect(await run()).toEqual([]);
       await write(dir, { "port/tmp/cache/app-parity.json": "{" });
-      expect(await run()).toHaveLength(6);
+      expect(await run()).toHaveLength(8);
     });
   });
 
