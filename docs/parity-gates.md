@@ -10,8 +10,17 @@ spend a cycle on.
 
 ## Size
 
-`git diff --shortstat origin/main...HEAD -- ':!**/pnpm-lock.yaml' ':!**/__snapshots__/**' ':!**/*.md' ':!packages/trails-i18n/lib/rails/**' ':!packages/devise-i18n/lib/rails/**'`
-— compare against the LOC ceiling in your prompt's "Hard rules" block (see
+```bash
+git diff --shortstat origin/main...HEAD -- \
+  ':(exclude,glob)**/pnpm-lock.yaml' \
+  ':(exclude,glob)**/__snapshots__/**' \
+  ':(exclude,glob)**/*.md' \
+  ':(exclude,glob)packages/trails-i18n/lib/rails/**' \
+  ':(exclude,glob)packages/devise-i18n/lib/rails/**'
+```
+
+The `glob` magic is what lets `**/` match a file at the repository root.
+Compare against the LOC ceiling in your prompt's "Hard rules" block (see
 Workflow). The locale modules under `packages/trails-i18n/lib/rails/` and
 `packages/devise-i18n/lib/rails/` are generated, and
 `scripts/generate-trails-i18n-locales.test.ts` and
