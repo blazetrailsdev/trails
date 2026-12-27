@@ -144,8 +144,8 @@ export const ECOSYSTEMS: readonly {
     packages: ["vite-assets", "vite-trails", "inertia"],
   },
   {
-    title: "HTML, XML and URLs",
-    body: "Parse it, build it, sanitize it.",
+    title: "HTML, XML and templates",
+    body: "Parse it, build it, sanitize it, and compile it from typed templates.",
     packages: [
       "nokogiri",
       "libxml-ruby",
@@ -155,6 +155,7 @@ export const ECOSYSTEMS: readonly {
       "builder",
       "addressable",
       "autolink",
+      "tse-compiler",
     ],
   },
   {
@@ -199,7 +200,6 @@ export const NOT_PORTS: readonly string[] = [
   "ruby-compat",
   "trails-tsc",
   "tsc-core",
-  "tse-compiler",
   "vite-plugin-trails",
   "vitest-matchers",
 ];

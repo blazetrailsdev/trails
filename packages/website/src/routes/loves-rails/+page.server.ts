@@ -1,3 +1,1 @@
-import { loadLanding } from "#lib/landing.server.ts";
-
-export const load = loadLanding;
+export { load } from "../+page.server.ts";
