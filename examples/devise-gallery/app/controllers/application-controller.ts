@@ -1,10 +1,13 @@
 import { ActionController } from "@blazetrails/actionpack";
+import type { Member } from "../models/member.ts";
 import type { Teammate } from "../models/teammate.ts";
-import { User } from "../models/user.ts";
+import type { User } from "../models/user.ts";
 
 export class ApplicationController extends ActionController.Base {
+  declare authenticateMemberBang: () => Promise<void>;
   declare authenticateTeammateBang: () => Promise<void>;
   declare authenticateUserBang: () => Promise<void>;
+  declare currentMember: () => Promise<Member | null>;
   declare currentTeammate: () => Promise<Teammate | null>;
   declare currentUser: () => Promise<User | null>;
   declare userSession: () => Promise<Record<string, unknown>>;
@@ -21,11 +24,8 @@ export class ApplicationController extends ActionController.Base {
     return true;
   }
 
-  /** The account this visitor locked, while that same lock holds. Never set in production. */
-  protected async lockedOutUser(): Promise<User | null> {
-    const lock = (await this.session.get("locked_out_user")) as Record<string, unknown> | null;
-    if (lock == null) return null;
-    const user = await User.findBy({ id: lock.id, locked_at: lock.locked_at });
-    return user?.isAccessLocked() ? user : null;
+  /** Where devise-passwordless goes once it has sent a link. Only members sign in with one. */
+  override afterMagicLinkSentPathFor(_resourceOrScope: unknown): string {
+    return this.memberRootPath();
   }
 }

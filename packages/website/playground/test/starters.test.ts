@@ -102,5 +102,10 @@ describe("starterDeclarations", () => {
     expect(shared).not.toHaveProperty([engine]);
     expect(own.chat).toHaveProperty([engine]);
     expect(own.blog).not.toHaveProperty([engine]);
+
+    for (const name of ["@blazetrails/omniauth-oauth2", "@blazetrails/omniauth-openid"]) {
+      expect(own.devise).toHaveProperty([`/node_modules/${name}/package.json`]);
+      expect(PACKAGE_NAMES.devise).not.toContain(name);
+    }
   }, 120_000);
 });

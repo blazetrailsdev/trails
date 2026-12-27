@@ -12,7 +12,7 @@
   },
   "scripts": {
     "build": "trails build",
-    "typecheck": "trails build",
+    "typecheck": "trails build && tsc --noEmit -p providers/tsconfig.json",
     "test": "vitest run",
     "trails": "trails",
     "dev": "trails server"
@@ -32,6 +32,8 @@
     "@blazetrails/devise-security": "workspace:*",
     "@blazetrails/letter-opener": "workspace:*",
     "@blazetrails/omniauth": "workspace:*",
+    "@blazetrails/omniauth-oauth2": "workspace:*",
+    "@blazetrails/omniauth-openid": "workspace:*",
     "@blazetrails/omniauth-rails-csrf-protection": "workspace:*",
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/rackup": "workspace:*",

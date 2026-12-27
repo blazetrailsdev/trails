@@ -612,6 +612,12 @@ importers:
       '@blazetrails/omniauth':
         specifier: workspace:*
         version: link:../../packages/omniauth
+      '@blazetrails/omniauth-oauth2':
+        specifier: workspace:*
+        version: link:../../packages/omniauth-oauth2
+      '@blazetrails/omniauth-openid':
+        specifier: workspace:*
+        version: link:../../packages/omniauth-openid
       '@blazetrails/omniauth-rails-csrf-protection':
         specifier: workspace:*
         version: link:../../packages/omniauth-rails-csrf-protection

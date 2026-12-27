@@ -7,6 +7,8 @@ export interface PluginAttributes {
   page: string;
   /** Where that page is. A plugin with no path is still to come. */
   path?: string;
+  /** Set for a page with setup code only, as a live demo would need an account with a provider. */
+  needsProvider?: boolean;
 }
 
 /** The plugins the gallery covers. A plugin's story adds its `path` along with its page. */
@@ -15,12 +17,14 @@ export class Plugin {
   readonly adds: string;
   readonly page: string;
   readonly path: string | null;
+  readonly needsProvider: boolean;
 
-  constructor({ name, adds, page, path }: PluginAttributes) {
+  constructor({ name, adds, page, path, needsProvider }: PluginAttributes) {
     this.name = name;
     this.adds = adds;
     this.page = page;
     this.path = path ?? null;
+    this.needsProvider = needsProvider ?? false;
   }
 
   isReady(): boolean {
@@ -43,16 +47,19 @@ const PLUGINS = [
     name: "omniauth",
     adds: "Signing in through another service.",
     page: "Sign in with Developer",
+    path: "/developer-sign-in",
   },
   {
     name: "omniauth-rails-csrf-protection",
     adds: "A CSRF check on the request that starts an OmniAuth sign-in.",
     page: "Sign in with Developer",
+    path: "/developer-sign-in",
   },
   {
     name: "devise-passwordless",
     adds: "Signing in with an emailed link instead of a password.",
     page: "Magic link",
+    path: "/magic-link",
   },
   {
     name: "devise-invitable",
@@ -79,11 +86,15 @@ const PLUGINS = [
     name: "omniauth-oauth2",
     adds: "A base for writing a strategy for any OAuth 2 provider.",
     page: "OAuth 2 setup",
+    path: "/oauth2-setup",
+    needsProvider: true,
   },
   {
     name: "omniauth-openid",
     adds: "Signing in with an OpenID provider.",
     page: "OpenID setup",
+    path: "/openid-setup",
+    needsProvider: true,
   },
   {
     name: "devise-two-factor",

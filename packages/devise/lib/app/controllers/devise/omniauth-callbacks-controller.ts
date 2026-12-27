@@ -5,7 +5,7 @@ import { Devise } from "../../../namespaces.js";
 import { DeviseController } from "../devise-controller.js";
 
 type OmniAuthRequest = { env: Record<string, unknown>; getHeader(name: string): unknown };
-type Strategy = { name: string };
+type Strategy = { name(): string };
 type OmniAuthError = { errorReason?: unknown; error?: unknown };
 
 export class OmniauthCallbacksController extends DeviseController {
@@ -21,7 +21,7 @@ export class OmniauthCallbacksController extends DeviseController {
 
   async failure(): Promise<void> {
     await this.setFlashMessageBang("alert", "failure", {
-      kind: TopLevel.OmniAuth!.Utils.camelize(this.failedStrategy().name),
+      kind: TopLevel.OmniAuth!.Utils.camelize(this.failedStrategy().name()),
       reason: this.failureMessage(),
     });
     await this.redirectTo(this.afterOmniauthFailurePathFor(this.resourceName()));

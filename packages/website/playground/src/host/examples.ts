@@ -61,7 +61,7 @@ export const EXAMPLES: Record<
   devise: {
     title: "Devise gallery",
     blurb:
-      "An account with nine Devise modules: sign up, reset a password, lock it and unlock it. Each email opens in a new tab. Pages for more plugins are to come.",
+      "An account with ten Devise modules: sign up, reset a password, lock it and unlock it. Also magic links, invitations and OmniAuth. Each email opens in a new tab.",
     open: "/app/controllers/classic-account-controller.ts",
     path: "/",
     precache: false,

@@ -17,10 +17,13 @@ describe("ProductionTest", () => {
     const [test, production] = await Promise.all([routes("test"), routes("production")]);
 
     const demo = test.split("\n").filter((line) => line.includes("/demo/"));
-    expect(demo).toHaveLength(5);
+    expect(demo).toHaveLength(6);
     for (const line of demo) expect(line).toMatch(/ POST +\/demo\//);
 
     expect(production).toContain("/users/sign-in");
     expect(production).not.toContain("demo");
+
+    expect(test).toContain("/users/auth/developer");
+    expect(production).not.toContain("/users/auth");
   }, 60_000);
 });

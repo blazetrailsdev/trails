@@ -1,4 +1,5 @@
 import type { Duration } from "@blazetrails/activesupport";
+import { Devise } from "@blazetrails/devise";
 import type { Range } from "@blazetrails/ruby-compat/range";
 import { ApplicationRecord } from "./application-record.ts";
 
@@ -13,6 +14,7 @@ export class User extends ApplicationRecord {
   ) => Promise<User | null>;
 
   declare isAccessLocked: () => boolean;
+  declare skipConfirmationBang: () => void;
 
   static {
     this.devise(
@@ -25,6 +27,14 @@ export class User extends ApplicationRecord {
       "lockable",
       "timeoutable",
       "trackable",
+      "omniauthable",
     );
+  }
+
+  /** A new, confirmed account, with a password nobody knows: "Forgot your password?" sets one. */
+  static fromOmniauth(provider: string, uid: string, email: string): User {
+    const user = new User({ provider, uid, email, password: Devise.friendlyToken() });
+    user.skipConfirmationBang();
+    return user;
   }
 }

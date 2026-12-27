@@ -9,6 +9,11 @@ const TS_LIB_DIR = fileURLToPath(new URL("../../node_modules/typescript-5/lib/",
 /** The adapter type `db/schema.ts` names, as SQLite's `SchemaDumper` writes it after a migration. */
 const SCHEMA_ADAPTER = "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
 
+/** Packages a starter shows code for but never runs, so `PACKAGE_NAMES` does not list them. */
+const DECLARED_ONLY: Readonly<Record<string, readonly string[]>> = {
+  devise: ["@blazetrails/omniauth-oauth2", "@blazetrails/omniauth-openid"],
+};
+
 type Manifest = { name: string; dependencies?: Record<string, string> };
 
 const printer = ts.createPrinter({ removeComments: true });
@@ -122,7 +127,7 @@ export async function starterDeclarations(): Promise<{
   const slimmed = new Map<string, string>();
   const all: [string, Record<string, string>][] = [];
   for (const [id, names] of Object.entries(PACKAGE_NAMES))
-    all.push([id, await declarationFiles(names, slimmed)]);
+    all.push([id, await declarationFiles([...names, ...(DECLARED_ONLY[id] ?? [])], slimmed)]);
   const isShared = (path: string) => all.every(([, files]) => path in files);
   const pick = (files: Record<string, string>, keep: (path: string) => boolean) =>
     Object.fromEntries(Object.entries(files).filter(([path]) => keep(path)));

@@ -1,0 +1,8 @@
+<% contentFor("title", "An expired link"); %>
+
+<h1>An expired link</h1>
+<p>
+  You are signed out. Follow this link for <%= member.email %>, which stopped working a minute ago, to
+  see it refused:
+  <%= linkTo("Log in to my account", memberMagicLinkPath({ member: { email: member.email, token } })) %>
+</p>

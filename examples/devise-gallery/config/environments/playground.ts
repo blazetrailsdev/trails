@@ -4,7 +4,7 @@ const { protocol, host } = (globalThis as { location?: { protocol: string; host:
   .location ?? { protocol: "http:", host: "localhost" };
 
 Trails.application.configure(function () {
-  this.config.enableReloading = false;
+  this.config.enableReloading = true;
   this.config.eagerLoad = false;
   this.config.considerAllRequestsLocal = true;
   this.config.cacheStore = ":memory_store";

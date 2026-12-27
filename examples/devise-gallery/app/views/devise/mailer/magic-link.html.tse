@@ -1,0 +1,7 @@
+<p>Hello <%= this.resource.email %>!</p>
+
+<p>You can login using the link below:</p>
+
+<p><%= linkTo("Log in to my account", magicLinkUrl(this.resource, { [this.scopeName]: { email: this.resource.email, token: this.token, rememberMe: this.rememberMe } })) %></p>
+
+<p>Note that the link will expire in <%= Devise.passwordlessLoginWithin.inspect() %>.</p>
