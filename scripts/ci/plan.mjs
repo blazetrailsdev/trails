@@ -488,12 +488,12 @@ export const LANES = {
     },
   },
   "generated-app-tests": {
-    gate: "trailties_affected",
+    gate: "generated_app_affected",
     run: (c) =>
       c.label("run-vite-bundle") ||
       c.release ||
       weekly(c) ||
-      (nightly(c) && (c.is("trailties_affected") || c.ar)) ||
+      (nightly(c) && (c.is("generated_app_affected") || c.is("trailties_affected") || c.ar)) ||
       (c.pr && suitesOptIn(c) && !c.docs && c.is("generated_app_affected")),
     steps: { "vite-bundle": (c) => c.sweep || c.label("run-vite-bundle") || c.release },
   },
