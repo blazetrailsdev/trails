@@ -1,6 +1,7 @@
 import { CannotDistribute } from "@blazetrails/redis";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Distributed } from "../helper.js";
+import { Lists } from "../lint/lists.js";
 
 describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnLists", () => {
   const t = new Distributed();
@@ -8,6 +9,16 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnLists", () => {
 
   beforeEach((context) => t.setup(context));
   afterEach(() => t.teardown());
+
+  Lists(t, [
+    "lmove",
+    "lmovem",
+    "lmovem count obo",
+    "lmovem count bulk",
+    "lmovem exactly",
+    "lmovem argument errors",
+    "rpoplpush",
+  ]);
 
   it("lmove", () =>
     t.targetVersion("6.2", async () => {

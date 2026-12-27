@@ -1,14 +1,6 @@
 import { expect, it } from "vitest";
 import type { Generic } from "../helper.js";
 
-export async function pfmerge(t: Generic): Promise<void> {
-  await t.r.pfadd("foo", "s1");
-  await t.r.pfadd("bar", "s2");
-
-  expect(await t.r.pfmerge("res", "foo", "bar")).toBe(true);
-  expect(await t.r.pfcount("res")).toBe(2);
-}
-
 export function HyperLogLog(t: Generic, overriddenTests: string[] = []): void {
   const r = () => t.r;
 
@@ -55,7 +47,14 @@ export function HyperLogLog(t: Generic, overriddenTests: string[] = []): void {
     expect(await r().pfcount("{1}foo", "{1}bar")).toBe(2);
   });
 
-  if (!overriddenTests.includes("pfmerge")) it("pfmerge", () => pfmerge(t));
+  if (!overriddenTests.includes("pfmerge"))
+    it("pfmerge", async () => {
+      await r().pfadd("foo", "s1");
+      await r().pfadd("bar", "s2");
+
+      expect(await r().pfmerge("res", "foo", "bar")).toBe(true);
+      expect(await r().pfcount("res")).toBe(2);
+    });
 
   it("variadic pfmerge expanded", async () => {
     await r().pfadd("{1}foo", ["foo", "bar", "zap", "a"]);

@@ -4,6 +4,7 @@ import { globSync } from "tinyglobby";
 import type { TestManifest, TestPackageInfo } from "@blazetrails/app-parity/test-compare/types";
 import {
   LIB_TEST_MODULES,
+  LINT_TEST_MODULES,
   REQUIRED_TEST_MODULES,
   collectRequiredTests,
   collectLibTests,
@@ -72,7 +73,12 @@ export async function main(only: string | null = null) {
   for (const [pkg, files] of Object.entries(packageTestFiles)) {
     if (only !== null && pkg !== only) continue;
     const absoluteFiles = files.map((f) => path.join(ROOT_DIR, f));
-    manifest.packages[pkg] = extractPackageTests(absoluteFiles, libTests, requiredTests);
+    const packageTests: HelperMap = new Map(requiredTests);
+    for (const [name, file] of heldModules(LINT_TEST_MODULES[pkg] ?? {})) {
+      const content = await fs.promises.readFile(path.join(ROOT_DIR, file), "utf-8");
+      for (const [n, defs] of collectRequiredTests(content, file, name)) packageTests.set(n, defs);
+    }
+    manifest.packages[pkg] = extractPackageTests(absoluteFiles, libTests, packageTests);
   }
 
   // Print summary

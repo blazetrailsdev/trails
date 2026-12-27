@@ -6,6 +6,10 @@ import {
   Subscription,
 } from "@blazetrails/redis";
 import { ParseError } from "@blazetrails/redis/keyspace-notifications.js";
+import { Reducers } from "@blazetrails/redis/commands/modules/search/aggregation.js";
+import { HybridPostProcessingConfig } from "@blazetrails/redis/commands/modules/search/hybrid.js";
+import { Query } from "@blazetrails/redis/commands/modules/search/query.js";
+import { ResultParser } from "@blazetrails/redis/commands/modules/search/result.js";
 import * as Channels from "@blazetrails/redis/keyspace-notifications/channels.js";
 import { Manager } from "@blazetrails/redis/keyspace-notifications/manager.js";
 import { Notification } from "@blazetrails/redis/keyspace-notifications/notification.js";
@@ -45,6 +49,11 @@ describe("command modules", () => {
     ["hexpiretime k FIELDS 1 a", (r) => r.hexpiretime("k", "a")],
     ["hpexpiretime k FIELDS 1 a", (r) => r.hpexpiretime("k", ["a"])],
     ["zmpop 2 a b MIN", (r) => r.zmpop("a", "b")],
+    ["zmove a b MIN", (r) => r.zmove("a", "b")],
+    ["zmove a b MAX COUNT 2", (r) => r.zmove("a", "b", { modifier: "MAX", count: 2 })],
+    ["zmove a b BYSCORE 1 (3", (r) => r.zmove("a", "b", { byscore: [1, "(3"] })],
+    ["zmovemember a b MEMBERS 1 m", (r) => r.zmovemember("a", "b", "m")],
+    ["zmovemember a b NX MEMBERS 2 m n", (r) => r.zmovemember("a", "b", ["m", "n"], { nx: true })],
     ["zrandmember k 2 WITHSCORES", (r) => r.zrandmember("k", 2, { withScores: true })],
     [
       "zrangestore d s 0 9 BYSCORE REV LIMIT 0 2",
@@ -190,6 +199,17 @@ describe("command modules", () => {
     expect(() => r.sexpire("k", 1, "a", { nx: true, xx: true })).toThrow(/only one of/);
     expect(() => r.zrandmember("k", null, { withScores: true })).toThrow(
       "count argument must be specified",
+    );
+  });
+
+  it("raises for invalid zmove and zmovemember arguments", () => {
+    const r = new PipelinedConnection({} as Pipeline);
+    expect(() => r.zmove("a", "b", { modifier: "MIN", byscore: [1, 2] })).toThrow(
+      "Pick either modifier or byscore",
+    );
+    expect(() => r.zmove("a", "b", { modifier: "MID" })).toThrow("Pick either MIN or MAX");
+    expect(() => r.zmovemember("a", "b", "m", { nx: true, xx: true })).toThrow(
+      "Pick either NX or XX",
     );
   });
 
@@ -510,5 +530,81 @@ describe("command modules", () => {
     ["Subscription#initialize", () => new Subscription()],
   ])("%s raises without a block", async (_name, block) => {
     await expect(async () => block()).rejects.toThrow(new LocalJumpError("no block given (yield)"));
+  });
+});
+
+describe("ResultParser", () => {
+  it("keeps a document field named __proto__", () => {
+    const result = ResultParser.search([1, "d", ["__proto__", "a", "b", "c"]])!;
+    expect(Object.entries(result.documents[0].attributes)).toEqual([
+      ["__proto__", "a"],
+      ["b", "c"],
+    ]);
+  });
+});
+
+describe("Reducers", () => {
+  it("raises on an unknown keyword", () => {
+    expect(() => Reducers.sum("@price", { alias: "total" } as object)).toThrow(ArgumentError);
+  });
+});
+
+describe("command arguments", () => {
+  const args = (block: (r: PipelinedConnection) => unknown) => {
+    let sent: unknown[] = [];
+    const callV = (command: unknown[]) => (sent = command);
+    block(new PipelinedConnection({ callV } as unknown as Pipeline));
+    return sent;
+  };
+
+  it("appends and inserts an object value into a JSON array", () => {
+    expect(args((r) => r.jsonArrappend("doc", "$.a", { b: 1 }))).toEqual([
+      "JSON.ARRAPPEND",
+      "doc",
+      "$.a",
+      '{"b":1}',
+    ]);
+    expect(args((r) => r.jsonArrappend("doc", "$.a", { raw: "x" })).at(-1)).toBe('{"raw":"x"}');
+    expect(args((r) => r.jsonArrappend("doc", "$.a", "2", { raw: true })).at(-1)).toBe("2");
+    for (const raw of [undefined, null, false]) {
+      expect(args((r) => r.jsonArrappend("doc", "$.a", 1, { raw })).slice(3)).toEqual(["1"]);
+      expect(args((r) => r.jsonArrinsert("doc", "$.a", 0, 1, { raw })).slice(4)).toEqual(["1"]);
+    }
+    expect(args((r) => r.jsonArrinsert("doc", "$.a", 0, { b: 1 }))).toEqual([
+      "JSON.ARRINSERT",
+      "doc",
+      "$.a",
+      0,
+      '{"b":1}',
+    ]);
+  });
+
+  it("sends the fields of a Map entry", () => {
+    expect(args((r) => r.xadd("s", new Map([["f", "v"]])))).toEqual(["xadd", "s", "*", "f", "v"]);
+  });
+
+  it("splits loaded fields on any whitespace run", () => {
+    expect(new HybridPostProcessingConfig().load("a\tb", " c").buildArgs()).toEqual([
+      "LOAD",
+      3,
+      "a",
+      "b",
+      "c",
+    ]);
+  });
+
+  it("yields nothing to a collection block", () => {
+    const block = vi.fn();
+    new Query().or_(block);
+    expect(block.mock.calls).toEqual([[]]);
+  });
+
+  it.each<[string, string, (options?: never) => unknown]>([
+    ["hotkeysStart", ":metrics", (o) => args((r) => r.hotkeysStart(o))],
+    ["Reducers.collect", ":fields", (o) => Reducers.collect(o)],
+    ["ftHybridSearch", ":query", (o) => args((r) => r.ftHybridSearch("idx", o))],
+  ])("%s raises on a missing keyword", (_name, keyword, block) => {
+    expect(() => block()).toThrow(new ArgumentError(`missing keyword: ${keyword}`));
+    expect(() => block({} as never)).toThrow(new ArgumentError(`missing keyword: ${keyword}`));
   });
 });

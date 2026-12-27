@@ -1,6 +1,7 @@
 import { CannotDistribute } from "@blazetrails/redis";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Distributed } from "../helper.js";
+import { Hashes } from "../lint/hashes.js";
 
 describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnHashes", () => {
   const t = new Distributed();
@@ -8,6 +9,8 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnHashes", () => {
 
   beforeEach((context) => t.setup(context));
   afterEach(() => t.teardown());
+
+  Hashes(t, ["mapped hmget in a pipeline returns hash"]);
 
   it("mapped hmget in a pipeline returns hash", async () => {
     await expect(async () => {

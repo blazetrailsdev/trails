@@ -3873,6 +3873,24 @@ export function mixinMethodCreditedToOwnFile(
 }
 
 /**
+ * Is `candidate` the host's own `_x` member rather than the flattened mixin
+ * method `x`? `Redis::Commands::Server#client` is credited as `client` in
+ * commands/server.ts, so `Redis#_client` (redis.rb:124) is not its port.
+ */
+export function underscoredHostHomonym(
+  candidate: string,
+  rubyName: string,
+  mixinCredit: { tsName: string } | null,
+): boolean {
+  return (
+    candidate.startsWith("_") &&
+    !rubyName.startsWith("_") &&
+    mixinCredit !== null &&
+    !mixinCredit.tsName.startsWith("_")
+  );
+}
+
+/**
  * Is this method defined by a *reopening* of the class in another Ruby file,
  * and ported to the TS file mirroring that reopening?
  *
@@ -6592,6 +6610,7 @@ function compareUnder(
         // skipped for it; every other check still compares the pair.
         guessedFile = false,
         level: OwnerSeat = rubyOwnerSeat(rubyModule, false),
+        hostHomonym = false,
       ) => {
         checkOptionKeys(rubyName, tsName, tsFile, rubyModule, level);
         checkLiterals(rubyName, tsName, tsFile);
@@ -6733,6 +6752,7 @@ function compareUnder(
           arityForwardingSkipped++;
           return;
         }
+        if (hostHomonym) return;
         if (candidates.every((c) => shouldSkipArity(rubyParams, c))) return;
         const verdict = matchArityAgainst(rubyParams, candidates);
         const runsHook = COPY_HOOKS.get(rubyName)?.includes(tsName) === true;
@@ -6931,15 +6951,15 @@ function compareUnder(
           // host keeps only the `include` seam. The seam makes none of the
           // mixin's calls, so holding it to them charges the port twice for one
           // body; the mixin's own bucket compares the real one.
-          const seam =
-            mixinMethodCreditedToOwnFile(
-              { rubyName, rubyModule, mixinFile },
-              rubyFile,
-              pkg,
-              (f) => byFile.has(f),
-              tsMethodsByFile,
-              conventions,
-            ) !== null;
+          const mixinCredit = mixinMethodCreditedToOwnFile(
+            { rubyName, rubyModule, mixinFile },
+            rubyFile,
+            pkg,
+            (f) => byFile.has(f),
+            tsMethodsByFile,
+            conventions,
+          );
+          const seam = mixinCredit !== null;
           checkArity(
             rubyName,
             directMatch,
@@ -6950,6 +6970,7 @@ function compareUnder(
               writerPairedWithReader(rubyName, directMatch, siblingRubyNames, conventions),
             false,
             level,
+            underscoredHostHomonym(directMatch, rubyName, mixinCredit),
           );
           if (
             !seam &&

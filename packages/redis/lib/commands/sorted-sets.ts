@@ -1,3 +1,4 @@
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
@@ -174,6 +175,44 @@ export const SortedSets = {
   },
 
   /** @inventedArm rbGetKwargs — PERMANENT */
+  zmove(
+    this: CommandHost,
+    source: Key,
+    destination: Key,
+    {
+      modifier = null,
+      byscore = null,
+      count = null,
+      ...rest
+    }: {
+      modifier?: string | null;
+      byscore?: [unknown, unknown] | null;
+      count?: number | null;
+    } = {},
+  ): Promise<[string, number][]> {
+    rbGetKwargs(rest, []);
+    if (modifier != null && byscore) {
+      throw new ArgumentError("Pick either modifier or byscore");
+    }
+
+    const args: unknown[] = ["zmove", source, destination];
+    if (byscore) {
+      const [min, max] = byscore;
+      args.push("BYSCORE", min, max);
+    } else {
+      modifier ??= "MIN";
+      if (!(modifier === "MIN" || modifier === "MAX")) {
+        throw new ArgumentError("Pick either MIN or MAX");
+      }
+
+      args.push(modifier);
+    }
+    if (count != null) args.push("COUNT", kernelInteger(count));
+
+    return this.sendCommand(args, TopLevel.Redis!.Commands.FloatifyPairs);
+  },
+
+  /** @inventedArm rbGetKwargs — PERMANENT */
   bzmove(
     this: CommandHost,
     source: Key,
@@ -194,6 +233,27 @@ export const SortedSets = {
     if (count != null) args.push("COUNT", kernelInteger(count));
 
     return this.sendBlockingCommand(args, timeout, TopLevel.Redis!.Commands.FloatifyPairs);
+  },
+
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  zmovemember(
+    this: CommandHost,
+    source: Key,
+    destination: Key,
+    members: unknown,
+    { nx = null, xx = null, ...rest }: { nx?: boolean | null; xx?: boolean | null } = {},
+  ): Promise<[string, number][]> {
+    rbGetKwargs(rest, []);
+    if (nx && xx) throw new ArgumentError("Pick either NX or XX");
+
+    members = rbFArray(members);
+    const args: unknown[] = ["zmovemember", source, destination];
+    if (nx) args.push("NX");
+    if (xx) args.push("XX");
+    args.push("MEMBERS", (members as unknown[]).length);
+    args.push(...(members as unknown[]));
+
+    return this.sendCommand(args, TopLevel.Redis!.Commands.FloatifyPairs);
   },
 
   bzpopmax(this: CommandHost, ...args: unknown[]): Promise<unknown> {

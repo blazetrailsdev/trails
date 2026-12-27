@@ -20,6 +20,11 @@ import { VERSION } from "./version.js";
 type PopOptions = { modifier?: string; count?: number | null };
 type DistributedOptions = RedisOptions & { tag?: RegExp; ring?: HashRing<Redis> };
 
+const HOTKEYS_NOT_SUPPORTED =
+  "HOTKEYS commands are not supported on Redis::Distributed: the tracking " +
+  "session is state of a single server. Call them on one node, " +
+  "e.g. distributed.nodes.first.hotkeys_start(...).";
+
 const EVAL_METHODS = {
   eval: "eval",
   evalsha: "evalsha",
@@ -144,6 +149,10 @@ export class Distributed {
     return this.onEachNode("close");
   }
 
+  bgsave(): Promise<unknown[]> {
+    return this.onEachNode("bgsave");
+  }
+
   dbsize(): Promise<unknown[]> {
     return this.onEachNode("dbsize");
   }
@@ -168,8 +177,28 @@ export class Distributed {
     throw new NotImplementedError();
   }
 
+  hotkeysStart(_options: Record<string, unknown> = {}): never {
+    throw new NotImplementedError(HOTKEYS_NOT_SUPPORTED);
+  }
+
+  hotkeysGet(): never {
+    throw new NotImplementedError(HOTKEYS_NOT_SUPPORTED);
+  }
+
+  hotkeysStop(): never {
+    throw new NotImplementedError(HOTKEYS_NOT_SUPPORTED);
+  }
+
+  hotkeysReset(): never {
+    throw new NotImplementedError(HOTKEYS_NOT_SUPPORTED);
+  }
+
   save(): Promise<unknown[]> {
     return this.onEachNode("save");
+  }
+
+  waitaof(numlocal: unknown, numreplicas: unknown, timeout: unknown): Promise<unknown[]> {
+    return this.onEachNode("waitaof", numlocal, numreplicas, timeout);
   }
 
   time(): Promise<unknown[]> {
@@ -371,6 +400,105 @@ export class Distributed {
 
   digest(...args: Parameters<Redis["digest"]>): ReturnType<Redis["digest"]> {
     return this.nodeFor(args[0]).digest(...args);
+  }
+
+  jsonSet(...args: Parameters<Redis["jsonSet"]>): ReturnType<Redis["jsonSet"]> {
+    return this.nodeFor(args[0]).jsonSet(...args);
+  }
+
+  jsonGet(...args: Parameters<Redis["jsonGet"]>): ReturnType<Redis["jsonGet"]> {
+    return this.nodeFor(args[0]).jsonGet(...args);
+  }
+
+  jsonMset(..._args: unknown[]): never {
+    throw new CannotDistribute("json_mset");
+  }
+
+  async jsonMget(...keys: unknown[]): Promise<unknown[]> {
+    const options = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as { raw?: boolean };
+    const path = keys.pop();
+    keys = keys.flat(1);
+    const values = new Map<unknown, unknown>();
+    for (const [node, subkeys] of groupBy(keys, (key) => this.nodeFor(key))) {
+      (await node.jsonMget(...subkeys, path, options)).forEach((value, i) => {
+        values.set(subkeys[i], value);
+      });
+    }
+    return keys.map((key) => values.get(key) ?? null);
+  }
+
+  jsonDel(...args: Parameters<Redis["jsonDel"]>): ReturnType<Redis["jsonDel"]> {
+    return this.nodeFor(args[0]).jsonDel(...args);
+  }
+
+  jsonForget(...args: Parameters<Redis["jsonForget"]>): ReturnType<Redis["jsonForget"]> {
+    return this.nodeFor(args[0]).jsonForget(...args);
+  }
+
+  jsonClear(...args: Parameters<Redis["jsonClear"]>): ReturnType<Redis["jsonClear"]> {
+    return this.nodeFor(args[0]).jsonClear(...args);
+  }
+
+  jsonMerge(...args: Parameters<Redis["jsonMerge"]>): ReturnType<Redis["jsonMerge"]> {
+    return this.nodeFor(args[0]).jsonMerge(...args);
+  }
+
+  jsonArrappend(...args: Parameters<Redis["jsonArrappend"]>): ReturnType<Redis["jsonArrappend"]> {
+    return this.nodeFor(args[0]).jsonArrappend(...args);
+  }
+
+  jsonArrindex(...args: Parameters<Redis["jsonArrindex"]>): ReturnType<Redis["jsonArrindex"]> {
+    return this.nodeFor(args[0]).jsonArrindex(...args);
+  }
+
+  jsonArrinsert(...args: Parameters<Redis["jsonArrinsert"]>): ReturnType<Redis["jsonArrinsert"]> {
+    return this.nodeFor(args[0]).jsonArrinsert(...args);
+  }
+
+  jsonArrlen(...args: Parameters<Redis["jsonArrlen"]>): ReturnType<Redis["jsonArrlen"]> {
+    return this.nodeFor(args[0]).jsonArrlen(...args);
+  }
+
+  jsonArrpop(...args: Parameters<Redis["jsonArrpop"]>): ReturnType<Redis["jsonArrpop"]> {
+    return this.nodeFor(args[0]).jsonArrpop(...args);
+  }
+
+  jsonArrtrim(...args: Parameters<Redis["jsonArrtrim"]>): ReturnType<Redis["jsonArrtrim"]> {
+    return this.nodeFor(args[0]).jsonArrtrim(...args);
+  }
+
+  jsonNumincrby(...args: Parameters<Redis["jsonNumincrby"]>): ReturnType<Redis["jsonNumincrby"]> {
+    return this.nodeFor(args[0]).jsonNumincrby(...args);
+  }
+
+  jsonType(...args: Parameters<Redis["jsonType"]>): ReturnType<Redis["jsonType"]> {
+    return this.nodeFor(args[0]).jsonType(...args);
+  }
+
+  jsonObjkeys(...args: Parameters<Redis["jsonObjkeys"]>): ReturnType<Redis["jsonObjkeys"]> {
+    return this.nodeFor(args[0]).jsonObjkeys(...args);
+  }
+
+  jsonObjlen(...args: Parameters<Redis["jsonObjlen"]>): ReturnType<Redis["jsonObjlen"]> {
+    return this.nodeFor(args[0]).jsonObjlen(...args);
+  }
+
+  jsonStrlen(...args: Parameters<Redis["jsonStrlen"]>): ReturnType<Redis["jsonStrlen"]> {
+    return this.nodeFor(args[0]).jsonStrlen(...args);
+  }
+
+  jsonStrappend(...args: Parameters<Redis["jsonStrappend"]>): ReturnType<Redis["jsonStrappend"]> {
+    return this.nodeFor(args[0]).jsonStrappend(...args);
+  }
+
+  jsonToggle(...args: Parameters<Redis["jsonToggle"]>): ReturnType<Redis["jsonToggle"]> {
+    return this.nodeFor(args[0]).jsonToggle(...args);
+  }
+
+  jsonDebugMemory(
+    ...args: Parameters<Redis["jsonDebugMemory"]>
+  ): ReturnType<Redis["jsonDebugMemory"]> {
+    return this.nodeFor(args[0]).jsonDebugMemory(...args);
   }
 
   async mget(...keys: unknown[]): Promise<unknown[]> {
@@ -824,6 +952,13 @@ export class Distributed {
     return this.ensureSameNode("sunion", keys, (node) => node.sunion(keys));
   }
 
+  sunionstore(destination: string, ...keys: unknown[]): Promise<number> {
+    keys = keys.flat(1);
+    return this.ensureSameNode("sunionstore", [destination, ...keys], (node) =>
+      node.sunionstore(destination, keys),
+    );
+  }
+
   /** @inventedArm rbGetKwargs — PERMANENT */
   sunioncard(...keys: unknown[]): Promise<number> {
     const {
@@ -838,13 +973,6 @@ export class Distributed {
     keys = keys.flat(1);
     return this.ensureSameNode("sunioncard", keys, (node) =>
       node.sunioncard(keys, { approx, limit }),
-    );
-  }
-
-  sunionstore(destination: string, ...keys: unknown[]): Promise<number> {
-    keys = keys.flat(1);
-    return this.ensureSameNode("sunionstore", [destination, ...keys], (node) =>
-      node.sunionstore(destination, keys),
     );
   }
 
@@ -900,6 +1028,16 @@ export class Distributed {
     return this.ensureSameNode("zmpop", keys, (node) => node.zmpop(...keys, { modifier, count }));
   }
 
+  zmove(
+    source: Key,
+    destination: Key,
+    options: Parameters<Redis["zmove"]>[2] = {},
+  ): ReturnType<Redis["zmove"]> {
+    return this.ensureSameNode("zmove", [source, destination], (node) =>
+      node.zmove(source, destination, options),
+    );
+  }
+
   bzmove(
     source: Key,
     destination: Key,
@@ -907,6 +1045,17 @@ export class Distributed {
   ): ReturnType<Redis["bzmove"]> {
     return this.ensureSameNode("bzmove", [source, destination], (node) =>
       node.bzmove(source, destination, options),
+    );
+  }
+
+  zmovemember(
+    source: Key,
+    destination: Key,
+    members: unknown,
+    options: Parameters<Redis["zmovemember"]>[3] = {},
+  ): ReturnType<Redis["zmovemember"]> {
+    return this.ensureSameNode("zmovemember", [source, destination], (node) =>
+      node.zmovemember(source, destination, members, options),
     );
   }
 
@@ -1124,6 +1273,12 @@ export class Distributed {
     return this.nodeFor(args[0]).hscanEach(...args);
   }
 
+  hstrlen(key: Key, field: unknown): Promise<number> {
+    return (
+      this.nodeFor(key) as unknown as { hstrlen(key: Key, field: unknown): Promise<number> }
+    ).hstrlen(key, field);
+  }
+
   /** @inventedArm rbGetKwargs — PERMANENT */
   hpexpire(key: Key, ttl: unknown, ...fields: unknown[]): Promise<number[]> {
     const { nx, xx, gt, lt, ...rest } = (
@@ -1227,146 +1382,6 @@ export class Distributed {
   ): ReturnType<Redis["geosearchstore"]> {
     return this.ensureSameNode("geosearchstore", [args[0], args[1]], (node) =>
       node.geosearchstore(...args),
-    );
-  }
-
-  arset(...args: Parameters<Redis["arset"]>): ReturnType<Redis["arset"]> {
-    return this.nodeFor(args[0]).arset(...args);
-  }
-
-  arget(...args: Parameters<Redis["arget"]>): ReturnType<Redis["arget"]> {
-    return this.nodeFor(args[0]).arget(...args);
-  }
-
-  armset(...args: Parameters<Redis["armset"]>): ReturnType<Redis["armset"]> {
-    return this.nodeFor(args[0]).armset(...args);
-  }
-
-  armget(...args: Parameters<Redis["armget"]>): ReturnType<Redis["armget"]> {
-    return this.nodeFor(args[0]).armget(...args);
-  }
-
-  argetrange(...args: Parameters<Redis["argetrange"]>): ReturnType<Redis["argetrange"]> {
-    return this.nodeFor(args[0]).argetrange(...args);
-  }
-
-  arlen(...args: Parameters<Redis["arlen"]>): ReturnType<Redis["arlen"]> {
-    return this.nodeFor(args[0]).arlen(...args);
-  }
-
-  arcount(...args: Parameters<Redis["arcount"]>): ReturnType<Redis["arcount"]> {
-    return this.nodeFor(args[0]).arcount(...args);
-  }
-
-  ardel(...args: Parameters<Redis["ardel"]>): ReturnType<Redis["ardel"]> {
-    return this.nodeFor(args[0]).ardel(...args);
-  }
-
-  ardelrange(...args: Parameters<Redis["ardelrange"]>): ReturnType<Redis["ardelrange"]> {
-    return this.nodeFor(args[0]).ardelrange(...args);
-  }
-
-  arinsert(...args: Parameters<Redis["arinsert"]>): ReturnType<Redis["arinsert"]> {
-    return this.nodeFor(args[0]).arinsert(...args);
-  }
-
-  arseek(...args: Parameters<Redis["arseek"]>): ReturnType<Redis["arseek"]> {
-    return this.nodeFor(args[0]).arseek(...args);
-  }
-
-  arnext(...args: Parameters<Redis["arnext"]>): ReturnType<Redis["arnext"]> {
-    return this.nodeFor(args[0]).arnext(...args);
-  }
-
-  /** @inventedArm rbGetKwargs — PERMANENT */
-  arlastitems(
-    key: Key,
-    count: unknown,
-    { rev = false, ...rest }: Parameters<Redis["arlastitems"]>[2] = {},
-  ): Promise<unknown[]> {
-    rbGetKwargs(rest, []);
-    return this.nodeFor(key).arlastitems(key, count, { rev });
-  }
-
-  arring(...args: Parameters<Redis["arring"]>): ReturnType<Redis["arring"]> {
-    return this.nodeFor(args[0]).arring(...args);
-  }
-
-  /** @inventedArm rbGetKwargs — PERMANENT */
-  arscan(
-    key: Key,
-    start: unknown,
-    stop: unknown,
-    { limit = null, ...rest }: Parameters<Redis["arscan"]>[3] = {},
-  ): Promise<unknown[]> {
-    rbGetKwargs(rest, []);
-    return this.nodeFor(key).arscan(key, start, stop, { limit });
-  }
-
-  argrep(...args: Parameters<Redis["argrep"]>): ReturnType<Redis["argrep"]> {
-    return this.nodeFor(args[0]).argrep(...args);
-  }
-
-  /** @inventedArm rbGetKwargs — PERMANENT */
-  arop(
-    key: Key,
-    start: unknown,
-    stop: unknown,
-    operation: string,
-    { value = null, ...rest }: Parameters<Redis["arop"]>[4] = {},
-  ): Promise<unknown> {
-    rbGetKwargs(rest, []);
-    return this.nodeFor(key).arop(key, start, stop, operation, { value });
-  }
-
-  /** @inventedArm rbGetKwargs — PERMANENT */
-  arinfo(
-    key: Key,
-    { full = false, ...rest }: Parameters<Redis["arinfo"]>[1] = {},
-  ): Promise<Record<string, unknown>> {
-    rbGetKwargs(rest, []);
-    return this.nodeFor(key).arinfo(key, { full });
-  }
-
-  blessGet(...args: Parameters<Redis["blessGet"]>): ReturnType<Redis["blessGet"]> {
-    return this.nodeFor(args[0]).blessGet(...args);
-  }
-
-  blessSet(...args: Parameters<Redis["blessSet"]>): ReturnType<Redis["blessSet"]> {
-    return this.nodeFor(args[0]).blessSet(...args);
-  }
-
-  blessClear(...args: Parameters<Redis["blessClear"]>): ReturnType<Redis["blessClear"]> {
-    return this.nodeFor(args[0]).blessClear(...args);
-  }
-
-  blessScan(_cursor: unknown, _flag: string, _options: BlessScanOptions = {}): never {
-    throw new NotImplementedError();
-  }
-
-  blessScanEach(
-    flag: string,
-    options: BlessScanOptions = {},
-    block: Parameters<Redis["blessScanEach"]>[2] = null,
-  ): Promise<void> | Enumerator {
-    if (!block) return toEnum(this, "blessScanEach", flag, options);
-
-    return (async () => {
-      for (const node of this.nodes) await node.blessScanEach(flag, options, block);
-    })();
-  }
-
-  pfadd(...args: Parameters<Redis["pfadd"]>): ReturnType<Redis["pfadd"]> {
-    return this.nodeFor(args[0]).pfadd(...args);
-  }
-
-  pfcount(...keys: unknown[]): Promise<number> {
-    return this.ensureSameNode("pfcount", keys.flat(1), (node) => node.pfcount(keys));
-  }
-
-  pfmerge(destKey: Key, ...sourceKey: unknown[]): Promise<boolean> {
-    return this.ensureSameNode("pfmerge", [destKey, ...sourceKey], (node) =>
-      node.pfmerge(destKey, ...sourceKey),
     );
   }
 
@@ -1517,6 +1532,198 @@ export class Distributed {
       for (const node of functionNodes) replies.push(await node.function(subcommand, ...args));
       return replies;
     }
+  }
+
+  vadd(...args: Parameters<Redis["vadd"]>): ReturnType<Redis["vadd"]> {
+    return this.nodeFor(args[0]).vadd(...args);
+  }
+
+  vcard(...args: Parameters<Redis["vcard"]>): ReturnType<Redis["vcard"]> {
+    return this.nodeFor(args[0]).vcard(...args);
+  }
+
+  vdim(...args: Parameters<Redis["vdim"]>): ReturnType<Redis["vdim"]> {
+    return this.nodeFor(args[0]).vdim(...args);
+  }
+
+  vemb(...args: Parameters<Redis["vemb"]>): ReturnType<Redis["vemb"]> {
+    return this.nodeFor(args[0]).vemb(...args);
+  }
+
+  vsetattr(...args: Parameters<Redis["vsetattr"]>): ReturnType<Redis["vsetattr"]> {
+    return this.nodeFor(args[0]).vsetattr(...args);
+  }
+
+  vgetattr(...args: Parameters<Redis["vgetattr"]>): ReturnType<Redis["vgetattr"]> {
+    return this.nodeFor(args[0]).vgetattr(...args);
+  }
+
+  vsim(...args: Parameters<Redis["vsim"]>): ReturnType<Redis["vsim"]> {
+    return this.nodeFor(args[0]).vsim(...args);
+  }
+
+  vrem(...args: Parameters<Redis["vrem"]>): ReturnType<Redis["vrem"]> {
+    return this.nodeFor(args[0]).vrem(...args);
+  }
+
+  vismember(...args: Parameters<Redis["vismember"]>): ReturnType<Redis["vismember"]> {
+    return this.nodeFor(args[0]).vismember(...args);
+  }
+
+  vlinks(...args: Parameters<Redis["vlinks"]>): ReturnType<Redis["vlinks"]> {
+    return this.nodeFor(args[0]).vlinks(...args);
+  }
+
+  vinfo(...args: Parameters<Redis["vinfo"]>): ReturnType<Redis["vinfo"]> {
+    return this.nodeFor(args[0]).vinfo(...args);
+  }
+
+  vrandmember(...args: Parameters<Redis["vrandmember"]>): ReturnType<Redis["vrandmember"]> {
+    return this.nodeFor(args[0]).vrandmember(...args);
+  }
+
+  vrange(...args: Parameters<Redis["vrange"]>): ReturnType<Redis["vrange"]> {
+    return this.nodeFor(args[0]).vrange(...args);
+  }
+
+  arset(...args: Parameters<Redis["arset"]>): ReturnType<Redis["arset"]> {
+    return this.nodeFor(args[0]).arset(...args);
+  }
+
+  arget(...args: Parameters<Redis["arget"]>): ReturnType<Redis["arget"]> {
+    return this.nodeFor(args[0]).arget(...args);
+  }
+
+  armset(...args: Parameters<Redis["armset"]>): ReturnType<Redis["armset"]> {
+    return this.nodeFor(args[0]).armset(...args);
+  }
+
+  armget(...args: Parameters<Redis["armget"]>): ReturnType<Redis["armget"]> {
+    return this.nodeFor(args[0]).armget(...args);
+  }
+
+  argetrange(...args: Parameters<Redis["argetrange"]>): ReturnType<Redis["argetrange"]> {
+    return this.nodeFor(args[0]).argetrange(...args);
+  }
+
+  arlen(...args: Parameters<Redis["arlen"]>): ReturnType<Redis["arlen"]> {
+    return this.nodeFor(args[0]).arlen(...args);
+  }
+
+  arcount(...args: Parameters<Redis["arcount"]>): ReturnType<Redis["arcount"]> {
+    return this.nodeFor(args[0]).arcount(...args);
+  }
+
+  ardel(...args: Parameters<Redis["ardel"]>): ReturnType<Redis["ardel"]> {
+    return this.nodeFor(args[0]).ardel(...args);
+  }
+
+  ardelrange(...args: Parameters<Redis["ardelrange"]>): ReturnType<Redis["ardelrange"]> {
+    return this.nodeFor(args[0]).ardelrange(...args);
+  }
+
+  arinsert(...args: Parameters<Redis["arinsert"]>): ReturnType<Redis["arinsert"]> {
+    return this.nodeFor(args[0]).arinsert(...args);
+  }
+
+  arseek(...args: Parameters<Redis["arseek"]>): ReturnType<Redis["arseek"]> {
+    return this.nodeFor(args[0]).arseek(...args);
+  }
+
+  arnext(...args: Parameters<Redis["arnext"]>): ReturnType<Redis["arnext"]> {
+    return this.nodeFor(args[0]).arnext(...args);
+  }
+
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  arlastitems(
+    key: Key,
+    count: unknown,
+    { rev = false, ...rest }: Parameters<Redis["arlastitems"]>[2] = {},
+  ): Promise<unknown[]> {
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).arlastitems(key, count, { rev });
+  }
+
+  arring(...args: Parameters<Redis["arring"]>): ReturnType<Redis["arring"]> {
+    return this.nodeFor(args[0]).arring(...args);
+  }
+
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  arscan(
+    key: Key,
+    start: unknown,
+    stop: unknown,
+    { limit = null, ...rest }: Parameters<Redis["arscan"]>[3] = {},
+  ): Promise<unknown[]> {
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).arscan(key, start, stop, { limit });
+  }
+
+  argrep(...args: Parameters<Redis["argrep"]>): ReturnType<Redis["argrep"]> {
+    return this.nodeFor(args[0]).argrep(...args);
+  }
+
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  arop(
+    key: Key,
+    start: unknown,
+    stop: unknown,
+    operation: string,
+    { value = null, ...rest }: Parameters<Redis["arop"]>[4] = {},
+  ): Promise<unknown> {
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).arop(key, start, stop, operation, { value });
+  }
+
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  arinfo(
+    key: Key,
+    { full = false, ...rest }: Parameters<Redis["arinfo"]>[1] = {},
+  ): Promise<Record<string, unknown>> {
+    rbGetKwargs(rest, []);
+    return this.nodeFor(key).arinfo(key, { full });
+  }
+
+  blessGet(...args: Parameters<Redis["blessGet"]>): ReturnType<Redis["blessGet"]> {
+    return this.nodeFor(args[0]).blessGet(...args);
+  }
+
+  blessSet(...args: Parameters<Redis["blessSet"]>): ReturnType<Redis["blessSet"]> {
+    return this.nodeFor(args[0]).blessSet(...args);
+  }
+
+  blessClear(...args: Parameters<Redis["blessClear"]>): ReturnType<Redis["blessClear"]> {
+    return this.nodeFor(args[0]).blessClear(...args);
+  }
+
+  blessScan(_cursor: unknown, _flag: string, _options: BlessScanOptions = {}): never {
+    throw new NotImplementedError();
+  }
+
+  blessScanEach(
+    flag: string,
+    options: BlessScanOptions = {},
+    block: Parameters<Redis["blessScanEach"]>[2] = null,
+  ): Promise<void> | Enumerator {
+    if (!block) return toEnum(this, "blessScanEach", flag, options);
+
+    return (async () => {
+      for (const node of this.nodes) await node.blessScanEach(flag, options, block);
+    })();
+  }
+
+  pfadd(...args: Parameters<Redis["pfadd"]>): ReturnType<Redis["pfadd"]> {
+    return this.nodeFor(args[0]).pfadd(...args);
+  }
+
+  pfcount(...keys: unknown[]): Promise<number> {
+    return this.ensureSameNode("pfcount", keys.flat(1), (node) => node.pfcount(keys));
+  }
+
+  pfmerge(destKey: Key, ...sourceKey: unknown[]): Promise<boolean> {
+    return this.ensureSameNode("pfmerge", [destKey, ...sourceKey], (node) =>
+      node.pfmerge(destKey, ...sourceKey),
+    );
   }
 
   /** @internal */

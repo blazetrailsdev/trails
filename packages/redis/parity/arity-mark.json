@@ -1,9 +1,0 @@
-{
-  "redis": {
-    "total": 3,
-    "byFile": {
-      "pipeline.rb": 2,
-      "redis.rb": 1
-    }
-  }
-}

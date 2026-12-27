@@ -21,6 +21,7 @@ import {
   crossFileCredit,
   includeCreditPairsAnOverride,
   mixinMethodCreditedToOwnFile,
+  underscoredHostHomonym,
   moduleInitializeCandidates,
   reopeningMethodCreditedToOwnFile,
   resolveModuleName,
@@ -5342,5 +5343,23 @@ describe("includeCreditPairsAnOverride", () => {
     expect(
       includeCreditPairsAnOverride(undefined, new Set(["himport_prepare"]), "himport_prepare"),
     ).toBe(false);
+  });
+});
+
+describe("underscoredHostHomonym", () => {
+  const credit = { tsName: "client" };
+
+  it("rejects the host's own _x for a mixin method credited as x", () => {
+    expect(underscoredHostHomonym("_client", "client", credit)).toBe(true);
+  });
+
+  it("keeps the bare spelling, an underscored Ruby name and an uncredited method", () => {
+    expect(underscoredHostHomonym("client", "client", credit)).toBe(false);
+    expect(underscoredHostHomonym("_client", "_client", credit)).toBe(false);
+    expect(underscoredHostHomonym("_client", "client", null)).toBe(false);
+  });
+
+  it("keeps _x where the mixin's own file ports it as _x", () => {
+    expect(underscoredHostHomonym("_client", "client", { tsName: "_client" })).toBe(false);
   });
 });

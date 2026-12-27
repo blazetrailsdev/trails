@@ -2,6 +2,7 @@ import { CannotDistribute } from "@blazetrails/redis";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { Distributed } from "../helper.js";
+import { Sets } from "../lint/sets.js";
 
 describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSets", () => {
   const t = new Distributed();
@@ -9,6 +10,17 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSets", () => {
 
   beforeEach((context) => t.setup(context));
   afterEach(() => t.teardown());
+
+  Sets(t, [
+    "smove",
+    "sinter",
+    "sinterstore",
+    "sunion",
+    "sunionstore",
+    "sdiff",
+    "sdiffstore",
+    "sscan",
+  ]);
 
   it("smove", async () => {
     await expect(async () => {

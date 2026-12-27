@@ -1,7 +1,7 @@
 import { CommandError } from "@blazetrails/redis";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { expect, it } from "vitest";
-import type { Generic } from "../helper.js";
+import { assertRaises, type Generic } from "../helper.js";
 
 export function Arrays(t: Generic): void {
   const r = () => t.r;
@@ -31,8 +31,8 @@ export function Arrays(t: Generic): void {
 
   it("arset with negative index", () =>
     t.targetVersion("8.8", async () => {
-      await expect(r().arset("foo", -1, "s1")).rejects.toThrow(CommandError);
-      await expect(r().arset("foo", -1, "s1")).rejects.toThrow(/invalid array index/i);
+      const error = await assertRaises(CommandError, () => r().arset("foo", -1, "s1"));
+      expect(error.message).toMatch(/invalid array index/i);
     }));
 
   it("arset coerces index", () =>
@@ -68,8 +68,8 @@ export function Arrays(t: Generic): void {
   it("arget with negative index", () =>
     t.targetVersion("8.8", async () => {
       await r().arset("foo", 0, "s1");
-      await expect(r().arget("foo", -1)).rejects.toThrow(CommandError);
-      await expect(r().arget("foo", -1)).rejects.toThrow(/invalid array index/i);
+      const error = await assertRaises(CommandError, () => r().arget("foo", -1));
+      expect(error.message).toMatch(/invalid array index/i);
     }));
 
   it("armset", () =>
@@ -312,10 +312,8 @@ export function Arrays(t: Generic): void {
     t.targetVersion("8.8", async () => {
       await r().arset("foo", 0, "s1");
 
-      await expect(r().arscan("foo", 0, 9, { limit: 0 })).rejects.toThrow(CommandError);
-      await expect(r().arscan("foo", 0, 9, { limit: 0 })).rejects.toThrow(
-        /LIMIT must be positive/i,
-      );
+      const error = await assertRaises(CommandError, () => r().arscan("foo", 0, 9, { limit: 0 }));
+      expect(error.message).toMatch(/LIMIT must be positive/i);
       await expect(r().argrep("foo", 0, 9, { match: "s", limit: 0 })).rejects.toThrow(CommandError);
     }));
 
@@ -448,8 +446,8 @@ export function Arrays(t: Generic): void {
       expect(info).toBeTypeOf("object");
       expect(info["count"]).toBe(2);
       expect(info["len"]).toBe(2);
-      expect(Object.hasOwn(info, "next-insert-index")).toBe(true);
-      expect(Object.hasOwn(info, "slices")).toBe(true);
+      expect(Object.hasOwn(info, "next-insert-index")).toBeTruthy();
+      expect(Object.hasOwn(info, "slices")).toBeTruthy();
     }));
 
   it("arinfo full", () =>
@@ -458,8 +456,8 @@ export function Arrays(t: Generic): void {
 
       const info = await r().arinfo("foo", { full: true });
 
-      expect(Object.hasOwn(info, "dense-slices")).toBe(true);
-      expect(Object.hasOwn(info, "sparse-slices")).toBe(true);
+      expect(Object.hasOwn(info, "dense-slices")).toBeTruthy();
+      expect(Object.hasOwn(info, "sparse-slices")).toBeTruthy();
       for (const field of ["avg-dense-size", "avg-dense-fill", "avg-sparse-size"]) {
         expect(info[field], `expected ${field} to be a Float`).toBeTypeOf("number");
       }
@@ -467,7 +465,7 @@ export function Arrays(t: Generic): void {
 
   it("arinfo on missing key", () =>
     t.targetVersion("8.8", async () => {
-      await expect(r().arinfo("foo")).rejects.toThrow(CommandError);
-      await expect(r().arinfo("foo")).rejects.toThrow(/no such key/i);
+      const error = await assertRaises(CommandError, () => r().arinfo("foo"));
+      expect(error.message).toMatch(/no such key/i);
     }));
 }

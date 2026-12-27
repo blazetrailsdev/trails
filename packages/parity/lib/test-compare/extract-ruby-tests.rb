@@ -321,6 +321,7 @@ class TestExtractor
     collect_lib_modules(filepath)
     collect_required_modules(sexp, filepath)
     collect_included_hook_modules(package_root)
+    collect_lint_modules(package_root)
     flush_collected_modules
 
     return if @test_cases.empty?
@@ -712,6 +713,26 @@ class TestExtractor
       @quote_styles = build_quote_styles(source)
       walk(Ripper.sexp(source))
       @quote_styles = own
+    end
+  end
+
+  LINT_TEST_MODULES = %w[
+    Arrays Authentication Bless BlockingCommands Hashes Himport HyperLogLog Json
+    Lists Search Sets SortedSets Streams Strings ValueTypes VectorSets
+  ].to_h { |name| ["Lint::#{name}", "lint/#{name.gsub(/([a-z])([A-Z])/, '\1_\2').downcase}.rb"] }.freeze
+
+  def collect_lint_modules(package_root)
+    @module_includes.keys.each do |name|
+      rel_path = LINT_TEST_MODULES[name]
+      path = rel_path && File.join(package_root, rel_path)
+      next unless path && File.file?(path)
+      overridden = @test_cases.map { |tc| tc[:description] }
+      own = @modules
+      @modules = {}
+      walk(Ripper.sexp(File.read(path)))
+      tests = @modules[name.split("::").last]
+      @modules = own
+      @modules[name] = tests.reject { |t| overridden.include?(t[:description]) } if tests
     end
   end
 

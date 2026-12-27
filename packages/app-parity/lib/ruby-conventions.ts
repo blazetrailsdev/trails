@@ -31,8 +31,14 @@ export const HOOK_DEFINITION_NAMES = [
 export const RUBY_SKIP_GROUPS: SkipGroup[] = [
   {
     reason:
+      "PERMANENT: `Object#class` is JS's `constructor`, which every object answers, " +
+      "and a class body cannot define a second member of that name.",
+    names: ["class"],
+  },
+  {
+    reason:
       "Ruby core object methods outside `PROTOCOL_DEFINITION_NAMES`: identity " +
-      "(`object_id`, `equal?`, `class`), reflection (`instance_of?`, " +
+      "(`object_id`, `equal?`), reflection (`instance_of?`, " +
       "`instance_variable_get` / `instance_variable_set` / `instance_variables`), " +
       "dispatch (`tap`, " +
       "`yield_self`), numeric coercion (`to_i`, `to_f`, `to_r`, `to_c`), and " +
@@ -40,7 +46,6 @@ export const RUBY_SKIP_GROUPS: SkipGroup[] = [
     names: [
       "clone",
       "object_id",
-      "class",
       "tap",
       "yield_self",
       "instance_of?",
