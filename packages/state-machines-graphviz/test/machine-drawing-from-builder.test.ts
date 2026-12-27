@@ -22,8 +22,8 @@ describe("MachineDrawingFromBuilderTest", () => {
     await FileUtils.rmRfAsync(dir);
   });
 
-  const machine = (block: (machine: Machine) => unknown, initial = "parked"): Machine =>
-    new Machine(klass, { initial }, block);
+  const machine = (options: { initial: string }, block: (machine: Machine) => unknown): Machine =>
+    new Machine(klass, options, block);
 
   const draw = (machine: Machine, options: DrawMachineOptions = {}): Promise<Graph> =>
     Renderer.drawMachine(machine, { path: dir, format: "dot", ...options });
@@ -38,7 +38,9 @@ describe("MachineDrawingFromBuilderTest", () => {
 
   it("initial state has a start point and final state a double circle", async () => {
     const graph = await draw(
-      machine((m) => m.event("ignite", (e) => e.transition({ parked: "idling" }))),
+      machine({ initial: "parked" }, (m) =>
+        m.event("ignite", (e) => e.transition({ parked: "idling" })),
+      ),
     );
 
     const start = graph.getNode(Renderer.START_NODE_ID);
@@ -50,7 +52,7 @@ describe("MachineDrawingFromBuilderTest", () => {
   });
 
   it("a state both initial and final gets both markers", async () => {
-    const graph = await draw(machine((m) => m.state("parked")));
+    const graph = await draw(machine({ initial: "parked" }, (m) => m.state("parked")));
 
     expect(dot(graph.getNode("parked"), "shape")).toBe('"doublecircle"');
     expect([...edges(graph).keys()]).toContain("* parked");
@@ -58,7 +60,7 @@ describe("MachineDrawingFromBuilderTest", () => {
 
   it("guards read as the core runs them", async () => {
     const graph = await draw(
-      machine((m) =>
+      machine({ initial: "parked" }, (m) =>
         m.event("drive", (e) =>
           e.transition(
             { parked: "moving" },
@@ -81,7 +83,7 @@ describe("MachineDrawingFromBuilderTest", () => {
 
   it("a state guard keeps its requirements together under its kind", async () => {
     const graph = await draw(
-      machine((m) =>
+      machine({ initial: "parked" }, (m) =>
         m.event("drive", (e) =>
           e.transition(
             { parked: "moving" },
@@ -103,7 +105,7 @@ describe("MachineDrawingFromBuilderTest", () => {
 
   it("an unguarded branch settles its source", async () => {
     const graph = await draw(
-      machine((m) =>
+      machine({ initial: "parked" }, (m) =>
         m.event("go", (e) => {
           e.transition({ parked: "idling" }, { if: "isWarm" });
           e.transition({ parked: "moving" });
@@ -117,7 +119,7 @@ describe("MachineDrawingFromBuilderTest", () => {
 
   it("callbacks show on the transitions they run on", async () => {
     const graph = await draw(
-      machine((m) => {
+      machine({ initial: "parked" }, (m) => {
         m.beforeTransition({ from: "parked", do: "checkMirrors" });
         m.aroundTransition({ on: "ignite", do: "holdBrake" });
         m.afterTransition({ to: "idling", do: "logStart", if: "isLogging" });
@@ -138,7 +140,7 @@ describe("MachineDrawingFromBuilderTest", () => {
 
   it("callbacks show in the order the core runs them", async () => {
     const graph = await draw(
-      machine((m) => {
+      machine({ initial: "parked" }, (m) => {
         m.aroundTransition({ on: "ignite", do: "holdBrake" });
         m.beforeTransition({ from: "parked", do: "checkMirrors" });
         m.afterTransition({ to: "idling", do: "logStart" });
@@ -156,7 +158,7 @@ describe("MachineDrawingFromBuilderTest", () => {
 
   it("a transitions own callbacks show where the core runs them", async () => {
     const graph = await draw(
-      machine((m) => {
+      machine({ initial: "parked" }, (m) => {
         m.beforeTransition({ do: "checkMirrors" });
         m.aroundTransition({ do: "holdBrake" });
         m.beforeTransition({ on: "ignite", do: "fastenBelt", if: "isPassengers" });
@@ -180,7 +182,7 @@ describe("MachineDrawingFromBuilderTest", () => {
 
   it("each branch shows its own callbacks", async () => {
     const graph = await draw(
-      machine((m) => {
+      machine({ initial: "parked" }, (m) => {
         m.state("stalled");
         m.afterTransition({ do: "logChange" });
         m.event("ignite", (e) => {
@@ -210,7 +212,7 @@ describe("MachineDrawingFromBuilderTest", () => {
 
   it("human names label states and events", async () => {
     const graph = await draw(
-      machine((m) => {
+      machine({ initial: "parked" }, (m) => {
         m.state("parked", { humanName: "Parked" });
         m.event("ignite", { humanName: "Ignite" }, (e) => e.transition({ parked: "idling" }));
       }),
@@ -223,7 +225,7 @@ describe("MachineDrawingFromBuilderTest", () => {
 
   it("the nil state and a state named nil are distinct nodes", async () => {
     const graph = await draw(
-      machine((m) => {
+      machine({ initial: "parked" }, (m) => {
         m.event("reset", (e) => e.transition({ parked: null }));
         m.event("named", (e) => e.transition({ parked: "nil" }));
       }),
@@ -236,10 +238,10 @@ describe("MachineDrawingFromBuilderTest", () => {
 
   it("names dot would misread are drawn as written", async () => {
     const graph = await draw(
-      machine((m) => {
+      machine({ initial: "a\\N" }, (m) => {
         m.state("<b>x</b>");
         m.event("go", (e) => e.transition({ "a\\N": "<b>x</b>" }));
-      }, "a\\N"),
+      }),
     );
     const source = await File.readAsync(File.join(dir, "Vehicle_state.dot"));
     const aliasId = Renderer.nodeId("a\\N");
@@ -251,14 +253,16 @@ describe("MachineDrawingFromBuilderTest", () => {
   });
 
   it("a state named like the start point is not the start point", async () => {
-    const graph = await draw(machine((m) => m.event("go", (e) => e.transition({ parked: "*" }))));
+    const graph = await draw(
+      machine({ initial: "parked" }, (m) => m.event("go", (e) => e.transition({ parked: "*" }))),
+    );
 
     expect(dot(graph.getNode("*"), "shape")).toBe('"point"');
     expect(dot(graph.getNode(Builder.stateId("*")), "label")).toBe('"*"');
   });
 
   it("an event draws its transitions and their states", async () => {
-    const vehicle = machine((m) => {
+    const vehicle = machine({ initial: "parked" }, (m) => {
       m.event("ignite", (e) => e.transition({ parked: "idling" }));
       m.event("park", (e) => e.transition({ idling: "parked" }));
     });
@@ -271,7 +275,7 @@ describe("MachineDrawingFromBuilderTest", () => {
   });
 
   it("a branch draws only its own transitions", async () => {
-    const vehicle = machine((m) =>
+    const vehicle = machine({ initial: "parked" }, (m) =>
       m.event("go", (e) => {
         e.transition({ parked: "idling" }, { if: "isWarm" });
         e.transition({ parked: "moving" });
