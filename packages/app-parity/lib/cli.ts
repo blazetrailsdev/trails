@@ -2,6 +2,7 @@ import { main } from "./app-compare.js";
 import { init } from "./init.js";
 import { findConfigFile, loadApp } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
+import { plan } from "./plan.js";
 import { scaffold } from "./scaffold.js";
 import { Dir, rbArgv, setExitCode, stderr } from "./sibling.js";
 
@@ -10,6 +11,7 @@ try {
   const app = async () => loadApp(await findConfigFile(Dir.pwd()));
   if (command === "init") setExitCode(await init(Dir.pwd(), rest));
   else if (command === "scaffold") setExitCode(await scaffold(await app(), rest));
+  else if (command === "plan") setExitCode(await plan(await app(), rest));
   else setExitCode(await main(await app(), rbArgv()));
 } catch (error) {
   if (!(error instanceof ParityError)) throw error;

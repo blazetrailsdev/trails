@@ -2704,6 +2704,8 @@ jobs:
         run: node scripts/ci/bg-gates.mjs wait ruby-api
       - name: API comparison
         run: node scripts/ci/bg-gates.mjs wait ts-api && pnpm exec tsx packages/parity/lib/api-compare/compare.ts
+      - name: Rails manifest app-parity ships
+        run: pnpm parity:app --manifest && pnpm vitest run packages/app-parity/test
       - name: API comparison (privates)
         run: pnpm exec tsx packages/parity/lib/api-compare/compare.ts --privates
       - name: Body-pins gate

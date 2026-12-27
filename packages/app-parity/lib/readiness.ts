@@ -1,5 +1,6 @@
 import { LEVELS, disabledFor, isPathMatch, levelOf, type Level } from "./levels.js";
 import type { App } from "./load-config.js";
+import { UNINFLECTED, type Inflector } from "./schema.js";
 
 export type RailsMethod = [at: string, status: "ported" | "unported" | "skipped"];
 
@@ -17,10 +18,25 @@ export interface RailsManifest {
   entities: Record<string, RailsEntity>;
 }
 
-type AppLists = "includes" | "extends" | "instance" | "class" | "scopes";
-type AppEntity = { module: boolean; superclass: string | null } & Record<AppLists, string[]>;
+const LISTS = [
+  ...(["includes", "extends", "instance", "class", "scopes"] as const),
+  ...(["attributes", "enums", "identifiers"] as const),
+];
 
-type Receiver = { const: string } | { call: number } | { code: string; literal?: true };
+type Association = { macro: string; dynamic: boolean } & {
+  [K in "class_name" | "through" | "source" | "source_type"]?: string;
+};
+
+type AppEntity = {
+  module: boolean;
+  superclass: string | null;
+  table?: string;
+  associations: Record<string, Association>;
+} & Record<(typeof LISTS)[number], string[]>;
+
+type Receiver = ({ const: string } | { call: number } | { code: string; literal?: true }) & {
+  label?: string;
+};
 
 interface Call {
   name: string;
@@ -29,12 +45,21 @@ interface Call {
   side: "instance" | "class" | "block";
   receiver: Receiver | null;
   core: boolean;
-  list: boolean;
+  on: string[];
 }
+
+type Return = Pick<Call, "owner" | "name"> & { side: Side; receiver: Receiver };
 
 export interface CallFile {
   entities: Record<string, AppEntity>;
   calls: Call[];
+  returns: Return[];
+}
+
+export interface Names {
+  columns: Readonly<Record<string, ReadonlySet<string>>>;
+  routes: readonly string[];
+  inflector: Inflector;
 }
 
 export interface Use {
@@ -55,9 +80,21 @@ export interface Readiness {
 
 type Side = "instance" | "class";
 type Type = { name: string; side: Side; model?: string };
-type Found = { api?: string; method?: RailsMethod; isScope?: boolean };
+type Found = {
+  api?: string;
+  method?: RailsMethod;
+  isScope?: boolean;
+  association?: Association;
+  returns?: () => Type | null;
+};
+type Received = { type: Type | null; label: string };
+type Resolved = Received & { found: Found | null; returned: Type | null; chain: string };
 
 const RELATION = "ActiveRecord::Relation";
+const COLLECTION = "ActiveRecord::Associations::CollectionProxy";
+const LOGGER = "ActiveSupport::BroadcastLogger";
+const ENV = "ActiveSupport::EnvironmentInquirer";
+const URL_FOR = "ActionDispatch::Routing::UrlFor";
 const VIEW = "ActionView::Base";
 
 const RETURNS: Readonly<Record<string, string>> = {
@@ -67,11 +104,19 @@ const RETURNS: Readonly<Record<string, string>> = {
   cookies: "ActionDispatch::Cookies::CookieJar",
   flash: "ActionDispatch::Flash::FlashHash",
   session: "ActionDispatch::Request::Session",
+  "ActionCable.server": "ActionCable::Server::Base",
   "Rails.application": "Rails::Application",
+  "Rails.logger": LOGGER,
+  "Rails.env": ENV,
+  "Rails.root": "Pathname",
+  "Rails.cache": "ActiveSupport::Cache::Store",
   "Rails::Application#config": "Rails::Application::Configuration",
   "Rails::Engine#routes": "ActionDispatch::Routing::RouteSet",
+  "ActionDispatch::Routing::RouteSet#url_helpers": URL_FOR,
   "ActiveModel::Validations#errors": "ActiveModel::Errors",
 };
+const PATHNAME_RETURNS = /^([+/]|join|dirname|parent|expand_path|realpath|cleanpath|sub(_ext)?)$/;
+const LOG_CALL = /^(debug|info|warn|error|fatal|unknown|add|log|<<|formatter=?|tagged)$/;
 const RECORD_RETURNS =
   /^(new|build|create(_or_find_by)?|sole|find(_sole)?(_by)?|(find|first)_or_(create|initialize)(_by)?|take|first|second|third|fourth|fifth|forty_two|(third_to_|second_to_)?last)!?$/;
 const RELATION_RETURNS = /^(all|unscoped|load|load_async|reload)$/;
@@ -83,36 +128,95 @@ const HOSTS: readonly (readonly [glob: string, ...hosts: string[]])[] = [
   ["app/mailers/**", "ApplicationMailer", "ActionMailer::Base"],
   ["app/channels/**", "ApplicationCable::Channel", "ActionCable::Channel::Base"],
   ["app/{views,helpers}/**", VIEW],
-  ["config/{routes.rb,routes/**}", "ActionDispatch::Routing::Mapper"],
+  ["config/{routes.rb,routes/**}", "ActionDispatch::Routing::Mapper", URL_FOR],
   ["config/{environments,initializers}/**", "Rails::Application"],
   ["test/**", "ActiveSupport::TestCase"],
 ];
+
+const ATTRIBUTE_METHOD =
+  /^(?:saved_change_to_|will_save_change_to_|restore_|clear_)?(\w+?)(?:_(?:before_type_cast|for_database|came_from_user|changed|change|will_change|was|previously_changed|previously_was|previous_change|before_last_save|change_to_be_saved|in_database))?[=?!]?$/;
 
 function own<T>(table: Readonly<Record<string, T>> | undefined, key: string): T | undefined {
   return table && Object.hasOwn(table, key) ? table[key] : undefined;
 }
 
+const camelize = (word: string): string =>
+  word.replace(/(?:^|_)([a-z\d])/g, (_, c: string) => c.toUpperCase());
+
+const underscore = (constant: string): string =>
+  constant
+    .replaceAll("::", "_")
+    .replace(/([A-Z]+)(?=[A-Z][a-z])|([a-z\d])(?=[A-Z])/g, "$1$2_")
+    .toLowerCase();
+
+const isRelation = (type: Type): boolean => type.name === RELATION || type.name === COLLECTION;
+const nativeOf = (type: Type): string =>
+  isRelation(type) ? "Array" : type.name === ENV ? "String" : type.name;
+
 export class Resolver {
   readonly #app: Record<string, AppEntity> = {};
   readonly #helpers: string[] = [];
   readonly #files: Record<string, string> = {};
+  readonly #includers: Record<string, string[]> = {};
+  readonly #identifiers = new Set<string>();
+  readonly #routes = new Set<string>();
+  readonly #returns: Record<string, [file: string, Return]> = {};
+  readonly #resolved = new Map<string, Resolved>();
 
   constructor(
     private readonly rails: RailsManifest["entities"],
-    files: Readonly<Record<string, CallFile>>,
+    private readonly calls: Readonly<Record<string, CallFile>>,
+    private readonly names: Names = { columns: {}, routes: [], inflector: UNINFLECTED },
   ) {
-    for (const [file, { entities }] of Object.entries(files)) {
+    const { singularize } = names.inflector;
+    for (const [file, { entities, returns }] of Object.entries(calls)) {
       if (file.startsWith("app/helpers/")) this.#helpers.push(...Object.keys(entities));
       for (const [name, entity] of Object.entries(entities)) {
         this.#files[name] ??= file;
-        const empty = { includes: [], extends: [], instance: [], class: [], scopes: [] };
-        const known = (this.#app[name] ??= { ...entity, ...empty });
+        const empty = Object.fromEntries(LISTS.map((key) => [key, []]));
+        const known = (this.#app[name] ??= { ...entity, ...empty, associations: {} });
         known.superclass ??= entity.superclass;
-        for (const key of ["includes", "extends", "instance", "class", "scopes"] as const) {
-          known[key].push(...entity[key]);
-        }
+        known.table ??= entity.table;
+        for (const key of LISTS) known[key].push(...entity[key]);
+        for (const id of entity.identifiers) this.#identifiers.add(id);
+        Object.assign(known.associations, entity.associations);
+      }
+      for (const found of returns) {
+        this.#returns[`${found.owner} ${found.side} ${found.name}`] ??= [file, found];
       }
     }
+    for (const route of names.routes) {
+      if (names.inflector === UNINFLECTED && /\W/.test(route)) continue;
+      const singular = route.replace(/<(\w+)>/g, (_, word: string) => singularize(word));
+      const name = singular.replace(/\[(\w+)\]/g, (_, word: string) =>
+        singularize(word) === word ? `${word}_index` : word,
+      );
+      this.#routes.add(`${name}_path`).add(`${name}_url`);
+    }
+    for (const [name, { includes }] of Object.entries(this.#app)) {
+      for (const module of includes.flatMap((mixin) => this.constant(mixin, name) ?? [])) {
+        (this.#includers[module] ??= []).push(name);
+      }
+    }
+  }
+
+  modelsOf(file: string): string[] {
+    return Object.keys(this.#app).filter((name) => this.#files[name] === file);
+  }
+
+  dependencies(fqn: string): { needed: string[]; through: string[] } {
+    const { includes = [], associations = {} } = own(this.#app, fqn) ?? {};
+    const mixins = includes.map((mixin) => this.constant(mixin, fqn));
+    const needed = [this.#parent(fqn), ...mixins];
+    const through: (string | undefined)[] = [];
+    for (const [name, { macro, through: via }] of Object.entries(associations)) {
+      const target = this.#association(fqn, name, "instance")?.name;
+      if (macro === "belongs_to") needed.push(target);
+      if (via !== undefined) through.push(this.#association(fqn, via, "instance")?.name, target);
+    }
+    const filesOf = (names: (string | undefined)[]) =>
+      names.flatMap((name) => (name && own(this.#files, name)) ?? []);
+    return { needed: filesOf(needed), through: filesOf(through) };
   }
 
   constant(name: string, from: string): string | undefined {
@@ -131,8 +235,12 @@ export class Resolver {
     const app = own(this.#app, fqn);
     const rails = own(this.rails, fqn);
     const table = side === "instance" ? "instance" : "class";
-    if (app?.[table].includes(name)) return {};
+    const generated = app && this.#generated(fqn, app, table, name);
+    if (generated) return generated;
+    if (app?.[table].includes(name)) return { returns: () => this.#valueOf(fqn, table, name) };
     if (side !== "instance" && app?.scopes.includes(name)) return { isScope: true };
+    if (fqn === URL_FOR && side === "instance" && this.#routes.has(name)) return {};
+    if (fqn === "ActionCable::Channel::Base" && this.#identifiers.has(name)) return {};
     const method = own(side === "mixin" ? rails?.included : rails?.[side], name);
     if (method) return { api: `${fqn}${side === "instance" ? "#" : "."}${name}`, method };
     const includes = [...(app?.includes ?? []), ...(rails?.includes ?? [])].reverse();
@@ -145,10 +253,110 @@ export class Resolver {
       const found = module === undefined ? null : this.#lookup(module, as, name, seen);
       if (found) return found;
     }
-    const superclass = app?.superclass ?? rails?.superclass;
-    if (side === "mixin" || superclass == null) return null;
-    const parent = this.constant(superclass, fqn.split("::").slice(0, -1).join("::"));
+    const parent = side === "mixin" ? undefined : this.#parent(fqn);
     return parent === undefined ? null : this.#lookup(parent, side, name, seen);
+  }
+
+  #generated(fqn: string, app: AppEntity, side: Side, name: string): Found | null {
+    const { singularize, pluralize } = this.names.inflector;
+    if (side === "class") return app.enums.some((e) => pluralize(e) === name) ? {} : null;
+    const association = own(app.associations, name);
+    if (association) return { association, returns: () => this.#association(fqn, name) };
+    const ids = /^(\w+)_ids=?$/.exec(name)?.[1];
+    if (Object.keys(app.associations).some((a) => singularize(a) === ids)) return {};
+    const [, built] = /^(?:build|create|reload|reset)_(\w+?)!?$/.exec(name) ?? [];
+    if (built !== undefined && own(app.associations, built)) {
+      return { returns: () => this.#association(fqn, built, "instance") };
+    }
+    const attribute = [name.replace(/[=?]$/, ""), ATTRIBUTE_METHOD.exec(name)?.[1] ?? ""];
+    const columns = this.#columns(fqn);
+    const isAttribute = attribute.some(
+      (a) => columns?.has(a) || app.attributes.includes(a) || Object.hasOwn(app.associations, a),
+    );
+    return isAttribute && !app.instance.includes(name) ? {} : null;
+  }
+
+  #parent(fqn: string): string | undefined {
+    const superclass = own(this.#app, fqn)?.superclass ?? own(this.rails, fqn)?.superclass;
+    if (superclass == null) return undefined;
+    return this.constant(superclass, fqn.split("::").slice(0, -1).join("::"));
+  }
+
+  #isA(fqn: string, ancestor: string, seen: string[] = []): boolean {
+    if (fqn === ancestor) return true;
+    const parent = this.#parent(fqn);
+    if (parent === undefined || seen.includes(parent)) return false;
+    return this.#isA(parent, ancestor, [...seen, parent]);
+  }
+
+  #columns(fqn: string): ReadonlySet<string> | undefined {
+    const { columns, inflector } = this.names;
+    const table = own(this.#app, fqn)?.table;
+    if (!this.#isA(fqn, "ActiveRecord::Base")) return undefined;
+    if (table !== undefined) return own(columns, table);
+    const named = [fqn, fqn.split("::").at(-1)!].map((n) => inflector.pluralize(underscore(n)));
+    return named.map((name) => own(columns, name)).find((found) => found !== undefined);
+  }
+
+  #association(fqn: string, name: string, side?: "instance", seen: string[] = []): Type | null {
+    const { singularize } = this.names.inflector;
+    const association = this.find({ name: fqn, side: "instance" }, name)?.association;
+    const key = `${fqn} ${name}`;
+    if (association === undefined || association.dynamic || seen.includes(key)) return null;
+    const { macro, through, source } = association;
+    const isMany = /many/.test(macro);
+    const given = association.class_name ?? association.source_type;
+    let model = this.constant(given ?? camelize(isMany ? singularize(name) : name), fqn);
+    if (through !== undefined && given === undefined) {
+      const path = [...seen, key];
+      const via = this.#association(fqn, through, "instance", path);
+      const sources = source === undefined ? [singularize(name), name] : [source];
+      const target = sources.find((s) => via && this.find(via, s)?.association);
+      if (via && target) model = this.#association(via.name, target, "instance", path)?.name;
+    }
+    if (model === undefined) return null;
+    if (isMany && side === undefined) return { name: COLLECTION, side: "instance", model };
+    return { name: model, side: "instance" };
+  }
+
+  #valueOf(owner: string, side: Side, name: string): Type | null {
+    const [file, value] = this.#returns[`${owner} ${side} ${name}`] ?? [];
+    return file === undefined ? null : this.#receiver(file, owner, value!.receiver).type;
+  }
+
+  #receiver(file: string, owner: string, receiver: Receiver): Received {
+    if ("const" in receiver) {
+      const constant = this.constant(receiver.const, owner);
+      const type: Type | null = constant === undefined ? null : { name: constant, side: "class" };
+      return { type, label: receiver.label ?? receiver.const };
+    }
+    if ("call" in receiver) {
+      const { returned, chain } = this.resolve(file, receiver.call);
+      return { type: returned, label: receiver.label ?? chain };
+    }
+    const { code, literal, label = code } = receiver;
+    return { type: literal ? { name: code, side: "instance" } : null, label };
+  }
+
+  resolve(file: string, index: number): Resolved {
+    const key = `${file} ${index}`;
+    const known = this.#resolved.get(key);
+    if (known) return known;
+    const call = this.calls[file].calls[index];
+    const { name, owner, receiver } = call;
+    const side = call.side === "instance" ? "instance" : "class";
+    const label = owner || file;
+    const resolved: Resolved = { type: null, found: null, returned: null, label, chain: name };
+    this.#resolved.set(key, resolved);
+    if (receiver === null) {
+      [resolved.type, resolved.found] = this.onSelf(file, call) ?? [{ name: owner, side }, null];
+    } else {
+      Object.assign(resolved, this.#receiver(file, owner, receiver));
+      resolved.found = this.find(resolved.type ?? { name: "Object", side: "instance" }, name);
+      resolved.chain = `${resolved.label}.${name}`;
+    }
+    resolved.returned = this.returned(resolved.type, name, resolved.found);
+    return resolved;
   }
 
   find({ name: fqn, side, model }: Type, name: string): Found | null {
@@ -157,14 +365,23 @@ export class Resolver {
     const parents = literal ? [literal[1] ? "Numeric" : "Enumerable"] : [];
     const roots = side === "class" ? ["Class", "Module"] : parents;
     const isModule = own(this.#app, fqn)?.module === true;
-    for (const type of [fqn, ...(isModule ? this.#hosts(this.#files[fqn]) : [])]) {
+    const includers = own(this.#includers, fqn) ?? [];
+    const hosts = isModule ? [...includers, ...this.#hosts(this.#files[fqn])] : [];
+    if (side === "class" && this.#isA(fqn, "ActiveSupport::CurrentAttributes")) {
+      const current = this.#lookup(fqn, "instance", name);
+      if (current) return current;
+    }
+    if (fqn === LOGGER && LOG_CALL.test(name)) return {};
+    if (fqn === ENV && name.endsWith("?")) return this.#lookup(fqn, side, name) ?? {};
+    for (const type of [fqn, ...hosts]) {
       const found = this.#lookup(type, side, name);
       if (found) return found;
     }
     if (extended !== undefined) return this.find({ name: extended, side: "class" }, name);
-    if (fqn === RELATION) {
+    if (isRelation({ name: fqn, side })) {
       const chained = this.#lookup("ActiveRecord::QueryMethods::WhereChain", "instance", name);
-      const scoped = chained ?? (model === undefined ? null : this.#lookup(model, "class", name));
+      const scoped =
+        chained ?? (model === undefined ? null : this.find({ name: model, side: "class" }, name));
       if (scoped) return scoped;
     }
     for (const root of [...roots, "Object"]) {
@@ -193,16 +410,18 @@ export class Resolver {
   returned(type: Type | null, name: string, found: Found | null): Type | null {
     if (type === null) return null;
     if (name === "class") return { name: type.name, side: "class" };
-    const model = type.name === RELATION ? type.model : type.name;
+    if (type.name === "Pathname" && PATHNAME_RETURNS.test(name)) return type;
+    const returns = found?.returns?.();
+    if (returns) return returns;
+    const model = isRelation(type) ? type.model : type.name;
     if (found?.isScope) return { name: RELATION, side: "instance", model };
     if (type.name === RETURNS.params && /^(require|permit!?|expect|slice|except)$/.test(name)) {
       return type;
     }
     const api = found?.api ?? "";
-    const returns = own(RETURNS, /^Action(Controller|View)::/.test(api) ? name : api);
-    if (returns) return { name: returns, side: "instance" };
-    const isQuerying =
-      type.name === RELATION || (type.side === "class" && /^ActiveRecord::/.test(api));
+    const known = own(RETURNS, /^Action(Controller|View)::/.test(api) ? name : api);
+    if (known) return { name: known, side: "instance" };
+    const isQuerying = isRelation(type) || (type.side === "class" && /^ActiveRecord::/.test(api));
     if (isQuerying && model !== undefined && RECORD_RETURNS.test(name)) {
       return { name: model, side: "instance" };
     }
@@ -224,36 +443,14 @@ function readLevel(files: [string, CallFile][], resolver: Resolver): LevelUses {
     if (!use.sites.includes(site)) use.sites.push(site);
   };
   for (const [file, { calls }] of files) {
-    const types: (Type | null)[] = [];
-    const labels: string[] = [];
-    for (const call of calls) {
-      const { name, line, owner, receiver, list } = call;
-      let type: Type | null = null;
-      let label = owner || file;
-      let found: Found | null = null;
-      if (receiver === null) {
-        const side = call.side === "instance" ? "instance" : "class";
-        [type, found] = resolver.onSelf(file, call) ?? [{ name: owner, side }, null];
-      } else if ("const" in receiver) {
-        label = receiver.const;
-        const constant = resolver.constant(receiver.const, owner);
-        if (constant !== undefined) type = { name: constant, side: "class" };
-      } else if ("call" in receiver) {
-        type = types[receiver.call];
-        label = labels[receiver.call];
-      } else {
-        label = receiver.code;
-        if (receiver.literal) type = { name: label, side: "instance" };
-      }
-      if (receiver) found = resolver.find(type ?? { name: "Object", side: "instance" }, name);
-      types.push(resolver.returned(type, name, found));
-      labels.push(receiver === null ? name : `${label}.${name}`);
+    for (const [i, { name, line, core, on }] of calls.entries()) {
+      const { type, found, label } = resolver.resolve(file, i);
       const site = `${file}:${line}`;
       if (found?.method) {
         const [at, status] = found.method;
         uses.calls++;
         if (status !== "ported") record(status, found.api!, site, at);
-      } else if (!found && !call.core && !(type?.name === RELATION && list)) {
+      } else if (!found && !core && !(type && on.includes(nativeOf(type)))) {
         record(type === null ? "unresolved" : "undefined", `${label}.${name}`, site);
       }
     }
@@ -266,8 +463,9 @@ export function readReadiness(
   levels: App["levels"],
   rails: RailsManifest,
   files: Readonly<Record<string, CallFile>>,
+  names?: Names,
 ): Readiness {
-  const resolver = new Resolver(rails.entities, files);
+  const resolver = new Resolver(rails.entities, files, names);
   const readiness: Readiness = { rails: rails.version, levels: {} };
   for (const level of LEVELS) {
     const own = Object.entries(files).filter(([file]) => {

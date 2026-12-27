@@ -366,7 +366,7 @@ function testFile({ owners = {}, tests }: RubyFile): string {
   return `import { describe, it } from "vitest";\n\ndescribe("${title}", () => {\n${todos}});\n`;
 }
 
-function isLeftOut(rubyFile: string, levels: ResolvedLevels): boolean {
+export function isLeftOut(rubyFile: string, levels: ResolvedLevels): boolean {
   const level = levelOf(rubyFile, levels);
   if (disabledFor(rubyFile, level, levels)) return true;
   return levels[level].exclude.some(
@@ -374,8 +374,10 @@ function isLeftOut(rubyFile: string, levels: ResolvedLevels): boolean {
   );
 }
 
-async function scaffoldFiles({ rubyRoot, tsRoot, levels }: App): Promise<Record<string, string>> {
-  const rubyFiles = await extractRuby({ rubyRoot, levels });
+export async function scaffoldFiles(
+  { rubyRoot, tsRoot, levels }: App,
+  rubyFiles: Readonly<Record<string, RubyFile>>,
+): Promise<Record<string, string>> {
   const isPresent = (file: string) => File.isExistAsync(File.join(tsRoot, file));
   const files: Record<string, string> = {};
   const planned: string[] = [];
@@ -410,7 +412,7 @@ export async function scaffold(app: App, args: readonly string[]): Promise<numbe
   if (!(await File.isDirectoryAsync(app.rubyRoot))) {
     throw new ParityError(`the Rails app ${app.rubyRoot} is not a directory`);
   }
-  const files = await scaffoldFiles(app);
+  const files = await scaffoldFiles(app, await extractRuby(app));
   for (const [file, source] of Object.entries(files)) {
     const target = File.join(app.tsRoot, file);
     await getFs().mkdir?.(File.dirname(target), { recursive: true });

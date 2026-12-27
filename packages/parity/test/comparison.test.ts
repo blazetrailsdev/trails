@@ -29,7 +29,8 @@ const NOT_IN_COMMAND: Record<string, string> = {
       "onigmo-ctype",
       "sanitize-relaxed",
     ].map((name) => `pnpm vitest scripts/generate-${name}.test.ts`),
-    "pnpm mail:parsers",
+    ...["pnpm mail:parsers", "app-compare.ts --manifest"],
+    "pnpm vitest packages/app-parity/test",
   ),
   ...because(
     "runs a file of trails' scripts/, or tests one, over files only trails has",

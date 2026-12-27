@@ -44,6 +44,7 @@ pnpm trails-parity                 # one line per surface and level, and the ove
 pnpm trails-parity --level models  # one level's files and items
 pnpm trails-parity --surface api --missing   # one surface, listing what is missing
 pnpm trails-parity --readiness     # also, the Rails APIs the app calls that trails lacks
+pnpm trails-parity plan            # the order to port the models in
 pnpm trails parity --json          # the same tool, as a trails command
 ```
 
@@ -121,6 +122,18 @@ known to trails: it is declared as `any` under a `TODO` comment. The block of an
 association or attachment is left empty under one. Constants, `attr_*`, controller
 filters, templates and macros that the report does not count are not written. Files
 that `exclude` or `disabled` names are left out.
+
+## Port order
+
+`plan` prints the order to port the models in. A model comes after the models it
+`belongs_to`, its superclass, the concerns it includes, and both models of each
+`through:` association. Models that need each other are one step, marked `port together`, in
+which a `belongs_to` target still comes first where it can. A polymorphic association
+names no model, so it orders nothing.
+
+Under each model are the files `scaffold` would write for it, and each unported Rails API
+it calls, as `--readiness` finds them. `plan` writes no file and no method body: run
+`scaffold`, then port the bodies in this order.
 
 ## Controllers
 
@@ -223,7 +236,7 @@ A call such as `config.load_defaults 8.1`, the body of a method and the `config`
 library (`Devise.setup do |config|`) are not read. A block parameter that holds the
 application is read only when it is named `app`.
 
-With the manifest `--readiness` uses, a setting that trails has not ported is `blocked` and
+By the manifest `--readiness` uses, a setting that trails has not ported is `blocked` and
 names the Rails method, apart from one the port has not set. The manifest knows
 `Rails::Application::Configuration` and the class writers of each framework and its `Base`
 (`config.active_record.x`); any other setting that is absent is only missing.
@@ -247,17 +260,26 @@ of calls and where they are. With `--level` or `--missing` it also lists:
 
 - `skipped`: the method has no counterpart under its Rails name, because TypeScript
   spells it another way (`included do`, `test "saves" do`).
-- `unresolved`: the receiver is not known, such as a local variable, an association or
-  a constant of a gem.
+- `unresolved`: the receiver is not known, such as a method or block parameter, or a
+  constant of a gem.
 - `undefined`: the receiver is known, but the app, Rails and Ruby define no such method
-  on it. It is usually a database column, a route helper or a method a gem adds.
+  on it. It is usually a local of a partial or a method a gem adds.
 
 A receiver is known when it is `self`, a constant, a literal, or a chain from one that
-returns a relation, a record or a request object. An excluded file or level is not read.
+returns a relation, a record, a request object, or what `Rails.logger`, `Rails.env`,
+`Rails.root` or `Rails.cache` holds. An association returns its model, or a relation of it.
+A method of the app returns what its last line does. A local or instance variable has the
+type of its call when its method assigns it once; an instance variable the method does
+not assign, when its class does. The columns of `db/schema.rb`, what an `enum` or
+`attribute` defines, and the route helpers of `config/routes.rb` are known methods, with
+the files it draws and the concerns it uses; helpers that a gem's macro adds are not.
+Plural names need `@blazetrails/activesupport` in the port. An
+excluded file or level is not read.
 
-The manifest is a file that `readiness: { manifest: "path.json" }` in the config names.
-It is not in the published package yet. In the trails repository,
-`pnpm parity:app --readiness` writes it from the outputs of `pnpm parity:api`.
+The package ships the manifest, built at its release for the Rails version that release
+ports, so no copy of Rails and no network are needed. `readiness: { manifest: "path.json" }`
+in the config names another. In the trails repository, `pnpm parity:app --manifest` writes
+it from the outputs of a whole `pnpm parity:api` run.
 
 ## Cache
 
