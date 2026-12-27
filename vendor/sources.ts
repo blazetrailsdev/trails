@@ -2112,6 +2112,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       {
         name: "omniauth-github",
         libPath: "lib/omniauth",
+        extraLibPaths: ["lib/omniauth-github"],
         testPath: "spec",
       },
     ],
