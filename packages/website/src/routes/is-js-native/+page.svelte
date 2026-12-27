@@ -14,7 +14,6 @@
   const tree = `${repo}/tree/main`;
 
   const navLeft = [
-    { label: "Source", href: repo },
     { label: "API", href: resolve("docs/api/README") },
     { label: "Playground", href: resolve("playground/") },
   ];

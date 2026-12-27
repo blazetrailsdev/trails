@@ -31,7 +31,6 @@
   const guides = resolve("docs/guides/");
 
   const navLeft = [
-    { label: "Source", href: repo },
     { label: "API", href: resolve("docs/api/README") },
     { label: "Playground", href: resolve("playground/") },
   ];
