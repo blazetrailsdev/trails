@@ -3,8 +3,5 @@
     "dualSpelling": 2,
     "unwired": 2,
     "unreadPrivate": 3
-  },
-  "activerecord-test-support": {
-    "unreadPrivate": 3
   }
 }
