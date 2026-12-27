@@ -1,0 +1,61 @@
+{
+  "name": "@blazetrails/omniauth-entra-id",
+  "version": "0.1.0-alpha0.19",
+  "description": "Microsoft Entra ID sign-in strategy for OmniAuth, mirroring Ruby's omniauth-entra-id",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/omniauth-entra-id"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/omniauth-entra-id#readme",
+  "type": "module",
+  "main": "dist/omniauth-entra-id.js",
+  "types": "dist/omniauth-entra-id.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/omniauth-entra-id.d.ts",
+      "default": "./dist/omniauth-entra-id.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/jwt": "workspace:*",
+    "@blazetrails/omniauth": "workspace:*",
+    "@blazetrails/omniauth-oauth2": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/rack-session": "workspace:*",
+    "@blazetrails/rack-test": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "omniauth-entra-id",
+      "ref": "ba24e3d40f489a6eee158d91d604949d7e9e3847",
+      "sha": "ba24e3d40f489a6eee158d91d604949d7e9e3847"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
