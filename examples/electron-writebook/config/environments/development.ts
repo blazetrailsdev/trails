@@ -9,4 +9,6 @@ Trails.application.configure(function () {
   this.config.activeRecord.migrationError = "page_load";
   this.config.actionController.raiseOnMissingCallbackActions = true;
   this.config.activeStorage.service = "local";
+  this.config.actionMailer.raiseDeliveryErrors = false;
+  this.config.actionMailer.performCaching = false;
 });

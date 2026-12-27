@@ -126,16 +126,19 @@ export interface FileResult {
   unsupported?: string;
 }
 
-export function rubyTestFileToTs(rubyFile: string): string[] {
+export function rubyTestFileToTs(
+  rubyFile: string,
+  rubyFiles: Readonly<Record<string, unknown>> = {},
+): string[] {
   const base = rubyFileToTs(rubyFile.replace(/_(test|spec)\.rb$/, ".rb")).replace(/\.ts$/, "");
   const inTest = base.replace(/(^|\/)spec\//, "$1test/");
   if (!rubyFile.endsWith("_spec.rb") || inTest === base) {
     return [`${base}.test.ts`, `${base}.system.test.ts`];
   }
-  return [
-    ...[`${inTest}.test.ts`, `${inTest}.system.test.ts`],
-    ...[`${base}.test.ts`, `${base}.spec.ts`],
-  ];
+  const twin = rubyFile.replace(/(^|\/)spec\//, "$1test/").replace(/_spec\.rb$/, "_test.rb");
+  const shared = [`${inTest}.test.ts`, `${inTest}.system.test.ts`];
+  const own = [`${base}.test.ts`, `${base}.spec.ts`];
+  return Object.hasOwn(rubyFiles, twin) ? own : [...shared, ...own];
 }
 
 export interface TsMember {
@@ -289,7 +292,7 @@ export async function compareApp(
     if (roleOf(rubyFile, app.levels) === "tests") {
       if (info.tests.length === 0) continue;
       let tsFile: string | null = null;
-      for (const f of rubyTestFileToTs(rubyFile)) {
+      for (const f of rubyTestFileToTs(rubyFile, rubyFiles)) {
         if (await File.isExistAsync(File.join(app.tsRoot, f))) {
           tsFile = f;
           break;

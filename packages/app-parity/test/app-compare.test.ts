@@ -90,5 +90,17 @@ describe("app-compare", () => {
     expect(extra).toEqual([]);
     const [only] = matchTests(tests.slice(0, 2), [port("saves")], false).statuses.slice(1);
     expect(only).toBe("missing");
+    const crossed = ["saves #{x}", "#{y} book"].map((name) => ({
+      name,
+      line: 1,
+      interpolated: true,
+    }));
+    for (const titles of [
+      ["saves book", "saves page"],
+      ["saves page", "saves book"],
+    ]) {
+      const ported = titles.map((title) => port(title));
+      expect(matchTests(crossed, ported, false).statuses).toEqual(["matched", "matched"]);
+    }
   });
 });

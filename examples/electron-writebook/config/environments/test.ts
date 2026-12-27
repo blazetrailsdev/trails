@@ -10,4 +10,6 @@ Trails.application.configure(function () {
   this.config.activeSupport.deprecation = "stderr";
   this.config.actionController.raiseOnMissingCallbackActions = true;
   this.config.activeStorage.service = "test";
+  this.config.actionMailer.performCaching = false;
+  this.config.actionMailer.deliveryMethod = "test";
 });

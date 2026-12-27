@@ -401,7 +401,7 @@ export async function scaffoldFiles(
     const role = roleOf(rubyFile, levels);
     if (role === "schema" || role === "config") continue;
     const isTest = role === "tests";
-    const targets = isTest ? rubyTestFileToTs(rubyFile) : [rubyFileToTs(rubyFile)];
+    const targets = isTest ? rubyTestFileToTs(rubyFile, rubyFiles) : [rubyFileToTs(rubyFile)];
     const isPorted = (await Promise.all(targets.map(isPresent))).some(Boolean);
     if (!isPorted && isLeftOut(rubyFile, levels)) continue;
     if (!isTest) code[rubyFile] = info;

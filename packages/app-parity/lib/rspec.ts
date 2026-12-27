@@ -106,15 +106,24 @@ export function matchTests(
     const [title, groups] = [path.at(-1)!, path.slice(0, -1).join(" ")].map(interpolationPattern);
     const isMatch = (t: TsTest): boolean =>
       title.test(t.title) && (!isNested || groups.test(t.groups));
-    return [{ i, isMatch, literal: name.split(INTERPOLATION).join("").length }];
+    return [{ i, isMatch }];
   });
-  patterns.sort((a, b) => b.literal - a.literal);
-  const isUnnamed = (t: TsTest): boolean => !names.has(nameOf(t));
-  const free = port.filter(isUnnamed).sort((a, b) => Number(a.isPending) - Number(b.isPending));
-  const extra = free.filter((t) => !t.isPending && !patterns.some(({ isMatch }) => isMatch(t)));
-  for (const { i, isMatch } of patterns) {
-    const found = free.findIndex(isMatch);
-    if (found !== -1) statuses[i] = free.splice(found, 1)[0].isPending ? "skipped" : "matched";
-  }
+  type Pattern = (typeof patterns)[number];
+  const free = port.filter((t) => !names.has(nameOf(t)));
+  const active = free.filter((t) => !t.isPending);
+  const extra = active.filter((t) => !patterns.some(({ isMatch }) => isMatch(t)));
+  const holders = new Map<TsTest, Pattern>();
+  const claim = (pattern: Pattern, from: readonly TsTest[], seen = new Set<TsTest>()): boolean =>
+    from.some((t) => {
+      if (seen.has(t) || !pattern.isMatch(t)) return false;
+      seen.add(t);
+      const holder = holders.get(t);
+      if (holder !== undefined && !claim(holder, from, seen)) return false;
+      holders.set(t, pattern);
+      return true;
+    });
+  const unmatched = patterns.filter((pattern) => !claim(pattern, active));
+  for (const pattern of unmatched) claim(pattern, free);
+  for (const [t, { i }] of holders) statuses[i] = t.isPending ? "skipped" : "matched";
   return { statuses, extra: [...new Set(extra.map(nameOf))] };
 }

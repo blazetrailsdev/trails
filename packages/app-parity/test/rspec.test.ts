@@ -95,6 +95,21 @@ describe.runIf(hasRuby)("an RSpec app", () => {
     ]);
   });
 
+  it("ports a spec under spec/ when a Minitest file has its place under test/", async () => {
+    const mixed = (port: string): App => ({
+      ...appWith(),
+      rubyRoot: path.join(FIXTURES, "../mixed/rails"),
+      tsRoot: path.join(FIXTURES, "../mixed", port),
+    });
+    expect((await run(mixed("port"))).slice(2)).toEqual([
+      "  spec/models/book_spec.rb → spec/models/book.test.ts: 1/1",
+      "  test/models/book_test.rb → test/models/book.test.ts: 1/1",
+    ]);
+    const files = await scaffoldFiles(mixed("none"), await extractRuby(mixed("none")));
+    expect(files["spec/models/book.test.ts"]).toContain('it.todo("is read")');
+    expect(files["test/models/book.test.ts"]).toContain('it.todo("is sold")');
+  });
+
   it("scaffolds the groups of a spec as describe blocks", async () => {
     const app = appWith({}, "none");
     const files = await scaffoldFiles(app, await extractRuby(app));

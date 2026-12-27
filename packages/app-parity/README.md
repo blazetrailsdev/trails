@@ -232,7 +232,8 @@ and any other file under `spec/` that is not a `_test.rb` one is read as RSpec, 
 rest as Minitest. The others read every test file one way.
 
 `spec/models/book_spec.rb` is ported by `test/models/book.test.ts`, or by
-`spec/models/book.test.ts` or `.spec.ts`. An example is named by the titles of its groups
+`spec/models/book.test.ts` or `.spec.ts`; only by the last two if the app also has
+`test/models/book_test.rb`. An example is named by the titles of its groups
 and its own, joined with spaces, and matches the `it` whose `describe` titles and own title
 join to the same name. `levels.tests.nameJoin: "leaf"` compares only the example's own title:
 
