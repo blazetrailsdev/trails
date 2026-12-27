@@ -1114,7 +1114,7 @@
     }
   },
   "ember-cli-trails": {
-    "rows": 32,
+    "rows": 34,
     "excluded": [
       "app/helpers/ember-trails-helper.ts::EmberTrailsHelper",
       "assets/app/helpers/ember-cli-trails-assets-helper.ts::EmberCliTrailsAssetsHelper",

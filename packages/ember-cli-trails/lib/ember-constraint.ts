@@ -1,3 +1,5 @@
+import "./constants.ember-constraint.generated.js";
+
 export interface ConstraintRequest {
   fullpath: string;
   format(): { isHtml(): boolean } | null;
