@@ -16,7 +16,7 @@
     </li>
   </ul>
   <p>
-    A link works for <%= Member.passwordlessLoginWithin.inspect() %>, and more than once in that time.
+    A link works for <%= Devise.passwordlessLoginWithin.inspect() %>, and more than once in that time.
     With the second tokenizer and <code>trackable</code>, setting
     <code>passwordlessExpireOldTokensOnSignIn</code> ends the earlier links at each sign-in.
   </p>

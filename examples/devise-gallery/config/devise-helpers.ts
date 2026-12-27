@@ -1,8 +1,10 @@
+import type { Devise } from "@blazetrails/devise";
 import type { Member } from "../app/models/member.ts";
 
 /** Helpers that Devise adds to every view, and what its mailer sets, for the member views. */
 declare module "@blazetrails/actionview" {
   interface Base {
+    readonly Devise: typeof Devise;
     readonly resource: Member & (() => Member);
     readonly scopeName: string;
     readonly token: string;

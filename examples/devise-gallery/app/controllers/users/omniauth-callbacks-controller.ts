@@ -7,7 +7,6 @@ export class OmniauthCallbacksController extends DeviseOmniauthCallbacksControll
   declare signInAndRedirect: (user: User, options: { event: string }) => Promise<void>;
 
   static {
-    // Runs on the refused request itself, so its missing token must not be refused a second time.
     this.skipForgeryProtection({ only: ["failure"] });
   }
 
