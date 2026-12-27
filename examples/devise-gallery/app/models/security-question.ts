@@ -1,6 +1,6 @@
 import { ApplicationRecord } from "./application-record.ts";
 
-/** A question an account can choose. devise-security ships no model for them, or a page to choose one. */
+/** A question an account can choose. devise-security's README gives this model for an app to add. */
 export class SecurityQuestion extends ApplicationRecord {
   static {
     this.validates("locale", { presence: true });

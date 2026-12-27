@@ -13,5 +13,7 @@ export class AddSecurityQuestionsAndVerificationToAdmins extends Migration.get(8
     await this.addColumn("admins", "paranoid_verification_code", "string");
     await this.addColumn("admins", "paranoid_verification_attempt", "integer", { default: 0 });
     await this.addColumn("admins", "paranoid_verified_at", "datetime");
+    await this.addIndex("admins", "paranoid_verification_code");
+    await this.addIndex("admins", "paranoid_verified_at");
   }
 }

@@ -24,6 +24,8 @@ await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_27_000001 }, asy
     t.index(["email"], { name: "index_admins_on_email", unique: true });
     t.index(["expired_at"], { name: "index_admins_on_expired_at" });
     t.index(["last_activity_at"], { name: "index_admins_on_last_activity_at" });
+    t.index(["paranoid_verification_code"], { name: "index_admins_on_paranoid_verification_code" });
+    t.index(["paranoid_verified_at"], { name: "index_admins_on_paranoid_verified_at" });
     t.index(["password_changed_at"], { name: "index_admins_on_password_changed_at" });
     t.index(["reset_password_token"], {
       name: "index_admins_on_reset_password_token",
