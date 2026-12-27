@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript-5";
 import { describe, expect, it } from "vitest";
-import { rewriteModifiers } from "@blazetrails/browser-runtime/regexp-modifiers.ts";
+import { rewriteModifiers } from "../src/runtime/regexp-modifiers.ts";
 
 const same = (pattern: string, inputs: string[]) => {
   const native = new RegExp(pattern);

@@ -36,6 +36,7 @@ export const fr = {
     omniauth_callbacks: {
       no_email: "vous n'avez donné aucun email",
       already_linked: "%{email} donne déjà accès à un autre compte",
+      now_linked: "%{email} est maintenant lié à ce compte.",
     },
   },
   admins: {

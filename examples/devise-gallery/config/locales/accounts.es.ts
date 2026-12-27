@@ -36,6 +36,7 @@ export const es = {
     omniauth_callbacks: {
       no_email: "no has indicado ningún email",
       already_linked: "%{email} ya da acceso a otra cuenta",
+      now_linked: "%{email} ya está vinculado a esta cuenta.",
     },
     shared: {
       minimum_password_length: {

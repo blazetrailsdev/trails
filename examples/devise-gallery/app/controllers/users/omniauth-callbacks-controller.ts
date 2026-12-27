@@ -27,7 +27,7 @@ export class OmniauthCallbacksController extends DeviseOmniauthCallbacksControll
         );
       }
       await account.updateBang({ provider, uid: email });
-      const notice = `${email} is now linked to this account.`;
+      const notice = I18n.t("devise.omniauth_callbacks.now_linked", { email }) as string;
       return void (await this.redirectTo(this.developerSignInPath(), { notice }));
     }
 

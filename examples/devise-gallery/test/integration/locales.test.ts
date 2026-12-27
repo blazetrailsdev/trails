@@ -13,7 +13,7 @@ const { User } = await import("../../app/models/user.ts");
 
 const TRANSLATED = ["es", "fr", "de", "ja"];
 /** Words that are the same in English and in another of the languages. */
-const SAME = ["Email"];
+const SAME = ["", "Email"];
 const WORDS = ["h2", "p", "label", "em", "i", "li", "a", "button", "input[type=submit]", ".flash"];
 const EMAIL = "ada@example.com";
 const PASSWORD = "analytical";
@@ -49,10 +49,8 @@ async function tour(locale: string): Promise<Map<string, string[]>> {
     for (const { subject, text } of (await allMessages()).slice(messages)) {
       messages++;
       expect.soft(subject + text, step).not.toMatch(/translation[ _]missing/i);
-      seen.set(`${step}: message ${messages}`, [
-        subject,
-        ...text.split(/\n+/).map((s) => s.trim()),
-      ]);
+      const lines = [subject, ...text.split("\n")].map((line) => line.trim());
+      seen.set(`${step}: message ${messages}`, lines);
     }
   };
   const get = async (path: string) => (await t.get(path), await see(`GET ${path.split("?")[0]}`));
@@ -95,7 +93,14 @@ async function tour(locale: string): Promise<Map<string, string[]>> {
   }
   await follow("unlocked");
   await get("/users/unlock?unlock_token=x");
-  await send("post", "/users/auth/developer/callback", { email: "" });
+  const developer = (email: string, step: string) =>
+    send("post", "/users/auth/developer/callback", { email }, step);
+  await developer("", "no email");
+  await developer("grace@example.com", "signed up");
+  await signOut("users");
+  await send("post", "/users/sign-in", { user: account }, "to link");
+  await developer("grace@example.com", "linked elsewhere");
+  await developer(EMAIL, "linked");
 
   await get("/members/sign-up");
   await get("/members/sign-in");
@@ -165,13 +170,9 @@ describe("LocalesTest", () => {
       const translated = await tour(locale);
       expect([...translated.keys()]).toEqual([...english.keys()]);
       for (const [step, words] of translated) {
-        const left = words.filter((word) => word !== "" && english.get(step)!.includes(word));
-        expect
-          .soft(
-            left.filter((word) => !SAME.includes(word)),
-            `${locale}, ${step}`,
-          )
-          .toEqual([]);
+        const same = words.filter((word) => english.get(step)!.includes(word));
+        const left = same.filter((word) => !SAME.includes(word));
+        expect.soft(left, `${locale}, ${step}`).toEqual([]);
       }
     }
   }, 120_000);

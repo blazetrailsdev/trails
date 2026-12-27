@@ -44,8 +44,10 @@ export async function smokeDevise({
   await shot("devise");
 
   const visit = async (path) => {
-    await page.locator("#url").fill(path);
-    await page.locator("#url").press("Enter");
+    const address = page.locator("#url");
+    do await address.fill(path);
+    while ((await address.inputValue()) !== path);
+    await address.press("Enter");
   };
   const flash = (text) => app.locator(".flash", { hasText: text }).waitFor();
   const submitUser = async (fields, view = app) => {
@@ -80,6 +82,7 @@ export async function smokeDevise({
   };
   const signOut = async (account) => {
     await visit("/classic-account");
+    await app.locator("h1", { hasText: "Classic account" }).waitFor();
     await app.locator(".account", { hasText: account.email }).waitFor();
     await app.locator(".account button").click();
     await flash("Signed out successfully");
@@ -159,7 +162,7 @@ export async function smokeDevise({
 
   const sent = async (action) => {
     const [message] = await Promise.all([context.waitForEvent("page"), action()]);
-    await message.waitForURL(LETTER);
+    await message.waitForURL(LETTER, { waitUntil: "commit" });
     return message;
   };
   await smokeDevisePlugins({ app, visit, flash, sent, signOut });

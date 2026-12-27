@@ -1,21 +1,9 @@
 export const en = {
   devise: {
-    registrations: {
-      member: { signed_up: "Welcome! A login link has been sent to your email address." },
-    },
-    failure: {
-      teammate: {
-        already_authenticated:
-          "You are already signed in as a teammate, and a browser keeps one teammate signed in at a time. If you followed the link in an invitation, sign out at the top of the page, then follow it again.",
-      },
-      two_factor_user: {
-        invalid: "Invalid email, password or code.",
-        not_found_in_database: "Invalid email, password or code.",
-      },
-    },
     omniauth_callbacks: {
       no_email: "you gave no email",
       already_linked: "%{email} already signs in to another account",
+      now_linked: "%{email} is now linked to this account.",
     },
   },
   admins: {

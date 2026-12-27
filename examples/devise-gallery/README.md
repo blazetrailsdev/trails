@@ -101,7 +101,7 @@ a password, or declines. The page lists each invitation sent as pending, accepte
 
 - **One browser, one teammate.** Following a link while the person who invited is signed in
   leads back to the page, which says to sign out first. The words are in
-  `config/locales/accounts.en.ts`: Devise looks for a message under the account type first.
+  `config/locales/teammates.en.ts`: Devise looks for a message under the account type first.
 - **Declining.** The gem has a route for it but no link, so
   `app/views/teammates/invitations/edit.html.tse` adds one below the gem's own form.
 - **Resending.** The gem would keep the earlier link working beside the new one.
@@ -131,7 +131,7 @@ so `TwoFactorController` supplies them:
 - **Never add `databaseAuthenticatable` to the model.** A password alone would then sign in.
 - **Other ways in skip the code**, such as a magic link, OmniAuth or "Remember me". The model has none
   of them. It sets `signInAfterResetPassword` to false, since a password reset would skip it too.
-- **One message for a wrong password and a wrong code**, in `config/locales/accounts.en.ts`.
+- **One message for a wrong password and a wrong code**, in `config/locales/two-factor-users.en.ts`.
 - **Five wrong tries lock the account**, at sign-in or turning two-factor off. The gem tries both modules,
   so each counts twice, and `maximumAttempts` is 10. From 9, the module that
   does not match locks the account before the right code is accepted. A blank password with a right code
@@ -176,6 +176,7 @@ security question and answer.
   of an app. `ApplicationController` turns that off, and `StrictAccountController` turns it on
   again, so that the strict account cannot lock the rest of the gallery.
 - **devise-security holds back HTML pages only.** A request for JSON, or one with only
+  `Accept: */*`, as `curl` sends, gets through. An app with an API needs its own check there.
 - **devise-security looks for an expired password at sign-in**, and notes it in the session. The
   button therefore sets that note as well as the date.
 - **The unlock form checks two things.** `securityQuestionForUnlock` adds `checkSecurityQuestion` and

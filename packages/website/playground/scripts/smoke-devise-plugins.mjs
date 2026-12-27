@@ -55,7 +55,12 @@ export async function smokeDevisePlugins({ app, visit, flash, sent, signOut }) {
   console.log("an invitation is accepted from its message");
 
   const email = "margaret@example.com";
+  const leave = async () => {
+    await visit("/language");
+    await app.locator("h1", { hasText: "Language switcher" }).waitFor();
+  };
   const strict = async () => {
+    await leave();
     await visit("/strict-account");
     await app.locator(".recorded").waitFor();
   };
@@ -87,8 +92,7 @@ export async function smokeDevisePlugins({ app, visit, flash, sent, signOut }) {
   console.log("a sign-in on another device ends the session");
 
   const fail = async () => {
-    await visit("/language");
-    await app.locator("h1", { hasText: "Language switcher" }).waitFor();
+    await leave();
     await visit("/admins/sign-in");
     await submit("admin", { email, password: "wrong" });
     await app.locator(".flash.alert").waitFor();
