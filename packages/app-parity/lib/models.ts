@@ -558,6 +558,7 @@ export function modelColumns(
       scopes.find((s) => isPrefixed(s) || ![undefined, ""].includes(tableIn(s)!)) ?? name;
     const prefix = isPrefixed(scope) ? `${underscore(scope)}_` : "";
     const parentTable = owners.get(scopes[0])?.abstract ? null : tableIn(scopes[0]);
+    if (parentTable === undefined && owners.get(scopes[0])?.class) return undefined;
     const contained = parentTable ? `${singularize(parentTable)}_` : "";
     return `${prefix}${contained}${pluralize(underscore(name.split("::").at(-1)!))}`;
   };

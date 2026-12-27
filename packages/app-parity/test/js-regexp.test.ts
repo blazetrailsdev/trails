@@ -24,10 +24,8 @@ puts JSON.generate(patterns.map { |source, options|
   texts.map { |text| regexp.match?(text) }
 })`;
 
-const compile = (literal: string) => {
-  const [, source, flags] = /^\/([^]*)\/(\w*)$/.exec(literal)!;
-  return new RegExp(source, flags);
-};
+const compile = (literal: string) =>
+  new RegExp(...(/^\/([^]*)\/(\w*)$/.exec(literal)!.slice(1) as [string, string]));
 
 describe("jsRegexp", () => {
   it.runIf(hasRuby)("matches what the Ruby regexp matches", () => {
