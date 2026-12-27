@@ -4,11 +4,11 @@
   import "@fontsource-variable/jetbrains-mono";
   import "#lib/brand.css";
   import { resolve } from "$app/paths";
-  import { onMount, untrack } from "svelte";
+  import { onMount } from "svelte";
+  import Terminal from "#lib/Terminal.svelte";
   import { startFlowField } from "#lib/flow-field.ts";
 
   let { data } = $props();
-  const trailsVersion = untrack(() => data.trailsVersion);
 
   const repo = "https://github.com/blazetrailsdev/trails";
   const tree = `${repo}/tree/main`;
@@ -21,37 +21,8 @@
   const navRight = [
     { label: "Docs", href: resolve("docs/") },
     { label: "Guides", href: resolve("docs/guides/") },
+    { label: "Loves Rails", href: resolve("/loves-rails") },
     { label: "JS-native", href: resolve("/is-js-native"), current: true },
-  ];
-
-  const script = [
-    { cmd: "pnpm add -g @blazetrails/trails" },
-    { cmd: "trails new blog && cd blog" },
-    { cmd: "trails generate scaffold Post title:string body:text" },
-    { out: "      invoke  active_record" },
-    { out: "      create    db/migrate/20261130155147_create_posts.ts" },
-    { out: "      create    app/models/post.ts" },
-    { out: "      invoke  resource_route" },
-    { out: '       route    this.resources("posts");' },
-    { out: "      invoke  scaffold-controller" },
-    { out: "      create    app/controllers/posts-controller.ts" },
-    { out: "      invoke    tse" },
-    { out: "      create      app/views/posts/index.html.tse" },
-    { out: "      create      app/views/posts/show.html.tse" },
-    { out: "      create      app/views/posts/_form.html.tse" },
-    { out: "      create      test/system/posts.test.ts" },
-    { cmd: "trails db:create db:migrate db:test:prepare" },
-    { out: "Created database 'storage/development.sqlite3'" },
-    { out: "Created database 'storage/test.sqlite3'" },
-    { out: "== 20261130155147 CreatePosts: migrating ======================" },
-    { out: '-- createTable("posts")' },
-    { out: "   -> 0.0041s" },
-    { out: "== 20261130155147 CreatePosts: migrated (0.0060s) =============" },
-    { cmd: "trails server" },
-    { out: "=> Booting Node" },
-    { out: `=> Trails ${trailsVersion} application starting in development http://localhost:3000` },
-    { out: "=> Run `bin/trails server --help` for more startup options" },
-    { out: "* Listening on http://localhost:3000" },
   ];
 
   const runtimes = ["Node", "Bun", "Cloudflare Workers", "AWS Lambda", "React Native", "Electron", "Your browser"];
@@ -86,8 +57,6 @@
     tablist.querySelectorAll('[role="tab"]')[next].focus();
   };
   let lit = $state(0);
-  let typed = $state(script.map(() => ""));
-  let row = $state(0);
   let js = $state(false);
   let field;
 
@@ -106,33 +75,9 @@
   });
 
   onMount(() => {
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) {
-      typed = script.map((l) => l.cmd ?? l.out);
-      row = script.length;
-      return;
-    }
-    const timers = [];
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const spin = setInterval(() => (lit = (lit + 1) % runtimes.length), 1400);
-    let t = 600;
-    script.forEach((l, i) => {
-      const text = l.cmd ?? l.out;
-      if (l.cmd) {
-        for (let c = 1; c <= text.length; c++) {
-          timers.push(setTimeout(() => ((typed[i] = text.slice(0, c)), (row = i)), t));
-          t += 38;
-        }
-        t += 450;
-      } else {
-        timers.push(setTimeout(() => ((typed[i] = text), (row = i)), t));
-        t += 110;
-      }
-    });
-    timers.push(setTimeout(() => (row = script.length), t));
-    return () => {
-      clearInterval(spin);
-      timers.forEach(clearTimeout);
-    };
+    return () => clearInterval(spin);
   });
 
   onMount(() => {
@@ -175,11 +120,7 @@
     <h1 class="scrim">Rails&rsquo; conventions.<br /><span class="glow">JavaScript&rsquo;s runtime.</span></h1>
     <p class="lede scrim">trails is not Ruby in disguise. It is TypeScript from the first line, built on the tools JavaScript developers already use, and it runs wherever JavaScript runs.</p>
 
-    <div class="term" role="img" aria-label="Terminal: pnpm add -g @blazetrails/trails, then trails new blog, then trails generate scaffold Post title:string body:text, which creates a migration, model, route, controller, views and tests, then trails db:create db:migrate db:test:prepare, which creates the development and test SQLite databases and runs the CreatePosts migration, then trails server, which boots the app and listens on http://localhost:3000.">
-      <div class="bar"><i></i><i></i><i></i><span>~/code</span></div>
-      <pre>{#each script as l, i}{#if typed[i]}<span class={l.cmd ? "cmd" : "out"}>{#if l.cmd}<b>$</b> {/if}{typed[i]}{#if row === i}<span class="caret"></span>{/if}</span>
-{/if}{/each}{#if row >= script.length}<span class="caret"></span>{/if}</pre>
-    </div>
+    <Terminal version={data.trailsVersion} />
 
     <ul class="runtimes" aria-label="Runtimes trails runs on">
       {#each runtimes as r, i}<li class:on={lit === i}>{r}</li>{/each}
@@ -354,7 +295,6 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   @keyframes drift { to { background-position: 0 64px, 64px 0; } }
   @keyframes float1 { 50% { transform: translate(180px, 140px) scale(1.15); } }
   @keyframes float2 { 50% { transform: translate(-160px, -120px) scale(0.9); } }
-  @keyframes blink { 50% { opacity: 0; } }
   @keyframes pop { from { background: rgb(242 176 30 / 0.35); } }
   .nav { display: grid; background: linear-gradient(rgb(18 11 7 / 0.9), rgb(18 11 7 / 0.6)); grid-template-columns: 1fr auto 1fr; align-items: center; gap: 40px; padding: 20px 40px; }
   .nav ul { display: flex; gap: 32px; list-style: none; margin: 0; padding: 0; font-size: 15px; font-weight: 600; }
@@ -370,16 +310,6 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   .hero { padding: 70px 24px 110px; }
   .eyebrow { display: inline-block; font: 600 13px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mango); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; margin-bottom: 28px; background: rgb(242 176 30 / 0.06); }
   .lede { font-size: 24px; line-height: 1.4; max-width: 720px; margin: 28px auto 48px; color: var(--muted); }
-  .term { max-width: 720px; margin: 0 auto; text-align: left; background: rgb(10 6 4 / 0.96); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 30px 80px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(232 89 12 / 0.15), 0 0 60px rgb(232 89 12 / 0.18); backdrop-filter: blur(8px); }
-  .bar { display: flex; align-items: center; gap: 7px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-  .bar i { width: 11px; height: 11px; border-radius: 50%; background: #3a2a1f; }
-  .bar i:first-child { background: var(--orange); }
-  .bar i:nth-child(2) { background: var(--mango); }
-  .bar span { margin-left: 8px; font: 12px var(--mono); color: var(--muted); }
-  .term pre { margin: 0; padding: 20px 22px 24px; min-height: calc(28 * 1.75em + 44px); font: 15px/1.75 var(--mono); white-space: pre; overflow-x: auto; font-variant-ligatures: none; }
-  .term .cmd b { color: var(--mango); font-weight: 400; }
-  .term .out { color: var(--muted); }
-  .caret { display: inline-block; width: 9px; height: 1.1em; vertical-align: -0.2em; background: var(--orange); animation: blink 1s steps(1) infinite; }
   .runtimes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; list-style: none; padding: 0; margin: 44px auto 0; max-width: 900px; }
   .runtimes li { font: 600 14px var(--mono); padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--night);
     transition: all 0.4s ease; }
@@ -448,7 +378,6 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
     .nav ul { justify-content: center; flex-wrap: wrap; gap: 16px; }
     .features, .cards, .code-pair { grid-template-columns: 1fr; }
     .panel { padding: 50px 20px; }
-    .term pre { font-size: 12px; }
     .nav a, .foot a { display: inline-block; padding: 4px 0; }
   }
 </style>
