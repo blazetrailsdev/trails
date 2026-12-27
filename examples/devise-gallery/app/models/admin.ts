@@ -12,6 +12,8 @@ export class Admin extends ApplicationRecord {
   declare static passwordLength: Range;
 
   declare expirePasswordBang: () => Promise<unknown>;
+  declare generateParanoidCode: () => Promise<unknown>;
+  declare isNeedParanoidVerification: () => boolean;
   declare updateUniqueSessionIdBang: (uniqueSessionId: string) => Promise<unknown>;
 
   static {
@@ -24,6 +26,8 @@ export class Admin extends ApplicationRecord {
       "passwordArchivable",
       "sessionLimitable",
       "expirable",
+      "securityQuestionable",
+      "paranoidVerification",
     );
   }
 }

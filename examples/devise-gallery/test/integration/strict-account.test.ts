@@ -10,10 +10,14 @@ const { Admin } = await import("../../app/models/admin.ts");
 const { SeededAdmin } = await import("../../app/models/seeded-admin.ts");
 const { SeededTeammate } = await import("../../app/models/seeded-teammate.ts");
 
-const { EMAIL, PASSWORD } = SeededAdmin;
+const { SecurityQuestion } = await import("../../app/models/security-question.ts");
+
+const { ANSWER, EMAIL, PASSWORD, QUESTION } = SeededAdmin;
 const ACCOUNT = `admin: ${EMAIL}`;
 const TEAMMATE = `teammate: ${SeededTeammate.EMAIL}`;
 const SIGN_IN = "http://www.example.com/admins/sign-in";
+const NEW_UNLOCK = "http://www.example.com/admins/unlock/new";
+const VERIFICATION_CODE = "http://www.example.com/admins/verification-code";
 const PASSWORD_EXPIRED = "http://www.example.com/admins/password-expired";
 const STRICT_ACCOUNT = "http://www.example.com/strict-account";
 const passwordNumber = (n: number) => `Gemini-${n}`;
@@ -43,6 +47,34 @@ describe("StrictAccountTest", () => {
     await renew(password, currentPassword);
   };
 
+  const lock = async () => {
+    for (let i = 0; i < Admin.maximumAttempts; i++) await signIn("difference");
+    await signIn();
+    expect(await flash("alert")).toBe("Your account is locked.");
+  };
+
+  const captcha = async () => {
+    await t.get("/admins/unlock/new");
+    const [, a, b] = texts("label[for=captcha]")[0].match(/^What is (\d) \+ (\d)\?$/)!;
+    return Number(a) + Number(b);
+  };
+
+  const askForUnlock = (answer: string, sum: number | string) =>
+    t.post("/admins/unlock", {
+      params: { admin: { email: EMAIL }, security_question_answer: answer, captcha: sum },
+    });
+
+  const askForCode = async () => {
+    await t.post("/demo/verification-code");
+    expect(t.response.status).toBe(200);
+    return texts(".code")[0];
+  };
+
+  const enterCode = (code: string) =>
+    t.put("/admins/verification-code", {
+      params: { admin: { paranoid_verification_code: code } },
+    });
+
   const reset = async () => {
     await t.post("/demo/seeded-admin");
     expect(t.response.location).toBe(STRICT_ACCOUNT);
@@ -63,7 +95,7 @@ describe("StrictAccountTest", () => {
   it("shows the seeded admin's login, which signs in", async () => {
     await t.get("/strict-account");
     expect(t.response.status).toBe(200);
-    expect(texts(".seeded td")).toEqual([EMAIL, PASSWORD]);
+    expect(texts(".seeded td")).toEqual([EMAIL, PASSWORD, QUESTION, ANSWER]);
 
     await signIn(texts(".seeded td")[1]);
     expect(t.response.location).toBe(STRICT_ACCOUNT);
@@ -72,6 +104,7 @@ describe("StrictAccountTest", () => {
     expect(texts(".recorded td")).toEqual([
       expect.stringMatching(/^\d{4}-/),
       expect.stringMatching(/^\d{4}-/),
+      "",
     ]);
   });
 
@@ -229,12 +262,6 @@ describe("StrictAccountTest", () => {
   });
 
   it("locks after five wrong passwords, and a link or a reset unlocks", async () => {
-    const lock = async () => {
-      for (let i = 0; i < Admin.maximumAttempts; i++) await signIn("difference");
-      await signIn();
-      expect(await flash("alert")).toBe("Your account is locked.");
-    };
-
     await lock();
     const message = await lastMessage();
     expect(message.subject).toBe("Unlock instructions");
@@ -245,6 +272,114 @@ describe("StrictAccountTest", () => {
 
     await lock();
     await reset();
+  });
+
+  it("sends another unlock message for the right answer and sum", async () => {
+    await lock();
+    await clearMessages();
+
+    await askForUnlock(ANSWER, await captcha());
+    expect(t.response.location).toBe(SIGN_IN);
+    const message = await lastMessage();
+    expect(message.subject).toBe("Unlock instructions");
+    await t.get(message.links[0]);
+    await signIn();
+    expect(await flash("notice")).toBe("Signed in successfully.");
+  });
+
+  it("sends no unlock message for a wrong answer or a wrong sum", async () => {
+    await lock();
+    await clearMessages();
+
+    for (const [answer, sum, alert] of [
+      ["Belka", await captcha(), "The security question answer was invalid."],
+      ["", await captcha(), "The security question answer was invalid."],
+      [ANSWER, (await captcha()) + 1, "The captcha input was invalid."],
+      [ANSWER, "", "The captcha input was invalid."],
+    ] as const) {
+      await askForUnlock(answer, sum);
+      expect(t.response.location).toBe(NEW_UNLOCK);
+      expect(await flash("alert")).toBe(alert);
+    }
+    expect(await allMessages()).toEqual([]);
+  });
+
+  it("accepts each sum once", async () => {
+    await lock();
+    const sum = await captcha();
+    await askForUnlock(ANSWER, sum);
+    await clearMessages();
+
+    await askForUnlock(ANSWER, sum);
+    expect(await flash("alert")).toBe("The captcha input was invalid.");
+    expect(await allMessages()).toEqual([]);
+  });
+
+  it("asks for the code it showed, and the right one opens the page", async () => {
+    await signIn();
+    const code = await askForCode();
+    expect(code).toMatch(/^[0-9a-f]{5}$/);
+
+    await t.get("/strict-account");
+    expect(t.response.location).toBe(VERIFICATION_CODE);
+    await t.followRedirectBang();
+    expect(texts(".flash.alert")).toEqual(["Please enter the code our support team provided"]);
+    expect(t.response.body).not.toContain(code);
+
+    await enterCode(code);
+    expect(t.response.location).toBe(STRICT_ACCOUNT);
+    expect(await flash("notice")).toBe("Verification code accepted");
+    await t.followRedirectBang();
+    expect(t.response.status).toBe(200);
+    expect(texts(".recorded td")[2]).toMatch(/^\d{4}-/);
+  });
+
+  it("counts wrong codes, and replaces the code at the fifth attempt", async () => {
+    await signIn();
+    const code = await askForCode();
+    await t.get("/strict-account");
+    await t.followRedirectBang();
+    const attempts = () => texts(".attempts")[0].replace(/\s+/g, " ");
+    const wrong = (n: number) =>
+      `Wrong codes so far: ${n}. Attempt 5 is not checked: it replaces the code with a new one, and the count starts again.`;
+    expect(attempts()).toBe(wrong(0));
+
+    for (const count of [1, 2, 3, 4, 0]) {
+      await enterCode("wrong");
+      await t.followRedirectBang();
+      expect(t.response.location).toBe(VERIFICATION_CODE);
+      await t.followRedirectBang();
+      expect(texts(".flash")).toEqual(["Please enter the code our support team provided"]);
+      expect(attempts()).toBe(wrong(count));
+      if (count > 0) expect(await askForCode()).toBe(code);
+      await t.get("/strict-account");
+    }
+
+    const replacement = await askForCode();
+    expect(replacement).not.toBe(code);
+    await enterCode(replacement);
+    await t.get("/strict-account");
+    expect(t.response.status).toBe(200);
+  });
+
+  it("keeps the rest of the gallery open while a code is pending, and a reset clears it", async () => {
+    await signIn();
+    await askForCode();
+    for (const path of ["/", "/classic-account", "/magic-link", "/invitations"]) {
+      await t.get(path);
+      expect(t.response.status, path).toBe(200);
+      expect(accounts()).toEqual([ACCOUNT]);
+    }
+    await reset();
+  });
+
+  it("resets the security question and its answer", async () => {
+    await Admin.updateAll({ security_question_id: null, security_question_answer: "Belka" });
+    await t.post("/demo/seeded-admin");
+    const admin = await Admin.findByBang({ email: EMAIL });
+    expect(admin.security_question_answer).toBe(ANSWER);
+    const question = await SecurityQuestion.find(admin.security_question_id);
+    expect(question.name).toBe(QUESTION);
   });
 
   it("resets a changed password and forgets the later ones, and sends nothing", async () => {
@@ -302,7 +437,12 @@ describe("StrictAccountTest", () => {
   });
 
   it("asks a signed-out visitor to sign in before expiring anything", async () => {
-    for (const path of ["expired-password", "other-device", "expired-account"]) {
+    for (const path of [
+      "expired-password",
+      "other-device",
+      "verification-code",
+      "expired-account",
+    ]) {
       await t.post(`/demo/${path}`);
       expect(t.response.location).toBe(SIGN_IN);
     }
@@ -333,5 +473,7 @@ describe("AdminSeedsTest", () => {
     await Trails.application.loadSeed();
     await Trails.application.loadSeed();
     expect(await Admin.pluck("email")).toEqual([EMAIL]);
+    expect(await SecurityQuestion.pluck("name")).toContain(QUESTION);
+    expect(await SecurityQuestion.count()).toBe(4);
   });
 });

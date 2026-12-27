@@ -2,8 +2,8 @@
 
 <% contentFor("adds", async () => { %>
   <p>
-    <code>devise-security</code> adds rules for passwords, sessions and unused accounts. This page
-    uses five of its modules:
+    <code>devise-security</code> adds rules for passwords, sessions and unused accounts, and two
+    more ways to check who is asking. This page uses all seven of its modules:
   </p>
   <ul>
     <li>
@@ -20,7 +20,20 @@
       <code>expirable</code> refuses an account that nobody has used for
       <%= Admin.expireAfter.inspect() %>.
     </li>
+    <li>
+      <code>securityQuestionable</code> asks for the answer to a security question, and a captcha,
+      before it sends an unlock message.
+    </li>
+    <li>
+      <code>paranoidVerification</code> holds a signed-in account back until it enters a code that an
+      admin passes on.
+    </li>
   </ul>
+  <p>
+    devise-security stores security answers in plain text, so anyone who can read the database can
+    read them. It has no captcha of its own either. This app asks for a sum, which a program can solve:
+    a real app needs a stronger one.
+  </p>
 <% }); %>
 
 <% contentFor("flow", async () => { %>
@@ -31,6 +44,8 @@
     <table class="tracked seeded">
       <tr><th scope="row">Email</th><td><%= SeededAdmin.EMAIL %></td></tr>
       <tr><th scope="row">Password</th><td><%= SeededAdmin.PASSWORD %></td></tr>
+      <tr><th scope="row">Security question</th><td><%= SeededAdmin.QUESTION %></td></tr>
+      <tr><th scope="row">Answer</th><td><%= SeededAdmin.ANSWER %></td></tr>
     </table>
   <% } %>
 
@@ -39,6 +54,7 @@
     <table class="tracked recorded">
       <tr><th scope="row">password_changed_at</th><td><%= account.password_changed_at %></td></tr>
       <tr><th scope="row">last_activity_at</th><td><%= account.last_activity_at %></td></tr>
+      <tr><th scope="row">paranoid_verified_at</th><td><%= account.paranoid_verified_at %></td></tr>
     </table>
   <% } else { %>
     <ul>
@@ -51,10 +67,14 @@
         Sign in with a wrong password <%= Admin.maximumAttempts %> times, which locks the account. The
         message has a link that unlocks it.
       </li>
+      <li>
+        Then <%= linkTo("ask for another unlock message", newAdminUnlockPath()) %>. The form wants the
+        answer above, exactly as written, and the sum it shows. Try a wrong answer, then a wrong sum.
+      </li>
       <% if (!Trails!.env.isProduction()) { %>
         <li>
           Sign in, and use the demo buttons that then appear: they expire the password or the account,
-          and sign in on another device.
+          sign in on another device, and ask you for a code.
         </li>
       <% } %>
     </ul>
@@ -92,13 +112,20 @@
         Your next click then ends this session. devise-security clears the whole session, so it signs
         out the other account types as well.
       </p>
+      <%= buttonTo("Ask me for a code", demoVerificationCodePath()) %>
+      <p>
+        This makes a verification code and shows it to you, as an admin would pass it on. This page
+        then asks for it. After <%= Devise.paranoidCodeRegenerateAfterAttempt %> attempts a new code
+        replaces it.
+      </p>
       <%= buttonTo("Expire my account", demoExpiredAccountPath()) %>
       <p>This signs you out, and the next sign-in is refused.</p>
     <% } %>
     <%= buttonTo("Reset this account", demoSeededAdminPath()) %>
     <p>
-      This works while signed out, locked or expired. It puts back the first password, forgets the
-      later ones, and ends every session of the account.
+      This works while signed out, locked or expired. It puts back the first password and the
+      security question with its answer, forgets the later passwords and any code, and ends every
+      session of the account.
     </p>
   <% }); %>
 <% } %>
@@ -108,7 +135,13 @@
     <li><%= linkToSource("app/models/admin.ts") %></li>
     <li><%= linkToSource("app/controllers/strict-account-controller.ts") %></li>
     <li><%= linkToSource("app/controllers/application-controller.ts") %></li>
+    <li><%= linkToSource("app/helpers/captcha-helper.ts") %></li>
+    <li><%= linkToSource("app/views/admins/unlocks/new.html.tse") %></li>
+    <li><%= linkToSource("app/views/admins/paranoid-verification-code/show.html.tse") %></li>
+    <li><%= linkToSource("app/controllers/users/unlocks-controller.ts") %></li>
+    <li><%= linkToSource("config/initializers/devise.ts") %></li>
     <li><%= linkToSource("db/migrate/20261226000004_devise_create_admins.ts") %></li>
+    <li><%= linkToSource("db/migrate/20261227000001_add_security_questions_and_verification_to_admins.ts") %></li>
     <li><%= linkToSource("db/seeds.ts") %></li>
   </ul>
 <% }); %>

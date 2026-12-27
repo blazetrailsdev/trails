@@ -1,7 +1,7 @@
 import { Schema } from "@blazetrails/activerecord";
 import type { SQLite3Adapter } from "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
 
-await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_26_000004 }, async (ctx) => {
+await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_27_000001 }, async (ctx) => {
   await ctx.createTable("admins", { force: "cascade" }, (t) => {
     t.string("email", { default: "", null: false });
     t.string("encrypted_password", { default: "", null: false });
@@ -16,6 +16,11 @@ await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_26_000004 }, asy
     t.datetime("expired_at");
     t.datetime("created_at", { null: false });
     t.datetime("updated_at", { null: false });
+    t.integer("security_question_id");
+    t.string("security_question_answer");
+    t.string("paranoid_verification_code");
+    t.integer("paranoid_verification_attempt", { default: 0 });
+    t.datetime("paranoid_verified_at");
     t.index(["email"], { name: "index_admins_on_email", unique: true });
     t.index(["expired_at"], { name: "index_admins_on_expired_at" });
     t.index(["last_activity_at"], { name: "index_admins_on_last_activity_at" });
@@ -74,6 +79,11 @@ await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_26_000004 }, asy
     t.index(["password_archivable_type", "password_archivable_id"], {
       name: "index_password_archivable",
     });
+  });
+
+  await ctx.createTable("security_questions", { force: "cascade" }, (t) => {
+    t.string("locale", { null: false });
+    t.string("name", { null: false });
   });
 
   await ctx.createTable("teammates", { force: "cascade" }, (t) => {

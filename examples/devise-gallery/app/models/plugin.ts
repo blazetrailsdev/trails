@@ -69,7 +69,7 @@ const PLUGINS = [
   },
   {
     name: "devise-security",
-    adds: "Password rules, expiry and history, one session at a time, and account expiry.",
+    adds: "Password rules, expiry and history, one session at a time, account expiry, security questions and verification codes.",
     page: "Strict account",
     path: "/strict-account",
   },

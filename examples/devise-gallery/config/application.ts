@@ -51,6 +51,8 @@ export class Application extends Trails.Application {
       "ssn",
       "cvv",
       "cvc",
+      "security_question_answer",
+      "verification_code",
     );
     this.config.generators().systemTests = null;
   }

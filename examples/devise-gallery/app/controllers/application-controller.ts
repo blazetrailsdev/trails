@@ -17,8 +17,8 @@ export class ApplicationController extends ActionController.Base {
   declare userSession: () => Promise<Record<string, unknown>>;
 
   /**
-   * An expired password holds back the strict account's page and no other. devise-security
-   * checks every signed-in account on every page otherwise.
+   * An expired password or a pending verification code holds back the strict account's page and
+   * no other. devise-security checks every signed-in account on every page otherwise.
    */
   protected isIgnorePasswordExpire(): boolean {
     return true;
@@ -26,6 +26,15 @@ export class ApplicationController extends ActionController.Base {
 
   protected isIgnoreParanoidVerificationCode(): boolean {
     return true;
+  }
+
+  /**
+   * What devise-security's `checkCaptcha` asks. `CaptchaHelper` puts the answer in the session,
+   * and this takes it out, so that each sum counts once.
+   */
+  protected async isValidCaptcha(captcha: unknown): Promise<boolean> {
+    const answer = await this.session.delete("captcha");
+    return answer != null && String(captcha).trim() === String(answer);
   }
 
   /** Where devise-passwordless goes once it has sent a link. Only members sign in with one. */

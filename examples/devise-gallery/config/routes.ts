@@ -3,7 +3,9 @@ import { Trails } from "@blazetrails/trailties";
 Trails.application.routes().draw(function () {
   this.root("plugins#index");
 
-  this.deviseFor("users", { controllers: { omniauthCallbacks: "users/omniauth_callbacks" } });
+  this.deviseFor("users", {
+    controllers: { omniauthCallbacks: "users/omniauth_callbacks", unlocks: "users/unlocks" },
+  });
   this.get("classic-account", { to: "classic_account#show", as: "user_root" });
   this.get("developer-sign-in", { to: "developer_sign_in#show", as: "developer_sign_in" });
 
@@ -39,6 +41,7 @@ Trails.application.routes().draw(function () {
       this.resource("expired_password", { path: "expired-password", only: ["create"] });
       this.resource("other_device", { path: "other-device", only: ["create"] });
       this.resource("expired_account", { path: "expired-account", only: ["create"] });
+      this.resource("verification_code", { path: "verification-code", only: ["create"] });
       this.resource("seeded_admin", { path: "seeded-admin", only: ["create"] });
     });
   }

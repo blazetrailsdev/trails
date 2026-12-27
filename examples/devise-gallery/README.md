@@ -118,35 +118,53 @@ seeded teammate, since its password is on the page: create the first one in the 
 
 ## The strict account
 
-`Admin` uses five `devise-security` modules, with the gem's own settings:
+`Admin` uses all seven `devise-security` modules:
 
-| Module               | What it does                                                             |
-| -------------------- | ------------------------------------------------------------------------ |
-| `secureValidatable`  | Has rules on what a password contains, and refuses one that is the email |
-| `passwordExpirable`  | Asks for a new password after 3 months                                   |
-| `passwordArchivable` | Refuses the current password and the 5 before it                         |
-| `sessionLimitable`   | Ends the earlier session when the account signs in again                 |
-| `expirable`          | Refuses an account that nobody has used for 90 days                      |
+| Module                 | What it does                                                                  |
+| ---------------------- | ----------------------------------------------------------------------------- |
+| `secureValidatable`    | Has rules on what a password contains, and refuses one that is the email      |
+| `passwordExpirable`    | Asks for a new password after 3 months                                        |
+| `passwordArchivable`   | Refuses the current password and the 5 before it                              |
+| `sessionLimitable`     | Ends the earlier session when the account signs in again                      |
+| `expirable`            | Refuses an account that nobody has used for 90 days                           |
+| `securityQuestionable` | Asks for a security answer and a captcha before it sends an unlock message    |
+| `paranoidVerification` | Holds a signed-in account back until it enters a code that an admin passes on |
 
-It has no sign-up. `db/seeds.ts` creates one admin, and the page shows its email and password.
+It has no sign-up. `db/seeds.ts` creates one admin, and the page shows its email, password,
+security question and answer.
 
 | Button                    | What it changes                                     | What Devise does next                    |
 | ------------------------- | --------------------------------------------------- | ---------------------------------------- |
 | Expire my password        | `password_changed_at`, and the session's note of it | Sends you to a form for a new password   |
 | Sign in on another device | `unique_session_id` on the account                  | Ends this session on your next click     |
 | Expire my account         | `last_activity_at`, then signs out                  | Refuses the next sign-in                 |
+| Ask me for a code         | `paranoid_verification_code` on the account         | Asks for the code before the page opens  |
 | Reset this account        | Deletes the admin and creates it again              | Allows a sign-in with the first password |
 
-- **An expired password holds back this page only.** devise-security would hold back every page
+- **An expired password or a pending code holds back this page only.** devise-security would hold back every page
   of an app. `ApplicationController` turns that off, and `StrictAccountController` turns it on
   again, so that the strict account cannot lock the rest of the gallery.
+- **devise-security holds back HTML pages only.** A request for JSON, or one with only
+  `Accept: */*`, as `curl` sends, gets through. An app with an API needs its own check there.
 - **devise-security looks for an expired password at sign-in**, and notes it in the session. The
   button therefore sets that note as well as the date.
+- **The unlock form checks two things.** `securityQuestionForUnlock` adds `checkSecurityQuestion` and
+  `checkCaptcha` to `Devise::UnlocksController`, and both must pass. It does so for every account
+  type, so `Users::UnlocksController` replaces them with methods that do nothing.
+- **The captcha is the app's own.** devise-security calls `isValidCaptcha` if the app has one, and
+  refuses every request if not. Here the form shows a sum, its answer waits in the session, and
+  `ApplicationController#isValidCaptcha` takes it out, so that it counts once. A program can solve
+  it: a real app needs a stronger one.
+- **Security answers are stored in plain text** by devise-security, so anyone who can read the
+  database can read them. `filterParameters` keeps them, and the codes, out of the log.
+- **A code lasts for 5 attempts.** The fifth is not checked, even if it is right: it replaces the
+  code. The form counts the wrong ones, and its "Show me the code" button shows the code that works
+  now. Production draws neither button, as an admin would pass the code on.
 - **Losing the session signs out every account type**, since `sessionLimitable` clears the whole
   session.
 - **"Reset this account"** works while signed out, locked or expired. The seeds and the button share
   `SeededAdmin.restore`. A new record has no earlier passwords, so the first one is accepted
-  again. Production has neither the button nor the admin: create the first one in the console.
+  again, and no code is pending. Production has neither the button nor the admin: create the first one in the console.
 
 ## Plugins that need a provider
 
@@ -160,28 +178,30 @@ All of them are in `package.json`, and load together. `config/initializers/devis
 holds only the settings that differ from the defaults, so it is much shorter than the one
 `bin/trails generate devise:install` writes:
 
-| Setting                          | Why the app changes it                                                                     |
-| -------------------------------- | ------------------------------------------------------------------------------------------ |
-| `mailerSender`                   | Devise has no default sender, and its messages need one                                    |
-| `mailer`                         | Devise's own mailer cannot send magic links; this one extends it, so it sends the rest too |
-| `stretches`                      | Tests and the playground hash cheaply: a browser tab does it in JavaScript                 |
-| `sendEmailChangedNotification`   | The old address hears of a new one, which `reconfirmable`, on by default, asks to confirm  |
-| `sendPasswordChangeNotification` | A changed password sends a message                                                         |
-| `maximumAttempts`                | Five wrong passwords lock an account; the default, 20, takes long to try                   |
-| `inviteFor`                      | An invitation's link lasts two weeks; by default it never expires                          |
-| `invitationLimit`                | Each teammate can send three invitations; by default there is no limit                     |
-| `validateOnInvite`               | An address that is not one is refused instead of mailed                                    |
-| `resendInvitation`               | Inviting an invited address again is refused, since the page has its own resend            |
-| `createResourceOnInvitation`     | Saves the teammate with the invitation, so that the page can list who was invited          |
-| `scopedViews`                    | Members have views of their own, without a password field                                  |
-| `signOutAllScopes`               | Signing out of one account type leaves the others signed in                                |
-| `responder.errorStatus`          | A form with errors answers 422, not 200                                                    |
-| `responder.redirectStatus`       | A redirect after a `PUT` or `DELETE` answers 303, so that it is followed with a `GET`      |
-| `passwordlessTokenizer`          | devise-passwordless warns when this is unset, and falls back to its older tokenizer        |
-| `omniauth("developer")`          | Adds the strategy, outside production                                                      |
+| Setting                              | Why the app changes it                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `mailerSender`                       | Devise has no default sender, and its messages need one                                    |
+| `mailer`                             | Devise's own mailer cannot send magic links; this one extends it, so it sends the rest too |
+| `stretches`                          | Tests and the playground hash cheaply: a browser tab does it in JavaScript                 |
+| `sendEmailChangedNotification`       | The old address hears of a new one, which `reconfirmable`, on by default, asks to confirm  |
+| `sendPasswordChangeNotification`     | A changed password sends a message                                                         |
+| `maximumAttempts`                    | Five wrong passwords lock an account; the default, 20, takes long to try                   |
+| `securityQuestionForUnlock`          | An unlock message needs a security answer and a captcha; by default neither                |
+| `paranoidCodeRegenerateAfterAttempt` | A code lasts for five attempts; the default, 10, takes long to try                         |
+| `inviteFor`                          | An invitation's link lasts two weeks; by default it never expires                          |
+| `invitationLimit`                    | Each teammate can send three invitations; by default there is no limit                     |
+| `validateOnInvite`                   | An address that is not one is refused instead of mailed                                    |
+| `resendInvitation`                   | Inviting an invited address again is refused, since the page has its own resend            |
+| `createResourceOnInvitation`         | Saves the teammate with the invitation, so that the page can list who was invited          |
+| `scopedViews`                        | Members have views of their own, without a password field                                  |
+| `signOutAllScopes`                   | Signing out of one account type leaves the others signed in                                |
+| `responder.errorStatus`              | A form with errors answers 422, not 200                                                    |
+| `responder.redirectStatus`           | A redirect after a `PUT` or `DELETE` answers 303, so that it is followed with a `GET`      |
+| `passwordlessTokenizer`              | devise-passwordless warns when this is unset, and falls back to its older tokenizer        |
+| `omniauth("developer")`              | Adds the strategy, outside production                                                      |
 
-`devise-security:install` adds an initializer and 17 locale files. The app has neither: it changes none of those settings, and the
-package loads its own locales. devise-passwordless ships no locale, so its strings are in
+`devise-security:install` adds an initializer and 17 locale files. The app has neither: the two of its settings that
+the app changes are in `config/initializers/devise.ts`, and the package loads its own locales. devise-passwordless ships no locale, so its strings are in
 `config/locales/devise-passwordless.en.ts`, as its generator writes them.
 
 ## Mail
@@ -210,6 +230,7 @@ without it.
 | `app/helpers/demo/`                         | Finds that locked account for the page, only outside production        |
 | `app/models/seeded-teammate.ts`             | The first teammate's login, which the seeds and a demo button restore  |
 | `app/models/seeded-admin.ts`                | The admin's login, which the seeds and a demo button restore           |
+| `app/helpers/captcha-helper.ts`             | The sum on the admin's unlock form                                     |
 | `config/initializers/demo.ts`               | Remembers the account you just locked, for a demo button               |
 | `app/helpers/application-helper.ts`         | `linkToSource`, and `signedInAccounts` for the top of every page       |
 | `public/gallery.css`                        | The styles, served as they are, with no asset build                    |
