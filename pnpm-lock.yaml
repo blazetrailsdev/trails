@@ -670,6 +670,9 @@ importers:
       '@blazetrails/actioncable':
         specifier: workspace:*
         version: link:../../packages/actioncable
+      '@blazetrails/actionmailer':
+        specifier: workspace:*
+        version: link:../../packages/actionmailer
       '@blazetrails/actionpack':
         specifier: workspace:*
         version: link:../../packages/actionpack
@@ -712,6 +715,9 @@ importers:
       '@blazetrails/image-processing':
         specifier: workspace:*
         version: link:../../packages/image-processing
+      '@blazetrails/jbuilder':
+        specifier: workspace:*
+        version: link:../../packages/jbuilder
       '@blazetrails/nokogiri':
         specifier: workspace:*
         version: link:../../packages/nokogiri

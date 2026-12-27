@@ -12,7 +12,7 @@ Trails.application.routes().draw(function () {
   <%- if (!this.options.api) { -%>
   // Render dynamic PWA files from app/views/pwa/* (remember to link manifest in application.html.tse)
   // this.get("manifest", { to: "trails/pwa#manifest", as: "pwa_manifest" });
-  // this.get("service-worker", { to: "trails/pwa#service_worker", as: "pwa_service_worker" });
+  // this.get("service-worker", { to: "trails/pwa#serviceWorker", as: "pwa_service_worker" });
 
   <%- } -%>
   // Defines the root path route ("/")

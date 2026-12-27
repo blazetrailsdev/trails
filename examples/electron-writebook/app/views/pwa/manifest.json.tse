@@ -1,0 +1,42 @@
+{
+  "name": "Bookshelf",
+  "icons": [
+    {
+      "src": "/app-icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/app-icon.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    },
+    {
+      "src": "/app-icon.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
+  ],
+  "start_url": "/",
+  "display": "standalone",
+  "scope": "/",
+  "description": "Bookshelf is remarkably simple software that allows you to publish text and pictures in a simple, browsable online book format.",
+  "categories": ["books", "business", "productivity"],
+  "shortcuts": [
+    {
+      "name": "Create a new book",
+      "description": "Open Bookshelf and start writing",
+      "url": "/books/new",
+      "icons": [{ "src": "<%= viteAssetUrl("images/add.svg") %>", "sizes": "any" }]
+    },
+    {
+      "name": "Open library",
+      "description": "Open Bookshelf and see all your books",
+      "url": "/books",
+      "icons": [{ "src": "<%= viteAssetUrl("images/books.svg") %>", "sizes": "any" }]
+    }
+  ],
+  "theme_color": "#ffffff",
+  "background_color": "#ffffff"
+}

@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@blazetrails/actioncable": "workspace:*",
+    "@blazetrails/actionmailer": "workspace:*",
     "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/actiontext": "workspace:*",
     "@blazetrails/actionview": "workspace:*",
@@ -36,6 +37,7 @@
     "@blazetrails/globalid": "workspace:*",
     "@blazetrails/html-sanitizer": "workspace:*",
     "@blazetrails/image-processing": "workspace:*",
+    "@blazetrails/jbuilder": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/rack-test": "workspace:*",
