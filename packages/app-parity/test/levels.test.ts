@@ -5,6 +5,7 @@ import {
   SURFACE_LEVELS,
   levelOf,
   resolveLevels,
+  testedLevelOf,
   type LevelsConfig,
 } from "../lib/levels.js";
 import { resolveApp } from "../lib/load-config.js";
@@ -42,6 +43,27 @@ describe("levels", () => {
     expect(Object.fromEntries(Object.keys(files).map((f) => [f, levelOf(f, levels)]))).toEqual(
       files,
     );
+  });
+
+  it("maps a test file to the level of the file it tests", () => {
+    const files = {
+      "test/models/book_test.rb": "models",
+      "spec/models/book_spec.rb": "models",
+      "test/controllers/books_controller_test.rb": "controllers",
+      "spec/requests/books_spec.rb": "controllers",
+      "spec/routing/books_routing_spec.rb": "routes",
+      "spec/helpers/books_helper_spec.rb": "views",
+      "spec/views/books/show.html.erb_spec.rb": "views",
+      "test/mailers/book_mailer_test.rb": "jobs",
+      "test/system/publish_test.rb": "other",
+      "spec/lib/config_spec.rb": "other",
+      "spec/book_spec.rb": "other",
+      "packs/shop/spec/models/cart_spec.rb": "models",
+    };
+    const levels = resolveLevels({ models: { paths: ["app/models/**", "packs/*/app/models/**"] } });
+    expect(
+      Object.fromEntries(Object.keys(files).map((f) => [f, testedLevelOf(f, levels)])),
+    ).toEqual(files);
   });
 
   it("replaces a level's globs with its paths", () => {
@@ -135,6 +157,10 @@ describe("levels", () => {
       [{ models: { exclude: [{ setting: "a", reason: "x" }] } }, "levels.models.exclude[0]: un"],
       // @ts-expect-error -- another level's key
       [{ models: { filters: [] } }, "levels.models: unknown key filters"],
+      // @ts-expect-error -- unknown framework
+      [{ tests: { framework: "jest" } }, "levels.tests.framework must be one of auto, minitest"],
+      // @ts-expect-error -- unknown rule
+      [{ tests: { nameJoin: "all" } }, "levels.tests.nameJoin must be one of nested, leaf"],
       [{ models: { floor: NaN } }, "levels.models.floor must be a percentage"],
     ];
     for (const [levels, message] of invalid) {

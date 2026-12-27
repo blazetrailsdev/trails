@@ -53,7 +53,7 @@ export async function readPlan(app: App) {
   const stubs = await scaffoldFiles(app, rubyFiles);
   const unported = readReadiness(app.levels, rails, calls, names).levels.models?.unported ?? [];
   const modelFor = (rubyFile: string) => {
-    const test = rubyFile.replace(/^app\/(.*)\.rb$/, "test/$1_test.rb");
+    const test = rubyFile.replace(/^app\/(.*)\.rb$/, "spec/$1_spec.rb");
     const targets = [rubyFileToTs(rubyFile), ...rubyTestFileToTs(test)];
     return {
       rubyFile,

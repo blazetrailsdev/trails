@@ -3,6 +3,7 @@
 declare module "@blazetrails/actionview" {
   interface Base {
     layoutClass?: string;
+    bookUserAccessPath(...args: unknown[]): string;
   }
 }
 

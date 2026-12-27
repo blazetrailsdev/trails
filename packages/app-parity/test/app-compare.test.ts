@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { rubyFileToTs } from "../lib/conventions.js";
 import {
-  interpolationPattern,
   isPorted,
   rubyTestFileToTs,
   tsDeclaredMembers,
   type RubyMethod,
 } from "../lib/app-compare.js";
+import { interpolationPattern, matchTests, type TsTest } from "../lib/rspec.js";
 
 const def = (owner: string, name: string, singleton = false): RubyMethod => ({
   owner,
@@ -28,6 +28,12 @@ describe("app-compare", () => {
     expect(rubyTestFileToTs("test/models/qr_code_link_test.rb")).toEqual([
       "test/models/qr-code-link.test.ts",
       "test/models/qr-code-link.system.test.ts",
+    ]);
+    expect(rubyTestFileToTs("packs/shop/spec/models/line_item_spec.rb")).toEqual([
+      "packs/shop/test/models/line-item.test.ts",
+      "packs/shop/test/models/line-item.system.test.ts",
+      "packs/shop/spec/models/line-item.test.ts",
+      "packs/shop/spec/models/line-item.spec.ts",
     ]);
   });
 
@@ -87,5 +93,34 @@ describe("app-compare", () => {
     const re = interpolationPattern("#{name} embed is allowed");
     expect(re.test("youtube (nocookie) embed is allowed")).toBe(true);
     expect(re.test("embeds are allowed")).toBe(false);
+  });
+
+  it("counts each title for one interpolated name, and none that another test has", () => {
+    const port = (title: string, isPending = false): TsTest => ({ groups: "", title, isPending });
+    const tests = ["saves", "#{x}", "saves #{x}", "saves #{y}"].map((name) => ({
+      ...{ name, line: 1 },
+      interpolated: name.includes("#"),
+    }));
+    const { statuses, extra } = matchTests(
+      tests,
+      [port("saves"), port("saves b", true), port("saves a"), port("loads")],
+      false,
+    );
+    expect(statuses).toEqual(["matched", "matched", "matched", "skipped"]);
+    expect(extra).toEqual([]);
+    const [only] = matchTests(tests.slice(0, 2), [port("saves")], false).statuses.slice(1);
+    expect(only).toBe("missing");
+    const crossed = ["saves #{x}", "#{y} book"].map((name) => ({
+      name,
+      line: 1,
+      interpolated: true,
+    }));
+    for (const titles of [
+      ["saves book", "saves page"],
+      ["saves page", "saves book"],
+    ]) {
+      const ported = titles.map((title) => port(title));
+      expect(matchTests(crossed, ported, false).statuses).toEqual(["matched", "matched"]);
+    }
   });
 });

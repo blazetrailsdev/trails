@@ -16,9 +16,8 @@ Run `init` at the root of the trails app to write `parity.config.ts`:
 pnpm trails-parity init --rails ../my-rails-app
 ```
 
-It turns on the surfaces the Rails app has files for. An app with a `spec/`
-directory gets no `tests` surface, which reads only Minitest. A config that you
-have edited is kept unless you pass `--force`. Paths are relative to the file:
+It turns on the surfaces the Rails app has files for. A config that you have
+edited is kept unless you pass `--force`. Paths are relative to the file:
 
 ```ts
 import { defineParityConfig } from "@blazetrails/app-parity";
@@ -68,7 +67,7 @@ The `schema` level also counts the dumps and migrations that `config/database.ym
 elsewhere (see [Items](#items)).
 
 What is read without any `paths`: `config/database.yml`, the dumps, the names of the migrations, the
-`.rb` files under `app/`, `lib/`, `test/`, `config/environments/` and
+`.rb` files under `app/`, `lib/`, `test/`, `spec/`, `config/environments/` and
 `config/initializers/`, `config/application.rb`, and the files the `views` level names.
 A level's `paths` adds the `.rb` files its globs match anywhere else in the Rails app.
 The `deps` surface reads `Gemfile.lock` and prints its summary in place of the
@@ -132,7 +131,7 @@ pnpm trails-parity scaffold
   with it. A `change`, `up` or `down` that only calls `execute` and the schema methods
   trails declares, with literal arguments, is translated. Any other throws `NotImplementedError`, as a method does.
   `config/` is not written.
-- Each Minitest file becomes a file of `it.todo` titles, which the report counts as
+- Each test file becomes a file of `it.todo` titles, which the report counts as
   skipped.
 
 An option such as `types: Leafable::TYPES` throws as soon as its model is loaded, so
@@ -288,6 +287,39 @@ renders, which the `views` level counts. `levels.jobs.mailers` (or `jobs`, or
 levels: { jobs: { mailers: { disabled: { reason: "mail is sent by another service" } } } },
 ```
 
+## Tests
+
+The `tests` level prints one share, then a line for each level that the files under test
+belong to: `test/models/` and `spec/models/` are `models`, and `spec/requests/` is
+`controllers`. A test of no one level, such as a system test, is `other`.
+
+`levels.tests.framework` is `auto`, `minitest` or `rspec`. By default, a `_spec.rb` file
+and any other file under `spec/` that is not a `_test.rb` one is read as RSpec, and the
+rest as Minitest. The others read every test file one way.
+
+`spec/models/book_spec.rb` is ported by `test/models/book.test.ts`, or by
+`spec/models/book.test.ts` or `.spec.ts`; only by the last two if
+`test/models/book_test.rb` has tests too. An example is named by the titles of its groups
+and its own, joined with spaces, and matches the `it` whose `describe` titles and own title
+join to the same name. `levels.tests.nameJoin: "leaf"` compares only the example's own title:
+
+```ts
+levels: { tests: { framework: "rspec", nameJoin: "leaf" } },
+```
+
+| RSpec                                                 | Counted as                                                       |
+| ----------------------------------------------------- | ---------------------------------------------------------------- |
+| `it`, `specify`, `scenario`, also skipped or focused  | one example                                                      |
+| `it_behaves_like "sluggable"`                         | its examples, in a group titled `behaves like sluggable`         |
+| `it_should_behave_like "sluggable"`                   | its examples, in a group titled `it should behave like …`        |
+| `include_examples "sluggable"`, `include_context`     | its examples, in the group that includes them                    |
+| `it { is_expected.to be_valid }`, `it "#{x}"`, `it x` | one example, whose code matches any text of a title in its group |
+| shared examples that no file of the app defines       | one example, whose code matches any text; none for a context     |
+
+Shared examples are found in the file, or at the top level of any other test file, such
+as one in `spec/support/`. Each title of the port counts for one interpolated example, and
+only if no other example has that name. An example in a loop is one item.
+
 ## Config
 
 The `config` level lists two kinds of items:
@@ -360,14 +392,14 @@ directory. It is safe to delete.
 
 Items are found the same way in every level:
 
-| Surface  | Rails side                                     | trails side                                     |
-| -------- | ---------------------------------------------- | ----------------------------------------------- |
-| `api`    | each `def` and `scope` under `app/` and `lib/` | the member of that name in the file it ports to |
-| `models` | each macro an `app/models/` class body calls   | the same call in the class it ports to          |
-| `tests`  | each `test "…"` and `def test_*` under `test/` | the `it` / `test` title in the file it ports to |
-| `schema` | each statement and column of a `schema.rb`     | the same one in its `schema.ts`                 |
-|          | each migration                                 | the migration of that version                   |
-| `deps`   | each gem the `Gemfile` names                   | the `@blazetrails/*` package that ports it      |
+| Surface  | Rails side                                      | trails side                                     |
+| -------- | ----------------------------------------------- | ----------------------------------------------- |
+| `api`    | each `def` and `scope` under `app/` and `lib/`  | the member of that name in the file it ports to |
+| `models` | each macro an `app/models/` class body calls    | the same call in the class it ports to          |
+| `tests`  | each `test "…"`, `def test_*` and RSpec example | the `it` / `test` title in the file it ports to |
+| `schema` | each statement and column of a `schema.rb`      | the same one in its `schema.ts`                 |
+|          | each migration                                  | the migration of that version                   |
+| `deps`   | each gem the `Gemfile` names                    | the `@blazetrails/*` package that ports it      |
 
 Methods a macro generates (`attr_*`, `delegate`, associations, `enum`) are not
 counted by `api` on either side.

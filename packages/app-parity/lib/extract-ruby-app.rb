@@ -799,6 +799,109 @@ class ConfigVisitor < Prism::Visitor
   end
 end
 
+class SpecVisitor < Prism::Visitor
+  GROUPS = %i[
+    describe context feature example_group fdescribe fcontext ffeature xdescribe xcontext xfeature
+  ].freeze
+  EXAMPLES = %i[
+    it specify example scenario fit fspecify fexample fscenario focus
+    xit xspecify xexample xscenario skip pending
+  ].freeze
+  SHARED = %i[shared_examples shared_examples_for shared_context].freeze
+  INCLUDES = {
+    it_behaves_like: "behaves like", it_should_behave_like: "it should behave like",
+    include_examples: nil, include_context: nil
+  }.freeze
+  HOOKS = %i[before after around let let! subject subject! background given given!].freeze
+
+  def extracted = { methods: [], tests: @tests, shared: @shared }
+
+  def initialize
+    super
+    @groups = []
+    @tests = []
+    @shared = []
+  end
+
+  def visit_def_node(_node) = nil
+
+  def visit_call_node(node)
+    return super unless node.receiver.nil? || node.receiver.slice.match?(/\A(::)?RSpec\z/)
+
+    args = node.arguments&.arguments || []
+    block = node.block if node.block.is_a?(Prism::BlockNode)
+    case node.name
+    when *HOOKS then nil
+    when *GROUPS then block ? with_group(title(args)) { visit(block) } : super
+    when *SHARED then block && args.any? ? define_shared(title(args.take(1)), block) : super
+    when *INCLUDES.keys then args.any? ? add_shared(node, title(args.take(1)), block) : super
+    when :its then block && args.any? ? with_group(title(args)) { add(node, code(block.body)) } : super
+    when *EXAMPLES
+      return super unless block || (args.any? && !%i[skip pending focus].include?(node.name))
+
+      described = title(args.take(1))
+      add(node, described[:name].empty? ? code(block&.body) : described)
+    else super
+    end
+  end
+
+  private
+
+  def add(node, title, **rest) = @tests << { **title, line: node.location.start_line, groups: @groups, **rest }
+
+  def with_group(title)
+    saved = @groups
+    @groups = [*saved, title]
+    yield
+  ensure
+    @groups = saved
+  end
+
+  def define_shared(title, block)
+    saved = [@groups, @tests]
+    @groups = []
+    @tests = []
+    visit(block)
+    @shared << { name: title[:name], groups: saved.first, tests: @tests } unless title[:interpolated]
+  ensure
+    @groups, @tests = saved
+  end
+
+  def add_shared(node, title, block)
+    label = INCLUDES[node.name]
+    is_context = node.name == :include_context
+    group = label ? { **title, name: "#{label} #{title[:name]}" } : { name: "", interpolated: false }
+    with_group(group) do
+      add(node, interpolation("#{node.name} #{title[:name]}"), includes: title[:interpolated] ? nil : title[:name], context: is_context)
+      visit(block)
+    end
+  end
+
+  def title(args)
+    first, *rest = args.reject { |arg| arg.is_a?(Prism::KeywordHashNode) || arg.is_a?(Prism::HashNode) }
+    parts = [first, *rest.grep_v(Prism::SymbolNode)].compact.map { |arg| title_of(arg) }
+    { name: parts.map { |part| part[:name] }.join(" "), interpolated: parts.any? { |part| part[:interpolated] } }
+  end
+
+  def title_of(node)
+    case node
+    when Prism::StringNode, Prism::SymbolNode then { name: node.unescaped, interpolated: false }
+    when Prism::ConstantReadNode, Prism::ConstantPathNode then { name: node.slice, interpolated: false }
+    when Prism::EmbeddedStatementsNode then code(node.statements)
+    when Prism::InterpolatedStringNode
+      parts = node.parts.map { |part| title_of(part) }
+      { name: parts.map { |part| part[:name] }.join, interpolated: parts.any? { |part| part[:interpolated] } }
+    else code(node)
+    end
+  end
+
+  def code(node) = interpolation(node&.slice.to_s)
+
+  def interpolation(source)
+    { name: "\#{#{source.sub(/\{.*\}/m, "…").delete("{}").split.join(" ")}}", interpolated: true }
+  end
+end
+
 class RoutesVisitor < Prism::Visitor
   def extracted = { methods: [], tests: [], routes: @routes }
 
@@ -852,6 +955,7 @@ files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, (level, s
     when "schema" then SchemaVisitor.new
     when "migration" then MigrationVisitor.new
     when "config" then ConfigVisitor.new
+    when "spec" then SpecVisitor.new
     when "routes" then RoutesVisitor.new
     else AppVisitor.new(level, macros["filters"])
     end

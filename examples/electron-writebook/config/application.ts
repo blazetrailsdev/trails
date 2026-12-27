@@ -3,6 +3,7 @@ import { Trails } from "@blazetrails/trailties";
 
 import "@blazetrails/trailties/trailties/active-record";
 import "@blazetrails/trailties/trailties/action-controller";
+import "@blazetrails/trailties/trailties/action-mailer";
 import "@blazetrails/trailties/trailties/action-view";
 import "@blazetrails/trailties/test-unit/trailtie";
 import "@blazetrails/actioncable/engine";
@@ -10,6 +11,7 @@ import "@blazetrails/turbo/engine";
 import "@blazetrails/stimulus/engine";
 import "@blazetrails/activestorage/engine";
 import "@blazetrails/actiontext/engine";
+import "@blazetrails/jbuilder/railtie";
 import "@blazetrails/vite-trails";
 
 await Bundler.require(...Trails.groups());

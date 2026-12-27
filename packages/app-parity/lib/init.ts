@@ -16,13 +16,7 @@ export async function detectLayout(rubyRoot: string): Promise<AppLayout> {
   const notes: string[] = [];
   if ((await isDir("app")) || (await isDir("lib"))) surfaces.push("api");
   if (await isDir("app/models")) surfaces.push("models");
-  if (await isDir("spec")) {
-    notes.push(
-      'spec/ found: the tests surface reads only Minitest, so it is off (RFC 0263, open question 2, "RSpec support")',
-    );
-  } else if (await isDir("test")) {
-    surfaces.push("tests");
-  }
+  if ((await isDir("test")) || (await isDir("spec"))) surfaces.push("tests");
   if (await isFile("db/schema.rb")) {
     surfaces.push("schema");
   } else if (await isFile("db/structure.sql")) {
@@ -68,7 +62,7 @@ export async function init(cwd: string, args: readonly string[]): Promise<number
   }
   const { surfaces, notes } = await detectLayout(rubyRoot);
   if (surfaces.length === 0) {
-    throw new ParityError(`${rubyRoot} has no app/, lib/, test/ or Gemfile.lock to compare`);
+    throw new ParityError(`${rubyRoot} has no app/, lib/, test/, spec/ or Gemfile.lock to compare`);
   }
   const file = File.join(cwd, "parity.config.ts");
   const source = renderConfig(rails, surfaces);

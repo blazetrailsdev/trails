@@ -47,15 +47,7 @@ export class UploadsController extends ApplicationController {
 
     this.upload = (await uploads.attachments).at(-1)!;
 
-    await this.render({
-      json: {
-        message: "File uploaded successfully",
-        fileName: this.upload.filename.toString(),
-        mimetype: this.upload.contentType,
-        fileUrl: this.upload.slugPath(),
-      },
-      status: ":created",
-    });
+    await this.render("create", { status: ":created", formats: ":json" });
   }
 
   async show(): Promise<void> {

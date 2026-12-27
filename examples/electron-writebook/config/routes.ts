@@ -109,4 +109,6 @@ Trails.application.routes().draw(function () {
   });
 
   this.get("up", { to: "trails/health#show", as: "trails_health_check" });
+  this.get("service-worker", { to: "trails/pwa#serviceWorker", as: "pwa_service_worker" });
+  this.get("manifest", { to: "trails/pwa#manifest", as: "pwa_manifest" });
 });

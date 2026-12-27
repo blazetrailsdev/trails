@@ -28,7 +28,6 @@ go to Active Storage's disk service. In production, both live in the OS app-data
 | Stimulus controllers, `house.min.js` | copied byte-for-byte                                                     |
 | redcarpet + rouge                    | `lib/redcarpet.ts`, a stand-in over `marked` (story `redcarpet-port`)    |
 | rqrcode QR dialogs                   | omitted (story `rqrcode-port`)                                           |
-| jbuilder upload response             | `render json:` (story `jbuilder-port`)                                   |
 | `Migration[8.2]`                     | `Migration.get(8.0)`; trails targets Rails 8.0                           |
 
 ## Framework stories it waits on

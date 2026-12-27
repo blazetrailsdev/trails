@@ -11,6 +11,7 @@ import {
   isSurfaceDisabled,
   levelOf,
   sublevelOf,
+  testedLevelOf,
   type AnyExclusion,
   type Level,
   type ResolvedLevels,
@@ -22,7 +23,7 @@ export interface ReportItem extends ItemResult {
   surface: Surface;
   rubyFile: string;
   excluded?: string;
-  sublevel?: Sublevel;
+  sublevel?: Sublevel | Level;
 }
 
 export interface Totals {
@@ -45,7 +46,7 @@ export interface LevelReport extends Totals {
   unsupported?: string;
   unused: AnyExclusion[];
   unmatched: string[];
-  sublevels?: { [S in Sublevel]: Totals & { disabled?: string } };
+  sublevels?: { [S in Sublevel | Level]?: Totals & { disabled?: string } };
   files: FileReport[];
   items: ReportItem[];
 }
@@ -92,12 +93,17 @@ function isExcludedBy(exclusion: AnyExclusion, rubyFile: string, item: ItemResul
   return (name === undefined || name === item.name) && isPathMatch(path, rubyFile);
 }
 
-function sublevelTotals(items: readonly ReportItem[], jobs: ResolvedLevels["jobs"]) {
-  const totals = SUBLEVELS.map((sublevel) => {
+function sublevelTotals(
+  items: readonly ReportItem[],
+  sublevels: readonly (Sublevel | Level)[],
+  jobs: Partial<ResolvedLevels["jobs"]> = {},
+): NonNullable<LevelReport["sublevels"]> {
+  const totals = sublevels.map((sublevel) => {
     const own = totalsOf(items.filter((i) => i.sublevel === sublevel));
-    return [sublevel, { disabled: jobs[sublevel]?.disabled?.reason, ...own }];
+    const { disabled } = jobs[sublevel as Sublevel] ?? {};
+    return [sublevel, { disabled: disabled?.reason, ...own }];
   });
-  return Object.fromEntries(totals) as NonNullable<LevelReport["sublevels"]>;
+  return Object.fromEntries(totals);
 }
 
 export function buildReport(
@@ -113,7 +119,8 @@ export function buildReport(
       const level = result.level ?? levelOf(rubyFile, levels);
       const { exclude } = levels[level];
       const disabled = disabledFor(rubyFile, level, levels);
-      const sublevel = sublevelOf(level, rubyFile);
+      const sublevel =
+        level === "tests" ? testedLevelOf(rubyFile, levels) : sublevelOf(level, rubyFile);
       const items = result.items.map((item): ReportItem => {
         const reason =
           disabled?.reason ?? exclude.find((e) => isExcludedBy(e, rubyFile, item))?.reason;
@@ -166,7 +173,11 @@ export function buildReport(
       items: levelItems,
     };
     if (level === "jobs" && levelItems.length > 0) {
-      report.levels.jobs!.sublevels = sublevelTotals(levelItems, levels.jobs);
+      report.levels.jobs!.sublevels = sublevelTotals(levelItems, SUBLEVELS, levels.jobs);
+    }
+    if (level === "tests" && levelItems.length > 0) {
+      const tested = LEVELS.filter((l) => levelItems.some((i) => i.sublevel === l));
+      report.levels.tests!.sublevels = sublevelTotals(levelItems, tested);
     }
   }
   return report;
@@ -204,8 +215,8 @@ export function levelLine(name: string, level: Level, report: LevelReport): stri
 
 export function sublevelLines({ sublevels, disabled }: LevelReport): string[] {
   if (sublevels === undefined || disabled !== undefined) return [];
-  return SUBLEVELS.map((sublevel) => {
-    const { matched, total, score, excluded, disabled: reason } = sublevels[sublevel];
+  return Object.entries(sublevels).map(([sublevel, totals]) => {
+    const { matched, total, score, excluded, disabled: reason } = totals;
     if (reason !== undefined) return `  ${sublevel}: disabled (${reason}), ${excluded} excluded`;
     return `  ${sublevel}: ${matched}/${total} (${formatPct(score)}), ${excluded} excluded`;
   });
