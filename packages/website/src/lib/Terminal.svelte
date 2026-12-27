@@ -28,7 +28,7 @@
     { out: "== 20261130155147 CreatePosts: migrated (0.0060s) =============" },
     { cmd: "trails server" },
     { out: "=> Booting Node" },
-    { out: `=> Trails ${untrack(() => version)} application starting in development http://localhost:3000` },
+    { out: `=> Trails ${untrack(() => version).replace("-", ".")} application starting in development http://localhost:3000` },
     { out: "=> Run `bin/trails server --help` for more startup options" },
     { out: "* Listening on http://localhost:3000" },
   ];

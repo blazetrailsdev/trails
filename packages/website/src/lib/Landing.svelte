@@ -101,7 +101,7 @@
     <p class="js-native"><a href={resolve("/is-js-native")}>Coming from JavaScript? See how trails is JS-native<span class="arrow" aria-hidden="true">&rarr;</span></a></p>
     <span class="pill">trails {data.version} &middot; measured at {data.measuredAt}</span>
     {#if lovesRails}
-      <Terminal version={data.version.replace("-", ".")} />
+      <Terminal version={data.version} />
     {:else}
       {@render caught()}
     {/if}
