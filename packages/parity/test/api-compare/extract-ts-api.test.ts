@@ -4459,6 +4459,37 @@ describe("extractFromProgram — Object.defineProperty wiring", () => {
     );
     expect(hits).toHaveLength(1);
   });
+
+  it("credits a module singleton to the file that defines it", () => {
+    const info = extractFromFiles("/p", {
+      "widget.ts": `
+        interface WidgetSingleton { polishAll(times: number): void; waxAll(): void; buffAll(): void }
+        export const Widget = { isShiny() { return true; } } as unknown as WidgetSingleton;
+        Object.defineProperty(Widget, "waxAll", { value: (): void => {} });
+      `,
+      "widget-extras.ts": `
+        import { Widget } from "./widget.js";
+        Object.defineProperty(Widget, "polishAll", { value: (times: number): void => {} });
+      `,
+    });
+    const widget = info.modules["widget.ts:Widget"];
+    expect(widget.classMethods.map((m) => [m.name, m.file])).toEqual([["waxAll", "widget.ts"]]);
+    expect(info.fileFunctions?.["widget-extras.ts"]).toEqual([
+      {
+        name: "polishAll",
+        visibility: "public",
+        params: [{ name: "times", kind: "required", type: "number" }],
+        line: 3,
+        file: "widget-extras.ts",
+        isStatic: true,
+      },
+    ]);
+    expect(
+      Object.values(info.fileFunctions ?? {})
+        .flat()
+        .map((m) => m.name),
+    ).not.toContain("buffAll");
+  });
 });
 
 describe("extractFromProgram — name-list prototype generator", () => {

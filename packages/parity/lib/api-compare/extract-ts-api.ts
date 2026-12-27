@@ -2727,6 +2727,22 @@ function moduleInfoForSingleton(
   return info.modules[`${file}:${sym.name}`] ?? null;
 }
 
+/**
+ * Where a module's `Object.defineProperty` singleton is credited: the module
+ * when the call sits in the file that declares it, else the file the call sits
+ * in, which mirrors the Ruby file that reopens the module.
+ */
+function moduleSingletonMembers(
+  node: ts.Node,
+  moduleInfo: ClassInfo,
+  info: PackageInfo,
+  srcDir: string,
+): { members: MethodInfo[]; file: string } {
+  const file = path.relative(srcDir, node.getSourceFile().fileName).replace(/\\/g, "/");
+  if (file === moduleInfo.file) return { members: moduleInfo.classMethods, file };
+  return { members: ((info.fileFunctions ??= {})[file] ??= []), file };
+}
+
 /** Push a method name onto classInfo if not already present. */
 function pushDefinePropertyMethod(
   classInfo: ClassInfo,
@@ -2788,13 +2804,14 @@ function extractDefinePropertyDirect(
   const line = expr.getSourceFile().getLineAndCharacterOfPosition(expr.getStart()).line + 1;
   const moduleInfo = moduleInfoForSingleton(target, info, checker, srcDir);
   if (moduleInfo && (ts.isFunctionExpression(value) || ts.isArrowFunction(value))) {
-    if (moduleInfo.classMethods.some((m) => m.name === propNameExpr.text)) return;
-    moduleInfo.classMethods.push({
+    const { members, file } = moduleSingletonMembers(expr, moduleInfo, info, srcDir);
+    if (members.some((m) => m.name === propNameExpr.text)) return;
+    members.push({
       name: propNameExpr.text,
       visibility: "public",
       params: paramsOfDescriptorValue(value, checker),
       line,
-      file: moduleInfo.file,
+      file,
       isStatic: true,
     });
     return;
