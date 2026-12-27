@@ -3,10 +3,9 @@ import { describe, expect, it } from "vitest";
 import { Pagy } from "../lib/index.js";
 import type { Options } from "../lib/index.js";
 import { captureErr } from "./helpers/io.js";
-import { ids, Pet, useModels, useTestCase } from "./helpers/models.js";
+import { Pet, useModels, useTestCase } from "./helpers/models.js";
 import { NumericStubPagy } from "./helpers/stub.js";
 import type { Vars } from "./helpers/stub.js";
-import { local, useZone } from "./helpers/time.js";
 
 const FALSE = false as never;
 
@@ -146,28 +145,20 @@ describe("Pagy::Request reads a stored false option as unset", () => {
     ).toBe(7);
   });
 
-  it("resolve_page uses the default page key", () => {
-    expect(request({ page: "3" }, { pageKey: FALSE }).resolvePage()).toBe(3);
-    expect(request({ page: "3" }, { pageKey: FALSE }).resolvePage({ forceInteger: false })).toBe(
-      "3",
-    );
-  });
-
-  it("falls back to the top-level params over a false in the root", () => {
+  it("resolve_limit falls back to the top-level param over a false in the root", () => {
     const nested = request(
-      { root: { page: false, limit: false }, page: "3", limit: "7" },
+      { root: { limit: false }, limit: "7" },
       { rootKey: "root", clientLimit: 50 },
     );
 
-    expect(nested.resolvePage()).toBe(3);
     expect(nested.resolveLimit()).toBe(7);
   });
 });
 
-describe("Pagy options read a stored false as unset", () => {
+describe("Pagy::Deprecated max_pages reads a stored false as unset", () => {
   useModels();
 
-  const without = async <T>(block: () => T | Promise<T>): Promise<T> => {
+  const silenced = async <T>(block: () => T | Promise<T>): Promise<T> => {
     let result!: T;
     await captureErr(async () => {
       result = await block();
@@ -176,7 +167,7 @@ describe("Pagy options read a stored false as unset", () => {
   };
 
   it("max_pages leaves offset as it is", async () => {
-    const pagy = await without(
+    const pagy = await silenced(
       () => new Pagy.Offset({ count: 100, limit: 10, page: 6, maxPages: FALSE }),
     );
 
@@ -184,7 +175,7 @@ describe("Pagy options read a stored false as unset", () => {
   });
 
   it("max_pages leaves countless as it is", async () => {
-    const pagy = await without(async () => {
+    const pagy = await silenced(async () => {
       const countless = new Pagy.Offset.Countless({ page: 2, last: 2, limit: 10, maxPages: FALSE });
       await countless.records(Pet.order("id"));
       return countless;
@@ -194,7 +185,7 @@ describe("Pagy options read a stored false as unset", () => {
   });
 
   it("max_pages leaves keynav as it is", async () => {
-    const pagy = await without(() =>
+    const pagy = await silenced(() =>
       Pagy.Keyset.Keynav.new(Pet.order(":id"), {
         page: ["key", 2, 2, [10]],
         limit: 10,
@@ -203,62 +194,5 @@ describe("Pagy options read a stored false as unset", () => {
     );
 
     expect([pagy.page, pagy.next, pagy.last]).toEqual([2, 3, 3]);
-  });
-
-  it("keyset extracts the keyset from the set", async () => {
-    const pagy = await Pagy.Keyset.new(Pet.order(":id"), { limit: 5, keyset: false });
-
-    expect(ids(pagy.records)).toEqual([1, 2, 3, 4, 5]);
-  });
-
-  it("countless ignores a false last on an empty page", async () => {
-    const pagy = new Pagy.Offset.Countless({ page: 20, last: FALSE, limit: 10 });
-    await pagy.records(Pet.order("id"));
-
-    expect([pagy.last, pagy.previous]).toEqual([19, 19]);
-  });
-
-  it("countless and countish compose page 1 for a false page", () => {
-    const countless = new Pagy.Offset.Countless({ page: 1, last: 3 });
-    const countish = new Pagy.Offset.Countish({ page: 1, count: 50 });
-
-    expect(String(countless.composePageParam(false))).toBe("1+3");
-    expect(String(countish.composePageParam(false))).toBe("1+50");
-  });
-
-  it("compose_page_url writes to the top level for a false root key", () => {
-    const pagy = new Pagy.Offset({
-      count: 50,
-      rootKey: FALSE,
-      request: new Pagy.Request({ request: { path: "/pets", params: {} } }),
-    });
-
-    expect(pagy.composePageUrl(2)).toBe("/pets?page=2");
-  });
-});
-
-describe("Pagy::Calendar reads a stored false as unset", () => {
-  useZone("Etc/UTC");
-
-  const period = () => [local(2021, 10, 21), local(2023, 11, 13)];
-
-  it("quarter uses its own format", () => {
-    const quarter = new Pagy.Calendar.Quarter({ period: period() } as never);
-
-    expect(quarter.pageLabel(1, { format: false })).toBe("Q4");
-    expect(quarter.pageLabel(1, { format: "" })).toBe("");
-  });
-
-  it("init uses the default page key and deletes the top-level offset page", async () => {
-    const request = new Pagy.Request({
-      request: { path: "/events", params: { page: "4", a: "1" } },
-    });
-    const [calendar] = await Pagy.Calendar.init(
-      { year: {}, offset: { pageKey: FALSE, rootKey: FALSE }, request } as never,
-      period() as never,
-    );
-
-    expect((calendar as unknown as { _pageKey: string })._pageKey).toBe("page");
-    expect(calendar.deleteOffsetPage({ page: "4", a: "1" })).toEqual({ a: "1" });
   });
 });

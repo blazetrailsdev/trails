@@ -85,18 +85,13 @@ export class Countless extends Offset {
   override assignEmptyPageVariables(): void {
     this._in = this._from = this._to = 0;
     const targetLast = Math.max(this._page - 1, 1);
-    this._last = Math.min(
-      this._last != null && (this._last as unknown) !== false ? this._last : targetLast,
-      targetLast,
-    );
+    this._last = Math.min(this._last ?? targetLast, targetLast);
     this._previous = this._last;
   }
 
   /** @internal */
   override composePageParam(page: unknown): unknown {
-    return new EscapedValue(
-      `${page != null && page !== false ? (page as number) : 1}+${this._last ?? ""}`,
-    );
+    return new EscapedValue(`${(page as number) ?? 1}+${this._last ?? ""}`);
   }
 
   static {

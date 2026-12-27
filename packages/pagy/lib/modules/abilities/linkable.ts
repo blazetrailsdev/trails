@@ -68,7 +68,7 @@ export const Linkable = {
     const params: Params = { ...this._request.params };
     const rootKey = opts.rootKey;
     let container: Params;
-    if (rootKey != null && (rootKey as unknown) !== false) {
+    if (rootKey != null) {
       const nested = params[rootKey] as Params | null | undefined;
       container = params[rootKey] = nested != null ? { ...nested } : {};
     } else {

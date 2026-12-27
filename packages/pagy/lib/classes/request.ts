@@ -74,24 +74,15 @@ export class Request {
   resolvePage(options?: { forceInteger?: boolean }): unknown;
   resolvePage(pageKey?: string, options?: { forceInteger?: boolean }): unknown;
   resolvePage(
-    pageKey: string | { forceInteger?: boolean } = this._options.pageKey != null &&
-    (this._options.pageKey as unknown) !== false
-      ? this._options.pageKey
-      : Pagy.DEFAULT.pageKey!,
+    pageKey: string | { forceInteger?: boolean } = this._options.pageKey ?? Pagy.DEFAULT.pageKey!,
     { forceInteger = true }: { forceInteger?: boolean } = {},
   ): unknown {
     if (typeof pageKey !== "string") {
       ({ forceInteger = true } = pageKey);
-      pageKey =
-        this._options.pageKey != null && (this._options.pageKey as unknown) !== false
-          ? this._options.pageKey
-          : Pagy.DEFAULT.pageKey!;
+      pageKey = this._options.pageKey ?? Pagy.DEFAULT.pageKey!;
     }
     const root = this._params[this._options.rootKey as string] as Params | null | undefined;
-    const page =
-      root != null && root[pageKey] != null && root[pageKey] !== false
-        ? root[pageKey]
-        : this._params[pageKey];
+    const page = (root != null ? root[pageKey] : null) ?? this._params[pageKey];
     if (forceInteger) return Math.max(Number(toI(rbObjAsString(page))), 1);
 
     return typeof page === "string" && page !== "" ? page : null;
