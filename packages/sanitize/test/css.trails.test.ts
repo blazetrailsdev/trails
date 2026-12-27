@@ -70,6 +70,11 @@ describe("Sanitize::CSS", () => {
     ).toBe("");
   });
 
+  it("reads a 0 flag as true, as Ruby does", () => {
+    const config = { allowComments: 0, allowHacks: 0, properties: ["color"] };
+    expect(CSS.properties("/* c */*color:red", config)).toBe("/* c */*color:red");
+  });
+
   it("reads the whole config where its css key is false", () => {
     expect(CSS.properties("color:red", { css: false, properties: ["color"] })).toBe("color:red");
   });
@@ -97,6 +102,16 @@ describe("Sanitize::Transformers::CSS", () => {
     };
     expect(clean("<style>a{color:red;bogus:1}</style>")).toBe("<style>a{color:red;}</style>");
     expect(clean("<style>@import 'x';</style>")).toBe("");
+  });
+
+  it("CleanElement moves a <style> in an unsupported namespace into HTML", () => {
+    for (const href of ["http://www.w3.org/1999/xhtml", "urn:x"]) {
+      const style = HTML5.fragment("").document.createElement("style");
+      style.addNamespaceDefinition(null, href);
+      style.append(new XML.Text("a{font-family:'<b>'}", style.document));
+      new Transformers.CSS.CleanElement(Config.RELAXED).call({ node: style, nodeName: "style" });
+      expect(style.toHtml()).toBe("<style>a{font-family:'<b>'}</style>");
+    }
   });
 
   it("CleanElement renames an uppercase <style> element so its CSS is not escaped", () => {

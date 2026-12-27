@@ -1042,6 +1042,8 @@ export function isNone<T, E = unknown>(
 /**
  * Mirrors: Ruby's Enumerable#include? — `vendor/ruby/v3.3.11/enum.c:2921` `enum_member`,
  * whose `member_i` (`:2892`) asks `rb_equal(element, val)` and breaks on the first hit.
+ * A Set asked for a string looks it up, as `Set#include?` (`vendor/ruby/v3.3.11/lib/set.rb:393`) does.
+ * @perf 400x — PERMANENT
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
@@ -1049,6 +1051,9 @@ export function isInclude<T, E = unknown>(
   obj: Iterable<T> | Each<T, E>,
   val: unknown,
 ): Enumerated<E, boolean> {
+  if (obj instanceof Set && typeof val === "string") {
+    return obj.has(val) as Enumerated<E, boolean>;
+  }
   let memo = false;
   return rbBlockCall(
     obj,

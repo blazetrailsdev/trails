@@ -92,5 +92,6 @@ describe("Crass::Parser", () => {
   it("parses a missing block as empty input, as nil.to_s does", () => {
     expect(Parser.parseProperties(undefined)).toEqual([]);
     expect(Parser.parseRules(null)).toEqual([]);
+    expect(Tokenizer.tokenize(null)).toEqual([]);
   });
 });

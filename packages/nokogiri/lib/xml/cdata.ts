@@ -45,6 +45,10 @@ export class CDATA extends Text {
   override get name(): string {
     return "#cdata-section";
   }
+
+  override set name(newName: string) {
+    super.name = newName;
+  }
 }
 
 XML.CDATA = CDATA;

@@ -497,7 +497,7 @@ export class Parser {
 
   constructor(input: string | Iterable<Node> | null | undefined, options: TokenizerOptions = {}) {
     if (input == null || typeof input === "string") {
-      input = Tokenizer.tokenize(input ?? "", options);
+      input = Tokenizer.tokenize(input, options);
     }
 
     this._depth = 0;

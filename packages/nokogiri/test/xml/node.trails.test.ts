@@ -42,6 +42,26 @@ describe("Nokogiri::XML::Node#name=", () => {
     expect(div.name).toBe("p");
     expect(div.toHtml()).toBe('<p b="1">x</p>');
   });
+
+  it("ignores a node that has no name of its own, as xmlNodeSetName does", () => {
+    const frag = HTML5.fragment("<p>x<!--c--></p>");
+    for (const child of frag.children.first()!.children.toA()) child.name = "zzz";
+    frag.name = "zzz";
+    frag.document.name = "zzz";
+    expect(frag.name).toBe("#document-fragment");
+    expect(frag.document.name).toBe("document");
+    expect(frag.toHtml()).toBe("<p>x<!--c--></p>");
+
+    const doc = Document.parse("<a>x<![CDATA[y]]><!--c--></a>");
+    try {
+      for (const child of doc.root!.children.toA()) child.name = "zzz";
+      doc.name = "zzz";
+      expect(doc.name).toBe("document");
+      expect(doc.root!.toXml()).toBe("<a>x<![CDATA[y]]><!--c--></a>");
+    } finally {
+      doc.dispose();
+    }
+  });
 });
 
 describe("Nokogiri::XML::Node serialization", () => {

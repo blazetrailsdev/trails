@@ -2,10 +2,11 @@ import { Crass, type Node } from "@blazetrails/crass";
 import { rbAryReplace } from "@blazetrails/ruby-compat/array";
 import { isInclude } from "@blazetrails/ruby-compat/enumerable";
 import { rbObjDig } from "@blazetrails/ruby-compat/hash";
-import { isPlainHash, rbProcCall, rtest, TopLevel } from "@blazetrails/ruby-compat/object";
+import { isPlainHash, rbProcCall, rtest } from "@blazetrails/ruby-compat/object";
 import { Set } from "@blazetrails/ruby-compat/set";
 
 import { Config } from "./config.js";
+import { Sanitize } from "./sanitize.js";
 
 type Kind = string | null;
 type Tree = (Node | null)[];
@@ -23,14 +24,13 @@ export class CSS {
     "-",
   ]).freeze();
 
-  static readonly FUSING_TOKEN_KINDS: ReadonlyMap<Kind, Set<Kind>> = new Map([
-    ["at_keyword", CSS.IDENT_LIKE_FUSING_KINDS],
-    ["dimension", CSS.IDENT_LIKE_FUSING_KINDS],
-    ["hash", CSS.IDENT_LIKE_FUSING_KINDS],
-    ["ident", CSS.IDENT_LIKE_FUSING_KINDS.union(["("]).freeze()],
-    [
-      "number",
-      new Set<Kind>([
+  static readonly FUSING_TOKEN_KINDS: Readonly<Record<string, Set<Kind> | undefined>> =
+    Object.freeze({
+      at_keyword: CSS.IDENT_LIKE_FUSING_KINDS,
+      dimension: CSS.IDENT_LIKE_FUSING_KINDS,
+      hash: CSS.IDENT_LIKE_FUSING_KINDS,
+      ident: CSS.IDENT_LIKE_FUSING_KINDS.union(["("]).freeze(),
+      number: new Set<Kind>([
         "bad_url",
         "cdc",
         "dimension",
@@ -41,15 +41,14 @@ export class CSS {
         "url",
         "%",
       ]).freeze(),
-    ],
-    ["#", CSS.IDENT_LIKE_FUSING_KINDS],
-    ["+", new Set<Kind>(["dimension", "number", "percentage"]).freeze()],
-    ["-", CSS.IDENT_LIKE_FUSING_KINDS],
-    [".", new Set<Kind>(["dimension", "number", "percentage"]).freeze()],
-    ["/", new Set<Kind>(["*"]).freeze()],
-    ["@", new Set<Kind>(["bad_url", "cdc", "function", "ident", "url", "-"]).freeze()],
-    ["hex_escape", CSS.IDENT_LIKE_FUSING_KINDS.union(["(", "whitespace"]).freeze()],
-  ]);
+      "#": CSS.IDENT_LIKE_FUSING_KINDS,
+      "+": new Set<Kind>(["dimension", "number", "percentage"]).freeze(),
+      "-": CSS.IDENT_LIKE_FUSING_KINDS,
+      ".": new Set<Kind>(["dimension", "number", "percentage"]).freeze(),
+      "/": new Set<Kind>(["*"]).freeze(),
+      "@": new Set<Kind>(["bad_url", "cdc", "function", "ident", "url", "-"]).freeze(),
+      hex_escape: CSS.IDENT_LIKE_FUSING_KINDS.union(["(", "whitespace"]).freeze(),
+    });
 
   static readonly TRAILING_HEX_ESCAPE = /(?<!\\)(?:\\\\)*\\[0-9A-Fa-f]{1,6}$/;
 
@@ -199,7 +198,7 @@ export class CSS {
   protected propertyBang(prop: Node): Node | null {
     let name: string = prop.name.toLowerCase();
 
-    if (this.config.allowHacks) {
+    if (rtest(this.config.allowHacks)) {
       if (/^[*_]/.test(name)) name = name.slice(1);
     }
 
@@ -273,7 +272,7 @@ export class CSS {
             return this.atRuleBang(node, { declarations });
 
           case "comment":
-            if (this.config.allowComments) return node;
+            if (rtest(this.config.allowComments)) return node;
             break;
 
           case "property": {
@@ -335,7 +334,7 @@ export class CSS {
             break;
 
           case "simple_block":
-            if (CSS.FUSING_TOKEN_KINDS.get(previous)?.has(node.start as string)) {
+            if (CSS.FUSING_TOKEN_KINDS[previous!]?.has(node.start as string)) {
               separated.push({ node: "comment", raw: "/**/", value: "" });
             }
 
@@ -353,7 +352,7 @@ export class CSS {
             if ("raw" in node) {
               const [first, last] = this.tokenKinds(node as Node);
 
-              if (CSS.FUSING_TOKEN_KINDS.get(previous)?.has(first)) {
+              if (CSS.FUSING_TOKEN_KINDS[previous!]?.has(first)) {
                 separated.push({ node: "comment", raw: "/**/", value: "" });
               }
 
@@ -451,7 +450,7 @@ export class CSS {
 
   /** @internal */
   protected isUrlProtocolAllowed(url: string): boolean {
-    const match = TopLevel.Sanitize!.REGEX_PROTOCOL.exec(url);
+    const match = Sanitize.REGEX_PROTOCOL.exec(url);
     if (match) {
       return isInclude(this.config.protocols, match[1].toLowerCase());
     } else {
