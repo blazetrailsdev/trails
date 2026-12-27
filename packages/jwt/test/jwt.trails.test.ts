@@ -1,9 +1,26 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { Warning } from "@blazetrails/ruby-compat/kernel-warn";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { describe, expect, it } from "vitest";
-import { Base64, Ecdsa, EncodedToken, JWT, MalformedTokenError } from "../lib/jwt.js";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import {
+  Base64,
+  Ecdsa,
+  EncodedToken,
+  ExpiredSignature,
+  ImmatureSignature,
+  IncorrectAlgorithm,
+  InvalidAudError,
+  InvalidIssuerError,
+  JWK,
+  JWT,
+  KeyFinder,
+  MalformedTokenError,
+  MissingRequiredClaim,
+  SignatureError,
+  VerificationError,
+} from "../lib/jwt.js";
 
 describe("JWT.encode ES256", () => {
   it("produces a token whose signature verifies against the key", () => {
@@ -58,6 +75,16 @@ describe("JWT.decode with an async keyfinder", () => {
     ).toThrow(new ArgumentError("keyfinder must return the key, not a Promise"));
   });
 
+  it("leaves nothing unhandled when the promise rejects", async () => {
+    const token = JWT.encode({ pay: "load" }, "secret", "HS256");
+    const unhandled = await unhandledRejections(() => {
+      expect(() =>
+        JWT.decode(token, null, true, { algorithm: "HS256" }, () => Promise.reject(new Error("x"))),
+      ).toThrow(new ArgumentError("keyfinder must return the key, not a Promise"));
+    });
+    expect(unhandled).toEqual([]);
+  });
+
   it("raises for an array of promised keys", () => {
     const token = JWT.encode({ pay: "load" }, "secret", "HS256");
     expect(() =>
@@ -65,3 +92,151 @@ describe("JWT.decode with an async keyfinder", () => {
     ).toThrow(new ArgumentError("keyfinder must return the key, not a Promise"));
   });
 });
+
+describe("JWT.decode with an async jwks loader", () => {
+  type LoaderOptions = { invalidate?: boolean; kidNotFound?: boolean; kid?: string };
+
+  const now = Math.floor(Date.now() / 1000);
+  const claims = { iss: "issuer", aud: "app", sub: "1", exp: now + 3600, nbf: now - 60 };
+  const signingKey = OpenSSL.PKey.RSA.generate(2048);
+  const jwk = JWK.new(signingKey, { kid: "current" });
+  const jwks = { keys: [jwk.export()] };
+  const sign = (payload: object = claims, kid = "current", key: unknown = signingKey) =>
+    JWT.encode(payload, key, "RS256", { kid });
+  const options = {
+    algorithms: ["RS256"],
+    requiredClaims: ["iss", "aud", "exp", "sub"],
+    iss: "issuer",
+    verifyIss: true,
+    aud: "app",
+    verifyAud: true,
+    verifyNotBefore: true,
+  };
+  const decode = (token: string, loader: (options: LoaderOptions) => Promise<unknown>) =>
+    JWT.decode(token, null, true, { ...options, jwks: loader });
+
+  it("resolves with the payload and header", async () => {
+    const loader = vi.fn(async (_options: LoaderOptions): Promise<unknown> => jwks);
+    const decoded = decode(sign(), loader);
+    expectTypeOf(decoded).toEqualTypeOf<Promise<[unknown, Record<string, unknown>]>>();
+    expect(decoded).toBeInstanceOf(Promise);
+    expect(await decoded).toEqual([claims, { alg: "RS256", kid: "current" }]);
+    expect(loader.mock.calls).toEqual([[{ kid: "current" }]]);
+  });
+
+  it("stays synchronous without verification", () => {
+    const loader = vi.fn(async (_options: LoaderOptions): Promise<unknown> => jwks);
+    const decoded = JWT.decode(sign(), null, false, { ...options, jwks: loader });
+    expectTypeOf(decoded).toEqualTypeOf<[unknown, Record<string, unknown>]>();
+    expect(decoded).toEqual([claims, { alg: "RS256", kid: "current" }]);
+    expect(loader).not.toHaveBeenCalled();
+  });
+
+  it("stays synchronous for a loader that does not return a promise", () => {
+    const decoded = JWT.decode(sign(), null, true, { ...options, jwks: () => jwks });
+    expectTypeOf(decoded).toEqualTypeOf<[unknown, Record<string, unknown>]>();
+    expect(decoded).toEqual([claims, { alg: "RS256", kid: "current" }]);
+  });
+
+  it("asks the loader again for an unknown kid and uses the key it finds", async () => {
+    const loader = vi.fn(async (opts: LoaderOptions) => (opts.invalidate ? jwks : { keys: [] }));
+    expect((await decode(sign(), loader))[0]).toEqual(claims);
+    expect(loader.mock.calls).toEqual([
+      [{ kid: "current" }],
+      [{ invalidate: true, kidNotFound: true, kid: "current" }],
+    ]);
+  });
+
+  it("waits for the second call when only that one is async", async () => {
+    const loader = (opts: LoaderOptions) =>
+      opts.invalidate ? Promise.resolve(jwks) : { keys: [] };
+    const decoded: unknown = JWT.decode(sign(), null, true, { ...options, jwks: loader });
+    expect(decoded).toBeInstanceOf(Promise);
+    expect(await decoded).toEqual([claims, { alg: "RS256", kid: "current" }]);
+  });
+
+  const stranger = OpenSSL.PKey.RSA.generate(2048);
+  const { exp: _exp, ...withoutExp } = claims;
+
+  it.each<[string, () => string, unknown, new () => Error]>([
+    ["a bad signature", () => sign(claims, "current", stranger), jwks, VerificationError],
+    ["a kid neither call knows", () => sign(claims, "other"), jwks, SignatureError],
+    ["an empty key set", () => sign(), { keys: [] }, SignatureError],
+    ["a wrong issuer", () => sign({ ...claims, iss: "evil" }), jwks, InvalidIssuerError],
+    ["a wrong audience", () => sign({ ...claims, aud: "other" }), jwks, InvalidAudError],
+    ["an expired token", () => sign({ ...claims, exp: now - 60 }), jwks, ExpiredSignature],
+    ["a token not yet valid", () => sign({ ...claims, nbf: now + 60 }), jwks, ImmatureSignature],
+    ["a missing required claim", () => sign(withoutExp), jwks, MissingRequiredClaim],
+  ])("rejects %s as the synchronous path raises it", async (_name, token, keys, klass) => {
+    const jwt = token();
+    let raised: Error | undefined;
+    try {
+      JWT.decode(jwt, null, true, { ...options, jwks: () => keys });
+    } catch (e) {
+      raised = e as Error;
+    }
+    expect(raised).toBeInstanceOf(klass);
+    const rejected = await decode(jwt, async () => keys).then(
+      () => null,
+      (e: Error) => e,
+    );
+    expect(rejected).toBeInstanceOf(klass);
+    expect(rejected!.message).toBe(raised!.message);
+  });
+
+  it("refuses a disallowed algorithm before it asks the loader", async () => {
+    const loader = vi.fn(async () => jwks);
+    const token = JWT.encode(claims, signingKey.publicKey.toPem(), "HS256", { kid: "current" });
+    await expect(async () => await decode(token, loader)).rejects.toThrow(
+      new IncorrectAlgorithm("Expected a different algorithm"),
+    );
+    expect(loader).not.toHaveBeenCalled();
+  });
+
+  it.each([1, 2])("rejects with the loader's own error on call %i", async (failing) => {
+    const error = new Error("key endpoint unreachable");
+    let calls = 0;
+    const loader = async () => {
+      if (++calls === failing) throw error;
+      return { keys: [] };
+    };
+    await expect(decode(sign(), loader)).rejects.toBe(error);
+    expect(calls).toBe(failing);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ["resolves", async () => jwks],
+    ["finds no key", async () => ({ keys: [] })],
+    ["rejects", () => Promise.reject(new Error("key endpoint unreachable"))],
+  ])(
+    "is refused by EncodedToken, with nothing left unhandled when it %s",
+    async (_name, loader) => {
+      const unhandled = await unhandledRejections(() => {
+        expect(() =>
+          new EncodedToken(sign()).verifySignatureBang({
+            algorithm: "RS256",
+            keyFinder: new KeyFinder({ jwks: loader }),
+          }),
+        ).toThrow(new ArgumentError("key_finder must return the key, not a Promise"));
+      });
+      expect(unhandled).toEqual([]);
+    },
+  );
+});
+
+async function unhandledRejections(block: () => void): Promise<unknown[]> {
+  const reasons: unknown[] = [];
+  const warned = vi.spyOn(Warning, "warn").mockReturnValue(null as never);
+  const existing = process.listeners("unhandledRejection");
+  process.removeAllListeners("unhandledRejection");
+  process.on("unhandledRejection", (reason) => reasons.push(reason));
+  try {
+    block();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  } finally {
+    process.removeAllListeners("unhandledRejection");
+    warned.mockRestore();
+    for (const listener of existing) process.on("unhandledRejection", listener);
+  }
+  return reasons;
+}

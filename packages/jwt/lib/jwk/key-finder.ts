@@ -36,12 +36,15 @@ export class KeyFinder {
       throw new MalformedTokenError(`Invalid type for ${keyField} header parameter`);
     }
 
+    const verifyKey = (jwk: KeyBase | null): unknown => {
+      if (!this._jwks!.isAny()) throw new SignatureError("No keys found in jwks");
+      if (jwk == null) throw new SignatureError(`Could not find public key for kid ${kid ?? ""}`);
+
+      return jwk.verifyKey();
+    };
+
     const jwk = this.resolveKey(kid, keyField);
-
-    if (!this._jwks!.isAny()) throw new SignatureError("No keys found in jwks");
-    if (jwk == null) throw new SignatureError(`Could not find public key for kid ${kid ?? ""}`);
-
-    return jwk.verifyKey();
+    return jwk instanceof Promise ? jwk.then(verifyKey) : verifyKey(jwk);
   }
 
   call(token: { header: Record<string, unknown> }): unknown {
@@ -59,20 +62,44 @@ export class KeyFinder {
     return this.keyFor(kid);
   }
 
-  /** @internal */
-  private resolveKey(kid: string | null | undefined, keyField: string): KeyBase | null {
+  /**
+   * @internal
+   * @missingRailsArgs new — PERMANENT
+   */
+  private resolveKey(
+    kid: string | null | undefined,
+    keyField: string,
+  ): KeyBase | null | Promise<KeyBase | null> {
     const keyMatcher = (key: KeyBase): boolean =>
       (kid == null && this._allowNilKid != null && this._allowNilKid !== false) ||
       (key.get(keyField) ?? null) === (kid ?? null);
 
-    this._jwks ??= new Set(rbProcCall(this._jwksLoader, { [keyField]: kid }));
+    if (this._jwks == null) {
+      const jwks = rbProcCall(this._jwksLoader, { [keyField]: kid });
+      if (jwks instanceof Promise) {
+        return jwks.then((loaded) => {
+          this._jwks = new Set(loaded);
+          return this.resolveKey(kid, keyField);
+        });
+      }
+      this._jwks = new Set(jwks);
+    }
     const jwk = this._jwks.find((key) => keyMatcher(key));
 
     if (jwk != null) return jwk;
 
-    this._jwks = new Set(
-      rbProcCall(this._jwksLoader, { invalidate: true, kidNotFound: true, [keyField]: kid }),
-    );
+    const jwks = rbProcCall(this._jwksLoader, {
+      invalidate: true,
+      kidNotFound: true,
+      [keyField]: kid,
+    });
+    if (jwks instanceof Promise) {
+      return jwks.then((loaded) => {
+        this._jwks = new Set(loaded);
+        return this._jwks.find((key) => keyMatcher(key));
+      });
+    }
+    this._jwks = new Set(jwks);
     return this._jwks.find((key) => keyMatcher(key));
   }
 }
