@@ -245,8 +245,8 @@ A port that does not need your app's code can become a `@blazetrails` package:
 3. [Open an issue](https://github.com/blazetrailsdev/trails/issues/new) titled `Adopt <gem>` with
    that file, a link to the package's source, the git URL of the gem, and the gem's license.
 
-A maintainer pins the gem at that version, moves the package into `packages/`, and runs the
-remaining gates, so expect changes to method bodies that already count as ported here.
+A maintainer pins the gem at that version, moves the package into `packages/`, deletes `floors` from its
+`parity.config.ts`, which trails' own gates do not accept, and runs the remaining gates, so expect changes to method bodies that already count as ported here.
 
 ## Controllers
 
