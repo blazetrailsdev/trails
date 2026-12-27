@@ -264,9 +264,8 @@ export namespace Delegation {
             const r = read.call({}, loaded);
             const getter = lookupGetter.call(loaded, method);
             if (typeof r !== "function" || "then" in r) return r;
-            return getter && !undecided.has(getter)
-              ? r
-              : (...args: unknown[]) => send(loaded, args);
+            if (getter && !undecided.has(getter)) return r;
+            return (...args: unknown[]) => send(loaded, args);
           }).then(...callbacks);
         return Object.assign(call, { then });
       };
@@ -287,7 +286,7 @@ export namespace Delegation {
         }
       }
       const read = function (this: Record<string, unknown>, _: unknown): unknown {
-        if (_ instanceof Promise) return _.then((loaded) => read.call(this, present(loaded)));
+        if (_ instanceof Promise) return awaitable(_, (...args) => send(_, args));
         if (_ == null && nilable !== false) return undefined;
         if (!(method in Object(_)) && !rbObjRespondTo(_, method)) {
           throw new NoMethodError(`undefined method '${method}' for ${nameErrMesgReceiver(_)}`);
@@ -334,6 +333,10 @@ export namespace Delegation {
         continue;
       }
       const value = _compileAtCallSite(body, file, line);
+      const property = function (this: Record<string, unknown>) {
+        const _ = resolve(this);
+        return _ instanceof Promise ? read.call(this, _) : send(_, []);
+      };
       const methodObject = descriptor?.value;
       if (signature != null) {
         Object.defineProperty(value, "length", {
@@ -416,9 +419,7 @@ export namespace Delegation {
                 ? {
                     configurable: true,
                     enumerable,
-                    get(this: Record<string, unknown>) {
-                      return value.call(this);
-                    },
+                    get: _compileAtCallSite(property, file, line),
                     set,
                   }
                 : { configurable: true, enumerable, writable: true, value },
@@ -444,11 +445,7 @@ export namespace Delegation {
         Object.defineProperty(owner, methodName, {
           configurable: true,
           enumerable,
-          get: writer
-            ? function (this: Record<string, unknown>) {
-                return value.call(this);
-              }
-            : decideAtCallSite,
+          get: writer ? _compileAtCallSite(property, file, line) : decideAtCallSite,
           set: writer,
         });
         continue;
@@ -460,9 +457,7 @@ export namespace Delegation {
           ? {
               configurable: true,
               enumerable,
-              get(this: Record<string, unknown>) {
-                return value.call(this);
-              },
+              get: _compileAtCallSite(property, file, line),
               set: writer,
             }
           : { configurable: true, enumerable, writable: true, value },

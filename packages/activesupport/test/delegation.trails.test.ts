@@ -981,8 +981,14 @@ describe("delegate to an association reader, which answers a Promise", () => {
 
   it("rejects nothing where a nil target is read and never awaited", async () => {
     delegate.call(Page.prototype, "title", { to: "leaf" });
+    Delegation.generate(Page.prototype, ["slug"], { to: "leaf", as: Leaf });
     const rejected = vi.fn();
     process.on("unhandledRejection", rejected);
+    expect(typeof new Page(null).title).toBe("function");
+    expect(Object.assign(new Page(), { isLoaded: true }).title).toBe("Welcome");
+    expect(typeof new Page(null).title).toBe("function");
+    expect(typeof new Page(null).slug).toBe("function");
+    delegate.call(Page.prototype, "title=", "title", { to: "leaf" });
     expect(typeof new Page(null).title).toBe("function");
     await new Promise((resolve) => setTimeout(resolve, 5));
     process.off("unhandledRejection", rejected);
@@ -1017,20 +1023,16 @@ describe("delegate to an association reader, which answers a Promise", () => {
     expect(page.title).toBe("Home");
   });
 
-  it("calls a method the class named by as itself delegates", async () => {
+  it("reads a getter and calls a delegated method of the class named by as", async () => {
     class Shelf extends Page {}
     delegate.call(Shelf.prototype, "greet", { to: "leaf" });
+    Delegation.generate(Shelf.prototype, ["slug"], { to: "leaf", as: Leaf });
+    expect(await new Shelf().slug).toBe("welcome");
     class Reader {
       declare greet: (name: string) => Promise<string>;
       shelf = Promise.resolve(new Shelf());
     }
     Delegation.generate(Reader.prototype, ["greet"], { to: "shelf", as: Shelf });
     expect(await new Reader().greet("Ada")).toBe("Hello, Ada");
-  });
-
-  it("reads a getter the class named by as defines", async () => {
-    class Post extends Page {}
-    Delegation.generate(Post.prototype, ["slug"], { to: "leaf", as: Leaf });
-    expect(await new Post().slug).toBe("welcome");
   });
 });

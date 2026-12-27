@@ -17,10 +17,7 @@
  * Fails when a package's count rises above, or its mark is left above, its
  * `visibility-mark.json`; no mark is zero. `--tighten` writes DOWN and there is
  * no reseed. A scoped manifest lacks ancestors in other packages, so a mark is
- * stale only over the whole surface. `--report` lists every row, and as advisory each Rails-public
- * method whose port is `private` or `protected`.
- *
- * Reads `ts-api.json` and `rails-api.json`; run `pnpm parity:api` first.
+ * stale only over the whole surface. `--report` lists the rows and the inverse.
  */
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -45,7 +42,6 @@ import { scopeOf, scopedMarks } from "./scope.js";
 
 export const description = "gate Rails-private methods ported public (--tighten narrows the marks)";
 
-/** The gate key of each package's `visibility-mark.json`. */
 export const VISIBILITY_MARK_GATE = "visibility";
 
 export const FIX =
@@ -56,7 +52,6 @@ export interface VisibilityRow {
   package: string;
   tsFile: string;
   tsName: string;
-  /** The TS declaration holding the name; null for a top-level function. */
   tsOwner: string | null;
   rubyFile: string;
   rubyName: string;
@@ -198,8 +193,8 @@ export function visibilityRows(
       if (held === undefined) return;
       const names = spelled.get(held) ?? spelled.set(held, held.spellings(hidden)).get(held)!;
       const port = names.get(method.name);
-      if (port === undefined) return;
-      if (method.name.startsWith("_") && !port.method.name.startsWith("_")) return;
+      const ivar = method.name.startsWith("_") && !port?.method.name.startsWith("_");
+      if (port === undefined || ivar) return;
       out.push({
         package: pkg,
         tsFile: file,
@@ -236,11 +231,8 @@ export function renderRow(r: VisibilityRow): string {
   );
 }
 
-export function countsOf(
-  rows: readonly VisibilityRow[],
-  packages: readonly string[],
-): Record<string, number> {
-  const counts = Object.fromEntries(packages.map((pkg) => [pkg, 0]));
+export function countsOf(rows: readonly VisibilityRow[], packages: readonly string[]) {
+  const counts: Record<string, number> = Object.fromEntries(packages.map((pkg) => [pkg, 0]));
   for (const row of rows) counts[row.package]++;
   return counts;
 }
@@ -249,8 +241,8 @@ export async function main(argv: string[]): Promise<number> {
   const tighten = argv.includes("--tighten");
   const scope = scopeOf(argv);
   for (const name of ["ts-api.json", "rails-api.json"]) {
-    const artifact = path.join(OUTPUT_DIR, name);
-    const unreadable = await unreadableArtifactMessage("visibility gate", artifact, process.env);
+    const at = path.join(OUTPUT_DIR, name);
+    const unreadable = await unreadableArtifactMessage("visibility gate", at, process.env);
     if (unreadable !== null) {
       console.error(unreadable);
       return 1;
@@ -274,8 +266,8 @@ export async function main(argv: string[]): Promise<number> {
   const rows = visibilityRows(manifests, packages);
   if (argv.includes("--report")) {
     for (const row of rows) console.log(renderRow(row));
-    for (const row of visibilityRows(manifests, packages, false))
-      console.log(`advisory ${renderRow(row)}`);
+    const inverse = visibilityRows(manifests, packages, false);
+    for (const row of inverse) console.log(`advisory ${renderRow(row)}`);
     return 0;
   }
   const ledger = await loadLedgerScope(undefined, manifests.ruby);
@@ -284,9 +276,7 @@ export async function main(argv: string[]): Promise<number> {
   const measured = countsOf(rows, packages);
   const grew = exceedances(marks, countsOf(counted, packages));
   if (grew.length > 0) {
-    console.error(
-      `\nvisibility gate: ${grew.length} package(s) GREW past the committed mark.\n${FIX}`,
-    );
+    console.error(`\nvisibility gate: ${grew.length} package(s) GREW past the mark.\n${FIX}`);
     for (const v of grew) {
       console.error(`  + ${v.package}: mark ${v.mark} → current ${v.current}`);
       for (const row of counted)
@@ -298,9 +288,7 @@ export async function main(argv: string[]): Promise<number> {
   if (tighten) {
     const next = tightened(marks, measured);
     await writePackageMarks(VISIBILITY_MARK_GATE, next, parityConfig, Object.keys(marks));
-    console.log(
-      `Wrote each package's ${VISIBILITY_MARK_GATE}-mark.json: narrowed ${stale.length} package(s).`,
-    );
+    console.log(`visibility gate: narrowed the mark of ${stale.length} package(s).`);
     return 0;
   }
   const staleFailure = staleMarkFailure(

@@ -2811,8 +2811,6 @@ jobs:
       - name: Dead-port ratchet
         run: node scripts/ci/bg-gates.mjs wait dead-ports
       - name: Visibility ratchet
-        # RFC 0423. Rails-private methods ported public, held per package to
-        # visibility-mark.json. Only-shrink: `pnpm parity:api:visibility:tighten`.
         run: node scripts/ci/bg-gates.mjs wait visibility
       - name: Ratchet baseline reseed drift
         # RFC 0083. The ratchet above only READS the committed baseline, so a

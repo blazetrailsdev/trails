@@ -696,10 +696,9 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
         unwiredPorts: deadPorts("unwired"),
         unreadPrivates: deadPorts("unreadPrivate"),
         dualSpellings: deadPorts("dualSpelling"),
-        publicPrivates: Object.entries(visibilityMark).reduce(
-          (n, [k, count]) => n + (keys(k) ? count : 0),
-          0,
-        ),
+        publicPrivates: Object.keys(visibilityMark)
+          .filter(keys)
+          .reduce((n, k) => n + visibilityMark[k], 0),
       },
       params:
         measured && paramArtifact !== null

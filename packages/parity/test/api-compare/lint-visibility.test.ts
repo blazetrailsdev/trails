@@ -131,13 +131,9 @@ describe("parity:api:visibility", () => {
     const fns = { "pool.ts": [m("buildLease")] };
     const ts = manifest("ts", {}, {}, fns);
     expect(names(ts, ruby)).toEqual(["null.buildLease"]);
-    const sibling = {
-      "ActiveModel::Queue": entity("Queue", "pool.rb", {
-        instanceMethods: [m("build_lease")],
-      }),
-    };
-    const { classes } = ruby.packages.activemodel;
-    expect(names(ts, manifest("ruby", { ...classes, ...sibling } as Entities))).toEqual([]);
+    const Queue = entity("Queue", "pool.rb", { instanceMethods: [m("build_lease")] });
+    const both = { ...ruby.packages.activemodel.classes, Queue } as Entities;
+    expect(names(ts, manifest("ruby", both))).toEqual([]);
   });
 
   it("finds a method reopened in another file at that file's port", () => {
