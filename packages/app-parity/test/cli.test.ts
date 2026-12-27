@@ -575,6 +575,18 @@ config.x.limits["a"] ??= 1;`,
     );
   });
 
+  it("counts a share of a whole percent as that percent", () => {
+    const items = Array.from({ length: 100 }, (_, i) => ({
+      name: `m${i}`,
+      line: i,
+      status: i < 57 ? ("matched" as const) : ("missing" as const),
+    }));
+    const file = { rubyFile: "app/models/a.rb", tsFile: null, extra: [], items };
+    const results = [{ ...file, surface: "api" as const }];
+    const { surfaces } = buildReport("app", resolveLevels(), ["api"], results);
+    expect(surfaces.api?.score).toBe(57);
+  });
+
   it("edits the floors of a config as it is written", () => {
     const raise = (source: string) => raiseFloors(source, "p.ts", { api: 92.19, tests: 80 }).source;
     expect(raise("export default { floors: { api: 90 /* a */, } } satisfies C;")).toBe(
