@@ -201,8 +201,9 @@ export class ClassMethods {
   }
 
   static set filterAttributes(filterAttributes: FilterAttributes) {
-    (this as unknown as CoreHost)._inspectionFilter = null;
-    (this as unknown as CoreHost)._filterAttributes = filterAttributes;
+    const host = this as unknown as CoreHost;
+    host._inspectionFilter = null;
+    host._filterAttributes = filterAttributes;
 
     FilterAttributeHandler.sensitiveAttributeWasDeclared(
       this as unknown as CoreHost,
@@ -210,17 +211,16 @@ export class ClassMethods {
     );
   }
 
-  static inspectionFilter(): ParameterFilter {
-    const host = this as unknown as CoreHost;
-    const filterAttributes = Object.hasOwn(host, "_filterAttributes")
-      ? host._filterAttributes
+  static inspectionFilter(this: CoreHost): ParameterFilter {
+    const filterAttributes = Object.hasOwn(this, "_filterAttributes")
+      ? this._filterAttributes
       : null;
     if (filterAttributes == null) {
-      return rbClassSuperclass(host)!.inspectionFilter();
+      return rbClassSuperclass(this)!.inspectionFilter();
     } else {
       return (
-        (Object.hasOwn(host, "_inspectionFilter") ? host._inspectionFilter : null) ||
-        (host._inspectionFilter = (() => {
+        (Object.hasOwn(this, "_inspectionFilter") ? this._inspectionFilter : null) ||
+        (this._inspectionFilter = (() => {
           const mask = new InspectionMask(ParameterFilter.FILTERED);
           return new ParameterFilter(filterAttributes, { mask });
         })())
