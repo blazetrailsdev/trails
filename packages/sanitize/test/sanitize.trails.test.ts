@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { HTML5, Nokogiri, XML, type Node } from "@blazetrails/nokogiri";
+import { Sanitize } from "@blazetrails/sanitize";
+
+await Nokogiri.loadPath["nokogiri/extension"]();
+
+describe("Sanitize", () => {
+  it("sanitizes a document, which must allow <html>", () => {
+    const html = "<!DOCTYPE foo><html><b>a</b></html>";
+    expect(() => Sanitize.document(html)).toThrow(Sanitize.Error);
+    expect(Sanitize.document(html, { elements: ["html"] })).toBe("<html>a</html>");
+    expect(Sanitize.document(html, { allowDoctype: true, elements: ["html"] })).toBe(
+      "<!DOCTYPE html><html>a</html>",
+    );
+  });
+
+  it("removes unsuitable characters, and replaces bytes that are not UTF-8", () => {
+    expect(Sanitize.fragment("a\u0001\ufdd0\u{1fffe}b")).toBe("ab");
+    expect(Sanitize.fragment(Uint8Array.of(0x61, 0xe9))).toBe("a\ufffd");
+  });
+
+  it("treats a name on Object.prototype as any other element name", () => {
+    const html = "<constructor constructor=1>a</constructor><template><p id=x>b</p></template>";
+    expect(Sanitize.fragment(html)).toBe("a b ");
+    expect(Sanitize.fragment(html, { elements: ["constructor", "template", "p"] })).toBe(
+      "<constructor>a</constructor><template><p>b</p></template>",
+    );
+  });
+
+  it("removes a comment that cannot be written safely, and escapes CDATA", () => {
+    const frag = HTML5.fragment("");
+    frag.addChild(new XML.Comment(frag.document, "x--><i>"));
+    frag.addChild(new XML.CDATA(frag.document, "<i>"));
+    Sanitize.nodeBang(frag, { allowComments: true });
+    expect(frag.toHtml()).toBe("&lt;i&gt;");
+  });
+
+  it("sanitizes what takes the place of a node a transformer replaces", () => {
+    const call = ({ node, nodeName }: { node: Node; nodeName: string }) => {
+      if (nodeName === "span") node.replace("<i onclick=x>a</i><script>b</script>");
+    };
+    const config = { elements: ["i"], transformers: [{ call }] };
+    expect(Sanitize.fragment("<span></span>", config)).toBe("<i>a</i>");
+  });
+});

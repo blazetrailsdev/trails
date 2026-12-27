@@ -65,6 +65,7 @@ export interface Node {
 
 export class Node {
   declare addNamespace: Node["addNamespaceDefinition"];
+  declare hasAttribute: Node["isKey"];
   static readonly ELEMENT_NODE = 1;
   static readonly ATTRIBUTE_NODE = 2;
   static readonly TEXT_NODE = 3;
@@ -316,6 +317,14 @@ export class Node {
     return nokoXmlNodeWrap(null, sibling, this.document);
   }
 
+  get previousSibling(): Node | null {
+    if (isParse5Node(this._node)) return Parse5.previousSibling.call(this);
+    const sibling = Nokogiri.LibXml2!.XmlTreeCommonStruct.prev(this.pointerId);
+    if (!sibling) return null;
+
+    return nokoXmlNodeWrap(null, sibling, this.document);
+  }
+
   get child(): Node | null {
     if (isParse5Node(this._node)) return Parse5.child.call(this);
     const child = Nokogiri.LibXml2!.XmlTreeCommonStruct.children(this.pointerId);
@@ -542,7 +551,7 @@ export class Node {
   }
 
   get internalSubset(): DTD | null {
-    if (isParse5Node(this._node)) return Parse5.getIntSubset();
+    if (isParse5Node(this._node)) return Parse5.getIntSubset.call(this);
     const libxml = Nokogiri.LibXml2!;
     const node = this.pointerId;
 
@@ -561,7 +570,8 @@ export class Node {
     externalId: string | null,
     systemId: string | null,
   ): DTD | null {
-    if (isParse5Node(this._node)) return Parse5.createIntSubset();
+    if (isParse5Node(this._node))
+      return Parse5.createIntSubset.call(this, name, externalId, systemId);
     const libxml = Nokogiri.LibXml2!;
 
     const doc = libxml.XmlTreeCommonStruct.doc(this.pointerId);
@@ -1735,6 +1745,7 @@ export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Na
 }
 
 Node.prototype.addNamespace = Node.prototype.addNamespaceDefinition;
+Node.prototype.hasAttribute = Node.prototype.isKey;
 
 include(Node, PPNode);
 include(Node, Searchable);

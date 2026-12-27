@@ -79,6 +79,7 @@ export function buildTree(doc: Document, xmlOutputNode: DefaultTreeAdapterMap["p
       if (ns != null) {
         xmlChild.ns = ns;
       }
+      xmlChild.attrs = xmlChild.attrs.map((attr) => ({ ...attr }));
       for (const attr of xmlChild.attrs) {
         switch (attr.namespace) {
           case html.NS.XLINK:
@@ -92,12 +93,13 @@ export function buildTree(doc: Document, xmlOutputNode: DefaultTreeAdapterMap["p
             break;
         }
       }
-      walk(
-        "content" in xmlChild
-          ? (xmlChild.content as DefaultTreeAdapterMap["parentNode"])
-          : xmlChild,
-        root,
-      );
+      if ("content" in xmlChild) {
+        const content = xmlChild.content as DefaultTreeAdapterMap["documentFragment"];
+        for (const child of content.childNodes) child.parentNode = xmlChild;
+        xmlChild.childNodes = content.childNodes;
+        delete xmlChild.content;
+      }
+      walk(xmlChild, root);
     }
   };
   walk(xmlOutputNode, null);
@@ -1164,6 +1166,8 @@ export function parse(
   parser.input = input;
   parser.tokenizer.write(input, true);
   const output = parser.document;
+  const { isDocumentTypeNode } = defaultTreeAdapter;
+  output.childNodes.sort((a, b) => +isDocumentTypeNode(b) - +isDocumentTypeNode(a));
   const rdoc = nokoXmlDocumentWrap(klass, output);
   buildTree(rdoc, output);
 

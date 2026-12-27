@@ -8,6 +8,7 @@ import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { HTML5, XML } from "../../namespaces.js";
 import type { Node as Html5Node } from "../../html5/node.js";
 import type { Attr } from "../attr.js";
+import type { DTD } from "../dtd.js";
 import { Namespace } from "../namespace.js";
 import { nokoXmlNodeSetWrap, NodeSet } from "../node-set.js";
 import { nokoXmlNodeWrap, type Node as XmlNode } from "../node.js";
@@ -50,6 +51,7 @@ export function type(this: Pick<XmlNode, "_node">): number {
   const nodeName: string = node.nodeName;
   if (nodeName === "#document") return XML.Node.HTML_DOCUMENT_NODE;
   if (nodeName === "#document-fragment") return XML.Node.DOCUMENT_FRAG_NODE;
+  if (nodeName === "#documentType") return XML.Node.DTD_NODE;
   return 0;
 }
 
@@ -87,8 +89,10 @@ export function addDocEntity(): never {
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
-export function getIntSubset(): never {
-  throw new NotImplementedError("xmlGetIntSubset");
+export function getIntSubset(this: XmlNode): DTD | null {
+  const doc = (this.document as XmlNode)._node as Parse5Parent;
+  const dtd = doc.childNodes.find((node) => defaultTreeAdapter.isDocumentTypeNode(node));
+  return dtd ? (nokoXmlNodeWrap(null, dtd, this.document) as unknown as DTD) : null;
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -97,8 +101,19 @@ export function removeNamespaces(): never {
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
-export function createIntSubset(): never {
-  throw new NotImplementedError("xmlCreateIntSubset");
+export function createIntSubset(
+  this: XmlNode,
+  name: string | null,
+  externalId: string | null,
+  systemId: string | null,
+): DTD {
+  if (getIntSubset.call(this)) throw new RuntimeError("Document already has an internal subset");
+
+  const doc = (this.document as XmlNode)._node as unknown as DefaultTreeAdapterMap["document"];
+  defaultTreeAdapter.setDocumentType(doc, name ?? "", externalId ?? "", systemId ?? "");
+  const dtd = doc.childNodes.pop()!;
+  doc.childNodes.unshift(dtd);
+  return nokoXmlNodeWrap(null, dtd, this.document) as unknown as DTD;
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -174,6 +189,7 @@ export function name(this: XmlNode): string {
   const node = _p5(this);
   if (node.nodeName === "#text") return "text";
   if (node.nodeName === "#comment") return "comment";
+  if (defaultTreeAdapter.isDocumentTypeNode(node)) return node.name;
   return node.nodeName;
 }
 
@@ -354,20 +370,7 @@ export function attributeNodes(this: XmlNode): Attr[] {
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function namespace(this: XmlNode): Namespace | null {
-  const n = _p5(this) as {
-    tagName?: string;
-    namespaceURI?: string;
-    ns?: Namespace | null;
-  };
-  if (n.ns !== undefined) return n.ns;
-  if (n.namespaceURI === undefined || n.namespaceURI === "") return null;
-  const colon = n.tagName?.indexOf(":") ?? -1;
-  const prefix = colon > 0 ? n.tagName!.slice(0, colon) : null;
-  const declared = this.namespaceScopes.find(
-    (ns) => ns.prefix === prefix && ns.href === n.namespaceURI,
-  );
-  if (declared !== undefined) return declared;
-  return null;
+  return (_p5(this) as { ns?: Namespace | null }).ns ?? null;
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -415,8 +418,16 @@ export function nextSibling(this: XmlNode): Html5Node | null {
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function previousSibling(this: XmlNode): Html5Node | null {
+  const siblings = _p5(this).parentNode?.childNodes ?? [];
+  const sibling = siblings[siblings.indexOf(_p5(this)) - 1];
+  return sibling ? (nokoXmlNodeWrap(null, sibling, this.document) as Html5Node) : null;
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function child(this: XmlNode): XmlNode | null {
-  return this.children.first() ?? null;
+  const child = (_p5(this) as { childNodes?: Parse5Node[] }).childNodes?.[0];
+  return child ? nokoXmlNodeWrap(null, child, this.document) : null;
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -434,11 +445,10 @@ export function addChildNode(this: XmlNode, node: XmlNode): void {
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function addNextSiblingNode(this: XmlNode, node: XmlNode): void {
   defaultTreeAdapter.detachNode(_p5(node));
-  defaultTreeAdapter.insertBefore(
-    _p5(this).parentNode as Parse5Parent,
-    _p5(node),
-    _nextSibling(_p5(this)) as Parse5Node,
-  );
+  const parent = _p5(this).parentNode as Parse5Parent;
+  const next = _nextSibling(_p5(this));
+  if (next === null) defaultTreeAdapter.appendChild(parent, _p5(node));
+  else defaultTreeAdapter.insertBefore(parent, _p5(node), next);
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */

@@ -5,6 +5,7 @@ import type { AttributeDecl } from "./attribute-decl.js";
 import type { ElementDecl } from "./element-decl.js";
 import type { EntityDecl } from "./entity-decl.js";
 import { Node, nokoXmlNodeWrap } from "./node.js";
+import { isParse5Node } from "./node/parse5.js";
 
 /** @internal */
 function elementCopier(
@@ -20,6 +21,7 @@ function elementCopier(
 export class DTD extends Node {
   /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". */
   override get elements(): Record<string, ElementDecl> | null {
+    if (isParse5Node(this._node)) return null;
     const libxml = Nokogiri.LibXml2!;
     const dtd = this.pointerId;
 
@@ -33,6 +35,7 @@ export class DTD extends Node {
   }
 
   get entities(): Record<string, EntityDecl> | null {
+    if (isParse5Node(this._node)) return null;
     const libxml = Nokogiri.LibXml2!;
     const dtd = this.pointerId;
 
@@ -47,6 +50,7 @@ export class DTD extends Node {
 
   /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". */
   override get attributes(): Record<string, AttributeDecl> {
+    if (isParse5Node(this._node)) return Object.create(null);
     const libxml = Nokogiri.LibXml2!;
     const dtd = this.pointerId;
 
@@ -84,6 +88,9 @@ export class DTD extends Node {
   }
 
   get systemId(): string | null {
+    if (isParse5Node(this._node)) {
+      return (this._node as unknown as { systemId: string }).systemId || null;
+    }
     const libxml = Nokogiri.LibXml2!;
     const dtd = this.pointerId;
 
@@ -93,6 +100,9 @@ export class DTD extends Node {
   }
 
   get externalId(): string | null {
+    if (isParse5Node(this._node)) {
+      return (this._node as unknown as { publicId: string }).publicId || null;
+    }
     const libxml = Nokogiri.LibXml2!;
     const dtd = this.pointerId;
 
