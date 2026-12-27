@@ -1,0 +1,212 @@
+import { I18n } from "@blazetrails/activesupport";
+import { describe, expect, it } from "vitest";
+import { ApplicationIntegrationTest } from "../test-helper.ts";
+import { allMessages, clearMessages, lastMessage } from "../test-helpers/letter-opener-helper.ts";
+import { pageOf } from "../test-helpers/page-helper.ts";
+
+const { Member } = await import("../../app/models/member.ts");
+const { SeededAdmin } = await import("../../app/models/seeded-admin.ts");
+const { SeededTeammate } = await import("../../app/models/seeded-teammate.ts");
+const { Teammate } = await import("../../app/models/teammate.ts");
+const { TwoFactorUser } = await import("../../app/models/two-factor-user.ts");
+const { User } = await import("../../app/models/user.ts");
+
+const TRANSLATED = ["es", "fr", "de", "ja"];
+/** Words that are the same in English and in another of the languages. */
+const SAME = ["Email"];
+const WORDS = ["h2", "p", "label", "em", "i", "li", "a", "button", "input[type=submit]", ".flash"];
+const EMAIL = "ada@example.com";
+const PASSWORD = "analytical";
+const account = { email: EMAIL, password: PASSWORD, passwordConfirmation: PASSWORD };
+const member = { email: EMAIL };
+const admin = { email: SeededAdmin.EMAIL, password: SeededAdmin.PASSWORD };
+
+/** Goes through every Devise page, notice and message, and returns the words of each. */
+async function tour(locale: string): Promise<Map<string, string[]>> {
+  await clearMessages();
+  for (const model of [User, Member, TwoFactorUser]) await model.deleteAll();
+  await Teammate.destroyAll();
+  await SeededTeammate.restore();
+  await SeededAdmin.restore();
+
+  const seen = new Map<string, string[]>();
+  const t = new ApplicationIntegrationTest("locales");
+  const page = pageOf(t);
+  let messages = 0;
+
+  const see = async (step: string) => {
+    while (t.response.location != null) await t.followRedirectBang();
+    expect.soft(t.response.status, step).toBeLessThan(500);
+    expect
+      .soft(t.response.body.match(/.*(translation[ _]missing|t\(').*/i)?.[0], step)
+      .toBeUndefined();
+    expect(page.nodes("html")[0].get("lang")).toBe(locale);
+    const isDevise = page.nodes("main > div")[0].get("lang") === locale;
+    const words = page
+      .nodes(isDevise ? WORDS.map((selector) => `main ${selector}`).join() : ".flash")
+      .map((node) => (node.get("value") ?? node.text()).trim());
+    seen.set(step, words);
+    for (const { subject, text } of (await allMessages()).slice(messages)) {
+      messages++;
+      expect.soft(subject + text, step).not.toMatch(/translation[ _]missing/i);
+      seen.set(`${step}: message ${messages}`, [
+        subject,
+        ...text.split(/\n+/).map((s) => s.trim()),
+      ]);
+    }
+  };
+  const get = async (path: string) => (await t.get(path), await see(`GET ${path.split("?")[0]}`));
+  const send = async (method: "post" | "put", path: string, params = {}, step = "") => {
+    await t[method](path, { params });
+    await see(`${method} ${path} ${step}`);
+  };
+  const follow = async (step: string) => {
+    await t.get((await lastMessage()).links[0]);
+    await see(step);
+  };
+  const signOut = async (scope: string) => (await t.delete(`/${scope}/sign-out`), await see(scope));
+
+  await t.put("/language", { params: { locale } });
+
+  for (const path of ["sign-up", "sign-in", "password/new", "confirmation/new", "unlock/new"]) {
+    await get(`/users/${path}`);
+  }
+  await send("post", "/users", {
+    user: { email: "ada", password: "a", passwordConfirmation: "b" },
+  });
+  await send("post", "/users", { user: account }, "again");
+  await send("post", "/users/sign-in", { user: account }, "unconfirmed");
+  await follow("confirmed");
+  await get("/users/edit");
+  await get("/users/confirmation?confirmation_token=x");
+  await send("post", "/users/sign-in", { user: account });
+  await get("/users/edit");
+  const changed = { ...account, email: "countess@example.com", currentPassword: PASSWORD };
+  await send("put", "/users", { user: changed });
+  await send("put", "/users", { user: { ...account, currentPassword: "" } }, "refused");
+  await t.post("/demo/idle-session");
+  await get("/classic-account");
+  await send("post", "/users/password", { user: { email: "nobody@example.com" } }, "unknown");
+  await send("post", "/users/password", { user: account });
+  await follow("reset");
+  await send("put", "/users/password", { user: { ...account, reset_password_token: "x" } });
+  for (let i = 0; i <= User.maximumAttempts; i++) {
+    await send("post", "/users/sign-in", { user: { ...account, password: "wrong" } }, String(i));
+  }
+  await follow("unlocked");
+  await get("/users/unlock?unlock_token=x");
+  await send("post", "/users/auth/developer/callback", { email: "" });
+
+  await get("/members/sign-up");
+  await get("/members/sign-in");
+  await send("post", "/members/sign-in", { member }, "unknown");
+  await send("post", "/members", { member: { email: "ada" } }, "refused");
+  await send("post", "/members", { member });
+  await send("post", "/members/sign-in", { member });
+  await get("/members/magic-link?member[email]=ada@example.com&member[token]=x");
+  await follow("magic link");
+  await signOut("members");
+
+  const invite = (email: string, step: string) =>
+    send("post", "/teammates/invitation", { teammate: { email } }, step);
+  await get("/teammates/sign-in");
+  await get("/teammates/invitation/new");
+  const { EMAIL: email, PASSWORD: password } = SeededTeammate;
+  await send("post", "/teammates/sign-in", { teammate: { email, password } });
+  await get("/teammates/invitation/new");
+  await invite("ada", "refused");
+  await invite(EMAIL, "sent");
+  await follow("signed in already");
+  await signOut("teammates");
+  await follow("invited");
+  const invitationToken = page.nodes("input[name='teammate[invitationToken]']")[0].get("value");
+  const passwords = { invitationToken, password: PASSWORD, passwordConfirmation: "x" };
+  await send("put", "/teammates/invitation", { teammate: passwords }, "refused");
+  passwords.passwordConfirmation = PASSWORD;
+  await send("put", "/teammates/invitation", { teammate: passwords });
+  await get("/teammates/invitation/accept?invitationToken=x");
+
+  const answer = { admin, security_question_answer: SeededAdmin.ANSWER, captcha: "x" };
+  await get("/admins/unlock/new");
+  await send("post", "/admins/unlock", { ...answer, security_question_answer: "x" }, "answer");
+  await send("post", "/admins/unlock", answer);
+  await send("post", "/admins/sign-in", { admin });
+  await t.post("/demo/expired-password");
+  await see("expired password");
+  for (const password of ["a", SeededAdmin.PASSWORD, "Gemini-1"]) {
+    const renewed = { password, passwordConfirmation: password, currentPassword: admin.password };
+    await send("put", "/admins/password-expired", { admin: renewed }, password);
+  }
+  await t.post("/demo/verification-code");
+  await get("/strict-account");
+  await t.post("/demo/seeded-admin");
+  await send("post", "/admins/sign-in", { admin }, "again");
+  await t.post("/demo/expired-account");
+  await send("post", "/admins/sign-in", { admin }, "expired");
+
+  await get("/two-factor-users/sign-up");
+  await get("/two-factor-users/sign-in");
+  await send("post", "/two-factor-users/sign-in", { two_factor_user: account }, "refused");
+  await send("post", "/two-factor-users", { two_factor_user: { email: "ada", password: "a" } });
+  await send("post", "/two-factor-users", { two_factor_user: account }, "again");
+
+  await t.post("/demo/seeded-admin");
+  await t.post("/admins/sign-in", { params: { admin } });
+  await t.post("/demo/other-device");
+  await t.get("/strict-account");
+  seen.set("another device", [String(await page.flash("alert"))]);
+  return seen;
+}
+
+describe("LocalesTest", () => {
+  it("shows no English and no missing translation in the other languages", async () => {
+    const english = await tour("en");
+    for (const locale of TRANSLATED) {
+      const translated = await tour(locale);
+      expect([...translated.keys()]).toEqual([...english.keys()]);
+      for (const [step, words] of translated) {
+        const left = words.filter((word) => word !== "" && english.get(step)!.includes(word));
+        expect
+          .soft(
+            left.filter((word) => !SAME.includes(word)),
+            `${locale}, ${step}`,
+          )
+          .toEqual([]);
+      }
+    }
+  }, 120_000);
+
+  it("keeps the choice for the session, and refuses a language it does not have", async () => {
+    const t = new ApplicationIntegrationTest("locales");
+    const heading = async () => (await t.get("/users/sign-in"), pageOf(t).texts("h2")[0]);
+    expect(await heading()).toBe("Log in");
+
+    const headers = { referer: "http://www.example.com/users/sign-in" };
+    await t.put("/language", { params: { locale: "fr", back: "true" }, headers });
+    expect(t.response.location).toBe(headers.referer);
+    expect(await heading()).toBe("Connexion");
+    await t.put("/language", { params: { locale: "it" } });
+    expect(await heading()).toBe("Connexion");
+    expect(pageOf(t).texts(".locales [aria-pressed=true]")).toEqual(["Français"]);
+
+    const other = new ApplicationIntegrationTest("locales");
+    await other.get("/users/sign-in");
+    expect(pageOf(other).texts("h2")[0]).toBe("Log in");
+    expect(I18n.locale()).toBe("en");
+  });
+
+  it("writes a message in the language chosen when it was sent", async () => {
+    await clearMessages();
+    await Member.deleteAll();
+    await Member.createBang({ email: EMAIL });
+    const t = new ApplicationIntegrationTest("locales");
+    for (const locale of ["de", "es"]) {
+      await t.put("/language", { params: { locale } });
+      await t.post("/members/sign-in", { params: { member: { email: EMAIL } } });
+    }
+    expect((await allMessages()).map(({ subject }) => subject)).toEqual([
+      "Hier ist Ihr magischer Anmeldelink ✨",
+      "Aquí tienes tu enlace mágico de acceso ✨",
+    ]);
+  });
+});

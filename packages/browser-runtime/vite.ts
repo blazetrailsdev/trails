@@ -23,6 +23,7 @@ function nodeBuiltinStubs(): Plugin {
     enforce: "pre",
     resolveId(id) {
       if (id === "node:module" || id === "module") return resolve("lib/shims/node-module.ts");
+      if (id === "node:dns/promises") return resolve("lib/shims/dns-promises.ts");
       if (id === "buffer") return null;
       if (builtins.has(id)) return STUB_PREFIX + id.replace(/^node:/, "");
       return null;

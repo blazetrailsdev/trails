@@ -82,7 +82,7 @@
     <li><%= linkToSource("app/controllers/invitations-controller.ts") %></li>
     <li><%= linkToSource("app/views/teammates/invitations/edit.html.tse") %></li>
     <li><%= linkToSource("config/initializers/devise.ts") %></li>
-    <li><%= linkToSource("config/locales/teammates.en.ts") %></li>
+    <li><%= linkToSource("config/locales/accounts.en.ts") %></li>
     <li><%= linkToSource("db/seeds.ts") %></li>
   </ul>
 <% }); %>

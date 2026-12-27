@@ -9,12 +9,12 @@
   </div>
 
   <div class="field">
-    <p><%= labelTag("security_question_answer", "The answer to your security question") %></p>
+    <p><%= labelTag("security_question_answer", t(".answer")) %></p>
     <p><%= textFieldTag("security_question_answer", null, { autocomplete: "off" }) %></p>
   </div>
 
   <div class="field">
-    <p><%= labelTag("captcha", `What is ${await captchaSum()}?`) %></p>
+    <p><%= labelTag("captcha", t(".captcha", { sum: await captchaSum() })) %></p>
     <p><%= textFieldTag("captcha", null, { autocomplete: "off", inputmode: "numeric" }) %></p>
   </div>
 
@@ -23,8 +23,6 @@
   </div>
 <% }) %>
 
-<p>
-  The sum stands in for a captcha, and a program can solve it. A real app needs a stronger one.
-</p>
+<p><%= t(".captcha_note") %></p>
 
 <%= await render("devise/shared/links") %>

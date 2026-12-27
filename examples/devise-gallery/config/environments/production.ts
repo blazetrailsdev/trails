@@ -18,7 +18,6 @@ Trails.application.configure(function () {
   this.config.silenceHealthcheckPath = "/up";
   this.config.activeSupport.reportDeprecations = false;
   this.config.actionMailer.defaultUrlOptions = { host: "example.com" };
-  this.config.i18n.fallbacks = true;
   this.config.activeRecord.dumpSchemaAfterMigration = false;
   this.config.activeRecord.attributesForInspect = ["id"];
 });

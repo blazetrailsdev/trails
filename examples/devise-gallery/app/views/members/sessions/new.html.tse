@@ -12,7 +12,7 @@
   </div>
 
   <div class="actions">
-    <%= f.submit("Email me a link") %>
+    <%= f.submit(t(".email_link")) %>
   </div>
 <% }) %>
 

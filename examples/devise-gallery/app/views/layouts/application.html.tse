@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<%= I18n!.locale() %>">
   <head>
     <title><%= contentFor("title") ?? "Devise gallery" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -14,6 +14,12 @@
   <body>
     <header class="site">
       <%= linkTo("Devise gallery", rootPath()) %>
+      <%= formTag(localePath(), { method: "put", class: "locales", "aria-label": "Language" }, () => { %>
+        <%= hiddenFieldTag("back", String(request.isGet()), { id: null }) %>
+        <% for (const [locale, name] of Object.entries(localeNames())) { %>
+          <%= buttonTag(name, { name: "locale", value: locale, lang: locale, "aria-pressed": String(locale === I18n!.locale()) }) %>
+        <% } %>
+      <% }) %>
       <% for (const { scope, email, signOutPath } of await signedInAccounts()) { %>
         <div class="account">
           <span><%= scope %>: <%= email %></span>
@@ -27,7 +33,9 @@
       <% if (f.get("notice") != null) { %><p class="flash" role="status"><%= f.get("notice") %></p><% } %>
       <% if (f.get("alert") != null) { %><p class="flash alert" role="alert"><%= f.get("alert") %></p><% } %>
 
-      <%= (await isContentFor("content")) ? yield("content") : yield %>
+      <div lang="<%= isDeviseController() ? I18n!.locale() : "en" %>">
+        <%= (await isContentFor("content")) ? yield("content") : yield %>
+      </div>
     </main>
   </body>
 </html>

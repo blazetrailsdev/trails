@@ -3,10 +3,9 @@
 One app with a page for each ported Devise plugin. A page explains what its
 plugin adds and lets you go through the whole flow.
 
-The index lists every plugin the gallery will cover and says which are still to
-come. The pages so far are the classic account, with ten of Devise's modules, sign in with
-Developer, magic links, invitations, two-factor sign-in, the strict account, how mail opens, and
-the setup code for OAuth 2 and OpenID.
+The index lists every plugin the gallery covers. The pages are the classic account, with ten of
+Devise's modules, sign in with Developer, magic links, invitations, two-factor sign-in, the strict
+account, the language switcher, how mail opens, and the setup code for OAuth 2 and OpenID.
 
 It also runs in the [playground](https://blazetrails.dev/playground/#app=devise), with nothing to
 install.
@@ -102,7 +101,7 @@ a password, or declines. The page lists each invitation sent as pending, accepte
 
 - **One browser, one teammate.** Following a link while the person who invited is signed in
   leads back to the page, which says to sign out first. The words are in
-  `config/locales/teammates.en.ts`: Devise looks for a message under the account type first.
+  `config/locales/accounts.en.ts`: Devise looks for a message under the account type first.
 - **Declining.** The gem has a route for it but no link, so
   `app/views/teammates/invitations/edit.html.tse` adds one below the gem's own form.
 - **Resending.** The gem would keep the earlier link working beside the new one.
@@ -132,7 +131,7 @@ so `TwoFactorController` supplies them:
 - **Never add `databaseAuthenticatable` to the model.** A password alone would then sign in.
 - **Other ways in skip the code**, such as a magic link, OmniAuth or "Remember me". The model has none
   of them. It sets `signInAfterResetPassword` to false, since a password reset would skip it too.
-- **One message for a wrong password and a wrong code**, in `config/locales/two-factor-users.en.ts`.
+- **One message for a wrong password and a wrong code**, in `config/locales/accounts.en.ts`.
 - **Five wrong tries lock the account**, at sign-in or turning two-factor off. The gem tries both modules,
   so each counts twice, and `maximumAttempts` is 10. From 9, the module that
   does not match locks the account before the right code is accepted. A blank password with a right code
@@ -177,7 +176,6 @@ security question and answer.
   of an app. `ApplicationController` turns that off, and `StrictAccountController` turns it on
   again, so that the strict account cannot lock the rest of the gallery.
 - **devise-security holds back HTML pages only.** A request for JSON, or one with only
-  `Accept: */*`, as `curl` sends, gets through. An app with an API needs its own check there.
 - **devise-security looks for an expired password at sign-in**, and notes it in the session. The
   button therefore sets that note as well as the date.
 - **The unlock form checks two things.** `securityQuestionForUnlock` adds `checkSecurityQuestion` and
@@ -200,10 +198,29 @@ security question and answer.
   the page. The strict account sends the visitor back to the form, which hides the notice. After
   opening `/admins/verification-code` directly, a wrong code leads to the index, which shows it.
 - **Losing the session signs out every account type**, since `sessionLimitable` clears the whole
-  session.
+  session, with the language chosen in it.
 - **"Reset this account"** works while signed out, locked or expired. The seeds and the button share
   `SeededAdmin.restore`. A new record has no earlier passwords, so the first one is accepted
   again, and no code is pending. Production has neither the button nor the admin: create the first one in the console.
+
+## Languages
+
+The buttons at the top of each page switch between the five languages in
+`config.i18n.availableLocales`. No other locale file is loaded.
+
+- **The choice is in the session**, and `config/initializers/session-locale.ts` reads it there. It is a
+  middleware around Warden, not the usual `aroundAction`. Devise authenticates before that callback
+  runs, and Warden answers after it, so some refusals would be in English.
+- **Where the words come from.** `devise-i18n`, `devise-invitable` and `devise-security` bring their
+  own, and `trails-i18n` has the general validation messages, dates and durations.
+  `config/locales/devise-passwordless.*.ts` translates that gem, which has English only.
+  `config/locales/accounts.*.ts` has the rest: this app's own views, the account types' names, and three
+  Spanish messages that `devise-i18n` leaves empty.
+- **A message keeps the language it was sent in.**
+- **A missing translation falls back to English**, except in the tests, where it is an error. The
+  gallery's own explanations are in English only.
+- **`app/views/admins/paranoid-verification-code/show.html.tse` replaces the gem's view**, whose heading
+  prints its code, `t('.submit_verification_code')`, instead of the words.
 
 ## Plugins that need a provider
 
@@ -242,7 +259,7 @@ holds only the settings that differ from the defaults, so it is much shorter tha
 
 `devise-security:install` adds an initializer and 17 locale files. The app has neither: the two of its settings that
 the app changes are in `config/initializers/devise.ts`, and the package loads its own locales. devise-passwordless ships no locale, so its strings are in
-`config/locales/devise-passwordless.en.ts`, as its generator writes them.
+`config/locales/devise-passwordless.en.ts`, as its generator writes them, with the words of its message added.
 
 ## Mail
 
@@ -272,6 +289,8 @@ without it. Two-factor also needs [its own keys](#two-factor-sign-in).
 | `app/models/seeded-admin.ts`                | The admin's login, which the seeds and a demo button restore               |
 | `config/example-encryption-keys.ts`         | Public keys that encrypt `otp_secret`, in development, test and playground |
 | `app/helpers/captcha-helper.ts`             | The sum on the admin's unlock form                                         |
+| `config/initializers/session-locale.ts`     | Answers each request in the language chosen for the session                |
+| `config/locales/`                           | The words that no package translates                                       |
 | `config/initializers/demo.ts`               | Remembers the account you just locked, for a demo button                   |
 | `app/helpers/application-helper.ts`         | `linkToSource`, and `signedInAccounts` for the top of every page           |
 | `public/gallery.css`                        | The styles, served as they are, with no asset build                        |

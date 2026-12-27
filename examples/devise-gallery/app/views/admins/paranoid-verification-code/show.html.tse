@@ -1,14 +1,25 @@
-<%= await render({ template: "devise/paranoid-verification-code/show" }) %>
+<h2><%= t("devise.paranoid-verification-code.show.submit_verification_code") %></h2>
+
+<%= await formFor(resource(), { as: resourceName(), url: adminParanoidVerificationCodePath(), html: { method: "put" } }, async (f) => { %>
+  <%= await render("devise/shared/error_messages", { resource: resource() }) %>
+
+  <div class="field">
+    <p><%= f.label("paranoid_verification_code", t("devise.paranoid-verification-code.show.verification_code")) %></p>
+    <p><%= f.textField("paranoid_verification_code", { value: "", autocomplete: "off" }) %></p>
+  </div>
+
+  <div class="actions">
+    <%= f.submit(t("devise.paranoid-verification-code.show.submit")) %>
+  </div>
+<% }) %>
 
 <p class="attempts">
-  Wrong codes so far: <%= resource().paranoid_verification_attempt %>. Attempt
-  <%= Devise.paranoidCodeRegenerateAfterAttempt %> is not checked: it replaces the code with a new one,
-  and the count starts again.
+  <%= t(".attempts", { wrong: resource().paranoid_verification_attempt, last: Devise.paranoidCodeRegenerateAfterAttempt }) %>
 </p>
 
 <% if (!Trails!.env.isProduction()) { %>
   <section class="demo">
-    <%= buttonTo("Show me the code", demoVerificationCodePath()) %>
-    <p>It shows the code that works now, which is a new one after a replacement.</p>
+    <%= buttonTo(t(".show_code"), demoVerificationCodePath()) %>
+    <p><%= t(".show_code_note") %></p>
   </section>
 <% } %>

@@ -37,6 +37,8 @@ Trails.application.routes().draw(function () {
   this.deviseFor("admins");
   this.get("strict-account", { to: "strict_account#show", as: "admin_root" });
 
+  this.resource("locale", { path: "language", only: ["show", "update"] });
+
   this.get("letter-opener", { to: "letter_opener#show", as: "letter_opener" });
   this.get("oauth2-setup", { to: "provider_setups#oauth2", as: "oauth2_setup" });
   this.get("openid-setup", { to: "provider_setups#openid", as: "openid_setup" });

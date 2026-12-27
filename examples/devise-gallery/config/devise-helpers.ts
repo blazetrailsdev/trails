@@ -10,6 +10,7 @@ declare module "@blazetrails/actionview" {
     readonly scopeName: string;
     readonly token: string;
     readonly rememberMe: unknown;
+    isDeviseController(): boolean;
     resourceName(): string;
     registrationPath(scope: string): string;
     sessionPath(scope: string): string;

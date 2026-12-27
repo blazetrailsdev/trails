@@ -23,6 +23,7 @@ import "@blazetrails/letter-opener";
 import "@blazetrails/omniauth";
 import "@blazetrails/omniauth-rails-csrf-protection";
 import "@blazetrails/rails-email-validator";
+import "@blazetrails/trails-i18n";
 
 import { EXAMPLE_ENCRYPTION_KEYS } from "./example-encryption-keys.ts";
 
@@ -39,6 +40,7 @@ export class Application extends Trails.Application {
 
     this.config.loadDefaults(8.1);
     this.config.i18n.availableLocales = ["en", "es", "fr", "de", "ja"];
+    this.config.i18n.fallbacks = true;
     this.config.autoloadLib({ ignore: ["assets", "tasks"] });
 
     this.config.filterParameters.push(

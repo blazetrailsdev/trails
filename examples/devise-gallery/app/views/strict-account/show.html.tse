@@ -111,7 +111,7 @@
       <%= buttonTo("Sign in on another device", demoOtherDevicePath()) %>
       <p>
         Your next click then ends this session. devise-security clears the whole session, so it signs
-        out the other account types as well.
+        out the other account types as well, and forgets the language you chose.
       </p>
       <%= buttonTo("Ask me for a code", demoVerificationCodePath()) %>
       <p>
