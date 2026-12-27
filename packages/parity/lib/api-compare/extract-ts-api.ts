@@ -2706,25 +2706,29 @@ function classInfoForPrototype(
 }
 
 /**
- * The module entity a plain-object module's own identifier names — the target
- * of `Object.defineProperty(Mod, "name", { value: fn })`, the non-enumerable
+ * The members, in the file the call sits in, that
+ * `Object.defineProperty(Mod, "name", { value: fn })` adds to: the non-enumerable
  * seat of a Ruby `def self.name` on a module (root docs/porting/modules.md, "A Ruby module
  * is a JS object or a JS class").
  */
-function moduleInfoForSingleton(
-  expr: ts.Expression,
+function moduleSingletonMembers(
+  call: ts.CallExpression,
+  target: ts.Expression,
   info: PackageInfo,
   checker: ts.TypeChecker,
   srcDir: string,
-): ClassInfo | null {
-  if (!ts.isIdentifier(expr)) return null;
-  const sym0 = checker.getSymbolAtLocation(expr);
-  if (!sym0) return null;
-  const sym = sym0.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym0) : sym0;
-  const decl = sym.valueDeclaration;
-  if (!decl || !ts.isVariableDeclaration(decl)) return null;
-  const file = path.relative(srcDir, decl.getSourceFile().fileName).replace(/\\/g, "/");
-  return info.modules[`${file}:${sym.name}`] ?? null;
+): { members: MethodInfo[]; file: string } | null {
+  if (!ts.isIdentifier(target)) return null;
+  const decl = resolvedDeclaration(target, checker);
+  if (!decl || !ts.isVariableDeclaration(decl) || !ts.isIdentifier(decl.name)) return null;
+  const fileOf = (node: ts.Node) =>
+    path.relative(srcDir, node.getSourceFile().fileName).replace(/\\/g, "/");
+  const file = fileOf(call);
+  const declFile = fileOf(decl);
+  const moduleInfo = info.modules[`${declFile}:${decl.name.text}`];
+  if (moduleInfo && file === declFile) return { members: moduleInfo.classMethods, file };
+  if (declFile.startsWith("../") || !(moduleInfo || isObjectLiteralConst(decl))) return null;
+  return { members: ((info.fileFunctions ??= {})[file] ??= []), file };
 }
 
 /** Push a method name onto classInfo if not already present. */
@@ -2786,15 +2790,19 @@ function extractDefinePropertyDirect(
   const value = definePropertyValue(descriptor);
   if (!value) return;
   const line = expr.getSourceFile().getLineAndCharacterOfPosition(expr.getStart()).line + 1;
-  const moduleInfo = moduleInfoForSingleton(target, info, checker, srcDir);
-  if (moduleInfo && (ts.isFunctionExpression(value) || ts.isArrowFunction(value))) {
-    if (moduleInfo.classMethods.some((m) => m.name === propNameExpr.text)) return;
-    moduleInfo.classMethods.push({
+  const seat =
+    ts.isFunctionExpression(value) || ts.isArrowFunction(value)
+      ? moduleSingletonMembers(expr, target, info, checker, srcDir)
+      : null;
+  if (seat) {
+    const { members, file } = seat;
+    if (members.some((m) => m.name === propNameExpr.text && !m.internal)) return;
+    members.push({
       name: propNameExpr.text,
       visibility: "public",
       params: paramsOfDescriptorValue(value, checker),
       line,
-      file: moduleInfo.file,
+      file,
       isStatic: true,
     });
     return;
@@ -3580,7 +3588,11 @@ function isNamespaceSeat(expr: ts.Expression, checker: ts.TypeChecker): boolean 
   while (ts.isPropertyAccessExpression(e)) e = unwrapTsExpression(e.expression);
   if (!ts.isIdentifier(e)) return false;
   const decl = resolvedDeclaration(e, checker);
-  if (!decl || !ts.isVariableDeclaration(decl) || !decl.initializer) return false;
+  return decl !== null && isObjectLiteralConst(decl);
+}
+
+function isObjectLiteralConst(decl: ts.Declaration): boolean {
+  if (!ts.isVariableDeclaration(decl) || !decl.initializer) return false;
   let init: ts.Expression = decl.initializer;
   while (
     ts.isAsExpression(init) ||

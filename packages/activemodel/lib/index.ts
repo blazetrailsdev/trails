@@ -1,3 +1,4 @@
+import "./active-model.js";
 export { Access } from "./access.js";
 export { ActiveModel } from "./namespaces.js";
 export { Model } from "./model.js";

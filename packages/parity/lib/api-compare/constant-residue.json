@@ -345,10 +345,11 @@
     }
   },
   "activemodel": {
-    "rows": 105,
+    "rows": 106,
     "excluded": [],
     "unwalked": [
       "gem-version.ts::VERSION",
+      "namespaces.ts::Serializers",
       "type.ts::Type",
       "type/serialize-cast-value.ts::SerializeCastValue"
     ],

@@ -41,6 +41,7 @@
     "!dist/**/*.d.ts.map"
   ],
   "sideEffects": [
+    "./dist/active-model.js",
     "./dist/attribute-methods.js",
     "./dist/attribute-mutation-tracker.js",
     "./dist/attribute-registration.js",

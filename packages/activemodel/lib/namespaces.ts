@@ -58,12 +58,3 @@ Serializers.eagerAutoload(() => {
   Serializers.autoload("JSON");
 });
 ActiveModel.Serializers = Serializers;
-
-Object.defineProperty(ActiveModel, "eagerLoadBang", {
-  value: async function eagerLoadBang(this: typeof ActiveModel): Promise<void> {
-    await Autoload.eagerLoadBang.call(this);
-    await Serializers.eagerLoadBang();
-  },
-  writable: true,
-  configurable: true,
-});
