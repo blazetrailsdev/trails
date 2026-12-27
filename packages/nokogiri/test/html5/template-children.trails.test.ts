@@ -7,5 +7,6 @@ describe("HTML5 template children", () => {
     const template = fragment.at("template")!;
     expect(template.children.map((child) => child.name)).toEqual(["p", "text", "b"]);
     expect(template.elementChildren.map((child) => child.name)).toEqual(["p", "b"]);
+    expect(template.children.first()!.parent).toBe(template);
   });
 });

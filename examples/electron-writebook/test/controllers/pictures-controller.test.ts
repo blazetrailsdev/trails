@@ -37,7 +37,7 @@ describe("PicturesControllerTest", () => {
     t.assertResponse(":no_content");
 
     const updatedPicture = (await Picture.last()) as Picture;
-    expect(await updatedPicture.title()).toBe("New picture");
+    expect(await updatedPicture.title).toBe("New picture");
     expect(await filenameOf(updatedPicture)).toBe("white-rabbit.webp");
   });
 

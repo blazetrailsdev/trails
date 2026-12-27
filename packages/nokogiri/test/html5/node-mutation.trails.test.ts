@@ -1,6 +1,5 @@
 import { block } from "@blazetrails/ruby-compat/hash";
 import { describe, expect, it } from "vitest";
-import { XmlTreeNode } from "libxml2-wasm";
 import { HTML5, SaveOptions, XML } from "../../lib/index.js";
 import type { Attr } from "../../lib/xml/attr.js";
 
@@ -151,7 +150,7 @@ describe("HTML5 node mutation", () => {
     const div = DocumentFragment.parse('<div class="a"></div>').atCss("div")!;
     const attr = div.attributeNodes[0] as unknown as Attr;
     const copy = attr.dup();
-    expect(copy._parent).toBeNull();
+    expect(copy.parent).toBeNull();
     copy.value = "b";
     copy.remove();
     expect(div.get("class")).toBe("a");
@@ -175,13 +174,11 @@ describe("HTML5::DocumentFragment elements and is_a?", () => {
 });
 
 describe("HTML5 nodes share the XML::Node chain", () => {
-  it("is an XML::Node and its fragment holds a parse5 tree", () => {
+  it("is an XML::Node, as its fragment is", () => {
     const fragment = DocumentFragment.parse("<p>hi</p>");
     expect(fragment).toBeInstanceOf(XML.DocumentFragment);
     expect(fragment).toBeInstanceOf(XML.Node);
     expect(fragment.children.toA()[0]).toBeInstanceOf(XML.Node);
-    expect(fragment._node.nodeName).toBe("#document-fragment");
-    expect(fragment._node).not.toBeInstanceOf(XmlTreeNode);
   });
 
   it("builds an HTML5 fragment in the context of an HTML5 node", () => {

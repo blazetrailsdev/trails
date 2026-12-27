@@ -4,14 +4,14 @@ import type { NumericHelpers, Options, Pagy } from "../../pagy.js";
 
 export function seriesNavJs(
   this: Pagy & NumericHelpers,
-  style: string | Options | null = null,
+  style: string | false | Options | null = null,
   options: Options = {},
 ): string {
-  if (style != null && typeof style !== "string") {
+  if (style != null && style !== false && typeof style !== "string") {
     options = style;
     style = null;
   }
-  if (style != null && style !== "pagy") {
+  if (style != null && style !== false && style !== "pagy") {
     return rbFSend(this, `${style}SeriesNavJs`, options) as string;
   }
 

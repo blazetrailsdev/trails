@@ -50,6 +50,7 @@ const ZERO_WITHOUT_A_ROW: ReadonlySet<string> = new Set([
   "returns-block-mark.json",
   "scoped-verdicts-mark.json",
   "unexported-mark.json",
+  "visibility-mark.json",
 ]);
 
 const FIXTURES = ":(exclude,glob)**/test/fixtures/**";

@@ -1,0 +1,8 @@
+<% contentFor("title", "Signed in on another device"); %>
+
+<h1>Signed in on another device</h1>
+<p>
+  As far as devise-security can tell, someone has just signed in to this account elsewhere. Your
+  next click ends this session, and signs out the other account types with it.
+</p>
+<p><%= linkTo("Back to the strict account", adminRootPath()) %></p>

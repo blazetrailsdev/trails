@@ -32,7 +32,7 @@ const PACKAGE_SCOPES: Record<string, readonly string[]> = {
   ],
 };
 
-function scopeMatches(scope: string | undefined, pkg: string | undefined): boolean {
+export function scopeMatches(scope: string | undefined, pkg: string | undefined): boolean {
   if (scope === undefined || pkg === undefined) return true;
   return (PACKAGE_SCOPES[scope] ?? [scope]).includes(pkg);
 }

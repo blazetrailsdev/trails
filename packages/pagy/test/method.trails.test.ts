@@ -188,7 +188,7 @@ describe("Pagy#nav_aria_label_attribute ||= over a stored false", () => {
   it("replaces false with the I18n default and keeps an empty string", () => {
     const pagy = new StubPagy({ last: 5 });
 
-    expect(pagy.navAriaLabelAttribute({ ariaLabel: false as never })).toBe('aria-label="Pages"');
+    expect(pagy.navAriaLabelAttribute({ ariaLabel: false })).toBe('aria-label="Pages"');
     expect(pagy.navAriaLabelAttribute({ ariaLabel: "" })).toBe('aria-label=""');
   });
 });

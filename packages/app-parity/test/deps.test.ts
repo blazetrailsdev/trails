@@ -2,8 +2,17 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-import { classifyGems, compareGems, loadGemRegistry, parseLockfile } from "../lib/deps.js";
+import { describe, expect, it, vi } from "vitest";
+import {
+  classifyGems,
+  compareGems,
+  gemItems,
+  loadGemRegistry,
+  parseLockfile,
+  reportGems,
+} from "../lib/deps.js";
+import { resolveLevels } from "../lib/levels.js";
+import { buildReport } from "../lib/report.js";
 
 const ROOT = path.join(import.meta.dirname, "../../..");
 const RAILS = path.join(import.meta.dirname, "fixtures/rails");
@@ -27,14 +36,14 @@ describe("deps", () => {
   it("classifies every gem, the direct ones first", async () => {
     const rows = await compareGems(RAILS);
     expect(rows.map((r) => [r.gem, r.direct, r.status])).toEqual([
-      ["billing", true, "unported"],
+      ["billing", true, "no port"],
       ["nokogiri", true, "ported"],
       ["puma", true, "not-needed"],
       ["rails", true, "framework"],
-      ["widget", true, "unported"],
+      ["widget", true, "no port"],
       ["nio4r", false, "not-needed"],
       ["racc", false, "ported"],
-      ["widget-core", false, "unported"],
+      ["widget-core", false, "no port"],
     ]);
   });
 
@@ -53,8 +62,39 @@ describe("deps", () => {
   it("keeps a direct dependency the lockfile resolved no spec for", () => {
     const lockfile = parseLockfile("DEPENDENCIES\n  toString\n");
     expect(classifyGems(lockfile, { ported: {}, notNeeded: {} })).toMatchObject([
-      { gem: "toString", version: null, direct: true, status: "unported" },
+      { gem: "toString", version: null, direct: true, status: "no port" },
     ]);
+  });
+
+  it("reads package scores, local packages and excluded gems", async () => {
+    const excluded = [{ file: "xml/sax.rb", reason: "no SAX" }];
+    const packages = {
+      "@blazetrails/nokogiri": { total: 10, missing: 2, excluded },
+      "@blazetrails/ruby-compat": { total: 5, missing: 0, excluded },
+    };
+    const exclude = ["billing", "racc"].map((gem) => ({ gem, reason: "internal" }));
+    const levels = resolveLevels({ gems: { localPackages: { widget: "deps" }, exclude } });
+    const app = { tsRoot: path.join(ROOT, "packages"), levels };
+    await expect(compareGems(RAILS, app)).rejects.toThrow("maps widget to deps, which has no");
+    app.levels.gems.localPackages = { widget: "rack" };
+    const rows = await compareGems(RAILS, app, { packages });
+    const status = Object.fromEntries(rows.map((r) => [r.gem, r.status]));
+    expect(status).toMatchObject({
+      billing: "not-needed",
+      nokogiri: "partial",
+      racc: "not-needed",
+    });
+    expect(status).toMatchObject({ widget: "ported (local)", "widget-core": "not-needed" });
+    const report = buildReport("app", levels, ["deps"], [gemItems(rows)]).levels.gems!;
+    expect(report).toMatchObject({ matched: 3, total: 4, excluded: 2, unused: [] });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    reportGems("app", rows, report, true);
+    const lines = log.mock.calls.map(([line]) => line as string);
+    log.mockRestore();
+    expect(lines).toContain("  not-needed: billing 0.1.0, internal, excluded");
+    expect(lines).toContain("  not-needed: racc 1.8.1, internal, transitive, excluded");
+    expect(lines[2]).toContain("partial: nokogiri 1.18.2, @blazetrails/nokogiri, 2 of 10 methods");
+    expect(lines[3]).toBe("      excluded by design: xml/sax.rb (no SAX)");
   });
 
   it("fails without a Gemfile.lock", async () => {
@@ -67,7 +107,7 @@ describe("deps", () => {
         " ",
       );
     const rows = classifyGems({ gems: new Map(), direct: new Set(gems) }, await loadGemRegistry());
-    expect(rows.filter((r) => r.status === "unported")).toEqual([]);
+    expect(rows.filter((r) => r.status === "no port")).toEqual([]);
   });
 
   it("has a current gem registry", () => {
@@ -92,7 +132,7 @@ describe("deps", () => {
     for (const gem of ported.split(" ")) {
       expect([gem, status[gem]]).toEqual([gem, "ported"]);
     }
-    expect(rows.filter((r) => r.status === "unported").map((r) => r.gem)).toEqual(["kredis"]);
+    expect(rows.filter((r) => r.status === "no port").map((r) => r.gem)).toEqual(["kredis"]);
     expect(rows.filter((r) => r.unpublished).map((r) => r.gem)).toEqual([
       "platform_agent",
       "surfguard",
@@ -101,7 +141,7 @@ describe("deps", () => {
 
   it.runIf(existsSync(WRITEBOOK))("covers Writebook's lockfile", async () => {
     const rows = await compareGems(WRITEBOOK);
-    expect(rows.filter((r) => r.direct && r.status === "unported")).toEqual([]);
+    expect(rows.filter((r) => r.direct && r.status === "no port")).toEqual([]);
     expect(rows.find((r) => r.gem === "rails")).toMatchObject({ status: "framework", drift: true });
   });
 });

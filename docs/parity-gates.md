@@ -181,6 +181,29 @@ cannot hold a boolean, against `packages/<pkg>/parity/predicate-kind-mark.json`.
 Only-shrink: the fix is the predicate, never the mark. Converged one?
 `pnpm parity:api:predicates:tighten`; there is no reseed.
 
+**Does Rails make the method private or protected?** Then so does the port:
+`private` / `protected` and `@internal`, or its module's private section
+(docs/porting/visibility.md).
+
+```bash
+pnpm parity:api:visibility   # the visibility ratchet (RFC 0423)
+```
+
+counts, per package, each Rails-private or protected method whose port is public
+and carries no `@internal`, against `packages/<pkg>/parity/visibility-mark.json`.
+Each TS declaration is held to the Ruby entity it mirrors, on its own half, with
+what that entity mixes in; a top-level function is held to every entity of the
+file, and counts only where all of them hide the name. `rails-private-jsdoc` reads
+the declarations ESLint shows it, so it misses a member of an object literal, a
+static beside a public instance method and a member another entity of the file
+publishes. TS visibility is erased at run time, so no runtime check, and no
+assertion inside `publicInstanceMethods`, can stand in for this compare-time one.
+An alias is not counted: the manifest does not record the visibility it takes from
+its target. Only-shrink: the fix is the modifier or tag, never the mark. Converged
+one? `pnpm parity:api:visibility:tighten`; there is no reseed. `--report` lists
+every row, and as advisory each Rails-public method whose port is `private` or
+`protected`.
+
 **Did you add or rename a `?` or `_` name?** Follow docs/porting/naming-shape.md
 § "A `?` or `_` in a name"; its gate is `pnpm parity:api:naming-shape`
 (`--list <pkg>` for the rows).

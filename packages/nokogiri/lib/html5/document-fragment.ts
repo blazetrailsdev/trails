@@ -1,4 +1,3 @@
-import type { DefaultTreeAdapterMap } from "parse5";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 
@@ -12,18 +11,11 @@ import type { SyntaxError } from "../xml/syntax-error.js";
 import { DocumentFragment as XmlDocumentFragment } from "../xml/document-fragment.js";
 import { HTML5 } from "../namespaces.js";
 
-type Parse5Parent = DefaultTreeAdapterMap["parentNode"];
-
 /** @ts-expect-error TS2417: docs/porting/override-arity.md, "Override signature on the static side". */
 export class DocumentFragment extends XmlDocumentFragment {
   declare document: Document;
   declare at: (...args: unknown[]) => Node | null;
   declare atCss: (...args: unknown[]) => Node | null;
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  declare readonly _node: Parse5Parent;
 
   quirksMode: number | null = null;
   #errors: SyntaxError[] = [];

@@ -1,12 +1,10 @@
 import { b } from "@blazetrails/ruby-compat/string/b";
-import { defaultTreeAdapter } from "parse5";
 
 import { XML, Nokogiri } from "../namespaces.js";
 
 import { Document } from "./document.js";
 import { Node, nokoXmlDocumentPinNode } from "./node.js";
 import { NodeSet } from "./node-set.js";
-import { isParse5Node } from "./node/parse5.js";
 import * as Searchable from "./searchable.js";
 import type { SearchableHost } from "./searchable.js";
 import { ParseOptions } from "./parse-options.js";
@@ -35,12 +33,7 @@ export class DocumentFragment extends Node {
     options: ParseOptions | number = ParseOptions.DEFAULT_XML,
     block?: (options: ParseOptions) => void,
   ) {
-    super(
-      isParse5Node(document._node)
-        ? defaultTreeAdapter.createDocumentFragment()
-        : nativeNew(document),
-      document,
-    );
+    super(nativeNew(document), document);
     (this.document as Document).decorate(this);
     if (context !== null && !(context instanceof Node)) {
       ({ context = null, options = options } = context);

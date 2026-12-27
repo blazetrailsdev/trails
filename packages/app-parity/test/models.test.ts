@@ -601,10 +601,7 @@ describe("the model macros of a port", () => {
     const rubyFiles = await extractRuby({ rubyRoot: WRITEBOOK, levels: resolveLevels() });
     const results = await compareModels({ tsRoot: PORT }, rubyFiles);
     const open = results.flatMap((r) => r.items).filter((i) => i.status !== "matched");
-    expect(open.map((i) => i.name)).toEqual([
-      "Leaf delegate searchable_content",
-      "Leafable delegate title",
-    ]);
+    expect(open.map((i) => i.name)).toEqual([]);
     expect(results.flatMap((r) => r.extra)).toEqual([]);
   });
 });

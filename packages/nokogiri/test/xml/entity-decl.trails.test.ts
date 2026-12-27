@@ -46,10 +46,10 @@ describe("Nokogiri::XML::Document#create_entity (trails)", () => {
     doc.dispose();
   });
 
-  it("raises instead of handing libxml2 a parse5 document", () => {
-    const doc = HTML5.Document.parse("<p>");
-    expect(() => doc.createEntity("foo")).toThrow("xmlAddDocEntity");
-    expect(() => new ProcessingInstruction(doc, "foo", "bar")).toThrow("xmlNewDocPI");
+  it("creates an entity and a processing instruction on an HTML5 document", () => {
+    const doc = HTML5.Document.parse("<!DOCTYPE html><p>");
+    expect(doc.createEntity("foo").name).toBe("foo");
+    expect(new ProcessingInstruction(doc, "foo", "bar").content).toBe("bar");
   });
 });
 
