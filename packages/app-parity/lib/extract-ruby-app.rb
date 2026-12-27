@@ -3,8 +3,7 @@
 # Lists, per Ruby file of a Rails application, the methods, scopes and filters
 # it defines, the params it permits and the tests it declares, for a model the
 # macros each class or module body calls, for a config file the settings it
-# assigns, for a spec file its examples and shared examples, and the calls a
-# schema.rb makes. Read by app-compare.ts
+# assigns, and the calls a schema.rb makes. Read by app-compare.ts
 # and scaffold.ts.
 #
 # Usage: ruby extract-ruby-app.rb '{"filters":[],"models":[]}' < {"<path>":["<level>","<source>"]}
@@ -528,10 +527,6 @@ class ConfigVisitor < Prism::Visitor
   end
 end
 
-# Reads an RSpec file as the examples it declares, each with the titles of the
-# groups around it, and the shared examples it defines. Neither is expanded into
-# the other here, since they are often in different files. A title that is not
-# written out is the code that gives it, as an interpolation.
 class SpecVisitor < Prism::Visitor
   GROUPS = %i[
     describe context feature example_group fdescribe fcontext ffeature xdescribe xcontext xfeature

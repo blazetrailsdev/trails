@@ -6,9 +6,17 @@ import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { compareGems, gemItems, reportGems, type GemResult } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
 import { jobItems, jobKind, linkMailerViews } from "./jobs.js";
-import { LEVELS, configuredGlobs, globOf, isSpec, isSurfaceDisabled } from "./levels.js";
-import { levelOf, roleOf } from "./levels.js";
-import type { Level, ResolvedLevels } from "./levels.js";
+import {
+  LEVELS,
+  configuredGlobs,
+  globOf,
+  isSpec,
+  isSurfaceDisabled,
+  levelOf,
+  roleOf,
+  type Level,
+  type ResolvedLevels,
+} from "./levels.js";
 import type { App } from "./load-config.js";
 import { compareModels } from "./models.js";
 import { ParityError } from "./parity-error.js";
