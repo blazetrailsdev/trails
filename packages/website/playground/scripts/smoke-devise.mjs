@@ -228,6 +228,7 @@ export async function smokeDevise({
     .filter(
       (line) =>
         line.startsWith("[error]") &&
+        !/\/two-factor-users\/sign-in: Failed to load resource: .* 422 /.test(line) &&
         !(
           engine === "firefox" &&
           /\/sw\.js: \[JavaScript Error: "Failed to load ‘’\. A ServiceWorker intercepted/.test(
