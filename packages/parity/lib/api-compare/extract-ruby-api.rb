@@ -4859,8 +4859,6 @@ class ApiExtractor
     skeleton_const_name(first)
   end
 
-  # `msg:<Class>:<fragments>`: the message a `raise` writes, as a JSON list of the text
-  # between its interpolations. A computed class or message has none.
   def raise_message(const, args)
     args = args[1] if args.is_a?(Array) && args[0] == :arg_paren
     list = args.is_a?(Array) && args[0] == :args_add_block ? args[1] : args
@@ -4889,7 +4887,6 @@ class ApiExtractor
     "msg:#{const}:#{JSON.generate(fragments)}" unless fragments.empty?
   end
 
-  # A string expression's literal parts in order, nil for each interpolation.
   def message_parts(node)
     return unless node.is_a?(Array)
 

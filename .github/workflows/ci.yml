@@ -3115,8 +3115,8 @@ jobs:
           " $SCOPED_PACKAGES)
           echo "$units" > "$RUNNER_TEMP/scoped-units"
           if [ -n "$units" ]; then
-            # shellcheck disable=SC2046
-            pnpm exec parity comparison $(printf -- '--package %s ' $units)
+            packages=$(printf -- '--package %s ' $units)
+            pnpm exec parity comparison $packages
           fi
       - name: Parity stats
         if: ${{ !cancelled() }}

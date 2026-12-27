@@ -51,7 +51,6 @@ export interface Gate {
   trails?: true;
   /** A scoped-stack gate that reads the whole repository whatever the package. */
   repoWide?: true;
-  /** A scoped-stack gate that judges every package of the run in one process. */
   perRun?: true;
   always?: true;
   packages?: readonly string[];
@@ -452,7 +451,6 @@ export async function main(argv: string[]): Promise<number> {
   return code;
 }
 
-/** Runs `gates` over `pkgs`, or over the whole repository for none, and prints what failed. */
 async function runStack(
   gates: readonly Gate[],
   pkgs: readonly string[],

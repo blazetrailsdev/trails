@@ -40,7 +40,6 @@ function messageOf(token: string): { errorClass: string; message: string[] } | n
   return errorClass === undefined ? null : { errorClass, message: JSON.parse(json) as string[] };
 }
 
-/** `message` without what a port spells differently: casing, `rails`, and the `:`, `[` and `]` Ruby's `inspect` writes. */
 const folded = (message: readonly string[]): string =>
   message
     .map((text) => text.replace(/[_:[\]]/g, "").trim())

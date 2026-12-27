@@ -8646,10 +8646,6 @@ function extractSkeleton(node: ts.Node | undefined): string[] | undefined {
   return tokens.length === 0 ? undefined : tokens;
 }
 
-/**
- * extract-ruby-api.rb#raise_message for a `throw`, off each argument: a Ruby Symbol is text here.
- * `excSetupMessage(new X(m), cause)` and `rbMakeException(new X(), m)` are Ruby's `raise X, m`.
- */
 function thrownMessages(thrown: ts.Expression, more: readonly ts.Expression[] = []): string[] {
   if (
     ts.isCallExpression(thrown) &&
@@ -8669,7 +8665,6 @@ function thrownMessages(thrown: ts.Expression, more: readonly ts.Expression[] = 
   });
 }
 
-/** A string expression's literal parts in order, `null` for each interpolation. */
 function messageParts(node: ts.Expression): (string | null)[] | undefined {
   if (ts.isStringLiteralLike(node)) return [node.text];
   if (ts.isParenthesizedExpression(node)) return messageParts(node.expression);

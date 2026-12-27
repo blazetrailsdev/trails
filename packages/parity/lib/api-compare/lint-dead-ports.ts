@@ -557,7 +557,8 @@ const ofShape = (counts: Record<string, Partial<Counts>>, shape: Shape): Record<
 
 /**
  * Runs the gate. With several `--package`, each is judged on the manifests `parity comparison`
- * left it, over one parse of the source.
+ * left it, over one parse of the source. A scoped manifest lacks ancestors in other
+ * packages, so a mark is stale only whole.
  */
 export async function main(argv: string[]): Promise<number> {
   const scopes = scopesOf(argv);
@@ -572,7 +573,6 @@ export async function main(argv: string[]): Promise<number> {
   return code;
 }
 
-/** A scoped manifest lacks ancestors in other packages, so a mark is stale only whole. */
 async function judge(
   argv: string[],
   scope: string | null,
