@@ -95,7 +95,6 @@ import * as fs from "fs";
 import * as path from "path";
 import { execFileSync } from "child_process";
 import { fileURLToPath } from "url";
-import type { MethodInfo } from "@blazetrails/parity/types";
 import { rubyMethodToTs, rubyFileToTs, snakeToCamel } from "@blazetrails/parity/conventions";
 import {
   writeJsonManifest,
@@ -201,9 +200,6 @@ function emitRuntimePrivateMethods(files: Record<string, string[]>): void {
   fs.writeFileSync(RUNTIME_MODULE_PATH, formatted);
 }
 
-const documentedVisibility = (m: Pick<MethodInfo, "visibility" | "docVisibility">): string =>
-  m.docVisibility ?? m.visibility;
-
 /** Every committed bump-ledger row under `root`; none where no ledger file exists. */
 function ledgerRows(root: string): LedgerRow[] {
   return SOURCES.flatMap((s) => {
@@ -293,6 +289,10 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
     return 0;
   }
 
+  for (const { classes, modules } of Object.values<RubyPackage>(railsApi.packages))
+    for (const ent of [...Object.values(classes ?? {}), ...Object.values(modules ?? {})])
+      for (const m of [...(ent.instanceMethods ?? []), ...(ent.classMethods ?? [])])
+        m.visibility = m.docVisibility ?? m.visibility;
   const entityByFqn = indexEntities(railsApi.packages);
 
   interface Manifest {
@@ -398,17 +398,16 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
         const isClassMethodsHalf = hostName === "ClassMethods";
         for (const ent of instance) {
           for (const m of ent.instanceMethods ?? []) {
-            note(host.file, m.name, documentedVisibility(m));
-            if (ent === host && m.file && m.file !== host.file)
-              note(m.file, m.name, documentedVisibility(m));
+            note(host.file, m.name, m.visibility);
+            if (ent === host && m.file && m.file !== host.file) note(m.file, m.name, m.visibility);
             if (!isClassMethodsHalf) {
-              noteInstance(host.file, m.name, documentedVisibility(m));
-              noteEntityInstance(host.file, hostName, m.name, documentedVisibility(m));
+              noteInstance(host.file, m.name, m.visibility);
+              noteEntityInstance(host.file, hostName, m.name, m.visibility);
             }
           }
           if (ent !== host) {
             for (const m of ent.classMethods ?? []) {
-              if (m.included) note(host.file, m.name, documentedVisibility(m));
+              if (m.included) note(host.file, m.name, m.visibility);
             }
           }
         }
@@ -418,17 +417,15 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
         for (const ent of klass) {
           if (ent === host) {
             for (const m of ent.classMethods ?? []) {
-              note(host.file, m.name, documentedVisibility(m));
+              note(host.file, m.name, m.visibility);
               if (m.file && m.file !== host.file) {
-                if (documentedVisibility(m) !== "public") noteEntity(m.file, host.fqn);
-                note(m.file, m.name, documentedVisibility(m));
+                if (m.visibility !== "public") noteEntity(m.file, host.fqn);
+                note(m.file, m.name, m.visibility);
               }
             }
           } else {
-            for (const m of ent.instanceMethods ?? [])
-              note(host.file, m.name, documentedVisibility(m));
-            for (const m of ent.classMethods ?? [])
-              note(host.file, m.name, documentedVisibility(m));
+            for (const m of ent.instanceMethods ?? []) note(host.file, m.name, m.visibility);
+            for (const m of ent.classMethods ?? []) note(host.file, m.name, m.visibility);
           }
         }
       }

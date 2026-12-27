@@ -257,7 +257,7 @@ export class NamedBase extends GeneratorBase {
     return TopLevel.ENGINE_ROOT !== undefined && this.isNamespaced();
   }
 
-  protected static checkClassCollision(options: { prefix?: string; suffix?: string } = {}): void {
+  static checkClassCollision(options: { prefix?: string; suffix?: string } = {}): void {
     Object.defineProperty(this.prototype, "checkClassCollision", {
       value: function (this: NamedBase & { controllerClassName(): string }): void {
         const name =

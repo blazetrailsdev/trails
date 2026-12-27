@@ -25,6 +25,6 @@ export class HelperGenerator extends NamedBase {
 }
 
 Object.defineProperty(HelperGenerator, "name", { value: "Trails::Generators::HelperGenerator" });
-HelperGenerator["checkClassCollision"]({ suffix: "Helper" });
+HelperGenerator.checkClassCollision({ suffix: "Helper" });
 HelperGenerator.methodAdded("createHelperFiles");
 HelperGenerator.hookFor("testFramework");

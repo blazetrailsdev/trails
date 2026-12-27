@@ -3783,6 +3783,7 @@ describe("extractFromProgram — an unexported function's public seat", () => {
         function dump(): void {}
         function loose(): void {}
         const Guards = { guard };
+        const table = { loose };
         const ClassMethods = { load: dump };
         export const Core = defineModule({ lease }, Guards, { build });
       `,

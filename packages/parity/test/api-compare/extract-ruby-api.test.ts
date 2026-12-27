@@ -1981,6 +1981,38 @@ describe("Ruby extractor alias arity resolution", { timeout: RUBY_SUBPROCESS_TIM
     expect(r["Range#walk"].visibility).toBe("private");
   });
 
+  it("leaves a `def self.` under `private` public, and one of `class << self` private", () => {
+    const r = aliasParams({
+      "s.rb": `
+        class Disk
+          private
+          def self.resolve; end
+          class << self
+            private
+            def open; end
+          end
+        end
+      `,
+    });
+    expect(r["Disk#resolve"].visibility).toBe("public");
+    expect(r["Disk#open"].visibility).toBe("private");
+  });
+
+  it("gives an alias of a delegated ancestor method that method's visibility", () => {
+    const r = aliasParams({
+      "a.rb": `
+        class Base
+          delegate :size, to: :list
+          private :size
+        end
+        class Pool < Base
+          alias :length :size
+        end
+      `,
+    });
+    expect(r["Pool#length"].visibility).toBe("private");
+  });
+
   it("keeps Ruby's visibility beside the one `# :doc:` gives", () => {
     const r = aliasParams({
       "d.rb": `

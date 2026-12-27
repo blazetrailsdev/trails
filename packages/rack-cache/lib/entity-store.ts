@@ -228,8 +228,7 @@ export class Disk extends EntityStore {
     return this.storagePath(this.spread(key));
   }
 
-  /** @internal */
-  protected static async resolve(uri: { opaque: string | null; path: string }): Promise<Disk> {
+  static async resolve(uri: { opaque: string | null; path: string }): Promise<Disk> {
     const path = File.expandPath(uri.opaque ?? uri.path);
     return this.new(path);
   }

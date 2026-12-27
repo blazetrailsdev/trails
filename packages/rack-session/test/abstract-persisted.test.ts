@@ -74,7 +74,7 @@ describe("Rack::Session::Abstract::Persisted", () => {
   });
 
   it("#delete_session raises", async () => {
-    await expect(pers.deleteSession(null as never, null, null as never)).rejects.toThrow(Error);
+    await expect(pers["deleteSession"](null as never, null, null as never)).rejects.toThrow(Error);
   });
 
   describe("#security_matches?", () => {

@@ -4129,7 +4129,8 @@ function collectPublicSeats(sourceFile: ts.SourceFile): Set<string> {
   };
   for (const node of sourceFile.statements)
     if (ts.isVariableStatement(node))
-      for (const d of node.declarationList.declarations) read(d.initializer);
+      for (const d of node.declarationList.declarations)
+        if (/^[A-Z]\w*[a-z]/.test(d.name.getText())) read(d.initializer);
   for (const name of collectModuleSectionVisibility(sourceFile).keys()) seats.delete(name);
   return seats;
 }

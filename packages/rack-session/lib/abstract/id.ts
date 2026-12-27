@@ -190,7 +190,7 @@ export class SessionHash implements PersistedSession {
 
   async destroy(): Promise<void> {
     this.clear();
-    this.setId(await this._store!.deleteSession(this.req!, this.id(), this.options()));
+    this.setId(await this._store!["deleteSession"](this.req!, this.id(), this.options()));
   }
 
   toHash(): Record<string, unknown> {
@@ -609,7 +609,7 @@ export class Persisted {
   }
 
   /** @internal */
-  async deleteSession(
+  protected async deleteSession(
     _req: PersistedRequest,
     _sid: unknown,
     _options: Record<string, unknown>,

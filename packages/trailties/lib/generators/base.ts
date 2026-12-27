@@ -153,7 +153,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
     this.strictArgsPositionBang();
   }
 
-  protected static addShebangOptionBang(): void {
+  static addShebangOptionBang(): void {
     this.classOption("ruby", {
       type: "string",
       aliases: "-r",
@@ -499,7 +499,6 @@ export abstract class Base extends (Group as unknown as (abstract new (
     if (await File.isExistAsync(path)) return path;
   }
 
-  /** @internal */
   static hooks(): Record<string, [string | undefined, string | undefined]> {
     if (!Object.hasOwn(this, "_hooks") || this._hooks == null) {
       this._hooks = this.fromSuperclass("hooks", {}) as Record<
@@ -510,7 +509,6 @@ export abstract class Base extends (Group as unknown as (abstract new (
     return this._hooks;
   }
 
-  /** @internal */
   static async prepareForInvocation(name: string | null, value: unknown): Promise<unknown> {
     const thorPrepareForInvocation = super.prepareForInvocation.bind(this);
     if (typeof value !== "string") return thorPrepareForInvocation(name, value);

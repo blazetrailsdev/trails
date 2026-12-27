@@ -245,7 +245,6 @@ export const Mail: MailConstants = {
     return Mail._deliveryInterceptors;
   },
 
-  /** @internal */
   randomTag(): string {
     const t = Time.now();
     return sprintf(

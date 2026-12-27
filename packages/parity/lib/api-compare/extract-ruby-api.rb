@@ -1193,7 +1193,6 @@ class ApiExtractor
     end
 
     params = extract_params(find_params_defs(node), method(:string_opener_at))
-    vis = current_visibility
 
     fqn = current_fqn
     target = @classes[fqn] || @modules[fqn]
@@ -1201,12 +1200,11 @@ class ApiExtractor
 
     method_info = {
       name: name,
-      visibility: vis.to_s,
+      visibility: "public",
       params: params,
       file: @current_file,
       line: @current_line,
     }
-    method_info[:docVisibility] = "public" if vis != :public && @current_doc_lines&.include?(@current_line)
     collect_assigned_ivars(node[5], target[:classIvars] ||= Set.new)
     old_in_defs = @in_defs
     begin
@@ -2198,7 +2196,12 @@ class ApiExtractor
             next unless m[:notes] == "alias" && m[:alias_target]
             next if m[:aliasResolved]
             tgt = by_name[m[:alias_target]]
-            next unless tgt && tgt[:params]
+            next unless tgt
+            if m[:alias_inherits_visibility] && m[:visibility] != tgt[:visibility]
+              m[:visibility] = tgt[:visibility]
+              changed = true
+            end
+            next unless tgt[:params]
             # A target that is ITSELF an as-yet-unresolved alias carries a
             # placeholder, not its real arity — wait for a later pass to fill it.
             next if tgt[:notes] == "alias" && !tgt[:aliasResolved]
@@ -2211,7 +2214,6 @@ class ApiExtractor
             # which is exactly what it is.
             next if tgt[:notes] == "delegate"
             m[:params] = tgt[:params].map(&:dup)
-            m[:visibility] = tgt[:visibility] if m[:alias_inherits_visibility]
             # Records that the target WAS found, even when it legitimately takes
             # no arguments. Without this flag an alias to a zero-arg method is
             # shape-identical to one whose target was never found, and consumers

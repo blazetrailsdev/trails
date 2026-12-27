@@ -127,6 +127,18 @@ describe("parity:api:visibility", () => {
     expect(names(tsPool({ instanceMethods: [m("lease")] }), both)).toEqual([]);
   });
 
+  it("passes a setter under a public writer, and a name its `_name` twin ports", () => {
+    const instanceMethods = [m("lease", "private"), m("lease="), m("query", "private")];
+    const both = manifest("ruby", pool({ instanceMethods }));
+    const setter = m("lease", "public", { writer: true });
+    const _query = m("_query", "private", { missingRailsNames: ["query"] });
+    expect(names(tsPool({ instanceMethods: [setter, m("query"), _query] }), both)).toEqual([]);
+    expect(names(tsPool({ instanceMethods: [m("lease"), m("query")] }), both)).toEqual([
+      "Pool.lease",
+      "Pool.query",
+    ]);
+  });
+
   it("holds a top-level function to every entity of its file", () => {
     const fns = { "pool.ts": [m("buildLease")] };
     const ts = manifest("ts", {}, {}, fns);

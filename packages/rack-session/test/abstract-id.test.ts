@@ -63,7 +63,7 @@ describe("Rack::Session::Abstract::ID", () => {
       options: unknown,
     ) => [env, sid, options];
     const req = new Request({});
-    expect(await id.deleteSession(req as unknown as PersistedRequest, 1, 2 as never)).toEqual([
+    expect(await id["deleteSession"](req as unknown as PersistedRequest, 1, 2 as never)).toEqual([
       {},
       1,
       2,
