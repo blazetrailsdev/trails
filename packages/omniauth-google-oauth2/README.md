@@ -59,7 +59,7 @@ The other options:
 | `authorizedClientIds`         | `[]`                   | Other client IDs whose tokens to accept, such as those of the app's mobile clients                                                        |
 | `imageSize`                   |                        | The size of the profile picture: a number, or `{ width, height }`                                                                         |
 | `imageAspectRatio`            |                        | `square` or `smart`                                                                                                                       |
-| `skipJwt`                     | `false`                | `true` leaves `extra.idInfo` out.                                                                                                         |
+| `skipJwt`                     | `false`                | `true` leaves `extra.idInfo` out. A caller's ID token is verified all the same                                                            |
 | `jwtLeeway`                   | `60`                   | The clock difference to allow, in seconds, when checking an ID token                                                                      |
 
 The options of `@blazetrails/omniauth-oauth2`, such as `pkce`, work too.
@@ -67,7 +67,8 @@ The options of `@blazetrails/omniauth-oauth2`, such as `pkce`, work too.
 ### Limiting by domain
 
 `hd` in the authorize request is only a hint, so the callback checks the user's
-domain again. A user of another domain, or of none, fails with `invalid-hd`.
+domain again. A user of another domain, or of none, fails with
+`invalid-credentials`, and `env["omniauth.error"].error` is `invalid-hd`.
 `null` in the array lets in a user with no domain. `*` makes Google offer only
 Workspace accounts, but the callback then accepts every user, as the gem does:
 check `extra.rawInfo.hd` in the app if that matters.
@@ -79,13 +80,18 @@ form parameters or as a JSON body:
 
 - `code`, with an optional `redirect_uri`. An AJAX request or a JSON body uses
   `postmessage` when it gives none.
-- `access_token`. Google must say that the access
-  token was issued to `clientId` or to one of `authorizedClientIds`. An
-  `id_token`, a `refresh_token` or an expiry is ignored.
+- `access_token`, with an optional `id_token`. Google must say that the access
+  token was issued to `clientId` or to one of `authorizedClientIds`. The ID token
+  is kept only when Google signed it, its claims are valid, and it is for the same
+  user as the access token. Otherwise it is dropped with a warning and the sign-in
+  goes on without it. A `refresh_token` or an expiry is ignored.
 
 There is no `state` in these requests, so they need `providerIgnoresState: true`.
 That turns off the CSRF check of the browser sign-in too, so mount a second
 strategy for them, under its own `name`, and protect its callback in the app.
+
+Google's signing keys are cached for an hour, for the whole process.
+`await GoogleOauth2.resetJwksCacheBang()` clears them.
 
 ## Auth hash
 

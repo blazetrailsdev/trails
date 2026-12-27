@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
-import { DecodeError, JWT } from "@blazetrails/jwt";
+import { DecodeError, JWK, JWT } from "@blazetrails/jwt";
 import { OAuth2 as TopLevelOAuth2 } from "@blazetrails/oauth2";
 import { Builder as OmniAuthBuilder, OmniAuth, Strategies } from "@blazetrails/omniauth";
 import { Builder, type RackApp } from "@blazetrails/rack";
 import { Cookie } from "@blazetrails/rack-session";
 import { Session } from "@blazetrails/rack-test";
 import { Warning } from "@blazetrails/ruby-compat/kernel-warn";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { useProvider } from "../../../../omniauth-oauth2/test/support/provider.js";
@@ -20,6 +21,7 @@ type ConnectionBuild = NonNullable<
 const TOKEN = "/token";
 const USERINFO = "/oauth2/v3/userinfo";
 const TOKENINFO = "/oauth2/v3/tokeninfo";
+const CERTS = "/oauth2/v3/certs";
 
 const now = () => Math.floor(Date.now() / 1000);
 const profile = {
@@ -44,6 +46,10 @@ const claims = (overrides: Params = {}): Params =>
     }).filter(([, v]) => v !== undefined),
   );
 
+const signingKey = OpenSSL.PKey.RSA.generate(2048);
+const sign = (payload: Params, key: unknown = signingKey, alg = "RS256", kid = "current") =>
+  JWT.encode(payload, key, alg, { kid });
+
 describe("OmniAuth::Strategies::GoogleOauth2", () => {
   const provider = useProvider({
     tokenPath: TOKEN,
@@ -51,6 +57,7 @@ describe("OmniAuth::Strategies::GoogleOauth2", () => {
     userInfo: { [USERINFO]: { body: profile } },
     unauthenticated: {
       [TOKENINFO]: { body: { aud: "key", scope: "email profile" } },
+      [CERTS]: { body: { keys: [JWK.new(signingKey, { kid: "current" }).export()] } },
     },
   });
 
@@ -119,14 +126,16 @@ describe("OmniAuth::Strategies::GoogleOauth2", () => {
   let warn: Mock;
   const warnings = () => warn.mock.calls.map(([line]) => (line as string).replace(/\n$/, ""));
 
-  beforeEach(() => {
+  beforeEach(async () => {
     validationPhase = OmniAuth.config().requestValidationPhase();
     OmniAuth.config().setRequestValidationPhase(null);
     warn = vi.spyOn(Warning, "warn").mockReturnValue(null as never);
+    await GoogleOauth2.resetJwksCacheBang();
   });
 
   afterEach(() => {
     OmniAuth.config().setRequestValidationPhase(validationPhase as never);
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -458,4 +467,168 @@ describe("OmniAuth::Strategies::GoogleOauth2", () => {
       expect(error(session)!.error).toBe("invalid-hd");
     });
   });
+
+  describe("a caller's ID token", () => {
+    const post = async (idToken: string, options: Params = {}, session = mobile(options)) => {
+      await postJson(session, { access_token: "tok", id_token: idToken });
+      return response(session).auth;
+    };
+    const mobile = (options: Params = {}) => mount({ providerIgnoresState: true, ...options });
+    const expectDiscarded = (auth: Record<string, Params>) => {
+      expect(auth.uid).toBe("12345");
+      expect(auth.extra).toEqual({ rawInfo: profile });
+      expect(warnings()).toHaveLength(1);
+      expect(warnings()[0]).toMatch(/^\P{Cc}{1,280}$/u);
+    };
+
+    it("reaches the auth hash when Google signed it for this user", async () => {
+      const idToken = sign(claims());
+      expect((await post(idToken)).extra).toEqual({
+        idToken,
+        idInfo: JWT.decode(idToken, null, false)[0],
+        rawInfo: profile,
+      });
+      expect(provider.requestsTo(USERINFO)).toHaveLength(1);
+      expect(warnings()).toEqual([]);
+    });
+
+    it("accepts a matching at_hash without asking for the user", async () => {
+      const at_hash = createHash("sha256").update("tok").digest().subarray(0, 16);
+      const strategy = new GoogleOauth2(null, "key", "secret", {
+        clientOptions: { connectionBuild },
+      });
+      const idToken = sign(claims({ at_hash: at_hash.toString("base64url") }));
+      const { verifiedIdToken } = strategy as unknown as {
+        verifiedIdToken(rawIdToken: string, accessToken: string): Promise<unknown>;
+      };
+      expect(await verifiedIdToken.call(strategy, idToken, "tok")).toBe(idToken);
+      expect(provider.requestsTo(USERINFO)).toEqual([]);
+    });
+
+    const stranger = OpenSSL.PKey.RSA.generate(2048);
+
+    it.each<[string, () => string]>([
+      ["not signed", () => sign(claims(), null, "none")],
+      ["signed by another key", () => sign(claims(), stranger)],
+      ["signed by a key Google does not publish", () => sign(claims(), stranger, "RS256", "new")],
+      ["signed with HS256", () => sign(claims(), "guessed", "HS256")],
+      [
+        "signed with Google's public key as an HMAC secret",
+        () => sign(claims(), signingKey.publicKey.toPem(), "HS256"),
+      ],
+      ["signed with RS512", () => sign(claims(), signingKey, "RS512")],
+      ["altered after signing", () => alter(sign(claims()))],
+      ["not a JWT", () => "not-a-jwt"],
+      ["for another audience", () => sign(claims({ aud: "other" }))],
+      ["from another issuer", () => sign(claims({ iss: "https://evil.example" }))],
+      ["expired", () => sign(claims({ exp: now() - 120 }))],
+      ["not yet valid", () => sign(claims({ nbf: now() + 600 }))],
+      ["missing iss", () => sign(claims({ iss: undefined }))],
+      ["missing aud", () => sign(claims({ aud: undefined }))],
+      ["missing exp", () => sign(claims({ exp: undefined }))],
+      ["missing sub", () => sign(claims({ sub: undefined }))],
+      ["for another user", () => sign(claims({ sub: "victim" }))],
+      ["for another user, with a stale at_hash", () => sign(claims({ sub: "v", at_hash: "x" }))],
+      [
+        "with a hostile kid",
+        () => sign(claims(), signingKey, "RS256", `a\r\nFORGED${"x".repeat(5000)}`),
+      ],
+    ])("is discarded when it is %s", async (_name, idToken) => {
+      expectDiscarded(await post(idToken()));
+    });
+
+    it("is discarded for another user with skipInfo and skipJwt on", async () => {
+      const auth = await post(sign(claims({ sub: "victim" })), { skipInfo: true, skipJwt: true });
+      expect(auth.extra ?? {}).toEqual({});
+      expect(warnings()).toHaveLength(1);
+    });
+
+    it("never gives way to a forged one in the form parameters", async () => {
+      const session = mobile();
+      await session.post("/auth/google_oauth2/callback", {
+        access_token: "tok",
+        id_token: sign(claims({ email: "victim@example.com" }), stranger),
+      });
+      expectDiscarded(response(session).auth);
+    });
+
+    it.each<[string, () => void]>([
+      ["fail", () => (provider.unauthenticated[CERTS] = { status: 500, body: "" })],
+      ["are not an object", () => (provider.unauthenticated[CERTS] = { body: "[1]" })],
+      ["have no keys array", () => (provider.unauthenticated[CERTS] = { body: '{"keys":"x"}' })],
+      ["are empty", () => (provider.unauthenticated[CERTS] = { body: '{"keys":[]}' })],
+    ])("is discarded when Google's keys %s", async (_name, arrange) => {
+      arrange();
+      expectDiscarded(await post(sign(claims())));
+    });
+
+    it("is discarded when the user-info request fails", async () => {
+      let failed = false;
+      provider.userInfo[USERINFO] = () => {
+        if (failed) return { body: profile };
+        failed = true;
+        return { status: 503, body: "" };
+      };
+      expectDiscarded(await post(sign(claims())));
+      expect(failed).toBe(true);
+    });
+
+    it("shares one key request between concurrent sign-ins", async () => {
+      const auths = await Promise.all([1, 2, 3, 4, 5].map(() => post(sign(claims()))));
+      for (const { extra } of auths) expect(extra).toHaveProperty("idToken");
+      expect(provider.requestsTo(CERTS)).toHaveLength(1);
+    });
+
+    it("asks for the keys again at most once a minute, whatever kid it names", async () => {
+      vi.useFakeTimers({ toFake: ["Date", "performance"] });
+      const certs = () => provider.requestsTo(CERTS).length;
+      const unknown = () => post(sign(claims(), stranger, "RS256", SecureRandom.hex(8)));
+      await post(sign(claims()));
+      expect(certs()).toBe(1);
+      for (let i = 0; i < 5; i++) await unknown();
+      expect(certs()).toBe(2);
+      vi.advanceTimersByTime(GoogleOauth2.JWKS_RETRY_INTERVAL * 1000);
+      await unknown();
+      expect(certs()).toBe(3);
+    });
+
+    it("uses a key that Google published after the last request", async () => {
+      await post(sign(claims()));
+      const keys = [JWK.new(stranger, { kid: "rotated" }).export()];
+      provider.unauthenticated[CERTS] = { body: { keys } };
+      expect((await post(sign(claims(), stranger, "RS256", "rotated"))).extra).toHaveProperty(
+        "idToken",
+      );
+    });
+
+    it("keeps using the last keys through an outage", async () => {
+      vi.useFakeTimers({ toFake: ["Date", "performance"] });
+      await post(sign(claims()));
+      provider.unauthenticated[CERTS] = { status: 500, body: "" };
+      vi.advanceTimersByTime(GoogleOauth2.JWKS_CACHE_TTL * 1000);
+      for (let i = 0; i < 3; i++) {
+        expect((await post(sign(claims()))).extra).toHaveProperty("idToken");
+      }
+      expect(provider.requestsTo(CERTS)).toHaveLength(2);
+    });
+
+    it("backs off for a minute when there are no keys to use", async () => {
+      vi.useFakeTimers({ toFake: ["Date", "performance"] });
+      const published = provider.unauthenticated[CERTS];
+      provider.unauthenticated[CERTS] = { status: 500, body: "" };
+      for (let i = 0; i < 3; i++) {
+        expect((await post(sign(claims()))).extra).not.toHaveProperty("idToken");
+      }
+      expect(provider.requestsTo(CERTS)).toHaveLength(1);
+      provider.unauthenticated[CERTS] = published;
+      vi.advanceTimersByTime(GoogleOauth2.JWKS_RETRY_INTERVAL * 1000);
+      expect((await post(sign(claims()))).extra).toHaveProperty("idToken");
+    });
+  });
 });
+
+function alter(token: string): string {
+  const [header, , signature] = token.split(".");
+  const payload = Buffer.from(JSON.stringify(claims({ email: "victim@example.com" })));
+  return [header, payload.toString("base64url"), signature].join(".");
+}

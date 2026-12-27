@@ -1,13 +1,22 @@
 import type {} from "@blazetrails/vitest-matchers";
-import { JWT, InvalidAudError, InvalidIssuerError, MissingRequiredClaim } from "@blazetrails/jwt";
+import {
+  JWK,
+  JWT,
+  InvalidAudError,
+  InvalidIssuerError,
+  MissingRequiredClaim,
+} from "@blazetrails/jwt";
 import { OAuth2 as TopLevelOAuth2 } from "@blazetrails/oauth2";
 import { OmniAuth } from "@blazetrails/omniauth";
 import { CallbackError } from "@blazetrails/omniauth-oauth2";
+import { Warning } from "@blazetrails/ruby-compat/kernel-warn";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { SocketError } from "@blazetrails/ruby-compat/socket";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { GoogleOauth2 } from "../../../lib/omniauth-google-oauth2.js";
-import { connectionBuild, json, stubClient } from "../../helper.js";
+import { connectionBuild, json, stubClient, type Reply } from "../../helper.js";
 
 type Params = Record<string, unknown>;
 type AccessToken = NonNullable<GoogleOauth2["accessToken"]>;
@@ -18,6 +27,7 @@ interface Internals {
   rawInfo: () => Promise<Params>;
   stripUnnecessaryQueryParameters(query: string | null): string | null;
   tokenInfo(accessToken: string): Promise<Params>;
+  userinfoFor(accessToken: string): Promise<Params>;
   verifyHd(accessToken: AccessToken): Promise<boolean>;
   verifyToken(accessToken: string | null): Promise<boolean>;
 }
@@ -54,8 +64,9 @@ describe("OmniAuth::Strategies::GoogleOauth2", () => {
     (subject.options.clientOptions as Params).connectionBuild = connectionBuild(stubs);
   };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     OmniAuth.config().testMode = true;
+    await GoogleOauth2.resetJwksCacheBang();
     stubRequest();
     build();
   });
@@ -1041,6 +1052,7 @@ describe("OmniAuth::Strategies::GoogleOauth2", () => {
       });
       const verifyToken = vi.spyOn(internals(subject), "verifyToken").mockResolvedValue(true);
       client = vi.spyOn(internals(subject), "client").mockReturnValue(oauthClient);
+      vi.spyOn(Warning, "warn").mockReturnValue(null as never);
 
       const token = await subject.buildAccessToken();
       expect(verifyToken).toHaveBeenCalledWith("valid_access_token");
@@ -1093,6 +1105,7 @@ describe("OmniAuth::Strategies::GoogleOauth2", () => {
       const oauthClient = stubClient({ "GET /oauth2/v3/userinfo": () => json({ sub: "12345" }) });
       stubRequest({ contentType: "application/json", body });
       client = vi.spyOn(internals(subject), "client").mockReturnValue(oauthClient);
+      vi.spyOn(Warning, "warn").mockReturnValue(null as never);
       const verifyToken = vi.spyOn(internals(subject), "verifyToken").mockResolvedValue(true);
 
       const token = await subject.buildAccessToken();
@@ -1156,6 +1169,393 @@ describe("OmniAuth::Strategies::GoogleOauth2", () => {
         { redirect_uri: "redirect_uri_without_query_string" },
         {},
       );
+    });
+  });
+
+  describe("client-supplied id_token verification", () => {
+    const key = OpenSSL.PKey.RSA.generate(2048);
+    const jwksBody = JSON.stringify({
+      keys: [JWK.new(key, { kid: "test-key", use: "sig", alg: "RS256" }).export()],
+    });
+
+    let jwksStatus: number;
+    let jwksResponse: string;
+    let claims: Params;
+    let genuineIdToken: string;
+    let client: InstanceType<typeof Client>;
+    let warn: Mock;
+
+    const googleClient = (certs: () => Reply) =>
+      stubClient(
+        {
+          "GET /oauth2/v3/certs": certs,
+          "GET /oauth2/v3/userinfo": () => json({ sub: "12345" }),
+        },
+        "appid",
+        "secret",
+        { site: "https://www.googleapis.com" },
+      );
+
+    beforeEach(() => {
+      jwksStatus = 200;
+      jwksResponse = jwksBody;
+      claims = {
+        iss: "https://accounts.google.com",
+        aud: "appid",
+        sub: "12345",
+        email: "john@example.com",
+        email_verified: true,
+        exp: now() + 3600,
+        nbf: now() - 60,
+      };
+      genuineIdToken = signed(claims);
+      client = googleClient(() =>
+        jwksStatus === 200 ? json(jwksResponse) : [jwksStatus, {}, "upstream error"],
+      );
+      warn = vi.spyOn(Warning, "warn").mockReturnValue(null as never);
+    });
+
+    const signed = (payload: Params) => JWT.encode(payload, key, "RS256", { kid: "test-key" });
+
+    const buildToken = async (idToken: string): Promise<AccessToken> => {
+      stubRequest({
+        params: {
+          access_token: "valid_access_token",
+          id_token: idToken,
+          refresh_token: "forged_refresh_token",
+          expires_at: 123_456_789,
+        },
+      });
+      vi.spyOn(internals(subject), "verifyToken").mockResolvedValue(true);
+      vi.spyOn(internals(subject), "client").mockReturnValue(client);
+      return await subject.buildAccessToken();
+    };
+
+    it("keeps an id_token that Google actually signed", async () => {
+      expect((await buildToken(genuineIdToken)).aref("id_token")).toEqual(genuineIdToken);
+    });
+
+    it("exposes the verified claims as id_info", async () => {
+      subject.accessToken = await buildToken(genuineIdToken);
+      expect(((await subject.extra())["idInfo"] as Params)["email"]).toEqual("john@example.com");
+    });
+
+    it("decodes a caller-supplied id_token only once", async () => {
+      const decode = vi.spyOn(JWT, "decode");
+
+      subject.accessToken = await buildToken(genuineIdToken);
+      await subject.extra();
+
+      expect(decode).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not revalidate a caller-supplied id_token during extra processing", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const expiring = signed({ ...claims, exp: now() + 1 });
+        subject.accessToken = await buildToken(expiring);
+
+        vi.setSystemTime(Date.now() + 3_600_000);
+
+        expect((await subject.extra())["idInfo"]).toInclude({ sub: "12345" });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("keeps an id_token minted for an authorized client", async () => {
+      subject.options.authorizedClientIds = ["mobile-client"];
+      const authorized = signed({ ...claims, aud: "mobile-client" });
+
+      subject.accessToken = await buildToken(authorized);
+
+      expect(await subject.extra()).toInclude({
+        idToken: authorized,
+        idInfo: { ...claims, aud: "mobile-client" },
+      });
+    });
+
+    it("keeps an authorized-client id_token when JWT output is skipped", async () => {
+      subject.options.authorizedClientIds = ["mobile-client"];
+      subject.options.skipJwt = true;
+      const authorized = signed({ ...claims, aud: "mobile-client" });
+
+      subject.accessToken = await buildToken(authorized);
+
+      expect(await subject.extra()).toInclude({ idToken: authorized });
+      expect(await subject.extra()).not.toHaveKey("idInfo");
+    });
+
+    it("discards an unsigned id_token", async () => {
+      const forged = JWT.encode({ ...claims, email: "victim@example.com" }, null, "none", {
+        kid: "test-key",
+      });
+      expect((await buildToken(forged)).aref("id_token")).toBeNull();
+    });
+
+    it("discards an id_token signed with a symmetric algorithm", async () => {
+      const forged = JWT.encode(
+        { ...claims, email: "victim@example.com" },
+        "guessed-secret",
+        "HS256",
+        { kid: "test-key" },
+      );
+      expect((await buildToken(forged)).aref("id_token")).toBeNull();
+    });
+
+    it("discards an id_token signed with the public key as an HMAC secret", async () => {
+      const forged = JWT.encode(
+        { ...claims, email: "victim@example.com" },
+        key.publicKey.toPem(),
+        "HS256",
+        { kid: "test-key" },
+      );
+      expect((await buildToken(forged)).aref("id_token")).toBeNull();
+    });
+
+    for (const claim of GoogleOauth2.REQUIRED_ID_TOKEN_CLAIMS) {
+      it(`discards an id_token with no ${claim} claim`, async () => {
+        const incomplete = signed(
+          Object.fromEntries(Object.entries(claims).filter(([k]) => k !== claim)),
+        );
+        expect((await buildToken(incomplete)).aref("id_token")).toBeNull();
+      });
+    }
+
+    it("discards an id_token that is not yet valid", async () => {
+      const token = await buildToken(signed({ ...claims, nbf: now() + 3600 }));
+      expect(token.aref("id_token")).toBeNull();
+    });
+
+    it("discards an id_token signed by an unknown key", async () => {
+      const stranger = OpenSSL.PKey.RSA.generate(2048);
+      const forged = JWT.encode(claims, stranger, "RS256", { kid: "test-key" });
+      expect((await buildToken(forged)).aref("id_token")).toBeNull();
+    });
+
+    it("discards an id_token minted for another audience", async () => {
+      const token = await buildToken(signed({ ...claims, aud: "someone-elses-app" }));
+      expect(token.aref("id_token")).toBeNull();
+    });
+
+    it("discards an id_token from an untrusted issuer", async () => {
+      const token = await buildToken(signed({ ...claims, iss: "https://evil.example.com" }));
+      expect(token.aref("id_token")).toBeNull();
+    });
+
+    it("discards an expired id_token", async () => {
+      const token = await buildToken(signed({ ...claims, exp: now() - 3600 }));
+      expect(token.aref("id_token")).toBeNull();
+    });
+
+    it("keeps a hostile kid header to a single bounded log line", async () => {
+      const hostile = JWT.encode(claims, key, "RS256", {
+        kid: `evil\nFORGED LOG LINE\r\nAND ANOTHER${"x".repeat(500)}`,
+      });
+      await buildToken(hostile);
+
+      const warnings = warn.mock.calls.map(([line]) => (line as string).replace(/\n$/, ""));
+      expect(warnings.length).toEqual(1);
+      expect(warnings[0]).not.toInclude("\n", "\r");
+      expect(warnings[0].length).toBeLessThanOrEqual(GoogleOauth2.LOG_MESSAGE_LIMIT + 80);
+    });
+
+    it("refetches the key set when a token names a key it does not hold", async () => {
+      let fetches = 0;
+      client = googleClient(() => {
+        fetches += 1;
+        return json(jwksBody);
+      });
+
+      await buildToken(JWT.encode(claims, key, "RS256", { kid: "rotated-key" }));
+
+      expect(fetches).toEqual(2);
+    });
+
+    it("still discards request-supplied refresh_token and expiry", async () => {
+      const token = await buildToken(genuineIdToken);
+      expect(token.refreshToken).toBeNull();
+      expect(token.expiresAt).toBeNull();
+    });
+
+    const atHashOfAccessToken = "CD6l-YB7vlH5uyYrxoiQtg";
+    const atHashOfOtherToken = "ThOh39PmYAiHJ-oJozGU7A";
+
+    it("keeps an id_token whose at_hash matches the access token", async () => {
+      const bound = signed({ ...claims, at_hash: atHashOfAccessToken });
+      expect((await buildToken(bound)).aref("id_token")).toEqual(bound);
+    });
+
+    it("accepts a matching at_hash on its own, without consulting userinfo", async () => {
+      const bound = signed({
+        ...claims,
+        sub: "a-different-subject",
+        at_hash: atHashOfAccessToken,
+      });
+      const userinfoFor = vi.spyOn(internals(subject), "userinfoFor");
+
+      expect((await buildToken(bound)).aref("id_token")).toEqual(bound);
+      expect(userinfoFor).not.toHaveBeenCalled();
+    });
+
+    it("keeps an id_token for the same user whose at_hash is stale", async () => {
+      const skewed = signed({ ...claims, at_hash: atHashOfOtherToken });
+      expect((await buildToken(skewed)).aref("id_token")).toEqual(skewed);
+    });
+
+    it("discards an id_token for a different user than the access token", async () => {
+      const impostor = signed({ ...claims, sub: "someone-else", at_hash: atHashOfOtherToken });
+      expect((await buildToken(impostor)).aref("id_token")).toBeNull();
+    });
+
+    it("discards an id_token for a different user even with no at_hash to check", async () => {
+      const impostor = signed({ ...claims, sub: "someone-else" });
+      expect(JWT.decode(impostor, null, false)[0]).not.toHaveKey("at_hash");
+      expect((await buildToken(impostor)).aref("id_token")).toBeNull();
+    });
+
+    it("keeps a genuine id_token that carries no at_hash", async () => {
+      expect(claims).not.toHaveKey("at_hash");
+      expect((await buildToken(genuineIdToken)).aref("id_token")).toEqual(genuineIdToken);
+    });
+
+    it("checks the subject even when skip_info is set", async () => {
+      build({ skipInfo: true });
+      const impostor = signed({ ...claims, sub: "someone-else" });
+      expect((await buildToken(impostor)).aref("id_token")).toBeNull();
+    });
+
+    it("discards the id_token when userinfo cannot be reached", async () => {
+      vi.spyOn(AccessToken.prototype, "get").mockRejectedValue(
+        new TopLevelOAuth2.Error({ error: "server_error" }),
+      );
+      await expect(buildToken(genuineIdToken)).resolves.not.toThrow();
+      expect((await buildToken(genuineIdToken)).aref("id_token")).toBeNull();
+    });
+
+    it("verifies id_tokens for subclassed strategies too", async () => {
+      build({}, class extends GoogleOauth2 {});
+
+      expect((await buildToken(genuineIdToken)).aref("id_token")).toEqual(genuineIdToken);
+    });
+
+    describe("when the key set cannot be fetched", () => {
+      beforeEach(() => {
+        jwksStatus = 500;
+      });
+
+      it("discards the id_token rather than raising", async () => {
+        await expect(buildToken(genuineIdToken)).resolves.not.toThrow();
+      });
+
+      it("does not fall back to trusting an unverified id_token", async () => {
+        expect((await buildToken(genuineIdToken)).aref("id_token")).toBeNull();
+      });
+
+      it("still returns a usable access token", async () => {
+        expect((await buildToken(genuineIdToken)).token).toEqual("valid_access_token");
+      });
+    });
+
+    for (const [label, malformed, reason] of [
+      ["a JSON array", "[1,2,3]", /not an object/],
+      ["a JSON scalar", "42", /not an object/],
+      ["an object with no keys entry", '{"nope":true}', /no keys array/],
+      ["an object whose keys entry is a string", '{"keys":"nope"}', /no keys array/],
+      ["a body that is not JSON at all", "<html>502 Bad Gateway</html>", /JSON::ParserError/],
+    ] as const) {
+      describe(`when the key set response is ${label}`, () => {
+        beforeEach(() => {
+          jwksResponse = malformed;
+        });
+
+        it("discards the id_token and reports why", async () => {
+          await expect(buildToken(genuineIdToken)).resolves.not.toThrow();
+          expect((await buildToken(genuineIdToken)).aref("id_token")).toBeNull();
+          expect(warn).toHaveBeenCalledWith(expect.stringMatching(reason), expect.anything());
+        });
+      });
+    }
+  });
+
+  describe("JWKS retrieval", () => {
+    it("refetches when a token names a key it does not hold", async () => {
+      const fetch = vi.fn(() => "key_set");
+      await GoogleOauth2.cachedJwks({}, fetch);
+      await GoogleOauth2.cachedJwks({ force: true }, fetch);
+
+      expect(fetch.mock.calls.length).toEqual(2);
+    });
+
+    it("throttles forced refetches so unknown kids cannot drive them", async () => {
+      const fetch = vi.fn(() => "key_set");
+      await GoogleOauth2.cachedJwks({}, fetch);
+      for (let i = 0; i < 10; i++) await GoogleOauth2.cachedJwks({ force: true }, fetch);
+
+      expect(fetch.mock.calls.length).toEqual(2);
+    });
+
+    describe("called on a subclass", () => {
+      const subclass = class extends GoogleOauth2 {};
+
+      it("shares the base class cache rather than keeping its own", async () => {
+        const fetched = await subclass.cachedJwks({}, () => "shared_key_set");
+
+        expect(fetched).toEqual("shared_key_set");
+        expect(GoogleOauth2._jwks).toEqual("shared_key_set");
+      });
+
+      it("clears the base class cache on reset", async () => {
+        await GoogleOauth2.cachedJwks({}, () => "shared_key_set");
+
+        await expect(subclass.resetJwksCacheBang()).resolves.not.toThrow();
+        expect(GoogleOauth2._jwks).toBeNull();
+      });
+    });
+
+    it("clears every piece of cached state on reset", async () => {
+      await GoogleOauth2.cachedJwks({}, () => "key_set");
+      await GoogleOauth2.resetJwksCacheBang();
+
+      for (const ivar of ["_jwks", "_jwksExpiresAt", "_jwksRetryAt", "_jwksForcedAt"] as const) {
+        expect(GoogleOauth2[ivar]).toBeNull();
+      }
+    });
+
+    it("backs off after a failed fetch even with nothing cached", async () => {
+      let attempts = 0;
+      for (let i = 0; i < 3; i++) {
+        await expect(
+          GoogleOauth2.cachedJwks({}, () => {
+            attempts += 1;
+            throw new GoogleOauth2.JwksUnavailable();
+          }),
+        ).rejects.toThrow(GoogleOauth2.JwksUnavailable);
+      }
+
+      expect(attempts).toEqual(1);
+    });
+
+    it("serves the stale key set and backs off when a refresh fails", async () => {
+      await GoogleOauth2.cachedJwks({}, () => "cached_key_set");
+      GoogleOauth2._jwksExpiresAt = now() - 1;
+
+      let attempts = 0;
+      const served = await GoogleOauth2.cachedJwks({}, () => {
+        attempts += 1;
+        throw new SocketError("key endpoint unreachable");
+      });
+
+      expect(served).toEqual("cached_key_set");
+      expect(attempts).toEqual(1);
+    });
+
+    it("raises rather than returning nothing when the first fetch fails", async () => {
+      await expect(
+        GoogleOauth2.cachedJwks({}, () => {
+          throw new SocketError("down at boot");
+        }),
+      ).rejects.toThrow(SocketError);
     });
   });
 

@@ -1,23 +1,36 @@
-import { JWT } from "@blazetrails/jwt";
+import { Time } from "@blazetrails/date";
+import { JWT, Set as JWKSet } from "@blazetrails/jwt";
 import { Claims } from "@blazetrails/jwt/claims.js";
 import { OAuth2 as TopLevelOAuth2 } from "@blazetrails/oauth2";
 import { Strategies } from "@blazetrails/omniauth";
 import type { Options } from "@blazetrails/omniauth/strategy.js";
 import { CallbackError, OAuth2 } from "@blazetrails/omniauth-oauth2";
 import type { Request } from "@blazetrails/rack";
-import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { pack, rbFArray } from "@blazetrails/ruby-compat/array";
+import { Exception } from "@blazetrails/ruby-compat/exception";
 import { Hash, deleteIf, hashAref, hashAset, merge } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { JSON } from "@blazetrails/ruby-compat/json";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
-import { rbObjAsString, rbObjRespondTo, rbProcCall, rtest } from "@blazetrails/ruby-compat/object";
+import { Mutex } from "@blazetrails/ruby-compat/mutex";
+import {
+  rbModToS,
+  rbObjAsString,
+  rbObjRespondTo,
+  rbProcCall,
+  rtest,
+} from "@blazetrails/ruby-compat/object";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { URI } from "@blazetrails/ruby-compat/uri";
 
 type AccessToken = NonNullable<OAuth2["accessToken"]>;
 type Params = Record<string, unknown>;
+
+export class JwksUnavailable extends StandardError {}
 
 export interface GoogleOauth2 {
   buildAccessToken(): Promise<AccessToken>;
@@ -32,6 +45,9 @@ export class GoogleOauth2 extends OAuth2 {
   static readonly BASE_SCOPES: readonly string[] = Object.freeze(["profile", "email", "openid"]);
   static readonly DEFAULT_SCOPE: string = "email,profile";
   static readonly USER_INFO_URL: string = "https://www.googleapis.com/oauth2/v3/userinfo";
+  static readonly JWKS_URL: string = "https://www.googleapis.com/oauth2/v3/certs";
+  static readonly JWKS_CACHE_TTL: number = 3600;
+  static readonly JWKS_RETRY_INTERVAL: number = 60;
   static readonly LOG_MESSAGE_LIMIT: number = 200;
   static readonly REQUIRED_ID_TOKEN_CLAIMS: readonly string[] = Object.freeze([
     "iss",
@@ -54,6 +70,19 @@ export class GoogleOauth2 extends OAuth2 {
     "device_id",
     "device_name",
   ];
+  static readonly JwksUnavailable: typeof JwksUnavailable = JwksUnavailable;
+
+  /** @internal */
+  static _jwksMutex: Mutex = new Mutex();
+  /** @internal */
+  static _jwks: unknown = null;
+  /** @internal */
+  static _jwksExpiresAt: number | null = null;
+  /** @internal */
+  static _jwksRetryAt: number | null = null;
+  /** @internal */
+  static _jwksForcedAt: number | null = null;
+
   /** @internal */
   _rawInfo?: Params | null;
   /** @internal */
@@ -62,6 +91,53 @@ export class GoogleOauth2 extends OAuth2 {
   _idTokenClaimsToken: unknown = null;
   /** @internal */
   _idTokenClaims: Params | null = null;
+
+  static async cachedJwks(
+    { force = false }: { force?: unknown } = {},
+    fetch: () => unknown,
+  ): Promise<unknown> {
+    if (this !== GoogleOauth2) return await GoogleOauth2.cachedJwks({ force }, fetch);
+
+    return await this._jwksMutex.synchronize(async () => {
+      const now = Time.now().toI();
+
+      force =
+        rtest(force) &&
+        (this._jwksForcedAt == null || now >= this._jwksForcedAt + this.JWKS_RETRY_INTERVAL);
+
+      if (force || this._jwks == null || now >= (this._jwksExpiresAt ?? 0)) {
+        if (this._jwks == null && now < (this._jwksRetryAt ?? 0)) {
+          throw new JwksUnavailable("within JWKS retry backoff");
+        }
+
+        if (force) this._jwksForcedAt = now;
+
+        try {
+          this._jwks = await fetch();
+          this._jwksExpiresAt = Time.now().toI() + this.JWKS_CACHE_TTL;
+        } catch (e) {
+          if (e instanceof Exception && !(e instanceof StandardError)) throw e;
+          const retryAt = Time.now().toI() + this.JWKS_RETRY_INTERVAL;
+          this._jwksRetryAt = retryAt;
+          if (this._jwks == null) throw e;
+
+          this._jwksExpiresAt = retryAt;
+        }
+      }
+      return this._jwks;
+    });
+  }
+
+  static async resetJwksCacheBang(): Promise<void> {
+    if (this !== GoogleOauth2) return await GoogleOauth2.resetJwksCacheBang();
+
+    await this._jwksMutex.synchronize(() => {
+      this._jwks = null;
+      this._jwksExpiresAt = null;
+      this._jwksRetryAt = null;
+      this._jwksForcedAt = null;
+    });
+  }
 
   static {
     this.option("name", "google_oauth2");
@@ -234,7 +310,7 @@ export class GoogleOauth2 extends OAuth2 {
     } else if (accessToken != null && (await this.verifyToken(accessToken))) {
       return TopLevelOAuth2.AccessToken.fromHash(
         this.client(),
-        await this.directTokenHash(accessToken),
+        await this.directTokenHash(accessToken, params["id_token"]),
       );
     } else if (/json/i.test(request.contentType ?? "")) {
       try {
@@ -255,7 +331,7 @@ export class GoogleOauth2 extends OAuth2 {
         } else if (await this.verifyToken(accessToken)) {
           return TopLevelOAuth2.AccessToken.fromHash(
             this.client(),
-            await this.directTokenHash(accessToken),
+            await this.directTokenHash(accessToken, body!["id_token"]),
           );
         }
       } catch (e) {
@@ -267,8 +343,103 @@ export class GoogleOauth2 extends OAuth2 {
   }
 
   /** @internal */
-  private async directTokenHash(accessToken: unknown): Promise<Params> {
-    return { access_token: accessToken };
+  private async directTokenHash(accessToken: unknown, rawIdToken: unknown): Promise<Params> {
+    const hash: Params = { access_token: accessToken };
+    const idToken = await this.verifiedIdToken(rawIdToken, accessToken);
+    if (idToken != null) hash["id_token"] = idToken;
+    return hash;
+  }
+
+  /** @internal */
+  private async verifiedIdToken(rawIdToken: unknown, accessToken: unknown): Promise<unknown> {
+    try {
+      this.clearIdTokenClaims();
+      if (this.isNilOrEmpty(rawIdToken)) return null;
+
+      const claims = (
+        await JWT.decode(rawIdToken, null, true, {
+          algorithms: ["RS256"],
+          jwks: (opts: { invalidate?: boolean }) => this.googleJwks({ force: opts.invalidate }),
+          requiredClaims: GoogleOauth2.REQUIRED_ID_TOKEN_CLAIMS,
+          iss: GoogleOauth2.ALLOWED_ISSUERS,
+          verifyIss: true,
+          aud: this.trustedClientIds(),
+          verifyAud: true,
+          verifyExpiration: true,
+          expLeeway: this.options.jwtLeeway,
+          verifyNotBefore: true,
+          nbfLeeway: this.options.jwtLeeway,
+        })
+      )[0] as Params;
+      if (!(await this.isSameUser(claims, accessToken))) return null;
+
+      this.cacheIdTokenClaims(rawIdToken, claims);
+      return rawIdToken;
+    } catch (e) {
+      if (e instanceof Exception && !(e instanceof StandardError)) throw e;
+      warn(
+        `[omniauth google-oauth2] discarding unverified id_token: ${rbModToS((e as Error).constructor as never)}: ${this.sanitizeForLog((e as Error).message)}`,
+      );
+      return null;
+    }
+  }
+
+  /** @internal */
+  private async isSameUser(claims: Params, accessToken: unknown): Promise<boolean> {
+    if (this.isAtHashMatches(claims, accessToken)) return true;
+
+    return await this.isSubjectsMatch(claims, accessToken);
+  }
+
+  /** @internal */
+  private isAtHashMatches(claims: Params, accessToken: unknown): boolean {
+    const expected = claims["at_hash"];
+    if (this.isNilOrEmpty(expected)) return false;
+
+    const digest = OpenSSL.Digest.SHA256.digest(accessToken as string).slice(0, 16);
+    return (
+      pack([digest], "m0").replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "") ===
+      expected
+    );
+  }
+
+  /** @internal */
+  private async isSubjectsMatch(claims: Params, accessToken: unknown): Promise<boolean> {
+    const subject = claims["sub"];
+    if (this.isNilOrEmpty(subject)) return false;
+    if (subject === hashAref(await this.userinfoFor(accessToken), "sub")) return true;
+
+    warn("[omniauth google-oauth2] discarding id_token: subject does not match the access token");
+    return false;
+  }
+
+  /** @internal */
+  private async userinfoFor(accessToken: unknown): Promise<Params> {
+    return (this._rawInfo ??= (
+      await TopLevelOAuth2.AccessToken.fromHash(this.client(), {
+        access_token: accessToken,
+      }).get(GoogleOauth2.USER_INFO_URL)
+    ).parsed() as Params);
+  }
+
+  /** @internal */
+  private async googleJwks({ force = false }: { force?: unknown } = {}): Promise<unknown> {
+    return await GoogleOauth2.cachedJwks({ force }, async () => {
+      return new JWKSet(
+        this.parseJwks((await this.client().request("get", GoogleOauth2.JWKS_URL)).body()),
+      );
+    });
+  }
+
+  /** @internal */
+  private parseJwks(body: unknown): Params {
+    const parsed = JSON.parse(body as string | Uint8Array);
+    if (!rbObjIsKindOf(parsed, Hash)) throw new JwksUnavailable("JWKS response was not an object");
+    if (!Array.isArray((parsed as Params)["keys"])) {
+      throw new JwksUnavailable("JWKS response had no keys array");
+    }
+
+    return parsed as Params;
   }
 
   /** @internal */
@@ -439,4 +610,7 @@ declare module "@blazetrails/omniauth/omniauth.js" {
 Strategies.GoogleOauth2 = GoogleOauth2;
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([[() => GoogleOauth2, null, "OmniAuth::Strategies::GoogleOauth2"]]);
+defineConstants([
+  [() => GoogleOauth2, null, "OmniAuth::Strategies::GoogleOauth2"],
+  [() => JwksUnavailable, null, "OmniAuth::Strategies::GoogleOauth2::JwksUnavailable"],
+]);

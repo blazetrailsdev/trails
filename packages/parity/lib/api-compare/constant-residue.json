@@ -1658,7 +1658,14 @@
   },
   "omniauth-github": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
   "omniauth-gitlab": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
-  "omniauth-google-oauth2": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
+  "omniauth-google-oauth2": {
+    "rows": 2,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "omniauth/strategies/google-oauth2.ts::JwksUnavailable": "OmniAuth::Strategies::GoogleOauth2::JwksUnavailable"
+    }
+  },
   "omniauth-oauth2": {
     "rows": 2,
     "excluded": [],
