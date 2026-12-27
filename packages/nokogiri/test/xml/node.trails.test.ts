@@ -23,6 +23,27 @@ describe("Nokogiri::XML::Node attribute values", () => {
   });
 });
 
+describe("Nokogiri::XML::Node#name=", () => {
+  it("renames an element and an attribute of an XML document", () => {
+    const doc = Document.parse('<root a="1"/>');
+    try {
+      doc.root!.name = "renamed";
+      doc.root!.attribute("a")!.name = "b";
+      expect(doc.root!.toXml()).toBe('<renamed b="1"/>');
+    } finally {
+      doc.dispose();
+    }
+  });
+
+  it("renames an element and an attribute of an HTML5 document", () => {
+    const div = HTML5.fragment('<div a="1">x</div>').children.first()!;
+    div.name = "p";
+    div.attribute("a")!.name = "b";
+    expect(div.name).toBe("p");
+    expect(div.toHtml()).toBe('<p b="1">x</p>');
+  });
+});
+
 describe("Nokogiri::XML::Node serialization", () => {
   it("to_xml serializes a text node and to_s follows the document type", () => {
     const doc = Document.parse("<root>a &amp; b<c/></root>");

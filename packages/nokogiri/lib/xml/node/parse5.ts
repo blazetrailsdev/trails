@@ -178,6 +178,11 @@ export function name(this: XmlNode): string {
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function setName(this: XmlNode, newName: string): void {
+  Object.assign(_p5(this), { nodeName: newName, tagName: newName });
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function content(this: XmlNode): string {
   const node = _p5(this);
   if (node.nodeName === "#text") return (node as unknown as { value: string }).value;

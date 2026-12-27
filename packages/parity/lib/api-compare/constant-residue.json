@@ -2126,7 +2126,15 @@
       "qrcode/qr-util.ts::QRUtil": "RQRCodeCore::QRUtil"
     }
   },
-  "sanitize": { "rows": 1, "excluded": ["sanitize.ts::Sanitize"], "unwalked": [], "residue": {} },
+  "sanitize": {
+    "rows": 5,
+    "excluded": ["sanitize.ts::Sanitize"],
+    "unwalked": [],
+    "residue": {
+      "transformers/clean-css.ts::CleanAttribute": "Sanitize::Transformers::CSS::CleanAttribute",
+      "transformers/clean-css.ts::CleanElement": "Sanitize::Transformers::CSS::CleanElement"
+    }
+  },
   "solid-cable": {
     "rows": 6,
     "excluded": ["action-cable/subscription-adapter/solid-cable.ts::Listener"],

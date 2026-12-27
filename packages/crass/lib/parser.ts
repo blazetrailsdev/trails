@@ -110,11 +110,17 @@ export class Parser {
 
   static readonly TRAILING_HEX_ESCAPE = /(?<!\\)(?:\\\\)*\\[0-9A-Fa-f]{1,6}$/;
 
-  static parseProperties(input: string | Iterable<Node>, options: TokenizerOptions = {}): Node[] {
+  static parseProperties(
+    input: string | Iterable<Node> | null | undefined,
+    options: TokenizerOptions = {},
+  ): Node[] {
     return new Parser(input, options).parseProperties();
   }
 
-  static parseRules(input: string | Iterable<Node>, options: TokenizerOptions = {}): Node[] {
+  static parseRules(
+    input: string | Iterable<Node> | null | undefined,
+    options: TokenizerOptions = {},
+  ): Node[] {
     const parser = new Parser(input, options);
     const rules = parser.consumeRules();
 
@@ -489,9 +495,9 @@ export class Parser {
   private _depth: number;
   private _maximumDepth: number;
 
-  constructor(input: string | Iterable<Node>, options: TokenizerOptions = {}) {
-    if (typeof input === "string") {
-      input = Tokenizer.tokenize(input, options);
+  constructor(input: string | Iterable<Node> | null | undefined, options: TokenizerOptions = {}) {
+    if (input == null || typeof input === "string") {
+      input = Tokenizer.tokenize(input ?? "", options);
     }
 
     this._depth = 0;

@@ -1177,6 +1177,8 @@
     "@blazetrails/sanitize": {
       "license": "MIT",
       "dependencies": [
+        "@blazetrails/crass",
+        "@blazetrails/nokogiri",
         "@blazetrails/ruby-compat"
       ],
       "upstreams": [
