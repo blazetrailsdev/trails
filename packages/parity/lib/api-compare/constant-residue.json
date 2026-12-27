@@ -2042,7 +2042,7 @@
     "residue": { "private-reader.ts::ClassMethods": "Rake::PrivateReader::ClassMethods" }
   },
   "redis": {
-    "rows": 53,
+    "rows": 54,
     "excluded": ["redis.ts::Redis"],
     "unwalked": [
       "keyspace-notifications.ts::KeyspaceNotifications",
@@ -2070,6 +2070,7 @@
       "pipeline.ts::MultiConnection": "Redis::MultiConnection",
       "pipeline.ts::MultiFuture": "Redis::MultiFuture",
       "pipeline.ts::PipelinedConnection": "Redis::PipelinedConnection",
+      "redis.ts::Connection": "Redis::Connection",
       "redis.ts::Deprecated": "Redis::Deprecated",
       "subscribe.ts::SubscribedClient": "Redis::SubscribedClient",
       "subscribe.ts::Subscription": "Redis::Subscription"

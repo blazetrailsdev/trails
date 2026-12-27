@@ -27,7 +27,7 @@ describe.runIf(process.env.REDIS_URL)("SslTest", () => {
         sslParams: { caFile: sslCaFile() },
       });
       expect(await redis.ping()).toBe("PONG");
-      redis.close();
+      await redis.close();
     }));
 
   it("unverified ssl connection", async () => {
@@ -57,7 +57,7 @@ describe.runIf(process.env.REDIS_URL)("SslTest", () => {
         sslParams: { caFile: sslCaFile() },
       });
       expect(await redis.set("boom", "a".repeat(10_000_000))).toBe("OK");
-      redis.close();
+      await redis.close();
     }));
 
   function sslServerOpts(prefix: string): MockOptions {

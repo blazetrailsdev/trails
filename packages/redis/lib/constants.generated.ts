@@ -55,6 +55,7 @@ defineConstants([
   [() => m16, "SortedSets", "Redis::Commands::SortedSets"],
   [() => m17, "Strings", "Redis::Commands::Strings"],
   [() => m18, "Transactions", "Redis::Commands::Transactions"],
+  [() => m29, "Connection", "Redis::Connection"],
   [() => m20, "ConnectionError", "Redis::ConnectionError"],
   [() => m29, "Deprecated", "Redis::Deprecated"],
   [() => m19, "Distributed", "Redis::Distributed"],

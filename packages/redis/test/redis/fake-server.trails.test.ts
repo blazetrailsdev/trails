@@ -6,9 +6,10 @@ import {
   SubscriptionError,
   TimeoutError,
 } from "@blazetrails/redis";
-import { RedisClient } from "@blazetrails/redis-client";
+import { PubSub, RedisClient } from "@blazetrails/redis-client";
 import type { Subscription } from "@blazetrails/redis/subscribe.js";
 import { block } from "@blazetrails/ruby-compat/hash";
+import { rbFSleep, Thread } from "@blazetrails/ruby-compat/thread";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { RedisMock, type Session } from "../support/redis-mock.js";
 
@@ -197,16 +198,101 @@ describe("Client against a scripted server", () => {
       () => "*3\r\n$9\r\nsubscribe\r\n$1\r\na\r\n:1\r\n",
       async (port) => {
         const r = client(port);
+        let closer: Thread<Promise<void>> | null = null;
         const subscribed = r.subscribe(
           "a",
           block((on: Subscription) => {
-            on.subscribe(() => void setTimeout(() => r.close(), 20));
+            on.subscribe(() => {
+              closer = new Thread(async () => {
+                await rbFSleep(0.02);
+                await r.close();
+              });
+            });
           }),
         );
         await expect(subscribed).rejects.toThrow(SubscriptionError);
         await expect(subscribed).rejects.toThrow("This client is closed");
+        await closer!.join();
       },
     );
+  });
+
+  it("lets unsubscribe and close through a blocking subscribe within one slice", async () => {
+    await serve(
+      ([name]) =>
+        name.toLowerCase() === "subscribe"
+          ? "*3\r\n$9\r\nsubscribe\r\n$1\r\na\r\n:1\r\n"
+          : "*3\r\n$11\r\nunsubscribe\r\n$1\r\na\r\n:0\r\n",
+      async (port) => {
+        for (const method of ["unsubscribe", "close"] as const) {
+          const r = client(port);
+          let subscribed!: () => void;
+          const ready = new Promise<void>((resolve) => (subscribed = resolve));
+          const loop = Promise.allSettled([
+            r.subscribe(
+              "a",
+              block((on: Subscription) => on.subscribe(() => subscribed())),
+            ),
+          ]);
+          await ready;
+          await rbFSleep(0.12);
+          const read = vi.spyOn(PubSub.prototype, "nextEvent");
+          const started = performance.now();
+          await r[method]();
+          expect(performance.now() - started).toBeLessThan(500);
+          const [result] = await loop;
+          expect(performance.now() - started).toBeLessThan(500);
+          expect(result.status).toBe(method === "close" ? "rejected" : "fulfilled");
+          expect(read).toHaveBeenCalledTimes(method === "close" ? 0 : 1);
+          read.mockRestore();
+        }
+      },
+    );
+  });
+
+  it("reads a message arriving in two parts whole", async () => {
+    await serve(
+      (_command, session) => {
+        session.write("*3\r\n$9\r\nsubscribe\r\n$1\r\na\r\n:1\r\n");
+        session.write("*3\r\n$7\r\nmessage\r\n$1\r\na\r\n$5\r\nfi");
+        setTimeout(
+          () => session.write("rst\r\n*3\r\n$11\r\nunsubscribe\r\n$1\r\na\r\n:0\r\n"),
+          150,
+        );
+        return null;
+      },
+      async (port) => {
+        const received: unknown[] = [];
+        await client(port).subscribe(
+          "a",
+          block((on: Subscription) => {
+            on.message((_channel, message) => received.push(message));
+          }),
+        );
+        expect(received).toEqual(["first"]);
+      },
+    );
+  });
+
+  it("keeps the caller's deadline across slices", async () => {
+    await serve(
+      () => "*3\r\n$9\r\nsubscribe\r\n$1\r\na\r\n:1\r\n",
+      async (port) => {
+        let started = 0;
+        await client(port).subscribeWithTimeout(
+          0.17,
+          "a",
+          block((on: Subscription) => on.subscribe(() => (started = performance.now()))),
+        );
+        const elapsed = performance.now() - started;
+        expect(elapsed).toBeGreaterThanOrEqual(165);
+        expect(elapsed).toBeLessThan(700);
+      },
+    );
+  });
+
+  it("answers the default driver from Redis::Connection.drivers", () => {
+    expect(Redis.Connection.drivers()).toEqual([RedisClient.defaultDriver]);
   });
 
   it("retries a failed connect on subscribe", async () => {

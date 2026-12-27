@@ -279,7 +279,7 @@ export class Sentinel extends Generic<Redis> {
       }
       throw new RuntimeError("ckquorum timeout");
     } finally {
-      redis.close();
+      await redis.close();
     }
   }
 

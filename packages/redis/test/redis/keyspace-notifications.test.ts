@@ -116,7 +116,7 @@ describe.runIf(process.env.REDIS_URL)("TestKeyspaceNotifications", () => {
       expect(notification.pattern).toBe(pattern);
       expect(await thread.join(2), "subscriber thread leaked").toBeTruthy();
     } finally {
-      subscriber.close();
+      await subscriber.close();
     }
   });
 

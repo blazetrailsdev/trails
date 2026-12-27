@@ -38,7 +38,7 @@ describe.runIf(process.env.REDIS_URL)("SentinelTest", () => {
 
   beforeEach((context) => t.setup(context));
   afterEach(async () => {
-    for (const redis of opened.splice(0)) redis.close();
+    for (const redis of opened.splice(0)) await redis.close();
     await t.teardown();
   });
 

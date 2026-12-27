@@ -107,7 +107,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSets", () => {
     await r().sadd("bar", "s2");
     await r().sadd("bar", "s3");
 
-    const [cursor, vals] = (await r().sscan("foo", 0)) as [string, string[]];
+    const [cursor, vals] = await r().sscan("foo", 0);
     expect(cursor).toBe("0");
     expect(vals.sort()).toEqual(["s1", "s2"]);
   });

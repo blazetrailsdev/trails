@@ -53,7 +53,7 @@ describe.runIf(process.env.REDIS_URL)("TestBlockingCommands", () => {
         await rbFSleep(0.1);
         const redis = new Redis(OPTIONS);
         await redis.zadd("foo", 1, "a");
-        redis.close();
+        await redis.close();
       })();
 
       try {
@@ -70,7 +70,7 @@ describe.runIf(process.env.REDIS_URL)("TestBlockingCommands", () => {
         await rbFSleep(0.1);
         const redis = new Redis(OPTIONS);
         await redis.rpush("foo", ["a", "b"]);
-        redis.close();
+        await redis.close();
       })();
 
       try {

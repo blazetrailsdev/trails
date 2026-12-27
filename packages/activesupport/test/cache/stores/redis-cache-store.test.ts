@@ -58,7 +58,7 @@ let REDIS_UP: boolean;
     if (!(error instanceof BaseConnectionError)) throw error;
     REDIS_UP = false;
   } finally {
-    redis.close();
+    await redis.close();
   }
 }
 

@@ -20,7 +20,7 @@ describe.runIf(process.env.REDIS_URL)("TestConnection", () => {
         try {
           expect(await redis.ping()).toBe("PONG");
         } finally {
-          redis.close();
+          await redis.close();
         }
       }),
     ));
@@ -32,7 +32,7 @@ describe.runIf(process.env.REDIS_URL)("TestConnection", () => {
         try {
           expect(await redis.ping()).toBe("PONG");
         } finally {
-          redis.close();
+          await redis.close();
         }
       }),
     ));
@@ -86,7 +86,7 @@ describe.runIf(process.env.REDIS_URL)("TestConnection", () => {
         connectionId = redis.connection.id;
       });
     } finally {
-      redis.close();
+      await redis.close();
     }
 
     expect(id).toBe(`redis://localhost:${PORT}/15`);

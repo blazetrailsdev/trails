@@ -25,7 +25,7 @@ describe.runIf(process.env.REDIS_URL)("ssl_params", () => {
       try {
         return await redis.ping();
       } finally {
-        redis.close();
+        await redis.close();
       }
     });
 
@@ -138,7 +138,7 @@ describe.runIf(process.env.REDIS_URL)("ssl_params", () => {
         sslParams: { caFile, verifyHostname: false },
       });
       expect(await redis.ping()).toBe("PONG");
-      redis.close();
+      await redis.close();
     });
     const names = connect.mock.calls.map(([to]) => (to as tls.ConnectionOptions).servername);
     expect(names).toEqual(["localhost", "localhost"]);
@@ -162,7 +162,7 @@ describe.runIf(process.env.REDIS_URL)("ssl_params", () => {
         try {
           return await redis.ping();
         } finally {
-          redis.close();
+          await redis.close();
           relay.close();
         }
       });
