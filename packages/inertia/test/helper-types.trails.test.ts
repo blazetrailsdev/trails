@@ -10,7 +10,9 @@ describe("InertiaRails::Helper view types", () => {
   it("accepts the calls inertia:install writes into the layout", () => {
     typeOnly((helpers) => {
       expectTypeOf(helpers.inertiaSsrHead()).toEqualTypeOf<SafeBuffer | null | undefined>();
-      void helpers.inertiaSsrHead(() => "<title>Fallback</title>");
+      expectTypeOf(helpers.inertiaSsrHead(() => "<title>Fallback</title>")).toEqualTypeOf<
+        SafeBuffer | null | undefined | Promise<SafeBuffer | null>
+      >();
       helpers.inertiaMetaTags({ defaultTitle: "Smoke" as string | SafeBuffer });
     });
   });
