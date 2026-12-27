@@ -1,3 +1,6 @@
 {
-  "state-machines-activemodel": 0
+  "state-machines-activemodel": {
+    "total": 0,
+    "byFile": {}
+  }
 }

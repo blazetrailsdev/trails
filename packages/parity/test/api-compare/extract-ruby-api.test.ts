@@ -923,10 +923,34 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
         end
       `,
     });
-    expect(s["Foo#a"]).toEqual(["throw:Boom"]);
-    expect(s["Foo#b"]).toEqual(["throw:Boom", "new:Boom"]);
+    expect(s["Foo#a"]).toEqual(["throw:Boom", 'msg:Boom:["m"]']);
+    expect(s["Foo#b"]).toEqual(["throw:Boom", 'msg:Boom:["m"]', "new:Boom"]);
     expect(s["Foo#c"]).toEqual(["throw:Boom"]);
-    expect(s["Foo#d"]).toEqual(["throw:RecordNotSaved"]);
+    expect(s["Foo#d"]).toEqual(["throw:RecordNotSaved", 'msg:RecordNotSaved:["m"]']);
+  });
+
+  it("carries the text between a raised message's interpolations", () => {
+    const s = rubySkeletons({
+      "foo.rb": `
+        class Foo
+          def a; raise "no #{x} in" \\
+            " #{y}."; end
+          def b; raise Boom, "it's " + x; end
+          def c; raise Boom, <<~MSG.squish; end
+            two
+            lines
+          MSG
+          def d; raise Boom, text; end
+          def e; raise klass, "m"; end
+        end
+      `,
+    });
+    const messages = (name: string) => s[`Foo#${name}`]!.filter((t) => t.startsWith("msg:"));
+    expect(messages("a")).toEqual(['msg:RuntimeError:["no","in","."]']);
+    expect(messages("b")).toEqual(['msg:Boom:["it\'s"]']);
+    expect(messages("c")).toEqual(['msg:Boom:["two lines"]']);
+    expect(messages("d")).toEqual([]);
+    expect(messages("e")).toEqual([]);
   });
 
   it("leaves a classless raise as the bare throw token", () => {
@@ -940,7 +964,7 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
       `,
     });
     expect(s["Foo#a"]).toEqual(["throw"]);
-    expect(s["Foo#b"]).toEqual(["throw"]);
+    expect(s["Foo#b"]).toEqual(["throw", 'msg:RuntimeError:["m"]']);
     expect(s["Foo#c"]).toEqual(["throw"]);
   });
 

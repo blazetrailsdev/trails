@@ -1,6 +1,7 @@
 import { ActionView } from "../namespaces.js";
 import { I18n, cattrAccessor, from } from "@blazetrails/activesupport";
 import { compiledFilesIn } from "@blazetrails/ruby-compat/load";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
@@ -103,7 +104,7 @@ export class FileSystemResolver extends Resolver {
   constructor(path: string) {
     super();
     if ((path as unknown) instanceof Resolver)
-      throw new TypeError("path already is a Resolver class");
+      throw new ArgumentError("path already is a Resolver class");
     this._path = File.expandPath(path);
   }
 

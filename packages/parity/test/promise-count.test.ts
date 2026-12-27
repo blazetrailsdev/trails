@@ -1,5 +1,5 @@
 import parityConfig from "../../../parity.config.js";
-import { readPackageMarks } from "../lib/api-compare/baseline-json.js";
+import { isCounts, readPackageMarks } from "../lib/api-compare/baseline-json.js";
 import { execFile } from "child_process";
 import * as fs from "fs/promises";
 import * as os from "os";
@@ -108,11 +108,9 @@ describe("promise-count gate", () => {
   });
 
   it("commits a mark for each gated rule", async () => {
-    const mark = ruleMajor(await readPackageMarks<Record<string, number>>(MARK_GATE, parityConfig));
+    const mark = ruleMajor(await readPackageMarks(MARK_GATE, isCounts, parityConfig));
     expect(Object.keys(mark).sort()).toEqual([...RULES].sort());
-    for (const row of Object.values(
-      await readPackageMarks<Record<string, number>>(MARK_GATE, parityConfig),
-    ))
+    for (const row of Object.values(await readPackageMarks(MARK_GATE, isCounts, parityConfig)))
       expect(Object.keys(row).every((rule) => (RULES as readonly string[]).includes(rule))).toBe(
         true,
       );

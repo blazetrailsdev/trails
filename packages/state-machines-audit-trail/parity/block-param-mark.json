@@ -1,3 +1,6 @@
 {
-  "state-machines-audit-trail": 0
+  "state-machines-audit-trail": {
+    "total": 0,
+    "byFile": {}
+  }
 }

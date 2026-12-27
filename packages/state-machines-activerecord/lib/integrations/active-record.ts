@@ -78,18 +78,6 @@ type EnumMethodType = "predicate" | "bang" | "scope";
 
 type MachineSelf = Machine & MachineMethods;
 
-/** @noRailsEquivalent PERMANENT */
-function includeAttributeQuery(klass: RecordClass, attribute: string): void {
-  const query = `is${capitalized(camelized(attribute))}`;
-  if (isMethodDefined(klass.prototype, query)) return;
-
-  const table = moduleTable(() => `${rbModName(klass)} ${attribute} query`);
-  include(klass, table);
-  rbModDefineMethod(table, query, function (this: Record_) {
-    return this.queryAttribute(attribute);
-  });
-}
-
 export const RefusalReset = {
   async reload(this: object, ...args: unknown[]): Promise<unknown> {
     const result = await rbCallSuper(this, RefusalReset.reload, ...args);
@@ -182,7 +170,15 @@ export class MachineMethods {
 
   set ownerClass(klass: RecordClass) {
     const machine = this as unknown as MachineSelf;
-    includeAttributeQuery(klass, machine.attribute());
+    const attribute = machine.attribute();
+    const query = `is${capitalized(camelized(attribute))}`;
+    if (!isMethodDefined(klass.prototype, query)) {
+      const table = moduleTable(() => `${rbModName(klass)} ${attribute} query`);
+      include(klass, table);
+      rbModDefineMethod(table, query, function (this: Record_) {
+        return this.queryAttribute(attribute);
+      });
+    }
     rbCallSuper(this, ownerClassAccessor.set!, klass);
     if (!isModuleIncluded(klass, RefusalReset)) include(klass, RefusalReset);
     if (!isModuleIncluded(klass, ForceState)) include(klass, ForceState);
@@ -284,7 +280,7 @@ export class MachineMethods {
     this: MachineSelf,
     klass: RecordClass = this.ownerClass as RecordClass,
   ): boolean {
-    if (!isSchemaReadable(klass)) return false;
+    if (klass.isAbstractClass() || Object.keys(klass.columnsHash()).length === 0) return false;
     return !Object.hasOwn(
       klass.columnsHash(),
       fetch(klass.attributeAliases, this.attribute(), this.attribute()),
@@ -531,7 +527,8 @@ export class MachineMethods {
   isIntegerColumn(this: MachineSelf): boolean {
     const klass = this.ownerClass;
     if (!rbObjRespondTo(klass, "typeForAttribute")) return false;
-    if (!isSchemaReadable(klass)) return !klass.isAbstractClass();
+    if (klass.isAbstractClass()) return false;
+    if (Object.keys(klass.columnsHash()).length === 0) return true;
 
     return klass.typeForAttribute(this.attribute()).type() === "integer";
   }
@@ -673,10 +670,6 @@ export class MachineMethods {
 
 const ownerClassAccessor = Object.getOwnPropertyDescriptor(MachineMethods.prototype, "ownerClass")!;
 
-function isSchemaReadable(klass: RecordClass): boolean {
-  return !klass.isAbstractClass() && Object.keys(klass.columnsHash()).length > 0;
-}
-
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ActiveRecord extends MachineMethods {}
 
@@ -749,7 +742,7 @@ export class ActiveRecord {
   /** @internal */
   ownerClassAttributeDefault(this: MachineSelf): unknown {
     const klass = this.ownerClass;
-    if (!isSchemaReadable(klass)) return null;
+    if (klass.isAbstractClass() || Object.keys(klass.columnsHash()).length === 0) return null;
 
     const name = fetch(klass.attributeAliases, this.attribute(), this.attribute());
     const type = klass.typeForAttribute(name);

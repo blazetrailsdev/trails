@@ -127,6 +127,11 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
     module: "api-compare/lint-visibility.ts",
     args: ["--tighten"],
   },
+  "parity:api:raises": { module: "api-compare/lint-raise-messages.ts" },
+  "parity:api:raises:tighten": {
+    module: "api-compare/lint-raise-messages.ts",
+    args: ["--tighten"],
+  },
   "parity:lint:counts": { module: "eslint-count.ts", heap: LINT_HEAP },
   "parity:lint:counts:ci": {
     module: "eslint-count.ts",

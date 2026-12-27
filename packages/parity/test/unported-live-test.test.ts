@@ -63,6 +63,7 @@ describe("UNPORTED_FILES per-test entries do not name a ported test", () => {
         if (!e.testFile || !e.tests) continue;
         const excluded = new Set(e.tests.map(normalize));
         for (const [pkg, rels] of Object.entries(relByPkg)) {
+          if (e.units?.includes(pkg) === false) continue;
           const srcDir = PKG_SRC_DIRS[pkg];
           if (!srcDir) continue;
           for (const r of rels) {

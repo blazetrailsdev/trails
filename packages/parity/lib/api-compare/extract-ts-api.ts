@@ -8556,6 +8556,7 @@ function extractSkeleton(node: ts.Node | undefined): string[] | undefined {
               : undefined
           : undefined;
         tokens.push(cls === undefined ? "throw" : `throw:${cls}`);
+        tokens.push(...thrownMessages(thrown));
         break;
       }
       case ts.SyntaxKind.NewExpression: {
@@ -8643,6 +8644,49 @@ function extractSkeleton(node: ts.Node | undefined): string[] | undefined {
   // (`= (x) => where(x)`) IS the call site, and Ruby's walk_for_skeleton covers it.
   visit(node);
   return tokens.length === 0 ? undefined : tokens;
+}
+
+/**
+ * extract-ruby-api.rb#raise_message for a `throw`, off each argument: a Ruby Symbol is text here.
+ * `excSetupMessage(new X(m), cause)` and `rbMakeException(new X(), m)` are Ruby's `raise X, m`.
+ */
+function thrownMessages(thrown: ts.Expression, more: readonly ts.Expression[] = []): string[] {
+  if (
+    ts.isCallExpression(thrown) &&
+    /^(excSetupMessage|rbMakeException)$/.test(thrown.expression.getText())
+  )
+    return thrownMessages(thrown.arguments[0], thrown.arguments.slice(1));
+  if (!ts.isNewExpression(thrown)) return [];
+  const cls = thrown.expression.getText().split(".").at(-1);
+  return [...(thrown.arguments ?? []), ...more].flatMap((arg) => {
+    const parts = (messageParts(arg) ?? []).map((part) => part ?? "\0");
+    const fragments = parts
+      .join("")
+      .split("\0")
+      .map((text) => text.replace(/\s+/g, " ").trim())
+      .filter((text) => text !== "");
+    return fragments.length > 0 ? [`msg:${cls}:${JSON.stringify(fragments)}`] : [];
+  });
+}
+
+/** A string expression's literal parts in order, `null` for each interpolation. */
+function messageParts(node: ts.Expression): (string | null)[] | undefined {
+  if (ts.isStringLiteralLike(node)) return [node.text];
+  if (ts.isParenthesizedExpression(node)) return messageParts(node.expression);
+  if (ts.isTemplateExpression(node))
+    return [node.head.text, ...node.templateSpans.flatMap((span) => [null, span.literal.text])];
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const sides = [messageParts(node.left), messageParts(node.right)];
+    return sides.some((side) => side) ? sides.flatMap((side) => side ?? [null]) : undefined;
+  }
+  if (ts.isCallExpression(node)) {
+    const callee = node.expression;
+    if (ts.isIdentifier(callee) && callee.text === "squish" && node.arguments[0])
+      return messageParts(node.arguments[0]);
+    if (ts.isPropertyAccessExpression(callee) && callee.name.text === "trim")
+      return messageParts(callee.expression);
+  }
+  return undefined;
 }
 
 function extractShapeTokens(node: ts.Node | undefined): string[] | undefined {

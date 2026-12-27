@@ -14,6 +14,10 @@ import {
   findEmptyBaselines,
   findNonCanonicalBaselines,
   listRegisterFiles,
+  isCount,
+  isCounts,
+  isFileCounts,
+  isCountsOver,
   readPackageMarks,
   writePackageMarks,
   reportNonCanonicalBaselines,
@@ -191,7 +195,10 @@ describe("readPackageMarks / writePackageMarks", () => {
     try {
       await writePackageMarks("probe", { arel: 2, rack: 1 }, probeConfig, undefined, root);
       await writePackageMarks("probe", { rack: 0 }, probeConfig, undefined, root);
-      expect(await readPackageMarks("probe", probeConfig, root)).toEqual({ arel: 2, rack: 0 });
+      expect(await readPackageMarks("probe", isCount, probeConfig, root)).toEqual({
+        arel: 2,
+        rack: 0,
+      });
     } finally {
       await fs.rm(root, { recursive: true, force: true });
     }
@@ -202,7 +209,7 @@ describe("readPackageMarks / writePackageMarks", () => {
     try {
       await writePackageMarks("probe", { arel: 2, rack: 1 }, probeConfig, undefined, root);
       await writePackageMarks("probe", { arel: 1 }, probeConfig, ["arel", "rack"], root);
-      expect(await readPackageMarks("probe", probeConfig, root)).toEqual({ arel: 1 });
+      expect(await readPackageMarks("probe", isCount, probeConfig, root)).toEqual({ arel: 1 });
     } finally {
       await fs.rm(root, { recursive: true, force: true });
     }
@@ -214,7 +221,31 @@ describe("readPackageMarks / writePackageMarks", () => {
       await writePackageMarks("probe", { arel: 2 }, probeConfig, undefined, root);
       await fs.mkdir(path.join(root, "packages/rack/parity"), { recursive: true });
       await fs.writeFile(path.join(root, "packages/rack/parity/probe-mark.json"), '{"arel":3}');
-      await expect(readPackageMarks("probe", probeConfig, root)).rejects.toThrow(/arel/);
+      await expect(readPackageMarks("probe", isCount, probeConfig, root)).rejects.toThrow(/arel/);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    [isCount, { total: 0, byFile: {} }, 1],
+    [isCount, -1, 0],
+    [isCount, "3", 0],
+    [isCounts, { rule: "3" }, { rule: 3 }],
+    [isFileCounts, 3, { total: 1, byFile: { "a.ts": 1 } }],
+    [isFileCounts, { total: 1 }, { total: 0, byFile: {} }],
+    [isCountsOver(["uncalled"]), { uncaled: 1 }, { uncalled: 1 }],
+    [isCountsOver(["allowed"], ["novel"]), { allowed: 1 }, { novel: 1 }],
+  ])("refuses a row of the wrong shape: %o %o", async (isMark, wrong, right) => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "package-marks-"));
+    const read = () => readPackageMarks("probe", isMark as typeof isCount, probeConfig, root);
+    try {
+      await writePackageMarks<unknown>("probe", { arel: right }, probeConfig, undefined, root);
+      expect(await read()).toEqual({ arel: right });
+      await writePackageMarks<unknown>("probe", { arel: wrong }, probeConfig, undefined, root);
+      await expect(read()).rejects.toThrow(
+        /packages\/arel\/parity\/probe-mark\.json: probe mark arel has the wrong shape/,
+      );
     } finally {
       await fs.rm(root, { recursive: true, force: true });
     }

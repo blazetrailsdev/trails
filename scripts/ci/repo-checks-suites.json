@@ -189,6 +189,7 @@
     "packages/parity/test/api-compare/lint-deps.test.ts",
     "packages/parity/test/api-compare/lint-inlined-from.test.ts",
     "packages/parity/test/api-compare/lint-naming-shape.test.ts",
+    "packages/parity/test/api-compare/lint-raise-messages.test.ts",
     "packages/parity/test/api-compare/lint-ruby-compat-calls.test.ts",
     "packages/parity/test/api-compare/lint-unexported.test.ts",
     "packages/parity/test/api-compare/lint-visibility.test.ts",

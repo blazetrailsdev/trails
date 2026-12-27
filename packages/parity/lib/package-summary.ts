@@ -44,13 +44,22 @@ import {
   packageSrcDir,
   ROOT_DIR as API_ROOT_DIR,
 } from "./api-compare/config.js";
-import { packageRegisterDirs, readPackageMarks } from "./api-compare/baseline-json.js";
-import { GATED_PACKAGES as EXTRA_SURFACE_GATED } from "./api-compare/extra-surface-mark.js";
-import { MARK_GATE as DEAD_PORT } from "./api-compare/lint-dead-ports.js";
+import {
+  isCount,
+  isCountsOver,
+  isFileCounts,
+  packageRegisterDirs,
+  readPackageMarks,
+} from "./api-compare/baseline-json.js";
+import {
+  GATED_PACKAGES as EXTRA_SURFACE_GATED,
+  loadMarks,
+} from "./api-compare/extra-surface-mark.js";
+import { MARK_GATE as DEAD_PORT, SHAPES } from "./api-compare/lint-dead-ports.js";
 import type { Counts as DeadPortCounts } from "./api-compare/lint-dead-ports.js";
 import { VISIBILITY_MARK_GATE as VISIBILITY } from "./api-compare/lint-visibility.js";
+import { MARK_GATE as RAISE } from "./api-compare/lint-raise-messages.js";
 import { GATED_PACKAGES as PARAM_NAME_GATED } from "./api-compare/param-name-mark.js";
-import type { PackageMark } from "./api-compare/param-name-mark.js";
 import { ARITY_MARK_GATE } from "./api-compare/lint-arity.js";
 import { rowsOfKind } from "./api-compare/call-mismatch-baseline.js";
 import type { RowKind } from "./api-compare/call-mismatch-baseline.js";
@@ -164,6 +173,8 @@ export interface PackageSummary {
     arityMismatches: number;
     /** visibility-mark.json: Rails-private methods whose port is plain public. */
     publicPrivates: number;
+    /** raise-message-mark.json: raises whose class or message the port does not throw. */
+    raiseMessages: number;
   };
   params: Ratio | null;
   predicates: Ratio | null;
@@ -600,14 +611,11 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
       baseline.push(...(JSON.parse(await fs.readFile(f, "utf-8")) as typeof baseline));
     }
   }
-  const extraMark = await readPackageMarks<{ novel: number; total: number }>(
-    "extra-surface",
-    parityConfig,
-    root,
-  );
-  const deadMark = await readPackageMarks<Partial<DeadPortCounts>>(DEAD_PORT, parityConfig, root);
-  const arityMark = await readPackageMarks<PackageMark>(ARITY_MARK_GATE, parityConfig, root);
-  const visibilityMark = await readPackageMarks<number>(VISIBILITY, parityConfig, root);
+  const extraMark = await loadMarks(root);
+  const deadMark = await readPackageMarks(DEAD_PORT, isCountsOver(SHAPES), parityConfig, root);
+  const raiseMark = await readPackageMarks(RAISE, isCount, parityConfig, root);
+  const arityMark = await readPackageMarks(ARITY_MARK_GATE, isFileCounts, parityConfig, root);
+  const visibilityMark = await readPackageMarks(VISIBILITY, isCount, parityConfig, root);
   const comparison = await readJson<ApiComparison>(
     path.join(outputDir("api-compare", root), "api-comparison.json"),
   );
@@ -660,8 +668,9 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
     const units = parityConfig.packages.map((unit) => unit.name).filter(keys);
     const ownRows = baseline.filter((r) => keys(r.package));
     const extra = Object.entries(extraMark).filter(([k]) => keys(k));
-    const deadPorts = (shape: keyof DeadPortCounts) =>
-      Object.entries(deadMark).reduce((n, [k, m]) => n + (keys(k) ? (m[shape] ?? 0) : 0), 0);
+    const marked = <T>(marks: Record<string, T>, count: (mark: T) => number | undefined) =>
+      Object.entries(marks).reduce((n, [k, m]) => n + (keys(k) ? (count(m) ?? 0) : 0), 0);
+    const deadPorts = (shape: keyof DeadPortCounts) => marked(deadMark, (m) => m[shape]);
     const results = comparison?.results.filter((r) => keys(r.package)) ?? [];
     const measured = results.length > 0;
     const paramTotal = results.reduce((n, r) => n + (r.paramNames?.compared ?? 0), 0);
@@ -708,6 +717,7 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
         publicPrivates: Object.keys(visibilityMark)
           .filter(keys)
           .reduce((n, k) => n + visibilityMark[k], 0),
+        raiseMessages: marked(raiseMark, (n) => n),
       },
       params:
         measured && paramArtifact !== null

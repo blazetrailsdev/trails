@@ -111,7 +111,7 @@
  * entry guard is the sole exception), async fs only, no third-party runtime deps.
  */
 
-import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import { isCount, isCountsOver, readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import { gatedPackages, unitsWith } from "./config.js";
 import { parityConfig } from "../root.js";
 import { serializeBaseline } from "./baseline-json.js";
@@ -241,6 +241,11 @@ export interface SurfaceMark {
 }
 
 export type SurfaceMarks = Record<string, SurfaceMark>;
+
+const SURFACE_MARK = isCountsOver(
+  ["allowed", "inlinedFrom"],
+  ["novel", "total", "noCounterpartFiles"],
+);
 
 /** The shape `extra-surface.ts` reports per package, narrowed to what we gate. */
 export interface MeasuredTotals {
@@ -408,8 +413,8 @@ export function taggedOnlyViolations(current: SurfaceMarks): MarkViolation[] {
   return violations;
 }
 
-export async function loadMarks(): Promise<SurfaceMarks> {
-  return readPackageMarks<SurfaceMark>(MARK_GATE, parityConfig);
+export async function loadMarks(root?: string): Promise<SurfaceMarks> {
+  return readPackageMarks(MARK_GATE, SURFACE_MARK, parityConfig, root);
 }
 
 /**
@@ -494,7 +499,7 @@ export function tightenedInternal(marks: InternalMarks, current: InternalMarks):
 }
 
 export async function loadInternalMarks(): Promise<InternalMarks> {
-  return readPackageMarks<number>(INTERNAL_MARK_GATE, parityConfig);
+  return readPackageMarks(INTERNAL_MARK_GATE, isCount, parityConfig);
 }
 
 export async function writeInternalMarks(marks: InternalMarks): Promise<void> {

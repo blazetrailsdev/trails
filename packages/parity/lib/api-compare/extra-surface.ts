@@ -471,7 +471,7 @@ function isRubyPrivate(m: MethodInfo): boolean {
  * `rubyMethodToTs` for any method, falling back to `skipMirrorCandidates` for
  * the names it refuses, plus the quoted-literal spelling of a `?` method
  * (`get "debug?"`) — the most faithful port, which the base mapper offers only
- * when it can see the Ruby siblings.
+ * when it can see the Ruby siblings, or of a `=` one.
  */
 function rubyMethodCandidates(rubyName: string, isPrivate = true): string[] | null {
   const all = rubyMethodToTs(rubyName) ?? skipMirrorCandidates(rubyName);
@@ -488,8 +488,8 @@ function rubyMethodCandidates(rubyName: string, isPrivate = true): string[] | nu
   // spelling belongs here, where the question is instead whether a TS member
   // has a Ruby counterpart.
   if (rubyName === "new") return [...base, "new"];
-  if (!rubyName.endsWith("?")) return base;
-  const literal = snakeToCamel(rubyName.slice(0, -1)) + "?";
+  if (!/\w[?=]$/.test(rubyName)) return base;
+  const literal = snakeToCamel(rubyName.slice(0, -1)) + rubyName.at(-1);
   return [...base, literal];
 }
 

@@ -190,7 +190,8 @@ commit.
 `parity comparison` runs every comparison gate over the repository, and
 `parity comparison --package <name>` the same stack scoped to one package.
 `GATES` in `lib/comparison.ts` lists them; the ones that read files only trails
-has are left out elsewhere.
+has are left out elsewhere. With several `--package`, each package's stack runs in turn, and the
+gates that read the whole source run once after them.
 
 - `--only=<gate>` runs one gate and the gates it reads, and
   `--only=post-compare/<script>` one post-compare script.
