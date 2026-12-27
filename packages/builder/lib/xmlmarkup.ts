@@ -5,7 +5,8 @@ import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { IllegalBlockError, type Target, XmlBase } from "./xmlbase.js";
 
 function lshift(target: Target, text: unknown): Target {
-  if (typeof target === "string") return rbStrSend(target, "append", text)[1];
+  if (typeof target === "string")
+    return typeof text === "string" ? target + text : rbStrSend(target, "append", text)[1];
   target.append(text);
   return target;
 }
@@ -100,7 +101,7 @@ export class XmlMarkup extends XmlBase {
   }
 
   /** @internal */
-  protected _text(text: string): void {
+  protected _text(text: unknown): void {
     this._target = lshift(this._target, text);
   }
 

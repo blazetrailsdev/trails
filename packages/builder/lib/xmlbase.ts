@@ -106,7 +106,7 @@ export abstract class XmlBase {
     return this._text(this._escape(text));
   }
 
-  append(text: string): unknown {
+  append(text: unknown): unknown {
     return this._text(text);
   }
 
@@ -115,7 +115,7 @@ export abstract class XmlBase {
   }
 
   /** @internal */
-  protected abstract _text(text: string): unknown;
+  protected abstract _text(text: unknown): unknown;
   /** @internal */
   protected abstract _startTag(
     sym: string,
