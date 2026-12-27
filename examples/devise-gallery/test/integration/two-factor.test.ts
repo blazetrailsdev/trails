@@ -180,6 +180,14 @@ describe("TwoFactorTest", () => {
     expect(await signIn(unused)).toBe("Your account is locked.");
   });
 
+  it("lets in a right code one failure short of the lock", async () => {
+    const { unused } = await turnOn();
+    await signOut();
+    await (await account()).updateBang({ failed_attempts: TwoFactorUser.maximumAttempts - 1 });
+    expect(await signIn(unused)).toBe("signed in");
+    expect((await account()).failed_attempts).toBe(0);
+  });
+
   it("covers the gem's warnings, and encrypts the secret", async () => {
     await t.get("/two-factor");
     const warnings = page.texts(".warnings li").join();

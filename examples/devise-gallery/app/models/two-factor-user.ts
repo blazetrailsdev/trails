@@ -1,6 +1,7 @@
 import type { TwoFactorAuthenticatable } from "@blazetrails/devise-two-factor";
 import { ApplicationRecord } from "./application-record.ts";
 
+/** Never add `databaseAuthenticatable` here: a password alone would then sign in. */
 export class TwoFactorUser extends ApplicationRecord {
   declare static devise: (...modules: (string | Record<string, unknown>)[]) => void;
   declare static generateOtpSecret: () => string;
@@ -14,7 +15,6 @@ export class TwoFactorUser extends ApplicationRecord {
   declare validateAndConsumeOtpBang: (code: string) => Promise<boolean>;
 
   static {
-    // Never add databaseAuthenticatable here: a password alone would then sign in.
     this.devise(
       "twoFactorAuthenticatable",
       "twoFactorBackupable",
