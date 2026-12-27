@@ -103,6 +103,7 @@ export const GATES: readonly Gate[] = [
   gate("predicates", "compare", "api-compare/lint-predicate-kinds.ts [pkg]"),
   gate("parents", "compare", "api-compare/lint-ambiguous-parents.ts [pkg]"),
   gate("dead-ports", "ts-api ruby-api", "api-compare/lint-dead-ports.ts [pkg]"),
+  gate("visibility", "ts-api ruby-api", "api-compare/lint-visibility.ts [pkg]"),
   gate("class-paths", "compare", "api-compare/class-paths.ts --check [pkg]"),
   gate("deprecated", "", `${PRIVATES} --check-deprecated`, TRAILS_WHOLE),
   gate("privates-manifest", "ruby-api deprecated", `${PRIVATES} [pkg]`),
