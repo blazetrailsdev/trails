@@ -268,6 +268,9 @@ export function tsMacros(source: string, file: string, appMacros: AppMacros = {}
         const host = receiverName(ts.isCallExpression(concern) ? concern.arguments[0] : concern);
         return visit(rest[0].body, host, new Map([["this", {}]]));
       }
+      if (macro === "call" && nameOf(callee.expression).endsWith(".appendFeatures") && rest[0]) {
+        return add(severalRows("include", args.slice(0, 1), {}), receiverName(rest[0]));
+      }
       const inherited = receivers.get(receiverName(unwrap(callee.expression)));
       const isSeveral = SEVERAL.test(macro) || (own.includes(macro) && !isBuiltIn(macro));
       if (inherited && isSeveral) return add(severalRows(macro, args, inherited));
@@ -535,10 +538,9 @@ export function modelColumns(
     const abstract = known?.abstract || owner.abstract;
     owners.set(name, { ...known, ...owner, superclass, abstract });
   }
+  const singletons = Object.values(rubyFiles).flatMap((f) => f.methods.filter((m) => m.singleton));
   const isPrefixed = (scope: string) =>
-    Object.values(rubyFiles).some(({ methods }) =>
-      methods.some((m) => m.owner === scope && m.singleton && m.name === "table_name_prefix"),
-    );
+    singletons.some((m) => m.owner === scope && m.name === "table_name_prefix");
   const tableOf = (name: string, seen: readonly string[] = []): string | null | undefined => {
     const { class: isClass, superclass, table, abstract } = owners.get(name) ?? {};
     if (!isClass || superclass === undefined || seen.includes(name)) return undefined;
@@ -551,11 +553,13 @@ export function modelColumns(
     if (parent === undefined && !/^(::)?ActiveRecord::Base$/.test(superclass)) return undefined;
     const inherited = parent === undefined ? null : tableOf(parent, [...seen, name]);
     if (inherited !== null || abstract) return inherited;
-    const contained = owners.get(scopes[0])?.abstract ? null : tableOf(scopes[0]);
-    const scope = contained ? undefined : scopes.find(isPrefixed);
-    const prefix = contained ? singularize(contained) : scope && underscore(scope);
-    const undecorated = pluralize(underscore(name.split("::").at(-1)!));
-    return prefix ? `${prefix}_${undecorated}` : undecorated;
+    const tableIn = (scope: string) => tableOf(scope, [...seen, name]);
+    const scope =
+      scopes.find((s) => isPrefixed(s) || ![undefined, ""].includes(tableIn(s)!)) ?? name;
+    const prefix = isPrefixed(scope) ? `${underscore(scope)}_` : "";
+    const parentTable = owners.get(scopes[0])?.abstract ? null : tableIn(scopes[0]);
+    const contained = parentTable ? `${singularize(parentTable)}_` : "";
+    return `${prefix}${contained}${pluralize(underscore(name.split("::").at(-1)!))}`;
   };
   return (owner) => {
     const table = tableOf(owner);

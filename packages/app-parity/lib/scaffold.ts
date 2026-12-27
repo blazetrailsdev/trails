@@ -51,6 +51,9 @@ const HOSTS: readonly (readonly [macro: RegExp, host: string])[] = [
   [/_(un)?subscribe$/, "ActionCable::Channel::Base"],
 ];
 
+const isExternal = ({ macro, name }: RubyMacro): boolean =>
+  macro === "include" && Object.hasOwn(EXTERNAL, name.replace(/^::/, ""));
+
 const ASSOCIATION = /^(has_(many|one|and_belongs_to_many)|belongs_to|delegated_type)$/;
 
 const RESERVED =
@@ -277,7 +280,10 @@ class ScaffoldedFile {
       this.#imports.set(AUGMENTED[macro], new Set());
     }
     if (macro === "include") {
-      return `${this.use("include", "@blazetrails/activesupport")}(${host}, ${name});`;
+      const isDeferred = isExternal(row) && host !== "this";
+      const mixin = this.use(isDeferred ? "Concern" : "include", "@blazetrails/activesupport");
+      if (!isDeferred) return `${mixin}(${host}, ${name});`;
+      return `${mixin}.appendFeatures.call(${name} as object, ${host} as object);`;
     }
     if (macro === "delegate") {
       const delegate = this.use("delegate", "@blazetrails/activesupport");
@@ -447,7 +453,7 @@ class ScaffoldedFile {
     const shorthand = statics === "ClassMethods" ? statics : `ClassMethods: ${statics}`;
     if (isExtended) members.unshift(`  ${shorthand},`);
     const mixins = this.macros(rows.filter(isDependency), name, module, true);
-    if (this.info.owners?.[name]?.concern || included.length > 0) {
+    if (this.info.owners?.[name]?.concern || included.length > 0 || rows.some(isExternal)) {
       const extend = this.use("extend", "@blazetrails/activesupport");
       const concern = `${extend}(${module}, ${this.use("Concern", "@blazetrails/activesupport")})`;
       const body = this.macros(included, name, "this", true).map((m) => `\n  ${m}`);

@@ -186,6 +186,9 @@ end
   "rails/app/models/concerns/rankable.rb": "module Rankable; def label; end; end",
   "rails/app/models/tag.rb":
     "class Tag; include ActiveModel::Model; attr_accessor :a; validates :a, presence: true; end",
+  "rails/app/models/concerns/named.rb":
+    "module Named; extend ActiveSupport::Concern; include ActiveModel::Model; def persisted?; end; end",
+  "rails/app/models/label.rb": "class Label; include Named; end",
   "rails/app/models/box.rb": `module Box
   class A::Error; include ActiveModel::Model; validates :a, presence: true; def code; end; end
   class B::Error; include ActiveModel::Model; validates :b, presence: true; def reason; end; end
@@ -224,9 +227,11 @@ prepend(rbObjSingletonClass(Reflection), ReflectionExtension);
 
 const RESOLVED = `await Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });
 const { Post } = await import("./app/models/post.ts");
+const { Label } = await import("./app/models/label.ts");
+if (!Label.validates) throw new Error("ActiveModel::Model is not included");
 const at = (call) => { try { call(); } catch (error) { return error.message; } };
-const found = [Post.prototype.label, Post.taggedWith, Post.top].map((method) => at(() => method.call(Post, [])));
-const expected = [10, 7, 9].map((line) => "app/models/concerns/taggable.rb:" + line);
+const found = [Post.prototype.label, Post.taggedWith, Post.top, Label.prototype.isPersisted].map((method) => at(() => method.call(Post, [])));
+const expected = ["taggable.rb:10", "taggable.rb:7", "taggable.rb:9", "named.rb:1"].map((line) => "app/models/concerns/" + line);
 if (String(found) !== String(expected)) throw new Error(found.join());
 `;
 
@@ -235,7 +240,7 @@ describe.runIf(hasRuby)("trails-parity scaffold", () => {
     await write(RAILS);
     const app = await appFor();
     expect(await scaffold(app, [])).toBe(0);
-    expect(lines.at(-1)).toBe("port: 26 file(s) scaffolded");
+    expect(lines.at(-1)).toBe("port: 28 file(s) scaffolded");
     const result = await report(app);
     expect(open(result, "api")).toEqual(["before_action :set_order"]);
     expect([...open(result, "models"), ...open(result, "schema")]).toEqual([]);

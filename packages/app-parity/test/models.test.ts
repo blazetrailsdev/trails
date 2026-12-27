@@ -316,22 +316,15 @@ describe("the model macros of a port", () => {
     const include = (name: string): RubyMacro => ({ macro: "include", name, options: {}, line: 1 });
     const compare = (names: string[], port: string, superclass: string | null = null) => {
       const owners = { Post: { class: true, abstract: false, superclass, line: 1 } };
-      const { items, extra } = compareMacros(
-        { Post: names.map(include) },
-        tsMacros(port, "post.ts"),
-        { owners },
-      );
+      const macros = tsMacros(port, "post.ts");
+      const { items, extra } = compareMacros({ Post: names.map(include) }, macros, { owners });
       return [...items.filter((i) => i.status !== "matched").map((i) => i.name), ...extra];
     };
     const callbacks = "ActiveModel::Validations::Callbacks";
     const port = "class Post extends Model { static { include(this, ValidationsCallbacks); } }";
     expect(compare(["ActiveModel::Model", callbacks], port)).toEqual([]);
-    expect(
-      compare(
-        [callbacks, "ActiveRecord::Callbacks"],
-        "class Post { static { include(this, Callbacks, ValidationsCallbacks); } }",
-      ),
-    ).toEqual([]);
+    const both = "class Post { static { include(this, Callbacks, ValidationsCallbacks); } }";
+    expect(compare([callbacks, "ActiveRecord::Callbacks"], both)).toEqual([]);
     const error = "class PostError extends Error {}";
     const entry = "class Entry { static { include(this, Callbacks); } }";
     expect(compare([callbacks], `${error} ${entry}`)).toEqual([]);
@@ -358,15 +351,10 @@ describe("the model macros of a port", () => {
   });
 
   it("knows the columns of a model's own table", () => {
-    const statements = [
-      "posts title",
-      "old_tags label",
-      "admin_users a",
-      "users b",
-      "push_posts c",
-      "post_notes d",
-    ].map((row) => {
-      const [table, column] = row.split(" ");
+    const columns =
+      "posts.title old_tags.label admin_users.a users.b push_posts.c post_notes.d push_post_notes.e own_own_notes.f";
+    const statements = columns.split(" ").map((row) => {
+      const [table, column] = row.split(".");
       return { call: "create_table", args: [table], body: [{ call: "string", args: [column] }] };
     });
     const owner = (superclass: string | null, rest = {}) => {
@@ -381,30 +369,36 @@ describe("the model macros of a port", () => {
       "Admin::User": owner("ApplicationRecord"),
       "Push::Post": owner("ApplicationRecord"),
       "Blog::Post::Note": owner("ApplicationRecord"),
+      "Push::Post::Note": owner("ApplicationRecord"),
+      Own: owner("ApplicationRecord", { table: "owns" }),
+      "Own::Note": owner("ApplicationRecord"),
       Computed: owner("ApplicationRecord", { table: "" }),
       Metadata: owner(null),
       Entry: owner("Struct.new(:a)"),
       Sluggable: owner(null, { class: false }),
     };
     const schema = { schemaVersion: "8.0", info: {}, statements };
-    const prefix = { owner: "Push", name: "table_name_prefix", singleton: true, line: 1 };
-    const all = "id title label a b c d";
+    const prefix = { name: "table_name_prefix", singleton: true, line: 1 };
+    const methods = ["Push", "Own"].map((name) => ({ ...prefix, owner: name }));
+    const all = "id title label a b c d e f";
     const columnsOf = modelColumns(
-      { "db/schema.rb": { methods: [prefix], tests: [], owners, schema } },
+      { "db/schema.rb": { methods, tests: [], owners, schema } },
       { singularize: (word) => word.replace(/s$/, ""), pluralize: (word) => `${word}s` },
     );
     const found = Object.keys(owners).map((name) => [...columnsOf(name)].join(" "));
     expect(found.join()).toBe(
-      `${all},id title,id title,id label,id label,id b,id c,id d,${all},,${all},${all}`,
+      `${all},id title,id title,id label,id label,id b,id c,id d,id e,${all},id f,${all},,${all},${all}`,
     );
   });
 
   it("reads the included block of a Concern", () => {
     const block = `(null, function (this: typeof Base) { this.hasMany("tags"); });`;
-    const port = `extend(Taggable, Concern).included${block} Rankable.included${block}`;
+    const port = `extend(Taggable, Concern).included${block} Rankable.included${block}
+      Concern.appendFeatures.call(Model as object, Taggable as object);`;
     expect(tsMacros(port, "taggable.ts").map((m) => `${m.owner} ${m.macro} ${m.name}`)).toEqual([
       "Taggable hasMany tags",
       "Rankable hasMany tags",
+      "Taggable include Model",
     ]);
   });
 

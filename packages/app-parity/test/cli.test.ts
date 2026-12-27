@@ -1148,10 +1148,7 @@ describe.runIf(hasRuby)("compareSchema", () => {
 
   it("gives timestamps a precision from 6.0 on, and a timestamp column none", async () => {
     const rails = `create_table("a") { |t| t.timestamps; t.timestamp "x" }`;
-    const port = `await ctx.createTable("a", {}, (t) => {
-         t.timestamps();
-         t.timestamp("x", { precision: null });
-       });`;
+    const port = `await ctx.createTable("a", {}, (t) => { t.timestamps(); t.timestamp("x", { precision: null }); });`;
     const at = (version: string) =>
       compare(rails, port, { ruby: RUBY.replace("8.0", version) }).then(open);
     expect(await at("6.0")).toEqual([]);
