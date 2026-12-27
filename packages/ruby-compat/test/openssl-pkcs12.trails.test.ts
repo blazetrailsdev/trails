@@ -167,6 +167,22 @@ describe("OpenSSL::PKCS12", () => {
     expect(() => PKCS12.create("pw", "😀", key, cert)).toThrow(PKCS12Error);
   });
 
+  it("create raises for CA certificates that are not an Array of certificates", () => {
+    const other = OpenSSL.PKey.RSA.generate(2048);
+    for (const [k, ca] of [
+      [key, [key]],
+      [key, [cert, null]],
+      [other, [key]],
+    ] as const) {
+      expect(() => PKCS12.create("pw", "n", k, cert, ca as never)).toThrow(
+        new OpenSSL.OpenSSLError("object in array not of class ##type##"),
+      );
+    }
+    expect(() => PKCS12.create("pw", "n", key, cert, "x" as never)).toThrow(
+      new TypeError("wrong argument type String (expected Array)"),
+    );
+  });
+
   it("new without arguments is empty, and dup keeps the key and certificate", () => {
     const empty = new PKCS12();
     expect([empty.key, empty.certificate, empty.caCerts]).toEqual([null, null, null]);
@@ -183,5 +199,16 @@ describe("OpenSSL::PKey::RSA.new", () => {
     expect(new OpenSSL.PKey.RSA(key.publicKey).isPrivate()).toBe(false);
     expect(() => new OpenSSL.PKey.RSA(ecKey)).toThrow(OpenSSL.PKey.PKeyError);
     expect(() => new OpenSSL.PKey.RSA(null)).toThrow(TypeError);
+  });
+});
+
+describe("OpenSSL::ASN1::Primitive#to_der", () => {
+  it("ignores indefinite_length", () => {
+    const plain = new OpenSSL.ASN1.Integer(5);
+    plain.indefiniteLength = true;
+    expect(Buffer.from(plain.toDer()).toString("hex")).toBe("020105");
+    const explicit = new OpenSSL.ASN1.Integer(5, 0, "EXPLICIT");
+    explicit.indefiniteLength = true;
+    expect(Buffer.from(explicit.toDer()).toString("hex")).toBe("a003020105");
   });
 });

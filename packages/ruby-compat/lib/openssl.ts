@@ -3205,6 +3205,24 @@ function _pkcs8(pkey: RSA | EC): Uint8Array {
   return new ASN1.Sequence([new ASN1.Integer(0), algorithm, new ASN1.OctetString(der)]).toDer();
 }
 
+/**
+ * `ossl_x509_ary2sk` (`vendor/ruby/v3.3.11/ext/openssl/ossl.c:23-49`).
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _x509Ary2sk(ary: unknown): Certificate[] {
+  if (!Array.isArray(ary)) {
+    throw new RbTypeError(`wrong argument type ${rbObjClassname(ary)} (expected Array)`);
+  }
+  for (const val of ary) {
+    if (!(val instanceof Certificate)) {
+      throw new OpenSSLError("object in array not of class ##type##");
+    }
+  }
+  return ary as Certificate[];
+}
+
 function _checkPrivateKey(x: Certificate, pkey: RSA | EC): boolean {
   return x.publicKey !== null && _bytesEqual(x.publicKey.publicToDer(), pkey.publicToDer());
 }
@@ -3280,6 +3298,7 @@ export class PKCS12 {
     const miter = macIter === null ? 0 : _num2int(macIter);
     const ktype = keytype === null ? 0 : _num2int(keytype);
 
+    const x509s = ca === null ? [] : _x509Ary2sk(ca);
     if (!_checkPrivateKey(cert, key)) {
       throw new PKCS12Error(
         key instanceof RSA === cert.publicKey instanceof RSA
@@ -3293,7 +3312,7 @@ export class PKCS12 {
       friendlyname,
       _pkcs8(key),
       cert.toDer(),
-      (ca ?? []).map((x509) => x509.toDer()),
+      x509s.map((x509) => x509.toDer()),
       nkey,
       ncert,
       kiter,

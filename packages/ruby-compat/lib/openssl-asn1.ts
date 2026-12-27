@@ -214,7 +214,7 @@ export class Primitive extends ASN1Data {
 
   override toDer(): Uint8Array {
     const klass = this.constructor as typeof Primitive;
-    const encode = this.indefiniteLength ? _indefinite : _tlv;
+    const encode = this.indefiniteLength && this._constructedBit() ? _indefinite : _tlv;
     const cls = TAG_CLASS_BITS[this.tagClass];
     if (this.tagging === "EXPLICIT") {
       const inner = encode(klass.UNIVERSAL_TAG | this._constructedBit(), this._contents());
