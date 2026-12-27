@@ -2163,7 +2163,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/pond/omniauth-entra-id.git",
-      // omniauth-entra-id 3.1.1 was published without a tag; this is the merge that released it.
       ref: "ba24e3d40f489a6eee158d91d604949d7e9e3847",
     },
     packages: [

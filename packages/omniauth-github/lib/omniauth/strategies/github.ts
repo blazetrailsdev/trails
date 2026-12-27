@@ -60,7 +60,7 @@ export class GitHub extends OAuth2 {
     if (!rtest(this.options.scope)) return false;
     const emailScopes = ["user", "user:email"];
     const scopes = (this.options.scope as string).split(",");
-    return scopes.some((scope) => emailScopes.includes(scope));
+    return scopes.filter((scope) => emailScopes.includes(scope)).length > 0;
   }
 
   override callbackUrl(): string {
