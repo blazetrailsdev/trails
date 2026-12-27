@@ -24,6 +24,12 @@ try {
 
   await page.goto(`${base}/notes`);
   await heading("Notes");
+  if (process.argv.includes("--tailwind")) {
+    const size = await page
+      .locator("h1")
+      .evaluate((h1) => `${h1.computedStyleMap().get("font-size")}`);
+    if (size !== "36px") throw new Error(`Tailwind's text-4xl rendered at ${size}`);
+  }
   await page.getByRole("link", { name: "New note" }).click();
   await heading("New note");
   await page.getByLabel("Body").fill("first draft");

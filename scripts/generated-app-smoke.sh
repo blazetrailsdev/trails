@@ -99,7 +99,7 @@ check_development() {
   [[ "$asset" == *"Vite"* ]]
   asset="$(curl -fsS "http://localhost:$DEV_PORT/icon.svg")"
   [[ "$asset" == *"<svg"* ]]
-  [ -z "${BROWSER_CHECK:-}" ] || node "$BROWSER_CHECK" "http://localhost:$DEV_PORT"
+  [ -z "${BROWSER_CHECK:-}" ] || node "$BROWSER_CHECK" "http://localhost:$DEV_PORT" ${BROWSER_FLAGS:-}
   kill -INT -- "-$DEV_SERVER"
   DEV_STATUS=0
   wait "$DEV_SERVER" || DEV_STATUS=$?
@@ -134,7 +134,7 @@ boot_inertia() {
   pnpm trails generate inertia:scaffold Note body:string
   pnpm trails db:migrate
   pnpm trails build --no-check
-  PORT="$DEV_PORT" BROWSER_CHECK="$ROOT/scripts/generated-app-inertia.mjs" \
+  PORT="$DEV_PORT" BROWSER_FLAGS="$*" BROWSER_CHECK="$ROOT/scripts/generated-app-inertia.mjs" \
     check_development "inertia-$framework" bin/dev
 }
 for framework in vue svelte; do
