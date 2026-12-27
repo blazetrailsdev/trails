@@ -1,4 +1,10 @@
 {
-  "actioncontroller": 1,
-  "actiondispatch": 3
+  "actioncontroller": {
+    "test-case.ts": 1
+  },
+  "actiondispatch": {
+    "http/permissions-policy.ts": 2,
+    "request/session.ts": 1,
+    "testing/request-encoder.ts": 1
+  }
 }

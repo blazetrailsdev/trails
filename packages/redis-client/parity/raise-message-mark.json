@@ -1,3 +1,5 @@
 {
-  "redis-client": 1
+  "redis-client": {
+    "pooled.ts": 1
+  }
 }

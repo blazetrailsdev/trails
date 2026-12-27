@@ -4867,9 +4867,7 @@ class ApiExtractor
     first, second = list
     unless second
       call = first[0] == :method_add_arg ? first[1] : first
-      if call[0] == :call || call[0] == :command_call
-        return unless const
-
+      if const && %i[call command_call].include?(call[0])
         given = call.equal?(first) ? call[4] : first[2]
         given = given[1] if given.is_a?(Array) && given[0] == :arg_paren
         given = given[1] if given.is_a?(Array) && given[0] == :args_add_block
@@ -4882,9 +4880,9 @@ class ApiExtractor
     parts ||= message_parts(second)
     return unless const && parts
 
-    fragments = parts.chunk_while { |a, b| a && b }.map { |run| run.join.gsub(/\s+/, " ").strip }
-    fragments.reject!(&:empty?)
-    "msg:#{const}:#{JSON.generate(fragments)}" unless fragments.empty?
+    text = parts.map { |part| part || "\0" }.join
+    fragments = text.split("\0", -1).map { |run| run.gsub(/\s+/, " ").strip }
+    "msg:#{const}:#{JSON.generate(fragments)}" unless fragments.all?(&:empty?)
   end
 
   def message_parts(node)

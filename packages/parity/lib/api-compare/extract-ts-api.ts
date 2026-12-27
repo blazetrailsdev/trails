@@ -8659,9 +8659,8 @@ function thrownMessages(thrown: ts.Expression, more: readonly ts.Expression[] = 
     const fragments = parts
       .join("")
       .split("\0")
-      .map((text) => text.replace(/\s+/g, " ").trim())
-      .filter((text) => text !== "");
-    return fragments.length > 0 ? [`msg:${cls}:${JSON.stringify(fragments)}`] : [];
+      .map((text) => text.replace(/\s+/g, " ").trim());
+    return fragments.some((text) => text !== "") ? [`msg:${cls}:${JSON.stringify(fragments)}`] : [];
   });
 }
 

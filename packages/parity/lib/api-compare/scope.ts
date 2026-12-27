@@ -22,6 +22,7 @@ export function scopeOf(argv: readonly string[]): string | null {
 
 /** Every package `argv` names with a `--package`, each once. */
 export function scopesOf(argv: readonly string[]): string[] {
+  scopeOf(argv);
   const named = argv.flatMap((arg, i) =>
     arg === "--package" ? [scopeOf(argv.slice(i, i + 2))!] : [],
   );

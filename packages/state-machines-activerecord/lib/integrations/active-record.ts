@@ -78,6 +78,18 @@ type EnumMethodType = "predicate" | "bang" | "scope";
 
 type MachineSelf = Machine & MachineMethods;
 
+/** @noRailsEquivalent PERMANENT */
+function includeAttributeQuery(klass: RecordClass, attribute: string): void {
+  const query = `is${capitalized(camelized(attribute))}`;
+  if (isMethodDefined(klass.prototype, query)) return;
+
+  const table = moduleTable(() => `${rbModName(klass)} ${attribute} query`);
+  include(klass, table);
+  rbModDefineMethod(table, query, function (this: Record_) {
+    return this.queryAttribute(attribute);
+  });
+}
+
 export const RefusalReset = {
   async reload(this: object, ...args: unknown[]): Promise<unknown> {
     const result = await rbCallSuper(this, RefusalReset.reload, ...args);
@@ -170,15 +182,7 @@ export class MachineMethods {
 
   set ownerClass(klass: RecordClass) {
     const machine = this as unknown as MachineSelf;
-    const attribute = machine.attribute();
-    const query = `is${capitalized(camelized(attribute))}`;
-    if (!isMethodDefined(klass.prototype, query)) {
-      const table = moduleTable(() => `${rbModName(klass)} ${attribute} query`);
-      include(klass, table);
-      rbModDefineMethod(table, query, function (this: Record_) {
-        return this.queryAttribute(attribute);
-      });
-    }
+    includeAttributeQuery(klass, machine.attribute());
     rbCallSuper(this, ownerClassAccessor.set!, klass);
     if (!isModuleIncluded(klass, RefusalReset)) include(klass, RefusalReset);
     if (!isModuleIncluded(klass, ForceState)) include(klass, ForceState);

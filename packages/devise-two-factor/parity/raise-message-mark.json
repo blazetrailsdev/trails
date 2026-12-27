@@ -1,3 +1,5 @@
 {
-  "devise-two-factor": 1
+  "devise-two-factor": {
+    "models/two-factor-backupable.ts": 1
+  }
 }

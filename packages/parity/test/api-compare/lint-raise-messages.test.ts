@@ -28,10 +28,12 @@ describe("compareRaises", () => {
     expect(shapes(ruby, ["ref:check"])).toEqual(["class"]);
   });
 
-  it("reads a same-file helper's throw, and folds casing, the rails rename and inspect", () => {
+  it("reads a same-file helper's throw, and folds identifier casing, the rails rename and inspect", () => {
     const ruby = raise("ArgumentError", "Rails has no query_constraints", "in");
     const ts = raise("ArgumentError", "Trails has no queryConstraints :", "] in");
     expect(shapes(ruby, ["ref:check"], { check: ts })).toEqual([]);
+    expect(shapes(raise("A", "Unknown key"), raise("A", "unknown key"))).toEqual(["text"]);
+    expect(shapes(raise("A", "", "is a_b: c"), raise("A", "is aB: c"))).toEqual(["text"]);
   });
 
   it("leaves out a class named Error unless the port throws one", () => {

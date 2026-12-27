@@ -13,7 +13,7 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { TS_CLASS_RENAMES } from "../conventions.js";
 import { parityConfig } from "../root.js";
-import { isCount, readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import { isCounts, readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import { loadLedgerScope, renderSkipped, skipLedgered } from "./bump-ledger.js";
 import { OUTPUT_DIR, PACKAGES } from "./config.js";
 import { unreadableArtifactMessage } from "./gate-regen.js";
@@ -41,12 +41,16 @@ function messageOf(token: string): { errorClass: string; message: string[] } | n
 }
 
 const folded = (message: readonly string[]): string =>
-  message
-    .map((text) => text.replace(/[_:[\]]/g, "").trim())
-    .filter((text) => text !== "")
-    .join("\0")
-    .toLowerCase()
-    .replace(/(?<!t)rails/g, "trails");
+  JSON.stringify(
+    message.map((text, i) =>
+      text
+        .replace(i < message.length - 1 ? /(?:(?<!\w)|(?=\s))[\s:[]+$/ : /$^/, "")
+        .replace(i > 0 ? /^\]\s*/ : /$^/, "")
+        .replace(/(?<=[a-z0-9])_([a-z0-9])/g, (_, c: string) => c.toUpperCase())
+        .replace(/\bRails\b/g, "Trails")
+        .replace(/\brails\b/g, "trails"),
+    ),
+  );
 
 /** The raises with a message `row`'s Ruby body holds, and those its TS body does not match. */
 export function compareRaises(row: SkeletonRow): { compared: number; findings: Finding[] } {
@@ -70,9 +74,19 @@ export function compareRaises(row: SkeletonRow): { compared: number; findings: F
 
 function countsOf(findings: readonly Finding[]): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const { package: pkg } of findings) out[pkg] = (out[pkg] ?? 0) + 1;
+  for (const { package: pkg, tsFile } of findings) {
+    const key = `${pkg}/${tsFile}`;
+    out[key] = (out[key] ?? 0) + 1;
+  }
   return out;
 }
+
+const flat = (marks: Record<string, Record<string, number>>): Record<string, number> =>
+  Object.fromEntries(
+    Object.entries(marks).flatMap(([pkg, files]) =>
+      Object.entries(files).map(([file, n]) => [`${pkg}/${file}`, n]),
+    ),
+  );
 
 const render = (f: Finding): string =>
   `      ${f.tsFile} ${f.tsName} (${f.rubyFile} ${f.rubyName}): ` +
@@ -90,8 +104,9 @@ export async function main(argv: string[]): Promise<number> {
   }
   const artifact = JSON.parse(await fs.readFile(file, "utf-8")) as SkeletonArtifact;
   const packages = scope === null ? PACKAGES : [scope];
-  if (packages.some((pkg) => !artifact.packages.includes(pkg))) {
-    console.error(`${label}: not measured: ${packages.join(", ")}. Regenerate: ${command}`);
+  const absent = packages.filter((pkg) => !artifact.packages.includes(pkg));
+  if (absent.length > 0) {
+    console.error(`${label}: not measured: ${absent.join(", ")}. Regenerate: ${command}`);
     return 1;
   }
   const results = artifact.skeletons
@@ -107,11 +122,12 @@ export async function main(argv: string[]): Promise<number> {
   }
   const { counted, skipped } = skipLedgered(all, (await loadLedgerScope()).pair);
   console.log(renderSkipped(label, skipped.length));
-  const marks = scopedMarks(await readPackageMarks(MARK_GATE, isCount, parityConfig), scope);
-  const grew = exceedances(marks, countsOf(counted));
+  const marks = scopedMarks(await readPackageMarks(MARK_GATE, isCounts, parityConfig), scope);
+  const held = flat(marks);
+  const grew = exceedances(held, countsOf(counted));
   for (const g of grew) {
     console.error(`${label}: ${g.package} GREW: mark ${g.mark} → current ${g.current}`);
-    for (const f of counted) if (f.package === g.package) console.error(render(f));
+    for (const f of counted) if (`${f.package}/${f.tsFile}` === g.package) console.error(render(f));
   }
   if (grew.length > 0) {
     console.error("Raise the class Rails raises, with its message; never raise the mark.");
@@ -119,11 +135,15 @@ export async function main(argv: string[]): Promise<number> {
   }
   const measured = countsOf(all);
   if (argv.includes("--tighten")) {
-    const next = tightened(marks, measured);
+    const next: typeof marks = {};
+    for (const [key, n] of Object.entries(tightened(held, measured))) {
+      const [pkg, ...file] = key.split("/");
+      (next[pkg] ??= {})[file.join("/")] = n;
+    }
     await writePackageMarks(MARK_GATE, next, parityConfig, Object.keys(marks));
     return 0;
   }
-  const stale = staleMarks(marks, measured).map((v) => ({ ...v, dimension: "total" }));
+  const stale = staleMarks(held, measured).map((v) => ({ ...v, dimension: "raises" }));
   const failure = staleMarkFailure(label, "parity:api:raises:tighten", stale);
   if (failure !== null) console.error(failure);
   else console.log(`${label}: ${counted.length} differing raise(s), at the mark.`);

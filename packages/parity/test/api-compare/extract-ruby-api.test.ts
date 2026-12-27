@@ -942,15 +942,19 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
           MSG
           def d; raise Boom, text; end
           def e; raise klass, "m"; end
+          def f; raise "a  b".squish; end
+          def g; raise Boom, "#{x} is"; end
         end
       `,
     });
     const messages = (name: string) => s[`Foo#${name}`]!.filter((t) => t.startsWith("msg:"));
     expect(messages("a")).toEqual(['msg:RuntimeError:["no","in","."]']);
-    expect(messages("b")).toEqual(['msg:Boom:["it\'s"]']);
+    expect(messages("b")).toEqual(['msg:Boom:["it\'s",""]']);
     expect(messages("c")).toEqual(['msg:Boom:["two lines"]']);
     expect(messages("d")).toEqual([]);
     expect(messages("e")).toEqual([]);
+    expect(messages("f")).toEqual(['msg:RuntimeError:["a b"]']);
+    expect(messages("g")).toEqual(['msg:Boom:["","is"]']);
   });
 
   it("leaves a classless raise as the bare throw token", () => {

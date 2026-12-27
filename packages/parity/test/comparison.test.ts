@@ -177,6 +177,9 @@ describe("scopesOf", () => {
       "rack",
     ]);
     expect(() => scopesOf(["--package", "thor", "--package", "x"])).toThrow(/got x/);
+    expect(() => scopesOf(["--package", "thor", "--package", "rack", "--tighten"])).toThrow(
+      /--tighten rewrites marks/,
+    );
   });
 });
 

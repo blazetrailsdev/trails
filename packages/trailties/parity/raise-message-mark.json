@@ -1,3 +1,8 @@
 {
-  "trailties": 4
+  "trailties": {
+    "application.ts": 1,
+    "engine.ts": 1,
+    "generators/base.ts": 1,
+    "paths.ts": 1
+  }
 }

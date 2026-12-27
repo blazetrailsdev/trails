@@ -46,6 +46,7 @@ import {
 } from "./api-compare/config.js";
 import {
   isCount,
+  isCounts,
   isCountsOver,
   isFileCounts,
   packageRegisterDirs,
@@ -613,9 +614,9 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
   }
   const extraMark = await loadMarks(root);
   const deadMark = await readPackageMarks(DEAD_PORT, isCountsOver(SHAPES), parityConfig, root);
-  const raiseMark = await readPackageMarks(RAISE, isCount, parityConfig, root);
   const arityMark = await readPackageMarks(ARITY_MARK_GATE, isFileCounts, parityConfig, root);
   const visibilityMark = await readPackageMarks(VISIBILITY, isCount, parityConfig, root);
+  const raiseMark = await readPackageMarks(RAISE, isCounts, parityConfig, root);
   const comparison = await readJson<ApiComparison>(
     path.join(outputDir("api-compare", root), "api-comparison.json"),
   );
@@ -717,7 +718,7 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
         publicPrivates: Object.keys(visibilityMark)
           .filter(keys)
           .reduce((n, k) => n + visibilityMark[k], 0),
-        raiseMessages: marked(raiseMark, (n) => n),
+        raiseMessages: marked(raiseMark, (m) => Object.values(m).reduce((a, b) => a + b, 0)),
       },
       params:
         measured && paramArtifact !== null

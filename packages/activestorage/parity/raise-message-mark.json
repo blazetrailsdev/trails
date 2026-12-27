@@ -1,3 +1,5 @@
 {
-  "activestorage": 1
+  "activestorage": {
+    "service/disk-service.ts": 1
+  }
 }

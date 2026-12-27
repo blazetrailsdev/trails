@@ -289,12 +289,13 @@ and the public exported functions without `this` that nothing here names, which 
 pnpm parity:api:raises   # the raise-message ratchet (RFC 0423)
 ```
 
-counts, per package, the raises with a message literal that the matched port does
+counts, per package and file, the raises with a message literal that the matched port does
 not make, against `packages/<pkg>/parity/raise-message-mark.json`. `--report`
 prints each one and the two totals: `class`, where the port throws no error of
 that class, and `text`, where it throws one with other text between the
-interpolations. Casing, `rails` for `trails` and the `:`, `[` and `]` that
-`inspect` writes are not a difference. A computed message or class is not read,
+interpolations. An identifier's casing, `rails` for `trails`, and a `:`, `[` or
+`]` that `inspect` writes beside an interpolation are not a difference; a lost
+or added interpolation is. A computed message or class is not read,
 nor is a class named `Error`, whose port has another name, unless the port throws
 `Error`.
 Only-shrink: raise the same class with the same message at the same site.
