@@ -1239,7 +1239,10 @@ export default defineConfig(
   },
 
   {
-    files: ["packages/marcel/test/extension.test.ts"],
+    files: [
+      "packages/marcel/test/extension.test.ts",
+      "packages/nokogiri/test/html5/test-tree-construction.test.ts",
+    ],
     rules: {
       "vitest/no-conditional-tests": "off",
     },

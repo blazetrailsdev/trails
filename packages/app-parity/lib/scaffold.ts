@@ -1,6 +1,7 @@
 import {
   candidatesFor,
   extractRuby,
+  parseRuby,
   rubyTestFileToTs,
   type RubyFile,
   type RubyMacro,
@@ -9,14 +10,15 @@ import {
   type RubyParam,
 } from "./app-compare.js";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
-import { parseLockfile } from "./deps.js";
+import { DATABASE_YML, schemaLevelOf } from "./databases.js";
+import { parseLockfile, type Lockfile } from "./deps.js";
 import { disabledFor, isPathMatch, levelOf, roleOf, type ResolvedLevels } from "./levels.js";
 import { jsRegexp } from "./js-regexp.js";
 import type { App } from "./load-config.js";
 import { CODE_KEYS, LAMBDA, NON_LITERAL } from "./models.js";
 import { ParityError } from "./parity-error.js";
-import { keyOf, renderSchema } from "./scaffold-schema.js";
-import { isOptions } from "./schema.js";
+import { keyOf, renderMigration, renderSchema } from "./scaffold-schema.js";
+import { isOptions, missingMigrations, schemaTsFiles } from "./schema.js";
 import { File, getFs, getPath } from "./sibling.js";
 
 const EXTERNAL: Readonly<Record<string, readonly [name: string, module: string]>> = {
@@ -494,18 +496,58 @@ function specTodos(paths: readonly (readonly string[])[], indent = ""): string {
   return `${indent}describe(${title}, () => {\n${body}${indent}});\n${after}`;
 }
 
-export function isLeftOut(rubyFile: string, levels: ResolvedLevels): boolean {
-  const level = levelOf(rubyFile, levels);
+export function isLeftOut(
+  rubyFile: string,
+  levels: ResolvedLevels,
+  level = levelOf(rubyFile, levels),
+  item?: string,
+): boolean {
   if (disabledFor(rubyFile, level, levels)) return true;
   return levels[level].exclude.some(
-    (e) => e.path !== undefined && e.item === undefined && isPathMatch(e.path, rubyFile),
+    (e) =>
+      e.path !== undefined &&
+      (e.item === undefined || e.item === item) &&
+      isPathMatch(e.path, rubyFile),
+  );
+}
+
+async function readGems(rubyRoot: string): Promise<Lockfile["gems"]> {
+  const lock = File.join(rubyRoot, "Gemfile.lock");
+  return parseLockfile((await File.isFileAsync(lock)) ? await File.readAsync(lock) : "").gems;
+}
+
+export async function scaffoldMigrations(
+  app: App,
+  rubyFiles: Readonly<Record<string, RubyFile>>,
+): Promise<Record<string, string>> {
+  const { rubyRoot, levels } = app;
+  const { databases } = rubyFiles[DATABASE_YML] ?? {};
+  const written = (await missingMigrations(app, databases)).filter(({ rubyFile }) => {
+    const level = schemaLevelOf(rubyFile, levels, databases);
+    return !isLeftOut(rubyFile, levels, level, File.basename(rubyFile));
+  });
+  if (written.length === 0) return {};
+  const sources = await Promise.all(
+    written.map(async ({ rubyFile }) => {
+      const source = await File.readAsync(File.join(rubyRoot, rubyFile));
+      return [rubyFile, ["migration", source]] as const;
+    }),
+  );
+  const parsed = await parseRuby(levels, Object.fromEntries(sources));
+  const gems = await readGems(rubyRoot);
+  return Object.fromEntries(
+    written.map(({ rubyFile, tsFile }) => [
+      tsFile,
+      renderMigration(rubyFile, parsed[rubyFile].migration, gems),
+    ]),
   );
 }
 
 export async function scaffoldFiles(
-  { rubyRoot, tsRoot, levels }: App,
+  app: App,
   rubyFiles: Readonly<Record<string, RubyFile>>,
 ): Promise<Record<string, string>> {
+  const { rubyRoot, tsRoot, levels } = app;
   const isPresent = (file: string) => File.isExistAsync(File.join(tsRoot, file));
   const files: Record<string, string> = {};
   const planned: string[] = [];
@@ -513,6 +555,7 @@ export async function scaffoldFiles(
   for (const [rubyFile, info] of Object.entries(rubyFiles)) {
     const role = roleOf(rubyFile, levels);
     if (role === "schema" || role === "config") continue;
+    if (info.schema !== undefined || info.databases !== undefined) continue;
     const isTest = role === "tests";
     const targets = isTest ? rubyTestFileToTs(rubyFile, rubyFiles) : [rubyFileToTs(rubyFile)];
     const isPorted = (await Promise.all(targets.map(isPresent))).some(Boolean);
@@ -527,11 +570,14 @@ export async function scaffoldFiles(
     const file = new ScaffoldedFile(rubyFile, code[rubyFile], homes, levels.models.macros);
     files[rubyFileToTs(rubyFile)] = file.render();
   }
-  const schema = rubyFiles["db/schema.rb"]?.schema;
-  if (schema && !isLeftOut("db/schema.rb", levels) && !(await isPresent("db/schema.ts"))) {
-    const lock = File.join(rubyRoot, "Gemfile.lock");
-    const text = (await File.isFileAsync(lock)) ? await File.readAsync(lock) : "";
-    files["db/schema.ts"] = renderSchema(schema, parseLockfile(text).gems);
+  const { databases } = rubyFiles[DATABASE_YML] ?? {};
+  const gems = await readGems(rubyRoot);
+  for (const [rubyFile, { schema }] of Object.entries(rubyFiles)) {
+    if (!schema || isLeftOut(rubyFile, levels, schemaLevelOf(rubyFile, levels, databases)))
+      continue;
+    const targets = schemaTsFiles(app, rubyFile, databases);
+    if ((await Promise.all(targets.map(isPresent))).some(Boolean)) continue;
+    files[targets[0]] = renderSchema(schema, gems, rubyFile);
   }
   return files;
 }
@@ -541,7 +587,11 @@ export async function scaffold(app: App, args: readonly string[]): Promise<numbe
   if (!(await File.isDirectoryAsync(app.rubyRoot))) {
     throw new ParityError(`the Rails app ${app.rubyRoot} is not a directory`);
   }
-  const files = await scaffoldFiles(app, await extractRuby(app));
+  const rubyFiles = await extractRuby(app);
+  const files = {
+    ...(await scaffoldFiles(app, rubyFiles)),
+    ...(await scaffoldMigrations(app, rubyFiles)),
+  };
   for (const [file, source] of Object.entries(files)) {
     const target = File.join(app.tsRoot, file);
     await getFs().mkdir?.(File.dirname(target), { recursive: true });

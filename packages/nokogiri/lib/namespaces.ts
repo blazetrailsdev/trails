@@ -192,6 +192,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
       data: T,
     ): void;
     XmlTreeCommonStruct: typeof import("libxml2-wasm/lib/libxml2.mjs").XmlTreeCommonStruct & {
+      cName(ptr: number): number;
       setChildren(ptr: number, children: number): void;
       setParent(ptr: number, parent: number): void;
       setNext(ptr: number, next: number): void;

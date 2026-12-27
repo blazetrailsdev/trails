@@ -182,6 +182,18 @@ describe("TwoFactorTest", () => {
     expect(await signIn(unused)).toBe("Your account is locked.");
   });
 
+  it("sends another unlock message without a security question or a captcha", async () => {
+    await signUp();
+    await (await account()).updateColumns({ locked_at: Time.now() });
+    await clearMessages();
+    await signOut();
+
+    await t.post("/two-factor-users/unlock", { params: { two_factor_user: { email: EMAIL } } });
+    expect(t.response.location).toBe("http://www.example.com/two-factor-users/sign-in");
+    await t.get((await lastMessage()).links[0]);
+    expect(await signIn()).toBe("signed in");
+  });
+
   it("takes a right code of either kind on the last try, after a wrong turn-off too", async () => {
     const { unused, backupCodes } = await turnOn();
     for (const code of [unused, backupCodes[0]]) {

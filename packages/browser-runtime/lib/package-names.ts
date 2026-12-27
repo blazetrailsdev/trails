@@ -130,6 +130,7 @@ const DEVISE_PACKAGES = [
   "@blazetrails/devise/app/controllers/devise/omniauth-callbacks-controller.js",
   "@blazetrails/devise/app/controllers/devise/registrations-controller.js",
   "@blazetrails/devise/app/controllers/devise/sessions-controller.js",
+  "@blazetrails/devise/app/controllers/devise/unlocks-controller.js",
   "@blazetrails/devise/orm/active-record",
   "@blazetrails/devise-i18n",
   "@blazetrails/devise-invitable",

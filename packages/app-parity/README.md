@@ -44,6 +44,7 @@ pnpm trails-parity --level models  # one level's files and items
 pnpm trails-parity --surface api --missing   # one surface, listing what is missing
 pnpm trails-parity --readiness     # also, the Rails APIs the app calls that trails lacks
 pnpm trails-parity plan            # the order to port the models in
+pnpm trails-parity plan gems       # which unported gem to port next
 pnpm trails parity --json          # the same tool, as a trails command
 ```
 
@@ -62,7 +63,10 @@ Every item is counted in one level, by the path of its Rails file:
 | `tests`       | `test/**`, `spec/**`                                             |
 | `other`       | what no other level claims                                       |
 
-What is read without any `paths`: `db/*schema.rb`, the names of the migrations, the
+The `schema` level also counts the dumps and migrations that `config/database.yml` names
+elsewhere (see [Items](#items)).
+
+What is read without any `paths`: `config/database.yml`, the dumps, the names of the migrations, the
 `.rb` files under `app/`, `lib/`, `test/`, `spec/`, `config/environments/` and
 `config/initializers/`, `config/application.rb`, and the files the `views` level names.
 A level's `paths` adds the `.rb` files its globs match anywhere else in the Rails app.
@@ -121,7 +125,12 @@ pnpm trails-parity scaffold
 - A concern is written with `extend(Taggable, Concern)`, and includes its own dependencies after it
   is declared. A concern already ported with an `[included](base)` hook has to be written that way
   too before a scaffolded concern can include it: the hook would run on the concern itself.
-- `db/schema.ts` is written from `db/schema.rb`; migrations and `config/` are not written.
+- The port's dump of each database (`db/schema.ts`, `db/queue_schema.ts`) is written from
+  the Rails one.
+- Each migration the port has no version of is written at the path the `schema` level pairs
+  with it. A `change`, `up` or `down` that only calls `execute` and the schema methods
+  trails declares, with literal arguments, is translated. Any other throws `NotImplementedError`, as a method does.
+  `config/` is not written.
 - Each test file becomes a file of `it.todo` titles, which the report counts as
   skipped.
 
@@ -144,6 +153,31 @@ names no model, so it orders nothing.
 Under each model are the files `scaffold` would write for it, and each unported Rails API
 it calls, as `--readiness` finds them. `plan` writes no file and no method body: run
 `scaffold`, then port the bodies in this order.
+
+## Gem order
+
+`plan gems` prints the order to port the app's `no port` and `partial` gems in. A gem comes
+after the unported gems that `Gemfile.lock` says it needs; otherwise the one with the most
+call sites in `app/`, `config/` and `lib/` comes first. A gem
+the `Gemfile` does not name is ranked too, as `transitive`, where the app or a ranked gem uses it.
+Gems that need each other are one
+step, marked `port together`. Under each gem are the unported gems it needs and its call
+sites by level. Those under `test/` are only counted, and do not change the order. A gem that
+nothing in `app/`, `config/` or `lib/` refers to, and that no ranked gem needs, is listed as
+`possibly unused`: a gem that is only named in `config/*.yml` or a `Gemfile` is one of these.
+
+A call site is a line that names a constant the gem defines, calls on `self` a method one of
+its modules defines and that neither the app nor Rails has, or reads or sets `config.<gem>`. A constant
+that a covered gem of `Gemfile.lock` defines too is not counted unless it is named for the unported gem, and nor is one that the app
+defines in the file it is autoloaded from. Files that `exclude` or `disabled` names are
+not read, and excluded gems are left out.
+
+A gem's size is the `.rb` files under its `lib/` and `app/`, without templates, and their
+`def`s; `native extension` means that some of it is not Ruby. Its source is the installed gem,
+found where RubyGems, Bundler or `vendor/bundle` puts it, or by its path. `--fetch` downloads the missing
+ones that come from a gem server, at their locked version, into the directory of the
+[cache](#cache); they are read, never run. Without its source, a gem has no size, and only a constant
+spelled like its name counts.
 
 ## Controllers
 
@@ -377,8 +411,19 @@ The `schema` surface compares two dumps, not two databases: `db/schema.rb` and t
 `databases: { stats: "statsSync" }` reads `db/statsSync_schema.ts` for
 `db/stats_schema.rb`. Each migration is an item too, matched by its version within its
 database's directory (`db/migrate/`, `db/queue_migrate/` or `db/queue-migrate/`);
-`levels.schema.migrations: false` leaves migrations out. Dumps and migrations that only the
-port has are listed with `+`. Of a dump, its items are the schema version
+`levels.schema.migrations: false` leaves migrations out.
+
+Where the Rails app has a `config/database.yml`, its databases, with their `migrations_paths` and `schema_dump`, are
+taken from the environments of that file instead of from file names. Replicas,
+`database_tasks: false` and `schema_dump: false` are honoured, and a migration directory of
+any name is paired with the port's directory of the same path or database. A dump or
+migration that no database there names is not counted, unless a glob you add to
+`levels.schema.paths` matches it. The file's ERB is not run: where it decides one of these
+keys, or whether a database exists, the `schema` line says so, and what that would name is
+not counted. A file that names no environment without its ERB is reported, and the app is
+read by file name.
+
+Dumps and migrations that only the port has are listed with `+`. Of a dump, its items are the schema version
 and each table, column, index, foreign key, extension and other statement. One
 that both sides have with different options is listed with them, such as
 `users.role [null: false → true]`, and counts as not ported. Order, comments and

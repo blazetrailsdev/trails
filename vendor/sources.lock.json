@@ -112,6 +112,10 @@
       "ref": "v5.2.0",
       "sha": "dc2e9d8d05aad81ed8cee484b1701003ddbe4d53"
     },
+    "html5lib-tests": {
+      "ref": "c67f90eacac14e022b1f2c2e5ac559879581e9ff",
+      "sha": "c67f90eacac14e022b1f2c2e5ac559879581e9ff"
+    },
     "i18n": {
       "ref": "v1.14.8",
       "sha": "f2fb6a5766dee835082eb74ee83f52e0a6479573"

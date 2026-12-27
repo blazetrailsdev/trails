@@ -1,0 +1,14 @@
+<%= await render({ template: "devise/paranoid-verification-code/show" }) %>
+
+<p class="attempts">
+  Wrong codes so far: <%= resource().paranoid_verification_attempt %>. Attempt
+  <%= Devise.paranoidCodeRegenerateAfterAttempt %> is not checked: it replaces the code with a new one,
+  and the count starts again.
+</p>
+
+<% if (!Trails!.env.isProduction()) { %>
+  <section class="demo">
+    <%= buttonTo("Show me the code", demoVerificationCodePath()) %>
+    <p>It shows the code that works now, which is a new one after a replacement.</p>
+  </section>
+<% } %>

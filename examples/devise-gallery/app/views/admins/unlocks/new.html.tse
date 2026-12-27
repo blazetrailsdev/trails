@@ -1,0 +1,30 @@
+<h2><%= t("devise.unlocks.new.resend_unlock_instructions") %></h2>
+
+<%= await formFor(resource(), { as: resourceName(), url: unlockPath(resourceName()), html: { method: "post" } }, async (f) => { %>
+  <%= await render("devise/shared/error_messages", { resource: resource() }) %>
+
+  <div class="field">
+    <p><%= f.label("email") %></p>
+    <p><%= f.emailField("email", { autofocus: true, autocomplete: "email" }) %></p>
+  </div>
+
+  <div class="field">
+    <p><%= labelTag("security_question_answer", "The answer to your security question") %></p>
+    <p><%= textFieldTag("security_question_answer", null, { autocomplete: "off" }) %></p>
+  </div>
+
+  <div class="field">
+    <p><%= labelTag("captcha", `What is ${await captchaSum()}?`) %></p>
+    <p><%= textFieldTag("captcha", null, { autocomplete: "off", inputmode: "numeric" }) %></p>
+  </div>
+
+  <div class="actions">
+    <%= f.submit(t("devise.unlocks.new.resend_unlock_instructions")) %>
+  </div>
+<% }) %>
+
+<p>
+  The sum stands in for a captcha, and a program can solve it. A real app needs a stronger one.
+</p>
+
+<%= await render("devise/shared/links") %>
