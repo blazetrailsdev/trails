@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Rollback } from "@blazetrails/activerecord";
-import { camelize } from "@blazetrails/activesupport";
+import { camelize, type TimeWithZone } from "@blazetrails/activesupport";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
@@ -108,7 +108,7 @@ class Vehicle extends RubyWrittenRecord {
 
 const plain = ({ created_at, ...attributes }: Row): Row => ({
   ...attributes,
-  created_at: (created_at as any).utc().strftime("%Y-%m-%dT%H:%M:%S.%6NZ"),
+  created_at: (created_at as TimeWithZone).utc().strftime("%Y-%m-%dT%H:%M:%S.%6NZ"),
 });
 
 describe("vehicles written by Ruby's state_machines", () => {

@@ -136,16 +136,13 @@ vehicles = Vehicle.order(:id).map do |vehicle|
 end
 
 scopes = Vehicle.state_machines.flat_map do |name, machine|
-  machine.states.map(&:name).flat_map do |state|
+  names = machine.states.map(&:name)
+  [*names.map { |state| [name, [state]] }, [name.to_s.pluralize, names.first(2)]].flat_map do |suffix, states|
     %w[with without].map do |prefix|
-      scope = "#{prefix}_#{name}"
-      { scope: scope, states: [state], ids: Vehicle.public_send(scope, state).order(:id).ids }
+      scope = "#{prefix}_#{suffix}"
+      { scope: scope, states: states, ids: Vehicle.public_send(scope, *states).order(:id).ids }
     end
   end
-end
-scopes += %w[with_states without_states].map do |scope|
-  states = %i[scrapped first_gear]
-  { scope: scope, states: states, ids: Vehicle.public_send(scope, *states).order(:id).ids }
 end
 
 rows = transitions.to_h { |klass| [klass.name, klass.order(:id).map { |row| plain.(row.attributes) }] }
