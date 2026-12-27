@@ -11,7 +11,7 @@ const run = promisify(execFile);
 const BIN = path.join(ROOT_DIR, "packages/parity/bin/parity.js");
 const IDENTITY = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"];
 
-const GATES = `parity:api:arms:throws, parity:api:blocks, parity:api:calls --no-regen,
+const GATES = `parity:api:arity, parity:api:arms:throws, parity:api:blocks, parity:api:calls --no-regen,
   parity:api:calls:args --no-regen, parity:api:calls:ruby-compat --no-regen, parity:api:dead, parity:api:detached,
   parity:api:exports, parity:api:extra:gate, parity:api:inlined, parity:api:naming-shape --all,
   parity:api:params, parity:api:parents, parity:api:pins, parity:api:pins:ledger,

@@ -63,6 +63,7 @@ export interface Node {
 
 export class Node {
   declare addNamespace: Node["addNamespaceDefinition"];
+  declare hasAttribute: Node["isKey"];
   static readonly ELEMENT_NODE = 1;
   static readonly ATTRIBUTE_NODE = 2;
   static readonly TEXT_NODE = 3;
@@ -300,6 +301,13 @@ export class Node {
 
   get nextSibling(): Node | null {
     const sibling = Nokogiri.LibXml2!.XmlTreeCommonStruct.next(this.pointerId);
+    if (!sibling) return null;
+
+    return nokoXmlNodeWrap(null, sibling, this.document);
+  }
+
+  get previousSibling(): Node | null {
+    const sibling = Nokogiri.LibXml2!.XmlTreeCommonStruct.prev(this.pointerId);
     if (!sibling) return null;
 
     return nokoXmlNodeWrap(null, sibling, this.document);
@@ -939,7 +947,9 @@ export class Node {
     return encode(forceEncoding(io.string(), encoding), Encoding.UTF_8) as string;
   }
 
-  toHtml(options: { saveWith?: number; encoding?: string | null } = {}): string {
+  toHtml(
+    options: { preserveNewline?: boolean; saveWith?: number; encoding?: string | null } = {},
+  ): string {
     return this.toFormat(SaveOptions.DEFAULT_HTML, options);
   }
 
@@ -1887,6 +1897,7 @@ export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Na
 }
 
 Node.prototype.addNamespace = Node.prototype.addNamespaceDefinition;
+Node.prototype.hasAttribute = Node.prototype.isKey;
 
 include(Node, PPNode);
 include(Node, Searchable);

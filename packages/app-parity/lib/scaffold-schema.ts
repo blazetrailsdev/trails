@@ -56,7 +56,7 @@ function renderStatement(
   receiver: string,
   indent: string,
   rubyFile: string,
-  isPrecise = true,
+  version = LATEST_MIGRATION,
 ): string[] {
   if (call === null || !isWritable(args)) {
     const source = call === null ? String(args[0]) : `${call} ${JSON.stringify(args)}`;
@@ -70,12 +70,13 @@ function renderStatement(
   if (OPTIONAL_POSITIONAL.test(name) && args.length === required + 1 && isOptions(last)) {
     read.splice(required, 0, undefined);
   }
+  const isPrecise = version >= (name === "timestamps" ? 6 : 7);
   const written = (isPrecise ? read : withPrecision(name, read)).map(render);
   const open = `${indent}${/\bt$/.test(receiver) ? "" : "await "}${receiver}.${name}(`;
   if (body === undefined) return [`${open}${written.join(", ")});`];
   const isAsync = name === "changeTable";
   const inner = body.flatMap((s) =>
-    renderStatement(s, isAsync ? "await t" : "t", `${indent}  `, rubyFile, isPrecise),
+    renderStatement(s, isAsync ? "await t" : "t", `${indent}  `, rubyFile, version),
   );
   const block = `${isAsync ? "async " : ""}(t) => {`;
   return [`${open}${[...written, block].join(", ")}`, ...inner, `${indent}});`];
@@ -158,7 +159,7 @@ export function renderMigration(
 
 export function renderSchema(schema: RubySchema, gems: Lockfile["gems"], rubyFile: string) {
   const rails = schema.schemaVersion ?? gems.get("activerecord")?.version;
-  const isPrecise = parseFloat(rails ?? CURRENT_VERSION) >= 7;
+  const version = parseFloat(rails ?? CURRENT_VERSION);
   const { adapter, type } = adapterFor(gems);
   const stamp = String((schema.info as { version?: unknown }).version ?? "");
   const digits = stamp.replace(/^(\d{4})(\d\d)(\d\d)(\d{6})$/, "$1_$2_$3_$4");
@@ -170,7 +171,7 @@ export function renderSchema(schema: RubySchema, gems: Lockfile["gems"], rubyFil
     ...(adapter ? [type] : []),
     "",
     `await Schema.get(${CURRENT_VERSION}).define${adapter ? `<${adapter}>` : ""}(${info}async (ctx) => {`,
-    ...schema.statements.flatMap((s) => renderStatement(s, "ctx", "  ", rubyFile, isPrecise)),
+    ...schema.statements.flatMap((s) => renderStatement(s, "ctx", "  ", rubyFile, version)),
     "});",
     "",
   ].join("\n");

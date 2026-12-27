@@ -45,6 +45,7 @@ import {
 import { thisTypedFunctionsByPackage } from "./api-compare/report-call-args.js";
 import { PACKAGES } from "./api-compare/config.js";
 import { FIX as ARMS_FIX } from "./api-compare/lint-arm-throws.js";
+import { ARITY_MARK_GATE, FIX as ARITY_FIX } from "./api-compare/lint-arity.js";
 import { BLOCK_MARK_GATE, FIX as BLOCKS_FIX } from "./api-compare/lint-block-params.js";
 import {
   BASELINE_DIRS,
@@ -150,10 +151,11 @@ const signature = (
   artifact: string,
   gate: string,
   detail: (row: ParamRow) => string,
+  gated: readonly string[] = PARAM_PACKAGES,
 ): FindingGate => ({
   fix,
   artifact,
-  gated: PARAM_PACKAGES,
+  gated,
   rows: async (site) => {
     const { mismatches } = await site.artifact<{ mismatches: ParamRow[] }>(artifact);
     return fileMarked(site, gate, mismatches, detail);
@@ -207,7 +209,13 @@ async function baselined(
   });
 }
 
-type ParamRow = ArtifactRow & { tsFile: string; rubyParam: string; tsParam: string };
+type ParamRow = ArtifactRow & {
+  tsFile: string;
+  rubyParam: string;
+  tsParam: string;
+  rubySig: string;
+  tsSig: string;
+};
 
 /** The gates whose findings a mark or a baseline holds, by `parity:api:<name>`. */
 export const FINDING_GATES: Readonly<Record<string, FindingGate>> = {
@@ -278,6 +286,13 @@ export const FINDING_GATES: Readonly<Record<string, FindingGate>> = {
     "block-param-mismatches.json",
     BLOCK_MARK_GATE,
     () => "takes no block",
+  ),
+  arity: signature(
+    ARITY_FIX,
+    "arity-mismatches.json",
+    ARITY_MARK_GATE,
+    (row) => `takes ${row.tsSig}, not ${row.rubySig}`,
+    PACKAGES,
   ),
   "arms:throws": {
     fix: ARMS_FIX,

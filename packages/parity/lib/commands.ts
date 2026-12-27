@@ -162,6 +162,8 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   "parity:marks": { module: "mark-raises.ts" },
   "parity:api:blocks": { module: "api-compare/lint-block-params.ts" },
   "parity:api:blocks:tighten": { module: "api-compare/lint-block-params.ts", args: ["--tighten"] },
+  "parity:api:arity": { module: "api-compare/lint-arity.ts" },
+  "parity:api:arity:tighten": { module: "api-compare/lint-arity.ts", args: ["--tighten"] },
   "parity:class-paths": { module: "api-compare/class-paths.ts" },
   "parity:class-paths:check": { module: "api-compare/class-paths.ts", args: ["--check"] },
   "parity:api:inlined": { module: "api-compare/lint-inlined-from.ts" },

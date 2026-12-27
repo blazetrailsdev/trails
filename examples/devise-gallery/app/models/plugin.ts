@@ -102,5 +102,6 @@ const PLUGINS = [
     name: "devise-two-factor",
     adds: "A second step at sign-in: a code from an authenticator app.",
     page: "Two-factor account",
+    path: "/two-factor",
   },
 ].map((attributes: PluginAttributes) => new Plugin(attributes));

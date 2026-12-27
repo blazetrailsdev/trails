@@ -1,8 +1,8 @@
 import * as ts from "typescript-5";
 import { DEFAULT_SURFACES, SURFACES, type Surface } from "./config.js";
 import { FILTER_MACROS, filterName, matchFilters, matchPermits, tsFilters } from "./controllers.js";
-import type { Filter, TsFilters } from "./controllers.js";
-import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
+import { declaredNames, type Filter, type TsFilters } from "./controllers.js";
+import { exportedName, rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { DATABASE_YML, isSchemaFile, mergeDatabases, migrationsDatabase } from "./databases.js";
 import type { DatabaseRow, Databases } from "./databases.js";
 import { compareGems, gemItems, reportGems } from "./deps.js";
@@ -61,6 +61,15 @@ export interface RubyOwner {
   abstract: "primary" | boolean;
   superclass: string | null;
   line: number;
+  concern?: boolean;
+  table?: string;
+}
+
+export interface RubyParam {
+  kind: "req" | "opt" | "rest" | "keyreq" | "key" | "keyrest" | "block";
+  name: string | null;
+  names?: string[];
+  default?: unknown;
 }
 
 export interface RubyMethod {
@@ -71,6 +80,7 @@ export interface RubyMethod {
   action?: boolean;
   line: number;
   class_method?: boolean;
+  params?: RubyParam[];
 }
 
 export interface RubyMacro {
@@ -79,6 +89,8 @@ export interface RubyMacro {
   options: Record<string, unknown>;
   line: number;
   block?: boolean;
+  joined?: boolean;
+  hook?: boolean;
 }
 
 export interface RubyFile {
@@ -88,6 +100,7 @@ export interface RubyFile {
   permits?: { name: string; line: number }[];
   schema?: RubySchema | null;
   models?: Record<string, RubyMacro[]>;
+  concerns?: Record<string, RubyMacro[]>;
   owners?: Record<string, RubyOwner>;
   settings?: RubySetting[];
   migration?: RubyMigration | null;
@@ -97,7 +110,7 @@ export interface RubyFile {
 }
 
 type TsTests = Record<"titles" | "pending", string[]>;
-type TsPort = TsFilters & { members: TsMember[] };
+type TsPort = TsFilters & { members: TsMember[]; declared: string[] };
 export type Kind =
   | "action"
   | "filter"
@@ -233,16 +246,22 @@ export function tsDeclaredMembers(source: string, fileName: string): TsMember[] 
   return members;
 }
 
-export function isPorted(m: RubyMethod, members: readonly TsMember[]): boolean {
+export function isPorted(
+  m: RubyMethod,
+  members: readonly TsMember[],
+  declared: readonly string[] = [],
+  rubyOwners: readonly string[] = [],
+): boolean {
   const candidates = candidatesFor(m);
-  const side = m.singleton ? "static" : "instance";
-  const owner = m.owner.split("::").at(-1) ?? "";
+  const side = m.singleton || /(^|::)ClassMethods$/.test(m.owner) ? "static" : "instance";
   const owners = new Set(members.flatMap((t) => (t.owner === null ? [] : [t.owner])));
+  const owner = exportedName(m.owner, rubyOwners, [...owners, ...declared]);
+  const isLone = !owners.has(owner) && !declared.includes(owner) && owners.size === 1;
   return members.some(
     (t) =>
       candidates.includes(t.name) &&
       (t.side === "any" || t.side === side) &&
-      (t.owner === null || t.owner === owner || (!owners.has(owner) && owners.size === 1)),
+      (t.owner === null || t.owner === owner || isLone),
   );
 }
 
@@ -343,18 +362,20 @@ export async function compareApp(
     const level = levelOf(rubyFile, app.levels);
     const tsFile = rubyFileToTs(rubyFile);
     const source = await readIfExists(File.join(app.tsRoot, tsFile));
-    let port: TsPort = { members: [], filters: [], permits: [] };
+    let port: TsPort = { members: [], declared: [], filters: [], permits: [] };
     if (source !== null) {
       port = await cache.fetchTs(tsFile, source, () => ({
         members: tsDeclaredMembers(source, tsFile),
+        declared: declaredNames(ts.createSourceFile(tsFile, source, ts.ScriptTarget.ESNext, false)),
         ...tsFilters(source, tsFile, filterMacros(app.levels)),
       }));
     }
+    const rubyOwners = Object.keys(info.owners ?? {});
     const items = methods.map((m): ItemResult => ({
       name: `${m.owner}${m.singleton ? "." : "#"}${m.name}`,
       line: m.line,
       ...kindOf(level, m, rubyFile),
-      status: isPorted(m, port.members) ? "matched" : "missing",
+      status: isPorted(m, port.members, port.declared, rubyOwners) ? "matched" : "missing",
     }));
     if (level === "controllers") items.push(...controllerItems(info, port, app.levels));
     if (level === "jobs") items.push(...jobItems(rubyFile, info.filters ?? [], port.filters));
@@ -469,7 +490,7 @@ export async function readCalls(
   return [await read<CallFile>("calls", byFile), { columns, routes, inflector }];
 }
 
-async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {
+export async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {
   const [out, err, status] = await Open3.capture3(ruby, "-e", `${RUBY_CHECK}; ${script}`, ...args, {
     stdinData,
   }).catch((error: Error) => {

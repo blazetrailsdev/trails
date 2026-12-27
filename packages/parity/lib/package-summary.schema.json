@@ -205,6 +205,9 @@
             "dualSpellings": {
               "type": "integer"
             },
+            "arityMismatches": {
+              "type": "integer"
+            },
             "publicPrivates": {
               "type": "integer"
             }

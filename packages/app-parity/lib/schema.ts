@@ -91,7 +91,7 @@ export function isInflected(statements: readonly SchemaStatement[]): boolean {
 
 export function schemaItems(schema: SchemaDefinition, inflector: Inflector): SchemaItem[] {
   const items: SchemaItem[] = [];
-  const hasDatetimePrecision = parseFloat(schema.schemaVersion ?? CURRENT_VERSION) >= 7;
+  const version = parseFloat(schema.schemaVersion ?? CURRENT_VERSION);
 
   const add = (name: string, line: number, options: Options): void => {
     items.push({ name, line, options: comparable(options) });
@@ -122,7 +122,7 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector): Sch
   ): void => {
     const { index, ...rest } = options;
     const typeName = /^\w+$/.test(type) ? snakeToCamel(type) : type;
-    if (type === "datetime" && rest.precision === undefined && hasDatetimePrecision) {
+    if (type === "datetime" && rest.precision === undefined && version >= 7) {
       rest.precision = 6;
     }
     add(`${table}.${column}`, line, {
@@ -164,10 +164,9 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector): Sch
     }
     const [[subject, ...rest], { name: _name, ...options }] = splitOptions(statement.args);
     const label = typeof subject === "string" ? subject : JSON.stringify(subject ?? null);
-    add(`${prefix}${snakeToCamel(statement.call)} ${label}`, line, {
-      ...options,
-      ...(rest.length > 0 ? { arguments: rest } : {}),
-    });
+    const name = `${prefix}${snakeToCamel(statement.call)} ${label}`;
+    add(name, line, { ...options, ...(rest.length > 0 ? { arguments: rest } : {}) });
+    for (const inner of statement.body ?? []) addTableStatement(name, inner.line ?? line, inner);
   };
 
   const addTableStatement = (table: string, line: number, statement: SchemaStatement): void => {
@@ -183,7 +182,8 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector): Sch
         return addForeignKey(table, line, String(args[0]), options);
       case "timestamps":
         for (const column of ["created_at", "updated_at"]) {
-          addColumn(table, line, column, "datetime", { null: false, ...options });
+          const precision = version >= 6 ? { precision: 6 } : {};
+          addColumn(table, line, column, "datetime", { null: false, ...precision, ...options });
         }
         return;
       case "references":

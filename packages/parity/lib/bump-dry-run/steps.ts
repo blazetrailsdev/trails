@@ -6,6 +6,8 @@
  * Hard rules: no node:* imports, no process.*, no I/O.
  */
 
+import { SIGNATURE_ARTIFACTS } from "../api-compare/bump-ledger.js";
+
 export interface Step {
   name: string;
   args: string[];
@@ -48,6 +50,7 @@ export const STEPS: Step[] = [
   ["Extra-surface ratchet", "packages/parity/lib/api-compare/lint-extra-surface-ratchet.ts"],
   ["Parameter-name ratchet", "packages/parity/lib/api-compare/lint-param-names.ts"],
   ["Block-parameter ratchet", "packages/parity/lib/api-compare/lint-block-params.ts"],
+  ["Arity ratchet", "packages/parity/lib/api-compare/lint-arity.ts"],
   ["Predicate-kind ratchet", "packages/parity/lib/api-compare/lint-predicate-kinds.ts"],
   ["Returns-block ratchet", "packages/parity/lib/api-compare/report-void-returns.ts --gate"],
   ["Exports ratchet", "packages/parity/lib/api-compare/lint-unexported.ts"],
@@ -310,12 +313,21 @@ export const LEDGERED_STEPS: ReadonlySet<string> = new Set([
   "Extra-surface ratchet",
   "Parameter-name ratchet",
   "Block-parameter ratchet",
+  "Arity ratchet",
   "Class-path table gate",
   "Test comparison",
   "Assertion-mismatch ratchet",
   "Rails-private manifest",
   "Rails-private JSDoc lint",
 ]);
+
+/** The artifacts whose new rows the dry run attributes to the seed, each gated by a ledgered step. */
+export const ATTRIBUTED_ARTIFACTS: readonly string[] = [
+  "call-mismatches.json",
+  "call-arg-mismatches.json",
+  ...SIGNATURE_ARTIFACTS,
+  "call-skeletons.json",
+];
 
 /**
  * The failure sections a ledgered step can still print once the seed is the

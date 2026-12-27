@@ -169,6 +169,19 @@ parameter keeps the Rails identifier, camelCased — so the fix is the rename,
 never the mark. Converged one? `pnpm parity:api:params:tighten` writes the
 mark DOWN; there is no reseed.
 
+The NUMBER of positional arguments is gated for every compared package (RFC 0423):
+
+```bash
+pnpm parity:api:arity   # the arity ratchet
+```
+
+counts, per package and Ruby file, each matched pair whose Ruby and TS
+positional-argument ranges do not overlap, against
+`packages/<pkg>/parity/arity-mark.json`; a package with no mark is held to zero.
+`pnpm parity:api --arity` lists every pair. Only-shrink: the fix is Rails'
+signature, never the mark. Converged one? `pnpm parity:api:arity:tighten`; there
+is no reseed.
+
 **Did you port a Ruby predicate?** `foo?` is answered by `isFoo` (or a
 member whose type holds a boolean), never by a value-typed `foo` getter.
 
@@ -450,7 +463,7 @@ PR and is void once that merges.
 
 `parity:api:extra` and `parity:api:extra:gate` refuse a `ts-api.json` extracted from other
 sources than the tree's, by the digest recorded beside it, and a `rails-api.json` whose `inputsHash` is not that of this checkout's
-lockfile, configs and extractor. The `arms:throws`, `params`, `blocks`,
+lockfile, configs and extractor. The `arms:throws`, `params`, `blocks`, `arity`,
 `predicates`, `parents` and `exports` gates refuse an artifact that is
 missing, or derived from another `ts-api.json` or `rails-api.json` than this tree's, and print
 the command that rewrites it. So do `parity:api:inlined`, `parity:api:returns --gate`,

@@ -26,9 +26,15 @@ describe("deps", () => {
     );
     expect([...direct]).toEqual(["billing", "nokogiri", "puma", "rails", "widget"]);
     expect(Object.fromEntries(gems)).toMatchObject({
-      billing: { version: "0.1.0", requires: [] },
+      billing: { version: "0.1.0", requires: [], type: "PATH", remotes: ["engines/billing"] },
       nokogiri: { version: "1.18.2", requires: ["racc"] },
-      widget: { version: "0.2.0", requires: ["widget-core"] },
+      widget: {
+        version: "0.2.0",
+        requires: ["widget-core"],
+        type: "GIT",
+        remotes: ["https://github.com/example/widget.git"],
+        revision: "59e278c01a537755f22791429051891949231ead",
+      },
     });
     expect(gems.size).toBe(8);
   });
