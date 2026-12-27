@@ -315,6 +315,8 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   count: ["size"],
   compact: ["filter"],
   detect: ["find"],
+  /** ruby-compat's `rbObjDig` (ruby-compat/lib/hash.ts): `node.dig(:selector, :tokens)` (sanitize/css.rb:427). */
+  dig: ["jsObjDig"],
   downcase: ["toLowerCase"],
   /** `Array#dup` on an Array is a shallow copy: `pixels.dup` (chunky_png/canvas.rb:206). */
   dup: ["slice"],

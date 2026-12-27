@@ -173,6 +173,7 @@ describe("TestNode", () => {
 
     it("name=", () => {
       const node = xml().root!;
+      expect(node).toBeTruthy();
       node.name = "awesome";
       expect(node.name).toBe("awesome");
     });

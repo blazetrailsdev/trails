@@ -1,6 +1,7 @@
 import { Crass, type Node } from "@blazetrails/crass";
 import { rbAryReplace } from "@blazetrails/ruby-compat/array";
 import { isInclude } from "@blazetrails/ruby-compat/enumerable";
+import { rbObjDig } from "@blazetrails/ruby-compat/hash";
 import { isPlainHash, rbProcCall, rtest, TopLevel } from "@blazetrails/ruby-compat/object";
 import { Set } from "@blazetrails/ruby-compat/set";
 
@@ -293,7 +294,7 @@ export class CSS {
 
             if (
               this.isContainsNode(
-                node.selector?.tokens,
+                rbObjDig(node, "selector", "tokens"),
                 (token) => this.isInvalidNode(token) || token.node === "semicolon",
               )
             ) {
@@ -343,7 +344,7 @@ export class CSS {
             break;
 
           case "style_rule":
-            this.separateTokensBang((node as Node).selector?.tokens, previous);
+            this.separateTokensBang(rbObjDig(node, "selector", "tokens"), previous);
             this.separateTokensBang(node.children);
             previous = null;
             break;
