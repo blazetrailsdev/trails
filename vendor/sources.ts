@@ -2093,12 +2093,6 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "omniauth-facebook",
         libPath: "lib/omniauth",
         testPath: "test",
-        compareApi: false,
-        apiExcludedReason:
-          "packages/omniauth-facebook does not exist yet; omniauth-facebook-signed-request (RFC 0448) creates it.",
-        compareTests: false,
-        testsExcludedReason:
-          "packages/omniauth-facebook does not exist yet; omniauth-facebook-signed-request (RFC 0448) creates it.",
       },
     ],
   },

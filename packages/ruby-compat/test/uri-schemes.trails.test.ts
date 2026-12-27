@@ -245,6 +245,20 @@ describe("URI::TestWSS", () => {
 });
 
 describe("URI scheme classes (trails)", () => {
+  it("HTTP.build and WS.build fill in the scheme of the class", () => {
+    const parts = { host: "www.example.com", path: "/foo/bar" };
+    expect(HTTP.build(parts).toString()).toBe("http://www.example.com/foo/bar");
+    expect(HTTPS.build(parts).toString()).toBe("https://www.example.com/foo/bar");
+    expect(HTTPS.build(parts)).toBeInstanceOf(HTTPS);
+    expect(WS.build(parts).toString()).toBe("ws://www.example.com/foo/bar");
+    expect(
+      HTTP.build([null, "www.example.com", null, "/path", "query", "fragment"]).toString(),
+    ).toBe("http://www.example.com/path?query#fragment");
+    expect(() => HTTP.build(["www.example.com"])).toThrow(
+      "expected Array of or Hash of components of",
+    );
+  });
+
   it("MailTo#to= rejects an address that is not a uri-escaped addr-spec", () => {
     const u = URI.parse("mailto:joe@example.com?subject=Ruby") as MailTo;
     expect([u.to, u.headers, u.toString()]).toEqual([

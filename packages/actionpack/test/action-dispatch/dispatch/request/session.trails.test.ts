@@ -86,6 +86,17 @@ describe("Session", () => {
     );
   });
 
+  it("delete answers the removed value, and null for a key it does not hold", async () => {
+    const store = {
+      loadSession: () => [1, { rails: "ftw" }],
+      sessionExists: () => true,
+      deleteSession: async () => null,
+    };
+    const session = await Session.create(store as never, makeReq(), {});
+    expect(await session.delete("rails")).toBe("ftw");
+    expect(await session.delete("rails")).toBeNull();
+  });
+
   it("delete removes the session from the request", async () => {
     const req = makeReq();
     Session.disabled(req);

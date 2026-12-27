@@ -1915,6 +1915,9 @@ importers:
       '@blazetrails/omniauth':
         specifier: workspace:*
         version: link:../omniauth
+      '@blazetrails/omniauth-facebook':
+        specifier: workspace:*
+        version: link:../omniauth-facebook
       '@blazetrails/omniauth-openid':
         specifier: workspace:*
         version: link:../omniauth-openid
@@ -3016,6 +3019,37 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+
+  packages/omniauth-facebook:
+    dependencies:
+      '@blazetrails/omniauth':
+        specifier: workspace:*
+        version: link:../omniauth
+      '@blazetrails/omniauth-oauth2':
+        specifier: workspace:*
+        version: link:../omniauth-oauth2
+      '@blazetrails/rack':
+        specifier: workspace:*
+        version: link:../rack
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/oauth2':
+        specifier: workspace:*
+        version: link:../oauth2
+      '@blazetrails/rack-session':
+        specifier: workspace:*
+        version: link:../rack-session
+      '@blazetrails/rack-test':
+        specifier: workspace:*
+        version: link:../rack-test
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
 
   packages/omniauth-github:
     dependencies:
@@ -5038,6 +5072,9 @@ importers:
       '@blazetrails/omniauth':
         specifier: workspace:*
         version: link:../../packages/omniauth
+      '@blazetrails/omniauth-facebook':
+        specifier: workspace:*
+        version: link:../../packages/omniauth-facebook
       '@blazetrails/omniauth-github':
         specifier: workspace:*
         version: link:../../packages/omniauth-github

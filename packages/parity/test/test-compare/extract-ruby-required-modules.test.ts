@@ -58,3 +58,57 @@ describe("a test case that includes a module from a require_relative sibling", (
     expect(await extractRuby("BehaviorsTest")).toEqual([]);
   });
 });
+
+describe("a test case that includes a module with a self.included hook", () => {
+  it("emits the tests of the modules nested in the enrolled module's file", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "included-hook-"));
+    try {
+      await fs.mkdir(path.join(dir, "support"));
+      await fs.writeFile(
+        path.join(dir, "support/shared_examples.rb"),
+        `module OAuth2StrategyTests
+  def self.included(base)
+    base.class_eval { include ClientTests }
+  end
+
+  module ClientTests
+    extend BlockTestHelper
+
+    test 'should have a client' do
+      assert_equal 1, client
+    end
+  end
+end
+`,
+      );
+      const testFile = path.join(dir, "strategy_test.rb");
+      await fs.writeFile(
+        testFile,
+        `class StrategyTest < StrategyTestCase
+  include OAuth2StrategyTests
+end
+
+class OtherTest < StrategyTestCase
+  test 'has a site' do
+    assert true
+  end
+end
+`,
+      );
+      const driver = `
+        require_relative ${JSON.stringify(RUBY_SCRIPT)}
+        require "json"
+        ex = TestExtractor.new
+        ex.process_file(${JSON.stringify(testFile)}, ${JSON.stringify(dir)})
+        puts JSON.generate(ex.test_files.flat_map { |f| f[:testCases] }.map { |tc| [tc[:file], tc[:description], tc[:assertions]] })
+      `;
+      const { stdout } = await promisify(execFile)("ruby", ["-e", driver], { encoding: "utf-8" });
+      expect(JSON.parse(stdout)).toEqual([
+        ["strategy_test.rb", "has a site", ["assert"]],
+        ["strategy_test.rb", "should have a client", ["assert_equal"]],
+      ]);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+});

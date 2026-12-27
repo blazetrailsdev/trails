@@ -72,6 +72,8 @@ packages/actionview/test/fixtures/actionpack/
 packages/marcel/test/fixtures/
 # Byte-for-byte copies of vendor/mini_magick/v5.3.1/spec/fixtures, read by ImageMagick.
 packages/mini-magick/test/fixtures/
+# Byte-for-byte copies of vendor/omniauth-facebook/v11.0.0/test/fixtures.
+packages/omniauth-facebook/test/fixtures/
 # Byte-for-byte copies of vendor/rails/v8.1.4.1/activestorage/test/fixtures/files.
 packages/activestorage/test/fixtures/files/
 # Byte-for-byte copies of vendor/rack/v3.2.8/test/cgi/assets and test/static.

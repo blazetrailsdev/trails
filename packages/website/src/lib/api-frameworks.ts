@@ -55,6 +55,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "omniauth-openid" },
       { dir: "omniauth-gitlab" },
       { dir: "omniauth-oauth2" },
+      { dir: "omniauth-facebook" },
       { dir: "omniauth-github" },
       { dir: "oauth2" },
       { dir: "pundit" },

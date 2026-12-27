@@ -1,0 +1,62 @@
+{
+  "name": "@blazetrails/omniauth-facebook",
+  "version": "0.1.0-alpha0.19",
+  "description": "Facebook sign-in strategy for OmniAuth, mirroring Ruby's omniauth-facebook",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/omniauth-facebook"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/omniauth-facebook#readme",
+  "type": "module",
+  "main": "dist/omniauth-facebook.js",
+  "types": "dist/omniauth-facebook.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/omniauth-facebook.d.ts",
+      "default": "./dist/omniauth-facebook.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/omniauth": "workspace:*",
+    "@blazetrails/omniauth-oauth2": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/oauth2": "workspace:*",
+    "@blazetrails/rack-session": "workspace:*",
+    "@blazetrails/rack-test": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "omniauth-facebook",
+      "ref": "v11.0.0",
+      "sha": "f9559a59d4de771d031e285e491d08a31ed33f07"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

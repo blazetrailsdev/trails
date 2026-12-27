@@ -320,6 +320,7 @@ class TestExtractor
     replay_inherited_tests
     collect_lib_modules(filepath)
     collect_required_modules(sexp, filepath)
+    collect_included_hook_modules(package_root)
     flush_collected_modules
 
     return if @test_cases.empty?
@@ -693,6 +694,24 @@ class TestExtractor
       @modules, @test_cases, @module_includes, @module_def_gates = own
       missing.each { |name| @modules[name] ||= found[name] if found[name] }
       collect_required_modules_from(required_sexp, path, missing, seen, true)
+    end
+  end
+
+  # A module whose `self.included` hook mixes its nested modules' `test "..."`
+  # cases into the including class, in a file `helper.rb` loads by glob
+  # (omniauth-facebook/test/support/shared_examples.rb:2-11). Minitest runs them in
+  # that class, so the including file owns them. Module name to its file.
+  INCLUDED_HOOK_TEST_MODULES = { "OAuth2StrategyTests" => "support/shared_examples.rb" }.freeze
+
+  def collect_included_hook_modules(package_root)
+    @module_includes.keys.each do |name|
+      rel_path = INCLUDED_HOOK_TEST_MODULES[name]
+      next if rel_path.nil? || @modules.key?(name)
+      source = File.read(File.join(package_root, rel_path))
+      own = @quote_styles
+      @quote_styles = build_quote_styles(source)
+      walk(Ripper.sexp(source))
+      @quote_styles = own
     end
   end
 

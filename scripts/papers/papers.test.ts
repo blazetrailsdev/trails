@@ -134,6 +134,19 @@ describe("licenses", () => {
     ).toBe("ISC");
   });
 
+  it("reads the License section of the README of a gem that has no license file", async () => {
+    await put(
+      "vendor/readme-only/v1/README.md",
+      `# Gem\n\n## License\n\n${MIT}\n\n## Thanks\n\nAll\n`,
+    );
+    await put("packages/readme/package.json", { name: "@x/readme", license: "MIT" });
+    const { writes } = await papers(options({ "readme-only": ["readme"] }));
+    const notice = writes.get(join(root, "packages/readme/NOTICE"));
+    expect(notice).toContain(`README.md (readme-only)`);
+    expect(notice).toContain(MIT);
+    expect(notice).not.toContain("Thanks");
+  });
+
   it("joins trails' MIT with each upstream license", () => {
     const up = (license: string) => ({ license }) as Parameters<typeof packageLicense>[0][number];
     expect(packageLicense([up("MIT")])).toBe("MIT");

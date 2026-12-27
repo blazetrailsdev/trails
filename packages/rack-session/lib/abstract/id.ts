@@ -219,7 +219,7 @@ export class SessionHash implements PersistedSession {
   delete(key: unknown): unknown {
     this.loadForWriteBang();
     const k = String(key);
-    const value = this.data[k];
+    const value = this.data[k] ?? null;
     delete this.data[k];
     return value;
   }
