@@ -1,10 +1,11 @@
+import { SafeBuffer } from "@blazetrails/activesupport";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { rbStrSend } from "@blazetrails/ruby-compat/string/method-table";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { IllegalBlockError, type Target, XmlBase } from "./xmlbase.js";
 
-function lshift(target: Target, text: string): Target {
-  if (typeof target === "string") return target + text;
+function lshift(target: Target, text: unknown): Target {
+  if (typeof target === "string") return rbStrSend(target, "append", text)[1];
   target.append(text);
   return target;
 }
@@ -47,7 +48,7 @@ export class XmlMarkup extends XmlBase {
     this._indent();
     this._target = lshift(this._target, `<!${typeof inst === "symbol" ? inst.description : inst}`);
     for (const arg of args) {
-      if (typeof arg === "string") {
+      if (typeof arg === "string" || arg instanceof SafeBuffer) {
         this._target = lshift(this._target, ` "${arg}"`);
       } else if (typeof arg === "symbol") {
         this._target = lshift(this._target, ` ${arg.description}`);
@@ -113,8 +114,7 @@ export class XmlMarkup extends XmlBase {
   ): void {
     this._indent();
     this._target = lshift(this._target, open);
-    if (data != null && data !== false)
-      this._target = lshift(this._target, rbStrSend("", "append", data)[1]);
+    if (data != null && data !== false) this._target = lshift(this._target, data);
     if (attrs) this._insertAttributes(attrs, order);
     this._target = lshift(this._target, close);
     this._newline();

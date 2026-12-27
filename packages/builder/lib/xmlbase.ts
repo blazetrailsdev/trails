@@ -12,7 +12,7 @@ import { XChar } from "./xchar.js";
 
 export class IllegalBlockError extends RuntimeError {}
 
-export type Target = string | { append(text: string): unknown };
+export type Target = string | { append(text: unknown): unknown };
 
 export abstract class XmlBase {
   static cacheMethodCalls: boolean;
