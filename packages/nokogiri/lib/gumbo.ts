@@ -643,7 +643,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     const { openElements, maxTreeDepth } = this;
     if (maxTreeDepth < 0 || openElements.depth <= maxTreeDepth) return;
     const tokenizer = this.tokenizer as unknown as { _consume(): number };
-    const consume = tokenizer._consume;
+    const consume = (Object.getPrototypeOf(tokenizer) as typeof tokenizer)._consume;
     tokenizer._consume = () => {
       if (openElements.depth > maxTreeDepth) {
         throw new ArgumentError("Document tree depth limit exceeded");
