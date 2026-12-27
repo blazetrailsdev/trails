@@ -13,5 +13,4 @@ export default {
       classPathSeats: true,
     },
   ],
-  exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-gem-units", paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
 } satisfies PackageParityConfig;

@@ -66,27 +66,27 @@ describe("OmniAuth::Strategies::GitHub", () => {
   describe("#email_access_allowed?", () => {
     it("should not allow email if scope is nil", () => {
       expect(subject.options.get("scope")).toBeNull();
-      expect(subject.isEmailAccessAllowed()).toBe(false);
+      expect(subject.isEmailAccessAllowed()).toBeFalsy();
     });
 
     it("should allow email if scope is user", () => {
       subject.options.scope = "user";
-      expect(subject.isEmailAccessAllowed()).toBe(true);
+      expect(subject.isEmailAccessAllowed()).toBeTruthy();
     });
 
     it("should allow email if scope is a bunch of stuff including user", () => {
       subject.options.scope = "public_repo,user,repo,delete_repo,gist";
-      expect(subject.isEmailAccessAllowed()).toBe(true);
+      expect(subject.isEmailAccessAllowed()).toBeTruthy();
     });
 
     it("should not allow email if scope does not grant email access", () => {
       subject.options.scope = "repo,user:follow";
-      expect(subject.isEmailAccessAllowed()).toBe(false);
+      expect(subject.isEmailAccessAllowed()).toBeFalsy();
     });
 
     it("should assume email access not allowed if scope is something currently not documented", () => {
       subject.options.scope = "currently_not_documented";
-      expect(subject.isEmailAccessAllowed()).toBe(false);
+      expect(subject.isEmailAccessAllowed()).toBeFalsy();
     });
   });
 

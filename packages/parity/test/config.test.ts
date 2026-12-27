@@ -199,11 +199,11 @@ describe("package sources and marks", () => {
 const HELD: Record<string, [Iterable<string>, string]> = {
   inlinedFromBucket: [
     INLINED_FROM_PACKAGES,
-    "arel csshttprequest diagram flipper inertia kaminari rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram",
+    "arel csshttprequest diagram flipper inertia kaminari omniauth-github rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram",
   ],
   testGates: [
     GATE_ENFORCED_PACKAGES,
-    "activerecord diagram inertia kaminari redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram",
+    "activerecord diagram inertia kaminari omniauth-github redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram",
   ],
   armThrow: [
     ARM_THROW,
@@ -222,7 +222,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
     PARAM_NAMES,
     `abstractcontroller actioncable actioncontroller actiondispatch actionview activemodel
      activerecord activesupport arel bcrypt builder chronic connection-pool csshttprequest
-     diagram did-you-mean et-orbi flipper fugit globalid inertia kaminari listen marcel mini-magick raabro rack rack-contrib
+     diagram did-you-mean et-orbi flipper fugit globalid inertia kaminari listen marcel mini-magick omniauth-github raabro rack rack-contrib
      rails-dom-testing redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram trailties useragent zeitwerk`,
   ],
   extraSurface: [
@@ -319,7 +319,6 @@ describe("gate exemptions", () => {
         "hashie",
         "jwt",
         "nokogiri",
-        "omniauth-github",
         "omniauth-oauth2",
         "pagy",
         "paper-trail",

@@ -169,26 +169,26 @@ if [ "${1:-}" = --self-test ]; then
   expect ".github/workflows/ci.yml" sat_lanes "$ALL_SAT_LANES"
   expect "scripts/bench/conduit/run.sh" sat_lanes ""
 
-  expect "packages/jwt/lib/jwt.ts" comparison_scope "examples/chat jwt oauth2 omniauth-github omniauth-oauth2 web-push"
-  expect $'packages/web-push/lib/a.ts\npackages/jwt/test/jwt.test.ts' comparison_scope "examples/chat jwt oauth2 omniauth-github omniauth-oauth2 web-push"
-  expect $'packages/jwt/lib/jwt.ts\nscripts/bench/conduit/run.sh\nexamples/conduit/README.md' comparison_scope "examples/chat jwt oauth2 omniauth-github omniauth-oauth2 web-push"
+  expect "packages/web-push/lib/a.ts" comparison_scope "examples/chat web-push"
+  expect $'packages/web-push/lib/a.ts\npackages/stimulus/test/a.test.ts' comparison_scope "examples/chat stimulus web-push"
+  expect $'packages/web-push/lib/a.ts\nscripts/bench/conduit/run.sh\nexamples/conduit/README.md' comparison_scope "examples/chat web-push"
   expect "packages/thor/lib/thor.ts" comparison_scope ""
   expect "packages/trailties/lib/engine.ts" comparison_scope ""
-  expect $'packages/jwt/lib/jwt.ts\npackages/ruby-compat/lib/object.ts' comparison_scope ""
+  expect $'packages/web-push/lib/a.ts\npackages/ruby-compat/lib/object.ts' comparison_scope ""
   expect "packages/activerecord/lib/base.ts" comparison_scope ""
   expect "packages/actionpack/lib/a.ts" comparison_scope ""
   expect "packages/tse-compiler/lib/a.ts" comparison_scope ""
   expect "packages/stimulus/lib/a.ts" comparison_scope "examples/chat stimulus"
-  expect $'packages/jwt/lib/jwt.ts\nvendor/sources.ts' comparison_scope ""
-  expect $'packages/jwt/lib/jwt.ts\nparity/conventions.ts' comparison_scope ""
-  expect $'packages/jwt/lib/jwt.ts\npackages/jwt/parity.config.ts' comparison_scope ""
-  expect $'packages/jwt/lib/jwt.ts\npnpm-lock.yaml' comparison_scope ""
-  expect $'packages/jwt/lib/jwt.ts\nscripts/ci/pr-scope.sh' comparison_scope ""
+  expect $'packages/web-push/lib/a.ts\nvendor/sources.ts' comparison_scope ""
+  expect $'packages/web-push/lib/a.ts\nparity/conventions.ts' comparison_scope ""
+  expect $'packages/web-push/lib/a.ts\npackages/web-push/parity.config.ts' comparison_scope ""
+  expect $'packages/web-push/lib/a.ts\npnpm-lock.yaml' comparison_scope ""
+  expect $'packages/web-push/lib/a.ts\nscripts/ci/pr-scope.sh' comparison_scope ""
   expect $'packages/a/x\npackages/b/x\npackages/c/x\npackages/d/x\npackages/e/x\npackages/f/x\npackages/g/x' comparison_scope ""
   expect "examples/chat/app/models/room.ts" comparison_scope "examples/chat"
-  expect $'packages/jwt/lib/jwt.ts\nexamples/chat/app/a.ts\nexamples/chat/packages/surfguard/lib/a.ts' comparison_scope "examples/chat examples/chat/packages/surfguard jwt oauth2 omniauth-github omniauth-oauth2 web-push"
+  expect $'packages/web-push/lib/a.ts\nexamples/chat/app/a.ts\nexamples/chat/packages/surfguard/lib/a.ts' comparison_scope "examples/chat examples/chat/packages/surfguard web-push"
   expect "examples/chat/parity.config.ts" comparison_scope ""
-  expect $'packages/jwt/lib/jwt.ts\nexamples/chat/packages/surfguard/parity.config.ts' comparison_scope ""
+  expect $'packages/web-push/lib/a.ts\nexamples/chat/packages/surfguard/parity.config.ts' comparison_scope ""
   expect "examples/chat/packages/surfguard/lib/a.ts" comparison_scope "examples/chat examples/chat/packages/surfguard"
   expect "docs/x.md" comparison_scope ""
   expect 'packages/$(id)/x' comparison_scope ""
@@ -197,15 +197,15 @@ if [ "${1:-}" = --self-test ]; then
   trap 'rm -rf "$repo"' EXIT
   unset $(git rev-parse --local-env-vars)
   git -C "$repo" init -q
-  mkdir -p "$repo/packages/jwt/lib"
-  echo x >"$repo/packages/jwt/lib/jwt.ts"
+  mkdir -p "$repo/packages/web-push/lib"
+  echo x >"$repo/packages/web-push/lib/a.ts"
   git -C "$repo" add -A
   git -C "$repo" -c user.name=t -c user.email=t@t commit -qm a
-  git -C "$repo" mv packages/jwt/lib/jwt.ts moved.ts
+  git -C "$repo" mv packages/web-push/lib/a.ts moved.ts
   git -C "$repo" -c user.name=t -c user.email=t@t commit -qm b
   got=$(cd "$repo" && bash "$script" HEAD~1 HEAD | grep '^comparison_scope=' | cut -d= -f2-)
-  if [ "$got" != "examples/chat jwt oauth2 omniauth-github omniauth-oauth2 web-push" ]; then
-    echo "pr-scope self-test: rename out of packages/jwt got [$got]" >&2
+  if [ "$got" != "examples/chat web-push" ]; then
+    echo "pr-scope self-test: rename out of packages/web-push got [$got]" >&2
     exit 1
   fi
   echo "pr-scope self-test: ok"
