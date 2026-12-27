@@ -190,6 +190,7 @@
     "packages/parity/test/api-compare/lint-naming-shape.test.ts",
     "packages/parity/test/api-compare/lint-ruby-compat-calls.test.ts",
     "packages/parity/test/api-compare/lint-unexported.test.ts",
+    "packages/parity/test/api-compare/lint-visibility.test.ts",
     "packages/parity/test/api-compare/literals.test.ts",
     "packages/parity/test/api-compare/lockfile-keys.test.ts",
     "packages/parity/test/api-compare/manifest-package-config-set.test.ts",
