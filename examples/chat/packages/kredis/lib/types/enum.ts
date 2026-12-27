@@ -1,12 +1,11 @@
-import { prepend, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
-import { rtest } from "@blazetrails/ruby-compat/object";
+import { isIn, presenceIn, upcaseFirst } from "@blazetrails/activesupport";
 import type { Redis } from "@blazetrails/redis";
+import { prepend, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { rbInspect, rtest } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { DefaultValues, type DefaultValuesMethods } from "../default-values.js";
 import type { Proxy } from "./proxy.js";
 import { Proxying } from "./proxying.js";
-import { isIn, presenceIn, upcaseFirst } from "@blazetrails/activesupport";
-import { StandardError } from "@blazetrails/ruby-compat/standard-error";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
 
 export class InvalidDefault extends StandardError {}
 

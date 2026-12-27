@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Model } from "@blazetrails/activemodel";
 import { Base } from "@blazetrails/activerecord";
+import { Task } from "@blazetrails/rake";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Application, Trails } from "@blazetrails/trailties";
 import { Kredis, LogSubscriber } from "../lib/kredis.js";
@@ -38,6 +39,12 @@ describe("Kredis::Trailtie", () => {
   it("adds the kredis macros to Active Model and Active Record classes", () => {
     expect(rbObjRespondTo(Model, "kredisList")).toBe(true);
     expect(rbObjRespondTo(Base, "kredisList")).toBe(true);
+  });
+
+  it("loads its rake tasks", async () => {
+    await Trails.application!.loadTasks();
+
+    expect(Task.isTaskDefined("kredis:install")).toBe(true);
   });
 
   it("raises for a config that has no file", async () => {

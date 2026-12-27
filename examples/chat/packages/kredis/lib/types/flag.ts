@@ -1,7 +1,7 @@
 import type { Duration } from "@blazetrails/activesupport";
+import type { Redis } from "@blazetrails/redis";
 import { prepend, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
-import type { Redis } from "@blazetrails/redis";
 import { DefaultValues, type DefaultValuesMethods } from "../default-values.js";
 import type { Proxy } from "./proxy.js";
 import { Proxying } from "./proxying.js";

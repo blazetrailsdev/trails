@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { include, Notifications, type Extended } from "@blazetrails/activesupport";
-import { Attributes, Kredis } from "../lib/kredis.js";
+import type { Redis } from "@blazetrails/redis";
+import { Attributes, Kredis, Types } from "../lib/kredis.js";
 import type { Scalar } from "../lib/types/scalar.js";
 import "./test-helper.js";
 
@@ -29,6 +30,26 @@ describe("Kredis over Redis", () => {
 
     await proxy.set("one");
     expect(await proxy.get()).toEqual("one");
+  });
+
+  it("passes the arguments of multi on to the connection", async () => {
+    const received: unknown[] = [];
+    const connection = {
+      async multi(...args: unknown[]) {
+        const block = args.pop() as (pipeline: unknown) => unknown;
+        received.push(...args);
+        await block(connection);
+        return [];
+      },
+    };
+    const proxy = new Types.Proxy(connection as unknown as Redis, "something");
+
+    await proxy.multi({ watch: ["other"] }, () => {
+      expect(proxy.pipeline).toBe(connection);
+    });
+
+    expect(received).toEqual([{ watch: ["other"] }]);
+    expect(proxy.pipeline).toBeNull();
   });
 
   it("answers plain readers through the after_change proxy", async () => {

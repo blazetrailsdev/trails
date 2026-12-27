@@ -3,6 +3,7 @@ import { include, onLoad, OrderedOptions, type Logger } from "@blazetrails/activ
 import type { TestCase } from "@blazetrails/activesupport/test-case";
 import { Redis, type RedisOptions } from "@blazetrails/redis";
 import { compact } from "@blazetrails/ruby-compat/array";
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -71,14 +72,9 @@ export class Trailtie extends Trails.Trailtie {
       });
 
       this.rakeTasks(async () => {
-        await rbFLoad(
-          File.join(
-            import.meta.dirname,
-            "tasks",
-            "kredis",
-            `install${File.extname(import.meta.filename)}`,
-          ),
-        );
+        const path = import.meta.dirname;
+        const extname = File.extname(import.meta.filename);
+        for (const f of await Dir.globAsync(`${path}/tasks/**/*${extname}`)) await rbFLoad(f);
       });
     }
   }

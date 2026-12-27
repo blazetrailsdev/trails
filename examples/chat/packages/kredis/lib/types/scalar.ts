@@ -1,11 +1,10 @@
-import { prepend, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
-import { rtest } from "@blazetrails/ruby-compat/object";
 import type { Redis } from "@blazetrails/redis";
+import { prepend, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { rbObjAsString, rtest } from "@blazetrails/ruby-compat/object";
 import { DefaultValues, type DefaultValuesMethods } from "../default-values.js";
 import type { Proxy } from "./proxy.js";
 import { Proxying } from "./proxying.js";
-import { toI } from "@blazetrails/ruby-compat/numeric";
-import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 
 export interface Scalar
   extends DefaultValuesMethods, Pick<Proxy, "set" | "get" | "del" | "expire" | "expireat"> {}

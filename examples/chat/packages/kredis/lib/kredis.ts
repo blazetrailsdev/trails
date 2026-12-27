@@ -37,7 +37,7 @@ export function redis({ config = "shared" }: { config?: string } = {}): Promise<
 export function instrument<T>(
   channel: string,
   options: Record<string, unknown>,
-  block: () => T,
+  block?: () => T,
 ): T extends undefined ? void : T {
   return Notifications.instrument(`${channel}.kredis`, { ...options }, block);
 }

@@ -2,6 +2,7 @@ import {
   LogSubscriber as BaseLogSubscriber,
   type NotificationEvent as Event,
 } from "@blazetrails/activesupport";
+import { round } from "@blazetrails/ruby-compat/numeric";
 
 export class LogSubscriber extends BaseLogSubscriber {
   proxy(event: Event): void {
@@ -19,7 +20,7 @@ export class LogSubscriber extends BaseLogSubscriber {
   /** @internal */
   formattedIn(color: string, event: Event, { type = null }: { type?: string | null } = {}): string {
     return this.color(
-      `  Kredis ${type ?? ""} (${event.duration.toFixed(1)}ms)  ${event.payload.message}`,
+      `  Kredis ${type ?? ""} (${round(event.duration, 1).toFixed(1)}ms)  ${event.payload.message}`,
       color,
       { bold: true },
     );

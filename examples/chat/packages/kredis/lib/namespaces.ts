@@ -15,7 +15,7 @@ export interface KredisModule extends Connections, Namespace, TypeCasting, Types
   instrument<T>(
     channel: string,
     options: Record<string, unknown>,
-    block: () => T,
+    block?: () => T,
   ): T extends undefined ? void : T;
   VERSION: string;
   Connections: typeof Connections;

@@ -1,10 +1,10 @@
-import { prepend, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
-import { rtest } from "@blazetrails/ruby-compat/object";
 import type { Redis } from "@blazetrails/redis";
+import { prepend, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { rtest } from "@blazetrails/ruby-compat/object";
 import { DefaultValues, type DefaultValuesMethods } from "../default-values.js";
 import type { Proxy } from "./proxy.js";
 import { Proxying } from "./proxying.js";
-import { toI } from "@blazetrails/ruby-compat/numeric";
 
 export interface Counter
   extends

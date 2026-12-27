@@ -1,10 +1,10 @@
+import type { Redis } from "@blazetrails/redis";
+import { flatten } from "@blazetrails/ruby-compat/array";
 import { prepend, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
-import type { Redis } from "@blazetrails/redis";
 import { DefaultValues, type DefaultValuesMethods } from "../default-values.js";
 import type { Proxy } from "./proxy.js";
 import { Proxying } from "./proxying.js";
-import { flatten } from "@blazetrails/ruby-compat/array";
 
 export interface List
   extends

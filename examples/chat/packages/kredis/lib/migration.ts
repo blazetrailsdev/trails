@@ -68,10 +68,7 @@ export class Migration {
         }),
       );
     } else {
-      return this.logMigration(
-        `Skipping blank/unaltered migration key ${from} → ${to ?? ""}`,
-        async () => {},
-      );
+      return this.logMigration(`Skipping blank/unaltered migration key ${from} → ${to ?? ""}`);
     }
   }
 
@@ -102,7 +99,7 @@ export class Migration {
   }
 
   /** @internal */
-  logMigration(message: string, block: () => Promise<unknown>): Promise<unknown> {
+  async logMigration(message: string, block?: () => Promise<unknown>): Promise<unknown> {
     return Kredis.instrument("migration", { message }, block);
   }
 }

@@ -13,6 +13,7 @@ import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { block as rbBlock } from "@blazetrails/ruby-compat/hash";
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbFSend, rbInspect } from "@blazetrails/ruby-compat/object";
+import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import { Kredis } from "../namespaces.js";
 import { Failsafe } from "./proxy/failsafe.js";
 
@@ -52,8 +53,9 @@ export class Proxy {
   }
 
   /** @inventedArm fork — PERMANENT */
-  multi(block: () => unknown): Promise<unknown[] | null> {
-    return this.redis().multi((pipeline: MultiConnection) =>
+  multi(...args: [...args: unknown[], block: () => unknown]): Promise<unknown[] | null> {
+    const block = args.pop() as () => unknown;
+    return rbFSend(this.redis(), "multi", ...args, (pipeline: MultiConnection) =>
       IsolatedExecutionState.fork(threadMattrKey(Proxy, "pipeline"), () =>
         rbEnsure(
           () => {
@@ -65,7 +67,7 @@ export class Proxy {
           },
         ),
       ),
-    );
+    ) as Promise<unknown[] | null>;
   }
 
   watch(block: () => unknown): Promise<unknown> {
@@ -98,7 +100,9 @@ export class Proxy {
     args = flatten(args).filter((arg) => !isBlank(arg));
 
     return {
-      message: `${method.toUpperCase()} ${this.key} ${args.length > 0 ? rbInspect(args) : ""} ${kwargs ? rbInspect(kwargs) : ""}`,
+      message: chomp(
+        `${method.toUpperCase()} ${this.key} ${args.length > 0 ? rbInspect(args) : ""} ${kwargs ? rbInspect(kwargs) : ""}`,
+      ),
     };
   }
 }
