@@ -14,8 +14,13 @@ type Frames = ReadonlyMap<object, Save>;
 export class Save {
   static readonly IVAR = IVAR;
 
-  private _toWrite: Entry[] = [];
-  private _toDrop: Entry[] = [];
+  private _toWrite: Entry[];
+  private _toDrop: Entry[];
+
+  constructor() {
+    this._toWrite = [];
+    this._toDrop = [];
+  }
 
   static stack(record: object): Save[] {
     return (rbObjIvarGet(record, IVAR) ?? rbObjIvarSet(record, IVAR, [])) as Save[];

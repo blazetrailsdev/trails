@@ -275,8 +275,8 @@ function rubyMethodToTsWithoutUnderscore(
     const setter = "set" + camel.charAt(0).toUpperCase() + camel.slice(1);
     const readerBase = base.endsWith("?") ? base.slice(0, -1) : base;
     if (siblingRubyNames?.has(base) && !siblingRubyNames.has(`set_${readerBase}`))
-      return [setter, camel];
-    return [camel, setter];
+      return [setter, camel, name];
+    return [camel, setter, name];
   }
 
   return [camelize(name)];

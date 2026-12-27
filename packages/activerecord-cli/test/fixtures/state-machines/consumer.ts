@@ -2,6 +2,8 @@ import type { Base } from "@blazetrails/activerecord";
 import Car from "./car.js";
 import { Lamp } from "./lamp.js";
 import { Switch } from "./switch.js";
+import { Tanker } from "./tanker.js";
+import { Truck } from "./truck.js";
 import { Vehicle } from "./vehicle.js";
 import { WrittenVehicle } from "./written-vehicle.js";
 
@@ -41,4 +43,50 @@ export function honkGuard(): boolean {
   // @ts-expect-error a promise is always truthy
   if (car.canDrift()) return true;
   return false;
+}
+
+const tanker = new Tanker();
+export const leak = tanker.leak();
+export const isLeaking =
+  tanker.isLeaking() || tanker.isStatus("leaking") || tanker.isStatus("empty");
+export const isAlarmMuted = tanker.isAlarmMuted();
+export const muteAlarm = tanker.muteAlarm();
+export const reopened: [
+  "isState" extends keyof Tanker ? true : false,
+  "isMuted" extends keyof Tanker ? true : false,
+  "alarmStateEvent" extends keyof Tanker ? true : false,
+  "statusEvent" extends keyof Tanker ? true : false,
+] = [false, false, false, true];
+
+export const humanStateName = Vehicle.humanStateName("parked");
+export const humanStateEventName =
+  Car.humanStateEventName("honk") + Car.humanStateEventName("park");
+export const humanStatusName = Tanker.humanStatusName("leaking") + Tanker.humanStatusName("empty");
+export const writtenName = WrittenVehicle.humanStateName("stalled");
+export const withState = Vehicle.withState("parked");
+export const withStates = Vehicle.withStates("parked", ["idling", "stalled"]);
+export const withoutState = Vehicle.where({}).withoutState("parked").withoutStates("idling");
+export const carWithState = Car.withState("honking", "parked");
+export const carRelation = Car.where({}).withState("honking");
+export const writtenWithState = WrittenVehicle.withState("first_gear");
+export const withAlarms = Truck.withAlarms("off");
+export const withoutAlarmState = Tanker.withoutAlarmState("muted", "off");
+export const ownWithoutStatuses = Truck.withoutStatuses("anything");
+export const inheritedWithoutStatuses = Tanker.withoutStatuses("anything");
+
+export function unknownClassNames(): unknown[] {
+  return [
+    // @ts-expect-error no such state
+    Vehicle.humanStateName("flying"),
+    // @ts-expect-error no such event
+    Vehicle.humanStateEventName("fly"),
+    // @ts-expect-error no such state
+    Vehicle.withState("flying"),
+    // @ts-expect-error no such state
+    Vehicle.where({}).withoutStates("flying"),
+    // @ts-expect-error no such state
+    WrittenVehicle.withState("flying"),
+    // @ts-expect-error the plural is alarms
+    Truck.withAlarmStates("off"),
+  ];
 }

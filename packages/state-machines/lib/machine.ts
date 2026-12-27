@@ -53,7 +53,6 @@ export interface Machine
     Included<typeof Callbacks>,
     Included<typeof Rendering>,
     Included<Omit<typeof Integration, "defaultMessages">> {
-  ownerClass: MachineClass;
   /** @internal */
   _ownerClass: MachineClass;
   /** @internal */
@@ -83,6 +82,7 @@ export class Machine {
   declare static assertExtensionsLoadedBang: typeof ClassMethods.assertExtensionsLoadedBang;
   declare static replaceMessages: typeof ClassMethods.replaceMessages;
 
+  declare ownerClass: MachineClass;
   readonly name: string;
   readonly action: string | null;
   readonly namespace: string | null;

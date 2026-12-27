@@ -677,7 +677,7 @@ matches the first candidate present in the target file), not a call expression.
 | ${predicatePrefixes} | camel form + \`is*\` fallback | \`has_attribute?\` → ${example("has_attribute?")} |
 | ${containmentPredicates} | \`is*\` / camel / native JS spelling | \`include?\` → ${example("include?")} |
 | \`name!\` (bang) | \`*Bang\` suffix | \`save!\` → ${example("save!")} |
-| \`name=\` (setter) | bare camel name, \`set*\` fallback | \`table_name=\` → ${example("table_name=")} |
+| \`name=\` (setter) | bare camel name, \`set*\` fallback, then the quoted Ruby name | \`table_name=\` → ${example("table_name=")} |
 | \`initialize\` / \`new\` | \`constructor\` | \`initialize\` → ${example("initialize")} |
 | \`to_s\` / \`to_str\` | \`toString\` | \`to_s\` → ${example("to_s")} |
 | \`to_json\` | \`toJSON\` | \`to_json\` → ${example("to_json")} |
@@ -744,6 +744,10 @@ surface defines the matching *reader* too (\`beginning_of_week\` alongside
 \`beginning_of_week=\`): the reader has claimed the bare camel name, so the writer
 is offered \`set#{Name}\` first — unless Ruby also defines \`set_#{base}\`, whose
 own port already owns that spelling.
+
+The quoted Ruby name comes last, for a writer Ruby calls with more than the value:
+\`def attribute=(attr_name, value)\` is \`"attribute="(attrName, value)\`. A JS
+setter takes one argument.
 
 Name-collision details: a Ruby method whose name is also a JS **property**
 keeps its Rails name and stays a method — \`CollectionProxy#length\`

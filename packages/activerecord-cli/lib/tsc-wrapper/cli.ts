@@ -324,7 +324,7 @@ function handlePrintVirtualized(args: string[]): void {
   const schemaScopes = loadSchemaScopes(args);
   const reporter = missingTableReporter(schemaColumnsByTable, schemaScopes);
   const configPath = findConfigFile(path.dirname(resolved), fs.existsSync);
-  const { modelFiles, superKeys, constantTable } =
+  const { modelFiles, superKeys, constantTable, inheritedStateMachines } =
     configPath === undefined
       ? { modelFiles: new Set<string>(), superKeys: new Map<string, string>() }
       : collectBaseDescendants(configPath);
@@ -343,6 +343,7 @@ function handlePrintVirtualized(args: string[]): void {
     isModelClass,
     associationTargets,
     modelSuperKeys: superKeys,
+    inheritedStateMachines,
     schemaColumnsByTable,
     schemaScopes,
     onModel: reporter.onModel,

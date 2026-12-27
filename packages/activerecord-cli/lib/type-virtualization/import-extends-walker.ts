@@ -158,7 +158,7 @@ function parentsOf(
 export type ModuleCache = Map<string, { text: string; module: Module }>;
 
 export interface ImportWalkerResult {
-  modelKeys: Set<string>;
+  superKeys: Map<string, string>;
   modelRegistry: Map<string, string>;
   defaultModels: Set<string>;
   modelFiles: Set<string>;
@@ -190,8 +190,8 @@ export function collectImportedBaseDescendants(
       if (resolved !== undefined) pending.add([name, resolved, p, top]);
     }
   }
-  const names = new Set([ACTIVE_RECORD_BASE]);
-  const modelKeys = new Set<string>();
+  const names = new Map([[ACTIVE_RECORD_BASE, ACTIVE_RECORD_BASE]]);
+  const superKeys = new Map<string, string>();
   const modelRegistry = new Map<string, string>();
   const defaultModels = new Set<string>();
   const modelFiles = new Set<string>();
@@ -199,10 +199,13 @@ export function collectImportedBaseDescendants(
     grew = false;
     for (const entry of pending) {
       const [name, parent, p, top] = entry;
-      if (!names.has(parent)) continue;
+      const superKey = names.get(parent);
+      if (superKey === undefined) continue;
       pending.delete(entry);
-      names.add(`${p}#${name}`).add(`#${name}`);
-      modelKeys.add(`${p}#${name}`);
+      const key = `${p}#${name}`;
+      names.set(key, key);
+      if (!names.has(`#${name}`)) names.set(`#${name}`, key);
+      superKeys.set(key, superKey);
       if (top) {
         modelFiles.add(p);
         if (!modelRegistry.has(name)) {
@@ -213,5 +216,5 @@ export function collectImportedBaseDescendants(
       grew = true;
     }
   }
-  return { modelKeys, modelRegistry, defaultModels, modelFiles };
+  return { superKeys, modelRegistry, defaultModels, modelFiles };
 }

@@ -11,6 +11,10 @@ import {
   type VirtualizeOptions,
   type VirtualizeResult,
 } from "../../lib/type-virtualization/virtualize.js";
+import {
+  inheritedStateMachines,
+  stateMachineClasses,
+} from "../../lib/type-virtualization/state-machines.js";
 import { tsApi } from "../../lib/type-virtualization/ts-api.js";
 
 function virtualize(
@@ -129,17 +133,97 @@ describe("virtualize — state machines", () => {
     ]);
   });
 
-  test("a hand-written line covers a nameless reopen of a machine from another file", () => {
-    const src = (args: string): string =>
-      `export interface Car extends StateMachineMethods<{ name: "status"; state: "a"; event: "e" }> {}\n` +
-      `export class Car extends Vehicle {\n  static {\n    ${args}\n  }\n}\n`;
-    const reopen = `this.stateMachine((m) => { m.event("e"); });`;
-    const options = { baseNames: ["Vehicle"] };
-    expect(shapes(virtualize(src(reopen), "car.ts", options).text)).toEqual([]);
-    const both = reopen + `this.stateMachine("status", (m) => { m.event("e"); });`;
-    expect(shapes(virtualize(src(both), "car.ts", options).text)[0]).toBe(
-      `action: "save"; state: never; event: "e"`,
-    );
+  const inheritedFrom = (text: string, fileName = "vehicle.ts"): Partial<VirtualizeOptions> => {
+    using retained = tsApi().createSourceFile(fileName, text);
+    const classes = stateMachineClasses(retained.sourceFile);
+    const superKeys = new Map([
+      ["car.ts#Car", `${fileName}#Vehicle`],
+      [`${fileName}#Vehicle`, "base.ts#Base"],
+    ]);
+    return { inheritedStateMachines: inheritedStateMachines(superKeys, () => classes) };
+  };
+  const car = (body: string, before = ""): string =>
+    `${before}export class Car extends Vehicle {\n  static {\n    ${body}\n  }\n}\n`;
+  const carText = (text: string, parent: Partial<VirtualizeOptions>): string =>
+    virtualize(text, "car.ts", { baseNames: ["Vehicle"], ...parent }).text;
+  const reopen = `this.stateMachine((m) => { m.event("f"); });`;
+  const parentLine = (shape: string): string =>
+    `export interface Vehicle extends Omit<StateMachineMethods<{ ${shape} }>, "x"> {}\n`;
+
+  test.each([
+    [
+      "its call",
+      model(machine(`"status", { namespace: "n", attribute: "at", action: null }, (m) => {}`)),
+      `name: "status"; attribute: "at"; namespace: "n"; `,
+    ],
+    [
+      "a block that is not a literal",
+      model(machine(`"status", { namespace: "n" }, block`)),
+      `name: "status"; namespace: "n"; action: "save"; `,
+    ],
+    [
+      "a skipped model",
+      `/** @trails-typegen skip */\n${model(machine(`"status", (m) => {}`))}`,
+      `name: "status"; action: "save"; `,
+    ],
+    [
+      "a hand-written line for a call that is not all literals",
+      model(machine(`NAME, { ...options }, block`), parentLine(`name: "status"; namespace: "n"`)),
+      `name: "status"; namespace: "n"; `,
+    ],
+  ])(
+    "a nameless reopen of another file's machine reads the parent from %s",
+    (_name, text, shape) => {
+      expect(shapes(carText(car(reopen), inheritedFrom(text)))).toEqual([
+        `${shape}state: never; event: "f"`,
+      ]);
+    },
+  );
+
+  test("a parent in a declaration file is read from its generated line", () => {
+    const text =
+      `import type { StateMachineMethods as __M } from "@blazetrails/state-machines";\n` +
+      `export declare class Vehicle extends Base {}\n` +
+      `export interface Vehicle extends Omit<__M<{ name: "status"; action: "save"; state: "a"; event: "e" }>, "x"> {}\n`;
+    expect(shapes(carText(car(reopen), inheritedFrom(text, "vehicle.d.ts")))).toEqual([
+      `name: "status"; action: "save"; state: never; event: "f"`,
+    ]);
+  });
+
+  test("a reopen gets no line when the parent's machine cannot be read or its own line covers it", () => {
+    const unread = inheritedFrom(model(machine(`NAME, (m) => { m.event("e"); }`)));
+    expect(shapes(carText(car(reopen), unread))).toEqual([]);
+    const line = `export interface Car extends StateMachineMethods<{ name: "status"; state: "a"; event: "e" }> {}\n`;
+    const read = inheritedFrom(model(machine(`"status", (m) => {}`)));
+    expect(shapes(carText(car(reopen, line), read))).toEqual([]);
+  });
+
+  const statics = (text: string): string[] =>
+    [...text.matchAll(/declare static (\w+)/g)].map((m) => m[1]);
+  test.each([
+    ["", ["withStatus", "withStatuses", "withoutStatus", "withoutStatuses"]],
+    [`plural: "all_of",`, ["withStatus", "withAllOf", "withoutStatus", "withoutAllOf"]],
+    [`plural: "status",`, ["withStatus", "withoutStatus"]],
+    ["plural: PLURAL,", ["withStatus", "withoutStatus"]],
+    ["integration: false,", []],
+  ])("a machine with { %s } gets its class methods", (options, scopes) => {
+    const args = `"status", { ${options} }, (m) => { m.event("e"); }`;
+    const { text } = virtualize(model(machine(args)), "vehicle.ts");
+    expect(statics(text)).toEqual(["humanStatusName", "humanStatusEventName", ...scopes]);
+  });
+
+  test("a class method or scope the model declares is not declared again", () => {
+    const src = model(
+      `this.scope("withState", (names: string[]) => null); ` + machine(`(m) => { m.event("e"); }`),
+    ).replace("  static {", "  static humanStateName() {}\n  static {");
+    const { text } = virtualize(src, "vehicle.ts");
+    expect(statics(text)).toEqual([
+      "withState",
+      "humanStateEventName",
+      "withStates",
+      "withoutState",
+      "withoutStates",
+    ]);
   });
 
   test("a hand-written line does not rename a nameless machine that is not inherited", () => {

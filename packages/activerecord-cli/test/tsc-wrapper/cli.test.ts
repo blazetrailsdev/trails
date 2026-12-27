@@ -494,6 +494,23 @@ describe("trails-tsc state machines", () => {
       level: "string | null",
       isAlarmActive: "boolean",
       enableAlarm: "Promise<false | Transition>",
+      leak: "Promise<false | Transition>",
+      isLeaking: "boolean",
+      isAlarmMuted: "boolean",
+      muteAlarm: "Promise<false | Transition>",
+      humanStateName: "string",
+      humanStateEventName: "string",
+      humanStatusName: "string",
+      withState: "Relation<Vehicle, false, Vehicle>",
+      withStates: "Relation<Vehicle, false, Vehicle>",
+      withoutState: "Relation<Vehicle, false, Vehicle>",
+      carWithState: "Relation<Car, false, Car>",
+      carRelation: "Relation<Car, false, Car>",
+      writtenWithState: "Relation<WrittenVehicle, false, WrittenVehicle>",
+      withAlarms: "Relation<Truck, false, Truck>",
+      withoutAlarmState: "Relation<Tanker, false, Tanker>",
+      ownWithoutStatuses: "string",
+      inheritedWithoutStatuses: "string",
     });
     for (const name of ["parked", "idling", "first_gear", "impounded", "stalled", "scrapped"]) {
       expect(probed["carStateName"]).toContain(`"${name}"`);

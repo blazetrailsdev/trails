@@ -358,11 +358,11 @@ describe("rubyMethodToTs", () => {
   });
 
   it("strips the trailing `=` from setter methods", () => {
-    expect(bareCandidates("name=")).toEqual(["name", "setName"]);
+    expect(bareCandidates("name=")).toEqual(["name", "setName", "name="]);
   });
 
   it("orders the setX candidate after the bare accessor for setter methods", () => {
-    expect(bareCandidates("table_name=")).toEqual(["tableName", "setTableName"]);
+    expect(bareCandidates("table_name=")).toEqual(["tableName", "setTableName", "table_name="]);
     // Underscore-prefixed storage slots get no `setX` candidate at all.
     expect(rubyMethodToTs("_load_from=")).toEqual(["_loadFrom"]);
   });
@@ -372,11 +372,13 @@ describe("rubyMethodToTs", () => {
     expect(bareCandidates("beginning_of_week=", siblings)).toEqual([
       "setBeginningOfWeek",
       "beginningOfWeek",
+      "beginning_of_week=",
     ]);
     // No paired reader: the bare accessor still comes first.
     expect(bareCandidates("table_name=", new Set(["table_name="]))).toEqual([
       "tableName",
       "setTableName",
+      "table_name=",
     ]);
     // A Ruby `set_#{base}` of its own already owns the `setX` spelling.
     expect(
@@ -384,7 +386,7 @@ describe("rubyMethodToTs", () => {
         "content_type=",
         new Set(["content_type", "content_type=", "set_content_type"]),
       ),
-    ).toEqual(["contentType", "setContentType"]);
+    ).toEqual(["contentType", "setContentType", "content_type="]);
     // A paired reader does not conjure a `setX` for a storage slot.
     expect(rubyMethodToTs("_load_from=", new Set(["_load_from", "_load_from="]))).toEqual([
       "_loadFrom",

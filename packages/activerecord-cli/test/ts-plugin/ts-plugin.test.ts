@@ -98,6 +98,45 @@ describe("activerecord-cli ts-plugin inputs", () => {
     expect(text()).not.toContain("get title()");
   });
 
+  it("re-types a subclass after its parent's state machine changes in another file", () => {
+    const car = "/app/app/models/car.ts";
+    const vehicle = "/app/app/models/vehicle.ts";
+    const files: Record<string, string> = {
+      "/app/app/models/application-record.ts":
+        'import { Base } from "@blazetrails/activerecord";\nexport class ApplicationRecord extends Base {}\n',
+      [vehicle]:
+        'import { ApplicationRecord } from "./application-record.js";\nexport default class Vehicle extends ApplicationRecord {\n  static {\n    this.stateMachine("status", { namespace: "n" }, (m) => { m.event("e"); });\n  }\n}\n',
+      [car]:
+        'import Vehicle from "#models/vehicle.js";\nexport class Car extends Vehicle {\n  static {\n    this.stateMachine((m) => { m.event("f"); });\n  }\n}\n',
+    };
+    const versions: Record<string, number> = {};
+    let edits = 0;
+    const host = {
+      getScriptFileNames: () => Object.keys(files),
+      getScriptVersion: (f: string) => String(versions[f] ?? 0),
+      getProjectVersion: () => String(edits),
+      getScriptSnapshot: (f: string) =>
+        files[f] === undefined ? undefined : ts.ScriptSnapshot.fromString(files[f]),
+      readFile: (f: string) => files[f],
+    } as unknown as ts.LanguageServiceHost;
+    init({ typescript: ts }).create({
+      languageService: {} as ts.LanguageService,
+      languageServiceHost: host,
+      project: { getCurrentDirectory: () => "/app" },
+      config: {},
+    });
+    const text = (): string => {
+      const snap = host.getScriptSnapshot(car)!;
+      return snap.getText(0, snap.getLength());
+    };
+    const before = host.getScriptVersion(car);
+    expect(text()).toContain('name: "status"; namespace: "n"; action: "save"; state: never');
+    files[vehicle] = files[vehicle].replace('"status", { namespace: "n" }', '"phase"');
+    versions[vehicle] = ++edits;
+    expect(host.getScriptVersion(car)).not.toBe(before);
+    expect(text()).toContain('name: "phase"; action: "save"; state: never');
+  });
+
   it("types fixture accessors and a namespace's table prefix, and re-reads both", () => {
     const model = "/app/app/models/admin/post.ts";
     const helper = "/app/test/test-helper.ts";

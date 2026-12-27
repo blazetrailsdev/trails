@@ -2,9 +2,15 @@ import * as ts from "typescript/ast";
 import type { Project, Symbol } from "typescript/sync";
 import { tsApi } from "./ts-api.js";
 import { isActiveRecordBaseFile } from "./walker.js";
+import {
+  inheritedStateMachines,
+  stateMachineClasses,
+  type InheritedStateMachines,
+} from "./state-machines.js";
 import { readConstantTable, type ConstantTableRows } from "./constant-table.js";
 
 export interface WalkerResult {
+  inheritedStateMachines: Map<string, InheritedStateMachines>;
   modelRegistry: Map<string, string>;
   defaultModels: Set<string>;
   modelFiles: Set<string>;
@@ -93,7 +99,23 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     };
     for (const fileName of modelFiles) program.getSourceFile(fileName)!.forEachChild(nested);
 
-    return { modelRegistry, defaultModels, modelFiles, superKeys, constantTable };
+    const usesStateMachines = [...modelFiles].some((fileName) =>
+      program.getSourceFile(fileName)!.text.includes("stateMachine"),
+    );
+    return {
+      modelRegistry,
+      defaultModels,
+      modelFiles,
+      superKeys,
+      constantTable,
+      inheritedStateMachines: inheritedStateMachines(
+        usesStateMachines ? superKeys : new Map(),
+        (fileName) => {
+          const sf = program.getSourceFile(fileName);
+          return sf && stateMachineClasses(sf);
+        },
+      ),
+    };
   } finally {
     snapshot.dispose();
   }
