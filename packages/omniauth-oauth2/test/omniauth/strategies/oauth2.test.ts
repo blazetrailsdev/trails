@@ -396,7 +396,7 @@ describe("OmniAuth::Strategies::OAuth2", () => {
           headers: { "Content-Type": "application/json" },
         });
         await instance.callbackPhase();
-        expect(instance.accessToken).toBeInstanceOf(TopLevelOAuth2.AccessToken);
+        expect(instance.accessToken).toBeExactInstanceOf(TopLevelOAuth2.AccessToken);
       });
     });
   });
@@ -592,7 +592,7 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
   it("exchanges the code for a token that doesn't expire", async () => {
     stubToken({ access_token: "token" });
     expect(await callback()).toEqual({ token: "token", expires: false });
-    expect(fetch).toHaveBeenCalledWith(
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
       "https://example.com/oauth/token",
       expect.objectContaining({
         method: "POST",
