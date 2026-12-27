@@ -110,19 +110,19 @@ export async function scoreLocalGems(
   gems: readonly GemResult[],
 ): Promise<GemResult[]> {
   const scored: GemResult[] = [];
-  for (const gem of gems) {
-    if (gem.status !== "ported (local)") {
-      scored.push(gem);
+  for (const row of gems) {
+    if (row.status !== "ported (local)") {
+      scored.push(row);
       continue;
     }
     try {
-      const { app } = await loadGem(File.expandPath(levels.gems.localPackages![gem.gem], tsRoot));
-      if (app.name !== gem.gem) throw new ParityError(`${app.configFile} scores ${app.name}`);
+      const { app } = await loadGem(File.expandPath(levels.gems.localPackages![row.gem], tsRoot));
+      if (app.name !== row.gem) throw new ParityError(`${app.configFile} scores ${app.name}`);
       const { api, tests } = (await compareGem(app)).surfaces;
-      scored.push({ ...gem, local: { api: api!, tests: tests! } });
+      scored.push({ ...row, local: { api: api!, tests: tests! } });
     } catch (error) {
       if (!(error instanceof ParityError)) throw error;
-      scored.push({ ...gem, unscored: error.message });
+      scored.push({ ...row, unscored: error.message });
     }
   }
   return scored;

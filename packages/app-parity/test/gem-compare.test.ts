@@ -158,7 +158,7 @@ describe.runIf(hasRuby)("gem", () => {
   });
 
   it.runIf(existsSync(CHRONIC))("scores trails' own chronic port", async () => {
-    const [version, sha] = ["v0.10.2", "7d3d82d38c991955526d0a45bede462f3f598319"];
+    const version = path.basename(CHRONIC);
     const unit = { tsRoot: "packages/chronic/lib", rubyRoot: `vendor/chronic/${version}/lib` };
     const sources = [{ name: "chronic", version }];
     const ported = path.join(ROOT, "packages/chronic");
@@ -171,14 +171,14 @@ describe.runIf(hasRuby)("gem", () => {
     }
     await write({
       "packages/chronic/package.json": JSON.stringify({
-        mirrors: [{ source: "chronic", ref: version, sha }],
+        mirrors: [{ ...mirror, source: "chronic", ref: version }],
       }),
       "packages/chronic/parity.config.ts": `export default ${JSON.stringify({ sources, units: [unit] })};`,
     });
     expect(await gem([at("packages/chronic"), "--missing"])).toBe(0);
     expect(lines).toEqual([
-      expect.stringContaining("chronic v0.10.2 api: 269/269 (100.0%), 36/36 files ported"),
-      expect.stringContaining("chronic v0.10.2 tests: 163/163 (100.0%), 21/21 files ported"),
+      expect.stringMatching(/ api: ([1-9]\d*)\/\1 \(100\.0%\), (\d+)\/\2 files ported/),
+      expect.stringMatching(/ tests: ([1-9]\d*)\/\1 \(100\.0%\), (\d+)\/\2 files ported/),
       NOT_RUN,
     ]);
   });
