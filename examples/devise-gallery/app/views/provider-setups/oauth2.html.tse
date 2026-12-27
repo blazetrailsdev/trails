@@ -26,8 +26,8 @@
     <li>
       Add a <code>github()</code> method to the callbacks controller, as
       <%= linkTo("Sign in with Developer", developerSignInPath()) %> has <code>developer()</code>.
-      The <code>uid</code> is a number here: take the email from <code>auth.info.email</code>, and
-      refuse the sign-in if it is null.
+      Keep <code>auth.uid</code>, a number that never changes, as the <code>uid</code>. Take only the
+      email from <code>auth.info.email</code>, and refuse the sign-in if it is null.
     </li>
   </ol>
 <% }); %>
