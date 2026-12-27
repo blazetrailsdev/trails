@@ -239,8 +239,6 @@ class AppVisitor < Prism::Visitor
 
   private
 
-  # `module ClassMethods` in a concern is what `class_methods` opens
-  # (activesupport/lib/active_support/concern.rb:210).
   def fold_class_methods
     @owned.keys.grep(/::ClassMethods\z/).each do |owner|
       concern = owner.delete_suffix("::ClassMethods")
