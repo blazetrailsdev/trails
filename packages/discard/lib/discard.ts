@@ -16,6 +16,7 @@ export const Discard: {
   RecordNotUndiscarded: typeof RecordNotUndiscarded;
   Model: typeof Model;
 } = {
+  /** @noRailsEquivalent PERMANENT */
   VERSION,
   DiscardError,
   RecordNotDiscarded,
