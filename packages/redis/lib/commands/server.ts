@@ -132,9 +132,17 @@ export const Server = {
       sample = null,
       slots = null,
       ...rest
-    }: { metrics: unknown; count?: unknown; duration?: unknown; sample?: unknown; slots?: unknown },
+    }: {
+      metrics: unknown;
+      count?: unknown;
+      duration?: unknown;
+      sample?: unknown;
+      slots?: unknown;
+    } = {} as {
+      metrics: unknown;
+    },
   ): Promise<string> {
-    rbGetKwargs(rest, []);
+    rbGetKwargs({ metrics, ...rest }, ["metrics"], 1);
     metrics = rbFArray(metrics).map((metric) => rbObjAsString(metric).toUpperCase());
     if ((metrics as string[]).length === 0) throw new ArgumentError("metrics must not be empty");
 

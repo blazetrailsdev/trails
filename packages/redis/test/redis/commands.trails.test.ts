@@ -7,6 +7,8 @@ import {
 } from "@blazetrails/redis";
 import { ParseError } from "@blazetrails/redis/keyspace-notifications.js";
 import { Reducers } from "@blazetrails/redis/commands/modules/search/aggregation.js";
+import { HybridPostProcessingConfig } from "@blazetrails/redis/commands/modules/search/hybrid.js";
+import { Query } from "@blazetrails/redis/commands/modules/search/query.js";
 import { ResultParser } from "@blazetrails/redis/commands/modules/search/result.js";
 import * as Channels from "@blazetrails/redis/keyspace-notifications/channels.js";
 import { Manager } from "@blazetrails/redis/keyspace-notifications/manager.js";
@@ -544,5 +546,61 @@ describe("ResultParser", () => {
 describe("Reducers", () => {
   it("raises on an unknown keyword", () => {
     expect(() => Reducers.sum("@price", { alias: "total" } as object)).toThrow(ArgumentError);
+  });
+});
+
+describe("command arguments", () => {
+  const args = (block: (r: PipelinedConnection) => unknown) => {
+    let sent: unknown[] = [];
+    const callV = (command: unknown[]) => (sent = command);
+    block(new PipelinedConnection({ callV } as unknown as Pipeline));
+    return sent;
+  };
+
+  it("appends and inserts an object value into a JSON array", () => {
+    expect(args((r) => r.jsonArrappend("doc", "$.a", { b: 1 }))).toEqual([
+      "JSON.ARRAPPEND",
+      "doc",
+      "$.a",
+      '{"b":1}',
+    ]);
+    expect(args((r) => r.jsonArrappend("doc", "$.a", { raw: "x" })).at(-1)).toBe('{"raw":"x"}');
+    expect(args((r) => r.jsonArrappend("doc", "$.a", "2", { raw: true })).at(-1)).toBe("2");
+    expect(args((r) => r.jsonArrinsert("doc", "$.a", 0, { b: 1 }))).toEqual([
+      "JSON.ARRINSERT",
+      "doc",
+      "$.a",
+      0,
+      '{"b":1}',
+    ]);
+  });
+
+  it("sends the fields of a Map entry", () => {
+    expect(args((r) => r.xadd("s", new Map([["f", "v"]])))).toEqual(["xadd", "s", "*", "f", "v"]);
+  });
+
+  it("splits loaded fields on any whitespace run", () => {
+    expect(new HybridPostProcessingConfig().load("a\tb", " c").buildArgs()).toEqual([
+      "LOAD",
+      3,
+      "a",
+      "b",
+      "c",
+    ]);
+  });
+
+  it("yields nothing to a collection block", () => {
+    const block = vi.fn();
+    new Query().or_(block);
+    expect(block.mock.calls).toEqual([[]]);
+  });
+
+  it.each<[string, string, (options?: never) => unknown]>([
+    ["hotkeysStart", ":metrics", (o) => args((r) => r.hotkeysStart(o!))],
+    ["Reducers.collect", ":fields", (o) => Reducers.collect(o!)],
+    ["ftHybridSearch", ":query", (o) => args((r) => r.ftHybridSearch("idx", o!))],
+  ])("%s raises on a missing keyword", (_name, keyword, block) => {
+    expect(() => block()).toThrow(new ArgumentError(`missing keyword: ${keyword}`));
+    expect(() => block({} as never)).toThrow(new ArgumentError(`missing keyword: ${keyword}`));
   });
 });

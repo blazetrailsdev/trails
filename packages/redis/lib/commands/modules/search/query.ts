@@ -310,11 +310,11 @@ export class Query {
     return this._expander;
   }
 
-  or_(block?: (collection: PredicateCollection) => unknown): this {
+  or_(block?: () => unknown): this {
     return this.newCollection("or", block);
   }
 
-  and_(block?: (collection: PredicateCollection) => unknown): this {
+  and_(block?: () => unknown): this {
     return this.newCollection("and", block);
   }
 
@@ -323,10 +323,10 @@ export class Query {
     return this;
   }
 
-  newCollection(type: string, block?: (collection: PredicateCollection) => unknown): this {
+  newCollection(type: string, block?: () => unknown): this {
     const collection = new PredicateCollection(type);
     this._predicateCollection.push(collection);
-    if (block) block(collection);
+    if (block) block();
     this._predicateCollection.pop();
     this._predicateCollection.at(-1)!.add(collection);
     return this;

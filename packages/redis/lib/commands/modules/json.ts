@@ -163,12 +163,15 @@ export const Json = {
     return this.sendCommand(["JSON.MERGE", key, path, value]);
   },
 
-  /** @inventedArm rbGetKwargs — PERMANENT */
   jsonArrappend(this: CommandHost, key: Key, path: string, ...values: unknown[]): Promise<unknown> {
-    const { raw = false, ...rest } = (rbObjIsKindOf(values.at(-1), Hash) ? values.pop() : {}) as {
-      raw?: boolean;
-    };
-    rbGetKwargs(rest, []);
+    const last = values.at(-1);
+    const { raw = false } = (
+      rbObjIsKindOf(last, Hash) &&
+      Object.keys(last as object).length === 1 &&
+      typeof (last as { raw?: unknown }).raw === "boolean"
+        ? values.pop()
+        : {}
+    ) as { raw?: boolean };
     if (!raw) values = values.map((value) => JSON.generate(value));
     return this.sendCommand(["JSON.ARRAPPEND", key, path, ...values]);
   },
@@ -196,7 +199,6 @@ export const Json = {
     return this.sendCommand(args);
   },
 
-  /** @inventedArm rbGetKwargs — PERMANENT */
   jsonArrinsert(
     this: CommandHost,
     key: Key,
@@ -204,10 +206,14 @@ export const Json = {
     index: unknown,
     ...values: unknown[]
   ): Promise<unknown> {
-    const { raw = false, ...rest } = (rbObjIsKindOf(values.at(-1), Hash) ? values.pop() : {}) as {
-      raw?: boolean;
-    };
-    rbGetKwargs(rest, []);
+    const last = values.at(-1);
+    const { raw = false } = (
+      rbObjIsKindOf(last, Hash) &&
+      Object.keys(last as object).length === 1 &&
+      typeof (last as { raw?: unknown }).raw === "boolean"
+        ? values.pop()
+        : {}
+    ) as { raw?: boolean };
     if (!raw) values = values.map((value) => JSON.generate(value));
     return this.sendCommand(["JSON.ARRINSERT", key, path, kernelInteger(index), ...values]);
   },

@@ -412,6 +412,7 @@ export const Search = {
     return this.sendCommand(["FT.PROFILE", indexName, ...args]);
   },
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   ftHybridSearch(
     this: CommandHost,
     indexName: string,
@@ -422,8 +423,9 @@ export const Search = {
       paramsSubstitution = null,
       timeout = null,
       cursor = null,
-    }: HybridSearchOptions,
+    }: HybridSearchOptions = {} as HybridSearchOptions,
   ): Promise<HybridResult | null> {
+    rbGetKwargs({ query }, ["query"], 1);
     const args: unknown[] = ["FT.HYBRID", indexName];
     args.push(...query.args());
     if (combineMethod) args.push(...combineMethod.args());

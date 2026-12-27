@@ -1,6 +1,7 @@
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import type { Reducers } from "./aggregation.js";
 
 export class HybridSearchQuery {
@@ -68,7 +69,7 @@ export class HybridVsimQuery {
     filter?: HybridFilter | null;
     yieldScoreAs?: string | null;
   }) {
-    rbGetKwargs(rest, []);
+    rbGetKwargs({ vectorFieldName, vectorData, ...rest }, ["vectorFieldName", "vectorData"], 2);
     this.vectorField = vectorFieldName;
     this.vectorData = vectorData;
     this._vsimMethodParams = null;
@@ -217,7 +218,7 @@ export class HybridPostProcessingConfig {
   load(...fields: string[]): this {
     if (fields.length !== 0) {
       const fieldsStr = fields.join(" ");
-      const fieldsList = fieldsStr.split(" ").filter((field) => field !== "");
+      const fieldsList = stringSplit(fieldsStr, " ");
       this._loadStatements.push("LOAD", fieldsList.length, ...fieldsList);
     }
     return this;

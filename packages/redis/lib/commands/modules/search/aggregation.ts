@@ -261,20 +261,22 @@ export class Reducers {
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
-  static collect({
-    fields,
-    distinct = false,
-    sortBy = null,
-    limit = null,
-    aliasName = null,
-    ...rest
-  }: ReducerOptions & {
-    fields: unknown;
-    distinct?: boolean;
-    sortBy?: unknown[] | null;
-    limit?: unknown[] | null;
-  }): Reducers {
-    rbGetKwargs(rest, []);
+  static collect(
+    {
+      fields,
+      distinct = false,
+      sortBy = null,
+      limit = null,
+      aliasName = null,
+      ...rest
+    }: ReducerOptions & {
+      fields: unknown;
+      distinct?: boolean;
+      sortBy?: unknown[] | null;
+      limit?: unknown[] | null;
+    } = {} as { fields: unknown },
+  ): Reducers {
+    rbGetKwargs({ fields, ...rest }, ["fields"], 1);
     const tokens = this.collectFieldsTokens(fields);
     if (distinct) tokens.push("DISTINCT");
     tokens.push(...this.collectSortbyTokens(sortBy));

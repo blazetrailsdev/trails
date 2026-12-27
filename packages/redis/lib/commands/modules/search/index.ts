@@ -322,16 +322,18 @@ export class Index {
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
-  hybridSearch({
-    query,
-    combineMethod = null,
-    postProcessing = null,
-    paramsSubstitution = null,
-    timeout = null,
-    cursor = null,
-    ...rest
-  }: HybridSearchOptions): Promise<HybridResult | null> {
-    rbGetKwargs(rest, []);
+  hybridSearch(
+    {
+      query,
+      combineMethod = null,
+      postProcessing = null,
+      paramsSubstitution = null,
+      timeout = null,
+      cursor = null,
+      ...rest
+    }: HybridSearchOptions = {} as HybridSearchOptions,
+  ): Promise<HybridResult | null> {
+    rbGetKwargs({ query, ...rest }, ["query"], 1);
     return this._redis.ftHybridSearch(this.name, {
       query,
       combineMethod,

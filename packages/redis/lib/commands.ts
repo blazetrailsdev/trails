@@ -265,7 +265,7 @@ export const HashifyStreamPendingDetails = (reply: unknown): Record<string, unkn
   }));
 
 export const HashifyClusterNodeInfo = (str: string): Record<string, unknown> => {
-  const arr = str.trim().split(/\s+/);
+  const arr = stringSplit(str, " ");
   const slots = arr[8] == null || arr[8].startsWith("[") ? null : arr[8];
   const [firstSlot = null, lastSlot = null] = slots?.split("-") ?? [];
   return {

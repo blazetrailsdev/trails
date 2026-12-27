@@ -114,9 +114,11 @@ export const Streams = {
     if (limit != null) args.push("LIMIT", limit);
     args.push(id);
     args.push(
-      ...(rbObjIsKindOf(entry, Hash)
-        ? Object.entries(entry).flat()
-        : (entry as unknown[]).flat(Infinity)),
+      ...(entry instanceof Map
+        ? [...entry].flat()
+        : rbObjIsKindOf(entry, Hash)
+          ? Object.entries(entry).flat()
+          : (entry as unknown[]).flat(Infinity)),
     );
     return this.sendCommand(args);
   },
