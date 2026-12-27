@@ -1196,13 +1196,16 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     const predicates = this.whereClause.predicates;
     const from: unknown = this.fromClause.value;
     const deferredFrom = from instanceof Relation && from._isDeferredDistinctPkSubquery();
+    const cold = !isSchemaLoaded.call(this._model);
     if (
+      !cold &&
       !deferredFrom &&
       !predicates.some((node) => node instanceof DeferredIdsNotIn || node instanceof DeferredIdsIn)
     ) {
       return;
     }
     return (async () => {
+      if (cold) await this._model.ensureSchemaLoaded();
       if (deferredFrom) {
         this._arel = null;
         this._fromLimitedIds = [from, await from._materializeDistinctPkIds()];

@@ -38,6 +38,15 @@ counterpart for:
   `Relation#_materializeDeferredDistinctPkPredicates` drains them on the way to
   SQL; the pair exists so `WhereClause#invert` keeps working while the ids are
   unresolved.
+- **`deferUntilSchemaLoads`**
+  (`relation/predicate-builder/deferred-distinct-pk-in.ts`).
+  `build_bind_attribute` (`relation/predicate_builder.rb:67-69`) and
+  `RangeHandler#call` (`relation/predicate_builder/range_handler.rb:12-16`) read
+  the column's type, which Ruby reflects in line. On a cold model trails answers
+  a Proxy over what the Rails body builds, and builds it again once the schema
+  loads. `_materializeDeferredDistinctPkPredicates` loads
+  the relation's own model on the way to SQL. Ruled by the operator on
+  2026-12-27, over raising on a cold build.
 - **The synchronous eager builders behind `toSql`** — `Relation#toSql`,
   `_buildEagerOperandManager`, `_applyEagerJoinDependency`,
   `_materializeDeferredDistinctPkPredicates`, and the

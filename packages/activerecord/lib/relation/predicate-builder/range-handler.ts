@@ -2,6 +2,7 @@ import type * as Arel from "@blazetrails/arel";
 import { Nodes } from "@blazetrails/arel";
 
 import type { PredicateBuilder } from "../predicate-builder.js";
+import { deferUntilSchemaLoads } from "./deferred-distinct-pk-in.js";
 import { rbObjAsString as toS } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
 
@@ -50,9 +51,19 @@ export class RangeHandler {
 
   /** @missingRailsName name — PERMANENT */
   call(attribute: Arel.Attribute, value: Range<unknown>): Nodes.Node {
-    const beginBind = this.predicateBuilder.buildBindAttribute(toS(attribute.name), value.begin);
-    const endBind = this.predicateBuilder.buildBindAttribute(toS(attribute.name), value.end);
-    return attribute.between(new RangeWithBinds(beginBind, endBind, value.excludeEnd));
+    return deferUntilSchemaLoads(
+      this.predicateBuilder.table,
+      toS(attribute.name),
+      value,
+      (value) => {
+        const beginBind = this.predicateBuilder.buildBindAttribute(
+          toS(attribute.name),
+          value.begin,
+        );
+        const endBind = this.predicateBuilder.buildBindAttribute(toS(attribute.name), value.end);
+        return attribute.between(new RangeWithBinds(beginBind, endBind, value.excludeEnd));
+      },
+    );
   }
 
   private get predicateBuilder(): PredicateBuilder {
