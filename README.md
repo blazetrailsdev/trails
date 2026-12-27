@@ -18,7 +18,7 @@ scaffold's functional tests, ported from Rails' templates, pass. The
 
 It is pre-release. Alpha builds are published to npm under the `alpha`
 dist-tag. Generate an app with the `trails` command from
-`@blazetrails/trailties`; its `package.json` depends on the matching `~`
+`@blazetrails/trailties`; its `package.json` depends on the same
 version of `@blazetrails/trails`:
 
 <!-- #region npm-new -->

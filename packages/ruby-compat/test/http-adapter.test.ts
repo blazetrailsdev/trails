@@ -1,4 +1,4 @@
-import { connect } from "node:net";
+import { connect, createServer, type AddressInfo, type Socket } from "node:net";
 import { describe, expect, it } from "vitest";
 import { getHttpAsync } from "../lib/http-adapter.js";
 
@@ -36,6 +36,25 @@ describe("the Node HTTP adapter", () => {
     expect(await upgraded).toEqual({ url: "/cable", head: "first-frame" });
     expect(reply).toBe("taken");
     await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  it("sees a response that arrived while the event loop was blocked past the read timeout", async () => {
+    const http = await getHttpAsync();
+    let peer!: Socket;
+    const server = createServer((socket) => void (peer = socket));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    const client = await http.connect!({ host: "127.0.0.1", port });
+    await expect.poll(() => peer).toBeDefined();
+    const waiting = client.waitReadable(0.05);
+    setImmediate(() => {
+      peer.write("late");
+      const until = performance.now() + 100;
+      while (performance.now() < until);
+    });
+    expect(await waiting).toBe(true);
+    client.close();
+    server.close();
   });
 
   it("creates a server with no request listener", async () => {

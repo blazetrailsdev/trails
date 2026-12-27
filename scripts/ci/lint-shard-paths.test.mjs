@@ -16,10 +16,9 @@ describe("lint-shard-paths", () => {
     expect([...shards.keys()]).toEqual(LINT_ALL_SHARDS);
     const spread = [...shards].filter(([name]) => name !== "rest").flatMap(([, paths]) => paths);
     expect(spread.toSorted()).toEqual([...packageDirs("."), "scripts"].toSorted());
-    expect(shards.get("rest")).toEqual([
-      ...[".", "--ignore-pattern", "packages/**"],
-      ...["--ignore-pattern", "scripts/**"],
-    ]);
+    expect(shards.get("rest").join(" ")).toBe(
+      ". --ignore-pattern packages/** --ignore-pattern scripts/**",
+    );
   });
 
   it("gives packages added later to more than one shard", () => {

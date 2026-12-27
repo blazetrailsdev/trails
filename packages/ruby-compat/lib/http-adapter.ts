@@ -240,9 +240,8 @@ function _nodeWait(
     };
     const wake = () => done(true);
     for (const e of events) sock.on(e, wake);
-    if (timeout != null) {
-      timer = setTimeout(() => (timer = setTimeout(() => done(ready()), 0)), timeout * 1000);
-    }
+    const expire = () => (timer = setTimeout(() => done(ready()), 0));
+    if (timeout != null) timer = setTimeout(expire, timeout * 1000);
   });
 }
 

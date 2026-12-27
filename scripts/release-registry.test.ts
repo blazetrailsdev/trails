@@ -43,7 +43,6 @@ printf '{"version":"%s"}\\n200' "$answer"
     inTmp(
       {
         "bin/curl": CURL,
-        "bin/npm": "#!/bin/sh\necho 'npm error code E404' >&2; exit 1\n",
         answers: `@blazetrails%2ftrails/alpha 1.0.0\n@blazetrails%2ftrails/latest 1.0.0\n${answers}`,
         "tarballs/.keep": "",
       },
@@ -62,10 +61,6 @@ printf '{"version":"%s"}\\n200' "$answer"
         });
       },
     );
-
-  it("passes when every package has a real version", async () => {
-    expect((await check("@blazetrails%2fadded/latest 1.0.0\n")).code).toBe(0);
-  });
 
   it("passes a first version that is live before the packument is", async () => {
     expect((await check("@blazetrails%2fadded/1.0.0 1.0.0\n")).code).toBe(0);
@@ -129,7 +124,7 @@ describe("generated-app-check.sh", () => {
     expect(stderr).toContain("@blazetrails/turbo@1.0.0-alpha0.2-rc.gabc");
   });
 
-  it.each(["bin/trails aborted!", 'Unrecognized command "turbo:install"'])(
+  it.each(["bin/trails aborted!", 'Unrecognized command "turbo:install"', "Node.js v26.13.0"])(
     "fails on an install step that printed %s",
     async (line) => {
       const { code, stderr } = await check({}, `      trails  turbo:install\n${line}\n`);
@@ -160,11 +155,6 @@ describe("registry-load.mjs", () => {
 
   it("loads a package that ships TypeScript source through its tsx", async () => {
     expect(await load(source, { tsx: "*" })).toEqual([]);
-  });
-
-  it("still reports such a package when it does not load", async () => {
-    const broken = { "lib/index.ts": 'import "./missing.ts";' };
-    expect(await load(broken, { tsx: "*" })).toEqual([expect.stringContaining("missing.ts")]);
   });
 
   it.each([

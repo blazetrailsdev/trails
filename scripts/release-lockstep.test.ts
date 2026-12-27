@@ -200,7 +200,7 @@ git add packages/trails/bumped
 });
 
 describe("tag-release.sh", () => {
-  async function tag(tagged: "earlier" | "no") {
+  async function tag(tagged: "earlier" | "no" | "unknown") {
     const dir = await mkdtemp(path.join(tmpdir(), "release-tag-"));
     const repo = path.join(dir, "repo");
     const git = (...args: string[]) =>
@@ -219,6 +219,11 @@ describe("tag-release.sh", () => {
         await git("push", "-q", "origin", "v2.0.0");
       }
       await git("commit", "-qm", "late", "--allow-empty");
+      if (tagged === "unknown") {
+        const { stdout: real } = await run("which", ["git"]);
+        const stub = `#!/bin/sh\n[ "$1" != ls-remote ] || exit 128\nexec ${real.trim()} "$@"\n`;
+        await writeFile(path.join(dir, "git"), stub, { mode: 0o755 });
+      }
       const sha = (await git("rev-parse", "HEAD")).stdout.trim();
       const output = path.join(dir, "output");
       const { stdout } = await run("bash", [path.join(RELEASE, "tag-release.sh")], {
@@ -241,6 +246,10 @@ describe("tag-release.sh", () => {
     const { stdout, moved, output } = await tag("no");
     expect({ moved, output }).toEqual({ moved: true, output: "version=2.0.0\n" });
     expect(stdout).toContain("gh workflow run release.yml --ref v2.0.0\n");
+  });
+
+  it("fails when it cannot read the remote's tags", async () => {
+    await expect(tag("unknown")).rejects.toMatchObject({ code: 128, stdout: "" });
   });
 
   it("hands the bump job a version that an earlier commit was tagged with", async () => {

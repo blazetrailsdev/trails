@@ -45,7 +45,8 @@ version, by `.github/workflows/release.yml`.
    such push, also when the version was tagged on an earlier commit, so a
    package that lands after the tag gets the PR too, and so does another one
    that lands after that PR merged. While the PR is open the job opens no
-   second one: it adds a package the PR does not bump yet to it. It opens
+   second one: if that PR lacks a late package, it rebuilds the branch from
+   `main` and force-pushes it, which drops any commit made on it by hand. It opens
    nothing when every public package on `main` is at the version. It uses the
    `SHARD_DURATIONS_TOKEN` secret, as `shard-durations.yml` does, because a PR
    opened with the workflow's own `GITHUB_TOKEN` starts no CI. If the job fails before

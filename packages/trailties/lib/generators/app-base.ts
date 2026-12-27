@@ -658,6 +658,7 @@ ${requireStatements.join("\n")}`;
   /**
    * @internal
    * @inventedArm replace — PERMANENT
+   * @inventedArm if — PERMANENT
    */
   protected trailsVersionSpecifier(gemVersion = Trails.gemVersion()): string | string[] {
     if (gemVersion.segments().length === 3 || gemVersion.release().segments().length === 3) {

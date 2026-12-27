@@ -3,7 +3,8 @@ set -euo pipefail
 
 version=$(jq -r .version packages/trails/package.json)
 tag="v$version"
-if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+tagged=$(git ls-remote --tags origin "refs/tags/$tag")
+if [ -n "$tagged" ]; then
   echo "version=$version" >>"$GITHUB_OUTPUT"
   echo "$tag already exists; nothing to tag"
   exit 0
