@@ -5,8 +5,9 @@ import { Builder as OmniAuthBuilder, OmniAuth, Strategies } from "@blazetrails/o
 import { Builder, type RackApp } from "@blazetrails/rack";
 import { Cookie } from "@blazetrails/rack-session";
 import { Session } from "@blazetrails/rack-test";
+import { Warning } from "@blazetrails/ruby-compat/kernel-warn";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { useProvider } from "../../../../omniauth-oauth2/test/support/provider.js";
 import { GoogleOauth2 } from "../../../lib/omniauth-google-oauth2.js";
 import "../../helper.js";
@@ -96,6 +97,13 @@ describe("OmniAuth::Strategies::GoogleOauth2", () => {
     await finish(session, { code: "the-code", state: authorize.searchParams.get("state")! });
     return authorize;
   };
+  const postJson = (session: Session, body: unknown) =>
+    session.post(
+      "/auth/google_oauth2/callback",
+      typeof body === "string" ? body : JSON.stringify(body),
+      { CONTENT_TYPE: "application/json" },
+    );
+
   const error = (session: Session) =>
     session.lastRequest().env["omniauth.error"] as (Error & { error?: string }) | undefined;
   const response = (session: Session): { auth: Record<string, Params>; body: string } => {
@@ -108,10 +116,13 @@ describe("OmniAuth::Strategies::GoogleOauth2", () => {
   };
 
   let validationPhase: unknown;
+  let warn: Mock;
+  const warnings = () => warn.mock.calls.map(([line]) => (line as string).replace(/\n$/, ""));
 
   beforeEach(() => {
     validationPhase = OmniAuth.config().requestValidationPhase();
     OmniAuth.config().setRequestValidationPhase(null);
+    warn = vi.spyOn(Warning, "warn").mockReturnValue(null as never);
   });
 
   afterEach(() => {
@@ -287,6 +298,164 @@ describe("OmniAuth::Strategies::GoogleOauth2", () => {
       await signIn(session);
       expect(error(session)).toBeInstanceOf(DecodeError);
       expect(session.lastRequest().env["omniauth.auth"]).toBeUndefined();
+    });
+  });
+
+  describe("a callback with an access token", () => {
+    const mobile = (options: Params = {}) => mount({ providerIgnoresState: true, ...options });
+    const form = (session: Session, params: Record<string, string>) =>
+      session.post("/auth/google_oauth2/callback", params);
+    const routes: [string, (session: Session, params: Record<string, string>) => unknown][] = [
+      ["a form", form],
+      ["a JSON body", postJson],
+    ];
+
+    describe.each(routes)("in %s", (_route, post) => {
+      it.each([
+        ["clientId", "key", {}],
+        ["authorizedClientIds", "android", { authorizedClientIds: ["ios", "android"] }],
+      ])("signs in when its audience is in %s", async (_name, aud, options) => {
+        provider.unauthenticated[TOKENINFO] = { body: { aud, scope: "email" } };
+        const session = mobile(options);
+        await post(session, {
+          access_token: "tok",
+          refresh_token: "forged",
+          expires_at: "2000000000",
+          expires_in: "3600",
+        });
+        const { uid, credentials, extra } = response(session).auth;
+        expect(uid).toBe("12345");
+        expect(credentials).toEqual({ token: "tok", expires: false, scope: "email" });
+        expect(extra).toEqual({ rawInfo: profile });
+        expect(provider.requestsTo(TOKENINFO).map((r) => r.form)).toEqual([
+          { access_token: "tok" },
+        ]);
+      });
+
+      it.each<[string, Params]>([
+        ["another audience", { aud: "other" }],
+        ["no audience", { scope: "email" }],
+        ["a list of audiences", { aud: ["key"] }],
+      ])("fails when tokeninfo gives %s", async (_name, tokeninfo) => {
+        provider.unauthenticated[TOKENINFO] = { body: tokeninfo };
+        const session = mobile();
+        await post(session, { access_token: "tok" });
+        expectFailure(session, "invalid-credentials");
+        expect(provider.requestsTo(USERINFO)).toEqual([]);
+      });
+
+      it("fails when tokeninfo refuses it", async () => {
+        provider.unauthenticated[TOKENINFO] = { status: 400, body: { error: "invalid_token" } };
+        const session = mobile();
+        await post(session, { access_token: "tok" });
+        expectFailure(session, "invalid-credentials");
+      });
+    });
+
+    it("still needs a state unless providerIgnoresState is set", async () => {
+      const session = mount();
+      await form(session, { access_token: "tok" });
+      expectFailure(session, "csrf-detected");
+      expect(provider.requests).toEqual([]);
+    });
+
+    it("uses postmessage as the redirect_uri of an AJAX request's code", async () => {
+      const session = mobile();
+      await session.post(
+        "/auth/google_oauth2/callback",
+        { code: "the-code" },
+        { HTTP_X_REQUESTED_WITH: "XMLHttpRequest" },
+      );
+      expect(response(session).auth.uid).toBe("12345");
+      expect(provider.requestsTo(TOKEN)[0].form.redirect_uri).toBe("postmessage");
+    });
+
+    it("uses postmessage when the JSON body's redirect_uri is false", async () => {
+      const session = mobile();
+      await postJson(session, { code: "the-code", redirect_uri: false });
+      expect(response(session).auth.uid).toBe("12345");
+      expect(provider.requestsTo(TOKEN)[0].form.redirect_uri).toBe("postmessage");
+    });
+
+    it("leaves the JSON body readable for a later middleware", async () => {
+      const session = mobile();
+      const body = '{"code":"the-code","note":"café"}';
+      await postJson(session, body);
+      expect(response(session).body).toBe(body);
+      expect(provider.requestsTo(TOKEN)[0].form.redirect_uri).toBe("postmessage");
+    });
+
+    it.each([
+      ["an array", "[1,2,3]"],
+      ["a number", "42"],
+      ["null", "null"],
+      ["an object with no credential", '{"id_token":"x"}'],
+      ["an object with a false credential", '{"access_token":false}'],
+      ["empty", ""],
+      ["not UTF-8 text", '{"access_token":"\\ud800'],
+    ])("fails when the JSON body is %s", async (_name, body) => {
+      const session = mobile();
+      await postJson(session, body);
+      expectFailure(session, "invalid-credentials");
+      expect(error(session)!.message).toBe(
+        "invalid-credentials | No valid credentials were supplied in the callback request",
+      );
+      expect(provider.requests).toEqual([]);
+    });
+
+    it("logs a body that does not parse as one bounded line", async () => {
+      const session = mobile();
+      await postJson(session, `x\r\nFORGED\u0085LINE${"y".repeat(5000)}`);
+      expectFailure(session, "invalid-credentials");
+      expect(warnings()).toHaveLength(1);
+      expect(warnings()[0]).toMatch(/^\[omniauth google-oauth2\] JSON parse error=\P{Cc}{1,200}$/u);
+    });
+  });
+
+  describe("hd", () => {
+    it.each<[string, unknown]>([
+      ["a string", "example.com"],
+      ["an array", ["other.com", "example.com"]],
+      ["a function", () => "example.com"],
+      ["an async function", async () => ["other.com", "example.com"]],
+      ["a wildcard", "*"],
+    ])("lets in a user whose domain matches %s", async (_name, hd) => {
+      const session = mount({ hd, authorizeOptions: ["scope"] });
+      await signIn(session);
+      expect(response(session).auth.uid).toBe("12345");
+    });
+
+    const { hd: _hd, ...consumer } = profile;
+
+    it.each<[string, unknown, Params]>([
+      ["a string", "other.com", profile],
+      ["an array", ["other.com"], profile],
+      ["a function", () => "other.com", profile],
+      ["a function that returns nothing", () => null, profile],
+      ["a string, with no domain", "example.com", consumer],
+      ["an array, with no domain", ["example.com"], consumer],
+      ["a function, with no domain", () => "example.com", consumer],
+    ])("refuses a user whose domain does not match %s", async (_name, hd, user) => {
+      provider.userInfo[USERINFO] = { body: user };
+      const session = mount({ hd, authorizeOptions: ["scope"] });
+      await signIn(session);
+      expectFailure(session, "invalid-credentials");
+      expect(error(session)!.error).toBe("invalid-hd");
+    });
+
+    it("calls the function again for each sign-in", async () => {
+      const hd = vi.fn(() => "example.com");
+      const session = mount({ hd, authorizeOptions: ["scope"] });
+      await signIn(session);
+      hd.mockReturnValue("other.com");
+      await signIn(session);
+      expectFailure(session, "invalid-credentials");
+    });
+
+    it("applies to an access token from the request", async () => {
+      const session = mount({ hd: "other.com", providerIgnoresState: true });
+      await postJson(session, { access_token: "tok" });
+      expect(error(session)!.error).toBe("invalid-hd");
     });
   });
 });

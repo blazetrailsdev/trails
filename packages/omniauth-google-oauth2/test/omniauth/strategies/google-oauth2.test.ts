@@ -2,7 +2,10 @@ import type {} from "@blazetrails/vitest-matchers";
 import { JWT, InvalidAudError, InvalidIssuerError, MissingRequiredClaim } from "@blazetrails/jwt";
 import { OAuth2 as TopLevelOAuth2 } from "@blazetrails/oauth2";
 import { OmniAuth } from "@blazetrails/omniauth";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CallbackError } from "@blazetrails/omniauth-oauth2";
+import { hashAref } from "@blazetrails/ruby-compat/hash";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { GoogleOauth2 } from "../../../lib/omniauth-google-oauth2.js";
 import { connectionBuild, json, stubClient } from "../../helper.js";
 
@@ -15,11 +18,14 @@ interface Internals {
   rawInfo: () => Promise<Params>;
   stripUnnecessaryQueryParameters(query: string | null): string | null;
   tokenInfo(accessToken: string): Promise<Params>;
+  verifyHd(accessToken: AccessToken): Promise<boolean>;
+  verifyToken(accessToken: string | null): Promise<boolean>;
 }
 
 const { AccessToken, Client } = TopLevelOAuth2;
 const internals = (strategy: GoogleOauth2) => strategy as unknown as Internals;
 const now = () => Math.floor(Date.now() / 1000);
+const bytes = (string: string) => new TextEncoder().encode(string);
 
 describe("OmniAuth::Strategies::GoogleOauth2", () => {
   const app = async () => [200, {}, ["Hello."]];
@@ -974,6 +980,322 @@ describe("OmniAuth::Strategies::GoogleOauth2", () => {
       expect(internals(subject).stripUnnecessaryQueryParameters("hello=true&life=42")).toEqual(
         "hello=true&life=42",
       );
+    });
+  });
+
+  describe("build_access_token", () => {
+    const stubbedToken = {};
+    let client: Mock;
+
+    const nonRewindableInput = (content: string) => {
+      const io = new StringIO(bytes(content));
+      return { read: vi.fn(() => io.read()) };
+    };
+    const stubAuthCode = () => {
+      const getToken = vi.fn(async () => stubbedToken);
+      client = vi
+        .spyOn(internals(subject), "client")
+        .mockReturnValue({ authCode: () => ({ getToken }) });
+      return getToken;
+    };
+
+    it("should use a hybrid authorization request_uri if this is an AJAX request with a code parameter", async () => {
+      stubRequest({ isXhr: () => true, params: { code: "valid_code" } });
+      const getToken = stubAuthCode();
+
+      await subject.buildAccessToken();
+
+      expect(client).toHaveBeenCalledTimes(1);
+      expect(getToken).toHaveBeenCalledWith("valid_code", { redirect_uri: "postmessage" }, {});
+    });
+
+    it("should use a hybrid authorization request_uri if this is an AJAX request (mobile) with a code parameter", async () => {
+      stubRequest({ isXhr: () => true, params: { code: "valid_code", redirect_uri: "" } });
+      const getToken = stubAuthCode();
+
+      await subject.buildAccessToken();
+
+      expect(client).toHaveBeenCalledTimes(1);
+      expect(getToken).toHaveBeenCalledWith("valid_code", { redirect_uri: "" }, {});
+    });
+
+    it("should use the request_uri from params if this not an AJAX request (request from installed app) with a code parameter", async () => {
+      stubRequest({ params: { code: "valid_code", redirect_uri: "redirect_uri" } });
+      const getToken = stubAuthCode();
+
+      await subject.buildAccessToken();
+
+      expect(client).toHaveBeenCalledTimes(1);
+      expect(getToken).toHaveBeenCalledWith("valid_code", { redirect_uri: "redirect_uri" }, {});
+    });
+
+    it("should read only access_token from params if this is not an AJAX request with a code parameter", async () => {
+      const oauthClient = stubClient({ "GET /oauth2/v3/userinfo": () => json({ sub: "12345" }) });
+      stubRequest({
+        params: {
+          access_token: "valid_access_token",
+          id_token: "forged_id_token",
+          refresh_token: "forged_refresh_token",
+          expires_at: 123_456_789,
+        },
+      });
+      const verifyToken = vi.spyOn(internals(subject), "verifyToken").mockResolvedValue(true);
+      client = vi.spyOn(internals(subject), "client").mockReturnValue(oauthClient);
+
+      const token = await subject.buildAccessToken();
+      expect(verifyToken).toHaveBeenCalledWith("valid_access_token");
+      expect(client).toHaveBeenCalledTimes(1);
+      expect(token).toBeInstanceOf(AccessToken);
+      expect(token.token).toEqual("valid_access_token");
+      expect(token.client).toEqual(oauthClient);
+      expect(token.params).toBeEmpty();
+      expect(token.refreshToken).toBeNull();
+      expect(token.expiresAt).toBeNull();
+    });
+
+    it("reads the code from a json request body", async () => {
+      const payload = '{"code":"json_access_token","note":"café"}';
+      stubRequest({ contentType: "application/json", body: nonRewindableInput(payload) });
+      const getToken = stubAuthCode();
+
+      await subject.buildAccessToken();
+
+      expect(client).toHaveBeenCalledTimes(1);
+      expect(getToken).toHaveBeenCalledWith(
+        "json_access_token",
+        { redirect_uri: "postmessage" },
+        {},
+      );
+      expect(request.env["rack.input"]).toBeInstanceOf(StringIO);
+      expect((request.env["rack.input"] as StringIO<Uint8Array>).read()).toEqual(bytes(payload));
+    });
+
+    it("reads the redirect uri from a json request body", async () => {
+      const body = new StringIO('{"code":"json_access_token", "redirect_uri":"sample"}');
+      stubRequest({ contentType: "application/json", body });
+      const getToken = stubAuthCode();
+
+      await subject.buildAccessToken();
+
+      expect(client).toHaveBeenCalledTimes(1);
+      expect(getToken).toHaveBeenCalledWith("json_access_token", { redirect_uri: "sample" }, {});
+    });
+
+    it("reads only the access token from a json request body", async () => {
+      const body = new StringIO(
+        JSON.stringify({
+          access_token: "valid_access_token",
+          id_token: "forged_id_token",
+          refresh_token: "forged_refresh_token",
+          expires_at: 123_456_789,
+        }),
+      );
+      const oauthClient = stubClient({ "GET /oauth2/v3/userinfo": () => json({ sub: "12345" }) });
+      stubRequest({ contentType: "application/json", body });
+      client = vi.spyOn(internals(subject), "client").mockReturnValue(oauthClient);
+      const verifyToken = vi.spyOn(internals(subject), "verifyToken").mockResolvedValue(true);
+
+      const token = await subject.buildAccessToken();
+      expect(verifyToken).toHaveBeenCalledWith("valid_access_token");
+      expect(client).toHaveBeenCalledTimes(1);
+      expect(token).toBeInstanceOf(AccessToken);
+      expect(token.token).toEqual("valid_access_token");
+      expect(token.client).toEqual(oauthClient);
+      expect(token.params).toBeEmpty();
+      expect(token.refreshToken).toBeNull();
+      expect(token.expiresAt).toBeNull();
+    });
+
+    it("should handle a malformed json request body gracefully", async () => {
+      const payload = "not valid json{{{";
+      stubRequest({ contentType: "application/json", body: nonRewindableInput(payload) });
+
+      await expect(async () => {
+        await expect(subject.buildAccessToken()).rejects.toThrow(CallbackError);
+      }).toOutput(/JSON parse error/, "stderr");
+
+      expect((request.env["rack.input"] as StringIO<Uint8Array>).read()).toEqual(bytes(payload));
+    });
+
+    it("fails cleanly when the request carries no usable credential", async () => {
+      stubRequest({ params: { id_token: "an-id-token-with-no-access-token" } });
+
+      await expect(subject.buildAccessToken()).rejects.toThrow(
+        expect.objectContaining({
+          constructor: CallbackError,
+          message: expect.stringMatching(/invalid-credentials.*No valid credentials/),
+        }),
+      );
+    });
+
+    for (const [label, payload] of [
+      ["a JSON array", "[1,2,3]"],
+      ["a JSON number", "42"],
+      ["a JSON string", '"nope"'],
+    ]) {
+      it(`fails cleanly when the JSON body is ${label} rather than an object`, async () => {
+        stubRequest({ contentType: "application/json", body: nonRewindableInput(payload) });
+
+        await expect(subject.buildAccessToken()).rejects.toThrow(CallbackError);
+      });
+    }
+
+    it("should use callback_url without query_string if this is not an AJAX request", async () => {
+      stubRequest({
+        params: { code: "valid_code" },
+        contentType: "application/x-www-form-urlencoded",
+      });
+      const getToken = stubAuthCode();
+      vi.spyOn(subject, "callbackUrl").mockReturnValue("redirect_uri_without_query_string");
+
+      await subject.buildAccessToken();
+
+      expect(client).toHaveBeenCalledTimes(1);
+      expect(getToken).toHaveBeenCalledWith(
+        "valid_code",
+        { redirect_uri: "redirect_uri_without_query_string" },
+        {},
+      );
+    });
+  });
+
+  describe("verify_token", () => {
+    beforeEach(() => {
+      stubConnection({
+        "POST /oauth2/v3/tokeninfo access_token=valid_access_token": () =>
+          json({
+            aud: "000000000000.apps.googleusercontent.com",
+            sub: "123456789",
+            email_verified: "true",
+            email: "example@example.com",
+            access_type: "offline",
+            scope: "profile email",
+            expires_in: 436,
+          }),
+        "POST /oauth2/v3/tokeninfo access_token=invalid_access_token": () => [
+          400,
+          { "Content-Type": "application/json; charset=UTF-8" },
+          JSON.stringify({ error_description: "Invalid Value" }),
+        ],
+        "POST /oauth2/v3/tokeninfo access_token=second_access_token": () =>
+          json({
+            aud: "another.apps.googleusercontent.com",
+            scope: "https://www.googleapis.com/auth/drive",
+          }),
+      });
+    });
+
+    it("should verify token if access_token is valid and app_id equals", async () => {
+      subject.options.clientId = "000000000000.apps.googleusercontent.com";
+      expect(await internals(subject).verifyToken("valid_access_token")).toEqual(true);
+    });
+
+    it("should verify token if access_token is valid and app_id authorized", async () => {
+      subject.options.authorizedClientIds = ["000000000000.apps.googleusercontent.com"];
+      expect(await internals(subject).verifyToken("valid_access_token")).toEqual(true);
+    });
+
+    it("should not verify token if access_token is valid but app_id is false", async () => {
+      expect(await internals(subject).verifyToken("valid_access_token")).toEqual(false);
+    });
+
+    it("should return false if access_token is nil", async () => {
+      expect(await internals(subject).verifyToken(null)).toEqual(false);
+    });
+
+    it("should raise error if access_token is invalid", async () => {
+      await expect(internals(subject).verifyToken("invalid_access_token")).rejects.toThrow(
+        TopLevelOAuth2.Error,
+      );
+    });
+
+    it("looks each access token up on its own rather than reusing the first", async () => {
+      expect(hashAref(await internals(subject).tokenInfo("valid_access_token"), "scope")).toEqual(
+        "profile email",
+      );
+      expect(hashAref(await internals(subject).tokenInfo("second_access_token"), "scope")).toEqual(
+        "https://www.googleapis.com/auth/drive",
+      );
+    });
+
+    it("caches each token so a repeated lookup does not re-query", async () => {
+      expect(await internals(subject).tokenInfo("valid_access_token")).toBe(
+        await internals(subject).tokenInfo("valid_access_token"),
+      );
+    });
+  });
+
+  describe("verify_hd", () => {
+    let accessToken: AccessToken;
+
+    beforeEach(() => {
+      const client = stubClient({ "GET /oauth2/v3/userinfo": () => json({ hd: "example.com" }) });
+      accessToken = AccessToken.fromHash(client, { access_token: "foo" });
+    });
+
+    describe("when domain is nil", () => {
+      beforeEach(() => {
+        const client = stubClient({ "GET /oauth2/v3/userinfo": () => json({}) });
+        accessToken = AccessToken.fromHash(client, { access_token: "foo" });
+      });
+
+      it("should verify hd if options hd is set and correct", async () => {
+        subject.options.hd = null;
+        expect(await internals(subject).verifyHd(accessToken)).toEqual(true);
+      });
+
+      it("should verify hd if options hd is set as an array and is correct", async () => {
+        subject.options.hd = ["example.com", "example.co", null];
+        expect(await internals(subject).verifyHd(accessToken)).toEqual(true);
+      });
+
+      it("should raise an exception if nil is not included", async () => {
+        subject.options.hd = ["example.com", "example.co"];
+        await expect(internals(subject).verifyHd(accessToken)).rejects.toThrow(CallbackError);
+      });
+    });
+
+    it("should verify hd if options hd is not set", async () => {
+      expect(await internals(subject).verifyHd(accessToken)).toEqual(true);
+    });
+
+    it("should verify hd if options hd is set and correct", async () => {
+      subject.options.hd = "example.com";
+      expect(await internals(subject).verifyHd(accessToken)).toEqual(true);
+    });
+
+    it("should verify hd if options hd is set as an array and is correct", async () => {
+      subject.options.hd = ["example.com", "example.co", null];
+      expect(await internals(subject).verifyHd(accessToken)).toEqual(true);
+    });
+
+    it("should verify hd if options hd is set as an Proc and is correct", async () => {
+      subject.options.hd = () => "example.com";
+      expect(await internals(subject).verifyHd(accessToken)).toEqual(true);
+    });
+
+    it("should verify hd if options hd is set as an Proc returning an array and is correct", async () => {
+      subject.options.hd = () => ["example.com", "example.co"];
+      expect(await internals(subject).verifyHd(accessToken)).toEqual(true);
+    });
+
+    it("should raise error if options hd is set and wrong", async () => {
+      subject.options.hd = "invalid.com";
+      await expect(internals(subject).verifyHd(accessToken)).rejects.toThrow(
+        GoogleOauth2.CallbackError,
+      );
+    });
+
+    it("should raise error if options hd is set as an array and is not correct", async () => {
+      subject.options.hd = ["invalid.com", "invalid.co"];
+      await expect(internals(subject).verifyHd(accessToken)).rejects.toThrow(
+        GoogleOauth2.CallbackError,
+      );
+    });
+
+    it("should verify hd if options hd is set to wildcard *", async () => {
+      subject.options.hd = "*";
+      expect(await internals(subject).verifyHd(accessToken)).toEqual(true);
     });
   });
 });

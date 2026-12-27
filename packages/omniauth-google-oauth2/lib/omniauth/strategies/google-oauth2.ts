@@ -1,17 +1,27 @@
 import { JWT } from "@blazetrails/jwt";
 import { Claims } from "@blazetrails/jwt/claims.js";
+import { OAuth2 as TopLevelOAuth2 } from "@blazetrails/oauth2";
 import { Strategies } from "@blazetrails/omniauth";
 import type { Options } from "@blazetrails/omniauth/strategy.js";
-import { OAuth2 } from "@blazetrails/omniauth-oauth2";
+import { CallbackError, OAuth2 } from "@blazetrails/omniauth-oauth2";
+import type { Request } from "@blazetrails/rack";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
-import { Hash, deleteIf, hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
+import { Hash, deleteIf, hashAref, hashAset, merge } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import { JSON } from "@blazetrails/ruby-compat/json";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { rbObjAsString, rbObjRespondTo, rbProcCall, rtest } from "@blazetrails/ruby-compat/object";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { URI } from "@blazetrails/ruby-compat/uri";
 
+type AccessToken = NonNullable<OAuth2["accessToken"]>;
 type Params = Record<string, unknown>;
+
+export interface GoogleOauth2 {
+  buildAccessToken(): Promise<AccessToken>;
+}
 
 export class GoogleOauth2 extends OAuth2 {
   static readonly ALLOWED_ISSUERS: readonly string[] = Object.freeze([
@@ -22,6 +32,7 @@ export class GoogleOauth2 extends OAuth2 {
   static readonly BASE_SCOPES: readonly string[] = Object.freeze(["profile", "email", "openid"]);
   static readonly DEFAULT_SCOPE: string = "email,profile";
   static readonly USER_INFO_URL: string = "https://www.googleapis.com/oauth2/v3/userinfo";
+  static readonly LOG_MESSAGE_LIMIT: number = 200;
   static readonly REQUIRED_ID_TOKEN_CLAIMS: readonly string[] = Object.freeze([
     "iss",
     "aud",
@@ -134,9 +145,30 @@ export class GoogleOauth2 extends OAuth2 {
     ).parsed() as Params);
   }
 
+  async customBuildAccessToken(): Promise<AccessToken> {
+    const accessToken = await this.getAccessToken(this.request());
+
+    if (accessToken == null) {
+      throw new CallbackError(
+        "invalid-credentials",
+        "No valid credentials were supplied in the callback request",
+      );
+    }
+
+    await this.verifyHd(accessToken);
+    return accessToken;
+  }
+
   /** @internal */
   private isNilOrEmpty(obj: unknown): boolean {
     return typeof obj === "string" ? obj.length === 0 : obj == null;
+  }
+
+  /** @internal */
+  private sanitizeForLog(message: unknown): string {
+    return Array.from(rbObjAsString(message).replace(/\p{Cc}/gu, " "))
+      .slice(0, GoogleOauth2.LOG_MESSAGE_LIMIT)
+      .join("");
   }
 
   /** @internal */
@@ -190,6 +222,71 @@ export class GoogleOauth2 extends OAuth2 {
   }
 
   /** @internal */
+  private async getAccessToken(request: Request): Promise<AccessToken | null> {
+    const params = request.params as Params;
+    let verifier = params["code"];
+    let redirectUri = params["redirect_uri"];
+    let accessToken = params["access_token"];
+    if (verifier != null && request.isXhr()) {
+      return await this.clientGetToken(verifier, redirectUri ?? "postmessage");
+    } else if (verifier != null) {
+      return await this.clientGetToken(verifier, redirectUri ?? this.callbackUrl());
+    } else if (accessToken != null && (await this.verifyToken(accessToken))) {
+      return TopLevelOAuth2.AccessToken.fromHash(
+        this.client(),
+        await this.directTokenHash(accessToken),
+      );
+    } else if (/json/i.test(request.contentType ?? "")) {
+      try {
+        const rawBody = request.body.read() as string | Uint8Array;
+        const input = new StringIO(rawBody);
+        input.binmode();
+        request.env["rack.input"] = input;
+        const parsed = JSON.parse(rawBody);
+        const body = rbObjIsKindOf(parsed, Hash) ? (parsed as Params) : null;
+        verifier = body?.["code"];
+        accessToken = body?.["access_token"];
+        redirectUri ??= body?.["redirect_uri"];
+        if (rtest(verifier)) {
+          return await this.clientGetToken(
+            verifier,
+            rtest(redirectUri) ? redirectUri : "postmessage",
+          );
+        } else if (await this.verifyToken(accessToken)) {
+          return TopLevelOAuth2.AccessToken.fromHash(
+            this.client(),
+            await this.directTokenHash(accessToken),
+          );
+        }
+      } catch (e) {
+        if (!(e instanceof JSON.ParserError)) throw e;
+        warn(`[omniauth google-oauth2] JSON parse error=${this.sanitizeForLog(e)}`);
+      }
+    }
+    return null;
+  }
+
+  /** @internal */
+  private async directTokenHash(accessToken: unknown): Promise<Params> {
+    return { access_token: accessToken };
+  }
+
+  /** @internal */
+  private async clientGetToken(
+    verifier: unknown,
+    redirectUri: unknown,
+  ): Promise<AccessToken | null> {
+    return await this.client()
+      .authCode()
+      .getToken(verifier as string, await this.getTokenOptions(redirectUri), this.getTokenParams());
+  }
+
+  /** @internal */
+  private getTokenParams(): Params {
+    return this.deepSymbolize((this.options.authTokenParams ?? {}) as object);
+  }
+
+  /** @internal */
   private getScope(params: Options): string {
     const rawScope = (params.get("scope") ?? GoogleOauth2.DEFAULT_SCOPE) as string;
     return stringSplit(rawScope)
@@ -208,6 +305,14 @@ export class GoogleOauth2 extends OAuth2 {
     return rtest(hashAref(await this.rawInfo(), "email_verified"))
       ? hashAref(await this.rawInfo(), "email")
       : null;
+  }
+
+  /** @internal */
+  private async getTokenOptions(redirectUri: unknown = ""): Promise<Params> {
+    return merge(
+      { redirect_uri: redirectUri },
+      (await this.tokenParams()).toHash({ symbolizeKeys: true }) as never,
+    );
   }
 
   /** @internal */
@@ -290,7 +395,38 @@ export class GoogleOauth2 extends OAuth2 {
 
     return await this._tokenInfo.get(accessToken as string);
   }
+
+  /** @internal */
+  private async verifyToken(accessToken: unknown): Promise<boolean> {
+    if (!rtest(accessToken)) return false;
+
+    const tokenInfo = (await this.tokenInfo(accessToken)) as Params;
+    return this.trustedClientIds().includes(hashAref(tokenInfo, "aud"));
+  }
+
+  /** @internal */
+  private async verifyHd(accessToken: AccessToken): Promise<boolean> {
+    if (!rtest(this.options.hd)) return true;
+
+    this._rawInfo ??= (await accessToken.get(GoogleOauth2.USER_INFO_URL)).parsed() as Params;
+
+    if (typeof this.options.hd === "function") {
+      this.options.hd = await rbProcCall(this.options.hd);
+    }
+    const allowedHostedDomains = rbFArray(this.options.hd);
+
+    if (!(
+      allowedHostedDomains.includes(hashAref(this._rawInfo, "hd") ?? null) ||
+      this.options.hd === "*"
+    )) {
+      throw new CallbackError("invalid-hd", "Invalid Hosted Domain");
+    }
+
+    return true;
+  }
 }
+
+GoogleOauth2.prototype.buildAccessToken = GoogleOauth2.prototype.customBuildAccessToken;
 
 type GoogleOauth2Strategy = typeof GoogleOauth2;
 

@@ -35,18 +35,18 @@ Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
 An option that is a parameter of Google's authorize request is spelled as the
 parameter:
 
-| Option                    | Default                     |                                                                                                                                                |
-| ------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scope`                   | `email,profile`             | Separated by commas or spaces. A name other than `email`, `profile`, `openid` or a full URL gets the prefix `https://www.googleapis.com/auth/` |
-| `access_type`             | `offline`                   | `offline` asks for a refresh token                                                                                                             |
-| `prompt`                  |                             | `none`, `consent`, `select_account`                                                                                                            |
-| `login_hint`              |                             | An email address or a Google user ID                                                                                                           |
-| `hd`                      |                             | The Google Workspace domain to offer accounts of                                                                                               |
-| `redirect_uri`            | the host and `callbackPath` | The callback URL to send, when the app cannot work it out by itself                                                                            |
-| `state`                   | random                      | A fixed `state`. Leave it unset: a value an attacker can guess is no protection against CSRF                                                   |
-| `include_granted_scopes`  |                             | `true` adds the scopes the user granted earlier                                                                                                |
-| `enable_granular_consent` |                             | `true` lets the user grant only some scopes                                                                                                    |
-| `openid_realm`            |                             | Sent as `openid.realm`                                                                                                                         |
+| Option                    | Default                     |                                                                                                                                                              |
+| ------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `scope`                   | `email,profile`             | Separated by commas or spaces. A name other than `email`, `profile`, `openid` or a full URL gets the prefix `https://www.googleapis.com/auth/`               |
+| `access_type`             | `offline`                   | `offline` asks for a refresh token                                                                                                                           |
+| `prompt`                  |                             | `none`, `consent`, `select_account`                                                                                                                          |
+| `login_hint`              |                             | An email address or a Google user ID                                                                                                                         |
+| `hd`                      |                             | The Google Workspace domain a user must belong to: a string, an array, or a function (it may be async) that returns either. See [below](#limiting-by-domain) |
+| `redirect_uri`            | the host and `callbackPath` | The callback URL to send, when the app cannot work it out by itself                                                                                          |
+| `state`                   | random                      | A fixed `state`. Leave it unset: a value an attacker can guess is no protection against CSRF                                                                 |
+| `include_granted_scopes`  |                             | `true` adds the scopes the user granted earlier                                                                                                              |
+| `enable_granular_consent` |                             | `true` lets the user grant only some scopes                                                                                                                  |
+| `openid_realm`            |                             | Sent as `openid.realm`                                                                                                                                       |
 
 `request_visible_actions`, `device_id` and `device_name` are sent too.
 
@@ -63,6 +63,29 @@ The other options:
 | `jwtLeeway`                   | `60`                   | The clock difference to allow, in seconds, when checking an ID token                                                                      |
 
 The options of `@blazetrails/omniauth-oauth2`, such as `pkce`, work too.
+
+### Limiting by domain
+
+`hd` in the authorize request is only a hint, so the callback checks the user's
+domain again. A user of another domain, or of none, fails with `invalid-hd`.
+`null` in the array lets in a user with no domain. `*` makes Google offer only
+Workspace accounts, but the callback then accepts every user, as the gem does:
+check `extra.rawInfo.hd` in the app if that matters.
+
+## Signing in from a browser or mobile client
+
+The callback also takes a credential that the client got from Google itself, as
+form parameters or as a JSON body:
+
+- `code`, with an optional `redirect_uri`. An AJAX request or a JSON body uses
+  `postmessage` when it gives none.
+- `access_token`. Google must say that the access
+  token was issued to `clientId` or to one of `authorizedClientIds`. An
+  `id_token`, a `refresh_token` or an expiry is ignored.
+
+There is no `state` in these requests, so they need `providerIgnoresState: true`.
+That turns off the CSRF check of the browser sign-in too, so mount a second
+strategy for them, under its own `name`, and protect its callback in the app.
 
 ## Auth hash
 
