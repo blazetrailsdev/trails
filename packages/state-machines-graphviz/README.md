@@ -28,9 +28,10 @@ This writes `doc/state-machines/Vehicle_state.png`. The other settings are `TARG
 `FORMAT` (any format `dot` writes, such as `svg`), `FONT`, `ORIENTATION=landscape` and
 `HUMAN_NAMES=true`. `CLASS` takes several classes, separated by commas.
 
-Outside an app, load `@blazetrails/state-machines-graphviz/tasks/state-machines` in a Rakefile. There,
-`FILE=./vehicle.ts,./car.ts` names the files to load first. The task needs `@blazetrails/rake`; the rest of
-the package works without it and without `@blazetrails/trailties`.
+Outside an app, load `@blazetrails/state-machines-graphviz/tasks/state-machines` in a Rakefile.
+There, `FILE=./vehicle.ts,./car.ts` names the files to load first. A bare `vehicle.ts` is looked up
+on the load path, not in the current directory, and raises `LoadError`. The task needs
+`@blazetrails/rake`; the rest of the package works without it and without `@blazetrails/trailties`.
 
 ## In code
 

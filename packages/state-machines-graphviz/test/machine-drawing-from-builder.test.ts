@@ -4,6 +4,10 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { Machine } from "@blazetrails/state-machines";
+import type {
+  MachineBlock,
+  MachineOptions,
+} from "@blazetrails/state-machines/machine/configuration";
 import type { MachineClass } from "@blazetrails/state-machines/namespaces";
 import { Builder } from "@blazetrails/state-machines-diagram";
 import { Graph, Renderer, type DrawMachineOptions } from "@blazetrails/state-machines-graphviz";
@@ -22,8 +26,11 @@ describe("MachineDrawingFromBuilderTest", () => {
     await FileUtils.rmRfAsync(dir);
   });
 
-  const machine = (options: { initial: string }, block: (machine: Machine) => unknown): Machine =>
-    new Machine(klass, options, block);
+  const machine = (
+    name: string | MachineOptions = "state",
+    options: MachineOptions | MachineBlock | null = null,
+    block: MachineBlock | null = null,
+  ): Machine => new Machine(klass, name, options, block);
 
   const draw = (machine: Machine, options: DrawMachineOptions = {}): Promise<Graph> =>
     Renderer.drawMachine(machine, { path: dir, format: "dot", ...options });

@@ -1,5 +1,5 @@
 import { DSL, Task } from "@blazetrails/rake";
-import { block } from "@blazetrails/ruby-compat/hash";
+import { block, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
@@ -23,9 +23,8 @@ await DSL.namespace("state-machines", () => {
       if (ENV.HUMAN_NAMES !== undefined) options.humanNames = ENV.HUMAN_NAMES === "true";
 
       if (TopLevel.Trails !== undefined) {
-        if (options.file !== undefined) {
+        if (hashDelete(options, "file") != null) {
           STDOUT.puts("Files are automatically loaded in Trails; ignoring FILE option");
-          delete options.file;
         }
         await (await Task.get("environment")).invoke();
       }
