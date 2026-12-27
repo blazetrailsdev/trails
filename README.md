@@ -237,6 +237,9 @@ bin/trails routes
                                           PUT    /posts/:id(.:format)                                                                               posts#update
                                           DELETE /posts/:id(.:format)                                                                               posts#destroy
                       trails_health_check GET    /up(.:format)                                                                                      trails/health#show
+         turbo_recede_historical_location GET    /recede_historical_location(.:format)                                                              turbo/native/navigation#recede
+         turbo_resume_historical_location GET    /resume_historical_location(.:format)                                                              turbo/native/navigation#resume
+        turbo_refresh_historical_location GET    /refresh_historical_location(.:format)                                                             turbo/native/navigation#refresh
            trails_postmark_inbound_emails POST   /trails/action_mailbox/postmark/inbound_emails(.:format)                                           action_mailbox/ingresses/postmark/inbound_emails#create
               trails_relay_inbound_emails POST   /trails/action_mailbox/relay/inbound_emails(.:format)                                              action_mailbox/ingresses/relay/inbound_emails#create
            trails_sendgrid_inbound_emails POST   /trails/action_mailbox/sendgrid/inbound_emails(.:format)                                           action_mailbox/ingresses/sendgrid/inbound_emails#create
