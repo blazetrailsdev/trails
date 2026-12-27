@@ -577,9 +577,7 @@ ${requireStatements.join("\n")}`;
   /** @internal */
   protected assetPipelinePackageEntry(): PackageEntry | undefined {
     if (!this.skipAssetPipeline() || this.options.devServer === "in-process") {
-      const name = "@blazetrails/vite-plugin-trails";
-      if (this.trailsPrerelease()) return this.trailsPackageEntry([name])[0];
-      return PackageEntry.floats(name, "The asset pipeline for Trails, served by Vite");
+      return this.trailsPackageEntry(["@blazetrails/vite-plugin-trails"])[0];
     }
   }
 
@@ -632,36 +630,27 @@ ${requireStatements.join("\n")}`;
 
   /**
    * @internal
-   * @missingRailsArgs floats — PERMANENT
+   * @missingRailsCall floats — PERMANENT
    * @missingRailsCall using_importmap? — PERMANENT
    */
   protected javascriptPackageEntry(): PackageEntry | undefined {
     if (this.options.skipJavascript) return;
 
     if (this.options.javascript === "vite") {
-      return PackageEntry.floats(
-        "@blazetrails/vite-trails",
-        "Bundle and serve JavaScript with Vite [https://vite-ruby.netlify.app]",
-      );
+      return this.trailsPackageEntry(["@blazetrails/vite-trails"])[0];
     }
   }
 
   /**
    * @internal
-   * @missingRailsArgs floats — PERMANENT
+   * @missingRailsCall floats — PERMANENT
    */
   protected hotwirePackageEntry(): PackageEntry[] | undefined {
     if (this.options.skipHotwire) return;
 
-    const turboTrailsEntry = PackageEntry.floats(
-      "@blazetrails/turbo",
-      "Hotwire's SPA-like page accelerator [https://turbo.hotwired.dev]",
-    );
+    const [turboTrailsEntry] = this.trailsPackageEntry(["@blazetrails/turbo"]);
 
-    const stimulusTrailsEntry = PackageEntry.floats(
-      "@blazetrails/stimulus",
-      "Hotwire's modest JavaScript framework [https://stimulus.hotwired.dev]",
-    );
+    const [stimulusTrailsEntry] = this.trailsPackageEntry(["@blazetrails/stimulus"]);
 
     return [turboTrailsEntry, stimulusTrailsEntry];
   }
@@ -672,7 +661,8 @@ ${requireStatements.join("\n")}`;
    */
   protected trailsVersionSpecifier(gemVersion = Trails.gemVersion()): string | string[] {
     if (gemVersion.segments().length === 3 || gemVersion.release().segments().length === 3) {
-      return `~${`${gemVersion}`.replace(/^(\d+\.\d+\.\d+)\.(?=[A-Za-z])/, "$1-")}`;
+      const version = `${gemVersion}`.replace(/^(\d+\.\d+\.\d+)\.(?=[A-Za-z])/, "$1-");
+      return gemVersion.isPrerelease() ? version : `~${version}`;
     } else {
       const patch = gemVersion.segments().slice(0, 3).join(".");
       return [`~${patch}`, `>=${gemVersion}`];

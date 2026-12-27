@@ -26,8 +26,8 @@ version, by `.github/workflows/release.yml`.
    green.
 2. `.github/workflows/release-tag.yml` tags the merge commit `v<version>` and
    dispatches `release.yml` and `release-perf.yml` on the tag. It runs on any
-   push to `main` that changes a `packages/*/package.json`, and does nothing
-   if the version is already tagged. In the tagged commit a package that was
+   push to `main` that changes a `packages/*/package.json`, and tags nothing
+   if the version is already tagged (`scripts/release/tag-release.sh`). In the tagged commit a package that was
    merged while the release PR was open may still be at the previous version;
    `release.yml` runs `scripts/release/apply-tag-version.sh`, which refuses a
    tag that is not `packages/trails`' version and otherwise sets every public
@@ -41,9 +41,12 @@ version, by `.github/workflows/release.yml`.
    PR for late packages" job opens that PR
    (`scripts/release/open-version-bump-pr.sh`): the diff of
    `pnpm release:version <version>` on `main`, from the branch
-   `ci/release-version-<version>`. Merge it when green. The job opens nothing
-   when every public package on `main` is at the version, and re-running it
-   never opens a second PR for one version. It uses the
+   `ci/release-version-<version>`. Merge it when green. The job runs on every
+   such push, also when the version was tagged on an earlier commit, so a
+   package that lands after the tag gets the PR too, and so does another one
+   that lands after that PR merged. While the PR is open the job opens no
+   second one: it adds a package the PR does not bump yet to it. It opens
+   nothing when every public package on `main` is at the version. It uses the
    `SHARD_DURATIONS_TOKEN` secret, as `shard-durations.yml` does, because a PR
    opened with the workflow's own `GITHUB_TOKEN` starts no CI. If the job fails before
    tagging, tag the merge commit by hand and push the tag
@@ -64,7 +67,8 @@ under the `alpha` dist-tag; anything else goes to `latest`.
 ## Release-candidate snapshots
 
 Each push to a `release/v<version>` branch publishes every public package as
-`<version>-rc.g<sha7>` (the `g` keeps a digits-only sha from being a
+`0.1.0-RC.alpha0.20.g<sha7>` for `0.1.0-alpha0.20`
+(`scripts/release/rc-version.sh`; the `g` keeps a digits-only sha from being a
 numeric identifier with a leading zero, which semver forbids) under the `rc` dist-tag, from the same `release.yml`
 Publish job, so it uses the same Trusted Publishers and `--provenance`. `alpha`
 and `latest` are not touched, and the registry and dist-tag checks run for tags
@@ -81,9 +85,22 @@ nobody else can start an rc publish.
 
 Run `pnpm release:bootstrap` before pushing the release branch: a package npm
 does not have cannot be published by trusted publishing. The job's "Every
-package is bootstrapped" step covers both an rc and a tag: it waits up to 10
-minutes for npm to list a package that was just bootstrapped, then fails naming
-the ones still missing, before anything is published.
+package is bootstrapped" job covers both an rc and a tag, before anything is
+published: `scripts/release/bootstrapped-check.sh` waits up to 10 minutes for a
+package that was just bootstrapped, then fails naming the ones still missing.
+It asks the registry for one version of each package, not `npm view`, whose
+answer is a 404 for minutes after a first publish. A package whose only version
+is npm's placeholder `0.0.0-stage` has a staged publish that awaits approval,
+and the error says so. Any answer but 200 or 404 fails at once.
+
+Up to `0.1.0-alpha0.19` an rc was named `<version>-rc.g<sha7>`, which npm ranks
+**above** `<version>` and above every later alpha: `19-rc` is not a number, and
+semver sorts a non-number above any number. Those stay on npm, so
+`~0.1.0-alpha0.19` installs one. `RC` sorts below `alpha`, because semver
+compares in ASCII order, so no range over the alphas picks a new one. A
+prerelease trailties writes every `@blazetrails` package into a generated app at
+its own exact version (`trailsVersionSpecifier`), so the app is whole whatever
+is on npm.
 
 ## Dist-tags
 
@@ -101,7 +118,14 @@ After the publish, three jobs run in this order:
    package from npm, loads each one and sends a web push to a local stand-in
    (`registry-smoke.mjs`). Each package loads in a process of its own, so one
    cannot supply what another forgot to import. A package whose optional peer
-   dependency is not installed (`mysql2`, `@parcel/watcher`) is skipped.
+   dependency is not installed (`mysql2`, `@parcel/watcher`) is skipped. A
+   package that ships TypeScript source (`@blazetrails/app-parity`: no `dist`,
+   and `tsx` as a dependency) loads through its own `tsx`, as its bin does; any
+   other package that exports a `.ts` file fails. The check also fails if the
+   app holds a `@blazetrails` package at another version, or an install step of
+   `trails new` aborted (`generated-app-check.sh`). A failed check leaves
+   `latest` where it was; the next release whose check passes moves it, or an
+   owner runs `npm dist-tag add <pkg>@<version> latest` for each package.
 2. **Point latest at the alpha** runs `npm dist-tag add <pkg>@<version> latest`
    for every package, only if the Registry check passed. It moves `latest` only
    to the version `alpha` names, so rerunning an older tag cannot move it back.

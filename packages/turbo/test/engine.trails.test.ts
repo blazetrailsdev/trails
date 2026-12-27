@@ -33,6 +33,13 @@ describe("Turbo::Engine", () => {
     expect(controller.contentType).toBe(Mime.get("turbo_stream"));
   });
 
+  it("is loaded by the package's entry, and finds its rake tasks", async () => {
+    const { Turbo } = await import("@blazetrails/turbo");
+    expect(Turbo.Engine).toBe(Engine);
+    const tasks = Engine.instance().paths().get("lib/tasks")!.existent();
+    expect(tasks).toEqual([expect.stringMatching(/tasks\/turbo-tasks\.ts$/)]);
+  });
+
   it("finds the helpers under lib/app/helpers", async () => {
     const helpers = await Engine.instance().helpers();
     expect(rbModAncestors(helpers)).toContain(StreamsHelper);

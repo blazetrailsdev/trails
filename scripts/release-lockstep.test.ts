@@ -87,7 +87,7 @@ describe("open-version-bump-pr.sh", () => {
   const GH = `#!/bin/bash
 case "$1 $2" in
   "pr list") printf '%s' "$EXISTING" ;;
-  "pr create") printf '%s\n' "$@" > "$CREATED" ;;
+  "pr create" | "api --silent") printf '%s\n' "$@" > "$CREATED" ;;
 esac
 `;
   const NODE = `#!/bin/bash
@@ -95,7 +95,11 @@ echo "$*" > packages/trails/bumped
 git add packages/trails/bumped
 `;
 
-  async function bump(packages: Record<string, object>, existing = "") {
+  async function bump(
+    packages: Record<string, object>,
+    existing = "",
+    open: Record<string, object> = {},
+  ) {
     const dir = await mkdtemp(path.join(tmpdir(), "release-bump-"));
     const repo = path.join(dir, "repo");
     const git = (...args: string[]) =>
@@ -116,6 +120,19 @@ git add packages/trails/bumped
       await git("remote", "add", "origin", path.join(dir, "origin.git"));
       await git("add", ".");
       await git("commit", "-qm", "x");
+      if (existing !== "") {
+        await git("switch", "-qc", "ci/release-version-2.0.0");
+        for (const [name, manifest] of Object.entries(open)) {
+          await writeFile(
+            path.join(repo, "packages", name, "package.json"),
+            JSON.stringify(manifest),
+          );
+        }
+        await git("commit", "-qam", "bump", "--allow-empty");
+        await git("push", "-q", "origin", "HEAD");
+        await git("switch", "-q", "main");
+        await git("branch", "-qD", "ci/release-version-2.0.0");
+      }
       const created = path.join(dir, "created");
       const { stdout } = await run(
         "bash",
@@ -155,11 +172,82 @@ git add packages/trails/bumped
   });
 
   it.each([
-    ["every public package is at the version", { dev, trails }, ""],
-    ["a PR for the version was already opened", { added: late, trails }, "12"],
-    ["main has moved to another version", { added: late, trails: { version: "3.0.0" } }, ""],
-  ])("opens none when %s", async (_name, packages, existing) => {
-    const { pushed, bumped, pr } = await bump(packages, existing);
+    ["every public package is at the version", { dev, trails }],
+    ["main has moved to another version", { added: late, trails: { version: "3.0.0" } }],
+  ])("opens none when %s", async (_name, packages) => {
+    const { pushed, bumped, pr } = await bump(packages);
     expect({ pushed, bumped, pr }).toEqual({ pushed: "", bumped: null, pr: null });
+  });
+
+  it("asks only for an open PR, so a late package after a merged one gets its own", async () => {
+    const script = await readFile(path.join(RELEASE, "open-version-bump-pr.sh"), "utf8");
+    expect(script).toContain('gh pr list --head "$branch" --state open ');
+  });
+
+  it("leaves an open PR that bumps every late package alone", async () => {
+    const { stdout, bumped, pr } = await bump({ added: late, trails }, "12", { added: trails });
+    expect(stdout).toContain("#12 already bumps to 2.0.0\n");
+    expect({ bumped, pr }).toEqual({ bumped: null, pr: null });
+  });
+
+  it("adds a second late package to the open PR", async () => {
+    const packages = { added: late, extra: late, trails };
+    const { bumped, pr } = await bump(packages, "12", { added: trails });
+    expect(bumped).toBe("scripts/release/version.mts 2.0.0\n");
+    expect(pr).toContain("--method\nPATCH\nrepos/{owner}/{repo}/pulls/12\n");
+    expect(pr).toContain("packages/added packages/extra.");
+  });
+});
+
+describe("tag-release.sh", () => {
+  async function tag(tagged: "earlier" | "no") {
+    const dir = await mkdtemp(path.join(tmpdir(), "release-tag-"));
+    const repo = path.join(dir, "repo");
+    const git = (...args: string[]) =>
+      run("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: repo });
+    try {
+      await mkdir(path.join(repo, "packages/trails"), { recursive: true });
+      await writeFile(path.join(repo, "packages/trails/package.json"), '{"version":"2.0.0"}');
+      await writeFile(path.join(dir, "gh"), '#!/bin/sh\necho "gh $*"\n', { mode: 0o755 });
+      await run("git", ["init", "-q", "--bare", path.join(dir, "origin.git")]);
+      await git("init", "-qb", "main");
+      await git("remote", "add", "origin", path.join(dir, "origin.git"));
+      await git("add", ".");
+      await git("commit", "-qm", "release");
+      if (tagged === "earlier") {
+        await git("tag", "v2.0.0");
+        await git("push", "-q", "origin", "v2.0.0");
+      }
+      await git("commit", "-qm", "late", "--allow-empty");
+      const sha = (await git("rev-parse", "HEAD")).stdout.trim();
+      const output = path.join(dir, "output");
+      const { stdout } = await run("bash", [path.join(RELEASE, "tag-release.sh")], {
+        cwd: repo,
+        env: {
+          ...process.env,
+          PATH: `${dir}:${process.env.PATH}`,
+          GITHUB_SHA: sha,
+          GITHUB_OUTPUT: output,
+        },
+      });
+      const at = (await git("ls-remote", "--tags", "origin")).stdout.split("\t")[0];
+      return { stdout, moved: at === sha, output: await readFile(output, "utf8") };
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  it("tags a new version and dispatches its release", async () => {
+    const { stdout, moved, output } = await tag("no");
+    expect({ moved, output }).toEqual({ moved: true, output: "version=2.0.0\n" });
+    expect(stdout).toContain("gh workflow run release.yml --ref v2.0.0\n");
+  });
+
+  it("hands the bump job a version that an earlier commit was tagged with", async () => {
+    expect(await tag("earlier")).toEqual({
+      stdout: "v2.0.0 already exists; nothing to tag\n",
+      moved: false,
+      output: "version=2.0.0\n",
+    });
   });
 });

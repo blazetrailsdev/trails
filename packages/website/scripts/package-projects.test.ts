@@ -72,6 +72,7 @@ describe("the site build's inputs", () => {
       "packages/parity/typedoc.json",
       "packages/browser-runtime/vite.ts",
       "packages/libxml2-wasm/wasm/libxml2raw.mjs",
+      "packages/turbo/app/views/layouts/turbo_rails/frame.html.tse",
       "pnpm-lock.yaml",
     ];
     expect(inputs.filter((file) => !fs.existsSync(path.join(ROOT, file)))).toEqual([]);

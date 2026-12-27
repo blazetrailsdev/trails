@@ -801,7 +801,7 @@ const aliasEntries = [
   },
   {
     find: /^@blazetrails\/turbo$/,
-    replacement: path.resolve(__dirname, "packages/turbo/lib/turbo-trails.ts"),
+    replacement: path.resolve(__dirname, "packages/turbo/lib/index.ts"),
   },
   {
     find: /^@blazetrails\/oauth2$/,

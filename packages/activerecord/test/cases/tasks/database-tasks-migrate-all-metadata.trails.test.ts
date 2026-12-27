@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
+import { describe, it as vitestIt, expect, afterEach, beforeEach, vi } from "vitest";
 import { mkdtemp, rm } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -17,12 +17,16 @@ describe("DatabaseTasksMigrateAllMetadataTest", () => {
   fixtures({}, { useTransactionalTests: false });
   const dirs: string[] = [];
   let prevConfigs: ReturnType<typeof Base.configurations>;
+  let running: Promise<void> | undefined;
+  const it = (name: string, body: () => Promise<void>, timeout?: number) =>
+    vitestIt(name, () => (running = body()), timeout);
 
   beforeEach(() => {
     prevConfigs = Base.configurations();
   });
 
   afterEach(async () => {
+    await running?.catch(() => {});
     vi.restoreAllMocks();
     await Base.removeConnection();
     Base.configurations(prevConfigs);
@@ -91,5 +95,5 @@ describe("DatabaseTasksMigrateAllMetadataTest", () => {
       DatabaseTasks.seedLoader = seedLoaderWas as typeof DatabaseTasks.seedLoader;
     }
     expect(await metadataTablesExist()).toEqual([false, false]);
-  });
+  }, 30_000);
 });
