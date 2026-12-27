@@ -7,11 +7,11 @@ export function inputNavJs(
   style: string | Options | null = null,
   options: Options = {},
 ): string {
-  if (style != null && typeof style !== "string") {
+  if (style != null && (style as unknown) !== false && typeof style !== "string") {
     options = style;
     style = null;
   }
-  if (style != null && style !== "pagy") {
+  if (style != null && (style as unknown) !== false && style !== "pagy") {
     return rbFSend(this, `${style}InputNavJs`, options) as string;
   }
 

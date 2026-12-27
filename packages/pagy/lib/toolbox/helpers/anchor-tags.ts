@@ -19,7 +19,7 @@ export function anchorTagFor(
   a: ALambda | Options | null = null,
   options: Options = {},
 ): string {
-  if (a != null && typeof a !== "function") {
+  if (a != null && (a as unknown) !== false && typeof a !== "function") {
     options = a;
     a = null;
   }
@@ -33,5 +33,9 @@ export function anchorTagFor(
     return `<a role="link" aria-disabled="true" aria-label="${ariaLabel as string}">${text as string}</a>`;
   }
 
-  return (a ?? this.aLambda(rest))(page, text as string, { ariaLabel: ariaLabel as string });
+  return (a != null && (a as unknown) !== false ? (a as ALambda) : this.aLambda(rest))(
+    page,
+    text as string,
+    { ariaLabel: ariaLabel as string },
+  );
 }

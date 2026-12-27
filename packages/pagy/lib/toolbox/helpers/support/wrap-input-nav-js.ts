@@ -16,7 +16,7 @@ export function wrapInputNavJs(
     id?: string | null;
     ariaLabel?: string | null;
   };
-  return `<nav${id != null ? ` id="${id}"` : ""} class="${navClasses}" ${this.navAriaLabelAttribute({ ariaLabel })} ${(() => {
+  return `<nav${id != null && (id as unknown) !== false ? ` id="${id}"` : ""} class="${navClasses}" ${this.navAriaLabelAttribute({ ariaLabel })} ${(() => {
     const data: unknown[] = [
       "inj",
       this.composePageUrl(TopLevel.Pagy!.PAGE_TOKEN, rest),

@@ -12,9 +12,13 @@ export function sequels(
   options: Options = {},
 ): [number[], SeriesItem[][], string[][] | null] {
   const {
-    slots = (this._options.slots as number) ?? SERIES_SLOTS,
+    slots = this._options.slots != null && (this._options.slots as unknown) !== false
+      ? (this._options.slots as number)
+      : SERIES_SLOTS,
     compact = this._options.compact,
-    steps = (this._options.steps as Steps) ?? { 0: slots },
+    steps = this._options.steps != null && this._options.steps !== false
+      ? (this._options.steps as Steps)
+      : { 0: slots },
   } = options as { slots?: number; compact?: unknown; steps?: Steps };
   const pairs: [number, number][] =
     steps instanceof Map
@@ -55,7 +59,7 @@ export function wrapSeriesNavJs(
     id?: string | null;
     ariaLabel?: string | null;
   };
-  return `<nav${id != null ? ` id="${id}"` : ""} class="${navClasses}" ${this.navAriaLabelAttribute({ ariaLabel })} ${(() => {
+  return `<nav${id != null && (id as unknown) !== false ? ` id="${id}"` : ""} class="${navClasses}" ${this.navAriaLabelAttribute({ ariaLabel })} ${(() => {
     const data: unknown[] = [
       "snj",
       Object.values(tokens),

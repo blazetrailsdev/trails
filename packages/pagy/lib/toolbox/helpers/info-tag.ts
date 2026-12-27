@@ -21,11 +21,13 @@ export function infoTag(
       ? { page: this._page, pages: this._last }
       : {
           item_name:
-            itemName ?? TopLevel.Pagy!.I18n.translate("pagy.item_name", { count: this._count }),
+            itemName != null && (itemName as unknown) !== false
+              ? itemName
+              : TopLevel.Pagy!.I18n.translate("pagy.item_name", { count: this._count }),
           count: this._count,
           from: this._from,
           to: this._to,
         };
 
-  return `<span${id != null ? ` id="${id}"` : ""} class="pagy info">${TopLevel.Pagy!.I18n.translate(i18nKey, infoData)}</span>`;
+  return `<span${id != null && (id as unknown) !== false ? ` id="${id}"` : ""} class="pagy info">${TopLevel.Pagy!.I18n.translate(i18nKey, infoData)}</span>`;
 }

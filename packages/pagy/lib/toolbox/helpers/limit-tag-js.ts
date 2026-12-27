@@ -19,14 +19,17 @@ export function limitTagJs(this: Pagy & NumericHelpers, options: Options = {}): 
     limit: TopLevel.Pagy!.LIMIT_TOKEN as never,
   });
 
-  return `<span${id != null ? ` id="${id}"` : ""} class="pagy limit-tag-js" ${this.dataPagyAttribute(
+  return `<span${id != null && (id as unknown) !== false ? ` id="${id}"` : ""} class="pagy limit-tag-js" ${this.dataPagyAttribute(
     "ltj",
     this._from,
     urlToken,
     TopLevel.Pagy!.PAGE_TOKEN,
     TopLevel.Pagy!.LIMIT_TOKEN,
   )}><label>${TopLevel.Pagy!.I18n.translate("pagy.limit_tag_js", {
-    item_name: itemName ?? TopLevel.Pagy!.I18n.translate("pagy.item_name", { count: this._limit }),
+    item_name:
+      itemName != null && (itemName as unknown) !== false
+        ? itemName
+        : TopLevel.Pagy!.I18n.translate("pagy.item_name", { count: this._limit }),
     limit_input: limitInput,
     count: this._limit,
   })}</label></span>`;
