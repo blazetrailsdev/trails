@@ -34,7 +34,7 @@ export class CDATA extends Text {
       const libxml = Nokogiri.LibXml2!;
       const cDocument = libxml.XmlTreeCommonStruct.doc(rbDocument.pointerId);
       const cNode = libxml.xmlNewCDataBlock(cDocument, stringValueCStr(rbContent));
-      nokoXmlDocumentPinNode(cNode, rbDocument.document);
+      nokoXmlDocumentPinNode(cNode);
       super(libxml.createNode(cNode), rbDocument.document);
       (rbDocument.document as Document).decorate(this);
     }

@@ -75,7 +75,7 @@ export class Attr extends Node {
       const next = libxml.XmlTreeCommonStruct.next(cur);
       if (nodeCaches.get(this.document as object)?.has(cur)) {
         libxml.xmlUnlinkNode(cur);
-        nokoXmlDocumentPinNode(cur, this.document);
+        nokoXmlDocumentPinNode(cur);
       }
       cur = next;
     }
@@ -111,8 +111,8 @@ export class Attr extends Node {
     return super.initializeCopyWithArgs(rbOther, rbLevel, rbNewParentDoc);
   }
 
-  override remove(): this {
-    if (this._parent == null) return super.remove();
+  override unlink(): this {
+    if (this._parent == null) return super.unlink();
     const attrs = this._parent?.attrs;
     const index = attrs ? attrs.indexOf(this._node) : -1;
     if (index >= 0) attrs.splice(index, 1);

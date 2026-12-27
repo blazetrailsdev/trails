@@ -11,7 +11,7 @@ export class EntityReference extends Node {
 
     const node = libxml.xmlNewReference(document.pointerId, stringValueCStr(name));
 
-    nokoXmlDocumentPinNode(node, document);
+    nokoXmlDocumentPinNode(node);
 
     super(libxml.createNode(node), document);
     document.decorate(this);

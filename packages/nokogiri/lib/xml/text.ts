@@ -46,7 +46,7 @@ export class Text extends CharacterData {
     const libxml = Nokogiri.LibXml2!;
     const cDocument = libxml.XmlTreeCommonStruct.doc(rbDocument.pointerId);
     const cNode = libxml.xmlNewDocText(cDocument, stringValueCStr(string));
-    nokoXmlDocumentPinNode(cNode, rbDocument.document);
+    nokoXmlDocumentPinNode(cNode);
     super(libxml.createNode(cNode), rbDocument.document);
     (rbDocument.document as Document).decorate(this);
 

@@ -42,6 +42,64 @@ describe("XPathContext", () => {
     }
   });
 
+  it("evaluates from an attribute with the attribute as the context node", () => {
+    const xml = XmlDocument.parse(`<r><a k="v"/></r>`);
+    const html5 = Document.parse(`<a k="v">x</a>`);
+    for (const [doc, ancestors] of [
+      [xml, ["document", "r", "a"]],
+      [html5, ["document", "html", "body", "a"]],
+    ] as const) {
+      const attr = doc.at("a")!.attribute("k")!;
+      const paths = {
+        ".": ["k"],
+        "..": ["a"],
+        "ancestor::node()": ancestors,
+        "ancestor-or-self::node()": [...ancestors, "k"],
+        "./node()": [],
+        "following::node()": [],
+        "//a": ["a"],
+        "/": ["document"],
+      };
+      const set = new XPathContext(doc);
+      set.node = attr;
+      for (const [path, expected] of Object.entries(paths)) {
+        const results = [
+          attr.xpath(path),
+          new XPathContext(attr).evaluate(path),
+          set.evaluate(path),
+        ];
+        for (const result of results) {
+          expect(
+            (result as NodeSet).map((n) => n.name),
+            path,
+          ).toEqual(expected);
+        }
+      }
+      expect(attr.xpath("string(.)")).toBe("v");
+      expect(attr.xpath("count(. | ../@k)")).toBe(1);
+      expect(
+        attr
+          .remove()
+          .xpath("..")
+          .map((n) => n.name),
+      ).toEqual([]);
+    }
+  });
+
+  it("evaluates from a removed attribute with the attribute as the context node", () => {
+    for (const doc of [XmlDocument.parse('<r><a k="v"/></r>'), Document.parse('<a k="v">')]) {
+      const attr = doc.at("a")!.attribute("k")!;
+      attr.remove();
+      const xpath = (path: string) => [...(attr.xpath(path) as NodeSet)].map((n) => n.name);
+      expect(xpath(".")).toEqual(["k"]);
+      expect(xpath("..")).toEqual([]);
+      expect(xpath("ancestor::node()")).toEqual([]);
+      expect(xpath("/")).toEqual(["document"]);
+      expect(attr.xpath("string(.)")).toBe("v");
+      expect(attr.xpath("name(.)")).toBe("k");
+    }
+  });
+
   it("evaluates location paths over an HTML5 tree in document order", () => {
     const doc = Document.parse(html, null, null, {});
     const context = new XPathContext(doc);
@@ -220,6 +278,19 @@ describe("XPathContext", () => {
     expect((context.evaluate("/r/a[b]") as NodeSet).size).toBe(1);
     expect(context.evaluate("sum(//a/@k)")).toBe(3);
     doc.dispose();
+  });
+
+  it("answers an attribute that unlink detaches from its element", () => {
+    for (const doc of [XmlDocument.parse('<a k="v"/>'), Document.parse('<a k="v">')]) {
+      const attr = doc.xpath("//a/@k").first()!;
+      attr.unlink();
+      expect(doc.at("a")!.attribute("k")).toBeNull();
+      doc.at("a")!.set("j", "w");
+      const attrs = [...(doc.xpath("//a/@*") as NodeSet)].map((n) => [n.name, n.content]);
+      expect(attrs).toEqual([["j", "w"]]);
+      expect([...(attr.xpath("..") as NodeSet)]).toEqual([]);
+      expect(attr.xpath("string(.)")).toBe("v");
+    }
   });
 
   it("answers attribute nodes as Attr", () => {

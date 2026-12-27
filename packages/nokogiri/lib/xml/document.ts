@@ -321,7 +321,7 @@ export class Document extends Node {
     const cCurrentRoot = libxml.xmlDocGetRootElement(cDocument);
     if (cCurrentRoot) {
       libxml.xmlUnlinkNode(cCurrentRoot);
-      nokoXmlDocumentPinNode(cCurrentRoot, this);
+      nokoXmlDocumentPinNode(cCurrentRoot);
     }
 
     if (cNewRoot && libxml.XmlTreeCommonStruct.doc(cNewRoot) !== cDocument) {
@@ -405,7 +405,7 @@ export class Document extends Node {
     nokoXmlDocumentUnwrap(this);
     if (isParse5Node(this._node)) return Parse5.removeNamespaces();
 
-    recursivelyRemoveNamespacesFromNode(this.pointerId, this);
+    recursivelyRemoveNamespacesFromNode(this.pointerId);
     return this;
   }
 
@@ -612,12 +612,6 @@ export class Document extends Node {
   }
 
   dispose(): void {
-    if (this._doc !== null) {
-      const doc = this.pointerId;
-      const nodeHash = unlinkedNodes.get(this);
-      nodeHash?.forEach((node) => deallocNodeI2(node, node, doc));
-      unlinkedNodes.delete(this);
-    }
     if (!isParse5Node(this._node)) (this._doc as LibXmlDocument | null)?.dispose();
     this._doc = null;
     nodeCaches.delete(this);
@@ -631,18 +625,22 @@ export class Document extends Node {
 
 rbModUndefMethod(
   Document,
+  "swap",
   "parent",
   "namespace",
+  "defaultNamespace=",
   "addNamespaceDefinition",
   "attributes",
   "namespaceDefinitions",
+  "addNamespace",
 );
 
 include(Document, Searchable);
 XML.Document = Document;
+Nokogiri.dealloc = dealloc;
 
 /** @internal */
-function recursivelyRemoveNamespacesFromNode(node: number, rbDocument: Document): void {
+function recursivelyRemoveNamespacesFromNode(node: number): void {
   const libxml = Nokogiri.LibXml2!;
   const { XmlNodeStruct, XmlNsStruct } = libxml;
   const type = XmlNodeStruct.type(node);
@@ -650,7 +648,7 @@ function recursivelyRemoveNamespacesFromNode(node: number, rbDocument: Document)
   libxml.xmlSetNs(node, 0);
 
   for (let child = XmlNodeStruct.children(node); child; child = XmlNodeStruct.next(child)) {
-    recursivelyRemoveNamespacesFromNode(child, rbDocument);
+    recursivelyRemoveNamespacesFromNode(child);
   }
 
   if (
@@ -659,7 +657,7 @@ function recursivelyRemoveNamespacesFromNode(node: number, rbDocument: Document)
   ) {
     let curr = XmlNodeStruct.nsDef(node);
     while (curr) {
-      nokoXmlDocumentPinNamespace(curr, rbDocument);
+      nokoXmlDocumentPinNamespace(curr, XmlNodeStruct.doc(node));
       curr = XmlNsStruct.next(curr);
     }
     XmlNodeStruct.setNsDef(node, 0);
@@ -696,6 +694,16 @@ function deallocNodeI2(key: number, node: number, doc: number): void {
         libxml.xmlAddChild(doc, node);
       }
   }
+}
+
+/** @internal */
+function dealloc(doc: number): void {
+  const nodeHash = unlinkedNodes.get(doc);
+
+  nodeHash?.forEach((node) => deallocNodeI2(node, node, doc));
+  unlinkedNodes.delete(doc);
+
+  Nokogiri.LibXml2!.xmlFreeDoc(doc);
 }
 
 /**

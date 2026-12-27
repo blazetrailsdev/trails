@@ -4,6 +4,7 @@ import { createNode, forNodeType } from "libxml2-wasm/lib/nodes.mjs";
 import { File } from "@blazetrails/ruby-compat/file";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { RFC2396_PARSER } from "@blazetrails/ruby-compat/uri/common";
 import { Nokogiri, type LibXml2 } from "./namespaces.js";
 import { VersionInfo } from "./version/info.js";
 
@@ -245,6 +246,20 @@ function xmlNewDoc(version: string): number {
   return withCStrings(cFunctions.xmlNewDoc, version);
 }
 
+function xmlNewDtd(
+  doc: number,
+  name: string | null,
+  externalId: string | null,
+  systemId: string | null,
+): number {
+  return withCStrings(
+    (...strings) => cFunctions.xmlNewDtd(doc, ...(strings as [number, number, number])),
+    name,
+    externalId,
+    systemId,
+  );
+}
+
 function xmlNewDocPI(doc: number, name: string, content: string): number {
   return withCStrings(
     (cName, cContent) => cFunctions.xmlNewDocPI(doc, cName, cContent),
@@ -311,7 +326,15 @@ const EISDIR = new Uint8Array();
 const directories = new Set<string>();
 const directoryFds = new Set<number>();
 
+let missedInputFiles: Set<string> | null = null;
+
 const inputProvider = new (class extends libxml2.XmlBufferInputProvider {
+  override match(filename: string): boolean {
+    const matched = super.match(filename);
+    if (!matched) missedInputFiles?.add(filename);
+    return matched;
+  }
+
   override open(filename: string): number | undefined {
     const fd = super.open(filename);
     if (fd !== undefined && directories.has(filename)) directoryFds.add(fd);
@@ -329,13 +352,18 @@ const inputProvider = new (class extends libxml2.XmlBufferInputProvider {
 })({});
 libxml2.xmlRegisterInputProvider(inputProvider);
 
+const FILE_URL = /^file:(?:\/\/(?:localhost)?)?(?=\/)/i;
+
 async function preloadInputFile<T>(parse: () => T, ...filenames: string[]): Promise<T> {
   const buffers: [string, Uint8Array][] = [];
   for (const filename of filenames) {
+    const path = FILE_URL.test(filename)
+      ? RFC2396_PARSER.unescape(filename.replace(FILE_URL, ""))
+      : filename;
     try {
-      buffers.push([filename, await File.binreadAsync(filename)]);
+      buffers.push([filename, await File.binreadAsync(path)]);
     } catch {
-      if (await File.isDirectoryAsync(filename)) buffers.push([filename, EISDIR]);
+      if (await File.isDirectoryAsync(path)) buffers.push([filename, EISDIR]);
     }
   }
   for (const [filename, buffer] of buffers) {
@@ -350,6 +378,31 @@ async function preloadInputFile<T>(parse: () => T, ...filenames: string[]): Prom
       inputProvider.removeBuffer(filename);
     }
   }
+}
+
+async function localInputFiles(prepare: () => Promise<() => unknown>): Promise<string[]> {
+  const filenames = new Set<string>();
+  let size: number;
+  do {
+    size = filenames.size;
+    const parse = await prepare();
+    const missed = await preloadInputFile(
+      () => {
+        missedInputFiles = new Set();
+        try {
+          parse();
+          return missedInputFiles;
+        } finally {
+          missedInputFiles = null;
+        }
+      },
+      ...filenames,
+    );
+    for (const filename of missed) {
+      if (!filename.includes("://") || FILE_URL.test(filename)) filenames.add(filename);
+    }
+  } while (filenames.size > size);
+  return [...filenames];
 }
 
 const HtmlElemDescStruct: LibXml2["HtmlElemDescStruct"] = {
@@ -467,10 +520,18 @@ const XmlErrorStruct: Record<string, (ptr: number) => number> = {
   node: (ptr) => getValue(ptr + 48, "*"),
 };
 
+const documents = (
+  libxml2.XmlDocument as unknown as LibXml2["XmlDocument"]
+).getDisposableInternal();
+const { free: xmlFreeDoc } = documents;
+documents.free = (doc) => (Nokogiri.dealloc ?? xmlFreeDoc)(doc);
+documents.finalization = new FinalizationRegistry(documents.free);
+
 Nokogiri.LibXml2 = {
   ...libxml2,
   ...cFunctions,
   createNode,
+  localInputFiles,
   preloadInputFile,
   HtmlElemDescStruct,
   XmlAttributeStruct,
@@ -503,9 +564,11 @@ Nokogiri.LibXml2 = {
   xmlGetNoNsProp,
   xmlGetNsProp,
   xmlGetProp,
+  xmlFreeDoc,
   xmlHashScan,
   xmlNewDoc,
   xmlNewDocPI,
+  xmlNewDtd,
   xmlNodeSetName,
   xmlParseCharEncoding,
   xmlParseChunk,

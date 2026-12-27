@@ -67,3 +67,12 @@ it.each(["memory", "io"])("drives a SAX handler over a %s parser context", (sour
 
   expect(events).toEqual(["startDocument", "<r>", "text", "<a>", "</a>", "</r>"]);
 });
+
+it("the first Document leaves the registry libxml2-wasm documents are in", async () => {
+  await Nokogiri.loadPath["nokogiri/extension"]();
+  const { XmlDocument } = Nokogiri.LibXml2!;
+  const { free, finalization } = XmlDocument.getDisposableInternal();
+  new Nokogiri.XML.Document().dispose();
+  expect(XmlDocument.getDisposableInternal().free).toBe(free);
+  expect(XmlDocument.getDisposableInternal().finalization).toBe(finalization);
+});

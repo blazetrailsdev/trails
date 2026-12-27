@@ -64,6 +64,7 @@ export interface Node {
 }
 
 export class Node {
+  declare addNamespace: Node["addNamespaceDefinition"];
   static readonly ELEMENT_NODE = 1;
   static readonly ATTRIBUTE_NODE = 2;
   static readonly TEXT_NODE = 3;
@@ -123,7 +124,7 @@ export class Node {
           0,
           stringValueCStr(name),
         );
-        nokoXmlDocumentPinNode(cNode, rbDocumentNode.document);
+        nokoXmlDocumentPinNode(cNode);
       }
 
       const rbNode = nokoXmlNodeWrap(
@@ -302,6 +303,11 @@ export class Node {
     return nodeOrTags;
   }
 
+  swap(nodeOrTags: Node | NodeSet | DocumentFragment | string): this {
+    this.replace(nodeOrTags);
+    return this;
+  }
+
   get nextSibling(): Node | null {
     if (isParse5Node(this._node)) return Parse5.nextSibling.call(this);
     const sibling = Nokogiri.LibXml2!.XmlTreeCommonStruct.next(this.pointerId);
@@ -347,6 +353,10 @@ export class Node {
 
   set parent(parentNode: Node | DocumentFragment) {
     parentNode.addChild(this);
+  }
+
+  set defaultNamespace(url: string) {
+    this.addNamespaceDefinition(null, url);
   }
 
   get namespace(): Namespace | null {
@@ -572,6 +582,32 @@ export class Node {
     return nokoXmlNodeWrap(null, dtd, this.document) as unknown as DTD;
   }
 
+  createExternalSubset(
+    name: string | null,
+    externalId: string | null,
+    systemId: string | null,
+  ): DTD | null {
+    if (isParse5Node(this._node)) return Parse5.newDtd();
+    const libxml = Nokogiri.LibXml2!;
+
+    const doc = libxml.XmlTreeCommonStruct.doc(this.pointerId);
+
+    if (libxml.XmlDocStruct.extSubset(doc)) {
+      throw new RuntimeError("Document already has an external subset");
+    }
+
+    const dtd = libxml.xmlNewDtd(
+      doc,
+      name == null ? null : stringValueCStr(name),
+      externalId == null ? null : stringValueCStr(externalId),
+      systemId == null ? null : stringValueCStr(systemId),
+    );
+
+    if (!dtd) return null;
+
+    return nokoXmlNodeWrap(null, dtd, this.document) as unknown as DTD;
+  }
+
   get path(): string {
     return Nokogiri.LibXml2!.xmlGetNodePath(this.pointerId) ?? "?";
   }
@@ -713,7 +749,7 @@ export class Node {
       _node: typeof cSelf === "number" ? Nokogiri.LibXml2!.createNode(cSelf) : cSelf,
       document: rbNewParentDoc,
     });
-    if (typeof cSelf === "number") nokoXmlDocumentPinNode(cSelf, rbNewParentDoc);
+    if (typeof cSelf === "number") nokoXmlDocumentPinNode(cSelf);
 
     let rbNodeCache = nodeCaches.get(rbNewParentDoc);
     if (rbNodeCache === undefined) nodeCaches.set(rbNewParentDoc, (rbNodeCache = new Map()));
@@ -752,7 +788,7 @@ export class Node {
     }
     const node = this.pointerId;
     Nokogiri.LibXml2!.xmlUnlinkNode(node);
-    nokoXmlDocumentPinNode(node, this.document);
+    nokoXmlDocumentPinNode(node);
     return this;
   }
 
@@ -1117,7 +1153,7 @@ export class Node {
   protected replaceNode(node: Node): void {
     if (isParse5Node(this._node)) return Parse5.replaceNode.call(this, node);
     reparentNodeWith(this, node, xmlReplaceNodeWrapper);
-    nokoXmlDocumentPinNode(this.pointerId, this.document);
+    nokoXmlDocumentPinNode(this.pointerId);
   }
 
   /** @internal */
@@ -1184,7 +1220,7 @@ export class Node {
       const tmp = XmlTreeCommonStruct.next(list);
       XmlTreeCommonStruct.setNext(list, 0);
       set.push(nokoXmlNodeWrap(null, list, doc));
-      nokoXmlDocumentPinNode(list, doc);
+      nokoXmlDocumentPinNode(list);
       list = tmp;
     }
 
@@ -1224,7 +1260,7 @@ export class Node {
     }
 
     libxml.xmlReplaceNode(cNode, cCopy);
-    nokoXmlDocumentPinNode(cNode, this.document);
+    nokoXmlDocumentPinNode(cNode);
 
     nokoXmlNodeProcessXincludeSubtree(cCopy, flags);
 
@@ -1316,7 +1352,7 @@ function relinkNamespace(reparented: number, rbDocument: unknown): void {
         } else {
           XmlNodeStruct.setNsDef(reparented, XmlNsStruct.next(curr));
         }
-        nokoXmlDocumentPinNamespace(curr, rbDocument);
+        nokoXmlDocumentPinNamespace(curr, doc);
       } else {
         prev = curr;
       }
@@ -1496,7 +1532,7 @@ function reparentNodeWith(
     const originalNs = XmlNodeStruct.namespace(reparentee);
     if (originalNs && !XmlNsStruct.prefix(originalNs)) originalNsPrefixIsDefault = true;
 
-    nokoXmlDocumentPinNode(reparentee, reparenteeObj.document);
+    nokoXmlDocumentPinNode(reparentee);
 
     if (!(reparentee = libxml.xmlDocCopyNode(reparentee, doc(pivot), 1))) {
       throw new RuntimeError("Could not reparent node (xmlDocCopyNode)");
@@ -1523,7 +1559,7 @@ function reparentNodeWith(
     const newNextText = libxml.xmlDocCopyNode(nextText, doc(pivot), 1);
 
     libxml.xmlUnlinkNode(nextText);
-    nokoXmlDocumentPinNode(nextText, pivotObj.document);
+    nokoXmlDocumentPinNode(nextText);
 
     libxml.xmlAddNextSibling(pivot, newNextText);
   }
@@ -1547,18 +1583,21 @@ function reparentNodeWith(
 }
 
 /** @internal */
-export const unlinkedNodes = new WeakMap<object, Set<number>>();
+export const unlinkedNodes = new Map<number, Set<number>>();
 
 /** @internal */
-export function nokoXmlDocumentPinNode(node: number, rbDocument: unknown): void {
-  let tuple = unlinkedNodes.get(rbDocument as object);
-  if (tuple === undefined) unlinkedNodes.set(rbDocument as object, (tuple = new Set()));
+export function nokoXmlDocumentPinNode(node: number): void {
+  const doc = Nokogiri.LibXml2!.XmlTreeCommonStruct.doc(node);
+  let tuple = unlinkedNodes.get(doc);
+  if (tuple === undefined) unlinkedNodes.set(doc, (tuple = new Set()));
   tuple.add(node);
 }
 
 /** @internal */
-export function nokoXmlDocumentPinNamespace(ns: number, rbDocument: unknown): void {
-  nokoXmlDocumentPinNode(ns, rbDocument);
+export function nokoXmlDocumentPinNamespace(ns: number, doc: number): void {
+  let tuple = unlinkedNodes.get(doc);
+  if (tuple === undefined) unlinkedNodes.set(doc, (tuple = new Set()));
+  tuple.add(ns);
 }
 
 /** @internal */
@@ -1685,6 +1724,8 @@ export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Na
 
   return rbNamespace;
 }
+
+Node.prototype.addNamespace = Node.prototype.addNamespaceDefinition;
 
 include(Node, PPNode);
 include(Node, Searchable);

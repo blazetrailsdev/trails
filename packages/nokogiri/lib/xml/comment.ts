@@ -30,7 +30,7 @@ export class Comment extends CharacterData {
     } else {
       const libxml = Nokogiri.LibXml2!;
       const node = libxml.xmlNewDocComment(document.pointerId, stringValueCStr(content));
-      nokoXmlDocumentPinNode(node, document);
+      nokoXmlDocumentPinNode(node);
       super(libxml.createNode(node), document);
       (document as Document).decorate(this);
     }
