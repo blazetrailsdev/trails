@@ -15,8 +15,9 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { rubyTestFileToTs } from "../lib/app-compare.js";
 import { gemInit } from "../lib/gem-init.js";
-import { resolveApp, type App } from "../lib/load-config.js";
+import { findConfigFile, resolveApp, type App } from "../lib/load-config.js";
 
 const ROOT = path.join(import.meta.dirname, "../../..");
 const CHRONIC = path.join(ROOT, "vendor/chronic/v0.10.2");
@@ -150,13 +151,60 @@ describe.runIf(hasRuby)("gem init", () => {
     );
   });
 
-  it.runIf(isBuilt && existsSync(CHRONIC)).each([
-    { gem: "chronic", lock: serveChronic },
-    { gem: "far", lock: commitFar },
-  ])("writes a package of $gem that typechecks", async ({ gem, lock }) => {
-    await lock();
-    await gemInit(app, [gem]);
-    expect(await typecheck(`packages/${gem}`)).toMatchObject({ status: 0, stdout: "" });
+  it.runIf(isBuilt && existsSync(CHRONIC))("writes a chronic package that typechecks", async () => {
+    await serveChronic();
+    await gemInit(app, ["chronic"]);
+    expect(await typecheck("packages/chronic")).toMatchObject({ status: 0, stdout: "" });
+  });
+
+  it.runIf(isBuilt)("writes a package whose names collide that typechecks", async () => {
+    await commitFar();
+    await gemInit(app, ["far"]);
+    expect(await typecheck("packages/far")).toMatchObject({ status: 0, stdout: "" });
+  });
+
+  it("writes the same package.json again when the stubs are there", async () => {
+    await commitFar();
+    await gemInit(app, ["far"]);
+    const manifest = await read("packages/far/package.json");
+    expect(JSON.parse(manifest)).toMatchObject({
+      exports: { ".": "./lib/far.ts" },
+      dependencies: { "@blazetrails/ruby-compat": expect.any(String) },
+    });
+    await rm(at("packages/far/package.json"));
+    await gemInit(app, ["far"]);
+    expect(await read("packages/far/package.json")).toBe(manifest);
+  });
+
+  it("records an unrecorded source only when it is the released one", async () => {
+    const sha = await commitFar();
+    await gemInit(app, ["far"]);
+    const lock = await read("vendor/sources.lock.json");
+    await rm(at("vendor/sources.lock.json"));
+    await gemInit(app, ["far"]);
+    expect(await read("vendor/sources.lock.json")).toBe(lock);
+    await rm(at("vendor/sources.lock.json"));
+    await write({ [`vendor/far/${sha}/far/lib/far.rb`]: "module Near; end" });
+    await expect(gemInit(app, ["far"])).rejects.toThrow("is not far 1.0.0 as released");
+    expect(existsSync(at("vendor/sources.lock.json"))).toBe(false);
+  });
+
+  it("finds the app's config from inside the package", async () => {
+    await commitFar();
+    await gemInit(app, ["far"]);
+    const roots = 'rails: { root: "rails" }, port: { root: "." }';
+    await write({ "parity.config.ts": `export default { ${roots} };` });
+    expect(await findConfigFile(at("packages/far"))).toBe(at("parity.config.ts"));
+  });
+
+  it("pairs test_x.rb with x.test.ts, unless x_test.rb is there", () => {
+    const own = ["test/system/test-van.test.ts", "test/system/test-van.system.test.ts"];
+    const bare = ["test/system/van.test.ts", "test/system/van.system.test.ts"];
+    expect(rubyTestFileToTs("test/system/test_van.rb")).toEqual([...bare, ...own]);
+    const tests = [{ name: "a", line: 1 }];
+    const twin = { "test/system/van_test.rb": { tests } };
+    expect(rubyTestFileToTs("test/system/test_van.rb", twin)).toEqual(own);
+    expect(rubyTestFileToTs("test/test_helper_test.rb")[0]).toBe("test/test-helper.test.ts");
   });
 
   it("fetches a git gem at its revision, and keeps the files that exist", async () => {

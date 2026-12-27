@@ -93,21 +93,25 @@ async function stubFiles(
   };
 }
 
-async function renderPackage(app: App, gem: string, pin: Pin, code: Files): Promise<string> {
+async function renderPackage(app: App, gem: string, pin: Pin, root: string): Promise<string> {
   type Manifest = Partial<Record<"dependencies" | "devDependencies", Record<string, string>>>;
   const own = await readJson<Manifest>(File.join(app.tsRoot, "package.json"), {});
   const versions = { ...own.dependencies, ...own.devDependencies };
   const { version } = await readJson(File.join(import.meta.dirname, "../package.json"), {
     version: "*",
   });
-  const imported = Object.values(code).flatMap((source) =>
-    [...source.matchAll(/^import .*"(@blazetrails\/[^/"]+)[^"]*";$/gm)].map(([, name]) => name),
+  const written = await globFiles(root, "{app,lib}/**/*.ts");
+  const sources = await Promise.all(written.map((file) => File.readAsync(File.join(root, file))));
+  const imported = sources.flatMap((source) =>
+    [...source.matchAll(/^(?:import|export|\}) .*["'](@blazetrails\/[^/"']+)/gm)].map(
+      ([, name]) => name,
+    ),
   );
   const pinned = (names: Iterable<string>, missing: string) =>
     Object.fromEntries([...names].sort().map((name) => [name, versions[name] ?? missing]));
   const entry = [gem, gem.replaceAll("-", "/")]
     .map((path) => rubyFileToTs(`lib/${path}.rb`))
-    .find((file) => Object.hasOwn(code, file));
+    .find((file) => written.includes(file));
   return json({
     name: packageName(gem),
     version: "0.1.0",
@@ -169,17 +173,21 @@ export async function gemInit(app: App, args: readonly string[]): Promise<number
   const root = File.join(app.tsRoot, dir);
   const { code, tests, hasTests } = await stubFiles(File.join(app.tsRoot, rubyRoot), root);
   const files: Files = {
-    "package.json": await renderPackage(app, gem, pin, code),
     "parity.config.ts": renderParityConfig(gem, pin, dir, rubyRoot),
     "tsconfig.json": json(TSCONFIG),
     ...code,
     ...tests,
   };
+  const isMissing = async (file: string) => !(await File.isExistAsync(File.join(root, file)));
   for (const file of Object.keys(files)) {
-    if (await File.isExistAsync(File.join(root, file))) delete files[file];
+    if (!(await isMissing(file))) delete files[file];
   }
   await getFs().mkdir?.(root, { recursive: true });
   await writeFiles(root, files);
+  if (await isMissing("package.json")) {
+    files["package.json"] = await renderPackage(app, gem, pin, root);
+    await writeFiles(root, { "package.json": files["package.json"] });
+  }
   console.log(`${dir}: ${Object.keys(files).length} file(s) written for ${gem} ${pin.ref}`);
   const { mirrors = [] } = await readJson<{ mirrors?: (Pin & { source: string })[] }>(
     File.join(root, "package.json"),

@@ -153,12 +153,11 @@ export function rubyTestFileToTs(
   const base = rubyFileToTs(rubyFile.replace(/_(test|spec)\.rb$/, ".rb")).replace(/\.ts$/, "");
   const inTest = base.replace(/(^|\/)spec\//, "$1test/");
   if (!rubyFile.endsWith("_spec.rb") || inTest === base) {
-    const bare = /_test\.rb$/.test(rubyFile) ? base : base.replace(/(^|\/)test-([^/]+)$/, "$1$2");
-    return [
-      ...(bare === base ? [] : [`${bare}.test.ts`]),
-      `${base}.test.ts`,
-      `${base}.system.test.ts`,
-    ];
+    const [, dir = "", name] = /^(.*\/)?test_([^/]+)(?<!_test)\.rb$/.exec(rubyFile) ?? [];
+    const own = [`${base}.test.ts`, `${base}.system.test.ts`];
+    if (name === undefined || rubyFiles[`${dir}${name}_test.rb`]?.tests.length > 0) return own;
+    const bare = rubyFileToTs(`${dir}${name}.rb`).replace(/\.ts$/, "");
+    return [`${bare}.test.ts`, `${bare}.system.test.ts`, ...own];
   }
   const twin = rubyFile.replace(/(^|\/)spec\//, "$1test/").replace(/_spec\.rb$/, "_test.rb");
   const shared = [`${inTest}.test.ts`, `${inTest}.system.test.ts`];

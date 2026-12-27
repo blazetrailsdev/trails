@@ -191,7 +191,7 @@ pnpm trails-parity gem init geared_pagination
 It downloads the locked version from its gem server, or checks out the locked revision of a git
 gem, into `vendor/<gem>/<version>/`, and records the version and sha in `vendor/sources.lock.json`.
 The source is read, never run. Later runs reuse it; one that has to download it again stops
-if the sha is no longer the recorded one. A path gem is refused, since the app already holds its source.
+if the sha is no longer the recorded one, or if a source already there is not the released one. A path gem is refused, since the app already holds its source.
 
 The package, `packages/geared-pagination/`, holds:
 

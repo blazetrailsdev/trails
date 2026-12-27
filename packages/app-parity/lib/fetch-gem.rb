@@ -15,6 +15,7 @@ module GemFetch
     into(target) do |source|
       found = type == "GIT" ? clone(remotes.first, revision, source) : unpack(name, version, remotes, source)
       abort "#{name} #{version} has the sha #{found}, but #{sha} is recorded" unless [nil, found].include?(sha)
+      abort "#{target} is not #{name} #{version} as released: remove it to fetch it again" if File.directory?(target) && tree(target) != tree(source)
       found
     end
   rescue Gem::Exception, SystemCallError => e
@@ -29,6 +30,11 @@ module GemFetch
       File.rename(source, target) unless File.directory?(target)
       sha
     end
+  end
+
+  def tree(dir)
+    files = Dir.glob("**/*", File::FNM_DOTMATCH, base: dir).select { |file| File.file?(File.join(dir, file)) }
+    files.to_h { |file| [file, Digest::SHA256.file(File.join(dir, file)).hexdigest] }
   end
 
   def unpack(name, version, remotes, source)
