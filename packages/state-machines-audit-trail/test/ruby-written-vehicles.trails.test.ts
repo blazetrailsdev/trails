@@ -14,7 +14,7 @@ type Row = Record<string, unknown>;
 
 interface Expected {
   vehicles: { id: number; states: Row; state_names: Record<string, string> }[];
-  scopes: { scope: string; state: string; ids: number[] }[];
+  scopes: { scope: string; states: string[]; ids: number[] }[];
   transitions: Record<string, Row[]>;
   fired: {
     id: number;
@@ -136,9 +136,9 @@ describe("vehicles written by Ruby's state_machines", () => {
     });
   }
 
-  for (const { scope, state, ids } of expected.scopes) {
-    it(`finds the vehicles Ruby finds for ${scope}(:${state})`, async () => {
-      const relation = (Vehicle as any)[camelize(scope, false)](state);
+  for (const { scope, states, ids } of expected.scopes) {
+    it(`finds the vehicles Ruby finds for ${scope}(${states.join(", ")})`, async () => {
+      const relation = (Vehicle as any)[camelize(scope, false)](...states);
       expect(await relation.order("id").ids()).toEqual(ids);
     });
   }
@@ -167,7 +167,7 @@ describe("vehicles written by Ruby's state_machines", () => {
       const [transition, ...others] = written.transitions as ApplicationRecord[];
       expect(others).toEqual([]);
       const { created_at, ...attributes } = transition.attributes;
-      expect(created_at).not.toBeNull();
+      expect(created_at).toBeTruthy();
       expect(attributes).toEqual(row.transition);
       expect(written.vehicle).toEqual(row.vehicle);
     });

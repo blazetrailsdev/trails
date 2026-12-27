@@ -69,113 +69,123 @@
   "scopes": [
     {
       "scope": "with_state",
-      "state": "scrapped",
+      "states": ["scrapped"],
       "ids": [3]
     },
     {
       "scope": "without_state",
-      "state": "scrapped",
+      "states": ["scrapped"],
       "ids": [1, 2, 4, 5]
     },
     {
       "scope": "with_state",
-      "state": "parked",
+      "states": ["parked"],
       "ids": [4]
     },
     {
       "scope": "without_state",
-      "state": "parked",
+      "states": ["parked"],
       "ids": [1, 2, 5]
     },
     {
       "scope": "with_state",
-      "state": "idling",
+      "states": ["idling"],
       "ids": [5]
     },
     {
       "scope": "without_state",
-      "state": "idling",
+      "states": ["idling"],
       "ids": [1, 2, 4]
     },
     {
       "scope": "with_state",
-      "state": "first_gear",
+      "states": ["first_gear"],
       "ids": [1]
     },
     {
       "scope": "without_state",
-      "state": "first_gear",
+      "states": ["first_gear"],
       "ids": [2, 4, 5]
     },
     {
       "scope": "with_state",
-      "state": "second_gear",
+      "states": ["second_gear"],
       "ids": [2]
     },
     {
       "scope": "without_state",
-      "state": "second_gear",
+      "states": ["second_gear"],
       "ids": [1, 4, 5]
     },
     {
       "scope": "with_alarm_state",
-      "state": "active",
+      "states": ["active"],
       "ids": [3, 4]
     },
     {
       "scope": "without_alarm_state",
-      "state": "active",
+      "states": ["active"],
       "ids": [1, 2, 5]
     },
     {
       "scope": "with_alarm_state",
-      "state": "off",
+      "states": ["off"],
       "ids": [1, 5]
     },
     {
       "scope": "without_alarm_state",
-      "state": "off",
+      "states": ["off"],
       "ids": [2, 3, 4]
     },
     {
       "scope": "with_alarm_state",
-      "state": "going_off",
+      "states": ["going_off"],
       "ids": [2]
     },
     {
       "scope": "without_alarm_state",
-      "state": "going_off",
+      "states": ["going_off"],
       "ids": [1, 3, 4, 5]
     },
     {
       "scope": "with_insurance_state",
-      "state": "uninsured",
+      "states": ["uninsured"],
       "ids": [3, 4]
     },
     {
       "scope": "without_insurance_state",
-      "state": "uninsured",
+      "states": ["uninsured"],
       "ids": [1, 2, 5]
     },
     {
       "scope": "with_insurance_state",
-      "state": "fully_insured",
+      "states": ["fully_insured"],
       "ids": [1]
     },
     {
       "scope": "without_insurance_state",
-      "state": "fully_insured",
+      "states": ["fully_insured"],
       "ids": [2, 3, 4, 5]
     },
     {
       "scope": "with_insurance_state",
-      "state": "under_review",
+      "states": ["under_review"],
       "ids": [2, 5]
     },
     {
       "scope": "without_insurance_state",
-      "state": "under_review",
+      "states": ["under_review"],
       "ids": [1, 3, 4]
+    },
+    {
+      "scope": "with_states",
+      "states": ["scrapped", "first_gear"],
+      "ids": [1, 3]
+    },
+    {
+      "scope": "without_states",
+      "states": ["scrapped", "first_gear"],
+      "ids": [2, 4, 5]
     }
   ],
   "transitions": {

@@ -81,7 +81,6 @@ class Vehicle < ActiveRecord::Base
     event(:trigger) { transition active: :going_off }
   end
 
-  # No values, so the column holds the position each state is first named at.
   state_machine :insurance_state, initial: :uninsured do
     audit_trail
     event(:buy) { transition uninsured: :fully_insured }
@@ -140,14 +139,17 @@ scopes = Vehicle.state_machines.flat_map do |name, machine|
   machine.states.map(&:name).flat_map do |state|
     %w[with without].map do |prefix|
       scope = "#{prefix}_#{name}"
-      { scope: scope, state: state, ids: Vehicle.public_send(scope, state).order(:id).ids }
+      { scope: scope, states: [state], ids: Vehicle.public_send(scope, state).order(:id).ids }
     end
   end
+end
+scopes += %w[with_states without_states].map do |scope|
+  states = %i[scrapped first_gear]
+  { scope: scope, states: states, ids: Vehicle.public_send(scope, *states).order(:id).ids }
 end
 
 rows = transitions.to_h { |klass| [klass.name, klass.order(:id).map { |row| plain.(row.attributes) }] }
 
-# What each event writes on a stored row, rolled back so that trails can fire it on the same row.
 fired = [
   [geared.id, :shift_up, ["clutch"], VehicleStateTransition],
   [fast.id, :scrap, ["crash"], VehicleStateTransition],
