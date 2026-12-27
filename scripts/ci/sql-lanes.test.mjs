@@ -16,7 +16,7 @@ import {
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), "sql-lanes.mjs");
 const ROOT = path.resolve(path.dirname(SCRIPT), "../..");
 const DOWNSTREAM = SUITES.filter(
-  (s) => !["activerecord", "orm-adapter", "state-machines-activerecord"].includes(s),
+  (s) => !["activerecord", "discard", "orm-adapter", "state-machines-activerecord"].includes(s),
 )
   .sort()
   .map((s) => `packages/${s}`)

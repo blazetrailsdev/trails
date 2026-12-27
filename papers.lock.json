@@ -472,6 +472,18 @@
         "did_you_mean@v1.6.3"
       ]
     },
+    "@blazetrails/discard": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activerecord",
+        "@blazetrails/activesupport",
+        "@blazetrails/date",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "discard@v2.0.0"
+      ]
+    },
     "@blazetrails/dotenv": {
       "license": "MIT",
       "dependencies": [
