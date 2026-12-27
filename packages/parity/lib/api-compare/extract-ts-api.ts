@@ -2706,8 +2706,8 @@ function classInfoForPrototype(
 }
 
 /**
- * The module entity a plain-object module's own identifier names — the target
- * of `Object.defineProperty(Mod, "name", { value: fn })`, the non-enumerable
+ * The members, in the file the call sits in, that
+ * `Object.defineProperty(Mod, "name", { value: fn })` adds to: the non-enumerable
  * seat of a Ruby `def self.name` on a module (root docs/porting/modules.md, "A Ruby module
  * is a JS object or a JS class").
  */
