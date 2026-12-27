@@ -78,7 +78,7 @@ type EnumMethodType = "predicate" | "bang" | "scope";
 
 type MachineSelf = Machine & MachineMethods;
 
-/** @noRailsEquivalent PERMANENT */
+/** @noRailsEquivalent CONVERGEABLE machine-predicate-reaches-the-generated-attribute-predicate */
 function includeAttributeQuery(klass: RecordClass, attribute: string): void {
   const query = `is${capitalized(camelized(attribute))}`;
   if (isMethodDefined(klass.prototype, query)) return;

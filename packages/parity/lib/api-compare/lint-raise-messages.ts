@@ -47,8 +47,8 @@ const folded = (message: readonly string[]): string =>
         .replace(i < message.length - 1 ? /(?:(?<!\w)|(?=\s))[\s:[]+$/ : /$^/, "")
         .replace(i > 0 ? /^\]\s*/ : /$^/, "")
         .replace(/(?<=[a-z0-9])_([a-z0-9])/g, (_, c: string) => c.toUpperCase())
-        .replace(/\bRails\b/g, "Trails")
-        .replace(/\brails\b/g, "trails"),
+        .replace(/Rails/g, "Trails")
+        .replace(/(?<![tT])rails/g, "trails"),
     ),
   );
 
