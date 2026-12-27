@@ -1,0 +1,14 @@
+<% contentFor("title", "Your backup codes"); %>
+
+<h1>Your backup codes</h1>
+<p>
+  Two-factor is on. If you lose your authenticator app, one of these signs you in instead. Each works
+  once.
+</p>
+<ul class="backup-codes">
+  <% for (const code of codes) { %>
+    <li><code><%= code %></code></li>
+  <% } %>
+</ul>
+<p><strong>Copy them now.</strong> The app keeps only their hashes, so it cannot show them again.</p>
+<p><%= linkTo("I have copied them", twoFactorUserRootPath()) %></p>

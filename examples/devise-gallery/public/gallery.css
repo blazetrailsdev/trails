@@ -194,6 +194,12 @@ input[type="submit"] {
     monospace;
 }
 
+.qr-code svg {
+  display: block;
+  width: 100%;
+  max-width: 14rem;
+}
+
 pre {
   overflow-x: auto;
 }
