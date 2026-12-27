@@ -410,6 +410,9 @@ class TestExtractor
         # Pass outer node so assertion extraction can walk the block body
         process_it(inner[2], node)
         return
+      when "its"
+        process_its(inner[2], node)
+        return
       when "test"
         process_test_macro(inner[2], node)
         return
@@ -452,7 +455,7 @@ class TestExtractor
           process_it_paren(inner, node)
           return
         when "its"
-          process_its(inner, node)
+          process_its(inner[2], node)
           return
         when "test"
           process_test_macro_paren(inner, node)
@@ -926,13 +929,24 @@ class TestExtractor
     }, body_node)
   end
 
-  def process_its(node, outer_node)
-    attribute = extract_symbol_args(node[2]).first || extract_string_from_arg_paren(node[2])
+  def process_its(args, node)
+    attribute = its_attribute(args)
     return unless attribute
 
     @describe_stack.push(attribute)
-    process_it_paren([node[0], node[1], nil], outer_node)
+    process_it_paren([:method_add_arg, node[1], nil], node)
     @describe_stack.pop
+  end
+
+  def its_attribute(args)
+    attribute = (positional_args(args) || []).first
+    return nil unless attribute.is_a?(Array)
+    if attribute[0] == :array
+      values = array_literal_values(attribute[1])
+      return values && values.map { |value| value.is_a?(LoopSymbolName) ? value.to_sym : value }.inspect
+    end
+
+    extract_symbol_args(attribute).first || extract_string_from_arg_paren(attribute)
   end
 
   # A description-less RSpec example (`it { is_expected.to eq "x" }`,

@@ -167,6 +167,11 @@ describe("Ruby extractor undescribed examples", () => {
           its(:site) { is_expected.to eq 'https://example.com' }
           its(:site) { is_expected.not_to be_nil }
           its("name.size") { should eq 3 }
+          its([:key]) { is_expected.to eq 4 }
+          its(["key"]) { is_expected.to eq 5 }
+          its :size do
+            is_expected.to eq 6
+          end
           its.each { |x| x }
         end
       end
@@ -175,6 +180,9 @@ describe("Ruby extractor undescribed examples", () => {
       "with defaults > site > is expected to eq 'https://example.com'",
       "with defaults > site > is expected not to be_nil",
       "with defaults > name.size > is expected to eq 3",
+      "with defaults > [:key] > is expected to eq 4",
+      'with defaults > ["key"] > is expected to eq 5',
+      "with defaults > size > is expected to eq 6",
     ]);
   });
 
