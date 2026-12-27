@@ -9,6 +9,6 @@ export class ElementDecl extends Node {
   }
 }
 
-rbModUndefMethod(ElementDecl, "namespace", "namespaceDefinitions");
+rbModUndefMethod(ElementDecl, "namespace", "namespaceDefinitions", "line", "line=");
 
 XML.ElementDecl = ElementDecl;

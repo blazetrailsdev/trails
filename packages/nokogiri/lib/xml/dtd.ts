@@ -102,6 +102,15 @@ export class DTD extends Node {
   }
 }
 
-rbModUndefMethod(DTD, "attributeNodes", "values", "content", "namespace", "namespaceDefinitions");
+rbModUndefMethod(
+  DTD,
+  "attributeNodes",
+  "values",
+  "content",
+  "namespace",
+  "namespaceDefinitions",
+  "line",
+  "line=",
+);
 
 XML.DTD = DTD;

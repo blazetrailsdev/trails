@@ -505,6 +505,14 @@ describe("TestDocument", () => {
       expect(elm.content).toBe("needs more xml/violence");
     });
 
+    it("line", () => {
+      expect(() => rbFSend(xml(), "line")).toThrow(NoMethodError);
+    });
+
+    it("line=", () => {
+      expect(() => rbFSend(xml(), "line=", 1)).toThrow(NoMethodError);
+    });
+
     it("empty node converted to html is not self closing", () => {
       const doc = Document.parse("<a></a>");
       expect(doc.innerHtml()).toBe("<a></a>");

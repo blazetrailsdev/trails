@@ -111,4 +111,31 @@ describe("TestHtml5Nokogumbo", () => {
     expect(template.get("id")).toBe("productrow");
     expect(template.at("td")!.get("class")).toBe("record");
   });
+
+  it("line text", () => {
+    const doc = HTML5.parse("<!DOCTYPE html>\ntext node");
+    expect(doc.atXpath("/html/body/text()")!.line).toBe(2);
+  });
+
+  it("line comment", () => {
+    const doc = HTML5.parse("<!DOCTYPE html>\n\n<!-- comment -->");
+    expect(doc.atXpath("/comment()")!.line).toBe(3);
+  });
+
+  it("line element", () => {
+    const doc = HTML5.parse("<!DOCTYPE html>\n<p>");
+    expect(doc.atXpath("/html/body/p")!.line).toBe(2);
+  });
+
+  it("line template", () => {
+    const doc = HTML5.parse("<!DOCTYPE html>\n\n<template></template>");
+    expect(doc.atXpath("/html/head/template")!.line).toBe(3);
+  });
+
+  it("line cdata", () => {
+    const html = "<!DOCTYPE html>\n<svg>\n<script><![CDATA[ ]]></script></svg>";
+    const node = HTML5.parse(html).atXpath("/html/body/svg:svg/svg:script/text()")!;
+    expect(node.isCdata()).toBeTruthy();
+    expect(node.line).toBe(3);
+  });
 });

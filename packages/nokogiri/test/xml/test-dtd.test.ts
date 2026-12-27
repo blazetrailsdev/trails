@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { File } from "@blazetrails/ruby-compat";
+import { File, NoMethodError, rbFSend } from "@blazetrails/ruby-compat";
 import { Nokogiri } from "../../lib/index.js";
 import { Document } from "../../lib/xml/document.js";
 import { DTD } from "../../lib/xml/dtd.js";
@@ -118,5 +118,13 @@ describe("TestDTD", () => {
     expect(elements).toBeTruthy();
     expect(Object.keys(elements)).toEqual(["br"]);
     expect(elements["br"].name).toBe("br");
+  });
+
+  it("line", () => {
+    expect(() => rbFSend(dtd, "line")).toThrow(NoMethodError);
+  });
+
+  it("line=", () => {
+    expect(() => rbFSend(dtd, "line=", 1)).toThrow(NoMethodError);
   });
 });

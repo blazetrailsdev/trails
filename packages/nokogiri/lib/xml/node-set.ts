@@ -25,10 +25,10 @@ export class NodeSet implements Iterable<Node> {
 
   static readonly IMPLIED_XPATH_CONTEXTS = [".//", "self::"] as const;
 
-  private readonly _list: Node[] = [];
+  private _list: Node[] = [];
 
   /** @perf 1200x — PERMANENT */
-  private readonly _pointers = new Set<number>();
+  private _pointers = new Set<number>();
 
   constructor(
     public document: unknown,
@@ -326,15 +326,16 @@ function checkNodeSetNodeType(node: unknown): void {
   }
 }
 
-/** @internal */
+/**
+ * @internal
+ * @perf 2.7x — PERMANENT
+ */
 export function nokoXmlNodeSetWrap(cNodeSet: Node[], document: unknown): NodeSet {
-  const rbNodeSet = Object.assign(Object.create(NodeSet.prototype) as NodeSet, {
-    _list: cNodeSet,
-    _pointers: new Set(
-      cNodeSet.filter((node) => !(node instanceof Namespace)).map((node) => node.pointerId),
-    ),
-    document,
-  });
+  const rbNodeSet = Object.create(NodeSet.prototype) as NodeSet;
+  rbNodeSet["_list"] = cNodeSet;
+  const pointers = (rbNodeSet["_pointers"] = new Set<number>());
+  for (const node of cNodeSet) if (!(node instanceof Namespace)) pointers.add(node.pointerId);
+  rbNodeSet.document = document;
   if (document != null) (document as Document).decorate(rbNodeSet);
 
   return rbNodeSet;

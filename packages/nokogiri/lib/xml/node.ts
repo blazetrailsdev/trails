@@ -10,7 +10,7 @@ import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
+import { num2int, stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { include, type Included, rbObjClone, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import {
@@ -769,6 +769,25 @@ export class Node {
     }
   }
 
+  get line(): number {
+    return Nokogiri.LibXml2!.xmlGetLineNo(this.pointerId);
+  }
+
+  set line(rbLineNumber: number) {
+    const { XmlNodeStruct } = Nokogiri.LibXml2!;
+    const lineNumber = num2int(rbLineNumber);
+    const cNode = this.pointerId;
+
+    if (lineNumber < 65535) {
+      XmlNodeStruct.setLine(cNode, lineNumber);
+    } else {
+      XmlNodeStruct.setLine(cNode, 65535);
+      if (this.type === Node.TEXT_NODE) {
+        XmlNodeStruct.setPsvi(cNode, lineNumber);
+      }
+    }
+  }
+
   unlink(): this {
     const node = this.pointerId;
     Nokogiri.LibXml2!.xmlUnlinkNode(node);
@@ -776,7 +795,6 @@ export class Node {
     return this;
   }
 
-  /** @missingRailsCall xmlSplitQName3 — CONVERGEABLE nokogiri-gumbo-append-property */
   set(name: unknown, value: unknown): void {
     const libxml = Nokogiri.LibXml2!;
     const node = this.pointerId;
@@ -786,9 +804,10 @@ export class Node {
     const property = stringValueCStr(rbObjAsString(name));
     const cValue = stringValueCStr(rbObjAsString(value));
 
-    const [splitName, prefix] = libxml.xmlSplitQName2(property);
+    const [splitName, prefixLen] = libxml.xmlSplitQName3(property);
     let localName = splitName;
     if (localName !== null) {
+      const prefix = property.slice(0, prefixLen);
       ns = libxml.xmlSearchNs(libxml.XmlTreeCommonStruct.doc(node), node, prefix);
     }
     if (!ns) {
@@ -1316,7 +1335,7 @@ function outputTagname(out: string[], elem: number): void {
   if (
     ns &&
     XmlNsStruct.href_(ns) &&
-    XmlNsStruct.prefix(ns) &&
+    XmlNsStruct.prefix_(ns) &&
     XmlNsStruct.href(ns) !== "http://www.w3.org/1999/xhtml" &&
     XmlNsStruct.href(ns) !== "http://www.w3.org/1998/Math/MathML" &&
     XmlNsStruct.href(ns) !== "http://www.w3.org/2000/svg"
@@ -1345,7 +1364,7 @@ function outputAttrName(out: string[], attr: number): void {
     } else if (uri === "http://www.w3.org/1999/xlink") {
       out.push("xlink:");
       name = localname;
-    } else if (XmlNsStruct.prefix(ns)) {
+    } else if (XmlNsStruct.prefix_(ns)) {
       out.push(XmlNsStruct.prefix(ns), ":");
       name = localname;
     }
@@ -1493,7 +1512,7 @@ function relinkNamespace(reparented: number, rbDocument: unknown): void {
   if (type !== Node.ATTRIBUTE_NODE && type !== Node.ELEMENT_NODE) return;
 
   const reparentedNs = XmlNodeStruct.namespace(reparented);
-  if (!reparentedNs || !XmlNsStruct.prefix(reparentedNs)) {
+  if (!reparentedNs || !XmlNsStruct.prefix_(reparentedNs)) {
     const [name, prefix] = libxml.xmlSplitQName2(XmlNodeStruct.name_(reparented));
 
     if (type === Node.ATTRIBUTE_NODE) {
@@ -1524,7 +1543,11 @@ function relinkNamespace(reparented: number, rbDocument: unknown): void {
     let prev = 0;
 
     while (curr) {
-      const ns = libxml.xmlSearchNs(doc, parent, XmlNsStruct.prefix(curr) || null);
+      const ns = libxml.xmlSearchNs(
+        doc,
+        parent,
+        XmlNsStruct.prefix_(curr) ? XmlNsStruct.prefix(curr) : null,
+      );
       if (ns && ns !== curr && XmlNsStruct.href(ns) === XmlNsStruct.href(curr)) {
         if (prev) {
           XmlNsStruct.setNext(prev, XmlNsStruct.next(curr));
@@ -1541,12 +1564,12 @@ function relinkNamespace(reparented: number, rbDocument: unknown): void {
 
   const currentNs = XmlNodeStruct.namespace(reparented);
   if (currentNs) {
-    const prefix = XmlNsStruct.prefix(currentNs);
-    const ns = libxml.xmlSearchNs(doc, reparented, prefix || null);
+    const prefix = XmlNsStruct.prefix_(currentNs) ? XmlNsStruct.prefix(currentNs) : null;
+    const ns = libxml.xmlSearchNs(doc, reparented, prefix);
     if (
       ns &&
       ns !== currentNs &&
-      XmlNsStruct.prefix(ns) === prefix &&
+      (XmlNsStruct.prefix_(ns) ? XmlNsStruct.prefix(ns) : null) === prefix &&
       XmlNsStruct.href(ns) === XmlNsStruct.href(currentNs)
     ) {
       libxml.xmlSetNs(reparented, ns);
@@ -1709,7 +1732,7 @@ function reparentNodeWith(
     }
 
     const originalNs = XmlNodeStruct.namespace(reparentee);
-    if (originalNs && !XmlNsStruct.prefix(originalNs)) originalNsPrefixIsDefault = true;
+    if (originalNs && !XmlNsStruct.prefix_(originalNs)) originalNsPrefixIsDefault = true;
 
     nokoXmlDocumentPinNode(reparentee);
 
@@ -1718,7 +1741,7 @@ function reparentNodeWith(
     }
 
     const ns = XmlNodeStruct.namespace(reparentee);
-    if (originalNsPrefixIsDefault && ns && XmlNsStruct.prefix(ns)) {
+    if (originalNsPrefixIsDefault && ns && XmlNsStruct.prefix_(ns)) {
       libxml.free(XmlNsStruct.prefix_(ns));
       XmlNsStruct.setPrefix(ns, 0);
     }
@@ -1886,7 +1909,7 @@ export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Na
   const libxml = Nokogiri.LibXml2!;
   rbNamespace = new Namespace(
     {
-      prefix: libxml.XmlNsStruct.prefix(cNamespace) || null,
+      prefix: libxml.XmlNsStruct.prefix_(cNamespace) ? libxml.XmlNsStruct.prefix(cNamespace) : null,
       href: libxml.XmlNsStruct.href(cNamespace),
       nsPtr: cNamespace,
     },

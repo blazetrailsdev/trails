@@ -15,6 +15,7 @@ _htmlTagLookup
 _malloc
 _xmlAddChild
 _xmlAddDocEntity
+_xmlAddIDSafe
 _xmlAddNextSibling
 _xmlAddPrevSibling
 _xmlBuildURI
@@ -34,6 +35,7 @@ _xmlCtxtReadMemory
 _xmlCtxtSetErrorHandler
 _xmlCtxtSetOptions
 _xmlCtxtValidateDtd
+_xmlDictLookup
 _xmlDocCopyNode
 _xmlDocGetRootElement
 _xmlDocSetRootElement
@@ -44,9 +46,11 @@ _xmlFreeDtd
 _xmlFreeNode
 _xmlFreeNs
 _xmlFreeParserCtxt
+_xmlFreeProp
 _xmlFreePropList
 _xmlGetIntSubset
 _xmlGetLastError
+_xmlGetLineNo
 _xmlGetNoNsProp
 _xmlGetNodePath
 _xmlGetNsList
@@ -56,6 +60,7 @@ _xmlHasNsProp
 _xmlHashScan
 _xmlInitParser
 _xmlIsBlankNode
+_xmlIsID
 _xmlNewCDataBlock
 _xmlNewDoc
 _xmlNewDocComment
@@ -129,6 +134,7 @@ _xmlSetNsProp
 _xmlSetStructuredErrorFunc
 _xmlSetWinPathEnabled
 _xmlSplitQName2
+_xmlSplitQName3
 _xmlStrdup
 _xmlSwitchEncodingName
 _xmlTextMerge

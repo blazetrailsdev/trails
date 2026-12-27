@@ -156,6 +156,7 @@ export declare const xmlSAX2GetEntity: (ctx: Pointer, name: Pointer) => Pointer;
 export declare const xmlSAX2StartDocument: (ctx: Pointer) => void;
 export declare const xmlSetStructuredErrorFunc: (ctx: Pointer, handler: Pointer) => void;
 export declare const xmlSplitQName2: (name: Pointer, prefix: Pointer) => Pointer;
+export declare const xmlSplitQName3: (name: Pointer, len: Pointer) => Pointer;
 export declare const xmlStrdup: (cur: Pointer) => Pointer;
 export declare const xmlSwitchEncodingName: (ctxt: XmlParserCtxtPtr, encoding: Pointer) => number;
 export declare const xmlXIncludeProcessTreeFlags: (tree: XmlNodePtr, flags: number) => number;
@@ -198,3 +199,10 @@ export declare const xmlSAX2UnparsedEntityDecl: (
   notationName: Pointer,
 ) => void;
 export declare const xmlTextMerge: (first: XmlNodePtr, second: XmlNodePtr) => XmlNodePtr;
+export declare const xmlAddIDSafe: (attr: XmlAttrPtr, value: Pointer) => number;
+export declare const xmlDictLookup: (dict: Pointer, name: Pointer, len: number) => Pointer;
+export declare const xmlFreeProp: (cur: XmlAttrPtr) => void;
+export declare const xmlGetLineNo: (node: XmlNodePtr) => number;
+export declare const xmlIsID: (doc: XmlDocPtr, elem: XmlNodePtr, attr: XmlAttrPtr) => number;
+export declare const lengthBytesUTF8: (str: string) => number;
+export declare const stringToUTF8: (str: string, outPtr: Pointer, maxBytesToWrite: number) => number;
