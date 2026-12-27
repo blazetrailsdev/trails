@@ -51,10 +51,12 @@
         Sign in with a wrong password <%= Admin.maximumAttempts %> times, which locks the account. The
         message has a link that unlocks it.
       </li>
-      <li>
-        Sign in here, then in a second browser. Your next click here ends this session, and signs out
-        the other account types too, since devise-security clears the whole session.
-      </li>
+      <% if (!Trails!.env.isProduction()) { %>
+        <li>
+          Sign in, and use the demo buttons that then appear: they expire the password or the account,
+          and sign in on another device.
+        </li>
+      <% } %>
     </ul>
   <% } %>
 

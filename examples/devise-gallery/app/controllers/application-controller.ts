@@ -17,8 +17,8 @@ export class ApplicationController extends ActionController.Base {
   declare userSession: () => Promise<Record<string, unknown>>;
 
   /**
-   * An expired password, or a code to enter, holds back the strict account's page and no
-   * other. devise-security checks every signed-in account on every page otherwise.
+   * An expired password holds back the strict account's page and no other. devise-security
+   * checks every signed-in account on every page otherwise.
    */
   protected isIgnorePasswordExpire(): boolean {
     return true;
