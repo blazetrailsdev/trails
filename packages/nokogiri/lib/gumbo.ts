@@ -13,15 +13,13 @@ import {
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { rbBuiltinClassName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
-import { HTML5, Nokogiri, XML } from "./namespaces.js";
+import { HTML5, Nokogiri } from "./namespaces.js";
 import { SyntaxError } from "./xml/syntax-error.js";
 
 import type { Document } from "./html5/document.js";
 import { nokoXmlDocumentWrap } from "./xml/document.js";
-import { nokoXmlNodeWrap } from "./xml/node.js";
 import type { DocumentFragment } from "./html5/document-fragment.js";
 import type { Node } from "./html5/node.js";
-import type { Namespace } from "./xml/namespace.js";
 
 export const DEFAULT_MAX_ATTRIBUTES = 400;
 
@@ -40,67 +38,125 @@ function lookupNamespace(node: Node, requireKnownNs: boolean): html.NS | null {
   return null;
 }
 
-type Parse5Element = DefaultTreeAdapterMap["element"] & { nsDef?: Namespace[]; ns?: Namespace };
+type GumboNode = DefaultTreeAdapterMap["node"];
+type GumboParent = DefaultTreeAdapterMap["parentNode"];
 
-function lookupOrAddNs(
-  doc: Document,
-  root: Parse5Element,
-  href: string,
-  prefix: string,
-): Namespace {
-  const ns =
-    prefix === "xml"
-      ? new XML.Namespace({ prefix, href }, doc)
-      : nokoXmlNodeWrap(null, root, doc).namespaceScopes.find((n) => n.prefix === prefix);
+const CDATA_NODE_NAME = "#cdata-section";
+
+function isCdataNode(node: GumboNode): node is DefaultTreeAdapterMap["textNode"] {
+  return (node.nodeName as string) === CDATA_NODE_NAME;
+}
+
+function newHtmlDoc(
+  dtdName: string | null,
+  system: string | null,
+  publicId: string | null,
+): number {
+  const libxml = Nokogiri.LibXml2!;
+  const doc = libxml.htmlNewDocNoDtD(null, null);
+  if (dtdName !== null) libxml.xmlCreateIntSubset(doc, dtdName, publicId, system);
+  return doc;
+}
+
+function lookupOrAddNs(doc: number, root: number, href: string, prefix: string): number {
+  const libxml = Nokogiri.LibXml2!;
+  const ns = libxml.xmlSearchNs(doc, root, prefix);
   if (ns) {
     return ns;
   }
-  const xmlNewNs = new XML.Namespace({ owner: root, prefix, href }, doc);
-  (root.nsDef ??= []).push(xmlNewNs);
-  return xmlNewNs;
+  return libxml.xmlNewNs(root, href, prefix);
 }
 
-/** @internal */
-export function buildTree(doc: Document, xmlOutputNode: DefaultTreeAdapterMap["parentNode"]): void {
-  const walk = (node: DefaultTreeAdapterMap["parentNode"], xmlRoot: Parse5Element | null): void => {
-    for (const gumboChild of defaultTreeAdapter.getChildNodes(node)) {
-      if (!defaultTreeAdapter.isElementNode(gumboChild)) continue;
-      const xmlChild = gumboChild as Parse5Element;
-      const root = node === xmlOutputNode ? xmlChild : (xmlRoot ?? xmlChild);
-      let ns: Namespace | null = null;
-      switch (xmlChild.namespaceURI) {
+/**
+ * @missingRailsCall set_line — CONVERGEABLE nokogiri-xml-node-line-and-line-setter
+ * @missingRailsCall append_property — CONVERGEABLE nokogiri-gumbo-append-property
+ */
+function buildTree(doc: number, xmlOutputNode: number, gumboNode: GumboNode): void {
+  const libxml = Nokogiri.LibXml2!;
+  const parents: [gumboNode: GumboNode, childIndex: number][] = [];
+  let xmlRoot = 0;
+  let xmlNode = xmlOutputNode;
+  let childIndex = 0;
+
+  while (true) {
+    const children = (
+      (gumboNode as { content?: GumboParent }).content ?? (gumboNode as GumboParent)
+    ).childNodes;
+    if (childIndex >= children.length) {
+      if (xmlNode === xmlOutputNode) return;
+      [gumboNode, childIndex] = parents.pop()!;
+      xmlNode = libxml.XmlTreeCommonStruct.parent(xmlNode);
+      if (xmlNode === xmlOutputNode) xmlRoot = 0;
+      continue;
+    }
+    const gumboChild = children[childIndex++];
+
+    if (defaultTreeAdapter.isTextNode(gumboChild)) {
+      libxml.xmlAddChild(xmlNode, libxml.xmlNewDocText(doc, gumboChild.value));
+    } else if (isCdataNode(gumboChild)) {
+      libxml.xmlAddChild(xmlNode, libxml.xmlNewCDataBlock(doc, gumboChild.value));
+    } else if (defaultTreeAdapter.isCommentNode(gumboChild)) {
+      libxml.xmlAddChild(xmlNode, libxml.xmlNewDocComment(doc, gumboChild.data));
+    } else if (defaultTreeAdapter.isElementNode(gumboChild)) {
+      const xmlChild = libxml.xmlNewDocNode(doc, 0, gumboChild.tagName);
+      if (!xmlRoot) xmlRoot = xmlChild;
+      let ns = 0;
+      switch (gumboChild.namespaceURI) {
         case html.NS.SVG:
-          ns = lookupOrAddNs(doc, root, "http://www.w3.org/2000/svg", "svg");
+          ns = lookupOrAddNs(doc, xmlRoot, "http://www.w3.org/2000/svg", "svg");
           break;
         case html.NS.MATHML:
-          ns = lookupOrAddNs(doc, root, "http://www.w3.org/1998/Math/MathML", "math");
+          ns = lookupOrAddNs(doc, xmlRoot, "http://www.w3.org/1998/Math/MathML", "math");
           break;
       }
-      if (ns != null) {
-        xmlChild.ns = ns;
-      }
-      for (const attr of xmlChild.attrs) {
+      if (ns) libxml.xmlSetNs(xmlChild, ns);
+      libxml.xmlAddChild(xmlNode, xmlChild);
+
+      for (const attr of gumboChild.attrs) {
         switch (attr.namespace) {
           case html.NS.XLINK:
-            lookupOrAddNs(doc, root, "http://www.w3.org/1999/xlink", "xlink");
+            ns = lookupOrAddNs(doc, xmlRoot, "http://www.w3.org/1999/xlink", "xlink");
             break;
           case html.NS.XML:
-            lookupOrAddNs(doc, root, "http://www.w3.org/XML/1998/namespace", "xml");
+            ns = lookupOrAddNs(doc, xmlRoot, "http://www.w3.org/XML/1998/namespace", "xml");
             break;
           case html.NS.XMLNS:
-            lookupOrAddNs(doc, root, "http://www.w3.org/2000/xmlns/", "xmlns");
+            ns = lookupOrAddNs(doc, xmlRoot, "http://www.w3.org/2000/xmlns/", "xmlns");
             break;
+          default:
+            ns = 0;
         }
+
+        libxml.xmlSetNsProp(xmlChild, ns, attr.name, attr.value);
       }
-      walk(
-        "content" in xmlChild
-          ? (xmlChild.content as DefaultTreeAdapterMap["parentNode"])
-          : xmlChild,
-        root,
-      );
+
+      parents.push([gumboNode, childIndex]);
+      childIndex = 0;
+      gumboNode = gumboChild;
+      xmlNode = xmlChild;
     }
-  };
-  walk(xmlOutputNode, null);
+  }
+}
+
+function computeQuirksMode(
+  name: string | null,
+  pubid: string | null,
+  sysid: string | null,
+): number {
+  const parser = new Parser<DefaultTreeAdapterMap>();
+  parser.onDoctype({
+    type: Token.TokenType.DOCTYPE,
+    name,
+    publicId: pubid,
+    systemId: sysid,
+    forceQuirks: false,
+    location: null,
+  });
+  return {
+    [html.DOCUMENT_MODE.NO_QUIRKS]: HTML5.QuirksMode.NO_QUIRKS,
+    [html.DOCUMENT_MODE.QUIRKS]: HTML5.QuirksMode.QUIRKS,
+    [html.DOCUMENT_MODE.LIMITED_QUIRKS]: HTML5.QuirksMode.LIMITED_QUIRKS,
+  }[defaultTreeAdapter.getDocumentMode(parser.document)];
 }
 
 const $ = html.TAG_ID;
@@ -132,6 +188,7 @@ const InsertionMode = {
 
 const TokenizerState = {
   COMMENT_START: 42,
+  CDATA_SECTION: 68,
   CHARACTER_REFERENCE: 71,
   DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED: 58,
   DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED: 64,
@@ -455,6 +512,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   private lexStart = 0;
   private tokenStart = 0;
   private cdataStart = -1;
+  private isInCdata = false;
   private linePosition: [offset: number, line: number] = [0, 1];
   private lexed = 1;
   private readingReference = false;
@@ -491,10 +549,30 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       }
       leaveAttrName.call(this);
     };
+    this.watchCdataSections();
     if (maxErrors === 0) return this;
     this.watchOpenElements();
     this.watchCharacterTokens();
     return this;
+  }
+
+  private watchCdataSections(): void {
+    const tokenizer = this.tokenizer as unknown as {
+      state: number;
+      _emitCurrentCharacterToken(nextLocation: null): void;
+      _stateMarkupDeclarationOpen(cp: number): void;
+      _stateCdataSectionEnd(cp: number): void;
+    };
+    for (const name of ["_stateMarkupDeclarationOpen", "_stateCdataSectionEnd"] as const) {
+      const state = tokenizer[name];
+      tokenizer[name] = (cp) => {
+        state.call(tokenizer, cp);
+        const isInCdata = tokenizer.state >= TokenizerState.CDATA_SECTION;
+        if (isInCdata === this.isInCdata) return;
+        tokenizer._emitCurrentCharacterToken(null);
+        this.isInCdata = isInCdata;
+      };
+    }
   }
 
   private watchOpenElements(): void {
@@ -966,6 +1044,19 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     super.onCharacter(token);
   }
 
+  override _insertCharacters(token: Token.CharacterToken): void {
+    if (this._shouldFosterParentOnInsertion()) return super._insertCharacters(token);
+    const siblings = this.openElements.currentTmplContentOrNode.childNodes;
+    const buffered = siblings.at(-1);
+    const type = buffered && isCdataNode(buffered) ? CDATA_NODE_NAME : "#text";
+    if (type === CDATA_NODE_NAME) Object.assign(buffered!, { nodeName: "#text" });
+    super._insertCharacters(token);
+    let nodeName = type;
+    if (token.type === Token.TokenType.CHARACTER) nodeName = "#text";
+    if (this.isInCdata && token.type !== Token.TokenType.NULL_CHARACTER) nodeName = CDATA_NODE_NAME;
+    if (nodeName !== "#text") Object.assign(siblings.at(-1)!, { nodeName });
+  }
+
   override onStartTag(token: Token.TagToken): void {
     super.onStartTag(this.handleToken(token));
   }
@@ -1164,8 +1255,17 @@ export function parse(
   parser.input = input;
   parser.tokenizer.write(input, true);
   const output = parser.document;
-  const rdoc = nokoXmlDocumentWrap(klass, output);
-  buildTree(rdoc, output);
+  const doctype = output.childNodes.find((node) => defaultTreeAdapter.isDocumentTypeNode(node));
+  const doc = doctype
+    ? newHtmlDoc(doctype.name, doctype.systemId || null, doctype.publicId || null)
+    : newHtmlDoc(null, null, null);
+  try {
+    buildTree(doc, doc, output);
+  } catch (error) {
+    Nokogiri.LibXml2!.xmlFreeDoc(doc);
+    throw error;
+  }
+  const rdoc = nokoXmlDocumentWrap(klass, doc);
 
   rdoc._url = url;
   rdoc.quirksMode = {
@@ -1262,22 +1362,15 @@ export function fragment(
   }
 
   const doc = docFragment.document;
-  const docNode = doc._node as unknown as DefaultTreeAdapterMap["document"];
-  const dtd = defaultTreeAdapter
-    .getChildNodes(docNode)
-    .find((node) => defaultTreeAdapter.isDocumentTypeNode(node));
+  const dtd = doc.internalSubset;
   const docQuirksMode = doc.quirksMode;
   let quirksMode: number;
   if (ctx === null || typeof ctx === "string" || docQuirksMode == null) {
     quirksMode = HTML5.QuirksMode.NO_QUIRKS;
-  } else if (dtd === undefined) {
+  } else if (dtd === null) {
     quirksMode = HTML5.QuirksMode.QUIRKS;
   } else {
-    quirksMode = {
-      [html.DOCUMENT_MODE.NO_QUIRKS]: HTML5.QuirksMode.NO_QUIRKS,
-      [html.DOCUMENT_MODE.QUIRKS]: HTML5.QuirksMode.QUIRKS,
-      [html.DOCUMENT_MODE.LIMITED_QUIRKS]: HTML5.QuirksMode.LIMITED_QUIRKS,
-    }[defaultTreeAdapter.getDocumentMode(docNode)];
+    quirksMode = computeQuirksMode(dtd.name, dtd.externalId, dtd.systemId);
   }
 
   let maxTreeDepth = options.maxTreeDepth ?? DEFAULT_MAX_TREE_DEPTH;
@@ -1307,12 +1400,12 @@ export function fragment(
   }
   parser.input = tags;
   parser.tokenizer.write(tags, true);
-  parser._adoptNodes(
-    defaultTreeAdapter.getFirstChild(parser.document) as DefaultTreeAdapterMap["parentNode"],
-    docFragment._node,
-  );
 
-  buildTree(doc, docFragment._node);
+  buildTree(
+    doc.pointerId,
+    docFragment.pointerId,
+    defaultTreeAdapter.getFirstChild(parser.document)!,
+  );
   docFragment.quirksMode = quirksMode;
   addErrors(parser.errors, docFragment, tags, "#fragment");
 }

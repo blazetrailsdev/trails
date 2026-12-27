@@ -21,7 +21,7 @@ describe("SectionsControllerTest", () => {
     t.assertResponse(":success");
 
     const newSection = (await Section.last()) as Section;
-    expect(await newSection.title()).toBe("Section");
+    expect(await newSection.title).toBe("Section");
     expect((await (await newSection.leaf)!.book).id).toBe((await books("handbook")).id);
   });
 
@@ -32,7 +32,7 @@ describe("SectionsControllerTest", () => {
     t.assertResponse(":success");
 
     const section = (await (await (await leaves("welcome_section")).reload()).leafable) as Section;
-    expect(await section.title()).toBe("Title");
+    expect(await section.title).toBe("Title");
     expect(section.body).toBe("Section body");
   });
 
@@ -43,7 +43,7 @@ describe("SectionsControllerTest", () => {
     t.assertResponse(":success");
 
     const section = (await (await (await leaves("welcome_section")).reload()).leafable) as Section;
-    expect(await section.title()).toBe("New title");
+    expect(await section.title).toBe("New title");
     expect(section.body).toBe("New title");
   });
 });

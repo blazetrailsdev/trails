@@ -21,7 +21,7 @@ import { buildReport, type LevelReport, type Report } from "../lib/report.js";
 
 const PACKAGE = path.join(import.meta.dirname, "..");
 const PORT = path.join(import.meta.dirname, "fixtures/port");
-const app = () => loadApp(path.join(PORT, "parity.config.ts"));
+const app = async () => ({ ...(await loadApp(`${PORT}/parity.config.ts`)), manifest: undefined });
 
 const WRITEBOOK = await loadApp(
   path.join(import.meta.dirname, "../../../examples/electron-writebook/parity.config.ts"),
@@ -564,13 +564,16 @@ staging:
     await main(await app(), ["deps", "--missing"]);
     expect(lines.splice(0)).toEqual([
       "port surfaces:",
-      "  deps: 5/8 (62.5%), 0 excluded",
-      "port deps: 5/8 gems covered (2 ported, 1 framework, 2 not needed, 3 unported), 2 blocker(s), 1 drifted",
-      "  blocker: billing 0.1.0 is not ported",
-      "  blocker: widget 0.2.0 is not ported",
-      "  unported: widget-core 0.1.0",
-      expect.stringMatching(/^ {2}drift: nokogiri 1\.18\.2, .* as @blazetrails\/nokogiri$/),
-      "  not needed: puma 7.2.2, web server (@blazetrails/rackup)",
+      "  deps: 3/5 (60.0%), 0 excluded",
+      "port gems: 3/5 direct gems (60.0%), 1 ported, 1 framework, 1 not-needed, 2 no port, 1 drifted, 0 excluded",
+      "  no port: billing 0.1.0",
+      expect.stringMatching(/^ {2}ported: nokogiri 1\.18\.2, @blazetrails\/nokogiri, drift: /),
+      "  not-needed: puma 7.2.2, @blazetrails/rackup, web server",
+      expect.stringMatching(/^ {2}framework: rails /),
+      "  no port: widget 0.2.0",
+      expect.stringMatching(/^ {2}not-needed: nio4r .*, transitive$/),
+      expect.stringMatching(/^ {2}ported: racc .*, transitive$/),
+      "  no port: widget-core 0.1.0, transitive",
     ]);
     await main(await app(), ["deps", "--json"]);
     const report = JSON.parse(lines.splice(0)[0]) as Report;
@@ -579,8 +582,8 @@ staging:
     const exclude = [{ path: "Gemfile.lock", item: "billing", reason: "internal" }];
     await main({ ...(await app()), levels: resolveLevels({ gems: { exclude } }) }, ["deps"]);
     expect(lines.splice(0).slice(1, 3)).toEqual([
-      "  deps: 5/7 (71.4%), 1 excluded",
-      expect.stringMatching(/^port deps: 5\/7 .* 1 blocker\(s\), 1 drifted$/),
+      "  deps: 3/4 (75.0%), 1 excluded",
+      expect.stringMatching(/^port gems: 3\/4 .* 1 no port, 1 drifted, 1 excluded$/),
     ]);
     const levels = resolveLevels({ gems: { disabled: { reason: "later" } } });
     await main({ ...(await app()), levels }, ["deps"]);
@@ -591,7 +594,7 @@ staging:
     const lines = captured();
     const surfaces = ["api", "tests", "deps"] as const;
     await main({ ...(await app()), surfaces }, []);
-    expect(lines.splice(0)).toContainEqual(expect.stringContaining("port deps: 5/8"));
+    expect(lines.splice(0)).toContainEqual(expect.stringContaining("port gems: 3/5"));
     await main({ ...(await app()), surfaces }, ["--level", "models"]);
     expect(lines.filter((l) => l.startsWith("port "))).toHaveLength(1);
   });
@@ -627,7 +630,7 @@ staging:
   const POST = {
     "rails/app/models/post.rb": "class Post\n  has_one :a\n  has_one :b\n  def c; end\nend\n",
     "rails/Gemfile.lock":
-      "GEM\n  specs:\n    nope (1.0)\n    rails (8.0.1)\n\nDEPENDENCIES\n  nope\n",
+      "GEM\n  specs:\n    nope (1.0)\n    rails (8.0.1)\n\nDEPENDENCIES\n  nope\n  rails\n",
     "port/app/models/post.ts": 'class Post { static { this.hasOne("a"); } c() {} }\n',
   };
 
@@ -737,6 +740,11 @@ staging:
     def page_params = params.expect(page: [:body, notes: [[:text]]])
     def shelf = params.require(:shelf).permit(*KEYS) + params.permit(*KEYS)
     def again = params.require(:book).permit(:title)
+    def local
+      page = params.require(:page)
+      page.permit(:pinned); params = other; params.permit(:stray)
+      [1].each { |page| page.permit(:not_a_param) }
+    end
     def set_book; end
 end
 `,
@@ -756,6 +764,11 @@ end
   bulkEdit() {}
   private bookParams() {
     return (this.params.require("book") as Parameters).permit("title", { tags: [], meta: {}, author: ["name"], links });
+  }
+  local() {
+    const page = this.params.require("page");
+    page.permit("pinned"); const params = other(); params.permit("stray");
+    [1].forEach((page) => page.permit("notAParam"));
   }
   shelf() { return [this.params.require("shelf").permit(...KEYS), this.params.permit("name"), book.permit(...KEYS)]; }
   private pageParams() { return this.params.expect({ page: ["body", { notes: [["text"]] }] }); }
@@ -777,7 +790,8 @@ end
         "permitted key permit *",
         "permitted key permit book[title]",
       ]);
-      expect(named("matched")).toHaveLength(21);
+      expect(named("matched")).toHaveLength(25);
+      expect(named("matched")).toContain("permitted key permit page[pinned]");
       const [bare] = await compareApp(app, await extractRuby({ ...app, levels: resolveLevels() }));
       expect(bare.items).toHaveLength(items.length - 1);
     });
@@ -794,6 +808,8 @@ end
       "rails/app/views/user_books/main_logo.svg": "",
       "rails/app/views/user_books/doc.pdf.xyz": "",
       "rails/app/components/nav_bar.html.erb": "",
+      "rails/app/components/nav_bar.rb": "class NavBar\n  def links; end\nend\n",
+      "rails/app/views/user_books/index.turbo_stream": "",
       "port/app/components/nav-bar.html.tse": "",
       "port/app/views/user-books/main-logo.svg": "",
       "rails/app/views/user_books/_side_bar.turbo_stream.erb": "",
@@ -807,14 +823,18 @@ end
     await withApp(files, { views: { paths } }, async (app) => {
       await main(app, ["--level", "views"]);
       expect(lines.splice(0)).toEqual([
-        "app views: 6/10 (60.0%), 6/10 files ported, 2 of the rest blocked, 0 excluded",
-        "  templates: 4/7",
+        "app views: 6/12 (50.0%), 6/12 files ported, 2 of the rest blocked, 0 excluded",
+        "  app/components/nav_bar.rb → (no TS file): 0/1",
+        "      - NavBar#links (app/components/nav_bar.rb:2)",
+        "  templates: 4/8",
         "  app/components/nav_bar.html.erb → app/components/nav-bar.html.tse: 1/1",
         "  app/views/user_books/doc.pdf.xyz → (no TS file): 0/1",
         "      - doc.pdf.xyz (app/views/user_books/doc.pdf.xyz:1) [blocked: trails has no renderer for it]",
         "  app/views/user_books/feed.atom.builder → (no TS file): 0/1",
         "      - feed.atom.builder (app/views/user_books/feed.atom.builder:1)",
         "  app/views/user_books/index.json.jbuilder → app/views/user-books/index.json.ts: 1/1",
+        "  app/views/user_books/index.turbo_stream → (no TS file): 0/1",
+        "      - index.turbo_stream (app/views/user_books/index.turbo_stream:1)",
         "  app/views/user_books/main_logo.svg → app/views/user-books/main-logo.svg: 1/1",
         "  app/views/user_books/old.html.haml → (no TS file): 0/1",
         "      - old.html.haml (app/views/user_books/old.html.haml:1) [blocked: trails has no port of the haml gem]",
@@ -832,7 +852,67 @@ end
       const { views } = (JSON.parse(lines[0]) as { levels: { views: LevelReport } }).levels;
       const blocked = views.items.filter((i) => i.status === "blocked");
       expect(blocked.map((i) => i.name)).toEqual(["doc.pdf.xyz"]);
-      expect(views).toMatchObject({ matched: 3, total: 9 });
+      expect(views).toMatchObject({ matched: 3, total: 10 });
+    });
+  });
+
+  it.runIf(hasRuby)("compares the table config/routes.rb draws with the port's", async () => {
+    const lines = captured();
+    const files = {
+      "rails/config/routes.rb": `Rails.application.routes.draw do
+  concern(:closable) { resource :closure, only: :show }
+  root "rooms#index"
+  resources(:rooms, only: %i[ index show ], concerns: :closable) { get(:preview, on: :member); collection { delete :clear } }
+  namespace(:admin) { draw :pens }
+  scope("(:locale)", locale: /en|nl/) { get "join/:join_code", to: "joins#new", as: :join }
+  match "both", to: "rooms#both", via: [:get, :post]
+  get "old", to: redirect("/new")
+  mount Sidekiq::Web => "/sidekiq"
+  direct(:avatar) { |user| user }; resolve("Basket") { [:basket] }
+  PAGES.each { |page| get page, to: "pages#show" }
+  devise_for :users
+  get "help", to: Routes::HELP
+  get "gone", to: "a#gone"
+end
+Rails.application.routes.append { get "later", to: "a#later" }
+`,
+      "rails/config/routes/pens.rb": "resources :pens, only: :new\n",
+      "port/config/routes.ts": `import { Trails } from "@blazetrails/trailties";
+class SidekiqWeb { static call() {} }
+Trails.application.routes().draw(function () {
+  this.concern("closable", null, () => this.resource("closure", { only: "show" }));
+  this.root("rooms#index");
+  this.resources("rooms", { only: ["index", "show"], concerns: "closable" }, () => { this.get(":preview", { on: "member" }); this.collection(() => this.delete(":clear")); });
+  this.namespace("admin", null, {}, () => this.draw("pens"));
+  this.scope("(:locale)", { locale: /en|nl/ }, () => this.get("join/:joinCode", { to: "joins#create", as: "enter" }));
+  this.match("both", { to: "rooms#both", via: ["GET", "POST"] });
+  this.get("old", { to: this.redirect("/new") }); this.mount(SidekiqWeb, null, { at: "/sidekiq" });
+  this.direct("avatar", {}, () => "x"); this.resolve("Basket", () => ["basket"]);
+  this.get("extra", { to: "a#extra" });
+});
+`,
+      "port/config/routes/pens.ts":
+        'export function drawRoutes() { this.resources("pens", { only: "new" }); }\n',
+    };
+    const exclude = ["GET /gone", "GET /never"].map((route) => ({ route, reason: "retired" }));
+    await withApp(files, { routes: { exclude } }, async (app) => {
+      await main(app, ["--level", "routes"]);
+      expect(lines).toEqual([
+        "app routes: 12/18 (66.7%), 2/2 files ported, 4 of the rest unresolved, 1 named differently, 1 excluded",
+        "  exclusion GET /never matches no item of this level",
+        "  config/routes.rb → config/routes.ts: 11/17, 1 excluded",
+        "      - GET (/:locale)/join/:join_code(.:format) joins#new (config/routes.rb:6) [joins#new → joins#create] [name: join → enter]",
+        "      - GET /gone(.:format) a#gone (config/routes.rb:14) [excluded: retired]",
+        '      - PAGES.each { |page| get page, to: "pages#show" } (config/routes.rb:11) [it is not a routing call] [unresolved]',
+        "      - devise_for :users (config/routes.rb:12) [trails-parity cannot expand it] [unresolved]",
+        '      - get "help", to: Routes::HELP (config/routes.rb:13) [Routes::HELP is not a literal] [unresolved]',
+        '      - Rails.application.routes.append { get "later", to: "a#later" } (config/routes.rb:16) [it is not a routing call] [unresolved]',
+        "      - GET /extra(.:format) a#extra (config/routes.rb:1) [only in config/routes.ts]",
+        "  config/routes/pens.rb → config/routes.ts: 1/1",
+      ]);
+      await writeFile(path.join(app.tsRoot, "config/routes.ts"), "globalThis.isDrawn = true;");
+      await main({ ...app, levels: resolveLevels({ routes: { disabled: { reason: "x" } } }) }, []);
+      expect(globalThis).not.toHaveProperty("isDrawn");
     });
   });
 

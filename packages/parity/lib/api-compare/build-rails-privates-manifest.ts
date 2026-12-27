@@ -101,9 +101,15 @@ import {
   beginManifestBatch,
   flushManifestBatch,
 } from "@blazetrails/parity/write-json-manifest";
-import { APP_PACKAGE_ROOTS, MANIFEST_ROOT, manifestUnits, type ManifestRoot } from "./config.js";
+import { MANIFEST_ROOT, manifestUnits, type ManifestRoot } from "./config.js";
 import { readRailsApi } from "./require-rails-api.js";
 import { scopeOf } from "./scope.js";
+import {
+  ancestorsFor,
+  indexEntities,
+  type RubyEntity,
+  type RubyPackage,
+} from "./entity-ancestors.js";
 import { entitiesByTsFile } from "./privates-entities.js";
 import { projectPrivateNames } from "./privates-projection.js";
 import { diffDeprecatedManifest } from "./deprecated-manifest-diff.js";
@@ -283,96 +289,7 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
     return 0;
   }
 
-  interface RubyMethod {
-    name: string;
-    visibility: "public" | "private" | "protected";
-    included?: boolean;
-    file?: string;
-  }
-  interface RubyEntity {
-    fqn: string;
-    file: string;
-    includes?: string[];
-    extends?: string[];
-    instanceMethods?: RubyMethod[];
-    classMethods?: RubyMethod[];
-    ivars?: string[];
-    __pkg?: string;
-  }
-
-  interface RubyPackage {
-    classes?: Record<string, RubyEntity>;
-    modules?: Record<string, RubyEntity>;
-  }
-
-  // Build a global entity index keyed by FQN. We need cross-package
-  // lookup so includes like `ActiveModel::API` resolve from activerecord
-  // into activemodel.
-  const entityByFqn = new Map<string, RubyEntity>();
-  for (const [pkg, rubyPkg] of Object.entries<RubyPackage>(railsApi.packages)) {
-    for (const e of [
-      ...Object.values<RubyEntity>(rubyPkg.classes ?? {}),
-      ...Object.values<RubyEntity>(rubyPkg.modules ?? {}),
-    ]) {
-      e.__pkg = pkg;
-      entityByFqn.set(e.fqn, e);
-    }
-  }
-
-  // Resolve a possibly-unqualified include reference to a full FQN.
-  // Walks parent namespaces of the host entity, then falls back to a
-  // global lookup. Returns null if no entity matches.
-  function resolveInclude(host: RubyEntity, ref: string): RubyEntity | null {
-    const parts = host.fqn.split("::");
-    for (let i = parts.length - 1; i >= 0; i--) {
-      const found = entityByFqn.get([...parts.slice(0, i), ref].join("::"));
-      if (found === undefined) continue;
-      if (Object.hasOwn(APP_PACKAGE_ROOTS, found.__pkg!) && found.__pkg !== host.__pkg) continue;
-      return found;
-    }
-    return null;
-  }
-
-  // Walk the include / extend graph of `host` and return every entity
-  // that contributes methods to host's effective surface (host included).
-  // `kind` controls which graph edge to follow: "instance" walks
-  // `includes` (Module included into a class — adds instance methods),
-  // "class" walks `extends` (Module extended onto a class — adds class
-  // methods, plus the convention of `include FooModule` mixing in any
-  // nested `ClassMethods` module via `extended` hook).
-  function ancestorsFor(host: RubyEntity): { instance: RubyEntity[]; klass: RubyEntity[] } {
-    const seenI = new Set<string>([host.fqn]);
-    const seenC = new Set<string>([host.fqn]);
-    const instance: RubyEntity[] = [host];
-    const klass: RubyEntity[] = [host];
-
-    const queue: RubyEntity[] = [host];
-    while (queue.length > 0) {
-      const cur = queue.shift()!;
-      for (const ref of cur.includes ?? []) {
-        const target = resolveInclude(host, ref);
-        if (!target || seenI.has(target.fqn)) continue;
-        seenI.add(target.fqn);
-        instance.push(target);
-        queue.push(target);
-        // The Rails convention: `include Foo` triggers `extend Foo::ClassMethods`
-        // automatically via the included hook. Mirror that.
-        const cmFqn = `${target.fqn}::ClassMethods`;
-        const cm = entityByFqn.get(cmFqn);
-        if (cm && !seenC.has(cm.fqn)) {
-          seenC.add(cm.fqn);
-          klass.push(cm);
-        }
-      }
-      for (const ref of cur.extends ?? []) {
-        const target = resolveInclude(host, ref);
-        if (!target || seenC.has(target.fqn)) continue;
-        seenC.add(target.fqn);
-        klass.push(target);
-      }
-    }
-    return { instance, klass };
-  }
+  const entityByFqn = indexEntities(railsApi.packages);
 
   interface Manifest {
     files: Record<string, string[]>;
@@ -461,7 +378,7 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
     const visit = (entities: Record<string, RubyEntity>) => {
       for (const host of Object.values(entities)) {
         if (!host.file) continue;
-        const { instance, klass } = ancestorsFor(host);
+        const { instance, klass } = ancestorsFor(host, entityByFqn);
         noteEntity(host.file, host.fqn);
         for (const ent of [...instance, ...klass]) {
           if (!ent.ivars?.length) continue;

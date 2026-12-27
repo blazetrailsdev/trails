@@ -934,3 +934,105 @@ describe("Delegation.generate to a method it has already called", () => {
     expect(new Order().greet()).toBe(greet);
   });
 });
+
+describe("delegate to an association reader, which answers a Promise", () => {
+  class Leaf {
+    title = "Welcome";
+    get slug(): string {
+      return "welcome";
+    }
+    greet(name: string): string {
+      return `Hello, ${name}`;
+    }
+  }
+  interface Page {
+    title: string | undefined | PromiseLike<string | undefined>;
+    slug: string | PromiseLike<string>;
+    greet(name: string): Promise<string>;
+  }
+  class Page {
+    constructor(private readonly target: Leaf | null = new Leaf()) {}
+    isLoaded = false;
+    get leaf(): Leaf | null | Promise<Leaf | null> {
+      return this.isLoaded ? this.target : Promise.resolve(this.target);
+    }
+  }
+  const methods = ["title", "slug", "greet"];
+
+  it("reads a field and a getter as properties and a method as a method, loaded or not", async () => {
+    delegate.call(Page.prototype, ...methods, { to: "leaf" });
+    const page = new Page();
+    for (const isLoaded of [false, false, true, false]) {
+      page.isLoaded = isLoaded;
+      expect(await page.title).toBe("Welcome");
+      expect(await page.slug).toBe("welcome");
+      expect(await page.greet("Ada")).toBe("Hello, Ada");
+    }
+  });
+
+  it("rejects with DelegationError where the target loads as nil, and answers nil with allowNil", async () => {
+    delegate.call(Page.prototype, ...methods, { to: "leaf" });
+    await expect(async () => await new Page(null).title).rejects.toThrow(
+      "title delegated to leaf, but leaf is nil",
+    );
+    delegate.call(Page.prototype, ...methods, { to: "leaf", allowNil: true });
+    expect(await new Page(null).title).toBeUndefined();
+  });
+
+  it("rejects nothing where a nil target is read and never awaited", async () => {
+    delegate.call(Page.prototype, "title", { to: "leaf" });
+    Delegation.generate(Page.prototype, ["slug"], { to: "leaf", as: Leaf });
+    const rejected = vi.fn();
+    process.on("unhandledRejection", rejected);
+    expect(typeof new Page(null).title).toBe("function");
+    expect(Object.assign(new Page(), { isLoaded: true }).title).toBe("Welcome");
+    expect(typeof new Page(null).title).toBe("function");
+    expect(typeof new Page(null).slug).toBe("function");
+    delegate.call(Page.prototype, "title=", "title", { to: "leaf" });
+    expect(typeof new Page(null).title).toBe("function");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    process.off("unhandledRejection", rejected);
+    expect(rejected).not.toHaveBeenCalled();
+  });
+
+  it("awaits a Promise in the middle of a dotted target", async () => {
+    class Library {
+      declare title: PromiseLike<string>;
+      shelf = Promise.resolve({ page: new Page() });
+    }
+    delegate.call(Library.prototype, "title", { to: "shelf.page.leaf" });
+    expect(await new Library().title).toBe("Welcome");
+  });
+
+  it("answers the method itself, uncalled, where it is awaited but not called", async () => {
+    delegate.call(Page.prototype, "greet", { to: "leaf" });
+    const page = new Page();
+    expect(await (await page.greet)("Ada")).toBe("Hello, Ada");
+    page.isLoaded = true;
+    expect((await page.greet)("Ada")).toBe("Hello, Ada");
+  });
+
+  it("raises from a writer, which cannot wait for the target", () => {
+    delegate.call(Page.prototype, "title=", "title", { to: "leaf" });
+    const page = new Page();
+    expect(() => {
+      page.title = "Home";
+    }).toThrow("title= needs leaf loaded; `await` it first.");
+    page.isLoaded = true;
+    page.title = "Home";
+    expect(page.title).toBe("Home");
+  });
+
+  it("reads a getter and calls a delegated method of the class named by as", async () => {
+    class Shelf extends Page {}
+    delegate.call(Shelf.prototype, "greet", { to: "leaf" });
+    Delegation.generate(Shelf.prototype, ["slug"], { to: "leaf", as: Leaf });
+    expect(await new Shelf().slug).toBe("welcome");
+    class Reader {
+      declare greet: (name: string) => Promise<string>;
+      shelf = Promise.resolve(new Shelf());
+    }
+    Delegation.generate(Reader.prototype, ["greet"], { to: "shelf", as: Shelf });
+    expect(await new Reader().greet("Ada")).toBe("Hello, Ada");
+  });
+});

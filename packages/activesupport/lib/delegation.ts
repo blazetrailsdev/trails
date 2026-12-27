@@ -87,10 +87,14 @@ function sendOrRead(value: unknown, name: string, args: unknown[]): unknown {
     : read;
 }
 
-function receiverValue(owner: object, self: Record<string, unknown>, segments: string[]): unknown {
-  let value: unknown = self;
-  for (const [i, segment] of segments.entries()) {
+function receiverValue(owner: object, self: unknown, segments: string[], start = 0): unknown {
+  let value = self;
+  for (let i = start; i < segments.length; i++) {
+    const segment = segments[i];
     if (value == null) return value;
+    if (value instanceof Promise) {
+      return value.then((loaded) => receiverValue(owner, loaded, segments, i));
+    }
     value =
       i === 0 && /^[A-Z]/.test(segment) ? constGet(owner, segment) : sendOrRead(value, segment, []);
   }
@@ -193,6 +197,9 @@ export namespace Delegation {
           : receiver === "self.class"
             ? rbObjClass(self)
             : receiverValue(owner, self, segments);
+        return _ instanceof Promise ? _ : present(_);
+      };
+      const present = (_: unknown): unknown => {
         if (nilable === false) return _;
         if (_ == null && !Object.hasOwn(NilClass, method)) {
           if (allowNil) return undefined;
@@ -206,6 +213,10 @@ export namespace Delegation {
         const set = _compileAtCallSite(
           function (this: Record<string, unknown>, arg: unknown) {
             const _ = resolve(this);
+            if (_ instanceof Promise) {
+              new Thread(() => _);
+              throw new RuntimeError(`${method} needs ${receiver} loaded; \`await\` it first.`);
+            }
             if (_ == null) {
               if (nilable !== false) return;
               throw new NoMethodError(`undefined method '${method}' for nil`);
@@ -233,7 +244,8 @@ export namespace Delegation {
         continue;
       }
 
-      const send = function (_: unknown, args: unknown[]) {
+      const send = function (_: unknown, args: unknown[]): unknown {
+        if (_ instanceof Promise) return _.then((loaded) => send(present(loaded), args));
         if (_ == null && nilable !== false)
           return Object.hasOwn(NilClass, method) ? NilClass[method].apply(null, args) : undefined;
         if (!(method in Object(_))) {
@@ -244,6 +256,18 @@ export namespace Delegation {
           return typeof missing === "function" ? missing.apply(_, args) : missing;
         }
         return sendOrRead(_, method, args);
+      };
+      const awaitable = (_: Promise<unknown>, call: Body) => {
+        const then = (...callbacks: Parameters<Promise<unknown>["then"]>) =>
+          _.then((loaded) => {
+            if (present(loaded) == null) return send(loaded, []);
+            const r = read.call({}, loaded);
+            const getter = lookupGetter.call(loaded, method);
+            if (typeof r !== "function" || "then" in r) return r;
+            if (getter && !undecided.has(getter)) return r;
+            return (...args: unknown[]) => send(loaded, args);
+          }).then(...callbacks);
+        return Object.assign(call, { then });
       };
       const body = function (this: Record<string, unknown>, ...args: unknown[]) {
         return send(resolve(this), args);
@@ -261,7 +285,8 @@ export namespace Delegation {
           );
         }
       }
-      const read = function (this: Record<string, unknown>, _: unknown) {
+      const read = function (this: Record<string, unknown>, _: unknown): unknown {
+        if (_ instanceof Promise) return awaitable(_, (...args) => send(_, args));
         if (_ == null && nilable !== false) return undefined;
         if (!(method in Object(_)) && !rbObjRespondTo(_, method)) {
           throw new NoMethodError(`undefined method '${method}' for ${nameErrMesgReceiver(_)}`);
@@ -272,6 +297,7 @@ export namespace Delegation {
         const get = _compileAtCallSite(
           function (this: Record<string, unknown>) {
             const _ = resolve(this);
+            if (_ instanceof Promise) return awaitable(_, (...args) => send(_, args));
             const r = read.call(this, _);
             let target: PropertyDescriptor | undefined;
             for (let o: object | null = _ == null ? null : Object(_); o && !target;) {
@@ -307,6 +333,10 @@ export namespace Delegation {
         continue;
       }
       const value = _compileAtCallSite(body, file, line);
+      const property = function (this: Record<string, unknown>) {
+        const _ = resolve(this);
+        return _ instanceof Promise ? read.call(this, _) : send(_, []);
+      };
       const methodObject = descriptor?.value;
       if (signature != null) {
         Object.defineProperty(value, "length", {
@@ -342,6 +372,7 @@ export namespace Delegation {
         const decide = function (this: Record<string, unknown>) {
           if (this === owner) return value;
           const _ = resolve(this);
+          if (_ instanceof Promise) return awaitable(_, first(_));
           if (settled && _ != null && _isInherited(_, method) && method in Object(_)) {
             const getter = lookupGetter.call(_, method);
             if (getter === undefined || !undecided.has(getter)) {
@@ -388,9 +419,7 @@ export namespace Delegation {
                 ? {
                     configurable: true,
                     enumerable,
-                    get(this: Record<string, unknown>) {
-                      return value.call(this);
-                    },
+                    get: _compileAtCallSite(property, file, line),
                     set,
                   }
                 : { configurable: true, enumerable, writable: true, value },
@@ -416,11 +445,7 @@ export namespace Delegation {
         Object.defineProperty(owner, methodName, {
           configurable: true,
           enumerable,
-          get: writer
-            ? function (this: Record<string, unknown>) {
-                return value.call(this);
-              }
-            : decideAtCallSite,
+          get: writer ? _compileAtCallSite(property, file, line) : decideAtCallSite,
           set: writer,
         });
         continue;
@@ -432,9 +457,7 @@ export namespace Delegation {
           ? {
               configurable: true,
               enumerable,
-              get(this: Record<string, unknown>) {
-                return value.call(this);
-              },
+              get: _compileAtCallSite(property, file, line),
               set: writer,
             }
           : { configurable: true, enumerable, writable: true, value },

@@ -1,61 +1,25 @@
+import type { XmlAttribute as LibXmlAttribute } from "libxml2-wasm";
 import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
-import { isParse5Node, parse5PointerId } from "./node/parse5.js";
 import { Nokogiri, XML } from "../namespaces.js";
-import { Namespace } from "./namespace.js";
-import type { Document } from "./document.js";
 import { Node, nodeCaches, nokoXmlDocumentPinNode } from "./node.js";
-
-interface AttrStruct {
-  readonly name: string;
-  value: string;
-  readonly prefix?: string;
-  readonly namespace?: string;
-}
 
 export class Attr extends Node {
   /**
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  declare readonly _node: AttrStruct;
-
-  constructor(
-    _node: AttrStruct,
-    document: unknown = null,
-    /**
-     * @internal
-     * @noRailsEquivalent PERMANENT
-     */
-    readonly _parent: { attrs: AttrStruct[] } | null = null,
-  ) {
-    super(_node, document);
-  }
-
-  get pointerId(): number {
-    const ptr = (this._node as { _nodePtr?: number })._nodePtr;
-    return ptr ?? parse5PointerId(this._node);
-  }
+  declare readonly _node: LibXmlAttribute;
 
   get name(): string {
     return this._node.name;
   }
 
   set name(newName: string) {
-    if (isParse5Node(this._node)) {
-      Object.assign(this._node, { name: stringValueCStr(newName) });
-      return;
-    }
     super.name = newName;
   }
 
   get nodeName(): string {
     return this._node.name;
-  }
-
-  get namespace(): Namespace | null {
-    const { prefix, namespace } = this._node;
-    if (!prefix) return null;
-    return new Namespace({ prefix, href: namespace ?? "" }, this.document);
   }
 
   get content(): string {
@@ -71,10 +35,6 @@ export class Attr extends Node {
   }
 
   set value(content: string | null) {
-    if (isParse5Node(this._node)) {
-      this._node.value = content ?? "";
-      return;
-    }
     const libxml = Nokogiri.LibXml2!;
     const attr = this.pointerId;
 
@@ -104,27 +64,6 @@ export class Attr extends Node {
         libxml.xmlNodeSetContent(attr, value);
       }
     }
-  }
-
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree
-   */
-  protected override initializeCopyWithArgs(
-    rbOther: Node,
-    rbLevel: number,
-    rbNewParentDoc: Document,
-  ): this {
-    Object.assign(this, { _parent: null });
-    return super.initializeCopyWithArgs(rbOther, rbLevel, rbNewParentDoc);
-  }
-
-  override unlink(): this {
-    if (this._parent == null) return super.unlink();
-    const attrs = this._parent?.attrs;
-    const index = attrs ? attrs.indexOf(this._node) : -1;
-    if (index >= 0) attrs.splice(index, 1);
-    return this;
   }
 
   override toString(): string {

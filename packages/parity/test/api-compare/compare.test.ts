@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   augmentsForeignClass,
   importsForeignClass,
+  ownerLacksPort,
   ownerRecordsNothing,
   skeletonIsAnotherOwners,
   skeletonsOfOwner,
@@ -194,6 +195,34 @@ describe("resolvePortedWithArgsSigs", () => {
       ),
     ).toEqual([sig(0)]);
   });
+});
+
+it("tells the owner of a shared name that lacks it from the one that has it", () => {
+  const cls = (name: string, names: string[], more: Partial<ClassInfo> = {}): ClassInfo => ({
+    ...{ name, includes: [], extends: [], classMethods: [], ...more },
+    instanceMethods: names.map((n) => ({ name: n }) as MethodInfo),
+  });
+  const Callback = cls("Callback", ["compile"]);
+  const entities = [cls("Before", ["apply"]), Callback, cls("Sub", [], { superclass: "Before" })];
+  const lacks = (
+    owner: string,
+    more: ClassInfo[] = [],
+    names = ["apply"],
+    fns: MethodInfo[] = [],
+  ) => ownerLacksPort(owner, "instance", names, [...entities, ...more], fns);
+  expect(lacks("Callbacks::Callback")).toBe(true);
+  expect(lacks("Callbacks::Before")).toBe(false);
+  expect(lacks("Callbacks::Sub")).toBe(false);
+  expect(lacks("Callbacks::NoSuchClass")).toBe(false);
+  expect(lacks("Far", [cls("Far", [], { superclass: "Elsewhere" })])).toBe(false);
+  expect(lacks("Callback", [cls("Callback", ["apply"], { isInterface: true })])).toBe(false);
+  expect(lacks("Callback", [cls("host", ["apply"], { synthesizedMixin: true })])).toBe(false);
+  expect(lacks("Callback", [], ["constructor"])).toBe(false);
+  expect(lacks("Callback", [], ["apply"], Callback.instanceMethods)).toBe(true);
+  expect(lacks("Callback", [], ["apply"], entities[0].instanceMethods)).toBe(false);
+  const onClass = cls("Seat", [], { classMethods: entities[0].instanceMethods });
+  expect(ownerLacksPort("Seat", "class", ["apply"], [onClass])).toBe(false);
+  expect(ownerLacksPort("Seat", "instance", ["apply"], [onClass])).toBe(true);
 });
 
 describe("missingSelfPredicates", () => {

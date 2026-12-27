@@ -60,8 +60,8 @@ describe("Nokogiri::XML::Node#coerce", () => {
   it("parses markup in the parent's context", () => {
     const fragment = HTML5.DocumentFragment.parse("<svg><rect></rect></svg>");
     fragment.children.toA()[0].children.toA()[0].before("<circle></circle>");
-    const circle = fragment.children.toA()[0].children.toA()[0]._node as { namespaceURI?: string };
-    expect(circle.namespaceURI).toBe("http://www.w3.org/2000/svg");
+    const circle = fragment.children.toA()[0].children.toA()[0];
+    expect(circle.namespace!.href).toBe("http://www.w3.org/2000/svg");
   });
 });
 

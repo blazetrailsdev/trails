@@ -1,8 +1,16 @@
 import type { FileResult } from "./app-compare.js";
+import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
+import type { PackageScore, RailsManifest } from "./readiness.js";
+import { formatPct, type LevelReport } from "./report.js";
 import { File } from "./sibling.js";
 
-export type GemStatus = "ported" | "framework" | "not-needed" | "unported";
+const STATUSES = [
+  ...(["ported", "ported (local)", "partial", "framework", "not-needed"] as const),
+  "no port",
+] as const;
+
+export type GemStatus = (typeof STATUSES)[number];
 
 export interface LockedGem {
   version: string | null;
@@ -19,11 +27,13 @@ export interface PortedGem {
   version: string | null;
   framework?: boolean;
   unpublished?: string;
+  local?: boolean;
 }
 
 export interface ReplacedGem {
   use?: string;
   reason: string;
+  excluded?: boolean;
 }
 
 export interface GemRegistry {
@@ -41,6 +51,8 @@ export interface GemResult {
   drift: boolean;
   unpublished?: string;
   reason?: string;
+  score?: PackageScore;
+  excluded?: boolean;
 }
 
 const SPEC = /^ {4}(\S+) \(([^)]*)\)$/;
@@ -88,7 +100,11 @@ function neededGems({ gems, direct }: Lockfile, isCovered: (gem: string) => bool
   return needed;
 }
 
-export function classifyGems(lockfile: Lockfile, { ported, notNeeded }: GemRegistry): GemResult[] {
+export function classifyGems(
+  lockfile: Lockfile,
+  { ported, notNeeded }: GemRegistry,
+  packages: Readonly<Record<string, PackageScore>> = {},
+): GemResult[] {
   const { gems, direct } = lockfile;
   const needed = neededGems(
     lockfile,
@@ -106,9 +122,12 @@ export function classifyGems(lockfile: Lockfile, { ported, notNeeded }: GemRegis
     };
     if (Object.hasOwn(ported, gem)) {
       const port = ported[gem];
+      const score = port.local ? undefined : packages[port.package];
+      const status = score && score.missing > 0 ? "partial" : "ported";
       return {
         ...row,
-        status: port.framework ? "framework" : "ported",
+        status: port.framework ? "framework" : port.local ? "ported (local)" : status,
+        ...(score && { score }),
         package: port.package,
         portedVersion: port.version,
         drift: isDrifted(version, port.version),
@@ -116,10 +135,10 @@ export function classifyGems(lockfile: Lockfile, { ported, notNeeded }: GemRegis
       };
     }
     if (Object.hasOwn(notNeeded, gem)) {
-      const { use = null, reason } = notNeeded[gem];
-      return { ...row, status: "not-needed", package: use, reason };
+      const { use = null, ...why } = notNeeded[gem];
+      return { ...row, status: "not-needed", package: use, ...why };
     }
-    if (needed.has(gem)) return { ...row, status: "unported" };
+    if (needed.has(gem)) return { ...row, status: "no port" };
     return { ...row, status: "not-needed", reason: "only gems that are covered require it" };
   };
   const names = [...new Set([...direct, ...gems.keys()])].sort();
@@ -140,49 +159,84 @@ export async function loadGemRegistry(): Promise<GemRegistry> {
   };
 }
 
-export async function compareGems(rubyRoot: string): Promise<GemResult[]> {
+async function localPackage(gem: string, dir: string, tsRoot: string): Promise<PortedGem> {
+  const file = File.join(File.expandPath(dir, tsRoot), "package.json");
+  if (!(await File.isFileAsync(file))) {
+    throw new ParityError(`levels.gems.localPackages maps ${gem} to ${dir}, which has no package`);
+  }
+  const { name = dir } = JSON.parse(await File.readAsync(file)) as { name?: string };
+  return { package: name, version: null, local: true };
+}
+
+export async function compareGems(
+  rubyRoot: string,
+  app?: Pick<App, "tsRoot" | "levels">,
+  { packages }: Pick<RailsManifest, "packages"> = {},
+): Promise<GemResult[]> {
   const file = File.join(rubyRoot, "Gemfile.lock");
   if (!(await File.isFileAsync(file))) {
     throw new ParityError(`the deps surface needs ${file}, which does not exist`);
   }
-  return classifyGems(parseLockfile(await File.readAsync(file)), await loadGemRegistry());
+  const registry = await loadGemRegistry();
+  const { localPackages = {}, exclude = [] } = app?.levels.gems ?? {};
+  for (const [gem, dir] of Object.entries(localPackages)) {
+    delete registry.notNeeded[gem];
+    registry.ported[gem] = await localPackage(gem, dir, app!.tsRoot);
+  }
+  for (const { gem, reason } of exclude) {
+    if (gem === undefined) continue;
+    delete registry.ported[gem];
+    registry.notNeeded[gem] = { reason, excluded: true };
+  }
+  return classifyGems(parseLockfile(await File.readAsync(file)), registry, packages);
 }
 
 export function gemItems(gems: readonly GemResult[]): FileResult {
+  const statusOf = (status: GemStatus) =>
+    status === "no port" ? "missing" : status === "partial" ? "mismatched" : "matched";
   return {
     rubyFile: "Gemfile.lock",
     tsFile: null,
     surface: "deps",
-    items: gems.map(({ gem, status }) => ({
-      name: gem,
-      line: 1,
-      status: status === "unported" ? "missing" : "matched",
-    })),
+    items: gems
+      .filter((g) => g.direct || g.excluded)
+      .map(({ gem, status }) => ({ name: gem, gem, line: 1, status: statusOf(status) })),
     extra: [],
   };
 }
 
-export function reportGems(name: string, gems: readonly GemResult[], isDetailed: boolean): void {
-  const count = (status: GemStatus): number => gems.filter((g) => g.status === status).length;
-  const blockers = gems.filter((g) => g.direct && g.status === "unported");
-  const drifted = gems.filter((g) => g.drift);
+export function reportGems(
+  name: string,
+  gems: readonly GemResult[],
+  { matched, total, score, excluded, items }: LevelReport,
+  isDetailed: boolean,
+): void {
+  const isExcluded = (g: GemResult): boolean =>
+    items.some((i) => i.gem === g.gem && i.excluded !== undefined);
+  const counted = gems.filter((g) => g.direct && !isExcluded(g));
+  const counts = STATUSES.flatMap((status) => {
+    const { length } = counted.filter((g) => g.status === status);
+    return length > 0 ? [`${length} ${status}`] : [];
+  });
+  const drifted = counted.filter((g) => g.drift).length;
   console.log(
-    `${name} deps: ${gems.length - count("unported")}/${gems.length} gems covered (${count("ported")} ported, ${count("framework")} framework, ${count("not-needed")} not needed, ${count("unported")} unported), ${blockers.length} blocker(s), ${drifted.length} drifted`,
+    `${name} gems: ${matched}/${total} direct gems (${formatPct(score)})${counts.map((c) => `, ${c}`).join("")}, ${drifted} drifted, ${excluded} excluded`,
   );
-  const label = (g: GemResult): string => (g.version === null ? g.gem : `${g.gem} ${g.version}`);
-  for (const g of blockers) console.log(`  blocker: ${label(g)} is not ported`);
-  const listed = gems.filter((g) => g.direct || isDetailed);
-  for (const g of listed.filter((g) => !g.direct && g.status === "unported")) {
-    console.log(`  unported: ${label(g)}`);
-  }
-  for (const g of listed.filter((g) => g.drift)) {
-    console.log(`  drift: ${label(g)}, ported from ${g.portedVersion} as ${g.package}`);
-  }
-  for (const g of listed.filter((g) => g.unpublished !== undefined)) {
-    console.log(`  not on npm: ${label(g)}, ported in ${g.unpublished}`);
-  }
-  if (!isDetailed) return;
-  for (const g of gems.filter((g) => g.direct && g.status === "not-needed")) {
-    console.log(`  not needed: ${label(g)}, ${g.reason}${g.package ? ` (${g.package})` : ""}`);
+  for (const g of gems) {
+    if (!isDetailed && !(counted.includes(g) && (g.status === "no port" || g.drift))) continue;
+    const label = g.version === null ? g.gem : `${g.gem} ${g.version}`;
+    const notes = [
+      ...(g.package === null ? [] : [g.package]),
+      ...(g.score?.missing ? [`${g.score.missing} of ${g.score.total} methods missing`] : []),
+      ...(g.drift ? [`drift: ported from ${g.portedVersion}`] : []),
+      ...(g.unpublished === undefined ? [] : [`not on npm: ported in ${g.unpublished}`]),
+      ...(g.reason === undefined ? [] : [g.reason]),
+      ...(g.direct ? [] : ["transitive"]),
+      ...(isExcluded(g) ? ["excluded"] : []),
+    ];
+    console.log(`  ${g.status}: ${label}${notes.map((note) => `, ${note}`).join("")}`);
+    for (const { file, reason } of isDetailed ? (g.score?.excluded ?? []) : []) {
+      console.log(`      excluded by design: ${file} (${reason})`);
+    }
   }
 }
