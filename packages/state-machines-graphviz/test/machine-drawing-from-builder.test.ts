@@ -1,4 +1,4 @@
-import { dot, newClass } from "./test-helper.js";
+import { newClass } from "./test-helper.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -7,7 +7,7 @@ import { Machine } from "@blazetrails/state-machines";
 import type { MachineClass } from "@blazetrails/state-machines/namespaces";
 import { Builder } from "@blazetrails/state-machines-diagram";
 import { Graph, Renderer, type DrawMachineOptions } from "@blazetrails/state-machines-graphviz";
-import type { EdgeModel } from "ts-graphviz";
+import { toDot, type EdgeModel, type NodeModel } from "ts-graphviz";
 
 describe("MachineDrawingFromBuilderTest", () => {
   let dir: string;
@@ -27,6 +27,11 @@ describe("MachineDrawingFromBuilderTest", () => {
 
   const draw = (machine: Machine, options: DrawMachineOptions = {}): Promise<Graph> =>
     Renderer.drawMachine(machine, { path: dir, format: "dot", ...options });
+
+  const dot = (element: NodeModel | EdgeModel | undefined, name: string): string => {
+    const source = toDot(element!);
+    return new RegExp(`\\b${name} = ("(?:\\\\.|[^"\\\\])*")`).exec(source)?.[1] ?? "";
+  };
 
   const edges = (graph: Graph): Map<string, EdgeModel> =>
     new Map(

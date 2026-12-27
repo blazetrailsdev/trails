@@ -15,7 +15,10 @@ Graphviz must be installed too, with its `dot` program on the `PATH`
 
 ## In a trails app
 
-Import the package in `config/application.ts`, then draw every machine of a class:
+Add `@blazetrails/state-machines-graphviz` to the `dependencies` in `package.json`. A trails app loads
+it at boot, after trailties, through `Bundler.require` in `config/application.ts`. If you import it
+there yourself, do so after `@blazetrails/trailties/all`: loaded before, it adds no task. Then draw
+every machine of a class:
 
 ```sh
 trails state-machines:draw CLASS=Vehicle

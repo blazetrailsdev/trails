@@ -5,7 +5,7 @@ import { MacroMethods, Machine } from "@blazetrails/state-machines";
 import type { MachineClass } from "@blazetrails/state-machines/namespaces";
 import { State } from "@blazetrails/state-machines/state";
 import { Graph, Renderer } from "@blazetrails/state-machines-graphviz";
-import { toDot, type EdgeModel, type NodeModel } from "ts-graphviz";
+import type { EdgeModel, NodeModel } from "ts-graphviz";
 
 Machine.renderer = Renderer;
 
@@ -37,9 +37,4 @@ export async function drawState(
 
 export function attribute(element: NodeModel | EdgeModel | undefined, name: string): string {
   return String((element!.attributes.get as (key: string) => unknown)(name) ?? "");
-}
-
-export function dot(element: NodeModel | EdgeModel | undefined, name: string): string {
-  const source = toDot(element!);
-  return new RegExp(`\\b${name} = ("(?:\\\\.|[^"\\\\])*")`).exec(source)?.[1] ?? "";
 }
