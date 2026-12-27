@@ -28,7 +28,7 @@ describe("MachineWithExtensionOptionsTest", () => {
 
   class AsyncByDefault {
     static readonly [classModule] = true;
-    static defaults: any = { async: true };
+    static _defaults: any = { async: true };
   }
   include(AsyncByDefault, Base);
   class BeaconMachine extends Machine {
@@ -45,7 +45,7 @@ describe("MachineWithExtensionOptionsTest", () => {
   }
   class LitByDefault {
     static readonly [classModule] = true;
-    static defaults: any = { beacon: "lit" };
+    static _defaults: any = { beacon: "lit" };
   }
   include(LitByDefault, Base);
   let klass: any;

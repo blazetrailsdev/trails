@@ -9,7 +9,7 @@ import { newClass } from "../../support/new-class.js";
 describe("MachineWithNilActionTest", () => {
   class Custom {
     static readonly [classModule] = true;
-    static defaults: any = { action: "save" };
+    static _defaults: any = { action: "save" };
   }
   include(Custom, Base);
 

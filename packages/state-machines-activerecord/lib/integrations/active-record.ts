@@ -700,8 +700,9 @@ export class ActiveRecord {
   static readonly ENUM_DEFAULTS = ENUM_DEFAULTS;
   static readonly ENUM_METHODS = ENUM_METHODS;
 
-  /** @noRailsEquivalent PERMANENT */
-  static readonly defaults: Record<string, unknown> = { action: "save", useTransactions: true };
+  declare static readonly defaults: Record<string, unknown>;
+  /** @internal */
+  static readonly _defaults: Record<string, unknown> = { action: "save", useTransactions: true };
   static autoConvertIntegerStateAttributes = true;
   static directAssignment: "allow" | "deny" = "allow";
 

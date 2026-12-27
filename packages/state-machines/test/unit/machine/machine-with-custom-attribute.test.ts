@@ -11,7 +11,7 @@ class MachineWithCustomAttributeIntegration {
   static integrationName() {
     return "custom-attribute";
   }
-  static defaults: any = { action: "save", useTransactions: false };
+  static _defaults: any = { action: "save", useTransactions: false };
   createWithScope(_name: any) {
     return () => {};
   }

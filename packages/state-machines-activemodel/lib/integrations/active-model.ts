@@ -47,8 +47,9 @@ export class ActiveModel {
   /** @noRailsEquivalent PERMANENT */
   static readonly VERSION = VERSION;
 
-  /** @noRailsEquivalent PERMANENT */
-  static readonly defaults: Record<string, unknown> = {};
+  declare static readonly defaults: Record<string, unknown>;
+  /** @internal */
+  static readonly _defaults: Record<string, unknown> = {};
 
   /** @noRailsEquivalent PERMANENT */
   static readonly StateInitializer = {};
