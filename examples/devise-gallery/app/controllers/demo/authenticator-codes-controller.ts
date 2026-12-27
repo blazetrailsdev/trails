@@ -20,6 +20,7 @@ export class AuthenticatorCodesController extends ApplicationController {
     if (user == null) {
       await this.redirectTo(this.twoFactorUserRootPath(), {
         alert: "Sign in and set up two-factor first.",
+        flash: { lang: "en" },
       });
       return;
     }
