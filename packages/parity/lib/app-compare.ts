@@ -25,10 +25,8 @@ async function writeRailsManifest(): Promise<void> {
     throw new Error("the Rails manifest needs the outputs of a whole pnpm parity:api run");
   }
   const libPaths = libPathsFromConfig(parityConfig, ROOT_DIR);
-  await writeFile(
-    RAILS_MANIFEST,
-    JSON.stringify(buildRailsManifest(ruby, comparison, libPaths, ROOT_DIR)),
-  );
+  const manifest = buildRailsManifest(ruby, comparison, libPaths, ROOT_DIR);
+  await writeFile(RAILS_MANIFEST, JSON.stringify(manifest));
 }
 
 export async function main(args: string[]): Promise<number> {

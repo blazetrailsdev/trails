@@ -115,12 +115,6 @@ const RETURNS: Readonly<Record<string, string>> = {
   "ActionDispatch::Routing::RouteSet#url_helpers": URL_FOR,
   "ActiveModel::Validations#errors": "ActiveModel::Errors",
 };
-const NATIVE: Readonly<Record<string, string>> = {
-  [RELATION]: "Array",
-  [COLLECTION]: "Array",
-  [ENV]: "String",
-  Pathname: "Pathname",
-};
 const PATHNAME_RETURNS = /^([+/]|join|dirname|parent|expand_path|realpath|cleanpath|sub(_ext)?)$/;
 const LOG_CALL = /^(debug|info|warn|error|fatal|unknown|add|log|<<|formatter=?|tagged)$/;
 const RECORD_RETURNS =
@@ -156,6 +150,8 @@ const underscore = (constant: string): string =>
     .toLowerCase();
 
 const isRelation = (type: Type): boolean => type.name === RELATION || type.name === COLLECTION;
+const nativeOf = (type: Type): string =>
+  isRelation(type) ? "Array" : type.name === ENV ? "String" : type.name;
 
 export class Resolver {
   readonly #app: Record<string, AppEntity> = {};
@@ -164,7 +160,7 @@ export class Resolver {
   readonly #includers: Record<string, string[]> = {};
   readonly #identifiers = new Set<string>();
   readonly #routes = new Set<string>();
-  readonly #returns = new Map<string, [file: string, Return]>();
+  readonly #returns: Record<string, [file: string, Return]> = {};
   readonly #resolved = new Map<string, Resolved>();
 
   constructor(
@@ -173,7 +169,7 @@ export class Resolver {
     private readonly names: Names = { columns: {}, inflector: UNINFLECTED },
   ) {
     const { singularize } = names.inflector;
-    for (const [file, { entities, returns, routes }] of Object.entries(calls)) {
+    for (const [file, { entities, returns }] of Object.entries(calls)) {
       if (file.startsWith("app/helpers/")) this.#helpers.push(...Object.keys(entities));
       for (const [name, entity] of Object.entries(entities)) {
         this.#files[name] ??= file;
@@ -186,16 +182,23 @@ export class Resolver {
         Object.assign(known.associations, entity.associations);
       }
       for (const found of returns) {
-        const key = `${found.owner} ${found.side} ${found.name}`;
-        if (!this.#returns.has(key)) this.#returns.set(key, [file, found]);
+        this.#returns[`${found.owner} ${found.side} ${found.name}`] ??= [file, found];
       }
-      for (const route of routes) {
-        const singular = route.replace(/<(\w+)>/g, (_, word: string) => singularize(word));
-        const name = singular.replace(/\[(\w+)\]/g, (_, word: string) =>
-          singularize(word) === word ? `${word}_index` : word,
-        );
-        this.#routes.add(`${name}_path`).add(`${name}_url`);
-      }
+    }
+    const drawn = (file: string, as: string): string[] =>
+      (own(calls, file)?.routes ?? []).flatMap((route) => {
+        const name = route.replace("{}_", as);
+        const [, prefix, path] = /^(.*)draw\((.+)\)$/.exec(name) ?? [];
+        return path === undefined ? [name] : drawn(`config/routes/${path}.rb`, prefix);
+      });
+    const isInflected = names.inflector !== UNINFLECTED;
+    for (const route of drawn("config/routes.rb", "")) {
+      if (!isInflected && /\W/.test(route)) continue;
+      const singular = route.replace(/<(\w+)>/g, (_, word: string) => singularize(word));
+      const name = singular.replace(/\[(\w+)\]/g, (_, word: string) =>
+        singularize(word) === word ? `${word}_index` : word,
+      );
+      this.#routes.add(`${name}_path`).add(`${name}_url`);
     }
     for (const [name, { includes }] of Object.entries(this.#app)) {
       for (const module of includes.flatMap((mixin) => this.constant(mixin, name) ?? [])) {
@@ -305,16 +308,18 @@ export class Resolver {
   #association(fqn: string, name: string, side?: "instance", seen: string[] = []): Type | null {
     const { singularize } = this.names.inflector;
     const association = this.find({ name: fqn, side: "instance" }, name)?.association;
-    if (association === undefined || association.dynamic || seen.includes(name)) return null;
+    const key = `${fqn} ${name}`;
+    if (association === undefined || association.dynamic || seen.includes(key)) return null;
     const { macro, through, source } = association;
     const isMany = /many/.test(macro);
     const given = association.class_name ?? association.source_type;
     let model = this.constant(given ?? camelize(isMany ? singularize(name) : name), fqn);
     if (through !== undefined && given === undefined) {
-      const via = this.#association(fqn, through, "instance", [...seen, name]);
+      const path = [...seen, key];
+      const via = this.#association(fqn, through, "instance", path);
       const sources = source === undefined ? [singularize(name), name] : [source];
       const target = sources.find((s) => via && this.find(via, s)?.association);
-      if (via && target) model = this.#association(via.name, target, "instance")?.name;
+      if (via && target) model = this.#association(via.name, target, "instance", path)?.name;
     }
     if (model === undefined) return null;
     if (isMany && side === undefined) return { name: COLLECTION, side: "instance", model };
@@ -322,7 +327,7 @@ export class Resolver {
   }
 
   #valueOf(owner: string, side: Side, name: string): Type | null {
-    const [file, value] = this.#returns.get(`${owner} ${side} ${name}`) ?? [];
+    const [file, value] = this.#returns[`${owner} ${side} ${name}`] ?? [];
     return file === undefined ? null : this.#receiver(file, owner, value!.receiver).type;
   }
 
@@ -380,7 +385,7 @@ export class Resolver {
       if (found) return found;
     }
     if (extended !== undefined) return this.find({ name: extended, side: "class" }, name);
-    if (fqn === RELATION || fqn === COLLECTION) {
+    if (isRelation({ name: fqn, side })) {
       const chained = this.#lookup("ActiveRecord::QueryMethods::WhereChain", "instance", name);
       const scoped =
         chained ?? (model === undefined ? null : this.find({ name: model, side: "class" }, name));
@@ -452,7 +457,7 @@ function readLevel(files: [string, CallFile][], resolver: Resolver): LevelUses {
         const [at, status] = found.method;
         uses.calls++;
         if (status !== "ported") record(status, found.api!, site, at);
-      } else if (!found && !core && !(type && on.includes(own(NATIVE, type.name) ?? ""))) {
+      } else if (!found && !core && !(type && on.includes(nativeOf(type)))) {
         record(type === null ? "unresolved" : "undefined", `${label}.${name}`, site);
       }
     }

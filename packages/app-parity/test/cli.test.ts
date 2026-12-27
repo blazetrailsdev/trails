@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,11 +8,18 @@ import { compareApp, extractRuby, main, type FileResult } from "../lib/app-compa
 import { ExtractCache, cacheFile } from "../lib/extract-cache.js";
 import { resolveLevels, type LevelsConfig, type ResolvedLevels } from "../lib/levels.js";
 import { compareSchema } from "../lib/schema.js";
-import { findConfigFile, loadApp, resolveApp, type App } from "../lib/load-config.js";
+import {
+  RAILS_MANIFEST,
+  findConfigFile,
+  loadApp,
+  resolveApp,
+  type App,
+} from "../lib/load-config.js";
 import { plan, portOrder, readPlan } from "../lib/plan.js";
-import type { LevelUses } from "../lib/readiness.js";
+import { Resolver, type LevelUses, type RailsManifest } from "../lib/readiness.js";
 import { buildReport, type LevelReport, type Report } from "../lib/report.js";
 
+const PACKAGE = path.join(import.meta.dirname, "..");
 const PORT = path.join(import.meta.dirname, "fixtures/port");
 const app = () => loadApp(path.join(PORT, "parity.config.ts"));
 
@@ -51,12 +58,9 @@ async function withApp(
   }
 }
 
-const methods = (names: string) => {
-  const statusOf = (name: string) => (name.startsWith("-") ? "unported" : "ported");
-  return Object.fromEntries(
-    names.split(" ").map((name) => [name.replace("-", ""), ["r.rb:1", statusOf(name)]]),
-  );
-};
+const methodOf = (name: string) =>
+  name[0] === "-" ? [name.slice(1), ["r.rb:1", "unported"]] : [name, ["r.rb:1", "ported"]];
+const methods = (names: string) => Object.fromEntries(names.split(" ").map(methodOf));
 const entity = (instance: string, more = {}) => ({
   ...{ includes: [], extends: [], included: {}, class: {}, instance: methods(instance), ...more },
 });
@@ -64,24 +68,16 @@ const entity = (instance: string, more = {}) => ({
 const ENTITIES = {
   "ActiveRecord::Base": entity("", { extends: ["Querying", "Associations::ClassMethods"] }),
   "ActiveRecord::Querying": entity("where first find_by"),
-  "ActiveRecord::Associations::ClassMethods": entity("belongs_to has_many enum"),
+  "ActiveRecord::Associations::ClassMethods": entity("belongs_to has_many enum delegate"),
   Enumerable: entity("index_by"),
   "ActiveRecord::QueryMethods": entity("where"),
   "ActiveRecord::Relation": entity("where find_by -load_async"),
   "ActiveRecord::Associations::CollectionProxy": entity("-reset_scope", { superclass: "Relation" }),
   "ActiveSupport::Cache::Store": entity("-write_multi"),
   "ActiveSupport::CurrentAttributes": entity(""),
-  "ActiveSupport::BroadcastLogger": entity(""),
-  "ActiveSupport::EnvironmentInquirer": entity("local?"),
   "ActionController::Base": entity("params", { includes: ["ActionDispatch::Routing::UrlFor"] }),
   "ActionDispatch::Routing::UrlFor": entity("route_for"),
-  "ActionDispatch::Routing::Mapper": entity(
-    "resources resource namespace scope get direct delete root collection",
-  ),
-  "ActionDispatch::Routing::RouteSet": entity("draw"),
-  "Rails::Application": entity("", { superclass: "Engine" }),
-  "Rails::Engine": entity("routes"),
-  Rails: entity("", { class: methods("application cache logger env root") }),
+  Rails: entity("", { class: methods("cache logger env root") }),
 };
 
 async function withManifest(files: Record<string, string>, body: (app: App) => Promise<unknown>) {
@@ -111,7 +107,7 @@ describe("trails-parity", () => {
       rubyRoot: path.join(PORT, "../rails"),
       tsRoot: PORT,
       levels: resolveLevels(),
-      manifest: path.join(import.meta.dirname, "../lib/rails-manifest.json"),
+      manifest: RAILS_MANIFEST,
     });
   });
 
@@ -1306,17 +1302,17 @@ end`,
   belongs_to :owner, class_name: "Person"
   belongs_to :subject, polymorphic: true
   enum :kind, %w[ open half-closed ].index_by(&:itself), prefix: true
-  def a = memberships.load_async
-  def b = members.first.email.nope
-  def c = visitors.reset_scope
-  def d = owner.rooms.kind_open.load_async
+  def a = [memberships.load_async, members.first.email.nope, visitors.reset_scope, owner.rooms.kind_open.load_async]
   def e = [name, name_changed?, saved_change_to_name?, created_at, kind_open?, kind_half_closed?, kind, membership_ids, build_owner.email]
-  def f = subject.load_async
+  has_many :echoes, through: :owner, source: :echoes
+  delegate :nickname, to: :owner, prefix: false
+  def f = [subject.load_async, echoes.load_async, nickname, owner_nickname]
   def g = Room.kinds && owner.name
 end`,
       "rails/app/models/membership.rb":
         "class Membership < ActiveRecord::Base\n  belongs_to :room\n  belongs_to :person\nend",
-      "rails/app/models/person.rb": "class Person < ActiveRecord::Base\n  include Visits\nend",
+      "rails/app/models/person.rb":
+        "class Person < ActiveRecord::Base\n  include Visits\n  belongs_to :room\n  has_many :echoes, through: :room, source: :echoes\nend",
       "rails/app/models/visits.rb":
         "module Visits\n  included { has_many :rooms }\n  def go = email && rooms.load_async\nend",
     });
@@ -1325,10 +1321,11 @@ end`,
       "ActiveRecord::Relation#load_async: 3",
     ]);
     expect(named(models, "unresolved")).toEqual([
+      "echoes.load_async: 1",
       "members.first.email.nope: 1",
       "subject.load_async: 1",
     ]);
-    expect(named(models, "undefined")).toEqual(["owner.name: 1"]);
+    expect(named(models, "undefined")).toEqual(["Room.owner_nickname: 1", "owner.name: 1"]);
   });
 
   it("gives a variable assigned once the type of its call", async () => {
@@ -1344,8 +1341,12 @@ end`,
   def parameter(room) = room.load_async
   def shadowed = Room.where(a: 1).each { |found| found.load_async }
   def later = found.messages.load_async
+  def block = (item = Room.first; [1].each { |item| item.load_async })
+  def many = (pair, item = 1, 2; pair = Room.first; pair.load_async)
   def loops = (a = b; b = a; a.load_async)
   private
+    def keep = (kept = Room.first; @kept = kept)
+    def show_kept = (kept = Message.where(a: 1); @kept.load_async)
     def set_room = @room = Room.find_by(id: params[:id])
     def found = @found ||= Room.first
     def other = nil
@@ -1353,41 +1354,56 @@ end`,
     });
     expect(named(controllers, "unported")).toEqual(["ActiveRecord::Relation#load_async: 4"]);
     expect(named(controllers, "unresolved").filter((n) => n.includes("load_async"))).toEqual([
+      "@kept.load_async: 1",
       "a.load_async: 1",
       "found.load_async: 1",
+      "item.load_async: 1",
+      "pair.load_async: 1",
       "room.load_async: 2",
     ]);
   });
 
   it("knows route helpers and what Rails holds", async () => {
-    const { controllers, routes } = await readinessOf({
+    const known =
+      "home rooms new_room preview_room_message clear_searches news_index info_admin_session join avatar health_check book_pages page move_page shelves_root x_admin_shelf y_admin_shelves admin_shelf_boxes admin_drawn new_admin_pen";
+    const unknown = "book_page closure destroy_page drawn edit_room root searches shelf_root";
+    const paths = (names: string) => names.replace(/\w+/g, "$&_path,");
+    const { controllers } = await readinessOf({
       "rails/config/routes.rb": `Rails.application.routes.draw do
-  root "rooms#index"
+  root "rooms#index", as: :home
   resources :rooms, except: :edit do
     scope(module: "rooms") { resources(:messages, only: :index) { get :preview, on: :member } }
   end
   resources :news
   resources(:searches, only: []) { collection { delete :clear } }
-  namespace(:admin) { resource(:session, only: :show) { get :info } }
+  namespace(:admin) { resource(:session, only: :show) { get :info }; draw :pens }
   get "join/:code", to: "a#b", as: :join
   get "health-check" => "a#c"
   direct(:avatar) { |user| route_for :user, user }
+  concern(:closable) { resource :closure }
+  resources(:books, shallow: true) { resources(:pages) { member { delete :destroy; post :move } } }
+  resources :shelves do
+    root "a#d"
+    scope(as: :admin) { get :x, on: :member; get :y, on: :collection; resources :boxes }
+  end
 end`,
+      "rails/config/routes/pens.rb": "resources :pens\nget :drawn",
       "rails/app/controllers/rooms_controller.rb": `class RoomsController < ActionController::Base
-  def show = [root_path, rooms_url, new_room_path, room_messages_path, preview_room_message_path, clear_searches_url]
-  def more = [news_index_path, admin_session_path, info_admin_session_path, join_path, avatar_url, health_check_path]
-  def missing = [edit_room_path, searches_path]
+  def show = [${paths(known)}]
+  def missing = [${paths(unknown)}]
   def held = [Rails.cache.write_multi({}), Rails.logger.info("a"), Rails.root.join("a").exist?]
   def env = Rails.env.staging? && Rails.env.local?
 end`,
     });
-    expect(named(routes, "undefined")).toEqual([]);
     expect(named(controllers, "unported")).toEqual(["ActiveSupport::Cache::Store#write_multi: 1"]);
-    expect(named(controllers, "unresolved")).toEqual([]);
-    expect(named(controllers, "undefined")).toEqual([
-      "RoomsController.edit_room_path: 1",
-      "RoomsController.searches_path: 1",
-    ]);
+    expect(controllers.unresolved).toEqual([]);
+    const found = controllers.undefined.map(({ name }) => /(\w+)_path/.exec(name)![1]);
+    expect(found.sort().join(" ")).toBe(unknown);
+    const file = { entities: {}, calls: [], returns: [], routes: ["root", "[rooms]", "<rooms>"] };
+    const uninflected = new Resolver({}, { "config/routes.rb": file });
+    const type = { name: "ActionDispatch::Routing::UrlFor", side: "instance" } as const;
+    expect(uninflected.find(type, "root_path")).toEqual({});
+    expect(uninflected.find(type, "rooms_index_path")).toBeNull();
   });
 });
 
@@ -1398,20 +1414,16 @@ describe.runIf(hasRuby)("plan", () => {
   });
 
   it("lists the stubs and the unported APIs of each step", async () => {
-    const model = (name: string, body = "") => `class ${name} < ApplicationRecord\n${body}\nend`;
+    const model = (name: string, body = "") => `class ${name} < ApplicationRecord; ${body}; end`;
+    const rooms = "has_many :accesses; has_many :rooms, through: :accesses";
+    const named = "include Named; def a = Book.where(a: 1).load_async";
     const lines = captured();
     const files = {
       "rails/app/models/application_record.rb": "class ApplicationRecord < ActiveRecord::Base; end",
       "rails/app/models/book.rb": model("Book", "belongs_to :author"),
-      "rails/app/models/author.rb": model(
-        "Author",
-        "include Named; def a = Book.where(a: 1).load_async",
-      ),
+      "rails/app/models/author.rb": model("Author", named),
       "rails/app/models/named.rb": "module Named\nend",
-      "rails/app/models/user.rb": model(
-        "User",
-        "has_many :accesses; has_many :rooms, through: :accesses",
-      ),
+      "rails/app/models/user.rb": model("User", rooms),
       "rails/app/models/access.rb": model("Access", "belongs_to :user; belongs_to :room"),
       "rails/app/models/room.rb": model("Room"),
       "rails/test/models/book_test.rb": "class BookTest\n  test 'a' do\n  end\nend",
@@ -1421,21 +1433,19 @@ describe.runIf(hasRuby)("plan", () => {
       expect(await plan(app, [])).toBe(0);
       expect(lines).toEqual([
         "app port order: 7 models in 6 steps, against Rails v1",
-        "   1. ApplicationRecord",
+        "   1. app/models/application_record.rb",
         "        write app/models/application-record.ts",
-        "   2. Room",
-        "        app/models/room.rb has its files",
-        "   3. port together: User, Access",
-        "        User",
-        "          write app/models/user.ts",
-        "        Access",
-        "          write app/models/access.ts",
-        "   4. Named",
+        "   2. app/models/room.rb",
+        "        its files are there",
+        "   3. app/models/user.rb, app/models/access.rb: port together",
+        "        write app/models/user.ts",
+        "        write app/models/access.ts",
+        "   4. app/models/named.rb",
         "        write app/models/named.ts",
-        "   5. Author",
+        "   5. app/models/author.rb",
         "        write app/models/author.ts",
-        "        unported ActiveRecord::Relation#load_async (r.rb:1): app/models/author.rb:2",
-        "   6. Book",
+        "        unported ActiveRecord::Relation#load_async (r.rb:1): app/models/author.rb:1",
+        "   6. app/models/book.rb",
         "        write app/models/book.ts",
         "        write test/models/book.test.ts",
       ]);
@@ -1444,19 +1454,62 @@ describe.runIf(hasRuby)("plan", () => {
     });
   });
 
-  it.runIf(existsSync(WRITEBOOK.rubyRoot))(
-    "puts writebook's belongs_to targets first",
-    async () => {
-      const declared =
-        "User<Access Book<Access Leaf<Edit Book<Leaf User<Session ApplicationRecord<Book Leafable<Page";
-      await withManifest({}, async (app) => {
-        const { steps } = await readPlan({ ...app, rubyRoot: WRITEBOOK.rubyRoot });
-        const order = steps.flat().map((model) => model.name);
-        const pairs = declared
-          .split(" ")
-          .map((pair) => pair.split("<").map((m) => order.indexOf(m)));
-        expect(pairs.filter(([target, model]) => target === -1 || target >= model)).toEqual([]);
-      });
-    },
-  );
+  it.runIf(existsSync(WRITEBOOK.rubyRoot))("orders writebook", async () => {
+    const declared =
+      "user<access book<access leaf<edit book<leaf user<session application_record<book leafable<page";
+    await withManifest({}, async (app) => {
+      const { steps } = await readPlan({ ...app, rubyRoot: WRITEBOOK.rubyRoot });
+      const order = steps.flat().map((model) => path.basename(model.rubyFile, ".rb"));
+      for (const [target, model] of declared.split(" ").map((pair) => pair.split("<"))) {
+        expect(order.slice(0, order.indexOf(model)), model).toContain(target);
+      }
+    });
+  });
+});
+
+it.runIf(existsSync(RAILS_MANIFEST))("ships the manifest of the vendored Rails", async () => {
+  const shipped = JSON.parse(await readFile(RAILS_MANIFEST, "utf8")) as RailsManifest;
+  const lock = await readFile(path.join(PACKAGE, "../../vendor/sources.lock.json"), "utf8");
+  const { sources } = JSON.parse(lock) as { sources: { rails: { ref: string } } };
+  expect(shipped.version).toBe(sources.rails.ref);
+  expect(shipped.entities["ActiveRecord::QueryMethods"].instance.where[1]).toBe("ported");
+});
+
+const NAME = "runs installed, with no vendored Rails and no network";
+const isBuilt = existsSync(path.join(PACKAGE, "../ruby-compat/dist/file.js"));
+it.runIf(hasRuby && isBuilt)(NAME, { timeout: 60_000 }, async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "app-parity-installed-"));
+  try {
+    const modules = path.join(dir, "node_modules");
+    const installed = path.join(modules, "@blazetrails/app-parity");
+    for (const part of ["bin", "lib", "package.json"]) {
+      await cp(path.join(PACKAGE, part), path.join(installed, part), { recursive: true });
+    }
+    for (const name of ["@blazetrails/ruby-compat", "tsx", "typescript-5"]) {
+      await symlink(path.join(PACKAGE, "node_modules", name), path.join(modules, name));
+    }
+    const unported = { where: ["q.rb:1", "unported"] };
+    const base = { includes: [], extends: [], instance: {}, class: unported, included: {} };
+    const manifest = { version: "v0", entities: { "ActiveRecord::Base": base } };
+    const files = {
+      "package.json": '{ "type": "module" }',
+      "parity.config.ts": `export default { rails: { root: "rails" }, port: { root: "." } };`,
+      "rails/app/models/post.rb": "class Post < ActiveRecord::Base; def a = Post.where(b: 1); end",
+    };
+    await write(dir, files);
+    await write(installed, { "lib/rails-manifest.json": JSON.stringify(manifest) });
+    const run = (...args: string[]) => {
+      const allowed = ["fs-read=*", "fs-write=*", "child-process", "worker", "addons"];
+      const flags = ["--permission", ...allowed.map((name) => `--allow-${name}`)];
+      const argv = [...flags, path.join(installed, "bin/trails-parity.js"), ...args];
+      return spawnSync(process.execPath, argv, { cwd: dir, encoding: "utf8" });
+    };
+    const { stdout, stderr } = run("plan");
+    expect(stdout, stderr).toContain("unported ActiveRecord::Base.where (q.rb:1)");
+    expect(stdout).toContain("1 models in 1 steps, against Rails v0");
+    expect(run("--readiness").stdout).toContain("readiness, against Rails v0:");
+    expect(run("parity:api").stderr).toContain("unknown surface parity:api; known: api, tests,");
+  } finally {
+    await rm(dir, { recursive: true });
+  }
 });

@@ -400,7 +400,11 @@ export async function openCache(app: App): Promise<ExtractCache> {
   return ExtractCache.open(app, versions);
 }
 
-export async function namesOf(rubyFiles: Readonly<Record<string, RubyFile>>): Promise<Names> {
+export async function readCalls(
+  { rubyRoot }: App,
+  cache: ExtractCache,
+  rubyFiles: Readonly<Record<string, RubyFile>>,
+): Promise<[Record<string, CallFile>, Names]> {
   const columns: Record<string, Set<string>> = {};
   for (const { schema } of Object.values(rubyFiles)) {
     for (const { name } of schema ? schemaItems(schema, UNINFLECTED) : []) {
@@ -408,13 +412,7 @@ export async function namesOf(rubyFiles: Readonly<Record<string, RubyFile>>): Pr
       if (table !== undefined) (columns[table] ??= new Set(["id"])).add(column);
     }
   }
-  return { columns, inflector: await loadActiveSupport().catch(() => UNINFLECTED) };
-}
-
-export async function readCalls(
-  { rubyRoot }: App,
-  cache: ExtractCache,
-): Promise<Record<string, CallFile>> {
+  const inflector = await loadActiveSupport().catch(() => UNINFLECTED);
   const glob = "{app/**/*.{rb,erb,jbuilder,builder,ruby},{lib,test,config}/**/*.rb}";
   const files = (await Dir.globAsync(glob, 0, { base: rubyRoot })).sort();
   const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
@@ -422,7 +420,7 @@ export async function readCalls(
   const parse = async (missed: Record<string, string>): Promise<Record<string, CallFile>> =>
     JSON.parse(await runRuby("ruby", "load ARGV.shift", [script], JSON.stringify(missed)));
   const byFile = Object.fromEntries(files.map((f, i) => [f, sources[i]]));
-  return cache.fetch("calls", byFile, parse);
+  return [await cache.fetch("calls", byFile, parse), { columns, inflector }];
 }
 
 async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {
@@ -527,8 +525,7 @@ export async function main(app: App, args: string[]): Promise<number> {
     if (surfaces.includes("models")) results.push(...(await compareModels(app, rubyFiles, cache)));
     if (surfaces.includes("schema")) results.push(...(await compareSchema(app, rubyFiles, cache)));
     if (isReadinessRun) {
-      const calls = await readCalls(app, cache);
-      readiness = readReadiness(levels, rails!, calls, await namesOf(rubyFiles));
+      readiness = readReadiness(levels, rails!, ...(await readCalls(app, cache, rubyFiles)));
     }
     await cache.save();
   }

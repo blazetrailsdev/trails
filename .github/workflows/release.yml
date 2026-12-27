@@ -57,7 +57,7 @@ jobs:
       - run: pnpm build
       - name: Build the Rails manifest app-parity ships
         run: pnpm vendor:fetch && pnpm parity:api && pnpm parity:app --manifest
-      - run: pnpm vitest run scripts/package-publish-shape.test.ts packages/app-parity/test/rails-manifest.test.ts
+      - run: pnpm vitest run scripts/package-publish-shape.test.ts packages/app-parity/test
       - name: Pack every public package
         run: |
           set -euo pipefail

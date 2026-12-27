@@ -127,7 +127,7 @@ that `exclude` or `disabled` names are left out.
 
 `plan` prints the order to port the models in. A model comes after the models it
 `belongs_to`, its superclass, the concerns it includes, and both models of each
-`through:` association. Models that need each other are one step, `port together`, in
+`through:` association. Models that need each other are one step, marked `port together`, in
 which a `belongs_to` target still comes first where it can. A polymorphic association
 names no model, so it orders nothing.
 

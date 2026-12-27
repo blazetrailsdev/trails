@@ -1,6 +1,5 @@
 import {
   extractRuby,
-  namesOf,
   openCache,
   readCalls,
   requireManifest,
@@ -14,10 +13,7 @@ import { Resolver, readReadiness } from "./readiness.js";
 import { isLeftOut, scaffoldFiles } from "./scaffold.js";
 import { File } from "./sibling.js";
 
-export function portOrder(
-  nodes: readonly string[],
-  needsOf: (node: string) => readonly string[],
-): string[][] {
+export function portOrder(nodes: string[], needsOf: (node: string) => string[]): string[][] {
   const groups: string[][] = [];
   const indexes = new Map<string, number>();
   const stack: string[] = [];
@@ -39,19 +35,12 @@ export function portOrder(
   return groups;
 }
 
-function nameOf(file: string, names: readonly string[]): string {
-  const path = file.replaceAll("_", "");
-  const own = names.find((n) => path.endsWith(`/${n.replaceAll("::", "/").toLowerCase()}.rb`));
-  return own ?? names[0] ?? File.basename(file, ".rb");
-}
-
 export async function readPlan(app: App) {
   const rails = await requireManifest(app);
   const cache = await openCache(app);
   const rubyFiles = await extractRuby(app, cache);
-  const calls = await readCalls(app, cache);
+  const [calls, names] = await readCalls(app, cache, rubyFiles);
   await cache.save();
-  const names = await namesOf(rubyFiles);
   const resolver = new Resolver(rails.entities, calls, names);
   const files = Object.keys(calls).filter(
     (file) => levelOf(file, app.levels) === "models" && !isLeftOut(file, app.levels),
@@ -67,7 +56,6 @@ export async function readPlan(app: App) {
     const test = rubyFile.replace(/^app\/(.*)\.rb$/, "test/$1_test.rb");
     const targets = [rubyFileToTs(rubyFile), ...rubyTestFileToTs(test)];
     return {
-      name: nameOf(rubyFile, resolver.modelsOf(rubyFile)),
       rubyFile,
       stubs: targets.filter((file) => Object.hasOwn(stubs, file)),
       unported: unported.flatMap(({ name, at, sites }) => {
@@ -89,15 +77,14 @@ export async function plan(app: App, args: readonly string[]): Promise<number> {
   const size = `${steps.flat().length} models in ${steps.length} steps`;
   console.log(`${app.name} port order: ${size}, against Rails ${rails}`);
   for (const [i, models] of steps.entries()) {
-    const title = models.map((model) => model.name).join(", ");
-    const isGroup = models.length > 1;
-    console.log(`${`${i + 1}.`.padStart(5)} ${isGroup ? "port together: " : ""}${title}`);
-    for (const { name: model, rubyFile, stubs, unported } of models) {
-      if (isGroup) console.log(`        ${model}`);
+    const title = models.map((model) => model.rubyFile).join(", ");
+    const suffix = models.length > 1 ? ": port together" : "";
+    console.log(`${`${i + 1}.`.padStart(5)} ${title}${suffix}`);
+    for (const { stubs, unported } of models) {
       const lines = stubs.map((file) => `write ${file}`);
-      if (lines.length === 0) lines.push(`${rubyFile} has its files`);
+      if (lines.length === 0) lines.push("its files are there");
       lines.push(...unported.map((u) => `unported ${u.name} (${u.at}): ${u.sites.join(", ")}`));
-      for (const line of lines) console.log(`${isGroup ? "  " : ""}        ${line}`);
+      for (const line of lines) console.log(`        ${line}`);
     }
   }
   return 0;
