@@ -74,7 +74,7 @@ const PLUGINS = [
     path: "/strict-account",
   },
   {
-    name: "rails-email-validator",
+    name: "email-validator",
     adds: "The email format check that devise-security uses.",
     page: "Strict account",
     path: "/strict-account",

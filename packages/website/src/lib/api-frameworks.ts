@@ -113,7 +113,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "devise-passwordless" },
       { dir: "devise-security" },
       { dir: "devise-two-factor" },
-      { dir: "rails-email-validator" },
+      { dir: "email-validator" },
       { dir: "rotp" },
     ],
   },

@@ -68,7 +68,7 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/discard", "../discard/lib/discard.ts"],
   ["@blazetrails/paper-trail", "../paper-trail/lib/index.ts"],
   ["@blazetrails/strong-migrations", "../strong-migrations/lib/index.ts"],
-  ["@blazetrails/rails-email-validator", "../rails-email-validator/lib/trails-email-validator.ts"],
+  ["@blazetrails/email-validator", "../email-validator/lib/trails-email-validator.ts"],
   ["@blazetrails/addressable", "../addressable/lib/uri.ts"],
   ["@blazetrails/autolink", "../autolink/lib/helpers.ts"],
   ["@blazetrails/jbuilder", "../jbuilder/lib/jbuilder.ts"],

@@ -2024,7 +2024,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     },
     packages: [
       {
-        name: "rails-email-validator",
+        name: "email-validator",
         libPath: "lib",
         testPath: "spec",
       },
