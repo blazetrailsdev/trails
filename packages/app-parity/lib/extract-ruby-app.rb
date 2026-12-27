@@ -3,8 +3,8 @@
 # Lists, per Ruby file of a Rails application, the methods, scopes and filters
 # it defines, the params it permits and the tests it declares, for a model the
 # macros each class or module body calls, for a config file the settings it
-# assigns, and the calls a schema.rb makes. Read by app-compare.ts
-# and scaffold.ts.
+# assigns, and the calls a schema.rb or a routes file makes. Read by
+# app-compare.ts and scaffold.ts.
 #
 # Usage: ruby extract-ruby-app.rb '{"filters":[],"models":[]}' < {"<path>":["<level>","<source>"]}
 require "json"
@@ -163,11 +163,17 @@ class AppVisitor < Prism::Visitor
     @tests = []
     @filters = []
     @permits = []
+    @paths = {}
   end
 
   def visit_class_node(node) = with_owner(node, true, node.superclass&.slice) { super }
   def visit_module_node(node) = with_owner(node, false) { super }
-  def visit_block_node(node) = with_visibility(@visibility) { super }
+  def visit_block_node(node) = with_visibility(@visibility) { with_paths(@paths.except(*node.locals)) { super } }
+
+  def visit_local_variable_write_node(node)
+    super
+    @paths[node.name] = params_path(node.value)
+  end
 
   def visit_singleton_class_node(node)
     @singleton += 1
@@ -176,7 +182,7 @@ class AppVisitor < Prism::Visitor
     @singleton -= 1
   end
 
-  def visit_lambda_node(node) = without_macros { super }
+  def visit_lambda_node(node) = without_macros { with_paths(@paths.except(*node.locals)) { super } }
 
   def visit_def_node(node)
     singleton = !node.receiver.nil? || @singleton.positive?
@@ -186,7 +192,7 @@ class AppVisitor < Prism::Visitor
       action = @in_class && !singleton && @visibility == :public && node.name != :initialize
       @methods << { owner: @owners.join("::"), name: node.name.to_s, singleton:, action:, line: node.location.start_line }
     end
-    without_macros { super }
+    without_macros { with_paths({}) { super } }
   end
 
   def visit_call_node(node)
@@ -262,6 +268,14 @@ class AppVisitor < Prism::Visitor
     yield
   ensure
     @declaring = saved
+  end
+
+  def with_paths(paths)
+    saved = @paths
+    @paths = paths
+    yield
+  ensure
+    @paths = saved
   end
 
   def with_owner(node, in_class, superclass = nil)
@@ -373,6 +387,7 @@ class AppVisitor < Prism::Visitor
   end
 
   def params_path(node)
+    return @paths[node.name] if node.is_a?(Prism::LocalVariableReadNode)
     return unless node.is_a?(Prism::CallNode)
     return "" if node.name == :params && node.arguments.nil?
     return unless PARAMS_READERS.include?(node.name) && (base = params_path(node.receiver))
@@ -527,6 +542,49 @@ class ConfigVisitor < Prism::Visitor
   end
 end
 
+class RoutesVisitor < Prism::Visitor
+  def extracted = { methods: [], tests: [], routes: @routes }
+
+  def visit_program_node(node)
+    sets = node.statements.body.select { |statement| statement.slice.match?(/\broutes\.(draw|append|prepend)\b/) }
+    @routes = sets.empty? ? calls(node.statements) : sets.flat_map { |set| draw?(set) ? calls(set.block.body) : [call(set)] }
+  end
+
+  private
+
+  def draw?(node) = node.is_a?(Prism::CallNode) && node.name == :draw && node.block.is_a?(Prism::BlockNode)
+
+  def calls(body) = (body.is_a?(Prism::StatementsNode) ? body.body : [body].compact).map { |node| call(node) }
+
+  def call(node)
+    read = { line: node.location.start_line, source: node.slice.lines.first.strip, args: [] }
+    return read unless node.is_a?(Prism::CallNode) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+    return read if node.block.is_a?(Prism::BlockArgumentNode)
+
+    block = { body: calls(node.block.body) } if node.block
+    { **read, call: node.name, args: values(node.arguments&.arguments), **block.to_h }
+  end
+
+  def values(nodes) = (nodes || []).map { |node| value(node) }
+
+  def value(node)
+    case node
+    when Prism::SymbolNode then { sym: node.unescaped }
+    when Prism::StringNode then node.unescaped
+    when Prism::IntegerNode, Prism::FloatNode then node.value
+    when Prism::TrueNode, Prism::FalseNode then node.is_a?(Prism::TrueNode)
+    when Prism::NilNode then nil
+    when Prism::ArrayNode then values(node.elements)
+    when Prism::RegularExpressionNode then { regexp: node.unescaped }
+    when Prism::HashNode, Prism::KeywordHashNode
+      { hash: node.elements.map { |pair| pair.is_a?(Prism::AssocNode) ? [value(pair.key), value(pair.value)] : [{ code: pair.slice }, nil] } }
+    else
+      redirect = node.is_a?(Prism::CallNode) && node.name == :redirect && node.receiver.nil? && node.block.nil?
+      redirect ? { redirect: values(node.arguments&.arguments) } : { code: node.slice }
+    end
+  end
+end
+
 macros = JSON.parse(ARGV.fetch(0)).transform_values { |names| names.map(&:to_sym) }
 MacroCall.app_macros = macros["models"]
 files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, (level, source)|
@@ -534,6 +592,7 @@ files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, (level, s
     case level
     when "schema" then SchemaVisitor.new
     when "config" then ConfigVisitor.new
+    when "routes" then RoutesVisitor.new
     else AppVisitor.new(level, macros["filters"])
     end
   Prism.parse(source).value.accept(visitor)

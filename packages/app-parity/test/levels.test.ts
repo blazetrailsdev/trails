@@ -126,6 +126,11 @@ describe("levels", () => {
       // @ts-expect-error -- not a string
       [{ config: { exclude: [{ setting: 5, reason: "x" }] } }, "levels.config.exclude[0].setting"],
       [{ config: { exclude: [{ setting: "a", reason: "" }] } }, "levels.config.exclude[0] needs"],
+      // @ts-expect-error -- not a string
+      [{ routes: { exclude: [{ route: 5, reason: "x" }] } }, "levels.routes.exclude[0].route"],
+      [{ gems: { exclude: [{ gem: "a", reason: "" }] } }, "levels.gems.exclude[0] needs"],
+      // @ts-expect-error -- not a string
+      [{ gems: { localPackages: { a: 5 } } }, "levels.gems.localPackages must map"],
       // @ts-expect-error -- the config level's key
       [{ models: { exclude: [{ setting: "a", reason: "x" }] } }, "levels.models.exclude[0]: un"],
       // @ts-expect-error -- another level's key

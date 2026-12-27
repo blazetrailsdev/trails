@@ -112,19 +112,21 @@ function nest(path: string, name: string): string {
   return path === "" ? name : `${path}[${name}]`;
 }
 
-function paramsPath(expression: ts.Expression): string | null {
+type Paths = Map<string, string | null>;
+
+function paramsPath(expression: ts.Expression, paths: Paths): string | null {
   const node = unwrap(expression);
-  if (ts.isIdentifier(node)) return node.text === "params" ? "" : null;
+  if (ts.isIdentifier(node)) return paths.get(node.text) ?? null;
   if (ts.isPropertyAccessExpression(node)) return node.name.text === "params" ? "" : null;
   let base: string | null = null;
   let args: readonly ts.Expression[] = [];
   if (ts.isElementAccessExpression(node)) {
-    base = paramsPath(node.expression);
+    base = paramsPath(node.expression, paths);
     args = [node.argumentExpression];
   } else if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
     const { name, expression: receiver } = node.expression;
     if (!PARAMS_READERS.includes(name.text)) return null;
-    base = paramsPath(receiver);
+    base = paramsPath(receiver, paths);
     args = name.text === "dig" ? node.arguments : node.arguments.slice(0, 1);
   }
   const names = args.map(literal);
@@ -159,7 +161,13 @@ export function tsFilters(source: string, file: string, macros = FILTER_MACROS):
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.ESNext, false);
   const found: TsFilters = { filters: [], permits: [] };
   const names = new Set(macros.map((macro) => snakeToCamel(macro)));
+  let paths: Paths = new Map([["params", ""]]);
   const visit = (node: ts.Node): void => {
+    const saved = paths;
+    if (ts.isFunctionLike(node)) {
+      paths = new Map(saved);
+      for (const { name } of node.parameters) if (ts.isIdentifier(name)) paths.delete(name.text);
+    }
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const { name, expression: receiver } = node.expression;
       if (names.has(name.text)) found.filters.push(...filtersOf(name.text, node, sf));
@@ -167,7 +175,7 @@ export function tsFilters(source: string, file: string, macros = FILTER_MACROS):
         found.filters.push(...valuesOf(name.text, node));
       }
       if (name.text === "permit" || name.text === "expect") {
-        const path = paramsPath(receiver);
+        const path = paramsPath(receiver, paths);
         const filters = node.arguments
           .map(unwrap)
           .flatMap((arg) => (ts.isArrayLiteralExpression(arg) ? [...arg.elements] : [arg]));
@@ -177,6 +185,13 @@ export function tsFilters(source: string, file: string, macros = FILTER_MACROS):
       }
     }
     ts.forEachChild(node, visit);
+    paths = saved;
+    const [name, value] = ts.isVariableDeclaration(node)
+      ? [node.name, node.initializer]
+      : ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+        ? [node.left, node.right]
+        : [];
+    if (name && value && ts.isIdentifier(name)) paths.set(name.text, paramsPath(value, paths));
   };
   visit(sf);
   return found;
