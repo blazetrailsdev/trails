@@ -1,7 +1,7 @@
 import { SanitizeHelper } from "@blazetrails/actionview";
 import type { sanitize, stripTags } from "@blazetrails/actionview/helpers/sanitize-helper";
 import { Model, ValidationsCallbacks } from "@blazetrails/activemodel";
-import { extend, include, isPresent } from "@blazetrails/activesupport";
+import { include, isPresent } from "@blazetrails/activesupport";
 import { rbDeclareIvar } from "@blazetrails/ruby-compat/object";
 import { Fetching } from "./metadata/fetching.ts";
 import { Location } from "./location.ts";
@@ -14,6 +14,20 @@ export interface Metadata {
 export class Metadata extends Model {
   declare static beforeValidation: (typeof ValidationsCallbacks.ClassMethods)["beforeValidation"];
   declare static fromUrl: (typeof Fetching.ClassMethods)["fromUrl"];
+  /** @internal */
+  declare static fetchDocument: (typeof Fetching.ClassMethods)["fetchDocument"];
+  /** @internal */
+  declare static fetchFxtwitterDocument: (typeof Fetching.ClassMethods)["fetchFxtwitterDocument"];
+  /** @internal */
+  declare static fetchNonFxtwitterDocument: (typeof Fetching.ClassMethods)["fetchNonFxtwitterDocument"];
+  /** @internal */
+  declare static validCanonicalUrl: (typeof Fetching.ClassMethods)["validCanonicalUrl"];
+  /** @internal */
+  declare static validImageContentType: (typeof Fetching.ClassMethods)["validImageContentType"];
+  /** @internal */
+  declare static replaceTwitterDomainForOpengraphSupport: (typeof Fetching.ClassMethods)["replaceTwitterDomainForOpengraphSupport"];
+  /** @internal */
+  declare static isTweetUrl: (typeof Fetching.ClassMethods)["isTweetUrl"];
 
   static readonly ATTRIBUTES = ["title", "url", "image", "description"] as const;
 
@@ -25,7 +39,8 @@ export class Metadata extends Model {
   static {
     include(this, ValidationsCallbacks);
     include(this, SanitizeHelper);
-    extend(this, Fetching.ClassMethods);
+    include(this, Fetching);
+
     for (const name of this.ATTRIBUTES) rbDeclareIvar(this, `@${name}`, `_${name}`);
 
     this.beforeValidation(":sanitizeFields");

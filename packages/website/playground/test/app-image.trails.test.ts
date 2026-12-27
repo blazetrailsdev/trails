@@ -103,26 +103,79 @@ describe("fetchImage", () => {
     expect(fetched).toHaveBeenCalledTimes(1);
   });
 
-  it("starts the SQLite worker again when the browser drops its script", async () => {
-    let started = 0;
+  function stubDroppedScripts(drops: number, message?: string) {
+    const workers: unknown[] = [];
     class DroppedWorker {
       onmessage: ((event: { data: unknown }) => void) | null = null;
       onerror: ((event: Event) => void) | null = null;
       terminate = vi.fn();
-      attempt = ++started;
+      attempt = workers.push(this);
       postMessage({ id }: { id: number }) {
         queueMicrotask(() =>
-          this.attempt < 3 ? this.onerror!(new Event("error")) : this.onmessage!({ data: { id } }),
+          this.attempt <= drops
+            ? this.onerror!(Object.assign(new Event("error"), { message }))
+            : this.onmessage!({ data: { id } }),
         );
       }
     }
     vi.stubGlobal("Worker", DroppedWorker);
     vi.stubGlobal("navigator", { storage: { getDirectory: async () => ({}) } });
     vi.stubGlobal("addEventListener", vi.fn());
+    return workers;
+  }
+
+  it("starts the SQLite worker again when the browser drops its script", async () => {
+    const workers = stubDroppedScripts(2);
     const opened = openSqlite("blog", url, true, null, { blog: "Blog" });
     await vi.runAllTimersAsync();
     expect((await opened).storage).toBe("opfs");
-    expect(started).toBe(3);
+    expect(workers.length).toBe(3);
+  });
+
+  it.each([
+    [undefined, "the SQLite worker did not load"],
+    ["NetworkError", "the SQLite worker did not load: NetworkError"],
+  ])(
+    "stops openSqlite when the worker's script stays dropped, message %s",
+    async (message, text) => {
+      stubFetch(new Response(new Uint8Array([1, 2, 3])));
+      const workers = stubDroppedScripts(3, message);
+      const opened = expect(openSqlite("blog", url, true, null, { blog: "Blog" })).rejects.toThrow(
+        text,
+      );
+      await vi.runAllTimersAsync();
+      await opened;
+      expect(workers.length).toBe(3);
+    },
+  );
+
+  it("runs on the starter database when another tab holds the app's and does not answer", async () => {
+    vi.doMock("@blazetrails/browser-runtime/expo-sqlite-memory.ts", () => ({
+      seedDatabase: vi.fn(),
+    }));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    stubFetch(new Response(new Uint8Array([1, 2, 3])));
+    let started = 0;
+    class RefusedWorker {
+      onmessage: ((event: { data: unknown }) => void) | null = null;
+      terminate = vi.fn();
+      attempt = ++started;
+      postMessage({ id }: { id: number }) {
+        const error = "Access Handles cannot be created if there is another open Access Handle";
+        queueMicrotask(() => this.onmessage!({ data: { id, error } }));
+      }
+    }
+    vi.stubGlobal("Worker", RefusedWorker);
+    vi.stubGlobal("navigator", { storage: { getDirectory: async () => ({}) } });
+    try {
+      const opened = openSqlite("blog", url, true, null, { blog: "Blog" });
+      await vi.runAllTimersAsync();
+      expect((await opened).storage).toBe("starter");
+      expect(started).toBe(1);
+    } finally {
+      warn.mockRestore();
+      vi.doUnmock("@blazetrails/browser-runtime/expo-sqlite-memory.ts");
+    }
   });
 
   function stubDroppedImports(drops: number) {
