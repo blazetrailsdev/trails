@@ -7,7 +7,11 @@ export function limitTagJs(this: Pagy & NumericHelpers, options: Options = {}): 
     id = null,
     itemName = null,
     clientLimit = this._options.clientLimit,
-  } = options as { id?: string | null; itemName?: string | null; clientLimit?: unknown };
+  } = options as {
+    id?: string | false | null;
+    itemName?: string | false | null;
+    clientLimit?: unknown;
+  };
   if (clientLimit == null || clientLimit === false) {
     throw new OptionError(this, "clientLimit", "to be truthy", clientLimit);
   }
@@ -19,7 +23,7 @@ export function limitTagJs(this: Pagy & NumericHelpers, options: Options = {}): 
     limit: TopLevel.Pagy!.LIMIT_TOKEN as never,
   });
 
-  return `<span${id != null && (id as unknown) !== false ? ` id="${id}"` : ""} class="pagy limit-tag-js" ${this.dataPagyAttribute(
+  return `<span${id != null && id !== false ? ` id="${id}"` : ""} class="pagy limit-tag-js" ${this.dataPagyAttribute(
     "ltj",
     this._from,
     urlToken,
@@ -27,7 +31,7 @@ export function limitTagJs(this: Pagy & NumericHelpers, options: Options = {}): 
     TopLevel.Pagy!.LIMIT_TOKEN,
   )}><label>${TopLevel.Pagy!.I18n.translate("pagy.limit_tag_js", {
     item_name:
-      itemName != null && (itemName as unknown) !== false
+      itemName != null && itemName !== false
         ? itemName
         : TopLevel.Pagy!.I18n.translate("pagy.item_name", { count: this._limit }),
     limit_input: limitInput,

@@ -56,10 +56,10 @@ export function wrapSeriesNavJs(
     ariaLabel = null,
     ...rest
   } = options as Options & {
-    id?: string | null;
-    ariaLabel?: string | null;
+    id?: string | false | null;
+    ariaLabel?: string | false | null;
   };
-  return `<nav${id != null && (id as unknown) !== false ? ` id="${id}"` : ""} class="${navClasses}" ${this.navAriaLabelAttribute({ ariaLabel })} ${(() => {
+  return `<nav${id != null && id !== false ? ` id="${id}"` : ""} class="${navClasses}" ${this.navAriaLabelAttribute({ ariaLabel })} ${(() => {
     const data: unknown[] = [
       "snj",
       Object.values(tokens),

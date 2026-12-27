@@ -35,7 +35,7 @@ describe("Pagy helpers read a false argument as unset", () => {
   it("a_lambda renders no attribute for false and one for an empty string", () => {
     const a = new PagyClass().aLambda();
 
-    expect(a(3, "3", { classes: FALSE, ariaLabel: FALSE })).toBe(
+    expect(a(3, "3", { classes: false, ariaLabel: false })).toBe(
       '<a href="/pets?page=3&amp;q=undefined">3</a>',
     );
     expect(a(3, "3", { classes: "", ariaLabel: "" })).toBe(
@@ -46,7 +46,7 @@ describe("Pagy helpers read a false argument as unset", () => {
   it("a_lambda reads false classes and counts as unset in a calendar", () => {
     const counts = [0, 5] as never;
 
-    expect(new CalendarPagy({ options: { counts } }).aLambda()(1, "1", { classes: FALSE })).toMatch(
+    expect(new CalendarPagy({ options: { counts } }).aLambda()(1, "1", { classes: false })).toMatch(
       / class="empty-page"/,
     );
     expect(new CalendarPagy({ options: { counts } }).aLambda()(1, "1", { classes: "" })).toMatch(
@@ -83,13 +83,13 @@ describe("Pagy helpers read a false argument as unset", () => {
     (helper) => {
       const options = { id: "my-nav", q: "cat" };
 
-      expect(new PagyClass()[helper](FALSE, options)).toBe(new PagyClass()[helper](options));
+      expect(new PagyClass()[helper](false, options)).toBe(new PagyClass()[helper](options));
     },
   );
 
   it.each(["previousTag", "nextTag"] as const)("%s keeps the options after a false a", (helper) => {
     const options = { text: "Go", q: "cat" };
-    const tag = new PagyClass()[helper](FALSE, options);
+    const tag = new PagyClass()[helper](false, options);
 
     expect(tag).toBe(new PagyClass()[helper](options));
     expect(tag).toMatch(/q=cat".*>Go</);
