@@ -55,7 +55,7 @@ export class Application extends Trails.Application {
       "cvv",
       "cvc",
     );
-    if (!Trails.env.isProduction()) {
+    if (["development", "test", "playground"].includes(String(Trails.env))) {
       Object.assign(this.config.activeRecord.encryption, EXAMPLE_ENCRYPTION_KEYS);
     }
     this.config.generators().systemTests = null;

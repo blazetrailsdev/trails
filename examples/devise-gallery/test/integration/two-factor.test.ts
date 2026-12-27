@@ -125,11 +125,11 @@ describe("TwoFactorTest", () => {
 
     await t.delete("/two-factor", { params: { otpAttempt: await wrongCode() } });
     expect(await page.flash("alert")).toContain("still on");
-    expect((await account()).failed_attempts).toBe(1);
+    expect((await account()).failed_attempts).toBe(2);
 
     await t.delete("/two-factor", { params: { otpAttempt: unused } });
     expect(await page.flash("notice")).toBe("Two-factor is off.");
-    expect((await account()).otp_secret).toBeNull();
+    expect(await account()).toMatchObject({ otp_secret: null, failed_attempts: 0 });
     await signOut();
     expect(await signIn()).toBe("signed in");
     await signOut();
@@ -180,12 +180,37 @@ describe("TwoFactorTest", () => {
     expect(await signIn(unused)).toBe("Your account is locked.");
   });
 
-  it("lets in a right code one failure short of the lock", async () => {
-    const { unused } = await turnOn();
-    await signOut();
-    await (await account()).updateBang({ failed_attempts: TwoFactorUser.maximumAttempts - 1 });
-    expect(await signIn(unused)).toBe("signed in");
-    expect((await account()).failed_attempts).toBe(0);
+  it("takes a right code of either kind on the last try, after a wrong turn-off too", async () => {
+    const { unused, backupCodes } = await turnOn();
+    for (const code of [unused, backupCodes[0]]) {
+      await t.delete("/two-factor", { params: { otpAttempt: await wrongCode() } });
+      await signOut();
+      for (let i = 0; i < 3; i++) await signIn(await wrongCode());
+      expect((await account()).failed_attempts).toBe(TwoFactorUser.maximumAttempts - 2);
+      expect(await signIn(code)).toBe("signed in");
+      expect((await account()).failed_attempts).toBe(0);
+    }
+  });
+
+  it("locks the account after five wrong tries to turn two-factor off", async () => {
+    await turnOn();
+    for (let i = 0; i < TwoFactorUser.maximumAttempts / 2; i++) {
+      await t.delete("/two-factor", { params: { otpAttempt: await wrongCode() } });
+    }
+    expect((await account()).isAccessLocked()).toBe(true);
+    await t.get("/two-factor");
+    expect(page.accounts()).toEqual([]);
+  });
+
+  it("does not turn two-factor off, or count a failure, before it is on", async () => {
+    await signUp();
+    await t.post("/two-factor");
+    const { otp_secret } = await account();
+    for (const code of [await wrongCode(), (await codes())[0]]) {
+      await t.delete("/two-factor", { params: { otpAttempt: code } });
+      expect(await page.flash("alert")).toBe("Two-factor is already off.");
+    }
+    expect(await account()).toMatchObject({ otp_secret, failed_attempts: 0 });
   });
 
   it("covers the gem's warnings, and encrypts the secret", async () => {

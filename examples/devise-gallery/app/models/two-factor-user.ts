@@ -9,6 +9,7 @@ export class TwoFactorUser extends ApplicationRecord {
 
   declare generateOtpBackupCodesBang: () => string[];
   declare invalidateOtpBackupCodeBang: (code: string) => Promise<boolean>;
+  declare isAccessLocked: () => boolean;
   declare isValidForAuthentication: (block: () => unknown) => Promise<boolean>;
   declare otp: TwoFactorAuthenticatable["otp"];
   declare otpProvisioningUri: TwoFactorAuthenticatable["otpProvisioningUri"];

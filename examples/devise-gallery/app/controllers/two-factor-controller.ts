@@ -45,15 +45,18 @@ export class TwoFactorController extends ApplicationController {
     await this.render({ action: "update", layout: "application" });
   }
 
-  /** Asks for a code, and counts a wrong one as `lockable` counts a failed sign-in. */
+  /** Asks for a code. A wrong one counts twice toward the lock, once per module, as at sign-in. */
   async destroy(): Promise<void> {
     const user = (await this.currentTwoFactorUser())!;
+    if (!user.otp_required_for_login) {
+      await this.redirectTo(this.twoFactorUserRootPath(), { alert: "Two-factor is already off." });
+      return;
+    }
+
     const code = this.otpAttempt();
-    const isValid = await user.isValidForAuthentication(
-      async () =>
-        (await user.validateAndConsumeOtpBang(code)) ||
-        (await user.invalidateOtpBackupCodeBang(code)),
-    );
+    const isValid =
+      (await user.isValidForAuthentication(() => user.invalidateOtpBackupCodeBang(code))) ||
+      (await user.isValidForAuthentication(() => user.validateAndConsumeOtpBang(code)));
     if (!isValid) {
       await this.redirectTo(this.twoFactorUserRootPath(), {
         alert: "That code is wrong or used, so two-factor is still on.",
@@ -65,6 +68,7 @@ export class TwoFactorController extends ApplicationController {
       otp_required_for_login: false,
       otp_secret: null,
       otp_backup_codes: null,
+      failed_attempts: 0,
     });
     await this.redirectTo(this.twoFactorUserRootPath(), { notice: "Two-factor is off." });
   }

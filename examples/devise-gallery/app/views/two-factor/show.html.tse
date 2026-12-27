@@ -28,7 +28,7 @@
     </li>
     <li>
       <strong>Limit guessing.</strong> This account locks after repeated failures. The gem tries both
-      modules, so one wrong sign-in counts twice: <%= TwoFactorUser.maximumAttempts %> means
+      modules, so one wrong code or password counts twice: <%= TwoFactorUser.maximumAttempts %> means
       <%= TwoFactorUser.maximumAttempts / 2 %> tries.
     </li>
     <li>

@@ -5,9 +5,8 @@ import "@blazetrails/devise/orm/active-record";
 
 Devise.setup((config) => {
   config.warden((manager) => {
-    manager
-      .defaultStrategies({ scope: "two_factor_user" })
-      .unshift("twoFactorAuthenticatable", "twoFactorBackupable");
+    manager.defaultStrategies({ scope: "two_factor_user" }).unshift("twoFactorAuthenticatable");
+    manager.defaultStrategies({ scope: "two_factor_user" }).unshift("twoFactorBackupable");
   });
 
   config.mailerSender = "Devise gallery <gallery@example.com>";

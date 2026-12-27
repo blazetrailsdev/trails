@@ -133,7 +133,9 @@ so `TwoFactorController` supplies them:
 - **Other ways in skip the code**, such as a magic link, OmniAuth or "Remember me". The model has none
   of them. It sets `signInAfterResetPassword` to false, since a password reset would skip it too.
 - **One message for a wrong password and a wrong code**, in `config/locales/two-factor-users.en.ts`.
-- **Five wrong sign-ins lock the account.** The gem counts each one twice, so `maximumAttempts` is 10.
+- **Five wrong tries lock the account**, at sign-in or turning two-factor off. The gem tries both modules,
+  so each counts twice, and `maximumAttempts` is 10. Keep the count even: from 9, the module that
+  does not match would lock the account before the right code is accepted.
 - **The log hides the code**, because `config/application.ts` lists `otp` in `filterParameters`.
 
 "Show my code" stands in for an authenticator app. It works while signed out, for the last account
@@ -158,7 +160,7 @@ holds only the settings that differ from the defaults, so it is much shorter tha
 
 | Setting                          | Why the app changes it                                                                     |
 | -------------------------------- | ------------------------------------------------------------------------------------------ |
-| `warden`                         | Tries an authenticator's code first, then a backup code                                    |
+| `warden`                         | Adds the two strategies that ask for a code, as the gem's README does                      |
 | `mailerSender`                   | Devise has no default sender, and its messages need one                                    |
 | `mailer`                         | Devise's own mailer cannot send magic links; this one extends it, so it sends the rest too |
 | `stretches`                      | Tests and the playground hash cheaply: a browser tab does it in JavaScript                 |
