@@ -124,7 +124,10 @@ export class Keyset extends Pagy {
     this.assignOptions(options);
     this.assignAndCheck({ limit: 1 });
     this._set = set as KeysetSet;
-    this._keyset = (this._options.keyset as KeysetMap) ?? this.extractKeyset();
+    this._keyset =
+      this._options.keyset != null && this._options.keyset !== false
+        ? (this._options.keyset as KeysetMap)
+        : this.extractKeyset();
     if (Object.keys(this._keyset).length === 0) {
       throw new InternalError("the set must be ordered");
     }
