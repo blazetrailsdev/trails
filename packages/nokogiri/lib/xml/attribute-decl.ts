@@ -46,6 +46,8 @@ rbModUndefMethod(
   "content",
   "namespace",
   "namespaceDefinitions",
+  "line",
+  "line=",
 );
 
 XML.AttributeDecl = AttributeDecl;

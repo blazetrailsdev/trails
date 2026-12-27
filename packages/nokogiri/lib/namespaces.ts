@@ -58,6 +58,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
 } & Omit<
     typeof import("libxml2-wasm/lib/libxml2.mjs"),
     | "XmlDocStruct"
+    | "XmlAttrStruct"
     | "XmlErrorStruct"
     | "XmlNodeStruct"
     | "XmlNsStruct"
@@ -71,10 +72,12 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "htmlReadMemory"
     | "htmlTagLookup"
     | "xmlAddDocEntity"
+    | "xmlAddIDSafe"
     | "xmlCreateFileParserCtxt"
     | "xmlCreateIntSubset"
     | "xmlCreateMemoryParserCtxt"
     | "xmlCreatePushParserCtxt"
+    | "xmlDictLookup"
     | "xmlEncodeEntitiesReentrant"
     | "xmlEncodeSpecialChars"
     | "xmlGetNoNsProp"
@@ -87,6 +90,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlNodeSetName"
     | "xmlReadIO"
     | "xmlSplitQName2"
+    | "xmlSplitQName3"
     | "xmlStrdup"
     | "xmlParseCharEncoding"
     | "xmlParseChunk"
@@ -159,7 +163,10 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     xmlGetProp(node: number, name: string): string | null;
     xmlNodeSetName(node: number, name: string | null): void;
     xmlSplitQName2(name: string): [name: string | null, prefix: string | null];
+    xmlSplitQName3(name: string): [localName: string | null, len: number];
     xmlStrdup(cur: string): number;
+    xmlAddIDSafe(attr: number, value: string): number;
+    xmlDictLookup(dict: number, name: string, len: number): number;
     xmlNewDoc(version: string): number;
     xmlNewDocPI(doc: number, name: string, content: string): number;
     xmlNewDtd(
@@ -193,11 +200,16 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     ): void;
     XmlTreeCommonStruct: typeof import("libxml2-wasm/lib/libxml2.mjs").XmlTreeCommonStruct & {
       cName(ptr: number): number;
+      setType(ptr: number, type: number): void;
+      setName(ptr: number, name: number): void;
       setChildren(ptr: number, children: number): void;
+      setLast(ptr: number, last: number): void;
       setParent(ptr: number, parent: number): void;
       setNext(ptr: number, next: number): void;
       setPrev(ptr: number, prev: number): void;
+      setDoc(ptr: number, doc: number): void;
     };
+    XmlAttrStruct: { size: number; setNs(ptr: number, ns: number): void };
     XmlAttributeStruct: {
       atype(ptr: number): number;
       defaultValue(ptr: number): number;
@@ -218,16 +230,19 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
       encoding(ptr: number): number;
       setEncoding(ptr: number, encoding: number): void;
       URL(ptr: number): number;
+      dict(ptr: number): number;
     };
     XmlNodeStruct: typeof import("libxml2-wasm/lib/libxml2.mjs").XmlNodeStruct & {
       setContent(ptr: number, content: number): void;
       setNamespace(ptr: number, ns: number): void;
+      setProperties(ptr: number, properties: number): void;
       setNsDef(ptr: number, ns: number): void;
+      setPsvi(ptr: number, psvi: number): void;
+      setLine(ptr: number, line: number): void;
     };
     XmlNsStruct: typeof import("libxml2-wasm/lib/libxml2.mjs").XmlNsStruct & {
       setNext(ptr: number, next: number): void;
       href_(ptr: number): number;
-      setHref(ptr: number, href: number): void;
       prefix_(ptr: number): number;
       setPrefix(ptr: number, prefix: number): void;
     };

@@ -234,12 +234,6 @@ function xmlGetProp(node: number, name: string): string | null {
   return takeCString(withCStrings((cName) => cFunctions.xmlGetProp(node, cName), name));
 }
 
-function xmlNewNs(node: number, href: string, prefix?: string): number {
-  const cur = cFunctions.xmlNewNs(node, href, prefix);
-  if (cur && href === "") XmlNsStruct.setHref(cur, xmlStrdup(href));
-  return cur;
-}
-
 function xmlNodeSetName(node: number, name: string | null): void {
   withCStrings((cName) => (cFunctions.xmlNodeSetName(node, cName), 0), name);
 }
@@ -254,18 +248,37 @@ function xmlSplitQName2(name: string): [name: string | null, prefix: string | nu
   }
 }
 
+function xmlSplitQName3(name: string): [localName: string | null, len: number] {
+  const buf = allocCStringArray([name]);
+  try {
+    const cName = getValue(buf, "*");
+    const localName = cFunctions.xmlSplitQName3(cName, buf + 4);
+    if (!localName) return [null, 0];
+    const prefix = cFunctions.UTF8ToString(cName, getValue(buf + 4, "i32"));
+    return [cFunctions.UTF8ToString(localName), prefix.length];
+  } finally {
+    free(buf);
+  }
+}
+
+function xmlAddIDSafe(attr: number, value: string): number {
+  return withCStrings((cValue) => cFunctions.xmlAddIDSafe(attr, cValue), value);
+}
+
+function xmlDictLookup(dict: number, name: string, len: number): number {
+  return withCStrings((cName) => cFunctions.xmlDictLookup(dict, cName, len), name);
+}
+
+/** @perf 1.1x — PERMANENT */
 function xmlStrdup(cur: string): number {
-  return withCStrings(cFunctions.xmlStrdup, cur);
+  const size = cFunctions.lengthBytesUTF8(cur) + 1;
+  const ret = cFunctions.malloc(size);
+  if (ret) cFunctions.stringToUTF8(cur, ret, size);
+  return ret;
 }
 
 function xmlNewDoc(version: string): number {
   return withCStrings(cFunctions.xmlNewDoc, version);
-}
-
-function xmlNewDocComment(doc: number, content: string): number {
-  const cur = cFunctions.xmlNewDocComment(doc, content);
-  if (content === "") XmlNodeStruct.setContent(cur, xmlStrdup(content));
-  return cur;
 }
 
 function xmlNewDtd(
@@ -446,22 +459,34 @@ const HtmlElemDescStruct: LibXml2["HtmlElemDescStruct"] = {
 const XmlTreeCommonStruct = {
   ...cFunctions.XmlTreeCommonStruct,
   cName: (ptr: number): number => getValue(ptr + 8, "*"),
+  setType: (ptr: number, type: number): void => setValue(ptr + 4, type, "i32"),
+  setName: (ptr: number, name: number): void => setValue(ptr + 8, name, "*"),
   setChildren: (ptr: number, children: number): void => setValue(ptr + 12, children, "*"),
+  setLast: (ptr: number, last: number): void => setValue(ptr + 16, last, "*"),
   setParent: (ptr: number, parent: number): void => setValue(ptr + 20, parent, "*"),
   setNext: (ptr: number, next: number): void => setValue(ptr + 24, next, "*"),
   setPrev: (ptr: number, prev: number): void => setValue(ptr + 28, prev, "*"),
+  setDoc: (ptr: number, doc: number): void => setValue(ptr + 32, doc, "*"),
+};
+
+const XmlAttrStruct = {
+  size: 52,
+  setNs: (ptr: number, ns: number): void => setValue(ptr + 36, ns, "*"),
 };
 
 class XmlNodeStruct extends cFunctions.XmlNodeStruct {
   static setContent = (ptr: number, content: number): void => setValue(ptr + 40, content, "*");
   static setNamespace = (ptr: number, ns: number): void => setValue(ptr + 36, ns, "*");
+  static setProperties = (ptr: number, properties: number): void =>
+    setValue(ptr + 44, properties, "*");
   static setNsDef = (ptr: number, ns: number): void => setValue(ptr + 48, ns, "*");
+  static setPsvi = (ptr: number, psvi: number): void => setValue(ptr + 52, psvi, "*");
+  static setLine = (ptr: number, line: number): void => setValue(ptr + 56, line, "i16");
 }
 
 class XmlNsStruct extends cFunctions.XmlNsStruct {
   static setNext = (ptr: number, next: number): void => setValue(ptr, next, "*");
   static href_ = (ptr: number): number => getValue(ptr + 8, "*");
-  static setHref = (ptr: number, href: number): void => setValue(ptr + 8, href, "*");
   static prefix_ = (ptr: number): number => getValue(ptr + 12, "*");
   static setPrefix = (ptr: number, prefix: number): void => setValue(ptr + 12, prefix, "*");
 }
@@ -529,6 +554,7 @@ const XmlDocStruct = {
   encoding: (ptr: number): number => getValue(ptr + 60, "*"),
   setEncoding: (ptr: number, encoding: number): void => setValue(ptr + 60, encoding, "*"),
   URL: (ptr: number): number => getValue(ptr + 72, "*"),
+  dict: (ptr: number): number => getValue(ptr + 80, "*"),
 };
 
 const XmlErrorStruct: Record<string, (ptr: number) => number> = {
@@ -560,6 +586,7 @@ Nokogiri.LibXml2 = {
   localInputFiles,
   preloadInputFile,
   HtmlElemDescStruct,
+  XmlAttrStruct,
   XmlAttributeStruct,
   XmlDocStruct,
   XmlDtdStruct,
@@ -582,10 +609,12 @@ Nokogiri.LibXml2 = {
   htmlReadMemory,
   htmlTagLookup,
   xmlAddDocEntity,
+  xmlAddIDSafe,
   xmlCreateFileParserCtxt,
   xmlCreateIntSubset,
   xmlCreateMemoryParserCtxt,
   xmlCreatePushParserCtxt,
+  xmlDictLookup,
   xmlEncodeEntitiesReentrant,
   xmlEncodeSpecialChars,
   xmlGetNoNsProp,
@@ -594,16 +623,15 @@ Nokogiri.LibXml2 = {
   xmlFreeDoc,
   xmlHashScan,
   xmlNewDoc,
-  xmlNewDocComment,
   xmlNewDocPI,
   xmlNewDtd,
-  xmlNewNs,
   xmlNodeSetName,
   xmlParseCharEncoding,
   xmlParseChunk,
   xmlParseInNodeContext,
   xmlReadIO,
   xmlSplitQName2,
+  xmlSplitQName3,
   xmlStrdup,
   xmlSwitchEncodingName,
 } as LibXml2;

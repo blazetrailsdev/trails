@@ -16,6 +16,7 @@ call and upstream does not export:
 - `htmlReadMemory`
 - `htmlTagLookup`
 - `xmlAddDocEntity`
+- `xmlAddIDSafe`
 - `xmlBuildURI`
 - `xmlCopyDoc`
 - `xmlCopyNode`
@@ -27,16 +28,20 @@ call and upstream does not export:
 - `xmlCtxtGetLastError`
 - `xmlCtxtGetOptions`
 - `xmlCtxtSetOptions`
+- `xmlDictLookup`
 - `xmlDocCopyNode`
 - `xmlEncodeEntitiesReentrant`
 - `xmlEncodeSpecialChars`
 - `xmlFreeNs`
+- `xmlFreeProp`
 - `xmlFreePropList`
+- `xmlGetLineNo`
 - `xmlGetNoNsProp`
 - `xmlGetNsProp`
 - `xmlGetProp`
 - `xmlHashScan`
 - `xmlIsBlankNode`
+- `xmlIsID`
 - `xmlNewDocFragment`
 - `xmlNewDocPI`
 - `xmlNewDtd`
@@ -65,6 +70,7 @@ call and upstream does not export:
 - `xmlSAX2UnparsedEntityDecl`
 - `xmlSetStructuredErrorFunc`
 - `xmlSplitQName2`
+- `xmlSplitQName3`
 - `xmlStrdup`
 - `__xmlStructuredError`
 - `__xmlStructuredErrorContext`
@@ -73,11 +79,12 @@ call and upstream does not export:
 - `xmlXIncludeProcessTreeFlags`
 - `xmlXIncludeSetFlags`
 - `xmlXPathCmpNodes`
-- `malloc`, `getValue`, `setValue`, `UTF8ToString`, `heapU8`
+- `malloc`, `getValue`, `setValue`, `UTF8ToString`, `lengthBytesUTF8`, `stringToUTF8`, `heapU8`
 
 Those packages depend on it under the name `libxml2-wasm`, so
 `libxml2-wasm/lib/*` imports resolve here. Apart from the added exports it is
-upstream's JavaScript API.
+upstream's JavaScript API, except that `""` reaches libxml2 as an empty C string
+and not as `NULL`.
 
 `wasm/build.sh` rebuilds `wasm/libxml2raw.mjs` from pinned sources in Docker:
 the libxml2-wasm and libxml2 commits, and the emsdk image digest.

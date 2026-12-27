@@ -1,4 +1,5 @@
 import type { XmlAttribute as LibXmlAttribute } from "libxml2-wasm";
+import { rbModUndefMethod } from "@blazetrails/ruby-compat/object";
 import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { Nokogiri, XML } from "../namespaces.js";
 import { Node, nodeCaches, nokoXmlDocumentPinNode } from "./node.js";
@@ -75,5 +76,7 @@ export class Attr extends Node {
     return ["name", "namespace", "value"];
   }
 }
+
+rbModUndefMethod(Attr, "line=");
 
 XML.Attr = Attr;

@@ -599,7 +599,9 @@ rbModUndefMethod(
   "addNamespaceDefinition",
   "attributes",
   "namespaceDefinitions",
+  "line",
   "addNamespace",
+  "line=",
 );
 
 include(Document, Searchable);

@@ -13,7 +13,7 @@ import {
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { rbBuiltinClassName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
-import { HTML5, Nokogiri } from "./namespaces.js";
+import { HTML5, Nokogiri, XML } from "./namespaces.js";
 import { SyntaxError } from "./xml/syntax-error.js";
 
 import type { Document } from "./html5/document.js";
@@ -40,6 +40,7 @@ function lookupNamespace(node: Node, requireKnownNs: boolean): html.NS | null {
 
 type GumboNode = DefaultTreeAdapterMap["node"];
 type GumboParent = DefaultTreeAdapterMap["parentNode"];
+type StartPos = { startLine: number };
 
 const CDATA_NODE_NAME = "#cdata-section";
 
@@ -67,10 +68,82 @@ function lookupOrAddNs(doc: number, root: number, href: string, prefix: string):
   return libxml.xmlNewNs(root, href, prefix);
 }
 
-/**
- * @missingRailsCall set_line — CONVERGEABLE nokogiri-xml-node-line-and-line-setter
- * @missingRailsCall append_property — CONVERGEABLE nokogiri-gumbo-append-property
- */
+function setLine(node: number, line: number): void {
+  if (line < 65535) {
+    Nokogiri.LibXml2!.XmlNodeStruct.setLine(node, line);
+  }
+}
+
+function appendProperty(
+  node: number,
+  ns: number,
+  name: string,
+  value: string | null,
+  lastProp: number,
+): number {
+  const libxml = Nokogiri.LibXml2!;
+  const { XmlTreeCommonStruct, XmlAttrStruct, XmlNodeStruct, XmlDocStruct } = libxml;
+  const cur = libxml.malloc(XmlAttrStruct.size);
+  if (!cur) {
+    return 0;
+  }
+  libxml.heapU8().fill(0, cur, cur + XmlAttrStruct.size);
+  XmlTreeCommonStruct.setType(cur, XML.Node.ATTRIBUTE_NODE);
+  XmlTreeCommonStruct.setParent(cur, node);
+  const doc = XmlTreeCommonStruct.doc(node);
+  XmlTreeCommonStruct.setDoc(cur, doc);
+  XmlAttrStruct.setNs(cur, ns);
+
+  error: {
+    const cName =
+      doc && XmlDocStruct.dict(doc)
+        ? libxml.xmlDictLookup(XmlDocStruct.dict(doc), name, -1)
+        : libxml.xmlStrdup(name);
+    XmlTreeCommonStruct.setName(cur, cName);
+    if (!cName) {
+      break error;
+    }
+
+    if (value !== null) {
+      const children = libxml.xmlNewDocText(doc, value);
+      XmlTreeCommonStruct.setChildren(cur, children);
+      if (!children) {
+        break error;
+      }
+      XmlTreeCommonStruct.setLast(cur, 0);
+      let tmp = children;
+      while (tmp) {
+        XmlTreeCommonStruct.setParent(tmp, cur);
+        if (!XmlTreeCommonStruct.next(tmp)) {
+          XmlTreeCommonStruct.setLast(cur, tmp);
+        }
+        tmp = XmlTreeCommonStruct.next(tmp);
+      }
+
+      if (doc) {
+        const res = libxml.xmlIsID(doc, node, cur);
+        if (res < 0) {
+          break error;
+        }
+        if (res === 1 && libxml.xmlAddIDSafe(cur, value) < 0) {
+          break error;
+        }
+      }
+    }
+
+    if (!XmlNodeStruct.properties(node)) {
+      XmlNodeStruct.setProperties(node, cur);
+    } else {
+      XmlTreeCommonStruct.setNext(lastProp, cur);
+      XmlTreeCommonStruct.setPrev(cur, lastProp);
+    }
+
+    return cur;
+  }
+  libxml.xmlFreeProp(cur);
+  return 0;
+}
+
 function buildTree(doc: number, xmlOutputNode: number, gumboNode: GumboNode): void {
   const libxml = Nokogiri.LibXml2!;
   const parents: [gumboNode: GumboNode, childIndex: number][] = [];
@@ -89,16 +162,24 @@ function buildTree(doc: number, xmlOutputNode: number, gumboNode: GumboNode): vo
       if (xmlNode === xmlOutputNode) xmlRoot = 0;
       continue;
     }
-    const gumboChild = children[childIndex++];
+    const gumboChild = children[childIndex++] as GumboNode & StartPos;
+    let xmlChild: number;
 
     if (defaultTreeAdapter.isTextNode(gumboChild)) {
-      libxml.xmlAddChild(xmlNode, libxml.xmlNewDocText(doc, gumboChild.value));
+      xmlChild = libxml.xmlNewDocText(doc, gumboChild.value);
+      setLine(xmlChild, gumboChild.startLine);
+      libxml.xmlAddChild(xmlNode, xmlChild);
     } else if (isCdataNode(gumboChild)) {
-      libxml.xmlAddChild(xmlNode, libxml.xmlNewCDataBlock(doc, gumboChild.value));
+      xmlChild = libxml.xmlNewCDataBlock(doc, gumboChild.value);
+      setLine(xmlChild, gumboChild.startLine);
+      libxml.xmlAddChild(xmlNode, xmlChild);
     } else if (defaultTreeAdapter.isCommentNode(gumboChild)) {
-      libxml.xmlAddChild(xmlNode, libxml.xmlNewDocComment(doc, gumboChild.data));
+      xmlChild = libxml.xmlNewDocComment(doc, gumboChild.data);
+      setLine(xmlChild, gumboChild.startLine);
+      libxml.xmlAddChild(xmlNode, xmlChild);
     } else if (defaultTreeAdapter.isElementNode(gumboChild)) {
-      const xmlChild = libxml.xmlNewDocNode(doc, 0, gumboChild.tagName);
+      xmlChild = libxml.xmlNewDocNode(doc, 0, gumboChild.tagName);
+      setLine(xmlChild, gumboChild.startLine);
       if (!xmlRoot) xmlRoot = xmlChild;
       let ns = 0;
       switch (gumboChild.namespaceURI) {
@@ -112,6 +193,7 @@ function buildTree(doc: number, xmlOutputNode: number, gumboNode: GumboNode): vo
       if (ns) libxml.xmlSetNs(xmlChild, ns);
       libxml.xmlAddChild(xmlNode, xmlChild);
 
+      let lastProp = 0;
       for (const attr of gumboChild.attrs) {
         switch (attr.namespace) {
           case html.NS.XLINK:
@@ -127,7 +209,7 @@ function buildTree(doc: number, xmlOutputNode: number, gumboNode: GumboNode): vo
             ns = 0;
         }
 
-        libxml.xmlSetNsProp(xmlChild, ns, attr.name, attr.value);
+        lastProp = appendProperty(xmlChild, ns, attr.name, attr.value, lastProp);
       }
 
       parents.push([gumboNode, childIndex]);
@@ -190,9 +272,17 @@ const TokenizerState = {
   COMMENT_START: 42,
   CDATA_SECTION: 68,
   CHARACTER_REFERENCE: 71,
+  AMBIGUOUS_AMPERSAND: 72,
   DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED: 58,
   DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED: 64,
 } as const;
+
+const DECODING_MODE_LEGACY = 0;
+
+type EntityDecoder = {
+  startEntity(decodeMode: number): void;
+  write(input: string, offset: number): number;
+};
 
 type GumboError = {
   code: string;
@@ -549,6 +639,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       }
       leaveAttrName.call(this);
     };
+    this.watchPositions();
     this.watchCdataSections();
     this.watchTableScope();
     if (maxErrors === 0) return this;
@@ -557,9 +648,52 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     return this;
   }
 
+  /** @perf 1.1x — PERMANENT */
+  private watchPositions(): void {
+    const tokenizer = this.tokenizer as unknown as {
+      options: object;
+      currentToken: Token.Token | null;
+      currentLocation: { startOffset: number } | null;
+      getCurrentLocation(offset: number): { startOffset: number } | null;
+    };
+    const { preprocessor } = this.tokenizer;
+    tokenizer.options = { ...this.options, sourceCodeLocationInfo: true };
+    this.options.sourceCodeLocationInfo = false;
+    tokenizer.getCurrentLocation = (offset) =>
+      offset === 0 && tokenizer.currentToken !== null
+        ? null
+        : { startOffset: preprocessor.offset - offset };
+    tokenizer.currentLocation = tokenizer.getCurrentLocation(-1);
+  }
+
+  private startLine(): number {
+    return this.lineAt(this.token!.location!.startOffset);
+  }
+
+  override _createElement(
+    tagName: string,
+    namespaceURI: html.NS,
+    attrs: Token.Attribute[],
+    intendedParent: GumboParent,
+  ): DefaultTreeAdapterMap["element"] {
+    const element = super._createElement(tagName, namespaceURI, attrs, intendedParent);
+    const pos = attrs as Token.Attribute[] & Partial<StartPos>;
+    pos.startLine ??= this.token === null ? 0 : this.startLine();
+    (element as typeof element & Partial<StartPos>).startLine = pos.startLine;
+    return element;
+  }
+
+  override _appendCommentNode(token: Token.CommentToken, parent: GumboParent): void {
+    super._appendCommentNode(token, parent);
+    Object.assign(parent.childNodes.at(-1)!, { startLine: this.startLine() });
+  }
+
   private watchCdataSections(): void {
     const tokenizer = this.tokenizer as unknown as {
       state: number;
+      inForeignNode: boolean;
+      currentLocation: Token.Location | null;
+      getCurrentLocation(offset: number): Token.Location | null;
       _emitCurrentCharacterToken(nextLocation: null): void;
       _stateMarkupDeclarationOpen(cp: number): void;
       _stateCdataSectionEnd(cp: number): void;
@@ -567,10 +701,17 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     for (const name of ["_stateMarkupDeclarationOpen", "_stateCdataSectionEnd"] as const) {
       const state = tokenizer[name];
       tokenizer[name] = (cp) => {
+        const { inForeignNode } = tokenizer;
+        if (this.tokenizer.preprocessor.startsWith("[CDATA[", true)) {
+          tokenizer._emitCurrentCharacterToken(null);
+          tokenizer.inForeignNode = this.currentNotInHTML;
+        }
         state.call(tokenizer, cp);
+        tokenizer.inForeignNode = inForeignNode;
         const isInCdata = tokenizer.state >= TokenizerState.CDATA_SECTION;
         if (isInCdata === this.isInCdata) return;
         tokenizer._emitCurrentCharacterToken(null);
+        tokenizer.currentLocation = tokenizer.getCurrentLocation(-1);
         this.isInCdata = isInCdata;
       };
     }
@@ -794,6 +935,19 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     preprocessor.pos = pos;
   }
 
+  private readEndTagName(): void {
+    const { preprocessor } = this.tokenizer;
+    const name = /[A-Za-z]+/y;
+    name.lastIndex = preprocessor.offset;
+    if (!name.test(this.input)) return;
+    const { length } = this.tokenizerErrors;
+    this.readChar(name.lastIndex);
+    if (this.tokenizerErrors.length === length) return;
+    this.tokenizerErrors.at(-1)![2] =
+      this.charOffsets.get(this.tokenizer["currentCharacterToken"]!)!.length - 2;
+    (preprocessor as unknown as { lastErrOffset: number }).lastErrOffset = -1;
+  }
+
   private flushTokenizerErrors(token: Token.Token | null, index: number): void {
     const queue = this.tokenizerErrors;
     while (queue.length > 0 && (queue[0][1] !== token || queue[0][2] <= index)) {
@@ -840,6 +994,8 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       _stateCharacterReference(): void;
       _isCharacterReferenceInAttribute(): boolean;
       entityStartPos: number;
+      state: number;
+      entityDecoder: { constructor: new (emitCodePoint: () => void) => EntityDecoder };
       _extendRun(cp: number): void;
       _extendRunWith(text: string, cpOffset: number): void;
       _emitChars(ch: string, cpOffset?: number): void;
@@ -856,17 +1012,22 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
         }
       };
     }
-    let reconsumed = false;
+    let reconsumed = 0;
     const emitChars = tokenizer._emitChars;
-    tokenizer._emitChars = (ch, cpOffset) => {
-      reconsumed = ch.startsWith("<");
+    tokenizer._emitChars = (ch, cpOffset = 0) => {
+      reconsumed = -cpOffset;
       emitChars.call(tokenizer, ch, cpOffset);
+      if (ch === "</") this.readEndTagName();
+      if (ch === "<!") this.readChar();
       const err = this.inputStreamError;
-      if (reconsumed && err?.startOffset === this.tokenizer.preprocessor.offset) {
+      const next = this.tokenizer.preprocessor.offset + Number(ch === "<!");
+      if ((reconsumed > 0 || ch === "<!") && err?.startOffset === next) {
         const pending = this.tokenizer["currentCharacterToken"]!;
-        this.tokenizerErrors.push([err, pending, this.charOffsets.get(pending)!.length - 1]);
+        const index = this.charOffsets.get(pending)!.length - 1;
+        if (ch === "<!") this.tokenizerErrors.at(-1)![2] = index - 1;
+        this.tokenizerErrors.push([err, pending, index]);
       }
-      reconsumed = false;
+      reconsumed = 0;
     };
     const startCharacterReference = tokenizer._startCharacterReference;
     tokenizer._startCharacterReference = () => {
@@ -883,7 +1044,16 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
         lastErrOffset: number;
       };
       const failed = preprocessor.pos === tokenizer.entityStartPos;
-      if (failed && !tokenizer._isCharacterReferenceInAttribute()) preprocessor.lastErrOffset = -1;
+      if (!failed) return;
+      if (!tokenizer._isCharacterReferenceInAttribute()) preprocessor.lastErrOffset = -1;
+      else {
+        const start = this.tokenizer.preprocessor.offset + 1;
+        const decoder = new tokenizer.entityDecoder.constructor(() => {});
+        decoder.startEntity(DECODING_MODE_LEGACY);
+        if (/[0-9A-Za-z]/.test(this.input[start]) && decoder.write(this.input, start) <= 0) {
+          tokenizer.state = TokenizerState.AMBIGUOUS_AMPERSAND;
+        }
+      }
     };
     const append = (ch: string): void => {
       const token = this.tokenizer["currentCharacterToken"];
@@ -894,7 +1064,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       this.lexed = state === TokenizerState.CHARACTER_REFERENCE ? this.lexed + 1 : 1;
       for (const _ of ch) offsets.push(this.lexStart++);
       const offset = this.tokenizer.preprocessor.offset;
-      if (reconsumed) this.lexStart = offset;
+      if (reconsumed > 0) this.lexStart = offset - reconsumed + 1;
       else {
         const astral = this.input.codePointAt(offset)! > 0xffff;
         this.lexStart = offset + (astral || this.input.startsWith("\r\n", offset) ? 2 : 1);
@@ -969,6 +1139,12 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
 
   override _err(token: Token.Token, code: ErrorCodes): void {
     if (this.maxErrors === 0) return;
+    if (
+      token.type === Token.TokenType.NULL_CHARACTER &&
+      this.insertionMode === InsertionMode.IN_HEAD_NO_SCRIPT
+    ) {
+      return;
+    }
     const startOffset = "chars" in token ? this.charOffsets.get(token)![0] : this.tokenStart;
     this.addError({ code, startOffset } as ParserError, token);
   }
@@ -983,6 +1159,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
 
   override onEof(token: Token.EOFToken): void {
     this.handleToken(token);
+    token.location = this.tokenizer["currentToken"]?.location ?? token.location;
     if (this.insertionMode === InsertionMode.IN_FRAMESET) {
       if (this.openElements.currentTagId !== $.HTML) this.parserAddParseError(token);
     } else if (
@@ -1021,6 +1198,11 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
 
   override onWhitespaceCharacter(token: Token.CharacterToken): void {
     this.handleToken(token);
+    if (this.isInCdata && this.currentNotInHTML) return this.handleCdata(token);
+    if (this.skipNextNewLine && token.chars[0] === "\n") {
+      const location = token.location!;
+      location.startOffset += this.input.startsWith("\r\n", location.startOffset) ? 2 : 1;
+    }
     this.handleInTemplateTable();
     super.onWhitespaceCharacter(token);
   }
@@ -1037,16 +1219,32 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
         (inColumnGroup || TABLE_INSERTION_MODES.includes(this.insertionMode)) &&
         !TABLE_TEXT_NODE_TAGS.includes(stack.tagIDs[stack.stackTop - (inColumnGroup ? 1 : 0)]);
       if (this.tokenizer.inForeignNode) this.addCharacterErrors(token);
-      else if (AFTER_BODY_INSERTION_MODES.includes(this.insertionMode)) {
+      else if (
+        AFTER_BODY_INSERTION_MODES.includes(this.insertionMode) ||
+        this.insertionMode === InsertionMode.IN_HEAD_NO_SCRIPT
+      ) {
         this.addCharacterErrors(token, [2, 1]);
       } else this.addCharacterErrors(token, [anythingElseInTable ? 2 : 1]);
+    }
+    if (this.tokenizer.inForeignNode) {
+      this.skipNextNewLine = false;
+      token.chars = "\ufffd".repeat(token.chars.length);
+      this._insertCharacters(token);
+      return;
     }
     this.handleInTemplateTable();
     super.onNullCharacter(token);
   }
 
+  private handleCdata(token: Token.CharacterToken): void {
+    this.skipNextNewLine = false;
+    this._insertCharacters(token);
+    this.framesetOk = false;
+  }
+
   override onCharacter(token: Token.CharacterToken): void {
     this.handleToken(token);
+    if (this.isInCdata && this.currentNotInHTML) return this.handleCdata(token);
     if (!this.tokenizer.inForeignNode) {
       if (AFTER_BODY_INSERTION_MODES.includes(this.insertionMode)) {
         this.parserAddParseError(token);
@@ -1076,7 +1274,16 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   }
 
   override _insertCharacters(token: Token.CharacterToken): void {
-    if (this._shouldFosterParentOnInsertion()) return super._insertCharacters(token);
+    if (this._shouldFosterParentOnInsertion()) {
+      super._insertCharacters(token);
+      const { parent, beforeElement } = this._findFosterParentingLocation();
+      const { childNodes } = parent;
+      const end = beforeElement ? childNodes.lastIndexOf(beforeElement) : childNodes.length;
+      (childNodes[end - 1] as GumboNode & Partial<StartPos>).startLine ??= this.lineAt(
+        token.location!.startOffset,
+      );
+      return;
+    }
     const siblings = this.openElements.currentTmplContentOrNode.childNodes;
     const buffered = siblings.at(-1);
     const type = buffered && isCdataNode(buffered) ? CDATA_NODE_NAME : "#text";
@@ -1085,7 +1292,9 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     let nodeName = type;
     if (token.type === Token.TokenType.CHARACTER) nodeName = "#text";
     if (this.isInCdata && token.type !== Token.TokenType.NULL_CHARACTER) nodeName = CDATA_NODE_NAME;
-    if (nodeName !== "#text") Object.assign(siblings.at(-1)!, { nodeName });
+    const textNode = siblings.at(-1)! as GumboNode & Partial<StartPos>;
+    textNode.startLine ??= this.lineAt(token.location!.startOffset);
+    if (nodeName !== "#text") Object.assign(textNode, { nodeName });
   }
 
   override onStartTag(token: Token.TagToken): void {

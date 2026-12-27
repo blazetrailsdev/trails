@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type {} from "@blazetrails/vitest-matchers";
 import { File, StringIO } from "@blazetrails/ruby-compat";
 import { HTML4, Nokogiri, XML } from "../../lib/index.js";
+import { isJruby } from "../../lib/version/info.js";
 
 const { Document, DocumentFragment, ParseOptions, Text } = XML;
 
@@ -212,6 +213,103 @@ describe("TestNode", () => {
       const node = xml().at("address")!;
       node.defaultNamespace = "http://tenderlovemaking.com";
       expect(node.namespaces["xmlns"]).toBe("http://tenderlovemaking.com");
+    });
+
+    describe("#line", () => {
+      it("counts lines", () => {
+        const xml = Document.parse("<a>\n  <b>Test</b>\n</a>\n");
+        // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_node.rb:1655
+        if (isJruby() != null) {
+          // eslint-disable-next-line vitest/no-conditional-expect -- mirrors test_node.rb:1657
+          expect(xml.atCss("b")!.line).toBe(3);
+        } else {
+          // eslint-disable-next-line vitest/no-conditional-expect -- mirrors test_node.rb:1660
+          expect(xml.atCss("b")!.line).toBe(2);
+        }
+      });
+
+      it("properly numbers lines with documents containing XML prolog", () => {
+        const xml = Document.parse('<?xml version="1.0" ?>\n<a>\n  <b>Test</b>\n</a>\n');
+        expect(xml.atCss("b")!.line).toBe(3);
+      });
+
+      it("properly numbers lines with documents containing XML comments", () => {
+        const xml = Document.parse(
+          "<a>\n  <b>\n    <!-- This is a comment -->\n    <c>Test</c>\n  </b>\n</a>\n",
+        );
+        // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_node.rb:1685
+        if (isJruby() != null) {
+          // eslint-disable-next-line vitest/no-conditional-expect -- mirrors test_node.rb:1686
+          expect(xml.atCss("c")!.line).toBe(5);
+        } else {
+          // eslint-disable-next-line vitest/no-conditional-expect -- mirrors test_node.rb:1688
+          expect(xml.atCss("c")!.line).toBe(4);
+        }
+      });
+
+      it("properly numbers lines with documents containing XML multiline comments", () => {
+        const xml = Document.parse(
+          "<a>\n  <b>\n    <!--\n      This is a comment\n    -->\n    <c>\n      Test\n    </c>\n  </b>\n</a>\n",
+        );
+        // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_node.rb:1706
+        if (isJruby() != null) {
+          // eslint-disable-next-line vitest/no-conditional-expect -- mirrors test_node.rb:1707
+          expect(xml.atCss("c")!.line).toBe(7);
+        } else {
+          // eslint-disable-next-line vitest/no-conditional-expect -- mirrors test_node.rb:1709
+          expect(xml.atCss("c")!.line).toBe(6);
+        }
+      });
+
+      it("returns a sensible line number for each node", () => {
+        const xml = Document.parse(
+          "<a>\n  <b>\n    Hello world\n  </b>\n  <b>\n    Goodbye world\n  </b>\n</root>\n",
+        );
+        const set = xml.css("b");
+        // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_node.rb:1726
+        if (isJruby() != null) {
+          // eslint-disable-next-line vitest/no-conditional-expect -- mirrors test_node.rb:1727
+          expect(set.at(0)!.line).toBe(3);
+          // eslint-disable-next-line vitest/no-conditional-expect -- mirrors test_node.rb:1728
+          expect(set.at(1)!.line).toBe(6);
+        } else {
+          // eslint-disable-next-line vitest/no-conditional-expect -- mirrors test_node.rb:1730
+          expect(set.at(0)!.line).toBe(2);
+          // eslint-disable-next-line vitest/no-conditional-expect -- mirrors test_node.rb:1731
+          expect(set.at(1)!.line).toBe(5);
+        }
+      });
+
+      it("supports a line number greater than a short int", () => {
+        const maxShortInt = (1 << 16) - 1;
+        const io = ["<root>"];
+        for (let j = 0; j < maxShortInt; j++) io.push(`<a>${j}</a>\n`, `<b>${j}</b>\n`);
+        const xml = [...io, "<x/>\n", "</root>"].join("");
+
+        let doc = Document.parse(xml, null, null, ParseOptions.DEFAULT_XML, (config) =>
+          config.nobigLines(),
+        );
+        expect(maxShortInt).toBe(doc.atCss("x")!.line);
+
+        doc = Document.parse(xml);
+        expect(doc.atCss("x")!.line).toBeGreaterThan(maxShortInt);
+      });
+    });
+
+    describe("#line=", () => {
+      it("overrides the line number of a node", () => {
+        const node = new Document().createElement("a");
+        node.line = 54321;
+        expect(node.line).toBe(54321);
+      });
+
+      it("supports a line number greater than a short int for text nodes", () => {
+        const lineNumber = (1 << 16) - 1 + 100;
+        const document = Document.parse("<root><a>text node</a></root>");
+        const node = document.atCss("a")!.children.first()!;
+        node.line = lineNumber;
+        expect(node.line).toBe(lineNumber);
+      });
     });
   });
 });

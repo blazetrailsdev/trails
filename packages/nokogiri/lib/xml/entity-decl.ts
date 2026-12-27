@@ -83,6 +83,14 @@ export class EntityDecl extends Node {
   }
 }
 
-rbModUndefMethod(EntityDecl, "attributeNodes", "attributes", "namespace", "namespaceDefinitions");
+rbModUndefMethod(
+  EntityDecl,
+  "attributeNodes",
+  "attributes",
+  "namespace",
+  "namespaceDefinitions",
+  "line",
+  "line=",
+);
 
 XML.EntityDecl = EntityDecl;

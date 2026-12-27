@@ -1,5 +1,6 @@
 import "../support/setup-extension.js";
 import { describe, expect, it } from "vitest";
+import { NoMethodError, rbFSend } from "@blazetrails/ruby-compat";
 
 import { HTML4, HTML5, XML } from "../../lib/index.js";
 
@@ -66,5 +67,17 @@ describe("Nokogiri::XML::Node#[]=", () => {
     expect(text.parent).toBeNull();
     expect(text.content).toBe("asdf");
     expect(div.get("foo")).toBe("b");
+  });
+});
+
+describe("Nokogiri::XML::Attr#line", () => {
+  it("answers the line of the element", () => {
+    const xml = XML.Document.parse('<root>\n  <child foo="bar"/>\n</root>\n');
+    expect(xml.atCss("child")!.attributeNodes[0].line).toBe(2);
+  });
+
+  it("undefines line=", () => {
+    const attr = XML.Document.parse("<root foo='bar'/>").root!.attributeNodes[0];
+    expect(() => rbFSend(attr, "line=", 1)).toThrow(NoMethodError);
   });
 });

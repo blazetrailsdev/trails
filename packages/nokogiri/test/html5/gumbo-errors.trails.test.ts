@@ -539,6 +539,42 @@ describe("gumbo tree-construction errors", () => {
     },
   );
 
+  it.each([
+    [
+      null,
+      "<b a=&foo;",
+      "1:6: Unknown named character reference '&foo'. | 1:11: End of input in tag. | 1:1: doctype",
+    ],
+    [
+      null,
+      "<b a=&foo;>",
+      "1:6: Unknown named character reference '&foo'. | 1:1: doctype | 1:12: EOF @ html, body, b.",
+    ],
+    [null, "&NotEqualTilde;\uFFFE", "1:16: noncharacter U+FFFE. | 1:1: doctype"],
+    [null, "\n<!-->", "2:5: Empty comment abruptly closed by '>', use '-->'. | 2:6: doctype"],
+    ["div", "&amp;<!-->", "1:10: Empty comment abruptly closed by '>', use '-->'."],
+    [
+      "svg",
+      "<svg><title><![CDATA[x",
+      "1:23: End of input in CDATA section. | 1:23: EOF @ html, svg, title.",
+    ],
+    ["div", "<script><!", "1:11: EOF @ html, script."],
+    [
+      "div",
+      "<script>a<!\uFFFE",
+      "1:12: noncharacter U+FFFE. | 1:12: noncharacter U+FFFE. | 1:13: EOF @ html, script.",
+    ],
+    ["textarea", "</script\uFFFE", "1:9: noncharacter U+FFFE. | 1:9: noncharacter U+FFFE."],
+    [
+      "div",
+      "<noscript>\0\0",
+      "1:11: Input contains unexpected U+0000. | 1:11: Null bytes are not allowed in HTML5 | 1:12: Input contains unexpected U+0000. | 1:12: Null bytes are not allowed in HTML5 | 1:13: EOF @ html, noscript.",
+    ],
+  ])("records the tokenizer's errors in the lexer's order: %s %j", (context, html, expected) => {
+    const actual = context === null ? first(html) : firstInFragment(html, context);
+    expect(actual.map(brief).join(" | ")).toBe(expected);
+  });
+
   it("builds the same tree whether or not errors are recorded", () => {
     const tree = (html: string, maxErrors: number) =>
       HTML5.parse(html, null, null, { maxErrors }).at("body")!.innerHtml();
