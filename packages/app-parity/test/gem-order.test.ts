@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -49,7 +49,7 @@ const FILES = {
   "rails.json": JSON.stringify({ version: "v1", entities: { "ActiveRecord::Base": {} } }),
   "rails/Gemfile.lock": LOCK,
   [`${GEMS}/acme-1.0.0/lib/acme.rb`]:
-    "module Acme\n  class Client; def get = 1; end\n  module Model; def acts_as_acme = 1; def title = 1; end\nend\nmodule Rack; end\nmodule ActiveRecord; end\nclass String; end",
+    "module Acme\n  class Client; def get = 1; end\n  module Model; def acts_as_acme = 1; def title = 1; class << self; def open_acme = 1; end; end\nend\nmodule Rack; end\nmodule ActiveRecord; end\nclass String; end",
   [`${GEMS}/acme-1.0.0/lib/generators/templates/a.rb`]: "class Post; end",
   [`${GEMS}/acme-core-1.1.0/lib/acme/core.rb`]: "module Acme; module Core; Pair = 1; end; end",
   [`${GEMS}/acme-util-1.2.0-x86_64-linux/lib/acme/util.rb`]: "module Acme::Util; end",
@@ -62,6 +62,7 @@ const FILES = {
     "  acts_as_acme",
     "  def a(b) = b.is_a?(Acme::Native) ? Acme::Core::Pair : String",
     "  def c = Rack::Utils.escape(ActiveRecord)",
+    "  def f = open_acme",
     "  def d = Ghost::Kit.new(Billing::Plan, Billing::Plan)",
     "end",
   ].join("\n"),
@@ -72,10 +73,14 @@ const FILES = {
   "rails/test/models/post_test.rb": "Idle.stop",
 };
 
-async function withApp(config: LevelsConfig, body: (app: App) => Promise<void>): Promise<void> {
+async function withApp(
+  config: LevelsConfig,
+  body: (app: App) => Promise<void>,
+  files: Record<string, string> = FILES,
+): Promise<void> {
   const dir = await mkdtemp(path.join(tmpdir(), "gem-order-"));
   try {
-    for (const [file, source] of Object.entries(FILES)) {
+    for (const [file, source] of Object.entries(files)) {
       await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
       await writeFile(path.join(dir, file), source);
     }
@@ -104,15 +109,15 @@ describe.runIf(hasRuby)("plan gems", () => {
         "          models 1: app/models/post.rb:3",
         "        acme-util 1.2.0 (no port): transitive, 0 call sites, 1 Ruby files, 0 defs, native extension",
         "          needs acme-core",
-        "   2. acme 1.0.0 (no port): 5 call sites, 1 Ruby files, 3 defs",
+        "   2. acme 1.0.0 (no port): 5 call sites, 1 Ruby files, 4 defs",
         "          needs acme-core",
         "          models 3: app/models/post.rb:1, app/models/post.rb:2, app/models/post.rb:3",
         "          views 1: app/views/posts/show.html.erb:2",
         "          config 1: config/initializers/acme.rb:1",
         "   3. billing 0.1.0 (no port): 1 call sites, 1 Ruby files, 0 defs",
-        "          models 1: app/models/post.rb:5",
+        "          models 1: app/models/post.rb:6",
         "   4. ghost-kit 3.0.0 (no port): 1 call sites, source not found",
-        "          models 1: app/models/post.rb:5",
+        "          models 1: app/models/post.rb:6",
         "  possibly unused:",
         "      idle 4.0.0 (no port): 0 call sites, 1 Ruby files, 0 defs",
         "          needs idle-core",
@@ -136,6 +141,50 @@ describe.runIf(hasRuby)("plan gems", () => {
     await withApp({ gems: { disabled: { reason: "later" } } }, async (app) => {
       await expect(readGemOrder(app)).rejects.toThrow("the gems level is disabled");
     });
+  });
+
+  it("reads git gems and Ruby's default gems, and downloads a missing one", async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
+    const files = {
+      "rails.json": FILES["rails.json"],
+      "server/far.gemspec":
+        'Gem::Specification.new("far", "1.0.0") { |s| s.summary = "far"; s.authors = ["a"]; s.files = ["lib/far.rb"] }',
+      "server/lib/far.rb": "module Far; def self.go = 1; end",
+      "rails/vendor/bundle/ruby/3.3.0/bundler/gems/near-0123456789ab/near.gemspec": "",
+      "rails/vendor/bundle/ruby/3.3.0/bundler/gems/near-0123456789ab/lib/near.rb":
+        "module Near; end",
+      [`${GEMS}/json-99.0.0/lib/json.rb`]: "module JSON; end\nclass Object; end",
+      "rails/lib/a.rb": "Far.go\nNear.go\nJSON.parse(Object)\nJSON::ParserError",
+    };
+    await withApp(
+      {},
+      async (app) => {
+        const server = path.join(app.rubyRoot, "../server");
+        const built = spawnSync("ruby", ["-S", "gem", "build", "far.gemspec"], { cwd: server });
+        expect(built.status, String(built.stderr)).toBe(0);
+        await mkdir(path.join(server, "gems"));
+        await rename(path.join(server, "far-1.0.0.gem"), path.join(server, "gems/far-1.0.0.gem"));
+        const git = `GIT\n  remote: https://github.com/a/near.git\n  revision: 0123456789abcdef\n  specs:\n    near (1.0.0)\n`;
+        const gem = `GEM\n  remote: file://${server}/\n  specs:\n    far (1.0.0)\n    gone (1.0.0)\n    json (99.0.0)\n`;
+        const lock = `${git}\n${gem}\nDEPENDENCIES\n  far\n  gone\n  json\n  near!\n`;
+        await writeFile(path.join(app.rubyRoot, "Gemfile.lock"), lock);
+        await planGems(app, ["--fetch"]);
+      },
+      files,
+    );
+    expect(lines).toEqual([
+      "app gem order: 3 gems in 3 steps, 1 possibly unused",
+      "   1. json 99.0.0 (no port): 2 call sites, 1 Ruby files, 0 defs",
+      "          other 2: lib/a.rb:3, lib/a.rb:4",
+      "   2. far 1.0.0 (no port): 1 call sites, 1 Ruby files, 1 defs",
+      "          other 1: lib/a.rb:1",
+      "   3. near 1.0.0 (no port): 1 call sites, 1 Ruby files, 0 defs",
+      "          other 1: lib/a.rb:2",
+      "  possibly unused:",
+      "      gone 1.0.0 (no port): 0 call sites, source not found",
+      "  source not found: it could not be downloaded, or is a git or path gem that is not installed",
+    ]);
   });
 
   it.runIf(existsSync(CAMPFIRE))("finds kredis unused in Campfire", async () => {

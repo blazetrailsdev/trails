@@ -28,6 +28,14 @@ class DefinitionVisitor < Prism::Visitor
   def visit_module_node(node) = with_owner(node, true) { super }
   def visit_class_node(node) = with_owner(node, false) { super }
 
+  def visit_singleton_class_node(node)
+    saved = @is_module
+    @is_module = false
+    super
+  ensure
+    @is_module = saved
+  end
+
   def visit_def_node(node)
     @defs += 1
     @methods << node.name if @is_module && node.receiver.nil?

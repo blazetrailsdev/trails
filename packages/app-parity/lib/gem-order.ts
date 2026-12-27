@@ -10,7 +10,7 @@ import { buildReport } from "./report.js";
 import { isLeftOut } from "./scaffold.js";
 import { File } from "./sibling.js";
 
-export interface GemSource {
+interface GemSource {
   files: number;
   defs: number;
   native: boolean;
@@ -20,7 +20,7 @@ export interface GemSource {
 
 type Sources = Readonly<Record<string, GemSource | null>>;
 
-export interface UnportedGem extends GemResult {
+interface UnportedGem extends GemResult {
   sites: { [L in Level]?: string[] };
   count: number;
   needs: string[];
@@ -29,7 +29,7 @@ export interface UnportedGem extends GemResult {
 
 const plain = (name: string): string => name.replace(/[-_:]/g, "").toLowerCase();
 
-export class GemConstants {
+class GemConstants {
   readonly #owners = new Map<string, string[]>();
   readonly #callers = new Map<string, string[]>();
   readonly #unread = new Map<string, string>();
@@ -40,7 +40,7 @@ export class GemConstants {
     rails: RailsManifest["entities"],
     private readonly resolver: Resolver,
   ) {
-    const isRails = new Set(
+    const railsNames = new Set(
       Object.keys(rails).flatMap((fqn) =>
         fqn.split("::").map((_, i, path) => path.slice(0, i + 1).join("::")),
       ),
@@ -50,7 +50,7 @@ export class GemConstants {
     for (const [gem, source] of Object.entries(sources)) {
       if (source === null) this.#unread.set(plain(gem), gem);
       for (const constant of source?.constants ?? []) {
-        if (!isRails.has(constant)) add(this.#owners, constant, gem);
+        if (!railsNames.has(constant)) add(this.#owners, constant, gem);
       }
       if (!unported.includes(gem)) continue;
       for (const method of source?.methods ?? []) add(this.#callers, method, gem);
@@ -107,20 +107,48 @@ async function readSources(
 ): Promise<Sources> {
   const locked = names.flatMap((name) => {
     const gem = gems.get(name);
-    return gem
-      ? [
-          [
-            name,
-            [gem.version, gem.type, gem.remotes, gem.revision ?? null, fetched.includes(name)],
-          ] as const,
-        ]
-      : [];
+    if (gem === undefined) return [];
+    const { version, type, remotes, revision = null } = gem;
+    return [[name, [version, type, remotes, revision, fetched.includes(name)]] as const];
   });
   const script = File.join(import.meta.dirname, "extract-gems.rb");
   const downloads = File.join(File.dirname(await cacheFile(app.tsRoot)), "gems");
   const args = [script, app.rubyRoot, downloads];
   const stdin = JSON.stringify(Object.fromEntries(locked));
   return JSON.parse(await runRuby("ruby", "load ARGV.shift", args, stdin)) as Sources;
+}
+
+async function readSites(
+  app: App,
+  { entities }: RailsManifest,
+  sources: Sources,
+  names: readonly string[],
+): Promise<Map<string, UnportedGem["sites"]>> {
+  const cache = await openCache(app);
+  const [files, known] = await readCalls(app, cache, await extractRuby(app, cache));
+  await cache.save();
+  const constants = new GemConstants(
+    sources,
+    names,
+    entities,
+    new Resolver(entities, files, known),
+  );
+  const sites = new Map<string, UnportedGem["sites"]>(names.map((gem) => [gem, {}]));
+  for (const [file, { calls, constants: references }] of Object.entries(files)) {
+    if (isLeftOut(file, app.levels)) continue;
+    const level = levelOf(file, app.levels);
+    const found = [
+      ...references.map((r) => [r.line, constants.constant(r.name, r.owner)] as const),
+      ...calls.map((call, i) => [call.line, constants.call(file, i, call)] as const),
+    ];
+    for (const [line, gems] of found.sort(([a], [b]) => a - b)) {
+      for (const gem of gems) {
+        const own = (sites.get(gem)![level] ??= []);
+        if (!own.includes(`${file}:${line}`)) own.push(`${file}:${line}`);
+      }
+    }
+  }
+  return sites;
 }
 
 export async function readGemOrder(app: App, isFetched = false) {
@@ -135,32 +163,12 @@ export async function readGemOrder(app: App, isFetched = false) {
   const names = unported.map((g) => g.gem);
   const lockfile = File.join(app.rubyRoot, "Gemfile.lock");
   const { gems } = parseLockfile(await File.readAsync(lockfile));
-  const requiredBy = (gem: string): string[] => gems.get(gem)?.requires ?? [];
+  const requiresOf = (gem: string): string[] => gems.get(gem)?.requires ?? [];
   const framework = results.filter((g) => g.status === "framework").map((g) => g.gem);
-  const read = closure(names, (gem) => requiredBy(gem).filter((name) => !framework.includes(name)));
+  const read = closure(names, (gem) => requiresOf(gem).filter((name) => !framework.includes(name)));
   const sources = await readSources(app, gems, read, isFetched ? names : []);
 
-  const cache = await openCache(app);
-  const [files, known] = await readCalls(app, cache, await extractRuby(app, cache));
-  await cache.save();
-  const resolver = new Resolver(rails.entities, files, known);
-  const constants = new GemConstants(sources, names, rails.entities, resolver);
-  const sites = new Map<string, UnportedGem["sites"]>(names.map((gem) => [gem, {}]));
-  const record = (found: readonly string[], file: string, line: number): void => {
-    for (const gem of found) {
-      const own = (sites.get(gem)![levelOf(file, app.levels)] ??= []);
-      if (!own.includes(`${file}:${line}`)) own.push(`${file}:${line}`);
-    }
-  };
-  for (const [file, { calls, constants: references }] of Object.entries(files)) {
-    if (isLeftOut(file, app.levels)) continue;
-    const found = [
-      ...references.map((r) => [r.line, constants.constant(r.name, r.owner)] as const),
-      ...calls.map((call, i) => [call.line, constants.call(file, i, call)] as const),
-    ];
-    for (const [line, owners] of found.sort(([a], [b]) => a - b)) record(owners, file, line);
-  }
-
+  const sites = await readSites(app, rails, sources, names);
   const rows = new Map(
     unported.map((result): [string, UnportedGem] => {
       const { gem } = result;
@@ -174,7 +182,7 @@ export async function readGemOrder(app: App, isFetched = false) {
           count: Object.values(own)
             .flat()
             .filter((site) => /^(app|config|lib)\//.test(site)).length,
-          needs: requiredBy(gem).filter((name) => names.includes(name)),
+          needs: requiresOf(gem).filter((name) => names.includes(name)),
           source:
             rubyFiles === undefined ? null : { files: rubyFiles, defs: defs!, native: native! },
         },
@@ -235,8 +243,11 @@ export async function planGems(app: App, args: readonly string[]): Promise<numbe
     console.log(`      ${describeGem(row)}`);
     for (const line of detailLines(row)) console.log(line);
   }
-  if (!args.includes("--fetch") && [...steps.flat(), ...unused].some((g) => g.source === null)) {
-    console.log("  source not found: install the bundle, or pass --fetch to download the gems");
+  if ([...steps.flat(), ...unused].some((row) => row.source === null)) {
+    const hint = args.includes("--fetch")
+      ? "it could not be downloaded, or is a git or path gem that is not installed"
+      : "install the bundle, or pass --fetch to download the gems";
+    console.log(`  source not found: ${hint}`);
   }
   return 0;
 }
