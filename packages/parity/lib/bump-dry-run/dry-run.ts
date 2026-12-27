@@ -78,10 +78,11 @@ import { ROOT_DIR as ROOT } from "../root.js";
 export const description =
   "dry-run a vendored source bump: every gate against the new upstream tree";
 
-/** Every parameter-name and block-parameter row of an api output directory. */
+/** Every parameter-name, block-parameter and arity row of an api output directory. */
 async function signatureRows(dir: string): Promise<PairKey[]> {
   const rows: PairKey[] = [];
-  for (const f of ["param-name-mismatches.json", "block-param-mismatches.json"]) {
+  for (const kind of ["param-name", "block-param", "arity"]) {
+    const f = `${kind}-mismatches.json`;
     const a = await readJson<{ mismatches: PairKey[] }>(path.join(dir, f)).catch(() => null);
     rows.push(...(a?.mismatches ?? []));
   }

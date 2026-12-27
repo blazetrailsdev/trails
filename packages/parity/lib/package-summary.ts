@@ -49,6 +49,8 @@ import { GATED_PACKAGES as EXTRA_SURFACE_GATED } from "./api-compare/extra-surfa
 import { MARK_GATE as DEAD_PORT } from "./api-compare/lint-dead-ports.js";
 import type { Counts as DeadPortCounts } from "./api-compare/lint-dead-ports.js";
 import { GATED_PACKAGES as PARAM_NAME_GATED } from "./api-compare/param-name-mark.js";
+import type { PackageMark } from "./api-compare/param-name-mark.js";
+import { ARITY_MARK_GATE } from "./api-compare/lint-arity.js";
 import { rowsOfKind } from "./api-compare/call-mismatch-baseline.js";
 import type { RowKind } from "./api-compare/call-mismatch-baseline.js";
 import { measure as measureSends } from "./send-count.js";
@@ -157,6 +159,8 @@ export interface PackageSummary {
     unreadPrivates: number;
     /** dead-port-mark.json: Ruby methods a class and an ancestor of it spell two ways. */
     dualSpellings: number;
+    /** arity-mark.json: matched pairs taking a number of arguments Rails' method does not. */
+    arityMismatches: number;
   };
   params: Ratio | null;
   predicates: Ratio | null;
@@ -599,6 +603,7 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
     root,
   );
   const deadMark = await readPackageMarks<Partial<DeadPortCounts>>(DEAD_PORT, parityConfig, root);
+  const arityMark = await readPackageMarks<PackageMark>(ARITY_MARK_GATE, parityConfig, root);
   const comparison = await readJson<ApiComparison>(
     path.join(outputDir("api-compare", root), "api-comparison.json"),
   );
@@ -692,6 +697,10 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
         unwiredPorts: deadPorts("unwired"),
         unreadPrivates: deadPorts("unreadPrivate"),
         dualSpellings: deadPorts("dualSpelling"),
+        arityMismatches: Object.entries(arityMark).reduce(
+          (n, [k, m]) => n + (keys(k) ? m.total : 0),
+          0,
+        ),
       },
       params:
         measured && paramArtifact !== null

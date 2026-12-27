@@ -100,6 +100,7 @@ export const GATES: readonly Gate[] = [
   gate("arm-throws", "compare", "api-compare/lint-arm-throws.ts [pkg]"),
   gate("params", "compare", "api-compare/lint-param-names.ts [pkg]"),
   gate("blocks", "compare", "api-compare/lint-block-params.ts [pkg]"),
+  gate("arity", "compare", "api-compare/lint-arity.ts [pkg]"),
   gate("predicates", "compare", "api-compare/lint-predicate-kinds.ts [pkg]"),
   gate("parents", "compare", "api-compare/lint-ambiguous-parents.ts [pkg]"),
   gate("dead-ports", "ts-api ruby-api", "api-compare/lint-dead-ports.ts [pkg]"),

@@ -385,7 +385,7 @@ export function suspendedTests(
 
 /**
  * The `signature` half of the pair seed: a pinned pair the body seed does not
- * hold that gains a parameter-name or block-parameter row at the candidate. A
+ * hold that gains a parameter-name, block-parameter or arity row at the candidate. A
  * signature can change with no body change (`def try(*)` → `def try(*, &)`),
  * so no DRIFT pin names it.
  */

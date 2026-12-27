@@ -204,6 +204,9 @@
             },
             "dualSpellings": {
               "type": "integer"
+            },
+            "arityMismatches": {
+              "type": "integer"
             }
           }
         },

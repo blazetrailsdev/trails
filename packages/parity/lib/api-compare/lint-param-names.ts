@@ -103,14 +103,19 @@ export async function main(argv: string[]): Promise<number> {
     gated,
   );
   console.log(renderSkipped("param-name gate", skipped));
-  const blocks = JSON.parse(
-    await fs.readFile(path.join(OUTPUT_DIR, "block-param-mismatches.json"), "utf-8"),
-  ) as ParamNameArtifact;
+  const others = await Promise.all(
+    ["block-param", "arity"].map(
+      async (kind) =>
+        JSON.parse(
+          await fs.readFile(path.join(OUTPUT_DIR, `${kind}-mismatches.json`), "utf-8"),
+        ) as ParamNameArtifact,
+    ),
+  );
   const staleSignatures = staleSignatureRows(
     [...(await loadLedgers()).values()]
       .flat()
       .filter((r) => (gated as readonly string[]).includes(r.package)),
-    [...artifact.mismatches, ...blocks.mismatches],
+    [artifact, ...others].flatMap((a) => a.mismatches),
   );
   if (staleSignatures.length > 0) {
     console.error(

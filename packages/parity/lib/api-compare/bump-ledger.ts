@@ -319,7 +319,7 @@ export interface TsPairKey {
  */
 export interface LedgerScope {
   pair(k: PinKey): boolean;
-  /** `pair`, plus a `signature` row: only the parameter-name and block-parameter gates read it. */
+  /** `pair`, plus a `signature` row: only the parameter-name, block-parameter and arity gates read it. */
   signaturePair(k: PinKey): boolean;
   ts(k: TsPairKey): boolean;
   tsName(k: { package: string; tsFile: string; tsName: string }): boolean;
@@ -367,7 +367,7 @@ export function definedMethods(ruby: MixinManifest): Set<string> {
 
 /**
  * The pairs whose port the lints leave to the burn-down. A `signature` row
- * holds nothing here: only the parameter-name and block-parameter gates read it.
+ * holds nothing here: only the parameter-name, block-parameter and arity gates read it.
  */
 export function heldPairs(rows: readonly LedgerRow[]): Set<string> {
   return new Set(rows.filter((r) => r.kind !== "signature").map(keyOf));
@@ -548,8 +548,8 @@ export async function loadLedgerScope(
 }
 
 /**
- * A `signature` row is stale once neither the parameter-name nor the
- * block-parameter artifact carries a row on its pair: the port's signature
+ * A `signature` row is stale once none of the parameter-name, block-parameter
+ * and arity artifacts carries a row on its pair: the port's signature
  * agrees with the new Rails one. `lint-param-names.ts` reds these.
  */
 export function staleSignatureRows(
