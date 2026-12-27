@@ -239,9 +239,9 @@ describe("Client against a scripted server", () => {
           const read = vi.spyOn(PubSub.prototype, "nextEvent");
           const started = performance.now();
           await r[method]();
-          expect(performance.now() - started).toBeLessThan(500);
+          expect(performance.now() - started).toBeLessThan(200);
           const [result] = await loop;
-          expect(performance.now() - started).toBeLessThan(500);
+          expect(performance.now() - started).toBeLessThan(200);
           expect(result.status).toBe(method === "close" ? "rejected" : "fulfilled");
           expect(read).toHaveBeenCalledTimes(method === "close" ? 0 : 1);
           read.mockRestore();

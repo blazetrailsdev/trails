@@ -62,8 +62,6 @@ export interface Redis extends AllCommands {}
 
 export class Redis {
   static readonly SERVER_URL_OPTIONS = SERVER_URL_OPTIONS;
-  static readonly Connection = Connection;
-  static Commands: typeof Commands;
 
   static silenceDeprecations: boolean | null = null;
   static raiseDeprecations: boolean | null = null;
@@ -77,6 +75,9 @@ export class Redis {
       }
     }
   }
+
+  static readonly Connection = Connection;
+  static Commands: typeof Commands;
 
   /** @internal */
   private _monitor: Monitor;
