@@ -31,11 +31,11 @@
   const guides = resolve("docs/guides/");
 
   const navLeft = [
+    { label: "Docs", href: resolve("docs/") },
     { label: "API", href: resolve("docs/api/README") },
     { label: "Playground", href: resolve("playground/") },
   ];
   const navRight = [
-    { label: "Docs", href: resolve("docs/") },
     { label: "Guides", href: guides },
     { label: "Loves Rails", href: resolve("/loves-rails") },
     { label: "JS-native", href: resolve("/is-js-native") },
