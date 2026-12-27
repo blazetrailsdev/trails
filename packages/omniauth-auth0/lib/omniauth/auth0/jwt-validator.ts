@@ -1,8 +1,10 @@
+import { Time } from "@blazetrails/date";
 import { JWT } from "@blazetrails/jwt";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { JSON } from "@blazetrails/ruby-compat/json";
 import { HTTP } from "@blazetrails/ruby-compat/net/http";
+import { numericMinus, numericPlus, rbIntegerTypeP } from "@blazetrails/ruby-compat/numeric";
 import { rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
@@ -53,6 +55,22 @@ export class JWTValidator {
     const [key, alg] = await this.extractKey(head);
 
     return JWT.decode(jwt, key, true, this.decodeOpts(alg)) as [Params, Params];
+  }
+
+  async verify(jwt: string | null | undefined, authorizeParams: object = {}): Promise<Params> {
+    if (!rtest(jwt)) {
+      throw new TokenValidationError("ID token is required but missing");
+    }
+
+    const parts = stringSplit(jwt, ".");
+    if (parts.length !== 3) {
+      throw new TokenValidationError("ID token could not be decoded");
+    }
+
+    const [idToken] = await this.decode(jwt);
+    this.verifyClaims(idToken, authorizeParams);
+
+    return idToken;
   }
 
   tokenHead(jwt: string): Params {
@@ -142,6 +160,170 @@ export class JWTValidator {
     if (tempDomain.scheme == null) tempDomain = kernelURI(`https://${uri}`);
     tempDomain = tempDomain.toString();
     return tempDomain.endsWith("/") ? tempDomain : `${tempDomain}/`;
+  }
+
+  /** @internal */
+  private verifyClaims(idToken: Params, authorizeParams: object): void {
+    const params = authorizeParams as Params;
+    const leeway = hashAref(params, "leeway") ?? 60;
+    const maxAge = hashAref(params, "max_age");
+    const nonce = hashAref(params, "nonce");
+    const organization = hashAref(params, "organization");
+
+    this.verifyIss(idToken);
+    this.verifySub(idToken);
+    this.verifyAud(idToken);
+    this.verifyExpiration(idToken, leeway);
+    this.verifyIat(idToken);
+    this.verifyNonce(idToken, nonce);
+    this.verifyAzp(idToken);
+    this.verifyAuthTime(idToken, leeway, maxAge);
+    this.verifyOrg(idToken, organization as string | null);
+  }
+
+  /** @internal */
+  private verifyIss(idToken: Params): void {
+    const issuer = idToken["iss"];
+    if (!rtest(issuer)) {
+      throw new TokenValidationError("Issuer (iss) claim must be a string present in the ID token");
+    } else if (this.issuer !== issuer) {
+      throw new TokenValidationError(
+        `Issuer (iss) claim mismatch in the ID token, expected (${this.issuer}), found (${rbObjAsString(idToken["iss"])})`,
+      );
+    }
+  }
+
+  /** @internal */
+  private verifySub(idToken: Params): void {
+    const subject = idToken["sub"];
+    if (!rtest(subject) || typeof subject !== "string" || subject.length === 0) {
+      throw new TokenValidationError(
+        "Subject (sub) claim must be a string present in the ID token",
+      );
+    }
+  }
+
+  /** @internal */
+  private verifyAud(idToken: Params): void {
+    const audience = idToken["aud"];
+    if (!rtest(audience) || !(typeof audience === "string" || Array.isArray(audience))) {
+      throw new TokenValidationError(
+        "Audience (aud) claim must be a string or array of strings present in the ID token",
+      );
+    } else if (Array.isArray(audience) && !audience.includes(this._clientId)) {
+      throw new TokenValidationError(
+        `Audience (aud) claim mismatch in the ID token; expected ${this._clientId} but was not one of ${audience.join(", ")}`,
+      );
+    } else if (typeof audience === "string" && audience !== this._clientId) {
+      throw new TokenValidationError(
+        `Audience (aud) claim mismatch in the ID token; expected ${this._clientId} but found ${audience}`,
+      );
+    }
+  }
+
+  /** @internal */
+  private verifyExpiration(idToken: Params, leeway: unknown): void {
+    const expiration = idToken["exp"];
+    if (!rtest(expiration) || !rbIntegerTypeP(expiration)) {
+      throw new TokenValidationError(
+        "Expiration time (exp) claim must be a number present in the ID token",
+      );
+    } else if (expiration <= (numericMinus(Time.now().toI(), leeway) as number)) {
+      throw new TokenValidationError(
+        `Expiration time (exp) claim error in the ID token; current time (${Time.now().toString()}) is after expiration time (${Time.at(numericPlus(expiration, leeway)).toString()})`,
+      );
+    }
+  }
+
+  /** @internal */
+  private verifyIat(idToken: Params): void {
+    if (!rtest(idToken["iat"])) {
+      throw new TokenValidationError(
+        "Issued At (iat) claim must be a number present in the ID token",
+      );
+    }
+  }
+
+  /** @internal */
+  private verifyNonce(idToken: Params, nonce: unknown): void {
+    if (rtest(nonce)) {
+      const receivedNonce = idToken["nonce"];
+      if (!rtest(receivedNonce)) {
+        throw new TokenValidationError(
+          "Nonce (nonce) claim must be a string present in the ID token",
+        );
+      } else if (nonce !== receivedNonce) {
+        throw new TokenValidationError(
+          `Nonce (nonce) claim value mismatch in the ID token; expected (${rbObjAsString(nonce)}), found (${rbObjAsString(receivedNonce)})`,
+        );
+      }
+    }
+  }
+
+  /** @internal */
+  private verifyAzp(idToken: Params): void {
+    const audience = idToken["aud"];
+    if (Array.isArray(audience) && audience.length > 1) {
+      const azp = idToken["azp"];
+      if (!rtest(azp) || typeof azp !== "string") {
+        throw new TokenValidationError(
+          "Authorized Party (azp) claim must be a string present in the ID token when Audience (aud) claim has multiple values",
+        );
+      } else if (azp !== this._clientId) {
+        throw new TokenValidationError(
+          `Authorized Party (azp) claim mismatch in the ID token; expected (${this._clientId}), found (${azp})`,
+        );
+      }
+    }
+  }
+
+  /** @internal */
+  private verifyAuthTime(idToken: Params, leeway: unknown, maxAge: unknown): void {
+    if (rtest(maxAge)) {
+      const authTime = idToken["auth_time"];
+      if (!rtest(authTime) || !rbIntegerTypeP(authTime)) {
+        throw new TokenValidationError(
+          "Authentication Time (auth_time) claim must be a number present in the ID token when Max Age (max_age) is specified",
+        );
+      } else if (
+        Time.now().toI() > (numericPlus(numericPlus(authTime, maxAge), leeway) as number)
+      ) {
+        throw new TokenValidationError(
+          `Authentication Time (auth_time) claim in the ID token indicates that too much time has passed since the last end-user authentication. Current time (${Time.now().toString()}) is after last auth time (${Time.at(numericPlus(numericPlus(authTime, maxAge), leeway)).toString()})`,
+        );
+      }
+    }
+  }
+
+  /** @internal */
+  private verifyOrg(idToken: Params, organization: string | null): void {
+    if (!rtest(organization)) return;
+
+    const validateAsId = organization.startsWith("org_");
+
+    if (validateAsId) {
+      const orgId = idToken["org_id"];
+      if (!rtest(orgId) || typeof orgId !== "string") {
+        throw new TokenValidationError(
+          "Organization Id (org_id) claim must be a string present in the ID token",
+        );
+      } else if (orgId !== organization) {
+        throw new TokenValidationError(
+          `Organization Id (org_id) claim value mismatch in the ID token; expected '${organization}', found '${orgId}'`,
+        );
+      }
+    } else {
+      const orgName = idToken["org_name"];
+      if (!rtest(orgName) || typeof orgName !== "string") {
+        throw new TokenValidationError(
+          "Organization Name (org_name) claim must be a string present in the ID token",
+        );
+      } else if (orgName !== organization.toLowerCase()) {
+        throw new TokenValidationError(
+          `Organization Name (org_name) claim value mismatch in the ID token; expected '${organization}', found '${orgName}'`,
+        );
+      }
+    }
   }
 }
 
