@@ -110,8 +110,8 @@ export const SessionObject = {
     return await rbCallSuper(this, SessionObject.commitSession, req, res);
   },
 
-  prepareSession(this: Persisted, req: Request): Promise<RequestSession> {
-    return RequestSession.create(this as unknown as SessionStore, req, this.defaultOptions);
+  prepareSession(this: Persisted & SessionStore, req: Request): Promise<RequestSession> {
+    return RequestSession.create(this, req, this.defaultOptions);
   },
 
   isLoadedSession(this: unknown, session: unknown): boolean {
