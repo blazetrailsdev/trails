@@ -6,11 +6,13 @@ import {
   type WalkOptions,
   type ClassInfo,
 } from "./walker.js";
-import { defaultTableName, synthesizeDeclares } from "./synthesize.js";
+import { defaultTableName, STATE_MACHINE_METHODS, synthesizeDeclares } from "./synthesize.js";
 import { classKey, classKeyFile, classKeyName } from "./transitive-extends-walker.js";
 
 const INCLUDED_ALIAS = "__TrailsIncluded";
 const INCLUDED_IMPORT_LINE = `import type { Included as ${INCLUDED_ALIAS} } from "@blazetrails/activesupport";`;
+
+const STATE_MACHINE_IMPORT_LINE = `import type { StateMachineMethods as ${STATE_MACHINE_METHODS} } from "@blazetrails/state-machines";`;
 
 export type SchemaScopes = ReadonlyMap<
   string,
@@ -157,6 +159,7 @@ export function virtualize(
   }
   const edits: Edit[] = [];
   const relationScopeLines: string[] = [];
+  let usesStateMachines = false;
   const isModule = sf.statements.some(
     (st) =>
       ts.isImportDeclaration(st) ||
@@ -220,8 +223,10 @@ export function virtualize(
       isKnownTarget: options.isKnownTarget,
       ancestors: ancestorsOf.get(info),
       superNameOf,
+      superName: directSuperName(info.classDecl),
     });
-    const { classLines, interfaceLines } = synthesized;
+    const { classLines, interfaceLines, heritage } = synthesized;
+    if (heritage.length > 0) usesStateMachines = true;
     if (isModule && info.classDecl.parent === sf && !typeParamsText(sf, info.classDecl)) {
       relationScopeLines.push(...synthesized.relationScopeLines);
     }
@@ -234,9 +239,14 @@ export function virtualize(
         lineCount: classLines.length + 1,
       });
     }
-    if (interfaceLines.length > 0) {
-      const prefix = isExported(info.classDecl) ? "export " : "";
-      const header = `${prefix}interface ${info.name}${typeParamsText(sf, info.classDecl)} {`;
+    if (interfaceLines.length > 0 || heritage.length > 0) {
+      const prefix = !isExported(info.classDecl)
+        ? ""
+        : mergeAttributeInterface
+          ? "export "
+          : "export default ";
+      const extended = heritage.length > 0 ? ` extends ${heritage.join(", ")}` : "";
+      const header = `${prefix}interface ${info.name}${typeParamsText(sf, info.classDecl)}${extended} {`;
       const block = "\n" + [header, ...interfaceLines, "}"].join("\n") + "\n";
       const pos = info.classDecl.getEnd();
       edits.push({
@@ -286,6 +296,7 @@ export function virtualize(
   const includes = findIncludeCalls(sf);
   const effectivePrepends: string[] = [];
   if (options.prependImports) effectivePrepends.push(...options.prependImports);
+  if (usesStateMachines) effectivePrepends.push(STATE_MACHINE_IMPORT_LINE);
   if (includes.length > 0) {
     const aliasState = checkIncludedAliasBinding(sf, INCLUDED_ALIAS);
     if (aliasState !== "different") {
