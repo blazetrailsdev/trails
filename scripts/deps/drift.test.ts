@@ -58,9 +58,9 @@ describe("newerTags", () => {
     expect(steps(ref, tags)).toEqual(expected);
   });
 
-  it("reads a version from every ref in vendor/sources.ts but surfguard's commit", () => {
+  it("reads a version from every ref in vendor/sources.ts but surfguard's and omniauth-entra-id's commits", () => {
     const unread = SOURCES.filter((s) => tagVersion(s.origin.ref) === null).map((s) => s.name);
-    expect(unread).toEqual(["surfguard"]);
+    expect(unread).toEqual(["surfguard", "omniauth-entra-id"]);
   });
 });
 
