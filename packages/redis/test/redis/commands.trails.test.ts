@@ -6,6 +6,7 @@ import {
   Subscription,
 } from "@blazetrails/redis";
 import { ParseError } from "@blazetrails/redis/keyspace-notifications.js";
+import { ResultParser } from "@blazetrails/redis/commands/modules/search/result.js";
 import * as Channels from "@blazetrails/redis/keyspace-notifications/channels.js";
 import { Manager } from "@blazetrails/redis/keyspace-notifications/manager.js";
 import { Notification } from "@blazetrails/redis/keyspace-notifications/notification.js";
@@ -45,6 +46,11 @@ describe("command modules", () => {
     ["hexpiretime k FIELDS 1 a", (r) => r.hexpiretime("k", "a")],
     ["hpexpiretime k FIELDS 1 a", (r) => r.hpexpiretime("k", ["a"])],
     ["zmpop 2 a b MIN", (r) => r.zmpop("a", "b")],
+    ["zmove a b MIN", (r) => r.zmove("a", "b")],
+    ["zmove a b MAX COUNT 2", (r) => r.zmove("a", "b", { modifier: "MAX", count: 2 })],
+    ["zmove a b BYSCORE 1 (3", (r) => r.zmove("a", "b", { byscore: [1, "(3"] })],
+    ["zmovemember a b MEMBERS 1 m", (r) => r.zmovemember("a", "b", "m")],
+    ["zmovemember a b NX MEMBERS 2 m n", (r) => r.zmovemember("a", "b", ["m", "n"], { nx: true })],
     ["zrandmember k 2 WITHSCORES", (r) => r.zrandmember("k", 2, { withScores: true })],
     [
       "zrangestore d s 0 9 BYSCORE REV LIMIT 0 2",
@@ -190,6 +196,17 @@ describe("command modules", () => {
     expect(() => r.sexpire("k", 1, "a", { nx: true, xx: true })).toThrow(/only one of/);
     expect(() => r.zrandmember("k", null, { withScores: true })).toThrow(
       "count argument must be specified",
+    );
+  });
+
+  it("raises for invalid zmove and zmovemember arguments", () => {
+    const r = new PipelinedConnection({} as Pipeline);
+    expect(() => r.zmove("a", "b", { modifier: "MIN", byscore: [1, 2] })).toThrow(
+      "Pick either modifier or byscore",
+    );
+    expect(() => r.zmove("a", "b", { modifier: "MID" })).toThrow("Pick either MIN or MAX");
+    expect(() => r.zmovemember("a", "b", "m", { nx: true, xx: true })).toThrow(
+      "Pick either NX or XX",
     );
   });
 
@@ -510,5 +527,15 @@ describe("command modules", () => {
     ["Subscription#initialize", () => new Subscription()],
   ])("%s raises without a block", async (_name, block) => {
     await expect(async () => block()).rejects.toThrow(new LocalJumpError("no block given (yield)"));
+  });
+});
+
+describe("ResultParser", () => {
+  it("keeps a document field named __proto__", () => {
+    const result = ResultParser.search([1, "d", ["__proto__", "a", "b", "c"]])!;
+    expect(Object.entries(result.documents[0].attributes)).toEqual([
+      ["__proto__", "a"],
+      ["b", "c"],
+    ]);
   });
 });

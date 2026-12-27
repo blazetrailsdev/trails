@@ -1,12 +1,15 @@
 import { Redis } from "@blazetrails/redis";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Client, PROTOCOL } from "../helper.js";
+import { SortedSets } from "../lint/sorted-sets.js";
 
 describe.runIf(process.env.REDIS_URL)("TestCommandsOnSortedSets", () => {
   const t = new Client();
 
   beforeEach((context) => t.setup(context));
   afterEach(() => t.teardown());
+
+  SortedSets(t);
 
   const nanReply = () => (PROTOCOL === 3 ? ",nan\r\n" : "$3\r\nnan\r\n");
 

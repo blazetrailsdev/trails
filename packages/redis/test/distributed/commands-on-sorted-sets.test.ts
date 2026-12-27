@@ -1,6 +1,7 @@
 import { CannotDistribute } from "@blazetrails/redis";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Distributed } from "../helper.js";
+import { SortedSets } from "../lint/sorted-sets.js";
 
 describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () => {
   const t = new Distributed();
@@ -8,6 +9,31 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () 
 
   beforeEach((context) => t.setup(context));
   afterEach(() => t.teardown());
+
+  SortedSets(t, [
+    "zrangestore",
+    "zpopmax",
+    "zpopmin",
+    "zremrangebylex",
+    "zlexcount",
+    "zrangebylex",
+    "zrevrangebylex",
+    "zunion",
+    "zunion with weights",
+    "zunion with aggregate",
+    "zunionstore",
+    "zunionstore with weights",
+    "zunionstore with aggregate",
+    "zdiff",
+    "zdiffstore",
+    "zinter",
+    "zinter with weights",
+    "zinter with aggregate",
+    "zinterstore",
+    "zinterstore with weights",
+    "zinterstore with aggregate",
+    "zscan",
+  ]);
 
   it("zrangestore", async () => {
     await expect(

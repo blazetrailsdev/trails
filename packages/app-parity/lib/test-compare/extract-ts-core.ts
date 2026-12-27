@@ -181,6 +181,33 @@ export const REQUIRED_TEST_MODULES: Record<string, string> = {
     "packages/devise-two-factor/lib/spec-helpers/two-factor-backupable-shared-examples.ts",
 };
 
+/**
+ * The TS twin of extract-ruby-tests.rb's `LINT_TEST_MODULES`: the functions
+ * registering redis-rb's `Lint::*` suites. Their names (`Lists`, `Json`) are
+ * common enough that another package can call its own, so they are credited
+ * only in the package they are keyed by.
+ */
+export const LINT_TEST_MODULES: Record<string, Record<string, string>> = {
+  redis: {
+    Arrays: "packages/redis/test/lint/arrays.ts",
+    Authentication: "packages/redis/test/lint/authentication.ts",
+    Bless: "packages/redis/test/lint/bless.ts",
+    BlockingCommands: "packages/redis/test/lint/blocking-commands.ts",
+    Hashes: "packages/redis/test/lint/hashes.ts",
+    Himport: "packages/redis/test/lint/himport.ts",
+    HyperLogLog: "packages/redis/test/lint/hyper-log-log.ts",
+    Json: "packages/redis/test/lint/json.ts",
+    Lists: "packages/redis/test/lint/lists.ts",
+    Search: "packages/redis/test/lint/search.ts",
+    Sets: "packages/redis/test/lint/sets.ts",
+    SortedSets: "packages/redis/test/lint/sorted-sets.ts",
+    Streams: "packages/redis/test/lint/streams.ts",
+    Strings: "packages/redis/test/lint/strings.ts",
+    ValueTypes: "packages/redis/test/lint/value-types.ts",
+    VectorSets: "packages/redis/test/lint/vector-sets.ts",
+  },
+};
+
 /** The top-level function `name` declared in a required test-module file. */
 export function collectRequiredTests(content: string, file: string, name: string): HelperMap {
   const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.ESNext, true);
@@ -719,6 +746,8 @@ export function extractTestsFromSource(
   // site it cannot expand (extract-ruby-tests.rb `process_test_macro_loop`).
   const dynamicSites = new Set<ts.CallExpression>();
   let replayingShared = false;
+  const overriddenTitles = new Map<string, Set<string>>();
+  let overridden: ReadonlySet<string> = new Set();
 
   function activeGate(): TestGate | undefined {
     let g: TestGate | undefined;
@@ -734,6 +763,7 @@ export function extractTestsFromSource(
     inlineGate?: TestGate | null,
     dynamic = false,
   ) {
+    if (overridden.has(title)) return;
     if (dynamic) {
       if (dynamicSites.has(node)) return;
       dynamicSites.add(node);
@@ -886,6 +916,11 @@ export function extractTestsFromSource(
           const sites = callSiteAncestors.get(funcName) ?? [];
           sites.push([...currentAncestors]);
           callSiteAncestors.set(funcName, sites);
+          const titles = node.arguments[1];
+          if (requiredTests.has(funcName) && titles && ts.isArrayLiteralExpression(titles)) {
+            const literals = titles.elements.filter(ts.isStringLiteralLike).map((e) => e.text);
+            overriddenTitles.set(funcName, new Set(literals));
+          }
         }
 
         if (ADAPTER_SUITE_WRAPPERS.has(funcName)) {
@@ -1017,6 +1052,7 @@ export function extractTestsFromSource(
   }
   for (const [name, body] of deferredBodies) {
     sourceFile = requiredTests.get(name)?.[0].sourceFile ?? fileSourceFile;
+    overridden = overriddenTitles.get(name) ?? new Set();
     const sites = callSiteAncestors.get(name) ?? [];
     if (sites.some((outer) => sites.some((inner) => extendsSuite(inner, outer)))) {
       sites.forEach((site, i) => {

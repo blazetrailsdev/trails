@@ -200,33 +200,32 @@ export function ValueTypes(t: Generic, overriddenTests: string[] = []): void {
     expect(await r().get("bar")).toBe("s3");
   });
 
-  const copy = () =>
-    t.targetVersion("6.2", async () => {
-      await t.withDb(14, async () => {
-        await r().flushdb();
-        await r().set("foo", "s1");
-        await r().set("bar", "s2");
-        expect(await r().copy("foo", "baz")).toBeTruthy();
-        expect(await r().get("baz")).toBe("s1");
-        expect(!(await r().copy("foo", "bar"))).toBeTruthy();
-        expect(await r().copy("foo", "bar", { replace: true })).toBeTruthy();
-        expect(await r().get("bar")).toBe("s1");
-      });
-      await t.withDb(15, async () => {
-        await r().set("foo", "s3");
-        await r().set("bar", "s4");
-      });
-      await t.withDb(14, async () => {
-        expect(await r().copy("foo", "baz", { db: 15 })).toBeTruthy();
-        expect(await r().get("foo")).toBe("s1");
-        expect(!(await r().copy("foo", "bar", { db: 15 }))).toBeTruthy();
-        expect(await r().copy("foo", "bar", { db: 15, replace: true })).toBeTruthy();
-      });
-      await t.withDb(15, async () => {
-        expect(await r().get("baz")).toBe("s1");
-        expect(await r().get("bar")).toBe("s1");
-      });
-    });
-
-  if (!overriddenTests.includes("copy")) it("copy", copy);
+  if (!overriddenTests.includes("copy"))
+    it("copy", () =>
+      t.targetVersion("6.2", async () => {
+        await t.withDb(14, async () => {
+          await r().flushdb();
+          await r().set("foo", "s1");
+          await r().set("bar", "s2");
+          expect(await r().copy("foo", "baz")).toBeTruthy();
+          expect(await r().get("baz")).toBe("s1");
+          expect(!(await r().copy("foo", "bar"))).toBeTruthy();
+          expect(await r().copy("foo", "bar", { replace: true })).toBeTruthy();
+          expect(await r().get("bar")).toBe("s1");
+        });
+        await t.withDb(15, async () => {
+          await r().set("foo", "s3");
+          await r().set("bar", "s4");
+        });
+        await t.withDb(14, async () => {
+          expect(await r().copy("foo", "baz", { db: 15 })).toBeTruthy();
+          expect(await r().get("foo")).toBe("s1");
+          expect(!(await r().copy("foo", "bar", { db: 15 }))).toBeTruthy();
+          expect(await r().copy("foo", "bar", { db: 15, replace: true })).toBeTruthy();
+        });
+        await t.withDb(15, async () => {
+          expect(await r().get("baz")).toBe("s1");
+          expect(await r().get("bar")).toBe("s1");
+        });
+      }));
 }

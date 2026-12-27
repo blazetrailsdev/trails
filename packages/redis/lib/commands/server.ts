@@ -1,9 +1,13 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
+import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
+import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
 import type { RedisClient } from "@blazetrails/redis-client";
 import type { CommandHost } from "../commands.js";
 import { ConnectionError } from "../errors.js";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, TopLevel } from "@blazetrails/ruby-compat/object";
 
 type ServerHost = CommandHost & {
   synchronize<T>(block: (client: RedisClient) => T | Promise<T>): Promise<T>;
@@ -12,6 +16,10 @@ type ServerHost = CommandHost & {
 export const Server = {
   bgrewriteaof(this: CommandHost): Promise<string> {
     return this.sendCommand(["bgrewriteaof"]);
+  },
+
+  bgsave(this: CommandHost): Promise<string> {
+    return this.sendCommand(["bgsave"]);
   },
 
   config(this: CommandHost, action: string, ...args: unknown[]): Promise<unknown> {
@@ -88,8 +96,75 @@ export const Server = {
     return this.sendCommand(["lastsave"]);
   },
 
+  monitor(this: ServerHost, block?: (event: unknown) => unknown): Promise<never> {
+    return this.synchronize(async (redisClient) => {
+      const client = await redisClient.pubsub();
+      await client.callV(["monitor"]);
+      for (;;) {
+        if (typeof block !== "function") throw new LocalJumpError("no block given (yield)");
+        await block(await client.nextEvent());
+      }
+    });
+  },
+
   save(this: CommandHost): Promise<string> {
     return this.sendCommand(["save"]);
+  },
+
+  waitaof(
+    this: CommandHost,
+    numlocal: unknown,
+    numreplicas: unknown,
+    timeout: unknown,
+  ): Promise<[number, number]> {
+    timeout = kernelInteger(timeout);
+    const command = ["waitaof", kernelInteger(numlocal), kernelInteger(numreplicas), timeout];
+    return this.sendBlockingCommand(command, Number(timeout) / 1000.0);
+  },
+
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  hotkeysStart(
+    this: CommandHost,
+    {
+      metrics,
+      count = null,
+      duration = null,
+      sample = null,
+      slots = null,
+      ...rest
+    }: { metrics: unknown; count?: unknown; duration?: unknown; sample?: unknown; slots?: unknown },
+  ): Promise<string> {
+    rbGetKwargs(rest, []);
+    metrics = rbFArray(metrics).map((metric) => rbObjAsString(metric).toUpperCase());
+    if ((metrics as string[]).length === 0) throw new ArgumentError("metrics must not be empty");
+
+    const args: unknown[] = ["hotkeys", "START", "METRICS", (metrics as string[]).length].concat(
+      metrics as string[],
+    );
+    if (count != null) args.push("COUNT", kernelInteger(count));
+    if (duration != null) args.push("DURATION", kernelInteger(duration));
+    if (sample != null) args.push("SAMPLE", kernelInteger(sample));
+    slots = rbFArray(slots);
+    if ((slots as unknown[]).length !== 0) {
+      args.push(
+        "SLOTS",
+        (slots as unknown[]).length,
+        ...(slots as unknown[]).map((slot) => kernelInteger(slot)),
+      );
+    }
+    return this.sendCommand(args);
+  },
+
+  hotkeysGet(this: CommandHost): Promise<Record<string, unknown> | null> {
+    return this.sendCommand(["hotkeys", "GET"], TopLevel.Redis!.Commands.HashifyHotkeys);
+  },
+
+  hotkeysStop(this: CommandHost): Promise<string | null> {
+    return this.sendCommand(["hotkeys", "STOP"]);
+  },
+
+  hotkeysReset(this: CommandHost): Promise<string> {
+    return this.sendCommand(["hotkeys", "RESET"]);
   },
 
   /** @inventedArm rbGetKwargs — PERMANENT */
@@ -124,6 +199,16 @@ export const Server = {
 
   slaveof(this: CommandHost, host: unknown, port: unknown): Promise<string> {
     return this.sendCommand(["slaveof", host, port]);
+  },
+
+  slowlog(this: CommandHost, subcommand: string, length: unknown = null): Promise<unknown> {
+    const args: unknown[] = ["slowlog", subcommand];
+    if (length != null) args.push(kernelInteger(length));
+    return this.sendCommand(args);
+  },
+
+  sync(this: CommandHost): Promise<unknown> {
+    return this.sendCommand(["sync"]);
   },
 
   time(this: CommandHost): Promise<[number, number]> {

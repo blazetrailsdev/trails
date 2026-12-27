@@ -1,6 +1,7 @@
 import { CannotDistribute } from "@blazetrails/redis";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Distributed } from "../helper.js";
+import { Strings } from "../lint/strings.js";
 
 describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnStrings", () => {
   const t = new Distributed();
@@ -8,6 +9,18 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnStrings", () => 
 
   beforeEach((context) => t.setup(context));
   afterEach(() => t.teardown());
+
+  Strings(t, [
+    "bitfield",
+    "mget",
+    "mget mapped",
+    "mapped mget in a pipeline returns hash",
+    "mset",
+    "mset mapped",
+    "msetnx",
+    "msetnx mapped",
+    "bitop",
+  ]);
 
   it("mget", async () => {
     await r().set("foo", "s1");

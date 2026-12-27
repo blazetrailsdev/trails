@@ -3007,6 +3007,8 @@ jobs:
         run: node scripts/ci/bg-gates.mjs wait assertions
       - name: Trailties 100% parity gate
         run: pnpm parity:test:ratchet --package trailties
+      - name: Redis 100% parity gate
+        run: pnpm parity:test:ratchet --package redis
       - name: Prune parity shared cache
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         run: |

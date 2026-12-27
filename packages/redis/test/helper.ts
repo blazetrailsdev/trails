@@ -65,6 +65,19 @@ Object.assign(Version.prototype, {
 
 type AnyClient = Redis | RedisDistributed;
 
+export async function assertRaises<E extends Error>(
+  klass: abstract new (...args: never[]) => E,
+  block: () => unknown,
+): Promise<E> {
+  try {
+    await block();
+  } catch (error) {
+    expect(error).toBeInstanceOf(klass);
+    return error as E;
+  }
+  return expect.unreachable();
+}
+
 export abstract class Generic<R extends AnyClient = AnyClient> {
   redis!: R;
   skip: ((note?: string) => never) | null = null;
