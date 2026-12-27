@@ -95,8 +95,9 @@ macros only, and `levels.models.floor` counts methods too.
 
 `floors` holds the lowest share each surface may have. A run exits 1 when one is
 lower, and `--min-<surface> <pct>` overrides it for that run. `--write-floors`
-raises the `floors` in `parity.config.ts` to the current shares, rounded down to
-one decimal, and adds those not written. It never lowers one. It needs the config
+raises the `floors` in `parity.config.ts` to the current shares of the surfaces run,
+rounded down to one decimal, and adds those of them not written. `deps` is one only
+when you name it or `surfaces` lists it. It never lowers a floor. It needs the config
 and its floors written out as literals, with no spread, and does not run with
 `--json` or `--level`.
 
