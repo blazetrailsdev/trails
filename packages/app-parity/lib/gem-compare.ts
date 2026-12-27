@@ -10,6 +10,7 @@ import { Dir, File, readJson } from "./sibling.js";
 
 interface GemUnit {
   tsRoot?: string;
+  testRoot?: string;
   rubyRoot?: string;
 }
 
@@ -44,6 +45,8 @@ const GEM_LEVELS: LevelsConfig = Object.fromEntries(
 
 const OPTIONS = ["--json", "--missing", "--write-floors"];
 
+const GENERATOR_TEMPLATE = /(^|\/)generators\/(.+\/)?templates\//;
+
 const LIB = /^(?:\.\/)?(?:(.+)\/)?lib\/?$/;
 
 export async function extractGem(
@@ -51,7 +54,7 @@ export async function extractGem(
   cache?: ExtractCache,
 ): Promise<Record<string, RubyFile>> {
   const files = Object.entries(await extractRuby(app, cache));
-  return Object.fromEntries(files.filter(([file]) => !file.includes("/templates/")));
+  return Object.fromEntries(files.filter(([file]) => !GENERATOR_TEMPLATE.test(file)));
 }
 
 async function loadGem(dir: string): Promise<GemPackage> {
@@ -70,10 +73,17 @@ async function loadGem(dir: string): Promise<GemPackage> {
   if (own !== "" && !dir.endsWith(`/${own}`)) {
     throw new ParityError(`${configFile}: tsRoot ${units[0].tsRoot} is not in ${dir}`);
   }
+  const testRoot = File.join(own, "test").replace(/^\//, "");
+  const { testRoot: given = testRoot } = units[0];
+  if (given.replace(/^\.\/|\/$/g, "") !== testRoot) {
+    throw new ParityError(`${configFile}: testRoot ${given} has to be ${testRoot}`);
+  }
   const root = own === "" ? dir : dir.slice(0, -own.length - 1);
   const rubyRoot = File.expandPath(ruby[1] ?? ".", root);
   if (!(await File.isDirectoryAsync(rubyRoot))) {
-    throw new ParityError(`${rubyRoot} does not exist: run trails-parity gem init ${name}`);
+    throw new ParityError(
+      `${rubyRoot} does not exist: put the source of ${name} ${version} there, or run trails-parity gem init ${name} in an app that locks it`,
+    );
   }
   const manifest = File.join(dir, "package.json");
   const { mirrors = [] } = await readJson<{ mirrors?: Mirror[] }>(manifest, {});
@@ -81,6 +91,9 @@ async function loadGem(dir: string): Promise<GemPackage> {
   if (mirror?.ref !== version) {
     const at = mirror === undefined ? "does not mirror it" : `mirrors ${mirror.ref}`;
     throw new ParityError(`${configFile} scores ${name} ${version}, but ${manifest} ${at}`);
+  }
+  if (typeof mirror.sha !== "string" || mirror.sha === "") {
+    throw new ParityError(`${manifest}: the mirrors entry of ${name} needs a sha`);
   }
   let levels: App["levels"];
   try {

@@ -19,7 +19,7 @@ const packageJson = (more = {}) =>
   JSON.stringify({ name: "far", mirrors: [{ ...mirror, ...more }] });
 
 const config = (more = {}, dir = "packages/far/") => {
-  const unit = { tsRoot: `${dir}lib`, rubyRoot: "vendor/far/1.0.0/lib" };
+  const unit = { tsRoot: `${dir}lib`, testRoot: `${dir}test/`, rubyRoot: "vendor/far/1.0.0/lib" };
   const sources = [{ name: "far", version: "1.0.0" }];
   return `export default ${JSON.stringify({ sources, units: [unit], ...more })};\n`;
 };
@@ -28,6 +28,7 @@ const FAR = {
   "vendor/far/1.0.0/lib/far.rb": "module Far; def self.go = 1; end",
   "vendor/far/1.0.0/lib/far/car.rb":
     "class Far::Car\n  def drive = 1\n  def fast? = 1\n  def stop! = 1\nend",
+  "vendor/far/1.0.0/lib/far/templates/seat.rb": "class Far::Seat; def sit = 1; end",
   "vendor/far/1.0.0/lib/far/van.rb": "class Far::Van; def load = 1; end",
   "vendor/far/1.0.0/lib/generators/far/templates/post.rb": "class Post; def a = 1; end",
   "vendor/far/1.0.0/app/controllers/cars_controller.rb":
@@ -70,9 +71,11 @@ describe.runIf(hasRuby)("gem", () => {
     await write({ "packages/far/parity.config.ts": config() });
     expect(await gem([at("packages/far"), "--missing"])).toBe(0);
     expect(lines).toEqual([
-      "far 1.0.0 api: 4/6 (66.7%), 3/4 files ported, 0 excluded",
+      "far 1.0.0 api: 4/7 (57.1%), 3/5 files ported, 0 excluded",
       "  lib/far/car.rb → lib/far/car.ts: 2/3",
       "      - Far::Car#stop! (lib/far/car.rb:4)",
+      "  lib/far/templates/seat.rb → (no TS file): 0/1",
+      "      - Far::Seat#sit (lib/far/templates/seat.rb:1)",
       "  lib/far/van.rb → (no TS file): 0/1",
       "      - Far::Van#load (lib/far/van.rb:1)",
       "far 1.0.0 tests: 1/2 (50.0%), 1/1 files ported, 1 of the rest skipped, 0 excluded",
@@ -88,10 +91,10 @@ describe.runIf(hasRuby)("gem", () => {
     const report = JSON.parse(lines[0]) as { files: unknown[] };
     expect(report).toMatchObject({
       ...{ schemaVersion: 1, gem: "far", version: "1.0.0", sha: "abc" },
-      scores: { api: { matched: 4, total: 6 }, tests: { matched: 1, total: 2, score: 50 } },
+      scores: { api: { matched: 4, total: 7 }, tests: { matched: 1, total: 2, score: 50 } },
       gatesNotRun: GATES_NOT_RUN,
     });
-    expect(report.files).toHaveLength(5);
+    expect(report.files).toHaveLength(6);
     expect(report.files.at(-1)).toEqual({
       ...{ surface: "tests", rubyFile: "test/car_test.rb", tsFile: "test/car.test.ts" },
       ...{ matched: 1, total: 2, extra: [] },
@@ -102,7 +105,7 @@ describe.runIf(hasRuby)("gem", () => {
   it("fails below a floor, and only ever raises it", async () => {
     await write({ "packages/far/parity.config.ts": config({ floors: { api: 70, tests: 10 } }) });
     expect(await gem([at("packages/far"), "--write-floors"])).toBe(1);
-    expect(errors).toEqual(["far 1.0.0 api parity 66.7% is below the floor of 70%"]);
+    expect(errors).toEqual(["far 1.0.0 api parity 57.1% is below the floor of 70%"]);
     expect(lines.at(-1)).toBe("raised floors: tests 50%");
     const written = await readFile(at("packages/far/parity.config.ts"), "utf8");
     expect(written).toContain('"floors":{"api":70,"tests":50}');
@@ -114,7 +117,7 @@ describe.runIf(hasRuby)("gem", () => {
     }
     await write({ "parity.config.ts": config({}, "") });
     expect(await gem([dir])).toBe(0);
-    expect(lines[0]).toContain("far 1.0.0 api: 4/6");
+    expect(lines[0]).toContain("far 1.0.0 api: 4/7");
   });
 
   it("names what it cannot score", async () => {
@@ -130,12 +133,18 @@ describe.runIf(hasRuby)("gem", () => {
     };
     await refused("a", { units: [] }, "needs one source, and one unit");
     await refused("b", {}, "tsRoot packages/near/lib is not in", "packages/near/");
-    await refused("c", {}, "vendor/far/1.0.0 does not exist: run trails-parity gem init far");
+    await refused("c", {}, "vendor/far/1.0.0 does not exist: put the source of far 1.0.0 there");
     await cp(at("vendor"), at("d/vendor"), { recursive: true });
     await refused("d", { floors: { models: 1 } }, "floors.models is given");
     await write({ [`${pkg}/package.json`]: packageJson({ ref: "0.9.0" }) });
     await cp(at("vendor"), at("e/vendor"), { recursive: true });
     await refused("e", {}, "scores far 1.0.0, but");
+    await write({ [`${pkg}/package.json`]: packageJson({ sha: undefined }) });
+    await cp(at("vendor"), at("f/vendor"), { recursive: true });
+    await refused("f", {}, "the mirrors entry of far needs a sha");
+    const unit = { tsRoot: `${pkg}/lib`, rubyRoot: "vendor/far/1.0.0/lib" };
+    const units = [{ ...unit, testRoot: `${pkg}/spec/` }];
+    await refused("g", { units }, `testRoot ${pkg}/spec/ has to be ${pkg}/test`);
   });
 
   it("shows a local package's score in the app's gems level", async () => {
@@ -150,7 +159,7 @@ describe.runIf(hasRuby)("gem", () => {
     });
     expect(await main(await loadApp(at("parity.config.ts")), ["--surface", "deps"])).toBe(0);
     expect(lines).toContain(
-      "  ported (local): far 1.1.0, far, api 4/6 (66.7%), tests 1/2 (50.0%), drift: ported from 1.0.0",
+      "  ported (local): far 1.1.0, far, api 4/7 (57.1%), tests 1/2 (50.0%), drift: ported from 1.0.0",
     );
     expect(lines).toContain(
       `  ported (local): near 1.0.0, far, not scored: ${at("packages/near/parity.config.ts")} does not exist`,

@@ -213,7 +213,8 @@ the package in `levels.gems.localPackages` for the `gems` level to count it as p
 ### Scoring a gem port
 
 `gem <dir>` scores the package in `<dir>` against the gem source its `parity.config.ts` names. It
-needs no app config, so it also works in a repository that holds only the port:
+needs no app config, so it also works in a repository that holds only the port. `gem init` runs only in
+an app, so copy or commit the gem's source there, at the `rubyRoot` the config names:
 
 ```sh
 pnpm trails-parity gem packages/geared-pagination
@@ -221,7 +222,8 @@ pnpm trails-parity gem packages/geared-pagination --missing   # each incomplete 
 ```
 
 `api` counts the methods of the gem's `lib/` and `app/`, matched as an app's are: the same file path
-and method name, in their trails spelling. `tests` counts its test titles, and a skipped one is not
+and method name, in their trails spelling. The templates of a generator, `generators/**/templates/`, are not read.
+`tests` counts its test titles under `test/` and `spec/`, matched to the package's `test/`, and a skipped one is not
 ported. A stub counts as a ported method, since only names are compared.
 
 `floors: { api: 80, tests: 60 }` in the package's `parity.config.ts` makes a run exit 1 when a share

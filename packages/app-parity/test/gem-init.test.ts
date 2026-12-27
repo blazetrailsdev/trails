@@ -33,7 +33,7 @@ const FAR = {
   "far/lib/far/car.rb":
     "class Far::Car < Far::Base\n  class NotImplementedError < ::NotImplementedError; end\n  class TimeoutError < ::Timeout::Error; end\n  def self.new = 1\n  def initialize = 1\nend",
   "far/lib/far/van.rb": "class Far::Van::Car < Far::Car; end",
-  "far/lib/far/templates/a.rb": "class Post; end",
+  "far/lib/generators/far/templates/a.rb": "class Post; end",
   "far/test/car_test.rb":
     'class CarTest < Test\n  test "a \\"b\\"\\r" do; end\nend\nclass VanTest < Test\n  def test_goes_far; end\nend',
   "far/test/test_van.rb": "class TestVan < Test; def test_x = 1; end",
