@@ -3,7 +3,7 @@ import { DEFAULT_SURFACES, SURFACES, type Surface } from "./config.js";
 import { FILTER_MACROS, filterName, matchFilters, matchPermits, tsFilters } from "./controllers.js";
 import type { Filter, TsFilters } from "./controllers.js";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
-import { compareGems, gemItems, reportGems, type GemResult } from "./deps.js";
+import { compareGems, gemItems, reportGems } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
 import { jobItems, jobKind, linkMailerViews } from "./jobs.js";
 import { LEVELS, configuredGlobs, globOf, isSurfaceDisabled, levelOf, roleOf } from "./levels.js";
@@ -24,6 +24,7 @@ import {
   unusedLines,
   type LevelReport,
 } from "./report.js";
+import { compareRoutes, type RubyRoute } from "./routes.js";
 import { UNINFLECTED, compareSchema, schemaItems, type RubySchema } from "./schema.js";
 import { compareSettings, type RubySetting } from "./settings.js";
 import { Dir, File, Open3, globFiles, loadActiveSupport } from "./sibling.js";
@@ -83,6 +84,7 @@ export interface RubyFile {
   models?: Record<string, RubyMacro[]>;
   owners?: Record<string, RubyOwner>;
   settings?: RubySetting[];
+  routes?: RubyRoute[];
 }
 
 type TsTests = Record<"titles" | "pending", string[]>;
@@ -103,17 +105,21 @@ export type Kind =
   | "template"
   | "partial"
   | "layout"
-  | "helper";
+  | "helper"
+  | "route";
 
 export interface ItemResult {
   name: string;
   line: number;
-  status: "matched" | "missing" | "mismatched" | "skipped" | "blocked";
+  status: "matched" | "missing" | "mismatched" | "skipped" | "blocked" | "unresolved";
   kind?: Kind;
   blocked?: string;
   detail?: string;
   presenceOnly?: string[];
   setting?: string;
+  route?: string;
+  gem?: string;
+  renamed?: string;
   views?: FileResult[];
   interpolated?: boolean;
 }
@@ -266,9 +272,11 @@ function controllerItems(info: RubyFile, port: TsFilters, levels: ResolvedLevels
   ];
 }
 
+const HELPERS = /(^|\/)app\/helpers\//;
+
 function kindOf(level: Level, m: RubyMethod, rubyFile: string): { kind?: Kind } {
   if (level === "jobs") return { kind: jobKind(rubyFile, m.owner, m.name, m.action) };
-  if (level === "views") return { kind: "helper" };
+  if (level === "views") return { kind: HELPERS.test(rubyFile) ? "helper" : "method" };
   if (level === "controllers") return { kind: m.action ? "action" : "method" };
   return {};
 }
@@ -321,7 +329,7 @@ export async function compareApp(
       });
       continue;
     }
-    if (info.schema !== undefined || info.settings !== undefined) continue;
+    if ((info.schema ?? info.settings ?? info.routes) !== undefined) continue;
     const methods = info.methods.filter((m) => candidatesFor(m).length > 0);
     const level = levelOf(rubyFile, app.levels);
     const tsFile = rubyFileToTs(rubyFile);
@@ -359,7 +367,7 @@ const RUBY_CHECK = [
 ].join("; ");
 
 const RUBY_GLOB =
-  "{{app,lib,test}/**/*,db/*schema,config/{application,{environments,initializers}/**/*}}.rb";
+  "{{app,lib,test}/**/*,db/*schema,config/{application,routes,{environments,initializers,routes}/**/*}}.rb";
 
 export async function extractRuby(
   { rubyRoot, levels }: Pick<App, "rubyRoot" | "levels">,
@@ -527,6 +535,9 @@ export async function main(app: App, args: string[]): Promise<number> {
     results.push(...(await compareApp(app, rubyFiles, cache)), ...(await compareTemplates(app)));
     linkMailerViews(results);
     results.push(...(await compareSettings(app, rubyFiles, cache, rails?.entities)));
+    if (surfaces.includes("api") && (only === undefined || only === "routes")) {
+      results.push(...(await compareRoutes(app, rubyFiles)));
+    }
     if (surfaces.includes("models")) results.push(...(await compareModels(app, rubyFiles, cache)));
     if (surfaces.includes("schema")) results.push(...(await compareSchema(app, rubyFiles, cache)));
     if (isReadinessRun) {
@@ -536,7 +547,9 @@ export async function main(app: App, args: string[]): Promise<number> {
   }
   const isGemsRun = surfaces.includes("deps") && (only === undefined || only === "gems");
   const isDepsRun = isGemsRun && !isSurfaceDisabled("deps", levels);
-  const gems = isDepsRun ? await compareGems(app.rubyRoot) : undefined;
+  const gems = isDepsRun
+    ? await compareGems(app.rubyRoot, app, await readManifest(app))
+    : undefined;
   if (gems) results.push(gemItems(gems));
   const report = buildReport(name, levels, surfaces, results);
   for (const { level, glob } of configuredGlobs(levels)) {
@@ -560,9 +573,7 @@ export async function main(app: App, args: string[]): Promise<number> {
   if (only === undefined) for (const line of surfaceLines(report, levels)) console.log(line);
   for (const [level, result] of entries) {
     if (level === "gems" && report.deps) {
-      const isCounted = ({ gem }: GemResult) =>
-        result.items.some((i) => i.name === gem && i.excluded === undefined);
-      reportGems(name, report.deps.filter(isCounted), isDetailed);
+      reportGems(name, report.deps, result, isDetailed);
     } else console.log(levelLine(name, level, result));
     for (const line of sublevelLines(result)) console.log(line);
     for (const line of unusedLines(result)) console.log(line);

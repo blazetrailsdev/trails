@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { buildRailsManifest } from "../../lib/api-compare/readiness-manifest.js";
+import { buildRailsManifest, packageScores } from "../../lib/api-compare/readiness-manifest.js";
 import type { ApiManifest } from "../../lib/types.js";
 
 it("joins each Rails method with its line and whether it is ported", () => {
@@ -15,8 +15,10 @@ it("joins each Rails method with its line and whether it is ported", () => {
   const lib = { classes: { "M::X": { ...info, instanceMethods } }, modules };
   const ruby = { packages: { lib, gem: lib } } as unknown as Pick<ApiManifest, "packages">;
   const missingMethods = [{ rubyName: "b" }, { rubyName: "d", level: "class" as const }];
-  const files = [{ rubyFile: "x.rb", missingMethods }];
-  const results = ["lib", "gem"].map((name) => ({ package: name, excludedFiles: ["y.rb"], files }));
+  const unportedOwners = [{ rubyName: "d", rubyModule: "M::Y" }];
+  const files = [{ rubyFile: "x.rb", missingMethods, unportedOwners }];
+  const totals = { totalMethods: 5, missing: 2, excludedFiles: ["y.rb"], files };
+  const results = ["lib", "gem"].map((name) => ({ package: name, ...totals }));
   const paths = { lib: "/r/src/v8/lib", gem: "/r/gem/v1/lib" };
   const { version, entities } = buildRailsManifest(ruby, { results }, paths, "/r", "src/");
   expect([version, entities["M::X"].instance, entities["M::X"].class]).toEqual([
@@ -29,5 +31,15 @@ it("joins each Rails method with its line and whether it is ported", () => {
     { "==": ["src/v8/lib/x.rb:4", "skipped"] },
   ]);
   expect(entities["M::ClassMethods"].instance.d[1]).toBe("unported");
-  expect(Object.values(entities["M::Y"].instance).map((m) => m[1])).toEqual(["unported", "ported"]);
+  expect(Object.values(entities["M::Y"].instance).map((m) => m[1])).toEqual([
+    "unported",
+    "unported",
+  ]);
+  const unported = [
+    { pattern: "y.rb", package: "gem", reason: "no y" },
+    { pattern: "z.rb", reason: "in every package" },
+  ];
+  expect(packageScores({ results }, { lib: "@b/x", gem: "@b/x" }, unported)).toEqual({
+    "@b/x": { total: 10, missing: 4, excluded: [{ file: "y.rb", reason: "no y" }] },
+  });
 });

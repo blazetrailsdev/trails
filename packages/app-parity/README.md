@@ -67,10 +67,9 @@ What is read without any `paths`: `db/*schema.rb`, the names of the migrations, 
 `.rb` files under `app/`, `lib/`, `test/`, `config/environments/` and
 `config/initializers/`, `config/application.rb`, and the files the `views` level names.
 A level's `paths` adds the `.rb` files its globs match anywhere else in the Rails app.
-The `routes` and `gems` levels have no items yet and print `n/a`. The `deps` surface reads `Gemfile.lock` and prints its summary in place of the
+The `deps` surface reads `Gemfile.lock` and prints its summary in place of the
 `gems` line. It runs only when you name it or the config's `surfaces` lists it,
-and never while the `gems` level is disabled. Each gem is an item, matched unless
-it is `unported`; to exclude one, use `{ path: "Gemfile.lock", item: "<gem>", reason }`.
+and never while the `gems` level is disabled. Each gem your `Gemfile` names is an item.
 
 A level's `paths` replaces its globs, so list the default ones too if you want to keep
 them: `models: { paths: ["app/models/**", "packs/*/app/models/**"] }`. A file is read as
@@ -151,7 +150,20 @@ count too. `levels.controllers.filters` adds the app's own, by their Ruby names:
 as `…` as a condition; its body is not compared. A list that is not written out
 (`before_action(*CALLBACKS)`, `only: ACTIONS`, `permit(*KEYS)`) matches only
 another such list in the same place. A key that two methods permit has to be
-permitted twice.
+permitted twice. `permit` on a local counts for the `params` chain the method assigned to it.
+
+## Routes
+
+The `routes` level compares the table `rails routes` prints: verb, path and
+`controller#action`. The Rails side is read from `config/routes.rb` and the files it draws,
+without running the app; the port's is what loading its `config/routes.ts` draws. That needs
+`@blazetrails/actionpack` and `@blazetrails/trailties` in the port. A route that only one
+side has, or that goes to another action, counts as not ported. One with another name is
+listed with `[name: a → b]` and still counts. A `mount` is one item, its path; each `direct`
+and `resolve` is one too. A line that cannot be read without running it, such as a loop, a
+condition or a gem's macro (`devise_for`), is listed as `unresolved` and counts as not
+ported. `levels.routes.exclude` takes routes:
+`{ route: "GET /up", reason: "…" }`, or `/up` for every verb.
 
 ## Models
 
@@ -197,7 +209,8 @@ matched by its kebab-case path: `user_books/_side_bar.html.erb` is
 headings.
 
 A template with no trails renderer, such as `.haml` or `.slim`, is `blocked` and
-names the gem it needs, unless its `.tse` or `.ts` file exists.
+names the gem it needs, unless its `.tse` or `.ts` file exists. The methods of a `.rb` file
+are listed as helpers only under `app/helpers/`, and otherwise under their file.
 `levels.views.extensions` maps an extension to the one the port uses:
 `extensions: { haml: "tse" }` counts those files as missing instead.
 
@@ -301,7 +314,7 @@ Items are found the same way in every level:
 | `tests`  | each `test "…"` and `def test_*` under `test/` | the `it` / `test` title in the file it ports to |
 | `schema` | each statement and column of a `schema.rb`     | the same one in its `schema.ts`                 |
 |          | each migration                                 | the migration of that version                   |
-| `deps`   | each gem in `Gemfile.lock`                     | the `@blazetrails/*` package that ports it      |
+| `deps`   | each gem the `Gemfile` names                   | the `@blazetrails/*` package that ports it      |
 
 Methods a macro generates (`attr_*`, `delegate`, associations, `enum`) are not
 counted by `api` on either side.
@@ -325,15 +338,22 @@ An unversioned `ActiveRecord::Schema.define` is read as the Rails version in
 `@blazetrails/activerecord-cli` in the port, and a schema with foreign keys,
 `create_join_table` or `t.references` needs `@blazetrails/activesupport`.
 
-`deps` puts each gem in one of four groups:
+`deps` puts each gem in one of these groups:
 
 - `ported`: a trails package ports it. A gem ported only inside a trails example
   app is listed as not on npm.
+- `ported (local)`: `levels.gems.localPackages` maps it to a package directory, relative to
+  the port: `{ billing: "packages/billing" }`.
+- `partial`: a trails package ports it, but lacks some of its methods. Files the package
+  leaves out on purpose do not make it partial; `--missing` lists them as `excluded by design`.
 - `framework`: it is part of Rails.
 - `not-needed`: it is Ruby tooling, or something else does its job, such as
   `@blazetrails/rackup` for `puma`. A gem that only covered gems require is here
-  too.
-- `unported`: nothing covers it. One that your `Gemfile` names is a blocker.
+  too, and so is one that `levels.gems.exclude` names: `{ gem: "kredis", reason: "…" }`.
+- `no port`: nothing covers it.
+
+`partial` and `no port` count as not ported. The gems that others require are listed with
+`--missing` and not counted.
 
 It reports drift where the lockfile's major or minor version is not the ported
 one. `lib/gem-registry.json` is generated by `pnpm build` from each package's

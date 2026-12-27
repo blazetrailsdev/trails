@@ -1,5 +1,11 @@
 import * as path from "path";
-import type { RailsEntity, RailsManifest, RailsMethod } from "@blazetrails/app-parity/readiness";
+import type {
+  PackageScore,
+  RailsEntity,
+  RailsManifest,
+  RailsMethod,
+} from "@blazetrails/app-parity/readiness";
+import type { UnportedFile } from "../unported-files/index.js";
 import type { ApiManifest, ClassInfo, MethodInfo } from "../types.js";
 import { dedupeRubyMethodInto, rubyLevelKey, type SeenRubyMethod } from "./compare.js";
 
@@ -7,10 +13,13 @@ export interface Comparison {
   scopedTo: string | null;
   results: {
     package: string;
+    totalMethods: number;
+    missing: number;
     excludedFiles: string[];
     files: {
       rubyFile: string;
       missingMethods: { level?: "class" | "instance"; rubyName: string }[];
+      unportedOwners?: { level?: "class" | "instance"; rubyName: string; rubyModule: string }[];
     }[];
   }[];
 }
@@ -25,7 +34,7 @@ const BOOT_INCLUDES: Readonly<Record<string, readonly string[]>> = {
 
 /**
  * Rails' methods, each with its `file:line` and whether trails has ported it, which the comparison
- * knows per file, seat and name. `skipped` is a name it skips. `BOOT_INCLUDES` is what a class body
+ * knows per file, seat and name, and per owner where the TS file shows it. `skipped` is a name it skips. `BOOT_INCLUDES` is what a class body
  * does not show: vendor/rails/v8.1.4.1/activestorage/lib/active_storage/engine.rb:176,
  * vendor/rails/v8.1.4.1/actiontext/lib/action_text/engine.rb:31 and :63,
  * vendor/rails/v8.1.4.1/actionpack/lib/abstract_controller/railties/routes_helpers.rb:18 and
@@ -52,10 +61,14 @@ export function buildRailsManifest(
         const seen = new Map<string, SeenRubyMethod>();
         dedupeRubyMethodInto(seen, method, fqn, file, list !== info.instanceMethods, pkg);
         const [key] = seen.keys();
-        const rows = compared.files.find((f) => f.rubyFile === file)?.missingMethods;
+        const row = compared.files.find((f) => f.rubyFile === file);
+        const rows = row?.missingMethods;
+        const lacking = row?.unportedOwners?.filter((o) => o.rubyModule === fqn) ?? [];
         const isMissing =
           compared.excludedFiles.includes(file) ||
-          rows?.some((m) => rubyLevelKey(m.level ?? "instance", m.rubyName) === key);
+          rows
+            ?.concat(lacking)
+            .some((m) => rubyLevelKey(m.level ?? "instance", m.rubyName) === key);
         const status = isMissing ? "unported" : key && rows ? "ported" : "skipped";
         const at = `${path.posix.normalize(`${dir}/${file}`)}:${method.line ?? 1}`;
         found[method.name] ??= [at, status];
@@ -77,4 +90,23 @@ export function buildRailsManifest(
     }
   }
   return { version, entities };
+}
+
+/** Each npm package's `parity:api` totals over its units, and the source files its register leaves out. */
+export function packageScores(
+  { results }: Pick<Comparison, "results">,
+  npmNames: Readonly<Record<string, string>>,
+  unported: readonly UnportedFile[],
+): Record<string, PackageScore> {
+  const scores: Record<string, PackageScore> = {};
+  for (const { package: unit, totalMethods, missing } of results) {
+    if (!Object.hasOwn(npmNames, unit)) continue;
+    const score = (scores[npmNames[unit]] ??= { total: 0, missing: 0, excluded: [] });
+    score.total += totalMethods;
+    score.missing += missing;
+    for (const { pattern, package: scope, reason } of unported) {
+      if (pattern && scope === unit) score.excluded.push({ file: pattern, reason });
+    }
+  }
+  return scores;
 }

@@ -14,7 +14,7 @@ export interface LevelRegistry {
   routes: NoKeys;
   views: { extensions?: Readonly<Record<string, string>> };
   jobs: { readonly [S in Sublevel]?: { disabled?: Disabled } };
-  gems: NoKeys;
+  gems: { localPackages?: Readonly<Record<string, string>> };
   config: NoKeys;
   tests: NoKeys;
   other: NoKeys;
@@ -39,7 +39,7 @@ export const LEVEL_TABLE: LevelTable = {
   routes: { paths: ["config/routes.rb", "config/routes/**"], keys: [] },
   views: { paths: ["app/views/**", "app/helpers/**"], keys: ["extensions"] },
   jobs: { paths: ["app/jobs/**", "app/mailers/**", "app/channels/**"], keys: SUBLEVELS },
-  gems: { paths: ["Gemfile.lock"], keys: [] },
+  gems: { paths: ["Gemfile.lock"], keys: ["localPackages"] },
   config: {
     paths: ["config/application.rb", "config/environments/**", "config/initializers/**"],
     keys: [],
@@ -57,18 +57,18 @@ export interface Disabled {
 export interface Exclusion {
   path: string;
   item?: string;
-  setting?: undefined;
   reason: string;
 }
 
-export interface SettingExclusion {
-  setting: string;
-  path?: undefined;
-  item?: undefined;
-  reason: string;
-}
+const NAMED_BY = { config: "setting", routes: "route", gems: "gem" } as const;
 
-export type AnyExclusion = Exclusion | SettingExclusion;
+type NamedBy = typeof NAMED_BY;
+
+type NamedExclusion<K extends NamedBy[keyof NamedBy]> = { [N in K]: string } & { reason: string };
+
+export type AnyExclusion = Partial<Exclusion> & { [K in NamedBy[keyof NamedBy]]?: string } & {
+  reason: string;
+};
 
 export interface LevelConfiguration {
   paths?: readonly string[];
@@ -83,7 +83,7 @@ export interface LevelExclusions<E> {
 export type LevelsConfig = {
   [L in Level]?: LevelConfiguration &
     LevelRegistry[L] &
-    LevelExclusions<L extends "config" ? AnyExclusion : Exclusion>;
+    LevelExclusions<Exclusion | (L extends keyof NamedBy ? NamedExclusion<NamedBy[L]> : never)>;
 };
 
 export const SURFACE_LEVELS = {
@@ -149,6 +149,10 @@ function checkLevel(at: string, level: Level, config: LevelsConfig[Level]): void
     throw new ParityError(`${at}.databases must map a database to its schema file stem`);
   }
   if (typeof migrations !== "boolean") throw new ParityError(`${at}.migrations must be a boolean`);
+  const { localPackages = {} } = config as Record<string, unknown>;
+  if (!isObject(localPackages) || Object.values(localPackages).some((p) => typeof p !== "string")) {
+    throw new ParityError(`${at}.localPackages must map a gem to a package directory`);
+  }
   const isKeyList = (keys: unknown): boolean => Array.isArray(keys) && keys.every(isWord);
   if (!(isObject(macros) && Object.entries(macros).every(([m, k]) => isWord(m) && isKeyList(k)))) {
     throw new ParityError(`${at}.macros must map a macro name to an array of option keys`);
@@ -166,12 +170,12 @@ function checkLevel(at: string, level: Level, config: LevelsConfig[Level]): void
   if (exclude !== undefined && !Array.isArray(exclude)) {
     throw new ParityError(`${at}.exclude must be an array`);
   }
-  for (const [i, exclusion] of ((exclude ?? []) as Partial<Exclusion>[]).entries()) {
-    const { setting } = (exclusion ?? {}) as { setting?: unknown };
-    if (level === "config" && setting !== undefined) {
-      checkReason(`${at}.exclude[${i}]`, exclusion, ["setting"]);
-      if (typeof setting === "string") continue;
-      throw new ParityError(`${at}.exclude[${i}].setting must be a string`);
+  const key = Object.hasOwn(NAMED_BY, level) ? NAMED_BY[level as keyof NamedBy] : undefined;
+  for (const [i, exclusion] of ((exclude ?? []) as AnyExclusion[]).entries()) {
+    if (key !== undefined && exclusion?.[key] !== undefined) {
+      checkReason(`${at}.exclude[${i}]`, exclusion, [key]);
+      if (typeof exclusion[key] === "string") continue;
+      throw new ParityError(`${at}.exclude[${i}].${key} must be a string`);
     }
     checkReason(`${at}.exclude[${i}]`, exclusion, ["path", "item"]);
     if (typeof exclusion.path !== "string") {
