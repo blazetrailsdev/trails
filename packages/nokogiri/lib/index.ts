@@ -6,6 +6,7 @@ export { EntityReference } from "./xml/entity-reference.js";
 export { ProcessingInstruction } from "./xml/processing-instruction.js";
 export { EntityDecl } from "./xml/entity-decl.js";
 export { DTD } from "./xml/dtd.js";
+import "./xml/attr.js";
 export { AttributeDecl } from "./xml/attribute-decl.js";
 export { ElementDecl } from "./xml/element-decl.js";
 export { Text } from "./xml/text.js";

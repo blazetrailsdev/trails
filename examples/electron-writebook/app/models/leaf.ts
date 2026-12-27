@@ -1,4 +1,5 @@
 import {
+  delegate,
   include,
   parameterize,
   presence,
@@ -47,6 +48,7 @@ export class Leaf extends ApplicationRecord {
   declare leafable_type: string;
   declare book: Promise<Book>;
   declare leafable: Promise<Page | Section | Picture>;
+  declare searchableContent: () => Promise<string | SafeBuffer | null>;
   declare isPage: () => boolean;
   declare isSection: () => boolean;
   declare isPicture: () => boolean;
@@ -77,15 +79,13 @@ export class Leaf extends ApplicationRecord {
     this.delegatedType("leafable", { types: TYPES, dependent: "destroy" });
     this.positionedWithin("book", { association: "leaves", filter: "active" });
 
+    delegate.call(this.prototype, "searchableContent", { to: "leafable" });
+
     this.enum("status", { active: "active", trashed: "trashed" }, { default: "active" });
 
     this.scope("withLeafables", function () {
       return this.includes("leafable");
     });
-  }
-
-  async searchableContent(): Promise<string | SafeBuffer | null> {
-    return await (await this.leafable).searchableContent();
   }
 
   slug(): string {

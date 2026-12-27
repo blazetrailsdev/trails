@@ -13,10 +13,10 @@ export function wrapInputNavJs(
     ariaLabel = null,
     ...rest
   } = options as Options & {
-    id?: string | null;
-    ariaLabel?: string | null;
+    id?: string | false | null;
+    ariaLabel?: string | false | null;
   };
-  return `<nav${id != null ? ` id="${id}"` : ""} class="${navClasses}" ${this.navAriaLabelAttribute({ ariaLabel })} ${(() => {
+  return `<nav${id != null && id !== false ? ` id="${id}"` : ""} class="${navClasses}" ${this.navAriaLabelAttribute({ ariaLabel })} ${(() => {
     const data: unknown[] = [
       "inj",
       this.composePageUrl(TopLevel.Pagy!.PAGE_TOKEN, rest),

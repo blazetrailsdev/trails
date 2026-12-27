@@ -110,8 +110,9 @@ describe("Nokogiri::XML::Document (trails)", () => {
     expect(() => doc.append("<b/>")).toThrow("A document may not have multiple root nodes.");
   });
 
-  it("does not create an external subset on an HTML5 document", () => {
-    const doc = Nokogiri.HTML5.parse("<p>x</p>") as unknown as Document;
-    expect(() => doc.createExternalSubset("a", null, null)).toThrow("xmlNewDtd");
+  it("creates an external subset on an HTML5 document", () => {
+    const doc = Nokogiri.HTML5.parse("<p>x</p>");
+    doc.createExternalSubset("a", null, null);
+    expect(doc.externalSubset!.name).toBe("a");
   });
 });

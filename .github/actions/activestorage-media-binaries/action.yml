@@ -4,6 +4,7 @@ description: >-
   ffprobe / ffmpeg (video_analyzer.rb, audio_analyzer.rb, video_previewer.rb),
   mutool (mupdf_previewer.rb), pdftoppm (poppler_pdf_previewer.rb) and
   ImageMagick (image_analyzer/image_magick.rb, image_processing_transformer.rb).
+  Also Graphviz's dot, which state-machines-graphviz draws with.
   Installed without Recommends; librsvg2-bin (rsvg-convert) and ghostscript are
   the two recommended delegates ImageMagick needs to read the icon.svg and
   report.pdf fixtures. The .debs are cached per OS/arch and package list, so a
@@ -23,12 +24,13 @@ runs:
       run: |
         if command -v ffprobe >/dev/null && command -v ffmpeg >/dev/null && command -v mutool >/dev/null \
           && command -v pdftoppm >/dev/null && command -v rsvg-convert >/dev/null && command -v gs >/dev/null \
+          && command -v dot >/dev/null \
           && { command -v magick >/dev/null || command -v convert >/dev/null; }; then
           echo "present=true" >> "$GITHUB_OUTPUT"
         else
           echo "present=false" >> "$GITHUB_OUTPUT"
         fi
-        echo "packages=ffmpeg mupdf-tools poppler-utils imagemagick librsvg2-bin ghostscript" >> "$GITHUB_OUTPUT"
+        echo "packages=ffmpeg mupdf-tools poppler-utils imagemagick librsvg2-bin ghostscript graphviz" >> "$GITHUB_OUTPUT"
         echo "debs=$RUNNER_TEMP/activestorage-media-debs" >> "$GITHUB_OUTPUT"
         echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
     - id: restore

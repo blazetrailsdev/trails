@@ -167,6 +167,12 @@ TypeDoc build runs with `excludeInternal: true`, and the
 Active across all Rails-mirroring packages (`arel`, `activesupport`,
 `activemodel`, `activerecord`, `actionpack`, `actionview`).
 
+The rule sees one declaration at a time, so before pushing also run
+`pnpm parity:api:visibility`, beside `parity:api:calls` and
+`parity:api:calls:args`: it holds every package's Rails-private methods, object
+literal members and statics included, to a non-public port
+([contract](docs/parity-gates.md#a-signature)).
+
 ## After a rebase: lint the auto-merged files
 
 The pre-commit hook runs `lint-staged`, which lints only what is staged for

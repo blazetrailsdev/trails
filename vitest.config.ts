@@ -445,6 +445,8 @@ const alias = {
     path.resolve(__dirname, "packages/state-machines-audit-trail/lib") + "/",
   "@blazetrails/state-machines-diagram/":
     path.resolve(__dirname, "packages/state-machines-diagram/lib") + "/",
+  "@blazetrails/state-machines-graphviz/":
+    path.resolve(__dirname, "packages/state-machines-graphviz/lib") + "/",
   "@blazetrails/sanitize/": path.resolve(__dirname, "packages/sanitize/lib") + "/",
   "@blazetrails/responders/": path.resolve(__dirname, "packages/responders/lib") + "/",
   "@blazetrails/responders": path.resolve(__dirname, "packages/responders/lib/index.ts"),
@@ -975,6 +977,13 @@ const aliasEntries = [
     ),
   },
   {
+    find: /^@blazetrails\/state-machines-graphviz$/,
+    replacement: path.resolve(
+      __dirname,
+      "packages/state-machines-graphviz/lib/state-machines-graphviz.ts",
+    ),
+  },
+  {
     find: /^@blazetrails\/sanitize$/,
     replacement: path.resolve(__dirname, "packages/sanitize/lib/sanitize.ts"),
   },
@@ -1098,6 +1107,7 @@ const RUNTIME_PACKAGES = [
   "state-machines",
   "state-machines-activemodel",
   "state-machines-diagram",
+  "state-machines-graphviz",
   "rack",
   "rack-attack",
   "rack-cache",

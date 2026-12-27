@@ -1,7 +1,32 @@
 import { Schema } from "@blazetrails/activerecord";
 import type { SQLite3Adapter } from "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
 
-await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_26_000003 }, async (ctx) => {
+await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_26_000004 }, async (ctx) => {
+  await ctx.createTable("admins", { force: "cascade" }, (t) => {
+    t.string("email", { default: "", null: false });
+    t.string("encrypted_password", { default: "", null: false });
+    t.string("reset_password_token");
+    t.datetime("reset_password_sent_at");
+    t.integer("failed_attempts", { default: 0, null: false });
+    t.string("unlock_token");
+    t.datetime("locked_at");
+    t.datetime("password_changed_at");
+    t.string("unique_session_id");
+    t.datetime("last_activity_at");
+    t.datetime("expired_at");
+    t.datetime("created_at", { null: false });
+    t.datetime("updated_at", { null: false });
+    t.index(["email"], { name: "index_admins_on_email", unique: true });
+    t.index(["expired_at"], { name: "index_admins_on_expired_at" });
+    t.index(["last_activity_at"], { name: "index_admins_on_last_activity_at" });
+    t.index(["password_changed_at"], { name: "index_admins_on_password_changed_at" });
+    t.index(["reset_password_token"], {
+      name: "index_admins_on_reset_password_token",
+      unique: true,
+    });
+    t.index(["unlock_token"], { name: "index_admins_on_unlock_token", unique: true });
+  });
+
   await ctx.createTable("devise_invitations", { force: "cascade" }, (t) => {
     t.string("invitation_token");
     t.datetime("invitation_created_at");
@@ -39,6 +64,16 @@ await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_26_000003 }, asy
     t.datetime("created_at", { null: false });
     t.datetime("updated_at", { null: false });
     t.index(["email"], { name: "index_members_on_email", unique: true });
+  });
+
+  await ctx.createTable("old_passwords", { force: "cascade" }, (t) => {
+    t.string("encrypted_password", { null: false });
+    t.string("password_archivable_type", { null: false });
+    t.integer("password_archivable_id", { null: false });
+    t.datetime("created_at");
+    t.index(["password_archivable_type", "password_archivable_id"], {
+      name: "index_password_archivable",
+    });
   });
 
   await ctx.createTable("teammates", { force: "cascade" }, (t) => {

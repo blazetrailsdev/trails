@@ -1,5 +1,4 @@
 import type { XmlDocument as LibXmlDocument } from "libxml2-wasm";
-import type { DefaultTreeAdapterMap } from "parse5";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -31,8 +30,6 @@ import {
   unlinkedNodes,
   nokoXmlDocumentUnwrap,
 } from "./node.js";
-import * as Parse5 from "./node/parse5.js";
-import { isParse5Node } from "./node/parse5.js";
 import { Element } from "./element.js";
 import { Text } from "./text.js";
 import { Comment } from "./comment.js";
@@ -52,8 +49,6 @@ import {
   SyntaxError,
 } from "./syntax-error.js";
 import { XPathVisitor } from "../css/xpath-visitor.js";
-
-type Parse5Document = DefaultTreeAdapterMap["document"];
 
 const decoratorMethods = new WeakSet<object>();
 const decoratorNames = new Set<string>();
@@ -75,11 +70,10 @@ export class Document extends Node {
   errors: SyntaxError[] = [];
   private _decorators: Map<unknown, object[]> | null = null;
   namespaceInheritance = false;
-  private _doc: LibXmlDocument | Parse5Document | null;
+  private _doc: LibXmlDocument | null;
 
   get encoding(): string | null {
-    const doc = nokoXmlDocumentUnwrap(this);
-    if (isParse5Node(this._node)) return Parse5.getDocEncoding(doc);
+    nokoXmlDocumentUnwrap(this);
 
     const libxml = Nokogiri.LibXml2!;
     const encoding = libxml.XmlDocStruct.encoding(this.pointerId);
@@ -88,11 +82,7 @@ export class Document extends Node {
   }
 
   set encoding(encoding: string) {
-    const doc = nokoXmlDocumentUnwrap(this);
-    if (isParse5Node(this._node)) {
-      Parse5.setDocEncoding(doc, stringValueCStr(encoding));
-      return;
-    }
+    nokoXmlDocumentUnwrap(this);
 
     const libxml = Nokogiri.LibXml2!;
     const newEncoding = libxml.xmlStrdup(stringValueCStr(encoding));
@@ -121,19 +111,13 @@ export class Document extends Node {
       if (version == null) version = "1.0";
       cDocument = Nokogiri.LibXml2!.xmlNewDoc(version);
     }
-    if (typeof cDocument === "number") {
-      super(Nokogiri.LibXml2!.createNode(cDocument));
-      this._doc = Nokogiri.LibXml2!.XmlDocument.getInstance(cDocument);
-    } else {
-      super(cDocument);
-      this._doc = cDocument;
-    }
+    super(Nokogiri.LibXml2!.createNode(cDocument));
+    this._doc = Nokogiri.LibXml2!.XmlDocument.getInstance(cDocument);
     this.document = this;
   }
 
   get version(): string | null {
     nokoXmlDocumentUnwrap(this);
-    if (isParse5Node(this._node)) return null;
 
     return Nokogiri.LibXml2!.XmlDocStruct.version(this.pointerId) || null;
   }
@@ -282,9 +266,7 @@ export class Document extends Node {
 
   get root(): Node | null {
     nokoXmlDocumentUnwrap(this);
-    const root = isParse5Node(this._node)
-      ? Parse5.docGetRootElement(this._doc as Parse5Document)
-      : Nokogiri.LibXml2!.xmlDocGetRootElement(this.pointerId);
+    const root = Nokogiri.LibXml2!.xmlDocGetRootElement(this.pointerId);
     if (!root) return null;
     return nokoXmlNodeWrap(null, root, this);
   }
@@ -301,20 +283,11 @@ export class Document extends Node {
         );
       }
 
-      if (isParse5Node(rbNewRoot._node) !== isParse5Node(this._node)) {
-        throw new ArgumentError("cannot copy a root between a parse5 tree and a libxml2 tree");
-      }
-
       cNewRoot = rbNewRoot.pointerId;
 
       if (rbNewRoot.type !== Node.ELEMENT_NODE) {
         throw new TypeError("root must be a Nokogiri::XML::Element");
       }
-    }
-
-    if (isParse5Node(this._node)) {
-      Parse5.docSetRootElement.call(this, rbNewRoot);
-      return;
     }
 
     const libxml = Nokogiri.LibXml2!;
@@ -340,7 +313,6 @@ export class Document extends Node {
     rbCommentsP: boolean | null = null,
     block?: C14nBlock,
   ): string {
-    if (isParse5Node(this._node)) return Parse5.c14nExecute();
     const libxml = Nokogiri.LibXml2!;
     let cMode = 0;
     let cNamespaces = 0;
@@ -403,7 +375,6 @@ export class Document extends Node {
 
   removeNamespacesBang(): this {
     nokoXmlDocumentUnwrap(this);
-    if (isParse5Node(this._node)) return Parse5.removeNamespaces();
 
     recursivelyRemoveNamespacesFromNode(this.pointerId);
     return this;
@@ -417,7 +388,6 @@ export class Document extends Node {
     rbContent: string | null = null,
   ): EntityDecl {
     nokoXmlDocumentUnwrap(this);
-    if (isParse5Node(this._node)) return Parse5.addDocEntity();
 
     const handlerState = { userData: 0, handler: 0 };
     const rbErrors: SyntaxError[] = [];
@@ -459,20 +429,13 @@ export class Document extends Node {
   /** @internal */
   protected override initializeCopyWithArgs(rbOther: Document, rbLevel: number): this {
     nokoXmlDocumentUnwrap(rbOther);
-    const cSelf = isParse5Node(rbOther._node)
-      ? Parse5.copyDoc(rbOther._doc as Parse5Document, rbLevel)
-      : Nokogiri.LibXml2!.xmlCopyDoc(rbOther.pointerId, rbLevel);
+    const cSelf = Nokogiri.LibXml2!.xmlCopyDoc(rbOther.pointerId, rbLevel);
 
     if (!cSelf) return null!;
 
-    if (typeof cSelf === "number") {
-      Nokogiri.LibXml2!.setValue(cSelf + 4, rbOther.type, "i32");
-      Object.assign(this, { _node: Nokogiri.LibXml2!.createNode(cSelf) });
-      this._doc = Nokogiri.LibXml2!.XmlDocument.getInstance(cSelf);
-    } else {
-      Object.assign(this, { _node: cSelf });
-      this._doc = cSelf;
-    }
+    Nokogiri.LibXml2!.setValue(cSelf + 4, rbOther.type, "i32");
+    Object.assign(this, { _node: Nokogiri.LibXml2!.createNode(cSelf) });
+    this._doc = Nokogiri.LibXml2!.XmlDocument.getInstance(cSelf);
     this.document = this;
 
     return this;
@@ -616,7 +579,7 @@ export class Document extends Node {
   }
 
   dispose(): void {
-    if (!isParse5Node(this._node)) (this._doc as LibXmlDocument | null)?.dispose();
+    this._doc?.dispose();
     this._doc = null;
     nodeCaches.delete(this);
   }
@@ -748,12 +711,12 @@ function blockCaller(ctx: number, cNode: number, cParentNode: number): number {
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-export const wrappedCDocument: { current: number | Parse5Document | null } = { current: null };
+export const wrappedCDocument: { current: number | null } = { current: null };
 
 /** @internal */
 export function nokoXmlDocumentWrap<T extends Document>(
   klass: new (...args: never[]) => T,
-  cDocument: number | Parse5Document,
+  cDocument: number,
 ): T {
   wrappedCDocument.current = cDocument;
   try {

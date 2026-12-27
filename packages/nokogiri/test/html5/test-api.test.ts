@@ -317,8 +317,7 @@ describe("TestHtml5API", () => {
     expect(el.parent!.parent!.name).toEqual("select");
   });
 
-  // BLOCKED: nokogiri-gumbo-builds-libxml-tree
-  it.skip("parse in context of foreign namespace", () => {
+  it("parse in context of foreign namespace", () => {
     const doc = Document.parse("<html><body><math>");
     const math = doc.atCss("math")!;
 

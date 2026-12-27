@@ -1,6 +1,5 @@
-import type { IO } from "@blazetrails/ruby-compat/io";
 import type { Machine } from "../machine.js";
-import { STDIORenderer, type Renderer } from "../stdio-renderer.js";
+import { STDIORenderer, type DrawOptions, type Renderer } from "../stdio-renderer.js";
 
 export const Rendering = {
   /** @missingRailsCall new — PERMANENT */
@@ -9,7 +8,7 @@ export const Rendering = {
     return (machine._renderer ??= STDIORenderer);
   },
 
-  draw(this: Machine, options: { io?: IO } = {}): unknown {
+  draw(this: Machine, options: DrawOptions = {}): unknown {
     return this.renderer.drawMachine(this, options);
   },
 };

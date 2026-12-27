@@ -32,6 +32,7 @@ export let isModuleBlock = Ast.isModuleBlock;
 export let isModuleDeclaration = Ast.isModuleDeclaration;
 export let isNamedImports = Ast.isNamedImports;
 export let isNamespaceImport = Ast.isNamespaceImport;
+export let isNewExpression = Ast.isNewExpression;
 export let isNoSubstitutionTemplateLiteral = Ast.isNoSubstitutionTemplateLiteral;
 export let isNumericLiteral = Ast.isNumericLiteral;
 export let isObjectLiteralExpression = Ast.isObjectLiteralExpression;
@@ -44,6 +45,8 @@ export let isSourceFile = Ast.isSourceFile;
 export let isStringLiteral = Ast.isStringLiteral;
 export let isStringLiteralLikeNode = Ast.isStringLiteralLikeNode;
 export let isTypeAliasDeclaration = Ast.isTypeAliasDeclaration;
+export let isTypeLiteralNode = Ast.isTypeLiteralNode;
+export let isTypeReferenceNode = Ast.isTypeReferenceNode;
 export let isVariableStatement = Ast.isVariableStatement;
 export let createScanner = (skipTrivia: boolean): Ast.Scanner => Ast.createScanner(skipTrivia);
 
@@ -86,6 +89,7 @@ function current() {
     isModuleDeclaration,
     isNamedImports,
     isNamespaceImport,
+    isNewExpression,
     isNoSubstitutionTemplateLiteral,
     isNumericLiteral,
     isObjectLiteralExpression,
@@ -98,6 +102,8 @@ function current() {
     isStringLiteral,
     isStringLiteralLikeNode,
     isTypeAliasDeclaration,
+    isTypeLiteralNode,
+    isTypeReferenceNode,
     isVariableStatement,
     createScanner,
     parser,
@@ -133,6 +139,7 @@ function seat(b: Bindings): void {
   isModuleDeclaration = b.isModuleDeclaration;
   isNamedImports = b.isNamedImports;
   isNamespaceImport = b.isNamespaceImport;
+  isNewExpression = b.isNewExpression;
   isNoSubstitutionTemplateLiteral = b.isNoSubstitutionTemplateLiteral;
   isNumericLiteral = b.isNumericLiteral;
   isObjectLiteralExpression = b.isObjectLiteralExpression;
@@ -145,6 +152,8 @@ function seat(b: Bindings): void {
   isStringLiteral = b.isStringLiteral;
   isStringLiteralLikeNode = b.isStringLiteralLikeNode;
   isTypeAliasDeclaration = b.isTypeAliasDeclaration;
+  isTypeLiteralNode = b.isTypeLiteralNode;
+  isTypeReferenceNode = b.isTypeReferenceNode;
   isVariableStatement = b.isVariableStatement;
   createScanner = b.createScanner;
   parser = b.parser;
@@ -181,6 +190,7 @@ export function withTypeScript<T>(typescript: typeof ts5, fn: () => T): T {
     isModuleDeclaration: t.isModuleDeclaration,
     isNamedImports: t.isNamedImports,
     isNamespaceImport: t.isNamespaceImport,
+    isNewExpression: t.isNewExpression,
     isNoSubstitutionTemplateLiteral: t.isNoSubstitutionTemplateLiteral,
     isNumericLiteral: t.isNumericLiteral,
     isObjectLiteralExpression: t.isObjectLiteralExpression,
@@ -195,6 +205,8 @@ export function withTypeScript<T>(typescript: typeof ts5, fn: () => T): T {
     isStringLiteralLikeNode:
       typescript.isStringLiteralLike as unknown as typeof Ast.isStringLiteralLikeNode,
     isTypeAliasDeclaration: t.isTypeAliasDeclaration,
+    isTypeLiteralNode: t.isTypeLiteralNode,
+    isTypeReferenceNode: t.isTypeReferenceNode,
     isVariableStatement: t.isVariableStatement,
     createScanner: (skipTrivia) =>
       typescript.createScanner(

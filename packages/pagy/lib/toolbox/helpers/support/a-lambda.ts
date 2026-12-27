@@ -5,8 +5,8 @@ import { toI } from "@blazetrails/ruby-compat/numeric";
 import type { Options, Pagy } from "../../../pagy.js";
 
 interface ALambdaOptions {
-  classes?: string | null;
-  ariaLabel?: string | null;
+  classes?: string | false | null;
+  ariaLabel?: string | false | null;
 }
 
 export type ALambda = (
@@ -50,9 +50,11 @@ export function aLambda(this: Pagy, options: Options = {}): ALambda {
     const { ariaLabel = null } = lambdaOptions;
     let title = "";
     const counts = this._options.counts as number[] | null | undefined;
-    if (this.isCalendar() && counts != null) {
+    if (this.isCalendar() && counts != null && (counts as unknown) !== false) {
       const count = counts[(page as number) - 1];
-      if (count === 0) classes = classes != null ? `${classes} empty-page` : "empty-page";
+      if (count === 0) {
+        classes = classes != null && classes !== false ? `${classes} empty-page` : "empty-page";
+      }
       const infoKey = count === 0 ? "pagy.info_tag.no_items" : "pagy.info_tag.single_page";
       title = ` title="${TopLevel.Pagy!.I18n.translate(infoKey, {
         item_name: TopLevel.Pagy!.I18n.translate("pagy.item_name", { count }),
@@ -68,7 +70,7 @@ export function aLambda(this: Pagy, options: Options = {}): ALambda {
     }
 
     return `${left}${String(page)}${right}${title}${
-      classes != null ? ` class="${classes}"` : ""
-    }${rel}${ariaLabel != null ? ` aria-label="${ariaLabel}"` : ""}>${text}</a>`;
+      classes != null && classes !== false ? ` class="${classes}"` : ""
+    }${rel}${ariaLabel != null && ariaLabel !== false ? ` aria-label="${ariaLabel}"` : ""}>${text}</a>`;
   };
 }

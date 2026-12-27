@@ -85,7 +85,9 @@ function totalsOf(items: readonly ReportItem[]): Totals {
 }
 
 function isExcludedBy(exclusion: AnyExclusion, rubyFile: string, item: ItemResult): boolean {
-  const { path, item: name, setting } = exclusion;
+  const { path, item: name, setting, route, gem } = exclusion;
+  if (route !== undefined) return item.route === route || item.route?.split(" ")[1] === route;
+  if (gem !== undefined) return item.gem === gem;
   if (path === undefined) return item.setting === setting;
   return (name === undefined || name === item.name) && isPathMatch(path, rubyFile);
 }
@@ -184,17 +186,17 @@ export function levelLine(name: string, level: Level, report: LevelReport): stri
     report.files.filter((f) => f.total > 0).map((f) => [f.rubyFile, f.tsFile !== null]),
   );
   const ported = [...files.values()].filter(Boolean).length;
-  const skipped = report.items.filter(
-    (i) => i.status === "skipped" && i.excluded === undefined,
-  ).length;
-  const blocked = report.items.filter(
-    (i) => i.status === "blocked" && i.excluded === undefined,
-  ).length;
+  const counted = report.items.filter((i) => i.excluded === undefined);
+  const rest = (["skipped", "blocked", "unresolved"] as const).flatMap((status) => {
+    const { length } = counted.filter((i) => i.status === status);
+    return length > 0 ? [`${length} of the rest ${status}`] : [];
+  });
+  const renamed = counted.filter((i) => i.renamed !== undefined).length;
   return [
     `${name} ${level}: ${report.matched}/${report.total} (${formatPct(report.score)})`,
     `${ported}/${files.size} files ported`,
-    ...(skipped > 0 ? [`${skipped} of the rest skipped`] : []),
-    ...(blocked > 0 ? [`${blocked} of the rest blocked`] : []),
+    ...rest,
+    ...(renamed > 0 ? [`${renamed} named differently`] : []),
     `${report.excluded} excluded`,
     ...(unsupported === undefined ? [] : [unsupported]),
   ].join(", ");
@@ -212,8 +214,8 @@ export function sublevelLines({ sublevels, disabled }: LevelReport): string[] {
 export function unusedLines(report: LevelReport): string[] {
   return [
     ...report.unmatched.map((glob) => `  path ${glob} matches no file of the Rails app`),
-    ...report.unused.map(({ path, item, setting }) => {
-      const named = item === undefined ? (path ?? setting) : `${path} ${item}`;
+    ...report.unused.map(({ path, item, setting, route, gem }) => {
+      const named = item === undefined ? (path ?? setting ?? route ?? gem) : `${path} ${item}`;
       return `  exclusion ${named} matches no item of this level`;
     }),
   ];
@@ -262,7 +264,9 @@ function fileLines(report: LevelReport, files: FileReport[], isIncompleteOnly: b
     if (total + excluded + extra.length === 0) return [];
     const items = report.items.filter((i) => i.rubyFile === rubyFile && i.surface === surface);
     const isOpen = (i: ReportItem) => i.excluded !== undefined || i.status !== "matched";
-    const open = items.filter((i) => isOpen(i) || (i.presenceOnly && !isIncompleteOnly));
+    const open = items.filter(
+      (i) => isOpen(i) || i.renamed !== undefined || (i.presenceOnly && !isIncompleteOnly),
+    );
     const views = items.flatMap((i) => {
       const listed = (i.views ?? []).filter((v) => !isIncompleteOnly || v.tsFile === null);
       return listed.map(
@@ -281,7 +285,8 @@ function fileLines(report: LevelReport, files: FileReport[], isIncompleteOnly: b
           ...(i.interpolated ? [" [interpolated]"] : []),
           ...(i.detail === undefined ? [] : [` [${i.detail}]`]),
           ...(i.presenceOnly ? [` [by presence only: ${i.presenceOnly.join(", ")}]`] : []),
-          ...(i.status === "skipped" ? [" [skipped]"] : []),
+          ...(i.renamed === undefined ? [] : [` [name: ${i.renamed}]`]),
+          ...(["skipped", "unresolved"].includes(i.status) ? [` [${i.status}]`] : []),
           ...(i.blocked ? [` [blocked: trails has no ${i.blocked}]`] : []),
           ...(i.excluded !== undefined ? [` [excluded: ${i.excluded}]`] : []),
         ];
