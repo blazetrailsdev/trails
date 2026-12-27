@@ -934,3 +934,54 @@ describe("Delegation.generate to a method it has already called", () => {
     expect(new Order().greet()).toBe(greet);
   });
 });
+
+describe("delegate to an association reader, which answers a Promise", () => {
+  class Leaf {
+    title = "Welcome";
+    get slug(): string {
+      return "welcome";
+    }
+    greet(name: string): string {
+      return `Hello, ${name}`;
+    }
+  }
+  interface Page {
+    title: string | undefined | PromiseLike<string | undefined>;
+    slug: string | PromiseLike<string>;
+    greet(name: string): Promise<string>;
+  }
+  class Page {
+    constructor(private readonly target: Leaf | null = new Leaf()) {}
+    isLoaded = false;
+    get leaf(): Leaf | null | Promise<Leaf | null> {
+      return this.isLoaded ? this.target : Promise.resolve(this.target);
+    }
+  }
+  const methods = ["title", "slug", "greet"];
+
+  it("reads a field and a getter as properties and a method as a method, loaded or not", async () => {
+    delegate.call(Page.prototype, ...methods, { to: "leaf" });
+    const page = new Page();
+    for (const isLoaded of [false, false, true, false]) {
+      page.isLoaded = isLoaded;
+      expect(await page.title).toBe("Welcome");
+      expect(await page.slug).toBe("welcome");
+      expect(await page.greet("Ada")).toBe("Hello, Ada");
+    }
+  });
+
+  it("rejects with DelegationError where the target loads as nil, and answers nil with allowNil", async () => {
+    delegate.call(Page.prototype, ...methods, { to: "leaf" });
+    await expect(async () => await new Page(null).title).rejects.toThrow(
+      "title delegated to leaf, but leaf is nil",
+    );
+    delegate.call(Page.prototype, ...methods, { to: "leaf", allowNil: true });
+    expect(await new Page(null).title).toBeUndefined();
+  });
+
+  it("reads a getter the class named by as defines", async () => {
+    class Post extends Page {}
+    Delegation.generate(Post.prototype, ["slug"], { to: "leaf", as: Leaf });
+    expect(await new Post().slug).toBe("welcome");
+  });
+});

@@ -193,6 +193,9 @@ export namespace Delegation {
           : receiver === "self.class"
             ? rbObjClass(self)
             : receiverValue(owner, self, segments);
+        return _ instanceof Promise ? _.then(present) : present(_);
+      };
+      const present = (_: unknown): unknown => {
         if (nilable === false) return _;
         if (_ == null && !Object.hasOwn(NilClass, method)) {
           if (allowNil) return undefined;
@@ -233,7 +236,8 @@ export namespace Delegation {
         continue;
       }
 
-      const send = function (_: unknown, args: unknown[]) {
+      const send = function (_: unknown, args: unknown[]): unknown {
+        if (_ instanceof Promise) return _.then((loaded) => send(loaded, args));
         if (_ == null && nilable !== false)
           return Object.hasOwn(NilClass, method) ? NilClass[method].apply(null, args) : undefined;
         if (!(method in Object(_))) {
@@ -261,7 +265,8 @@ export namespace Delegation {
           );
         }
       }
-      const read = function (this: Record<string, unknown>, _: unknown) {
+      const read = function (this: Record<string, unknown>, _: unknown): unknown {
+        if (_ instanceof Promise) return _.then((loaded) => read.call(this, loaded));
         if (_ == null && nilable !== false) return undefined;
         if (!(method in Object(_)) && !rbObjRespondTo(_, method)) {
           throw new NoMethodError(`undefined method '${method}' for ${nameErrMesgReceiver(_)}`);
@@ -342,6 +347,11 @@ export namespace Delegation {
         const decide = function (this: Record<string, unknown>) {
           if (this === owner) return value;
           const _ = resolve(this);
+          if (_ instanceof Promise) {
+            const then = (...callbacks: Parameters<Promise<unknown>["then"]>) =>
+              (send(_, []) as Promise<unknown>).then(...callbacks);
+            return Object.assign(first(_), { then });
+          }
           if (settled && _ != null && _isInherited(_, method) && method in Object(_)) {
             const getter = lookupGetter.call(_, method);
             if (getter === undefined || !undecided.has(getter)) {

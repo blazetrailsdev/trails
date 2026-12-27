@@ -91,7 +91,7 @@ const TEST = [
 ].join("\n");
 
 beforeEach(async () => {
-  marks[AR_REGISTER_DIR] = [...arMarks, "extra-surface", "dead-port"];
+  marks[AR_REGISTER_DIR] = [...arMarks, "extra-surface", "dead-port", "visibility"];
   root = await fs.mkdtemp(path.join(os.tmpdir(), "package-summary-"));
   await write("CLAUDE.md", ROOT_CLAUDE);
   await write("packages/activerecord/package.json", JSON.stringify({ description: "ORM layer" }));
@@ -120,6 +120,8 @@ beforeEach(async () => {
   const dead = { uncalled: 1, dualSpelling: 1 };
   const deadMark = { activerecord: dead, "activerecord-test-support": { uncalled: 1 } };
   await write("packages/activerecord/parity/dead-port-mark.json", JSON.stringify(deadMark));
+  const visibilityMark = { activerecord: 2, "activerecord-test-support": 1 };
+  await write("packages/activerecord/parity/visibility-mark.json", JSON.stringify(visibilityMark));
   await write(
     "packages/parity/lib/api-compare/output/api-comparison.json",
     JSON.stringify({
@@ -364,6 +366,7 @@ describe("package-summary", () => {
       unwiredPorts: 0,
       unreadPrivates: 0,
       dualSpellings: 1,
+      publicPrivates: 3,
     });
   });
 
