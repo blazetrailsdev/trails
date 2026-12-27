@@ -126,6 +126,14 @@ describe("virtualize — state machines", () => {
     ]);
   });
 
+  test("declares stateMachine once for a class that calls it twice", () => {
+    const src = model(
+      `this.stateMachine((m) => { m.event("e"); }); this.stateMachine((m) => { m.event("f"); });`,
+    );
+    const { text } = virtualize(src, "vehicle.ts");
+    expect(text.match(/declare static stateMachine:/g)).toHaveLength(1);
+  });
+
   test("a subclass that reopens a machine gets only its own names", () => {
     const src =
       model(machine(`"status", { namespace: "n" }, (m) => { m.event("e"); }`)) +
@@ -170,7 +178,7 @@ describe("virtualize — state machines", () => {
     expect(text.includes("as __TrailsStateMachineMethods")).toBe(generated);
   });
 
-  test("an integer column holds the state's name unless a state gives its value", () => {
+  test("an integer column holds the state's name unless every state gives an integer value", () => {
     const schemaColumnsByTable = { vehicles: { state: "integer" } };
     const read = (state: string): string =>
       virtualize(model(machine(`(m) => { m.state("a"${state}); }`)), "vehicle.ts", {
@@ -178,6 +186,7 @@ describe("virtualize — state machines", () => {
       }).text;
     expect(read("")).toContain("get state(): string | null;");
     expect(read(", { value: 1 }")).toContain("get state(): number;");
+    expect(read(`, { value: 1 }); m.state("b"`)).toContain("get state(): string | null;");
     expect(read(", { value: 1 }")).toContain(`| "state">`);
   });
 });

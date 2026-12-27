@@ -53,7 +53,7 @@ export interface StateMachineCall {
   action?: string;
   states: string[];
   events: string[];
-  explicitValues: boolean;
+  valuedStates: string[];
   onThis: boolean;
 }
 
@@ -575,7 +575,7 @@ function readStateMachineCall(call: ts.CallExpression, onThis: boolean): StateMa
     ? readNameOption(options, "action")
     : integration?.kind !== ts.SyntaxKind.FalseKeyword && "save";
 
-  const names: MachineNames = { states: new Set(), events: new Set(), explicitValues: false };
+  const names: MachineNames = { states: new Set(), events: new Set(), valuedStates: new Set() };
   addNames(names.states, propertyValue(options, "initial"));
   if (block) readMachineBlock(block, names);
   return {
@@ -586,7 +586,7 @@ function readStateMachineCall(call: ts.CallExpression, onThis: boolean): StateMa
     action: action || undefined,
     states: [...names.states],
     events: [...names.events],
-    explicitValues: names.explicitValues,
+    valuedStates: [...names.valuedStates],
     onThis,
   };
 }
@@ -594,7 +594,7 @@ function readStateMachineCall(call: ts.CallExpression, onThis: boolean): StateMa
 interface MachineNames {
   states: Set<string>;
   events: Set<string>;
-  explicitValues: boolean;
+  valuedStates: Set<string>;
 }
 
 const STATE_KEYS = ["from", "to", "exceptFrom", "exceptTo"];
@@ -628,7 +628,9 @@ function readMachineBlock(block: FunctionLiteral, names: MachineNames): void {
       case "otherStates":
         for (const arg of args) {
           addNames(names.states, arg);
-          if (propertyValue(arg, "value")) names.explicitValues = true;
+          if (args.some((a) => isIntegerLiteral(propertyValue(a, "value")))) {
+            addNames(names.valuedStates, arg);
+          }
         }
         if (inner) {
           eachMethodCall(inner, (called, given) => {
@@ -740,6 +742,10 @@ function propertyValue(node: ts.Expression | undefined, key: string): ts.Express
     }
   }
   return undefined;
+}
+
+function isIntegerLiteral(node: ts.Expression | undefined): boolean {
+  return /^-?\d+$/.test(node?.getText() ?? "");
 }
 
 function readNameOption(options: ts.Expression | undefined, key: string): string | null | false {

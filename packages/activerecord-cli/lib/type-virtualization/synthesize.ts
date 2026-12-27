@@ -65,7 +65,9 @@ export function synthesizeDeclares(
   const enumKeys = enumKeyUnions(info);
   const machines = stateMachinesOf(info, opts.ancestors ?? []);
   const namedStates = new Set(
-    machines.filter((m) => !m.explicitValues).map((m) => m.attribute ?? m.name),
+    machines
+      .filter((m) => m.states.length === 0 || m.states.some((s) => !m.valuedStates.includes(s)))
+      .map((m) => m.attribute ?? m.name),
   );
   const attributeTypes = new Map<string, NonNullable<RenderedLine["attribute"]>>();
   const emit = (l: RenderedLine): void => {
@@ -169,7 +171,7 @@ export function synthesizeDeclares(
   const heritage = machines
     .filter(
       (m) =>
-        m.states.length + m.events.length > 0 &&
+        m.ownStates.length + m.ownEvents.length > 0 &&
         ![m.name, ANY_STATE_MACHINE].some((name) => info.existingStateMachines.has(name)),
     )
     .map((m) => stateMachineHeritage(info, m, attributeTypes, opts));
@@ -178,24 +180,29 @@ export function synthesizeDeclares(
 
 interface DeclaredStateMachine extends StateMachineCall {
   name: string;
+  ownStates: string[];
+  ownEvents: string[];
 }
 
 function stateMachinesOf(info: ClassInfo, ancestors: readonly ClassInfo[]): DeclaredStateMachine[] {
+  const union = (a: readonly string[] = [], b: readonly string[] = []): string[] => [
+    ...new Set([...a, ...b]),
+  ];
   const machines = new Map<string, DeclaredStateMachine>();
   for (const klass of [...ancestors].reverse().concat(info)) {
-    for (const machine of machines.values()) {
-      if (klass === info) machine.states = machine.events = [];
-    }
     for (const call of klass.calls) {
       if (call.kind !== "stateMachine") continue;
       const name = call.name ?? [...machines.keys()][0] ?? "state";
       const machine = machines.get(name);
+      const own = klass === info ? call : undefined;
       machines.set(name, {
         ...(machine ?? call),
         name,
-        states: [...new Set([...(machine?.states ?? []), ...call.states])],
-        events: [...new Set([...(machine?.events ?? []), ...call.events])],
-        explicitValues: (machine?.explicitValues ?? false) || call.explicitValues,
+        states: union(machine?.states, call.states),
+        events: union(machine?.events, call.events),
+        valuedStates: union(machine?.valuedStates, call.valuedStates),
+        ownStates: union(machine?.ownStates, own?.states),
+        ownEvents: union(machine?.ownEvents, own?.events),
       });
     }
   }
@@ -215,8 +222,8 @@ function stateMachineHeritage(
     ...(["attribute", "namespace", "action"] as const).flatMap((key) =>
       machine[key] === undefined ? [] : [`${key}: ${JSON.stringify(machine[key])}`],
     ),
-    `state: ${union(machine.states)}`,
-    `event: ${union(machine.events)}`,
+    `state: ${union(machine.ownStates)}`,
+    `event: ${union(machine.ownEvents)}`,
   ].join("; ");
   const { superName } = opts;
   const attribute = machine.attribute ?? machine.name;
@@ -517,12 +524,12 @@ function renderCall(
     case "aliasAttribute":
       return [];
     case "stateMachine":
-      return renderStateMachine(call);
+      return renderStateMachine(info, call);
   }
 }
 
-function renderStateMachine(call: StateMachineCall): RenderedLine[] {
-  if (!call.onThis) return [];
+function renderStateMachine(info: ClassInfo, call: StateMachineCall): RenderedLine[] {
+  if (info.calls.find((c) => c.kind === "stateMachine" && c.onThis) !== call) return [];
   const type = `${SM_IMPORT}.StateMachineClassMethods<{ state: string; event: string }>`;
   return [line(`declare static stateMachine: ${type}["stateMachine"];`, "stateMachine", true)];
 }
