@@ -1,0 +1,59 @@
+{
+  "name": "@blazetrails/state-machines-graphviz",
+  "version": "0.1.0-alpha0.19",
+  "description": "Draws state machines with Graphviz, mirroring the state_machines-graphviz gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/state-machines-graphviz"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/state-machines-graphviz#readme",
+  "type": "module",
+  "main": "dist/state-machines-graphviz.js",
+  "types": "dist/state-machines-graphviz.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/state-machines-graphviz.d.ts",
+      "default": "./dist/state-machines-graphviz.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/state-machines": "workspace:*",
+    "@blazetrails/state-machines-diagram": "workspace:*",
+    "ts-graphviz": "3.0.14"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "state-machines-graphviz",
+      "ref": "v0.3.0",
+      "sha": "22a0b3cbe20a5053a6c24fe2e352756ac59d34f2"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

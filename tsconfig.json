@@ -125,6 +125,8 @@
     { "path": "packages/state-machines-audit-trail/tsconfig.test.json" },
     { "path": "packages/state-machines-diagram" },
     { "path": "packages/state-machines-diagram/tsconfig.test.json" },
+    { "path": "packages/state-machines-graphviz" },
+    { "path": "packages/state-machines-graphviz/tsconfig.test.json" },
     { "path": "packages/sanitize" },
     { "path": "packages/sanitize/tsconfig.test.json" },
     { "path": "packages/responders" },
