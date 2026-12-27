@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import type { Relation } from "@blazetrails/activerecord";
+import type { Nodes } from "@blazetrails/arel";
+import type { QueryAttribute } from "../../../lib/relation/query-attribute.js";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { fixtures } from "../../support/use-fixtures.js";
 import { Post } from "../../models/post.js";
@@ -12,10 +15,13 @@ describe("a relation built before its model's schema loads", () => {
     expect(Object.keys(Post.columnsHash())).toEqual([]);
   });
 
-  const binds = async (relation: any): Promise<unknown[]> => {
+  const bindOf = (relation: Relation<Post>): QueryAttribute =>
+    (relation.whereClause.predicates[0] as Nodes.Equality).right as unknown as QueryAttribute;
+
+  const binds = async (relation: Relation<Post>): Promise<unknown[]> => {
     const connection = await Post.leaseConnection();
-    const [, values] = connection.toSqlAndBinds(relation.arel()) as [string, any[]];
-    return values.map((bind) => bind.valueForDatabase ?? bind);
+    const [, values] = connection.toSqlAndBinds(relation.arel()) as [string, QueryAttribute[]];
+    return values.map((bind) => bind.valueForDatabase);
   };
 
   it.each([
@@ -55,12 +61,12 @@ describe("a relation built before its model's schema loads", () => {
   });
 
   it("memoizes a value once the schema loads", async () => {
-    const cold: any = Post.where({ author_id: "1" }).whereClause.predicates[0];
-    void cold.right.valueForDatabase;
-    expect(Object.hasOwn(cold.right, "__valueForDatabase")).toBe(false);
+    const cold = bindOf(Post.where({ author_id: "1" }));
+    void cold.valueForDatabase;
+    expect(Object.hasOwn(cold, "__valueForDatabase")).toBe(false);
     await Post.loadSchema();
-    expect(cold.right.valueForDatabase).toBe(1);
-    expect(Object.hasOwn(cold.right, "__valueForDatabase")).toBe(true);
+    expect(cold.valueForDatabase).toBe(1);
+    expect(Object.hasOwn(cold, "__valueForDatabase")).toBe(true);
   });
 
   it("memoizes the value of a name that is not a column on a loaded model", async () => {
@@ -76,15 +82,15 @@ describe("a relation built before its model's schema loads", () => {
   });
 
   it.each([
-    ["ids", (relation: any) => relation.ids()],
-    ["pluck", (relation: any) => relation.pluck("id")],
-    ["count", (relation: any) => relation.count()],
-    ["exists", (relation: any) => relation.isExists()],
-    ["updateAll", (relation: any) => relation.updateAll({ title: "cold" })],
-    ["deleteAll", (relation: any) => relation.deleteAll()],
+    ["ids", (relation: Relation<Post>) => relation.ids()],
+    ["pluck", (relation: Relation<Post>) => relation.pluck("id")],
+    ["count", (relation: Relation<Post>) => relation.count()],
+    ["exists", (relation: Relation<Post>) => relation.isExists()],
+    ["updateAll", (relation: Relation<Post>) => relation.updateAll({ title: "cold" })],
+    ["deleteAll", (relation: Relation<Post>) => relation.deleteAll()],
   ])("loads the schema before %s runs its query", async (_name, run) => {
-    const cold: any = Post.where({ author_id: "1" });
+    const cold = Post.where({ author_id: "1" });
     await run(cold);
-    expect(cold.whereClause.predicates[0].right.valueForDatabase).toBe(1);
+    expect(bindOf(cold).valueForDatabase).toBe(1);
   });
 });
