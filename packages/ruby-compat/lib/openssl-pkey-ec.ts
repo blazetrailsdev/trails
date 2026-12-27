@@ -487,7 +487,7 @@ export class EC {
   }
 
   /** @internal */
-  protected static _fromDer(der: Uint8Array): EC {
+  protected static _fromDer(der: Uint8Array, curve = "prime256v1"): EC {
     let node: ASN1Data;
     try {
       node = ASN1.decode(der);
@@ -500,7 +500,7 @@ export class EC {
       const params = items.find((i) => i.tagClass === "CONTEXT_SPECIFIC" && i.tag === 0);
       const pub = items.find((i) => i.tagClass === "CONTEXT_SPECIFIC" && i.tag === 1);
       const oid = (params?.value as ASN1Data[] | undefined)?.[0] as ObjectId | undefined;
-      const key = new EC(new Group(String(oid?.value ?? "prime256v1")));
+      const key = new EC(new Group(String(oid?.value ?? curve)));
       key._privateKey = new BN(items[1].value as Uint8Array, 2);
       const bits = (pub?.value as ASN1Data[] | undefined)?.[0] as BitString | undefined;
       key._publicKey = bits
@@ -525,7 +525,7 @@ export class EC {
   }
 
   private static _fromSec1Wrapped(curve: string, sec1: Uint8Array): EC {
-    const key = EC._fromDer(sec1);
+    const key = EC._fromDer(sec1, curve);
     if (key.group.curveName !== new Group(curve).curveName) throw new ECError("invalid curve name");
     return key;
   }

@@ -826,6 +826,19 @@
         "omniauth@v2.4.2"
       ]
     },
+    "@blazetrails/omniauth-entra-id": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date",
+        "@blazetrails/jwt",
+        "@blazetrails/omniauth",
+        "@blazetrails/omniauth-oauth2",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "omniauth-entra-id@ba24e3d40f489a6eee158d91d604949d7e9e3847"
+      ]
+    },
     "@blazetrails/omniauth-facebook": {
       "license": "MIT",
       "dependencies": [

@@ -6,6 +6,7 @@ import {
   isPlainHash,
   rbInspect,
   rbModToS,
+  rbObjIsProc,
   rtest,
 } from "@blazetrails/ruby-compat/object";
 import { capitalize } from "@blazetrails/ruby-compat/string/case-mapping";
@@ -22,8 +23,7 @@ export interface Developer extends StrategyHost {}
 export class Developer {
   /** @inlinedFrom OmniAuth::Strategy#initialize omniauth/v2.4.2/lib/omniauth/strategy.rb:50-68 */
   constructor(app: unknown, ...args: unknown[]) {
-    const block =
-      typeof args.at(-1) === "function" ? (args.pop() as (o: Options) => unknown) : null;
+    const block = rbObjIsProc(args.at(-1)) ? (args.pop() as (o: Options) => unknown) : null;
     const klass = this.constructor as unknown as DeveloperClass;
     this.app = app;
     this.env = null!;

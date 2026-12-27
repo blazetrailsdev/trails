@@ -420,6 +420,8 @@ const alias = {
   "@blazetrails/omniauth-google-oauth2/":
     path.resolve(__dirname, "packages/omniauth-google-oauth2/lib") + "/",
   "@blazetrails/omniauth-oauth2/": path.resolve(__dirname, "packages/omniauth-oauth2/lib") + "/",
+  "@blazetrails/omniauth-entra-id/":
+    path.resolve(__dirname, "packages/omniauth-entra-id/lib") + "/",
   "@blazetrails/omniauth-facebook/":
     path.resolve(__dirname, "packages/omniauth-facebook/lib") + "/",
   "@blazetrails/omniauth-github/": path.resolve(__dirname, "packages/omniauth-github/lib") + "/",
@@ -823,6 +825,10 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/omniauth-oauth2/lib/omniauth-oauth2.ts"),
   },
   {
+    find: /^@blazetrails\/omniauth-entra-id$/,
+    replacement: path.resolve(__dirname, "packages/omniauth-entra-id/lib/omniauth-entra-id.ts"),
+  },
+  {
     find: /^@blazetrails\/omniauth-facebook$/,
     replacement: path.resolve(__dirname, "packages/omniauth-facebook/lib/omniauth-facebook.ts"),
   },
@@ -1103,6 +1109,7 @@ const RUNTIME_PACKAGES = [
   "net-smtp",
   "oauth2",
   "omniauth",
+  "omniauth-entra-id",
   "omniauth-facebook",
   "omniauth-github",
   "omniauth-gitlab",

@@ -2154,12 +2154,6 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "omniauth-entra-id",
         libPath: "lib/omniauth",
         testPath: "spec",
-        compareApi: false,
-        apiExcludedReason:
-          "packages/omniauth-entra-id does not exist yet; omniauth-entra-id-strategy (RFC 0447) creates it.",
-        compareTests: false,
-        testsExcludedReason:
-          "packages/omniauth-entra-id does not exist yet; omniauth-entra-id-strategy (RFC 0447) creates it.",
       },
     ],
   },
