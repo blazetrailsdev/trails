@@ -146,7 +146,8 @@ The Devise gallery exercises:
 - **Accounts**: sign-up, confirmation, sign-in, password reset, locking and timeouts, on
   [one page](../../../examples/devise-gallery/README.md#the-classic-account). Others have
   [magic links](../../../examples/devise-gallery/README.md#magic-links),
-  [invitations](../../../examples/devise-gallery/README.md#invitations) and
+  [invitations](../../../examples/devise-gallery/README.md#invitations), a
+  [strict account](../../../examples/devise-gallery/README.md#the-strict-account) and
   [OmniAuth](../../../examples/devise-gallery/README.md#sign-in-with-developer). The index says
   which plugins' pages are still to come
 - **Reloading**: an edit to `ApplicationController` reloads the engines' controllers that extend it,

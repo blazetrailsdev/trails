@@ -71,11 +71,13 @@ const PLUGINS = [
     name: "devise-security",
     adds: "Password expiry and history, one session at a time, and security questions.",
     page: "Strict account",
+    path: "/strict-account",
   },
   {
     name: "rails-email-validator",
     adds: "The email format check that devise-security uses.",
     page: "Strict account",
+    path: "/strict-account",
   },
   {
     name: "devise-i18n",

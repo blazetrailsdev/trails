@@ -1,12 +1,16 @@
 import { ActionController } from "@blazetrails/actionpack";
+import type { Admin } from "../models/admin.ts";
 import type { Member } from "../models/member.ts";
 import type { Teammate } from "../models/teammate.ts";
 import type { User } from "../models/user.ts";
 
 export class ApplicationController extends ActionController.Base {
+  declare adminSession: () => Promise<Record<string, unknown>>;
+  declare authenticateAdminBang: () => Promise<void>;
   declare authenticateMemberBang: () => Promise<void>;
   declare authenticateTeammateBang: () => Promise<void>;
   declare authenticateUserBang: () => Promise<void>;
+  declare currentAdmin: () => Promise<Admin | null>;
   declare currentMember: () => Promise<Member | null>;
   declare currentTeammate: () => Promise<Teammate | null>;
   declare currentUser: () => Promise<User | null>;
