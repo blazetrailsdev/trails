@@ -1,7 +1,7 @@
 import type { Connections } from "./connections.js";
 import type { Namespace } from "./namespace.js";
 import { classModule } from "@blazetrails/ruby-compat/include";
-import { rbFSend } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rtest } from "@blazetrails/ruby-compat/object";
 import { CallbacksProxy } from "./types/callbacks-proxy.js";
 import { Counter } from "./types/counter.js";
 import { Cycle } from "./types/cycle.js";
@@ -346,7 +346,7 @@ export class Types {
       this.namespacedKey(key),
       options,
     )) as T;
-    return afterChange != null ? new CallbacksProxy(type, afterChange) : type;
+    return rtest(afterChange) ? new CallbacksProxy(type, afterChange) : type;
   }
 }
 

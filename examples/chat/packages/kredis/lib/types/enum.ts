@@ -54,7 +54,7 @@ export class Enum extends Proxying {
 
   async setValue(value: unknown): Promise<unknown> {
     const validatedChoice = presenceIn(value, this.values);
-    if (validatedChoice != null) return this.set(validatedChoice);
+    if (rtest(validatedChoice)) return this.set(validatedChoice);
     return null;
   }
 
@@ -74,9 +74,13 @@ export class Enum extends Proxying {
     for (const definedValue of this.values) {
       Object.defineProperty(this, `is${upcaseFirst(`${definedValue}`)}`, {
         value: async () => (await this.value()) === definedValue,
+        configurable: true,
+        writable: true,
       });
       Object.defineProperty(this, `${definedValue}Bang`, {
         value: () => this.setValue(definedValue),
+        configurable: true,
+        writable: true,
       });
     }
   }

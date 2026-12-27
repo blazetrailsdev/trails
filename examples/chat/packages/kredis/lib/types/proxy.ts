@@ -5,6 +5,7 @@ import {
   IsolatedExecutionState,
   threadMattrAccessor,
   threadMattrKey,
+  underscore,
 } from "@blazetrails/activesupport";
 import type { Redis } from "@blazetrails/redis";
 import type { MultiConnection } from "@blazetrails/redis/pipeline";
@@ -16,6 +17,8 @@ import { rbFSend, rbInspect } from "@blazetrails/ruby-compat/object";
 import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import { Kredis } from "../namespaces.js";
 import { Failsafe } from "./proxy/failsafe.js";
+
+const HASH_COMMANDS = ["hset", "hsetex", "mappedHmset"];
 
 type Commands = Omit<Redis, "multi" | "watch" | "unwatch" | "inspect" | "methodMissing">;
 
@@ -94,14 +97,17 @@ export class Proxy {
 
   /** @internal */
   logMessage(method: string, ...args: unknown[]): { message: string } {
-    const options = Object.entries(extractOptionsBang(args)).filter(([_k, v]) => !isBlank(v));
+    const positional = args.length === 1 && HASH_COMMANDS.includes(method);
+    const options = Object.entries(positional ? {} : extractOptionsBang(args)).filter(
+      ([_k, v]) => !isBlank(v),
+    );
     const kwargs =
       options.length > 0 ? Object.fromEntries(options.map(([k, v]) => [`:${k}`, v])) : null;
     args = flatten(args).filter((arg) => !isBlank(arg));
 
     return {
       message: chomp(
-        `${method.toUpperCase()} ${this.key} ${args.length > 0 ? rbInspect(args) : ""} ${kwargs ? rbInspect(kwargs) : ""}`,
+        `${underscore(method.replace(/^is([A-Z].*)$/, "$1?")).toUpperCase()} ${this.key} ${args.length > 0 ? rbInspect(args) : ""} ${kwargs ? rbInspect(kwargs) : ""}`,
       ),
     };
   }

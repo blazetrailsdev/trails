@@ -15,6 +15,7 @@ import {
   rbObjIvarDefined,
   rbObjIvarGet,
   rbObjIvarSet,
+  rbObjRemoveInstanceVariable,
   rbProcCall,
   rtest,
 } from "@blazetrails/ruby-compat/object";
@@ -410,22 +411,29 @@ export const ClassMethods = {
       if (rbObjIvarDefined(this, ivarSymbol)) {
         return rbObjIvarGet(this, ivarSymbol);
       } else {
-        if (rtest(options.default)) {
-          options.default = await this.kredisDefaultEvaluated(options.default);
-        }
-        const newType = (await rbFSend(
-          Kredis,
-          type,
-          (await this.kredisKeyEvaluated(key)) ?? this.kredisKeyForAttribute(name),
-          options,
-        )) as Proxying;
-        return rbObjIvarSet(
-          this,
-          ivarSymbol,
-          rtest(afterChange)
+        const pending = (async () => {
+          if (rtest(options.default)) {
+            options.default = await this.kredisDefaultEvaluated(options.default);
+          }
+          const evaluated = { ...options };
+          const keyEvaluated = await this.kredisKeyEvaluated(key);
+          const newType = (await rbFSend(
+            Kredis,
+            type,
+            rtest(keyEvaluated) ? keyEvaluated : this.kredisKeyForAttribute(name),
+            evaluated,
+          )) as Proxying;
+          return rtest(afterChange)
             ? this.enrichAfterChangeWithRecordAccess(newType, afterChange)
-            : newType,
-        );
+            : newType;
+        })();
+        rbObjIvarSet(this, ivarSymbol, pending);
+        try {
+          return rbObjIvarSet(this, ivarSymbol, await pending);
+        } catch (error) {
+          rbObjRemoveInstanceVariable(this, ivarSymbol);
+          throw error;
+        }
       }
     });
   },

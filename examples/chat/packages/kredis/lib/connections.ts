@@ -17,6 +17,8 @@ export interface Configurator {
 const DEFAULT_REDIS_URL = "redis://127.0.0.1:6379/0";
 const DEFAULT_REDIS_TIMEOUT = 1;
 
+const connecting: Record<string, Promise<Redis>> = Object.create(null);
+
 export class Connections {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
@@ -38,7 +40,7 @@ export class Connections {
   }
 
   async configuredFor(name: string): Promise<Redis> {
-    return (this.connections[name] ||= await Kredis.instrument(
+    return (this.connections[name] ||= await (connecting[name] ??= Kredis.instrument(
       "meta",
       { message: `Connected to ${name}` },
       async () => {
@@ -56,7 +58,9 @@ export class Connections {
           throw new RuntimeError(`No configuration found for ${name}`);
         }
       },
-    ));
+    ).finally(() => {
+      delete connecting[name];
+    })));
   }
 
   async clearAll(): Promise<void> {
