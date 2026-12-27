@@ -248,8 +248,9 @@ export async function smokeDevise({
   const shows = async (edited) => {
     const notice = app.locator(".flash", { hasText: "Edited while running" });
     for (let attempt = 0; ; attempt++) {
+      await app.locator("html").evaluate((html) => html.setAttribute("data-stale", ""));
       await page.locator("#reload").click();
-      await app.locator("form#new_teammate").waitFor();
+      await app.locator("html:not([data-stale]) form#new_teammate").waitFor();
       if ((await notice.count()) > 0 === edited) return;
       if (attempt === 15) throw new Error("a Devise page kept the old ApplicationController");
       await page.waitForTimeout(500);
