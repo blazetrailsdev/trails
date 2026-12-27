@@ -163,6 +163,9 @@ security question and answer.
 - **A code lasts for 5 attempts.** The fifth is not checked, even if it is right: it replaces the
   code. The form counts the wrong ones, and its "Show me the code" button shows the code that works
   now. Production draws neither button, as an admin would pass the code on.
+- **A wrong code gets the "Verification code accepted" notice too**, as in the gem, but does not open
+  the page. The strict account sends the visitor back to the form, which hides the notice. After
+  opening `/admins/verification-code` directly, a wrong code leads to the index, which shows it.
 - **Losing the session signs out every account type**, since `sessionLimitable` clears the whole
   session.
 - **"Reset this account"** works while signed out, locked or expired. The seeds and the button share
