@@ -21,7 +21,7 @@ import { buildReport, type LevelReport, type Report } from "../lib/report.js";
 
 const PACKAGE = path.join(import.meta.dirname, "..");
 const PORT = path.join(import.meta.dirname, "fixtures/port");
-const app = () => loadApp(path.join(PORT, "parity.config.ts"));
+const app = async () => ({ ...(await loadApp(`${PORT}/parity.config.ts`)), manifest: undefined });
 
 const WRITEBOOK = await loadApp(
   path.join(import.meta.dirname, "../../../examples/electron-writebook/parity.config.ts"),
