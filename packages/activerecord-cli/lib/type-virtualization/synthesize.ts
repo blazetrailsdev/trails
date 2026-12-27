@@ -198,7 +198,8 @@ function stateMachinesOf(
   const union = (a: readonly string[] = [], b: readonly string[] = []): string[] => [
     ...new Set([...a, ...b]),
   ];
-  const inheritedName = superName === "Base" ? undefined : inheritedMachineName(info);
+  const inheritedName =
+    superName === "Base" || info.skipsStateMachine ? undefined : inheritedMachineName(info);
   const machines = new Map<string, DeclaredStateMachine>();
   for (const klass of [...ancestors].reverse().concat(info)) {
     for (const call of klass.calls) {

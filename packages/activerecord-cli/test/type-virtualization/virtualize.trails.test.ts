@@ -148,9 +148,11 @@ describe("virtualize — state machines", () => {
     const nameless = machine(`(m) => { m.event("e"); }`);
     const skipped = machine(`"status", { namespace: NS }, (m) => { m.event("f"); }`);
     const expected = `action: "save"; state: never; event: "e"`;
-    expect(
-      shapes(virtualize(model(nameless + skipped, line("Vehicle")), "vehicle.ts").text)[0],
-    ).toBe(expected);
+    for (const superName of ["Base", "ApplicationRecord"]) {
+      const own = model(nameless + skipped, line("Vehicle")).replace("Base", superName);
+      const { text } = virtualize(own, "vehicle.ts", { baseNames: [superName] });
+      expect(shapes(text)[0]).toBe(expected);
+    }
 
     const src = model(nameless, line("Car")) + "export class Car extends Vehicle {}\n";
     const { text } = virtualize(src, "vehicle.ts", { baseNames: ["Base", "Vehicle"] });

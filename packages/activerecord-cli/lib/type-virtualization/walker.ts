@@ -86,6 +86,7 @@ export interface ClassInfo {
   existingStaticMembers: Set<string>;
   existingMemberTypes: Map<string, string>;
   existingStateMachines: Set<string>;
+  skipsStateMachine: boolean;
   skip: boolean;
   noSchema: boolean;
   abstract: boolean;
@@ -250,6 +251,7 @@ function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): Cl
     existingStaticMembers: new Set(),
     existingMemberTypes: new Map(),
     existingStateMachines: new Set(),
+    skipsStateMachine: false,
     skip: hasSkipMarker(cls, sourceFile),
     noSchema: hasMarker(cls, sourceFile, /@trails-typegen\s+no-schema\b/),
     abstract: false,
@@ -268,6 +270,7 @@ function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): Cl
         readSerializeCall(s, info);
         const call = readThisCall(s);
         if (call) info.calls.push(call);
+        else if (isStateMachineStatement(s)) info.skipsStateMachine = true;
       }
     }
   }
@@ -549,6 +552,15 @@ function readEnumValues(node: ts.Expression): string[] | null {
     return out;
   }
   return null;
+}
+
+function isStateMachineStatement(stmt: ts.Statement): boolean {
+  return (
+    ts.isExpressionStatement(stmt) &&
+    ts.isCallExpression(stmt.expression) &&
+    ts.isPropertyAccessExpression(stmt.expression.expression) &&
+    stmt.expression.expression.name.text === "stateMachine"
+  );
 }
 
 function isExtendOfThis(node: ts.Expression): boolean {
