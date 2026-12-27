@@ -84,6 +84,7 @@ defineConstants([
   [() => m22, "SyntaxError", "Nokogiri::SyntaxError"],
   [() => m23, "VersionInfo", "Nokogiri::VersionInfo"],
   [() => m24, "XML", "Nokogiri::XML"],
+  [() => m25, "Attr", "Nokogiri::XML::Attr"],
   [() => m26, "AttributeDecl", "Nokogiri::XML::AttributeDecl"],
   [() => m27, "Builder", "Nokogiri::XML::Builder"],
   [() => m27, "NodeBuilder", "Nokogiri::XML::Builder::NodeBuilder"],
@@ -112,5 +113,4 @@ defineConstants([
   [() => m49, "Text", "Nokogiri::XML::Text"],
   [() => m51, "SyntaxError", "Nokogiri::XML::XPath::SyntaxError"],
   [() => m50, "XPathContext", "Nokogiri::XML::XPathContext"],
-  [() => m25, "Attr", "Xml::Attr"],
 ]);
