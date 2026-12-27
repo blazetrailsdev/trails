@@ -17,10 +17,10 @@ describe("PWA", () => {
 
     t.assertResponse(":success");
     expect(t.response.headers.get("content-type")).toMatch("application/json");
-    type Shortcut = { icons: { src: string }[] };
+    type Shortcut = { url: string; icons: { src: string }[] };
     const manifest = JSON.parse(t.response.body) as { name: string; shortcuts: Shortcut[] };
     expect(manifest.name).toBe("Bookshelf");
-    expect(manifest.shortcuts.length).toBe(2);
+    expect(manifest.shortcuts.map(({ url }) => url)).toEqual(["/books/new", "/books"]);
     for (const { icons } of manifest.shortcuts) {
       await t.get(icons[0].src);
       t.assertResponse(":success");

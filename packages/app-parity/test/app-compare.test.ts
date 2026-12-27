@@ -29,9 +29,12 @@ describe("app-compare", () => {
       "test/models/qr-code-link.test.ts",
       "test/models/qr-code-link.system.test.ts",
     ]);
-    const spec = rubyTestFileToTs("packs/shop/spec/line_item_spec.rb");
-    expect(spec[0]).toBe("packs/shop/test/line-item.test.ts");
-    expect(spec[3]).toBe("packs/shop/spec/line-item.spec.ts");
+    expect(rubyTestFileToTs("packs/shop/spec/models/line_item_spec.rb")).toEqual([
+      "packs/shop/test/models/line-item.test.ts",
+      "packs/shop/test/models/line-item.system.test.ts",
+      "packs/shop/spec/models/line-item.test.ts",
+      "packs/shop/spec/models/line-item.spec.ts",
+    ]);
   });
 
   it("ignores function locals and option keys", () => {
