@@ -942,11 +942,26 @@ class TestExtractor
     attribute = (positional_args(args) || []).first
     return nil unless attribute.is_a?(Array)
     if attribute[0] == :array
-      values = array_literal_values(attribute[1])
-      return values && values.map { |value| value.is_a?(LoopSymbolName) ? value.to_sym : value }.inspect
+      elements = (attribute[1] || []).map { |element| its_array_element(element) }
+      return elements.any?(&:nil?) ? nil : "[#{elements.join(", ")}]"
     end
 
     extract_symbol_args(attribute).first || extract_string_from_arg_paren(attribute)
+  end
+
+  def its_array_element(node)
+    return node[1][1] if node[0] == :var_ref && node[1][0] == :@kw
+
+    value = array_element_value(node)
+    value.is_a?(String) ? inspect_loop_value(value) : nil
+  end
+
+  def inspect_loop_value(value)
+    case value
+    when LoopNumber then String.new(value)
+    when LoopSymbolName then value.to_sym.inspect
+    else String.new(value).inspect
+    end
   end
 
   # A description-less RSpec example (`it { is_expected.to eq "x" }`,
@@ -1895,11 +1910,7 @@ class TestExtractor
       when "name", "to_s", "to_sym" then receiver
       when "downcase" then @define_method_loop ? receiver.downcase : nil
       when "inspect"
-        case receiver
-        when LoopNumber then String.new(receiver)
-        when LoopSymbolName then receiver.to_sym.inspect
-        else String.new(receiver).inspect
-        end
+        inspect_loop_value(receiver)
       end
     when :method_add_arg
       inner = node[1]

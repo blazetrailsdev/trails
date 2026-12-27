@@ -169,6 +169,7 @@ describe("Ruby extractor undescribed examples", () => {
           its("name.size") { should eq 3 }
           its([:key]) { is_expected.to eq 4 }
           its(["key"]) { is_expected.to eq 5 }
+          its([:key, 0, true, nil]) { is_expected.to eq 7 }
           its :size do
             is_expected.to eq 6
           end
@@ -182,6 +183,7 @@ describe("Ruby extractor undescribed examples", () => {
       "with defaults > name.size > is expected to eq 3",
       "with defaults > [:key] > is expected to eq 4",
       'with defaults > ["key"] > is expected to eq 5',
+      "with defaults > [:key, 0, true, nil] > is expected to eq 7",
       "with defaults > size > is expected to eq 6",
     ]);
   });
