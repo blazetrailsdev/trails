@@ -16,7 +16,12 @@ import {
   MARK_GATE as ARM_MARK,
   GATED_TOKEN,
 } from "./api-compare/arm-throw-mark.js";
-import { registerDirOfKey, readPackageMarks } from "./api-compare/baseline-json.js";
+import {
+  isCount,
+  isFileCounts,
+  registerDirOfKey,
+  readPackageMarks,
+} from "./api-compare/baseline-json.js";
 import { loadLedgerScope, mixinHosts, withoutRemoved } from "./api-compare/bump-ledger.js";
 import {
   callOf,
@@ -32,7 +37,7 @@ import {
   GATED_PACKAGES as EXTRA_PACKAGES,
   MARK_GATE as EXTRA_MARK,
   TAGGED_ONLY_PACKAGES,
-  type SurfaceMark,
+  loadMarks as loadExtraMarks,
 } from "./api-compare/extra-surface-mark.js";
 import { unreadableArtifactMessage } from "./api-compare/gate-regen.js";
 import { gatedRows, type CallArgArtifact } from "./api-compare/call-args-baseline.js";
@@ -62,7 +67,6 @@ import {
 import {
   GATED_PACKAGES as PARAM_PACKAGES,
   MARK_GATE as PARAM_MARK,
-  type PackageMark,
 } from "./api-compare/param-name-mark.js";
 import { compareArms, type SkeletonArtifact } from "./api-compare/report-arms.js";
 import { reverseRows } from "./api-compare/report-ruby-compat.js";
@@ -133,7 +137,7 @@ async function fileMarked<R extends ArtifactRow & { tsFile?: string }>(
   key: "rubyFile" | "tsFile" = "rubyFile",
 ): Promise<Row[]> {
   const ledger = await loadLedgerScope();
-  const marks = await readPackageMarks<PackageMark>(gate, parityConfig);
+  const marks = await readPackageMarks(gate, isFileCounts, parityConfig);
   const counted = rows.filter((r) => !ledger[key === "tsFile" ? "pair" : "signaturePair"](r));
   return rows
     .filter((row) => samePort(site, row))
@@ -316,7 +320,7 @@ export const FINDING_GATES: Readonly<Record<string, FindingGate>> = {
         results: { package: string; predicateKindMismatches: Omit<ArtifactRow, "package">[] }[];
       }>("api-comparison.json");
       const rows = results.find((r) => r.package === site.pkg)?.predicateKindMismatches ?? [];
-      const marks = await readPackageMarks<number>(PREDICATE_MARK_GATE, parityConfig);
+      const marks = await readPackageMarks(PREDICATE_MARK_GATE, isCount, parityConfig);
       const state = markState(PREDICATE_MARK_GATE, site.pkg, marks[site.pkg] ?? 0, rows.length);
       return rows
         .filter((row) => samePort(site, { package: site.pkg, ...row }))
@@ -335,7 +339,7 @@ export const FINDING_GATES: Readonly<Record<string, FindingGate>> = {
       const { packages } = buildReport(ruby, ts, { ...options, concernHooks });
       const ledger = await loadLedgerScope(undefined, ruby);
       const [report] = withoutRemoved(packages, ledger).packages;
-      const mark = (await readPackageMarks<SurfaceMark>(EXTRA_MARK, parityConfig))[pkg];
+      const mark = (await loadExtraMarks())[pkg];
       const total = markState(EXTRA_MARK, pkg, mark?.total ?? 0, report?.totalExtras ?? 0);
       const allowed = TAGGED_ONLY_PACKAGES.includes(pkg) ? 0 : (mark?.novel ?? 0);
       const novel = markState(EXTRA_MARK, pkg, allowed, report?.totalNovel ?? 0);

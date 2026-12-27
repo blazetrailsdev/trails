@@ -1,3 +1,6 @@
 {
-  "state-machines-activerecord": 0
+  "state-machines-activerecord": {
+    "total": 0,
+    "byFile": {}
+  }
 }

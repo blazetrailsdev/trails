@@ -20,6 +20,15 @@ export function scopeOf(argv: readonly string[]): string | null {
   return pkg;
 }
 
+/** Every package `argv` names with a `--package`, each once. */
+export function scopesOf(argv: readonly string[]): string[] {
+  scopeOf(argv);
+  const named = argv.flatMap((arg, i) =>
+    arg === "--package" ? [scopeOf(argv.slice(i, i + 2))!] : [],
+  );
+  return [...new Set(named)];
+}
+
 /**
  * The committed rows a scoped gate holds against its artifact: the scope's
  * own, since a package the artifact never compared has no rows in it and would

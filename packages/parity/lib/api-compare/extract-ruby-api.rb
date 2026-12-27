@@ -4806,6 +4806,8 @@ class ApiExtractor
     if (name == "raise" && kernel_raise?(recv)) || (name == "fail" && recv.nil? && !@defines_fail && !fail_with_symbol?(args))
       const = skeleton_raise_class(args)
       tokens << (const ? "throw:#{const}" : "throw")
+      message = raise_message(const, args)
+      tokens << message if message
     elsif name == "new"
       const = skeleton_const_name(recv)
       tokens << (const ? "new:#{const}" : "ref:new")
@@ -4855,6 +4857,55 @@ class ApiExtractor
                         first[1][0] == :call
     first = first[1] if first[0] == :call
     skeleton_const_name(first)
+  end
+
+  def raise_message(const, args)
+    args = args[1] if args.is_a?(Array) && args[0] == :arg_paren
+    list = args.is_a?(Array) && args[0] == :args_add_block ? args[1] : args
+    return unless list.is_a?(Array) && list[0].is_a?(Array)
+
+    first, second = list
+    unless second
+      call = first[0] == :method_add_arg ? first[1] : first
+      if const && %i[call command_call].include?(call[0])
+        given = call.equal?(first) ? call[4] : first[2]
+        given = given[1] if given.is_a?(Array) && given[0] == :arg_paren
+        given = given[1] if given.is_a?(Array) && given[0] == :args_add_block
+        parts = Array(given).lazy.filter_map { |arg| message_parts(arg) }.first
+      else
+        const = "RuntimeError"
+        parts = message_parts(first)
+      end
+    end
+    parts ||= message_parts(second)
+    return unless const && parts
+
+    text = parts.map { |part| part || "\0" }.join
+    fragments = text.split("\0", -1).map { |run| run.gsub(/\s+/, " ").strip }
+    "msg:#{const}:#{JSON.generate(fragments)}" unless fragments.all?(&:empty?)
+  end
+
+  def message_parts(node)
+    return unless node.is_a?(Array)
+
+    case node[0]
+    when :string_literal
+      node[1].drop(1).map { |part| part[0] == :@tstring_content ? unescaped_text(part) : nil }
+    when :string_concat then node.drop(1).flat_map { |part| message_parts(part) }
+    when :paren then message_parts(node[1].is_a?(Array) && node[1][0].is_a?(Array) ? node[1][0] : node[1])
+    when :binary
+      sides = [message_parts(node[1]), message_parts(node[3])]
+      sides.flat_map { |side| side || [nil] } if node[2] == :+ && sides.any?
+    when :call then message_parts(node[1]) if %w[squish strip chomp freeze].include?(ident_name(node[3]))
+    end
+  end
+
+  def unescaped_text(part)
+    text = part[1]
+    opener = string_opener_at(part[2]) if text.include?("\\")
+    return text.gsub(/\\([\\'])/, '\1') if opener && raw_string_opener?(opener)
+
+    text.gsub(/\\(.)/m) { { "n" => "\n", "t" => "\t", "s" => " ", "e" => "\e", "\n" => "" }.fetch($1, $1) }
   end
 
   def skeleton_const_name(recv)

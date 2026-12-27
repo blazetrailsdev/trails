@@ -5,7 +5,8 @@
  * {@link GATES} is the stack. `test/comparison.test.ts` holds it to trails'
  * `rails-comparison` job; `rails-comparison-scoped` runs this command. The options are in
  * README § "The whole stack in one command"; `--no-repo-wide` leaves out a scoped
- * stack's gates that read the whole repository.
+ * stack's gates that read the whole repository. With several `--package`, each has its
+ * stack in turn, and a gate that is `repoWide` or `perRun` runs once after them.
  */
 import { spawn, type StdioOptions } from "child_process";
 import { existsSync } from "fs";
@@ -21,7 +22,7 @@ import { ROOT_DIR, parityConfig } from "./root.js";
 import { ensureMeasurableBuild } from "./api-compare/build-freshness.js";
 import { packageSrcDir, siblingUnits } from "./api-compare/config.js";
 import { PARITY_BIN } from "./api-compare/gate-regen.js";
-import { scopeOf } from "./api-compare/scope.js";
+import { scopesOf } from "./api-compare/scope.js";
 import { runFetch } from "./vendor-fetch.js";
 import {
   SOURCES,
@@ -50,6 +51,7 @@ export interface Gate {
   trails?: true;
   /** A scoped-stack gate that reads the whole repository whatever the package. */
   repoWide?: true;
+  perRun?: true;
   always?: true;
   packages?: readonly string[];
 }
@@ -98,12 +100,13 @@ export const GATES: readonly Gate[] = [
   gate("ruby-compat", "compare", "api-compare/lint-ruby-compat-calls.ts --no-regen [pkg]"),
   gate("arms-report", "compare", "api-compare/report-arms.ts --report [pkg=]"),
   gate("arm-throws", "compare", "api-compare/lint-arm-throws.ts [pkg]"),
+  gate("raise-messages", "compare", "api-compare/lint-raise-messages.ts [pkg]"),
   gate("params", "compare", "api-compare/lint-param-names.ts [pkg]"),
   gate("blocks", "compare", "api-compare/lint-block-params.ts [pkg]"),
   gate("arity", "compare", "api-compare/lint-arity.ts [pkg]"),
   gate("predicates", "compare", "api-compare/lint-predicate-kinds.ts [pkg]"),
   gate("parents", "compare", "api-compare/lint-ambiguous-parents.ts [pkg]"),
-  gate("dead-ports", "ts-api ruby-api", "api-compare/lint-dead-ports.ts [pkg]"),
+  gate("dead-ports", "ts-api ruby-api", "api-compare/lint-dead-ports.ts [pkg]", { perRun: true }),
   gate("visibility", "ts-api ruby-api", "api-compare/lint-visibility.ts [pkg]"),
   gate("class-paths", "compare", "api-compare/class-paths.ts --check [pkg]"),
   gate("deprecated", "", `${PRIVATES} --check-deprecated`, TRAILS_WHOLE),
@@ -167,8 +170,31 @@ export function selectGates(selection: Selection): Gate[] {
     const runs = [`${POST_COMPARE} [pkg] ${script}`];
     if (script !== undefined) gates = gates.map((g) => (g.id === id ? { ...g, runs } : g));
   }
+  return narrowed(gates);
+}
+
+function narrowed(gates: readonly Gate[]): Gate[] {
   const ids = new Set(gates.map((g) => g.id));
   return gates.map((g) => ({ ...g, after: g.after.filter((dep) => ids.has(dep)) }));
+}
+
+/** The stacks of a run of `pkgs`: one each, then the gates that run once for all of them. */
+export function stacksOf(
+  pkgs: readonly string[],
+  selection: Omit<Selection, "pkg">,
+): { pkgs: readonly string[]; gates: Gate[] }[] {
+  const once = (g: Gate) => g.repoWide === true || g.perRun === true;
+  if (pkgs.length < 2)
+    return [{ pkgs, gates: selectGates({ ...selection, pkg: pkgs[0] ?? null }) }];
+  const own = pkgs.map((pkg) => ({
+    pkgs: [pkg],
+    gates: narrowed(selectGates({ ...selection, pkg }).filter((g) => !once(g))),
+  }));
+  const named = pkgs.map((pkg) => `--package ${pkg}`).join(" ");
+  const shared = selectGates({ ...selection, pkg: pkgs[0] })
+    .filter(once)
+    .map((g) => ({ ...g, runs: g.runs.map((run) => run.replace("[pkg]", named)) }));
+  return [...own, { pkgs, gates: narrowed(shared) }];
 }
 
 const ratcheted = () =>
@@ -407,13 +433,30 @@ export function scopedOutputDir(pkg: string): string {
 }
 
 export async function main(argv: string[]): Promise<number> {
-  const pkg = scopeOf(argv);
+  const pkgs = scopesOf(argv);
   const only = argv.find((a) => a.startsWith("--only="))?.slice("--only=".length);
   const jobs = Math.max(1, Number(process.env.PARITY_GATE_JOBS) || availableParallelism() - 1);
-  if (pkg !== null) process.env.PARITY_OUTPUT_DIR ||= scopedOutputDir(pkg);
-  const gates = selectGates({ pkg, only, repoWide: !argv.includes("--no-repo-wide") });
+  const stacks = stacksOf(pkgs, { only, repoWide: !argv.includes("--no-repo-wide") });
   await runFetch({ offline: true, sources: SOURCES, vendorDir: VENDOR_DIR });
   await ensureMeasurableBuild(process.env);
+  let code = 0;
+  for (const stack of stacks) {
+    if (stacks.length > 1)
+      process.env.PARITY_OUTPUT_DIR = scopedOutputDir(
+        stack.pkgs.length > 1 ? "once" : stack.pkgs[0],
+      );
+    else if (pkgs.length > 0) process.env.PARITY_OUTPUT_DIR ||= scopedOutputDir(pkgs[0]);
+    code = Math.max(code, await runStack(stack.gates, stack.pkgs, jobs));
+  }
+  return code;
+}
+
+async function runStack(
+  gates: readonly Gate[],
+  pkgs: readonly string[],
+  jobs: number,
+): Promise<number> {
+  const pkg = pkgs.length === 1 ? pkgs[0] : null;
   const dir = path.join(outputDir("comparison"), "gates");
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
@@ -435,7 +478,7 @@ export async function main(argv: string[]): Promise<number> {
       if (onActions) console.log("::endgroup::");
     },
   );
-  const { failures } = gateFailures(dir, pkg, true);
+  const { failures } = gateFailures(dir, pkgs.join(" --package ") || null, true);
   for (const failure of failures) {
     if (onActions) for (const line of await annotations(failure, pkg)) console.log(line);
     console.error(`parity comparison: ${failure.gate} failed; rerun: ${failure.rerun}`);

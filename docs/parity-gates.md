@@ -283,6 +283,24 @@ checked it for a rule the live path lost; never raise the mark. Converged one?
 finding, and two advisory lists: the methods unrelated classes spell two ways,
 and the public exported functions without `this` that nothing here names, which an app may call.
 
+**Does it raise what Rails raises?**
+
+```bash
+pnpm parity:api:raises   # the raise-message ratchet (RFC 0423)
+```
+
+counts, per package and file, the raises with a message literal that the matched port does
+not make, against `packages/<pkg>/parity/raise-message-mark.json`. `--report`
+prints each one and the two totals: `class`, where the port throws no error of
+that class, and `text`, where it throws one with other text between the
+interpolations. An identifier's casing, `rails` for `trails`, and a `:`, `[` or
+`]` that `inspect` writes beside an interpolation are not a difference; a lost
+or added interpolation is. A computed message or class is not read,
+nor is a class named `Error`, whose port has another name, unless the port throws
+`Error`.
+Only-shrink: raise the same class with the same message at the same site.
+Converged one? `pnpm parity:api:raises:tighten`; there is no reseed.
+
 ## A public name
 
 **Did you add any public TS name?** `pnpm parity:api:extra --package <pkg>` — it
@@ -549,7 +567,8 @@ earlier failure skipped is only counted. The full output is in
 `GATES` in `packages/parity/lib/comparison.ts`. A gate added to `ci.yml`'s
 `rails-comparison` job is added there too, or named with its reason in
 `packages/parity/test/comparison.test.ts`. CI's scoped job runs
-`parity comparison --package <unit>` for each unit in its scope.
+`parity comparison` once, with a `--package <unit>` for each unit in its scope: each unit's
+gates run in turn, then `dead-ports`, `reasons` and `legacy` once for all of them.
 
 The daily `Scoped verdicts` workflow runs `pnpm parity:comparison:scopes`, which fails
 on a finding that a unit's scoped run has and the whole run lacks, or the reverse.

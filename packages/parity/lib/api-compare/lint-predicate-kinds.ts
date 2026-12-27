@@ -20,7 +20,7 @@
  */
 
 import { unreadableArtifactMessage } from "./gate-regen.js";
-import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import { isCount, readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import { parityConfig } from "../root.js";
 import * as fs from "fs/promises";
 import * as path from "path";
@@ -70,7 +70,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   const current: PackageCounts = {};
   for (const r of results) current[r.package] = r.predicateKindMismatches.length;
-  const committed = await readPackageMarks<number>(PREDICATE_MARK_GATE, parityConfig);
+  const committed = await readPackageMarks(PREDICATE_MARK_GATE, isCount, parityConfig);
   const marks = scopedMarks(committed, scope);
   const grew = exceedances(marks, current);
   const stale = staleMarks(marks, current);

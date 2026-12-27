@@ -1496,7 +1496,7 @@ describe("body call capture", () => {
     const arms = (name: string) =>
       cls.instanceMethods
         .find((m) => m.name === name)!
-        .skeleton!.filter((t) => !t.startsWith("ref:") && !t.startsWith("new:"));
+        .skeleton!.filter((t) => !/^(ref|new|msg):/.test(t));
     expect(arms("guarded")).toEqual(["try", "rescue"]);
     expect(arms("alternate")).toEqual(["try", "rescue"]);
     expect(arms("reraised")).toEqual(["try", "rescue", "if", "throw"]);
@@ -1678,7 +1678,7 @@ describe("body call capture", () => {
     const arms = (name: string) =>
       cls.instanceMethods
         .find((m) => m.name === name)!
-        .skeleton!.filter((t) => !t.startsWith("ref:") && !t.startsWith("new:"));
+        .skeleton!.filter((t) => !/^(ref|new|msg):/.test(t));
     expect(arms("bang")).toEqual(["or", "throw:ArgumentError"]);
     expect(arms("unless")).toEqual(["if", "throw:ArgumentError"]);
   });
@@ -1761,12 +1761,22 @@ describe("body call capture", () => {
         a() { throw new Boom("m"); }
         b() { throw new Errors.RecordNotSaved("m"); }
         c(e: Error) { throw e; }
+        d() { throw new Boom("no " + x + \` in \${y}.\`); }
+        e() { throw new Boom(this, text, "limit", "to be"); }
+        f(e: Error) { throw excSetupMessage(new Boom("m"), e); }
       }`,
     );
     const skeleton = (name: string) => cls.instanceMethods.find((m) => m.name === name)!.skeleton;
-    expect(skeleton("a")).toEqual(["throw:Boom", "new:Boom"]);
+    expect(skeleton("a")).toEqual(["throw:Boom", 'msg:Boom:["m"]', "new:Boom"]);
+    expect(skeleton("f")).toContain('msg:Boom:["m"]');
+    expect(skeleton("d")).toContain('msg:Boom:["no","in","."]');
+    expect(skeleton("e")!.filter((t) => t.startsWith("msg:"))).toEqual([
+      'msg:Boom:["limit"]',
+      'msg:Boom:["to be"]',
+    ]);
     expect(skeleton("b")).toEqual([
       "throw:RecordNotSaved",
+      'msg:RecordNotSaved:["m"]',
       "new:RecordNotSaved",
       "ref:RecordNotSaved",
     ]);

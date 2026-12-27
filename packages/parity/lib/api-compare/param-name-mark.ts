@@ -21,7 +21,7 @@
  * runtime deps.
  */
 
-import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import { isFileCounts, readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import { gatedPackages } from "./config.js";
 import { parityConfig } from "../root.js";
 
@@ -154,7 +154,7 @@ export function unmarkedPackages(
 }
 
 export async function loadMarks(gate = MARK_GATE): Promise<ParamNameMarks> {
-  return readPackageMarks(gate, parityConfig);
+  return readPackageMarks(gate, isFileCounts, parityConfig);
 }
 
 /** Write the mark down to `current`. Only-shrink by construction: a dimension

@@ -72,12 +72,15 @@ export function isTestFileUnported(testFile: string, pkg?: string): boolean {
 export function isTestCaseUnported(
   testFile: string,
   testName: string,
-  className?: string,
+  className: string | undefined,
+  pkg: string,
+  rows: readonly UnportedFile[] = UNPORTED_FILES,
 ): boolean {
-  return UNPORTED_FILES.some(
+  return rows.some(
     (e) =>
       e.testFile &&
       e.tests &&
+      (e.units?.some((unit) => scopeMatches(unit, pkg)) ?? scopeMatches(e.package, pkg)) &&
       testFile.includes(e.testFile) &&
       e.tests.includes(testName) &&
       (e.className === undefined || e.className === className),

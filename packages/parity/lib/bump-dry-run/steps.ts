@@ -47,6 +47,7 @@ export const STEPS: Step[] = [
   ],
   ["Arm-parity report", "packages/parity/lib/api-compare/report-arms.ts --report"],
   ["Missing-throw arm ratchet", "packages/parity/lib/api-compare/lint-arm-throws.ts"],
+  ["Raise-message ratchet", "packages/parity/lib/api-compare/lint-raise-messages.ts"],
   ["Extra-surface ratchet", "packages/parity/lib/api-compare/lint-extra-surface-ratchet.ts"],
   ["Parameter-name ratchet", "packages/parity/lib/api-compare/lint-param-names.ts"],
   ["Block-parameter ratchet", "packages/parity/lib/api-compare/lint-block-params.ts"],

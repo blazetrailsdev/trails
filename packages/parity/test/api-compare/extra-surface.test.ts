@@ -5408,6 +5408,35 @@ describe("countTsInternalNames — Rails-backed privates", () => {
     expect(countTsInternalNames("backend/memoize.ts", [c], [], undefined, [])).toBe(2);
   });
 
+  it("credits the quoted spelling of a private `=` or `?` method", () => {
+    const instanceMethods = ["attribute=", "stored?", "=="].map((name) => ({
+      name,
+      visibility: "private",
+      file: "guard.rb",
+    }));
+    const names = collectAllowedNames(
+      [
+        {
+          fqn: "Guard",
+          info: { name: "Guard", file: "guard.rb", instanceMethods, classMethods: [] },
+        },
+      ] as never,
+      "activerecord",
+      {},
+      new Map(),
+      {},
+      {},
+      {},
+      {},
+      [],
+      "guard.rb",
+      [],
+      undefined,
+      "private",
+    );
+    expect([...names].filter((name) => /[=?]/.test(name))).toEqual(["attribute=", "stored?"]);
+  });
+
   it("counts an @internal member colliding with a private of another class in the same .rb", () => {
     const entity = (fqn: string, instanceMethods: unknown[], classMethods: unknown[] = []) => ({
       fqn,

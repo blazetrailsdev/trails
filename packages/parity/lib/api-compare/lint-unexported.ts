@@ -26,7 +26,7 @@
  * are fresh.
  */
 import type { Manifests } from "./manifests.js";
-import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import { isCount, readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import { parityConfig } from "../root.js";
 import * as path from "path";
 import { readFile, readdir, stat } from "fs/promises";
@@ -333,7 +333,7 @@ export async function main(argv: string[], manifests?: Manifests): Promise<numbe
   }
   const rows = await unexported(scope, manifests);
   const current = Object.fromEntries(Object.entries(rows).map(([pkg, r]) => [pkg, r.length]));
-  const marks = scopedMarks(await readPackageMarks<number>(MARK_GATE, parityConfig), scope);
+  const marks = scopedMarks(await readPackageMarks(MARK_GATE, isCount, parityConfig), scope);
   const grew = exceedances(marks, current);
   const stale = staleMarks(marks, current);
   if (tighten) {

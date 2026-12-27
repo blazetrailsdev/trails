@@ -32,9 +32,9 @@
 // are being actively ported.
 
 export type UnportedFile = { reason: string } &
-  // `package` scopes a source-path (`pattern`) or whole-file test-path
-  // (`testFile` without `tests`) match to one package. Per-test entries
-  // (`tests:`) match on the test description, so scoping is pointless there.
+  // `package` scopes a match to one package. A per-test entry (`tests:`) without
+  // one applies to the units of the package whose `parity.config.ts` holds it:
+  // `packageUnportedFiles` writes them to `units`. One in no package config applies to all.
   (
     | { pattern: string; testFile?: string; tests?: never; package?: string }
     | { pattern?: string; testFile: string; tests?: never; package?: string }
@@ -55,6 +55,7 @@ export type UnportedFile = { reason: string } &
         className?: string;
         tests: string[];
         liveTsCounterpart?: string;
-        package?: never;
+        package?: string;
+        units?: readonly string[];
       }
   );

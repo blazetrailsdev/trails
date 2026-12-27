@@ -2782,6 +2782,8 @@ jobs:
         # to raise what Rails raises, never to raise the mark. Converged one?
         # `pnpm parity:api:arms:throws:tighten`; there is no reseed.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-arm-throws.ts
+      - name: Raise-message ratchet
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-raise-messages.ts
       - name: Parameter-name ratchet
         # RFC 0126. Gates arel's param-name row count (a matched pair whose
         # signatures line up positionally but whose parameters are spelled
@@ -3112,11 +3114,10 @@ jobs:
             console.log(p.run.join(' '));
           " $SCOPED_PACKAGES)
           echo "$units" > "$RUNNER_TEMP/scoped-units"
-          status=0
-          for unit in $units; do
-            pnpm exec parity comparison --package "$unit" || status=1
-          done
-          exit "$status"
+          if [ -n "$units" ]; then
+            packages=$(printf -- '--package %s ' $units)
+            pnpm exec parity comparison $packages
+          fi
       - name: Parity stats
         if: ${{ !cancelled() }}
         run: |

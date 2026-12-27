@@ -71,6 +71,8 @@
     "parity:api:parents:tighten": "parity api:parents:tighten",
     "parity:api:dead": "parity api:dead",
     "parity:api:dead:tighten": "parity api:dead:tighten",
+    "parity:api:raises": "parity api:raises",
+    "parity:api:raises:tighten": "parity api:raises:tighten",
     "parity:lint:counts": "parity lint:counts",
     "parity:lint:counts:ci": "parity lint:counts:ci",
     "parity:api:visibility": "parity api:visibility",

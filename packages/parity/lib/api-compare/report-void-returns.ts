@@ -41,7 +41,7 @@
  * Run `pnpm parity:api --calls` first so output/call-skeletons.json is fresh.
  */
 import type { Manifests } from "./manifests.js";
-import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import { isCount, readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import { parityConfig } from "../root.js";
 import * as path from "path";
 import { execFile } from "child_process";
@@ -200,7 +200,7 @@ async function gate(
   scope: string | null,
 ): Promise<number> {
   const current = blockReturnCounts(rows, scope === null ? packages : [scope]);
-  const committed = await readPackageMarks<number>(RETURNS_BLOCK_MARK_GATE, parityConfig);
+  const committed = await readPackageMarks(RETURNS_BLOCK_MARK_GATE, isCount, parityConfig);
   const marks = scopedMarks(committed, scope);
   const grew = exceedances(marks, current);
   const stale = staleMarks(marks, current);
