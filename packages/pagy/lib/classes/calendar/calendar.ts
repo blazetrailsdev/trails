@@ -118,12 +118,20 @@ export class Calendar {
       Calendar.UNITS.filter((unit) => Object.hasOwn(conf, unit)),
     );
     ivar(this, "_period", period);
-    ivar(this, "_pageKey", conf.offset!.pageKey ?? Pagy.DEFAULT.pageKey);
+    ivar(
+      this,
+      "_pageKey",
+      conf.offset!.pageKey != null && (conf.offset!.pageKey as unknown) !== false
+        ? conf.offset!.pageKey
+        : Pagy.DEFAULT.pageKey,
+    );
 
     const offset: Options = { ...Pagy.OPTIONS, ...conf.offset };
     ivar(this, "_offsetKeys", [
       offset.jsonapi != null && offset.jsonapi !== false ? Pagy.JSONAPI_KEY : offset.rootKey,
-      offset.pageKey ?? Pagy.DEFAULT.pageKey,
+      offset.pageKey != null && (offset.pageKey as unknown) !== false
+        ? offset.pageKey
+        : Pagy.DEFAULT.pageKey,
     ]);
 
     for (const unit of this._units) conf[unit]!.pageKey = `${unit}_${this._pageKey}`;
@@ -151,7 +159,7 @@ export class Calendar {
   /** @internal */
   deleteOffsetPage(params: Params): Params {
     const [rootKey, pageKey] = this._offsetKeys;
-    if (rootKey != null) {
+    if (rootKey != null && (rootKey as unknown) !== false) {
       const root = params[rootKey];
       if (typeof root === "object" && root !== null && !Array.isArray(root)) {
         const { [pageKey]: _dropped, ...rest } = root as Params;

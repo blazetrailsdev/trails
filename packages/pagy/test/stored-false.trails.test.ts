@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { Pagy } from "../lib/index.js";
 import type { Options } from "../lib/index.js";
 import { captureErr } from "./helpers/io.js";
-import { Pet, useModels, useTestCase } from "./helpers/models.js";
+import { ids, Pet, useModels, useTestCase } from "./helpers/models.js";
 import { NumericStubPagy } from "./helpers/stub.js";
 import type { Vars } from "./helpers/stub.js";
+import { local, useZone } from "./helpers/time.js";
 
 const FALSE = false as never;
 
@@ -153,6 +154,36 @@ describe("Pagy::Request reads a stored false option as unset", () => {
 
     expect(nested.resolveLimit()).toBe(7);
   });
+
+  it.each([false, undefined, null])("finds no root in the params for a %s root key", (rootKey) => {
+    const root = { page: "3", limit: "7" };
+    const nested = request(
+      { [String(rootKey)]: root },
+      { rootKey: rootKey as never, limit: 10, clientLimit: 50 },
+    );
+    const flat = { [String(rootKey)]: "x" };
+
+    expect(nested.resolvePage()).toBe(1);
+    expect(nested.resolveLimit()).toBe(10);
+    expect(request(flat, { rootKey: rootKey as never }).params).toEqual(flat);
+  });
+
+  it("resolve_page uses the default page key", () => {
+    expect(request({ page: "3" }, { pageKey: FALSE }).resolvePage()).toBe(3);
+    expect(request({ page: "3" }, { pageKey: FALSE }).resolvePage({ forceInteger: false })).toBe(
+      "3",
+    );
+    expect(request({ page: "3", "": "4" }, { pageKey: "" }).resolvePage()).toBe(4);
+  });
+
+  it("resolve_page falls back to the top-level param over a false in the root", () => {
+    const nested = (page: unknown) =>
+      request({ root: { page }, page: "3" }, { rootKey: "root" }).resolvePage();
+
+    expect(nested(false)).toBe(3);
+    expect(nested(0)).toBe(1);
+    expect(nested("")).toBe(1);
+  });
 });
 
 describe("Pagy::Deprecated max_pages reads a stored false as unset", () => {
@@ -194,5 +225,93 @@ describe("Pagy::Deprecated max_pages reads a stored false as unset", () => {
     );
 
     expect([pagy.page, pagy.next, pagy.last]).toEqual([2, 3, 3]);
+  });
+});
+
+describe("Pagy classes read a stored false as unset", () => {
+  useModels();
+
+  it("keyset extracts the keyset from the set", async () => {
+    const pagy = await Pagy.Keyset.new(Pet.order(":id"), { limit: 5, keyset: false });
+
+    expect(ids(pagy.records)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("countless ignores a false last on an empty page and keeps 0", async () => {
+    const empty = async (last: never) => {
+      const pagy = new Pagy.Offset.Countless({ page: 20, last, limit: 10 });
+      await pagy.records(Pet.order("id"));
+      return [pagy.last, pagy.previous];
+    };
+
+    expect(await empty(FALSE)).toEqual([19, 19]);
+    expect(await empty(0 as never)).toEqual([0, 0]);
+  });
+
+  it("countless composes page 1 for a false page and keeps 0", () => {
+    const pagy = new Pagy.Offset.Countless({ page: 1, last: 3 });
+
+    expect(String(pagy.composePageParam(false))).toBe("1+3");
+    expect(String(pagy.composePageParam(0))).toBe("0+3");
+  });
+
+  it("countish composes page 1 for a false page and keeps 0", () => {
+    const pagy = new Pagy.Offset.Countish({ page: 1, count: 50 });
+
+    expect(String(pagy.composePageParam(false))).toBe("1+50");
+    expect(String(pagy.composePageParam(0))).toBe("0+50");
+  });
+
+  it("compose_page_url writes to the top level for a false root key", () => {
+    const pagy = (rootKey: never) =>
+      new Pagy.Offset({
+        count: 50,
+        rootKey,
+        request: new Pagy.Request({ request: { path: "/pets", params: {} } }),
+      });
+
+    expect(pagy(FALSE).composePageUrl(2)).toBe("/pets?page=2");
+    expect(pagy("" as never).composePageUrl(2)).toBe("/pets?%5Bpage%5D=2");
+  });
+});
+
+describe("Pagy::Calendar reads a stored false as unset", () => {
+  useZone("Etc/UTC");
+
+  const period = () => [local(2021, 10, 21), local(2023, 11, 13)];
+  const init = async (offset: Record<string, unknown>) => {
+    const request = new Pagy.Request({ request: { path: "/events", params: {} } });
+    const [calendar] = await Pagy.Calendar.init(
+      { year: {}, offset, request } as never,
+      period() as never,
+    );
+    return calendar;
+  };
+
+  it("quarter uses its own format and keeps an empty string", () => {
+    const quarter = new Pagy.Calendar.Quarter({ period: period() } as never);
+
+    expect(quarter.pageLabel(1, { format: false })).toBe("Q4");
+    expect(quarter.pageLabel(1, { format: "" })).toBe("");
+  });
+
+  it("init uses the default page key", async () => {
+    const calendar = await init({ pageKey: false });
+
+    expect(calendar._pageKey).toBe("page");
+    expect(calendar._offsetKeys[1]).toBe("page");
+    expect((await init({ pageKey: "" }))._offsetKeys[1]).toBe("");
+  });
+
+  it("delete_offset_page deletes the top-level page for a false root key", async () => {
+    const params = () => ({ page: "4", "": { page: "5" } });
+
+    expect((await init({ rootKey: false })).deleteOffsetPage(params())).toEqual({
+      "": { page: "5" },
+    });
+    expect((await init({ rootKey: "" })).deleteOffsetPage(params())).toEqual({
+      page: "4",
+      "": {},
+    });
   });
 });
