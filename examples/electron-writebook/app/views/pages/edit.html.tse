@@ -1,5 +1,5 @@
 <% const houseToolbarPartial = await render("pages/house-toolbar"); %>
-<% contentFor("title", `Edit ${await page.title()}`); %>
+<% contentFor("title", `Edit ${await page.title}`); %>
 <% const header = await render("leafables/edit-header", { leaf, book }); %>
 <% const toggle = await editingModeToggleSwitch(leaf, { checked: true }); %>
 <% const history = await render("leaves/history", { leaf }); %>

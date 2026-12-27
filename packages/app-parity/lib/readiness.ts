@@ -16,6 +16,13 @@ export interface RailsEntity {
 export interface RailsManifest {
   version: string;
   entities: Record<string, RailsEntity>;
+  packages?: Record<string, PackageScore>;
+}
+
+export interface PackageScore {
+  total: number;
+  missing: number;
+  excluded: { file: string; reason: string }[];
 }
 
 const LISTS = [

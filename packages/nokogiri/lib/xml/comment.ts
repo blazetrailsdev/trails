@@ -7,7 +7,6 @@ import { Nokogiri, XML } from "../namespaces.js";
 import { CharacterData } from "./character-data.js";
 import type { Document } from "./document.js";
 import { Node, nokoXmlDocumentPinNode, nokoXmlDocumentUnwrap } from "./node.js";
-import { isParse5Node, newDocComment } from "./node/parse5.js";
 
 /** @noRailsEquivalent PERMANENT */
 export class Comment extends CharacterData {
@@ -25,15 +24,11 @@ export class Comment extends CharacterData {
     }
     nokoXmlDocumentUnwrap(document as Document);
 
-    if (isParse5Node(document._node)) {
-      super(newDocComment(stringValueCStr(content)), document);
-    } else {
-      const libxml = Nokogiri.LibXml2!;
-      const node = libxml.xmlNewDocComment(document.pointerId, stringValueCStr(content));
-      nokoXmlDocumentPinNode(node);
-      super(libxml.createNode(node), document);
-      (document as Document).decorate(this);
-    }
+    const libxml = Nokogiri.LibXml2!;
+    const node = libxml.xmlNewDocComment(document.pointerId, stringValueCStr(content));
+    nokoXmlDocumentPinNode(node);
+    super(libxml.createNode(node), document);
+    (document as Document).decorate(this);
 
     if (block) block(this);
   }

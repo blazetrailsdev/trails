@@ -2278,6 +2278,12 @@
       "diagrams/state-diagram.ts::StateDiagram": "Diagrams::StateDiagram"
     }
   },
+  "state-machines-graphviz": {
+    "rows": 3,
+    "excluded": ["graphviz/graph-viz.ts::GraphViz"],
+    "unwalked": [],
+    "residue": { "graphviz/graph.ts::Graph": "StateMachines::Graph" }
+  },
   "stimulus": {
     "rows": 1,
     "excluded": ["generators/stimulus/stimulus-generator.ts::StimulusGenerator"],

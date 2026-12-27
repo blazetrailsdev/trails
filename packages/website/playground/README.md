@@ -147,7 +147,8 @@ The Devise gallery exercises:
   [one page](../../../examples/devise-gallery/README.md#the-classic-account). Others have
   [magic links](../../../examples/devise-gallery/README.md#magic-links),
   [invitations](../../../examples/devise-gallery/README.md#invitations),
-  [two-factor sign-in](../../../examples/devise-gallery/README.md#two-factor-sign-in) and
+  [two-factor sign-in](../../../examples/devise-gallery/README.md#two-factor-sign-in), a
+  [strict account](../../../examples/devise-gallery/README.md#the-strict-account) and
   [OmniAuth](../../../examples/devise-gallery/README.md#sign-in-with-developer). The index says
   which plugins' pages are still to come
 - **Reloading**: an edit to `ApplicationController` reloads the engines' controllers that extend it,

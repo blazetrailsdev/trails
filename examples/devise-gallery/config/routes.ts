@@ -32,6 +32,9 @@ Trails.application.routes().draw(function () {
     only: ["create", "update", "destroy"],
   });
 
+  this.deviseFor("admins");
+  this.get("strict-account", { to: "strict_account#show", as: "admin_root" });
+
   this.get("letter-opener", { to: "letter_opener#show", as: "letter_opener" });
   this.get("oauth2-setup", { to: "provider_setups#oauth2", as: "oauth2_setup" });
   this.get("openid-setup", { to: "provider_setups#openid", as: "openid_setup" });
@@ -45,6 +48,10 @@ Trails.application.routes().draw(function () {
       this.resource("aged_invitation", { path: "aged-invitation", only: ["create"] });
       this.resource("authenticator_code", { path: "authenticator-code", only: ["create"] });
       this.resource("seeded_teammate", { path: "seeded-teammate", only: ["create"] });
+      this.resource("expired_password", { path: "expired-password", only: ["create"] });
+      this.resource("other_device", { path: "other-device", only: ["create"] });
+      this.resource("expired_account", { path: "expired-account", only: ["create"] });
+      this.resource("seeded_admin", { path: "seeded-admin", only: ["create"] });
     });
   }
 

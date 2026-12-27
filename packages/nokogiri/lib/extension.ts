@@ -141,6 +141,16 @@ function htmlNewDoc(uri: string | null, externalId: string | null): number {
   );
 }
 
+function htmlNewDocNoDtD(uri: string | null, externalId: string | null): number {
+  const cur = htmlNewDoc(uri, externalId);
+  if (uri === null && externalId === null) {
+    const dtd = cFunctions.xmlGetIntSubset(cur);
+    cFunctions.xmlUnlinkNode(dtd);
+    cFunctions.xmlFreeDtd(dtd);
+  }
+  return cur;
+}
+
 function htmlReadIO(
   ioread: number,
   ioclose: number,
@@ -224,6 +234,12 @@ function xmlGetProp(node: number, name: string): string | null {
   return takeCString(withCStrings((cName) => cFunctions.xmlGetProp(node, cName), name));
 }
 
+function xmlNewNs(node: number, href: string, prefix?: string): number {
+  const cur = cFunctions.xmlNewNs(node, href, prefix);
+  if (cur && href === "") XmlNsStruct.setHref(cur, xmlStrdup(href));
+  return cur;
+}
+
 function xmlNodeSetName(node: number, name: string | null): void {
   withCStrings((cName) => (cFunctions.xmlNodeSetName(node, cName), 0), name);
 }
@@ -244,6 +260,12 @@ function xmlStrdup(cur: string): number {
 
 function xmlNewDoc(version: string): number {
   return withCStrings(cFunctions.xmlNewDoc, version);
+}
+
+function xmlNewDocComment(doc: number, content: string): number {
+  const cur = cFunctions.xmlNewDocComment(doc, content);
+  if (content === "") XmlNodeStruct.setContent(cur, xmlStrdup(content));
+  return cur;
 }
 
 function xmlNewDtd(
@@ -430,12 +452,15 @@ const XmlTreeCommonStruct = {
 };
 
 class XmlNodeStruct extends cFunctions.XmlNodeStruct {
+  static setContent = (ptr: number, content: number): void => setValue(ptr + 40, content, "*");
   static setNamespace = (ptr: number, ns: number): void => setValue(ptr + 36, ns, "*");
   static setNsDef = (ptr: number, ns: number): void => setValue(ptr + 48, ns, "*");
 }
 
 class XmlNsStruct extends cFunctions.XmlNsStruct {
   static setNext = (ptr: number, next: number): void => setValue(ptr, next, "*");
+  static href_ = (ptr: number): number => getValue(ptr + 8, "*");
+  static setHref = (ptr: number, href: number): void => setValue(ptr + 8, href, "*");
   static prefix_ = (ptr: number): number => getValue(ptr + 12, "*");
   static setPrefix = (ptr: number, prefix: number): void => setValue(ptr + 12, prefix, "*");
 }
@@ -550,6 +575,7 @@ Nokogiri.LibXml2 = {
   htmlCreateMemoryParserCtxt,
   htmlCreatePushParserCtxt,
   htmlNewDoc,
+  htmlNewDocNoDtD,
   htmlParseChunk,
   htmlReadIO,
   htmlReadMemory,
@@ -567,8 +593,10 @@ Nokogiri.LibXml2 = {
   xmlFreeDoc,
   xmlHashScan,
   xmlNewDoc,
+  xmlNewDocComment,
   xmlNewDocPI,
   xmlNewDtd,
+  xmlNewNs,
   xmlNodeSetName,
   xmlParseCharEncoding,
   xmlParseChunk,

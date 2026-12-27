@@ -5,8 +5,8 @@ plugin adds and lets you go through the whole flow.
 
 The index lists every plugin the gallery will cover and says which are still to
 come. The pages so far are the classic account, with ten of Devise's modules, sign in with
-Developer, magic links, invitations, two-factor sign-in, how mail
-opens, and the setup code for OAuth 2 and OpenID.
+Developer, magic links, invitations, two-factor sign-in, the strict account, how mail opens, and
+the setup code for OAuth 2 and OpenID.
 
 It also runs in the [playground](https://blazetrails.dev/playground/#app=devise), with nothing to
 install.
@@ -17,7 +17,7 @@ Build the workspace once from the repo root (`pnpm install && pnpm build`). Then
 from this directory:
 
 ```sh
-bin/trails db:prepare   # creates the database, and seeds the first teammate
+bin/trails db:prepare   # creates the database, and seeds the first teammate and the admin
 bin/trails server   # or `pnpm dev`; serves on :3000
 pnpm test           # vitest: HTTP integration tests
 pnpm build          # bin/trails build: compile the views and type-check the app
@@ -28,15 +28,15 @@ pnpm typecheck      # the same, and type-check providers/
 
 One model cannot hold every module, so each page gets its own model and its own sign-in:
 
-| Model           | Page                                    | Why it is separate                                                                     |
-| --------------- | --------------------------------------- | -------------------------------------------------------------------------------------- |
-| `User`          | Classic account, Sign in with Developer | Devise allows `omniauthable` on one model only, and this is the one                    |
-| `Member`        | Magic link                              | Signs in with an emailed link, through a sessions controller that asks for no password |
-| `Teammate`      | Invitations                             | Has no sign-up: an account starts with an invitation                                   |
-| `TwoFactorUser` | Two-factor account                      | Must not have `databaseAuthenticatable`, which signs in with a password alone          |
-| `Admin`         | Strict account                          | `secureValidatable`, from devise-security, takes the place of Devise's `validatable`   |
+| Model           | Page                                    | Why it is separate                                                                                       |
+| --------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `User`          | Classic account, Sign in with Developer | Devise allows `omniauthable` on one model only, and this is the one                                      |
+| `Member`        | Magic link                              | Signs in with an emailed link, through a sessions controller that asks for no password                   |
+| `Teammate`      | Invitations                             | Has no sign-up: an account starts with an invitation                                                     |
+| `TwoFactorUser` | Two-factor account                      | Must not have `databaseAuthenticatable`, which signs in with a password alone                            |
+| `Admin`         | Strict account                          | Has no sign-up, and `secureValidatable`, from devise-security, takes the place of Devise's `validatable` |
 
-All but `Admin` are here so far. The top of every page shows who is signed in to each, and
+The top of every page shows who is signed in to each, and
 signing out of one leaves the others signed in.
 
 ## The classic account
@@ -148,6 +148,38 @@ development, tests and the playground: they are public, so they protect nothing.
 `bin/trails db:encryption:init`, and put the keys it prints in the app's credentials with
 `bin/trails credentials:edit`. Without them, setting up two-factor fails.
 
+## The strict account
+
+`Admin` uses five `devise-security` modules, with the gem's own settings:
+
+| Module               | What it does                                                             |
+| -------------------- | ------------------------------------------------------------------------ |
+| `secureValidatable`  | Has rules on what a password contains, and refuses one that is the email |
+| `passwordExpirable`  | Asks for a new password after 3 months                                   |
+| `passwordArchivable` | Refuses the current password and the 5 before it                         |
+| `sessionLimitable`   | Ends the earlier session when the account signs in again                 |
+| `expirable`          | Refuses an account that nobody has used for 90 days                      |
+
+It has no sign-up. `db/seeds.ts` creates one admin, and the page shows its email and password.
+
+| Button                    | What it changes                                     | What Devise does next                    |
+| ------------------------- | --------------------------------------------------- | ---------------------------------------- |
+| Expire my password        | `password_changed_at`, and the session's note of it | Sends you to a form for a new password   |
+| Sign in on another device | `unique_session_id` on the account                  | Ends this session on your next click     |
+| Expire my account         | `last_activity_at`, then signs out                  | Refuses the next sign-in                 |
+| Reset this account        | Deletes the admin and creates it again              | Allows a sign-in with the first password |
+
+- **An expired password holds back this page only.** devise-security would hold back every page
+  of an app. `ApplicationController` turns that off, and `StrictAccountController` turns it on
+  again, so that the strict account cannot lock the rest of the gallery.
+- **devise-security looks for an expired password at sign-in**, and notes it in the session. The
+  button therefore sets that note as well as the date.
+- **Losing the session signs out every account type**, since `sessionLimitable` clears the whole
+  session.
+- **"Reset this account"** works while signed out, locked or expired. The seeds and the button share
+  `SeededAdmin.restore`. A new record has no earlier passwords, so the first one is accepted
+  again. Production has neither the button nor the admin: create the first one in the console.
+
 ## Plugins that need a provider
 
 `omniauth-oauth2` and `omniauth-openid` sign in through a provider, which would need an account and
@@ -181,13 +213,9 @@ holds only the settings that differ from the defaults, so it is much shorter tha
 | `passwordlessTokenizer`          | devise-passwordless warns when this is unset, and falls back to its older tokenizer        |
 | `omniauth("developer")`          | Adds the strategy, outside production                                                      |
 
-`devise-security:install` adds an initializer and 17 locale files. The app has neither: it changes none of those settings yet, and the
+`devise-security:install` adds an initializer and 17 locale files. The app has neither: it changes none of those settings, and the
 package loads its own locales. devise-passwordless ships no locale, so its strings are in
 `config/locales/devise-passwordless.en.ts`, as its generator writes them.
-
-devise-security sends an account with an expired password, or with a code to enter, to a
-page of its own, from every page of an app. `ApplicationController` turns that off, so
-that the strict account cannot lock the rest of the gallery.
 
 ## Mail
 
@@ -214,6 +242,7 @@ without it. Two-factor also needs [its own keys](#two-factor-sign-in).
 | `config/devise-helpers.ts`                  | The types of the Devise helpers that the member views call                 |
 | `app/helpers/demo/`                         | Finds that locked account for the page, only outside production            |
 | `app/models/seeded-teammate.ts`             | The first teammate's login, which the seeds and a demo button restore      |
+| `app/models/seeded-admin.ts`                | The admin's login, which the seeds and a demo button restore               |
 | `config/example-encryption-keys.ts`         | Public keys that encrypt `otp_secret`, in development, test and playground |
 | `config/initializers/demo.ts`               | Remembers the account you just locked, for a demo button                   |
 | `app/helpers/application-helper.ts`         | `linkToSource`, and `signedInAccounts` for the top of every page           |

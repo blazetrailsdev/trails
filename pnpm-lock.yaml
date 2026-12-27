@@ -1444,6 +1444,9 @@ importers:
         specifier: 7.1.1-rc
         version: 7.1.1-rc(patch_hash=b0cc6a53462839f5c736431a258a457856e53bab9673c27767d9ab62eda7da47)
     devDependencies:
+      '@blazetrails/state-machines':
+        specifier: workspace:*
+        version: link:../state-machines
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../trails-tsc
@@ -1591,6 +1594,9 @@ importers:
 
   packages/app-parity:
     dependencies:
+      '@blazetrails/actionpack':
+        specifier: workspace:*
+        version: link:../actionpack
       '@blazetrails/activerecord-cli':
         specifier: workspace:*
         version: link:../activerecord-cli
@@ -1600,6 +1606,9 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
       tsx:
         specifier: ^4.23.16
         version: 4.23.16
@@ -4168,6 +4177,28 @@ importers:
         specifier: 26.6.12
         version: 26.6.12
 
+  packages/state-machines-graphviz:
+    dependencies:
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      '@blazetrails/state-machines':
+        specifier: workspace:*
+        version: link:../state-machines
+      '@blazetrails/state-machines-diagram':
+        specifier: workspace:*
+        version: link:../state-machines-diagram
+      ts-graphviz:
+        specifier: 3.0.14
+        version: 3.0.14
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+
   packages/stimulus:
     dependencies:
       '@blazetrails/activesupport':
@@ -5210,6 +5241,9 @@ importers:
       '@blazetrails/state-machines-diagram':
         specifier: workspace:*
         version: link:../../packages/state-machines-diagram
+      '@blazetrails/state-machines-graphviz':
+        specifier: workspace:*
+        version: link:../../packages/state-machines-graphviz
       '@blazetrails/stimulus':
         specifier: workspace:*
         version: link:../../packages/stimulus
@@ -7644,6 +7678,22 @@ packages:
   '@testing-library/dom@10.4.2':
     resolution: {integrity: sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==}
     engines: {node: '>=18'}
+
+  '@ts-graphviz/adapter@3.0.13':
+    resolution: {integrity: sha512-DijEzwb92WdXylLG1pGGVqFB6rSKaj1tNMYwzJVUt5r3spmhudcVoA4HV5H7XVwLKmfUrIJzjBEO9waTwB0avg==}
+    engines: {node: '>=20'}
+
+  '@ts-graphviz/ast@3.0.11':
+    resolution: {integrity: sha512-qvMIq3PnsKZSHagT036G7eKlnDEF/jev4+oIzb7zL9N8BaLMgEQBYhxNeAh7fbjJVccpztXP6ogt4wSigJ1yug==}
+    engines: {node: '>=20'}
+
+  '@ts-graphviz/common@3.0.7':
+    resolution: {integrity: sha512-WCaTR5dai3lL8vOzmb0NLQ13kZiW3jYNdnp0G8sLcGGAntzTBFr8vO/qO+5AII+cjXZWwnO5uX9RazPetonfPA==}
+    engines: {node: '>=20'}
+
+  '@ts-graphviz/core@3.0.12':
+    resolution: {integrity: sha512-tNlPSLwKInnEeCKMQWg42R86UiGa0YtypDEku1/7JwO7vZGUNfieBSRZUYyVtK5aeHmnUGZE9bB3EF/cOtfKSA==}
+    engines: {node: '>=20'}
 
   '@ts-morph/common@0.29.0':
     resolution: {integrity: sha512-35oUmphHbJvQ/+UTwFNme/t2p3FoKiGJ5auTjjpNTop2dyREspirjMy82PLSC1pnDJ8ah1GU98hwpVt64YXQsg==}
@@ -10739,6 +10789,10 @@ packages:
   ts-api-utils@2.5.0:
     resolution: {integrity: sha512-OJ/ibxhPlqrMM0UiNHJ/0CKQkoKF243/AEmplt3qpRgkW8VG7IfOS41h7V8TjITqdByHzrjcS/2si+y4lIh8NA==}
     engines: {node: '>=18.12'}
+
+  ts-graphviz@3.0.14:
+    resolution: {integrity: sha512-CpyFqLSRiyVL6JVHNqLx7+DMyg/U2NdwLCfpu5zgbgvFn0B0dv7PnaX1O6E4xeKECxJbjaqz7QuJncrr46vLiA==}
+    engines: {node: '>=20'}
 
   ts-json-schema-generator@2.10.0:
     resolution: {integrity: sha512-cNa9NTcaY3HYsDGvW7jMs91XF+1UtZLvEx4MrxigXZ4wMBL0YazPWF4rpPnbs5qtCGUc0P5cS3xRW0Lq2l1u1A==}
@@ -13994,6 +14048,21 @@ snapshots:
       lz-string: 1.5.0
       picocolors: 1.1.1
       pretty-format: 27.5.1
+
+  '@ts-graphviz/adapter@3.0.13':
+    dependencies:
+      '@ts-graphviz/common': 3.0.7
+
+  '@ts-graphviz/ast@3.0.11':
+    dependencies:
+      '@ts-graphviz/common': 3.0.7
+
+  '@ts-graphviz/common@3.0.7': {}
+
+  '@ts-graphviz/core@3.0.12':
+    dependencies:
+      '@ts-graphviz/ast': 3.0.11
+      '@ts-graphviz/common': 3.0.7
 
   '@ts-morph/common@0.29.0':
     dependencies:
@@ -17799,6 +17868,13 @@ snapshots:
   ts-api-utils@2.5.0:
     dependencies:
       typescript: 6.0.3
+
+  ts-graphviz@3.0.14:
+    dependencies:
+      '@ts-graphviz/adapter': 3.0.13
+      '@ts-graphviz/ast': 3.0.11
+      '@ts-graphviz/common': 3.0.7
+      '@ts-graphviz/core': 3.0.12
 
   ts-json-schema-generator@2.10.0:
     dependencies:
