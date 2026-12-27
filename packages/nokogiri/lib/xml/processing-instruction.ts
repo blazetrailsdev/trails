@@ -2,10 +2,8 @@ import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { Nokogiri, XML } from "../namespaces.js";
 import type { Document } from "./document.js";
 import { Node, nokoXmlDocumentPinNode, nokoXmlDocumentUnwrap } from "./node.js";
-import { isParse5Node, newDocPI } from "./node/parse5.js";
 
 export class ProcessingInstruction extends Node {
-  /** @inventedArm isParse5Node — CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
   constructor(
     document: Document,
     name: string,
@@ -14,7 +12,6 @@ export class ProcessingInstruction extends Node {
   ) {
     const libxml = Nokogiri.LibXml2!;
     nokoXmlDocumentUnwrap(document);
-    if (isParse5Node(document._node)) newDocPI();
 
     const node = libxml.xmlNewDocPI(
       document.pointerId,

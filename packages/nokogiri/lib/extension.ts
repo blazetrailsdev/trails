@@ -141,6 +141,16 @@ function htmlNewDoc(uri: string | null, externalId: string | null): number {
   );
 }
 
+function htmlNewDocNoDtD(uri: string | null, externalId: string | null): number {
+  const cur = htmlNewDoc(uri, externalId);
+  if (uri === null && externalId === null) {
+    const dtd = cFunctions.xmlGetIntSubset(cur);
+    cFunctions.xmlUnlinkNode(dtd);
+    cFunctions.xmlFreeDtd(dtd);
+  }
+  return cur;
+}
+
 function htmlReadIO(
   ioread: number,
   ioclose: number,
@@ -244,6 +254,12 @@ function xmlStrdup(cur: string): number {
 
 function xmlNewDoc(version: string): number {
   return withCStrings(cFunctions.xmlNewDoc, version);
+}
+
+function xmlNewDocComment(doc: number, content: string): number {
+  const cur = cFunctions.xmlNewDocComment(doc, content);
+  if (content === "") XmlNodeStruct.setContent(cur, xmlStrdup(content));
+  return cur;
 }
 
 function xmlNewDtd(
@@ -430,6 +446,7 @@ const XmlTreeCommonStruct = {
 };
 
 class XmlNodeStruct extends cFunctions.XmlNodeStruct {
+  static setContent = (ptr: number, content: number): void => setValue(ptr + 40, content, "*");
   static setNamespace = (ptr: number, ns: number): void => setValue(ptr + 36, ns, "*");
   static setNsDef = (ptr: number, ns: number): void => setValue(ptr + 48, ns, "*");
 }
@@ -550,6 +567,7 @@ Nokogiri.LibXml2 = {
   htmlCreateMemoryParserCtxt,
   htmlCreatePushParserCtxt,
   htmlNewDoc,
+  htmlNewDocNoDtD,
   htmlParseChunk,
   htmlReadIO,
   htmlReadMemory,
@@ -567,6 +585,7 @@ Nokogiri.LibXml2 = {
   xmlFreeDoc,
   xmlHashScan,
   xmlNewDoc,
+  xmlNewDocComment,
   xmlNewDocPI,
   xmlNewDtd,
   xmlNodeSetName,

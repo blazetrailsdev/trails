@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { HTML5, XML } from "@blazetrails/nokogiri";
+import { HTML5, Nokogiri, XML } from "@blazetrails/nokogiri";
 import { Crass } from "@blazetrails/crass";
 import { Sanitize } from "@blazetrails/sanitize";
+
+await Nokogiri.loadPath["nokogiri/extension"]();
 
 const { Config, CSS, Transformers } = Sanitize;
 

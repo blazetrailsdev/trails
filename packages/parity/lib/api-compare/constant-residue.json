@@ -1535,7 +1535,7 @@
     }
   },
   "nokogiri": {
-    "rows": 60,
+    "rows": 59,
     "excluded": ["xml/comment.ts::Comment", "xml/element.ts::Element"],
     "unwalked": [],
     "residue": {
@@ -1570,7 +1570,6 @@
       "syntax-error.ts::SyntaxError": "Nokogiri::SyntaxError",
       "version/info.ts::VersionInfo": "Nokogiri::VersionInfo",
       "xml.ts::XML": "Nokogiri::XML",
-      "xml/attr.ts::Attr": "Nokogiri::XML::Attr",
       "xml/attribute-decl.ts::AttributeDecl": "Nokogiri::XML::AttributeDecl",
       "xml/builder.ts::Builder": "Nokogiri::XML::Builder",
       "xml/builder.ts::NodeBuilder": "Nokogiri::XML::Builder::NodeBuilder",
