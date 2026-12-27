@@ -16,10 +16,19 @@ export interface App {
   manifest?: string;
 }
 
+async function isPackageConfig(file: string): Promise<boolean> {
+  const mod = (await import(getPath().pathToFileURL!(file).href).catch(() => ({}))) as {
+    default?: unknown;
+  };
+  const { default: config } = mod;
+  if (typeof config !== "object" || config === null) return false;
+  return "units" in config && !isAppParityConfig(config);
+}
+
 export async function findConfigFile(cwd: string): Promise<string> {
   for (let dir = File.expandPath(cwd); ; dir = File.dirname(dir)) {
     const file = File.join(dir, "parity.config.ts");
-    if (await File.isFileAsync(file)) return file;
+    if ((await File.isFileAsync(file)) && !(await isPackageConfig(file))) return file;
     if (File.dirname(dir) === dir) {
       throw new ParityError(`no parity.config.ts found at or above ${cwd}`);
     }

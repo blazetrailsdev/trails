@@ -31,6 +31,7 @@ const EXTERNAL: Readonly<Record<string, readonly [name: string, module: string]>
   "ActiveJob::Base": ["Base", "@blazetrails/activejob"],
   "ActionCable::Channel::Base": ["Base", "@blazetrails/actioncable/channel/base"],
   "ActionCable::Connection::Base": ["Base", "@blazetrails/actioncable/connection/base"],
+  NotImplementedError: ["NotImplementedError", "@blazetrails/ruby-compat"],
   StandardError: ["StandardError", "@blazetrails/ruby-compat"],
 };
 
@@ -167,7 +168,8 @@ class ScaffoldedFile {
       return name;
     }
     const words = module.replace(/^(@blazetrails|[./]+)\/|\.ts$/g, "").split(/\W/);
-    const space = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
+    let space = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
+    while (this.#own.has(space)) space += "_";
     names.add(`* as ${space}`);
     return `${space}.${name}`;
   }
@@ -186,7 +188,8 @@ class ScaffoldedFile {
     const external = constant.replace(/^::/, "");
     if (Object.hasOwn(EXTERNAL, external)) return this.use(...EXTERNAL[external]);
     const name = this.#sources.has(shortName(constant)) || this.#own.has(shortName(constant));
-    const local = name ? external.replaceAll("::", "") : shortName(constant);
+    let local = name ? external.replaceAll("::", "") : shortName(constant);
+    while (this.#own.has(local) || this.#sources.get(local)) local += "_";
     if (this.#sources.get(local) !== "") {
       this.#sources.set(local, "");
       this.#unknown.push(
@@ -386,17 +389,21 @@ class ScaffoldedFile {
     for (const m of siblings.values()) {
       const accepted = candidatesFor(m);
       const name = (rubyMethodToTs(m.name, new Set(siblings.keys())) ?? []).find(
-        (c) => accepted.includes(c) && !found.has(c) && !reserved.test(c),
+        (c) =>
+          accepted.includes(c) &&
+          !found.has(c) &&
+          !reserved.test(c) &&
+          !(m.singleton && c === "constructor"),
       );
       if (name !== undefined) found.set(name, m);
     }
     return [...found];
   }
 
-  private members(methods: readonly RubyMethod[], prefix: string, end: string, isDerived = false) {
+  private members(methods: readonly RubyMethod[], prefix: string, end: string, superCall = "") {
     return this.named(methods).map(([name, method]) => {
       const isConstructor = name === "constructor" && prefix === "";
-      const lead = isConstructor && isDerived ? "super();\n    " : "";
+      const lead = isConstructor && superCall !== "" ? `${superCall}\n    ` : "";
       const type = isConstructor ? "" : ": never";
       const signature = `${prefix}${name}(${this.parameters(method)})${type}`;
       return `  ${signature} {\n    ${lead}${this.raise(method.line)}\n  }${end}`;
@@ -420,13 +427,19 @@ class ScaffoldedFile {
 
   private classFor(name: string, { superclass, abstract, line }: RubyOwner): string {
     let parent = "";
-    if (superclass !== null) {
-      parent = isConstant(superclass)
-        ? ` extends ${this.constant(superclass, name, line)}`
-        : ` /* TODO < ${superclass.replaceAll("*/", "* /")} */`;
+    let superCall = "";
+    if (superclass !== null && isConstant(superclass)) {
+      const base = this.constant(superclass, name, line);
+      const isHome = homeOf(superclass, name, this.homes) !== undefined;
+      parent = ` extends ${base}`;
+      superCall = isHome
+        ? `super(...([] as unknown as ConstructorParameters<typeof ${base}>));`
+        : "super();";
+    } else if (superclass !== null) {
+      parent = ` /* TODO < ${superclass.replaceAll("*/", "* /")} */`;
     }
     const rows = this.info.models?.[name] ?? [];
-    const macros = this.macros(rows, name, "this", parent.startsWith(" extends"));
+    const macros = this.macros(rows, name, "this", superCall !== "");
     if (abstract) {
       macros.unshift(
         abstract === "primary" ? "this.primaryAbstractClass();" : "this.abstractClass = true;",
@@ -436,7 +449,7 @@ class ScaffoldedFile {
     const members = [
       ...(macros.length > 0 ? [`  static {${body}\n  }`] : []),
       ...this.members(this.methodsOf(name, true), "static ", ""),
-      ...this.members(this.methodsOf(name, false), "", "", parent.startsWith(" extends")),
+      ...this.members(this.methodsOf(name, false), "", "", superCall),
     ];
     return `export class ${this.#names.get(name)}${parent} ${braced(members)}`;
   }
@@ -475,10 +488,12 @@ class ScaffoldedFile {
   }
 }
 
-function testFile({ owners = {}, tests }: RubyFile): string {
-  const title = Object.keys(owners).map(shortName).at(-1) ?? "";
-  const todos = specTodos(tests.map(({ name, path = [title, name] }) => path));
-  return `import { describe, it } from "vitest";\n\n${todos}`;
+export function testPaths({ tests }: RubyFile): string[][] {
+  return tests.map(({ name, path = [name] }) => path);
+}
+
+function testFile(info: RubyFile): string {
+  return `import { describe, it } from "vitest";\n\n${specTodos(testPaths(info))}`;
 }
 
 function specTodos(paths: readonly (readonly string[])[], indent = ""): string {
@@ -582,6 +597,15 @@ export async function scaffoldFiles(
   return files;
 }
 
+export async function writeFiles(root: string, files: Readonly<Record<string, string>>) {
+  for (const [file, source] of Object.entries(files)) {
+    const target = File.join(root, file);
+    await getFs().mkdir?.(File.dirname(target), { recursive: true });
+    await File.writeAsync(target, source);
+    console.log(`wrote ${file}`);
+  }
+}
+
 export async function scaffold(app: App, args: readonly string[]): Promise<number> {
   if (args.length > 0) throw new ParityError(`unknown argument ${args[0]}`);
   if (!(await File.isDirectoryAsync(app.rubyRoot))) {
@@ -592,12 +616,7 @@ export async function scaffold(app: App, args: readonly string[]): Promise<numbe
     ...(await scaffoldFiles(app, rubyFiles)),
     ...(await scaffoldMigrations(app, rubyFiles)),
   };
-  for (const [file, source] of Object.entries(files)) {
-    const target = File.join(app.tsRoot, file);
-    await getFs().mkdir?.(File.dirname(target), { recursive: true });
-    await File.writeAsync(target, source);
-    console.log(`wrote ${file}`);
-  }
+  await writeFiles(app.tsRoot, files);
   console.log(`${app.name}: ${Object.keys(files).length} file(s) scaffolded`);
   return 0;
 }

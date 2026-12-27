@@ -217,7 +217,7 @@ class AppVisitor < Prism::Visitor
   def visit_def_node(node)
     singleton = !node.receiver.nil? || @singleton.positive?
     if @test_file && !singleton && node.name.to_s.start_with?("test_")
-      @tests << { name: node.name.to_s.delete_prefix("test_").tr("_", " "), line: node.location.start_line }
+      add_test(node.name.to_s.delete_prefix("test_").tr("_", " "), node)
     else
       action = @in_class && !singleton && @visibility == :public && node.name != :initialize
       @methods << { owner: @owners.join("::"), name: node.name.to_s, singleton:, action:, line: node.location.start_line, params: params_of(node.parameters) }
@@ -246,6 +246,11 @@ class AppVisitor < Prism::Visitor
   end
 
   private
+
+  def add_test(name, node, **rest)
+    path = [@owners.last&.split("::")&.last, name].compact
+    @tests << { name:, line: node.location.start_line, path:, **rest }
+  end
 
   def fold_class_methods
     @owned.keys.grep(/::ClassMethods\z/).each do |owner|
@@ -301,9 +306,9 @@ class AppVisitor < Prism::Visitor
       when :test
         case first
         when Prism::StringNode
-          @tests << { name: first.unescaped, line: node.location.start_line }
+          add_test(first.unescaped, node)
         when Prism::InterpolatedStringNode
-          @tests << { name: first.slice[1...-1], line: node.location.start_line, interpolated: true }
+          add_test(first.slice[1...-1], node, interpolated: true)
         end
       when :scope
         if first.is_a?(Prism::SymbolNode) && @level != "routes"

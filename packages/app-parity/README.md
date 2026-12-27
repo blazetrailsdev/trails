@@ -45,6 +45,7 @@ pnpm trails-parity --surface api --missing   # one surface, listing what is miss
 pnpm trails-parity --readiness     # also, the Rails APIs the app calls that trails lacks
 pnpm trails-parity plan            # the order to port the models in
 pnpm trails-parity plan gems       # which unported gem to port next
+pnpm trails-parity gem init rotp   # start a port of a gem in packages/rotp
 pnpm trails parity --json          # the same tool, as a trails command
 ```
 
@@ -178,6 +179,35 @@ found where RubyGems, Bundler or `vendor/bundle` puts it, or by its path. `--fet
 ones that come from a gem server, at their locked version, into the directory of the
 [cache](#cache); they are read, never run. Without its source, a gem has no size, and only a constant
 spelled like its name counts.
+
+## Porting a gem
+
+`gem init <gem>` starts a package that ports a gem of `Gemfile.lock`:
+
+```sh
+pnpm trails-parity gem init geared_pagination
+```
+
+It downloads the locked version from its gem server, or checks out the locked revision of a git
+gem, into `vendor/<gem>/<version>/`, and records the version and sha in `vendor/sources.lock.json`.
+The source is read, never run. Later runs reuse it; one that has to download it again stops
+if the sha is no longer the recorded one, or if a source already there is not the released one. A path gem is refused, since the app already holds its source.
+
+The package, `packages/geared-pagination/`, holds:
+
+- `package.json`, whose `mirrors` names the gem, version and sha it ports. It takes the versions of
+  its dependencies from the app's `package.json`.
+- `parity.config.ts`, the package config that trails' own gem ports have, and a `tsconfig.json`.
+- A stub for each file of the gem's `lib/` and `app/`, as [`scaffold`](#scaffold) writes them.
+- A test file for each test file of the gem, with an `it.skip` for each test. `test_token.rb`,
+  `token_test.rb` and `token_spec.rb` all become `test/token.test.ts`. Many gems are
+  released without their tests, and `gem init` says so when it finds none; Minitest's `describe` and `it`
+  under `test/` are not read.
+
+It never changes a file that exists, so you can run it again to fill in the ones that are missing.
+After the app moves to another version of the gem, it fetches that one, and prints what the
+`mirrors` entry of `package.json` and the package's `parity.config.ts` need. Add `packages/*` to the app's workspaces, and list
+the package in `levels.gems.localPackages` for the `gems` level to count it as ported.
 
 ## Controllers
 

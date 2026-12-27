@@ -1,11 +1,8 @@
 # frozen_string_literal: true
 
-require "fileutils"
 require "json"
 require "prism"
-require "rubygems/package"
-require "rubygems/remote_fetcher"
-require "tmpdir"
+require_relative "fetch-gem"
 
 %w[bigdecimal date digest erb ipaddr logger net/http openssl pathname securerandom set tempfile time uri yaml].each do |lib|
   require lib
@@ -95,24 +92,10 @@ class GemSources
 
   def fetch(name, version, remotes)
     target = File.join(@cache, "#{name}-#{version}")
-    FileUtils.mkdir_p(@cache)
-    Dir.mktmpdir(nil, @cache) do |dir|
-      file = File.join(dir, "source.gem")
-      File.binwrite(file, download("gems/#{name}-#{version}.gem", remotes))
-      Gem::Package.new(file).extract_files(File.join(dir, "source"))
-      File.rename(File.join(dir, "source"), target) unless File.directory?(target)
-    end
+    GemFetch.into(target) { |source| GemFetch.unpack(name, version, remotes, source) }
     target
   rescue Gem::Exception, SystemCallError
     nil
-  end
-
-  def download(path, remotes)
-    remotes.each_with_index do |remote, i|
-      return Gem::RemoteFetcher.fetcher.fetch_path(Gem::Uri.new("#{remote.chomp("/")}/#{path}"))
-    rescue Gem::RemoteFetcher::FetchError
-      raise if i == remotes.size - 1
-    end
   end
 end
 
