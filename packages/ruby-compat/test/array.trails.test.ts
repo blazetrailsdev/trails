@@ -895,6 +895,11 @@ describe("rbAryReplace", () => {
     expect(rbAryReplace(copy, ["x"])).toBe(copy);
     expect(copy).toEqual(["x"]);
   });
+
+  it("replaces with an array longer than the engine's argument limit", () => {
+    const orig = Array.from({ length: 500_000 }, (_, i) => i);
+    expect(rbAryReplace([-1], orig)).toEqual(orig);
+  });
 });
 
 describe("each over a plain object", () => {

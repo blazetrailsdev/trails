@@ -171,6 +171,13 @@ describe("TestNode", () => {
       expect(node.namespaces["xmlns:foo"]).toBe("http://tenderlovemaking.com");
     });
 
+    it("name=", () => {
+      const node = xml().root!;
+      expect(node).toBeTruthy();
+      node.name = "awesome";
+      expect(node.name).toBe("awesome");
+    });
+
     it("add namespace twice", () => {
       const node = xml().at("address")!;
       const ns = node.addNamespace("foo", "http://tenderlovemaking.com");

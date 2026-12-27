@@ -525,6 +525,10 @@ export class Document extends Node {
     return "document";
   }
 
+  override set name(newName: string) {
+    super.name = newName;
+  }
+
   collectNamespaces(): Record<string, string> {
     const hash: Record<string, string> = {};
     this.xpath("//namespace::*").each((ns) => {

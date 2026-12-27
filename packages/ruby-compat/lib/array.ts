@@ -647,7 +647,8 @@ export function rbAryBsearch<T>(ary: readonly T[], block: (val: T) => unknown): 
  */
 export function rbAryReplace<T>(copy: T[], orig: readonly T[]): T[] {
   if (copy === orig) return copy;
-  copy.splice(0, copy.length, ...orig);
+  copy.length = orig.length;
+  for (let i = 0; i < orig.length; i++) copy[i] = orig[i];
   return copy;
 }
 

@@ -23,6 +23,54 @@ describe("Nokogiri::XML::Node attribute values", () => {
   });
 });
 
+describe("Nokogiri::XML::Node#name=", () => {
+  it("renames an element and an attribute of an XML document", () => {
+    const doc = Document.parse('<root a="1"/>');
+    try {
+      doc.root!.name = "renamed";
+      doc.root!.attribute("a")!.name = "b";
+      expect(doc.root!.toXml()).toBe('<renamed b="1"/>');
+    } finally {
+      doc.dispose();
+    }
+  });
+
+  it("renames an element and an attribute of an HTML5 document", () => {
+    const div = HTML5.fragment('<div a="1">x</div>').children.first()!;
+    div.name = "p";
+    div.attribute("a")!.name = "b";
+    expect(div.name).toBe("p");
+    expect(div.toHtml()).toBe('<p b="1">x</p>');
+  });
+
+  it("raises on a name that holds a NUL", () => {
+    const p = HTML5.fragment('<p a="1"></p>').children.first()!;
+    expect(() => (p.name = "a\0b")).toThrow("string contains null byte");
+    expect(() => (p.attribute("a")!.name = "a\0b")).toThrow("string contains null byte");
+    expect(p.toHtml()).toBe('<p a="1"></p>');
+  });
+
+  it("ignores a node that has no name of its own, as xmlNodeSetName does", () => {
+    const frag = HTML5.fragment("<p>x<!--c--></p>");
+    for (const child of frag.children.first()!.children.toA()) child.name = "zzz";
+    frag.name = "zzz";
+    frag.document.name = "zzz";
+    expect(frag.name).toBe("#document-fragment");
+    expect(frag.document.name).toBe("document");
+    expect(frag.toHtml()).toBe("<p>x<!--c--></p>");
+
+    const doc = Document.parse("<a>x<![CDATA[y]]><!--c--></a>");
+    try {
+      for (const child of doc.root!.children.toA()) child.name = "zzz";
+      doc.name = "zzz";
+      expect(doc.name).toBe("document");
+      expect(doc.root!.toXml()).toBe("<a>x<![CDATA[y]]><!--c--></a>");
+    } finally {
+      doc.dispose();
+    }
+  });
+});
+
 describe("Nokogiri::XML::Node serialization", () => {
   it("to_xml serializes a text node and to_s follows the document type", () => {
     const doc = Document.parse("<root>a &amp; b<c/></root>");

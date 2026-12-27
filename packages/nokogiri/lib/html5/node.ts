@@ -17,6 +17,7 @@ export interface Node extends XmlNode {
    */
   readonly _node: DefaultTreeAdapterMap["childNode"];
   get name(): string;
+  set name(newName: string);
   get attributeNodes(): Attr[];
   get nextSibling(): Node | null;
   get parent(): Node | null;

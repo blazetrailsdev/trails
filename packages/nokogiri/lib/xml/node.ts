@@ -647,6 +647,15 @@ export class Node {
     return Nokogiri.LibXml2!.XmlTreeCommonStruct.name_(this.pointerId) || null;
   }
 
+  set name(newName: string) {
+    newName = stringValueCStr(newName);
+    if (isParse5Node(this._node)) {
+      Parse5.setName.call(this, newName);
+      return;
+    }
+    Nokogiri.LibXml2!.xmlNodeSetName(this.pointerId, newName);
+  }
+
   isElement(): boolean {
     return this.type === Node.ELEMENT_NODE;
   }

@@ -40,6 +40,14 @@ export class Attr extends Node {
     return this._node.name;
   }
 
+  set name(newName: string) {
+    if (isParse5Node(this._node)) {
+      Object.assign(this._node, { name: stringValueCStr(newName) });
+      return;
+    }
+    super.name = newName;
+  }
+
   get nodeName(): string {
     return this._node.name;
   }

@@ -178,6 +178,12 @@ export function name(this: XmlNode): string {
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function setName(this: XmlNode, newName: string): void {
+  if (type.call(this) !== XML.Node.ELEMENT_NODE) return;
+  Object.assign(_p5(this), { nodeName: newName, tagName: newName });
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function content(this: XmlNode): string {
   const node = _p5(this);
   if (node.nodeName === "#text") return (node as unknown as { value: string }).value;
@@ -268,6 +274,7 @@ export function nativeWriteTo(
       const n = node as {
         nodeName: string;
         tagName?: string;
+        nsDef?: Namespace[];
         attrs?: Parse5Attr[];
         childNodes?: Parse5Node[];
         value?: string;
@@ -300,7 +307,10 @@ export function nativeWriteTo(
         (a) => ` ${a.prefix ? `${a.prefix}:` : ""}${a.name}="${escape(a.value, true)}"`,
       );
       const children = n.content?.childNodes ?? n.childNodes!;
-      out += `<${n.tagName}${attrs.join("")}`;
+      const nsDef = (n.nsDef ?? []).map(
+        (ns) => ` xmlns${ns.prefix ? `:${ns.prefix}` : ""}="${escape(ns.href, true)}"`,
+      );
+      out += `<${n.tagName}${nsDef.join("")}${attrs.join("")}`;
       if (children.length === 0) {
         if (xhtml && _VOID_ELEMENTS.has(n.tagName!)) {
           out += " />";
@@ -344,7 +354,11 @@ export function attributeNodes(this: XmlNode): Attr[] {
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function namespace(this: XmlNode): Namespace | null {
-  const n = _p5(this) as { tagName?: string; namespaceURI?: string; ns?: Namespace };
+  const n = _p5(this) as {
+    tagName?: string;
+    namespaceURI?: string;
+    ns?: Namespace | null;
+  };
   if (n.ns !== undefined) return n.ns;
   if (n.namespaceURI === undefined || n.namespaceURI === "") return null;
   const colon = n.tagName?.indexOf(":") ?? -1;
@@ -358,7 +372,7 @@ export function namespace(this: XmlNode): Namespace | null {
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function setNamespace(this: XmlNode, namespace: Namespace | null): void {
-  (_p5(this) as { namespaceURI: string }).namespaceURI = namespace?.href ?? "";
+  Object.assign(_p5(this), { ns: namespace, namespaceURI: namespace?.href ?? _HTML_NS });
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -369,8 +383,8 @@ export function addNamespaceDefinition(
 ): Namespace {
   let ns = this.namespaceDefinitions.find((n) => n.prefix === prefix);
   if (ns === undefined) {
-    this.set(prefix == null ? "xmlns" : `xmlns:${prefix}`, href);
     ns = new Namespace({ owner: this, prefix, href }, this.document);
+    ((_p5(this) as { nsDef?: Namespace[] }).nsDef ??= []).push(ns);
   }
   if (prefix == null) setNamespace.call(this, ns);
   return ns;
@@ -464,12 +478,14 @@ function _cloneNode<T extends object>(node: T, level: number): T {
   const shallow = (n: object): Record<string, unknown> => {
     const copy: Record<string, unknown> = { ...n, parentNode: null };
     if ("attrs" in n) copy.attrs = (n.attrs as Parse5Attr[]).map((a) => ({ ...a }));
+    if ("nsDef" in n) copy.nsDef = [...(n.nsDef as Namespace[])];
     if ("childNodes" in n) copy.childNodes = [];
     if ("content" in n && n.content) copy.content = shallow(n.content);
     return copy;
   };
   const root = shallow(node);
   if (level === 0 && "attrs" in root) root.attrs = [];
+  if (level === 0) delete root.nsDef;
   if (level === 0 || level === 2) return root as T;
   const stack: Array<[object, Record<string, unknown>]> = [[node, root]];
   while (stack.length > 0) {
@@ -533,6 +549,7 @@ type _OutputNode = {
   nodeName: string;
   tagName?: string;
   namespaceURI?: string;
+  ns?: Namespace | null;
   attrs?: Parse5Attr[];
   childNodes?: _OutputNode[];
   content?: _OutputNode;
@@ -548,6 +565,7 @@ function _children(node: _OutputNode): _OutputNode[] {
 
 function _isOneOf(node: _OutputNode, tagnames: Set<string>): boolean {
   if (node.tagName == null) return false;
+  if (node.ns != null) return false;
   if (node.namespaceURI != null && node.namespaceURI !== _HTML_NS) return false;
   return tagnames.has(node.tagName);
 }

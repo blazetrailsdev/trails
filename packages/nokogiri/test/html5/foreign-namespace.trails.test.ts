@@ -43,3 +43,25 @@ describe("HTML5::Document#collect_namespaces", () => {
     });
   });
 });
+
+describe("HTML5 namespace definitions", () => {
+  it("adds a definition, not an attribute, and escapes the text of a namespaced <style>", () => {
+    for (const href of ["http://www.w3.org/1999/xhtml", "urn:x"]) {
+      const style = HTML5.fragment("<style>a<b</style>").children.first()!;
+      style.addNamespaceDefinition(null, href);
+      expect(style.isKey("xmlns")).toBe(false);
+      expect(style.toHtml()).toBe("<style>a&lt;b</style>");
+      expect(style.dup().toXml()).toBe(`<style xmlns="${href}">a&lt;b</style>`);
+      style.namespace = null;
+      expect(style.namespace).toBeNull();
+      expect(style.toHtml()).toBe("<style>a<b</style>");
+    }
+  });
+
+  it("clears the namespace gumbo gave a foreign element", () => {
+    const style = HTML5.fragment("<svg><style>a&lt;b</style></svg>").atCss("style")!;
+    style.namespace = null;
+    expect(style.namespace).toBeNull();
+    expect(style.toHtml()).toBe("<style>a<b</style>");
+  });
+});

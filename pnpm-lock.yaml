@@ -3804,6 +3804,12 @@ importers:
 
   packages/sanitize:
     dependencies:
+      '@blazetrails/crass':
+        specifier: workspace:*
+        version: link:../crass
+      '@blazetrails/nokogiri':
+        specifier: workspace:*
+        version: link:../nokogiri
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat

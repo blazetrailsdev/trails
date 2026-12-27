@@ -1,3 +1,5 @@
+import { rtest } from "@blazetrails/ruby-compat/object";
+
 import { Scanner } from "./scanner.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -36,14 +38,14 @@ const RE_WHITESPACE = /[\n\t ]+/;
 const RE_WHITESPACE_ANCHORED = /^[\n\t ]+$/;
 
 export class Tokenizer {
-  static tokenize(input: string, options: TokenizerOptions = {}): Node[] {
+  static tokenize(input: string | null | undefined, options: TokenizerOptions = {}): Node[] {
     return new Tokenizer(input, options).tokenize();
   }
 
   private s: Scanner;
   private _options: TokenizerOptions;
 
-  constructor(input: string, options: TokenizerOptions = {}) {
+  constructor(input: string | null | undefined, options: TokenizerOptions = {}) {
     this.s = new Scanner(this.preprocess(input));
     this._options = options;
   }
@@ -57,7 +59,7 @@ export class Tokenizer {
       const commentToken = this.consumeComments();
       if (commentToken === null) break;
 
-      if (this._options.preserveComments) return commentToken;
+      if (rtest(this._options.preserveComments)) return commentToken;
     }
 
     if (this.s.scan(RE_WHITESPACE) !== null) return this.createToken("whitespace");
@@ -99,7 +101,7 @@ export class Tokenizer {
         if (this.s.peek() === "=") {
           this.s.consume();
           return this.createToken("substring_match");
-        } else if (this._options.preserveHacks && RE_NAME_START.test(this.s.peek())) {
+        } else if (rtest(this._options.preserveHacks) && RE_NAME_START.test(this.s.peek())) {
           return this.consumeIdent();
         } else {
           return this.createToken("delim", { value: char });
@@ -521,8 +523,8 @@ export class Tokenizer {
     };
   }
 
-  preprocess(input: string): string {
-    return String(input)
+  preprocess(input: string | null | undefined): string {
+    return String(input ?? "")
       .replace(/\p{Cs}/gu, "\ufffd")
       .replace(/\r\n|[\r\f]/g, "\n")
       .replaceAll("\0", "\ufffd");

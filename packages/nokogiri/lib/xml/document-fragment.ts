@@ -81,6 +81,10 @@ export class DocumentFragment extends Node {
     return "#document-fragment";
   }
 
+  set name(newName: string) {
+    super.name = newName;
+  }
+
   toString(): string {
     return this.children.toString();
   }

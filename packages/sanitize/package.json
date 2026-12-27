@@ -34,6 +34,8 @@
     "build": "tsc"
   },
   "dependencies": {
+    "@blazetrails/crass": "workspace:*",
+    "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*"
   },
   "devDependencies": {
