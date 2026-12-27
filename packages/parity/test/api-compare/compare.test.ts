@@ -204,8 +204,12 @@ it("tells the owner of a shared name that lacks it from the one that has it", ()
   });
   const Callback = cls("Callback", ["compile"]);
   const entities = [cls("Before", ["apply"]), Callback, cls("Sub", [], { superclass: "Before" })];
-  const lacks = (owner: string, more: ClassInfo[] = [], names = ["apply"]) =>
-    ownerLacksPort(owner, names, [...entities, ...more]);
+  const lacks = (
+    owner: string,
+    more: ClassInfo[] = [],
+    names = ["apply"],
+    fns: MethodInfo[] = [],
+  ) => ownerLacksPort(owner, "instance", names, [...entities, ...more], fns);
   expect(lacks("Callbacks::Callback")).toBe(true);
   expect(lacks("Callbacks::Before")).toBe(false);
   expect(lacks("Callbacks::Sub")).toBe(false);
@@ -214,8 +218,11 @@ it("tells the owner of a shared name that lacks it from the one that has it", ()
   expect(lacks("Callback", [cls("Callback", ["apply"], { isInterface: true })])).toBe(false);
   expect(lacks("Callback", [cls("host", ["apply"], { synthesizedMixin: true })])).toBe(false);
   expect(lacks("Callback", [], ["constructor"])).toBe(false);
-  expect(ownerLacksPort("Callback", ["apply"], entities, Callback.instanceMethods)).toBe(true);
-  expect(ownerLacksPort("Callback", ["apply"], entities, entities[0].instanceMethods)).toBe(false);
+  expect(lacks("Callback", [], ["apply"], Callback.instanceMethods)).toBe(true);
+  expect(lacks("Callback", [], ["apply"], entities[0].instanceMethods)).toBe(false);
+  const onClass = cls("Seat", [], { classMethods: entities[0].instanceMethods });
+  expect(ownerLacksPort("Seat", "class", ["apply"], [onClass])).toBe(false);
+  expect(ownerLacksPort("Seat", "instance", ["apply"], [onClass])).toBe(true);
 });
 
 describe("missingSelfPredicates", () => {

@@ -272,11 +272,10 @@ function controllerItems(info: RubyFile, port: TsFilters, levels: ResolvedLevels
   ];
 }
 
-const HELPERS = /(^|\/)app\/helpers\//;
-
 function kindOf(level: Level, m: RubyMethod, rubyFile: string): { kind?: Kind } {
   if (level === "jobs") return { kind: jobKind(rubyFile, m.owner, m.name, m.action) };
-  if (level === "views") return { kind: HELPERS.test(rubyFile) ? "helper" : "method" };
+  if (level === "views")
+    return { kind: /(^|\/)app\/helpers\//.test(rubyFile) ? "helper" : "method" };
   if (level === "controllers") return { kind: m.action ? "action" : "method" };
   return {};
 }

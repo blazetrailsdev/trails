@@ -159,9 +159,10 @@ The `routes` level compares the table `rails routes` prints: verb, path and
 without running the app; the port's is what loading its `config/routes.ts` draws. That needs
 `@blazetrails/actionpack` and `@blazetrails/trailties` in the port. A route that only one
 side has, or that goes to another action, counts as not ported. One with another name is
-listed with `[name: a → b]` and still counts. A `mount` is one item, its path; each `direct`
+listed with `[name: a → b]` and still counts. A `mount` is one item, its path, named as Rails names it: by its class, or an engine by its
+namespace; each `direct`
 and `resolve` is one too. A line that cannot be read without running it, such as a loop, a
-condition or a gem's macro (`devise_for`), is listed as `unresolved` and counts as not
+condition, `routes.append` or a gem's macro (`devise_for`), is listed as `unresolved` and counts as not
 ported. `levels.routes.exclude` takes routes:
 `{ route: "GET /up", reason: "…" }`, or `/up` for every verb.
 

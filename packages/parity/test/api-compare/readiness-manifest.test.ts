@@ -31,15 +31,16 @@ it("joins each Rails method with its line and whether it is ported", () => {
     { "==": ["src/v8/lib/x.rb:4", "skipped"] },
   ]);
   expect(entities["M::ClassMethods"].instance.d[1]).toBe("unported");
-  expect(Object.values(entities["M::Y"].instance).map((m) => m[1])).toEqual([
-    "unported",
-    "unported",
-  ]);
-  const unported = [
-    { pattern: "y.rb", package: "gem", reason: "no y" },
-    { pattern: "z.rb", reason: "in every package" },
-  ];
-  expect(packageScores({ results }, { lib: "@b/x", gem: "@b/x" }, unported)).toEqual({
-    "@b/x": { total: 10, missing: 4, excluded: [{ file: "y.rb", reason: "no y" }] },
+  const { b, d } = entities["M::Y"].instance;
+  expect([b[1], d[1]]).toEqual(["unported", "unported"]);
+  const split = ["actiondispatch", "actioncontroller"].map((name) => ({
+    package: name,
+    ...totals,
+  }));
+  const names = { actiondispatch: "@b/ap", actioncontroller: "@b/ap" };
+  const rows = [{ pattern: "y.rb", package: "actionpack", reason: "no y" }];
+  const unscoped = { pattern: "z.rb", reason: "in every package" };
+  expect(packageScores({ results: split }, names, [...rows, unscoped])).toEqual({
+    "@b/ap": { total: 10, missing: 4, excluded: [{ file: "y.rb", reason: "no y" }] },
   });
 });

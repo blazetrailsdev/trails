@@ -1,11 +1,6 @@
 import * as path from "path";
-import type {
-  PackageScore,
-  RailsEntity,
-  RailsManifest,
-  RailsMethod,
-} from "@blazetrails/app-parity/readiness";
-import type { UnportedFile } from "../unported-files/index.js";
+import type { RailsEntity, RailsManifest, RailsMethod } from "@blazetrails/app-parity/readiness";
+import { scopeMatches, type UnportedFile } from "../unported-files/index.js";
 import type { ApiManifest, ClassInfo, MethodInfo } from "../types.js";
 import { dedupeRubyMethodInto, rubyLevelKey, type SeenRubyMethod } from "./compare.js";
 
@@ -97,15 +92,17 @@ export function packageScores(
   { results }: Pick<Comparison, "results">,
   npmNames: Readonly<Record<string, string>>,
   unported: readonly UnportedFile[],
-): Record<string, PackageScore> {
-  const scores: Record<string, PackageScore> = {};
+): NonNullable<RailsManifest["packages"]> {
+  const scores: ReturnType<typeof packageScores> = {};
   for (const { package: unit, totalMethods, missing } of results) {
     if (!Object.hasOwn(npmNames, unit)) continue;
     const score = (scores[npmNames[unit]] ??= { total: 0, missing: 0, excluded: [] });
     score.total += totalMethods;
     score.missing += missing;
-    for (const { pattern, package: scope, reason } of unported) {
-      if (pattern && scope === unit) score.excluded.push({ file: pattern, reason });
+    for (const { pattern: file, package: scope, reason } of unported) {
+      const isOwn = file && scope && scopeMatches(scope, unit);
+      const isListed = score.excluded.some((row) => row.file === file);
+      if (isOwn && !isListed) score.excluded.push({ file, reason });
     }
   }
   return scores;

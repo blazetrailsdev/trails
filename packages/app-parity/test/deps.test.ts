@@ -72,22 +72,27 @@ describe("deps", () => {
       "@blazetrails/nokogiri": { total: 10, missing: 2, excluded },
       "@blazetrails/ruby-compat": { total: 5, missing: 0, excluded },
     };
-    const exclude = [{ gem: "billing", reason: "internal" }];
+    const exclude = ["billing", "racc"].map((gem) => ({ gem, reason: "internal" }));
     const levels = resolveLevels({ gems: { localPackages: { widget: "deps" }, exclude } });
     const app = { tsRoot: path.join(ROOT, "packages"), levels };
     await expect(compareGems(RAILS, app)).rejects.toThrow("maps widget to deps, which has no");
     app.levels.gems.localPackages = { widget: "rack" };
     const rows = await compareGems(RAILS, app, { packages });
     const status = Object.fromEntries(rows.map((r) => [r.gem, r.status]));
-    expect(status).toMatchObject({ billing: "not-needed", nokogiri: "partial", racc: "ported" });
+    expect(status).toMatchObject({
+      billing: "not-needed",
+      nokogiri: "partial",
+      racc: "not-needed",
+    });
     expect(status).toMatchObject({ widget: "ported (local)", "widget-core": "not-needed" });
     const report = buildReport("app", levels, ["deps"], [gemItems(rows)]).levels.gems!;
-    expect(report).toMatchObject({ matched: 3, total: 4, excluded: 1 });
+    expect(report).toMatchObject({ matched: 3, total: 4, excluded: 2, unused: [] });
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     reportGems("app", rows, report, true);
     const lines = log.mock.calls.map(([line]) => line as string);
     log.mockRestore();
     expect(lines).toContain("  not-needed: billing 0.1.0, internal, excluded");
+    expect(lines).toContain("  not-needed: racc 1.8.1, internal, transitive, excluded");
     expect(lines[2]).toContain("partial: nokogiri 1.18.2, @blazetrails/nokogiri, 2 of 10 methods");
     expect(lines[3]).toBe("      excluded by design: xml/sax.rb (no SAX)");
   });

@@ -45,6 +45,7 @@ interface RouteSet {
   addPolymorphicMapping(klass: string, ...rest: unknown[]): unknown;
 }
 
+type RouteSetClass = { newWithConfig(config: object): RouteSet };
 type Row = { key: string; endpoint: string; name: string };
 type Site = { file: string; line: number };
 type Unread = Site & { source: string; detail: string };
@@ -57,7 +58,7 @@ const OPAQUE = /^(constraints|defaults|internal)$/;
 const RACK_APP = /^(->|lambda\b|proc\b|(::)?[A-Z]\w*[a-z])/;
 const rackApp = () => [404, {}, []];
 
-function routeSet(RouteSet: { newWithConfig(config: object): RouteSet }, apiOnly: boolean) {
+function routeSet(RouteSet: RouteSetClass, apiOnly: boolean) {
   const set = RouteSet.newWithConfig({ apiOnly });
   set.disableClearAndFinalize = true;
   const rows: Row[] = [];
@@ -79,16 +80,28 @@ function routeSet(RouteSet: { newWithConfig(config: object): RouteSet }, apiOnly
 }
 
 function rowOf({ verb, name, path, app, parts, requirements }: Route): Row {
-  const key = `${verb} ${String(path.spec)}`.trim();
-  if (!app.dispatcher()) {
-    const redirect = app
-      .rackApp()
-      .inspect?.()
-      .match(/^redirect\(.*/)?.[0];
-    return { key, endpoint: redirect ?? "a Rack app", name: "" };
-  }
   const part = (at: string) => (parts.includes(at) ? `:${at}` : String(requirements[at]));
-  return { key, endpoint: `${part("controller")}#${part("action")}`, name: name ?? "" };
+  const redirect = app.dispatcher()
+    ? null
+    : app
+        .rackApp()
+        .inspect?.()
+        .match(/^redirect\(.*/);
+  const target = app.dispatcher() ? `${part("controller")}#${part("action")}` : "a Rack app";
+  const key = `${verb} ${String(path.spec)}`.trim();
+  return { key, endpoint: redirect?.[0] ?? target, name: name ?? "" };
+}
+
+function mountedApp(app: RubyValue): unknown {
+  const code = app !== null && typeof app === "object" && "code" in app ? app.code : "";
+  if (!/^(::)?[A-Z]\w*(::[A-Z]\w*)*$/.test(code)) return rackApp;
+  return Object.defineProperty(
+    class {
+      static call() {}
+    },
+    "name",
+    { value: code.replace(/^::|::Engine$/g, "") },
+  );
 }
 
 function drawRuby(
@@ -155,7 +168,8 @@ function drawRuby(
       if (call === "mount") {
         const mounted = hash.hash.find(([key]) => typeof read(key, rackApp) === "function");
         const rest = options({ hash: hash.hash.filter((pair) => pair !== mounted) });
-        mapper.mount(rackApp, null, { ...rest, ...(mounted && { at: read(mounted[1]) }) });
+        if (mounted) rest.at = read(mounted[1]);
+        mapper.mount(mountedApp(mounted ? mounted[0] : args[0]), null, rest);
         return;
       }
       if (call === "constraints") {
@@ -175,11 +189,9 @@ function drawRuby(
       else if (call === "defaults" && block) mapper.defaults(options(hash), block);
       else if (call === "namespace" && block) {
         mapper.namespace(names[0], null, options(hash), block);
-      } else if (call === "scope" && block) mapper.scope(...names, options(hash), block);
-      else if (call === "concern" && block) mapper.concern(names[0], null, block);
-      else if (/^(resources?|concerns)$/.test(call))
+      } else if (call === "concern" && block) mapper.concern(names[0], null, block);
+      else if (/^(resources?|concerns|scope|root)$/.test(call))
         mapper[call](...names, options(hash), ...blocks);
-      else if (call === "root") mapper.root(...[...names, options(hash)]);
       else if (call === "direct") mapper.direct(names[0], {}, rackApp);
       else if (call === "resolve") mapper.resolve(...names, rackApp);
       else if (call === "draw") {
@@ -196,8 +208,7 @@ function drawRuby(
   return { sites, unread };
 }
 
-async function drawPort(tsRoot: string, set: RouteSet): Promise<void> {
-  const { Trails } = (await framework("trailties")) as { Trails: { application: unknown } };
+async function drawPort(tsRoot: string, set: RouteSet, Trails: object): Promise<void> {
   const load = (file: string) => import(getPath().pathToFileURL!(File.join(tsRoot, file)).href);
   const drawn = new Map<string, (this: Mapper) => void>();
   const own = set.draw.bind(set);
@@ -239,13 +250,10 @@ function matchRows(ruby: readonly Row[], port: readonly Row[]): Map<Row, Row> {
   for (const isExact of [true, false]) {
     for (const row of ruby) {
       if (matched.has(row)) continue;
-      for (const other of left) {
-        if (spelledKey(row) !== spelledKey(other)) continue;
-        if (isExact && portSpelling(row.endpoint) !== portSpelling(other.endpoint)) continue;
-        matched.set(row, other);
-        left.delete(other);
-        break;
-      }
+      const isSame = (a: string, b: string) => !isExact || portSpelling(a) === portSpelling(b);
+      const alike = [...left].filter((other) => spelledKey(row) === spelledKey(other));
+      const other = alike.find(({ endpoint }) => isSame(row.endpoint, endpoint));
+      if (other && left.delete(other)) matched.set(row, other);
     }
   }
   return matched;
@@ -265,13 +273,11 @@ export async function compareRoutes(
   };
   const failed = (what: string, error: unknown): string =>
     `${what}: ${(error as Error).message.split("\n")[0]}`;
-  let RouteSet: Parameters<typeof routeSet>[0];
-  try {
-    ({ RouteSet } = (await framework("actionpack")) as { RouteSet: typeof RouteSet });
-  } catch (error) {
-    const unsupported = failed("reading routes needs @blazetrails/actionpack in the port", error);
-    return [{ ...resultOf(main, null, []), unsupported }];
-  }
+  const loaded = await Promise.all(["trailties", "actionpack"].map(framework)).catch((error) =>
+    failed("routes need @blazetrails/actionpack and trailties in the port", error),
+  );
+  if (typeof loaded === "string") return [{ ...resultOf(main, null, []), unsupported: loaded }];
+  const [{ Trails }, { RouteSet }] = loaded as [{ Trails: object }, { RouteSet: RouteSetClass }];
   const isTrue = (settings: { name: string; value?: unknown }[], name: string): boolean =>
     settings.some((s) => s.name === name && s.value === true);
   const settings = rubyFiles["config/application.rb"]?.settings ?? [];
@@ -283,7 +289,7 @@ export async function compareRoutes(
   const isPorted = await File.isFileAsync(File.join(tsRoot, ROUTES_TS));
   let unsupported: string | undefined;
   if (isPorted && !levels.routes.disabled) {
-    await drawPort(tsRoot, port.set).catch((error: unknown) => {
+    await drawPort(tsRoot, port.set, Trails).catch((error: unknown) => {
       unsupported = failed(`${ROUTES_TS} cannot be loaded`, error);
     });
   }

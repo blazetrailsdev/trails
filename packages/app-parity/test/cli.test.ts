@@ -730,61 +730,51 @@ end
       "rails/config/routes.rb": `Rails.application.routes.draw do
   concern(:closable) { resource :closure, only: :show }
   root "rooms#index"
-  resources :rooms, only: %i[ index show ], concerns: :closable do
-    get :preview, on: :member
-    collection { delete :clear }
-  end
+  resources(:rooms, only: %i[ index show ], concerns: :closable) { get(:preview, on: :member); collection { delete :clear } }
   namespace(:admin) { draw :pens }
   scope("(:locale)", locale: /en|nl/) { get "join/:join_code", to: "joins#new", as: :join }
   match "both", to: "rooms#both", via: [:get, :post]
   get "old", to: redirect("/new")
   mount Sidekiq::Web => "/sidekiq"
-  direct(:avatar) { |user| user }
-  resolve("Basket") { [:basket] }
+  direct(:avatar) { |user| user }; resolve("Basket") { [:basket] }
   PAGES.each { |page| get page, to: "pages#show" }
   devise_for :users
   get "help", to: HELP
   get "gone", to: "a#gone"
 end
+Rails.application.routes.append { get "later", to: "a#later" }
 `,
       "rails/config/routes/pens.rb": "resources :pens, only: :new\n",
       "port/config/routes.ts": `import { Trails } from "@blazetrails/trailties";
-const app = () => [200, {}, []];
+class SidekiqWeb { static call() {} }
 Trails.application.routes().draw(function () {
   this.concern("closable", null, () => this.resource("closure", { only: "show" }));
   this.root("rooms#index");
-  this.resources("rooms", { only: ["index", "show"], concerns: "closable" }, () => {
-    this.get(":preview", { on: "member" });
-    this.collection(() => this.delete(":clear"));
-  });
+  this.resources("rooms", { only: ["index", "show"], concerns: "closable" }, () => { this.get(":preview", { on: "member" }); this.collection(() => this.delete(":clear")); });
   this.namespace("admin", null, {}, () => this.draw("pens"));
   this.scope("(:locale)", { locale: /en|nl/ }, () => this.get("join/:joinCode", { to: "joins#create", as: "enter" }));
   this.match("both", { to: "rooms#both", via: ["GET", "POST"] });
-  this.get("old", { to: this.redirect("/new") });
-  this.mount(app, null, { at: "/sidekiq" });
-  this.direct("avatar", {}, () => "x");
-  this.resolve("Basket", () => ["basket"]);
+  this.get("old", { to: this.redirect("/new") }); this.mount(SidekiqWeb, null, { at: "/sidekiq" });
+  this.direct("avatar", {}, () => "x"); this.resolve("Basket", () => ["basket"]);
   this.get("extra", { to: "a#extra" });
 });
 `,
       "port/config/routes/pens.ts":
         'export function drawRoutes() { this.resources("pens", { only: "new" }); }\n',
     };
-    const exclude = [
-      { route: "GET /gone", reason: "retired" },
-      { route: "GET /never", reason: "stale" },
-    ];
+    const exclude = ["GET /gone", "GET /never"].map((route) => ({ route, reason: "retired" }));
     await withApp(files, { routes: { exclude } }, async (app) => {
       await main(app, ["--level", "routes"]);
       expect(lines).toEqual([
-        "app routes: 12/17 (70.6%), 2/2 files ported, 3 of the rest unresolved, 1 named differently, 1 excluded",
+        "app routes: 12/18 (66.7%), 2/2 files ported, 4 of the rest unresolved, 1 named differently, 1 excluded",
         "  exclusion GET /never matches no item of this level",
-        "  config/routes.rb → config/routes.ts: 11/16, 1 excluded",
-        "      - GET (/:locale)/join/:join_code(.:format) joins#new (config/routes.rb:9) [joins#new → joins#create] [name: join → enter]",
-        "      - GET /gone(.:format) a#gone (config/routes.rb:18) [excluded: retired]",
-        '      - PAGES.each { |page| get page, to: "pages#show" } (config/routes.rb:15) [it is not a routing call] [unresolved]',
-        "      - devise_for :users (config/routes.rb:16) [trails-parity cannot expand it] [unresolved]",
-        '      - get "help", to: HELP (config/routes.rb:17) [HELP is not a literal] [unresolved]',
+        "  config/routes.rb → config/routes.ts: 11/17, 1 excluded",
+        "      - GET (/:locale)/join/:join_code(.:format) joins#new (config/routes.rb:6) [joins#new → joins#create] [name: join → enter]",
+        "      - GET /gone(.:format) a#gone (config/routes.rb:14) [excluded: retired]",
+        '      - PAGES.each { |page| get page, to: "pages#show" } (config/routes.rb:11) [it is not a routing call] [unresolved]',
+        "      - devise_for :users (config/routes.rb:12) [trails-parity cannot expand it] [unresolved]",
+        '      - get "help", to: HELP (config/routes.rb:13) [HELP is not a literal] [unresolved]',
+        '      - Rails.application.routes.append { get "later", to: "a#later" } (config/routes.rb:16) [it is not a routing call] [unresolved]',
         "      - GET /extra(.:format) a#extra (config/routes.rb:1) [only in config/routes.ts]",
         "  config/routes/pens.rb → config/routes.ts: 1/1",
       ]);

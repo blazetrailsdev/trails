@@ -63,7 +63,6 @@ export interface Exclusion {
 const NAMED_BY = { config: "setting", routes: "route", gems: "gem" } as const;
 
 type NamedBy = typeof NAMED_BY;
-
 type NamedExclusion<K extends NamedBy[keyof NamedBy]> = { [N in K]: string } & { reason: string };
 
 export type AnyExclusion = Partial<Exclusion> & { [K in NamedBy[keyof NamedBy]]?: string } & {

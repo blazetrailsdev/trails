@@ -546,17 +546,13 @@ class RoutesVisitor < Prism::Visitor
   def extracted = { methods: [], tests: [], routes: @routes }
 
   def visit_program_node(node)
-    super
-    @routes ||= calls(node.statements)
-  end
-
-  def visit_call_node(node)
-    return super unless node.name == :draw && node.receiver && node.block.is_a?(Prism::BlockNode)
-
-    (@routes ||= []).concat(calls(node.block.body))
+    sets = node.statements.body.select { |statement| statement.slice.match?(/\broutes\.(draw|append|prepend)\b/) }
+    @routes = sets.empty? ? calls(node.statements) : sets.flat_map { |set| draw?(set) ? calls(set.block.body) : [call(set)] }
   end
 
   private
+
+  def draw?(node) = node.is_a?(Prism::CallNode) && node.name == :draw && node.block.is_a?(Prism::BlockNode)
 
   def calls(body) = (body.is_a?(Prism::StatementsNode) ? body.body : [body].compact).map { |node| call(node) }
 

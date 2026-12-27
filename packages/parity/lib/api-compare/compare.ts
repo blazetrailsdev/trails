@@ -4468,30 +4468,31 @@ export function rubyBodyKey(owner: string, level: OwnerSeat, name: string): stri
 }
 
 /**
- * Whether trails lacks `tsNames` on `owner` though a sibling owner in the same Ruby file has it: the
+ * Whether trails lacks `tsNames` on that seat of `owner` though a sibling owner in the same Ruby file has it: the
  * TS file holds a plain class of the owner's short name, no declaration of that class or of an
- * ancestor has the member, and no function or mixin object there answers for it. Anything the
- * file cannot show (an ancestor declared elsewhere, no class of that name) reads as ported.
+ * ancestor has the member, and no function or mixin object there has it. The rest reads as ported.
  */
 export function ownerLacksPort(
   owner: string,
+  level: OwnerSeat,
   tsNames: readonly string[],
   entities: readonly ClassInfo[],
   functions: readonly MethodInfo[] = [],
 ): boolean {
   const isNamed = (list: readonly MethodInfo[]) => list.some((m) => tsNames.includes(m.name));
-  const members = (e: ClassInfo) => [...e.instanceMethods, ...e.classMethods];
-  const mixins = entities.filter((e) => e.synthesizedMixin || e.objectLiteral).flatMap(members);
+  const mixins = entities
+    .filter((e) => e.synthesizedMixin || e.objectLiteral)
+    .flatMap((e) => [...e.instanceMethods, ...e.classMethods]);
   if (tsNames.includes("constructor") || isNamed([...functions, ...mixins])) return false;
   const lacks = (name: string, seen: readonly string[]): boolean => {
     if (seen.includes(name)) return true;
     const own = entities.filter((e) => e.name === name);
-    if (!own.some((e) => !e.isInterface && !e.declaredAsNamespace && !e.objectLiteral))
-      return false;
+    if (own.every((e) => e.isInterface || e.declaredAsNamespace || e.objectLiteral)) return false;
     return own.every((e) => {
       const isStruct = e.superclass?.startsWith("Struct.new(");
       const parents = [...(e.superclass && !isStruct ? [e.superclass] : []), ...e.includes];
-      if (isNamed(members(e)) || e.extends.length > 0) return false;
+      if (isNamed(level === "class" ? e.classMethods : e.instanceMethods) || e.extends.length > 0)
+        return false;
       return parents.every((parent) => lacks(parent, [...seen, name]));
     });
   };
@@ -5578,10 +5579,7 @@ function compareUnder(
       }
     }
 
-    const tsEntities = [
-      ...Object.values(tsPkg?.classes ?? {}),
-      ...Object.values(tsPkg?.modules ?? {}),
-    ];
+    const tsEntities = [tsPkg?.classes, tsPkg?.modules].flatMap((e) => Object.values(e ?? {}));
 
     // Resolve package src directory for file existence checks
     const pkgSrcDir = srcDirOf(pkg);
@@ -7216,15 +7214,16 @@ function compareUnder(
       const unportedOwners: FileResult["unportedOwners"] = [];
       const entities = tsEntities.filter((e) => e.file === expectedTs);
       const missed = new Set(missingMethods.map((m) => rubyLevelKey(m.level!, m.rubyName)));
-      for (const [key, { level, rubyName, tsMirrorNames }] of seen) {
+      for (const [key, { level = "instance", rubyName, tsMirrorNames }] of seen) {
         const owners = [...(rubyOwnersByName.get(rubyName) ?? [])].filter(
           (o) => rubyOwnerSeat(o, rubyKlassOwnerNames.has(ownerKey(o, rubyName))) === level,
         );
         if (owners.length < 2 || missed.has(key)) continue;
         for (const rubyModule of owners) {
-          const names = rubyMethodToTsForFqn(rubyModule, rubyName, undefined, pkg, conventions);
+          const own = rubyMethodToTsForFqn(rubyModule, rubyName, undefined, pkg, conventions);
+          const names = tsMirrorNames ?? own ?? [];
           const functions = tsPkg?.fileFunctions?.[expectedTs];
-          if (ownerLacksPort(rubyModule, tsMirrorNames ?? names ?? [], entities, functions)) {
+          if (names.length > 0 && ownerLacksPort(rubyModule, level, names, entities, functions)) {
             unportedOwners.push({ level, rubyName, rubyModule });
           }
         }

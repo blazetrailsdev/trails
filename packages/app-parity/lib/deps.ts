@@ -33,6 +33,7 @@ export interface PortedGem {
 export interface ReplacedGem {
   use?: string;
   reason: string;
+  excluded?: boolean;
 }
 
 export interface GemRegistry {
@@ -51,6 +52,7 @@ export interface GemResult {
   unpublished?: string;
   reason?: string;
   score?: PackageScore;
+  excluded?: boolean;
 }
 
 const SPEC = /^ {4}(\S+) \(([^)]*)\)$/;
@@ -133,8 +135,8 @@ export function classifyGems(
       };
     }
     if (Object.hasOwn(notNeeded, gem)) {
-      const { use = null, reason } = notNeeded[gem];
-      return { ...row, status: "not-needed", package: use, reason };
+      const { use = null, ...why } = notNeeded[gem];
+      return { ...row, status: "not-needed", package: use, ...why };
     }
     if (needed.has(gem)) return { ...row, status: "no port" };
     return { ...row, status: "not-needed", reason: "only gems that are covered require it" };
@@ -184,22 +186,20 @@ export async function compareGems(
   for (const { gem, reason } of exclude) {
     if (gem === undefined) continue;
     delete registry.ported[gem];
-    registry.notNeeded[gem] = { reason };
+    registry.notNeeded[gem] = { reason, excluded: true };
   }
   return classifyGems(parseLockfile(await File.readAsync(file)), registry, packages);
 }
 
 export function gemItems(gems: readonly GemResult[]): FileResult {
-  const statusOf = (status: GemStatus) => {
-    if (status === "no port") return "missing";
-    return status === "partial" ? "mismatched" : "matched";
-  };
+  const statusOf = (status: GemStatus) =>
+    status === "no port" ? "missing" : status === "partial" ? "mismatched" : "matched";
   return {
     rubyFile: "Gemfile.lock",
     tsFile: null,
     surface: "deps",
     items: gems
-      .filter((g) => g.direct)
+      .filter((g) => g.direct || g.excluded)
       .map(({ gem, status }) => ({ name: gem, gem, line: 1, status: statusOf(status) })),
     extra: [],
   };
@@ -225,10 +225,9 @@ export function reportGems(
   for (const g of gems) {
     if (!isDetailed && !(counted.includes(g) && (g.status === "no port" || g.drift))) continue;
     const label = g.version === null ? g.gem : `${g.gem} ${g.version}`;
-    const missing = g.score && `${g.score.missing} of ${g.score.total} methods missing`;
     const notes = [
       ...(g.package === null ? [] : [g.package]),
-      ...(g.status === "partial" && missing ? [missing] : []),
+      ...(g.score?.missing ? [`${g.score.missing} of ${g.score.total} methods missing`] : []),
       ...(g.drift ? [`drift: ported from ${g.portedVersion}`] : []),
       ...(g.unpublished === undefined ? [] : [`not on npm: ported in ${g.unpublished}`]),
       ...(g.reason === undefined ? [] : [g.reason]),
