@@ -68,6 +68,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "lograge" },
       { dir: "letter-opener" },
       { dir: "paper-trail" },
+      { dir: "discard" },
       { dir: "strong-migrations" },
       { dir: "state-machines" },
       { dir: "state-machines-activemodel" },

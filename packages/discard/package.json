@@ -1,0 +1,59 @@
+{
+  "name": "@blazetrails/discard",
+  "version": "0.1.0-alpha0.19",
+  "description": "Soft deletes for Active Record models, mirroring the discard gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/discard"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/discard#readme",
+  "type": "module",
+  "main": "dist/discard.js",
+  "types": "dist/discard.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/discard.d.ts",
+      "default": "./dist/discard.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "discard",
+      "ref": "v2.0.0",
+      "sha": "cdeb3d40d8a18c4153d1f5af93446cb85efc0cfd"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1089,6 +1089,12 @@
       "spell-checkers/null-checker.ts::NullChecker": "DidYouMean::NullChecker"
     }
   },
+  "discard": {
+    "rows": 5,
+    "excluded": [],
+    "unwalked": [],
+    "residue": { "model.ts::ClassMethods": "Discard::Model::ClassMethods" }
+  },
   "dotenv": {
     "rows": 11,
     "excluded": [],

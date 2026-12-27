@@ -313,6 +313,12 @@ same names, and `state-machines-rspec` (**`v0.6.0`**) by `packages/vitest-matche
 RFC 0420 ports `strong_migrations` (**3.0.0**) to `packages/strong-migrations`. Its one
 runtime dependency is `activerecord`, which is `packages/activerecord`.
 
+## `vendor/discard/` — the discard anchor
+
+`packages/discard` ports `discard` (**2.0.0**) whole. Its one runtime dependency is
+`activerecord`, which is `packages/activerecord`. It is cloned from git because the `.gem`
+ships no `spec/`.
+
 ## `vendor/devise-two-factor/` — the devise-two-factor anchor
 
 RFC 0419 ports `devise-two-factor` (**6.4.1**) to `packages/devise-two-factor`.
