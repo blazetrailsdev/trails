@@ -69,7 +69,7 @@ export interface Report {
 }
 
 function pct(matched: number, total: number): number | null {
-  return total === 0 ? null : (matched / total) * 100;
+  return total === 0 ? null : (matched * 100) / total;
 }
 
 function totalsOf(items: readonly ReportItem[]): Totals {

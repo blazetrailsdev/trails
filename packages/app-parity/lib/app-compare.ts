@@ -6,8 +6,9 @@ import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { compareGems, gemItems, reportGems, type GemResult } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
 import { jobItems, jobKind, linkMailerViews } from "./jobs.js";
-import { LEVELS, configuredGlobs, globOf, isSurfaceDisabled, levelOf, roleOf } from "./levels.js";
-import type { Level, ResolvedLevels } from "./levels.js";
+import { LEVELS, SURFACE_LEVELS, configuredGlobs, globOf } from "./levels.js";
+import { isSurfaceDisabled, levelOf, roleOf } from "./levels.js";
+import type { FloorsConfig, Level, ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
 import { compareModels } from "./models.js";
 import { ParityError } from "./parity-error.js";
@@ -23,6 +24,7 @@ import {
   surfaceLines,
   unusedLines,
   type LevelReport,
+  type Report,
 } from "./report.js";
 import { UNINFLECTED, compareSchema, schemaItems, type RubySchema } from "./schema.js";
 import { compareSettings, type RubySetting } from "./settings.js";
@@ -30,6 +32,7 @@ import { Dir, File, Open3, globFiles, loadActiveSupport } from "./sibling.js";
 import { extractTestsFromSource } from "./test-compare/extract-ts-core.js";
 import { normalize } from "./test-compare/normalize.js";
 import { compareTemplates } from "./views.js";
+import { raiseFloors } from "./write-floors.js";
 
 interface RubyTest {
   name: string;
@@ -38,7 +41,7 @@ interface RubyTest {
 }
 
 const VALUE_OPTIONS = ["--level", "--surface", ...SURFACES.map((s) => `--min-${s}`)];
-const OPTIONS = ["--json", "--missing", "--readiness", ...VALUE_OPTIONS];
+const OPTIONS = ["--json", "--missing", "--readiness", "--write-floors", ...VALUE_OPTIONS];
 
 type Floors = { [S in Surface]?: number };
 
@@ -480,6 +483,11 @@ function floorsFor(surfaces: readonly Surface[], levels: ResolvedLevels, args: s
   if (unknown !== undefined) {
     throw new ParityError(`unknown option ${unknown}; known: ${OPTIONS.join(", ")}`);
   }
+  for (const flag of ["--json", "--level"]) {
+    if (args.includes("--write-floors") && args.includes(flag)) {
+      throw new ParityError(`${flag} checks no floor; run --write-floors without it`);
+    }
+  }
   const floors: Floors = {};
   for (const surface of SURFACES) {
     floors[surface] = flagValue(args, `--min-${surface}`);
@@ -505,6 +513,23 @@ function isAboveFloor(label: string, score: number | null, floor: number | undef
   if (score >= floor) return true;
   console.error(`${label} parity ${formatPct(score)} is below the floor of ${floor}%`);
   return false;
+}
+
+async function writeFloors(app: App, report: Report): Promise<void> {
+  const { configFile, levels, surfaces } = app;
+  if (configFile === undefined) throw new ParityError("--write-floors needs a parity.config.ts");
+  const scores: FloorsConfig = {};
+  for (const surface of SURFACES) {
+    if (isSurfaceDisabled(surface, levels) || surfaces?.includes(surface) === false) continue;
+    const own = report.surfaces[surface];
+    const isOwn = surface === "api" || surface === "models";
+    const checked = own && (isOwn ? own : report.levels[SURFACE_LEVELS[surface][0]]);
+    if (checked && checked.score !== null) scores[surface] = checked.score;
+  }
+  const { source, raised } = raiseFloors(await File.readAsync(configFile), configFile, scores);
+  const written = Object.entries(raised).map(([surface, floor]) => `${surface} ${floor}%`);
+  if (written.length > 0) await File.writeAsync(configFile, source);
+  console.log(written.length > 0 ? `raised floors: ${written.join(", ")}` : "no floor to raise");
 }
 
 export async function main(app: App, args: string[]): Promise<number> {
@@ -586,5 +611,6 @@ export async function main(app: App, args: string[]): Promise<number> {
       );
     }
   }
+  if (args.includes("--write-floors")) await writeFloors(app, report);
   return checks.every(Boolean) ? 0 : 1;
 }
