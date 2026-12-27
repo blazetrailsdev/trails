@@ -760,12 +760,12 @@ export class Node {
   }
 
   set children(nodeOrTags: Node | NodeSet | DocumentFragment | string) {
-    const coerced = this.coerce(nodeOrTags);
+    nodeOrTags = this.coerce(nodeOrTags);
     this.children.unlink();
-    if (coerced instanceof NodeSet) {
-      coerced.each((n) => this.addChildNodeAndReparentAttrs(n));
+    if (nodeOrTags instanceof NodeSet) {
+      nodeOrTags.each((n) => this.addChildNodeAndReparentAttrs(n));
     } else {
-      this.addChildNodeAndReparentAttrs(coerced);
+      this.addChildNodeAndReparentAttrs(nodeOrTags);
     }
   }
 

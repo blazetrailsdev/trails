@@ -3572,19 +3572,25 @@ describe("writerPairedWithReader", () => {
   const siblings = new Set(["current_scope", "current_scope="]);
 
   it("records nothing when a Ruby writer lands on the reader's TS body", () => {
-    expect(writerPairedWithReader("current_scope=", "currentScope", siblings)).toBe(true);
+    expect(writerPairedWithReader("current_scope=", "currentScope", siblings, false)).toBe(true);
   });
 
   it("compares a writer ported as the awaitable setX", () => {
-    expect(writerPairedWithReader("current_scope=", "setCurrentScope", siblings)).toBe(false);
+    expect(writerPairedWithReader("current_scope=", "setCurrentScope", siblings, false)).toBe(
+      false,
+    );
   });
 
   it("compares a writer whose Ruby surface has no reader to collide with", () => {
-    expect(writerPairedWithReader("flash=", "flash", new Set(["flash="]))).toBe(false);
+    expect(writerPairedWithReader("flash=", "flash", new Set(["flash="]), false)).toBe(false);
+  });
+
+  it("compares a writer whose bare TS name is also a set accessor", () => {
+    expect(writerPairedWithReader("current_scope=", "currentScope", siblings, true)).toBe(false);
   });
 
   it("leaves non-writers alone", () => {
-    expect(writerPairedWithReader("current_scope", "currentScope", siblings)).toBe(false);
+    expect(writerPairedWithReader("current_scope", "currentScope", siblings, false)).toBe(false);
   });
 });
 

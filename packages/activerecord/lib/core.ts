@@ -201,11 +201,13 @@ export class ClassMethods {
   }
 
   static set filterAttributes(filterAttributes: FilterAttributes) {
-    const host = this as unknown as CoreHost;
-    host._inspectionFilter = null;
-    host._filterAttributes = filterAttributes;
+    (this as unknown as CoreHost)._inspectionFilter = null;
+    (this as unknown as CoreHost)._filterAttributes = filterAttributes;
 
-    FilterAttributeHandler.sensitiveAttributeWasDeclared(host, filterAttributes);
+    FilterAttributeHandler.sensitiveAttributeWasDeclared(
+      this as unknown as CoreHost,
+      filterAttributes,
+    );
   }
 
   static inspectionFilter(): ParameterFilter {

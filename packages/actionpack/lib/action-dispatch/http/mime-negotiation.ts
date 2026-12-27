@@ -3,6 +3,8 @@ import { BadRequest } from "../../action-controller/metal/exceptions.js";
 import { MimeType, NullType } from "./mime-type.js";
 import { ParseError } from "./parameters.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { toS } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { ActionDispatch } from "../../namespaces.js";
 
@@ -81,13 +83,15 @@ export class MimeNegotiation {
     }) as MimeType[];
   }
 
-  set variant(value: string | string[] | null | undefined) {
-    const arr = Array.isArray(value) ? value : value == null ? [] : [value];
-    if (!arr.every((v) => typeof v === "string")) {
+  set variant(variant: string | string[] | null | undefined) {
+    const variants = rbFArray(variant);
+
+    if (variants.every((v) => typeof v === "string")) {
+      this._variant = new ArrayInquirer<string>(...variants) as ArrayInquirer<string> &
+        Record<string, () => boolean>;
+    } else {
       throw new ArgumentError("request.variant must be set to a Symbol or an Array of Symbols.");
     }
-    this._variant = new ArrayInquirer<string>(...arr) as ArrayInquirer<string> &
-      Record<string, () => boolean>;
   }
 
   get variant(): ArrayInquirer<string> & Record<string, () => boolean> {
@@ -100,17 +104,17 @@ export class MimeNegotiation {
   }
 
   set format(extension: unknown) {
-    this.parameters["format"] = extension == null ? "" : String(extension);
+    this.parameters["format"] = toS(extension);
     this.setHeader("action_dispatch.request.formats", [
       MimeType.lookupByExtension(this.parameters["format"] as string),
     ]);
   }
 
   set formats(extensions: unknown[]) {
-    this.parameters["format"] = extensions[0] == null ? "" : String(extensions[0]);
+    this.parameters["format"] = toS(extensions[0]);
     this.setHeader(
       "action_dispatch.request.formats",
-      extensions.map((ext) => MimeType.lookupByExtension(String(ext))),
+      extensions.map((extension) => MimeType.lookupByExtension(extension as string)),
     );
   }
 

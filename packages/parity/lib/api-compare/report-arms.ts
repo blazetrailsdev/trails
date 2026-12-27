@@ -16,7 +16,7 @@ import * as path from "path";
 import { readFile } from "fs/promises";
 import { fileURLToPath } from "url";
 import { OUTPUT_DIR, ROOT_DIR } from "./config.js";
-import type { CallSkeleton } from "./compare.js";
+import type { CallSkeleton, UnpairedWriter } from "./compare.js";
 
 import { parseTop, section, tally } from "./lint-call-mismatches.js";
 
@@ -37,6 +37,8 @@ export interface SkeletonArtifact {
   skeletons: SkeletonRow[];
   /** `@inventedArm` tags on a declaration no skeleton row was written for. */
   uncomparedArmTags?: { package: string; tsFile: string; tsName: string; call: string }[];
+  /** Ruby writers with a body whose `set` accessor no skeleton row was written for. */
+  unpairedWriters?: ({ package: string } & UnpairedWriter)[];
 }
 
 /**
@@ -445,6 +447,9 @@ export function renderReport(
     filter,
   );
   const shortCircuits = skeletons.flatMap((s) => compareShortCircuits(s) ?? []);
+  const unpaired = (artifact.unpairedWriters ?? []).filter(
+    (w) => filter.package === undefined || w.package === filter.package,
+  );
   const files = new Set(rows.map((r) => `${r.package} ${r.tsFile}`)).size;
   return [
     `call-skeleton arms report: ${rows.length} mismatched pair(s) across ${files} file(s), ` +
@@ -505,6 +510,14 @@ export function renderReport(
     section(
       "Mismatched pairs",
       rows.map((r): [string, number] => [pairLine(r), r.missing.length + r.invented.length]),
+      top,
+    ),
+    section(
+      "Writers no `set` accessor was compared for",
+      unpaired.map((w): [string, number] => [
+        `${w.package}/${w.rubyFile} ${w.rubyModule}#${w.rubyName} -> ${w.tsFile}: ${w.reason}`,
+        1,
+      ]),
       top,
     ),
   ].join("\n");

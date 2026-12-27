@@ -5738,6 +5738,7 @@ export function harvestObjectLiteralMethods(
       calls = extractCalls(prop.body, conventions);
       callSeq = extractCallSeq(prop.body, conventions);
       callArgs = extractCallArgs(prop.body);
+      skeleton = extractSkeleton(prop.body);
     } else if (ts.isSetAccessorDeclaration(prop) && prop.name && ts.isIdentifier(prop.name)) {
       mname = prop.name.text;
       writer = true;
@@ -5745,6 +5746,7 @@ export function harvestObjectLiteralMethods(
       calls = extractCalls(prop.body, conventions);
       callSeq = extractCallSeq(prop.body, conventions);
       callArgs = extractCallArgs(prop.body);
+      skeleton = extractSkeleton(prop.body);
     } else if (ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.name)) {
       const init = prop.initializer;
       if (ts.isFunctionExpression(init) || ts.isArrowFunction(init)) {

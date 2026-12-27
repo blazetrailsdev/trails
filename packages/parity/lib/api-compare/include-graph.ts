@@ -8,6 +8,7 @@ import { partitionNegatedCalls } from "./enumerable-idioms.js";
  */
 export interface GraphMethod {
   name: string;
+  writer?: boolean;
   calls?: string[];
 }
 
@@ -180,6 +181,24 @@ export function includeGraphHosts(
 }
 
 /**
+ * The name a TS member's BODY is recorded under. A get/set pair is two bodies
+ * under one TS name, so a `set` accessor's is keyed the way Ruby spells the
+ * writer (`ownerClass=`), a spelling no TS name can collide with. Pooled under
+ * the bare name neither body was the name's only one, and the pair recorded no
+ * skeleton.
+ */
+export function tsBodyName(tsName: string, writer: boolean): string {
+  return writer ? `${tsName}=` : tsName;
+}
+
+/** The inverse of {@link tsBodyName}: the member a body name was recorded for. */
+export function tsMemberOf(bodyName: string): { tsName: string; tsWriter?: true } {
+  return bodyName.endsWith("=")
+    ? { tsName: bodyName.slice(0, -1), tsWriter: true }
+    : { tsName: bodyName };
+}
+
+/**
  * The call-sets of `tsName` bodies on `entities` (the output of
  * `includeGraphEntities`), partitioned into plain, negated and foreign-read calls.
  *
@@ -206,7 +225,8 @@ export function includeGraphCallSets(
   const seenFileFunctionFiles = new Set<string>();
   for (const entity of entities) {
     for (const method of [...entity.instanceMethods, ...entity.classMethods]) {
-      if (method.name === tsName) raw.push(...(method.calls ?? []));
+      if (tsBodyName(method.name, method.writer === true) === tsName)
+        raw.push(...(method.calls ?? []));
     }
     const file = entity.file ?? "";
     if (file === "" || seenFileFunctionFiles.has(file)) continue;

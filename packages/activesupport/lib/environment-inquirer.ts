@@ -10,16 +10,17 @@ export class EnvironmentInquirer extends StringInquirer {
   #defaults: Record<string, boolean> = {};
   #local: boolean;
 
-  constructor(env: string) {
-    if (env === "local") throw new ArgumentError("'local' is a reserved environment name");
+  constructor(env: string | StringInquirer) {
+    if (env.valueOf() === "local")
+      throw new ArgumentError("'local' is a reserved environment name");
 
     super(env);
 
     for (const defaultEnv of DEFAULT_ENVIRONMENTS) {
-      this.#defaults[defaultEnv] = env === defaultEnv;
+      this.#defaults[defaultEnv] = env.valueOf() === defaultEnv;
     }
 
-    this.#local = isIn(env, LOCAL_ENVIRONMENTS);
+    this.#local = isIn(env.valueOf(), LOCAL_ENVIRONMENTS);
   }
 
   isDevelopment(): boolean {

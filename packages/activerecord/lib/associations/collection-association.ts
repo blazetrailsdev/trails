@@ -1,5 +1,6 @@
 import { ActiveSupport } from "@blazetrails/activesupport";
 import { aryDelete, zip } from "@blazetrails/ruby-compat/array";
+import { isInclude } from "@blazetrails/ruby-compat/enumerable";
 import { kernelCatch } from "@blazetrails/ruby-compat/kernel-catch";
 import type { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbEql, rbEqual } from "@blazetrails/ruby-compat/rb-equal";
@@ -429,15 +430,15 @@ export abstract class CollectionAssociation extends Association {
         const targetReflection = await rbFSend(source, sourceName);
         if (
           Array.isArray(targetReflection)
-            ? targetReflection.some((r: Base) => r.equals(record))
-            : (targetReflection as Base | null)?.equals(record)
+            ? isInclude(targetReflection, record)
+            : rbEqual(targetReflection, record)
         ) {
           return true;
         }
       }
-      return this.target.some((r) => r.equals(record));
+      return isInclude(this.target, record);
     }
-    return this.target.some((r) => r.equals(record));
+    return isInclude(this.target, record);
   }
 
   /** @inventedArm if — CONVERGEABLE collection-association-load-target-in-flight-memo-and-reader-catch */
