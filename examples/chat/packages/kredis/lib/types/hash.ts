@@ -108,3 +108,6 @@ export class Hash extends Proxying {
     return this.update({ ...((await this.default) as Record<string, unknown>) });
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Hash, null, "Kredis::Types::Hash"]]);

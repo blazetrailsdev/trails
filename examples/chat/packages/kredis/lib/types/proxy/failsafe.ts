@@ -39,3 +39,6 @@ export class Failsafe {
     return this._failSafeSuppressed ?? false;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Failsafe, null, "Kredis::Types::Proxy::Failsafe"]]);

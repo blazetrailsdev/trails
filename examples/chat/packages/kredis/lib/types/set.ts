@@ -135,3 +135,6 @@ export class Set extends Proxying {
     return this.add(await this.default);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Set, null, "Kredis::Types::Set"]]);

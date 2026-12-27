@@ -72,3 +72,6 @@ export class Counter extends Proxying {
     return this.increment({ by: await this.default });
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Counter, null, "Kredis::Types::Counter"]]);

@@ -88,3 +88,6 @@ export class Scalar extends Proxying {
     return this.setValue(await this.default);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Scalar, null, "Kredis::Types::Scalar"]]);

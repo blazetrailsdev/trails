@@ -49,3 +49,6 @@ DefaultValues.prepended(null, function () {
 
   include(this, DefaultValuesMethods);
 });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => DefaultValues, null, "Kredis::DefaultValues"]]);

@@ -36,3 +36,6 @@ export class Namespace {
     return this.namespace != null ? `${this.namespace}:${key}` : key;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Namespace, null, "Kredis::Namespace"]]);

@@ -64,3 +64,6 @@ export class CallbacksProxy<T extends Proxying | KredisProxy = Proxying> {
 }
 
 delegate.call(CallbacksProxy.prototype, "toString", { to: "type" });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => CallbacksProxy, null, "Kredis::Types::CallbacksProxy"]]);

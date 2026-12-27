@@ -104,3 +104,6 @@ export class Proxy {
 }
 
 methodMissingPrototype(Proxy, { delegate: () => null });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Proxy, null, "Kredis::Types::Proxy"]]);

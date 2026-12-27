@@ -27,3 +27,6 @@ export class LogSubscriber extends BaseLogSubscriber {
 }
 
 LogSubscriber.attachTo("kredis");
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => LogSubscriber, null, "Kredis::LogSubscriber"]]);

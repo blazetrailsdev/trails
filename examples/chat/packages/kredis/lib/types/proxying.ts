@@ -45,3 +45,6 @@ delegate.call(
   "stringsToTypes",
   { to: "Kredis" },
 );
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Proxying, null, "Kredis::Types::Proxying"]]);

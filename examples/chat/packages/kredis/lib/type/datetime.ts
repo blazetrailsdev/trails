@@ -12,3 +12,6 @@ export class DateTime extends DateTimeType {
     return time == null ? null : (rbFSend(time, "toTime") as DateTimeCastResult);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => DateTime, null, "Kredis::Type::DateTime"]]);

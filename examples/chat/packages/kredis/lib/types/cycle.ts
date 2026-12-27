@@ -18,3 +18,6 @@ export class Cycle extends Counter {
     return this.set(((await this.index()) + 1) % this.values.length);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Cycle, null, "Kredis::Types::Cycle"]]);

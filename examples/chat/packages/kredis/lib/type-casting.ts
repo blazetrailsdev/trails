@@ -51,3 +51,9 @@ export class TypeCasting {
     return flatten(rbFArray(values)).map((value) => this.stringToType(value, type));
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => TypeCasting, null, "Kredis::TypeCasting"],
+  [() => InvalidType, null, "Kredis::TypeCasting::InvalidType"],
+]);

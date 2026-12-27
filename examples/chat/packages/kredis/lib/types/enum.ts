@@ -94,3 +94,9 @@ export class Enum extends Proxying {
     }
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Enum, null, "Kredis::Types::Enum"],
+  [() => InvalidDefault, null, "Kredis::Types::Enum::InvalidDefault"],
+]);

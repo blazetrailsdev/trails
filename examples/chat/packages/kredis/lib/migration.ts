@@ -106,3 +106,6 @@ export class Migration {
     return Kredis.instrument("migration", { message }, block);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Migration, null, "Kredis::Migration"]]);

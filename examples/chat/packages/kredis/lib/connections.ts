@@ -72,3 +72,6 @@ export class Connections {
     });
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Connections, null, "Kredis::Connections"]]);

@@ -1596,15 +1596,17 @@ describe("compareCallArgs function-form Hash#stringify_keys", () => {
 });
 
 describe("compareCallArgs function-form Hash#compact", () => {
-  const ruby = { ...site("compact", []), recv: "id:options" };
+  const ruby = { ...site("compact", []), recv: "call:transform_values" };
 
   it("aligns the receiver of activesupport's compact export", () => {
-    const ts = { ...site("compact", ["id:options"]), activeSupport: "compact" };
+    const ts = { ...site("compact", ["call:transformValues"]), activeSupport: "compact" };
     expect(compareCallArgs(ruby, ts).verdict).toBe("match");
   });
 
   it("does not align a bare compact that is not the export", () => {
-    expect(compareCallArgs(ruby, site("compact", ["id:options"])).verdict).toBe("mismatch");
+    expect(compareCallArgs(ruby, site("compact", ["call:transformValues"])).verdict).toBe(
+      "mismatch",
+    );
   });
 });
 

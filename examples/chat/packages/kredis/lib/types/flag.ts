@@ -65,3 +65,6 @@ export class Flag extends Proxying {
     return null;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Flag, null, "Kredis::Types::Flag"]]);

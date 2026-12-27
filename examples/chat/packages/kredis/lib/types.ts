@@ -349,3 +349,6 @@ export class Types {
     return afterChange != null ? new CallbacksProxy(type, afterChange) : type;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Types, null, "Kredis::Types"]]);

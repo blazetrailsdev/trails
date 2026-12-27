@@ -163,3 +163,6 @@ export class OrderedSet extends Proxying {
     return this.append(await this.default);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => OrderedSet, null, "Kredis::Types::OrderedSet"]]);

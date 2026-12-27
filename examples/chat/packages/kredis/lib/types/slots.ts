@@ -64,3 +64,9 @@ export class Slots extends Proxying {
     return toI(await this.get()) as number;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Slots, null, "Kredis::Types::Slots"],
+  [() => NotAvailable, null, "Kredis::Types::Slots::NotAvailable"],
+]);

@@ -86,3 +86,6 @@ export class List extends Proxying {
     return this.append(await this.default);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => List, null, "Kredis::Types::List"]]);

@@ -14,3 +14,6 @@ export class Json extends ValueType {
     return JSON.dump(value);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Json, null, "Kredis::Type::Json"]]);

@@ -41,3 +41,6 @@ export class UniqueList extends List {
     this.prototype.push = this.prototype.append;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => UniqueList, null, "Kredis::Types::UniqueList"]]);

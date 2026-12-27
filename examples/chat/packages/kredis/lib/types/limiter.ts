@@ -20,3 +20,9 @@ export class Limiter extends Counter {
     });
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Limiter, null, "Kredis::Types::Limiter"],
+  [() => LimitExceeded, null, "Kredis::Types::Limiter::LimitExceeded"],
+]);

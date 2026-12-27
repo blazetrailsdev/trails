@@ -478,3 +478,9 @@ export const Attributes = {
 };
 
 extend(Attributes, Concern);
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Attributes, null, "Kredis::Attributes"],
+  [() => ClassMethods, null, "Kredis::Attributes::ClassMethods"],
+]);
