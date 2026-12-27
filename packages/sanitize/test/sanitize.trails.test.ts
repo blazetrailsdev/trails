@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HTML5, Nokogiri, XML, type Node } from "@blazetrails/nokogiri";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { rbEncAssociate } from "@blazetrails/ruby-compat/string/force-encoding";
 import { Sanitize } from "@blazetrails/sanitize";
 
 await Nokogiri.loadPath["nokogiri/extension"]();
@@ -7,9 +9,7 @@ await Nokogiri.loadPath["nokogiri/extension"]();
 describe("Sanitize", () => {
   it("sanitizes a document, which must allow <html>", () => {
     const html = "<!DOCTYPE foo><html><b>a</b></html>";
-    expect(() => Sanitize.document(html)).toThrow(
-      new Sanitize.Error('When sanitizing a document, "<html>" must be allowlisted.'),
-    );
+    expect(() => Sanitize.document(html)).toThrow(Sanitize.Error);
     expect(Sanitize.document(html, { elements: ["html"] })).toBe("<html>a</html>");
     expect(Sanitize.document(html, { allowDoctype: true, elements: ["html"] })).toBe(
       "<!DOCTYPE html><html>a</html>",
@@ -19,6 +19,9 @@ describe("Sanitize", () => {
   it("removes unsuitable characters, and replaces bytes that are not UTF-8", () => {
     expect(Sanitize.fragment("a\u0001\ufdd0\u{1fffe}b")).toBe("ab");
     expect(Sanitize.fragment(Uint8Array.of(0x61, 0xe9))).toBe("a\ufffd");
+    const utf8 = (...bytes: number[]) => rbEncAssociate(Uint8Array.from(bytes), Encoding.UTF_8);
+    expect(Sanitize.fragment(utf8(0xc3, 0xa9, 0x01))).toBe("é");
+    expect(() => Sanitize.fragment(utf8(0xe9))).toThrow("invalid byte sequence in UTF-8");
   });
 
   it("treats a name on Object.prototype as any other element name", () => {

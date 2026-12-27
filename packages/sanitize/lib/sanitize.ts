@@ -16,7 +16,7 @@ import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Set } from "@blazetrails/ruby-compat/set";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
-import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
+import { isValidEncoding, rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 
 import { Config } from "./config.js";
@@ -200,6 +200,10 @@ export class Sanitize {
 
     if (rbObjEncoding(html as string | Uint8Array).name !== "UTF-8") {
       html = encode(html as Uint8Array, "UTF-8", { invalid: ":replace", undef: ":replace" });
+    } else if (html instanceof Uint8Array) {
+      if (!isValidEncoding(html, "UTF-8"))
+        throw new ArgumentError("invalid byte sequence in UTF-8");
+      html = new TextDecoder("utf-8", { ignoreBOM: true }).decode(html);
     }
 
     return (html as string).replace(Sanitize.REGEX_UNSUITABLE_CHARS, "");
