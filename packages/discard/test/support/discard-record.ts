@@ -4,11 +4,6 @@ import { kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import type { Included } from "@blazetrails/activesupport";
 import type { ClassMethods, Model } from "../../lib/discard.js";
 
-export interface BulkDiscard {
-  discardAll(): Promise<unknown>;
-  undiscardAll(): Promise<unknown>;
-}
-
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface DiscardRecord extends Included<Model> {}
 

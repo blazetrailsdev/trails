@@ -2,9 +2,8 @@ import type { Base } from "@blazetrails/activerecord";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
-import { afterAll, beforeAll } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { ambientConnection } from "../../../activerecord/test/support/rocket-tables.js";
-import { fixtures } from "../../../activerecord/test/support/use-fixtures.js";
 
 type Connection = Awaited<ReturnType<typeof ambientConnection>>;
 type TableBlock = Extract<Parameters<Connection["createTable"]>[1], (...args: never[]) => unknown>;
@@ -28,5 +27,11 @@ export function withModel(klass: typeof Base, table: TableBlock): void {
 }
 
 export function useTransactions(): void {
-  fixtures({});
+  beforeEach(async () => {
+    await (await ambientConnection()).beginTransaction({ joinable: false });
+  });
+
+  afterEach(async () => {
+    await (await ambientConnection()).rollbackTransaction();
+  });
 }

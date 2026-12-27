@@ -53,6 +53,32 @@ export class Model {
   declare static aroundUndiscard: typeof Base.aroundSave;
   declare static afterUndiscard: typeof Base.afterSave;
 
+  static {
+    extend(this, Concern);
+    Object.defineProperty(this, "ClassMethods", { value: ClassMethods });
+
+    Concern.included.call(this, null, function (this: DiscardClass) {
+      classAttribute.call(this, "discardColumn");
+      this.discardColumn = "discarded_at";
+
+      this.scope("kept", function () {
+        return (this as unknown as DiscardClass).undiscarded();
+      });
+      this.scope("undiscarded", function () {
+        return this.where({ [(this.model as DiscardClass).discardColumn]: null });
+      });
+      this.scope("discarded", function () {
+        return this.where().not({ [(this.model as DiscardClass).discardColumn]: null });
+      });
+      this.scope("withDiscarded", function () {
+        return this.unscope({ ":where": (this.model as DiscardClass).discardColumn });
+      });
+
+      this.defineModelCallbacks("discard");
+      this.defineModelCallbacks("undiscard");
+    });
+  }
+
   isDiscarded(this: DiscardRecord): boolean {
     return isPresent(this.get(this.constructor.discardColumn));
   }
@@ -119,30 +145,6 @@ export class Model {
 }
 
 Model.prototype.isKept = Model.prototype.isUndiscarded;
-
-extend(Model, Concern);
-Object.defineProperty(Model, "ClassMethods", { value: ClassMethods });
-
-Concern.included.call(Model, null, function (this: DiscardClass) {
-  classAttribute.call(this, "discardColumn");
-  this.discardColumn = "discarded_at";
-
-  this.scope("kept", function () {
-    return (this as unknown as DiscardClass).undiscarded();
-  });
-  this.scope("undiscarded", function () {
-    return this.where({ [(this.model as DiscardClass).discardColumn]: null });
-  });
-  this.scope("discarded", function () {
-    return this.where().not({ [(this.model as DiscardClass).discardColumn]: null });
-  });
-  this.scope("withDiscarded", function () {
-    return this.unscope({ ":where": (this.model as DiscardClass).discardColumn });
-  });
-
-  this.defineModelCallbacks("discard");
-  this.defineModelCallbacks("undiscard");
-});
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {

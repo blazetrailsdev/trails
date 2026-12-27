@@ -1,17 +1,15 @@
-import type { CollectionProxy, Relation } from "@blazetrails/activerecord";
+import type { CollectionProxy } from "@blazetrails/activerecord";
 import { include } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type {} from "@blazetrails/vitest-matchers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Discard } from "../../lib/discard.js";
-import { abortCallback, DiscardRecord, type BulkDiscard } from "../support/discard-record.js";
+import { abortCallback, DiscardRecord } from "../support/discard-record.js";
 import { spyOrdered } from "../support/spy-ordered.js";
 import { useTransactions, withModel } from "../support/with-model.js";
 
 const reloaded = async <T extends DiscardRecord>(record: T): Promise<T> => await record.reload();
-
-const bulk = (relation: Relation<DiscardRecord>): BulkDiscard => relation as unknown as BulkDiscard;
 
 describe("Discard::Model", () => {
   useTransactions();
@@ -452,13 +450,13 @@ describe("Discard::Model", () => {
     });
 
     it("can discard a single post", async () => {
-      await bulk(Post.where({ id: post.id })).discardAll();
+      await Post.where({ id: post.id }).discardAll();
       expect((await reloaded(post)).isDiscarded()).toBeTruthy();
       expect((await reloaded(post2)).isDiscarded()).toBeFalsy();
     });
 
     it("can discard no records", async () => {
-      await bulk(Post.where({ id: [] })).discardAll();
+      await Post.where({ id: [] }).discardAll();
       expect((await reloaded(post)).isDiscarded()).toBeFalsy();
       expect((await reloaded(post2)).isDiscarded()).toBeFalsy();
     });
@@ -476,7 +474,7 @@ describe("Discard::Model", () => {
       });
 
       class User extends DiscardRecord {
-        declare comments: CollectionProxy<Comment> & BulkDiscard;
+        declare comments: CollectionProxy<Comment>;
 
         static {
           include(this, Discard.Model);
@@ -484,7 +482,6 @@ describe("Discard::Model", () => {
         }
       }
       withModel(User, (t) => {
-        t.datetime("discarded_at");
         t.timestamps({ null: false });
       });
 
@@ -570,13 +567,13 @@ describe("Discard::Model", () => {
     });
 
     it("can undiscard a single post", async () => {
-      await bulk(Post.where({ id: post.id })).undiscardAll();
+      await Post.where({ id: post.id }).undiscardAll();
       expect((await reloaded(post)).isDiscarded()).toBeFalsy();
       expect((await reloaded(post2)).isDiscarded()).toBeTruthy();
     });
 
     it("can undiscard no records", async () => {
-      await bulk(Post.where({ id: [] })).undiscardAll();
+      await Post.where({ id: [] }).undiscardAll();
       expect((await reloaded(post)).isDiscarded()).toBeTruthy();
       expect((await reloaded(post2)).isDiscarded()).toBeTruthy();
     });

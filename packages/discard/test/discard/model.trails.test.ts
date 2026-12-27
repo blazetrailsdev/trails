@@ -4,7 +4,7 @@ import type {} from "@blazetrails/vitest-matchers";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { describe, expect, it } from "vitest";
 import { Discard } from "../../lib/discard.js";
-import { abortCallback, DiscardRecord, type BulkDiscard } from "../support/discard-record.js";
+import { abortCallback, DiscardRecord } from "../support/discard-record.js";
 import { useTransactions, withModel } from "../support/with-model.js";
 
 describe("Discard", () => {
@@ -55,7 +55,7 @@ describe("Discard::Model", () => {
   });
 
   class User extends DiscardRecord {
-    declare comments: CollectionProxy<Comment> & BulkDiscard;
+    declare comments: CollectionProxy<Comment>;
     failing = false;
 
     static {
