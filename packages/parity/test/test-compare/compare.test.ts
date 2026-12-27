@@ -288,6 +288,12 @@ describe("rubyToConventionTs", () => {
     expect(rubyToConventionTs("unit/stats_test.rb", "solid-cache")).toBe("stats.test.ts");
   });
 
+  it("strips omniauth-oauth2's _spec suffix", () => {
+    expect(rubyToConventionTs("omniauth/strategies/oauth2_spec.rb", "omniauth-oauth2")).toBe(
+      "omniauth/strategies/oauth2.test.ts",
+    );
+  });
+
   it("strips raabro's _spec suffix", () => {
     expect(rubyToConventionTs("sample_xel_spec.rb", "raabro")).toBe("sample-xel.test.ts");
   });

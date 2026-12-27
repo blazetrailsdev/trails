@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { OAuth2 as TopLevelOAuth2 } from "@blazetrails/oauth2";
 import { OmniAuth } from "@blazetrails/omniauth";
 import { Options } from "@blazetrails/omniauth/strategy.js";
@@ -91,7 +92,7 @@ describe("OmniAuth::Strategies::OAuth2", () => {
       } as never);
       const response = (await instance.requestPhase()) as [number, Record<string, string>];
       expect(response[0]).toBe(302);
-      expect(response[1]["location"]).toMatch(/^https:\/\/example\.com\/authorize/);
+      expect(response[1]["location"]).toStartWith("https://example.com/authorize");
     });
   });
 
@@ -112,19 +113,21 @@ describe("OmniAuth::Strategies::OAuth2", () => {
       });
       expect((await instance.authorizeParams()).get("scope")).toEqual("bar");
       expect((await instance.authorizeParams()).get("foo")).toEqual("baz");
-      expect((await instance.authorizeParams()).get("state")).not.toBe("");
+      expect([...((await instance.authorizeParams()).get("state") as string)]).not.toBeEmpty();
     });
 
     it("includes random state in the authorize params", async () => {
       const instance = new (freshStrategy())("abc", "def");
       expect([...(await instance.authorizeParams()).keys()]).toEqual(["state"]);
-      expect((instance.session() as Params)["omniauth.state"]).toMatch(/./);
+      expect([...((instance.session() as Params)["omniauth.state"] as string)]).not.toBeEmpty();
     });
 
     it("sets the redirect URI in session", async () => {
       const instance = new (freshStrategy())("abc", "def");
       await instance.authorizeParams();
-      expect((instance.session() as Params)["omniauth.redirect_uri"]).toMatch(/./);
+      expect([
+        ...((instance.session() as Params)["omniauth.redirect_uri"] as string),
+      ]).not.toBeEmpty();
     });
 
     it("sets the overridden redirect_uri from :authorize_params in session", async () => {
@@ -249,7 +252,7 @@ describe("OmniAuth::Strategies::OAuth2", () => {
       vi.spyOn(instance, "session").mockReturnValue(session);
 
       await internals(instance).buildAccessToken();
-      expect(keys(session)).not.toContain("omniauth.redirect_uri");
+      expect(session).not.toHaveKey("omniauth.redirect_uri");
     });
 
     it("falls back to the current callback_url when none is stored in session", async () => {
@@ -562,7 +565,7 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
 
   async function startSignIn(session: Params, path = "/auth/example"): Promise<Params> {
     await post(path, {}, session);
-    expect(location().toString()).toMatch(/^https:\/\/example\.com\/oauth\/authorize\?/);
+    expect(location().toString()).toStartWith("https://example.com/oauth/authorize?");
     return parseQuery(location());
   }
 
@@ -577,8 +580,8 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
     const session: Params = {};
     await post("/auth/example", {}, session);
     const query = parseQuery(location());
-    expect(location().toString()).toMatch(/^https:\/\/example\.com\/oauth\/authorize\?/);
-    expect(query).toMatchObject({
+    expect(location().toString()).toStartWith("https://example.com/oauth/authorize?");
+    expect(query).toInclude({
       client_id: "abc",
       response_type: "code",
       redirect_uri: "http://example.org/auth/example/callback",
@@ -589,7 +592,13 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
   it("exchanges the code for a token that doesn't expire", async () => {
     stubToken({ access_token: "token" });
     expect(await callback()).toEqual({ token: "token", expires: false });
-    expect(tokenRequestBody()).toContainEqual(["code", "code"]);
+    expect(fetch).toHaveBeenCalledWith(
+      "https://example.com/oauth/token",
+      expect.objectContaining({
+        method: "POST",
+        body: expect.stringMatching(/(^|&)code=code(&|$)/),
+      }),
+    );
   });
 
   it("includes the expiry and refresh token of a token that expires", async () => {
@@ -632,20 +641,20 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
   it("sends exactly the client ID, response type, redirect URI, and a 24-byte state, and stores the state", async () => {
     const session: Params = {};
     const query = await authorizeQuery(session);
-    expect(keys(query).sort()).toEqual(["client_id", "redirect_uri", "response_type", "state"]);
-    expect(query).toMatchObject({
+    expect(keys(query)).toContainExactly("client_id", "response_type", "redirect_uri", "state");
+    expect(query).toInclude({
       client_id: "abc",
       response_type: "code",
       redirect_uri: "http://example.org/auth/example/callback",
     });
     expect(query["state"]).toMatch(/^[0-9a-f]{48}$/);
-    expect(keys(session).sort()).toEqual([
-      "omniauth.oauth2",
+    expect(keys(session)).toContainExactly(
       "omniauth.params",
-      "omniauth.redirect_uri",
-      "omniauth.sign_ins",
       "omniauth.state",
-    ]);
+      "omniauth.redirect_uri",
+      "omniauth.oauth2",
+      "omniauth.sign_ins",
+    );
     expect(keys(session["omniauth.sign_ins"])).toEqual([query["state"]]);
     expect(session["omniauth.redirect_uri"]).toEqual(query["redirect_uri"]);
     expect(session["omniauth.state"]).toEqual(query["state"]);
@@ -673,12 +682,16 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
         null,
         { tab: "1" },
       ]);
-      expect(tokenRequestBody()).toContainEqual(["redirect_uri", first["redirect_uri"]]);
-      expect(tokenRequestBody()).toContainEqual(["code_verifier", firstVerifier]);
+      expect(tokenRequestBody()).toInclude(
+        ["redirect_uri", first["redirect_uri"]],
+        ["code_verifier", firstVerifier],
+      );
       expect(keys(session["omniauth.oauth2"])).toEqual([second["state"]]);
-      expect(keys(session)).not.toContain("omniauth.state");
-      expect(keys(session)).not.toContain("omniauth.redirect_uri");
-      expect(keys(session)).not.toContain("omniauth.pkce.verifier");
+      expect(keys(session)).not.toInclude(
+        "omniauth.state",
+        "omniauth.redirect_uri",
+        "omniauth.pkce.verifier",
+      );
 
       await finishSignIn(session, second["state"]);
       expect(errorType()).toBeUndefined();
@@ -727,16 +740,16 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
   it("stores no sign-in for an empty state", async () => {
     const session: Params = {};
     strategy.option("state", (_env: unknown) => "");
-    expect(await startSignIn(session)).toMatchObject({ state: "" });
-    expect(session).toMatchObject({ "omniauth.state": "" });
-    expect(keys(session)).not.toContain("omniauth.oauth2");
+    expect(await startSignIn(session)).toInclude({ state: "" });
+    expect(session).toInclude({ "omniauth.state": "" });
+    expect(session).not.toHaveKey("omniauth.oauth2");
   });
 
   it("stores no sign-in for a nil state", async () => {
     const session: Params = {};
     strategy.option("state", (_env: unknown) => null);
     expect((await startSignIn(session))["state"] ?? null).toBeNull();
-    expect(keys(session)).not.toContain("omniauth.oauth2");
+    expect(session).not.toHaveKey("omniauth.oauth2");
   });
 
   it("moves a reused state to the newest place", async () => {
@@ -788,9 +801,8 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
       const state = (await startSignIn(session))["state"];
       await get("/auth/example/callback", { state, error: "access_denied" }, session);
       expect(errorType()).toEqual("access_denied");
-      expect(session["omniauth.oauth2"]).toEqual({});
-      expect(keys(session)).not.toContain("omniauth.state");
-      expect(keys(session)).not.toContain("omniauth.redirect_uri");
+      expect(session).toInclude({ "omniauth.oauth2": {} });
+      expect(keys(session)).not.toInclude("omniauth.state", "omniauth.redirect_uri");
     });
   });
 
@@ -829,12 +841,12 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
 
     it("adds the authorize params and the set authorize options, calling callable ones with the env", async () => {
       const query = await authorizeQuery();
-      expect(query).toMatchObject({
+      expect(query).toInclude({
         scope: "email",
         prompt: "/auth/example",
         access_type: "offline",
       });
-      expect(keys(query)).not.toContain("login_hint");
+      expect(query).not.toHaveKey("login_hint");
     });
   });
 
@@ -849,7 +861,7 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
       const verifier = session["omniauth.pkce.verifier"] as string;
       expect(verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect(Base64.urlsafeDecode64(verifier).length).toEqual(32);
-      expect(query).toMatchObject({
+      expect(query).toInclude({
         code_challenge: Base64.urlsafeEncode64(Digest.SHA256.digest(verifier), { padding: false }),
         code_challenge_method: "S256",
       });
@@ -860,7 +872,7 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
       session["omniauth.pkce.verifier"] = "verifier";
       await callback();
       expect(tokenRequestBody()).toContainEqual(["code_verifier", "verifier"]);
-      expect(keys(session)).not.toContain("omniauth.pkce.verifier");
+      expect(session).not.toHaveKey("omniauth.pkce.verifier");
     });
   });
 
@@ -875,7 +887,7 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
       };
       const session: Params = {};
       const query = await authorizeQuery(session);
-      expect(query).toMatchObject({
+      expect(query).toInclude({
         code_challenge: `challenge for ${String(session["omniauth.pkce.verifier"])}`,
         code_challenge_method: "plain",
       });
@@ -887,17 +899,17 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
     session["omniauth.pkce.verifier"] = "verifier";
     await callback();
     expect(tokenRequestBody().map(([key]) => key)).not.toContain("code_verifier");
-    expect(session).toMatchObject({ "omniauth.pkce.verifier": "verifier" });
+    expect(session).toInclude({ "omniauth.pkce.verifier": "verifier" });
   });
 
   it("sends exactly the grant type, code, and current callback URL when no redirect URI was stored, authenticated with the client ID and secret", async () => {
     stubToken({ access_token: "token" });
     await callback();
-    expect(tokenRequestBody().sort()).toEqual([
-      ["code", "code"],
+    expect(tokenRequestBody()).toContainExactly(
       ["grant_type", "authorization_code"],
+      ["code", "code"],
       ["redirect_uri", "http://example.org/auth/example/callback?code=code&state=secret"],
-    ]);
+    );
     expect(tokenRequest().headers["authorization"]).toEqual(
       `Basic ${Base64.strictEncode64("abc:def")}`,
     );
@@ -911,7 +923,7 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
     stubToken({ access_token: "token" });
     await get("/auth/example/callback", { code: "code", state: query["state"] }, session);
     expect(tokenRequestBody()).toContainEqual(["redirect_uri", query["redirect_uri"]]);
-    expect(keys(session)).not.toContain("omniauth.redirect_uri");
+    expect(session).not.toHaveKey("omniauth.redirect_uri");
   });
 
   describe("with a redirect URI in the client options", () => {
@@ -954,8 +966,8 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
       expect(errorType()).toEqual("missing-client-id");
       expect(lastEnv()["omniauth.error"]).toBeInstanceOf(OmniAuth.Error);
       expect((lastEnv()["omniauth.error"] as Error).message).toEqual("client_id is missing");
-      expect(lastResponse().getHeader("Location")).toMatch(
-        /^\/auth\/failure\?message=missing-client-id/,
+      expect(lastResponse().getHeader("Location")).toStartWith(
+        "/auth/failure?message=missing-client-id",
       );
     });
   });
@@ -965,7 +977,7 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
     await authorizeQuery(session);
     await get("/auth/example/callback", { code: "code", state: "wrong" }, session);
     expect(errorType()).toEqual("csrf-detected");
-    expect(keys(session)).not.toContain("omniauth.redirect_uri");
+    expect(session).not.toHaveKey("omniauth.redirect_uri");
   });
 
   describe("with token params and options", () => {
@@ -977,13 +989,13 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
       };
       stubToken({ access_token: "token" });
       await callback();
-      expect(tokenRequestBody().sort()).toEqual([
-        ["audience", "/auth/example/callback"],
-        ["code", "code"],
+      expect(tokenRequestBody()).toContainExactly(
         ["grant_type", "authorization_code"],
+        ["code", "code"],
         ["redirect_uri", "https://example.org/registered"],
         ["resource", "api"],
-      ]);
+        ["audience", "/auth/example/callback"],
+      );
     });
   });
 
@@ -1005,7 +1017,7 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
     it("builds the access token with them", async () => {
       stubToken({ access_token: "token" });
       await callback();
-      expect(strategies.at(-1)!.accessToken!.options).toMatchObject({
+      expect(strategies.at(-1)!.accessToken!.options).toInclude({
         mode: "query",
         paramName: "token",
       });
