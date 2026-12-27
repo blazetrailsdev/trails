@@ -2124,12 +2124,6 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "omniauth-auth0",
         libPath: "lib/omniauth",
         testPath: "spec",
-        compareApi: false,
-        apiExcludedReason:
-          "packages/omniauth-auth0 does not exist yet; omniauth-auth0-package-setup (RFC 0446) creates it.",
-        compareTests: false,
-        testsExcludedReason:
-          "packages/omniauth-auth0 does not exist yet; omniauth-auth0-package-setup (RFC 0446) creates it.",
       },
     ],
   },

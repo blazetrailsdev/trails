@@ -33,7 +33,7 @@ rest_d=(
   packages/crass packages/dalli packages/dotenv packages/globalid packages/hashie
   packages/html-sanitizer packages/jwt packages/libxml2-wasm packages/mail packages/marcel
   packages/mini-mime packages/msgpack packages/net-smtp packages/nokogiri packages/oauth2
-  packages/omniauth packages/omniauth-facebook packages/omniauth-github packages/omniauth-gitlab packages/omniauth-oauth2 packages/omniauth-openid
+  packages/omniauth packages/omniauth-auth0 packages/omniauth-facebook packages/omniauth-github packages/omniauth-gitlab packages/omniauth-oauth2 packages/omniauth-openid
   packages/rackup
   packages/rotp packages/rqrcode packages/rqrcode-core packages/sanitize
   packages/state-machines packages/useragent packages/web-push packages/zeitwerk

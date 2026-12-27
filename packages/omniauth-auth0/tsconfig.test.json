@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist-test",
+    "types": ["node"],
+    "rootDir": "."
+  },
+  "include": ["test"],
+  "references": [
+    { "path": "./tsconfig.json" },
+    { "path": "../omniauth-oauth2/tsconfig.test.json" },
+    { "path": "../rack" },
+    { "path": "../rack-session" },
+    { "path": "../rack-test" },
+    { "path": "../vitest-matchers" }
+  ]
+}
