@@ -69,6 +69,19 @@ describe("vendor:recite", () => {
     expect(reciteText(cited("v8.1.0"), { rails: "v8.1.0" })).toBe(cited("v8.1.0"));
   });
 
+  it("reads a commit pin as a version", () => {
+    const commit = "c67f90eacac14e022b1f2c2e5ac559879581e9ff";
+    const versions = { "html5lib-tests": commit };
+    for (const root of ["vendor/html5lib-tests", "html5lib-tests"]) {
+      const cited = (version: string) => `${root}/${version}/tree-construction`;
+      expect(reciteText(cited(commit), versions)).toBe(cited(commit));
+      expect(reciteText(cited("a".repeat(40)), versions)).toBe(cited(commit));
+    }
+    expect(reciteText("vendor/html5lib-tests/tokenizer", versions)).toBe(
+      `vendor/html5lib-tests/${commit}/tokenizer`,
+    );
+  });
+
   it("rewrites a bare <source>/<version>/ citation, without adding vendor/", () => {
     const site = (version: string) =>
       `  ["I18n::Railtie", "rails/${version}/activesupport/lib/active_support/i18n_railtie.rb:10"],`;
