@@ -332,6 +332,9 @@ describe("the model macros of a port", () => {
         "class Post { static { include(this, Callbacks, ValidationsCallbacks); } }",
       ),
     ).toEqual([]);
+    const error = "class PostError extends Error {}";
+    const entry = "class Entry { static { include(this, Callbacks); } }";
+    expect(compare([callbacks], `${error} ${entry}`)).toEqual([]);
     expect(compare(["Other::Callbacks"], port)).toEqual([
       "Post include Other::Callbacks",
       "Post include ValidationsCallbacks",
@@ -355,7 +358,14 @@ describe("the model macros of a port", () => {
   });
 
   it("knows the columns of a model's own table", () => {
-    const statements = ["posts title", "old_tags label", "people author_name"].map((row) => {
+    const statements = [
+      "posts title",
+      "old_tags label",
+      "admin_users a",
+      "users b",
+      "push_posts c",
+      "post_notes d",
+    ].map((row) => {
       const [table, column] = row.split(" ");
       return { call: "create_table", args: [table], body: [{ call: "string", args: [column] }] };
     });
@@ -366,26 +376,35 @@ describe("the model macros of a port", () => {
       ApplicationRecord: owner("ActiveRecord::Base", { abstract: true }),
       "Blog::Post": owner("::ApplicationRecord"),
       Draft: owner("Blog::Post"),
-      Tag: owner("ApplicationRecord", { table: "old_tags" }),
+      Legacy: owner("ApplicationRecord", { abstract: true, table: "old_tags" }),
+      Tag: owner("Legacy"),
+      "Admin::User": owner("ApplicationRecord"),
+      "Push::Post": owner("ApplicationRecord"),
+      "Blog::Post::Note": owner("ApplicationRecord"),
       Computed: owner("ApplicationRecord", { table: "" }),
       Metadata: owner(null),
       Entry: owner("Struct.new(:a)"),
       Sluggable: owner(null, { class: false }),
     };
     const schema = { schemaVersion: "8.0", info: {}, statements };
+    const prefix = { owner: "Push", name: "table_name_prefix", singleton: true, line: 1 };
+    const all = "id title label a b c d";
     const columnsOf = modelColumns(
-      { "db/schema.rb": { methods: [], tests: [], owners, schema } },
-      { singularize: (word) => word, pluralize: (word) => `${word}s` },
+      { "db/schema.rb": { methods: [prefix], tests: [], owners, schema } },
+      { singularize: (word) => word.replace(/s$/, ""), pluralize: (word) => `${word}s` },
     );
-    expect(Object.keys(owners).map((name) => [...columnsOf(name)].join(" "))).toEqual([
-      "id title label author_name",
-      "id title",
-      "id title",
-      "id label",
-      "id title label author_name",
-      "",
-      "id title label author_name",
-      "id title label author_name",
+    const found = Object.keys(owners).map((name) => [...columnsOf(name)].join(" "));
+    expect(found.join()).toBe(
+      `${all},id title,id title,id label,id label,id b,id c,id d,${all},,${all},${all}`,
+    );
+  });
+
+  it("reads the included block of a Concern", () => {
+    const block = `(null, function (this: typeof Base) { this.hasMany("tags"); });`;
+    const port = `extend(Taggable, Concern).included${block} Rankable.included${block}`;
+    expect(tsMacros(port, "taggable.ts").map((m) => `${m.owner} ${m.macro} ${m.name}`)).toEqual([
+      "Taggable hasMany tags",
+      "Rankable hasMany tags",
     ]);
   });
 

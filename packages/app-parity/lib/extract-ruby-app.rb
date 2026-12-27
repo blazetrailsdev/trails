@@ -277,11 +277,9 @@ class AppVisitor < Prism::Visitor
   end
 
   def keyword_rest_of(node)
-    case node
-    when Prism::KeywordRestParameterNode then [{ kind: "keyrest", name: node.name }]
-    when Prism::ForwardingParameterNode then [{ kind: "rest", name: nil }]
-    else []
-    end
+    return [{ kind: "rest", name: nil }] if node.is_a?(Prism::ForwardingParameterNode)
+
+    node.is_a?(Prism::KeywordRestParameterNode) ? [{ kind: "keyrest", name: node.name }] : []
   end
 
   def visit_listed_call(node, args)

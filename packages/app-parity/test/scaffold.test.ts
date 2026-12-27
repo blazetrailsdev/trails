@@ -182,7 +182,7 @@ end
 end
 `,
   "rails/app/models/concerns/countable.rb":
-    "module Countable; extend ActiveSupport::Concern; class_methods { def tagged_with; end }; end",
+    "module Countable; extend ActiveSupport::Concern; class_methods { def tagged_with; end }; def label; end; def name; end; end",
   "rails/app/models/concerns/rankable.rb": "module Rankable; def label; end; end",
   "rails/app/models/tag.rb":
     "class Tag; include ActiveModel::Model; attr_accessor :a; validates :a, presence: true; end",
@@ -277,12 +277,12 @@ describe.runIf(hasRuby)("trails-parity scaffold", () => {
       expect(post).toContain(`this.${call};`);
     }
     expect(await read("app/models/concerns/taggable.ts")).toContain(
-      '    include(base, Countable);\n    extend(base, ClassMethods);\n    base.validates("label", { presence: true });\n    include(base, Rankable);',
+      'extend(Taggable, Concern).included(null, function (this: typeof Base) {\n  this.validates("label", { presence: true });\n  include(this, Rankable);\n});\ninclude(Taggable, Countable);',
     );
     expect(await read("app/controllers/concerns/authenticated.ts")).toContain(
-      'base: typeof ActionController.Base): void {\n    base.beforeAction(":requireUserBang", { only: ["index", "show"] });',
+      'this: typeof ActionController.Base) {\n  this.beforeAction(":requireUserBang", { only: ["index", "show"] });',
     );
-    expect(await read("lib/audited.ts")).toContain('base.hasMany("audits", { as: "audited" });');
+    expect(await read("lib/audited.ts")).toContain('this.hasMany("audits", { as: "audited" });');
     expect(await read("app/models/box.ts")).toMatch(/class Error \{[^]*class BoxBError \{/);
   });
 

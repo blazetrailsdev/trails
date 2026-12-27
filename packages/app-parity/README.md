@@ -114,6 +114,9 @@ pnpm trails-parity scaffold
   become a trailing options object, a block the last parameter, and what follows a splat a comment,
   since nothing can follow a rest parameter. Each method throws `NotImplementedError("<ruby file>:<line>")`,
   as does each lambda, condition or constant a macro is given.
+- A concern is written with `extend(Taggable, Concern)`, and includes its own dependencies after it
+  is declared. A concern already ported with an `[included](base)` hook has to be written that way
+  too before a scaffolded concern can include it: the hook would run on the concern itself.
 - `db/schema.ts` is written from `db/schema.rb`; migrations and `config/` are not written.
 - Each Minitest file becomes a file of `it.todo` titles, which the report counts as
   skipped.
@@ -166,8 +169,8 @@ validations, callbacks, `scope`, `enum`, `delegate`, `include`, attachments,
 `generates_token_for` and `accepts_nested_attributes_for`.
 An `include` is also matched by the class's superclass, and by a flattened name
 (`ActiveModel::Validations::Callbacks` is `ValidationsCallbacks`).
-The port's are read from `static { }` blocks, static initializers and
-`[included](base)` hooks. Options an enclosing `with_options` / `withOptions` adds
+The port's are read from `static { }` blocks, static initializers, `[included](base)`
+hooks and `extend(X, Concern).included(null, function () { })`. Options an enclosing `with_options` / `withOptions` adds
 are merged in. No model is imported or run.
 
 The macro is one item. Each option that differs is one more, named by its trails key, such
@@ -177,7 +180,8 @@ method or an association, are compared by their trails spelling (`if: :trashed?`
 ":isTrashed"`). Column names, `enum` labels and other data have to be the same string. A
 validated name, or one that `attribute`, `normalizes` and the like are given, has to be the same
 string when it is a column of the model's own table, or of any table when the source does not tell
-which is the model's (a concern, an unknown superclass). Other names, such as a virtual
+which is the model's (a concern, an unknown superclass). The table is named as Rails names it,
+with an inherited `table_name`, a model parent's prefix or a module's `table_name_prefix`. Other names, such as a virtual
 attribute's, may have their trails spelling, as may all of them in an app with no `schema.rb`.
 
 `levels.models.macros` adds the macros of a gem or of the app, by their Ruby names, each

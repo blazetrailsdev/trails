@@ -341,18 +341,15 @@ class ScaffoldedFile {
       return kind === "opt" ? `${written} = ${this.value(value, "", line, [])}` : written;
     };
     const splat = params.findIndex((p) => p.kind === "rest");
-    const lead = splat === -1 ? params : params.slice(0, splat);
+    const end = splat === -1 ? params.length : splat;
     const isKeyword = (p: RubyParam) => /^key/.test(p.kind);
     const isPositional = (p: RubyParam) => p.kind === "req" || p.kind === "opt";
-    const list = lead.filter(isPositional).map(positional);
+    const list = params.slice(0, end).filter(isPositional).map(positional);
     const rest = splat === -1 ? null : `...${local(params[splat].name, "args")}: unknown[]`;
-    const last =
-      splat === -1
-        ? []
-        : params
-            .slice(splat + 1)
-            .filter(isPositional)
-            .map(positional);
+    const last = params
+      .slice(end + 1)
+      .filter(isPositional)
+      .map(positional);
     const keywords = params.filter(isKeyword).map(({ kind, name, default: value }) => {
       const key = snakeToCamel(name ?? "options");
       const bound = local(name, "options");
@@ -444,23 +441,19 @@ class ScaffoldedFile {
     if (isExtended) this.#own.add(statics);
     const rows = this.info.models?.[name] ?? [];
     const isDependency = (row: RubyMacro) => row.macro === "include" && !row.hook;
-    const macros = this.macros(rows.filter(isDependency), name, "base", true);
-    if (isExtended) {
-      macros.push(`${this.use("extend", "@blazetrails/activesupport")}(base, ${statics});`);
-    }
-    macros.push(
-      ...this.macros(
-        rows.filter((row) => !isDependency(row)),
-        name,
-        "base",
-        true,
-      ),
-    );
+    const included = rows.filter((row) => !isDependency(row));
+    const module = this.#names.get(name)!;
     const members = this.members(this.methodsOf(name, false), "", ",");
-    if (macros.length > 0) {
-      const hook = this.use("included", "@blazetrails/activesupport");
-      const body = `{\n    ${macros.join("\n    ")}\n  }`;
-      members.unshift(`  [${hook}](base: typeof ${this.typeOfBase(rows)}): void ${body},`);
+    const shorthand = statics === "ClassMethods" ? statics : `ClassMethods: ${statics}`;
+    if (isExtended) members.unshift(`  ${shorthand},`);
+    const mixins = this.macros(rows.filter(isDependency), name, module, true);
+    if (this.info.owners?.[name]?.concern || included.length > 0) {
+      const extend = this.use("extend", "@blazetrails/activesupport");
+      const concern = `${extend}(${module}, ${this.use("Concern", "@blazetrails/activesupport")})`;
+      const body = this.macros(included, name, "this", true).map((m) => `\n  ${m}`);
+      const type = body.length > 0 && this.typeOfBase(rows);
+      const block = `.included(null, function (this: typeof ${type}) {${body.join("")}\n})`;
+      mixins.unshift(`${concern}${type ? block : ""};`);
     }
     const define = this.use("defineModule", "@blazetrails/activesupport");
     return [
@@ -468,7 +461,8 @@ class ScaffoldedFile {
         ? [`export const ${statics} = ${braced(this.members(extended, "", ","))};`]
         : []),
       ...this.functions(singletons.filter((m) => !m.class_method)),
-      `export const ${this.#names.get(name)} = ${define}(${braced(members)});`,
+      `export const ${module} = ${define}(${braced(members)});`,
+      ...(mixins.length > 0 ? [mixins.join("\n")] : []),
     ].join("\n\n");
   }
 }
@@ -509,12 +503,8 @@ export async function scaffoldFiles(
   }
   const homes = homesOf(code);
   for (const rubyFile of planned) {
-    files[rubyFileToTs(rubyFile)] = new ScaffoldedFile(
-      rubyFile,
-      code[rubyFile],
-      homes,
-      levels.models.macros,
-    ).render();
+    const file = new ScaffoldedFile(rubyFile, code[rubyFile], homes, levels.models.macros);
+    files[rubyFileToTs(rubyFile)] = file.render();
   }
   const schema = rubyFiles["db/schema.rb"]?.schema;
   if (schema && !isLeftOut("db/schema.rb", levels) && !(await isPresent("db/schema.ts"))) {

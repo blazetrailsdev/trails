@@ -15,7 +15,9 @@ const ESCAPES: Readonly<Record<string, string>> = {
 
 const CLASS_ESCAPES: Readonly<Record<string, string>> = {
   h: "0-9a-fA-F",
+  H: "\\0-\\x2f:-@G-`g-\\u{10ffff}",
   s: SPACE,
+  S: "\\0-\\x08\\x0e-\\x1f!-\\u{10ffff}",
   b: "\\b",
 };
 
@@ -29,8 +31,7 @@ function escaped(token: string, isInClass: boolean, isIgnoreCase: boolean): stri
   const own = isInClass ? CLASS_ESCAPES : ESCAPES;
   if (Object.hasOwn(own, c)) return own[c];
   if (/[wWdDtnrfv]/.test(c)) return token;
-  if (c === "a") return "\\x07";
-  if (c === "e") return "\\x1b";
+  if (c === "a" || c === "e") return c === "a" ? "\\x07" : "\\x1b";
   if (/\w/.test(c)) return null;
   return /[\^$\\.*+?()[\]{}|/]/.test(c) || (isInClass && c === "-") ? token : c;
 }

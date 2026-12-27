@@ -1,14 +1,7 @@
 import * as ts from "typescript-5";
 import { DEFAULT_SURFACES, SURFACES, type Surface } from "./config.js";
-import {
-  FILTER_MACROS,
-  declaredNames,
-  filterName,
-  matchFilters,
-  matchPermits,
-  tsFilters,
-} from "./controllers.js";
-import type { Filter, TsFilters } from "./controllers.js";
+import { FILTER_MACROS, filterName, matchFilters, matchPermits, tsFilters } from "./controllers.js";
+import { declaredNames, type Filter, type TsFilters } from "./controllers.js";
 import { exportedName, rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { compareGems, gemItems, reportGems, type GemResult } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";

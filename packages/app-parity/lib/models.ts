@@ -29,17 +29,9 @@ export const LAMBDA = "<lambda>";
 const ASSOCIATIONS = ["hasMany", "hasOne", "belongsTo", "hasAndBelongsToMany", "delegatedType"];
 
 const COLUMN_NAMED = ["enum", "hasSecurePassword", "store", "storeAccessor", "serialize"];
-const ATTRIBUTES = [
-  "scope",
-  "hasOneAttached",
-  "hasManyAttached",
-  "hasRichText",
-  "hasSecureToken",
-  "attribute",
-  "generatesTokenFor",
-  "aliasAttribute",
-  ...COLUMN_NAMED,
-];
+const ATTACHED = ["scope", "hasOneAttached", "hasManyAttached", "hasRichText"];
+const NAMED = ["hasSecureToken", "attribute", "generatesTokenFor", "aliasAttribute"];
+const ATTRIBUTES = [...ATTACHED, ...NAMED, ...COLUMN_NAMED];
 
 const SEVERAL =
   /^(delegate|include|normalizes|encrypts|attrReadonly|acceptsNestedAttributesFor|validates?|validates[A-Z]\w*|(before|after|around)[A-Z]\w*)$/;
@@ -47,10 +39,7 @@ const SEVERAL =
 const ATTRIBUTE_NAMED =
   /^(validates(?!With$)\w*|normalizes|encrypts|attribute|aliasAttribute|attrReadonly|hasSecureToken)$/;
 
-const DEFAULT_NAMES = new Map([
-  ["hasSecurePassword", "password"],
-  ["hasSecureToken", "token"],
-]);
+const DEFAULT_NAMES: Options = { hasSecurePassword: "password", hasSecureToken: "token" };
 
 const SUPERCLASS = "extends";
 
@@ -173,7 +162,7 @@ function singleRow(
   const isNamed = args.length > 0 && !ts.isObjectLiteralExpression(args[0]);
   const first = isNamed ? args[0] : undefined;
   const rest = isNamed ? args.slice(1) : args;
-  const fallback = DEFAULT_NAMES.get(macro) ?? NON_LITERAL;
+  const fallback = String(DEFAULT_NAMES[macro] ?? NON_LITERAL);
   const name = first === undefined || isNullish(first) ? fallback : nameOf(first);
   const written = rest.find(ts.isObjectLiteralExpression);
   const positional = rest.filter((arg) => !ts.isObjectLiteralExpression(arg) && !isNullish(arg));
@@ -274,6 +263,11 @@ export function tsMacros(source: string, file: string, appMacros: AppMacros = {}
     };
     if (ts.isPropertyAccessExpression(callee)) {
       const macro = callee.name.text;
+      if (macro === "included" && rest[0] && isFunction(rest[0])) {
+        const concern = unwrap(callee.expression);
+        const host = receiverName(ts.isCallExpression(concern) ? concern.arguments[0] : concern);
+        return visit(rest[0].body, host, new Map([["this", {}]]));
+      }
       const inherited = receivers.get(receiverName(unwrap(callee.expression)));
       const isSeveral = SEVERAL.test(macro) || (own.includes(macro) && !isBuiltIn(macro));
       if (inherited && isSeveral) return add(severalRows(macro, args, inherited));
@@ -416,14 +410,19 @@ function labelOf(owner: string, { macro, name }: Pick<TsMacro, "macro" | "name">
 
 function pairOwners(
   ruby: readonly string[],
-  port: readonly string[],
+  macros: readonly TsMacro[],
   declared: readonly string[],
   rubyOwners: readonly string[],
 ): Map<string, string> {
+  const port = [...new Set(macros.map((m) => m.owner))];
   const names = new Map(ruby.map((o) => [o, exportedName(o, rubyOwners, [...port, ...declared])]));
   const paired = new Map([...names].filter(([, name]) => port.includes(name)));
   const rubyLeft = ruby.filter((o) => !paired.has(o) && !declared.includes(names.get(o)!));
-  const portLeft = port.filter((o) => ![...names.values()].includes(o));
+  const portLeft = port.filter(
+    (o) =>
+      ![...names.values()].includes(o) &&
+      macros.some((m) => m.owner === o && m.macro !== SUPERCLASS),
+  );
   if (rubyLeft.length === 1 && portLeft.length === 1) paired.set(rubyLeft[0], portLeft[0]);
   return paired;
 }
@@ -452,8 +451,7 @@ export function compareMacros(
     macros.map((macro) => ({ owner, macro })),
   );
   const rubyOwners = [...new Set(rows.map((row) => row.owner))];
-  const portOwners = [...new Set(port.map((p) => p.owner))];
-  const paired = pairOwners(rubyOwners, portOwners, declared, Object.keys(owners));
+  const paired = pairOwners(rubyOwners, port, declared, Object.keys(owners));
   const left = new Set(port);
   for (const ported of port.filter((p) => p.macro === SUPERCLASS)) {
     const isInherited = rubyOwners.some((owner) => {
@@ -464,12 +462,8 @@ export function compareMacros(
     if (isInherited) left.delete(ported);
   }
   const claimed = new Map<(typeof rows)[number], ReturnType<typeof compareOptions>>();
-  for (const [isExact, isWhole] of [
-    [true, true],
-    [true, false],
-    [false, true],
-    [false, false],
-  ]) {
+  for (const pass of [0, 1, 2, 3]) {
+    const [isExact, isWhole] = [pass < 2, pass % 2 === 0];
     for (const row of rows.filter((r) => !claimed.has(r))) {
       const { macro } = row.macro;
       const keys = Object.hasOwn(appMacros, macro) ? appMacros[macro] : undefined;
@@ -520,7 +514,7 @@ export function compareMacros(
 
 export function modelColumns(
   rubyFiles: Readonly<Record<string, RubyFile>>,
-  { pluralize }: Inflector,
+  { pluralize, singularize }: Inflector,
 ): (owner: string) => ReadonlySet<string> {
   const tables = new Map<string, Set<string>>();
   const all = new Set<string>();
@@ -534,35 +528,39 @@ export function modelColumns(
     }
   }
   const owners = new Map<string, RubyOwner>();
-  for (const [name, owner] of Object.values(rubyFiles).flatMap((f) =>
-    Object.entries(f.owners ?? {}),
-  )) {
+  const reopened = Object.values(rubyFiles).flatMap((f) => Object.entries(f.owners ?? {}));
+  for (const [name, owner] of reopened) {
     const known = owners.get(name);
-    owners.set(name, {
-      ...owner,
-      superclass: known?.superclass ?? owner.superclass,
-      abstract: known?.abstract || owner.abstract,
-      table: known?.table ?? owner.table,
-    });
+    const superclass = known?.superclass ?? owner.superclass;
+    const abstract = known?.abstract || owner.abstract;
+    owners.set(name, { ...known, ...owner, superclass, abstract });
   }
-  const tableColumns = (name: string, seen: readonly string[]): ReadonlySet<string> | undefined => {
-    const { class: isClass, superclass, table } = owners.get(name) ?? {};
+  const isPrefixed = (scope: string) =>
+    Object.values(rubyFiles).some(({ methods }) =>
+      methods.some((m) => m.owner === scope && m.singleton && m.name === "table_name_prefix"),
+    );
+  const tableOf = (name: string, seen: readonly string[] = []): string | null | undefined => {
+    const { class: isClass, superclass, table, abstract } = owners.get(name) ?? {};
     if (!isClass || superclass === undefined || seen.includes(name)) return undefined;
-    if (table !== undefined) return tables.get(table);
-    if (superclass === null) return new Set();
-    const nesting = superclass.startsWith("::") ? [] : name.split("::");
-    const parent = [...nesting.map((_, i) => nesting.slice(0, nesting.length - i)), []]
-      .map((scope) => [...scope, superclass.replace(/^::/, "")].join("::"))
+    if (table !== undefined) return table || undefined;
+    if (superclass === null) return "";
+    const scopes = name.split("::").map((_, i, names) => names.slice(0, -1 - i).join("::"));
+    const parent = (superclass.startsWith("::") ? [""] : [name, ...scopes])
+      .map((scope) => `${scope}::${superclass.replace(/^::/, "")}`.replace(/^::/, ""))
       .find((constant) => constant !== name && owners.has(constant));
-    if (parent !== undefined && !owners.get(parent)!.abstract) {
-      return tableColumns(parent, [...seen, name]);
-    }
     if (parent === undefined && !/^(::)?ActiveRecord::Base$/.test(superclass)) return undefined;
-    return [name, name.split("::").at(-1)!]
-      .map((constant) => tables.get(pluralize(underscore(constant))))
-      .find((columns) => columns !== undefined);
+    const inherited = parent === undefined ? null : tableOf(parent, [...seen, name]);
+    if (inherited !== null || abstract) return inherited;
+    const contained = owners.get(scopes[0])?.abstract ? null : tableOf(scopes[0]);
+    const scope = contained ? undefined : scopes.find(isPrefixed);
+    const prefix = contained ? singularize(contained) : scope && underscore(scope);
+    const undecorated = pluralize(underscore(name.split("::").at(-1)!));
+    return prefix ? `${prefix}_${undecorated}` : undecorated;
   };
-  return (owner) => tableColumns(owner, []) ?? all;
+  return (owner) => {
+    const table = tableOf(owner);
+    return table === "" ? new Set() : (tables.get(table ?? "") ?? all);
+  };
 }
 
 export async function compareModels(
