@@ -6,8 +6,9 @@ import { VERSION } from "./version.js";
 
 export type { DiscardMethods } from "./model.js";
 export { ClassMethods } from "./model.js";
-export { DiscardError, Model, RecordNotDiscarded, RecordNotUndiscarded, VERSION };
+export { DiscardError, Model, RecordNotDiscarded, RecordNotUndiscarded };
 
+/** @noRailsEquivalent PERMANENT */
 export const Discard: {
   VERSION: typeof VERSION;
   DiscardError: typeof DiscardError;

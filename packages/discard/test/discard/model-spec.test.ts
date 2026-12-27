@@ -6,6 +6,7 @@ import type {} from "@blazetrails/vitest-matchers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Discard } from "../../lib/discard.js";
 import { abortCallback, DiscardRecord, type BulkDiscard } from "../support/discard-record.js";
+import { spyOrdered } from "../support/spy-ordered.js";
 import { useTransactions, withModel } from "../support/with-model.js";
 
 const reloaded = async <T extends DiscardRecord>(record: T): Promise<T> => await record.reload();
@@ -53,15 +54,15 @@ describe("Discard::Model", () => {
       });
 
       it("should not be discarded?", async () => {
-        expect(post.isDiscarded()).toBe(false);
+        expect(post.isDiscarded()).toBeFalsy();
       });
 
       it("should be undiscarded?", async () => {
-        expect(post.isUndiscarded()).toBe(true);
+        expect(post.isUndiscarded()).toBeTruthy();
       });
 
       it("should be kept?", async () => {
-        expect(post.isKept()).toBe(true);
+        expect(post.isKept()).toBeTruthy();
       });
 
       describe("#discard", () => {
@@ -140,15 +141,15 @@ describe("Discard::Model", () => {
       });
 
       it("should be discarded?", async () => {
-        expect(post.isDiscarded()).toBe(true);
+        expect(post.isDiscarded()).toBeTruthy();
       });
 
       it("should not be undiscarded?", async () => {
-        expect(post.isUndiscarded()).toBe(false);
+        expect(post.isUndiscarded()).toBeFalsy();
       });
 
       it("should not be kept?", async () => {
-        expect(post.isKept()).toBe(false);
+        expect(post.isKept()).toBeFalsy();
       });
 
       describe("#discard", () => {
@@ -320,15 +321,15 @@ describe("Discard::Model", () => {
       });
 
       it("should not be discarded?", async () => {
-        expect(post.isDiscarded()).toBe(false);
+        expect(post.isDiscarded()).toBeFalsy();
       });
 
       it("should be undiscarded?", async () => {
-        expect(post.isUndiscarded()).toBe(true);
+        expect(post.isUndiscarded()).toBeTruthy();
       });
 
       it("should be kept?", async () => {
-        expect(post.isKept()).toBe(true);
+        expect(post.isKept()).toBeTruthy();
       });
 
       describe("#discard", () => {
@@ -383,15 +384,15 @@ describe("Discard::Model", () => {
       });
 
       it("should be discarded?", async () => {
-        expect(post.isDiscarded()).toBe(true);
+        expect(post.isDiscarded()).toBeTruthy();
       });
 
       it("should not be undiscarded?", async () => {
-        expect(post.isUndiscarded()).toBe(false);
+        expect(post.isUndiscarded()).toBeFalsy();
       });
 
       it("should not be kept?", async () => {
-        expect(post.isKept()).toBe(false);
+        expect(post.isKept()).toBeFalsy();
       });
 
       describe("#discard", () => {
@@ -444,23 +445,22 @@ describe("Discard::Model", () => {
     });
 
     it("can discard all posts", async () => {
-      await expect(() =>
-        expect(() => Post.discardAll()).toChange(async () => (await reloaded(post)).isDiscarded(), {
-          to: true,
-        }),
-      ).toChange(async () => (await reloaded(post2)).isDiscarded(), { to: true });
+      await expect(() => Post.discardAll()).toChange(
+        async () => [(await reloaded(post)).isDiscarded(), (await reloaded(post2)).isDiscarded()],
+        { from: [false, false], to: [true, true] },
+      );
     });
 
     it("can discard a single post", async () => {
       await bulk(Post.where({ id: post.id })).discardAll();
-      expect((await reloaded(post)).isDiscarded()).toBe(true);
-      expect((await reloaded(post2)).isDiscarded()).toBe(false);
+      expect((await reloaded(post)).isDiscarded()).toBeTruthy();
+      expect((await reloaded(post2)).isDiscarded()).toBeFalsy();
     });
 
     it("can discard no records", async () => {
       await bulk(Post.where({ id: [] })).discardAll();
-      expect((await reloaded(post)).isDiscarded()).toBe(false);
-      expect((await reloaded(post2)).isDiscarded()).toBe(false);
+      expect((await reloaded(post)).isDiscarded()).toBeFalsy();
+      expect((await reloaded(post2)).isDiscarded()).toBeFalsy();
     });
 
     describe("through a collection", () => {
@@ -497,14 +497,14 @@ describe("Discard::Model", () => {
 
         await user1.comments.discardAll();
         await user1.comments.each((comment) => {
-          expect(comment.isDiscarded()).toBe(true);
-          expect(comment.isUndiscarded()).toBe(false);
-          expect(comment.isKept()).toBe(false);
+          expect(comment.isDiscarded()).toBeTruthy();
+          expect(comment.isUndiscarded()).toBeFalsy();
+          expect(comment.isKept()).toBeFalsy();
         });
         await user2.comments.each((comment) => {
-          expect(comment.isDiscarded()).toBe(false);
-          expect(comment.isUndiscarded()).toBe(true);
-          expect(comment.isKept()).toBe(true);
+          expect(comment.isDiscarded()).toBeFalsy();
+          expect(comment.isUndiscarded()).toBeTruthy();
+          expect(comment.isKept()).toBeTruthy();
         });
       });
     });
@@ -533,12 +533,10 @@ describe("Discard::Model", () => {
     });
 
     it("can discard all posts", async () => {
-      await expect(() =>
-        expect(() => Post.discardAllBang()).toChange(
-          async () => (await reloaded(post)).isDiscarded(),
-          { to: true },
-        ),
-      ).toChange(async () => (await reloaded(post2)).isDiscarded(), { to: true });
+      await expect(() => Post.discardAllBang()).toChange(
+        async () => [(await reloaded(post)).isDiscarded(), (await reloaded(post2)).isDiscarded()],
+        { from: [false, false], to: [true, true] },
+      );
     });
   });
 
@@ -565,24 +563,22 @@ describe("Discard::Model", () => {
     });
 
     it("can undiscard all posts", async () => {
-      await expect(() =>
-        expect(() => Post.undiscardAll()).toChange(
-          async () => (await reloaded(post)).isDiscarded(),
-          { to: false },
-        ),
-      ).toChange(async () => (await reloaded(post2)).isDiscarded(), { to: false });
+      await expect(() => Post.undiscardAll()).toChange(
+        async () => [(await reloaded(post)).isDiscarded(), (await reloaded(post2)).isDiscarded()],
+        { from: [true, true], to: [false, false] },
+      );
     });
 
     it("can undiscard a single post", async () => {
       await bulk(Post.where({ id: post.id })).undiscardAll();
-      expect((await reloaded(post)).isDiscarded()).toBe(false);
-      expect((await reloaded(post2)).isDiscarded()).toBe(true);
+      expect((await reloaded(post)).isDiscarded()).toBeFalsy();
+      expect((await reloaded(post2)).isDiscarded()).toBeTruthy();
     });
 
     it("can undiscard no records", async () => {
       await bulk(Post.where({ id: [] })).undiscardAll();
-      expect((await reloaded(post)).isDiscarded()).toBe(true);
-      expect((await reloaded(post2)).isDiscarded()).toBe(true);
+      expect((await reloaded(post)).isDiscarded()).toBeTruthy();
+      expect((await reloaded(post2)).isDiscarded()).toBeTruthy();
     });
   });
 
@@ -609,12 +605,10 @@ describe("Discard::Model", () => {
     });
 
     it("can undiscard all posts", async () => {
-      await expect(() =>
-        expect(() => Post.undiscardAllBang()).toChange(
-          async () => (await reloaded(post)).isDiscarded(),
-          { to: false },
-        ),
-      ).toChange(async () => (await reloaded(post2)).isDiscarded(), { to: false });
+      await expect(() => Post.undiscardAllBang()).toChange(
+        async () => [(await reloaded(post)).isDiscarded(), (await reloaded(post2)).isDiscarded()],
+        { from: [true, true], to: [false, false] },
+      );
     });
   });
 
@@ -650,35 +644,35 @@ describe("Discard::Model", () => {
     });
 
     it("runs callbacks in correct order", async () => {
-      const beforeDiscard = vi.spyOn(post, "doBeforeDiscard");
-      const beforeSave = vi.spyOn(post, "doBeforeSave");
-      const afterSave = vi.spyOn(post, "doAfterSave");
-      const afterDiscard = vi.spyOn(post, "doAfterDiscard");
+      const spies = spyOrdered(
+        post,
+        "doBeforeDiscard",
+        "doBeforeSave",
+        "doAfterSave",
+        "doAfterDiscard",
+      );
 
       expect(await post.discard()).toBe(true);
-      expect(post.isDiscarded()).toBe(true);
+      expect(post.isDiscarded()).toBeTruthy();
 
-      expect(beforeDiscard).toHaveBeenCalledOnce();
-      expect(beforeSave).toHaveBeenCalledOnce();
-      expect(afterSave).toHaveBeenCalledOnce();
-      expect(afterDiscard).toHaveBeenCalledOnce();
-      expect(beforeDiscard).toHaveBeenCalledBefore(beforeSave);
-      expect(beforeSave).toHaveBeenCalledBefore(afterSave);
-      expect(afterSave).toHaveBeenCalledBefore(afterDiscard);
+      expect(spies[0]).toHaveBeenCalledOnce();
+      expect(spies[1]).toHaveBeenCalledOnce();
+      expect(spies[2]).toHaveBeenCalledOnce();
+      expect(spies[3]).toHaveBeenCalledOnce();
     });
 
     describe("before_discard", () => {
       it("can allow discard", async () => {
         const before = vi.spyOn(post, "doBeforeDiscard").mockReturnValue(true);
         expect(await post.discard()).toBe(true);
-        expect(post.isDiscarded()).toBe(true);
+        expect(post.isDiscarded()).toBeTruthy();
         expect(before).toHaveBeenCalledOnce();
       });
 
       it("can prevent discard", async () => {
         const before = vi.spyOn(post, "doBeforeDiscard").mockImplementation(abortCallback);
         expect(await post.discard()).toBe(false);
-        expect(post.isDiscarded()).toBe(false);
+        expect(post.isDiscarded()).toBeFalsy();
         expect(before).toHaveBeenCalledOnce();
       });
 
@@ -726,35 +720,35 @@ describe("Discard::Model", () => {
     });
 
     it("runs callbacks in correct order", async () => {
-      const beforeUndiscard = vi.spyOn(post, "doBeforeUndiscard");
-      const beforeSave = vi.spyOn(post, "doBeforeSave");
-      const afterSave = vi.spyOn(post, "doAfterSave");
-      const afterUndiscard = vi.spyOn(post, "doAfterUndiscard");
+      const spies = spyOrdered(
+        post,
+        "doBeforeUndiscard",
+        "doBeforeSave",
+        "doAfterSave",
+        "doAfterUndiscard",
+      );
 
       expect(await post.undiscard()).toBe(true);
-      expect(post.isDiscarded()).toBe(false);
+      expect(post.isDiscarded()).toBeFalsy();
 
-      expect(beforeUndiscard).toHaveBeenCalledOnce();
-      expect(beforeSave).toHaveBeenCalledOnce();
-      expect(afterSave).toHaveBeenCalledOnce();
-      expect(afterUndiscard).toHaveBeenCalledOnce();
-      expect(beforeUndiscard).toHaveBeenCalledBefore(beforeSave);
-      expect(beforeSave).toHaveBeenCalledBefore(afterSave);
-      expect(afterSave).toHaveBeenCalledBefore(afterUndiscard);
+      expect(spies[0]).toHaveBeenCalledOnce();
+      expect(spies[1]).toHaveBeenCalledOnce();
+      expect(spies[2]).toHaveBeenCalledOnce();
+      expect(spies[3]).toHaveBeenCalledOnce();
     });
 
     describe("before_undiscard", () => {
       it("can allow undiscard", async () => {
         const before = vi.spyOn(post, "doBeforeUndiscard").mockReturnValue(true);
         expect(await post.undiscard()).toBe(true);
-        expect(post.isDiscarded()).toBe(false);
+        expect(post.isDiscarded()).toBeFalsy();
         expect(before).toHaveBeenCalledOnce();
       });
 
       it("can prevent undiscard", async () => {
         const before = vi.spyOn(post, "doBeforeUndiscard").mockImplementation(abortCallback);
         expect(await post.undiscard()).toBe(false);
-        expect(post.isDiscarded()).toBe(true);
+        expect(post.isDiscarded()).toBeTruthy();
         expect(before).toHaveBeenCalledOnce();
       });
 

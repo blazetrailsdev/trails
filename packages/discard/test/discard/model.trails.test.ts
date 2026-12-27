@@ -3,13 +3,13 @@ import { constantize, include } from "@blazetrails/activesupport";
 import type {} from "@blazetrails/vitest-matchers";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { describe, expect, it } from "vitest";
-import { Discard, VERSION } from "../../lib/discard.js";
+import { Discard } from "../../lib/discard.js";
 import { abortCallback, DiscardRecord, type BulkDiscard } from "../support/discard-record.js";
 import { useTransactions, withModel } from "../support/with-model.js";
 
 describe("Discard", () => {
   it("answers its version and its constants by name", () => {
-    expect(VERSION).toBe("2.0.0");
+    expect(Discard.VERSION).toBe("2.0.0");
     expect(constantize("Discard::Model")).toBe(Discard.Model);
     expect(constantize("Discard::RecordNotDiscarded")).toBe(Discard.RecordNotDiscarded);
   });
