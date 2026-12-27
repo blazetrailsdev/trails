@@ -172,7 +172,7 @@ const infoRequests = [];
 const starterRequests = [];
 const declarationRequests = [];
 const GALLERY =
-  /\/starter-devise-|\/images\/devise\.sqlite|\/examples\/devise-gallery\/|\/packages\/(devise|omniauth|letter-opener|warden|rails-email-validator)[\w-]*\//;
+  /\/starter-devise-|\/images\/devise\.sqlite|\/examples\/devise-gallery\/|\/packages\/(devise|omniauth|letter-opener|warden|email-validator)[\w-]*\//;
 const CHAT = /\/starter-chat-|\/images\/chat\.sqlite|\/vite-playground\//;
 const MB = 1024 * 1024;
 const transferred = { chat: new Map(), devise: new Map() };
@@ -956,7 +956,11 @@ try {
       .locator("#generator-list button", { hasText: /^scaffold$/ })
       .waitFor({ timeout: 60_000 });
     await dialog.locator("[name=search]").fill("model");
-    await dialog.locator("#generator-list button", { hasText: /^model$/ }).click();
+    await dialog.locator("#generator-list button", { hasText: /^model$/ }).hover();
+    await page.mouse.down();
+    await dialog.locator("[name=search]").dispatchEvent("input");
+    await page.mouse.up();
+    await dialog.locator("[data-arg=name]").waitFor({ timeout: 5_000 });
     await dialog.locator("[data-arg=name]").fill("Tag");
     const attributes = dialog.locator("[data-arg=attributes]");
     if (

@@ -148,11 +148,11 @@ export function installGenerate(
     for (const generator of shown()) {
       if (generator.group !== group) {
         group = generator.group;
-        const heading = document.createElement("li");
-        heading.className = "group";
-        const toggle = document.createElement("button");
-        toggle.type = "button";
         const name = group;
+        const heading = items.get(`${name}:`) ?? document.createElement("li");
+        heading.className = "group";
+        const toggle = heading.querySelector("button") ?? document.createElement("button");
+        toggle.type = "button";
         toggle.setAttribute("aria-expanded", String(searching || opened.has(name)));
         toggle.textContent = `${name}:`;
         toggle.onclick = () => {
@@ -160,7 +160,7 @@ export function installGenerate(
           else opened.add(name);
           render();
         };
-        heading.append(toggle);
+        if (!toggle.parentNode) heading.append(toggle);
         next.push(heading);
       }
       if (group !== "trails" && !searching && !opened.has(group)) continue;

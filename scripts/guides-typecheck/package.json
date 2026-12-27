@@ -124,7 +124,7 @@
     "@blazetrails/devise-security": "workspace:*",
     "@blazetrails/devise-two-factor": "workspace:*",
     "@blazetrails/discard": "workspace:*",
-    "@blazetrails/rails-email-validator": "workspace:*",
+    "@blazetrails/email-validator": "workspace:*",
     "@blazetrails/jwt": "workspace:*",
     "@blazetrails/web-push": "workspace:*",
     "@blazetrails/chunky-png": "workspace:*",

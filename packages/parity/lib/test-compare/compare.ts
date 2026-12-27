@@ -353,7 +353,7 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     pkg === "pg" ||
     pkg === "mysql2" ||
     pkg === "useragent" ||
-    pkg === "rails-email-validator" ||
+    pkg === "email-validator" ||
     pkg === "chunky-png" ||
     pkg === "pundit" ||
     pkg === "inertia"

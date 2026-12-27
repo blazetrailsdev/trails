@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks a version just published to npm from a clean directory: the README's
-# `npm-new` block generates and installs an app, and a fresh project installing
+# `npm-new` block generates an app that holds every package at that version, and a fresh project installing
 # activerecord and actionpack holds one copy of each runtime-shared singleton.
 # Usage: scripts/release/registry-check.sh <version>
 set -euo pipefail
@@ -42,7 +42,10 @@ block=${block//@alpha/@$VERSION}
 [[ $block == *"@blazetrails/trailties@$VERSION"* ]] || fail "README.md's npm-new block no longer names @blazetrails/trailties@alpha"
 
 echo "== README npm-new"
-(cd "$WORK" && bash -euo pipefail -c "$block") || fail "trails new / pnpm install failed"
+(cd "$WORK" && bash -euo pipefail -c "$block") 2>&1 | tee "$WORK/new.log" || fail "trails new / pnpm install failed"
+app=$(sed -n 's/^cd //p' <<<"$block")
+"$TRAILS/scripts/release/generated-app-check.sh" "$VERSION" "$WORK/$app" "$WORK/new.log" ||
+  fail "the generated app is not whole"
 
 echo "== single copy of shared singletons"
 mkdir "$WORK/singletons"
@@ -61,7 +64,7 @@ cd "$WORK/smoke"
 echo '{ "name": "smoke", "private": true }' >package.json
 echo 'strictDepBuilds: false' >pnpm-workspace.yaml
 public_packages | sed "s/$/@$VERSION/" | xargs pnpm add
-cp "$TRAILS/scripts/release/registry-smoke.mjs" .
+cp "$TRAILS"/scripts/release/registry-{smoke,load}.mjs .
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
   -addext subjectAltName=DNS:localhost -keyout key.pem -out cert.pem 2>/dev/null
 NODE_EXTRA_CA_CERTS="$PWD/cert.pem" node registry-smoke.mjs || fail "a published package does not run"

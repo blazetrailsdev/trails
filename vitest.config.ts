@@ -629,8 +629,7 @@ const alias = {
   "@blazetrails/paper-trail/": path.resolve(__dirname, "packages/paper-trail/lib") + "/",
   "@blazetrails/strong-migrations/":
     path.resolve(__dirname, "packages/strong-migrations/lib") + "/",
-  "@blazetrails/rails-email-validator/":
-    path.resolve(__dirname, "packages/rails-email-validator/lib") + "/",
+  "@blazetrails/email-validator/": path.resolve(__dirname, "packages/email-validator/lib") + "/",
   "@blazetrails/pagy/": path.resolve(__dirname, "packages/pagy/lib") + "/",
   "@blazetrails/inertia/testing/vitest": path.resolve(__dirname, "packages/inertia/lib/rspec.ts"),
   "@blazetrails/inertia/": path.resolve(__dirname, "packages/inertia/lib") + "/",
@@ -803,7 +802,7 @@ const aliasEntries = [
   },
   {
     find: /^@blazetrails\/turbo$/,
-    replacement: path.resolve(__dirname, "packages/turbo/lib/turbo-trails.ts"),
+    replacement: path.resolve(__dirname, "packages/turbo/lib/index.ts"),
   },
   {
     find: /^@blazetrails\/oauth2$/,
@@ -900,11 +899,8 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/discard/lib/discard.ts"),
   },
   {
-    find: /^@blazetrails\/rails-email-validator$/,
-    replacement: path.resolve(
-      __dirname,
-      "packages/rails-email-validator/lib/trails-email-validator.ts",
-    ),
+    find: /^@blazetrails\/email-validator$/,
+    replacement: path.resolve(__dirname, "packages/email-validator/lib/trails-email-validator.ts"),
   },
   {
     find: /^@blazetrails\/addressable$/,
@@ -1117,6 +1113,7 @@ const RUNTIME_PACKAGES = [
   "date",
   "did-you-mean",
   "dotenv",
+  "email-validator",
   "globalid",
   "hashie",
   "html-sanitizer",
@@ -1161,7 +1158,6 @@ const RUNTIME_PACKAGES = [
   "rack-contrib",
   "rack-timeout",
   "rackup",
-  "rails-email-validator",
   "rake",
   "redis",
   "redis-client",

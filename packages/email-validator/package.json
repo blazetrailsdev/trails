@@ -1,13 +1,13 @@
 {
-  "name": "@blazetrails/rails-email-validator",
+  "name": "@blazetrails/email-validator",
   "version": "0.1.0-alpha0.19",
   "description": "Email validator for Active Model, mirroring the rails_email_validator gem",
   "license": "MIT",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
-    "directory": "packages/rails-email-validator"
+    "directory": "packages/email-validator"
   },
-  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/rails-email-validator#readme",
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/email-validator#readme",
   "type": "module",
   "main": "dist/trails-email-validator.js",
   "types": "dist/trails-email-validator.d.ts",

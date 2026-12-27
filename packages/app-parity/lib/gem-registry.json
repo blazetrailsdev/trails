@@ -137,7 +137,7 @@
   "rails-html-sanitizer": { "package": "@blazetrails/html-sanitizer", "version": "1.7.2" },
   "rails-i18n": { "package": "@blazetrails/trails-i18n", "version": "8.1.2" },
   "rails_autolink": { "package": "@blazetrails/autolink", "version": "1.1.8" },
-  "rails_email_validator": { "package": "@blazetrails/rails-email-validator", "version": "0.1.4" },
+  "rails_email_validator": { "package": "@blazetrails/email-validator", "version": "0.1.4" },
   "railties": { "package": "@blazetrails/trailties", "version": "8.1.4.1", "framework": true },
   "rake": { "package": "@blazetrails/rake", "version": "13.4.2" },
   "redis": { "package": "@blazetrails/redis", "version": "6.1.1" },

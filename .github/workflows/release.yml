@@ -48,7 +48,7 @@ jobs:
         if: startsWith(github.ref, 'refs/heads/release/v')
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#release/v}-rc.g${GITHUB_SHA::7}"
+          version="$(scripts/release/rc-version.sh "${GITHUB_REF_NAME#release/v}" "$GITHUB_SHA")"
           pnpm release:version "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Apply the tag's version to every public package
@@ -115,9 +115,27 @@ jobs:
             npm publish "$f" --dry-run --ignore-scripts --access public --tag alpha
           done < "$RUNNER_TEMP/order.txt"
 
+  bootstrapped:
+    name: Every package is bootstrapped
+    needs: pack
+    if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarballs
+          path: ${{ runner.temp }}/tarballs
+      - run: scripts/release/bootstrapped-check.sh "$RUNNER_TEMP/tarballs"
+
   publish:
     name: Publish
-    needs: pack
+    needs: [pack, bootstrapped]
     if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v'))
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -162,34 +180,6 @@ jobs:
           for f in *.tgz; do
             test "v$(tar -xzOf "$f" package/package.json | jq -r .version)" = "$GITHUB_REF_NAME"
           done
-      - name: Every package is bootstrapped
-        working-directory: ${{ runner.temp }}/tarballs
-        run: |
-          set -euo pipefail
-          missing=()
-          for f in *.tgz; do
-            missing+=("$(tar -xzOf "$f" package/package.json | jq -r .name)")
-          done
-          for attempt in $(seq 1 21); do
-            unlisted=()
-            for name in "${missing[@]}"; do
-              err="$(npm view "$name" name 2>&1 >/dev/null)" && continue
-              if ! grep -q E404 <<<"$err"; then
-                echo "$err" >&2
-                exit 1
-              fi
-              unlisted+=("$name")
-            done
-            [ ${#unlisted[@]} -gt 0 ] || exit 0
-            missing=("${unlisted[@]}")
-            [ "$attempt" = 21 ] && break
-            echo "npm does not list ${missing[*]} yet; asking again in 30s"
-            sleep 30
-          done
-          for name in "${missing[@]}"; do
-            echo "::error::$name is not on npm after 10 minutes, so nothing was published; run pnpm release:bootstrap (docs/releasing.md, Adding a package), then re-run this job"
-          done
-          exit 1
       - name: Publish
         working-directory: ${{ runner.temp }}/tarballs
         run: |

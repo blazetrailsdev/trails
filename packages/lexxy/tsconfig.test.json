@@ -11,6 +11,8 @@
     { "path": "../actiontext/tsconfig.test.json" },
     { "path": "../activestorage" },
     { "path": "../actionpack" },
-    { "path": "../vitest-matchers" }
+    { "path": "../vitest-matchers" },
+    { "path": "../rack-cors" },
+    { "path": "../turbo" }
   ]
 }

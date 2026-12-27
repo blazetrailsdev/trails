@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { LINT_ALL_SHARDS } from "./lint-shard-paths.mjs";
 import { readManifests, sqlLanes } from "./sql-lanes.mjs";
 import { affectedPackages, unitPackages } from "./unit-packages.mjs";
 
@@ -89,7 +90,7 @@ export const PARITY_PACKAGE_RE =
   /^(packages\/(app-parity|parity|connection-pool)\/|scripts\/parity-standalone\/|vendor\/sources\.(ts|lock\.json)$)/;
 /** A changed rule INPUT: the scoped lint is unsound, so the whole tree is linted. */
 export const LINT_ALL_RE =
-  /^(eslint\.config\.mjs$|(packages\/parity\/)?eslint\/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor\/|packages\/activerecord\/test\/support\/stubbed-ddl-methods\.ts$|scripts\/boot-graph\/scc-map\.json$|scripts\/ci\/lint-shard-paths\.sh$)/;
+  /^(eslint\.config\.mjs$|(packages\/parity\/)?eslint\/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor\/|packages\/activerecord\/test\/support\/stubbed-ddl-methods\.ts$|scripts\/boot-graph\/scc-map\.json$|scripts\/ci\/lint-shard-paths\.mjs$)/;
 export const LINTABLE_RE = /\.(m|c)?(t|j)sx?$/;
 const PRETTIER_ALL_RE = /^(\.prettierrc\.json|\.prettierignore|package\.json)$/;
 /** A script a package's tests read counts as a change to those packages. */
@@ -384,15 +385,6 @@ function scopedGates(changed, additive, manifests, packageGates, deps = false) {
 }
 
 const FULL = [1, 2, 3];
-const LINT_ALL_SHARDS = [
-  "activerecord",
-  "rails-and-scripts",
-  "rest-a",
-  "rest-b",
-  "rest-c",
-  "rest-d",
-  "rest",
-];
 
 /**
  * Per lane: `gate`, the `changes` output whose firing wakes the lane (read by

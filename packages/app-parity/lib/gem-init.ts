@@ -1,17 +1,15 @@
-import { extractRuby, rubyTestFileToTs, runRuby, type RubyFile } from "./app-compare.js";
+import { rubyTestFileToTs, runRuby, type RubyFile } from "./app-compare.js";
 import { rubyFileToTs } from "./conventions.js";
-import { parseLockfile, type LockedGem } from "./deps.js";
+import { parseLockfile, type LockedGem, type Mirror } from "./deps.js";
+import { extractGem } from "./gem-compare.js";
 import { resolveLevels, roleOf } from "./levels.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
 import { scaffoldFiles, testPaths, writeFiles } from "./scaffold.js";
-import { File, getFs, globFiles } from "./sibling.js";
+import { File, getFs, globFiles, readJson } from "./sibling.js";
 import { generateStubContent, type StubbedTest } from "./test-compare/stubs.js";
 
-interface Pin {
-  ref: string;
-  sha: string;
-}
+type Pin = Omit<Mirror, "source">;
 
 type Files = Record<string, string>;
 
@@ -20,10 +18,6 @@ const SOURCES_LOCK = "vendor/sources.lock.json";
 const DEV_DEPENDENCIES = ["typescript", "vitest"];
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
-
-async function readJson<T>(file: string, missing: T): Promise<T> {
-  return (await File.isFileAsync(file)) ? (JSON.parse(await File.readAsync(file)) as T) : missing;
-}
 
 async function lockedGem(app: App, name: string): Promise<LockedGem & { ref: string }> {
   const lockfile = File.join(app.rubyRoot, "Gemfile.lock");
@@ -67,8 +61,8 @@ async function stubFiles(
   tsRoot: string,
 ): Promise<{ code: Files; tests: Files; hasTests: boolean }> {
   const levels = resolveLevels();
-  const all = await extractRuby({ rubyRoot, levels });
-  const rubyFiles = Object.entries(all).filter(([file]) => !file.includes("/templates/"));
+  const all = await extractGem({ rubyRoot, levels });
+  const rubyFiles = Object.entries(all);
   const isTest = ([file]: [string, RubyFile]): boolean => roleOf(file, levels) === "tests";
   const written = Object.fromEntries(rubyFiles.filter((entry) => !isTest(entry)));
   const app: App = { name: File.basename(tsRoot), rubyRoot, tsRoot, levels };
@@ -189,7 +183,7 @@ export async function gemInit(app: App, args: readonly string[]): Promise<number
     await writeFiles(root, { "package.json": files["package.json"] });
   }
   console.log(`${dir}: ${Object.keys(files).length} file(s) written for ${gem} ${pin.ref}`);
-  const { mirrors = [] } = await readJson<{ mirrors?: (Pin & { source: string })[] }>(
+  const { mirrors = [] } = await readJson<{ mirrors?: Mirror[] }>(
     File.join(root, "package.json"),
     {},
   );

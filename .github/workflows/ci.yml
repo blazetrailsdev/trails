@@ -297,7 +297,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$LINT_FILES" = "__ALL__" ]; then
-            paths=$(scripts/ci/lint-shard-paths.sh "$SHARD")
+            paths=$(node scripts/ci/lint-shard-paths.mjs "$SHARD")
             mapfile -t shard_paths <<<"$paths"
             pnpm run lint:shard "${shard_paths[@]}"
           elif [ -z "$LINT_FILES" ]; then
@@ -899,6 +899,7 @@ jobs:
           scripts/ci-suite-coverage.test.ts
           scripts/ci/ar-shard-claims.test.mjs
           scripts/ci/bg-gates.test.mjs
+          scripts/ci/lint-shard-paths.test.mjs
           scripts/ci/plan.test.mjs
           scripts/ci/prune-build-cache.test.mjs
           scripts/ci/rerun-for-label.test.mjs
@@ -916,6 +917,8 @@ jobs:
           scripts/release-bootstrap.test.ts
           scripts/release-lockstep.test.ts
           scripts/release-recheck.test.ts
+          scripts/release-registry.test.ts
+          scripts/project-references.test.ts
           scripts/release-trust.test.ts
           scripts/release-hooks.test.ts
           scripts/package-size/measure.test.ts
@@ -1038,7 +1041,7 @@ jobs:
           packages/lograge
           packages/ember-cli-trails
           packages/letter-opener
-          packages/rails-email-validator
+          packages/email-validator
           packages/jbuilder
           packages/controller-testing
           packages/responders
@@ -1475,7 +1478,7 @@ jobs:
           packages/lograge
           packages/ember-cli-trails
           packages/letter-opener
-          packages/rails-email-validator
+          packages/email-validator
           packages/jbuilder
           packages/controller-testing
           packages/responders
