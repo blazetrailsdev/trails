@@ -201,7 +201,6 @@ function emitRuntimePrivateMethods(files: Record<string, string[]>): void {
   fs.writeFileSync(RUNTIME_MODULE_PATH, formatted);
 }
 
-/** A `# :doc:` private is documented API, so the port owes it no `@internal`. */
 const documentedVisibility = (m: Pick<MethodInfo, "visibility" | "docVisibility">): string =>
   m.docVisibility ?? m.visibility;
 

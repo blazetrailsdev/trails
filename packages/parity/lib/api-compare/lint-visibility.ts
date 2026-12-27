@@ -196,9 +196,6 @@ export function visibilityRows(
       const port = names.get(method.name);
       const ivar = method.name.startsWith("_") && !port?.method.name.startsWith("_");
       if (port === undefined || ivar) return;
-      // `# :doc:` keeps a private method in the API docs, which `@internal` would
-      // drop it from. Neither a function, an object literal's member, nor a class
-      // field typed as a mixed-in function (`aliasParams`) can take a keyword.
       const keyword = takesKeyword && method.aliasParams === undefined;
       if (hidden && !keyword && port.method.docVisibility !== undefined) return;
       out.push({

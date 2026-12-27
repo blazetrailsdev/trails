@@ -576,10 +576,7 @@ class ApiExtractor
 
     # `# :doc:` is Rails' RDoc directive that documents an otherwise-private
     # method as public API (e.g. controller hooks like `cookies`,
-    # `verify_authenticity_token`). Ruby still makes the method private, so
-    # `visibility` keeps saying so and process_def records the override as
-    # `docVisibility`, which the privates manifest and the `internal` tag read.
-    # Each is a line number, so a tag covers its own `def` and no namesake.
+    # `verify_authenticity_token`).
     @current_doc_lines = Set.new
     source.each_line.with_index(1) do |line, number|
       @current_doc_lines << number if line =~ /^\s*def\s+(?:self\.)?[\w_!?=]+.*#\s*:doc:/
@@ -2104,10 +2101,6 @@ class ApiExtractor
     maybe_update_module_file(fqn, target)
   end
 
-  # `rb_alias` copies the target's visibility as it stands
-  # (vendor/ruby/v3.3.11/vm_method.c:2316): a target already read gives it here,
-  # so a later `private :target` leaves the alias alone; resolve_aliases! asks
-  # the ancestors for the rest.
   def record_alias_target(entry, name, sent_to_singleton = false)
     entry[:alias_target] = name
     target = @classes[current_fqn] || @modules[current_fqn]

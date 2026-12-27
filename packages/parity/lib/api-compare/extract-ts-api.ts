@@ -4112,9 +4112,6 @@ function collectModuleSectionVisibility(
   return out;
 }
 
-/** The names a module's public section seats: the entries of `defineModule`'s
- *  first argument and of any object literal a top-level const holds, less those
- *  a protected or private section names. */
 function collectPublicSeats(sourceFile: ts.SourceFile): Set<string> {
   const seats = new Set<string>();
   const read = (value: ts.Expression | undefined): void => {
