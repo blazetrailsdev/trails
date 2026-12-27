@@ -8,20 +8,21 @@ type PlainTextNode = Html5Node | Html5DocumentFragment;
 
 export class BottomUpReducer {
   private _node: PlainTextNode;
-  private _values: Map<number, string>;
+  private _values: Map<PlainTextNode, string>;
 
   constructor(node: PlainTextNode) {
     this._node = node;
     this._values = new Map();
   }
 
-  /** @inventedArm pointerId — CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
   reduce(block: (n: PlainTextNode, childValues: string[]) => string): string {
     this.traverseBottomUp(this._node, (n) => {
-      const childValues = n.children.toA().map((child) => this._values.get(child.pointerId)!);
-      this._values.set(n.pointerId, block(n, childValues));
+      const childValues = n.children
+        .toA()
+        .map((child) => this._values.get(child as PlainTextNode)!);
+      this._values.set(n, block(n, childValues));
     });
-    return this._values.get(this._node.pointerId)!;
+    return this._values.get(this._node)!;
   }
 
   /** @internal */
