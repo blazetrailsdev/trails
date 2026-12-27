@@ -78,7 +78,7 @@ describe("main", () => {
     expect(vi.mocked(console.error).mock.calls.join("\n")).toContain("partial-scope");
   });
 
-  it("skips a base package no parity config declares any more", async () => {
+  it("skips a base package no vendored source declares any more", async () => {
     await writeFixtures(
       { activerecord: [1, 1, 1], "email-validator": [0, 0, 0] },
       { activerecord: [1, 1, 1], "a-renamed-package": [2, 0, 0] },

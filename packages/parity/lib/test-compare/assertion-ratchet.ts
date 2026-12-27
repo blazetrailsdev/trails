@@ -97,7 +97,7 @@ export function violations(
 }
 
 /**
- * Base packages that vanished from the artifact. One a parity config still
+ * Base packages that vanished from the artifact. One a vendored source still
  * declares is `missing`: a stale or misscoped run. One none declares was removed
  * or renamed, so it is `retired`; a new name brings no debt in ({@link violations}).
  */

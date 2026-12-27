@@ -509,7 +509,9 @@ writes the artifact in the preceding step) gates whatever is on disk. Locally
 the base is your `origin/main` ref, so `git fetch` first or the gate compares
 against an old base. A partial-scope run is caught separately: if a package in
 the base is missing from the artifact — a `--package` filter, an unfetched
-vendor source — the lint fails rather than reading it as converged.
+vendor source — the lint fails rather than reading it as converged. A base
+package no vendored source declares any more was removed or renamed: the lint
+skips it and prints its name.
 
 Once the counters are pinned their burn rate is measurable, which is what the
 ActiveRecord release estimate needs to price promoting this from a ratchet to a
