@@ -6,7 +6,6 @@ export default {
   exempt: { hookDefinition: "CONVERGEABLE hook-definitions-scored-in-the-rails-units", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", inlinedFromTags: "CONVERGEABLE inlined-from-tags-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
   conventions: {
     rubyFileTsOverrideGroups: [
-      { reason: "`active_model.rb` opens the `ActiveModel` module itself; trails declares that module, its autoloads and its `eager_load!` in `namespaces.ts`.", files: { "activemodel:active_model.rb": "namespaces.ts" } },
       { reason: "`validations.rb` opens `Validations::ClassMethods` first, so `validates`, `validates!` and their two private helpers bucket under it. trails keeps all four in the file whose name Rails gives them.", files: { "activemodel:validations/validates.rb": "validations/validates.ts" } },
       {
         reason: "Likewise `HelperMethods`, whose first definition Rails puts in `validations/absence.rb`; trails keeps the module in the file whose name Rails gives it, which is what the kebab-case rule already produces.",
