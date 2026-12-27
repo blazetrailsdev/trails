@@ -103,6 +103,7 @@ jobs:
       examples_affected: ${{ steps.filter.outputs.examples_affected }}
       chat_affected: ${{ steps.filter.outputs.chat_affected }}
       generators_affected: ${{ steps.filter.outputs.generators_affected }}
+      generated_app_affected: ${{ steps.filter.outputs.generated_app_affected }}
       thor_only: ${{ steps.filter.outputs.thor_only }}
       ar_scope: ${{ steps.filter.outputs.ar_scope }}
       sqlite_only: ${{ steps.filter.outputs.sqlite_only }}
@@ -1272,6 +1273,15 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
+      - id: playwright-version
+        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
+      - id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-v1-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright-core install chromium
       - run: scripts/generated-app-smoke.sh "$RUNNER_TEMP/generated-app"
       # The serverless-lambda example's `vite build`, serving GET /posts from a directory
       # that holds only its output: guards module-eval cycles and `trails build`'s entry
