@@ -66,12 +66,16 @@ export function resolveApp(config: unknown, file: string): App {
   };
 }
 
-export async function loadApp(file: string): Promise<App> {
+export async function importConfig(file: string): Promise<unknown> {
   const mod = (await import(getPath().pathToFileURL!(file).href).catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
     throw new ParityError(`cannot load ${file}: ${message.trim().replace(/\s*\n\s*/g, " ")}`);
   })) as { default?: unknown };
-  const app = resolveApp(mod.default, file);
+  return mod.default;
+}
+
+export async function loadApp(file: string): Promise<App> {
+  const app = resolveApp(await importConfig(file), file);
   app.manifest ??= RAILS_MANIFEST;
   return app;
 }

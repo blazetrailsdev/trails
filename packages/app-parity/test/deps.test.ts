@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -83,7 +84,24 @@ describe("deps", () => {
     const app = { tsRoot: path.join(ROOT, "packages"), levels };
     await expect(compareGems(RAILS, app)).rejects.toThrow("maps widget to deps, which has no");
     app.levels.gems.localPackages = { widget: "rack" };
+    await expect(compareGems(RAILS, app)).rejects.toThrow("widget to rack, whose package.json");
+    const temp = await mkdtemp(path.join(tmpdir(), "deps-"));
+    app.tsRoot = temp;
+    const { gems } = parseLockfile(await readFile(path.join(RAILS, "Gemfile.lock"), "utf8"));
+    const mirrorAt = async (ref: string) => {
+      await mkdir(path.join(temp, "rack"), { recursive: true });
+      const manifest = JSON.stringify({ name: "widget", mirrors: [{ source: "widget", ref }] });
+      await writeFile(path.join(temp, "rack/package.json"), manifest);
+      const widget = (await compareGems(RAILS, app)).find((r) => r.gem === "widget")!;
+      return [widget.portedVersion, widget.drift];
+    };
+    expect(await mirrorAt("v0.1.0")).toEqual(["0.1.0", true]);
+    expect(await mirrorAt(gems.get("widget")!.revision!)).toEqual(["0.2.0", false]);
     const rows = await compareGems(RAILS, app, { packages });
+    const billing = resolveLevels({ gems: { localPackages: { billing: "rack" } } });
+    const [local] = await compareGems(RAILS, { tsRoot: temp, levels: billing });
+    expect(local).toMatchObject({ gem: "billing", status: "ported (local)", drift: false });
+    await rm(temp, { recursive: true });
     const status = Object.fromEntries(rows.map((r) => [r.gem, r.status]));
     expect(status).toMatchObject({
       billing: "not-needed",
