@@ -1305,12 +1305,12 @@ end`,
   has_many :visitors, class_name: "Person"
   belongs_to :owner, class_name: "Person"
   belongs_to :subject, polymorphic: true
-  enum :kind, %w[ open closed ].index_by(&:itself), prefix: true
+  enum :kind, %w[ open half-closed ].index_by(&:itself), prefix: true
   def a = memberships.load_async
   def b = members.first.email.nope
   def c = visitors.reset_scope
   def d = owner.rooms.kind_open.load_async
-  def e = [name, name_changed?, saved_change_to_name?, created_at, kind_open?, kind, membership_ids, build_owner.email]
+  def e = [name, name_changed?, saved_change_to_name?, created_at, kind_open?, kind_half_closed?, kind, membership_ids, build_owner.email]
   def f = subject.load_async
   def g = Room.kinds && owner.name
 end`,
@@ -1368,14 +1368,14 @@ end`,
   end
   resources :news
   resources(:searches, only: []) { collection { delete :clear } }
-  namespace(:admin) { resource :session, only: :show }
+  namespace(:admin) { resource(:session, only: :show) { get :info } }
   get "join/:code", to: "a#b", as: :join
   get "health-check" => "a#c"
   direct(:avatar) { |user| route_for :user, user }
 end`,
       "rails/app/controllers/rooms_controller.rb": `class RoomsController < ActionController::Base
   def show = [root_path, rooms_url, new_room_path, room_messages_path, preview_room_message_path, clear_searches_url]
-  def more = [news_index_path, admin_session_path, join_path, avatar_url, health_check_path]
+  def more = [news_index_path, admin_session_path, info_admin_session_path, join_path, avatar_url, health_check_path]
   def missing = [edit_room_path, searches_path]
   def held = [Rails.cache.write_multi({}), Rails.logger.info("a"), Rails.root.join("a").exist?]
   def env = Rails.env.staging? && Rails.env.local?

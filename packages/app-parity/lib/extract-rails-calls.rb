@@ -39,9 +39,8 @@ class RouteVisitor < Prism::Visitor
     as = text_of(options["as"])
     case node.name
     when :resources, :resource then return named.each { |name| resource(node, name, as || name, options) }
-    when :namespace, :scope
-      as ||= named.first if node.name == :namespace && !options.key?("as")
-      return within(join(@prefix, as)) { visit(node.block) }
+    when :scope then return within(join(@prefix, as), @resource, @on) { visit(node.block) }
+    when :namespace then return within(join(@prefix, options.key?("as") ? as : named.first)) { visit(node.block) }
     when :collection, :member, :new then return within(@prefix, @resource, node.name) { visit(node.block) }
     when :direct then @names.concat(named.first(1))
     when :root then @names << join(@prefix, "root")
@@ -68,7 +67,7 @@ class RouteVisitor < Prism::Visitor
     return unless name.match?(/\A_?[a-z_]\w*\z/i)
 
     prefix, singular, plural = @resource
-    on = @resource && (on || @on)&.to_s
+    on = @resource && (on || @on || (:member if singular == plural))&.to_s
     @names << (on ? join(name, *("new" if on == "new"), prefix, on == "collection" ? plural : singular) : join(@prefix, name))
   end
 
@@ -210,7 +209,7 @@ class CallVisitor < Prism::Visitor
       value.is_a?(Prism::TrueNode) ? names.first : text_of(value)
     end
     labels_of(values).each do |label|
-      name = [prefix, label, suffix].compact.join("_")
+      name = [prefix, label.gsub(/[\W&&[:ascii:]]+/, "_"), suffix].compact.join("_")
       entity[:instance].push("#{name}?", "#{name}!")
       entity[:scopes].push(name, "not_#{name}")
     end
