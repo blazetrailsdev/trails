@@ -94,7 +94,6 @@
 <% contentFor("files", async () => { %>
   <ul>
     <li><%= linkToSource("app/models/user.ts") %></li>
-    <li><%= linkToSource("app/controllers/users/unlocks-controller.ts") %></li>
     <li><%= linkToSource("db/migrate/20261225000003_add_devise_modules_to_users.ts") %></li>
     <li><%= linkToSource("config/initializers/devise.ts") %></li>
     <li><%= linkToSource("config/routes.ts") %></li>
