@@ -2106,7 +2106,7 @@ class ApiExtractor
     found = target[bucket].reverse_each.find { |m| m[:name] == name }
     return entry[:alias_inherits_visibility] = true if found.nil? || found[:alias_inherits_visibility]
 
-    entry[:visibility] = found[:visibility]
+    entry.merge!(found.slice(:visibility, :docVisibility))
   end
 
   DEFINE_METHOD_NOTES = %w[define_method define_method_macro].freeze
@@ -2197,8 +2197,9 @@ class ApiExtractor
             next if m[:aliasResolved]
             tgt = by_name[m[:alias_target]]
             next unless tgt
-            if m[:alias_inherits_visibility] && m[:visibility] != tgt[:visibility]
-              m[:visibility] = tgt[:visibility]
+            inherited = tgt.slice(:visibility, :docVisibility)
+            if m[:alias_inherits_visibility] && m.slice(:visibility, :docVisibility) != inherited
+              m.merge!(inherited)
               changed = true
             end
             next unless tgt[:params]

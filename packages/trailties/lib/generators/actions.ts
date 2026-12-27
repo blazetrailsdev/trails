@@ -451,7 +451,6 @@ export function optimizeIndentation(value: unknown, amount: number = 0): string 
   return `${chomp(indent(stripHeredoc(value), amount))}\n`;
 }
 
-/** @internal */
 export const rebaseIndentation = optimizeIndentation;
 
 export function quote(value: unknown): string {

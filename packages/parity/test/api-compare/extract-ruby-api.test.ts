@@ -2022,10 +2022,15 @@ describe("Ruby extractor alias arity resolution", { timeout: RUBY_SUBPROCESS_TIM
             end
             def hidden
             end
+            alias :also_shown :shown
+        end
+        class Inheriting < Documented
+          alias :still_shown :shown
         end
       `,
     });
-    expect(r["Documented#shown"]).toMatchObject({ visibility: "private", docVisibility: "public" });
+    for (const name of ["Documented#shown", "Documented#also_shown", "Inheriting#still_shown"])
+      expect(r[name]).toMatchObject({ visibility: "private", docVisibility: "public" });
     expect(r["Documented#hidden"].docVisibility ?? null).toBeNull();
   });
 
