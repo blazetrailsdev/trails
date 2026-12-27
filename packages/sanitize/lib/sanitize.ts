@@ -17,6 +17,7 @@ import { Set } from "@blazetrails/ruby-compat/set";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 
 import { Config } from "./config.js";
 import "./config/default.js";
@@ -25,7 +26,11 @@ import "./config/basic.js";
 import "./config/relaxed.js";
 import { CSS } from "./css.js";
 import { CleanCDATA } from "./transformers/clean-cdata.js";
-import { CleanComment } from "./transformers/clean-comment.js";
+import {
+  CleanComment,
+  TEXT_CONTENT_ELEMENTS,
+  UNSAFE_COMMENT_CONTENT,
+} from "./transformers/clean-comment.js";
 import * as TransformersCSS from "./transformers/clean-css.js";
 import { CleanDoctype } from "./transformers/clean-doctype.js";
 import { CleanElement } from "./transformers/clean-element.js";
@@ -33,6 +38,11 @@ import { CleanProcessingInstruction } from "./transformers/clean-processing-inst
 import { VERSION } from "./version.js";
 
 type Removal = InstanceType<typeof CleanElement.Removal>;
+type ConfigHash = Record<string, unknown> & {
+  attributes: Record<string, Iterable<string>>;
+  elements: Iterable<string>;
+  parserOptions: Record<string, unknown>;
+};
 type Transform = (node: Node) => Removal | null;
 
 export class Sanitize {
@@ -44,8 +54,9 @@ export class Sanitize {
   }
   /** @noRailsEquivalent PERMANENT */
   static readonly Transformers = {
-    /** @noRailsEquivalent PERMANENT */
     CleanCDATA,
+    TEXT_CONTENT_ELEMENTS,
+    UNSAFE_COMMENT_CONTENT,
     CleanComment,
     CleanDoctype,
     get CleanElement(): typeof CleanElement {
@@ -83,7 +94,7 @@ export class Sanitize {
   declare clean: Sanitize["fragment"];
   declare cleanNodeBang: Sanitize["nodeBang"];
 
-  readonly config: Record<string, unknown>;
+  readonly config: ConfigHash;
 
   private readonly _transformers: unknown[];
   private readonly _transformerConfig: Record<string, unknown>;
@@ -101,24 +112,22 @@ export class Sanitize {
   }
 
   constructor(config: object = {}) {
-    this.config = Config.merge(Config.DEFAULT, config);
+    this.config = Config.merge(Config.DEFAULT, config) as ConfigHash;
 
-    this._transformers = [...rbFArray(this.config.transformers)];
+    const transformers = this.config.transformers as { call?: unknown } | null;
+    this._transformers =
+      typeof transformers?.call === "function" ? [transformers] : [...rbFArray(transformers)];
 
     this._transformers.push(new CleanElement(this.config));
     this._transformers.push(CleanComment);
 
     let scss: CSS | undefined;
-    if (isInclude(this.config.elements as Iterable<string>, "style")) {
+    if (isInclude(this.config.elements, "style")) {
       scss = new CSS(config);
       this._transformers.push(new TransformersCSS.CleanElement(scss));
     }
 
-    if (
-      Object.values(this.config.attributes as Record<string, Iterable<string>>).some((attr) =>
-        isInclude(attr, "style"),
-      )
-    ) {
+    if (Object.values(this.config.attributes).some((attr) => isInclude(attr, "style"))) {
       scss ??= new CSS(config);
       this._transformers.push(new TransformersCSS.CleanAttribute(scss));
     }
@@ -133,12 +142,7 @@ export class Sanitize {
   document(html: unknown): string {
     if (!rtest(html)) return "";
 
-    const doc = HTML5.parse(
-      this.preprocess(html),
-      null,
-      null,
-      this.config.parserOptions as Record<string, unknown>,
-    );
+    const doc = HTML5.parse(this.preprocess(html), null, null, this.config.parserOptions);
     this.nodeBang(doc);
     return this.toHtml(doc);
   }
@@ -146,11 +150,7 @@ export class Sanitize {
   fragment(html: unknown): string {
     if (!rtest(html)) return "";
 
-    const frag = HTML5.fragment(
-      this.preprocess(html),
-      null,
-      this.config.parserOptions as Record<string, unknown>,
-    );
+    const frag = HTML5.fragment(this.preprocess(html), null, this.config.parserOptions);
     this.nodeBang(frag);
     return this.toHtml(frag);
   }
@@ -159,7 +159,7 @@ export class Sanitize {
     if (!((node as unknown) instanceof XML.Node)) throw new ArgumentError();
 
     if (node instanceof XML.Document) {
-      if (!isInclude(this.config.elements as Iterable<string>, "html")) {
+      if (!isInclude(this.config.elements, "html")) {
         throw new Sanitize.Error('When sanitizing a document, "<html>" must be allowlisted.');
       }
     }
@@ -248,10 +248,13 @@ export class Sanitize {
 
   /** @internal */
   protected toHtml(node: Node): string {
-    return node.toHtml({ preserveNewline: true } as Parameters<Node["toHtml"]>[0]);
+    return node.toHtml({ preserveNewline: true });
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm if — PERMANENT
+   */
   protected transformNodeBang(node: Node, nodeAllowlist: Set<Node>): Removal | null {
     let removal: Removal | null = null;
 
@@ -263,6 +266,11 @@ export class Sanitize {
       config.nodeAllowlist = config.nodeWhitelist = nodeAllowlist;
 
       const result = rbProcCall(transformer, { ...config });
+      if (typeof (result as PromiseLike<unknown> | null)?.then === "function") {
+        throw new TypeError("a transformer must be synchronous, and this one answered a promise", {
+          cause: new Thread(() => result),
+        });
+      }
 
       if (result instanceof CleanElement.Removal) {
         removal = result;

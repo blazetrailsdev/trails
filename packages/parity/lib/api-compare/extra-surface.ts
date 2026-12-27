@@ -2770,6 +2770,8 @@ function buildPackageReport(
     if (short) for (const c of rubyConstantCandidates(short)) rubyModuleConstants.add(c);
   }
 
+  const rubyFileConstants = Object.values(rubyPkg.fileConstants ?? {}).flatMap(Object.keys);
+
   const tsDeclFileByName = new Map<string, string>();
   for (const c of [...Object.values(tsPkg.classes), ...Object.values(tsPkg.modules)]) {
     if (!c.file || c.reExportedFrom || tsDeclFileByName.has(c.name)) continue;
@@ -2933,6 +2935,11 @@ function buildPackageReport(
             rubyPkg.fileHashKeys?.[rubyFile] ?? [],
             scopedAllowed,
           );
+    for (const { name, file, synthesizedFileModule } of modules) {
+      if (file !== expectedTs || synthesizedFileModule || !rubyModuleConstants.has(name)) continue;
+      const names = scopedAllowed.get(name) ?? [];
+      scopedAllowed.set(name, new Set([...names, ...rubyFileConstants]));
+    }
     const tsNameOwners =
       scopedAllowed.size === 0
         ? undefined

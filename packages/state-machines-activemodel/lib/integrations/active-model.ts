@@ -44,7 +44,6 @@ export interface ActiveModel extends Omit<
 export class ActiveModel {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
-  /** @noRailsEquivalent PERMANENT */
   static readonly VERSION = VERSION;
 
   /** @noRailsEquivalent PERMANENT */

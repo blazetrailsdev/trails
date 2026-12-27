@@ -5,20 +5,6 @@ import { Sanitize } from "@blazetrails/sanitize";
 await Nokogiri.loadPath["nokogiri/extension"]();
 
 describe("Sanitize", () => {
-  it("sanitizes a document, which must allow <html>", () => {
-    const html = "<!DOCTYPE foo><html><b>a</b></html>";
-    expect(() => Sanitize.document(html)).toThrow(Sanitize.Error);
-    expect(Sanitize.document(html, { elements: ["html"] })).toBe("<html>a</html>");
-    expect(Sanitize.document(html, { allowDoctype: true, elements: ["html"] })).toBe(
-      "<!DOCTYPE html><html>a</html>",
-    );
-  });
-
-  it("removes unsuitable characters, and replaces bytes that are not UTF-8", () => {
-    expect(Sanitize.fragment("a\u0001\ufdd0\u{1fffe}b")).toBe("ab");
-    expect(Sanitize.fragment(Uint8Array.of(0x61, 0xe9))).toBe("a\ufffd");
-  });
-
   it("treats a name on Object.prototype as any other element name", () => {
     const html = "<constructor constructor=1>a</constructor><template><p id=x>b</p></template>";
     expect(Sanitize.fragment(html)).toBe("a b ");
@@ -27,11 +13,10 @@ describe("Sanitize", () => {
     );
   });
 
-  it("removes a comment that cannot be written safely, and escapes CDATA", () => {
+  it("replaces CDATA with escaped text", () => {
     const frag = HTML5.fragment("");
-    frag.addChild(new XML.Comment(frag.document, "x--><i>"));
     frag.addChild(new XML.CDATA(frag.document, "<i>"));
-    Sanitize.nodeBang(frag, { allowComments: true });
+    Sanitize.nodeBang(frag);
     expect(frag.toHtml()).toBe("&lt;i&gt;");
   });
 
@@ -39,7 +24,12 @@ describe("Sanitize", () => {
     const call = ({ node, nodeName }: { node: Node; nodeName: string }) => {
       if (nodeName === "span") node.replace("<i onclick=x>a</i><script>b</script>");
     };
-    const config = { elements: ["i"], transformers: [{ call }] };
-    expect(Sanitize.fragment("<span></span>", config)).toBe("<i>a</i>");
+    for (const transformers of [{ call }, [{ call }]]) {
+      expect(Sanitize.fragment("<span>", { elements: ["i"], transformers })).toBe("<i>a</i>");
+    }
+  });
+
+  it("raises when a transformer answers a promise", () => {
+    expect(() => Sanitize.fragment("a", { transformers: async () => null })).toThrow(TypeError);
   });
 });

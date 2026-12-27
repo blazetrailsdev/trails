@@ -370,7 +370,21 @@ export function attributeNodes(this: XmlNode): Attr[] {
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function namespace(this: XmlNode): Namespace | null {
-  return (_p5(this) as { ns?: Namespace | null }).ns ?? null;
+  const n = _p5(this) as {
+    tagName?: string;
+    namespaceURI?: string;
+    ns?: Namespace | null;
+  };
+  if (n.ns !== undefined) return n.ns;
+  if (n.namespaceURI === undefined || n.namespaceURI === "" || n.namespaceURI === _HTML_NS)
+    return null;
+  const colon = n.tagName?.indexOf(":") ?? -1;
+  const prefix = colon > 0 ? n.tagName!.slice(0, colon) : null;
+  const declared = this.namespaceScopes.find(
+    (ns) => ns.prefix === prefix && ns.href === n.namespaceURI,
+  );
+  if (declared !== undefined) return declared;
+  return null;
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -445,10 +459,12 @@ export function addChildNode(this: XmlNode, node: XmlNode): void {
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function addNextSiblingNode(this: XmlNode, node: XmlNode): void {
   defaultTreeAdapter.detachNode(_p5(node));
-  const parent = _p5(this).parentNode as Parse5Parent;
-  const next = _nextSibling(_p5(this));
-  if (next === null) defaultTreeAdapter.appendChild(parent, _p5(node));
-  else defaultTreeAdapter.insertBefore(parent, _p5(node), next);
+  if (_nextSibling(_p5(this)) === null) return addChildNode.call(this.parent!, node);
+  defaultTreeAdapter.insertBefore(
+    _p5(this).parentNode as Parse5Parent,
+    _p5(node),
+    _nextSibling(_p5(this)) as Parse5Node,
+  );
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */

@@ -18,7 +18,7 @@ Sanitize.document(html, Sanitize.Config.RELAXED);
 Nokogiri node in place. A transformer is a function, or an object with a `call`
 method, that takes `{ config, isAllowlisted, node, nodeName, nodeAllowlist }`. It
 may return `{ nodeAllowlist: [node] }`. Transformers are synchronous, as in the
-gem: a promise one returns is ignored.
+gem: one that returns a promise raises a `TypeError`.
 
 ```ts
 const config = Sanitize.Config.merge(Sanitize.Config.BASIC, {

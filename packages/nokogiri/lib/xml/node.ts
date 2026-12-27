@@ -967,7 +967,9 @@ export class Node {
     return encode(forceEncoding(io.string(), encoding), Encoding.UTF_8) as string;
   }
 
-  toHtml(options: { saveWith?: number; encoding?: string | null } = {}): string {
+  toHtml(
+    options: { preserveNewline?: boolean; saveWith?: number; encoding?: string | null } = {},
+  ): string {
     return this.toFormat(SaveOptions.DEFAULT_HTML, options);
   }
 
