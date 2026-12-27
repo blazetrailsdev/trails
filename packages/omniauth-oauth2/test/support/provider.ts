@@ -24,13 +24,14 @@ export interface Provider {
   token: ProviderResponse;
   authorization: string;
   userInfo: Record<string, ProviderResponse>;
+  unauthenticated: Record<string, ProviderResponse>;
   requests: ProviderRequest[];
   requestsTo(path: string): ProviderRequest[];
   close(): Promise<void>;
 }
 
 export type ProviderOptions = Partial<
-  Pick<Provider, "tokenPath" | "token" | "authorization" | "userInfo">
+  Pick<Provider, "tokenPath" | "token" | "authorization" | "userInfo" | "unauthenticated">
 >;
 
 export function useProvider(options: ProviderOptions = {}): Provider {
@@ -42,6 +43,7 @@ export function useProvider(options: ProviderOptions = {}): Provider {
     authorization: "Bearer tok",
     ...options,
     userInfo: { ...options.userInfo },
+    unauthenticated: { ...options.unauthenticated },
     requests: [],
   });
 
@@ -58,6 +60,8 @@ export function useProvider(options: ProviderOptions = {}): Provider {
   const respond = (request: ProviderRequest): ProviderReply => {
     let response: ProviderResponse | undefined;
     if (request.path === provider.tokenPath) response = provider.token;
+    else if (Object.hasOwn(provider.unauthenticated, request.path))
+      response = provider.unauthenticated[request.path];
     else if (request.headers.authorization !== provider.authorization)
       return { status: 401, body: "" };
     else if (Object.hasOwn(provider.userInfo, request.path))

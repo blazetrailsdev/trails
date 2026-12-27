@@ -860,6 +860,20 @@
         "omniauth-gitlab@v4.2.0"
       ]
     },
+    "@blazetrails/omniauth-google-oauth2": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date",
+        "@blazetrails/jwt",
+        "@blazetrails/oauth2",
+        "@blazetrails/omniauth",
+        "@blazetrails/omniauth-oauth2",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "omniauth-google-oauth2@v1.2.3"
+      ]
+    },
     "@blazetrails/omniauth-oauth2": {
       "license": "MIT",
       "dependencies": [

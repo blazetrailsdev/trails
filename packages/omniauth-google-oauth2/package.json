@@ -1,0 +1,64 @@
+{
+  "name": "@blazetrails/omniauth-google-oauth2",
+  "version": "0.1.0-alpha0.19",
+  "description": "Google sign-in strategy for OmniAuth, mirroring Ruby's omniauth-google-oauth2",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/omniauth-google-oauth2"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/omniauth-google-oauth2#readme",
+  "type": "module",
+  "main": "dist/omniauth-google-oauth2.js",
+  "types": "dist/omniauth-google-oauth2.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/omniauth-google-oauth2.d.ts",
+      "default": "./dist/omniauth-google-oauth2.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/jwt": "workspace:*",
+    "@blazetrails/oauth2": "workspace:*",
+    "@blazetrails/omniauth": "workspace:*",
+    "@blazetrails/omniauth-oauth2": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/rack-session": "workspace:*",
+    "@blazetrails/rack-test": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "omniauth-google-oauth2",
+      "ref": "v1.2.3",
+      "sha": "c2fa91f53806725f3afd459b6e58e3020f1e3a0a"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

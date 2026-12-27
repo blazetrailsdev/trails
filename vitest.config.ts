@@ -417,6 +417,8 @@ const alias = {
   "@blazetrails/hashie/": path.resolve(__dirname, "packages/hashie/lib") + "/",
   "@blazetrails/oauth2/": path.resolve(__dirname, "packages/oauth2/lib") + "/",
   "@blazetrails/omniauth-gitlab/": path.resolve(__dirname, "packages/omniauth-gitlab/lib") + "/",
+  "@blazetrails/omniauth-google-oauth2/":
+    path.resolve(__dirname, "packages/omniauth-google-oauth2/lib") + "/",
   "@blazetrails/omniauth-oauth2/": path.resolve(__dirname, "packages/omniauth-oauth2/lib") + "/",
   "@blazetrails/omniauth-facebook/":
     path.resolve(__dirname, "packages/omniauth-facebook/lib") + "/",
@@ -810,6 +812,13 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/omniauth-gitlab/lib/omniauth-gitlab.ts"),
   },
   {
+    find: /^@blazetrails\/omniauth-google-oauth2$/,
+    replacement: path.resolve(
+      __dirname,
+      "packages/omniauth-google-oauth2/lib/omniauth-google-oauth2.ts",
+    ),
+  },
+  {
     find: /^@blazetrails\/omniauth-oauth2$/,
     replacement: path.resolve(__dirname, "packages/omniauth-oauth2/lib/omniauth-oauth2.ts"),
   },
@@ -1097,6 +1106,7 @@ const RUNTIME_PACKAGES = [
   "omniauth-facebook",
   "omniauth-github",
   "omniauth-gitlab",
+  "omniauth-google-oauth2",
   "omniauth-oauth2",
   "omniauth-openid",
   "omniauth-rails-csrf-protection",

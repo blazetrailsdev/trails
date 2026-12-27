@@ -85,6 +85,10 @@
   "omniauth-facebook": { "package": "@blazetrails/omniauth-facebook", "version": "11.0.0" },
   "omniauth-github": { "package": "@blazetrails/omniauth-github", "version": "2.0.1" },
   "omniauth-gitlab": { "package": "@blazetrails/omniauth-gitlab", "version": "4.2.0" },
+  "omniauth-google-oauth2": {
+    "package": "@blazetrails/omniauth-google-oauth2",
+    "version": "1.2.3"
+  },
   "omniauth-oauth2": { "package": "@blazetrails/omniauth-oauth2", "version": "1.10.2" },
   "omniauth-openid": { "package": "@blazetrails/omniauth-openid", "version": "2.0.2" },
   "omniauth-rails_csrf_protection": {

@@ -994,6 +994,7 @@ jobs:
           packages/omniauth-rails-csrf-protection
           packages/omniauth-openid
           packages/omniauth-gitlab
+          packages/omniauth-google-oauth2
           packages/omniauth-oauth2
           packages/omniauth-facebook
           packages/omniauth-github
@@ -1388,6 +1389,7 @@ jobs:
           packages/omniauth-rails-csrf-protection
           packages/omniauth-openid
           packages/omniauth-gitlab
+          packages/omniauth-google-oauth2
           packages/omniauth-oauth2
           packages/omniauth-facebook
           packages/omniauth-github
