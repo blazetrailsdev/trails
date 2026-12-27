@@ -120,12 +120,13 @@ export const ECOSYSTEMS: readonly {
   },
   {
     title: "Everyday app gems",
-    body: "Pagination, authorization, feature flags, push notifications and QR codes.",
+    body: "Pagination, authorization, soft deletes, feature flags, push notifications and QR codes.",
     packages: [
       "pagy",
       "kaminari",
       "geared-pagination",
       "pundit",
+      "discard",
       "flipper",
       "web-push",
       "rqrcode",
