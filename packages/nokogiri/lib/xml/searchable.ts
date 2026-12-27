@@ -131,8 +131,8 @@ export function cssRulesToXpath(
   return rules.map((rule) => this.xpathQueryFromCssRule(rule, ns));
 }
 
-/** @perf 50x — PERMANENT */
-const joinedPaths = new WeakMap<string[], string>();
+/** @perf 12x — PERMANENT */
+const joinedPaths = new WeakMap<string[], { paths: string[][]; joined: string }>();
 
 /** @internal */
 export function xpathQueryFromCssRule(
@@ -151,9 +151,12 @@ export function xpathQueryFromCssRule(
     });
     return xpathFor(String(rule), { visitor });
   });
-  let joined = joinedPaths.get(paths.at(-1)!);
-  if (joined === undefined) joinedPaths.set(paths.at(-1)!, (joined = aryJoin(paths, " | ")));
-  return joined;
+  const last = paths.at(-1)!;
+  let cached = joinedPaths.get(last);
+  if (cached?.paths.length !== paths.length || cached.paths.some((path, i) => path !== paths[i])) {
+    joinedPaths.set(last, (cached = { paths, joined: aryJoin(paths, " | ") }));
+  }
+  return cached.joined;
 }
 
 /** @internal */

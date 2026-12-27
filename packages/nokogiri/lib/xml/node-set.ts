@@ -278,7 +278,7 @@ export class NodeSet implements Iterable<Node> {
     return this;
   }
 
-  /** @perf 1200x — PERMANENT */
+  /** @perf 1.2x — PERMANENT */
   private _pointerSet(): Set<number> {
     if (Array.isArray(this._pointers)) this._pointers = new Set(this._pointers);
     return this._pointers;

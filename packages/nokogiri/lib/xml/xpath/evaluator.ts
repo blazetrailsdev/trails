@@ -690,6 +690,7 @@ class Evaluator<N> {
     return result;
   }
 
+  /** @perf 1.1x — PERMANENT */
   private unique(nodes: N[]): N[] {
     if (nodes.length < 2) return nodes;
     const seen = new Set<unknown>();
