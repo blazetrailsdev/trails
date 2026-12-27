@@ -47,7 +47,7 @@ class RouteVisitor < Prism::Visitor
     case node.name
     when :concern then return @concerns[named.first] = node.block
     when :concerns then visit_all(@concerns.values_at(*named))
-    when :resources, :resource then return nested { named.each { |name| resource(node, as || name, options, shallow) } }
+    when :resources, :resource then return nested { named.each { |name| scope(nil, nil, shallow, options.except("only", "except")) { resource(node, as || name, options) } } }
     when :shallow then return within(shallow: true) { visit(node.block) }
     when :scope then return scope(as, @scope[:nested] ? nil : as, shallow, options) { visit(node.block) }
     when :namespace
@@ -69,14 +69,16 @@ class RouteVisitor < Prism::Visitor
 
   def scope(as, shallow_as, shallow, options, &)
     shallow_as = text_of(options["shallow_prefix"]) if options["shallow_prefix"]
-    within(shallow:, as: join(@scope[:as], as), shallow_prefix: join(@scope[:shallow_prefix], shallow_as), &)
+    within(shallow:, as: join(@scope[:as], as), shallow_prefix: join(@scope[:shallow_prefix], shallow_as), actions: actions_of(options), &)
   end
 
-  def resource(node, name, options, shallow)
+  def actions_of(options) = options.slice("only", "except").then { |actions| actions.empty? ? @scope[:actions] : actions }
+
+  def resource(node, name, options)
+    only, except = actions_of(options)&.values_at("only", "except")
     singular, plural = node.name == :resource ? [name, name] : ["<#{name}>", "[#{name}]"]
-    actions = options["only"] ? list_of(options["only"]) : ACTIONS
-    actions -= list_of(options["except"]) if options["except"]
-    within(shallow:, resource: [singular, plural], on: nil, nested: false, depth: @scope[:depth] + (shallow ? 1 : 0)) do
+    actions = (only ? list_of(only) : ACTIONS) - (except ? list_of(except) : [])
+    within(resource: [singular, plural], on: nil, nested: false, depth: @scope[:depth] + (@scope[:shallow] ? 1 : 0)) do
       { "collection" => %w[index create], "new" => %w[new], "member" => %w[show update destroy edit] }.each { |level, names| (names & actions).each { |action| route(action, level, true) } }
       visit_all([*@concerns.values_at(*(list_of(options["concerns"]) if options["concerns"])), node.block])
     end
@@ -352,7 +354,6 @@ end
 
 files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, source|
   next [file, RouteVisitor.new(JSON.parse(source)).names] if ARGV.first == "routes"
-
   visitor = CallVisitor.new
   root = Prism.parse(file.end_with?(".erb") ? ruby_of(source) : source).value
   root.accept(visitor)

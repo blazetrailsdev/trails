@@ -1365,21 +1365,21 @@ end`,
 
   it("knows route helpers and what Rails holds", async () => {
     const known =
-      "home rooms new_room preview_room_message clear_searches news_index info_admin_session join avatar health_check book_pages page move_page shelves_root x_admin_shelf y_admin_shelves admin_shelf_boxes admin_drawn new_admin_pen issue_closure outer_inner_deeps sec_lot";
-    const unknown = "book_page closure destroy_page drawn edit_room root searches shelf_root";
+      "home rooms new_room preview_room_message clear_searches news_index info_admin_session join avatar health_check book_pages page move_page shelves_root x_admin_shelf y_admin_shelves admin_shelf_boxes admin_drawn new_admin_pen issue_closure outer_inner_deeps sec_lot low_cot beds";
+    const unknown =
+      "bed book_page closure destroy_page drawn edit_room new_bed root searches shelf_root";
     const paths = (names: string) => names.replace(/\w+/g, "$&_path,");
     const { controllers } = await readinessOf({
       "rails/config/routes.rb": `Rails.application.routes.draw do
   root "rooms#index", as: :home
   resources(:rooms, except: :edit) { scope(module: "rooms") { resources(:messages, only: :index) { get :preview, on: :member } } }
-  resources(:searches, only: []) { collection { delete :clear } }
-  namespace(:admin) { resource(:session, only: :show) { get :info }; draw :pens }
+  resources(:searches, only: []) { collection { delete :clear } }; namespace(:admin) { resource(:session, only: :show) { get :info }; draw :pens }
   get "join/:code", to: "a#b", as: :join; get "health-check" => "a#c"; resources :news
   direct(:avatar) { |user| route_for :user, user }
   concern(:closable) { resource :closure }; resources :issues, concerns: :closable
-  resources(:books, shallow: true) { resources(:pages) { member { delete :destroy; post :move } } }
+  scope(only: :index) { resources :beds }; resources(:books, shallow: true) { resources(:pages) { member { delete :destroy; post :move } } }
   resources(:outers) { resources(:inners) { shallow { resources :deeps } } }
-  namespace(:deep, shallow_prefix: :sec) { shallow { draw :lots } }
+  namespace(:deep, shallow_prefix: :sec) { shallow { draw :lots } }; resources :cots, shallow: true, shallow_prefix: :low
   resources(:shelves) { root "a#d"; scope(as: :admin) { get :x, on: :member; get :y, on: :collection; resources :boxes } }
 end`,
       "rails/config/routes/lots.rb": "resources :lots",
@@ -1387,8 +1387,7 @@ end`,
       "rails/app/controllers/rooms_controller.rb": `class RoomsController < ActionController::Base
   def show = [${paths(known)}]
   def missing = [${paths(unknown)}]
-  def held = [Rails.cache.write_multi({}), Rails.logger.info("a"), Rails.root.join("a").exist?]
-  def env = Rails.env.staging? && Rails.env.local?
+  def held = [Rails.cache.write_multi({}), Rails.logger.info("a"), Rails.root.join("a").exist?, Rails.env.staging?, Rails.env.local?]
 end`,
     });
     expect(named(controllers, "unported")).toEqual(["ActiveSupport::Cache::Store#write_multi: 1"]);
