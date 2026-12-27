@@ -1595,6 +1595,19 @@ describe("compareCallArgs function-form Hash#stringify_keys", () => {
   });
 });
 
+describe("compareCallArgs function-form Hash#compact", () => {
+  const ruby = { ...site("compact", []), recv: "id:options" };
+
+  it("aligns the receiver of activesupport's compact export", () => {
+    const ts = { ...site("compact", ["id:options"]), activeSupport: "compact" };
+    expect(compareCallArgs(ruby, ts).verdict).toBe("match");
+  });
+
+  it("does not align a bare compact that is not the export", () => {
+    expect(compareCallArgs(ruby, site("compact", ["id:options"])).verdict).toBe("mismatch");
+  });
+});
+
 describe("compareCallArgs function-form Hash#merge", () => {
   const ruby = { ...site("merge", ["call:conditional_options"]), recv: "call:as_options" };
 

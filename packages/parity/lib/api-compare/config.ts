@@ -192,6 +192,7 @@ export const APP_PACKAGE_ROOTS: Record<string, string> = {
 
 /** A gem an example app ships beside it, under `examples/<app>/packages/<dir>`. */
 export const APP_GEM_ROOTS: Record<string, string> = {
+  kredis: "examples/chat/packages/kredis",
   "platform-agent": "examples/chat/packages/platform-agent",
   surfguard: "examples/chat/packages/surfguard",
 };

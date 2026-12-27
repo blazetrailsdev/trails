@@ -766,6 +766,16 @@ jobs:
     if: fromJSON(needs.plan.outputs.lanes)['chat-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    services:
+      redis:
+        image: mirror.gcr.io/library/redis:8.12
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -781,7 +791,9 @@ jobs:
         env:
           CI: "1"
         run: pnpm test
-      - run: pnpm vitest run examples/chat/packages
+      - run: pnpm vitest run --no-file-parallelism examples/chat/packages
+        env:
+          REDIS_URL: redis://127.0.0.1:6379/0
 
   chat-system-tests:
     name: Chat System Tests
@@ -1014,6 +1026,7 @@ jobs:
           packages/addressable
           packages/app-parity
           examples/chat/packages/platform-agent
+          examples/chat/packages/kredis
           packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
@@ -1409,6 +1422,7 @@ jobs:
           packages/addressable
           packages/app-parity
           examples/chat/packages/platform-agent
+          examples/chat/packages/kredis
           packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode

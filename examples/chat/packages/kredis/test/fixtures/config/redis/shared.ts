@@ -1,0 +1,3 @@
+export default {
+  test: { url: "redis://127.0.0.1:6379/4", timeout: 1 },
+};

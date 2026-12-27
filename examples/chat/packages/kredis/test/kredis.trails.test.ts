@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { include, Notifications, type Extended } from "@blazetrails/activesupport";
+import { Attributes, Kredis } from "../lib/kredis.js";
+import type { Scalar } from "../lib/types/scalar.js";
+import "./test-helper.js";
+
+describe("Kredis over Redis", () => {
+  it("keeps each concurrent multi on its own pipeline", async () => {
+    const left = await Kredis.uniqueList("left");
+    const right = await Kredis.uniqueList("right");
+
+    await Promise.all([
+      ...Array.from({ length: 5 }, (_, i) => left.append([`l${i}`])),
+      ...Array.from({ length: 5 }, (_, i) => right.append([`r${i}`])),
+    ]);
+
+    expect((await left.elements()).sort()).toEqual(["l0", "l1", "l2", "l3", "l4"]);
+    expect((await right.elements()).sort()).toEqual(["r0", "r1", "r2", "r3", "r4"]);
+  });
+
+  it("does not leave the pipeline set when the multi block raises", async () => {
+    const proxy = await Kredis.proxy("something");
+
+    await expect(
+      proxy.multi(() => {
+        throw new Error("boom");
+      }),
+    ).rejects.toThrow("boom");
+
+    await proxy.set("one");
+    expect(await proxy.get()).toEqual("one");
+  });
+
+  it("answers plain readers through the after_change proxy", async () => {
+    const names = await Kredis.list("names", { typed: "integer", afterChange: () => {} });
+
+    expect(names.typed).toEqual("integer");
+    expect(names.key).toEqual("kredis-test:names");
+  });
+
+  it("runs after_change only for a changing operation", async () => {
+    let calls = 0;
+    const names = await Kredis.list("names", { afterChange: () => (calls += 1) });
+
+    await names.elements();
+    expect(calls).toEqual(0);
+    await names.append("david");
+    expect(calls).toEqual(1);
+  });
+
+  it("instruments each command with its key and arguments", async () => {
+    const messages: unknown[] = [];
+    const subscriber = Notifications.subscribe("proxy.kredis", (event: { payload: unknown }) => {
+      messages.push((event.payload as { message: string }).message);
+    });
+    try {
+      await (await Kredis.proxy("mykey")).set("one");
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
+
+    expect(messages).toEqual(['SET kredis-test:mykey ["one"] ']);
+  });
+
+  it("memoizes an attribute per record", async () => {
+    class Person {
+      static {
+        include(this, Attributes);
+        Object.defineProperty(this, "name", { value: "Person" });
+        (this as unknown as Extended<typeof Attributes.ClassMethods>).kredisString("address");
+      }
+      declare address: () => Promise<Scalar>;
+      id = 1;
+    }
+    const person = new Person();
+
+    expect(await person.address()).toBe(await person.address());
+    expect(await new Person().address()).not.toBe(await person.address());
+  });
+});

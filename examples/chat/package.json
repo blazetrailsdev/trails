@@ -43,6 +43,7 @@
     "@blazetrails/image-processing": "workspace:*",
     "@blazetrails/jbuilder": "workspace:*",
     "@blazetrails/jwt": "workspace:*",
+    "@blazetrails/kredis": "workspace:*",
     "@blazetrails/lexxy": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/platform-agent": "workspace:*",

@@ -71,6 +71,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   arel: { root: "Arel", siblings: true },
   "did-you-mean": { root: "DidYouMean", siblings: true },
   discard: { root: "Discard", siblings: true },
+  kredis: { root: "Kredis" },
   "et-orbi": { root: "EtOrbi" },
   bcrypt: { root: "BCrypt", siblings: true },
   builder: { root: "Builder", siblings: true },

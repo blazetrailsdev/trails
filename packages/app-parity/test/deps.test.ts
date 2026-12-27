@@ -134,12 +134,13 @@ describe("deps", () => {
     const rows = await compareGems(CAMPFIRE);
     const status = Object.fromEntries(rows.map((r) => [r.gem, r.status]));
     const ported =
-      "addressable geared_pagination jwt web-push rails_autolink useragent platform_agent surfguard lexxy rqrcode jbuilder";
+      "addressable geared_pagination jwt web-push rails_autolink useragent platform_agent surfguard lexxy rqrcode jbuilder kredis";
     for (const gem of ported.split(" ")) {
       expect([gem, status[gem]]).toEqual([gem, "ported"]);
     }
-    expect(rows.filter((r) => r.status === "no port").map((r) => r.gem)).toEqual(["kredis"]);
+    expect(rows.filter((r) => r.status === "no port")).toEqual([]);
     expect(rows.filter((r) => r.unpublished).map((r) => r.gem)).toEqual([
+      "kredis",
       "platform_agent",
       "surfguard",
     ]);
