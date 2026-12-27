@@ -125,7 +125,7 @@ describe.runIf(hasRuby)("gem init", () => {
     expect(JSON.parse(await read("vendor/sources.lock.json"))).toEqual({
       sources: { chronic: pin },
     });
-    expect(existsSync(at("vendor/chronic/0.10.2/lib/chronic.rb"))).toBe(true);
+    expect(existsSync(at(`vendor/chronic/${pin.ref}/lib/chronic.rb`))).toBe(true);
     expect(JSON.parse(await read("packages/chronic/package.json"))).toMatchObject({
       name: "chronic",
       exports: { ".": "./lib/chronic.ts" },
@@ -141,7 +141,7 @@ describe.runIf(hasRuby)("gem init", () => {
           name: "chronic",
           tsRoot: "packages/chronic/lib",
           testRoot: "packages/chronic/test/",
-          rubyRoot: "vendor/chronic/0.10.2/lib",
+          rubyRoot: `vendor/chronic/${pin.ref}/lib`,
         },
       ],
     });
