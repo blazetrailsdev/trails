@@ -2726,7 +2726,7 @@ function moduleSingletonMembers(
   const file = fileOf(call);
   const declFile = fileOf(decl);
   const moduleInfo = info.modules[`${declFile}:${decl.name.text}`];
-  if (file === declFile) return moduleInfo ? { members: moduleInfo.classMethods, file } : null;
+  if (moduleInfo && file === declFile) return { members: moduleInfo.classMethods, file };
   if (declFile.startsWith("../") || !(moduleInfo || isObjectLiteralConst(decl))) return null;
   return { members: ((info.fileFunctions ??= {})[file] ??= []), file };
 }
@@ -2796,7 +2796,7 @@ function extractDefinePropertyDirect(
       : null;
   if (seat) {
     const { members, file } = seat;
-    if (members.some((m) => m.name === propNameExpr.text)) return;
+    if (members.some((m) => m.name === propNameExpr.text && !m.internal)) return;
     members.push({
       name: propNameExpr.text,
       visibility: "public",

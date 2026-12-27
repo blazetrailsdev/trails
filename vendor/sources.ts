@@ -58,6 +58,7 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "activemodel",
         libPath: "activemodel/lib/active_model",
         railtiePaths: ["activemodel/lib/./active_model/railtie.rb"],
+        libEntryFile: "activemodel/lib/active_model.rb",
         testPath: "activemodel/test/cases",
       },
       {

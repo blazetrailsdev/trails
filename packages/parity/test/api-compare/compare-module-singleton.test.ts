@@ -18,7 +18,10 @@ import { extractFromProgram } from "../../lib/api-compare/extract-ts-api.js";
 const PKG = "connection-pool";
 const argv = process.argv;
 
-function missing(files: Record<string, string>): Record<string, string[]> {
+function missing(
+  files: Record<string, string>,
+  reportFile = "api-comparison.json",
+): Record<string, string[]> {
   const src = path.join(output.dir, "src");
   fs.mkdirSync(src);
   for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(src, name), text);
@@ -56,9 +59,7 @@ function missing(files: Record<string, string>): Record<string, string[]> {
   });
   write("ts-api.json", { [PKG]: extractFromProgram(program, src) });
   main();
-  const report = JSON.parse(
-    fs.readFileSync(path.join(output.dir, "api-comparison.json"), "utf-8"),
-  ) as {
+  const report = JSON.parse(fs.readFileSync(path.join(output.dir, reportFile), "utf-8")) as {
     results: { files: { rubyFile: string; missingMethods: { rubyName: string }[] }[] }[];
   };
   return Object.fromEntries(
@@ -104,6 +105,34 @@ describe("compare.ts over a module reopened in a second file", () => {
         "widget-extras.ts": extras,
       })["widget_extras.rb"],
     ).toEqual([]);
+  });
+
+  it("credits a singleton of an empty module defined in the module's own file", () => {
+    expect(missing({ "widget.ts": widget("{}"), "widget-extras.ts": extras })).toEqual({
+      "widget.rb": [],
+      "widget_extras.rb": [],
+    });
+  });
+
+  it("credits a singleton that shares its name with a helper its file does not export", () => {
+    process.argv.push("--public-only");
+    expect(
+      missing(
+        {
+          "widget.ts": widget("{ isShiny() {} }"),
+          "widget-extras.ts": `
+          import { Widget } from "./widget.js";
+          function polishAll(this: unknown): void {}
+          Object.defineProperty(Widget, "polishAll", {
+            value: function (this: unknown): void {
+              polishAll.call(this);
+            },
+          });
+        `,
+        },
+        "api-comparison-public-only.json",
+      ),
+    ).toEqual({ "widget.rb": [], "widget_extras.rb": [] });
   });
 
   it("reports a singleton that is declared and never defined as missing", () => {
