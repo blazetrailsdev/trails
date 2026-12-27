@@ -191,9 +191,8 @@ export class Resolver {
         const [, prefix, path] = /^(.*)draw\((.+)\)$/.exec(name) ?? [];
         return path === undefined ? [name] : drawn(`config/routes/${path}.rb`, prefix);
       });
-    const isInflected = names.inflector !== UNINFLECTED;
     for (const route of drawn("config/routes.rb", "")) {
-      if (!isInflected && /\W/.test(route)) continue;
+      if (names.inflector === UNINFLECTED && /\W/.test(route)) continue;
       const singular = route.replace(/<(\w+)>/g, (_, word: string) => singularize(word));
       const name = singular.replace(/\[(\w+)\]/g, (_, word: string) =>
         singularize(word) === word ? `${word}_index` : word,

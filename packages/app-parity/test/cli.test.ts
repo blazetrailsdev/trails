@@ -1333,7 +1333,7 @@ end`,
       "rails/app/models/room.rb": "class Room < ActiveRecord::Base\n  has_many :messages\nend",
       "rails/app/models/message.rb": "class Message < ActiveRecord::Base\nend",
       "rails/app/models/current.rb":
-        "class Current < ActiveSupport::CurrentAttributes\n  def room = Room.first\nend",
+        "class Current < ActiveSupport::CurrentAttributes; def room = Room.first; end",
       "rails/app/controllers/rooms_controller.rb": `class RoomsController < ActionController::Base
   def show = (room = Room.first; room.messages.load_async; @room.messages.load_async)
   def current = Current.room.messages.load_async
@@ -1475,9 +1475,8 @@ it.runIf(existsSync(RAILS_MANIFEST))("ships the manifest of the vendored Rails",
   expect(shipped.entities["ActiveRecord::QueryMethods"].instance.where[1]).toBe("ported");
 });
 
-const NAME = "runs installed, with no vendored Rails and no network";
 const isBuilt = existsSync(path.join(PACKAGE, "../ruby-compat/dist/file.js"));
-it.runIf(hasRuby && isBuilt)(NAME, { timeout: 60_000 }, async () => {
+it.runIf(hasRuby && isBuilt)("runs installed, offline", { timeout: 60_000 }, async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "app-parity-installed-"));
   try {
     const modules = path.join(dir, "node_modules");

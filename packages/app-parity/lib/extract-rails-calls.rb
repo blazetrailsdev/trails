@@ -251,8 +251,7 @@ class CallVisitor < Prism::Visitor
   def with_writes(node)
     saved = [@locals, @ivars]
     @locals, ivars = writes_of(node)
-    outer = @ivars.transform_values { |values| values.map { |value| value unless value.is_a?(Prism::LocalVariableReadNode) } }
-    @ivars = outer.merge(ivars)
+    @ivars = @ivars.transform_values { |values| values.map { |value| value unless value.is_a?(Prism::LocalVariableReadNode) } }.merge(ivars)
     yield
   ensure
     @locals, @ivars = saved
