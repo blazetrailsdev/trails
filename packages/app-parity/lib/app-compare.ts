@@ -12,7 +12,7 @@ import type { App } from "./load-config.js";
 import { compareModels } from "./models.js";
 import { ParityError } from "./parity-error.js";
 import { readReadiness, readinessLines } from "./readiness.js";
-import type { CallFile, RailsManifest, Readiness } from "./readiness.js";
+import type { CallFile, Names, RailsManifest, Readiness } from "./readiness.js";
 import {
   buildReport,
   drilldown,
@@ -24,9 +24,9 @@ import {
   unusedLines,
   type LevelReport,
 } from "./report.js";
-import { compareSchema, type RubySchema } from "./schema.js";
+import { UNINFLECTED, compareSchema, schemaItems, type RubySchema } from "./schema.js";
 import { compareSettings, type RubySetting } from "./settings.js";
-import { Dir, File, Open3, globFiles } from "./sibling.js";
+import { Dir, File, Open3, globFiles, loadActiveSupport } from "./sibling.js";
 import { extractTestsFromSource } from "./test-compare/extract-ts-core.js";
 import { normalize } from "./test-compare/normalize.js";
 import { compareTemplates } from "./views.js";
@@ -389,11 +389,32 @@ async function readManifest({ manifest }: App): Promise<RailsManifest | undefine
   return JSON.parse(await File.readAsync(manifest)) as RailsManifest;
 }
 
-async function compareReadiness(
-  { rubyRoot, levels }: App,
-  rails: RailsManifest,
+export async function requireManifest(app: App): Promise<RailsManifest> {
+  const rails = await readManifest(app);
+  if (rails) return rails;
+  throw new ParityError(`no Rails manifest at ${app.manifest ?? "the unset readiness.manifest"}`);
+}
+
+export async function openCache(app: App): Promise<ExtractCache> {
+  const versions = await runRuby("ruby", "print RUBY_DESCRIPTION, Prism::VERSION", []);
+  return ExtractCache.open(app, versions);
+}
+
+export async function namesOf(rubyFiles: Readonly<Record<string, RubyFile>>): Promise<Names> {
+  const columns: Record<string, Set<string>> = {};
+  for (const { schema } of Object.values(rubyFiles)) {
+    for (const { name } of schema ? schemaItems(schema, UNINFLECTED) : []) {
+      const [, table, column] = /^(\w+)\.(\w+)$/.exec(name) ?? [];
+      if (table !== undefined) (columns[table] ??= new Set(["id"])).add(column);
+    }
+  }
+  return { columns, inflector: await loadActiveSupport().catch(() => UNINFLECTED) };
+}
+
+export async function readCalls(
+  { rubyRoot }: App,
   cache: ExtractCache,
-): Promise<Readiness> {
+): Promise<Record<string, CallFile>> {
   const glob = "{app/**/*.{rb,erb,jbuilder,builder,ruby},{lib,test,config}/**/*.rb}";
   const files = (await Dir.globAsync(glob, 0, { base: rubyRoot })).sort();
   const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
@@ -401,8 +422,7 @@ async function compareReadiness(
   const parse = async (missed: Record<string, string>): Promise<Record<string, CallFile>> =>
     JSON.parse(await runRuby("ruby", "load ARGV.shift", [script], JSON.stringify(missed)));
   const byFile = Object.fromEntries(files.map((f, i) => [f, sources[i]]));
-  const calls = await cache.fetch("calls", byFile, parse);
-  return readReadiness(levels, rails, calls);
+  return cache.fetch("calls", byFile, parse);
 }
 
 async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {
@@ -498,20 +518,18 @@ export async function main(app: App, args: string[]): Promise<number> {
   let readiness: Readiness | undefined;
   const results: FileResult[] = [];
   if (isRubyRead) {
-    const rails = await readManifest(app);
-    if (isReadinessRun && !rails) {
-      const file = app.manifest ?? "the unset readiness.manifest";
-      throw new ParityError(`no Rails manifest at ${file}`);
-    }
-    const versions = await runRuby("ruby", "print RUBY_DESCRIPTION, Prism::VERSION", []);
-    const cache = await ExtractCache.open(app, versions);
+    const rails = isReadinessRun ? await requireManifest(app) : await readManifest(app);
+    const cache = await openCache(app);
     const rubyFiles = await extractRuby(app, cache);
     results.push(...(await compareApp(app, rubyFiles, cache)), ...(await compareTemplates(app)));
     linkMailerViews(results);
     results.push(...(await compareSettings(app, rubyFiles, cache, rails?.entities)));
     if (surfaces.includes("models")) results.push(...(await compareModels(app, rubyFiles, cache)));
     if (surfaces.includes("schema")) results.push(...(await compareSchema(app, rubyFiles, cache)));
-    if (isReadinessRun) readiness = await compareReadiness(app, rails!, cache);
+    if (isReadinessRun) {
+      const calls = await readCalls(app, cache);
+      readiness = readReadiness(levels, rails!, calls, await namesOf(rubyFiles));
+    }
     await cache.save();
   }
   const isGemsRun = surfaces.includes("deps") && (only === undefined || only === "gems");

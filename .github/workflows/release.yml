@@ -39,6 +39,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.3"
       - run: pnpm install --frozen-lockfile
       - name: Set the rc version
         id: rc
@@ -52,7 +55,9 @@ jobs:
         if: github.ref_type == 'tag'
         run: scripts/release/apply-tag-version.sh "${GITHUB_REF_NAME#v}"
       - run: pnpm build
-      - run: pnpm vitest run scripts/package-publish-shape.test.ts
+      - name: Build the Rails manifest app-parity ships
+        run: pnpm vendor:fetch && pnpm parity:api && pnpm parity:app --manifest
+      - run: pnpm vitest run scripts/package-publish-shape.test.ts packages/app-parity/test/rails-manifest.test.ts
       - name: Pack every public package
         run: |
           set -euo pipefail

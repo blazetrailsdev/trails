@@ -171,7 +171,11 @@ export const NOT_EXERCISED: {
   },
   {
     name: "App parity command line",
-    covers: ["packages/app-parity/test"],
+    covers: [
+      "packages/app-parity/test",
+      "packages/app-parity/test/rails-manifest.test.ts",
+      "pnpm parity:app",
+    ],
     reason: "reads its fixtures and the vendored example apps, not the Rails ref",
   },
   {

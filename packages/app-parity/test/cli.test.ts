@@ -9,6 +9,8 @@ import { ExtractCache, cacheFile } from "../lib/extract-cache.js";
 import { resolveLevels, type LevelsConfig, type ResolvedLevels } from "../lib/levels.js";
 import { compareSchema } from "../lib/schema.js";
 import { findConfigFile, loadApp, resolveApp, type App } from "../lib/load-config.js";
+import { plan, portOrder, readPlan } from "../lib/plan.js";
+import type { LevelUses } from "../lib/readiness.js";
 import { buildReport, type LevelReport, type Report } from "../lib/report.js";
 
 const PORT = path.join(import.meta.dirname, "fixtures/port");
@@ -49,6 +51,55 @@ async function withApp(
   }
 }
 
+const methods = (names: string) => {
+  const statusOf = (name: string) => (name.startsWith("-") ? "unported" : "ported");
+  return Object.fromEntries(
+    names.split(" ").map((name) => [name.replace("-", ""), ["r.rb:1", statusOf(name)]]),
+  );
+};
+const entity = (instance: string, more = {}) => ({
+  ...{ includes: [], extends: [], included: {}, class: {}, instance: methods(instance), ...more },
+});
+
+const ENTITIES = {
+  "ActiveRecord::Base": entity("", { extends: ["Querying", "Associations::ClassMethods"] }),
+  "ActiveRecord::Querying": entity("where first find_by"),
+  "ActiveRecord::Associations::ClassMethods": entity("belongs_to has_many enum"),
+  Enumerable: entity("index_by"),
+  "ActiveRecord::QueryMethods": entity("where"),
+  "ActiveRecord::Relation": entity("where find_by -load_async"),
+  "ActiveRecord::Associations::CollectionProxy": entity("-reset_scope", { superclass: "Relation" }),
+  "ActiveSupport::Cache::Store": entity("-write_multi"),
+  "ActiveSupport::CurrentAttributes": entity(""),
+  "ActiveSupport::BroadcastLogger": entity(""),
+  "ActiveSupport::EnvironmentInquirer": entity("local?"),
+  "ActionController::Base": entity("params", { includes: ["ActionDispatch::Routing::UrlFor"] }),
+  "ActionDispatch::Routing::UrlFor": entity("route_for"),
+  "ActionDispatch::Routing::Mapper": entity(
+    "resources resource namespace scope get direct delete root collection",
+  ),
+  "ActionDispatch::Routing::RouteSet": entity("draw"),
+  "Rails::Application": entity("", { superclass: "Engine" }),
+  "Rails::Engine": entity("routes"),
+  Rails: entity("", { class: methods("application cache logger env root") }),
+};
+
+async function withManifest(files: Record<string, string>, body: (app: App) => Promise<unknown>) {
+  const manifest = JSON.stringify({ version: "v1", entities: ENTITIES });
+  await withApp({ "rails.json": manifest, ...files }, {}, async (app, dir) => {
+    await body({ ...app, manifest: `${dir}/rails.json` });
+  });
+}
+
+async function readinessOf(files: Record<string, string>): Promise<Record<string, LevelUses>> {
+  const lines = captured();
+  await withManifest(files, (app) => main(app, ["--readiness", "--json"]));
+  return (JSON.parse(lines[0]) as Report).readiness!.levels;
+}
+
+const named = (level: LevelUses, kind: "unported" | "unresolved" | "undefined") =>
+  level[kind].map(({ name, count }) => `${name}: ${count}`).sort();
+
 afterEach(() => vi.restoreAllMocks());
 
 describe("trails-parity", () => {
@@ -60,6 +111,7 @@ describe("trails-parity", () => {
       rubyRoot: path.join(PORT, "../rails"),
       tsRoot: PORT,
       levels: resolveLevels(),
+      manifest: path.join(import.meta.dirname, "../lib/rails-manifest.json"),
     });
   });
 
@@ -1238,4 +1290,173 @@ describe.runIf(hasRuby)("compareSchema", () => {
     ]);
     expect(result.extra).toEqual([]);
   });
+});
+
+describe.runIf(hasRuby)("readReadiness", () => {
+  it("resolves associations, columns and enums", async () => {
+    const { models } = await readinessOf({
+      "rails/db/schema.rb": `ActiveRecord::Schema[8.1].define(version: 1) do
+  create_table("rooms") { |t| t.string "name"; t.timestamps }
+  create_table("people") { |t| t.string "email" }
+end`,
+      "rails/app/models/room.rb": `class Room < ActiveRecord::Base
+  has_many :memberships
+  has_many :members, through: :memberships, source: :person
+  has_many :visitors, class_name: "Person"
+  belongs_to :owner, class_name: "Person"
+  belongs_to :subject, polymorphic: true
+  enum :kind, %w[ open closed ].index_by(&:itself), prefix: true
+  def a = memberships.load_async
+  def b = members.first.email.nope
+  def c = visitors.reset_scope
+  def d = owner.rooms.kind_open.load_async
+  def e = [name, name_changed?, saved_change_to_name?, created_at, kind_open?, kind, membership_ids, build_owner.email]
+  def f = subject.load_async
+  def g = Room.kinds && owner.name
+end`,
+      "rails/app/models/membership.rb":
+        "class Membership < ActiveRecord::Base\n  belongs_to :room\n  belongs_to :person\nend",
+      "rails/app/models/person.rb": "class Person < ActiveRecord::Base\n  include Visits\nend",
+      "rails/app/models/visits.rb":
+        "module Visits\n  included { has_many :rooms }\n  def go = email && rooms.load_async\nend",
+    });
+    expect(named(models, "unported")).toEqual([
+      "ActiveRecord::Associations::CollectionProxy#reset_scope: 1",
+      "ActiveRecord::Relation#load_async: 3",
+    ]);
+    expect(named(models, "unresolved")).toEqual([
+      "members.first.email.nope: 1",
+      "subject.load_async: 1",
+    ]);
+    expect(named(models, "undefined")).toEqual(["owner.name: 1"]);
+  });
+
+  it("gives a variable assigned once the type of its call", async () => {
+    const { controllers } = await readinessOf({
+      "rails/app/models/room.rb": "class Room < ActiveRecord::Base\n  has_many :messages\nend",
+      "rails/app/models/message.rb": "class Message < ActiveRecord::Base\nend",
+      "rails/app/models/current.rb":
+        "class Current < ActiveSupport::CurrentAttributes\n  def room = Room.first\nend",
+      "rails/app/controllers/rooms_controller.rb": `class RoomsController < ActionController::Base
+  def show = (room = Room.first; room.messages.load_async; @room.messages.load_async)
+  def current = Current.room.messages.load_async
+  def twice = (room = Room.first; room = other if other; room.load_async)
+  def parameter(room) = room.load_async
+  def shadowed = Room.where(a: 1).each { |found| found.load_async }
+  def later = found.messages.load_async
+  def loops = (a = b; b = a; a.load_async)
+  private
+    def set_room = @room = Room.find_by(id: params[:id])
+    def found = @found ||= Room.first
+    def other = nil
+end`,
+    });
+    expect(named(controllers, "unported")).toEqual(["ActiveRecord::Relation#load_async: 4"]);
+    expect(named(controllers, "unresolved").filter((n) => n.includes("load_async"))).toEqual([
+      "a.load_async: 1",
+      "found.load_async: 1",
+      "room.load_async: 2",
+    ]);
+  });
+
+  it("knows route helpers and what Rails holds", async () => {
+    const { controllers, routes } = await readinessOf({
+      "rails/config/routes.rb": `Rails.application.routes.draw do
+  root "rooms#index"
+  resources :rooms, except: :edit do
+    scope(module: "rooms") { resources(:messages, only: :index) { get :preview, on: :member } }
+  end
+  resources :news
+  resources(:searches, only: []) { collection { delete :clear } }
+  namespace(:admin) { resource :session, only: :show }
+  get "join/:code", to: "a#b", as: :join
+  get "health-check" => "a#c"
+  direct(:avatar) { |user| route_for :user, user }
+end`,
+      "rails/app/controllers/rooms_controller.rb": `class RoomsController < ActionController::Base
+  def show = [root_path, rooms_url, new_room_path, room_messages_path, preview_room_message_path, clear_searches_url]
+  def more = [news_index_path, admin_session_path, join_path, avatar_url, health_check_path]
+  def missing = [edit_room_path, searches_path]
+  def held = [Rails.cache.write_multi({}), Rails.logger.info("a"), Rails.root.join("a").exist?]
+  def env = Rails.env.staging? && Rails.env.local?
+end`,
+    });
+    expect(named(routes, "undefined")).toEqual([]);
+    expect(named(controllers, "unported")).toEqual(["ActiveSupport::Cache::Store#write_multi: 1"]);
+    expect(named(controllers, "unresolved")).toEqual([]);
+    expect(named(controllers, "undefined")).toEqual([
+      "RoomsController.edit_room_path: 1",
+      "RoomsController.searches_path: 1",
+    ]);
+  });
+});
+
+describe.runIf(hasRuby)("plan", () => {
+  it("puts what a node needs before it, and groups a cycle", () => {
+    const needs: Record<string, string[]> = { a: ["b", "gone"], b: ["c"], c: ["b"], d: ["d"] };
+    expect(portOrder([..."abcd"], (node) => needs[node]).join(" ")).toBe("b,c a d");
+  });
+
+  it("lists the stubs and the unported APIs of each step", async () => {
+    const model = (name: string, body = "") => `class ${name} < ApplicationRecord\n${body}\nend`;
+    const lines = captured();
+    const files = {
+      "rails/app/models/application_record.rb": "class ApplicationRecord < ActiveRecord::Base; end",
+      "rails/app/models/book.rb": model("Book", "belongs_to :author"),
+      "rails/app/models/author.rb": model(
+        "Author",
+        "include Named; def a = Book.where(a: 1).load_async",
+      ),
+      "rails/app/models/named.rb": "module Named\nend",
+      "rails/app/models/user.rb": model(
+        "User",
+        "has_many :accesses; has_many :rooms, through: :accesses",
+      ),
+      "rails/app/models/access.rb": model("Access", "belongs_to :user; belongs_to :room"),
+      "rails/app/models/room.rb": model("Room"),
+      "rails/test/models/book_test.rb": "class BookTest\n  test 'a' do\n  end\nend",
+      "port/app/models/room.ts": "",
+    };
+    await withManifest(files, async (app) => {
+      expect(await plan(app, [])).toBe(0);
+      expect(lines).toEqual([
+        "app port order: 7 models in 6 steps, against Rails v1",
+        "   1. ApplicationRecord",
+        "        write app/models/application-record.ts",
+        "   2. Room",
+        "        app/models/room.rb has its files",
+        "   3. port together: User, Access",
+        "        User",
+        "          write app/models/user.ts",
+        "        Access",
+        "          write app/models/access.ts",
+        "   4. Named",
+        "        write app/models/named.ts",
+        "   5. Author",
+        "        write app/models/author.ts",
+        "        unported ActiveRecord::Relation#load_async (r.rb:1): app/models/author.rb:2",
+        "   6. Book",
+        "        write app/models/book.ts",
+        "        write test/models/book.test.ts",
+      ]);
+      await expect(plan(app, ["--all"])).rejects.toThrow("unknown argument --all");
+      await expect(plan({ ...app, manifest: undefined }, [])).rejects.toThrow("no Rails manifest");
+    });
+  });
+
+  it.runIf(existsSync(WRITEBOOK.rubyRoot))(
+    "puts writebook's belongs_to targets first",
+    async () => {
+      const declared =
+        "User<Access Book<Access Leaf<Edit Book<Leaf User<Session ApplicationRecord<Book Leafable<Page";
+      await withManifest({}, async (app) => {
+        const { steps } = await readPlan({ ...app, rubyRoot: WRITEBOOK.rubyRoot });
+        const order = steps.flat().map((model) => model.name);
+        const pairs = declared
+          .split(" ")
+          .map((pair) => pair.split("<").map((m) => order.indexOf(m)));
+        expect(pairs.filter(([target, model]) => target === -1 || target >= model)).toEqual([]);
+      });
+    },
+  );
 });

@@ -3,6 +3,8 @@ import { resolveLevels, type ResolvedLevels, type SurfaceAlias } from "./levels.
 import { ParityError } from "./parity-error.js";
 import { File, getPath } from "./sibling.js";
 
+export const RAILS_MANIFEST = File.join(import.meta.dirname, "rails-manifest.json");
+
 export interface App {
   name: string;
   rubyRoot: string;
@@ -58,5 +60,7 @@ export async function loadApp(file: string): Promise<App> {
     const message = error instanceof Error ? error.message : String(error);
     throw new ParityError(`cannot load ${file}: ${message.trim().replace(/\s*\n\s*/g, " ")}`);
   })) as { default?: unknown };
-  return resolveApp(mod.default, file);
+  const app = resolveApp(mod.default, file);
+  app.manifest ??= RAILS_MANIFEST;
+  return app;
 }

@@ -9,21 +9,111 @@ rescue LoadError
   nil
 end
 
-class CallVisitor < Prism::Visitor
-  GENERATES = /\A(?:[cm]?attr(?:_\w+)?|[cm]attr_\w+|thread_mattr_\w+|class_attribute|delegate|has_\w+|belongs_to|alias_\w+|store_accessor|attribute|enum|identified_by|define_method)\z/
-  LITERAL = /\APrism::(?:Interpolated)?(String|Symbol|Integer|Float|Array|Hash|Range)Node\z/
+module Literals
+  def text_of(node)
+    case node
+    when Prism::SymbolNode, Prism::StringNode then node.unescaped
+    when Prism::ConstantReadNode, Prism::ConstantPathNode then node.slice
+    end
+  end
 
-  def extracted = { entities: @entities, calls: @calls }
+  def hash_of(node) = node.elements.grep(Prism::AssocNode).to_h { |pair| [text_of(pair.key), pair.value] }
+  def list_of(node) = (node.is_a?(Prism::ArrayNode) ? node.elements : [node]).filter_map { |value| text_of(value) }
+end
+
+class RouteVisitor < Prism::Visitor
+  include Literals
+
+  ACTIONS = %w[index create new edit show update destroy].freeze
+  attr_reader :names
 
   def initialize
     super
+    @names = []
+  end
+
+  def visit_call_node(node)
+    args = node.arguments&.arguments || []
+    options = args.last.is_a?(Prism::KeywordHashNode) ? hash_of(args.last) : {}
+    named = args.grep_v(Prism::KeywordHashNode).filter_map { |arg| text_of(arg) }
+    as = text_of(options["as"])
+    case node.name
+    when :resources, :resource then return named.each { |name| resource(node, name, as || name, options) }
+    when :namespace, :scope
+      as ||= named.first if node.name == :namespace && !options.key?("as")
+      return within(join(@prefix, as)) { visit(node.block) }
+    when :collection, :member, :new then return within(@prefix, @resource, node.name) { visit(node.block) }
+    when :direct then @names.concat(named.first(1))
+    when :root then @names << join(@prefix, "root")
+    when :get, :post, :put, :patch, :delete, :match
+      paths = named.empty? ? options.keys.compact.grep_v(/\A(?:to|as|on|via|controller|action|constraints|defaults|format|path)\z/) : named
+      paths.each { |path| route(as || path.delete_prefix("/").tr("-/", "__"), text_of(options["on"])) }
+    end
+    super
+  end
+
+  private
+
+  def resource(node, path, name, options)
+    singular, plural = node.name == :resource ? [name, name] : ["<#{name}>", "[#{name}]"]
+    actions = options["only"] ? list_of(options["only"]) : ACTIONS
+    actions -= list_of(options["except"]) if options["except"]
+    @names << join(@prefix, plural) if actions.intersect?(%w[index create])
+    @names << join(@prefix, singular) if actions.intersect?(%w[show update destroy])
+    (actions & %w[new edit]).each { |action| @names << join(action, @prefix, singular) }
+    within(join(@prefix, singular), [@prefix, singular, plural]) { visit(node.block) }
+  end
+
+  def route(name, on)
+    return unless name.match?(/\A_?[a-z_]\w*\z/i)
+
+    prefix, singular, plural = @resource
+    on = @resource && (on || @on)&.to_s
+    @names << (on ? join(name, *("new" if on == "new"), prefix, on == "collection" ? plural : singular) : join(@prefix, name))
+  end
+
+  def join(*parts) = parts.compact.reject(&:empty?).join("_")
+
+  def within(prefix, resource = nil, on = nil)
+    saved = [@prefix, @resource, @on]
+    @prefix, @resource, @on = prefix, resource, on
+    yield
+  ensure
+    @prefix, @resource, @on = saved
+  end
+end
+
+class CallVisitor < Prism::Visitor
+  include Literals
+
+  GENERATES = /\A(?:[cm]?attr(?:_\w+)?|[cm]attr_\w+|thread_mattr_\w+|class_attribute|delegate|has_\w+|belongs_to|alias_\w+|store_accessor|attribute|enum|identified_by|define_method)\z/
+  ASSOCIATION = /\A(?:has_(?:many|one|and_belongs_to_many)|belongs_to|delegated_type)\z/
+  ENUM_OPTIONS = %w[prefix suffix scopes default instance_methods validate].freeze
+  CORE = [Array, Pathname, String].freeze
+  LITERAL = /\APrism::(?:Interpolated)?(String|Symbol|Integer|Float|Array|Hash|Range)Node\z/
+
+  def extracted
+    [*@calls, *@returns].each do |found|
+      node = found.dig(:receiver, :call)
+      found[:receiver][:call] = @indexes[node] if node
+    end
+    { entities: @entities, calls: @calls, returns: @returns }
+  end
+
+  def initialize
+    super
+    @locals = {}
+    @ivars = {}
+    @following = []
     @owners = []
     @side = :instance
     @entities = {}
     @calls = []
+    @returns = []
     @indexes = {}.compare_by_identity
   end
 
+  def visit_program_node(node) = with_writes(node) { super }
   def visit_class_node(node) = with_owner(node, node.superclass&.slice) { visit(node.body) }
   def visit_module_node(node) = with_owner(node, nil) { visit(node.body) }
   def visit_lambda_node(node) = with_side(@side == :class ? :block : @side) { super }
@@ -32,14 +122,20 @@ class CallVisitor < Prism::Visitor
   def visit_def_node(node)
     side = node.receiver || @side == :singleton || @side == :methods ? :class : :instance
     entity&.fetch(side)&.push(node.name)
-    with_side(side) { super }
+    with_side(side) do
+      with_writes(node) do
+        super
+        receiver = value_of(node)
+        @returns << { owner: @owners.last || "", side:, name: node.name, receiver: } if receiver && receiver.keys != [:code]
+      end
+    end
   end
 
   def visit_call_node(node)
     declare(node) if on_self?(node) && entity && @side != :instance
     visit(node.receiver)
     visit(node.arguments)
-    with_side(block_side(node)) { visit(node.block) }
+    with_side(block_side(node)) { @side == :block && node.block ? with_writes(node.block) { visit(node.block) } : visit(node.block) }
     @indexes[node] = @calls.size
     record(node, node.name)
     return unless node.block.is_a?(Prism::BlockArgumentNode) && node.block.expression.is_a?(Prism::SymbolNode)
@@ -62,7 +158,7 @@ class CallVisitor < Prism::Visitor
 
   def record(node, name, receiver = receiver_of(node.receiver))
     line = (node.respond_to?(:message_loc) && node.message_loc || node.location).start_line
-    @calls << { name:, line:, owner: @owners.last || "", side: self_side, receiver:, core: core?(name, receiver), list: Array.method_defined?(name) }
+    @calls << { name:, line:, owner: @owners.last || "", side: self_side, receiver:, core: core?(name, receiver), on: CORE.select { |type| type.method_defined?(name) } }
   end
 
   def entity = @entities[@owners.last]
@@ -78,22 +174,105 @@ class CallVisitor < Prism::Visitor
   def declare(node)
     args = node.arguments&.arguments || []
     names = args.grep(Prism::SymbolNode).map(&:unescaped)
+    options = args.last.is_a?(Prism::KeywordHashNode) ? hash_of(args.last) : {}
     case node.name
     when :include, :prepend then entity[:includes].concat(args.map(&:slice))
     when :extend then entity[:extends].concat(args.map(&:slice))
     when :scope then entity[:scopes].concat(names)
+    when :table_name= then entity[:table] = text_of(args.first)
     when GENERATES
+      names.map! { |name| "#{text_of(options["prefix"]) || text_of(options["to"])}_#{name}" } if node.name == :delegate && options["prefix"]
+      declare_association(node, names.first, options) if node.name.match?(ASSOCIATION)
+      declare_enum(args, names, options) if node.name == :enum
+      entity[:identifiers].concat(names) if node.name == :identified_by
+      entity[:attributes].concat(names) if %i[attribute store_accessor].include?(node.name)
       names.concat(names.map { |name| "#{name}=" }, names.map { |name| "#{name}?" })
       entity[:instance].concat(names)
       entity[:class].concat(names) if @side == :singleton || node.name.match?(/\A[cm]attr_|class_attribute|thread_|\Aattribute\z/)
     end
   end
 
+  def declare_association(node, name, options)
+    named = options.slice(*%w[class_name through source source_type]).transform_values { |value| text_of(value) }
+    dynamic = node.name == :delegated_type || (options.key?("polymorphic") && !named.key?("source_type"))
+    entity[:associations][name] = { macro: node.name, dynamic:, **named } if name
+  end
+
+  def declare_enum(args, names, options)
+    names << options.keys.first if names.empty?
+    return if names == [nil]
+
+    values = args[1] || options[names.first]
+    entity[:attributes] << names.first
+    entity[:enums] << names.first
+    prefix, suffix = %w[prefix suffix].map do |key|
+      value = options[key] || options["_#{key}"]
+      value.is_a?(Prism::TrueNode) ? names.first : text_of(value)
+    end
+    labels_of(values).each do |label|
+      name = [prefix, label, suffix].compact.join("_")
+      entity[:instance].push("#{name}?", "#{name}!")
+      entity[:scopes].push(name, "not_#{name}")
+    end
+  end
+
+  def labels_of(node)
+    case node
+    when Prism::CallNode then labels_of(node.receiver)
+    when Prism::ArrayNode then node.elements.filter_map { |element| text_of(element) }
+    when Prism::HashNode, Prism::KeywordHashNode then hash_of(node).keys - ENUM_OPTIONS
+    else []
+    end
+  end
+
+  def with_writes(node)
+    saved = [@locals, @ivars]
+    @locals, ivars = writes_of(node)
+    @ivars = @ivars.merge(ivars)
+    yield
+  ensure
+    @locals, @ivars = saved
+  end
+
+  def writes_of(root)
+    found = [{}, {}]
+    nodes = root.compact_child_nodes
+    while (node = nodes.shift)
+      case kind = node.class.name[/\w+\z/]
+      when "DefNode", "ClassNode", "ModuleNode", "SingletonClassNode" then next unless kind == "DefNode" && (root.is_a?(Prism::ClassNode) || root.is_a?(Prism::ModuleNode))
+      when /\A(Local|Instance)Variable(?:\w*Write|Target)Node\z/, /\A\w+ParameterNode\z|\ABlockLocal/
+        scope = found[$1 == "Instance" ? 1 : 0]
+        (scope[node.name] ||= []) << (kind.match?(/Variable(?:Or)?WriteNode/) ? node.value : nil) if node.respond_to?(:name)
+      end
+      nodes.concat(node.compact_child_nodes)
+    end
+    found
+  end
+
+  def value_of(node)
+    return if !node.body.is_a?(Prism::StatementsNode) || node.breadth_first_search { |child| child.is_a?(Prism::ReturnNode) && child.arguments }
+
+    last = node.body.body.last
+    last = last.value if last.is_a?(Prism::InstanceVariableOrWriteNode)
+    receiver_of(last)
+  end
+
+  def assigned(node)
+    value, *others = (node.is_a?(Prism::LocalVariableReadNode) ? @locals : @ivars)[node.name]
+    return if others.any? || value.nil? || @following.include?(node.name)
+
+    @following.push(node.name)
+    found = receiver_of(value)
+    @following.pop
+    { **found, label: node.name } if found && found.keys != [:code]
+  end
+
   def receiver_of(node)
     case node
     when nil, Prism::SelfNode then nil
     when Prism::ConstantReadNode, Prism::ConstantPathNode then { const: node.slice }
-    when Prism::CallNode then { call: @indexes[node] }
+    when Prism::CallNode then { call: node }
+    when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then assigned(node) || { code: node.name }
     when Prism::ParenthesesNode
       body = node.body.is_a?(Prism::StatementsNode) ? node.body.body : []
       body.one? ? receiver_of(body.first) : { code: "(…)" }
@@ -117,8 +296,8 @@ class CallVisitor < Prism::Visitor
   def with_owner(node, superclass)
     name = node.constant_path.slice
     @owners.push(name.start_with?("::") ? name.delete_prefix("::") : [@owners.last, name].compact.join("::"))
-    @entities[@owners.last] ||= { module: node.is_a?(Prism::ModuleNode), superclass:, includes: [], extends: [], instance: [], class: [], scopes: [] }
-    with_side(:class) { yield }
+    @entities[@owners.last] ||= { module: node.is_a?(Prism::ModuleNode), superclass:, includes: [], extends: [], instance: [], class: [], scopes: [], attributes: [], enums: [], identifiers: [], associations: {} }
+    with_side(:class) { with_writes(node) { yield } }
   ensure
     @owners.pop
   end
@@ -142,7 +321,9 @@ end
 
 files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, source|
   visitor = CallVisitor.new
-  Prism.parse(file.end_with?(".erb") ? ruby_of(source) : source).value.accept(visitor)
-  [file, visitor.extracted]
+  root = Prism.parse(file.end_with?(".erb") ? ruby_of(source) : source).value
+  root.accept(visitor)
+  root.accept(routes = RouteVisitor.new) if file.match?(%r{\Aconfig/routes(?:\.rb|/)})
+  [file, { **visitor.extracted, routes: routes&.names || [] }]
 end
 puts JSON.generate(files)
