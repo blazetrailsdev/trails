@@ -1,4 +1,0 @@
-<% for (const [path, source] of Object.entries(sources)) { %>
-  <h3><%= linkToSource(path) %></h3>
-  <pre tabindex="0"><code><%= source %></code></pre>
-<% } %>

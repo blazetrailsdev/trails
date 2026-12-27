@@ -180,8 +180,12 @@ export async function smokeDevise({
     await visit(`/${name}-setup`);
     await app.locator("pre", { hasText: "@blazetrails/omniauth-" }).waitFor();
   }
-  const unused = [...requestedUrls].find((url) => /omniauth-(oauth2|openid)/.test(url));
-  if (unused) throw new Error(`the gallery fetched a package it only shows: ${unused}`);
+  for (const requested of requestedUrls) {
+    const chunk = dist && /\/assets\/[^?]+\.js$/.test(requested);
+    const code = chunk ? await (await fetch(requested)).text() : "";
+    if (/omniauth-(oauth2|openid)/.test(requested) || /Strategies::(OAuth2|OpenID)/.test(code))
+      throw new Error(`the gallery fetched a package it only shows: ${requested}`);
+  }
   console.log("the provider setup pages open, and fetch neither package");
 
   const errors = consoleMessages

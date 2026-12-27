@@ -19,17 +19,20 @@
       callback URL is <code>/users/auth/github/callback</code> on your site.
     </li>
     <li>
-      GitHub shows the client ID and makes the secret there. Keep both out of the code: this setup
-      reads them from <code>GITHUB_CLIENT_ID</code> and <code>GITHUB_CLIENT_SECRET</code>.
+      GitHub shows the client ID and makes the secret there. Set them as
+      <code>GITHUB_CLIENT_ID</code> and <code>GITHUB_CLIENT_SECRET</code>, outside the code.
     </li>
-    <li>Add the strategy to <code>lib/</code>, and the configuration to <code>config/initializers/</code>.</li>
+    <li>Put the file in <code>config/initializers/</code>. It holds both the strategy and its configuration.</li>
     <li>
       Add a <code>github()</code> method to the callbacks controller, as
       <%= linkTo("Sign in with Developer", developerSignInPath()) %> has <code>developer()</code>.
+      The <code>uid</code> is a number here: take the email from <code>auth.info.email</code>, and
+      refuse the sign-in if it is null.
     </li>
   </ol>
 <% }); %>
 
 <% contentFor("files", async () => { %>
-  <%= await render("provider-setups/sources", { sources }) %>
+  <h3><%= linkToSource(path) %></h3>
+  <pre tabindex="0"><code><%= source %></code></pre>
 <% }); %>

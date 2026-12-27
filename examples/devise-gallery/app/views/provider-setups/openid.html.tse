@@ -18,16 +18,17 @@
 <% contentFor("flow", async () => { %>
   <p>The configuration below signs in with Steam. There is no client ID or secret to get.</p>
   <ol>
-    <li>Add the configuration to <code>config/initializers/</code>.</li>
+    <li>Put the file in <code>config/initializers/</code>.</li>
     <li>
       Add a <code>steam()</code> method to the callbacks controller, as
       <%= linkTo("Sign in with Developer", developerSignInPath()) %> has <code>developer()</code>.
-      The provider calls back with a <code>POST</code> from its own site, so skip the authenticity
-      check for that method.
+      Steam gives no email, only a web address as the <code>uid</code>, and a new account here needs
+      an email. So link Steam to an account that is signed in, and refuse an address not yet linked.
     </li>
   </ol>
 <% }); %>
 
 <% contentFor("files", async () => { %>
-  <%= await render("provider-setups/sources", { sources }) %>
+  <h3><%= linkToSource(path) %></h3>
+  <pre tabindex="0"><code><%= source %></code></pre>
 <% }); %>

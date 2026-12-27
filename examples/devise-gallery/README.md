@@ -170,20 +170,21 @@ without it.
 
 ## What is where
 
-| Path                                        | What it holds                                                             |
-| ------------------------------------------- | ------------------------------------------------------------------------- |
-| `app/models/plugin.ts`                      | The list of plugins on the index                                          |
-| `app/views/layouts/plugin.html.tse`         | The layout every plugin page shares                                       |
-| `config/initializers/devise.ts`             | The Devise settings the app changes                                       |
-| `app/controllers/demo/`                     | The demo buttons' actions, kept apart from the code worth copying         |
-| `providers/`                                | The setup code that the OAuth 2 and OpenID pages show                     |
-| `config/devise-helpers.ts`                  | The types of the Devise helpers that the member views call                |
-| `app/models/seeded-teammate.ts`             | The first teammate's login, which the seeds and a demo button restore     |
-| `config/initializers/demo.ts`               | Remembers the account you just locked; `demo/locked-out-user.ts` finds it |
-| `app/helpers/application-helper.ts`         | `linkToSource`, and `signedInAccounts` for the top of every page          |
-| `public/gallery.css`                        | The styles, served as they are, with no asset build                       |
-| `config/environments/development.ts`        | The `letterOpener` delivery method                                        |
-| `test/test-helpers/letter-opener-helper.ts` | Reads the last message letter_opener wrote, so a test can follow links    |
+| Path                                        | What it holds                                                          |
+| ------------------------------------------- | ---------------------------------------------------------------------- |
+| `app/models/plugin.ts`                      | The list of plugins on the index                                       |
+| `app/views/layouts/plugin.html.tse`         | The layout every plugin page shares                                    |
+| `config/initializers/devise.ts`             | The Devise settings the app changes                                    |
+| `app/controllers/demo/`                     | The demo buttons' actions, kept apart from the code worth copying      |
+| `providers/`                                | The setup code that the OAuth 2 and OpenID pages show                  |
+| `config/devise-helpers.ts`                  | The types of the Devise helpers that the member views call             |
+| `app/helpers/demo/`                         | Finds that locked account for the page, only outside production        |
+| `app/models/seeded-teammate.ts`             | The first teammate's login, which the seeds and a demo button restore  |
+| `config/initializers/demo.ts`               | Remembers the account you just locked, for a demo button               |
+| `app/helpers/application-helper.ts`         | `linkToSource`, and `signedInAccounts` for the top of every page       |
+| `public/gallery.css`                        | The styles, served as they are, with no asset build                    |
+| `config/environments/development.ts`        | The `letterOpener` delivery method                                     |
+| `test/test-helpers/letter-opener-helper.ts` | Reads the last message letter_opener wrote, so a test can follow links |
 
 Production does not draw the demo buttons' routes, so copying the app does not
 copy them.

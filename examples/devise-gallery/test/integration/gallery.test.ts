@@ -37,7 +37,7 @@ describe("GalleryTest", () => {
     ]);
 
     for (const [path, file, code] of [
-      ["/oauth2-setup", "providers/github-strategy.ts", "class GitHub extends OAuth2"],
+      ["/oauth2-setup", "providers/github.ts", "class GitHub extends OAuth2"],
       ["/openid-setup", "providers/openid.ts", "strategyClass: OpenID"],
     ]) {
       await t.get(path);
