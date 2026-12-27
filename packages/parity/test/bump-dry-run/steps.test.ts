@@ -6,6 +6,8 @@ import {
   NOT_EXERCISED,
   offLedgerReds,
   STEPS,
+  ATTRIBUTED_ARTIFACTS,
+  LEDGERED_STEPS,
   parseArgs,
   railsComparisonScripts,
   unaccounted,
@@ -68,6 +70,21 @@ describe("bump dry-run steps", () => {
     expect(
       unaccounted(["packages/parity/lib/api-compare/lint-body-pins.ts", "scripts/new-gate.ts"]),
     ).toEqual(["scripts/new-gate.ts"]);
+  });
+});
+
+describe("ATTRIBUTED_ARTIFACTS", () => {
+  it("holds the artifact of every ledgered gate that reads a mismatch artifact of its own", async () => {
+    const lib = path.join(import.meta.dirname, "../../lib/api-compare");
+    const read: string[] = [];
+    for (const step of STEPS.filter((s) => LEDGERED_STEPS.has(s.name))) {
+      const script = step.args.find((arg) => /api-compare\/lint-[\w-]+\.ts$/.test(arg));
+      if (script === undefined) continue;
+      const text = await readFile(path.join(lib, path.basename(script)), "utf8");
+      read.push(...(text.match(/(?<=")[\w-]+-mismatches\.json(?=")/g) ?? []));
+    }
+    expect(read).toContain("arity-mismatches.json");
+    expect(ATTRIBUTED_ARTIFACTS).toEqual(expect.arrayContaining(read));
   });
 });
 

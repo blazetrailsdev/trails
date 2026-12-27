@@ -6,6 +6,8 @@
  * Hard rules: no node:* imports, no process.*, no I/O.
  */
 
+import { SIGNATURE_ARTIFACTS } from "../api-compare/bump-ledger.js";
+
 export interface Step {
   name: string;
   args: string[];
@@ -317,6 +319,14 @@ export const LEDGERED_STEPS: ReadonlySet<string> = new Set([
   "Rails-private manifest",
   "Rails-private JSDoc lint",
 ]);
+
+/** The artifacts whose new rows the dry run attributes to the seed, each gated by a ledgered step. */
+export const ATTRIBUTED_ARTIFACTS: readonly string[] = [
+  "call-mismatches.json",
+  "call-arg-mismatches.json",
+  ...SIGNATURE_ARTIFACTS,
+  "call-skeletons.json",
+];
 
 /**
  * The failure sections a ledgered step can still print once the seed is the

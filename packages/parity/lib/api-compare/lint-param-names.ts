@@ -26,10 +26,16 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { OUTPUT_DIR } from "./config.js";
+import { OUTPUT_DIR, PACKAGES } from "./config.js";
 import { unreadableArtifactMessage } from "./gate-regen.js";
 import { scopeOf } from "./scope.js";
-import { loadLedgerScope, loadLedgers, renderSkipped, staleSignatureRows } from "./bump-ledger.js";
+import {
+  SIGNATURE_ARTIFACTS,
+  loadLedgerScope,
+  loadLedgers,
+  renderSkipped,
+  staleSignatureRows,
+} from "./bump-ledger.js";
 import {
   GATED_PACKAGES,
   MARK_GATE,
@@ -103,19 +109,16 @@ export async function main(argv: string[]): Promise<number> {
     gated,
   );
   console.log(renderSkipped("param-name gate", skipped));
-  const others = await Promise.all(
-    ["block-param", "arity"].map(
-      async (kind) =>
-        JSON.parse(
-          await fs.readFile(path.join(OUTPUT_DIR, `${kind}-mismatches.json`), "utf-8"),
-        ) as ParamNameArtifact,
+  const signatures = await Promise.all(
+    SIGNATURE_ARTIFACTS.map(
+      async (name) =>
+        JSON.parse(await fs.readFile(path.join(OUTPUT_DIR, name), "utf-8")) as ParamNameArtifact,
     ),
   );
+  const compared = scope === null ? PACKAGES : [scope];
   const staleSignatures = staleSignatureRows(
-    [...(await loadLedgers()).values()]
-      .flat()
-      .filter((r) => (gated as readonly string[]).includes(r.package)),
-    [artifact, ...others].flatMap((a) => a.mismatches),
+    [...(await loadLedgers()).values()].flat().filter((r) => compared.includes(r.package)),
+    signatures.flatMap((a) => a.mismatches),
   );
   if (staleSignatures.length > 0) {
     console.error(

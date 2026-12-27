@@ -547,6 +547,13 @@ export async function loadLedgerScope(
   );
 }
 
+/** The artifacts a `signature` row stands for, each gated by its own ratchet. */
+export const SIGNATURE_ARTIFACTS = [
+  "param-name-mismatches.json",
+  "block-param-mismatches.json",
+  "arity-mismatches.json",
+] as const;
+
 /**
  * A `signature` row is stale once none of the parameter-name, block-parameter
  * and arity artifacts carries a row on its pair: the port's signature

@@ -110,24 +110,33 @@ const mismatchArtifact = (rubyNames: string[]) => ({
 
 describe("lint-param-names main", () => {
   it.each([
-    [[LEDGERED], 0],
-    [[], 1],
-  ])("holds a signature row while an arity mismatch is on its pair: %j", async (names, code) => {
-    vi.stubEnv("API_COMPARE_ALLOW_STALE_BUILD", "1");
-    const pair = { package: "activerecord", rubyFile: RUBY_FILE };
-    await writeJson("vendor/rails/bump-ledger/pairs/activerecord.json", [
-      { ...pair, rubyName: LEDGERED, kind: "signature", from: "v8.0.2", to: "v8.0.5" },
-    ]);
-    await output("param-name-mismatches.json", { packages: PACKAGES, mismatches: [] });
-    await output("block-param-mismatches.json", { packages: PACKAGES, mismatches: [] });
-    const mismatches = names.map((rubyName) => ({ ...pair, rubyName }));
-    await output("arity-mismatches.json", { packages: PACKAGES, mismatches });
-    const { GATED_PACKAGES, writeMarks } = await import("../../lib/api-compare/param-name-mark.js");
-    const zero = { total: 0, byFile: {} };
-    await writeMarks(Object.fromEntries(GATED_PACKAGES.map((name) => [name, zero])));
-    const { main } = await import("../../lib/api-compare/lint-param-names.js");
-    expect(await main([]), vi.mocked(console.error).mock.calls.join()).toBe(code);
-  });
+    ["activerecord", [LEDGERED], 0],
+    ["activerecord", [], 1],
+    ["redis", [LEDGERED], 0],
+    ["redis", [], 1],
+  ])(
+    "holds a %s signature row only while an arity mismatch %j is on it",
+    async (pkg, names, code) => {
+      vi.stubEnv("API_COMPARE_ALLOW_STALE_BUILD", "1");
+      const pair = { package: pkg, rubyFile: RUBY_FILE };
+      await writeJson("vendor/rails/bump-ledger/pairs/activerecord.json", []);
+      await writeJson(
+        `vendor/${pkg === "redis" ? "redis" : "rails"}/bump-ledger/pairs/${pkg}.json`,
+        [{ ...pair, rubyName: LEDGERED, kind: "signature", from: "v8.0.2", to: "v8.0.5" }],
+      );
+      await output("param-name-mismatches.json", { packages: PACKAGES, mismatches: [] });
+      await output("block-param-mismatches.json", { packages: PACKAGES, mismatches: [] });
+      const mismatches = names.map((rubyName) => ({ ...pair, rubyName }));
+      await output("arity-mismatches.json", { packages: PACKAGES, mismatches });
+      const { GATED_PACKAGES, writeMarks } =
+        await import("../../lib/api-compare/param-name-mark.js");
+      expect(GATED_PACKAGES.includes(pkg)).toBe(pkg === "activerecord");
+      const zero = { total: 0, byFile: {} };
+      await writeMarks(Object.fromEntries(GATED_PACKAGES.map((name) => [name, zero])));
+      const { main } = await import("../../lib/api-compare/lint-param-names.js");
+      expect(await main([]), vi.mocked(console.error).mock.calls.join()).toBe(code);
+    },
+  );
 });
 
 describe("lint-call-mismatches main", () => {
