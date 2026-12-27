@@ -21,6 +21,17 @@ Trails.application.routes().draw(function () {
   this.get("invitations", { to: "invitations#index", as: "teammate_root" });
   this.post("invitations/:id/resend", { to: "invitations#resend", as: "resend_invitation" });
 
+  this.deviseFor("two_factor_users", {
+    path: "two-factor-users",
+    controllers: { sessions: "two_factor_users/sessions" },
+  });
+  this.get("two-factor", { to: "two_factor#show", as: "two_factor_user_root" });
+  this.resource("two_factor", {
+    path: "two-factor",
+    controller: "two_factor",
+    only: ["create", "update", "destroy"],
+  });
+
   this.get("letter-opener", { to: "letter_opener#show", as: "letter_opener" });
   this.get("oauth2-setup", { to: "provider_setups#oauth2", as: "oauth2_setup" });
   this.get("openid-setup", { to: "provider_setups#openid", as: "openid_setup" });
@@ -32,6 +43,7 @@ Trails.application.routes().draw(function () {
       this.resource("expired_lock", { path: "expired-lock", only: ["create"] });
       this.resource("expired_magic_link", { path: "expired-magic-link", only: ["create"] });
       this.resource("aged_invitation", { path: "aged-invitation", only: ["create"] });
+      this.resource("authenticator_code", { path: "authenticator-code", only: ["create"] });
       this.resource("seeded_teammate", { path: "seeded-teammate", only: ["create"] });
     });
   }

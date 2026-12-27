@@ -1,0 +1,116 @@
+<% contentFor("title", "Two-factor account"); %>
+
+<% contentFor("adds", async () => { %>
+  <p>
+    <code>devise-two-factor</code> asks for a second proof at sign-in: a code that an authenticator
+    app makes, new every 30 seconds. It has two modules:
+  </p>
+  <ul>
+    <li><code>twoFactorAuthenticatable</code> checks the password and the app's code.</li>
+    <li><code>twoFactorBackupable</code> also takes a backup code, for a lost phone.</li>
+  </ul>
+  <p>The gem has no pages of its own, so the ones here belong to this app.</p>
+
+  <h3>Before you use it</h3>
+  <ul class="warnings">
+    <li>
+      <strong>Leave <code>databaseAuthenticatable</code> out of the model.</strong> With both, a
+      password alone signs in.
+    </li>
+    <li>
+      <strong>A password reset signs in without a code</strong>, unless
+      <code>signInAfterResetPassword</code> is false. This model sets it.
+    </li>
+    <li>
+      <strong>So does a magic link</strong>, and any other way in that never asks for a code:
+      <code>omniauthable</code>, <code>rememberable</code>, or your own call to
+      <code>signIn</code>. This model has none of them.
+    </li>
+    <li>
+      <strong>Limit guessing.</strong> This account locks after repeated failures. The gem tries both
+      modules, so one wrong sign-in counts twice: <%= TwoFactorUser.maximumAttempts %> means
+      <%= TwoFactorUser.maximumAttempts / 2 %> tries.
+    </li>
+    <li>
+      <strong>Never render a whole account as JSON.</strong> It would include the secret,
+      decrypted.
+    </li>
+    <li>A wrong password with a right code uses up the code.</li>
+    <li>Two sign-ins at the same moment can both use one code.</li>
+  </ul>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <% if (account == null) { %>
+    <ol>
+      <li><%= linkTo("Sign up", newTwoFactorUserRegistrationPath()) %>, and set up two-factor here.</li>
+      <li>
+        Sign out, and <%= linkTo("sign in", newTwoFactorUserSessionPath()) %> again. It now takes a
+        code as well as the password.
+      </li>
+      <li>Try a wrong code, the code you used before, and a backup code twice.</li>
+      <li>
+        <%= linkTo("Reset the password", newTwoFactorUserPasswordPath()) %>: it does not sign you in.
+      </li>
+    </ol>
+  <% } else if (account.otp_required_for_login) { %>
+    <p class="status">Two-factor is <strong>on</strong>.</p>
+    <p>
+      Sign out at the top of the page, then sign in with a code. The one you turned it on with is
+      used up, so wait for the next.
+    </p>
+    <%= await formWith({ url: twoFactorPath(), method: "delete" }, async (f) => { %>
+      <div class="field">
+        <p><%= f.label("otpAttempt", "A code, or a backup code") %></p>
+        <p><%= f.textField("otpAttempt", { autocomplete: "one-time-code", required: true }) %></p>
+      </div>
+      <div class="actions"><%= f.submit("Turn off two-factor") %></div>
+    <% }) %>
+    <p>For new backup codes, turn it off and on again.</p>
+  <% } else if (account.otp_secret != null) { %>
+    <p class="status">Two-factor is <strong>off</strong> until you enter a code.</p>
+    <div class="qr-code"><%= otpQrCode(account) %></div>
+    <p>
+      Scan this with an authenticator app, or type in the secret:
+      <code class="secret"><%= account.otp_secret %></code>
+    </p>
+    <%= await formWith({ url: twoFactorPath(), method: "patch" }, async (f) => { %>
+      <div class="field">
+        <p><%= f.label("otpAttempt", "The code your app shows") %></p>
+        <p>
+          <%= f.textField("otpAttempt", { autocomplete: "one-time-code", inputmode: "numeric", required: true }) %>
+        </p>
+      </div>
+      <div class="actions"><%= f.submit("Turn on two-factor") %></div>
+    <% }) %>
+  <% } else { %>
+    <p class="status">Two-factor is <strong>off</strong>: your password alone signs you in.</p>
+    <%= buttonTo("Set up two-factor", twoFactorPath()) %>
+  <% } %>
+<% }); %>
+
+<% if (!Trails!.env.isProduction()) { %>
+  <% contentFor("demo", async () => { %>
+    <% if ((account ?? (await authenticatorUser()))?.otp_secret != null) { %>
+      <%= buttonTo("Show my code", demoAuthenticatorCodePath()) %>
+      <p>
+        No authenticator app? This shows what one would. It is for this demo only. Press it before you
+        sign out, and it also works while you are signed out.
+      </p>
+    <% } else { %>
+      <p>No authenticator app? Once you have set up two-factor, a button here shows your code.</p>
+    <% } %>
+  <% }); %>
+<% } %>
+
+<% contentFor("files", async () => { %>
+  <ul>
+    <li><%= linkToSource("app/models/two-factor-user.ts") %></li>
+    <li><%= linkToSource("app/controllers/two-factor-controller.ts") %></li>
+    <li><%= linkToSource("app/controllers/two-factor-users/sessions-controller.ts") %></li>
+    <li><%= linkToSource("app/views/two-factor-users/sessions/new.html.tse") %></li>
+    <li><%= linkToSource("app/helpers/two-factor-helper.ts") %></li>
+    <li><%= linkToSource("config/initializers/devise.ts") %></li>
+    <li><%= linkToSource("config/example-encryption-keys.ts") %></li>
+  </ul>
+<% }); %>

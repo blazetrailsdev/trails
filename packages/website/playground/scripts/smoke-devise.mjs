@@ -120,6 +120,41 @@ export async function smokeDevise({
   await signOut({ email: "linus@example.com" });
   console.log("OmniAuth's developer strategy signs in, under the preview's path");
 
+  const submitTwoFactor = async (fields) => {
+    const form = app.locator("form#new_two_factor_user");
+    for (const [name, value] of Object.entries(fields)) {
+      await form.locator(`input[name='two_factor_user[${name}]']`).fill(value);
+    }
+    await form.locator("input[type=submit]").click();
+  };
+  const signInWithCode = async (otpAttempt, message) => {
+    await visit("/two-factor-users/sign-in");
+    await submitTwoFactor({ ...account, otpAttempt });
+    await flash(message);
+  };
+  const demoCode = async (row) => {
+    await visit("/two-factor");
+    await app.locator(".demo button", { hasText: "Show my code" }).click();
+    return await app.locator(".otp code").nth(row).textContent();
+  };
+  await visit("/two-factor-users/sign-up");
+  await submitTwoFactor({ ...account, passwordConfirmation: account.password });
+  await app.locator("button", { hasText: "Set up two-factor" }).click();
+  await app.locator(".qr-code svg path").waitFor();
+  const otp = await demoCode(0);
+  await visit("/two-factor");
+  await app.locator("input[name=otpAttempt]").fill(otp);
+  await app.locator("input[value='Turn on two-factor']").click();
+  const backupCode = await app.locator(".backup-codes code").first().textContent();
+  await signOut(account);
+  await signInWithCode("", "Invalid email, password or code.");
+  await signInWithCode(await demoCode(1), "Signed in successfully");
+  await signOut(account);
+  await signInWithCode(backupCode, "Signed in successfully");
+  await signOut(account);
+  await signInWithCode(backupCode, "Invalid email, password or code.");
+  console.log("two-factor turns on by a code, then a sign-in needs a new one or a backup code");
+
   await visit("/users/sign-in");
   await submitUser(account);
   await flash("Signed in successfully");

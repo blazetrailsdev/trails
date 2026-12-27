@@ -606,6 +606,9 @@ importers:
       '@blazetrails/devise-security':
         specifier: workspace:*
         version: link:../../packages/devise-security
+      '@blazetrails/devise-two-factor':
+        specifier: workspace:*
+        version: link:../../packages/devise-two-factor
       '@blazetrails/letter-opener':
         specifier: workspace:*
         version: link:../../packages/letter-opener
@@ -630,6 +633,9 @@ importers:
       '@blazetrails/rails-email-validator':
         specifier: workspace:*
         version: link:../../packages/rails-email-validator
+      '@blazetrails/rqrcode':
+        specifier: workspace:*
+        version: link:../../packages/rqrcode
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../../packages/ruby-compat
