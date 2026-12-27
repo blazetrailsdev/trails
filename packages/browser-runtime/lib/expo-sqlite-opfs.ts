@@ -167,11 +167,11 @@ export async function openSqlite(
       worker.terminate();
       if (e instanceof Error && /^(there is no app named|could not fetch) /.test(e.message))
         throw e;
-      if (isDropped(e) && attempt < WORKER_ATTEMPTS) {
+      if (isDropped(e)) {
+        if (attempt === WORKER_ATTEMPTS) throw e;
         await new Promise((resolve) => setTimeout(resolve, 1000));
         continue;
       }
-      if (e instanceof Error && FAILED_IMPORT.test(e.message)) throw e;
       console.warn("This tab could not open its saved database, and runs on a copy of it:", e);
       return fallback();
     }

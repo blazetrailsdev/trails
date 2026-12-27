@@ -1,4 +1,4 @@
-import { isPresent } from "@blazetrails/activesupport";
+import { Concern, extend, isPresent } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
 import { InvalidURIError, URI } from "@blazetrails/ruby-compat/uri";
 import { Document } from "../document.ts";
@@ -88,3 +88,4 @@ const ClassMethods = {
 };
 
 export const Fetching = { ClassMethods };
+extend(Fetching, Concern);
