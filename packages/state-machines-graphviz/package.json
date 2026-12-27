@@ -39,7 +39,21 @@
     "@blazetrails/state-machines-diagram": "workspace:*",
     "ts-graphviz": "3.0.14"
   },
+  "peerDependencies": {
+    "@blazetrails/rake": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/rake": {
+      "optional": true
+    },
+    "@blazetrails/trailties": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@blazetrails/rake": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "@types/node": "26.6.12"
   },

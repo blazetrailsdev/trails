@@ -13,7 +13,23 @@ pnpm add @blazetrails/state-machines-graphviz
 Graphviz must be installed too, with its `dot` program on the `PATH`
 ([downloads](https://graphviz.org/download/)).
 
-## Use
+## In a trails app
+
+Import the package in `config/application.ts`, then draw every machine of a class:
+
+```sh
+trails state-machines:draw CLASS=Vehicle
+```
+
+This writes `doc/state-machines/Vehicle_state.png`. The other settings are `TARGET` (the directory),
+`FORMAT` (any format `dot` writes, such as `svg`), `FONT`, `ORIENTATION=landscape` and
+`HUMAN_NAMES=true`. `CLASS` takes several classes, separated by commas.
+
+Outside an app, load `@blazetrails/state-machines-graphviz/tasks/state-machines` in a Rakefile. There,
+`FILE=vehicle.ts,car.ts` names the files to load first. The task needs `@blazetrails/rake`; the rest of
+the package works without it and without `@blazetrails/trailties`.
+
+## In code
 
 ```ts
 import { Machine } from "@blazetrails/state-machines";
@@ -30,7 +46,7 @@ is any format `dot` writes. Importing the package does not change `Machine.rende
 
 ## Differences from the gem
 
-- The `state_machines:draw` rake task is not ported yet.
+- The task is `state-machines:draw`, where the gem has `state_machines:draw`.
 - Drawing is async, and a graph is built with `await Graph.new(name, options)`.
 - Files go to `doc/state-machines`, where the gem uses `doc/state_machines`.
 - A graph is a [`ts-graphviz`](https://www.npmjs.com/package/ts-graphviz) `Digraph`, not a
