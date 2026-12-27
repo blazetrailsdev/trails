@@ -763,6 +763,7 @@ export class Node {
     return this;
   }
 
+  /** @missingRailsCall xmlSplitQName3 — CONVERGEABLE nokogiri-gumbo-append-property */
   set(name: unknown, value: unknown): void {
     const libxml = Nokogiri.LibXml2!;
     const node = this.pointerId;
@@ -1364,7 +1365,6 @@ function shouldPrependNewline(node: number): boolean {
 /** @internal */
 function isOneOf(node: number, tagnames: string[]): boolean {
   const { XmlNodeStruct } = Nokogiri.LibXml2!;
-  if (XmlNodeStruct.type(node) !== Node.ELEMENT_NODE) return false;
   if (XmlNodeStruct.namespace(node)) return false;
 
   return tagnames.includes(XmlNodeStruct.name_(node));
