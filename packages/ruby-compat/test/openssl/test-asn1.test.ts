@@ -51,6 +51,47 @@ describe("OpenSSL::TestASN1", () => {
     );
   });
 
+  it("set", () => {
+    encodeDecodeTest(B("3100"), new ASN1.Set([]));
+    encodeDecodeTest(
+      B("310705003000040100"),
+      new ASN1.Set([new ASN1.Null(null), new ASN1.Sequence([]), new ASN1.OctetString(B("00"))]),
+    );
+    const expected = new ASN1.Set([new ASN1.OctetString(B("00"))]);
+    expected.indefiniteLength = true;
+    encodeDecodeTest(B("31800401000000"), expected);
+  });
+
+  it("recursive octet string parse", () => {
+    const raw = B("24802480040101000024800401020000040103" + "0000");
+    const asn1 = ASN1.decode(raw);
+    expect(asn1).toBeInstanceOf(ASN1.Constructive);
+    expect([asn1.tag, asn1.tagClass, asn1.indefiniteLength]).toEqual([4, "UNIVERSAL", true]);
+    const value = asn1.value as InstanceType<typeof ASN1.ASN1Data>[];
+    expect(value).toHaveLength(3);
+    for (const nested of value.slice(0, 2)) {
+      expect(nested).toBeInstanceOf(ASN1.Constructive);
+      expect([nested.tag, nested.tagClass, nested.indefiniteLength]).toEqual([
+        4,
+        "UNIVERSAL",
+        true,
+      ]);
+      expect(nested.value).toHaveLength(1);
+      expect((nested.value as InstanceType<typeof ASN1.ASN1Data>[])[0]).toBeInstanceOf(
+        ASN1.OctetString,
+      );
+    }
+    expect(value[2]).toBeInstanceOf(ASN1.OctetString);
+    expect(value[2].indefiniteLength).toBe(false);
+    expect(asn1.toDer()).toEqual(raw);
+  });
+
+  it("decode constructed overread", () => {
+    expect(() => ASN1.decode(B("3106310230020500"))).toThrow(ASN1.ASN1Error);
+    expect(() => ASN1.decode(B("318030030000"))).toThrow(ASN1.ASN1Error);
+    expect(() => ASN1.decode(B("0480"))).toThrow(ASN1.ASN1Error);
+  });
+
   it("decode constructed", () => {
     const der = B("A003020101");
     const decoded = ASN1.decode(der);

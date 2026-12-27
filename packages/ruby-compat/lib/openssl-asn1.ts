@@ -65,6 +65,16 @@ function _tlv(identifier: number, content: Uint8Array): Uint8Array {
 }
 
 /**
+ * `vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:671`
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _indefinite(identifier: number, content: Uint8Array): Uint8Array {
+  return _concat([Uint8Array.of(identifier, 0x80), content, Uint8Array.of(0, 0)]);
+}
+
+/**
  * @internal
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:729
  */
@@ -154,7 +164,14 @@ export class ASN1Data {
       ? _concat((this.value as ASN1Data[]).map((v) => v.toDer()))
       : (this.value as Uint8Array);
     const constructed = Array.isArray(this.value) ? 0x20 : 0;
-    return _tlv(TAG_CLASS_BITS[this.tagClass] | constructed | this.tag, content);
+    const identifier = TAG_CLASS_BITS[this.tagClass] | constructed | this.tag;
+    if (this.indefiniteLength) {
+      if (!constructed) {
+        throw new ASN1Error("indefinite length form cannot be used with primitive encoding");
+      }
+      return _indefinite(identifier, content);
+    }
+    return _tlv(identifier, content);
   }
 }
 
@@ -197,11 +214,13 @@ export class Primitive extends ASN1Data {
 
   override toDer(): Uint8Array {
     const klass = this.constructor as typeof Primitive;
-    const universal = _tlv(klass.UNIVERSAL_TAG | this._constructedBit(), this._contents());
-    if (this.tagClass === "UNIVERSAL") return universal;
+    const encode = this.indefiniteLength ? _indefinite : _tlv;
     const cls = TAG_CLASS_BITS[this.tagClass];
-    if (this.tagging === "EXPLICIT") return _tlv(cls | 0x20 | this.tag, universal);
-    return _tlv(cls | this._constructedBit() | this.tag, this._contents());
+    if (this.tagging === "EXPLICIT") {
+      const inner = encode(klass.UNIVERSAL_TAG | this._constructedBit(), this._contents());
+      return encode(cls | 0x20 | this.tag, inner);
+    }
+    return encode(cls | this._constructedBit() | this.tag, this._contents());
   }
 
   /** @internal */
@@ -337,6 +356,15 @@ export class Sequence extends Constructive {
 }
 
 /**
+ * `OpenSSL::ASN1::Set` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:1835`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class ASN1Set extends Constructive {
+  static override readonly UNIVERSAL_TAG = 17;
+}
+
+/**
  * @internal
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:871
  */
@@ -355,35 +383,28 @@ function _readLength(der: Uint8Array, offset: number): [number, number] {
 }
 
 /**
+ * The object at `offset`, and the offset it ends at.
+ *
  * @internal
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:871
  */
-function _decodeAt(der: Uint8Array, offset: number): [ASN1Data, number] {
+export function _decodeAt(der: Uint8Array, offset: number): [ASN1Data, number] {
   const id = der[offset];
   if (id === undefined) throw new ASN1Error("too long");
-  const [len, start] = _readLength(der, offset + 1);
-  const end = start + len;
-  if (end > der.length) throw new ASN1Error("too long");
-  const content = der.subarray(start, end);
   const constructed = (id & 0x20) !== 0;
   /** @noRailsEquivalent PERMANENT */
   const tag = id & 0x1f;
   /** @noRailsEquivalent PERMANENT */
   const tagClass = (Object.entries(TAG_CLASS_BITS).find(([, bits]) => bits === (id & 0xc0))![0] ??
     "UNIVERSAL") as TagClass;
-  const children = (): ASN1Data[] => {
-    const out: ASN1Data[] = [];
-    let o = 0;
-    while (o < content.length) {
-      const [node, next] = _decodeAt(content, o);
-      out.push(node);
-      o = next;
-    }
-    return out;
-  };
-  if (tagClass !== "UNIVERSAL") {
-    return [new ASN1Data(constructed ? children() : content.slice(), tag, tagClass), end];
-  }
+  if (constructed) return _decodeCons(der, offset, tag, tagClass);
+  if (der[offset + 1] === 0x80) throw new ASN1Error("indefinite length for primitive value");
+  const [len, start] = _readLength(der, offset + 1);
+  const end = start + len;
+  if (end > der.length) throw new ASN1Error("too long");
+  const content = der.subarray(start, end);
+  if (tagClass !== "UNIVERSAL") return [new ASN1Data(content.slice(), tag, tagClass), end];
   switch (tag) {
     case 2:
     case 10: {
@@ -404,14 +425,48 @@ function _decodeAt(der: Uint8Array, offset: number): [ASN1Data, number] {
       return [new ObjectId(_decodeOid(content)), end];
     case 12:
       return [new UTF8String(new TextDecoder().decode(content)), end];
-    case 16:
-      return [new Sequence(children()), end];
     default:
-      return [
-        constructed ? new Constructive(children(), tag) : new Primitive(content.slice(), tag),
-        end,
-      ];
+      return [new Primitive(content.slice(), tag, null, tagClass), end];
   }
+}
+
+/**
+ * `vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:818`
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _decodeCons(
+  der: Uint8Array,
+  offset: number,
+  tag: number,
+  tagClass: TagClass,
+): [ASN1Data, number] {
+  const indefinite = der[offset + 1] === 0x80;
+  const [len, start] = indefinite
+    ? [der.length - offset - 2, offset + 2]
+    : _readLength(der, offset + 1);
+  let end = start + len;
+  if (end > der.length) throw new ASN1Error("too long");
+  const available = der.subarray(0, end);
+  const ary: ASN1Data[] = [];
+  let off = start;
+  while (indefinite || off < end) {
+    if (indefinite && available[off] === 0 && available[off + 1] === 0) {
+      end = off + 2;
+      break;
+    }
+    const [value, next] = _decodeAt(available, off);
+    ary.push(value);
+    off = next;
+  }
+  let asn1data: ASN1Data;
+  if (tagClass !== "UNIVERSAL") asn1data = new ASN1Data(ary, tag, tagClass);
+  else if (tag === 16) asn1data = new Sequence(ary);
+  else if (tag === 17) asn1data = new ASN1Set(ary);
+  else asn1data = new Constructive(ary, tag, null, tagClass);
+  asn1data.indefiniteLength = indefinite;
+  return [asn1data, end];
 }
 
 /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:1541 */
@@ -428,6 +483,7 @@ export const ASN1 = {
   ObjectId,
   Null: ASN1Null,
   Sequence,
+  Set: ASN1Set,
 
   /**
    * `ossl_asn1_decode` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:995`).
