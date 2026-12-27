@@ -1,0 +1,292 @@
+import { createHash } from "node:crypto";
+import { DecodeError, JWT } from "@blazetrails/jwt";
+import { OAuth2 as TopLevelOAuth2 } from "@blazetrails/oauth2";
+import { Builder as OmniAuthBuilder, OmniAuth, Strategies } from "@blazetrails/omniauth";
+import { Builder, type RackApp } from "@blazetrails/rack";
+import { Cookie } from "@blazetrails/rack-session";
+import { Session } from "@blazetrails/rack-test";
+import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useProvider } from "../../../../omniauth-oauth2/test/support/provider.js";
+import { GoogleOauth2 } from "../../../lib/omniauth-google-oauth2.js";
+import "../../helper.js";
+
+type Params = Record<string, unknown>;
+type ConnectionBuild = NonNullable<
+  InstanceType<typeof TopLevelOAuth2.Client>["options"]["connectionBuild"]
+>;
+
+const TOKEN = "/token";
+const USERINFO = "/oauth2/v3/userinfo";
+const TOKENINFO = "/oauth2/v3/tokeninfo";
+
+const now = () => Math.floor(Date.now() / 1000);
+const profile = {
+  sub: "12345",
+  name: "Ada Lovelace",
+  given_name: "Ada",
+  family_name: "Lovelace",
+  picture: "https://lh3.googleusercontent.com/a/photo=s96-c",
+  email: "ada@example.com",
+  email_verified: true,
+  hd: "example.com",
+};
+const claims = (overrides: Params = {}): Params =>
+  Object.fromEntries(
+    Object.entries({
+      iss: "https://accounts.google.com",
+      aud: "key",
+      sub: "12345",
+      exp: now() + 3600,
+      nbf: now() - 60,
+      ...overrides,
+    }).filter(([, v]) => v !== undefined),
+  );
+
+describe("OmniAuth::Strategies::GoogleOauth2", () => {
+  const provider = useProvider({
+    tokenPath: TOKEN,
+    token: { body: { access_token: "tok", token_type: "bearer", expires_in: 3600 } },
+    userInfo: { [USERINFO]: { body: profile } },
+    unauthenticated: {
+      [TOKENINFO]: { body: { aud: "key", scope: "email profile" } },
+    },
+  });
+
+  const connectionBuild: ConnectionBuild = (builder) => {
+    builder.request("urlEncoded");
+    builder.adapter((url, init) =>
+      fetch(url.replace(/^https:\/\/\w+\.googleapis\.com/, provider.site), init as RequestInit),
+    );
+  };
+
+  const mount = (options: Params = {}) =>
+    new Session(
+      new Builder(null, {}, (b) => {
+        b.use(Cookie, { secret: SecureRandom.hex(64) });
+        b.use(OmniAuthBuilder, {}, (builder: OmniAuthBuilder) => {
+          builder.provider("google_oauth2", "key", "secret", {
+            clientOptions: { connectionBuild },
+            ...options,
+          });
+        });
+        b.run((async (env: Record<string, unknown>) => [
+          200,
+          {},
+          [
+            JSON.stringify({
+              auth: env["omniauth.auth"] ?? null,
+              body: new TextDecoder().decode(
+                (env["rack.input"] as { read(): Uint8Array | null } | null)?.read() ?? undefined,
+              ),
+            }),
+          ],
+        ]) as unknown as RackApp);
+      }).toApp() as RackApp,
+    );
+
+  const start = async (session: Session, params: Record<string, string> = {}): Promise<URL> => {
+    await session.post("/auth/google_oauth2", params);
+    return new URL(session.lastResponse().getHeader("Location"));
+  };
+  const finish = (session: Session, params: Record<string, string>) =>
+    session.get("/auth/google_oauth2/callback", params);
+  const signIn = async (session: Session): Promise<URL> => {
+    const authorize = await start(session);
+    await finish(session, { code: "the-code", state: authorize.searchParams.get("state")! });
+    return authorize;
+  };
+  const error = (session: Session) =>
+    session.lastRequest().env["omniauth.error"] as (Error & { error?: string }) | undefined;
+  const response = (session: Session): { auth: Record<string, Params>; body: string } => {
+    expect(error(session)).toBeUndefined();
+    return JSON.parse(session.lastResponse().body);
+  };
+  const expectFailure = (session: Session, type: string) => {
+    expect(session.lastRequest().env["omniauth.error.type"]).toBe(type);
+    expect(session.lastRequest().env["omniauth.auth"]).toBeUndefined();
+  };
+
+  let validationPhase: unknown;
+
+  beforeEach(() => {
+    validationPhase = OmniAuth.config().requestValidationPhase();
+    OmniAuth.config().setRequestValidationPhase(null);
+  });
+
+  afterEach(() => {
+    OmniAuth.config().setRequestValidationPhase(validationPhase as never);
+    vi.restoreAllMocks();
+  });
+
+  it("resolves from its provider name", () => {
+    expect(OmniAuth.Utils.camelize("google_oauth2")).toBe("GoogleOauth2");
+    expect(Strategies.GoogleOauth2).toBe(GoogleOauth2);
+  });
+
+  describe("the authorize request", () => {
+    it("goes to Google with the default parameters", async () => {
+      const { origin, pathname, searchParams } = await start(mount());
+      expect(origin + pathname).toBe("https://accounts.google.com/o/oauth2/auth");
+      expect(Object.fromEntries(searchParams)).toEqual({
+        access_type: "offline",
+        client_id: "key",
+        redirect_uri: "http://example.org/auth/google_oauth2/callback",
+        response_type: "code",
+        scope: "email profile",
+        state: expect.stringMatching(/^[0-9a-f]{48}$/),
+      });
+    });
+
+    it("sends openid_realm as openid.realm", async () => {
+      const { searchParams } = await start(mount({ openid_realm: "https://realm.example" }));
+      expect(searchParams.get("openid.realm")).toBe("https://realm.example");
+      expect(searchParams.has("openid_realm")).toBe(false);
+    });
+
+    it.each([
+      ["both lists", {}, "evil"],
+      ["only authorizeOptions", { overridableAuthorizeOptions: ["scope"] }, "good"],
+      ["only overridableAuthorizeOptions", { authorizeOptions: ["scope"] }, null],
+    ])("takes a request parameter that is in %s", async (_name, options, expected) => {
+      const session = mount({ login_hint: "good", ...options });
+      const { searchParams } = await start(session, { login_hint: "evil" });
+      expect(searchParams.get("login_hint")).toBe(expected);
+    });
+
+    it("ignores an empty request parameter", async () => {
+      const { searchParams } = await start(mount({ hd: "example.com" }), { hd: "" });
+      expect(searchParams.get("hd")).toBe("example.com");
+    });
+  });
+
+  describe("the state", () => {
+    const origins: [string, Record<string, string>, unknown][] = [
+      ["generated", {}, expect.stringMatching(/^[0-9a-f]{48}$/)],
+      ["supplied by the request", { state: "from-the-request" }, "from-the-request"],
+    ];
+
+    it.each(origins)("signs in with the state %s", async (_name, params, expected) => {
+      const session = mount({ pkce: true });
+      const state = (await start(session, params)).searchParams.get("state")!;
+      expect(state).toEqual(expected);
+      await finish(session, { code: "the-code", state });
+      expect(response(session).auth.uid).toBe("12345");
+    });
+
+    it.each(origins)(
+      "fails without a token request when a state %s is missing or wrong",
+      async (_name, params) => {
+        const callbacks: Record<string, string>[] = [{}, { state: "" }, { state: "forged" }];
+        for (const callback of callbacks) {
+          const session = mount();
+          await start(session, params);
+          await finish(session, { code: "the-code", ...callback });
+          expectFailure(session, "csrf-detected");
+        }
+        expect(provider.requests).toEqual([]);
+      },
+    );
+  });
+
+  describe("the auth hash", () => {
+    it("signs in with PKCE", async () => {
+      const idToken = JWT.encode(claims(), "secret");
+      provider.token = {
+        body: {
+          access_token: "tok",
+          token_type: "bearer",
+          expires_at: 2_000_000_000,
+          refresh_token: "ref",
+          id_token: idToken,
+        },
+      };
+      const session = mount({ pkce: true, imageSize: 50 });
+      const { searchParams } = await signIn(session);
+      expect(response(session).auth).toEqual({
+        provider: "google_oauth2",
+        uid: "12345",
+        info: {
+          name: "Ada Lovelace",
+          email: "ada@example.com",
+          unverifiedEmail: "ada@example.com",
+          emailVerified: true,
+          firstName: "Ada",
+          lastName: "Lovelace",
+          image: "https://lh3.googleusercontent.com/a/photo=s50",
+        },
+        credentials: {
+          token: "tok",
+          refreshToken: "ref",
+          expiresAt: 2_000_000_000,
+          expires: true,
+          scope: "email profile",
+        },
+        extra: { idToken, idInfo: JWT.decode(idToken, null, false)[0], rawInfo: profile },
+      });
+
+      const { form } = provider.requestsTo(TOKEN)[0];
+      expect(form).toMatchObject({
+        grant_type: "authorization_code",
+        code: "the-code",
+        redirect_uri: "http://example.org/auth/google_oauth2/callback",
+      });
+      expect(searchParams.get("code_challenge_method")).toBe("S256");
+      expect(createHash("sha256").update(form.code_verifier).digest("base64url")).toBe(
+        searchParams.get("code_challenge"),
+      );
+      expect(provider.requestsTo(USERINFO)).toHaveLength(1);
+      expect(provider.requestsTo(TOKENINFO)).toHaveLength(1);
+    });
+
+    it("leaves out an email that Google has not verified", async () => {
+      provider.userInfo[USERINFO] = { body: { ...profile, email_verified: false } };
+      const session = mount();
+      await signIn(session);
+      const { info } = response(session).auth;
+      expect(info).not.toHaveProperty("email");
+      expect(info).toMatchObject({ unverifiedEmail: "ada@example.com", emailVerified: false });
+    });
+
+    it("leaves out idInfo with skipJwt", async () => {
+      const idToken = JWT.encode(claims(), "secret");
+      provider.token = { body: { access_token: "tok", id_token: idToken } };
+      const session = mount({ skipJwt: true });
+      await signIn(session);
+      const { extra } = response(session).auth;
+      expect(extra).toHaveProperty("idToken", idToken);
+      expect(extra).not.toHaveProperty("idInfo");
+    });
+
+    it.each([
+      ["expired inside the leeway", { exp: now() - 30 }, {}],
+      ["not yet valid inside the leeway", { nbf: now() + 30 }, {}],
+      ["for an authorized client", { aud: "ios" }, { authorizedClientIds: ["ios"] }],
+    ])("accepts an ID token from the token endpoint %s", async (_name, overrides, options) => {
+      const payload = claims(overrides);
+      provider.token = { body: { access_token: "tok", id_token: JWT.encode(payload, "secret") } };
+      const session = mount(options);
+      await signIn(session);
+      expect(response(session).auth.extra["idInfo"]).toEqual(payload);
+    });
+
+    it.each<[string, Params, Params]>([
+      ["from another issuer", { iss: "https://evil.example" }, {}],
+      ["for another audience", { aud: "other" }, {}],
+      ["that expired", { exp: now() - 120 }, {}],
+      ["that expired, with no leeway", { exp: now() - 30 }, { jwtLeeway: 0 }],
+      ["that is not yet valid", { nbf: now() + 600 }, {}],
+      ["with no iss", { iss: undefined }, {}],
+      ["with no aud", { aud: undefined }, {}],
+      ["with no exp", { exp: undefined }, {}],
+      ["with no sub", { sub: undefined }, {}],
+    ])("fails on an ID token from the token endpoint %s", async (_name, overrides, options) => {
+      const idToken = JWT.encode(claims(overrides), "secret");
+      provider.token = { body: { access_token: "tok", id_token: idToken } };
+      const session = mount(options);
+      await signIn(session);
+      expect(error(session)).toBeInstanceOf(DecodeError);
+      expect(session.lastRequest().env["omniauth.auth"]).toBeUndefined();
+    });
+  });
+});

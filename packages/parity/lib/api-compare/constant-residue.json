@@ -1658,6 +1658,7 @@
   },
   "omniauth-github": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
   "omniauth-gitlab": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
+  "omniauth-google-oauth2": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
   "omniauth-oauth2": {
     "rows": 2,
     "excluded": [],

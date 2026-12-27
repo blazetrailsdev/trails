@@ -1,0 +1,29 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "outDir": "dist",
+    "rootDir": "lib"
+  },
+  "include": ["lib"],
+  "references": [
+    {
+      "path": "../date"
+    },
+    {
+      "path": "../jwt"
+    },
+    {
+      "path": "../oauth2"
+    },
+    {
+      "path": "../omniauth"
+    },
+    {
+      "path": "../omniauth-oauth2"
+    },
+    {
+      "path": "../ruby-compat"
+    }
+  ]
+}
