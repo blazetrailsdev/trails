@@ -1,7 +1,8 @@
 import { Base, type Relation, type ScopeMethod } from "@blazetrails/activerecord";
 import type { Time } from "@blazetrails/date";
 import { kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
-import type { ClassMethods, DiscardMethods } from "../../lib/discard.js";
+import type { Included } from "@blazetrails/activesupport";
+import type { ClassMethods, Model } from "../../lib/discard.js";
 
 export interface BulkDiscard {
   discardAll(): Promise<unknown>;
@@ -9,7 +10,7 @@ export interface BulkDiscard {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface DiscardRecord extends DiscardMethods {}
+export interface DiscardRecord extends Included<Model> {}
 
 export abstract class DiscardRecord extends Base {
   declare discarded_at: Time | null;

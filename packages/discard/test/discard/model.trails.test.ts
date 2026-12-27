@@ -40,33 +40,36 @@ describe("Discard::Model", () => {
   withModel(Post, (t) => {
     t.string("title");
     t.datetime("discarded_at");
+    t.timestamps({ null: false });
   });
 
-  class Essay extends DiscardRecord {
+  class Comment extends DiscardRecord {
     static {
       include(this, Discard.Model);
     }
   }
-  withModel(Essay, (t) => {
-    t.belongsTo("author");
+  withModel(Comment, (t) => {
+    t.belongsTo("user");
     t.datetime("discarded_at");
+    t.timestamps({ null: false });
   });
 
-  class Author extends DiscardRecord {
-    declare essays: CollectionProxy<Essay> & BulkDiscard;
+  class User extends DiscardRecord {
+    declare comments: CollectionProxy<Comment> & BulkDiscard;
     failing = false;
 
     static {
       include(this, Discard.Model);
-      this.hasMany("essays");
-      this.afterDiscard(async (author) => {
-        await author.essays.discardAll();
-        if (author.failing) throw new RuntimeError("boom");
+      this.hasMany("comments");
+      this.afterDiscard(async (user) => {
+        await user.comments.discardAll();
+        if (user.failing) throw new RuntimeError("boom");
       });
     }
   }
-  withModel(Author, (t) => {
+  withModel(User, (t) => {
     t.datetime("discarded_at");
+    t.timestamps({ null: false });
   });
 
   it("answers the discarded records from discard_all", async () => {
@@ -98,17 +101,17 @@ describe("Discard::Model", () => {
   });
 
   it("discards an association from an async after_discard, and undoes both when it raises", async () => {
-    const author = await Author.createBang();
-    const essay = await author.essays.createBang();
+    const user = await User.createBang();
+    const comment = await user.comments.createBang();
 
-    author.failing = true;
-    await expect(author.discard()).rejects.toThrow("boom");
-    await author.reload();
-    expect(author.isDiscarded()).toBe(false);
-    expect((await Essay.find(essay.id)).isDiscarded()).toBe(false);
+    user.failing = true;
+    await expect(user.discard()).rejects.toThrow("boom");
+    await user.reload();
+    expect(user.isDiscarded()).toBe(false);
+    expect((await Comment.find(comment.id)).isDiscarded()).toBe(false);
 
-    author.failing = false;
-    expect(await author.discard()).toBe(true);
-    expect((await Essay.find(essay.id)).isDiscarded()).toBe(true);
+    user.failing = false;
+    expect(await user.discard()).toBe(true);
+    expect((await Comment.find(comment.id)).isDiscarded()).toBe(true);
   });
 });

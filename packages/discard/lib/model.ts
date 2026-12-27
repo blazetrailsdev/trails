@@ -1,35 +1,23 @@
 import type { Base, ScopeMethod } from "@blazetrails/activerecord";
-import { classAttribute, Concern, extend, isPresent } from "@blazetrails/activesupport";
+import {
+  classAttribute,
+  Concern,
+  extend,
+  isPresent,
+  type Included,
+} from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { RecordNotDiscarded, RecordNotUndiscarded } from "./errors.js";
 
+type DiscardMethods = Included<Model>;
 type DiscardAll<T extends Base> = [T] extends [Base & DiscardMethods] ? () => Promise<T[]> : never;
-type DiscardRecord = Base & DiscardMethods & { constructor: DiscardClass };
+type DiscardRecord = Base & Model & { constructor: DiscardClass };
 type DiscardClass = typeof Base & Omit<typeof Model, "prototype" | "ClassMethods">;
 type DiscardScopes<T extends Base & DiscardMethods> = {
   kept: ScopeMethod<T>;
   discarded: ScopeMethod<T>;
 };
-
-/** @noRailsEquivalent PERMANENT */
-export interface DiscardMethods {
-  isDiscarded(): boolean;
-  isUndiscarded(): boolean;
-  isKept(): boolean;
-  discard(): Promise<boolean>;
-  discardBang(): Promise<boolean>;
-  undiscard(): Promise<boolean>;
-  undiscardBang(): Promise<boolean>;
-  /** @internal */
-  _raiseRecordNotDiscarded(): never;
-  /** @internal */
-  _raiseRecordNotUndiscarded(): never;
-  /** @internal */
-  discardedFailMessage(): string;
-  /** @internal */
-  undiscardedFailMessage(): string;
-}
 
 export const ClassMethods = {
   discardAll<T extends Base & DiscardMethods>(this: DiscardScopes<T>): Promise<T[]> {

@@ -4,7 +4,6 @@ import { DiscardError, RecordNotDiscarded, RecordNotUndiscarded } from "./errors
 import { Model } from "./model.js";
 import { VERSION } from "./version.js";
 
-export type { DiscardMethods } from "./model.js";
 export { ClassMethods } from "./model.js";
 export { DiscardError, Model, RecordNotDiscarded, RecordNotUndiscarded };
 

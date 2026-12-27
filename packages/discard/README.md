@@ -21,10 +21,10 @@ trails g migration AddDiscardedAtToPosts discarded_at:datetime:index
 
 ```ts
 import { Base, type ScopeMethod, type ScopeOn } from "@blazetrails/activerecord";
-import { include } from "@blazetrails/activesupport";
-import { Discard, type ClassMethods, type DiscardMethods } from "@blazetrails/discard";
+import { include, type Included } from "@blazetrails/activesupport";
+import { Discard, type ClassMethods, type Model } from "@blazetrails/discard";
 
-export interface Post extends DiscardMethods {}
+export interface Post extends Included<Model> {}
 
 export class Post extends Base {
   declare static kept: ScopeMethod<Post>;
