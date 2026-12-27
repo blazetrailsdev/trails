@@ -466,6 +466,36 @@ describe("trails-tsc scopes and enums", () => {
   });
 });
 
+describe("trails-tsc state machines", () => {
+  const DIR = path.resolve(FIXTURES_DIR, "state-machines");
+
+  it("gives a model the members of a hand-written StateMachineMethods line", () => {
+    const { program } = createProgramWithArPlugin(path.join(DIR, "tsconfig.json"));
+    expect(getPreEmitDiagnostics(program).map((d) => d.text)).toEqual([]);
+
+    const checker = program.getProject().checker;
+    const consumer = program.getSourceFile(path.join(DIR, "consumer.ts"))!;
+    const probed: Record<string, string> = {};
+    consumer.forEachChild(function visit(node: ts.Node): void {
+      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+        probed[node.name.text] = checker.typeToString(checker.getTypeAtLocation(node.initializer));
+      }
+      node.forEachChild(visit);
+    });
+    expect(probed).toMatchObject({
+      honk: "Promise<string>",
+      canDrift: "Promise<boolean>",
+      isDrifting: "boolean",
+      level: "string | null",
+      isAlarmActive: "boolean",
+      enableAlarm: "Promise<false | Transition>",
+    });
+    for (const name of ["parked", "idling", "first_gear", "impounded", "stalled", "scrapped"]) {
+      expect(probed["carStateName"]).toContain(`"${name}"`);
+    }
+  });
+});
+
 describe("trails-tsc auto-import — Phase 1b.4", () => {
   const AUTO_IMPORT_DIR = path.resolve(FIXTURES_DIR, "auto-import");
 

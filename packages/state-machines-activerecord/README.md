@@ -49,6 +49,11 @@ await Vehicle.withState("idling").toA();
 await Vehicle.withoutStates("parked").toA();
 ```
 
+A model checked with `trails-tsc` does not need the `StateMachineMethods` line. `trails-tsc` reads
+the state and event names from the string literals in the block and writes the line itself. It skips
+a name that is not a literal. Write the line yourself for a machine that has one, and `trails-tsc`
+leaves that machine alone.
+
 The model's constructor sets the initial states. Do not call `initializeStateMachines()`.
 
 ## Refuse direct writes

@@ -1,16 +1,18 @@
 import * as ts from "./ts-ast.js";
 import { camelize, pluralize, underscore } from "@blazetrails/activesupport";
 import { AR_BASE, resolveAssociationTarget, stripQuotes } from "./resolve-target.js";
-import type {
-  ClassInfo,
-  RuntimeCall,
-  AssociationCall,
-  AttachedCall,
-  RichTextCall,
-  AttributeCall,
-  ScopeCall,
-  EnumCall,
-  AliasAttributeCall,
+import {
+  ANY_STATE_MACHINE,
+  type ClassInfo,
+  type RuntimeCall,
+  type AssociationCall,
+  type AttachedCall,
+  type RichTextCall,
+  type AttributeCall,
+  type ScopeCall,
+  type EnumCall,
+  type AliasAttributeCall,
+  type StateMachineCall,
 } from "./walker.js";
 import { tsTypeFor, writerTsTypeFor } from "./type-registry.js";
 
@@ -18,6 +20,8 @@ const INDENT = "  ";
 
 const AR_IMPORT = `import("@blazetrails/activerecord")`;
 const AS_IMPORT = `import("@blazetrails/activestorage")`;
+export const STATE_MACHINE_METHODS = "__TrailsStateMachineMethods";
+const SM_IMPORT = `import("@blazetrails/state-machines")`;
 const RICH_TEXT = `import("@blazetrails/actiontext/rich-text.js").RichText`;
 
 export type SchemaColumnValue =
@@ -36,6 +40,7 @@ export interface SynthesizeOptions {
   associationTargets?: ReadonlyMap<string, string>;
   ancestors?: readonly ClassInfo[];
   superNameOf?: ReadonlyMap<string, string>;
+  superName?: string;
   composedOfColumns?: ReadonlyMap<string, ReadonlySet<string>>;
   isKnownTarget?: (name: string, host: ClassInfo) => boolean;
   mergeAttributeInterface?: boolean;
@@ -45,6 +50,7 @@ export interface SynthesizeOptions {
 export interface SynthesizedDeclares {
   classLines: string[];
   interfaceLines: string[];
+  heritage: string[];
   relationScopeLines: string[];
 }
 
@@ -57,6 +63,10 @@ export function synthesizeDeclares(
   const relationScopeLines: string[] = [];
   const mergeAttributeInterface = opts.mergeAttributeInterface ?? true;
   const enumKeys = enumKeyUnions(info);
+  const machines = stateMachinesOf(info, opts.ancestors ?? []);
+  const namedStates = new Set(
+    machines.filter((m) => !m.explicitValues).map((m) => m.attribute ?? m.name),
+  );
   const attributeTypes = new Map<string, NonNullable<RenderedLine["attribute"]>>();
   const emit = (l: RenderedLine): void => {
     if (l.attribute?.attributeMethods && info.serializedColumns.has(l.declaredName)) {
@@ -64,6 +74,13 @@ export function synthesizeDeclares(
     }
     const keys = l.attribute?.attributeMethods && enumKeys.get(l.declaredName);
     if (keys) l = enumAttributeLine(l, keys);
+    else if (
+      namedStates.has(l.declaredName) &&
+      /^(number|bigint)\b/.test(l.attribute?.readerType ?? "")
+    ) {
+      const { memberName } = l.attribute!;
+      l = attributeLine(memberName, "string | null", l.declaredName, "string | number | null");
+    }
     if (l.attribute) attributeTypes.set(l.declaredName, l.attribute);
     if (l.relationScope) relationScopeLines.push(l.relationScope);
     if (mergeAttributeInterface && l.attribute) {
@@ -149,7 +166,68 @@ export function synthesizeDeclares(
     if (mergeAttributeInterface) interfaceLines.push(`${INDENT}constructor: typeof ${info.name};`);
     else out.push(`${INDENT}declare ["constructor"]: typeof ${info.name};`);
   }
-  return { classLines: out, interfaceLines, relationScopeLines };
+  const heritage = machines
+    .filter(
+      (m) =>
+        m.states.length + m.events.length > 0 &&
+        ![m.name, ANY_STATE_MACHINE].some((name) => info.existingStateMachines.has(name)),
+    )
+    .map((m) => stateMachineHeritage(info, m, attributeTypes, opts));
+  return { classLines: out, interfaceLines, heritage, relationScopeLines };
+}
+
+interface DeclaredStateMachine extends StateMachineCall {
+  name: string;
+}
+
+function stateMachinesOf(info: ClassInfo, ancestors: readonly ClassInfo[]): DeclaredStateMachine[] {
+  const machines = new Map<string, DeclaredStateMachine>();
+  for (const klass of [...ancestors].reverse().concat(info)) {
+    for (const machine of machines.values()) {
+      if (klass === info) machine.states = machine.events = [];
+    }
+    for (const call of klass.calls) {
+      if (call.kind !== "stateMachine") continue;
+      const name = call.name ?? [...machines.keys()][0] ?? "state";
+      const machine = machines.get(name);
+      machines.set(name, {
+        ...(machine ?? call),
+        name,
+        states: [...new Set([...(machine?.states ?? []), ...call.states])],
+        events: [...new Set([...(machine?.events ?? []), ...call.events])],
+        explicitValues: (machine?.explicitValues ?? false) || call.explicitValues,
+      });
+    }
+  }
+  return [...machines.values()];
+}
+
+function stateMachineHeritage(
+  info: ClassInfo,
+  machine: DeclaredStateMachine,
+  attributes: ReadonlyMap<string, unknown>,
+  opts: SynthesizeOptions,
+): string {
+  const union = (names: readonly string[]): string =>
+    names.map((name) => JSON.stringify(name)).join(" | ") || "never";
+  const shape = [
+    ...(machine.name === "state" ? [] : [`name: ${JSON.stringify(machine.name)}`]),
+    ...(["attribute", "namespace", "action"] as const).flatMap((key) =>
+      machine[key] === undefined ? [] : [`${key}: ${JSON.stringify(machine[key])}`],
+    ),
+    `state: ${union(machine.states)}`,
+    `event: ${union(machine.events)}`,
+  ].join("; ");
+  const { superName } = opts;
+  const attribute = machine.attribute ?? machine.name;
+  const taken = new Set(info.existingMembers);
+  if (attributes.has(attribute)) taken.add(attribute);
+  const omitted = [
+    ...(superName === undefined ? [] : [`keyof InstanceType<typeof ${superName}>`]),
+    ...[...taken].map((name) => JSON.stringify(name)),
+  ];
+  const methods = `${STATE_MACHINE_METHODS}<{ ${shape} }>`;
+  return omitted.length > 0 ? `Omit<${methods}, ${omitted.join(" | ")}>` : methods;
 }
 
 function attributeMethodFamily(attr: string, type: string): [string, string][] {
@@ -438,7 +516,15 @@ function renderCall(
       return renderEnum(info, call);
     case "aliasAttribute":
       return [];
+    case "stateMachine":
+      return renderStateMachine(call);
   }
+}
+
+function renderStateMachine(call: StateMachineCall): RenderedLine[] {
+  if (!call.onThis) return [];
+  const type = `${SM_IMPORT}.StateMachineClassMethods<{ state: string; event: string }>`;
+  return [line(`declare static stateMachine: ${type}["stateMachine"];`, "stateMachine", true)];
 }
 
 function renderAttribute(

@@ -59,6 +59,129 @@ describe("virtualize — fixture pairs", () => {
   }
 });
 
+describe("virtualize — state machines", () => {
+  const shapes = (text: string): string[] =>
+    [...text.matchAll(/__TrailsStateMachineMethods<\{ (.*?) \}>/g)].map((m) => m[1]);
+  const model = (body: string, before = ""): string =>
+    `${before}export class Vehicle extends Base {\n  static {\n    ${body}\n  }\n}\n`;
+  const machine = (args: string): string => `extend(this, MacroMethods).stateMachine(${args});`;
+  const shapesOf = (args: string): string[] =>
+    shapes(virtualize(model(machine(args)), "vehicle.ts").text);
+
+  test.each([
+    [
+      "matchers and lists",
+      `(m) => { m.state(m.any.except("a"), () => {}); m.state(["b"], "c"); m.event("e"); }`,
+      `state: "a" | "b" | "c"; event: "e"`,
+    ],
+    [
+      "excluded states",
+      `(m) => { m.event("e", (e) => e.transition({ exceptFrom: "a", to: "b" })); }`,
+      `state: "a" | "b"; event: "e"`,
+    ],
+    [
+      "machine transitions",
+      `(m) => { m.transition({ a: "b", on: ["e", "f"] }); m.transition({ on: "off" }, { on: "g" }); }`,
+      `state: "a" | "b" | "on" | "off"; event: "e" | "f" | "g"`,
+    ],
+    [
+      "conditions that name no state",
+      `(m) => { m.event("e", (e) => e.transition({ a: "b", if: "x", ifState: { other: "y" }, after: "z" })); m.beforeTransition({ c: "d", on: "q", do: "w" }); }`,
+      `state: "a" | "b" | "c" | "d"; event: "e"`,
+    ],
+    [
+      "names that are not literals",
+      `{ initial: INITIAL }, (m) => { m.state(OTHER, "a"); m.event(NAME, "e", (e) => e.transition({ [KEY]: "b", a: TO })); }`,
+      `state: "a" | "b"; event: "e"`,
+    ],
+  ])("reads %s", (_name, args, shape) => {
+    expect(shapesOf(args)).toEqual([`action: "save"; ${shape}`]);
+  });
+
+  test("reads the action and skips a machine whose name, attribute or block is not a literal", () => {
+    const block = `(m) => { m.event("e"); }`;
+    expect(shapesOf(`{ action: null }, ${block}`)).toEqual([`state: never; event: "e"`]);
+    expect(shapesOf(`{ integration: false }, ${block}`)).toEqual([`state: never; event: "e"`]);
+    expect(shapesOf(`{ action: "persist" }, ${block}`)).toEqual([
+      `action: "persist"; state: never; event: "e"`,
+    ]);
+    for (const args of [
+      `NAME, ${block}`,
+      `{ attribute: NAME }, ${block}`,
+      `{ namespace }, ${block}`,
+      `{ ...options }, ${block}`,
+      `{ initial: "a" }, block`,
+      `(m) => { m.event(NAME); }`,
+    ]) {
+      expect(shapesOf(args)).toEqual([]);
+    }
+  });
+
+  test("merges a machine that one class opens twice", () => {
+    const src = model(
+      machine(`"status", (m) => { m.event("e"); }`) + machine(`(m) => { m.event("f"); }`),
+    );
+    expect(shapes(virtualize(src, "vehicle.ts").text)).toEqual([
+      `name: "status"; action: "save"; state: never; event: "e" | "f"`,
+    ]);
+  });
+
+  test("a subclass that reopens a machine gets only its own names", () => {
+    const src =
+      model(machine(`"status", { namespace: "n" }, (m) => { m.event("e"); }`)) +
+      "export class Car extends Vehicle {\n  static {\n" +
+      `    this.stateMachine((m) => { m.event("f"); });\n  }\n}\n`;
+    const { text } = virtualize(src, "vehicle.ts", { baseNames: ["Base", "Vehicle"] });
+    expect(shapes(text)[1]).toBe(
+      `name: "status"; namespace: "n"; action: "save"; state: never; event: "f"`,
+    );
+    expect(text).toContain("keyof InstanceType<typeof Vehicle>");
+  });
+
+  test.each([
+    ["the line", "", `StateMachineMethods<{ state: "a"; event: "e" }>`, false],
+    [
+      "a renamed import",
+      `import type { StateMachineMethods as M } from "@blazetrails/state-machines";\n`,
+      `M<{ state: "a"; event: "e" }>`,
+      false,
+    ],
+    ["a qualified name", "", `SM.StateMachineMethods<{ state: "a"; event: "e" }>`, false],
+    [
+      "a type alias",
+      `type Machine = StateMachineMethods<{ state: "a"; event: "e" }>;\n`,
+      "Machine",
+      false,
+    ],
+    ["a named shape", "", "StateMachineMethods<Shape>", false],
+    [
+      "a line for another machine",
+      "",
+      `StateMachineMethods<{ name: "status"; state: "a"; event: "e" }>`,
+      true,
+    ],
+  ])("a model with %s gets no duplicate", (_name, before, heritage, generated) => {
+    const src = model(
+      machine(`(m) => { m.event("e"); }`),
+      `${before}export interface Vehicle extends ${heritage} {}\n`,
+    );
+    const { text } = virtualize(src, "vehicle.ts");
+    expect(shapes(text)).toHaveLength(generated ? 1 : 0);
+    expect(text.includes("as __TrailsStateMachineMethods")).toBe(generated);
+  });
+
+  test("an integer column holds the state's name unless a state gives its value", () => {
+    const schemaColumnsByTable = { vehicles: { state: "integer" } };
+    const read = (state: string): string =>
+      virtualize(model(machine(`(m) => { m.state("a"${state}); }`)), "vehicle.ts", {
+        schemaColumnsByTable,
+      }).text;
+    expect(read("")).toContain("get state(): string | null;");
+    expect(read(", { value: 1 }")).toContain("get state(): number;");
+    expect(read(", { value: 1 }")).toContain(`| "state">`);
+  });
+});
+
 describe("virtualize — deltas", () => {
   test("records one delta per injected block", () => {
     const src =

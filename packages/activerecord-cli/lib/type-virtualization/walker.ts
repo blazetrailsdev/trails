@@ -45,6 +45,18 @@ export interface AliasAttributeCall {
   target: string;
 }
 
+export interface StateMachineCall {
+  kind: "stateMachine";
+  name?: string;
+  attribute?: string;
+  namespace?: string;
+  action?: string;
+  states: string[];
+  events: string[];
+  explicitValues: boolean;
+  onThis: boolean;
+}
+
 export type RuntimeCall =
   | AttributeCall
   | AssociationCall
@@ -52,7 +64,8 @@ export type RuntimeCall =
   | RichTextCall
   | ScopeCall
   | EnumCall
-  | AliasAttributeCall;
+  | AliasAttributeCall
+  | StateMachineCall;
 
 /** @internal */
 export interface IncludeCall {
@@ -72,6 +85,7 @@ export interface ClassInfo {
   existingMembers: Set<string>;
   existingStaticMembers: Set<string>;
   existingMemberTypes: Map<string, string>;
+  existingStateMachines: Set<string>;
   skip: boolean;
   noSchema: boolean;
   abstract: boolean;
@@ -82,6 +96,8 @@ export interface ClassInfo {
   tableName?: string;
   tableNamePrefix?: string;
 }
+
+export const ANY_STATE_MACHINE = "*";
 
 export interface WalkOptions {
   isModelClass: (cls: ts.ClassDeclaration) => boolean;
@@ -125,10 +141,14 @@ export function walk(sourceFile: ts.SourceFile, opts: WalkOptions): ClassInfo[] 
 }
 
 function recordMergedInterfaceMembers(sourceFile: ts.SourceFile, out: readonly ClassInfo[]): void {
+  const stateMachineNames = stateMachineNamesOf(sourceFile);
   const visit = (node: ts.Node): void => {
     if (ts.isInterfaceDeclaration(node)) {
       for (const info of out) {
         if (info.name !== node.name.text) continue;
+        for (const clause of node.heritageClauses ?? []) {
+          for (const name of stateMachineNames(clause)) info.existingStateMachines.add(name);
+        }
         for (const m of node.members) {
           const name = (m as Partial<ts.NamedMemberBase>).name;
           if (!name) continue;
@@ -145,6 +165,57 @@ function recordMergedInterfaceMembers(sourceFile: ts.SourceFile, out: readonly C
     node.forEachChild(visit);
   };
   visit(sourceFile);
+}
+
+function stateMachineNamesOf(sourceFile: ts.SourceFile): (node: ts.Node) => Set<string> {
+  const locals = new Set(["StateMachineMethods"]);
+  const declared = new Map<string, ts.Node>();
+  for (const stmt of sourceFile.statements) {
+    if (ts.isTypeAliasDeclaration(stmt) || ts.isInterfaceDeclaration(stmt)) {
+      declared.set(stmt.name.text, stmt);
+    }
+    if (!ts.isImportDeclaration(stmt)) continue;
+    const named = stmt.importClause?.namedBindings;
+    if (!named || !ts.isNamedImports(named)) continue;
+    for (const el of named.elements) {
+      if (el.propertyName?.text === "StateMachineMethods") locals.add(el.name.text);
+    }
+  }
+
+  return (root) => {
+    const names = new Set<string>();
+    const seen = new Set<ts.Node>();
+    const visit = (node: ts.Node): void => {
+      if (seen.has(node)) return;
+      seen.add(node);
+      const reference = ts.isExpressionWithTypeArguments(node)
+        ? node.expression
+        : ts.isTypeReferenceNode(node)
+          ? node.typeName
+          : undefined;
+      if (reference) {
+        const name = reference.getText().replace(/^.*\./s, "");
+        if (locals.has(name)) {
+          names.add(readShapeName((node as ts.TypeReferenceNode).typeArguments?.[0]));
+        }
+        const target = declared.get(name);
+        if (target) visit(target);
+      }
+      node.forEachChild(visit);
+    };
+    visit(root);
+    return names;
+  };
+}
+
+function readShapeName(shape: ts.TypeNode | undefined): string {
+  if (!shape || !ts.isTypeLiteralNode(shape)) return ANY_STATE_MACHINE;
+  for (const m of shape.members) {
+    if (!ts.isPropertySignatureDeclaration(m) || m.name.getText() !== "name") continue;
+    const literal = m.type && ts.isLiteralTypeNode(m.type) ? m.type.literal : undefined;
+    return literal && ts.isStringLiteralLikeNode(literal) ? literal.text : ANY_STATE_MACHINE;
+  }
+  return "state";
 }
 
 function resolveLexicalClassInfo(
@@ -178,6 +249,7 @@ function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): Cl
     existingMembers: new Set(),
     existingStaticMembers: new Set(),
     existingMemberTypes: new Map(),
+    existingStateMachines: new Set(),
     skip: hasSkipMarker(cls, sourceFile),
     noSchema: hasMarker(cls, sourceFile, /@trails-typegen\s+no-schema\b/),
     abstract: false,
@@ -312,8 +384,11 @@ function readThisCall(stmt: ts.Statement): RuntimeCall | null {
   if (!ts.isCallExpression(call)) return null;
   const callee = call.expression;
   if (!ts.isPropertyAccessExpression(callee)) return null;
-  if (callee.expression.kind !== ts.SyntaxKind.ThisKeyword) return null;
   const method = callee.name.text;
+  if (method === "stateMachine" && isExtendOfThis(callee.expression)) {
+    return readStateMachineCall(call, false);
+  }
+  if (callee.expression.kind !== ts.SyntaxKind.ThisKeyword) return null;
 
   switch (method) {
     case "attribute":
@@ -334,6 +409,8 @@ function readThisCall(stmt: ts.Statement): RuntimeCall | null {
       return readEnumCall(call);
     case "aliasAttribute":
       return readAliasAttributeCall(call);
+    case "stateMachine":
+      return readStateMachineCall(call, true);
     default:
       return null;
   }
@@ -472,6 +549,209 @@ function readEnumValues(node: ts.Expression): string[] | null {
     return out;
   }
   return null;
+}
+
+function isExtendOfThis(node: ts.Expression): boolean {
+  return (
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === "extend" &&
+    node.arguments[0]?.kind === ts.SyntaxKind.ThisKeyword
+  );
+}
+
+function readStateMachineCall(call: ts.CallExpression, onThis: boolean): StateMachineCall | null {
+  const args = [...call.arguments];
+  const name = args[0] && ts.isStringLiteralLikeNode(args[0]) ? args.shift() : undefined;
+  const options = args[0] && ts.isObjectLiteralExpression(args[0]) ? args.shift() : undefined;
+  const block = args.shift();
+  if (block && !isFunctionLiteral(block)) return null;
+
+  const attribute = readNameOption(options, "attribute");
+  const namespace = readNameOption(options, "namespace");
+  if (attribute === false || namespace === false) return null;
+  const integration = propertyValue(options, "integration");
+  const action = propertyValue(options, "action")
+    ? readNameOption(options, "action")
+    : integration?.kind !== ts.SyntaxKind.FalseKeyword && "save";
+
+  const names: MachineNames = { states: new Set(), events: new Set(), explicitValues: false };
+  addNames(names.states, propertyValue(options, "initial"));
+  if (block) readMachineBlock(block, names);
+  return {
+    kind: "stateMachine",
+    name: name && (name as ts.StringLiteral).text,
+    attribute: attribute ?? undefined,
+    namespace: namespace ?? undefined,
+    action: action || undefined,
+    states: [...names.states],
+    events: [...names.events],
+    explicitValues: names.explicitValues,
+    onThis,
+  };
+}
+
+interface MachineNames {
+  states: Set<string>;
+  events: Set<string>;
+  explicitValues: boolean;
+}
+
+const STATE_KEYS = ["from", "to", "exceptFrom", "exceptTo"];
+const EVENT_KEYS = ["on", "exceptOn"];
+const GUARD_KEYS = [
+  "if",
+  "unless",
+  "ifState",
+  "unlessState",
+  "ifAllStates",
+  "unlessAllStates",
+  "ifAnyState",
+  "unlessAnyState",
+];
+const CONDITION_KEYS = [...GUARD_KEYS, "before", "around", "after", "do"];
+const CALLBACK_KEYS = [
+  ...EVENT_KEYS,
+  ...GUARD_KEYS,
+  "do",
+  "bindToObject",
+  "terminator",
+  "afterCommit",
+];
+
+function readMachineBlock(block: FunctionLiteral, names: MachineNames): void {
+  eachMethodCall(block, (method, args) => {
+    const last = args.at(-1);
+    const inner = last && isFunctionLiteral(last) ? last : undefined;
+    switch (method) {
+      case "state":
+      case "otherStates":
+        for (const arg of args) {
+          addNames(names.states, arg);
+          if (propertyValue(arg, "value")) names.explicitValues = true;
+        }
+        if (inner) {
+          eachMethodCall(inner, (called, given) => {
+            if (called !== "transition") return;
+            for (const arg of given) {
+              for (const key of STATE_KEYS) addNames(names.states, propertyValue(arg, key));
+              addNames(names.events, propertyValue(arg, "on"));
+            }
+          });
+        }
+        break;
+      case "event":
+      case "on":
+        for (const arg of args) addNames(names.events, arg);
+        if (inner) {
+          eachMethodCall(inner, (called, given) => {
+            if (called === "transition") addRequirements(names.states, given[0], CONDITION_KEYS);
+          });
+        }
+        break;
+      case "transition": {
+        const on = propertyValue(args[1], "on");
+        addNames(names.events, on ?? propertyValue(args[0], "on"));
+        addRequirements(
+          names.states,
+          args[0],
+          on ? CONDITION_KEYS : [...EVENT_KEYS, ...CONDITION_KEYS],
+        );
+        break;
+      }
+      case "beforeTransition":
+      case "afterTransition":
+      case "aroundTransition":
+        for (const arg of args) addRequirements(names.states, arg, CALLBACK_KEYS);
+        break;
+    }
+  });
+}
+
+type FunctionLiteral = ts.ArrowFunction | ts.FunctionExpression;
+
+function isFunctionLiteral(node: ts.Node): node is FunctionLiteral {
+  return ts.isArrowFunction(node) || ts.isFunctionExpression(node);
+}
+
+function eachMethodCall(
+  block: FunctionLiteral,
+  read: (method: string, args: readonly ts.Expression[]) => void,
+): void {
+  const receiver = block.parameters[0]?.name.getText();
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      node.expression.expression.text === receiver
+    ) {
+      read(node.expression.name.text, node.arguments);
+    }
+    node.forEachChild(visit);
+  };
+  visit(block.body);
+}
+
+function addNames(out: Set<string>, node: ts.Expression | undefined): void {
+  if (!node) return;
+  if (ts.isStringLiteralLikeNode(node)) {
+    out.add(node.text);
+  } else if (ts.isArrayLiteralExpression(node)) {
+    for (const el of node.elements) addNames(out, el);
+  } else if (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === "except"
+  ) {
+    addNames(out, node.arguments[0]);
+  }
+}
+
+function addRequirements(
+  out: Set<string>,
+  node: ts.Expression | undefined,
+  reserved: readonly string[],
+): void {
+  if (!node) return;
+  if (ts.isNewExpression(node) && node.expression.getText() === "Map") {
+    const pairs = node.arguments?.[0];
+    if (pairs) addNames(out, pairs);
+    return;
+  }
+  if (!ts.isObjectLiteralExpression(node)) return;
+  const explicit = objectKeys(node).some((key) => STATE_KEYS.includes(key));
+  for (const p of node.properties) {
+    if (!ts.isPropertyAssignment(p)) continue;
+    const key =
+      ts.isIdentifier(p.name) || ts.isStringLiteralLikeNode(p.name) ? p.name.text : undefined;
+    if (explicit ? !STATE_KEYS.includes(key ?? "") : reserved.includes(key ?? "")) continue;
+    if (!explicit && key !== undefined) out.add(key);
+    addNames(out, p.initializer);
+  }
+}
+
+function propertyValue(node: ts.Expression | undefined, key: string): ts.Expression | undefined {
+  if (!node || !ts.isObjectLiteralExpression(node)) return undefined;
+  for (const p of node.properties) {
+    if (!ts.isPropertyAssignment(p)) continue;
+    if ((ts.isIdentifier(p.name) || ts.isStringLiteralLikeNode(p.name)) && p.name.text === key) {
+      return p.initializer;
+    }
+  }
+  return undefined;
+}
+
+function readNameOption(options: ts.Expression | undefined, key: string): string | null | false {
+  if (!options || !ts.isObjectLiteralExpression(options)) return null;
+  for (const p of options.properties) {
+    if (ts.isPropertyAssignment(p)) continue;
+    const { name } = p as Partial<ts.NamedMemberBase>;
+    if (!name || name.getText() === key) return false;
+  }
+  const value = propertyValue(options, key);
+  if (!value || value.kind === ts.SyntaxKind.NullKeyword) return null;
+  return ts.isStringLiteralLikeNode(value) ? value.text : false;
 }
 
 function readRecordLiteral(node: ts.Expression | undefined): RecordLiteral {
