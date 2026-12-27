@@ -142,6 +142,21 @@ describe("virtualize — state machines", () => {
     );
   });
 
+  test("a hand-written line does not rename a nameless machine that is not inherited", () => {
+    const line = (name: string): string =>
+      `export interface ${name} extends StateMachineMethods<{ name: "status"; state: "a"; event: "e" }> {}\n`;
+    const nameless = machine(`(m) => { m.event("e"); }`);
+    const skipped = machine(`"status", { namespace: NS }, (m) => { m.event("f"); }`);
+    const expected = `action: "save"; state: never; event: "e"`;
+    expect(
+      shapes(virtualize(model(nameless + skipped, line("Vehicle")), "vehicle.ts").text)[0],
+    ).toBe(expected);
+
+    const src = model(nameless, line("Car")) + "export class Car extends Vehicle {}\n";
+    const { text } = virtualize(src, "vehicle.ts", { baseNames: ["Base", "Vehicle"] });
+    expect(shapes(text)[0]).toBe(expected);
+  });
+
   test("omits every other member the model gets", () => {
     const src = model(
       `this.belongsTo("review"); this.attribute("note", "string"); ` +

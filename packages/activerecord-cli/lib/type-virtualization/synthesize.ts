@@ -64,7 +64,7 @@ export function synthesizeDeclares(
   const relationScopeLines: string[] = [];
   const mergeAttributeInterface = opts.mergeAttributeInterface ?? true;
   const enumKeys = enumKeyUnions(info);
-  const machines = stateMachinesOf(info, opts.ancestors ?? []);
+  const machines = stateMachinesOf(info, opts.ancestors ?? [], opts.superName);
   const namedStates = new Set(
     machines
       .filter((m) => m.states.length === 0 || m.states.some((s) => !m.valuedStates.includes(s)))
@@ -190,15 +190,24 @@ interface DeclaredStateMachine extends StateMachineCall {
   ownEvents: string[];
 }
 
-function stateMachinesOf(info: ClassInfo, ancestors: readonly ClassInfo[]): DeclaredStateMachine[] {
+function stateMachinesOf(
+  info: ClassInfo,
+  ancestors: readonly ClassInfo[],
+  superName: string | undefined,
+): DeclaredStateMachine[] {
   const union = (a: readonly string[] = [], b: readonly string[] = []): string[] => [
     ...new Set([...a, ...b]),
   ];
+  const inheritedName = superName === "Base" ? undefined : inheritedMachineName(info);
   const machines = new Map<string, DeclaredStateMachine>();
   for (const klass of [...ancestors].reverse().concat(info)) {
     for (const call of klass.calls) {
       if (call.kind !== "stateMachine") continue;
-      const name = call.name ?? [...machines.keys()][0] ?? inheritedMachineName(info) ?? "state";
+      const name =
+        call.name ??
+        [...machines.keys()][0] ??
+        (klass === info ? inheritedName : undefined) ??
+        "state";
       const machine = machines.get(name);
       const own = klass === info ? call : undefined;
       machines.set(name, {
