@@ -1,10 +1,17 @@
+import { Claims } from "@blazetrails/jwt/claims.js";
+import { JWT } from "@blazetrails/jwt";
 import { Strategies } from "@blazetrails/omniauth";
 import type { Options } from "@blazetrails/omniauth/strategy.js";
 import { OAuth2 } from "@blazetrails/omniauth-oauth2";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Exception } from "@blazetrails/ruby-compat/exception";
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 
 type Client = ReturnType<OAuth2["client"]>;
+type RawInfo = Record<string, unknown>;
 type Reader<T> = T | (() => T);
 
 export interface TenantProvider {
@@ -42,6 +49,9 @@ export class EntraId extends OAuth2 {
   static readonly ORGANIZATIONS_TENANT_ID = "organizations";
   static readonly CONSUMERS_TENANT_ID = "consumers";
   static readonly CONSUMERS_TENANT_GUID = "9188040d-6c67-4c5b-b112-36a304b66dad";
+
+  /** @internal */
+  _rawInfo?: RawInfo | null;
 
   override client(): Client {
     const options = this.options;
@@ -103,6 +113,60 @@ export class EntraId extends OAuth2 {
   override callbackUrl(): string {
     return this.fullHost() + this.callbackPath();
   }
+
+  rawInfo(): RawInfo {
+    if (this._rawInfo == null) {
+      const options = this.options;
+      const accessToken = this.accessToken!;
+      let idTokenData: RawInfo;
+      try {
+        [idTokenData] = JWT.decode(
+          accessToken.params["id_token"] as string,
+          null,
+          false,
+        ) as unknown as [RawInfo];
+      } catch (e) {
+        if (e instanceof Exception && !(e instanceof StandardError)) throw e;
+        idTokenData = {};
+      }
+
+      const doNotVerify =
+        options.tenantId == null ||
+        options.tenantId === EntraId.COMMON_TENANT_ID ||
+        options.tenantId === EntraId.AD_FS_TENANT_ID;
+
+      let issuer: string | null;
+      if (doNotVerify) {
+        issuer = null;
+      } else if (options.tenantId === EntraId.CONSUMERS_TENANT_ID) {
+        issuer = `${options.baseUrl ?? EntraId.BASE_URL}/${EntraId.CONSUMERS_TENANT_GUID}/v2.0`;
+      } else {
+        issuer = `${options.baseUrl ?? EntraId.BASE_URL}/${options.tenantId}/v2.0`;
+      }
+
+      const verifyParams: Record<string, unknown> = {
+        aud: options.clientId,
+        exp: { leeway: options.jwtLeeway },
+        nbf: { leeway: options.jwtLeeway },
+      };
+      if (issuer != null) verifyParams.iss = issuer;
+
+      Claims.verifyPayloadBang(idTokenData, verifyParams);
+
+      let authTokenData: RawInfo;
+      try {
+        [authTokenData] = JWT.decode(accessToken.token, null, false) as unknown as [RawInfo];
+      } catch (e) {
+        if (e instanceof Exception && !(e instanceof StandardError)) throw e;
+        authTokenData = {};
+      }
+
+      Object.assign(idTokenData, authTokenData);
+      this._rawInfo = idTokenData;
+    }
+
+    return this._rawInfo;
+  }
 }
 
 EntraId.option("name", "entra_id");
@@ -111,6 +175,30 @@ EntraId.option("ignoreTid", false);
 EntraId.option("jwtLeeway", 60);
 
 EntraId.args(["tenantProvider"]);
+
+EntraId.uid(function () {
+  if (rtest(this.options.isIgnoreTid) || hashAref(this.rawInfo(), "tid") == null) {
+    return hashAref(this.rawInfo(), "oid");
+  } else {
+    return (
+      stringValue(hashAref(this.rawInfo(), "tid")) + stringValue(hashAref(this.rawInfo(), "oid"))
+    );
+  }
+});
+
+EntraId.info(function () {
+  return {
+    name: hashAref(this.rawInfo(), "name"),
+    email: hashAref(this.rawInfo(), "email"),
+    nickname: hashAref(this.rawInfo(), "unique_name"),
+    firstName: hashAref(this.rawInfo(), "given_name"),
+    lastName: hashAref(this.rawInfo(), "family_name"),
+  };
+});
+
+EntraId.extra(function () {
+  return { rawInfo: this.rawInfo() };
+});
 
 type EntraIdStrategy = typeof EntraId;
 

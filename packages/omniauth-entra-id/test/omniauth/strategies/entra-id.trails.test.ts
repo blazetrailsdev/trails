@@ -62,6 +62,20 @@ describe("OmniAuth::Strategies::EntraId", () => {
   const finish = (session: Session, params: Record<string, string>) =>
     session.get("/auth/entra_id/callback", { code: "the-code", ...params });
 
+  async function signIn(session: Session, params: Record<string, string> = {}): Promise<URL> {
+    const authorize = await start(session, params);
+    provider.tokenPath = authorize.pathname.replace(/authorize$/, "token");
+    await finish(session, { state: authorize.searchParams.get("state")! });
+    return authorize;
+  }
+
+  const change = (overrides: Params) => {
+    for (const [name, value] of Object.entries(overrides)) {
+      if (value === undefined) delete claims[name];
+      else claims[name] = value;
+    }
+  };
+
   const errorType = (session: Session) => session.lastRequest().env["omniauth.error.type"];
 
   beforeEach(() => {
@@ -236,5 +250,142 @@ describe("OmniAuth::Strategies::EntraId", () => {
     expect(errorType(session)).toBe("csrf-detected");
     expect(provider.requests).toEqual([]);
     expect(app).not.toHaveBeenCalled();
+  });
+
+  describe("signing in", () => {
+    it("exchanges the code and gives the app the auth hash", async () => {
+      const session = mountTenant();
+      const authorize = await signIn(session);
+      expect(authorize.pathname).toBe(`/${TENANT}/oauth2/v2.0/authorize`);
+      const [{ form, headers }] = provider.requests;
+      expect(form).toMatchObject({
+        grant_type: "authorization_code",
+        code: "the-code",
+        redirect_uri: "http://example.org/auth/entra_id/callback",
+      });
+      expect(headers.authorization).toBe(`Basic ${btoa("id:secret")}`);
+      const auth = JSON.parse(session.lastResponse().body) as Params;
+      expect(auth).toMatchObject({
+        provider: "entra_id",
+        uid: `${TENANT}the-oid`,
+        info: {
+          name: "Ada",
+          email: "ada@example.com",
+          nickname: "ada",
+          firstName: "Ada",
+          lastName: "Lovelace",
+        },
+        credentials: { token: "opaque", expires: true },
+        extra: { rawInfo: claims },
+      });
+    });
+
+    it("signs in through a tenant provider", async () => {
+      const site = () => provider.site;
+      class Provider implements TenantProvider {
+        clientId = "id";
+        clientSecret = "secret";
+        tenantId = TENANT;
+        get baseUrl() {
+          return site();
+        }
+      }
+      const session = mount(Provider);
+      await signIn(session);
+      expect(JSON.parse(session.lastResponse().body)).toMatchObject({ uid: `${TENANT}the-oid` });
+    });
+
+    it("merges a JWT access token's claims over the ID token's, unchecked", async () => {
+      accessToken = JWT.encode({ aud: "graph", oid: "other-oid", extra: 1 }, "secret");
+      const session = mountTenant();
+      await signIn(session);
+      expect(JSON.parse(session.lastResponse().body)).toMatchObject({
+        uid: `${TENANT}other-oid`,
+        extra: { rawInfo: { ...claims, aud: "graph", oid: "other-oid", extra: 1 } },
+      });
+    });
+
+    it.each([
+      ["the audience is another client", {}, () => ({ aud: "other" }), "Invalid audience"],
+      ["there is no audience", {}, () => ({ aud: undefined }), "Invalid audience"],
+      ["it has expired", {}, () => ({ exp: now() - 70 }), "Signature has expired"],
+      [
+        "it is not valid yet",
+        {},
+        () => ({ nbf: now() + 70 }),
+        "Signature nbf has not been reached",
+      ],
+      [
+        "jwtLeeway is 0 and it expired a second ago",
+        { jwtLeeway: 0 },
+        () => ({ exp: now() - 1 }),
+        "Signature has expired",
+      ],
+      [
+        "the issuer is another tenant",
+        {},
+        () => ({ iss: `${provider.site}/other/v2.0` }),
+        "Invalid issuer",
+      ],
+      ["there is no issuer", {}, () => ({ iss: undefined }), "Invalid issuer"],
+      [
+        "the tenant is organizations and the issuer is a tenant",
+        { tenantId: "organizations" },
+        () => ({}),
+        "Invalid issuer",
+      ],
+      [
+        "the tenant is consumers and the issuer is a tenant",
+        { tenantId: "consumers" },
+        () => ({}),
+        "Invalid issuer",
+      ],
+    ])("fails when %s", async (_name, options, overrides, message) => {
+      change(overrides());
+      const session = mountTenant(options);
+      await signIn(session);
+      expect(provider.requests).toHaveLength(1);
+      expect(session.lastRequest().env["omniauth.error"]).toMatchObject({
+        message: expect.stringContaining(message) as string,
+      });
+      expect(session.lastRequest().env["omniauth.auth"]).toBeUndefined();
+      expect(app).not.toHaveBeenCalled();
+    });
+
+    it.each(["", "not-a-jwt", "a.b.c"])("fails when the ID token is %j", async (token) => {
+      idToken = token;
+      const session = mountTenant();
+      await signIn(session);
+      expect(session.lastRequest().env["omniauth.error"]).toBeInstanceOf(JWT.InvalidAudError);
+      expect(app).not.toHaveBeenCalled();
+    });
+
+    it("fails, and gives no uid, when the token has a tenant and no user", async () => {
+      delete claims.oid;
+      const session = mountTenant();
+      await signIn(session);
+      expect(session.lastRequest().env["omniauth.error"]).toMatchObject({
+        message: "no implicit conversion of nil into String",
+      });
+      expect(app).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["within the default leeway", {}, () => ({ exp: now() - 30, nbf: now() + 30 })],
+      ["without exp and nbf", {}, () => ({ exp: undefined, nbf: undefined })],
+      ["for common, from any issuer", { tenantId: "common" }, () => ({ iss: "any" })],
+      ["for adfs, from any issuer", { tenantId: "adfs" }, () => ({ iss: "any" })],
+      [
+        "for consumers, from Microsoft's own tenant",
+        { tenantId: "consumers" },
+        () => ({ iss: `${provider.site}/${EntraId.CONSUMERS_TENANT_GUID}/v2.0` }),
+      ],
+    ])("accepts a token %s", async (_name, options, overrides) => {
+      change(overrides());
+      const session = mountTenant(options);
+      await signIn(session);
+      expect(session.lastRequest().env["omniauth.error"]).toBeUndefined();
+      expect(app).toHaveBeenCalledOnce();
+    });
   });
 });

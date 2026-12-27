@@ -1,5 +1,13 @@
+import {
+  JWT,
+  ExpiredSignature,
+  ImmatureSignature,
+  InvalidAudError,
+  InvalidIssuerError,
+} from "@blazetrails/jwt";
 import { OmniAuth } from "@blazetrails/omniauth";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EntraId } from "../../../lib/omniauth-entra-id.js";
 import "../../helper.js";
@@ -409,6 +417,250 @@ describe("OmniAuth::Strategies::EntraId", () => {
         expect(subject.client().options.tokenUrl).toBe(
           "https://login.contoso.com/adfs/oauth2/token",
         );
+      });
+    });
+  });
+
+  describe("raw_info and validation", () => {
+    let issuedAt: number;
+    let expiresAt: number;
+    let idTokenInfo: Params;
+
+    const idTokenInfoWith = (overrides: Params = {}): Params => ({
+      ver: "2.0",
+      iss: "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0",
+      sub: "sdfkjllAkdkWkeiidkcXKfjjsl",
+      aud: "id",
+      exp: expiresAt,
+      iat: issuedAt,
+      nbf: issuedAt,
+      name: "Bob Doe",
+      preferred_username: "bob@doe.com",
+      oid: "my_id",
+      email: "bob@doe.com",
+      tid: "9188040d-6c67-4c5b-b112-36a304b66dad",
+      aio: "KSslldiwDkfjjsoeiruosKD",
+      unique_name: "bobby",
+      ...overrides,
+    });
+
+    const build = (arg: unknown = {}, token: string = SecureRandom.uuid()): EntraId => {
+      const subject =
+        typeof arg === "function"
+          ? new EntraId(app, arg)
+          : new EntraId(app, { clientId: "id", clientSecret: "secret", ...(arg as Params) });
+      subject.accessToken = {
+        token,
+        params: { id_token: JWT.encode(idTokenInfo, "secret") },
+      } as unknown as EntraId["accessToken"];
+      allowRequest(subject);
+      return subject;
+    };
+
+    beforeEach(() => {
+      issuedAt = Math.floor(Date.now() / 1000);
+      expiresAt = issuedAt + 3600;
+      idTokenInfo = idTokenInfoWith();
+    });
+
+    describe("with information only in the ID token", () => {
+      it("returns correct info", async () => {
+        expect(await build().info()).toEqual({
+          name: "Bob Doe",
+          email: "bob@doe.com",
+          nickname: "bobby",
+          firstName: null,
+          lastName: null,
+        });
+      });
+
+      it('returns correct "uid"', async () => {
+        expect(await build().uid()).toBe("9188040d-6c67-4c5b-b112-36a304b66dadmy_id");
+      });
+
+      it('returns correct "oid" for V2 or earlier lazy migrations', () => {
+        expect(build().rawInfo()["oid"]).toBe("my_id");
+      });
+    });
+
+    describe("with a TID which is", () => {
+      describe("missing", () => {
+        it("returns a UID comprising of the OID only", async () => {
+          delete idTokenInfo.tid;
+          expect(await build().uid()).toBe("my_id");
+        });
+      });
+
+      describe("blank", () => {
+        it("returns a UID comprising of the OID only", async () => {
+          idTokenInfo.tid = "";
+          expect(await build().uid()).toBe("my_id");
+        });
+      });
+    });
+
+    describe("when configured to ignore the TID", () => {
+      describe("using the :ignore_tid option variant", () => {
+        it("returns a UID comprising of the OID only", async () => {
+          expect(await build({ ignoreTid: true }).uid()).toBe("my_id");
+        });
+      });
+
+      describe("using the :ignore_tid? option variant", () => {
+        it("returns a UID comprising of the OID only", async () => {
+          expect(await build({ isIgnoreTid: true }).uid()).toBe("my_id");
+        });
+      });
+
+      describe("using a custom provider class", () => {
+        class ProviderKlass {
+          constructor(_strategy: EntraId) {}
+          get clientId() {
+            return "id";
+          }
+          get clientSecret() {
+            return "secret";
+          }
+          isIgnoreTid() {
+            return true;
+          }
+        }
+
+        it("returns a UID comprising of the OID only", async () => {
+          const subject = build(ProviderKlass);
+          subject.client();
+          expect(await subject.uid()).toBe("my_id");
+        });
+      });
+    });
+
+    describe("with extra information in the auth token", () => {
+      const withAuthToken = () =>
+        build(
+          {},
+          JWT.encode(
+            {
+              ver: "2.0",
+              iss: "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0",
+              sub: "sdfkjllAkdkWkeiidkcXKfjjsl",
+              aud: "id",
+              exp: expiresAt,
+              iat: issuedAt,
+              nbf: issuedAt,
+              preferred_username: "bob@doe.com",
+              oid: "overridden_id",
+              email: "bob@doe.com",
+              tid: "9188040d-6c67-4c5b-b112-36a304b66dad",
+              aio: "KSslldiwDkfjjsoeiruosKD",
+              unique_name: "Bobby Definitely Doe",
+              given_name: "Bob",
+              family_name: "Doe",
+            },
+            "secret",
+          ),
+        );
+
+      it("returns correct info", async () => {
+        expect(await withAuthToken().info()).toEqual({
+          name: "Bob Doe",
+          email: "bob@doe.com",
+          nickname: "Bobby Definitely Doe",
+          firstName: "Bob",
+          lastName: "Doe",
+        });
+      });
+
+      it('returns correct "uid"', async () => {
+        expect(await withAuthToken().uid()).toBe(
+          "9188040d-6c67-4c5b-b112-36a304b66dadoverridden_id",
+        );
+      });
+
+      it('returns correct "oid" for V2 or earlier lazy migrations', () => {
+        expect(withAuthToken().rawInfo()["oid"]).toBe("overridden_id");
+      });
+    });
+
+    describe("with an invalid audience", () => {
+      it("fails validation", async () => {
+        idTokenInfo = idTokenInfoWith({ aud: "other-id" });
+        await expect((async () => await build().info())()).rejects.toThrow(InvalidAudError);
+      });
+    });
+
+    describe("issuers", () => {
+      describe("when valid", () => {
+        it("passes validation", async () => {
+          const subject = build({ tenantId: "9188040d-6c67-4c5b-b112-36a304b66dad" });
+          await expect((async () => await subject.info())()).resolves.not.toThrow();
+        });
+      });
+
+      describe("when invalid", () => {
+        it("fails validation", async () => {
+          const subject = build({ tenantId: "a-mismatched-tenant-id" });
+          await expect((async () => await subject.info())()).rejects.toThrow(InvalidIssuerError);
+        });
+      });
+
+      describe("multi-tenant, AD FS", () => {
+        beforeEach(() => {
+          idTokenInfo.iss = "invalid issuer that should be ignored";
+        });
+
+        describe("no tenant specified", () => {
+          it("skips issuer validation since tenant ID is unknown", async () => {
+            const subject = build({ tenantId: null });
+            await expect((async () => await subject.info())()).resolves.not.toThrow();
+          });
+        });
+
+        describe('"common" tenant specified', () => {
+          it("skips issuer validation since tenant ID is unknown", async () => {
+            const subject = build({ tenantId: EntraId.COMMON_TENANT_ID });
+            await expect((async () => await subject.info())()).resolves.not.toThrow();
+          });
+        });
+
+        describe('"adfs" tenant specified', () => {
+          it("skips issuer validation since tenant ID is unknown", async () => {
+            const subject = build({ tenantId: EntraId.AD_FS_TENANT_ID });
+            await expect((async () => await subject.info())()).resolves.not.toThrow();
+          });
+        });
+
+        describe('"consumers" tenant specified', () => {
+          it("raises an error as the issuer *is* checked", async () => {
+            const subject = build({ tenantId: EntraId.CONSUMERS_TENANT_ID });
+            await expect((async () => await subject.info())()).rejects.toThrow(InvalidIssuerError);
+          });
+
+          describe('with the "magic" tenant ID', () => {
+            it("raises no error", async () => {
+              idTokenInfo.iss =
+                "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0";
+              const subject = build({ tenantId: EntraId.CONSUMERS_TENANT_ID });
+              await expect((async () => await subject.info())()).resolves.not.toThrow();
+            });
+          });
+        });
+      });
+    });
+
+    describe("with an invalid not_before", () => {
+      it("fails validation", async () => {
+        issuedAt = Math.floor(Date.now() / 1000) + 70;
+        idTokenInfo = idTokenInfoWith();
+        await expect((async () => await build().info())()).rejects.toThrow(ImmatureSignature);
+      });
+    });
+
+    describe("with an expired token", () => {
+      it("fails validation", async () => {
+        issuedAt = Math.floor(Date.now() / 1000) - 3600;
+        expiresAt = Math.floor(Date.now() / 1000) - 70;
+        idTokenInfo = idTokenInfoWith();
+        await expect((async () => await build().info())()).rejects.toThrow(ExpiredSignature);
       });
     });
   });
