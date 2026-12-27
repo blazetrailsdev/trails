@@ -1261,7 +1261,7 @@ describe("TestDocument", () => {
       document.createInternalSubset("bar", null, null);
 
       expect(document.internalSubset!.name).toBe("bar");
-      expect(document.toHtml().startsWith("<!DOCTYPE bar>")).toBe(true);
+      expect(document.toHtml().startsWith("<!DOCTYPE bar>")).toBeTruthy();
     });
 
     it("external subset", async () => {

@@ -476,6 +476,7 @@ export class Node {
     );
   }
 
+  /** @missingRailsCall get — PERMANENT */
   get(name: string | null): string | null {
     if (name == null) return null;
 
