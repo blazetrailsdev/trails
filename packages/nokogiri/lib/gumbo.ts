@@ -550,6 +550,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       leaveAttrName.call(this);
     };
     this.watchCdataSections();
+    this.watchTableScope();
     if (maxErrors === 0) return this;
     this.watchOpenElements();
     this.watchCharacterTokens();
@@ -573,6 +574,19 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
         this.isInCdata = isInCdata;
       };
     }
+  }
+
+  private watchTableScope(): void {
+    const stack = this.openElements;
+    const hasAnElementInTableScope = (tagNames: number[]) =>
+      stack.indexOfTopmostOf(tagNames) > stack.indexOfTopmostOf([$.TEMPLATE]);
+    const hasInTableScope = stack.hasInTableScope;
+    stack.hasInTableScope = (tagName) =>
+      hasInTableScope.call(stack, tagName) && hasAnElementInTableScope([tagName]);
+    const hasTableBodyContextInTableScope = stack.hasTableBodyContextInTableScope;
+    stack.hasTableBodyContextInTableScope = () =>
+      hasTableBodyContextInTableScope.call(stack) &&
+      hasAnElementInTableScope([$.TBODY, $.TFOOT, $.THEAD]);
   }
 
   private watchOpenElements(): void {
@@ -1006,7 +1020,9 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   }
 
   override onWhitespaceCharacter(token: Token.CharacterToken): void {
-    super.onWhitespaceCharacter(this.handleToken(token));
+    this.handleToken(token);
+    this.handleInTemplateTable();
+    super.onWhitespaceCharacter(token);
   }
 
   override onNullCharacter(token: Token.CharacterToken): void {
@@ -1020,17 +1036,18 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       const anythingElseInTable =
         (inColumnGroup || TABLE_INSERTION_MODES.includes(this.insertionMode)) &&
         !TABLE_TEXT_NODE_TAGS.includes(stack.tagIDs[stack.stackTop - (inColumnGroup ? 1 : 0)]);
-      if (this.currentNotInHTML) this.addCharacterErrors(token);
+      if (this.tokenizer.inForeignNode) this.addCharacterErrors(token);
       else if (AFTER_BODY_INSERTION_MODES.includes(this.insertionMode)) {
         this.addCharacterErrors(token, [2, 1]);
       } else this.addCharacterErrors(token, [anythingElseInTable ? 2 : 1]);
     }
+    this.handleInTemplateTable();
     super.onNullCharacter(token);
   }
 
   override onCharacter(token: Token.CharacterToken): void {
     this.handleToken(token);
-    if (!this.currentNotInHTML) {
+    if (!this.tokenizer.inForeignNode) {
       if (AFTER_BODY_INSERTION_MODES.includes(this.insertionMode)) {
         this.parserAddParseError(token);
       } else if (
@@ -1041,7 +1058,21 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
         this.addCharacterErrors(token);
       }
     }
+    this.handleInTemplateTable();
     super.onCharacter(token);
+  }
+
+  private handleInTemplateTable(): void {
+    if (
+      TABLE_INSERTION_MODES.includes(this.insertionMode) &&
+      !this.currentNotInHTML &&
+      this.openElements.currentTagId === $.TEMPLATE
+    ) {
+      this.pendingCharacterTokens.length = 0;
+      this.hasNonWhitespacePendingCharacterToken = false;
+      this.originalInsertionMode = this.insertionMode;
+      this.insertionMode = InsertionMode.IN_TABLE_TEXT;
+    }
   }
 
   override _insertCharacters(token: Token.CharacterToken): void {
@@ -1176,6 +1207,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       (token.tagID !== $.HTML || insertionMode === InsertionMode.AFTER_AFTER_BODY)
     ) {
       this.parserAddParseError(token);
+      if (this.currentNotInHTML) this.parserAddParseError(token);
       this.handleInBody(token);
       insertionMode = InsertionMode.IN_BODY;
     } else if (
@@ -1185,7 +1217,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       this.handleInBody(token);
     } else if (
       insertionMode === InsertionMode.IN_SELECT_IN_TABLE &&
-      CELL_OWN_TAGS.includes(token.tagID) &&
+      (token.tagID === $.TABLE || TABLE_SECTION_TAGS.includes(token.tagID)) &&
       this.openElements.hasInTableScope(token.tagID)
     ) {
       this.parserAddParseError(token);
@@ -1194,6 +1226,14 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     const current = this.openElements.current;
     this.endTagErrCount = this.errCount;
     super._endTagOutsideForeignContent(token);
+    if (
+      token.tagID === $.HTML &&
+      (insertionMode === InsertionMode.IN_BODY || insertionMode === InsertionMode.AFTER_HEAD) &&
+      AFTER_BODY_INSERTION_MODES.includes(this.insertionMode)
+    ) {
+      if (this.currentNotInHTML) this.parserAddParseError(token);
+      if (this.fragmentContext) this.parserAddParseError(token);
+    }
     if (
       this.errCount === this.endTagErrCount &&
       (token.tagName === "br" ||

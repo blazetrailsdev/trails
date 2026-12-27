@@ -445,6 +445,7 @@ const HtmlElemDescStruct: LibXml2["HtmlElemDescStruct"] = {
 
 const XmlTreeCommonStruct = {
   ...cFunctions.XmlTreeCommonStruct,
+  cName: (ptr: number): number => getValue(ptr + 8, "*"),
   setChildren: (ptr: number, children: number): void => setValue(ptr + 12, children, "*"),
   setParent: (ptr: number, parent: number): void => setValue(ptr + 20, parent, "*"),
   setNext: (ptr: number, next: number): void => setValue(ptr + 24, next, "*"),

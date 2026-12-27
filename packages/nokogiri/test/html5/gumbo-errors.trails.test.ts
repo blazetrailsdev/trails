@@ -24,6 +24,26 @@ const BRIEF = [
 const brief = (error: string) => BRIEF.reduce((e, [from, to]) => e.replace(from, to), error);
 
 describe("gumbo caret diagnostics", () => {
+  it("bounds table scope at a template, and reprocesses an end tag in foreign content", () => {
+    expect(HTML5.parse("<table><tr><td><template><tr></tr><colgroup>").toHtml()).toBe(
+      "<html><head></head><body><table><tbody><tr><td><template><tr></tr></template></td></tr></tbody></table></body></html>",
+    );
+    expect(firstInFragment("<select></html>", "tbody").map(brief)).toEqual([
+      "1:1: Start tag 'select' @ html.",
+      "1:9: End tag 'html' @ html, select.",
+      "1:16: EOF @ html, select.",
+    ]);
+    expect(first("<!DOCTYPE html><math></body></div>").map(brief)).toEqual([
+      "1:22: End tag 'body' @ html, body, math.",
+      "1:22: End tag 'body' @ html, body, math.",
+      "1:29: End tag 'div' @ html, body, math.",
+      "1:29: End tag 'div' @ html, body, math.",
+      "1:29: End tag 'div' @ html, body, math.",
+      "1:29: End tag 'div' @ html, body, math.",
+      "1:35: EOF @ html, body, math.",
+    ]);
+  });
+
   it("matches nokogiri's messages, columns and carets", () => {
     expect(errors("<!DOCTYPE html><!-->")).toEqual([
       "1:20: ERROR: Empty comment abruptly closed by '>', use '-->'.\n<!DOCTYPE html><!-->\n                   ^",

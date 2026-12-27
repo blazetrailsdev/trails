@@ -624,7 +624,12 @@ export class Node {
   }
 
   get name(): string | null {
-    return Nokogiri.LibXml2!.XmlTreeCommonStruct.name_(this.pointerId) || null;
+    const libxml = Nokogiri.LibXml2!;
+    const node = this.pointerId;
+    if (libxml.XmlTreeCommonStruct.cName(node)) {
+      return libxml.UTF8ToString(libxml.XmlTreeCommonStruct.cName(node));
+    }
+    return null;
   }
 
   set name(newName: string) {

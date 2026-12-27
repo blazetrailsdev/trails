@@ -51,6 +51,16 @@ describe("Nokogiri::XML::Document#create_entity (trails)", () => {
     expect(doc.createEntity("foo").name).toBe("foo");
     expect(new ProcessingInstruction(doc, "foo", "bar").content).toBe("bar");
   });
+
+  it("creates an entity reference an HTML5 document can hold", () => {
+    const doc = HTML5.Document.parse("<!DOCTYPE html><p>x");
+    const reference = new EntityReference(doc, "amp");
+    expect(reference.document).toBe(doc);
+    const p = doc.atCss("p")!;
+    expect(p.addChild(reference)).toBe(reference);
+    expect(reference.parent).toBe(p);
+    expect(p.toXml()).toBe("<p>x&amp;</p>");
+  });
 });
 
 describe("Nokogiri::XML::ProcessingInstruction.new (trails)", () => {

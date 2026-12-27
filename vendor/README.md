@@ -162,6 +162,15 @@ double; that double is a test-only shape, not a library call.
 `@blazetrails/dalli` ports the client surface and speaks to memcached through
 npm `memjs` until the protocol layer is ported.
 
+## `vendor/html5lib-tests/` — nokogiri's tree-construction data
+
+`vendor/nokogiri/v1.19.7/test/html5/test_tree_construction.rb` generates its
+tests from `test/html5lib-tests/tree-construction/*.dat`. That directory is a git
+submodule, which the fetcher does not check out, so the submodule is its own
+source, pinned at the commit nokogiri records
+(`git -C vendor/nokogiri/v1.19.7 ls-tree HEAD test/html5lib-tests`). Move the two
+refs together. It holds no Ruby, so `packages` is empty and no gate compares it.
+
 ## `vendor/zeitwerk/` — the Zeitwerk anchor
 
 Railties asks for `zeitwerk ~> 2.6`
