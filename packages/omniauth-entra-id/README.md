@@ -1,7 +1,8 @@
 # @blazetrails/omniauth-entra-id
 
-The port of the `omniauth-entra-id` gem 3.1.1 (`OmniAuth::Strategies::EntraId`,
-`vendor/omniauth-entra-id/ba24e3d40f489a6eee158d91d604949d7e9e3847/`): sign in
+The port of the `omniauth-entra-id` gem 3.1.1 (`OmniAuth::Strategies::EntraId`),
+from `pond/omniauth-entra-id` at commit
+`ba24e3d40f489a6eee158d91d604949d7e9e3847`, because 3.1.1 has no tag. Sign in
 with Microsoft Entra ID, which used to be Azure Active Directory. It extends the
 strategy in `@blazetrails/omniauth-oauth2`. RFC
 `0447-omniauth-entra-id-gem-port` is the design.
