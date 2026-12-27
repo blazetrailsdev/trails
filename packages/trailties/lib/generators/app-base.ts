@@ -577,7 +577,9 @@ ${requireStatements.join("\n")}`;
   /** @internal */
   protected assetPipelinePackageEntry(): PackageEntry | undefined {
     if (!this.skipAssetPipeline() || this.options.devServer === "in-process") {
-      return this.trailsPackageEntry(["@blazetrails/vite-plugin-trails"])[0];
+      const name = "@blazetrails/vite-plugin-trails";
+      const [entry] = this.trailsPackageEntry([name]);
+      return entry ?? PackageEntry.floats(name, "The asset pipeline for Trails, served by Vite");
     }
   }
 

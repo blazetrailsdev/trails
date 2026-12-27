@@ -7,12 +7,10 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { loadFailures } from "./release/registry-load.mjs";
 
-const SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
+const RELEASE = fileURLToPath(new URL("release", import.meta.url));
 const run = promisify(execFile);
 const release = (script: string, args: string[], env: Record<string, string> = {}) =>
-  run("bash", [path.join(SCRIPTS, "release", script), ...args], {
-    env: { ...process.env, ...env },
-  }).then(
+  run("bash", [path.join(RELEASE, script), ...args], { env: { ...process.env, ...env } }).then(
     ({ stdout, stderr }) => ({ code: 0, stdout, stderr }),
     ({ code, stdout, stderr }) => ({ code, stdout, stderr }),
   );

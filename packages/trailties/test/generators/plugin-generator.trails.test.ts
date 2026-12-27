@@ -45,6 +45,12 @@ describe("PluginGeneratorTest", () => {
     );
   });
 
+  it("depends on the asset pipeline in a released build", () => {
+    const generator = t.generator([destinationRoot], { mountable: true }) as PluginGenerator;
+    const names = generator.packageEntries().map((entry) => entry.name);
+    expect(names).toContain("@blazetrails/vite-plugin-trails");
+  });
+
   it("edge option depends on the gemspec packages through github", async () => {
     const generator = t.generator([destinationRoot], { edge: true }) as PluginGenerator;
     const installCommands: string[] = [];

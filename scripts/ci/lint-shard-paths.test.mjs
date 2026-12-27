@@ -31,9 +31,7 @@ describe("lint-shard-paths", () => {
       for (let i = 0; i < 9; i++) add(`new-${i}`, 10);
       execFileSync("git", ["init", "-q"], { cwd: root });
       execFileSync("git", ["add", "."], { cwd: root });
-      const holding = [...lintShardPaths(root)].filter(([, paths]) =>
-        paths.some((p) => p.startsWith("packages/new-")),
-      );
+      const holding = [...lintShardPaths(root)].filter(([, p]) => p.join().includes("/new-"));
       expect(holding.length).toBeGreaterThan(1);
     } finally {
       rmSync(root, { recursive: true, force: true });

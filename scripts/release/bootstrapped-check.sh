@@ -24,7 +24,6 @@ missing=()
 for f in *.tgz; do
   missing+=("$(tar -xzOf "$f" package/package.json | jq -r .name)")
 done
-staged=" "
 for attempt in $(seq 1 "$ATTEMPTS"); do
   unlisted=()
   staged=" "
