@@ -38,6 +38,17 @@ const LOOKUP_SETTER = Reflect.get(Object.prototype, "__lookupSetter__") as (key:
 const HASH_DEFAULT = RbHash.prototype.default;
 const HASH_DEFAULT_PROC = RbHash.prototype.defaultProc;
 
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _suffixedName(methodName: string): string {
+  if (PROTOCOL_PROBES.has(methodName) || KERNEL_METHODS.has(methodName)) return methodName;
+  const predicate = /^is([A-Z])([^=?!]*)$/.exec(methodName);
+  if (predicate) return `${predicate[1].toLowerCase()}${predicate[2]}?`;
+  return methodName.replace(/(.)Bang$/, "$1!");
+}
+
 export interface Mash {
   [key: string]: Value;
 }
@@ -91,11 +102,7 @@ export class Mash extends Hash<unknown, Value> {
           }
           if (receiver.isKey(method)) return receiver.methodMissing(method);
           if (PROTOCOL_PROBES.has(method) || KERNEL_METHODS.has(method)) return undefined;
-          const predicate = /^is([A-Z])(.*)$/.exec(method);
-          if (predicate) {
-            return receiver.methodMissing(`${predicate[1].toLowerCase()}${predicate[2]}?`);
-          }
-          return receiver.methodMissing(method.replace(/(.)Bang$/, "$1!"));
+          return receiver.methodMissing(_suffixedName(method));
         },
       }),
     );
@@ -411,7 +418,7 @@ export class Mash extends Hash<unknown, Value> {
 
   /** @internal */
   protected methodNameAndSuffix(methodName: string): [string, string | null] {
-    methodName = isSymbol(methodName) ? symbolToS(methodName) : methodName;
+    methodName = _suffixedName(isSymbol(methodName) ? symbolToS(methodName) : methodName);
     if (Mash.ALLOWED_SUFFIXES.some((suffix) => methodName.endsWith(suffix))) {
       return [methodName.slice(0, -1), methodName.at(-1)!];
     } else {
@@ -421,7 +428,7 @@ export class Mash extends Hash<unknown, Value> {
 
   /** @internal */
   protected methodSuffix(methodName: string): string | null {
-    methodName = isSymbol(methodName) ? symbolToS(methodName) : methodName;
+    methodName = _suffixedName(isSymbol(methodName) ? symbolToS(methodName) : methodName);
     return Mash.ALLOWED_SUFFIXES.some((suffix) => methodName.endsWith(suffix))
       ? methodName.at(-1)!
       : null;

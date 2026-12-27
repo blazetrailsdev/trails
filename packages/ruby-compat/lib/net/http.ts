@@ -4,7 +4,9 @@ import { ArgumentError } from "../argument-error.js";
 import { EOFError } from "../eof-error.js";
 import { Errno } from "../errno.js";
 import type { HttpClientSocket, HttpDebugOutput } from "../http-adapter.js";
+import { Hash } from "../hash.js";
 import { IOError } from "../io-error.js";
+import { isPlainHash, rtest } from "../object.js";
 import { OpenSSL } from "../openssl.js";
 import { Resolv } from "../resolv.js";
 import { TCPSocket } from "../socket.js";
@@ -48,6 +50,13 @@ HTTPBadResponse.prototype.name = "Net::HTTPBadResponse";
 export class HTTPHeaderSyntaxError extends StandardError {}
 
 HTTPHeaderSyntaxError.prototype.name = "Net::HTTPHeaderSyntaxError";
+
+/** @noRailsEquivalent PERMANENT */
+export interface HTTPStartOptions {
+  useSsl?: boolean;
+  ipaddr?: string | null;
+  [option: string]: unknown;
+}
 
 /**
  * `Net::HTTP` (`vendor/ruby/v3.3.11/lib/net/http.rb:722`), the client
@@ -110,21 +119,104 @@ export class HTTP extends Protocol {
   }
 
   /**
-   * `HTTP.start` (`vendor/ruby/v3.3.11/lib/net/http.rb:1010`), its options hash and
-   * block. The proxy positionals are the constructor's.
+   * `HTTP.get` (`vendor/ruby/v3.3.11/lib/net/http.rb:802-804`). The body is the
+   * bytes {@link HTTPResponse#body} holds, whatever the status is.
    *
    * @noRailsEquivalent PERMANENT
    */
-  static async start<R>(
+  static async get(
+    uriOrHost: string | URIHTTP,
+    pathOrHeaders: string | Record<string, string> | Hash<string, string> | null = null,
+    port: number | bigint | string | null = null,
+  ): Promise<HTTPResponse["body"]> {
+    return (await this.getResponse(uriOrHost, pathOrHeaders, port)).body;
+  }
+
+  /**
+   * `HTTP.get_response` (`vendor/ruby/v3.3.11/lib/net/http.rb:812-828`): a host, a
+   * path and a port, or a URI and headers.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static async getResponse(
+    uriOrHost: string | URIHTTP,
+    pathOrHeaders: string | Record<string, string> | Hash<string, string> | null = null,
+    port: number | bigint | string | null = null,
+    block?: (res: HTTPResponse) => unknown,
+  ): Promise<HTTPResponse> {
+    if (pathOrHeaders != null && !(pathOrHeaders instanceof Hash) && !isPlainHash(pathOrHeaders)) {
+      const host = uriOrHost as string;
+      const path = pathOrHeaders;
+      return (await new this(host, port ?? HTTP.defaultPort()).start((http) =>
+        http.requestGet(path, null, block),
+      )) as HTTPResponse;
+    } else {
+      const uri = uriOrHost as URIHTTP;
+      const headers =
+        pathOrHeaders instanceof Hash ? Object.fromEntries(pathOrHeaders) : pathOrHeaders;
+      return await this.start(uri.hostname!, uri.port, { useSsl: uri.scheme === "https" }, (http) =>
+        http.requestGet(uri, headers, block),
+      );
+    }
+  }
+
+  /**
+   * `HTTP.start` (`vendor/ruby/v3.3.11/lib/net/http.rb:1010-1033`): a port and the
+   * proxy positionals, each optional, then an options hash and a block. An
+   * option is sent only where the connection has its writer.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static start<R>(address: string, block: (http: HTTP) => R | Promise<R>): Promise<R>;
+  static start<R>(
     address: string,
-    port: number | null,
-    opt: { useSsl?: boolean; [option: string]: unknown },
+    opt: HTTPStartOptions,
     block: (http: HTTP) => R | Promise<R>,
-  ): Promise<R> {
-    port ||= opt.useSsl ? this.httpsDefaultPort() : null;
-    const http = new this(address, port);
-    Object.assign(http, opt);
-    return (await http.start(block)) as R;
+  ): Promise<R>;
+  static start<R>(
+    address: string,
+    port: number | bigint | string | null,
+    opt: HTTPStartOptions,
+    block: (http: HTTP) => R | Promise<R>,
+  ): Promise<R>;
+  static start(address: string, ...arg: unknown[]): Promise<unknown>;
+  static async start(address: string, ...arg: unknown[]): Promise<unknown> {
+    const block =
+      typeof arg.at(-1) === "function" ? (arg.pop() as (http: HTTP) => unknown) : undefined;
+    let opt: HTTPStartOptions | null = null;
+    if (arg.at(-1) instanceof Hash) opt = Object.fromEntries(arg.pop() as Hash<string, unknown>);
+    else if (isPlainHash(arg.at(-1))) opt = arg.pop() as HTTPStartOptions;
+    // eslint-disable-next-line prefer-const
+    let [port = null, pAddr = null, pPort = null, pUser = null, pPass = null] = arg as [
+      (number | bigint | string | null)?,
+      (string | null)?,
+      (number | null)?,
+      (string | null)?,
+      (string | null)?,
+    ];
+    if (arg.length < 2) pAddr = ":ENV";
+    if (port == null && rtest(opt?.useSsl)) port = this.httpsDefaultPort();
+    const http = new this(address, port, pAddr, pPort, pUser, pPass);
+    if (rtest(opt?.ipaddr)) http.ipaddr = opt.ipaddr;
+
+    if (opt != null) {
+      if (rtest(opt.useSsl)) opt = { verifyMode: OpenSSL.SSL.VERIFY_PEER, ...opt };
+      const writers = http as unknown as Record<string, unknown>;
+      for (const [key, value] of Object.entries(opt)) {
+        if (key === "proxyAddress") http.setProxyAddress(value as string | null);
+        else if (key === "proxyPort") http.setProxyPort(value as number | null);
+        else if (key === "proxyUser") http.setProxyUser(value as string | null);
+        else if (key === "proxyPass") http.setProxyPass(value as string | null);
+        else if (
+          key in http &&
+          !/^(?:_|address$|port$)/.test(key) &&
+          typeof writers[key] !== "function"
+        )
+          writers[key] = value;
+      }
+    }
+
+    return await http.start(block);
   }
 
   /** @noRailsEquivalent PERMANENT */

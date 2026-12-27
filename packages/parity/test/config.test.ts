@@ -199,11 +199,11 @@ describe("package sources and marks", () => {
 const HELD: Record<string, [Iterable<string>, string]> = {
   inlinedFromBucket: [
     INLINED_FROM_PACKAGES,
-    "arel csshttprequest diagram flipper inertia kaminari omniauth-facebook omniauth-github omniauth-gitlab rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz",
+    "arel csshttprequest diagram flipper inertia kaminari omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz",
   ],
   testGates: [
     GATE_ENFORCED_PACKAGES,
-    "activerecord diagram inertia kaminari omniauth-facebook omniauth-github omniauth-gitlab redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz",
+    "activerecord diagram inertia kaminari omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz",
   ],
   armThrow: [
     ARM_THROW,
@@ -212,7 +212,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      auth-sanitizer bcrypt connection-pool controller-testing crass csshttprequest dalli
      devise devise-i18n devise-invitable devise-passwordless devise-security devise-two-factor
      diagram did-you-mean flipper globalid hashie i18n inertia kaminari letter-opener letter-opener-web lines lograge
-     logstash-event mysql2 oauth2 omniauth omniauth-facebook omniauth-github omniauth-gitlab omniauth-oauth2 omniauth-openid
+     logstash-event mysql2 oauth2 omniauth omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pg pundit rack rack-attack rack-contrib
      rack-openid rack-session rack-test rack-timeout rails-email-validator redis redis-client responders
      rotp sanitize snaky-hash sqlite3 state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz strong-migrations thor trails-i18n trailties useragent
@@ -222,7 +222,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
     PARAM_NAMES,
     `abstractcontroller actioncable actioncontroller actiondispatch actionview activemodel
      activerecord activesupport arel bcrypt builder chronic connection-pool csshttprequest
-     diagram did-you-mean et-orbi flipper fugit globalid inertia kaminari listen marcel mini-magick omniauth-facebook omniauth-github omniauth-gitlab raabro rack rack-contrib
+     diagram did-you-mean et-orbi flipper fugit globalid inertia kaminari listen marcel mini-magick omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 raabro rack rack-contrib
      rails-dom-testing redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz trailties useragent zeitwerk`,
   ],
   extraSurface: [
@@ -232,7 +232,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      connection-pool controller-testing crass csshttprequest dalli devise devise-i18n
      devise-invitable devise-passwordless devise-security devise-two-factor diagram did-you-mean
      et-orbi flipper fugit globalid hashie i18n inertia kaminari letter-opener letter-opener-web lines listen lograge
-     logstash-event marcel mini-magick oauth2 omniauth omniauth-facebook omniauth-github omniauth-gitlab omniauth-oauth2 omniauth-openid
+     logstash-event marcel mini-magick oauth2 omniauth omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pg pundit raabro rack rack-attack rack-cache
      rack-contrib rack-openid rack-session rack-test rack-timeout rackup rails-dom-testing
      rails-email-validator redis redis-client responders rotp ruby-compat sanitize snaky-hash
@@ -244,7 +244,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      activesupport auth-sanitizer connection-pool controller-testing crass csshttprequest
      dalli devise devise-i18n devise-invitable devise-passwordless devise-security
      devise-two-factor diagram flipper hashie i18n inertia kaminari letter-opener letter-opener-web lines lograge
-     logstash-event oauth2 omniauth omniauth-facebook omniauth-github omniauth-gitlab omniauth-oauth2 omniauth-openid
+     logstash-event oauth2 omniauth omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pundit rack rack-attack rack-contrib
      rack-openid rack-test rack-timeout rails-email-validator redis redis-client responders rotp sanitize
      snaky-hash state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz strong-migrations thor trails-i18n trailties useragent warden`,

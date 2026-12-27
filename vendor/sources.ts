@@ -2081,12 +2081,6 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "omniauth-google-oauth2",
         libPath: "lib/omniauth",
         testPath: "spec",
-        compareApi: false,
-        apiExcludedReason:
-          "packages/omniauth-google-oauth2 does not exist yet; omniauth-google-oauth2-strategy (RFC 0451) creates it.",
-        compareTests: false,
-        testsExcludedReason:
-          "packages/omniauth-google-oauth2 does not exist yet; omniauth-google-oauth2-strategy (RFC 0451) creates it.",
       },
     ],
   },
@@ -2133,12 +2127,6 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "omniauth-auth0",
         libPath: "lib/omniauth",
         testPath: "spec",
-        compareApi: false,
-        apiExcludedReason:
-          "packages/omniauth-auth0 does not exist yet; omniauth-auth0-package-setup (RFC 0446) creates it.",
-        compareTests: false,
-        testsExcludedReason:
-          "packages/omniauth-auth0 does not exist yet; omniauth-auth0-package-setup (RFC 0446) creates it.",
       },
     ],
   },
@@ -2169,12 +2157,6 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "omniauth-entra-id",
         libPath: "lib/omniauth",
         testPath: "spec",
-        compareApi: false,
-        apiExcludedReason:
-          "packages/omniauth-entra-id does not exist yet; omniauth-entra-id-strategy (RFC 0447) creates it.",
-        compareTests: false,
-        testsExcludedReason:
-          "packages/omniauth-entra-id does not exist yet; omniauth-entra-id-strategy (RFC 0447) creates it.",
       },
     ],
   },

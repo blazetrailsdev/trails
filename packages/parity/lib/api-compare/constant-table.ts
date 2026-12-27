@@ -80,7 +80,10 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   omniauth: { root: "OmniAuth", siblings: true },
   "omniauth-rails-csrf-protection": { root: "OmniAuth", siblings: true },
   "omniauth-openid": { root: "OmniAuth", collapse: ["omniauth"], siblings: true },
+  "omniauth-auth0": { root: "OmniAuth", collapse: ["omniauth"], siblings: true },
   "omniauth-gitlab": { root: "OmniAuth", collapse: ["omniauth"], siblings: true },
+  "omniauth-entra-id": { root: "OmniAuth", collapse: ["omniauth"], siblings: true },
+  "omniauth-google-oauth2": { root: "OmniAuth", collapse: ["omniauth"], siblings: true },
   "omniauth-oauth2": { root: "OmniAuth", collapse: ["omniauth"], siblings: true },
   "omniauth-facebook": { root: "OmniAuth", collapse: ["omniauth"], siblings: true },
   "omniauth-github": {

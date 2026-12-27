@@ -9,12 +9,14 @@ import { NotImplementedError } from "./not-implemented-error.js";
 import { NoMethodError, rbNilCheck } from "./no-method-error.js";
 import { IPAddr } from "./ipaddr.js";
 import { b } from "./string/b.js";
+import { stringValueCStr } from "./string/support.js";
 import { stringSplit } from "./string/split.js";
 import { getHttpAsync, type HttpSslOptions } from "./http-adapter.js";
 import { warn } from "./kernel-warn.js";
 import { ASN1, ASN1Data } from "./openssl-asn1.js";
 import { BN, BNError } from "./openssl-bn.js";
 import { KDF } from "./openssl-kdf.js";
+import { PKCS12Error, _d2iPkcs12, _pbeFor, _pkcs12Create, _pkcs12Parse } from "./openssl-pkcs12.js";
 import {
   EC,
   ECError,
@@ -1565,6 +1567,8 @@ const OIDS: Record<string, string> = {
   basicConstraints: "2.5.29.19",
   keyUsage: "2.5.29.15",
   subjectAltName: "2.5.29.17",
+  subjectKeyIdentifier: "2.5.29.14",
+  authorityKeyIdentifier: "2.5.29.35",
   crlNumber: "2.5.29.20",
   CRLReason: "2.5.29.21",
   sha1WithRSAEncryption: "1.2.840.113549.1.1.5",
@@ -1694,13 +1698,17 @@ export class RSA {
   /**
    * `RSA.new` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/pkey.rb:352-358`) and
    * `ossl_rsa_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:77-131`): a size
-   * generates a key, a PEM String or a binary String (`Uint8Array`) of DER reads one.
+   * generates a key, a PEM String or a binary String (`Uint8Array`) of DER reads one, and a
+   * key is read through its `to_der` (`ossl_to_der_if_possible`, `:99`).
    *
    * @noRailsEquivalent PERMANENT
    */
-  constructor(arg: number | string | Uint8Array | null = null, exp: number = 0x10001) {
-    if (arg === null) return;
+  constructor(arg?: number | string | Uint8Array | RSA | EC | null, exp: number = 0x10001) {
+    if (arg === undefined) return;
+    if (arg === null) throw new RbTypeError("no implicit conversion of nil into String");
     if (typeof arg === "number") return RSA.generate(arg, exp);
+    if (arg instanceof EC) throw new PKeyError("incorrect pkey type: id-ecPublicKey");
+    if (arg instanceof RSA) arg = arg.toDer();
     const der = typeof arg === "string" ? (_unpem(arg)?.der ?? new TextEncoder().encode(arg)) : arg;
     this._load(der);
   }
@@ -2818,7 +2826,8 @@ const CRL_DP_GENERAL_NAME_TAGS: Record<string, number> = { email: 0x81, DNS: 0x8
 
 /**
  * `OpenSSL::X509::ExtensionFactory` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509ext.c:219-329`),
- * for the `basicConstraints`, `keyUsage`, `subjectAltName` and `crlDistributionPoints` config strings.
+ * for the `basicConstraints`, `keyUsage`, `subjectAltName`, `crlDistributionPoints`,
+ * `subjectKeyIdentifier = hash` and `authorityKeyIdentifier = keyid` config strings.
  *
  * @noRailsEquivalent PERMANENT
  */
@@ -2857,6 +2866,29 @@ export class ExtensionFactory {
           }),
         );
         break;
+      case "subjectKeyIdentifier": {
+        if (value !== "hash") throw new NotImplementedError(`unsupported ${oid}: ${value}`);
+        const spki = ASN1.decode(this.subjectCertificate!.publicKey!.publicToDer());
+        const bits = (spki.value as ASN1Data[])[1].value as Uint8Array;
+        der = _der(0x04, _hash("sha1", bits));
+        break;
+      }
+      case "authorityKeyIdentifier": {
+        if (!/^keyid(:always)?$/.test(value))
+          throw new NotImplementedError(`unsupported ${oid}: ${value}`);
+        const ski = this.issuerCertificate?.extensions.find(
+          (ext) => ext.oid === "subjectKeyIdentifier",
+        );
+        if (this.issuerCertificate === null || (ski === undefined && value === "keyid:always"))
+          throw new ExtensionError(
+            `authorityKeyIdentifier = ${critical ? "critical," : ""}${value}: error in extension (name=authorityKeyIdentifier, value=${value})`,
+          );
+        const omit =
+          ski === undefined ||
+          (value === "keyid" && this.subjectCertificate === this.issuerCertificate);
+        der = _der(0x30, ...(omit ? [] : [_der(0x80, _derRead(ski._value, 0).value)]));
+        break;
+      }
       case "crlDistributionPoints": {
         const error = new ExtensionError(
           `crlDistributionPoints = ${critical ? "critical," : ""}${value}: error in extension (name=crlDistributionPoints, value=${value})`,
@@ -3160,6 +3192,195 @@ export class CRL {
   }
 }
 
+function _cstr(value: string | null): string | null {
+  return value === null ? null : stringValueCStr(value);
+}
+
+function _pkcs8(pkey: RSA | EC): Uint8Array {
+  if (pkey instanceof RSA ? !pkey.isPrivate() : pkey.privateKey === null)
+    throw new PKCS12Error("ASN1 lib");
+  const der =
+    pkey instanceof RSA
+      ? pkey.toDer()
+      : new ASN1.Sequence(
+          (ASN1.decode(pkey.toDer()).value as ASN1Data[]).filter(
+            (item) => item.tagClass === "UNIVERSAL" || item.tag !== 0,
+          ),
+        ).toDer();
+  const algorithm = (ASN1.decode(pkey.publicToDer()).value as ASN1Data[])[0];
+  return new ASN1.Sequence([new ASN1.Integer(0), algorithm, new ASN1.OctetString(der)]).toDer();
+}
+
+/**
+ * `ossl_x509_ary2sk` (`vendor/ruby/v3.3.11/ext/openssl/ossl.c:23-49`).
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _x509Ary2sk(ary: unknown): Certificate[] {
+  if (!Array.isArray(ary)) {
+    throw new RbTypeError(`wrong argument type ${rbObjClassname(ary)} (expected Array)`);
+  }
+  for (const val of ary) {
+    if (!(val instanceof Certificate)) {
+      throw new OpenSSLError("object in array not of class ##type##");
+    }
+  }
+  return ary as Certificate[];
+}
+
+function _checkPrivateKey(x: Certificate, pkey: RSA | EC): boolean {
+  return x.publicKey !== null && _bytesEqual(x.publicKey.publicToDer(), pkey.publicToDer());
+}
+
+/**
+ * `OpenSSL::PKCS12` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkcs12.c:261`): a private key and
+ * the certificates that go with it, in one file under a password.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class PKCS12 {
+  /** @noRailsEquivalent PERMANENT */
+  static readonly PKCS12Error = PKCS12Error;
+
+  /**
+   * `vendor/ruby/v3.3.11/ext/openssl/ossl_pkcs12.c:271`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  key: RSA | EC | null = null;
+  /**
+   * `vendor/ruby/v3.3.11/ext/openssl/ossl_pkcs12.c:272`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  certificate: Certificate | null = null;
+  /**
+   * `vendor/ruby/v3.3.11/ext/openssl/ossl_pkcs12.c:273`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  caCerts: Certificate[] | null = null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _der: Uint8Array | null = null;
+
+  /**
+   * `ossl_pkcs12_s_create` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkcs12.c:102-160`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static create(
+    pass: string | null,
+    name: string | null,
+    key: RSA | EC,
+    cert: Certificate,
+    ca: Certificate[] | null = null,
+    keyPbe: string | null = null,
+    certPbe: string | null = null,
+    keyIter: number | null = null,
+    macIter: number | null = null,
+    keytype: number | null = null,
+  ): PKCS12 {
+    const passphrase = _cstr(pass);
+    const friendlyname = _cstr(name);
+    if (!(key instanceof RSA || key instanceof EC)) {
+      throw new RbTypeError(
+        `wrong argument type ${key == null ? "nil" : rbObjClassname(key)} (expected OpenSSL/EVP_PKEY)`,
+      );
+    }
+    if (!(cert instanceof Certificate)) {
+      throw new RbTypeError(
+        `wrong argument type ${cert == null ? "nil" : rbObjClassname(cert)} (expected OpenSSL/X509)`,
+      );
+    }
+    const nkey = _pbeFor(_cstr(keyPbe));
+    if (nkey === undefined) throw new ArgumentError(`Unknown PBE algorithm ${keyPbe}`);
+    const ncert = _pbeFor(_cstr(certPbe));
+    if (ncert === undefined) throw new ArgumentError(`Unknown PBE algorithm ${certPbe}`);
+    const kiter = keyIter === null ? 0 : _num2int(keyIter);
+    const miter = macIter === null ? 0 : _num2int(macIter);
+    const ktype = keytype === null ? 0 : _num2int(keytype);
+
+    const x509s = ca === null ? [] : _x509Ary2sk(ca);
+    if (!_checkPrivateKey(cert, key)) {
+      throw new PKCS12Error(
+        key instanceof RSA === cert.publicKey instanceof RSA
+          ? "key values mismatch"
+          : "key type mismatch",
+      );
+    }
+    const obj = new PKCS12();
+    obj._der = _pkcs12Create(
+      passphrase,
+      friendlyname,
+      _pkcs8(key),
+      cert.toDer(),
+      x509s.map((x509) => x509.toDer()),
+      nkey,
+      ncert,
+      kiter,
+      miter,
+      ktype,
+    );
+    obj.key = key;
+    obj.certificate = cert;
+    obj.caCerts = ca;
+    return obj;
+  }
+
+  /**
+   * `ossl_pkcs12_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkcs12.c:180-232`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  constructor(str?: Uint8Array | string, pass: string | null = null) {
+    if (str === undefined) return;
+    const passphrase = _cstr(pass);
+    if (!(str instanceof Uint8Array)) _stringValueCStr(str);
+    let key: RSA | EC | null = null;
+    let certs: Certificate[];
+    try {
+      this._der = _d2iPkcs12(b(str));
+      const contents = _pkcs12Parse(this._der, passphrase);
+      if (contents.key !== null) key = pkeyRead(contents.key);
+      certs = contents.certs.map((der) => new Certificate(der));
+    } catch (e) {
+      throw new PKCS12Error(
+        `PKCS12_parse: ${e instanceof PKCS12Error ? e.message : "parse error"}`,
+      );
+    }
+    const at = key === null ? -1 : certs.findIndex((x509) => _checkPrivateKey(x509, key));
+    this.key = key;
+    this.certificate = certs[at] ?? null;
+    const caCerts = certs.filter((_, index) => index !== at);
+    if (caCerts.length > 0) this.caCerts = caCerts;
+  }
+
+  /**
+   * `vendor/ruby/v3.3.11/ext/openssl/ossl_pkcs12.c:66-83`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  initializeCopy(other: PKCS12): this {
+    if (other._der === null) throw new PKCS12Error("ASN1_dup");
+    this._der = other._der.slice();
+    return this;
+  }
+
+  /**
+   * `vendor/ruby/v3.3.11/ext/openssl/ossl_pkcs12.c:234-252`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  toDer(): Uint8Array {
+    if (this._der === null) throw new PKCS12Error("illegal zero content");
+    return this._der;
+  }
+}
+
 /**
  * @internal
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl.c:1073
@@ -3231,6 +3452,7 @@ export const OpenSSL = {
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/lib/openssl/version.rb:4 */
   VERSION: "3.2.2",
   PKey: { RSA, RSAError, EC, PKeyError, ECError, read: pkeyRead },
+  PKCS12,
   BN,
   BNError,
   ASN1,

@@ -333,7 +333,10 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     pkg === "hashie" ||
     pkg === "omniauth" ||
     pkg === "omniauth-github" ||
+    pkg === "omniauth-auth0" ||
     pkg === "omniauth-gitlab" ||
+    pkg === "omniauth-entra-id" ||
+    pkg === "omniauth-google-oauth2" ||
     pkg === "oauth2" ||
     pkg === "snaky-hash" ||
     pkg === "auth-sanitizer" ||

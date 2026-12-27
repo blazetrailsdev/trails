@@ -109,12 +109,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1219901,
-      "reason": "Mostly drift already on main; Method#source_location and Proc#source_location, Net::HTTP.start, Process.detach and Errno::EADDRNOTAVAIL add about 4.5KB of JavaScript (trails#11896)"
+      "value": 1232173,
+      "reason": "OpenSSL::PKCS12, BER in OpenSSL::ASN1 and the rest of Net::HTTP.start, get and get_response; the rest was on main already (RFC 0447, RFC 0446)"
     },
     "unpacked": {
-      "value": 5992630,
-      "reason": "Mostly drift already on main; Method#source_location and Proc#source_location, Net::HTTP.start, Process.detach and Errno::EADDRNOTAVAIL add about 4.5KB of JavaScript (trails#11896)"
+      "value": 6052603,
+      "reason": "OpenSSL::PKCS12 and BER in OpenSSL::ASN1 add about 50KB; the rest was on main already (RFC 0447)"
     },
     "entries": {
       "value": 699,
@@ -127,8 +127,8 @@
       "reason": "measured as the chunks that load with the entry under --splitting; modules loaded on demand by import() (libxml2, nokogiri, rack, msgpack) no longer count"
     },
     "gzip": {
-      "value": 795875,
-      "reason": "measured as the chunks that load with the entry under --splitting; modules loaded on demand by import() (libxml2, nokogiri, rack, msgpack) no longer count"
+      "value": 803910,
+      "reason": "OpenSSL::PKCS12 loads with OpenSSL; the rest was on main already (RFC 0447). Measured as the chunks that load with the entry under --splitting"
     }
   }
 }

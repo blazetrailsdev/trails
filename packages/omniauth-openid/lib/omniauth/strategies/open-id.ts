@@ -14,6 +14,7 @@ import {
   isPlainHash,
   rbInspect,
   rbModToS,
+  rbObjIsProc,
   rbObjRespondTo,
   rbProcCall,
   rtest,
@@ -52,8 +53,7 @@ export class OpenID {
 
   /** @inlinedFrom OmniAuth::Strategy#initialize omniauth/v2.4.2/lib/omniauth/strategy.rb:50-68 */
   constructor(app: unknown, ...args: unknown[]) {
-    const block =
-      typeof args.at(-1) === "function" ? (args.pop() as (o: Options) => unknown) : null;
+    const block = rbObjIsProc(args.at(-1)) ? (args.pop() as (o: Options) => unknown) : null;
     const klass = this.constructor as unknown as OpenIDClass;
     this.app = app;
     this.env = null!;

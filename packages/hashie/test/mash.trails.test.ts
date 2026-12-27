@@ -1,6 +1,6 @@
 import "@blazetrails/date";
 import type {} from "@blazetrails/vitest-matchers";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Hashie } from "../lib/hashie.js";
 import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
 import { block, Hash } from "@blazetrails/ruby-compat/hash";
@@ -129,6 +129,26 @@ describe("Hashie::Mash", () => {
     const names = ["name", "missing", "missing!", "missing?"];
     expect(names.map((name) => rbObjRespondTo(mash, name))).toEqual([true, false, true, true]);
     expect([mash.isPrefixMethod("name?"), mash.isPrefixMethod("missing?")]).toEqual([true, false]);
+  });
+
+  it("responds to the isX and xBang spelling of a suffixed name", () => {
+    const mash = new Mash({ adfs: true, issuer: "i" });
+    const names = ["isAdfs", "isMissing", "adfsBang", "missingBang", ":isAdfs"];
+    expect(names.map((name) => rbObjRespondTo(mash, name))).toEqual(names.map(() => true));
+    expect([mash.isAdfs, mash.isMissing]).toEqual([true, false]);
+    for (const name of ["issue", "island", "is", "Bang", "isBlank"]) {
+      expect(rbObjRespondTo(mash, name)).toBe(false);
+    }
+    expect(rbObjRespondTo(mash, "issuer")).toBe(true);
+  });
+
+  it("keeps a key spelled isX or xBang apart from a method collision", () => {
+    const warn = vi.spyOn(Hashie.logger, "warn").mockImplementation(() => null as never);
+    const mash = new Mash({ isAdfs: true, saveBang: 1 });
+    mash.isOther = 2;
+    expect(warn).not.toHaveBeenCalled();
+    expect([mash.isAdfs, mash.saveBang, mash.isOther, mash.other]).toEqual([true, 1, 2, null]);
+    warn.mockRestore();
   });
 
   it("raises FrozenError for an assignment to a frozen Mash", () => {

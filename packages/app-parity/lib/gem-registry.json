@@ -83,9 +83,15 @@
   "nokogiri": { "package": "@blazetrails/nokogiri", "version": "1.19.7" },
   "oauth2": { "package": "@blazetrails/oauth2", "version": "2.1.0" },
   "omniauth": { "package": "@blazetrails/omniauth", "version": "2.4.2" },
+  "omniauth-auth0": { "package": "@blazetrails/omniauth-auth0", "version": "3.2.0" },
+  "omniauth-entra-id": { "package": "@blazetrails/omniauth-entra-id", "version": null },
   "omniauth-facebook": { "package": "@blazetrails/omniauth-facebook", "version": "11.0.0" },
   "omniauth-github": { "package": "@blazetrails/omniauth-github", "version": "2.0.1" },
   "omniauth-gitlab": { "package": "@blazetrails/omniauth-gitlab", "version": "4.2.0" },
+  "omniauth-google-oauth2": {
+    "package": "@blazetrails/omniauth-google-oauth2",
+    "version": "1.2.3"
+  },
   "omniauth-oauth2": { "package": "@blazetrails/omniauth-oauth2", "version": "1.10.2" },
   "omniauth-openid": { "package": "@blazetrails/omniauth-openid", "version": "2.0.2" },
   "omniauth-rails_csrf_protection": {

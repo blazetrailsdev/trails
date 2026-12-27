@@ -1,3 +1,4 @@
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { JWT as JWTSeat } from "./namespaces.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
@@ -12,6 +13,7 @@ import { KeyFinder } from "./jwk/key-finder.js";
 import { X5cKeyFinder } from "./x5c-key-finder.js";
 
 type Options = Record<string, unknown>;
+type Segments = [payload: unknown, header: Record<string, unknown>];
 type Keyfinder = (header: Record<string, unknown>, payload?: unknown) => unknown;
 
 export class Decode {
@@ -48,13 +50,18 @@ export class Decode {
     this._keyfinder = keyfinder;
   }
 
-  decodeSegments(): [unknown, Record<string, unknown>] {
+  decodeSegments(): Segments | Promise<Segments> {
     this.validateSegmentCountBang();
     if (rtest(this._verify)) {
+      const verify = (): Segments => {
+        this.verifySignature();
+        DecodeVerifier.verifyBang(this.token.unverifiedPayload, this._options);
+        return [this.token.unverifiedPayload, this.token.header];
+      };
+
       this.verifyAlgo();
-      this.setKey();
-      this.verifySignature();
-      DecodeVerifier.verifyBang(this.token.unverifiedPayload, this._options);
+      const pending = this.setKey();
+      return pending instanceof Promise ? pending.then(verify) : verify();
     }
 
     return [this.token.unverifiedPayload, this.token.header];
@@ -81,23 +88,34 @@ export class Decode {
   }
 
   /** @internal */
-  private setKey(): void {
+  private setKey(): void | Promise<void> {
+    const setX5cKey = (): void => {
+      const x5cOptions = this._options.x5c as Options | null | undefined;
+      if (!rtest(x5cOptions)) return;
+
+      this._key = new X5cKeyFinder(
+        x5cOptions.rootCertificates as ConstructorParameters<typeof X5cKeyFinder>[0],
+        x5cOptions.crls as ConstructorParameters<typeof X5cKeyFinder>[1],
+      ).from(this.token.header["x5c"]);
+    };
+
     if (this._keyfinder != null) this._key = this.findKey(this._keyfinder);
     if (rtest(this._options.jwks)) {
-      this._key = new KeyFinder({
+      const key = new KeyFinder({
         jwks: this._options.jwks,
         allowNilKid: this._options.allowNilKid as boolean | undefined,
         keyFields: this._options.keyFields as string[] | undefined,
       }).call(this.token);
+      if (key instanceof Promise) {
+        return key.then((resolved: unknown) => {
+          this._key = resolved;
+          setX5cKey();
+        });
+      }
+      this._key = key;
     }
 
-    const x5cOptions = this._options.x5c as Options | null | undefined;
-    if (!rtest(x5cOptions)) return;
-
-    this._key = new X5cKeyFinder(
-      x5cOptions.rootCertificates as ConstructorParameters<typeof X5cKeyFinder>[0],
-      x5cOptions.crls as ConstructorParameters<typeof X5cKeyFinder>[1],
-    ).from(this.token.header["x5c"]);
+    setX5cKey();
   }
 
   /** @internal */
@@ -133,6 +151,7 @@ export class Decode {
         ? keyfinder(this.token.header, this.token.unverifiedPayload)
         : keyfinder(this.token.header);
     if (rbFArray(key).some((k) => typeof (k as PromiseLike<unknown> | null)?.then === "function")) {
+      Promise.all(rbFArray(key)).catch((e) => warn(`[jwt] keyfinder promise rejected: ${e}`));
       throw new ArgumentError("keyfinder must return the key, not a Promise");
     }
     if (rtest(key) && rbFArray(key).length !== 0) return key;

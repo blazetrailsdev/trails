@@ -28,6 +28,7 @@ import {
   rbInspect,
   rbModToS,
   rbObjAsString,
+  rbObjIsProc,
   rbObjRespondTo,
   rbProcCall,
   rtest,
@@ -106,8 +107,7 @@ export class OAuth2 {
 
   /** @inlinedFrom OmniAuth::Strategy#initialize omniauth/v2.4.2/lib/omniauth/strategy.rb:50-68 */
   constructor(app: unknown, ...args: unknown[]) {
-    const block =
-      typeof args.at(-1) === "function" ? (args.pop() as (o: Options) => unknown) : null;
+    const block = rbObjIsProc(args.at(-1)) ? (args.pop() as (o: Options) => unknown) : null;
     const klass = this.constructor as unknown as OAuth2Class;
     this.app = app;
     this.env = null!;

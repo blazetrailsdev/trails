@@ -67,6 +67,48 @@ describe("OpenSSL::X509::Name", () => {
   });
 });
 
+describe("OpenSSL::X509::ExtensionFactory", () => {
+  const aki = (factory: InstanceType<typeof OpenSSL.X509.ExtensionFactory>, ...args: unknown[]) =>
+    factory.createExtension("authorityKeyIdentifier", ...(args as [string, boolean?]));
+
+  it("authorityKeyIdentifier needs the issuer's key identifier only for keyid:always", () => {
+    const factory = new OpenSSL.X509.ExtensionFactory();
+    factory.issuerCertificate = new OpenSSL.X509.Certificate();
+    expect(Buffer.from(aki(factory, "keyid")._toDer()).toString("hex")).toBe(
+      "30090603551d2304023000",
+    );
+    expect(() => aki(factory, "keyid:always", true)).toThrow(
+      new OpenSSL.X509.ExtensionError(
+        "authorityKeyIdentifier = critical,keyid:always: error in extension (name=authorityKeyIdentifier, value=keyid:always)",
+      ),
+    );
+  });
+
+  it("authorityKeyIdentifier keyid leaves out the identifier of a certificate that is its own issuer", () => {
+    const factory = new OpenSSL.X509.ExtensionFactory();
+    const cert = new OpenSSL.X509.Certificate();
+    cert.publicKey = new OpenSSL.PKey.RSA(2048).publicKey;
+    factory.subjectCertificate = factory.issuerCertificate = cert;
+    cert.addExtension(factory.createExtension("subjectKeyIdentifier", "hash"));
+    expect(Buffer.from(aki(factory, "keyid")._toDer()).toString("hex")).toBe(
+      "30090603551d2304023000",
+    );
+    expect(aki(factory, "keyid:always")._toDer()).toHaveLength(33);
+    for (const subject of [null, new OpenSSL.X509.Certificate()]) {
+      factory.subjectCertificate = subject;
+      expect(aki(factory, "keyid")._toDer()).toHaveLength(33);
+    }
+  });
+
+  it("authorityKeyIdentifier raises without an issuer certificate", () => {
+    expect(() => aki(new OpenSSL.X509.ExtensionFactory(), "keyid")).toThrow(
+      new OpenSSL.X509.ExtensionError(
+        "authorityKeyIdentifier = keyid: error in extension (name=authorityKeyIdentifier, value=keyid)",
+      ),
+    );
+  });
+});
+
 describe("OpenSSL::SSL::SSLSocket", () => {
   function signedDer(cn: string, san: string | null): Uint8Array {
     const key = new OpenSSL.PKey.RSA(2048);
