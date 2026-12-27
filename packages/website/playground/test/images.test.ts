@@ -2,8 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { SQLite3 } from "@blazetrails/sqlite3";
 import { engine } from "@blazetrails/sqlite3/engine/better-sqlite3";
 import { Dir, getFs } from "@blazetrails/ruby-compat";
+import { shiftDates } from "@blazetrails/browser-runtime/app-image.ts";
 import { starterImages } from "../scripts/images.ts";
 import { EXAMPLES } from "../src/host/examples.ts";
+import { expoShim } from "./expo-shim.ts";
+
+const DAY = 86_400_000;
+const YEAR = 365 * DAY;
 
 describe("starterImages", () => {
   it("bakes each starter into an app image whose schema names neither image table", async () => {
@@ -86,6 +91,16 @@ describe("starterImages", () => {
         if (name === "devise") {
           expect(names).toContain("config/environments/playground.ts");
           expect(names).toContain("public/gallery.css");
+          const image = new SQLite3.Database(path, { engine, resultsAsHash: true });
+          await shiftDates(expoShim(image), new Date(Date.now() + YEAR));
+          const [admin] = (await image.execute(
+            "SELECT password_changed_at, last_activity_at, expired_at FROM admins",
+          )) as Record<string, string | null>[];
+          image.close();
+          expect(Date.parse(`${admin.password_changed_at}Z`)).toBeGreaterThan(
+            Date.now() + YEAR - DAY,
+          );
+          expect(admin).toMatchObject({ last_activity_at: null, expired_at: null });
         }
         const [[schema]] = (await db.execute(
           "SELECT data FROM sqlar WHERE name = 'db/schema.ts'",

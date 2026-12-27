@@ -21,19 +21,7 @@ import {
 import { appsClient, openSqlite } from "@blazetrails/browser-runtime/expo-sqlite-opfs.ts";
 import { ImageDatabaseTasks } from "@blazetrails/browser-runtime/image-database-tasks.ts";
 import { VirtualFs } from "@blazetrails/browser-runtime/vfs.ts";
-
-function expoShim(db: InstanceType<typeof SQLite3.Database>) {
-  const all = async (sql: string, params: unknown[] = []) =>
-    (await db.execute(sql, params)) as Record<string, unknown>[];
-  return {
-    getAllAsync: all,
-    getFirstAsync: async (sql: string, params?: unknown[]) => (await all(sql, params))[0] ?? null,
-    runAsync: async (sql: string, params?: unknown[]) => all(sql, params),
-    execAsync: async (sql: string) => {
-      await db.executeBatch(sql);
-    },
-  };
-}
+import { expoShim } from "./expo-shim.ts";
 
 async function deflate(text: string): Promise<Uint8Array> {
   const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("deflate"));
