@@ -24,6 +24,22 @@ const BRIEF = [
 const brief = (error: string) => BRIEF.reduce((e, [from, to]) => e.replace(from, to), error);
 
 describe("gumbo caret diagnostics", () => {
+  it("reads a character at an integration point as HTML content", () => {
+    expect(first("<!DOCTYPE html><table><math><mi>\u0000").map(brief)).toEqual([
+      "1:23: Start tag 'math' @ html, body, table.",
+      "1:33: Input contains unexpected U+0000.",
+      "1:33: Null bytes are not allowed in HTML5",
+      "1:33: Null bytes are not allowed in HTML5",
+      "1:34: EOF @ html, body, table, math, mi.",
+    ]);
+    expect(first("<!DOCTYPE html><svg></body><desc>x").map(brief)).toEqual([
+      "1:21: End tag 'body' @ html, body, svg.",
+      "1:21: End tag 'body' @ html, body, svg.",
+      "1:34: characters",
+      "1:35: EOF @ html, body, svg, desc.",
+    ]);
+  });
+
   it("bounds table scope at a template, and reprocesses an end tag in foreign content", () => {
     expect(HTML5.parse("<table><tr><td><template><tr></tr><colgroup>").toHtml()).toBe(
       "<html><head></head><body><table><tbody><tr><td><template><tr></tr></template></td></tr></tbody></table></body></html>",

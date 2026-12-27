@@ -351,32 +351,6 @@ class Html5libTestCaseParser {
     return treeTest;
   }
 
-  private static testMethods(tests: TreeTest[]): [string, TestHtml5TreeConstructionBase][] {
-    const methods: [string, TestHtml5TreeConstructionBase][] = [];
-    for (const [index, treeTest] of tests.entries()) {
-      const define = (name: string, testScriptOn: boolean, testContextNode: boolean) =>
-        methods.push([
-          name,
-          new TestHtml5TreeConstructionBase(treeTest, testScriptOn, testContextNode),
-        ]);
-      if (treeTest.script === "both" || treeTest.script === "off") {
-        define(`${index}  script off`, false, false);
-      }
-      if (treeTest.script === "both" || treeTest.script === "on") {
-        define(`${index}  script on`, true, false);
-      }
-      if (treeTest.context) {
-        if (treeTest.script === "both" || treeTest.script === "off") {
-          define(`${index}  script off  with node`, false, true);
-        }
-        if (treeTest.script === "both" || treeTest.script === "on") {
-          define(`${index}  script on  with node`, true, true);
-        }
-      }
-    }
-    return methods;
-  }
-
   static async generateTests(): Promise<void> {
     const tcPath =
       "vendor/html5lib-tests/c67f90eacac14e022b1f2c2e5ac559879581e9ff/tree-construction";
@@ -403,8 +377,32 @@ class Html5libTestCaseParser {
       }
 
       describe(testName, () => {
-        for (const [name, treeTest] of this.testMethods(tests)) {
-          it(name, () => treeTest.runTest());
+        for (const [index, treeTest] of tests.entries()) {
+          if (treeTest.script === "both" || treeTest.script === "off") {
+            it(`${index}  script off`, () => {
+              new TestHtml5TreeConstructionBase(treeTest, false, false).runTest();
+            });
+          }
+
+          if (treeTest.script === "both" || treeTest.script === "on") {
+            it(`${index}  script on`, () => {
+              new TestHtml5TreeConstructionBase(treeTest, true, false).runTest();
+            });
+          }
+
+          if (treeTest.context) {
+            if (treeTest.script === "both" || treeTest.script === "off") {
+              it(`${index}  script off  with node`, () => {
+                new TestHtml5TreeConstructionBase(treeTest, false, true).runTest();
+              });
+            }
+
+            if (treeTest.script === "both" || treeTest.script === "on") {
+              it(`${index}  script on  with node`, () => {
+                new TestHtml5TreeConstructionBase(treeTest, true, true).runTest();
+              });
+            }
+          }
         }
       });
     }
