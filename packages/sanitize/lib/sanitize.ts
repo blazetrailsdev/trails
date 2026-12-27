@@ -3,6 +3,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { TopLevel } from "@blazetrails/ruby-compat/classpath";
 import { isInclude } from "@blazetrails/ruby-compat/enumerable";
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import {
   isPlainHash,
@@ -15,6 +16,7 @@ import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Set } from "@blazetrails/ruby-compat/set";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
+import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 
 import { Config } from "./config.js";
 import "./config/default.js";
@@ -23,11 +25,7 @@ import "./config/basic.js";
 import "./config/relaxed.js";
 import { CSS } from "./css.js";
 import { CleanCDATA } from "./transformers/clean-cdata.js";
-import {
-  CleanComment,
-  TEXT_CONTENT_ELEMENTS,
-  UNSAFE_COMMENT_CONTENT,
-} from "./transformers/clean-comment.js";
+import { CleanComment } from "./transformers/clean-comment.js";
 import * as TransformersCSS from "./transformers/clean-css.js";
 import { CleanDoctype } from "./transformers/clean-doctype.js";
 import { CleanElement } from "./transformers/clean-element.js";
@@ -54,10 +52,6 @@ export class Sanitize {
       return CleanElement;
     },
     CleanProcessingInstruction,
-    /** @noRailsEquivalent PERMANENT */
-    TEXT_CONTENT_ELEMENTS,
-    /** @noRailsEquivalent PERMANENT */
-    UNSAFE_COMMENT_CONTENT,
     CSS: {
       get CleanAttribute(): typeof TransformersCSS.CleanAttribute {
         return TransformersCSS.CleanAttribute;
@@ -69,7 +63,7 @@ export class Sanitize {
   };
 
   static readonly REGEX_HTML_CONTROL_CHARACTERS =
-    // eslint-disable-next-line no-control-regex -- mirrors Rails' REGEX_HTML_CONTROL_CHARACTERS
+    // eslint-disable-next-line no-control-regex
     /[\u0001-\u0008\u000b\u000e-\u001f\u007f-\u009f]+/u;
 
   static readonly REGEX_HTML_NON_CHARACTERS =
@@ -173,8 +167,12 @@ export class Sanitize {
     const nodeAllowlist = new Set<Node>();
     const parent = !(node instanceof XML.Document) ? node.parent : null;
 
-    const previousSibling = parent ? node.previousSibling : null;
-    const nextSibling = parent ? node.nextSibling : null;
+    let previousSibling: Node | null = null;
+    let nextSibling: Node | null = null;
+    if (parent) {
+      previousSibling = node.previousSibling;
+      nextSibling = node.nextSibling;
+    }
 
     const transform: Transform = (n) => this.transformNodeBang(n, nodeAllowlist);
     const removal = this.traverse(node, transform);
@@ -197,8 +195,8 @@ export class Sanitize {
   protected preprocess(html: unknown): string {
     html = rbObjAsString(html);
 
-    if (html instanceof Uint8Array) {
-      html = encode(html, "UTF-8", { invalid: ":replace", undef: ":replace" });
+    if (rbObjEncoding(html as string | Uint8Array).name !== "UTF-8") {
+      html = encode(html as Uint8Array, "UTF-8", { invalid: ":replace", undef: ":replace" });
     }
 
     return (html as string).replace(Sanitize.REGEX_UNSUITABLE_CHARS, "");
@@ -208,9 +206,8 @@ export class Sanitize {
   protected removeUnsafeUnescapedTextBang(node: Node): void {
     if (!(node.isElement() && node.namespace === null)) return;
 
-    if (!Object.hasOwn(CleanElement.UNESCAPED_TEXT_END_TAGS, node.name!)) return;
-    const endTagRegex = CleanElement.UNESCAPED_TEXT_END_TAGS[node.name!];
-    if (!endTagRegex.test(node.content)) return;
+    const endTagRegex = hashAref(CleanElement.UNESCAPED_TEXT_END_TAGS, node.name!) as RegExp | null;
+    if (!endTagRegex?.test(node.content)) return;
 
     node.children.unlink();
   }

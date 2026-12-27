@@ -2,7 +2,7 @@ import { XML, type Node } from "@blazetrails/nokogiri";
 import { Enumerable, isInclude } from "@blazetrails/ruby-compat/enumerable";
 import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { rtest } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, rtest } from "@blazetrails/ruby-compat/object";
 import { Set } from "@blazetrails/ruby-compat/set";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { Struct } from "@blazetrails/ruby-compat/struct";
@@ -38,10 +38,9 @@ export class CleanElement {
     select: new Set(["hr", "optgroup", "option"]).freeze(),
   });
 
-  // prettier-ignore
-  static readonly UNESCAPED_TEXT_ELEMENTS: Set<string> = new Set([
-    "iframe", "noembed", "noframes", "noscript", "plaintext", "script", "style", "xmp",
-  ]);
+  static readonly UNESCAPED_TEXT_ELEMENTS: Set<string> = new Set(
+    "iframe noembed noframes noscript plaintext script style xmp".split(" "),
+  );
 
   static readonly UNESCAPED_TEXT_END_TAGS: Readonly<Record<string, RegExp>> = Object.freeze(
     Object.fromEntries(
@@ -94,7 +93,7 @@ export class CleanElement {
       rbObjIsKindOf(config.removeContents, Enumerable)
     ) {
       this._removeElementContents.merge(
-        [...(config.removeContents as Iterable<unknown>)].map(String),
+        [...(config.removeContents as Iterable<unknown>)].map((name) => rbObjAsString(name)),
       );
     } else {
       this._removeAllContents = rtest(config.removeContents);
@@ -142,11 +141,14 @@ export class CleanElement {
       const removal = new CleanElement.Removal(parent, node.previousSibling, node.nextSibling);
 
       if (Object.hasOwn(this._whitespaceElements, name)) {
-        const { before, after } = this._whitespaceElements[name];
-        node.addPreviousSibling(new XML.Text(String(before ?? ""), node.document));
+        node.addPreviousSibling(
+          new XML.Text(rbObjAsString(this._whitespaceElements[name].before), node.document),
+        );
 
         if (!node.children.isEmpty()) {
-          node.addNextSibling(new XML.Text(String(after ?? ""), node.document));
+          node.addNextSibling(
+            new XML.Text(rbObjAsString(this._whitespaceElements[name].after), node.document),
+          );
         }
       }
 

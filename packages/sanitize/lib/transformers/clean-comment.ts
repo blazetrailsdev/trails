@@ -2,11 +2,9 @@ import { XML, type Node } from "@blazetrails/nokogiri";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { Set } from "@blazetrails/ruby-compat/set";
 
-// prettier-ignore
-export const TEXT_CONTENT_ELEMENTS: Set<string> = new Set([
-  "iframe", "noembed", "noframes", "noscript", "plaintext", "script", "style", "textarea", "title",
-  "xmp",
-]).freeze();
+export const TEXT_CONTENT_ELEMENTS: Set<string> = new Set(
+  "iframe noembed noframes noscript plaintext script style textarea title xmp".split(" "),
+).freeze();
 
 export const UNSAFE_COMMENT_CONTENT = /^-?>|--!?>/;
 
