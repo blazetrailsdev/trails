@@ -39,6 +39,7 @@
   "net-smtp",
   "oauth2",
   "omniauth",
+  "omniauth-auth0",
   "omniauth-entra-id",
   "omniauth-facebook",
   "omniauth-github",

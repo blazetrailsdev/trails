@@ -1646,6 +1646,7 @@
     "unwalked": ["auth-hash.ts::AuthHash.InfoHash"],
     "residue": { "strategy.ts::Options": "OmniAuth::Strategy::Options" }
   },
+  "omniauth-auth0": { "rows": 5, "excluded": [], "unwalked": [], "residue": {} },
   "omniauth-entra-id": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
   "omniauth-facebook": {
     "rows": 5,

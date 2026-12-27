@@ -15,7 +15,7 @@ compat:website:dependencies,peerDependencies,devDependencies'
 ALL_SAT_LANES=$(cut -d: -f1 <<<"$SATELLITES" | awk '!seen[$0]++' | tr '\n' ' ' | sed 's/ $//')
 SAT_ALL_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.github/|scripts/ci/pr-scope\.sh$)'
 
-COMPARISON_FULL_PKGS='ruby-compat activesupport parity actionpack activerecord activemodel arel actionview date did-you-mean globalid i18n inertia kaminari omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 mail redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz tzinfo'
+COMPARISON_FULL_PKGS='ruby-compat activesupport parity actionpack activerecord activemodel arel actionview date did-you-mean globalid i18n inertia kaminari omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 mail redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz tzinfo'
 COMPARISON_FULL_RE='^(vendor/|parity/|eslint|docs/ruby-ts-conventions\.md$|(packages/[^/]+/|examples/chat/(packages/[^/]+/)?)?parity\.config\.ts$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|\.github/|scripts/)'
 COMPARISON_FREE_RE='^scripts/(bench|boot-graph|package-size|papers|tasks|guides-typecheck)/'
 COMPARISON_MAX_PKGS=6
@@ -145,7 +145,7 @@ if [ "${1:-}" = --self-test ]; then
   expect_promises "packages/jwt/parity/promise-count-mark.json" "jwt"
   expect_promises "packages/jwt/tsconfig.test.json" "jwt"
   expect_promises "packages/jwt/test/fixtures/tsconfig.json" "jwt"
-  expect_promises "packages/jwt/tsconfig.json" "devise devise-i18n devise-invitable devise-passwordless devise-security devise-two-factor jwt oauth2 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-oauth2 scripts vite-plugin-trails web-push"
+  expect_promises "packages/jwt/tsconfig.json" "devise devise-i18n devise-invitable devise-passwordless devise-security devise-two-factor jwt oauth2 omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-oauth2 scripts vite-plugin-trails web-push"
   expect "docs/x.md" promise_shards "[]"
   expect $'packages/activerecord/lib/base.ts\npackages/activerecord/tsconfig.test.json' promise_shards \
     '[{"shard":"activerecord","filter":"--only activerecord"}]'

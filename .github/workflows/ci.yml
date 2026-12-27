@@ -993,6 +993,7 @@ jobs:
           packages/omniauth
           packages/omniauth-rails-csrf-protection
           packages/omniauth-openid
+          packages/omniauth-auth0
           packages/omniauth-gitlab
           packages/omniauth-entra-id
           packages/omniauth-google-oauth2
@@ -1389,6 +1390,7 @@ jobs:
           packages/omniauth
           packages/omniauth-rails-csrf-protection
           packages/omniauth-openid
+          packages/omniauth-auth0
           packages/omniauth-gitlab
           packages/omniauth-entra-id
           packages/omniauth-google-oauth2
