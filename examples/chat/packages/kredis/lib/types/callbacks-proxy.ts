@@ -49,7 +49,10 @@ export class CallbacksProxy<T extends Proxying | KredisProxy = Proxying> {
     });
   }
 
-  async methodMissing(method: string, ...args: unknown[]): Promise<unknown> {
+  async methodMissing(
+    method: string,
+    ...args: [...args: unknown[], block: (...args: unknown[]) => unknown] | unknown[]
+  ): Promise<unknown> {
     const result = await rbFSend(this.type, method, ...args);
     await this.invokeSuitableAfterChangeCallbackFor(method);
     return result;
