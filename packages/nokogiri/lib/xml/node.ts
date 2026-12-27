@@ -776,7 +776,14 @@ export class Node {
       ns = libxml.xmlSearchNs(libxml.XmlTreeCommonStruct.doc(node), node, prefix);
     }
 
-    libxml.xmlSetNsProp(node, ns, ns ? localName! : property, cValue);
+    const attrName = ns ? localName! : property;
+
+    unlinkWrappedAttrChildren(
+      this,
+      libxml.xmlHasNsProp(node, attrName, ns ? libxml.XmlNsStruct.href(ns) : null),
+    );
+
+    libxml.xmlSetNsProp(node, ns, attrName, cValue);
   }
 
   values(): string[] {
@@ -1450,6 +1457,21 @@ function outputEndTag(out: string[], node: number): void {
 }
 
 /** @internal */
+function unlinkWrappedAttrChildren(self: Node, attr: number): void {
+  const libxml = Nokogiri.LibXml2!;
+  if (!attr || libxml.XmlTreeCommonStruct.type(attr) !== Node.ATTRIBUTE_NODE) return;
+
+  let cur = libxml.XmlTreeCommonStruct.children(attr);
+  while (cur) {
+    const next = libxml.XmlTreeCommonStruct.next(cur);
+    if (nodeCaches.get(self.document as object)?.has(cur)) {
+      libxml.xmlUnlinkNode(cur);
+      nokoXmlDocumentPinNode(cur);
+    }
+    cur = next;
+  }
+}
+
 function relinkNamespace(reparented: number, rbDocument: unknown): void {
   const libxml = Nokogiri.LibXml2!;
   const { XmlNodeStruct, XmlNsStruct } = libxml;
