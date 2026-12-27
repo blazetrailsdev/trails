@@ -7,6 +7,7 @@ import {
   type ClassInfo,
 } from "./walker.js";
 import { defaultTableName, STATE_MACHINE_METHODS, synthesizeDeclares } from "./synthesize.js";
+import { inheritStateMachines, type InheritedStateMachines } from "./state-machines.js";
 import { classKey, classKeyFile, classKeyName } from "./transitive-extends-walker.js";
 
 const INCLUDED_ALIAS = "__TrailsIncluded";
@@ -36,6 +37,7 @@ export interface VirtualizeOptions extends WalkOptions {
   >;
   schemaScopes?: SchemaScopes;
   modelSuperKeys?: ReadonlyMap<string, string>;
+  inheritedStateMachines?: ReadonlyMap<string, InheritedStateMachines>;
   classNameAliases?: ReadonlyMap<string, string>;
   attributesNullable?: boolean;
   associationTargets?: ReadonlyMap<string, string>;
@@ -222,6 +224,11 @@ export function virtualize(
       composedOfColumns: options.composedOfColumns,
       isKnownTarget: options.isKnownTarget,
       ancestors: ancestorsOf.get(info),
+      inheritedStateMachines: options.inheritedStateMachines
+        ? options.inheritedStateMachines.get(classKey(fileName, info.name))
+        : ancestorsOf
+            .get(info)
+            ?.reduceRight<InheritedStateMachines | undefined>(inheritStateMachines, undefined),
       superNameOf,
       superName: directSuperName(info.classDecl),
     });

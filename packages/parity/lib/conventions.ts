@@ -745,6 +745,9 @@ surface defines the matching *reader* too (\`beginning_of_week\` alongside
 is offered \`set#{Name}\` first — unless Ruby also defines \`set_#{base}\`, whose
 own port already owns that spelling.
 
+\`attribute=\` also matches the quoted Ruby name: \`def attribute=(attr_name, value)\`
+takes two arguments, and a JS setter takes one.
+
 Name-collision details: a Ruby method whose name is also a JS **property**
 keeps its Rails name and stays a method — \`CollectionProxy#length\`
 (\`activerecord/lib/active_record/associations/collection_proxy.rb:786-795\`) is

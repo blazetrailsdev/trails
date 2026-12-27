@@ -1,4 +1,4 @@
-import { AttributeSet } from "@blazetrails/activemodel";
+import { ActiveModel, AttributeSet } from "@blazetrails/activemodel";
 import type { Base } from "@blazetrails/activerecord";
 import type {
   NullTransaction,
@@ -6,8 +6,14 @@ import type {
 } from "@blazetrails/activerecord/connection-adapters/abstract/transaction.js";
 import { rbAryReplace, rejectBang } from "@blazetrails/ruby-compat/array";
 import { partition } from "@blazetrails/ruby-compat/enumerable";
-import { isModuleIncluded, prepend, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import {
+  constDefined,
+  isModuleIncluded,
+  prepend,
+  rbCallSuper,
+} from "@blazetrails/ruby-compat/include";
 import { rbObjIvarDefined, rbObjIvarGet, rbObjIvarSet } from "@blazetrails/ruby-compat/object";
+import { rbConstGet } from "@blazetrails/ruby-compat/variable";
 import type { Transition } from "@blazetrails/state-machines/transition";
 import { Save } from "./save.js";
 
@@ -91,7 +97,7 @@ export class Journal {
   static readonly Entry = Entry;
   static readonly CopyGuard = CopyGuard;
 
-  private _entries: Entry[] = [];
+  private _entries: Entry[];
 
   /** @missingRailsName instanceVariableGet — PERMANENT */
   static of(record: object): Journal {
@@ -99,7 +105,18 @@ export class Journal {
   }
 
   static attributeSet(attributes: AttributeSet): AttributeSet {
+    while (this.isReindexed(attributes)) {
+      attributes = rbObjIvarGet(attributes, "@shared") as AttributeSet;
+    }
     return attributes;
+  }
+
+  static isReindexed(attributes: AttributeSet): boolean {
+    return (
+      constDefined(ActiveModel, "ReindexedAttributeSet", false) &&
+      attributes instanceof
+        (rbConstGet(ActiveModel, "ReindexedAttributeSet") as new (...args: never) => AttributeSet)
+    );
   }
 
   static guardCopies(): void {
@@ -160,6 +177,10 @@ export class Journal {
 
   get entries(): Entry[] {
     return this._entries;
+  }
+
+  constructor() {
+    this._entries = [];
   }
 
   async note(transition: Transition): Promise<void> {

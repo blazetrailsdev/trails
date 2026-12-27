@@ -5,6 +5,7 @@ import {
   type SchemaScopes,
 } from "../type-virtualization/virtualize.js";
 import { classKey, classKeyFile } from "../type-virtualization/transitive-extends-walker.js";
+import type { InheritedStateMachines } from "../type-virtualization/state-machines.js";
 import type { WalkOptions } from "../type-virtualization/walker.js";
 import { computeRelativeImport, resolveAutoImports } from "../type-virtualization/auto-import.js";
 import {
@@ -28,6 +29,7 @@ export interface ArModelsPluginOptions {
   schemaColumnsByTable?: Readonly<Record<string, Readonly<Record<string, SchemaColumnValue>>>>;
   schemaScopes?: SchemaScopes;
   modelSuperKeys?: ReadonlyMap<string, string>;
+  inheritedStateMachines?: ReadonlyMap<string, InheritedStateMachines>;
   onModel?: (missing: ModelTable) => void;
   timeZoneAwareAttributes?: boolean;
   tableNamePrefixes?: Readonly<Record<string, string>>;
@@ -62,6 +64,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
     schemaColumnsByTable,
     schemaScopes,
     modelSuperKeys,
+    inheritedStateMachines,
     onModel,
     timeZoneAwareAttributes,
     tableNamePrefixes,
@@ -109,6 +112,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         schemaColumnsByTable,
         schemaScopes,
         modelSuperKeys,
+        inheritedStateMachines,
         onModel,
         timeZoneAwareAttributes,
         tableNamePrefixes,

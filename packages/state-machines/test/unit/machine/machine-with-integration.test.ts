@@ -13,7 +13,7 @@ describe("MachineWithIntegrationTest", () => {
     withScopes: any = null;
     withoutScopes: any = null;
     ranTransaction: any = null;
-    static defaults: any = { action: "save", useTransactions: false };
+    static _defaults: any = { action: "save", useTransactions: false };
     afterInitialize() {
       return (this.initialized = true);
     }

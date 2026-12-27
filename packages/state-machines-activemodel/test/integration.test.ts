@@ -33,6 +33,6 @@ describe("IntegrationTest", () => {
   });
 
   it("should have no defaults", () => {
-    expect(ActiveModel.defaults).toEqual({});
+    expect((ActiveModel as any).defaults).toEqual({});
   });
 });

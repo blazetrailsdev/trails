@@ -359,6 +359,7 @@ describe("rubyMethodToTs", () => {
 
   it("strips the trailing `=` from setter methods", () => {
     expect(bareCandidates("name=")).toEqual(["name", "setName"]);
+    expect(bareCandidates("attribute=")).toEqual(["attribute", "setAttribute", "attribute="]);
   });
 
   it("orders the setX candidate after the bare accessor for setter methods", () => {

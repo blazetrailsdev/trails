@@ -51,11 +51,19 @@ export interface StateMachineCall {
   attribute?: string;
   namespace?: string;
   action?: string;
+  plural?: string | false;
+  scopes: boolean;
   states: string[];
   events: string[];
   valuedStates: string[];
   onThis: boolean;
+  unread: boolean;
 }
+
+export type WrittenStateMachine = Pick<
+  StateMachineCall,
+  "attribute" | "namespace" | "action" | "unread"
+> & { name: string };
 
 export type RuntimeCall =
   | AttributeCall
@@ -85,8 +93,7 @@ export interface ClassInfo {
   existingMembers: Set<string>;
   existingStaticMembers: Set<string>;
   existingMemberTypes: Map<string, string>;
-  existingStateMachines: Set<string>;
-  skipsStateMachine: boolean;
+  existingStateMachines: Map<string, WrittenStateMachine>;
   skip: boolean;
   noSchema: boolean;
   abstract: boolean;
@@ -142,13 +149,15 @@ export function walk(sourceFile: ts.SourceFile, opts: WalkOptions): ClassInfo[] 
 }
 
 function recordMergedInterfaceMembers(sourceFile: ts.SourceFile, out: readonly ClassInfo[]): void {
-  const stateMachineNames = stateMachineNamesOf(sourceFile);
+  const writtenStateMachines = writtenStateMachinesOf(sourceFile);
   const visit = (node: ts.Node): void => {
     if (ts.isInterfaceDeclaration(node)) {
       for (const info of out) {
         if (info.name !== node.name.text) continue;
         for (const clause of node.heritageClauses ?? []) {
-          for (const name of stateMachineNames(clause)) info.existingStateMachines.add(name);
+          for (const line of writtenStateMachines(clause)) {
+            info.existingStateMachines.set(line.name, line);
+          }
         }
         for (const m of node.members) {
           const name = (m as Partial<ts.NamedMemberBase>).name;
@@ -168,7 +177,9 @@ function recordMergedInterfaceMembers(sourceFile: ts.SourceFile, out: readonly C
   visit(sourceFile);
 }
 
-function stateMachineNamesOf(sourceFile: ts.SourceFile): (node: ts.Node) => Set<string> {
+function writtenStateMachinesOf(
+  sourceFile: ts.SourceFile,
+): (node: ts.Node) => WrittenStateMachine[] {
   const locals = new Set(["StateMachineMethods"]);
   const declared = new Map<string, ts.Node>();
   for (const stmt of sourceFile.statements) {
@@ -184,7 +195,7 @@ function stateMachineNamesOf(sourceFile: ts.SourceFile): (node: ts.Node) => Set<
   }
 
   return (root) => {
-    const names = new Set<string>();
+    const lines: WrittenStateMachine[] = [];
     const seen = new Set<ts.Node>();
     const visit = (node: ts.Node): void => {
       if (seen.has(node)) return;
@@ -197,7 +208,7 @@ function stateMachineNamesOf(sourceFile: ts.SourceFile): (node: ts.Node) => Set<
       if (reference) {
         const name = reference.getText().replace(/^.*\./s, "");
         if (locals.has(name)) {
-          names.add(readShapeName((node as ts.TypeReferenceNode).typeArguments?.[0]));
+          lines.push(readShape((node as ts.TypeReferenceNode).typeArguments?.[0]));
         }
         const target = declared.get(name);
         if (target) visit(target);
@@ -205,18 +216,23 @@ function stateMachineNamesOf(sourceFile: ts.SourceFile): (node: ts.Node) => Set<
       node.forEachChild(visit);
     };
     visit(root);
-    return names;
+    return lines;
   };
 }
 
-function readShapeName(shape: ts.TypeNode | undefined): string {
-  if (!shape || !ts.isTypeLiteralNode(shape)) return ANY_STATE_MACHINE;
+function readShape(shape: ts.TypeNode | undefined): WrittenStateMachine {
+  if (!shape || !ts.isTypeLiteralNode(shape)) return { name: ANY_STATE_MACHINE, unread: true };
+  const line: WrittenStateMachine = { name: "state", unread: false };
   for (const m of shape.members) {
-    if (!ts.isPropertySignatureDeclaration(m) || m.name.getText() !== "name") continue;
+    if (!ts.isPropertySignatureDeclaration(m)) continue;
+    const key = m.name.getText();
+    if (key !== "name" && key !== "attribute" && key !== "namespace" && key !== "action") continue;
     const literal = m.type && ts.isLiteralTypeNode(m.type) ? m.type.literal : undefined;
-    return literal && ts.isStringLiteralLikeNode(literal) ? literal.text : ANY_STATE_MACHINE;
+    if (literal && ts.isStringLiteralLikeNode(literal)) line[key] = literal.text;
+    else if (key === "name") return { name: ANY_STATE_MACHINE, unread: true };
+    else line.unread = true;
   }
-  return "state";
+  return line;
 }
 
 function resolveLexicalClassInfo(
@@ -250,8 +266,7 @@ function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): Cl
     existingMembers: new Set(),
     existingStaticMembers: new Set(),
     existingMemberTypes: new Map(),
-    existingStateMachines: new Set(),
-    skipsStateMachine: false,
+    existingStateMachines: new Map(),
     skip: hasSkipMarker(cls, sourceFile),
     noSchema: hasMarker(cls, sourceFile, /@trails-typegen\s+no-schema\b/),
     abstract: false,
@@ -260,9 +275,11 @@ function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): Cl
     serializedColumns: new Set(),
   };
 
-  if (info.skip) return info;
-
   for (const member of cls.members) {
+    if (info.skip) {
+      readSkippedMember(member, info);
+      continue;
+    }
     recordExistingMember(member, info);
     if (ts.isClassStaticBlockDeclaration(member)) {
       for (const s of member.body.statements) {
@@ -270,12 +287,19 @@ function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): Cl
         readSerializeCall(s, info);
         const call = readThisCall(s);
         if (call) info.calls.push(call);
-        else if (isStateMachineStatement(s)) info.skipsStateMachine = true;
       }
     }
   }
 
   return info;
+}
+
+function readSkippedMember(member: ts.ClassElement, info: ClassInfo): void {
+  if (!ts.isClassStaticBlockDeclaration(member)) return;
+  for (const s of member.body.statements) {
+    const call = readThisCall(s);
+    if (call?.kind === "stateMachine") info.calls.push(call);
+  }
 }
 
 const ACTIVE_RECORD_BASE_PATH =
@@ -554,15 +578,6 @@ function readEnumValues(node: ts.Expression): string[] | null {
   return null;
 }
 
-function isStateMachineStatement(stmt: ts.Statement): boolean {
-  return (
-    ts.isExpressionStatement(stmt) &&
-    ts.isCallExpression(stmt.expression) &&
-    ts.isPropertyAccessExpression(stmt.expression.expression) &&
-    stmt.expression.expression.name.text === "stateMachine"
-  );
-}
-
 function isExtendOfThis(node: ts.Expression): boolean {
   return (
     ts.isCallExpression(node) &&
@@ -572,34 +587,43 @@ function isExtendOfThis(node: ts.Expression): boolean {
   );
 }
 
-function readStateMachineCall(call: ts.CallExpression, onThis: boolean): StateMachineCall | null {
+function readStateMachineCall(call: ts.CallExpression, onThis: boolean): StateMachineCall {
   const args = [...call.arguments];
-  const name = args[0] && ts.isStringLiteralLikeNode(args[0]) ? args.shift() : undefined;
+  const isLiteral = (arg: ts.Expression): boolean =>
+    ts.isStringLiteralLikeNode(arg) || ts.isObjectLiteralExpression(arg) || isFunctionLiteral(arg);
+  const isNameRead = !args[0] || isLiteral(args[0]);
+  const first = args[0] && !ts.isObjectLiteralExpression(args[0]) && !isFunctionLiteral(args[0]);
+  const nameArg = first ? args.shift() : undefined;
+  const name = nameArg && ts.isStringLiteralLikeNode(nameArg) ? nameArg.text : undefined;
   const options = args[0] && ts.isObjectLiteralExpression(args[0]) ? args.shift() : undefined;
-  const block = args.shift();
-  if (block && !isFunctionLiteral(block)) return null;
+  const areOptionsRead = options !== undefined || args.length === 0 || isLiteral(args[0]);
+  const block = args.find(isFunctionLiteral);
 
   const attribute = readNameOption(options, "attribute");
   const namespace = readNameOption(options, "namespace");
-  if (attribute === false || namespace === false) return null;
   const integration = propertyValue(options, "integration");
-  const byDefault =
-    !propertyValue(options, "action") && integration?.kind !== ts.SyntaxKind.FalseKeyword;
+  const isActiveRecord =
+    !integration ||
+    (ts.isStringLiteralLikeNode(integration) && integration.text === "active-record");
+  const byDefault = !propertyValue(options, "action") && isActiveRecord;
   const action = readNameOption(options, "action") ?? (byDefault && "save");
 
   const names: MachineNames = { states: new Set(), events: new Set(), valuedStates: new Set() };
-  addNames(names.states, propertyValue(options, "initial"));
+  if (block || args.length === 0) addNames(names.states, propertyValue(options, "initial"));
   if (block) readMachineBlock(block, names);
   return {
     kind: "stateMachine",
-    name: name && (name as ts.StringLiteral).text,
-    attribute: attribute ?? undefined,
-    namespace: namespace ?? undefined,
+    name: isNameRead ? name : ANY_STATE_MACHINE,
+    attribute: attribute || undefined,
+    namespace: namespace || undefined,
     action: action || undefined,
+    plural: readNameOption(options, "plural") ?? undefined,
+    scopes: areOptionsRead && isActiveRecord,
     states: [...names.states],
     events: [...names.events],
     valuedStates: [...names.valuedStates],
     onThis,
+    unread: !isNameRead || !areOptionsRead || attribute === false || namespace === false,
   };
 }
 
@@ -769,6 +793,7 @@ function readNameOption(options: ts.Expression | undefined, key: string): string
   }
   const value = propertyValue(options, key);
   if (!value || value.kind === ts.SyntaxKind.NullKeyword) return null;
+  if (value.kind === ts.SyntaxKind.FalseKeyword) return null;
   return ts.isStringLiteralLikeNode(value) ? value.text : false;
 }
 

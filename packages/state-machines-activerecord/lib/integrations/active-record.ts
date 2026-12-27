@@ -32,6 +32,7 @@ import {
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Callback } from "@blazetrails/state-machines/callback";
+import type { Callable } from "@blazetrails/state-machines/eval-helpers";
 import { Event } from "@blazetrails/state-machines/event";
 import { isMethodDefined, moduleTable } from "@blazetrails/state-machines/helper-module";
 import { Integrations } from "@blazetrails/state-machines/integrations";
@@ -343,14 +344,14 @@ export class MachineMethods {
   }
 
   afterTransition(this: MachineSelf, ...args: CallbackArgument[]): Callback {
-    const [parsed, block] = this.parseCallbackArguments(args) as unknown as [
-      CallbackOptions,
-      CallbackArgument | null,
-    ];
+    const given = [...args];
+    const block = typeof args.at(-1) === "function" ? (args.pop() as Callable) : null;
+    const lastOptions = isPlainHash(args.at(-1)) ? (args.pop() as CallbackOptions) : {};
+    const parsed = this.parseCallbackArguments(args, lastOptions) as CallbackOptions;
     const flag = hashAref(parsed, "afterCommit");
-    const superCallback = (...given: CallbackArgument[]): Callback =>
-      rbCallSuper(this, MachineMethods.prototype.afterTransition, ...given) as Callback;
-    if (flag !== true && flag !== false) return superCallback(...args);
+    const superCallback = (...callbackArgs: CallbackArgument[]): Callback =>
+      rbCallSuper(this, MachineMethods.prototype.afterTransition, ...callbackArgs) as Callback;
+    if (flag !== true && flag !== false) return superCallback(...given);
 
     const options = except(parsed, "afterCommit") as CallbackOptions;
     if (!flag) return superCallback(options, ...(block === null ? [] : [block]));
@@ -697,8 +698,8 @@ export class ActiveRecord {
   static readonly ENUM_DEFAULTS = ENUM_DEFAULTS;
   static readonly ENUM_METHODS = ENUM_METHODS;
 
-  /** @noRailsEquivalent PERMANENT */
-  static readonly defaults: Record<string, unknown> = { action: "save", useTransactions: true };
+  /** @internal */
+  static readonly _defaults: Record<string, unknown> = { action: "save", useTransactions: true };
   static autoConvertIntegerStateAttributes = true;
   static directAssignment: "allow" | "deny" = "allow";
 
@@ -734,6 +735,7 @@ export class ActiveRecord {
     }
   }
 
+  /** @internal */
   localePath(): string {
     return `${File.dirname(decodeURIComponent(new URL(import.meta.url).pathname))}/active-record/locale.js`;
   }

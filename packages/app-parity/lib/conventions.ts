@@ -268,6 +268,7 @@ function rubyMethodToTsWithoutUnderscore(
     return [camelize(base) + "Bang"];
   }
 
+  if (name === "attribute=") return ["attribute", "setAttribute", name];
   if (name.endsWith("=")) {
     const base = name.slice(0, -1);
     const camel = camelize(base.endsWith("?") ? base.slice(0, -1) : base);

@@ -12,6 +12,10 @@ export interface IntegrationModule {
 }
 
 export const ClassMethods = {
+  get defaults(): Record<string, unknown> | null {
+    return (this as { _defaults?: Record<string, unknown> })._defaults ?? null;
+  },
+
   integrationName(this: IntegrationModule & { _integrationName?: string }): string {
     if (Object.hasOwn(this, "_integrationName")) return this._integrationName!;
 

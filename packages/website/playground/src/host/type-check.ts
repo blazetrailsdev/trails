@@ -194,13 +194,13 @@ function virtualizeModels(files: Record<string, string>, out: Record<string, str
   for (const [path, text] of Object.entries(files)) {
     if (path.startsWith(MODELS) && path.endsWith(".ts")) sources.set(path, text);
   }
-  const { modelKeys, modelRegistry: registry } = modelTypes.collectImportedBaseDescendants(
+  const { superKeys, modelRegistry: registry } = modelTypes.collectImportedBaseDescendants(
     ts,
     sources,
     modules,
   );
   const schema = files[SCHEMA] ?? "";
-  const context = `${schema}\0${[...modelKeys].join("\0")}\0${[...registry].join("\0")}`;
+  const context = `${schema}\0${[...superKeys.keys()].join("\0")}\0${[...registry].join("\0")}`;
   let columns: ReturnType<typeof modelTypes.parseSchemaTs> | undefined;
   for (const [path, text] of sources) {
     let model = models.get(path);
@@ -208,7 +208,7 @@ function virtualizeModels(files: Record<string, string>, out: Record<string, str
       try {
         columns ??= schema ? modelTypes.parseSchemaTs(schema, SCHEMA) : {};
         const isModelClass = (cls: { name?: { text: string } }): boolean =>
-          cls.name !== undefined && modelKeys.has(`${path}#${cls.name.text}`);
+          cls.name !== undefined && superKeys.has(`${path}#${cls.name.text}`);
         const { text: code, deltas } = modelTypes.virtualize(text, path, {
           isModelClass,
           prependImports: modelTypes.resolveAutoImports(text, path, registry, { isModelClass }),

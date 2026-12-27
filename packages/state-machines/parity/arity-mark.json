@@ -1,9 +1,8 @@
 {
   "state-machines": {
-    "total": 2,
+    "total": 1,
     "byFile": {
-      "machine.rb": 1,
-      "machine/parsing.rb": 1
+      "machine.rb": 1
     }
   }
 }

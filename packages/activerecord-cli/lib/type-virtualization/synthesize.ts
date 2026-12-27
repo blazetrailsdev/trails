@@ -15,6 +15,7 @@ import {
   type AliasAttributeCall,
   type StateMachineCall,
 } from "./walker.js";
+import { ownStateMachines, type InheritedStateMachines } from "./state-machines.js";
 import { tsTypeFor, writerTsTypeFor } from "./type-registry.js";
 
 const INDENT = "  ";
@@ -40,6 +41,7 @@ export interface SynthesizeOptions {
   attributesNullable?: boolean;
   associationTargets?: ReadonlyMap<string, string>;
   ancestors?: readonly ClassInfo[];
+  inheritedStateMachines?: InheritedStateMachines;
   superNameOf?: ReadonlyMap<string, string>;
   superName?: string;
   composedOfColumns?: ReadonlyMap<string, ReadonlySet<string>>;
@@ -64,16 +66,21 @@ export function synthesizeDeclares(
   const relationScopeLines: string[] = [];
   const mergeAttributeInterface = opts.mergeAttributeInterface ?? true;
   const enumKeys = enumKeyUnions(info);
-  const machines = stateMachinesOf(info, opts.ancestors ?? [], opts.superName);
+  const machines = stateMachinesOf(info, opts.inheritedStateMachines);
   const namedStates = new Set(
     machines
+      .filter((m) => !m.unread)
       .filter((m) => m.states.length === 0 || m.states.some((s) => !m.valuedStates.includes(s)))
       .map((m) => m.attribute ?? m.name),
   );
   const attributeTypes = new Map<string, NonNullable<RenderedLine["attribute"]>>();
   const declaredNames = new Set(info.existingMembers);
+  const declaredStaticNames = new Set([
+    ...info.existingStaticMembers,
+    ...(opts.inheritedStateMachines?.staticMembers ?? []),
+  ]);
   const emit = (l: RenderedLine): void => {
-    if (!l.isStatic) declaredNames.add(l.declaredName);
+    (l.isStatic ? declaredStaticNames : declaredNames).add(l.declaredName);
     if (l.attribute?.attributeMethods && info.serializedColumns.has(l.declaredName)) {
       l = attributeLine(l.attribute.memberName, "unknown", l.declaredName);
     }
@@ -141,6 +148,11 @@ export function synthesizeDeclares(
       }
     }
   }
+  for (const machine of machines) {
+    for (const line of renderStateMachineClassMethods(info, machine, opts.superName)) {
+      if (!declaredStaticNames.has(line.declaredName)) emit(line);
+    }
+  }
   for (const line of renderSchemaColumnDeclares(info, synthesizedInstanceNames, opts)) {
     emit(line);
   }
@@ -174,6 +186,7 @@ export function synthesizeDeclares(
   }
   const generated = machines.filter(
     (m) =>
+      !m.unread &&
       m.ownStates.length + m.ownEvents.length > 0 &&
       ![m.name, ANY_STATE_MACHINE].some((name) => info.existingStateMachines.has(name)),
   );
@@ -186,48 +199,36 @@ export function synthesizeDeclares(
 
 interface DeclaredStateMachine extends StateMachineCall {
   name: string;
+  isOwn: boolean;
   ownStates: string[];
   ownEvents: string[];
 }
 
 function stateMachinesOf(
   info: ClassInfo,
-  ancestors: readonly ClassInfo[],
-  superName: string | undefined,
+  inherited: InheritedStateMachines | undefined,
 ): DeclaredStateMachine[] {
   const union = (a: readonly string[] = [], b: readonly string[] = []): string[] => [
     ...new Set([...a, ...b]),
   ];
-  const inheritedName =
-    superName === "Base" || info.skipsStateMachine ? undefined : inheritedMachineName(info);
   const machines = new Map<string, DeclaredStateMachine>();
-  for (const klass of [...ancestors].reverse().concat(info)) {
-    for (const call of klass.calls) {
-      if (call.kind !== "stateMachine") continue;
-      const name =
-        call.name ??
-        [...machines.keys()][0] ??
-        (klass === info ? inheritedName : undefined) ??
-        "state";
-      const machine = machines.get(name);
-      const own = klass === info ? call : undefined;
-      machines.set(name, {
-        ...(machine ?? call),
-        name,
-        states: union(machine?.states, call.states),
-        events: union(machine?.events, call.events),
-        valuedStates: union(machine?.valuedStates, call.valuedStates),
-        ownStates: union(machine?.ownStates, own?.states),
-        ownEvents: union(machine?.ownEvents, own?.events),
-      });
-    }
-  }
+  const open = (call: StateMachineCall, own?: StateMachineCall): void => {
+    const name = call.name ?? [...machines.keys()][0] ?? "state";
+    const machine = machines.get(name);
+    machines.set(name, {
+      ...(machine ?? call),
+      name,
+      isOwn: own !== undefined,
+      states: union(machine?.states, call.states),
+      events: union(machine?.events, call.events),
+      valuedStates: union(machine?.valuedStates, call.valuedStates),
+      ownStates: union(machine?.ownStates, own?.states),
+      ownEvents: union(machine?.ownEvents, own?.events),
+    });
+  };
+  for (const call of inherited?.machines ?? []) open(call);
+  for (const call of ownStateMachines(info)) open(call, call);
   return [...machines.values()];
-}
-
-function inheritedMachineName(info: ClassInfo): string | undefined {
-  const own = info.calls.map((call) => call.kind === "stateMachine" && call.name);
-  return [...info.existingStateMachines].find((name) => !own.includes(name));
 }
 
 function literalUnion(names: readonly string[]): string {
@@ -268,7 +269,7 @@ function stateMachineParameterLines(
   const name = camelized(machine.name);
   const capitalized = name.charAt(0).toUpperCase() + name.slice(1);
   const inherited = (method: string): string =>
-    `(InstanceType<typeof ${superName}> extends { ${method}: (name: infer N, ...args: never[]) => unknown } ? N : never)`;
+    parameterName(`InstanceType<typeof ${superName}>`, method);
   const predicate = `is${capitalized}`;
   const fire = `fire${capitalized}Event`;
   const lines = {
@@ -278,6 +279,10 @@ function stateMachineParameterLines(
   return Object.entries(lines).flatMap(([method, type]) =>
     declaredNames.has(method) ? [] : [`${INDENT}${method}: ${type};`],
   );
+}
+
+function parameterName(type: string, method: string): string {
+  return `(${type} extends { ${method}: (name: infer N, ...args: never[]) => unknown } ? N : never)`;
 }
 
 function attributeMethodFamily(attr: string, type: string): [string, string][] {
@@ -577,6 +582,47 @@ function renderStateMachine(info: ClassInfo, call: StateMachineCall): RenderedLi
   return [line(`declare static stateMachine: ${type}["stateMachine"];`, "stateMachine", true)];
 }
 
+function renderStateMachineClassMethods(
+  info: ClassInfo,
+  machine: DeclaredStateMachine,
+  superName: string | undefined,
+): RenderedLine[] {
+  const written = [machine.name, ANY_STATE_MACHINE].some((n) => info.existingStateMachines.has(n));
+  if (!machine.isOwn || machine.name === ANY_STATE_MACHINE) return [];
+  if (!written && machine.ownStates.length + machine.ownEvents.length === 0) return [];
+  const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+  const humanState = `human${capitalize(camelized(`${machine.name}_name`))}`;
+  const humanEvent = `human${capitalize(camelized(`${machine.name}_event_name`))}`;
+  const names = (instanceMethod: string, classMethod: string, own: readonly string[]): string =>
+    `Extract<${[
+      ...(written ? [parameterName(info.name, instanceMethod)] : []),
+      ...(superName === undefined ? [] : [parameterName(`typeof ${superName}`, classMethod)]),
+      literalUnion(own),
+    ].join(" | ")}, string>`;
+  const name = capitalize(camelized(machine.name));
+  const state = names(`is${name}`, humanState, machine.ownStates);
+  const event = names(`fire${name}Event`, humanEvent, machine.ownEvents);
+  const shape = `{ name: ${JSON.stringify(machine.name)}; state: ${state}; event: ${event} }`;
+  const type = `${SM_IMPORT}.StateMachineClassMethods<${shape}>`;
+  const plural = machine.plural ?? pluralize(machine.name);
+  const suffixes = new Set([machine.name, ...(plural === false ? [] : [plural])]);
+  return [
+    ...[humanState, humanEvent].map((method) =>
+      line(`declare static ${method}: ${type}["${method}"];`, method, true),
+    ),
+    ...(machine.scopes ? ["with", "without"] : []).flatMap((kind) =>
+      [...suffixes].map((suffix) =>
+        scopeLine(
+          info,
+          camelized(`${kind}_${suffix}`),
+          [`...states: (${state} | ${state}[])[]`],
+          "T",
+        ),
+      ),
+    ),
+  ];
+}
+
 function renderAttribute(
   call: AttributeCall,
   nullable: boolean,
@@ -717,13 +763,18 @@ function renderScope(info: ClassInfo, call: ScopeCall): RenderedLine[] {
   return [scopeLine(info, call.name, call.paramsAfterThis)];
 }
 
-function scopeLine(info: ClassInfo, name: string, params: readonly string[]): RenderedLine {
+function scopeLine(
+  info: ClassInfo,
+  name: string,
+  params: readonly string[],
+  chained = info.name,
+): RenderedLine {
   const argList = params.join(", ");
   const relation = `${AR_IMPORT}.Relation<${info.name}>`;
   const memberName = renderDeclaredMemberName(name);
   return {
     ...line(`declare static ${memberName}: (${argList}) => ${relation};`, name, true),
-    relationScope: `${memberName}(${[`this: ${AR_IMPORT}.Relation<${info.name}, boolean> | ${AR_IMPORT}.CollectionProxy<${info.name}>`, ...params].join(", ")}): ${relation};`,
+    relationScope: `${memberName}(${[`this: ${AR_IMPORT}.Relation<${info.name}, boolean> | ${AR_IMPORT}.CollectionProxy<${info.name}>`, ...params].join(", ")}): ${AR_IMPORT}.Relation<${chained}>;`,
   };
 }
 

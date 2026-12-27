@@ -1,4 +1,5 @@
 import { slice } from "@blazetrails/ruby-compat/hash";
+import { isPlainHash } from "@blazetrails/ruby-compat/object";
 import { Callback, type CallbackType, type Terminator } from "../callback.js";
 import type { Callable } from "../eval-helpers.js";
 import type { Machine } from "../machine.js";
@@ -18,9 +19,10 @@ export const Callbacks = {
     return this.addTransitionCallback("around", ...args);
   },
 
-  /** @missingRailsArgs parse_callback_arguments — PERMANENT */
   afterFailure(this: Machine, ...args: CallbackArgument[]): Callback {
-    const [parsedOptions, block] = this.parseCallbackArguments(args);
+    const block = typeof args.at(-1) === "function" ? (args.pop() as Callable) : null;
+    const options = isPlainHash(args.at(-1)) ? (args.pop() as CallbackOptions) : {};
+    const parsedOptions = this.parseCallbackArguments(args, options);
     OptionsValidator.assertValidKeysBang(parsedOptions, "on", "do", "if", "unless");
 
     return this.addCallback("failure", parsedOptions, block);
@@ -43,12 +45,11 @@ export const Callbacks = {
     return null;
   },
 
-  /**
-   * @internal
-   * @missingRailsArgs parse_callback_arguments — PERMANENT
-   */
+  /** @internal */
   addTransitionCallback(this: Machine, type: CallbackType, ...args: CallbackArgument[]): Callback {
-    const [parsedOptions, block] = this.parseCallbackArguments(args);
+    const block = typeof args.at(-1) === "function" ? (args.pop() as Callable) : null;
+    const options = isPlainHash(args.at(-1)) ? (args.pop() as CallbackOptions) : {};
+    const parsedOptions = this.parseCallbackArguments(args, options);
 
     const callbackOptions = slice(
       parsedOptions as Record<string, unknown>,

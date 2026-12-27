@@ -53,8 +53,14 @@ export function createArTrailsProgram(
   if (configDiagnostics.length > 0) {
     return { program: undefined!, host: undefined!, configDiagnostics };
   }
-  const { modelRegistry, defaultModels, modelFiles, superKeys, constantTable } =
-    collectBaseDescendants(configPath);
+  const {
+    modelRegistry,
+    defaultModels,
+    modelFiles,
+    superKeys,
+    constantTable,
+    inheritedStateMachines,
+  } = collectBaseDescendants(configPath);
   const plugin = createArModelsPlugin({
     modelKeys: new Set(superKeys.keys()),
     modelRegistry,
@@ -63,6 +69,7 @@ export function createArTrailsProgram(
     schemaColumnsByTable: opts.schemaColumnsByTable,
     schemaScopes: opts.schemaScopes,
     modelSuperKeys: superKeys,
+    inheritedStateMachines,
     onModel: opts.onModel,
     timeZoneAwareAttributes: opts.timeZoneAwareAttributes,
     tableNamePrefixes: opts.tableNamePrefixes,
@@ -277,8 +284,14 @@ export function createArSolutionBuilder(
     onDiagnostic: opts.onDiagnostic as ((d: TscDiagnostic) => void) | undefined,
     onStatus: opts.onStatus as ((d: TscDiagnostic) => void) | undefined,
     pluginFactory: (configFilePath) => {
-      const { modelRegistry, defaultModels, modelFiles, superKeys, constantTable } =
-        collectBaseDescendants(configFilePath);
+      const {
+        modelRegistry,
+        defaultModels,
+        modelFiles,
+        superKeys,
+        constantTable,
+        inheritedStateMachines,
+      } = collectBaseDescendants(configFilePath);
       const configDir = configFilePath.slice(0, configFilePath.lastIndexOf("/"));
       return [
         withFixtureSets(
@@ -290,6 +303,7 @@ export function createArSolutionBuilder(
             schemaColumnsByTable: opts.schemaColumnsByTable,
             schemaScopes: opts.schemaScopes,
             modelSuperKeys: superKeys,
+            inheritedStateMachines,
             onModel: opts.onModel,
             timeZoneAwareAttributes: opts.timeZoneAwareAttributes,
             constantTable,

@@ -15,6 +15,12 @@ import {
   type ModuleCache,
 } from "./type-virtualization/import-extends-walker.js";
 import type { SchemaColumnValue } from "./type-virtualization/synthesize.js";
+import {
+  inheritedStateMachines,
+  stateMachineClasses,
+  type InheritedStateMachines,
+  type StateMachineClasses,
+} from "./type-virtualization/state-machines.js";
 import { readTimeZoneAwareAttributes } from "./type-virtualization/time-zone-aware-attributes.js";
 
 interface PluginCreateInfo {
@@ -41,6 +47,7 @@ interface PasteHost {
 type Columns = Record<string, Record<string, SchemaColumnValue>>;
 type AppModelsPlugin = TscPlugin & {
   models: ReadonlySet<string>;
+  stateMachines: ReadonlyMap<string, InheritedStateMachines>;
   fixtureCallers: ReadonlySet<string>;
 };
 
@@ -116,6 +123,7 @@ function toVirtual(v: Virtualized, pos: number): number {
 interface Caches {
   extends: ModuleCache;
   schema?: { path: string; text: string; columns: Columns };
+  stateMachines?: Map<string, { text: string; classes: StateMachineClasses }>;
   constantTables?: Map<string, { text: string; rows: ConstantTableRows }>;
 }
 
@@ -128,7 +136,7 @@ export function appModelsPlugin(
   { fixtureFiles = [], tableNamePrefixes, timeZoneAwareAttributes }: BuildInputs = {},
 ): AppModelsPlugin {
   const {
-    modelKeys,
+    superKeys,
     modelRegistry: registry,
     defaultModels,
     modelFiles: models,
@@ -159,9 +167,27 @@ export function appModelsPlugin(
     constantTable ??= new Map();
     for (const [cpath, row] of cached.rows) constantTable.set(cpath, row);
   }
+  const parsed = (caches.stateMachines ??= new Map());
+  for (const p of parsed.keys()) if (!files.has(p)) parsed.delete(p);
+  const usesStateMachines = [...models].some((p) => files.get(p)!.includes("stateMachine"));
+  const stateMachines = inheritedStateMachines(usesStateMachines ? superKeys : new Map(), (p) => {
+    const text = files.get(p);
+    if (text === undefined) return undefined;
+    let cached = parsed.get(p);
+    if (cached?.text !== text) {
+      const classes = withTypeScript(typescript, () => {
+        using retained = tsParser().createSourceFile(p, text);
+        return stateMachineClasses(retained.sourceFile);
+      });
+      cached = { text, classes };
+      parsed.set(p, cached);
+    }
+    return cached.classes;
+  });
   const arModels = createArModelsPlugin({
-    modelKeys,
+    modelKeys: new Set(superKeys.keys()),
     modelFiles: models,
+    inheritedStateMachines: stateMachines,
     modelRegistry: registry,
     defaultModels,
     schemaColumnsByTable: schema === undefined ? {} : caches.schema!.columns,
@@ -187,6 +213,7 @@ export function appModelsPlugin(
   return {
     ...plugin,
     models,
+    stateMachines,
     fixtureCallers,
     virtualize(filePath, source) {
       if (!models.has(filePath) && !fixtureCallers.has(filePath)) return null;
@@ -318,7 +345,7 @@ export function init(modules: { typescript: typeof ts }): {
         const versioned = (paths: readonly string[]): string =>
           paths.map((f) => `${f}@${origGetVersion(f)}`).join(",");
         const tables = host.getScriptFileNames().filter((f) => CONSTANT_TABLE.test(f));
-        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? [])].join(",")}:${timeZone}`;
+        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? [])].join(",")}:${timeZone}:${JSON.stringify([...(plugin?.stateMachines ?? [])])}`;
         current = { key, plugin, version };
         return current;
       };
