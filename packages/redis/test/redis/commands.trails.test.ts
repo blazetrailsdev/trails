@@ -566,6 +566,10 @@ describe("command arguments", () => {
     ]);
     expect(args((r) => r.jsonArrappend("doc", "$.a", { raw: "x" })).at(-1)).toBe('{"raw":"x"}');
     expect(args((r) => r.jsonArrappend("doc", "$.a", "2", { raw: true })).at(-1)).toBe("2");
+    for (const raw of [undefined, null, false]) {
+      expect(args((r) => r.jsonArrappend("doc", "$.a", 1, { raw })).slice(3)).toEqual(["1"]);
+      expect(args((r) => r.jsonArrinsert("doc", "$.a", 0, 1, { raw })).slice(4)).toEqual(["1"]);
+    }
     expect(args((r) => r.jsonArrinsert("doc", "$.a", 0, { b: 1 }))).toEqual([
       "JSON.ARRINSERT",
       "doc",
@@ -596,9 +600,9 @@ describe("command arguments", () => {
   });
 
   it.each<[string, string, (options?: never) => unknown]>([
-    ["hotkeysStart", ":metrics", (o) => args((r) => r.hotkeysStart(o!))],
-    ["Reducers.collect", ":fields", (o) => Reducers.collect(o!)],
-    ["ftHybridSearch", ":query", (o) => args((r) => r.ftHybridSearch("idx", o!))],
+    ["hotkeysStart", ":metrics", (o) => args((r) => r.hotkeysStart(o))],
+    ["Reducers.collect", ":fields", (o) => Reducers.collect(o)],
+    ["ftHybridSearch", ":query", (o) => args((r) => r.ftHybridSearch("idx", o))],
   ])("%s raises on a missing keyword", (_name, keyword, block) => {
     expect(() => block()).toThrow(new ArgumentError(`missing keyword: ${keyword}`));
     expect(() => block({} as never)).toThrow(new ArgumentError(`missing keyword: ${keyword}`));

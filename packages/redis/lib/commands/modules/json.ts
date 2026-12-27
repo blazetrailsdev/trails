@@ -168,7 +168,8 @@ export const Json = {
     const { raw = false } = (
       rbObjIsKindOf(last, Hash) &&
       Object.keys(last as object).length === 1 &&
-      typeof (last as { raw?: unknown }).raw === "boolean"
+      "raw" in (last as object) &&
+      [undefined, null, true, false].includes((last as { raw?: boolean | null }).raw)
         ? values.pop()
         : {}
     ) as { raw?: boolean };
@@ -210,7 +211,8 @@ export const Json = {
     const { raw = false } = (
       rbObjIsKindOf(last, Hash) &&
       Object.keys(last as object).length === 1 &&
-      typeof (last as { raw?: unknown }).raw === "boolean"
+      "raw" in (last as object) &&
+      [undefined, null, true, false].includes((last as { raw?: boolean | null }).raw)
         ? values.pop()
         : {}
     ) as { raw?: boolean };
