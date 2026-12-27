@@ -40,7 +40,7 @@ function withPrecision(call: string, args: unknown[]): unknown[] {
 
 export function renderSchema(schema: RubySchema, gems: Lockfile["gems"]) {
   const rails = schema.schemaVersion ?? gems.get("activerecord")?.version;
-  const isPrecise = parseFloat(rails ?? CURRENT_VERSION) >= 7;
+  const version = parseFloat(rails ?? CURRENT_VERSION);
   const statement = (
     { call, args, line, body }: SchemaStatement,
     receiver: string,
@@ -53,6 +53,7 @@ export function renderSchema(schema: RubySchema, gems: Lockfile["gems"]) {
     const name = snakeToCamel(call);
     const last = args.at(-1);
     const read = isOptions(last) ? [...args.slice(0, -1), camelizeKeys(last)] : args;
+    const isPrecise = version >= (name === "timestamps" ? 6 : 7);
     const written = (isPrecise ? read : withPrecision(name, read)).map(render);
     const open = `${indent}${receiver === "ctx" ? "await " : ""}${receiver}.${name}(`;
     if (body === undefined) return [`${open}${written.join(", ")});`];

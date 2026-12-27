@@ -377,7 +377,7 @@ row by hand, narrow its mark with the gate's `:tighten` command, and never resee
 
 1. **[Size](docs/parity-gates.md#size)** is within the LOC ceiling.
 2. **[Ported method body](docs/parity-gates.md#a-ported-method-body)**: `pnpm parity:api:calls`, `pnpm parity:api:calls:args`. A row **you** add needs a real `reason`; a `naming` row is never baselined; an arm or call your body ADDS is converged or receipted (`@inventedArm`); `@inlinedFrom` tags pass `pnpm parity:api:inlined`.
-3. **[Signature, predicate, visibility, name shape](docs/parity-gates.md#a-signature)**: `pnpm parity:api:params`, `pnpm parity:api:predicates`, `pnpm parity:api:visibility`, `pnpm parity:api:naming-shape`.
+3. **[Signature, predicate, visibility, name shape](docs/parity-gates.md#a-signature)**: `pnpm parity:api:params`, `pnpm parity:api:arity`, `pnpm parity:api:predicates`, `pnpm parity:api:visibility`, `pnpm parity:api:naming-shape`.
 4. **[Public name](docs/parity-gates.md#a-public-name)**: `pnpm parity:api:extra --package <pkg>`, `pnpm parity:api:extra:gate`. Delete, fold in or receipt; never allowlist or un-pin.
 5. **[`@internal` tag](docs/parity-gates.md#an-internal-tag)**: required where Rails is private on every host; elsewhere it needs a `@noRailsEquivalent` receipt.
 6. **[`arel` or `activemodel`](docs/parity-gates.md#method-order-in-arel-and-activemodel)**: `pnpm lint --fix`, after step 2.

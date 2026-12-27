@@ -1,0 +1,17 @@
+<% contentFor("title", "Your code"); %>
+
+<h1>Your code</h1>
+<p>
+  <strong>For this demo only.</strong> A real app must never show the code: whoever sees it no longer
+  needs your phone.
+</p>
+<table class="tracked otp">
+  <tr><th scope="row">Now</th><td><code><%= codes[0] %></code></td></tr>
+  <tr><th scope="row">Next</th><td><code><%= codes[1] %></code></td></tr>
+</table>
+<p>
+  These are for <%= email %>. Each works once, so if you have used the first, take the next. The gem
+  accepts a code up to 30 seconds early or late.
+</p>
+<%= buttonTo("Show newer codes", demoAuthenticatorCodePath()) %>
+<p><%= linkTo("Back to two-factor", twoFactorUserRootPath()) %></p>

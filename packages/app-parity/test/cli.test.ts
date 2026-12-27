@@ -421,7 +421,7 @@ config.x.limits["a"] ??= 1;`,
       "rails/db/schema.rb":
         'ActiveRecord::Schema[8.1].define do\n  create_table "posts" do |t|\n    t.string "first_name"\n  end\n  create_table "line_items"\n  create_table "public.tax_rates"\nend\n',
       "rails/app/models/post.rb":
-        "class Post\n  validates :first_name, :terms_of_service, :line_items, :tax_rates\nend\n",
+        "class Post < ActiveRecord::Base\n  validates :first_name, :terms_of_service, :line_items, :tax_rates\nend\n",
       "port/app/models/post.ts":
         'class Post { static { this.validates("firstName", "termsOfService", "lineItems", "taxRates"); } }\n',
     };
@@ -1333,6 +1333,18 @@ describe.runIf(hasRuby)("compareSchema", () => {
     expect(open(await compare(rails, port, { ruby }))).toEqual([]);
   });
 
+  it("gives timestamps a precision from 6.0 on, and a timestamp column none", async () => {
+    const rails = `create_table("a") { |t| t.timestamps; t.timestamp "x" }`;
+    const port = `await ctx.createTable("a", {}, (t) => { t.timestamps(); t.timestamp("x", { precision: null }); });`;
+    const at = (version: string) =>
+      compare(rails, port, { ruby: RUBY.replace("8.0", version) }).then(open);
+    expect(await at("6.0")).toEqual([]);
+    expect(await at("5.2")).toEqual([
+      "a.created_at: precision: none → 6",
+      "a.updated_at: precision: none → 6",
+    ]);
+  });
+
   it("keeps an option whose false or nil means something", async () => {
     const result = await compare(
       `create_table "a", id: :integer, default: nil do |t|
@@ -1419,6 +1431,15 @@ describe.runIf(hasRuby)("compareSchema", () => {
       'a foreignKey {"$code":"TABLE"}: missing',
       'a references {"$code":"NAME"}: missing',
       "addIndex a: missing",
+    ]);
+    const nested = `create_table(NAME) { |t| t.string ["x", "y"]; t.references ["o"] }
+       change_table("b") { |t| t.string "x" }`;
+    const changed = `await ctx.changeTable("b", (t) => { t.text("x"); });`;
+    expect(open(await compare(nested, changed))).toEqual([
+      'createTable {"$code":"NAME"}: missing',
+      'createTable {"$code":"NAME"} string ["x","y"]: missing',
+      'createTable {"$code":"NAME"} references ["o"]: missing',
+      'changeTable b.x: type: "string" → "text"',
     ]);
   });
 

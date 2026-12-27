@@ -219,7 +219,6 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
       "kwattr_add",
       "kwattr_append",
       "kwattr_remove",
-      "has_attribute?",
       "read_only?",
       "elem?",
       "css_path",

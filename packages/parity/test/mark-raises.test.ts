@@ -42,6 +42,13 @@ describe("raises, for a key the base lacks", () => {
     ]);
   });
 
+  it("counts the first arity mark of a package as a raise from zero", () => {
+    const register = "packages/a/parity/arity-mark.json";
+    expect(raises(register, {}, { a: { total: 2, byFile: { "x.rb": 2 } } })).toEqual([
+      { register, key: "a.total", base: 0, current: 2 },
+    ]);
+  });
+
   const base = { a: { total: 5, byFile: { "x.rb": 3, "y.rb": 2 } } };
   const added = (key: string, current: number) => ({ register: THROWS, key, base: 0, current });
 

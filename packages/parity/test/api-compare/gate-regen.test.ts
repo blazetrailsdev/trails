@@ -194,6 +194,7 @@ describe("unreadableArtifactMessage", () => {
       "lint-arm-throws.ts",
       "lint-param-names.ts",
       "lint-block-params.ts",
+      "lint-arity.ts",
       "lint-predicate-kinds.ts",
       "lint-ambiguous-parents.ts",
       "lint-unexported.ts",

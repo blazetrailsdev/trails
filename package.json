@@ -97,6 +97,8 @@
     "parity:marks": "parity marks",
     "parity:api:blocks": "parity api:blocks",
     "parity:api:blocks:tighten": "parity api:blocks:tighten",
+    "parity:api:arity": "parity api:arity",
+    "parity:api:arity:tighten": "parity api:arity:tighten",
     "parity:class-paths": "parity class-paths",
     "parity:class-paths:check": "parity class-paths:check",
     "parity:api:inlined": "parity api:inlined",

@@ -150,7 +150,7 @@ function own<T>(table: Readonly<Record<string, T>> | undefined, key: string): T 
 const camelize = (word: string): string =>
   word.replace(/(?:^|_)([a-z\d])/g, (_, c: string) => c.toUpperCase());
 
-const underscore = (constant: string): string =>
+export const underscore = (constant: string): string =>
   constant
     .replaceAll("::", "_")
     .replace(/([A-Z]+)(?=[A-Z][a-z])|([a-z\d])(?=[A-Z])/g, "$1$2_")

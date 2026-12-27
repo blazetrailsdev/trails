@@ -60,6 +60,16 @@ describe("parity explain <gate> <package> <ts file> <name>", () => {
     expect(found[0].fix).toBe(CALLS_FIX.trim());
   });
 
+  it("prints both signatures of an arity finding, in a package params does not gate", async () => {
+    const row = { rubyFile: "connection_pool.rb", rubyName: "with", tsName: "with" };
+    const signatures = { tsFile: "connection-pool.ts", rubySig: "(a, b)", tsSig: "(a)" };
+    const mismatches = [{ package: "chat", ...row, ...signatures }];
+    await artifact("arity-mismatches.json", { mismatches });
+    const [finding] = await explainFinding(["arity", "chat", "connection-pool.ts", "with"], dir);
+    expect(finding.finding).toBe("takes (a), not (a, b)");
+    expect(finding.state).toEqual({ in: "new", mark: 0, current: 1 });
+  });
+
   it("reads the class or mixed-in module of the finding, and only it", async () => {
     const modules = { C: owner("x", "commands.rb", 1, ["T"]), "C::T": owner("multi", "t.rb", 23) };
     const redis = { classes: { D: owner("multi", "distributed.rb", 1499) }, modules };

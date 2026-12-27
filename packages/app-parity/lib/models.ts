@@ -1,11 +1,12 @@
 import * as ts from "typescript-5";
-import type { FileResult, ItemResult, RubyFile, RubyMacro } from "./app-compare.js";
-import { isSameName, propertyName, unwrap } from "./controllers.js";
-import { rubyFileToTs, snakeToCamel } from "./conventions.js";
+import type { FileResult, ItemResult, RubyFile, RubyMacro, RubyOwner } from "./app-compare.js";
+import { declaredNames, isSameName, propertyName, unwrap } from "./controllers.js";
+import { exportedName, rubyFileToTs, snakeToCamel } from "./conventions.js";
 import { ExtractCache } from "./extract-cache.js";
 import type { App } from "./load-config.js";
-import { UNINFLECTED, print, schemaItems } from "./schema.js";
-import { File } from "./sibling.js";
+import { underscore } from "./readiness.js";
+import { UNINFLECTED, print, schemaItems, type Inflector } from "./schema.js";
+import { File, loadActiveSupport } from "./sibling.js";
 
 type Options = Record<string, unknown>;
 type Fn = ts.ArrowFunction | ts.FunctionExpression;
@@ -28,9 +29,19 @@ export const LAMBDA = "<lambda>";
 const ASSOCIATIONS = ["hasMany", "hasOne", "belongsTo", "hasAndBelongsToMany", "delegatedType"];
 
 const COLUMN_NAMED = ["enum", "hasSecurePassword", "store", "storeAccessor", "serialize"];
-const ATTRIBUTES = ["scope", "hasOneAttached", "hasManyAttached", "hasRichText", ...COLUMN_NAMED];
+const ATTACHED = ["scope", "hasOneAttached", "hasManyAttached", "hasRichText"];
+const NAMED = ["hasSecureToken", "attribute", "generatesTokenFor", "aliasAttribute"];
+const ATTRIBUTES = [...ATTACHED, ...NAMED, ...COLUMN_NAMED];
 
-const SEVERAL = /^(delegate|include|validates?|validates[A-Z]\w*|(before|after|around)[A-Z]\w*)$/;
+const SEVERAL =
+  /^(delegate|include|normalizes|encrypts|attrReadonly|acceptsNestedAttributesFor|validates?|validates[A-Z]\w*|(before|after|around)[A-Z]\w*)$/;
+
+const ATTRIBUTE_NAMED =
+  /^(validates(?!With$)\w*|normalizes|encrypts|attribute|aliasAttribute|attrReadonly|hasSecureToken)$/;
+
+const DEFAULT_NAMES: Options = { hasSecurePassword: "password", hasSecureToken: "token" };
+
+const SUPERCLASS = "extends";
 
 export const CODE_KEYS = [
   "afterAdd",
@@ -43,6 +54,7 @@ export const CODE_KEYS = [
   "if",
   "inverseOf",
   "on",
+  "rejectIf",
   "source",
   "through",
   "to",
@@ -150,7 +162,7 @@ function singleRow(
   const isNamed = args.length > 0 && !ts.isObjectLiteralExpression(args[0]);
   const first = isNamed ? args[0] : undefined;
   const rest = isNamed ? args.slice(1) : args;
-  const fallback = macro === "hasSecurePassword" ? "password" : NON_LITERAL;
+  const fallback = String(DEFAULT_NAMES[macro] ?? NON_LITERAL);
   const name = first === undefined || isNullish(first) ? fallback : nameOf(first);
   const written = rest.find(ts.isObjectLiteralExpression);
   const positional = rest.filter((arg) => !ts.isObjectLiteralExpression(arg) && !isNullish(arg));
@@ -170,6 +182,11 @@ function singleRow(
       positional.flatMap((arg) => (ts.isArrayLiteralExpression(arg) ? [...arg.elements] : [arg])),
     );
     return withOptions({ keys, ...deepMerge(inherited, optionsOf(written)) });
+  }
+  if (macro === "attribute" || macro === "aliasAttribute") {
+    const key = macro === "attribute" ? "castType" : "oldName";
+    const value = positional.length > 0 ? { [key]: literal(positional[0]) } : {};
+    return withOptions({ ...value, ...deepMerge(inherited, optionsOf(written)) });
   }
   if (macro === "serialize") {
     const coder = positional.length > 0 ? { classNameOrCoder: literal(positional[0]) } : {};
@@ -222,6 +239,11 @@ export function tsMacros(source: string, file: string, appMacros: AppMacros = {}
 
   const visitClass = (node: ts.ClassLikeDeclaration, owner: string): void => {
     const receivers = new Map([["this", {}]]);
+    const parent = node.heritageClauses?.find((c) => c.token === ts.SyntaxKind.ExtendsKeyword);
+    const superclass = parent ? nameOf(unwrap(parent.types[0].expression)) : NON_LITERAL;
+    if (superclass !== NON_LITERAL) {
+      found.push({ owner, macro: SUPERCLASS, name: superclass, options: {} });
+    }
     for (const member of node.members) {
       if (ts.isClassStaticBlockDeclaration(member)) visit(member.body, owner, receivers);
       if (isStatic(member) && visitHook(member, owner)) continue;
@@ -241,6 +263,14 @@ export function tsMacros(source: string, file: string, appMacros: AppMacros = {}
     };
     if (ts.isPropertyAccessExpression(callee)) {
       const macro = callee.name.text;
+      if (macro === "included" && rest[0] && isFunction(rest[0])) {
+        const concern = unwrap(callee.expression);
+        const host = receiverName(ts.isCallExpression(concern) ? concern.arguments[0] : concern);
+        return visit(rest[0].body, host, new Map([["this", {}]]));
+      }
+      if (macro === "call" && nameOf(callee.expression).endsWith(".appendFeatures") && rest[0]) {
+        return add(severalRows("include", args.slice(0, 1), {}), receiverName(rest[0]));
+      }
       const inherited = receivers.get(receiverName(unwrap(callee.expression)));
       const isSeveral = SEVERAL.test(macro) || (own.includes(macro) && !isBuiltIn(macro));
       if (inherited && isSeveral) return add(severalRows(macro, args, inherited));
@@ -306,9 +336,11 @@ function labelled({ macro, options }: Pick<TsMacro, "macro" | "options">): Optio
 }
 
 export function untagged<T>(tagged: T): T {
-  return JSON.parse(JSON.stringify(tagged), (_, value) =>
-    typeof value === "string" ? value.replace(LAMBDA, NON_LITERAL).replace(/^:(?=\w)/, "") : value,
-  ) as T;
+  return JSON.parse(JSON.stringify(tagged), (_, value) => {
+    if (isOptions(value) && ("$regexp" in value || "$range" in value)) return NON_LITERAL;
+    if (typeof value !== "string") return value;
+    return value.replace(LAMBDA, NON_LITERAL).replace(/^:(?=\w)/, "");
+  }) as T;
 }
 
 function camelized(macro: RubyMacro): Options {
@@ -354,26 +386,46 @@ export function compareOptions(macro: string, ruby: Options, port: Options) {
   return { mismatched, presenceOnly };
 }
 
-function isSameMacro(ruby: RubyMacro, port: TsMacro, columns: ReadonlySet<string>): boolean {
-  if (snakeToCamel(ruby.macro) !== port.macro) return false;
+function isSameConstant(ruby: string, port: string, isWhole: boolean): boolean {
+  const names = ruby.replace(/^::/, "").split("::");
+  if (!isWhole) return names.at(-1) === port.split(".").at(-1);
+  const flat = port.replaceAll(".", "");
+  return names.some((_, i) => i < names.length - 1 && names.slice(i).join("") === flat);
+}
+
+function isSameMacro(
+  ruby: RubyMacro,
+  port: TsMacro,
+  columns: ReadonlySet<string>,
+  isWhole: boolean,
+): boolean {
+  const isSuperclass = port.macro === SUPERCLASS && ruby.macro === "include";
+  if (!isSuperclass && snakeToCamel(ruby.macro) !== port.macro) return false;
   if (ruby.name === NON_LITERAL || port.name === NON_LITERAL) return ruby.name === port.name;
-  const isAttribute = /^validates(?!With$)/.test(port.macro) && columns.has(ruby.name);
+  const isAttribute = ATTRIBUTE_NAMED.test(port.macro) && columns.has(ruby.name);
   if (isAttribute || COLUMN_NAMED.includes(port.macro)) return ruby.name === port.name;
-  if (isSameSpelling(ruby.name, port.name)) return true;
-  return ruby.name.split("::").at(-1) === port.name.split(".").at(-1);
+  return isSameSpelling(ruby.name, port.name) || isSameConstant(ruby.name, port.name, isWhole);
 }
 
 function labelOf(owner: string, { macro, name }: Pick<TsMacro, "macro" | "name">): string {
   return `${owner} ${macro} ${name === NON_LITERAL ? "{ }" : name}`.trim();
 }
 
-function pairOwners(ruby: readonly string[], port: readonly string[]): Map<string, string> {
-  const shortName = (owner: string): string => owner.split("::").at(-1) ?? owner;
-  const paired = new Map(
-    ruby.filter((o) => port.includes(shortName(o))).map((o) => [o, shortName(o)]),
+function pairOwners(
+  ruby: readonly string[],
+  macros: readonly TsMacro[],
+  declared: readonly string[],
+  rubyOwners: readonly string[],
+): Map<string, string> {
+  const port = [...new Set(macros.map((m) => m.owner))];
+  const names = new Map(ruby.map((o) => [o, exportedName(o, rubyOwners, [...port, ...declared])]));
+  const paired = new Map([...names].filter(([, name]) => port.includes(name)));
+  const rubyLeft = ruby.filter((o) => !paired.has(o) && !declared.includes(names.get(o)!));
+  const portLeft = port.filter(
+    (o) =>
+      ![...names.values()].includes(o) &&
+      macros.some((m) => m.owner === o && m.macro !== SUPERCLASS),
   );
-  const rubyLeft = ruby.filter((o) => !paired.has(o));
-  const portLeft = port.filter((o) => !ruby.some((r) => shortName(r) === o));
   if (rubyLeft.length === 1 && portLeft.length === 1) paired.set(rubyLeft[0], portLeft[0]);
   return paired;
 }
@@ -386,27 +438,42 @@ function comparedKeys(options: Options, keys: readonly string[] | undefined): Op
   );
 }
 
+interface MacroContext {
+  columnsOf?: (owner: string) => ReadonlySet<string>;
+  appMacros?: AppMacros;
+  owners?: Readonly<Record<string, RubyOwner>>;
+  declared?: readonly string[];
+}
+
 export function compareMacros(
   models: Readonly<Record<string, readonly RubyMacro[]>>,
   port: readonly TsMacro[],
-  columns: ReadonlySet<string> = new Set(),
-  appMacros: AppMacros = {},
+  { columnsOf = () => new Set(), appMacros = {}, owners = {}, declared = [] }: MacroContext = {},
 ): Pick<FileResult, "items" | "extra"> {
   const rows = Object.entries(models).flatMap(([owner, macros]) =>
     macros.map((macro) => ({ owner, macro })),
   );
   const rubyOwners = [...new Set(rows.map((row) => row.owner))];
-  const owners = pairOwners(rubyOwners, [...new Set(port.map((p) => p.owner))]);
+  const paired = pairOwners(rubyOwners, port, declared, Object.keys(owners));
   const left = new Set(port);
+  for (const ported of port.filter((p) => p.macro === SUPERCLASS)) {
+    const isInherited = rubyOwners.some((owner) => {
+      const superclass = owners[owner]?.superclass ?? null;
+      if (superclass === null || paired.get(owner) !== ported.owner) return false;
+      return [true, false].some((isWhole) => isSameConstant(superclass, ported.name, isWhole));
+    });
+    if (isInherited) left.delete(ported);
+  }
   const claimed = new Map<(typeof rows)[number], ReturnType<typeof compareOptions>>();
-  for (const isExact of [true, false]) {
+  for (const pass of [0, 1, 2, 3]) {
+    const [isExact, isWhole] = [pass < 2, pass % 2 === 0];
     for (const row of rows.filter((r) => !claimed.has(r))) {
       const { macro } = row.macro;
       const keys = Object.hasOwn(appMacros, macro) ? appMacros[macro] : undefined;
       const options = comparedKeys(camelized(row.macro), keys);
       for (const ported of left) {
-        if (ported.owner !== owners.get(row.owner)) continue;
-        if (!isSameMacro(row.macro, ported, columns)) continue;
+        if (ported.owner !== paired.get(row.owner)) continue;
+        if (!isSameMacro(row.macro, ported, columnsOf(row.owner), isWhole)) continue;
         const compared = compareOptions(
           ported.macro,
           options,
@@ -444,7 +511,61 @@ export function compareMacros(
       }),
     ];
   });
-  return { items, extra: [...left].map((ported) => labelOf(ported.owner, ported)) };
+  const extra = [...left].filter((ported) => ported.macro !== SUPERCLASS);
+  return { items, extra: extra.map((ported) => labelOf(ported.owner, ported)) };
+}
+
+export function modelColumns(
+  rubyFiles: Readonly<Record<string, RubyFile>>,
+  { pluralize, singularize }: Inflector,
+): (owner: string) => ReadonlySet<string> {
+  const tables = new Map<string, Set<string>>();
+  const all = new Set<string>();
+  for (const { schema } of Object.values(rubyFiles)) {
+    for (const { name, options } of schema ? schemaItems(schema, UNINFLECTED) : []) {
+      if (!("type" in options)) continue;
+      const [column] = name.split(".").slice(-1);
+      const table = name.slice(0, -column.length - 1);
+      tables.set(table, (tables.get(table) ?? new Set()).add(column));
+      all.add(column);
+    }
+  }
+  const owners = new Map<string, RubyOwner>();
+  const reopened = Object.values(rubyFiles).flatMap((f) => Object.entries(f.owners ?? {}));
+  for (const [name, owner] of reopened) {
+    const known = owners.get(name);
+    const superclass = known?.superclass ?? owner.superclass;
+    const abstract = known?.abstract || owner.abstract;
+    owners.set(name, { ...known, ...owner, superclass, abstract });
+  }
+  const singletons = Object.values(rubyFiles).flatMap((f) => f.methods.filter((m) => m.singleton));
+  const isPrefixed = (scope: string) =>
+    singletons.some((m) => m.owner === scope && m.name === "table_name_prefix");
+  const tableOf = (name: string, seen: readonly string[] = []): string | null | undefined => {
+    const { class: isClass, superclass, table, abstract } = owners.get(name) ?? {};
+    if (!isClass || superclass === undefined || seen.includes(name)) return undefined;
+    if (table !== undefined) return table || undefined;
+    if (superclass === null) return "";
+    const scopes = name.split("::").map((_, i, names) => names.slice(0, -1 - i).join("::"));
+    const parent = (superclass.startsWith("::") ? [""] : [name, ...scopes])
+      .map((scope) => `${scope}::${superclass.replace(/^::/, "")}`.replace(/^::/, ""))
+      .find((constant) => constant !== name && owners.has(constant));
+    if (parent === undefined && !/^(::)?ActiveRecord::Base$/.test(superclass)) return undefined;
+    const inherited = parent === undefined ? null : tableOf(parent, [...seen, name]);
+    if (inherited !== null || abstract) return inherited;
+    const tableIn = (scope: string) => tableOf(scope, [...seen, name]);
+    const scope =
+      scopes.find((s) => isPrefixed(s) || ![undefined, ""].includes(tableIn(s)!)) ?? name;
+    const prefix = isPrefixed(scope) ? `${underscore(scope)}_` : "";
+    const parentTable = owners.get(scopes[0])?.abstract ? null : tableIn(scopes[0]);
+    if (parentTable === undefined && owners.get(scopes[0])?.class) return undefined;
+    const contained = parentTable ? `${singularize(parentTable)}_` : "";
+    return `${prefix}${contained}${pluralize(underscore(name.split("::").at(-1)!))}`;
+  };
+  return (owner) => {
+    const table = tableOf(owner);
+    return table === "" ? new Set() : (tables.get(table ?? "") ?? all);
+  };
 }
 
 export async function compareModels(
@@ -453,27 +574,28 @@ export async function compareModels(
   cache: ExtractCache = new ExtractCache(),
 ): Promise<FileResult[]> {
   const results: FileResult[] = [];
-  const { macros } = app.levels?.models ?? {};
-  const columns = new Set(
-    Object.values(rubyFiles)
-      .flatMap(({ schema }) => (schema ? schemaItems(schema, UNINFLECTED) : []))
-      .filter(({ options }) => "type" in options)
-      .map(({ name }) => name.split(".").at(-1)!),
-  );
-  for (const [rubyFile, { models = {} }] of Object.entries(rubyFiles)) {
+  const { macros: appMacros } = app.levels?.models ?? {};
+  const hasSchema = Object.values(rubyFiles).some(({ schema }) => schema);
+  const inflector = hasSchema ? await loadActiveSupport().catch(() => UNINFLECTED) : UNINFLECTED;
+  const columnsOf = modelColumns(rubyFiles, inflector);
+  for (const [rubyFile, { models = {}, owners }] of Object.entries(rubyFiles)) {
     if (Object.keys(models).length === 0) continue;
     const tsFile = rubyFileToTs(rubyFile);
     const file = File.join(app.tsRoot, tsFile);
     const isPorted = await File.isExistAsync(file);
-    let port: TsMacro[] = [];
+    let port: { macros: TsMacro[]; declared: string[] } = { macros: [], declared: [] };
     if (isPorted) {
       const source = await File.readAsync(file);
       const read = { [tsFile]: source };
-      port = (
-        await cache.fetch("models", read, () => ({ [tsFile]: tsMacros(source, tsFile, macros) }))
-      )[tsFile];
+      const parse = () => {
+        const sf = ts.createSourceFile(tsFile, source, ts.ScriptTarget.ESNext, false);
+        const macros = tsMacros(source, tsFile, appMacros);
+        return { [tsFile]: { macros, declared: declaredNames(sf) } };
+      };
+      port = (await cache.fetch("models", read, parse))[tsFile];
     }
-    const compared = compareMacros(models, port, columns, macros);
+    const { macros, declared } = port;
+    const compared = compareMacros(models, macros, { columnsOf, appMacros, owners, declared });
     if (compared.items.length === 0 && compared.extra.length === 0) continue;
     results.push({ rubyFile, tsFile: isPorted ? tsFile : null, surface: "models", ...compared });
   }
