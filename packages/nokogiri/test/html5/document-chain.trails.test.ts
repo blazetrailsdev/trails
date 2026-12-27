@@ -125,6 +125,27 @@ describe("Nokogiri::HTML5::Document < Nokogiri::HTML4::Document", () => {
     expect(b.compareTo(a)).toBe(1);
   });
 
+  it.each([
+    ["<svg><![CDATA[x<y]]>", [["#cdata-section", "x<y"]]],
+    ["<svg><![CDATA[ ]]>", [["#cdata-section", " "]]],
+    ["<svg><![CDATA[x]]> ", [["#cdata-section", "x "]]],
+    ["<svg>a<![CDATA[x]]>", [["#cdata-section", "ax"]]],
+    ["<svg><![CDATA[x]]>z", [["text", "xz"]]],
+    ["<svg><![CDATA[x\u0000]]>", [["#cdata-section", "x\ufffd"]]],
+    [
+      "<svg><![CDATA[x]]><g/>y",
+      [
+        ["#cdata-section", "x"],
+        ["g", ""],
+        ["text", "y"],
+      ],
+    ],
+  ])("types a run of text by its last CDATA or character token: %j", (html, nodes) => {
+    const svg = HTML5.Document.parse(html).atCss("svg")!;
+
+    expect(svg.children.toA().map((node) => [node.name, node.content])).toEqual(nodes);
+  });
+
   it("keeps an empty comment and an empty attribute value in XML", () => {
     const p = HTML5.Document.parse('<p a="">b<!----></p>').atCss("p")!;
 

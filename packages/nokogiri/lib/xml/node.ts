@@ -1367,10 +1367,16 @@ function outputNode(
   scriptingEnabled: boolean,
 ): void {
   const { XmlNodeStruct, xmlNodeGetContent } = Nokogiri.LibXml2!;
-  let node = root;
-  while (true) {
+  const stack: (number | string)[] = [root];
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    if (typeof node === "string") {
+      out.push(node);
+      continue;
+    }
+    if (node !== root && XmlNodeStruct.next(node)) stack.push(XmlNodeStruct.next(node));
+
     const type = XmlNodeStruct.type(node);
-    let child = 0;
     switch (type) {
       case Node.ELEMENT_NODE:
         out.push("<");
@@ -1384,8 +1390,11 @@ function outputNode(
 
         if (!isOneOf(node, VOID_ELEMENTS)) {
           if (preserveNewline && shouldPrependNewline(node)) out.push("\n");
-          child = XmlNodeStruct.children(node);
-          if (!child) outputEndTag(out, node);
+          const endTag = ["</"];
+          outputTagname(endTag, node);
+          endTag.push(">");
+          stack.push(endTag.join(""));
+          if (XmlNodeStruct.children(node)) stack.push(XmlNodeStruct.children(node));
         }
         break;
 
@@ -1430,30 +1439,13 @@ function outputNode(
       case Node.DOCUMENT_NODE:
       case Node.DOCUMENT_FRAG_NODE:
       case Node.HTML_DOCUMENT_NODE:
-        child = XmlNodeStruct.children(node);
+        if (XmlNodeStruct.children(node)) stack.push(XmlNodeStruct.children(node));
         break;
 
       default:
         throw new RuntimeError(`Unsupported document node (${type}); this is a bug in Nokogiri`);
     }
-    if (child) {
-      node = child;
-      continue;
-    }
-    while (node !== root && !XmlNodeStruct.next(node)) {
-      node = XmlNodeStruct.parent(node);
-      if (XmlNodeStruct.type(node) === Node.ELEMENT_NODE) outputEndTag(out, node);
-    }
-    if (node === root) return;
-    node = XmlNodeStruct.next(node);
   }
-}
-
-/** @internal */
-function outputEndTag(out: string[], node: number): void {
-  out.push("</");
-  outputTagname(out, node);
-  out.push(">");
 }
 
 /** @internal */
@@ -1465,8 +1457,8 @@ function unlinkWrappedAttrChildren(self: Node, attr: number): void {
   while (cur) {
     const next = libxml.XmlTreeCommonStruct.next(cur);
     if (nodeCaches.get(self.document as object)?.has(cur)) {
-      libxml.xmlUnlinkNode(cur);
       nokoXmlDocumentPinNode(cur);
+      libxml.xmlUnlinkNode(cur);
     }
     cur = next;
   }
