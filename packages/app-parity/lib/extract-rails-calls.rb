@@ -86,7 +86,6 @@ class RouteVisitor < Prism::Visitor
 
   def route(name, level, is_action = false)
     return unless name.match?(/\A_?[a-z_]\w*\z/i)
-
     singular, plural = @scope[:resource]
     level = "member" if singular && singular == plural && [nil, "root"].include?(level)
     return on(level) { route(name, nil, is_action) } if singular && level && !@scope[:on]
@@ -236,7 +235,6 @@ class CallVisitor < Prism::Visitor
   def declare_enum(args, names, options)
     names << options.keys.first if names.empty?
     return if names == [nil]
-
     %i[attributes enums].each { |list| entity[list] << names.first }
     prefix, suffix = %w[prefix suffix].map do |key|
       value = options[key] || options["_#{key}"]
@@ -252,7 +250,6 @@ class CallVisitor < Prism::Visitor
   def labels_of(node)
     return labels_of(node.receiver) if node.is_a?(Prism::CallNode)
     return list_of(node) if node.is_a?(Prism::ArrayNode)
-
     node.respond_to?(:elements) ? hash_of(node).keys.compact - ENUM_OPTIONS : []
   end
 
