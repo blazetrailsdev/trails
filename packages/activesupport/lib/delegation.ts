@@ -87,10 +87,14 @@ function sendOrRead(value: unknown, name: string, args: unknown[]): unknown {
     : read;
 }
 
-function receiverValue(owner: object, self: Record<string, unknown>, segments: string[]): unknown {
-  let value: unknown = self;
-  for (const [i, segment] of segments.entries()) {
+function receiverValue(owner: object, self: unknown, segments: string[], start = 0): unknown {
+  let value = self;
+  for (let i = start; i < segments.length; i++) {
+    const segment = segments[i];
     if (value == null) return value;
+    if (value instanceof Promise) {
+      return value.then((loaded) => receiverValue(owner, loaded, segments, i));
+    }
     value =
       i === 0 && /^[A-Z]/.test(segment) ? constGet(owner, segment) : sendOrRead(value, segment, []);
   }
@@ -193,7 +197,7 @@ export namespace Delegation {
           : receiver === "self.class"
             ? rbObjClass(self)
             : receiverValue(owner, self, segments);
-        return _ instanceof Promise ? _.then(present) : present(_);
+        return _ instanceof Promise ? _ : present(_);
       };
       const present = (_: unknown): unknown => {
         if (nilable === false) return _;
@@ -241,7 +245,7 @@ export namespace Delegation {
       }
 
       const send = function (_: unknown, args: unknown[]): unknown {
-        if (_ instanceof Promise) return _.then((loaded) => send(loaded, args));
+        if (_ instanceof Promise) return _.then((loaded) => send(present(loaded), args));
         if (_ == null && nilable !== false)
           return Object.hasOwn(NilClass, method) ? NilClass[method].apply(null, args) : undefined;
         if (!(method in Object(_))) {
@@ -255,7 +259,15 @@ export namespace Delegation {
       };
       const awaitable = (_: Promise<unknown>, call: Body) => {
         const then = (...callbacks: Parameters<Promise<unknown>["then"]>) =>
-          (send(_, []) as Promise<unknown>).then(...callbacks);
+          _.then((loaded) => {
+            if (present(loaded) == null) return send(loaded, []);
+            const r = read.call({}, loaded);
+            const getter = lookupGetter.call(loaded, method);
+            if (typeof r !== "function" || "then" in r) return r;
+            return getter && !undecided.has(getter)
+              ? r
+              : (...args: unknown[]) => send(loaded, args);
+          }).then(...callbacks);
         return Object.assign(call, { then });
       };
       const body = function (this: Record<string, unknown>, ...args: unknown[]) {
@@ -275,7 +287,7 @@ export namespace Delegation {
         }
       }
       const read = function (this: Record<string, unknown>, _: unknown): unknown {
-        if (_ instanceof Promise) return _.then((loaded) => read.call(this, loaded));
+        if (_ instanceof Promise) return _.then((loaded) => read.call(this, present(loaded)));
         if (_ == null && nilable !== false) return undefined;
         if (!(method in Object(_)) && !rbObjRespondTo(_, method)) {
           throw new NoMethodError(`undefined method '${method}' for ${nameErrMesgReceiver(_)}`);

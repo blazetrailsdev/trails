@@ -3,28 +3,10 @@
  * `build-rails-privates-manifest.ts` and `lint-visibility.ts` share it, so the
  * lint's manifest and the visibility gate cannot resolve one `include` two ways.
  */
-import type { ApiManifest, ClassInfo } from "@blazetrails/parity/types";
+import type { ClassInfo } from "@blazetrails/parity/types";
 import { APP_PACKAGE_ROOTS } from "./config.js";
 
-export interface RubyMethod {
-  name: string;
-  visibility: "public" | "private" | "protected";
-  included?: boolean;
-  file?: string;
-  line?: number;
-  notes?: string;
-}
-
-export interface RubyEntity {
-  fqn: string;
-  file: string;
-  includes?: string[];
-  extends?: string[];
-  instanceMethods?: RubyMethod[];
-  classMethods?: RubyMethod[];
-  ivars?: string[];
-  __pkg?: string;
-}
+export type RubyEntity = Partial<ClassInfo> & { fqn: string; file: string; __pkg?: string };
 
 export interface RubyPackage {
   classes?: Record<string, RubyEntity>;
@@ -38,29 +20,13 @@ export interface RubyPackage {
 export function indexEntities(packages: Record<string, RubyPackage>): Map<string, RubyEntity> {
   const entityByFqn = new Map<string, RubyEntity>();
   for (const [pkg, rubyPkg] of Object.entries(packages)) {
-    for (const e of [
-      ...Object.values(rubyPkg.classes ?? {}),
-      ...Object.values(rubyPkg.modules ?? {}),
-    ]) {
-      e.__pkg = pkg;
-      entityByFqn.set(e.fqn, e);
+    for (const entities of [rubyPkg.classes ?? {}, rubyPkg.modules ?? {}]) {
+      for (const [fqn, e] of Object.entries(entities)) {
+        entityByFqn.set(fqn, Object.assign(e, { fqn, __pkg: pkg }));
+      }
     }
   }
   return entityByFqn;
-}
-
-/** `ruby`'s packages in the shape {@link indexEntities} reads. */
-export function rubyPackages(ruby: ApiManifest): Record<string, RubyPackage> {
-  const entities = (of: Record<string, ClassInfo>): Record<string, RubyEntity> =>
-    Object.fromEntries(
-      Object.entries(of).map(([fqn, e]) => [fqn, { ...e, fqn, file: e.file ?? "" }]),
-    );
-  return Object.fromEntries(
-    Object.entries(ruby.packages).map(([pkg, { classes, modules }]) => [
-      pkg,
-      { classes: entities(classes), modules: entities(modules) },
-    ]),
-  );
 }
 
 // Resolve a possibly-unqualified include reference to a full FQN.
@@ -81,10 +47,21 @@ function resolveInclude(
   return null;
 }
 
+/** The modules `cur` includes or extends, the nearest in Ruby's ancestors first. */
+function nearestFirst(cur: RubyEntity, kind: "include" | "extend"): Set<string> {
+  const statements = [...(cur.mixinOrder ?? []), ...(cur.includedHookMixins ?? [])];
+  const written = statements.filter((s) => s.kind === kind).reverse();
+  const flat = (kind === "include" ? cur.includes : cur.extends) ?? [];
+  const ordered = written.flatMap((s) => s.names).filter((name) => flat.includes(name));
+  return new Set([...ordered, ...[...flat].reverse()]);
+}
+
 /**
  * Every entity that contributes methods to `host`'s effective surface, `host`
  * first: `instance` through `includes`, `klass` through `extends` and, by the
  * `ActiveSupport::Concern` convention, the `ClassMethods` of each included module.
+ * Nearest first: a later statement precedes an earlier one, and the first argument
+ * of a statement its second (vendor/ruby/v3.3.11/eval.c:1139).
  */
 export function ancestorsFor(
   host: RubyEntity,
@@ -95,30 +72,28 @@ export function ancestorsFor(
   const instance: RubyEntity[] = [host];
   const klass: RubyEntity[] = [host];
 
-  const queue: RubyEntity[] = [host];
-  while (queue.length > 0) {
-    const cur = queue.shift()!;
-    for (const ref of cur.includes ?? []) {
-      const target = resolveInclude(host, ref, entityByFqn);
-      if (!target || seenI.has(target.fqn)) continue;
-      seenI.add(target.fqn);
-      instance.push(target);
-      queue.push(target);
-      // The Rails convention: `include Foo` triggers `extend Foo::ClassMethods`
-      // automatically via the included hook. Mirror that.
-      const cmFqn = `${target.fqn}::ClassMethods`;
-      const cm = entityByFqn.get(cmFqn);
-      if (cm && !seenC.has(cm.fqn)) {
-        seenC.add(cm.fqn);
-        klass.push(cm);
-      }
-    }
-    for (const ref of cur.extends ?? []) {
+  const walk = (cur: RubyEntity): void => {
+    for (const ref of nearestFirst(cur, "extend")) {
       const target = resolveInclude(host, ref, entityByFqn);
       if (!target || seenC.has(target.fqn)) continue;
       seenC.add(target.fqn);
       klass.push(target);
     }
-  }
+    for (const ref of nearestFirst(cur, "include")) {
+      const target = resolveInclude(host, ref, entityByFqn);
+      if (!target || seenI.has(target.fqn)) continue;
+      seenI.add(target.fqn);
+      instance.push(target);
+      // The Rails convention: `include Foo` triggers `extend Foo::ClassMethods`
+      // automatically via the included hook. Mirror that.
+      const cm = entityByFqn.get(`${target.fqn}::ClassMethods`);
+      if (cm && !seenC.has(cm.fqn)) {
+        seenC.add(cm.fqn);
+        klass.push(cm);
+      }
+      walk(target);
+    }
+  };
+  walk(host);
   return { instance, klass };
 }

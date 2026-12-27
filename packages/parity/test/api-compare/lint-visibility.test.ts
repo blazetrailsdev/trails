@@ -34,6 +34,9 @@ const names = (ts: ApiManifest, ruby: ApiManifest, hidden = true): string[] =>
 const pool = (over: Partial<ClassInfo>) => ({
   "ActiveModel::Pool": entity("Pool", "pool.rb", over),
 });
+const leasing = (over: Partial<ClassInfo>) => ({
+  "ActiveModel::Leasing": entity("Leasing", "leasing.rb", over),
+});
 const tsPool = (over: Partial<ClassInfo>) =>
   manifest("ts", { "pool.ts:Pool": entity("Pool", "pool.ts", over) });
 
@@ -78,16 +81,45 @@ describe("parity:api:visibility", () => {
   });
 
   it("reads a mixed-in private through the include graph, a class's own def first", () => {
-    const mixin = {
-      "ActiveModel::Leasing": entity("Leasing", "leasing.rb", {
-        instanceMethods: [m("build_lease", "private")],
-      }),
-    };
+    const mixin = leasing({ instanceMethods: [m("build_lease", "private")] });
     const ts = tsPool({ instanceMethods: [m("buildLease")] });
     const includes = ["Leasing"];
     expect(names(ts, manifest("ruby", pool({ includes }), mixin))).toEqual(["Pool.buildLease"]);
     const own = pool({ includes, instanceMethods: [m("build_lease")] });
     expect(names(ts, manifest("ruby", own, mixin))).toEqual([]);
+  });
+
+  it("lets the later of two includes win, and the first argument of one", () => {
+    const mixins = {
+      "ActiveModel::A": entity("A", "a.rb", { instanceMethods: [m("build_lease", "private")] }),
+      "ActiveModel::B": entity("B", "b.rb", { instanceMethods: [m("build_lease")] }),
+    };
+    const ts = tsPool({ instanceMethods: [m("buildLease")] });
+    const rows = (...statements: string[][]) => {
+      const mixinOrder = statements.map((names) => ({ kind: "include" as const, names }));
+      const over = { includes: statements.flat(), mixinOrder };
+      return names(ts, manifest("ruby", pool(over), mixins));
+    };
+    expect(rows(["A"], ["B"])).toEqual([]);
+    expect(rows(["B"], ["A"])).toEqual(["Pool.buildLease"]);
+    expect(rows(["A", "B"])).toEqual(["Pool.buildLease"]);
+  });
+
+  it("lets an alias shadow a mixed-in private", () => {
+    const mixin = leasing({ instanceMethods: [m("build_lease", "private")] });
+    const instanceMethods = [m("build_lease", "public", { notes: "alias" })];
+    const aliased = manifest("ruby", pool({ includes: ["Leasing"], instanceMethods }), mixin);
+    expect(names(tsPool({ instanceMethods: [m("buildLease")] }), aliased)).toEqual([]);
+  });
+
+  it("does not extend a module's own singleton methods onto the host", () => {
+    const mixin = leasing({
+      instanceMethods: [m("guard_lease", "private")],
+      classMethods: [m("build_lease", "private"), m("guard_lease")],
+    });
+    const extended = manifest("ruby", pool({ extends: ["Leasing"] }), mixin);
+    const classMethods = [m("buildLease"), m("guardLease")];
+    expect(names(tsPool({ classMethods }), extended)).toEqual(["Pool.guardLease"]);
   });
 
   it("passes a spelling a public method of the entity also has", () => {
@@ -115,16 +147,9 @@ describe("parity:api:visibility", () => {
   });
 
   it("leaves out an alias, a skipped name, an ivar's mirror and a class Ruby lacks", () => {
-    const skipped = manifest(
-      "ruby",
-      pool({
-        instanceMethods: [
-          m("lease_all", "private", { notes: "alias" }),
-          m("inspect", "private"),
-          m("size", "private"),
-        ],
-      }),
-    );
+    const alias = m("lease_all", "private", { notes: "alias" });
+    const hidden = [alias, m("inspect", "private"), m("size", "private")];
+    const skipped = manifest("ruby", pool({ instanceMethods: hidden }));
     const instanceMethods = [m("leaseAll"), m("inspect"), m("_size")];
     expect(names(tsPool({ instanceMethods }), skipped)).toEqual([]);
     const helper = entity("Helper", "pool.ts", { instanceMethods: [m("buildLease")] });

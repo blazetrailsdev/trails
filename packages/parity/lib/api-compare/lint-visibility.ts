@@ -21,8 +21,6 @@
  * method whose port is `private` or `protected`.
  *
  * Reads `ts-api.json` and `rails-api.json`; run `pnpm parity:api` first.
- *
- * Hard rules: no node:* imports, async fs only, no third-party runtime deps.
  */
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -35,9 +33,8 @@ import { OUTPUT_DIR } from "./config.js";
 import {
   ancestorsFor,
   indexEntities,
-  rubyPackages,
   type RubyEntity,
-  type RubyMethod,
+  type RubyPackage,
 } from "./entity-ancestors.js";
 import { unreadableArtifactMessage } from "./gate-regen.js";
 import { exceedances, staleMarks, tightened } from "./lint-ambiguous-parents.js";
@@ -72,13 +69,17 @@ type Seat = "instance" | "class";
 
 /** The Ruby methods one TS owner's seat can port, by Ruby name. */
 class Bucket {
-  readonly methods = new Map<string, { method: RubyMethod; rubyFile: string }[]>();
+  readonly methods = new Map<string, { method: MethodInfo; rubyFile: string }[]>();
 
-  add(chain: readonly { file: string; methods: readonly RubyMethod[] }[]): void {
+  /** A method `compared` leaves out still shadows its namesakes further along `chain`. */
+  add(
+    chain: readonly { file: string; methods: readonly MethodInfo[] }[],
+    compared: (method: MethodInfo, file: string) => boolean,
+  ): void {
     const seen = new Set<string>();
     for (const { file, methods } of chain) {
       for (const method of methods) {
-        if (seen.has(method.name)) continue;
+        if (seen.has(method.name) || !compared(method, file)) continue;
         const held = this.methods.get(method.name) ?? [];
         this.methods.set(method.name, [...held, { method, rubyFile: method.file ?? file }]);
       }
@@ -87,14 +88,14 @@ class Bucket {
   }
 
   /** TS spelling to the Ruby method it ports, where every one it can spell is `hidden` or none is. */
-  spellings(hidden: boolean): Map<string, { method: RubyMethod; rubyFile: string }> {
+  spellings(hidden: boolean): Map<string, { method: MethodInfo; rubyFile: string }> {
     const status = new Map<string, Visibility>();
     for (const [name, held] of this.methods) {
       const matches = held.every(({ method }) => (method.visibility !== "public") === hidden);
       status.set(name, matches ? "all-private" : "mixed");
     }
     const names = projectPrivateNames(status);
-    const out = new Map<string, { method: RubyMethod; rubyFile: string }>();
+    const out = new Map<string, { method: MethodInfo; rubyFile: string }>();
     for (const [name, held] of this.methods) {
       if (status.get(name) !== "all-private") continue;
       for (const spelling of rubyMethodToTs(name) ?? [])
@@ -131,7 +132,7 @@ export function visibilityRows(
   packages: readonly string[],
   hidden = true,
 ): VisibilityRow[] {
-  const rubyPkgs = rubyPackages(ruby);
+  const rubyPkgs = ruby.packages as unknown as Record<string, RubyPackage>;
   const entityByFqn = indexEntities(rubyPkgs);
   const out: VisibilityRow[] = [];
   for (const pkg of packages) {
@@ -143,55 +144,45 @@ export function visibilityRows(
       const key = `${file}\0${owner}\0${seat}`;
       return buckets.get(key) ?? buckets.set(key, new Bucket()).get(key)!;
     };
-    const compared = (methods: readonly RubyMethod[], file: string): RubyMethod[] =>
-      methods.filter(
-        (m) =>
-          m.notes !== "alias" &&
-          rubyMethodToTs(m.name) !== null &&
-          !isScopedSkip(m.name, m.file ?? file, pkg),
-      );
+    const compared = (m: MethodInfo, file: string): boolean =>
+      m.notes !== "alias" &&
+      rubyMethodToTs(m.name) !== null &&
+      !isScopedSkip(m.name, m.file ?? file, pkg);
     const chainOf = (entities: readonly RubyEntity[], host: RubyEntity, seat: Seat) =>
       entities.map((e) => ({
         file: e.file,
-        methods: compared(
-          seat === "class" && e === host
-            ? (e.classMethods ?? [])
-            : seat === "class"
-              ? [...(e.instanceMethods ?? []), ...(e.classMethods ?? [])]
-              : (e.instanceMethods ?? []),
-          e.file,
-        ),
+        methods: (seat === "class" && e === host ? e.classMethods : e.instanceMethods) ?? [],
       }));
     for (const [kind, entities] of [
       ["class", rubyPkg.classes ?? {}],
       ["module", rubyPkg.modules ?? {}],
     ] as const) {
       for (const host of Object.values(entities)) {
-        if (host.file === "" || isRubyOnlyClass(host.fqn)) continue;
+        if (!host.file || isRubyOnlyClass(host.fqn)) continue;
         const tsFile = rubyFileToTs(host.file, pkg);
         const name = host.fqn.split("::").at(-1)!;
         const { instance, klass } = ancestorsFor(host, entityByFqn);
         const own = entityByFqn.get(`${host.fqn}::ClassMethods`);
         const chains = {
           instance: chainOf(instance, host, "instance"),
-          class: chainOf(own && !klass.includes(own) ? [...klass, own] : klass, host, "class"),
+          class: chainOf(own ? [...new Set([host, own, ...klass])] : klass, host, "class"),
         };
         if (kind === "module") modules.add(`${tsFile}\0${name}`);
         for (const seat of ["instance", "class"] as const) {
-          bucket(tsFile, name, seat).add(chains[seat]);
-          bucket(tsFile, name, null).add(chains[seat]);
-          bucket(tsFile, "", null).add(chains[seat]);
+          const fill = (file: string, chain: Parameters<Bucket["add"]>[0]): void => {
+            for (const at of [
+              bucket(file, name, seat),
+              bucket(file, name, null),
+              bucket(file, "", null),
+            ])
+              at.add(chain, compared);
+          };
+          fill(tsFile, chains[seat]);
           const [{ methods }] = chains[seat];
           for (const file of new Set(methods.map((m) => m.file ?? host.file))) {
             const reopened = rubyFileToTs(file, pkg);
             if (reopened === tsFile) continue;
-            const there = [{ file, methods: methods.filter((m) => m.file === file) }];
-            for (const [owner, at] of [
-              [name, seat],
-              [name, null],
-              ["", null],
-            ] as const)
-              bucket(reopened, owner, at).add(there);
+            fill(reopened, [{ file, methods: methods.filter((m) => m.file === file) }]);
             if (kind === "module") modules.add(`${reopened}\0${name}`);
           }
         }

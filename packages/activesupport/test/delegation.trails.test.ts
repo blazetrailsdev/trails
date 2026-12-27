@@ -979,6 +979,33 @@ describe("delegate to an association reader, which answers a Promise", () => {
     expect(await new Page(null).title).toBeUndefined();
   });
 
+  it("rejects nothing where a nil target is read and never awaited", async () => {
+    delegate.call(Page.prototype, "title", { to: "leaf" });
+    const rejected = vi.fn();
+    process.on("unhandledRejection", rejected);
+    expect(typeof new Page(null).title).toBe("function");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    process.off("unhandledRejection", rejected);
+    expect(rejected).not.toHaveBeenCalled();
+  });
+
+  it("awaits a Promise in the middle of a dotted target", async () => {
+    class Library {
+      declare title: PromiseLike<string>;
+      shelf = Promise.resolve({ page: new Page() });
+    }
+    delegate.call(Library.prototype, "title", { to: "shelf.page.leaf" });
+    expect(await new Library().title).toBe("Welcome");
+  });
+
+  it("answers the method itself, uncalled, where it is awaited but not called", async () => {
+    delegate.call(Page.prototype, "greet", { to: "leaf" });
+    const page = new Page();
+    expect(await (await page.greet)("Ada")).toBe("Hello, Ada");
+    page.isLoaded = true;
+    expect((await page.greet)("Ada")).toBe("Hello, Ada");
+  });
+
   it("raises from a writer, which cannot wait for the target", () => {
     delegate.call(Page.prototype, "title=", "title", { to: "leaf" });
     const page = new Page();
@@ -995,9 +1022,7 @@ describe("delegate to an association reader, which answers a Promise", () => {
     delegate.call(Shelf.prototype, "greet", { to: "leaf" });
     class Reader {
       declare greet: (name: string) => Promise<string>;
-      get shelf(): Promise<Shelf> {
-        return Promise.resolve(new Shelf());
-      }
+      shelf = Promise.resolve(new Shelf());
     }
     Delegation.generate(Reader.prototype, ["greet"], { to: "shelf", as: Shelf });
     expect(await new Reader().greet("Ada")).toBe("Hello, Ada");
