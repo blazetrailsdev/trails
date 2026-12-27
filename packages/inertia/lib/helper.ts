@@ -66,7 +66,7 @@ export function inertiaPage(this: HelperHost): Page | undefined {
 /** @missingRailsCall dig — PERMANENT */
 export function inertiaMetaTags(
   this: HelperHost,
-  { defaultTitle = null }: { defaultTitle?: string | null } = {},
+  { defaultTitle = null }: { defaultTitle?: string | SafeBuffer | null } = {},
 ): SafeBuffer {
   const config = this.controller.inertiaConfiguration();
   const metaTagData = ((this.inertiaSsrHead() == null &&
@@ -140,7 +140,12 @@ export const Helper = {
   inertiaDevtoolsTag,
 };
 
-type HelperMethods = { [K in keyof typeof Helper]: OmitThisParameter<(typeof Helper)[K]> };
+type HelperMethods = {
+  [K in Exclude<keyof typeof Helper, "inertiaSsrHead">]: OmitThisParameter<(typeof Helper)[K]>;
+} & {
+  inertiaSsrHead(): SafeBuffer | null | undefined;
+  inertiaSsrHead(block: () => unknown): SafeBuffer | null | undefined | Promise<SafeBuffer | null>;
+};
 
 declare module "@blazetrails/actionpack" {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type

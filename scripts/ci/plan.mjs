@@ -80,6 +80,8 @@ export const WEBSITE_DEPS_RE = /^(packages|examples\/homepage)\//;
 export const CHAT_RE = /^examples\/chat\//;
 export const CHAT_DEPS_RE = /^(packages|examples\/chat)\//;
 export const GENERATORS_RE = /^(packages\/trailties\/|scripts\/generated-app-smoke\.sh$)/;
+export const GENERATED_APP_RE =
+  /^(packages\/(trailties|inertia|vite-trails)\/|scripts\/generated-app-(smoke\.sh|inertia\.mjs)$)/;
 export const COMPARISON_RE =
   /^(packages\/|examples\/chat\/|scripts\/(fixtures|schema)-compare\/|scripts\/generate-|vendor\/|parity\/|parity\.config\.ts$|docs\/ruby-ts-conventions\.md$)/;
 /** What the standalone parity job copies out and runs; the nightly adds the packages it packs. */
@@ -187,6 +189,7 @@ const GATE_NAMES = [
   "examples_affected",
   "chat_affected",
   "generators_affected",
+  "generated_app_affected",
   "parity_package_affected",
 ];
 
@@ -349,6 +352,7 @@ function scopedGates(changed, additive, manifests, packageGates, deps = false) {
   setGate("examples_affected", deps ? EXAMPLES_DEPS_RE : EXAMPLES_RE);
   setGate("chat_affected", deps ? CHAT_DEPS_RE : CHAT_RE);
   setGate("generators_affected", GENERATORS_RE);
+  setGate("generated_app_affected", GENERATED_APP_RE);
   setGate(
     "comparison_affected",
     COMPARISON_RE,
@@ -484,13 +488,13 @@ export const LANES = {
     },
   },
   "generated-app-tests": {
-    gate: "trailties_affected",
+    gate: "generated_app_affected",
     run: (c) =>
       c.label("run-vite-bundle") ||
       c.release ||
       weekly(c) ||
-      (nightly(c) && (c.is("trailties_affected") || c.ar)) ||
-      (c.pr && suitesOptIn(c) && !c.docs && c.is("generators_affected")),
+      (nightly(c) && (c.is("generated_app_affected") || c.is("trailties_affected") || c.ar)) ||
+      (c.pr && suitesOptIn(c) && !c.docs && c.is("generated_app_affected")),
     steps: { "vite-bundle": (c) => c.sweep || c.label("run-vite-bundle") || c.release },
   },
   quickstart: {

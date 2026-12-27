@@ -269,6 +269,7 @@ const ALL_ON = {
   examples_affected: "true",
   chat_affected: "true",
   generators_affected: "true",
+  generated_app_affected: "true",
   parity_package_affected: "true",
   thor_only: "false",
   actioncable_only: "false",
@@ -385,6 +386,21 @@ describe("plan: ci-plan-trailties-lanes", () => {
     expect(vite(EVENTS.schedule)).toBe(true);
     expect(vite({ ...READY_PR, labels: ["run-vite-bundle"] })).toBe(true);
     expect(vite(EVENTS.push)).toBe(false);
+  });
+
+  it.each([
+    "packages/inertia/lib/generators/inertia/install/install-generator.ts",
+    "packages/vite-trails/lib/tag-helpers.ts",
+    "packages/trailties/lib/generators/trails/app/templates/vite.config.ts.tt",
+    "scripts/generated-app-smoke.sh",
+    "scripts/generated-app-inertia.mjs",
+  ])("runs generated-app-tests on a ready PR and a nightly that change %s", (file) => {
+    const changes = gates({ files: [file], event: "pull_request", manifests: readManifests() });
+    expect(runs("generated-app-tests", changes)).toBe(true);
+    expect(runs("generated-app-tests", changes, DRAFT_PR)).toBe(false);
+    const nightly = { event: "schedule", schedule: NIGHTLY };
+    const since = gates({ files: [file], ...nightly, manifests: readManifests() });
+    expect(runs("generated-app-tests", since, nightly)).toBe(true);
   });
 
   it("runs each trailties database lane on a sweep or its label only", () => {

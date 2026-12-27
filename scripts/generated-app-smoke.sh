@@ -99,6 +99,7 @@ check_development() {
   [[ "$asset" == *"Vite"* ]]
   asset="$(curl -fsS "http://localhost:$DEV_PORT/icon.svg")"
   [[ "$asset" == *"<svg"* ]]
+  [ -z "${BROWSER_CHECK:-}" ] || node "$BROWSER_CHECK" "http://localhost:$DEV_PORT"
   kill -INT -- "-$DEV_SERVER"
   DEV_STATUS=0
   wait "$DEV_SERVER" || DEV_STATUS=$?
@@ -122,6 +123,16 @@ grep -q "Booting DevServer" "$WORK/in-process.log"
 [ "$DEV_STATUS" = 0 ]
 mv "$WORK/vite.config.ts" "$WORK/Procfile.dev" .
 mv "$WORK/dev" bin/dev
+
+pnpm add "@blazetrails/inertia@${TGZ[@blazetrails/inertia]}"
+sed -i 's|^import "@blazetrails/trailties/all";$|&\nimport "@blazetrails/inertia";|' config/application.ts
+grep -q '^import "@blazetrails/inertia";$' config/application.ts
+pnpm trails generate inertia:install --framework react --typescript --no-interactive --force
+pnpm trails generate inertia:scaffold Note body:string
+pnpm trails db:migrate
+pnpm trails build --no-check
+PORT="$DEV_PORT" BROWSER_CHECK="$ROOT/scripts/generated-app-inertia.mjs" \
+  check_development inertia bin/dev
 
 # RFC 0258: build, drop dev dependencies, boot from dist/ with type stripping off.
 pnpm trails solid-queue:install
