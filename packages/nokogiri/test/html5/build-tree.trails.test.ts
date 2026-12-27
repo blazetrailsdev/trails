@@ -69,6 +69,31 @@ describe("Gumbo build_tree", () => {
     expect(parsed.children.toA().map((n) => n.name)).toEqual(["comment"]);
   });
 
+  it("keeps the carriage return after a reference it could not read, in an attribute", () => {
+    for (const maxErrors of [0, 10]) {
+      const a = (value: string) =>
+        HTML5.fragment(`<b a=${value}>`, null, { maxErrors }).at("b")!.get("a");
+      expect(a("&\r\nx")).toBe("&\r");
+      expect(a('"&\r\nx"')).toBe("&\r\nx");
+      expect(a("&\rx")).toBe("&");
+      expect(a('"&\r\n\r\nx"')).toBe("&\r\n\nx");
+      for (const [reference, read] of [
+        ["&#", "&#\r"],
+        ["&#x", "&#x\r"],
+        ["&#X", "&#X\r"],
+        ["&amp", "&"],
+        ["&amp;", "&"],
+        ["&foo", "&foo"],
+        ["&#65", "A"],
+        ["&#x41;", "A"],
+      ]) {
+        expect(a(`"${reference}\r\nx"`)).toBe(`${read}\nx`);
+        expect(a(`'${reference}\r\nx'`)).toBe(`${read}\nx`);
+        expect(a(`${reference}\r\nx`)).toBe(read);
+      }
+    }
+  });
+
   it("numbers lines from the input, whether or not errors are recorded", () => {
     const html = "<!DOCTYPE html>\r\n<b\n>a\r<p>\n<pre>\n\nx</pre><table>\ny<tr></table><!--c-->";
     for (const maxErrors of [0, 10]) {
