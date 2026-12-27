@@ -393,10 +393,11 @@ export async function scaffoldMigrations(
   rubyFiles: Readonly<Record<string, RubyFile>>,
 ): Promise<Record<string, string>> {
   const { rubyRoot, levels } = app;
-  const missing = await missingMigrations(app, rubyFiles[DATABASE_YML]?.databases);
-  const written = missing.filter(
-    ({ rubyFile, level }) => !isLeftOut(rubyFile, levels, level, File.basename(rubyFile)),
-  );
+  const { databases } = rubyFiles[DATABASE_YML] ?? {};
+  const written = (await missingMigrations(app, databases)).filter(({ rubyFile }) => {
+    const level = schemaLevelOf(rubyFile, levels, databases);
+    return !isLeftOut(rubyFile, levels, level, File.basename(rubyFile));
+  });
   if (written.length === 0) return {};
   const sources = await Promise.all(
     written.map(async ({ rubyFile }) => {

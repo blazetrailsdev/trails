@@ -7,7 +7,7 @@ import { snakeToCamel } from "./conventions.js";
 import { DATABASE_YML, dumpDatabase, isSchemaFile } from "./databases.js";
 import { migrationsDatabase, schemaLevelOf, type Databases } from "./databases.js";
 import { ExtractCache } from "./extract-cache.js";
-import { globOf, isSurfaceDisabled, type Level } from "./levels.js";
+import { globOf, isSurfaceDisabled } from "./levels.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
 import { File, globFiles, loadActiveSupport } from "./sibling.js";
@@ -343,15 +343,15 @@ function pairedDatabase({ levels }: SchemaApp, name: string): string {
 }
 
 export function schemaTsFiles(app: SchemaApp, rubyFile: string, databases?: Databases): string[] {
-  const named = dumpDatabase(rubyFile, databases)?.name;
-  const stem = /^(?:(.+)_)?(?:schema\.rb|structure\.sql)$/.exec(File.basename(rubyFile))?.[1];
+  const { name: named, dumps = [] } = dumpDatabase(rubyFile, databases) ?? {};
+  const read = /^(?:(.+)_)?(?:schema\.rb|structure\.sql)$/.exec(File.basename(rubyFile));
+  const stem = read && (read[1] ?? "primary");
+  const mirrored = rubyFile.replace(/\.\w+$/, ".ts");
+  if (stem !== named && dumps.filter((f) => /\.rb$/.test(f)).length > 1) return [mirrored];
   const database = pairedDatabase(app, named ?? stem ?? "primary");
   const file = database === "primary" ? "schema.ts" : `${database}_schema.ts`;
   const isRenamed = named !== undefined && !Object.hasOwn(app.levels.schema.databases ?? {}, named);
-  return [
-    File.join(File.dirname(rubyFile), file),
-    ...(isRenamed ? [rubyFile.replace(/\.\w+$/, ".ts")] : []),
-  ];
+  return [File.join(File.dirname(rubyFile), file), ...(isRenamed ? [mirrored] : [])];
 }
 
 function migrationKey(file: string, databaseOf: (name: string) => string): string | undefined {
@@ -416,8 +416,7 @@ async function compareMigrations(app: SchemaApp, files: readonly string[], datab
     port.delete(key);
     const status = tsFile === null ? "missing" : "matched";
     const item: ItemResult = { name: File.basename(rubyFile), line: 1, kind: "migration", status };
-    const level = schemaLevelOf(rubyFile, app.levels, databases);
-    return { rubyFile, tsFile, surface: "schema", level, items: [item], extra: [] };
+    return { rubyFile, tsFile, surface: "schema", items: [item], extra: [] };
   });
   return { results, extra: [...port.values()] };
 }
@@ -425,13 +424,12 @@ async function compareMigrations(app: SchemaApp, files: readonly string[], datab
 export async function missingMigrations(
   app: SchemaApp,
   databases?: Databases,
-): Promise<{ rubyFile: string; tsFile: string; level: Level }[]> {
+): Promise<{ rubyFile: string; tsFile: string }[]> {
   if (app.levels.schema.migrations === false) return [];
   const files = await schemaFiles(app, databases);
   const { results } = await compareMigrations(app, files, databases);
-  return results.flatMap(({ rubyFile, tsFile, level }) =>
-    tsFile === null ? [{ rubyFile, tsFile: migrationTsFile(app, rubyFile), level: level! }] : [],
-  );
+  const missing = results.filter(({ tsFile }) => tsFile === null);
+  return missing.map(({ rubyFile }) => ({ rubyFile, tsFile: migrationTsFile(app, rubyFile) }));
 }
 
 async function compareDump(
@@ -446,7 +444,6 @@ async function compareDump(
     tsFiles.map((f) => File.isFileAsync(File.join(app.tsRoot, f))),
   );
   const tsFile = tsFiles.find((_, i) => isPresent[i]) ?? tsFiles[0];
-  const level = schemaLevelOf(rubyFile, app.levels, databases);
   const surface = "schema";
   const isDisabled = isSurfaceDisabled(surface, app.levels);
   const schemaVersion = schema.schemaVersion ?? (await lockedRailsVersion(app.rubyRoot));
@@ -472,7 +469,7 @@ async function compareDump(
     schemaItems({ ...schema, schemaVersion }, inflector),
     port ? schemaItems(port, inflector) : [],
   );
-  return { rubyFile, tsFile: port && tsFile, surface, level, ...compared };
+  return { rubyFile, tsFile: port && tsFile, surface, ...compared };
 }
 
 export async function compareSchema(
@@ -483,7 +480,6 @@ export async function compareSchema(
   const surface = "schema";
   const isDisabled = isSurfaceDisabled(surface, app.levels);
   const { databases } = rubyFiles[DATABASE_YML] ?? {};
-  const levelFor = (file: string) => schemaLevelOf(file, app.levels, databases);
   const results: FileResult[] = [];
   for (const [rubyFile, { schema }] of Object.entries(rubyFiles)) {
     if (schema === undefined) continue;
@@ -494,8 +490,7 @@ export async function compareSchema(
         throw new ParityError(`${rubyFile} has no ActiveRecord::Schema.define block`);
       }
       const item: ItemResult = { name: "ActiveRecord::Schema.define", line: 1, status: "missing" };
-      const level = levelFor(rubyFile);
-      results.push({ rubyFile, tsFile: null, surface, level, items: [item], extra: [] });
+      results.push({ rubyFile, tsFile: null, surface, items: [item], extra: [] });
     }
   }
   const { migrations = true } = app.levels.schema;
@@ -504,8 +499,7 @@ export async function compareSchema(
   for (const rubyFile of files.filter((f) => /\.sql$/.test(f) && isDump(f))) {
     if (Object.hasOwn(rubyFiles, rubyFile.replace(/structure\.sql$/, "schema.rb"))) continue;
     const unsupported = `schema surface unsupported (${File.basename(rubyFile)})`;
-    const level = levelFor(rubyFile);
-    results.push({ rubyFile, tsFile: null, surface, level, items: [], extra: [], unsupported });
+    results.push({ rubyFile, tsFile: null, surface, items: [], extra: [], unsupported });
   }
   const compared = migrations
     ? await compareMigrations(app, files, databases)
@@ -520,7 +514,10 @@ export async function compareSchema(
       results.push({ rubyFile: "db/schema.rb", tsFile: null, surface, items: [], extra });
     }
   }
-  const yml = { rubyFile: DATABASE_YML, tsFile: null, surface, level: surface } as const;
-  const unread = (databases?.problems ?? []).map((p) => ({ ...yml, unsupported: p }));
-  return [...results, ...compared.results, ...unread.map((u) => ({ ...u, items: [], extra: [] }))];
+  const yml: FileResult = { rubyFile: DATABASE_YML, tsFile: null, surface, items: [], extra: [] };
+  const unread = (databases?.problems ?? []).map((unsupported) => ({ ...yml, unsupported }));
+  return [...results, ...compared.results, ...unread].map((result) => {
+    const level = schemaLevelOf(result.rubyFile, app.levels, databases);
+    return { ...result, level };
+  });
 }

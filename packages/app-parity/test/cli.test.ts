@@ -487,6 +487,10 @@ production:
 <% if ENV["DUMP"] %>
     schema_dump: false
 <% end %>
+<% if ENV["QUEUE"] %>
+  queue:
+    adapter: sqlite3
+<% end %>
   <%= ENV["NAME"] %>:
     adapter: sqlite3
 staging:
@@ -496,25 +500,36 @@ staging:
       "rails/db/schema.rb": RAILS_DUMP,
       "rails/db/hub_schema.rb": RAILS_DUMP,
       "rails/db/hub_migrate/1_create_hubs.rb": "",
+      "rails/db/queue_schema.rb": RAILS_DUMP,
       "port/db/schema.ts": PORT_DUMP,
     };
     await withApp(files, {}, async (app, dir) => {
       await main(app, ["--level", "schema"]);
       const hub = "ERB decides migrations_paths of hub (config/database.yml:5)";
       const dump = "ERB decides schema_dump of hub (config/database.yml:7)";
-      const name = "ERB decides the name of a database (config/database.yml:9)";
+      const queue = "ERB decides whether there is a database queue (config/database.yml:10)";
+      const name = "ERB decides the name of a database (config/database.yml:13)";
       expect(lines.splice(0)).toEqual([
-        `app schema: 1/1 (100.0%), 1/1 files ported, 0 excluded, ${hub}, ${dump}, ${name}`,
+        `app schema: 1/1 (100.0%), 1/1 files ported, 0 excluded, ${hub}, ${dump}, ${queue}, ${name}`,
         "  db/schema.rb → db/schema.ts: 1/1",
       ]);
       await write(dir, { "rails/config/environments/staging.rb": "", [yml]: `${files[yml]} - x` });
       await main(app, ["--level", "schema"]);
       expect(lines[0]).toMatch(
-        /^app schema: 1\/3 .*, config\/database.yml cannot be read: .* at line \d+ column \d+$/,
+        /^app schema: 1\/4 .*, config\/database.yml cannot be read: .* at line \d+ column \d+$/,
       );
+      await write(dir, { [yml]: "production:\n  hub:\n    database_tasks: no\n" });
+      expect(await compareSchema(app, await extractRuby(app))).toMatchObject([
+        { extra: ["db/schema.ts"], items: [] },
+      ]);
+      await write(dir, { [yml]: "<%= YAML.dump(databases) %>\n" });
+      expect((await extractRuby(app))["config/database.yml"].databases).toEqual({
+        configs: null,
+        problems: ["config/database.yml names no environment, so databases are read by file name"],
+      });
       await write(dir, files);
       expect((await extractRuby(app))["config/database.yml"].databases!.problems.at(-1)).toBe(
-        "ERB decides schema_dump of primary (config/database.yml:13)",
+        "ERB decides schema_dump of primary (config/database.yml:17)",
       );
     });
   });

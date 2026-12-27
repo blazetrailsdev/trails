@@ -166,11 +166,18 @@ const DATABASES = {
     migrations_paths: db/stats_migrate
   hub:
     migrations_paths: db/hub
+test:
+  primary:
+    adapter: postgresql
+  stats:
+    schema_dump: runs.rb
+    migrations_paths: db/stats_migrate
 `,
   "rails/db/stats_schema.rb": `ActiveRecord::Schema[8.0].define(version: 1) do
   create_table "runs", force: :cascade
 end
 `,
+  "rails/db/runs.rb": "ActiveRecord::Schema[8.0].define(version: 2) do\nend\n",
   "rails/db/hub_schema.rb": "ActiveRecord::Schema[8.0].define(version: 1) do\nend\n",
   "rails/db/migrate/20240101000000_create_books.rb": `class CreateBooks < ActiveRecord::Migration[7.1]
   disable_ddl_transaction!
@@ -185,6 +192,8 @@ end
     change_table :books, bulk: true do |t|
       t.rename :title, :name
       t.remove :subtitle, type: :string
+      t.change_default :settings, { "dark_mode" => true }
+      t.remove_exclusion_constraint name: "overlap"
     end
     add_index :books, %i[ name author_id ], unique: true, order: { name: :desc }, algorithm: :concurrently
     execute <<~SQL
@@ -198,6 +207,8 @@ end
     remove_foreign_key :books, column: :author_id
     remove_column :books, :name, :string, null: false, default: ""
     change_column_default :books, :name, from: nil, to: "x"
+    change_column_default :books, :settings, from: {}, to: { "dark_mode" => true }
+    rename_enum_value :mood, from: "sad", to: "blue"
     drop_table :books, if_exists: true
   end
 end
@@ -291,6 +302,7 @@ describe.runIf(hasRuby)("trails-parity scaffold", () => {
     expect((await readdir(path.join(dir, "port/db"))).sort()).toEqual([
       "hub_schema.ts",
       "migrate",
+      "runs.ts",
       "schema.ts",
       "statsSync-migrate",
       "statsSync_schema.ts",
@@ -338,6 +350,8 @@ export class CreateBooks extends Migration.get(7.1)<PostgreSQLAdapter> {
     await this.changeTable("books", { bulk: true }, async (t) => {
       await t.rename("title", "name");
       await t.remove("subtitle", { type: "string" });
+      await t.changeDefault("settings", { dark_mode: true });
+      await t.removeExclusionConstraint(undefined, { name: "overlap" });
     });
     await this.addIndex("books", ["name", "author_id"], { unique: true, order: { name: "desc" }, algorithm: "concurrently" });
     await this.execute("UPDATE books\\n  SET name = ''\\n");
@@ -348,6 +362,8 @@ export class CreateBooks extends Migration.get(7.1)<PostgreSQLAdapter> {
     await this.removeForeignKey("books", undefined, { column: "author_id" });
     await this.removeColumn("books", "name", "string", { null: false, default: "" });
     await this.changeColumnDefault("books", "name", { from: null, to: "x" });
+    await this.changeColumnDefault("books", "settings", { from: {}, to: { dark_mode: true } });
+    await this.renameEnumValue("mood", { from: "sad", to: "blue" });
     await this.dropTable("books", { ifExists: true });
   }
 }

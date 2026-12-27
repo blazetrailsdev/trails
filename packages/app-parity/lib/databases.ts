@@ -30,24 +30,38 @@ const isWithin = (path: string, file: string): boolean => plain(file).startsWith
 
 export async function mergeDatabases(
   rubyRoot: string,
-  environments: Record<string, DatabaseRow[]> | string,
+  environments: Record<string, DatabaseRow[]> | string | undefined,
   { databases = {} }: ResolvedLevels["schema"],
-): Promise<Databases> {
+): Promise<Databases | undefined> {
+  if (environments === undefined) return undefined;
   if (typeof environments === "string") {
     return { configs: null, problems: [`${DATABASE_YML} cannot be read: ${environments}`] };
   }
   const found = await globFiles(rubyRoot, "config/environments/*.rb");
   const names = new Set([...ENVIRONMENTS, ...found.map((file) => File.basename(file, ".rb"))]);
-  const rows = Object.entries(environments).flatMap(([name, own]) => (names.has(name) ? own : []));
+  const read = Object.entries(environments).filter(([name]) => names.has(name));
+  const problem = `${DATABASE_YML} names no environment, so databases are read by file name`;
+  if (read.length === 0) return { configs: null, problems: [problem] };
   const merged = new Map<string, Database>();
   const problems = new Set<string>();
-  for (const { name, primary, migrationsPaths, dumps, erb } of rows) {
-    for (const [key, line] of Object.entries(erb)) {
-      const decided = key === "name" ? "the name of a database" : `${key} of ${name}`;
+  const rows = read
+    .flatMap(([, own]) => own)
+    .map((row) => {
+      const isPrimary = row.primary && !Object.hasOwn(databases, row.name);
+      return { ...row, key: isPrimary ? "primary" : row.name };
+    });
+  const isCertain = (key: string) => rows.some((r) => r.key === key && !("database" in r.erb));
+  for (const { name, key, migrationsPaths, dumps, erb } of rows) {
+    for (const [decidedKey, line] of Object.entries(erb)) {
+      if (decidedKey === "database" && isCertain(key)) continue;
+      const whole = {
+        name: "the name of a database",
+        database: `whether there is a database ${name}`,
+      };
+      const decided = whole[decidedKey as "name" | "database"] ?? `${decidedKey} of ${name}`;
       problems.add(`ERB decides ${decided} (${DATABASE_YML}:${line})`);
     }
-    if (Object.hasOwn(erb, "name")) continue;
-    const key = primary && !Object.hasOwn(databases, name) ? "primary" : name;
+    if ("name" in erb || "database" in erb) continue;
     const known = merged.get(key);
     merged.set(key, {
       name: key,
@@ -55,7 +69,7 @@ export async function mergeDatabases(
       dumps: [...new Set([...(known?.dumps ?? []), ...dumps])],
     });
   }
-  return { configs: rows.length > 0 ? [...merged.values()] : null, problems: [...problems] };
+  return { configs: [...merged.values()], problems: [...problems] };
 }
 
 export function migrationsDatabase(file: string, databases?: Databases): Database | undefined {
@@ -80,5 +94,5 @@ export function isSchemaFile(file: string, levels: ResolvedLevels, databases?: D
 
 export function schemaLevelOf(file: string, levels: ResolvedLevels, databases?: Databases): Level {
   const isNamed = migrationsDatabase(file, databases) ?? dumpDatabase(file, databases);
-  return isNamed ? "schema" : levelOf(file, levels);
+  return isNamed || file === DATABASE_YML ? "schema" : levelOf(file, levels);
 }

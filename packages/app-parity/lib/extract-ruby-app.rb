@@ -479,8 +479,7 @@ class MigrationVisitor < SchemaVisitor
 
     line = node.location.start_line
     version = version_of(node.superclass)
-    @migration = { name: node.constant_path.slice, version:, line:, bodies: {} }
-    @migration[:unread] = line unless version
+    @migration = { name: node.constant_path.slice, version:, bodies: {}, unread: version ? nil : line }.compact
     children = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body].compact
     @helpers = children.grep(Prism::DefNode).map(&:name) - BODIES
     children.each { |child| read_child(child, child.location.start_line) }
@@ -527,6 +526,7 @@ class DatabaseReader
 
   def initialize(source)
     @anchors = {}
+    @optional = {}.compare_by_identity
     @conditional = []
     @source = without_erb(source)
   end
@@ -579,7 +579,10 @@ class DatabaseReader
     node.children.each_slice(2).with_object({}) do |(key, child), hash|
       name = scalar(key) if key.is_a?(Psych::Nodes::Scalar)
       value = read(child)
-      next hash[name.is_a?(Erb) ? name : name.to_s] = value unless name == "<<"
+      if name != "<<"
+        @optional[value = value.dup] = key.start_line + 1 if value.is_a?(Hash) && conditional?(key)
+        next hash[name.is_a?(Erb) ? name : name.to_s] = value
+      end
 
       [value].flatten.grep(Hash).reverse_each do |merged|
         merged = merged.transform_values { |v| v.is_a?(Hash) ? v : Erb.new(child.start_line + 1) } if conditional?(child)
@@ -600,17 +603,22 @@ class DatabaseReader
         else
           { "primary" => (tiered?(shared) ? {} : shared).merge(settings.is_a?(Hash) ? settings : {}) }
         end
-      rows = databases.map.with_index { |(name, own), i| database(name, own, name == "primary" || i.zero?) }
+      own = tiered?(settings) ? settings : { "primary" => settings }
+      rows = databases.map.with_index do |(name, config), i|
+        database(name, config, name == "primary" || i.zero?, @optional[own[name]])
+      end
       [environment.is_a?(Erb) ? "" : environment, rows.compact]
     end
   end
 
-  def database(name, config, primary)
+  def database(name, config, primary, optional)
     return { name: "", primary:, migrationsPaths: [], dumps: [], erb: { name: name.line } } if name.is_a?(Erb)
 
     erb = config.slice(*KEYS).select { |_, value| value.is_a?(Erb) }.transform_values(&:line)
     config = config.except(*erb.keys)
     return if config["replica"] || !config.fetch("database_tasks", true)
+
+    return { name:, primary:, migrationsPaths: [], dumps: [], erb: { **erb, database: optional } } if optional
 
     paths = erb.key?("migrations_paths") ? [] : Array(config["migrations_paths"] || "db/migrate")
     dumps = erb.key?("schema_dump") ? [] : dumps(name, config, primary)

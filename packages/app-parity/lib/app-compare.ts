@@ -394,11 +394,8 @@ export async function extractRuby(
   };
   const configured = await globFiles(rubyRoot, DATABASE_YML);
   const config = await read("databases", configured, () => "databases");
-  const environments = config[DATABASE_YML]?.environments;
-  const databases =
-    environments === undefined
-      ? undefined
-      : await mergeDatabases(rubyRoot, environments, levels.schema);
+  const { environments } = config[DATABASE_YML] ?? {};
+  const databases = await mergeDatabases(rubyRoot, environments, levels.schema);
   const globs = [RUBY_GLOB, ...configuredGlobs(levels).map(({ glob }) => globOf(glob))];
   const found = await Promise.all(globs.map((glob) => globFiles(rubyRoot, glob)));
   const named = (databases?.configs ?? []).flatMap((database) => database.dumps);

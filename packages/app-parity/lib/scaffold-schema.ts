@@ -7,13 +7,10 @@ import { File } from "./sibling.js";
 export interface RubyMigration {
   name: string;
   version: string | null;
-  line: number;
-  bodies: Partial<Record<Direction, { line: number; statements: SchemaStatement[] }>>;
+  bodies: Record<string, { line: number; statements: SchemaStatement[] }>;
   unread?: number;
   disableDdlTransaction?: boolean;
 }
-
-type Direction = "change" | "up" | "down";
 
 const ADAPTERS: readonly (readonly [gem: string, name: string, path: string])[] = [
   ["pg", "PostgreSQLAdapter", "postgresql-adapter"],
@@ -67,7 +64,8 @@ function renderStatement(
   }
   const name = snakeToCamel(call);
   const last = args.at(-1);
-  const read = isOptions(last) ? [...args.slice(0, -1), camelizeKeys(last)] : args;
+  const isOptionHash = isOptions(last) && !/^change(Column)?(Default|Null)$/.test(name);
+  const read = isOptionHash ? [...args.slice(0, -1), camelizeKeys(last)] : args;
   const required = /\bt$/.test(receiver) ? 0 : 1;
   if (OPTIONAL_POSITIONAL.test(name) && args.length === required + 1 && isOptions(last)) {
     read.splice(required, 0, undefined);
@@ -90,14 +88,14 @@ function adapterFor(gems: Lockfile["gems"]): { adapter?: string; type: string } 
 }
 
 const MIGRATION_CALL =
-  /^((add|remove)_(columns?|index|reference|belongs_to|foreign_key|(check|exclusion|unique)_constraint|timestamps)|(create|drop)_(table|join_table|enum)|rename_(column|table|index|schema)|change_(table|column|column_default|column_null|column_comment|table_comment)|(enable|disable)_extension|create_(virtual_table|schema)|add_enum_value|validate_(foreign_key|check_constraint)|execute)$/;
+  /^((add|remove)_(columns?|index|reference|belongs_to|foreign_key|(check|exclusion|unique)_constraint|timestamps)|(create|drop)_(table|join_table|enum)|rename_(column|table|index|schema|enum_value)|change_(table|column|column_default|column_null|column_comment|table_comment)|(enable|disable)_extension|create_(virtual_table|schema)|add_enum_value|validate_(foreign_key|check_constraint)|execute)$/;
 
 const TABLE_CALL =
-  /^(string|text|integer|bigint|float|decimal|numeric|boolean|date|time|datetime|timestamp|binary|blob|json|virtual|column|index|references|belongs_to|timestamps|foreign_key|check_constraint|primary_key|rename|change|change_default|change_null|remove|remove_(index|references|belongs_to|timestamps|foreign_key|check_constraint))$/;
+  /^(string|text|integer|bigint|float|decimal|numeric|boolean|date|time|datetime|timestamp|binary|blob|json|virtual|column|index|references|belongs_to|timestamps|foreign_key|check_constraint|primary_key|rename|rename_index|change|change_default|change_null|remove|remove_(index|references|belongs_to|timestamps|foreign_key|check_constraint))$/;
 
 const ADAPTER_CALL: Readonly<Record<string, RegExp>> = {
   PostgreSQLAdapter:
-    /^(bigserial|bit|bit_varying|cidr|citext|daterange|hstore|inet|interval|int4range|int8range|jsonb|ltree|macaddr|money|numrange|oid|point|line|lseg|box|path|polygon|circle|serial|tsrange|tstzrange|tsvector|uuid|xml|timestamptz|enum|(exclusion|unique)_constraint)$/,
+    /^(bigserial|bit|bit_varying|cidr|citext|daterange|hstore|inet|interval|int4range|int8range|jsonb|ltree|macaddr|money|numrange|oid|point|line|lseg|box|path|polygon|circle|serial|tsrange|tstzrange|tsvector|uuid|xml|timestamptz|enum|(remove_)?(exclusion|unique)_constraint|validate_(check_)?constraint)$/,
   Mysql2Adapter:
     /^(tinyblob|mediumblob|longblob|tinytext|mediumtext|longtext|unsigned_(integer|bigint))$/,
 };

@@ -118,8 +118,8 @@ pnpm trails-parity scaffold
 - The port's dump of each database (`db/schema.ts`, `db/queue_schema.ts`) is written from
   the Rails one.
 - Each migration the port has no version of is written at the path the `schema` level pairs
-  with it. A `change`, `up` or `down` that only calls schema methods and `execute` with
-  literal arguments is translated. Any other throws `NotImplementedError`, as a method does.
+  with it. A `change`, `up` or `down` that only calls `execute` and the schema methods
+  trails declares, with literal arguments, is translated. Any other throws `NotImplementedError`, as a method does.
   `config/` is not written.
 - Each Minitest file becomes a file of `it.todo` titles, which the report counts as
   skipped.
@@ -329,7 +329,9 @@ taken from the environments of that file instead of from file names. Replicas,
 any name is paired with the port's directory of the same path or database. A dump or
 migration that no database there names is not counted, unless a glob you add to
 `levels.schema.paths` matches it. The file's ERB is not run: where it decides one of these
-keys, the `schema` line says so, and what that key would name is not counted.
+keys, or whether a database exists, the `schema` line says so, and what that would name is
+not counted. A file that names no environment without its ERB is reported, and the app is
+read by file name.
 
 Dumps and migrations that only the port has are listed with `+`. Of a dump, its items are the schema version
 and each table, column, index, foreign key, extension and other statement. One
