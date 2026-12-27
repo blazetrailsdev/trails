@@ -542,8 +542,6 @@ class ConfigVisitor < Prism::Visitor
   end
 end
 
-# Reads a routes file as the calls its `draw` blocks make, which routes.ts
-# replays. A file that `draw(:name)` names has no such block, so is read whole.
 class RoutesVisitor < Prism::Visitor
   def extracted = { methods: [], tests: [], routes: @routes }
 

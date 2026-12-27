@@ -4481,10 +4481,8 @@ export function ownerLacksPort(
 ): boolean {
   const isNamed = (list: readonly MethodInfo[]) => list.some((m) => tsNames.includes(m.name));
   const members = (e: ClassInfo) => [...e.instanceMethods, ...e.classMethods];
-  if (tsNames.includes("constructor") || isNamed(functions)) return false;
-  if (entities.some((e) => (e.synthesizedMixin || e.objectLiteral) && isNamed(members(e)))) {
-    return false;
-  }
+  const mixins = entities.filter((e) => e.synthesizedMixin || e.objectLiteral).flatMap(members);
+  if (tsNames.includes("constructor") || isNamed([...functions, ...mixins])) return false;
   const lacks = (name: string, seen: readonly string[]): boolean => {
     if (seen.includes(name)) return true;
     const own = entities.filter((e) => e.name === name);
@@ -7224,12 +7222,9 @@ function compareUnder(
         );
         if (owners.length < 2 || missed.has(key)) continue;
         for (const rubyModule of owners) {
-          const tsNames =
-            tsMirrorNames ??
-            rubyMethodToTsForFqn(rubyModule, rubyName, undefined, pkg, conventions) ??
-            [];
+          const names = rubyMethodToTsForFqn(rubyModule, rubyName, undefined, pkg, conventions);
           const functions = tsPkg?.fileFunctions?.[expectedTs];
-          if (ownerLacksPort(rubyModule, tsNames, entities, functions)) {
+          if (ownerLacksPort(rubyModule, tsMirrorNames ?? names ?? [], entities, functions)) {
             unportedOwners.push({ level, rubyName, rubyModule });
           }
         }

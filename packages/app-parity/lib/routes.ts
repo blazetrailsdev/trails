@@ -53,7 +53,8 @@ const ROUTES_TS = "config/routes.ts";
 const VERBS = /^(get|post|put|patch|delete|options|connect|match)$/;
 const NESTING = /^(collection|member|new|nested|shallow)$/;
 const CAMELIZED = /^(shallow_path|shallow_prefix|path_names)$/;
-const OPAQUE = /^(to|constraints|defaults|internal)$/;
+const OPAQUE = /^(constraints|defaults|internal)$/;
+const RACK_APP = /^(->|lambda\b|proc\b|(::)?[A-Z]\w*[a-z])/;
 const rackApp = () => [404, {}, []];
 
 function routeSet(RouteSet: { newWithConfig(config: object): RouteSet }, apiOnly: boolean) {
@@ -121,9 +122,11 @@ function drawRuby(
             const verbs = [read(value)].flat().map((v) => String(v).toUpperCase());
             return [name, verbs.includes("ALL") ? ":all" : verbs];
           }
-          const isAction = isString && value !== null && typeof value === "object";
-          if (isAction && "sym" in value) return [pathOf(name), `:${value.sym}`];
-          const known = code ?? (isString || OPAQUE.test(name) ? rackApp : undefined);
+          const isObject = value !== null && typeof value === "object";
+          if (isString && isObject && "sym" in value) return [pathOf(name), `:${value.sym}`];
+          const isApp = isObject && "code" in value && RACK_APP.test(value.code);
+          const isKnown = OPAQUE.test(name) || (isApp && (isString || name === "to"));
+          const known = code ?? (isKnown ? rackApp : undefined);
           const spelled = CAMELIZED.test(name) ? snakeToCamel(name) : name;
           return [isString ? pathOf(name) : spelled, read(value, known)];
         }),
@@ -249,7 +252,7 @@ function matchRows(ruby: readonly Row[], port: readonly Row[]): Map<Row, Row> {
 }
 
 export async function compareRoutes(
-  { tsRoot }: Pick<App, "tsRoot">,
+  { tsRoot, levels }: Pick<App, "tsRoot" | "levels">,
   rubyFiles: Readonly<Record<string, RubyFile>>,
 ): Promise<FileResult[]> {
   const files = Object.fromEntries(
@@ -269,19 +272,17 @@ export async function compareRoutes(
     const unsupported = failed("reading routes needs @blazetrails/actionpack in the port", error);
     return [{ ...resultOf(main, null, []), unsupported }];
   }
-  const settings = rubyFiles["config/application.rb"]?.settings;
-  const isApiOnly = settings?.some((s) => s.name === "api_only" && s.value === true) ?? false;
-  const rails = routeSet(RouteSet, isApiOnly);
+  const isTrue = (settings: { name: string; value?: unknown }[], name: string): boolean =>
+    settings.some((s) => s.name === name && s.value === true);
+  const settings = rubyFiles["config/application.rb"]?.settings ?? [];
+  const rails = routeSet(RouteSet, isTrue(settings, "api_only"));
   const { sites, unread } = drawRuby(rails.set, rails.rows, files);
   const application = File.join(tsRoot, "config/application.ts");
   const source = (await File.isFileAsync(application)) ? await File.readAsync(application) : "";
-  const port = routeSet(
-    RouteSet,
-    tsSettings(source, application).some((s) => s.name === "apiOnly" && s.value === true),
-  );
+  const port = routeSet(RouteSet, isTrue(tsSettings(source, application), "apiOnly"));
   const isPorted = await File.isFileAsync(File.join(tsRoot, ROUTES_TS));
   let unsupported: string | undefined;
-  if (isPorted) {
+  if (isPorted && !levels.routes.disabled) {
     await drawPort(tsRoot, port.set).catch((error: unknown) => {
       unsupported = failed(`${ROUTES_TS} cannot be loaded`, error);
     });

@@ -743,6 +743,7 @@ end
   resolve("Basket") { [:basket] }
   PAGES.each { |page| get page, to: "pages#show" }
   devise_for :users
+  get "help", to: HELP
   get "gone", to: "a#gone"
 end
 `,
@@ -776,16 +777,20 @@ Trails.application.routes().draw(function () {
     await withApp(files, { routes: { exclude } }, async (app) => {
       await main(app, ["--level", "routes"]);
       expect(lines).toEqual([
-        "app routes: 12/16 (75.0%), 2/2 files ported, 2 of the rest unresolved, 1 named differently, 1 excluded",
+        "app routes: 12/17 (70.6%), 2/2 files ported, 3 of the rest unresolved, 1 named differently, 1 excluded",
         "  exclusion GET /never matches no item of this level",
-        "  config/routes.rb → config/routes.ts: 11/15, 1 excluded",
+        "  config/routes.rb → config/routes.ts: 11/16, 1 excluded",
         "      - GET (/:locale)/join/:join_code(.:format) joins#new (config/routes.rb:9) [joins#new → joins#create] [name: join → enter]",
-        "      - GET /gone(.:format) a#gone (config/routes.rb:17) [excluded: retired]",
+        "      - GET /gone(.:format) a#gone (config/routes.rb:18) [excluded: retired]",
         '      - PAGES.each { |page| get page, to: "pages#show" } (config/routes.rb:15) [it is not a routing call] [unresolved]',
         "      - devise_for :users (config/routes.rb:16) [trails-parity cannot expand it] [unresolved]",
+        '      - get "help", to: HELP (config/routes.rb:17) [HELP is not a literal] [unresolved]',
         "      - GET /extra(.:format) a#extra (config/routes.rb:1) [only in config/routes.ts]",
         "  config/routes/pens.rb → config/routes.ts: 1/1",
       ]);
+      await writeFile(path.join(app.tsRoot, "config/routes.ts"), "globalThis.isDrawn = true;");
+      await main({ ...app, levels: resolveLevels({ routes: { disabled: { reason: "x" } } }) }, []);
+      expect(globalThis).not.toHaveProperty("isDrawn");
     });
   });
 

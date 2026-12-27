@@ -34,8 +34,8 @@ const BOOT_INCLUDES: Readonly<Record<string, readonly string[]>> = {
 
 /**
  * Rails' methods, each with its `file:line` and whether trails has ported it, which the comparison
- * knows per file, seat and name, and per owner where the TS file shows it. `skipped` is a name it skips. `BOOT_INCLUDES` is what a class body
- * does not show: vendor/rails/v8.1.4.1/activestorage/lib/active_storage/engine.rb:176,
+ * knows per file, seat and name, and per owner where the TS file
+ * shows it. `skipped` is a name it skips. `BOOT_INCLUDES` is what a class body does not show: vendor/rails/v8.1.4.1/activestorage/lib/active_storage/engine.rb:176,
  * vendor/rails/v8.1.4.1/actiontext/lib/action_text/engine.rb:31 and :63,
  * vendor/rails/v8.1.4.1/actionpack/lib/abstract_controller/railties/routes_helpers.rb:18 and
  * vendor/rails/v8.1.4.1/actionpack/lib/action_dispatch/testing/integration.rb:443.
