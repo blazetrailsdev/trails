@@ -7,6 +7,14 @@ export const SUBLEVELS = ["jobs", "mailers", "channels"] as const;
 
 export type Sublevel = (typeof SUBLEVELS)[number];
 
+export const TEST_FRAMEWORKS = ["auto", "minitest", "rspec"] as const;
+
+export type TestFramework = (typeof TEST_FRAMEWORKS)[number];
+
+export const NAME_JOINS = ["nested", "leaf"] as const;
+
+export type NameJoin = (typeof NAME_JOINS)[number];
+
 export interface LevelRegistry {
   schema: { databases?: Readonly<Record<string, string>>; migrations?: boolean };
   models: { macros?: Readonly<Record<string, readonly string[]>> };
@@ -16,7 +24,7 @@ export interface LevelRegistry {
   jobs: { readonly [S in Sublevel]?: { disabled?: Disabled } };
   gems: NoKeys;
   config: NoKeys;
-  tests: NoKeys;
+  tests: { framework?: TestFramework; nameJoin?: NameJoin };
   other: NoKeys;
 }
 
@@ -44,7 +52,7 @@ export const LEVEL_TABLE: LevelTable = {
     paths: ["config/application.rb", "config/environments/**", "config/initializers/**"],
     keys: [],
   },
-  tests: { paths: ["test/**", "spec/**"], keys: [] },
+  tests: { paths: ["test/**", "spec/**"], keys: ["framework", "nameJoin"] },
   other: { paths: [], keys: [] },
 };
 
@@ -147,6 +155,13 @@ function checkLevel(at: string, level: Level, config: LevelsConfig[Level]): void
   const { databases = {}, migrations = true, macros = {} } = config as Record<string, unknown>;
   if (!(isObject(databases) && Object.entries(databases).flat().every(isWord))) {
     throw new ParityError(`${at}.databases must map a database to its schema file stem`);
+  }
+  const { framework = "auto", nameJoin = "nested" } = config as Record<string, unknown>;
+  if (!TEST_FRAMEWORKS.some((f) => f === framework)) {
+    throw new ParityError(`${at}.framework must be one of ${TEST_FRAMEWORKS.join(", ")}`);
+  }
+  if (!NAME_JOINS.some((j) => j === nameJoin)) {
+    throw new ParityError(`${at}.nameJoin must be one of ${NAME_JOINS.join(", ")}`);
   }
   if (typeof migrations !== "boolean") throw new ParityError(`${at}.migrations must be a boolean`);
   const isKeyList = (keys: unknown): boolean => Array.isArray(keys) && keys.every(isWord);
@@ -285,6 +300,25 @@ export function configuredGlobs(levels: ResolvedLevels): { level: Level; glob: s
 export function sublevelOf(level: Level, file: string): Sublevel | undefined {
   if (level !== "jobs") return undefined;
   return SUBLEVELS.find((sublevel) => isPathMatch(`**/app/${sublevel}/**`, file)) ?? "jobs";
+}
+
+const TESTED: Readonly<Record<string, Level>> = {
+  requests: "controllers",
+  routing: "routes",
+};
+
+export function testedLevelOf(file: string, levels: ResolvedLevels): Level {
+  const [, root, tested] = /^(.*\/)?(?:test|spec)\/(.+)$/.exec(file) ?? [undefined, "", file];
+  const [directory] = tested.split("/");
+  if (Object.hasOwn(TESTED, directory)) return TESTED[directory];
+  const found = [`app/${tested}`, tested].map((path) => roleOf(`${root ?? ""}${path}`, levels));
+  return found.find((level) => level !== "other" && level !== "tests") ?? "other";
+}
+
+export function isSpec(file: string, { tests }: ResolvedLevels): boolean {
+  const { framework = "auto" } = tests;
+  if (framework !== "auto") return framework === "rspec";
+  return /_spec\.rb$/.test(file) || (/(^|\/)spec\//.test(file) && !/_test\.rb$/.test(file));
 }
 
 export function disabledFor(file: string, level: Level, levels: ResolvedLevels) {

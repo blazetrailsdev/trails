@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { rubyFileToTs } from "../lib/conventions.js";
 import {
-  interpolationPattern,
   isPorted,
   rubyTestFileToTs,
   tsDeclaredMembers,
   type RubyMethod,
 } from "../lib/app-compare.js";
+import { interpolationPattern, matchTests, type TsTest } from "../lib/rspec.js";
 
 const def = (owner: string, name: string, singleton = false): RubyMethod => ({
   owner,
@@ -73,5 +73,22 @@ describe("app-compare", () => {
     const re = interpolationPattern("#{name} embed is allowed");
     expect(re.test("youtube (nocookie) embed is allowed")).toBe(true);
     expect(re.test("embeds are allowed")).toBe(false);
+  });
+
+  it("counts each title for one interpolated name, and none that another test has", () => {
+    const port = (title: string, isPending = false): TsTest => ({ groups: "", title, isPending });
+    const tests = ["saves", "#{x}", "saves #{x}", "saves #{y}"].map((name) => ({
+      ...{ name, line: 1 },
+      interpolated: name.includes("#"),
+    }));
+    const { statuses, extra } = matchTests(
+      tests,
+      [port("saves"), port("saves b", true), port("saves a"), port("loads")],
+      false,
+    );
+    expect(statuses).toEqual(["matched", "matched", "matched", "skipped"]);
+    expect(extra).toEqual([]);
+    const [only] = matchTests(tests.slice(0, 2), [port("saves")], false).statuses.slice(1);
+    expect(only).toBe("missing");
   });
 });

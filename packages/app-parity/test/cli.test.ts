@@ -128,6 +128,7 @@ describe("trails-parity", () => {
       "      - Book#cover_url (app/models/book.rb:10)",
       ...["controllers", "routes", "views", "jobs", "gems", "config"].map(empty),
       "port tests: 2/3 (66.7%), 1/1 files ported, 1 of the rest skipped, 0 excluded",
+      "  models: 2/3 (66.7%), 0 excluded",
       "  test/models/book_test.rb → test/models/book.test.ts: 2/3",
       "      - has a cover (test/models/book_test.rb:5) [skipped]",
       empty("other"),
@@ -262,6 +263,7 @@ describe("trails-parity", () => {
         "app models: 2/2 (100.0%), 1/1 files ported, 0 excluded",
         "  path app/models/** matches no file of the Rails app",
         "app tests: 1/2 (50.0%), 1/1 files ported, 0 excluded",
+        "  other: 1/2 (50.0%), 0 excluded",
         "app other: 0/1 (0.0%), 0/1 files ported, 0 excluded",
         "app overall: 3/5 (60.0%), 0 excluded, strict 60.0%",
       ]);

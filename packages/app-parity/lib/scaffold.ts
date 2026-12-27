@@ -362,8 +362,23 @@ class ScaffoldedFile {
 
 function testFile({ owners = {}, tests }: RubyFile): string {
   const title = Object.keys(owners).map(shortName).at(-1) ?? "";
-  const todos = tests.map(({ name }) => `  it.todo(${JSON.stringify(name)});\n`).join("");
-  return `import { describe, it } from "vitest";\n\ndescribe("${title}", () => {\n${todos}});\n`;
+  const todos = specTodos(tests.map(({ name, path = [title, name] }) => path));
+  return `import { describe, it } from "vitest";\n\n${todos}`;
+}
+
+function specTodos(paths: readonly (readonly string[])[], indent = ""): string {
+  if (paths.length === 0) return "";
+  const [[first, ...rest]] = paths;
+  const title = JSON.stringify(first);
+  if (rest.length === 0) {
+    return `${indent}it.todo(${title});\n${specTodos(paths.slice(1), indent)}`;
+  }
+  const end = paths.findIndex((path) => path.length === 1 || path[0] !== first);
+  const group = end === -1 ? paths : paths.slice(0, end);
+  const inner = group.map((path) => path.slice(1));
+  const body = specTodos(inner, `${indent}  `);
+  const after = specTodos(paths.slice(group.length), indent);
+  return `${indent}describe(${title}, () => {\n${body}${indent}});\n${after}`;
 }
 
 export function isLeftOut(rubyFile: string, levels: ResolvedLevels): boolean {

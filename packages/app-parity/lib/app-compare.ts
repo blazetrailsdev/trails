@@ -6,7 +6,8 @@ import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { compareGems, gemItems, reportGems, type GemResult } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
 import { jobItems, jobKind, linkMailerViews } from "./jobs.js";
-import { LEVELS, configuredGlobs, globOf, isSurfaceDisabled, levelOf, roleOf } from "./levels.js";
+import { LEVELS, configuredGlobs, globOf, isSpec, isSurfaceDisabled } from "./levels.js";
+import { levelOf, roleOf } from "./levels.js";
 import type { Level, ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
 import { compareModels } from "./models.js";
@@ -24,6 +25,7 @@ import {
   unusedLines,
   type LevelReport,
 } from "./report.js";
+import { joinSpecs, matchTests, type RubyTest, type SharedExamples, type TsTest } from "./rspec.js";
 import { UNINFLECTED, compareSchema, schemaItems, type RubySchema } from "./schema.js";
 import { compareSettings, type RubySetting } from "./settings.js";
 import { Dir, File, Open3, globFiles, loadActiveSupport } from "./sibling.js";
@@ -31,23 +33,12 @@ import { extractTestsFromSource } from "./test-compare/extract-ts-core.js";
 import { normalize } from "./test-compare/normalize.js";
 import { compareTemplates } from "./views.js";
 
-interface RubyTest {
-  name: string;
-  line: number;
-  interpolated?: boolean;
-}
-
 const VALUE_OPTIONS = ["--level", "--surface", ...SURFACES.map((s) => `--min-${s}`)];
 const OPTIONS = ["--json", "--missing", "--readiness", ...VALUE_OPTIONS];
 
 type Floors = { [S in Surface]?: number };
 
 const TEST_CALL = /^\s*(it|test)(\.\w+)*(\([^)]*\))?\(/;
-
-export function interpolationPattern(name: string): RegExp {
-  const parts = normalize(name).split(/#\{[^}]*\}/);
-  return new RegExp(`^${parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+")}$`);
-}
 
 export interface RubyOwner {
   class: boolean;
@@ -77,6 +68,7 @@ export interface RubyMacro {
 export interface RubyFile {
   methods: RubyMethod[];
   tests: RubyTest[];
+  shared?: SharedExamples[];
   filters?: (Filter & { line: number })[];
   permits?: { name: string; line: number }[];
   schema?: RubySchema | null;
@@ -85,7 +77,6 @@ export interface RubyFile {
   settings?: RubySetting[];
 }
 
-type TsTests = Record<"titles" | "pending", string[]>;
 type TsPort = TsFilters & { members: TsMember[] };
 export type Kind =
   | "action"
@@ -128,8 +119,15 @@ export interface FileResult {
 }
 
 export function rubyTestFileToTs(rubyFile: string): string[] {
-  const base = rubyFileToTs(rubyFile.replace(/_test\.rb$/, ".rb")).replace(/\.ts$/, "");
-  return [`${base}.test.ts`, `${base}.system.test.ts`];
+  const base = rubyFileToTs(rubyFile.replace(/_(test|spec)\.rb$/, ".rb")).replace(/\.ts$/, "");
+  const inTest = base.replace(/(^|\/)spec\//, "$1test/");
+  if (!rubyFile.endsWith("_spec.rb") || inTest === base) {
+    return [`${base}.test.ts`, `${base}.system.test.ts`];
+  }
+  return [
+    ...[`${inTest}.test.ts`, `${inTest}.system.test.ts`],
+    ...[`${base}.test.ts`, `${base}.spec.ts`],
+  ];
 }
 
 export interface TsMember {
@@ -239,16 +237,16 @@ async function readIfExists(file: string): Promise<string | null> {
   return (await File.isExistAsync(file)) ? File.readAsync(file) : null;
 }
 
-function tsTests(source: string, file: string): TsTests {
-  const titles = new Set<string>();
-  const pending = new Set<string>();
+function tsTests(source: string, file: string): TsTest[] {
   const lines = source.split("\n");
   const found = extractTestsFromSource(source, file, undefined, undefined, undefined, () => {});
-  for (const tc of found.testCases) {
-    if (!TEST_CALL.test(lines[tc.line - 1] ?? "")) continue;
-    (tc.pending ? pending : titles).add(normalize(tc.description));
-  }
-  return { titles: [...titles], pending: [...pending] };
+  return found.testCases
+    .filter((tc) => TEST_CALL.test(lines[tc.line - 1] ?? ""))
+    .map(({ ancestors, description, pending = false }) => ({
+      groups: normalize(ancestors.filter(Boolean).join(" ")),
+      title: normalize(description),
+      isPending: pending,
+    }));
 }
 
 function controllerItems(info: RubyFile, port: TsFilters, levels: ResolvedLevels): ItemResult[] {
@@ -289,36 +287,21 @@ export async function compareApp(
           break;
         }
       }
-      let port: TsTests = { titles: [], pending: [] };
+      let port: TsTest[] = [];
       if (tsFile) {
         const file = tsFile;
         const source = await File.readAsync(File.join(app.tsRoot, file));
         port = await cache.fetchTs(file, source, () => tsTests(source, file));
       }
-      const titles = new Set(port.titles);
-      const pending = new Set(port.pending);
-      const isIn = (t: RubyTest, set: Set<string>): boolean =>
-        t.interpolated
-          ? [...set].some((title) => interpolationPattern(t.name).test(title))
-          : set.has(normalize(t.name));
-      const statusOf = (t: RubyTest): ItemResult["status"] => {
-        if (isIn(t, titles)) return "matched";
-        return isIn(t, pending) ? "skipped" : "missing";
-      };
-      const rubyNames = new Set(info.tests.map((t) => normalize(t.name)));
-      const patterns = info.tests
-        .filter((t) => t.interpolated)
-        .map((t) => interpolationPattern(t.name));
-      const extra = [...titles].filter(
-        (t) => !rubyNames.has(t) && !patterns.some((re) => re.test(t)),
-      );
-      results.push({
-        rubyFile,
-        tsFile,
-        surface: "tests",
-        items: info.tests.map((t) => ({ ...t, status: statusOf(t) })),
-        extra,
-      });
+      const isNested = info.shared !== undefined && app.levels.tests.nameJoin !== "leaf";
+      const { statuses, extra } = matchTests(info.tests, port, isNested);
+      const items = info.tests.map(({ name, line, interpolated }, i): ItemResult => ({
+        name,
+        line,
+        ...(interpolated ? { interpolated } : {}),
+        status: statuses[i],
+      }));
+      results.push({ rubyFile, tsFile, surface: "tests", items, extra });
       continue;
     }
     if (info.schema !== undefined || info.settings !== undefined) continue;
@@ -359,7 +342,7 @@ const RUBY_CHECK = [
 ].join("; ");
 
 const RUBY_GLOB =
-  "{{app,lib,test}/**/*,db/*schema,config/{application,{environments,initializers}/**/*}}.rb";
+  "{{app,lib,test,spec}/**/*,db/*schema,config/{application,{environments,initializers}/**/*}}.rb";
 
 export async function extractRuby(
   { rubyRoot, levels }: Pick<App, "rubyRoot" | "levels">,
@@ -377,11 +360,16 @@ export async function extractRuby(
   const macros = { filters: filterMacros(levels), models: Object.keys(levels.models.macros ?? {}) };
   const args = [File.join(import.meta.dirname, "extract-ruby-app.rb"), JSON.stringify(macros)];
   const parse = async (missed: Record<string, string>): Promise<Record<string, RubyFile>> => {
-    const read = Object.entries(missed).map(([f, source]) => [f, [roleOf(f, levels), source]]);
+    const readerOf = (f: string): string => {
+      const role = roleOf(f, levels);
+      return role === "tests" && isSpec(f, levels) ? "spec" : role;
+    };
+    const read = Object.entries(missed).map(([f, source]) => [f, [readerOf(f), source]]);
     const stdin = JSON.stringify(Object.fromEntries(read));
     return JSON.parse(await runRuby(ruby, "load ARGV.shift", args, stdin));
   };
-  return cache.fetch("ruby", Object.fromEntries(files.map((f, i) => [f, sources[i]])), parse);
+  const byFile = Object.fromEntries(files.map((f, i) => [f, sources[i]]));
+  return joinSpecs(await cache.fetch("ruby", byFile, parse), levels.tests.nameJoin);
 }
 
 async function readManifest({ manifest }: App): Promise<RailsManifest | undefined> {
