@@ -19,14 +19,18 @@ class MacroCall
   ASSOCIATIONS = %i[has_many has_one belongs_to has_and_belongs_to_many delegated_type].freeze
   ATTRIBUTES = %i[
     scope enum has_secure_password has_one_attached has_many_attached
-    has_rich_text store store_accessor serialize
+    has_rich_text store store_accessor serialize has_secure_token attribute
+    generates_token_for alias_attribute
   ].freeze
+  SEVERAL = %i[delegate include normalizes encrypts attr_readonly accepts_nested_attributes_for].freeze
+  DEFAULT_NAMES = { has_secure_password: "password", has_secure_token: "token" }.freeze
 
   singleton_class.attr_accessor :app_macros
 
   def self.single?(name) = ASSOCIATIONS.include?(name) || ATTRIBUTES.include?(name)
   def self.match?(name) = single?(name) || several?(name) || app_macros.include?(name)
-  def self.several?(name) = %i[delegate include].include?(name) || name.match?(CALLBACK) || name.match?(VALIDATION)
+  def self.literal(node) = allocate.send(:literal, node)
+  def self.several?(name) = SEVERAL.include?(name) || name.match?(CALLBACK) || name.match?(VALIDATION)
 
   def initialize(node, inherited = {})
     @macro = node.name
@@ -44,7 +48,9 @@ class MacroCall
 
   def rows
     return old_enum_rows if @macro == :enum && @positional.empty?
-    return names.map { |name| row(name, options) } unless self.class.single?(@macro)
+    unless self.class.single?(@macro)
+      return names.map.with_index { |name, i| row(name, options).merge(i.zero? ? {} : { joined: true }) }
+    end
 
     [row(names.first, positional_options.merge(options))]
   end
@@ -68,7 +74,7 @@ class MacroCall
   def names
     nodes = @positional.flat_map { |node| node.is_a?(Prism::ArrayNode) ? node.elements : [node] }
     return nodes.map { |node| name_of(node) } if nodes.any?
-    return [@macro == :has_secure_password ? "password" : NON_LITERAL] if self.class.single?(@macro) || self.class.several?(@macro)
+    return [DEFAULT_NAMES.fetch(@macro, NON_LITERAL)] if self.class.single?(@macro) || self.class.several?(@macro)
 
     [""]
   end
@@ -80,6 +86,8 @@ class MacroCall
     when :enum then rest.empty? ? {} : { "values" => literal(rest.first) }
     when :store_accessor then { "keys" => literals(rest.flat_map { |node| node.is_a?(Prism::ArrayNode) ? node.elements : [node] }) }
     when :serialize then rest.empty? ? {} : { "class_name_or_coder" => literal(rest.first) }
+    when :attribute then rest.empty? ? {} : { "cast_type" => literal(rest.first) }
+    when :alias_attribute then rest.empty? ? {} : { "old_name" => literal(rest.first) }
     else {}
     end
   end
@@ -128,9 +136,23 @@ class MacroCall
     when Prism::NilNode then nil
     when Prism::ArrayNode then literals(node.elements)
     when Prism::HashNode then pairs(node)
+    when Prism::RegularExpressionNode then regexp(node)
+    when Prism::RangeNode then range(node)
+    when Prism::ParenthesesNode then node.body.is_a?(Prism::StatementsNode) && node.body.body.one? ? literal(node.body.body.first) : NON_LITERAL
     when Prism::CallNode then node.name == :index_by && node.block&.slice == "&:itself" ? indexed(literal(node.receiver)) : callable(node)
     else NON_LITERAL
     end
+  end
+
+  def regexp(node)
+    return NON_LITERAL if node.ascii_8bit? || node.euc_jp? || node.windows_31j?
+
+    { "$regexp" => [node.unescaped, { i: node.ignore_case?, m: node.multi_line?, x: node.extended? }.select { |_, on| on }.keys.join] }
+  end
+
+  def range(node)
+    ends = [node.left, node.right].map { |bound| bound && literal(bound) }
+    ends.include?(NON_LITERAL) ? NON_LITERAL : { "$range" => [*ends, node.exclude_end?] }
   end
 
   def callable(node) = node.block.is_a?(Prism::BlockNode) && node.slice.match?(/\A(lambda|proc|Proc\.new)\b/) ? LAMBDA : NON_LITERAL
@@ -143,7 +165,12 @@ class AppVisitor < Prism::Visitor
   STREAMS = %i[stream_from stream_for stream_or_reject_for].freeze
   PARAMS_READERS = %i[require fetch dig [] expect].freeze
 
-  def extracted = { methods: @methods, tests: @tests, filters: @filters, permits: @permits, models: @models, owners: @owned }
+  def extracted
+    fold_class_methods
+    concerns = @models.select { |owner, _| @owned[owner][:concern] }
+    macros = @model_file ? { models: @models } : { models: {}, concerns: }
+    { methods: @methods, tests: @tests, filters: @filters, permits: @permits, **macros, owners: @owned }
+  end
 
   def initialize(level, macros)
     super()
@@ -152,6 +179,7 @@ class AppVisitor < Prism::Visitor
     @model_file = level == "models"
     @declaring = false
     @models = {}
+    @in_hook = false
     @option_mergers = { "self" => {} }
     @macros = macros
     @owners = []
@@ -190,7 +218,7 @@ class AppVisitor < Prism::Visitor
       @tests << { name: node.name.to_s.delete_prefix("test_").tr("_", " "), line: node.location.start_line }
     else
       action = @in_class && !singleton && @visibility == :public && node.name != :initialize
-      @methods << { owner: @owners.join("::"), name: node.name.to_s, singleton:, action:, line: node.location.start_line }
+      @methods << { owner: @owners.join("::"), name: node.name.to_s, singleton:, action:, line: node.location.start_line, params: params_of(node.parameters) }
     end
     without_macros { with_paths({}) { super } }
   end
@@ -204,7 +232,9 @@ class AppVisitor < Prism::Visitor
     @permits.concat(permits_of(node, args)) if %i[permit expect].include?(node.name)
     inherited = @option_mergers[node.receiver&.slice || "self"] if @declaring && @singleton.zero?
     if inherited && MacroCall.match?(node.name)
-      @models[@owners.join("::")].concat(MacroCall.new(node, inherited).rows)
+      rows = MacroCall.new(node, inherited).rows
+      rows.each { |row| row[:hook] = true } if @in_hook && node.name == :include
+      @models[@owners.join("::")].concat(rows)
       return without_macros { visit_listed_call(node, args) { super } }
     end
     if inherited && node.name == :with_options && node.block.is_a?(Prism::BlockNode)
@@ -214,6 +244,49 @@ class AppVisitor < Prism::Visitor
   end
 
   private
+
+  def fold_class_methods
+    @owned.keys.grep(/::ClassMethods\z/).each do |owner|
+      concern = owner.delete_suffix("::ClassMethods")
+      next unless @owned.dig(concern, :concern) && !@owned[owner][:class]
+
+      @methods.each { |m| m.merge!(owner: concern, singleton: true, class_method: true, action: false) if m[:owner] == owner }
+      @owned.delete(owner)
+      @models.delete(owner)
+    end
+  end
+
+  def params_of(list)
+    return [] if list.nil?
+
+    [
+      *list.requireds.map { |node| required(node) },
+      *list.optionals.map { |node| { kind: "opt", name: node.name, default: MacroCall.literal(node.value) } },
+      *(list.rest.is_a?(Prism::RestParameterNode) ? [{ kind: "rest", name: list.rest.name }] : []),
+      *list.posts.map { |node| required(node) },
+      *list.keywords.map do |node|
+        next { kind: "keyreq", name: node.name } if node.is_a?(Prism::RequiredKeywordParameterNode)
+
+        { kind: "key", name: node.name, default: MacroCall.literal(node.value) }
+      end,
+      *keyword_rest_of(list.keyword_rest),
+      *(list.block ? [{ kind: "block", name: list.block.name }] : [])
+    ]
+  end
+
+  def required(node)
+    return { kind: "req", name: node.name } if node.is_a?(Prism::RequiredParameterNode)
+
+    names = node.lefts.grep(Prism::RequiredParameterNode).map(&:name)
+    is_flat = node.rest.nil? && node.rights.empty? && names.size == node.lefts.size
+    { kind: "req", name: nil, **(is_flat ? { names: } : {}) }
+  end
+
+  def keyword_rest_of(node)
+    return [{ kind: "rest", name: nil }] if node.is_a?(Prism::ForwardingParameterNode)
+
+    node.is_a?(Prism::KeywordRestParameterNode) ? [{ kind: "keyrest", name: node.name }] : []
+  end
 
   def visit_listed_call(node, args)
     if node.receiver.nil?
@@ -233,6 +306,13 @@ class AppVisitor < Prism::Visitor
       when :scope
         if first.is_a?(Prism::SymbolNode) && @level != "routes"
           @methods << { owner: @owners.join("::"), name: first.unescaped, singleton: true, scope: true, line: node.location.start_line }
+        end
+      when :included
+        begin
+          @in_hook = !node.block.nil?
+          return yield
+        ensure
+          @in_hook = false
         end
       when :class_methods
         @singleton += 1
@@ -284,8 +364,8 @@ class AppVisitor < Prism::Visitor
     saved = [@singleton, @in_class, @declaring]
     @singleton = 0
     @in_class = in_class
-    @declaring = @model_file
-    @models[@owners.join("::")] ||= [] if @model_file
+    @declaring = @model_file || (!in_class && !@test_file)
+    @models[@owners.join("::")] ||= [] if @declaring
     with_visibility(:public) { yield }
   ensure
     @singleton, @in_class, @declaring = saved
@@ -295,6 +375,8 @@ class AppVisitor < Prism::Visitor
   def mark_owner(node, args)
     owned = @owned[@owners.join("::")]
     owned[:abstract] = "primary" if node.name == :primary_abstract_class
+    owned[:concern] = true if node.name == :extend && args.any? { |arg| arg.slice.delete_prefix("::") == "ActiveSupport::Concern" }
+    owned[:table] = literal(args.first) || "" if node.name == :table_name=
     owned[:abstract] ||= node.name == :abstract_class= && args.first.is_a?(Prism::TrueNode)
   end
 

@@ -58,6 +58,7 @@
   "globalid": { "package": "@blazetrails/globalid", "version": "1.3.0" },
   "hashie": { "package": "@blazetrails/hashie", "version": "5.2.0" },
   "i18n": { "package": "@blazetrails/i18n", "version": "1.14.8" },
+  "i18n-spec": { "package": "@blazetrails/vitest-matchers", "version": "0.6.0" },
   "image_processing": { "package": "@blazetrails/image-processing", "version": "1.14.0" },
   "inertia_rails": { "package": "@blazetrails/inertia", "version": "3.24.0" },
   "jbuilder": { "package": "@blazetrails/jbuilder", "version": "2.15.0" },
@@ -157,6 +158,7 @@
     "package": "@blazetrails/state-machines-graphviz",
     "version": "0.3.0"
   },
+  "state_machines-rspec": { "package": "@blazetrails/vitest-matchers", "version": "0.6.0" },
   "stimulus-rails": { "package": "@blazetrails/stimulus", "version": "1.3.4" },
   "strong_migrations": { "package": "@blazetrails/strong-migrations", "version": "3.0.0" },
   "surfguard": {
