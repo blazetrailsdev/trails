@@ -199,7 +199,7 @@ security question and answer.
   the page. The strict account sends the visitor back to the form, which hides the notice. After
   opening `/admins/verification-code` directly, a wrong code leads to the index, which shows it.
 - **Losing the session signs out every account type**, since `sessionLimitable` clears the whole
-  session, with the language chosen in it.
+  session. `SessionLocale` puts the chosen language back.
 - **"Reset this account"** works while signed out, locked or expired. The seeds and the button share
   `SeededAdmin.restore`. A new record has no earlier passwords, so the first one is accepted
   again, and no code is pending. Production has neither the button nor the admin: create the first one in the console.

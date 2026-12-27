@@ -28,13 +28,13 @@ export async function smokeDevisePlugins({ app, visit, flash, sent, signOut }) {
 
   await visit("/language");
   await app.locator(".locales button", { hasText: "Français" }).click();
-  await app.locator("html[lang=fr]").waitFor();
+  await app.locator("[aria-pressed=true][lang=fr]").waitFor();
   await visit("/members/sign-in");
   await app.locator("h2", { hasText: "Connexion" }).waitFor();
   const french = await sent(() => submit("member", member));
   await follow(french, "Me connecter à mon compte", "Connecté(e).");
   await french.locator(".locales button", { hasText: "English" }).click();
-  await french.locator("html[lang=en]").waitFor();
+  await french.locator("[aria-pressed=true][lang=en]").waitFor();
   await french.close();
   await signOut(member);
   console.log("a page, its notice and its message change to French, and back to English");

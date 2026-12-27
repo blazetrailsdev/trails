@@ -44,10 +44,10 @@ export async function smokeDevise({
   await shot("devise");
 
   const visit = async (path) => {
-    const address = page.locator("#url");
-    do await address.fill(path);
-    while ((await address.inputValue()) !== path);
-    await address.press("Enter");
+    await page.locator("#url").evaluate((address, value) => {
+      address.value = value;
+      address.form.requestSubmit();
+    }, path);
   };
   const flash = (text) => app.locator(".flash", { hasText: text }).waitFor();
   const submitUser = async (fields, view = app) => {
@@ -236,14 +236,16 @@ export async function smokeDevise({
   }
   console.log("the provider setup pages open, and fetch neither package");
 
+  const entry =
+    dist && (await page.locator("script[type=module][src]").first().getAttribute("src"));
+  const opener = entry || "/src/host/mail.ts";
   const errors = consoleMessages
     .slice(logged)
     .filter(
       (line) =>
         line.startsWith("[error]") &&
-        !/(\/(two-factor-users|admins)\/sign-in|\.[jt]s): Failed to load resource: .* 422 /.test(
-          line,
-        ) &&
+        !/\/(two-factor-users|admins)\/sign-in: Failed to load resource: .* 422 /.test(line) &&
+        !(line.includes(`${opener}: Failed to load resource:`) && line.includes(" 422 ")) &&
         !(
           engine === "firefox" &&
           /\/sw\.js: \[JavaScript Error: "Failed to load ‘’\. A ServiceWorker intercepted/.test(
@@ -259,6 +261,7 @@ export async function smokeDevise({
   await page.locator("#editor-path", { hasText: "/application-controller.ts" }).waitFor();
   const controller = await source();
   await visit("/teammates/sign-in");
+  await app.locator("form#new_teammate").waitFor();
   const shows = async (edited) => {
     const notice = app.locator(".flash", { hasText: "Edited while running" });
     for (let attempt = 0; ; attempt++) {

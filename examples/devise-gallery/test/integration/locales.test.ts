@@ -40,7 +40,7 @@ async function tour(locale: string): Promise<Map<string, string[]>> {
     expect
       .soft(t.response.body.match(/.*(translation[ _]missing|t\(').*/i)?.[0], step)
       .toBeUndefined();
-    expect(page.nodes("html")[0].get("lang")).toBe(locale);
+    expect(page.nodes(".locales [aria-pressed=true]")[0].get("lang")).toBe(locale);
     const isDevise = page.nodes("main > div")[0].get("lang") === locale;
     const words = page
       .nodes(isDevise ? WORDS.map((selector) => `main ${selector}`).join() : ".flash")
@@ -159,7 +159,7 @@ async function tour(locale: string): Promise<Map<string, string[]>> {
   await t.post("/admins/sign-in", { params: { admin } });
   await t.post("/demo/other-device");
   await t.get("/strict-account");
-  seen.set("another device", [String(await page.flash("alert"))]);
+  await see("another device");
   return seen;
 }
 

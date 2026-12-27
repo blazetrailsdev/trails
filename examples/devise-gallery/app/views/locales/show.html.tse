@@ -7,12 +7,8 @@
   </p>
   <ul>
     <li><code>devise-invitable</code> and <code>devise-security</code> bring their own translations.</li>
-    <li>
-      <code>devise-passwordless</code> comes in English only, so this app translates its few messages.
-    </li>
-    <li>
-      <code>trails-i18n</code> translates what is not about accounts, such as “is invalid”, and dates.
-    </li>
+    <li><code>devise-passwordless</code> has English only, so this app translates its messages.</li>
+    <li><code>trails-i18n</code> translates dates, and general messages such as “is invalid”.</li>
   </ul>
   <p>Anything with no translation shows in English. The gallery's explanations are always in English.</p>
 <% }); %>
