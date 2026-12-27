@@ -65,8 +65,17 @@ import {
   seedCounts,
   type BumpReport,
 } from "./report.js";
-import { LEDGERED_STEPS, NOT_EXERCISED, STEPS, TSX, offLedgerReds, parseArgs } from "./steps.js";
 import {
+  ATTRIBUTED_ARTIFACTS,
+  LEDGERED_STEPS,
+  NOT_EXERCISED,
+  STEPS,
+  TSX,
+  offLedgerReds,
+  parseArgs,
+} from "./steps.js";
+import {
+  SIGNATURE_ARTIFACTS,
   loadLedgerSource,
   saveLedger,
   saveTestLedger,
@@ -78,10 +87,10 @@ import { ROOT_DIR as ROOT } from "../root.js";
 export const description =
   "dry-run a vendored source bump: every gate against the new upstream tree";
 
-/** Every parameter-name and block-parameter row of an api output directory. */
+/** Every parameter-name, block-parameter and arity row of an api output directory. */
 async function signatureRows(dir: string): Promise<PairKey[]> {
   const rows: PairKey[] = [];
-  for (const f of ["param-name-mismatches.json", "block-param-mismatches.json"]) {
+  for (const f of SIGNATURE_ARTIFACTS) {
     const a = await readJson<{ mismatches: PairKey[] }>(path.join(dir, f)).catch(() => null);
     rows.push(...(a?.mismatches ?? []));
   }
@@ -506,11 +515,8 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
     .hashes;
   const seed = pairRows;
 
-  const artifacts = cols(
-    "call-mismatches|call-arg-mismatches|param-name-mismatches|block-param-mismatches|call-skeletons",
-  ).map((f) => `${f}.json`);
   const attribution: Record<string, ReturnType<typeof attribute>> = {};
-  for (const f of artifacts) {
+  for (const f of ATTRIBUTED_ARTIFACTS) {
     const [base, cand] = await Promise.all([
       a<unknown>(`api/${f}`).catch(() => null),
       c<unknown>(`api/${f}`).catch(() => null),
