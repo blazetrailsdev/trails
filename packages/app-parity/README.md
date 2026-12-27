@@ -205,8 +205,8 @@ The package, `packages/geared-pagination/`, holds:
   under `test/` are not read.
 
 It never changes a file that exists, so you can run it again to fill in the ones that are missing.
-After the app moves to another version of the gem, it fetches that one, and prints the `mirrors`
-entry that `package.json` needs. Add `packages/*` to the app's workspaces, and list
+After the app moves to another version of the gem, it fetches that one, and prints what the
+`mirrors` entry of `package.json` and the package's `parity.config.ts` need. Add `packages/*` to the app's workspaces, and list
 the package in `levels.gems.localPackages` for the `gems` level to count it as ported.
 
 ## Controllers

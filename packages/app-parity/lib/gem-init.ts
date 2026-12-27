@@ -188,9 +188,9 @@ export async function gemInit(app: App, args: readonly string[]): Promise<number
   const mirrored = mirrors.find(({ source }) => source === gem);
   if (mirrored?.ref !== pin.ref) {
     const at = mirrored === undefined ? "does not mirror it" : `mirrors ${mirrored.ref}`;
-    console.log(
-      `  package.json was kept, and ${at}: its mirrors entry needs ${JSON.stringify({ source: gem, ...pin })}`,
-    );
+    const entry = JSON.stringify({ source: gem, ...pin });
+    console.log(`  package.json was kept, and ${at}: its mirrors entry needs ${entry}`);
+    console.log(`  parity.config.ts needs version ${pin.ref} and rubyRoot ${rubyRoot}/lib`);
   }
   if (!hasTests)
     console.log(

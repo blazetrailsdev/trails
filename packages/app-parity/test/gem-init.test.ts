@@ -30,6 +30,7 @@ const FAR = {
   "far/lib/far.rb": "module Far; def self.go = 1; class Base; def initialize(a) = 1; end; end",
   "far/lib/far/car.rb":
     "class Far::Car < Far::Base\n  class NotImplementedError < ::NotImplementedError; end\n  class TimeoutError < ::Timeout::Error; end\n  def self.new = 1\n  def initialize = 1\nend",
+  "far/lib/far/van.rb": "class Far::Van::Car < Far::Car; end",
   "far/lib/far/templates/a.rb": "class Post; end",
   "far/test/car_test.rb":
     'class CarTest < Test\n  test "a \\"b\\"\\r" do; end\nend\nclass VanTest < Test\n  def test_goes_far; end\nend',
@@ -165,7 +166,7 @@ describe.runIf(hasRuby)("gem init", () => {
     expect(await read("packages/far/parity.config.ts")).toContain(
       `rubyRoot: "vendor/far/${sha}/far/lib"`,
     );
-    expect(await readdir(at("packages/far/lib/far"))).toEqual(["car.ts"]);
+    expect(await readdir(at("packages/far/lib/far"))).toEqual(["car.ts", "van.ts"]);
     expect(await read("packages/far/test/car.test.ts")).toBe(
       'import { describe, it } from "vitest";\n\ndescribe("CarTest", () => {\n  it.skip("a \\"b\\"\\r", () => {});\n});\n\ndescribe("VanTest", () => {\n  it.skip("goes far", () => {});\n});\n',
     );
@@ -185,6 +186,7 @@ describe.runIf(hasRuby)("gem init", () => {
       "wrote lib/far/car.ts",
       `packages/far: 1 file(s) written for far ${sha}`,
       `  package.json was kept, and does not mirror it: its mirrors entry needs {"source":"far","ref":"${sha}","sha":"${sha}"}`,
+      `  parity.config.ts needs version ${sha} and rubyRoot vendor/far/${sha}/far/lib`,
       '  to count it as ported, set levels.gems.localPackages to {"far":"packages/far"}',
     ]);
     for (const [file, source] of Object.entries(edited)) expect(await read(file)).toBe(source);
