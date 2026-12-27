@@ -1,3 +1,4 @@
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { JWT as JWTSeat } from "./namespaces.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
@@ -160,6 +161,10 @@ export class EncodedToken {
     }
 
     const keys = rbFArray(key != null && key !== false ? key : rbProcCall(keyFinder, this));
+    if (keys.some((k) => typeof (k as PromiseLike<unknown> | null)?.then === "function")) {
+      Promise.all(keys).catch((e) => warn(`[jwt] key_finder promise rejected: ${e}`));
+      throw new ArgumentError("key_finder must return the key, not a Promise");
+    }
     const verifiers = JWA.createVerifiers({
       algorithms: algorithm,
       keys,

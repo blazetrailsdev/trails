@@ -45,13 +45,46 @@ export function encode(
   return new Encode({ payload, key, algorithm, headers: headerFields }).segments();
 }
 
+type Segments = [unknown, Record<string, unknown>];
+type AsyncJwks = Record<string, unknown> & {
+  jwks: Promise<unknown> | ((options: never) => Promise<unknown>);
+};
+
+export function decode(
+  jwt: unknown,
+  key: unknown,
+  verify: true,
+  options: AsyncJwks,
+  keyfinder?: ConstructorParameters<typeof Decode>[4],
+): Promise<Segments>;
+export function decode(
+  jwt: unknown,
+  key: unknown,
+  verify: false | null,
+  options?: Record<string, unknown>,
+  keyfinder?: ConstructorParameters<typeof Decode>[4],
+): Segments;
+export function decode(
+  jwt: unknown,
+  key: unknown,
+  verify: unknown,
+  options: AsyncJwks,
+  keyfinder?: ConstructorParameters<typeof Decode>[4],
+): Segments | Promise<Segments>;
+export function decode(
+  jwt: unknown,
+  key?: unknown,
+  verify?: unknown,
+  options?: Record<string, unknown>,
+  keyfinder?: ConstructorParameters<typeof Decode>[4],
+): Segments;
 export function decode(
   jwt: unknown,
   key: unknown = null,
   verify: unknown = true,
   options: Record<string, unknown> = {},
   keyfinder: ConstructorParameters<typeof Decode>[4] = null,
-): [unknown, Record<string, unknown>] {
+): Segments | Promise<Segments> {
   return new Decode(
     jwt,
     key,
