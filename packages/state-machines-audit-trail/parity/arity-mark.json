@@ -1,8 +1,0 @@
-{
-  "state-machines-audit-trail": {
-    "total": 1,
-    "byFile": {
-      "audit_trail/journal.rb": 1
-    }
-  }
-}

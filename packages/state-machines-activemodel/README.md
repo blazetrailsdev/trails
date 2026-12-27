@@ -53,6 +53,18 @@ await vehicle.isValid(); // false: speed is not a number
 
 The model's constructor sets the initial states. Do not call `initializeStateMachines()`.
 
+## What is async
+
+Firing an event and `isValid()` are async, as is every question about an event, such as
+`canShiftUp()`. `isParked()` and the translated names are synchronous. The full list is in the
+[core README](../state-machines/README.md#what-is-async).
+
+## Differences from the gem
+
+The block syntax differs as in the [core README](../state-machines/README.md#differences-from-the-gem).
+`validates :speed, numericality: true` in a state block is
+`state.validates("speed", { numericality: true })`.
+
 ## Translations
 
 The error messages and names come from `I18n`, under `activemodel.state_machines`:

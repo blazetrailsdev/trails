@@ -135,6 +135,9 @@ interface Vehicle extends StateMachineMethods<{
 
 `StateMachineClassMethods` does the same for the class.
 
+An Active Record model checked with `trails-tsc` needs neither: see
+[`@blazetrails/state-machines-activerecord`](../state-machines-activerecord/README.md#types).
+
 ## Testing your machines
 
 `@blazetrails/state-machines/test-helper` has the gem's assertions, for Vitest:

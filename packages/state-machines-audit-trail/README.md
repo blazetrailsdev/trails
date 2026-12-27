@@ -49,3 +49,17 @@ cannot be written, the save raises `RecordNotAudited` and the transition is undo
 - `initial`: `false` skips the row for the initial state.
 - `if`: a method or function. A row is written only when it answers true.
 - `as`: the name of a polymorphic association on the transition model.
+
+## What is async
+
+`machine.auditTrail()` is synchronous: it only sets the machine up. The rows are written by the
+save, so awaiting the event (`await subscription.activate()`) awaits them. A `context` method or
+an `if` may be async, and is awaited.
+
+## Differences from the gem
+
+- `audit_trail context: :reason` is `machine.auditTrail({ context: "reason" })`.
+- `class` takes the transition model itself, never its name. Without it, the default model is
+  looked up when the first row is written, not when the class loads.
+- The generator is `state-machines:audit-trail`, where the gem has `state_machines:audit_trail`.
+- The application imports the trailtie itself.
