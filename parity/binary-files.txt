@@ -10,4 +10,5 @@
 (^|/)packages/activerecord/test/support/(schema_cache|marshal_compatibility)_fixtures/.*\.dump$
 (^|/)packages/mail/lib/values/unicode_tables\.dat$
 (^|/)packages/paper-trail/test/fixtures/ruby-written/versions\.sqlite3$
+(^|/)packages/state-machines-audit-trail/test/fixtures/ruby-written/vehicles\.sqlite3$
 (^|/)packages/libxml2-wasm/wasm/libxml2raw\.mjs$

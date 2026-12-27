@@ -1,0 +1,614 @@
+{
+  "vehicles": [
+    {
+      "id": 1,
+      "states": {
+        "state": "first_gear",
+        "alarm_state": 0,
+        "insurance_state": "fully_insured"
+      },
+      "state_names": {
+        "state": "first_gear",
+        "alarm_state": "off",
+        "insurance_state": "fully_insured"
+      }
+    },
+    {
+      "id": 2,
+      "states": {
+        "state": "second_gear",
+        "alarm_state": 25,
+        "insurance_state": "under_review"
+      },
+      "state_names": {
+        "state": "second_gear",
+        "alarm_state": "going_off",
+        "insurance_state": "under_review"
+      }
+    },
+    {
+      "id": 3,
+      "states": {
+        "state": null,
+        "alarm_state": 10,
+        "insurance_state": "uninsured"
+      },
+      "state_names": {
+        "state": "scrapped",
+        "alarm_state": "active",
+        "insurance_state": "uninsured"
+      }
+    },
+    {
+      "id": 4,
+      "states": {
+        "state": "parked",
+        "alarm_state": 10,
+        "insurance_state": "uninsured"
+      },
+      "state_names": {
+        "state": "parked",
+        "alarm_state": "active",
+        "insurance_state": "uninsured"
+      }
+    },
+    {
+      "id": 5,
+      "states": {
+        "state": "idling",
+        "alarm_state": 0,
+        "insurance_state": "under_review"
+      },
+      "state_names": {
+        "state": "idling",
+        "alarm_state": "off",
+        "insurance_state": "under_review"
+      }
+    }
+  ],
+  "scopes": [
+    {
+      "scope": "with_state",
+      "state": "scrapped",
+      "ids": [3]
+    },
+    {
+      "scope": "without_state",
+      "state": "scrapped",
+      "ids": [1, 2, 4, 5]
+    },
+    {
+      "scope": "with_state",
+      "state": "parked",
+      "ids": [4]
+    },
+    {
+      "scope": "without_state",
+      "state": "parked",
+      "ids": [1, 2, 5]
+    },
+    {
+      "scope": "with_state",
+      "state": "idling",
+      "ids": [5]
+    },
+    {
+      "scope": "without_state",
+      "state": "idling",
+      "ids": [1, 2, 4]
+    },
+    {
+      "scope": "with_state",
+      "state": "first_gear",
+      "ids": [1]
+    },
+    {
+      "scope": "without_state",
+      "state": "first_gear",
+      "ids": [2, 4, 5]
+    },
+    {
+      "scope": "with_state",
+      "state": "second_gear",
+      "ids": [2]
+    },
+    {
+      "scope": "without_state",
+      "state": "second_gear",
+      "ids": [1, 4, 5]
+    },
+    {
+      "scope": "with_alarm_state",
+      "state": "active",
+      "ids": [3, 4]
+    },
+    {
+      "scope": "without_alarm_state",
+      "state": "active",
+      "ids": [1, 2, 5]
+    },
+    {
+      "scope": "with_alarm_state",
+      "state": "off",
+      "ids": [1, 5]
+    },
+    {
+      "scope": "without_alarm_state",
+      "state": "off",
+      "ids": [2, 3, 4]
+    },
+    {
+      "scope": "with_alarm_state",
+      "state": "going_off",
+      "ids": [2]
+    },
+    {
+      "scope": "without_alarm_state",
+      "state": "going_off",
+      "ids": [1, 3, 4, 5]
+    },
+    {
+      "scope": "with_insurance_state",
+      "state": "uninsured",
+      "ids": [3, 4]
+    },
+    {
+      "scope": "without_insurance_state",
+      "state": "uninsured",
+      "ids": [1, 2, 5]
+    },
+    {
+      "scope": "with_insurance_state",
+      "state": "fully_insured",
+      "ids": [1]
+    },
+    {
+      "scope": "without_insurance_state",
+      "state": "fully_insured",
+      "ids": [2, 3, 4, 5]
+    },
+    {
+      "scope": "with_insurance_state",
+      "state": "under_review",
+      "ids": [2, 5]
+    },
+    {
+      "scope": "without_insurance_state",
+      "state": "under_review",
+      "ids": [1, 3, 4]
+    }
+  ],
+  "transitions": {
+    "VehicleStateTransition": [
+      {
+        "id": 1,
+        "vehicle_id": 1,
+        "namespace": null,
+        "event": null,
+        "from": null,
+        "to": "parked",
+        "context": null,
+        "driver": "Ann",
+        "created_at": "2026-01-02T03:04:05.678901Z"
+      },
+      {
+        "id": 2,
+        "vehicle_id": 1,
+        "namespace": null,
+        "event": "ignite",
+        "from": "parked",
+        "to": "idling",
+        "context": "key",
+        "driver": "Ann",
+        "created_at": "2026-01-02T03:04:06.678901Z"
+      },
+      {
+        "id": 3,
+        "vehicle_id": 1,
+        "namespace": null,
+        "event": "shift_up",
+        "from": "idling",
+        "to": "first_gear",
+        "context": null,
+        "driver": "Ann",
+        "created_at": "2026-01-02T03:04:07.678901Z"
+      },
+      {
+        "id": 4,
+        "vehicle_id": 2,
+        "namespace": null,
+        "event": null,
+        "from": null,
+        "to": "parked",
+        "context": null,
+        "driver": "Élodie",
+        "created_at": "2026-01-02T03:04:08.678901Z"
+      },
+      {
+        "id": 5,
+        "vehicle_id": 2,
+        "namespace": null,
+        "event": "ignite",
+        "from": "parked",
+        "to": "idling",
+        "context": null,
+        "driver": "Élodie",
+        "created_at": "2026-01-02T03:04:09.678901Z"
+      },
+      {
+        "id": 6,
+        "vehicle_id": 2,
+        "namespace": null,
+        "event": "shift_up",
+        "from": "idling",
+        "to": "first_gear",
+        "context": null,
+        "driver": "Élodie",
+        "created_at": "2026-01-02T03:04:10.678901Z"
+      },
+      {
+        "id": 7,
+        "vehicle_id": 2,
+        "namespace": null,
+        "event": "shift_up",
+        "from": "first_gear",
+        "to": "second_gear",
+        "context": "late",
+        "driver": "Élodie",
+        "created_at": "2026-01-02T03:04:11.678901Z"
+      },
+      {
+        "id": 8,
+        "vehicle_id": 3,
+        "namespace": null,
+        "event": null,
+        "from": null,
+        "to": "parked",
+        "context": null,
+        "driver": null,
+        "created_at": "2026-01-02T03:04:12.678901Z"
+      },
+      {
+        "id": 9,
+        "vehicle_id": 3,
+        "namespace": null,
+        "event": "scrap",
+        "from": "parked",
+        "to": null,
+        "context": "rust",
+        "driver": null,
+        "created_at": "2026-01-02T03:04:13.678901Z"
+      },
+      {
+        "id": 10,
+        "vehicle_id": 4,
+        "namespace": null,
+        "event": null,
+        "from": null,
+        "to": "parked",
+        "context": null,
+        "driver": "Bo",
+        "created_at": "2026-01-02T03:04:14.678901Z"
+      },
+      {
+        "id": 11,
+        "vehicle_id": 4,
+        "namespace": null,
+        "event": "scrap",
+        "from": "parked",
+        "to": null,
+        "context": null,
+        "driver": "Bo",
+        "created_at": "2026-01-02T03:04:15.678901Z"
+      },
+      {
+        "id": 12,
+        "vehicle_id": 4,
+        "namespace": null,
+        "event": "restore",
+        "from": null,
+        "to": "parked",
+        "context": null,
+        "driver": "Bo",
+        "created_at": "2026-01-02T03:04:16.678901Z"
+      },
+      {
+        "id": 13,
+        "vehicle_id": 5,
+        "namespace": null,
+        "event": null,
+        "from": null,
+        "to": "idling",
+        "context": null,
+        "driver": null,
+        "created_at": "2026-01-02T03:04:17.678901Z"
+      }
+    ],
+    "VehicleAlarmStateTransition": [
+      {
+        "id": 1,
+        "vehicle_id": 1,
+        "namespace": "alarm",
+        "event": null,
+        "from": null,
+        "to": "10",
+        "context": null,
+        "driver": null,
+        "created_at": "2026-01-02T03:04:05.678901Z"
+      },
+      {
+        "id": 2,
+        "vehicle_id": 1,
+        "namespace": "alarm",
+        "event": "disable",
+        "from": "10",
+        "to": "0",
+        "context": "fob",
+        "driver": null,
+        "created_at": "2026-01-02T03:04:06.678901Z"
+      },
+      {
+        "id": 3,
+        "vehicle_id": 2,
+        "namespace": "alarm",
+        "event": null,
+        "from": null,
+        "to": "10",
+        "context": null,
+        "driver": null,
+        "created_at": "2026-01-02T03:04:07.678901Z"
+      },
+      {
+        "id": 4,
+        "vehicle_id": 2,
+        "namespace": "alarm",
+        "event": "trigger",
+        "from": "10",
+        "to": "25",
+        "context": "window",
+        "driver": null,
+        "created_at": "2026-01-02T03:04:08.678901Z"
+      },
+      {
+        "id": 5,
+        "vehicle_id": 3,
+        "namespace": "alarm",
+        "event": null,
+        "from": null,
+        "to": "10",
+        "context": null,
+        "driver": null,
+        "created_at": "2026-01-02T03:04:09.678901Z"
+      },
+      {
+        "id": 6,
+        "vehicle_id": 4,
+        "namespace": "alarm",
+        "event": null,
+        "from": null,
+        "to": "10",
+        "context": null,
+        "driver": null,
+        "created_at": "2026-01-02T03:04:10.678901Z"
+      },
+      {
+        "id": 7,
+        "vehicle_id": 5,
+        "namespace": "alarm",
+        "event": null,
+        "from": null,
+        "to": "0",
+        "context": null,
+        "driver": null,
+        "created_at": "2026-01-02T03:04:11.678901Z"
+      }
+    ],
+    "VehicleInsuranceStateTransition": [
+      {
+        "id": 1,
+        "vehicle_id": 1,
+        "namespace": null,
+        "event": null,
+        "from": null,
+        "to": "uninsured",
+        "context": null,
+        "driver": null,
+        "created_at": "2026-01-02T03:04:05.678901Z"
+      },
+      {
+        "id": 2,
+        "vehicle_id": 1,
+        "namespace": null,
+        "event": "buy",
+        "from": "uninsured",
+        "to": "fully_insured",
+        "context": null,
+        "driver": null,
+        "created_at": "2026-01-02T03:04:06.678901Z"
+      },
+      {
+        "id": 3,
+        "vehicle_id": 2,
+        "namespace": null,
+        "event": null,
+        "from": null,
+        "to": "uninsured",
+        "context": null,
+        "driver": null,
+        "created_at": "2026-01-02T03:04:07.678901Z"
+      },
+      {
+        "id": 4,
+        "vehicle_id": 2,
+        "namespace": null,
+        "event": "buy",
+        "from": "uninsured",
+        "to": "fully_insured",
+        "context": null,
+        "driver": null,
+        "created_at": "2026-01-02T03:04:08.678901Z"
+      },
+      {
+        "id": 5,
+        "vehicle_id": 2,
+        "namespace": null,
+        "event": "claim",
+        "from": "fully_insured",
+        "to": "under_review",
+        "context": null,
+        "driver": null,
+        "created_at": "2026-01-02T03:04:09.678901Z"
+      },
+      {
+        "id": 6,
+        "vehicle_id": 3,
+        "namespace": null,
+        "event": null,
+        "from": null,
+        "to": "uninsured",
+        "context": null,
+        "driver": null,
+        "created_at": "2026-01-02T03:04:10.678901Z"
+      },
+      {
+        "id": 7,
+        "vehicle_id": 4,
+        "namespace": null,
+        "event": null,
+        "from": null,
+        "to": "uninsured",
+        "context": null,
+        "driver": null,
+        "created_at": "2026-01-02T03:04:11.678901Z"
+      },
+      {
+        "id": 8,
+        "vehicle_id": 5,
+        "namespace": null,
+        "event": null,
+        "from": null,
+        "to": "under_review",
+        "context": null,
+        "driver": null,
+        "created_at": "2026-01-02T03:04:12.678901Z"
+      }
+    ]
+  },
+  "fired": [
+    {
+      "id": 1,
+      "event": "shift_up",
+      "args": ["clutch"],
+      "transition_class": "VehicleStateTransition",
+      "vehicle": {
+        "id": 1,
+        "state": "second_gear",
+        "alarm_state": 0,
+        "insurance_state": 1,
+        "driver": "Ann"
+      },
+      "transition": {
+        "id": 14,
+        "vehicle_id": 1,
+        "namespace": null,
+        "event": "shift_up",
+        "from": "first_gear",
+        "to": "second_gear",
+        "context": "clutch",
+        "driver": "Ann"
+      }
+    },
+    {
+      "id": 2,
+      "event": "scrap",
+      "args": ["crash"],
+      "transition_class": "VehicleStateTransition",
+      "vehicle": {
+        "id": 2,
+        "state": null,
+        "alarm_state": 25,
+        "insurance_state": 2,
+        "driver": "Élodie"
+      },
+      "transition": {
+        "id": 14,
+        "vehicle_id": 2,
+        "namespace": null,
+        "event": "scrap",
+        "from": "second_gear",
+        "to": null,
+        "context": "crash",
+        "driver": "Élodie"
+      }
+    },
+    {
+      "id": 3,
+      "event": "restore",
+      "args": [],
+      "transition_class": "VehicleStateTransition",
+      "vehicle": {
+        "id": 3,
+        "state": "parked",
+        "alarm_state": 10,
+        "insurance_state": 0,
+        "driver": null
+      },
+      "transition": {
+        "id": 14,
+        "vehicle_id": 3,
+        "namespace": null,
+        "event": "restore",
+        "from": null,
+        "to": "parked",
+        "context": null,
+        "driver": null
+      }
+    },
+    {
+      "id": 2,
+      "event": "disable_alarm",
+      "args": ["code"],
+      "transition_class": "VehicleAlarmStateTransition",
+      "vehicle": {
+        "id": 2,
+        "state": "second_gear",
+        "alarm_state": 0,
+        "insurance_state": 2,
+        "driver": "Élodie"
+      },
+      "transition": {
+        "id": 8,
+        "vehicle_id": 2,
+        "namespace": "alarm",
+        "event": "disable",
+        "from": "25",
+        "to": "0",
+        "context": "code",
+        "driver": null
+      }
+    },
+    {
+      "id": 1,
+      "event": "claim",
+      "args": [],
+      "transition_class": "VehicleInsuranceStateTransition",
+      "vehicle": {
+        "id": 1,
+        "state": "first_gear",
+        "alarm_state": 0,
+        "insurance_state": 2,
+        "driver": "Ann"
+      },
+      "transition": {
+        "id": 9,
+        "vehicle_id": 1,
+        "namespace": null,
+        "event": "claim",
+        "from": "fully_insured",
+        "to": "under_review",
+        "context": null,
+        "driver": null
+      }
+    }
+  ]
+}
