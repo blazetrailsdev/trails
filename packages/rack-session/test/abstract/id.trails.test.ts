@@ -116,6 +116,12 @@ describe("Rack::Session::Abstract::SessionHash", () => {
     expect(sessionHash().fetch("unknown", undefined)).toBeUndefined();
   });
 
+  it("delete answers the removed value, and null for a key it does not hold", async () => {
+    const session = new SessionHash(stubStore(), stubRequest());
+    expect(session.delete("foo")).toBe(":bar");
+    expect(session.delete("foo")).toBeNull();
+  });
+
   it("inspect renders the not-yet-loaded form until the store is read", async () => {
     const hash = sessionHash();
     expect(hash.inspect()).toMatch(

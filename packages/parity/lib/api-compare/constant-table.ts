@@ -82,6 +82,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   "omniauth-openid": { root: "OmniAuth", collapse: ["omniauth"], siblings: true },
   "omniauth-gitlab": { root: "OmniAuth", collapse: ["omniauth"], siblings: true },
   "omniauth-oauth2": { root: "OmniAuth", collapse: ["omniauth"], siblings: true },
+  "omniauth-facebook": { root: "OmniAuth", collapse: ["omniauth"], siblings: true },
   "omniauth-github": {
     root: "OmniAuth",
     collapse: ["omniauth", "omniauth-github"],

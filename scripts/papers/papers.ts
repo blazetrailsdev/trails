@@ -145,11 +145,21 @@ function npmLicense(json: Record<string, unknown>): string {
   return "UNKNOWN";
 }
 
+/** The body of a README's `License` section, for a gem that ships no license file. */
+function licenseSection(readme: string): string | null {
+  const section = /^(#+) Licen[sc]e[ \t]*\n([\s\S]*?)(?=^#{1,6} |$(?![\s\S]))/im.exec(readme);
+  return section?.[2].trim() || null;
+}
+
 async function readUpstream(source: UpstreamSource, root: string): Promise<Upstream> {
   const entries = ((await fs().readdir!(root)) ?? []).sort();
   const files: Upstream["files"] = [];
   for (const name of entries.filter((entry) => LICENSE_FILE.test(entry))) {
     files.push({ name, text: (await fs().readFile(join(root, name), "utf-8")).trimEnd() });
+  }
+  if (files.length === 0) {
+    const text = licenseSection((await readText(join(root, "README.md"))) ?? "");
+    if (text !== null) files.push({ name: "README.md", text });
   }
   if (files.length === 0) throw new Error(`papers: ${source.name} has no license file in ${root}`);
   const text = files.map((f) => f.text).join("\n");

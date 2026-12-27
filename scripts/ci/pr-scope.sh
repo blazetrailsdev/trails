@@ -145,7 +145,7 @@ if [ "${1:-}" = --self-test ]; then
   expect_promises "packages/jwt/parity/promise-count-mark.json" "jwt"
   expect_promises "packages/jwt/tsconfig.test.json" "jwt"
   expect_promises "packages/jwt/test/fixtures/tsconfig.json" "jwt"
-  expect_promises "packages/jwt/tsconfig.json" "jwt oauth2 omniauth-github omniauth-gitlab omniauth-oauth2 scripts web-push"
+  expect_promises "packages/jwt/tsconfig.json" "devise devise-i18n devise-invitable devise-passwordless devise-security devise-two-factor jwt oauth2 omniauth-facebook omniauth-github omniauth-gitlab omniauth-oauth2 scripts vite-plugin-trails web-push"
   expect "docs/x.md" promise_shards "[]"
   expect $'packages/activerecord/lib/base.ts\npackages/activerecord/tsconfig.test.json' promise_shards \
     '[{"shard":"activerecord","filter":"--only activerecord"}]'

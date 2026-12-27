@@ -174,6 +174,7 @@ export const REQUIRED_TEST_MODULES: Record<string, string> = {
   westSlavic: "packages/trails-i18n/test/unit/pluralization/west-slavic.ts",
   anOrdinaryTransliterationRule: "packages/trails-i18n/test/unit/transliteration/ordinary.ts",
   ukrainianTransliteration: "packages/trails-i18n/test/unit/transliteration/ukrainian.ts",
+  oAuth2StrategyTests: "packages/omniauth-facebook/test/support/shared-examples.ts",
   twoFactorAuthenticatable:
     "packages/devise-two-factor/lib/spec-helpers/two-factor-authenticatable-shared-examples.ts",
   twoFactorBackupable:

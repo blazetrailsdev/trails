@@ -55,6 +55,7 @@
     "@blazetrails/actionmailer": "workspace:*",
     "@blazetrails/controller-testing": "workspace:*",
     "@blazetrails/omniauth": "workspace:*",
+    "@blazetrails/omniauth-facebook": "workspace:*",
     "@blazetrails/omniauth-openid": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",

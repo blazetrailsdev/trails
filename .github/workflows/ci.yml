@@ -995,6 +995,7 @@ jobs:
           packages/omniauth-openid
           packages/omniauth-gitlab
           packages/omniauth-oauth2
+          packages/omniauth-facebook
           packages/omniauth-github
           packages/oauth2
           packages/crass
@@ -1387,6 +1388,7 @@ jobs:
           packages/omniauth-openid
           packages/omniauth-gitlab
           packages/omniauth-oauth2
+          packages/omniauth-facebook
           packages/omniauth-github
           packages/oauth2
           packages/i18n

@@ -1664,6 +1664,7 @@ export default defineConfig(
       "packages/omniauth-openid/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-gitlab/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-oauth2/**/*.{ts,tsx,mts,cts}",
+      "packages/omniauth-facebook/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-github/**/*.{ts,tsx,mts,cts}",
       "packages/oauth2/**/*.{ts,tsx,mts,cts}",
       "packages/lograge/**/*.{ts,tsx,mts,cts}",

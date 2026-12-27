@@ -252,7 +252,7 @@ export class Session {
   async delete(key: unknown): Promise<unknown> {
     await this.loadForDeleteBang();
     const k = String(key);
-    const value = this.delegate[k];
+    const value = this.delegate[k] ?? null;
     delete this.delegate[k];
     return value;
   }

@@ -826,6 +826,18 @@
         "omniauth@v2.4.2"
       ]
     },
+    "@blazetrails/omniauth-facebook": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/omniauth",
+        "@blazetrails/omniauth-oauth2",
+        "@blazetrails/rack",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "omniauth-facebook@v11.0.0"
+      ]
+    },
     "@blazetrails/omniauth-github": {
       "license": "MIT",
       "dependencies": [

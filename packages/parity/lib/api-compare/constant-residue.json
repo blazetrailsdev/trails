@@ -1646,6 +1646,16 @@
     "unwalked": ["auth-hash.ts::AuthHash.InfoHash"],
     "residue": { "strategy.ts::Options": "OmniAuth::Strategy::Options" }
   },
+  "omniauth-facebook": {
+    "rows": 5,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "omniauth/facebook/signed-request.ts::Facebook": "OmniAuth::Facebook",
+      "omniauth/facebook/signed-request.ts::UnknownSignatureAlgorithmError": "OmniAuth::Facebook::SignedRequest::UnknownSignatureAlgorithmError",
+      "omniauth/strategies/facebook.ts::NoAuthorizationCodeError": "OmniAuth::Strategies::Facebook::NoAuthorizationCodeError"
+    }
+  },
   "omniauth-github": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
   "omniauth-gitlab": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
   "omniauth-oauth2": {
