@@ -209,6 +209,10 @@ export namespace Delegation {
         const set = _compileAtCallSite(
           function (this: Record<string, unknown>, arg: unknown) {
             const _ = resolve(this);
+            if (_ instanceof Promise) {
+              new Thread(() => _);
+              throw new RuntimeError(`${method} needs ${receiver} loaded; \`await\` it first.`);
+            }
             if (_ == null) {
               if (nilable !== false) return;
               throw new NoMethodError(`undefined method '${method}' for nil`);
@@ -249,6 +253,11 @@ export namespace Delegation {
         }
         return sendOrRead(_, method, args);
       };
+      const awaitable = (_: Promise<unknown>, call: Body) => {
+        const then = (...callbacks: Parameters<Promise<unknown>["then"]>) =>
+          (send(_, []) as Promise<unknown>).then(...callbacks);
+        return Object.assign(call, { then });
+      };
       const body = function (this: Record<string, unknown>, ...args: unknown[]) {
         return send(resolve(this), args);
       };
@@ -277,6 +286,7 @@ export namespace Delegation {
         const get = _compileAtCallSite(
           function (this: Record<string, unknown>) {
             const _ = resolve(this);
+            if (_ instanceof Promise) return awaitable(_, (...args) => send(_, args));
             const r = read.call(this, _);
             let target: PropertyDescriptor | undefined;
             for (let o: object | null = _ == null ? null : Object(_); o && !target;) {
@@ -347,11 +357,7 @@ export namespace Delegation {
         const decide = function (this: Record<string, unknown>) {
           if (this === owner) return value;
           const _ = resolve(this);
-          if (_ instanceof Promise) {
-            const then = (...callbacks: Parameters<Promise<unknown>["then"]>) =>
-              (send(_, []) as Promise<unknown>).then(...callbacks);
-            return Object.assign(first(_), { then });
-          }
+          if (_ instanceof Promise) return awaitable(_, first(_));
           if (settled && _ != null && _isInherited(_, method) && method in Object(_)) {
             const getter = lookupGetter.call(_, method);
             if (getter === undefined || !undecided.has(getter)) {

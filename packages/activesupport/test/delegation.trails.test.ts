@@ -979,6 +979,30 @@ describe("delegate to an association reader, which answers a Promise", () => {
     expect(await new Page(null).title).toBeUndefined();
   });
 
+  it("raises from a writer, which cannot wait for the target", () => {
+    delegate.call(Page.prototype, "title=", "title", { to: "leaf" });
+    const page = new Page();
+    expect(() => {
+      page.title = "Home";
+    }).toThrow("title= needs leaf loaded; `await` it first.");
+    page.isLoaded = true;
+    page.title = "Home";
+    expect(page.title).toBe("Home");
+  });
+
+  it("calls a method the class named by as itself delegates", async () => {
+    class Shelf extends Page {}
+    delegate.call(Shelf.prototype, "greet", { to: "leaf" });
+    class Reader {
+      declare greet: (name: string) => Promise<string>;
+      get shelf(): Promise<Shelf> {
+        return Promise.resolve(new Shelf());
+      }
+    }
+    Delegation.generate(Reader.prototype, ["greet"], { to: "shelf", as: Shelf });
+    expect(await new Reader().greet("Ada")).toBe("Hello, Ada");
+  });
+
   it("reads a getter the class named by as defines", async () => {
     class Post extends Page {}
     Delegation.generate(Post.prototype, ["slug"], { to: "leaf", as: Leaf });
