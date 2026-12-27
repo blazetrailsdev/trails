@@ -24,6 +24,47 @@ const BRIEF = [
 const brief = (error: string) => BRIEF.reduce((e, [from, to]) => e.replace(from, to), error);
 
 describe("gumbo caret diagnostics", () => {
+  it("reads a character at an integration point as HTML content", () => {
+    expect(first("<!DOCTYPE html><table><math><mi>\u0000").map(brief)).toEqual([
+      "1:23: Start tag 'math' @ html, body, table.",
+      "1:33: Input contains unexpected U+0000.",
+      "1:33: Null bytes are not allowed in HTML5",
+      "1:33: Null bytes are not allowed in HTML5",
+      "1:34: EOF @ html, body, table, math, mi.",
+    ]);
+    expect(first("<!DOCTYPE html><svg></body><desc>x").map(brief)).toEqual([
+      "1:21: End tag 'body' @ html, body, svg.",
+      "1:21: End tag 'body' @ html, body, svg.",
+      "1:34: characters",
+      "1:35: EOF @ html, body, svg, desc.",
+    ]);
+  });
+
+  it("bounds table scope at a template, and reprocesses an end tag in foreign content", () => {
+    expect(HTML5.parse("<table><tr><td><template><tr></tr><colgroup>").toHtml()).toBe(
+      "<html><head></head><body><table><tbody><tr><td><template><tr></tr></template></td></tr></tbody></table></body></html>",
+    );
+    expect(firstInFragment("<select></html>", "tbody").map(brief)).toEqual([
+      "1:1: Start tag 'select' @ html.",
+      "1:9: End tag 'html' @ html, select.",
+      "1:16: EOF @ html, select.",
+    ]);
+    expect(first("<!DOCTYPE html><p><b></p></br>").map(brief)).toEqual([
+      "1:22: End tag 'p' @ html, body, p, b.",
+      "1:26: End tag 'br' @ html, body.",
+      "1:31: EOF @ html, body, b.",
+    ]);
+    expect(first("<!DOCTYPE html><math></body></div>").map(brief)).toEqual([
+      "1:22: End tag 'body' @ html, body, math.",
+      "1:22: End tag 'body' @ html, body, math.",
+      "1:29: End tag 'div' @ html, body, math.",
+      "1:29: End tag 'div' @ html, body, math.",
+      "1:29: End tag 'div' @ html, body, math.",
+      "1:29: End tag 'div' @ html, body, math.",
+      "1:35: EOF @ html, body, math.",
+    ]);
+  });
+
   it("matches nokogiri's messages, columns and carets", () => {
     expect(errors("<!DOCTYPE html><!-->")).toEqual([
       "1:20: ERROR: Empty comment abruptly closed by '>', use '-->'.\n<!DOCTYPE html><!-->\n                   ^",

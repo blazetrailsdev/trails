@@ -59,7 +59,7 @@ export async function lockedVersions(root: string): Promise<Record<string, strin
   );
 }
 
-const VERSION_SEGMENT = /^v?\d[\w.-]*$/;
+const VERSION_SEGMENT = /^(?:v?\d[\w.-]*|[0-9a-f]{40})$/;
 
 const SOURCE_NAMES = SOURCES.map((s) => s.name.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&")).join("|");
 const CITATION = new RegExp(`\\bvendor\\/(${SOURCE_NAMES})\\/([\\w.+-]+)(\\/?)`, "g");
@@ -67,7 +67,10 @@ const INLINED_FROM = new RegExp(
   `(@inlinedFrom[ \\t]+\\S+[ \\t]+)((?:${SOURCE_NAMES})\\/\\S+)`,
   "g",
 );
-const BARE_CITATION = new RegExp(`(?<![\\w/.@-])(${SOURCE_NAMES})\\/(v?\\d[\\w.-]*)\\/`, "g");
+const BARE_CITATION = new RegExp(
+  `(?<![\\w/.@-])(${SOURCE_NAMES})\\/(v?\\d[\\w.-]*|[0-9a-f]{40})\\/`,
+  "g",
+);
 
 /**
  * `text` with every citation naming its source's version in `versions`. An

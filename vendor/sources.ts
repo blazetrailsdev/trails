@@ -850,6 +850,15 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "html5lib-tests",
+    origin: {
+      type: "git",
+      url: "https://github.com/html5lib/html5lib-tests.git",
+      ref: "c67f90eacac14e022b1f2c2e5ac559879581e9ff",
+    },
+    packages: [],
+  },
+  {
     name: "libxml-ruby",
     origin: {
       type: "git",
