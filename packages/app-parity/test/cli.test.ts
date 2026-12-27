@@ -6,7 +6,8 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { compareApp, extractRuby, main, type FileResult } from "../lib/app-compare.js";
 import { ExtractCache, cacheFile } from "../lib/extract-cache.js";
-import { resolveLevels, type LevelsConfig, type ResolvedLevels } from "../lib/levels.js";
+import { resolveLevels } from "../lib/levels.js";
+import type { FloorsConfig, LevelsConfig, ResolvedLevels } from "../lib/levels.js";
 import { UNINFLECTED, compareSchema } from "../lib/schema.js";
 import {
   RAILS_MANIFEST,
@@ -18,6 +19,7 @@ import {
 import { plan, portOrder, readPlan } from "../lib/plan.js";
 import { Resolver, type LevelUses, type RailsManifest } from "../lib/readiness.js";
 import { buildReport, type LevelReport, type Report } from "../lib/report.js";
+import { raiseFloors } from "../lib/write-floors.js";
 
 const PACKAGE = path.join(import.meta.dirname, "..");
 const PORT = path.join(import.meta.dirname, "fixtures/port");
@@ -108,6 +110,7 @@ describe("trails-parity", () => {
       rubyRoot: path.join(PORT, "../rails"),
       tsRoot: PORT,
       levels: resolveLevels(),
+      configFile: file,
       manifest: RAILS_MANIFEST,
     });
   });
@@ -519,6 +522,108 @@ config.x.limits["a"] ??= 1;`,
       expect(await main({ ...app, surfaces: ["models", "deps"] }, ["--level", "models"])).toBe(0);
       await expect(main(app, ["--surface"])).rejects.toThrow("unknown surface ; known: api");
     });
+  });
+
+  it.runIf(hasRuby)("raises the floors of the config and never lowers them", async () => {
+    const lines = captured();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const config = (floors: string) =>
+      `export default {\n  rails: { root: "rails" },\n  port: { root: "port" }, // here${floors}\n};\n`;
+    await withApp({ ...POST, "parity.config.ts": config("") }, {}, async (_, dir) => {
+      const configFile = path.join(dir, "parity.config.ts");
+      const read = () => readFile(configFile, "utf8");
+      const run = async (floors: FloorsConfig, ...args: string[]) => {
+        const roots = { rails: { root: "rails" }, port: { root: "port" } };
+        return main(resolveApp({ ...roots, floors }, configFile), ["--write-floors", ...args]);
+      };
+      expect(await run({})).toBe(0);
+      expect(lines.at(-1)).toBe("raised floors: api 100%, models 50%");
+      const written = config("\n  floors: { api: 100, models: 50 },");
+      expect(await read()).toBe(written);
+      expect(await run({ api: 100, models: 50 })).toBe(0);
+      expect(lines.at(-1)).toBe("no floor to raise");
+      expect(await run({ api: 100, models: 50 }, "--surface", "deps")).toBe(0);
+      expect(lines.at(-1)).toBe("raised floors: deps 50%");
+      await writeFile(configFile, config("\n  floors: { api: 70, models: 60 },"));
+      expect(await run({ api: 70, models: 60 })).toBe(1);
+      expect(await read()).toBe(written.replace("50", "60"));
+      const spread = config("\n  floors: { ...SHARED },");
+      await writeFile(configFile, spread);
+      await expect(run({ api: 70 })).rejects.toThrow("needs floors as a literal object");
+      expect(await read()).toBe(spread);
+      await expect(run({}, "--json")).rejects.toThrow("--json checks no floor");
+      await expect(run({}, "--level", "models")).rejects.toThrow("--level checks no floor");
+    });
+  });
+
+  it.runIf(hasRuby)("raises a floor to the share of the level it is checked against", async () => {
+    captured();
+    const test = (name: string) => `class T\n  test "${name}" do\n  end\nend\n`;
+    const files = {
+      "rails/test/a_test.rb": test("a"),
+      "rails/test/old/b_test.rb": test("b"),
+      "port/test/old/b.test.ts": 'it("b", () => {});\n',
+      "parity.config.ts": "export default {};\n",
+    };
+    await withApp(
+      files,
+      { other: { paths: ["test/old/**"] }, tests: { paths: ["test/*"] } },
+      async (app, dir) => {
+        const configFile = path.join(dir, "parity.config.ts");
+        expect(await main({ ...app, configFile }, ["tests", "--write-floors"])).toBe(0);
+        expect(await readFile(configFile, "utf8")).toBe(
+          "export default { floors: { tests: 0 } };\n",
+        );
+      },
+    );
+  });
+
+  it("counts a share of a whole percent as that percent", () => {
+    const items = Array.from({ length: 100 }, (_, i) => ({
+      name: `m${i}`,
+      line: i,
+      status: i < 57 ? ("matched" as const) : ("missing" as const),
+    }));
+    const file = { rubyFile: "app/models/a.rb", tsFile: null, extra: [], items };
+    const results = [{ ...file, surface: "api" as const }];
+    const { surfaces } = buildReport("app", resolveLevels(), ["api"], results);
+    expect(surfaces.api?.score).toBe(57);
+  });
+
+  it("edits the floors of a config as it is written", () => {
+    const raise = (source: string) => raiseFloors(source, "p.ts", { api: 92.19, tests: 80 }).source;
+    expect(raise("export default { floors: { api: 90 /* a */, } } satisfies C;")).toBe(
+      "export default { floors: { api: 92.1 /* a */, tests: 80, } } satisfies C;",
+    );
+    expect(raise("export default defineParityConfig({ floors: {} });")).toBe(
+      "export default defineParityConfig({ floors: { api: 92.1, tests: 80 } });",
+    );
+    expect(raise("export default {\n  floors: {\n    api: 95 // a\n  }\n};")).toBe(
+      "export default {\n  floors: {\n    api: 95, // a\n    tests: 80\n  }\n};",
+    );
+    expect(raise("export default { name: 'a' // a\n};")).toBe(
+      "export default { name: 'a', // a\nfloors: { api: 92.1, tests: 80 }\n};",
+    );
+    for (const config of [
+      "load()",
+      "CONFIG",
+      "{ ...SHARED }",
+      '{ ["floors"]: { api: 95 } }',
+      "Object.assign({}, SHARED)",
+    ]) {
+      expect(() => raise(`export default ${config};`)).toThrow("the config as a literal object");
+    }
+    for (const floors of [
+      "floors: FLOORS",
+      "floors",
+      "floors: { ...SHARED }",
+      "floors: { [A]: 95 }",
+    ]) {
+      expect(() => raise(`export default { ${floors} };`)).toThrow("floors as a literal object");
+    }
+    expect(() => raise("export default { floors: { models: F } };")).toThrow(
+      "floors.models as a literal number",
+    );
   });
 
   it.runIf(hasRuby)("does not check a floor with nothing to count", async () => {
