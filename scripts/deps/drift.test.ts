@@ -58,9 +58,9 @@ describe("newerTags", () => {
     expect(steps(ref, tags)).toEqual(expected);
   });
 
-  it("reads a version from every ref in vendor/sources.ts but html5lib-tests', surfguard's and omniauth-entra-id's commits", () => {
+  it("reads a version from every ref in vendor/sources.ts but html5lib-tests', surfguard's, omniauth-entra-id's and ember-cli-rails' commits", () => {
     const unread = SOURCES.filter((s) => tagVersion(s.origin.ref) === null).map((s) => s.name);
-    expect(unread).toEqual(["html5lib-tests", "surfguard", "omniauth-entra-id"]);
+    expect(unread).toEqual(["html5lib-tests", "surfguard", "omniauth-entra-id", "ember-cli-rails"]);
   });
 });
 
