@@ -70,6 +70,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   activesupport: { root: "ActiveSupport", collapse: ["values"] },
   arel: { root: "Arel", siblings: true },
   "did-you-mean": { root: "DidYouMean", siblings: true },
+  discard: { root: "Discard", siblings: true },
   "et-orbi": { root: "EtOrbi" },
   bcrypt: { root: "BCrypt", siblings: true },
   builder: { root: "Builder", siblings: true },

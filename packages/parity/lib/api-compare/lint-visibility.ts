@@ -24,7 +24,7 @@ import { fileURLToPath } from "url";
 import type { ApiManifest, ClassInfo, MethodInfo } from "@blazetrails/parity/types";
 import { isRubyOnlyClass, isScopedSkip, rubyFileToTs, rubyMethodToTs } from "../conventions.js";
 import { parityConfig } from "../root.js";
-import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import { isCount, readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import { loadLedgerScope, renderSkipped } from "./bump-ledger.js";
 import { OUTPUT_DIR } from "./config.js";
 import {
@@ -250,7 +250,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   const manifests = await loadManifests();
   const packages = scope === null ? Object.keys(manifests.ts.packages) : [scope];
-  const committed = await readPackageMarks<number>(VISIBILITY_MARK_GATE, parityConfig);
+  const committed = await readPackageMarks(VISIBILITY_MARK_GATE, isCount, parityConfig);
   const marks = scopedMarks(committed, scope);
   const absent = unmeasuredPackages(
     Object.keys(manifests.ts.packages).filter((pkg) => manifests.ruby.packages[pkg] !== undefined),

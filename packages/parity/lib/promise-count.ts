@@ -37,7 +37,7 @@ import * as os from "os";
 import * as path from "path";
 import { promisify } from "util";
 import { ROOT_DIR, parityConfig } from "./root.js";
-import { readPackageMarks, writePackageMarks } from "./api-compare/baseline-json.js";
+import { isCounts, readPackageMarks, writePackageMarks } from "./api-compare/baseline-json.js";
 import { PACKAGE_TREES, ROOT_PACKAGE_DIRS, ROOT_PACKAGE_NAME } from "./api-compare/config.js";
 import { packageFolders } from "./config.js";
 import { pool } from "./pool.js";
@@ -461,7 +461,7 @@ function gateError(message: string): Error {
 }
 
 export async function main(args: string[] = []): Promise<string> {
-  const byPackage = await readPackageMarks<Record<string, number>>(MARK_GATE, parityConfig);
+  const byPackage = await readPackageMarks(MARK_GATE, isCounts, parityConfig);
   const mark = ruleMajor(byPackage);
   const closureOf = await workspaceClosures(path.join(ROOT_DIR, "packages"));
   const changed = args.indexOf("--changed");

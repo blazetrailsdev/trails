@@ -1,8 +1,16 @@
 import { readFile } from "fs/promises";
 import * as path from "path";
 import { describe, expect, it } from "vitest";
+import { scopesOf } from "../lib/api-compare/scope.js";
 import { COMMANDS } from "../lib/commands.js";
-import { annotations, commandsOf, locate, schedule, selectGates } from "../lib/comparison.js";
+import {
+  annotations,
+  commandsOf,
+  locate,
+  schedule,
+  selectGates,
+  stacksOf,
+} from "../lib/comparison.js";
 import { GATES, gate, type GateStatus } from "../lib/comparison.js";
 import { GATES as POST_COMPARE_GATES } from "../lib/api-compare/post-compare-gates.js";
 import { ROOT_DIR } from "../lib/root.js";
@@ -158,6 +166,40 @@ describe("the gates of parity comparison", () => {
     expect(() => ids("params/foo")).toThrow("params has no scripts to name");
     expect(selectGates({ pkg: "activemodel" }).map((g) => g.id)).toContain("receipts");
     expect(selectGates({ pkg: "thor" }).map((g) => g.id)).not.toContain("receipts");
+  });
+});
+
+describe("scopesOf", () => {
+  it("holds each named package once, and rejects an unknown one", () => {
+    expect(scopesOf([])).toEqual([]);
+    expect(scopesOf("--package thor --package rack --package thor".split(" "))).toEqual([
+      "thor",
+      "rack",
+    ]);
+    expect(() => scopesOf(["--package", "thor", "--package", "x"])).toThrow(/got x/);
+    expect(() => scopesOf(["--package", "thor", "--package", "rack", "--tighten"])).toThrow(
+      /--tighten rewrites marks/,
+    );
+  });
+});
+
+describe("stacksOf", () => {
+  const ids = (stack: { gates: { id: string }[] }) => stack.gates.map((g) => g.id);
+  const once = ["dead-ports", "reasons", "legacy"];
+
+  it("runs the gates of a run of several packages that read the whole source once, last", () => {
+    const stacks = stacksOf(["thor", "rack"], { trails: true });
+    expect(stacks.map((s) => s.pkgs)).toEqual([["thor"], ["rack"], ["thor", "rack"]]);
+    expect(ids(stacks[2])).toEqual(once);
+    for (const stack of stacks.slice(0, 2)) {
+      const alone = selectGates({ pkg: stack.pkgs[0], trails: true }).map((g) => g.id);
+      expect(ids(stack)).toEqual(alone.filter((id) => !once.includes(id)));
+    }
+    const [dead] = commandsOf(stacks[2].gates[0], "thor", []);
+    expect(dead.args.slice(-4)).toEqual(["--package", "thor", "--package", "rack"]);
+    expect(stacks[2].gates.flatMap((g) => g.after)).toEqual([]);
+    const alone = selectGates({ pkg: "thor" }).map((g) => g.id);
+    expect(stacksOf(["thor"], {}).map(ids)).toEqual([alone]);
   });
 });
 

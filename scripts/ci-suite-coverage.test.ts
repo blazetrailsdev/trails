@@ -2277,7 +2277,7 @@ describe("CI runs every tooling test suite", () => {
       "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
     );
     expect(steps.map((step) => step.run)).toContain("pnpm vendor:fetch");
-    const compare = 'pnpm exec parity comparison --package "$unit"';
+    const compare = "pnpm exec parity comparison $packages";
     expect(steps.some((step) => step.run?.includes(compare))).toBe(true);
   });
 
@@ -2603,7 +2603,7 @@ describe("CI runs every tooling test suite", () => {
     expect(scoped).toContain(
       "import { plan, scopedPlanFiles } from './packages/parity/lib/changed.ts';",
     );
-    expect(scoped).toContain('pnpm exec parity comparison --package "$unit"');
+    expect(scoped).toContain("pnpm exec parity comparison $packages");
     expect(full.filter((d) => !dirs.includes(d))).toEqual([]);
   });
 

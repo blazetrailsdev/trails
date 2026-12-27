@@ -15,7 +15,7 @@ const GATES = `parity:api:arity, parity:api:arms:throws, parity:api:blocks, pari
   parity:api:calls:args --no-regen, parity:api:calls:ruby-compat --no-regen, parity:api:dead, parity:api:detached,
   parity:api:exports, parity:api:extra:gate, parity:api:inlined, parity:api:naming-shape --all,
   parity:api:params, parity:api:parents, parity:api:pins, parity:api:pins:ledger,
-  parity:api:predicates, parity:api:reasons, parity:api:sends, parity:class-paths:check,
+  parity:api:predicates, parity:api:raises, parity:api:reasons, parity:api:sends, parity:class-paths:check,
   parity:import-cycles, parity:lint:counts, parity:promises --all, parity:api:returns --gate,
   parity:api:visibility, parity:test --check, parity:test:assertions, parity:test:ratchet --package fixture-gem`;
 

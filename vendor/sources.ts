@@ -2179,6 +2179,22 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "discard",
+    origin: {
+      type: "git",
+      url: "https://github.com/jhawthorn/discard.git",
+      ref: "v2.0.0",
+    },
+    packages: [
+      {
+        name: "discard",
+        libPath: "lib/discard",
+        libEntryFile: "lib/discard.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "strong-migrations",
     origin: {
       type: "git",

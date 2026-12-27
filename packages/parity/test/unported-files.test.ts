@@ -6,12 +6,14 @@ import { fileURLToPath } from "node:url";
 
 import { describe, it, expect } from "vitest";
 
+import { packageUnportedFiles } from "../lib/config.js";
 import { resolvePath } from "../lib/vendored.js";
 import {
   isSourceUnported,
   isTestCaseUnported,
   isTestFileUnported,
   UNPORTED_FILES,
+  type UnportedFile,
 } from "../lib/unported-files/index.js";
 
 async function walkRb(dir: string): Promise<string[]> {
@@ -29,6 +31,23 @@ async function walkRb(dir: string): Promise<string[]> {
   }
   return out;
 }
+
+describe("isTestCaseUnported package scoping", () => {
+  const unit = (name: string) => ({ name, tsRoot: `packages/${name}/lib` });
+  const row = { testFile: "base_test.rb", className: "BaseTest", tests: ["runs"], reason: "r" };
+  const rows = packageUnportedFiles([
+    { units: [unit("one"), unit("two")], unportedFiles: [row] },
+    { units: [unit("three"), unit("four")], unportedFiles: [{ ...row, package: "four" }] },
+  ]);
+  const holds = (pkg: string, table: readonly UnportedFile[] = rows) =>
+    isTestCaseUnported("base_test.rb", "runs", "BaseTest", pkg, table);
+
+  it("applies a row to its config's units, or the one it names, and no other package's test", () => {
+    const units = ["one", "two", "three", "four", "five"];
+    expect(units.filter((pkg) => holds(pkg))).toEqual(["one", "two", "four"]);
+    expect(units.filter((pkg) => holds(pkg, [row]))).toEqual(units);
+  });
+});
 
 describe("isSourceUnported package scoping", () => {
   it("matches an unscoped pattern across every package", () => {
@@ -175,9 +194,11 @@ describe("UNPORTED_FILES schema", () => {
     // `test_marshal14` reaches isTestCaseUnported as `marshal14`. A
     // `test_`-prefixed entry matches nothing and the exclusion is a silent
     // no-op — the test stays in the compared population with no error anywhere.
-    expect(isTestCaseUnported("test_switch_hitter.rb", "marshal14", "TestSH")).toBe(true);
-    expect(isTestCaseUnported("test_switch_hitter.rb", "test_marshal14", "TestSH")).toBe(false);
-    expect(isTestCaseUnported("test_switch_hitter.rb", "strftime", "TestSH")).toBe(false);
+    expect(isTestCaseUnported("test_switch_hitter.rb", "marshal14", "TestSH", "date")).toBe(true);
+    expect(isTestCaseUnported("test_switch_hitter.rb", "test_marshal14", "TestSH", "date")).toBe(
+      false,
+    );
+    expect(isTestCaseUnported("test_switch_hitter.rb", "strftime", "TestSH", "date")).toBe(false);
   });
 
   it("counts every package's railtie_test.rb", () => {
@@ -225,7 +246,9 @@ describe("every Rails test of transaction_nested_test.rb is counted", () => {
   it("excludes none of its four test cases", () => {
     expect(isTestFileUnported(FILE, "activerecord")).toBe(false);
     expect(
-      TESTS.filter((test) => isTestCaseUnported(FILE, test, "PostgresqlTransactionNestedTest")),
+      TESTS.filter((test) =>
+        isTestCaseUnported(FILE, test, "PostgresqlTransactionNestedTest", "activerecord"),
+      ),
     ).toEqual([]);
   });
 });

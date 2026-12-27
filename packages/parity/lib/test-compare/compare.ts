@@ -1264,7 +1264,7 @@ export function main(
       const seenPaths = new Set<string>();
       const seenDescs = new Set<string>();
       for (const tc of file.testCases) {
-        if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
+        if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0], p)) continue;
         const np = normPath(tc.ancestors, tc.description);
         const nd = normalizeErb(tc.description);
         if (!seenPaths.has(np)) {
@@ -1324,9 +1324,9 @@ export function main(
       // Track which Ruby tests (by index) have been matched
       const matchedRuby = new Set<number>();
 
-      const excludedCount = file.testCases.filter((tc) =>
-        isTestCaseUnported(file.file, tc.description, tc.ancestors[0]),
-      ).length;
+      const isUnported = (tc: (typeof file.testCases)[number]) =>
+        isTestCaseUnported(file.file, tc.description, tc.ancestors[0], pkg);
+      const excludedCount = file.testCases.filter(isUnported).length;
       totalUnportedTests += excludedCount;
 
       const rubyClassesByDesc = new Map<string, Set<string>>();
@@ -1448,7 +1448,7 @@ export function main(
       // Pass 1: Path matches (exact ancestor + description match)
       for (const ri of ownFirst) {
         const tc = file.testCases[ri];
-        if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
+        if (isUnported(tc)) continue;
         const np = normPath(tc.ancestors, tc.description);
         let tsIdx = consumeIndex(
           pathIndex.get(np),
@@ -1493,7 +1493,7 @@ export function main(
       for (const ri of ownFirst) {
         if (matchedRuby.has(ri)) continue;
         const tc = file.testCases[ri];
-        if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
+        if (isUnported(tc)) continue;
         const np = normPath(tc.ancestors, tc.description);
         const nd = normalizeErb(tc.description);
 
@@ -1535,7 +1535,7 @@ export function main(
         if (matchedRuby.has(ri)) continue;
         const tc = file.testCases[ri];
         if (tc.pattern === undefined) continue;
-        if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
+        if (isUnported(tc)) continue;
         const allExpansions = tsTests
           .map((t, idx) => idx)
           .filter(
@@ -1549,7 +1549,7 @@ export function main(
             !matchedRuby.has(oi) &&
             other.pattern !== undefined &&
             other.pattern.join(" > ") === key &&
-            !isTestCaseUnported(file.file, other.description, other.ancestors[0]),
+            !isUnported(other),
         ).length;
         const site = tsTests[allExpansions[0]].line;
         const expansions = tc.shared
@@ -1581,7 +1581,7 @@ export function main(
         if (matchedRuby.has(ri)) continue;
         const tc = file.testCases[ri];
         if (!tc.shared) continue;
-        if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
+        if (isUnported(tc)) continue;
         const np = ` > ${normPath(tc.ancestors, tc.description)}`;
         const candidates = tsTests.flatMap((t, i) =>
           t.shared && np.endsWith(` > ${t.path}`) ? [i] : [],
@@ -1630,7 +1630,7 @@ export function main(
       for (let ri = 0; ri < file.testCases.length; ri++) {
         if (matchedRuby.has(ri)) continue;
         const tc = file.testCases[ri];
-        if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
+        if (isUnported(tc)) continue;
         totalRuby++;
         const np = normPath(tc.ancestors, tc.description);
         const nd = normalizeErb(tc.description);
@@ -1730,7 +1730,7 @@ export function main(
       }
 
       for (const tc of file.testCases) {
-        if (!isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
+        if (!isUnported(tc)) continue;
         const isStub = (i: number) => !consumedTs.has(i) && tsTests[i].pending;
         const stub =
           pathIndex.get(normPath(tc.ancestors, tc.description))?.find(isStub) ??

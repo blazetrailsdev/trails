@@ -16,7 +16,7 @@
  */
 
 import { unreadableArtifactMessage } from "./gate-regen.js";
-import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import { isCount, readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import { parityConfig } from "../root.js";
 import * as fs from "fs/promises";
 import * as path from "path";
@@ -84,7 +84,7 @@ export function tightened(
 }
 
 export async function loadMarks(): Promise<AmbiguousParentCounts> {
-  return readPackageMarks(MARK_GATE, parityConfig);
+  return readPackageMarks(MARK_GATE, isCount, parityConfig);
 }
 
 export async function writeMarks(

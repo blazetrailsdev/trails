@@ -5,6 +5,7 @@ import {
   mergePackageConventions,
   packageExemptions,
   packageMarks,
+  packageUnportedFiles,
 } from "@blazetrails/parity/config";
 import {
   INHERITANCE_SKIP_CLASSES,
@@ -35,10 +36,7 @@ export default defineParityConfig({
   },
   constantResidue: "packages/parity/lib/api-compare/constant-residue.json",
   hooks: HOOKS,
-  unportedFiles: [
-    ...packageConfigs.flatMap((c) => c.unportedFiles ?? []),
-    ...UNSCOPED_UNPORTED_FILES,
-  ],
+  unportedFiles: [...packageUnportedFiles(packageConfigs), ...UNSCOPED_UNPORTED_FILES],
   packages: packageConfigs.flatMap((c) => c.units),
   marks: packageMarks(packageConfigs, import.meta.dirname),
   conventions: mergePackageConventions(

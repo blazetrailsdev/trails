@@ -113,8 +113,8 @@ beforeEach(async () => {
   await write(
     "packages/activerecord/parity/extra-surface-mark.json",
     JSON.stringify({
-      activerecord: { novel: 2, total: 5 },
-      "activerecord-test-support": { novel: 1, total: 1 },
+      activerecord: { novel: 2, total: 5, noCounterpartFiles: 0 },
+      "activerecord-test-support": { novel: 1, total: 1, noCounterpartFiles: 0 },
     }),
   );
   const dead = { uncalled: 1, dualSpelling: 1 };
@@ -373,6 +373,7 @@ describe("package-summary", () => {
       dualSpellings: 1,
       arityMismatches: 3,
       publicPrivates: 3,
+      raiseMessages: 0,
     });
   });
 

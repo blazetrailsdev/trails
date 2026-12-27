@@ -23,7 +23,7 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { parityConfig } from "../root.js";
-import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import { isFileCounts, readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import { loadLedgerScope, renderSkipped } from "./bump-ledger.js";
 import { OUTPUT_DIR, PACKAGES } from "./config.js";
 import { unreadableArtifactMessage } from "./gate-regen.js";
@@ -35,7 +35,6 @@ import {
   tightened,
   unmeasuredPackages,
   type MeasuredRow,
-  type PackageMark,
 } from "./param-name-mark.js";
 import { scopeMismatch, scopeOf } from "./scope.js";
 
@@ -87,7 +86,7 @@ export async function main(argv: string[]): Promise<number> {
     return 1;
   }
 
-  const committed = await readPackageMarks<PackageMark>(ARITY_MARK_GATE, parityConfig);
+  const committed = await readPackageMarks(ARITY_MARK_GATE, isFileCounts, parityConfig);
   const marks = Object.fromEntries(
     gated.map((name) => [name, committed[name] ?? { total: 0, byFile: {} }]),
   );

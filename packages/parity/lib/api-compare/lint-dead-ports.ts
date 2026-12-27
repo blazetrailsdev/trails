@@ -28,12 +28,13 @@ import type { ApiManifest, ClassInfo, PackageInfo } from "@blazetrails/parity/ty
 import { PKG_DECL_PREFIX } from "@blazetrails/parity/types";
 import { rubyFileToTs, rubyMethodToTsIgnoringSkip } from "../conventions.js";
 import { parityConfig } from "../root.js";
-import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import { scopedOutputDir } from "../comparison.js";
+import { isCountsOver, readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import { OUTPUT_DIR, PACKAGE_TREES, ROOT_DIR, packageRootDir, packageSrcDir } from "./config.js";
 import { unreadableArtifactMessage } from "./gate-regen.js";
 import { exceedances, staleMarks, tightened } from "./lint-ambiguous-parents.js";
 import { loadManifests } from "./manifests.js";
-import { scopeOf, scopedMarks } from "./scope.js";
+import { scopeOf, scopedMarks, scopesOf } from "./scope.js";
 import { COMPARED_TS_FILES, walkTsFiles } from "./ts-file-walk.js";
 
 export const description = "gate the dead-port ratchet: ported bodies no caller reaches";
@@ -480,6 +481,7 @@ export async function deadPorts(
   packages: readonly string[],
   { ts, ruby }: { ts: ApiManifest; ruby: ApiManifest },
   advisory = false,
+  parsed: Map<string, FileFacts> = new Map(),
 ): Promise<Finding[]> {
   const roots = PACKAGE_TREES.map((tree) => path.join(ROOT_DIR, tree));
   const outside = Object.keys(ts.packages).map(packageRootDir);
@@ -490,7 +492,8 @@ export async function deadPorts(
   const facts = new Map<string, FileFacts>();
   const users: Users = new Map();
   for (const file of (await Promise.all(trees)).flat()) {
-    const read = factsOf(await readFile(file, "utf8"), file);
+    const read = parsed.get(file) ?? factsOf(await readFile(file, "utf8"), file);
+    parsed.set(file, read);
     facts.set(file, read);
     for (const use of read.imports) entry(users, use.imported, () => []).push({ file, use });
   }
@@ -552,20 +555,41 @@ const ofShape = (counts: Record<string, Partial<Counts>>, shape: Shape): Record<
     Object.entries(counts).flatMap(([pkg, c]) => (c[shape] === undefined ? [] : [[pkg, c[shape]]])),
   );
 
-/** Runs the gate. A scoped manifest lacks ancestors in other packages, so a mark is stale only whole. */
+/**
+ * Runs the gate. With several `--package`, each is judged on the manifests `parity comparison`
+ * left it, over one parse of the source. A scoped manifest lacks ancestors in other
+ * packages, so a mark is stale only whole.
+ */
 export async function main(argv: string[]): Promise<number> {
-  const scope = scopeOf(argv);
+  const scopes = scopesOf(argv);
+  if (scopes.length < 2) return judge(argv, scopeOf(argv), OUTPUT_DIR);
+  const parsed = new Map<string, FileFacts>();
+  let code = 0;
+  for (const scope of scopes) {
+    console.log(`--- ${scope} ---`);
+    const dir = path.join(scopedOutputDir(scope), "api-compare");
+    code = Math.max(code, await judge(argv, scope, dir, parsed));
+  }
+  return code;
+}
+
+async function judge(
+  argv: string[],
+  scope: string | null,
+  dir: string,
+  parsed?: Map<string, FileFacts>,
+): Promise<number> {
   for (const name of ["ts-api.json", "rails-api.json"]) {
-    const artifact = path.join(OUTPUT_DIR, name);
+    const artifact = path.join(dir, name);
     const unreadable = await unreadableArtifactMessage("dead-port gate", artifact, process.env);
     if (unreadable !== null) {
       console.error(unreadable);
       return 1;
     }
   }
-  const manifests = await loadManifests();
+  const manifests = await loadManifests(dir);
   const packages = scope === null ? Object.keys(manifests.ts.packages) : [scope];
-  const findings = await deadPorts(packages, manifests, argv.includes("--report"));
+  const findings = await deadPorts(packages, manifests, argv.includes("--report"), parsed);
   const rowsOf = (pkg: string, shape: Finding["shape"]) =>
     findings
       .filter((f) => f.package === pkg && f.shape === shape)
@@ -582,7 +606,7 @@ export async function main(argv: string[]): Promise<number> {
     }
     return 0;
   }
-  const committed = await readPackageMarks<Partial<Counts>>(MARK_GATE, parityConfig);
+  const committed = await readPackageMarks(MARK_GATE, isCountsOver(SHAPES), parityConfig);
   const marks = scopedMarks(committed, scope);
   const next: Record<string, Partial<Counts>> = {};
   let failed = false;

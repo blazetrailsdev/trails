@@ -625,6 +625,7 @@ const alias = {
   "@blazetrails/devise-security/": path.resolve(__dirname, "packages/devise-security/lib") + "/",
   "@blazetrails/devise-two-factor/":
     path.resolve(__dirname, "packages/devise-two-factor/lib") + "/",
+  "@blazetrails/discard/": path.resolve(__dirname, "packages/discard/lib") + "/",
   "@blazetrails/paper-trail/": path.resolve(__dirname, "packages/paper-trail/lib") + "/",
   "@blazetrails/strong-migrations/":
     path.resolve(__dirname, "packages/strong-migrations/lib") + "/",
@@ -891,6 +892,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/devise-two-factor$/,
     replacement: path.resolve(__dirname, "packages/devise-two-factor/lib/devise-two-factor.ts"),
+  },
+  {
+    find: /^@blazetrails\/discard$/,
+    replacement: path.resolve(__dirname, "packages/discard/lib/discard.ts"),
   },
   {
     find: /^@blazetrails\/rails-email-validator$/,
@@ -1250,6 +1255,7 @@ export default defineConfig({
                   "packages/devise-passwordless/test/**/*.test.ts",
                   "packages/devise-security/test/**/*.test.ts",
                   "packages/devise-two-factor/test/**/*.test.ts",
+                  "packages/discard/test/**/*.test.ts",
                   "packages/paper-trail/test/**/*.test.ts",
                   "packages/state-machines-activerecord/test/**/*.test.ts",
                   "packages/state-machines-audit-trail/test/**/*.test.ts",
@@ -1396,6 +1402,7 @@ export default defineConfig({
             "packages/devise-i18n/test/generators/**",
             "packages/devise-security/**",
             "packages/devise-two-factor/**",
+            "packages/discard/**",
             "packages/paper-trail/**",
             "packages/state-machines-activerecord/**",
             "packages/state-machines-audit-trail/**",

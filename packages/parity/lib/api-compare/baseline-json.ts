@@ -117,21 +117,55 @@ async function readMarkFile<V>(file: string): Promise<Record<string, V>> {
   }
 }
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+export const isCount = (value: unknown): value is number =>
+  Number.isInteger(value) && Number(value) >= 0;
+
+export const isCounts = (value: unknown): value is Record<string, number> =>
+  isObject(value) && Object.values(value).every(isCount);
+
+/** Holds a count under each of `required`, and under any of `optional`, and nothing else. */
+export const isCountsOver =
+  <O extends string, R extends string = never>(
+    optional: readonly O[],
+    required: readonly R[] = [],
+  ) =>
+  (value: unknown): value is Record<R, number> & Partial<Record<O, number>> =>
+    isCounts(value) &&
+    required.every((key) => Object.hasOwn(value, key)) &&
+    Object.keys(value).every((key) => [...required, ...optional].some((k) => k === key));
+
+export const isFileCounts = (
+  value: unknown,
+): value is { total: number; byFile: Record<string, number> } =>
+  isObject(value) &&
+  Object.keys(value).length === 2 &&
+  isCount(value.total) &&
+  isCounts(value.byFile);
+
 /**
  * Gate `gate`'s mark: every package's `<gate>-mark.json`, merged, keys sorted.
- * A key held by a file other than its own, or by two files, throws.
+ * A key held by a file other than its own, or by two files, throws, and so does a
+ * value `isMark` refuses: a comparison with one is always false, so its gate would pass.
  */
 export async function readPackageMarks<V>(
   gate: string,
+  isMark: (value: unknown) => value is V,
   config: ParityConfig,
   root: string = ROOT_DIR,
 ): Promise<Record<string, V>> {
   const merged: Record<string, V> = {};
   for (const file of packageMarkFiles(gate, config, root)) {
-    for (const [key, value] of Object.entries(await readMarkFile<V>(file))) {
+    for (const [key, value] of Object.entries(await readMarkFile<unknown>(file))) {
       if (Object.hasOwn(merged, key)) throw new Error(`${file}: ${gate} mark ${key} is held twice`);
       const home = packageMarkFileOf(gate, key, config, root);
       if (home !== file) throw new Error(`${file}: ${gate} mark ${key} belongs in ${home}`);
+      if (!isMark(value))
+        throw new Error(
+          `${file}: ${gate} mark ${key} has the wrong shape: ${JSON.stringify(value)}`,
+        );
       merged[key] = value;
     }
   }

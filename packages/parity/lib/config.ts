@@ -303,6 +303,17 @@ export interface PackageSource {
   version: string;
 }
 
+/** The root `unportedFiles` of `configs`: a per-test row holds the units of its config, or its `package`. */
+export function packageUnportedFiles(configs: readonly PackageParityConfig[]): UnportedFile[] {
+  return configs.flatMap((c) =>
+    (c.unportedFiles ?? []).map((row) =>
+      row.tests === undefined
+        ? row
+        : { ...row, units: row.package ? [row.package] : c.units.map((unit) => unit.name) },
+    ),
+  );
+}
+
 const MARK_FILE = "-mark.json";
 
 /** The root `marks` table: the `<gate>-mark.json` files each register directory holds. */
@@ -439,7 +450,7 @@ const UNIT_KEYS: Record<keyof ParityPackage, "string" | "boolean" | "strings"> =
 
 type KeysOfUnion<T> = T extends unknown ? keyof T : never;
 
-const UNPORTED_KEYS: Record<KeysOfUnion<UnportedFile>, "string" | "strings"> = {
+const UNPORTED_KEYS: Record<Exclude<KeysOfUnion<UnportedFile>, "units">, "string" | "strings"> = {
   reason: "string",
   pattern: "string",
   testFile: "string",
