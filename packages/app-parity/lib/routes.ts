@@ -55,7 +55,8 @@ const VERBS = /^(get|post|put|patch|delete|options|connect|match)$/;
 const NESTING = /^(collection|member|new|nested|shallow)$/;
 const CAMELIZED = /^(shallow_path|shallow_prefix|path_names)$/;
 const OPAQUE = /^(constraints|defaults|internal)$/;
-const RACK_APP = /^(->|lambda\b|proc\b|(::)?[A-Z]\w*[a-z])/;
+const RACK_APP =
+  /^(->|lambda\b|proc\b|(::)?([A-Z]\w*::)*[A-Z]\w*[a-z]\w*(\.(new|action)\b(\(.*\))?)?$)/s;
 const rackApp = () => [404, {}, []];
 
 function routeSet(RouteSet: RouteSetClass, apiOnly: boolean) {

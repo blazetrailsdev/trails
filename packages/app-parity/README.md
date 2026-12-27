@@ -347,7 +347,8 @@ An unversioned `ActiveRecord::Schema.define` is read as the Rails version in
   the port: `{ billing: "packages/billing" }`.
 - `partial`: a trails package ports it, but lacks some of its methods. Files the package
   leaves out on purpose do not make it partial; `--missing` lists them as `excluded by design`.
-- `framework`: it is part of Rails.
+- `framework`: it is part of Rails. It counts as ported even where its package lacks some
+  methods, which `--missing` counts.
 - `not-needed`: it is Ruby tooling, or something else does its job, such as
   `@blazetrails/rackup` for `puma`. A gem that only covered gems require is here
   too, and so is one that `levels.gems.exclude` names: `{ gem: "kredis", reason: "…" }`.

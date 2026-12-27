@@ -116,7 +116,7 @@ type Paths = Map<string, string | null>;
 
 function paramsPath(expression: ts.Expression, paths: Paths): string | null {
   const node = unwrap(expression);
-  if (ts.isIdentifier(node)) return paths.get(node.text) ?? (node.text === "params" ? "" : null);
+  if (ts.isIdentifier(node)) return paths.get(node.text) ?? null;
   if (ts.isPropertyAccessExpression(node)) return node.name.text === "params" ? "" : null;
   let base: string | null = null;
   let args: readonly ts.Expression[] = [];
@@ -161,7 +161,7 @@ export function tsFilters(source: string, file: string, macros = FILTER_MACROS):
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.ESNext, false);
   const found: TsFilters = { filters: [], permits: [] };
   const names = new Set(macros.map((macro) => snakeToCamel(macro)));
-  let paths: Paths = new Map();
+  let paths: Paths = new Map([["params", ""]]);
   const visit = (node: ts.Node): void => {
     const saved = paths;
     if (ts.isFunctionLike(node)) {

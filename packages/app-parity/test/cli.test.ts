@@ -610,7 +610,7 @@ config.x.limits["a"] ??= 1;`,
     def again = params.require(:book).permit(:title)
     def local
       page = params.require(:page)
-      page.permit(:pinned)
+      page.permit(:pinned); params = other; params.permit(:stray)
       [1].each { |page| page.permit(:not_a_param) }
     end
     def set_book; end
@@ -635,7 +635,7 @@ end
   }
   local() {
     const page = this.params.require("page");
-    page.permit("pinned");
+    page.permit("pinned"); const params = other(); params.permit("stray");
     [1].forEach((page) => page.permit("notAParam"));
   }
   shelf() { return [this.params.require("shelf").permit(...KEYS), this.params.permit("name"), book.permit(...KEYS)]; }
@@ -658,7 +658,7 @@ end
         "permitted key permit *",
         "permitted key permit book[title]",
       ]);
-      expect(named("matched")).toHaveLength(24);
+      expect(named("matched")).toHaveLength(25);
       expect(named("matched")).toContain("permitted key permit page[pinned]");
       const [bare] = await compareApp(app, await extractRuby({ ...app, levels: resolveLevels() }));
       expect(bare.items).toHaveLength(items.length - 1);
@@ -739,7 +739,7 @@ end
   direct(:avatar) { |user| user }; resolve("Basket") { [:basket] }
   PAGES.each { |page| get page, to: "pages#show" }
   devise_for :users
-  get "help", to: HELP
+  get "help", to: Routes::HELP
   get "gone", to: "a#gone"
 end
 Rails.application.routes.append { get "later", to: "a#later" }
@@ -773,7 +773,7 @@ Trails.application.routes().draw(function () {
         "      - GET /gone(.:format) a#gone (config/routes.rb:14) [excluded: retired]",
         '      - PAGES.each { |page| get page, to: "pages#show" } (config/routes.rb:11) [it is not a routing call] [unresolved]',
         "      - devise_for :users (config/routes.rb:12) [trails-parity cannot expand it] [unresolved]",
-        '      - get "help", to: HELP (config/routes.rb:13) [HELP is not a literal] [unresolved]',
+        '      - get "help", to: Routes::HELP (config/routes.rb:13) [Routes::HELP is not a literal] [unresolved]',
         '      - Rails.application.routes.append { get "later", to: "a#later" } (config/routes.rb:16) [it is not a routing call] [unresolved]',
         "      - GET /extra(.:format) a#extra (config/routes.rb:1) [only in config/routes.ts]",
         "  config/routes/pens.rb → config/routes.ts: 1/1",
