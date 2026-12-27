@@ -16,12 +16,14 @@ import { Nodes, sql } from "@blazetrails/arel";
 import { kernelArray, stringifyKeys, Tryable, wrap } from "@blazetrails/activesupport";
 
 import { QueryAttribute } from "./query-attribute.js";
-import { DeferredQueryAttribute } from "./predicate-builder/deferred-query-attribute.js";
 import { ArrayHandler } from "./predicate-builder/array-handler.js";
 import { RangeHandler } from "./predicate-builder/range-handler.js";
 import { BasicObjectHandler } from "./predicate-builder/basic-object-handler.js";
 import { RelationHandler } from "./predicate-builder/relation-handler.js";
-import { DeferredPluck } from "./predicate-builder/deferred-distinct-pk-in.js";
+import {
+  deferUntilSchemaLoads,
+  DeferredPluck,
+} from "./predicate-builder/deferred-distinct-pk-in.js";
 import { AssociationQueryValue } from "./predicate-builder/association-query-value.js";
 import { ActiveRecord } from "../namespaces.js";
 import { PolymorphicArrayValue } from "./predicate-builder/polymorphic-array-value.js";
@@ -192,11 +194,13 @@ export class PredicateBuilder {
     this.handlers.unshift([klass, handler]);
   }
 
-  /** @inventedArm if — PERMANENT */
   buildBindAttribute(columnName: string, value: unknown): QueryAttribute {
-    const bind = new QueryAttribute(columnName, value, this.table.type(columnName));
-    if (this.table.hasColumn(columnName) !== false) return bind;
-    return new DeferredQueryAttribute(columnName, value, this.table);
+    return deferUntilSchemaLoads(
+      this.table,
+      columnName,
+      value,
+      (value) => new QueryAttribute(columnName, value, this.table.type(columnName)),
+    );
   }
 
   resolveArelAttribute(

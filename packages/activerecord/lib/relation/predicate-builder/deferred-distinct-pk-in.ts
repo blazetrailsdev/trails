@@ -2,6 +2,9 @@ import type * as Arel from "@blazetrails/arel";
 import { Nodes, type ArelNode } from "@blazetrails/arel";
 import type { Relation } from "../../relation.js";
 import type { Base } from "../../base.js";
+import { deepDup } from "@blazetrails/activesupport";
+import { Substitute } from "../../statement-cache.js";
+import type { TableMetadata } from "../../table-metadata.js";
 
 type DeferredIds = { ids(): unknown[] | Promise<unknown[]> };
 
@@ -75,4 +78,33 @@ export class DeferredIdsNotIn extends Nodes.NotIn {
       this.innerRelations,
     );
   }
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function deferUntilSchemaLoads<V, T extends object>(
+  table: TableMetadata,
+  columnName: string,
+  value: V,
+  build: (value: V) => T,
+): T {
+  const isCold = (): boolean =>
+    table.hasColumn(columnName) === false && Object.keys(table.klass!.columnsHash()).length === 0;
+  if (!isCold()) return build(value);
+
+  if (!(value instanceof Substitute) && !Object.isFrozen(value)) value = deepDup(value);
+  let loaded: T | null = null;
+  const built = (): T => loaded ?? (isCold() ? build(value) : (loaded = build(value)));
+
+  return new Proxy({} as T, {
+    get: (_, name) => Reflect.get(built(), name),
+    set: (_, name, assigned) => Reflect.set(built(), name, assigned),
+    has: (_, name) => Reflect.has(built(), name),
+    deleteProperty: (_, name) => Reflect.deleteProperty(built(), name),
+    ownKeys: () => Reflect.ownKeys(built()),
+    getOwnPropertyDescriptor: (_, name) => {
+      const descriptor = Reflect.getOwnPropertyDescriptor(built(), name);
+      return descriptor && { ...descriptor, configurable: true };
+    },
+    getPrototypeOf: () => Reflect.getPrototypeOf(built()),
+  });
 }

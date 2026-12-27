@@ -30,9 +30,49 @@ describe("a relation built before its model's schema loads", () => {
     expect((await binds(cold))[0]).toBe(1);
   });
 
+  it.each([
+    ["inclusive", false],
+    ["exclusive", true],
+  ])("finds the rows of an %s range whose end is out of range", async (_name, excludeEnd) => {
+    const build = () =>
+      Post.where({ id: new Range<number | bigint>(1, 2n ** 70n, excludeEnd) }).order("id");
+    const cold = await build().ids();
+    expect(cold).toEqual(await build().ids());
+    expect(cold).not.toEqual([]);
+  });
+
+  it.each([
+    ["value", () => Post.where({ author_id: 1 })],
+    ["range", () => Post.where({ author_id: new Range(1, 2) })],
+  ])("equals a relation built with the same %s after the load", async (_name, build) => {
+    const cold = build();
+    await Post.loadSchema();
+    const warm = build();
+    expect(cold.whereClause.equals(warm.whereClause)).toBe(true);
+    expect(warm.whereClause.equals(cold.whereClause)).toBe(true);
+    expect(cold.whereClause.hash()).toBe(warm.whereClause.hash());
+    expect(cold.or(warm).toSql()).toBe(warm.toSql());
+  });
+
+  it("memoizes a value once the schema loads", async () => {
+    const cold: any = Post.where({ author_id: "1" }).whereClause.predicates[0];
+    void cold.right.valueForDatabase;
+    expect(Object.hasOwn(cold.right, "__valueForDatabase")).toBe(false);
+    await Post.loadSchema();
+    expect(cold.right.valueForDatabase).toBe(1);
+    expect(Object.hasOwn(cold.right, "__valueForDatabase")).toBe(true);
+  });
+
+  it("memoizes the value of a name that is not a column on a loaded model", async () => {
+    await Post.loadSchema();
+    const bind = Post.predicateBuilder.buildBindAttribute("not_a_column", "x");
+    void bind.valueForDatabase;
+    expect(Object.hasOwn(bind, "__valueForDatabase")).toBe(true);
+  });
+
   it("finds no row for a value out of the column's range", async () => {
     const cold = Post.where({ author_id: 2n ** 70n });
-    expect(await cold.toArray()).toEqual([]);
+    expect(await cold).toEqual([]);
   });
 
   it.each([
