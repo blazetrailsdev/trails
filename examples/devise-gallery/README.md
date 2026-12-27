@@ -153,8 +153,11 @@ security question and answer.
   type, so `Users::UnlocksController` replaces them with methods that do nothing.
 - **The captcha is the app's own.** devise-security calls `isValidCaptcha` if the app has one, and
   refuses every request if not. Here the form shows a sum, its answer waits in the session, and
-  `ApplicationController#isValidCaptcha` takes it out, so that it counts once. A program can solve
-  it: a real app needs a stronger one.
+  `ApplicationController#isValidCaptcha` takes it out. A real app needs a stronger one: a program
+  can solve the sum, and since the session is a cookie, sending an earlier cookie again brings its
+  sum back.
+- **The answer is checked before the captcha**, as in devise-security, and each has its own alert.
+  So answers can be guessed without solving a sum.
 - **Security answers are stored in plain text** by devise-security, so anyone who can read the
   database can read them. `filterParameters` hides them, and the codes, in logged requests.
 - **A code lasts for 5 attempts.** The fifth is not checked, even if it is right: it replaces the

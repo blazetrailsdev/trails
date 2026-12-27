@@ -291,13 +291,13 @@ describe("StrictAccountTest", () => {
     await lock();
     await clearMessages();
 
-    for (const [answer, sum, alert] of [
-      ["Belka", await captcha(), "The security question answer was invalid."],
-      ["", await captcha(), "The security question answer was invalid."],
-      [ANSWER, (await captcha()) + 1, "The captcha input was invalid."],
-      [ANSWER, "", "The captcha input was invalid."],
+    for (const [answer, sumFor, alert] of [
+      ["Belka", (sum: number) => sum, "The security question answer was invalid."],
+      ["", (sum: number) => sum, "The security question answer was invalid."],
+      [ANSWER, (sum: number) => sum + 1, "The captcha input was invalid."],
+      [ANSWER, () => "", "The captcha input was invalid."],
     ] as const) {
-      await askForUnlock(answer, sum);
+      await askForUnlock(answer, sumFor(await captcha()));
       expect(t.response.location).toBe(NEW_UNLOCK);
       expect(await flash("alert")).toBe(alert);
     }

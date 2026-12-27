@@ -69,7 +69,8 @@
       </li>
       <li>
         Then <%= linkTo("ask for another unlock message", newAdminUnlockPath()) %>. The form wants the
-        answer above, exactly as written, and the sum it shows. Try a wrong answer, then a wrong sum.
+        answer to the account's security question, exactly as it was saved, and the sum it shows. Try a
+        wrong answer, then a wrong sum.
       </li>
       <% if (!Trails!.env.isProduction()) { %>
         <li>

@@ -30,7 +30,7 @@ export class ApplicationController extends ActionController.Base {
 
   /**
    * What devise-security's `checkCaptcha` asks. `CaptchaHelper` puts the answer in the session,
-   * and this takes it out, so that each sum counts once.
+   * and this takes it out, so that the next request needs a new sum.
    */
   protected async isValidCaptcha(captcha: unknown): Promise<boolean> {
     const answer = await this.session.delete("captcha");
