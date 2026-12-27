@@ -80,7 +80,6 @@ export const WEBSITE_DEPS_RE = /^(packages|examples\/homepage)\//;
 export const CHAT_RE = /^examples\/chat\//;
 export const CHAT_DEPS_RE = /^(packages|examples\/chat)\//;
 export const GENERATORS_RE = /^(packages\/trailties\/|scripts\/generated-app-smoke\.sh$)/;
-/** What the generated-app smoke packs into its app on top of `trails new`. */
 export const GENERATED_APP_RE =
   /^(packages\/(trailties|inertia|vite-trails)\/|scripts\/generated-app-(smoke\.sh|inertia\.mjs)$)/;
 export const COMPARISON_RE =

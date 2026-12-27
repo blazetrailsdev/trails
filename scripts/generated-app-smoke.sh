@@ -124,14 +124,12 @@ grep -q "Booting DevServer" "$WORK/in-process.log"
 mv "$WORK/vite.config.ts" "$WORK/Procfile.dev" .
 mv "$WORK/dev" bin/dev
 
-# The production build below then compiles the Inertia app too.
 pnpm add "@blazetrails/inertia@${TGZ[@blazetrails/inertia]}"
 sed -i 's|^import "@blazetrails/trailties/all";$|&\nimport "@blazetrails/inertia";|' config/application.ts
 grep -q '^import "@blazetrails/inertia";$' config/application.ts
 pnpm trails generate inertia:install --framework react --typescript --no-interactive --force
 pnpm trails generate inertia:scaffold Note body:string
 pnpm trails db:migrate
-# `bin/dev` keeps serving the layout compiled before inertia:install if a request beats its rebuild.
 pnpm trails build --no-check
 PORT="$DEV_PORT" BROWSER_CHECK="$ROOT/scripts/generated-app-inertia.mjs" \
   check_development inertia bin/dev

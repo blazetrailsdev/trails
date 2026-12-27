@@ -1,5 +1,3 @@
-// Usage: node scripts/generated-app-inertia.mjs <base-url>
-// Drives the pages `inertia:install` and `inertia:scaffold Note body:string` generate.
 import { chromium } from "playwright-core";
 
 const base = process.argv[2];
