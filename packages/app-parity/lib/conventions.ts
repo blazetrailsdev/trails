@@ -139,6 +139,18 @@ export function rubyFileToTs(rubyFile: string, conventions: NamingConventions = 
   return `${segments.join("/")}.ts`;
 }
 
+const shortName = (constant: string): string => constant.split("::").at(-1)!;
+
+export function exportedName(
+  owner: string,
+  rubyOwners: readonly string[],
+  declared: readonly string[],
+): string {
+  const whole = owner.replaceAll("::", "");
+  const isOther = rubyOwners.some((other) => other !== owner && shortName(other) === whole);
+  return declared.includes(whole) && !isOther ? whole : shortName(owner);
+}
+
 export const OPERATORS = new Set(
   "[] []= == === != <=> < <= > >= + - * / % & | ^ ~ ! !~ =~ >> << ~@".split(" "),
 );

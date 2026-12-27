@@ -141,12 +141,13 @@ Chat exercises:
 
 The Devise gallery exercises:
 
-- **Engines**: Devise, OmniAuth, devise-invitable, devise-passwordless, devise-security and
-  devise-i18n load together, with their controllers, views, mailers and locales
+- **Engines**: Devise, OmniAuth, devise-invitable, devise-passwordless, devise-security,
+  devise-two-factor and devise-i18n load together, with their controllers, views, mailers and locales
 - **Accounts**: sign-up, confirmation, sign-in, password reset, locking and timeouts, on
   [one page](../../../examples/devise-gallery/README.md#the-classic-account). Others have
   [magic links](../../../examples/devise-gallery/README.md#magic-links),
-  [invitations](../../../examples/devise-gallery/README.md#invitations), a
+  [invitations](../../../examples/devise-gallery/README.md#invitations),
+  [two-factor sign-in](../../../examples/devise-gallery/README.md#two-factor-sign-in), a
   [strict account](../../../examples/devise-gallery/README.md#the-strict-account) and
   [OmniAuth](../../../examples/devise-gallery/README.md#sign-in-with-developer). The index says
   which plugins' pages are still to come

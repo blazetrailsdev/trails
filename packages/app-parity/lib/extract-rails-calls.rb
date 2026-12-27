@@ -132,7 +132,7 @@ class CallVisitor < Prism::Visitor
       node = found.dig(:receiver, :call)
       found[:receiver][:call] = @indexes[node] if node
     end
-    { entities: @entities, calls: @calls, returns: @returns }
+    { entities: @entities, calls: @calls, returns: @returns, constants: @constants }
   end
 
   def initialize
@@ -145,12 +145,25 @@ class CallVisitor < Prism::Visitor
     @entities = {}
     @calls = []
     @returns = []
+    @constants = []
     @indexes = {}.compare_by_identity
   end
 
   def visit_program_node(node) = with_writes(node) { super }
-  def visit_class_node(node) = with_owner(node, node.superclass&.slice) { visit(node.body) }
-  def visit_module_node(node) = with_owner(node, nil) { visit(node.body) }
+
+  def visit_class_node(node)
+    refer_within(node.constant_path)
+    refer_within(node.superclass) if node.superclass
+    with_owner(node, node.superclass&.slice) { visit(node.body) }
+  end
+
+  def visit_module_node(node)
+    refer_within(node.constant_path)
+    with_owner(node, nil) { visit(node.body) }
+  end
+
+  def visit_constant_read_node(node) = refer(node)
+  def visit_constant_path_node(node) = constant?(node) ? refer(node) : super
   def visit_lambda_node(node) = with_side(@side == :class ? :block : @side) { super }
   def visit_singleton_class_node(node) = with_side(:singleton) { super }
 
@@ -190,9 +203,13 @@ class CallVisitor < Prism::Visitor
 
   private
 
+  def constant?(node) = node.is_a?(Prism::ConstantReadNode) || (node.is_a?(Prism::ConstantPathNode) && (node.parent.nil? || constant?(node.parent)))
+  def refer_within(node) = constant?(node) ? refer(node) : node.compact_child_nodes.each { |child| refer_within(child) }
+  def refer(node) = @constants << { name: node.slice, line: node.location.start_line, owner: @owners.last || "" }
+
   def record(node, name, receiver = receiver_of(node.receiver))
     line = (node.respond_to?(:message_loc) && node.message_loc || node.location).start_line
-    @calls << { name:, line:, owner: @owners.last || "", side: self_side, receiver:, core: core?(name, receiver), on: CORE.select { |type| type.method_defined?(name) } }
+    @calls << { name:, line:, owner: @owners.last || "", side: self_side, receiver:, core: core?(name, receiver), bare: node.is_a?(Prism::CallNode) && node.variable_call?, on: CORE.select { |type| type.method_defined?(name) } }
   end
 
   def entity = @entities[@owners.last]

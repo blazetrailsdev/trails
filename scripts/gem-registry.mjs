@@ -71,6 +71,10 @@ export async function gemRegistry() {
       }
       add(gems.size === 1 ? [...gems][0] : own ? gemOf(source, own) : short, manifest, name, ref);
     }
+    for (const { name, origin, packages } of SOURCES) {
+      if (packages.length > 0 || !Object.hasOwn(manifest.exports ?? {}, `./${name}`)) continue;
+      add(/([^/]+)\.git$/.exec(origin.url)[1], manifest, name, origin.ref);
+    }
   }
   return serialize(registry);
 }

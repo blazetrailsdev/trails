@@ -28,7 +28,8 @@
  * The advisory arity check compares the positional-arg ranges of name-matched
  * methods (it never affects the parity %). A one-line summary always prints and
  * output/arity-mismatches.json is always written; `--arity` adds the
- * per-method breakdown.
+ * per-method breakdown. lint-arity.ts gates it against an only-shrink
+ * per-package/per-file mark (arity-mark.json).
  *
  * The advisory parameter-NAME check (RFC 0126, param-names.ts) runs beside it on
  * the same pairs: where arity asks how many args a method takes, this asks what

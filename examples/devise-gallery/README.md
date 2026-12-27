@@ -5,8 +5,8 @@ plugin adds and lets you go through the whole flow.
 
 The index lists every plugin the gallery will cover and says which are still to
 come. The pages so far are the classic account, with ten of Devise's modules, sign in with
-Developer, magic links, invitations, the strict account, how mail opens, and the setup code for
-OAuth 2 and OpenID.
+Developer, magic links, invitations, two-factor sign-in, the strict account, how mail opens, and
+the setup code for OAuth 2 and OpenID.
 
 It also runs in the [playground](https://blazetrails.dev/playground/#app=devise), with nothing to
 install.
@@ -24,16 +24,17 @@ pnpm build          # bin/trails build: compile the views and type-check the app
 pnpm typecheck      # the same, and type-check providers/
 ```
 
-## Why there are four account types
+## Why there are five account types
 
 One model cannot hold every module, so each page gets its own model and its own sign-in:
 
-| Model      | Page                                    | Why it is separate                                                                                       |
-| ---------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `User`     | Classic account, Sign in with Developer | Devise allows `omniauthable` on one model only, and this is the one                                      |
-| `Member`   | Magic link                              | Signs in with an emailed link, through a sessions controller that asks for no password                   |
-| `Teammate` | Invitations                             | Has no sign-up: an account starts with an invitation                                                     |
-| `Admin`    | Strict account                          | Has no sign-up, and `secureValidatable`, from devise-security, takes the place of Devise's `validatable` |
+| Model           | Page                                    | Why it is separate                                                                                       |
+| --------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `User`          | Classic account, Sign in with Developer | Devise allows `omniauthable` on one model only, and this is the one                                      |
+| `Member`        | Magic link                              | Signs in with an emailed link, through a sessions controller that asks for no password                   |
+| `Teammate`      | Invitations                             | Has no sign-up: an account starts with an invitation                                                     |
+| `TwoFactorUser` | Two-factor account                      | Must not have `databaseAuthenticatable`, which signs in with a password alone                            |
+| `Admin`         | Strict account                          | Has no sign-up, and `secureValidatable`, from devise-security, takes the place of Devise's `validatable` |
 
 The top of every page shows who is signed in to each, and
 signing out of one leaves the others signed in.
@@ -116,6 +117,37 @@ a password, or declines. The page lists each invitation sent as pending, accepte
 "Reset this account" works while signed out. Production has neither the button nor the
 seeded teammate, since its password is on the page: create the first one in the console.
 
+## Two-factor sign-in
+
+A `TwoFactorUser` signs in with a password alone until two-factor is on. The gem has no screens,
+so `TwoFactorController` supplies them:
+
+| Step               | What happens                                                                    |
+| ------------------ | ------------------------------------------------------------------------------- |
+| Set up two-factor  | Saves a new secret, and shows it as a QR code that `@blazetrails/rqrcode` draws |
+| Turn on two-factor | Checks a code, then shows the backup codes, once                                |
+| Sign in            | Takes a code, or a backup code, in the same form as the password                |
+| Turn off           | Takes a code too, so that an unattended browser is not enough                   |
+
+- **Never add `databaseAuthenticatable` to the model.** A password alone would then sign in.
+- **Other ways in skip the code**, such as a magic link, OmniAuth or "Remember me". The model has none
+  of them. It sets `signInAfterResetPassword` to false, since a password reset would skip it too.
+- **One message for a wrong password and a wrong code**, in `config/locales/two-factor-users.en.ts`.
+- **Five wrong tries lock the account**, at sign-in or turning two-factor off. The gem tries both modules,
+  so each counts twice, and `maximumAttempts` is 10. From 9, the module that
+  does not match locks the account before the right code is accepted. A blank password with a right code
+  counts once, not twice, so it can lead there. The sign-in form requires a password, but a request
+  that skips the form can still send a blank one.
+- **The log hides the code**, because `config/application.ts` lists `otp` in `filterParameters`.
+
+"Show my code" stands in for an authenticator app. It works while signed out, for the last account
+that pressed it while signed in, in that browser. **Never copy it to a real app.**
+
+`otp_secret` is encrypted. **The keys in `config/example-encryption-keys.ts` are examples**, for
+development, tests and the playground: they are public, so they protect nothing. In production, run
+`bin/trails db:encryption:init`, and put the keys it prints in the app's credentials with
+`bin/trails credentials:edit`. Without them, setting up two-factor fails.
+
 ## The strict account
 
 `Admin` uses all seven `devise-security` modules:
@@ -150,7 +182,8 @@ security question and answer.
   button therefore sets that note as well as the date.
 - **The unlock form checks two things.** `securityQuestionForUnlock` adds `checkSecurityQuestion` and
   `checkCaptcha` to `Devise::UnlocksController`, and both must pass. It does so for every account
-  type, so `Users::UnlocksController` replaces them with methods that do nothing.
+  type, so `Users::UnlocksController` replaces them with methods that do nothing. `User` and
+  `TwoFactorUser` both use it.
 - **The captcha is the app's own.** devise-security calls `isValidCaptcha` if the app has one, and
   refuses every request if not. Here the form shows a sum, its answer waits in the session, and
   `ApplicationController#isValidCaptcha` takes it out. A real app needs a stronger one: a program
@@ -186,6 +219,7 @@ holds only the settings that differ from the defaults, so it is much shorter tha
 
 | Setting                              | Why the app changes it                                                                     |
 | ------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `warden`                             | Adds the two strategies that ask for a code, as the gem's README does                      |
 | `mailerSender`                       | Devise has no default sender, and its messages need one                                    |
 | `mailer`                             | Devise's own mailer cannot send magic links; this one extends it, so it sends the rest too |
 | `stretches`                          | Tests and the playground hash cheaply: a browser tab does it in JavaScript                 |
@@ -199,7 +233,7 @@ holds only the settings that differ from the defaults, so it is much shorter tha
 | `validateOnInvite`                   | An address that is not one is refused instead of mailed                                    |
 | `resendInvitation`                   | Inviting an invited address again is refused, since the page has its own resend            |
 | `createResourceOnInvitation`         | Saves the teammate with the invitation, so that the page can list who was invited          |
-| `scopedViews`                        | Members and admins have views of their own                                                 |
+| `scopedViews`                        | Members, admins and two-factor users have views of their own                               |
 | `signOutAllScopes`                   | Signing out of one account type leaves the others signed in                                |
 | `responder.errorStatus`              | A form with errors answers 422, not 200                                                    |
 | `responder.redirectStatus`           | A redirect after a `PUT` or `DELETE` answers 303, so that it is followed with a `GET`      |
@@ -221,27 +255,28 @@ such as a container, read it there: the app carries on without opening a tab.
 `bin/trails tmp:letter-opener` removes the messages.
 
 In production, set `SECRET_KEY_BASE`: the app has no credentials file, and does not boot
-without it.
+without it. Two-factor also needs [its own keys](#two-factor-sign-in).
 
 ## What is where
 
-| Path                                        | What it holds                                                          |
-| ------------------------------------------- | ---------------------------------------------------------------------- |
-| `app/models/plugin.ts`                      | The list of plugins on the index                                       |
-| `app/views/layouts/plugin.html.tse`         | The layout every plugin page shares                                    |
-| `config/initializers/devise.ts`             | The Devise settings the app changes                                    |
-| `app/controllers/demo/`                     | The demo buttons' actions, kept apart from the code worth copying      |
-| `providers/`                                | The setup code that the OAuth 2 and OpenID pages show                  |
-| `config/devise-helpers.ts`                  | The types of the Devise helpers that the member views call             |
-| `app/helpers/demo/`                         | Finds that locked account for the page, only outside production        |
-| `app/models/seeded-teammate.ts`             | The first teammate's login, which the seeds and a demo button restore  |
-| `app/models/seeded-admin.ts`                | The admin's login, which the seeds and a demo button restore           |
-| `app/helpers/captcha-helper.ts`             | The sum on the admin's unlock form                                     |
-| `config/initializers/demo.ts`               | Remembers the account you just locked, for a demo button               |
-| `app/helpers/application-helper.ts`         | `linkToSource`, and `signedInAccounts` for the top of every page       |
-| `public/gallery.css`                        | The styles, served as they are, with no asset build                    |
-| `config/environments/development.ts`        | The `letterOpener` delivery method                                     |
-| `test/test-helpers/letter-opener-helper.ts` | Reads the last message letter_opener wrote, so a test can follow links |
+| Path                                        | What it holds                                                              |
+| ------------------------------------------- | -------------------------------------------------------------------------- |
+| `app/models/plugin.ts`                      | The list of plugins on the index                                           |
+| `app/views/layouts/plugin.html.tse`         | The layout every plugin page shares                                        |
+| `config/initializers/devise.ts`             | The Devise settings the app changes                                        |
+| `app/controllers/demo/`                     | The demo buttons' actions, kept apart from the code worth copying          |
+| `providers/`                                | The setup code that the OAuth 2 and OpenID pages show                      |
+| `config/devise-helpers.ts`                  | The types of the Devise helpers that the member views call                 |
+| `app/helpers/demo/`                         | Finds that locked account for the page, only outside production            |
+| `app/models/seeded-teammate.ts`             | The first teammate's login, which the seeds and a demo button restore      |
+| `app/models/seeded-admin.ts`                | The admin's login, which the seeds and a demo button restore               |
+| `config/example-encryption-keys.ts`         | Public keys that encrypt `otp_secret`, in development, test and playground |
+| `app/helpers/captcha-helper.ts`             | The sum on the admin's unlock form                                         |
+| `config/initializers/demo.ts`               | Remembers the account you just locked, for a demo button                   |
+| `app/helpers/application-helper.ts`         | `linkToSource`, and `signedInAccounts` for the top of every page           |
+| `public/gallery.css`                        | The styles, served as they are, with no asset build                        |
+| `config/environments/development.ts`        | The `letterOpener` delivery method                                         |
+| `test/test-helpers/letter-opener-helper.ts` | Reads the last message letter_opener wrote, so a test can follow links     |
 
 Production does not draw the demo buttons' routes, so copying the app does not
 copy them.

@@ -18,10 +18,13 @@ import "@blazetrails/devise-i18n";
 import "@blazetrails/devise-invitable";
 import "@blazetrails/devise-passwordless";
 import "@blazetrails/devise-security";
+import "@blazetrails/devise-two-factor";
 import "@blazetrails/letter-opener";
 import "@blazetrails/omniauth";
 import "@blazetrails/omniauth-rails-csrf-protection";
 import "@blazetrails/rails-email-validator";
+
+import { EXAMPLE_ENCRYPTION_KEYS } from "./example-encryption-keys.ts";
 
 await Bundler.require(...Trails.groups());
 
@@ -54,6 +57,9 @@ export class Application extends Trails.Application {
       "security_question_answer",
       "verification_code",
     );
+    if (["development", "test", "playground"].includes(String(Trails.env))) {
+      Object.assign(this.config.activeRecord.encryption, EXAMPLE_ENCRYPTION_KEYS);
+    }
     this.config.generators().systemTests = null;
   }
 }

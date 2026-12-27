@@ -23,6 +23,17 @@ Trails.application.routes().draw(function () {
   this.get("invitations", { to: "invitations#index", as: "teammate_root" });
   this.post("invitations/:id/resend", { to: "invitations#resend", as: "resend_invitation" });
 
+  this.deviseFor("two_factor_users", {
+    path: "two-factor-users",
+    controllers: { sessions: "two_factor_users/sessions", unlocks: "users/unlocks" },
+  });
+  this.get("two-factor", { to: "two_factor#show", as: "two_factor_user_root" });
+  this.resource("two_factor", {
+    path: "two-factor",
+    controller: "two_factor",
+    only: ["create", "update", "destroy"],
+  });
+
   this.deviseFor("admins");
   this.get("strict-account", { to: "strict_account#show", as: "admin_root" });
 
@@ -37,6 +48,7 @@ Trails.application.routes().draw(function () {
       this.resource("expired_lock", { path: "expired-lock", only: ["create"] });
       this.resource("expired_magic_link", { path: "expired-magic-link", only: ["create"] });
       this.resource("aged_invitation", { path: "aged-invitation", only: ["create"] });
+      this.resource("authenticator_code", { path: "authenticator-code", only: ["create"] });
       this.resource("seeded_teammate", { path: "seeded-teammate", only: ["create"] });
       this.resource("expired_password", { path: "expired-password", only: ["create"] });
       this.resource("other_device", { path: "other-device", only: ["create"] });

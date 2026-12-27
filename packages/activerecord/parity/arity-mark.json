@@ -1,0 +1,17 @@
+{
+  "activerecord": {
+    "total": 21,
+    "byFile": {
+      "attribute_methods/dirty.rb": 3,
+      "callbacks.rb": 1,
+      "connection_adapters/abstract/connection_pool.rb": 1,
+      "counter_cache.rb": 2,
+      "encryption/encryptable_record.rb": 1,
+      "locking/optimistic.rb": 7,
+      "relation/query_attribute.rb": 1,
+      "timestamp.rb": 2,
+      "transactions.rb": 1,
+      "validations.rb": 2
+    }
+  }
+}

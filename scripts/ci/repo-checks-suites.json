@@ -154,6 +154,7 @@
     "packages/parity/eslint/unbacked-internal-needs-receipt.test.mjs",
     "packages/parity/test/api-compare/ambiguous-parent-mark.test.ts",
     "packages/parity/test/api-compare/ar-closure.test.ts",
+    "packages/parity/test/api-compare/arity-mark.test.ts",
     "packages/parity/test/api-compare/arity.test.ts",
     "packages/parity/test/api-compare/audit-cross-file-calls.test.ts",
     "packages/parity/test/api-compare/block-params.test.ts",

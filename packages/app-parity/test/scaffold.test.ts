@@ -154,6 +154,63 @@ end
   class Error < StandardError; end
 end
 `,
+  "rails/app/models/post.rb": String.raw`class Post < ApplicationRecord
+  include Taggable, Rankable
+  has_many :comments
+  has_secure_token :auth_token, length: 36
+  attribute :score, :integer, default: 0
+  normalizes :title, :slug, with: ->(value) { value.strip }
+  generates_token_for(:password_reset, expires_in: 900) { updated_at }
+  alias_attribute :head_line, :title
+  attr_readonly :slug, :kind
+  encrypts :api_key, deterministic: true
+  accepts_nested_attributes_for :comments, reject_if: :all_blank
+  validates :slug, :title, format: { with: /\A[\h\-]+\z/i }, length: { in: (1..30) }
+  validates_numericality_of :score, in: 0...10
+end
+`,
+  "rails/app/models/concerns/taggable.rb": `module Taggable
+  extend ActiveSupport::Concern
+  validates :label, presence: true
+  include Countable
+  included { include Rankable }
+  module ClassMethods
+    def tagged_with(names, any: false, **rest, &block) = 1
+  end
+  class_methods { def top(*) = 1 }
+  def label; end
+end
+`,
+  "rails/app/models/concerns/countable.rb":
+    "module Countable; extend ActiveSupport::Concern; class_methods { def tagged_with; end }; def label; end; def name; end; end",
+  "rails/app/models/concerns/rankable.rb": "module Rankable; def label; end; end",
+  "rails/app/models/tag.rb":
+    "class Tag; include ActiveModel::Model; attr_accessor :a; validates :a, presence: true; end",
+  "rails/app/models/concerns/named.rb":
+    "module Named; extend ActiveSupport::Concern; include ActiveModel::Model; def persisted?; end; end",
+  "rails/app/models/label.rb": "class Label; include Named; end",
+  "rails/app/models/box.rb": `module Box
+  class A::Error; include ActiveModel::Model; validates :a, presence: true; def code; end; end
+  class B::Error; include ActiveModel::Model; validates :b, presence: true; def reason; end; end
+end
+`,
+  "rails/app/controllers/concerns/authenticated.rb": `module Authenticated
+  extend ActiveSupport::Concern
+  included do
+    before_action :require_user!, only: %i[ index show ]
+    delegate :user, to: :session
+  end
+end
+`,
+  "rails/lib/audited.rb":
+    "module Audited; extend ActiveSupport::Concern; included { has_many :audits, as: :audited }; end",
+  "rails/lib/params.rb": `class Params
+  def initialize(a, b = nil, c = [:x_y], d: 1..2, default: now, **) = 1
+  def splat(a, *names, z, key:, &) = 1
+  def pair((left, right), new_name, delete: false) = 1
+  def forward(...) = 1
+end
+`,
   "rails/config/application.rb": "class Application < Rails::Application; end",
   "rails/lib/loose.rb": "def helper_method(a, b = 1) = a\n",
 };
@@ -168,12 +225,22 @@ include(Base, ActiveRecordExtensions);
 prepend(rbObjSingletonClass(Reflection), ReflectionExtension);
 `;
 
+const RESOLVED = `await Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });
+const { Post } = await import("./app/models/post.ts");
+const { Label } = await import("./app/models/label.ts");
+if (!Label.validates) throw new Error("ActiveModel::Model is not included");
+const at = (call) => { try { call(); } catch (error) { return error.message; } };
+const found = [Post.prototype.label, Post.taggedWith, Post.top, Label.prototype.isPersisted].map((method) => at(() => method.call(Post, [])));
+const expected = ["taggable.rb:10", "taggable.rb:7", "taggable.rb:9", "named.rb:1"].map((line) => "app/models/concerns/" + line);
+if (String(found) !== String(expected)) throw new Error(found.join());
+`;
+
 describe.runIf(hasRuby)("trails-parity scaffold", () => {
   it("writes what the report lists as missing", async () => {
     await write(RAILS);
     const app = await appFor();
     expect(await scaffold(app, [])).toBe(0);
-    expect(lines.at(-1)).toBe("port: 17 file(s) scaffolded");
+    expect(lines.at(-1)).toBe("port: 28 file(s) scaffolded");
     const result = await report(app);
     expect(open(result, "api")).toEqual(["before_action :set_order"]);
     expect([...open(result, "models"), ...open(result, "schema")]).toEqual([]);
@@ -187,8 +254,41 @@ describe.runIf(hasRuby)("trails-parity scaffold", () => {
     expect(await read("app/models/order.ts")).toContain('{ open: "open", closed: "closed" }');
     expect(result.levels.tests!.items.map((i) => i.status)).toEqual(["skipped"]);
     expect(await read("app/models/order/totals.ts")).toContain(
-      '  setTotal(..._args: unknown[]): never {\n    throw new NotImplementedError("app/models/order/totals.rb:9");\n  },',
+      '  setTotal(value: unknown): never {\n    throw new NotImplementedError("app/models/order/totals.rb:9");\n  },',
     );
+  });
+
+  it("keeps the Ruby parameters, and joins the names of one call", async () => {
+    await write(RAILS);
+    await scaffold(await appFor(), []);
+    const params = await read("lib/params.ts");
+    expect(params.match(/^ {2}\w+\(.*(?= \{$)/gm)).toEqual([
+      '  constructor(a: unknown, b: unknown = null, c: unknown = ["x_y"], { d = new Range(1, 2), default: default_ = ((): never => { throw new NotImplementedError("lib/params.rb:2"); })(), ...options }: { d?: unknown; default?: unknown; [key: string]: unknown } = {})',
+      "  splat(a: unknown, ...names: unknown[] /* z: unknown, { key }: { key: unknown }, block?: (...args: unknown[]) => unknown */): never",
+      "  pair([left, right]: unknown[], newName: unknown, { delete: delete_ = false }: { delete?: unknown } = {}): never",
+      "  forward(...args: unknown[]): never",
+    ]);
+    const post = await read("app/models/post.ts");
+    expect(post).toContain("include(this, Rankable);\n    include(this, Taggable);");
+    for (const call of [
+      'hasSecureToken("auth_token", { length: 36 })',
+      'attribute("score", "integer", { default: 0 })',
+      'aliasAttribute("head_line", "title")',
+      'attrReadonly("slug", "kind")',
+      'acceptsNestedAttributesFor("comments", { rejectIf: "all_blank" })',
+      'validates("slug", "title", { format: { with: /^[0-9a-fA-F\\-]+$/iu }, length: { in: new Range(1, 30) } })',
+      'validatesNumericalityOf("score", { in: new Range(0, 10, true) })',
+    ]) {
+      expect(post).toContain(`this.${call};`);
+    }
+    expect(await read("app/models/concerns/taggable.ts")).toContain(
+      'extend(Taggable, Concern).included(null, function (this: typeof Base) {\n  this.validates("label", { presence: true });\n  include(this, Rankable);\n});\ninclude(Taggable, Countable);',
+    );
+    expect(await read("app/controllers/concerns/authenticated.ts")).toContain(
+      'this: typeof ActionController.Base) {\n  this.beforeAction(":requireUserBang", { only: ["index", "show"] });',
+    );
+    expect(await read("lib/audited.ts")).toContain('this.hasMany("audits", { as: "audited" });');
+    expect(await read("app/models/box.ts")).toMatch(/class Error \{[^]*class BoxBError \{/);
   });
 
   it("keeps the files that exist and fills in the rest", async () => {
@@ -212,6 +312,7 @@ describe.runIf(hasRuby)("trails-parity scaffold", () => {
   create_table "posts", force: :cascade do |t|
     t.datetime "sent_at"
     t.string "slug", default: SLUG
+    t.timestamps
   end
 end`;
     const lock = "GEM\n  specs:\n    activerecord (6.1.0)\n";
@@ -233,15 +334,19 @@ end`;
   });
 
   it.skipIf(!isBuilt || !existsSync(WRITEBOOK)).each([
-    { root: "rails", loaded: ["admin/application-record", "entry", "shelf"] },
+    { root: "rails", loaded: ["admin/application-record", "entry", "shelf", "tag", "post"] },
     { root: WRITEBOOK, loaded: ["access", "book", "picture"] },
   ])("writes files of $root that typecheck and models that load", async ({ root, loaded }) => {
     await write(RAILS);
-    await scaffold(await appFor(root), []);
+    const macros = { has_markdown: ["strict_loading"], positioned_within: ["association"] };
+    await scaffold(await appFor(root, { levels: { models: { macros } } }), []);
     const cwd = await link();
     const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
     expect(tsc).toMatchObject({ status: 0, stdout: "" });
-    const script = loaded.reduce((all, f) => `${all}await import("./app/models/${f}.ts");`, BOOT);
+    const script = loaded.reduce(
+      (all, f) => `${all}await import("./app/models/${f}.ts");`,
+      root === "rails" ? `${BOOT}${RESOLVED}` : BOOT,
+    );
     const node = spawnSync("node", ["--input-type=module", "-e", script], {
       cwd,
       encoding: "utf8",

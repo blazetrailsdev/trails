@@ -2795,6 +2795,8 @@ jobs:
         # packages/<pkg>/parity/block-param-mark.json. Only-shrink; narrow with
         # `pnpm parity:api:blocks:tighten` — there is no reseed.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-block-params.ts
+      - name: Arity ratchet
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-arity.ts
       - name: Predicate-kind ratchet
         # RFC 0156. A Ruby predicate `foo?` credited only through a TS `foo`
         # whose type cannot hold a boolean, counted per package against

@@ -142,7 +142,7 @@
     <li><%= linkToSource("app/controllers/users/unlocks-controller.ts") %></li>
     <li><%= linkToSource("config/initializers/devise.ts") %></li>
     <li><%= linkToSource("db/migrate/20261226000004_devise_create_admins.ts") %></li>
-    <li><%= linkToSource("db/migrate/20261227000001_add_security_questions_and_verification_to_admins.ts") %></li>
+    <li><%= linkToSource("db/migrate/20261227000002_add_security_questions_and_verification_to_admins.ts") %></li>
     <li><%= linkToSource("db/seeds.ts") %></li>
   </ul>
 <% }); %>
