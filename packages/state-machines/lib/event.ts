@@ -35,6 +35,7 @@ import type {
 import { OptionsValidator } from "./options-validator.js";
 import type { EventOptions } from "./machine/event-methods.js";
 import type { HumanName } from "./state.js";
+import type { DrawOptions } from "./stdio-renderer.js";
 import { capitalized, symInspect } from "./sym-inspect.js";
 import { Transition } from "./transition.js";
 
@@ -268,7 +269,7 @@ export class Event {
     this.knownStates = [];
   }
 
-  draw(graph: unknown, options: { io?: IO } = {}, io: IO | undefined = undefined): unknown {
+  draw(graph: unknown, options: DrawOptions = {}, io: IO | undefined = undefined): unknown {
     return this.machine.renderer.drawEvent(this, graph, options, io);
   }
 

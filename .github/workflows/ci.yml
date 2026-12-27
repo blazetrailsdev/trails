@@ -1025,6 +1025,7 @@ jobs:
           packages/state-machines
           packages/state-machines-activemodel
           packages/state-machines-diagram
+          packages/state-machines-graphviz
           packages/sanitize
           packages/flipper
           packages/useragent
@@ -1413,6 +1414,7 @@ jobs:
           packages/state-machines
           packages/state-machines-activemodel
           packages/state-machines-diagram
+          packages/state-machines-graphviz
           packages/sanitize
           packages/flipper
           packages/useragent

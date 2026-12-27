@@ -452,6 +452,10 @@
       "ref": "state_machines-diagram/v0.4.0",
       "sha": "3569b1fceff183d802233222efb3d6ba9dee615f"
     },
+    "state-machines-graphviz": {
+      "ref": "v0.3.0",
+      "sha": "22a0b3cbe20a5053a6c24fe2e352756ac59d34f2"
+    },
     "state-machines-rspec": {
       "ref": "v0.6.0",
       "sha": "52b924974eeee64f3cac4587e48338f0d21b8020"

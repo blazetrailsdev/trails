@@ -2352,6 +2352,23 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "state-machines-graphviz",
+    origin: {
+      type: "git",
+      url: "https://github.com/state-machines/state_machines-graphviz.git",
+      ref: "v0.3.0",
+    },
+    packages: [
+      {
+        name: "state-machines-graphviz",
+        gem: "state_machines-graphviz",
+        libPath: "lib/state_machines",
+        libEntryFile: "lib/state_machines-graphviz.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
     name: "state-machines-rspec",
     origin: {
       type: "git",

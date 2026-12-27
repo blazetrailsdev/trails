@@ -199,11 +199,11 @@ describe("package sources and marks", () => {
 const HELD: Record<string, [Iterable<string>, string]> = {
   inlinedFromBucket: [
     INLINED_FROM_PACKAGES,
-    "arel csshttprequest diagram flipper inertia kaminari rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram",
+    "arel csshttprequest diagram flipper inertia kaminari rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz",
   ],
   testGates: [
     GATE_ENFORCED_PACKAGES,
-    "activerecord diagram inertia kaminari redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram",
+    "activerecord diagram inertia kaminari redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz",
   ],
   armThrow: [
     ARM_THROW,
@@ -215,7 +215,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      logstash-event mysql2 oauth2 omniauth omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pg pundit rack rack-attack rack-contrib
      rack-openid rack-session rack-test rack-timeout rails-email-validator redis redis-client responders
-     rotp sanitize snaky-hash sqlite3 state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram strong-migrations thor trails-i18n trailties useragent
+     rotp sanitize snaky-hash sqlite3 state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz strong-migrations thor trails-i18n trailties useragent
      warden`,
   ],
   paramNames: [
@@ -223,7 +223,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
     `abstractcontroller actioncable actioncontroller actiondispatch actionview activemodel
      activerecord activesupport arel bcrypt builder chronic connection-pool csshttprequest
      diagram did-you-mean et-orbi flipper fugit globalid inertia kaminari listen marcel mini-magick raabro rack rack-contrib
-     rails-dom-testing redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram trailties useragent zeitwerk`,
+     rails-dom-testing redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz trailties useragent zeitwerk`,
   ],
   extraSurface: [
     GATED_PACKAGES,
@@ -236,7 +236,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      omniauth-rails-csrf-protection paper-trail pg pundit raabro rack rack-attack rack-cache
      rack-contrib rack-openid rack-session rack-test rack-timeout rackup rails-dom-testing
      rails-email-validator redis redis-client responders rotp ruby-compat sanitize snaky-hash
-     state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram strong-migrations thor trails-i18n useragent warden zeitwerk`,
+     state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz strong-migrations thor trails-i18n useragent warden zeitwerk`,
   ],
   inlinedFromTags: [
     MISSING_TAG_PACKAGES,
@@ -247,7 +247,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      logstash-event oauth2 omniauth omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pundit rack rack-attack rack-contrib
      rack-openid rack-test rack-timeout rails-email-validator redis redis-client responders rotp sanitize
-     snaky-hash state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram strong-migrations thor trails-i18n trailties useragent warden`,
+     snaky-hash state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz strong-migrations thor trails-i18n trailties useragent warden`,
   ],
 };
 

@@ -295,8 +295,8 @@ dependency. `state-machines-activemodel` (**`v0.300.0`**), `state-machines-activ
 (**`v0.305.0`**) and `state-machines-audit-trail` (**`v4.1.0`**) are ported by the packages of the
 same names, and `state-machines-rspec` (**`v0.6.0`**) by `packages/vitest-matchers`.
 `packages/state-machines-diagram` ports the parts of `state-machines-diagram` (**`v0.4.0`**) and of
-`diagram` (**`v0.4.0`**, from `seuros/diagram-ruby`) that draw a state diagram. The other gems of the
-family are vendored with the packages that port them.
+`diagram` (**`v0.4.0`**, from `seuros/diagram-ruby`) that draw a state diagram.
+`packages/state-machines-graphviz` ports `state-machines-graphviz` (**`v0.3.0`**).
 `ruby-graphviz` is GPL-2.0 and is never vendored.
 
 ## `vendor/strong-migrations/` — the strong_migrations anchor

@@ -150,6 +150,10 @@
     "package": "@blazetrails/state-machines-diagram",
     "version": "0.4.0"
   },
+  "state_machines-graphviz": {
+    "package": "@blazetrails/state-machines-graphviz",
+    "version": "0.3.0"
+  },
   "stimulus-rails": { "package": "@blazetrails/stimulus", "version": "1.3.4" },
   "strong_migrations": { "package": "@blazetrails/strong-migrations", "version": "3.0.0" },
   "surfguard": {

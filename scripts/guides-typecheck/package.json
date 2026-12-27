@@ -81,6 +81,7 @@
     "@blazetrails/state-machines-activerecord": "workspace:*",
     "@blazetrails/state-machines-audit-trail": "workspace:*",
     "@blazetrails/state-machines-diagram": "workspace:*",
+    "@blazetrails/state-machines-graphviz": "workspace:*",
     "@blazetrails/strong-migrations": "workspace:*",
     "@blazetrails/omniauth-openid": "workspace:*",
     "@blazetrails/omniauth-oauth2": "workspace:*",

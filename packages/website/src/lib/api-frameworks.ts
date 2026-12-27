@@ -68,6 +68,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "state-machines-activerecord" },
       { dir: "state-machines-audit-trail" },
       { dir: "state-machines-diagram" },
+      { dir: "state-machines-graphviz" },
     ],
   },
   {

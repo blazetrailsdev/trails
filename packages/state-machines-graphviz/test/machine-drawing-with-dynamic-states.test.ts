@@ -1,0 +1,37 @@
+import { vehicleClass } from "./test-helper.js";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { Machine } from "@blazetrails/state-machines";
+import type { MachineClass } from "@blazetrails/state-machines/namespaces";
+import type { Graph } from "@blazetrails/state-machines-graphviz";
+
+describe("StateMachines::Graph", () => {
+  let klass: MachineClass;
+  let graph: Graph;
+
+  beforeEach(async () => {
+    klass = vehicleClass();
+    const machine = new Machine(klass, { initial: "parked" });
+    machine.event("activate", (event) => event.transition({ parked: "idling" }));
+    machine.state("idling", { value: () => new Date() });
+
+    graph = (await machine.draw()) as Graph;
+  });
+
+  it("should draw all states", () => {
+    expect(graph.nodes.length).toBe(3);
+  });
+
+  it("should draw all events", () => {
+    expect(graph.edges.length).toBe(2);
+  });
+
+  it("should draw machine", async () => {
+    expect(await File.isExistAsync(`doc/state-machines/${klass.name}_state.png`)).toBeTruthy();
+  });
+
+  afterEach(async () => {
+    await FileUtils.rmFAsync(`doc/state-machines/${klass.name}_state.png`);
+  });
+});

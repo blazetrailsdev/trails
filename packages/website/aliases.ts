@@ -98,6 +98,10 @@ export const packageEntries: Array<[string, string]> = [
     "@blazetrails/state-machines-diagram",
     "../state-machines-diagram/lib/state-machines-diagram.ts",
   ],
+  [
+    "@blazetrails/state-machines-graphviz",
+    "../state-machines-graphviz/lib/state-machines-graphviz.ts",
+  ],
   ["@blazetrails/sanitize", "../sanitize/lib/sanitize.ts"],
   ["@blazetrails/useragent", "../useragent/lib/user-agent.ts"],
   ["@blazetrails/chunky-png", "../chunky-png/lib/chunky-png.ts"],

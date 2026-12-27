@@ -1311,6 +1311,18 @@
         "diagram@v0.4.0"
       ]
     },
+    "@blazetrails/state-machines-graphviz": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat",
+        "@blazetrails/state-machines",
+        "@blazetrails/state-machines-diagram",
+        "ts-graphviz@3.0.14"
+      ],
+      "upstreams": [
+        "state-machines-graphviz@v0.3.0"
+      ]
+    },
     "@blazetrails/stimulus": {
       "license": "MIT",
       "dependencies": [
@@ -1741,6 +1753,29 @@
       "license": "BSD-3-Clause",
       "dependencies": [
         "@sinonjs/commons@3.0.1"
+      ]
+    },
+    "@ts-graphviz/adapter@3.0.13": {
+      "license": "MIT",
+      "dependencies": [
+        "@ts-graphviz/common@3.0.7"
+      ]
+    },
+    "@ts-graphviz/ast@3.0.11": {
+      "license": "MIT",
+      "dependencies": [
+        "@ts-graphviz/common@3.0.7"
+      ]
+    },
+    "@ts-graphviz/common@3.0.7": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "@ts-graphviz/core@3.0.12": {
+      "license": "MIT",
+      "dependencies": [
+        "@ts-graphviz/ast@3.0.11",
+        "@ts-graphviz/common@3.0.7"
       ]
     },
     "@types/json-schema@7.0.15": {
@@ -2332,6 +2367,15 @@
       "dependencies": [
         "fdir@6.5.0",
         "picomatch@4.0.7"
+      ]
+    },
+    "ts-graphviz@3.0.14": {
+      "license": "MIT",
+      "dependencies": [
+        "@ts-graphviz/adapter@3.0.13",
+        "@ts-graphviz/ast@3.0.11",
+        "@ts-graphviz/common@3.0.7",
+        "@ts-graphviz/core@3.0.12"
       ]
     },
     "ts-json-schema-generator@2.10.0": {
