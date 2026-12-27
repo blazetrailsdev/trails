@@ -7,12 +7,17 @@ sanitizer `Sanitize.CSS` are here. The gem's own test suites are still being
 ported.
 
 ```ts
+import { Nokogiri } from "@blazetrails/nokogiri";
 import { Sanitize } from "@blazetrails/sanitize";
+
+await Nokogiri.loadPath["nokogiri/extension"]();
 
 Sanitize.fragment('<b><a href="http://foo.com/">foo</a></b>');
 Sanitize.fragment(html, Sanitize.Config.RELAXED);
 Sanitize.document(html, Sanitize.Config.RELAXED);
 ```
+
+The `await` loads libxml2 once, at boot. A trails app already does it.
 
 `Sanitize.nodeBang(node, config)` is the gem's `Sanitize.node!`: it sanitizes a
 Nokogiri node in place. A transformer is a function, or an object with a `call`
