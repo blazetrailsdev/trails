@@ -127,12 +127,31 @@ mv "$WORK/dev" bin/dev
 pnpm add "@blazetrails/inertia@${TGZ[@blazetrails/inertia]}"
 sed -i 's|^import "@blazetrails/trailties/all";$|&\nimport "@blazetrails/inertia";|' config/application.ts
 grep -q '^import "@blazetrails/inertia";$' config/application.ts
-pnpm trails generate inertia:install --framework react --typescript --no-interactive --force
-pnpm trails generate inertia:scaffold Note body:string
-pnpm trails db:migrate
-pnpm trails build --no-check
-PORT="$DEV_PORT" BROWSER_CHECK="$ROOT/scripts/generated-app-inertia.mjs" \
-  check_development inertia bin/dev
+boot_inertia() {
+  local framework="$1"
+  shift
+  pnpm trails generate inertia:install --framework "$framework" --typescript --no-interactive --force "$@"
+  pnpm trails generate inertia:scaffold Note body:string
+  pnpm trails db:migrate
+  pnpm trails build --no-check
+  PORT="$DEV_PORT" BROWSER_CHECK="$ROOT/scripts/generated-app-inertia.mjs" \
+    check_development "inertia-$framework" bin/dev
+}
+for framework in vue svelte; do
+  rm -rf "${WORK:?}/$framework"
+  cp -a "$APP" "$WORK/$framework"
+done
+(
+  cd "$WORK/vue"
+  boot_inertia vue --tailwind
+  pnpm build
+)
+(
+  cd "$WORK/svelte"
+  boot_inertia svelte
+  pnpm build
+)
+boot_inertia react
 
 # RFC 0258: build, drop dev dependencies, boot from dist/ with type stripping off.
 pnpm trails solid-queue:install
