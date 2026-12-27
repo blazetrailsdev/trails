@@ -80,9 +80,9 @@ export async function plan(app: App, args: readonly string[]): Promise<number> {
     const title = models.map((model) => model.rubyFile).join(", ");
     const suffix = models.length > 1 ? ": port together" : "";
     console.log(`${`${i + 1}.`.padStart(5)} ${title}${suffix}`);
-    for (const { stubs, unported } of models) {
+    for (const { rubyFile, stubs, unported } of models) {
       const lines = stubs.map((file) => `write ${file}`);
-      if (lines.length === 0) lines.push("its files are there");
+      if (lines.length === 0) lines.push(`${rubyFile} has its files`);
       lines.push(...unported.map((u) => `unported ${u.name} (${u.at}): ${u.sites.join(", ")}`));
       for (const line of lines) console.log(`        ${line}`);
     }

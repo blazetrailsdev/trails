@@ -417,10 +417,15 @@ export async function readCalls(
   const files = (await Dir.globAsync(glob, 0, { base: rubyRoot })).sort();
   const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
   const script = File.join(import.meta.dirname, "extract-rails-calls.rb");
-  const parse = async (missed: Record<string, string>): Promise<Record<string, CallFile>> =>
-    JSON.parse(await runRuby("ruby", "load ARGV.shift", [script], JSON.stringify(missed)));
+  const read = <T>(side: string, byFile: Record<string, string>): Promise<Record<string, T>> =>
+    cache.fetch(side, byFile, async (missed) =>
+      JSON.parse(await runRuby("ruby", "load ARGV.shift", [script, side], JSON.stringify(missed))),
+    );
   const byFile = Object.fromEntries(files.map((f, i) => [f, sources[i]]));
-  return [await cache.fetch("calls", byFile, parse), { columns, inflector }];
+  const drawn = Object.entries(byFile).filter(([file]) => /^config\/routes(\.rb|\/)/.test(file));
+  const all = JSON.stringify(Object.fromEntries(drawn));
+  const { all: routes } = await read<string[]>("routes", { all });
+  return [await read<CallFile>("calls", byFile), { columns, routes, inflector }];
 }
 
 async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {

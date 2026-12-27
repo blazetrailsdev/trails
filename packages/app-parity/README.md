@@ -270,9 +270,10 @@ returns a relation, a record, a request object, or what `Rails.logger`, `Rails.e
 `Rails.root` or `Rails.cache` holds. An association returns its model, or a relation of it.
 A method of the app returns what its last line does. A local or instance variable has the
 type of its call when its method assigns it once; an instance variable the method does
-not assign, when its class does. The columns of `db/schema.rb`, what an `enum` or `attribute` defines, and the route helpers
-of `config/routes.rb` are known methods; helpers that a gem's macro or a `concern` in the
-routes adds are not. Plural names need `@blazetrails/activesupport` in the port. An
+not assign, when its class does. The columns of `db/schema.rb`, what an `enum` or
+`attribute` defines, and the route helpers of `config/routes.rb` are known methods, with
+the files it draws and the concerns it uses; helpers that a gem's macro adds are not.
+Plural names need `@blazetrails/activesupport` in the port. An
 excluded file or level is not read.
 
 The package ships the manifest, built at its release for the Rails version that release

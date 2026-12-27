@@ -54,11 +54,11 @@ export interface CallFile {
   entities: Record<string, AppEntity>;
   calls: Call[];
   returns: Return[];
-  routes: string[];
 }
 
 export interface Names {
   columns: Readonly<Record<string, ReadonlySet<string>>>;
+  routes: readonly string[];
   inflector: Inflector;
 }
 
@@ -166,7 +166,7 @@ export class Resolver {
   constructor(
     private readonly rails: RailsManifest["entities"],
     private readonly calls: Readonly<Record<string, CallFile>>,
-    private readonly names: Names = { columns: {}, inflector: UNINFLECTED },
+    private readonly names: Names = { columns: {}, routes: [], inflector: UNINFLECTED },
   ) {
     const { singularize } = names.inflector;
     for (const [file, { entities, returns }] of Object.entries(calls)) {
@@ -185,13 +185,7 @@ export class Resolver {
         this.#returns[`${found.owner} ${found.side} ${found.name}`] ??= [file, found];
       }
     }
-    const drawn = (file: string, as: string): string[] =>
-      (own(calls, file)?.routes ?? []).flatMap((route) => {
-        const name = route.replace("{}_", as);
-        const [, prefix, path] = /^(.*)draw\((.+)\)$/.exec(name) ?? [];
-        return path === undefined ? [name] : drawn(`config/routes/${path}.rb`, prefix);
-      });
-    for (const route of drawn("config/routes.rb", "")) {
+    for (const route of names.routes) {
       if (names.inflector === UNINFLECTED && /\W/.test(route)) continue;
       const singular = route.replace(/<(\w+)>/g, (_, word: string) => singularize(word));
       const name = singular.replace(/\[(\w+)\]/g, (_, word: string) =>

@@ -27,31 +27,35 @@ class RouteVisitor < Prism::Visitor
   ACTIONS = %w[index create new edit show update destroy].freeze
   attr_reader :names
 
-  def initialize(as)
+  def initialize(sources)
     super()
     @names = []
-    @scope = { as:, shallow_prefix: as }
+    @concerns = {}
+    @scope = { depth: 0 }
+    @sources = sources
+    draw("config/routes.rb")
   end
+
+  def draw(file) = @sources[file]&.then { |source| visit(Prism.parse(source).value) }
 
   def visit_call_node(node)
     args = node.arguments&.arguments || []
     options = args.last.is_a?(Prism::KeywordHashNode) ? hash_of(args.last) : {}
-    named = args.grep_v(Prism::KeywordHashNode).filter_map { |arg| text_of(arg) }
+    named = args.grep_v(Prism::KeywordHashNode).flat_map { |arg| list_of(arg) }
     as = text_of(options["as"])
     shallow = options["shallow"] ? options["shallow"].is_a?(Prism::TrueNode) : @scope[:shallow]
     case node.name
-    when :concern then return
+    when :concern then return @concerns[named.first] = node.block
+    when :concerns then visit_all(@concerns.values_at(*named))
     when :resources, :resource then return nested { named.each { |name| resource(node, as || name, options, shallow) } }
     when :shallow then return within(shallow: true) { visit(node.block) }
-    when :scope
-      shallow_prefix = join(@scope[:shallow_prefix], options["shallow_prefix"] ? text_of(options["shallow_prefix"]) : (as unless @scope[:nested]))
-      return within(shallow:, as: join(@scope[:as], as), shallow_prefix:) { visit(node.block) }
+    when :scope then return scope(as, @scope[:nested] ? nil : as, shallow, options) { visit(node.block) }
     when :namespace
       name = options.key?("as") ? as : named.first
-      return nested { within(shallow:, as: join(@scope[:as], name), shallow_prefix: join(@scope[:shallow_prefix], name)) { visit(node.block) } }
+      return nested { scope(name, name, shallow, options) { visit(node.block) } }
     when :collection, :member, :new then return on(node.name.to_s) { visit(node.block) }
     when :nested then return nested { visit(node.block) }
-    when :draw then nested { named.each { |name| @names << join(@scope[:as], "draw(#{name})") } }
+    when :draw then named.each { |name| draw("config/routes/#{name}.rb") }
     when :direct then @names.concat(named.first(1))
     when :root then route(as || "root", "root")
     when :get, :post, :put, :patch, :delete, :match
@@ -63,15 +67,18 @@ class RouteVisitor < Prism::Visitor
 
   private
 
+  def scope(as, shallow_as, shallow, options, &)
+    shallow_as = text_of(options["shallow_prefix"]) if options["shallow_prefix"]
+    within(shallow:, as: join(@scope[:as], as), shallow_prefix: join(@scope[:shallow_prefix], shallow_as), &)
+  end
+
   def resource(node, name, options, shallow)
     singular, plural = node.name == :resource ? [name, name] : ["<#{name}>", "[#{name}]"]
     actions = options["only"] ? list_of(options["only"]) : ACTIONS
     actions -= list_of(options["except"]) if options["except"]
-    within(shallow:, resource: [singular, plural], on: nil, nested: false) do
-      { "collection" => %w[index create], "new" => %w[new], "member" => %w[show update destroy edit] }.each do |level, names|
-        (names & actions).each { |action| route(action, level, true) }
-      end
-      visit(node.block)
+    within(shallow:, resource: [singular, plural], on: nil, nested: false, depth: @scope[:depth] + (shallow ? 1 : 0)) do
+      { "collection" => %w[index create], "new" => %w[new], "member" => %w[show update destroy edit] }.each { |level, names| (names & actions).each { |action| route(action, level, true) } }
+      visit_all([*@concerns.values_at(*(list_of(options["concerns"]) if options["concerns"])), node.block])
     end
   end
 
@@ -94,7 +101,7 @@ class RouteVisitor < Prism::Visitor
   def nested(&)
     return yield if @scope[:resource].nil? || @scope[:on]
 
-    within(as: join(member_as, @scope[:resource].first), resource: nil, nested: true, &)
+    within(as: join(@scope[:depth].zero? ? @scope[:as] : member_as, @scope[:resource].first), resource: nil, nested: true, &)
   end
 
   def member_as = @scope[:shallow] && @scope[:resource]&.uniq&.size == 2 ? @scope[:shallow_prefix] : @scope[:as]
@@ -152,8 +159,7 @@ class CallVisitor < Prism::Visitor
     with_side(side) do
       with_writes(node) do
         super
-        receiver = value_of(node)
-        @returns << { owner: @owners.last || "", side:, name: node.name, receiver: } if receiver && receiver.keys != [:code]
+        value_of(node)&.then { |receiver| @returns << { owner: @owners.last || "", side:, name: node.name, receiver: } unless receiver.keys == [:code] }
       end
     end
   end
@@ -345,10 +351,11 @@ def ruby_of(template)
 end
 
 files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, source|
+  next [file, RouteVisitor.new(JSON.parse(source)).names] if ARGV.first == "routes"
+
   visitor = CallVisitor.new
   root = Prism.parse(file.end_with?(".erb") ? ruby_of(source) : source).value
   root.accept(visitor)
-  root.accept(routes = RouteVisitor.new(file == "config/routes.rb" ? "" : "{}")) if file.match?(%r{\Aconfig/routes(?:\.rb|/)})
-  [file, { **visitor.extracted, routes: routes&.names || [] }]
+  [file, visitor.extracted]
 end
 puts JSON.generate(files)
