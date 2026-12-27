@@ -3,12 +3,14 @@
 # Lists, per Ruby file of a Rails application, the methods, scopes and filters
 # it defines, the params it permits and the tests it declares, for a model the
 # macros each class or module body calls, for a config file the settings it
-# assigns, and the calls a schema.rb or a routes file makes. Read by
-# app-compare.ts and scaffold.ts.
+# assigns, the calls a schema.rb, a migration or a routes file makes, and the
+# databases config/database.yml names. Read by app-compare.ts and scaffold.ts.
 #
 # Usage: ruby extract-ruby-app.rb '{"filters":[],"models":[]}' < {"<path>":["<level>","<source>"]}
 require "json"
+require "pathname"
 require "prism"
+require "psych"
 
 class MacroCall
   NON_LITERAL = "<non-literal>"
@@ -520,6 +522,8 @@ class SchemaVisitor < Prism::Visitor
   private
 
   def statements(block)
+    return [{ call: nil, args: [block.body.slice], line: block.body.location.start_line }] if block.body.is_a?(Prism::BeginNode)
+
     param = block.parameters&.parameters&.requireds&.first&.name if block.parameters.is_a?(Prism::BlockParametersNode)
     (block.body&.body || []).map { |node| statement(node, param) }
   end
@@ -527,7 +531,7 @@ class SchemaVisitor < Prism::Visitor
   def statement(node, param)
     line = node.location.start_line
     on_param = node.is_a?(Prism::CallNode) && node.receiver.is_a?(Prism::LocalVariableReadNode) && node.receiver.name == param
-    unless node.is_a?(Prism::CallNode) && (param ? on_param : node.receiver.nil?)
+    unless node.is_a?(Prism::CallNode) && (param ? on_param : node.receiver.nil?) && !node.block.is_a?(Prism::BlockArgumentNode)
       return { call: nil, args: [node.slice], line: }
     end
 
@@ -540,6 +544,8 @@ class SchemaVisitor < Prism::Visitor
   def literal(node)
     case node
     when Prism::StringNode, Prism::SymbolNode then node.unescaped
+    when Prism::InterpolatedStringNode
+      node.parts.all?(Prism::StringNode) ? node.parts.map(&:unescaped).join : { "$code" => node.slice }
     when Prism::IntegerNode then node.value.abs < 2**53 ? node.value : { "$code" => node.value.to_s }
     when Prism::FloatNode then node.value
     when Prism::TrueNode then true
@@ -556,6 +562,175 @@ class SchemaVisitor < Prism::Visitor
       body.one? ? { "$lambda" => literal(body.first) } : { "$code" => node.slice }
     else { "$code" => node.slice }
     end
+  end
+end
+
+class MigrationVisitor < SchemaVisitor
+  BODIES = %i[change up down].freeze
+  IGNORED = [Prism::ClassNode, Prism::ModuleNode, Prism::ConstantWriteNode].freeze
+
+  def extracted = { methods: [], tests: [], migration: @migration }
+
+  def visit_class_node(node)
+    return if @migration && @migration[:version]
+
+    line = node.location.start_line
+    version = version_of(node.superclass)
+    @migration = { name: node.constant_path.slice, version:, bodies: {}, unread: version ? nil : line }.compact
+    children = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body].compact
+    @helpers = children.grep(Prism::DefNode).map(&:name) - BODIES
+    children.each { |child| read_child(child, child.location.start_line) }
+  end
+
+  private
+
+  def version_of(superclass)
+    return unless superclass.is_a?(Prism::CallNode) && superclass.name == :[]
+
+    superclass.arguments&.arguments&.first&.slice if superclass.receiver.slice.match?(/\A(::)?ActiveRecord::Migration\z/)
+  end
+
+  def read_child(node, line)
+    return if IGNORED.include?(node.class)
+
+    if node.is_a?(Prism::DefNode)
+      @migration[:bodies][node.name] = { line:, statements: statements(node) } if BODIES.include?(node.name)
+    elsif node.is_a?(Prism::CallNode) && node.receiver.nil? && node.arguments.nil?
+      return if %i[private protected public].include?(node.name)
+
+      node.name == :disable_ddl_transaction! ? @migration[:disableDdlTransaction] = true : @migration[:unread] ||= line
+    else
+      @migration[:unread] ||= line
+    end
+  end
+
+  def statement(node, param)
+    return super unless node.is_a?(Prism::CallNode) && node.receiver.nil? && @helpers.include?(node.name)
+
+    { call: nil, args: [node.slice], line: node.location.start_line }
+  end
+end
+
+class DatabaseReader
+  Erb = Struct.new(:line)
+  TAG = /<%(?!%)([-=#])?(.*?)-?%>/m
+  VALUE = "\uE000"
+  NEWLINE = "\uE001"
+  OPENS = /\A\s*(if|unless|case|while|until|for|begin)\b|(\bdo|\{)\s*(\|[^|]*\|)?\s*\z/
+  CLOSES = /\A\s*(end\b|\})/
+  KEYS = %w[migrations_paths schema_dump schema_format replica database_tasks].freeze
+  FORMATS = { "ruby" => "schema.rb", "sql" => "structure.sql" }.freeze
+
+  def initialize(source)
+    @anchors = {}
+    @optional = {}.compare_by_identity
+    @conditional = []
+    @source = without_erb(source)
+  end
+
+  def extracted
+    document = Psych.parse(@source)
+    config = read(document.children.first) if document
+    { methods: [], tests: [], environments: config.is_a?(Hash) ? environments(config) : {} }
+  rescue Psych::Exception => error
+    { methods: [], tests: [], environments: error.message.delete_prefix("(<unknown>): ").tr(VALUE, "…") }
+  end
+
+  private
+
+  def without_erb(source)
+    opened = []
+    text = source.gsub(TAG) do |tag|
+      mark, code = $1, $2
+      line = $`.count("\n") + 1
+      if mark.nil? || mark == "-"
+        @conditional << (opened.pop..line) if code.match?(CLOSES) && opened.any?
+        opened << line if code.match?(OPENS)
+      end
+      "#{VALUE if mark == "="}#{NEWLINE * tag.count("\n")}"
+    end
+    text.gsub(/.*#{NEWLINE}.*/) { |line| line.delete(NEWLINE) + "\n" * line.count(NEWLINE) }
+  end
+
+  def conditional?(node) = @conditional.any? { |lines| lines.cover?(node.start_line + 1) }
+
+  def read(node)
+    return @anchors[node.anchor] if node.is_a?(Psych::Nodes::Alias)
+
+    value =
+      case node
+      when Psych::Nodes::Mapping then mapping(node)
+      when Psych::Nodes::Sequence
+        values = node.children.map { |child| read(child) }
+        values.grep(Erb).first || values
+      else scalar(node)
+      end
+    value = Erb.new(node.start_line + 1) if conditional?(node) && !value.is_a?(Hash)
+    @anchors[node.anchor] = value if node.anchor
+    value
+  end
+
+  def scalar(node) = node.value.include?(VALUE) ? Erb.new(node.start_line + 1) : node.to_ruby
+
+  def mapping(node)
+    node.children.each_slice(2).with_object({}) do |(key, child), hash|
+      name = scalar(key) if key.is_a?(Psych::Nodes::Scalar)
+      value = read(child)
+      if name != "<<"
+        @optional[value = value.dup] = key.start_line + 1 if value.is_a?(Hash) && conditional?(key)
+        next hash[name.is_a?(Erb) ? name : name.to_s] = value
+      end
+
+      [value].flatten.grep(Hash).reverse_each do |merged|
+        merged = merged.transform_values { |v| v.is_a?(Hash) ? v : Erb.new(child.start_line + 1) } if conditional?(child)
+        hash.merge!(merged)
+      end
+    end
+  end
+
+  def tiered?(config) = config.is_a?(Hash) && config.values.all?(Hash)
+
+  def environments(config)
+    shared = config.delete("shared")
+    shared = {} unless shared.is_a?(Hash)
+    config.to_h do |environment, settings|
+      databases =
+        if tiered?(settings)
+          settings.to_h { |name, own| [name, (tiered?(shared) ? shared[name] || {} : shared).merge(own)] }
+        else
+          { "primary" => (tiered?(shared) ? {} : shared).merge(settings.is_a?(Hash) ? settings : {}) }
+        end
+      own = tiered?(settings) ? settings : { "primary" => settings }
+      rows = databases.map.with_index do |(name, config), i|
+        database(name, config, name == "primary" || i.zero?, @optional[own[name]])
+      end
+      [environment.is_a?(Erb) ? "" : environment, rows.compact]
+    end
+  end
+
+  def database(name, config, primary, optional)
+    return { name: "", primary:, migrationsPaths: [], dumps: [], erb: { name: name.line } } if name.is_a?(Erb)
+
+    erb = config.slice(*KEYS).select { |_, value| value.is_a?(Erb) }.transform_values(&:line)
+    config = config.except(*erb.keys)
+    return if config["replica"] || !config.fetch("database_tasks", true)
+
+    return { name:, primary:, migrationsPaths: [], dumps: [], erb: { **erb, database: optional } } if optional
+
+    paths = erb.key?("migrations_paths") ? [] : Array(config["migrations_paths"] || "db/migrate")
+    dumps = erb.key?("schema_dump") ? [] : dumps(name, config, primary)
+    { name:, primary:, migrationsPaths: paths.map { |path| Pathname(path.to_s).cleanpath.to_s }, dumps:, erb: }
+  end
+
+  def dumps(name, config, primary)
+    if config.key?("schema_dump")
+      file = config["schema_dump"]&.to_s
+      return [] if file.nil? || config["schema_dump"] == false
+
+      return [File.dirname(file) == "db" ? file : File.join("db", file)]
+    end
+    formats = config.key?("schema_format") ? FORMATS.slice(config["schema_format"].to_s) : FORMATS
+    formats.values.map { |file| "db/#{"#{name}_" unless primary}#{file}" }
   end
 end
 
@@ -670,9 +845,12 @@ end
 macros = JSON.parse(ARGV.fetch(0)).transform_values { |names| names.map(&:to_sym) }
 MacroCall.app_macros = macros["models"]
 files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, (level, source)|
+  next [file, DatabaseReader.new(source).extracted] if level == "databases"
+
   visitor =
     case level
     when "schema" then SchemaVisitor.new
+    when "migration" then MigrationVisitor.new
     when "config" then ConfigVisitor.new
     when "routes" then RoutesVisitor.new
     else AppVisitor.new(level, macros["filters"])

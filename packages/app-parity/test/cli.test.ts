@@ -405,6 +405,138 @@ config.x.limits["a"] ??= 1;`,
     });
   });
 
+  const RAILS_DUMP = "ActiveRecord::Schema[8.1].define(version: 1) do\nend\n";
+  const PORT_DUMP = 'export default Schema("8.1").define({ version: 1 }, async (s) => {});\n';
+
+  it.runIf(hasRuby)("reads the databases of config/database.yml", async () => {
+    const lines = captured();
+    const files = {
+      "rails/config/database.yml": `default: &default
+  url: <%= ENV.fetch("URL") {
+    "postgres://localhost" } %>
+  migrations_paths: db/unused
+shared:
+  analytics:
+    schema_dump: analytics.rb
+development:
+  main:
+    adapter: sqlite3
+production:
+  primary:
+    <<: *default
+    migrations_paths: [ ./db/migrate/, lib/shop/migrations ]
+  analytics:
+    <<: *default
+    migrations_paths: db/analytics
+  cache:
+    migrations_paths: db/cache_migrate
+    schema_dump: false
+  reader:
+    migrations_paths: db/reader_migrate
+    replica: true
+  hidden:
+    migrations_paths: db/reader_migrate
+    database_tasks: false
+`,
+      "rails/db/schema.rb": RAILS_DUMP,
+      "rails/db/analytics.rb": RAILS_DUMP,
+      "rails/db/analytics_schema.rb": RAILS_DUMP,
+      "rails/db/cache_schema.rb": RAILS_DUMP,
+      "rails/db/migrate/1_create_books.rb": "",
+      "rails/lib/shop/migrations/2_create_shops.rb": "class CreateShops; def up; end; end",
+      "rails/db/analytics/1_create_events.rb": "",
+      "rails/db/analytics/2_create_visits.rb": "",
+      "rails/db/cache_migrate/1_create_entries.rb": "",
+      "rails/db/reader_migrate/1_create_reads.rb": "",
+      "rails/db/unused/1_create_nothing.rb": "",
+      "port/db/schema.ts": PORT_DUMP,
+      "port/db/analytics.ts": PORT_DUMP,
+      "port/db/migrate/1_create_books.ts": "",
+      "port/lib/shop/migrations/2_create_shops.ts": "",
+      "port/db/analytics-migrate/1_create_events.ts": "",
+      "port/db/analytics/2_create_visits.ts": "",
+    };
+    await withApp(files, {}, async (app) => {
+      await main(app, ["--level", "schema"]);
+      expect(lines.splice(0)).toEqual([
+        "app schema: 6/7 (85.7%), 6/7 files ported, 0 excluded",
+        "  db/analytics.rb → db/analytics.ts: 1/1",
+        "  db/schema.rb → db/schema.ts: 1/1",
+        "  migrations: 4/5",
+        "  db/analytics/1_create_events.rb → db/analytics-migrate/1_create_events.ts: 1/1",
+        "  db/analytics/2_create_visits.rb → db/analytics/2_create_visits.ts: 1/1",
+        "  db/cache_migrate/1_create_entries.rb → (no TS file): 0/1",
+        "      - 1_create_entries.rb (db/cache_migrate/1_create_entries.rb:1)",
+        "  db/migrate/1_create_books.rb → db/migrate/1_create_books.ts: 1/1",
+        "  lib/shop/migrations/2_create_shops.rb → lib/shop/migrations/2_create_shops.ts: 1/1",
+      ]);
+      await main(app, ["--level", "other"]);
+      expect(lines.splice(0)[0]).toBe("app other: 0/0 (n/a), 0/0 files ported, 0 excluded");
+      const paths = ["db/reader_migrate/**"];
+      await main({ ...app, levels: resolveLevels({ schema: { paths } }) }, ["--level", "schema"]);
+      expect(lines).toContain("  migrations: 4/6");
+    });
+  });
+
+  it.runIf(hasRuby)("reports what ERB decides in config/database.yml", async () => {
+    const lines = captured();
+    const yml = "rails/config/database.yml";
+    const files = {
+      [yml]: `production:
+  primary:
+    adapter: sqlite3
+  hub:
+    migrations_paths: <%= ENV["HUB"] %>
+<% if ENV["DUMP"] %>
+    schema_dump: false
+<% end %>
+<% if ENV["QUEUE"] %>
+  queue:
+    adapter: sqlite3
+<% end %>
+  <%= ENV["NAME"] %>:
+    adapter: sqlite3
+staging:
+  primary:
+    schema_dump: <%= dump %>
+`,
+      "rails/db/schema.rb": RAILS_DUMP,
+      "rails/db/hub_schema.rb": RAILS_DUMP,
+      "rails/db/hub_migrate/1_create_hubs.rb": "",
+      "rails/db/queue_schema.rb": RAILS_DUMP,
+      "port/db/schema.ts": PORT_DUMP,
+    };
+    await withApp(files, {}, async (app, dir) => {
+      await main(app, ["--level", "schema"]);
+      const hub = "ERB decides migrations_paths of hub (config/database.yml:5)";
+      const dump = "ERB decides schema_dump of hub (config/database.yml:7)";
+      const queue = "ERB decides whether there is a database queue (config/database.yml:10)";
+      const name = "ERB decides the name of a database (config/database.yml:13)";
+      expect(lines.splice(0)).toEqual([
+        `app schema: 1/1 (100.0%), 1/1 files ported, 0 excluded, ${hub}, ${dump}, ${queue}, ${name}`,
+        "  db/schema.rb → db/schema.ts: 1/1",
+      ]);
+      await write(dir, { "rails/config/environments/staging.rb": "", [yml]: `${files[yml]} - x` });
+      await main(app, ["--level", "schema"]);
+      expect(lines[0]).toMatch(
+        /^app schema: 1\/4 .*, config\/database.yml cannot be read: .* at line \d+ column \d+$/,
+      );
+      await write(dir, { [yml]: "production:\n  hub:\n    database_tasks: no\n" });
+      expect(await compareSchema(app, await extractRuby(app))).toMatchObject([
+        { extra: ["db/schema.ts"], items: [] },
+      ]);
+      await write(dir, { [yml]: "<%= YAML.dump(databases) %>\n" });
+      expect((await extractRuby(app))["config/database.yml"].databases).toEqual({
+        configs: null,
+        problems: ["config/database.yml names no environment, so databases are read by file name"],
+      });
+      await write(dir, files);
+      expect((await extractRuby(app))["config/database.yml"].databases!.problems.at(-1)).toBe(
+        "ERB decides schema_dump of primary (config/database.yml:17)",
+      );
+    });
+  });
+
   it("lists the port's migrations when the Rails app has no schema", async () => {
     const files = { "port/db/migrate/1_create_books.ts": "", "port/db/schema.ts": "" };
     await withApp(files, {}, async (app) => {

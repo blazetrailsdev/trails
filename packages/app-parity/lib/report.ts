@@ -110,7 +110,7 @@ export function buildReport(
     .filter((r) => surfaces.includes(r.surface))
     .map((result) => {
       const { rubyFile, surface } = result;
-      const level = levelOf(rubyFile, levels);
+      const level = result.level ?? levelOf(rubyFile, levels);
       const { exclude } = levels[level];
       const disabled = disabledFor(rubyFile, level, levels);
       const sublevel = sublevelOf(level, rubyFile);
@@ -146,11 +146,11 @@ export function buildReport(
     if (isPartial && !covered.has(level) && levelFiles.length === 0) continue;
     const levelItems = levelFiles.flatMap((f) => f.items);
     const { disabled, exclude } = levels[level];
-    const unsupported = levelFiles.find((f) => f.unsupported !== undefined)?.unsupported;
-    const own = results.filter((r) => levelOf(r.rubyFile, levels) === level);
+    const notes = new Set(levelFiles.flatMap((f) => f.unsupported ?? []));
+    const own = results.filter((r) => (r.level ?? levelOf(r.rubyFile, levels)) === level);
     report.levels[level] = {
       ...(disabled ? { disabled: disabled.reason } : {}),
-      ...(unsupported === undefined ? {} : { unsupported }),
+      ...(notes.size === 0 ? {} : { unsupported: [...notes].join(", ") }),
       ...totalsOf(levelItems),
       unused: exclude.filter(
         (e) => !own.some((r) => r.items.some((item) => isExcludedBy(e, r.rubyFile, item))),

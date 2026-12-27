@@ -3,6 +3,8 @@ import { DEFAULT_SURFACES, SURFACES, type Surface } from "./config.js";
 import { FILTER_MACROS, filterName, matchFilters, matchPermits, tsFilters } from "./controllers.js";
 import { declaredNames, type Filter, type TsFilters } from "./controllers.js";
 import { exportedName, rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
+import { DATABASE_YML, isSchemaFile, mergeDatabases, migrationsDatabase } from "./databases.js";
+import type { DatabaseRow, Databases } from "./databases.js";
 import { compareGems, gemItems, reportGems } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
 import { jobItems, jobKind, linkMailerViews } from "./jobs.js";
@@ -27,6 +29,7 @@ import {
   type Report,
 } from "./report.js";
 import { compareRoutes, type RubyRoute } from "./routes.js";
+import type { RubyMigration } from "./scaffold-schema.js";
 import { UNINFLECTED, compareSchema, schemaItems, type RubySchema } from "./schema.js";
 import { compareSettings, type RubySetting } from "./settings.js";
 import { Dir, File, Open3, globFiles, loadActiveSupport } from "./sibling.js";
@@ -100,6 +103,9 @@ export interface RubyFile {
   concerns?: Record<string, RubyMacro[]>;
   owners?: Record<string, RubyOwner>;
   settings?: RubySetting[];
+  migration?: RubyMigration | null;
+  environments?: Record<string, DatabaseRow[]> | string;
+  databases?: Databases;
   routes?: RubyRoute[];
 }
 
@@ -144,6 +150,7 @@ export interface FileResult {
   rubyFile: string;
   tsFile: string | null;
   surface: Surface;
+  level?: Level;
   items: ItemResult[];
   extra: string[];
   unsupported?: string;
@@ -350,7 +357,7 @@ export async function compareApp(
       });
       continue;
     }
-    if ((info.schema ?? info.settings ?? info.routes) !== undefined) continue;
+    if ((info.schema ?? info.settings ?? info.routes ?? info.databases) !== undefined) continue;
     const methods = info.methods.filter((m) => candidatesFor(m).length > 0);
     const level = levelOf(rubyFile, app.levels);
     const tsFile = rubyFileToTs(rubyFile);
@@ -392,27 +399,51 @@ const RUBY_CHECK = [
 const RUBY_GLOB =
   "{{app,lib,test}/**/*,db/*schema,config/{application,routes,{environments,initializers,routes}/**/*}}.rb";
 
+export async function parseRuby(
+  levels: ResolvedLevels,
+  files: Readonly<Record<string, readonly [level: string, source: string]>>,
+  ruby = "ruby",
+): Promise<Record<string, RubyFile>> {
+  const macros = { filters: filterMacros(levels), models: Object.keys(levels.models.macros ?? {}) };
+  const args = [File.join(import.meta.dirname, "extract-ruby-app.rb"), JSON.stringify(macros)];
+  return JSON.parse(await runRuby(ruby, "load ARGV.shift", args, JSON.stringify(files)));
+}
+
 export async function extractRuby(
   { rubyRoot, levels }: Pick<App, "rubyRoot" | "levels">,
   cache: ExtractCache = new ExtractCache(),
   ruby = "ruby",
 ): Promise<Record<string, RubyFile>> {
+  const read = async (side: string, files: string[], levelFor: (file: string) => string) => {
+    const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
+    const parse = (missed: Record<string, string>): Promise<Record<string, RubyFile>> => {
+      const given = Object.entries(missed).map(([f, source]) => [f, [levelFor(f), source]]);
+      return parseRuby(levels, Object.fromEntries(given), ruby);
+    };
+    return cache.fetch(side, Object.fromEntries(files.map((f, i) => [f, sources[i]])), parse);
+  };
+  const configured = await globFiles(rubyRoot, DATABASE_YML);
+  const config = await read("databases", configured, () => "databases");
+  const { environments } = config[DATABASE_YML] ?? {};
+  const databases = await mergeDatabases(rubyRoot, environments, levels.schema);
   const globs = [RUBY_GLOB, ...configuredGlobs(levels).map(({ glob }) => globOf(glob))];
   const found = await Promise.all(globs.map((glob) => globFiles(rubyRoot, glob)));
+  const named = (databases?.configs ?? []).flatMap((database) => database.dumps);
+  const present = await Promise.all(named.map((f) => globFiles(rubyRoot, f)));
+  const dumps = present.flat().filter((f) => /\.rb$/.test(f));
   const files = [...new Set(found.flat())]
-    .filter((f) =>
-      (roleOf(f, levels) === "schema" ? /^(?!.*migrate\/).*schema\.rb$/ : /\.rb$/).test(f),
-    )
+    .filter((f) => !dumps.includes(f) && !migrationsDatabase(f, databases))
+    .filter((f) => {
+      if (roleOf(f, levels) !== "schema") return /\.rb$/.test(f);
+      return /^(?!.*migrate\/).*schema\.rb$/.test(f) && isSchemaFile(f, levels, databases);
+    })
     .sort();
-  const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
-  const macros = { filters: filterMacros(levels), models: Object.keys(levels.models.macros ?? {}) };
-  const args = [File.join(import.meta.dirname, "extract-ruby-app.rb"), JSON.stringify(macros)];
-  const parse = async (missed: Record<string, string>): Promise<Record<string, RubyFile>> => {
-    const read = Object.entries(missed).map(([f, source]) => [f, [roleOf(f, levels), source]]);
-    const stdin = JSON.stringify(Object.fromEntries(read));
-    return JSON.parse(await runRuby(ruby, "load ARGV.shift", args, stdin));
+  const extracted = {
+    ...(await read("schema", dumps, () => "schema")),
+    ...(await read("ruby", files, (f) => roleOf(f, levels))),
+    ...(databases && { [DATABASE_YML]: { methods: [], tests: [], databases } }),
   };
-  return cache.fetch("ruby", Object.fromEntries(files.map((f, i) => [f, sources[i]])), parse);
+  return Object.fromEntries(Object.entries(extracted).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
 async function readManifest({ manifest }: App): Promise<RailsManifest | undefined> {
