@@ -32,11 +32,10 @@ export const Parsing = {
   ): Requirements {
     if (args.length > 0) {
       const last = args.at(-1);
-      let parsedOptions: Record<string, unknown> | Map<string, unknown> = {};
-      if (last instanceof Map) parsedOptions = new Map(args.pop() as Map<string, unknown>);
-      else if (isPlainHash(last)) parsedOptions = { ...(args.pop() as CallbackOptions) };
-
-      update(parsedOptions as Record<string, unknown>, options);
+      const parsedOptions =
+        last instanceof Map
+          ? update(new Map(args.pop() as Map<string, unknown>), options)
+          : { ...(isPlainHash(last) ? (args.pop() as CallbackOptions) : {}), ...options };
       if (args.length > 0) hashAset(parsedOptions, "do", args);
 
       return parsedOptions;
