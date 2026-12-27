@@ -9,7 +9,8 @@ await Nokogiri.loadPath["nokogiri/extension"]();
 describe("Sanitize", () => {
   it("sanitizes a document, which must allow <html>", () => {
     const html = "<!DOCTYPE foo><html><b>a</b></html>";
-    expect(() => Sanitize.document(html)).toThrow(Sanitize.Error);
+    const message = 'When sanitizing a document, "<html>" must be allowlisted.';
+    expect(() => Sanitize.document(html)).toThrow(new Sanitize.Error(message));
     expect(Sanitize.document(html, { elements: ["html"] })).toBe("<html>a</html>");
     expect(Sanitize.document(html, { allowDoctype: true, elements: ["html"] })).toBe(
       "<!DOCTYPE html><html>a</html>",
