@@ -182,5 +182,6 @@ describe("OpenSSL::PKey::RSA.new", () => {
     expect(new OpenSSL.PKey.RSA(key)).not.toBe(key);
     expect(new OpenSSL.PKey.RSA(key.publicKey).isPrivate()).toBe(false);
     expect(() => new OpenSSL.PKey.RSA(ecKey)).toThrow(OpenSSL.PKey.PKeyError);
+    expect(() => new OpenSSL.PKey.RSA(null)).toThrow(TypeError);
   });
 });

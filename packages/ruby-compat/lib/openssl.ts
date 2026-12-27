@@ -9,6 +9,7 @@ import { NotImplementedError } from "./not-implemented-error.js";
 import { NoMethodError, rbNilCheck } from "./no-method-error.js";
 import { IPAddr } from "./ipaddr.js";
 import { b } from "./string/b.js";
+import { stringValueCStr } from "./string/support.js";
 import { stringSplit } from "./string/split.js";
 import { getHttpAsync, type HttpSslOptions } from "./http-adapter.js";
 import { warn } from "./kernel-warn.js";
@@ -1702,8 +1703,9 @@ export class RSA {
    *
    * @noRailsEquivalent PERMANENT
    */
-  constructor(arg: number | string | Uint8Array | RSA | EC | null = null, exp: number = 0x10001) {
-    if (arg === null) return;
+  constructor(arg?: number | string | Uint8Array | RSA | EC | null, exp: number = 0x10001) {
+    if (arg === undefined) return;
+    if (arg === null) throw new RbTypeError("no implicit conversion of nil into String");
     if (typeof arg === "number") return RSA.generate(arg, exp);
     if (arg instanceof EC) throw new PKeyError("incorrect pkey type: id-ecPublicKey");
     if (arg instanceof RSA) arg = arg.toDer();
@@ -3184,11 +3186,8 @@ export class CRL {
   }
 }
 
-function _cstr(value: unknown): string | null {
-  if (value === null) return null;
-  _stringValueCStr(value);
-  if ((value as string).includes("\0")) throw new ArgumentError("string contains null byte");
-  return value as string;
+function _cstr(value: string | null): string | null {
+  return value === null ? null : stringValueCStr(value);
 }
 
 function _pkcs8(pkey: RSA | EC): Uint8Array {
