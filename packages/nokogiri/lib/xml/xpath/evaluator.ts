@@ -691,6 +691,7 @@ class Evaluator<N> {
   }
 
   private unique(nodes: N[]): N[] {
+    if (nodes.length < 2) return nodes;
     const seen = new Set<unknown>();
     return nodes.filter((n) => {
       const key = this.tree.key(n);
@@ -818,7 +819,7 @@ class Evaluator<N> {
     if (this.detached === null) {
       let top = this.ctx.node;
       for (let p = this.tree.parent(top); p !== null; p = this.tree.parent(top)) top = p;
-      this.detached = this.tree.key(top) !== this.tree.key(this.tree.root(top));
+      this.detached = this.tree.kind(top) !== "root";
     }
     return this.detached;
   }

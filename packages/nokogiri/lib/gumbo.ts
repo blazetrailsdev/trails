@@ -593,6 +593,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   errors: GumboError[] = [];
   input = "";
   maxErrors = -1;
+  private maxTreeDepth = -1;
   private errCount = 0;
   private token: Token.Token | null = null;
   private adoptionAgencyCalls = 0;
@@ -612,27 +613,13 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   private tokenizerErrors: [ParserError, Token.CharacterToken, number][] = [];
 
   /** @perf 2.4x — PERMANENT */
-  setLimits(maxAttributes: number, maxErrors: number, maxTreeDepth: number): this {
+  setInput(input: string, maxAttributes: number, maxErrors: number, maxTreeDepth: number): this {
+    this.input = input;
     this.maxErrors = maxErrors;
+    this.maxTreeDepth = maxTreeDepth;
     const tokenizer = this.tokenizer as unknown as {
       currentToken: { attrs: unknown[] };
       _leaveAttrName(): void;
-      _consume(): number;
-    };
-    const openElements = this.openElements;
-    const consume = tokenizer._consume;
-    const consumeWithinLimit = function (this: typeof tokenizer): number {
-      if (openElements.depth > maxTreeDepth) {
-        throw new ArgumentError("Document tree depth limit exceeded");
-      }
-      return consume.call(this);
-    };
-    const onItemPush = this.onItemPush;
-    this.onItemPush = (node, tid, isTop) => {
-      onItemPush.call(this, node, tid, isTop);
-      if (maxTreeDepth >= 0 && openElements.depth > maxTreeDepth) {
-        tokenizer._consume = consumeWithinLimit;
-      }
     };
     const leaveAttrName = tokenizer._leaveAttrName;
     tokenizer._leaveAttrName = function (this: typeof tokenizer) {
@@ -642,13 +629,27 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       leaveAttrName.call(this);
     };
     this.watchPositions();
-    this.watchCdataSections();
-    this.watchTableScope();
-    this.watchCharacterReferences();
+    if (input.includes("[CDATA[")) this.watchCdataSections();
+    if (/<template/i.test(input)) this.watchTableScope();
+    if (input.includes("\r\n")) this.watchCharacterReferences();
     if (maxErrors === 0) return this;
     this.watchOpenElements();
     this.watchCharacterTokens();
     return this;
+  }
+
+  override onItemPush(node: GumboParent, tid: number, isTop: boolean): void {
+    super.onItemPush(node, tid, isTop);
+    const { openElements, maxTreeDepth } = this;
+    if (maxTreeDepth < 0 || openElements.depth <= maxTreeDepth) return;
+    const tokenizer = this.tokenizer as unknown as { _consume(): number };
+    const consume = tokenizer._consume;
+    tokenizer._consume = () => {
+      if (openElements.depth > maxTreeDepth) {
+        throw new ArgumentError("Document tree depth limit exceeded");
+      }
+      return consume.call(tokenizer);
+    };
   }
 
   /** @perf 1.1x — PERMANENT */
@@ -1536,8 +1537,7 @@ export function parse(
     scriptingEnabled:
       options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
     onParseError: options.maxErrors === 0 ? null : (err) => parser!.addTokenizerError(err),
-  }).setLimits(options.maxAttributes, options.maxErrors, options.maxTreeDepth);
-  parser.input = input;
+  }).setInput(input, options.maxAttributes, options.maxErrors, options.maxTreeDepth);
   parser.tokenizer.write(input, true);
   const output = parser.document;
   const doctype = output.childNodes.find((node) => defaultTreeAdapter.isDocumentTypeNode(node));
@@ -1669,7 +1669,7 @@ export function fragment(
         options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
       onParseError: maxErrors === 0 ? null : (err) => parser!.addTokenizerError(err),
     }) as GumboParser
-  ).setLimits(options.maxAttributes ?? DEFAULT_MAX_ATTRIBUTES, maxErrors, maxTreeDepth);
+  ).setInput(tags, options.maxAttributes ?? DEFAULT_MAX_ATTRIBUTES, maxErrors, maxTreeDepth);
   defaultTreeAdapter.setDocumentMode(
     parser.document,
     [html.DOCUMENT_MODE.NO_QUIRKS, html.DOCUMENT_MODE.QUIRKS, html.DOCUMENT_MODE.LIMITED_QUIRKS][
@@ -1683,7 +1683,6 @@ export function fragment(
   ) {
     parser.tokenizer.state = TokenizerMode.DATA;
   }
-  parser.input = tags;
   parser.tokenizer.write(tags, true);
 
   buildTree(

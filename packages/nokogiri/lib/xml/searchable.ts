@@ -131,26 +131,29 @@ export function cssRulesToXpath(
   return rules.map((rule) => this.xpathQueryFromCssRule(rule, ns));
 }
 
+/** @perf 50x — PERMANENT */
+const joinedPaths = new WeakMap<string[], string>();
+
 /** @internal */
 export function xpathQueryFromCssRule(
   this: SearchableHost,
   rule: string,
   ns: Record<string, string>,
 ) {
-  return aryJoin(
-    (
-      this.constructor as unknown as { IMPLIED_XPATH_CONTEXTS: readonly string[] }
-    ).IMPLIED_XPATH_CONTEXTS.map((impliedXpathContext) => {
-      const visitor = new XPathVisitor({
-        builtins: BuiltinsConfig.OPTIMAL,
-        doctype: (this.document as { xpathDoctype(): XPathVisitor["doctype"] }).xpathDoctype(),
-        prefix: impliedXpathContext,
-        namespaces: ns,
-      });
-      return xpathFor(String(rule), { visitor });
-    }),
-    " | ",
-  );
+  const paths = (
+    this.constructor as unknown as { IMPLIED_XPATH_CONTEXTS: readonly string[] }
+  ).IMPLIED_XPATH_CONTEXTS.map((impliedXpathContext) => {
+    const visitor = new XPathVisitor({
+      builtins: BuiltinsConfig.OPTIMAL,
+      doctype: (this.document as { xpathDoctype(): XPathVisitor["doctype"] }).xpathDoctype(),
+      prefix: impliedXpathContext,
+      namespaces: ns,
+    });
+    return xpathFor(String(rule), { visitor });
+  });
+  let joined = joinedPaths.get(paths.at(-1)!);
+  if (joined === undefined) joinedPaths.set(paths.at(-1)!, (joined = aryJoin(paths, " | ")));
+  return joined;
 }
 
 /** @internal */

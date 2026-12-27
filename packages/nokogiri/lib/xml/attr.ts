@@ -2,7 +2,8 @@ import type { XmlAttribute as LibXmlAttribute } from "libxml2-wasm";
 import { rbModUndefMethod } from "@blazetrails/ruby-compat/object";
 import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { Nokogiri, XML } from "../namespaces.js";
-import { Node, nodeCaches, nokoXmlDocumentPinNode } from "./node.js";
+import type { Document } from "./document.js";
+import { Node, nokoXmlDocumentPinNode } from "./node.js";
 
 export class Attr extends Node {
   /**
@@ -42,7 +43,7 @@ export class Attr extends Node {
     let cur = libxml.XmlTreeCommonStruct.children(attr);
     while (cur) {
       const next = libxml.XmlTreeCommonStruct.next(cur);
-      if (nodeCaches.get(this.document as object)?.has(cur)) {
+      if ((this.document as Document)._nodeCache.has(cur)) {
         libxml.xmlUnlinkNode(cur);
         nokoXmlDocumentPinNode(cur);
       }
