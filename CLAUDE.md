@@ -201,16 +201,23 @@ port a body:
   [packages/ruby-compat/README.md](packages/ruby-compat/README.md#when-a-ruby-hash-is-a-hash-and-when-it-is-an-object).
 - **Symbols vs strings.** Where Rails accepts a Symbol _or_ a String, port both
   arms — dropping the string arm is a common silent gap.
-- **A Ruby Symbol is a JS string, never a JS `Symbol`.** `:short` is `"short"`.
-  JS `Symbol` / `Symbol.for` is reserved for private keys and brands — using it
-  to model a Ruby Symbol value puts a type in the port that Rails devs don't
-  read as a Symbol and that no other package uses. Where a method's control
-  flow turns on `Symbol === x` (a Symbol meaning "look this up" against a
-  String meaning "use this literally" — `I18n::Backend::Base#localize`'s
-  `format`, a `:default` that names another key), keep the Symbol's leading
-  colon in the string: `":short"`, and `.slice(1)` for its name. The colon is
-  the discriminator Ruby gets from the type, and it is how the value already
-  renders through `inspect`.
+- **A Ruby Symbol is a JS string, never a JS `Symbol`**, except in a data
+  position (RFC 0466). The spelling follows the position:
+
+  | Position                                                                                           | Spelling             | Example                                                                                  |
+  | -------------------------------------------------------------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------- |
+  | **Name, option key, closed option value**: Ruby does not tell a Symbol from a String               | bare string          | `hasMany("posts", { dependent: "destroy" })`                                             |
+  | **Code-only**: Ruby tells them apart (`Symbol === x`), and a developer writes the value            | `":name"`            | `beforeAction(":requireLogin")`                                                          |
+  | **Data**: Ruby tells them apart, and the value can come from a user, a file, a queue or a database | `Symbol.for("name")` | `xml.rdf(Symbol.for("RDF"))` is `<rdf:RDF/>`; `xml.title(":hi")` is `<title>:hi</title>` |
+
+  In a code-only position the leading colon is the discriminator Ruby gets from
+  the type, and `.slice(1)` is the name. In a data position the type decides and
+  never the content: the Symbol arm is `typeof x === "symbol"`, its name is
+  `x.description`, and every string takes the String arm, `":)"` included. A
+  Symbol key there is a JS symbol key of a ruby-compat `Hash`; a plain object's
+  keys are Strings. A value that crosses from a code-only position into data is
+  converted where it crosses. Elsewhere, a JS `Symbol` is only a private key or
+  a brand.
 
 - **Minitest assertions.** A Minitest built-in (`assert_equal`, `assert_nil`,
   `assert_predicate`, …) ports as a Vitest `expect` by the table in

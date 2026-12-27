@@ -69,7 +69,7 @@ describe("TestMarkup", () => {
   });
 
   it("symbol attributes are unescaped by default", () => {
-    xml.ref({ id: ":H&amp;R" });
+    xml.ref({ id: Symbol.for("H&amp;R") });
     expect(xml.targetBang()).toBe(`<ref id="H&amp;R"/>`);
   });
 
@@ -81,7 +81,7 @@ describe("TestMarkup", () => {
 
   it("mixed attribute escaping with nested builders", () => {
     const x = new XmlMarkup({ target: xml });
-    xml.ref({ id: ":H&amp;R" }, () => x.element({ tag: "Long&Short" }));
+    xml.ref({ id: Symbol.for("H&amp;R") }, () => x.element({ tag: "Long&Short" }));
     expect(xml.targetBang()).toBe('<ref id="H&amp;R"><element tag="Long&amp;Short"/></ref>');
   });
 
@@ -193,7 +193,7 @@ describe("TestMarkup", () => {
   });
 
   it("non escaping", () => {
-    xml.div({ "ns:xml": ":&xml;" }, (x: XmlMarkup) => {
+    xml.div({ "ns:xml": Symbol.for("&xml;") }, (x: XmlMarkup) => {
       x.append("<h&i>");
       x.em("H&R Block");
     });
@@ -256,7 +256,7 @@ describe("TestNameSpaces", () => {
   });
 
   it("simple name spaces", () => {
-    xml.rdf(":RDF");
+    xml.rdf(Symbol.for("RDF"));
     expect(xml.targetBang()).toBe("<rdf:RDF/>\n");
   });
 
@@ -264,20 +264,22 @@ describe("TestNameSpaces", () => {
     const xml = new XmlMarkup({ indent: 2 });
     xml.instructBang();
     xml.rdf(
-      ":RDF",
+      Symbol.for("RDF"),
       {
-        "xmlns:rdf": ":&rdf;",
-        "xmlns:rdfs": ":&rdfs;",
-        "xmlns:xsd": ":&xsd;",
-        "xmlns:owl": ":&owl;",
+        "xmlns:rdf": Symbol.for("&rdf;"),
+        "xmlns:rdfs": Symbol.for("&rdfs;"),
+        "xmlns:xsd": Symbol.for("&xsd;"),
+        "xmlns:owl": Symbol.for("&owl;"),
       },
       () => {
-        xml.owl(":Class", { "rdf:ID": "Bird" }, () => {
-          xml.rdfs(":label", "bird");
-          xml.rdfs(":subClassOf", () => {
-            xml.owl(":Restriction", () => {
-              xml.owl(":onProperty", { "rdf:resource": "#wingspan" });
-              xml.owl(":maxCardinality", 1, { "rdf:datatype": "&xsd;nonNegativeInteger" });
+        xml.owl(Symbol.for("Class"), { "rdf:ID": "Bird" }, () => {
+          xml.rdfs(Symbol.for("label"), "bird");
+          xml.rdfs(Symbol.for("subClassOf"), () => {
+            xml.owl(Symbol.for("Restriction"), () => {
+              xml.owl(Symbol.for("onProperty"), { "rdf:resource": "#wingspan" });
+              xml.owl(Symbol.for("maxCardinality"), 1, {
+                "rdf:datatype": "&xsd;nonNegativeInteger",
+              });
             });
           });
         });
@@ -315,45 +317,51 @@ describe("TestDeclarations", () => {
   });
 
   it("declare", () => {
-    xml.declareBang(":element");
+    xml.declareBang(Symbol.for("element"));
     expect(xml.targetBang()).toBe("<!element>\n");
   });
 
   it("bare arg", () => {
-    xml.declareBang(":element", ":arg");
+    xml.declareBang(Symbol.for("element"), Symbol.for("arg"));
     expect(xml.targetBang()).toBe("<!element arg>\n");
   });
 
   it("string arg", () => {
-    xml.declareBang(":element", "string");
+    xml.declareBang(Symbol.for("element"), "string");
     expect(xml.targetBang()).toBe('<!element "string">\n');
   });
 
   it("mixed args", () => {
-    xml.declareBang(":element", ":x", "y", ":z", "-//OASIS//DTD DocBook XML//EN");
+    xml.declareBang(
+      Symbol.for("element"),
+      Symbol.for("x"),
+      "y",
+      Symbol.for("z"),
+      "-//OASIS//DTD DocBook XML//EN",
+    );
     expect(xml.targetBang()).toBe('<!element x "y" z "-//OASIS//DTD DocBook XML//EN">\n');
   });
 
   it("nested declarations", () => {
     xml = new XmlMarkup();
-    xml.declareBang(":DOCTYPE", ":chapter", (x: XmlMarkup) => {
-      x.declareBang(":ELEMENT", ":chapter", ":(title,para+)");
+    xml.declareBang(Symbol.for("DOCTYPE"), Symbol.for("chapter"), (x: XmlMarkup) => {
+      x.declareBang(Symbol.for("ELEMENT"), Symbol.for("chapter"), Symbol.for("(title,para+)"));
     });
     expect(xml.targetBang()).toBe("<!DOCTYPE chapter [<!ELEMENT chapter (title,para+)>]>");
   });
 
   it("nested indented declarations", () => {
-    xml.declareBang(":DOCTYPE", ":chapter", (x: XmlMarkup) => {
-      x.declareBang(":ELEMENT", ":chapter", ":(title,para+)");
+    xml.declareBang(Symbol.for("DOCTYPE"), Symbol.for("chapter"), (x: XmlMarkup) => {
+      x.declareBang(Symbol.for("ELEMENT"), Symbol.for("chapter"), Symbol.for("(title,para+)"));
     });
     expect(xml.targetBang()).toBe("<!DOCTYPE chapter [\n  <!ELEMENT chapter (title,para+)>\n]>\n");
   });
 
   it("complex declaration", () => {
-    xml.declareBang(":DOCTYPE", ":chapter", (x: XmlMarkup) => {
-      x.declareBang(":ELEMENT", ":chapter", ":(title,para+)");
-      x.declareBang(":ELEMENT", ":title", ":(#PCDATA)");
-      x.declareBang(":ELEMENT", ":para", ":(#PCDATA)");
+    xml.declareBang(Symbol.for("DOCTYPE"), Symbol.for("chapter"), (x: XmlMarkup) => {
+      x.declareBang(Symbol.for("ELEMENT"), Symbol.for("chapter"), Symbol.for("(title,para+)"));
+      x.declareBang(Symbol.for("ELEMENT"), Symbol.for("title"), Symbol.for("(#PCDATA)"));
+      x.declareBang(Symbol.for("ELEMENT"), Symbol.for("para"), Symbol.for("(#PCDATA)"));
     });
     const expected = `<!DOCTYPE chapter [
   <!ELEMENT chapter (title,para+)>
@@ -417,7 +425,9 @@ describe("TestSpecialMarkup", () => {
     expect(() => xml.instructBang(undefined, undefined, (x: XmlBase) => x.hi())).toThrow(
       IllegalBlockError,
     );
-    expect(() => xml.commentBang(":element", (x: XmlBase) => x.hi())).toThrow(IllegalBlockError);
+    expect(() => xml.commentBang(Symbol.for("element"), (x: XmlBase) => x.hi())).toThrow(
+      IllegalBlockError,
+    );
   });
 
   it("cdata", () => {

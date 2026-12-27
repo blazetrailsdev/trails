@@ -7,7 +7,7 @@ import { isPlainHash, rbObjAsString, rbObjSingletonClass } from "@blazetrails/ru
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
-import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { XChar } from "./xchar.js";
 
 export class IllegalBlockError extends RuntimeError {}
@@ -34,16 +34,16 @@ export abstract class XmlBase {
   }
 
   tagBang(
-    sym: string,
+    sym: string | symbol,
     ...args: unknown[] | [...unknown[], (xml: XmlBase) => unknown]
   ): Target | Promise<Target> {
     const block =
       typeof args.at(-1) === "function" ? (args.pop() as (xml: XmlBase) => unknown) : null;
     let text: string | null = null;
     let attrs: Record<string, unknown> | null = null;
-    if (isSymbol(args[0]))
-      sym = `${isSymbol(sym) ? symbolToS(sym) : sym}:${symbolToS(args.shift() as string)}`;
-    if (!isSymbol(sym)) sym = stringToSym(sym);
+    if (typeof args[0] === "symbol")
+      sym = `${typeof sym === "symbol" ? sym.description : sym}:${(args.shift() as symbol).description}`;
+    sym = `:${typeof sym === "symbol" ? sym.description : sym}`;
     for (const arg of args) {
       if (isPlainHash(arg)) {
         attrs ??= {};
@@ -53,7 +53,7 @@ export abstract class XmlBase {
         if (this.isExplicitNilHandling()) Object.assign(attrs, { nil: true });
       } else {
         text ??= "";
-        text += isSymbol(arg) ? symbolToS(arg) : rbObjAsString(arg);
+        text += typeof arg === "symbol" ? arg.description : rbObjAsString(arg);
       }
     }
     if (block) {
@@ -99,7 +99,7 @@ export abstract class XmlBase {
     ...args: unknown[] | [...unknown[], (xml: XmlBase) => unknown]
   ): Target | Promise<Target> {
     if (XmlBase.cacheMethodCalls) this.cacheMethodCall(sym);
-    return this.tagBang(sym, ...args);
+    return this.tagBang(Symbol.for(symbolToS(sym)), ...args);
   }
 
   textBang(text: string): unknown {
@@ -187,7 +187,7 @@ export abstract class XmlBase {
     if (!(name in klass.prototype)) {
       Object.defineProperty(klass.prototype, name, {
         value: function (this: XmlBase, ...args: unknown[]) {
-          return this.tagBang(sym, ...args);
+          return this.tagBang(Symbol.for(symbolToS(sym)), ...args);
         },
         writable: true,
         configurable: true,

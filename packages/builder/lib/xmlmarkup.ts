@@ -1,4 +1,5 @@
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { IllegalBlockError, type Target, XmlBase } from "./xmlbase.js";
 
@@ -37,16 +38,19 @@ export class XmlMarkup extends XmlBase {
     this._special("<!-- ", " -->", commentText, null);
   }
 
-  declareBang(inst: string, ...args: unknown[] | [...unknown[], (xml: XmlBase) => unknown]): void {
+  declareBang(
+    inst: string | symbol,
+    ...args: unknown[] | [...unknown[], (xml: XmlBase) => unknown]
+  ): void {
     const block =
       typeof args.at(-1) === "function" ? (args.pop() as (xml: XmlBase) => unknown) : null;
     this._indent();
-    this._target = lshift(this._target, `<!${isSymbol(inst) ? symbolToS(inst) : inst}`);
+    this._target = lshift(this._target, `<!${typeof inst === "symbol" ? inst.description : inst}`);
     for (const arg of args) {
-      if (isSymbol(arg)) {
-        this._target = lshift(this._target, ` ${symbolToS(arg)}`);
-      } else if (typeof arg === "string") {
+      if (typeof arg === "string") {
         this._target = lshift(this._target, ` "${arg}"`);
+      } else if (typeof arg === "symbol") {
+        this._target = lshift(this._target, ` ${arg.description}`);
       }
     }
     if (block) {
@@ -109,8 +113,7 @@ export class XmlMarkup extends XmlBase {
   ): void {
     this._indent();
     this._target = lshift(this._target, open);
-    if (data != null && data !== false)
-      this._target = lshift(this._target, isSymbol(data) ? symbolToS(data) : rbObjAsString(data));
+    if (data != null && data !== false) this._target = lshift(this._target, stringValue(data));
     if (attrs) this._insertAttributes(attrs, order);
     this._target = lshift(this._target, close);
     this._newline();
@@ -151,7 +154,9 @@ export class XmlMarkup extends XmlBase {
 
   /** @internal */
   private _attrValue(value: unknown): string {
-    return isSymbol(value) ? symbolToS(value) : this._escapeAttribute(rbObjAsString(value));
+    return typeof value === "symbol"
+      ? value.description!
+      : this._escapeAttribute(rbObjAsString(value));
   }
 
   /** @internal */

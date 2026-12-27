@@ -134,7 +134,9 @@ export class AtomBuilder {
   private isXhtmlBlock(method: string, arguments_: unknown[]): boolean | undefined {
     if (AtomBuilder.XHTML_TAG_NAMES.has(method)) {
       const last = arguments_.at(-1);
-      return isPlainHash(last) && String((last as { type?: unknown }).type) === "xhtml";
+      if (!isPlainHash(last)) return false;
+      const type = (last as { type?: unknown }).type;
+      return (typeof type === "symbol" ? type.description : String(type)) === "xhtml";
     }
     return undefined;
   }
