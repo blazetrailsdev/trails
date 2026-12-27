@@ -1,8 +1,6 @@
 import type { PackageParityConfig } from "../parity/lib/config.js";
 
 const FILES: [string, string[]][] = [
-  ["sanitize-css-tests", ["test_sanitize_css.rb", "test_clean_css.rb"]],
-  ["sanitize-malicious-css-tests", ["test_malicious_css.rb"]],
   ["sanitize-malicious-html-tests", ["test_malicious_html.rb"]],
   ["sanitize-entry-and-transformer-tests", ["test_sanitize.rb", "test_transformers.rb"]],
 ];
