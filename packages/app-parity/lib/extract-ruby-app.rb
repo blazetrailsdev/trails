@@ -468,8 +468,6 @@ class SchemaVisitor < Prism::Visitor
   end
 end
 
-# Reads a migration as the calls its `change`, `up` and `down` make. `unread` is
-# the line of what else the class does, which its bodies may depend on.
 class MigrationVisitor < SchemaVisitor
   BODIES = %i[change up down].freeze
   IGNORED = [Prism::ClassNode, Prism::ModuleNode, Prism::ConstantWriteNode].freeze
@@ -517,9 +515,6 @@ class MigrationVisitor < SchemaVisitor
   end
 end
 
-# Reads config/database.yml as Rails::Application::Configuration#database_configuration
-# and ActiveRecord::DatabaseConfigurations do, without running its ERB: a value
-# that a tag gives, or that stands between two tags such as `if` and `end`, is Erb.
 class DatabaseReader
   Erb = Struct.new(:line)
   TAG = /<%(?!%)([-=#])?(.*?)-?%>/m

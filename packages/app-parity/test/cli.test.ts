@@ -431,6 +431,9 @@ production:
   reader:
     migrations_paths: db/reader_migrate
     replica: true
+  hidden:
+    migrations_paths: db/reader_migrate
+    database_tasks: false
 `,
       "rails/db/schema.rb": RAILS_DUMP,
       "rails/db/analytics.rb": RAILS_DUMP,
