@@ -23,8 +23,7 @@ export class DevServer {
     return this.rewriteRootRelativeUrls(await this.devServer().indexHtml());
   }
 
-  /** @internal */
-  private devServer(): ViteDevServer {
+  devServer(): ViteDevServer {
     return this.app.devServer();
   }
 

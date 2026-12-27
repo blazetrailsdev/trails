@@ -4,19 +4,20 @@ import { OutputFlow } from "../../lib/flows.js";
 import { withOutputBuffer, type CaptureHelperHost } from "../../lib/helpers/capture-helper.js";
 
 describe("CaptureHelper#withOutputBuffer (trails)", () => {
-  const host = (): CaptureHelperHost => ({
+  const host = (): CaptureHelperHost & { withOutputBuffer: typeof withOutputBuffer } => ({
     outputBuffer: new OutputBuffer(),
     viewFlow: new OutputFlow(),
+    withOutputBuffer,
   });
 
   it("keeps the swapped buffer until an async block settles", async () => {
     const view = host();
     const outer = view.outputBuffer;
-    const captured = withOutputBuffer.call(view, null, async () => {
+    const captured = view.withOutputBuffer(null, async () => {
       view.outputBuffer!.concat("a");
       await Promise.resolve();
       view.outputBuffer!.concat("b");
-    }) as unknown as Promise<OutputBuffer>;
+    });
     expect(view.outputBuffer).not.toBe(outer);
     expect((await captured).toString().toString()).toBe("ab");
     expect(view.outputBuffer).toBe(outer);
@@ -27,7 +28,7 @@ describe("CaptureHelper#withOutputBuffer (trails)", () => {
     const view = host();
     const outer = view.outputBuffer;
     await expect(
-      withOutputBuffer.call(view, null, async () => {
+      view.withOutputBuffer(null, async () => {
         await Promise.resolve();
         throw new Error("boom");
       }),

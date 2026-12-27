@@ -7,6 +7,7 @@ import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Trails } from "@blazetrails/trailties";
 import { TestCase } from "@blazetrails/trailties/generators/test-case";
 import { HerokuGenerator } from "../../../../lib/generators/ember/heroku/heroku-generator.js";
+import type {} from "@blazetrails/vitest-matchers";
 
 const OUTPUT_DIRECTORY = Trails.root()!.join("tmp", "generator_test_output");
 
@@ -99,9 +100,7 @@ describe("EmberCli::HerokuGenerator", () => {
         await t.runGenerator();
 
         expect(Object.keys(await packageJson())).not.toContain("dependencies");
-        expect(await cacheDirectoriesFromPackageJson()).not.toContainEqual(
-          expect.stringMatching(/bower_components/),
-        );
+        expectNotToIncludeBower(await cacheDirectoriesFromPackageJson());
       });
     });
 
@@ -113,10 +112,8 @@ describe("EmberCli::HerokuGenerator", () => {
 
         await t.runGenerator();
 
-        expect(await dependenciesFromPackageJson()).toMatchObject({ bower: "*" });
-        expect(await cacheDirectoriesFromPackageJson()).toContainEqual(
-          expect.stringMatching(/bower_components/),
-        );
+        expect(await dependenciesFromPackageJson()).toInclude({ bower: "*" });
+        expectToIncludeBower(await cacheDirectoriesFromPackageJson());
       });
     });
 
@@ -194,6 +191,14 @@ describe("EmberCli::HerokuGenerator", () => {
       }));
 
       stubApps(Object.fromEntries(apps.map((app, i) => [`app-${i}`, app])));
+    }
+
+    function expectToIncludeBower(directories: string[]): void {
+      expect(directories).toContainEqual(expect.stringMatching(/bower_components/));
+    }
+
+    function expectNotToIncludeBower(directories: string[]): void {
+      expect(directories).not.toContainEqual(expect.stringMatching(/bower_components/));
     }
 
     function dependOnBower(bowerEnabled: boolean): void {

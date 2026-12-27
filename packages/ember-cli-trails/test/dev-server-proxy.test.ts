@@ -36,7 +36,7 @@ describe("EmberCli::DevServerProxy", () => {
       const [status, headers, body] = await proxy.call(rackEnv("/assets/logo.png"));
 
       expect(status).toBe(200);
-      expect(headers).toMatchObject({
+      expect(headers).toInclude({
         "content-type": "image/png",
         "content-length": "9",
       });
@@ -66,7 +66,7 @@ describe("EmberCli::DevServerProxy", () => {
 
       const [, headers] = await proxy.call(rackEnv("/app.css"));
 
-      expect(headers).toMatchObject({ "content-type": "text/css" });
+      expect(headers).toInclude({ "content-type": "text/css" });
       expect(Object.keys(headers)).not.toInclude(
         "connection",
         "transfer-encoding",
@@ -83,7 +83,7 @@ describe("EmberCli::DevServerProxy", () => {
 
       const [, headers] = await proxy.call(rackEnv("/assets/logo.png", { method: "HEAD" }));
 
-      expect(headers).toMatchObject({ "content-length": "23905" });
+      expect(headers).toInclude({ "content-length": "23905" });
     });
 
     it("sends `HEAD` and `OPTIONS` requests with their own verbs", async () => {
@@ -105,7 +105,7 @@ describe("EmberCli::DevServerProxy", () => {
       const [status, headers] = await proxy.call(rackEnv("/app.css", { method: "POST" }));
 
       expect(status).toBe(405);
-      expect(headers).toMatchObject({ allow: "GET, HEAD, OPTIONS" });
+      expect(headers).toInclude({ allow: "GET, HEAD, OPTIONS" });
       expect(devServer.get).not.toHaveBeenCalled();
     });
   });

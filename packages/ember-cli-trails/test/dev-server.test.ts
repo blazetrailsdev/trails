@@ -7,6 +7,7 @@ import { TCPServer } from "@blazetrails/ruby-compat/socket";
 import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { raised } from "./support/raised.js";
 
 describe("EmberCli::DevServer", () => {
   describe("#origin", () => {
@@ -107,13 +108,17 @@ describe("EmberCli::DevServer", () => {
       const shell = new FakeShell({ running: false });
       const devServer = buildDevServer({ shell });
 
-      await expectBuildError(devServer.start(), /failed to start its development server/);
+      await expect(devServer.start()).rejects.toThrow(
+        raised(BuildError, /failed to start its development server/),
+      );
     });
 
     it("raises when the development server does not listen in time", async () => {
       const devServer = buildDevServer({ options: { timeout: 0 } });
 
-      await expectBuildError(devServer.start(), /timed out after 0 seconds/);
+      await expect(devServer.start()).rejects.toThrow(
+        raised(BuildError, /timed out after 0 seconds/),
+      );
     });
   });
 
@@ -134,7 +139,7 @@ describe("EmberCli::DevServer", () => {
       await server.listen("127.0.0.1", 0, { status: 500, body: "Internal Server Error" });
       const devServer = buildDevServer({ options: { port: server.port } });
 
-      await expectBuildError(devServer.indexHtml(), /responded with 500/);
+      await expect(devServer.indexHtml()).rejects.toThrow(raised(BuildError, /responded with 500/));
     });
   });
 
@@ -182,7 +187,9 @@ describe("EmberCli::DevServer", () => {
       const devServer = buildDevServer({ options: { port: await unusedPort() } });
       vi.spyOn(devServer, "start").mockResolvedValue(true);
 
-      await expectBuildError(devServer.get("/"), /could not reach its development server/);
+      await expect(devServer.get("/")).rejects.toThrow(
+        raised(BuildError, /could not reach its development server/),
+      );
     });
   });
 
@@ -278,12 +285,6 @@ describe("EmberCli::DevServer", () => {
     } finally {
       for (const [key, value] of Object.entries(original)) setEnv(key, value);
     }
-  }
-
-  async function expectBuildError(promise: Promise<unknown>, message: RegExp): Promise<void> {
-    const error = await promise.catch((error: unknown) => error);
-    expect(error).toBeInstanceOf(BuildError);
-    expect((error as Error).message).toMatch(message);
   }
 
   function buildDevServer({

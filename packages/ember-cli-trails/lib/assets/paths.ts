@@ -1,3 +1,4 @@
+import "../constants.paths.generated.js";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { HTML5 } from "@blazetrails/nokogiri";
 import type { App } from "../app.js";

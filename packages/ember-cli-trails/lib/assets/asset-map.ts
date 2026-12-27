@@ -1,3 +1,4 @@
+import "../constants.asset-map.generated.js";
 import { HTML4 } from "@blazetrails/nokogiri";
 import { BuildError } from "./errors.js";
 import { Url } from "./url.js";

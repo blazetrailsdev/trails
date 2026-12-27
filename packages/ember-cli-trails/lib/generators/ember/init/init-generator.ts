@@ -1,3 +1,4 @@
+import "../../../constants.ember-init-init-generator.generated.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Base } from "@blazetrails/trailties/generators";
 

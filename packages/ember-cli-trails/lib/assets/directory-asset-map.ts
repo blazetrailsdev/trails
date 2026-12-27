@@ -1,3 +1,4 @@
+import "../constants.directory-asset-map.generated.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 

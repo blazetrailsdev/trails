@@ -38,8 +38,7 @@ export class DevServerProxy {
     return this.rackResponse(await this.proxy(request));
   }
 
-  /** @internal */
-  private devServer(): DevServer {
+  devServer(): DevServer {
     return this.app.devServer();
   }
 

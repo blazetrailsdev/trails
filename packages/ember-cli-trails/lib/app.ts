@@ -13,7 +13,7 @@ import { DevServer as DeployDevServer } from "./deploy/dev-server.js";
 import { File as DeployFile } from "./deploy/file.js";
 import { DevServer, type DevServerOptions } from "./dev-server.js";
 import { EmberCli } from "./ember-cli.js";
-import { Renderer } from "./html-page/renderer.js";
+import { HtmlPage } from "./html-page/html-page.js";
 import { PathSet, type PackageManager } from "./path-set.js";
 import { Shell } from "./shell.js";
 
@@ -48,8 +48,8 @@ export class App {
   readonly name: string;
   readonly options: AppOptions;
   readonly paths: PathSet;
-  private readonly shell: Shell;
-  private readonly buildMonitor: BuildMonitor;
+  private readonly _shell: Shell;
+  private readonly _buildMonitor: BuildMonitor;
   private _compiled?: boolean;
   private _prepared?: true;
   private _devServer?: DevServer;
@@ -63,12 +63,12 @@ export class App {
       trailsRoot: TopLevel.Trails!.root()!,
       emberCliRoot: EmberCli.root(),
     });
-    this.shell = new Shell({
+    this._shell = new Shell({
       paths: this.paths,
       env: this.envHash(),
       options,
     });
-    this.buildMonitor = new BuildMonitor(name, this.paths);
+    this._buildMonitor = new BuildMonitor(name, this.paths);
   }
 
   rootPath(): Pathname {
@@ -86,8 +86,8 @@ export class App {
   async compile(): Promise<boolean> {
     if (!this._compiled) {
       await this.prepare();
-      const exitStatus = await this.shell.compile();
-      await this.buildMonitor.checkBang();
+      const exitStatus = await this._shell.compile();
+      await this._buildMonitor.checkBang();
 
       this._compiled = exitStatus.isSuccess() ?? false;
     }
@@ -101,7 +101,7 @@ export class App {
       } else {
         await this.buildForEnvironment();
 
-        await this.buildMonitor.waitBang();
+        await this._buildMonitor.waitBang();
       }
     }
   }
@@ -115,7 +115,7 @@ export class App {
     body: string;
     mountPoint?: string | null;
   }): Promise<string> {
-    const html = new Renderer({
+    const html = new HtmlPage.Renderer({
       head,
       body,
       content: this.remapToMountPoint(await this.deploy().indexHtml(), mountPoint),
@@ -125,17 +125,17 @@ export class App {
   }
 
   async installDependencies(): Promise<void> {
-    await this.shell.install();
+    await this._shell.install();
   }
 
   async test(): Promise<boolean> {
     await this.prepare();
 
-    return (await this.shell.test()).isSuccess() ?? false;
+    return (await this._shell.test()).isSuccess() ?? false;
   }
 
   async checkForErrorsBang(): Promise<true> {
-    return this.buildMonitor.checkBang();
+    return this._buildMonitor.checkBang();
   }
 
   isMountable(): boolean {
@@ -174,7 +174,7 @@ export class App {
     return (this._devServer ??= new DevServer({
       name: this.name,
       paths: this.paths,
-      shell: this.shell,
+      shell: this._shell,
       options: this.devServerOptions(),
     }));
   }
@@ -305,13 +305,13 @@ export class App {
   /** @internal */
   private async buildAndWatch(): Promise<void> {
     await this.prepare();
-    await this.shell.buildAndWatch();
+    await this._shell.buildAndWatch();
   }
 
   /** @internal */
   private async prepare(): Promise<true> {
     if (!this._prepared) {
-      await this.buildMonitor.reset();
+      await this._buildMonitor.reset();
       this._prepared = true;
     }
     return this._prepared;

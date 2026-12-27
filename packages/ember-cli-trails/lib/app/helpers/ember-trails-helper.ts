@@ -1,7 +1,8 @@
 import type { Request } from "@blazetrails/actionpack";
 import { htmlSafe, type SafeBuffer } from "@blazetrails/activesupport";
 import { EmberCli } from "../../ember-cli.js";
-import { Capture, type CaptureBlock, type CaptureContext } from "../../html-page/capture.js";
+import type { CaptureBlock, CaptureContext } from "../../html-page/capture.js";
+import { HtmlPage } from "../../html-page/html-page.js";
 
 interface HelperHost extends CaptureContext {
   request: Request;
@@ -16,7 +17,7 @@ export async function renderEmberApp(
 ): Promise<SafeBuffer> {
   await EmberCli.get(name).build();
 
-  const markupCapturer = new Capture(this, block);
+  const markupCapturer = new HtmlPage.Capture(this, block);
 
   const [head, body] = await markupCapturer.capture();
 

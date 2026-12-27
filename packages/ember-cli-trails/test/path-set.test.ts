@@ -9,6 +9,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Trails } from "@blazetrails/trailties";
+import { raised } from "./support/raised.js";
 
 type PathSetOptions = ConstructorParameters<typeof PathSet>[0];
 type TestApp = PathSetOptions["app"];
@@ -38,7 +39,7 @@ describe("EmberCli::PathSet", () => {
 
       const pathSet = buildPathSet({ app });
 
-      expect(pathSet.tmp().isExist()).toBe(true);
+      expect(pathSet.tmp().isExist()).toBeTruthy();
       expect(pathSet.tmp()).toEqual(trailsRoot().join(app.name, "tmp"));
     });
   });
@@ -49,7 +50,7 @@ describe("EmberCli::PathSet", () => {
       const pathSet = buildPathSet({ app, environment: "bar" });
 
       expect(pathSet.log()).toEqual(trailsRoot().join("log", "ember-foo.bar.log"));
-      expect(trailsRoot().join("log").isExist()).toBe(true);
+      expect(trailsRoot().join("log").isExist()).toBeTruthy();
     });
   });
 
@@ -59,7 +60,7 @@ describe("EmberCli::PathSet", () => {
 
       const pathSet = buildPathSet({ app });
 
-      expect(pathSet.dist().isExist()).toBe(true);
+      expect(pathSet.dist().isExist()).toBeTruthy();
       expect(pathSet.dist()).toEqual(emberCliRoot().join("apps", "foo"));
     });
   });
@@ -99,7 +100,7 @@ describe("EmberCli::PathSet", () => {
 
       const ember = pathSet.ember();
 
-      expectExecutable(ember, emberPath);
+      expect([ember, ember.isExecutable()]).toEqual([emberPath, true]);
     });
 
     it("raises a DependencyError if the file isn't executable", () => {
@@ -117,7 +118,7 @@ describe("EmberCli::PathSet", () => {
 
       const bower = pathSet.bower();
 
-      expectExecutable(bower, fakeBower);
+      expect([bower, bower!.isExecutable()]).toEqual([fakeBower, true]);
     });
 
     it("can be inferred from the $PATH", () => {
@@ -127,7 +128,7 @@ describe("EmberCli::PathSet", () => {
 
       const bower = pathSet.bower();
 
-      expectExecutable(bower, fakeBower);
+      expect([bower, bower!.isExecutable()]).toEqual([fakeBower, true]);
     });
 
     describe("when it is missing from the $PATH", () => {
@@ -138,7 +139,7 @@ describe("EmberCli::PathSet", () => {
           stubWhich({ bower: null });
           const pathSet = buildPathSet();
 
-          expectRaise(() => pathSet.bower(), DependencyError, /bower is required/i);
+          expect(() => pathSet.bower()).toThrow(raised(DependencyError, /bower is required/i));
         });
 
         describe("bower.json is missing", () => {
@@ -170,7 +171,7 @@ describe("EmberCli::PathSet", () => {
     it("is false when the app has no Vite config", () => {
       const pathSet = buildPathSet();
 
-      expect(pathSet.isVite()).toBe(false);
+      expect(pathSet.isVite()).toBeFalsy();
     });
 
     for (const configFile of PathSet.VITE_CONFIG_FILES) {
@@ -179,7 +180,7 @@ describe("EmberCli::PathSet", () => {
         createFile(appRootFor(app).join(configFile));
         const pathSet = buildPathSet({ app });
 
-        expect(pathSet.isVite()).toBe(true);
+        expect(pathSet.isVite()).toBeTruthy();
       });
     }
   });
@@ -202,7 +203,7 @@ describe("EmberCli::PathSet", () => {
 
       const npm = pathSet.npm();
 
-      expectExecutable(npm, fakeNpm);
+      expect([npm, npm!.isExecutable()]).toEqual([fakeNpm, true]);
     });
 
     it("can be inferred from the $PATH", () => {
@@ -212,7 +213,7 @@ describe("EmberCli::PathSet", () => {
 
       const npm = pathSet.npm();
 
-      expectExecutable(npm, fakeNpm);
+      expect([npm, npm!.isExecutable()]).toEqual([fakeNpm, true]);
     });
   });
 
@@ -278,10 +279,8 @@ describe("EmberCli::PathSet", () => {
       const app = buildApp({ options: { packageManager: "bun" as never } });
       const pathSet = buildPathSet({ app });
 
-      expectRaise(
-        () => pathSet.packageManager(),
-        ArgumentError,
-        /Unsupported package manager "bun"/,
+      expect(() => pathSet.packageManager()).toThrow(
+        raised(ArgumentError, /Unsupported package manager "bun"/),
       );
     });
   });
@@ -291,20 +290,20 @@ describe("EmberCli::PathSet", () => {
       const app = buildApp({ options: { packageManager: "yarn" } });
       const pathSet = buildPathSet({ app });
 
-      expect(pathSet.isYarn()).toBe(true);
+      expect(pathSet.isYarn()).toBeTruthy();
     });
 
     it("is true when only the yarn executable is named", () => {
       const app = buildApp({ options: { yarnPath: "/usr/bin/yarn" } });
       const pathSet = buildPathSet({ app });
 
-      expect(pathSet.isYarn()).toBe(true);
+      expect(pathSet.isYarn()).toBeTruthy();
     });
 
     it("is false when yarn is neither requested nor named", () => {
       const pathSet = buildPathSet();
 
-      expect(pathSet.isYarn()).toBe(false);
+      expect(pathSet.isYarn()).toBeFalsy();
     });
   });
 
@@ -316,7 +315,7 @@ describe("EmberCli::PathSet", () => {
 
       const yarn = pathSet.yarn();
 
-      expectExecutable(yarn, fakeYarn);
+      expect([yarn, yarn!.isExecutable()]).toEqual([fakeYarn, true]);
     });
 
     it("can be inferred from the $PATH", () => {
@@ -328,7 +327,7 @@ describe("EmberCli::PathSet", () => {
 
       const yarn = pathSet.yarn();
 
-      expectExecutable(yarn, fakeYarn);
+      expect([yarn, yarn!.isExecutable()]).toEqual([fakeYarn, true]);
     });
 
     describe("when the executable isn't installed on the system", () => {
@@ -360,20 +359,20 @@ describe("EmberCli::PathSet", () => {
       const app = buildApp({ options: { packageManager: "pnpm" } });
       const pathSet = buildPathSet({ app });
 
-      expect(pathSet.isPnpm()).toBe(true);
+      expect(pathSet.isPnpm()).toBeTruthy();
     });
 
     it("is true when only the pnpm executable is named", () => {
       const app = buildApp({ options: { pnpmPath: "/usr/bin/pnpm" } });
       const pathSet = buildPathSet({ app });
 
-      expect(pathSet.isPnpm()).toBe(true);
+      expect(pathSet.isPnpm()).toBeTruthy();
     });
 
     it("is false when pnpm is neither requested nor named", () => {
       const pathSet = buildPathSet();
 
-      expect(pathSet.isPnpm()).toBe(false);
+      expect(pathSet.isPnpm()).toBeFalsy();
     });
   });
 
@@ -385,7 +384,7 @@ describe("EmberCli::PathSet", () => {
 
       const pnpm = pathSet.pnpm();
 
-      expectExecutable(pnpm, fakePnpm);
+      expect([pnpm, pnpm!.isExecutable()]).toEqual([fakePnpm, true]);
     });
 
     it("can be inferred from the $PATH", () => {
@@ -396,7 +395,7 @@ describe("EmberCli::PathSet", () => {
 
       const pnpm = pathSet.pnpm();
 
-      expectExecutable(pnpm, fakePnpm);
+      expect([pnpm, pnpm!.isExecutable()]).toEqual([fakePnpm, true]);
     });
 
     describe("when the executable isn't installed on the system", () => {
@@ -406,7 +405,7 @@ describe("EmberCli::PathSet", () => {
           const app = buildApp({ options: { packageManager: "pnpm" } });
           const pathSet = buildPathSet({ app });
 
-          expectRaise(() => pathSet.pnpm(), DependencyError, /https:\/\/pnpm.io\//);
+          expect(() => pathSet.pnpm()).toThrow(raised(DependencyError, /https:\/\/pnpm.io\//));
         });
       });
 
@@ -441,7 +440,7 @@ describe("EmberCli::PathSet", () => {
 
       const tee = pathSet.tee();
 
-      expectExecutable(tee, fakeTee);
+      expect([tee, tee!.isExecutable()]).toEqual([fakeTee, true]);
     });
 
     it("can be inferred from the $PATH", () => {
@@ -451,7 +450,7 @@ describe("EmberCli::PathSet", () => {
 
       const tee = pathSet.tee();
 
-      expectExecutable(tee, fakeTee);
+      expect([tee, tee!.isExecutable()]).toEqual([fakeTee, true]);
     });
   });
 
@@ -463,7 +462,7 @@ describe("EmberCli::PathSet", () => {
 
       const bundler = pathSet.bundler();
 
-      expectExecutable(bundler, fakeBundler);
+      expect([bundler, bundler!.isExecutable()]).toEqual([fakeBundler, true]);
     });
 
     it("can be inferred from the $PATH", () => {
@@ -473,7 +472,7 @@ describe("EmberCli::PathSet", () => {
 
       const bundler = pathSet.bundler();
 
-      expectExecutable(bundler, fakeBundler);
+      expect([bundler, bundler!.isExecutable()]).toEqual([fakeBundler, true]);
     });
   });
 
@@ -527,20 +526,6 @@ describe("EmberCli::PathSet", () => {
   function createExecutable(path: Pathname): Pathname {
     File.chmod(0o777, createFile(path).toString());
     return path;
-  }
-
-  function expectExecutable(actual: Pathname | null, expected: Pathname): void {
-    expect(actual).toEqual(expected);
-    expect(actual!.isExecutable()).toBe(true);
-  }
-
-  function expectRaise(
-    block: () => unknown,
-    klass: new (message: string) => Error,
-    message: RegExp,
-  ): void {
-    expect(block).toThrow(klass);
-    expect(block).toThrow(message);
   }
 
   function buildApp({ name = "foo", options = {} }: Partial<TestApp> = {}): TestApp {

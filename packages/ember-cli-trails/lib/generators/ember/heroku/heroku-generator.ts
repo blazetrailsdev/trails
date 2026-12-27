@@ -1,3 +1,4 @@
+import "../../../constants.ember-heroku-heroku-generator.generated.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";

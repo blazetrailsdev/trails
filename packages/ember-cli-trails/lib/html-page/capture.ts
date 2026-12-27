@@ -47,30 +47,30 @@ export class Capture {
 }
 
 export class BlockWithoutArguments {
-  private readonly context: CaptureContext;
-  private readonly block: BufferBlock;
+  private readonly _context: CaptureContext;
+  private readonly _block: BufferBlock;
 
   constructor(context: CaptureContext, block: BufferBlock) {
-    this.context = context;
-    this.block = block;
+    this._context = context;
+    this._block = block;
   }
 
   async content(): Promise<string> {
-    return `${(await this.context.withOutputBuffer(null, this.block)).toString()}`;
+    return `${(await this._context.withOutputBuffer(null, this._block)).toString()}`;
   }
 }
 
 export class Block {
-  private readonly context: CaptureContext;
+  private readonly _context: CaptureContext;
   private readonly _content: string[];
 
   constructor(context: CaptureContext) {
-    this.context = context;
+    this._context = context;
     this._content = [];
   }
 
   async append(block: BufferBlock): Promise<null> {
-    this._content.push(`${(await this.context.withOutputBuffer(null, block)).toString()}`);
+    this._content.push(`${(await this._context.withOutputBuffer(null, block)).toString()}`);
     return null;
   }
 
@@ -86,3 +86,11 @@ export class NullBlock {
 
   call(..._args: unknown[]): void {}
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Capture, null, "HtmlPage::Capture"],
+  [() => Block, null, "HtmlPage::Capture::Block"],
+  [() => BlockWithoutArguments, null, "HtmlPage::Capture::BlockWithoutArguments"],
+  [() => NullBlock, null, "HtmlPage::Capture::NullBlock"],
+]);

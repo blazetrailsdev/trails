@@ -1,3 +1,4 @@
+import "../constants.url.generated.js";
 export const Url = {
   name: "EmberCli::Assets::Url",
 

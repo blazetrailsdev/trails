@@ -85,23 +85,11 @@ export function isContentFor(this: CaptureHelperHost, name: string): boolean | P
 }
 
 /** @internal */
-export function withOutputBuffer(
+export function withOutputBuffer<T>(
   this: CaptureHelperHost,
   buf: OutputBuffer | null,
-  block: () => Promise<unknown>,
-): Promise<OutputBuffer>;
-/** @internal */
-export function withOutputBuffer(
-  this: CaptureHelperHost,
-  buf: OutputBuffer | null,
-  block: () => unknown,
-): OutputBuffer;
-/** @internal */
-export function withOutputBuffer(
-  this: CaptureHelperHost,
-  buf: OutputBuffer | null,
-  block: () => unknown,
-): OutputBuffer | Promise<OutputBuffer> {
+  block: () => T,
+): T extends Promise<unknown> ? Promise<OutputBuffer> : OutputBuffer {
   const next = buf ?? new OutputBuffer();
   const old = this.outputBuffer;
   this.outputBuffer = next;
@@ -113,7 +101,7 @@ export function withOutputBuffer(
     () => {
       this.outputBuffer = old;
     },
-  );
+  ) as T extends Promise<unknown> ? Promise<OutputBuffer> : OutputBuffer;
 }
 
 export const CaptureHelper = defineModule({

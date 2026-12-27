@@ -13,7 +13,7 @@ describe("EmberCli::Shell", () => {
 
       const status = await shell.test();
 
-      expect(status.isSuccess()).toBe(true);
+      expect(status.isSuccess()).toBeTruthy();
     });
 
     it("returns an unsuccessful status when the suite fails", async () => {
@@ -21,7 +21,7 @@ describe("EmberCli::Shell", () => {
 
       const status = await shell.test();
 
-      expect(status.isSuccess()).not.toBe(true);
+      expect(status.isSuccess()).toBeFalsy();
     });
   });
 

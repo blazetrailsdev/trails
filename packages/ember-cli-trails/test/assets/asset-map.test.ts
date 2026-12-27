@@ -82,7 +82,7 @@ describe("EmberCli::Assets::AssetMap", () => {
       it("raises a BuildError", async () => {
         const assets = buildAssets({ assetMap: {}, name: "bar", indexHtml: buildIndexHtml("") });
 
-        await expect(assets.javascripts()).rejects.toThrow(BuildError);
+        await expectToRaiseBuildError(assets.javascripts());
       });
     });
   });
@@ -217,10 +217,14 @@ describe("EmberCli::Assets::AssetMap", () => {
       it("raises a BuildError", async () => {
         const assets = buildAssets({ assetMap: {}, name: "bar", indexHtml: buildIndexHtml("") });
 
-        await expect(assets.stylesheets()).rejects.toThrow(BuildError);
+        await expectToRaiseBuildError(assets.stylesheets());
       });
     });
   });
+
+  async function expectToRaiseBuildError(assets: Promise<string[]>): Promise<void> {
+    await expect(assets).rejects.toThrow(BuildError);
+  }
 
   function buildIndexHtml(html: string): { read(): string } {
     return { read: () => html };

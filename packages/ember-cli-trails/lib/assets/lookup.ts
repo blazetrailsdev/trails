@@ -1,3 +1,4 @@
+import "../constants.lookup.generated.js";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { JSON } from "@blazetrails/ruby-compat/json";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";

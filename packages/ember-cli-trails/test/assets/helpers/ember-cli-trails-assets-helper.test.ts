@@ -7,6 +7,7 @@ import { NotSupportedError } from "@blazetrails/ember-cli-trails/assets";
 import { EmberCliTrailsAssetsHelper } from "@blazetrails/ember-cli-trails/assets/app/helpers/ember-cli-trails-assets-helper";
 import { Lookup } from "@blazetrails/ember-cli-trails/assets/lookup";
 import { Paths } from "@blazetrails/ember-cli-trails/assets/paths";
+import { raised } from "../../support/raised.js";
 
 describe("EmberCliTrailsAssetsHelper", () => {
   const helper = Object.assign(
@@ -83,12 +84,9 @@ describe("EmberCliTrailsAssetsHelper", () => {
         const app = { build: async () => {}, isDevServer: () => true };
         vi.spyOn(EmberCli, "get").mockReturnValue(app as never);
 
-        const error = await helper
-          .includeEmberStylesheetTags("frontend")
-          .catch((error: unknown) => error);
-
-        expect(error).toBeInstanceOf(NotSupportedError);
-        expect((error as Error).message).toMatch(/includeEmberScriptTags/);
+        await expect(helper.includeEmberStylesheetTags("frontend")).rejects.toThrow(
+          raised(NotSupportedError, /includeEmberScriptTags/),
+        );
       });
     });
 
@@ -98,12 +96,9 @@ describe("EmberCliTrailsAssetsHelper", () => {
         vi.spyOn(EmberCli, "get").mockReturnValue(app as never);
         vi.spyOn(Paths.prototype, "isVite").mockResolvedValue(true);
 
-        const error = await helper
-          .includeEmberStylesheetTags("frontend")
-          .catch((error: unknown) => error);
-
-        expect(error).toBeInstanceOf(NotSupportedError);
-        expect((error as Error).message).toMatch(/includeEmberScriptTags/);
+        await expect(helper.includeEmberStylesheetTags("frontend")).rejects.toThrow(
+          raised(NotSupportedError, /includeEmberScriptTags/),
+        );
       });
     });
 

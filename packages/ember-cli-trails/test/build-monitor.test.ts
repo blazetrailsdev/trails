@@ -90,9 +90,9 @@ describe("EmberCli::BuildMonitor", () => {
         const paths = buildPaths(errorFile);
         const monitor = new BuildMonitor("app-name", paths);
 
-        const error = await monitor.checkBang().catch((error: unknown) => error);
-        expect(error).toBeInstanceOf(BuildError);
-        expect(excBacktrace(error as Error)).toEqual([
+        const check = monitor.checkBang();
+        await expect(check).rejects.toThrow(BuildError);
+        expect(excBacktrace((await check.catch((error: unknown) => error)) as Error)).toEqual([
           "File: app/templates/application.hbs",
           "Parse error on line 4:",
         ]);

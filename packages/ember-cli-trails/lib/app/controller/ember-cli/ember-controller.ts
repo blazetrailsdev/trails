@@ -1,3 +1,4 @@
+import "../../../constants.controller-ember-cli-ember-controller.generated.js";
 import { ActionController } from "@blazetrails/actionpack";
 import { constSet, include, rbModAncestors } from "@blazetrails/ruby-compat/include";
 import { constGet, rbAutoloadLoad } from "@blazetrails/ruby-compat/variable";

@@ -1,7 +1,7 @@
 export class Renderer {
   private content: string;
-  private readonly head: string;
-  private readonly body: string;
+  private readonly _head: string;
+  private readonly _body: string;
 
   constructor({
     content,
@@ -13,8 +13,8 @@ export class Renderer {
     body?: string;
   }) {
     this.content = content;
-    this.head = head;
-    this.body = body;
+    this._head = head;
+    this._body = body;
   }
 
   render(): string {
@@ -42,13 +42,13 @@ export class Renderer {
   /** @internal */
   private insertHeadContent(): void {
     const index = this.headTagIndex();
-    this.content = this.content.slice(0, index) + this.head + this.content.slice(index);
+    this.content = this.content.slice(0, index) + this._head + this.content.slice(index);
   }
 
   /** @internal */
   private insertBodyContent(): void {
     const index = this.bodyTagIndex();
-    this.content = this.content.slice(0, index) + this.body + this.content.slice(index);
+    this.content = this.content.slice(0, index) + this._body + this.content.slice(index);
   }
 
   /** @internal */

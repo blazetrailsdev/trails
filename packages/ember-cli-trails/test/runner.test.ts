@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { BuildError } from "@blazetrails/ember-cli-trails/errors";
 import { Runner } from "@blazetrails/ember-cli-trails/runner";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { raised } from "./support/raised.js";
+import type {} from "@blazetrails/vitest-matchers";
 
 describe("EmberCli::Runner", () => {
   describe("#run!", () => {
@@ -14,11 +16,9 @@ describe("EmberCli::Runner", () => {
           out: [stdout, logfile],
         });
 
-        const error = await runner
-          .runBang(commandWithError({ out: "out" }))
-          .catch((error: unknown) => error);
-        expect(error).toBeInstanceOf(BuildError);
-        expect((error as Error).message).toMatch(/failed with status 1/);
+        await expect(runner.runBang(commandWithError({ out: "out" }))).rejects.toThrow(
+          raised(BuildError, /failed with status 1/),
+        );
 
         expect(splitOutputFromStream(stdout)).toEqual(["out", "out"]);
         expect(splitOutputFromStream(logfile)).toEqual(["out", "out"]);
@@ -32,11 +32,9 @@ describe("EmberCli::Runner", () => {
           out: [],
         });
 
-        const error = await runner
-          .runBang(commandWithError({ err: "err" }))
-          .catch((error: unknown) => error);
-        expect(error).toBeInstanceOf(BuildError);
-        expect((error as Error).message).toMatch(/failed with status 1/);
+        await expect(runner.runBang(commandWithError({ err: "err" }))).rejects.toThrow(
+          raised(BuildError, /failed with status 1/),
+        );
 
         expect(splitOutputFromStream(stderr)).toEqual(["err", "err"]);
         expect(splitOutputFromStream(logfile)).toEqual(["err", "err"]);
@@ -52,8 +50,8 @@ describe("EmberCli::Runner", () => {
 
       for (const stream of [err, out]) stream.rewind();
 
-      expect(status.isSuccess()).toBe(true);
-      expect(splitOutputFromStream(err)).toEqual([]);
+      expect(status.isSuccess()).toBeTruthy();
+      expect(splitOutputFromStream(err)).toBeEmpty();
       expect(splitOutputFromStream(out)).toEqual(["out"]);
     });
 

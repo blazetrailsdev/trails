@@ -140,7 +140,7 @@ describe("EmberCli::Command", () => {
       const paths = buildPaths({ isVite: true, vite: "path with spaces/vite" });
       const command = buildCommand({ paths });
 
-      expect(command.build()).toMatch(/^path\\ with\\ spaces\/vite build/);
+      expect(command.build()).toStartWith("path\\ with\\ spaces/vite build");
     });
 
     it("does not pass the flags `ember build` takes", () => {

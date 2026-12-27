@@ -1,3 +1,4 @@
+import "../constants.engine.generated.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import "./ember-cli-trails-assets.js";

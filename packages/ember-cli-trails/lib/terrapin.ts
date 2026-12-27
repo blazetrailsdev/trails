@@ -4,21 +4,22 @@ import { getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
 
 /** @noRailsEquivalent PERMANENT */
 export class CommandLine {
-  private readonly binary: string;
-  private readonly params: string;
+  private readonly _binary: string;
+  private readonly _params: string;
 
   /** @noRailsEquivalent PERMANENT */
   constructor(binary: string, params = "") {
-    this.binary = binary;
-    this.params = params;
+    this._binary = binary;
+    this._params = params;
   }
 
   /** @noRailsEquivalent PERMANENT */
   command(interpolations: Record<string, unknown> = {}): string {
-    return [this.binary, this.interpolate(this.params, interpolations)].join(" ").trim();
+    return [this._binary, this.interpolate(this._params, interpolations)].join(" ").trim();
   }
 
-  private interpolate(pattern: string, interpolations: Record<string, unknown>): string {
+  /** @noRailsEquivalent PERMANENT */
+  interpolate(pattern: string, interpolations: Record<string, unknown>): string {
     return pattern.replace(/:\{?(\w+)\b\}?/g, (match, key: string) => {
       if (Object.hasOwn(interpolations, key)) {
         return this.shellQuoteAllValues(interpolations[key]);
@@ -28,13 +29,15 @@ export class CommandLine {
     });
   }
 
-  private shellQuoteAllValues(values: unknown): string {
+  /** @noRailsEquivalent PERMANENT */
+  shellQuoteAllValues(values: unknown): string {
     return rbFArray(values)
       .map((value) => this.shellQuote(value))
       .join(" ");
   }
 
-  private shellQuote(value: unknown): string {
+  /** @noRailsEquivalent PERMANENT */
+  shellQuote(value: unknown): string {
     if (value == null) return "";
     const string = rbObjAsString(value);
 

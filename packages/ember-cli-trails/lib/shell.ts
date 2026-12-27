@@ -23,7 +23,7 @@ export class Shell {
   private readonly paths: PathSet;
   private readonly env: Record<string, string | undefined>;
   private readonly ember: Command;
-  private readonly onExit: () => void;
+  private readonly _onExit: () => void;
   protected readonly options: object | null = null;
   private devServerPid: number | null = null;
   private pid: number | null = null;
@@ -43,7 +43,7 @@ export class Shell {
       paths,
       options,
     });
-    this.onExit = atExit(() => this.stop());
+    this._onExit = atExit(() => this.stop());
   }
 
   async compile(): Promise<Status> {
@@ -121,13 +121,11 @@ export class Shell {
     return this.run(this.ember.test());
   }
 
-  /** @internal */
-  private run(command: string): Promise<Status> {
+  run(command: string): Promise<Status> {
     return this.runner().run(command);
   }
 
-  /** @internal */
-  private runBang(command: string): Promise<Status> {
+  runBang(command: string): Promise<Status> {
     return this.runner().runBang(command);
   }
 

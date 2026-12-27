@@ -51,7 +51,7 @@
   "did_you_mean": { "package": "@blazetrails/did-you-mean", "version": "1.6.3" },
   "discard": { "package": "@blazetrails/discard", "version": "2.0.0" },
   "dotenv": { "package": "@blazetrails/dotenv", "version": "3.2.0" },
-  "ember-cli-rails": { "package": "@blazetrails/ember-cli-trails", "version": "0.14.4" },
+  "ember-cli-rails": { "package": "@blazetrails/ember-cli-trails", "version": null },
   "ember-cli-rails-assets": { "package": "@blazetrails/ember-cli-trails", "version": "0.9.2" },
   "erubi": { "package": "@blazetrails/tse-compiler", "version": "1.13.1" },
   "et-orbi": { "package": "@blazetrails/et-orbi", "version": "1.4.0" },

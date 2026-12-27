@@ -1,6 +1,7 @@
 import "./trails-helper.js";
 import { describe, expect, it, vi } from "vitest";
 import { EmberCli, TestFailureError } from "@blazetrails/ember-cli-trails";
+import { raised } from "./support/raised.js";
 
 describe("EmberCli", () => {
   describe(".any?", () => {
@@ -32,10 +33,7 @@ describe("EmberCli", () => {
       const failing = testApp({ name: "failing", passed: false });
       stubApps({ failing });
 
-      const error = await EmberCli.testBang().catch((error: unknown) => error);
-
-      expect(error).toBeInstanceOf(TestFailureError);
-      expect((error as Error).message).toMatch(/"failing"/);
+      await expect(EmberCli.testBang()).rejects.toThrow(raised(TestFailureError, /"failing"/));
     });
 
     function testApp({ name, passed }: { name: string; passed: boolean }) {

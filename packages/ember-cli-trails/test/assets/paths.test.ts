@@ -30,7 +30,7 @@ describe("EmberCli::Assets::Paths", () => {
       const assetMap = app.distPath().join("assets", "assetMap-abc123.json");
       createFile(assetMap);
 
-      expect(paths.assetMap()!.isExist()).toBe(true);
+      expect(paths.assetMap()!.isExist()).toBeTruthy();
       expect(paths.assetMap()).toEqual(assetMap);
     });
   });
