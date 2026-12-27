@@ -1,0 +1,35 @@
+<% contentFor("title", "Language switcher"); %>
+
+<% contentFor("adds", async () => { %>
+  <p>
+    <code>devise-i18n</code> gives Devise's pages, notices and emails in about 70 languages. This app loads
+    five. The other packages fill in the rest:
+  </p>
+  <ul>
+    <li><code>devise-invitable</code> and <code>devise-security</code> bring their own translations.</li>
+    <li><code>devise-passwordless</code> has English only, so this app translates its messages.</li>
+    <li><code>trails-i18n</code> translates dates, and general messages such as “is invalid”.</li>
+  </ul>
+  <p>Anything with no translation shows in English. The gallery's explanations are always in English.</p>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <ol>
+    <li>Choose a language at the top of the page. It lasts for the session.</li>
+    <li>
+      <%= linkTo("Sign up", newUserRegistrationPath()) %> with a password that is too short, then with a
+      good one. The page, the notice and the message are in that language.
+    </li>
+    <li>Choose another. A message already sent keeps the language it was written in.</li>
+  </ol>
+<% }); %>
+
+<% contentFor("files", async () => { %>
+  <ul>
+    <li><%= linkToSource("config/initializers/session-locale.ts") %></li>
+    <li><%= linkToSource("app/controllers/locales-controller.ts") %></li>
+    <li><%= linkToSource("config/locales/accounts.es.ts") %></li>
+    <li><%= linkToSource("config/locales/devise-passwordless.es.ts") %></li>
+    <li><%= linkToSource("app/views/layouts/application.html.tse") %></li>
+  </ul>
+<% }); %>

@@ -1,3 +1,5 @@
+import { smokeDevisePlugins } from "./smoke-devise-plugins.mjs";
+
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00];
 const LETTER = /\/preview\/[^/]+\/tmp\/letter-opener\/\d+_\d+_[0-9a-f]{7}\/rich\.html$/;
 const SIGN_UP_MS = 1000;
@@ -42,8 +44,10 @@ export async function smokeDevise({
   await shot("devise");
 
   const visit = async (path) => {
-    await page.locator("#url").fill(path);
-    await page.locator("#url").press("Enter");
+    await page.locator("#url").evaluate((address, value) => {
+      address.value = value;
+      address.form.requestSubmit();
+    }, path);
   };
   const flash = (text) => app.locator(".flash", { hasText: text }).waitFor();
   const submitUser = async (fields, view = app) => {
@@ -78,6 +82,7 @@ export async function smokeDevise({
   };
   const signOut = async (account) => {
     await visit("/classic-account");
+    await app.locator("h1", { hasText: "Classic account" }).waitFor();
     await app.locator(".account", { hasText: account.email }).waitFor();
     await app.locator(".account button").click();
     await flash("Signed out successfully");
@@ -155,6 +160,13 @@ export async function smokeDevise({
   await signInWithCode(backupCode, "Invalid email, password or code.");
   console.log("two-factor turns on by a code, then a sign-in needs a new one or a backup code");
 
+  const sent = async (action) => {
+    const [message] = await Promise.all([context.waitForEvent("page"), action()]);
+    await message.waitForURL(LETTER, { waitUntil: "commit" });
+    return message;
+  };
+  await smokeDevisePlugins({ app, visit, flash, sent, signOut });
+
   await visit("/users/sign-in");
   await submitUser(account);
   await flash("Signed in successfully");
@@ -191,7 +203,8 @@ export async function smokeDevise({
         ["devise.sessions.new.sign_in", "fr"],
         ["devise.invitations.send_instructions", "de"],
         ["devise.password_expired.updated", "ja"],
-        ["devise.failure.magic_link_invalid", "en"],
+        ["devise.failure.magic_link_invalid", "es"],
+        ["errors.messages.too_short.other", "ja"],
       ]) if (I18n.t(key, { locale, default: "" }) === "") missing.push(locale + "." + key);
       for (const name of [
         "SessionsController",
@@ -223,12 +236,16 @@ export async function smokeDevise({
   }
   console.log("the provider setup pages open, and fetch neither package");
 
+  const entry =
+    dist && (await page.locator("script[type=module][src]").first().getAttribute("src"));
+  const opener = entry || "/src/host/mail.ts";
   const errors = consoleMessages
     .slice(logged)
     .filter(
       (line) =>
         line.startsWith("[error]") &&
-        !/\/two-factor-users\/sign-in: Failed to load resource: .* 422 /.test(line) &&
+        !/\/(two-factor-users|admins)\/sign-in: Failed to load resource: .* 422 /.test(line) &&
+        !(line.includes(`${opener}: Failed to load resource:`) && line.includes(" 422 ")) &&
         !(
           engine === "firefox" &&
           /\/sw\.js: \[JavaScript Error: "Failed to load ‘’\. A ServiceWorker intercepted/.test(

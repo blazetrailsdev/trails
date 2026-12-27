@@ -1,8 +1,5 @@
 <%= await render({ template: "devise/invitations/edit" }) %>
 
 <% const invitationToken = params.get("invitationToken") ?? params.dig("teammate", "invitationToken"); %>
-<p>
-  Not joining?
-  <%= linkTo("Decline the invitation", removeTeammateInvitationPath({ invitationToken })) %>
-  instead, which removes it and your email address.
-</p>
+<p><%= t(".not_joining") %></p>
+<p><%= linkTo(t(".decline"), removeTeammateInvitationPath({ invitationToken })) %></p>

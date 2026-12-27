@@ -12,9 +12,9 @@
   </div>
 
   <div class="field">
-    <p><%= f.label("otpAttempt", "Code, if two-factor is on") %></p>
+    <p><%= f.label("otpAttempt", t(".code")) %></p>
     <p><%= f.textField("otpAttempt", { autocomplete: "one-time-code" }) %></p>
-    <p>From your authenticator app, or a backup code.</p>
+    <p><%= t(".code_hint") %></p>
   </div>
 
   <div class="actions">

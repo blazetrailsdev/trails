@@ -153,6 +153,7 @@ const DEVISE_PACKAGES = [
   "@blazetrails/ruby-compat/object",
   "@blazetrails/ruby-compat/process-adapter",
   "@blazetrails/ruby-compat/variable",
+  "@blazetrails/trails-i18n",
   "@blazetrails/trailties",
   "@blazetrails/trailties/test-unit/trailtie",
   "@blazetrails/trailties/trails",

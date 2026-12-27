@@ -20,5 +20,7 @@ Trails.application.configure(function () {
   };
   this.config.actionMailer.defaultUrlOptions = { host: "www.example.com" };
   this.config.activeSupport.deprecation = "stderr";
+  this.config.i18n.fallbacks = false;
+  this.config.i18n.raiseOnMissingTranslations = true;
   this.config.actionController.raiseOnMissingCallbackActions = true;
 });

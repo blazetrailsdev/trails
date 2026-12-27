@@ -642,6 +642,9 @@ importers:
       '@blazetrails/sqlite3':
         specifier: workspace:*
         version: link:../../packages/sqlite3
+      '@blazetrails/trails-i18n':
+        specifier: workspace:*
+        version: link:../../packages/trails-i18n
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../../packages/trailties

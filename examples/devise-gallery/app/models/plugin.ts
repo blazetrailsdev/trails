@@ -83,6 +83,7 @@ const PLUGINS = [
     name: "devise-i18n",
     adds: "Devise's pages, notices and emails in other languages.",
     page: "Language switcher",
+    path: "/language",
   },
   {
     name: "omniauth-oauth2",
