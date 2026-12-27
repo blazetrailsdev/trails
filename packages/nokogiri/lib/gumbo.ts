@@ -67,6 +67,10 @@ function lookupOrAddNs(doc: number, root: number, href: string, prefix: string):
   return libxml.xmlNewNs(root, href, prefix);
 }
 
+/**
+ * @missingRailsCall set_line — CONVERGEABLE nokogiri-xml-node-line-and-line-setter
+ * @missingRailsCall append_property — CONVERGEABLE nokogiri-gumbo-append-property
+ */
 function buildTree(doc: number, xmlOutputNode: number, gumboNode: GumboNode): void {
   const libxml = Nokogiri.LibXml2!;
   const parents: [gumboNode: GumboNode, childIndex: number][] = [];
@@ -148,14 +152,12 @@ function computeQuirksMode(
     forceQuirks: false,
     location: null,
   });
-  return QUIRKS_MODES[defaultTreeAdapter.getDocumentMode(parser.document)];
+  return {
+    [html.DOCUMENT_MODE.NO_QUIRKS]: HTML5.QuirksMode.NO_QUIRKS,
+    [html.DOCUMENT_MODE.QUIRKS]: HTML5.QuirksMode.QUIRKS,
+    [html.DOCUMENT_MODE.LIMITED_QUIRKS]: HTML5.QuirksMode.LIMITED_QUIRKS,
+  }[defaultTreeAdapter.getDocumentMode(parser.document)];
 }
-
-const QUIRKS_MODES = {
-  [html.DOCUMENT_MODE.NO_QUIRKS]: 0,
-  [html.DOCUMENT_MODE.QUIRKS]: 1,
-  [html.DOCUMENT_MODE.LIMITED_QUIRKS]: 2,
-};
 
 const $ = html.TAG_ID;
 
@@ -1266,7 +1268,11 @@ export function parse(
   const rdoc = nokoXmlDocumentWrap(klass, doc);
 
   rdoc._url = url;
-  rdoc.quirksMode = QUIRKS_MODES[defaultTreeAdapter.getDocumentMode(output)];
+  rdoc.quirksMode = {
+    [html.DOCUMENT_MODE.NO_QUIRKS]: HTML5.QuirksMode.NO_QUIRKS,
+    [html.DOCUMENT_MODE.QUIRKS]: HTML5.QuirksMode.QUIRKS,
+    [html.DOCUMENT_MODE.LIMITED_QUIRKS]: HTML5.QuirksMode.LIMITED_QUIRKS,
+  }[defaultTreeAdapter.getDocumentMode(output)];
   addErrors(parser.errors, rdoc, input, url);
   return rdoc;
 }

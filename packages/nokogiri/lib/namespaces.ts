@@ -225,6 +225,8 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     };
     XmlNsStruct: typeof import("libxml2-wasm/lib/libxml2.mjs").XmlNsStruct & {
       setNext(ptr: number, next: number): void;
+      href_(ptr: number): number;
+      setHref(ptr: number, href: number): void;
       prefix_(ptr: number): number;
       setPrefix(ptr: number, prefix: number): void;
     };

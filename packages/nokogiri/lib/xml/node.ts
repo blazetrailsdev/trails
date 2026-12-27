@@ -16,6 +16,7 @@ import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import {
   rbBuiltinClassName,
   rbModName,
+  rbObjAsString,
   rbObjClass,
   rbObjClassname,
   rbObjRespondTo,
@@ -768,22 +769,24 @@ export class Node {
     let ns = 0;
 
     if (this.type !== Node.ELEMENT_NODE) return;
-    const property = stringValueCStr(String(name));
-    const cValue = stringValueCStr(String(value));
+    const property = stringValueCStr(rbObjAsString(name));
+    const cValue = stringValueCStr(rbObjAsString(value));
 
-    const [localName, prefix] = libxml.xmlSplitQName2(property);
+    const [splitName, prefix] = libxml.xmlSplitQName2(property);
+    let localName = splitName;
     if (localName !== null) {
       ns = libxml.xmlSearchNs(libxml.XmlTreeCommonStruct.doc(node), node, prefix);
     }
-
-    const attrName = ns ? localName! : property;
+    if (!ns) {
+      localName = property;
+    }
 
     unlinkWrappedAttrChildren(
       this,
-      libxml.xmlHasNsProp(node, attrName, ns ? libxml.XmlNsStruct.href(ns) : null),
+      libxml.xmlHasNsProp(node, localName!, ns ? libxml.XmlNsStruct.href(ns) : null),
     );
 
-    libxml.xmlSetNsProp(node, ns, attrName, cValue);
+    libxml.xmlSetNsProp(node, ns, localName!, cValue);
   }
 
   values(): string[] {
@@ -1274,12 +1277,29 @@ export class Node {
 }
 
 /** @internal */
+function unlinkWrappedAttrChildren(self: Node, attr: number): void {
+  const libxml = Nokogiri.LibXml2!;
+  if (!attr || libxml.XmlTreeCommonStruct.type(attr) !== Node.ATTRIBUTE_NODE) return;
+
+  let cur = libxml.XmlTreeCommonStruct.children(attr);
+  while (cur) {
+    const next = libxml.XmlTreeCommonStruct.next(cur);
+    if (nodeCaches.get(self.document as object)?.has(cur)) {
+      nokoXmlDocumentPinNode(cur);
+      libxml.xmlUnlinkNode(cur);
+    }
+    cur = next;
+  }
+}
+
+/** @internal */
 function outputTagname(out: string[], elem: number): void {
   const { XmlNodeStruct, XmlNsStruct } = Nokogiri.LibXml2!;
   let name = XmlNodeStruct.name_(elem);
   const ns = XmlNodeStruct.namespace(elem);
   if (
     ns &&
+    XmlNsStruct.href_(ns) &&
     XmlNsStruct.prefix(ns) &&
     XmlNsStruct.href(ns) !== "http://www.w3.org/1999/xhtml" &&
     XmlNsStruct.href(ns) !== "http://www.w3.org/1998/Math/MathML" &&
@@ -1296,7 +1316,7 @@ function outputAttrName(out: string[], attr: number): void {
   const { XmlNodeStruct, XmlNsStruct } = Nokogiri.LibXml2!;
   const ns = XmlNodeStruct.namespace(attr);
   let name = XmlNodeStruct.name_(attr);
-  if (ns) {
+  if (ns && XmlNsStruct.href_(ns)) {
     const uri = XmlNsStruct.href(ns);
     const localname = name.slice(name.indexOf(":") + 1);
 
@@ -1449,21 +1469,6 @@ function outputNode(
 }
 
 /** @internal */
-function unlinkWrappedAttrChildren(self: Node, attr: number): void {
-  const libxml = Nokogiri.LibXml2!;
-  if (!attr || libxml.XmlTreeCommonStruct.type(attr) !== Node.ATTRIBUTE_NODE) return;
-
-  let cur = libxml.XmlTreeCommonStruct.children(attr);
-  while (cur) {
-    const next = libxml.XmlTreeCommonStruct.next(cur);
-    if (nodeCaches.get(self.document as object)?.has(cur)) {
-      nokoXmlDocumentPinNode(cur);
-      libxml.xmlUnlinkNode(cur);
-    }
-    cur = next;
-  }
-}
-
 function relinkNamespace(reparented: number, rbDocument: unknown): void {
   const libxml = Nokogiri.LibXml2!;
   const { XmlNodeStruct, XmlNsStruct } = libxml;

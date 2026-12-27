@@ -234,6 +234,12 @@ function xmlGetProp(node: number, name: string): string | null {
   return takeCString(withCStrings((cName) => cFunctions.xmlGetProp(node, cName), name));
 }
 
+function xmlNewNs(node: number, href: string, prefix?: string): number {
+  const cur = cFunctions.xmlNewNs(node, href, prefix);
+  if (cur && href === "") XmlNsStruct.setHref(cur, xmlStrdup(href));
+  return cur;
+}
+
 function xmlNodeSetName(node: number, name: string | null): void {
   withCStrings((cName) => (cFunctions.xmlNodeSetName(node, cName), 0), name);
 }
@@ -453,6 +459,8 @@ class XmlNodeStruct extends cFunctions.XmlNodeStruct {
 
 class XmlNsStruct extends cFunctions.XmlNsStruct {
   static setNext = (ptr: number, next: number): void => setValue(ptr, next, "*");
+  static href_ = (ptr: number): number => getValue(ptr + 8, "*");
+  static setHref = (ptr: number, href: number): void => setValue(ptr + 8, href, "*");
   static prefix_ = (ptr: number): number => getValue(ptr + 12, "*");
   static setPrefix = (ptr: number, prefix: number): void => setValue(ptr + 12, prefix, "*");
 }
@@ -588,6 +596,7 @@ Nokogiri.LibXml2 = {
   xmlNewDocComment,
   xmlNewDocPI,
   xmlNewDtd,
+  xmlNewNs,
   xmlNodeSetName,
   xmlParseCharEncoding,
   xmlParseChunk,

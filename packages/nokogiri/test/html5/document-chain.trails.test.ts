@@ -146,6 +146,23 @@ describe("Nokogiri::HTML5::Document < Nokogiri::HTML4::Document", () => {
     expect(svg.children.toA().map((node) => [node.name, node.content])).toEqual(nodes);
   });
 
+  it("sets nil as a blank attribute value", () => {
+    const p = HTML5.Document.parse("<p>").atCss("p")!;
+    p.set("a", null);
+
+    expect(p.get("a")).toBe("");
+    expect(p.toHtml()).toBe('<p a=""></p>');
+    p.set(":a", ":b");
+    expect(p.get(":a")).toBe(":b");
+  });
+
+  it("keeps the prefix of a namespace whose href is blank", () => {
+    const p = HTML5.Document.parse("<p>").atCss("p")!;
+    p.namespace = p.addNamespaceDefinition("x", "");
+
+    expect(p.toHtml()).toBe("<x:p></x:p>");
+  });
+
   it("keeps an empty comment and an empty attribute value in XML", () => {
     const p = HTML5.Document.parse('<p a="">b<!----></p>').atCss("p")!;
 
