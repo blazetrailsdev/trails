@@ -86,6 +86,7 @@ export class ControllerRuntime {
   static ClassMethods = ClassMethods;
 }
 extend(ControllerRuntime, Concern);
+/** @internal */
 attrInternal.call(ControllerRuntime.prototype, "dbRuntime");
 Object.assign(ControllerRuntime.prototype, {
   processAction,

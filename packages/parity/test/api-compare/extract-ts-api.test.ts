@@ -3745,6 +3745,53 @@ export function classAttribute(this: any, ...attrs: any[]): void {}`,
   return extractFromProgram(program, srcDir);
 }
 
+describe("extractFromProgram — @internal on a statement that seats a member", () => {
+  it("reads the tag on the seat, whatever the function it seats says", () => {
+    const { modules } = extractFromFiles("/p", {
+      "core.ts": `
+        function lease(): void {}
+        function guard(): void {}
+        export const Core = {
+          /** @internal */
+          lease,
+          /** @internal */
+          held: guard,
+          open: guard,
+        };
+        export namespace Pool {
+          /** @internal */
+          export function build(): void {}
+          export function shown(): void {}
+        }
+      `,
+    });
+    const internals = Object.values(modules)
+      .flatMap((mod) => [...mod.instanceMethods, ...mod.classMethods])
+      .filter((method) => method.internal === true)
+      .map((method) => method.name);
+    expect([...new Set(internals)].sort()).toEqual(["build", "held", "lease"]);
+  });
+});
+
+describe("extractFromProgram — an unexported function's public seat", () => {
+  it("marks what the public section or a plain object literal names, and no other", () => {
+    const { fileFunctions } = extractFromFiles("/p", {
+      "core.ts": `
+        function lease(): void {}
+        function guard(): void {}
+        function build(): void {}
+        function dump(): void {}
+        function loose(): void {}
+        const Guards = { guard };
+        const ClassMethods = { load: dump };
+        export const Core = defineModule({ lease }, Guards, { build });
+      `,
+    });
+    const seats = fileFunctions!["core.ts"].filter((fn) => fn.publicSeat).map((fn) => fn.name);
+    expect(seats).toEqual(["lease", "dump"]);
+  });
+});
+
 describe("extractFromProgram — include() detection", () => {
   it("counts a plain module's members in the module's file, not the includer's", () => {
     const info = extractFromFiles("/p", {

@@ -1281,6 +1281,7 @@ export const ClassMethods = {
 
 export const Callbacks = {
   runCallbacks,
+  /** @internal */
   haltedCallbackHook(_filter: unknown, _name: string): void {},
 } as {
   runCallbacks: typeof runCallbacks;

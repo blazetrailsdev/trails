@@ -153,7 +153,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
     this.strictArgsPositionBang();
   }
 
-  static addShebangOptionBang(): void {
+  protected static addShebangOptionBang(): void {
     this.classOption("ruby", {
       type: "string",
       aliases: "-r",
@@ -310,8 +310,8 @@ export abstract class Base extends (Group as unknown as (abstract new (
   trailsCommand = Actions.trailsCommand;
   route = Actions.route;
   readme = Actions.readme;
-  log = Actions.log;
-  executeCommand = Actions.executeCommand;
+  protected log = Actions.log;
+  protected executeCommand = Actions.executeCommand;
 
   static hookFor(...names: Array<string | HookForOptions | HookBlock>): void {
     const block = typeof names.at(-1) === "function" ? (names.pop() as HookBlock) : undefined;

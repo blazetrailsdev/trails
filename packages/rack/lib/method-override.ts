@@ -37,7 +37,7 @@ export class MethodOverride {
     return rbProcCall(this.app, env) as ReturnType<RackApp>;
   }
 
-  private methodOverride(env: Record<string, any>): string | null {
+  methodOverride(env: Record<string, any>): string | null {
     const req = new Request(env);
     const method = this.methodOverrideParam(req) ?? env[HTTP_METHOD_OVERRIDE_HEADER];
     try {

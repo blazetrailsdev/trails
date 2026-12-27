@@ -430,6 +430,7 @@ export const Predications: PredicationsModule = {
     return others.map((v) => this.quotedNode(v));
   },
 
+  /** @internal */
   groupingAny<T extends PredicationHost>(
     this: T,
     methodId: string | ((this: T, expr: unknown, ...extras: unknown[]) => Node),
@@ -440,6 +441,7 @@ export const Predications: PredicationsModule = {
     return new Nodes.Grouping(new Nodes.Or(nodes));
   },
 
+  /** @internal */
   groupingAll<T extends PredicationHost>(
     this: T,
     methodId: string | ((this: T, expr: unknown, ...extras: unknown[]) => Node),
@@ -450,13 +452,16 @@ export const Predications: PredicationsModule = {
     return new Nodes.Grouping(new Nodes.And(nodes));
   },
 
+  /** @internal */
   quotedNode(this: ArelNode, other: unknown): ReturnType<typeof Nodes.buildQuoted> {
     return Nodes.buildQuoted(other, this);
   },
+  /** @internal */
   isInfinity(this: PredicationHost, value: unknown): 1 | -1 | null | false {
     return rbObjRespondTo(value, "isInfinite") && (rbFSend(value, "isInfinite") as 1 | -1 | null);
   },
 
+  /** @internal */
   isUnboundable(this: PredicationHost, value: unknown): 1 | -1 | false {
     return (
       rbObjRespondTo(value, "isUnboundable") &&
@@ -464,6 +469,7 @@ export const Predications: PredicationsModule = {
     );
   },
 
+  /** @internal */
   isOpenEnded(
     this: PredicationHost & {
       isInfinity(value: unknown): 1 | -1 | null | false;

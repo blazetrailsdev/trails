@@ -335,7 +335,8 @@ leave it as default (which will have the same result).
     return observer;
   }
 
-  static notifyStateChangeObservers(env: RackEnv): void {
+  /** @internal */
+  protected static notifyStateChangeObservers(env: RackEnv): void {
     for (const observer of [...this._stateChangeObservers.values()]) observer.call(null, env);
   }
 }

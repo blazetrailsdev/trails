@@ -40,6 +40,7 @@ interface RunnableHost {
 export class Runnable {
   static readonly [classModule] = true;
 
+  /** @internal */
   set mode(mode: string) {
     (this as unknown as RunnableHost)._mode = mode;
   }

@@ -175,7 +175,10 @@ export const MessagePackWithFallback = {
     );
   },
 
-  /** @missingRailsCall silence_warnings — PERMANENT */
+  /**
+   * @internal
+   * @missingRailsCall silence_warnings — PERMANENT
+   */
   isAvailable(): boolean {
     return ActiveSupport.MessagePack !== undefined;
   },

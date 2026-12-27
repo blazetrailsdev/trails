@@ -10,7 +10,7 @@ class Exposed extends ShowExceptions {
     return captured;
   }
   capture: Frame[] = [];
-  protected template() {
+  template() {
     return ({ frames }: { frames: Frame[] }) => {
       this.capture.push(...frames);
       return "";

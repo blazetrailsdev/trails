@@ -5,7 +5,7 @@ export class UnreadRoomsChannel extends Channel {
     return `user_${userId}_unreads`;
   }
 
-  protected override subscribed(): void {
+  override subscribed(): void {
     this.streamFrom(UnreadRoomsChannel.streamNameFor(this.currentUser().id));
   }
 }

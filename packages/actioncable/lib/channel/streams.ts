@@ -214,6 +214,7 @@ export const Streams = defineModule(
   },
   {},
   {
+    /** @internal */
     get streams(): Record<string, Handler> {
       return ((this as unknown as StreamsChannel)._streams ??= {});
     },

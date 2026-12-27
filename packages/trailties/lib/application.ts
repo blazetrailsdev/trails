@@ -346,7 +346,6 @@ export class Application extends Engine {
     return this.config.appMiddleware().plus(super.buildMiddleware());
   }
 
-  /** @internal */
   buildMiddlewareStack(): RackApp | RackAppObject {
     return this.app();
   }

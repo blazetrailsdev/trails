@@ -109,7 +109,7 @@ Object.defineProperty(ScaffoldControllerGenerator, "name", {
   value: "Trails::Generators::ScaffoldControllerGenerator",
 });
 include(ScaffoldControllerGenerator, ResourceHelpers);
-ScaffoldControllerGenerator.checkClassCollision({ suffix: "Controller" });
+ScaffoldControllerGenerator["checkClassCollision"]({ suffix: "Controller" });
 ScaffoldControllerGenerator.classOption("helper", { type: "boolean" });
 ScaffoldControllerGenerator.classOption("orm", {
   banner: "NAME",

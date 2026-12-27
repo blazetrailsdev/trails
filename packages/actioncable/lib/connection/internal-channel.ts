@@ -72,6 +72,7 @@ export const InternalChannel = defineModule(
   {},
   {},
   {
+    /** @internal */
     get internalChannel(): string {
       const self = this as unknown as InternalChannelConnection;
       return `action_cable/${self.connectionIdentifier}`;

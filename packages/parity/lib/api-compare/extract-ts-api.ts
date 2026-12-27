@@ -1109,6 +1109,7 @@ export function extractFromProgram(
     const relPath = path.relative(srcDir, filePath).replace(/\\/g, "/");
     let fileHasClassOrModule = false;
     const fileFunctions: MethodInfo[] = [];
+    const publicSeats = collectPublicSeats(sourceFile);
     // Local-name → source-module map for this file, used to resolve the
     // two-step re-export pattern (`import { X } ...; export { X };`).
     const localImports = new Map<string, { sourceName: string; moduleSpecifier: string }>();
@@ -1579,6 +1580,7 @@ export function extractFromProgram(
         // per the project mixin convention (docs/porting/modules.md). Record them as
         // internal so `--privates` mode can match them.
         for (const helper of extractFileLocalHelpers(node, relPath)) {
+          if (publicSeats.has(helper.name)) helper.publicSeat = true;
           fileFunctions.push(helper);
         }
       }
@@ -1829,7 +1831,9 @@ export function extractFromProgram(
         const at = list.findIndex((m) => m.name === left.name.text);
         if (!original) continue;
         const { internal: _internal, inventedArms: _inventedArms, ...body } = original;
-        const own = at >= 0 ? list[at].internal : undefined;
+        const own =
+          (at >= 0 ? list[at].internal : undefined) ??
+          (internalJsDocTagApplies(statement) || undefined);
         const aliased = {
           ...body,
           name: left.name.text,
@@ -2804,6 +2808,7 @@ function extractDefinePropertyDirect(
       line,
       file,
       isStatic: true,
+      ...(internalStatement(expr) ? { internal: true } : {}),
     });
     return;
   }
@@ -3285,6 +3290,7 @@ function extractPrototypeAssignmentForOf(
         params,
         line,
         file: host.classInfo.file,
+        ...(internalJsDocTagApplies(node) ? { internal: true } : {}),
       });
     }
   }
@@ -4106,6 +4112,31 @@ function collectModuleSectionVisibility(
   return out;
 }
 
+/** The names a module's public section seats: the entries of `defineModule`'s
+ *  first argument and of any object literal a top-level const holds, less those
+ *  a protected or private section names. */
+function collectPublicSeats(sourceFile: ts.SourceFile): Set<string> {
+  const seats = new Set<string>();
+  const read = (value: ts.Expression | undefined): void => {
+    if (value === undefined) return;
+    const e = unwrapAssertions(value);
+    if (isDefineModuleCall(e)) return read(e.arguments[0]);
+    if (!ts.isObjectLiteralExpression(e)) return;
+    for (const prop of e.properties) {
+      if (ts.isShorthandPropertyAssignment(prop)) seats.add(prop.name.text);
+      else if (ts.isPropertyAssignment(prop)) {
+        const init = unwrapAssertions(prop.initializer);
+        if (ts.isIdentifier(init)) seats.add(init.text);
+      }
+    }
+  };
+  for (const node of sourceFile.statements)
+    if (ts.isVariableStatement(node))
+      for (const d of node.declarationList.declarations) read(d.initializer);
+  for (const name of collectModuleSectionVisibility(sourceFile).keys()) seats.delete(name);
+  return seats;
+}
+
 /** A `defineModule` section entry that names nothing this file declares — a
  *  hole in the stamp, so it is reported rather than silently left public. */
 function unresolvedSectionMessage(node: ts.Node, visibility: string): string {
@@ -4776,6 +4807,7 @@ function readClassAttributeCall(
     return {
       ...(enclosing !== undefined ? { enclosing: enclosing.name } : {}),
       ...(enclosing === undefined && receiver !== undefined ? { receiver } : {}),
+      ...(internalStatement(node) ? { internal: true } : {}),
       names,
       reader: false,
       writer: false,
@@ -5663,6 +5695,7 @@ function harvestDefineMethodSeat(
     isStatic: false,
     line: node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line + 1,
     file,
+    ...(internalJsDocTagApplies(node) ? { internal: true } : {}),
     ...(noRailsEquivalent !== undefined ? { noRailsEquivalent } : {}),
     ...(optionKeys !== undefined ? { optionKeys } : {}),
     ...(calls !== undefined ? { calls } : {}),
@@ -5731,7 +5764,7 @@ export function harvestObjectLiteralMethods(
       bodyless = true;
       params = paramsOfCallableRef(prop.name, checker) ?? [];
       const valueSymbol = checker.getShorthandAssignmentValueSymbol(prop);
-      internal = isInternalSymbol(valueSymbol, checker);
+      internal ||= isInternalSymbol(valueSymbol, checker);
       noRailsEquivalent ??= noRailsEquivalentOfSymbol(valueSymbol, checker);
     } else if (ts.isGetAccessorDeclaration(prop) && prop.name && ts.isIdentifier(prop.name)) {
       mname = prop.name.text;
@@ -5789,7 +5822,7 @@ export function harvestObjectLiteralMethods(
             const decl = target?.valueDeclaration ?? target?.declarations?.[0];
             if (decl && decl.getSourceFile() === prop.getSourceFile()) aliasOf = init.text;
           }
-          internal = isInternalCallableRef(init, checker);
+          internal ||= isInternalCallableRef(init, checker);
           noRailsEquivalent ??= noRailsEquivalentOfSymbol(
             checker.getSymbolAtLocation(init),
             checker,
@@ -6963,6 +6996,7 @@ function extractNamespace(
           params: extractParameters(stmt.parameters),
           line,
           file,
+          ...(internalJsDocTagApplies(stmt) ? { internal: true } : {}),
           ...(noRailsEquivalent !== undefined ? { noRailsEquivalent } : {}),
           ...bodyRecordsOf(stmt.body, conventions),
           ...missingRailsTagsOf(stmt),
@@ -7002,6 +7036,7 @@ function extractNamespace(
               params,
               line,
               file,
+              ...(internalJsDocTagApplies(stmt) ? { internal: true } : {}),
               ...(noRailsEquivalent !== undefined ? { noRailsEquivalent } : {}),
               ...bodyRecordsOf(body, conventions),
               ...missingRailsTagsOf(stmt),

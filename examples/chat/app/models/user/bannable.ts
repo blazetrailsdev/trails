@@ -41,6 +41,7 @@ export const Bannable = defineModule(
   },
   undefined,
   {
+    /** @internal */
     async createBansFromSessions(this: User): Promise<void> {
       const ips = ((await this.sessions.pluck("ip_address")) as (string | null)[]).filter(
         (ip): ip is string => ip != null && ip.trim() !== "",
@@ -50,6 +51,7 @@ export const Bannable = defineModule(
       }
     },
 
+    /** @internal */
     async applyBan(this: User): Promise<void> {
       await this.closeRemoteConnections();
       await this.sessions.deleteAll();

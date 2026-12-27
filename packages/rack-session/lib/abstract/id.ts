@@ -411,7 +411,8 @@ export class Persisted {
     this.sidLength = this.sidbits / 4;
   }
 
-  generateSid(secure: unknown = this.sidSecure): unknown {
+  /** @internal */
+  protected generateSid(secure: unknown = this.sidSecure): unknown {
     try {
       if (isTruthy(secure)) {
         return (secure as { hex(n: number): string }).hex(this.sidLength);
@@ -586,7 +587,8 @@ export class Persisted {
     return SessionHash;
   }
 
-  findSession(
+  /** @internal */
+  protected findSession(
     _env: PersistedRequest,
     _sid: unknown,
   ):
@@ -595,7 +597,8 @@ export class Persisted {
     throw new Error("#find_session not implemented.");
   }
 
-  async writeSession(
+  /** @internal */
+  protected async writeSession(
     _req: PersistedRequest,
     _sid: unknown,
     _session: Record<string, unknown>,
@@ -605,6 +608,7 @@ export class Persisted {
     throw new Error("#write_session not implemented.");
   }
 
+  /** @internal */
   async deleteSession(
     _req: PersistedRequest,
     _sid: unknown,

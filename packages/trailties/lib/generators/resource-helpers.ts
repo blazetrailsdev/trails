@@ -112,4 +112,5 @@ export const ResourceHelpers = {
     klass.classOption("modelName", { type: "string", desc: "ModelName to be used" });
   },
 };
+/** @internal */
 rbModAttrReader({ prototype: ResourceHelpers }, "controllerName", "controllerFileName");

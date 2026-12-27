@@ -13,6 +13,7 @@ export interface PermittedAttributes {
 export function sanitizeForMassAssignment(
   attributes: Record<string, unknown> | Map<string, unknown> | PermittedAttributes,
 ): Record<string, unknown> | Map<string, unknown>;
+/** @internal */
 export function sanitizeForMassAssignment(
   attributes: Record<string, unknown> | Map<unknown, unknown> | PermittedAttributes,
 ): Record<string, unknown> | Map<unknown, unknown>;

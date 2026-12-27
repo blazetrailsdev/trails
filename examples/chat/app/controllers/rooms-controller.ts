@@ -46,6 +46,7 @@ export class RoomsController extends ApplicationController {
     return Current.user!.rooms;
   }
 
+  /** @internal */
   override async ensureCanAdminister(): Promise<void> {
     if (!Current.user!.isCanAdminister(this.room)) await this.head(":forbidden");
   }

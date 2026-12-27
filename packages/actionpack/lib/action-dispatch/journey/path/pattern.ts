@@ -41,40 +41,40 @@ export class AnchoredRegexp extends Visitor {
     );
   }
 
-  protected override visitCAT(node: Node): string {
+  override visitCAT(node: Node): string {
     const cat = node as Cat;
     return `${this.visit(cat.left as Node) as string}${this.visit(cat.right) as string}`;
   }
 
-  protected override visitSYMBOL(node: Node): string {
+  override visitSYMBOL(node: Node): string {
     const name = node.toSym();
     if (!Object.hasOwn(this._matchers, name)) return this._separatorRe;
     const re = this._matchers[name];
     return `(${rbRegToS(rbRegSUnion(...[re].flat()))})`;
   }
 
-  protected override visitGROUP(node: Node): string {
+  override visitGROUP(node: Node): string {
     return `(?:${this.visit(node.left as Node) as string})?`;
   }
 
-  protected override visitLITERAL(node: Node): string {
+  override visitLITERAL(node: Node): string {
     return regexpEscapeUnicode(regexpEscape((node as Literal).left as string));
   }
 
-  protected override visitDOT(node: Node): string {
+  override visitDOT(node: Node): string {
     return regexpEscapeUnicode(regexpEscape((node as Dot).left as string));
   }
 
-  protected override visitSLASH(node: Node): string {
+  override visitSLASH(node: Node): string {
     return (node as Slash).left as string;
   }
 
-  protected override visitSTAR(node: Node): string {
+  override visitSTAR(node: Node): string {
     const re = this._matchers[(node as Star).left.toSym()];
     return re != null ? `(${re instanceof RegExp ? rbRegToS(re) : String(re)})` : "(.+)";
   }
 
-  protected override visitOR(node: Node): string {
+  override visitOR(node: Node): string {
     const children = (node as Or).children().map((n) => this.visit(n) as string);
     return `(?:${children.join("|")})`;
   }

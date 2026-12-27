@@ -298,23 +298,28 @@ export async function removeFile(
 }
 export const removeDir = removeFile;
 
+/** @internal */
 export function outputBuffer(this: BufferHost): StringIO | null {
   return this._outputBuffer ?? null;
 }
 
+/** @internal */
 export function setOutputBuffer(this: BufferHost, outputBuffer: StringIO | null): void {
   this._outputBuffer = outputBuffer;
 }
 
+/** @internal */
 export function concat(this: BufferHost, string: string): void {
   this.outputBuffer!.append(string);
 }
 
+/** @internal */
 export function capture(this: BufferHost, ...args: unknown[]): string {
   const block = args.pop() as (...args: unknown[]) => unknown;
   return withOutputBuffer.call(this, undefined, () => block(...args));
 }
 
+/** @internal */
 export function withOutputBuffer(
   this: BufferHost,
   buf: StringIO = new StringIO(),

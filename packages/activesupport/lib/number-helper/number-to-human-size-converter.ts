@@ -11,7 +11,7 @@ export class NumberToHumanSizeConverter extends NumberConverter<NumberToHumanSiz
     this.validateFloat = true;
   }
 
-  protected convert(): string {
+  convert(): string {
     this.number = kernelFloat(this.number);
 
     const options = this.options;

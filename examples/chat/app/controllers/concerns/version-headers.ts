@@ -10,6 +10,7 @@ export const VersionHeaders = defineModule(
   },
   undefined,
   {
+    /** @internal */
     setVersionHeaders(this: ActionController.Base): void {
       const config = Trails.application.config as unknown as {
         appVersion: string;

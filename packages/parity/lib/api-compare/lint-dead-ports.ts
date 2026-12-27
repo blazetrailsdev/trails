@@ -76,7 +76,8 @@ function rubyMethods(ruby: PackageInfo, pkg: string) {
     [...owner.instanceMethods, ...owner.classMethods].map((m) => ({
       file: rubyFileToTs(m.file ?? owner.file ?? "", pkg),
       name: m.name,
-      isPublic: m.visibility === "public",
+      // An app calls a `# :doc:` private, so no caller here does not make it dead.
+      isPublic: (m.docVisibility ?? m.visibility) === "public",
       core: CORE_CLASSES.has(fqn.split("::")[0]),
     })),
   );

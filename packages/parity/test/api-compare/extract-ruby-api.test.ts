@@ -1886,11 +1886,16 @@ describe("Ruby extractor alias arity resolution", { timeout: RUBY_SUBPROCESS_TIM
 
   // Returns a map of "<fqn>#<method>" -> param-name array after running
   // resolve_aliases!, plus the method's `notes`/`alias_target` keys.
-  function aliasParams(
-    fixtures: Record<string, string>,
-  ): Record<
+  function aliasParams(fixtures: Record<string, string>): Record<
     string,
-    { params: string[]; notes?: string; aliasResolved?: boolean; hasAliasTarget: boolean }
+    {
+      params: string[];
+      notes?: string;
+      aliasResolved?: boolean;
+      hasAliasTarget: boolean;
+      visibility: string;
+      docVisibility?: string;
+    }
   > {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "alias-rb-"));
     try {
@@ -1916,6 +1921,8 @@ describe("Ruby extractor alias arity resolution", { timeout: RUBY_SUBPROCESS_TIM
               notes: m[:notes],
               aliasResolved: m[:aliasResolved],
               hasAliasTarget: m.key?(:alias_target),
+              visibility: m[:visibility],
+              docVisibility: m[:docVisibility],
             }
           end
         end
@@ -1952,6 +1959,42 @@ describe("Ruby extractor alias arity resolution", { timeout: RUBY_SUBPROCESS_TIM
     expect(r["Arel::Visitors::ToSql#visit_Set"].params).toEqual(["o", "collector"]);
     // The transient resolution key never reaches the manifest.
     expect(r["Arel::Visitors::ToSql#visit_String"].hasAliasTarget).toBe(false);
+  });
+
+  it("gives an alias its target's visibility, which a later `private` overrides", () => {
+    const r = aliasParams({
+      "r.rb": `
+        class Range
+          def overlap?(other); end
+          def step; end
+          private
+          def hidden; end
+          alias :overlaps? :overlap?
+          alias :concealed :hidden
+          alias :walk :step
+          private :walk
+        end
+      `,
+    });
+    expect(r["Range#overlaps?"].visibility).toBe("public");
+    expect(r["Range#concealed"].visibility).toBe("private");
+    expect(r["Range#walk"].visibility).toBe("private");
+  });
+
+  it("keeps Ruby's visibility beside the one `# :doc:` gives", () => {
+    const r = aliasParams({
+      "d.rb": `
+        class Documented
+          private
+            def shown # :doc:
+            end
+            def hidden
+            end
+        end
+      `,
+    });
+    expect(r["Documented#shown"]).toMatchObject({ visibility: "private", docVisibility: "public" });
+    expect(r["Documented#hidden"].docVisibility ?? null).toBeNull();
   });
 
   it("records an `alias_method` sent to the singleton class", () => {

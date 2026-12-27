@@ -60,6 +60,7 @@ export const Diffing = defineModule(
     },
   },
   {
+    /** @internal */
     async isEnrolledInCredentialsDiffing(this: DiffingHost): Promise<boolean> {
       return (
         (await this.gitattributes().isFile()) &&
@@ -67,15 +68,18 @@ export const Diffing = defineModule(
       );
     },
 
+    /** @internal */
     async isDiffingDriverConfigured(): Promise<boolean | null> {
       return rbFSystem("git config --get diff.trails_credentials.textconv", { out: File.NULL });
     },
 
+    /** @internal */
     async configureDiffingDriver(this: DiffingHost): Promise<void> {
       await rbFSystem(`git config diff.trails_credentials.textconv '${this.executable("diff")}'`);
       this.say("Configured Git diff driver for credentials.");
     },
 
+    /** @internal */
     gitattributes(this: DiffingHost): Pathname {
       return (this._gitattributes ??= (root() ?? new Pathname(Dir.pwd())).join(".gitattributes"));
     },

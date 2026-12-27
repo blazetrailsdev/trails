@@ -215,7 +215,7 @@ export class HashMerger {
     return new Merger(this.relation, this.other()).merge();
   }
 
-  private other(): Relation<Base> {
+  other(): Relation<Base> {
     const other: Relation<Base> = ActiveRecord.Relation.create(this.relation.model, {
       table: this.relation.table,
       predicateBuilder: this.relation.predicateBuilder,

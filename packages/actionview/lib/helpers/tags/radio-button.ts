@@ -6,7 +6,7 @@ import { Base } from "./base.js";
 import { Checkable } from "./checkable.js";
 
 export class RadioButton extends Base {
-  declare protected isInputChecked: (options: Record<string, unknown>) => boolean;
+  declare isInputChecked: (options: Record<string, unknown>) => boolean;
   private _tagValue: unknown;
 
   constructor(

@@ -7,7 +7,8 @@ import type { Room } from "../models/room.ts";
 import type { Search } from "../models/search.ts";
 
 export class SearchesController extends ApplicationController {
-  declare query: string | null | undefined;
+  /** @internal */
+  declare protected query: string | null | undefined;
   declare messages: Message[];
   declare recentSearches: Relation<Search>;
   declare returnToRoom: Room | null;

@@ -9,7 +9,7 @@ export class Inline extends Template {
       mod._compiledMethods.delete(methodName);
     };
 
-  protected override async compile(mod: CompiledMethodContainer): Promise<void> {
+  override async compile(mod: CompiledMethodContainer): Promise<void> {
     await super.compile(mod);
     ObjectSpace.defineFinalizer(this, Inline.Finalizer(this.methodName(), mod));
   }

@@ -166,11 +166,11 @@ export class PermitScrubber extends Scrubber {
 }
 
 export class TargetScrubber extends PermitScrubber {
-  protected override isAllowedNode(node: Html5Node): boolean {
+  override isAllowedNode(node: Html5Node): boolean {
     return !super.isAllowedNode(node);
   }
 
-  protected override isScrubAttribute(name: string): boolean {
+  override isScrubAttribute(name: string): boolean {
     return !super.isScrubAttribute(name);
   }
 }

@@ -24,6 +24,7 @@ export const TrackedRoomVisit = defineModule(
       );
     },
 
+    /** @internal */
     async defaultRoom(this: Host): Promise<Room | null> {
       return await (
         Current.user!.rooms as unknown as { original(): Promise<Room | null> }

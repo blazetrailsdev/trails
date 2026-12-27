@@ -14,7 +14,7 @@ export class NumberToCurrencyConverter extends NumberConverter<NumberToCurrencyO
     this.namespace = "currency";
   }
 
-  protected convert(): string {
+  convert(): string {
     const options = this.options;
     let format = options.format as string;
 

@@ -6,7 +6,7 @@ export class NumberToDelimitedConverter extends NumberConverter<NumberWithDelimi
     this.validateFloat = true;
   }
 
-  protected convert(): string {
+  convert(): string {
     return this.parts().join(this.options.separator as string);
   }
 

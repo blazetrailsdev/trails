@@ -152,6 +152,39 @@ describe("parity:api:visibility", () => {
     expect(names(manifest("ts", { "pool.ts:Helper": helper }), ruby)).toEqual([]);
   });
 
+  it("counts an alias whose target the extractor resolved", () => {
+    const alias = m("lease_all", "private", { notes: "alias", aliasResolved: true });
+    const resolved = manifest("ruby", pool({ instanceMethods: [alias] }));
+    expect(names(tsPool({ instanceMethods: [m("leaseAll")] }), resolved)).toEqual([
+      "Pool.leaseAll",
+    ]);
+  });
+
+  it("holds a `# :doc:` private to Ruby's visibility, on a class member alone", () => {
+    const documented = manifest(
+      "ruby",
+      pool({ instanceMethods: [m("build_lease", "private", { docVisibility: "public" })] }),
+    );
+    const open = tsPool({ instanceMethods: [m("buildLease")] });
+    const hidden = tsPool({ instanceMethods: [m("buildLease", "protected")] });
+    expect(names(open, documented)).toEqual(["Pool.buildLease"]);
+    expect(names(hidden, documented)).toEqual([]);
+    expect(names(hidden, documented, false)).toEqual([]);
+    const fns = { "pool.ts": [m("buildLease")] };
+    expect(names(manifest("ts", {}, {}, fns), documented)).toEqual([]);
+    const seat = m("buildLease", "public", { aliasParams: [] } as Partial<MethodInfo>);
+    expect(names(tsPool({ instanceMethods: [seat] }), documented)).toEqual([]);
+  });
+
+  it("does not report an unexported function assigned to a public member", () => {
+    const fns = { "pool.ts": [m("lease", "private", { internal: true })] };
+    const seated = { "pool.ts:Pool": entity("Pool", "pool.ts", { instanceMethods: [m("lease")] }) };
+    expect(names(manifest("ts", {}, {}, fns), ruby, false)).toEqual(["null.lease"]);
+    expect(names(manifest("ts", seated, {}, fns), ruby, false)).toEqual([]);
+    const sectioned = { "pool.ts": [{ ...fns["pool.ts"][0], publicSeat: true }] };
+    expect(names(manifest("ts", {}, {}, sectioned), ruby, false)).toEqual([]);
+  });
+
   it("reports a Rails-public method ported private only as the inverse", () => {
     const ts = tsPool({ instanceMethods: [m("lease", "private", { internal: true })] });
     expect(names(ts, ruby)).toEqual([]);

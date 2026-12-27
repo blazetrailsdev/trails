@@ -18,15 +18,15 @@ describe("Rack::Session::Abstract::Persisted", () => {
   });
 
   it("#generated_sid generates a session identifier", async () => {
-    expect(pers.generateSid()).toMatch(/^[0-9a-fA-F]+$/);
-    expect(pers.generateSid(null)).toMatch(/^[0-9a-fA-F]+$/);
+    expect(pers["generateSid"]()).toMatch(/^[0-9a-fA-F]+$/);
+    expect(pers["generateSid"](null)).toMatch(/^[0-9a-fA-F]+$/);
 
     const obj = {
       hex(_: number): string {
         throw new NotImplementedError();
       },
     };
-    expect(pers.generateSid(obj)).toMatch(/^[0-9a-fA-F]+$/);
+    expect(pers["generateSid"](obj)).toMatch(/^[0-9a-fA-F]+$/);
   });
 
   it("#commit_session? returns false if :skip option is given", async () => {
@@ -37,7 +37,7 @@ describe("Rack::Session::Abstract::Persisted", () => {
 
   it("#commit_session writes to rack.errors if session cannot be written", async () => {
     pers = new klass(undefined);
-    pers.writeSession = async () => undefined;
+    (pers as unknown as { writeSession: unknown }).writeSession = async () => undefined;
     const errors = new StringIO();
     const env: Record<string, unknown> = { "rack.errors": errors };
     const req = request(env);
@@ -64,12 +64,12 @@ describe("Rack::Session::Abstract::Persisted", () => {
   });
 
   it("#find_session raises", async () => {
-    expect(() => pers.findSession(null as never, null)).toThrow(Error);
+    expect(() => pers["findSession"](null as never, null)).toThrow(Error);
   });
 
   it("#write_session raises", async () => {
     await expect(
-      pers.writeSession(null as never, null, null as never, null as never),
+      pers["writeSession"](null as never, null, null as never, null as never),
     ).rejects.toThrow(Error);
   });
 

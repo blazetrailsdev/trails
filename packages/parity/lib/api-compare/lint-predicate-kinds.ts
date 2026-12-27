@@ -26,6 +26,7 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { OUTPUT_DIR } from "./config.js";
+import { staleMarkFailure } from "./param-name-mark.js";
 import { scopeMismatch, scopeOf, scopedMarks } from "./scope.js";
 import {
   exceedances,
@@ -104,11 +105,14 @@ export async function main(argv: string[]): Promise<number> {
     return 1;
   }
 
-  for (const v of stale) {
-    console.log(
-      `predicate-kind gate: ${v.package} mark ${v.mark} is above the current ` +
-        `${v.current} — narrow it with \`pnpm parity:api:predicates:tighten\`.`,
-    );
+  const staleFailure = staleMarkFailure(
+    "predicate-kind gate",
+    "parity:api:predicates:tighten",
+    stale.map((v) => ({ ...v, dimension: "total" })),
+  );
+  if (staleFailure !== null) {
+    console.error(staleFailure);
+    return 1;
   }
   console.log("predicate-kind gate: OK");
   return 0;

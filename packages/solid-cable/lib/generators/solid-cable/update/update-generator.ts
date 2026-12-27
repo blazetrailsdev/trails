@@ -24,9 +24,12 @@ export class UpdateGenerator extends Base {
   declare static currentMigrationNumber: Extended<typeof ClassMethods>["currentMigrationNumber"];
   static nextMigrationNumber = ActiveRecordMigration.nextMigrationNumber;
 
-  dbMigratePath = ActiveRecordMigration.dbMigratePath;
-  defaultMigratePath = ActiveRecordMigration.defaultMigratePath;
-  configuredMigratePath = ActiveRecordMigration.configuredMigratePath;
+  /** @internal */
+  protected dbMigratePath = ActiveRecordMigration.dbMigratePath;
+  /** @internal */
+  protected defaultMigratePath = ActiveRecordMigration.defaultMigratePath;
+  /** @internal */
+  protected configuredMigratePath = ActiveRecordMigration.configuredMigratePath;
 
   async copyFiles(): Promise<void> {
     await this.migrationTemplate(
