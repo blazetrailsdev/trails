@@ -1114,11 +1114,10 @@
     }
   },
   "ember-cli-trails": {
-    "rows": 34,
+    "rows": 35,
     "excluded": [
       "app/helpers/ember-trails-helper.ts::EmberTrailsHelper",
-      "assets/app/helpers/ember-cli-trails-assets-helper.ts::EmberCliTrailsAssetsHelper",
-      "terrapin.ts::CommandLine"
+      "assets/app/helpers/ember-cli-trails-assets-helper.ts::EmberCliTrailsAssetsHelper"
     ],
     "unwalked": [],
     "residue": {
@@ -1128,7 +1127,8 @@
       "html-page/capture.ts::BlockWithoutArguments": "HtmlPage::Capture::BlockWithoutArguments",
       "html-page/capture.ts::Capture": "HtmlPage::Capture",
       "html-page/capture.ts::NullBlock": "HtmlPage::Capture::NullBlock",
-      "html-page/renderer.ts::Renderer": "HtmlPage::Renderer"
+      "html-page/renderer.ts::Renderer": "HtmlPage::Renderer",
+      "terrapin/command-line.ts::CommandLine": "Terrapin::CommandLine"
     }
   },
   "et-orbi": {

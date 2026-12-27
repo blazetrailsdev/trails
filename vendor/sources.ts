@@ -2660,9 +2660,6 @@ export const SOURCES: readonly UpstreamSource[] = [
         libPath: "lib/terrapin",
         libEntryFile: "lib/terrapin.rb",
         testPath: "spec",
-        compareApi: false,
-        apiExcludedReason:
-          "not ported: packages/ember-cli-trails/lib/terrapin.ts holds CommandLine#command, the one method ember-cli-rails calls.",
         compareTests: false,
         testsExcludedReason:
           "not ported: ember-cli-rails' own command specs cover the ported method.",

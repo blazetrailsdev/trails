@@ -6148,6 +6148,9 @@ function compareUnder(
         rc: string,
         receivers: Record<string, string[]> | undefined,
       ): string[] | null =>
+        ((receivers?.[rc] ?? ["self"]).includes("self")
+          ? scopedSkipMirrorName(rc, rubyFile, pkg, conventions)
+          : null) ??
         rubyCallToTsForReceivers(rc, pkg, receivers, rubyFileDefinesInstanceNew, conventions);
 
       const checkCalls = (

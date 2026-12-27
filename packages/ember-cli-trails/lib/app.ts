@@ -51,7 +51,7 @@ export class App {
   private readonly _shell: Shell;
   private readonly _build: BuildMonitor;
   private _compiled?: boolean;
-  private _prepared?: true;
+  private _prepared?: Promise<true>;
   private _devServer?: DevServer;
 
   constructor(name: string, options: AppOptions = {}) {
@@ -307,12 +307,16 @@ export class App {
   }
 
   /** @internal */
-  private async prepare(): Promise<true> {
-    if (!this._prepared) {
-      await this._build.reset();
-      this._prepared = true;
-    }
-    return this._prepared;
+  private prepare(): Promise<true> {
+    return (this._prepared ??= (async (): Promise<true> => {
+      try {
+        await this._build.reset();
+        return true;
+      } catch (error) {
+        this._prepared = undefined;
+        throw error;
+      }
+    })());
   }
 
   /** @internal */

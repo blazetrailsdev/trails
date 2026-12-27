@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmberCli } from "@blazetrails/ember-cli-trails";
 import { Application, DSL, Rake } from "@blazetrails/rake";
 import { Trails } from "@blazetrails/trailties";
+import { Engine as AssetsEngine } from "../lib/assets/engine.js";
 import { Engine } from "../lib/engine.js";
 
 describe("EmberCli::Engine", () => {
@@ -30,6 +31,12 @@ describe("EmberCli::Engine", () => {
     await (await Rake.application!.get("assets:precompile")).invoke();
 
     expect(calls).toEqual(["install", "compile"]);
+  });
+
+  it("defines each task once when the assets engine loads its tasks too", async () => {
+    await AssetsEngine.instance().loadTasks();
+
+    expect((await Rake.application!.get("ember:compile")).actions).toHaveLength(1);
   });
 
   it("runs the test suites", async () => {

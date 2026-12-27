@@ -206,7 +206,6 @@ export class PathSet {
     return (this._npm ??= this.pathForExecutable("npm"));
   }
 
-  /** @missingRailsCall yarn? — PERMANENT */
   yarn(): Pathname | null {
     if (this.isYarn()) {
       return (this._yarn ??= this.packageManagerExecutable("yarn"));

@@ -334,6 +334,7 @@ describe("vendor/sources.ts", () => {
       "ember-cli-trails",
       "ember-cli-trails-assets",
       "html-page",
+      "terrapin",
     ]);
     expect(apiComparePackages()).toContain("i18n");
     expect(Object.keys(libPathsManifest())).toContain("i18n");

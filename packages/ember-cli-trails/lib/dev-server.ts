@@ -67,8 +67,14 @@ export class DevServer {
   }
 
   port(): Promise<number> {
-    return (this._port ??= (async () =>
-      Number(toI(await this.option("port", () => this.availablePort()))))());
+    return (this._port ??= (async () => {
+      try {
+        return Number(toI(await this.option("port", () => this.availablePort())));
+      } catch (error) {
+        this._port = undefined;
+        throw error;
+      }
+    })());
   }
 
   timeout(): number {

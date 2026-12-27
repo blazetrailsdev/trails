@@ -3,6 +3,7 @@ import { Errno } from "@blazetrails/ruby-compat/errno";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { STDERR as $stderr, STDOUT as $stdout } from "@blazetrails/ruby-compat/io";
 import { rbFSpawn } from "@blazetrails/ruby-compat/kernel-fork";
+import { Monitor } from "@blazetrails/ruby-compat/monitor";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import type { File } from "@blazetrails/ruby-compat/file";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
@@ -23,6 +24,7 @@ export class Shell {
   private readonly paths: PathSet;
   private readonly env: Record<string, string | undefined>;
   private readonly ember: Command;
+  private readonly _monitor = new Monitor();
   private readonly _onExit: () => void;
   protected readonly options: object | null = null;
   private devServerPid: number | null = null;
@@ -51,13 +53,15 @@ export class Shell {
   }
 
   async buildAndWatch(): Promise<void> {
-    if (!this.isRunning()) {
-      this.lockBuildfile();
-      this.pid = await this.spawn(this.ember.build({ watch: true }), {
-        err: this.paths.buildErrorFile().toString(),
-      });
-      this.detach();
-    }
+    await this._monitor.synchronize(async () => {
+      if (!this.isRunning()) {
+        this.lockBuildfile();
+        this.pid = await this.spawn(this.ember.build({ watch: true }), {
+          err: this.paths.buildErrorFile().toString(),
+        });
+        this.detach();
+      }
+    });
   }
 
   async startDevServer({ host, port }: { host: string; port: number }): Promise<number> {

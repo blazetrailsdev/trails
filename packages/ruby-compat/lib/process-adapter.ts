@@ -518,21 +518,49 @@ export function setSourceMapsSupport(enabled: boolean): void {
   requireAdapter().setSourceMapsSupport?.(enabled);
 }
 
+const teardowns: (() => void)[] = [];
+
+/**
+ * `rb_ec_teardown` (`vendor/ruby/v3.3.11/eval.c:149`) on a signal nothing traps:
+ * `default_handler` (`vendor/ruby/v3.3.11/signal.c:1101`) raises for it, so `block`
+ * runs before the process dies of the signal. The blocks run in ascending `order`.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function onDefaultSignal(order: 0 | 1, block: () => void): void {
+  if (teardowns.length === 0) {
+    const adapter = requireAdapter();
+    for (const signo of ["SIGHUP", "SIGINT", "SIGTERM"] as const) {
+      const off = adapter.onSignal(signo, () => {
+        off();
+        if ((adapter.signalListenerCount?.(signo) ?? 0) > 0) return;
+        for (const teardown of teardowns.splice(0)) teardown?.();
+        if (adapter.kill) adapter.kill(adapter.pid(), signo);
+        else adapter.exit(128 + (adapter.signo?.(signo) ?? 0));
+      });
+    }
+  }
+  teardowns[order] = block;
+}
+
 const endProcs: (() => void)[] = [];
 
 /**
  * `rb_f_at_exit` (`vendor/ruby/v3.3.11/eval_jump.c:38`), `Kernel#at_exit`,
  * through `rb_set_end_proc` (`:59`): the blocks run once, newest first, when
- * the process exits.
+ * the process exits or dies of a signal nothing traps.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function atExit(block: () => void): () => void {
   if (endProcs.length === 0) {
-    requireAdapter().onExit?.(() => {
+    const execEndProcs = () => {
       for (const proc of endProcs.splice(0).reverse()) proc();
-    });
+    };
+    requireAdapter().onExit?.(execEndProcs);
+    onDefaultSignal(0, execEndProcs);
   }
   endProcs.push(block);
   return block;

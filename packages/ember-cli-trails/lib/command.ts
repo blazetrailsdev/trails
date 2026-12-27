@@ -3,7 +3,7 @@ import { rbObjAsString, rtest } from "@blazetrails/ruby-compat/object";
 import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
 import { EmberCli } from "./ember-cli.js";
 import type { PathSet } from "./path-set.js";
-import { CommandLine } from "./terrapin.js";
+import { CommandLine } from "./terrapin/command-line.js";
 
 export class Command {
   private readonly options: Record<string, unknown>;

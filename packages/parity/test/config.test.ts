@@ -199,11 +199,11 @@ describe("package sources and marks", () => {
 const HELD: Record<string, [Iterable<string>, string]> = {
   inlinedFromBucket: [
     INLINED_FROM_PACKAGES,
-    "arel csshttprequest diagram discard ember-cli-trails ember-cli-trails-assets flipper html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz",
+    "arel csshttprequest diagram discard ember-cli-trails ember-cli-trails-assets flipper html-page terrapin inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz",
   ],
   testGates: [
     GATE_ENFORCED_PACKAGES,
-    "activerecord diagram discard ember-cli-trails ember-cli-trails-assets html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz",
+    "activerecord diagram discard ember-cli-trails ember-cli-trails-assets html-page terrapin inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz",
   ],
   armThrow: [
     ARM_THROW,
@@ -211,7 +211,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      actionview activemodel activerecord activerecord-test-support activesupport arel
      auth-sanitizer bcrypt connection-pool controller-testing crass csshttprequest dalli
      devise devise-i18n devise-invitable devise-passwordless devise-security devise-two-factor
-     diagram did-you-mean discard ember-cli-trails ember-cli-trails-assets flipper globalid hashie html-page i18n inertia kaminari kredis letter-opener letter-opener-web lines lograge
+     diagram did-you-mean discard ember-cli-trails ember-cli-trails-assets flipper globalid hashie html-page terrapin i18n inertia kaminari kredis letter-opener letter-opener-web lines lograge
      logstash-event mysql2 oauth2 omniauth omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pg pundit rack rack-attack rack-contrib
      rack-openid rack-session rack-test rack-timeout rails-email-validator redis redis-client
@@ -223,7 +223,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
     PARAM_NAMES,
     `abstractcontroller actioncable actioncontroller actiondispatch actionview activemodel
      activerecord activesupport arel bcrypt builder chronic connection-pool csshttprequest
-     diagram did-you-mean discard ember-cli-trails ember-cli-trails-assets et-orbi flipper fugit globalid html-page inertia kaminari kredis listen marcel mini-magick omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 raabro rack rack-contrib
+     diagram did-you-mean discard ember-cli-trails ember-cli-trails-assets et-orbi flipper fugit globalid html-page terrapin inertia kaminari kredis listen marcel mini-magick omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 raabro rack rack-contrib
      rails-dom-testing redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz trailties useragent zeitwerk`,
   ],
   extraSurface: [
@@ -232,7 +232,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      actionview activemodel activerecord arel auth-sanitizer autolink bcrypt builder chronic
      connection-pool controller-testing crass csshttprequest dalli devise devise-i18n
      devise-invitable devise-passwordless devise-security devise-two-factor diagram did-you-mean discard ember-cli-trails ember-cli-trails-assets
-     et-orbi flipper fugit globalid hashie html-page i18n inertia kaminari kredis letter-opener letter-opener-web lines listen lograge
+     et-orbi flipper fugit globalid hashie html-page terrapin i18n inertia kaminari kredis letter-opener letter-opener-web lines listen lograge
      logstash-event marcel mini-magick oauth2 omniauth omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pg pundit raabro rack rack-attack rack-cache
      rack-contrib rack-openid rack-session rack-test rack-timeout rackup rails-dom-testing
@@ -244,7 +244,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
     `actioncable actioncontroller actiondispatch actionview activejob activerecord
      activesupport auth-sanitizer connection-pool controller-testing crass csshttprequest
      dalli devise devise-i18n devise-invitable devise-passwordless devise-security
-     devise-two-factor diagram discard ember-cli-trails ember-cli-trails-assets flipper hashie html-page i18n inertia kaminari kredis letter-opener letter-opener-web lines lograge
+     devise-two-factor diagram discard ember-cli-trails ember-cli-trails-assets flipper hashie html-page terrapin i18n inertia kaminari kredis letter-opener letter-opener-web lines lograge
      logstash-event oauth2 omniauth omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-oauth2 omniauth-openid
      omniauth-rails-csrf-protection paper-trail pundit rack rack-attack rack-contrib
      rack-openid rack-test rack-timeout rails-email-validator redis redis-client responders

@@ -4,10 +4,10 @@
     "bower": "*"
   },
   <% } %>
-  <% if (await this.packageManagerSpec()) { %>
+  <% if ((await this.packageManagerSpec()) != null) { %>
   "packageManager": <%= JSON.stringify(await this.packageManagerSpec()) %>,
   <% } %>
-  <% if (await this.nodeEngine()) { %>
+  <% if ((await this.nodeEngine()) != null) { %>
   "engines": {
     "node": <%= JSON.stringify(await this.nodeEngine()) %>
   },

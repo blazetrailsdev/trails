@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CommandLine } from "@blazetrails/ember-cli-trails/terrapin";
+import { CommandLine } from "@blazetrails/ember-cli-trails/terrapin/command-line";
 import { getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
 
 describe.runIf(getProcessAdapter().platform() !== "win32")("Terrapin::CommandLine#command", () => {
