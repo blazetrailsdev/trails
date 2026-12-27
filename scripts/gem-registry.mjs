@@ -71,6 +71,12 @@ export async function gemRegistry() {
       }
       add(gems.size === 1 ? [...gems][0] : own ? gemOf(source, own) : short, manifest, name, ref);
     }
+    // A source no gate scores has no `packages`, so its port has no `mirrors`
+    // row: the package exports it at the source's name instead.
+    for (const { name, origin, packages } of SOURCES) {
+      if (packages.length > 0 || !Object.hasOwn(manifest.exports ?? {}, `./${name}`)) continue;
+      add(/([^/]+)\.git$/.exec(origin.url)[1], manifest, name, origin.ref);
+    }
   }
   return serialize(registry);
 }

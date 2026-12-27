@@ -6,10 +6,12 @@ import {
   type RubyMacro,
   type RubyMethod,
   type RubyOwner,
+  type RubyParam,
 } from "./app-compare.js";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { parseLockfile } from "./deps.js";
 import { disabledFor, isPathMatch, levelOf, roleOf, type ResolvedLevels } from "./levels.js";
+import { jsRegexp } from "./js-regexp.js";
 import type { App } from "./load-config.js";
 import { CODE_KEYS, LAMBDA, NON_LITERAL } from "./models.js";
 import { ParityError } from "./parity-error.js";
@@ -36,7 +38,18 @@ const AUGMENTED: Readonly<Record<string, string>> = {
   has_rich_text: "@blazetrails/actiontext",
 };
 
-const COLUMN_NAMED = /^(enum|store|store_accessor|serialize|has_secure_password|validates.*)$/;
+const COLUMN_NAMED =
+  /^(enum|store|store_accessor|serialize|has_secure_(password|token)|validates.*|attribute|alias_attribute|normalizes|encrypts|attr_readonly)$/;
+
+const JOINED =
+  /^(delegate|validates.*|normalizes|encrypts|attr_readonly|accepts_nested_attributes_for)$/;
+
+const HOSTS: readonly (readonly [macro: RegExp, host: string])[] = [
+  [/_action$/, "ActionController::Base"],
+  [/_(perform|enqueue)$/, "ActiveJob::Base"],
+  [/_deliver$/, "ActionMailer::Base"],
+  [/_(un)?subscribe$/, "ActionCable::Channel::Base"],
+];
 
 const ASSOCIATION = /^(has_(many|one|and_belongs_to_many)|belongs_to|delegated_type)$/;
 
@@ -107,6 +120,7 @@ class ScaffoldedFile {
     private readonly rubyFile: string,
     private readonly info: RubyFile,
     private readonly homes: Map<string, Home>,
+    private readonly appMacros: object = {},
   ) {
     this.#waiting = new Map(ownersOf(info));
     this.#names = exportNames(info);
@@ -137,13 +151,14 @@ class ScaffoldedFile {
     this.#blocks.push(owner!.class ? this.classFor(name, owner!) : this.moduleFor(name));
   }
 
-  private use(name: string, module: string): string {
+  private use(written: string, module: string): string {
+    const name = written.replace(/^type /, "");
     const [root] = name.split(".");
     const names = this.#imports.get(module) ?? new Set<string>();
     this.#imports.set(module, names);
     if (!this.#own.has(root) && (this.#sources.get(root) ?? module) === module) {
       this.#sources.set(root, module);
-      names.add(root);
+      names.add(name === written ? root : `type ${root}`);
       return name;
     }
     const words = module.replace(/^(@blazetrails|[./]+)\/|\.ts$/g, "").split(/\W/);
@@ -192,6 +207,16 @@ class ScaffoldedFile {
         : `(${this.callable(line)})()`;
     }
     if (value === LAMBDA) return this.callable(line);
+    if (isOptions(value) && "$regexp" in value) {
+      const [source, options] = value.$regexp as [string, string];
+      return jsRegexp(source, options) ?? this.value(NON_LITERAL, key, line, codeKeys);
+    }
+    if (isOptions(value) && "$range" in value) {
+      const [first, last, isExclusive] = value.$range as [unknown, unknown, boolean];
+      const ends = [first, last].map((end) => this.value(end, "", line, []));
+      const range = this.use("Range", "@blazetrails/ruby-compat");
+      return `new ${range}(${[...ends, ...(isExclusive ? ["true"] : [])].join(", ")})`;
+    }
     if (Array.isArray(value)) {
       return `[${value.map((v) => this.value(v, key, line, codeKeys)).join(", ")}]`;
     }
@@ -199,6 +224,9 @@ class ScaffoldedFile {
     if (typeof value !== "string") return JSON.stringify(value);
     if (/^(message|too(Short|Long)|wrongLength)$/.test(key)) return JSON.stringify(value);
     const isMethod = /^:\w/.test(value) || key === "if" || key === "unless";
+    if (key === "rejectIf") {
+      return JSON.stringify(value === "all_blank" ? value : methodName(value));
+    }
     if (isMethod) return JSON.stringify(`:${methodName(value.replace(/^:/, ""))}`);
     return JSON.stringify(codeKeys.includes(key) ? snakeToCamel(value) : value);
   }
@@ -228,18 +256,23 @@ class ScaffoldedFile {
     return JSON.stringify(COLUMN_NAMED.test(macro) ? name : snakeToCamel(name));
   }
 
-  private macro(row: RubyMacro, owner: string, host: string, receiver: string): string {
+  private macro(rows: readonly RubyMacro[], owner: string, host: string, receiver: string) {
+    const [row] = rows;
     const { macro, line } = row;
     const isScoped = ASSOCIATION.test(macro) && Object.hasOwn(row.options, "scope");
-    const { values, keys = [], class_name_or_coder: coder, ...options } = row.options;
+    const { values, keys = [], class_name_or_coder: coder, ...rest } = row.options;
+    const { cast_type: castType, old_name: oldName, ...options } = rest;
     if (isScoped) delete options.scope;
-    const name = this.nameFor(row, owner);
+    const names = rows.map((r) => this.nameFor(r, owner));
+    const name = names.join(", ");
     const codeKeys = macro === "delegate" ? [...CODE_KEYS, "prefix"] : CODE_KEYS;
     const isAttached = /_attached$/.test(macro);
     const written = isAttached ? codeKeys.filter((k) => k !== "dependent") : codeKeys;
     const tail = Object.keys(options).length > 0 ? [this.object(options, line, written)] : [];
-    const call = (args: string[]): string =>
-      `${receiver}.${snakeToCamel(macro)}(${args.join(", ")});`;
+    const to = Object.hasOwn(this.appMacros, macro)
+      ? `(${host} as unknown as { ${snakeToCamel(macro)}(...args: unknown[]): void })`
+      : receiver;
+    const call = (args: string[]) => `${to}.${snakeToCamel(macro)}(${args.join(", ")});`;
     if (Object.hasOwn(AUGMENTED, macro) && !this.#imports.has(AUGMENTED[macro])) {
       this.#imports.set(AUGMENTED[macro], new Set());
     }
@@ -253,26 +286,93 @@ class ScaffoldedFile {
     const block = this.callable(line);
     if (macro === "scope") return call([name, block]);
     if (macro === "validates_each") return call([`[${name}]`, block, ...tail]);
+    if (macro === "generates_token_for") {
+      return call([name, tail[0] ?? "{}", ...(row.block ? [block] : [])]);
+    }
     const body = `() => { /* TODO ${this.rubyFile}:${line} */ }`;
     if (isAttached && row.block) return call([name, tail[0] ?? "{}", body]);
     if (ASSOCIATION.test(macro) && row.block) {
       return call([name, isScoped ? block : "null", tail[0] ?? "{}", body]);
     }
-    const positional = [values, coder, ...[keys].flat()]
+    const positional = [values, coder, castType, oldName, ...[keys].flat()]
       .filter((v) => v !== undefined)
       .map((v) => this.value(v, "values", line, []));
     return call([name, ...(isScoped ? [block] : []), ...positional, ...tail]);
   }
 
-  private macros(owner: string, host: string, isTyped: boolean): string[] {
-    const rows = this.info.models?.[owner] ?? [];
+  private macros(
+    rows: readonly RubyMacro[],
+    owner: string,
+    host: string,
+    isTyped: boolean,
+  ): string[] {
     const isPlain = isTyped || rows.every((r) => ["include", "delegate"].includes(r.macro));
-    const receiver = isPlain ? host : `(${host} as unknown as typeof ${this.typeOfBase()})`;
-    return rows.map((row) => this.macro(row, owner, host, receiver));
+    const receiver = isPlain ? host : `(${host} as unknown as typeof ${this.typeOfBase([])})`;
+    const calls: RubyMacro[][] = [];
+    for (const row of rows) {
+      if (row.joined) calls.at(-1)!.push(row);
+      else calls.push([row]);
+    }
+    return calls.flatMap((call) => {
+      const { macro } = call[0];
+      if (JOINED.test(macro)) return [this.macro(call, owner, host, receiver)];
+      const names = macro === "include" ? [...call].reverse() : call;
+      return names.map((row) => this.macro([row], owner, host, receiver));
+    });
   }
 
-  private typeOfBase(): string {
-    return this.use("type Base", "@blazetrails/activerecord").slice("type ".length);
+  private typeOfBase(rows: readonly RubyMacro[]): string {
+    const host = HOSTS.find(([macro]) => rows.some((row) => macro.test(row.macro)))?.[1];
+    const [name, module] = EXTERNAL[host ?? "ActiveRecord::Base"];
+    return this.use(`type ${name}`, module);
+  }
+
+  private parameters({ params = [], line }: RubyMethod): string {
+    const seen = new Set<string>();
+    const local = (name: string | null, fallback: string): string => {
+      let written = snakeToCamel(name ?? fallback);
+      while (RESERVED.test(written) || seen.has(written)) written += "_";
+      seen.add(written);
+      return written;
+    };
+    const positional = ({ kind, name, names, default: value }: RubyParam): string => {
+      if (names) return `[${names.map((n) => local(n, "arg")).join(", ")}]: unknown[]`;
+      const written = `${local(name, "arg")}: unknown`;
+      return kind === "opt" ? `${written} = ${this.value(value, "", line, [])}` : written;
+    };
+    const splat = params.findIndex((p) => p.kind === "rest");
+    const lead = splat === -1 ? params : params.slice(0, splat);
+    const isKeyword = (p: RubyParam) => /^key/.test(p.kind);
+    const isPositional = (p: RubyParam) => p.kind === "req" || p.kind === "opt";
+    const list = lead.filter(isPositional).map(positional);
+    const rest = splat === -1 ? null : `...${local(params[splat].name, "args")}: unknown[]`;
+    const last =
+      splat === -1
+        ? []
+        : params
+            .slice(splat + 1)
+            .filter(isPositional)
+            .map(positional);
+    const keywords = params.filter(isKeyword).map(({ kind, name, default: value }) => {
+      const key = snakeToCamel(name ?? "options");
+      const bound = local(name, "options");
+      if (kind === "keyrest") return { bound: `...${bound}`, type: "[key: string]: unknown" };
+      const binding = key === bound ? key : `${key}: ${bound}`;
+      if (kind === "keyreq") return { bound: binding, type: `${key}: unknown` };
+      const written = this.value(value, "", line, []);
+      return { bound: `${binding} = ${written}`, type: `${key}?: unknown` };
+    });
+    if (keywords.length > 0) {
+      const isNeeded = params.some((p) => p.kind === "keyreq");
+      const bound = keywords.map((k) => k.bound).join(", ");
+      const type = keywords.map((k) => k.type).join("; ");
+      last.push(`{ ${bound} }: { ${type} }${isNeeded ? "" : " = {}"}`);
+    }
+    const block = params.find((p) => p.kind === "block");
+    if (block) last.push(`${local(block.name, "block")}?: (...args: unknown[]) => unknown`);
+    if (rest === null) return [...list, ...last].join(", ");
+    const left = last.length > 0 ? ` /* ${last.join(", ").replaceAll("*/", "* /")} */` : "";
+    return [...list, `${rest}${left}`].join(", ");
   }
 
   private named(methods: readonly RubyMethod[], reserved = /^$/): [string, RubyMethod][] {
@@ -289,20 +389,22 @@ class ScaffoldedFile {
   }
 
   private members(methods: readonly RubyMethod[], prefix: string, end: string, isDerived = false) {
-    return this.named(methods).map(([name, { line }]) => {
+    return this.named(methods).map(([name, method]) => {
       const isConstructor = name === "constructor" && prefix === "";
       const lead = isConstructor && isDerived ? "super();\n    " : "";
-      const signature = `${prefix}${name}(..._args: unknown[])${isConstructor ? "" : ": never"}`;
-      return `  ${signature} {\n    ${lead}${this.raise(line)}\n  }${end}`;
+      const type = isConstructor ? "" : ": never";
+      const signature = `${prefix}${name}(${this.parameters(method)})${type}`;
+      return `  ${signature} {\n    ${lead}${this.raise(method.line)}\n  }${end}`;
     });
   }
 
   private functions(methods: readonly RubyMethod[]): string[] {
-    return this.named(methods, RESERVED).map(([name, { line }]) => {
+    return this.named(methods, RESERVED).map(([name, method]) => {
+      const { line } = method;
       const todo = `// TODO ${this.rubyFile}:${line}: ${name} is already exported`;
       if (this.#functions.has(name)) return todo;
       this.#functions.add(name);
-      return `export function ${name}(..._args: unknown[]): never {\n  ${this.raise(line)}\n}`;
+      return `export function ${name}(${this.parameters(method)}): never {\n  ${this.raise(line)}\n}`;
     });
   }
 
@@ -318,7 +420,8 @@ class ScaffoldedFile {
         ? ` extends ${this.constant(superclass, name, line)}`
         : ` /* TODO < ${superclass.replaceAll("*/", "* /")} */`;
     }
-    const macros = this.macros(name, "this", parent.startsWith(" extends"));
+    const rows = this.info.models?.[name] ?? [];
+    const macros = this.macros(rows, name, "this", parent.startsWith(" extends"));
     if (abstract) {
       macros.unshift(
         abstract === "primary" ? "this.primaryAbstractClass();" : "this.abstractClass = true;",
@@ -339,15 +442,25 @@ class ScaffoldedFile {
     const isExtended = this.named(extended).length > 0;
     const statics = `${this.#own.has("ClassMethods") ? this.#names.get(name) : ""}ClassMethods`;
     if (isExtended) this.#own.add(statics);
-    const macros = this.macros(name, "base", true);
+    const rows = this.info.models?.[name] ?? [];
+    const isDependency = (row: RubyMacro) => row.macro === "include" && !row.hook;
+    const macros = this.macros(rows.filter(isDependency), name, "base", true);
     if (isExtended) {
-      macros.unshift(`${this.use("extend", "@blazetrails/activesupport")}(base, ${statics});`);
+      macros.push(`${this.use("extend", "@blazetrails/activesupport")}(base, ${statics});`);
     }
+    macros.push(
+      ...this.macros(
+        rows.filter((row) => !isDependency(row)),
+        name,
+        "base",
+        true,
+      ),
+    );
     const members = this.members(this.methodsOf(name, false), "", ",");
     if (macros.length > 0) {
       const hook = this.use("included", "@blazetrails/activesupport");
       const body = `{\n    ${macros.join("\n    ")}\n  }`;
-      members.unshift(`  [${hook}](base: typeof ${this.typeOfBase()}): void ${body},`);
+      members.unshift(`  [${hook}](base: typeof ${this.typeOfBase(rows)}): void ${body},`);
     }
     const define = this.use("defineModule", "@blazetrails/activesupport");
     return [
@@ -389,14 +502,19 @@ export async function scaffoldFiles(
     const targets = isTest ? rubyTestFileToTs(rubyFile) : [rubyFileToTs(rubyFile)];
     const isPorted = (await Promise.all(targets.map(isPresent))).some(Boolean);
     if (!isPorted && isLeftOut(rubyFile, levels)) continue;
-    if (!isTest) code[rubyFile] = info;
+    if (!isTest) code[rubyFile] = { ...info, models: { ...info.models, ...info.concerns } };
     if (isPorted) continue;
     if (isTest && info.tests.length > 0) files[targets[0]] = testFile(info);
     if (!isTest && ownersOf(info).length + info.methods.length > 0) planned.push(rubyFile);
   }
   const homes = homesOf(code);
   for (const rubyFile of planned) {
-    files[rubyFileToTs(rubyFile)] = new ScaffoldedFile(rubyFile, code[rubyFile], homes).render();
+    files[rubyFileToTs(rubyFile)] = new ScaffoldedFile(
+      rubyFile,
+      code[rubyFile],
+      homes,
+      levels.models.macros,
+    ).render();
   }
   const schema = rubyFiles["db/schema.rb"]?.schema;
   if (schema && !isLeftOut("db/schema.rb", levels) && !(await isPresent("db/schema.ts"))) {

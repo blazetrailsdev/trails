@@ -54,6 +54,16 @@ export function propertyName(property: { readonly name?: ts.PropertyName }): str
   return name && (ts.isIdentifier(name) || ts.isStringLiteral(name)) ? name.text : null;
 }
 
+export function declaredNames(sf: ts.SourceFile): string[] {
+  return sf.statements.flatMap((stmt) => {
+    if (ts.isClassDeclaration(stmt) && stmt.name) return [stmt.name.text];
+    if (!ts.isVariableStatement(stmt)) return [];
+    return stmt.declarationList.declarations.flatMap(({ name }) =>
+      ts.isIdentifier(name) ? [name.text] : [],
+    );
+  });
+}
+
 function conditionsOf(options: ts.ObjectLiteralExpression): Conditions {
   const conditions: Conditions = {};
   for (const property of options.properties) {

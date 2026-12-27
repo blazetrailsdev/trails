@@ -110,17 +110,20 @@ pnpm trails-parity scaffold
 ```
 
 - Each class or module of `app/` and `lib/` with no trails file gets one. A model's
-  macros are written out. Each method throws `NotImplementedError("<ruby file>:<line>")`,
+  macros are written out, and those of any concern. A method keeps its Ruby parameters: keywords
+  become a trailing options object, a block the last parameter, and what follows a splat a comment,
+  since nothing can follow a rest parameter. Each method throws `NotImplementedError("<ruby file>:<line>")`,
   as does each lambda, condition or constant a macro is given.
 - `db/schema.ts` is written from `db/schema.rb`; migrations and `config/` are not written.
 - Each Minitest file becomes a file of `it.todo` titles, which the report counts as
   skipped.
 
 An option such as `types: Leafable::TYPES` throws as soon as its model is loaded, so
-port those first. So does a regexp or a range, and a superclass or included module that is neither in the app nor
-known to trails: it is declared as `any` under a `TODO` comment. The block of an
-association or attachment is left empty under one. Constants, `attr_*`, controller
-filters, templates and macros that the report does not count are not written. Files
+port those first. So does a regexp JavaScript cannot express, such as one with `(?>`,
+`[[:alpha:]]` or a backreference. A superclass or included module that is neither in the app nor
+known to trails throws too: it is declared as `any` under a `TODO` comment. The block of an
+association or attachment is left empty under one. Constants, `attr_*`, the filters of a
+controller class, templates and macros that the report does not count are not written. Files
 that `exclude` or `disabled` names are left out.
 
 ## Port order
@@ -158,7 +161,11 @@ permitted twice.
 The `models` surface compares the macros each class or module under `app/models/`
 calls in its body or its `included` hook: associations (`delegated_type` too),
 validations, callbacks, `scope`, `enum`, `delegate`, `include`, attachments,
-`has_rich_text`, `has_secure_password`, `store`, `store_accessor` and `serialize`.
+`has_rich_text`, `has_secure_password`, `has_secure_token`, `store`, `store_accessor`,
+`serialize`, `attribute`, `alias_attribute`, `attr_readonly`, `normalizes`, `encrypts`,
+`generates_token_for` and `accepts_nested_attributes_for`.
+An `include` is also matched by the class's superclass, and by a flattened name
+(`ActiveModel::Validations::Callbacks` is `ValidationsCallbacks`).
 The port's are read from `static { }` blocks, static initializers and
 `[included](base)` hooks. Options an enclosing `with_options` / `withOptions` adds
 are merged in. No model is imported or run.
@@ -168,9 +175,10 @@ as `Book has_many leaves dependent ["destroy" → none]`, and counts as not port
 option keys, and the values that name a
 method or an association, are compared by their trails spelling (`if: :trashed?` is `if:
 ":isTrashed"`). Column names, `enum` labels and other data have to be the same string. A
-validated name counts as a column when any table of a `schema.rb` has it; other validated
-names, such as a virtual attribute's, may have their trails spelling, as may all of them in
-an app with no `schema.rb`.
+validated name, or one that `attribute`, `normalizes` and the like are given, has to be the same
+string when it is a column of the model's own table, or of any table when the source does not tell
+which is the model's (a concern, an unknown superclass). Other names, such as a virtual
+attribute's, may have their trails spelling, as may all of them in an app with no `schema.rb`.
 
 `levels.models.macros` adds the macros of a gem or of the app, by their Ruby names, each
 with the option keys to compare; other keys are ignored:
@@ -179,7 +187,7 @@ with the option keys to compare; other keys are ignored:
 levels: { models: { macros: { acts_as_list: ["scope", "column"], acts_as_paranoid: [] } } },
 ```
 
-A value that is not written out (a lambda, a constant), or a callback given as a block,
+A value that is not written out (a lambda, a constant), a regexp, a range, or a callback given as a block,
 is only checked to be there: `--level models` marks such an item `~` and names what was
 `by presence only`. A macro the Rails file does not call is listed with `+` and not
 counted.

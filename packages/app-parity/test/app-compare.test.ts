@@ -69,6 +69,27 @@ describe("app-compare", () => {
     ).toBe(true);
   });
 
+  it("checks an owner exported by its whole name, and a ClassMethods module", () => {
+    const owners = ["Box::A::Error", "Box::B::Error"];
+    const members = tsDeclaredMembers(
+      `export class Error { reason() {} }
+       export class BoxBError {}`,
+      "box.ts",
+    );
+    const declared = ["Error", "BoxBError"];
+    expect(isPorted(def("Box::A::Error", "reason"), members, declared, owners)).toBe(true);
+    expect(isPorted(def("Box::B::Error", "reason"), members, declared, owners)).toBe(false);
+    expect(isPorted(def("Box::B::Error", "reason"), members, ["Error"], owners)).toBe(true);
+    const named = [...owners, "BoxBError"];
+    expect(isPorted(def("Box::B::Error", "reason"), members, declared, named)).toBe(true);
+    const taggable = tsDeclaredMembers(
+      `export const ClassMethods = { taggedWith() {} };
+       export const Taggable = defineModule({ label() {} });`,
+      "taggable.ts",
+    );
+    expect(isPorted(def("Taggable::ClassMethods", "tagged_with"), taggable)).toBe(true);
+  });
+
   it("matches each expansion of an interpolated test name", () => {
     const re = interpolationPattern("#{name} embed is allowed");
     expect(re.test("youtube (nocookie) embed is allowed")).toBe(true);
