@@ -56,7 +56,8 @@ export const Offset = {
   assignLast(this: DeprecatedHost): void {
     rbCallSuper(this, Offset.assignLast);
     const maxPages = this._options.maxPages as number | null | undefined;
-    if (maxPages != null && this._last! > maxPages) this._last = maxPages;
+    if (maxPages != null && (maxPages as unknown) !== false && this._last! > maxPages)
+      this._last = maxPages;
   },
 };
 
@@ -71,7 +72,13 @@ export const Countless = {
   /** @internal */
   uptoMaxPages(this: DeprecatedHost, value: number | null): number | null {
     const maxPages = this._options.maxPages as number | null | undefined;
-    if (value == null || maxPages == null) return value;
+    if (!(
+      value != null &&
+      (value as unknown) !== false &&
+      maxPages != null &&
+      (maxPages as unknown) !== false
+    ))
+      return value;
 
     return Math.min(value, maxPages);
   },
@@ -83,7 +90,8 @@ const keynavNext = Object.getOwnPropertyDescriptor(
       const self = this as unknown as DeprecatedHost;
       void self.records;
       const maxPages = self._options.maxPages as number | null | undefined;
-      if (maxPages != null && self._page >= maxPages) return null;
+      if (maxPages != null && (maxPages as unknown) !== false && self._page >= maxPages)
+        return null;
       return rbCallSuper(self, keynavNext);
     },
   },
