@@ -63,7 +63,10 @@ Every item is counted in one level, by the path of its Rails file:
 | `tests`       | `test/**`, `spec/**`                                             |
 | `other`       | what no other level claims                                       |
 
-What is read without any `paths`: `db/*schema.rb`, the names of the migrations, the
+The `schema` level also counts the dumps and migrations that `config/database.yml` names
+elsewhere (see [Items](#items)).
+
+What is read without any `paths`: `config/database.yml`, the dumps, the names of the migrations, the
 `.rb` files under `app/`, `lib/`, `test/`, `config/environments/` and
 `config/initializers/`, `config/application.rb`, and the files the `views` level names.
 A level's `paths` adds the `.rb` files its globs match anywhere else in the Rails app.
@@ -112,7 +115,12 @@ pnpm trails-parity scaffold
 - Each class or module of `app/` and `lib/` with no trails file gets one. A model's
   macros are written out. Each method throws `NotImplementedError("<ruby file>:<line>")`,
   as does each lambda, condition or constant a macro is given.
-- `db/schema.ts` is written from `db/schema.rb`; migrations and `config/` are not written.
+- The port's dump of each database (`db/schema.ts`, `db/queue_schema.ts`) is written from
+  the Rails one.
+- Each migration the port has no version of is written at the path the `schema` level pairs
+  with it. A `change`, `up` or `down` that only calls schema methods and `execute` with
+  literal arguments is translated. Any other throws `NotImplementedError`, as a method does.
+  `config/` is not written.
 - Each Minitest file becomes a file of `it.todo` titles, which the report counts as
   skipped.
 
@@ -313,8 +321,17 @@ The `schema` surface compares two dumps, not two databases: `db/schema.rb` and t
 `databases: { stats: "statsSync" }` reads `db/statsSync_schema.ts` for
 `db/stats_schema.rb`. Each migration is an item too, matched by its version within its
 database's directory (`db/migrate/`, `db/queue_migrate/` or `db/queue-migrate/`);
-`levels.schema.migrations: false` leaves migrations out. Dumps and migrations that only the
-port has are listed with `+`. Of a dump, its items are the schema version
+`levels.schema.migrations: false` leaves migrations out.
+
+Where the Rails app has a `config/database.yml`, its databases, with their `migrations_paths` and `schema_dump`, are
+taken from the environments of that file instead of from file names. Replicas,
+`database_tasks: false` and `schema_dump: false` are honoured, and a migration directory of
+any name is paired with the port's directory of the same path or database. A dump or
+migration that no database there names is not counted, unless a glob you add to
+`levels.schema.paths` matches it. The file's ERB is not run: where it decides one of these
+keys, the `schema` line says so, and what that key would name is not counted.
+
+Dumps and migrations that only the port has are listed with `+`. Of a dump, its items are the schema version
 and each table, column, index, foreign key, extension and other statement. One
 that both sides have with different options is listed with them, such as
 `users.role [null: false → true]`, and counts as not ported. Order, comments and

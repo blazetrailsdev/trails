@@ -448,8 +448,8 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
   async removeColumn(
     tableName: string,
     columnName: string,
-    typeOrOptions?: ColumnType | { ifExists?: boolean },
-    options?: { ifExists?: boolean },
+    typeOrOptions?: ColumnType | ColumnOptions,
+    options?: ColumnOptions,
   ): Promise<void> {
     const type = typeof typeOrOptions === "string" ? typeOrOptions : undefined;
     const opts = typeof typeOrOptions === "object" ? typeOrOptions : options;
@@ -558,13 +558,13 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
   }
 
   async removeReference(
-    ...args: [tableName: string, refName: string, options?: { polymorphic?: boolean }]
+    ...args: [tableName: string, refName: string, options?: AddReferenceOptions]
   ): Promise<void> {
     await this.methodMissing("removeReference", ...args);
   }
 
   async removeBelongsTo(
-    ...args: [tableName: string, refName: string, options?: { polymorphic?: boolean }]
+    ...args: [tableName: string, refName: string, options?: AddReferenceOptions]
   ): Promise<void> {
     await this.methodMissing("removeBelongsTo", ...args);
   }

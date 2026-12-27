@@ -158,6 +158,75 @@ end
   "rails/lib/loose.rb": "def helper_method(a, b = 1) = a\n",
 };
 
+const DATABASES = {
+  "rails/config/database.yml": `production:
+  primary:
+    adapter: postgresql
+  stats:
+    migrations_paths: db/stats_migrate
+  hub:
+    migrations_paths: db/hub
+`,
+  "rails/db/stats_schema.rb": `ActiveRecord::Schema[8.0].define(version: 1) do
+  create_table "runs", force: :cascade
+end
+`,
+  "rails/db/hub_schema.rb": "ActiveRecord::Schema[8.0].define(version: 1) do\nend\n",
+  "rails/db/migrate/20240101000000_create_books.rb": `class CreateBooks < ActiveRecord::Migration[7.1]
+  disable_ddl_transaction!
+
+  def up
+    create_table :books, id: :uuid, default: -> { "gen_random_uuid()" } do |t|
+      t.string :title, :subtitle, null: false, limit: 40
+      t.jsonb :settings, default: {}
+      t.references :author, null: false, foreign_key: { to_table: :people, on_delete: :cascade }
+      t.timestamps
+    end
+    change_table :books, bulk: true do |t|
+      t.rename :title, :name
+      t.remove :subtitle, type: :string
+    end
+    add_index :books, %i[ name author_id ], unique: true, order: { name: :desc }, algorithm: :concurrently
+    execute <<~SQL
+      UPDATE books
+        SET name = ''
+    SQL
+  end
+
+  def down
+    remove_reference :books, :author, null: false, foreign_key: true, index: false
+    remove_foreign_key :books, column: :author_id
+    remove_column :books, :name, :string, null: false, default: ""
+    change_column_default :books, :name, from: nil, to: "x"
+    drop_table :books, if_exists: true
+  end
+end
+`,
+  "rails/db/migrate/20240102000000_backfill_books.catalog.rb": `class BackfillBooks < ActiveRecord::Migration[8.2]
+  def up
+    add_column :books, :pages, :integer
+    Book.find_each { |book| book.update!(pages: 1) }
+  end
+
+  def down; end
+end
+`,
+  "rails/db/migrate/20240103000000_shelve_books.rb": `class ShelveBooks < ActiveRecord::Migration[8.0]
+  def change
+    create_table(:shelves, &columns)
+    add_column :books, :shelf, :string
+  end
+
+  def add_column(*) = super
+end
+`,
+  "rails/db/migrate/20240104000000_drop_shelves.rb": "",
+  "rails/db/stats_migrate/001_create_runs.rb":
+    "class CreateRuns < ActiveRecord::Migration[8.0]\n  def change = create_table(:runs)\nend\n",
+  "rails/db/hub/002_create_hubs.rb":
+    "class CreateHubs < ActiveRecord::Migration[8.0]\n  include Helpers\n  def change = drop_table(:hubs)\nend\n",
+};
+
 const BOOT = `import { Base, Reflection } from "@blazetrails/activerecord";
 import { include, prepend } from "@blazetrails/activesupport";
 import { rbObjSingletonClass } from "@blazetrails/ruby-compat";
@@ -207,6 +276,99 @@ describe.runIf(hasRuby)("trails-parity scaffold", () => {
     await expect(scaffold(app, ["--force"])).rejects.toThrow("unknown argument --force");
   });
 
+  it("writes the migrations and the schema of each database", async () => {
+    const kept = "db/statsSync-migrate/1_create_runs.ts";
+    await write({ ...RAILS, ...DATABASES, [`port/${kept}`]: "" });
+    const schema = {
+      databases: { stats: "statsSync" },
+      exclude: [
+        { path: "db/hub/**", reason: "gone" },
+        { path: "db/migrate/**", item: "20240103000000_shelve_books.rb", reason: "gone" },
+      ],
+    };
+    const app = await appFor("rails", { levels: { schema } });
+    await scaffold(app, []);
+    expect((await readdir(path.join(dir, "port/db"))).sort()).toEqual([
+      "hub_schema.ts",
+      "migrate",
+      "schema.ts",
+      "statsSync-migrate",
+      "statsSync_schema.ts",
+    ]);
+    expect(await read(kept)).toBe("");
+    expect(await read("db/statsSync_schema.ts")).toContain("// Written from db/stats_schema.rb");
+    expect((await readdir(path.join(dir, "port/db/migrate"))).sort()).toEqual([
+      "20240101000000_create_books.ts",
+      "20240102000000_backfill_books.catalog.ts",
+      "20240104000000_drop_shelves.ts",
+    ]);
+    const { schema: level } = (await report(app)).levels;
+    expect(level).toMatchObject({ score: 100, excluded: 2 });
+    await rm(path.join(dir, "port", kept));
+    await rm(path.join(dir, "port/db/schema.ts"));
+    lines.length = 0;
+    await scaffold(app, []);
+    expect(lines).toEqual([
+      "wrote db/schema.ts",
+      "wrote db/statsSync_migrate/001_create_runs.ts",
+      "port: 2 file(s) scaffolded",
+    ]);
+    expect((await report(app)).levels.schema).toMatchObject({ score: 100 });
+  });
+
+  it("translates a migration's body or throws its line", async () => {
+    await write({ ...RAILS, ...DATABASES });
+    await scaffold(await appFor(), []);
+    expect(await read("db/migrate/20240101000000_create_books.ts"))
+      .toBe(`import { Migration } from "@blazetrails/activerecord";
+import type { PostgreSQLAdapter } from "@blazetrails/activerecord/connection-adapters/postgresql-adapter.js";
+
+export class CreateBooks extends Migration.get(7.1)<PostgreSQLAdapter> {
+  static {
+    this.disableDdlTransactionBang();
+  }
+
+  async up(): Promise<void> {
+    await this.createTable("books", { id: "uuid", default: () => "gen_random_uuid()" }, (t) => {
+      t.string("title", "subtitle", { null: false, limit: 40 });
+      t.jsonb("settings", { default: {} });
+      t.references("author", { null: false, foreignKey: { toTable: "people", onDelete: "cascade" } });
+      t.timestamps();
+    });
+    await this.changeTable("books", { bulk: true }, async (t) => {
+      await t.rename("title", "name");
+      await t.remove("subtitle", { type: "string" });
+    });
+    await this.addIndex("books", ["name", "author_id"], { unique: true, order: { name: "desc" }, algorithm: "concurrently" });
+    await this.execute("UPDATE books\\n  SET name = ''\\n");
+  }
+
+  async down(): Promise<void> {
+    await this.removeReference("books", "author", { null: false, foreignKey: true, index: false });
+    await this.removeForeignKey("books", undefined, { column: "author_id" });
+    await this.removeColumn("books", "name", "string", { null: false, default: "" });
+    await this.changeColumnDefault("books", "name", { from: null, to: "x" });
+    await this.dropTable("books", { ifExists: true });
+  }
+}
+`);
+    const backfill = "db/migrate/20240102000000_backfill_books.catalog";
+    expect(await read(`${backfill}.ts`)).toMatch(
+      new RegExp(`get\\(8.1\\) .*\n.*up\\(.*\n.*"${backfill}.rb:2".*\n  }\n\n.*down.*{\n  }\n}`),
+    );
+    expect((await report(await appFor())).levels.schema).toMatchObject({ score: 100 });
+    for (const [file, line] of [
+      ["migrate/20240103000000_shelve_books", 2],
+      ["migrate/20240104000000_drop_shelves", 1],
+      ["hub/002_create_hubs", 3],
+    ]) {
+      const error = `throw new NotImplementedError("db/${file}.rb:${line}");`;
+      const source = await read(`db/${file}.ts`);
+      expect(source.match(/^ {4}\S.*/gm)).toEqual([`    ${error}`]);
+    }
+    expect(await read("db/migrate/20240104000000_drop_shelves.ts")).toContain("class DropShelves ");
+  });
+
   it("writes an older schema as the current version reads it", async () => {
     const schemaRb = `ActiveRecord::Schema.define(version: 2019_01_02_030405) do
   create_table "posts", force: :cascade do |t|
@@ -228,15 +390,17 @@ end`;
     await scaffold(app, []);
     const result = await report(app);
     expect(result.surfaces).toMatchObject({ models: { score: 100 } });
-    const missing = result.levels.schema!.items.filter((i) => i.status !== "matched");
-    expect(missing.map((i) => i.kind)).toEqual(Array(7).fill("migration"));
+    expect(result.levels.schema).toMatchObject({ score: 100 });
+    expect(await read("db/migrate/20240625202351_add_theme_to_book.ts")).toContain(
+      'new NotImplementedError("db/migrate/20240625202351_add_theme_to_book.rb:2")',
+    );
   });
 
   it.skipIf(!isBuilt || !existsSync(WRITEBOOK)).each([
     { root: "rails", loaded: ["admin/application-record", "entry", "shelf"] },
     { root: WRITEBOOK, loaded: ["access", "book", "picture"] },
   ])("writes files of $root that typecheck and models that load", async ({ root, loaded }) => {
-    await write(RAILS);
+    await write({ ...RAILS, ...DATABASES });
     await scaffold(await appFor(root), []);
     const cwd = await link();
     const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
