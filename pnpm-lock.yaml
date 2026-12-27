@@ -3050,6 +3050,9 @@ importers:
       '@blazetrails/rack-test':
         specifier: workspace:*
         version: link:../rack-test
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12

@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import {
   JWT,
   ExpiredSignature,
@@ -6,7 +7,10 @@ import {
   InvalidIssuerError,
 } from "@blazetrails/jwt";
 import { OmniAuth } from "@blazetrails/omniauth";
+import type { Options } from "@blazetrails/omniauth/strategy.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { File } from "@blazetrails/ruby-compat/file";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EntraId } from "../../../lib/omniauth-entra-id.js";
@@ -89,6 +93,98 @@ describe("OmniAuth::Strategies::EntraId", () => {
               "You must provide either client_secret or certificate_path and tenant_id",
             ),
           );
+        });
+      });
+
+      describe("using client assertion flow", () => {
+        it("raises exception when tenant id is not given", () => {
+          const subject = new EntraId(app, { clientId: "id", certificatePath: "path/to/cert.p12" });
+          expect(() => subject.client()).toThrow(
+            new ArgumentError(
+              "You must provide either client_secret or certificate_path and tenant_id",
+            ),
+          );
+        });
+
+        it("raises exception when certificate_path is not given", () => {
+          const subject = new EntraId(app, { clientId: "id", tenantId: "tenant" });
+          expect(() => subject.client()).toThrow(
+            new ArgumentError(
+              "You must provide either client_secret or certificate_path and tenant_id",
+            ),
+          );
+        });
+
+        describe("#token_params with correctly formatted request", () => {
+          let subject: EntraId;
+          const tokenParams = () => subject.options.tokenParams as Options;
+
+          beforeEach(() => {
+            const key = new OpenSSL.PKey.RSA(2048);
+            const cert = new OpenSSL.X509.Certificate();
+            cert.subject = cert.issuer = OpenSSL.X509.Name.parse("/CN=test");
+            cert.notBefore = new Date();
+            cert.notAfter = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+            cert.publicKey = key.publicKey;
+            cert.serial = 0x0;
+            cert.version = 2;
+            cert.sign(key, OpenSSL.Digest.SHA256.new());
+
+            subject = new EntraId(app, {
+              clientId: "id",
+              tenantId: "tenant",
+              certificatePath: "path/to/cert.p12",
+            });
+
+            const pkcs12 = OpenSSL.PKCS12.create("pass", "name", key, cert);
+            vi.spyOn(File, "read").mockReturnValue(null as never);
+            vi.spyOn(OpenSSL, "PKCS12").mockImplementation(function () {
+              return pkcs12;
+            });
+            vi.spyOn(SecureRandom, "uuid").mockReturnValue("unique-jti");
+
+            allowRequest(subject);
+            subject.client();
+          });
+
+          it("has correct tenant id", () => {
+            expect(tokenParams().tenant).toBe("tenant");
+          });
+
+          it("has correct client id", () => {
+            expect(tokenParams().client_id).toBe("id");
+          });
+
+          it("has correct client_assertion_type", () => {
+            expect(tokenParams().client_assertion_type).toBe(
+              "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+            );
+          });
+
+          describe("client assertion", () => {
+            it("has correct claims", () => {
+              const jwt = tokenParams().client_assertion as string;
+              const decodedJwt = JWT.decode(jwt, null, false)[0] as Params;
+              const now = Math.floor(Date.now() / 1000);
+
+              expect(decodedJwt.aud).toBe(
+                "https://login.microsoftonline.com/tenant/oauth2/v2.0/token",
+              );
+              expect(decodedJwt.exp).toBeWithinDelta(now + 300, 5);
+              expect(decodedJwt.iss).toBe("id");
+              expect(decodedJwt.jti).toBe("unique-jti");
+              expect(decodedJwt.nbf).toBeWithinDelta(now, 5);
+              expect(decodedJwt.sub).toBe("id");
+            });
+
+            it("contains x5c and x5t headers", () => {
+              const jwt = tokenParams().client_assertion as string;
+              const headers = JWT.decode(jwt, null, false).at(-1) as Params;
+
+              expect(headers.x5c).toBeInstanceOf(Array);
+              expect(headers.x5t).toBeTypeOf("string");
+            });
+          });
         });
       });
 
@@ -196,14 +292,14 @@ describe("OmniAuth::Strategies::EntraId", () => {
   });
 
   describe("static configuration with on premise AD FS", () => {
-    const anIntegrationAwareOfAdFs = (options: Params) => {
+    describe(":adfs option variant", () => {
       const build = () =>
         new EntraId(app, {
           clientId: "id",
           clientSecret: "secret",
           tenantId: "adfs",
           baseUrl: "https://login.contoso.com",
-          ...options,
+          adfs: true,
         });
 
       describe("wherein #client", () => {
@@ -223,14 +319,35 @@ describe("OmniAuth::Strategies::EntraId", () => {
           );
         });
       });
-    };
-
-    describe(":adfs option variant", () => {
-      anIntegrationAwareOfAdFs({ adfs: true });
     });
 
     describe(":adfs? option variant", () => {
-      anIntegrationAwareOfAdFs({ isAdfs: true });
+      const build = () =>
+        new EntraId(app, {
+          clientId: "id",
+          clientSecret: "secret",
+          tenantId: "adfs",
+          baseUrl: "https://login.contoso.com",
+          isAdfs: true,
+        });
+
+      describe("wherein #client", () => {
+        it("has correct authorize url", () => {
+          const subject = build();
+          allowRequest(subject);
+          expect(subject.client().options.authorizeUrl).toBe(
+            "https://login.contoso.com/adfs/oauth2/authorize",
+          );
+        });
+
+        it("has correct token url", () => {
+          const subject = build();
+          allowRequest(subject);
+          expect(subject.client().options.tokenUrl).toBe(
+            "https://login.contoso.com/adfs/oauth2/token",
+          );
+        });
+      });
     });
   });
 

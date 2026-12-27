@@ -4,9 +4,14 @@ import { Strategies } from "@blazetrails/omniauth";
 import type { Options } from "@blazetrails/omniauth/strategy.js";
 import { OAuth2 } from "@blazetrails/omniauth-oauth2";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Base64 } from "@blazetrails/ruby-compat/base64";
+import { Digest } from "@blazetrails/ruby-compat/digest";
 import { Exception } from "@blazetrails/ruby-compat/exception";
+import { File } from "@blazetrails/ruby-compat/file";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { stringValue } from "@blazetrails/ruby-compat/string/support";
 
@@ -17,6 +22,7 @@ type Reader<T> = T | (() => T);
 export interface TenantProvider {
   clientId: Reader<string>;
   clientSecret?: Reader<string | null>;
+  certificatePath?: Reader<string | null>;
   tenantId?: Reader<string | null>;
   baseUrl?: Reader<string | null>;
   tenantName?: Reader<string | null>;
@@ -30,7 +36,7 @@ export interface TenantProvider {
 
 type TenantProviderClass = new (strategy: EntraId) => TenantProvider;
 
-function tenantProviderReaders(tenantProvider: TenantProvider): Options {
+function _tenantProviderReaders(tenantProvider: TenantProvider): Options {
   return new Proxy(tenantProvider, {
     get(target, name) {
       const value: unknown = Reflect.get(target, name, target);
@@ -56,13 +62,29 @@ export class EntraId extends OAuth2 {
   override client(): Client {
     const options = this.options;
     const provider = rtest(options.tenantProvider)
-      ? tenantProviderReaders(new (options.tenantProvider as TenantProviderClass)(this))
+      ? _tenantProviderReaders(new (options.tenantProvider as TenantProviderClass)(this))
       : options;
 
     options.clientId = provider.clientId;
 
     if (rbObjRespondTo(provider, "clientSecret") && rtest(provider.clientSecret)) {
       options.clientSecret = provider.clientSecret;
+    } else if (
+      rbObjRespondTo(provider, "certificatePath") &&
+      rbObjRespondTo(provider, "tenantId") &&
+      rtest(provider.certificatePath) &&
+      rtest(provider.tenantId)
+    ) {
+      options.tokenParams = {
+        tenant: provider.tenantId,
+        client_id: provider.clientId,
+        client_assertion: this.clientAssertion(
+          provider.tenantId as string,
+          provider.clientId as string,
+          provider.certificatePath as string,
+        ),
+        client_assertion_type: this.clientAssertionType(),
+      };
     } else {
       throw new ArgumentError(
         "You must provide either client_secret or certificate_path and tenant_id",
@@ -120,11 +142,9 @@ export class EntraId extends OAuth2 {
       const accessToken = this.accessToken!;
       let idTokenData: RawInfo;
       try {
-        [idTokenData] = JWT.decode(
-          accessToken.params["id_token"] as string,
-          null,
-          false,
-        ) as unknown as [RawInfo];
+        [idTokenData] = JWT.decode(accessToken.params["id_token"], null, false) as unknown as [
+          RawInfo,
+        ];
       } catch (e) {
         if (e instanceof Exception && !(e instanceof StandardError)) throw e;
         idTokenData = {};
@@ -166,6 +186,37 @@ export class EntraId extends OAuth2 {
     }
 
     return this._rawInfo;
+  }
+
+  clientAssertionType(): string {
+    return "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+  }
+
+  clientAssertionClaims(tenantId: string, clientId: string): Record<string, unknown> {
+    return {
+      aud: `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`,
+      exp: Math.floor(Date.now() / 1000) + 300,
+      iss: clientId,
+      jti: SecureRandom.uuid(),
+      nbf: Math.floor(Date.now() / 1000),
+      sub: clientId,
+      iat: Math.floor(Date.now() / 1000),
+    };
+  }
+
+  /** @missingRailsArgs read — PERMANENT */
+  clientAssertion(tenantId: string, clientId: string, certificatePath: string): string {
+    const certificateFile = new OpenSSL.PKCS12(
+      File.read(certificatePath, { encoding: "ASCII-8BIT" }),
+    );
+    const certificateThumbprint = Digest.SHA1.digest(certificateFile.certificate!.toDer());
+    const privateKey = new OpenSSL.PKey.RSA(certificateFile.key);
+
+    const claims = this.clientAssertionClaims(tenantId, clientId);
+    const x5c = Base64.strictEncode64(certificateFile.certificate!.toDer());
+    const x5t = Base64.strictEncode64(certificateThumbprint);
+
+    return JWT.encode(claims, privateKey, "RS256", { x5c: [x5c], x5t });
   }
 }
 

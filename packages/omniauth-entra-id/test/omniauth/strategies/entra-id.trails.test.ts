@@ -4,8 +4,13 @@ import { Builder, type RackApp } from "@blazetrails/rack";
 import { Cookie } from "@blazetrails/rack-session";
 import { Session } from "@blazetrails/rack-test";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { File } from "@blazetrails/ruby-compat/file";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { useProvider } from "../../../../omniauth-oauth2/test/support/provider.js";
 import { EntraId, type TenantProvider } from "../../../lib/omniauth-entra-id.js";
 import "../../helper.js";
@@ -210,7 +215,7 @@ describe("OmniAuth::Strategies::EntraId", () => {
       ];
       const urls = await Promise.all(
         sent.map(async (params) => {
-          const response = await session.post("/auth/entra_id", params as never);
+          const response = await session.post("/auth/entra_id", params);
           return new URL((response as { getHeader(name: string): string }).getHeader("Location"));
         }),
       );
@@ -386,6 +391,86 @@ describe("OmniAuth::Strategies::EntraId", () => {
       await signIn(session);
       expect(session.lastRequest().env["omniauth.error"]).toBeUndefined();
       expect(app).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("with a certificate", () => {
+    const key = new OpenSSL.PKey.RSA(2048);
+    const cert = new OpenSSL.X509.Certificate();
+    let dir: string;
+    let certificatePath: string;
+
+    beforeAll(() => {
+      cert.subject = cert.issuer = OpenSSL.X509.Name.parse("/CN=test");
+      cert.notBefore = new Date();
+      cert.notAfter = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      cert.publicKey = key.publicKey;
+      cert.serial = 1;
+      cert.version = 2;
+      cert.sign(key, "sha256");
+      dir = mkdtempSync(join(tmpdir(), "entra-id-"));
+      certificatePath = join(dir, "cert.p12");
+      writeFileSync(certificatePath, OpenSSL.PKCS12.create("", "entra", key, cert).toDer());
+    });
+
+    afterAll(() => rmSync(dir, { recursive: true }));
+
+    it("signs in with an assertion instead of a secret", async () => {
+      const session = mountTenant({ clientSecret: null, certificatePath });
+      await signIn(session);
+      expect(JSON.parse(session.lastResponse().body)).toMatchObject({ uid: `${TENANT}the-oid` });
+
+      const [{ form }] = provider.requests;
+      expect(form).toMatchObject({
+        tenant: TENANT,
+        client_id: "id",
+        client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+      });
+      expect(form).not.toHaveProperty("client_secret");
+      expect(provider.requests[0].headers.authorization).toBe(`Basic ${btoa("id:")}`);
+
+      const audience = `https://login.microsoftonline.com/${TENANT}/oauth2/v2.0/token`;
+      const [payload, headers] = JWT.decode(form.client_assertion, cert.publicKey, true, {
+        algorithm: "RS256",
+        aud: audience,
+        verifyAud: true,
+      }) as [Params, Params];
+      expect(payload).toMatchObject({ aud: audience, iss: "id", sub: "id" });
+      expect((payload.exp as number) - (payload.iat as number)).toBe(300);
+      expect(payload.nbf).toBe(payload.iat);
+      const der = Buffer.from(cert.toDer());
+      const { createHash } = await import("node:crypto");
+      expect(headers).toEqual({
+        alg: "RS256",
+        x5c: [der.toString("base64")],
+        x5t: createHash("sha1").update(der).digest("base64"),
+      });
+    });
+
+    it("makes a new assertion each time", () => {
+      const strategy = new EntraId(null, {});
+      const jti = () =>
+        (JWT.decode(strategy.clientAssertion("t", "id", certificatePath), null, false)[0] as Params)
+          .jti;
+      expect(jti()).not.toBe(jti());
+    });
+
+    it("uses the secret when both are given", async () => {
+      const read = vi.spyOn(File, "read");
+      const session = mountTenant({ certificatePath });
+      await signIn(session);
+      expect(provider.requests[0].headers.authorization).toBe(`Basic ${btoa("id:secret")}`);
+      expect(provider.requests[0].form).not.toHaveProperty("client_assertion");
+      expect(read).not.toHaveBeenCalled();
+      read.mockRestore();
+    });
+
+    it("raises for a file with a password", () => {
+      const path = join(dir, "password.p12");
+      writeFileSync(path, OpenSSL.PKCS12.create("pw", "entra", key, cert).toDer());
+      expect(() => new EntraId(null, {}).clientAssertion("t", "id", path)).toThrow(
+        OpenSSL.PKCS12.PKCS12Error,
+      );
     });
   });
 });
