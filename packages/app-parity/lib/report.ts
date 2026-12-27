@@ -187,7 +187,7 @@ export function formatPct(share: number | null): string {
   return share === null ? "n/a" : `${share.toFixed(1)}%`;
 }
 
-export function levelLine(name: string, level: Level, report: LevelReport): string {
+export function levelLine(name: string, level: Level | Surface, report: LevelReport): string {
   if (report.disabled !== undefined) {
     return `${name} ${level}: disabled (${report.disabled}), ${report.excluded} excluded`;
   }

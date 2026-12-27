@@ -7,6 +7,7 @@ import { DATABASE_YML, isSchemaFile, mergeDatabases, migrationsDatabase } from "
 import type { DatabaseRow, Databases } from "./databases.js";
 import { compareGems, gemItems, reportGems } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
+import { scoreLocalGems } from "./gem-compare.js";
 import { jobItems, jobKind, linkMailerViews } from "./jobs.js";
 import { LEVELS, SURFACE_LEVELS, configuredGlobs, globOf } from "./levels.js";
 import { isSpec, isSurfaceDisabled, levelOf, roleOf } from "./levels.js";
@@ -557,7 +558,11 @@ function floorsFor(surfaces: readonly Surface[], levels: ResolvedLevels, args: s
   return floors;
 }
 
-function isAboveFloor(label: string, score: number | null, floor: number | undefined): boolean {
+export function isAboveFloor(
+  label: string,
+  score: number | null,
+  floor: number | undefined,
+): boolean {
   if (floor === undefined) return true;
   if (score === null) {
     console.error(`${label} has nothing to count, so its floor of ${floor}% is not checked`);
@@ -568,7 +573,7 @@ function isAboveFloor(label: string, score: number | null, floor: number | undef
   return false;
 }
 
-async function writeFloors(app: App, report: Report): Promise<void> {
+export async function writeFloors(app: App, report: Report): Promise<void> {
   const { configFile, levels, surfaces } = app;
   if (configFile === undefined) throw new ParityError("--write-floors needs a parity.config.ts");
   const scores: FloorsConfig = {};
@@ -618,7 +623,7 @@ export async function main(app: App, args: string[]): Promise<number> {
   const isGemsRun = surfaces.includes("deps") && (only === undefined || only === "gems");
   const isDepsRun = isGemsRun && !isSurfaceDisabled("deps", levels);
   const gems = isDepsRun
-    ? await compareGems(app.rubyRoot, app, await readManifest(app))
+    ? await scoreLocalGems(app, await compareGems(app.rubyRoot, app, await readManifest(app)))
     : undefined;
   if (gems) results.push(gemItems(gems));
   const report = buildReport(name, levels, surfaces, results);

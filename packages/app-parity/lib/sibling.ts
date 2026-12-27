@@ -44,6 +44,10 @@ export async function globFiles(base: string, glob: string): Promise<string[]> {
   return found.filter((_, i) => isFile[i]).sort();
 }
 
+export async function readJson<T>(file: string, missing: T): Promise<T> {
+  return (await File.isFileAsync(file)) ? (JSON.parse(await File.readAsync(file)) as T) : missing;
+}
+
 export const loadSchemaTsParser = () =>
   sibling(
     "activerecord-cli/lib/tsc-wrapper/schema-ts-parser.ts",
