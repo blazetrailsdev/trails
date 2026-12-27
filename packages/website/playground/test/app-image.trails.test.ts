@@ -103,7 +103,7 @@ describe("fetchImage", () => {
     expect(fetched).toHaveBeenCalledTimes(1);
   });
 
-  function stubDroppedScripts(drops: number) {
+  function stubDroppedScripts(drops: number, message?: string) {
     const workers: unknown[] = [];
     class DroppedWorker {
       onmessage: ((event: { data: unknown }) => void) | null = null;
@@ -113,7 +113,7 @@ describe("fetchImage", () => {
       postMessage({ id }: { id: number }) {
         queueMicrotask(() =>
           this.attempt <= drops
-            ? this.onerror!(new Event("error"))
+            ? this.onerror!(Object.assign(new Event("error"), { message }))
             : this.onmessage!({ data: { id } }),
         );
       }
@@ -132,16 +132,22 @@ describe("fetchImage", () => {
     expect(workers.length).toBe(3);
   });
 
-  it("stops openSqlite when the browser keeps dropping the worker's script", async () => {
-    stubFetch(new Response(new Uint8Array([1, 2, 3])));
-    const workers = stubDroppedScripts(3);
-    const opened = expect(openSqlite("blog", url, true, null, { blog: "Blog" })).rejects.toThrow(
-      "the SQLite worker did not load",
-    );
-    await vi.runAllTimersAsync();
-    await opened;
-    expect(workers.length).toBe(3);
-  });
+  it.each([
+    [undefined, "the SQLite worker did not load"],
+    ["NetworkError", "the SQLite worker did not load: NetworkError"],
+  ])(
+    "stops openSqlite when the worker's script stays dropped, message %s",
+    async (message, text) => {
+      stubFetch(new Response(new Uint8Array([1, 2, 3])));
+      const workers = stubDroppedScripts(3, message);
+      const opened = expect(openSqlite("blog", url, true, null, { blog: "Blog" })).rejects.toThrow(
+        text,
+      );
+      await vi.runAllTimersAsync();
+      await opened;
+      expect(workers.length).toBe(3);
+    },
+  );
 
   it("runs on the starter database when another tab holds the app's and does not answer", async () => {
     vi.doMock("@blazetrails/browser-runtime/expo-sqlite-memory.ts", () => ({

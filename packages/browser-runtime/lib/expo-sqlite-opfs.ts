@@ -12,10 +12,12 @@ const WORKER_NOT_LOADED = "the SQLite worker did not load";
 
 function connect(worker: Worker) {
   let asked = 0;
+  let loaded = false;
   const answers = new Map<number, [(value: unknown) => void, (e: Error) => void]>();
   worker.onmessage = (
     event: MessageEvent<{ id: number; value?: unknown; error?: string; code?: number }>,
   ) => {
+    loaded = true;
     const { id, value, error, code } = event.data;
     const [resolve, reject] = answers.get(id)!;
     answers.delete(id);
@@ -32,7 +34,8 @@ function connect(worker: Worker) {
   };
   worker.onerror = (event) => {
     event.preventDefault();
-    refuse(event.message || WORKER_NOT_LOADED);
+    if (!event.message) refuse(WORKER_NOT_LOADED);
+    else refuse(loaded ? event.message : `${WORKER_NOT_LOADED}: ${event.message}`);
   };
   const ask = <T>(request: Request, transfer: Transferable[] = []): Promise<T> =>
     new Promise((resolve, reject) => {
@@ -54,7 +57,9 @@ function startWorker() {
 }
 
 function isDropped(e: unknown): boolean {
-  return e instanceof Error && (e.message === WORKER_NOT_LOADED || FAILED_IMPORT.test(e.message));
+  return (
+    e instanceof Error && (e.message.startsWith(WORKER_NOT_LOADED) || FAILED_IMPORT.test(e.message))
+  );
 }
 
 function result(found: Result) {

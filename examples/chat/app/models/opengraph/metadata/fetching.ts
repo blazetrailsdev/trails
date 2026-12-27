@@ -51,11 +51,8 @@ const ClassMethods = {
   },
 
   /** @internal */
-  async validImageContentType(
-    this: typeof Metadata,
-    image: string | null,
-  ): Promise<string | null | undefined> {
-    if (!isPresent(image)) return undefined;
+  async validImageContentType(this: typeof Metadata, image: string | null): Promise<string | null> {
+    if (!isPresent(image)) return null;
 
     try {
       const contentType = (
