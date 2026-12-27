@@ -1252,8 +1252,7 @@ describe("TestDocument", () => {
       expect(ss.systemId).toBe("staff.dtd");
     });
 
-    // BLOCKED: nokogiri-gumbo-builds-libxml-tree
-    it.skip("replacing internal subset", () => {
+    it("replacing internal subset", () => {
       const document = HTML5.Document.parse("<!DOCTYPE foo><html><div>hello</div></html>");
 
       expect(document.internalSubset!.name).toBe("foo");
@@ -1262,7 +1261,7 @@ describe("TestDocument", () => {
       document.createInternalSubset("bar", null, null);
 
       expect(document.internalSubset!.name).toBe("bar");
-      expect(document.toHtml().startsWith("<!DOCTYPE bar>")).toBe(true);
+      expect(document.toHtml().startsWith("<!DOCTYPE bar>")).toBeTruthy();
     });
 
     it("external subset", async () => {

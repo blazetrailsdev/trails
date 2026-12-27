@@ -5,7 +5,6 @@ import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Nokogiri, XML } from "../namespaces.js";
 import type { Document } from "./document.js";
 import { Node, nokoXmlDocumentPinNode, nokoXmlDocumentUnwrap } from "./node.js";
-import { isParse5Node, newCDataBlock } from "./node/parse5.js";
 import { Text } from "./text.js";
 
 export class CDATA extends Text {
@@ -28,16 +27,12 @@ export class CDATA extends Text {
       nokoXmlDocumentUnwrap(rbDocument);
     }
 
-    if (isParse5Node(rbDocument._node)) {
-      super(newCDataBlock(stringValueCStr(rbContent)), rbDocument.document);
-    } else {
-      const libxml = Nokogiri.LibXml2!;
-      const cDocument = libxml.XmlTreeCommonStruct.doc(rbDocument.pointerId);
-      const cNode = libxml.xmlNewCDataBlock(cDocument, stringValueCStr(rbContent));
-      nokoXmlDocumentPinNode(cNode);
-      super(libxml.createNode(cNode), rbDocument.document);
-      (rbDocument.document as Document).decorate(this);
-    }
+    const libxml = Nokogiri.LibXml2!;
+    const cDocument = libxml.XmlTreeCommonStruct.doc(rbDocument.pointerId);
+    const cNode = libxml.xmlNewCDataBlock(cDocument, stringValueCStr(rbContent));
+    nokoXmlDocumentPinNode(cNode);
+    super(libxml.createNode(cNode), rbDocument.document);
+    (rbDocument.document as Document).decorate(this);
 
     if (block) block(this);
   }

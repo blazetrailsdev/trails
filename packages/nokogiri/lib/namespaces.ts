@@ -102,6 +102,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
       enc: number,
     ): number;
     htmlNewDoc(uri: string | null, externalId: string | null): number;
+    htmlNewDocNoDtD(uri: string | null, externalId: string | null): number;
     htmlParseChunk(ctxt: number, chunk: string | Uint8Array, terminate: number): number;
     htmlReadIO(
       ioread: number,
@@ -218,11 +219,14 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
       URL(ptr: number): number;
     };
     XmlNodeStruct: typeof import("libxml2-wasm/lib/libxml2.mjs").XmlNodeStruct & {
+      setContent(ptr: number, content: number): void;
       setNamespace(ptr: number, ns: number): void;
       setNsDef(ptr: number, ns: number): void;
     };
     XmlNsStruct: typeof import("libxml2-wasm/lib/libxml2.mjs").XmlNsStruct & {
       setNext(ptr: number, next: number): void;
+      href_(ptr: number): number;
+      setHref(ptr: number, href: number): void;
       prefix_(ptr: number): number;
       setPrefix(ptr: number, prefix: number): void;
     };
