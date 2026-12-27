@@ -16,4 +16,9 @@ export class StrictAccountController extends ApplicationController {
   protected override isIgnorePasswordExpire(): boolean {
     return false;
   }
+
+  /** The same, for a pending verification code. */
+  protected override isIgnoreParanoidVerificationCode(): boolean {
+    return false;
+  }
 }

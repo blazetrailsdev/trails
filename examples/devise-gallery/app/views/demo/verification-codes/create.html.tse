@@ -1,0 +1,8 @@
+<% contentFor("title", "Your verification code"); %>
+
+<h1>Your verification code</h1>
+<p>
+  The code for <%= admin.email %> is <code class="code"><%= admin.paranoid_verification_code %></code>.
+  In a real app an admin would see it, and pass it on once sure of who is asking.
+</p>
+<p><%= linkTo("Go on to the strict account", adminRootPath()) %>, which asks for the code first.</p>

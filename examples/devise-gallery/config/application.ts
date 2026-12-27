@@ -54,6 +54,8 @@ export class Application extends Trails.Application {
       "ssn",
       "cvv",
       "cvc",
+      "security_question_answer",
+      "verification_code",
     );
     if (["development", "test", "playground"].includes(String(Trails.env))) {
       Object.assign(this.config.activeRecord.encryption, EXAMPLE_ENCRYPTION_KEYS);

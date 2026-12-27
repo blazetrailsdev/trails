@@ -200,6 +200,22 @@ describe("ClassicAccountTest", () => {
     expect(await flash("notice")).toBe("Signed in successfully.");
   });
 
+  it("sends another unlock message without a security question or a captcha", async () => {
+    await createUser();
+    await lockAccount();
+    await clearMessages();
+
+    await t.get("/users/unlock/new");
+    expect(t.response.status).toBe(200);
+    expect(t.response.body).not.toMatch(/captcha|security_question/);
+    await t.post("/users/unlock", { params: { user: { email: EMAIL } } });
+    expect(t.response.location).toBe("http://www.example.com/users/sign-in");
+
+    await followMessage("Unlock instructions");
+    await signIn();
+    expect(await flash("notice")).toBe("Signed in successfully.");
+  });
+
   it("lets the lock run out, on the account this visitor just locked", async () => {
     const user = await createUser();
     await t.get("/classic-account");
