@@ -93,6 +93,8 @@ describe("TwoFactorTest", () => {
   it("asks for a code at sign-in, and refuses a wrong one and a used one", async () => {
     const { used, unused } = await turnOn();
     await signOut();
+    await t.get("/two-factor-users/sign-in");
+    expect(page.nodes("input[type=password][required]")).toHaveLength(1);
     for (const code of [undefined, "", await wrongCode(), used]) {
       expect(await signIn(code)).toBe(REFUSED);
     }
