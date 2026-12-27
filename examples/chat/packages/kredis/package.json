@@ -1,0 +1,60 @@
+{
+  "name": "@blazetrails/kredis",
+  "version": "0.1.0-alpha0.8",
+  "private": true,
+  "description": "Higher-level data structures built on Redis for Trails, mirroring the kredis gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "examples/chat/packages/kredis"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/examples/chat/packages/kredis#readme",
+  "type": "module",
+  "main": "dist/kredis.js",
+  "types": "dist/kredis.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/kredis.d.ts",
+      "default": "./dist/kredis.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc && node -e \"require('fs').cpSync('lib/install/shared.ts.tt', 'dist/install/shared.ts.tt')\""
+  },
+  "dependencies": {
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/rake": "workspace:*",
+    "@blazetrails/redis": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "kredis",
+      "ref": "v1.8.0",
+      "sha": "61c5c17b35366474e34eef3871ecdff3953f1713"
+    }
+  ]
+}

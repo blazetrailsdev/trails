@@ -242,6 +242,8 @@
     { "path": "packages/lograge/tsconfig.test.json" },
     { "path": "packages/letter-opener" },
     { "path": "packages/letter-opener/tsconfig.test.json" },
+    { "path": "examples/chat/packages/kredis" },
+    { "path": "examples/chat/packages/kredis/tsconfig.test.json" },
     { "path": "examples/chat/packages/platform-agent" },
     { "path": "examples/chat/packages/platform-agent/tsconfig.test.json" },
     { "path": "packages/chronic" },

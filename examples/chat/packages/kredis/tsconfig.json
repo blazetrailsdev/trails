@@ -1,0 +1,18 @@
+{
+  "extends": "../../../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "outDir": "dist",
+    "rootDir": "lib",
+    "types": ["node"]
+  },
+  "include": ["lib"],
+  "references": [
+    { "path": "../../../../packages/ruby-compat" },
+    { "path": "../../../../packages/activesupport" },
+    { "path": "../../../../packages/activemodel" },
+    { "path": "../../../../packages/rake" },
+    { "path": "../../../../packages/redis" },
+    { "path": "../../../../packages/trailties" }
+  ]
+}

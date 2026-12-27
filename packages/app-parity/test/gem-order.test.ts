@@ -205,11 +205,11 @@ describe.runIf(hasRuby)("plan gems", () => {
     ]);
   });
 
-  it.runIf(existsSync(CAMPFIRE))("finds kredis unused in Campfire", async () => {
+  it.runIf(existsSync(CAMPFIRE))("finds no gem left to port in Campfire", async () => {
     await withApp({}, async (app) => {
       const { steps, unused } = await readGemOrder({ ...app, rubyRoot: CAMPFIRE });
       expect(steps).toEqual([]);
-      expect(unused).toMatchObject([{ gem: "kredis", count: 0, status: "no port" }]);
+      expect(unused).toEqual([]);
     });
   });
 });

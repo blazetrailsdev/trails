@@ -476,7 +476,7 @@ An unversioned `ActiveRecord::Schema.define` is read as the Rails version in
   methods, which `--missing` counts.
 - `not-needed`: it is Ruby tooling, or something else does its job, such as
   `@blazetrails/rackup` for `puma`. A gem that only covered gems require is here
-  too, and so is one that `levels.gems.exclude` names: `{ gem: "kredis", reason: "…" }`.
+  too, and so is one that `levels.gems.exclude` names: `{ gem: "bootsnap", reason: "…" }`.
 - `no port`: nothing covers it.
 
 `partial` and `no port` count as not ported. The gems that others require are listed with

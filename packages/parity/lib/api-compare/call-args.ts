@@ -679,7 +679,10 @@ function stripEnumerableBlockArg(ruby: CallSite, ts: CallSite, tsArgs: string[])
  *  not aligned. */
 const MODULE_MIXIN_EXPORTS = new Set(["prepend", "include", "extend"]);
 
-const ACTIVESUPPORT_RECEIVER_EXPORTS = new Map([["stringify_keys", "stringifyKeys"]]);
+const ACTIVESUPPORT_RECEIVER_EXPORTS = new Map([
+  ["compact", "compact"],
+  ["stringify_keys", "stringifyKeys"],
+]);
 
 /**
  * Whether the TS site carries the Ruby receiver as argument 1: by name, for a

@@ -1,0 +1,18 @@
+const development = {
+  url: process.env.REDIS_URL ?? "redis://127.0.0.1:6379/0",
+  timeout: 1,
+
+  // You can also specify host, port, and db instead of url
+  // host: process.env.REDIS_SHARED_HOST ?? "127.0.0.1",
+  // port: Number(process.env.REDIS_SHARED_PORT ?? "6379"),
+  // db: Number(process.env.REDIS_SHARED_DB ?? "11"),
+};
+
+export default {
+  production: {
+    url: process.env.REDIS_URL ?? "redis://127.0.0.1:6379/0",
+    timeout: 1,
+  },
+  development,
+  test: { ...development },
+};

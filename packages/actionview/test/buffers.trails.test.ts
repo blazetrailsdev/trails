@@ -345,3 +345,17 @@ describe("RawStreamingBuffer", () => {
     expect(raw.raw()).toBe(raw);
   });
 });
+
+describe("a raw buffer writes a value's to_s", () => {
+  it.each([
+    [Symbol.for("a"), "a"],
+    [65, "65"],
+  ])("%s", (value, expected) => {
+    const buf = new OutputBuffer();
+    buf.raw().append(value);
+    expect(buf.toStr()).toBe(expected);
+    const chunks: string[] = [];
+    new StreamingBuffer((v) => chunks.push(v)).raw().append(value);
+    expect(chunks).toEqual([expected]);
+  });
+});

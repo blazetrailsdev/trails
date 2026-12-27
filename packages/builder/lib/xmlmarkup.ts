@@ -1,9 +1,12 @@
+import { SafeBuffer } from "@blazetrails/activesupport";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { rbStrSend } from "@blazetrails/ruby-compat/string/method-table";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { IllegalBlockError, type Target, XmlBase } from "./xmlbase.js";
 
-function lshift(target: Target, text: string): Target {
-  if (typeof target === "string") return target + text;
+function lshift(target: Target, text: unknown): Target {
+  if (typeof target === "string")
+    return typeof text === "string" ? target + text : rbStrSend(target, "append", text)[1];
   target.append(text);
   return target;
 }
@@ -37,16 +40,19 @@ export class XmlMarkup extends XmlBase {
     this._special("<!-- ", " -->", commentText, null);
   }
 
-  declareBang(inst: string, ...args: unknown[] | [...unknown[], (xml: XmlBase) => unknown]): void {
+  declareBang(
+    inst: string | symbol,
+    ...args: unknown[] | [...unknown[], (xml: XmlBase) => unknown]
+  ): void {
     const block =
       typeof args.at(-1) === "function" ? (args.pop() as (xml: XmlBase) => unknown) : null;
     this._indent();
-    this._target = lshift(this._target, `<!${isSymbol(inst) ? symbolToS(inst) : inst}`);
+    this._target = lshift(this._target, `<!${typeof inst === "symbol" ? inst.description : inst}`);
     for (const arg of args) {
-      if (isSymbol(arg)) {
-        this._target = lshift(this._target, ` ${symbolToS(arg)}`);
-      } else if (typeof arg === "string") {
+      if (typeof arg === "string" || arg instanceof SafeBuffer) {
         this._target = lshift(this._target, ` "${arg}"`);
+      } else if (typeof arg === "symbol") {
+        this._target = lshift(this._target, ` ${arg.description}`);
       }
     }
     if (block) {
@@ -95,7 +101,7 @@ export class XmlMarkup extends XmlBase {
   }
 
   /** @internal */
-  protected _text(text: string): void {
+  protected _text(text: unknown): void {
     this._target = lshift(this._target, text);
   }
 
@@ -109,8 +115,7 @@ export class XmlMarkup extends XmlBase {
   ): void {
     this._indent();
     this._target = lshift(this._target, open);
-    if (data != null && data !== false)
-      this._target = lshift(this._target, isSymbol(data) ? symbolToS(data) : rbObjAsString(data));
+    if (data != null && data !== false) this._target = lshift(this._target, data);
     if (attrs) this._insertAttributes(attrs, order);
     this._target = lshift(this._target, close);
     this._newline();
@@ -151,7 +156,9 @@ export class XmlMarkup extends XmlBase {
 
   /** @internal */
   private _attrValue(value: unknown): string {
-    return isSymbol(value) ? symbolToS(value) : this._escapeAttribute(rbObjAsString(value));
+    return typeof value === "symbol"
+      ? value.description!
+      : this._escapeAttribute(rbObjAsString(value));
   }
 
   /** @internal */

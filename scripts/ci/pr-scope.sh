@@ -15,7 +15,7 @@ compat:website:dependencies,peerDependencies,devDependencies'
 ALL_SAT_LANES=$(cut -d: -f1 <<<"$SATELLITES" | awk '!seen[$0]++' | tr '\n' ' ' | sed 's/ $//')
 SAT_ALL_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.github/|scripts/ci/pr-scope\.sh$)'
 
-COMPARISON_FULL_PKGS='ruby-compat activesupport parity actionpack activerecord activemodel arel actionview date did-you-mean discard globalid i18n inertia kaminari omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 mail redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz tzinfo'
+COMPARISON_FULL_PKGS='ruby-compat activesupport parity actionpack activerecord activemodel arel actionview date did-you-mean discard globalid i18n inertia kaminari omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 mail redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz tzinfo examples/chat/packages/kredis'
 COMPARISON_FULL_RE='^(vendor/|parity/|eslint|docs/ruby-ts-conventions\.md$|(packages/[^/]+/|examples/chat/(packages/[^/]+/)?)?parity\.config\.ts$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|\.github/|scripts/)'
 COMPARISON_FREE_RE='^scripts/(bench|boot-graph|package-size|papers|tasks|guides-typecheck)/'
 COMPARISON_MAX_PKGS=6
@@ -190,6 +190,7 @@ if [ "${1:-}" = --self-test ]; then
   expect "examples/chat/parity.config.ts" comparison_scope ""
   expect $'packages/raabro/lib/a.ts\nexamples/chat/packages/surfguard/parity.config.ts' comparison_scope ""
   expect "examples/chat/packages/surfguard/lib/a.ts" comparison_scope "examples/chat examples/chat/packages/surfguard"
+  expect "examples/chat/packages/kredis/lib/a.ts" comparison_scope ""
   expect "docs/x.md" comparison_scope ""
   expect 'packages/$(id)/x' comparison_scope ""
   script=$(realpath "$0")

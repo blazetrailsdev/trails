@@ -1607,6 +1607,7 @@ export function rbCheckArrayType(ary: unknown): unknown[] | null {
   if (Array.isArray(ary)) return ary;
   const toAry = (ary as { toAry?: unknown } | null)?.toAry;
   if (typeof toAry !== "function") return null;
+  if (!("toAry" in Object(ary)) && !rbObjRespondTo(ary, "toAry")) return null;
   const v: unknown = toAry.call(ary);
   if (v == null) return null;
   if (!Array.isArray(v)) conversionMismatch(ary, "Array", "to_ary", v);

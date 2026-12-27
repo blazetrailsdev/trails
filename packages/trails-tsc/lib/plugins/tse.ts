@@ -514,6 +514,7 @@ const UNDECLARABLE = new Set([
   "globalThis",
   "Object",
   "Reflect",
+  "Symbol",
   "TopLevel",
   "arguments",
   "eval",

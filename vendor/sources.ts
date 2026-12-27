@@ -1082,6 +1082,24 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "kredis",
+    origin: {
+      type: "git",
+      url: "https://github.com/rails/kredis.git",
+      // vendor/campfire/v1.5.13/Gemfile.lock:212 resolves kredis (1.8.0).
+      ref: "v1.8.0",
+    },
+    packages: [
+      {
+        name: "kredis",
+        libPath: "lib/kredis",
+        libEntryFile: "lib/kredis.rb",
+        extraLibPaths: ["lib/./install", "lib/tasks"],
+        testPath: "test",
+      },
+    ],
+  },
+  {
     name: "surfguard",
     origin: {
       type: "git",
