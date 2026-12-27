@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Relation } from "@blazetrails/activerecord";
-import type { Nodes } from "@blazetrails/arel";
+import { Collectors, type Nodes } from "@blazetrails/arel";
 import type { QueryAttribute } from "../../../lib/relation/query-attribute.js";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { fixtures } from "../../support/use-fixtures.js";
@@ -19,8 +19,8 @@ describe("a relation built before its model's schema loads", () => {
     (relation.whereClause.predicates[0] as Nodes.Equality).right as unknown as QueryAttribute;
 
   const binds = async (relation: Relation<Post>): Promise<unknown[]> => {
-    const connection = await Post.leaseConnection();
-    const [, values] = connection.toSqlAndBinds(relation.arel()) as [string, QueryAttribute[]];
+    const { visitor } = await Post.leaseConnection();
+    const values = visitor.compile(relation.arel().ast, new Collectors.Bind()) as QueryAttribute[];
     return values.map((bind) => bind.valueForDatabase);
   };
 
