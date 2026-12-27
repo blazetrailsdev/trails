@@ -4,9 +4,9 @@ export default {
   sources: [{ name: "rails_email_validator", version: "v0.1.4" }],
   units: [
     {
-      name: "rails-email-validator",
-      tsRoot: "packages/rails-email-validator/lib",
-      testRoot: "packages/rails-email-validator/test/",
+      name: "email-validator",
+      tsRoot: "packages/email-validator/lib",
+      testRoot: "packages/email-validator/test/",
       extraSurface: "rowless",
     },
   ],

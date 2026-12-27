@@ -8,7 +8,7 @@
   <ul>
     <li>
       <code>secureValidatable</code> takes the place of Devise's <code>validatable</code>, with rules
-      on what a password contains. It checks the email with <code>rails-email-validator</code>.
+      on what a password contains. It checks the email with <code>email-validator</code>.
     </li>
     <li>
       <code>passwordExpirable</code> asks for a new password after

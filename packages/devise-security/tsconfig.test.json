@@ -12,7 +12,7 @@
     { "path": "../controller-testing" },
     { "path": "../i18n" },
     { "path": "../rack-test" },
-    { "path": "../rails-email-validator" },
+    { "path": "../email-validator" },
     { "path": "../vitest-matchers" },
     { "path": "../activerecord/tsconfig.test.json" }
   ]

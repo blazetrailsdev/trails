@@ -172,7 +172,7 @@ const infoRequests = [];
 const starterRequests = [];
 const declarationRequests = [];
 const GALLERY =
-  /\/starter-devise-|\/images\/devise\.sqlite|\/examples\/devise-gallery\/|\/packages\/(devise|omniauth|letter-opener|warden|rails-email-validator)[\w-]*\//;
+  /\/starter-devise-|\/images\/devise\.sqlite|\/examples\/devise-gallery\/|\/packages\/(devise|omniauth|letter-opener|warden|email-validator)[\w-]*\//;
 const CHAT = /\/starter-chat-|\/images\/chat\.sqlite|\/vite-playground\//;
 const MB = 1024 * 1024;
 const transferred = { chat: new Map(), devise: new Map() };

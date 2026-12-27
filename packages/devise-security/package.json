@@ -51,9 +51,9 @@
   "devDependencies": {
     "@blazetrails/actionmailer": "workspace:*",
     "@blazetrails/controller-testing": "workspace:*",
+    "@blazetrails/email-validator": "workspace:*",
     "@blazetrails/i18n": "workspace:*",
     "@blazetrails/rack-test": "workspace:*",
-    "@blazetrails/rails-email-validator": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "@types/node": "26.6.12"

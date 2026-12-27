@@ -1036,7 +1036,7 @@ jobs:
           packages/dotenv
           packages/lograge
           packages/letter-opener
-          packages/rails-email-validator
+          packages/email-validator
           packages/jbuilder
           packages/controller-testing
           packages/responders
@@ -1441,7 +1441,7 @@ jobs:
           packages/dotenv
           packages/lograge
           packages/letter-opener
-          packages/rails-email-validator
+          packages/email-validator
           packages/jbuilder
           packages/controller-testing
           packages/responders
