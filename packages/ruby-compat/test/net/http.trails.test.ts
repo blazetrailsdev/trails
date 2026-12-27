@@ -1,7 +1,8 @@
 import { createServer, type Server } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
 import { createServer as createNetServer, type Socket as NetSocket } from "node:net";
 import { gzipSync } from "node:zlib";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Errno, SystemCallError } from "../../lib/errno.js";
 import { OpenSSL } from "../../lib/openssl.js";
 import { SocketError } from "../../lib/socket.js";
@@ -11,6 +12,7 @@ import "../../lib/net/http.js";
 
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => {
+  vi.restoreAllMocks();
   while (closers.length) await closers.pop()!();
 });
 
@@ -119,6 +121,143 @@ describe("Net::HTTP", () => {
     expect(body).toBe("hello");
     expect([inside!.openTimeout, inside!.readTimeout]).toEqual([3, 4]);
     expect(inside!.isStarted()).toBe(false);
+  });
+
+  it("start takes its port, options and block each on their own", async () => {
+    const port = await listen(createServer((_req, res) => res.end("hello")));
+    const http = (await Net.HTTP.start("127.0.0.1", port)) as InstanceType<typeof Net.HTTP>;
+    expect(http.isStarted()).toBe(true);
+    http.finish();
+    expect(await Net.HTTP.start("127.0.0.1", port, (http: unknown) => http)).toBeInstanceOf(
+      Net.HTTP,
+    );
+    vi.spyOn(Net.HTTP.prototype, "connect").mockResolvedValue();
+    const portOf = (http: InstanceType<typeof Net.HTTP>) => http.port;
+    expect(await Net.HTTP.start("127.0.0.1", { openTimeout: 1 }, portOf)).toBe(80);
+    expect(await Net.HTTP.start("127.0.0.1", { useSsl: true }, portOf)).toBe(443);
+  });
+
+  it("start sends an option only where the connection has its writer", async () => {
+    const port = await listen(createServer((_req, res) => res.end("hello")));
+    const options = { address: "elsewhere.invalid", port: 1, proxyUser: "u", nope: 1, get: null };
+    await Net.HTTP.start(
+      "127.0.0.1",
+      port,
+      options,
+      async (http: InstanceType<typeof Net.HTTP>) => {
+        expect([http.address, http.port]).toEqual(["127.0.0.1", port]);
+        expect("nope" in http).toBe(false);
+        expect((await http.get("/")).code).toBe("200");
+      },
+    );
+    await Net.HTTP.start("elsewhere.invalid", port, { ipaddr: "127.0.0.1" }, async (http) => {
+      expect((await http.get("/")).code).toBe("200");
+    });
+  });
+
+  it("start reads the proxy positionals, and the environment without them", async () => {
+    const port = await listen(createServer((_req, res) => res.end("hello")));
+    const started = async (...arg: unknown[]) => {
+      const http = (await Net.HTTP.start("127.0.0.1", ...arg)) as InstanceType<typeof Net.HTTP>;
+      http.finish();
+      return http;
+    };
+    expect((await started(port)).isProxyFromEnv()).toBe(true);
+    expect((await started(port, null)).isProxyFromEnv()).toBe(false);
+    const proxied = await started(1, "127.0.0.1", port, "u", "p");
+    expect(await proxied.proxyAddress()).toBe("127.0.0.1");
+    expect([await proxied.proxyUser(), await proxied.proxyPass()]).toEqual(["u", "p"]);
+  });
+
+  it("start closes the connection when the block raises", async () => {
+    const port = await listen(createServer((_req, res) => res.end("hello")));
+    let inside: InstanceType<typeof Net.HTTP> | undefined;
+    await expect(
+      Net.HTTP.start("127.0.0.1", port, {}, (http) => {
+        inside = http;
+        throw new Error("boom");
+      }),
+    ).rejects.toThrow("boom");
+    expect(inside!.isStarted()).toBe(false);
+  });
+
+  it("get and get_response take a host, a path and a port, or a URI and headers", async () => {
+    const seen: (string | undefined)[][] = [];
+    const port = await listen(
+      createServer((req, res) => {
+        seen.push([req.method, req.url, req.headers["x-key"] as string | undefined]);
+        res.end("hello");
+      }),
+    );
+    const uri = URI.parse(`http://127.0.0.1:${port}/uri?q=1`) as never;
+    const text = (body: unknown) => new TextDecoder().decode(body as Uint8Array);
+    expect(text(await Net.HTTP.get("127.0.0.1", "/host", port))).toBe("hello");
+    expect(text(await Net.HTTP.get(uri))).toBe("hello");
+    expect(text(await Net.HTTP.get(uri, { "X-Key": "v" }))).toBe("hello");
+    const segments: string[] = [];
+    const response = await Net.HTTP.getResponse(uri, null, null, (res) =>
+      res.readBody(null, (segment) => segments.push(text(segment))),
+    );
+    expect(response).toBeInstanceOf(Net.HTTPOK);
+    expect(segments).toEqual(["hello"]);
+    expect(seen).toEqual([
+      ["GET", "/host", undefined],
+      ["GET", "/uri?q=1", undefined],
+      ["GET", "/uri?q=1", "v"],
+      ["GET", "/uri?q=1", undefined],
+    ]);
+  });
+
+  it("get answers the body of any status and follows no redirect", async () => {
+    const paths: string[] = [];
+    const port = await listen(
+      createServer((req, res) => {
+        paths.push(req.url!);
+        if (req.url === "/moved") res.writeHead(302, { location: "/elsewhere" });
+        else res.writeHead(500);
+        res.end(`at ${req.url}`);
+      }),
+    );
+    const text = async (path: string) =>
+      new TextDecoder().decode((await Net.HTTP.get("127.0.0.1", path, port)) as Uint8Array);
+    expect(await text("/moved")).toBe("at /moved");
+    expect(await text("/broken")).toBe("at /broken");
+    expect(paths).toEqual(["/moved", "/broken"]);
+  });
+
+  it("get connects to an https URI over TLS and refuses a certificate it cannot verify", async () => {
+    const key = new OpenSSL.PKey.RSA(2048);
+    const cert = new OpenSSL.X509.Certificate();
+    cert.version = 2;
+    cert.serial = 1;
+    cert.subject = cert.issuer = OpenSSL.X509.Name.parse("/CN=localhost");
+    cert.publicKey = key.publicKey;
+    cert.notBefore = new Date(Date.now() - 3600 * 1000);
+    cert.notAfter = new Date(Date.now() + 3600 * 1000);
+    const extensions = new OpenSSL.X509.ExtensionFactory();
+    cert.addExtension(extensions.createExtension("basicConstraints", "CA:TRUE"));
+    cert.addExtension(extensions.createExtension("subjectAltName", "DNS:localhost"));
+    cert.sign(key, OpenSSL.Digest.SHA256);
+
+    let requests = 0;
+    const port = await listen(
+      createHttpsServer({ key: key.toPem(), cert: cert.toPem() }, (_req, res) => {
+        requests += 1;
+        res.end("secure");
+      }),
+    );
+    const uri = URI.parse(`https://localhost:${port}/`);
+    await expect(Net.HTTP.get(uri as never)).rejects.toThrow(OpenSSL.SSL.SSLError);
+    expect(requests).toBe(0);
+
+    const certStore = new OpenSSL.X509.Store();
+    certStore.addCert(cert);
+    const body = await Net.HTTP.start("localhost", port, { useSsl: true, certStore }, (http) => {
+      expect(http.verifyMode).toBe(OpenSSL.SSL.VERIFY_PEER);
+      return http.get("/");
+    });
+    expect(new TextDecoder().decode(body.body as Uint8Array)).toBe("secure");
+    expect(requests).toBe(1);
   });
 
   it("reads past a 1xx response to the final one", async () => {
