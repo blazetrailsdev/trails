@@ -451,6 +451,24 @@ describe("harvestObjectLiteralMethods", () => {
     ]);
   });
 
+  it("records an empty body for a set accessor that calls nothing", () => {
+    const methods = objectLiteralMethods(
+      `let backing = 0;
+      export const Reg = {
+        set size(value: number) {
+          backing = value;
+        },
+        set capped(value: number) {
+          if (value > 0) backing = value;
+        },
+      };`,
+    );
+    expect(methods.map((m) => [m.name, m.calls, m.skeleton])).toEqual([
+      ["size", [], []],
+      ["capped", [], ["if"]],
+    ]);
+  });
+
   it("captures params for inline method and function-property forms", () => {
     const methods = objectLiteralMethods(
       `export const Reg = {

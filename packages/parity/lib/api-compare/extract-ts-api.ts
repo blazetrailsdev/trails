@@ -5743,10 +5743,10 @@ export function harvestObjectLiteralMethods(
       mname = prop.name.text;
       writer = true;
       params = extractParameters(prop.parameters);
-      calls = extractCalls(prop.body, conventions);
+      calls = extractCalls(prop.body, conventions) ?? (prop.body && []);
       callSeq = extractCallSeq(prop.body, conventions);
       callArgs = extractCallArgs(prop.body);
-      skeleton = extractSkeleton(prop.body);
+      skeleton = extractSkeleton(prop.body) ?? (prop.body && []);
     } else if (ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.name)) {
       const init = prop.initializer;
       if (ts.isFunctionExpression(init) || ts.isArrowFunction(init)) {
@@ -6604,10 +6604,10 @@ export function extractClass(
       }
     } else if (ts.isSetAccessorDeclaration(member) && memberName) {
       const params = extractParameters(member.parameters);
-      const calls = extractCalls(member.body, conventions);
+      const calls = extractCalls(member.body, conventions) ?? (member.body && []);
       const callSeq = extractCallSeq(member.body, conventions);
       const callArgs = extractCallArgs(member.body);
-      const skeleton = extractSkeleton(member.body);
+      const skeleton = extractSkeleton(member.body) ?? (member.body && []);
       const shapeTokens = extractShapeTokens(member.body);
       const method: MethodInfo = {
         name: memberName,

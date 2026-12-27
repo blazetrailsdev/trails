@@ -2167,8 +2167,9 @@ export function callTagKey(tsFile: string, tsClass: string, tsName: string): str
  *     `variant` reader's argument-less `ArrayInquirer.new` (`:100`) held to the
  *     error `variant=` raises (`:96`). Keep only the owners whose writer-ness
  *     matches the Ruby method's, so a writer pairs with the `set` accessor and
- *     a reader never does (RFC 0108). An owner of both halves answers for both. Runs first: the Ruby class's own short
- *     name (step 1) names the class the accessor sits on either way.
+ *     a reader never does (RFC 0108). An owner of both halves answers for
+ *     both. Runs first: the Ruby class's own short name (step 1) names the
+ *     class the accessor sits on either way.
  *
  *  4. one BODY declared twice. The trails mixin convention (docs/porting/modules.md "Module
  *     mixins") exports a top-level function and re-exports the very same
@@ -5135,8 +5136,6 @@ function compareUnder(
     // owners) — the port's spelling of Ruby's `name=` writer, so
     // `resolveTsOwner` can keep a Ruby reader off it (RFC 0108).
     const tsWriterOwnersByFileName = new Map<string, Map<string, Set<string>>>();
-    // The owners declaring it any other way. An owner of a get/set pair is in
-    // both, so a Ruby reader still resolves to it.
     const tsReaderOwnersByFileName = new Map<string, Map<string, Set<string>>>();
     // (file → name → owners) split by declaration shape — see `MethodInfo.bodyless`
     // and `ownersWithBodies`.
@@ -6461,12 +6460,8 @@ function compareUnder(
                 }
               : {}),
           });
-        } else {
-          refuse(
-            rubySkeleton === undefined
-              ? "the Ruby writer has no body"
-              : "the file holds no one body for the accessor",
-          );
+        } else if (rubySkeleton !== undefined) {
+          refuse("the file holds no one body for the accessor");
         }
         const seqSets = tsCallSeqByFileName.get(tsFile)?.get(bodyName);
         const ordered: string[] = [];
