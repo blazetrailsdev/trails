@@ -38,6 +38,10 @@ const LOOKUP_SETTER = Reflect.get(Object.prototype, "__lookupSetter__") as (key:
 const HASH_DEFAULT = RbHash.prototype.default;
 const HASH_DEFAULT_PROC = RbHash.prototype.defaultProc;
 
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 function _suffixedName(methodName: string): string {
   if (PROTOCOL_PROBES.has(methodName) || KERNEL_METHODS.has(methodName)) return methodName;
   const predicate = /^is([A-Z])([^=?!]*)$/.exec(methodName);

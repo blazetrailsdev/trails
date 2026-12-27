@@ -36,6 +36,10 @@ export interface TenantProvider {
 
 type TenantProviderClass = new (strategy: EntraId) => TenantProvider;
 
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 function _tenantProviderReaders(tenantProvider: TenantProvider): Options {
   return new Proxy(tenantProvider, {
     get(target, name) {
@@ -101,21 +105,19 @@ export class EntraId extends OAuth2 {
     if (rbObjRespondTo(provider, "customPolicy")) options.customPolicy = provider.customPolicy;
     if (rbObjRespondTo(provider, "authorizeParams"))
       options.authorizeParams = provider.authorizeParams;
-    const authorizeParams = options.authorizeParams as Options;
     if (rbObjRespondTo(provider, "domainHint") && rtest(provider.domainHint))
-      authorizeParams.domain_hint = provider.domainHint;
+      (options.authorizeParams as Options).domain_hint = provider.domainHint;
     if (rbObjRespondTo(provider, "isIgnoreTid") && rtest(provider.isIgnoreTid))
       options.ignoreTid = provider.isIgnoreTid;
-    const params = this.request().params as Record<string, unknown>;
-    if (rtest(params["prompt"])) authorizeParams.prompt = params["prompt"];
+    if (typeof this.request === "function" && rtest(this.request().params["prompt"]))
+      (options.authorizeParams as Options).prompt = this.request().params["prompt"];
 
-    if (rtest(params["scope"])) {
-      authorizeParams.scope = params["scope"];
-    } else if (rbObjRespondTo(provider, "scope") && rtest(provider.scope)) {
-      authorizeParams.scope = provider.scope;
-    } else {
-      authorizeParams.scope = EntraId.DEFAULT_SCOPE;
-    }
+    (options.authorizeParams as Options).scope =
+      typeof this.request === "function" && rtest(this.request().params["scope"])
+        ? this.request().params["scope"]
+        : rbObjRespondTo(provider, "scope") && rtest(provider.scope)
+          ? provider.scope
+          : EntraId.DEFAULT_SCOPE;
 
     const oauth2 =
       rbObjRespondTo(provider, "isAdfs") && rtest(provider.isAdfs) ? "oauth2" : "oauth2/v2.0";
@@ -125,9 +127,9 @@ export class EntraId extends OAuth2 {
         ? `https://${options.tenantName}.b2clogin.com/${options.tenantName}.onmicrosoft.com/${options.customPolicy}`
         : `${options.baseUrl ?? ""}/${options.tenantId ?? ""}`;
 
-    const clientOptions = options.clientOptions as Options;
-    clientOptions.authorizeUrl = `${tenantedEndpointBaseUrl}/${oauth2}/authorize`;
-    clientOptions.tokenUrl = `${tenantedEndpointBaseUrl}/${oauth2}/token`;
+    (options.clientOptions as Options).authorizeUrl =
+      `${tenantedEndpointBaseUrl}/${oauth2}/authorize`;
+    (options.clientOptions as Options).tokenUrl = `${tenantedEndpointBaseUrl}/${oauth2}/token`;
 
     return super.client();
   }
