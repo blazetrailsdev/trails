@@ -1,0 +1,98 @@
+<template>
+  <Form
+    :transform="data => ({ <%= this.singularTableName() %>: data })"
+    v-slot="{ processing, errors }"
+    v-bind="$attrs"
+  >
+<% for (const attribute of this.attributes) { -%>
+<% if (attribute.passwordDigest()) { -%>
+    <div>
+      <label class="label" for="password">Password</label>
+      <input
+        type="password"
+        name="password"
+        id="password"
+      />
+      <div v-if="errors.password" class="error">
+        {{ errors.password.join(', ') }}
+      </div>
+    </div>
+
+    <div>
+      <label class="label" for="passwordConfirmation">
+        Password confirmation
+      </label>
+      <input
+        type="password"
+        name="passwordConfirmation"
+        id="passwordConfirmation"
+      />
+      <div v-if="errors.passwordConfirmation" class="error">
+        {{ errors.passwordConfirmation.join(', ') }}
+      </div>
+    </div>
+<% } else { -%>
+    <div>
+      <label class="label" for="<%= attribute.singularName() %>"><%= attribute.humanName() %></label>
+<% if (this.inputType(attribute) === "text_area") { -%>
+      <textarea
+        name="<%= attribute.singularName() %>"
+        id="<%= attribute.singularName() %>"
+        :value="<%= this.singularTableName() %>.<%= attribute.columnName() %>"
+      />
+<% } else if (attribute.attachment()) { -%>
+      <input
+        type="file"
+        name="<%= attribute.singularName() %>"
+        id="<%= attribute.singularName() %>"
+      />
+<% } else if (attribute.attachments()) { -%>
+      <input
+        type="file"
+        multiple
+        name="<%= attribute.singularName() %>[]"
+        id="<%= attribute.singularName() %>"
+      />
+<% } else if (this.inputType(attribute) === "checkbox") { -%>
+      <input
+        type="<%= this.inputType(attribute) %>"
+        name="<%= attribute.singularName() %>"
+        id="<%= attribute.singularName() %>"
+        :checked="<%= this.singularTableName() %>.<%= attribute.columnName() %>"
+      />
+<% } else { -%>
+      <input
+        type="<%= this.inputType(attribute) %>"
+        name="<%= attribute.singularName() %>"
+        id="<%= attribute.singularName() %>"
+        :value="<%= this.singularTableName() %>.<%= attribute.columnName() %>"
+      />
+<% } -%>
+      <div v-if="errors.<%= attribute.columnName() %>" class="error">
+        {{ errors.<%= attribute.columnName() %>.join(', ') }}
+      </div>
+    </div>
+<% } -%>
+<% } -%>
+    <div>
+      <button type="submit" :disabled="processing">
+        {{ submitText }}
+      </button>
+    </div>
+  </Form>
+</template>
+
+<script setup>
+import { Form } from '@inertiajs/vue3'
+
+const { <%= this.singularTableName() %>, submitText } = defineProps(['<%= this.singularTableName() %>', 'submitText'])
+</script>
+
+<style scoped>
+.label {
+  display: block;
+}
+.error {
+  color: red;
+}
+</style>

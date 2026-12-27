@@ -74,7 +74,7 @@ describe("AppGenerator (trails-only)", () => {
         expect(text.includes("@blazetrails/vite-plugin-trails"), `${name} ${file}`).toBe(wired);
       }
       expect(await File.readAsync(File.join(tmpDir, name, "vite.config.ts"))).toContain(
-        wired ? "plugins: [trailsPlugin(" : "plugins: [],",
+        wired ? "plugins: [\n    trailsPlugin(" : "plugins: [\n  ],",
       );
       const helper = await File.readAsync(File.join(tmpDir, name, "test/test-helper.ts"));
       expect(helper.includes("setLoadImporter"), name).toBe(!wired);
@@ -132,13 +132,13 @@ describe("AppGenerator (trails-only)", () => {
 
     const standard = await generate("standard", {});
     expect(standard.dev).toEqual([true, true]);
-    expect(standard.vite).toContain("plugins: [trailsPlugin()],");
+    expect(standard.vite).toContain("plugins: [\n    trailsPlugin(),\n  ],");
     expect(standard.setup).toContain('process.execve("bin/dev", ["bin/dev"]');
     expect(standard.readme).toContain("    bin/setup\n    bin/dev\n");
 
     const inProcess = await generate("in-process", { devServer: "in-process" });
     expect(inProcess.dev).toEqual([false, false]);
-    expect(inProcess.vite).toContain("plugins: [trailsPlugin({ server: true })],");
+    expect(inProcess.vite).toContain("plugins: [\n    trailsPlugin({ server: true }),\n  ],");
     expect(inProcess.setup).toContain('process.execve("bin/trails", ["bin/trails", "server"]');
     expect(inProcess.readme).toContain("    bin/setup\n    bin/trails server\n");
     expect(inProcess.readme).toContain("| `bin/trails server`                   | Start the");

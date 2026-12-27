@@ -620,6 +620,8 @@ const alias = {
   "@blazetrails/rails-email-validator/":
     path.resolve(__dirname, "packages/rails-email-validator/lib") + "/",
   "@blazetrails/pagy/": path.resolve(__dirname, "packages/pagy/lib") + "/",
+  "@blazetrails/inertia/testing/vitest": path.resolve(__dirname, "packages/inertia/lib/rspec.ts"),
+  "@blazetrails/inertia/": path.resolve(__dirname, "packages/inertia/lib") + "/",
   "@blazetrails/kaminari/": path.resolve(__dirname, "packages/kaminari/lib") + "/",
   "@blazetrails/geared-pagination/":
     path.resolve(__dirname, "packages/geared-pagination/lib") + "/",
@@ -870,6 +872,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/pagy$/,
     replacement: path.resolve(__dirname, "packages/pagy/lib/index.ts"),
+  },
+  {
+    find: /^@blazetrails\/inertia$/,
+    replacement: path.resolve(__dirname, "packages/inertia/lib/index.ts"),
   },
   {
     find: /^@blazetrails\/kaminari$/,
@@ -1328,6 +1334,7 @@ export default defineConfig({
             "packages/solid-cache/**",
             "packages/geared-pagination/**",
             "packages/pagy/**",
+            "packages/inertia/test/generators/**",
             "packages/kaminari/**",
             "packages/lexxy/**",
             "packages/orm-adapter/**",
@@ -1452,6 +1459,7 @@ export default defineConfig({
             "packages/state-machines-audit-trail/test/audit-trail-generator.test.ts",
             "packages/strong-migrations/test/generators/**/*.test.ts",
             "packages/kaminari/test/generators/**/*.test.ts",
+            "packages/inertia/test/generators/**/*.test.ts",
             "packages/devise-two-factor/test/generators/**/*.test.ts",
             "packages/responders/test/generators/**/*.test.ts",
             "packages/pundit/test/generators*.test.ts",

@@ -2,6 +2,8 @@
   "files": {
     "packages/activerecord/lib/connection-handling.ts": ["_connection", "connection"],
     "packages/activerecord/lib/database-configurations/hash-config.ts": ["_pool", "pool"],
-    "packages/devise-passwordless/lib/passwordless/login-token.ts": ["_secretKey", "secretKey"]
+    "packages/devise-passwordless/lib/passwordless/login-token.ts": ["_secretKey", "secretKey"],
+    "packages/inertia/lib/helper.ts": ["_inertiaHeaders", "inertiaHeaders"],
+    "packages/inertia/lib/minitest.ts": ["_assertNoInertiaProps", "assertNoInertiaProps"]
   }
 }

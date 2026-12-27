@@ -109,6 +109,24 @@ export class HTTP extends Protocol {
     return 443;
   }
 
+  /**
+   * `HTTP.start` (`vendor/ruby/v3.3.11/lib/net/http.rb:1010`), its options hash and
+   * block. The proxy positionals are the constructor's.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static async start<R>(
+    address: string,
+    port: number | null,
+    opt: { useSsl?: boolean; [option: string]: unknown },
+    block: (http: HTTP) => R | Promise<R>,
+  ): Promise<R> {
+    port ||= opt.useSsl ? this.httpsDefaultPort() : null;
+    const http = new this(address, port);
+    Object.assign(http, opt);
+    return (await http.start(block)) as R;
+  }
+
   /** @noRailsEquivalent PERMANENT */
   readonly address: string;
   /** @noRailsEquivalent PERMANENT */

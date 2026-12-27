@@ -1,0 +1,103 @@
+<script lang="ts">
+  import { type FormComponentSlotProps } from "@inertiajs/core"
+  import { Form } from '@inertiajs/svelte'
+  import type { ComponentProps } from 'svelte'
+
+  import type { <%= this.inertiaModelType() %> } from './types'
+
+  let { <%= this.singularTableName() %>, submitText, ...restProps }: {
+    <%= this.singularTableName() %>: <%= this.inertiaModelType() %>
+    submitText: string
+  } & ComponentProps<typeof Form> = $props()
+</script>
+
+<Form
+  transform={(data) => ({ <%= this.singularTableName() %>: data })}
+  {...restProps}
+>
+  {#snippet children({
+    errors,
+    processing,
+  }: FormComponentSlotProps)}
+<% for (const attribute of this.attributes) { -%>
+<% if (attribute.passwordDigest()) { -%>
+    <div>
+      <label for="password">Password</label>
+      <input
+        type="password"
+        name="password"
+        id="password"
+      />
+      {#if errors.password}
+        <div class="error">{errors.password.join(', ')}</div>
+      {/if}
+    </div>
+
+    <div>
+      <label for="passwordConfirmation">Password confirmation</label>
+      <input
+        type="password"
+        name="passwordConfirmation"
+        id="passwordConfirmation"
+      />
+      {#if errors.passwordConfirmation}
+        <div class="error">{errors.passwordConfirmation.join(', ')}</div>
+      {/if}
+    </div>
+<% } else { -%>
+    <div>
+      <label for="<%= attribute.singularName() %>"><%= attribute.humanName() %></label>
+<% if (this.inputType(attribute) === "text_area") { -%>
+      <textarea
+        name="<%= attribute.singularName() %>"
+        id="<%= attribute.singularName() %>"
+        defaultValue={<%= this.singularTableName() %>.<%= attribute.columnName() %> ?? ''}
+      ></textarea>
+<% } else if (attribute.attachment()) { -%>
+      <input
+        type="file"
+        name="<%= attribute.singularName() %>"
+        id="<%= attribute.singularName() %>"
+      />
+<% } else if (attribute.attachments()) { -%>
+      <input
+        type="file"
+        multiple
+        name="<%= attribute.singularName() %>[]"
+        id="<%= attribute.singularName() %>"
+      />
+<% } else if (this.inputType(attribute) === "checkbox") { -%>
+      <input
+        type="<%= this.inputType(attribute) %>"
+        name="<%= attribute.singularName() %>"
+        id="<%= attribute.singularName() %>"
+        defaultChecked={<%= this.singularTableName() %>.<%= attribute.columnName() %>}
+      />
+<% } else { -%>
+      <input
+        type="<%= this.inputType(attribute) %>"
+        name="<%= attribute.singularName() %>"
+        id="<%= attribute.singularName() %>"
+        defaultValue={<%= this.singularTableName() %>.<%= attribute.columnName() %> ?? ''}
+      />
+<% } -%>
+      {#if errors.<%= attribute.columnName() %>}
+        <div class="error">{errors.<%= attribute.columnName() %>.join(', ')}</div>
+      {/if}
+    </div>
+<% } -%>
+<% } -%>
+    <div>
+      <button type="submit" disabled={processing}>{submitText}</button>
+    </div>
+  {/snippet}
+</Form>
+
+<style>
+  label {
+    display: block;
+  }
+  .error {
+    color: red;
+  }
+</style>

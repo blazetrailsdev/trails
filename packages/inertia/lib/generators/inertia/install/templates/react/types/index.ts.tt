@@ -1,0 +1,8 @@
+export type { PageProps } from '@blazetrails/inertia'
+
+export type FlashData = {
+  notice?: string
+  alert?: string
+}
+
+export type SharedProps = {}

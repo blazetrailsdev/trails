@@ -6,9 +6,11 @@ export { MigrationGenerator } from "./active-record/migration/migration-generato
 export type { MigrationGeneratorOptions } from "./active-record/migration/migration-generator.js";
 export { ControllerGenerator } from "./trails/controller/controller-generator.js";
 export type { ControllerGeneratorOptions } from "./trails/controller/controller-generator.js";
+export { ResourceGenerator } from "./trails/resource/resource-generator.js";
 export { ScaffoldGenerator } from "./trails/scaffold/scaffold-generator.js";
 export { Base, Error } from "./base.js";
-export type { GeneratorOptions } from "./base.js";
+export type { GeneratorClass } from "../generators.js";
+export type { GeneratorConfig, GeneratorOptions } from "./base.js";
 export { NamedBase } from "./named-base.js";
 
 export { BenchmarkGenerator } from "./trails/benchmark/benchmark-generator.js";

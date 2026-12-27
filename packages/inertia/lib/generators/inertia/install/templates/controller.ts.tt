@@ -1,0 +1,17 @@
+import { RELEASE } from "@blazetrails/rack";
+import { InertiaRails } from "@blazetrails/inertia";
+import { Trails } from "@blazetrails/trailties";
+import { InertiaController } from "./inertia-controller<%= this.ext() %>";
+
+export class InertiaExampleController extends InertiaController {
+  async index()<%= this.isTypeScript() ? ": Promise<void>" : "" %> {
+    await this.render({
+      inertia: {
+        trailsVersion: Trails.version(),
+        nodeVersion: process.version,
+        rackVersion: RELEASE,
+        inertiaVersion: InertiaRails.VERSION,
+      },
+    });
+  }
+}

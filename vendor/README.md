@@ -282,6 +282,11 @@ repository holds four gems (`kaminari-core`, `kaminari-activerecord`, `kaminari-
 and the `kaminari` umbrella), and the one package is all of them. Their tests are in
 `kaminari-core/test`.
 
+## `vendor/inertia_rails/` — the inertia_rails anchor
+
+RFC 0282 (`inertia-rails-port`) ports inertia_rails **`v3.24.0`** to `packages/inertia`, and is
+its pin's authority. Its suite is RSpec under `spec/`, with one Minitest file under `test/`.
+
 ## `vendor/state-machines/` — the state_machines anchor
 
 RFC 0432 (`state-machines-gem-port`) ports the state_machines family, and is its pins'

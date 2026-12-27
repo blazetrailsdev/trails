@@ -19,6 +19,14 @@ describe("buildTemplates", () => {
     return mod.default.call(binding);
   };
 
+  it("compiles a template whose name reads as a declaration file", async () => {
+    const template = File.join(root, "vite-env.d.ts.tt");
+    File.write(template, "a <%= 1 %>");
+    expect(await buildTemplates([root])).toEqual([template]);
+    const mod = (await import(`${template}.js`)) as { default: (this: object) => string };
+    expect(await mod.default.call({})).toBe("a 1");
+  });
+
   it("keeps scanning after a <%% literal, as ERB does", async () => {
     expect(await render('<%%= a(<%= "b" %>) %>', {})).toBe("<%= a(b) %>");
   });

@@ -1,0 +1,28 @@
+<script lang="ts">
+  import { Link } from '@inertiajs/svelte'
+
+  import type { <%= this.inertiaModelType() %> } from './types'
+  import Form from './form.svelte'
+
+  let { <%= this.singularTableName() %> }: { <%= this.singularTableName() %>: <%= this.inertiaModelType() %> } = $props()
+</script>
+
+<svelte:head>
+  <title>Editing <%= this.humanName().toLowerCase() %></title>
+</svelte:head>
+
+<h1>Editing <%= this.humanName().toLowerCase() %></h1>
+
+<Form
+  {<%= this.singularTableName() %>}
+  submitText="Update <%= this.humanName() %>"
+  action={`<%= this.jsResourcePath() %>`}
+  method="patch"
+/>
+
+<br />
+
+<div>
+  <Link href={`<%= this.jsResourcePath() %>`}>Show this <%= this.humanName().toLowerCase() %></Link> |
+  <Link href="<%= this.jsResourcesPath() %>">Back to <%= ActiveSupport.Inflector.pluralize(this.humanName()).toLowerCase() %></Link>
+</div>

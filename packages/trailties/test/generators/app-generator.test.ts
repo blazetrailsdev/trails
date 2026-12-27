@@ -1805,7 +1805,7 @@ describe("AppGeneratorTest", () => {
       expect(viteConfig).toContain(
         `import { trailsPlugin } from "@blazetrails/vite-plugin-trails";`,
       );
-      expect(viteConfig).toContain("plugins: [trailsPlugin()],");
+      expect(viteConfig).toContain("plugins: [\n    trailsPlugin(),\n  ],");
     });
     await t.assertFile("my-app/config.ts", (configRu: string) => {
       expect(configRu).toContain(`import "./config/environment.ts";`);

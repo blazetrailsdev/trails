@@ -2862,7 +2862,9 @@ class TestExtractor
       kind, expect_node, matcher_args = rspec
       (@rspec_expects ||= {}.compare_by_identity)[expect_node] = true
       results << kind
-      values << literal_token(positional_args(matcher_args)&.first)
+      expected = positional_args(matcher_args)&.first
+      expected = nil if results.last.end_with?("have_http_status") && expected&.first == :symbol_literal
+      values << literal_token(expected)
     end
 
     name = self_call_name(node) unless mspec_should_kind(node)

@@ -7,6 +7,7 @@ import { Integrations } from "@blazetrails/state-machines/integrations";
 import { newClass } from "../../support/new-class.js";
 import { Machine } from "@blazetrails/state-machines/machine";
 import { rbModToS } from "@blazetrails/ruby-compat/object";
+import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 
 describe("MachineWithConflictingHelpersBeforeDefinitionTest", () => {
   class Custom {
@@ -168,7 +169,9 @@ describe("MachineWithConflictingHelpersBeforeDefinitionTest", () => {
       ["Class", "withoutStates"],
     ]
       .map(([scope, method]) => {
-        return `${scope} method "${method}" is already defined in ${rbModToS(superclass)}, use generic helper instead or set StateMachines::Machine.ignore_method_conflicts = true. Defining :state state machine on ${rbModToS(klass)}.\n`;
+        const target = scope === "Class" ? superclass : superclass.prototype;
+        const location = rbObjMethod(target, method).sourceLocation()!.join(":");
+        return `${scope} method "${method}" is already defined in ${rbModToS(superclass)} at ${location}, use generic helper instead or set StateMachines::Machine.ignore_method_conflicts = true. Defining :state state machine on ${rbModToS(klass)}.\n`;
       })
       .join("");
     expect(stderr.string()).toEqualRuby(expected);

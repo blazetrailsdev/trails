@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <%= inertiaMetaTags() %>
+    <%= inertiaSsrHead() %>
+  </head>
+  <body>
+    <%= yield %>
+  </body>
+</html>

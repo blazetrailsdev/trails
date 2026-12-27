@@ -5,6 +5,7 @@ import { Machine } from "@blazetrails/state-machines/machine";
 import { captureStderr, restoreStderr } from "../../support/stderr.js";
 import { classModule, extend } from "@blazetrails/ruby-compat/include";
 import { rbModToS } from "@blazetrails/ruby-compat/object";
+import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 
 describe("MachineWithClassHelpersTest", () => {
   let klass: any;
@@ -53,8 +54,9 @@ describe("MachineWithClassHelpersTest", () => {
       const klass: any = newClass(superclass);
       const machine: any = new Machine(klass);
       machine.defineHelper("class", "park", () => {});
+      const location = rbObjMethod(superclass, "park").sourceLocation()!.join(":");
       expect(stderr.string()).toEqual(
-        `Class method "park" is already defined in ${rbModToS(superclass)}, use generic helper instead or set StateMachines::Machine.ignore_method_conflicts = true. Defining :state state machine on ${rbModToS(klass)}.\n`,
+        `Class method "park" is already defined in ${rbModToS(superclass)} at ${location}, use generic helper instead or set StateMachines::Machine.ignore_method_conflicts = true. Defining :state state machine on ${rbModToS(klass)}.\n`,
       );
     } finally {
       restoreStderr();
@@ -77,8 +79,9 @@ describe("MachineWithClassHelpersTest", () => {
       const klass: any = newClass(superclass2);
       const machine: any = new Machine(klass);
       machine.defineHelper("class", "park", () => {});
+      const location = rbObjMethod(superclass1, "park").sourceLocation()!.join(":");
       expect(stderr.string()).toEqual(
-        `Class method "park" is already defined in ${rbModToS(superclass1)}, use generic helper instead or set StateMachines::Machine.ignore_method_conflicts = true. Defining :state state machine on ${rbModToS(klass)}.\n`,
+        `Class method "park" is already defined in ${rbModToS(superclass1)} at ${location}, use generic helper instead or set StateMachines::Machine.ignore_method_conflicts = true. Defining :state state machine on ${rbModToS(klass)}.\n`,
       );
     } finally {
       restoreStderr();
@@ -103,8 +106,9 @@ describe("MachineWithClassHelpersTest", () => {
       };
       const machine: any = new Machine(klass);
       machine.defineHelper("class", "park", () => {});
+      const location = rbObjMethod(mod.prototype, "park").sourceLocation()!.join(":");
       expect(stderr.string()).toEqual(
-        `Class method "park" is already defined in ${rbModToS(mod)}, use generic helper instead or set StateMachines::Machine.ignore_method_conflicts = true. Defining :state state machine on ${rbModToS(klass)}.\n`,
+        `Class method "park" is already defined in ${rbModToS(mod)} at ${location}, use generic helper instead or set StateMachines::Machine.ignore_method_conflicts = true. Defining :state state machine on ${rbModToS(klass)}.\n`,
       );
     } finally {
       restoreStderr();

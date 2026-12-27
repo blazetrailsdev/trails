@@ -1,0 +1,59 @@
+import { Head } from '@inertiajs/react'
+import { version as reactVersion } from 'react'
+
+import trailsSvg from '/assets/trails.svg'
+import inertiaSvg from '/assets/inertia.svg'
+import reactSvg from '/assets/react.svg'
+
+import cs from './index.module.css'
+
+export default function InertiaExample(
+  { trailsVersion, nodeVersion, rackVersion, inertiaVersion }:
+  { trailsVersion: string, nodeVersion: string, rackVersion: string, inertiaVersion: string }
+) {
+  return (
+    <div className={cs.root}>
+      <Head title="Trails + Inertia + React" />
+
+      <nav className={cs.subNav}>
+        <a href="https://github.com/blazetrailsdev/trails" target="_blank">
+          <img  className={`${cs.logo} ${cs.trails}`} alt="Trails Logo" src={trailsSvg} />
+        </a>
+        <a href="https://inertia-rails.dev" target="_blank">
+          <img className={`${cs.logo} ${cs.inertia}`} src={inertiaSvg} alt="Inertia logo" />
+        </a>
+        <a href="https://react.dev" target="_blank">
+          <img
+            className={`${cs.logo} ${cs.react}`}
+            src={reactSvg}
+            alt="React logo"
+          />
+        </a>
+      </nav>
+
+      <div className={cs.footer}>
+        <div className={cs.card}>
+          <p>
+            Edit <code><%= this.jsDestinationPath() %>/pages/inertia_example/index.tsx</code> and save to test <abbr title="Hot Module Replacement">HMR</abbr>.
+          </p>
+        </div>
+
+        <ul>
+          <li>
+            <ul>
+              <li><strong>Trails version:</strong> {trailsVersion}</li>
+              <li><strong>Rack version:</strong> {rackVersion}</li>
+            </ul>
+          </li>
+          <li><strong>Node version:</strong> {nodeVersion}</li>
+          <li>
+            <ul>
+              <li><strong>Inertia version:</strong> {inertiaVersion}</li>
+              <li><strong>React version:</strong> {reactVersion}</li>
+            </ul>
+          </li>
+          </ul>
+      </div>
+    </div>
+  )
+}

@@ -47,19 +47,20 @@ describe("StateMachines::Diagram::Builder", () => {
   });
 
   it("labels a function callback and a function guard", async () => {
+    const lambda = expect.stringMatching(/^lambda@regiment\.ts:\d+$/);
     const machine: Machine = (Regiment as any).stateMachines.get("formation");
     const builder = new Builder(machine);
     await builder.buildEvent(machine.events.get("form_wedge")!);
     expect(builder.transitionMetadata!.map((it) => [it.from, it.to, it.conditions.if])).toEqual([
-      ["column", "wedge", ["lambda"]],
-      ["line", "wedge", ["lambda"]],
+      ["column", "wedge", [lambda]],
+      ["line", "wedge", [lambda]],
     ]);
 
     await builder.buildEvent(machine.events.get("form_square")!);
     expect(builder.transitionMetadata!.map((it) => [it.from, it.callbacks.after])).toEqual([
-      ["column", ["lambda"]],
-      ["line", ["lambda"]],
-      ["wedge", ["lambda"]],
+      ["column", [lambda]],
+      ["line", [lambda]],
+      ["wedge", [lambda]],
     ]);
   });
 
@@ -97,8 +98,9 @@ describe("StateMachines::Diagram::Labels", () => {
     const located = () => true;
     iseqLocationSetup(located, "/app/models/phoenix.ts", 12);
 
-    expect(Labels.conditionTokens([located, () => true])).toEqual([
+    expect(Labels.conditionTokens([located, () => true, Array.isArray])).toEqual([
       "lambda@phoenix.ts:12",
+      expect.stringMatching(/^lambda@builder\.trails\.test\.ts:\d+$/),
       "lambda",
     ]);
     expect(() => Labels.conditionTokens([0])).toThrow(ArgumentError);

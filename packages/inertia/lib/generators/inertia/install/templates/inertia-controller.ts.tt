@@ -1,0 +1,9 @@
+import { ApplicationController } from "./application-controller<%= this.ext() %>";
+
+export class InertiaController extends ApplicationController {
+  // Share data with all Inertia responses
+  // see https://inertia-rails.dev/guide/shared-data
+  //   static {
+  //     this.inertiaShare({ user: () => Current.user?.asJson({ only: ["id", "name", "email"] }) });
+  //   }
+}

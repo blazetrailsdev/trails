@@ -23,6 +23,7 @@
   "hashie",
   "html-sanitizer",
   "image-processing",
+  "inertia",
   "jbuilder",
   "jwt",
   "kaminari",

@@ -130,9 +130,10 @@ export const Utilities = {
     method: string,
     definedIn: object,
   ): [string, number] | null {
-    const helperModules = new Hash(
-      Object.entries(this._helperModules).map(([key, { table }]) => [key, table]),
-    );
+    const helperModules = new Hash<string, object>();
+    for (const [key, { table }] of Object.entries(this._helperModules)) {
+      helperModules.set(key, table);
+    }
     if (helperModules.hasValue(definedIn)) return null;
 
     try {

@@ -1,0 +1,34 @@
+<template>
+  <Head title="Editing <%= this.humanName().toLowerCase() %>" />
+
+  <div class="mx-auto md:w-2/3 w-full px-8 pt-8">
+    <h1 class="font-bold text-4xl">Editing <%= this.humanName().toLowerCase() %></h1>
+
+    <Form
+      :<%= this.singularTableName() %>="<%= this.singularTableName() %>"
+      submitText="Update <%= this.humanName() %>"
+      :action="`<%= this.jsResourcePath() %>`"
+      method="patch"
+    />
+
+    <Link
+      :href="`<%= this.jsResourcePath() %>`"
+      class="mt-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium"
+    >
+      Show this <%= this.humanName().toLowerCase() %>
+    </Link>
+    <Link
+      href="<%= this.jsResourcesPath() %>"
+      class="ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium"
+    >
+      Back to <%= ActiveSupport.Inflector.pluralize(this.humanName()).toLowerCase() %>
+    </Link>
+  </div>
+</template>
+
+<script setup>
+import { Head, Link } from '@inertiajs/vue3'
+import Form from './form.vue'
+
+const { <%= this.singularTableName() %> } = defineProps(['<%= this.singularTableName() %>'])
+</script>

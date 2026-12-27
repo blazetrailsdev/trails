@@ -1,0 +1,19 @@
+export interface <%= this.inertiaModelType() %> {
+  id: number
+<% for (const attribute of this.attributes.filter((attribute) => !attribute.passwordDigest())) { -%>
+  <%= attribute.columnName() %>: <%= this.tsType(attribute) %>
+<% } -%>
+}
+
+export type <%= this.inertiaModelFormType() %> = Omit<<%= this.inertiaModelType() %>, <%= this.omitInputAttributes().map((a) => `'${a}'`).join(' | ') %>><% if (this.customFormAttributes().length > 0) { -%> & {
+<% for (const attribute of this.customFormAttributes()) { -%>
+<% if (attribute.passwordDigest()) { -%>
+  password: string
+  passwordConfirmation: string
+<% } else if (attribute.attachment()) { -%>
+  <%= attribute.columnName() %>?: File
+<% } else if (attribute.attachments()) { -%>
+  <%= attribute.columnName() %>?: File[]
+<% } -%>
+<% } -%>
+}<% } %>

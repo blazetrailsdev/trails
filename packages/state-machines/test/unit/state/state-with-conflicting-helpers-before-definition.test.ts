@@ -3,6 +3,8 @@ import "../../test-helper.js";
 import { captureStderr, restoreStderr } from "../../support/stderr.js";
 import { newClass } from "../../support/new-class.js";
 import { Machine } from "@blazetrails/state-machines/machine";
+import { rbObjMethod } from "@blazetrails/ruby-compat/method";
+import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 
 describe("StateWithConflictingHelpersBeforeDefinitionTest", () => {
   let superclass: any;
@@ -37,8 +39,11 @@ describe("StateWithConflictingHelpersBeforeDefinitionTest", () => {
   });
 
   it("should output warning", () => {
+    const location = rbObjMethod(superclass.prototype, "isParked").sourceLocation()!.join(":");
     expect(stderr.string()).toMatch(
-      /Instance method "isParked" is already defined in #<Class:.*>, use generic helper instead or set StateMachines::Machine\.ignore_method_conflicts = true\. Defining :state state machine on #<Class:.*>\./,
+      new RegExp(
+        `Instance method "isParked" is already defined in #<Class:.*> at ${regexpEscape(location)}, use generic helper instead or set StateMachines::Machine\\.ignore_method_conflicts = true\\. Defining :state state machine on #<Class:.*>\\.`,
+      ),
     );
   });
 });

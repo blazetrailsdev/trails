@@ -1,5 +1,6 @@
 import { NotImplementedError } from "./not-implemented-error.js";
 import { ArgumentError } from "./argument-error.js";
+import { Errno } from "./errno.js";
 import type { IO } from "./io.js";
 import { IOError } from "./io-error.js";
 import { isPlainHash, rbBuiltinClassName, rbInspect } from "./object.js";
@@ -411,6 +412,25 @@ export class Process {
     }
     rbLastStatusSet(new Status(await rbWaitpidWait(pid)));
     return pid;
+  }
+
+  /**
+   * `proc_detach` (`vendor/ruby/v3.3.11/process.c:1602`): the Thread that waits
+   * for the child `pid`, its value the child's status, or `nil` for a pid that
+   * is not a child or was already waited for (`detach_process_watcher`,
+   * `process.c:1541`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static detach(pid: number): Thread<Promise<Status | null>> {
+    return new Thread(async () => {
+      try {
+        return new Status(await rbWaitpidWait(pid));
+      } catch (e) {
+        if (!(e instanceof Errno.ECHILD)) throw e;
+        return null;
+      }
+    });
   }
 
   /**

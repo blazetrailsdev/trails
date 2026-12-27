@@ -1,0 +1,35 @@
+<script>
+  import { Link, page } from '@inertiajs/svelte'
+  import <%= this.inertiaComponentName() %> from './<%= ActiveSupport.Inflector.dasherize(this.singularName()) %>.svelte'
+
+  let { <%= this.pluralTableName() %> } = $props()
+</script>
+
+<svelte:head>
+  <title><%= ActiveSupport.Inflector.pluralize(this.humanName()) %></title>
+</svelte:head>
+
+{#if page.flash.notice}
+  <p class="notice">{page.flash.notice}</p>
+{/if}
+
+<h1><%= ActiveSupport.Inflector.pluralize(this.humanName()) %></h1>
+
+<div>
+  {#each <%= this.pluralTableName() %> as <%= this.singularTableName() %> (<%= this.singularTableName() %>.id)}
+    <div>
+      <<%= this.inertiaComponentName() %> {<%= this.singularTableName() %>} />
+      <p>
+        <Link href={`<%= this.jsResourcePath() %>`}>Show this <%= this.humanName().toLowerCase() %></Link>
+      </p>
+    </div>
+  {/each}
+</div>
+
+<Link href="<%= this.jsNewResourcePath() %>">New <%= this.humanName().toLowerCase() %></Link>
+
+<style>
+  .notice {
+    color: green;
+  }
+</style>

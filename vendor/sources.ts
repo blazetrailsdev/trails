@@ -1760,6 +1760,31 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "inertia_rails",
+    origin: {
+      type: "git",
+      url: "https://github.com/inertiajs/inertia-rails.git",
+      // inertia_rails is not in vendor/rails/v8.1.4.1/Gemfile.lock; the pin's authority is RFC 0282.
+      ref: "v3.24.0",
+    },
+    packages: [
+      {
+        name: "inertia",
+        gem: "inertia_rails",
+        libPath: "lib/inertia_rails",
+        libEntryFile: "lib/inertia_rails.rb",
+        extraLibPaths: [
+          "app/controllers/inertia_rails",
+          "app/channels/inertia_rails",
+          "app/jobs/inertia_rails",
+          "lib/./generators",
+          "lib/./puma",
+        ],
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "orm_adapter",
     origin: {
       type: "git",

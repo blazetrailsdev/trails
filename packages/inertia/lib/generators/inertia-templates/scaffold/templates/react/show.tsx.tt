@@ -1,0 +1,39 @@
+import { Head, Link, usePage } from '@inertiajs/react'
+import <%= this.inertiaComponentName() %> from './<%= ActiveSupport.Inflector.dasherize(this.singularName()) %>'
+import { <%= this.inertiaModelType() %> } from './types'
+
+interface ShowProps {
+  <%= this.singularTableName() %>: <%= this.inertiaModelType() %>
+}
+
+export default function Show({ <%= this.singularTableName() %> }: ShowProps) {
+  const { flash } = usePage()
+
+  return (
+    <>
+      <Head title={`<%= this.humanName() %> #${<%= this.singularTableName() %>.id}`} />
+
+      {flash.notice && <p style={{ color: 'green' }}>{flash.notice}</p>}
+
+      <h1><%= this.humanName() %> #{<%= this.singularTableName() %>.id}</h1>
+
+      <<%= this.inertiaComponentName() %> <%= this.singularTableName() %>={<%= this.singularTableName() %>} />
+
+      <div>
+        <Link href={`<%= this.jsEditResourcePath() %>`}>Edit this <%= this.humanName().toLowerCase() %></Link>
+        {' | '}
+        <Link href="<%= this.jsResourcesPath() %>">Back to <%= ActiveSupport.Inflector.pluralize(this.humanName()).toLowerCase() %></Link>
+
+        <br />
+
+        <Link
+          href={`<%= this.jsResourcePath() %>`}
+          as="button"
+          method="delete"
+        >
+          Destroy this <%= this.humanName().toLowerCase() %>
+        </Link>
+      </div>
+    </>
+  )
+}

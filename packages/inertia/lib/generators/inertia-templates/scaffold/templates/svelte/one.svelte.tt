@@ -1,0 +1,28 @@
+<script>
+  let { <%= this.singularTableName() %> } = $props()
+</script>
+
+<div>
+<% for (const attribute of this.attributes.filter((attribute) => !attribute.passwordDigest())) { -%>
+  <p>
+    <strong><%= attribute.humanName() %>:</strong>
+<% if (attribute.attachment()) { -%>
+    {#if <%= this.singularTableName() %>.<%= attribute.columnName() %>}
+      <a href={<%= this.singularTableName() %>.<%= attribute.columnName() %>.url}>
+        {<%= this.singularTableName() %>.<%= attribute.columnName() %>.filename}
+      </a>
+    {/if}
+  </p>
+<% } else if (attribute.attachments()) { -%>
+  </p>
+  {#each <%= this.singularTableName() %>.<%= attribute.columnName() %> as { url, filename }}
+    <div>
+      <a href={url}>{filename}</a>
+    </div>
+  {/each}
+<% } else { -%>
+    {<%= this.singularTableName() %>.<%= attribute.columnName() %>}
+  </p>
+<% } -%>
+<% } -%>
+</div>

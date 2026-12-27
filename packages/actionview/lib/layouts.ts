@@ -213,10 +213,10 @@ export function _defaultLayout(
   const klasses: LayoutsClass[] = [];
   for (
     let klass = this.constructor;
-    !Object.hasOwn(klass.prototype, "_layout");
+    typeof klass._writeLayoutMethod === "function";
     klass = Object.getPrototypeOf(klass) as LayoutsClass
   ) {
-    klasses.unshift(klass);
+    if (!Object.hasOwn(klass.prototype, "_layout")) klasses.unshift(klass);
   }
   for (const klass of klasses) klass._writeLayoutMethod();
 
