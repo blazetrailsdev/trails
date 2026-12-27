@@ -268,6 +268,7 @@ function rubyMethodToTsWithoutUnderscore(
     return [camelize(base) + "Bang"];
   }
 
+  if (name === "attribute=") return ["attribute", "setAttribute", name];
   if (name.endsWith("=")) {
     const base = name.slice(0, -1);
     const camel = camelize(base.endsWith("?") ? base.slice(0, -1) : base);
@@ -275,8 +276,8 @@ function rubyMethodToTsWithoutUnderscore(
     const setter = "set" + camel.charAt(0).toUpperCase() + camel.slice(1);
     const readerBase = base.endsWith("?") ? base.slice(0, -1) : base;
     if (siblingRubyNames?.has(base) && !siblingRubyNames.has(`set_${readerBase}`))
-      return [setter, camel, name];
-    return [camel, setter, name];
+      return [setter, camel];
+    return [camel, setter];
   }
 
   return [camelize(name)];

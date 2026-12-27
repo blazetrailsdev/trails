@@ -1,8 +1,0 @@
-{
-  "state-machines-activerecord": {
-    "total": 1,
-    "byFile": {
-      "integrations/active_record/errors.rb": 1
-    }
-  }
-}

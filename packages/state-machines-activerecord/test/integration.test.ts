@@ -30,7 +30,7 @@ describe("IntegrationTest", () => {
   });
 
   it("should have defaults", () => {
-    expect(ActiveRecord.defaults).toEqual({ action: "save", useTransactions: true });
+    expect((ActiveRecord as any).defaults).toEqual({ action: "save", useTransactions: true });
   });
 
   it("should auto convert integer state attributes by default", () => {

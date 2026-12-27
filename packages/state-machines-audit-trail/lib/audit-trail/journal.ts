@@ -99,10 +99,6 @@ export class Journal {
 
   private _entries: Entry[];
 
-  constructor() {
-    this._entries = [];
-  }
-
   /** @missingRailsName instanceVariableGet — PERMANENT */
   static of(record: object): Journal {
     return this.forAttributes((record as Base)._attributes);
@@ -181,6 +177,10 @@ export class Journal {
 
   get entries(): Entry[] {
     return this._entries;
+  }
+
+  constructor() {
+    this._entries = [];
   }
 
   async note(transition: Transition): Promise<void> {

@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { hashAset, update } from "@blazetrails/ruby-compat/hash";
 import { isPlainHash, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import type { Requirements } from "../branch.js";
 import { Callback, type CallbackType, type Terminator } from "../callback.js";
@@ -24,24 +25,24 @@ export type CallbackArgument = Callable | CallbackOptions | ReadonlyMap<unknown,
 
 export const Parsing = {
   /** @internal */
-  parseCallbackArguments(this: Machine, args: CallbackArgument[]): [Requirements, Callable | null] {
-    args = [...args];
-    const block = typeof args.at(-1) === "function" ? (args.pop() as Callable) : null;
-    const methods = args.filter((arg) => !(isPlainHash(arg) || arg instanceof Map)) as Callable[];
-    const hashes = args.filter((arg) => isPlainHash(arg) || arg instanceof Map) as object[];
+  parseCallbackArguments(
+    this: Machine,
+    args: CallbackArgument[],
+    options: CallbackOptions,
+  ): Requirements {
+    if (args.length > 0) {
+      const last = args.at(-1);
+      let parsedOptions: Record<string, unknown> | Map<string, unknown> = {};
+      if (last instanceof Map) parsedOptions = new Map(args.pop() as Map<string, unknown>);
+      else if (isPlainHash(last)) parsedOptions = { ...(args.pop() as CallbackOptions) };
 
-    let parsedOptions: Requirements = {};
-    for (const options of hashes) {
-      parsedOptions =
-        parsedOptions instanceof Map || options instanceof Map
-          ? new Map<unknown, unknown>([..._entriesOf(parsedOptions), ..._entriesOf(options)])
-          : { ...parsedOptions, ...options };
+      update(parsedOptions as Record<string, unknown>, options);
+      if (args.length > 0) hashAset(parsedOptions, "do", args);
+
+      return parsedOptions;
+    } else {
+      return { ...options };
     }
-    if (methods.length > 0) {
-      if (parsedOptions instanceof Map) parsedOptions.set("do", methods);
-      else (parsedOptions as CallbackOptions).do = methods;
-    }
-    return [parsedOptions, block];
   },
 
   /** @internal */
@@ -103,13 +104,6 @@ export const Parsing = {
     });
   },
 };
-
-/** @noRailsEquivalent PERMANENT */
-function _entriesOf(options: object): Iterable<[unknown, unknown]> {
-  return options instanceof Map
-    ? (options.entries() as Iterable<[unknown, unknown]>)
-    : Object.entries(options);
-}
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => Parsing, null, "StateMachines::Machine::Parsing"]]);

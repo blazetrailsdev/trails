@@ -205,6 +205,13 @@ describe("virtualize — state machines", () => {
     [`plural: "all_of",`, ["withStatus", "withAllOf", "withoutStatus", "withoutAllOf"]],
     [`plural: "status",`, ["withStatus", "withoutStatus"]],
     ["plural: PLURAL,", ["withStatus", "withoutStatus"]],
+    ["plural: false,", ["withStatus", "withStatuses", "withoutStatus", "withoutStatuses"]],
+    [
+      `integration: "active-record",`,
+      ["withStatus", "withStatuses", "withoutStatus", "withoutStatuses"],
+    ],
+    [`integration: "active-model",`, []],
+    ["integration: null,", []],
     ["integration: false,", []],
   ])("a machine with { %s } gets its class methods", (options, scopes) => {
     const args = `"status", { ${options} }, (m) => { m.event("e"); }`;
@@ -224,6 +231,14 @@ describe("virtualize — state machines", () => {
       "withoutState",
       "withoutStates",
     ]);
+  });
+
+  test("a reopen of a machine known only by its line adds no scope", () => {
+    const { text } = virtualize(car(reopen), "car.ts", {
+      baseNames: ["Vehicle"],
+      ...inheritedFrom(model("", parentLine(`name: "status"; state: "a"; event: "e"`))),
+    });
+    expect(statics(text)).toEqual(["stateMachine", "humanStatusName", "humanStatusEventName"]);
   });
 
   test("a hand-written line does not rename a nameless machine that is not inherited", () => {

@@ -9,22 +9,25 @@ export class DirectStateAssignment extends Error {
   readonly from: unknown;
   readonly to: unknown;
 
-  /** @missingRailsArgs build_message — PERMANENT */
   constructor(
     object: object,
     { machine, from, to }: { machine: Machine; from: unknown; to: unknown },
   ) {
-    super(object, buildMessage(object, machine, from, to));
+    const attribute = machine.attribute();
+    super(object, buildMessage.call({ machine, attribute, from, to }, object));
     this.machine = machine;
-    this.attribute = machine.attribute();
+    this.attribute = attribute;
     this.from = from;
     this.to = to;
   }
 }
 
 /** @internal */
-function buildMessage(object: object, machine: Machine, from: unknown, to: unknown): string {
-  const attribute = machine.attribute();
+function buildMessage(
+  this: Pick<DirectStateAssignment, "machine" | "attribute" | "from" | "to">,
+  object: object,
+): string {
+  const { machine, attribute, from, to } = this;
   return (
     `Cannot assign ${rbModName(object.constructor)}#${attribute} directly from ${rbInspect(from)} to ${rbInspect(to)} ` +
     `(state machine ${symInspect(machine.name)}). State changes go through events: fire one ` +

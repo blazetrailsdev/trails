@@ -17,11 +17,6 @@ export class Save {
   private _toWrite: Entry[];
   private _toDrop: Entry[];
 
-  constructor() {
-    this._toWrite = [];
-    this._toDrop = [];
-  }
-
   static stack(record: object): Save[] {
     return (rbObjIvarGet(record, IVAR) ?? rbObjIvarSet(record, IVAR, [])) as Save[];
   }
@@ -56,6 +51,11 @@ export class Save {
 
   get toDrop(): Entry[] {
     return this._toDrop;
+  }
+
+  constructor() {
+    this._toWrite = [];
+    this._toDrop = [];
   }
 
   rowWritten(record: Base, journal: Journal): void {

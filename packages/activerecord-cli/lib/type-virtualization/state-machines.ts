@@ -34,7 +34,7 @@ function writtenStateMachine(line: WrittenStateMachine): StateMachineCall {
     states: [],
     events: [],
     valuedStates: [],
-    scopes: true,
+    scopes: false,
     onThis: false,
   };
 }

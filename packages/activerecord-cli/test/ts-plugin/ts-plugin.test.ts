@@ -135,6 +135,10 @@ describe("activerecord-cli ts-plugin inputs", () => {
     versions[vehicle] = ++edits;
     expect(host.getScriptVersion(car)).not.toBe(before);
     expect(text()).toContain('name: "phase"; action: "save"; state: never');
+    files["/app/app/models/admin/vehicle.ts"] = files[vehicle].replace("./", "../");
+    edits++;
+    expect(text()).toContain("interface Car extends");
+    expect(text()).not.toContain('name: "phase"');
   });
 
   it("types fixture accessors and a namespace's table prefix, and re-reads both", () => {

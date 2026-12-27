@@ -602,8 +602,10 @@ function readStateMachineCall(call: ts.CallExpression, onThis: boolean): StateMa
   const attribute = readNameOption(options, "attribute");
   const namespace = readNameOption(options, "namespace");
   const integration = propertyValue(options, "integration");
-  const byDefault =
-    !propertyValue(options, "action") && integration?.kind !== ts.SyntaxKind.FalseKeyword;
+  const isActiveRecord =
+    !integration ||
+    (ts.isStringLiteralLikeNode(integration) && integration.text === "active-record");
+  const byDefault = !propertyValue(options, "action") && isActiveRecord;
   const action = readNameOption(options, "action") ?? (byDefault && "save");
 
   const names: MachineNames = { states: new Set(), events: new Set(), valuedStates: new Set() };
@@ -615,8 +617,8 @@ function readStateMachineCall(call: ts.CallExpression, onThis: boolean): StateMa
     attribute: attribute || undefined,
     namespace: namespace || undefined,
     action: action || undefined,
-    plural: areOptionsRead ? (readNameOption(options, "plural") ?? undefined) : false,
-    scopes: !integration,
+    plural: readNameOption(options, "plural") ?? undefined,
+    scopes: areOptionsRead && isActiveRecord,
     states: [...names.states],
     events: [...names.events],
     valuedStates: [...names.valuedStates],
@@ -791,6 +793,7 @@ function readNameOption(options: ts.Expression | undefined, key: string): string
   }
   const value = propertyValue(options, key);
   if (!value || value.kind === ts.SyntaxKind.NullKeyword) return null;
+  if (value.kind === ts.SyntaxKind.FalseKeyword) return null;
   return ts.isStringLiteralLikeNode(value) ? value.text : false;
 }
 

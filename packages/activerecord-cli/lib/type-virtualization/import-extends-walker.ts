@@ -192,6 +192,8 @@ export function collectImportedBaseDescendants(
   }
   const names = new Map([[ACTIVE_RECORD_BASE, ACTIVE_RECORD_BASE]]);
   const superKeys = new Map<string, string>();
+  const byName = new Map<string, string>();
+  const ambiguous = new Set<string>();
   const modelRegistry = new Map<string, string>();
   const defaultModels = new Set<string>();
   const modelFiles = new Set<string>();
@@ -204,8 +206,10 @@ export function collectImportedBaseDescendants(
       pending.delete(entry);
       const key = `${p}#${name}`;
       names.set(key, key);
-      if (!names.has(`#${name}`)) names.set(`#${name}`, key);
+      if (names.has(`#${name}`)) ambiguous.add(`#${name}`);
+      else names.set(`#${name}`, key);
       superKeys.set(key, superKey);
+      if (parent.startsWith("#")) byName.set(key, parent);
       if (top) {
         modelFiles.add(p);
         if (!modelRegistry.has(name)) {
@@ -215,6 +219,9 @@ export function collectImportedBaseDescendants(
       }
       grew = true;
     }
+  }
+  for (const [key, parent] of byName) {
+    if (ambiguous.has(parent)) superKeys.set(key, ACTIVE_RECORD_BASE);
   }
   return { superKeys, modelRegistry, defaultModels, modelFiles };
 }
