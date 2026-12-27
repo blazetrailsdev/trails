@@ -10,6 +10,7 @@ on:
       - "!packages/parity/**"
       - "examples/homepage/**"
       - "README.md"
+      - "scripts/build-templates.mjs"
       - "scripts/quickstart/**"
       - ".github/workflows/website-preview.yml"
       - ".github/website-preview/**"

@@ -1,0 +1,33 @@
+<% contentFor("title", "OpenID setup"); %>
+
+<% contentFor("adds", async () => { %>
+  <p>
+    <code>omniauth-openid</code> signs in with an OpenID 2.0 provider, which knows a person by a web
+    address.
+  </p>
+  <p>
+    <strong>This is not OpenID Connect</strong>, which came later, is built on OAuth 2, and is what
+    most providers offer today. Few still offer OpenID 2.0; Steam is one.
+  </p>
+  <p>
+    There is no live demo. It needs an account with such a provider, and the server has to call the
+    provider to check its answer, which a browser page in the playground cannot do.
+  </p>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <p>The configuration below signs in with Steam. There is no client ID or secret to get.</p>
+  <ol>
+    <li>Add the configuration to <code>config/initializers/</code>.</li>
+    <li>
+      Add a <code>steam()</code> method to the callbacks controller, as
+      <%= linkTo("Sign in with Developer", developerSignInPath()) %> has <code>developer()</code>.
+      The provider calls back with a <code>POST</code> from its own site, so skip the authenticity
+      check for that method.
+    </li>
+  </ol>
+<% }); %>
+
+<% contentFor("files", async () => { %>
+  <%= await render("provider-setups/sources", { sources }) %>
+<% }); %>

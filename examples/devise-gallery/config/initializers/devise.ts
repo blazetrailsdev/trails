@@ -15,8 +15,11 @@ Devise.setup((config) => {
   config.validateOnInvite = true;
   config.resendInvitation = false;
   config.createResourceOnInvitation = true;
+  config.scopedViews = true;
   config.signOutAllScopes = false;
   config.responder.errorStatus = ":unprocessable_content";
   config.responder.redirectStatus = ":see_other";
   config.passwordlessTokenizer = "SignedGlobalIDTokenizer";
+
+  if (!Trails.env.isProduction()) config.omniauth("developer");
 });

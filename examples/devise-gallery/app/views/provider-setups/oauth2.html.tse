@@ -1,0 +1,35 @@
+<% contentFor("title", "OAuth 2 setup"); %>
+
+<% contentFor("adds", async () => { %>
+  <p>
+    <code>omniauth-oauth2</code> is a base for a strategy that signs in through any OAuth 2 provider.
+    You extend its class, and say where the provider is and how to read the account.
+  </p>
+  <p>
+    There is no live demo. A provider only answers an app registered with it, which has a secret that
+    a public example cannot hold.
+  </p>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <ol>
+    <li>
+      For the code below, which signs in with GitHub, register an app at
+      <%= linkTo("github.com/settings/developers", "https://github.com/settings/developers") %>. Its
+      callback URL is <code>/users/auth/github/callback</code> on your site.
+    </li>
+    <li>
+      GitHub shows the client ID and makes the secret there. Keep both out of the code: this setup
+      reads them from <code>GITHUB_CLIENT_ID</code> and <code>GITHUB_CLIENT_SECRET</code>.
+    </li>
+    <li>Add the strategy to <code>lib/</code>, and the configuration to <code>config/initializers/</code>.</li>
+    <li>
+      Add a <code>github()</code> method to the callbacks controller, as
+      <%= linkTo("Sign in with Developer", developerSignInPath()) %> has <code>developer()</code>.
+    </li>
+  </ol>
+<% }); %>
+
+<% contentFor("files", async () => { %>
+  <%= await render("provider-setups/sources", { sources }) %>
+<% }); %>

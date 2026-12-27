@@ -1,0 +1,19 @@
+<h2><%= t("devise.sessions.new.sign_in") %></h2>
+
+<%= await formFor(resource(), { as: resourceName(), url: sessionPath(resourceName()) }, async (f) => { %>
+  <div class="field">
+    <p><%= f.label("email") %></p>
+    <p><%= f.emailField("email", { autofocus: true, autocomplete: "email" }) %></p>
+  </div>
+
+  <div class="field">
+    <p><%= f.checkBox("rememberMe") %></p>
+    <p><%= f.label("rememberMe") %></p>
+  </div>
+
+  <div class="actions">
+    <%= f.submit("Email me a link") %>
+  </div>
+<% }) %>
+
+<%= await render("devise/shared/links") %>

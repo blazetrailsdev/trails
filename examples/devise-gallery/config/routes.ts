@@ -3,20 +3,34 @@ import { Trails } from "@blazetrails/trailties";
 Trails.application.routes().draw(function () {
   this.root("plugins#index");
 
-  this.deviseFor("users");
+  this.deviseFor("users", { controllers: { omniauthCallbacks: "users/omniauth_callbacks" } });
   this.get("classic-account", { to: "classic_account#show", as: "user_root" });
+  this.get("developer-sign-in", { to: "developer_sign_in#show", as: "developer_sign_in" });
+
+  this.deviseFor("members", {
+    controllers: { sessions: "devise/passwordless/sessions" },
+    skip: "registrations",
+  });
+  this.deviseScope("member", () => {
+    this.get("members/sign-up", { to: "members/registrations#new", as: "new_member_registration" });
+    this.post("members", { to: "members/registrations#create", as: "member_registration" });
+  });
+  this.get("magic-link", { to: "magic_link#show", as: "member_root" });
 
   this.deviseFor("teammates", { controllers: { invitations: "teammates/invitations" } });
   this.get("invitations", { to: "invitations#index", as: "teammate_root" });
   this.post("invitations/:id/resend", { to: "invitations#resend", as: "resend_invitation" });
 
   this.get("letter-opener", { to: "letter_opener#show", as: "letter_opener" });
+  this.get("oauth2-setup", { to: "provider_setups#oauth2", as: "oauth2_setup" });
+  this.get("openid-setup", { to: "provider_setups#openid", as: "openid_setup" });
 
   if (!Trails.env.isProduction()) {
     this.namespace("demo", function () {
       this.resource("message", { only: ["create"] });
       this.resource("idle_session", { path: "idle-session", only: ["create"] });
       this.resource("expired_lock", { path: "expired-lock", only: ["create"] });
+      this.resource("expired_magic_link", { path: "expired-magic-link", only: ["create"] });
       this.resource("aged_invitation", { path: "aged-invitation", only: ["create"] });
       this.resource("seeded_teammate", { path: "seeded-teammate", only: ["create"] });
     });

@@ -4,8 +4,8 @@ One app with a page for each ported Devise plugin. A page explains what its
 plugin adds and lets you go through the whole flow.
 
 The index lists every plugin the gallery will cover and says which are still to
-come. So far there are three pages: the classic account, with nine of Devise's modules,
-invitations, and one on how mail opens.
+come. The pages so far are the classic account, with ten of Devise's modules, sign in with
+Developer, magic links, invitations, how mail opens, and the setup code for OAuth 2 and OpenID.
 
 It also runs in the [playground](https://blazetrails.dev/playground/#app=devise), with nothing to
 install.
@@ -20,25 +20,26 @@ bin/trails db:prepare   # creates the database, and seeds the first teammate
 bin/trails server   # or `pnpm dev`; serves on :3000
 pnpm test           # vitest: HTTP integration tests
 pnpm build          # bin/trails build: compile the views and type-check the app
+pnpm typecheck      # the same, and type-check providers/
 ```
 
 ## Why there are four account types
 
 One model cannot hold every module, so each page gets its own model and its own sign-in:
 
-| Model      | Page            | Why it is separate                                                                     |
-| ---------- | --------------- | -------------------------------------------------------------------------------------- |
-| `User`     | Classic account | Devise allows `omniauthable` on one model only, and this is the one                    |
-| `Member`   | Magic link      | Signs in with an emailed link, through a sessions controller that asks for no password |
-| `Teammate` | Invitations     | Has no sign-up: an account starts with an invitation                                   |
-| `Admin`    | Strict account  | `secureValidatable`, from devise-security, takes the place of Devise's `validatable`   |
+| Model      | Page                                    | Why it is separate                                                                     |
+| ---------- | --------------------------------------- | -------------------------------------------------------------------------------------- |
+| `User`     | Classic account, Sign in with Developer | Devise allows `omniauthable` on one model only, and this is the one                    |
+| `Member`   | Magic link                              | Signs in with an emailed link, through a sessions controller that asks for no password |
+| `Teammate` | Invitations                             | Has no sign-up: an account starts with an invitation                                   |
+| `Admin`    | Strict account                          | `secureValidatable`, from devise-security, takes the place of Devise's `validatable`   |
 
-`User` and `Teammate` are here so far. The top of every page shows who is signed in to each, and
+All but `Admin` are here so far. The top of every page shows who is signed in to each, and
 signing out of one leaves the others signed in.
 
 ## The classic account
 
-`User` lists every Devise module except `omniauthable`, which comes later. You can sign up,
+`User` lists every Devise module. You can sign up,
 confirm the email, reset a forgotten password, change the email or password, lock the
 account and unlock it, and delete it. Each step that sends mail opens the message, and its
 link carries on from there. The page also shows what `trackable` recorded.
@@ -56,6 +57,40 @@ A session kept by "Remember me" does not time out.
 "Let the lock run out" works while signed out, so it must know which account is yours.
 `config/initializers/demo.ts` notes, in the session, the account that your own wrong
 password has just locked, and when. The button ends that lock and no other.
+
+## Sign in with Developer
+
+OmniAuth's `developer` strategy is a form that stands in for another service. It checks nothing, so
+`config/initializers/devise.ts` adds it only outside production. **Never use it in production.**
+
+`Users::OmniauthCallbacksController#developer` runs when the visitor comes back:
+
+| The visitor                                  | What happens                                   |
+| -------------------------------------------- | ---------------------------------------------- |
+| Gives a new email                            | Gets a new account, and is signed in to it     |
+| Gives an email that has signed in here       | Is signed in to that account                   |
+| Is already signed in                         | Has the email linked to their account          |
+| Gives the email of an account not linked yet | Is refused: nothing proves the email is theirs |
+| Gives no email                               | Comes back to the page, with Devise's message  |
+
+`omniauth-rails-csrf-protection` refuses to start a sign-in without the page's authenticity token,
+and OmniAuth takes only a `POST`. The controller skips its own token check for `failure`, which runs
+on the refused request itself.
+
+## Magic links
+
+`Member` has no password. Signing up or in sends a link, which opens with the message.
+
+- **Sign-up sends a link too.** Devise would sign a new account in at once.
+  `Members::RegistrationsController` sends the link instead, so that the email is proven first.
+- **Views without a password field** are in `app/views/members/`. `scopedViews` makes Devise look
+  there first, and the other account types keep the views they had.
+- **"Remember me"** is ticked when asking for the link, and the link carries it. `Member` has a
+  `remember_token` column for it, since Devise otherwise uses the password.
+- **A link works more than once** until it expires, after 20 minutes.
+- **The log hides the token**, because `config/application.ts` lists `token` in `filterParameters`.
+
+"Make an expired link" signs out, and shows a link that ran out a minute ago.
 
 ## Invitations
 
@@ -80,6 +115,12 @@ a password, or declines. The page lists each invitation sent as pending, accepte
 "Reset this account" works while signed out. Production has neither the button nor the
 seeded teammate, since its password is on the page: create the first one in the console.
 
+## Plugins that need a provider
+
+`omniauth-oauth2` and `omniauth-openid` sign in through a provider, which would need an account and
+a secret of its own. Their pages show the setup code instead, read from `providers/`. The app never
+imports that code, so neither package is loaded, but `pnpm typecheck` checks it.
+
 ## How the plugins are set up
 
 All of them are in `package.json`, and load together. `config/initializers/devise.ts`
@@ -99,10 +140,12 @@ holds only the settings that differ from the defaults, so it is much shorter tha
 | `validateOnInvite`               | An address that is not one is refused instead of mailed                                    |
 | `resendInvitation`               | Inviting an invited address again is refused, since the page has its own resend            |
 | `createResourceOnInvitation`     | Saves the teammate with the invitation, so that the page can list who was invited          |
+| `scopedViews`                    | Members have views of their own, without a password field                                  |
 | `signOutAllScopes`               | Signing out of one account type leaves the others signed in                                |
 | `responder.errorStatus`          | A form with errors answers 422, not 200                                                    |
 | `responder.redirectStatus`       | A redirect after a `PUT` or `DELETE` answers 303, so that it is followed with a `GET`      |
 | `passwordlessTokenizer`          | devise-passwordless warns when this is unset, and falls back to its older tokenizer        |
+| `omniauth("developer")`          | Adds the strategy, outside production                                                      |
 
 `devise-security:install` adds an initializer and 17 locale files. The app has neither: it changes none of those settings yet, and the
 package loads its own locales. devise-passwordless ships no locale, so its strings are in
@@ -127,18 +170,20 @@ without it.
 
 ## What is where
 
-| Path                                        | What it holds                                                          |
-| ------------------------------------------- | ---------------------------------------------------------------------- |
-| `app/models/plugin.ts`                      | The list of plugins on the index                                       |
-| `app/views/layouts/plugin.html.tse`         | The layout every plugin page shares                                    |
-| `config/initializers/devise.ts`             | The Devise settings the app changes                                    |
-| `app/controllers/demo/`                     | The demo buttons' actions, kept apart from the code worth copying      |
-| `app/models/seeded-teammate.ts`             | The first teammate's login, which the seeds and a demo button restore  |
-| `config/initializers/demo.ts`               | Remembers the account you just locked, for a demo button               |
-| `app/helpers/application-helper.ts`         | `linkToSource`, and `signedInAccounts` for the top of every page       |
-| `public/gallery.css`                        | The styles, served as they are, with no asset build                    |
-| `config/environments/development.ts`        | The `letterOpener` delivery method                                     |
-| `test/test-helpers/letter-opener-helper.ts` | Reads the last message letter_opener wrote, so a test can follow links |
+| Path                                        | What it holds                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------- |
+| `app/models/plugin.ts`                      | The list of plugins on the index                                          |
+| `app/views/layouts/plugin.html.tse`         | The layout every plugin page shares                                       |
+| `config/initializers/devise.ts`             | The Devise settings the app changes                                       |
+| `app/controllers/demo/`                     | The demo buttons' actions, kept apart from the code worth copying         |
+| `providers/`                                | The setup code that the OAuth 2 and OpenID pages show                     |
+| `config/devise-helpers.ts`                  | The types of the Devise helpers that the member views call                |
+| `app/models/seeded-teammate.ts`             | The first teammate's login, which the seeds and a demo button restore     |
+| `config/initializers/demo.ts`               | Remembers the account you just locked; `demo/locked-out-user.ts` finds it |
+| `app/helpers/application-helper.ts`         | `linkToSource`, and `signedInAccounts` for the top of every page          |
+| `public/gallery.css`                        | The styles, served as they are, with no asset build                       |
+| `config/environments/development.ts`        | The `letterOpener` delivery method                                        |
+| `test/test-helpers/letter-opener-helper.ts` | Reads the last message letter_opener wrote, so a test can follow links    |
 
 Production does not draw the demo buttons' routes, so copying the app does not
 copy them.

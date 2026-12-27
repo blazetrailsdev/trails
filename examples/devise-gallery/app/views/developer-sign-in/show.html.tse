@@ -1,0 +1,49 @@
+<% contentFor("title", "Sign in with Developer"); %>
+
+<% contentFor("adds", async () => { %>
+  <p>
+    <code>omniauth</code> signs in through another service, and Devise's <code>omniauthable</code>
+    connects it to an account. This page uses OmniAuth's <code>developer</code> strategy, a form
+    that stands in for the other service.
+  </p>
+  <p>
+    <strong>Never use this strategy in production.</strong> It takes any email, and checks nothing.
+    This app adds it only outside production.
+  </p>
+  <p>
+    <code>omniauth-rails-csrf-protection</code> checks the request that starts a sign-in, so another
+    site cannot start one for you:
+  </p>
+  <ul>
+    <li>It must be a <code>POST</code>. A <code>GET</code>, such as a link, finds no page.</li>
+    <li>It must carry the page's authenticity token. Without it, the sign-in fails.</li>
+  </ul>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <% if (Trails!.env.isProduction()) { %>
+    <p>Run the gallery in development to try this page.</p>
+  <% } else { %>
+    <% if (account != null) { %>
+      <p class="linked">Linked to Developer as: <strong><%= account.uid ?? "nobody yet" %></strong></p>
+    <% } %>
+    <%= buttonTo(account == null ? "Sign in with Developer" : "Link Developer", userDeveloperOmniauthAuthorizePath()) %>
+    <ul>
+      <li>With a new email, you get a new account, already signed in.</li>
+      <li>
+        With the email of an account that has a password, you are refused. This strategy proves
+        nothing about who owns the email, so letting you in would hand over the account.
+        <%= linkTo("Sign in with the password", newUserSessionPath()) %> first, then link Developer here.
+      </li>
+      <li>The form has no Cancel button. Send it with no email, and you come back here.</li>
+    </ul>
+  <% } %>
+<% }); %>
+
+<% contentFor("files", async () => { %>
+  <ul>
+    <li><%= linkToSource("app/controllers/users/omniauth-callbacks-controller.ts") %></li>
+    <li><%= linkToSource("app/models/user.ts") %></li>
+    <li><%= linkToSource("config/initializers/devise.ts") %></li>
+  </ul>
+<% }); %>

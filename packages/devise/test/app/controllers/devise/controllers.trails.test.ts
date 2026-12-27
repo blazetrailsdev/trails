@@ -151,7 +151,7 @@ describe("Devise controllers", () => {
   }) => {
     const controller = await build(OmniauthCallbacksController, task.name);
     const env = controller.request.env;
-    env["omniauth.error.strategy"] = { name: "facebook" };
+    env["omniauth.error.strategy"] = { name: () => "facebook" };
     env["omniauth.error.type"] = "invalid_credentials";
     env["omniauth.error"] = null;
     const flash = stub(controller, "setFlashMessageBang", async () => undefined);

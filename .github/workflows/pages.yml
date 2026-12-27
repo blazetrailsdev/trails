@@ -22,6 +22,7 @@ on:
       - "examples/homepage/**"
       - "README.md"
       - "scripts/quickstart/**"
+      - "scripts/build-templates.mjs"
       - "scripts/generate-tzinfo-data.ts"
       - "vendor/sources.ts"
       - "vendor/sources.lock.json"

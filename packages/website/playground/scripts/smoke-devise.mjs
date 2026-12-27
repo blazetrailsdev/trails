@@ -17,6 +17,9 @@ export async function smokeDevise({
   running,
   typeChecked,
   consoleMessages,
+  requestedUrls,
+  source,
+  type: edit,
   shares,
   shot,
   shots,
@@ -108,6 +111,15 @@ export async function smokeDevise({
   }
   await confirmAndSignIn(confirmation, account);
   await signOut(account);
+
+  await visit("/developer-sign-in");
+  await app.locator("button", { hasText: "Sign in with Developer" }).click();
+  await app.locator("input[name=email]").fill("linus@example.com");
+  await app.locator("button[type=submit]").click();
+  await flash("Successfully authenticated from Developer account.");
+  await signOut({ email: "linus@example.com" });
+  console.log("OmniAuth's developer strategy signs in, under the preview's path");
+
   await visit("/users/sign-in");
   await submitUser(account);
   await flash("Signed in successfully");
@@ -164,6 +176,14 @@ export async function smokeDevise({
   if (engines.length) throw new Error(`the gallery is missing ${engines.join(", ")}`);
   console.log("each Devise engine's locales translate, and its controllers and mailers autoload");
 
+  for (const name of ["oauth2", "openid"]) {
+    await visit(`/${name}-setup`);
+    await app.locator("pre", { hasText: "@blazetrails/omniauth-" }).waitFor();
+  }
+  const unused = [...requestedUrls].find((url) => /omniauth-(oauth2|openid)/.test(url));
+  if (unused) throw new Error(`the gallery fetched a package it only shows: ${unused}`);
+  console.log("the provider setup pages open, and fetch neither package");
+
   const errors = consoleMessages
     .slice(logged)
     .filter(
@@ -178,6 +198,42 @@ export async function smokeDevise({
     );
   if (errors.length) throw new Error(`the gallery logged errors:\n${errors.join("\n")}`);
   console.log("the gallery logs no error");
+
+  await page.locator("#autorun").uncheck();
+  await page.locator("#tree .file", { hasText: /^\s*application-controller\.ts\s*$/ }).click();
+  await page.locator("#editor-path", { hasText: "/application-controller.ts" }).waitFor();
+  const controller = await source();
+  await visit("/teammates/sign-in");
+  const shows = async (edited) => {
+    const notice = app.locator(".flash", { hasText: "Edited while running" });
+    for (let attempt = 0; ; attempt++) {
+      await page.locator("#reload").click();
+      await app.locator("form#new_teammate").waitFor();
+      if ((await notice.count()) > 0 === edited) return;
+      if (attempt === 15) throw new Error("a Devise page kept the old ApplicationController");
+      await page.waitForTimeout(500);
+    }
+  };
+  const restarts = await page.locator("#runtime-holder iframe").getAttribute("src");
+  await edit(
+    controller.replace(
+      "extends ActionController.Base {\n",
+      `extends ActionController.Base {
+  static {
+    this.beforeAction(async function (this: ApplicationController) {
+      (await this.flash).now.set("notice", "Edited while running");
+    });
+  }
+`,
+    ),
+  );
+  await shows(true);
+  await edit(controller);
+  await shows(false);
+  if ((await page.locator("#runtime-holder iframe").getAttribute("src")) !== restarts)
+    throw new Error("the app restarted instead of reloading");
+  await page.locator("#autorun").check();
+  console.log("a Devise page shows an edit to ApplicationController without a restart");
 
   const sendDemo = async (view = app) => {
     await view.locator(".demo button", { hasText: "Send me a message" }).click();

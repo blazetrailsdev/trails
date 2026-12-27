@@ -29,6 +29,24 @@ describe("GalleryTest", () => {
     );
   });
 
+  it("shows the setup code of a plugin that needs a provider", async () => {
+    await t.get("/");
+    expect(texts("h2:contains('Needs a provider') + p + .plugins li h3")).toEqual([
+      "omniauth-oauth2",
+      "omniauth-openid",
+    ]);
+
+    for (const [path, file, code] of [
+      ["/oauth2-setup", "providers/github-strategy.ts", "class GitHub extends OAuth2"],
+      ["/openid-setup", "providers/openid.ts", "strategyClass: OpenID"],
+    ]) {
+      await t.get(path);
+      expect(texts("section > h3")).toContain(file);
+      expect(texts("pre code").join()).toContain(code);
+      expect(texts("p")).toContainEqual(expect.stringMatching(/^There is no live demo\./));
+    }
+  });
+
   it("gives a plugin page the same four parts", async () => {
     await t.get("/letter-opener");
     expect(t.response.status).toBe(200);

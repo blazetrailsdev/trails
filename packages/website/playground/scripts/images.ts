@@ -45,7 +45,7 @@ export const STARTERS: Record<string, [string, string[], Flags?]> = {
   ],
   devise: [
     new URL("../../../../examples/devise-gallery/", import.meta.url).pathname,
-    ["app", "config", "db", "public", "config.ts", "tsconfig.json", "package.json"],
+    ["app", "config", "db", "providers", "public", "config.ts", "tsconfig.json", "package.json"],
     { playground: true },
   ],
 };

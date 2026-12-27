@@ -1,7 +1,7 @@
 <% contentFor("title", "Classic account"); %>
 
 <% contentFor("adds", async () => { %>
-  <p><code>devise</code> gives a model accounts, one module at a time. This account has nine:</p>
+  <p><code>devise</code> gives a model accounts, one module at a time. This account has ten:</p>
   <ul>
     <li><code>databaseAuthenticatable</code> signs in with an email and a password.</li>
     <li><code>registerable</code> adds sign-up, and pages to edit or delete the account.</li>
@@ -17,6 +17,10 @@
       without a click.
     </li>
     <li><code>trackable</code> counts sign-ins, and records when and from where.</li>
+    <li>
+      <code>omniauthable</code> signs in through another service. It has
+      <%= linkTo("its own page", developerSignInPath()) %>.
+    </li>
   </ul>
 <% }); %>
 
@@ -65,6 +69,7 @@
 
 <% if (!Trails!.env.isProduction()) { %>
   <% contentFor("demo", async () => { %>
+    <% const lockedOut = await lockedOutUser(); %>
     <% if (account != null) { %>
       <%= buttonTo("Pretend I was idle", demoIdleSessionPath()) %>
       <p>

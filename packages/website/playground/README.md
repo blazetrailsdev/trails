@@ -144,9 +144,13 @@ The Devise gallery exercises:
 - **Engines**: Devise, OmniAuth, devise-invitable, devise-passwordless, devise-security and
   devise-i18n load together, with their controllers, views, mailers and locales
 - **Accounts**: sign-up, confirmation, sign-in, password reset, locking and timeouts, on
-  [one page](../../../examples/devise-gallery/README.md#the-classic-account), and
-  [invitations](../../../examples/devise-gallery/README.md#invitations) on another. The index says
+  [one page](../../../examples/devise-gallery/README.md#the-classic-account). Others have
+  [magic links](../../../examples/devise-gallery/README.md#magic-links),
+  [invitations](../../../examples/devise-gallery/README.md#invitations) and
+  [OmniAuth](../../../examples/devise-gallery/README.md#sign-in-with-developer). The index says
   which plugins' pages are still to come
+- **Reloading**: an edit to `ApplicationController` reloads the engines' controllers that extend it,
+  without a restart
 - **Mail**: each message opens in a new browser tab, and its link carries on in that tab with the same
   session. The app is configured as it is on Node
 - **Size**: it is fetched only when it is opened; `pnpm playground:smoke` fails if opening it

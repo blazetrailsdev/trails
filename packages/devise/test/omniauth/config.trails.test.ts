@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { OmniAuth } from "@blazetrails/omniauth";
 import { OpenID } from "@blazetrails/omniauth-openid";
 import { include } from "@blazetrails/ruby-compat/include";
+import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import "../test-helper.js";
+import { OmniauthCallbacksController } from "../../lib/app/controllers/devise/omniauth-callbacks-controller.js";
 import { Devise } from "../../lib/index.js";
 
 class WiredTestStrategy {
@@ -35,5 +37,15 @@ describe("Devise.omniauth", () => {
     expect(new Config("openid", []).strategyClass()).toBe(OpenID);
     const options = { name: "google", identifier: "https://www.google.com/accounts/o8/id" };
     expect(new Config("openid", [options]).strategyClass()).toBe(OpenID);
+  });
+});
+
+describe("OmniAuth.config.on_failure", () => {
+  it("passes the request to the failure action", async () => {
+    const app = vi.fn(async (_env: unknown) => [200, {}, []]);
+    vi.spyOn(OmniauthCallbacksController, "action").mockReturnValueOnce(app as never);
+    const env = { PATH_INFO: "/admin_area/auth/facebook/callback" };
+    await rbProcCall(OmniAuth.config().onFailure(), env);
+    expect(app).toHaveBeenCalledWith(env);
   });
 });

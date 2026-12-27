@@ -1,0 +1,59 @@
+<% contentFor("title", "Magic link"); %>
+
+<% contentFor("adds", async () => { %>
+  <p>
+    <code>devise-passwordless</code> signs in with an emailed link instead of a password. The link
+    holds a token, which one of two tokenizers makes:
+  </p>
+  <ul>
+    <li>
+      <code>SignedGlobalIDTokenizer</code>, used here, signs the account's id. Anyone who has the
+      link can read the id, but cannot change it.
+    </li>
+    <li>
+      <code>MessageEncryptorTokenizer</code> encrypts the token, so nothing in it can be read. It
+      can also carry data of your own.
+    </li>
+  </ul>
+  <p>
+    A link works for <%= Member.passwordlessLoginWithin.inspect() %>, and more than once in that time.
+    With the second tokenizer and <code>trackable</code>, setting
+    <code>passwordlessExpireOldTokensOnSignIn</code> ends the earlier links at each sign-in.
+  </p>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <% if (member != null) { %>
+    <p>
+      Sign out at the top of the page, and follow the same link again: it still works. Sign out and
+      change a letter of its token: it is refused.
+    </p>
+  <% } else { %>
+    <ol>
+      <li><%= linkTo("Sign up", newMemberRegistrationPath()) %> with any email. There is no password.</li>
+      <li>Follow the link in the message that opens, which signs you in.</li>
+      <li>
+        Next time, <%= linkTo("ask for a link", newMemberSessionPath()) %>. Tick “Remember me” there,
+        and the link carries it: you stay signed in after closing the browser.
+        Once you are in, a demo button makes a link that has already expired.
+      </li>
+    </ol>
+  <% } %>
+<% }); %>
+
+<% if (member != null && !Trails!.env.isProduction()) { %>
+  <% contentFor("demo", async () => { %>
+    <%= buttonTo("Make an expired link", demoExpiredMagicLinkPath()) %>
+    <p>This signs you out first, since a link is not checked while you are signed in.</p>
+  <% }); %>
+<% } %>
+
+<% contentFor("files", async () => { %>
+  <ul>
+    <li><%= linkToSource("app/models/member.ts") %></li>
+    <li><%= linkToSource("app/controllers/members/registrations-controller.ts") %></li>
+    <li><%= linkToSource("app/views/members/sessions/new.html.tse") %></li>
+    <li><%= linkToSource("app/views/devise/mailer/magic-link.html.tse") %></li>
+    <li><%= linkToSource("config/initializers/devise.ts") %></li>
+  </ul>
+<% }); %>

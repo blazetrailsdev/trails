@@ -193,3 +193,7 @@ input[type="submit"] {
     0.9rem/1.55 ui-monospace,
     monospace;
 }
+
+pre {
+  overflow-x: auto;
+}
