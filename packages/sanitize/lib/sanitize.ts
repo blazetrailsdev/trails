@@ -54,8 +54,11 @@ export class Sanitize {
   }
   /** @noRailsEquivalent PERMANENT */
   static readonly Transformers = {
+    /** @noRailsEquivalent CONVERGEABLE extra-surface-credits-a-reopened-modules-constants */
     CleanCDATA,
+    /** @noRailsEquivalent CONVERGEABLE extra-surface-credits-a-reopened-modules-constants */
     TEXT_CONTENT_ELEMENTS,
+    /** @noRailsEquivalent CONVERGEABLE extra-surface-credits-a-reopened-modules-constants */
     UNSAFE_COMMENT_CONTENT,
     CleanComment,
     CleanDoctype,

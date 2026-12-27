@@ -5,6 +5,22 @@ import { Sanitize } from "@blazetrails/sanitize";
 await Nokogiri.loadPath["nokogiri/extension"]();
 
 describe("Sanitize", () => {
+  it("sanitizes a document, which must allow <html>", () => {
+    const html = "<!DOCTYPE foo><html><b>a</b></html>";
+    expect(() => Sanitize.document(html)).toThrow(
+      new Sanitize.Error('When sanitizing a document, "<html>" must be allowlisted.'),
+    );
+    expect(Sanitize.document(html, { elements: ["html"] })).toBe("<html>a</html>");
+    expect(Sanitize.document(html, { allowDoctype: true, elements: ["html"] })).toBe(
+      "<!DOCTYPE html><html>a</html>",
+    );
+  });
+
+  it("removes unsuitable characters, and replaces bytes that are not UTF-8", () => {
+    expect(Sanitize.fragment("a\u0001\ufdd0\u{1fffe}b")).toBe("ab");
+    expect(Sanitize.fragment(Uint8Array.of(0x61, 0xe9))).toBe("a\ufffd");
+  });
+
   it("treats a name on Object.prototype as any other element name", () => {
     const html = "<constructor constructor=1>a</constructor><template><p id=x>b</p></template>";
     expect(Sanitize.fragment(html)).toBe("a b ");
@@ -13,10 +29,11 @@ describe("Sanitize", () => {
     );
   });
 
-  it("replaces CDATA with escaped text", () => {
+  it("removes a comment that cannot be written safely, and escapes CDATA", () => {
     const frag = HTML5.fragment("");
+    frag.addChild(new XML.Comment(frag.document, "x--><i>"));
     frag.addChild(new XML.CDATA(frag.document, "<i>"));
-    Sanitize.nodeBang(frag);
+    Sanitize.nodeBang(frag, { allowComments: true });
     expect(frag.toHtml()).toBe("&lt;i&gt;");
   });
 

@@ -2,6 +2,7 @@ import { Rack } from "@blazetrails/rack";
 import { VERSION } from "./contrib/version.js";
 
 export const Contrib = {
+  /** @noRailsEquivalent PERMANENT */
   VERSION,
 
   release(): string {

@@ -683,6 +683,7 @@ export interface ActiveRecord extends MachineMethods {}
 export class ActiveRecord {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
+  /** @noRailsEquivalent PERMANENT */
   static readonly VERSION = VERSION;
 
   static readonly StateGuard: typeof StateGuard = StateGuard;

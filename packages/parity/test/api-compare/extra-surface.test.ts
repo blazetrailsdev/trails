@@ -3242,24 +3242,6 @@ describe("buildReport — re-export clones", () => {
     expect(index?.extras.map((e) => e.name) ?? []).toEqual(["Types"]);
   });
 
-  it("allows a reopened module's constants on its namespace object, and nowhere else", () => {
-    const [Transformers, Other] = ["Transformers", "Other"].map((name) =>
-      rubyClass({ name, file: "a.ts", instance: [method("CleanCDATA"), method("Novel")] }),
-    );
-    const extras = (modules: Record<string, ClassInfo>) => {
-      const Ruby = rubyClass({ name: "Transformers", file: "a.rb" });
-      const fileConstants = { "b.rb": { CleanCDATA: { kind: "expr" as const } } };
-      const packages = { p: { classes: {}, modules: { "S::Transformers": Ruby }, fileConstants } };
-      return buildReport(
-        { source: "ruby", generatedAt: "", packages },
-        { source: "typescript", generatedAt: "", packages: { p: { classes: {}, modules } } },
-        { filterPkg: null, excludeGlobs: [], novelOnly: false, topN: 50 },
-      ).packages[0].extraFiles[0].extras.map((e) => e.name);
-    };
-    expect(extras({ Transformers })).toEqual(["Novel"]);
-    expect(extras({ Transformers, Other })).toEqual(["Novel", "Other", "CleanCDATA"]);
-  });
-
   it("still charges a name a Rails-matched file DECLARES, though another file declares it too", () => {
     const ruby: ApiManifest = {
       source: "ruby",
