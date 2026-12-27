@@ -89,6 +89,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlNewDtd"
     | "xmlNodeSetName"
     | "xmlReadIO"
+    | "xmlNodeSetContent"
     | "xmlSplitQName2"
     | "xmlSplitQName3"
     | "xmlStrdup"
@@ -163,6 +164,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     xmlGetProp(node: number, name: string): string | null;
     xmlNodeSetName(node: number, name: string | null): void;
     xmlSplitQName2(name: string): [name: string | null, prefix: string | null];
+    xmlNodeSetContent(node: number, content: string | null): number;
     xmlSplitQName3(name: string): [localName: string | null, len: number];
     xmlStrdup(cur: string): number;
     xmlAddIDSafe(attr: number, value: string): number;

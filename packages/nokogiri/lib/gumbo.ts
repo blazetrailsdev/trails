@@ -1050,7 +1050,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
         const start = this.tokenizer.preprocessor.offset + 1;
         const decoder = new tokenizer.entityDecoder.constructor(() => {});
         decoder.startEntity(DECODING_MODE_LEGACY);
-        if (/[0-9A-Za-z]/.test(this.input[start]) && decoder.write(this.input, start) <= 0) {
+        if (/[0-9A-Za-z]/.test(this.input[start] ?? "") && decoder.write(this.input, start) <= 0) {
           tokenizer.state = TokenizerState.AMBIGUOUS_AMPERSAND;
         }
       }

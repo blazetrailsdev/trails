@@ -50,7 +50,7 @@ export class Attr extends Node {
     }
 
     if (content == null) {
-      libxml.xmlNodeSetContent(attr, "");
+      libxml.xmlNodeSetContent(attr, null);
     } else {
       const value = libxml.xmlEncodeEntitiesReentrant(
         libxml.XmlTreeCommonStruct.doc(attr),
@@ -58,7 +58,7 @@ export class Attr extends Node {
       );
 
       if (value.length === 0) {
-        libxml.xmlNodeSetContent(attr, "");
+        libxml.xmlNodeSetContent(attr, null);
 
         libxml.xmlAddChild(attr, libxml.xmlNewDocText(libxml.XmlTreeCommonStruct.doc(attr), value));
       } else {
