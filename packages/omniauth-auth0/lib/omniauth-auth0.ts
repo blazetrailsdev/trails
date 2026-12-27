@@ -31,4 +31,5 @@ declare module "@blazetrails/omniauth" {
   }
 }
 
+export { Auth0 } from "./omniauth/strategies/auth0.js";
 export { JWTToken, JWTValidator, Telemetry, TokenValidationError };

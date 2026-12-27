@@ -5,6 +5,7 @@ import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JWTToken } from "../../../lib/omniauth-auth0.js";
+import "../../helper.js";
 
 describe("OmniAuth::Auth0::JWTToken", () => {
   const clientId = "CLIENT_ID";

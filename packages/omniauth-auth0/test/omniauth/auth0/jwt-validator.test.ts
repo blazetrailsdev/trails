@@ -5,6 +5,7 @@ import { JSON as RbJSON } from "@blazetrails/ruby-compat/json";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JWTValidator, TokenValidationError } from "../../../lib/omniauth-auth0.js";
+import "../../helper.js";
 import {
   makeJwks,
   makeRs256Token as encodeRs256Token,
