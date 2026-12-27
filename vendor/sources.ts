@@ -2602,7 +2602,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/tricknotes/ember-cli-rails.git",
-      // 0.14.4 has no tag; this is its release commit.
       ref: "45cb1b89f00de6735934b0b2b3dd16e74e7f73c0",
     },
     packages: [

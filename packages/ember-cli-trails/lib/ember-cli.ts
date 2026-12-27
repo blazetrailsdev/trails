@@ -55,7 +55,7 @@ export const EmberCli = {
     return EmberCli.app(name).build();
   },
 
-  isAny(...args: [((app: App) => unknown)?] | [pattern: unknown]): boolean {
+  isAny(...args: [((app: App) => unknown)?]): boolean {
     return isAny(EmberCli.apps().values(), ...args);
   },
 

@@ -990,7 +990,7 @@ jobs:
         env:
           AJ_ADAPTER: inline
         run: >
-          pnpm vitest run --shard=${{matrix.shard}}/${{strategy.job-total}}
+          pnpm vitest run --project=!ember --shard=${{matrix.shard}}/${{strategy.job-total}}
           packages/arel
           packages/activejob
           packages/activemodel
@@ -1077,7 +1077,7 @@ jobs:
         env:
           AJ_ADAPTER: inline
           UNIT_PACKAGES: ${{ needs.changes.outputs.unit_packages }}
-        run: pnpm vitest run --passWithNoTests --shard=${{matrix.shard}}/${{strategy.job-total}} $UNIT_PACKAGES
+        run: pnpm vitest run --project=!ember --passWithNoTests --shard=${{matrix.shard}}/${{strategy.job-total}} $UNIT_PACKAGES
 
   # Consolidated leaf-test job. The cheapest sub-minute leaf suites — rack
   # (~27 s), actionview (~26 s), tse-compiler (~22 s), and the DX type tests
@@ -1428,7 +1428,7 @@ jobs:
         timeout-minutes: 10
       - name: Run vitest with coverage (non-AR packages)
         run: >
-          pnpm vitest run
+          pnpm vitest run --project=!ember
           packages/arel
           packages/actioncable
           packages/activejob

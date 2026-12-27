@@ -1501,8 +1501,6 @@ export default defineConfig({
         },
       },
       {
-        // The specs that build and serve a real Ember application, which
-        // `packages/ember-cli-trails/bin/setup-ember` creates.
         resolve: otherResolve,
         plugins: [autoloadPlugin()],
         test: {
