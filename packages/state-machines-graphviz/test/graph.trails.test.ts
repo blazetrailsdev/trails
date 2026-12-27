@@ -26,10 +26,7 @@ describe("StateMachines::Graph on trails", () => {
     const svg = await File.readAsync(File.join(dir, "Vehicle_state.svg"));
 
     const lines = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(([, text]) => text);
-    expect(lines.map((it) => it.replaceAll("&quot;", '"').replaceAll("&#45;", "-"))).toEqual([
-      'a "b" \\N \\"c',
-      "d",
-    ]);
+    expect(lines).toEqual(["a &quot;b&quot; \\N \\&quot;c", "d"]);
   });
 
   it("says to install Graphviz when dot is not on the PATH", async () => {

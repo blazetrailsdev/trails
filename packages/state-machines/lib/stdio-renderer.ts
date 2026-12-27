@@ -1,4 +1,5 @@
 import { STDOUT } from "@blazetrails/ruby-compat/io";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { rbInspect, rbModName, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import type { Branch } from "./branch.js";
 import type { Event } from "./event.js";
@@ -28,7 +29,8 @@ export interface Renderer {
 }
 
 export const STDIORenderer = {
-  drawMachine(machine: Machine, { io = STDOUT }: { io?: IO } = {}): void {
+  drawMachine(machine: Machine, { io = STDOUT, ...keywordHash }: DrawOptions = {}): void {
+    rbGetKwargs(keywordHash, []);
     STDIORenderer.drawClass({ machine, io });
     STDIORenderer.drawStates({ machine, io });
     STDIORenderer.drawEvents({ machine, io });
