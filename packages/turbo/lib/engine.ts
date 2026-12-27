@@ -81,6 +81,12 @@ export class Engine extends TrailsEngine {
   static {
     TrailsEngine.register(this, import.meta.dirname);
 
+    /** @inventedArm add — PERMANENT */
+    this.config.paths().add("lib/tasks", {
+      with: File.join(import.meta.dirname, "tasks"),
+      glob: `*${File.extname(import.meta.filename)}`,
+    });
+
     this.isolateNamespace(Turbo);
     this.config.eagerLoadNamespaces.push(Turbo);
     this.config.set("turbo", new OrderedOptions());

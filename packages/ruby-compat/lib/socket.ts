@@ -503,7 +503,7 @@ function _expireAfter(timeout: number, expired: () => void): () => void {
   const arm = (): void => {
     const remaining = deadline - performance.now();
     if (remaining > 0) timer = setTimeout(arm, Math.ceil(remaining));
-    else expired();
+    else timer = setTimeout(expired, 0);
   };
   timer = setTimeout(arm, Math.ceil(timeout * 1000));
   return () => clearTimeout(timer);

@@ -956,7 +956,11 @@ try {
       .locator("#generator-list button", { hasText: /^scaffold$/ })
       .waitFor({ timeout: 60_000 });
     await dialog.locator("[name=search]").fill("model");
-    await dialog.locator("#generator-list button", { hasText: /^model$/ }).click();
+    await dialog.locator("#generator-list button", { hasText: /^model$/ }).hover();
+    await page.mouse.down();
+    await dialog.locator("[name=search]").dispatchEvent("input");
+    await page.mouse.up();
+    await dialog.locator("[data-arg=name]").waitFor({ timeout: 5_000 });
     await dialog.locator("[data-arg=name]").fill("Tag");
     const attributes = dialog.locator("[data-arg=attributes]");
     if (

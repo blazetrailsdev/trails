@@ -53,6 +53,21 @@ describe("Socket.tcp", () => {
     await expect(waiting).rejects.toThrow(IOError);
   });
 
+  it("sees data that arrived while the event loop was blocked past the timeout", async () => {
+    let peer!: NetSocket;
+    const server = await listen(0, (s) => void (peer = s));
+    const sock = await Socket.tcp("127.0.0.1", port(server), null, null, { connectTimeout: 1 });
+    sockets.push(sock);
+    await expect.poll(() => peer).toBeDefined();
+    const waiting = sock.waitReadable(0.05);
+    setImmediate(() => {
+      peer.write("ping");
+      const until = performance.now() + 100;
+      while (performance.now() < until);
+    });
+    expect(await waiting).toBe(sock);
+  });
+
   it("raises Errno::ECONNREFUSED naming the address", async () => {
     const server = await listen(0, () => null);
     const closed = port(server);
