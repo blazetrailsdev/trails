@@ -4463,7 +4463,7 @@ describe("extractFromProgram — Object.defineProperty wiring", () => {
   it("credits a module singleton to the file that defines it", () => {
     const info = extractFromFiles("/p", {
       "widget.ts": `
-        interface WidgetSingleton { polishAll(times: number): void; waxAll(): void; buffAll(): void }
+        interface WidgetSingleton { polishAll(times: number): void; waxAll(): void }
         export const Widget = { isShiny() { return true; } } as unknown as WidgetSingleton;
         Object.defineProperty(Widget, "waxAll", { value: (): void => {} });
       `,
@@ -4472,8 +4472,8 @@ describe("extractFromProgram — Object.defineProperty wiring", () => {
         Object.defineProperty(Widget, "polishAll", { value: (times: number): void => {} });
       `,
     });
-    const widget = info.modules["widget.ts:Widget"];
-    expect(widget.classMethods.map((m) => [m.name, m.file])).toEqual([["waxAll", "widget.ts"]]);
+    const { classMethods } = info.modules["widget.ts:Widget"];
+    expect(classMethods.map((m) => [m.name, m.file])).toEqual([["waxAll", "widget.ts"]]);
     expect(info.fileFunctions?.["widget-extras.ts"]).toEqual([
       {
         name: "polishAll",
@@ -4484,11 +4484,17 @@ describe("extractFromProgram — Object.defineProperty wiring", () => {
         isStatic: true,
       },
     ]);
-    expect(
-      Object.values(info.fileFunctions ?? {})
-        .flat()
-        .map((m) => m.name),
-    ).not.toContain("buffAll");
+  });
+
+  it("credits no singleton seated from another file on a value that is not a module", () => {
+    const info = extractFromFiles("/p", {
+      "widget.ts": `export const widget = new Map<string, number>();`,
+      "widget-extras.ts": `
+        import { widget } from "./widget.js";
+        Object.defineProperty(widget, "polishAll", { value: (): void => {} });
+      `,
+    });
+    expect(info.fileFunctions?.["widget-extras.ts"]).toBeUndefined();
   });
 });
 
