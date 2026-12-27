@@ -19,6 +19,7 @@ import type { Machine } from "./machine.js";
 import { StateMachines, type IO, type MachineClass, type StateName } from "./namespaces.js";
 import { OptionsValidator } from "./options-validator.js";
 import { StateContext } from "./state-context.js";
+import type { DrawOptions } from "./stdio-renderer.js";
 import { capitalized, symInspect } from "./sym-inspect.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -282,7 +283,7 @@ export class State {
     );
   }
 
-  draw(graph: unknown, options: { io?: IO } = {}, io: IO | undefined = undefined): unknown {
+  draw(graph: unknown, options: DrawOptions = {}, io: IO | undefined = undefined): unknown {
     return this.machine.renderer.drawState(this, graph, options, io);
   }
 

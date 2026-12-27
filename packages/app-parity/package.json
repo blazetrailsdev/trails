@@ -37,14 +37,22 @@
     "typescript-5": "npm:typescript@5.9.3"
   },
   "peerDependencies": {
+    "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/activerecord-cli": "workspace:*",
-    "@blazetrails/activesupport": "workspace:*"
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
   },
   "peerDependenciesMeta": {
+    "@blazetrails/actionpack": {
+      "optional": true
+    },
     "@blazetrails/activerecord-cli": {
       "optional": true
     },
     "@blazetrails/activesupport": {
+      "optional": true
+    },
+    "@blazetrails/trailties": {
       "optional": true
     }
   },

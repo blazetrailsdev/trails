@@ -3,17 +3,19 @@ import { DEFAULT_SURFACES, SURFACES, type Surface } from "./config.js";
 import { FILTER_MACROS, filterName, matchFilters, matchPermits, tsFilters } from "./controllers.js";
 import type { Filter, TsFilters } from "./controllers.js";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
-import { compareGems, gemItems, reportGems, type GemResult } from "./deps.js";
+import { compareGems, gemItems, reportGems } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
 import { jobItems, jobKind, linkMailerViews } from "./jobs.js";
 import {
   LEVELS,
+  SURFACE_LEVELS,
   configuredGlobs,
   globOf,
   isSpec,
   isSurfaceDisabled,
   levelOf,
   roleOf,
+  type FloorsConfig,
   type Level,
   type ResolvedLevels,
 } from "./levels.js";
@@ -32,7 +34,9 @@ import {
   surfaceLines,
   unusedLines,
   type LevelReport,
+  type Report,
 } from "./report.js";
+import { compareRoutes, type RubyRoute } from "./routes.js";
 import { joinSpecs, matchTests, type RubyTest, type SharedExamples, type TsTest } from "./rspec.js";
 import { UNINFLECTED, compareSchema, schemaItems, type RubySchema } from "./schema.js";
 import { compareSettings, type RubySetting } from "./settings.js";
@@ -40,9 +44,10 @@ import { Dir, File, Open3, globFiles, loadActiveSupport } from "./sibling.js";
 import { extractTestsFromSource } from "./test-compare/extract-ts-core.js";
 import { normalize } from "./test-compare/normalize.js";
 import { compareTemplates } from "./views.js";
+import { raiseFloors } from "./write-floors.js";
 
 const VALUE_OPTIONS = ["--level", "--surface", ...SURFACES.map((s) => `--min-${s}`)];
-const OPTIONS = ["--json", "--missing", "--readiness", ...VALUE_OPTIONS];
+const OPTIONS = ["--json", "--missing", "--readiness", "--write-floors", ...VALUE_OPTIONS];
 
 type Floors = { [S in Surface]?: number };
 
@@ -83,6 +88,7 @@ export interface RubyFile {
   models?: Record<string, RubyMacro[]>;
   owners?: Record<string, RubyOwner>;
   settings?: RubySetting[];
+  routes?: RubyRoute[];
 }
 
 type TsPort = TsFilters & { members: TsMember[] };
@@ -102,17 +108,21 @@ export type Kind =
   | "template"
   | "partial"
   | "layout"
-  | "helper";
+  | "helper"
+  | "route";
 
 export interface ItemResult {
   name: string;
   line: number;
-  status: "matched" | "missing" | "mismatched" | "skipped" | "blocked";
+  status: "matched" | "missing" | "mismatched" | "skipped" | "blocked" | "unresolved";
   kind?: Kind;
   blocked?: string;
   detail?: string;
   presenceOnly?: string[];
   setting?: string;
+  route?: string;
+  gem?: string;
+  renamed?: string;
   views?: FileResult[];
   interpolated?: boolean;
 }
@@ -277,7 +287,8 @@ function controllerItems(info: RubyFile, port: TsFilters, levels: ResolvedLevels
 
 function kindOf(level: Level, m: RubyMethod, rubyFile: string): { kind?: Kind } {
   if (level === "jobs") return { kind: jobKind(rubyFile, m.owner, m.name, m.action) };
-  if (level === "views") return { kind: "helper" };
+  if (level === "views")
+    return { kind: /(^|\/)app\/helpers\//.test(rubyFile) ? "helper" : "method" };
   if (level === "controllers") return { kind: m.action ? "action" : "method" };
   return {};
 }
@@ -315,7 +326,7 @@ export async function compareApp(
       results.push({ rubyFile, tsFile, surface: "tests", items, extra });
       continue;
     }
-    if (info.schema !== undefined || info.settings !== undefined) continue;
+    if ((info.schema ?? info.settings ?? info.routes) !== undefined) continue;
     const methods = info.methods.filter((m) => candidatesFor(m).length > 0);
     const level = levelOf(rubyFile, app.levels);
     const tsFile = rubyFileToTs(rubyFile);
@@ -353,7 +364,7 @@ const RUBY_CHECK = [
 ].join("; ");
 
 const RUBY_GLOB =
-  "{{app,lib,test,spec}/**/*,db/*schema,config/{application,{environments,initializers}/**/*}}.rb";
+  "{{app,lib,test,spec}/**/*,db/*schema,config/{application,routes,{environments,initializers,routes}/**/*}}.rb";
 
 export async function extractRuby(
   { rubyRoot, levels }: Pick<App, "rubyRoot" | "levels">,
@@ -479,6 +490,11 @@ function floorsFor(surfaces: readonly Surface[], levels: ResolvedLevels, args: s
   if (unknown !== undefined) {
     throw new ParityError(`unknown option ${unknown}; known: ${OPTIONS.join(", ")}`);
   }
+  for (const flag of ["--json", "--level"]) {
+    if (args.includes("--write-floors") && args.includes(flag)) {
+      throw new ParityError(`${flag} checks no floor; run --write-floors without it`);
+    }
+  }
   const floors: Floors = {};
   for (const surface of SURFACES) {
     floors[surface] = flagValue(args, `--min-${surface}`);
@@ -506,6 +522,23 @@ function isAboveFloor(label: string, score: number | null, floor: number | undef
   return false;
 }
 
+async function writeFloors(app: App, report: Report): Promise<void> {
+  const { configFile, levels, surfaces } = app;
+  if (configFile === undefined) throw new ParityError("--write-floors needs a parity.config.ts");
+  const scores: FloorsConfig = {};
+  for (const surface of SURFACES) {
+    if (isSurfaceDisabled(surface, levels) || surfaces?.includes(surface) === false) continue;
+    const own = report.surfaces[surface];
+    const isOwn = surface === "api" || surface === "models";
+    const checked = own && (isOwn ? own : report.levels[SURFACE_LEVELS[surface][0]]);
+    if (checked && checked.score !== null) scores[surface] = checked.score;
+  }
+  const { source, raised } = raiseFloors(await File.readAsync(configFile), configFile, scores);
+  const written = Object.entries(raised).map(([surface, floor]) => `${surface} ${floor}%`);
+  if (written.length > 0) await File.writeAsync(configFile, source);
+  console.log(written.length > 0 ? `raised floors: ${written.join(", ")}` : "no floor to raise");
+}
+
 export async function main(app: App, args: string[]): Promise<number> {
   const { name, levels } = app;
   const surfaces = surfacesFor(app, args);
@@ -526,6 +559,9 @@ export async function main(app: App, args: string[]): Promise<number> {
     results.push(...(await compareApp(app, rubyFiles, cache)), ...(await compareTemplates(app)));
     linkMailerViews(results);
     results.push(...(await compareSettings(app, rubyFiles, cache, rails?.entities)));
+    if (surfaces.includes("api") && (only === undefined || only === "routes")) {
+      results.push(...(await compareRoutes(app, rubyFiles)));
+    }
     if (surfaces.includes("models")) results.push(...(await compareModels(app, rubyFiles, cache)));
     if (surfaces.includes("schema")) results.push(...(await compareSchema(app, rubyFiles, cache)));
     if (isReadinessRun) {
@@ -535,7 +571,9 @@ export async function main(app: App, args: string[]): Promise<number> {
   }
   const isGemsRun = surfaces.includes("deps") && (only === undefined || only === "gems");
   const isDepsRun = isGemsRun && !isSurfaceDisabled("deps", levels);
-  const gems = isDepsRun ? await compareGems(app.rubyRoot) : undefined;
+  const gems = isDepsRun
+    ? await compareGems(app.rubyRoot, app, await readManifest(app))
+    : undefined;
   if (gems) results.push(gemItems(gems));
   const report = buildReport(name, levels, surfaces, results);
   for (const { level, glob } of configuredGlobs(levels)) {
@@ -559,9 +597,7 @@ export async function main(app: App, args: string[]): Promise<number> {
   if (only === undefined) for (const line of surfaceLines(report, levels)) console.log(line);
   for (const [level, result] of entries) {
     if (level === "gems" && report.deps) {
-      const isCounted = ({ gem }: GemResult) =>
-        result.items.some((i) => i.name === gem && i.excluded === undefined);
-      reportGems(name, report.deps.filter(isCounted), isDetailed);
+      reportGems(name, report.deps, result, isDetailed);
     } else console.log(levelLine(name, level, result));
     for (const line of sublevelLines(result)) console.log(line);
     for (const line of unusedLines(result)) console.log(line);
@@ -585,5 +621,6 @@ export async function main(app: App, args: string[]): Promise<number> {
       );
     }
   }
+  if (args.includes("--write-floors")) await writeFloors(app, report);
   return checks.every(Boolean) ? 0 : 1;
 }

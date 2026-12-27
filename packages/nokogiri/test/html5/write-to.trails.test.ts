@@ -27,14 +27,14 @@ describe("Nokogiri::HTML5::Node#write_to", () => {
     const doc = Document.parse(`<p title='a "b" & <c>'>x</p>`);
     const io = new StringIO();
     (doc.css("p").first() as Node).writeTo(io, { saveWith: SaveOptions.AS_XML });
-    expect(io.string()).toBe('<p title="a &quot;b&quot; &amp; &lt;c>">x</p>');
+    expect(io.string()).toBe('<p title="a &quot;b&quot; &amp; &lt;c&gt;">x</p>');
   });
 
   it("writes the XML declaration for a document unless NO_DECLARATION is set", () => {
     const doc = Document.parse("<p>x</p>");
     const io = new StringIO();
     doc.writeTo(io, { saveWith: SaveOptions.AS_XML, encoding: "UTF-8" });
-    expect(io.string()).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>\n/);
+    expect(io.string()).toMatch(/^<\?xml version="1.0" encoding="UTF-8" standalone="yes"\?>\n/);
 
     const bare = new StringIO();
     doc.writeTo(bare, { saveWith: SaveOptions.AS_XML | SaveOptions.NO_DECLARATION });

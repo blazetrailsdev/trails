@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
-import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
 import { HTML4, HTML5, XML } from "../../lib/index.js";
@@ -18,7 +16,7 @@ describe("Nokogiri::HTML5::Document < Nokogiri::HTML4::Document", () => {
     expect(new XML.Document()).not.toBeInstanceOf(HTML5.Document);
     expect(doc.name).toBe("document");
     expect(doc.version).toBeNull();
-    expect(() => doc.canonicalize()).toThrow(NotImplementedError);
+    expect(doc.canonicalize()).toBe("<html><head></head><body><p>a</p></body></html>");
   });
 
   it("wraps each node once, in the class for its type", () => {
@@ -87,14 +85,88 @@ describe("Nokogiri::HTML5::Document < Nokogiri::HTML4::Document", () => {
     expect(doc.dup(0).root).toBeNull();
   });
 
-  it("rejects a root from the other backing tree", () => {
+  it("copies a root between an HTML5 and an XML document", () => {
     const html = HTML5.Document.parse("<p>a</p>");
     const xml = XML.Document.parse("<a/>");
 
-    expect(() => (xml.root = html.root)).toThrow(/parse5 tree and a libxml2 tree/);
-    expect(() => (html.root = xml.root)).toThrow(ArgumentError);
-    expect(xml.root!.name).toBe("a");
-    expect(html.root!.name).toBe("html");
+    xml.root = html.root;
+    expect(xml.root!.name).toBe("html");
+    html.root = XML.Document.parse("<b/>").root;
+    expect(html.toHtml()).toBe("<b></b>");
+  });
+
+  it("processes xincludes", () => {
+    const doc = HTML5.Document.parse("<p id=x>a</p>");
+    const include = new XML.Node("include", doc);
+    doc.atCss("body")!.addChild(include);
+    include.namespace = include.addNamespaceDefinition("xi", "http://www.w3.org/2001/XInclude");
+    include.set("href", "missing.xml");
+    const fallback = new XML.Node("xi:fallback", doc);
+    include.addChild(fallback);
+    fallback.addChild(new XML.Node("i", doc));
+
+    doc.doXinclude();
+    expect(doc.atCss("i")).not.toBeNull();
+    expect(doc.atXpath("//*[local-name()='include']")).toBeNull();
+  });
+
+  it("parses an XML fragment's tags into the document", () => {
+    const doc = HTML5.Document.parse("<div></div>");
+
+    expect(new XML.DocumentFragment(doc, "<p>a</p>").toHtml()).toBe("<p>a</p>");
+    const div = doc.atCss("div")!;
+    expect(new XML.DocumentFragment(doc, "<b>c</b>", div).toHtml()).toBe("<b>c</b>");
+  });
+
+  it("orders nodes by position", () => {
+    const [a, b] = HTML5.Document.parse("<a></a><b></b>").css("a, b").toA();
+
+    expect(a.compareTo(b)).toBe(-1);
+    expect(b.compareTo(a)).toBe(1);
+  });
+
+  it.each([
+    ["<svg><![CDATA[x<y]]>", [["#cdata-section", "x<y"]]],
+    ["<svg><![CDATA[ ]]>", [["#cdata-section", " "]]],
+    ["<svg><![CDATA[x]]> ", [["#cdata-section", "x "]]],
+    ["<svg>a<![CDATA[x]]>", [["#cdata-section", "ax"]]],
+    ["<svg><![CDATA[x]]>z", [["text", "xz"]]],
+    ["<svg><![CDATA[x\u0000]]>", [["#cdata-section", "x\ufffd"]]],
+    [
+      "<svg><![CDATA[x]]><g/>y",
+      [
+        ["#cdata-section", "x"],
+        ["g", ""],
+        ["text", "y"],
+      ],
+    ],
+  ])("types a run of text by its last CDATA or character token: %j", (html, nodes) => {
+    const svg = HTML5.Document.parse(html).atCss("svg")!;
+
+    expect(svg.children.toA().map((node) => [node.name, node.content])).toEqual(nodes);
+  });
+
+  it("sets nil as a blank attribute value", () => {
+    const p = HTML5.Document.parse("<p>").atCss("p")!;
+    p.set("a", null);
+
+    expect(p.get("a")).toBe("");
+    expect(p.toHtml()).toBe('<p a=""></p>');
+    p.set(":a", ":b");
+    expect(p.get(":a")).toBe(":b");
+  });
+
+  it("keeps the prefix of a namespace whose href is blank", () => {
+    const p = HTML5.Document.parse("<p>").atCss("p")!;
+    p.namespace = p.addNamespaceDefinition("x", "");
+
+    expect(p.toHtml()).toBe("<x:p></x:p>");
+  });
+
+  it("keeps an empty comment and an empty attribute value in XML", () => {
+    const p = HTML5.Document.parse('<p a="">b<!----></p>').atCss("p")!;
+
+    expect(p.toXml()).toBe('<p a="">b<!----></p>');
   });
 
   it("warns when Text.new is given a Node", () => {

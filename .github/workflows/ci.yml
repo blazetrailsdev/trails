@@ -1028,6 +1028,7 @@ jobs:
           packages/state-machines
           packages/state-machines-activemodel
           packages/state-machines-diagram
+          packages/state-machines-graphviz
           packages/sanitize
           packages/flipper
           packages/useragent
@@ -1419,6 +1420,7 @@ jobs:
           packages/state-machines
           packages/state-machines-activemodel
           packages/state-machines-diagram
+          packages/state-machines-graphviz
           packages/sanitize
           packages/flipper
           packages/useragent
@@ -2701,6 +2703,7 @@ jobs:
           missing-call-reasons: pnpm exec tsx packages/parity/lib/api-compare/lint-missing-rails-call-reasons.ts
           conventions-doc: pnpm exec tsx packages/parity/lib/conventions-doc.ts --check
           dead-ports after ruby-api,ts-api: pnpm exec tsx packages/parity/lib/api-compare/lint-dead-ports.ts
+          visibility after ruby-api,ts-api: pnpm exec tsx packages/parity/lib/api-compare/lint-visibility.ts
           class-paths after ruby-api,ts-api: pnpm exec tsx packages/parity/lib/api-compare/class-paths.ts --check
           SPEC
       - name: Extract Ruby API
@@ -2809,6 +2812,8 @@ jobs:
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-ambiguous-parents.ts
       - name: Dead-port ratchet
         run: node scripts/ci/bg-gates.mjs wait dead-ports
+      - name: Visibility ratchet
+        run: node scripts/ci/bg-gates.mjs wait visibility
       - name: Ratchet baseline reseed drift
         # RFC 0083. The ratchet above only READS the committed baseline, so a
         # change that converges or seeds rows passes it and still leaves the

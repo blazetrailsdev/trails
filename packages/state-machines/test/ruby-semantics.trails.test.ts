@@ -118,6 +118,11 @@ describe("values that answer their own protocol", () => {
     expect(machine.pluralize("status")).toBe("statuses");
   });
 
+  it("refuses an option the default renderer does not take", () => {
+    const machine: any = new Machine(newClass());
+    expect(() => machine.draw({ format: "png" })).toThrow("unknown keyword: :format");
+  });
+
   it("names a conflicting module by its name", () => {
     const machine: any = new Machine(newClass());
     const message = (module: object): string =>

@@ -204,6 +204,9 @@
             },
             "dualSpellings": {
               "type": "integer"
+            },
+            "publicPrivates": {
+              "type": "integer"
             }
           }
         },

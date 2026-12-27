@@ -89,13 +89,23 @@ export class Request {
   }
 
   resolveLimit(): number {
-    const default_ = (this._options.limit ?? Pagy.DEFAULT.limit) as number;
+    const default_ = (
+      this._options.limit != null && (this._options.limit as unknown) !== false
+        ? this._options.limit
+        : Pagy.DEFAULT.limit
+    ) as number;
     const clientLimit = this._options.clientLimit;
     if (clientLimit == null || (clientLimit as unknown) === false) return default_;
 
-    const limitKey = this._options.limitKey ?? Pagy.DEFAULT.limitKey!;
+    const limitKey =
+      this._options.limitKey != null && (this._options.limitKey as unknown) !== false
+        ? this._options.limitKey
+        : Pagy.DEFAULT.limitKey!;
     const root = this._params[this._options.rootKey as string] as Params | null | undefined;
-    const value = (root != null ? root[limitKey] : null) ?? this._params[limitKey];
+    const value =
+      root != null && root[limitKey] != null && root[limitKey] !== false
+        ? root[limitKey]
+        : this._params[limitKey];
     const limit = Number(toI(rbObjAsString(value)));
     return limit > 0 ? Math.min(limit, clientLimit) : default_;
   }

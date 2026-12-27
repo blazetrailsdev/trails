@@ -324,6 +324,7 @@ describe("vendor/sources.ts", () => {
       "state-machines-activerecord",
       "state-machines-audit-trail",
       "state-machines-diagram",
+      "state-machines-graphviz",
       "pundit",
       "rotp",
       "devise-two-factor",

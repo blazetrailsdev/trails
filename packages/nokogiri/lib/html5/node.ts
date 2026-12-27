@@ -1,4 +1,3 @@
-import type { DefaultTreeAdapterMap } from "parse5";
 import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
@@ -11,11 +10,6 @@ import { Node as XmlNode } from "../xml/node.js";
 import { SaveOptions } from "../xml/node/save-options.js";
 
 export interface Node extends XmlNode {
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  readonly _node: DefaultTreeAdapterMap["childNode"];
   get name(): string;
   set name(newName: string);
   get attributeNodes(): Attr[];

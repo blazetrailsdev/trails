@@ -58,7 +58,9 @@ export async function schemaTsParserSource(): Promise<string> {
   return File.readAsync(decodeURIComponent(new URL(published).pathname));
 }
 
+export const framework = (name: string): Promise<unknown> => import(`@blazetrails/${name}`);
+
 export const loadActiveSupport = () =>
-  sibling("activesupport/lib/index.ts", "@blazetrails/activesupport") as Promise<
-    typeof import("../../activesupport/lib/index.js")
-  >;
+  framework("activesupport").catch(() =>
+    sibling("activesupport/lib/index.ts", "@blazetrails/activesupport"),
+  ) as Promise<typeof import("../../activesupport/lib/index.js")>;

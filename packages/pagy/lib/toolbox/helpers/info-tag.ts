@@ -3,7 +3,10 @@ import type { NumericHelpers, Pagy } from "../../pagy.js";
 
 export function infoTag(
   this: Pagy & NumericHelpers,
-  { id = null, itemName = null }: { id?: string | null; itemName?: string | null } = {},
+  {
+    id = null,
+    itemName = null,
+  }: { id?: string | false | null; itemName?: string | false | null } = {},
 ): string {
   let i18nKey: string;
   if (this._count == null) {
@@ -21,11 +24,13 @@ export function infoTag(
       ? { page: this._page, pages: this._last }
       : {
           item_name:
-            itemName ?? TopLevel.Pagy!.I18n.translate("pagy.item_name", { count: this._count }),
+            itemName != null && itemName !== false
+              ? itemName
+              : TopLevel.Pagy!.I18n.translate("pagy.item_name", { count: this._count }),
           count: this._count,
           from: this._from,
           to: this._to,
         };
 
-  return `<span${id != null ? ` id="${id}"` : ""} class="pagy info">${TopLevel.Pagy!.I18n.translate(i18nKey, infoData)}</span>`;
+  return `<span${id != null && id !== false ? ` id="${id}"` : ""} class="pagy info">${TopLevel.Pagy!.I18n.translate(i18nKey, infoData)}</span>`;
 }

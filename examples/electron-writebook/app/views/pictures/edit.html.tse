@@ -1,4 +1,4 @@
-<% contentFor("title", `Edit ${await picture.title()}`); %>
+<% contentFor("title", `Edit ${await picture.title}`); %>
 <% const header = await render("leafables/edit-header", { leaf, book }); %>
 <% const toggle = await editingModeToggleSwitch(leaf, { checked: true }); %>
 <% const sidebar = await render("leaves/sidebar", { book }); %>

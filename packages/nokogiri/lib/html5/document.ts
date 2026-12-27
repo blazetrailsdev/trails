@@ -1,4 +1,3 @@
-import { defaultTreeAdapter, type DefaultTreeAdapterMap } from "parse5";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
@@ -7,10 +6,7 @@ import { DocumentFragment } from "./document-fragment.js";
 import { HTML5 } from "../namespaces.js";
 import { XPathVisitor } from "../css/xpath-visitor.js";
 import { Document as Html4Document } from "../html4/document.js";
-import { wrappedCDocument } from "../xml/document.js";
 import { Gumbo } from "../gumbo.js";
-
-type Parse5Document = DefaultTreeAdapterMap["document"];
 
 export const QuirksMode = {
   NO_QUIRKS: 0,
@@ -27,11 +23,6 @@ export class Document extends Html4Document {
   quirksMode: number | null = null;
   /** @internal */
   parseNoscriptContentAsText: boolean | null = null;
-
-  constructor(uri: string | null = null, externalId: string | null = null) {
-    wrappedCDocument.current ??= htmlNewDoc(uri, externalId);
-    super(uri, externalId);
-  }
 
   override get url(): string | null {
     return this._url;
@@ -129,26 +120,6 @@ export class Document extends Html4Document {
   xpathDoctype(): XPathVisitor["doctype"] {
     return XPathVisitor.DoctypeConfig.HTML5;
   }
-}
-
-/** @internal */
-function htmlNewDoc(uri: string | null, externalId: string | null): Parse5Document {
-  if (uri === null && externalId === null) {
-    return htmlNewDocNoDtD(
-      "http://www.w3.org/TR/REC-html40/loose.dtd",
-      "-//W3C//DTD HTML 4.0 Transitional//EN",
-    );
-  }
-  return htmlNewDocNoDtD(uri, externalId);
-}
-
-/** @internal */
-function htmlNewDocNoDtD(uri: string | null, externalId: string | null): Parse5Document {
-  const cur = defaultTreeAdapter.createDocument();
-  if (externalId !== null || uri !== null) {
-    defaultTreeAdapter.setDocumentType(cur, "html", externalId ?? "", uri ?? "");
-  }
-  return cur;
 }
 
 HTML5.Document = Document;

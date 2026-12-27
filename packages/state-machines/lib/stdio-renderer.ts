@@ -1,4 +1,5 @@
 import { STDOUT } from "@blazetrails/ruby-compat/io";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { rbInspect, rbModName, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import type { Branch } from "./branch.js";
 import type { Event } from "./event.js";
@@ -8,9 +9,15 @@ import type { IO, StateName } from "./namespaces.js";
 import type { State } from "./state.js";
 
 /** @noRailsEquivalent PERMANENT */
+export interface DrawOptions {
+  io?: IO;
+  [option: string]: unknown;
+}
+
+/** @noRailsEquivalent PERMANENT */
 export interface Renderer {
-  drawMachine(machine: Machine, options?: { io?: IO }): unknown;
-  drawEvent(event: Event, graph: unknown, options?: { io?: IO }, io?: IO): unknown;
+  drawMachine(machine: Machine, options?: DrawOptions): unknown;
+  drawEvent(event: Event, graph: unknown, options?: DrawOptions, io?: IO): unknown;
   drawBranch(
     branch: Branch,
     graph: unknown,
@@ -18,11 +25,12 @@ export interface Renderer {
     validStates?: readonly StateName[],
     io?: IO,
   ): unknown;
-  drawState(state: State, graph: unknown, options?: { io?: IO }, io?: IO): unknown;
+  drawState(state: State, graph: unknown, options?: DrawOptions, io?: IO): unknown;
 }
 
 export const STDIORenderer = {
-  drawMachine(machine: Machine, { io = STDOUT }: { io?: IO } = {}): void {
+  drawMachine(machine: Machine, { io = STDOUT, ...keywordHash }: DrawOptions = {}): void {
+    rbGetKwargs(keywordHash, []);
     STDIORenderer.drawClass({ machine, io });
     STDIORenderer.drawStates({ machine, io });
     STDIORenderer.drawEvents({ machine, io });
