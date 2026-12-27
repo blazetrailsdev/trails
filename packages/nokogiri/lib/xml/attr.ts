@@ -43,7 +43,7 @@ export class Attr extends Node {
     let cur = libxml.XmlTreeCommonStruct.children(attr);
     while (cur) {
       const next = libxml.XmlTreeCommonStruct.next(cur);
-      if ((this.document as Document)._nodeCache.has(cur)) {
+      if ((this.document as Document)["_nodeCache"].has(cur)) {
         libxml.xmlUnlinkNode(cur);
         nokoXmlDocumentPinNode(cur);
       }

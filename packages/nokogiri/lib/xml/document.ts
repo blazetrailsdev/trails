@@ -70,8 +70,7 @@ export class Document extends Node {
   private _decorators: Map<unknown, object[]> | null = null;
   namespaceInheritance = false;
   private _doc: LibXmlDocument | null;
-  /** @internal */
-  _nodeCache = new Map<number, Node | Namespace>();
+  private _nodeCache = new Map<number, Node | Namespace>();
 
   get encoding(): string | null {
     nokoXmlDocumentUnwrap(this);
