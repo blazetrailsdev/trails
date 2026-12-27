@@ -402,7 +402,8 @@
       "associations/errors.ts::CollectionPersistedAssignmentError",
       "relation/predicate-builder/deferred-distinct-pk-in.ts::DeferredIdsIn",
       "relation/predicate-builder/deferred-distinct-pk-in.ts::DeferredIdsNotIn",
-      "relation/predicate-builder/deferred-distinct-pk-in.ts::DeferredPluck"
+      "relation/predicate-builder/deferred-distinct-pk-in.ts::DeferredPluck",
+      "relation/predicate-builder/deferred-query-attribute.ts::DeferredQueryAttribute"
     ],
     "unwalked": [
       "attribute-methods.ts::AttributeMethods",

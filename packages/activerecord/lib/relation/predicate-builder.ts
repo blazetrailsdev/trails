@@ -16,6 +16,7 @@ import { Nodes, sql } from "@blazetrails/arel";
 import { kernelArray, stringifyKeys, Tryable, wrap } from "@blazetrails/activesupport";
 
 import { QueryAttribute } from "./query-attribute.js";
+import { DeferredQueryAttribute } from "./predicate-builder/deferred-query-attribute.js";
 import { ArrayHandler } from "./predicate-builder/array-handler.js";
 import { RangeHandler } from "./predicate-builder/range-handler.js";
 import { BasicObjectHandler } from "./predicate-builder/basic-object-handler.js";
@@ -191,8 +192,11 @@ export class PredicateBuilder {
     this.handlers.unshift([klass, handler]);
   }
 
+  /** @inventedArm if — PERMANENT */
   buildBindAttribute(columnName: string, value: unknown): QueryAttribute {
-    return new QueryAttribute(columnName, value, this.table.type(columnName));
+    const bind = new QueryAttribute(columnName, value, this.table.type(columnName));
+    if (this.table.hasColumn(columnName) !== false) return bind;
+    return new DeferredQueryAttribute(columnName, value, this.table);
   }
 
   resolveArelAttribute(
