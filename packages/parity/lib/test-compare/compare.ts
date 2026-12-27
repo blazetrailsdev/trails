@@ -383,6 +383,16 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     return dir === "." ? tsFile : path.join(dir, tsFile);
   }
 
+  if (pkg === "ember-cli-trails" || pkg === "ember-cli-trails-assets" || pkg === "html-page") {
+    const rest = rubyFile
+      .replace(/^lib\/(ember_cli\/(assets\/)?)?|^html_page\//, "")
+      .replace(/_spec\.rb$/, "")
+      .replace(/_/g, "-")
+      .replace(/-cli-rails\b/, "-cli-trails");
+    const needsEmber = /^(features|requests\/(assets|dev-server))\//.test(rest);
+    return rest + (needsEmber ? ".system.test.ts" : ".test.ts");
+  }
+
   if (pkg === "devise-i18n" || pkg === "trails-i18n") {
     return rubyFile.replace(/_spec\.rb$/, "").replace(/_/g, "-") + ".test.ts";
   }

@@ -1,4 +1,4 @@
-import { getChildProcess, type WaitStatus } from "./child-process-adapter.js";
+import { getChildProcess, type SpawnOptions, type WaitStatus } from "./child-process-adapter.js";
 import { children, rbChildExited, terminated } from "./fork-children.js";
 import { IO, pipeWriterDup, type PipeIO } from "./io.js";
 import { env as processEnv } from "./process-adapter.js";
@@ -135,8 +135,8 @@ interface ForkedPipeBuffer {
  * program, exec'd with that argv. A lone `command` goes through `/bin/sh -c`
  * only where `rb_exec_fill_args` finds a shell meta character or a POSIX sh
  * reserved word or special built-in first (`process.c:2575-2690`); otherwise
- * it is split on spaces and tabs and exec'd directly. The trailing options take `out:` / `err:` as a filename and
- * `pgroup: true`.
+ * it is split on spaces and tabs and exec'd directly. The trailing options take `out:` / `err:` as a filename, or a
+ * filename and its open mode, `err: [":child", ":out"]`, `chdir:` and `pgroup: true`.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#spawn`.
@@ -144,7 +144,7 @@ interface ForkedPipeBuffer {
 export async function rbFSpawn(
   env: Record<string, string | undefined>,
   command: string,
-  ...rest: (string | { out?: string; err?: string; pgroup?: boolean })[]
+  ...rest: (string | SpawnOptions)[]
 ): Promise<number> {
   const last = rest.at(-1);
   const options = typeof last === "object" ? (rest.pop() as typeof last) : {};

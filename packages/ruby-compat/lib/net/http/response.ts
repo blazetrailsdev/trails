@@ -194,6 +194,15 @@ export class HTTPResponse {
     }
   }
 
+  /**
+   * `HTTPHeader#each_header` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:364-369`)
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  eachHeader(block: (key: string, value: string) => void): void {
+    for (const [k, va] of Object.entries(this._header)) block(k, va.join(", "));
+  }
+
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#to_hash` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:477-479`). */
   toHash(): Record<string, string[]> {
     return { ...this._header };

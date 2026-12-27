@@ -161,4 +161,28 @@ describe("Process", () => {
     await Process.wait(pid);
     expect(await File.readAsync(log)).toBe("out\nerr\n");
   });
+
+  it("spawn appends out: to a file opened with a mode, sends err: to [:child, :out] and starts in chdir:", async () => {
+    const dir = File.realpath(Dir.mktmpdir());
+    const log = File.join(dir, "log");
+    File.write(log, "before\n");
+    const pid = await rbFSpawn({}, "pwd; echo err >&2", {
+      out: [log, "a"],
+      err: [":child", ":out"],
+      chdir: dir,
+    });
+    await Process.wait(pid);
+    expect(File.read(log)).toBe(`before\n${dir}\nerr\n`);
+  });
+
+  it("getpgid answers the process group, and raises Errno::ESRCH once the process is gone", async () => {
+    const leader = await rbFSpawn({}, "sleep", "30", { pgroup: true });
+    const member = await rbFSpawn({}, "sleep", "30");
+    expect(Process.getpgid(leader)).toBe(leader);
+    expect(Process.getpgid(member)).toBe(Process.getpgid(0));
+    Process.kill("TERM", leader, member);
+    await Process.wait(leader);
+    await Process.wait(member);
+    expect(() => Process.getpgid(leader)).toThrow(Errno.ESRCH);
+  });
 });

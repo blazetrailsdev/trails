@@ -331,6 +331,9 @@ describe("vendor/sources.ts", () => {
       "rotp",
       "devise-two-factor",
       "sanitize",
+      "ember-cli-trails",
+      "ember-cli-trails-assets",
+      "html-page",
     ]);
     expect(apiComparePackages()).toContain("i18n");
     expect(Object.keys(libPathsManifest())).toContain("i18n");

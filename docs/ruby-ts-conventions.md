@@ -314,6 +314,8 @@ a genuine gap:
   - `jruby?`, `version_manager_ruby_version` (only in: `generators/app_base.rb`)
 - PERMANENT: trailties CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)": Puma (`web_server_gemfile_entry`), propshaft (`asset_pipeline_gemfile_entry`), jbuilder (`jbuilder_gemfile_entry`) and `bundle lock --add-platform` (`add_bundler_platforms`) are rows that section marks not ported.
   - `web_server_gemfile_entry`, `asset_pipeline_gemfile_entry`, `jbuilder_gemfile_entry`, `add_bundler_platforms` (only in: `generators/app_base.rb`)
+- The repo-wide `yarn` to `pnpm` token rename would give the yarn and pnpm steps one TS name; the gem supports both package managers.
+  - `identify_as_yarn_project` (only in: `generators/ember/heroku/heroku_generator.rb`; ported in TS as `identifyAsYarnProject`)
 - PERMANENT: trailties CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)": benchmark-ips (`add_ips_to_gemfile`, and the `ips_installed?` guard it sits behind, rails/benchmark/benchmark_generator.rb:18-27) is a row that section marks not ported, and `.ruby-version` (`ruby_version`, rails/app/app_generator.rb:54-56) maps onto `.node-version`, which `node_version` already writes.
   - `add_ips_to_gemfile`, `ips_installed?`, `ruby_version` (only in: `generators/rails/benchmark/benchmark_generator.rb`, `generators/rails/app/app_generator.rb`)
 - `Rack::Headers` aliases `key?` to `has_key?` (headers.rb:144-147). Dropping a predicate's `?` maps `key?` onto the TS spelling `key`, but `headers.ts` already spells `Hash#key(value)` — the value-to-key lookup Headers inherits rather than redefines, and which rack's own suite exercises — at that name, so the mapped site is occupied by a DIFFERENT Ruby method. The faithful port of the alias is `hasKey` (headers.ts:52), the port of the `has_key?` it aliases; a second declaration could only be a synonym under a name Rails does not have. Scoped to headers.rb so `key?` stays expected wherever the spelling is free. `include?` and `member?`, the other two aliases, map to free spellings and stay reported.
@@ -344,6 +346,10 @@ a genuine gap:
   - `invite`, `accept_invitation`, `permit`, `attributes_for` (only in: `parameter_sanitizer.rb`)
 - `Thor::Option#initialize` (parser/option.rb:7-16) assigns `@check_default_type` and `@repeatable` and only then calls `super`, and `Thor::Argument#initialize` (parser/argument.rb:8-26) ends in `validate!`, whose `Option` override reads both ivars (option.rb:126-158). A JS constructor cannot touch `this` before `super()` returns, so the port keeps the Ruby name as an `initialize` method `Argument`'s constructor delegates to and `Option` overrides, calling `super.initialize` where Ruby calls `super` — the same shape `ActiveRecord::Fixture#initialize` above already carries. Scoped to thor's parser/argument.rb and parser/option.rb so a real class's `initialize` is still expected to map to a `constructor`.
   - `initialize` (only in: `parser/argument.rb`, `parser/option.rb`; ported in TS as `initialize`)
+- The repo-wide `yarn` to `pnpm` token rename would give `yarn` and `pnpm` one TS name; the gem supports both package managers.
+  - `yarn` (only in: `path_set.rb`; ported in TS as `yarn`)
+- The repo-wide `yarn` to `pnpm` token rename would give `yarn?` and `pnpm?` one TS name; the gem supports both package managers.
+  - `yarn?` (only in: `path_set.rb`, `app.rb`; ported in TS as `isYarn`)
 - `PG.library_version` is `PQlibVersion()` and node-pg links no libpq (packages/pg/CLAUDE.md, "The pg port carries only what trails calls"). PERMANENT.
   - `library_version` (only in: `pg.rb`, `../pg.rb`)
 - PERMANENT: `Process.respond_to?(:fork)` is false in Node (docs/porting/runtime-facts.md), so `PIDCache` ports the arm for a Ruby without fork (pid_cache.rb:5-7), and these belong to the arm that watches `Process._fork` (pid_cache.rb:8-26).

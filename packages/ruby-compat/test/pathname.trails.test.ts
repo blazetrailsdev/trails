@@ -119,4 +119,46 @@ describe("Pathname#open", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("glob answers the entries under the receiver, and Pathname.glob each match of a pattern", () => {
+    const dir = mkdtempSync(join(tmpdir(), "pathname-glob"));
+    try {
+      writeFileSync(join(dir, ".hidden"), "");
+      writeFileSync(join(dir, "shown"), "");
+      const pathname = new Pathname(dir);
+      expect(pathname.glob("*").map(String)).toEqual([join(dir, "shown")]);
+      expect(pathname.glob("*", File.FNM_DOTMATCH).map(String).includes(join(dir, ".hidden"))).toBe(
+        true,
+      );
+      const matched = Pathname.glob(pathname.join("sh*"));
+      expect(matched.map(String)).toEqual([join(dir, "shown")]);
+      expect(matched[0]).toBeInstanceOf(Pathname);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rmtree removes the tree, and isExecutable reads the execute bit", async () => {
+    const dir = new Pathname(mkdtempSync(join(tmpdir(), "pathname-rmtree")));
+    writeFileSync(dir.join("file").toString(), "");
+    expect(dir.isExecutable()).toBe(true);
+    expect(dir.join("file").isExecutable()).toBe(false);
+    expect(await dir.rmtree()).toBe(dir);
+    expect(dir.isExist()).toBe(false);
+  });
+
+  it("isSize answers nil for an empty or missing file, and readlines the lines", async () => {
+    const dir = new Pathname(mkdtempSync(join(tmpdir(), "pathname-size")));
+    try {
+      const file = dir.join("file");
+      expect(file.isSize()).toBeNull();
+      writeFileSync(file.toString(), "");
+      expect(file.isSize()).toBeNull();
+      writeFileSync(file.toString(), "a\nb");
+      expect(file.isSize()).toBe(3);
+      expect(await file.readlines()).toEqual(["a\n", "b"]);
+    } finally {
+      await dir.rmtree();
+    }
+  });
 });

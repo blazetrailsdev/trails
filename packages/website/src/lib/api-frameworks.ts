@@ -66,6 +66,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "flipper" },
       { dir: "dotenv" },
       { dir: "lograge" },
+      { dir: "ember-cli-trails" },
       { dir: "letter-opener" },
       { dir: "paper-trail" },
       { dir: "discard" },

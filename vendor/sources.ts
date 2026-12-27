@@ -2597,4 +2597,77 @@ export const SOURCES: readonly UpstreamSource[] = [
       },
     ],
   },
+  {
+    name: "ember-cli-rails",
+    origin: {
+      type: "git",
+      url: "https://github.com/tricknotes/ember-cli-rails.git",
+      // 0.14.4 has no tag; this is its release commit.
+      ref: "45cb1b89f00de6735934b0b2b3dd16e74e7f73c0",
+    },
+    packages: [
+      {
+        name: "ember-cli-trails",
+        libPath: "lib/ember_cli",
+        libEntryFile: "lib/ember_cli.rb",
+        extraLibPaths: ["app/controller/ember_cli", "app/helpers", "lib/./generators"],
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "ember-cli-rails-assets",
+    origin: {
+      type: "git",
+      url: "https://github.com/tricknotes/ember-cli-rails-assets.git",
+      ref: "v0.9.2",
+    },
+    packages: [
+      {
+        name: "ember-cli-trails-assets",
+        libPath: "lib/ember_cli/assets",
+        libEntryFile: "lib/ember-cli-rails-assets.rb",
+        extraLibPaths: ["app/helpers"],
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "html_page",
+    origin: {
+      type: "git",
+      url: "https://github.com/seanpdoyle/html_page.git",
+      ref: "v0.1.0",
+    },
+    packages: [
+      {
+        name: "html-page",
+        libPath: "lib/html_page",
+        libEntryFile: "lib/html_page.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "terrapin",
+    origin: {
+      type: "git",
+      url: "https://github.com/thoughtbot/terrapin.git",
+      ref: "v1.1.1",
+    },
+    packages: [
+      {
+        name: "terrapin",
+        libPath: "lib/terrapin",
+        libEntryFile: "lib/terrapin.rb",
+        testPath: "spec",
+        compareApi: false,
+        apiExcludedReason:
+          "not ported: packages/ember-cli-trails/lib/terrapin.ts holds CommandLine#command, the one method ember-cli-rails calls.",
+        compareTests: false,
+        testsExcludedReason:
+          "not ported: ember-cli-rails' own command specs cover the ported method.",
+      },
+    ],
+  },
 ];

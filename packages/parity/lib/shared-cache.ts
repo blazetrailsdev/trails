@@ -492,9 +492,11 @@ const SOURCE_PATH = /(^|\/)(packages|src)\/|\.(m?[jt]sx?|d\.ts|json)$/;
  * A `/`-rooted, multi-segment token, not preceded by a path or URL character,
  * nor by the `}` closing a template literal's interpolation placeholder: the
  * manifest records `` `${__dir__}/templates/x.ts` `` as `tpl:${}/templates/x.ts`,
- * a relative tail, not a path.
+ * a relative tail, not a path. A raised message's later fragments
+ * (`msg:E:["Missing ","/assets/x.json"]`) follow an interpolation the same way.
  */
-const ABSOLUTE_PATH = /(?:^|[^A-Za-z0-9._@+:/\\}-])(\/(?:[A-Za-z0-9._@+-]+\/)+[A-Za-z0-9._@+-]+)/g;
+const ABSOLUTE_PATH =
+  /(?:^|(?<!\\",\\)[^A-Za-z0-9._@+:/\\}-])(\/(?:[A-Za-z0-9._@+-]+\/)+[A-Za-z0-9._@+-]+)/g;
 
 /**
  * The first checkout-shaped absolute path in `body`, whichever worktree it

@@ -23,7 +23,8 @@ rest_b=(
 rest_c=(
   packages/activestorage packages/activesupport packages/arel packages/devise
   packages/devise-i18n packages/devise-invitable packages/devise-passwordless
-  packages/devise-security packages/discard packages/flipper packages/geared-pagination packages/jbuilder
+  packages/devise-security packages/discard packages/ember-cli-trails packages/flipper packages/geared-pagination
+  packages/jbuilder
   packages/lexxy packages/orm-adapter packages/pagy packages/paper-trail packages/pundit
   packages/responders packages/solid-cable packages/strong-migrations packages/thor
   packages/trails-i18n packages/warden

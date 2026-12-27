@@ -70,6 +70,7 @@ export interface ProcessAdapter {
   ppid?(): number;
   uid?(): number;
   kill?(pid: number, signal: number | string): void;
+  getpgid?(pid: number): number;
   signo?(name: string): number;
   hostname?(): string;
   setEnv(key: string, value: string | undefined): void;
@@ -1193,6 +1194,25 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
     uid: proc.getuid === undefined ? undefined : () => proc.getuid!(),
     kill: (pid, signal) => {
       proc.kill(pid, signal);
+    },
+    getpgid: (pid) => {
+      if (pid === 0) pid = proc.pid;
+      try {
+        proc.kill(pid, 0);
+      } catch (error) {
+        if ((error as { code?: unknown }).code !== "EPERM") throw error;
+      }
+      if (proc.platform === "linux") {
+        const { readFileSync } = proc.getBuiltinModule?.("node:fs") as {
+          readFileSync(path: string, encoding: "utf8"): string;
+        };
+        const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+        return Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[2]);
+      }
+      const { execFileSync } = proc.getBuiltinModule?.("node:child_process") as {
+        execFileSync(file: string, args: string[], opts: { encoding: "utf8" }): string;
+      };
+      return Number(execFileSync("ps", ["-o", "pgid=", "-p", String(pid)], { encoding: "utf8" }));
     },
     signo: (name) =>
       (proc.getBuiltinModule?.("node:os") as { constants: { signals: Record<string, number> } })

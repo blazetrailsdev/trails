@@ -135,3 +135,9 @@ packages/rack-contrib/test/Maintenance.html
 
 # The install generator's specs run against vendor/inertia_rails/v3.24.0/spec/fixtures/install_generator.
 packages/inertia/test/fixtures/
+
+# The Ember applications that packages/ember-cli-trails/bin/setup-ember generates.
+packages/ember-cli-trails/test/dummy/my-app*/
+packages/ember-cli-trails/test/assets/dummy/my-app/
+packages/ember-cli-trails/test/dummy/tmp/
+packages/ember-cli-trails/test/assets/dummy/tmp/

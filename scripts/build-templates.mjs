@@ -27,6 +27,7 @@ export const STEPS = [
   ["turbo", "build:templates"],
   ["lexxy", "build:templates"],
   ["letter-opener", "build:templates"],
+  ["ember-cli-trails", "build:templates"],
   ["stimulus", "build:templates"],
   ["solid-queue", "build:templates"],
   ["solid-cable", "build:templates"],
@@ -158,6 +159,10 @@ export const IO = {
   "letter-opener build:templates": {
     inputs: ["app/views", "lib/templates", ...VIEWS],
     outputs: [".trails", "dist/templates"],
+  },
+  "ember-cli-trails build:templates": {
+    inputs: ["app/views", "lib/generators", ...VIEWS],
+    outputs: [".trails", "dist/generators"],
   },
   "stimulus build:templates": {
     inputs: ["lib/install/app", "lib/generators", ...VIEWS],

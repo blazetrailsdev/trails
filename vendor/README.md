@@ -251,6 +251,13 @@ and omniauth 2.4.2's (579 examples), with no failures.
 `packages/letter-opener/lib/launchy.ts` holds `Launchy.open` alone. `rexml` is
 activesupport's `rexml/document`.
 
+## `vendor/ember-cli-rails/`, `vendor/ember-cli-rails-assets/`, `vendor/html_page/`, `vendor/terrapin/` — the ember-cli-rails anchors
+
+`packages/ember-cli-trails` ports `ember-cli-rails` (**0.14.4**, which has no tag, so its
+`ref` is the release commit), `ember-cli-rails-assets` (**0.9.2**) and their `html_page`
+dependency (**0.1.0**) whole. `terrapin` (**1.1.1**) is vendored to read:
+`packages/ember-cli-trails/lib/terrapin.ts` holds `CommandLine#command` alone.
+
 ## `vendor/lograge/`, `vendor/lines-ruby/`, `vendor/logstash/` — the lograge anchors
 
 `packages/lograge` ports `lograge` (**0.16.0**). The gem's runtime dependency,

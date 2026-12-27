@@ -1,0 +1,113 @@
+#!/bin/sh
+
+# Creates the Ember applications the test suite's dummy applications serve.
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+# EMBER_VERSION selects the `ember-cli/ember-new-output` tag to clone.
+# Versions >= 6.8 use the Vite-based app blueprint, older versions use the
+# classic Broccoli-based build.
+EMBER_VERSION="${EMBER_VERSION:-7.0.0}"
+
+# The assets suite exercises the classic build, so its application is pinned to
+# the last release Broccoli builds.
+CLASSIC_EMBER_VERSION="6.7.2"
+
+# PACKAGE_MANAGER selects the package manager that installs the app's NodeJS
+# dependencies: `npm` (the default), `yarn`, or `pnpm`. The dummy
+# applications' initializers read the same variable.
+PACKAGE_MANAGER="${PACKAGE_MANAGER:-npm}"
+
+case "$PACKAGE_MANAGER" in
+  npm|yarn|pnpm)
+    ;;
+  *)
+    echo "Unsupported PACKAGE_MANAGER '${PACKAGE_MANAGER}'; use npm, yarn, or pnpm" >&2
+    exit 1
+    ;;
+esac
+
+add_dev_dependency() {
+  case "$PACKAGE_MANAGER" in
+    yarn)
+      yarn add --dev "$@"
+      ;;
+    pnpm)
+      pnpm add --ignore-workspace --save-dev "$@"
+      ;;
+    *)
+      npm install --save-dev "$@"
+      ;;
+  esac
+}
+
+install_dependencies() {
+  case "$PACKAGE_MANAGER" in
+    pnpm)
+      pnpm install --ignore-workspace
+      ;;
+    *)
+      "$PACKAGE_MANAGER" install
+      ;;
+  esac
+}
+
+setup_ember() {
+  target="$1"
+  version="$2"
+  template="$3"
+
+  if ! [ -d "$target" ]; then
+    git clone --depth 1 -b "v${version}" https://github.com/ember-cli/ember-new-output.git "$target"
+
+    echo '-- Use hash location to serve the app from any mount point'
+    sed -i -e "s/locationType: '\(auto\|history\)'/locationType: 'hash'/" "$target/config/environment.js"
+
+    echo '-- Add an image to a template'
+    if [ -n "$template" ]; then
+      # The Vite blueprint ships an `application.gjs`, which would conflict
+      # with the `application.hbs` fixture.
+      rm -f "$target/app/templates/application.gjs"
+      cp "$template" "$target/app/templates/application.hbs"
+    else
+      echo '<img src="assets/logo.png">' >> "$target/app/templates/application.hbs"
+    fi
+
+    mkdir -p "$target/public/assets"
+    cp test/fixtures/logo.png "$target/public/assets"
+
+    if [ -f "$target/vite.config.mjs" ]; then
+      # `ember-cli-rails-addon` is incompatible with the Vite-based blueprint,
+      # and the package does not require it there.
+      echo "-- Install NodeJS dependencies with ${PACKAGE_MANAGER}"
+      (cd "$target" && install_dependencies)
+    else
+      echo "-- Install ember-cli-rails-addon with ${PACKAGE_MANAGER}"
+      (cd "$target" &&
+        add_dev_dependency ember-cli-rails-addon@rondale-sc/ember-cli-rails-addon)
+    fi
+
+    echo '-- Successfully setup Ember'
+  fi
+}
+
+# The dummy application registers the development server against its own copy
+# of the app: sharing one directory with the `ember build` and `ember test`
+# runs lets their prebuild and cache output leak into the running server (it
+# then serves the test-environment config, whose `autoboot: false` leaves the
+# page blank).
+copy_for_dev_server() {
+  source="test/dummy/my-app"
+  target="test/dummy/my-app-dev-server"
+
+  if [ -f "$source/vite.config.mjs" ] && ! [ -d "$target" ]; then
+    echo '-- Copy the app for the development server'
+    cp -a "$source" "$target"
+  fi
+}
+
+setup_ember test/dummy/my-app "$EMBER_VERSION" test/fixtures/application.hbs
+copy_for_dev_server
+setup_ember test/assets/dummy/my-app "$CLASSIC_EMBER_VERSION"
