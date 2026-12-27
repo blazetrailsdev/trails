@@ -94,6 +94,37 @@ export type IndexSearchOptions = {
 };
 
 export class Index {
+  readonly name: string;
+  readonly prefix: string | null;
+  /** @internal */
+  private _redis: IndexHost;
+  /** @internal */
+  private _schema: Schema;
+  /** @internal */
+  private _storageType: string;
+  /** @internal */
+  _stopwords: string[] | null;
+
+  constructor(
+    redis: IndexHost,
+    name: string,
+    schema: Schema,
+    storageType: string,
+    {
+      prefix = null,
+      stopwords = null,
+      ...rest
+    }: { prefix?: string | null; stopwords?: string[] | null } = {},
+  ) {
+    rbGetKwargs(rest, []);
+    this._redis = redis;
+    this.name = name;
+    this.prefix = prefix;
+    this._schema = schema;
+    this._storageType = storageType;
+    this._stopwords = stopwords;
+  }
+
   static async create(
     redis: IndexHost,
     name: string,
@@ -134,37 +165,6 @@ export class Index {
   ): string {
     const type = definition?.indexType ?? storageType;
     return isCasecmp(rbObjAsString(type), IndexType.JSON) ? IndexType.JSON : IndexType.HASH;
-  }
-
-  readonly name: string;
-  readonly prefix: string | null;
-  /** @internal */
-  private _redis: IndexHost;
-  /** @internal */
-  private _schema: Schema;
-  /** @internal */
-  private _storageType: string;
-  /** @internal */
-  _stopwords: string[] | null;
-
-  constructor(
-    redis: IndexHost,
-    name: string,
-    schema: Schema,
-    storageType: string,
-    {
-      prefix = null,
-      stopwords = null,
-      ...rest
-    }: { prefix?: string | null; stopwords?: string[] | null } = {},
-  ) {
-    rbGetKwargs(rest, []);
-    this._redis = redis;
-    this.name = name;
-    this.prefix = prefix;
-    this._schema = schema;
-    this._storageType = storageType;
-    this._stopwords = stopwords;
   }
 
   async add(docId: string, fields: Record<string, unknown> = {}): Promise<unknown> {

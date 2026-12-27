@@ -161,58 +161,87 @@ export class Desc {
 type ReducerOptions = { aliasName?: string | null };
 
 export class Reducers {
-  static count({ aliasName = null }: ReducerOptions = {}): Reducers {
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  static count({ aliasName = null, ...rest }: ReducerOptions = {}): Reducers {
+    rbGetKwargs(rest, []);
     return new this("COUNT", { aliasName });
   }
 
-  static countDistinct(property: string, { aliasName = null }: ReducerOptions = {}): Reducers {
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  static countDistinct(
+    property: string,
+    { aliasName = null, ...rest }: ReducerOptions = {},
+  ): Reducers {
+    rbGetKwargs(rest, []);
     return new this("COUNT_DISTINCT", property, { aliasName });
   }
 
-  static countDistinctish(property: string, { aliasName = null }: ReducerOptions = {}): Reducers {
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  static countDistinctish(
+    property: string,
+    { aliasName = null, ...rest }: ReducerOptions = {},
+  ): Reducers {
+    rbGetKwargs(rest, []);
     return new this("COUNT_DISTINCTISH", property, { aliasName });
   }
 
-  static sum(property: string, { aliasName = null }: ReducerOptions = {}): Reducers {
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  static sum(property: string, { aliasName = null, ...rest }: ReducerOptions = {}): Reducers {
+    rbGetKwargs(rest, []);
     return new this("SUM", property, { aliasName });
   }
 
-  static min(property: string, { aliasName = null }: ReducerOptions = {}): Reducers {
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  static min(property: string, { aliasName = null, ...rest }: ReducerOptions = {}): Reducers {
+    rbGetKwargs(rest, []);
     return new this("MIN", property, { aliasName });
   }
 
-  static max(property: string, { aliasName = null }: ReducerOptions = {}): Reducers {
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  static max(property: string, { aliasName = null, ...rest }: ReducerOptions = {}): Reducers {
+    rbGetKwargs(rest, []);
     return new this("MAX", property, { aliasName });
   }
 
-  static avg(property: string, { aliasName = null }: ReducerOptions = {}): Reducers {
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  static avg(property: string, { aliasName = null, ...rest }: ReducerOptions = {}): Reducers {
+    rbGetKwargs(rest, []);
     return new this("AVG", property, { aliasName });
   }
 
-  static stddev(property: string, { aliasName = null }: ReducerOptions = {}): Reducers {
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  static stddev(property: string, { aliasName = null, ...rest }: ReducerOptions = {}): Reducers {
+    rbGetKwargs(rest, []);
     return new this("STDDEV", property, { aliasName });
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   static quantile(
     property: string,
     quantile: number,
-    { aliasName = null }: ReducerOptions = {},
+    { aliasName = null, ...rest }: ReducerOptions = {},
   ): Reducers {
+    rbGetKwargs(rest, []);
     return new this("QUANTILE", property, quantile, { aliasName });
   }
 
-  static tolist(property: string, { aliasName = null }: ReducerOptions = {}): Reducers {
+  /** @inventedArm rbGetKwargs — PERMANENT */
+  static tolist(property: string, { aliasName = null, ...rest }: ReducerOptions = {}): Reducers {
+    rbGetKwargs(rest, []);
     return new this("TOLIST", property, { aliasName });
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   static firstValue(
     property: string,
     {
       aliasName = null,
       sortBy = null,
       sortOrder = null,
+      ...rest
     }: ReducerOptions & { sortBy?: string | null; sortOrder?: string | null } = {},
   ): Reducers {
+    rbGetKwargs(rest, []);
     const args: unknown[] = [property];
     if (sortBy != null) {
       args.push("BY", sortBy);
@@ -221,26 +250,31 @@ export class Reducers {
     return new this("FIRST_VALUE", ...args, { aliasName });
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   static randomSample(
     property: string,
     sampleSize: number,
-    { aliasName = null }: ReducerOptions = {},
+    { aliasName = null, ...rest }: ReducerOptions = {},
   ): Reducers {
+    rbGetKwargs(rest, []);
     return new this("RANDOM_SAMPLE", property, sampleSize, { aliasName });
   }
 
+  /** @inventedArm rbGetKwargs — PERMANENT */
   static collect({
     fields,
     distinct = false,
     sortBy = null,
     limit = null,
     aliasName = null,
+    ...rest
   }: ReducerOptions & {
     fields: unknown;
     distinct?: boolean;
     sortBy?: unknown[] | null;
     limit?: unknown[] | null;
   }): Reducers {
+    rbGetKwargs(rest, []);
     const tokens = this.collectFieldsTokens(fields);
     if (distinct) tokens.push("DISTINCT");
     tokens.push(...this.collectSortbyTokens(sortBy));

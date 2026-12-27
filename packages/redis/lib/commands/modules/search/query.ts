@@ -1,6 +1,6 @@
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
-import { Hash } from "@blazetrails/ruby-compat/hash";
+import { Hash, hashAset } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
@@ -32,12 +32,6 @@ export type QueryOptions = {
 };
 
 export class Query {
-  static build(block: (this: Query) => unknown): Query {
-    const instance = new this();
-    block.call(instance);
-    return instance;
-  }
-
   readonly options: QueryOptions;
   returnFieldsDecode: Record<string, boolean>;
   readonly filters: [string, unknown, unknown][];
@@ -90,6 +84,12 @@ export class Query {
     this._inOrder = false;
     this._noContent = false;
     this._limitIds = null;
+  }
+
+  static build(block: (this: Query) => unknown): Query {
+    const instance = new this();
+    block.call(instance);
+    return instance;
   }
 
   filter(field: string, min: unknown, max: unknown = null): this {
@@ -155,7 +155,7 @@ export class Query {
     this.returnFieldsDecode ??= {};
 
     this.returnFields.push(field);
-    this.returnFieldsDecode[asField ?? field] = decodeField;
+    hashAset(this.returnFieldsDecode, asField ?? field, decodeField);
 
     if (asField != null) {
       this.returnFields.push("AS", asField);

@@ -17,17 +17,6 @@ import {
 export interface Schema extends Included<typeof Enumerable>, Iterable<Field> {}
 
 export class Schema {
-  static build(block: (this: SchemaDefinition) => unknown): Schema {
-    const definition = new SchemaDefinition();
-    try {
-      block.call(definition);
-    } catch (e) {
-      if (!(e instanceof ArgumentError)) throw e;
-      throw new CommandError(e.message);
-    }
-    return new this(definition.fields);
-  }
-
   readonly fields: Field[];
 
   constructor(fields: Field[] = []) {
@@ -46,6 +35,17 @@ export class Schema {
 
   toArgs(): unknown[] {
     return ["SCHEMA", ...this.fields.flatMap((field) => field.toArgs())];
+  }
+
+  static build(block: (this: SchemaDefinition) => unknown): Schema {
+    const definition = new SchemaDefinition();
+    try {
+      block.call(definition);
+    } catch (e) {
+      if (!(e instanceof ArgumentError)) throw e;
+      throw new CommandError(e.message);
+    }
+    return new this(definition.fields);
   }
 }
 

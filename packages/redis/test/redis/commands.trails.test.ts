@@ -6,6 +6,7 @@ import {
   Subscription,
 } from "@blazetrails/redis";
 import { ParseError } from "@blazetrails/redis/keyspace-notifications.js";
+import { Reducers } from "@blazetrails/redis/commands/modules/search/aggregation.js";
 import { ResultParser } from "@blazetrails/redis/commands/modules/search/result.js";
 import * as Channels from "@blazetrails/redis/keyspace-notifications/channels.js";
 import { Manager } from "@blazetrails/redis/keyspace-notifications/manager.js";
@@ -537,5 +538,11 @@ describe("ResultParser", () => {
       ["__proto__", "a"],
       ["b", "c"],
     ]);
+  });
+});
+
+describe("Reducers", () => {
+  it("raises on an unknown keyword", () => {
+    expect(() => Reducers.sum("@price", { alias: "total" } as object)).toThrow(ArgumentError);
   });
 });

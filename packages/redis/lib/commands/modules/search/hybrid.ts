@@ -134,6 +134,28 @@ export const CombinationMethods = Object.freeze({ RRF: "RRF", LINEAR: "LINEAR" }
 export const VectorSearchMethods = Object.freeze({ KNN: "KNN", RANGE: "RANGE" } as const);
 
 export class CombineResultsMethod {
+  /** @internal */
+  private _method: string;
+  /** @internal */
+  private _kwargs: Record<string, unknown>;
+
+  constructor(method: string, kwargs: Record<string, unknown> = {}) {
+    this._method = method;
+    this._kwargs = kwargs;
+  }
+
+  args(): unknown[] {
+    const result: unknown[] = [
+      "COMBINE",
+      this._method,
+      String(Object.keys(this._kwargs).length * 2),
+    ];
+    for (const [key, value] of Object.entries(this._kwargs)) {
+      result.push(key.replace(/([a-z\d])([A-Z])/g, "$1_$2").toUpperCase(), rbObjAsString(value));
+    }
+    return result;
+  }
+
   /** @inventedArm rbGetKwargs — PERMANENT */
   static rrf({
     window = null,
@@ -158,28 +180,6 @@ export class CombineResultsMethod {
     if (alpha != null) kwargs.alpha = alpha;
     if (beta != null) kwargs.beta = beta;
     return new this(CombinationMethods.LINEAR, kwargs);
-  }
-
-  /** @internal */
-  private _method: string;
-  /** @internal */
-  private _kwargs: Record<string, unknown>;
-
-  constructor(method: string, kwargs: Record<string, unknown> = {}) {
-    this._method = method;
-    this._kwargs = kwargs;
-  }
-
-  args(): unknown[] {
-    const result: unknown[] = [
-      "COMBINE",
-      this._method,
-      String(Object.keys(this._kwargs).length * 2),
-    ];
-    for (const [key, value] of Object.entries(this._kwargs)) {
-      result.push(key.replace(/([a-z\d])([A-Z])/g, "$1_$2").toUpperCase(), rbObjAsString(value));
-    }
-    return result;
   }
 }
 
