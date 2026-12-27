@@ -45,6 +45,7 @@ pnpm trails-parity --level models  # one level's files and items
 pnpm trails-parity --surface api --missing   # one surface, listing what is missing
 pnpm trails-parity --readiness     # also, the Rails APIs the app calls that trails lacks
 pnpm trails-parity plan            # the order to port the models in
+pnpm trails-parity plan gems       # which unported gem to port next
 pnpm trails parity --json          # the same tool, as a trails command
 ```
 
@@ -139,6 +140,30 @@ names no model, so it orders nothing.
 Under each model are the files `scaffold` would write for it, and each unported Rails API
 it calls, as `--readiness` finds them. `plan` writes no file and no method body: run
 `scaffold`, then port the bodies in this order.
+
+## Gem order
+
+`plan gems` prints the order to port the app's `no port` and `partial` gems in. A gem comes
+after the unported gems that `Gemfile.lock` says it needs; otherwise the one with the most
+call sites in `app/`, `config/` and `lib/` comes first. A gem
+the `Gemfile` does not name is ranked too, as `transitive`, where the app or a ranked gem uses it.
+Gems that need each other are one
+step, marked `port together`. Under each gem are the unported gems it needs and its call
+sites by level. Those under `test/` are only counted, and do not change the order. A gem that
+nothing in `app/`, `config/` or `lib/` refers to, and that no ranked gem needs, is listed as
+`possibly unused`: a gem that is only named in `config/*.yml` or a `Gemfile` is one of these.
+
+A call site is a line that names a constant the gem defines, calls on `self` a method one of
+its modules defines and that neither the app nor Rails has, or sets `config.<gem>`. A constant
+that a covered gem defines too is not counted. Files that `exclude` or `disabled` names are
+not read, and excluded gems are left out.
+
+A gem's size is the `.rb` files under its `lib/` and `app/`, without templates, and their
+`def`s; `native extension` means that some of it is not Ruby. Its source is the installed gem,
+found where RubyGems, Bundler or `vendor/bundle` puts it, or by its path. `--fetch` downloads the missing
+ones that come from a gem server, at their locked version, into the directory of the
+[cache](#cache); they are read, never run. Without its source, a gem has no size, and only a constant
+spelled like its name counts.
 
 ## Controllers
 

@@ -1,0 +1,148 @@
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { planGems, readGemOrder } from "../lib/gem-order.js";
+import { resolveLevels, type LevelsConfig } from "../lib/levels.js";
+import type { App } from "../lib/load-config.js";
+
+const CAMPFIRE = path.join(import.meta.dirname, "../../../vendor/campfire/v1.5.13");
+const PROBE = 'require "prism"; exit((RUBY_VERSION.split(".").map(&:to_i) <=> [3, 3]) >= 0)';
+const hasRuby = spawnSync("ruby", ["-e", PROBE]).status === 0;
+
+const LOCK = `PATH
+  remote: engines/billing
+  specs:
+    billing (0.1.0)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+    acme (1.0.0)
+      acme-core
+      rack
+    acme-core (1.1.0)
+      acme-util
+    acme-util (1.2.0-x86_64-linux)
+      acme-core
+    ghost-kit (3.0.0)
+    idle (4.0.0)
+      idle-core
+    idle-core (4.1.0)
+    rack (3.1.0)
+    skipped (5.0.0)
+
+DEPENDENCIES
+  acme
+  billing!
+  ghost-kit
+  idle
+  rack
+  skipped
+`;
+
+const GEMS = "rails/vendor/bundle/ruby/3.3.0/gems";
+
+const FILES = {
+  "rails.json": JSON.stringify({ version: "v1", entities: { "ActiveRecord::Base": {} } }),
+  "rails/Gemfile.lock": LOCK,
+  [`${GEMS}/acme-1.0.0/lib/acme.rb`]:
+    "module Acme\n  class Client; def get = 1; end\n  module Model; def acts_as_acme = 1; def title = 1; end\nend\nmodule Rack; end\nmodule ActiveRecord; end\nclass String; end",
+  [`${GEMS}/acme-1.0.0/lib/generators/templates/a.rb`]: "class Post; end",
+  [`${GEMS}/acme-core-1.1.0/lib/acme/core.rb`]: "module Acme; module Core; Pair = 1; end; end",
+  [`${GEMS}/acme-util-1.2.0-x86_64-linux/lib/acme/util.rb`]: "module Acme::Util; end",
+  [`${GEMS}/acme-util-1.2.0-x86_64-linux/lib/acme/util.so`]: "",
+  [`${GEMS}/idle-4.0.0/lib/idle.rb`]: "module Idle; end",
+  "rails/engines/billing/billing.gemspec": "",
+  "rails/engines/billing/app/models/billing/plan.rb": "class Billing::Plan; end",
+  "rails/app/models/post.rb": [
+    "class Post < Acme::Client",
+    "  acts_as_acme",
+    "  def a(b) = b.is_a?(Acme::Native) ? Acme::Core::Pair : String",
+    "  def c = Rack::Utils.escape(ActiveRecord)",
+    "  def d = Ghost::Kit.new(Billing::Plan, Billing::Plan)",
+    "end",
+  ].join("\n"),
+  "rails/app/models/shop.rb":
+    "module Shop\n  module Billing; class Plan; end; end\n  def e = Billing::Plan\nend",
+  "rails/app/views/posts/show.html.erb": "<%= title %>\n<% acts_as_acme :a %>",
+  "rails/config/initializers/acme.rb": "Rails.application.config.acme.key = 1",
+  "rails/test/models/post_test.rb": "Idle.stop",
+};
+
+async function withApp(config: LevelsConfig, body: (app: App) => Promise<void>): Promise<void> {
+  const dir = await mkdtemp(path.join(tmpdir(), "gem-order-"));
+  try {
+    for (const [file, source] of Object.entries(FILES)) {
+      await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
+      await writeFile(path.join(dir, file), source);
+    }
+    const roots = { rubyRoot: `${dir}/rails`, tsRoot: `${dir}/port` };
+    const levels = resolveLevels(config);
+    await body({ name: "app", ...roots, levels, manifest: `${dir}/rails.json` });
+  } finally {
+    await rm(dir, { recursive: true });
+  }
+}
+
+describe.runIf(hasRuby)("plan gems", () => {
+  afterEach(() => void vi.restoreAllMocks());
+
+  it("orders the unported gems by what they need, then by call sites", async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
+    const exclude = [{ gem: "skipped", reason: "internal" }];
+    await withApp({ gems: { exclude } }, async (app) => {
+      expect(await planGems(app, [])).toBe(0);
+      expect(lines).toEqual([
+        "app gem order: 5 gems in 4 steps, 1 possibly unused",
+        "   1. acme-core, acme-util: port together",
+        "        acme-core 1.1.0 (no port): transitive, 1 call sites, 1 Ruby files, 0 defs",
+        "          needs acme-util",
+        "          models 1: app/models/post.rb:3",
+        "        acme-util 1.2.0 (no port): transitive, 0 call sites, 1 Ruby files, 0 defs, native extension",
+        "          needs acme-core",
+        "   2. acme 1.0.0 (no port): 5 call sites, 1 Ruby files, 3 defs",
+        "          needs acme-core",
+        "          models 3: app/models/post.rb:1, app/models/post.rb:2, app/models/post.rb:3",
+        "          views 1: app/views/posts/show.html.erb:2",
+        "          config 1: config/initializers/acme.rb:1",
+        "   3. billing 0.1.0 (no port): 1 call sites, 1 Ruby files, 0 defs",
+        "          models 1: app/models/post.rb:5",
+        "   4. ghost-kit 3.0.0 (no port): 1 call sites, source not found",
+        "          models 1: app/models/post.rb:5",
+        "  possibly unused:",
+        "      idle 4.0.0 (no port): 0 call sites, 1 Ruby files, 0 defs",
+        "          needs idle-core",
+        "          tests 1",
+        "  source not found: install the bundle, or pass --fetch to download the gems",
+      ]);
+      await expect(planGems(app, ["--all"])).rejects.toThrow("unknown argument --all");
+      const unset = { ...app, manifest: undefined };
+      await expect(planGems(unset, [])).rejects.toThrow("no Rails manifest");
+    });
+  });
+
+  it("leaves out the files and gems the config excludes", async () => {
+    const models = { exclude: [{ path: "app/models/**", reason: "later" }] };
+    const exclude = [{ path: "Gemfile.lock", item: "acme", reason: "internal" }];
+    await withApp({ models, gems: { exclude } }, async (app) => {
+      const { steps, unused } = await readGemOrder(app);
+      expect(steps).toEqual([]);
+      expect(unused.map((row) => row.gem)).toEqual(["billing", "ghost-kit", "idle", "skipped"]);
+    });
+    await withApp({ gems: { disabled: { reason: "later" } } }, async (app) => {
+      await expect(readGemOrder(app)).rejects.toThrow("the gems level is disabled");
+    });
+  });
+
+  it.runIf(existsSync(CAMPFIRE))("finds kredis unused in Campfire", async () => {
+    await withApp({}, async (app) => {
+      const { steps, unused } = await readGemOrder({ ...app, rubyRoot: CAMPFIRE });
+      expect(steps).toEqual([]);
+      expect(unused).toMatchObject([{ gem: "kredis", count: 0, status: "no port" }]);
+    });
+  });
+});

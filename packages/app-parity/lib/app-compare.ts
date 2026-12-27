@@ -438,7 +438,7 @@ export async function readCalls(
   return [await read<CallFile>("calls", byFile), { columns, routes, inflector }];
 }
 
-async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {
+export async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {
   const [out, err, status] = await Open3.capture3(ruby, "-e", `${RUBY_CHECK}; ${script}`, ...args, {
     stdinData,
   }).catch((error: Error) => {

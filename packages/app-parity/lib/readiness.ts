@@ -52,6 +52,7 @@ interface Call {
   side: "instance" | "class" | "block";
   receiver: Receiver | null;
   core: boolean;
+  bare: boolean;
   on: string[];
 }
 
@@ -61,6 +62,7 @@ export interface CallFile {
   entities: Record<string, AppEntity>;
   calls: Call[];
   returns: Return[];
+  constants: { name: string; line: number; owner: string }[];
 }
 
 export interface Names {

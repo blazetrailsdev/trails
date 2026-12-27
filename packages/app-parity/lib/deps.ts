@@ -15,6 +15,9 @@ export type GemStatus = (typeof STATUSES)[number];
 export interface LockedGem {
   version: string | null;
   requires: string[];
+  type: string;
+  remotes: string[];
+  revision?: string;
 }
 
 export interface Lockfile {
@@ -56,6 +59,7 @@ export interface GemResult {
 }
 
 const SPEC = /^ {4}(\S+) \(([^)]*)\)$/;
+const ORIGIN = /^ {2}(remote|revision): (\S.*)$/;
 const REQUIREMENT = /^ {6}(\S+)/;
 const DEPENDENCY = /^ {2}([^\s!]+)/;
 
@@ -63,19 +67,28 @@ export function parseLockfile(text: string): Lockfile {
   const gems = new Map<string, LockedGem>();
   const direct = new Set<string>();
   let section = "";
+  let remotes: string[] = [];
+  let revision: string | undefined;
   let gem: LockedGem | undefined;
   for (const line of text.split(/\r?\n/)) {
     if (/^\S/.test(line)) {
       section = line;
-      gem = undefined;
+      remotes = [];
+      gem = revision = undefined;
     } else if (section === "DEPENDENCIES") {
       const name = DEPENDENCY.exec(line)?.[1];
       if (name !== undefined) direct.add(name);
     } else if (["GEM", "GIT", "PATH"].includes(section)) {
       const [, name, version] = SPEC.exec(line) ?? [];
+      const [, origin, value] = ORIGIN.exec(line) ?? [];
+      if (origin === "remote") remotes.push(value);
+      else if (origin === "revision") revision = value;
       const requirement = REQUIREMENT.exec(line)?.[1];
       if (name !== undefined) {
-        gem = gems.get(name) ?? { version: version.split("-")[0], requires: [] };
+        gem = gems.get(name) ?? {
+          ...{ version: version.split("-")[0], requires: [], type: section, remotes },
+          ...(revision !== undefined && { revision }),
+        };
         gems.set(name, gem);
       } else if (requirement !== undefined && gem && !gem.requires.includes(requirement)) {
         gem.requires.push(requirement);
