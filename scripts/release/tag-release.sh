@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Tags GITHUB_SHA with packages/trails' version and dispatches its release,
-# unless the version is tagged already. Either way it outputs the version, so
-# release-tag.yml's bump job looks for packages that landed after the tag.
 set -euo pipefail
 
 version=$(jq -r .version packages/trails/package.json)

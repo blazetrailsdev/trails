@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Waits until npm has a first real version of every package in <tarballs>, and
-# fails naming the ones it does not, before anything is published.
-# It asks for one version at a time: after a first publish the packument, and
-# so `npm view`, answers 404 for minutes, and a staged publish awaiting
-# approval answers `latest` with the placeholder 0.0.0-stage.
-# Usage: scripts/release/bootstrapped-check.sh <tarballs>
 set -euo pipefail
 
 cd "${1:?usage: bootstrapped-check.sh <tarballs>}"

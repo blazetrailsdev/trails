@@ -4,7 +4,6 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-/** A package with no `dist` and `tsx` as a dependency ships TypeScript source, and its bin loads it so. */
 function loader(dir, manifest) {
   const shipsSource = !existsSync(path.join(dir, "dist")) && manifest.dependencies?.tsx;
   if (!shipsSource) return [];
@@ -14,7 +13,9 @@ function loader(dir, manifest) {
 
 /**
  * Imports each package installed under `scope` in a process of its own, so one
- * cannot supply what another forgot to import, and answers the failures.
+ * cannot supply what another forgot to import, and answers the failures. A
+ * package with no `dist` that depends on `tsx` ships TypeScript source and
+ * loads through it, as its bin does.
  */
 export function loadFailures(scope) {
   const failures = [];

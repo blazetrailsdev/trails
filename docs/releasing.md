@@ -97,7 +97,9 @@ Up to `0.1.0-alpha0.19` an rc was named `<version>-rc.g<sha7>`, which npm ranks
 **above** `<version>` and above every later alpha: `19-rc` is not a number, and
 semver sorts a non-number above any number. Those stay on npm, so
 `~0.1.0-alpha0.19` installs one. `RC` sorts below `alpha`, because semver
-compares in ASCII order, so no range over the alphas picks a new one. A
+compares in ASCII order, so no range over the alphas picks a new one. It
+has no second `-`, which `Gem::Version`, through which the generators read the
+version, rewrites to `.pre.`. A
 prerelease trailties writes every `@blazetrails` package into a generated app at
 its own exact version (`trailsVersionSpecifier`), so the app is whole whatever
 is on npm.
@@ -123,7 +125,8 @@ After the publish, three jobs run in this order:
    and `tsx` as a dependency) loads through its own `tsx`, as its bin does; any
    other package that exports a `.ts` file fails. The check also fails if the
    app holds a `@blazetrails` package at another version, or an install step of
-   `trails new` aborted (`generated-app-check.sh`). A failed check leaves
+   `trails new` aborted, which as in Rails does not change its exit status
+   (`generated-app-check.sh`). A failed check leaves
    `latest` where it was; the next release whose check passes moves it, or an
    owner runs `npm dist-tag add <pkg>@<version> latest` for each package.
 2. **Point latest at the alpha** runs `npm dist-tag add <pkg>@<version> latest`

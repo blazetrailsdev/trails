@@ -6,10 +6,6 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SPREAD = Array.from({ length: 9 }, (_, i) => `packages-${i + 1}`);
-/**
- * ESLint keeps every TypeScript project it opens until it exits, so a package
- * costs heap for its project as well as for its own source.
- */
 const PROJECT_WEIGHT = 1_000_000;
 
 export const LINT_ALL_SHARDS = [...SPREAD, "rest"];
@@ -33,7 +29,11 @@ function weights(root) {
   return weights;
 }
 
-/** Heaviest first, each path to the lightest shard so far; `rest` lints what is outside them. */
+/**
+ * Heaviest first, each path to the lightest shard so far; `rest` lints what is
+ * outside them. ESLint keeps every TypeScript project it opens until it exits,
+ * so a package weighs its project as well as its source.
+ */
 export function lintShardPaths(root = ROOT) {
   const shards = SPREAD.map((name) => ({ name, weight: 0, paths: [] }));
   const heaviestFirst = [...weights(root)].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1));

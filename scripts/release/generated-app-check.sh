@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Checks an app `trails new` generated: every @blazetrails package it installed
-# is at <version>, and no install step in <log> aborted. As in Rails, a step's
-# failure does not change the exit status of `trails new`.
-# Usage: scripts/release/generated-app-check.sh <version> <app> <log>
 set -euo pipefail
 
 version=${1:?usage: generated-app-check.sh <version> <app> <log>}
