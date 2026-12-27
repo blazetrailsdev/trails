@@ -156,7 +156,7 @@ security question and answer.
   `ApplicationController#isValidCaptcha` takes it out, so that it counts once. A program can solve
   it: a real app needs a stronger one.
 - **Security answers are stored in plain text** by devise-security, so anyone who can read the
-  database can read them. `filterParameters` keeps them, and the codes, out of the log.
+  database can read them. `filterParameters` hides them, and the codes, in logged requests.
 - **A code lasts for 5 attempts.** The fifth is not checked, even if it is right: it replaces the
   code. The form counts the wrong ones, and its "Show me the code" button shows the code that works
   now. Production draws neither button, as an admin would pass the code on.
@@ -193,7 +193,7 @@ holds only the settings that differ from the defaults, so it is much shorter tha
 | `validateOnInvite`                   | An address that is not one is refused instead of mailed                                    |
 | `resendInvitation`                   | Inviting an invited address again is refused, since the page has its own resend            |
 | `createResourceOnInvitation`         | Saves the teammate with the invitation, so that the page can list who was invited          |
-| `scopedViews`                        | Members have views of their own, without a password field                                  |
+| `scopedViews`                        | Members and admins have views of their own                                                 |
 | `signOutAllScopes`                   | Signing out of one account type leaves the others signed in                                |
 | `responder.errorStatus`              | A form with errors answers 422, not 200                                                    |
 | `responder.redirectStatus`           | A redirect after a `PUT` or `DELETE` answers 303, so that it is followed with a `GET`      |
