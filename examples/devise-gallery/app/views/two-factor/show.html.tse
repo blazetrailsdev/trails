@@ -109,6 +109,7 @@
     <li><%= linkToSource("app/controllers/two-factor-controller.ts") %></li>
     <li><%= linkToSource("app/controllers/two-factor-users/sessions-controller.ts") %></li>
     <li><%= linkToSource("app/views/two-factor-users/sessions/new.html.tse") %></li>
+    <li><%= linkToSource("app/controllers/users/unlocks-controller.ts") %></li>
     <li><%= linkToSource("app/helpers/two-factor-helper.ts") %></li>
     <li><%= linkToSource("config/initializers/devise.ts") %></li>
     <li><%= linkToSource("config/example-encryption-keys.ts") %></li>
