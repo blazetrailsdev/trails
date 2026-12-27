@@ -6,6 +6,7 @@ import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { StateMachines, type MachineClass } from "@blazetrails/state-machines/namespaces";
 import { Renderer, type DrawMachineOptions } from "./graphviz/renderer.js";
+import "./tasks/trailtie.js";
 
 export const Graphviz = {
   name: "StateMachines::Graphviz",

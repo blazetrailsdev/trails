@@ -1,6 +1,16 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "outDir": "dist-test", "types": ["node"], "rootDir": "." },
+  "compilerOptions": {
+    "outDir": "dist-test",
+    "rootDir": "."
+  },
   "include": ["test"],
-  "references": [{ "path": "./tsconfig.json" }, { "path": "../vitest-matchers" }]
+  "references": [
+    {
+      "path": "./tsconfig.json"
+    },
+    {
+      "path": "../vitest-matchers"
+    }
+  ]
 }

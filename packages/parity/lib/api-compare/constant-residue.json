@@ -2290,10 +2290,13 @@
     }
   },
   "state-machines-graphviz": {
-    "rows": 3,
+    "rows": 4,
     "excluded": ["graphviz/graph-viz.ts::GraphViz"],
     "unwalked": [],
-    "residue": { "graphviz/graph.ts::Graph": "StateMachines::Graph" }
+    "residue": {
+      "graphviz/graph.ts::Graph": "StateMachines::Graph",
+      "tasks/trailtie.ts::Trailtie": "StateMachines::Trailtie"
+    }
   },
   "stimulus": {
     "rows": 1,

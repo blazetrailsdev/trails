@@ -56,6 +56,15 @@ describe("GraphvizDrawTest", () => {
     ).toBeTruthy();
   });
 
+  it("requiring the draw task leaves the global renderer alone", async () => {
+    expect(
+      await leavesRendererAlone(
+        () => import("@blazetrails/state-machines-graphviz/tasks/state-machines"),
+      ),
+      "loading the draw task changed Machine.renderer",
+    ).toBeTruthy();
+  });
+
   it("draw needs a class", async () => {
     await expect(Graphviz.draw(" , ", { path: dir })).rejects.toThrow(ArgumentError);
   });

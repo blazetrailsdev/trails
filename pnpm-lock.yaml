@@ -4303,6 +4303,12 @@ importers:
         specifier: 3.0.14
         version: 3.0.14
     devDependencies:
+      '@blazetrails/rake':
+        specifier: workspace:*
+        version: link:../rake
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers

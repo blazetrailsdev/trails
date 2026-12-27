@@ -2154,7 +2154,8 @@ describe("CI runs every tooling test suite", () => {
         "packages/flipper packages/inertia " +
         "packages/jbuilder packages/letter-opener packages/lograge packages/omniauth packages/omniauth-auth0 packages/omniauth-entra-id packages/omniauth-facebook packages/omniauth-github packages/omniauth-gitlab packages/omniauth-google-oauth2 packages/omniauth-oauth2 " +
         "packages/omniauth-openid packages/omniauth-rails-csrf-protection packages/pundit " +
-        "packages/responders packages/stimulus packages/trails-i18n packages/vite-assets " +
+        "packages/responders packages/state-machines-graphviz packages/stimulus " +
+        "packages/trails-i18n packages/vite-assets " +
         "packages/vite-plugin-trails packages/vite-trails";
       expect((await runGate("packages/trailties/lib/a.ts")).unit_packages).toBe(trailties);
       expect((await runGate("packages/zeitwerk/lib/a.ts")).unit_packages).toBe(
