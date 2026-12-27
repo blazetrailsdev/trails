@@ -60,10 +60,10 @@ describe("a relation built before its model's schema loads", () => {
     expect(cold.or(warm).toSql()).toBe(warm.toSql());
   });
 
-  it("memoizes a value once the schema loads", async () => {
+  it("memoizes a value before the load, and again after it", async () => {
     const cold = bindOf(Post.where({ author_id: "1" }));
-    void cold.valueForDatabase;
-    expect(Object.hasOwn(cold, "__valueForDatabase")).toBe(false);
+    expect(cold.value()).toBe("1");
+    expect(cold.valueForDatabase).toBe("1");
     await Post.loadSchema();
     expect(cold.valueForDatabase).toBe(1);
     expect(Object.hasOwn(cold, "__valueForDatabase")).toBe(true);

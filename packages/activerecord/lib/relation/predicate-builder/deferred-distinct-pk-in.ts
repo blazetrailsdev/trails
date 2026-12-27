@@ -92,8 +92,15 @@ export function deferUntilSchemaLoads<V, T extends object>(
   if (!isCold()) return build(value);
 
   if (!(value instanceof Substitute) && !Object.isFrozen(value)) value = deepDup(value);
-  let loaded: T | null = null;
-  const built = (): T => loaded ?? (isCold() ? build(value) : (loaded = build(value)));
+  let node = build(value);
+  let cold = true;
+  const built = (): T => {
+    if (cold && !isCold()) {
+      cold = false;
+      node = build(value);
+    }
+    return node;
+  };
 
   return new Proxy({} as T, {
     get: (_, name) => Reflect.get(built(), name),
