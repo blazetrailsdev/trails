@@ -15,7 +15,7 @@ describe.runIf(process.env.REDIS_URL)("TestHimport", () => {
 
   beforeEach((context) => t.setup(context));
   afterEach(async () => {
-    for (const redis of opened.splice(0)) redis.close();
+    for (const redis of opened.splice(0)) await redis.close();
     await t.teardown();
   });
 
@@ -62,7 +62,7 @@ describe.runIf(process.env.REDIS_URL)("TestHimport", () => {
       await r().himportPrepare("fs", ["f1", "f2"]);
       await r().himportSet("k1", "fs", ["1", "2"]);
 
-      r().disconnectBang();
+      await r().disconnectBang();
 
       expect(await r().himportSet("k2", "fs", ["3", "4"])).toBe("OK");
       expect(await r().hgetall("k2")).toEqual({ f1: "3", f2: "4" });
@@ -83,7 +83,7 @@ describe.runIf(process.env.REDIS_URL)("TestHimport", () => {
     t.targetVersion("8.9", async () => {
       const redis = track(t._newClient({ himportAutoPrepare: false }));
       await redis.himportPrepare("fs", ["f1"]);
-      redis.disconnectBang();
+      await redis.disconnectBang();
 
       const error = await assertRaises(() => redis.himportSet("k1", "fs", ["v"]));
       expect(error.message).toMatch(/no such fieldset/);
@@ -103,7 +103,7 @@ describe.runIf(process.env.REDIS_URL)("TestHimport", () => {
       await r().himportPrepare("fs", ["f1", "f2"]);
       await r().himportPrepare("fs", ["f1", "f2", "f3"]);
 
-      r().disconnectBang();
+      await r().disconnectBang();
 
       expect(await r().himportSet("k1", "fs", ["1", "2", "3"])).toBe("OK");
       expect(await r().hgetall("k1")).toEqual({ f1: "1", f2: "2", f3: "3" });
@@ -131,7 +131,7 @@ describe.runIf(process.env.REDIS_URL)("TestHimport", () => {
       const copy = track(redis.dup());
 
       await copy.himportPrepare("fs", ["f1"]);
-      copy.disconnectBang();
+      await copy.disconnectBang();
 
       const error = await assertRaises(() => copy.himportSet("k1", "fs", ["v"]));
       expect(error.message).toMatch(/no such fieldset/);

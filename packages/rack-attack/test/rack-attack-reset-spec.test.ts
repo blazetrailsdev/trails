@@ -26,7 +26,7 @@ describe("Rack::Attack.reset!", () => {
       expect(await redis.get("key")).toEqual("value");
       expect(await redis.get(`${prefix}::key`)).toBeNull();
     } finally {
-      redis.close();
+      await redis.close();
     }
   });
 

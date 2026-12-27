@@ -175,7 +175,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedTransactions", () => {
 
     const redis = new Redis(OPTIONS);
     await redis.set("{qux}foo", 2);
-    redis.close();
+    await redis.close();
     const result = await r().watch(
       "{qux}foo",
       block(() =>
@@ -201,7 +201,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedTransactions", () => {
 
     const redis = new Redis(OPTIONS);
     await redis.set("{qux}foo", 2);
-    redis.close();
+    await redis.close();
     const result = await r().watch(
       "{qux}foo",
       block(() =>
@@ -290,7 +290,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedTransactions", () => {
 
       const other = new Redis({ ...OPTIONS, db: otherDb });
       await other.set(otherTag, 2);
-      other.close();
+      await other.close();
       const result = await redis.watch(
         otherTag,
         block(() =>
@@ -305,7 +305,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedTransactions", () => {
       if (otherDb != null) {
         const other = new Redis({ ...OPTIONS, db: otherDb });
         await other.del(otherTag!);
-        other.close();
+        await other.close();
       }
       await redis.close();
     }

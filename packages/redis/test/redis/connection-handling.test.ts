@@ -67,7 +67,7 @@ describe.runIf(process.env.REDIS_URL)("TestConnectionHandling", () => {
 
       await redis.ping();
 
-      redis.close();
+      await redis.close();
 
       expect(quit).toBe(1);
 
@@ -94,7 +94,7 @@ describe.runIf(process.env.REDIS_URL)("TestConnectionHandling", () => {
 
       await redis.ping();
 
-      redis.disconnectBang();
+      await redis.disconnectBang();
 
       expect(quit).toBe(1);
 

@@ -29,7 +29,7 @@ describe("TestKeyspaceNotificationsManager", () => {
   beforeEach(async (context) => {
     await t.setup(context);
     r = t.r;
-    const flags = (await r.sendCommand(["config", "get", "notify-keyspace-events"])) as unknown;
+    const flags = await r.sendCommand(["config", "get", "notify-keyspace-events"]);
     originalFlags = Array.isArray(flags)
       ? String(flags[1] ?? "")
       : String((flags as Record<string, string>)["notify-keyspace-events"] ?? "");
@@ -568,7 +568,7 @@ describe("TestKeyspaceNotificationsManager", () => {
         await manager.close();
 
         expect(await manager.isClosed()).toBeTruthy();
-        restricted.close();
+        await restricted.close();
       }
     } finally {
       await r.sendCommand(["acl", "DELUSER", "kn_limited9"]);
@@ -606,7 +606,7 @@ describe("TestKeyspaceNotificationsManager", () => {
     const client = new SubscribedClient(
       fake as unknown as ConstructorParameters<typeof SubscribedClient>[0],
     );
-    client.close();
+    await client.close();
 
     await expect(client.callV(["punsubscribe"])).rejects.toThrow(SubscriptionError);
   });
@@ -1362,7 +1362,7 @@ describe("TestKeyspaceNotificationsManager", () => {
       expect(elapsed, "subscribe waited out a transport-level retry ladder").toBeLessThan(4);
       await waitUntil(() => !manager._thread!.isAlive(), { timeout: 2 });
     } finally {
-      source.close();
+      await source.close();
     }
   });
 

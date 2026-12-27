@@ -14,7 +14,7 @@ describe.runIf(REDIS_URL)("Plain redis as a cache backend", () => {
   afterEach(async () => {
     const redis = (await Attack.cache()).store as unknown as Redis;
     await redis.flushdb();
-    redis.close();
+    await redis.close();
   });
 
   itWorksForCacheBackedFeatures({

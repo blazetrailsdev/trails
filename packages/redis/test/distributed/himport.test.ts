@@ -100,7 +100,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedHimport", () => {
       expect(await r().himportSet(keyA, "fs", ["a"])).toBe("OK");
       expect(await r().himportSet(keyB, "fs", ["b"])).toBe("OK");
 
-      r().nodeFor(keyB).disconnectBang();
+      await r().nodeFor(keyB).disconnectBang();
       expect(await r().himportSet(keyB, "fs", ["b2"])).toBe("OK");
     }));
 
@@ -138,7 +138,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedHimport", () => {
       const [keyA] = keysOnDistinctNodes();
       await r().himportPrepare("fs", ["f1"]);
 
-      r().nodeFor(keyA).disconnectBang();
+      await r().nodeFor(keyA).disconnectBang();
 
       expect(await r().himportSet(keyA, "fs", ["v"])).toBe("OK");
     }));

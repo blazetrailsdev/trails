@@ -115,68 +115,6 @@ export const Hashes = {
     return this.sendCommand(["hgetdel", key, "FIELDS", fields.length, ...fields]);
   },
 
-  hexists(this: CommandHost, key: Key, field: unknown): Promise<boolean> {
-    return this.sendCommand(["hexists", key, field], TopLevel.Redis!.Commands.Boolify);
-  },
-
-  hincrby(this: CommandHost, key: Key, field: unknown, increment: unknown): Promise<number> {
-    return this.sendCommand(["hincrby", key, field, kernelInteger(increment)]);
-  },
-
-  hincrbyfloat(this: CommandHost, key: Key, field: unknown, increment: unknown): Promise<number> {
-    return this.sendCommand(
-      ["hincrbyfloat", key, field, kernelFloat(increment)],
-      TopLevel.Redis!.Commands.Floatify,
-    );
-  },
-
-  hkeys(this: CommandHost, key: Key): Promise<string[]> {
-    return this.sendCommand(["hkeys", key]);
-  },
-
-  hvals(this: CommandHost, key: Key): Promise<string[]> {
-    return this.sendCommand(["hvals", key]);
-  },
-
-  hgetall(this: CommandHost, key: Key): Promise<Record<string, string>> {
-    return this.sendCommand(["hgetall", key], TopLevel.Redis!.Commands.Hashify);
-  },
-
-  hscan(
-    this: CommandHost,
-    key: Key,
-    cursor: unknown,
-    options: ScanOptions = {},
-  ): Promise<[string, unknown[]]> {
-    return Keys._scan.call(this, "hscan", cursor, [key], options, (reply) => {
-      if (options.novalues) {
-        return reply;
-      } else {
-        const [next, values] = reply as [string, unknown[]];
-        return [next, [...eachSlice(values, 2)]];
-      }
-    });
-  },
-
-  hscanEach(
-    this: HashesHost,
-    key: Key,
-    options: ScanOptions = {},
-    block: ((value: unknown) => unknown) | null = null,
-  ): Promise<void> | Enumerator {
-    if (!block) return toEnum(this, "hscanEach", key, options);
-
-    return (async () => {
-      let cursor: unknown = 0;
-      for (;;) {
-        let values: unknown[];
-        [cursor, values] = await this.hscan(key, cursor, options);
-        for (const value of values) await block(value);
-        if (cursor === "0") break;
-      }
-    })();
-  },
-
   /** @inventedArm rbGetKwargs — PERMANENT */
   hgetex(this: CommandHost, key: Key, ...fieldsAndOptions: unknown[]): Promise<unknown[]> {
     const {
@@ -238,6 +176,68 @@ export const Hashes = {
     args.push("FIELDS", Math.floor(attrs.length / 2), ...attrs);
 
     return this.sendCommand(args);
+  },
+
+  hexists(this: CommandHost, key: Key, field: unknown): Promise<boolean> {
+    return this.sendCommand(["hexists", key, field], TopLevel.Redis!.Commands.Boolify);
+  },
+
+  hincrby(this: CommandHost, key: Key, field: unknown, increment: unknown): Promise<number> {
+    return this.sendCommand(["hincrby", key, field, kernelInteger(increment)]);
+  },
+
+  hincrbyfloat(this: CommandHost, key: Key, field: unknown, increment: unknown): Promise<number> {
+    return this.sendCommand(
+      ["hincrbyfloat", key, field, kernelFloat(increment)],
+      TopLevel.Redis!.Commands.Floatify,
+    );
+  },
+
+  hkeys(this: CommandHost, key: Key): Promise<string[]> {
+    return this.sendCommand(["hkeys", key]);
+  },
+
+  hvals(this: CommandHost, key: Key): Promise<string[]> {
+    return this.sendCommand(["hvals", key]);
+  },
+
+  hgetall(this: CommandHost, key: Key): Promise<Record<string, string>> {
+    return this.sendCommand(["hgetall", key], TopLevel.Redis!.Commands.Hashify);
+  },
+
+  hscan(
+    this: CommandHost,
+    key: Key,
+    cursor: unknown,
+    options: ScanOptions = {},
+  ): Promise<[string, unknown[]]> {
+    return Keys._scan.call(this, "hscan", cursor, [key], options, (reply) => {
+      if (options.novalues) {
+        return reply;
+      } else {
+        const [next, values] = reply as [string, unknown[]];
+        return [next, [...eachSlice(values, 2)]];
+      }
+    });
+  },
+
+  hscanEach(
+    this: HashesHost,
+    key: Key,
+    options: ScanOptions = {},
+    block: ((value: unknown) => unknown) | null = null,
+  ): Promise<void> | Enumerator {
+    if (!block) return toEnum(this, "hscanEach", key, options);
+
+    return (async () => {
+      let cursor: unknown = 0;
+      for (;;) {
+        let values: unknown[];
+        [cursor, values] = await this.hscan(key, cursor, options);
+        for (const value of values) await block(value);
+        if (cursor === "0") break;
+      }
+    })();
   },
 
   /** @inventedArm rbGetKwargs — PERMANENT */

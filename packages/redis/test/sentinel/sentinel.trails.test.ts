@@ -71,7 +71,7 @@ describe.runIf(process.env.REDIS_URL)("SentinelConfig", () => {
       expect(redis._client.config.isResolved()).toBe(false);
       expect(redis.inspect()).toContain(`redis://127.0.0.1:${masterPort}`);
       expect(redis.connection.port).toBe(masterPort);
-      redis.close();
+      await redis.close();
     });
   });
 

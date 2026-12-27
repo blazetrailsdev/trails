@@ -34,8 +34,8 @@ interface RedisAdapterTestHost extends CommonSubscriptionAdapterTestHost {
 function redisAdapterTest(cableConfig: () => Record<string, unknown>): RedisAdapterTestHost {
   const host = { cableConfig } as RedisAdapterTestHost;
 
-  afterEach(() => {
-    host.redisConn?.close();
+  afterEach(async () => {
+    await host.redisConn?.close();
     host.redisConn = undefined;
   });
 

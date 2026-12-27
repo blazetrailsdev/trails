@@ -29,7 +29,7 @@ describe.runIf(process.env.REDIS_URL)("TestPublishSubscribe", () => {
         await redis.unsubscribe();
         await redis.punsubscribe();
       }
-      redis.close();
+      await redis.close();
       try {
         if (!(await thread.join(2))) console.warn("leaked thread");
       } catch (error) {

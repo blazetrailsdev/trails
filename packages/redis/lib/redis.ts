@@ -1,4 +1,9 @@
-import { type Block, RedisClient, type SentinelConfigOptions } from "@blazetrails/redis-client";
+import {
+  type Block,
+  type Driver,
+  RedisClient,
+  type SentinelConfigOptions,
+} from "@blazetrails/redis-client";
 import { include, rbCallSuper, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
@@ -15,6 +20,12 @@ import { SubscribedClient, type Subscription } from "./subscribe.js";
 import { VERSION } from "./version.js";
 
 export class Deprecated extends StandardError {}
+
+export const Connection = {
+  drivers(): Driver[] {
+    return [RedisClient.defaultDriver];
+  },
+};
 
 /** @noRailsEquivalent PERMANENT */
 export type RedisOptions = Record<string, unknown> & {
@@ -51,7 +62,6 @@ export interface Redis extends AllCommands {}
 
 export class Redis {
   static readonly SERVER_URL_OPTIONS = SERVER_URL_OPTIONS;
-  static Commands: typeof Commands;
 
   static silenceDeprecations: boolean | null = null;
   static raiseDeprecations: boolean | null = null;
@@ -65,6 +75,9 @@ export class Redis {
       }
     }
   }
+
+  static readonly Connection = Connection;
+  static Commands: typeof Commands;
 
   /** @internal */
   private _monitor: Monitor;
@@ -109,13 +122,13 @@ export class Redis {
     return (await this._client.isConnected()) || this._subscriptionClient != null;
   }
 
-  close(): void {
+  async close(): Promise<void> {
     this._client.close();
-    this._subscriptionClient?.close();
+    await this._subscriptionClient?.close();
   }
 
-  disconnectBang(): void {
-    this.close();
+  disconnectBang(): Promise<void> {
+    return this.close();
   }
 
   with<T>(block?: (redis: this) => T): T {
@@ -133,13 +146,13 @@ export class Redis {
     rbGetKwargs(rest, []);
     const block = typeof blockOrOptions === "function" ? blockOrOptions : maybeBlock;
     try {
-      return (await this.synchronize((client) =>
+      return await this.synchronize((client) =>
         client.pipelined({ exception }, (rawPipeline) => {
           const pipeline = new PipelinedConnection(rawPipeline, [], { client, exception });
           if (typeof block !== "function") throw new LocalJumpError("no block given (yield)");
           return block(pipeline);
         }),
-      )) as unknown[];
+      );
     } catch (error) {
       if (!(error instanceof RedisClient.Error)) throw error;
       Client.translateErrorBang(error);
@@ -267,7 +280,7 @@ export class Redis {
   /** @internal */
   async sendCommand<T = unknown>(command: unknown[], block?: Block | null): Promise<T> {
     try {
-      return (await this.synchronize((client) => client.callV(command, block))) as T;
+      return await this.synchronize((client) => client.callV(command, block));
     } catch (error) {
       if (!(error instanceof RedisClient.Error)) throw error;
       Client.translateErrorBang(error);
@@ -281,9 +294,7 @@ export class Redis {
     block?: Block | null,
   ): Promise<T> {
     try {
-      return (await this.synchronize((client) =>
-        client.blockingCallV(timeout, command, block),
-      )) as T;
+      return await this.synchronize((client) => client.blockingCallV(timeout, command, block));
     } catch (error) {
       if (!(error instanceof RedisClient.Error)) throw error;
       Client.translateErrorBang(error);
@@ -351,7 +362,7 @@ export class Redis {
           return await subscriptionClient[method](...channels, block);
         }
       } finally {
-        this._subscriptionClient?.close();
+        await this._subscriptionClient?.close();
         this._subscriptionClient = null;
       }
     } else {

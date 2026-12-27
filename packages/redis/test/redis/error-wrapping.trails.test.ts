@@ -22,7 +22,7 @@ describe.runIf(process.env.REDIS_URL)("error translation", () => {
   it("reconnects after close without spending a reconnect attempt", async () => {
     r = new Redis({ ...OPTIONS, reconnectAttempts: 0 });
     await r.ping();
-    r.close();
+    await r.close();
     expect(await r.ping()).toBe("PONG");
   });
 });

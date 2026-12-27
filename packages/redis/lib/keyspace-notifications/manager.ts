@@ -524,11 +524,11 @@ export class Manager {
 
     try {
       if (thread && thread !== Thread.current() && !(await thread.join(timeout))) {
-        this.forceCloseRedis();
+        await this.forceCloseRedis();
         await thread.join(timeout);
       }
     } finally {
-      this.forceCloseRedis();
+      await this.forceCloseRedis();
       await this._lock.synchronize(() => (this._closed = true));
     }
     return null;
@@ -1146,9 +1146,9 @@ export class Manager {
   }
 
   /** @internal */
-  forceCloseRedis(): void {
+  async forceCloseRedis(): Promise<void> {
     try {
-      this._redis.close();
+      await this._redis.close();
     } catch (error) {
       if (
         !(error instanceof Error) ||

@@ -94,7 +94,7 @@ describe("when Redis is offline", () => {
     await cache.setStore(redis);
   });
 
-  afterEach(() => {
-    redis.close();
+  afterEach(async () => {
+    await redis.close();
   });
 });

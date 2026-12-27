@@ -109,7 +109,7 @@ export class Distributed {
    */
   addNode(options: string | RedisOptions): void | Promise<void> {
     if (typeof options === "string") options = { url: options };
-    options = { ...this._defaultOptions, ...options } as DistributedOptions;
+    options = { ...this._defaultOptions, ...options };
     delete (options as DistributedOptions).tag;
     delete (options as DistributedOptions).ring;
     const node = new Redis(options);
@@ -177,47 +177,47 @@ export class Distributed {
   }
 
   persist(...args: Parameters<Redis["persist"]>): ReturnType<Redis["persist"]> {
-    return this.nodeFor(args[0]).persist(...args) as ReturnType<Redis["persist"]>;
+    return this.nodeFor(args[0]).persist(...args);
   }
 
   expire(...args: Parameters<Redis["expire"]>): ReturnType<Redis["expire"]> {
-    return this.nodeFor(args[0]).expire(...args) as ReturnType<Redis["expire"]>;
+    return this.nodeFor(args[0]).expire(...args);
   }
 
   expireat(...args: Parameters<Redis["expireat"]>): ReturnType<Redis["expireat"]> {
-    return this.nodeFor(args[0]).expireat(...args) as ReturnType<Redis["expireat"]>;
+    return this.nodeFor(args[0]).expireat(...args);
   }
 
   expiretime(...args: Parameters<Redis["expiretime"]>): ReturnType<Redis["expiretime"]> {
-    return this.nodeFor(args[0]).expiretime(...args) as ReturnType<Redis["expiretime"]>;
+    return this.nodeFor(args[0]).expiretime(...args);
   }
 
   ttl(...args: Parameters<Redis["ttl"]>): ReturnType<Redis["ttl"]> {
-    return this.nodeFor(args[0]).ttl(...args) as ReturnType<Redis["ttl"]>;
+    return this.nodeFor(args[0]).ttl(...args);
   }
 
   pexpire(...args: Parameters<Redis["pexpire"]>): ReturnType<Redis["pexpire"]> {
-    return this.nodeFor(args[0]).pexpire(...args) as ReturnType<Redis["pexpire"]>;
+    return this.nodeFor(args[0]).pexpire(...args);
   }
 
   pexpireat(...args: Parameters<Redis["pexpireat"]>): ReturnType<Redis["pexpireat"]> {
-    return this.nodeFor(args[0]).pexpireat(...args) as ReturnType<Redis["pexpireat"]>;
+    return this.nodeFor(args[0]).pexpireat(...args);
   }
 
   pexpiretime(...args: Parameters<Redis["pexpiretime"]>): ReturnType<Redis["pexpiretime"]> {
-    return this.nodeFor(args[0]).pexpiretime(...args) as ReturnType<Redis["pexpiretime"]>;
+    return this.nodeFor(args[0]).pexpiretime(...args);
   }
 
   pttl(...args: Parameters<Redis["pttl"]>): ReturnType<Redis["pttl"]> {
-    return this.nodeFor(args[0]).pttl(...args) as ReturnType<Redis["pttl"]>;
+    return this.nodeFor(args[0]).pttl(...args);
   }
 
   dump(...args: Parameters<Redis["dump"]>): ReturnType<Redis["dump"]> {
-    return this.nodeFor(args[0]).dump(...args) as ReturnType<Redis["dump"]>;
+    return this.nodeFor(args[0]).dump(...args);
   }
 
   restore(...args: Parameters<Redis["restore"]>): ReturnType<Redis["restore"]> {
-    return this.nodeFor(args[0]).restore(...args) as ReturnType<Redis["restore"]>;
+    return this.nodeFor(args[0]).restore(...args);
   }
 
   migrate(_key: unknown, _options: unknown): never {
@@ -262,13 +262,11 @@ export class Distributed {
   }
 
   move(...args: Parameters<Redis["move"]>): ReturnType<Redis["move"]> {
-    return this.nodeFor(args[0]).move(...args) as ReturnType<Redis["move"]>;
+    return this.nodeFor(args[0]).move(...args);
   }
 
   copy(...args: Parameters<Redis["copy"]>): ReturnType<Redis["copy"]> {
-    return this.ensureSameNode("copy", [args[0], args[1]], (node) =>
-      node.copy(...args),
-    ) as ReturnType<Redis["copy"]>;
+    return this.ensureSameNode("copy", [args[0], args[1]], (node) => node.copy(...args));
   }
 
   randomkey(): never {
@@ -276,15 +274,11 @@ export class Distributed {
   }
 
   rename(...args: Parameters<Redis["rename"]>): ReturnType<Redis["rename"]> {
-    return this.ensureSameNode("rename", [args[0], args[1]], (node) =>
-      node.rename(...args),
-    ) as ReturnType<Redis["rename"]>;
+    return this.ensureSameNode("rename", [args[0], args[1]], (node) => node.rename(...args));
   }
 
   renamenx(...args: Parameters<Redis["renamenx"]>): ReturnType<Redis["renamenx"]> {
-    return this.ensureSameNode("renamenx", [args[0], args[1]], (node) =>
-      node.renamenx(...args),
-    ) as ReturnType<Redis["renamenx"]>;
+    return this.ensureSameNode("renamenx", [args[0], args[1]], (node) => node.renamenx(...args));
   }
 
   sort(key: Key, options: SortOptions = {}): Promise<unknown> {
@@ -300,47 +294,47 @@ export class Distributed {
   }
 
   type(...args: Parameters<Redis["type"]>): ReturnType<Redis["type"]> {
-    return this.nodeFor(args[0]).type(...args) as ReturnType<Redis["type"]>;
+    return this.nodeFor(args[0]).type(...args);
   }
 
   decr(...args: Parameters<Redis["decr"]>): ReturnType<Redis["decr"]> {
-    return this.nodeFor(args[0]).decr(...args) as ReturnType<Redis["decr"]>;
+    return this.nodeFor(args[0]).decr(...args);
   }
 
   decrby(...args: Parameters<Redis["decrby"]>): ReturnType<Redis["decrby"]> {
-    return this.nodeFor(args[0]).decrby(...args) as ReturnType<Redis["decrby"]>;
+    return this.nodeFor(args[0]).decrby(...args);
   }
 
   incr(...args: Parameters<Redis["incr"]>): ReturnType<Redis["incr"]> {
-    return this.nodeFor(args[0]).incr(...args) as ReturnType<Redis["incr"]>;
+    return this.nodeFor(args[0]).incr(...args);
   }
 
   incrby(...args: Parameters<Redis["incrby"]>): ReturnType<Redis["incrby"]> {
-    return this.nodeFor(args[0]).incrby(...args) as ReturnType<Redis["incrby"]>;
+    return this.nodeFor(args[0]).incrby(...args);
   }
 
   incrbyfloat(...args: Parameters<Redis["incrbyfloat"]>): ReturnType<Redis["incrbyfloat"]> {
-    return this.nodeFor(args[0]).incrbyfloat(...args) as ReturnType<Redis["incrbyfloat"]>;
+    return this.nodeFor(args[0]).incrbyfloat(...args);
   }
 
   increx(...args: Parameters<Redis["increx"]>): ReturnType<Redis["increx"]> {
-    return this.nodeFor(args[0]).increx(...args) as ReturnType<Redis["increx"]>;
+    return this.nodeFor(args[0]).increx(...args);
   }
 
   set(...args: Parameters<Redis["set"]>): ReturnType<Redis["set"]> {
-    return this.nodeFor(args[0]).set(...args) as ReturnType<Redis["set"]>;
+    return this.nodeFor(args[0]).set(...args);
   }
 
   setex(...args: Parameters<Redis["setex"]>): ReturnType<Redis["setex"]> {
-    return this.nodeFor(args[0]).setex(...args) as ReturnType<Redis["setex"]>;
+    return this.nodeFor(args[0]).setex(...args);
   }
 
   psetex(...args: Parameters<Redis["psetex"]>): ReturnType<Redis["psetex"]> {
-    return this.nodeFor(args[0]).psetex(...args) as ReturnType<Redis["psetex"]>;
+    return this.nodeFor(args[0]).psetex(...args);
   }
 
   setnx(...args: Parameters<Redis["setnx"]>): ReturnType<Redis["setnx"]> {
-    return this.nodeFor(args[0]).setnx(...args) as ReturnType<Redis["setnx"]>;
+    return this.nodeFor(args[0]).setnx(...args);
   }
 
   mset(..._args: unknown[]): never {
@@ -360,23 +354,23 @@ export class Distributed {
   }
 
   get(...args: Parameters<Redis["get"]>): ReturnType<Redis["get"]> {
-    return this.nodeFor(args[0]).get(...args) as ReturnType<Redis["get"]>;
+    return this.nodeFor(args[0]).get(...args);
   }
 
   getdel(...args: Parameters<Redis["getdel"]>): ReturnType<Redis["getdel"]> {
-    return this.nodeFor(args[0]).getdel(...args) as ReturnType<Redis["getdel"]>;
+    return this.nodeFor(args[0]).getdel(...args);
   }
 
   getex(...args: Parameters<Redis["getex"]>): ReturnType<Redis["getex"]> {
-    return this.nodeFor(args[0]).getex(...args) as ReturnType<Redis["getex"]>;
+    return this.nodeFor(args[0]).getex(...args);
   }
 
   delex(...args: Parameters<Redis["delex"]>): ReturnType<Redis["delex"]> {
-    return this.nodeFor(args[0]).delex(...args) as ReturnType<Redis["delex"]>;
+    return this.nodeFor(args[0]).delex(...args);
   }
 
   digest(...args: Parameters<Redis["digest"]>): ReturnType<Redis["digest"]> {
-    return this.nodeFor(args[0]).digest(...args) as ReturnType<Redis["digest"]>;
+    return this.nodeFor(args[0]).digest(...args);
   }
 
   async mget(...keys: unknown[]): Promise<unknown[]> {
@@ -395,23 +389,23 @@ export class Distributed {
   }
 
   setrange(...args: Parameters<Redis["setrange"]>): ReturnType<Redis["setrange"]> {
-    return this.nodeFor(args[0]).setrange(...args) as ReturnType<Redis["setrange"]>;
+    return this.nodeFor(args[0]).setrange(...args);
   }
 
   getrange(...args: Parameters<Redis["getrange"]>): ReturnType<Redis["getrange"]> {
-    return this.nodeFor(args[0]).getrange(...args) as ReturnType<Redis["getrange"]>;
+    return this.nodeFor(args[0]).getrange(...args);
   }
 
   setbit(...args: Parameters<Redis["setbit"]>): ReturnType<Redis["setbit"]> {
-    return this.nodeFor(args[0]).setbit(...args) as ReturnType<Redis["setbit"]>;
+    return this.nodeFor(args[0]).setbit(...args);
   }
 
   getbit(...args: Parameters<Redis["getbit"]>): ReturnType<Redis["getbit"]> {
-    return this.nodeFor(args[0]).getbit(...args) as ReturnType<Redis["getbit"]>;
+    return this.nodeFor(args[0]).getbit(...args);
   }
 
   append(...args: Parameters<Redis["append"]>): ReturnType<Redis["append"]> {
-    return this.nodeFor(args[0]).append(...args) as ReturnType<Redis["append"]>;
+    return this.nodeFor(args[0]).append(...args);
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
@@ -461,27 +455,23 @@ export class Distributed {
   }
 
   getset(...args: Parameters<Redis["getset"]>): ReturnType<Redis["getset"]> {
-    return this.nodeFor(args[0]).getset(...args) as ReturnType<Redis["getset"]>;
+    return this.nodeFor(args[0]).getset(...args);
   }
 
   strlen(...args: Parameters<Redis["strlen"]>): ReturnType<Redis["strlen"]> {
-    return this.nodeFor(args[0]).strlen(...args) as ReturnType<Redis["strlen"]>;
+    return this.nodeFor(args[0]).strlen(...args);
   }
 
   lcs(...args: Parameters<Redis["lcs"]>): ReturnType<Redis["lcs"]> {
-    return this.ensureSameNode("lcs", [args[0], args[1]], (node) =>
-      node.lcs(...args),
-    ) as ReturnType<Redis["lcs"]>;
+    return this.ensureSameNode("lcs", [args[0], args[1]], (node) => node.lcs(...args));
   }
 
   llen(...args: Parameters<Redis["llen"]>): ReturnType<Redis["llen"]> {
-    return this.nodeFor(args[0]).llen(...args) as ReturnType<Redis["llen"]>;
+    return this.nodeFor(args[0]).llen(...args);
   }
 
   lmove(...args: Parameters<Redis["lmove"]>): ReturnType<Redis["lmove"]> {
-    return this.ensureSameNode("lmove", [args[0], args[1]], (node) =>
-      node.lmove(...args),
-    ) as ReturnType<Redis["lmove"]>;
+    return this.ensureSameNode("lmove", [args[0], args[1]], (node) => node.lmove(...args));
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
@@ -543,33 +533,31 @@ export class Distributed {
   }
 
   lpush(...args: Parameters<Redis["lpush"]>): ReturnType<Redis["lpush"]> {
-    return this.nodeFor(args[0]).lpush(...args) as ReturnType<Redis["lpush"]>;
+    return this.nodeFor(args[0]).lpush(...args);
   }
 
   lpushx(...args: Parameters<Redis["lpushx"]>): ReturnType<Redis["lpushx"]> {
-    return this.nodeFor(args[0]).lpushx(...args) as ReturnType<Redis["lpushx"]>;
+    return this.nodeFor(args[0]).lpushx(...args);
   }
 
   rpush(...args: Parameters<Redis["rpush"]>): ReturnType<Redis["rpush"]> {
-    return this.nodeFor(args[0]).rpush(...args) as ReturnType<Redis["rpush"]>;
+    return this.nodeFor(args[0]).rpush(...args);
   }
 
   rpushx(...args: Parameters<Redis["rpushx"]>): ReturnType<Redis["rpushx"]> {
-    return this.nodeFor(args[0]).rpushx(...args) as ReturnType<Redis["rpushx"]>;
+    return this.nodeFor(args[0]).rpushx(...args);
   }
 
   lpop(...args: Parameters<Redis["lpop"]>): ReturnType<Redis["lpop"]> {
-    return this.nodeFor(args[0]).lpop(...args) as ReturnType<Redis["lpop"]>;
+    return this.nodeFor(args[0]).lpop(...args);
   }
 
   rpop(...args: Parameters<Redis["rpop"]>): ReturnType<Redis["rpop"]> {
-    return this.nodeFor(args[0]).rpop(...args) as ReturnType<Redis["rpop"]>;
+    return this.nodeFor(args[0]).rpop(...args);
   }
 
   rpoplpush(...args: Parameters<Redis["rpoplpush"]>): ReturnType<Redis["rpoplpush"]> {
-    return this.ensureSameNode("rpoplpush", [args[0], args[1]], (node) =>
-      node.rpoplpush(...args),
-    ) as ReturnType<Redis["rpoplpush"]>;
+    return this.ensureSameNode("rpoplpush", [args[0], args[1]], (node) => node.rpoplpush(...args));
   }
 
   /** @internal */
@@ -620,27 +608,27 @@ export class Distributed {
   }
 
   lindex(...args: Parameters<Redis["lindex"]>): ReturnType<Redis["lindex"]> {
-    return this.nodeFor(args[0]).lindex(...args) as ReturnType<Redis["lindex"]>;
+    return this.nodeFor(args[0]).lindex(...args);
   }
 
   linsert(...args: Parameters<Redis["linsert"]>): ReturnType<Redis["linsert"]> {
-    return this.nodeFor(args[0]).linsert(...args) as ReturnType<Redis["linsert"]>;
+    return this.nodeFor(args[0]).linsert(...args);
   }
 
   lrange(...args: Parameters<Redis["lrange"]>): ReturnType<Redis["lrange"]> {
-    return this.nodeFor(args[0]).lrange(...args) as ReturnType<Redis["lrange"]>;
+    return this.nodeFor(args[0]).lrange(...args);
   }
 
   lrem(...args: Parameters<Redis["lrem"]>): ReturnType<Redis["lrem"]> {
-    return this.nodeFor(args[0]).lrem(...args) as ReturnType<Redis["lrem"]>;
+    return this.nodeFor(args[0]).lrem(...args);
   }
 
   lset(...args: Parameters<Redis["lset"]>): ReturnType<Redis["lset"]> {
-    return this.nodeFor(args[0]).lset(...args) as ReturnType<Redis["lset"]>;
+    return this.nodeFor(args[0]).lset(...args);
   }
 
   ltrim(...args: Parameters<Redis["ltrim"]>): ReturnType<Redis["ltrim"]> {
-    return this.nodeFor(args[0]).ltrim(...args) as ReturnType<Redis["ltrim"]>;
+    return this.nodeFor(args[0]).ltrim(...args);
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
@@ -670,15 +658,15 @@ export class Distributed {
   }
 
   scard(...args: Parameters<Redis["scard"]>): ReturnType<Redis["scard"]> {
-    return this.nodeFor(args[0]).scard(...args) as ReturnType<Redis["scard"]>;
+    return this.nodeFor(args[0]).scard(...args);
   }
 
   sadd(...args: Parameters<Redis["sadd"]>): ReturnType<Redis["sadd"]> {
-    return this.nodeFor(args[0]).sadd(...args) as ReturnType<Redis["sadd"]>;
+    return this.nodeFor(args[0]).sadd(...args);
   }
 
   isSadd(...args: Parameters<Redis["isSadd"]>): ReturnType<Redis["isSadd"]> {
-    return this.nodeFor(args[0]).isSadd(...args) as ReturnType<Redis["isSadd"]>;
+    return this.nodeFor(args[0]).isSadd(...args);
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
@@ -691,33 +679,31 @@ export class Distributed {
   }
 
   srem(...args: Parameters<Redis["srem"]>): ReturnType<Redis["srem"]> {
-    return this.nodeFor(args[0]).srem(...args) as ReturnType<Redis["srem"]>;
+    return this.nodeFor(args[0]).srem(...args);
   }
 
   isSrem(...args: Parameters<Redis["isSrem"]>): ReturnType<Redis["isSrem"]> {
-    return this.nodeFor(args[0]).isSrem(...args) as ReturnType<Redis["isSrem"]>;
+    return this.nodeFor(args[0]).isSrem(...args);
   }
 
   spop(...args: Parameters<Redis["spop"]>): ReturnType<Redis["spop"]> {
-    return this.nodeFor(args[0]).spop(...args) as ReturnType<Redis["spop"]>;
+    return this.nodeFor(args[0]).spop(...args);
   }
 
   srandmember(...args: Parameters<Redis["srandmember"]>): ReturnType<Redis["srandmember"]> {
-    return this.nodeFor(args[0]).srandmember(...args) as ReturnType<Redis["srandmember"]>;
+    return this.nodeFor(args[0]).srandmember(...args);
   }
 
   smove(...args: Parameters<Redis["smove"]>): ReturnType<Redis["smove"]> {
-    return this.ensureSameNode("smove", [args[0], args[1]], (node) =>
-      node.smove(...args),
-    ) as ReturnType<Redis["smove"]>;
+    return this.ensureSameNode("smove", [args[0], args[1]], (node) => node.smove(...args));
   }
 
   sismember(...args: Parameters<Redis["sismember"]>): ReturnType<Redis["sismember"]> {
-    return this.nodeFor(args[0]).sismember(...args) as ReturnType<Redis["sismember"]>;
+    return this.nodeFor(args[0]).sismember(...args);
   }
 
   smismember(...args: Parameters<Redis["smismember"]>): ReturnType<Redis["smismember"]> {
-    return this.nodeFor(args[0]).smismember(...args) as ReturnType<Redis["smismember"]>;
+    return this.nodeFor(args[0]).smismember(...args);
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
@@ -777,15 +763,15 @@ export class Distributed {
   }
 
   smembers(...args: Parameters<Redis["smembers"]>): ReturnType<Redis["smembers"]> {
-    return this.nodeFor(args[0]).smembers(...args) as ReturnType<Redis["smembers"]>;
+    return this.nodeFor(args[0]).smembers(...args);
   }
 
   sscan(...args: Parameters<Redis["sscan"]>): ReturnType<Redis["sscan"]> {
-    return this.nodeFor(args[0]).sscan(...args) as ReturnType<Redis["sscan"]>;
+    return this.nodeFor(args[0]).sscan(...args);
   }
 
   sscanEach(...args: Parameters<Redis["sscanEach"]>): ReturnType<Redis["sscanEach"]> {
-    return this.nodeFor(args[0]).sscanEach(...args) as ReturnType<Redis["sscanEach"]>;
+    return this.nodeFor(args[0]).sscanEach(...args);
   }
 
   sdiff(...keys: unknown[]): Promise<string[]> {
@@ -863,23 +849,23 @@ export class Distributed {
   }
 
   zcard(...args: Parameters<Redis["zcard"]>): ReturnType<Redis["zcard"]> {
-    return this.nodeFor(args[0]).zcard(...args) as ReturnType<Redis["zcard"]>;
+    return this.nodeFor(args[0]).zcard(...args);
   }
 
   zadd(...args: Parameters<Redis["zadd"]>): ReturnType<Redis["zadd"]> {
-    return this.nodeFor(args[0]).zadd(...args) as ReturnType<Redis["zadd"]>;
+    return this.nodeFor(args[0]).zadd(...args);
   }
 
   zincrby(...args: Parameters<Redis["zincrby"]>): ReturnType<Redis["zincrby"]> {
-    return this.nodeFor(args[0]).zincrby(...args) as ReturnType<Redis["zincrby"]>;
+    return this.nodeFor(args[0]).zincrby(...args);
   }
 
   zrem(...args: Parameters<Redis["zrem"]>): ReturnType<Redis["zrem"]> {
-    return this.nodeFor(args[0]).zrem(...args) as ReturnType<Redis["zrem"]>;
+    return this.nodeFor(args[0]).zrem(...args);
   }
 
   zscore(...args: Parameters<Redis["zscore"]>): ReturnType<Redis["zscore"]> {
-    return this.nodeFor(args[0]).zscore(...args) as ReturnType<Redis["zscore"]>;
+    return this.nodeFor(args[0]).zscore(...args);
   }
 
   zrandmember(...args: Parameters<Redis["zrandmember"]>): ReturnType<Redis["zrandmember"]> {
@@ -887,7 +873,7 @@ export class Distributed {
   }
 
   zmscore(...args: Parameters<Redis["zmscore"]>): ReturnType<Redis["zmscore"]> {
-    return this.nodeFor(args[0]).zmscore(...args) as ReturnType<Redis["zmscore"]>;
+    return this.nodeFor(args[0]).zmscore(...args);
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
@@ -925,7 +911,7 @@ export class Distributed {
   }
 
   zrange(...args: Parameters<Redis["zrange"]>): ReturnType<Redis["zrange"]> {
-    return this.nodeFor(args[0]).zrange(...args) as ReturnType<Redis["zrange"]>;
+    return this.nodeFor(args[0]).zrange(...args);
   }
 
   zrangestore(...args: Parameters<Redis["zrangestore"]>): ReturnType<Redis["zrangestore"]> {
@@ -935,49 +921,47 @@ export class Distributed {
   }
 
   zrevrange(...args: Parameters<Redis["zrevrange"]>): ReturnType<Redis["zrevrange"]> {
-    return this.nodeFor(args[0]).zrevrange(...args) as ReturnType<Redis["zrevrange"]>;
+    return this.nodeFor(args[0]).zrevrange(...args);
   }
 
   zrank(...args: Parameters<Redis["zrank"]>): ReturnType<Redis["zrank"]> {
-    return this.nodeFor(args[0]).zrank(...args) as ReturnType<Redis["zrank"]>;
+    return this.nodeFor(args[0]).zrank(...args);
   }
 
   zrevrank(...args: Parameters<Redis["zrevrank"]>): ReturnType<Redis["zrevrank"]> {
-    return this.nodeFor(args[0]).zrevrank(...args) as ReturnType<Redis["zrevrank"]>;
+    return this.nodeFor(args[0]).zrevrank(...args);
   }
 
   zremrangebyrank(
     ...args: Parameters<Redis["zremrangebyrank"]>
   ): ReturnType<Redis["zremrangebyrank"]> {
-    return this.nodeFor(args[0]).zremrangebyrank(...args) as ReturnType<Redis["zremrangebyrank"]>;
+    return this.nodeFor(args[0]).zremrangebyrank(...args);
   }
 
   zrangebyscore(...args: Parameters<Redis["zrangebyscore"]>): ReturnType<Redis["zrangebyscore"]> {
-    return this.nodeFor(args[0]).zrangebyscore(...args) as ReturnType<Redis["zrangebyscore"]>;
+    return this.nodeFor(args[0]).zrangebyscore(...args);
   }
 
   zrevrangebyscore(
     ...args: Parameters<Redis["zrevrangebyscore"]>
   ): ReturnType<Redis["zrevrangebyscore"]> {
-    return this.nodeFor(args[0]).zrevrangebyscore(...args) as ReturnType<Redis["zrevrangebyscore"]>;
+    return this.nodeFor(args[0]).zrevrangebyscore(...args);
   }
 
   zremrangebyscore(
     ...args: Parameters<Redis["zremrangebyscore"]>
   ): ReturnType<Redis["zremrangebyscore"]> {
-    return this.nodeFor(args[0]).zremrangebyscore(...args) as ReturnType<Redis["zremrangebyscore"]>;
+    return this.nodeFor(args[0]).zremrangebyscore(...args);
   }
 
   zcount(...args: Parameters<Redis["zcount"]>): ReturnType<Redis["zcount"]> {
-    return this.nodeFor(args[0]).zcount(...args) as ReturnType<Redis["zcount"]>;
+    return this.nodeFor(args[0]).zcount(...args);
   }
 
   zinter(...keys: unknown[]): ReturnType<Redis["zinter"]> {
     const options = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as Record<string, unknown>;
     keys = keys.flat(1);
-    return this.ensureSameNode("zinter", keys, (node) => node.zinter(keys, options)) as ReturnType<
-      Redis["zinter"]
-    >;
+    return this.ensureSameNode("zinter", keys, (node) => node.zinter(keys, options));
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
@@ -1001,9 +985,7 @@ export class Distributed {
   zunion(...keys: unknown[]): ReturnType<Redis["zunion"]> {
     const options = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as Record<string, unknown>;
     keys = keys.flat(1);
-    return this.ensureSameNode("zunion", keys, (node) => node.zunion(keys, options)) as ReturnType<
-      Redis["zunion"]
-    >;
+    return this.ensureSameNode("zunion", keys, (node) => node.zunion(keys, options));
   }
 
   zunionstore(destination: Key, ...keys: unknown[]): Promise<number> {
@@ -1019,9 +1001,7 @@ export class Distributed {
       withScores?: boolean;
     };
     keys = keys.flat(1);
-    return this.ensureSameNode("zdiff", keys, (node) => node.zdiff(keys, options)) as ReturnType<
-      Redis["zdiff"]
-    >;
+    return this.ensureSameNode("zdiff", keys, (node) => node.zdiff(keys, options));
   }
 
   zdiffstore(destination: Key, ...keys: unknown[]): Promise<number> {
@@ -1033,47 +1013,47 @@ export class Distributed {
   }
 
   hlen(...args: Parameters<Redis["hlen"]>): ReturnType<Redis["hlen"]> {
-    return this.nodeFor(args[0]).hlen(...args) as ReturnType<Redis["hlen"]>;
+    return this.nodeFor(args[0]).hlen(...args);
   }
 
   hset(...args: Parameters<Redis["hset"]>): ReturnType<Redis["hset"]> {
-    return this.nodeFor(args[0]).hset(...args) as ReturnType<Redis["hset"]>;
+    return this.nodeFor(args[0]).hset(...args);
   }
 
   hsetnx(...args: Parameters<Redis["hsetnx"]>): ReturnType<Redis["hsetnx"]> {
-    return this.nodeFor(args[0]).hsetnx(...args) as ReturnType<Redis["hsetnx"]>;
+    return this.nodeFor(args[0]).hsetnx(...args);
   }
 
   hmset(...args: Parameters<Redis["hmset"]>): ReturnType<Redis["hmset"]> {
-    return this.nodeFor(args[0]).hmset(...args) as ReturnType<Redis["hmset"]>;
+    return this.nodeFor(args[0]).hmset(...args);
   }
 
   mappedHmset(...args: Parameters<Redis["mappedHmset"]>): ReturnType<Redis["mappedHmset"]> {
-    return this.nodeFor(args[0]).hmset(args[0], args[1]) as ReturnType<Redis["mappedHmset"]>;
+    return this.nodeFor(args[0]).hmset(args[0], args[1]);
   }
 
   hget(...args: Parameters<Redis["hget"]>): ReturnType<Redis["hget"]> {
-    return this.nodeFor(args[0]).hget(...args) as ReturnType<Redis["hget"]>;
+    return this.nodeFor(args[0]).hget(...args);
   }
 
   hmget(...args: Parameters<Redis["hmget"]>): ReturnType<Redis["hmget"]> {
-    return this.nodeFor(args[0]).hmget(...args) as ReturnType<Redis["hmget"]>;
+    return this.nodeFor(args[0]).hmget(...args);
   }
 
   mappedHmget(...args: Parameters<Redis["mappedHmget"]>): ReturnType<Redis["mappedHmget"]> {
-    return this.nodeFor(args[0]).mappedHmget(...args) as ReturnType<Redis["mappedHmget"]>;
+    return this.nodeFor(args[0]).mappedHmget(...args);
   }
 
   hrandfield(...args: Parameters<Redis["hrandfield"]>): ReturnType<Redis["hrandfield"]> {
-    return this.nodeFor(args[0]).hrandfield(...args) as ReturnType<Redis["hrandfield"]>;
+    return this.nodeFor(args[0]).hrandfield(...args);
   }
 
   hdel(...args: Parameters<Redis["hdel"]>): ReturnType<Redis["hdel"]> {
-    return this.nodeFor(args[0]).hdel(...args) as ReturnType<Redis["hdel"]>;
+    return this.nodeFor(args[0]).hdel(...args);
   }
 
   hgetdel(...args: Parameters<Redis["hgetdel"]>): ReturnType<Redis["hgetdel"]> {
-    return this.nodeFor(args[0]).hgetdel(...args) as ReturnType<Redis["hgetdel"]>;
+    return this.nodeFor(args[0]).hgetdel(...args);
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
@@ -1100,27 +1080,27 @@ export class Distributed {
   }
 
   hexists(...args: Parameters<Redis["hexists"]>): ReturnType<Redis["hexists"]> {
-    return this.nodeFor(args[0]).hexists(...args) as ReturnType<Redis["hexists"]>;
+    return this.nodeFor(args[0]).hexists(...args);
   }
 
   hincrby(...args: Parameters<Redis["hincrby"]>): ReturnType<Redis["hincrby"]> {
-    return this.nodeFor(args[0]).hincrby(...args) as ReturnType<Redis["hincrby"]>;
+    return this.nodeFor(args[0]).hincrby(...args);
   }
 
   hincrbyfloat(...args: Parameters<Redis["hincrbyfloat"]>): ReturnType<Redis["hincrbyfloat"]> {
-    return this.nodeFor(args[0]).hincrbyfloat(...args) as ReturnType<Redis["hincrbyfloat"]>;
+    return this.nodeFor(args[0]).hincrbyfloat(...args);
   }
 
   hkeys(...args: Parameters<Redis["hkeys"]>): ReturnType<Redis["hkeys"]> {
-    return this.nodeFor(args[0]).hkeys(...args) as ReturnType<Redis["hkeys"]>;
+    return this.nodeFor(args[0]).hkeys(...args);
   }
 
   hvals(...args: Parameters<Redis["hvals"]>): ReturnType<Redis["hvals"]> {
-    return this.nodeFor(args[0]).hvals(...args) as ReturnType<Redis["hvals"]>;
+    return this.nodeFor(args[0]).hvals(...args);
   }
 
   hgetall(...args: Parameters<Redis["hgetall"]>): ReturnType<Redis["hgetall"]> {
-    return this.nodeFor(args[0]).hgetall(...args) as ReturnType<Redis["hgetall"]>;
+    return this.nodeFor(args[0]).hgetall(...args);
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
@@ -1133,15 +1113,15 @@ export class Distributed {
   }
 
   httl(...args: Parameters<Redis["httl"]>): ReturnType<Redis["httl"]> {
-    return this.nodeFor(args[0]).httl(...args) as ReturnType<Redis["httl"]>;
+    return this.nodeFor(args[0]).httl(...args);
   }
 
   hscan(...args: Parameters<Redis["hscan"]>): ReturnType<Redis["hscan"]> {
-    return this.nodeFor(args[0]).hscan(...args) as ReturnType<Redis["hscan"]>;
+    return this.nodeFor(args[0]).hscan(...args);
   }
 
   hscanEach(...args: Parameters<Redis["hscanEach"]>): ReturnType<Redis["hscanEach"]> {
-    return this.nodeFor(args[0]).hscanEach(...args) as ReturnType<Redis["hscanEach"]>;
+    return this.nodeFor(args[0]).hscanEach(...args);
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
@@ -1154,7 +1134,7 @@ export class Distributed {
   }
 
   hpttl(...args: Parameters<Redis["hpttl"]>): ReturnType<Redis["hpttl"]> {
-    return this.nodeFor(args[0]).hpttl(...args) as ReturnType<Redis["hpttl"]>;
+    return this.nodeFor(args[0]).hpttl(...args);
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
@@ -1184,7 +1164,7 @@ export class Distributed {
   }
 
   hpersist(...args: Parameters<Redis["hpersist"]>): ReturnType<Redis["hpersist"]> {
-    return this.nodeFor(args[0]).hpersist(...args) as ReturnType<Redis["hpersist"]>;
+    return this.nodeFor(args[0]).hpersist(...args);
   }
 
   async himportPrepare(fieldsetName: string, ...fields: unknown[]): Promise<unknown[]> {
@@ -1213,35 +1193,33 @@ export class Distributed {
   }
 
   geoadd(...args: Parameters<Redis["geoadd"]>): ReturnType<Redis["geoadd"]> {
-    return this.nodeFor(args[0]).geoadd(...args) as ReturnType<Redis["geoadd"]>;
+    return this.nodeFor(args[0]).geoadd(...args);
   }
 
   geohash(...args: Parameters<Redis["geohash"]>): ReturnType<Redis["geohash"]> {
-    return this.nodeFor(args[0]).geohash(...args) as ReturnType<Redis["geohash"]>;
+    return this.nodeFor(args[0]).geohash(...args);
   }
 
   geopos(...args: Parameters<Redis["geopos"]>): ReturnType<Redis["geopos"]> {
-    return this.nodeFor(args[0]).geopos(...args) as ReturnType<Redis["geopos"]>;
+    return this.nodeFor(args[0]).geopos(...args);
   }
 
   geodist(...args: Parameters<Redis["geodist"]>): ReturnType<Redis["geodist"]> {
-    return this.nodeFor(args[0]).geodist(...args) as ReturnType<Redis["geodist"]>;
+    return this.nodeFor(args[0]).geodist(...args);
   }
 
   georadius(...args: Parameters<Redis["georadius"]>): ReturnType<Redis["georadius"]> {
-    return this.nodeFor(args[0]).georadius(...args) as ReturnType<Redis["georadius"]>;
+    return this.nodeFor(args[0]).georadius(...args);
   }
 
   georadiusbymember(
     ...args: Parameters<Redis["georadiusbymember"]>
   ): ReturnType<Redis["georadiusbymember"]> {
-    return this.nodeFor(args[0]).georadiusbymember(...args) as ReturnType<
-      Redis["georadiusbymember"]
-    >;
+    return this.nodeFor(args[0]).georadiusbymember(...args);
   }
 
   geosearch(...args: Parameters<Redis["geosearch"]>): ReturnType<Redis["geosearch"]> {
-    return this.nodeFor(args[0]).geosearch(...args) as ReturnType<Redis["geosearch"]>;
+    return this.nodeFor(args[0]).geosearch(...args);
   }
 
   geosearchstore(
@@ -1249,55 +1227,55 @@ export class Distributed {
   ): ReturnType<Redis["geosearchstore"]> {
     return this.ensureSameNode("geosearchstore", [args[0], args[1]], (node) =>
       node.geosearchstore(...args),
-    ) as ReturnType<Redis["geosearchstore"]>;
+    );
   }
 
   arset(...args: Parameters<Redis["arset"]>): ReturnType<Redis["arset"]> {
-    return this.nodeFor(args[0]).arset(...args) as ReturnType<Redis["arset"]>;
+    return this.nodeFor(args[0]).arset(...args);
   }
 
   arget(...args: Parameters<Redis["arget"]>): ReturnType<Redis["arget"]> {
-    return this.nodeFor(args[0]).arget(...args) as ReturnType<Redis["arget"]>;
+    return this.nodeFor(args[0]).arget(...args);
   }
 
   armset(...args: Parameters<Redis["armset"]>): ReturnType<Redis["armset"]> {
-    return this.nodeFor(args[0]).armset(...args) as ReturnType<Redis["armset"]>;
+    return this.nodeFor(args[0]).armset(...args);
   }
 
   armget(...args: Parameters<Redis["armget"]>): ReturnType<Redis["armget"]> {
-    return this.nodeFor(args[0]).armget(...args) as ReturnType<Redis["armget"]>;
+    return this.nodeFor(args[0]).armget(...args);
   }
 
   argetrange(...args: Parameters<Redis["argetrange"]>): ReturnType<Redis["argetrange"]> {
-    return this.nodeFor(args[0]).argetrange(...args) as ReturnType<Redis["argetrange"]>;
+    return this.nodeFor(args[0]).argetrange(...args);
   }
 
   arlen(...args: Parameters<Redis["arlen"]>): ReturnType<Redis["arlen"]> {
-    return this.nodeFor(args[0]).arlen(...args) as ReturnType<Redis["arlen"]>;
+    return this.nodeFor(args[0]).arlen(...args);
   }
 
   arcount(...args: Parameters<Redis["arcount"]>): ReturnType<Redis["arcount"]> {
-    return this.nodeFor(args[0]).arcount(...args) as ReturnType<Redis["arcount"]>;
+    return this.nodeFor(args[0]).arcount(...args);
   }
 
   ardel(...args: Parameters<Redis["ardel"]>): ReturnType<Redis["ardel"]> {
-    return this.nodeFor(args[0]).ardel(...args) as ReturnType<Redis["ardel"]>;
+    return this.nodeFor(args[0]).ardel(...args);
   }
 
   ardelrange(...args: Parameters<Redis["ardelrange"]>): ReturnType<Redis["ardelrange"]> {
-    return this.nodeFor(args[0]).ardelrange(...args) as ReturnType<Redis["ardelrange"]>;
+    return this.nodeFor(args[0]).ardelrange(...args);
   }
 
   arinsert(...args: Parameters<Redis["arinsert"]>): ReturnType<Redis["arinsert"]> {
-    return this.nodeFor(args[0]).arinsert(...args) as ReturnType<Redis["arinsert"]>;
+    return this.nodeFor(args[0]).arinsert(...args);
   }
 
   arseek(...args: Parameters<Redis["arseek"]>): ReturnType<Redis["arseek"]> {
-    return this.nodeFor(args[0]).arseek(...args) as ReturnType<Redis["arseek"]>;
+    return this.nodeFor(args[0]).arseek(...args);
   }
 
   arnext(...args: Parameters<Redis["arnext"]>): ReturnType<Redis["arnext"]> {
-    return this.nodeFor(args[0]).arnext(...args) as ReturnType<Redis["arnext"]>;
+    return this.nodeFor(args[0]).arnext(...args);
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
@@ -1311,7 +1289,7 @@ export class Distributed {
   }
 
   arring(...args: Parameters<Redis["arring"]>): ReturnType<Redis["arring"]> {
-    return this.nodeFor(args[0]).arring(...args) as ReturnType<Redis["arring"]>;
+    return this.nodeFor(args[0]).arring(...args);
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
@@ -1326,7 +1304,7 @@ export class Distributed {
   }
 
   argrep(...args: Parameters<Redis["argrep"]>): ReturnType<Redis["argrep"]> {
-    return this.nodeFor(args[0]).argrep(...args) as ReturnType<Redis["argrep"]>;
+    return this.nodeFor(args[0]).argrep(...args);
   }
 
   /** @inventedArm rbGetKwargs — PERMANENT */
@@ -1351,15 +1329,15 @@ export class Distributed {
   }
 
   blessGet(...args: Parameters<Redis["blessGet"]>): ReturnType<Redis["blessGet"]> {
-    return this.nodeFor(args[0]).blessGet(...args) as ReturnType<Redis["blessGet"]>;
+    return this.nodeFor(args[0]).blessGet(...args);
   }
 
   blessSet(...args: Parameters<Redis["blessSet"]>): ReturnType<Redis["blessSet"]> {
-    return this.nodeFor(args[0]).blessSet(...args) as ReturnType<Redis["blessSet"]>;
+    return this.nodeFor(args[0]).blessSet(...args);
   }
 
   blessClear(...args: Parameters<Redis["blessClear"]>): ReturnType<Redis["blessClear"]> {
-    return this.nodeFor(args[0]).blessClear(...args) as ReturnType<Redis["blessClear"]>;
+    return this.nodeFor(args[0]).blessClear(...args);
   }
 
   blessScan(_cursor: unknown, _flag: string, _options: BlessScanOptions = {}): never {
@@ -1379,7 +1357,7 @@ export class Distributed {
   }
 
   pfadd(...args: Parameters<Redis["pfadd"]>): ReturnType<Redis["pfadd"]> {
-    return this.nodeFor(args[0]).pfadd(...args) as ReturnType<Redis["pfadd"]>;
+    return this.nodeFor(args[0]).pfadd(...args);
   }
 
   pfcount(...keys: unknown[]): Promise<number> {

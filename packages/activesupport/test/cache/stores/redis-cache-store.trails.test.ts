@@ -16,15 +16,15 @@ let REDIS_UP: boolean;
   } catch {
     REDIS_UP = false;
   } finally {
-    redis.close();
+    await redis.close();
   }
 }
 
 const stores: RedisCacheStore[] = [];
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
   for (const store of stores.splice(0)) {
-    if (store.redis instanceof Redis) store.redis.close();
+    if (store.redis instanceof Redis) await store.redis.close();
   }
 });
 
