@@ -90,6 +90,12 @@ describe("a Ruby Symbol is a JS symbol", () => {
     expect(xml.targetBang()).toBe(expected);
   });
 
+  it("a comment appends an Integer as a code point", () => {
+    const xml = new XmlMarkup();
+    xml.commentBang(65);
+    expect(xml.targetBang()).toBe("<!-- A -->");
+  });
+
   it("a comment raises", () => {
     expect(() => new XmlMarkup().commentBang(S("a"))).toThrow(
       new TypeError("no implicit conversion of Symbol into String"),

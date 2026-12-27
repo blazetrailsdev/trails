@@ -1,5 +1,5 @@
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
-import { stringValue } from "@blazetrails/ruby-compat/string/support";
+import { rbStrSend } from "@blazetrails/ruby-compat/string/method-table";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { IllegalBlockError, type Target, XmlBase } from "./xmlbase.js";
 
@@ -113,7 +113,8 @@ export class XmlMarkup extends XmlBase {
   ): void {
     this._indent();
     this._target = lshift(this._target, open);
-    if (data != null && data !== false) this._target = lshift(this._target, stringValue(data));
+    if (data != null && data !== false)
+      this._target = lshift(this._target, rbStrSend("", "append", data)[1]);
     if (attrs) this._insertAttributes(attrs, order);
     this._target = lshift(this._target, close);
     this._newline();
