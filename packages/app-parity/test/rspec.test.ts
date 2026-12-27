@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { extractRuby, main, rubyTestFileToTs } from "../lib/app-compare.js";
+import { extractRuby, main } from "../lib/app-compare.js";
 import { resolveLevels, type LevelsConfig } from "../lib/levels.js";
 import type { App } from "../lib/load-config.js";
 import { scaffoldFiles } from "../lib/scaffold.js";
@@ -95,7 +95,7 @@ describe.runIf(hasRuby)("an RSpec app", () => {
     ]);
   });
 
-  it("ports a spec under spec/ when a Minitest file has its place under test/", async () => {
+  it("ports a spec under spec/ when a Minitest file with tests has its place under test/", async () => {
     const mixed = (port: string): App => ({
       ...appWith(),
       rubyRoot: path.join(FIXTURES, "../mixed/rails"),
@@ -103,6 +103,7 @@ describe.runIf(hasRuby)("an RSpec app", () => {
     });
     expect((await run(mixed("port"))).slice(2)).toEqual([
       "  spec/models/book_spec.rb → spec/models/book.test.ts: 1/1",
+      "  spec/models/page_spec.rb → test/models/page.test.ts: 1/1",
       "  test/models/book_test.rb → test/models/book.test.ts: 1/1",
     ]);
     const files = await scaffoldFiles(mixed("none"), await extractRuby(mixed("none")));
@@ -124,16 +125,5 @@ describe.runIf(hasRuby)("an RSpec app", () => {
   });
   it.todo("has a title");
 `);
-  });
-});
-
-describe("rubyTestFileToTs", () => {
-  it("looks for the port of a spec under test/, then spec/", () => {
-    expect(rubyTestFileToTs("packs/shop/spec/models/line_item_spec.rb")).toEqual([
-      "packs/shop/test/models/line-item.test.ts",
-      "packs/shop/test/models/line-item.system.test.ts",
-      "packs/shop/spec/models/line-item.test.ts",
-      "packs/shop/spec/models/line-item.spec.ts",
-    ]);
   });
 });

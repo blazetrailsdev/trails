@@ -1,3 +1,1 @@
-RSpec.describe Book do
-  it("is read") { }
-end
+RSpec.describe(Book) { it("is read") { } }

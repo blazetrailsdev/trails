@@ -1,5 +1,3 @@
-import { describe, it } from "vitest";
+import { it } from "vitest";
 
-describe("Book", () => {
-  it("is read", () => {});
-});
+it("Book is read", () => {});

@@ -32,13 +32,11 @@ describe("ActionText::Markdown::UploadsController", () => {
 
     t.assertResponse(":created");
     expect(t.response.headers.get("content-type")).toMatch("application/json");
-    const body = JSON.parse(t.response.body) as Record<string, string>;
-    expect(Object.keys(body)).toEqual(["message", "fileName", "mimetype", "fileUrl"]);
-    expect(body).toMatchObject({
+    expect(JSON.parse(t.response.body)).toEqual({
       message: "File uploaded successfully",
       fileName: "reading.webp",
       mimetype: "image/webp",
+      fileUrl: expect.stringMatching(/^\/u\/reading-\w+\.webp$/),
     });
-    expect(body.fileUrl).toMatch(/^\/u\/reading-\w+\.webp$/);
   });
 });

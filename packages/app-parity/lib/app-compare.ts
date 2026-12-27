@@ -128,7 +128,7 @@ export interface FileResult {
 
 export function rubyTestFileToTs(
   rubyFile: string,
-  rubyFiles: Readonly<Record<string, unknown>> = {},
+  rubyFiles: Readonly<Record<string, Pick<RubyFile, "tests">>> = {},
 ): string[] {
   const base = rubyFileToTs(rubyFile.replace(/_(test|spec)\.rb$/, ".rb")).replace(/\.ts$/, "");
   const inTest = base.replace(/(^|\/)spec\//, "$1test/");
@@ -138,7 +138,7 @@ export function rubyTestFileToTs(
   const twin = rubyFile.replace(/(^|\/)spec\//, "$1test/").replace(/_spec\.rb$/, "_test.rb");
   const shared = [`${inTest}.test.ts`, `${inTest}.system.test.ts`];
   const own = [`${base}.test.ts`, `${base}.spec.ts`];
-  return Object.hasOwn(rubyFiles, twin) ? own : [...shared, ...own];
+  return rubyFiles[twin]?.tests.length > 0 ? own : [...shared, ...own];
 }
 
 export interface TsMember {
