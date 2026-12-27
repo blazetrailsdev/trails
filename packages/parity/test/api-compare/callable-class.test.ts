@@ -134,6 +134,7 @@ describe("extractFromProgram — a callable class", () => {
       "ref:buildDimensionFromObject",
       "ref:get",
       "throw:ArgumentError",
+      'msg:ArgumentError:["Don\'t know how to construct a dimension"]',
       "new:ArgumentError",
     ]);
     expect(method.missingRailsCalls).toEqual(["first"]);
