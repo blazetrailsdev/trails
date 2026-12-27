@@ -87,6 +87,10 @@ application is built with `ember build --watch`. Output goes to
 `EMBER_ENV` names the environment Ember builds for. `SKIP_EMBER` skips the
 build, and with it the `ember:compile` step of `assets:precompile`.
 
+The Ember process always gets `TRAILS_ENV`, so an Ember application can tell
+whether Trails runs it. This is the gem's `RAILS_ENV`: rename it in the
+`config/environment.js` of an application that moves from Rails.
+
 `trails generate ember:heroku` writes the root `package.json` a Heroku deploy
 reads. It overwrites nothing without asking, but a Trails application already
 has a root `package.json`: merge the two by hand.

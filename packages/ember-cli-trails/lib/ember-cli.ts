@@ -1,9 +1,10 @@
 import { Deprecation, isPresent } from "@blazetrails/activesupport";
+import { isAny } from "@blazetrails/ruby-compat/enumerable";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
-import { rbInspect, rtest, TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import type { HashWithIndifferentAccess } from "@blazetrails/activesupport";
@@ -54,9 +55,8 @@ export const EmberCli = {
     return EmberCli.app(name).build();
   },
 
-  isAny(...arguments_: [((app: App) => unknown)?]): boolean {
-    const [block = rtest] = arguments_;
-    return [...EmberCli.apps().values()].some((app) => rtest(block(app)));
+  isAny(...args: [((app: App) => unknown)?] | [pattern: unknown]): boolean {
+    return isAny(EmberCli.apps().values(), ...args);
   },
 
   isSkip(): boolean {

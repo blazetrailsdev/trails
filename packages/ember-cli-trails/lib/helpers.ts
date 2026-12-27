@@ -2,13 +2,13 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { File } from "@blazetrails/ruby-compat/file";
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 
 export const Helpers = {
-  /** @missingRailsArgs split — PERMANENT */
   which(cmd: string): string | null {
-    const exts = [...new Set(fetch(ENV, "PATHEXT", ";").split(";"))];
+    const exts = [...new Set(stringSplit(fetch(ENV, "PATHEXT", ";"), ";", -1))];
 
-    for (const path of fetch<string>(ENV, "PATH").split(File.PATH_SEPARATOR)) {
+    for (const path of stringSplit(fetch<string>(ENV, "PATH"), File.PATH_SEPARATOR)) {
       for (const ext of exts) {
         const exe = File.join(path, `${cmd}${ext}`);
         if (File.isExecutable(exe) && !File.isDirectory(exe)) return exe;

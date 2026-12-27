@@ -13,9 +13,10 @@ export class Configuration {
   watcher: string | null = null;
   private _apps: HashWithIndifferentAccess<App> | null = null;
 
-  app(name: string, options: AppOptions = {}): void {
+  app(name: string, options: AppOptions = {}): App {
     const app = new App(name, options);
     this.apps().store(name, app);
+    return app;
   }
 
   apps(): HashWithIndifferentAccess<App> {

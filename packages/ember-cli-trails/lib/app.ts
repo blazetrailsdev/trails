@@ -1,7 +1,7 @@
 import { wrap } from "@blazetrails/activesupport";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { rbModAncestors } from "@blazetrails/ruby-compat/include";
-import { block, fetch } from "@blazetrails/ruby-compat/hash";
+import { block, fetch, rbObjDig } from "@blazetrails/ruby-compat/hash";
 import { JSON } from "@blazetrails/ruby-compat/json";
 import { isPlainHash, TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
@@ -49,7 +49,7 @@ export class App {
   readonly options: AppOptions;
   readonly paths: PathSet;
   private readonly _shell: Shell;
-  private readonly _buildMonitor: BuildMonitor;
+  private readonly _build: BuildMonitor;
   private _compiled?: boolean;
   private _prepared?: true;
   private _devServer?: DevServer;
@@ -68,7 +68,7 @@ export class App {
       env: this.envHash(),
       options,
     });
-    this._buildMonitor = new BuildMonitor(name, this.paths);
+    this._build = new BuildMonitor(name, this.paths);
   }
 
   rootPath(): Pathname {
@@ -87,7 +87,7 @@ export class App {
     if (!this._compiled) {
       await this.prepare();
       const exitStatus = await this._shell.compile();
-      await this._buildMonitor.checkBang();
+      await this._build.checkBang();
 
       this._compiled = exitStatus.isSuccess() ?? false;
     }
@@ -101,7 +101,7 @@ export class App {
       } else {
         await this.buildForEnvironment();
 
-        await this._buildMonitor.waitBang();
+        await this._build.waitBang();
       }
     }
   }
@@ -135,7 +135,7 @@ export class App {
   }
 
   async checkForErrorsBang(): Promise<true> {
-    return this._buildMonitor.checkBang();
+    return this._build.checkBang();
   }
 
   isMountable(): boolean {
@@ -191,9 +191,7 @@ export class App {
 
     try {
       if (packageJson.isExist()) {
-        let value: unknown = JSON.parse(await packageJson.read());
-        for (const key of keys) value = (value as Record<string, unknown> | null)?.[key];
-        return (value ?? null) as string | null;
+        return rbObjDig(JSON.parse(await packageJson.read()), ...keys) as string | null;
       }
       return null;
     } catch (error) {
@@ -311,7 +309,7 @@ export class App {
   /** @internal */
   private async prepare(): Promise<true> {
     if (!this._prepared) {
-      await this._buildMonitor.reset();
+      await this._build.reset();
       this._prepared = true;
     }
     return this._prepared;
