@@ -1102,6 +1102,18 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     super._processStartTag(token);
   }
 
+  override _reconstructActiveFormattingElements(): void {
+    const token = this.token!;
+    if (
+      token.type === Token.TokenType.END_TAG &&
+      token.tagID === $.BR &&
+      this.errCount === this.endTagErrCount
+    ) {
+      this.parserAddParseError(token);
+    }
+    super._reconstructActiveFormattingElements();
+  }
+
   override _insertFakeElement(tagName: string, tagID: number): void {
     if (tagID === $.P) this.parserAddParseError();
     super._insertFakeElement(tagName, tagID);

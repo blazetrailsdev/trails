@@ -854,9 +854,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/html5lib/html5lib-tests.git",
-      // The commit nokogiri v1.19.7's test/html5lib-tests submodule pins
-      // (`git ls-tree HEAD test/html5lib-tests`); it moves with that ref.
-      // Data only: test_tree_construction.rb reads tree-construction/*.dat.
       ref: "c67f90eacac14e022b1f2c2e5ac559879581e9ff",
     },
     packages: [],

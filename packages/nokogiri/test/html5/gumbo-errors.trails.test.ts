@@ -33,6 +33,11 @@ describe("gumbo caret diagnostics", () => {
       "1:9: End tag 'html' @ html, select.",
       "1:16: EOF @ html, select.",
     ]);
+    expect(first("<!DOCTYPE html><p><b></p></br>").map(brief)).toEqual([
+      "1:22: End tag 'p' @ html, body, p, b.",
+      "1:26: End tag 'br' @ html, body.",
+      "1:31: EOF @ html, body, b.",
+    ]);
     expect(first("<!DOCTYPE html><math></body></div>").map(brief)).toEqual([
       "1:22: End tag 'body' @ html, body, math.",
       "1:22: End tag 'body' @ html, body, math.",

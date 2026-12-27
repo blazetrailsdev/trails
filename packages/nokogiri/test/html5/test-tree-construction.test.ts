@@ -66,7 +66,7 @@ class TestHtml5TreeConstructionBase {
         expect(Object.keys(attributes).length).toBe(node.attributes!.length);
         for (const attr of node.attributes!) {
           const value =
-            attr.ns !== null ? ngNode.get(`${attr.ns}:${attr.name}`) : attributes[attr.name]?.value;
+            attr.ns !== null ? ngNode.get(`${attr.ns}:${attr.name}`) : attributes[attr.name].value;
           expect(value, `expected ${attr.name} to equal ${value}`).toBe(attr.value);
         }
         expect(
@@ -195,217 +195,220 @@ class TestHtml5TreeConstructionBase {
 
 class BadHtml5libFormat extends RuntimeError {}
 
-function parseTest(testData: string): TreeTest {
-  const treeTest = { script: "both" } as TreeTest;
-  const match = /(?:^#errors\n|\n#errors\n)/m.exec(testData);
-  if (match === null) throw new BadHtml5libFormat(`Expected #errors in\n${testData}`);
+class Html5libTestCaseParser {
+  static parseTest(testData: string): TreeTest {
+    const treeTest = { script: "both" } as TreeTest;
+    const match = /(?:^#errors\n|\n#errors\n)/m.exec(testData);
+    if (match === null) throw new BadHtml5libFormat(`Expected #errors in\n${testData}`);
 
-  const skipAmount = match[0].length;
-  treeTest.data = testData.slice(0, match.index);
+    const skipAmount = match[0].length;
+    treeTest.data = testData.slice(0, match.index);
 
-  const lines = testData
-    .slice(match.index + skipAmount)
-    .replace(/\n+$/, "")
-    .split("\n");
-  let index = lines.findIndex(
-    (line) =>
-      line === "#document-fragment" ||
-      line === "#document" ||
-      line === "#script-off" ||
-      line === "#script-on" ||
-      line === "#new-errors",
-  );
-  if (index === -1) throw new BadHtml5libFormat("Expected #document");
+    const lines = testData
+      .slice(match.index + skipAmount)
+      .replace(/\n+$/, "")
+      .split("\n");
+    let index = lines.findIndex(
+      (line) =>
+        line === "#document-fragment" ||
+        line === "#document" ||
+        line === "#script-off" ||
+        line === "#script-on" ||
+        line === "#new-errors",
+    );
+    if (index === -1) throw new BadHtml5libFormat("Expected #document");
 
-  treeTest.errors = lines.slice(0, index);
-  treeTest.newErrors = [];
-  if (lines[index] === "#new-errors") {
-    index += 1;
-    while (
-      !["#document-fragment", "#document", "#script-off", "#script-on"].includes(lines[index])
-    ) {
-      treeTest.newErrors.push(lines[index]);
+    treeTest.errors = lines.slice(0, index);
+    treeTest.newErrors = [];
+    if (lines[index] === "#new-errors") {
+      index += 1;
+      while (
+        !["#document-fragment", "#document", "#script-off", "#script-on"].includes(lines[index])
+      ) {
+        treeTest.newErrors.push(lines[index]);
+        index += 1;
+      }
+    }
+
+    if (lines[index] === "#document-fragment") {
+      treeTest.context = lines[index + 1].split(/ (.*)/, 2);
+      index += 2;
+    }
+    if (testData.includes("#document-fragment") && treeTest.context === undefined) {
+      throw new BadHtml5libFormat(`failed to find fragment: ${index}: ${lines[index]}`);
+    }
+
+    const script = /#script-(on|off)/.exec(lines[index]);
+    if (script !== null) {
+      treeTest.script = script[1] as "on" | "off";
       index += 1;
     }
-  }
 
-  if (lines[index] === "#document-fragment") {
-    treeTest.context = lines[index + 1].split(/ (.*)/, 2);
-    index += 2;
-  }
-  if (testData.includes("#document-fragment") && treeTest.context === undefined) {
-    throw new BadHtml5libFormat(`failed to find fragment: ${index}: ${lines[index]}`);
-  }
-
-  const script = /#script-(on|off)/.exec(lines[index]);
-  if (script !== null) {
-    treeTest.script = script[1] as "on" | "off";
-    index += 1;
-  }
-
-  if (lines[index] !== "#document") {
-    throw new BadHtml5libFormat(`Expected #document, got ${lines[index]}`);
-  }
-
-  index += 1;
-
-  const document: TreeNode = {
-    type: treeTest.context ? "fragment" : "document",
-    children: [],
-  };
-  const openNodes = [document];
-  treeTest.raw = [];
-  while (index < lines.length) {
-    let m = /^\| ( *)([^ ].*$)/s.exec(lines[index]);
-    if (m === null) throw new BadHtml5libFormat(`Expected '| ' but got ${lines[index]}`);
-
-    treeTest.raw.push(lines[index]);
-
-    let depth = m[1].length;
-    if (depth % 2 === 1) {
-      throw new BadHtml5libFormat("Invalid nesting depth");
-    } else {
-      depth /= 2;
+    if (lines[index] !== "#document") {
+      throw new BadHtml5libFormat(`Expected #document, got ${lines[index]}`);
     }
-    if (depth >= openNodes.length) throw new BadHtml5libFormat("Too deep");
 
-    let node: TreeNode | Attribute;
-    let nodeText = m[2];
-    if (nodeText[0] === '"') {
-      if (nodeText === '"' || nodeText.at(-1) !== '"') {
-        do {
+    index += 1;
+
+    const document: TreeNode = {
+      type: treeTest.context ? "fragment" : "document",
+      children: [],
+    };
+    const openNodes = [document];
+    treeTest.raw = [];
+    while (index < lines.length) {
+      let m = /^\| ( *)([^ ].*$)/s.exec(lines[index]);
+      if (m === null) throw new BadHtml5libFormat(`Expected '| ' but got ${lines[index]}`);
+
+      treeTest.raw.push(lines[index]);
+
+      let depth = m[1].length;
+      if (depth % 2 === 1) {
+        throw new BadHtml5libFormat("Invalid nesting depth");
+      } else {
+        depth /= 2;
+      }
+      if (depth >= openNodes.length) throw new BadHtml5libFormat("Too deep");
+
+      let node: TreeNode | Attribute;
+      let nodeText = m[2];
+      if (nodeText[0] === '"') {
+        if (nodeText === '"' || nodeText.at(-1) !== '"') {
+          do {
+            index += 1;
+            nodeText += "\n" + lines[index];
+          } while (nodeText.at(-1) !== '"');
+        }
+        node = { type: "text", contents: nodeText.slice(1, -1) };
+      } else if ((m = /^<!DOCTYPE ([^ >]*)(?: "([^"]*)" "(.*)")?>$/s.exec(nodeText))) {
+        node = {
+          type: "doctype",
+          name: m[1],
+          publicId: m[2] === undefined || m[2] === "" ? null : m[2],
+          systemId: m[3] === undefined || m[3] === "" ? null : m[3],
+        };
+      } else if (nodeText.startsWith("<!-- ")) {
+        while (!lines[index].endsWith(" -->")) {
           index += 1;
           nodeText += "\n" + lines[index];
-        } while (nodeText.at(-1) !== '"');
+        }
+        node = { type: "comment", contents: nodeText.slice(5, -4) };
+      } else if ((m = /^<(svg |math )?(.+)>$/s.exec(nodeText))) {
+        node = {
+          type: "element",
+          ns: m[1] === undefined ? null : m[1].trimEnd(),
+          tag: m[2],
+          attributes: [],
+          children: [],
+        };
+      } else if ((m = /^([^ ]+ )?([^=]+)="(.*)"$/s.exec(nodeText))) {
+        node = {
+          type: "attribute",
+          ns: m[1] === undefined ? null : m[1].trimEnd(),
+          name: m[2],
+          value: m[3],
+        };
+      } else if (nodeText === "content") {
+        node = { type: "template" };
+      } else {
+        throw new BadHtml5libFormat(`Unexpected node_text: ${nodeText}`);
       }
-      node = { type: "text", contents: nodeText.slice(1, -1) };
-    } else if ((m = /^<!DOCTYPE ([^ >]*)(?: "([^"]*)" "(.*)")?>$/s.exec(nodeText))) {
-      node = {
-        type: "doctype",
-        name: m[1],
-        publicId: m[2] === undefined || m[2] === "" ? null : m[2],
-        systemId: m[3] === undefined || m[3] === "" ? null : m[3],
-      };
-    } else if (nodeText.startsWith("<!-- ")) {
-      while (!lines[index].endsWith(" -->")) {
-        index += 1;
-        nodeText += "\n" + lines[index];
+
+      const open = openNodes.at(-1)!;
+      if (node.type === "attribute") {
+        if (depth !== openNodes.length - 1) {
+          throw new BadHtml5libFormat(`depth ${depth} != ${openNodes.length}`);
+        }
+        if (open.type !== "element") {
+          throw new BadHtml5libFormat(`type :${open.type} != :element`);
+        }
+        if (open.children!.length > 0) throw new BadHtml5libFormat("element has children");
+
+        open.attributes!.push(node);
+      } else if (node.type === "template") {
+        if (depth !== openNodes.length - 1) {
+          throw new BadHtml5libFormat(`depth ${depth} != ${openNodes.length}`);
+        }
+        if (open.type !== "element") {
+          throw new BadHtml5libFormat(`type :${open.type} != :element`);
+        }
+        if (open.tag !== "template") throw new BadHtml5libFormat(`tag :${open.tag} != template`);
+        if (open.children!.length > 0) {
+          throw new BadHtml5libFormat("template has children before the 'content'");
+        }
+
+        openNodes.push(open);
+      } else {
+        openNodes[depth].children!.push(node);
+        openNodes.splice(depth + 1);
+        if (node.type === "element") {
+          openNodes.push(node);
+        }
       }
-      node = { type: "comment", contents: nodeText.slice(5, -4) };
-    } else if ((m = /^<(svg |math )?(.+)>$/s.exec(nodeText))) {
-      node = {
-        type: "element",
-        ns: m[1] === undefined ? null : m[1].trimEnd(),
-        tag: m[2],
-        attributes: [],
-        children: [],
-      };
-    } else if ((m = /^([^ ]+ )?([^=]+)="(.*)"$/s.exec(nodeText))) {
-      node = {
-        type: "attribute",
-        ns: m[1] === undefined ? null : m[1].trimEnd(),
-        name: m[2],
-        value: m[3],
-      };
-    } else if (nodeText === "content") {
-      node = { type: "template" };
-    } else {
-      throw new BadHtml5libFormat(`Unexpected node_text: ${nodeText}`);
+      index += 1;
     }
-
-    const open = openNodes.at(-1)!;
-    if (node.type === "attribute") {
-      if (depth !== openNodes.length - 1) {
-        throw new BadHtml5libFormat(`depth ${depth} != ${openNodes.length}`);
-      }
-      if (open.type !== "element") {
-        throw new BadHtml5libFormat(`type :${open.type} != :element`);
-      }
-      if (open.children!.length > 0) throw new BadHtml5libFormat("element has children");
-
-      open.attributes!.push(node);
-    } else if (node.type === "template") {
-      if (depth !== openNodes.length - 1) {
-        throw new BadHtml5libFormat(`depth ${depth} != ${openNodes.length}`);
-      }
-      if (open.type !== "element") {
-        throw new BadHtml5libFormat(`type :${open.type} != :element`);
-      }
-      if (open.tag !== "template") throw new BadHtml5libFormat(`tag :${open.tag} != template`);
-      if (open.children!.length > 0) {
-        throw new BadHtml5libFormat("template has children before the 'content'");
-      }
-
-      openNodes.push(open);
-    } else {
-      openNodes[depth].children!.push(node);
-      openNodes.splice(depth + 1);
-      if (node.type === "element") {
-        openNodes.push(node);
-      }
-    }
-    index += 1;
+    treeTest.document = document;
+    return treeTest;
   }
-  treeTest.document = document;
-  return treeTest;
-}
 
-function testMethods(tests: TreeTest[]): [string, TestHtml5TreeConstructionBase][] {
-  const methods: [string, TestHtml5TreeConstructionBase][] = [];
-  for (const [index, treeTest] of tests.entries()) {
-    const define = (name: string, testScriptOn: boolean, testContextNode: boolean) =>
-      methods.push([
-        name,
-        new TestHtml5TreeConstructionBase(treeTest, testScriptOn, testContextNode),
-      ]);
-    if (treeTest.script === "both" || treeTest.script === "off") {
-      define(`${index}  script off`, false, false);
-    }
-    if (treeTest.script === "both" || treeTest.script === "on") {
-      define(`${index}  script on`, true, false);
-    }
-    if (treeTest.context) {
+  private static testMethods(tests: TreeTest[]): [string, TestHtml5TreeConstructionBase][] {
+    const methods: [string, TestHtml5TreeConstructionBase][] = [];
+    for (const [index, treeTest] of tests.entries()) {
+      const define = (name: string, testScriptOn: boolean, testContextNode: boolean) =>
+        methods.push([
+          name,
+          new TestHtml5TreeConstructionBase(treeTest, testScriptOn, testContextNode),
+        ]);
       if (treeTest.script === "both" || treeTest.script === "off") {
-        define(`${index}  script off  with node`, false, true);
+        define(`${index}  script off`, false, false);
       }
       if (treeTest.script === "both" || treeTest.script === "on") {
-        define(`${index}  script on  with node`, true, true);
+        define(`${index}  script on`, true, false);
+      }
+      if (treeTest.context) {
+        if (treeTest.script === "both" || treeTest.script === "off") {
+          define(`${index}  script off  with node`, false, true);
+        }
+        if (treeTest.script === "both" || treeTest.script === "on") {
+          define(`${index}  script on  with node`, true, true);
+        }
       }
     }
+    return methods;
   }
-  return methods;
-}
 
-async function generateTests(): Promise<void> {
-  const tcPath = "vendor/html5lib-tests/c67f90eacac14e022b1f2c2e5ac559879581e9ff/tree-construction";
-  const paths = await Dir.globAsync(File.join(tcPath, "*.dat"));
-  if (paths.length === 0) throw new Error("run `pnpm vendor:fetch --source html5lib-tests`");
-  for (const path of paths) {
-    const testName =
-      "TestHtml5TreeConstruction" +
-      File.basename(path, ".dat")
-        .split(/[_-]/)
-        .map((s) => capitalize(s, []))
-        .join("");
-    const tests: TreeTest[] = [];
-    for (let testData of (await getFs().readFile(path, "utf8")).split("\n\n#data\n")) {
-      if (testData.startsWith("#data\n")) {
-        testData = testData.slice(6);
+  static async generateTests(): Promise<void> {
+    const tcPath =
+      "vendor/html5lib-tests/c67f90eacac14e022b1f2c2e5ac559879581e9ff/tree-construction";
+    const paths = await Dir.globAsync(File.join(tcPath, "*.dat"));
+    if (paths.length === 0) throw new Error("run `pnpm vendor:fetch --source html5lib-tests`");
+    for (const path of paths) {
+      const testName =
+        "TestHtml5TreeConstruction" +
+        File.basename(path, ".dat")
+          .split(/[_-]/)
+          .map((s) => capitalize(s, []))
+          .join("");
+      const tests: TreeTest[] = [];
+      for (let testData of (await getFs().readFile(path, "utf8")).split("\n\n#data\n")) {
+        if (testData.startsWith("#data\n")) {
+          testData = testData.slice(6);
+        }
+        try {
+          tests.push(this.parseTest(testData));
+        } catch (e) {
+          if (!(e instanceof BadHtml5libFormat)) throw e;
+          console.warn(`WARNING: ${path} is an invalid format: ${e.message}`);
+        }
       }
-      try {
-        tests.push(parseTest(testData));
-      } catch (e) {
-        if (!(e instanceof BadHtml5libFormat)) throw e;
-        console.warn(`WARNING: ${path} is an invalid format: ${e.message}`);
-      }
+
+      describe(testName, () => {
+        for (const [name, treeTest] of this.testMethods(tests)) {
+          it(name, () => treeTest.runTest());
+        }
+      });
     }
-
-    describe(testName, () => {
-      for (const [name, treeTest] of testMethods(tests)) {
-        it(name, () => treeTest.runTest());
-      }
-    });
   }
 }
 
-await generateTests();
+await Html5libTestCaseParser.generateTests();
