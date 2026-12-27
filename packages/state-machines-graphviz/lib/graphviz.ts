@@ -1,7 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { constGet } from "@blazetrails/ruby-compat/variable";
@@ -20,14 +19,14 @@ export const Graphviz = {
       .filter((it) => it !== "");
     if (names.length === 0) throw new ArgumentError("At least one class must be specified");
 
-    const { file: files, ...drawOptions } = options;
-    for (const file of stringSplit(files ?? "", ",")) await rbFRequireFile(strip(file));
+    options = { ...options };
+    const files = options.file ?? "";
+    delete options.file;
+    for (const file of stringSplit(files, ",")) await rbFRequireFile(strip(file));
 
     for (const className of names) {
-      for (const machine of (
-        constGet(TopLevel, className) as MachineClass
-      ).stateMachines.values()) {
-        await Renderer.drawMachine(machine, drawOptions);
+      for (const machine of (constGet(Object, className) as MachineClass).stateMachines.values()) {
+        await Renderer.drawMachine(machine, options);
       }
     }
   },

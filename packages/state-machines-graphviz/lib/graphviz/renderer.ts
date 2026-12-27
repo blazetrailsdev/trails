@@ -33,8 +33,11 @@ export const Renderer = {
   START_NODE_ID,
 
   async drawMachine(machine: Machine, options: DrawMachineOptions = {}): Promise<Graph> {
-    const { name: graphName, humanNames, ...graphOptions } = options;
-    const name = graphName ?? `${rbModName(machine.ownerClass) ?? ""}_${machine.name}`;
+    const graphOptions = { ...options };
+    const name = graphOptions.name ?? `${rbModName(machine.ownerClass) ?? ""}_${machine.name}`;
+    delete graphOptions.name;
+    const humanNames = graphOptions.humanNames;
+    delete graphOptions.humanNames;
     const graph = await Graph.new(name, graphOptions);
 
     const builder = new Builder(machine, { humanNames });
