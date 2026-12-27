@@ -16,9 +16,8 @@ describe("lint-shard-paths", () => {
     expect([...shards.keys()]).toEqual(LINT_ALL_SHARDS);
     const spread = [...shards].filter(([name]) => name !== "rest").flatMap(([, paths]) => paths);
     expect(spread.toSorted()).toEqual([...packageDirs("."), "scripts"].toSorted());
-    expect(shards.get("rest").join(" ")).toBe(
-      ". --ignore-pattern packages/** --ignore-pattern scripts/**",
-    );
+    const outside = ". --ignore-pattern packages/** --ignore-pattern scripts/**";
+    expect(shards.get("rest").join(" ")).toBe(outside);
   });
 
   it("gives packages added later to more than one shard", () => {
@@ -29,8 +28,7 @@ describe("lint-shard-paths", () => {
         writeFileSync(path.join(root, "packages", name, "a.ts"), "x".repeat(bytes));
       };
       for (let i = 0; i < 9; i++) add(`old-${i}`, 1000 + i);
-      const added = Array.from({ length: 9 }, (_, i) => `new-${i}`);
-      for (const name of added) add(name, 10);
+      for (let i = 0; i < 9; i++) add(`new-${i}`, 10);
       execFileSync("git", ["init", "-q"], { cwd: root });
       execFileSync("git", ["add", "."], { cwd: root });
       const holding = [...lintShardPaths(root)].filter(([, paths]) =>

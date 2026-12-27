@@ -138,14 +138,11 @@ describe("registry-load.mjs", () => {
   const tsx = fileURLToPath(new URL(".", import.meta.resolve("tsx/package.json")));
   const source = { "lib/index.ts": "export const a: number = 1;" };
   const load = (files: Record<string, string>, dependencies = {}) => {
-    const manifest = { name: "@x/a", type: "module", exports: "./lib/index.ts", dependencies };
-    const all = {
-      ...files,
-      "package.json": JSON.stringify({ ...manifest, exports: { ".": manifest.exports } }),
-    };
-    const at = (file: string) => `node_modules/@x/a/${file}`;
+    const exports = { ".": "./lib/index.ts" };
+    const manifest = JSON.stringify({ name: "@x/a", type: "module", exports, dependencies });
+    const all = Object.entries({ ...files, "package.json": manifest });
     return inTmp(
-      Object.fromEntries(Object.entries(all).map(([file, text]) => [at(file), text])),
+      Object.fromEntries(all.map(([file, text]) => [`node_modules/@x/a/${file}`, text])),
       async (dir) => {
         await symlink(tsx, path.join(dir, "node_modules/tsx"));
         return loadFailures(path.join(dir, "node_modules/@x"));
@@ -155,6 +152,11 @@ describe("registry-load.mjs", () => {
 
   it("loads a package that ships TypeScript source through its tsx", async () => {
     expect(await load(source, { tsx: "*" })).toEqual([]);
+  });
+
+  it("still reports such a package when it does not load", async () => {
+    const broken = { "lib/index.ts": 'import "./missing.ts";' };
+    expect(await load(broken, { tsx: "*" })).toEqual([expect.stringContaining("missing.ts")]);
   });
 
   it.each([
