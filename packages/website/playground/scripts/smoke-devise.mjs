@@ -244,6 +244,7 @@ export async function smokeDevise({
   await page.locator("#editor-path", { hasText: "/application-controller.ts" }).waitFor();
   const controller = await source();
   await visit("/teammates/sign-in");
+  await app.locator("form#new_teammate").waitFor();
   const shows = async (edited) => {
     const notice = app.locator(".flash", { hasText: "Edited while running" });
     for (let attempt = 0; ; attempt++) {
