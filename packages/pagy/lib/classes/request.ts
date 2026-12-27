@@ -48,8 +48,11 @@ export class Request {
       this._cookie = (cookies instanceof Map ? cookies.get("pagy") : cookies["pagy"]) ?? null;
     }
     const rootKey = this._options.rootKey;
-    if (!isHash(Object.hasOwn(this._params, rootKey as string) ? this._params[rootKey!] : {})) {
-      const { [rootKey as string]: _dropped, ...rest } = this._params;
+    if (
+      typeof rootKey === "string" &&
+      !isHash(Object.hasOwn(this._params, rootKey) ? this._params[rootKey] : {})
+    ) {
+      const { [rootKey]: _dropped, ...rest } = this._params;
       this._params = Object.freeze(rest);
     }
     Object.freeze(this);
@@ -87,7 +90,9 @@ export class Request {
           ? this._options.pageKey
           : Pagy.DEFAULT.pageKey!;
     }
-    const root = this._params[this._options.rootKey as string] as Params | null | undefined;
+    const rootKey = this._options.rootKey;
+    const root = (typeof rootKey === "string" ? this._params[rootKey] : null) as
+      Params | null | undefined;
     const page =
       root != null && root[pageKey] != null && root[pageKey] !== false
         ? root[pageKey]
@@ -110,7 +115,9 @@ export class Request {
       this._options.limitKey != null && (this._options.limitKey as unknown) !== false
         ? this._options.limitKey
         : Pagy.DEFAULT.limitKey!;
-    const root = this._params[this._options.rootKey as string] as Params | null | undefined;
+    const rootKey = this._options.rootKey;
+    const root = (typeof rootKey === "string" ? this._params[rootKey] : null) as
+      Params | null | undefined;
     const value =
       root != null && root[limitKey] != null && root[limitKey] !== false
         ? root[limitKey]

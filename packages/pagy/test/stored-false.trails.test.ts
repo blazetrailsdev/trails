@@ -155,6 +155,19 @@ describe("Pagy::Request reads a stored false option as unset", () => {
     expect(nested.resolveLimit()).toBe(7);
   });
 
+  it.each([false, undefined, null])("finds no root in the params for a %s root key", (rootKey) => {
+    const root = { page: "3", limit: "7" };
+    const nested = request(
+      { [String(rootKey)]: root },
+      { rootKey: rootKey as never, limit: 10, clientLimit: 50 },
+    );
+    const flat = { [String(rootKey)]: "x" };
+
+    expect(nested.resolvePage()).toBe(1);
+    expect(nested.resolveLimit()).toBe(10);
+    expect(request(flat, { rootKey: rootKey as never }).params).toEqual(flat);
+  });
+
   it("resolve_page uses the default page key", () => {
     expect(request({ page: "3" }, { pageKey: FALSE }).resolvePage()).toBe(3);
     expect(request({ page: "3" }, { pageKey: FALSE }).resolvePage({ forceInteger: false })).toBe(
