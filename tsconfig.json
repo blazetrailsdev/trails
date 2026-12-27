@@ -101,6 +101,8 @@
     { "path": "packages/omniauth-openid/tsconfig.test.json" },
     { "path": "packages/omniauth-oauth2" },
     { "path": "packages/omniauth-oauth2/tsconfig.test.json" },
+    { "path": "packages/omniauth-github" },
+    { "path": "packages/omniauth-github/tsconfig.test.json" },
     { "path": "packages/controller-testing" },
     { "path": "packages/controller-testing/tsconfig.test.json" },
     { "path": "packages/pundit" },

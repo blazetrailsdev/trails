@@ -1663,6 +1663,7 @@ export default defineConfig(
       "packages/strong-migrations/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-openid/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-oauth2/**/*.{ts,tsx,mts,cts}",
+      "packages/omniauth-github/**/*.{ts,tsx,mts,cts}",
       "packages/oauth2/**/*.{ts,tsx,mts,cts}",
       "packages/lograge/**/*.{ts,tsx,mts,cts}",
       "packages/letter-opener/**/*.{ts,tsx,mts,cts}",

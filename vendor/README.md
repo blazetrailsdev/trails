@@ -327,6 +327,28 @@ and `omniauth-oauth2` gems ship no tests, so each source comes from its Git tag.
 `oauth2` 2.1.0 requires `snaky_hash >= 2.0.9` and `auth-sanitizer >= 0.2.5`, and
 `snaky_hash` 2.0.9 accepts hashie below 6, which the vendored 5.2.0 meets.
 
+## `vendor/omniauth-google-oauth2/`, `vendor/omniauth-facebook/`, `vendor/omniauth-github/`, `vendor/omniauth-auth0/`, `vendor/omniauth-gitlab/`, `vendor/omniauth-entra-id/` — the OmniAuth provider anchors
+
+Six strategies that extend `omniauth-oauth2`'s, each ported to a package named
+after its gem. RFC 0451 § 3 vendors them together; the RFC that ports each one is
+its pin's authority.
+
+| Source                   | Version | RFC  |
+| ------------------------ | ------- | ---- |
+| `omniauth-google-oauth2` | 1.2.3   | 0451 |
+| `omniauth-facebook`      | 11.0.0  | 0448 |
+| `omniauth-github`        | 2.0.1   | 0449 |
+| `omniauth-auth0`         | 3.2.0   | 0446 |
+| `omniauth-gitlab`        | 4.2.0   | 0450 |
+| `omniauth-entra-id`      | 3.1.1   | 0447 |
+
+`omniauth-entra-id` is pinned to a commit because 3.1.1 was published without a
+Git tag. The commit is the merge that released it, and its `lib/` matches the
+published gem.
+
+`compareApi` and `compareTests` are off for a source until its package exists. The
+PR that creates the package turns them on.
+
 ## `vendor/omniauth-rails_csrf_protection/` — the OmniAuth CSRF anchor
 
 The omniauth-gem-port RFC also ports `omniauth-rails_csrf_protection`

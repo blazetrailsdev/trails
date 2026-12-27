@@ -1645,6 +1645,7 @@
     "unwalked": ["auth-hash.ts::AuthHash.InfoHash"],
     "residue": { "strategy.ts::Options": "OmniAuth::Strategy::Options" }
   },
+  "omniauth-github": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
   "omniauth-oauth2": {
     "rows": 2,
     "excluded": [],

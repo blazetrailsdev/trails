@@ -1,0 +1,61 @@
+{
+  "name": "@blazetrails/omniauth-github",
+  "version": "0.1.0-alpha0.19",
+  "description": "GitHub sign-in strategy for OmniAuth, mirroring Ruby's omniauth-github",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/omniauth-github"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/omniauth-github#readme",
+  "type": "module",
+  "main": "dist/omniauth-github.js",
+  "types": "dist/omniauth-github.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/omniauth-github.d.ts",
+      "default": "./dist/omniauth-github.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/omniauth": "workspace:*",
+    "@blazetrails/omniauth-oauth2": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/rack-session": "workspace:*",
+    "@blazetrails/rack-test": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "omniauth-github",
+      "ref": "v2.0.1",
+      "sha": "0ac46b59ccdabd4cbe5be4a665df269355081915"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

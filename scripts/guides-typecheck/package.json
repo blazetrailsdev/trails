@@ -84,6 +84,7 @@
     "@blazetrails/strong-migrations": "workspace:*",
     "@blazetrails/omniauth-openid": "workspace:*",
     "@blazetrails/omniauth-oauth2": "workspace:*",
+    "@blazetrails/omniauth-github": "workspace:*",
     "@blazetrails/crass": "workspace:*",
     "@blazetrails/html-sanitizer": "workspace:*",
     "@blazetrails/i18n": "workspace:*",
