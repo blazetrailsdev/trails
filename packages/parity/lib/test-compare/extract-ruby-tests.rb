@@ -410,6 +410,9 @@ class TestExtractor
         # Pass outer node so assertion extraction can walk the block body
         process_it(inner[2], node)
         return
+      when "its"
+        process_its(inner[2], node)
+        return
       when "test"
         process_test_macro(inner[2], node)
         return
@@ -450,6 +453,9 @@ class TestExtractor
         when "it", "specify"
           # Pass inner for desc extraction, outer node includes block for assertions
           process_it_paren(inner, node)
+          return
+        when "its"
+          process_its(inner[2], node)
           return
         when "test"
           process_test_macro_paren(inner, node)
@@ -921,6 +927,41 @@ class TestExtractor
       assertionKinds: assertion_kinds,
       assertionValues: assertion_values,
     }, body_node)
+  end
+
+  def process_its(args, node)
+    attribute = its_attribute(args)
+    return unless attribute
+
+    @describe_stack.push(attribute)
+    process_it_paren([:method_add_arg, node[1], nil], node)
+    @describe_stack.pop
+  end
+
+  def its_attribute(args)
+    attribute = (positional_args(args) || []).first
+    return nil unless attribute.is_a?(Array)
+    if attribute[0] == :array
+      elements = (attribute[1] || []).map { |element| its_array_element(element) }
+      return elements.any?(&:nil?) ? nil : "[#{elements.join(", ")}]"
+    end
+
+    extract_symbol_args(attribute).first || extract_string_from_arg_paren(attribute)
+  end
+
+  def its_array_element(node)
+    return node[1][1] if node[0] == :var_ref && node[1][0] == :@kw
+
+    value = array_element_value(node)
+    value.is_a?(String) ? inspect_loop_value(value) : nil
+  end
+
+  def inspect_loop_value(value)
+    case value
+    when LoopNumber then String.new(value)
+    when LoopSymbolName then value.to_sym.inspect
+    else String.new(value).inspect
+    end
   end
 
   # A description-less RSpec example (`it { is_expected.to eq "x" }`,
@@ -1869,11 +1910,7 @@ class TestExtractor
       when "name", "to_s", "to_sym" then receiver
       when "downcase" then @define_method_loop ? receiver.downcase : nil
       when "inspect"
-        case receiver
-        when LoopNumber then String.new(receiver)
-        when LoopSymbolName then receiver.to_sym.inspect
-        else String.new(receiver).inspect
-        end
+        inspect_loop_value(receiver)
       end
     when :method_add_arg
       inner = node[1]

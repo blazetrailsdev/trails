@@ -40,6 +40,7 @@
   "oauth2",
   "omniauth",
   "omniauth-github",
+  "omniauth-gitlab",
   "omniauth-oauth2",
   "omniauth-openid",
   "omniauth-rails-csrf-protection",

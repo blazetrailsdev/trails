@@ -7,7 +7,7 @@ import { normalizeRailsKind } from "@blazetrails/app-parity/test-compare/asserti
 
 const RUBY_SCRIPT = path.join(__dirname, "../../lib/test-compare/extract-ruby-tests.rb");
 
-function rubyTestCases(src: string): Record<string, { count: number; kinds: string[] }> {
+function extractRuby<T>(src: string, collect: string): T {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec-forms-rb-"));
   try {
     fs.writeFileSync(path.join(dir, "spec_foo.rb"), src);
@@ -16,15 +16,22 @@ function rubyTestCases(src: string): Record<string, { count: number; kinds: stri
       require "json"
       ex = TestExtractor.new
       ex.process_file(File.join(${JSON.stringify(dir)}, "spec_foo.rb"), ${JSON.stringify(dir)})
-      out = {}
-      ex.test_files.each { |f| f[:testCases].each { |tc| out[tc[:description]] = { count: tc[:assertionCount], kinds: tc[:assertionKinds] } } }
-      puts JSON.generate(out)
+      cases = ex.test_files.flat_map { |f| f[:testCases] }
+      puts JSON.generate(${collect})
     `;
     return JSON.parse(execFileSync("ruby", ["-e", driver], { encoding: "utf-8" }));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
+
+const rubyTestCases = (src: string) =>
+  extractRuby<Record<string, { count: number; kinds: string[] }>>(
+    src,
+    "cases.to_h { |tc| [tc[:description], { count: tc[:assertionCount], kinds: tc[:assertionKinds] }] }",
+  );
+
+const rubyTestPaths = (src: string) => extractRuby<string[]>(src, "cases.map { |tc| tc[:path] }");
 
 describe("Ruby extractor minitest spec forms", () => {
   const cases = rubyTestCases(`
@@ -150,6 +157,34 @@ describe("Ruby extractor undescribed examples", () => {
       "expect(x).to eq(1)",
       "is expected to be_a_subset_of('rails/locale/en.yml')",
       'is expected not to be_named("x")',
+    ]);
+  });
+
+  it("nests an rspec-its example under its attribute", () => {
+    const paths = rubyTestPaths(`
+      describe Foo do
+        context "with defaults" do
+          its(:site) { is_expected.to eq 'https://example.com' }
+          its(:site) { is_expected.not_to be_nil }
+          its("name.size") { should eq 3 }
+          its([:key]) { is_expected.to eq 4 }
+          its(["key"]) { is_expected.to eq 5 }
+          its([:key, 0, true, nil]) { is_expected.to eq 7 }
+          its :size do
+            is_expected.to eq 6
+          end
+          its.each { |x| x }
+        end
+      end
+    `);
+    expect(paths).toEqual([
+      "with defaults > site > is expected to eq 'https://example.com'",
+      "with defaults > site > is expected not to be_nil",
+      "with defaults > name.size > is expected to eq 3",
+      "with defaults > [:key] > is expected to eq 4",
+      'with defaults > ["key"] > is expected to eq 5',
+      "with defaults > [:key, 0, true, nil] > is expected to eq 7",
+      "with defaults > size > is expected to eq 6",
     ]);
   });
 

@@ -83,6 +83,7 @@
     "@blazetrails/state-machines-diagram": "workspace:*",
     "@blazetrails/strong-migrations": "workspace:*",
     "@blazetrails/omniauth-openid": "workspace:*",
+    "@blazetrails/omniauth-gitlab": "workspace:*",
     "@blazetrails/omniauth-oauth2": "workspace:*",
     "@blazetrails/omniauth-github": "workspace:*",
     "@blazetrails/crass": "workspace:*",

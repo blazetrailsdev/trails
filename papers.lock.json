@@ -837,6 +837,17 @@
         "omniauth-github@v2.0.1"
       ]
     },
+    "@blazetrails/omniauth-gitlab": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/omniauth",
+        "@blazetrails/omniauth-oauth2",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "omniauth-gitlab@v4.2.0"
+      ]
+    },
     "@blazetrails/omniauth-oauth2": {
       "license": "MIT",
       "dependencies": [

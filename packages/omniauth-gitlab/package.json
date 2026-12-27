@@ -1,0 +1,60 @@
+{
+  "name": "@blazetrails/omniauth-gitlab",
+  "version": "0.1.0-alpha0.19",
+  "description": "GitLab sign-in strategy for OmniAuth, mirroring Ruby's omniauth-gitlab",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/omniauth-gitlab"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/omniauth-gitlab#readme",
+  "type": "module",
+  "main": "dist/omniauth-gitlab.js",
+  "types": "dist/omniauth-gitlab.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/omniauth-gitlab.d.ts",
+      "default": "./dist/omniauth-gitlab.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/omniauth": "workspace:*",
+    "@blazetrails/omniauth-oauth2": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/rack-session": "workspace:*",
+    "@blazetrails/rack-test": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "omniauth-gitlab",
+      "ref": "v4.2.0",
+      "sha": "413c9f5109379479d3fd781e21641cfe50223954"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
