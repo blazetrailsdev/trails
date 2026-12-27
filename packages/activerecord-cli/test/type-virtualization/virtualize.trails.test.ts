@@ -61,7 +61,9 @@ describe("virtualize — fixture pairs", () => {
 
 describe("virtualize — state machines", () => {
   const shapes = (text: string): string[] =>
-    [...text.matchAll(/__TrailsStateMachineMethods<\{ (.*?) \}>/g)].map((m) => m[1]);
+    [...text.matchAll(/(?:Omit<| extends )__TrailsStateMachineMethods<\{ (.*?) \}>/g)].map(
+      (m) => m[1],
+    );
   const model = (body: string, before = ""): string =>
     `${before}export class Vehicle extends Base {\n  static {\n    ${body}\n  }\n}\n`;
   const machine = (args: string): string => `extend(this, MacroMethods).stateMachine(${args});`;
@@ -102,6 +104,7 @@ describe("virtualize — state machines", () => {
     const block = `(m) => { m.event("e"); }`;
     expect(shapesOf(`{ action: null }, ${block}`)).toEqual([`state: never; event: "e"`]);
     expect(shapesOf(`{ integration: false }, ${block}`)).toEqual([`state: never; event: "e"`]);
+    expect(shapesOf(`{ action }, ${block}`)).toEqual([`state: never; event: "e"`]);
     expect(shapesOf(`{ action: "persist" }, ${block}`)).toEqual([
       `action: "persist"; state: never; event: "e"`,
     ]);
@@ -124,6 +127,32 @@ describe("virtualize — state machines", () => {
     expect(shapes(virtualize(src, "vehicle.ts").text)).toEqual([
       `name: "status"; action: "save"; state: never; event: "e" | "f"`,
     ]);
+  });
+
+  test("a hand-written line covers a nameless reopen of a machine from another file", () => {
+    const src = (args: string): string =>
+      `export interface Car extends StateMachineMethods<{ name: "status"; state: "a"; event: "e" }> {}\n` +
+      `export class Car extends Vehicle {\n  static {\n    ${args}\n  }\n}\n`;
+    const reopen = `this.stateMachine((m) => { m.event("e"); });`;
+    const options = { baseNames: ["Vehicle"] };
+    expect(shapes(virtualize(src(reopen), "car.ts", options).text)).toEqual([]);
+    const both = reopen + `this.stateMachine("status", (m) => { m.event("e"); });`;
+    expect(shapes(virtualize(src(both), "car.ts", options).text)[0]).toBe(
+      `action: "save"; state: never; event: "e"`,
+    );
+  });
+
+  test("omits every other member the model gets", () => {
+    const src = model(
+      `this.belongsTo("review"); this.attribute("note", "string"); ` +
+        machine(`(m) => { m.event("review"); }`),
+    );
+    const { text } = virtualize(src, "vehicle.ts", {
+      schemaColumnsByTable: { vehicles: { color: "string" } },
+    });
+    const header = /^export interface Vehicle extends .*$/m.exec(text)![0];
+    for (const name of ["review", "note", "noteWas", "color"])
+      expect(header).toContain(`"${name}"`);
   });
 
   test("declares stateMachine once for a class that calls it twice", () => {
@@ -170,7 +199,8 @@ describe("virtualize — state machines", () => {
     ],
   ])("a model with %s gets no duplicate", (_name, before, heritage, generated) => {
     const src = model(
-      machine(`(m) => { m.event("e"); }`),
+      machine(`(m) => { m.event("e"); }`) +
+        (generated ? machine(`"status", (m) => { m.event("e"); }`) : ""),
       `${before}export interface Vehicle extends ${heritage} {}\n`,
     );
     const { text } = virtualize(src, "vehicle.ts");
@@ -187,7 +217,7 @@ describe("virtualize — state machines", () => {
     expect(read("")).toContain("get state(): string | null;");
     expect(read(", { value: 1 }")).toContain("get state(): number;");
     expect(read(`, { value: 1 }); m.state("b"`)).toContain("get state(): string | null;");
-    expect(read(", { value: 1 }")).toContain(`| "state">`);
+    expect(read(", { value: 1 }")).toMatch(/^export interface .*\| "state"/m);
   });
 });
 

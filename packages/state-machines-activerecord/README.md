@@ -54,6 +54,19 @@ the state and event names from the string literals in the block and writes the l
 a name that is not a literal. Write the line yourself for a machine that has one, and `trails-tsc`
 leaves that machine alone.
 
+`trails-tsc` reads one file at a time, so:
+
+- Name `StateMachineMethods` in the model's own file. A line that extends a type imported from
+  another file is not recognised, and the model gets a second line that may conflict with it.
+- A subclass that adds to a machine from another file should give the machine's name. Without one,
+  the machine is taken to be `state`, unless the subclass has its own line.
+- If that machine has a `namespace` or an `attribute`, write the subclass's line yourself and leave
+  out what it inherits: `Omit<StateMachineMethods<{ ... }>, keyof Vehicle>`.
+
+A subclass that adds states or events gets their methods, and `isState` and `fireStateEvent` accept
+the new names. `stateName` and `stateEvents()` keep the parent's names, because TypeScript does not
+let a subclass widen what a member returns.
+
 The model's constructor sets the initial states. Do not call `initializeStateMachines()`.
 
 ## Refuse direct writes

@@ -571,9 +571,9 @@ function readStateMachineCall(call: ts.CallExpression, onThis: boolean): StateMa
   const namespace = readNameOption(options, "namespace");
   if (attribute === false || namespace === false) return null;
   const integration = propertyValue(options, "integration");
-  const action = propertyValue(options, "action")
-    ? readNameOption(options, "action")
-    : integration?.kind !== ts.SyntaxKind.FalseKeyword && "save";
+  const byDefault =
+    !propertyValue(options, "action") && integration?.kind !== ts.SyntaxKind.FalseKeyword;
+  const action = readNameOption(options, "action") ?? (byDefault && "save");
 
   const names: MachineNames = { states: new Set(), events: new Set(), valuedStates: new Set() };
   addNames(names.states, propertyValue(options, "initial"));
