@@ -158,7 +158,6 @@ export class Index {
     return null;
   }
 
-  /** @missingRailsArgs casecmp? — PERMANENT */
   static resolveStorageType(
     storageType: string | null,
     definition: IndexDefinition | null,
@@ -382,10 +381,7 @@ export class Index {
     return this._redis.ftProfile(this.name, ...args);
   }
 
-  /**
-   * @internal
-   * @missingRailsArgs casecmp? — PERMANENT
-   */
+  /** @internal */
   private isJson(): boolean | null {
     return isCasecmp(rbObjAsString(this._storageType), IndexType.JSON);
   }
