@@ -46,10 +46,10 @@ class GemConstants {
     private readonly resolver: Resolver,
   ) {
     for (const [file, { entities }] of Object.entries(files)) {
-      if (!/^(app|lib)\//.test(file)) continue;
+      const [, autoloaded] = /^(?:app\/[^/]+\/(?:concerns\/)?|lib\/)(.+)\.rb$/.exec(file) ?? [];
       for (const fqn of Object.keys(entities)) {
-        const defined = `/${fqn.toLowerCase().replaceAll("::", "/")}.rb`;
-        if (file.replaceAll("_", "").endsWith(defined)) this.#autoloaded.add(fqn);
+        const defined = fqn.toLowerCase().replaceAll("::", "/");
+        if (autoloaded?.replaceAll("_", "") === defined) this.#autoloaded.add(fqn);
       }
     }
     const railsNames = new Set(
