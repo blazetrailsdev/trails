@@ -29,17 +29,29 @@ interface UnportedGem extends GemResult {
 
 const plain = (name: string): string => name.replace(/[-_:]/g, "").toLowerCase();
 
+const isNamedFor = (constant: string, gem: string): boolean =>
+  plain(constant.split("::")[0]) === plain(gem);
+
 class GemConstants {
   readonly #owners = new Map<string, string[]>();
   readonly #callers = new Map<string, string[]>();
   readonly #unread = new Map<string, string>();
+  readonly #autoloaded = new Set<string>();
 
   constructor(
     sources: Sources,
     private readonly unported: readonly string[],
     rails: RailsManifest["entities"],
+    files: Readonly<Record<string, CallFile>>,
     private readonly resolver: Resolver,
   ) {
+    for (const [file, { entities }] of Object.entries(files)) {
+      if (!/^(app|lib)\//.test(file)) continue;
+      for (const fqn of Object.keys(entities)) {
+        const defined = `/${fqn.toLowerCase().replaceAll("::", "/")}.rb`;
+        if (file.replaceAll("_", "").endsWith(defined)) this.#autoloaded.add(fqn);
+      }
+    }
     const railsNames = new Set(
       Object.keys(rails).flatMap((fqn) =>
         fqn.split("::").map((_, i, path) => path.slice(0, i + 1).join("::")),
@@ -50,7 +62,8 @@ class GemConstants {
     for (const [gem, source] of Object.entries(sources)) {
       if (source === null) this.#unread.set(plain(gem), gem);
       for (const constant of source?.constants ?? []) {
-        if (!railsNames.has(constant)) add(this.#owners, constant, gem);
+        if (!railsNames.has(constant) || isNamedFor(constant, gem))
+          add(this.#owners, constant, gem);
       }
       if (!unported.includes(gem)) continue;
       for (const method of source?.methods ?? []) add(this.#callers, method, gem);
@@ -59,10 +72,13 @@ class GemConstants {
   }
 
   #defining(fqn: string): string[] | undefined {
+    if (this.#autoloaded.has(fqn)) return [];
     const unread = this.#unread.get(plain(fqn));
     const gems = [...(this.#owners.get(fqn) ?? []), ...(unread === undefined ? [] : [unread])];
     if (gems.length === 0) return undefined;
-    return gems.every((gem) => this.unported.includes(gem)) ? gems : [];
+    const isUnported = (gem: string): boolean => this.unported.includes(gem);
+    if (gems.every(isUnported)) return gems;
+    return gems.filter((gem) => isUnported(gem) && isNamedFor(fqn, gem));
   }
 
   constant(name: string, owner: string): string[] {
@@ -89,7 +105,8 @@ class GemConstants {
     const { found, label } = this.resolver.resolve(file, index);
     if (found) return [];
     if (receiver === null) return this.#callers.get(name) ?? [];
-    return /(^|\.)config$/.test(label) ? (this.#callers.get(`config.${name}`) ?? []) : [];
+    if (!/(^|\.)config$/.test(label)) return [];
+    return this.#callers.get(`config.${name.replace(/=$/, "")}`) ?? [];
   }
 }
 
@@ -127,12 +144,8 @@ async function readSites(
   const cache = await openCache(app);
   const [files, known] = await readCalls(app, cache, await extractRuby(app, cache));
   await cache.save();
-  const constants = new GemConstants(
-    sources,
-    names,
-    entities,
-    new Resolver(entities, files, known),
-  );
+  const resolver = new Resolver(entities, files, known);
+  const constants = new GemConstants(sources, names, entities, files, resolver);
   const sites = new Map<string, UnportedGem["sites"]>(names.map((gem) => [gem, {}]));
   for (const [file, { calls, constants: references }] of Object.entries(files)) {
     if (isLeftOut(file, app.levels)) continue;
@@ -164,8 +177,7 @@ export async function readGemOrder(app: App, isFetched = false) {
   const lockfile = File.join(app.rubyRoot, "Gemfile.lock");
   const { gems } = parseLockfile(await File.readAsync(lockfile));
   const requiresOf = (gem: string): string[] => gems.get(gem)?.requires ?? [];
-  const framework = results.filter((g) => g.status === "framework").map((g) => g.gem);
-  const read = closure(names, (gem) => requiresOf(gem).filter((name) => !framework.includes(name)));
+  const read = results.filter((g) => g.status !== "framework").map((g) => g.gem);
   const sources = await readSources(app, gems, read, isFetched ? names : []);
 
   const sites = await readSites(app, rails, sources, names);

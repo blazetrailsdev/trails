@@ -154,8 +154,9 @@ nothing in `app/`, `config/` or `lib/` refers to, and that no ranked gem needs, 
 `possibly unused`: a gem that is only named in `config/*.yml` or a `Gemfile` is one of these.
 
 A call site is a line that names a constant the gem defines, calls on `self` a method one of
-its modules defines and that neither the app nor Rails has, or sets `config.<gem>`. A constant
-that a covered gem defines too is not counted. Files that `exclude` or `disabled` names are
+its modules defines and that neither the app nor Rails has, or reads or sets `config.<gem>`. A constant
+that a covered gem of `Gemfile.lock` defines too is not counted unless it is named for the unported gem, and nor is one that the app
+defines in the file it is autoloaded from. Files that `exclude` or `disabled` names are
 not read, and excluded gems are left out.
 
 A gem's size is the `.rb` files under its `lib/` and `app/`, without templates, and their

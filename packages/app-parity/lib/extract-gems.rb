@@ -66,7 +66,7 @@ class GemSources
   def initialize(root, cache)
     @root = root
     @cache = cache
-    @homes = Gem.path + Dir.glob(File.join(root, "vendor/bundle/ruby/*"))
+    @homes = Dir.glob(File.join(root, "vendor/bundle/ruby/*")) + Gem.path
   end
 
   def find(name, version, type, remotes, revision, is_fetched)
@@ -88,8 +88,10 @@ class GemSources
   def holding(name, dir) = Dir.glob("{,*/}#{name}.gemspec", base: dir).first&.then { |spec| File.dirname(File.join(dir, spec)) }
 
   def installed(dirs, full_name)
-    dirs.flat_map { |dir| Dir.glob("#{full_name}{,-*}", base: dir).sort.map { |found| File.join(dir, found) } }.find { |dir| File.directory?(dir) }
+    dirs.flat_map { |dir| Dir.glob("#{full_name}{,-*}", base: dir).sort.map { |found| File.join(dir, found) } }.find { |dir| source?(dir) }
   end
+
+  def source?(dir) = Dir.glob("{lib,app}/**/*.*", base: dir).any?
 
   def fetch(name, version, remotes)
     target = File.join(@cache, "#{name}-#{version}")

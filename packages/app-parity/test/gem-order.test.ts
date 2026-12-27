@@ -22,7 +22,6 @@ GEM
   specs:
     acme (1.0.0)
       acme-core
-      rack
     acme-core (1.1.0)
       acme-util
     acme-util (1.2.0-x86_64-linux)
@@ -54,7 +53,7 @@ const FILES = {
   [`${GEMS}/acme-core-1.1.0/lib/acme/core.rb`]: "module Acme; module Core; Pair = 1; end; end",
   [`${GEMS}/acme-util-1.2.0-x86_64-linux/lib/acme/util.rb`]: "module Acme::Util; end",
   [`${GEMS}/acme-util-1.2.0-x86_64-linux/lib/acme/util.so`]: "",
-  [`${GEMS}/idle-4.0.0/lib/idle.rb`]: "module Idle; end",
+  [`${GEMS}/idle-4.0.0/lib/idle.rb`]: "module Idle; end\nclass Widget; end",
   "rails/engines/billing/billing.gemspec": "",
   "rails/engines/billing/app/models/billing/plan.rb": "class Billing::Plan; end",
   "rails/app/models/post.rb": [
@@ -68,8 +67,11 @@ const FILES = {
   ].join("\n"),
   "rails/app/models/shop.rb":
     "module Shop\n  module Billing; class Plan; end; end\n  def e = Billing::Plan\nend",
+  "rails/app/models/call.rb": "class Call < Acme::Base[1.0]; end",
+  "rails/app/models/widget.rb": "class Widget; def g = Widget.new; end",
   "rails/app/views/posts/show.html.erb": "<%= title %>\n<% acts_as_acme :a %>",
-  "rails/config/initializers/acme.rb": "Rails.application.config.acme.key = 1",
+  "rails/config/initializers/acme.rb":
+    "Rails.application.config.acme.key = 1\nRails.application.config.acme = 1\nmodule Acme; end",
   "rails/test/models/post_test.rb": "Idle.stop",
 };
 
@@ -104,16 +106,17 @@ describe.runIf(hasRuby)("plan gems", () => {
       expect(lines).toEqual([
         "app gem order: 5 gems in 4 steps, 1 possibly unused",
         "   1. acme-core, acme-util: port together",
-        "        acme-core 1.1.0 (no port): transitive, 1 call sites, 1 Ruby files, 0 defs",
+        "        acme-core 1.1.0 (no port): transitive, 3 call sites, 1 Ruby files, 0 defs",
         "          needs acme-util",
-        "          models 1: app/models/post.rb:3",
+        "          models 2: app/models/call.rb:1, app/models/post.rb:3",
+        "          config 1: config/initializers/acme.rb:3",
         "        acme-util 1.2.0 (no port): transitive, 0 call sites, 1 Ruby files, 0 defs, native extension",
         "          needs acme-core",
-        "   2. acme 1.0.0 (no port): 5 call sites, 1 Ruby files, 4 defs",
+        "   2. acme 1.0.0 (no port): 8 call sites, 1 Ruby files, 4 defs",
         "          needs acme-core",
-        "          models 3: app/models/post.rb:1, app/models/post.rb:2, app/models/post.rb:3",
+        "          models 4: app/models/call.rb:1, app/models/post.rb:1, app/models/post.rb:2, app/models/post.rb:3",
         "          views 1: app/views/posts/show.html.erb:2",
-        "          config 1: config/initializers/acme.rb:1",
+        "          config 3: config/initializers/acme.rb:1, config/initializers/acme.rb:2, config/initializers/acme.rb:3",
         "   3. billing 0.1.0 (no port): 1 call sites, 1 Ruby files, 0 defs",
         "          models 1: app/models/post.rb:6",
         "   4. ghost-kit 3.0.0 (no port): 1 call sites, source not found",
@@ -147,15 +150,23 @@ describe.runIf(hasRuby)("plan gems", () => {
     const lines: string[] = [];
     vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
     const files = {
-      "rails.json": FILES["rails.json"],
+      "rails.json": JSON.stringify({
+        version: "v1",
+        entities: { "I18n::Railtie": {} },
+        packages: { "@blazetrails/i18n": { total: 2, missing: 1, excluded: [] } },
+      }),
+      [`${GEMS}/i18n-1.14.8/lib/i18n.rb`]: "module I18n; end",
+      [`${GEMS}/rails-i18n-8.1.0/lib/rails_i18n.rb`]: "module I18n; end",
       "server/far.gemspec":
         'Gem::Specification.new("far", "1.0.0") { |s| s.summary = "far"; s.authors = ["a"]; s.files = ["lib/far.rb"] }',
       "server/lib/far.rb": "module Far; def self.go = 1; end",
       "rails/vendor/bundle/ruby/3.3.0/bundler/gems/near-0123456789ab/near.gemspec": "",
       "rails/vendor/bundle/ruby/3.3.0/bundler/gems/near-0123456789ab/lib/near.rb":
         "module Near; end",
+      [`${GEMS}/csv-98.0.0/exe/csv`]: "",
       [`${GEMS}/json-99.0.0/lib/json.rb`]: "module JSON; end\nclass Object; end",
-      "rails/lib/a.rb": "Far.go\nNear.go\nJSON.parse(Object)\nJSON::ParserError",
+      "rails/lib/a.rb":
+        "Far.go\nNear.go\nJSON.parse(Object)\nJSON::ParserError\nCSV.parse\nI18n.t(:a)",
     };
     await withApp(
       {},
@@ -166,20 +177,24 @@ describe.runIf(hasRuby)("plan gems", () => {
         await mkdir(path.join(server, "gems"));
         await rename(path.join(server, "far-1.0.0.gem"), path.join(server, "gems/far-1.0.0.gem"));
         const git = `GIT\n  remote: https://github.com/a/near.git\n  revision: 0123456789abcdef\n  specs:\n    near (1.0.0)\n`;
-        const gem = `GEM\n  remote: file://${server}/\n  specs:\n    far (1.0.0)\n    gone (1.0.0)\n    json (99.0.0)\n`;
-        const lock = `${git}\n${gem}\nDEPENDENCIES\n  far\n  gone\n  json\n  near!\n`;
+        const gem = `GEM\n  remote: file://${server}/\n  specs:\n    csv (98.0.0)\n    far (1.0.0)\n    gone (1.0.0)\n    i18n (1.14.8)\n    rails-i18n (8.1.0)\n    json (99.0.0)\n`;
+        const lock = `${git}\n${gem}\nDEPENDENCIES\n  csv\n  far\n  gone\n  i18n\n  rails-i18n\n  json\n  near!\n`;
         await writeFile(path.join(app.rubyRoot, "Gemfile.lock"), lock);
         await planGems(app, ["--fetch"]);
       },
       files,
     );
     expect(lines).toEqual([
-      "app gem order: 3 gems in 3 steps, 1 possibly unused",
+      "app gem order: 5 gems in 5 steps, 1 possibly unused",
       "   1. json 99.0.0 (no port): 2 call sites, 1 Ruby files, 0 defs",
       "          other 2: lib/a.rb:3, lib/a.rb:4",
-      "   2. far 1.0.0 (no port): 1 call sites, 1 Ruby files, 1 defs",
+      "   2. csv 98.0.0 (no port): 1 call sites, source not found",
+      "          other 1: lib/a.rb:5",
+      "   3. far 1.0.0 (no port): 1 call sites, 1 Ruby files, 1 defs",
       "          other 1: lib/a.rb:1",
-      "   3. near 1.0.0 (no port): 1 call sites, 1 Ruby files, 0 defs",
+      "   4. i18n 1.14.8 (partial): 1 of 2 methods missing, 1 call sites, 1 Ruby files, 0 defs",
+      "          other 1: lib/a.rb:6",
+      "   5. near 1.0.0 (no port): 1 call sites, 1 Ruby files, 0 defs",
       "          other 1: lib/a.rb:2",
       "  possibly unused:",
       "      gone 1.0.0 (no port): 0 call sites, source not found",
