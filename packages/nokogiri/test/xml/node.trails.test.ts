@@ -43,6 +43,13 @@ describe("Nokogiri::XML::Node#name=", () => {
     expect(div.toHtml()).toBe('<p b="1">x</p>');
   });
 
+  it("raises on a name that holds a NUL", () => {
+    const p = HTML5.fragment('<p a="1"></p>').children.first()!;
+    expect(() => (p.name = "a\0b")).toThrow("string contains null byte");
+    expect(() => (p.attribute("a")!.name = "a\0b")).toThrow("string contains null byte");
+    expect(p.toHtml()).toBe('<p a="1"></p>');
+  });
+
   it("ignores a node that has no name of its own, as xmlNodeSetName does", () => {
     const frag = HTML5.fragment("<p>x<!--c--></p>");
     for (const child of frag.children.first()!.children.toA()) child.name = "zzz";
