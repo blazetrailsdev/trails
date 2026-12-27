@@ -14,6 +14,20 @@ export interface Metadata {
 export class Metadata extends Model {
   declare static beforeValidation: (typeof ValidationsCallbacks.ClassMethods)["beforeValidation"];
   declare static fromUrl: (typeof Fetching.ClassMethods)["fromUrl"];
+  /** @internal */
+  declare static fetchDocument: (typeof Fetching.ClassMethods)["fetchDocument"];
+  /** @internal */
+  declare static fetchFxtwitterDocument: (typeof Fetching.ClassMethods)["fetchFxtwitterDocument"];
+  /** @internal */
+  declare static fetchNonFxtwitterDocument: (typeof Fetching.ClassMethods)["fetchNonFxtwitterDocument"];
+  /** @internal */
+  declare static validCanonicalUrl: (typeof Fetching.ClassMethods)["validCanonicalUrl"];
+  /** @internal */
+  declare static validImageContentType: (typeof Fetching.ClassMethods)["validImageContentType"];
+  /** @internal */
+  declare static replaceTwitterDomainForOpengraphSupport: (typeof Fetching.ClassMethods)["replaceTwitterDomainForOpengraphSupport"];
+  /** @internal */
+  declare static isTweetUrl: (typeof Fetching.ClassMethods)["isTweetUrl"];
 
   static readonly ATTRIBUTES = ["title", "url", "image", "description"] as const;
 

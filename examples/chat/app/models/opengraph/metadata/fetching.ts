@@ -11,43 +11,50 @@ const ALLOWED_IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/gif", "im
 
 const ClassMethods = {
   async fromUrl(this: typeof Metadata, url: string): Promise<Metadata> {
-    const document = await ClassMethods.fetchDocument(url);
+    const document = await this.fetchDocument(url);
     const attributes = document.opengraphAttributes;
     return new this({
       ...attributes,
-      url: await ClassMethods.validCanonicalUrl(attributes.url ?? null, url),
-      image: await ClassMethods.validImageContentType(attributes.image ?? null),
+      url: await this.validCanonicalUrl(attributes.url ?? null, url),
+      image: await this.validImageContentType(attributes.image ?? null),
     });
   },
 
   /** @internal */
-  async fetchDocument(untrustedUrl: string): Promise<Document> {
-    return ClassMethods.isTweetUrl(untrustedUrl)
-      ? await ClassMethods.fetchFxtwitterDocument(untrustedUrl)
-      : await ClassMethods.fetchNonFxtwitterDocument(untrustedUrl);
+  async fetchDocument(this: typeof Metadata, untrustedUrl: string): Promise<Document> {
+    return this.isTweetUrl(untrustedUrl)
+      ? await this.fetchFxtwitterDocument(untrustedUrl)
+      : await this.fetchNonFxtwitterDocument(untrustedUrl);
   },
 
   /** @internal @missingRailsCall force_encoding — PERMANENT */
-  async fetchFxtwitterDocument(untrustedUrl: string): Promise<Document> {
-    const fxtwitterUrl = ClassMethods.replaceTwitterDomainForOpengraphSupport(untrustedUrl);
+  async fetchFxtwitterDocument(this: typeof Metadata, untrustedUrl: string): Promise<Document> {
+    const fxtwitterUrl = this.replaceTwitterDomainForOpengraphSupport(untrustedUrl);
 
     const location = new Location(fxtwitterUrl!);
     return new Document((await location.readHtml()) ?? null);
   },
 
   /** @internal */
-  async fetchNonFxtwitterDocument(untrustedUrl: string): Promise<Document> {
+  async fetchNonFxtwitterDocument(this: typeof Metadata, untrustedUrl: string): Promise<Document> {
     const location = new Location(untrustedUrl);
     return new Document((await location.readHtml()) ?? null);
   },
 
   /** @internal */
-  async validCanonicalUrl(url: string | null, fallback: string): Promise<string> {
+  async validCanonicalUrl(
+    this: typeof Metadata,
+    url: string | null,
+    fallback: string,
+  ): Promise<string> {
     return url != null && (await new Location(url).isValid()) ? url : fallback;
   },
 
   /** @internal */
-  async validImageContentType(image: string | null): Promise<string | null | undefined> {
+  async validImageContentType(
+    this: typeof Metadata,
+    image: string | null,
+  ): Promise<string | null | undefined> {
     if (!isPresent(image)) return undefined;
 
     try {
@@ -64,7 +71,7 @@ const ClassMethods = {
   },
 
   /** @internal */
-  replaceTwitterDomainForOpengraphSupport(url: string): string | null {
+  replaceTwitterDomainForOpengraphSupport(this: typeof Metadata, url: string): string | null {
     try {
       const uri = URI.parse(url);
       if (TWITTER_HOSTS.includes(uri.host!)) uri.host = FX_TWITTER_HOST;
@@ -76,7 +83,7 @@ const ClassMethods = {
   },
 
   /** @internal */
-  isTweetUrl(url: string): boolean | null {
+  isTweetUrl(this: typeof Metadata, url: string): boolean | null {
     try {
       const uri = URI.parse(url);
       return TWITTER_HOSTS.includes(uri.host!) && isPresent(uri.path) && uri.path !== "/";
