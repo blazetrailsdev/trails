@@ -1,3 +1,4 @@
+import { methodMissingPrototype } from "../lib/method-missing-proxy.js";
 import { describe, expect, it, vi } from "vitest";
 import { Hash } from "../lib/hash.js";
 import { ArgumentError } from "../lib/argument-error.js";
@@ -350,6 +351,22 @@ describe("String#byteslice over an ASCII-8BIT string", () => {
 });
 
 describe("Array#flatten", () => {
+  it("keeps an element whose respond_to? denies to_ary and whose method_missing raises", () => {
+    class Target {
+      isRespondTo(): boolean {
+        return false;
+      }
+
+      methodMissing(method: string): never {
+        throw new Error(`undefined method '${method}'`);
+      }
+    }
+    methodMissingPrototype(Target, { delegate: () => null });
+    const target = new Target();
+
+    expect(flatten([[target]])[0]).toBe(target);
+  });
+
   it("flattens every level and converts an element that answers to_ary", () => {
     const pair = { toAry: () => ["c", ["d"]] };
     expect(flatten(["a", [["b"], pair], null])).toEqual(["a", "b", "c", "d", null]);

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { include } from "@blazetrails/ruby-compat/include";
 import { classModule } from "@blazetrails/ruby-compat/class-module";
+import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -208,6 +209,23 @@ describe("Delegation.generate", () => {
     const message = new Message();
     message.content = "hi";
     expect(String(message)).toBe("hi");
+  });
+
+  it("calls a target that answers only through method_missing", () => {
+    class Target {
+      methodMissing(method: string, ...args: unknown[]): unknown {
+        return [method, ...args];
+      }
+    }
+    methodMissingPrototype(Target, { delegate: () => null });
+    class Order {
+      target = new Target();
+      declare rpush: (...args: unknown[]) => unknown;
+    }
+    Delegation.generate(Order.prototype, ["rpush"], { to: "target" });
+
+    expect(rbObjRespondTo(new Target(), "rpush")).toBe(false);
+    expect(new Order().rpush("a", 1)).toEqual(["rpush", "a", 1]);
   });
 
   it("calls a nil target bare when nilable is false", () => {

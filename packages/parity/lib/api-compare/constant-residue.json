@@ -1388,6 +1388,12 @@
       "models/configuration-methods.ts::ClassMethods": "Kaminari::ConfigurationMethods::ClassMethods"
     }
   },
+  "kredis": {
+    "rows": 33,
+    "excluded": ["default-values.ts::DefaultValuesMethods"],
+    "unwalked": ["default-values.ts::DefaultValues"],
+    "residue": { "type/datetime.ts::DateTime": "Kredis::Type::DateTime" }
+  },
   "letter-opener": {
     "rows": 9,
     "excluded": ["launchy.ts::Launchy"],

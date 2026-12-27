@@ -72,7 +72,8 @@ describe("the gates a scoped parity comparison skips", () => {
       { encoding: "utf8" },
     )
       .trim()
-      .split(" ");
+      .split(" ")
+      .map((dir) => path.basename(dir));
     for (const pkg of ["thor", "actioncable"]) expect(full).not.toContain(pkg);
     const dirs = new Map(
       parityConfig.packages.map((unit) => [unit.name, path.basename(packageDir(unit))]),

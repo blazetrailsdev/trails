@@ -2149,7 +2149,7 @@ describe("CI runs every tooling test suite", () => {
     async () => {
       const runGate = await gateRunner();
       const trailties =
-        "packages/actionmailer packages/app-parity packages/controller-testing packages/devise-i18n " +
+        "examples/chat/packages/kredis packages/actionmailer packages/app-parity packages/controller-testing packages/devise-i18n " +
         "packages/dotenv " +
         "packages/flipper packages/inertia " +
         "packages/jbuilder packages/letter-opener packages/lograge packages/omniauth packages/omniauth-auth0 packages/omniauth-entra-id packages/omniauth-facebook packages/omniauth-github packages/omniauth-gitlab packages/omniauth-google-oauth2 packages/omniauth-oauth2 " +
@@ -2593,9 +2593,15 @@ describe("CI runs every tooling test suite", () => {
     expect(changedPlan(["examples/chat/packages/surfguard/package.json"], enrolled).run).toEqual([
       "surfguard",
     ]);
-    const dirs = (await readdir(path.join(REPO_ROOT, "packages"), { withFileTypes: true }))
-      .filter((e) => e.isDirectory())
-      .map((e) => e.name);
+    const dirsOf = async (parent: string) =>
+      (await readdir(path.join(REPO_ROOT, parent), { withFileTypes: true }))
+        .filter((e) => e.isDirectory())
+        .map((e) => e.name);
+    const examples = "examples/chat/packages";
+    const dirs = [
+      ...(await dirsOf("packages")),
+      ...(await dirsOf(examples)).map((dir) => `${examples}/${dir}`),
+    ];
     const wf = parseYaml(await readFile(CI_YML, "utf8"));
     const scoped = wf.jobs["rails-comparison-scoped"].steps.find(
       (step: { name?: string }) => step.name === "Scoped comparison",

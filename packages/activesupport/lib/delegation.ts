@@ -249,10 +249,10 @@ export namespace Delegation {
         if (_ == null && nilable !== false)
           return Object.hasOwn(NilClass, method) ? NilClass[method].apply(null, args) : undefined;
         if (!(method in Object(_))) {
-          if (!rbObjRespondTo(_, method)) {
+          const missing = (_ as Record<string, unknown> | null | undefined)?.[method];
+          if (missing === undefined && !rbObjRespondTo(_, method)) {
             throw new NoMethodError(`undefined method '${method}' for ${nameErrMesgReceiver(_)}`);
           }
-          const missing = (_ as Record<string, unknown>)[method];
           return typeof missing === "function" ? missing.apply(_, args) : missing;
         }
         return sendOrRead(_, method, args);

@@ -270,6 +270,7 @@ describe("vendor/sources.ts", () => {
       "zeitwerk",
       "rails-dom-testing",
       "crass",
+      "kredis",
       "i18n",
       "erubi",
       "solid-cache",

@@ -647,6 +647,7 @@ const alias = {
     "packages/letter-opener/lib/letter-opener-web/index.ts",
   ),
   "@blazetrails/letter-opener/": path.resolve(__dirname, "packages/letter-opener/lib") + "/",
+  "@blazetrails/kredis/": path.resolve(__dirname, "examples/chat/packages/kredis/lib") + "/",
   "@blazetrails/platform-agent/":
     path.resolve(__dirname, "examples/chat/packages/platform-agent/lib") + "/",
   "@blazetrails/surfguard/": path.resolve(__dirname, "examples/chat/packages/surfguard/lib") + "/",
@@ -1013,6 +1014,10 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/sanitize/lib/sanitize.ts"),
   },
   {
+    find: /^@blazetrails\/kredis$/,
+    replacement: path.resolve(__dirname, "examples/chat/packages/kredis/lib/kredis.ts"),
+  },
+  {
     find: /^@blazetrails\/platform-agent$/,
     replacement: path.resolve(
       __dirname,
@@ -1051,7 +1056,7 @@ const otherResolve = {
       replacement: path.resolve(__dirname, "packages/trailties/lib/index.ts"),
     },
     {
-      find: /^(?:file:\/\/)?.*\/node_modules\/@blazetrails\/(platform-agent|surfguard)\/dist\/(.+)\.js$/,
+      find: /^(?:file:\/\/)?.*\/node_modules\/@blazetrails\/(kredis|platform-agent|surfguard)\/dist\/(.+)\.js$/,
       replacement: path.resolve(__dirname, "examples/chat/packages") + "/$1/lib/$2.ts",
     },
     {
@@ -1438,6 +1443,8 @@ export default defineConfig({
                   "packages/activesupport/test/cache/stores/redis-cache-store.test.ts",
                   "packages/activesupport/test/cache/stores/redis-cache-store.trails.test.ts",
                   "packages/redis/test/**",
+                  "examples/chat/packages/kredis/test/types/**",
+                  "examples/chat/packages/kredis/test/!(trailtie.trails).test.ts",
                 ]),
             ...(process.env.MEMCACHE_SERVERS
               ? []
