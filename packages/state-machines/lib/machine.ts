@@ -32,11 +32,11 @@ import { Scoping } from "./machine/scoping.js";
 import { StateMethods, type StateArgument, type StateBlock } from "./machine/state-methods.js";
 import { Utilities } from "./machine/utilities.js";
 import { MatcherHelpers } from "./matcher-helpers.js";
-import { StateMachines, type IO, type MachineClass, type StateName } from "./namespaces.js";
+import { StateMachines, type MachineClass, type StateName } from "./namespaces.js";
 import { OptionsValidator } from "./options-validator.js";
 import type { State, StateOptions } from "./state.js";
 import { StateCollection } from "./state-collection.js";
-import type { Renderer } from "./stdio-renderer.js";
+import type { DrawOptions, Renderer } from "./stdio-renderer.js";
 
 export interface Machine
   extends
@@ -263,7 +263,7 @@ export class Machine {
     return (this.constructor as typeof Machine).renderer;
   }
 
-  draw(options: { io?: IO } = {}): unknown {
+  draw(options: DrawOptions = {}): unknown {
     return this.renderer.drawMachine(this, options);
   }
 

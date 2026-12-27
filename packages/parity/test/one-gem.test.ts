@@ -17,7 +17,7 @@ const GATES = `parity:api:arity, parity:api:arms:throws, parity:api:blocks, pari
   parity:api:params, parity:api:parents, parity:api:pins, parity:api:pins:ledger,
   parity:api:predicates, parity:api:reasons, parity:api:sends, parity:class-paths:check,
   parity:import-cycles, parity:lint:counts, parity:promises --all, parity:api:returns --gate,
-  parity:test --check, parity:test:assertions, parity:test:ratchet --package fixture-gem`;
+  parity:api:visibility, parity:test --check, parity:test:assertions, parity:test:ratchet --package fixture-gem`;
 
 const GREETER_TEST = `import { describe, expect, it } from "vitest";
 import { Greeter } from "../lib/greeter.js";

@@ -199,6 +199,7 @@ describe("unreadableArtifactMessage", () => {
       "lint-ambiguous-parents.ts",
       "lint-unexported.ts",
       "lint-dead-ports.ts",
+      "lint-visibility.ts",
     ])
       expect(await fs.readFile(path.join(lib, gate), "utf8"), gate).toMatch(
         /await unreadableArtifactMessage\(/,

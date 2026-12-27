@@ -4,9 +4,9 @@ import type { Pagy } from "../../../pagy.js";
 /** @internal */
 export function navAriaLabelAttribute(
   this: Pagy,
-  { ariaLabel = null }: { ariaLabel?: string | null } = {},
+  { ariaLabel = null }: { ariaLabel?: string | false | null } = {},
 ): string {
-  if (ariaLabel == null || (ariaLabel as unknown) === false)
+  if (ariaLabel == null || ariaLabel === false)
     ariaLabel = TopLevel.Pagy!.I18n.translate("pagy.aria_label.nav", { count: this._last });
   return `aria-label="${ariaLabel}"`;
 }

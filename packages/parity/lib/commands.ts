@@ -122,6 +122,11 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   },
   "parity:api:dead": { module: "api-compare/lint-dead-ports.ts" },
   "parity:api:dead:tighten": { module: "api-compare/lint-dead-ports.ts", args: ["--tighten"] },
+  "parity:api:visibility": { module: "api-compare/lint-visibility.ts" },
+  "parity:api:visibility:tighten": {
+    module: "api-compare/lint-visibility.ts",
+    args: ["--tighten"],
+  },
   "parity:lint:counts": { module: "eslint-count.ts", heap: LINT_HEAP },
   "parity:lint:counts:ci": {
     module: "eslint-count.ts",

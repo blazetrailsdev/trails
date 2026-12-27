@@ -91,7 +91,7 @@ const TEST = [
 ].join("\n");
 
 beforeEach(async () => {
-  marks[AR_REGISTER_DIR] = [...arMarks, "extra-surface", "dead-port", "arity"];
+  marks[AR_REGISTER_DIR] = [...arMarks, "extra-surface", "dead-port", "arity", "visibility"];
   root = await fs.mkdtemp(path.join(os.tmpdir(), "package-summary-"));
   await write("CLAUDE.md", ROOT_CLAUDE);
   await write("packages/activerecord/package.json", JSON.stringify({ description: "ORM layer" }));
@@ -125,6 +125,8 @@ beforeEach(async () => {
     "activerecord-test-support": { total: 1, byFile: { "s.rb": 1 } },
   };
   await write("packages/activerecord/parity/arity-mark.json", JSON.stringify(arityMark));
+  const visibilityMark = { activerecord: 2, "activerecord-test-support": 1 };
+  await write("packages/activerecord/parity/visibility-mark.json", JSON.stringify(visibilityMark));
   await write(
     "packages/parity/lib/api-compare/output/api-comparison.json",
     JSON.stringify({
@@ -370,6 +372,7 @@ describe("package-summary", () => {
       unreadPrivates: 0,
       dualSpellings: 1,
       arityMismatches: 3,
+      publicPrivates: 3,
     });
   });
 

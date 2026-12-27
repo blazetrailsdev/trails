@@ -1,4 +1,10 @@
-import { defineModule, extend, included, type SafeBuffer } from "@blazetrails/activesupport";
+import {
+  defineModule,
+  delegate,
+  extend,
+  included,
+  type SafeBuffer,
+} from "@blazetrails/activesupport";
 import { ModelName } from "@blazetrails/activemodel";
 import type { Base } from "@blazetrails/activerecord";
 import type { Book } from "./book.ts";
@@ -11,7 +17,7 @@ export interface Leafable extends Base {
   leaf: Promise<Leaf | null>;
   book: Promise<Book | null>;
   edit: Promise<Edit | null>;
-  title(): Promise<string>;
+  title: string | PromiseLike<string>;
   owningBook(): Promise<Book | null>;
   searchableContent(): Promise<string | SafeBuffer | null>;
   markable(): Promise<string | null>;
@@ -34,10 +40,8 @@ export const Leafable = defineModule({
     base.hasOne("leaf", { as: "leafable", inverseOf: "leafable", touch: true });
     base.hasOne("book", { through: "leaf" });
     base.hasOne("edit", { as: "leafable" });
-  },
 
-  async title(this: Leafable): Promise<string> {
-    return (await this.leaf)!.title;
+    delegate.call(base.prototype, "title", { to: "leaf" });
   },
 
   async owningBook(this: Leafable): Promise<Book | null> {

@@ -1,0 +1,114 @@
+<% contentFor("title", "Strict account"); %>
+
+<% contentFor("adds", async () => { %>
+  <p>
+    <code>devise-security</code> adds rules for passwords, sessions and unused accounts. This page
+    uses five of its modules:
+  </p>
+  <ul>
+    <li>
+      <code>secureValidatable</code> takes the place of Devise's <code>validatable</code>, with rules
+      on what a password contains. It checks the email with <code>rails-email-validator</code>.
+    </li>
+    <li>
+      <code>passwordExpirable</code> asks for a new password after
+      <%= Admin.expirePasswordAfter.inspect() %>.
+    </li>
+    <li><code>passwordArchivable</code> remembers earlier passwords, and refuses them.</li>
+    <li><code>sessionLimitable</code> keeps one session: a new sign-in ends the one before.</li>
+    <li>
+      <code>expirable</code> refuses an account that nobody has used for
+      <%= Admin.expireAfter.inspect() %>.
+    </li>
+  </ul>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <% if (Trails!.env.isProduction()) { %>
+    <p>Production starts with no admin. Create the first one in the console.</p>
+  <% } else { %>
+    <p>There is no sign-up. One admin comes with the app:</p>
+    <table class="tracked seeded">
+      <tr><th scope="row">Email</th><td><%= SeededAdmin.EMAIL %></td></tr>
+      <tr><th scope="row">Password</th><td><%= SeededAdmin.PASSWORD %></td></tr>
+    </table>
+  <% } %>
+
+  <% if (account != null) { %>
+    <h3>What devise-security recorded</h3>
+    <table class="tracked recorded">
+      <tr><th scope="row">password_changed_at</th><td><%= account.password_changed_at %></td></tr>
+      <tr><th scope="row">last_activity_at</th><td><%= account.last_activity_at %></td></tr>
+    </table>
+  <% } else { %>
+    <ul>
+      <li><%= linkTo("Sign in", newAdminSessionPath()) %>, which brings you back here.</li>
+      <li>
+        <%= linkTo("Forget the password", newAdminPasswordPath()) %>, and set a new one from the
+        message that opens.
+      </li>
+      <li>
+        Sign in with a wrong password <%= Admin.maximumAttempts %> times, which locks the account. The
+        message has a link that unlocks it.
+      </li>
+      <% if (!Trails!.env.isProduction()) { %>
+        <li>
+          Sign in, and use the demo buttons that then appear: they expire the password or the account,
+          and sign in on another device.
+        </li>
+      <% } %>
+    </ul>
+  <% } %>
+
+  <h3>The rules for a new password</h3>
+  <ul class="rules">
+    <li>
+      It has <%= Admin.passwordLength.begin %> to <%= Admin.passwordLength.end %> characters.
+    </li>
+    <li>
+      It has at least <%= Admin.passwordComplexity.digit %> digit,
+      <%= Admin.passwordComplexity.lower %> lower-case letter,
+      <%= Admin.passwordComplexity.upper %> upper-case letter and
+      <%= Admin.passwordComplexity.symbol %> punctuation mark or symbol.
+    </li>
+    <li>It is not the account's email.</li>
+    <li>
+      It is not the current password, or one of the <%= Admin.passwordArchivingCount %> before it.
+    </li>
+  </ul>
+<% }); %>
+
+<% if (!Trails!.env.isProduction()) { %>
+  <% contentFor("demo", async () => { %>
+    <% if (account != null) { %>
+      <%= buttonTo("Expire my password", demoExpiredPasswordPath()) %>
+      <p>
+        This page then sends you to a form for a new password, and the form brings you back. Try to
+        break the rules there. The rest of the gallery stays open meanwhile, which is this app's
+        choice: devise-security holds back every page of an app.
+      </p>
+      <%= buttonTo("Sign in on another device", demoOtherDevicePath()) %>
+      <p>
+        Your next click then ends this session. devise-security clears the whole session, so it signs
+        out the other account types as well.
+      </p>
+      <%= buttonTo("Expire my account", demoExpiredAccountPath()) %>
+      <p>This signs you out, and the next sign-in is refused.</p>
+    <% } %>
+    <%= buttonTo("Reset this account", demoSeededAdminPath()) %>
+    <p>
+      This works while signed out, locked or expired. It puts back the first password, forgets the
+      later ones, and ends every session of the account.
+    </p>
+  <% }); %>
+<% } %>
+
+<% contentFor("files", async () => { %>
+  <ul>
+    <li><%= linkToSource("app/models/admin.ts") %></li>
+    <li><%= linkToSource("app/controllers/strict-account-controller.ts") %></li>
+    <li><%= linkToSource("app/controllers/application-controller.ts") %></li>
+    <li><%= linkToSource("db/migrate/20261226000004_devise_create_admins.ts") %></li>
+    <li><%= linkToSource("db/seeds.ts") %></li>
+  </ul>
+<% }); %>

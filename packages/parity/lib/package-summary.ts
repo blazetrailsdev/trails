@@ -48,6 +48,7 @@ import { packageRegisterDirs, readPackageMarks } from "./api-compare/baseline-js
 import { GATED_PACKAGES as EXTRA_SURFACE_GATED } from "./api-compare/extra-surface-mark.js";
 import { MARK_GATE as DEAD_PORT } from "./api-compare/lint-dead-ports.js";
 import type { Counts as DeadPortCounts } from "./api-compare/lint-dead-ports.js";
+import { VISIBILITY_MARK_GATE as VISIBILITY } from "./api-compare/lint-visibility.js";
 import { GATED_PACKAGES as PARAM_NAME_GATED } from "./api-compare/param-name-mark.js";
 import type { PackageMark } from "./api-compare/param-name-mark.js";
 import { ARITY_MARK_GATE } from "./api-compare/lint-arity.js";
@@ -161,6 +162,8 @@ export interface PackageSummary {
     dualSpellings: number;
     /** arity-mark.json: matched pairs taking a number of arguments Rails' method does not. */
     arityMismatches: number;
+    /** visibility-mark.json: Rails-private methods whose port is plain public. */
+    publicPrivates: number;
   };
   params: Ratio | null;
   predicates: Ratio | null;
@@ -604,6 +607,7 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
   );
   const deadMark = await readPackageMarks<Partial<DeadPortCounts>>(DEAD_PORT, parityConfig, root);
   const arityMark = await readPackageMarks<PackageMark>(ARITY_MARK_GATE, parityConfig, root);
+  const visibilityMark = await readPackageMarks<number>(VISIBILITY, parityConfig, root);
   const comparison = await readJson<ApiComparison>(
     path.join(outputDir("api-compare", root), "api-comparison.json"),
   );
@@ -701,6 +705,9 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
           (n, [k, m]) => n + (keys(k) ? m.total : 0),
           0,
         ),
+        publicPrivates: Object.keys(visibilityMark)
+          .filter(keys)
+          .reduce((n, k) => n + visibilityMark[k], 0),
       },
       params:
         measured && paramArtifact !== null

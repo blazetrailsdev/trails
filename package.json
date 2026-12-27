@@ -73,6 +73,8 @@
     "parity:api:dead:tighten": "parity api:dead:tighten",
     "parity:lint:counts": "parity lint:counts",
     "parity:lint:counts:ci": "parity lint:counts:ci",
+    "parity:api:visibility": "parity api:visibility",
+    "parity:api:visibility:tighten": "parity api:visibility:tighten",
     "parity:api:predicates": "parity api:predicates",
     "parity:api:predicates:tighten": "parity api:predicates:tighten",
     "parity:api:params:tighten": "parity api:params:tighten",

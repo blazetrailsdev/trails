@@ -106,7 +106,7 @@ describe("PagesControllerTest", () => {
     t.assertResponse(":success");
 
     const newPage = (await Page.last()) as Page;
-    expect(await newPage.title()).toBe("Another page");
+    expect(await newPage.title).toBe("Another page");
     expect(String((await newPage.body()).content)).toBe("With interesting words.");
     expect((await (await newPage.leaf)!.book).id).toBe(handbook.id);
   });
@@ -118,7 +118,7 @@ describe("PagesControllerTest", () => {
     expect(await Page.count()).toBe(before + 1);
     t.assertResponse(":success");
 
-    expect(await ((await Page.last()) as Page).title()).toBe("Untitled");
+    expect(await ((await Page.last()) as Page).title).toBe("Untitled");
   });
 
   it("create at a specific position", async () => {
@@ -146,7 +146,7 @@ describe("PagesControllerTest", () => {
     t.assertResponse(":no_content");
 
     const updatedPage = (await Page.last()) as Page;
-    expect(await updatedPage.title()).toBe("Better welcome");
+    expect(await updatedPage.title).toBe("Better welcome");
     expect(String((await updatedPage.body()).content)).toBe("With even more interesting words.");
   });
 });

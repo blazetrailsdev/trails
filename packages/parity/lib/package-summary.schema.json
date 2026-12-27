@@ -207,6 +207,9 @@
             },
             "arityMismatches": {
               "type": "integer"
+            },
+            "publicPrivates": {
+              "type": "integer"
             }
           }
         },

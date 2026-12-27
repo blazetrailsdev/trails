@@ -2,7 +2,7 @@
 <% const sidebarToggle = await render("leaves/sidebar-toggle"); %>
 <% const previousLink = await linkToPreviousLeafable(leaf); %>
 <% const leafable = await leaf.leafable; %>
-<% const title = await leafable.title(); %>
+<% const title = await leafable.title; %>
 <% const search = await render("books/searches/search", { book }); %>
 <% const editable = await book.isEditable(); %>
 <% const toggle = editable ? await editingModeToggleSwitch(leaf, { checked: false }) : ""; %>

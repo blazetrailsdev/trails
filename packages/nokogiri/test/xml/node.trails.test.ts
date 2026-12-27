@@ -280,7 +280,7 @@ describe("Nokogiri::XML::Node#dup over libxml2", () => {
 
   it.each([
     ["libxml2", (source: string) => Document.parse(source)],
-    ["parse5", (source: string) => HTML5.Document.parse(source)],
+    ["HTML5", (source: string) => HTML5.Document.parse(source)],
   ])("dup drops methods another %s document installed", (_name, parseDoc) => {
     const doc1 = parseDoc("<div><p>x</p></div>");
     doc1.decorators(XML.Node).push({ awesome: () => true });

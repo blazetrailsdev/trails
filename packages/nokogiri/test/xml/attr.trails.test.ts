@@ -56,3 +56,15 @@ describe("Nokogiri::XML::Attr#value=", () => {
     expect(child.toString()).toBe("bar");
   });
 });
+
+describe("Nokogiri::XML::Node#[]=", () => {
+  it("keeps a wrapped child of the attribute it replaces", () => {
+    const div = HTML5.Document.parse("<div foo='asdf'>").atCss("div")!;
+    const text = div.attributeNodes[0].children.first()!;
+    div.set("foo", "b");
+
+    expect(text.parent).toBeNull();
+    expect(text.content).toBe("asdf");
+    expect(div.get("foo")).toBe("b");
+  });
+});
