@@ -33,7 +33,7 @@ it.runIf(hasRuby && isBuilt)(NAME, { timeout: 60_000 }, async () => {
     for (const name of ["@blazetrails/ruby-compat", "tsx", "typescript-5"]) {
       await symlink(path.join(PACKAGE, "node_modules", name), path.join(modules, name));
     }
-    const unported = { where: ["vendor/rails/v0/q.rb:1", "unported"] };
+    const unported = { where: ["q.rb:1", "unported"] };
     const base = { includes: [], extends: [], instance: {}, class: unported, included: {} };
     const manifest = { version: "v0", entities: { "ActiveRecord::Base": base } };
     const files = {
@@ -51,7 +51,7 @@ it.runIf(hasRuby && isBuilt)(NAME, { timeout: 60_000 }, async () => {
       return spawnSync(process.execPath, argv, { cwd: dir, encoding: "utf8" });
     };
     const { stdout } = run("plan");
-    expect(stdout).toContain("unported ActiveRecord::Base.where (vendor/rails/v0/q.rb:1)");
+    expect(stdout).toContain("unported ActiveRecord::Base.where (q.rb:1)");
     expect(stdout).toContain("1 models in 1 steps, against Rails v0");
     expect(run("--readiness").stdout).toContain("readiness, against Rails v0:");
     expect(run("parity:api").stderr).toContain("unknown surface parity:api; known: api, tests,");
