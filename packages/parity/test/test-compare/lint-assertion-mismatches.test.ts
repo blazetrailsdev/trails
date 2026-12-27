@@ -78,6 +78,24 @@ describe("main", () => {
     expect(vi.mocked(console.error).mock.calls.join("\n")).toContain("partial-scope");
   });
 
+  it("skips a base package no parity config declares any more", async () => {
+    await writeFixtures(
+      { activerecord: [1, 1, 1], "email-validator": [0, 0, 0] },
+      { activerecord: [1, 1, 1], "a-renamed-package": [2, 0, 0] },
+    );
+    expect(await gate(paths)).toBe(0);
+    expect(vi.mocked(console.log).mock.calls.join("\n")).toContain("skipped: a-renamed-package");
+  });
+
+  it("refuses the debt of a renamed package under its new name", async () => {
+    await writeFixtures(
+      { activerecord: [1, 1, 1], "email-validator": [2, 0, 0] },
+      { activerecord: [1, 1, 1], "a-renamed-package": [2, 0, 0] },
+    );
+    expect(await gate(paths)).toBe(1);
+    expect(vi.mocked(console.error).mock.calls.join("\n")).toContain("email-validator");
+  });
+
   it("gates a scoped run against the scope's own base counts", async () => {
     await writeFixtures({ thor: [2, 0, 0] }, { activerecord: [9, 9, 9], thor: [2, 0, 0] });
     expect(await gate(paths, "thor")).toBe(0);

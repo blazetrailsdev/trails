@@ -31,12 +31,12 @@ import {
   renderUnmarked,
   violations,
 } from "./assertion-ratchet.js";
-import { isTrails } from "../config.js";
+import { isTrails, packageRubyNamespaces } from "../config.js";
 import { baseOutputs } from "../main-artifact.js";
 import { PARITY_BIN } from "../api-compare/gate-regen.js";
 import { scopeMismatch, scopeOf, scopedMarks } from "../api-compare/scope.js";
 import { outputDir } from "../output-dir.js";
-import { ROOT_DIR } from "../root.js";
+import { ROOT_DIR, parityConfig } from "../root.js";
 
 export const description = "gate the assertion-level only-shrink ratchet";
 
@@ -88,11 +88,17 @@ export interface Paths {
   base: string;
 }
 
+/** Every name a parity config or a vendored source declares a package under. */
+const DECLARED: ReadonlySet<string> = new Set([
+  ...parityConfig.packages.flatMap((pkg) => [pkg.name, ...packageRubyNamespaces(pkg)]),
+  ...parityConfig.sources.flatMap((source) => source.packages.map((pkg) => pkg.name)),
+]);
+
 /**
  * Gate the artifact on disk against the base's. Returns the exit code.
  *
- * A base package missing from the artifact means a partial-scope run, so the
- * gate bails on it rather than reporting the package as converged.
+ * A declared base package missing from the artifact means a partial-scope run,
+ * so the gate bails on it rather than reporting the package as converged.
  */
 export async function gate(paths: Paths, scope: string | null = null): Promise<number> {
   const baseRel = `${path.basename(paths.base)} at the base`;
@@ -106,7 +112,10 @@ export async function gate(paths: Paths, scope: string | null = null): Promise<n
   }
   const base = scopedMarks(countsFromArtifact(await loadArtifact(paths.base)), scope);
 
-  const missing = missingFromArtifact(current, base);
+  const { missing, retired } = missingFromArtifact(current, base, DECLARED);
+  if (retired.length > 0) {
+    console.log(`assertion-mismatch ratchet: no longer declared, skipped: ${retired.join(", ")}.`);
+  }
   if (missing.length > 0) {
     console.error(renderMissing(missing, baseRel));
     return 1;

@@ -96,14 +96,23 @@ export function violations(
   return { exceeded, unmarked };
 }
 
-/** Base packages that vanished from the artifact — a stale or misscoped run. */
+/**
+ * Base packages that vanished from the artifact. One a parity config still
+ * declares is `missing`: a stale or misscoped run. One none declares was removed
+ * or renamed, so it is `retired`; a new name brings no debt in ({@link violations}).
+ */
 export function missingFromArtifact(
   current: Record<string, Counts>,
   base: Record<string, Counts>,
-): string[] {
-  return Object.keys(base)
+  declared: ReadonlySet<string>,
+): { missing: string[]; retired: string[] } {
+  const absent = Object.keys(base)
     .filter((pkg) => !(pkg in current))
     .sort();
+  return {
+    missing: absent.filter((pkg) => declared.has(pkg)),
+    retired: absent.filter((pkg) => !declared.has(pkg)),
+  };
 }
 
 export function renderExceeded(exceeded: Violation[], basePath: string): string {
