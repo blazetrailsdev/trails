@@ -56,6 +56,12 @@ describe("Mime::Type.lookup_by_extension", () => {
   it("reads EXTENSION_LOOKUP with no leading-dot normalization (mime_type.rb:175-177)", () => {
     expect(MimeType.lookupByExtension("html")).toBe(Mime.get(":html")!);
     expect(MimeType.lookupByExtension(".html")).toBeUndefined();
+    class Extension {
+      toS() {
+        return "html";
+      }
+    }
+    expect(MimeType.lookupByExtension(new Extension())).toBe(Mime.get(":html")!);
   });
 });
 

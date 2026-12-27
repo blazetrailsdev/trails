@@ -17,6 +17,7 @@ import { readFile } from "fs/promises";
 import { fileURLToPath } from "url";
 import { OUTPUT_DIR, ROOT_DIR } from "./config.js";
 import type { CallSkeleton, UnpairedWriter } from "./compare.js";
+import { bodyNameOf } from "./include-graph.js";
 
 import { parseTop, section, tally } from "./lint-call-mismatches.js";
 
@@ -36,7 +37,13 @@ export interface SkeletonArtifact {
   packages: string[];
   skeletons: SkeletonRow[];
   /** `@inventedArm` tags on a declaration no skeleton row was written for. */
-  uncomparedArmTags?: { package: string; tsFile: string; tsName: string; call: string }[];
+  uncomparedArmTags?: {
+    package: string;
+    tsFile: string;
+    tsName: string;
+    tsWriter?: true;
+    call: string;
+  }[];
   /** Ruby writers with a body whose `set` accessor no skeleton row was written for. */
   unpairedWriters?: ({ package: string } & UnpairedWriter)[];
 }
@@ -430,7 +437,7 @@ function pairLine(row: ArmMismatch): string {
     ...(row.kind === "order" ? [`${row.rubyArms.join(" ")} -> ${row.tsArms.join(" ")}`] : []),
     ...(row.raiseClasses ?? []),
   ].join(" ");
-  return `${row.package}/${row.tsFile}#${row.tsName}  ${row.kind}  ${delta}`;
+  return `${row.package}/${row.tsFile}#${bodyNameOf(row)}  ${row.kind}  ${delta}`;
 }
 
 export function renderReport(
@@ -500,7 +507,7 @@ export function renderReport(
     section(
       "Short-circuit mismatches",
       shortCircuits.map((r): [string, number] => [
-        `${r.package}/${r.tsFile}#${r.tsName}  ` +
+        `${r.package}/${r.tsFile}#${bodyNameOf(r)}  ` +
           [...r.missing.map((t) => `-${t}`), ...r.invented.map((t) => `+${t}`)].join(" "),
         r.missing.length + r.invented.length,
       ]),
@@ -550,7 +557,9 @@ export function sampleRows(
   seed: number,
 ): ArmMismatch[] {
   const pool = [...rows].sort((a, b) =>
-    `${a.package}/${a.tsFile}#${a.tsName}`.localeCompare(`${b.package}/${b.tsFile}#${b.tsName}`),
+    `${a.package}/${a.tsFile}#${bodyNameOf(a)}`.localeCompare(
+      `${b.package}/${b.tsFile}#${bodyNameOf(b)}`,
+    ),
   );
   const random = mulberry32(seed);
   for (let i = pool.length - 1; i > 0; i--) {

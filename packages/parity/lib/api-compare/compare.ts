@@ -166,6 +166,7 @@ import { isSourceUnported } from "@blazetrails/parity/unported-files";
 import {
   buildIncludeGraph,
   includeGraphCallSets,
+  bodyNameOf,
   tsBodyName,
   tsMemberOf,
   includeGraphEntities,
@@ -2036,6 +2037,8 @@ export interface CallSkeleton {
   rubySeat?: OwnerSeat;
   tsFile: string;
   tsName: string;
+  /** See `CallMismatch.tsWriter`. */
+  tsWriter?: true;
   /** The TS class the pair resolved to; `""` is a top-level function. */
   tsOwner?: string;
   ruby: string[];
@@ -3121,9 +3124,7 @@ export function uncomparedCallTags(
   }
   const out = [...candidates]
     .filter(
-      ([key, [t]]) =>
-        !compared.has(key) &&
-        !compared.has(callTagKey(t.tsFile, "", tsBodyName(t.tsName, t.tsWriter === true))),
+      ([key, [t]]) => !compared.has(key) && !compared.has(callTagKey(t.tsFile, "", bodyNameOf(t))),
     )
     .flatMap(([, tags]) => tags);
   return out.sort((a, b) =>
@@ -6435,7 +6436,7 @@ function compareUnder(
             rubyOwner: rubyModule,
             rubySeat: level,
             tsFile: skeletonFile,
-            tsName,
+            ...tsMemberOf(bodyName),
             ...(tsClass !== undefined ? { tsOwner: tsClass } : {}),
             ruby: foldSkeletonTokens(rubySkeleton, "ruby", tsFolded),
             ts: tsFolded,
@@ -6446,7 +6447,7 @@ function compareUnder(
               "ruby",
             ),
             tsHelpers: sameFileHelperSkeletons(
-              tsName,
+              bodyName,
               tsSkeletons[0],
               tsSkeletonOf,
               "ts",

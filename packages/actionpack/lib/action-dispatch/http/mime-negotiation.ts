@@ -114,7 +114,7 @@ export class MimeNegotiation {
     this.parameters["format"] = toS(extensions[0]);
     this.setHeader(
       "action_dispatch.request.formats",
-      extensions.map((extension) => MimeType.lookupByExtension(extension as string)),
+      extensions.map((extension) => MimeType.lookupByExtension(extension)),
     );
   }
 

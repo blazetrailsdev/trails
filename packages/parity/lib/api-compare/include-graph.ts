@@ -191,6 +191,11 @@ export function tsBodyName(tsName: string, writer: boolean): string {
   return writer ? `${tsName}=` : tsName;
 }
 
+/** The name one artifact row's body is keyed by (see {@link tsBodyName}). */
+export function bodyNameOf(row: { tsName: string; tsWriter?: true }): string {
+  return tsBodyName(row.tsName, row.tsWriter === true);
+}
+
 /** The inverse of {@link tsBodyName}: the member a body name was recorded for. */
 export function tsMemberOf(bodyName: string): { tsName: string; tsWriter?: true } {
   return bodyName.endsWith("=")

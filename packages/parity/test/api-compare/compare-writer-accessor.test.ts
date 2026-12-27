@@ -159,6 +159,20 @@ describe("compare.ts --calls over a get/set pair", () => {
     expect(arms.skeletons.find((s) => s.rubyName === "owner=")?.inventedArms).toEqual(["if"]);
   });
 
+  it("splices the getter a setter reads into both sides", () => {
+    const reader = method("owner", { skeleton: ["if"] });
+    const { arms } = compare(
+      [reader, method("owner=", { params: VALUE, skeleton: ["ref:owner"] })],
+      [reader, setter({ calls: ["owner"], skeleton: ["ref:owner"] })],
+    );
+    expect(arms.skeletons.find((s) => s.rubyName === "owner=")).toMatchObject({
+      tsName: "owner",
+      tsWriter: true,
+      rubyHelpers: { owner: ["if"] },
+      tsHelpers: { owner: ["if"] },
+    });
+  });
+
   it("reports a stale receipt on the half it is written on", () => {
     const { calls } = compare(RUBY, [
       GETTER,

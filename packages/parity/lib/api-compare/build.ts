@@ -65,7 +65,7 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import * as ts from "typescript-5";
 import { fileURLToPath } from "url";
-import { tsBodyName } from "./include-graph.js";
+import { bodyNameOf, tsBodyName } from "./include-graph.js";
 import { OUTPUT_DIR, ROOT_DIR, packageSrcDir } from "./config.js";
 import {
   type ExcludeEntry,
@@ -407,11 +407,6 @@ export function fileModuleName(fileName: string): string {
     .split("-")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join("");
-}
-
-/** The name one artifact row's body is keyed by (see `tsBodyName`). */
-function bodyNameOf(row: { tsName: string; tsWriter?: true }): string {
-  return tsBodyName(row.tsName, row.tsWriter === true);
 }
 
 /** One declaration a `@missingRailsCall` tag can be minted onto: its body name,
