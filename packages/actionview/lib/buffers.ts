@@ -149,8 +149,7 @@ export class RawOutputBuffer {
 
   append(value: unknown): this {
     if (value === null || value === undefined) return this;
-    rejectThenable(value);
-    this.buffer.appendRaw(value instanceof SafeBuffer ? value.toString() : String(value));
+    this.buffer.appendRaw(toRawString(value));
     return this;
   }
 
@@ -265,6 +264,7 @@ function toRawString(value: unknown): string {
   rejectThenable(value);
   if (value instanceof SafeBuffer) return value.toString();
   if (value instanceof OutputBuffer) return value.toStr();
+  if (typeof value === "symbol") return value.description!;
   return String(value);
 }
 

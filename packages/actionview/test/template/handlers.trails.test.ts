@@ -12,6 +12,9 @@ describe("Template::Handlers.extended", () => {
       "test/greeting.html": "<p>Hello</p>",
       "ruby_template.ruby":
         'let body = "";\nbody += ["Hello", "from", "Ruby", "code"].join(" ");\nreturn body;',
+      "test/namespace.builder": 'xml.rdf(Symbol.for("RDF"), { about: Symbol.for("&rdf;") });',
+      "test/comments.builder":
+        'xml.commentBang(Symbol.for("a")); xml.commentBang(65); xml.commentBang(":a");',
     });
     const lookupContext = new LookupContext(null, {}, []);
     lookupContext.appendViewPaths([resolver]);
@@ -29,6 +32,18 @@ describe("Template::Handlers.extended", () => {
   it("renders a .ruby template's source verbatim as code", async () => {
     expect(String(await buildView().render({ template: "ruby_template" }))).toBe(
       "Hello from Ruby code",
+    );
+  });
+
+  it("a .builder template's comment takes to_s of its text", async () => {
+    expect(String(await buildView().render({ template: "test/comments" }))).toBe(
+      "<!-- a -->\n<!-- 65 -->\n<!-- :a -->\n",
+    );
+  });
+
+  it("a .builder template writes a namespace and an unescaped attribute as Symbols", async () => {
+    expect(String(await buildView().render({ template: "test/namespace" }))).toBe(
+      '<rdf:RDF about="&rdf;"/>\n',
     );
   });
 });
