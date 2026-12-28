@@ -2131,6 +2131,40 @@ describe("rbObjRespondTo method cache", () => {
     expect(rbObjRespondTo(widget, "spin")).toBe(true);
   });
 
+  it("answers a String and a Symbol apart for one name", () => {
+    rbModDefineMethod(rbCSymbol, "spin", () => "spun");
+    try {
+      expect(rbObjRespondTo("posts", "spin")).toBe(false);
+      expect(rbObjRespondTo(":posts", "spin")).toBe(true);
+      expect(rbObjRespondTo("posts", "spin")).toBe(false);
+    } finally {
+      delete (rbCSymbol.prototype as Record<string, unknown>).spin;
+      rbClearMethodCache();
+    }
+    expect(rbObjRespondTo(":posts", "spin")).toBe(false);
+  });
+
+  it("answers a method String gains after a negative answer", () => {
+    expect(rbObjRespondTo("posts", "spin")).toBe(false);
+    Object.defineProperty(String.prototype, "spin", { value: () => "spun", configurable: true });
+    try {
+      expect(rbObjRespondTo("posts", "spin")).toBe(true);
+    } finally {
+      delete (String.prototype as unknown as Record<string, unknown>).spin;
+    }
+    expect(rbObjRespondTo("posts", "spin")).toBe(false);
+    Object.defineProperty(String.prototype, "respondToMissing", {
+      value: (mid: string) => mid === "spin",
+      configurable: true,
+    });
+    try {
+      expect(rbObjRespondTo("posts", "spin")).toBe(true);
+    } finally {
+      delete (String.prototype as unknown as Record<string, unknown>).respondToMissing;
+    }
+    expect(rbObjRespondTo("posts", "spin")).toBe(false);
+  });
+
   it("consults respondToMissing on every call", () => {
     let answer = false;
     class Ghost {

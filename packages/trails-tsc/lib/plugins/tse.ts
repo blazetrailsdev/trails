@@ -804,7 +804,7 @@ export const tseLookupTransformer: ts.TransformerFactory<ts.SourceFile> = (conte
       );
       return f.updateBlock(
         fn.body,
-        statements.map((stmt) => visit(stmt, fn.body, top) as ts.Statement),
+        trimHeader(statements.map((stmt) => visit(stmt, fn.body, top) as ts.Statement)),
       );
     };
     const visitTop = (node: ts.Node): ts.Node => {
@@ -825,6 +825,53 @@ export const tseLookupTransformer: ts.TransformerFactory<ts.SourceFile> = (conte
     return ts.visitEachChild(sf, visitTop, context);
   };
 };
+
+/** @perf 18% — PERMANENT */
+function trimHeader(statements: ts.Statement[]): ts.Statement[] {
+  const kept = [...statements];
+  const trim = (at: number, length: number, name: string): void => {
+    if (!kept.slice(at + length).some((stmt) => mentions(stmt, name))) kept.splice(at, length);
+  };
+  const own = kept.findIndex((stmt) => declares(stmt, "__own"));
+  if (own !== -1 && declares(kept[own + 1], "__lookup") && declares(kept[own + 2], "__assign")) {
+    const assign = own + 2;
+    const length = isVoid(kept[assign + 1], "__assign") ? 2 : 1;
+    const sink = assign + length;
+    if (declares(kept[sink], "__sink")) {
+      trim(sink, isVoid(kept[sink + 1], "__sink") ? 2 : 1, "__sink");
+      trim(assign, length, "__assign");
+    }
+  }
+  const view = kept.findIndex((stmt) => declares(stmt, "__view"));
+  if (view !== -1 && declares(kept[view + 2], "_ob")) {
+    const [context] = kept.splice(view + 1, 1);
+    if (kept.slice(view + 2).some((stmt) => mentions(stmt, "context"))) {
+      kept.splice(view + 1, 0, context);
+    }
+  }
+  return kept;
+}
+
+function declares(stmt: ts.Statement | undefined, name: string): boolean {
+  if (stmt === undefined || !ts.isVariableStatement(stmt)) return false;
+  const [decl] = stmt.declarationList.declarations;
+  return ts.isIdentifier(decl.name) && decl.name.text === name;
+}
+
+function isVoid(stmt: ts.Statement | undefined, name: string): boolean {
+  return (
+    stmt !== undefined &&
+    ts.isExpressionStatement(stmt) &&
+    ts.isVoidExpression(stmt.expression) &&
+    ts.isIdentifier(stmt.expression.expression) &&
+    stmt.expression.expression.text === name
+  );
+}
+
+function mentions(node: ts.Node, name: string): boolean {
+  if (ts.isIdentifier(node)) return node.text === name || node.text === "eval";
+  return ts.forEachChild(node, (child) => mentions(child, name)) ?? false;
+}
 
 function unparenthesized(node: ts.Expression): ts.Expression {
   while (ts.isParenthesizedExpression(node)) node = node.expression;

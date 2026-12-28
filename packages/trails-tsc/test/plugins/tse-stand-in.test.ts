@@ -11,7 +11,7 @@ import {
 } from "@blazetrails/actionview";
 import { FixtureResolver } from "@blazetrails/actionview/testing/resolvers";
 import { block, hashAref, keys } from "@blazetrails/ruby-compat";
-import { tseLookupTransformer, virtualizeTse } from "../../lib/plugins/tse.js";
+import { tseLookupTransformer, virtualizeHandler, virtualizeTse } from "../../lib/plugins/tse.js";
 
 // @ts-expect-error -- Property 'glob' does not exist on type 'ImportMeta'
 const globbed: Record<string, string> = import.meta.glob(
@@ -490,6 +490,46 @@ describe("TSE stand-in scope", () => {
 
   it("binds an assignment made inside a nested function", async () => {
     expect(await render("<% (() => { count = 5; })() %><%= count %>")).toBe("5");
+  });
+
+  it("keeps only the header a template uses", async () => {
+    const header = (source: string): string[] =>
+      ["Object.create(__view", "__assign =", "__sink ="].filter((part) =>
+        standIn(source).toString().includes(part),
+      );
+    expect(header('<p><%= "a" %></p><%= virtualPath %>')).toEqual([]);
+    expect(header("<% count = 1 %>")).toEqual(["__assign ="]);
+    expect(header("<% count += 1 %>")).toEqual(["__assign ="]);
+    expect(header("<% for (item of [1]) { %><% } %>")).toEqual(["__assign =", "__sink ="]);
+    expect(header("<%= yield %>")).toEqual(["Object.create(__view"]);
+    expect(header("<%= [1].map(() => yield) %>")).toEqual(["Object.create(__view"]);
+    expect(header("<%= context.capture(() => {}) %>")).toEqual(["Object.create(__view"]);
+    expect(header('<%= eval("context") %><%= virtualPath %>')).toHaveLength(3);
+  });
+
+  it("runs a template's own declaration of a header name", async () => {
+    expect(await render("<% var context = 1, count = 3 %><%= count %>")).toBe("3");
+    expect(
+      await render("<% const __sink = this.virtualPath = 'hit' %><%= this.virtualPath %>"),
+    ).toBe("hit");
+    expect(await render("<% var context = (this.virtualPath = 'hit') %><%= virtualPath %>")).toBe(
+      "hit",
+    );
+  });
+
+  it("keeps only the header a handler's output uses", () => {
+    const emit = (code: string): string =>
+      ts.transpileModule(virtualizeHandler(code, code, { view: "any" }).ts, {
+        compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+        transformers: { before: [tseLookupTransformer] },
+      }).outputText;
+    expect(emit("return title;")).not.toMatch(/__assign|__sink/);
+    expect(emit("title = 1; return title;")).toContain("__assign =");
+    expect(emit("title = 1; return title;")).not.toContain("__sink");
+    expect(emit("[title] = [1]; return title;")).toContain("__sink =");
+    expect(emit("var context = 1, count = 3; return title + count;")).toContain(
+      "var context = 1, count = 3;",
+    );
   });
 
   it("does not overwrite a global the template assigns", async () => {
