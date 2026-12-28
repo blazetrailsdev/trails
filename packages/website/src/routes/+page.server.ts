@@ -1,126 +1,76 @@
-import { codeToHtml } from "shiki";
+import { loadParity } from "#lib/parity.ts";
+import { EXAMPLE, excerpt, heroPane } from "#lib/samples.ts";
 
-import * as fs from "fs/promises";
-import * as path from "path";
-
-import { GITHUB_REPO, REPO_ROOT, loadParity, percent, shortSha } from "#lib/parity.ts";
-
-const EXAMPLE = "examples/homepage";
-const EXAMPLE_ROOT = path.join(REPO_ROOT, EXAMPLE);
-
-const blocks = [
+const stops = [
   {
-    file: "app/models/post.ts",
+    file: "config/routes.ts",
     lang: "ts",
-    title: "Models are typed classes.",
-    body: "One model can draw on most of the stack: associations and validations, an attached image, a rich-text body, an encrypted column, live Turbo broadcasts, and a background job run after commit.",
+    from: 'this.resources("posts"',
+    to: "});",
+    title: "A request arrives",
+    rails: "The same resources, member and named routes, in the file you expect.",
+    js: "One file lists every URL, where an Express app would scatter app.get calls. Links are generated from it.",
   },
   {
     file: "app/controllers/posts-controller.ts",
     lang: "ts",
-    title: "Controllers turn requests into responses.",
-    body: "An action reads params, loads records, and renders a view or redirects. Filters, strong parameters and HTTP caching come with it, under the names Rails uses.",
+    from: "async create()",
+    to: "}",
+    title: "A controller answers",
+    rails: "Strong parameters, the current user and a redirect, under their Rails names.",
+    js: "A handler with a home. Filtering input, reporting invalid fields and redirecting are already solved.",
   },
   {
-    file: "config/routes.ts",
+    file: "app/models/post.ts",
     lang: "ts",
-    title: "Routes map URLs to actions.",
-    body: "The routing DSL keeps Rails' names: `resources` with nested and shallow routes, `member` actions, and named routes.",
+    from: "static {",
+    to: "}",
+    title: "The model saves",
+    rails:
+      "Active Record: associations, validations, callbacks, scopes and encryption. You await the query.",
+    js: "Where you might use Prisma or Drizzle, plus uploads and rules that live with the data. Types come from your schema.",
   },
   {
     file: "app/views/posts/show.html.tse",
     lang: "erb",
-    title: "Views are typed templates.",
-    body: "TSE (TypeScript Embedded) is trails' replacement for ERB (Embedded RuBy): the same `<% %>` and `<%= %>` tags, with TypeScript inside. Helpers such as `imageTag` and `turboStreamFrom` keep their Rails names.",
+    from: "<%= turboStreamFrom",
+    to: "</article>",
+    title: "The page renders",
+    rails: "ERB’s tags with TypeScript inside, and Turbo Streams for live updates.",
+    js: "Server-rendered templates that are type-checked. Prefer React, Svelte or Vue? They plug in through Vite.",
   },
   {
-    file: "app/views/post-mailer/published.html.tse",
-    lang: "erb",
-    title: "Typed templates, even in email.",
-    body: "A mailer view is checked like any other: `post` has the type `PostMailer` declares, and `render` checks the partial's locals against its `locals:` signature.",
-  },
-  {
-    file: "app/controllers/feeds-controller.ts",
+    file: "app/jobs/notify-followers-job.ts",
     lang: "ts",
-    title: "Your API documents itself.",
-    body: "`asJson` and `render` carry the type of the JSON they produce, so `bin/trails openapi` writes an OpenAPI 3.1 spec from your actions and routes, and `--client` generates a typed client for the frontend.",
+    from: "async perform(",
+    to: "}",
+    title: "A job picks up the rest",
+    rails: "Active Job, with Solid Queue ported behind it.",
+    js: "The background work you might add BullMQ for is in the box, and can run on your database.",
+  },
+  {
+    file: "app/mailers/post-mailer.ts",
+    lang: "ts",
+    from: "async published(",
+    to: "}",
+    title: "An email goes out",
+    rails: "Action Mailer, templates, previews and all.",
+    js: "Nodemailer’s job, with templates checked by the same compiler as your pages.",
   },
 ];
 
-const HERO = path.join(EXAMPLE_ROOT, "hero");
-
-async function heroPane(file: string, source: string, lang: string) {
-  const errors: Record<string, string> = JSON.parse(
-    await fs.readFile(path.join(HERO, "errors.json"), "utf8"),
-  );
-  const error = errors[file];
-  const [, line, col] = /\((\d+),(\d+)\): /.exec(error)!;
-  const [, name] = /'([^']+)' does not exist/.exec(error)!;
-  const code = (await fs.readFile(path.join(HERO, source), "utf8")).trimEnd();
-  const from = Number(col) - 1;
-  return withError(code, lang, Number(line), from, from + name.length, error);
-}
-
-function withError(
-  code: string,
-  lang: string,
-  line: number,
-  from: number,
-  to: number,
-  message: string,
-) {
-  return codeToHtml(code, {
-    lang,
-    theme: "github-dark",
-    decorations: [
-      {
-        start: { line: line - 1, character: from },
-        end: { line: line - 1, character: to },
-        properties: { class: "squiggle" },
-      },
-    ],
-    transformers: [
-      {
-        line(node, n) {
-          if (n === line) {
-            node.children.push({
-              type: "element",
-              tagName: "span",
-              properties: { class: "tip" },
-              children: [{ type: "text", value: message }],
-            });
-          }
-        },
-      },
-    ],
-  });
-}
-
 export async function load() {
-  const parity = await loadParity();
-  const { version } = JSON.parse(
-    await fs.readFile(path.join(REPO_ROOT, "packages/trails/package.json"), "utf8"),
-  ) as { version: string };
+  const { tests, buildRef } = await loadParity();
   return {
-    version,
-    measuredAt: shortSha(parity.measuredAt),
-    buildRef: parity.buildRef,
-    coverage: Object.fromEntries(parity.packages.map((p) => [p.name, percent(p.api)])),
-    hero: {
-      check: await heroPane("app/controllers/posts-controller.ts", "posts-controller.ts", "ts"),
-      view: await heroPane("app/views/post-mailer/published.html.tse", "published.html.tse", "erb"),
-    },
-    blocks: await Promise.all(
-      blocks.map(async ({ lang, ...rest }) => ({
-        ...rest,
-        body: rest.body.split("`"),
-        href: `${GITHUB_REPO}/blob/${parity.buildRef}/${EXAMPLE}/${rest.file}`,
-        html: await codeToHtml(
-          (await fs.readFile(path.join(EXAMPLE_ROOT, rest.file), "utf8"))
-            .replace(/^(import [^;]*;\n)+\n?/, "")
-            .trimEnd(),
-          { lang, theme: "github-dark" },
-        ),
+    tests,
+    example: `tree/${buildRef}/examples`,
+    caught: await heroPane("app/controllers/posts-controller.ts", "posts-controller.ts", "ts"),
+    stops: await Promise.all(
+      stops.map(async ({ file, lang, from, to, ...copy }) => ({
+        ...copy,
+        file,
+        href: `blob/${buildRef}/${EXAMPLE}/${file}`,
+        html: await excerpt(file, lang, from, to),
       })),
     ),
   };

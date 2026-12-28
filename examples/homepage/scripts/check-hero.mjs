@@ -9,6 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const expected = JSON.parse(fs.readFileSync(path.join(root, "hero/errors.json"), "utf8"));
 const controller = "app/controllers/posts-controller.ts";
 const view = "app/views/post-mailer/published.html.tse";
+const frontend = "app/javascript/feed.ts";
 
 async function compile(name, edits) {
   const scratch = path.join(root, `.hero-check-${name}`);
@@ -49,8 +50,13 @@ if (unedited.length > 0) {
   process.exit(1);
 }
 
+const typescript = await compile("typescript", [
+  ["hero/posts-controller.ts", controller],
+  ["hero/feed.ts", frontend],
+]);
 const runs = {
-  [controller]: await compile("controller", [["hero/posts-controller.ts", controller]]),
+  [controller]: typescript,
+  [frontend]: typescript,
   [view]: await compile("view", [["hero/published.html.tse", view]]),
 };
 
@@ -64,4 +70,4 @@ for (const [file, error] of Object.entries(expected)) {
   }
 }
 if (failed) process.exit(1);
-console.log("check-hero: both hero errors match the compiler");
+console.log("check-hero: every hero error matches the compiler");

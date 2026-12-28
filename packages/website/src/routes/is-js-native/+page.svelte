@@ -5,24 +5,12 @@
   import "#lib/brand.css";
   import { resolve } from "$app/paths";
   import { onMount } from "svelte";
-  import Terminal from "#lib/Terminal.svelte";
+  import { REPO as repo, navLeft, navRight } from "#lib/nav.ts";
   import { startFlowField } from "#lib/flow-field.ts";
 
   let { data } = $props();
 
-  const repo = "https://github.com/blazetrailsdev/trails";
   const tree = `${repo}/tree/main`;
-
-  const navLeft = [
-    { label: "Docs", href: resolve("docs/") },
-    { label: "API", href: resolve("docs/api/README") },
-    { label: "Playground", href: resolve("playground/") },
-  ];
-  const navRight = [
-    { label: "Guides", href: resolve("docs/guides/") },
-    { label: "❤️ Rails", href: resolve("/loves-rails") },
-    { label: "JS-native", href: resolve("/is-js-native"), current: true },
-  ];
 
   const runtimes = ["Node", "Bun", "Cloudflare Workers", "AWS Lambda", "React Native", "Electron", "Your browser"];
 
@@ -92,7 +80,7 @@
 </script>
 
 <svelte:head>
-  <title>trails is JS-native</title>
+  <title>trails is JS native</title>
   <meta name="description" content="trails is Rails' conventions written as native TypeScript: ESM, async/await, Temporal, Vite, pnpm and bun, SQLite on every runtime, and deploys wherever JavaScript runs." />
 </svelte:head>
 
@@ -111,15 +99,26 @@
       <span class="wm" aria-hidden="true"><span class="blaze">blaze</span><span class="trails">trails</span></span>
       <span class="sr-only">blazetrails</span>
     </a>
-    <ul class="right">{#each navRight as l}<li><a href={l.href} aria-current={l.current ? "page" : undefined}>{l.label}</a></li>{/each}</ul>
+    <ul class="right">{#each navRight as l}<li><a href={l.href} aria-current={l.href === resolve("/is-js-native") ? "page" : undefined}>{l.label}</a></li>{/each}</ul>
   </nav>
 
   <header class="hero">
-    <span class="eyebrow">trails is JS-native</span>
+    <span class="eyebrow">trails is JS native</span>
     <h1 class="scrim">Rails&rsquo; conventions.<br /><span class="glow">JavaScript&rsquo;s runtime.</span></h1>
     <p class="lede scrim">trails is not Ruby in disguise. It is TypeScript from the first line, built on the tools JavaScript developers already use, and it runs wherever JavaScript runs.</p>
 
-    <Terminal version={data.trailsVersion} />
+    <ol class="wire" aria-label="One type, from the controller to the browser">
+      {#each data.panes as p, i}
+        <li>
+          <strong><span aria-hidden="true">{i + 1}</span>{p.title}</strong>
+          <div class="code">
+            <a class="file" href="{repo}/{p.href}">{p.file}</a>
+            {#each p.html as html}{@html html}{/each}
+          </div>
+        </li>
+      {/each}
+    </ol>
+    <p class="fine scrim">Real files from an example app. <code>bin/trails openapi --client</code> writes the client, and CI checks that it is current and that the compiler reports this error.</p>
 
     <ul class="runtimes" aria-label="Runtimes trails runs on">
       {#each runtimes as r, i}<li class:on={lit === i}>{r}</li>{/each}
@@ -309,6 +308,20 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   .hero { padding: 70px 24px 110px; }
   .eyebrow { display: inline-block; font: 600 13px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mango); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; margin-bottom: 28px; background: rgb(242 176 30 / 0.06); }
   .lede { font-size: 24px; line-height: 1.4; max-width: 720px; margin: 28px auto 48px; color: var(--muted); }
+  .wire { list-style: none; margin: 0 auto; padding: 0; max-width: 1170px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 28px 24px; text-align: left; }
+  .wire li { min-width: 0; display: flex; flex-direction: column; }
+  .wire li:last-child { grid-column: 2; grid-row: 1 / span 2; }
+  .wire strong { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font: 700 20px/1.2 var(--display); }
+  .wire strong span { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--mango); color: #1a0f08; font: 700 13px var(--mono); }
+  .wire .code { flex: 1; }
+  .wire .file { display: block; text-decoration: none; }
+  .wire .file:hover { text-decoration: underline; }
+  .wire :global(pre) { margin: 0; padding: 16px 18px; font: 13px/1.65 var(--mono); background: none !important; overflow-x: auto; }
+  .wire :global(pre code) { padding: 0; border: 0; background: none; font: inherit; }
+  .wire :global(pre + pre) { padding-top: 0; }
+  .wire :global(.mark) { border-radius: 3px; background: rgb(242 176 30 / 0.22); box-shadow: 0 0 0 2px rgb(242 176 30 / 0.22); }
+  .wire :global(.squiggle) { text-decoration: underline wavy #ff5d5d; text-underline-offset: 4px; }
+  .wire :global(.tip) { display: block; margin: 8px 0 -10px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere; background: #4a1a12; border-radius: 6px; color: #ffc2b8; }
   .runtimes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; list-style: none; padding: 0; margin: 44px auto 0; max-width: 900px; }
   .runtimes li { font: 600 14px var(--mono); padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--night);
     transition: all 0.4s ease; }
@@ -375,7 +388,8 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
     .nav { grid-template-columns: 1fr; gap: 12px; padding: 16px; }
     .mark { order: -1; justify-self: center; }
     .nav ul { justify-content: center; flex-wrap: wrap; gap: 16px; }
-    .features, .cards, .code-pair { grid-template-columns: 1fr; }
+    .features, .cards, .code-pair, .wire { grid-template-columns: minmax(0, 1fr); }
+    .wire li:last-child { grid-column: 1; grid-row: auto; }
     .panel { padding: 50px 20px; }
     .nav a, .foot a { display: inline-block; padding: 4px 0; }
   }

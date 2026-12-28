@@ -145,6 +145,22 @@ describe("loadParity", () => {
     expect(older).toContain("| Predicates matched | — |");
   });
 
+  it("totals each package's compared tests, or none for a summary without them", async () => {
+    const totalOf = async (packages: object[]) => {
+      const summary = { packages, tagSites: [], files: [], claudeSections: [] };
+      await write("packages/parity/lib/output/package-summary.json", JSON.stringify(summary));
+      return (await loadParity(root)).tests;
+    };
+    expect(
+      await totalOf([
+        { name: "arel", tests: { matched: 2, total: 3 } },
+        { name: "rack", tests: { matched: 4, total: 4 } },
+        { name: "trails", tests: null },
+      ]),
+    ).toEqual({ matched: 6, total: 7 });
+    expect(await totalOf([{ name: "arel" }])).toBeNull();
+  });
+
   it("sums file rows and lists own and cited CLAUDE.md sections", async () => {
     const section = (file: string, heading: string, anchor: string) => ({
       file,
