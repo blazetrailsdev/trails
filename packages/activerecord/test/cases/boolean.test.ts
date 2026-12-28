@@ -48,9 +48,12 @@ describe("BooleanTest", () => {
       const b_false = await Boolean.createBang({ value });
 
       expect(b_false.queryAttribute("value")).toBeFalsy();
-      expect((await Boolean.findBy({ id: b_false.id, value: String(value) }))!.id).toEqual(
-        b_false.id,
-      );
+      expect(
+        (await Boolean.findBy({
+          id: b_false.id,
+          value: Symbol.for(typeof value === "symbol" ? value.description! : String(value)),
+        }))!.id,
+      ).toEqual(b_false.id);
     }
   });
 });
