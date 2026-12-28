@@ -197,6 +197,61 @@ describe("a relation built before its model's schema loads", () => {
     }
   });
 
+  const bogus = (filter = true) => Book.inOrderOf("nullable_status", ["bogus"], filter);
+  const none: [string, () => Relation<Book>][] = [
+    ["rewhere", () => bogus().rewhere({ nullable_status: "married" })],
+    ["unscope of the column", () => bogus().unscope({ ":where": "nullable_status" })],
+    ["unscope of every condition", () => bogus().unscope(":where")],
+    ["invertWhere", () => bogus().invertWhere()],
+    ["reorder", () => bogus().rewhere({ nullable_status: "married" }).reorder("id")],
+    ["filter: false, then reorder", () => bogus(false).reorder("id")],
+    ["filter: false, then invertWhere", () => bogus(false).where({ id: "1" }).invertWhere()],
+    ["merge", () => bogus().merge(Book.where({ nullable_status: "married" }))],
+    ["merge into another", () => Book.all().merge(bogus(false).reorder("id"))],
+    ["and", () => Book.all().and(bogus(false).unscope(":order"))],
+    [
+      "a subquery",
+      () => Book.where({ id: bogus().rewhere({ nullable_status: "married" }).select("id") }),
+    ],
+  ];
+  it.each(none)("inOrderOf stays none after %s when no value casts", async (_name, build) => {
+    await cool();
+    expect(await build().ids()).toEqual([]);
+    await cool();
+    expect(await build().count()).toBe(0);
+    await cool();
+    expect(await build().isExists()).toBe(false);
+    await cool();
+    const toSqlFirst = build();
+    toSqlFirst.toSql();
+    expect(await toSqlFirst).toEqual([]);
+    expect(await build()).toEqual([]);
+  });
+
+  it("inOrderOf writes no row when no value casts", async () => {
+    const build = () => bogus().invertWhere().unscope(":order");
+    await cool();
+    expect(await build().updateAll({ name: "changed" })).toBe(0);
+    await cool();
+    expect(await build().deleteAll()).toBe(0);
+  });
+
+  it("or of an inOrderOf no value of which casts finds the other's rows", async () => {
+    const other = () => Book.where({ id: "1" });
+    const builds = [
+      () => bogus(false).unscope(":order").or(other()),
+      () => bogus().rewhere({ id: "2" }).unscope(":order").or(other()),
+      () => other().or(bogus().rewhere({ id: "2" }).unscope(":order")),
+      () => unfiltered().unscope(":order").or(other()).order("id"),
+    ];
+    for (const build of builds) {
+      await cool();
+      const ids = await build().ids();
+      expect(ids).toEqual(await build().ids());
+      expect(ids).not.toEqual([]);
+    }
+  });
+
   it("inOrderOf casts by the type of another cold model's column", async () => {
     await cool();
     await Book.loadSchema();

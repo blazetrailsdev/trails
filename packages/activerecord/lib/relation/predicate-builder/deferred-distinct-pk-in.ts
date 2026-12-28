@@ -1,5 +1,5 @@
 import type * as Arel from "@blazetrails/arel";
-import { arelNode, Nodes, TreeManager, type ArelNode } from "@blazetrails/arel";
+import { arelNode, Nodes, sql, TreeManager, type ArelNode } from "@blazetrails/arel";
 import type { Relation } from "../../relation.js";
 import type { Base } from "../../base.js";
 import { deepDup, isPlainObject } from "@blazetrails/activesupport";
@@ -88,7 +88,36 @@ const awaitingSchema = new WeakMap<object, typeof Base>();
 const coldModels = new Set<typeof Base>();
 
 /** @noRailsEquivalent PERMANENT */
-export function modelsAwaitingSchema(relation: { _values: unknown }): (typeof Base)[] {
+export interface PendingNone {
+  table: TableMetadata;
+  columnName: string;
+  isNone(): boolean;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function whereUnlessNone(
+  pendingNone: readonly PendingNone[],
+  clause: WhereClause,
+): ArelNode | null {
+  const isCold = ({ table, columnName }: PendingNone) => isSchemaCold(table, columnName);
+  if (pendingNone.some((pending) => !isCold(pending) && pending.isNone())) return sql("1=0");
+  const conditions = clause.isEmpty() ? null : clause.ast;
+  const cold = pendingNone.filter(isCold);
+  if (cold.length === 0) return conditions;
+  return cold.reduce<ArelNode>(
+    (node, pending) =>
+      deferUntilSchemaLoads<null, ArelNode>(pending.table, pending.columnName, null, () =>
+        !isCold(pending) && pending.isNone() ? sql("1=0") : node,
+      ),
+    conditions ?? sql("1=1"),
+  );
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function modelsAwaitingSchema(relation: {
+  _values: unknown;
+  _pendingNone: readonly PendingNone[];
+}): (typeof Base)[] {
   for (const klass of coldModels) {
     if (Object.keys(klass.columnsHash()).length > 0) coldModels.delete(klass);
   }
@@ -101,7 +130,7 @@ export function modelsAwaitingSchema(relation: { _values: unknown }): (typeof Ba
     seen.add(value);
     const klass = awaitingSchema.get(value);
     if (klass) found.add(klass);
-    if (value instanceof ActiveRecord.Relation) visit((value as Relation<Base>)._values);
+    if (value instanceof ActiveRecord.Relation) visitRelation(value as Relation<Base>);
     else if (Array.isArray(value) || value instanceof Map) for (const v of value.values()) visit(v);
     else if (
       arelNode(value) ||
@@ -114,7 +143,11 @@ export function modelsAwaitingSchema(relation: { _values: unknown }): (typeof Ba
       for (const v of Object.values(value)) visit(v);
     }
   };
-  visit(relation._values);
+  const visitRelation = ({ _values, _pendingNone }: typeof relation): void => {
+    for (const { table } of _pendingNone) found.add(table.klass!);
+    visit(_values);
+  };
+  visitRelation(relation);
   return [...found].filter((klass) => coldModels.has(klass));
 }
 

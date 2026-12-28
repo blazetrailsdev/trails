@@ -37,6 +37,8 @@ import {
   deferUntilSchemaLoads,
   DeferredIdsNotIn,
   isSchemaCold,
+  type PendingNone,
+  whereUnlessNone,
 } from "./predicate-builder/deferred-distinct-pk-in.js";
 import { ActiveRecord } from "../namespaces.js";
 import { defaultValue } from "../type.js";
@@ -231,6 +233,8 @@ export interface QueryMethodsHost {
   skipQueryCacheValue: boolean | null;
   /** @internal */
   _none: boolean;
+  /** @internal */
+  _pendingNone: readonly PendingNone[];
   /** @internal */
   _async?: boolean;
   readonly isLoaded: boolean;
@@ -514,10 +518,13 @@ function inOrderOf<R extends QueryMethodsHost>(
     );
 
     scope = (whereBang<R>).call(scope, whereClause);
-  } else if (columnTable != null) {
-    const whereClause = deferred((values) => Arel.sql(values.length === 0 ? "1=0" : "1=1"));
+  }
 
-    scope.whereClause = scope.whereClause.plus(new WhereClause([whereClause]));
+  if (columnTable != null) {
+    const isNone = (): boolean =>
+      !(arelColumn instanceof Nodes.SqlLiteral) &&
+      castValuesForInOrderOf.call(this, given, arelColumn.typeCaster).length === 0;
+    scope._pendingNone = [...scope._pendingNone, { table: columnTable, columnName, isNone }];
   }
 
   return scope;
@@ -950,6 +957,7 @@ function andBang<R extends QueryMethodsHost>(this: R, other: R): R {
   assertRelationForCombining(other, "and");
   assertStructurallyCompatible(this, other, "and");
   this.whereClause = this.whereClause.union(other.whereClause);
+  this._pendingNone = [...this._pendingNone, ...other._pendingNone];
   this.havingClause = this.havingClause.union(other.havingClause);
   this.referencesValues = unionReferences(this.referencesValues, other.referencesValues);
   return this;
@@ -964,7 +972,19 @@ function or<R extends QueryMethodsHost>(this: R, other: R): R {
 function orBang<R extends QueryMethodsHost>(this: R, other: R): R {
   assertRelationForCombining(other, "or");
   assertStructurallyCompatible(this, other, "or");
-  this.whereClause = this.whereClause.or(other.whereClause);
+  const [left, right] = [this, other].map(({ _pendingNone, whereClause }) => {
+    const node = _pendingNone.length === 0 ? null : whereUnlessNone(_pendingNone, whereClause);
+    return node === null ? whereClause : new WhereClause([node as Nodes.Node]);
+  });
+  this.whereClause = left.or(right);
+  const [pending, others] = [this._pendingNone, other._pendingNone];
+  this._pendingNone =
+    pending.length === 0 || others.length === 0
+      ? []
+      : pending.map((none) => ({
+          ...none,
+          isNone: () => none.isNone() && others.some((other) => other.isNone()),
+        }));
   this.havingClause = this.havingClause.or(other.havingClause);
   this.referencesValues = unionReferences(this.referencesValues, other.referencesValues);
   return this;
@@ -2190,7 +2210,8 @@ export function buildArel(this: QueryMethodsHost, aliases?: AliasTracker): any {
 
   buildJoins.call(this, arel.joinSources(), aliases);
 
-  if (!this.whereClause.isEmpty()) arel.where(this.whereClause.ast);
+  const where = whereUnlessNone(this._pendingNone, this.whereClause);
+  if (where !== null) arel.where(where);
   if (!this.havingClause.isEmpty()) arel.having(this.havingClause.ast);
 
   if (this.limitValue !== null) arel.take(buildCastValue("LIMIT", this.limitValue));

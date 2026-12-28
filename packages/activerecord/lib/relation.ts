@@ -102,6 +102,7 @@ import {
   DeferredIdsNotIn,
   ensureSchemasLoaded,
   modelsAwaitingSchema,
+  type PendingNone,
 } from "./relation/predicate-builder/deferred-distinct-pk-in.js";
 import { AliasTracker } from "./associations/alias-tracker.js";
 import type { Hash } from "@blazetrails/ruby-compat/hash";
@@ -380,6 +381,11 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   _withIsRecursive = false;
   /** @internal */
   _none = false;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _pendingNone: readonly PendingNone[] = [];
   skipPreloadingValue = false;
   private _loaded = false;
   private _delegateToModel = false;
