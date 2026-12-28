@@ -6744,16 +6744,9 @@ function compareUnder(
         if (!skipCalls) {
           checkCalls(rubyName, tsName, tsFile, rubyModule, level);
           checkCallArgs(rubyName, tsName, tsFile, rubyModule, level);
-        } else {
-          refuseWriterPair(
-            rubyName,
-            tsName,
-            tsFile,
-            rubyModule,
-            heldBy === undefined
-              ? "the pair is the reader's body"
-              : `another definition holds the accessor: ${heldBy}`,
-          );
+        } else if (heldBy !== undefined) {
+          const reason = `another definition holds the accessor: ${heldBy}`;
+          refuseWriterPair(rubyName, tsName, tsFile, rubyModule, reason);
         }
         checkBody(rubyName, tsName, tsFile);
         if (isArityOverridden(rubyName, rubyFile, conventions)) return;
