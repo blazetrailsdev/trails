@@ -371,6 +371,15 @@ published gem.
 `compareApi` and `compareTests` are off for a source until its package exists. The
 PR that creates the package turns them on.
 
+## `vendor/omniauth_openid_connect/`, `vendor/openid_connect/`, `vendor/rack-oauth2/`, `vendor/json-jwt/`, `vendor/swd/`, `vendor/webfinger/` — the OpenID Connect anchors
+
+RFC 0452 ports `omniauth_openid_connect` (**0.8.2**) to
+`packages/omniauth-openid-connect`. Its five runtime gems are vendored so that
+the behaviour the strategy sees can be checked against their source, and are not
+ported: npm `oauth4webapi` and `@blazetrails/jwt` do their work behind small
+adapters in that package. Their `unportedFiles` rows are in
+`packages/omniauth-openid-connect/parity.config.ts`.
+
 ## `vendor/omniauth-rails_csrf_protection/` — the OmniAuth CSRF anchor
 
 The omniauth-gem-port RFC also ports `omniauth-rails_csrf_protection`

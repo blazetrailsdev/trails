@@ -33,6 +33,7 @@ packages/parity/test/sync-stats/fixtures/outputs/
 # line, which that serializer never emits, so the two formatters fight.
 packages/*/parity/call-mismatches-exclude/
 examples/*/parity/call-mismatches-exclude/
+packages/msgpack/parity/corpus/
 # One pin per line (body-pins.ts#serializeShard), which Prettier would expand.
 packages/*/parity/body-pins.json
 # One ledger row per line (bump-ledger.ts#serializeLedger).

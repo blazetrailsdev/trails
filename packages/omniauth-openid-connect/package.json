@@ -1,0 +1,63 @@
+{
+  "name": "@blazetrails/omniauth-openid-connect",
+  "version": "0.1.0-alpha0.19",
+  "description": "OpenID Connect sign-in strategy for OmniAuth, mirroring Ruby's omniauth_openid_connect over npm oauth4webapi and @blazetrails/jwt",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/omniauth-openid-connect"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/omniauth-openid-connect#readme",
+  "type": "module",
+  "main": "dist/omniauth-openid-connect.js",
+  "types": "dist/omniauth-openid-connect.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/omniauth-openid-connect.d.ts",
+      "default": "./dist/omniauth-openid-connect.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/jwt": "workspace:*",
+    "@blazetrails/omniauth": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "oauth4webapi": "3.8.9"
+  },
+  "devDependencies": {
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/rack-session": "workspace:*",
+    "@blazetrails/rack-test": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "omniauth_openid_connect",
+      "ref": "v0.8.2",
+      "sha": "c459542f643ae2cb999c126078ad90d02a09b1dd"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
