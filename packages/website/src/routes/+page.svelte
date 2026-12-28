@@ -81,7 +81,7 @@
       </a>
       <div class="cap">
         <h2>A whole app, running in a browser tab.</h2>
-        <p class="lead">Edit a file and the app restarts. The framework, the SQLite database and every request stay on your machine. <a href={playground}>Open it in the playground</a></p>
+        <p class="lead">Edit a file and the app restarts. The framework, the SQLite database and the app’s requests stay on your machine unless you share it. <a href={playground}>Open it in the playground</a></p>
       </div>
     </div>
   </section>
@@ -189,7 +189,7 @@
   .start .button:not(.ghost), :global(html.dark) .button:not(.ghost) { background: #c2470a; }
   .start .button:not(.ghost):hover, :global(html.dark) .button:not(.ghost):hover { background: #a33b07; }
 
-  .signs { position: absolute; z-index: 1; left: 50%; bottom: clamp(40px, 6vw, 96px); transform: translateX(-50%); display: flex; gap: clamp(12px, 16vw, 240px); }
+  .signs { position: absolute; z-index: 1; left: 50%; bottom: clamp(40px, 6vw, 96px); transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); display: flex; gap: clamp(12px, 16vw, 240px); }
   .signs button { min-height: 64px; padding: 18px 26px; border: 0; background: #fff3d9; color: #2b1d14; font: 800 clamp(18px, 2.2vw, 30px) / 1.05 var(--bt-font-display); letter-spacing: -0.02em; cursor: pointer; }
   .signs button:first-child { clip-path: polygon(18px 0, 100% 0, 100% 100%, 18px 100%, 0 50%); padding-left: 38px; }
   .signs button:last-child { clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%); padding-right: 38px; }

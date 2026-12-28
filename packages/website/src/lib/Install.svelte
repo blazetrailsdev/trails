@@ -1,8 +1,8 @@
 <script>
   const installs = {
-    npm: "npm install -g @blazetrails/trails && trails new blog",
-    pnpm: "pnpm add -g @blazetrails/trails && trails new blog",
-    bun: "bun add -g @blazetrails/trails && trails new blog",
+    npm: "npm install -g @blazetrails/trailties && trails new blog",
+    pnpm: "pnpm add -g @blazetrails/trailties && trails new blog",
+    bun: "bun add -g @blazetrails/trailties && trails new blog",
   };
   let pm = $state("npm");
   let copied = $state(false);
