@@ -483,10 +483,12 @@ export class Response extends ReceivedMessage {
 
     const assertion = BaseDocument.safeLoadXml(this.signedAssertion!.toString());
     const root = assertion.root!;
+    const { namespace } = root;
     const declared = root.namespaceScopes.map((scope) => scope.prefix);
     for (const { prefix, href } of this.messageNode(this.document!)!.namespaceScopes) {
       if (!declared.includes(prefix)) root.addNamespaceDefinition(prefix, href!);
     }
+    root.namespace = namespace;
     if (this.signatureOf("/p:Response") != null) {
       return this.validateMessageStructure(assertion, STRUCTURE_ERROR);
     }

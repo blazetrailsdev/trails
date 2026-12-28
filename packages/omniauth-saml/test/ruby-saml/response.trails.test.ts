@@ -376,6 +376,28 @@ describe("an encrypted assertion", () => {
     }
   });
 
+  it("keeps its namespace in a Response with a default one", async () => {
+    const protocol = (xml: string) =>
+      xml.replaceAll("samlp:", "").replace("xmlns:samlp=", "xmlns=");
+    await accept(encode(protocol(await encrypted(sign(assertion())))), { privateKey });
+    await accept(encode(sign(protocol(await encrypted(assertion())), "Response")), { privateKey });
+
+    const typed = (type: string) =>
+      assertion({
+        attributes: `<saml:AttributeStatement>${attribute("n", value("1", ` xsi:type="${type}"`))}</saml:AttributeStatement>`,
+      });
+    const schema = async (type: string) =>
+      sign(
+        (await encrypted(typed(type))).replace(
+          "<samlp:Response",
+          '<samlp:Response xmlns="http://www.w3.org/2001/XMLSchema"',
+        ),
+        "Response",
+      );
+    await accept(encode(await schema("integer")), { privateKey });
+    expect(await errorsOf(encode(await schema("undefined")), { privateKey })).toEqual([STRUCTURE]);
+  });
+
   it("must declare its own saml prefix", async () => {
     const bare = (xml: string) =>
       xml.replace(' xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"', "");
