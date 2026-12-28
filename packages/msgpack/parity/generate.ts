@@ -670,6 +670,7 @@ export const EXT_FAMILIES: Record<string, Family> = {
       date(1970, 1, 1),
       date(1582, 10, 15),
       date(1582, 10, 4),
+      ...["C70506CE00231518", "C70506CE00231519", "D40600", "D506CCFF"].map(packed),
       date(1582, 10, 10),
       date(1500, 2, 29),
       date(0, 1, 1),
@@ -830,7 +831,6 @@ export const EXT_FAMILIES: Record<string, Family> = {
         "http://example.com/é",
         "http://example.com/a%20b",
         "http://example.com/a b",
-        "http://@example.com/",
       ].map((v) => text("uri", v)),
     ),
     random: (r) => {
@@ -838,7 +838,7 @@ export const EXT_FAMILIES: Record<string, Family> = {
       const optional = (value: string) => (r.chance(0.4) ? value : "");
       return text(
         "uri",
-        `${r.pick(["http", "https", "ftp", "custom"])}://${optional(`${word()}@`)}h${word()}.test` +
+        `${r.pick(["http", "https", "ftp", "custom"])}://${optional(`u${word()}@`)}h${word()}.test` +
           optional(`:${r.pick([80, 443, 21, r.int(1, 65535)])}`) +
           `/${word()}${optional(`/${word()}`)}${optional(`?${word()}=${word()}`)}${optional(`#${word()}`)}`,
       );

@@ -1,6 +1,3 @@
-# The gem side of the msgpack parity rig: one NDJSON case in, one NDJSON result
-# out, in order. See README.md.
-
 require "json"
 
 MSGPACK_VERSION = "1.8.0"
@@ -16,7 +13,6 @@ rescue Gem::LoadError => e
     "#{ACTIVESUPPORT_VERSION}, found #{found.map(&:full_name).sort.join(", ")}: #{e.message}"
 end
 
-# The default gems of Ruby 3.3.11 are what trails mirrors, not newer copies installed beside them.
 %w[bigdecimal date ipaddr pathname set uri zlib].each do |name|
   spec = Gem::Specification.select { |s| s.name == name && s.default_gem? }.first
   gem name, "= #{spec.version}" if spec

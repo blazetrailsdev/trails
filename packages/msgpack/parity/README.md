@@ -22,7 +22,8 @@ pnpm fuzz:msgpack --help
 
 It needs `ruby` 3.3 (or `RUBY`) with the gems `vendor/` pins: msgpack 1.8.0, and
 activesupport and activerecord 8.1.4.1. `oracle.rb` stops the run when a version
-is another one.
+is another one, and loads the default gems of that Ruby, which trails mirrors,
+over newer copies installed beside them.
 
 A run takes each family's edge cases first and then random values, chosen near
 the format's boundaries. An iteration depends only on the seed and its number, so
@@ -66,6 +67,8 @@ The two sides exchange a recipe for a value and not the value (`value-spec.ts`).
 
 ## Measured limits
 
+- **An empty URI userinfo** (`http://@host/`) is not generated:
+  `uri-to-s-drops-empty-userinfo` was closed as an unreachable edge.
 - **Nesting**: both sides load 128 levels, and raise `MessagePack::StackError`
   ("stack level too deep") from 129. Both pack at least 2000.
 - **Compressed cache entries** are compared inflated: Ruby's zlib and Node's write

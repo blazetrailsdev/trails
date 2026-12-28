@@ -123,7 +123,7 @@ export const BOUNDARIES: Boundary[] = [
           : spec.t === "packed" && /^A[1-9]/.test(spec.bytes) && isLossy(spec.bytes.slice(2)),
   },
   {
-    receipt: 'PERMANENT docs/porting/strings.md "A String has no encoding tag either" (US-ASCII)',
+    receipt: 'PERMANENT docs/porting/strings.md "A String has no encoding tag either"',
     note: "the cache coder writes a US-ASCII String's encoding, which a JS string does not carry",
     trigger: (spec, surface) =>
       surface === "coder" && spec.t === "entry" ? isAscii(spec.v) || isAscii(spec.version) : false,
@@ -196,7 +196,7 @@ export const BOUNDARIES: Boundary[] = [
     trigger: (spec) => isRepeated(spec, ({ t }) => t === "pathname"),
   },
   {
-    receipt: "PERMANENT vendor/ruby/v3.3.11/hash.c:693",
+    receipt: "PERMANENT vendor/ruby/v3.3.11/hash.c:405",
     note: "a hash hint collision, seeded per process, sends URI::Generic#coerce to a BigDecimal",
     trigger: (spec) =>
       spec.t === "set" && ["uri", "bigdecimal"].every((type) => some(spec, ({ t }) => t === type)),
@@ -222,7 +222,7 @@ export const BOUNDARIES: Boundary[] = [
     replace: (spec) => (spec.t === "entry" ? { ...spec, expiresAt: float("0.5") } : spec),
   },
   {
-    receipt: "CONVERGEABLE msgpack-tells-a-symbol-from-colon-text (cache coder)",
+    receipt: "CONVERGEABLE msgpack-tells-a-symbol-from-colon-text",
     note: "the cache coder writes a Symbol through its String arm",
     trigger: (spec, surface) => surface === "coder" && spec.t === "entry" && spec.v.t === "sym",
     replace: (spec) => (spec.t === "entry" ? { ...spec, v: NIL } : spec),
@@ -252,11 +252,6 @@ export const BOUNDARIES: Boundary[] = [
       spec.t === "message"
         ? { ...spec, h: spec.h.map(([k, v]) => [k.startsWith(":") ? k : `:${k}`, v]) }
         : spec,
-  },
-  {
-    receipt: "PERMANENT uri-to-s-drops-empty-userinfo (closed 2026-12-18, unreachable edge)",
-    note: "an empty userinfo is nil in Ruby",
-    trigger: (spec) => spec.t === "uri" && /\/\/@/.test(spec.v),
   },
   {
     receipt: "PERMANENT https://tc39.es/ecma262/#sec-escaperegexppattern",

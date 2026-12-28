@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { BOUNDARIES, boundariesOf, withoutBoundaries } from "./boundaries.js";
+import { boundariesOf, withoutBoundaries } from "./boundaries.js";
 import { compare, type Divergence } from "./compare.js";
 import { append, caseFrom, type CorpusCase } from "./corpus.js";
 import { FAMILIES, generate, type Generated } from "./generate.js";
@@ -117,9 +117,7 @@ async function main(): Promise<number> {
 
   const appended = await append(pinned);
   console.log(`\nseed ${seed}: ${count} cases, ${findings.size} unexplained divergences`);
-  for (const { receipt } of BOUNDARIES) {
-    if (known.has(receipt)) console.log(`  ${known.get(receipt)} under ${receipt}`);
-  }
+  for (const [receipt, times] of known) console.log(`  ${times} under ${receipt}`);
   if (appended > 0) console.log(`  ${appended} corpus cases appended`);
   return findings.size > 0 ? 1 : 0;
 }
