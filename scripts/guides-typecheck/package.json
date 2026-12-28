@@ -85,6 +85,7 @@
     "@blazetrails/state-machines-graphviz": "workspace:*",
     "@blazetrails/strong-migrations": "workspace:*",
     "@blazetrails/omniauth-openid": "workspace:*",
+    "@blazetrails/omniauth-openid-connect": "workspace:*",
     "@blazetrails/omniauth-auth0": "workspace:*",
     "@blazetrails/omniauth-gitlab": "workspace:*",
     "@blazetrails/omniauth-entra-id": "workspace:*",

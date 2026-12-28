@@ -968,6 +968,19 @@
         "rack-openid@v1.4.2"
       ]
     },
+    "@blazetrails/omniauth-openid-connect": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport",
+        "@blazetrails/jwt",
+        "@blazetrails/omniauth",
+        "@blazetrails/ruby-compat",
+        "oauth4webapi@3.8.9"
+      ],
+      "upstreams": [
+        "omniauth_openid_connect@v0.8.2"
+      ]
+    },
     "@blazetrails/omniauth-rails-csrf-protection": {
       "license": "MIT",
       "dependencies": [
@@ -2319,6 +2332,10 @@
       "dependencies": []
     },
     "normalize-path@3.0.0": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "oauth4webapi@3.8.9": {
       "license": "MIT",
       "dependencies": []
     },

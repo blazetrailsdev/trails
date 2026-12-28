@@ -2489,6 +2489,20 @@ describe("Ruby extractor alias arity resolution", { timeout: RUBY_SUBPROCESS_TIM
     expect(r["Pkg::Errors#empty?"]).toMatchObject({ params: [], notes: "delegate" });
     expect(r["Pkg::Errors#@errors"]).toBeUndefined();
   });
+
+  it("drops a reader-name accessor of `def_delegator`", () => {
+    const r = aliasParams({
+      "e.rb": `
+        module Pkg
+          class Strategy
+            extend Forwardable
+            def_delegator :request, :params
+          end
+        end
+      `,
+    });
+    expect(Object.keys(r)).toEqual(["Pkg::Strategy#params"]);
+  });
 });
 
 describe(

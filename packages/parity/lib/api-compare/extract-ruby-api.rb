@@ -2709,14 +2709,11 @@ class ApiExtractor
 
   # Forwardable's `def_delegators :@errors, :each, :clear, :empty?, :size, :uniq!`
   # generates one public instance method per symbol AFTER the accessor, each
-  # forwarding to the target. The accessor is the first positional argument and
-  # is an ivar (`:@errors`) or a reader name; only ivar accessors appear in the
-  # vendored lib, so the leading `@`-prefixed symbol is dropped and every
-  # remaining symbol is recorded. `def_delegator :@a, :b, :c` (aliasing form)
-  # takes the same path: the alias is the last symbol, and recording both `b`
-  # and `c` would invent surface, so only the ivar is dropped and the rest are
-  # kept — faithful for the two call sites that exist
-  # (activemodel/lib/active_model/errors.rb:103, nested_error.rb:20).
+  # forwarding to the target. The accessor is the first positional argument,
+  # an ivar (`:@errors`), a reader name (`:request`,
+  # omniauth_openid_connect's `def_delegator :request, :params`) or a string,
+  # and is dropped. Every other symbol is recorded, so the aliasing form
+  # `def_delegator :@a, :b, :c`, which defines only `c`, records `b` too.
   def process_def_delegators(args)
     list = positional_arg_list(args)
     names = []
@@ -2730,8 +2727,7 @@ class ApiExtractor
       end
     end
 
-    list.each { |el| visit.call(el) } if list.is_a?(Array) && list[0] != :args_add_star
-    names.reject! { |nm| nm.start_with?("@") }
+    list.drop(1).each { |el| visit.call(el) } if list.is_a?(Array) && list[0] != :args_add_star
     return if names.empty?
 
     fqn = current_fqn
