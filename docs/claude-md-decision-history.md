@@ -632,6 +632,8 @@ When the operator ratified each rule of the root CLAUDE.md, and the PR where the
   - Native first (RFC 0194): 2026-10-19.
   - An optional positional before trailing options or a block: 2026-10-20.
   - A Ruby Symbol in a data position is `Symbol.for("name")`: 2026-12-27 (trails#11959, RFC 0466).
+- **Workflow**:
+  - The tooling and site trees stay out of `no-freeform-comments`: 2026-12-28.
 - **A Ruby module is a JS object or a JS class**:
   - A Ruby module is a JS object or a JS class: 2026-10-22.
   - A reopenable module: 2026-12-04.

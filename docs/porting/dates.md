@@ -19,9 +19,16 @@ trails that value is `Temporal.PlainDate`, the platform's own calendar date.
   (`packages/activesupport/lib/message-pack/extensions.ts`) converts one before
   it reads `jd`.
 
-A `Temporal.PlainDate` is ISO 8601 only. It has no Julian days before the reform
-of 1582, and its years end at -271821 and 275760. Those dates pack to other
-msgpack bytes than Ruby's (`packages/msgpack/parity/boundaries.ts`).
+A `Temporal.PlainDate` is ISO 8601 only. It has no Julian calendar, and its
+years end at -271821 and 275760. So trails differs from Ruby in two ways
+(`packages/msgpack/parity/boundaries.ts`):
+
+- **No value.** A year outside that range, or a day only the Julian calendar has
+  (1500-02-29), raises `DateError` ("invalid date"). Ruby builds both.
+- **Another absolute day.** Any other day before the reform of 1582 keeps the
+  year, month and day Ruby spells, but those name a different absolute day in
+  ISO 8601. Its weekday and ISO week differ from Ruby's, and so do its msgpack
+  bytes, which hold the Julian day number.
 
 Answering the port's own `Date` was considered and rejected: from some builders
 only, it leaves two `::Date` values side by side, and from all of them it changes

@@ -1179,13 +1179,13 @@ export default defineConfig(
   //    PERMANENT.
   //
   //    The list is ONLY-SHRINK, on the same discipline as every other ratchet
-  //    here: a row is deleted when its tree is swept, never added, never
+  //    here: a row is never added, never
   //    widened, and never extended to cover new work. Landing a new file under
   //    an excluded tree does not earn it a pass — write it without prose.
   //    Rows are trees rather than files because the backlog was 2421 files
-  //    deep. Nothing that lints clean today rides on a row: every
-  //    individually-clean file
-  //    inside an excluded tree is re-enrolled by the block below
+  //    deep. Nothing that linted clean then rides on a row: every
+  //    individually-clean file inside an excluded tree is re-enrolled by the
+  //    block below
   //    (`sweptFilesInsideUnsweptTrees`).
   {
     files: ["**/*.ts", "**/*.mts", "**/*.mjs", "**/*.js"],
@@ -1217,8 +1217,8 @@ export default defineConfig(
   //    An exclusion row above is a tree, so it would otherwise hand a pass to
   //    the files under it that carry no comment today. These 65 do, measured
   //    with the rest of the list, and they are re-enrolled here so the flip
-  //    costs no coverage. The list shrinks with its exclusion row; a file is
-  //    never removed from it to turn a run green. ──
+  //    costs no coverage. A file is never removed from the list to turn a run
+  //    green. ──
   {
     files: sweptFilesInsideUnsweptTrees,
     rules: {

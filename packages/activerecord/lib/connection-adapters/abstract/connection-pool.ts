@@ -74,6 +74,10 @@ export class NullPool {
 
   declare readonly withConnection: never;
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm try — PERMANENT
+   */
   serverVersion(connection: DatabaseAdapter): unknown {
     if (this._serverVersion != null) return this._serverVersion;
     if (this._serverVersionFetcher !== null && isMonOwned.call(this._serverVersionFetcher.lock)) {

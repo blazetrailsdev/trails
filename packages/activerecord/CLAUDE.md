@@ -59,14 +59,27 @@ counterpart for:
   lease `toSql` takes is permanent too, within the limits
   § "Schema reflection peeks at a warm cache" sets under "Synchronous leases".
 - **`loadAsync` is synchronous and its load floats** (`relation.ts`). Rails'
-  `load_async` (`relation.rb:1166-1184`) answers the relation, and a caller
+  `load_async` (`relation.rb:1166-1183`) answers the relation, and a caller
   reads `scheduled?` or chains on it at once, so `loadAsync` answers the
-  relation and not a promise, and `FutureResult` stays thenable. Four things
+  relation and not a promise, and `FutureResult` stays thenable. Six things
   follow, all permanent by the operator's ruling (2026-12-28):
   - Where Rails writes `return load if !c.async_enabled?`, trails starts the
     load inside `c.lock.synchronize`, which queues it ahead of the enclosing
-    transaction's COMMIT or ROLLBACK, and does not await it. A failed load
-    leaves the relation unloaded, so the error raises at the reader.
+    transaction's COMMIT or ROLLBACK, and does not await it.
+  - `loaded?` can be false when that arm returns. `_loaded` is set inside the
+    locked block, so while another flow holds the adapter lock the relation
+    reads as not loaded until its turn comes. Rails' in-line `load` leaves
+    `loaded?` true.
+  - A failed load does not raise from `loadAsync`, as it does in Rails. A reader
+    that arrives while the load is in flight gets the error. Once the load has
+    failed, the error is dropped and the relation is unloaded, so the next
+    reader runs the query again.
+  - `_futureResult` can hold a plain promise. `execMainQuery` answers one inside
+    a joinable transaction, where Rails gets the rows, and `loadAsync` schedules
+    one itself when the schema or a deferred id subquery has to load first. The
+    promise settles to `{ rows }` or `{ error }`, so a failure nobody awaits is
+    not an unhandled rejection. `execQueries` unwraps it and throws the error,
+    and `reset` cancels only a real `FutureResult`.
   - `load` holds the promise of the load in flight (`_loadResult`). Two loads
     of one relation can overlap in JS, and the second waits for the first.
     The handle is permanent; its public name is not settled here and keeps its
@@ -102,8 +115,8 @@ receipts against this section. `toSql`'s omitted `apply_join_dependency` /
 `with_connection` calls and `execMainQuery`'s omitted `with_connection` carry
 `@missingRailsCall … — PERMANENT`, and the arms these bullets describe in
 `loadAsync`, `load`, `execQueries`, `reset`, `loadTarget` and `reader` carry
-`@inventedArm … — PERMANENT`. Do not re-derive the decision per call site, and do not file a story to remove them or to make `toSql` or
-`loadAsync` async.
+`@inventedArm … — PERMANENT`. Do not re-derive the decision per call site, and
+do not file a story to remove them or to make `toSql` or `loadAsync` async.
 
 ## The pool monitor guards only sections that span an `await` (`ConnectionPool`'s `MonitorMixin`)
 
@@ -202,7 +215,7 @@ path and the settled shape splits it the same way:
   The port runs the same `||=` inside `synchronize`. Permanent by the operator's
   ruling (2026-12-28); the call needs no receipt tag.
 - **`in_batches` may check for a unique index late.**
-  `ensure_valid_options_for_batching!` (`relation/batches.rb:305-325`) reads
+  `ensure_valid_options_for_batching!` (`relation/batches.rb:305-326`) reads
   `schema_cache.indexes` in line. `ensureValidOptionsForBatchingBang` peeks
   with `getCachedIndexes` and skips the unique-index check on a cold cache.
   `inBatches` then awaits `indexes` when the batches run and validates again. So
@@ -216,9 +229,15 @@ so three seams are permanent by the operator's ruling (2026-12-28):
 
 - `ConnectionPool#withConnectionSync` (`abstract/connection-pool.ts`), the
   synchronous `with_connection`.
+  Two of its arms have no Rails counterpart:
+  - On a full pool it borrows a connection another flow has checked out, if that
+    one has no open transaction. Rails never hands out a connection in use, but
+    it can wait for one. The block of a borrowed connection must not go async.
+  - When an async checkout is in flight on the same lease (`lease.connection` is
+    a promise), the block gets a connection of its own, checked in after it.
 - `#acquireConnectionSync`, the checkout behind it. It cannot wait for `reap` or
-  for a connection to be checked in, so a full pool raises
-  `ConnectionTimeoutError` without waiting.
+  for a connection to be checked in, so when a full pool has nothing to borrow it
+  raises `ConnectionTimeoutError` without waiting.
 - The promise arm in `ConnectionLeasingQueue#internalPoll`
   (`abstract/connection-pool/queue.ts`). `poll()` answers a connection for
   `acquireConnectionSync`, and `poll(timeout)` answers a promise.
@@ -289,6 +308,9 @@ holds the barrier and waits for the adapter lock, the other the reverse. So
 and `NullPool#serverVersion` skips its monitor (the `isMonOwned` check) when the
 caller already holds the adapter lock of the connection fetching the version.
 The operator accepted the design document on 2026-12-28, so both are permanent.
+The bypass carries `@inventedArm … — PERMANENT`. `PoolConfig#serverVersion` makes
+Rails' `synchronize` call on another lock, which the arms report does not file,
+so it has no tag.
 
 This is a genuine language shortcoming, ratified repo-wide here. Stories that
 serialize adapter access build on the monitor default; none of them is a story
