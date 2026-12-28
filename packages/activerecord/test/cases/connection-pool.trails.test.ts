@@ -556,6 +556,7 @@ it("tryToCheckoutNewConnection counts an in-flight connect in _nowConnecting and
 
   pool._nowConnecting = 2;
   expect(await pool.tryToCheckoutNewConnection()).toBeNull();
+  pool._nowConnecting = 0;
 });
 
 it("the exclusive sweep keeps waiting while a connect is in flight", async () => {
