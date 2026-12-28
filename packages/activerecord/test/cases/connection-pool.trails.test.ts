@@ -6,7 +6,7 @@ import { Thread } from "@blazetrails/ruby-compat/thread";
 import { ThreadPoolExecutor } from "@blazetrails/ruby-compat/thread-pool-executor";
 import { tmpdir } from "os";
 import { join } from "path";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { Monitor } from "@blazetrails/activesupport";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { Result } from "../../lib/result.js";
@@ -42,10 +42,18 @@ function makeAmbientDbConfig(overrides: Record<string, unknown> = {}): HashConfi
   });
 }
 
+const pools: ConnectionPool[] = [];
+
+afterEach(async () => {
+  for (const pool of pools.splice(0)) await pool.disconnectBang();
+});
+
 function makeAmbientPool(overrides: Record<string, unknown> = {}): ConnectionPool {
   const dbConfig = makeAmbientDbConfig(overrides);
   const pc = new PoolConfig(Base, dbConfig, "writing", "default");
-  return new ConnectionPool(pc);
+  const pool = new ConnectionPool(pc);
+  pools.push(pool);
+  return pool;
 }
 
 async function withCacheDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
@@ -378,7 +386,11 @@ it("withConnection rejects with ConnectionTimeoutError when pool stays saturated
   const { ConnectionTimeoutError } = await import("../../lib/errors.js");
   vi.useFakeTimers();
   try {
-    const pool = makeAmbientPool({ maxConnections: 1, checkoutTimeout: 0.05 });
+    const pool = makeAmbientPool({
+      maxConnections: 1,
+      checkoutTimeout: 0.05,
+      reapingFrequency: null,
+    });
     await pool.checkout();
 
     const waiter = pool.withConnection(() => {});

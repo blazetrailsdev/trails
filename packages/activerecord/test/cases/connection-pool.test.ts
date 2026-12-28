@@ -330,11 +330,18 @@ it("idle timeout configuration", async () => {
 });
 
 it("disable flush", async () => {
-  const pool = makeAmbientPool({ idleTimeout: -5 });
-  const conn = await pool.checkout();
-  pool.checkin(conn);
+  let pool = makePool();
+  await pool.disconnectBang();
+
+  pool = makeAmbientPool({ idleTimeout: -5 });
+  const idleConn = await pool.checkout();
+  pool.checkin(idleConn);
+
+  (idleConn as unknown as { _idleSince: number })._idleSince =
+    Process.clockGettime(Process.CLOCK_MONOTONIC) - 1;
+
   await pool.flush();
-  expect(pool.stat().connections).toBe(1);
+  expect(pool.connections.length).toBe(1);
 });
 
 it("flush", async () => {
