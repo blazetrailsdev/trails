@@ -736,7 +736,6 @@ export async function walkedClassPaths(
   return placeRows(dir, rows);
 }
 
-/** Each of `rows` whose class its file still exports, with the table that holds it. */
 async function placeRows(
   dir: string,
   rows: ReadonlyMap<string, string>,
@@ -782,7 +781,6 @@ export function tableRows(sources: readonly { file: string; text: string }[]): M
   return rows;
 }
 
-/** The rows the tables and seat blocks of `dir` hold on disk. */
 async function tabledRows(dir: string): Promise<Map<string, string>> {
   const lib = path.join(packageDirPath(dir), "lib");
   const seated = SEATED_PACKAGES.has(dir);
@@ -1589,7 +1587,6 @@ async function readRecord(dir: string): Promise<ConstantResidue> {
   return text === null ? { excluded: [] } : (JSON.parse(text) as ConstantResidue);
 }
 
-/** Every record on disk, that of a directory no config package sits in included. */
 function recordsOnDisk(): string[] {
   const homes = "{,packages/*/,examples/*/,examples/*/packages/*/}";
   return globSync(`${homes}parity/constant-residue.json`, { cwd: ROOT_DIR });
@@ -1616,12 +1613,11 @@ async function originRevisions(): Promise<{ fork: string }> {
   return revs;
 }
 
-/** The one record, keyed by package directory, a fork point older than the per-package ones has. */
 const CENTRAL_RECORD = "packages/parity/lib/api-compare/constant-residue.json";
 
 /**
  * The record of each of `dirs` at `fork`: its own file, else its key in
- * {@link CENTRAL_RECORD}. A package with neither excluded nothing there.
+ * the central record an older fork point has. A package with neither excluded nothing there.
  */
 export async function baseRecords(
   fork: string,
