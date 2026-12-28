@@ -1,6 +1,8 @@
 import { ArgumentError } from "./argument-error.js";
 import { FloatDomainError } from "./float-domain-error.js";
+import { rbIntegerTypeP } from "./numeric.js";
 import { rbBuiltinClassName, rbInspect } from "./object.js";
+import { rbCheckStringType } from "./string/support.js";
 import { TypeError as RbTypeError } from "./type-error.js";
 
 const BASE_BY_PREFIX: Record<string, number> = { x: 16, b: 2, o: 8, d: 10 };
@@ -114,27 +116,10 @@ export function rbNum2Int(val: unknown): number {
   return checkIntRange(Number(tmp));
 }
 
-function rbIntegerTypeP(val: unknown): val is number | bigint {
-  return (typeof val === "number" && Number.isInteger(val)) || typeof val === "bigint";
-}
-
 function checkIntRange(int: number): number {
   if (int > 2147483647) throw new RangeError(`integer ${int} too big to convert to \`int'`);
   if (int < -2147483648) throw new RangeError(`integer ${int} too small to convert to \`int'`);
   return int;
-}
-
-function rbCheckStringType(val: unknown): string | null {
-  if (typeof val === "string") return val;
-  const toStr = (val as { toStr?: unknown } | null | undefined)?.toStr;
-  if (typeof toStr !== "function") return null;
-  const tmp = (toStr as () => unknown).call(val);
-  if (typeof tmp === "string") return tmp;
-  if (tmp === null || tmp === undefined) return null;
-  const klass = rbBuiltinClassName(val);
-  throw new TypeError(
-    `can't convert ${klass} to String (${klass}#to_str gives ${rbBuiltinClassName(tmp)})`,
-  );
 }
 
 /**

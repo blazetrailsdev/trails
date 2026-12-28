@@ -263,7 +263,8 @@ export class BigDecimal extends rbCNumeric {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  mult(other: BigDecimal): BigDecimal {
+  mult(r: unknown): BigDecimal {
+    const other = this._divisor(r);
     const mx = (this.prec() + other.prec()) * (BASE_FIG + 1);
     if (this.nonFinite !== null || other.nonFinite !== null) {
       if (this.isNan() || other.isNan() || this.isZero() || other.isZero()) {

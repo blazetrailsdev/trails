@@ -101,6 +101,13 @@ function genrandInt32(mt: MT): number {
   return y >>> 0;
 }
 
+/** `vendor/ruby/v3.3.11/random.c:97` `int_pair_to_real_exclusive`. */
+function intPairToRealExclusive(a: number, b: number): number {
+  a >>>= 5;
+  b >>>= 6;
+  return (a * 67108864 + b) * (1 / 9007199254740992);
+}
+
 /** `vendor/ruby/v3.3.11/random.c:1035`-style 32-bit words, least significant first. */
 function absintWords(x: bigint): number[] {
   const words: number[] = [];
@@ -225,23 +232,62 @@ function randInt(mt: MT, vmax: bigint): bigint | null {
   return limitedBigRand(mt, vmax);
 }
 
-/**
- * `vendor/ruby/v3.3.11/random.c:1128` `random_real`, over `int_pair_to_real_exclusive`
- * (`random.c:97`) and `int_pair_to_real_inclusive` (`random.c:214`).
- */
+/** `vendor/ruby/v3.3.11/random.c:1128` `random_real`, `int_pair_to_real_inclusive` (`:214`) in it. */
 function randomReal(mt: MT, excl: boolean): number {
   const a = genrandInt32(mt);
   const b = genrandInt32(mt);
-  if (excl) return ((a >>> 5) * 67108864 + (b >>> 6)) * (1 / 9007199254740992);
+  if (excl) return intPairToRealExclusive(a, b);
   const m = (1n << 53n) | 1n;
   const x = (BigInt(a) << 32n) | BigInt(b);
   return Number((x * m) >> 64n) * (1 / 9007199254740992);
 }
 
+/** `vendor/ruby/v3.3.11/random.c:1448` `rand_range`, `range_values` (`:1362`) in it. */
+function randRange(mt: MT, range: unknown): unknown {
+  const values = rbRangeValues(range);
+  if (values === false) return false;
+  const { beg, end, excl } = values;
+  if (beg == null || end == null) throw new Errno.EDOM();
+  const numeric = (x: unknown) => rbIntegerTypeP(x) || rbFloatTypeP(x) || x instanceof rbCNumeric;
+  const vmax = numeric(end) ? numericMinus(end, beg) : rbCheckFuncall(end, "minus", beg);
+  if (vmax === undefined) return false;
+  let v: unknown = rbFloatTypeP(vmax) ? null : rbCheckToInt(vmax);
+  if (v != null) {
+    const max = BigInt(v as number | bigint) - (excl ? 1n : 0n);
+    v = null;
+    if (max >= 0n) {
+      v = rbBigNorm(max <= FIXNUM_MAX ? limitedRand(mt, max) : limitedBigRand(mt, max));
+    }
+  } else if (numeric(vmax)) {
+    let scale = 1;
+    let max = rbNum2dbl(vmax);
+    let mid = 0.5;
+    if (Math.abs(max) === Infinity) {
+      const min = rbNum2dbl(beg) / 2;
+      max = rbNum2dbl(end) / 2;
+      if (!Number.isFinite(min) || !Number.isFinite(max)) throw new Errno.EDOM();
+      scale = 2;
+      mid = max + min;
+      max -= min;
+    } else if (Number.isNaN(max)) {
+      throw new Errno.EDOM();
+    }
+    if (max > 0) {
+      const r = randomReal(mt, excl);
+      if (scale > 1) return rbDbl2num((r - 0.5) * max * scale + mid);
+      v = rbDbl2num(r * max);
+    } else if (max === 0 && !excl) {
+      v = rbDbl2num(0);
+    }
+  }
+
+  if (v === null) return v;
+  return numeric(beg) ? numericPlus(beg, v) : rbCheckFuncall(beg, "plus", v);
+}
+
 /**
  * `vendor/ruby/v3.3.11/random.c:1684` `rb_f_rand` over the default MT19937
- * generator: a Range draws as
- * `rand_range` does (`random.c:1448`), any other non-nil `max` is
+ * generator: a Range draws through `rand_range`, any other non-nil `max` is
  * converted by `rb_to_int`, a non-zero one draws an Integer through `rand_int`, and
  * every other argument falls through to `random_real`, a Float in `[0, 1)`.
  *
@@ -261,39 +307,8 @@ export function kernelRand(max: unknown): unknown;
 export function kernelRand(max?: unknown): unknown {
   const mt = randMtStart(defaultRand);
   if (max != null) {
-    const values = rbRangeValues(max);
-    if (values !== false) {
-      const { beg, end, excl } = values;
-      const numeric = (x: unknown) =>
-        rbIntegerTypeP(x) || rbFloatTypeP(x) || x instanceof rbCNumeric;
-      if (beg == null || end == null) throw new Errno.EDOM();
-      const diff = numeric(end) ? numericMinus(end, beg) : rbCheckFuncall(end, "minus", beg);
-      if (diff !== undefined) {
-        let v: unknown = null;
-        const int = rbFloatTypeP(diff) ? null : rbCheckToInt(diff);
-        if (int != null) {
-          const limit = BigInt(int) - (excl ? 1n : 0n);
-          if (limit >= 0n) {
-            v = rbBigNorm(limit <= FIXNUM_MAX ? limitedRand(mt, limit) : limitedBigRand(mt, limit));
-          }
-        } else if (numeric(diff)) {
-          const float = rbNum2dbl(diff);
-          if (Math.abs(float) === Infinity) {
-            const min = rbNum2dbl(beg) / 2;
-            const half = rbNum2dbl(end) / 2;
-            if (!Number.isFinite(min) || !Number.isFinite(half)) throw new Errno.EDOM();
-            if (half <= min) return null;
-            const r = randomReal(mt, excl);
-            return rbDbl2num((r - 0.5) * (half - min) * 2 + (half + min));
-          }
-          if (Number.isNaN(float)) throw new Errno.EDOM();
-          if (float > 0) v = rbDbl2num(randomReal(mt, excl) * float);
-          else if (float === 0 && !excl) v = rbDbl2num(0);
-        }
-        if (v === null) return v;
-        return numeric(beg) ? numericPlus(beg, v) : rbCheckFuncall(beg, "plus", v);
-      }
-    }
+    const v = randRange(mt, max);
+    if (v !== false) return v;
     const vmax = rbToInt(max);
     if (vmax != 0) {
       const v = randInt(mt, BigInt(vmax));

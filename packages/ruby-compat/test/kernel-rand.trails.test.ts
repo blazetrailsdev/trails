@@ -10,6 +10,7 @@ import { kernelRand, kernelSrand } from "../lib/kernel-rand.js";
 import { rbDbl2num } from "../lib/numeric.js";
 import { Range } from "../lib/range.js";
 import { Rational } from "../lib/rational.js";
+import { rbEqual } from "../lib/rb-equal.js";
 import { TypeError } from "../lib/type-error.js";
 
 describe("Kernel.rand", () => {
@@ -90,6 +91,9 @@ describe("Kernel.rand", () => {
     ]);
     kernelSrand(42);
     expect(String(kernelRand(new Range<unknown>(new Rational(1, 2), 3)))).toBe("5/2");
+    kernelSrand(42);
+    const decimal = kernelRand(new Range<unknown>(new BigDecimal("1"), 3));
+    expect(rbEqual(decimal, 3)).toBe(true);
   });
 
   it("answers nil for an empty Range and raises for one it cannot measure", () => {

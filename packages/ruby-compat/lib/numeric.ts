@@ -281,7 +281,7 @@ export function rbBigNorm(x: bigint): number | bigint {
 
 /**
  * `fix_mul` (`vendor/ruby/v3.3.11/numeric.c:4045`), `rb_float_mul` (`numeric.c:1237`),
- * `rb_rational_mul` (`vendor/ruby/v3.3.11/rational.c:861`).
+ * `rb_rational_mul` (`vendor/ruby/v3.3.11/rational.c:861`), else `rb_num_coerce_bin`.
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
@@ -292,6 +292,7 @@ export function numericMul(x: unknown, y: unknown): unknown {
   } else if (x instanceof Rational) {
     if (rbIntegerTypeP(y)) return x.mul(y);
     if (rbFloatTypeP(y)) return rbDbl2num(x.toF() * y.valueOf());
+    if (y instanceof Rational) return x.mul(y);
   } else if (rbIntegerTypeP(x)) {
     if (rbIntegerTypeP(y)) {
       if (typeof x === "number" && typeof y === "number" && Number.isSafeInteger(x * y)) {
@@ -301,13 +302,18 @@ export function numericMul(x: unknown, y: unknown): unknown {
     }
     if (rbFloatTypeP(y)) return rbDbl2num(Number(x) * y.valueOf());
     if (y instanceof Rational) return y.mul(x);
+  } else if (typeof x === "object" && x instanceof rbCNumeric && "mult" in x) {
+    return (x as { mult(y: unknown): unknown }).mult(y);
+  } else {
+    throw new TypeError(`${rbBuiltinClassName(y)} can't be coerced into ${rbObjClassname(x)}`);
   }
-  throw new TypeError(`${rbBuiltinClassName(y)} can't be coerced into ${rbObjClassname(x)}`);
+  const [a, b] = doCoerce(x, y);
+  return numericMul(a, b);
 }
 
 /**
  * `fix_minus` (`vendor/ruby/v3.3.11/numeric.c:3995`), `rb_float_minus` (`numeric.c:1207`),
- * `rb_rational_minus` (`vendor/ruby/v3.3.11/rational.c:765`).
+ * `rb_rational_minus` (`vendor/ruby/v3.3.11/rational.c:765`), else `rb_num_coerce_bin`.
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
@@ -334,7 +340,8 @@ export function numericMinus(x: unknown, y: unknown): unknown {
   } else {
     throw new NoMethodError(`undefined method '-' for an instance of ${rbObjClassname(x)}`);
   }
-  throw new TypeError(`${rbBuiltinClassName(y)} can't be coerced into ${rbObjClassname(x)}`);
+  const [a, b] = doCoerce(x, y);
+  return numericMinus(a, b);
 }
 
 /**

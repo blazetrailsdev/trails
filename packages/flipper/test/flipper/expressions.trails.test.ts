@@ -1,5 +1,6 @@
 import { Time } from "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
 import { Complex } from "@blazetrails/ruby-compat/complex";
 import { rbFSend, rbModName } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
@@ -122,6 +123,15 @@ describe("PercentageOfActors", () => {
         Expressions.PercentageOfActors.call(text, percentage, { context: { featureName } });
       expect([enabled(bucket / 1000), enabled((bucket + 1) / 1000)]).toEqual([false, true]);
     }
+  });
+});
+
+describe("PercentageOfActors with a BigDecimal", () => {
+  it("compares it as the Numeric it is", () => {
+    const { PercentageOfActors } = Expressions;
+    expect(PercentageOfActors.call("x", new BigDecimal("100"))).toBe(true);
+    expect(PercentageOfActors.call("User;1", new BigDecimal("50.5"))).toBe(true);
+    expect(PercentageOfActors.call("User;1", new BigDecimal("41.6"))).toBe(false);
   });
 });
 
