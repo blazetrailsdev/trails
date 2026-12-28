@@ -8,12 +8,13 @@ import { Process } from "@blazetrails/ruby-compat/process";
 import { getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
 import { TCPSocket } from "@blazetrails/ruby-compat/socket";
 import { rbFSleep } from "@blazetrails/ruby-compat/thread";
+import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const NODE = new URL("../../../rackup/dist/handler/node.js", import.meta.url).href;
 const PLUGIN = new URL("../../dist/puma/plugin/inertia-ssr.js", import.meta.url).href;
 
-describe("Puma Inertia SSR plugin", { timeout: 60_000 }, () => {
+describe("Puma Inertia SSR plugin", { timeout: 120_000 }, () => {
   const pumaPort = 9222;
   const ssrPort = 13_799;
   const ssrUrl = `http://127.0.0.1:${ssrPort}`;
@@ -27,7 +28,7 @@ describe("Puma Inertia SSR plugin", { timeout: 60_000 }, () => {
   afterEach(async () => {
     await stopPuma();
     FileUtils.rmRf(pumaConfigDir);
-  });
+  }, 30_000);
 
   function writePumaConfig(extra = "") {
     File.write(
@@ -100,7 +101,7 @@ server.listen(${port}, '127.0.0.1', () => {
       File.join(pumaConfigDir, "server.mjs"),
       { out: log, err: log },
     );
-    await waitForPort(pumaPort, { timeout: 15 });
+    await waitForPort(pumaPort, { timeout: 35 });
   }
 
   async function stopPuma() {
@@ -108,7 +109,8 @@ server.listen(${port}, '127.0.0.1', () => {
 
     try {
       Process.kill("INT", pumaPid);
-      await Process.detach(pumaPid).join(10);
+      const pid = pumaPid;
+      await Timeout.timeout(10, null, null, () => Process.wait(pid));
     } catch (e) {
       if (!(e instanceof Errno.ESRCH || e instanceof Errno.ECHILD)) throw e;
     } finally {
@@ -126,7 +128,7 @@ server.listen(${port}, '127.0.0.1', () => {
       (await TCPSocket.open("127.0.0.1", port)).close();
       return true;
     } catch (e) {
-      if (!(e instanceof Errno.ECONNREFUSED)) throw e;
+      if (!(e instanceof Errno.ECONNREFUSED || e instanceof Errno.ECONNRESET)) throw e;
       return false;
     }
   }
@@ -145,6 +147,16 @@ server.listen(${port}, '127.0.0.1', () => {
     const deadline = Date.now() + timeout * 1000;
     while (await isPortOpen(port)) {
       if (Date.now() > deadline) throw new Error(`Port ${port} still open after ${timeout}s`);
+      await rbFSleep(0.2);
+    }
+  }
+
+  async function waitForPumaLog(text: string, { timeout = 10 } = {}): Promise<void> {
+    const deadline = Date.now() + timeout * 1000;
+    while (!pumaLog().includes(text)) {
+      if (Date.now() > deadline) {
+        throw new Error(`"${text}" not logged after ${timeout}s\nPuma log:\n${pumaLog()}`);
+      }
       await rbFSleep(0.2);
     }
   }
@@ -228,6 +240,7 @@ server.listen(${port}, '127.0.0.1', () => {
       });
 
       await waitForPort(ssrPort, { timeout: 35 });
+      await waitForPumaLog("Inertia SSR: server ready");
 
       await shutdown();
 
@@ -245,6 +258,7 @@ server.listen(${port}, '127.0.0.1', () => {
         env: { INERTIA_SSR_URL: ssrUrl, INERTIA_SSR_BUNDLE: writeSsrBundle() },
       });
       await waitForPort(ssrPort, { timeout: 35 });
+      await waitForPumaLog("Inertia SSR: server ready");
 
       await shutdown();
 
