@@ -322,7 +322,7 @@ as convergence classes.
   passed.
 - **Push once per review round**, not per commit: every push starts a full CI run
   and cancels the last one. Before it, run lint, `pnpm typecheck`, the tests you
-  touched, and steps 12-13 below where they apply.
+  touched, and steps 7, 12 and 13 below where they apply.
 - A draft runs light CI only, so a green `CI (draft)` has not run the test suites.
   Mark the PR ready for review to run them. The `run-full-ci` label runs them and
   the adapter lanes on a draft, only for a PR that changes the CI workflow itself
