@@ -175,7 +175,6 @@ export class SAML {
     });
   }
 
-  /** @missingRailsName ! — PERMANENT */
   async callbackPhase(): Promise<unknown> {
     try {
       if (!rtest(this.request().params["SAMLResponse"]))
