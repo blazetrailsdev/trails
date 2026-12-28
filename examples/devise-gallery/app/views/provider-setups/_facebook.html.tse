@@ -31,5 +31,11 @@
       To have Facebook ask again, make the sign-in button post to
       <code>/users/auth/facebook?auth_type=rerequest</code>.
     </li>
+    <li>
+      The strategy passes on the email as Facebook sends it, with nothing to say that it is verified.
+      This app's <code>User.fromOmniauth</code> marks a new account's address as confirmed, without
+      sending a confirmation message. Leave out its <code>skipConfirmationBang()</code> here, so that
+      Devise sends one.
+    </li>
   </ol>
 <% }); %>

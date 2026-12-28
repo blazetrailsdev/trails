@@ -31,6 +31,7 @@
       the provider's address, exactly as it reports it, and discovery reads the rest from there.
       <code>clientSigningAlg</code> is the algorithm it signs with: without it, any but
       <code>none</code> is accepted. <code>redirectUri</code> is the full URL you registered.
+      Take <code>pkce</code> out only if the provider does not support it.
     </li>
     <li>
       Add an <code>openid_connect()</code> method, with the underscore, to the callbacks controller, as
@@ -40,8 +41,9 @@
     <li>
       Check that <code>auth.info.emailVerified</code> is true before you trust
       <code>auth.info.email</code>. Some providers never send it. This app's
-      <code>User.fromOmniauth</code> confirms a new account without an email, so refuse the sign-in or
-      send a confirmation if it is not true.
+      <code>User.fromOmniauth</code> marks a new account's address as confirmed, without sending a
+      confirmation message. If <code>emailVerified</code> is not true, refuse the new account, or
+      leave out <code>skipConfirmationBang()</code>, so that Devise sends one.
     </li>
   </ol>
   <p>

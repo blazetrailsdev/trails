@@ -32,8 +32,9 @@
     <li>
       <strong>Never match an existing account by <code>auth.info.email</code>.</strong> A tenant's
       administrator can set an address that the person does not own. This app's
-      <code>User.fromOmniauth</code> confirms a new account without an email, so send a confirmation
-      in its place. An older registration must also
+      <code>User.fromOmniauth</code> marks a new account's address as confirmed, without sending a
+      confirmation message. Leave out its <code>skipConfirmationBang()</code> here, so that Devise
+      sends one. An older registration must also
       <%= linkTo("turn on the removal of unverified addresses", "https://learn.microsoft.com/en-us/graph/applications-authenticationbehaviors?tabs=http#prevent-the-issuance-of-email-claims-with-unverified-domain-owners") %>.
     </li>
   </ol>

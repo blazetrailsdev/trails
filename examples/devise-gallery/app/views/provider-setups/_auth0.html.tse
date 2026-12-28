@@ -31,9 +31,9 @@
     </li>
     <li>
       Check that <code>auth.extra.rawInfo.email_verified</code> is true before you trust
-      <code>auth.info.email</code>, which Auth0 also sends for an address nobody has proven. This
-      app's <code>User.fromOmniauth</code> confirms a new account without an email, so refuse the
-      sign-in if it is not.
+      <code>auth.info.email</code>, which Auth0 also sends for an address nobody has proven. Refuse
+      a new account if it is not true: this app's <code>User.fromOmniauth</code> marks the address as
+      confirmed, without sending a confirmation message.
     </li>
   </ol>
 <% }); %>

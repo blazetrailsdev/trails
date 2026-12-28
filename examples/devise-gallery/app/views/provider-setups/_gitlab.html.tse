@@ -30,7 +30,8 @@
   <pre tabindex="0"><code>clientOptions: { site: "https://gitlab.example.com" },</code></pre>
   <p>
     The server's administrator then decides which addresses <code>auth.info.email</code> can hold. This
-    app's <code>User.fromOmniauth</code> confirms a new account without an email, so do that only if you
-    trust them.
+    app's <code>User.fromOmniauth</code> marks a new account's address as confirmed, without sending a
+    confirmation message. If you do not trust the administrator with that, leave out its
+    <code>skipConfirmationBang()</code>, so that Devise sends one.
   </p>
 <% }); %>

@@ -7,6 +7,7 @@ Devise.setup((config) => {
     issuer: "https://accounts.example.com",
     discovery: true,
     clientSigningAlg: "RS256",
+    pkce: true,
     scope: ["openid", "email", "profile"],
     clientOptions: {
       identifier: env.OIDC_CLIENT_ID,
