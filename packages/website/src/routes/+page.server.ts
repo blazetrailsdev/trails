@@ -17,8 +17,8 @@ const stops = [
     from: "async create()",
     to: "}",
     title: "A controller answers",
-    rails: "Before-actions, strong parameters and redirects, under their Rails names.",
-    js: "A handler with a home. Loading the record, filtering input and redirecting are already solved.",
+    rails: "Strong parameters, the current user and a redirect, under their Rails names.",
+    js: "A handler with a home. Filtering input, reporting invalid fields and redirecting are already solved.",
   },
   {
     file: "app/models/post.ts",

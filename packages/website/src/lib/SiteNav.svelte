@@ -30,6 +30,6 @@
     .nav { grid-template-columns: 1fr; gap: 12px; }
     .mark { order: -1; justify-self: center; }
     .nav ul { justify-content: center; flex-wrap: wrap; gap: 16px; }
-    .nav li a { display: inline-block; padding: 4px 0; }
+    .nav a { display: inline-block; padding: 4px 0; }
   }
 </style>

@@ -5,7 +5,7 @@ import { Post } from "../models/post.ts";
 export class CommentsController extends ApplicationController {
   async create(): Promise<void> {
     const post = await Post.find(this.params.expect("post_id"));
-    await Comment.create({ ...this.params.expect({ comment: ["body"] }), post });
+    await Comment.create(this.params.expect({ comment: ["body"] }).merge({ post }));
     await this.redirectTo(post);
   }
 
