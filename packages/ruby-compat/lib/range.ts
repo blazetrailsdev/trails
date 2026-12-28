@@ -19,11 +19,13 @@ import { NoMethodError } from "./no-method-error.js";
 import { FrozenError } from "./frozen-error.js";
 import {
   RObject,
+  rbCheckFuncall,
   rbInspect,
   rbIvarGet,
   rbIvarSet,
   rbObjClassname,
   rbObjRespondTo,
+  rtest,
 } from "./object.js";
 import {
   numericMul,
@@ -589,6 +591,29 @@ export function rangeInit(range: Range, beg: unknown, end: unknown, excludeEnd: 
   if (range.constructor === Range) {
     Object.freeze(range);
   }
+}
+
+/**
+ * `rb_range_values` (`vendor/ruby/v3.3.11/range.c:1656`): a Range's parts, or those of a
+ * receiver answering `begin`, `end` and `exclude_end?`; false for anything else.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbRangeValues(
+  range: unknown,
+): { beg: unknown; end: unknown; excl: boolean } | false {
+  if (range instanceof Range) {
+    return { beg: range.begin, end: range.end, excl: range.excludeEnd };
+  }
+  if (range instanceof ArithmeticSequence) return false;
+  const beg = rbCheckFuncall(range, "begin");
+  if (beg === undefined) return false;
+  const end = rbCheckFuncall(range, "end");
+  if (end === undefined) return false;
+  const x = rbCheckFuncall(range, "excludeEnd");
+  if (x === undefined) return false;
+  return { beg, end, excl: rtest(x) };
 }
 
 /**

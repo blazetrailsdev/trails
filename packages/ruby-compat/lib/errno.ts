@@ -91,7 +91,7 @@ class EINVAL extends SystemCallError {
  * `Errno::EDOM`, defined by `set_syserr` (`vendor/ruby/v3.3.11/error.c:2700-2737`) as
  * {@link ENOTTY} is: what `domain_error` (`random.c:1411`) raises.
  *
- * @noRailsEquivalent PERMANENT — Ruby core `Errno::EDOM`.
+ * @noRailsEquivalent PERMANENT
  */
 class EDOM extends SystemCallError {
   static readonly Errno = 33;

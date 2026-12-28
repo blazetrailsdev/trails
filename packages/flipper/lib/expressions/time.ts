@@ -14,7 +14,7 @@ export class Time {
    * @inventedArm if — PERMANENT
    * @inventedArm if — PERMANENT
    * @inventedArm if — PERMANENT
-   * @inventedArm RangeError — CONVERGEABLE time-holds-an-epoch-past-temporals-range
+   * @inventedArm if — CONVERGEABLE time-holds-an-epoch-past-temporals-range
    */
   static call(value: unknown): RubyTime | null {
     checkArity(arguments.length, 1, 1);
@@ -45,13 +45,8 @@ export class Time {
       }
       return null;
     } catch (e) {
-      if (!(
-        e instanceof ArgumentError ||
-        e instanceof RangeError ||
-        e instanceof globalThis.RangeError
-      )) {
-        throw e;
-      }
+      if (e instanceof globalThis.RangeError) return null;
+      if (!(e instanceof ArgumentError || e instanceof RangeError)) throw e;
       return null;
     }
   }

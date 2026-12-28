@@ -142,7 +142,7 @@ export class Complex extends rbCNumeric {
   }
 
   /** `nucomp_to_i` (`vendor/ruby/v3.3.11/complex.c:1799`, `Complex#to_i`).
-   * @noRailsEquivalent PERMANENT — Ruby core, part of the Complex above. */
+   * @noRailsEquivalent PERMANENT */
   toI(): number | bigint {
     if (!fixnumZeroP(this.imaginary)) {
       throw new RangeError(`can't convert ${this.toS()} into Integer`);
