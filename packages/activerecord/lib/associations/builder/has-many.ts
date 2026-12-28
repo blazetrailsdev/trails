@@ -2,11 +2,13 @@ import { CollectionAssociation } from "./collection-association.js";
 import { Builder } from "../../namespaces.js";
 
 export class HasMany extends CollectionAssociation {
-  static override macro(): "hasMany" {
+  /** @internal */
+  protected static override macro(): "hasMany" {
     return "hasMany";
   }
 
-  static override validOptions(options: Record<string, unknown>): string[] {
+  /** @internal */
+  protected static override validOptions(options: Record<string, unknown>): string[] {
     const valid = [
       ...super.validOptions(options),
       "counterCache",
@@ -21,7 +23,8 @@ export class HasMany extends CollectionAssociation {
     return valid;
   }
 
-  static override validDependentOptions(): string[] {
+  /** @internal */
+  protected static override validDependentOptions(): string[] {
     return [
       "destroy",
       "deleteAll",

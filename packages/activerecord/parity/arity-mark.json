@@ -1,10 +1,9 @@
 {
   "activerecord": {
-    "total": 21,
+    "total": 20,
     "byFile": {
       "attribute_methods/dirty.rb": 3,
       "callbacks.rb": 1,
-      "connection_adapters/abstract/connection_pool.rb": 1,
       "counter_cache.rb": 2,
       "encryption/encryptable_record.rb": 1,
       "locking/optimistic.rb": 7,

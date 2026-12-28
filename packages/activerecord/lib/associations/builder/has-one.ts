@@ -2,11 +2,13 @@ import { SingularAssociation } from "./singular-association.js";
 import { Builder } from "../../namespaces.js";
 
 export class HasOne extends SingularAssociation {
-  static override macro(): "hasOne" {
+  /** @internal */
+  protected static override macro(): "hasOne" {
     return "hasOne";
   }
 
-  static override validOptions(options: Record<string, unknown>): string[] {
+  /** @internal */
+  protected static override validOptions(options: Record<string, unknown>): string[] {
     const valid = [...super.validOptions(options), "className", "as", "through"];
     if (options.as) valid.push("foreignType");
     if (options.dependent === "destroyAsync") valid.push("ensuringOwnerWas");
@@ -14,7 +16,8 @@ export class HasOne extends SingularAssociation {
     return valid;
   }
 
-  static override validDependentOptions(): string[] {
+  /** @internal */
+  protected static override validDependentOptions(): string[] {
     return [
       "destroy",
       "destroyAsync",
@@ -25,16 +28,19 @@ export class HasOne extends SingularAssociation {
     ];
   }
 
+  /** @internal */
   static override defineCallbacks(model: any, reflection: any): void {
     super.defineCallbacks(model, reflection);
     if (reflection.options.touch) this.addTouchCallbacks(model, reflection);
   }
 
-  static override addDestroyCallbacks(model: any, reflection: any): void {
+  /** @internal */
+  protected static override addDestroyCallbacks(model: any, reflection: any): void {
     if (!reflection.options.through) super.addDestroyCallbacks(model, reflection);
   }
 
-  static override defineValidations(model: any, reflection: any): void {
+  /** @internal */
+  protected static override defineValidations(model: any, reflection: any): void {
     super.defineValidations(model, reflection);
     if (reflection.options.required) {
       model.validatesPresenceOf(reflection.name, { message: ":required" });
@@ -53,7 +59,8 @@ export class HasOne extends SingularAssociation {
     }
   }
 
-  static addTouchCallbacks(model: any, reflection: any): void {
+  /** @internal */
+  protected static addTouchCallbacks(model: any, reflection: any): void {
     const name = reflection.name;
     const touch = reflection.options.touch;
 

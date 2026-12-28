@@ -1,8 +1,0 @@
-{
-  "activesupport": {
-    "core-ext/time/calculations.ts": 1,
-    "duration.ts": 1,
-    "error-reporter.ts": 1,
-    "module-ext.ts": 2
-  }
-}

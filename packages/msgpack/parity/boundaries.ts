@@ -286,20 +286,13 @@ export const BOUNDARIES: Boundary[] = [
   },
   {
     receipt: "CONVERGEABLE encryption-forbidden-class-messages-match-rails",
-    note: "the payload and header type errors have other messages",
-    trigger: (spec, surface) =>
-      spec.t === "message"
-        ? !["nil", "str", "bin"].includes(spec.p.t) ||
-          spec.h.some(([, v]) => !PROPERTY_TYPES.includes(v.t))
-        : surface === "encryption" && spec.t === "packed" && spec.bytes === "CC8081A17001",
+    note: "the header type error has another message",
+    trigger: (spec) =>
+      spec.t === "message" && spec.h.some(([, v]) => !PROPERTY_TYPES.includes(v.t)),
     replace: (spec) =>
       spec.t === "message"
-        ? {
-            ...spec,
-            p: ["nil", "str", "bin"].includes(spec.p.t) ? spec.p : NIL,
-            h: spec.h.filter(([, v]) => PROPERTY_TYPES.includes(v.t)),
-          }
-        : NIL,
+        ? { ...spec, h: spec.h.filter(([, v]) => PROPERTY_TYPES.includes(v.t)) }
+        : spec,
   },
   {
     receipt: "CONVERGEABLE encryption-message-header-keys-are-symbols",

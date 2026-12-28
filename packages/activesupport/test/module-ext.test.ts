@@ -257,8 +257,6 @@ describe("ModuleAttributeAccessorTest", () => {
     mattrAccessor.call(MyModule, "a", "b", "c", block(makeDefault));
     expect(callCount).toBe(3);
   });
-
-  it.skip("declaring attributes on singleton errors");
 });
 describe("KernelSuppressTest", () => {
   it("suppression", () => {

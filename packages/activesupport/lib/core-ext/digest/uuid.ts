@@ -76,7 +76,8 @@ export function nilUuid(): string {
   return "00000000-0000-0000-0000-000000000000";
 }
 
-export function packUuidNamespace(namespace: string | Uint8Array): Uint8Array {
+/** @internal */
+function packUuidNamespace(namespace: string | Uint8Array): Uint8Array {
   if (
     [DNS_NAMESPACE, OID_NAMESPACE, URL_NAMESPACE, X500_NAMESPACE].some((known) =>
       sameBytes(known, namespace),

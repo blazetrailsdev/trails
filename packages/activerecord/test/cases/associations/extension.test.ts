@@ -150,8 +150,8 @@ describe("AssociationsExtensionsTest", () => {
   it("extension name", () => {
     class Developer extends Base {}
     class BusinessDeveloper extends Base {}
-    HasMany.defineExtensions(Developer, "associationName", () => {});
-    HasMany.defineExtensions(BusinessDeveloper, "associationName", () => {});
+    HasMany["defineExtensions"](Developer, "associationName", () => {});
+    HasMany["defineExtensions"](BusinessDeveloper, "associationName", () => {});
     expect(
       (Developer as unknown as Record<string, unknown>).AssociationNameAssociationExtension,
     ).toBeTruthy();

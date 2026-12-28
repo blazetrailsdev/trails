@@ -1,9 +1,0 @@
-{
-  "inertia": {
-    "total": 2,
-    "byFile": {
-      "devtools/source_locator.rb": 1,
-      "renderer.rb": 1
-    }
-  }
-}

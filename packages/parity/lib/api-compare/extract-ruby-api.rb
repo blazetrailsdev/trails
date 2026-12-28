@@ -1373,6 +1373,8 @@ class ApiExtractor
         names = extract_symbol_args(args)
         apply_visibility_to_named(names, cmd_name.to_sym) unless names.empty?
       end
+    when "private_class_method"
+      process_private_class_method(args)
     when "private_constant"
       target = @classes[current_fqn] || @modules[current_fqn]
       (target[:privateConstants] ||= []).concat(extract_symbol_args(args)) if target
@@ -1650,6 +1652,8 @@ class ApiExtractor
         else
           apply_visibility_to_named(names, cmd_name.to_sym)
         end
+      when "private_class_method"
+        process_private_class_method(node[2])
       when "attr_reader", "attr_writer", "attr_accessor", "attr_internal", "attr_internal_reader",
            "attr_internal_writer", "attr_internal_accessor"
         process_attr_from_arg_paren(node[2], cmd_name)
@@ -1732,6 +1736,22 @@ class ApiExtractor
       m.delete(:docVisibility)
       m.delete(:alias_inherits_visibility)
     end
+  end
+
+  def process_private_class_method(args)
+    target = @classes[current_fqn] || @modules[current_fqn]
+    return unless target && args.is_a?(Array)
+
+    walk(args)
+    names = extract_symbol_args(args) + singleton_def_names(args)
+    target[:classMethods].each { |m| m[:visibility] = "private" if names.include?(m[:name]) }
+  end
+
+  def singleton_def_names(node)
+    return [] unless node.is_a?(Array)
+    return [ident_name(node[3])] if node[0] == :defs
+
+    node.flat_map { |child| singleton_def_names(child) }
   end
 
   # `ActiveSupport.on_load(:active_job) { include ActiveRecord::Railties::JobRuntime }`
