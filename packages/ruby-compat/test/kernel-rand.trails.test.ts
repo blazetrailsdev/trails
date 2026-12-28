@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { FloatDomainError } from "../lib/float-domain-error.js";
 import { Kernel } from "../lib/index.js";
 import { kernelRand, kernelSrand } from "../lib/kernel-rand.js";
+import { TypeError } from "../lib/type-error.js";
 
 describe("Kernel.rand", () => {
   it("answers a Float in [0, 1) with no argument or a zero max", () => {
@@ -28,6 +30,18 @@ describe("Kernel.rand", () => {
       expect(value).toBeGreaterThanOrEqual(0);
       expect(value).toBeLessThan(10);
     }
+  });
+
+  it("converts max with rb_to_int", () => {
+    expect(Number.isInteger(kernelRand(2.5))).toBe(true);
+    expect(kernelRand(1.7)).toBe(0);
+    expect(kernelRand(0.5)).toBeLessThan(1);
+    expect(kernelRand({ toInt: () => 1 })).toBe(0);
+    for (const max of ["5", {}, [], true, false]) {
+      expect(() => kernelRand(max)).toThrow(TypeError);
+    }
+    expect(() => kernelRand("5")).toThrow("no implicit conversion of String into Integer");
+    for (const max of [Infinity, NaN]) expect(() => kernelRand(max)).toThrow(FloatDomainError);
   });
 
   it("answers a BigInt when max is a BigInt, staying below the limit", () => {

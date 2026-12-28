@@ -333,7 +333,7 @@ export { kernelHash } from "./kernel-hash.js";
 export { format, sprintf } from "./kernel-format.js";
 export { camelized, kebabCase } from "./object.js";
 export { Warning, rbWarningSAref, rbWarningSAset, warn } from "./kernel-warn.js";
-export { kernelInteger, rbCheckToInt, rbNum2Int } from "./kernel-integer.js";
+export { kernelInteger, rbCheckToInt, rbNum2Int, rbToInt } from "./kernel-integer.js";
 export { kernelRand, kernelSrand } from "./kernel-rand.js";
 export { rbFBackquote, rbFBackquoteSync, rbFSystem } from "./kernel-system.js";
 export { IndexError } from "./index-error.js";

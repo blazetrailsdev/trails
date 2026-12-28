@@ -1,3 +1,5 @@
+import { rbToInt } from "./kernel-integer.js";
+
 const N = 624;
 const M = 397;
 const MATRIX_A = 0x9908b0df;
@@ -219,19 +221,19 @@ function randInt(mt: MT, vmax: bigint): bigint | null {
 
 /**
  * `vendor/ruby/v3.3.11/random.c:1684` `rb_f_rand` over the default MT19937
- * generator: a non-nil, non-zero `max` draws an Integer through `rand_int`, and
- * every other argument falls through to `random_real`, a Float in `[0, 1)`.
+ * generator: a non-nil `max` is converted by `rb_to_int`, a non-zero one draws an
+ * Integer through `rand_int`, and every other argument falls through to `random_real`, a Float in `[0, 1)`.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function kernelRand(max?: number | bigint | null): number | bigint {
+export function kernelRand(max?: unknown): number | bigint {
   const mt = randMtStart(defaultRand);
   if (max != null) {
-    const vmax = BigInt(max);
-    if (vmax !== 0n) {
-      const v = randInt(mt, vmax);
-      if (v != null) return typeof max === "bigint" ? v : Number(v);
+    const vmax = rbToInt(max);
+    if (vmax != 0) {
+      const v = randInt(mt, BigInt(vmax));
+      if (v != null) return typeof vmax === "bigint" ? v : Number(v);
     }
   }
   return intPairToRealExclusive(genrandInt32(mt), genrandInt32(mt));

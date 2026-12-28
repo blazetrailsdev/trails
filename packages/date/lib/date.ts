@@ -6731,6 +6731,7 @@ function dLiteZero(_self: unknown, ...argv: unknown[]): number {
 
 Object.assign(TEMPORAL_METHOD_TABLE["Temporal.PlainDate"], {
   marshalDump: (self: Temporal.PlainDate) => new Date(self).marshalDump(),
+  ajd: (self: Temporal.PlainDate) => new Date(self).ajd,
   iso8601: (self: Temporal.PlainDate) => new Date(self).iso8601(),
   xmlschema: (self: Temporal.PlainDate) => new Date(self).xmlschema(),
   hour: dLiteZero,
@@ -6756,6 +6757,9 @@ for (const seat of ["Temporal.PlainDateTime", "Temporal.ZonedDateTime"]) {
       new DateTime(self).xmlschema(n),
   });
 }
+
+TEMPORAL_METHOD_TABLE["Temporal.PlainDateTime"].ajd = (self: Temporal.PlainDateTime) =>
+  new DateTime(self).ajd;
 
 for (const seat of ["Temporal.Instant", "Date"]) {
   (TEMPORAL_METHOD_TABLE[seat] ??= {}).strftime = (

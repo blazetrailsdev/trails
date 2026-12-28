@@ -21,10 +21,15 @@ import { GreaterThan } from "./expressions/greater-than.js";
 import { LessThanOrEqualTo } from "./expressions/less-than-or-equal-to.js";
 import { LessThan } from "./expressions/less-than.js";
 import { NotEqual } from "./expressions/not-equal.js";
+import { Now } from "./expressions/now.js";
 import { Number } from "./expressions/number.js";
+import { PercentageOfActors as PercentageOfActorsExpression } from "./expressions/percentage-of-actors.js";
+import { Percentage as PercentageExpression } from "./expressions/percentage.js";
 import { Property } from "./expressions/property.js";
+import { Random } from "./expressions/random.js";
 import { SemVer } from "./expressions/sem-ver.js";
 import { String } from "./expressions/string.js";
+import { Time } from "./expressions/time.js";
 import { Groups } from "./groups.js";
 import { Identifier } from "./identifier.js";
 import { Memory } from "./instrumenters/memory.js";
@@ -94,10 +99,15 @@ export class Flipper {
     LessThanOrEqualTo,
     LessThan,
     NotEqual,
+    Now,
     Number,
+    PercentageOfActors: PercentageOfActorsExpression,
+    Percentage: PercentageExpression,
     Property,
+    Random,
     SemVer,
     String,
+    Time,
   };
   /** @noRailsEquivalent PERMANENT */
   static readonly Instrumenters = { Memory, Noop };

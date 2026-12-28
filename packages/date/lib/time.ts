@@ -2347,4 +2347,7 @@ for (const seat of ["Temporal.Instant", "Date"]) {
   table.iso8601 = table.xmlschema;
 }
 
+TEMPORAL_METHOD_TABLE["Temporal.ZonedDateTime"].toTime = (self: Temporal.ZonedDateTime) =>
+  Time.at(new Rational(self.epochNanoseconds, 1_000_000_000n), { in: self.timeZoneId });
+
 constSet(TopLevel, "Time", Time);

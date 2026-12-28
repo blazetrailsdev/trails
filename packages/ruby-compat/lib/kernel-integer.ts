@@ -1,6 +1,7 @@
 import { ArgumentError } from "./argument-error.js";
 import { FloatDomainError } from "./float-domain-error.js";
 import { rbBuiltinClassName, rbInspect } from "./object.js";
+import { TypeError as RbTypeError } from "./type-error.js";
 
 const BASE_BY_PREFIX: Record<string, number> = { x: 16, b: 2, o: 8, d: 10 };
 
@@ -149,6 +150,30 @@ export function rbCheckToInt(val: unknown): number | bigint | null {
   const tmp = tryToInt(val);
   if (rbIntegerTypeP(tmp)) return tmp;
   return null;
+}
+
+/**
+ * `rb_to_int` (`vendor/ruby/v3.3.11/object.c:3233`): an Integer, or the
+ * receiver's `to_int`.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbToInt(val: unknown): number | bigint {
+  if (rbIntegerTypeP(val)) return val;
+  const klass = rbBuiltinClassName(val);
+  const tmp = tryToInt(val);
+  if (tmp === undefined) {
+    throw new RbTypeError(
+      val == null
+        ? "no implicit conversion from nil to integer"
+        : `no implicit conversion of ${klass} into Integer`,
+    );
+  }
+  if (rbIntegerTypeP(tmp)) return tmp;
+  throw new RbTypeError(
+    `can't convert ${klass} to Integer (${klass}#to_int gives ${rbBuiltinClassName(tmp)})`,
+  );
 }
 
 /** `flo_to_i` (`vendor/ruby/v3.3.11/numeric.c:2445`), `Float#to_int`. */
