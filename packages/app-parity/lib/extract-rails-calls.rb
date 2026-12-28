@@ -48,12 +48,14 @@ class RouteVisitor < Prism::Visitor
     case node.name
     when :concern then return @concerns[named.first] = node.block
     when :concerns then visit_all(@concerns.values_at(*named))
-    when :resources, :resource then return nested { named.each { |name| scope(nil, nil, shallow, options.except("only", "except")) { resource(node, as || name, options) } } }
+    when :resources, :resource then return nested { named.each { |name| scope(prefixes_of(options.except("as")), shallow, options.except("only", "except")) { resource(node, as || name, options) } } }
     when :shallow then return within(shallow: true) { visit(node.block) }
-    when :scope then return scope(as, @scope[:nested] ? nil : as, shallow, options) { visit(node.block) }
+    when :scope then return scope(prefixes_of(options), shallow, options) { visit(node.block) }
     when :namespace
-      name = options.key?("as") ? as : named.first
-      return nested { scope(name, name, shallow, options) { visit(node.block) } }
+      prefixes = prefixes_of(options)
+      prefixes["as"] = named.first unless options.key?("as")
+      prefixes["shallow_prefix"] = prefixes["as"] if prefixes.key?("as") && !options.key?("shallow_prefix")
+      return nested { scope(prefixes, shallow, options) { visit(node.block) } }
     when :collection, :member, :new then return on(node.name.to_s) { visit(node.block) }
     when :nested then return nested { visit(node.block) }
     when :draw then named.each { |name| draw("config/routes/#{name}.rb") }
@@ -71,15 +73,21 @@ class RouteVisitor < Prism::Visitor
 
   private
 
-  def scope(as, shallow_as, shallow, options, &)
-    shallow_as = text_of(options["shallow_prefix"]) if options["shallow_prefix"]
-    within(shallow:, as: merge(@scope[:as], as), shallow_prefix: merge(@scope[:shallow_prefix], shallow_as), actions: actions_of(options), &)
+  def scope(prefixes, shallow, options, &)
+    prefixes["shallow_prefix"] ||= prefixes["as"] if prefixes.key?("as") && !@scope[:nested]
+    merged = prefixes.to_h { |key, prefix| [key.to_sym, merge(@scope[key.to_sym], prefix)] }
+    within(shallow:, **merged, actions: actions_of(options), &)
   end
 
-  def merge(parent, child) = parent && child ? "#{parent}_#{child}" : child || parent
+  def prefixes_of(options)
+    given = options.slice("as", "shallow_prefix").select { |_, value| value.is_a?(Prism::NilNode) || text_of(value) }
+    given.transform_values { |value| text_of(value) }
+  end
+
+  def merge(parent, child) = parent ? "#{parent}_#{child}" : child
 
   def app_name(app)
-    return "" if app.nil? || !app.match?(CONSTANT) || app.match?(/(?:Engine|Railtie|(?:\A|::)[A-Z\d]+_[A-Z\d_]*)\z/)
+    return "" if app.nil? || !app.match?(CONSTANT) || app.match?(/(?:Engine|Railtie|(?:\A|::)[A-Z\d_]+)\z/)
 
     app.delete_prefix("::").gsub("::", "/").gsub(/(?<=[A-Z])(?=[A-Z][a-z])|(?<=[a-z\d])(?=[A-Z])/, "_").tr("/", "_").downcase
   end
@@ -304,7 +312,7 @@ class CallVisitor < Prism::Visitor
       value = options[key] || options["_#{key}"]
       value.is_a?(Prism::TrueNode) ? names.first : text_of(value)
     end
-    scopes, instance_methods = %w[scopes instance_methods].map { |key| !(options[key] || options["_#{key}"]).is_a?(Prism::FalseNode) }
+    scopes, instance_methods = %w[scopes instance_methods].map { |key| ![Prism::FalseNode, Prism::NilNode].include?((options[key] || options["_#{key}"]).class) }
     labels_of(args[1] || options[names.first]).each do |label|
       name = [prefix, label.gsub(/[\W&&[:ascii:]]+/, "_"), suffix].compact.join("_")
       entity[:instance].push("#{name}?", "#{name}!") if instance_methods

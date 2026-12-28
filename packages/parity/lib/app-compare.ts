@@ -30,7 +30,9 @@ async function writeRailsManifest(): Promise<void> {
   const libPaths = libPathsFromConfig(parityConfig, ROOT_DIR);
   const manifest = buildRailsManifest(ruby, comparison, libPaths, ROOT_DIR);
   const gems = parityConfig.sources.flatMap((source) =>
-    source.packages.map((pkg) => [pkg.name, gemOf(source, pkg)]),
+    source.packages
+      .filter(({ libPath }) => !/(^|\/)test\//.test(libPath))
+      .map((pkg) => [pkg.name, gemOf(source, pkg)]),
   );
   manifest.gems = gemScores(comparison, Object.fromEntries(gems), UNPORTED_FILES);
   await writeFile(RAILS_MANIFEST, JSON.stringify(manifest));

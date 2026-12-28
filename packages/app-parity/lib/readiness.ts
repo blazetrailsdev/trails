@@ -256,11 +256,7 @@ export class Resolver {
     const app = own(this.#app, fqn);
     const rails = own(this.rails, fqn);
     const table = side === "instance" ? "instance" : "class";
-    const generated = app
-      ? this.#generated(fqn, app, table, name)
-      : side === "instance" && this.#isColumn(fqn, name)
-        ? {}
-        : null;
+    const generated = app && this.#generated(fqn, app, table, name);
     if (generated) return generated;
     if (app?.[table].includes(name)) return { returns: () => this.#valueOf(fqn, table, name) };
     if (side !== "instance" && app?.scopes.includes(name)) return { isScope: true };
@@ -268,6 +264,7 @@ export class Resolver {
     if (fqn === "ActionCable::Channel::Base" && this.#identifiers.has(name)) return {};
     const method = own(side === "mixin" ? rails?.included : rails?.[side], name);
     if (method) return { api: `${fqn}${side === "instance" ? "#" : "."}${name}`, method };
+    if (!app && side === "instance" && this.#isColumn(fqn, name)) return {};
     const includes = [...(app?.includes ?? []), ...(rails?.includes ?? [])].reverse();
     const extended = [...(app?.extends ?? []), ...(rails?.extends ?? [])].reverse();
     if (side === "instance") extended.length = 0;

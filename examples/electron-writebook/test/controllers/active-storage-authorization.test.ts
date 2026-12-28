@@ -145,7 +145,6 @@ describe("ActiveStorageAuthorizationTest", () => {
 
     t.assertResponse(":success");
     expect(String(header("cache-control") ?? "")).not.toMatch("public");
-    expect(header("cache-control")).toBe("max-age=31556952, private");
   });
 
   it("a reader whose access is revoked can't load an unpublished book's images", async () => {

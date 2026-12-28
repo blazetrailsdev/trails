@@ -86,7 +86,7 @@ const ENTITIES = {
   "ActiveStorage::Attached::One": entity("-attach"),
   "ActiveStorage::Attached::Many": entity("-attach"),
   "ActiveStorage::Attachment": entity("-purge", { superclass: "ActiveRecord::Base" }),
-  "ActiveStorage::Blob": entity("-download", { superclass: "ActiveRecord::Base" }),
+  "ActiveStorage::Blob": entity("-download -filename", { superclass: "ActiveRecord::Base" }),
   "ActionText::RichText": entity("-to_plain_text", { superclass: "ActiveRecord::Base" }),
   "ActionText::EncryptedRichText": entity("", { superclass: "RichText" }),
 };
@@ -1693,10 +1693,10 @@ end`,
   def d = [avatar?, with_attached_avatar]
   def badge = super.attach(1)
   def e = badge.attach(1)
-  def f = [avatar.purge, avatar.download, avatar.key, photos.load_async, photos.nope, body.body, body.nope]
+  def f = [avatar.purge, avatar.download, avatar.key, avatar.filename, photos.load_async, photos.nope, body.body, body.nope]
 end`,
       "rails/db/schema.rb": `ActiveRecord::Schema[8.1].define(version: 1) do
-  create_table("active_storage_blobs") { |t| t.string "key" }
+  create_table("active_storage_blobs") { |t| t.string "key"; t.string "filename" }
   create_table("action_text_rich_texts") { |t| t.text "body" }
 end`,
     });
@@ -1707,6 +1707,7 @@ end`,
       "ActiveStorage::Attached::One#attach: 1",
       "ActiveStorage::Attachment#purge: 3",
       "ActiveStorage::Blob#download: 3",
+      "ActiveStorage::Blob#filename: 1",
     ]);
     expect(named(models, "undefined")).toEqual([
       "Room.avatar?: 1",
@@ -1722,15 +1723,15 @@ end`,
   enum :kind, %w[ open ], scopes: false
   enum :state, { busy: 0 }, instance_methods: false
   enum :mode, %w[ dim ], scopes: false, instance_methods: false
-  enum :size, %w[ big ], scopes: true, instance_methods: nil
+  enum :size, %w[ big ], scopes: true, instance_methods: true
+  enum :tone, %w[ warm ], scopes: nil, instance_methods: nil
   def a = [kind, state, mode, open?, open!, big?, big!, Room.kinds, Room.states, Room.busy, Room.not_busy, Room.big]
-  def b = [Room.open_room, Room.not_open, busy?, busy!, dim?, dim!, Room.dim, Room.not_dim]
+  def b = [Room.open_room, Room.not_open, busy?, busy!, dim?, dim!, Room.dim, Room.not_dim, warm?, Room.warm]
 end`,
     });
-    const unknown = "Room.busy! Room.busy? Room.dim! Room.dim Room.dim? Room.not_dim Room.not_open";
-    expect(named(models, "undefined")).toEqual(
-      `${unknown} Room.open_room`.split(" ").map((name) => `${name}: 1`),
-    );
+    const unknown =
+      "Room.busy! Room.busy? Room.dim! Room.dim Room.dim? Room.not_dim Room.not_open Room.open_room Room.warm Room.warm?";
+    expect(named(models, "undefined")).toEqual(unknown.split(" ").map((name) => `${name}: 1`));
   });
 
   it.each(["", "--disable-gems"])(
@@ -1802,12 +1803,13 @@ end`,
   it("names a mounted app's helper as Rails does", async () => {
     const known =
       "sidekiq_web http_server2_go stats admin_sidekiq_web admin_jobs v1_sidekiq_web room_sidekiq_web queue_room jobs_rooms";
-    const unknown = "blazer_engine blazer rack_app action_cable sidekiq hidden cable";
+    const unknown = "blazer_engine blazer rack_app ap action_cable sidekiq hidden cable";
     const routes = `mount Sidekiq::Web => "/sidekiq"
   mount ::HTTPServer2Go, at: "/server"
   mount Blazer::Engine, at: "/stats", as: :stats
   mount Blazer::Engine => "/blazer"
   mount RACK_APP => "/rack"
+  mount AP => "/ap"
   mount ActionCable.server => "/cable"
   mount Hidden => "/hidden", as: nil
   namespace(:admin) { mount Sidekiq::Web => "/sidekiq"; mount Jobs, at: "/jobs", as: "jobs" }
@@ -1822,6 +1824,8 @@ end`,
     expect(await helpersOf(prefixed, "_r_ts r t v1_rs new_v1_r _r _t r_ts")).toBe("_r _t r_ts");
     const nested = `scope(as: "") { scope(as: :a) { resources :ks } }; scope(as: :b) { scope(as: "") { resources :js } }`;
     expect(await helpersOf(nested, "_a_ks new__a_k b__js a_ks b_js")).toBe("a_ks b_js");
+    const nil = `scope(as: :a) { scope(as: nil) { resources :ks } }; namespace(:b) { namespace(:c, as: nil) { resources :js } }; scope(as: :v1, shallow_prefix: nil) { ${shallow} }`;
+    expect(await helpersOf(nil, "a__ks b__js v1_r v1_r_ts a_ks b_js r")).toBe("a_ks b_js r");
   });
 
   it("knows route helpers and what Rails holds", async () => {
