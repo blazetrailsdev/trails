@@ -18,6 +18,7 @@ import { inherited } from "@blazetrails/ruby-compat/include";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { LOAD_PATH, rbFLoad, rbFRequireFile, resolveTsThenJs } from "@blazetrails/ruby-compat/load";
 import { rbModName, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { DSL, Task } from "@blazetrails/rake";
 import { Helpers } from "@blazetrails/actionpack/abstract-controller/helpers";
@@ -177,7 +178,7 @@ export class Engine extends Trailtie {
     }
     const root =
       rootPath && File.isExist(resolveTsThenJs(`${rootPath}/${flag}`)) ? rootPath : defaultValue;
-    if (!root) throw new Error(`Could not find root path for ${rbModName(this)}`);
+    if (!root) throw new RuntimeError(`Could not find root path for ${rbModName(this)}`);
     return new Pathname(File.realpath(root));
   }
 

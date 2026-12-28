@@ -63,7 +63,7 @@ describe("ModelOrmTest", () => {
     await ModelOrmApp.instance().loadGenerators();
     ({ ModelGenerator } = await import("../../lib/generators/trails/model/model-generator.js"));
     class TestOrmWithDescriptionModelGenerator extends ModelGenerator {
-      protected static override async usagePath(): Promise<string | undefined> {
+      static override async usagePath(): Promise<string | undefined> {
         return "true";
       }
 

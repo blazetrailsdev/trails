@@ -1,7 +1,9 @@
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { Errno } from "@blazetrails/ruby-compat/errno";
 import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
+import { Process } from "@blazetrails/ruby-compat/process";
 import { RUN_TOKEN_ENV, STALE_DB_AGE_MS } from "./run-token.js";
 import { activeLane } from "./connection.js";
 
@@ -55,6 +57,30 @@ export async function sweepRunDbFiles(runToken: string): Promise<void> {
   }
 }
 
+function isProcessAlive(pid: number): boolean {
+  try {
+    Process.kill(0, pid);
+    return true;
+  } catch (error) {
+    return !(error instanceof Errno.ESRCH);
+  }
+}
+
+function workerDbPrefix(runToken: string): string {
+  return `${TEMP_DB_PREFIX}worker-${runToken}-`;
+}
+
+export async function sweepExitedWorkerDbFiles(runToken: string): Promise<void> {
+  const root = await tmpRoot();
+  const prefix = workerDbPrefix(runToken);
+  for (const name of await tempDbEntries()) {
+    if (!name.startsWith(prefix)) continue;
+    const pid = parseInt(name.slice(prefix.length), 10);
+    if (pid !== Process.pid && isProcessAlive(pid)) continue;
+    unlinkQuietly(File.join(root, name));
+  }
+}
+
 export async function sweepStaleDbFiles(): Promise<void> {
   const root = await tmpRoot();
   const cutoff = Date.now() - STALE_DB_AGE_MS;
@@ -94,9 +120,11 @@ export async function ensureWorkerClone(): Promise<string | null> {
 
   const runToken = process.env[RUN_TOKEN_ENV] ?? "x";
   const slot = process.env.VITEST_POOL_ID ?? process.env.VITEST_WORKER_ID ?? "1";
-  const dest = File.join(await tmpRoot(), `ar-test-worker-${runToken}-${slot}.sqlite`);
+  const name = `${workerDbPrefix(runToken)}${Process.pid}-${slot}.sqlite`;
+  const dest = File.join(await tmpRoot(), name);
 
-  if (!File.isExist(dest)) FileUtils.cp(template, dest);
+  await sweepExitedWorkerDbFiles(runToken);
+  FileUtils.cp(template, dest);
   await registerDbFileCleanupOnExit(dest);
 
   g.__arWorkerDbPath = dest;

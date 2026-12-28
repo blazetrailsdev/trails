@@ -3,6 +3,7 @@ import { constSet } from "../include.js";
 import { kernelCatch, kernelThrow } from "../kernel-catch.js";
 import { NotImplementedError } from "../not-implemented-error.js";
 import { TopLevel, rbInspect } from "../object.js";
+import { RuntimeError } from "../runtime-error.js";
 
 export class ParseError extends Error {
   override name = "Racc::ParseError";
@@ -140,7 +141,7 @@ export abstract class Parser {
           case 2:
             return shiftN;
           default:
-            throw new Error("[Racc Bug] unknown jump code");
+            throw new RuntimeError("[Racc Bug] unknown jump code");
         }
       }
     } else if (act === shiftN) {
@@ -176,7 +177,7 @@ export abstract class Parser {
       }
       return act;
     } else {
-      throw new Error(`[Racc Bug] unknown action ${rbInspect(act)}`);
+      throw new RuntimeError(`[Racc Bug] unknown action ${rbInspect(act)}`);
     }
 
     return null;

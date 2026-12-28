@@ -12,6 +12,7 @@ import {
 import { each } from "@blazetrails/ruby-compat/array";
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { stringInspect } from "@blazetrails/ruby-compat/string/inspect";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import {
@@ -275,7 +276,7 @@ export class Wrapper {
 
       if (/[\x80-\xff]/.test(String.fromCharCode(...b(value)))) {
         throw new LintError(
-          `env variable ${key} has value containing non-ASCII characters and has non-ASCII-8BIT encoding ${rbInspect(value)} encoding: UTF-8`,
+          `env variable ${key} has value containing non-ASCII characters and has non-ASCII-8BIT encoding ${rbInspect(value)} encoding: ${rbObjEncoding(value)}`,
         );
       }
     }

@@ -1,4 +1,5 @@
 {
   "app/controllers/posts-controller.ts": "app/controllers/posts-controller.ts(8,21): error TS2551: Property 'udpate' does not exist on type 'Post'. Did you mean 'update'?",
-  "app/views/post-mailer/published.html.tse": "app/views/post-mailer/published.html.tse(2,30): error TS2769: No overload matches this call.\n  The last overload gave the following error.\n    Object literal may only specify known properties, and 'post' does not exist in type '{ author: { email: string; }; }'."
+  "app/views/post-mailer/published.html.tse": "app/views/post-mailer/published.html.tse(2,30): error TS2769: No overload matches this call.\n  The last overload gave the following error.\n    Object literal may only specify known properties, and 'post' does not exist in type '{ author: { email: string; }; }'.",
+  "app/javascript/feed.ts": "app/javascript/feed.ts(8,29): error TS2551: Property 'titel' does not exist on type 'Post_d77f17b2'. Did you mean 'title'?"
 }

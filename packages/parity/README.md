@@ -226,7 +226,7 @@ output prints them, and a listed row that no longer disagrees fails:
 { "<unit>/<gate>": [{ "side": "scoped", "row": "…", "receipt": "CONVERGEABLE <story-id>" }] }
 ```
 
-`parity changed` and `parity pre-push` run through `parity comparison`, so they work in any
+`parity changed` runs through `parity comparison`, so it works in any
 repository with a root `parity.config.ts`.
 
 ## Git hooks
@@ -260,8 +260,8 @@ node_modules/.bin/parity lint:rewritten "$1"
 
 - `parity staged` rewrites and stages the constant tables and
   `constant-residue.json` when a commit adds or removes a class, constant or module.
-- `parity pre-push` type-checks the tree, then refuses a push that changes a
-  compared `lib/` or `test/` no `parity changed` run has passed.
+- `parity pre-push` type-checks the tree. It runs no comparison gate: CI does, and
+  `parity changed` runs them locally when you want them.
 - `parity lint:rewritten` lints the files a rebase or merge changed, which no
   pre-commit hook saw. It reports and never fails.
 - `parity control-bytes [path...]` fails on a raw control byte, which makes grep skip a

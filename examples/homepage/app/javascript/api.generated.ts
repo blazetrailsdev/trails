@@ -47,8 +47,8 @@ export const api = {
     },
   },
   posts: {
-    create(): Promise<{ status: 302; body: unknown }> {
-      return request("POST", `/posts`, [302]);
+    create(): Promise<{ status: 302; body: unknown } | { status: 404; body: unknown } | { status: 422; body: { "errors": (string | null)[] } }> {
+      return request("POST", `/posts`, [302, 404, 422]);
     },
     show(params: { id: string | number }): Promise<{ status: 404; body: unknown }> {
       return request("GET", `/posts/${encodeURIComponent(String(params.id))}`, [404]);

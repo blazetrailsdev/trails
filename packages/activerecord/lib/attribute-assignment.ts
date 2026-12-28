@@ -1,3 +1,4 @@
+import { rbMakeException } from "@blazetrails/ruby-compat/include";
 import { assigningSynchronously, resumingAssignment } from "@blazetrails/activemodel";
 import type { Base } from "./base.js";
 import { AttributeAssignmentError, MultiparameterAssignmentErrors } from "./errors.js";
@@ -153,9 +154,10 @@ export function executeCallstackForMultiparameterAttributes(
   }
   if (errors.length !== 0) {
     const errorDescriptions = errors.map((e) => e.message).join(",");
-    const error = new MultiparameterAssignmentErrors(errors);
-    error.message = `${errors.length} error(s) on assignment of multiparameter attributes [${errorDescriptions}]`;
-    throw error;
+    throw rbMakeException(
+      new MultiparameterAssignmentErrors(errors),
+      `${errors.length} error(s) on assignment of multiparameter attributes [${errorDescriptions}]`,
+    );
   }
 }
 

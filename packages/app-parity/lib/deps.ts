@@ -1,7 +1,7 @@
 import type { FileResult } from "./app-compare.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
-import type { PackageScore, RailsManifest } from "./readiness.js";
+import type { GemScore, RailsManifest } from "./readiness.js";
 import { formatPct, type LevelReport, type Totals } from "./report.js";
 import { File } from "./sibling.js";
 
@@ -60,7 +60,7 @@ export interface GemResult {
   drift: boolean;
   unpublished?: string;
   reason?: string;
-  score?: PackageScore;
+  score?: GemScore;
   local?: Record<"api" | "tests", Totals>;
   unscored?: string;
   excluded?: boolean;
@@ -124,7 +124,7 @@ function neededGems({ gems, direct }: Lockfile, isCovered: (gem: string) => bool
 export function classifyGems(
   lockfile: Lockfile,
   { ported, notNeeded }: GemRegistry,
-  packages: Readonly<Record<string, PackageScore>> = {},
+  scores: Readonly<Record<string, GemScore>> = {},
 ): GemResult[] {
   const { gems, direct } = lockfile;
   const needed = neededGems(
@@ -143,7 +143,7 @@ export function classifyGems(
     };
     if (Object.hasOwn(ported, gem)) {
       const port = ported[gem];
-      const score = port.local ? undefined : packages[port.package];
+      const score = port.local || !Object.hasOwn(scores, gem) ? undefined : scores[gem];
       const status = score && score.missing > 0 ? "partial" : "ported";
       return {
         ...row,
@@ -207,7 +207,7 @@ async function localPackage(
 export async function compareGems(
   rubyRoot: string,
   app?: Pick<App, "tsRoot" | "levels">,
-  { packages }: Pick<RailsManifest, "packages"> = {},
+  { gems }: Pick<RailsManifest, "gems"> = {},
 ): Promise<GemResult[]> {
   const file = File.join(rubyRoot, "Gemfile.lock");
   if (!(await File.isFileAsync(file))) {
@@ -225,7 +225,7 @@ export async function compareGems(
     delete registry.ported[gem];
     registry.notNeeded[gem] = { reason, excluded: true };
   }
-  return classifyGems(lockfile, registry, packages);
+  return classifyGems(lockfile, registry, gems);
 }
 
 export function gemItems(gems: readonly GemResult[]): FileResult {

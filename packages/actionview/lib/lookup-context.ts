@@ -231,22 +231,22 @@ export class LookupContext {
   }
   set formats(values: DetailValue | null | undefined) {
     if (values) {
-      let arr = [...values];
-      if (arr.includes("*/*")) arr = arr.filter((v) => v !== "*/*").concat(this.defaultFormats());
-      arr = Array.from(new Set(arr));
+      values = [...values];
+      if (values.includes("*/*"))
+        values = values.filter((v) => v !== "*/*").concat(this.defaultFormats());
+      values = Array.from(new Set(values));
 
-      if (!Template.Types.isValidSymbols(arr)) {
-        const invalidValues = arr.filter(
+      if (!Template.Types.isValidSymbols(values)) {
+        const invalidValues = values.filter(
           (f) => typeof f !== "string" || !Template.Types.symbols().includes(f),
         );
         throw new ArgumentError(`Invalid formats: ${invalidValues.map(rbInspect).join(", ")}`);
       }
 
-      if (arr.length === 1 && arr[0] === ":js") {
-        arr.push(":html");
+      if (values.length === 1 && values[0] === ":js") {
+        values = [...values, ":html"];
         this._htmlFallbackForJs = true;
       }
-      values = arr;
     }
     const detail: DetailValue = isPresent(values)
       ? kernelArray(values as (string | symbol)[])

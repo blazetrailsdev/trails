@@ -82,6 +82,7 @@
         "claudeMd",
         "tags",
         "marks",
+        "tests",
         "params",
         "predicates",
         "permanentSkips"
@@ -215,6 +216,16 @@
               "type": "integer"
             }
           }
+        },
+        "tests": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/definitions/ratio"
+            }
+          ]
         },
         "params": {
           "oneOf": [

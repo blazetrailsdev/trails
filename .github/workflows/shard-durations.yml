@@ -2,7 +2,7 @@ name: Shard durations
 
 on:
   schedule:
-    - cron: "23 5 * * 1"
+    - cron: "23 5 1 * *"
   workflow_dispatch:
     inputs:
       runs:

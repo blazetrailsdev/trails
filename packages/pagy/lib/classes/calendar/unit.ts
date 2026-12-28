@@ -1,3 +1,4 @@
+import { Range } from "@blazetrails/ruby-compat/range";
 import { rbDeclareIvar } from "@blazetrails/ruby-compat/object";
 import { TimeWithZone } from "@blazetrails/activesupport";
 import { inTimeZone } from "@blazetrails/activesupport/core-ext/date-and-time/zones";
@@ -106,15 +107,10 @@ export class Unit extends Pagy {
   /** @internal */
   pageAt(time: unknown, options: Options = {}): number {
     let fitTime = inTimeZone.call(time as Time, this._initial.timeZone) as Time;
-    const cover = this._initial.compareTo(fitTime)! <= 0 && fitTime.compareTo(this._final)! < 0;
-    if (!cover) {
+    const range = new Range(this._initial, this._final, true);
+    if (!range.cover(fitTime)) {
       if (options.fitTime == null || options.fitTime === false) {
-        throw new RangeError(
-          this,
-          "time",
-          `in ${String(this._initial)}...${String(this._final)}`,
-          time,
-        );
+        throw new RangeError(this, "time", `in ${range.toS()}`, time);
       }
 
       fitTime =

@@ -4,9 +4,10 @@ The full contract of each step in root `CLAUDE.md` § "Before you open the PR",
 which keeps the checklist and the rules every gate shares. `§ "…"` references
 name sections of the root file.
 
-Run them in the order the checklist gives. All of them are fast next to a
-review round, and each one catches a class of drift a reviewer would otherwise
-spend a cycle on.
+Each section is a contract your diff must meet, with the gate that checks it. CI
+runs the `parity:*` gates on every push, drafts included, so do not run them as a
+matter of course before one. Run a gate to reproduce a failure CI reported, or
+before you baseline, tighten or receipt a row.
 
 ## Size
 
@@ -38,7 +39,7 @@ and `transliteration` patterns are split by first letters: the five
 
 ## A ported method body
 
-**Did you touch a ported method body?** If yes, run the call-parity gate.
+**Did you touch a ported method body?** The call-parity gate checks it.
 It detects the highest-frequency fidelity miss in this repo: a TS body that
 omits a call the Rails body makes — a dropped delegation, an inlined helper,
 an invented shortcut.
@@ -82,7 +83,7 @@ pnpm parity:api:calls:tighten                                # every stale shard
 
 It rewrites only the named mark shards — never the exclude tree.
 
-**Also run the call-ARGUMENT gate**, which the call-set one cannot see past
+**The call-ARGUMENT gate** checks what the call-set one cannot see
 — a body that calls what Rails calls, with a different argument list, is
 green on `parity:api:calls`:
 
@@ -191,6 +192,7 @@ pnpm parity:api:predicates   # the predicate-kind ratchet (RFC 0156)
 
 counts, per package, each `foo?` credited only through a `foo` whose type
 cannot hold a boolean, against `packages/<pkg>/parity/predicate-kind-mark.json`.
+A mark above the count fails too, so narrow it in the PR that converges the row.
 Only-shrink: the fix is the predicate, never the mark. Converged one?
 `pnpm parity:api:predicates:tighten`; there is no reseed.
 
@@ -239,7 +241,8 @@ a call whose block ends in `yield`, or in a call forwarding `&block`
 `with_lock` (`locking/pessimistic.rb:92-99`) is the shape. Only the literal last
 statement is read, so a `yield` inside a final `if`, `case` or
 `begin … ensure` is not counted: each mark is a floor, not an exact count. Only-shrink: the
-fix is returning the block's value, never the mark. Converged one?
+fix is returning the block's value, never the mark. A mark above the count
+fails too, so narrow it in the PR that converges the row. Converged one?
 `pnpm parity:api:returns --gate --tighten`; there is no reseed. Without
 `--gate` the command is the report-only caller-read audit.
 
@@ -256,8 +259,8 @@ against `packages/<pkg>/parity/unexported-mark.json`. A name is reached when
 an entry exports it, through `export *` / `export { … } from` /
 `export * as` or a re-exported import, or when a loaded file seats it on a
 namespace (`Nodes.Not = Not`, `constSet(Nodes, "Not", Not)`). A helper
-function is reached through its host: its file's class or module is
-reached and the file names the function again. `javascriptIncludeTag`
+function, or a concern's `ClassMethods`, is reached through its host: its file's class or module is
+reached and the file names it again. `javascriptIncludeTag`
 before trails#10792 is the shape. Only-shrink: the fix is the export,
 never the mark. Converged one? `pnpm parity:api:exports --tighten`; there
 is no reseed.
@@ -540,7 +543,7 @@ a row, and never re-pin a body you did not re-read
 
 ## The local check (`pnpm parity:changed`)
 
-**`pnpm parity:changed`** is the one-command local check: it runs the
+**`pnpm parity:changed`** is the optional one-command local check: it runs the
 comparison gate stack (`pnpm parity:comparison --package <unit>`) scoped to each changed package (~20–30s each, a
 quarter of the cores' worth at once; `--jobs=<n>` sets it). When
 `ruby-compat` or `activesupport` changed, `--full` adds the unscoped
@@ -554,10 +557,9 @@ also when only a file outside the packages changed. `parity:api:sends` (literal-
 `parity:types:casts` and `parity:marks` compare the whole tree with the merge base, and
 `parity:import-cycles` holds it to `parity/import-cycles-mark.json`. The other Preflight checks are
 not run: `pnpm guards` covers the hand-kept lists, and the pre-push hook the typecheck. The pre-push hook
-stops a push that changes a compared package's `lib` or `test` until this has
-passed every unit of that package on that content, and a push whose tree
-fails `pnpm typecheck`. A rerun skips a unit whose recorded pass still holds;
-`--force` reruns every unit.
+stops a push whose tree fails `pnpm typecheck`; it does not need a `parity:changed` pass.
+CI's comparison job, which a draft PR runs too, decides. A rerun skips a unit whose
+recorded pass still holds; `--force` reruns every unit.
 
 A failed run ends with each gate that failed, its first five failing rows and the
 command that reruns that gate with only the gates it reads
@@ -587,8 +589,8 @@ instead.
 A change no gate can read is inert (`packages/parity/lib/inert.ts`): any Markdown
 file, and an edit to a TypeScript file that only rewrites a Markdown citation, or a
 comment on lines of its own between two statements or class members, with no kept
-tag or directive beside it. A unit with inert changes only is not run, needs no
-pass to be pushed, and leaves every recorded pass standing.
+tag or directive beside it. A unit with inert changes only is not run, and
+leaves every recorded pass standing.
 
 ## Package size and boot graph
 

@@ -182,7 +182,7 @@ export function isSeated(name: string, source: string): boolean {
 }
 
 /**
- * A function named again in a file whose host (a class or module the file
+ * A function or `ClassMethods` named again in a file whose host (a class or module the file
  * exports) is reached, by an entry or through a namespace seat, is reached
  * through that host.
  */
@@ -303,7 +303,8 @@ export async function unexported(
       missing.add(`${file}::${name}`);
     };
     for (const owners of [ts.classes ?? {}, ts.modules ?? {}]) {
-      for (const info of Object.values(owners)) if (info.file) check(info.file, info.name, false);
+      for (const info of Object.values(owners))
+        if (info.file) check(info.file, info.name, info.name === "ClassMethods");
     }
     for (const [file, fns] of Object.entries(ts.fileFunctions ?? {})) {
       for (const fn of fns) {

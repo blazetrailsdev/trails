@@ -129,7 +129,7 @@ describe("ConnectionHandlerTest", () => {
       role: "also_writing",
       shard: "one",
     });
-    expect(() => setupSharedConnectionPool(localHandler)).toThrow(/poolConfig.*null/);
+    expect(() => setupSharedConnectionPool(localHandler)).toThrow(/poolConfig.*nil/);
   });
 
   it("fixtures dont raise if theres no writing pool config", async () => {

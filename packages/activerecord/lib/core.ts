@@ -405,7 +405,7 @@ export function strictLoadingBang<T extends StrictLoadingFields>(
   const mode = options.mode ?? "all";
   if (mode !== "all" && mode !== "n_plus_one_only") {
     throw new ArgumentError(
-      `The :mode option must be one of ["all", "n_plus_one_only"] but ${JSON.stringify(mode)} was provided.`,
+      `The :mode option must be one of [:all, :n_plus_one_only] but :${mode} was provided.`,
     );
   }
   this._strictLoadingMode = mode;

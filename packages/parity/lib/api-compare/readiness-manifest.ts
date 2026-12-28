@@ -87,16 +87,16 @@ export function buildRailsManifest(
   return { version, entities };
 }
 
-/** Each npm package's `parity:api` totals over its units, and the source files its register leaves out. */
-export function packageScores(
+/** Each gem's `parity:api` totals over the units of `gems` that port it, and the source files its register leaves out. */
+export function gemScores(
   { results }: Pick<Comparison, "results">,
-  npmNames: Readonly<Record<string, string>>,
+  gems: Readonly<Record<string, string>>,
   unported: readonly UnportedFile[],
-): NonNullable<RailsManifest["packages"]> {
-  const scores: ReturnType<typeof packageScores> = {};
+): NonNullable<RailsManifest["gems"]> {
+  const scores: ReturnType<typeof gemScores> = {};
   for (const { package: unit, totalMethods, missing } of results) {
-    if (!Object.hasOwn(npmNames, unit)) continue;
-    const score = (scores[npmNames[unit]] ??= { total: 0, missing: 0, excluded: [] });
+    if (!Object.hasOwn(gems, unit)) continue;
+    const score = (scores[gems[unit]] ??= { total: 0, missing: 0, excluded: [] });
     score.total += totalMethods;
     score.missing += missing;
     for (const { pattern: file, package: scope, reason } of unported) {

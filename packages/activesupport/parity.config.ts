@@ -76,15 +76,6 @@ export default {
         "`Module#prepend`, so there is no receiver for either shape.",
     },
     {
-      testFile: "core_ext/module/attribute_accessor_test.rb",
-      tests: ["declaring attributes on singleton errors"],
-      reason:
-        "Asserts `mattr_accessor` inside `class << klass` raises TypeError " +
-        "(core_ext/module/attribute_accessors.rb:56, :122) and that no `@@my_attr` lands in " +
-        "`Module.class_variables`. Both the singleton-class body and Ruby class variables " +
-        "are Ruby-only, so the guard has nothing to fire on in TS.",
-    },
-    {
       testFile: "descendants_tracker_test.rb",
       tests: [".descendants with garbage collected classes"],
       reason:

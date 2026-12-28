@@ -11,11 +11,13 @@ import type { AssociationReflection } from "../../reflection.js";
 import type { BelongsToAssociation } from "../belongs-to-association.js";
 
 export class BelongsTo extends SingularAssociation {
-  static override macro(): "belongsTo" {
+  /** @internal */
+  protected static override macro(): "belongsTo" {
     return "belongsTo";
   }
 
-  static override validOptions(options: Record<string, unknown>): string[] {
+  /** @internal */
+  protected static override validOptions(options: Record<string, unknown>): string[] {
     const valid = [
       ...super.validOptions(options),
       "polymorphic",
@@ -29,10 +31,12 @@ export class BelongsTo extends SingularAssociation {
     return valid;
   }
 
-  static override validDependentOptions(): string[] {
+  /** @internal */
+  protected static override validDependentOptions(): string[] {
     return ["destroy", "delete", "destroyAsync"];
   }
 
+  /** @internal */
   static override defineCallbacks(model: typeof Base, reflection: AssociationReflection): void {
     super.defineCallbacks(model, reflection);
     if (reflection.options.counterCache) this.addCounterCacheCallbacks(model, reflection);
@@ -40,7 +44,11 @@ export class BelongsTo extends SingularAssociation {
     if (reflection.options.default) this.addDefaultCallbacks(model, reflection);
   }
 
-  static addCounterCacheCallbacks(model: typeof Base, reflection: AssociationReflection): void {
+  /** @internal */
+  protected static addCounterCacheCallbacks(
+    model: typeof Base,
+    reflection: AssociationReflection,
+  ): void {
     const cacheColumn = reflection.counterCacheColumn();
 
     model.afterUpdate(async (record: Base) => {
@@ -117,7 +125,8 @@ export class BelongsTo extends SingularAssociation {
     }
   }
 
-  static addTouchCallbacks(model: typeof Base, reflection: AssociationReflection): void {
+  /** @internal */
+  protected static addTouchCallbacks(model: typeof Base, reflection: AssociationReflection): void {
     const foreignKey = reflection.foreignKey();
     const name = reflection.name;
     const touch = reflection.options.touch;
@@ -144,7 +153,11 @@ export class BelongsTo extends SingularAssociation {
     model.afterTouch(callback("changesToSave"));
   }
 
-  static addDefaultCallbacks(model: typeof Base, reflection: AssociationReflection): void {
+  /** @internal */
+  protected static addDefaultCallbacks(
+    model: typeof Base,
+    reflection: AssociationReflection,
+  ): void {
     model.beforeValidation((o: Base) =>
       (o.association(reflection.name) as BelongsToAssociation).default(
         reflection.options.default as Parameters<BelongsToAssociation["default"]>[0],
@@ -152,7 +165,11 @@ export class BelongsTo extends SingularAssociation {
     );
   }
 
-  static override addDestroyCallbacks(model: typeof Base, reflection: AssociationReflection): void {
+  /** @internal */
+  protected static override addDestroyCallbacks(
+    model: typeof Base,
+    reflection: AssociationReflection,
+  ): void {
     if (reflection.isDeprecated()) {
       model.beforeDestroy((o: AssociationInstanceHost) =>
         o.reportDeprecatedAssociation(reflection, {
@@ -166,7 +183,11 @@ export class BelongsTo extends SingularAssociation {
     );
   }
 
-  static override defineValidations(model: typeof Base, reflection: AssociationReflection): void {
+  /** @internal */
+  protected static override defineValidations(
+    model: typeof Base,
+    reflection: AssociationReflection,
+  ): void {
     if ("required" in reflection.options) {
       reflection.options.optional = !hashDelete(reflection.options, "required");
     }
@@ -206,7 +227,8 @@ export class BelongsTo extends SingularAssociation {
     }
   }
 
-  static override defineChangeTrackingMethods(
+  /** @internal */
+  protected static override defineChangeTrackingMethods(
     model: typeof Base,
     reflection: AssociationReflection,
   ): void {

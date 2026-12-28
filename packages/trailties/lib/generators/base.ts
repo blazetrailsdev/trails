@@ -417,8 +417,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
     return lastModule;
   }
 
-  /** @internal */
-  protected static banner(): string | Promise<string> {
+  static banner(): string | Promise<string> {
     const namespace = this.namespace().replace(/^trails:/, "");
     const usage = this.arguments()
       .map((argument) => argument.usage())
@@ -426,29 +425,25 @@ export abstract class Base extends (Group as unknown as (abstract new (
     return `bin/trails generate ${namespace} ${usage} [options]`.replace(/\s+/g, " ");
   }
 
-  /** @internal */
-  protected static baseName(): string | undefined {
+  static baseName(): string | undefined {
     const segments = (rbModName(this) ?? "").split("::");
     while (segments.at(-1) === "") segments.pop();
     const base = segments[0];
     return base != null ? dasherize(base) : undefined;
   }
 
-  /** @internal */
-  protected static generatorName(): string | undefined {
+  static generatorName(): string | undefined {
     const segments = (rbModName(this) ?? "").split("::");
     while (segments.at(-1) === "") segments.pop();
     const generator = segments.at(-1);
     return generator != null ? dasherize(generator.replace(/Generator$/, "")) : undefined;
   }
 
-  /** @internal */
-  protected static defaultValueForOption(name: string, options: ClassOptionConfig): unknown {
+  static defaultValueForOption(name: string, options: ClassOptionConfig): unknown {
     return this.defaultForOption(Generators.options(), name, options, options.default);
   }
 
-  /** @internal */
-  protected static defaultAliasesForOption(
+  static defaultAliasesForOption(
     name: string,
     options: ClassOptionConfig,
   ): string | string[] | undefined {
@@ -456,8 +451,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
       string | string[] | undefined;
   }
 
-  /** @internal */
-  protected static defaultForOption(
+  static defaultForOption(
     config: Record<string, Record<string, unknown>>,
     name: string,
     _options: ClassOptionConfig,
@@ -477,8 +471,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
     }
   }
 
-  /** @internal */
-  protected static async usagePath(): Promise<string | undefined> {
+  static async usagePath(): Promise<string | undefined> {
     const sourceRoot = await this.sourceRoot();
     const defaultGeneratorRoot = await this.defaultGeneratorRoot();
     const paths = [
@@ -494,8 +487,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
     return Base;
   }
 
-  /** @internal */
-  protected static async defaultGeneratorRoot(): Promise<string | undefined> {
+  static async defaultGeneratorRoot(): Promise<string | undefined> {
     const baseName = this.baseName()!;
     const generatorName = this.generatorName()!;
     const path = File.expandPath(File.join(baseName, generatorName), this.baseRoot());

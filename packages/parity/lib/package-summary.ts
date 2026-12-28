@@ -177,6 +177,11 @@ export interface PackageSummary {
     /** raise-message-mark.json: raises whose class or message the port does not throw. */
     raiseMessages: number;
   };
+  /**
+   * Every upstream test compared for the package, as parity:test counts it. The
+   * `files` rows hold only the tests mapped onto a file api-compare lists.
+   */
+  tests: Ratio | null;
   params: Ratio | null;
   predicates: Ratio | null;
   permanentSkips: Record<string, SkipTest[]>;
@@ -533,6 +538,23 @@ export function tsPathOf(key: string, tsFile: string): string {
   );
 }
 
+function testCounts(f: TestComparison["results"][number]["files"][number]): Ratio {
+  return {
+    matched: f.matched - (f.matchedSkipped ?? 0),
+    total: f.rubyTestCount - (f.matchedPermanent ?? 0),
+  };
+}
+
+function testRatio(tests: TestComparison | null, keys: (k: string) => boolean): Ratio | null {
+  const files = tests?.results.filter((r) => keys(r.package)).flatMap((r) => r.files) ?? [];
+  if (files.length === 0) return null;
+  const counts = files.map(testCounts);
+  return {
+    matched: counts.reduce((n, c) => n + c.matched, 0),
+    total: counts.reduce((n, c) => n + c.total, 0),
+  };
+}
+
 /**
  * One row per api-compare file. Its tests are those of every Rails test file
  * test-compare maps onto the row's `x.test.ts` in the package owning that
@@ -544,9 +566,10 @@ export function fileRows(api: ApiComparison | null, tests: TestComparison | null
     for (const f of r.files) {
       const key = `${packageDirOf(f.conventionTsPackage ?? r.package)} ${f.conventionTsFile}`;
       const t = byTsTest.get(key) ?? { matched: 0, permanent: 0, total: 0 };
-      t.matched += f.matched - (f.matchedSkipped ?? 0);
+      const { matched, total } = testCounts(f);
+      t.matched += matched;
       t.permanent += (f.matchedPermanent ?? 0) + (f.unportedTests ?? 0);
-      t.total += f.rubyTestCount - (f.matchedPermanent ?? 0);
+      t.total += total;
       byTsTest.set(key, t);
     }
   }
@@ -720,6 +743,7 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
           .reduce((n, k) => n + visibilityMark[k], 0),
         raiseMessages: marked(raiseMark, (m) => Object.values(m).reduce((a, b) => a + b, 0)),
       },
+      tests: testRatio(testComparison, keys),
       params:
         measured && paramArtifact !== null
           ? { matched: paramTotal - paramMismatched, total: paramTotal }

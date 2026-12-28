@@ -68,6 +68,8 @@ export interface ParityData {
   measuredAt: string | null;
   buildRef: string;
   summary: Summary | null;
+  /** Every upstream test compared, over all packages, or `null` when the summary predates the figure. */
+  tests: Ratio | null;
   packages: PackageFigures[];
 }
 
@@ -154,7 +156,20 @@ export async function loadParity(root = REPO_ROOT): Promise<ParityData> {
       npmDependencies,
     });
   }
-  return { measuredAt: valid ? measuredAt || "local" : null, buildRef, summary: valid, packages };
+  const tests = (valid?.packages ?? []).flatMap((p) => p.tests ?? []);
+  return {
+    measuredAt: valid ? measuredAt || "local" : null,
+    buildRef,
+    summary: valid,
+    tests:
+      tests.length === 0
+        ? null
+        : {
+            matched: tests.reduce((n, t) => n + t.matched, 0),
+            total: tests.reduce((n, t) => n + t.total, 0),
+          },
+    packages,
+  };
 }
 
 export function percent(r: Ratio | null): string {

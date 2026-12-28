@@ -1,13 +1,5 @@
 {
   "activerecord": {
-    "attribute-assignment.ts": 1,
-    "connection-adapters.ts": 2,
-    "connection-adapters/pool-manager.ts": 1,
-    "connection-adapters/postgresql/database-statements.ts": 1,
-    "core.ts": 1,
-    "database-configurations.ts": 2,
-    "encryption/message.ts": 1,
-    "encryption/read-only-null-encryptor.ts": 1,
-    "inheritance.ts": 1
+    "connection-adapters.ts": 2
   }
 }

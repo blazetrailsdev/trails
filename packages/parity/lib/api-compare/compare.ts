@@ -2769,6 +2769,15 @@ export function ambiguousRubyOwner(
   return true;
 }
 
+/** The Ruby owner `tsClass` ports: `RestoreOnFailure#site=` wraps `URI#site=` in one file. */
+export function soleNamesake(
+  rubyOwners: ReadonlySet<string> | undefined,
+  tsClass: string | undefined,
+): string | undefined {
+  const named = [...(rubyOwners ?? [])].filter((o) => o.split("::").at(-1) === tsClass);
+  return named.length === 1 ? named[0] : undefined;
+}
+
 /** The seat data `ambiguousRubyOwner` resolves a many-to-one pairing with: the
  *  seat of the Ruby method under comparison, the seat the single TS member is
  *  declared on, and how many of the file's Ruby owners of that name sit on it. */
@@ -4549,6 +4558,9 @@ export function rubyBodyKey(owner: string, level: OwnerSeat, name: string): stri
  * Whether trails lacks `tsNames` on that seat of `owner` though a sibling owner in the same Ruby file has it: the
  * TS file holds a plain class of the owner's short name, no declaration of that class or of an
  * ancestor has the member, and no function or mixin object there has it. The rest reads as ported.
+ * `resolve` gives an ancestor's declarations in the file that holds them; one it cannot follow
+ * reads as ported. A mixin edge does not say whether it was `include()` or `extend()`, so a member
+ * on either seat of a mixin counts, and an `implements` clause (`includes`) gives no body.
  */
 export function ownerLacksPort(
   owner: string,
@@ -4556,25 +4568,32 @@ export function ownerLacksPort(
   tsNames: readonly string[],
   entities: readonly ClassInfo[],
   functions: readonly MethodInfo[] = [],
+  resolve: (name: string, child: ClassInfo, declFile?: string) => readonly ClassInfo[] = () => [],
 ): boolean {
   const isNamed = (list: readonly MethodInfo[]) => list.some((m) => tsNames.includes(m.name));
   const mixins = entities
     .filter((e) => e.synthesizedMixin || e.objectLiteral)
     .flatMap((e) => [...e.instanceMethods, ...e.classMethods]);
   if (tsNames.includes("constructor") || isNamed([...functions, ...mixins])) return false;
-  const lacks = (name: string, seen: readonly string[]): boolean => {
-    if (seen.includes(name)) return true;
-    const own = entities.filter((e) => e.name === name);
-    if (own.every((e) => e.isInterface || e.declaredAsNamespace || e.objectLiteral)) return false;
+  const seen = new Set<ClassInfo>();
+  const lacks = (own: readonly ClassInfo[], isMixin: boolean): boolean => {
+    if (own.length === 0 || own.some((e) => e.declaredAsNamespace)) return false;
     return own.every((e) => {
+      if (seen.has(e)) return true;
+      seen.add(e);
+      if ((isMixin || level === "class") && isNamed(e.classMethods)) return false;
+      if ((isMixin || level === "instance") && isNamed(e.instanceMethods)) return false;
       const isStruct = e.superclass?.startsWith("Struct.new(");
-      const parents = [...(e.superclass && !isStruct ? [e.superclass] : []), ...e.includes];
-      if (isNamed(level === "class" ? e.classMethods : e.instanceMethods) || e.extends.length > 0)
-        return false;
-      return parents.every((parent) => lacks(parent, [...seen, name]));
+      const parent = isStruct ? undefined : e.superclass;
+      return (
+        (!parent || lacks(resolve(shortName(parent)!, e, e.superclassFile), isMixin)) &&
+        e.extends.every((name) => lacks(resolve(name, e, e.extendsFiles?.[name]), true))
+      );
     });
   };
-  return lacks(owner.split("::").at(-1)!, []);
+  const own = entities.filter((e) => e.name === owner.split("::").at(-1));
+  if (own.every((e) => e.isInterface || e.declaredAsNamespace || e.objectLiteral)) return false;
+  return lacks(own, false);
 }
 
 /** One deduped Ruby method expected from a Ruby file (see `dedupeRubyMethodInto`). */
@@ -5481,20 +5500,19 @@ function compareUnder(
     // Propagate inherited methods transitively: follows both class `superclass`
     // and interface/module `extends` chains.
     let ambiguousParentCount = 0;
+    // Key by short name → entity for superclass/extends resolution.
+    // Includes dep-package entities so walks can cross package boundaries
+    // (e.g. AR Base extends AM Model).
+    const foreignEntities = new Set<ClassInfo>();
+    const entityPackages = new Map<ClassInfo, string>();
+    const entitiesByName = buildEntitiesByName(
+      pkg,
+      ts,
+      foreignEntities,
+      entityPackages,
+      depKeysOf(pkg),
+    );
     if (tsPkg) {
-      // Key by short name → entity for superclass/extends resolution.
-      // Includes dep-package entities so walks can cross package boundaries
-      // (e.g. AR Base extends AM Model).
-      const foreignEntities = new Set<ClassInfo>();
-      const entityPackages = new Map<ClassInfo, string>();
-      const entitiesByName = buildEntitiesByName(
-        pkg,
-        ts,
-        foreignEntities,
-        entityPackages,
-        depKeysOf(pkg),
-      );
-
       const entityKey = (e: ClassInfo) => `${e.file}:${e.name}`;
 
       const ambiguousParents = new Map<string, number>();
@@ -5667,6 +5685,24 @@ function compareUnder(
       }
     }
 
+    const declarationsOf = (name: string, child: ClassInfo, declFile?: string): ClassInfo[] => {
+      const candidates = entitiesByName.get(name) ?? [];
+      const isLocal =
+        !foreignEntities.has(child) || /^(external|pkg):/.test(declFile ?? "external:");
+      const found = resolveEntityByDeclaringFile(
+        candidates,
+        child.file ?? "",
+        isLocal ? declFile : `${PKG_DECL_PREFIX}${entityPackages.get(child)}:${declFile}`,
+        undefined,
+        (c) => foreignEntities.has(c),
+        (c) => entityPackages.get(c),
+      );
+      const packageOf = found && entityPackages.get(found);
+      return candidates.filter(
+        (c) => found && c.file === found.file && entityPackages.get(c) === packageOf,
+      );
+    };
+
     const tsEntities = [tsPkg?.classes, tsPkg?.modules].flatMap((e) => Object.values(e ?? {}));
 
     // Resolve package src directory for file existence checks
@@ -5796,6 +5832,7 @@ function compareUnder(
       // (see arity.ts). Recorded in lockstep with rubyParamsByName so the verdict
       // always describes the very params the arity check would compare.
       const rubyForwardingNames = new Set<string>();
+      const rubyClassAttributeNames = new Set<string>();
       const rubyBlockOwners = new Map<string, string[]>();
       const rubyOptionKeys = {
         byName: new Map<string, RubyOptionKeys>(),
@@ -5885,6 +5922,7 @@ function compareUnder(
           if (!rubyParamsByName.has(rm.name)) {
             rubyParamsByName.set(rm.name, rm.params);
             if (isForwardingRubyEntry(rm)) rubyForwardingNames.add(rm.name);
+            if (rm.notes === "class_attribute") rubyClassAttributeNames.add(rm.name);
           }
           rubyParamListsByName.set(rm.name, [
             ...(rubyParamListsByName.get(rm.name) ?? []),
@@ -5939,14 +5977,14 @@ function compareUnder(
           ) {
             rubyCallArgsByOwnerName.set(rubyBodyKey(item.fqn, rmLevel, rm.name), rm.callArgs);
           }
-          if (
-            rm.skeleton &&
-            !rubySkeletonByOwnerName.has(rubyBodyKey(item.fqn, rmLevel, rm.name))
-          ) {
-            rubySkeletonByOwnerName.set(rubyBodyKey(item.fqn, rmLevel, rm.name), rm.skeleton);
+          const skeleton =
+            rm.skeleton ??
+            (rm.bodyDigest !== undefined && RUBY_WRITER_NAME.test(rm.name) ? [] : undefined);
+          if (skeleton && !rubySkeletonByOwnerName.has(rubyBodyKey(item.fqn, rmLevel, rm.name))) {
+            rubySkeletonByOwnerName.set(rubyBodyKey(item.fqn, rmLevel, rm.name), skeleton);
           }
-          if (rm.skeleton && !rubySkeletonByName.has(rm.name)) {
-            rubySkeletonByName.set(rm.name, rm.skeleton);
+          if (skeleton && !rubySkeletonByName.has(rm.name)) {
+            rubySkeletonByName.set(rm.name, skeleton);
           }
           if (rm.callArgs && !rubyCallArgsByName.has(rm.name)) {
             rubyCallArgsByName.set(rm.name, rm.callArgs);
@@ -6105,12 +6143,13 @@ function compareUnder(
         const tsSeat = tsClass === undefined ? undefined : seatOf(tsClass);
         const ambiguous =
           ambiguousTsOwner(onSeat, tsClass) ||
-          ambiguousRubyOwner(rubyOwners, onSeat, {
-            rubySeat,
-            tsSeat,
-            rubyOwnersOnTsSeat: [...(rubyOwners ?? [])].filter((o) => rubySeatOf(o) === tsSeat)
-              .length,
-          });
+          (!(rubyIsWriter && soleNamesake(rubyOwners, tsClass) === rubyModule) &&
+            ambiguousRubyOwner(rubyOwners, onSeat, {
+              rubySeat,
+              tsSeat,
+              rubyOwnersOnTsSeat: [...(rubyOwners ?? [])].filter((o) => rubySeatOf(o) === tsSeat)
+                .length,
+            }));
         return { tsClass, ambiguous };
       };
 
@@ -6281,7 +6320,10 @@ function compareUnder(
         );
         const refuse = (reason: string): void =>
           refuseWriterPair(rubyName, tsName, tsFile, rubyModule, reason);
-        if (ambiguous && segments.length < 2) return refuse("several owners declare the accessor");
+        if (ambiguous && segments.length < 2) {
+          const owners = [...(rubyOwnersByName.get(rubyName) ?? []), ...(tsOwners ?? [])];
+          return refuse(`several owners declare the accessor: ${owners.join(", ")}`);
+        }
         if (
           ownerRecordsNothing(
             tsCallsByFileNameOwner,
@@ -6399,11 +6441,16 @@ function compareUnder(
         const tsSkeletonsByOwner = skeletonsByOwner(
           tsSkeletonBodiesByFileName.get(skeletonFile)?.get(bodyName),
         );
-        const tsSkeletons = skeletonsOfOwner(
+        const ownerSkeletons = skeletonsOfOwner(
           tsSkeletonByFileName.get(skeletonFile)?.get(bodyName),
           tsSkeletonsByOwner,
           tsClass,
         );
+        const tsSkeletons =
+          RUBY_WRITER_NAME.test(rubyName) &&
+          new Set(ownerSkeletons?.map((s) => JSON.stringify(s))).size === 1
+            ? ownerSkeletons?.slice(0, 1)
+            : ownerSkeletons;
         if (
           rubySkeleton !== undefined &&
           tsSkeletons?.length === 1 &&
@@ -6465,7 +6512,7 @@ function compareUnder(
               : {}),
           });
         } else if (rubySkeleton !== undefined) {
-          refuse("the file holds no one body for the accessor");
+          refuse(`${tsClass ?? tsFile} holds ${tsSkeletons?.length ?? 0} bodies for the accessor`);
         }
         const seqSets = tsCallSeqByFileName.get(tsFile)?.get(bodyName);
         const ordered: string[] = [];
@@ -6717,20 +6764,16 @@ function compareUnder(
         guessedFile = false,
         level: OwnerSeat = rubyOwnerSeat(rubyModule, false),
         hostHomonym = false,
+        heldBy?: string,
       ) => {
         checkOptionKeys(rubyName, tsName, tsFile, rubyModule, level);
         checkLiterals(rubyName, tsName, tsFile);
         if (!skipCalls) {
           checkCalls(rubyName, tsName, tsFile, rubyModule, level);
           checkCallArgs(rubyName, tsName, tsFile, rubyModule, level);
-        } else {
-          refuseWriterPair(
-            rubyName,
-            tsName,
-            tsFile,
-            rubyModule,
-            "another Ruby definition holds the accessor",
-          );
+        } else if (heldBy !== undefined) {
+          const reason = `another definition holds the accessor: ${heldBy}`;
+          refuseWriterPair(rubyName, tsName, tsFile, rubyModule, reason);
         }
         checkBody(rubyName, tsName, tsFile);
         if (isArityOverridden(rubyName, rubyFile, conventions)) return;
@@ -6750,10 +6793,12 @@ function compareUnder(
             ? (ownerSigs ?? [])
             : (tsParamsByFileNameInPkg.get(tsFile)?.get(tsName) ?? [])
           ).filter((sig) => !tsWriterSigs.has(sig)),
-          [
-            ...(tsParamsByName.get(tsName) ?? []),
-            ...(tsInheritedDepParams.get(tsFile)?.get(tsName) ?? []),
-          ],
+          rubyClassAttributeNames.has(rubyName)
+            ? []
+            : [
+                ...(tsParamsByName.get(tsName) ?? []),
+                ...(tsInheritedDepParams.get(tsFile)?.get(tsName) ?? []),
+              ],
           /(^|\/)core_ext\//.test(rubyFile),
         );
         if (candidates.length === 0) return;
@@ -7091,6 +7136,7 @@ function compareUnder(
             false,
             level,
             underscoredHostHomonym(directMatch, rubyName, mixinCredit),
+            claimedByAnother ? claimant : mixinCredit?.tsFile,
           );
           if (
             !seam &&
@@ -7226,6 +7272,8 @@ function compareUnder(
                   )),
               false,
               level,
+              false,
+              credit.compared.tsFile,
             );
           }
           moves.push({
@@ -7264,6 +7312,8 @@ function compareUnder(
               rubyNamesByMirrorTs.get(misplacedActualFile!)?.has(rubyName) === true,
               true,
               level,
+              false,
+              misplacedActualFile!,
             );
             moves.push({
               tsName: misplacedMatch,
@@ -7372,7 +7422,10 @@ function compareUnder(
           const own = rubyMethodToTsForFqn(rubyModule, rubyName, undefined, pkg, conventions);
           const names = tsMirrorNames ?? own ?? [];
           const functions = tsPkg?.fileFunctions?.[expectedTs];
-          if (names.length > 0 && ownerLacksPort(rubyModule, level, names, entities, functions)) {
+          if (
+            names.length > 0 &&
+            ownerLacksPort(rubyModule, level, names, entities, functions, declarationsOf)
+          ) {
             unportedOwners.push({ level, rubyName, rubyModule });
           }
         }

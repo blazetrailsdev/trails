@@ -1,6 +1,8 @@
 # Home page example
 
-The slice of a trails blog that the [blazetrails.dev](https://blazetrails.dev) home page shows. Each file uses
+The slice of a trails blog that [blazetrails.dev](https://blazetrails.dev) shows. The home page follows one new
+post through excerpts of six files, and `/loves-rails` shows whole files, `FeedsController` and the mailer view
+among them. Each file uses
 several frameworks: the `Post` model uses Active Record, Active Storage, Action Text, Active Record encryption,
 Turbo broadcasts and an Active Job callback. The job delivers an Action Mailer email, and the controller and
 view are Action Pack and Action View.
@@ -14,20 +16,27 @@ pnpm --filter @blazetrails/example-homepage typecheck
 
 ## Type-only declarations
 
-`ApplicationRecord` declares `hasOneAttached`, `hasRichText` and `broadcastsTo`, and `PostMailer` declares its
-class-level `published`. These are types only. At boot the engines' load hooks install the class methods on
-`ActiveRecord::Base` (`packages/turbo/lib/engine.ts`), and `ActionMailer::Base.method_missing` answers mailer
-actions. Neither reaches a model's or mailer's static type yet. The story
-`engine-installed-base-class-methods-are-untyped` tracks removing these declarations.
+These are types only; the members exist at run time and do not reach the class's static type yet:
 
-## The home page's compiler errors
+- `Post` declares `richTextBody` and the class-level `withRichTextBody`, which `hasRichText("body")` defines, and
+  through it `withAttachedCoverImage`, which `hasOneAttached("coverImage")` defines.
+- `Post` declares `author` and `Comment` declares `post`, the readers their `belongsTo` calls define.
+- `PostMailer` declares its class-level `published`, which `ActionMailer::Base.method_missing` answers. The story
+  `actionmailer-action-class-methods-are-typed` tracks removing it.
 
-The two errors in the home page hero come from scratch edits of this app: a typo in `PostsController#publish`, and
-a `render` in the `PostMailer#published` email that passes `posts/byline` the wrong local. `hero/` holds the edited
-controller, the edited view and the error each reports (`hero/errors.json`), and the page reads all three from there.
-`pnpm check:hero` copies `app` twice, applies one edit to each copy, compiles it (the views build, then the
-model-aware type check, as `bin/trails build` runs them), maps the view's error back to its `.tse` line and column through the generated source map, and fails unless
-each copy reports exactly the error in `errors.json`. The CI Website job runs it after the build.
+## The site's compiler errors
+
+The site shows three errors, each from a scratch edit of this app:
+
+- a typo in `PostsController#publish`, on the home page and `/loves-rails`;
+- a `render` in the `PostMailer#published` email that passes `posts/byline` the wrong local, on `/loves-rails`;
+- a typo in `app/javascript/feed.ts`, the frontend that calls the generated client, on `/is-js-native`.
+
+`hero/` holds the edited files and the error each reports (`hero/errors.json`), and the pages read both from there.
+`pnpm check:hero` copies `app`, applies the edits, compiles it (the views build, then the model-aware type check, as
+`bin/trails build` runs them), maps the view's error back to its `.tse` line and column through the generated source
+map, and fails unless each edited file reports exactly the error in `errors.json`. The CI Website job runs it after
+the build.
 
 ## The generated OpenAPI document and client
 

@@ -15,7 +15,9 @@ import {
   rbClassInstanceMethods,
   rbFSend,
   rbModMethodDefined,
+  rbModName,
   rbModUndefMethod,
+  rbObjClass,
   rbObjRespondTo,
 } from "@blazetrails/ruby-compat/object";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
@@ -522,13 +524,13 @@ export const AttributeMethods = {
   methodMissing(this: InstanceMethodsHost, method: string, ...args: unknown[]): unknown {
     if (this.isRespondToWithoutAttributes(method, true)) {
       throw new NoMethodError(
-        `undefined method '${method}' for an instance of ${(this.constructor as { name?: string }).name ?? "unknown"}`,
+        `undefined method '${method}' for an instance of ${rbModName(rbObjClass(this))}`,
       );
     } else {
       const match = this.matchedAttributeMethod(method);
       if (match) return this.attributeMissing(match, ...args);
       throw new NoMethodError(
-        `undefined method '${method}' for an instance of ${(this.constructor as { name?: string }).name ?? "unknown"}`,
+        `undefined method '${method}' for an instance of ${rbModName(rbObjClass(this))}`,
       );
     }
   },
@@ -575,7 +577,7 @@ export const AttributeMethods = {
   /** @internal */
   missingAttribute(this: InstanceHost, attrName: string, stack: string[]): never {
     const err = new MissingAttributeError(
-      `missing attribute '${attrName}' for ${(this.constructor as { name?: string }).name ?? "unknown"}`,
+      `missing attribute '${attrName}' for ${rbModName(rbObjClass(this))}`,
     );
     excSetBacktrace(err, stack);
     throw err;

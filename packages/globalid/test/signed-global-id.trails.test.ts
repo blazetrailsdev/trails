@@ -156,6 +156,11 @@ describe("SignedGlobalID (non-Rails coverage)", () => {
       );
     });
 
+    it("pickVerifier returns a stored null", () => {
+      SignedGlobalID.verifier = makeVerifier();
+      expect(SignedGlobalID.pickVerifier({ verifier: null as never })).toBeNull();
+    });
+
     it("per-call verifier wins over class-level", () => {
       const classV = makeVerifier("class-secret");
       const callV = makeVerifier("call-secret");
