@@ -164,7 +164,9 @@ export class Response extends ReceivedMessage {
   }
 
   private async verifyWith(idpCerts: Certificate[], responseSigned: boolean): Promise<string> {
-    const saml = nodeSaml(responseOptions(this.settings!, idpCerts, responseSigned));
+    const saml = nodeSaml(
+      responseOptions(this.settings!, idpCerts, responseSigned, this.isAssertionEncrypted()),
+    );
     let assertionXml: string | undefined;
     try {
       const { profile } = await saml.validatePostResponseAsync({
@@ -202,16 +204,21 @@ export class Response extends ReceivedMessage {
   private trustedCerts(): Certificate[] {
     const settings = this.settings!;
     const idpCerts = settings.getIdpSigningCerts();
-    if (idpCerts.length > 0) return idpCerts;
-
     const { idpCertFingerprint } = settings;
-    if (idpCertFingerprint == null || idpCertFingerprint === "") {
+    const pinned = idpCertFingerprint != null && idpCertFingerprint !== "";
+    const multi = settings.getIdpCertMulti();
+    if (idpCerts.length > 0 && (!pinned || (multi != null && multi.signing.length > 0))) {
+      return idpCerts;
+    }
+
+    if (!pinned) {
       throw new ValidationError("No fingerprint or certificate on settings");
     }
 
     const signature =
       this.signatureOf("/p:Response") ?? this.signatureOf("/p:Response/a:Assertion");
     if (signature == null) {
+      if (idpCerts.length > 0) return [this.pinnedCert(idpCerts[0])];
       throw new ValidationError(
         "The signature is inside the EncryptedAssertion, where its certificate cannot be compared with idpCertFingerprint. Set idpCert instead",
       );
@@ -219,6 +226,7 @@ export class Response extends ReceivedMessage {
 
     const base64Cert = Utils.elementText(this.xpathFirst(signature, ".//ds:X509Certificate"));
     if (base64Cert == null) {
+      if (idpCerts.length > 0) return idpCerts;
       throw new ValidationError(
         "Certificate element missing in response (ds:X509Certificate) and not cert provided at settings",
       );
@@ -231,13 +239,17 @@ export class Response extends ReceivedMessage {
       throw new ValidationError("Document Certificate Error");
     }
 
-    const fingerprint = BaseDocument.algorithm(settings.idpCertFingerprintAlgorithm).hexdigest(
-      cert.toDer(),
-    );
-    if (fingerprint !== idpCertFingerprint.replace(/[^a-zA-Z0-9]/g, "").toLowerCase()) {
+    this.pinnedCert(cert);
+    return idpCerts.length > 0 ? [this.pinnedCert(idpCerts[0])] : [cert];
+  }
+
+  private pinnedCert(cert: Certificate): Certificate {
+    const { idpCertFingerprint, idpCertFingerprintAlgorithm } = this.settings!;
+    const fingerprint = BaseDocument.algorithm(idpCertFingerprintAlgorithm).hexdigest(cert.toDer());
+    if (fingerprint !== idpCertFingerprint!.replace(/[^a-zA-Z0-9]/g, "").toLowerCase()) {
       throw new ValidationError("Fingerprint mismatch");
     }
-    return [cert];
+    return cert;
   }
 
   private signatureOf(path: string): Node | null {
@@ -470,6 +482,15 @@ export class Response extends ReceivedMessage {
     if (!this.isAssertionEncrypted()) return true;
 
     const assertion = BaseDocument.safeLoadXml(this.signedAssertion!.toString());
+    const root = assertion.root!;
+    const declared = root.namespaceScopes.map((scope) => scope.prefix);
+    for (const { prefix, href } of this.messageNode(this.document!)!.namespaceScopes) {
+      if (!declared.includes(prefix)) root.addNamespaceDefinition(prefix, href!);
+    }
+    if (this.signatureOf("/p:Response") != null) {
+      return this.validateMessageStructure(assertion, STRUCTURE_ERROR);
+    }
+
     for (const node of this.xpathMatch(assertion, "//*")) {
       const type = node.attributeWithNs("type", XSI);
       const prefix = type?.value?.split(":", 2).at(-2);

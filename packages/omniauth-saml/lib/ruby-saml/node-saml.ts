@@ -17,9 +17,8 @@ const ALGORITHMS: Record<string, "sha1" | "sha256" | "sha512"> = {
 };
 
 function signingOptions(settings: Settings, signed: unknown): Partial<SamlConfig> {
-  if (!rtest(signed)) return {};
   const [cert, key] = settings.getSpSigningPair() ?? [null, null];
-  if (key == null) return {};
+  if (!rtest(signed) || key == null) return {};
 
   const { signatureMethod, digestMethod } = settings.security;
   return {
@@ -111,8 +110,9 @@ export function responseOptions(
   settings: Settings,
   idpCerts: Certificate[],
   responseSigned: boolean,
+  assertionEncrypted: boolean,
 ): SamlConfig {
-  const [decryptionKey] = settings.getSpDecryptionKeys();
+  const [decryptionKey] = assertionEncrypted ? settings.getSpDecryptionKeys() : [];
   return {
     issuer: settings.spEntityId || UNUSED,
     callbackUrl: settings.assertionConsumerServiceUrl || UNUSED,

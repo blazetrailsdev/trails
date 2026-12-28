@@ -75,17 +75,21 @@ describe("OneLogin::RubySaml::Settings", () => {
       const bare = IDP.cert.toPem().replace(/-----.*?-----|\s/g, "");
       for (const idpCert of [IDP.cert.toPem(), bare]) {
         const settings = build({ idpCert });
-        const { idpCert: mapped } = responseOptions(settings, settings.getIdpSigningCerts(), false);
+        const { idpCert: mapped } = responseOptions(
+          settings,
+          settings.getIdpSigningCerts(),
+          false,
+          false,
+        );
         expect(mapped).toEqual([IDP.cert.toPem()]);
       }
       const settings = build({
         idpCert: SP.cert.toPem(),
         idpCertMulti: { signing: [IDP.cert.toPem(), OTHER.cert.toPem()] },
       });
-      expect(responseOptions(settings, settings.getIdpSigningCerts(), true).idpCert).toEqual([
-        IDP.cert.toPem(),
-        OTHER.cert.toPem(),
-      ]);
+      expect(responseOptions(settings, settings.getIdpSigningCerts(), true, false).idpCert).toEqual(
+        [IDP.cert.toPem(), OTHER.cert.toPem()],
+      );
     });
 
     it("privateKey, certificate and spCertMulti", () => {
@@ -95,7 +99,7 @@ describe("OneLogin::RubySaml::Settings", () => {
       for (const keys of [pair, { spCertMulti: { signing: [pair], encryption: [pair, pair] } }]) {
         const mapped = authn({ ...keys, security });
         expect(mapped).toMatchObject({ privateKey, publicCert: certificate });
-        expect(responseOptions(build(keys), [], false).decryptionPvk).toBe(privateKey);
+        expect(responseOptions(build(keys), [], false, true).decryptionPvk).toBe(privateKey);
       }
       const short = { cert: certificate, key: privateKey };
       expect(authn({ spCertMulti: { signing: [short] }, security }).privateKey).toBe(privateKey);
@@ -165,7 +169,7 @@ describe("OneLogin::RubySaml::Settings", () => {
 
     it("security.wantAssertionsSigned", () => {
       const wanted = (security: object) =>
-        responseOptions(build({ security }), [], false).wantAssertionsSigned;
+        responseOptions(build({ security }), [], false, false).wantAssertionsSigned;
       expect([wanted({}), wanted({ wantAssertionsSigned: true })]).toEqual([false, true]);
     });
   });
@@ -245,7 +249,7 @@ describe("OneLogin::RubySaml::Settings", () => {
         authnRequestOptions(settings, "_id"),
         logoutRequestOptions(settings, "_id"),
         logoutResponseOptions(settings, "_id"),
-        responseOptions(settings, [], false),
+        responseOptions(settings, [], false, false),
       ].map((options) => "privateKey" in options);
     };
     expect(signed({})).toEqual([false, false, false, false]);
@@ -266,6 +270,13 @@ describe("OneLogin::RubySaml::Settings", () => {
       const expired = { spCertMulti: { signing: [pem(EXPIRED)] }, security };
       expect(() => authn(expired)).toThrow(new ValidationError("The SP certificate expired."));
       expect(() => authn({ ...pem(EXPIRED), security })).toThrow("The SP certificate expired.");
+    });
+
+    it("raises for a message that is not signed too", () => {
+      const expired = { ...pem(EXPIRED), security: { checkSpCertExpiration: true } };
+      expect(() => authn(expired)).toThrow("The SP certificate expired.");
+      expect(() => logoutRequestOptions(build(expired), "_id")).toThrow(ValidationError);
+      expect(() => logoutResponseOptions(build(expired), "_id")).toThrow(ValidationError);
     });
 
     it("is off by default", () => {

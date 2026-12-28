@@ -96,7 +96,17 @@ they ask for:
   - a signature with an empty reference URI or more than two transforms, or one that
     uses RSA-SHA384
   - more than one `Issuer` in an element
+  - a `SubjectConfirmation` with no `SubjectConfirmationData`, or with one that has no
+    attributes
+  - an encrypted assertion that does not declare its own namespace prefix, and relies on
+    the Response for it. It is reported as an invalid signature
   - an assertion encrypted with AES-192, an `EncryptedID` or an `EncryptedAttribute`
+- `skipSubjectConfirmation` and `skipConditions` skip the checks the gem makes, and not
+  those in the list above.
+- A `LogoutResponse` has no `StatusMessage`. The gem sends "Successfully Signed Out".
+- With `idpCertFingerprint` and `idpCert` both set, `idpCert` has to match the
+  fingerprint, unless the signature carries no certificate. As in the gem,
+  `idpCertMulti.signing` is used without the fingerprint.
 - An `AuthnRequest` always has a `ProtocolBinding` and a `NameIDPolicy`.
 - An empty `RelayState` is left out of a signed URL.
 

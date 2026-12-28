@@ -276,6 +276,26 @@ describe("the certificate of the identity provider", () => {
     ]);
   });
 
+  it("must match the fingerprint too when both are given", async () => {
+    const idpCertFingerprint = fingerprint(OTHER);
+    const message = signed();
+    await accept(message, { idpCertFingerprint: fingerprint(IDP) });
+    expect(await errorsOf(message, { idpCertFingerprint })).toEqual(["Fingerprint mismatch"]);
+    expect(await errorsOf(message, { idpCert: OTHER.cert.toPem(), idpCertFingerprint })).toEqual([
+      "Fingerprint mismatch",
+    ]);
+    const hidden = encode(response({ body: await encryptAssertion(sign(assertion())) }));
+    const privateKey = SP.key.toPem();
+    await accept(hidden, { privateKey, idpCertFingerprint: fingerprint(IDP) });
+    expect(await errorsOf(hidden, { privateKey, idpCertFingerprint })).toEqual([
+      "Fingerprint mismatch",
+    ]);
+    const bare = sign(assertion(), "Assertion", IDP, { embedCert: false });
+    await accept(encode(response({ body: bare })), { idpCertFingerprint });
+    const idpCertMulti = { signing: [IDP.cert.toPem()] };
+    await accept(message, { idpCertMulti, idpCertFingerprint });
+  });
+
   it("asks for idpCert when the only one is encrypted", async () => {
     const body = await encryptAssertion(sign(assertion()));
     const settings = {
@@ -323,6 +343,50 @@ describe("an encrypted assertion", () => {
     const xml = await encrypted(sign(assertion({ attributes: typed })), algorithm);
     const received = await accept(encode(xml), { privateKey });
     expect([received.nameId, received.attributes.multi("n")]).toEqual([NAME_ID, ["1"]]);
+  });
+
+  it("needs the service provider's key and certificate, and no other does", async () => {
+    const certificate = EXPIRED.cert.toPem();
+    const expired = { privateKey, certificate, security: { checkSpCertExpiration: true } };
+    await accept(signed(), expired);
+    await accept(signed(), { privateKey: "malformed" });
+    const message = encode(await encrypted(sign(assertion())));
+    expect(await errorsOf(message, expired)).toEqual(["The SP certificate expired."]);
+  });
+
+  it("resolves an xsi:type prefix from the Response", async () => {
+    const typed = (type: string, text = "1") => {
+      const attributes = `<saml:AttributeStatement>${attribute("n", value(text, ` xsi:type="${type}"`))}</saml:AttributeStatement>`;
+      return assertion({ attributes }).replace(' xmlns:xs="http://www.w3.org/2001/XMLSchema"', "");
+    };
+    const outer = async (body: string) =>
+      (await encrypted(body)).replace(
+        "<samlp:Response",
+        '<samlp:Response xmlns:xs="http://www.w3.org/2001/XMLSchema"',
+      );
+    const inResponse = async (body: string) => encode(sign(await outer(body), "Response"));
+    await accept(await inResponse(typed("xs:integer")), { privateKey });
+    await accept(encode(await outer(sign(typed("xs:integer")))), { privateKey });
+    for (const message of [
+      await inResponse(typed("xs:integer", "one")),
+      await inResponse(typed("undeclared:integer")),
+      encode(await outer(sign(typed("xs:integer", "one")))),
+    ]) {
+      expect(await errorsOf(message, { privateKey })).toEqual([STRUCTURE]);
+    }
+  });
+
+  it("must declare its own saml prefix", async () => {
+    const bare = (xml: string) =>
+      xml.replace(' xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"', "");
+    for (const xml of [
+      await encrypted(bare(sign(assertion()))),
+      sign(await encrypted(bare(assertion())), "Response"),
+    ]) {
+      expect(await errorsOf(encode(xml), { privateKey })).toEqual([
+        expect.stringMatching(/^Invalid Signature on SAML Response/),
+      ]);
+    }
   });
 
   it("may be unsigned in a signed Response, and in no other", async () => {
@@ -737,6 +801,15 @@ describe("the checks after the signature", () => {
     await accept(signed({ confirmations: bad[0] }), {}, { skipRecipientCheck: true });
     const expired = confirmation({ data: `NotOnOrAfter="${at(-1)}" Recipient="${ACS_URL}"` });
     await errorsOf(signed({ confirmations: expired }));
+    const bearer = 'Method="urn:oasis:names:tc:SAML:2.0:cm:bearer"';
+    for (const confirmations of [
+      `<saml:SubjectConfirmation ${bearer}/>`,
+      `<saml:SubjectConfirmation ${bearer}><saml:SubjectConfirmationData/></saml:SubjectConfirmation>`,
+    ]) {
+      expect(
+        await errorsOf(signed({ confirmations }), {}, { skipSubjectConfirmation: true }),
+      ).toEqual([expect.stringMatching(INVALID_SIGNATURE)]);
+    }
   });
 
   it("NameID", async () => {

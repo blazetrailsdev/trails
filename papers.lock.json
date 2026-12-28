@@ -992,7 +992,8 @@
         "@node-saml/node-saml@5.2.0"
       ],
       "upstreams": [
-        "omniauth-saml@v2.2.5"
+        "omniauth-saml@v2.2.5",
+        "ruby-saml@v1.18.1"
       ]
     },
     "@blazetrails/orm-adapter": {
