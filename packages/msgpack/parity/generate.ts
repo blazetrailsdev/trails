@@ -299,6 +299,7 @@ function utf8(r: Random): Spec {
 }
 
 function key(r: Random): Spec {
+  if (r.chance(0.2)) return sym(r.chance(0.3) ? String(r.int(0, 20)) : characters(r, 4));
   if (r.chance(0.3)) return str(String(r.int(0, 20)));
   if (r.chance(0.2)) return int(integer(r));
   if (r.chance(0.1)) return r.pick([NIL, TRUE, FALSE, array(int(1)), map([[int(1), NIL]])]);
@@ -343,6 +344,8 @@ function numeric(r: Random): Spec {
 
 function rich(r: Random, depth = 0): Spec {
   if (depth > 2 || r.chance(0.4)) return withoutExt(r, depth);
+  if (r.chance(0.2)) return { t: "array", v: r.list(4, () => rich(r, depth + 1)) };
+  if (r.chance(0.25)) return map(pairs(r, depth, rich));
   return EXT_FAMILIES[r.pick(COMPOSABLE)].random(r, depth);
 }
 
@@ -495,6 +498,10 @@ export const NATIVE_FAMILIES: Record<string, Family> = {
           [str("10"), NIL],
           [str("9"), NIL],
           [str("a"), NIL],
+        ]),
+        map([
+          [str("a"), int(1)],
+          [sym("1"), int(2)],
         ]),
         map([[NIL, int(1)]]),
         map([
@@ -942,6 +949,32 @@ export const EXT_FAMILIES: Record<string, Family> = {
         [str("1"), int(2)],
       ]),
       hwia([[int(1), int(2)]]),
+      hwia([
+        [str("a"), int(1)],
+        [sym("1"), int(2)],
+      ]),
+      ...[(v: Spec) => v, (v: Spec) => array(v), (v: Spec) => map([[str("m"), v]])].map((inside) =>
+        hwia([
+          [
+            str("a"),
+            inside(
+              map([
+                [str("2"), int(1)],
+                [str("1"), int(2)],
+              ]),
+            ),
+          ],
+        ]),
+      ),
+      hwia([
+        [
+          NIL,
+          map([
+            [str(""), NIL],
+            [sym("1"), NIL],
+          ]),
+        ],
+      ]),
       hwia([[str("a"), map([[sym("b"), int(1)]])]]),
       hwia([[str("a"), hwia([[str("b"), date(2000, 1, 1)]])]]),
       hwia([[str("a"), array(map([[str("b"), int(1)]]))]]),

@@ -29,11 +29,14 @@ is another one, and loads the default gems of that Ruby, which trails mirrors,
 over newer copies installed beside them.
 
 A run takes each family's edge cases first and then random values, chosen near
-the format's boundaries. Containers hold every ext type but 127, whose
-objects raise on most surfaces; family 127 puts them in containers itself. An
-iteration depends only on the seed and its number, so
-`--seed` and the printed iteration repeat a finding. The run exits 1 on any
-unexplained divergence, and prints it shrunk.
+the format's boundaries. Random Arrays, Hashes, Sets and
+HashWithIndifferentAccesses hold every ext type but 127, whose objects raise on
+most surfaces; family 127 puts them in containers itself. The `array` and `map`
+families hold native types only, because they also run without the extensions.
+
+An iteration depends only on the seed and its number, so `--seed` and the printed
+iteration repeat a finding. The run exits 1 on any unexplained divergence, and
+prints it shrunk.
 
 ## A finding
 

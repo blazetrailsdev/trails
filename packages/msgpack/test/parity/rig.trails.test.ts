@@ -6,7 +6,7 @@ import { parseOptions } from "../../parity/options.js";
 import { Oracle } from "../../parity/oracle.js";
 import { byteDiff, firstDifference, opcodeAt } from "../../parity/report.js";
 import { evaluate } from "../../parity/surfaces.js";
-import { children, float, int, str, type Case, type Spec } from "../../parity/value-spec.js";
+import { children, float, int, str, sym, type Case, type Spec } from "../../parity/value-spec.js";
 
 const base64 = (hex: string): string => Buffer.from(hex, "hex").toString("base64");
 
@@ -26,27 +26,41 @@ describe("parity generate", () => {
     expect(JSON.stringify(shards)).toBe(run(7, 1500));
   });
 
-  it("composes every ext type but 127 into the layer families", () => {
-    const seen = new Set<string>();
+  it("puts every ext type but 127 in each container of the layer families", () => {
+    const ext = [
+      ...["sym", "bigdecimal", "rational", "complex", "datetime", "date", "time", "twz"],
+      ...["timezone", "duration", "range", "set", "uri", "ipaddr", "pathname", "regexp"],
+      ...["hwia", "safebuffer", "oversized"],
+    ];
+    const held: Record<string, Set<string>> = {
+      array: new Set(),
+      map: new Set(),
+      set: new Set(),
+      hwia: new Set(),
+    };
+    const keys = new Set<string>();
+    const typeOf = (spec: Spec): string => {
+      if (spec.t !== "int") return spec.t;
+      const n = BigInt(spec.v);
+      return BigInt.asIntN(64, n) === n || BigInt.asUintN(64, n) === n ? "int" : "oversized";
+    };
     const visit = (spec: Spec): void => {
-      seen.add(
-        spec.t === "int" &&
-          BigInt.asUintN(64, BigInt(spec.v)) !== BigInt(spec.v) &&
-          BigInt.asIntN(64, BigInt(spec.v)) !== BigInt(spec.v)
-          ? "oversized"
-          : spec.t,
-      );
+      if (spec.t === "map" || spec.t === "hwia") {
+        for (const [key, v] of spec.v) {
+          keys.add(`${spec.t} ${key.t}`);
+          held[spec.t].add(typeOf(v));
+        }
+      } else if (spec.t === "array" || spec.t === "set") {
+        for (const v of spec.v) held[spec.t].add(typeOf(v));
+      }
       children(spec).forEach(visit);
     };
     const r = new Random(1, 1);
-    for (let i = 0; i < 20000; i++) children(FAMILIES.coder.random(r)).forEach(visit);
-    expect([...seen]).toEqual(
-      expect.arrayContaining([
-        ...["sym", "oversized", "bigdecimal", "rational", "complex", "datetime", "date", "time"],
-        ...["twz", "timezone", "duration", "range", "set", "uri", "ipaddr", "pathname"],
-        ...["regexp", "hwia", "safebuffer"],
-      ]),
-    );
+    for (let i = 0; i < 20000; i++) visit(FAMILIES.coder.random(r));
+    for (const [container, types] of Object.entries(held)) {
+      expect([...types], container).toEqual(expect.arrayContaining(ext));
+    }
+    expect([...keys]).toEqual(expect.arrayContaining(["map sym", "hwia sym"]));
   });
 
   it("runs a family's edge cases first, then that family alone", () => {
@@ -166,6 +180,22 @@ describe("parity boundaries", () => {
       expect(children(withoutBoundaries(kase).spec)).toEqual(expect.arrayContaining(held));
       expect(boundariesOf(withoutBoundaries(kase))).toEqual([]);
     }
+  });
+
+  it("reads a Hash that a HashWithIndifferentAccess converts as one", () => {
+    const pairs: [Spec, Spec][] = [
+      [str("a"), int(1)],
+      [sym("1"), int(2)],
+    ];
+    const receipts = (spec: Spec) =>
+      boundariesOf({ surface: "extensions", spec }).map(({ receipt }) => receipt);
+    const hwia = (v: Spec): Spec => ({ t: "hwia", v: [[str("k"), v]] });
+    const converged = "CONVERGEABLE hwia-packs-integer-like-keys-out-of-order";
+    expect(receipts({ t: "hwia", v: pairs })).toEqual([converged]);
+    expect(receipts(hwia({ t: "map", v: pairs }))).toEqual([converged]);
+    expect(receipts(hwia({ t: "array", v: [{ t: "map", v: pairs }] }))).toEqual([converged]);
+    expect(receipts(hwia({ t: "set", v: [{ t: "map", v: pairs }] }))).toEqual([]);
+    expect(receipts({ t: "map", v: pairs })).toEqual([]);
   });
 
   it("leaves no boundary in any edge case", () => {

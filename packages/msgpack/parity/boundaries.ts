@@ -1,9 +1,9 @@
 import {
-  children,
   float,
   hex,
   some,
   str,
+  sym,
   type Case,
   type Pair,
   type Spec,
@@ -13,7 +13,7 @@ import {
 export interface Boundary {
   receipt: string;
   note: string;
-  trigger(spec: Spec, surface: Surface): boolean;
+  trigger(spec: Spec, surface: Surface, indifferent: boolean): boolean;
   replace?(spec: Spec): Spec;
   nondeterministic?: true;
 }
@@ -62,16 +62,16 @@ function text(spec: Spec): string | null {
   }
 }
 
-function keyText(key: Spec): string | null {
-  if (key.t === "sym") return `:${decoded(key.bytes)}`;
+function keyText(key: Spec, bareSymbols: boolean): string | null {
+  if (key.t === "sym") return `${bareSymbols ? "" : ":"}${decoded(key.bytes)}`;
   if (key.t === "str" && key.enc !== "ASCII-8BIT") {
     return decoded(key.times === undefined ? key.bytes : key.bytes.repeat(Number(key.times)));
   }
   return key.t === "safebuffer" ? key.v : null;
 }
 
-function reorders(pairs: Pair[]): boolean {
-  const texts = pairs.map(([key]) => keyText(key));
+function reorders(pairs: Pair[], bareSymbols: boolean): boolean {
+  const texts = pairs.map(([key]) => keyText(key, bareSymbols));
   const keys = texts.includes(null) ? texts.slice(0, texts.indexOf(null)) : texts;
   const unique = [...new Set(keys as string[])];
   const object = Object.keys(Object.fromEntries(unique.map((key) => [key, null])));
@@ -80,8 +80,9 @@ function reorders(pairs: Pair[]): boolean {
 
 function ordered(pairs: Pair[]): Pair[] {
   return pairs.map(([key, v]): Pair => {
-    const name = keyText(key);
-    return [name !== null && INTEGER_LIKE.test(name) ? str(`key ${name}`) : key, v];
+    const name = keyText(key, true);
+    if (name === null || !INTEGER_LIKE.test(name)) return [key, v];
+    return [(key.t === "sym" ? sym : str)(`key ${name}`), v];
   });
 }
 
@@ -181,14 +182,17 @@ export const BOUNDARIES: Boundary[] = [
   {
     receipt: 'PERMANENT packages/msgpack/CLAUDE.md "The unpacker is its own read loop"',
     note: "a map of String keys unpacks as a plain object, which moves integer-like keys first",
-    trigger: (spec) => spec.t === "map" && reorders(spec.v),
+    trigger: (spec, surface, indifferent) =>
+      spec.t === "map" && !indifferent && reorders(spec.v, surface === "native"),
     replace: (spec) => (spec.t === "map" ? { ...spec, v: ordered(spec.v) } : spec),
   },
   {
     receipt: "CONVERGEABLE hwia-packs-integer-like-keys-out-of-order",
     note: "HashWithIndifferentAccess#toH is a plain object, which moves integer-like keys first",
-    trigger: (spec) => spec.t === "hwia" && reorders(spec.v),
-    replace: (spec) => (spec.t === "hwia" ? { ...spec, v: ordered(spec.v) } : spec),
+    trigger: (spec, _surface, indifferent) =>
+      (spec.t === "hwia" || (spec.t === "map" && indifferent)) && reorders(spec.v, true),
+    replace: (spec) =>
+      spec.t === "hwia" || spec.t === "map" ? { ...spec, v: ordered(spec.v) } : spec,
   },
   {
     receipt: "PERMANENT packages/ruby-compat/lib/regexp.ts rbRegToS",
@@ -328,50 +332,70 @@ export const BOUNDARIES: Boundary[] = [
   },
 ];
 
-export function boundariesOf({ surface, spec }: Case): Boundary[] {
-  const found = new Set(BOUNDARIES.filter(({ trigger }) => trigger(spec, surface)));
-  for (const child of children(spec)) {
-    for (const boundary of boundariesOf({ surface, spec: child })) found.add(boundary);
+function mapChildren(
+  node: Spec,
+  fn: (child: Spec, indifferent: boolean) => Spec,
+  indifferent: boolean,
+): Spec {
+  const plain = (child: Spec): Spec => fn(child, false);
+  const held = (child: Spec): Spec => fn(child, indifferent);
+  switch (node.t) {
+    case "array":
+      return { ...node, v: node.v.map(held) };
+    case "set":
+      return { ...node, v: node.v.map(plain) };
+    case "map":
+      return { ...node, v: node.v.map(([k, v]): Pair => [plain(k), held(v)]) };
+    case "hwia":
+      return {
+        ...node,
+        v: node.v.map(([k, v]): Pair => [plain(k), fn(v, true)]),
+        ...(node.default && { default: plain(node.default) }),
+      };
+    case "nest":
+      return { ...node, v: held(node.v) };
+    case "complex":
+      return { ...node, re: plain(node.re), im: plain(node.im) };
+    case "duration":
+      return {
+        ...node,
+        value: plain(node.value),
+        parts: node.parts.map(([k, v]) => [k, plain(v)]),
+      };
+    case "range":
+      return { ...node, begin: plain(node.begin), end: plain(node.end) };
+    case "entry":
+      return {
+        ...node,
+        v: plain(node.v),
+        expiresAt: plain(node.expiresAt),
+        version: plain(node.version),
+      };
+    case "message":
+      return { ...node, p: plain(node.p), h: node.h.map(([k, v]) => [k, plain(v)]) };
+    default:
+      return node;
   }
+}
+
+export function boundariesOf({ surface, spec }: Case): Boundary[] {
+  const found = new Set<Boundary>();
+  const visit = (node: Spec, indifferent: boolean): Spec => {
+    for (const boundary of BOUNDARIES) {
+      if (boundary.trigger(node, surface, indifferent)) found.add(boundary);
+    }
+    return mapChildren(node, visit, indifferent);
+  };
+  visit(spec, false);
   return [...found];
 }
 
 export function withoutBoundaries({ surface, spec }: Case): Case {
-  const reduce = (node: Spec): Spec => {
+  const reduce = (node: Spec, indifferent: boolean): Spec => {
     for (const { trigger, replace } of BOUNDARIES) {
-      if (trigger(node, surface)) node = replace ? replace(node) : NIL;
+      if (trigger(node, surface, indifferent)) node = replace ? replace(node) : NIL;
     }
-    switch (node.t) {
-      case "array":
-      case "set":
-        return { ...node, v: node.v.map(reduce) };
-      case "map":
-      case "hwia":
-        return { ...node, v: node.v.map(([k, v]): Pair => [reduce(k), reduce(v)]) };
-      case "nest":
-        return { ...node, v: reduce(node.v) };
-      case "complex":
-        return { ...node, re: reduce(node.re), im: reduce(node.im) };
-      case "duration":
-        return {
-          ...node,
-          value: reduce(node.value),
-          parts: node.parts.map(([k, v]) => [k, reduce(v)]),
-        };
-      case "range":
-        return { ...node, begin: reduce(node.begin), end: reduce(node.end) };
-      case "entry":
-        return {
-          ...node,
-          v: reduce(node.v),
-          expiresAt: reduce(node.expiresAt),
-          version: reduce(node.version),
-        };
-      case "message":
-        return { ...node, p: reduce(node.p), h: node.h.map(([k, v]) => [k, reduce(v)]) };
-      default:
-        return node;
-    }
+    return mapChildren(node, reduce, indifferent);
   };
-  return { surface, spec: reduce(spec) };
+  return { surface, spec: reduce(spec, false) };
 }
