@@ -42,6 +42,23 @@ describe("Migration", () => {
       expect(await connection.uniqueConstraints("sections")).toEqual([]);
     });
 
+    it("raises on an extra positional argument", async () => {
+      const connection = (await ambientConnection()) as unknown as PostgreSQLAdapter;
+      const extra = "b" as never;
+      const message = "wrong number of arguments (given 3, expected 1..2)";
+
+      await expect(connection.removeUniqueConstraint("sections", "a", extra)).rejects.toThrow(
+        message,
+      );
+      await expect(connection.addUniqueConstraint("sections", "a", extra)).rejects.toThrow(message);
+      await expect(connection.removeExclusionConstraint("sections", "a", extra)).rejects.toThrow(
+        message,
+      );
+      await expect(connection.addExclusionConstraint("sections", "a", extra)).rejects.toThrow(
+        "wrong number of arguments (given 3, expected 2)",
+      );
+    });
+
     it("renders missing lookup options the way Ruby renders a Symbol-keyed Hash", async () => {
       const connection = (await ambientConnection()) as unknown as PostgreSQLAdapter;
 

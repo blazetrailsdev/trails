@@ -145,15 +145,18 @@ export function isClassAccessor(model: object, name: string): boolean {
 
 export function methodMissing(this: Relation<Base>, method: string, ...args: unknown[]): unknown {
   const model: typeof Base = this.model;
-  if (args.length === 0 && isClassAccessor(model, method)) {
-    return this.scoping(() => Reflect.get(model, method));
-  }
-  if (rbObjRespondTo(model, method)) {
-    if (!DelegateCache.delegateBaseMethods && rbObjRespondTo(ActiveRecord.Base, method)) {
+  const accessor = args.length === 0 && isClassAccessor(model, method);
+  if (accessor || rbObjRespondTo(model, method)) {
+    if (
+      !DelegateCache.delegateBaseMethods &&
+      (accessor ? method in ActiveRecord.Base! : rbObjRespondTo(ActiveRecord.Base, method))
+    ) {
       // @nie disposition=TODO
       throw new NotImplementedError(
         "Active Record code shouldn't rely on association delegation into ActiveRecord::Base methods",
       );
+    } else if (accessor) {
+      return this.scoping(() => Reflect.get(model, method));
     } else if (!uncacheableMethods().has(method)) {
       model.generateRelationMethod(method);
     }

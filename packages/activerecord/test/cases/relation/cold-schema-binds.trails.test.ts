@@ -8,15 +8,25 @@ import type { QueryAttribute } from "../../../lib/relation/query-attribute.js";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { fixtures } from "../../support/use-fixtures.js";
 import { Post } from "../../models/post.js";
+import { Book } from "../../models/book.js";
+import { Author } from "../../models/author.js";
+import { modelsAwaitingSchema } from "../../../lib/relation/predicate-builder/deferred-distinct-pk-in.js";
 
 describe("a relation built before its model's schema loads", () => {
-  fixtures(["posts", "comments"]);
+  fixtures(["posts", "comments", "books", "authors"]);
 
   beforeEach(async () => {
     await Post.connectionPool().schemaCache.clearDataSourceCacheBang("posts");
     Post.reloadSchemaFromCache();
     expect(Object.keys(Post.columnsHash())).toEqual([]);
   });
+
+  const cool = async () => {
+    for (const klass of [Post, Comment, Book, Author]) {
+      await klass.connectionPool().schemaCache.clearDataSourceCacheBang(klass.tableName!);
+      klass.reloadSchemaFromCache();
+    }
+  };
 
   const bindOf = (relation: Relation<Post>): QueryAttribute =>
     (relation.whereClause.predicates[0] as Nodes.Equality).right as unknown as QueryAttribute;
@@ -96,12 +106,6 @@ describe("a relation built before its model's schema loads", () => {
   });
 
   it("loads the schema of another cold model in a subquery and an association condition", async () => {
-    const cool = async () => {
-      for (const klass of [Post, Comment]) {
-        await klass.connectionPool().schemaCache.clearDataSourceCacheBang(klass.tableName!);
-        klass.reloadSchemaFromCache();
-      }
-    };
     const builds = [
       () => Post.where({ id: Comment.where({ post_id: "1" }).select("post_id") }),
       () =>
@@ -117,6 +121,60 @@ describe("a relation built before its model's schema loads", () => {
       expect(Object.keys(Comment.columnsHash())).not.toEqual([]);
       expect(cold.toSql()).toBe(build().toSql());
     }
+  });
+
+  it.each([
+    ["a column", () => Book.inOrderOf("status", ["published", "proposed"])],
+    ["nil", () => Book.inOrderOf("nullable_status", [null, "married"])],
+    ["a value it cannot cast", () => Book.inOrderOf("status", ["published", "bogus"])],
+  ])("inOrderOf compiles what a loaded one does given %s", async (_name, build) => {
+    await cool();
+    const cold = build();
+    const ids = await cold.ids();
+    expect(ids).not.toEqual([]);
+    expect(ids).toEqual(await build().ids());
+    expect(cold.toSql()).toBe(build().toSql());
+  });
+
+  it("inOrderOf casts by the type of another cold model's column", async () => {
+    await cool();
+    await Book.loadSchema();
+    const build = () => Book.joins(":author").inOrderOf("authors.id", ["2", "1"]).order("books.id");
+    const cold = build();
+    expect(await cold.ids()).toEqual(await build().ids());
+    expect(cold.toSql()).toBe(build().toSql());
+  });
+
+  it.each([
+    ["filter: false", () => Book.inOrderOf("status", ["published"], false).order("id")],
+    ["only values it cannot cast", () => Book.inOrderOf("nullable_status", ["bogus"])],
+    [
+      "only values it cannot cast and filter: false",
+      () => Book.inOrderOf("nullable_status", ["bogus"], false),
+    ],
+  ])("inOrderOf finds the rows a loaded one does given %s", async (_name, build) => {
+    await cool();
+    const ids = await build().ids();
+    expect(ids).toEqual(await build().ids());
+  });
+
+  it("runs a relation built from one whose dotted order column was cold", async () => {
+    const cold = Post.joins(":comments").order("comments.id");
+    const limited = cold.limit(1);
+    await cold;
+    expect((await limited).length).toBe(1);
+  });
+
+  it("stops awaiting a model once its load has run, though its table is missing", async () => {
+    class Missing extends Base {
+      static {
+        this.tableName = "a_missing_table";
+      }
+    }
+    const cold = Post.where({ id: Missing.where({ post_id: "1" }).select("post_id") });
+    expect(modelsAwaitingSchema(cold)).toEqual([Missing]);
+    await expect(cold.toArray()).rejects.toThrow();
+    expect(modelsAwaitingSchema(cold)).toEqual([]);
   });
 
   it("asks a loaded type whether it forces equality", async () => {

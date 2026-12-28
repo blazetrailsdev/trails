@@ -1,7 +1,7 @@
-import { asJson, indexWith, isBlank } from "@blazetrails/activesupport";
+import { asJson, indexWith, isBlank, isPlainObject } from "@blazetrails/activesupport";
 import { rbCheckArrayType } from "@blazetrails/ruby-compat/array";
 import { hashAset } from "@blazetrails/ruby-compat/hash";
-import { rbModInstanceMethod } from "@blazetrails/ruby-compat/include";
+import { rbModAncestors, rbModInstanceMethod } from "@blazetrails/ruby-compat/include";
 import { camelized, rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 import { NoMethodError, RuntimeError } from "./attribute-assignment.js";
@@ -138,7 +138,14 @@ export function readAttributeForSerialization(this: SerializationRecord, key: st
     while (!Object.hasOwn(link, key)) link = Object.getPrototypeOf(link) as object;
     if (typeof Object.getOwnPropertyDescriptor(link, key)!.value === "function") {
       const { owner } = rbModInstanceMethod(this.constructor as never, key);
-      if (!(typeof owner === "function" && this instanceof owner)) {
+      const ancestors = rbModAncestors(this.constructor as never);
+      const generated = ancestors
+        .filter((klass) => Object.hasOwn(klass, "_generatedAttributeMethods"))
+        .map(
+          (klass) => (klass as { _generatedAttributeMethods: object })._generatedAttributeMethods,
+        )
+        .find((mod) => isPlainObject(mod) && Object.hasOwn(mod, `${key}=`));
+      if (generated && ancestors.indexOf(generated) < ancestors.indexOf(owner)) {
         return record.attribute!(key);
       }
     }

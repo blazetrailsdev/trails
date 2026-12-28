@@ -174,7 +174,9 @@ export class PredicateBuilder {
   /** @missingRailsName name — PERMANENT */
   build(attribute: Arel.Attribute, value: unknown, operator: string | null = null): Nodes.Node {
     if (respondsToId(value)) value = value.id;
+    const given = operator;
     const node = (value: unknown): Nodes.Node => {
+      let operator = given;
       if (
         rtest(
           (operator ||= (rtest(this.table.type(toS(attribute.name)).isForceEquality(value)) &&

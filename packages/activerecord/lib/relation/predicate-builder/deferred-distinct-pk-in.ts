@@ -119,15 +119,28 @@ export function modelsAwaitingSchema(relation: { _values: unknown }): (typeof Ba
 }
 
 /** @noRailsEquivalent PERMANENT */
+export async function ensureSchemasLoaded(klasses: Iterable<typeof Base>): Promise<void> {
+  for (const klass of klasses) {
+    await klass.ensureSchemaLoaded();
+    coldModels.delete(klass);
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function isSchemaCold(table: TableMetadata, columnName: string): boolean {
+  return (
+    table.hasColumn(columnName) === false && Object.keys(table.klass!.columnsHash()).length === 0
+  );
+}
+
+/** @noRailsEquivalent PERMANENT */
 export function deferUntilSchemaLoads<V, T extends object>(
   table: TableMetadata,
   columnName: string,
   value: V,
   build: (value: V) => T,
 ): T {
-  const isCold = (): boolean =>
-    table.hasColumn(columnName) === false && Object.keys(table.klass!.columnsHash()).length === 0;
-  if (!isCold()) return build(value);
+  if (!isSchemaCold(table, columnName)) return build(value);
 
   if (Array.isArray(value)) {
     value = value.map((v) => (v instanceof ActiveRecord.Base! ? v : deepDup(v))) as V;
@@ -137,7 +150,7 @@ export function deferUntilSchemaLoads<V, T extends object>(
   let node = build(value);
   let cold = true;
   const built = (): T => {
-    if (cold && !isCold()) {
+    if (cold && !isSchemaCold(table, columnName)) {
       cold = false;
       node = build(value);
     }

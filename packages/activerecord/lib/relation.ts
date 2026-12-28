@@ -100,6 +100,7 @@ import type { PreloadedBy } from "./associations/singular-association.js";
 import {
   DeferredIdsIn,
   DeferredIdsNotIn,
+  ensureSchemasLoaded,
   modelsAwaitingSchema,
 } from "./relation/predicate-builder/deferred-distinct-pk-in.js";
 import { AliasTracker } from "./associations/alias-tracker.js";
@@ -1210,8 +1211,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
       return;
     }
     return (async () => {
-      if (cold) await this._model.ensureSchemaLoaded();
-      for (const klass of awaiting) if (klass !== this._model) await klass.ensureSchemaLoaded();
+      await ensureSchemasLoaded(new Set(cold ? [this._model, ...awaiting] : awaiting));
       if (deferredFrom) {
         this._arel = null;
         this._fromLimitedIds = [from, await from._materializeDistinctPkIds()];

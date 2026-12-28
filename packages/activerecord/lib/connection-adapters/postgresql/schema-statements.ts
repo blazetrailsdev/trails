@@ -1097,6 +1097,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
     expression: string,
     options: ExclusionConstraintOptions = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     options = this.exclusionConstraintOptions(tableName, expression, options);
     const at = this.createAlterTable(tableName);
     at.addExclusionConstraint(expression, options);
@@ -1120,6 +1124,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
     expression: string | null = null,
     options: Record<string, unknown> = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 2);
+    }
     const exclNameToDelete = (
       await this.exclusionConstraintForBang(tableName, coreHashMergeKwd({ expression }, options))
     ).name;
@@ -1132,6 +1140,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
     columnName?: string | string[] | null,
     options: UniqueConstraintOptions = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 2);
+    }
     options = this.uniqueConstraintOptions(tableName, columnName, options);
     const at = this.createAlterTable(tableName);
     at.addUniqueConstraint(columnName as string | string[], options);
@@ -1158,6 +1170,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
     columnName: string | string[] | Record<string, unknown> | null = null,
     options: Record<string, unknown> = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 2);
+    }
     if (typeof columnName === "object" && columnName !== null && !Array.isArray(columnName)) {
       options = columnName;
       columnName = null;

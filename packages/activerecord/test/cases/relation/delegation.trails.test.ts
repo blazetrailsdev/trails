@@ -4,6 +4,7 @@ import {
   relationClassFor,
   uncacheableMethods,
 } from "../../../lib/relation/delegation.js";
+import { Base } from "../../../lib/index.js";
 import { NotImplementedError } from "../../../lib/errors.js";
 import { Post } from "../../models/post.js";
 import { Comment } from "../../models/comment.js";
@@ -539,6 +540,24 @@ describe("a class accessor read through a relation", () => {
     expect(relation().limitSetting).toBe(5);
     expect(relation().absent).toBeNull();
     expect(relation().scopedCount).toBe(relation().toSql());
+  });
+
+  it("raises for an accessor of Base while delegation into it is banned", () => {
+    const read = () =>
+      (AccessorPost.all() as unknown as Record<string, unknown>).timestampedMigrations;
+    Object.defineProperty(Base, "timestampedMigrations", {
+      get: () => true,
+      configurable: true,
+    });
+    DelegateCache.delegateBaseMethods = false;
+    try {
+      expect(read).toThrow(NotImplementedError);
+      DelegateCache.delegateBaseMethods = true;
+      expect(read()).toBe(true);
+    } finally {
+      DelegateCache.delegateBaseMethods = false;
+      Reflect.deleteProperty(Base, "timestampedMigrations");
+    }
   });
 
   it("answers a getter's function as its value, and a method as a function in the scope", () => {

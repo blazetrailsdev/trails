@@ -32,9 +32,11 @@ import {
   sanitizeForMassAssignment as sanitizeForbiddenAttributes,
 } from "@blazetrails/activemodel";
 import { PredicateBuilder } from "./predicate-builder.js";
+import type { TableMetadata } from "../table-metadata.js";
 import {
   deferUntilSchemaLoads,
   DeferredIdsNotIn,
+  isSchemaCold,
 } from "./predicate-builder/deferred-distinct-pk-in.js";
 import { ActiveRecord } from "../namespaces.js";
 import { defaultValue } from "../type.js";
@@ -449,10 +451,23 @@ function inOrderOf<R extends QueryMethodsHost>(
   const references = columnReferences([column]);
   if (references.length > 0) referencesBang.call(this, ...references);
 
+  const given = values;
+  let columnTable: TableMetadata | null = null;
+  let columnName = String(column);
   let arelColumn: any;
   if (column instanceof Nodes.SqlLiteral) {
     arelColumn = column;
   } else {
+    const dotMatch = columnName.match(/^((?:\w+\.)?\w+)\.(\w+)$/);
+    columnTable = this.predicateBuilder.table;
+    if (dotMatch) {
+      columnName = dotMatch[2];
+      columnTable = columnTable.associatedTable(
+        dotMatch[1],
+        (name) => lookupTableKlassFromJoinDependencies.call(this, name) as TableMetadata["klass"],
+      );
+    }
+    if (!isSchemaCold(columnTable, columnName)) columnTable = null;
     arelColumn = orderColumn.call(this, String(column));
 
     if (!(arelColumn instanceof Nodes.SqlLiteral)) {
@@ -461,15 +476,38 @@ function inOrderOf<R extends QueryMethodsHost>(
     if (values.length === 0) return (noneBang<R>).call(this.spawn());
   }
 
+  const deferred = <T extends object>(build: (values: unknown[]) => T): T =>
+    columnTable == null
+      ? build(values)
+      : deferUntilSchemaLoads(columnTable, columnName, given, (given) =>
+          build(
+            arelColumn instanceof Nodes.SqlLiteral
+              ? given
+              : castValuesForInOrderOf.call(this, given, arelColumn.typeCaster),
+          ),
+        );
+
   let scope = (orderBang<R>).call(
     this.spawn(),
-    buildCaseForValuePosition.call(this, arelColumn, values, { filter }),
+    deferred((values) =>
+      values.length === 0
+        ? new Nodes.Ascending(Arel.sql("NULL"))
+        : buildCaseForValuePosition.call(this, arelColumn, values, { filter }),
+    ),
   );
 
   if (filter) {
-    const whereClause: Nodes.Node = values.includes(null)
-      ? (arelColumn.in(values.filter((v) => v !== null)) as Nodes.Node).or(arelColumn.eq(null))
-      : arelColumn.in(values);
+    const whereClause: Nodes.Node = deferred((values) =>
+      values.includes(null)
+        ? (arelColumn.in(values.filter((v) => v !== null)) as Nodes.Node).or(arelColumn.eq(null))
+        : arelColumn.in(values),
+    );
+
+    scope = (whereBang<R>).call(scope, whereClause);
+  } else if (columnTable != null) {
+    const whereClause: Nodes.Node = deferred((values) =>
+      values.length === 0 ? arelColumn.in([]) : arelColumn.notIn([]),
+    );
 
     scope = (whereBang<R>).call(scope, whereClause);
   }
@@ -1870,6 +1908,7 @@ export function arelColumn(
   const from = fromClause?.name || fromClause?.value;
 
   const dotMatch = name.match(/^(?<table>(?:\w+\.)?\w+)\.(?<column>\w+)$/);
+  let columnWithTable: Arel.Attribute | Nodes.SqlLiteral | undefined;
   return deferUntilSchemaLoads(this.predicateBuilder.table, name, field, (field) => {
     if (
       Object.hasOwn(modelClass.columnsHash(), name) &&
@@ -1879,7 +1918,11 @@ export function arelColumn(
       return table.get(name);
     }
     if (dotMatch) {
-      return arelColumnWithTable.call(this, dotMatch.groups!.table, dotMatch.groups!.column);
+      return (columnWithTable ??= arelColumnWithTable.call(
+        this,
+        dotMatch.groups!.table,
+        dotMatch.groups!.column,
+      ));
     }
     if (fallback) return fallback(name);
     if (Arel.arelNode(field)) return field;
