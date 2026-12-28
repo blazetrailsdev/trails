@@ -66,7 +66,6 @@ function makeAmbientDbConfig(overrides: Record<string, unknown> = {}): HashConfi
   return new HashConfig(config.envName, config.name, {
     ...config.configurationHash,
     checkoutTimeout: 0.2,
-    reapingFrequency: null,
     ...overrides,
   });
 }
@@ -100,7 +99,7 @@ async function createPosts(pool: ConnectionPool): Promise<void> {
 }
 
 function makePool(size: number = 5): ConnectionPool {
-  return makeAmbientPool({ pool: size });
+  return makeAmbientPool({ maxConnections: size });
 }
 
 function newThread<R>(block: () => R): Thread<R> {
@@ -313,25 +312,25 @@ it("idle timeout configuration", async () => {
   let pool = makePool();
   await pool.disconnectBang();
 
-  pool = makeAmbientPool({ idleTimeout: 0.02 });
+  pool = makeAmbientPool({ idleTimeout: "200" });
   const idleConn = await pool.checkout();
   pool.checkin(idleConn);
 
   (idleConn as unknown as { _idleSince: number })._idleSince =
-    Process.clockGettime(Process.CLOCK_MONOTONIC) - 0.01;
+    Process.clockGettime(Process.CLOCK_MONOTONIC) - 199;
 
   await pool.flush();
   expect(pool.connections.length).toBe(1);
 
   (idleConn as unknown as { _idleSince: number })._idleSince =
-    Process.clockGettime(Process.CLOCK_MONOTONIC) - 0.03;
+    Process.clockGettime(Process.CLOCK_MONOTONIC) - 201;
 
   await pool.flush();
   expect(pool.connections.length).toBe(0);
 });
 
 it("disable flush", async () => {
-  const pool = makeAmbientPool({ idleTimeout: null });
+  const pool = makeAmbientPool({ idleTimeout: -5 });
   const conn = await pool.checkout();
   pool.checkin(conn);
   await pool.flush();
@@ -594,8 +593,8 @@ it("connection notification is called", async () => {
     expect(payloads[0].shard).toBe("default");
     expect(payloads[0].role).toBe("writing");
   } finally {
-    Notifications.unsubscribe(sub);
     await ConnectionTestModel.removeConnection();
+    Notifications.unsubscribe(sub);
   }
 });
 
@@ -613,8 +612,8 @@ it("connection notification is called for shard", async () => {
     expect(payloads[0].shard).toBe("default");
     expect(payloads[0].role).toBe("writing");
   } finally {
-    Notifications.unsubscribe(sub);
     await ConnectionTestModel.removeConnection();
+    Notifications.unsubscribe(sub);
   }
 });
 
@@ -818,8 +817,7 @@ it("clear reloadable connections creates new connections for waiting threads if 
 });
 
 it("connection pool stat", async () => {
-  const pool = makeAmbientPool({ pool: 1 });
-  try {
+  await withSingleConnectionPool({}, async (pool) => {
     await pool.withConnection(async () => {
       const stats = pool.stat();
       expect(stats).toEqual({
@@ -861,9 +859,7 @@ it("connection pool stat", async () => {
       waiting: 0,
       checkoutTimeout: 0.2,
     });
-  } finally {
-    await pool.disconnectBang();
-  }
+  });
 });
 
 it("public connections access threadsafe", async () => {
