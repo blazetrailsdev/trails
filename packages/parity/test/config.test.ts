@@ -199,11 +199,11 @@ describe("package sources and marks", () => {
 const HELD: Record<string, [Iterable<string>, string]> = {
   inlinedFromBucket: [
     INLINED_FROM_PACKAGES,
-    "arel csshttprequest diagram discard ember-cli-trails ember-cli-trails-assets flipper html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin",
+    "arel csshttprequest diagram discard ember-cli-trails ember-cli-trails-assets flipper html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-openid-connect rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin",
   ],
   testGates: [
     GATE_ENFORCED_PACKAGES,
-    "activerecord diagram discard ember-cli-trails ember-cli-trails-assets html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin",
+    "activerecord diagram discard ember-cli-trails ember-cli-trails-assets html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-openid-connect redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin",
   ],
   armThrow: [
     ARM_THROW,
@@ -215,7 +215,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      ember-cli-trails-assets flipper globalid hashie html-page i18n inertia kaminari kredis
      letter-opener letter-opener-web lines lograge logstash-event mysql2 oauth2 omniauth
      omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab
-     omniauth-google-oauth2 omniauth-oauth2 omniauth-openid omniauth-rails-csrf-protection
+     omniauth-google-oauth2 omniauth-oauth2 omniauth-openid omniauth-openid-connect omniauth-rails-csrf-protection
      paper-trail pg pundit rack rack-attack rack-contrib rack-openid rack-session rack-test
      rack-timeout redis redis-client responders rotp sanitize snaky-hash sqlite3
      state-machines state-machines-activemodel state-machines-activerecord
@@ -229,7 +229,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      diagram did-you-mean discard ember-cli-trails ember-cli-trails-assets et-orbi flipper
      fugit globalid html-page inertia kaminari kredis listen marcel mini-magick
      omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab
-     omniauth-google-oauth2 raabro rack rack-contrib rails-dom-testing redis-client
+     omniauth-google-oauth2 omniauth-openid-connect raabro rack rack-contrib rails-dom-testing redis-client
      state-machines state-machines-activemodel state-machines-activerecord
      state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin
      trailties useragent zeitwerk`,
@@ -244,7 +244,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      fugit globalid hashie html-page i18n inertia kaminari kredis letter-opener
      letter-opener-web lines listen lograge logstash-event marcel mini-magick oauth2
      omniauth omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github
-     omniauth-gitlab omniauth-google-oauth2 omniauth-oauth2 omniauth-openid
+     omniauth-gitlab omniauth-google-oauth2 omniauth-oauth2 omniauth-openid omniauth-openid-connect
      omniauth-rails-csrf-protection paper-trail pg pundit raabro rack rack-attack
      rack-cache rack-contrib rack-openid rack-session rack-test rack-timeout rackup
      rails-dom-testing redis redis-client responders rotp ruby-compat sanitize snaky-hash
@@ -261,7 +261,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      ember-cli-trails-assets flipper hashie html-page i18n inertia kaminari kredis
      letter-opener letter-opener-web lines lograge logstash-event oauth2 omniauth
      omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab
-     omniauth-google-oauth2 omniauth-oauth2 omniauth-openid omniauth-rails-csrf-protection
+     omniauth-google-oauth2 omniauth-oauth2 omniauth-openid omniauth-openid-connect omniauth-rails-csrf-protection
      paper-trail pundit rack rack-attack rack-contrib rack-openid rack-test rack-timeout
      redis redis-client responders rotp sanitize snaky-hash state-machines
      state-machines-activemodel state-machines-activerecord state-machines-audit-trail

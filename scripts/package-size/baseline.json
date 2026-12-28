@@ -123,8 +123,8 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 2906805,
-      "reason": "Drift already on main (2903786 at dfe898c189); Kernel#rand's Range arm, BigDecimal#to_r, Complex#to_r, #- and #* add about 3KB (trails#11973). Measured as the chunks that load with the entry under --splitting"
+      "value": 2906002,
+      "reason": "Hash#to_query escapes with CGI.escape, as Rails does, which adds about 2KB; the other 27KB was on main already (trails#11974). Measured as the chunks that load with the entry under --splitting; modules loaded on demand by import() (libxml2, nokogiri, rack, msgpack) no longer count"
     },
     "gzip": {
       "value": 803910,

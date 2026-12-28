@@ -2315,6 +2315,128 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "omniauth_openid_connect",
+    origin: {
+      type: "git",
+      url: "https://github.com/omniauth/omniauth_openid_connect.git",
+      ref: "v0.8.2",
+    },
+    packages: [
+      {
+        name: "omniauth-openid-connect",
+        gem: "omniauth_openid_connect",
+        libPath: "lib/omniauth",
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "openid_connect",
+    origin: {
+      type: "git",
+      url: "https://github.com/nov/openid_connect.git",
+      ref: "v2.5.0",
+    },
+    packages: [
+      {
+        name: "openid-connect",
+        gem: "openid_connect",
+        libPath: "lib",
+        testPath: "spec",
+        compareApi: false,
+        apiExcludedReason:
+          "not ported: npm oauth4webapi and the adapter in packages/omniauth-openid-connect stand in for it (RFC 0452-omniauth-openid-connect-via-npm § 3), so no TS tree maps onto it.",
+        compareTests: false,
+        testsExcludedReason:
+          "not ported: the adapter's own .trails.test.ts files cover what the strategy calls (RFC 0452-omniauth-openid-connect-via-npm § 4).",
+      },
+    ],
+  },
+  {
+    name: "json-jwt",
+    origin: {
+      type: "git",
+      url: "https://github.com/nov/json-jwt.git",
+      ref: "v1.17.2",
+    },
+    packages: [
+      {
+        name: "json-jwt",
+        libPath: "lib",
+        testPath: "spec",
+        compareApi: false,
+        apiExcludedReason:
+          "not ported: @blazetrails/jwt and the adapter in packages/omniauth-openid-connect stand in for it (RFC 0452-omniauth-openid-connect-via-npm § 3), so no TS tree maps onto it.",
+        compareTests: false,
+        testsExcludedReason:
+          "not ported: the adapter's own .trails.test.ts files cover what the strategy calls (RFC 0452-omniauth-openid-connect-via-npm § 4).",
+      },
+    ],
+  },
+  {
+    name: "rack-oauth2",
+    origin: {
+      type: "git",
+      url: "https://github.com/nov/rack-oauth2.git",
+      ref: "v2.3.0",
+    },
+    packages: [
+      {
+        name: "rack-oauth2",
+        libPath: "lib",
+        testPath: "spec",
+        compareApi: false,
+        apiExcludedReason:
+          "not ported: npm oauth4webapi and the adapter in packages/omniauth-openid-connect stand in for it (RFC 0452-omniauth-openid-connect-via-npm § 3), so no TS tree maps onto it.",
+        compareTests: false,
+        testsExcludedReason:
+          "not ported: the adapter's own .trails.test.ts files cover what the strategy calls (RFC 0452-omniauth-openid-connect-via-npm § 4).",
+      },
+    ],
+  },
+  {
+    name: "swd",
+    origin: {
+      type: "git",
+      url: "https://github.com/nov/swd.git",
+      ref: "v2.0.3",
+    },
+    packages: [
+      {
+        name: "swd",
+        libPath: "lib",
+        testPath: "spec",
+        compareApi: false,
+        apiExcludedReason:
+          "not ported: the adapter in packages/omniauth-openid-connect stands in for it (RFC 0452-omniauth-openid-connect-via-npm § 3), so no TS tree maps onto it.",
+        compareTests: false,
+        testsExcludedReason:
+          "not ported: the adapter's own .trails.test.ts files cover what the strategy calls (RFC 0452-omniauth-openid-connect-via-npm § 4).",
+      },
+    ],
+  },
+  {
+    name: "webfinger",
+    origin: {
+      type: "git",
+      url: "https://github.com/nov/webfinger.git",
+      ref: "v2.1.3",
+    },
+    packages: [
+      {
+        name: "webfinger",
+        libPath: "lib",
+        testPath: "spec",
+        compareApi: false,
+        apiExcludedReason:
+          "not ported: the adapter in packages/omniauth-openid-connect stands in for it (RFC 0452-omniauth-openid-connect-via-npm § 3), so no TS tree maps onto it.",
+        compareTests: false,
+        testsExcludedReason:
+          "not ported: the adapter's own .trails.test.ts files cover what the strategy calls (RFC 0452-omniauth-openid-connect-via-npm § 4).",
+      },
+    ],
+  },
+  {
     name: "rack-openid",
     origin: {
       type: "git",

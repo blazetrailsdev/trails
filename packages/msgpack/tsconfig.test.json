@@ -3,12 +3,17 @@
   "compilerOptions": {
     "outDir": "dist-test",
     "rootDir": ".",
-    "lib": ["ES2022", "DOM", "ESNext.Iterator", "ESNext.Temporal"]
+    "lib": ["ES2022", "DOM", "ESNext.Iterator", "ESNext.Temporal"],
+    "types": ["node"]
   },
-  "include": ["test"],
+  "include": ["test", "parity"],
+  "exclude": ["parity/assertion-receipts.ts"],
   "references": [
     {
       "path": "./tsconfig.json"
+    },
+    {
+      "path": "../activesupport"
     }
   ]
 }

@@ -1732,6 +1732,48 @@
       "rack/openid.ts::OpenID": "Rack::OpenID"
     }
   },
+  "omniauth-openid-connect": {
+    "rows": 5,
+    "excluded": [
+      "attr-required.ts::AttrMissing",
+      "json-jwt/jwk.ts::JWK",
+      "json-jwt/jwk.ts::KidNotFound",
+      "json-jwt/jwk.ts::Set",
+      "json-jwt/jwk.ts::UnknownAlgorithm",
+      "json-jwt/jwt.ts::Exception",
+      "json-jwt/jwt.ts::InvalidFormat",
+      "json-jwt/jwt.ts::JsonJWT",
+      "json-jwt/jwt.ts::UnexpectedAlgorithm",
+      "json-jwt/jwt.ts::VerificationFailed",
+      "openid-connect/access-token.ts::AccessToken",
+      "openid-connect/client.ts::Client",
+      "openid-connect/config.ts::Config",
+      "openid-connect/config.ts::ConfigResponse",
+      "openid-connect/exception.ts::BadRequest",
+      "openid-connect/exception.ts::DiscoveryFailed",
+      "openid-connect/exception.ts::Exception",
+      "openid-connect/exception.ts::Forbidden",
+      "openid-connect/exception.ts::HttpError",
+      "openid-connect/exception.ts::Unauthorized",
+      "openid-connect/id-token.ts::ExpiredToken",
+      "openid-connect/id-token.ts::IdToken",
+      "openid-connect/id-token.ts::InvalidAudience",
+      "openid-connect/id-token.ts::InvalidIssuer",
+      "openid-connect/id-token.ts::InvalidNonce",
+      "openid-connect/id-token.ts::InvalidToken",
+      "openid-connect/provider.ts::Provider",
+      "openid-connect/user-info.ts::UserInfo",
+      "rack-oauth2/client.ts::Client",
+      "rack-oauth2/client.ts::ClientError"
+    ],
+    "unwalked": [],
+    "residue": {
+      "omniauth/openid-connect/errors.ts::Error": "OmniAuth::OpenIDConnect::Error",
+      "omniauth/openid-connect/errors.ts::MissingCodeError": "OmniAuth::OpenIDConnect::MissingCodeError",
+      "omniauth/openid-connect/errors.ts::MissingIdTokenError": "OmniAuth::OpenIDConnect::MissingIdTokenError",
+      "omniauth/strategies/openid-connect.ts::CallbackError": "OmniAuth::Strategies::OpenIDConnect::CallbackError"
+    }
+  },
   "omniauth-rails-csrf-protection": { "rows": 2, "excluded": [], "unwalked": [], "residue": {} },
   "orm-adapter": {
     "rows": 4,
