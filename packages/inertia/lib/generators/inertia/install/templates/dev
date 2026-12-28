@@ -18,7 +18,7 @@ fi
 exec node --input-type=module --eval 'import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-process.env.PORT ??= "3000";
+const windows = process.platform === "win32";
 
 const children = readFileSync("Procfile.dev", "utf8")
   .split("\n")
@@ -27,6 +27,7 @@ const children = readFileSync("Procfile.dev", "utf8")
   .map(([, name, command]) => {
     const child = spawn(command, {
       shell: true,
+      detached: !windows,
       stdio: ["inherit", "pipe", "pipe"],
     });
     const prefix = (chunk) => chunk.toString().replace(/^(?=.)/gm, `${name} | `);
@@ -41,10 +42,22 @@ let stopping = false;
 function stop(code) {
   if (stopping) return;
   stopping = true;
-  for (const child of children) if (child.exitCode === null) child.kill("SIGTERM");
+  killChildren("SIGTERM");
+  setTimeout(() => killChildren("SIGKILL"), 5000).unref();
   process.exitCode = code;
 }
 
-process.on("SIGINT", () => stop(0));
-process.on("SIGTERM", () => stop(0));
+// Each command runs in its own process group, so stopping it stops what its shell started.
+function killChildren(signal) {
+  for (const child of children) {
+    try {
+      if (windows) child.kill(signal);
+      else process.kill(-child.pid, signal);
+    } catch (error) {
+      if (error.code !== "ESRCH") throw error;
+    }
+  }
+}
+
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => stop(0));
 ' -- "$@"
