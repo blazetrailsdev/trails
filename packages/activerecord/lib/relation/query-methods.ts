@@ -233,7 +233,10 @@ export interface QueryMethodsHost {
   skipQueryCacheValue: boolean | null;
   /** @internal */
   _none: boolean;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _pendingNone: readonly PendingNone[];
   /** @internal */
   _async?: boolean;
@@ -972,12 +975,14 @@ function or<R extends QueryMethodsHost>(this: R, other: R): R {
 function orBang<R extends QueryMethodsHost>(this: R, other: R): R {
   assertRelationForCombining(other, "or");
   assertStructurallyCompatible(this, other, "or");
-  const [left, right] = [this, other].map(({ _pendingNone, whereClause }) => {
-    const node = _pendingNone.length === 0 ? null : whereUnlessNone(_pendingNone, whereClause);
-    return node === null ? whereClause : new WhereClause([node as Nodes.Node]);
-  });
-  this.whereClause = left.or(right);
   const [pending, others] = [this._pendingNone, other._pendingNone];
+  if (pending.length > 0) this.whereClause = whereUnlessNone(pending, this.whereClause);
+  if (others.length > 0) {
+    const { whereClause } = other;
+    other = other.clone();
+    other.whereClause = whereUnlessNone(others, whereClause);
+  }
+  this.whereClause = this.whereClause.or(other.whereClause);
   this._pendingNone =
     pending.length === 0 || others.length === 0
       ? []
@@ -2210,8 +2215,8 @@ export function buildArel(this: QueryMethodsHost, aliases?: AliasTracker): any {
 
   buildJoins.call(this, arel.joinSources(), aliases);
 
-  const where = whereUnlessNone(this._pendingNone, this.whereClause);
-  if (where !== null) arel.where(where);
+  const whereClause = whereUnlessNone(this._pendingNone, this.whereClause);
+  if (!whereClause.isEmpty()) arel.where(whereClause.ast);
   if (!this.havingClause.isEmpty()) arel.having(this.havingClause.ast);
 
   if (this.limitValue !== null) arel.take(buildCastValue("LIMIT", this.limitValue));

@@ -87,7 +87,6 @@ export class DeferredIdsNotIn extends Nodes.NotIn {
 const awaitingSchema = new WeakMap<object, typeof Base>();
 const coldModels = new Set<typeof Base>();
 
-/** @noRailsEquivalent PERMANENT */
 export interface PendingNone {
   table: TableMetadata;
   columnName: string;
@@ -97,20 +96,23 @@ export interface PendingNone {
 /** @noRailsEquivalent PERMANENT */
 export function whereUnlessNone(
   pendingNone: readonly PendingNone[],
-  clause: WhereClause,
-): ArelNode | null {
+  whereClause: WhereClause,
+): WhereClause {
   const isCold = ({ table, columnName }: PendingNone) => isSchemaCold(table, columnName);
-  if (pendingNone.some((pending) => !isCold(pending) && pending.isNone())) return sql("1=0");
-  const conditions = clause.isEmpty() ? null : clause.ast;
+  if (pendingNone.some((pending) => !isCold(pending) && pending.isNone())) {
+    return new WhereClause([sql("1=0")]);
+  }
   const cold = pendingNone.filter(isCold);
-  if (cold.length === 0) return conditions;
-  return cold.reduce<ArelNode>(
+  if (cold.length === 0) return whereClause;
+  const conditions: ArelNode = whereClause.isEmpty() ? sql("1=1") : whereClause.ast;
+  const node = cold.reduce<ArelNode>(
     (node, pending) =>
       deferUntilSchemaLoads<null, ArelNode>(pending.table, pending.columnName, null, () =>
         !isCold(pending) && pending.isNone() ? sql("1=0") : node,
       ),
-    conditions ?? sql("1=1"),
+    conditions,
   );
+  return new WhereClause([node as Nodes.Node]);
 }
 
 /** @noRailsEquivalent PERMANENT */
