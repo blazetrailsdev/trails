@@ -62,14 +62,15 @@ counterpart for:
   `load_async` (`relation.rb:1166-1183`) answers the relation, and a caller
   reads `scheduled?` or chains on it at once, so `loadAsync` answers the
   relation and not a promise, and `FutureResult` stays thenable. Six things
-  follow, all permanent by the operator's ruling (2026-12-28):
+  follow. All but the second are permanent by the operator's ruling (2026-12-28):
   - Where Rails writes `return load if !c.async_enabled?`, trails starts the
     load inside `c.lock.synchronize`, which queues it ahead of the enclosing
     transaction's COMMIT or ROLLBACK, and does not await it.
   - `loaded?` can be false when that arm returns. `_loaded` is set inside the
     locked block, so while another flow holds the adapter lock the relation
     reads as not loaded until its turn comes. Rails' in-line `load` leaves
-    `loaded?` true.
+    `loaded?` true. This one is not ruled on, and converges in
+    `load-async-leaves-loaded-false-while-the-adapter-lock-is-held`.
   - A failed load does not raise from `loadAsync`, as it does in Rails. A reader
     that arrives while the load is in flight gets the error. Once the load has
     failed, the error is dropped and the relation is unloaded, so the next
@@ -228,11 +229,12 @@ adapter, may sit behind a synchronous lease. `arel`, `toSql`, the sanitizers,
 so three seams are permanent by the operator's ruling (2026-12-28):
 
 - `ConnectionPool#withConnectionSync` (`abstract/connection-pool.ts`), the
-  synchronous `with_connection`.
-  Two of its arms have no Rails counterpart:
+  synchronous `with_connection`. Two of its arms have no Rails counterpart:
   - On a full pool it borrows a connection another flow has checked out, if that
     one has no open transaction. Rails never hands out a connection in use, but
     it can wait for one. The block of a borrowed connection must not go async.
+    The borrow is not ruled on, and converges in
+    `with-connection-sync-borrows-a-connection-in-use`.
   - When an async checkout is in flight on the same lease (`lease.connection` is
     a promise), the block gets a connection of its own, checked in after it.
 - `#acquireConnectionSync`, the checkout behind it. It cannot wait for `reap` or

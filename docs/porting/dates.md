@@ -10,7 +10,11 @@ trails that value is `Temporal.PlainDate`, the platform's own calendar date.
   other builders of `@blazetrails/date`'s `Date` answer a `Temporal.PlainDate`,
   and so do `Date#toDate`, `DateTime#toDate`, `Time#toDate`,
   `TimeWithZone#toDate` and `String#to_date`'s port. ActiveSupport's Date core
-  extensions take one as their receiver.
+  extensions take one as their receiver, and are also installed on the port's
+  `Date`.
+- `Date.current`, `Date.yesterday` and `Date.tomorrow` are an exception that is
+  not ruled on: they still answer the port's own `Date`. They converge in
+  `date-current-answers-the-plain-date-value`.
 - `new Date(...)` is the port's calendar arithmetic, with `jd`, `cweek` and the
   reform date. `toDate()` turns it into the value.
 - `DateTime` is not affected: `DateTime.parse` and its siblings answer a
@@ -25,7 +29,7 @@ years end at -271821 and 275760. So trails differs from Ruby in two ways
 
 - **No value.** A year outside that range, or a day only the Julian calendar has
   (1500-02-29), raises `DateError` ("invalid date"). Ruby builds both.
-- **Another absolute day.** Any other day before the reform of 1582 keeps the
+- **Another absolute day.** Almost any other day before the reform of 1582 keeps the
   year, month and day Ruby spells, but those name a different absolute day in
   ISO 8601. Its weekday and ISO week differ from Ruby's, and so do its msgpack
   bytes, which hold the Julian day number.
@@ -33,5 +37,5 @@ years end at -271821 and 275760. So trails differs from Ruby in two ways
 Answering the port's own `Date` was considered and rejected: from some builders
 only, it leaves two `::Date` values side by side, and from all of them it changes
 the receiver of every Date core extension. Ruled by the operator on 2026-12-28.
-The receipts at these sites are `PERMANENT`, and there is no story to change what
-a builder or a `to_date` answers.
+The receipts at these sites are `PERMANENT`, and no story changes what a builder or
+a `to_date` answers.
