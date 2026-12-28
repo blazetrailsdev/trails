@@ -206,6 +206,17 @@ query-cache key (`computeCacheKey`). Rails' `to_sql`'s two arms are the
 `eager_loading?` arm through `apply_join_dependency` and the other through
 `model.with_connection { |conn| conn.unprepared_statement { conn.to_sql(arel) } }`.
 
+The operator ruled on 2026-12-28 that `loadAsync` stays synchronous and
+`FutureResult` stays thenable. The alternative was an `async` `loadAsync`, whose
+disabled arm is Rails' `return load`. It changes the return type at about 40 call
+sites, and it does not remove the in-flight handle: `load` on a scheduled
+relation clears `_futureResult` before its first await, so without the handle a
+second concurrent `load` returns before the records are set.
+
+The shared load on a collection association was ratified the same day. Removing
+it fails five trails tests on concurrent loads and on a replace that lands during
+a load.
+
 ## Schema reflection peeks at a warm cache
 
 The alternatives each lose more than they buy:
@@ -225,6 +236,13 @@ the guard at `railtie.rb:172`
 trails' boot-time warm ignores the `eager_load` / `check_schema_cache_dump_version`
 arms because in trails first touch IS a cold `new` in every env.
 
+This section once refused to ratify the synchronous lease behind a peek, and the
+receipts on `withConnectionSync` and `acquireConnectionSync` waited for the
+callers to go async. The operator ruled on 2026-12-28 that the leases stay,
+because `arel`, `toSql`, the sanitizers and `loadAsync` keep their synchronous
+signatures. The monitor in `SchemaReflection#cache` and the late unique-index
+check in `in_batches` were ratified the same day.
+
 ## The adapter lock defaults to a monitor, not `NullLock`
 
 The alternatives were tried:
@@ -242,7 +260,8 @@ The alternatives were tried:
   transaction, a sticky lease, a pinned connection), because nothing fires when
   a promise is created. Those siblings still share one adapter, so the lock
   stays a monitor. The design and its measurements are in
-  [docs/infrastructure/per-flow-connection-lease.md](infrastructure/per-flow-connection-lease.md).
+  [docs/infrastructure/per-flow-connection-lease.md](infrastructure/per-flow-connection-lease.md),
+  which the operator accepted on 2026-12-28.
 
 ## `inherited` is deferred to own-property memo guards
 
@@ -613,6 +632,8 @@ When the operator ratified each rule of the root CLAUDE.md, and the PR where the
   - Native first (RFC 0194): 2026-10-19.
   - An optional positional before trailing options or a block: 2026-10-20.
   - A Ruby Symbol in a data position is `Symbol.for("name")`: 2026-12-27 (trails#11959, RFC 0466).
+- **Workflow**:
+  - The tooling and site trees stay out of `no-freeform-comments`: 2026-12-28.
 - **A Ruby module is a JS object or a JS class**:
   - A Ruby module is a JS object or a JS class: 2026-10-22.
   - A reopenable module: 2026-12-04.
@@ -628,8 +649,11 @@ When the operator ratified each rule of the root CLAUDE.md, and the PR where the
 - **Every promise has an owner; async `initialize` is an awaited `static new` (RFC 0234)**:
   - An `initialize` async on only some engines answers `T | Promise<T>`: 2026-11-22.
   - The section as a whole and its `parity:promises` gate: 2026-11-12 (RFC 0234).
+- **A block that may return a promise is checked inline (`instanceof Promise`)**: 2026-12-28.
 - **Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)**: trails#8750.
+  - A route constraint named after a private `Request` method is kept: 2026-12-28.
 - **A String has no encoding tag either**: 2026-10-21.
+- **A Ruby `::Date` value is a `Temporal.PlainDate` (`Date.parse`, `Date.today`, `to_date`)**: 2026-12-28.
 - **Runtime facts Node does not expose**:
   - Cumulative GC time: 2026-12-01.
   - A regex match timeout: 2026-12-04.

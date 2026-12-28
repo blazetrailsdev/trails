@@ -6,6 +6,7 @@
  *   `Temporal.Instant` for them. The default reference is `Time.current`.
  */
 
+import { rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { Date as RubyDate, DateTime as RubyDateTime, Time as RubyTime } from "@blazetrails/date";
 import { cmp, equals as cmpEquals } from "@blazetrails/ruby-compat/comparable";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
@@ -538,9 +539,9 @@ export class Duration {
 
   static build(value: unknown): Duration {
     if (typeof value !== "number" && !(value instanceof Number)) {
-      const typeName =
-        value === null ? "NilClass" : typeof value === "string" ? "String" : String(typeof value);
-      throw new TypeError(`can't build an ActiveSupport::Duration from a ${typeName}`);
+      throw new TypeError(
+        `can't build an ${rbModName(this)} from a ${rbModName(rbObjClass(value))}`,
+      );
     }
 
     const parts: Partial<DurationParts> = {};

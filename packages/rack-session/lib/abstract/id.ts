@@ -3,6 +3,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { getCrypto } from "@blazetrails/ruby-compat/crypto-adapter";
 import { kernelRand } from "@blazetrails/ruby-compat/kernel-rand";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { verbose } from "@blazetrails/ruby-compat/verbose";
 import {
@@ -594,7 +595,7 @@ export class Persisted {
   ):
     [unknown, Record<string, unknown> | null] | Promise<[unknown, Record<string, unknown> | null]> {
     // @nie disposition=keep-as-strategy-hook rails=rack-session/lib/rack/session/abstract/id.rb:440 cluster=rack-session
-    throw new Error("#find_session not implemented.");
+    throw new RuntimeError("#find_session not implemented.");
   }
 
   /** @internal */
@@ -605,7 +606,7 @@ export class Persisted {
     _options: Record<string, unknown>,
   ): Promise<unknown> {
     // @nie disposition=keep-as-strategy-hook rails=rack-session/lib/rack/session/abstract/id.rb:448 cluster=rack-session
-    throw new Error("#write_session not implemented.");
+    throw new RuntimeError("#write_session not implemented.");
   }
 
   /** @internal */
@@ -615,7 +616,7 @@ export class Persisted {
     _options: Record<string, unknown>,
   ): Promise<unknown> {
     // @nie disposition=keep-as-strategy-hook rails=rack-session/lib/rack/session/abstract/id.rb:455 cluster=rack-session
-    throw new Error("#delete_session not implemented");
+    throw new RuntimeError("#delete_session not implemented");
   }
 }
 

@@ -17,8 +17,7 @@
  * whole Ruby manifest, last. CI's full job stays the backstop.
  *
  * Each run records, per unit, whether it passed and the objects of every input
- * it read. A later run skips a unit whose pass still holds, and the pre-push
- * hook reads the same entries (`pre-push.ts`). A change no gate can see
+ * it read. A later run skips a unit whose pass still holds. A change no gate can see
  * (`inert.ts`) runs no unit, and the objects are those of the tree without it.
  *
  * Off CI a stale `dist` is built once, before any unit starts. The whole output
@@ -64,8 +63,6 @@ import { SOURCES, VENDOR_DIR } from "./vendored.js";
 
 export const description =
   "run the comparison gate stack scoped to each changed package (--full, --force, --jobs=<n>)";
-
-export { ROOT_DIR };
 
 export const SHARED_PACKAGES = ["ruby-compat", "activesupport"];
 
@@ -235,7 +232,7 @@ function rubyCompatChecks(): Step[][] {
 /**
  * The gates that read the whole repo whatever the package run once, before the
  * units, and the count gates once beside them. A failure of one counts against
- * the first unit that runs, so the pre-push hook stops on it.
+ * the first unit that runs, so the next run does not skip that unit.
  */
 export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Set()): Schedule {
   const out: Schedule = { first: [], units: [], last: [] };
@@ -329,8 +326,6 @@ function git(...args: string[]): string {
 }
 
 export interface UnitResult {
-  /** The `packages/<dir>` (or `examples/<app>`) folders the unit compares. */
-  dirs: string[];
   /** The object id of each input the run read, "" where the tree had none. */
   inputs: Record<string, string>;
   passed: boolean;
@@ -338,8 +333,6 @@ export interface UnitResult {
 
 export interface Result {
   units: Record<string, UnitResult>;
-  /** The steps of the last run that belong to no unit and failed. */
-  failed: string[];
 }
 
 const GLOBAL_INPUTS = [
@@ -362,7 +355,7 @@ const GLOBAL_INPUTS = [
 ];
 
 /** The folder that holds `unit`'s source root. */
-export function unitFolder(unit: string): string | undefined {
+function unitFolder(unit: string): string | undefined {
   const tsRoot = parityConfig.packages.find((u) => u.name === unit)?.tsRoot;
   return tsRoot === undefined ? undefined : FOLDER_RE.exec(tsRoot)?.[0];
 }
@@ -465,11 +458,11 @@ export function objectsAt(tree: string, files: string[]): Record<string, string>
   return out;
 }
 
-export function readResult(): Result {
+function readResult(): Result {
   const file = resultFile();
-  if (!existsSync(file)) return { units: {}, failed: [] };
+  if (!existsSync(file)) return { units: {} };
   const parsed = JSON.parse(readFileSync(file, "utf8")) as Partial<Result>;
-  return { units: parsed.units ?? {}, failed: parsed.failed ?? [] };
+  return { units: parsed.units ?? {} };
 }
 
 /** Per worktree, since it sits in the worktree's own git directory. */
@@ -494,7 +487,7 @@ function workingTree(): string {
   }
 }
 
-export function enrolledPackages(): Set<string> {
+function enrolledPackages(): Set<string> {
   return new Set(Object.keys(libPathsFromConfig(parityConfig, ROOT_DIR)));
 }
 
@@ -587,7 +580,6 @@ export async function main(argv: string[]): Promise<number> {
     );
   }
   const failures: UnitFailures[] = [];
-  const unowned: string[] = [];
   if (p.shared.length > 0 && !full) {
     const shared = p.shared.join(", ");
     console.error(
@@ -596,7 +588,6 @@ export async function main(argv: string[]): Promise<number> {
         "pnpm parity:api compare, and the CI checks a ruby-compat change can red.",
     );
     if (p.run.length === 0) return 1;
-    unowned.push(`${shared} (needs --full)`);
     const rows = ["other packages call into it, and a scoped run cannot see them"];
     const rerun = "pnpm parity:changed --full";
     failures.push({
@@ -678,7 +669,6 @@ export async function main(argv: string[]): Promise<number> {
   if (atOnce === 1) for (const step of held) emit(outputOf(step));
   for (const step of failedSteps) {
     if (step.unit !== undefined) unitFailed.add(step.unit);
-    else unowned.push(step.label);
   }
   failures.push(...failuresOf(failedSteps, (step) => outputOf(step).toString("utf8")));
   for (const unit of units.filter((u) => !unitFailed.has(u))) {
@@ -686,14 +676,11 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   for (const [unit, objects] of inputs) {
-    const folder = unitFolder(unit);
     result.units[unit] = {
-      dirs: folder === undefined ? [] : [folder],
       inputs: objects,
       passed: !unitFailed.has(unit),
     };
   }
-  result.failed = unowned;
   writeFileSync(resultFile(), JSON.stringify(result));
 
   if (failures.length > 0) {

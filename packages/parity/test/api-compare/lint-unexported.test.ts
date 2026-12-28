@@ -1,4 +1,18 @@
-import { describe, expect, it } from "vitest";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { afterAll, describe, expect, it, vi } from "vitest";
+
+const root = vi.hoisted(() => ({ dir: "" }));
+vi.mock("../../lib/api-compare/config.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/api-compare/config.js")>()),
+  get OUTPUT_DIR() {
+    return root.dir;
+  },
+  packageDirPath: () => root.dir,
+  packageSrcDir: () => path.join(root.dir, "lib"),
+}));
+
 import {
   entryFiles,
   isSeated,
@@ -6,6 +20,7 @@ import {
   parseExports,
   reachedNames,
   reachedThroughHost,
+  unexported,
 } from "../../lib/api-compare/lint-unexported.js";
 
 const sources = new Map<string, string>([
@@ -28,6 +43,8 @@ const sources = new Map<string, string>([
   ],
   ["nodes/not.ts", 'export class Not {}\nconstSet(Nodes, "Not", Not);'],
 ]);
+
+afterAll(() => fs.rmSync(root.dir, { recursive: true, force: true }));
 
 describe("parity:api:exports", () => {
   it("follows named, star and re-exported-import edges from an entry", () => {
@@ -54,6 +71,26 @@ describe("parity:api:exports", () => {
     expect(reachedThroughHost("freshWhen", source, true)).toBe(true);
     expect(reachedThroughHost("freshWhen", source, false)).toBe(false);
     expect(reachedThroughHost("freshWhen", "export function freshWhen() {}", true)).toBe(false);
+  });
+
+  it("reaches a ClassMethods only through a concern that carries it", async () => {
+    root.dir = fs.mkdtempSync(path.join(os.tmpdir(), "unexported-"));
+    fs.mkdirSync(path.join(root.dir, "lib"));
+    const write = (name: string, body: string) => fs.writeFileSync(path.join(root.dir, name), body);
+    const files = ["carried.ts", "alone.ts"];
+    const module = "export const ClassMethods = { x() {} };\nexport const ";
+    write("lib/carried.ts", `${module}Carried = { ClassMethods };`);
+    write("lib/alone.ts", `${module}Alone = {};`);
+    write(
+      "lib/index.ts",
+      'export { Carried } from "./carried.js";\nexport { Alone } from "./alone.js";',
+    );
+    write("package.json", JSON.stringify({ exports: "./dist/index.js" }));
+    const matched = files.map((f) => ({ expectedTsFile: f, tsFileExists: true }));
+    write("api-comparison.json", JSON.stringify({ results: [{ package: "p", files: matched }] }));
+    const modules = Object.fromEntries(files.map((f) => [f, { name: "ClassMethods", file: f }]));
+    write("ts-api.json", JSON.stringify({ packages: { p: { modules } } }));
+    expect(await unexported(null)).toEqual({ p: ["alone.ts::ClassMethods"] });
   });
 
   it("maps a wildcard exports target onto every file it matches", () => {

@@ -33,7 +33,7 @@
  * (`locking/pessimistic.rb:92-99`) is the shape; no Rails file reads its
  * value, so the report above never finds it. Each package's count is held to
  * returns-block-mark.json, only-shrink: `--tighten` writes it DOWN, and a
- * package with no mark is held to zero.
+ * package with no mark is held to zero. A mark above the count fails too.
  *
  *   pnpm parity:api:returns --gate               # gate (CI)
  *   pnpm parity:api:returns --gate --tighten     # narrow marks
@@ -52,6 +52,7 @@ import { testPathsManifest } from "../vendored.js";
 import { MANIFEST_ROOT, OUTPUT_DIR, ROOT_DIR, SCRIPT_DIR } from "./config.js";
 import { section, tally } from "./lint-call-mismatches.js";
 import { exceedances, staleMarks, tightened } from "./lint-ambiguous-parents.js";
+import { staleMarkFailure } from "./param-name-mark.js";
 import { scopeOf, scopedMarks } from "./scope.js";
 import { unreadableArtifactsMessage } from "./gate-regen.js";
 import type { SkeletonArtifact, SkeletonRow } from "./report-arms.js";
@@ -231,11 +232,14 @@ async function gate(
     }
     return 1;
   }
-  for (const v of stale) {
-    console.log(
-      `returns-block gate: ${v.package} mark ${v.mark} is above the current ${v.current} — ` +
-        "narrow it with `pnpm parity:api:returns --gate --tighten`.",
-    );
+  const staleFailure = staleMarkFailure(
+    "returns-block gate",
+    "parity:api:returns --gate --tighten",
+    stale.map((v) => ({ ...v, dimension: "total" })),
+  );
+  if (staleFailure !== null) {
+    console.error(staleFailure);
+    return 1;
   }
   console.log("returns-block gate: OK");
   return 0;

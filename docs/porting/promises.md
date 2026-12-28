@@ -63,6 +63,29 @@ story, not a `static new` on a record.
 ([docs/parity-gates.md](../../docs/parity-gates.md)). An `eslint-disable`, a receipt
 tag or a raised mark never closes a finding.
 
+## A block that may return a promise is checked inline (`instanceof Promise`)
+
+A Ruby method that yields and then uses the block's value has it when `yield`
+returns. In trails the block may be `async`, so its value may be a promise, and
+the method itself has to stay synchronous for the callers whose block is not.
+Such a method checks for the promise in its own body and finishes the work in
+`.then`, as `withRoleAndShard`
+(`packages/activerecord/lib/connection-handling.ts`;
+`vendor/rails/v8.1.4.1/activerecord/lib/active_record/connection_handling.rb`)
+does:
+
+```ts
+const returnValue = fn();
+return returnValue instanceof Promise ? returnValue.then(load) : load(returnValue);
+```
+
+There is no ruby-compat helper for this. Where the arms gate asks for a receipt,
+the arm carries `@inventedArm if — PERMANENT`. A method that can be `async`
+awaits its block instead. Existing sites with another spelling are not swept.
+
+This is a genuine language shortcoming, ratified repo-wide by the operator on
+2026-12-28; a new instance is not a new decision to argue.
+
 ## A thread-local block stack forks per async block (`IsolatedExecutionState.fork`)
 
 Ruby's `thread_mattr_accessor` stores through `IsolatedExecutionState`, keyed

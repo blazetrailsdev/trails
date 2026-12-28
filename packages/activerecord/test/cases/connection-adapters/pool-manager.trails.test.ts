@@ -43,7 +43,7 @@ describe("PoolManager", () => {
     it("throws ArgumentError when pool config is null", () => {
       expect(() => {
         manager.setPoolConfig("writing", "default", null as any);
-      }).toThrow(/poolConfig.*:writing.*:default.*null/);
+      }).toThrow(/poolConfig.*:writing.*:default.*nil/);
     });
 
     it("overwrites existing config for same role/shard", () => {

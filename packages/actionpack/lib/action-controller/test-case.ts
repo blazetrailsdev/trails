@@ -678,7 +678,7 @@ export class TestRequest extends AbstractTestRequest {
         const contentMimeType = this.contentMimeType;
         switch (contentMimeType?.symbol ?? null) {
           case null:
-            throw new Error(`Unknown Content-Type: ${this.contentType ?? ""}`);
+            throw new RuntimeError(`Unknown Content-Type: ${this.contentType ?? ""}`);
           case ":json":
             data = ActiveSupportJSON.encode(nonPathParameters);
             break;

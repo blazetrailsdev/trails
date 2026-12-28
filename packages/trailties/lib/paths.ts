@@ -224,7 +224,7 @@ export class Path {
 
   /** @inventedArm resolveTsThenJs — PERMANENT */
   expanded(): string[] {
-    if (this._root.path === null) throw new Error("You need to set a path root");
+    if (this._root.path === null) throw new RuntimeError("You need to set a path root");
     const result: string[] = [];
     for (let path of this._paths) {
       path = File.expandPath(path, this._root.path);
