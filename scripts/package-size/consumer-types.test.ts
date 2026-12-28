@@ -58,6 +58,19 @@ describe("entryDeclarations", () => {
     };
     expect(entryDeclarations(dir, manifest)).toEqual([main, sub]);
     expect(untypedExports(dir, manifest)).toEqual(["./untyped"]);
+    write("dist/data/a.js", "");
+    manifest.exports = { ".": "./dist/index.mjs", "./data/*": "./dist/data/*.js" };
+    expect(untypedExports(dir, manifest)).toEqual(["./data/*"]);
+  });
+
+  it("reads every subpath of an exports map with no main entry", () => {
+    const a = write("dist/a.d.ts", "export {};");
+    const b = write("dist/b.d.ts", "export {};");
+    const manifest: Manifest = {
+      name: "p",
+      exports: { "./a": { types: "./dist/a.d.ts" }, "./b": { types: "./dist/b.d.ts" } },
+    };
+    expect(entryDeclarations(dir, manifest)).toEqual([a, b]);
   });
 
   it("leaves out what a null export withholds from an app", () => {
@@ -91,7 +104,7 @@ declare module "augmented" { interface D { a: A; b: B } }
 `,
     );
     const manifest: Manifest = { name: "p", peerDependencies: { declared: "*" } };
-    expect([...undeclaredImports(manifest, [file]).keys()].sort()).toEqual([
+    expect([...undeclaredImports(dir, manifest, [file]).keys()].sort()).toEqual([
       "@scope/static",
       "augmented",
       "inline",
@@ -101,7 +114,16 @@ declare module "augmented" { interface D { a: A; b: B } }
   it("follows relative imports from an entry", () => {
     const entry = write("dist/index.d.ts", 'export * from "./inner.js";');
     const inner = write("dist/inner.d.ts", 'export type { U } from "undeclared-pkg";');
-    expect([...undeclaredImports({ name: "p" }, [entry])]).toEqual([["undeclared-pkg", inner]]);
+    expect([...undeclaredImports(dir, { name: "p" }, [entry])]).toEqual([
+      ["undeclared-pkg", inner],
+    ]);
+  });
+
+  it("reports a relative import that leaves the package", () => {
+    write("other/lib/a.ts", "export const a = 1;");
+    const entry = write("p/lib/index.ts", 'export { a } from "../../other/lib/a.js";');
+    const undeclared = undeclaredImports(path.join(dir, "p"), { name: "p" }, [entry]);
+    expect([...undeclared.keys()]).toEqual(["../../other/lib/a.js"]);
   });
 
   it("reports a declared module whose types come from an undeclared @types package", () => {
@@ -109,9 +131,9 @@ declare module "augmented" { interface D { a: A; b: B } }
     write("node_modules/@types/plain/index.d.ts", "export interface P {}");
     const file = write("dist/index.d.ts", 'export type { P } from "plain";');
     const manifest: Manifest = { name: "p", dependencies: { plain: "1" } };
-    expect([...undeclaredImports(manifest, [file]).keys()]).toEqual(["@types/plain"]);
+    expect([...undeclaredImports(dir, manifest, [file]).keys()]).toEqual(["@types/plain"]);
     manifest.dependencies!["@types/plain"] = "1";
-    expect(undeclaredImports(manifest, [file]).size).toBe(0);
+    expect(undeclaredImports(dir, manifest, [file]).size).toBe(0);
   });
 });
 

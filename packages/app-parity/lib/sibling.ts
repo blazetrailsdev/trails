@@ -14,29 +14,29 @@ const rubyCompat = (module: string): Promise<unknown> =>
 
 export const { PLURAL_PREDICATE_ALIAS_ROWS } = (await rubyCompat(
   "symbol",
-)) as typeof import("../../ruby-compat/lib/symbol.js");
+)) as typeof import("@blazetrails/ruby-compat/symbol");
 
 export const { File } = (await rubyCompat(
   "file",
-)) as typeof import("../../ruby-compat/lib/file.js");
+)) as typeof import("@blazetrails/ruby-compat/file");
 
 export const { getFs, getPath } = (await rubyCompat(
   "fs-adapter",
-)) as typeof import("../../ruby-compat/lib/fs-adapter.js");
+)) as typeof import("@blazetrails/ruby-compat/fs-adapter");
 
 export const { Open3 } = (await rubyCompat(
   "open3",
-)) as typeof import("../../ruby-compat/lib/open3.js");
+)) as typeof import("@blazetrails/ruby-compat/open3");
 
 export const { rbArgv, setExitCode, stderr } = (await rubyCompat(
   "process-adapter",
-)) as typeof import("../../ruby-compat/lib/process-adapter.js");
+)) as typeof import("@blazetrails/ruby-compat/process-adapter");
 
 export const { Digest } = (await rubyCompat(
   "digest",
-)) as typeof import("../../ruby-compat/lib/digest.js");
+)) as typeof import("@blazetrails/ruby-compat/digest");
 
-export const { Dir } = (await rubyCompat("dir")) as typeof import("../../ruby-compat/lib/dir.js");
+export const { Dir } = (await rubyCompat("dir")) as typeof import("@blazetrails/ruby-compat/dir");
 
 export async function globFiles(base: string, glob: string): Promise<string[]> {
   const found = await Dir.globAsync(glob, 0, { base });
@@ -52,7 +52,7 @@ export const loadSchemaTsParser = () =>
   sibling(
     "activerecord-cli/lib/tsc-wrapper/schema-ts-parser.ts",
     "@blazetrails/activerecord-cli/schema-ts-parser",
-  ) as Promise<typeof import("../../activerecord-cli/lib/tsc-wrapper/schema-ts-parser.js")>;
+  ) as Promise<typeof import("@blazetrails/activerecord-cli/schema-ts-parser")>;
 
 export async function schemaTsParserSource(): Promise<string> {
   const source = "../../activerecord-cli/lib/tsc-wrapper/schema-ts-parser.ts";
@@ -67,4 +67,4 @@ export const framework = (name: string): Promise<unknown> => import(`@blazetrail
 export const loadActiveSupport = () =>
   framework("activesupport").catch(() =>
     sibling("activesupport/lib/index.ts", "@blazetrails/activesupport"),
-  ) as Promise<typeof import("../../activesupport/lib/index.js")>;
+  ) as Promise<typeof import("@blazetrails/activesupport")>;

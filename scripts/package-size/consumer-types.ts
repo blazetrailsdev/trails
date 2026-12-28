@@ -17,11 +17,8 @@ export const LIBS: Readonly<Record<string, readonly string[]>> = {
   "generated app": ["ES2022", "ESNext.Temporal", "DOM", "DOM.Iterable"],
 };
 
-/** Tools that run their own TypeScript source in this workspace; an app imports neither. */
-export const SOURCE_PACKAGES: ReadonlySet<string> = new Set([
-  "@blazetrails/app-parity",
-  "@blazetrails/parity",
-]);
+/** Tools whose exports serve this workspace; an app runs their commands and imports nothing. */
+export const TOOLS: ReadonlySet<string> = new Set(["@blazetrails/parity"]);
 
 export interface Manifest {
   name: string;
@@ -65,18 +62,28 @@ function matchingKey(subpath: string, keys: readonly string[]): string | undefin
 
 /** A package's `exports` as a map of subpaths, whichever form the manifest writes. */
 function exportsMap({ types, exports = { types } }: Manifest): Record<string, unknown> {
-  const subpaths = exports !== null && typeof exports === "object" && "." in exports;
-  return subpaths ? exports : { ".": exports };
+  if (exports === null || typeof exports !== "object") return { ".": exports };
+  const subpaths = Object.keys(exports).some((key) => key.startsWith("."));
+  return subpaths ? (exports as Record<string, unknown>) : { ".": exports };
 }
 
 /**
- * The exports a manifest writes as a plain JS path with no declaration beside
- * it. Importing one is an error in a strict app (TS7016), not a silent `any`.
+ * The exports a manifest writes as a plain path that reach JS with no
+ * declaration beside it. Importing one is an error in a strict app (TS7016),
+ * not a silent `any`.
  */
 export function untypedExports(dir: string, manifest: Manifest): string[] {
   return Object.entries(exportsMap(manifest)).flatMap(([key, value]) => {
-    if (typeof value !== "string" || !JS_EXTENSION.test(value) || value.includes("*")) return [];
-    return fs.existsSync(path.join(dir, typesTarget(value)!)) ? [] : [key];
+    if (typeof value !== "string") return [];
+    const files = value.includes("*")
+      ? fs.globSync(path.normalize(value).replace("*", "**/*"), { cwd: dir })
+      : [value];
+    const untyped = files.some(
+      (file) =>
+        JS_EXTENSION.test(file) &&
+        !fs.existsSync(path.join(dir, file.replace(JS_EXTENSION, ".d.$1ts"))),
+    );
+    return untyped ? [key] : [];
   });
 }
 
@@ -88,9 +95,10 @@ export function entryDeclarations(dir: string, manifest: Manifest): string[] {
   const files = new Set<string>();
   for (const [key, value] of Object.entries(map)) {
     const target = typesTarget(value);
-    if (target === null || untyped.includes(key)) continue;
+    if (target === null) continue;
     const [prefix, suffix] = path.normalize(target).split("*");
     if (suffix === undefined) {
+      if (untyped.includes(key)) continue;
       files.add(path.join(dir, prefix));
       continue;
     }
@@ -129,12 +137,15 @@ function resolve(specifier: string, file: string): ts.ResolvedModuleFull | undef
 }
 
 /**
- * Each package that `entries`, or a file they reach by relative import, names
- * and `manifest` does not declare, with the first file naming it. The workspace resolves one through devDependencies or
- * the root; an app that lacks it gets `any`, silently. A module typed by
- * `@types/x` needs `@types/x` declared as well.
+ * Each module that `entries`, or a file they reach by relative import, names
+ * and an app may lack, with the first file naming it: a package `manifest`
+ * does not declare, or a relative path that leaves the package. The workspace
+ * resolves the first through devDependencies or the root; an app that lacks it
+ * gets `any`, silently. A module typed by `@types/x` needs `@types/x` declared
+ * as well.
  */
 export function undeclaredImports(
+  dir: string,
   manifest: Manifest,
   entries: readonly string[],
 ): Map<string, string> {
@@ -154,7 +165,9 @@ export function undeclaredImports(
     for (const { fileName: specifier } of importedFiles) {
       if (/^[.#]/.test(specifier)) {
         const reached = resolve(specifier, file)?.resolvedFileName;
-        if (reached !== undefined && DECLARATION.test(reached)) files.add(reached);
+        if (reached === undefined) continue;
+        if (path.relative(dir, reached).startsWith("..")) undeclared.set(specifier, file);
+        else files.add(reached);
         continue;
       }
       if (seen.has(specifier)) continue;
@@ -234,7 +247,7 @@ async function main(): Promise<void> {
     untyped.push(
       ...untypedExports(dir, manifest).map((key) => path.posix.join(manifest.name, key)),
     );
-    const files = SOURCE_PACKAGES.has(manifest.name) ? [] : entryDeclarations(dir, manifest);
+    const files = TOOLS.has(manifest.name) ? [] : entryDeclarations(dir, manifest);
     if (files.length === 0) {
       skipped.push(manifest.name);
       continue;
@@ -245,9 +258,9 @@ async function main(): Promise<void> {
       continue;
     }
     entries.set(manifest.name, files);
-    for (const [module, file] of undeclaredImports(manifest, files)) {
+    for (const [module, file] of undeclaredImports(dir, manifest, files)) {
       errors.push(
-        `${path.relative(REPO_ROOT, file)}: ${manifest.name} ships types that import "${module}", which its package.json does not declare as a dependency or peer`,
+        `${path.relative(REPO_ROOT, file)}: ${manifest.name} ships types that import "${module}", which its package.json does not declare as a dependency or peer, or which is outside the package`,
       );
     }
   }

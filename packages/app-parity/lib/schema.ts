@@ -1,7 +1,7 @@
 import type {
   SchemaDefinition,
   SchemaStatement,
-} from "../../activerecord-cli/lib/tsc-wrapper/schema-ts-parser.js";
+} from "@blazetrails/activerecord-cli/schema-ts-parser";
 import type { FileResult, ItemResult, RubyFile } from "./app-compare.js";
 import { snakeToCamel } from "./conventions.js";
 import { DATABASE_YML, dumpDatabase, isSchemaFile } from "./databases.js";
