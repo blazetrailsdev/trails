@@ -476,6 +476,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     return this._loaded;
   }
 
+  /** @inventedArm if — PERMANENT */
   reset(): this {
     this._arel = null;
     this._fromLimitedIds = null;
@@ -514,8 +515,12 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   }
 
   /**
-   * @inventedArm synchronize — CONVERGEABLE load-async-null-executor-arm-floats-its-load-under-the-adapter-lock
-   * @inventedArm if — CONVERGEABLE load-async-null-executor-arm-floats-its-load-under-the-adapter-lock
+   * @inventedArm synchronize — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
    * @inventedArm loadSerializedAttributes — PERMANENT
    * @inventedArm ensureSchemaLoaded — CONVERGEABLE activerecord-converge-schema-load-and-primary-key-convergeable-receipts
    * @inventedArm _materializeDeferredDistinctPkPredicates — PERMANENT
@@ -750,6 +755,12 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     return !(await this.isInclude(object));
   }
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm try — PERMANENT
+   */
   async load(block?: (record: T) => void): Promise<LoadedRelation<this>> {
     if (this._loadResult) await this._loadResult;
     if (!this.isLoaded || this.isScheduled) {
@@ -777,6 +788,12 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
 
   /**
    * @internal
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
    * @inventedArm loadSerializedAttributes — PERMANENT
    */
   async execQueries(block?: (record: T) => void): Promise<T[]> {
@@ -832,7 +849,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     });
   }
 
-  /** @missingRailsCall with_connection — CONVERGEABLE relation-layer-with-connection-receipts-are-not-the-tosql-sites */
+  /** @missingRailsCall with_connection — PERMANENT */
   private execMainQuery(async = false): Result | Promise<Result> | FutureResult | Complete {
     if (this._none) {
       if (async) {
