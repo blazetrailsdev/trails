@@ -52,7 +52,6 @@ export class TagHelper {
     mattrAccessor.call(this, "id", { instanceAccessor: false, default: 0 });
   }
 
-  /** @missingRailsArgs rails_service_blob_url — PERMANENT */
   async richTextareaTag(
     this: TagHelperHost,
     name: unknown,
