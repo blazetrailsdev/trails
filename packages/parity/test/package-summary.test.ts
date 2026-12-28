@@ -509,6 +509,15 @@ describe("package-summary", () => {
     ]);
   });
 
+  it("counts every compared test of a package, mapped onto an api-compare file or not", async () => {
+    const { packages } = await summarize(root);
+    expect(packages.map((p) => [p.name, p.tests])).toEqual([
+      ["activerecord", { matched: 7, total: 16 }],
+      ["minitest", null],
+      ["vitest-matchers", null],
+    ]);
+  });
+
   it("writes the summary file", async () => {
     expect(await main([], root)).toMatch(/3 packages, 6 tag sites, 4 files, 4 CLAUDE.md sections/);
     const out = JSON.parse(

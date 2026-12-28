@@ -177,6 +177,11 @@ export interface PackageSummary {
     /** raise-message-mark.json: raises whose class or message the port does not throw. */
     raiseMessages: number;
   };
+  /**
+   * Every upstream test compared for the package, as parity:test counts it. The
+   * `files` rows hold only the tests mapped onto a file api-compare lists.
+   */
+  tests: Ratio | null;
   params: Ratio | null;
   predicates: Ratio | null;
   permanentSkips: Record<string, SkipTest[]>;
@@ -533,6 +538,15 @@ export function tsPathOf(key: string, tsFile: string): string {
   );
 }
 
+function testRatio(tests: TestComparison | null, keys: (k: string) => boolean): Ratio | null {
+  const files = tests?.results.filter((r) => keys(r.package)).flatMap((r) => r.files) ?? [];
+  if (files.length === 0) return null;
+  return {
+    matched: files.reduce((n, f) => n + f.matched - (f.matchedSkipped ?? 0), 0),
+    total: files.reduce((n, f) => n + f.rubyTestCount - (f.matchedPermanent ?? 0), 0),
+  };
+}
+
 /**
  * One row per api-compare file. Its tests are those of every Rails test file
  * test-compare maps onto the row's `x.test.ts` in the package owning that
@@ -720,6 +734,7 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
           .reduce((n, k) => n + visibilityMark[k], 0),
         raiseMessages: marked(raiseMark, (m) => Object.values(m).reduce((a, b) => a + b, 0)),
       },
+      tests: testRatio(testComparison, keys),
       params:
         measured && paramArtifact !== null
           ? { matched: paramTotal - paramMismatched, total: paramTotal }

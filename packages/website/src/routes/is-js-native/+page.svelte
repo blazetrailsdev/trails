@@ -5,24 +5,13 @@
   import "#lib/brand.css";
   import { resolve } from "$app/paths";
   import { onMount } from "svelte";
+  import { REPO as repo, navLeft, navRight } from "#lib/nav.ts";
   import Terminal from "#lib/Terminal.svelte";
   import { startFlowField } from "#lib/flow-field.ts";
 
   let { data } = $props();
 
-  const repo = "https://github.com/blazetrailsdev/trails";
   const tree = `${repo}/tree/main`;
-
-  const navLeft = [
-    { label: "Docs", href: resolve("docs/") },
-    { label: "API", href: resolve("docs/api/README") },
-    { label: "Playground", href: resolve("playground/") },
-  ];
-  const navRight = [
-    { label: "Guides", href: resolve("docs/guides/") },
-    { label: "❤️ Rails", href: resolve("/loves-rails") },
-    { label: "JS-native", href: resolve("/is-js-native"), current: true },
-  ];
 
   const runtimes = ["Node", "Bun", "Cloudflare Workers", "AWS Lambda", "React Native", "Electron", "Your browser"];
 
@@ -92,7 +81,7 @@
 </script>
 
 <svelte:head>
-  <title>trails is JS-native</title>
+  <title>trails is JS native</title>
   <meta name="description" content="trails is Rails' conventions written as native TypeScript: ESM, async/await, Temporal, Vite, pnpm and bun, SQLite on every runtime, and deploys wherever JavaScript runs." />
 </svelte:head>
 
@@ -111,11 +100,11 @@
       <span class="wm" aria-hidden="true"><span class="blaze">blaze</span><span class="trails">trails</span></span>
       <span class="sr-only">blazetrails</span>
     </a>
-    <ul class="right">{#each navRight as l}<li><a href={l.href} aria-current={l.current ? "page" : undefined}>{l.label}</a></li>{/each}</ul>
+    <ul class="right">{#each navRight as l}<li><a href={l.href} aria-current={l.href === resolve("/is-js-native") ? "page" : undefined}>{l.label}</a></li>{/each}</ul>
   </nav>
 
   <header class="hero">
-    <span class="eyebrow">trails is JS-native</span>
+    <span class="eyebrow">trails is JS native</span>
     <h1 class="scrim">Rails&rsquo; conventions.<br /><span class="glow">JavaScript&rsquo;s runtime.</span></h1>
     <p class="lede scrim">trails is not Ruby in disguise. It is TypeScript from the first line, built on the tools JavaScript developers already use, and it runs wherever JavaScript runs.</p>
 
