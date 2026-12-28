@@ -254,6 +254,23 @@ export class BigDecimal extends rbCNumeric {
     return this._sign === "-" && !this.isZero();
   }
 
+  /**
+   * `BigDecimal#to_r` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:1344` `BigDecimal_to_r`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  toR(): Rational {
+    if (this.nonFinite !== null) {
+      const num = this.isNan() ? "'NaN' (Not a Number)" : `'${this._sign}Infinity'`;
+      throw new FloatDomainError(`Computation results in ${num}`);
+    }
+    const denomiPower = this.exponent() - this.digits.length;
+    let numerator = BigInt(this.digits || "0");
+    if (this._sign === "-") numerator *= -1n;
+    if (denomiPower < 0) return new Rational(numerator, 10n ** BigInt(-denomiPower));
+    return new Rational(numerator * 10n ** BigInt(denomiPower), 1);
+  }
+
   /** @noRailsEquivalent PERMANENT */
   abs(): BigDecimal {
     const mx = this.prec() * (BASE_FIG + 1);
@@ -263,7 +280,8 @@ export class BigDecimal extends rbCNumeric {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  mult(other: BigDecimal): BigDecimal {
+  mult(r: unknown): BigDecimal {
+    const other = this._divisor(r);
     const mx = (this.prec() + other.prec()) * (BASE_FIG + 1);
     if (this.nonFinite !== null || other.nonFinite !== null) {
       if (this.isNan() || other.isNan() || this.isZero() || other.isZero()) {

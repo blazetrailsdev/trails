@@ -1,3 +1,18 @@
+import { Errno } from "./errno.js";
+import { rbCheckToInt, rbToInt } from "./kernel-integer.js";
+import { rbCNumeric } from "./numeric-class.js";
+import {
+  numericMinus,
+  numericPlus,
+  rbBigNorm,
+  rbDbl2num,
+  rbFloatTypeP,
+  rbIntegerTypeP,
+  rbNum2dbl,
+} from "./numeric.js";
+import { rbCheckFuncall } from "./object.js";
+import { rbRangeValues } from "./range.js";
+
 const N = 624;
 const M = 397;
 const MATRIX_A = 0x9908b0df;
@@ -217,24 +232,90 @@ function randInt(mt: MT, vmax: bigint): bigint | null {
   return limitedBigRand(mt, vmax);
 }
 
+/** `vendor/ruby/v3.3.11/random.c:1128` `random_real`, `int_pair_to_real_inclusive` (`:214`) in it. */
+function randomReal(mt: MT, excl: boolean): number {
+  const a = genrandInt32(mt);
+  const b = genrandInt32(mt);
+  if (excl) return intPairToRealExclusive(a, b);
+  const m = (1n << 53n) | 1n;
+  const x = (BigInt(a) << 32n) | BigInt(b);
+  return Number((x * m) >> 64n) * (1 / 9007199254740992);
+}
+
+/** `vendor/ruby/v3.3.11/random.c:1448` `rand_range`, `range_values` (`:1362`) in it. */
+function randRange(mt: MT, range: unknown): unknown {
+  const values = rbRangeValues(range);
+  if (values === false) return false;
+  const { beg, end, excl } = values;
+  if (beg == null || end == null) throw new Errno.EDOM();
+  const numeric = (x: unknown) => rbIntegerTypeP(x) || rbFloatTypeP(x) || x instanceof rbCNumeric;
+  const vmax = numeric(end) ? numericMinus(end, beg) : rbCheckFuncall(end, "minus", beg);
+  if (vmax === undefined) return false;
+  let v: unknown = rbFloatTypeP(vmax) ? null : rbCheckToInt(vmax);
+  if (v != null) {
+    const max = BigInt(v as number | bigint) - (excl ? 1n : 0n);
+    v = null;
+    if (max >= 0n) {
+      v = rbBigNorm(max <= FIXNUM_MAX ? limitedRand(mt, max) : limitedBigRand(mt, max));
+    }
+  } else if (numeric(vmax)) {
+    let scale = 1;
+    let max = rbNum2dbl(vmax);
+    let mid = 0.5;
+    if (Math.abs(max) === Infinity) {
+      const min = rbNum2dbl(beg) / 2;
+      max = rbNum2dbl(end) / 2;
+      if (!Number.isFinite(min) || !Number.isFinite(max)) throw new Errno.EDOM();
+      scale = 2;
+      mid = max + min;
+      max -= min;
+    } else if (Number.isNaN(max)) {
+      throw new Errno.EDOM();
+    }
+    if (max > 0) {
+      const r = randomReal(mt, excl);
+      if (scale > 1) return rbDbl2num((r - 0.5) * max * scale + mid);
+      v = rbDbl2num(r * max);
+    } else if (max === 0 && !excl) {
+      v = rbDbl2num(0);
+    }
+  }
+
+  if (v === null) return v;
+  return numeric(beg) ? numericPlus(beg, v) : rbCheckFuncall(beg, "plus", v);
+}
+
 /**
  * `vendor/ruby/v3.3.11/random.c:1684` `rb_f_rand` over the default MT19937
- * generator: a non-nil, non-zero `max` draws an Integer through `rand_int`, and
+ * generator: a Range draws through `rand_range`, any other non-nil `max` is
+ * converted by `rb_to_int`, a non-zero one draws an Integer through `rand_int`, and
  * every other argument falls through to `random_real`, a Float in `[0, 1)`.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function kernelRand(max?: number | bigint | null): number | bigint {
+export function kernelRand(max?: number | bigint | null): number | bigint;
+/**
+ * `rb_f_rand` (`vendor/ruby/v3.3.11/random.c:1684`).
+ * @noRailsEquivalent PERMANENT
+ */
+export function kernelRand(max: unknown): unknown;
+/**
+ * `rb_f_rand` (`vendor/ruby/v3.3.11/random.c:1684`).
+ * @noRailsEquivalent PERMANENT
+ */
+export function kernelRand(max?: unknown): unknown {
   const mt = randMtStart(defaultRand);
   if (max != null) {
-    const vmax = BigInt(max);
-    if (vmax !== 0n) {
-      const v = randInt(mt, vmax);
-      if (v != null) return typeof max === "bigint" ? v : Number(v);
+    const v = randRange(mt, max);
+    if (v !== false) return v;
+    const vmax = rbToInt(max);
+    if (vmax != 0) {
+      const v = randInt(mt, BigInt(vmax));
+      if (v != null) return typeof vmax === "bigint" ? v : Number(v);
     }
   }
-  return intPairToRealExclusive(genrandInt32(mt), genrandInt32(mt));
+  return randomReal(mt, true);
 }
 
 /**

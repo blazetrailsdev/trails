@@ -281,7 +281,7 @@ export function rbBigNorm(x: bigint): number | bigint {
 
 /**
  * `fix_mul` (`vendor/ruby/v3.3.11/numeric.c:4045`), `rb_float_mul` (`numeric.c:1237`),
- * `rb_rational_mul` (`vendor/ruby/v3.3.11/rational.c:861`).
+ * `rb_rational_mul` (`vendor/ruby/v3.3.11/rational.c:861`), else `rb_num_coerce_bin`.
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
@@ -292,6 +292,7 @@ export function numericMul(x: unknown, y: unknown): unknown {
   } else if (x instanceof Rational) {
     if (rbIntegerTypeP(y)) return x.mul(y);
     if (rbFloatTypeP(y)) return rbDbl2num(x.toF() * y.valueOf());
+    if (y instanceof Rational) return x.mul(y);
   } else if (rbIntegerTypeP(x)) {
     if (rbIntegerTypeP(y)) {
       if (typeof x === "number" && typeof y === "number" && Number.isSafeInteger(x * y)) {
@@ -301,13 +302,20 @@ export function numericMul(x: unknown, y: unknown): unknown {
     }
     if (rbFloatTypeP(y)) return rbDbl2num(Number(x) * y.valueOf());
     if (y instanceof Rational) return y.mul(x);
+  } else if (typeof x === "object" && x instanceof rbCNumeric && "mult" in x) {
+    if (!(y instanceof Complex)) return (x as { mult(y: unknown): unknown }).mult(y);
+  } else if (x instanceof Complex) {
+    return x.multiply(y);
+  } else {
+    throw new TypeError(`${rbBuiltinClassName(y)} can't be coerced into ${rbObjClassname(x)}`);
   }
-  throw new TypeError(`${rbBuiltinClassName(y)} can't be coerced into ${rbObjClassname(x)}`);
+  const [a, b] = doCoerce(x, y);
+  return numericMul(a, b);
 }
 
 /**
  * `fix_minus` (`vendor/ruby/v3.3.11/numeric.c:3995`), `rb_float_minus` (`numeric.c:1207`),
- * `rb_rational_minus` (`vendor/ruby/v3.3.11/rational.c:765`).
+ * `rb_rational_minus` (`vendor/ruby/v3.3.11/rational.c:765`), else `rb_num_coerce_bin`.
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
@@ -330,11 +338,14 @@ export function numericMinus(x: unknown, y: unknown): unknown {
     if (y instanceof Rational)
       return new Rational(x, 1).add(new Rational(-y.numerator, y.denominator));
   } else if (typeof x === "object" && x instanceof rbCNumeric && "minus" in x) {
-    return (x as { minus(y: unknown): unknown }).minus(y);
+    if (x instanceof Complex || !(y instanceof Complex)) {
+      return (x as { minus(y: unknown): unknown }).minus(y);
+    }
   } else {
     throw new NoMethodError(`undefined method '-' for an instance of ${rbObjClassname(x)}`);
   }
-  throw new TypeError(`${rbBuiltinClassName(y)} can't be coerced into ${rbObjClassname(x)}`);
+  const [a, b] = doCoerce(x, y);
+  return numericMinus(a, b);
 }
 
 /**
@@ -665,7 +676,9 @@ export function numericPlus(x: unknown, y: unknown): unknown {
     if (rbFloatTypeP(y)) return rbDbl2num(Number(x) + y.valueOf());
     if (y instanceof Complex) return y.plus(x);
   } else if (typeof x === "object" && x instanceof rbCNumeric && "plus" in x) {
-    return (x as { plus(y: unknown): unknown }).plus(y);
+    if (x instanceof Complex || !(y instanceof Complex)) {
+      return (x as { plus(y: unknown): unknown }).plus(y);
+    }
   }
   const coerce = (y as { coerce?: unknown } | null)?.coerce;
   if (typeof coerce !== "function") {
@@ -699,8 +712,10 @@ function coerceFailed(x: unknown, y: unknown): never {
  * `do_coerce` with `err` set (`vendor/ruby/v3.3.11/numeric.c:455`): sends
  * `y.coerce(x)` and answers the pair, raising when `y` has no `coerce` or it
  * answers anything but a two-element Array.
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
-function doCoerce(x: unknown, y: unknown): [unknown, unknown] {
+export function doCoerce(x: unknown, y: unknown): [unknown, unknown] {
   const coerce = (y as { coerce?: unknown } | null)?.coerce;
   if (typeof coerce !== "function") {
     coerceFailed(x, y);

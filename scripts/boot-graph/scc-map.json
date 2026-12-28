@@ -1978,6 +1978,10 @@
       "module": "hash.js",
       "scc": 0
     },
+    "rbToInt": {
+      "module": "kernel-integer.js",
+      "scc": 0
+    },
     "rbWarningSAref": {
       "module": "kernel-warn.js",
       "scc": 0

@@ -88,6 +88,23 @@ class EINVAL extends SystemCallError {
 }
 
 /**
+ * `Errno::EDOM`, defined by `set_syserr` (`vendor/ruby/v3.3.11/error.c:2700-2737`) as
+ * {@link ENOTTY} is: what `domain_error` (`random.c:1411`) raises.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+class EDOM extends SystemCallError {
+  static readonly Errno = 33;
+  readonly code = "EDOM";
+
+  constructor(mesg?: string) {
+    super(`Numerical argument out of domain${mesg == null ? "" : ` - ${mesg}`}`);
+    this.name = "Errno::EDOM";
+    this.errno = EDOM.Errno;
+  }
+}
+
+/**
  * `Errno::EINTR`, defined by `set_syserr` (`vendor/ruby/v3.3.11/error.c:2700-2737`) as
  * {@link ENOTTY} is: a system call interrupted by a signal.
  *
@@ -740,6 +757,7 @@ export const Errno = {
   ECONNABORTED,
   ECONNREFUSED,
   ECONNRESET,
+  EDOM,
   EEXIST,
   EFAULT,
   EHOSTUNREACH,

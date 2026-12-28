@@ -23,8 +23,10 @@ import {
   numericFloor,
   numericModulo,
   numericMul,
+  numericPlus,
   numericPow,
   numericUminus,
+  rbDbl2num,
   rbFloatTypeP,
   round,
   toF,
@@ -456,5 +458,63 @@ describe("round (trails)", () => {
 describe("round with digits (trails)", () => {
   it("keeps a negative Float zero when rounding to digits", () => {
     expect(Object.is(Number(round(-0.004, 2)), -0)).toBe(true);
+  });
+});
+
+describe("Complex and BigDecimal operands", () => {
+  it("multiplies and subtracts a Complex as Ruby does", () => {
+    for (const [actual, expected] of [
+      [numericMul(2, new Complex(1, 2)), "2+4i"],
+      [numericMul(new Complex(1, 2), new Complex(3, 4)), "-5+10i"],
+      [numericMul(new Complex(1, 2), new Complex(rbDbl2num(3), 4)), "-5.0+10.0i"],
+      [numericMul(new Complex(1, 2), 2.5), "2.5+5.0i"],
+      [numericMinus(3, new Complex(1, 0)), "2+0i"],
+      [numericMinus(new Complex(1, 2), new Complex(3, 4)), "-2-2i"],
+      [numericMinus(new Complex(1, 2), 1), "0+2i"],
+    ] as const) {
+      expect((actual as Complex).toS()).toBe(expected);
+    }
+    expect(() => numericMul(new Complex(1, 2), "a")).toThrow(
+      "String can't be coerced into Complex",
+    );
+    expect(() => numericMinus(new Complex(1, 2), "a")).toThrow(TypeError);
+  });
+
+  it("mixes a Complex and a BigDecimal as Ruby does", () => {
+    const [c, o] = [new Complex(1, 2), new BigDecimal("1.5")];
+    for (const [actual, expected] of [
+      [numericMul(c, o), "0.15e1+0.3e1i"],
+      [numericMul(o, c), "0.15e1+0.3e1i"],
+      [numericMinus(c, o), "-0.5e0+2i"],
+      [numericMinus(o, c), "0.5e0-2i"],
+      [numericPlus(c, o), "0.25e1+2i"],
+      [numericPlus(o, c), "0.25e1+2i"],
+      [numericMul(new Complex(o, 1), 2), "0.3e1+2i"],
+      [numericMul(new Complex(o, 1), new Complex(2, 3)), "0.0+0.65e1i"],
+      [numericMinus(new Complex(o, 1), new Complex(2, 3)), "-0.5e0-2i"],
+      [numericMul(c, new Complex(o, 3)), "-0.45e1+0.6e1i"],
+      [numericMinus(c, new Complex(o, 3)), "-0.5e0-1i"],
+      [numericMul(new Complex(1.5, new Rational(1, 2)), o), "0.225e1+0.75e0i"],
+    ] as const) {
+      expect((actual as Complex).toS()).toBe(expected);
+    }
+    expect(new Complex(1, new BigDecimal("-3")).toS()).toBe("1-0.3e1i");
+    expect(new Complex(o, 0).toR().toString()).toBe("3/2");
+    expect(new Complex(1, new BigDecimal("0")).toR().toString()).toBe("1/1");
+  });
+
+  it("answers to_r", () => {
+    const decimal = (value: string) => new BigDecimal(value).toR().toString();
+    expect(["1.25", "-1.5e3", "0", "1e-30"].map(decimal)).toEqual([
+      "5/4",
+      "-1500/1",
+      "0/1",
+      `1/${10n ** 30n}`,
+    ]);
+    expect(() => new BigDecimal("NaN").toR()).toThrow(
+      "Computation results in 'NaN' (Not a Number)",
+    );
+    expect(new Complex(5.5, new Rational(0, 1)).toR().toString()).toBe("11/2");
+    expect(() => new Complex(1, rbDbl2num(0)).toR()).toThrow("can't convert 1+0.0i into Rational");
   });
 });
