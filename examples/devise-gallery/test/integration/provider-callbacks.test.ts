@@ -11,7 +11,6 @@ const { Devise } = await import("@blazetrails/devise");
 for (const { setup } of Plugin.all()) {
   if (setup != null) await import(`../../providers/${setup}.ts`);
 }
-/** Without `developer`, which the app's own initializer adds later. */
 const PROVIDERS = Object.keys(Devise.omniauthConfigs);
 
 const { ApplicationIntegrationTest } = await import("../test-helper.ts");
