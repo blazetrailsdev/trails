@@ -150,13 +150,11 @@ export default {
     { testFile: "/xml/test_relax_ng.rb", package: "nokogiri", reason: NOT_CALLED },
     {
       testFile: "xml/test_schema.rb",
-      package: "nokogiri",
       tests: ["XML::Schema.new hits the network", "XML::Schema.new with kwargs hits the network", "XML::Schema.read_memory hits the network", "XML::Schema.read_memory with kwargs hits the network"],
       reason: "PERMANENT: defined only for a scheme libxml2 can fetch (test_schema.rb:392); libxml2-wasm is built without HTTP and FTP, so MRI defines none of them on this libxml2.",
     },
     {
       testFile: "xml/test_schema.rb",
-      package: "nokogiri",
       tests: [" is ", " against  is "],
       reason: "PERMANENT: inside `if Nokogiri.jruby?` (test_schema.rb:454); trails runs on Node, never JRuby.",
     },
