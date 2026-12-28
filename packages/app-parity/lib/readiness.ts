@@ -16,10 +16,10 @@ export interface RailsEntity {
 export interface RailsManifest {
   version: string;
   entities: Record<string, RailsEntity>;
-  packages?: Record<string, PackageScore>;
+  gems?: Record<string, GemScore>;
 }
 
-export interface PackageScore {
+export interface GemScore {
   total: number;
   missing: number;
   excluded: { file: string; reason: string }[];
@@ -124,6 +124,12 @@ const RETURNS: Readonly<Record<string, string>> = {
   "ActionDispatch::Routing::RouteSet#url_helpers": URL_FOR,
   "ActiveModel::Validations#errors": "ActiveModel::Errors",
 };
+const ATTACHMENT = "ActiveStorage::Attachment";
+const DELEGATES_MISSING: Readonly<Record<string, Omit<Type, "side">>> = {
+  "ActiveStorage::Attached::One": { name: ATTACHMENT },
+  "ActiveStorage::Attached::Many": { name: COLLECTION, model: ATTACHMENT },
+  [ATTACHMENT]: { name: "ActiveStorage::Blob" },
+};
 const PATHNAME_RETURNS = /^([+/]|join|dirname|parent|expand_path|realpath|cleanpath|sub(_ext)?)$/;
 const LOG_CALL = /^(debug|info|warn|error|fatal|unknown|add|log|<<|formatter=?|tagged)$/;
 const RECORD_RETURNS =
@@ -144,6 +150,11 @@ const HOSTS: readonly (readonly [glob: string, ...hosts: string[]])[] = [
 
 const ATTRIBUTE_METHOD =
   /^(?:saved_change_to_|will_save_change_to_|restore_|clear_)?(\w+?)(?:_(?:before_type_cast|for_database|came_from_user|changed|change|will_change|was|previously_changed|previously_was|previous_change|before_last_save|change_to_be_saved|in_database))?[=?!]?$/;
+
+const attributesOf = (name: string): string[] => [
+  name.replace(/[=?]$/, ""),
+  ATTRIBUTE_METHOD.exec(name)?.[1] ?? "",
+];
 
 function own<T>(table: Readonly<Record<string, T>> | undefined, key: string): T | undefined {
   return table && Object.hasOwn(table, key) ? table[key] : undefined;
@@ -171,6 +182,7 @@ export class Resolver {
   readonly #routes = new Set<string>();
   readonly #returns: Record<string, [file: string, Return]> = {};
   readonly #resolved = new Map<string, Resolved>();
+  readonly #columnsOf = new Map<string, ReadonlySet<string> | undefined>();
 
   constructor(
     private readonly rails: RailsManifest["entities"],
@@ -244,7 +256,11 @@ export class Resolver {
     const app = own(this.#app, fqn);
     const rails = own(this.rails, fqn);
     const table = side === "instance" ? "instance" : "class";
-    const generated = app && this.#generated(fqn, app, table, name);
+    const generated = app
+      ? this.#generated(fqn, app, table, name)
+      : side === "instance" && this.#isColumn(fqn, name)
+        ? {}
+        : null;
     if (generated) return generated;
     if (app?.[table].includes(name)) return { returns: () => this.#valueOf(fqn, table, name) };
     if (side !== "instance" && app?.scopes.includes(name)) return { isScope: true };
@@ -277,12 +293,16 @@ export class Resolver {
     if (built !== undefined && own(app.associations, built)) {
       return { returns: () => this.#association(fqn, built, "instance") };
     }
-    const attribute = [name.replace(/[=?]$/, ""), ATTRIBUTE_METHOD.exec(name)?.[1] ?? ""];
-    const columns = this.#columns(fqn);
-    const isAttribute = attribute.some(
-      (a) => columns?.has(a) || app.attributes.includes(a) || Object.hasOwn(app.associations, a),
+    const isAttribute = attributesOf(name).some(
+      (a) => app.attributes.includes(a) || Object.hasOwn(app.associations, a),
     );
-    return isAttribute && !app.instance.includes(name) ? {} : null;
+    return (isAttribute || this.#isColumn(fqn, name)) && !app.instance.includes(name) ? {} : null;
+  }
+
+  #isColumn(fqn: string, name: string): boolean {
+    if (!this.#columnsOf.has(fqn)) this.#columnsOf.set(fqn, this.#columns(fqn));
+    const columns = this.#columnsOf.get(fqn);
+    return columns !== undefined && attributesOf(name).some((a) => columns.has(a));
   }
 
   #parent(fqn: string): string | undefined {
@@ -397,7 +417,8 @@ export class Resolver {
       const inherited = this.#lookup(root, "instance", name);
       if (inherited) return inherited;
     }
-    return null;
+    const target = side === "instance" ? own(DELEGATES_MISSING, fqn) : undefined;
+    return target ? this.find({ ...target, side }, name) : null;
   }
 
   #hosts(file: string): string[] {

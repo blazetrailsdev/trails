@@ -437,9 +437,10 @@ returns a relation, a record, a request object, or what `Rails.logger`, `Rails.e
 `Rails.root` or `Rails.cache` holds. An association returns its model, or a relation of it.
 A method of the app returns what its last line does. A local or instance variable has the
 type of its call when its method assigns it once; an instance variable the method does
-not assign, when its class does. The columns of `db/schema.rb`, what an `enum` or
-`attribute` defines, and the route helpers of `config/routes.rb` are known methods, with
-the files it draws and the concerns it uses; helpers that a gem's macro adds are not.
+not assign, when its class does. The columns of `db/schema.rb`, what an `enum`, an
+`attribute`, an attachment or a rich text defines, and the route helpers of `config/routes.rb` are known methods, with
+the files it draws and the concerns it uses; helpers that a gem's macro adds are not. Nor is
+the helper of an engine mounted without `as:`, whose name is set in the engine.
 Plural names need `@blazetrails/activesupport` in the port. An
 excluded file or level is not read.
 
@@ -512,7 +513,7 @@ An unversioned `ActiveRecord::Schema.define` is read as the Rails version in
   unless it is a path gem. Its line shows the package's [scores](#scoring-a-gem-port), or why it has none; they
   do not change what the `gems` level counts.
 - `partial`: a trails package ports it, but lacks some of its methods. Files the package
-  leaves out on purpose do not make it partial; `--missing` lists them as `excluded by design`.
+  leaves out on purpose do not make it partial, nor do the methods of another gem the package ports; `--missing` lists them as `excluded by design`.
 - `framework`: it is part of Rails. It counts as ported even where its package lacks some
   methods, which `--missing` counts.
 - `not-needed`: it is Ruby tooling, or something else does its job, such as

@@ -210,12 +210,18 @@ it("tells the owner of a shared name that lacks it from the one that has it", ()
     more: ClassInfo[] = [],
     names = ["apply"],
     fns: MethodInfo[] = [],
-  ) => ownerLacksPort(owner, "instance", names, [...entities, ...more], fns);
+  ) => {
+    const all = [...entities, ...more];
+    const resolve = (name: string) => all.filter((e) => e.name === name);
+    return ownerLacksPort(owner, "instance", names, all, fns, resolve);
+  };
   expect(lacks("Callbacks::Callback")).toBe(true);
   expect(lacks("Callbacks::Before")).toBe(false);
   expect(lacks("Callbacks::Sub")).toBe(false);
   expect(lacks("Callbacks::NoSuchClass")).toBe(false);
   expect(lacks("Far", [cls("Far", [], { superclass: "Elsewhere" })])).toBe(false);
+  expect(lacks("Far", [cls("Far", [], { extends: ["Elsewhere"] })])).toBe(false);
+  expect(lacks("Far", [cls("Far", [], { includes: ["Shape"] })])).toBe(true);
   expect(lacks("Callback", [cls("Callback", ["apply"], { isInterface: true })])).toBe(false);
   expect(lacks("Callback", [cls("host", ["apply"], { synthesizedMixin: true })])).toBe(false);
   expect(lacks("Callback", [], ["constructor"])).toBe(false);
@@ -224,6 +230,46 @@ it("tells the owner of a shared name that lacks it from the one that has it", ()
   const onClass = cls("Seat", [], { classMethods: entities[0].instanceMethods });
   expect(ownerLacksPort("Seat", "class", ["apply"], [onClass])).toBe(false);
   expect(ownerLacksPort("Seat", "instance", ["apply"], [onClass])).toBe(true);
+});
+
+it("follows an owner's ancestors in other files and packages", () => {
+  const apply = [{ name: "apply" } as MethodInfo];
+  const cls = (name: string, file: string, more: Partial<ClassInfo> = {}): ClassInfo => ({
+    ...{ name, file, includes: [], extends: [], classMethods: [], instanceMethods: [], ...more },
+  });
+  const files: Record<string, ClassInfo> = {
+    "base.ts": cls("Base", "base.ts", { superclass: "Root", superclassFile: "pkg:dep:root.ts" }),
+    "pkg:dep:root.ts": cls("Root", "root.ts"),
+    "full.ts": cls("Full", "full.ts", { instanceMethods: apply }),
+    "mixin.ts": cls("Mixin", "mixin.ts", { isInterface: true }),
+    "class-methods.ts": cls("ClassMethods", "class-methods.ts", { classMethods: apply }),
+  };
+  const resolve = (_: string, child: ClassInfo, declFile = "") => {
+    expect(["owner.ts", "base.ts"]).toContain(child.file);
+    return Object.hasOwn(files, declFile) ? [files[declFile]] : [];
+  };
+  const lacks = (more: Partial<ClassInfo>) =>
+    ownerLacksPort(
+      "M::Owner",
+      "instance",
+      ["apply"],
+      [cls("Owner", "owner.ts", more)],
+      [],
+      resolve,
+    );
+  const mixing = (name: string, file: string) => ({
+    extends: [name],
+    extendsFiles: { [name]: file },
+  });
+  expect(lacks({ superclass: "Base", superclassFile: "base.ts" })).toBe(true);
+  expect(lacks({ superclass: "M.Base", superclassFile: "base.ts" })).toBe(true);
+  expect(lacks({ superclass: "Full", superclassFile: "full.ts" })).toBe(false);
+  expect(lacks({ superclass: "Gone", superclassFile: "gone.ts" })).toBe(false);
+  expect(lacks(mixing("Mixin", "mixin.ts"))).toBe(true);
+  expect(lacks(mixing("ClassMethods", "class-methods.ts"))).toBe(false);
+  expect(lacks(mixing("Gone", "external:"))).toBe(false);
+  const both = { superclass: "Base", superclassFile: "base.ts", ...mixing("Full", "full.ts") };
+  expect(lacks(both)).toBe(false);
 });
 
 describe("missingSelfPredicates", () => {

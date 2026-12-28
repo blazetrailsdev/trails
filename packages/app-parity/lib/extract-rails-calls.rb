@@ -25,6 +25,7 @@ class RouteVisitor < Prism::Visitor
   include Literals
 
   ACTIONS = %w[index create new edit show update destroy].freeze
+  CONSTANT = /\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/
   attr_reader :names
 
   def initialize(sources)
@@ -58,6 +59,9 @@ class RouteVisitor < Prism::Visitor
     when :draw then named.each { |name| draw("config/routes/#{name}.rb") }
     when :direct then @names.concat(named.first(1))
     when :root then route(as || "root", "root")
+    when :mount
+      app = args.grep_v(Prism::KeywordHashNode).first&.then { |arg| text_of(arg) || "" } || options.keys.grep(CONSTANT).first
+      route(options.key?("as") ? as.to_s.tr("-/", "__") : app_name(app), text_of(options["on"]))
     when :get, :post, :put, :patch, :delete, :match
       paths = named.empty? ? options.keys.compact.grep_v(/\A(?:to|as|on|via|controller|action|constraints|defaults|format|path)\z/) : named
       paths.each { |path| route(as || path.delete_prefix("/").tr("-/", "__"), text_of(options["on"]), as.nil?) }
@@ -69,7 +73,15 @@ class RouteVisitor < Prism::Visitor
 
   def scope(as, shallow_as, shallow, options, &)
     shallow_as = text_of(options["shallow_prefix"]) if options["shallow_prefix"]
-    within(shallow:, as: join(@scope[:as], as), shallow_prefix: join(@scope[:shallow_prefix], shallow_as), actions: actions_of(options), &)
+    within(shallow:, as: merge(@scope[:as], as), shallow_prefix: merge(@scope[:shallow_prefix], shallow_as), actions: actions_of(options), &)
+  end
+
+  def merge(parent, child) = parent && child ? "#{parent}_#{child}" : child || parent
+
+  def app_name(app)
+    return "" if app.nil? || !app.match?(CONSTANT) || app.match?(/(?:Engine|Railtie|(?:\A|::)[A-Z\d]+_[A-Z\d_]*)\z/)
+
+    app.delete_prefix("::").gsub("::", "/").gsub(/(?<=[A-Z])(?=[A-Z][a-z])|(?<=[a-z\d])(?=[A-Z])/, "_").tr("/", "_").downcase
   end
 
   def actions_of(options) = options.slice("only", "except").then { |actions| actions.empty? ? @scope[:actions] : actions }
@@ -102,7 +114,7 @@ class RouteVisitor < Prism::Visitor
   def nested(&)
     return yield if @scope[:resource].nil? || @scope[:on]
 
-    within(as: join(@scope[:depth].zero? ? @scope[:as] : member_as, @scope[:resource].first), resource: nil, nested: true, &)
+    within(as: merge(@scope[:depth].zero? ? @scope[:as] : member_as, @scope[:resource].first), resource: nil, nested: true, &)
   end
 
   def member_as = @scope[:shallow] && @scope[:resource]&.uniq&.size == 2 ? @scope[:shallow_prefix] : @scope[:as]
@@ -123,6 +135,7 @@ class CallVisitor < Prism::Visitor
 
   GENERATES = /\A(?:[cm]?attr(?:_\w+)?|[cm]attr_\w+|thread_mattr_\w+|class_attribute|delegate|has_\w+|belongs_to|alias_\w+|store_accessor|attribute|enum|identified_by|define_method)\z/
   ASSOCIATION = /\A(?:has_(?:many|one|and_belongs_to_many)|belongs_to|delegated_type)\z/
+  ATTACHED = /\Ahas_(?:(one|many)_attached|rich_text)\z/
   ENUM_OPTIONS = %w[prefix suffix scopes default instance_methods validate].freeze
   CORE = [Array, Pathname, String].freeze
   LITERAL = /\APrism::(?:Interpolated)?(String|Symbol|Integer|Float|Array|Hash|Range)Node\z/
@@ -132,7 +145,8 @@ class CallVisitor < Prism::Visitor
       node = found.dig(:receiver, :call)
       found[:receiver][:call] = @indexes[node] if node
     end
-    { entities: @entities, calls: @calls, returns: @returns, constants: @constants }
+    readers = @readers.reject { |found| @entities[found[:owner]][:instance].include?(found[:name].to_sym) }
+    { entities: @entities, calls: @calls, returns: @returns + readers, constants: @constants }
   end
 
   def initialize
@@ -145,11 +159,16 @@ class CallVisitor < Prism::Visitor
     @entities = {}
     @calls = []
     @returns = []
+    @readers = []
+    @its = {}.compare_by_identity
     @constants = []
     @indexes = {}.compare_by_identity
   end
 
-  def visit_program_node(node) = with_writes(node) { super }
+  def visit_program_node(node)
+    find_its(node, false)
+    with_writes(node) { super }
+  end
 
   def visit_class_node(node)
     refer_within(node.constant_path)
@@ -179,6 +198,8 @@ class CallVisitor < Prism::Visitor
   end
 
   def visit_call_node(node)
+    return if @its.key?(node)
+
     declare(node) if on_self?(node) && entity && @side != :instance
     visit(node.receiver)
     visit(node.arguments)
@@ -202,6 +223,15 @@ class CallVisitor < Prism::Visitor
   def visit_index_target_node(node) = visit_child_nodes(node).then { record(node, :[]=) }
 
   private
+
+  def find_its(node, implicit)
+    case node
+    when Prism::BlockNode, Prism::LambdaNode then implicit = node.parameters.nil?
+    when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then implicit = false
+    when Prism::CallNode then @its[node] = true if implicit && node.name == :it && node.variable_call?
+    end
+    node.compact_child_nodes.each { |child| find_its(child, implicit) }
+  end
 
   def constant?(node) = node.is_a?(Prism::ConstantReadNode) || (node.is_a?(Prism::ConstantPathNode) && (node.parent.nil? || constant?(node.parent)))
   def refer_within(node) = constant?(node) ? refer(node) : node.compact_child_nodes.each { |child| refer_within(child) }
@@ -235,9 +265,10 @@ class CallVisitor < Prism::Visitor
       names.map! { |name| "#{text_of(options["prefix"]) || text_of(options["to"])}_#{name}" } if node.name == :delegate && options["prefix"] && !options["prefix"].is_a?(Prism::FalseNode)
       declare_association(node, names.first, options) if node.name.match?(ASSOCIATION)
       declare_enum(args, names, options) if node.name == :enum
+      declare_attached(node.name, names.first, options) if node.name.match?(ATTACHED) && names.any?
       entity[:identifiers].concat(names) if node.name == :identified_by
       entity[:attributes].concat(names) if %i[attribute store_accessor].include?(node.name)
-      names.concat(names.map { |name| "#{name}=" }, names.map { |name| "#{name}?" })
+      names.concat(names.map { |name| "#{name}=" }, node.name.match?(/_attached\z/) ? [] : names.map { |name| "#{name}?" })
       entity[:instance].concat(names)
       entity[:class].concat(names) if @side == :singleton || node.name.match?(/\A[cm]attr_|class_attribute|thread_|\Aattribute\z/)
     end
@@ -249,6 +280,22 @@ class CallVisitor < Prism::Visitor
     entity[:associations][name] = { macro: node.name, dynamic:, **named } if name
   end
 
+  def declare_attached(macro, name, options)
+    if (count = macro[ATTACHED, 1])
+      reader = "ActiveStorage::Attached::#{count.capitalize}"
+      attachment, blob = %w[attachment blob].map { |kind| "#{name}_#{kind}#{"s" if count == "many"}" }
+      entity[:associations][attachment] = { macro: "has_#{count}", dynamic: false, class_name: "ActiveStorage::Attachment" }
+      entity[:associations][blob] = { macro: "has_#{count}", dynamic: false, class_name: "ActiveStorage::Blob", through: attachment, source: "blob" }
+      entity[:scopes] << "with_attached_#{name}"
+    else
+      encrypted = ![NilClass, Prism::FalseNode, Prism::NilNode].include?(options["encrypted"].class)
+      reader = encrypted ? "ActionText::EncryptedRichText" : "ActionText::RichText"
+      entity[:associations]["rich_text_#{name}"] = { macro: "has_one", dynamic: false, class_name: reader }
+      entity[:scopes].push("with_rich_text_#{name}", "with_rich_text_#{name}_and_embeds")
+    end
+    @readers << { owner: @owners.last, side: :instance, name:, receiver: { code: reader, literal: true } }
+  end
+
   def declare_enum(args, names, options)
     names << options.keys.first if names.empty?
     return if names == [nil]
@@ -257,10 +304,11 @@ class CallVisitor < Prism::Visitor
       value = options[key] || options["_#{key}"]
       value.is_a?(Prism::TrueNode) ? names.first : text_of(value)
     end
+    scopes, instance_methods = %w[scopes instance_methods].map { |key| !(options[key] || options["_#{key}"]).is_a?(Prism::FalseNode) }
     labels_of(args[1] || options[names.first]).each do |label|
       name = [prefix, label.gsub(/[\W&&[:ascii:]]+/, "_"), suffix].compact.join("_")
-      entity[:instance].push("#{name}?", "#{name}!")
-      entity[:scopes].push(name, "not_#{name}")
+      entity[:instance].push("#{name}?", "#{name}!") if instance_methods
+      entity[:scopes].push(name, "not_#{name}") if scopes
     end
   end
 
@@ -318,7 +366,7 @@ class CallVisitor < Prism::Visitor
     case node
     when nil, Prism::SelfNode then nil
     when Prism::ConstantReadNode, Prism::ConstantPathNode then { const: node.slice }
-    when Prism::CallNode then { call: node }
+    when Prism::CallNode then @its.key?(node) ? { code: "it" } : { call: node }
     when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then assigned(node) || { code: node.name }
     when Prism::ParenthesesNode
       body = node.body.is_a?(Prism::StatementsNode) ? node.body.body : []

@@ -20,7 +20,7 @@ export interface PackageEntry {
   name: string;
   /**
    * The gem this entry is released as, where it is not the source's name
-   * (`ruby-jwt` → `jwt`). Read only by `scripts/gem-registry.mjs`.
+   * (`ruby-jwt` → `jwt`). Read by {@link gemOf}.
    */
   gem?: string;
   /** Path relative to the source's vendored root. */
@@ -103,6 +103,11 @@ export interface UpstreamSource {
   name: string;
   origin: GitOrigin;
   packages: PackageEntry[];
+}
+
+/** The gem `pkg` of `source` is released in: its `gem`, the gem directory of a monorepo, or the source's name. */
+export function gemOf(source: UpstreamSource, pkg: PackageEntry): string {
+  return pkg.gem ?? /^([\w-]+)\/lib\//.exec(pkg.libPath)?.[1] ?? source.name;
 }
 
 /**

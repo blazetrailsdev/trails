@@ -52,6 +52,7 @@ export const SOURCES: readonly UpstreamSource[] = [
         // second root on `activerecord` because api-compare keys one lib dir
         // per package. No `testPath`: these are helpers, not test cases.
         name: "activerecord-test-support",
+        gem: "activerecord",
         libPath: "activerecord/test/support",
       },
       {
