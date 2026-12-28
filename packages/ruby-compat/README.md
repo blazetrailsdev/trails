@@ -201,13 +201,29 @@ also puts rule 1 under a gate.
 | `Set` (`#add`, `#delete`, `#has`, `#clear`, `#subtract`)                | `lib/set.rb:243,316,393,511,529,609`                                     | `activerecord/lib/associations/preloader/association.ts` (`LoaderRecords`' `@keys_to_load = Set.new` and `subtract`, `preloader/association.rb:64,88`)                                                                                                                                                                                                                                                        |
 | `rbDefineInspectCustom`                                                 | `io.c:9023` `rb_p` (prints `rb_inspect`)                                 | `activerecord/lib/connection-adapters/abstract/connection-pool.ts`, `abstract-adapter.ts`, `encryption/cipher/aes256-gcm.ts`                                                                                                                                                                                                                                                                                  |
 
-### The empty Symbol has no spelling
+### A Ruby Symbol is spelled by its position
 
-A Ruby Symbol is the string of its name with a leading colon, so `:""` would be
-`":"`. That string is the String `":"`: a colon is real text (a translation's
+The rule and its table are in the root [CLAUDE.md](../../CLAUDE.md), "A Ruby
+Symbol is a JS string, never a JS `Symbol`" (RFC 0466):
+
+- **A name, an option key or a closed option value** is a bare string:
+  `{ dependent: "destroy" }`. Option hash keys stay bare camelCase, as RFC 0149
+  decided.
+- **A code-only position**, where Ruby tells a Symbol from a String and a
+  developer writes the value, is `":name"`. `isSymbol`, `symbolToS` and
+  `stringToSym` are for this position.
+- **A data position**, where the value can come from a user, a file, a queue or
+  a database, is `Symbol.for("name")`. The test is `typeof x === "symbol"`, the
+  name is `x.description`, and every string is a String, `":)"` included. A
+  Symbol key is a JS symbol key of a `Hash`.
+
+### The empty Symbol has no colon form
+
+In a code-only position a Ruby Symbol is its name with a leading colon, so
+`:""` would be `":"`. That string is the String `":"`: a colon is real text (a translation's
 `":"`), and an empty Symbol names nothing. `isSymbol(":")` is false.
 
-### Core classes are class objects; `Symbol` is seated but classifies nothing
+### Core classes are class objects; `Symbol` is seated, and a colon does not classify data
 
 `rbObjClass` answers `Object#class` as a class object. `NilClass`, `TrueClass`,
 `FalseClass`, `Numeric`, `Integer`, `Float`, `String`, `Class`, `Proc`, `Time`,
@@ -220,12 +236,19 @@ of those names. `include.ts` wires their MRI included modules.
 it: `Psych::ClassLoader#symbolize` calls its `symbol` reader, which is
 `path2class("Symbol")` (`ext/psych/lib/psych/class_loader.rb:31-43,51-56`), and
 `ClassLoader::Restricted#find` raises `DisallowedClass` unless `'Symbol'` is
-permitted (`:92-98`). No JS value is an instance of it. A Ruby Symbol is a bare
-JS string everywhere except the call sites that keep its colon to tell it from
-a String, so no reading of a value can answer "is a Symbol": a classifier keyed
-on the colon would call `"::1"` and `"::Float::NAN"` Symbols. `rbObjClass`
-answers `String` for every string, and a call site that discriminates uses
-`isSymbol`; `rbObjIsKindOf(obj, rbCSymbol)` is that same `isSymbol` reading.
+permitted (`:92-98`).
+
+A classifier keyed on the colon calls `"::1"` and `"::Float::NAN"` Symbols, so
+in a data position the type classifies: a JS symbol is a Symbol, and every
+string is a String. `rbObjClass` answers `String` for every string, and a
+code-only call site that discriminates uses `isSymbol`. Two shared readings do
+not follow the rule yet, and neither is a precedent:
+
+- `rbObjClass` and `rbObjIsKindOf` do not answer `rbCSymbol` for a JS symbol,
+  until story `ruby-compat-core-answers-a-js-symbol`.
+- `rbObjIsKindOf(obj, rbCSymbol)` is the `isSymbol` reading, and
+  `rbObjIsKindOf(":x", rbCString)` is false, until story
+  `shared-dispatchers-stop-reading-the-colon`.
 
 | Seat        | MRI                           | Called by                                                                                   |
 | ----------- | ----------------------------- | ------------------------------------------------------------------------------------------- |

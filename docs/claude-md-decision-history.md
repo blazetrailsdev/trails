@@ -375,6 +375,44 @@ why a computed key is `Object.hasOwn`. By the same count, 76 of the 94
 the helper stays there, and the RFC reports that residual instead of promising
 zero helper calls.
 
+## Ruby idioms that do not translate literally: a Ruby Symbol is a JS string
+
+The colon form dates from 2026-08-03 (trails#6004), the port of
+`I18n::Backend::Base#localize`. Its `Symbol === format` arm looks the format up,
+and its String arm uses the format as it is, so the port needed a way to tell
+the two apart. The same file already spelled the Symbols of `default` and
+`resolve` as JS symbols. trails#6004 chose `":short"` over that for three
+reasons: a Rails dev does not read a JS `Symbol` as a Ruby one, no other package
+used one, and the colon is how the value already renders through `inspect`. JS
+symbols were kept for private keys and brands.
+
+The values considered were literals in source code. Text that a user typed was
+not. A string can hold any text, so a colon test on data reads `":)"` or
+`":admin"` as a Symbol, and no pattern for the name mends that: `:admin` is a
+valid Symbol name and also a valid title. The fault was fixed one call site at a
+time: `update_all` dropped a leading colon from the value it stored
+(trails#7085), and `toS` dropped one from data (trails#11416). The cause stayed.
+The audit for RFC 0466 (2026-12-27) found it also in Builder's markup, Active Job
+arguments, YAML, request parameters, `to_xml` and `redirect_to`.
+
+The operator ruled on 2026-12-27 that in a data position a Ruby Symbol is
+`Symbol.for("name")` and a string is always a String. trails#11959 put the rule
+in CLAUDE.md with Builder as its first port. Two package rules were replaced:
+msgpack's of 2026-11-16 (a `:`-prefixed string packs as a Symbol) and hashie's of
+2026-12-17 (a Symbol key keeps its colon).
+
+Two things did not change. The colon form stays in code-only positions, where a
+developer writes the value and `beforeAction(":requireLogin")` cannot be user
+text. RFC 0149's option hash keys stay bare camelCase, and `symbolizeKeys` still
+answers `":name"` keys for the cases that RFC lists.
+
+The alternatives were rejected in RFC 0466 (tasks repo,
+`rfcs/0466-ruby-symbols-in-data-positions/README.md`). `Symbol.for` for every
+Ruby Symbol changes almost every line of an app, and a misspelled option value
+would type-check. An interned `Sym` object needs a registry of ours, and
+`structuredClone` turns it into a plain object without an error. Dropping the
+Symbol arm would leave a job argument or a YAML value unable to be a Symbol.
+
 ## A translation lookup is synchronous; the load is an awaited step
 
 Ratified by the operator on 2026-10-21, after `i18n-backend-cache`
@@ -571,6 +609,7 @@ When the operator ratified each rule of the root CLAUDE.md, and the PR where the
 - **Ruby idioms that do not translate literally**:
   - Native first (RFC 0194): 2026-10-19.
   - An optional positional before trailing options or a block: 2026-10-20.
+  - A Ruby Symbol in a data position is `Symbol.for("name")`: 2026-12-27 (trails#11959, RFC 0466).
 - **A Ruby module is a JS object or a JS class**:
   - A Ruby module is a JS object or a JS class: 2026-10-22.
   - A reopenable module: 2026-12-04.

@@ -41,12 +41,25 @@ key names a method the Mash answers. Ruby's `Kernel#object_id` is one, so
 `Enumerable#cycle` are ported as `Hash#zip` and `Hash#cycle`, so a `zip` or
 `cycle` key warns as in Ruby and `mash_spec.rb:198` runs. Ruled by the operator on 2026-12-20.
 
-## A Symbol key keeps its colon (`stringify_keys`, `to_hash`)
+## A Symbol key is a JS symbol (`stringify_keys`, `to_hash`)
 
 `stringify_keys` and `to_hash(symbolize_keys: true)` turn on whether a key is a
-Symbol, so a Symbol key of a `Hashie.Hash` is `":name"` and a String key is
-`"name"` (root CLAUDE.md, "`symbolize_keys` on an option hash"). `to_hash`
-answers a ruby-compat `Hash`, because its keys need not be strings.
+Symbol, and the keys come from tokens and parsed responses, so a key is data
+(root [CLAUDE.md](../../CLAUDE.md), "A Ruby Symbol is a JS string, never a JS
+`Symbol`"). A Symbol key of a `Hashie.Hash` is `Symbol.for("name")`. Every
+string key is a String key and keeps its text, so `stringify_keys` leaves
+`":name"` alone. `to_hash` answers a ruby-compat `Hash`, because its keys need
+not be strings, and `to_hash(symbolize_keys: true)` answers JS symbol keys.
+
+An option hash is not data: `toHash({ symbolizeKeys: true })` keeps the bare
+camelCase keys of RFC 0149.
+
+Ruled by the operator on 2026-12-27 (RFC 0466). This replaces this section's
+rule of 2026-12-17 (trails#11522), "A Symbol key keeps its colon", under which a
+Symbol key was `":name"`.
+
+Until story `gem-ports-tell-a-symbol-from-colon-text` lands, `lib/` still follows
+the old rule. Do not add an `isSymbol` test to this package.
 
 ## A plain object is not extended with `StringifyKeys`
 

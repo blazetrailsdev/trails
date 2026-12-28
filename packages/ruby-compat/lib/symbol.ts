@@ -1,20 +1,28 @@
 /**
- * Ruby's `Symbol` (`vendor/ruby/v3.3.11/symbol.c`) as trails spells it: a JS string
- * that KEEPS its leading colon (`":short"`). A JS `Symbol` is reserved for
- * private keys and brands, so the colon is what carries the discriminator Ruby
- * gets from the type — and it is how the value already renders through
- * `Symbol#inspect` (`vendor/ruby/v3.3.11/string.c:11692` `sym_inspect`, which writes
- * the colon back in front of the name).
+ * Ruby's `Symbol` (`vendor/ruby/v3.3.11/symbol.c`) in a code-only position: a JS
+ * string that KEEPS its leading colon (`":short"`). Ruby tells the Symbol from
+ * a String there, and a developer writes the value, so the colon carries the
+ * discriminator Ruby gets from the type. It is also how the value renders
+ * through `Symbol#inspect` (`vendor/ruby/v3.3.11/string.c:11692` `sym_inspect`,
+ * which writes the colon back in front of the name).
  *
- * Three members, because three questions are asked of the convention across
- * the tree: is this value a Symbol, what is its name, and which Ruby method
- * name a trails member name spells.
+ * In a data position, where the value can come from a user, a file, a queue or
+ * a database, a Ruby Symbol is `Symbol.for("short")` and every string is a
+ * String, `":)"` included. The test there is `typeof x === "symbol"` and the
+ * name is `x.description`; the helpers below are not for it. A name, an option
+ * key or a closed option value is a bare string. The root CLAUDE.md, "A Ruby
+ * Symbol is a JS string, never a JS `Symbol`", has the table of positions
+ * (RFC 0466).
+ *
+ * Three questions are asked of the colon form across the tree: is this value a
+ * Symbol, what is its name, and which Ruby method name a trails member name
+ * spells.
  */
 
 /**
  * Ruby `Symbol === x` — the type test a `case`/`when Symbol` makes
  * (`vendor/ruby/v3.3.11/symbol.c:954` `rb_sym2str` is what answers for one), spelled
- * against the colon convention above. A lone `":"` is the String: the empty
+ * against the colon form above, so for a code-only position. A lone `":"` is the String: the empty
  * Symbol (`:""`) has no spelling.
  *
  * Call sites: `i18n/lib/backend/base.ts`, `backend/fallbacks.ts`,
