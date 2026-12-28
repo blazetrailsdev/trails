@@ -115,7 +115,7 @@ const PLUGINS = [
   },
   {
     name: "omniauth-entra-id",
-    adds: "Signing in with a Microsoft work, school or personal account.",
+    adds: "Signing in with a Microsoft Entra ID work or school account.",
     page: "Microsoft Entra ID setup",
     setup: "entra-id",
   },

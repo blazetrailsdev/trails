@@ -236,7 +236,7 @@ packages is loaded, but `pnpm typecheck` checks it.
 | `omniauth-openid-connect` | `/openid-connect-setup` | `openid_connect()` | Any OpenID Connect provider. Check `info.emailVerified`                       |
 | `omniauth-auth0`          | `/auth0-setup`          | `auth0()`          | Check `email_verified` in `extra.rawInfo`                                     |
 | `omniauth-entra-id`       | `/entra-id-setup`       | `entra_id()`       | Set `tenantId`, and never match an account by email                           |
-| `omniauth-facebook`       | `/facebook-setup`       | `facebook()`       | The email can be missing                                                      |
+| `omniauth-facebook`       | `/facebook-setup`       | `facebook()`       | The email can be missing, and nothing says that it is verified                |
 | `omniauth-github`         | `/github-setup`         | `github()`         | The email is the verified one only with `user` or `user:email` in the `scope` |
 | `omniauth-gitlab`         | `/gitlab-setup`         | `gitlab()`         | A server's administrator decides which emails it sends                        |
 | `omniauth-google-oauth2`  | `/google-oauth2-setup`  | `google_oauth2()`  | `info.email` is set only when verified, and `hd` limits the domain            |
