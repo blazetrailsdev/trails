@@ -158,7 +158,16 @@ export function deferUntilSchemaLoads<V, T extends object>(
   };
 
   const deferred = new Proxy({} as T, {
-    get: (_, name) => Reflect.get(built(), name),
+    get: (_, name) => {
+      const member: unknown = Reflect.get(built(), name);
+      if (!cold || typeof member !== "function" || (name !== "invert" && name !== "reverse")) {
+        return member;
+      }
+      return () =>
+        deferUntilSchemaLoads(table, columnName, value, (value) =>
+          (build(value) as Record<typeof name, () => object>)[name](),
+        );
+    },
     set: (_, name, assigned) => Reflect.set(built(), name, assigned),
     has: (_, name) => Reflect.has(built(), name),
     deleteProperty: (_, name) => Reflect.deleteProperty(built(), name),

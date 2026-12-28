@@ -468,7 +468,17 @@ function inOrderOf<R extends QueryMethodsHost>(
       );
     }
     if (!isSchemaCold(columnTable, columnName)) columnTable = null;
-    arelColumn = orderColumn.call(this, String(column));
+    const from = this.fromClause.name || this.fromClause.value;
+    const table = columnTable;
+    const attribute = (this.model.attributeAliases[columnName] as string | undefined) || columnName;
+    arelColumn =
+      table == null || dotMatch || (from && !isTableNameMatches.call(this, from))
+        ? orderColumn.call(this, String(column))
+        : deferUntilSchemaLoads(table, columnName, columnName, (columnName) =>
+            isSchemaCold(table, columnName)
+              ? this.table.get(attribute)
+              : (orderColumn.call(this, columnName) as Arel.Attribute),
+          );
 
     if (!(arelColumn instanceof Nodes.SqlLiteral)) {
       values = castValuesForInOrderOf.call(this, values, arelColumn.typeCaster);
@@ -491,7 +501,7 @@ function inOrderOf<R extends QueryMethodsHost>(
     this.spawn(),
     deferred((values) =>
       values.length === 0
-        ? new Nodes.Ascending(Arel.sql("NULL"))
+        ? new Nodes.Ascending(new Nodes.Case().when(Arel.sql("1=0")).then(1))
         : buildCaseForValuePosition.call(this, arelColumn, values, { filter }),
     ),
   );
@@ -505,11 +515,9 @@ function inOrderOf<R extends QueryMethodsHost>(
 
     scope = (whereBang<R>).call(scope, whereClause);
   } else if (columnTable != null) {
-    const whereClause: Nodes.Node = deferred((values) =>
-      values.length === 0 ? arelColumn.in([]) : arelColumn.notIn([]),
-    );
+    const whereClause = deferred((values) => Arel.sql(values.length === 0 ? "1=0" : "1=1"));
 
-    scope = (whereBang<R>).call(scope, whereClause);
+    scope.whereClause = scope.whereClause.plus(new WhereClause([whereClause]));
   }
 
   return scope;

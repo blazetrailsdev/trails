@@ -136,6 +136,67 @@ describe("a relation built before its model's schema loads", () => {
     expect(cold.toSql()).toBe(build().toSql());
   });
 
+  const inOrder = () => Book.inOrderOf("status", ["published", "proposed"]);
+  const unfiltered = () => Book.inOrderOf("status", ["published", "proposed"], false).order("id");
+  it.each([
+    ["reverseOrder", () => inOrder().reverseOrder()],
+    ["reverseOrder twice", () => inOrder().reverseOrder().reverseOrder()],
+    ["invertWhere", () => inOrder().invertWhere()],
+    ["invertWhere twice", () => inOrder().invertWhere().invertWhere()],
+    [
+      "invertWhere after another where",
+      () => Book.where({ id: "1" }).merge(inOrder()).invertWhere(),
+    ],
+    ["invertWhere with nil", () => Book.inOrderOf("status", [null, "published"]).invertWhere()],
+    ["rewhere", () => inOrder().rewhere({ status: "proposed" })],
+    ["rewhere of nil", () => Book.inOrderOf("status", [null, "published"]).rewhere({ status: 0 })],
+    ["merge", () => inOrder().merge(Book.where({ status: "proposed" }))],
+    ["merge into a where", () => Book.where({ status: "written" }).merge(inOrder())],
+    ["merge of two", () => inOrder().merge(Book.inOrderOf("status", ["written"]))],
+    ["unscope", () => inOrder().unscope({ ":where": "status" })],
+    [
+      "or",
+      () =>
+        inOrder()
+          .unscope(":order")
+          .or(Book.where({ id: "1" })),
+    ],
+  ])("inOrderOf then %s compiles what a loaded one does", async (_name, build) => {
+    await cool();
+    const cold = build();
+    const ids = await cold.ids();
+    expect(ids).toEqual(await build().ids());
+    expect(cold.toSql()).toBe(build().toSql());
+  });
+
+  it("inOrderOf then last finds the records a loaded one does", async () => {
+    const lasts = async () => [
+      (await inOrder().last())?.id,
+      ((await inOrder().last(2)) as Book[]).map((book) => book.id),
+      (await unfiltered().last())?.id,
+    ];
+    await cool();
+    const first = (await inOrder().last())?.id;
+    await cool();
+    const pair = ((await inOrder().last(2)) as Book[]).map((book) => book.id);
+    await cool();
+    const loose = (await unfiltered().last())?.id;
+    expect([first, pair, loose]).toEqual(await lasts());
+  });
+
+  it("inOrderOf with filter: false finds the rows a loaded one does once changed", async () => {
+    const builds = [
+      () => Book.where({ status: "written" }).merge(unfiltered()).invertWhere(),
+      () => unfiltered().rewhere({ status: "written" }),
+      () => unfiltered().reverseOrder(),
+    ];
+    for (const build of builds) {
+      await cool();
+      const ids = await build().ids();
+      expect(ids).toEqual(await build().ids());
+    }
+  });
+
   it("inOrderOf casts by the type of another cold model's column", async () => {
     await cool();
     await Book.loadSchema();
