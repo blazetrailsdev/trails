@@ -60,13 +60,13 @@ class RouteVisitor < Prism::Visitor
     when :nested then return nested { visit(node.block) }
     when :draw then named.each { |name| draw("config/routes/#{name}.rb") }
     when :direct then @names.concat(named.first(1))
-    when :root then route(as || "root", "root")
+    when :root then route(name_of(options, "root"), "root")
     when :mount
       app = args.grep_v(Prism::KeywordHashNode).first&.then { |arg| text_of(arg) || "" } || options.keys.grep(CONSTANT).first
-      route(options.key?("as") ? as&.tr("-/", "__") : app_name(app), text_of(options["on"]))
+      route(name_of(options, app_name(app)), text_of(options["on"]))
     when :get, :post, :put, :patch, :delete, :match
       paths = named.empty? ? options.keys.compact.grep_v(/\A(?:to|as|on|via|controller|action|constraints|defaults|format|path)\z/) : named
-      paths.each { |path| route(as || path.delete_prefix("/").tr("-/", "__"), text_of(options["on"]), as.nil?) }
+      paths.each { |path| route(name_of(options, path.delete_prefix("/").tr("-/", "__")), text_of(options["on"]), !options.key?("as")) }
     end
     super
   end
@@ -85,6 +85,8 @@ class RouteVisitor < Prism::Visitor
   end
 
   def merge(parent, child) = parent ? "#{parent}_#{child}" : child
+
+  def name_of(options, default) = options.key?("as") ? text_of(options["as"])&.tr("-/", "__") : default
 
   def app_name(app)
     return if app.nil? || !app.match?(CONSTANT) || app.match?(/(?:Engine|Railtie|(?:\A|::)[A-Z\d_]+)\z/)

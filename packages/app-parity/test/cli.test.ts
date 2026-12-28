@@ -1830,6 +1830,13 @@ end`,
     expect(await helpersOf(routes, `${known} ${unknown}`)).toBe(unknown);
   });
 
+  it("reads as: on a route as Rails does", async () => {
+    const routes = `get "x", as: nil; get "y", as: "q-r"; root to: "a#b", as: nil
+  namespace(:a) { get "/", to: "a#b", as: nil }
+  namespace(:b) { root to: "a#b", as: "h-i"; get "/", to: "a#b" }`;
+    expect(await helpersOf(routes, "x y root a q_r b_h_i b")).toBe("x y root a");
+  });
+
   it("joins an empty as: or shallow_prefix: as Rails does", async () => {
     const shallow = "resources(:rs, shallow: true) { resources :ts }";
     const prefixed = `scope(as: :v1, shallow_prefix: "") { ${shallow} }`;
